@@ -155,8 +155,11 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .empty{display:flex;flex-direction:column;align-items:flex-start;gap:10px;max-width:560px;margin:8vh auto 0;padding:28px}
 .empty .cico{width:48px;height:48px;border-radius:14px}.empty .cico svg{width:26px;height:26px}
 .empty h2{font-size:24px}.empty p{margin:0;color:var(--mute);line-height:1.5}
-.tiplist{display:grid;gap:12px}
-.tip{display:flex;gap:12px;align-items:flex-start}.tip p{margin:0;color:var(--mute);font-size:14px;line-height:1.5}.tip strong{color:var(--ink)}
+.tipcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px}
+.tc{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--rule);border-radius:12px;background:color-mix(in srgb,var(--c) 5%,var(--surface))}
+.tci{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:9px;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}.tci svg{width:18px;height:18px}
+.tc>div{min-width:0}.tc h4{margin:2px 0 4px;font-size:14px;line-height:1.35;font-weight:600}.tc p{margin:0;color:var(--mute);font-size:13px;line-height:1.45}
+.tcf{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.tcf span{font-size:12px;font-weight:600;padding:3px 8px;border-radius:99px;color:color-mix(in srgb,var(--c) 70%,var(--ink));background:color-mix(in srgb,var(--c) 12%,transparent);font-variant-numeric:tabular-nums}
 .dot{flex:none;width:10px;height:10px;margin-top:6px;border-radius:50%;background:var(--c)}
 /* Detail sheet: drawer on the right, bottom sheet on phones. */
 .scrim{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.32);animation:fade .2s}
@@ -236,6 +239,8 @@ ${SETTINGS_STYLE}
 }
 @media(prefers-reduced-motion:reduce){.lbar div,.lbar i,.band .rib,.tipbar summary .chev,details.more summary svg{transition:none}.band .dt{animation:none;opacity:0}.sheet,.scrim{animation:none}}
 `;
+
+const TIP_ICON = { window: "washer", no_window: "sun", ev_wait: "car", ev_no_sun: "car", bat_empty: "bat", bat_low: "bat", dynamic: "grid", base_load: "plug", unmetered: "dots" };
 
 class EnergyCockpitPanel extends HTMLElement {
   constructor() {
@@ -923,7 +928,21 @@ class EnergyCockpitPanel extends HTMLElement {
     box.hidden = !tips.length;
     if (box.hidden) return;
     this._put(box, `<div class="chead"><span class="cico" style="--c:var(--accent)">${uiIcon("tip", 18)}</span><h3>${esc(t("tips"))}</h3></div>`
-      + `<div class="tiplist">${tips.map((x) => { const { title, text } = tipText(x); return `<div class="tip"><span class="dot" style="--c:var(--${x.c})"></span><p><strong>${esc(title)}.</strong> ${esc(text)}</p></div>`; }).join("")}</div>`);
+      + `<div class="tipcards">${tips.map((x) => {
+        const { title, text } = tipText(x), f = this._tipFacts(x);
+        return `<article class="tc" style="--c:var(--${x.c === "ink" ? "mute" : x.c})"><span class="tci">${tileIcon(TIP_ICON[x.id] || "dots")}</span><div><h4>${esc(title)}</h4><p>${esc(text)}</p>`
+          + (f.length ? `<div class="tcf">${f.map((v) => `<span>${esc(v)}</span>`).join("")}</div>` : "") + "</div></article>";
+      }).join("")}</div>`);
+  }
+
+  // Key figures the tip's title doesn't already say, as small chips: how much, what it is worth.
+  _tipFacts(x) {
+    const p = x.p || {}, f = [];
+    if (x.id === "window" && p.peak_w) f.push(t("tip.f.sun", { x: this._fmt(p.peak_w) }));
+    else if (x.id === "ev_wait" && p.need_kwh) f.push(this._kwh(p.need_kwh, p.need_kwh < 10 ? 1 : 0));
+    else if (x.id === "ev_no_sun" && p.min_pv_kw) f.push(t("tip.f.minPv", { x: `${p.min_pv_kw.toLocaleString(this._lang)} kW` }));
+    else if (x.id === "base_load" && p.year_eur) f.push(t("tip.f.perYear", { x: Math.round(p.year_eur).toLocaleString(this._lang, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }) }));
+    return f.filter(Boolean);
   }
 
   // ---------- detail sheet ----------
