@@ -133,6 +133,12 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         st = self._state(entity_id)
         return str(st.attributes.get(ATTR_FRIENDLY_NAME, entity_id)) if st else entity_id
 
+    def icon_of(self, entity_id: str) -> str | None:
+        """The icon set on the entity (e.g. "mdi:heat-pump"), a hint for the panel's symbol."""
+        st = self._state(entity_id)
+        icon = st.attributes.get("icon") if st else None
+        return str(icon) if icon else None
+
     # -------------------------------------------------------------- compute
     async def _async_update_data(self) -> Snapshot:
         c = self.conf
@@ -295,7 +301,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                        for e in c.get(CONF_PV_POWER, [])],
                 "battery": self._battery_payload(),
             },
-            "consumers": [{"id": e, "name": self.name_of(e), "w": inp.consumers.get(e) if inp else None}
+            "consumers": [{"id": e, "name": self.name_of(e), "icon": self.icon_of(e),
+                           "w": inp.consumers.get(e) if inp else None}
                           for e in c.get(CONF_CONSUMERS, [])],
             "ev": self._ev_payload(),
             "surplus_w": self.surplus_w,

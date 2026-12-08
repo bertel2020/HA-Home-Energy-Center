@@ -18,7 +18,41 @@ export const ICONS = {
   plug: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',
   dots: '<circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/>',
   house: '<path d="M3 11 12 3l9 8M5 9.5V21h14V9.5"/>',
+  heatpump: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="12" r="1"/><path d="M12 11c0-2.5 1-4 3-4M13 12c2.5 0 4 1 4 3M12 13c0 2.5-1 4-3 4M11 12c-2.5 0-4-1-4-3"/>',
+  water: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/>',
+  heat: '<path d="M8 3c-1.6 2 1.6 4 0 6s1.6 4 0 6M12 3c-1.6 2 1.6 4 0 6s1.6 4 0 6M16 3c-1.6 2 1.6 4 0 6s1.6 4 0 6M4 20h16"/>',
+  washer: '<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="13" r="4.5"/><path d="M8 6.5h.01M11 6.5h3"/>',
+  fridge: '<rect x="6" y="2.5" width="12" height="19" rx="2"/><path d="M6 10h12M9 5.5v2M9 13v3"/>',
+  cook: '<path d="M4 10h16v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM2 10h2M20 10h2M9.5 6.5c0-1.5 1-1.5 1-3M13.5 6.5c0-1.5 1-1.5 1-3"/>',
+  server: '<rect x="4" y="3.5" width="16" height="7" rx="1.5"/><rect x="4" y="13.5" width="16" height="7" rx="1.5"/><path d="M8 7h.01M8 17h.01M12 7h4M12 17h4"/>',
+  pc: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/>',
+  tv: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="m8 3 4 4 4-4"/>',
+  light: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/>',
+  fan: '<circle cx="12" cy="12" r="1.5"/><path d="M12 10.5C12 6 14 4 16.5 5S16 10 13.3 11.2M13.5 12c4.5 0 6.5 2 5.5 4.5S14 16 12.8 13.3M12 13.5c0 4.5-2 6.5-4.5 5.5S8 14 10.7 12.8M10.5 12C6 12 4 10 5 7.5S10 8 11.2 10.7"/>',
+  pool: '<path d="M2 14c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 19c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M8 10V5a2 2 0 0 1 4 0M16 10V4"/>',
 };
+
+// A fitting symbol for a consumer, guessed from its HA icon, name and entity id (German and English).
+// The order matters: "Wärmepumpe" must win over "Pumpe", "Warmwasser" over "Wasser"/"Heizung".
+const GUESS = [
+  ["heatpump", /w(ä|ae)rmepumpe|heat[-_ ]?pump|\bwp\b/],
+  ["water", /warmwasser|boiler|water[-_ ]?heater|hot[-_ ]?water|durchlauf|therme|water-boiler/],
+  ["heat", /heiz|fbh|fu(ß|ss)boden|floor|heater|heating|radiator|infrarot/],
+  ["fan", /klima|air[-_ ]?con|\bac\b|l(ü|ue)ft|ventil|\bfan\b|hvac|dehumid|entfeucht/],
+  ["washer", /wasch|washer|washing|trockner|dryer|tumble|sp(ü|ue)l|dish/],
+  ["fridge", /k(ü|ue)hl|gefrier|fridge|freezer/],
+  ["cook", /herd|ofen|oven|stove|koch|cook|induktion|k(ü|ue)che|kitchen|kettle|toaster|coffee|kaffee/],
+  ["server", /server|\bnas\b|rack|netzwerk|network|router|switch\b/],
+  ["pc", /schreibtisch|desk|\bpc\b|computer|b(ü|ue)ro|office|monitor|laptop|workstation/],
+  ["tv", /\btv\b|fernseh|television|beamer|projector|media|multimedia|sonos|speaker/],
+  ["light", /licht|light|lamp|leucht|bulb/],
+  ["pool", /pool|teich|pond|pumpe|pump/],
+  ["car", /wallbox|auto\b|\bcar\b|ev[-_ ]?charger/],
+];
+export function guessIcon(...hints) {
+  const s = hints.filter(Boolean).join(" ").toLowerCase();
+  return GUESS.find(([, re]) => re.test(s))?.[0] || "plug";
+}
 export const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k] || ICONS.plug}</svg>`;
 const ARROW = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8M6.5 2.5 10 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const SVGNS = "http://www.w3.org/2000/svg";
@@ -62,7 +96,7 @@ export const STYLE = `
 .tile.sm .nm{display:block;font-size:14px;color:var(--ink)}
 .tile.sm small{font-size:12px;min-height:0}
 .tile.sm .tv{margin:0}.tile.sm .tv b{font-size:18px}.tile.sm .tv span{font-size:12px}.tile.sm .tv b.na{font-size:13px}
-.tile.sm .sp{position:absolute;left:0;right:0;bottom:0;height:16px;margin:0;opacity:.55;pointer-events:none}
+.tile.sm .sp{position:absolute;left:0;right:0;bottom:0;height:11px;margin:0;opacity:.75;pointer-events:none}
 .hub{grid-column:2;justify-self:center;position:relative;z-index:1;width:min(100%,212px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;text-align:center;
   background:radial-gradient(circle at 50% 32%,var(--surface),var(--surface-alt));box-shadow:var(--lift),0 0 0 1px var(--rule)}
 .hub{cursor:pointer;transition:transform .2s,box-shadow .2s;outline:none}
@@ -326,7 +360,7 @@ export function spark(sr, c, small) {
   const last = (() => { for (let i = Math.min(cut, n - 1); i >= 0; i--) if (v[i] != null) return i; return null; })();
   const first = v.findIndex((x) => x != null);
   const area = past && last != null && !small ? `<path d="${past}L${X(last)},${zero}L${X(first)},${zero}Z" style="fill:var(--${c})" fill-opacity=".16" stroke="none"/>` : "";
-  const smallArea = past && last != null && small ? `<path d="${past}L${X(last)},${H}L${X(first)},${H}Z" style="fill:var(--${c})" fill-opacity=".22" stroke="none"/>` : "";
+  const smallArea = past && last != null && small ? `<path d="${past}L${X(last)},${H}L${X(first)},${H}Z" style="fill:var(--${c})" fill-opacity=".2" stroke="none"/><path d="${past}" fill="none" style="stroke:var(--${c})" stroke-opacity=".7" stroke-width="1.2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>` : "";
   const mark = sr.sel != null && sr.sel >= 0 && sr.sel < n && !small
     ? `<line x1="${X(sr.sel)}" x2="${X(sr.sel)}" y1="0" y2="${H}" style="stroke:var(--${c})" stroke-opacity=".55" vector-effect="non-scaling-stroke"/>` : "";
   return `<svg class="sp" viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true">`
