@@ -57,7 +57,7 @@ h2{font-size:clamp(22px,2.8vw,30px);line-height:1.15;margin:0;font-weight:700;le
 .tipbar{flex:0 1 380px;min-width:min(100%,260px);border:1px solid color-mix(in srgb,var(--accent) 30%,var(--rule));background:var(--accent-soft);border-radius:12px}
 .tipbar summary{display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;list-style:none;font-size:14px;font-weight:600}
 .tipbar summary::-webkit-details-marker{display:none}
-.tipbar summary>span{flex:1;min-width:0}
+.tipbar summary>span{flex:1;min-width:0}.tipbar summary>.chev{flex:none;display:grid}
 .tipbar summary .n{flex:none;font-size:12px;font-weight:600;padding:2px 7px;border-radius:99px;background:var(--surface);color:var(--accent)}
 .tipbar summary svg{flex:none;color:var(--accent)}
 .tipbar summary .chev{transition:transform .2s;color:var(--mute)}.tipbar[open] summary .chev{transform:rotate(180deg)}
@@ -222,9 +222,16 @@ ${SETTINGS_STYLE}
   .card{padding:14px 12px;border-radius:12px}.flow{padding:10px 10px 12px}
   .kpi{flex:1 1 28%;min-width:0;padding:7px 10px}.kpi b{font-size:16px}
   .tlo{margin-left:0}
-  .today{flex-wrap:wrap;padding:12px}
-  .today .tis{flex-basis:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;order:3}
-  .today .tt{flex:1}
+  .hero h2{font-size:21px}
+  .kpis{flex-wrap:nowrap;gap:6px;margin-top:10px}.kpi{padding:5px 10px}.kpi b{font-size:15px}
+  .tipbar summary{padding:8px 10px}.tipbar:not([open]) summary>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .today{flex-wrap:wrap;gap:10px 12px;padding:10px 12px;margin-bottom:12px}
+  .ring{width:40px;height:40px}.ring::before{inset:5px}.ring b{font-size:11px}
+  .today .tt{flex:1;flex-direction:row;align-items:baseline;gap:8px}
+  .today .tt small+small{display:none}
+  .today .tis{flex-basis:100%;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 8px;order:3}
+  .today .ti small{font-size:11px;gap:4px}.today .ti small i{width:6px;height:6px}
+  .today .ti b{font-size:14px}.today .ti em{font-size:11px}
   .chart svg{height:120px}
 }
 @media(prefers-reduced-motion:reduce){.lbar div,.lbar i,.band .rib,.tipbar summary .chev,details.more summary svg{transition:none}.band .dt{animation:none;opacity:0}.sheet,.scrim{animation:none}}
