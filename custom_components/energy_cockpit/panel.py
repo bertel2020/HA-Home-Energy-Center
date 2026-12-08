@@ -51,4 +51,5 @@ async def async_register_panel(hass: HomeAssistant) -> None:
 @callback
 def async_remove_panel(hass: HomeAssistant) -> None:
     """Remove the sidebar entry."""
-    frontend.async_remove_panel(hass, PANEL_URL)
+    if PANEL_URL in hass.data.get(frontend.DATA_PANELS, {}):
+        frontend.async_remove_panel(hass, PANEL_URL)

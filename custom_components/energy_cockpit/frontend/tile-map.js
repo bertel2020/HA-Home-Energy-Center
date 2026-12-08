@@ -19,7 +19,7 @@ export const ICONS = {
   dots: '<circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/>',
   house: '<path d="M3 11 12 3l9 8M5 9.5V21h14V9.5"/>',
 };
-const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k] || ICONS.plug}</svg>`;
+export const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k] || ICONS.plug}</svg>`;
 const ARROW = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8M6.5 2.5 10 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const SVGNS = "http://www.w3.org/2000/svg";
 
@@ -65,6 +65,11 @@ export const STYLE = `
 .tile.sm .sp{position:absolute;left:0;right:0;bottom:0;height:16px;margin:0;opacity:.55;pointer-events:none}
 .hub{grid-column:2;justify-self:center;position:relative;z-index:1;width:min(100%,212px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;text-align:center;
   background:radial-gradient(circle at 50% 32%,var(--surface),var(--surface-alt));box-shadow:var(--lift),0 0 0 1px var(--rule)}
+.hub{cursor:pointer;transition:transform .2s,box-shadow .2s;outline:none}
+.hub:hover{transform:scale(1.015)}
+.hub:focus-visible{outline:2px solid var(--accent);outline-offset:10px}
+.hub[aria-pressed=true]{box-shadow:var(--lift),0 0 0 2px var(--accent)}
+.tm.sel .tile[aria-pressed=false]:hover{opacity:.85}
 .hub::before{content:"";position:absolute;inset:-7px;border-radius:50%;background:var(--ring,var(--rule));-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 6px));mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 6px));transition:background .4s}
 .hub>div{display:flex;flex-direction:column;align-items:center;gap:1px;padding:0 18px}
 .hub .ic{width:28px;height:28px;color:var(--mute)}
@@ -78,7 +83,7 @@ export const STYLE = `
 .ln .dt.rev{animation-direction:reverse}
 .tm.paused .ln .dt{animation-play-state:paused;opacity:0}
 @keyframes tmflow{to{stroke-dashoffset:-24}}
-@media(prefers-reduced-motion:reduce){.ln .dt{animation:none;opacity:0}.tile,.hub::before,.socb i{transition:none}.tile:hover{transform:none}}
+@media(prefers-reduced-motion:reduce){.ln .dt{animation:none;opacity:0}.tile,.hub,.hub::before,.socb i{transition:none}.tile:hover,.hub:hover{transform:none}}
 .tm.v{grid-template-columns:minmax(0,1fr);row-gap:36px;padding:0}
 .tm.v .col{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:46px;row-gap:10px;grid-column:1}
 .tm.v .hub{grid-column:1;width:184px}
@@ -95,7 +100,8 @@ export const STYLE = `
 export class TileMap {
   /**
    * @param {HTMLElement} host  element the map fills (its width drives the layout)
-   * @param {object} opts  { build(vertical) -> model, fmt(w) -> string }
+   * @param {object} opts  { build(vertical) -> model, fmt(w) -> string, onSelect(key|null) }
+   * The hub is selectable too, with the key "house".
    */
   constructor(host, opts) {
     this.host = host;
@@ -115,10 +121,11 @@ export class TileMap {
       this.draw();
     });
     this._ro.observe(host);
-    this.root.addEventListener("click", (e) => { const t = e.target.closest(".tile"); if (t) this.select(t.dataset.k); });
+    const pick = (t) => { this.select(t.dataset.k); this.opts.onSelect?.(this.sel); };
+    this.root.addEventListener("click", (e) => { const t = e.target.closest(".tile,.hub"); if (t) pick(t); });
     this.root.addEventListener("keydown", (e) => {
-      const t = e.target.closest(".tile");
-      if (t && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); this.select(t.dataset.k); }
+      const t = e.target.closest(".tile,.hub");
+      if (t && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pick(t); }
     });
   }
 
@@ -136,6 +143,12 @@ export class TileMap {
     this._applySel();
   }
 
+  // Set the selection from outside (the detail sheet closes), without toggling.
+  setSelected(key) {
+    this.sel = key;
+    this._applySel();
+  }
+
   draw() {
     const W = this.host.clientWidth;
     if (!W) return;
@@ -143,7 +156,7 @@ export class TileMap {
     const m = this.opts.build(vert);
     this.model = m;
     const all = [...m.sources, ...m.consumers];
-    if (this.sel && !all.some((s) => s.k === this.sel)) this.sel = null;
+    if (this.sel && this.sel !== "house" && !all.some((s) => s.k === this.sel)) { this.sel = null; this.opts.onSelect?.(null); }
     // Rebuild the skeleton only when the set of stations or the orientation changes.
     const sig = `${vert}|${m.sources.map((s) => s.k).join()}|${m.consumers.map((s) => s.k).join()}`;
     if (sig !== this.sig) {
@@ -151,7 +164,7 @@ export class TileMap {
       this.root.classList.toggle("v", vert);
       this.root.innerHTML = `<svg class="ln" aria-hidden="true"><defs><filter id="tmglow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs></svg>`
         + `<div class="col src">${m.sources.map((s) => this._shell(s, false)).join("")}</div>`
-        + `<div class="hub" role="img"><div></div></div>`
+        + `<div class="hub" data-k="house" role="button" tabindex="0" aria-pressed="false"><div></div></div>`
         + `<div class="col dst">${m.consumers.map((s) => this._shell(s, true)).join("")}</div>`;
       this.lines = {};
     }
@@ -277,21 +290,23 @@ export class TileMap {
 
   _applySel() {
     this.root.classList.toggle("sel", !!this.sel);
-    this.root.querySelectorAll(".tile").forEach((t) => t.setAttribute("aria-pressed", t.dataset.k === this.sel));
-    for (const g of Object.values(this.lines || {})) g.style.opacity = !this.sel || g.dataset.tags.split(" ").includes(this.sel) ? 1 : 0.15;
+    this.root.querySelectorAll(".tile,.hub").forEach((t) => t.setAttribute("aria-pressed", t.dataset.k === this.sel));
+    // The house is fed by every line, so selecting it keeps all of them lit.
+    const lit = (g) => !this.sel || this.sel === "house" || g.dataset.tags.split(" ").includes(this.sel);
+    for (const g of Object.values(this.lines || {})) g.style.opacity = lit(g) ? 1 : 0.15;
   }
 }
 
 const f = (n) => n.toFixed(1);
 
 // "1,95 kW" -> ["1,95", "kW"]
-function splitUnit(t) {
+export function splitUnit(t) {
   const i = t.lastIndexOf(" ");
   return i > 0 ? [t.slice(0, i), t.slice(i + 1)] : [t, ""];
 }
 
 // Today's hours as a small area chart: measured part solid, forecast dashed, selected hour marked.
-function spark(sr, c, small) {
+export function spark(sr, c, small) {
   const v = sr.v, n = v.length;
   if (n < 2 || !v.some((x) => x != null && x !== 0)) return "";
   const lo = sr.lo ?? Math.min(0, ...v.filter((x) => x != null)), hi = sr.hi ?? Math.max(1, ...v.filter((x) => x != null));

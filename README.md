@@ -9,7 +9,7 @@ Live-Energiefluss deines Hauses als eigene Seite in der Home-Assistant-Seitenlei
 - **Rollen statt Geräte:** Du ordnest deine vorhandenen Sensoren zu (Netzzähler, PV, Akku, Wallbox, Verbraucher). Die Integration spricht keine Hardware selbst an.
 - **Vorzeichen vereinheitlicht:** Ob dein Akku Laden positiv oder negativ zählt, stellst du einmal ein. Danach rechnet alles einheitlich.
 - **Bilanz und Herkunft:** Hausverbrauch, Anteil von Sonne, Akku und Netz, nicht erfasster Rest und Netzkosten pro Stunde.
-- **Energiefluss:** Quellen links, Verbraucher rechts, das Haus als runder Knoten mit Herkunftsring in der Mitte. Jede Kachel zeigt Leistung, Zustand und den heutigen Verlauf, Akku und Auto den Ladestand. „Wer versorgt wen“ klappt pro Verbraucher eine Leiste nach Herkunft auf, das „Stromband“ zeigt alle Flüsse als Sankey-Diagramm. Kacheln lassen sich auswählen, die Bewegung lässt sich anhalten.
+- **Energiefluss:** Quellen links, Verbraucher rechts, das Haus als runder Knoten mit Herkunftsring in der Mitte. Jede Kachel zeigt Leistung, Zustand und den heutigen Verlauf, Akku und Auto den Ladestand. „Wer versorgt wen“ klappt pro Verbraucher eine Leiste nach Herkunft auf, das „Stromband“ zeigt alle Flüsse als Sankey-Diagramm. Ein Klick auf eine Kachel oder das Haus öffnet Details: Tagesverlauf, Herkunft des Stroms, Kennzahlen und den Verlauf in Home Assistant. Die Bewegung lässt sich anhalten.
 - **Verlauf und Prognose:** Eine Zeitleiste von gestern bis morgen Abend. Vergangene Stunden kommen aus der Langzeitstatistik, die Prognose aus der Solarprognose deines Energie-Dashboards und deinem Verbrauch der letzten 7 Tage. Dazu eine Tagesbilanz mit Kosten.
 - **Auto und Akku:** Ladelinie und Fahrplan bis zum Ladeziel, ob sich Warten auf Sonne lohnt, Füllstand des Hausakkus bis zum Abend. Lademodus und Ladeziel (zum Beispiel von evcc) können Admins direkt im Panel ändern.
 - **Empfehlungen:** Wann große Geräte am besten laufen, ob das Auto auf Sonne warten sollte, wann der Akku leer ist, wie hoch die Grundlast nachts ist.
@@ -42,15 +42,15 @@ starten.
 
 ## Einrichtung
 
-Die Einrichtung hat fünf kurze Schritte. Alles außer dem Netzzähler ist optional und lässt sich später unter **Konfigurieren** ändern.
+Beim Hinzufügen der Integration gibt es nur einen Bestätigungsschritt. Danach erscheint **Energy Cockpit** in der Seitenleiste. Die Zuordnung machst du dort unter dem Zahnrad oben rechts (nur für Admins). Das Panel bietet zu jeder Rolle nur passende Entitäten an, mit Suche und aktuellem Wert:
 
-1. **Netz:** Netzleistung (positiv bei Bezug) und optional ein Zähler für das ganze Haus.
-2. **Quellen:** PV-Sensoren (einer pro Anlage), Akkuleistung, Ladestand, nutzbare Kapazität und Reserve.
-3. **Auto und Wallbox:** Wallbox-Leistung, Ladestand und Akkugröße des Autos, Ladeziel, optional Lademodus und Ladeziel von evcc, eingesteckt-Sensor.
-4. **Verbraucher:** Geräte mit eigenem Zähler.
-5. **Tarif:** fester Preis und Einspeisevergütung, oder ein Preis-Sensor für dynamische Tarife. Optional ein Börsenpreis-Sensor (zum Beispiel EPEX) mit Aufschlag in ct/kWh für den Tarifvergleich.
+- **Netz:** Netzzähler (Pflicht, positiv bei Bezug), optional ein Zähler für das ganze Haus.
+- **Sonne & Akku:** PV-Sensoren (einer pro Anlage), Akkuleistung, Ladestand, nutzbare Kapazität und Reserve.
+- **Auto & Wallbox:** Wallbox-Leistung, Ladestand und Akkugröße, Ladeziel, optional Lademodus und Ladeziel von evcc sowie ein Sensor für „eingesteckt“.
+- **Verbraucher:** Geräte mit eigenem Zähler.
+- **Tarif:** fester Preis und Einspeisevergütung oder ein Preis-Sensor, optional ein Börsenpreis (zum Beispiel EPEX) mit Aufschlag für den Tarifvergleich.
 
-Danach erscheint **Energy Cockpit** in der Seitenleiste.
+Felder, die selten gebraucht werden (Vorzeichen, Offline-Erkennung, Ladeleistung), liegen unter **Weitere Optionen**. Beim Speichern prüft Home Assistant Einheit und Existenz jeder Entität, danach lädt das Cockpit kurz neu.
 
 Voraussetzung ist Home Assistant 2025.1 oder neuer. Für den Verlauf brauchen die Sensoren eine `state_class`, sonst speichert Home Assistant keine Stundenwerte; das Panel nennt fehlende Sensoren.
 
