@@ -53,6 +53,8 @@ const hass = {
   language: new URLSearchParams(location.search).get("lang") || "de", user: { is_admin: true }, states,
   callWS: async (msg) => {
     if (msg.type === "energy_cockpit/config") return { config: structuredClone(config) };
+    // What the Energy dashboard would propose; the page only offers it for empty fields.
+    if (msg.type === "energy_cockpit/config/suggest") return { config: { grid_power: "sensor.grid", pv_power: ["sensor.pv_dach", "sensor.balkon"], battery_power: "sensor.solarbank", battery_invert: true, consumers: ["sensor.wp", "sensor.desk"], feed_in: 14.54 } };
     if (msg.type === "energy_cockpit/config/set") {
       await new Promise((r) => setTimeout(r, 400));
       const errors = {};

@@ -117,14 +117,21 @@ Vereinfachungen: Alles aus Stundenmitteln der Langzeitstatistik. Ersparnis heiß
 - Bilanz als Kennzahlen mit Umschalter (Gestern/Heute/Morgen, Monat/Vormonat/Jahr) statt Tabellen.
 - Mehrsprachig von Anfang an: alle Panel-Texte in `frontend/i18n.js` (Deutsch und Englisch), Sprache folgt Home Assistant und wechselt ohne Neuladen. Das Backend liefert Empfehlungen und Ladezeitpunkte nur noch als Kennung und Zahlen (`{id, c, prio, p}`, `{day, hour}`), die Texte baut das Panel. Eine weitere Sprache ist ein weiterer Block in `i18n.js`.
 
+### Lücken und Erweiterungen (8. Dezember 2026, Version 0.2.0)
+
+- Vorschlag aus dem Energie-Dashboard (`energy_cockpit/config/suggest`, nur Admins, liest nur): Leistungssensor aus dem Dashboard, sonst der des gleichen Geräts. Unterzähler (`included_in_stat`) bleiben draußen, damit nichts doppelt zählt.
+- Ein Sensor darf nur eine Rolle haben: Der Server lehnt Doppelte ab (`duplicate`), der Picker bietet belegte Sensoren nicht mehr an.
+- Ausgeblendete Felder bleiben beim Speichern erhalten. Scheitern nur sie an der Prüfung, speichert die Seite ohne sie.
+- Wandtablet: Route `/energy-cockpit/fluss` ohne Reiter, Vollbild-Knopf am Energiefluss. CSV-Export der Tagesbilanz.
+- Test, dass Deaktivieren das Panel entfernt und Aktivieren es zurückbringt.
+- Offen in echter HA: Vollbild (die Testseite im Browser-Pane erlaubt es nicht), Vorschlag mit deinen echten Dashboard-Daten.
+
 ## 3. Weitere sinnvolle Erweiterungen (nicht eingeplant)
 
 - **Lovelace-Karte** mit dem kleinen Plan für Dashboards und Wandtablets.
 - **Ereignisse im Plan**, zum Beispiel „Waschmaschine fertig“ oder „Auto voll“ als kurze Markierung in der Zeitleiste.
 - **Anomalien:** Grundlast ungewöhnlich hoch, Gerät läuft seit Stunden.
 - **Mehrere Tarifzonen**, Wärmepumpen-Tarif oder getrennte Zähler.
-- **Export** des Tages als CSV für die eigene Auswertung.
-- **Einstellbarer Startbereich**, damit ein Wandtablet direkt den Plan im Vollbild zeigt.
 
 ## 4. Entscheidungen (8. Dezember 2026)
 

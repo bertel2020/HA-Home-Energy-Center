@@ -57,6 +57,9 @@ async def test_settings_over_websocket(hass: HomeAssistant, hass_ws_client, hass
     assert (await admin.receive_json())["result"]["errors"] == {"grid_power": "required"}
     await admin.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {**MAPPING, "price": 999}})
     assert (await admin.receive_json())["result"]["errors"] == {"price": "invalid"}
+    # One sensor in two roles would count twice: the later role is marked.
+    await admin.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {**MAPPING, "consumers": ["sensor.roof"]}})
+    assert (await admin.receive_json())["result"]["errors"] == {"consumers": "duplicate"}
     assert entry.options == {}
 
     # Cleared fields ("" or []) are dropped; defaults are filled in.
@@ -219,3 +222,60 @@ async def test_surplus_sensor_has_hysteresis(hass: HomeAssistant) -> None:
         await coordinator.async_refresh()
         await hass.async_block_till_done()
         assert hass.states.get(sid).state == expected, grid
+
+
+async def test_disabling_removes_the_panel(hass: HomeAssistant) -> None:
+    _states(hass)
+    entry = MockConfigEntry(domain=DOMAIN, data=MAPPING)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert PANEL_URL in hass.data["frontend_panels"]
+    await hass.config_entries.async_set_disabled_by(entry.entry_id, config_entries.ConfigEntryDisabler.USER)
+    await hass.async_block_till_done()
+    assert PANEL_URL not in hass.data["frontend_panels"]
+    await hass.config_entries.async_set_disabled_by(entry.entry_id, None)
+    await hass.async_block_till_done()
+    assert PANEL_URL in hass.data["frontend_panels"]
+
+
+async def test_suggest_from_energy_dashboard(hass: HomeAssistant, hass_ws_client, hass_read_only_access_token) -> None:
+    from homeassistant.components.energy.data import async_get_manager
+    from homeassistant.helpers import device_registry as dr, entity_registry as er
+
+    _states(hass)
+    entry = MockConfigEntry(domain=DOMAIN, data={})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    # A dishwasher plug with an energy meter and, on the same device, a power sensor.
+    other = MockConfigEntry(domain="plug")
+    other.add_to_hass(hass)
+    dev = dr.async_get(hass).async_get_or_create(config_entry_id=other.entry_id, identifiers={("plug", "dw")})
+    reg = er.async_get(hass)
+    for uid, unit in (("dw_energy", "kWh"), ("dw_power", "W"), ("dw_voltage", "V")):
+        e = reg.async_get_or_create("sensor", "plug", uid, device_id=dev.id, config_entry=other)
+        hass.states.async_set(e.entity_id, "1", {ATTR_UNIT_OF_MEASUREMENT: unit})
+    energy_id = reg.async_get_entity_id("sensor", "plug", "dw_energy")
+    power_id = reg.async_get_entity_id("sensor", "plug", "dw_power")
+
+    manager = await async_get_manager(hass)
+    await manager.async_update({
+        "energy_sources": [{
+            "type": "grid",
+            "flow_from": [{"stat_energy_from": "sensor.grid_kwh", "stat_cost": None, "entity_energy_price": None, "number_energy_price": 0.284}],
+            "flow_to": [{"stat_energy_to": "sensor.grid_out_kwh", "stat_compensation": None, "entity_energy_price": None, "number_energy_price": 0.0811}],
+            "cost_adjustment_day": 0.0,
+        }],
+        "device_consumption": [{"stat_consumption": energy_id}],
+    })
+
+    admin = await hass_ws_client(hass)
+    await admin.send_json_auto_id({"type": "energy_cockpit/config/suggest"})
+    result = (await admin.receive_json())["result"]["config"]
+    assert result == {"price": 28.4, "feed_in": 8.11, "consumers": [power_id]}
+
+    user = await hass_ws_client(hass, hass_read_only_access_token)
+    await user.send_json_auto_id({"type": "energy_cockpit/config/suggest"})
+    assert (await user.receive_json())["error"]["code"] == "unauthorized"

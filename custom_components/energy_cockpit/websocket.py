@@ -10,13 +10,17 @@ from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.const import ATTR_DEVICE_CLASS, ATTR_UNIT_OF_MEASUREMENT
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .config_flow import clean, full_schema, validate
 from .const import (
-    CONF_EV_MODE_ENTITY, CONF_EV_TARGET_ENTITY, DOMAIN, SIGNAL_UPDATE, WS_BALANCE, WS_CONFIG, WS_CONFIG_SET,
-    WS_EV_CONTROL, WS_HISTORY, WS_SUBSCRIBE,
+    CONF_EV_MODE_ENTITY, CONF_EV_TARGET_ENTITY, DOMAIN, PRICE_UNITS, SIGNAL_UPDATE, WS_BALANCE, WS_CONFIG,
+    WS_CONFIG_SET, WS_EV_CONTROL, WS_HISTORY, WS_SUBSCRIBE, WS_SUGGEST,
 )
+from .model import UNIT_FACTORS
+from .suggest import suggest
 
 
 @callback
@@ -28,6 +32,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_balance)
     websocket_api.async_register_command(hass, ws_config)
     websocket_api.async_register_command(hass, ws_config_set)
+    websocket_api.async_register_command(hass, ws_suggest)
 
 
 @callback
@@ -202,3 +207,68 @@ def ws_config_set(
     if entry.state is not ConfigEntryState.LOADED:
         hass.config_entries.async_schedule_reload(entry.entry_id)
     connection.send_result(msg["id"], {"ok": True, "changed": changed})
+
+
+# Words that mark the main power or charge sensor of a device among several candidates.
+_POWER_WORDS = ("power", "leistung", "wirkleistung", "rate")
+_SOC_WORDS = ("soc", "ladestand", "state_of_charge", "battery_level", "akku")
+
+
+def _common(a: str, b: str) -> int:
+    n = 0
+    for x, y in zip(a.split(".")[-1], b.split(".")[-1]):
+        if x != y:
+            break
+        n += 1
+    return n
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_SUGGEST})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_suggest(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Role mapping proposed from the Energy dashboard. Admins only; reads, never writes."""
+    try:
+        from homeassistant.components.energy.data import async_get_manager  # noqa: PLC0415
+
+        prefs = (await async_get_manager(hass)).data
+    except Exception:  # noqa: BLE001 - energy not set up or changed: nothing to suggest
+        prefs = None
+
+    reg = er.async_get(hass)
+
+    def attrs(eid: str) -> dict[str, Any]:
+        st = hass.states.get(eid)
+        return dict(st.attributes) if st else {}
+
+    def is_power(eid: str) -> bool:
+        return eid.startswith("sensor.") and DOMAIN not in eid and attrs(eid).get(ATTR_UNIT_OF_MEASUREMENT) in UNIT_FACTORS
+
+    def siblings(eid: str) -> list[str]:
+        entry = reg.async_get(eid)
+        if not entry or not entry.device_id:
+            return []
+        return [e.entity_id for e in er.async_entries_for_device(reg, entry.device_id) if e.entity_id != eid]
+
+    def best(eid: str, cands: list[str], words: tuple[str, ...], device_class: str) -> str | None:
+        if not cands:
+            return None
+        score = lambda c: (attrs(c).get(ATTR_DEVICE_CLASS) == device_class,  # noqa: E731
+                           any(w in c for w in words), _common(c, eid))
+        return max(cands, key=score)
+
+    def power_of(eid: str) -> str | None:
+        return best(eid, [c for c in siblings(eid) if is_power(c)], _POWER_WORDS, "power")
+
+    def soc_of(eid: str) -> str | None:
+        cands = [c for c in siblings(eid) if c.startswith("sensor.")
+                 and (attrs(c).get(ATTR_DEVICE_CLASS) == "battery" or attrs(c).get(ATTR_UNIT_OF_MEASUREMENT) == "%")]
+        return best(eid, cands, _SOC_WORDS, "battery")
+
+    def is_price(eid: str) -> bool:
+        return str(attrs(eid).get(ATTR_UNIT_OF_MEASUREMENT, "")).replace(" ", "").lower() in PRICE_UNITS
+
+    config = suggest(prefs, is_power=is_power, power_of=power_of, soc_of=soc_of, is_price=is_price)
+    connection.send_result(msg["id"], {"config": config})
