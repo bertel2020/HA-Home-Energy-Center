@@ -19,12 +19,14 @@
 <energy-cockpit-panel id="p"></energy-cockpit-panel>
 <script type="module">
 const data = await (await fetch("./harness-data.json")).json();
+const history = await (await fetch("./harness-history.json")).json();
 let push = null, current = Object.keys(data)[0];
 const hass = {
   language: "de", user: { is_admin: true },
+  callWS: async (msg) => (msg.type === "energy_cockpit/history" ? history : Promise.reject(new Error("unknown"))),
   connection: { subscribeMessage: (cb) => { push = cb; cb(data[current]); return Promise.resolve(() => { push = null; }); } },
 };
-await import("../custom_components/energy_cockpit/frontend/energy-cockpit-panel.js?v=dev");
+await import(`../custom_components/energy_cockpit/frontend/energy-cockpit-panel.js?v=${Date.now()}`);
 const p = document.getElementById("p");
 p.hass = hass;
 const dev = document.getElementById("dev");

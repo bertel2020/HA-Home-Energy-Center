@@ -1,8 +1,10 @@
-"""Build sample payloads for dev/panel-harness.html from the real energy model."""
+"""Run with the project venv: .venv/bin/python dev/make_harness_data.py
+
+Build sample payloads for dev/panel-harness.html from the real energy model."""
 import json, sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).parents[1] / "custom_components" / "energy_cockpit"))
-from model import Inputs, compute  # noqa: E402
+sys.path.insert(0, str(Path(__file__).parents[1]))
+from custom_components.energy_cockpit.model import Inputs, compute  # noqa: E402
 
 PV = {"sensor.pv_dach": "PV Dach", "sensor.balkon": "Balkonkraftwerk"}
 CONS = {"sensor.wp": "Wärmepumpe", "sensor.fbh_bad": "FBH Bad", "sensor.ww": "Warmwasser",
@@ -38,3 +40,39 @@ data = {
 out = Path(__file__).with_name("harness-data.json")
 out.write_text(json.dumps(data, ensure_ascii=False, indent=1))
 print("wrote", out)
+
+# ---- timeline for the harness: mockup's real hourly means, profile days repeat yesterday ----
+from datetime import datetime, timedelta  # noqa: E402
+from zoneinfo import ZoneInfo  # noqa: E402
+from custom_components.energy_cockpit.history import build_timeline  # noqa: E402
+
+TZ = ZoneInfo("Europe/Berlin")
+UTC = ZoneInfo("UTC")
+grid = [1599,1428,1309,1515,1279,1481,1337,1542,1460,1625,1129,1218,805,963,1167,1350,964,1219,1519,1303,1107,1873,2257,2189,1367,1234,1534,1364,1491,1213,1360,1208,1419,1290,888]
+roof = [0]*8+[48,335,652,812,815,879,573,147,5]+[0]*15+[58,266,699]
+bkw = [0]*9+[26,60,83,83,91,56,7]+[0]*16+[0,22,45]
+batt = [0]*9+[-26,-59,-83,-82,-92,-54,-7,341,32]+[0]*15+[-22,-45]
+soc = [7]*9+[8,12,18,21,24,26,27,22]+[7]*15+[7,8,11]
+now = datetime(2026, 12, 8, 11, 17, tzinfo=TZ)
+yday = datetime(2026, 12, 7, tzinfo=TZ)
+conf = {"grid_power": "g", "pv_power": list(PV), "battery_power": "b", "battery_soc": "soc", "consumers": list(CONS), "ev_power": "ev"}
+means = {k: {} for k in ["g", "b", "soc", "ev", *PV, *CONS]}
+for day in range(-7, 2):
+    for i in range(24 if day < 1 else 11):
+        src = i if day < 1 else 24 + i
+        t = (datetime(2026, 12, 8, tzinfo=TZ) + timedelta(days=day - 1)).replace(hour=i).astimezone(UTC)
+        means["g"][t] = grid[src]; means["b"][t] = -batt[src]; means["soc"][t] = soc[src]; means["ev"][t] = 0.0
+        means["sensor.pv_dach"][t] = roof[src]; means["sensor.balkon"][t] = bkw[src]
+        house = grid[src] + roof[src] + bkw[src] + batt[src]
+        heat = 968 if i % 3 else 1327
+        for k, w in zip(CONS, [heat, 400 if 5 <= i <= 8 else 150, 359 if i in (6, 18) else 0, 120 if 6 <= i <= 9 else 0, 66 if 8 <= i <= 18 else 5, 51.5, 5.4, 0, 0]):
+            means[k][t] = w
+fc = {}
+for d, prof in ((0, {11: 760, 12: 910, 13: 1250, 14: 880, 15: 260, 16: 20}), (1, {8: 60, 9: 300, 10: 700, 11: 1000, 12: 1150, 13: 1100, 14: 800, 15: 400, 16: 30})):
+    for hr, wh in prof.items():
+        fc[(datetime(2026, 12, 8, tzinfo=TZ) + timedelta(days=d)).replace(hour=hr).astimezone(UTC)] = float(wh)
+tl = build_timeline(conf, means, fc, now, TZ, lambda t: 0.284, 0.08)
+tl["available"] = True
+tl["missing"] = []
+Path(__file__).with_name("harness-history.json").write_text(json.dumps(tl, ensure_ascii=False))
+print("wrote history", len(tl["hours"]), "hours, now", tl["now_index"])

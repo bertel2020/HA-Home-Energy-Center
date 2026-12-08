@@ -112,3 +112,15 @@ async def test_stale_check_is_opt_in(hass: HomeAssistant) -> None:
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     assert entry.runtime_data._stale_ids() == set()
+
+
+async def test_history_without_recorder(hass: HomeAssistant, hass_ws_client) -> None:
+    _states(hass)
+    entry = MockConfigEntry(domain=DOMAIN, data=MAPPING)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "energy_cockpit/history"})
+    msg = await client.receive_json()
+    assert msg["success"] and msg["result"] == {"available": False, "reason": "recorder"}

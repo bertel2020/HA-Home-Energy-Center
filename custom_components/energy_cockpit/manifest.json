@@ -1,9 +1,20 @@
 {
   "domain": "energy_cockpit",
   "name": "Energy Cockpit",
-  "codeowners": ["@bertel2020"],
+  "after_dependencies": [
+    "energy",
+    "recorder"
+  ],
+  "codeowners": [
+    "@bertel2020"
+  ],
   "config_flow": true,
-  "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
+  "dependencies": [
+    "frontend",
+    "http",
+    "panel_custom",
+    "websocket_api"
+  ],
   "documentation": "https://github.com/bertel2020/HA-Energy-Cockpit",
   "integration_type": "service",
   "iot_class": "calculated",

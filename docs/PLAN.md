@@ -69,13 +69,18 @@ Stand 8. Dezember 2026. Grundlage: das Klick-Mockup (`mockup/index.html`), das I
 
 Stand 8. Dezember 2026: Schritte 1 bis 4 sind umgesetzt (`frontend/flow-map.js`, Panel neu) und auf der Testseite `dev/panel-harness.html` mit Beispieldaten aus dem echten Rechenmodell geprüft, bei 1280 und 375 px, hell und dunkel. Mehr als 8 Verbraucher (schmal: 5) werden zu „Weitere“ zusammengefasst; die Tabelle zeigt sie einzeln. Ohne Netzzähler sind die Netzlinien grau und ohne Züge.
 
-### Phase 2: Verlauf und Prognose
+### Phase 2: Verlauf und Prognose (umgesetzt, Prüfung in echter HA offen)
 
-1. Websocket-Befehl `energy_cockpit/history`: Stundenwerte aus der Langzeitstatistik (`recorder.statistics_during_period`) für gestern und heute.
-2. Prognose aus Forecast.Solar (Stundenwerte) und Verbrauchsprofil (Mittel der letzten 7 Tage).
-3. Zeitleiste im Panel: Rückblick, jetzt und Prognose bis morgen 24 Uhr.
-4. Tagesbilanz: Netz, PV, Autarkie und Kosten seit Mitternacht.
-5. Pro Array eine Prognosequelle wählbar. Bei dir: Balkon nur Forecast.Solar, kein doppeltes Solcast.
+1. ✓ Websocket-Befehl `energy_cockpit/history`: Stundenmittel aus der Langzeitstatistik, Leistungen vom Recorder in W umgerechnet. Ergebnis 5 Minuten zwischengespeichert, damit mehrere Panels die Datenbank nicht mehrfach abfragen.
+2. ✓ Prognose: Sonne aus den Solarprognosen, die im Energie-Dashboard eingetragen sind (Forecast.Solar, Solcast, …), Verbrauch als Mittel der letzten 7 Tage zur gleichen Stunde. Die PV-Prognose wird im Verhältnis der Arrays der letzten 7 Tage aufgeteilt.
+3. ✓ Zeitleiste im Panel: gestern, heute und morgen als Balken nach Herkunft, Prognose blass, abspielbar, per Tastatur bedienbar. Überschrift und Kostenzeile wechseln in Vergangenheit oder Prognose.
+4. ✓ Tagesbilanz: Haus, Netzbezug mit Kosten, Einspeisung, Sonne, Autarkie für gestern und heute bis zur letzten vollen Stunde, dazu PV-Prognose heute und morgen. Kostenzeile live mit „Heute bis 11 Uhr: …“.
+5. Offen: Prognosequelle pro Array wählbar. Bis dahin zählt, was im Energie-Dashboard eingetragen ist; doppelt eingetragene Prognosen (Forecast.Solar und Solcast für dasselbe Dach) werden addiert.
+
+Grenzen, die im Panel auch so beschrieben sind:
+- Stundenmittel gleichen Wechsel innerhalb einer Stunde aus (kurz Bezug, kurz Einspeisung).
+- Sensoren ohne `state_class` haben keine Langzeitstatistik; das Panel nennt sie unter der Tagesbilanz.
+- Akku und Auto fehlen in der Prognose noch (kommt mit Phase 3).
 
 ### Phase 3: Auto und Akku
 

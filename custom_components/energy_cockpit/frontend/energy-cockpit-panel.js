@@ -8,6 +8,8 @@ const { FlowMap } = await import(new URL(`./flow-map.js${new URL(import.meta.url
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const PAUSE_KEY = "energy-cockpit-trains-paused";
 const CAP = { vertical: 5, horizontal: 8 };
+const HISTORY_REFRESH_MS = 5 * 60 * 1000;
+const PLAY = "M7 4.5v15l13-7.5z", PAUSE = "M6.5 5h4v14h-4zM13.5 5h4v14h-4z";
 
 class EnergyCockpitPanel extends HTMLElement {
   constructor() {
@@ -20,6 +22,11 @@ class EnergyCockpitPanel extends HTMLElement {
     this._timer = null;
     this._map = null;
     this._paused = localStorage.getItem(PAUSE_KEY) === "1";
+    this._hist = null; // timeline from energy_cockpit/history
+    this._idx = null; // selected hour index, null = live
+    this._histAt = 0;
+    this._histTimer = null;
+    this._playTimer = null;
     this.attachShadow({ mode: "open" });
   }
 
@@ -51,12 +58,21 @@ class EnergyCockpitPanel extends HTMLElement {
     this._timer = null;
     this._map?.destroy();
     this._map = null;
+    clearInterval(this._histTimer);
+    this._histTimer = null;
+    this._stopPlay();
   }
 
   _subscribe() {
     this._subscribing = true;
     this._unsub = this._hass.connection.subscribeMessage(
-      (msg) => { this._data = msg; this._error = null; this._retry = 0; this._update(); },
+      (msg) => {
+        this._data = msg;
+        this._error = null;
+        this._retry = 0;
+        if (msg.loaded && !this._histLoading && Date.now() - this._histAt > 60000) this._loadHistory();
+        this._update();
+      },
       { type: "energy_cockpit/subscribe" },
     );
     this._unsub
@@ -68,6 +84,61 @@ class EnergyCockpitPanel extends HTMLElement {
         this._timer = setTimeout(() => { this._timer = null; if (this.isConnected) this._subscribe(); }, wait);
       })
       .finally(() => { this._subscribing = false; });
+  }
+
+  // ---------- timeline data ----------
+
+  async _loadHistory() {
+    if (this._histLoading || !this._hass) return;
+    this._histLoading = true;
+    this._histAt = Date.now();
+    if (!this._histTimer) this._histTimer = setInterval(() => { if (!document.hidden) this._loadHistory(); }, HISTORY_REFRESH_MS);
+    try {
+      const h = await this._hass.callWS({ type: "energy_cockpit/history" });
+      // Keep the selected hour across refreshes by its timestamp.
+      const selT = this._idx != null ? this._hist?.hours[this._idx]?.t : null;
+      this._hist = h.available ? h : null;
+      const i = selT && this._hist ? this._hist.hours.findIndex((x) => x.t === selT) : -1;
+      this._idx = i < 0 || i === this._hist?.now_index ? null : i;
+    } catch (err) {
+      this._hist = null;
+      console.debug("Energy Cockpit: history unavailable", err);
+    } finally {
+      this._histLoading = false;
+    }
+    this._update();
+  }
+
+  // Selected hour of the timeline, or null while showing live values.
+  _hour() {
+    const h = this._hist;
+    if (!h || this._idx == null || this._idx === h.now_index) return null;
+    return h.hours[this._idx] || null;
+  }
+
+  // Live payload, or the same shape filled with the selected hour.
+  _viewData() {
+    const d = this._data, e = this._hour();
+    if (!e) return d;
+    if (!e.snapshot) return { ...d, hour: e, snapshot: null };
+    return {
+      ...d, hour: e, snapshot: e.snapshot, stale: [], price: e.price,
+      cost_rate: e.price == null ? null : (e.snapshot.grid_import / 1000) * e.price,
+      sources: { pv: d.sources.pv.map((p, i) => ({ ...p, w: e.pv?.[i] ?? null })), battery: d.sources.battery && { ...d.sources.battery, soc: e.battery_soc } },
+      consumers: d.consumers.map((c, i) => ({ ...c, w: e.consumers?.[i] ?? null })),
+      ev: d.ev && { ...d.ev, w: e.ev, soc: e.ev_soc },
+    };
+  }
+
+  _days() {
+    const h = this._hist.hours, now = h[this._hist.now_index] || h[Math.floor(h.length / 2)];
+    return { yesterday: h[0].day, today: now.day };
+  }
+
+  _hourLabel(e) {
+    const d = this._days();
+    const day = e.day === d.today ? "Heute" : e.day === d.yesterday ? "Gestern" : "Morgen";
+    return `${day} ${e.hour}–${e.hour + 1} Uhr`;
   }
 
   get _lang() {
@@ -124,6 +195,20 @@ class EnergyCockpitPanel extends HTMLElement {
         th:first-child,td:first-child{text-align:left;padding-left:0}
         thead th{color:var(--mute);font-size:14px}tbody th{font-weight:600}
         tbody small{display:block;color:var(--mute);font-weight:400;font-size:13px}
+        #map.fc .ln{stroke-opacity:.5}#map.fc .trn{opacity:.5}
+        .tl{margin:14px 0 0;max-width:100%}
+        .tlrow{display:flex;align-items:center;gap:10px}
+        .play{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--rule);background:var(--bg);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+        .play svg{width:20px;height:20px;fill:currentColor}
+        .strip{position:relative;flex:1;min-width:0;height:66px;border-radius:8px}
+        .strip svg{display:block;width:100%;height:66px}
+        .strip input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+        .strip:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:3px}
+        .tlo{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:8px 0 0 50px;font-size:14px;color:var(--mute)}
+        .tlo output{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+        .note{font-size:13px;color:var(--mute);max-width:72ch;margin:6px 0 0}
+        h3{font-size:18px;margin:32px 0 4px}
+        #daytab,#tab{overflow-x:auto}
         .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
         .empty{max-width:56ch}
       </style>
@@ -137,6 +222,14 @@ class EnergyCockpitPanel extends HTMLElement {
           <p class="lede" id="lede"></p>
           <div id="hint"></div>
           <div id="map"></div>
+          <div class="tl" id="tl" hidden>
+            <div class="tlrow">
+              <button class="play" type="button" id="play" aria-label="Verlauf abspielen"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="playic" d="${PLAY}"/></svg></button>
+              <div class="strip"><svg id="tlsvg" aria-hidden="true"></svg><input type="range" id="tlr" min="0" max="71" step="1" aria-label="Stunde im Verlauf"></div>
+            </div>
+            <p class="tlo"><output id="tlo" for="tlr"></output><button class="lnk" type="button" id="tlnow" hidden>Zurück zu jetzt</button></p>
+            <p class="note" id="note"></p>
+          </div>
           <ul class="legend" aria-label="Farben">
             <li><i style="--c:var(--pv)"></i>Sonne</li><li><i style="--c:var(--bat)"></i>Akku entlädt</li><li><i style="--c:var(--bat-in)"></i>Akku lädt</li>
             <li><i style="--c:var(--grid)"></i>Netzbezug</li><li><i style="--c:var(--ret)"></i>Einspeisung</li><li><i style="--c:var(--ev)"></i>Auto</li>
@@ -146,6 +239,7 @@ class EnergyCockpitPanel extends HTMLElement {
             <button class="lnk" type="button" id="motbtn" aria-pressed="false">Züge anhalten</button>
           </div>
           <div id="tab" hidden></div>
+          <section id="day" hidden><h3>Tagesbilanz</h3><div id="daytab"></div><p class="note" id="missing"></p></section>
         </section>
       </main>`;
     // ha-menu-button is provided by the HA frontend; it opens the sidebar on narrow screens.
@@ -163,6 +257,11 @@ class EnergyCockpitPanel extends HTMLElement {
       $("tabbtn").textContent = open ? "Tabelle ausblenden" : "Als Tabelle zeigen";
       if (open) this._renderTable();
     });
+    // The strip is drawn in pixels, so it follows the panel width.
+    new ResizeObserver(() => { if (this._hist && this._data) this._renderTimeline(); }).observe(this.shadowRoot.querySelector(".strip"));
+    $("tlr").addEventListener("input", (e) => { this._stopPlay(); this._select(+e.target.value); });
+    $("tlnow").addEventListener("click", () => { this._stopPlay(); this._select(null); });
+    $("play").addEventListener("click", () => (this._playTimer ? this._stopPlay() : this._startPlay()));
     const mot = $("motbtn");
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) mot.hidden = true;
     const syncMot = () => { mot.setAttribute("aria-pressed", this._paused); mot.textContent = this._paused ? "Züge fahren lassen" : "Züge anhalten"; };
@@ -178,7 +277,7 @@ class EnergyCockpitPanel extends HTMLElement {
   // ---------- model for the map and the table ----------
 
   _stations(vertical) {
-    const d = this._data, s = d.snapshot, fmt = (w) => this._fmt(w);
+    const d = this._shown, s = d.snapshot, fmt = (w) => this._fmt(w);
     const mix = s.mix || { sun: 0, battery: 0, grid: 0 };
     // Without a grid meter the grid share is only estimated: grey lines, no trains.
     const gridNa = s.estimated || s.grid_import == null;
@@ -284,54 +383,101 @@ class EnergyCockpitPanel extends HTMLElement {
     const stale = (d.stale || []).length > 0 || gridNa;
     live.classList.toggle("warn", stale);
     live.lastElementChild.textContent = stale ? "Netz: keine Daten" : `Stand ${new Date(d.updated).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit" })}`;
-    $("banner").innerHTML = stale
+
+    // From here on: what the timeline shows, live or a past/forecast hour.
+    const v = this._viewData(), e = v.hour, kind = e?.kind || "live";
+    this._shown = v;
+    $("banner").innerHTML = stale && !e
       ? `<div class="banner" role="status"><strong>Der Netzzähler liefert gerade keine Werte.</strong> ${s.estimated ? "Der Hausverbrauch kommt aus dem Hauszähler, die Herkunft ist geschätzt." : "Ohne Hauszähler als Ersatz lässt sich der Verbrauch nicht berechnen."}</div>`
       : "";
-
-    $("head").textContent = this._headline(s);
-    $("kpis").innerHTML = this._costLine(d, gridNa);
-    $("lede").textContent = this._lede(d, s);
     $("hint").innerHTML = !d.consumers.length && this._hass?.user?.is_admin
       ? `<div class="hint">Noch keine Verbraucher zugeordnet. Unter <a href="/config/integrations/integration/energy_cockpit">Energy Cockpit › Konfigurieren</a> kannst du Messsteckdosen und Zähler hinzufügen, dann bekommt jeder eine eigene Linie.</div>`
       : "";
 
-    if (!this._map) {
-      this._map = new FlowMap($("map"), {
-        build: (vertical) => (this._model = this._stations(vertical)),
-        fmt: (w) => this._fmt(w),
-      });
-      this._map.setPaused(this._paused);
+    const vs = v.snapshot, prefix = e ? `${this._hourLabel(e)}: ` : "";
+    $("map").hidden = !vs;
+    $("map").classList.toggle("fc", kind === "forecast");
+    this.shadowRoot.querySelector(".legend").hidden = !vs;
+    if (!vs) {
+      $("head").textContent = `${prefix}keine Werte`;
+      $("kpis").innerHTML = "";
+      $("lede").textContent = kind === "forecast"
+        ? "Für diese Stunde gibt es weder eine Solarprognose noch Verbrauchswerte aus den letzten Tagen."
+        : "Für diese Stunde hat die Langzeitstatistik keine Werte vom Netzzähler.";
+    } else {
+      $("head").textContent = prefix + this._headline(vs, kind);
+      $("kpis").innerHTML = this._costLine(v, gridNa && !e, kind);
+      $("lede").textContent = this._lede(v, vs, kind);
+      if (!this._map) {
+        this._map = new FlowMap($("map"), {
+          build: (vertical) => (this._model = this._stations(vertical)),
+          fmt: (w) => this._fmt(w),
+        });
+        this._map.setPaused(this._paused);
+      }
+      this._map.draw();
+      if (!$("tab").hidden) this._renderTable();
     }
-    this._map.draw();
-    if (!$("tab").hidden) this._renderTable();
+    this._renderTimeline();
+    this._renderDay();
   }
 
-  _headline(s) {
+  _headline(s, kind = "live") {
     const pct = (v) => Math.round(v * 100);
+    const f = (w) => this._fmt(w);
     const mix = s.mix || { sun: 0, battery: 0, grid: 0 };
-    if (s.house == null) return "Ohne Netzzähler lässt sich der Hausverbrauch gerade nicht berechnen";
-    if (s.estimated) return `Netzwerte fehlen gerade, das Haus braucht rund ${this._fmt(s.house)}`;
-    if (s.grid_export > 0) return `Das Haus versorgt sich selbst und speist ${this._fmt(s.grid_export)} ein`;
-    if (s.grid_import > 0) {
-      if (mix.battery > mix.sun) return `Das Haus zieht ${this._fmt(s.grid_import)} aus dem Netz, der Akku deckt ${pct(mix.battery)} %`;
-      if (mix.sun > 0) return `Das Haus zieht ${this._fmt(s.grid_import)} aus dem Netz, die Sonne deckt ${pct(mix.sun)} %`;
-      return `Das Haus zieht ${this._fmt(s.grid_import)} komplett aus dem Netz`;
+    if (kind === "past") {
+      if (s.grid_export > 0) return `Das Haus hat sich selbst versorgt und ${f(s.grid_export)} eingespeist`;
+      if (s.grid_import > 0) {
+        if (mix.battery > mix.sun) return `Das Haus zog ${f(s.grid_import)} aus dem Netz, der Akku deckte ${pct(mix.battery)} %`;
+        if (mix.sun > 0.005) return `Das Haus zog ${f(s.grid_import)} aus dem Netz, die Sonne deckte ${pct(mix.sun)} %`;
+        return `Das Haus zog ${f(s.grid_import)} komplett aus dem Netz`;
+      }
+      return `Das Haus hat sich selbst versorgt, im Mittel mit ${f(s.house)}`;
     }
-    return `Das Haus versorgt sich gerade selbst mit ${this._fmt(s.house)}`;
+    if (kind === "forecast") {
+      if (s.grid_export > 0) return `Die Sonne soll das ganze Haus decken und etwa ${f(s.grid_export)} einspeisen`;
+      if (mix.sun > 0.005) return `Die Sonne soll etwa ${pct(mix.sun)} % des Hauses decken`;
+      return `Das Haus braucht voraussichtlich ${f(s.grid_import)} aus dem Netz`;
+    }
+    if (s.house == null) return "Ohne Netzzähler lässt sich der Hausverbrauch gerade nicht berechnen";
+    if (s.estimated) return `Netzwerte fehlen gerade, das Haus braucht rund ${f(s.house)}`;
+    if (s.grid_export > 0) return `Das Haus versorgt sich selbst und speist ${f(s.grid_export)} ein`;
+    if (s.grid_import > 0) {
+      if (mix.battery > mix.sun) return `Das Haus zieht ${f(s.grid_import)} aus dem Netz, der Akku deckt ${pct(mix.battery)} %`;
+      if (mix.sun > 0) return `Das Haus zieht ${f(s.grid_import)} aus dem Netz, die Sonne deckt ${pct(mix.sun)} %`;
+      return `Das Haus zieht ${f(s.grid_import)} komplett aus dem Netz`;
+    }
+    return `Das Haus versorgt sich gerade selbst mit ${f(s.house)}`;
   }
 
-  _costLine(d, gridNa) {
+  _costLine(d, gridNa, kind = "live") {
+    if (kind !== "live") {
+      const s = d.snapshot, fc = kind === "forecast" ? " voraussichtlich" : "";
+      if (!(s.grid_import > 0)) return kind === "forecast" ? "In dieser Stunde kommt voraussichtlich nichts aus dem Netz." : "In dieser Stunde kam nichts aus dem Netz.";
+      return d.cost_rate == null ? "" : `Netzbezug in dieser Stunde${fc}: <b>${esc(this._money(d.cost_rate))}</b>.`;
+    }
     if (gridNa) return "Was der Strom gerade kostet, lässt sich ohne Netzzähler nicht sagen.";
-    if (d.cost_rate == null) return "";
-    if (d.cost_rate > 0) return `Netzbezug kostet gerade <b>${esc(this._money(d.cost_rate))} pro Stunde</b>.`;
-    if (d.cost_rate < 0) return `Die Einspeisung bringt gerade <b>${esc(this._money(-d.cost_rate))} pro Stunde</b>, der Strom im Haus kostet nichts.`;
-    return "Das Haus läuft gerade ohne Netz und kostet nichts.";
+    const today = this._hist?.totals?.today;
+    const upto = this._hist?.hours[this._hist.now_index]?.hour;
+    const sofar = today && today.cost_eur > 0 && upto != null ? ` Heute bis ${upto} Uhr: ${esc(this._money(today.cost_eur))}.` : "";
+    if (d.cost_rate == null) return sofar.trim();
+    if (d.cost_rate > 0) return `Netzbezug kostet gerade <b>${esc(this._money(d.cost_rate))} pro Stunde</b>.${sofar}`;
+    if (d.cost_rate < 0) return `Die Einspeisung bringt gerade <b>${esc(this._money(-d.cost_rate))} pro Stunde</b>, der Strom im Haus kostet nichts.${sofar}`;
+    return `Das Haus läuft gerade ohne Netz und kostet nichts.${sofar}`;
   }
 
-  _lede(d, s) {
+  _lede(d, s, kind = "live") {
+    if (kind === "forecast") return "";
     const parts = [];
     const top = d.consumers.filter((c) => c.w > 0).sort((a, b) => b.w - a.w)[0];
-    if (top && s.house > 0) parts.push(`Am meisten zieht gerade ${top.name} mit ${this._fmt(top.w)}, rund ${Math.round(Math.min(1, top.w / s.house) * 100)} % des Hauses.`);
+    const share = top && s.house > 0 ? Math.round(Math.min(1, top.w / s.house) * 100) : 0;
+    if (kind === "past") {
+      if (top) parts.push(`Am meisten zog ${top.name} mit im Mittel ${this._fmt(top.w)}, rund ${share} % des Hauses.`);
+      if (d.ev && d.ev.w > 0) parts.push(`${d.ev.name} hat mit ${this._fmt(d.ev.w)} geladen.`);
+      return parts.join(" ");
+    }
+    if (top && s.house > 0) parts.push(`Am meisten zieht gerade ${top.name} mit ${this._fmt(top.w)}, rund ${share} % des Hauses.`);
     if (d.ev && d.ev.w > 0) parts.push(`${d.ev.name} lädt mit ${this._fmt(d.ev.w)}.`);
     if (s.battery_charge > 0) parts.push(`Der Akku lädt mit ${this._fmt(s.battery_charge)}.`);
     else if (s.battery_discharge > 0) parts.push(`Der Akku gibt ${this._fmt(s.battery_discharge)} ab.`);
@@ -339,10 +485,117 @@ class EnergyCockpitPanel extends HTMLElement {
     return parts.join(" ");
   }
 
+  // ---------- timeline ----------
+
+  _select(i) {
+    this._idx = i == null || i === this._hist?.now_index ? null : i;
+    this._update();
+  }
+
+  _startPlay() {
+    const h = this._hist;
+    if (!h) return;
+    const now = h.now_index ?? 0, last = h.hours.length - 1;
+    let i = this._idx ?? now;
+    const end = i < now ? now : last;
+    if (i >= end) i = i >= last ? 0 : now;
+    this._select(i);
+    this.shadowRoot.getElementById("playic").setAttribute("d", PAUSE);
+    this.shadowRoot.getElementById("play").setAttribute("aria-label", "Verlauf anhalten");
+    this._playTimer = setInterval(() => {
+      const cur = this._idx ?? now;
+      if (cur >= end) { this._stopPlay(); return; }
+      this._select(cur + 1);
+    }, 450);
+  }
+
+  _stopPlay() {
+    if (!this._playTimer) return;
+    clearInterval(this._playTimer);
+    this._playTimer = null;
+    this.shadowRoot.getElementById("playic")?.setAttribute("d", PLAY);
+    this.shadowRoot.getElementById("play")?.setAttribute("aria-label", "Verlauf abspielen");
+  }
+
+  _renderTimeline() {
+    const $ = (id) => this.shadowRoot.getElementById(id);
+    const h = this._hist;
+    $("tl").hidden = !h;
+    if (!h) return;
+    const hours = h.hours, n = hours.length, now = h.now_index, sel = this._idx ?? now;
+    const live = this._data.snapshot;
+    const snap = (i) => (i === now ? live : hours[i].snapshot);
+    const max = Math.max(1, ...hours.map((_, i) => snap(i)?.house || 0));
+    const svg = $("tlsvg"), W = svg.clientWidth || 600, top = 4, base = 46, bw = W / n;
+    svg.setAttribute("viewBox", `0 0 ${W} 66`);
+    let out = "";
+    const days = [];
+    hours.forEach((e, i) => {
+      if (!i || e.day !== hours[i - 1].day) days.push(i);
+      const s = snap(i), x = i * bw + 0.5, w = Math.max(1, bw - 1);
+      const op = i === sel ? 1 : e.kind === "forecast" ? 0.32 : 0.75;
+      if (!s || !(s.house > 0)) { out += `<rect x="${x}" y="${base - 1}" width="${w}" height="1" style="fill:var(--rule)"/>`; return; }
+      const hgt = Math.max(1.5, (s.house / max) * (base - top));
+      const m = s.mix || { sun: 0, battery: 0, grid: 1 };
+      let y = base;
+      for (const [c, sh] of [["grid", m.grid], ["bat", m.battery], ["pv", m.sun]]) {
+        if (!(sh > 0)) continue;
+        const hh = hgt * sh;
+        y -= hh;
+        out += `<rect x="${x}" y="${y}" width="${w}" height="${hh}" style="fill:var(--${c});opacity:${op}"/>`;
+      }
+    });
+    days.forEach((i, k) => {
+      const label = hours[i].day === this._days().yesterday ? "Gestern" : hours[i].day === this._days().today ? "Heute" : "Morgen";
+      if (k) out += `<line x1="${i * bw}" x2="${i * bw}" y1="${top}" y2="${base + 16}" style="stroke:var(--rule)"/>`;
+      out += `<text x="${i * bw + 4}" y="${base + 15}" font-size="12" style="fill:var(--mute)">${label}</text>`;
+    });
+    if (now != null) out += `<path d="M${(now + 0.5) * bw - 5},${base + 6} l5,-5 l5,5z" style="fill:var(--ink)"/>`;
+    out += `<rect x="${sel * bw - 1}" y="${top - 3}" width="${bw + 2}" height="${base - top + 4}" rx="2" fill="none" style="stroke:var(--accent);stroke-width:2"/>`;
+    svg.innerHTML = out;
+
+    const r = $("tlr"), e = hours[sel];
+    r.max = n - 1;
+    r.value = sel;
+    const label = sel === now ? "Jetzt, live" : `${this._hourLabel(e)}${e.kind === "forecast" ? ", Prognose" : ""}`;
+    r.setAttribute("aria-valuetext", label);
+    $("tlo").textContent = label;
+    $("tlnow").hidden = sel === now;
+    $("note").textContent = e.kind === "forecast" && sel !== now
+      ? `Prognose: Sonne aus der Solarprognose des Energie-Dashboards${h.forecast.has_solar_forecast ? "" : " (keine eingerichtet, daher ohne Sonne)"}, Verbrauch als Mittel der letzten ${h.forecast.profile_days} Tage zur gleichen Stunde. Akku und Auto sind noch nicht eingerechnet.`
+      : e.kind === "past" ? "Rückblick: Stundenmittel aus der Langzeitstatistik. Wechsel innerhalb einer Stunde, etwa kurz Bezug und kurz Einspeisung, gleichen sich darin aus." : "";
+  }
+
+  _renderDay() {
+    const $ = (id) => this.shadowRoot.getElementById(id);
+    const h = this._hist;
+    $("day").hidden = !h;
+    if (!h) return;
+    const kwh = (v) => (v == null ? "–" : `${v.toLocaleString(this._lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kWh`);
+    const pc = (v) => (v == null ? "–" : `${Math.round(v * 100)} %`);
+    const row = (name, t, pvExtra = "") => `<tr><th scope="row">${name}</th>`
+      + (t ? `<td>${kwh(t.house_kwh)}</td><td>${kwh(t.grid_import_kwh)}<small>${esc(this._money(t.cost_eur))}</small></td><td>${kwh(t.grid_export_kwh)}</td><td>${kwh(t.pv_kwh)}${pvExtra}</td><td>${pc(t.self_sufficiency)}</td>`
+        : `<td>–</td><td>–</td><td>–</td><td>${pvExtra ? pvExtra.replace(/<\/?small>/g, "") : "–"}</td><td>–</td>`) + "</tr>";
+    const f = h.forecast, now = h.hours[h.now_index];
+    const fcToday = f.today_pv_kwh != null ? `<small>Prognose ${kwh(f.today_pv_kwh)}</small>` : "";
+    const fcTomorrow = f.tomorrow_pv_kwh != null ? `<small>Prognose ${kwh(f.tomorrow_pv_kwh)}</small>` : "";
+    $("daytab").innerHTML = `<table><caption class="sr">Tagesbilanz aus Stundenmitteln</caption>
+      <thead><tr><th scope="col">Tag</th><th scope="col">Haus</th><th scope="col">Netzbezug</th><th scope="col">Einspeisung</th><th scope="col">Sonne</th><th scope="col">Autarkie</th></tr></thead><tbody>`
+      + row("Gestern", h.totals.yesterday)
+      + row(now ? `Heute bis ${now.hour} Uhr` : "Heute", h.totals.today, fcToday)
+      + row("Morgen", null, fcTomorrow) + "</tbody></table>";
+    const d = this._data;
+    const names = new Map([...d.sources.pv, ...d.consumers].map((x) => [x.id, x.name]));
+    const missing = (h.missing || []).map((id) => names.get(id) || id);
+    $("missing").textContent = missing.length
+      ? `Ohne Langzeitstatistik und daher nicht im Verlauf: ${missing.join(", ")}. Solche Sensoren brauchen eine state_class, damit Home Assistant Stundenwerte speichert.`
+      : "Aus Stundenmitteln der Langzeitstatistik.";
+  }
+
   _renderTable() {
     const m = this._model;
     if (!m) return;
-    const s = this._data.snapshot, mix = s.mix || { sun: 0, battery: 0, grid: 0 };
+    const s = this._shown.snapshot, mix = s.mix || { sun: 0, battery: 0, grid: 0 };
     const pc = (v) => `${Math.round(v * 100)} %`;
     const val = (st) => (st.na ? "nicht verfügbar" : this._fmt(st.value));
     const row = (st, withMix) => `<tr><th scope="row">${esc(st.label)}${st.sub ? `<small>${esc(st.sub)}</small>` : ""}</th><td>${esc(val(st))}</td>`
