@@ -187,7 +187,7 @@ export class FlowMap {
     for (const { c, s } of model.hub.mix) if (s > 0) { bar += `<rect x="${bx}" y="${hc.y + 20}" width="${72 * s}" height="6" style="fill:var(--${c})"/>`; bx += 72 * s; }
     const top = `<g role="img" aria-label="${esc(`${model.hub.label} ${model.hub.valueText}, ${model.hub.caption}`)}"><rect x="${hub.l}" y="${hub.t}" width="${hw}" height="${hh}" rx="${vert ? 22 : 28}" fill="var(--bg)" stroke="var(--ink)" stroke-width="4"/>`
       + `<text x="${hc.x}" y="${hc.y - (vert ? 14 : 26)}" text-anchor="middle" font-size="13" style="fill:var(--mute)">${esc(model.hub.label)}</text>`
-      + `<text x="${hc.x}" y="${hc.y + (vert ? 10 : 4)}" text-anchor="middle" font-size="${vert ? 22 : 26}" font-weight="800" style="fill:var(--ink)">${esc(model.hub.valueText)}</text>`
+      + `<text x="${hc.x}" y="${hc.y + (vert ? 10 : 4)}" text-anchor="middle" class="v" font-size="${vert ? 22 : 26}" font-weight="800" style="fill:var(--ink)">${esc(model.hub.valueText)}</text>`
       + `<clipPath id="hbclip"><rect x="${hc.x - 36}" y="${hc.y + 20}" width="72" height="6" rx="3"/></clipPath><rect x="${hc.x - 36}" y="${hc.y + 20}" width="72" height="6" rx="3" style="fill:var(--rule)"/><g clip-path="url(#hbclip)">${bar}</g>`
       + (vert ? "" : `<text x="${hc.x}" y="${hc.y + 48}" text-anchor="middle" font-size="13" style="fill:var(--mute)">${esc(model.hub.caption)}</text>`) + "</g>";
 
@@ -204,7 +204,7 @@ export class FlowMap {
         const ix = src ? 4 : p.x + 24, tx = src ? 42 : p.x + 62, chars = src ? 22 : Math.max(10, Math.floor((W - tx - 8) / 7.4));
         g += `<rect x="${ix}" y="${p.y - 14}" width="28" height="28" rx="8" fill="${col}"/><g transform="translate(${ix + 5},${p.y - 9}) scale(.75)" fill="none" stroke="var(--bg)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${ICONS[st.icon] || ICONS.plug}</g>`;
         g += `<text x="${tx}" y="${p.y - 14}" font-size="13" style="fill:var(--mute)">${esc(cut(st.label, chars))}</text>`
-          + `<text x="${tx}" y="${p.y + 5}" font-size="${st.na ? 14 : 18}" font-weight="${st.na ? 600 : 800}" style="fill:var(--${st.na ? "mute" : "ink"})">${esc(value)}</text>`;
+          + `<text x="${tx}" y="${p.y + 5}" class="${st.na ? "" : "v"}" font-size="${st.na ? 14 : 17}" font-weight="${st.na ? 600 : 800}" style="fill:var(--${st.na ? "mute" : "ink"})">${esc(value)}</text>`;
         if (st.sub) g += `<text x="${tx}" y="${p.y + 23}" font-size="13" style="fill:var(--mute)">${esc(cut(st.sub, chars + 4))}</text>`;
       } else {
         const n = src ? nS : nC, slot = (x1 - x0) / Math.max(1, n), chars = Math.max(6, Math.floor((slot + (src ? 0 : slot) - 6) / 6.6));
