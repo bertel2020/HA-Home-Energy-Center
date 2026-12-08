@@ -200,6 +200,10 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .chart .axis{display:flex;justify-content:space-between;font-size:11px;color:var(--faint);margin-top:4px}
 .chart .mixl{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:12px;color:var(--mute)}
 .chart .mixl span{display:flex;align-items:center;gap:6px}.chart .mixl i{width:8px;height:8px;border-radius:2px;background:var(--c)}
+.chart.soc{margin-top:14px}.chart.soc svg{height:110px;overflow:visible}
+.soc .ln{fill:none;stroke:var(--c);stroke-width:2;stroke-linejoin:round}.soc .ln.fc{stroke-dasharray:4 4;opacity:.7}
+.soc .ar{fill:var(--c);opacity:.12}.soc .rs{stroke:var(--mute);stroke-dasharray:2 3;opacity:.6}.soc .nw{stroke:var(--rule-strong)}
+.soc .mixl i{width:14px;height:2px;border-radius:1px}.soc .mixl i.d{background:repeating-linear-gradient(90deg,var(--c) 0 3px,transparent 3px 5px)}.soc .mixl i.r{background:repeating-linear-gradient(90deg,var(--mute) 0 2px,transparent 2px 4px)}
 ${SETTINGS_STYLE}
 @media(min-width:1001px){.scrim{display:none}}
 :host(:fullscreen){overflow:auto;background:var(--page)}
@@ -1283,7 +1287,45 @@ class EnergyCockpitPanel extends HTMLElement {
       + `<div class="stats">${b.stored_kwh != null ? this._stat(t("sh.stored"), this._kwh(b.stored_kwh, 2), b.capacity_kwh ? t("bat.of", { x: this._kwh(b.capacity_kwh, 1) }) : "") : ""}`
       + (s.battery_discharge > 0 && b.hours_left != null ? this._stat(t("sh.lasts"), this._dur(b.hours_left * 60)) : "")
       + (reserveAt ? this._stat(t("bat.reserveAt"), reserveAt[0], reserveAt[1]) : "")
-      + (o?.soc_sunset != null ? this._stat(t("bat.sunset"), pct(o.soc_sunset)) : "") + "</div>");
+      + (o?.soc_sunset != null ? this._stat(t("bat.sunset"), pct(o.soc_sunset)) : "") + "</div>"
+      + this._socCurve(b, c));
+  }
+
+  // Charge level over the last and next 24 hours: measured as a solid line with a soft area,
+  // the forecast dashed, the reserve as a faint rule and "now" as a vertical mark.
+  _socCurve(b, c) {
+    const h = this._hist;
+    if (!h) return "";
+    const ni = h.now_index, from = Math.max(0, ni - 24), to = Math.min(h.hours.length - 1, ni + 24);
+    const pts = [];
+    for (let i = from; i <= to; i++) {
+      const v = i === ni ? b.soc : h.hours[i].battery_soc;
+      pts.push(v == null ? null : Math.max(0, Math.min(100, v)));
+    }
+    if (pts.filter((v) => v != null).length < 3) return "";
+    const W = 10, H = 100, n = pts.length, nowX = (ni - from) * W;
+    const y = (v) => (4 + (100 - v) * 0.92).toFixed(2);
+    const path = (a, z) => {
+      let d = "", pen = false;
+      for (let i = a; i <= z; i++) {
+        if (pts[i] == null) { pen = false; continue; }
+        d += `${pen ? "L" : "M"}${i * W} ${y(pts[i])}`;
+        pen = true;
+      }
+      return d;
+    };
+    const past = path(0, ni - from), fc = path(ni - from, n - 1);
+    const firstPast = pts.findIndex((v) => v != null);
+    const area = past && firstPast <= ni - from ? `${past}L${nowX} ${H}L${firstPast * W} ${H}Z` : "";
+    const lab = (i) => { const e = h.hours[i]; return `${t(`dayl.${this._dayKey(e.day)}`)} ${t("hour", { h: e.hour })}`; };
+    const tip = pts.map((v, i) => (v == null ? "" : `<rect class="hit" x="${i * W - W / 2}" y="0" width="${W}" height="${H}"><title>${esc(`${lab(from + i)} · ${Math.round(v)} %`)}</title></rect>`)).join("");
+    return `<div class="chart soc" style="--c:var(--${c})"><svg viewBox="${-W / 2} 0 ${(n - 1) * W + W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(t("bat.curveAria"))}">`
+      + (b.reserve != null ? `<line class="rs" x1="${-W / 2}" x2="${(n - 1) * W + W / 2}" y1="${y(b.reserve)}" y2="${y(b.reserve)}" vector-effect="non-scaling-stroke"/>` : "")
+      + (area ? `<path class="ar" d="${area}"/>` : "")
+      + `<path class="ln" d="${past}" vector-effect="non-scaling-stroke"/><path class="ln fc" d="${fc}" vector-effect="non-scaling-stroke"/>`
+      + `<line class="nw" x1="${nowX}" x2="${nowX}" y1="0" y2="${H}" vector-effect="non-scaling-stroke"/>${tip}</svg>`
+      + `<div class="axis"><span>${esc(lab(from))}</span><span>${esc(t("now"))}</span><span>${esc(lab(to))}</span></div>`
+      + `<div class="mixl"><span><i></i>${esc(t("bat.measured"))}</span><span><i class="d"></i>${esc(t("bat.forecast"))}</span>${b.reserve != null ? `<span><i class="r"></i>${esc(t("reserve", { p: `${Math.round(b.reserve)} %` }))}</span>` : ""}</div></div>`;
   }
 
   // ---------- day and period balance ----------
