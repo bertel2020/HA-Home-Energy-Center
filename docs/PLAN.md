@@ -92,11 +92,13 @@ Grenzen, die im Panel auch so beschrieben sind:
 
 Bewusst vereinfacht: keine Ladeverluste, keine Leistungsgrenzen des Hausakkus, das Auto lädt in der Prognose nicht.
 
-### Phase 4: Empfehlungen und Optimierung
+### Phase 4: Empfehlungen und Optimierung (umgesetzt, Prüfung in echter HA offen)
 
-1. Regelwerk für Empfehlungen: Geräte-Zeitfenster aus PV-Prognose und Tarif, „Auto nicht auf PV warten lassen“, Akku-Hinweise.
-2. Tarifvergleich: „Mit dynamischem Tarif (EPEX) hättest du diesen Monat X € gespart oder mehr bezahlt.“ Deine drei EPEX-Sensoren liefern die Daten.
-3. Monats- und Jahresbilanz: Ersparnis durch PV, Autarkie, Ladekosten Auto.
+1. Regelwerk für Empfehlungen (`recommend.py`): bestes 3-Stunden-Fenster aus der PV-Prognose, „Auto nicht auf Sonne warten lassen“, Akku leer oder wird nicht voll, Grundlast in der Nacht, nicht erfasster Verbrauch, Tarifvergleich. Die wichtigste Empfehlung steht unter der Kostenzeile, alle im Abschnitt „Empfehlungen“.
+2. Tarifvergleich: optionaler Börsenpreis-Sensor (zum Beispiel EPEX) plus Aufschlag für Netzentgelte und Steuern im Schritt „Tarif“. Verglichen wird derselbe stündliche Netzbezug zum festen und zum Börsenpreis. Gerechnet wird nur über Stunden, für die der Börsenpreis in der Statistik liegt.
+3. Monats- und Jahresbilanz (`balance.py`, Websocket `energy_cockpit/balance`): Haus, Sonne mit Eigenverbrauch, Autarkie, Netzbezug, Einspeisung, Ersparnis durch Sonne, Ladekosten Auto, dynamischer Tarif. Wird erst geladen, wenn der Abschnitt in Sicht kommt, und eine Stunde zwischengespeichert.
+
+Vereinfachungen: Alles aus Stundenmitteln der Langzeitstatistik. Ersparnis heißt: derselbe Verbrauch komplett aus dem Netz, abzüglich tatsächlichem Netzbezug, plus Einspeisevergütung. Ladekosten fürs Auto zählen nur den Netzanteil der jeweiligen Stunde.
 
 ### Phase 5: Veröffentlichung
 

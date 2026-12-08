@@ -20,11 +20,13 @@
 <script type="module">
 const data = await (await fetch("./harness-data.json")).json();
 const history = await (await fetch("./harness-history.json")).json();
+const balance = await (await fetch("./harness-balance.json")).json();
 let push = null, current = Object.keys(data)[0];
 const hass = {
   language: "de", user: { is_admin: true },
   callWS: async (msg) => {
     if (msg.type === "energy_cockpit/history") return history;
+    if (msg.type === "energy_cockpit/balance") return balance;
     if (msg.type === "energy_cockpit/ev_control") {
       const ev = data[current].ev;
       if ("mode" in msg) ev.mode = msg.mode;

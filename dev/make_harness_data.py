@@ -83,8 +83,25 @@ fc = {}
 for d, prof in ((0, {11: 760, 12: 910, 13: 1250, 14: 880, 15: 260, 16: 20}), (1, {8: 60, 9: 300, 10: 700, 11: 1000, 12: 1150, 13: 1100, 14: 800, 15: 400, 16: 30})):
     for hr, wh in prof.items():
         fc[(datetime(2026, 12, 8, tzinfo=TZ) + timedelta(days=d)).replace(hour=hr).astimezone(UTC)] = float(wh)
-tl = build_timeline(conf, means, fc, now, TZ, lambda t: 0.284, 0.08)
+conf.update(battery_capacity=3.2, battery_reserve=7)
+tl = build_timeline(conf, means, fc, now, TZ, lambda t: 0.284, 0.08, battery_soc_now=14)
 tl["available"] = True
 tl["missing"] = []
 Path(__file__).with_name("harness-history.json").write_text(json.dumps(tl, ensure_ascii=False))
 print("wrote history", len(tl["hours"]), "hours, now", tl["now_index"])
+
+# ---- balance and tips ----
+from custom_components.energy_cockpit.balance import build_balance  # noqa: E402
+from custom_components.energy_cockpit.recommend import recommendations  # noqa: E402
+
+conf["dynamic_price_entity"] = "epex"
+means["epex"] = {t: (0.06 if t.astimezone(TZ).hour < 6 else 0.11) for t in means["g"]}
+bal = build_balance(conf, means, now, TZ, lambda t: 0.284, 0.08, lambda t: means["epex"].get(t, 0) + 0.20 if t in means["epex"] else None)
+bal["available"] = True
+Path(__file__).with_name("harness-balance.json").write_text(json.dumps(bal, ensure_ascii=False))
+for k, v in data.items():
+    if v.get("loaded"):
+        v["sources"]["battery"] and v["sources"]["battery"].update(outlook=tl["battery_outlook"])
+        v["tips"] = recommendations(v, tl, bal)
+Path(__file__).with_name("harness-data.json").write_text(json.dumps(data, ensure_ascii=False, indent=1))
+print("wrote balance and tips:", [t["id"] for t in data["Jetzt"]["tips"]])

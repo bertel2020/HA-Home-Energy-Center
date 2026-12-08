@@ -32,9 +32,12 @@ CONF_PRICE_ENTITY: Final = "price_entity"
 CONF_PRICE: Final = "price"
 CONF_FEED_IN: Final = "feed_in"
 CONF_STALE_MINUTES: Final = "stale_minutes"
+CONF_DYN_PRICE_ENTITY: Final = "dynamic_price_entity"  # e.g. EPEX spot price
+CONF_DYN_SURCHARGE: Final = "dynamic_surcharge"  # ct/kWh on top: grid fees, taxes, margin
 
 DEFAULT_PRICE_CT: Final = 30.0
 DEFAULT_FEED_IN_CT: Final = 8.0
+DEFAULT_DYN_SURCHARGE_CT: Final = 20.0
 DEFAULT_EV_TARGET: Final = 80
 DEFAULT_EV_MAX_KW: Final = 11.0
 # 6 A on one phase is the smallest current most wallboxes can charge with.
@@ -59,6 +62,8 @@ WS_SUBSCRIBE: Final = f"{DOMAIN}/subscribe"
 WS_HISTORY: Final = f"{DOMAIN}/history"
 HISTORY_TTL_S: Final = 300
 WS_EV_CONTROL: Final = f"{DOMAIN}/ev_control"
+WS_BALANCE: Final = f"{DOMAIN}/balance"
+BALANCE_TTL_S: Final = 3600
 SIGNAL_UPDATE: Final = f"{DOMAIN}_update"
 
 # Price units -> factor to EUR/kWh

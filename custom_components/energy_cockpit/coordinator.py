@@ -22,10 +22,12 @@ from .const import (
     CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER,
     CONF_EV_SOC, CONF_FEED_IN, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE,
     CONF_EV_CAPACITY, CONF_PRICE_ENTITY, CONF_PV_POWER, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
-    DEFAULT_PRICE_CT, DEFAULT_STALE_MINUTES, DOMAIN, HISTORY_TTL_S, PRICE_UNITS, REFRESH_COOLDOWN_S,
+    DEFAULT_PRICE_CT, DEFAULT_STALE_MINUTES, DOMAIN, BALANCE_TTL_S, HISTORY_TTL_S, PRICE_UNITS, REFRESH_COOLDOWN_S,
     STALE_CHECK_INTERVAL_S,
 )
+from .balance import async_get_balance
 from .history import async_get_history
+from .recommend import recommendations
 from .planner import SurplusHour, ev_plan, hours_until_reserve
 from .model import Inputs, Snapshot, compute, cost_rate, to_watts
 
@@ -58,6 +60,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self.closing = False
         self.updated: str | None = None
         self._history: tuple[Any, Any, dict[str, Any]] | None = None
+        self._balance: tuple[Any, dict[str, Any]] | None = None
         self.stale_after_s = 60 * float(self.conf.get(CONF_STALE_MINUTES, DEFAULT_STALE_MINUTES))
 
     # ------------------------------------------------------------------ setup
@@ -185,6 +188,16 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self.async_update_listeners()
         return result
 
+    async def async_balance(self) -> dict[str, Any]:
+        """Month and year balance; a year of hourly values, so cached for an hour."""
+        now = dt_util.utcnow()
+        if self._balance and (now - self._balance[0]).total_seconds() < BALANCE_TTL_S:
+            return self._balance[1]
+        result = await async_get_balance(self.hass, self)
+        self._balance = (now, result)
+        self.async_update_listeners()  # the tariff tip depends on it
+        return result
+
     def feed_in_eur_kwh(self) -> float:
         return float(self.conf.get(CONF_FEED_IN, DEFAULT_FEED_IN_CT)) / 100
 
@@ -271,7 +284,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         snap = self.data
         inp = self.inputs
         c = self.conf
-        return {
+        out: dict[str, Any] = {
             "loaded": True,
             "snapshot": snap.as_dict() if snap else None,
             "sources": {
@@ -289,3 +302,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "stale": sorted(self.stale),
             "updated": self.updated,
         }
+        out["tips"] = recommendations(
+            out, self._history[2] if self._history else None, self._balance[1] if self._balance else None
+        )
+        return out

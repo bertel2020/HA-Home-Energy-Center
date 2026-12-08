@@ -79,7 +79,7 @@ def _hours(start: datetime, end: datetime) -> list[datetime]:
     return out
 
 
-def _totals(entries: list[tuple[datetime, Snapshot]], price_at: Callable[[datetime], float | None], feed_in: float) -> dict[str, Any] | None:
+def _totals(entries: list[tuple[datetime, Snapshot]], price_at: Callable[[datetime], float | None], feed_in: float, tz: tzinfo) -> dict[str, Any] | None:
     """Energy and money of a day from hourly means (1 h at P watts = P Wh)."""
     valid = [(t, s) for t, s in entries if s.house is not None]
     if not valid:
@@ -99,6 +99,9 @@ def _totals(entries: list[tuple[datetime, Snapshot]], price_at: Callable[[dateti
         "grid_export_kwh": kwh(lambda s: s.grid_export),
         "pv_kwh": kwh(lambda s: s.pv_total),
         "ev_kwh": kwh(lambda s: s.ev),
+        "rest_kwh": kwh(lambda s: s.rest or 0.0),
+        # Lowest hourly mean between midnight and 5 am: the house's standby load.
+        "base_load_w": round(min((s.house for t, s in valid if t.astimezone(tz).hour < 5), default=0.0)),
         "self_sufficiency": round(own / house, 3) if house > 0 else None,
         "cost_eur": round(cost, 2),
         "feed_in_eur": round(kwh(lambda s: s.grid_export) * feed_in, 2),
@@ -217,8 +220,8 @@ def build_timeline(
         "hours": hours,
         "now_index": next((i for i, h in enumerate(hours) if h["kind"] == "now"), None),
         "totals": {
-            "yesterday": _totals(day_entries(yesterday), price_at, feed_in),
-            "today": _totals(day_entries(today), price_at, feed_in),
+            "yesterday": _totals(day_entries(yesterday), price_at, feed_in, tz),
+            "today": _totals(day_entries(today), price_at, feed_in, tz),
         },
         "forecast": {
             "today_pv_kwh": fc_kwh(today),
@@ -256,13 +259,18 @@ def _power_ids(conf: dict[str, Any]) -> list[str]:
 # ---------------------------------------------------------------- Home Assistant side
 
 
-async def _async_statistics(hass: HomeAssistant, conf: dict[str, Any], start: datetime, end: datetime) -> dict[str, Series]:
+async def async_statistics(
+    hass: HomeAssistant, conf: dict[str, Any], start: datetime, end: datetime,
+    power: set[str] | None = None, other: set[str] | None = None,
+) -> dict[str, Series]:
     """Hourly means; powers converted to W by the recorder."""
     from homeassistant.components.recorder import get_instance  # noqa: PLC0415
     from homeassistant.components.recorder.statistics import statistics_during_period  # noqa: PLC0415
 
-    power = set(_power_ids(conf)) | {conf.get(CONF_HOUSE_POWER)} - {None}
-    other = {conf.get(CONF_BATTERY_SOC), conf.get(CONF_EV_SOC), conf.get(CONF_PRICE_ENTITY)} - {None}
+    if power is None:
+        power = set(_power_ids(conf)) | {conf.get(CONF_HOUSE_POWER)} - {None}
+    if other is None:
+        other = {conf.get(CONF_BATTERY_SOC), conf.get(CONF_EV_SOC), conf.get(CONF_PRICE_ENTITY)} - {None}
     out: dict[str, Series] = {}
     for ids, units in ((power, {"power": "W"}), (other, None)):
         if not ids:
@@ -316,19 +324,9 @@ async def _async_solar_forecast(hass: HomeAssistant) -> Series:
     return total
 
 
-async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, Any]:
-    """Collect statistics and forecast, then build the timeline."""
-    conf = coordinator.conf
-    tz = dt_util.get_default_time_zone()
-    now = dt_util.now()
-    if "recorder" not in hass.config.components:
-        return {"available": False, "reason": "recorder"}
-    today = dt_util.start_of_local_day(now)
-    start = min(today - timedelta(days=PROFILE_DAYS), today - timedelta(days=1))
-    means = await _async_statistics(hass, conf, start, now)
-    forecast = await _async_solar_forecast(hass)
-
-    price_id = conf.get(CONF_PRICE_ENTITY)
+def price_function(coordinator: Any, means: dict[str, Series]) -> Callable[[datetime], float | None]:
+    """Import price per hour: the price entity's hourly mean, else the current or fixed price."""
+    price_id = coordinator.conf.get(CONF_PRICE_ENTITY)
     fixed = coordinator.price_eur_kwh() if not price_id else None
     factor = coordinator.price_factor() if price_id else None
 
@@ -340,6 +338,22 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
             return coordinator.price_eur_kwh()
         return value * factor
 
+    return price_at
+
+
+async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, Any]:
+    """Collect statistics and forecast, then build the timeline."""
+    conf = coordinator.conf
+    tz = dt_util.get_default_time_zone()
+    now = dt_util.now()
+    if "recorder" not in hass.config.components:
+        return {"available": False, "reason": "recorder"}
+    today = dt_util.start_of_local_day(now)
+    start = min(today - timedelta(days=PROFILE_DAYS), today - timedelta(days=1))
+    means = await async_statistics(hass, conf, start, now)
+    forecast = await _async_solar_forecast(hass)
+
+    price_at = price_function(coordinator, means)
     soc_now = coordinator.inputs.battery_soc if coordinator.inputs else None
     result = build_timeline(conf, means, forecast, now, tz, price_at, coordinator.feed_in_eur_kwh(), soc_now)
     result["available"] = True

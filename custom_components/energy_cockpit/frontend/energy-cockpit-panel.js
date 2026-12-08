@@ -71,6 +71,7 @@ class EnergyCockpitPanel extends HTMLElement {
         this._error = null;
         this._retry = 0;
         if (msg.loaded && !this._histLoading && Date.now() - this._histAt > 60000) this._loadHistory();
+        if (msg.loaded && this._balWanted && Date.now() - (this._balAt || 0) > 3600000) this._loadBalance();
         this._update();
       },
       { type: "energy_cockpit/subscribe" },
@@ -208,7 +209,13 @@ class EnergyCockpitPanel extends HTMLElement {
         .tlo output{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
         .note{font-size:13px;color:var(--mute);max-width:72ch;margin:6px 0 0}
         h3{font-size:18px;margin:32px 0 4px}
-        #daytab,#tab{overflow-x:auto}
+        #daytab,#tab,.scroll{overflow-x:auto}
+        .nudge{display:flex;gap:10px;align-items:flex-start;margin:0 0 10px;font-size:15px;color:var(--mute);max-width:70ch}
+        .nudge svg,.tip svg{flex:none;margin-top:3px}.nudge strong,.tip strong{color:var(--ink);font-weight:600}
+        .tiplist{display:grid;gap:12px;max-width:72ch}
+        .tip{display:flex;gap:12px;align-items:flex-start}.tip p{margin:0;color:var(--mute);font-size:15px;line-height:1.5}
+        td small{display:block;color:var(--mute);font-size:13px}
+        #balbody td{white-space:nowrap}#balbody td small{white-space:normal;min-width:9ch}
         .line{position:relative;height:14px;margin:58px 11px 52px}
         .line .rail{position:absolute;left:0;right:0;top:50%;height:4px;margin-top:-2px;border-radius:2px;background:var(--rule)}
         .line .fill{position:absolute;left:0;top:0;height:14px;border-radius:7px;background:var(--c)}
@@ -248,6 +255,7 @@ class EnergyCockpitPanel extends HTMLElement {
           <div id="banner"></div>
           <h2 id="head"></h2>
           <p class="kpis" id="kpis"></p>
+          <div id="nudge"></div>
           <p class="lede" id="lede"></p>
           <div id="hint"></div>
           <div id="map"></div>
@@ -268,9 +276,11 @@ class EnergyCockpitPanel extends HTMLElement {
             <button class="lnk" type="button" id="motbtn" aria-pressed="false">Züge anhalten</button>
           </div>
           <div id="tab" hidden></div>
+          <section id="tips" hidden><h3>Empfehlungen</h3><div class="tiplist" id="tiplist"></div></section>
           <section id="car" hidden><h3 id="carhead"></h3><p class="lede" id="carlede"></p><div id="carline"></div><div class="cols"><div id="carroute"></div><div id="carctl"></div></div></section>
           <section id="bat" hidden><h3 id="bathead"></h3><p class="lede" id="batlede"></p><div id="batline"></div></section>
           <section id="day" hidden><h3>Tagesbilanz</h3><div id="daytab"></div><p class="note" id="missing"></p></section>
+          <section id="balance"><h3 id="balhead">Monats- und Jahresbilanz</h3><div id="balbody"></div></section>
         </section>
       </main>`;
     // ha-menu-button is provided by the HA frontend; it opens the sidebar on narrow screens.
@@ -288,6 +298,11 @@ class EnergyCockpitPanel extends HTMLElement {
       $("tabbtn").textContent = open ? "Tabelle ausblenden" : "Als Tabelle zeigen";
       if (open) this._renderTable();
     });
+    // The year balance is the heaviest query: load it only when its section comes into view.
+    new IntersectionObserver((es) => {
+      this._balWanted = es[0].isIntersecting;
+      if (this._balWanted && this._data?.loaded && Date.now() - (this._balAt || 0) > 3600000) this._loadBalance();
+    }, { rootMargin: "400px" }).observe($("balance"));
     // The strip is drawn in pixels, so it follows the panel width.
     new ResizeObserver(() => { if (this._hist && this._data) this._renderTimeline(); }).observe(this.shadowRoot.querySelector(".strip"));
     $("tlr").addEventListener("input", (e) => { this._stopPlay(); this._select(+e.target.value); });
@@ -450,6 +465,7 @@ class EnergyCockpitPanel extends HTMLElement {
       if (!$("tab").hidden) this._renderTable();
     }
     this._renderTimeline();
+    this._renderTips(!e);
     this._renderCar();
     this._renderBattery();
     this._renderDay();
@@ -756,6 +772,67 @@ class EnergyCockpitPanel extends HTMLElement {
         { v: b.reserve, dn: true, html: `Reserve ${pct(b.reserve)}` },
       ],
     }, `<span class="res" style="left:${b.reserve}%"></span>`);
+  }
+
+  // ---------- recommendations and balance ----------
+
+  _renderTips(live) {
+    const $ = (id) => this.shadowRoot.getElementById(id);
+    const tips = this._data.tips || [];
+    const dot = (c) => `<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" style="fill:var(--${c})"/></svg>`;
+    const top = tips[0];
+    $("nudge").innerHTML = live && top
+      ? `<p class="nudge">${dot(top.c)}<span><strong>${esc(top.title)}.</strong> ${esc(top.text)}${tips.length > 1 ? ` <a href="#tips" id="tipslink">Alle Empfehlungen</a>` : ""}</span></p>`
+      : "";
+    $("tipslink")?.addEventListener("click", (e) => { e.preventDefault(); $("tips").scrollIntoView({ behavior: "smooth" }); });
+    $("tips").hidden = !tips.length;
+    $("tiplist").innerHTML = tips.map((t) => `<div class="tip">${dot(t.c)}<p><strong>${esc(t.title)}.</strong> ${esc(t.text)}</p></div>`).join("");
+  }
+
+  async _loadBalance() {
+    if (this._balLoading || !this._hass) return;
+    this._balLoading = true;
+    this._balAt = Date.now();
+    try {
+      const b = await this._hass.callWS({ type: "energy_cockpit/balance" });
+      this._bal = b.available ? b : null;
+    } catch (err) {
+      this._bal = null;
+      console.debug("Energy Cockpit: balance unavailable", err);
+    } finally {
+      this._balLoading = false;
+    }
+    this._renderBalance();
+  }
+
+  _renderBalance() {
+    const $ = (id) => this.shadowRoot.getElementById(id);
+    const b = this._bal, box = $("balance");
+    if (!b) { $("balbody").innerHTML = this._balLoading ? `<p class="note">Wird berechnet …</p>` : ""; return; }
+    const cols = [["month", b.month_label], ["last_month", b.last_month_label], ["year", b.year_label]].filter(([k]) => b[k]);
+    if (!cols.length) { box.hidden = true; return; }
+    box.hidden = false;
+    const name = (label) => (label.length === 4 ? label : new Date(`${label}-01T12:00:00`).toLocaleDateString(this._lang, { month: "long" }));
+    const kwh = (v) => `${Math.round(v).toLocaleString(this._lang)} kWh`;
+    const pc = (v) => (v == null ? "–" : `${Math.round(v * 100)} %`);
+    const eur = (v) => (v == null ? "–" : this._money(v));
+    const rows = [
+      ["Haus", (p) => kwh(p.house_kwh)],
+      ["Sonne erzeugt", (p) => `${kwh(p.pv_kwh)}<small>${pc(p.self_consumption)} selbst genutzt</small>`],
+      ["Autarkie", (p) => pc(p.self_sufficiency)],
+      ["Netzbezug", (p) => `${kwh(p.grid_import_kwh)}<small>${eur(p.import_cost_eur)}</small>`],
+      ["Einspeisung", (p) => `${kwh(p.grid_export_kwh)}<small>${eur(p.feed_in_eur)}</small>`],
+      ["Ersparnis durch Sonne", (p) => `<b>${eur(p.savings_eur)}</b>`],
+      ...(b.month?.ev_kwh || b.year?.ev_kwh ? [["Auto geladen", (p) => `${kwh(p.ev_kwh)}<small>${p.ev_ct_kwh != null ? `${p.ev_ct_kwh.toLocaleString(this._lang)} ct/kWh, ${eur(p.ev_cost_eur)}` : "–"}</small>`]] : []),
+      ...(b.dynamic_configured ? [["Dynamischer Tarif", (p) => (p.dynamic ? `${eur(Math.abs(p.dynamic.difference_eur))}<small>${p.dynamic.difference_eur <= 0 ? "günstiger" : "teurer"}</small>` : "–")]] : []),
+    ];
+    const m = b.month;
+    $("balhead").textContent = m && m.savings_eur > 0
+      ? `Im ${name(b.month_label)} hat die Sonne bisher etwa ${this._money(m.savings_eur)} gespart`
+      : "Monats- und Jahresbilanz";
+    $("balbody").innerHTML = `<div class="scroll"><table><caption class="sr">Bilanz für Monat, Vormonat und Jahr</caption><thead><tr><th scope="col"></th>${cols.map(([, l]) => `<th scope="col">${esc(name(l))}</th>`).join("")}</tr></thead><tbody>`
+      + rows.map(([n, f]) => `<tr><th scope="row">${n}</th>${cols.map(([k]) => `<td>${f(b[k])}</td>`).join("")}</tr>`).join("")
+      + `</tbody></table></div><p class="note">Aus Stundenmitteln der Langzeitstatistik. Ersparnis: was derselbe Verbrauch komplett aus dem Netz gekostet hätte, abzüglich Netzbezug und plus Einspeisevergütung. Ladekosten fürs Auto zählen nur den Anteil aus dem Netz.${b.dynamic_configured ? " Dynamischer Tarif: derselbe Netzbezug zum Börsenpreis plus deinem Aufschlag, verglichen mit deinem festen Preis." : ""}</p>`;
   }
 
   _renderTable() {

@@ -52,10 +52,14 @@
         "data": {
           "price_entity": "Price sensor (optional)",
           "price": "Fixed price",
-          "feed_in": "Feed-in tariff"
+          "feed_in": "Feed-in tariff",
+          "dynamic_price_entity": "Spot price for comparison (optional)",
+          "dynamic_surcharge": "Surcharge on the spot price"
         },
         "data_description": {
-          "price_entity": "A sensor in EUR/kWh or ct/kWh, for example a dynamic tariff. It replaces the fixed price."
+          "price_entity": "A sensor in EUR/kWh or ct/kWh, for example a dynamic tariff. It replaces the fixed price.",
+          "dynamic_price_entity": "For example an EPEX spot sensor. The cockpit then shows what a dynamic tariff would have cost.",
+          "dynamic_surcharge": "Grid fees, taxes and supplier margin per kWh on top of the spot price."
         }
       },
       "car": {
@@ -144,10 +148,14 @@
         "data": {
           "price_entity": "Price sensor (optional)",
           "price": "Fixed price",
-          "feed_in": "Feed-in tariff"
+          "feed_in": "Feed-in tariff",
+          "dynamic_price_entity": "Spot price for comparison (optional)",
+          "dynamic_surcharge": "Surcharge on the spot price"
         },
         "data_description": {
-          "price_entity": "A sensor in EUR/kWh or ct/kWh, for example a dynamic tariff. It replaces the fixed price."
+          "price_entity": "A sensor in EUR/kWh or ct/kWh, for example a dynamic tariff. It replaces the fixed price.",
+          "dynamic_price_entity": "For example an EPEX spot sensor. The cockpit then shows what a dynamic tariff would have cost.",
+          "dynamic_surcharge": "Grid fees, taxes and supplier margin per kWh on top of the spot price."
         }
       },
       "car": {

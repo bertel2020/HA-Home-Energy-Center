@@ -52,10 +52,14 @@
         "data": {
           "price_entity": "Preis-Sensor (optional)",
           "price": "Fester Preis",
-          "feed_in": "Einspeisevergütung"
+          "feed_in": "Einspeisevergütung",
+          "dynamic_price_entity": "Börsenpreis zum Vergleich (optional)",
+          "dynamic_surcharge": "Aufschlag auf den Börsenpreis"
         },
         "data_description": {
-          "price_entity": "Ein Sensor in EUR/kWh oder ct/kWh, zum Beispiel ein dynamischer Tarif. Er ersetzt den festen Preis."
+          "price_entity": "Ein Sensor in EUR/kWh oder ct/kWh, zum Beispiel ein dynamischer Tarif. Er ersetzt den festen Preis.",
+          "dynamic_price_entity": "Zum Beispiel ein EPEX-Spot-Sensor. Dann zeigt das Cockpit, was ein dynamischer Tarif gekostet hätte.",
+          "dynamic_surcharge": "Netzentgelte, Steuern und Marge des Anbieters pro kWh zusätzlich zum Börsenpreis."
         }
       },
       "car": {
@@ -144,10 +148,14 @@
         "data": {
           "price_entity": "Preis-Sensor (optional)",
           "price": "Fester Preis",
-          "feed_in": "Einspeisevergütung"
+          "feed_in": "Einspeisevergütung",
+          "dynamic_price_entity": "Börsenpreis zum Vergleich (optional)",
+          "dynamic_surcharge": "Aufschlag auf den Börsenpreis"
         },
         "data_description": {
-          "price_entity": "Ein Sensor in EUR/kWh oder ct/kWh, zum Beispiel ein dynamischer Tarif. Er ersetzt den festen Preis."
+          "price_entity": "Ein Sensor in EUR/kWh oder ct/kWh, zum Beispiel ein dynamischer Tarif. Er ersetzt den festen Preis.",
+          "dynamic_price_entity": "Zum Beispiel ein EPEX-Spot-Sensor. Dann zeigt das Cockpit, was ein dynamischer Tarif gekostet hätte.",
+          "dynamic_surcharge": "Netzentgelte, Steuern und Marge des Anbieters pro kWh zusätzlich zum Börsenpreis."
         }
       },
       "car": {

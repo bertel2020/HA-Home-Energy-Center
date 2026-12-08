@@ -49,14 +49,14 @@
     "stored_kwh": 0.45,
     "hours_left": null,
     "outlook": {
-     "soc_sunset": 30.0,
-     "sunset_hour": 16,
-     "soc_peak_today": 30.0,
+     "soc_sunset": 7.0,
+     "sunset_hour": 17,
+     "soc_peak_today": 7.0,
      "reserve_at": {
       "day": "2026-12-08",
-      "hour": 19
+      "hour": 12
      },
-     "reserve": 7
+     "reserve": 7.0
     }
    }
   },
@@ -151,7 +151,51 @@
   "feed_in": 0.08,
   "cost_rate": 0.5538,
   "stale": [],
-  "updated": "2026-12-08T11:17:00+01:00"
+  "updated": "2026-12-08T11:17:00+01:00",
+  "tips": [
+   {
+    "id": "ev_no_sun",
+    "c": "ev",
+    "prio": 3,
+    "title": "Das Auto nicht auf Sonne warten lassen",
+    "text": "Für Sonnenladen braucht die Wallbox mindestens 1,4 kW Überschuss, der ist weder heute noch morgen zu erwarten. 49 % reichen für etwa 219 km."
+   },
+   {
+    "id": "bat_empty",
+    "c": "bat",
+    "prio": 4,
+    "title": "Der Akku ist gegen 13 Uhr leer",
+    "text": "Danach kommt der Strom wieder aus dem Netz. Wer abends kochen oder waschen will, macht das besser vorher."
+   },
+   {
+    "id": "no_window",
+    "c": "grid",
+    "prio": 5,
+    "title": "Heute und morgen kommt kaum Sonnenüberschuss",
+    "text": "Große Geräte laufen also ohnehin mit Netzstrom. Die Uhrzeit spielt beim festen Preis keine Rolle."
+   },
+   {
+    "id": "bat_low",
+    "c": "bat",
+    "prio": 6,
+    "title": "Der Akku wird heute nur etwa 7 % voll",
+    "text": "Die Sonne reicht nicht für mehr. Er entlastet vor allem den frühen Abend."
+   },
+   {
+    "id": "dynamic",
+    "c": "grid",
+    "prio": 7,
+    "title": "Dein fester Preis war diesen Monat etwa 3,07 € günstiger als ein dynamischer Tarif",
+    "text": "Gerechnet mit deinem Netzbezug von 249,8 kWh in 179 Stunden mit Börsenpreis, plus Aufschlag für Netzentgelte und Steuern."
+   },
+   {
+    "id": "base_load",
+    "c": "grid",
+    "prio": 8,
+    "title": "Nachts läuft eine Grundlast von etwa 1279 W",
+    "text": "So viel braucht das Haus, auch wenn alle schlafen, das sind im Jahr etwa 3.182 €. Messsteckdosen zeigen, wo sie herkommt."
+   }
+  ]
  },
  "Sommermittag": {
   "loaded": true,
@@ -203,14 +247,14 @@
     "stored_kwh": 1.98,
     "hours_left": null,
     "outlook": {
-     "soc_sunset": 30.0,
-     "sunset_hour": 16,
-     "soc_peak_today": 30.0,
+     "soc_sunset": 7.0,
+     "sunset_hour": 17,
+     "soc_peak_today": 7.0,
      "reserve_at": {
       "day": "2026-12-08",
-      "hour": 19
+      "hour": 12
      },
-     "reserve": 7
+     "reserve": 7.0
     }
    }
   },
@@ -305,7 +349,44 @@
   "feed_in": 0.08,
   "cost_rate": -0.08560000000000001,
   "stale": [],
-  "updated": "2026-12-08T11:17:00+01:00"
+  "updated": "2026-12-08T11:17:00+01:00",
+  "tips": [
+   {
+    "id": "bat_empty",
+    "c": "bat",
+    "prio": 4,
+    "title": "Der Akku ist gegen 13 Uhr leer",
+    "text": "Danach kommt der Strom wieder aus dem Netz. Wer abends kochen oder waschen will, macht das besser vorher."
+   },
+   {
+    "id": "no_window",
+    "c": "grid",
+    "prio": 5,
+    "title": "Heute und morgen kommt kaum Sonnenüberschuss",
+    "text": "Große Geräte laufen also ohnehin mit Netzstrom. Die Uhrzeit spielt beim festen Preis keine Rolle."
+   },
+   {
+    "id": "bat_low",
+    "c": "bat",
+    "prio": 6,
+    "title": "Der Akku wird heute nur etwa 7 % voll",
+    "text": "Die Sonne reicht nicht für mehr. Er entlastet vor allem den frühen Abend."
+   },
+   {
+    "id": "dynamic",
+    "c": "grid",
+    "prio": 7,
+    "title": "Dein fester Preis war diesen Monat etwa 3,07 € günstiger als ein dynamischer Tarif",
+    "text": "Gerechnet mit deinem Netzbezug von 249,8 kWh in 179 Stunden mit Börsenpreis, plus Aufschlag für Netzentgelte und Steuern."
+   },
+   {
+    "id": "base_load",
+    "c": "grid",
+    "prio": 8,
+    "title": "Nachts läuft eine Grundlast von etwa 1279 W",
+    "text": "So viel braucht das Haus, auch wenn alle schlafen, das sind im Jahr etwa 3.182 €. Messsteckdosen zeigen, wo sie herkommt."
+   }
+  ]
  },
  "Abend, Akku entlädt": {
   "loaded": true,
@@ -357,14 +438,14 @@
     "stored_kwh": 1.31,
     "hours_left": 1.4,
     "outlook": {
-     "soc_sunset": 30.0,
-     "sunset_hour": 16,
-     "soc_peak_today": 30.0,
+     "soc_sunset": 7.0,
+     "sunset_hour": 17,
+     "soc_peak_today": 7.0,
      "reserve_at": {
       "day": "2026-12-08",
-      "hour": 19
+      "hour": 12
      },
-     "reserve": 7
+     "reserve": 7.0
     }
    }
   },
@@ -459,7 +540,44 @@
   "feed_in": 0.08,
   "cost_rate": 0.1846,
   "stale": [],
-  "updated": "2026-12-08T11:17:00+01:00"
+  "updated": "2026-12-08T11:17:00+01:00",
+  "tips": [
+   {
+    "id": "bat_empty",
+    "c": "bat",
+    "prio": 4,
+    "title": "Der Akku ist gegen 13 Uhr leer",
+    "text": "Danach kommt der Strom wieder aus dem Netz. Wer abends kochen oder waschen will, macht das besser vorher."
+   },
+   {
+    "id": "no_window",
+    "c": "grid",
+    "prio": 5,
+    "title": "Heute und morgen kommt kaum Sonnenüberschuss",
+    "text": "Große Geräte laufen also ohnehin mit Netzstrom. Die Uhrzeit spielt beim festen Preis keine Rolle."
+   },
+   {
+    "id": "bat_low",
+    "c": "bat",
+    "prio": 6,
+    "title": "Der Akku wird heute nur etwa 7 % voll",
+    "text": "Die Sonne reicht nicht für mehr. Er entlastet vor allem den frühen Abend."
+   },
+   {
+    "id": "dynamic",
+    "c": "grid",
+    "prio": 7,
+    "title": "Dein fester Preis war diesen Monat etwa 3,07 € günstiger als ein dynamischer Tarif",
+    "text": "Gerechnet mit deinem Netzbezug von 249,8 kWh in 179 Stunden mit Börsenpreis, plus Aufschlag für Netzentgelte und Steuern."
+   },
+   {
+    "id": "base_load",
+    "c": "grid",
+    "prio": 8,
+    "title": "Nachts läuft eine Grundlast von etwa 1279 W",
+    "text": "So viel braucht das Haus, auch wenn alle schlafen, das sind im Jahr etwa 3.182 €. Messsteckdosen zeigen, wo sie herkommt."
+   }
+  ]
  },
  "Auto lädt": {
   "loaded": true,
@@ -511,14 +629,14 @@
     "stored_kwh": 0.22,
     "hours_left": null,
     "outlook": {
-     "soc_sunset": 30.0,
-     "sunset_hour": 16,
-     "soc_peak_today": 30.0,
+     "soc_sunset": 7.0,
+     "sunset_hour": 17,
+     "soc_peak_today": 7.0,
      "reserve_at": {
       "day": "2026-12-08",
-      "hour": 19
+      "hour": 12
      },
-     "reserve": 7
+     "reserve": 7.0
     }
    }
   },
@@ -613,7 +731,44 @@
   "feed_in": 0.08,
   "cost_rate": 3.7487999999999992,
   "stale": [],
-  "updated": "2026-12-08T11:17:00+01:00"
+  "updated": "2026-12-08T11:17:00+01:00",
+  "tips": [
+   {
+    "id": "bat_empty",
+    "c": "bat",
+    "prio": 4,
+    "title": "Der Akku ist gegen 13 Uhr leer",
+    "text": "Danach kommt der Strom wieder aus dem Netz. Wer abends kochen oder waschen will, macht das besser vorher."
+   },
+   {
+    "id": "no_window",
+    "c": "grid",
+    "prio": 5,
+    "title": "Heute und morgen kommt kaum Sonnenüberschuss",
+    "text": "Große Geräte laufen also ohnehin mit Netzstrom. Die Uhrzeit spielt beim festen Preis keine Rolle."
+   },
+   {
+    "id": "bat_low",
+    "c": "bat",
+    "prio": 6,
+    "title": "Der Akku wird heute nur etwa 7 % voll",
+    "text": "Die Sonne reicht nicht für mehr. Er entlastet vor allem den frühen Abend."
+   },
+   {
+    "id": "dynamic",
+    "c": "grid",
+    "prio": 7,
+    "title": "Dein fester Preis war diesen Monat etwa 3,07 € günstiger als ein dynamischer Tarif",
+    "text": "Gerechnet mit deinem Netzbezug von 249,8 kWh in 179 Stunden mit Börsenpreis, plus Aufschlag für Netzentgelte und Steuern."
+   },
+   {
+    "id": "base_load",
+    "c": "grid",
+    "prio": 8,
+    "title": "Nachts läuft eine Grundlast von etwa 1279 W",
+    "text": "So viel braucht das Haus, auch wenn alle schlafen, das sind im Jahr etwa 3.182 €. Messsteckdosen zeigen, wo sie herkommt."
+   }
+  ]
  },
  "Netzzähler offline": {
   "loaded": true,
@@ -667,14 +822,14 @@
     "stored_kwh": 0.45,
     "hours_left": null,
     "outlook": {
-     "soc_sunset": 30.0,
-     "sunset_hour": 16,
-     "soc_peak_today": 30.0,
+     "soc_sunset": 7.0,
+     "sunset_hour": 17,
+     "soc_peak_today": 7.0,
      "reserve_at": {
       "day": "2026-12-08",
-      "hour": 19
+      "hour": 12
      },
-     "reserve": 7
+     "reserve": 7.0
     }
    }
   },
@@ -771,7 +926,51 @@
   "stale": [
    "sensor.grid"
   ],
-  "updated": "2026-12-08T11:17:00+01:00"
+  "updated": "2026-12-08T11:17:00+01:00",
+  "tips": [
+   {
+    "id": "ev_no_sun",
+    "c": "ev",
+    "prio": 3,
+    "title": "Das Auto nicht auf Sonne warten lassen",
+    "text": "Für Sonnenladen braucht die Wallbox mindestens 1,4 kW Überschuss, der ist weder heute noch morgen zu erwarten. 49 % reichen für etwa 219 km."
+   },
+   {
+    "id": "bat_empty",
+    "c": "bat",
+    "prio": 4,
+    "title": "Der Akku ist gegen 13 Uhr leer",
+    "text": "Danach kommt der Strom wieder aus dem Netz. Wer abends kochen oder waschen will, macht das besser vorher."
+   },
+   {
+    "id": "no_window",
+    "c": "grid",
+    "prio": 5,
+    "title": "Heute und morgen kommt kaum Sonnenüberschuss",
+    "text": "Große Geräte laufen also ohnehin mit Netzstrom. Die Uhrzeit spielt beim festen Preis keine Rolle."
+   },
+   {
+    "id": "bat_low",
+    "c": "bat",
+    "prio": 6,
+    "title": "Der Akku wird heute nur etwa 7 % voll",
+    "text": "Die Sonne reicht nicht für mehr. Er entlastet vor allem den frühen Abend."
+   },
+   {
+    "id": "dynamic",
+    "c": "grid",
+    "prio": 7,
+    "title": "Dein fester Preis war diesen Monat etwa 3,07 € günstiger als ein dynamischer Tarif",
+    "text": "Gerechnet mit deinem Netzbezug von 249,8 kWh in 179 Stunden mit Börsenpreis, plus Aufschlag für Netzentgelte und Steuern."
+   },
+   {
+    "id": "base_load",
+    "c": "grid",
+    "prio": 8,
+    "title": "Nachts läuft eine Grundlast von etwa 1279 W",
+    "text": "So viel braucht das Haus, auch wenn alle schlafen, das sind im Jahr etwa 3.182 €. Messsteckdosen zeigen, wo sie herkommt."
+   }
+  ]
  },
  "Akku speist ein": {
   "loaded": true,
@@ -823,14 +1022,14 @@
     "stored_kwh": 2.56,
     "hours_left": 2.6,
     "outlook": {
-     "soc_sunset": 30.0,
-     "sunset_hour": 16,
-     "soc_peak_today": 30.0,
+     "soc_sunset": 7.0,
+     "sunset_hour": 17,
+     "soc_peak_today": 7.0,
      "reserve_at": {
       "day": "2026-12-08",
-      "hour": 19
+      "hour": 12
      },
-     "reserve": 7
+     "reserve": 7.0
     }
    }
   },
@@ -925,7 +1124,51 @@
   "feed_in": 0.08,
   "cost_rate": -0.024,
   "stale": [],
-  "updated": "2026-12-08T11:17:00+01:00"
+  "updated": "2026-12-08T11:17:00+01:00",
+  "tips": [
+   {
+    "id": "ev_no_sun",
+    "c": "ev",
+    "prio": 3,
+    "title": "Das Auto nicht auf Sonne warten lassen",
+    "text": "Für Sonnenladen braucht die Wallbox mindestens 1,4 kW Überschuss, der ist weder heute noch morgen zu erwarten. 49 % reichen für etwa 219 km."
+   },
+   {
+    "id": "bat_empty",
+    "c": "bat",
+    "prio": 4,
+    "title": "Der Akku ist gegen 13 Uhr leer",
+    "text": "Danach kommt der Strom wieder aus dem Netz. Wer abends kochen oder waschen will, macht das besser vorher."
+   },
+   {
+    "id": "no_window",
+    "c": "grid",
+    "prio": 5,
+    "title": "Heute und morgen kommt kaum Sonnenüberschuss",
+    "text": "Große Geräte laufen also ohnehin mit Netzstrom. Die Uhrzeit spielt beim festen Preis keine Rolle."
+   },
+   {
+    "id": "bat_low",
+    "c": "bat",
+    "prio": 6,
+    "title": "Der Akku wird heute nur etwa 7 % voll",
+    "text": "Die Sonne reicht nicht für mehr. Er entlastet vor allem den frühen Abend."
+   },
+   {
+    "id": "dynamic",
+    "c": "grid",
+    "prio": 7,
+    "title": "Dein fester Preis war diesen Monat etwa 3,07 € günstiger als ein dynamischer Tarif",
+    "text": "Gerechnet mit deinem Netzbezug von 249,8 kWh in 179 Stunden mit Börsenpreis, plus Aufschlag für Netzentgelte und Steuern."
+   },
+   {
+    "id": "base_load",
+    "c": "grid",
+    "prio": 8,
+    "title": "Nachts läuft eine Grundlast von etwa 1279 W",
+    "text": "So viel braucht das Haus, auch wenn alle schlafen, das sind im Jahr etwa 3.182 €. Messsteckdosen zeigen, wo sie herkommt."
+   }
+  ]
  },
  "Ohne Verbraucher": {
   "loaded": true,
@@ -1016,7 +1259,37 @@
   "feed_in": 0.08,
   "cost_rate": 0.34079999999999994,
   "stale": [],
-  "updated": "2026-12-08T11:17:00+01:00"
+  "updated": "2026-12-08T11:17:00+01:00",
+  "tips": [
+   {
+    "id": "ev_no_sun",
+    "c": "ev",
+    "prio": 3,
+    "title": "Das Auto nicht auf Sonne warten lassen",
+    "text": "Für Sonnenladen braucht die Wallbox mindestens 1,4 kW Überschuss, der ist weder heute noch morgen zu erwarten. 49 % reichen für etwa 219 km."
+   },
+   {
+    "id": "no_window",
+    "c": "grid",
+    "prio": 5,
+    "title": "Heute und morgen kommt kaum Sonnenüberschuss",
+    "text": "Große Geräte laufen also ohnehin mit Netzstrom. Die Uhrzeit spielt beim festen Preis keine Rolle."
+   },
+   {
+    "id": "dynamic",
+    "c": "grid",
+    "prio": 7,
+    "title": "Dein fester Preis war diesen Monat etwa 3,07 € günstiger als ein dynamischer Tarif",
+    "text": "Gerechnet mit deinem Netzbezug von 249,8 kWh in 179 Stunden mit Börsenpreis, plus Aufschlag für Netzentgelte und Steuern."
+   },
+   {
+    "id": "base_load",
+    "c": "grid",
+    "prio": 8,
+    "title": "Nachts läuft eine Grundlast von etwa 1279 W",
+    "text": "So viel braucht das Haus, auch wenn alle schlafen, das sind im Jahr etwa 3.182 €. Messsteckdosen zeigen, wo sie herkommt."
+   }
+  ]
  },
  "Neustart": {
   "loaded": false
