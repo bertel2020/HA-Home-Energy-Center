@@ -1,0 +1,150 @@
+// Shared building blocks of the panel and the settings page: escaping, icons, info popovers,
+// a confirmation dialog and the base style every view uses.
+
+export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+// Stroke icons on a 24 grid, same weight as the energy icons in tile-map.js.
+const UI_ICONS = {
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  chev: '<path d="m6 9 6 6 6-6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  tiles: '<rect x="3" y="4" width="6" height="5" rx="1.5"/><rect x="3" y="15" width="6" height="5" rx="1.5"/><circle cx="17" cy="12" r="4"/><path d="M9 6.5c3 0 3 5.5 4 5.5M9 17.5c3 0 3-5.5 4-5.5"/>',
+  band: '<path d="M3 5h3c6 0 6 9 12 9h3M3 12h3c5 0 7 7 12 7h3M3 19h3c6 0 6-9 12-9h3"/>',
+  list: '<path d="M4 6h10M4 12h16M4 18h7"/>',
+  pause: '<path d="M8 5v14M16 5v14"/>',
+  motion: '<path d="M3 12h3l3-7 4 14 3-7h5"/>',
+  tip: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2v.1h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>',
+  history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+  euro: '<path d="M17.5 6.5A7 7 0 1 0 17.5 17.5M4 10h9M4 14h9"/>',
+  warn: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+};
+export const uiIcon = (k, size = 20) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${UI_ICONS[k] || ""}</svg>`;
+
+// Stable id from the content, so re-rendering the same text yields the same markup.
+const hash = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33) ^ t.charCodeAt(i); return (h >>> 0).toString(36); };
+// A small "i" button whose text only shows on demand (popover, closes on outside click or Esc).
+export const info = (text, label = "Erklärung") => {
+  const id = `pop-${hash(label + text)}`;
+  return `<button type="button" class="info" popovertarget="${id}" aria-label="${esc(label)}">${uiIcon("info", 17)}</button><div popover id="${id}" class="pop" role="tooltip">${text}</div>`;
+};
+
+// Popovers live in the top layer: place them next to the button that opened them.
+export function wirePopovers(root) {
+  root.addEventListener("click", (e) => {
+    const b = e.target.closest("[popovertarget]");
+    if (!b) return;
+    const pop = root.getElementById(b.getAttribute("popovertarget"));
+    if (!pop) return;
+    requestAnimationFrame(() => {
+      if (!pop.matches(":popover-open")) return;
+      const r = b.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+      const left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+      const below = r.bottom + 8 + h < innerHeight;
+      pop.style.left = `${left}px`;
+      pop.style.top = `${below ? r.bottom + 8 : Math.max(8, r.top - h - 8)}px`;
+    });
+  });
+}
+
+// Modal yes/no question with the platform <dialog>: focus trap, Esc and focus return come built in.
+export function ask(root, title, text, ok = "Übernehmen") {
+  return new Promise((resolve) => {
+    const d = document.createElement("dialog");
+    d.className = "ask";
+    d.innerHTML = `<form method="dialog"><h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ""}<div class="row"><button value="no" class="btn">Abbrechen</button><button value="yes" class="btn primary" autofocus>${esc(ok)}</button></div></form>`;
+    root.appendChild(d);
+    // Answer on submit/cancel right away instead of waiting for the asynchronous close event.
+    let fin = false;
+    const done = (yes) => { if (fin) return; fin = true; resolve(yes); if (d.open) d.close(); d.remove(); };
+    d.querySelector("form").addEventListener("submit", (e) => { e.preventDefault(); done(e.submitter?.value === "yes"); });
+    d.addEventListener("cancel", (e) => { e.preventDefault(); done(false); });
+    d.addEventListener("close", () => done(d.returnValue === "yes"));
+    d.showModal();
+  });
+}
+
+// Base look: Zeitarchiv palette (green-tinted neutrals, teal accent); energy colours follow HA.
+export const BASE_STYLE = `
+:host{display:block;min-height:100vh;
+  --page:#F5F6F1;--surface:#FFFFFF;--surface-alt:#EEF1E9;--rule:#E1E6DB;--rule-strong:#CDD5C4;
+  --ink:#131C17;--mute:#4B584E;--faint:#677064;--accent:#0C6B5D;--accent-ink:#fff;--accent-soft:#E1F1EC;
+  --warnc:#84681D;--warn-soft:#F5EDD3;--ok:#2E7D46;--danger:#A23B36;--danger-soft:#F8E3E1;
+  --shadow:0 1px 2px rgba(19,28,23,.06),0 1px 1px rgba(19,28,23,.04);--lift:0 6px 16px -6px rgba(19,28,23,.16),0 2px 6px rgba(19,28,23,.05);
+  --sans:'IBM Plex Sans',system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,monospace;
+  --pv:var(--energy-solar-color,#ff9800);--grid:var(--energy-grid-consumption-color,#488fc2);--ret:var(--energy-grid-return-color,#8353d1);
+  --bat-in:var(--energy-battery-in-color,#f06292);--bat:var(--energy-battery-out-color,#4db6ac);--ev:var(--ec-ev-color,#43a047);
+  --bg:var(--page);--idle:color-mix(in srgb,var(--mute) 45%,var(--bg));--r:14px;
+  background:var(--page);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+:host([dark]){
+  --page:#0E1512;--surface:#171F1B;--surface-alt:#1E2822;--rule:#2A362F;--rule-strong:#3A483E;
+  --ink:#E8ECE4;--mute:#9FAC9B;--faint:#838F85;--accent:#4FC3AE;--accent-ink:#0E1512;--accent-soft:#173430;
+  --warnc:#D4B65E;--warn-soft:#332B14;--ok:#6FCB88;--danger:#E28A85;--danger-soft:#3A1E1C;--ret:var(--energy-grid-return-color,#a280db);
+  --shadow:0 1px 2px rgba(0,0,0,.35);--lift:0 8px 20px -6px rgba(0,0,0,.6),0 2px 6px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.045);
+  color-scheme:dark}
+*{box-sizing:border-box}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.card{--bg:var(--surface);background:var(--bg);border:1px solid var(--rule);border-radius:var(--r);box-shadow:var(--shadow);padding:16px 18px;min-width:0}
+.chead{display:flex;align-items:center;gap:8px;min-height:36px;margin:0 0 8px}
+.chead h3{flex:1;margin:0;font-size:16px;font-weight:600;min-width:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;font:inherit;font-size:14px;font-weight:600;min-height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--rule-strong);background:var(--surface);color:var(--ink);cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--surface-alt)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--accent)}
+.ib{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:10px;border:0;background:transparent;color:var(--mute);cursor:pointer}
+.ib:hover{background:var(--surface-alt);color:var(--ink)}
+.ib[aria-pressed=true]{background:var(--accent-soft);color:var(--accent)}
+.info{display:inline-grid;place-items:center;width:28px;height:28px;margin:-4px 0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--faint);cursor:pointer;vertical-align:middle}
+.info:hover{color:var(--accent);background:var(--surface-alt)}
+.pop{position:fixed;inset:auto;margin:0;max-width:min(340px,calc(100vw - 16px));padding:10px 12px;border:1px solid var(--rule-strong);border-radius:10px;background:var(--surface);color:var(--mute);font:14px/1.5 var(--sans);box-shadow:var(--lift)}
+.pop strong{color:var(--ink)}
+.seg{display:inline-flex;gap:2px;padding:3px;background:var(--surface-alt);border:1px solid var(--rule);border-radius:11px;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.seg button{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:14px;min-height:32px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--mute);cursor:pointer;white-space:nowrap}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed=true],.seg button[aria-selected=true]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:var(--shadow)}
+.seg button:disabled{cursor:default}
+.seg.icons button{padding:0 9px}
+dialog.ask{border:1px solid var(--rule-strong);border-radius:16px;background:var(--surface);color:var(--ink);padding:20px;max-width:min(420px,calc(100vw - 32px));box-shadow:var(--lift)}
+dialog.ask::backdrop{background:rgba(0,0,0,.35)}
+dialog.ask h3{margin:0 0 6px;font-size:18px}dialog.ask p{margin:0 0 4px;color:var(--mute)}
+dialog.ask .row{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:12px;background:var(--ink);color:var(--page);font-size:14px;box-shadow:var(--lift);animation:toast .25s}
+@keyframes toast{from{opacity:0;transform:translate(-50%,8px)}}
+@media(prefers-reduced-motion:reduce){.toast{animation:none}}
+`;
+
+// Update `el` to match `html` in place: nodes that stay keep focus, listeners, scroll and open
+// popovers, so live values can tick every second without breaking clicks or keyboard use.
+export function morph(el, html) {
+  const t = document.createElement("template");
+  t.innerHTML = html;
+  syncChildren(el, t.content);
+}
+
+function syncChildren(from, to) {
+  const a = [...from.childNodes], b = [...to.childNodes];
+  b.forEach((nb, i) => {
+    const na = a[i];
+    if (!na) { from.appendChild(nb); return; }
+    if (na.nodeType !== nb.nodeType || na.nodeName !== nb.nodeName) { from.replaceChild(nb, na); return; }
+    if (na.nodeType === 3 || na.nodeType === 8) { if (na.nodeValue !== nb.nodeValue) na.nodeValue = nb.nodeValue; return; }
+    syncAttrs(na, nb);
+    syncChildren(na, nb);
+  });
+  for (let i = b.length; i < a.length; i++) a[i].remove();
+}
+
+function syncAttrs(a, b) {
+  // Popovers are placed with inline styles; a <details> keeps the state the user gave it.
+  const keep = (n) => (n === "style" && a.hasAttribute("popover")) || (n === "open" && a.tagName === "DETAILS");
+  for (const { name } of [...a.attributes]) if (!b.hasAttribute(name) && !keep(name)) a.removeAttribute(name);
+  for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value && !keep(name)) a.setAttribute(name, value);
+}

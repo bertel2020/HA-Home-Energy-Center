@@ -20,14 +20,14 @@ def payload(grid, pv, bat, soc, ev, ev_soc, cons, house_meter=None, price=0.284,
     rate = None
     if cost and s.grid_import is not None:
         rate = s.grid_import / 1000 * price - s.grid_export / 1000 * 0.08
-    return {"loaded": True, "snapshot": s.as_dict(),
+    return {"loaded": True, "configured": True, "grid_id": "sensor.grid", "snapshot": s.as_dict(),
             "sources": {"pv": [{"id": k, "name": n, "w": inp.pv[k]} for k, n in PV.items()],
-                        "battery": {"name": "Solarbank", "soc": soc, "capacity_kwh": 3.2, "reserve": 7,
+                        "battery": {"id": "sensor.solarbank", "name": "Solarbank", "soc": soc, "capacity_kwh": 3.2, "reserve": 7,
                                     "stored_kwh": round(soc / 100 * 3.2, 2),
                                     "hours_left": hours_until_reserve(soc, 3.2, 7, s.battery_discharge),
                                     "outlook": {"soc_sunset": 30.0, "sunset_hour": 16, "soc_peak_today": 30.0, "reserve_at": {"day": "2026-12-08", "hour": 19}, "reserve": 7}} if battery else None},
             "consumers": [{"id": k, "name": n, "w": inp.consumers[k]} for k, n in CONS.items()] if consumers else [],
-            "ev": {"name": "Audi A6 e-tron", "w": ev, "soc": ev_soc, "capacity_kwh": 94.9, "target": 80,
+            "ev": {"id": "sensor.wallbox", "name": "Audi A6 e-tron", "w": ev, "soc": ev_soc, "capacity_kwh": 94.9, "target": 80,
                    "target_control": {"min": 20, "max": 100, "step": 5}, "mode": mode,
                    "mode_options": ["off", "pv", "minpv", "now"], "connected": connected or ev > 0, "max_kw": 11, "min_pv_kw": 1.4,
                    "plan": ev_plan(soc=ev_soc, target=80, capacity_kwh=94.9, max_kw=11, min_pv_kw=1.4, price_eur_kwh=price,
@@ -48,6 +48,7 @@ data = {
     "Akku speist ein": payload(-300, [0, 0], 900, 80, 0, 49, [300, 0, 0, 0, 66, 51, 0, 0, 0]),
     "Ohne Verbraucher": payload(1200, [300, 0], 0, 50, 0, 49, [], consumers=False, battery=False),
     "Neustart": {"loaded": False},
+    "Nicht eingerichtet": {**payload(None, [0, 0], None, None, 0, None, [], consumers=False, battery=False), "configured": False, "ev": None},
 }
 out = Path(__file__).with_name("harness-data.json")
 out.write_text(json.dumps(data, ensure_ascii=False, indent=1))

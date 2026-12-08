@@ -256,7 +256,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             a = target.attributes
             target_ctl = {"min": a.get("min", 0), "max": a.get("max", 100), "step": a.get("step", 1)}
         return {
-            "name": self.name_of(c[CONF_EV_POWER]), "w": inp.ev if inp else None,
+            "id": c[CONF_EV_POWER], "name": self.name_of(c[CONF_EV_POWER]), "w": inp.ev if inp else None,
             "soc": inp.ev_soc if inp else None, "capacity_kwh": c.get(CONF_EV_CAPACITY),
             "target": self.ev_target(), "target_control": target_ctl,
             "mode": None if mode is None else mode.state,
@@ -272,6 +272,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         capacity = c.get(CONF_BATTERY_CAPACITY)
         soc = inp.battery_soc if inp else None
         return {
+            "id": c[CONF_BATTERY_POWER], "soc_id": c.get(CONF_BATTERY_SOC),
             "name": self.name_of(c[CONF_BATTERY_POWER]), "soc": soc,
             "capacity_kwh": capacity, "reserve": reserve,
             "stored_kwh": round(soc / 100 * capacity, 2) if soc is not None and capacity else None,
@@ -286,6 +287,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         c = self.conf
         out: dict[str, Any] = {
             "loaded": True,
+            "configured": bool(c.get(CONF_GRID_POWER)),
+            "grid_id": c.get(CONF_GRID_POWER),
             "snapshot": snap.as_dict() if snap else None,
             "sources": {
                 "pv": [{"id": e, "name": self.name_of(e), "w": inp.pv.get(e) if inp else None}

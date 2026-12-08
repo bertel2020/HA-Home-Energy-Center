@@ -64,6 +64,8 @@ HISTORY_TTL_S: Final = 300
 WS_EV_CONTROL: Final = f"{DOMAIN}/ev_control"
 WS_BALANCE: Final = f"{DOMAIN}/balance"
 BALANCE_TTL_S: Final = 3600
+WS_CONFIG: Final = f"{DOMAIN}/config"
+WS_CONFIG_SET: Final = f"{DOMAIN}/config/set"
 SIGNAL_UPDATE: Final = f"{DOMAIN}_update"
 
 # Price units -> factor to EUR/kWh

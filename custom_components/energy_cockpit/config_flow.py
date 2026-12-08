@@ -1,4 +1,4 @@
-"""Config and options flow: map your own entities to energy roles."""
+"""Config flow and validation of the role mapping, which the panel edits."""
 
 from __future__ import annotations
 
@@ -6,9 +6,9 @@ from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers import selector as sel
 
 from .const import (
@@ -137,83 +137,28 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
     return errors
 
 
+SCHEMAS = (grid_schema, sources_schema, car_schema, loads_schema, tariff_schema)
+
+
+def full_schema() -> vol.Schema:
+    """Every setting in one schema: the panel sends the complete mapping at once."""
+    fields: dict[Any, Any] = {}
+    for schema_fn in SCHEMAS:
+        fields.update(schema_fn({}).schema)
+    return vol.Schema(fields)
+
+
+def clean(data: dict[str, Any]) -> dict[str, Any]:
+    """Drop empty values, so a cleared field counts as not set."""
+    return {k: v for k, v in data.items() if v not in (None, "", [])}
+
+
 class EnergyCockpitConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Five short steps: grid, sources, car, consumers, tariff."""
+    """One confirmation step. The mapping itself is set up in the panel."""
 
     VERSION = 1
 
-    def __init__(self) -> None:
-        self.data: dict[str, Any] = {}
-
-    async def _step(self, step_id: str, schema_fn, user_input, next_step) -> ConfigFlowResult:
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            errors = validate(self.hass, user_input)
-            if not errors:
-                self.data.update(user_input)
-                return await next_step()
-        values = {**self.data, **(user_input or {})}
-        return self.async_show_form(step_id=step_id, data_schema=schema_fn(values), errors=errors)
-
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return await self._step("user", grid_schema, user_input, self.async_step_sources)
-
-    async def async_step_sources(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return await self._step("sources", sources_schema, user_input, self.async_step_car)
-
-    async def async_step_car(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return await self._step("car", car_schema, user_input, self.async_step_loads)
-
-    async def async_step_loads(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return await self._step("loads", loads_schema, user_input, self.async_step_tariff)
-
-    async def async_step_tariff(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return await self._step("tariff", tariff_schema, user_input, self._finish)
-
-    async def _finish(self) -> ConfigFlowResult:
-        return self.async_create_entry(title=NAME, data=self.data)
-
-    @staticmethod
-    @callback
-    def async_get_options_flow(config_entry) -> EnergyCockpitOptionsFlow:
-        return EnergyCockpitOptionsFlow()
-
-
-class EnergyCockpitOptionsFlow(OptionsFlow):
-    """Change the mapping later; same steps, prefilled."""
-
-    def __init__(self) -> None:
-        self.data: dict[str, Any] = {}
-
-    async def _step(self, step_id: str, schema_fn, user_input, next_step) -> ConfigFlowResult:
-        if not self.data:
-            self.data = {**self.config_entry.data, **self.config_entry.options}
-        errors: dict[str, str] = {}
         if user_input is not None:
-            errors = validate(self.hass, user_input)
-            if not errors:
-                # Cleared optional fields are missing from user_input: drop them explicitly.
-                for key in schema_fn({}).schema:
-                    self.data.pop(str(key), None)
-                self.data.update(user_input)
-                return await next_step()
-        values = {**self.data, **(user_input or {})}
-        return self.async_show_form(step_id=step_id, data_schema=schema_fn(values), errors=errors)
-
-    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return await self._step("init", grid_schema, user_input, self.async_step_sources)
-
-    async def async_step_sources(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return await self._step("sources", sources_schema, user_input, self.async_step_car)
-
-    async def async_step_car(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return await self._step("car", car_schema, user_input, self.async_step_loads)
-
-    async def async_step_loads(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return await self._step("loads", loads_schema, user_input, self.async_step_tariff)
-
-    async def async_step_tariff(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return await self._step("tariff", tariff_schema, user_input, self._finish)
-
-    async def _finish(self) -> ConfigFlowResult:
-        return self.async_create_entry(data=self.data)
+            return self.async_create_entry(title=NAME, data={})
+        return self.async_show_form(step_id="user", data_schema=vol.Schema({}))

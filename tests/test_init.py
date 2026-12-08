@@ -28,25 +28,51 @@ def _states(hass: HomeAssistant) -> None:
     hass.states.async_set("sensor.temp", "21", {ATTR_UNIT_OF_MEASUREMENT: "°C"})
 
 
-async def test_config_flow(hass: HomeAssistant) -> None:
-    _states(hass)
+async def test_config_flow_only_confirms(hass: HomeAssistant) -> None:
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
     assert result["step_id"] == "user"
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"grid_power": "sensor.temp", "grid_invert": False})
-    assert result["errors"] == {"grid_power": "invalid_unit"}
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"grid_power": "sensor.grid", "grid_invert": False, "house_power": "sensor.house"})
-    assert result["step_id"] == "sources"
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"pv_power": ["sensor.roof"], "battery_invert": False, "battery_reserve": 10})
-    assert result["step_id"] == "car"
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"ev_mode_entity": "select.nope", "ev_target": 80, "ev_max_kw": 11, "ev_min_pv_kw": 1.4, "ev_consumption": 20})
-    assert result["errors"] == {"ev_mode_entity": "entity_not_found"}
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"ev_target": 80, "ev_max_kw": 11, "ev_min_pv_kw": 1.4, "ev_consumption": 20})
-    assert result["step_id"] == "loads"
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"consumers": ["sensor.heat"]})
-    assert result["step_id"] == "tariff"
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"price": 28.4, "feed_in": 14.54})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["data"]["grid_power"] == "sensor.grid"
+    assert result["data"] == {}
+    await hass.async_block_till_done()
+    # Not mapped yet: the panel shows the setup instead of values.
+    assert result["result"].runtime_data.payload()["configured"] is False
+
+
+async def test_settings_over_websocket(hass: HomeAssistant, hass_ws_client, hass_read_only_access_token) -> None:
+    _states(hass)
+    entry = MockConfigEntry(domain=DOMAIN, data={})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    admin = await hass_ws_client(hass)
+    await admin.send_json_auto_id({"type": "energy_cockpit/config"})
+    assert (await admin.receive_json())["result"] == {"config": {}}
+
+    # Field errors come back as a result, nothing is stored.
+    await admin.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {"grid_power": "sensor.temp"}})
+    assert (await admin.receive_json())["result"] == {"ok": False, "errors": {"grid_power": "invalid_unit"}}
+    await admin.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {"house_power": "sensor.house"}})
+    assert (await admin.receive_json())["result"]["errors"] == {"grid_power": "required"}
+    await admin.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {**MAPPING, "price": 999}})
+    assert (await admin.receive_json())["result"]["errors"] == {"price": "invalid"}
+    assert entry.options == {}
+
+    # Cleared fields ("" or []) are dropped; defaults are filled in.
+    await admin.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {**MAPPING, "consumers": [], "ev_soc": ""}})
+    assert (await admin.receive_json())["result"] == {"ok": True, "changed": True}
+    await hass.async_block_till_done()
+    assert entry.options["grid_power"] == "sensor.grid" and "consumers" not in entry.options and "ev_soc" not in entry.options
+    assert entry.options["battery_reserve"] == 10
+    payload = entry.runtime_data.payload()
+    assert payload["configured"] is True and payload["snapshot"]["house"] == 2664
+
+    user = await hass_ws_client(hass, hass_read_only_access_token)
+    await user.send_json_auto_id({"type": "energy_cockpit/config"})
+    assert (await user.receive_json())["error"]["code"] == "unauthorized"
+    await user.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {}})
+    assert (await user.receive_json())["error"]["code"] == "unauthorized"
 
 
 async def test_setup_sensors_panel_and_websocket(hass: HomeAssistant, hass_ws_client) -> None:
@@ -74,7 +100,10 @@ async def test_setup_sensors_panel_and_websocket(hass: HomeAssistant, hass_ws_cl
     event = (await client.receive_json())["event"]
     assert event["snapshot"]["grid_import"] == 2500
 
+    # A reload (unload + setup) keeps the panel, so an open page is not thrown out.
     assert await hass.config_entries.async_unload(entry.entry_id)
+    assert PANEL_URL in hass.data["frontend_panels"]
+    assert await hass.config_entries.async_remove(entry.entry_id)
     assert PANEL_URL not in hass.data["frontend_panels"]
 
 

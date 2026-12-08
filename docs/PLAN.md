@@ -10,6 +10,7 @@ Stand 8. Dezember 2026. Grundlage: das Klick-Mockup (`mockup/index.html`), das I
 - **Jetzt** beantwortet drei Fragen in dieser Reihenfolge: Was passiert gerade (Satz), was kostet das (Kostenzeile), was sollte ich tun (eine Empfehlung). Darunter kommt der Plan mit Zeitleiste.
 - **Eigene Seite in der Seitenleiste** (panel_custom), kein Dashboard. Damit gibt es eigene Navigation, eigenes Layout und kein Kartenraster. Später kann es eine kleine Lovelace-Karte als Ableger geben (siehe Erweiterungen).
 - **Einstellungen gehören in den HA-Dialog** (Options Flow), nicht ins Panel. Das Panel zeigt die Zuordnung nur an und verlinkt dorthin.
+  *Geändert am 8. Dezember 2026:* Die Einstellungen liegen jetzt im Panel (Seite „Einstellungen“, nur Admins, Websocket `energy_cockpit/config` und `config/set` mit derselben Prüfung wie früher der Flow). Der Config Flow bestätigt nur noch.
 
 ### Darstellung
 
@@ -106,6 +107,14 @@ Vereinfachungen: Alles aus Stundenmitteln der Langzeitstatistik. Ersparnis heiß
 
 1. GitHub-Repo, HACS-Validierung, hassfest, CI mit pytest (`.github/workflows/validate.yml`, `tests.yml`). Die Brands-Prüfung ist ausgesetzt, bis Logo und Icon bei `home-assistant/brands` liegen. Die HACS-Prüfung läuft erst, wenn das Repo öffentlich ist, weil die HACS-Action private Repos ablehnt.
 2. Release-Post (Facebook und HA-Forum) mit echten Screenshots: zurückgestellt.
+
+### UI-Überarbeitung (8. Dezember 2026)
+
+- Tabs **Übersicht · Auto & Akku · Bilanz** plus Einstellungen (Zahnrad), mit eigener URL pro Tab (`/energy-cockpit/bilanz`), Zurück und Direktlink.
+- Kopfbereich mit kurzer Überschrift und Kennzahl-Chips statt Fließtext. Erklärungen stecken hinter ⓘ-Popovers, Empfehlungen in einer aufklappbaren Leiste.
+- Energiefluss: Umschalter Kacheln / Stromband / Liste. Ein Klick auf eine Kachel oder das Haus öffnet ein Detail-Sheet (rechts, auf dem Handy von unten) mit Tagesverlauf, Herkunft, Kennzahlen und „Verlauf in Home Assistant“.
+- Auto & Akku als Karten mit Kennzahlen; Ladeziel per Regler, Bestätigung über einen eigenen Dialog statt `confirm()`.
+- Bilanz als Kennzahlen mit Umschalter (Gestern/Heute/Morgen, Monat/Vormonat/Jahr) statt Tabellen.
 
 ## 3. Weitere sinnvolle Erweiterungen (nicht eingeplant)
 
