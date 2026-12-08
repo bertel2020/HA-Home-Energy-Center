@@ -78,7 +78,7 @@ for day in range(-7, 2):
         means["sensor.pv_dach"][t] = roof[src]; means["sensor.balkon"][t] = bkw[src]
         house = grid[src] + roof[src] + bkw[src] + batt[src]
         heat = 968 if i % 3 else 1327
-        for k, w in zip(CONS, [heat, 400 if 5 <= i <= 8 else 150, 359 if i in (6, 18) else 0, 120 if 6 <= i <= 9 else 0, 66 if 8 <= i <= 18 else 5, 51.5, 5.4, 0, 0]):
+        for k, w in zip(CONS, [heat, 400 if 5 <= i <= 8 else 150, 359 if i in (6, 18) or (day == 1 and i >= 4) else 0, 120 if 6 <= i <= 9 else 0, 66 if 8 <= i <= 18 else 5, 51.5, 5.4, 0, 0]):
             means[k][t] = w
 fc = {}
 for d, prof in ((0, {11: 760, 12: 910, 13: 1250, 14: 880, 15: 260, 16: 20}), (1, {8: 60, 9: 300, 10: 700, 11: 1000, 12: 1150, 13: 1100, 14: 800, 15: 400, 16: 30})):

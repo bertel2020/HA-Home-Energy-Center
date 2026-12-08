@@ -15,6 +15,10 @@ WINDOW_HOURS = 3
 BASE_LOAD_NOTICE_W = 250.0
 UNMETERED_NOTICE = 0.4
 DYNAMIC_NOTICE_EUR = 3.0
+# Unusual today: standby load, energy so far, a consumer that keeps running.
+BASE_HIGH_REL, BASE_HIGH_W = 1.3, 80.0
+USAGE_HIGH_REL, USAGE_HIGH_KWH, USAGE_MIN_HOURS = 1.3, 1.5, 4
+RUN_MIN_H, RUN_EXTRA_H = 3, 2
 
 
 def best_window(hours: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -82,11 +86,29 @@ def recommendations(payload: dict[str, Any], history: dict[str, Any] | None, bal
         tip("dynamic", "ret" if cheaper else "grid", 7, cheaper=cheaper, eur=round(abs(dyn["difference_eur"]), 2),
             import_kwh=dyn["import_kwh"], hours=dyn["hours"])
 
-    # 5. Standby load and unmetered share, from yesterday.
+    # 5. Unusual today, against the last days.
+    an = (history or {}).get("anomalies") or {}
+    price = payload.get("price")
+    cons = {c.get("id"): c for c in payload.get("consumers") or []}
+    for run in an.get("runs") or []:
+        c = cons.get(run["id"]) or {}
+        w = c.get("w")
+        if (w is None or w >= 25) and run["hours"] >= RUN_MIN_H and run["hours"] >= run["usual_h"] + RUN_EXTRA_H and run["usual_h"] < 20:
+            tip("long_run", "warnc", 2, name=c.get("name") or run["id"], icon=c.get("icon"), hours=run["hours"], usual=run["usual_h"])
+    bh = an.get("base_load")
+    base_high = bool(bh and bh["w"] >= bh["usual_w"] * BASE_HIGH_REL and bh["w"] - bh["usual_w"] >= BASE_HIGH_W)
+    if base_high:
+        extra = bh["w"] - bh["usual_w"]
+        tip("base_high", "warnc", 5, w=bh["w"], usual=bh["usual_w"], year_eur=round(extra / 1000 * 8760 * price, 2) if price else None)
+    us = an.get("usage")
+    if us and us["hours"] >= USAGE_MIN_HOURS and us["usual_kwh"] > 0 and us["kwh"] >= us["usual_kwh"] * USAGE_HIGH_REL \
+            and us["kwh"] - us["usual_kwh"] >= USAGE_HIGH_KWH:
+        tip("usage_high", "grid", 6, pct=round((us["kwh"] / us["usual_kwh"] - 1) * 100), kwh=us["kwh"], usual=us["usual_kwh"])
+
+    # 6. Standby load and unmetered share, from yesterday.
     y = ((history or {}).get("totals") or {}).get("yesterday") or {}
     base = y.get("base_load_w")
-    price = payload.get("price")
-    if base and base >= BASE_LOAD_NOTICE_W:
+    if base and base >= BASE_LOAD_NOTICE_W and not base_high:
         tip("base_load", "grid", 8, w=round(base), year_eur=round(base / 1000 * 8760 * price, 2) if price else None)
     if y.get("house_kwh") and y.get("rest_kwh") is not None and y["rest_kwh"] / y["house_kwh"] >= UNMETERED_NOTICE:
         tip("unmetered", "ink", 9, share=round(y["rest_kwh"] / y["house_kwh"] * 100))

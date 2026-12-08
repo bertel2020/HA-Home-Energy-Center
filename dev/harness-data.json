@@ -158,6 +158,17 @@
   "updated": "2026-12-08T11:17:00+01:00",
   "tips": [
    {
+    "id": "long_run",
+    "c": "warnc",
+    "prio": 2,
+    "p": {
+     "name": "Warmwasser",
+     "icon": null,
+     "hours": 7,
+     "usual": 1
+    }
+   },
+   {
     "id": "ev_no_sun",
     "c": "ev",
     "prio": 3,
@@ -774,6 +785,17 @@
   "updated": "2026-12-08T11:17:00+01:00",
   "tips": [
    {
+    "id": "long_run",
+    "c": "warnc",
+    "prio": 2,
+    "p": {
+     "name": "Warmwasser",
+     "icon": null,
+     "hours": 7,
+     "usual": 1
+    }
+   },
+   {
     "id": "bat_empty",
     "c": "bat",
     "prio": 4,
@@ -979,6 +1001,17 @@
   ],
   "updated": "2026-12-08T11:17:00+01:00",
   "tips": [
+   {
+    "id": "long_run",
+    "c": "warnc",
+    "prio": 2,
+    "p": {
+     "name": "Warmwasser",
+     "icon": null,
+     "hours": 7,
+     "usual": 1
+    }
+   },
    {
     "id": "ev_no_sun",
     "c": "ev",
@@ -1340,6 +1373,17 @@
   "updated": "2026-12-08T11:17:00+01:00",
   "tips": [
    {
+    "id": "long_run",
+    "c": "warnc",
+    "prio": 2,
+    "p": {
+     "name": "sensor.ww",
+     "icon": null,
+     "hours": 7,
+     "usual": 1
+    }
+   },
+   {
     "id": "ev_no_sun",
     "c": "ev",
     "prio": 3,
@@ -1435,6 +1479,17 @@
   ],
   "updated": "2026-12-08T11:17:00+01:00",
   "tips": [
+   {
+    "id": "long_run",
+    "c": "warnc",
+    "prio": 2,
+    "p": {
+     "name": "sensor.ww",
+     "icon": null,
+     "hours": 7,
+     "usual": 1
+    }
+   },
    {
     "id": "no_window",
     "c": "grid",

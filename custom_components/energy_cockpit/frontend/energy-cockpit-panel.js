@@ -241,7 +241,7 @@ ${SETTINGS_STYLE}
 @media(prefers-reduced-motion:reduce){.lbar div,.lbar i,.band .rib,.tipbar summary .chev,details.more summary svg{transition:none}.band .dt{animation:none;opacity:0}.sheet,.scrim{animation:none}}
 `;
 
-const TIP_ICON = { window: "washer", no_window: "sun", ev_wait: "car", ev_no_sun: "car", bat_empty: "bat", bat_low: "bat", dynamic: "grid", base_load: "plug", unmetered: "dots" };
+const TIP_ICON = { window: "washer", no_window: "sun", ev_wait: "car", ev_no_sun: "car", bat_empty: "bat", bat_low: "bat", dynamic: "grid", base_load: "plug", unmetered: "dots", base_high: "house", usage_high: "house" };
 
 class EnergyCockpitPanel extends HTMLElement {
   constructor() {
@@ -931,7 +931,7 @@ class EnergyCockpitPanel extends HTMLElement {
     this._put(box, `<div class="chead"><span class="cico" style="--c:var(--accent)">${uiIcon("tip", 18)}</span><h3>${esc(t("tips"))}</h3></div>`
       + `<div class="tipcards">${tips.map((x) => {
         const { title, text } = tipText(x), f = this._tipFacts(x);
-        return `<article class="tc" style="--c:var(--${x.c === "ink" ? "mute" : x.c})"><span class="tci">${tileIcon(TIP_ICON[x.id] || "dots")}</span><div><h4>${esc(title)}</h4><p>${esc(text)}</p>`
+        return `<article class="tc" style="--c:var(--${x.c === "ink" ? "mute" : x.c})"><span class="tci">${tileIcon(x.id === "long_run" ? guessIcon(x.p?.icon, x.p?.name) : TIP_ICON[x.id] || "dots")}</span><div><h4>${esc(title)}</h4><p>${esc(text)}</p>`
           + (f.length ? `<div class="tcf">${f.map((v) => `<span>${esc(v)}</span>`).join("")}</div>` : "") + "</div></article>";
       }).join("")}</div>`);
   }
@@ -942,7 +942,7 @@ class EnergyCockpitPanel extends HTMLElement {
     if (x.id === "window" && p.peak_w) f.push(t("tip.f.sun", { x: this._fmt(p.peak_w) }));
     else if (x.id === "ev_wait" && p.need_kwh) f.push(this._kwh(p.need_kwh, p.need_kwh < 10 ? 1 : 0));
     else if (x.id === "ev_no_sun" && p.min_pv_kw) f.push(t("tip.f.minPv", { x: `${p.min_pv_kw.toLocaleString(this._lang)} kW` }));
-    else if (x.id === "base_load" && p.year_eur) f.push(t("tip.f.perYear", { x: Math.round(p.year_eur).toLocaleString(this._lang, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }) }));
+    else if ((x.id === "base_load" || x.id === "base_high") && p.year_eur) f.push(t("tip.f.perYear", { x: Math.round(p.year_eur).toLocaleString(this._lang, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }) }));
     return f.filter(Boolean);
   }
 
