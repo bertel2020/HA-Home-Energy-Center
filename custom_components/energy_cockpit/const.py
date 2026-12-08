@@ -41,6 +41,8 @@ PANEL_ICON: Final = "mdi:transit-connection-variant"
 STATIC_URL: Final = "/energy_cockpit_static"
 
 WS_SUBSCRIBE: Final = f"{DOMAIN}/subscribe"
+WS_HISTORY: Final = f"{DOMAIN}/history"
+HISTORY_TTL_S: Final = 300
 SIGNAL_UPDATE: Final = f"{DOMAIN}_update"
 
 # Price units -> factor to EUR/kWh

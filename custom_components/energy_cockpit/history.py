@@ -1,0 +1,295 @@
+"""Hourly history and forecast for the panel timeline.
+
+Past hours come from the recorder's long-term statistics (hourly means, one row per sensor
+and hour instead of thousands of states). Future hours combine the solar forecast that the
+energy dashboard already uses (Forecast.Solar, Solcast, ...) with a load profile: the mean
+of the last seven days at the same hour.
+
+The timeline runs from yesterday 0:00 to the end of tomorrow in local time. ``build_timeline``
+is pure and unit-tested; ``async_get_history`` only collects its inputs from Home Assistant.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import datetime, timedelta, tzinfo
+import logging
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
+
+from .const import (
+    CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER,
+    CONF_EV_SOC, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE_ENTITY,
+    CONF_PV_POWER,
+)
+from .model import Inputs, Snapshot, compute
+
+_LOGGER = logging.getLogger(__name__)
+
+HOUR = timedelta(hours=1)
+PROFILE_DAYS = 7
+
+# hour start (UTC) -> mean value in that hour
+Series = dict[datetime, float]
+
+
+def _neg(v: float | None, invert: bool) -> float | None:
+    return -v if v is not None and invert else v
+
+
+def _inputs_at(conf: dict[str, Any], means: dict[str, Series], t: datetime) -> Inputs:
+    """Inputs for one hour from hourly means (powers already in W)."""
+    get = lambda eid: means.get(eid, {}).get(t) if eid else None  # noqa: E731
+    return Inputs(
+        grid=_neg(get(conf.get(CONF_GRID_POWER)), conf.get(CONF_GRID_INVERT, False)),
+        pv={e: get(e) for e in conf.get(CONF_PV_POWER, [])},
+        battery=_neg(get(conf.get(CONF_BATTERY_POWER)), conf.get(CONF_BATTERY_INVERT, False)),
+        battery_soc=get(conf.get(CONF_BATTERY_SOC)),
+        ev=get(conf.get(CONF_EV_POWER)),
+        ev_soc=get(conf.get(CONF_EV_SOC)),
+        consumers={e: get(e) for e in conf.get(CONF_CONSUMERS, [])},
+        house_meter=get(conf.get(CONF_HOUSE_POWER)),
+    )
+
+
+def _hour_entry(t: datetime, tz: tzinfo, kind: str, inp: Inputs | None, snap: Snapshot | None, price: float | None = None) -> dict[str, Any]:
+    local = t.astimezone(tz)
+    entry: dict[str, Any] = {"t": t.isoformat(), "day": local.date().isoformat(), "hour": local.hour, "kind": kind, "price": price}
+    if inp is not None and snap is not None:
+        entry.update(
+            snapshot=snap.as_dict(),
+            pv=list(inp.pv.values()),
+            consumers=list(inp.consumers.values()),
+            ev=inp.ev,
+            battery_soc=inp.battery_soc,
+            ev_soc=inp.ev_soc,
+        )
+    return entry
+
+
+def _hours(start: datetime, end: datetime) -> list[datetime]:
+    """UTC hour starts between two local midnights; 23 or 25 entries on DST days are fine."""
+    out, t, end_utc = [], start.astimezone(dt_util.UTC), end.astimezone(dt_util.UTC)
+    while t < end_utc:
+        out.append(t)
+        t += HOUR
+    return out
+
+
+def _totals(entries: list[tuple[datetime, Snapshot]], price_at: Callable[[datetime], float | None], feed_in: float) -> dict[str, Any] | None:
+    """Energy and money of a day from hourly means (1 h at P watts = P Wh)."""
+    valid = [(t, s) for t, s in entries if s.house is not None]
+    if not valid:
+        return None
+    kwh = lambda f: round(sum(f(s) for _, s in valid) / 1000, 3)  # noqa: E731
+    cost = 0.0
+    for t, s in valid:
+        price = price_at(t)
+        if price is not None:
+            cost += s.grid_import / 1000 * price
+    house = kwh(lambda s: s.house)
+    own = kwh(lambda s: s.pv_to_house + s.battery_to_house)
+    return {
+        "hours": len(valid),
+        "house_kwh": house,
+        "grid_import_kwh": kwh(lambda s: s.grid_import),
+        "grid_export_kwh": kwh(lambda s: s.grid_export),
+        "pv_kwh": kwh(lambda s: s.pv_total),
+        "ev_kwh": kwh(lambda s: s.ev),
+        "self_sufficiency": round(own / house, 3) if house > 0 else None,
+        "cost_eur": round(cost, 2),
+        "feed_in_eur": round(kwh(lambda s: s.grid_export) * feed_in, 2),
+    }
+
+
+def build_timeline(
+    conf: dict[str, Any],
+    means: dict[str, Series],
+    forecast_wh: Series,
+    now: datetime,
+    tz: tzinfo,
+    price_at: Callable[[datetime], float | None],
+    feed_in: float,
+) -> dict[str, Any]:
+    """Assemble yesterday, today and tomorrow hour by hour."""
+    today = now.astimezone(tz).replace(hour=0, minute=0, second=0, microsecond=0)
+    yesterday = (today - timedelta(days=1)).replace(tzinfo=tz)
+    day_after = (today + timedelta(days=2)).replace(tzinfo=tz)
+    current = now.astimezone(dt_util.UTC).replace(minute=0, second=0, microsecond=0)
+
+    pv_ids = conf.get(CONF_PV_POWER, [])
+    cons_ids = conf.get(CONF_CONSUMERS, [])
+
+    # Snapshots for every finished hour of the profile window plus the timeline's past.
+    profile_start = today - timedelta(days=PROFILE_DAYS)
+    past: dict[datetime, tuple[Inputs, Snapshot]] = {}
+    for t in _hours(min(profile_start, yesterday), today + timedelta(days=1)):
+        if t >= current:
+            break
+        inp = _inputs_at(conf, means, t)
+        past[t] = (inp, compute(inp))
+
+    # Load profile per local hour: house without the car, each consumer, PV split per array.
+    prof: dict[int, dict[str, Any]] = {}
+    pv_share = [0.0] * len(pv_ids)
+    for t, (inp, snap) in past.items():
+        if t < profile_start.astimezone(dt_util.UTC) or t >= today.astimezone(dt_util.UTC) or snap.house is None:
+            continue
+        h = t.astimezone(tz).hour
+        p = prof.setdefault(h, {"n": 0, "load": 0.0, "cons": [0.0] * len(cons_ids)})
+        p["n"] += 1
+        p["load"] += max(0.0, snap.house - snap.ev)
+        for i, e in enumerate(cons_ids):
+            p["cons"][i] += inp.consumers.get(e) or 0.0
+        for i, e in enumerate(pv_ids):
+            pv_share[i] += inp.pv.get(e) or 0.0
+    tot_pv = sum(pv_share)
+    pv_share = [s / tot_pv for s in pv_share] if tot_pv > 0 else [1 / len(pv_ids)] * len(pv_ids) if pv_ids else []
+
+    hours: list[dict[str, Any]] = []
+    for t in _hours(yesterday, day_after):
+        if t < current:
+            inp, snap = past.get(t, (None, None))
+            hours.append(_hour_entry(t, tz, "past", inp, snap if snap and snap.house is not None else None, price_at(t)))
+        elif t == current:
+            hours.append(_hour_entry(t, tz, "now", None, None))
+        else:
+            p = prof.get(t.astimezone(tz).hour)
+            fc = forecast_wh.get(t)
+            if p is None and fc is None:
+                hours.append(_hour_entry(t, tz, "forecast", None, None))
+                continue
+            load = p["load"] / p["n"] if p else 0.0
+            pv_total = fc or 0.0
+            inp = Inputs(
+                grid=load - pv_total,
+                pv={e: pv_total * pv_share[i] for i, e in enumerate(pv_ids)},
+                ev=0.0,
+                consumers={e: (p["cons"][i] / p["n"] if p else 0.0) for i, e in enumerate(cons_ids)},
+            )
+            hours.append(_hour_entry(t, tz, "forecast", inp, compute(inp), price_at(t)))
+
+    def day_entries(day: datetime) -> list[tuple[datetime, Snapshot]]:
+        return [(t, past[t][1]) for t in _hours(day, (day + timedelta(days=1)).replace(tzinfo=tz)) if t in past]
+
+    def fc_kwh(day: datetime) -> float | None:
+        vals = [forecast_wh[t] for t in _hours(day, (day + timedelta(days=1)).replace(tzinfo=tz)) if t in forecast_wh]
+        return round(sum(vals) / 1000, 2) if vals else None
+
+    tomorrow = (today + timedelta(days=1)).replace(tzinfo=tz)
+    return {
+        "hours": hours,
+        "now_index": next((i for i, h in enumerate(hours) if h["kind"] == "now"), None),
+        "totals": {
+            "yesterday": _totals(day_entries(yesterday), price_at, feed_in),
+            "today": _totals(day_entries(today), price_at, feed_in),
+        },
+        "forecast": {
+            "today_pv_kwh": fc_kwh(today),
+            "tomorrow_pv_kwh": fc_kwh(tomorrow),
+            "has_solar_forecast": bool(forecast_wh),
+            "profile_days": PROFILE_DAYS,
+        },
+        "missing": sorted(e for e in _power_ids(conf) if not means.get(e)),
+    }
+
+
+def _power_ids(conf: dict[str, Any]) -> list[str]:
+    ids = [conf.get(CONF_GRID_POWER), conf.get(CONF_BATTERY_POWER), conf.get(CONF_EV_POWER)]
+    ids += conf.get(CONF_PV_POWER, []) + conf.get(CONF_CONSUMERS, [])
+    return [i for i in dict.fromkeys(ids) if i]
+
+
+# ---------------------------------------------------------------- Home Assistant side
+
+
+async def _async_statistics(hass: HomeAssistant, conf: dict[str, Any], start: datetime, end: datetime) -> dict[str, Series]:
+    """Hourly means; powers converted to W by the recorder."""
+    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+    from homeassistant.components.recorder.statistics import statistics_during_period  # noqa: PLC0415
+
+    power = set(_power_ids(conf)) | {conf.get(CONF_HOUSE_POWER)} - {None}
+    other = {conf.get(CONF_BATTERY_SOC), conf.get(CONF_EV_SOC), conf.get(CONF_PRICE_ENTITY)} - {None}
+    out: dict[str, Series] = {}
+    for ids, units in ((power, {"power": "W"}), (other, None)):
+        if not ids:
+            continue
+        rows = await get_instance(hass).async_add_executor_job(
+            statistics_during_period, hass, start, end, ids, "hour", units, {"mean"}
+        )
+        for eid, items in rows.items():
+            out[eid] = {
+                dt_util.utc_from_timestamp(r["start"]): r["mean"]
+                for r in items
+                if r.get("mean") is not None
+            }
+    return out
+
+
+async def _async_solar_forecast(hass: HomeAssistant) -> Series:
+    """Sum of the solar forecasts configured in the energy dashboard, in Wh per hour."""
+    if "energy" not in hass.config.components:
+        return {}
+    try:
+        from homeassistant.components.energy.data import async_get_manager  # noqa: PLC0415
+        from homeassistant.components.energy.websocket_api import async_get_energy_platforms  # noqa: PLC0415
+    except ImportError:
+        return {}
+    manager = await async_get_manager(hass)
+    if not manager.data:
+        return {}
+    entry_ids = {
+        eid
+        for source in manager.data["energy_sources"]
+        if source["type"] == "solar"
+        for eid in source.get("config_entry_solar_forecast") or []
+    }
+    platforms = await async_get_energy_platforms(hass)
+    total: Series = {}
+    for entry_id in entry_ids:
+        entry = hass.config_entries.async_get_entry(entry_id)
+        if entry is None or entry.domain not in platforms:
+            continue
+        try:
+            forecast = await platforms[entry.domain](hass, entry_id)
+        except Exception:  # noqa: BLE001 - a broken forecast must not break the panel
+            _LOGGER.debug("Solar forecast of %s failed", entry_id, exc_info=True)
+            continue
+        for stamp, wh in ((forecast or {}).get("wh_hours") or {}).items():
+            t = dt_util.parse_datetime(stamp)
+            if t is not None:
+                t = t.astimezone(dt_util.UTC).replace(minute=0, second=0, microsecond=0)
+                total[t] = total.get(t, 0.0) + float(wh)
+    return total
+
+
+async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, Any]:
+    """Collect statistics and forecast, then build the timeline."""
+    conf = coordinator.conf
+    tz = dt_util.get_default_time_zone()
+    now = dt_util.now()
+    if "recorder" not in hass.config.components:
+        return {"available": False, "reason": "recorder"}
+    today = dt_util.start_of_local_day(now)
+    start = min(today - timedelta(days=PROFILE_DAYS), today - timedelta(days=1))
+    means = await _async_statistics(hass, conf, start, now)
+    forecast = await _async_solar_forecast(hass)
+
+    price_id = conf.get(CONF_PRICE_ENTITY)
+    fixed = coordinator.price_eur_kwh() if not price_id else None
+    factor = coordinator.price_factor() if price_id else None
+
+    def price_at(t: datetime) -> float | None:
+        if not price_id:
+            return fixed
+        value = means.get(price_id, {}).get(t)
+        if value is None or factor is None:
+            return coordinator.price_eur_kwh()
+        return value * factor
+
+    result = build_timeline(conf, means, forecast, now, tz, price_at, coordinator.feed_in_eur_kwh())
+    result["available"] = True
+    result["generated"] = now.isoformat()
+    return result

@@ -18,9 +18,10 @@ from .const import (
     CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER,
     CONF_EV_SOC, CONF_FEED_IN, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE,
     CONF_EV_CAPACITY, CONF_PRICE_ENTITY, CONF_PV_POWER, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
-    DEFAULT_PRICE_CT, DEFAULT_STALE_MINUTES, DOMAIN, PRICE_UNITS, REFRESH_COOLDOWN_S,
+    DEFAULT_PRICE_CT, DEFAULT_STALE_MINUTES, DOMAIN, HISTORY_TTL_S, PRICE_UNITS, REFRESH_COOLDOWN_S,
     STALE_CHECK_INTERVAL_S,
 )
+from .history import async_get_history
 from .model import Inputs, Snapshot, compute, cost_rate, to_watts
 
 _LOGGER = logging.getLogger(__name__)
@@ -51,6 +52,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self.cost: float | None = None
         self.closing = False
         self.updated: str | None = None
+        self._history: tuple[Any, Any, dict[str, Any]] | None = None
         self.stale_after_s = 60 * float(self.conf.get(CONF_STALE_MINUTES, DEFAULT_STALE_MINUTES))
 
     # ------------------------------------------------------------------ setup
@@ -153,9 +155,27 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             st = self._state(eid)
             if value is None or st is None:
                 return None
-            factor = PRICE_UNITS.get(str(st.attributes.get(ATTR_UNIT_OF_MEASUREMENT, "")).replace(" ", "").lower())
+            factor = self.price_factor()
             return value * factor if factor is not None else None
         return float(self.conf.get(CONF_PRICE, DEFAULT_PRICE_CT)) / 100
+
+    def price_factor(self) -> float | None:
+        """Factor from the price entity's unit to EUR/kWh, None if the unit is unknown."""
+        st = self._state(self.conf.get(CONF_PRICE_ENTITY))
+        if st is None:
+            return None
+        return PRICE_UNITS.get(str(st.attributes.get(ATTR_UNIT_OF_MEASUREMENT, "")).replace(" ", "").lower())
+
+    async def async_history(self) -> dict[str, Any]:
+        """Timeline data, cached per hour and for a few minutes (several panels share it)."""
+        now = dt_util.utcnow()
+        hour = now.replace(minute=0, second=0, microsecond=0)
+        cached = self._history
+        if cached and cached[0] == hour and (now - cached[1]).total_seconds() < HISTORY_TTL_S:
+            return cached[2]
+        result = await async_get_history(self.hass, self)
+        self._history = (hour, now, result)
+        return result
 
     def feed_in_eur_kwh(self) -> float:
         return float(self.conf.get(CONF_FEED_IN, DEFAULT_FEED_IN_CT)) / 100
