@@ -86,8 +86,9 @@ export const STYLE = `
 @media(prefers-reduced-motion:reduce){.ln .dt{animation:none;opacity:0}.tile,.hub,.hub::before,.socb i{transition:none}.tile:hover,.hub:hover{transform:none}}
 .tm.v{grid-template-columns:minmax(0,1fr);row-gap:36px;padding:0}
 .tm.v .col{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:46px;row-gap:10px;grid-column:1}
-.tm.v .hub{grid-column:1;width:184px}
-.tm.v .hub b{font-size:28px}
+.tm.v .hub{grid-column:1;width:164px}
+.tm.v .hub b{font-size:26px}
+.tm.v .hub .ic{width:24px;height:24px}
 .tm.v .tile:not(.sm) .tv b{font-size:22px}
 .tm.v .tile{padding:10px 11px}
 .tm.v .tile .th{gap:8px;font-size:13px}
@@ -199,8 +200,8 @@ export class TileMap {
       ? `<div class="socb"><div><i style="width:${Math.max(0, Math.min(100, s.soc))}%"></i></div>${Math.round(s.soc)} %</div>`
       : sp;
     el.innerHTML = small
-      ? `<span class="ic">${icon(s.icon)}</span><div><span class="nm">${esc(s.label)}</span><small>${esc(s.sub || "")}</small></div>${val}${extra}`
-      : `<div class="th"><span class="ic">${icon(s.icon)}</span><span class="nm">${esc(s.label)}</span>${pill}</div>${val}<small>${esc(s.sub || "")}</small>${extra}`;
+      ? `<span class="ic">${icon(s.icon)}</span><div><span class="nm">${esc(s.label).replace(/-/g, "\u2011")}</span><small>${esc(s.sub || "")}</small></div>${val}${extra}`
+      : `<div class="th"><span class="ic">${icon(s.icon)}</span><span class="nm">${esc(s.label).replace(/-/g, "\u2011")}</span>${pill}</div>${val}<small>${esc(s.sub || "")}</small>${extra}`;
   }
 
   _hub(h) {
@@ -294,7 +295,7 @@ export class TileMap {
     this.root.querySelectorAll(".tile,.hub").forEach((t) => t.setAttribute("aria-pressed", t.dataset.k === this.sel));
     // The house is fed by every line, so selecting it keeps all of them lit.
     const lit = (g) => !this.sel || this.sel === "house" || g.dataset.tags.split(" ").includes(this.sel);
-    for (const g of Object.values(this.lines || {})) g.style.opacity = lit(g) ? 1 : 0.15;
+    for (const g of Object.values(this.lines || {})) g.style.opacity = lit(g) ? 1 : 0.2;
   }
 }
 
