@@ -240,7 +240,16 @@ class EnergyCockpitPanel extends HTMLElement {
         .lbar i{height:100%;border-radius:2px;transition:flex-grow .5s}
         .lrow p{margin:4px 0 0;font-size:13px;color:var(--faint)}
         .bars .rest{margin:-4px 0 0;font-size:13px;color:var(--faint)}
-        @media(prefers-reduced-motion:reduce){.lbar div,.lbar i,.who summary::before{transition:none}}
+        .band{padding:4px 0 8px;max-width:880px}
+        .band svg{display:block;overflow:visible}
+        .band text{font-family:var(--sans)}
+        .band .v{font-family:var(--mono);font-weight:600;font-variant-numeric:tabular-nums}
+        .band .rib{transition:opacity .2s}
+        .band:has(.rib:hover) .rib:not(:hover){opacity:.35}
+        .band .dt{fill:none;stroke:rgba(255,255,255,.88);stroke-linecap:round;animation:bandflow var(--d,1.6s) linear infinite}
+        .band.paused .dt{animation-play-state:paused;opacity:0}
+        @keyframes bandflow{to{stroke-dashoffset:-24}}
+        @media(prefers-reduced-motion:reduce){.lbar div,.lbar i,.who summary::before,.band .rib{transition:none}.band .dt{animation:none;opacity:0}}
         .tl{margin:14px 0 0;max-width:100%}
         .tlrow{display:flex;align-items:center;gap:10px}
         .play{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--rule);background:var(--surface-alt);color:var(--ink);display:grid;place-items:center;cursor:pointer}
@@ -317,6 +326,7 @@ class EnergyCockpitPanel extends HTMLElement {
             <li><i style="--c:var(--grid)"></i>Netzbezug</li><li><i style="--c:var(--ret)"></i>Einspeisung</li><li><i style="--c:var(--ev)"></i>Auto</li>
           </ul>
           <details class="who" id="whobox"><summary>Wer versorgt wen <em id="whosum"></em></summary><div id="who"></div></details>
+          <details class="who" id="bandbox"><summary>Stromband <em id="bandsum"></em></summary><div class="band" id="band"></div></details>
           <div class="tools">
             <button class="lnk" type="button" id="motbtn" aria-pressed="false">Bewegung anhalten</button>
           </div>
@@ -337,6 +347,8 @@ class EnergyCockpitPanel extends HTMLElement {
 
     const $ = (id) => this.shadowRoot.getElementById(id);
     $("whobox").addEventListener("toggle", () => { if ($("whobox").open) this._renderWho(); });
+    $("bandbox").addEventListener("toggle", () => { this._bandSig = null; if ($("bandbox").open) this._renderBand(); });
+    new ResizeObserver(() => { const w = $("band").clientWidth; if (w !== this._bandW && $("bandbox").open) { this._bandW = w; this._bandSig = null; this._renderBand(); } }).observe($("band"));
     // The year balance is the heaviest query: load it only when its section comes into view.
     new IntersectionObserver((es) => {
       this._balWanted = es[0].isIntersecting;
@@ -355,6 +367,7 @@ class EnergyCockpitPanel extends HTMLElement {
       this._paused = !this._paused;
       localStorage.setItem(PAUSE_KEY, this._paused ? "1" : "0");
       this._map?.setPaused(this._paused);
+      $("band").classList.toggle("paused", this._paused);
       syncMot();
     });
   }
@@ -532,6 +545,7 @@ class EnergyCockpitPanel extends HTMLElement {
       }
       this._map.draw();
       this._renderWho();
+      this._renderBand();
     }
     this._renderTimeline();
     this._renderTips(!e);
@@ -929,6 +943,109 @@ class EnergyCockpitPanel extends HTMLElement {
       + (consumers.length ? consumers.map((c) => row(c.label, c.c === "ink" ? "mute" : c.c, c.value, c.lanes.filter((l) => l.w > 0).map((l) => [l.na ? "idle" : l.c, l.w]))).join("") : '<p class="rest">Gerade zieht kein erfasster Verbraucher Strom.</p>')
       + (idle.length ? `<p class="rest">Ohne Leistung: ${esc(idle.join(", "))}</p>` : "")
       + `<h4>Wohin die Quellen liefern</h4>` + sources.map((x) => row(x.n, x.c, x.w, x.parts)).join("") + "</div>";
+  }
+  // "Stromband": a Sankey from the sources on the left to the consumers, the battery and the grid on the right.
+  _renderBand() {
+    const $ = (id) => this.shadowRoot.getElementById(id);
+    const m = this._model, s = this._shown?.snapshot, host = $("band");
+    if (!m || !s || !host) return;
+    const fmt = (w) => this._fmt(w);
+    host.classList.toggle("paused", !!this._paused);
+    const L = [{ k: "pv", n: "Sonne", c: "pv" }, { k: "bat", n: "Akku entlädt", c: "bat" }, s.estimated ? { k: "grid", n: "Netz, geschätzt", short: "Netz", c: "idle" } : { k: "grid", n: "Netzbezug", c: "grid" }];
+    const R = [];
+    const F = [];
+    const add = (from, to, w, na) => { if (w > 1) F.push({ from, to, w, na }); };
+    let covered = 0;
+    for (const c of m.consumers) {
+      if (!(c.value > 1) || c.na) continue;
+      R.push({ k: c.k, n: c.label, short: c.short, c: c.c === "ink" ? "mute" : c.c });
+      for (const l of c.lanes) add(l.c, c.k, l.w, l.na);
+      covered += c.value;
+    }
+    // Without a meter for every device the rest of the house gets its own band.
+    const other = (s.house ?? 0) - covered;
+    if (other > 20 && m.consumers.length) {
+      const mix = s.mix || { sun: 0, battery: 0, grid: 0 };
+      R.push({ k: "house", n: "Übriges Haus", short: "Haus", c: "mute" });
+      add("pv", "house", other * mix.sun); add("bat", "house", other * mix.battery); add("grid", "house", other * mix.grid, s.estimated);
+    } else if (!m.consumers.length && s.house > 1) {
+      R.push({ k: "house", n: "Haus", c: "mute" });
+      add("pv", "house", s.pv_to_house); add("bat", "house", s.battery_to_house); add("grid", "house", s.grid_to_house, s.estimated);
+    }
+    if (s.pv_to_battery + s.grid_to_battery > 1) R.push({ k: "batIn", n: "Akku lädt", c: "bat-in" });
+    add("pv", "batIn", s.pv_to_battery); add("grid", "batIn", s.grid_to_battery);
+    if (s.pv_to_grid + s.battery_to_grid > 1) R.push({ k: "ret", n: "Einspeisung", c: "ret" });
+    add("pv", "ret", s.pv_to_grid); add("bat", "ret", s.battery_to_grid);
+
+    const sum = (k, side) => F.filter((f) => f[side] === k).reduce((a, f) => a + f.w, 0);
+    const out = (k) => sum(k, "from"), inn = (k) => sum(k, "to");
+    const Ls = L.filter((x) => out(x.k) > 0), Rs = R.filter((x) => inn(x.k) > 0);
+    const tot = F.reduce((a, f) => a + f.w, 0);
+    $("bandsum").textContent = tot > 0 ? `${fmt(tot)} unterwegs` : "";
+    if (!$("bandbox").open) return;
+    if (!tot) { this._bandSig = null; host.innerHTML = '<p class="note">Gerade fließt kein Strom, den das Cockpit zuordnen kann.</p>'; return; }
+
+    const W = host.clientWidth, narrow = W < 480, gap = 14, box = 26;
+    const lab = narrow ? 96 : 140, bw = 10;
+    // Absolute scale up to 5 kW, so a quiet night stays a thin band instead of filling the card.
+    const k = 220 / Math.max(tot, 5000);
+    // Each node gets at least a label's height, so names stay next to their bar.
+    const need = (list, v) => list.reduce((a, x) => a + Math.max(box, v(x.k) * k), 0) + gap * (list.length - 1);
+    const H = Math.max(160, need(Ls, out) + 30, need(Rs, inn) + 30);
+    const place = (list, v) => { let y = (H - need(list, v)) / 2; const p = {}; for (const x of list) { const h = v(x.k) * k, bx = Math.max(box, h); p[x.k] = { y: y + (bx - h) / 2, h, o: y + (bx - h) / 2 }; y += bx + gap; } return p; };
+    const pL = place(Ls, out), pR = place(Rs, inn), xL = lab, xR = W - lab - bw, xm = (xL + bw + xR) / 2, x0 = xL + bw, x1 = xR;
+    const idx = (list, key) => list.findIndex((x) => x.k === key);
+    const flows = [...F].sort((a, b) => idx(R, a.to) - idx(R, b.to) || idx(L, a.from) - idx(L, b.from));
+    const dur = (w) => (w >= 5000 ? 0.7 : w >= 2000 ? 0.95 : w >= 700 ? 1.3 : w >= 200 ? 1.8 : 2.4);
+    const name = (list, key) => list.find((x) => x.k === key).n;
+    const geo = flows.map((f) => {
+      const a = pL[f.from].o, b = pR[f.to].o, h = f.w * k;
+      pL[f.from].o += h; pR[f.to].o += h;
+      return {
+        rib: `M${x0},${a}C${xm},${a} ${xm},${b} ${x1},${b}L${x1},${b + h}C${xm},${b + h} ${xm},${a + h} ${x0},${a + h}Z`,
+        mid: `M${x0 + 4},${a + h / 2}C${xm},${a + h / 2} ${xm},${b + h / 2} ${x1 - 4},${b + h / 2}`,
+        h, title: `${name(L, f.from)} → ${name(R, f.to)}: ${f.na ? "geschätzt" : fmt(f.w)}`,
+      };
+    });
+    const cut = (t, n) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
+    const labels = (list, p, left, v) => {
+      let g = "", last = -99;
+      for (const x of list) {
+        const q = p[x.k], ym = Math.max(q.y + q.h / 2, last + 38); last = ym;
+        const tx = left ? xL - 10 : xR + bw + 10, an = left ? "end" : "start";
+        g += `<rect data-b="${x.k}" x="${left ? xL : xR}" y="${q.y}" width="${bw}" height="${Math.max(2, q.h)}" rx="3" style="fill:var(--${x.c})"/>`
+          + `<text x="${tx}" y="${ym - 4}" text-anchor="${an}" font-size="13" style="fill:var(--mute)">${esc(cut(narrow ? x.short || x.n : x.n, narrow ? 13 : 20))}</text>`
+          + `<text data-v="${x.k}" x="${tx}" y="${ym + 14}" text-anchor="${an}" font-size="16" class="v" style="fill:var(--ink)">${esc(fmt(v(x.k)))}</text>`;
+      }
+      return g;
+    };
+    // Same bands as last second: move them in place so the dots keep running.
+    const sig = `${W}|${H}|${flows.map((f) => `${f.from}>${f.to}:${f.na ? 1 : 0}`).join(",")}|${Ls.map((x) => x.k)}|${Rs.map((x) => x.k)}`;
+    if (sig === this._bandSig) {
+      const svg = host.firstElementChild;
+      geo.forEach((g, i) => {
+        const r = svg.querySelector(`[data-r="${i}"]`), d = svg.querySelector(`[data-d="${i}"]`);
+        r.setAttribute("d", g.rib); r.firstElementChild.textContent = g.title;
+        if (d) { d.setAttribute("d", g.mid); d.setAttribute("stroke-width", Math.min(4, g.h * 0.42).toFixed(1)); const want = `${dur(flows[i].w)}s`; if (d.style.getPropertyValue("--d") !== want) d.style.setProperty("--d", want); }
+      });
+      const fix = (list, p, left, v) => { let last = -99; for (const x of list) {
+        const q = p[x.k], ym = Math.max(q.y + q.h / 2, last + 38); last = ym;
+        const b = svg.querySelector(`[data-b="${x.k}"]`); b.setAttribute("y", q.y); b.setAttribute("height", Math.max(2, q.h));
+        const t = svg.querySelector(`[data-v="${x.k}"]`); t.textContent = fmt(v(x.k)); t.setAttribute("y", ym + 14); t.previousElementSibling.setAttribute("y", ym - 4);
+      } };
+      fix(Ls, pL, true, out); fix(Rs, pR, false, inn);
+      return;
+    }
+    this._bandSig = sig;
+    let defs = "", ribs = "", dots = "";
+    flows.forEach((f, i) => {
+      const g = geo[i], c0 = f.na ? "idle" : L.find((x) => x.k === f.from).c, c1 = f.na ? "idle" : R.find((x) => x.k === f.to).c;
+      defs += `<linearGradient id="sbg${i}" gradientUnits="userSpaceOnUse" x1="${x0}" x2="${x1}"><stop offset="0" style="stop-color:var(--${c0});stop-opacity:.62"/><stop offset="1" style="stop-color:var(--${c1});stop-opacity:.5"/></linearGradient>`;
+      ribs += `<path class="rib" data-r="${i}" fill="url(#sbg${i})" d="${g.rib}"><title>${esc(g.title)}</title></path>`;
+      if (!f.na && g.h >= 5) dots += `<path class="dt" data-d="${i}" style="--d:${dur(f.w)}s" stroke-width="${Math.min(4, g.h * 0.42).toFixed(1)}" stroke-dasharray="0 24" d="${g.mid}"/>`;
+    });
+    const aria = flows.map((f) => `${name(L, f.from)} nach ${name(R, f.to)} ${fmt(f.w)}`).join(", ");
+    host.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="Stromband: ${esc(aria)}"><defs>${defs}</defs>${ribs}${dots}${labels(Ls, pL, true, out)}${labels(Rs, pR, false, inn)}</svg>`;
   }
 }
 
