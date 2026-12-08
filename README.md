@@ -12,6 +12,8 @@ Live-Energiefluss deines Hauses als eigene Seite in der Home-Assistant-Seitenlei
 - **Liniennetzplan:** Jede Quelle und jeder Verbraucher ist eine Linie, aufgeteilt nach Herkunft. Stationen lassen sich auswählen, der Plan auch als Tabelle zeigen, die Züge anhalten.
 - **Verlauf und Prognose:** Eine Zeitleiste von gestern bis morgen Abend. Vergangene Stunden kommen aus der Langzeitstatistik, die Prognose aus der Solarprognose deines Energie-Dashboards und deinem Verbrauch der letzten 7 Tage. Dazu eine Tagesbilanz mit Kosten.
 - **Auto und Akku:** Ladelinie und Fahrplan bis zum Ladeziel, ob sich Warten auf Sonne lohnt, Füllstand des Hausakkus bis zum Abend. Lademodus und Ladeziel (zum Beispiel von evcc) können Admins direkt im Panel ändern.
+- **Empfehlungen:** Wann große Geräte am besten laufen, ob das Auto auf Sonne warten sollte, wann der Akku leer ist, wie hoch die Grundlast nachts ist.
+- **Monats- und Jahresbilanz:** Ersparnis durch die Sonne, Autarkie, Ladekosten fürs Auto und auf Wunsch der Vergleich mit einem dynamischen Börsenstrom-Tarif.
 - **Ausfälle sichtbar:** Liefert der Netzzähler keine Werte, springt ein optionaler Hauszähler ein, und die Seite sagt das deutlich.
 - **Sensoren:** Hausverbrauch, nicht erfasster Verbrauch, Autarkie, PV-Überschuss, Netzkosten pro Stunde und „Genug Sonne fürs Auto“, nutzbar in Automationen.
 
@@ -46,7 +48,7 @@ Die Einrichtung hat fünf kurze Schritte. Alles außer dem Netzzähler ist optio
 2. **Quellen:** PV-Sensoren (einer pro Anlage), Akkuleistung, Ladestand, nutzbare Kapazität und Reserve.
 3. **Auto und Wallbox:** Wallbox-Leistung, Ladestand und Akkugröße des Autos, Ladeziel, optional Lademodus und Ladeziel von evcc, eingesteckt-Sensor.
 4. **Verbraucher:** Geräte mit eigenem Zähler.
-5. **Tarif:** fester Preis und Einspeisevergütung, oder ein Preis-Sensor für dynamische Tarife.
+5. **Tarif:** fester Preis und Einspeisevergütung, oder ein Preis-Sensor für dynamische Tarife. Optional ein Börsenpreis-Sensor (zum Beispiel EPEX) mit Aufschlag in ct/kWh für den Tarifvergleich.
 
 Danach erscheint **Energy Cockpit** in der Seitenleiste.
 

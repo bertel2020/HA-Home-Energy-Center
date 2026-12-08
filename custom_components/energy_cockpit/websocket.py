@@ -12,7 +12,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .const import (
-    CONF_EV_MODE_ENTITY, CONF_EV_TARGET_ENTITY, DOMAIN, SIGNAL_UPDATE, WS_EV_CONTROL, WS_HISTORY,
+    CONF_EV_MODE_ENTITY, CONF_EV_TARGET_ENTITY, DOMAIN, SIGNAL_UPDATE, WS_BALANCE, WS_EV_CONTROL, WS_HISTORY,
     WS_SUBSCRIBE,
 )
 
@@ -23,6 +23,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_subscribe)
     websocket_api.async_register_command(hass, ws_history)
     websocket_api.async_register_command(hass, ws_ev_control)
+    websocket_api.async_register_command(hass, ws_balance)
 
 
 @callback
@@ -128,3 +129,16 @@ async def ws_ev_control(
         connection.send_error(msg["id"], "failed", str(err))
         return
     connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_BALANCE})
+@websocket_api.async_response
+async def ws_balance(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Month, last month and year: energy, savings, car charging and tariff comparison."""
+    coordinator = _coordinator(hass)
+    if coordinator is None:
+        connection.send_result(msg["id"], {"available": False, "reason": "not_loaded"})
+        return
+    connection.send_result(msg["id"], await coordinator.async_balance())

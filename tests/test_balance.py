@@ -1,0 +1,80 @@
+"""Month/year balance, tariff comparison and recommendations."""
+
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from homeassistant.util import dt as dt_util
+
+from custom_components.energy_cockpit.balance import build_balance
+from custom_components.energy_cockpit.recommend import best_window, recommendations
+
+TZ = ZoneInfo("Europe/Berlin")
+CONF = {"grid_power": "g", "pv_power": ["pv"], "ev_power": "ev"}
+
+
+def _means(start, hours, grid, pv, ev=lambda t: 0.0):
+    out = {"g": {}, "pv": {}, "ev": {}}
+    for i in range(hours):
+        t = start + timedelta(hours=i)
+        loc = t.astimezone(TZ)
+        out["g"][t], out["pv"][t], out["ev"][t] = grid(loc), pv(loc), ev(loc)
+    return out
+
+
+def test_balance_savings_ev_cost_and_dynamic_tariff():
+    now = datetime(2026, 12, 3, 0, 10, tzinfo=TZ)  # two full days of December
+    start = datetime(2026, 11, 1, tzinfo=TZ).astimezone(dt_util.UTC)
+    hours = 32 * 24
+    # 1 kW from the grid all the time; at noon 2 kW sun, so 1 kW export.
+    means = _means(start, hours, lambda t: -1000.0 if t.hour == 12 else 1000.0, lambda t: 2000.0 if t.hour == 12 else 0.0,
+                   ev=lambda t: 500.0 if t.hour == 3 else 0.0)
+    cheap_night = lambda t: 0.10 if t.astimezone(TZ).hour < 6 else 0.40  # noqa: E731
+    b = build_balance(CONF, means, now, TZ, lambda t: 0.30, 0.08, cheap_night)
+
+    m = b["month"]
+    assert m["hours"] == 48
+    assert m["grid_import_kwh"] == 46.0 and m["grid_export_kwh"] == 2.0 and m["pv_kwh"] == 4.0
+    assert m["house_kwh"] == 48.0
+    assert m["import_cost_eur"] == 13.8 and m["feed_in_eur"] == 0.16 and m["net_cost_eur"] == 13.64
+    assert m["savings_eur"] == 0.76  # 48 kWh * 0.30 = 14.40 without PV
+    assert m["self_consumption"] == 0.5
+    assert m["ev_kwh"] == 1.0 and m["ev_ct_kwh"] == 30.0
+    d = m["dynamic"]
+    assert d["hours"] == 48 and d["fixed_eur"] == 13.8
+    assert d["dynamic_eur"] == round(12 * 0.10 + 34 * 0.40, 2)  # 6 night hours per day are cheap
+    assert b["last_month"]["hours"] == 30 * 24
+    assert b["year_label"] == "2026" and b["year"]["hours"] == 32 * 24 - 0
+
+
+def test_best_window_needs_consecutive_hours_on_one_day():
+    hours = [{"kind": "forecast", "day": "d1", "hour": h, "surplus": s} for h, s in ((10, 200), (11, 900), (12, 1200), (13, 1100), (14, 100))]
+    hours += [{"kind": "forecast", "day": "d2", "hour": 0, "surplus": 5000}]
+    w = best_window(hours)
+    assert (w["from"], w["to"], w["peak"]) == (11, 14, 1200)
+    assert best_window([{"kind": "forecast", "day": "d1", "hour": h, "surplus": 100} for h in range(5)]) is None
+
+
+def test_recommendations_pick_the_relevant_rules():
+    history = {
+        "hours": [{"kind": "now", "day": "d1", "hour": 9}]
+        + [{"kind": "forecast", "day": "d1", "hour": h, "surplus": s} for h, s in ((10, 800), (11, 1500), (12, 1600), (13, 300))],
+        "totals": {"yesterday": {"base_load_w": 420, "house_kwh": 30.0, "rest_kwh": 15.0}},
+    }
+    payload = {
+        "price": 0.30,
+        "ev": {"min_pv_kw": 1.4, "plan": {"known": True, "done": False, "pv_covers": True, "pv_first": "heute 11 Uhr",
+                                          "need_kwh": 5.0, "cost_eur": 1.5, "soc": 70, "km_now": 300, "pv_hours": 2}},
+        "sources": {"battery": {"soc": 20, "outlook": {"soc_peak_today": 35, "reserve_at": {"day": "d1", "hour": 19}}}},
+    }
+    balance = {"month": {"dynamic": {"difference_eur": -6.2, "import_kwh": 210.0, "hours": 200}}}
+    tips = recommendations(payload, history, balance)
+    ids = [t["id"] for t in tips]
+    assert ids == ["ev_wait", "window", "bat_empty", "bat_low", "dynamic", "base_load", "unmetered"]
+    assert tips[0]["title"] == "Mit dem Laden bis heute 11 Uhr warten"
+    assert tips[1]["title"].startswith("Heute zwischen 10 und 13 Uhr")
+    assert "6,20 €" in tips[4]["title"]
+    assert "1.104 €" in tips[5]["text"]  # 420 W all year at 30 ct
+
+
+def test_recommendations_without_data_are_empty():
+    assert recommendations({}, None, None) == []

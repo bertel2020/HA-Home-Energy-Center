@@ -47,3 +47,12 @@ async def test_history_from_statistics(hass: HomeAssistant, hass_ws_client) -> N
     # kW statistics arrive converted to W; the battery and PV have no statistics.
     assert first["snapshot"]["grid_import"] == 1500.0
     assert "sensor.roof" in res["missing"]
+    await client.send_json_auto_id({"type": "energy_cockpit/balance"})
+    msg = await client.receive_json()
+    assert msg["success"], msg
+    bal = msg["result"]
+    assert bal["available"] is True and bal["dynamic_configured"] is False
+    # The imported yesterday hours land in this month or last month, depending on the date.
+    hours = sum((bal[k] or {}).get("hours", 0) for k in ("month", "last_month"))
+    assert hours >= 20
+    assert "tips" in entry.runtime_data.payload()

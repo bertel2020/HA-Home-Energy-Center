@@ -1,0 +1,145 @@
+"""Month and year balance plus a comparison with a dynamic tariff (EPEX spot).
+
+Works on the same hourly means as the timeline. Per hour the model splits the house load
+into sun, battery and grid; costs use that hour's price. The comparison prices the same
+grid import with the spot price plus a surcharge (grid fees, taxes, supplier margin), only
+for hours where both prices are known, and says how many hours that was.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import datetime, timedelta, tzinfo
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
+
+from .const import (
+    CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, CONF_PRICE_ENTITY, DEFAULT_DYN_SURCHARGE_CT,
+    PRICE_UNITS,
+)
+from .history import Series, _hours, _inputs_at, _power_ids, async_statistics, price_function
+from .model import compute
+
+PriceAt = Callable[[datetime], float | None]
+
+
+def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end: datetime,
+            price_at: PriceAt, feed_in: float, dyn_at: PriceAt | None) -> dict[str, Any] | None:
+    acc = dict.fromkeys(("house", "imp", "exp", "pv", "own", "ev", "imp_cost", "no_pv_cost",
+                         "ev_cost", "fix_cov", "dyn_cov", "dyn_kwh"), 0.0)
+    hours = dyn_hours = 0
+    for t in _hours(start, end):
+        snap = compute(_inputs_at(conf, means, t))
+        if snap.house is None:
+            continue
+        hours += 1
+        price = price_at(t) or 0.0
+        kwh = lambda w: w / 1000  # noqa: E731 - one hour at w watts
+        acc["house"] += kwh(snap.house)
+        acc["imp"] += kwh(snap.grid_import)
+        acc["exp"] += kwh(snap.grid_export)
+        acc["pv"] += kwh(snap.pv_total)
+        acc["own"] += kwh(snap.pv_to_house + snap.battery_to_house)
+        acc["ev"] += kwh(snap.ev)
+        acc["imp_cost"] += kwh(snap.grid_import) * price
+        acc["no_pv_cost"] += kwh(snap.house) * price
+        grid_share = snap.mix.grid if snap.mix else 1.0
+        acc["ev_cost"] += kwh(snap.ev) * grid_share * price
+        dyn = dyn_at(t) if dyn_at else None
+        if dyn is not None:
+            dyn_hours += 1
+            acc["dyn_kwh"] += kwh(snap.grid_import)
+            acc["fix_cov"] += kwh(snap.grid_import) * price
+            acc["dyn_cov"] += kwh(snap.grid_import) * dyn
+    if not hours:
+        return None
+    revenue = acc["exp"] * feed_in
+    net = acc["imp_cost"] - revenue
+    r = lambda v, n=1: round(v, n)  # noqa: E731
+    out: dict[str, Any] = {
+        "hours": hours,
+        "house_kwh": r(acc["house"]),
+        "grid_import_kwh": r(acc["imp"]),
+        "grid_export_kwh": r(acc["exp"]),
+        "pv_kwh": r(acc["pv"]),
+        "ev_kwh": r(acc["ev"]),
+        "self_sufficiency": r(acc["own"] / acc["house"], 3) if acc["house"] > 0 else None,
+        "self_consumption": r((acc["pv"] - acc["exp"]) / acc["pv"], 3) if acc["pv"] > 0 else None,
+        "import_cost_eur": r(acc["imp_cost"], 2),
+        "feed_in_eur": r(revenue, 2),
+        "net_cost_eur": r(net, 2),
+        # What the same consumption would have cost with every kWh from the grid.
+        "savings_eur": r(acc["no_pv_cost"] - net, 2),
+        "ev_cost_eur": r(acc["ev_cost"], 2),
+        "ev_ct_kwh": r(acc["ev_cost"] / acc["ev"] * 100) if acc["ev"] > 0.5 else None,
+        "dynamic": None,
+    }
+    if dyn_hours:
+        out["dynamic"] = {
+            "hours": dyn_hours,
+            "import_kwh": r(acc["dyn_kwh"]),
+            "fixed_eur": r(acc["fix_cov"], 2),
+            "dynamic_eur": r(acc["dyn_cov"], 2),
+            "difference_eur": r(acc["dyn_cov"] - acc["fix_cov"], 2),  # negative: dynamic is cheaper
+        }
+    return out
+
+
+def build_balance(conf: dict[str, Any], means: dict[str, Series], now: datetime, tz: tzinfo,
+                  price_at: PriceAt, feed_in: float, dyn_at: PriceAt | None) -> dict[str, Any]:
+    """This month, last month and this year up to the last full hour."""
+    local = now.astimezone(tz)
+    month = local.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    last_month = (month - timedelta(days=1)).replace(day=1)
+    year = month.replace(month=1)
+    end = now.astimezone(dt_util.UTC).replace(minute=0, second=0, microsecond=0)
+    args = (conf, means)
+    return {
+        "month": _period(*args, month, end, price_at, feed_in, dyn_at),
+        "last_month": _period(*args, last_month, month, price_at, feed_in, dyn_at),
+        "year": _period(*args, year, end, price_at, feed_in, dyn_at),
+        "month_label": month.strftime("%Y-%m"),
+        "last_month_label": last_month.strftime("%Y-%m"),
+        "year_label": str(year.year),
+        "dynamic_configured": bool(conf.get(CONF_DYN_PRICE_ENTITY)),
+    }
+
+
+def dynamic_price_function(hass: HomeAssistant, conf: dict[str, Any], means: dict[str, Series]) -> PriceAt | None:
+    """Spot price per hour converted to EUR/kWh, plus the configured surcharge."""
+    eid = conf.get(CONF_DYN_PRICE_ENTITY)
+    if not eid:
+        return None
+    state = hass.states.get(eid)
+    unit = str((state.attributes if state else {}).get("unit_of_measurement", "")).replace(" ", "").lower()
+    factor = PRICE_UNITS.get(unit)
+    if factor is None:
+        return None
+    surcharge = float(conf.get(CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT)) / 100
+    series = means.get(eid, {})
+
+    def dyn_at(t: datetime) -> float | None:
+        value = series.get(t)
+        return None if value is None else value * factor + surcharge
+
+    return dyn_at
+
+
+async def async_get_balance(hass: HomeAssistant, coordinator: Any) -> dict[str, Any]:
+    """Collect a year of hourly means (only the entities the balance needs)."""
+    if "recorder" not in hass.config.components:
+        return {"available": False, "reason": "recorder"}
+    conf = coordinator.conf
+    tz = dt_util.get_default_time_zone()
+    now = dt_util.now()
+    month = dt_util.start_of_local_day(now).replace(day=1)
+    start = min(month.replace(month=1), (month - timedelta(days=1)).replace(day=1))
+    other = {conf.get(CONF_PRICE_ENTITY), conf.get(CONF_DYN_PRICE_ENTITY)} - {None}
+    means = await async_statistics(hass, conf, start, now, power=set(_power_ids(conf)) - set(conf.get("consumers", [])), other=other)
+    result = build_balance(conf, means, now, tz, price_function(coordinator, means),
+                           coordinator.feed_in_eur_kwh(), dynamic_price_function(hass, conf, means))
+    result["available"] = True
+    result["generated"] = now.isoformat()
+    return result
