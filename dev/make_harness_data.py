@@ -5,13 +5,15 @@ import json, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parents[1]))
 from custom_components.energy_cockpit.model import Inputs, compute  # noqa: E402
+from custom_components.energy_cockpit.planner import SurplusHour, ev_plan, hours_until_reserve  # noqa: E402
 
 PV = {"sensor.pv_dach": "PV Dach", "sensor.balkon": "Balkonkraftwerk"}
 CONS = {"sensor.wp": "Wärmepumpe", "sensor.fbh_bad": "FBH Bad", "sensor.ww": "Warmwasser",
         "sensor.fbh_dusche": "FBH Duschbad", "sensor.desk": "Schreibtisch", "sensor.server": "Serverschrank",
         "sensor.garten": "Garten-Relais", "sensor.wm": "Waschmaschine", "sensor.tr": "Trockner"}
 
-def payload(grid, pv, bat, soc, ev, ev_soc, cons, house_meter=None, price=0.284, cost=True, consumers=True, battery=True):
+def payload(grid, pv, bat, soc, ev, ev_soc, cons, house_meter=None, price=0.284, cost=True, consumers=True, battery=True,
+            mode="pv", connected=False, surplus_fc=()):
     inp = Inputs(grid=grid, pv=dict(zip(PV, pv)), battery=bat if battery else None, battery_soc=soc,
                  ev=ev, ev_soc=ev_soc, consumers=dict(zip(CONS, cons)) if consumers else {}, house_meter=house_meter)
     s = compute(inp)
@@ -20,18 +22,28 @@ def payload(grid, pv, bat, soc, ev, ev_soc, cons, house_meter=None, price=0.284,
         rate = s.grid_import / 1000 * price - s.grid_export / 1000 * 0.08
     return {"loaded": True, "snapshot": s.as_dict(),
             "sources": {"pv": [{"id": k, "name": n, "w": inp.pv[k]} for k, n in PV.items()],
-                        "battery": {"name": "Solarbank", "soc": soc} if battery else None},
+                        "battery": {"name": "Solarbank", "soc": soc, "capacity_kwh": 3.2, "reserve": 7,
+                                    "stored_kwh": round(soc / 100 * 3.2, 2),
+                                    "hours_left": hours_until_reserve(soc, 3.2, 7, s.battery_discharge),
+                                    "outlook": {"soc_sunset": 30.0, "sunset_hour": 16, "soc_peak_today": 30.0, "reserve_at": {"day": "2026-12-08", "hour": 19}, "reserve": 7}} if battery else None},
             "consumers": [{"id": k, "name": n, "w": inp.consumers[k]} for k, n in CONS.items()] if consumers else [],
-            "ev": {"name": "Wallbox", "w": ev, "soc": ev_soc, "capacity_kwh": 77},
+            "ev": {"name": "Audi A6 e-tron", "w": ev, "soc": ev_soc, "capacity_kwh": 94.9, "target": 80,
+                   "target_control": {"min": 20, "max": 100, "step": 5}, "mode": mode,
+                   "mode_options": ["off", "pv", "minpv", "now"], "connected": connected or ev > 0, "max_kw": 11, "min_pv_kw": 1.4,
+                   "plan": ev_plan(soc=ev_soc, target=80, capacity_kwh=94.9, max_kw=11, min_pv_kw=1.4, price_eur_kwh=price,
+                                   charging_w=ev, connected=connected or ev > 0, consumption=21.2,
+                                   forecast=[SurplusHour(str(i), lbl, w) for i, (lbl, w) in enumerate(surplus_fc)])},
+            "surplus_w": None if s.house is None else max(0.0, s.pv_total - (s.house - s.ev)),
             "price": price, "feed_in": 0.08, "cost_rate": rate, "stale": [] if grid is not None else ["sensor.grid"],
             "updated": "2026-12-08T11:17:00+01:00"}
 
 C_NOW = [968, 957.9, 359, 151.7, 66, 51.5, 5.4, 0, 0]
 data = {
     "Jetzt": payload(1950, [714, 69], -69, 14, 0, 49, C_NOW),
-    "Sommermittag": payload(-1070, [4600, 780], -600, 62, 2800, 63, [350, 0, 0, 0, 80, 60, 0, 420, 0]),
+    "Sommermittag": payload(-1070, [4600, 780], -600, 62, 2800, 63, [350, 0, 0, 0, 80, 60, 0, 420, 0], mode="pv",
+                            surplus_fc=[("heute 14 Uhr", 4200), ("heute 15 Uhr", 3100), ("morgen 12 Uhr", 3900)]),
     "Abend, Akku entlädt": payload(650, [0, 0], 800, 41, 0, 80, [968, 0, 0, 0, 66, 51, 0, 0, 365]),
-    "Auto lädt": payload(13200, [0, 0], 0, 7, 11000, 52, [968, 359, 241, 600, 66, 51, 0, 0, 0]),
+    "Auto lädt": payload(13200, [0, 0], 0, 7, 11000, 52, [968, 359, 241, 600, 66, 51, 0, 0, 0], mode="now"),
     "Netzzähler offline": payload(None, [714, 69], -69, 14, 0, 49, C_NOW, house_meter=2653),
     "Akku speist ein": payload(-300, [0, 0], 900, 80, 0, 49, [300, 0, 0, 0, 66, 51, 0, 0, 0]),
     "Ohne Verbraucher": payload(1200, [300, 0], 0, 50, 0, 49, [], consumers=False, battery=False),

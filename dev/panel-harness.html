@@ -23,7 +23,17 @@ const history = await (await fetch("./harness-history.json")).json();
 let push = null, current = Object.keys(data)[0];
 const hass = {
   language: "de", user: { is_admin: true },
-  callWS: async (msg) => (msg.type === "energy_cockpit/history" ? history : Promise.reject(new Error("unknown"))),
+  callWS: async (msg) => {
+    if (msg.type === "energy_cockpit/history") return history;
+    if (msg.type === "energy_cockpit/ev_control") {
+      const ev = data[current].ev;
+      if ("mode" in msg) ev.mode = msg.mode;
+      if ("target" in msg) ev.target = ev.plan.target = msg.target;
+      push?.(structuredClone(data[current]));
+      return null;
+    }
+    throw new Error("unknown");
+  },
   connection: { subscribeMessage: (cb) => { push = cb; cb(data[current]); return Promise.resolve(() => { push = null; }); } },
 };
 await import(`../custom_components/energy_cockpit/frontend/energy-cockpit-panel.js?v=${Date.now()}`);

@@ -43,7 +43,21 @@
    ],
    "battery": {
     "name": "Solarbank",
-    "soc": 14
+    "soc": 14,
+    "capacity_kwh": 3.2,
+    "reserve": 7,
+    "stored_kwh": 0.45,
+    "hours_left": null,
+    "outlook": {
+     "soc_sunset": 30.0,
+     "sunset_hour": 16,
+     "soc_peak_today": 30.0,
+     "reserve_at": {
+      "day": "2026-12-08",
+      "hour": 19
+     },
+     "reserve": 7
+    }
    }
   },
   "consumers": [
@@ -94,11 +108,45 @@
    }
   ],
   "ev": {
-   "name": "Wallbox",
+   "name": "Audi A6 e-tron",
    "w": 0,
    "soc": 49,
-   "capacity_kwh": 77
+   "capacity_kwh": 94.9,
+   "target": 80,
+   "target_control": {
+    "min": 20,
+    "max": 100,
+    "step": 5
+   },
+   "mode": "pv",
+   "mode_options": [
+    "off",
+    "pv",
+    "minpv",
+    "now"
+   ],
+   "connected": false,
+   "max_kw": 11,
+   "min_pv_kw": 1.4,
+   "plan": {
+    "state": "unplugged",
+    "soc": 49,
+    "target": 80,
+    "km_now": 219,
+    "km_target": 358,
+    "known": true,
+    "need_kwh": 29.4,
+    "done": false,
+    "rate_kw": 11,
+    "minutes": 160,
+    "cost_eur": 8.35,
+    "pv_hours": 0,
+    "pv_first": null,
+    "pv_kwh": 0.0,
+    "pv_covers": false
+   }
   },
+  "surplus_w": 0.0,
   "price": 0.284,
   "feed_in": 0.08,
   "cost_rate": 0.5538,
@@ -149,7 +197,21 @@
    ],
    "battery": {
     "name": "Solarbank",
-    "soc": 62
+    "soc": 62,
+    "capacity_kwh": 3.2,
+    "reserve": 7,
+    "stored_kwh": 1.98,
+    "hours_left": null,
+    "outlook": {
+     "soc_sunset": 30.0,
+     "sunset_hour": 16,
+     "soc_peak_today": 30.0,
+     "reserve_at": {
+      "day": "2026-12-08",
+      "hour": 19
+     },
+     "reserve": 7
+    }
    }
   },
   "consumers": [
@@ -200,11 +262,45 @@
    }
   ],
   "ev": {
-   "name": "Wallbox",
+   "name": "Audi A6 e-tron",
    "w": 2800,
    "soc": 63,
-   "capacity_kwh": 77
+   "capacity_kwh": 94.9,
+   "target": 80,
+   "target_control": {
+    "min": 20,
+    "max": 100,
+    "step": 5
+   },
+   "mode": "pv",
+   "mode_options": [
+    "off",
+    "pv",
+    "minpv",
+    "now"
+   ],
+   "connected": true,
+   "max_kw": 11,
+   "min_pv_kw": 1.4,
+   "plan": {
+    "state": "charging",
+    "soc": 63,
+    "target": 80,
+    "km_now": 282,
+    "km_target": 358,
+    "known": true,
+    "need_kwh": 16.1,
+    "done": false,
+    "rate_kw": 2.8,
+    "minutes": 346,
+    "cost_eur": 4.58,
+    "pv_hours": 3,
+    "pv_first": "heute 14 Uhr",
+    "pv_kwh": 11.2,
+    "pv_covers": false
+   }
   },
+  "surplus_w": 4470,
   "price": 0.284,
   "feed_in": 0.08,
   "cost_rate": -0.08560000000000001,
@@ -255,7 +351,21 @@
    ],
    "battery": {
     "name": "Solarbank",
-    "soc": 41
+    "soc": 41,
+    "capacity_kwh": 3.2,
+    "reserve": 7,
+    "stored_kwh": 1.31,
+    "hours_left": 1.4,
+    "outlook": {
+     "soc_sunset": 30.0,
+     "sunset_hour": 16,
+     "soc_peak_today": 30.0,
+     "reserve_at": {
+      "day": "2026-12-08",
+      "hour": 19
+     },
+     "reserve": 7
+    }
    }
   },
   "consumers": [
@@ -306,11 +416,45 @@
    }
   ],
   "ev": {
-   "name": "Wallbox",
+   "name": "Audi A6 e-tron",
    "w": 0,
    "soc": 80,
-   "capacity_kwh": 77
+   "capacity_kwh": 94.9,
+   "target": 80,
+   "target_control": {
+    "min": 20,
+    "max": 100,
+    "step": 5
+   },
+   "mode": "pv",
+   "mode_options": [
+    "off",
+    "pv",
+    "minpv",
+    "now"
+   ],
+   "connected": false,
+   "max_kw": 11,
+   "min_pv_kw": 1.4,
+   "plan": {
+    "state": "unplugged",
+    "soc": 80,
+    "target": 80,
+    "km_now": 358,
+    "km_target": 358,
+    "known": true,
+    "need_kwh": 0.0,
+    "done": true,
+    "rate_kw": 11,
+    "minutes": 0,
+    "cost_eur": 0.0,
+    "pv_hours": 0,
+    "pv_first": null,
+    "pv_kwh": 0.0,
+    "pv_covers": false
+   }
   },
+  "surplus_w": 0.0,
   "price": 0.284,
   "feed_in": 0.08,
   "cost_rate": 0.1846,
@@ -361,7 +505,21 @@
    ],
    "battery": {
     "name": "Solarbank",
-    "soc": 7
+    "soc": 7,
+    "capacity_kwh": 3.2,
+    "reserve": 7,
+    "stored_kwh": 0.22,
+    "hours_left": null,
+    "outlook": {
+     "soc_sunset": 30.0,
+     "sunset_hour": 16,
+     "soc_peak_today": 30.0,
+     "reserve_at": {
+      "day": "2026-12-08",
+      "hour": 19
+     },
+     "reserve": 7
+    }
    }
   },
   "consumers": [
@@ -412,11 +570,45 @@
    }
   ],
   "ev": {
-   "name": "Wallbox",
+   "name": "Audi A6 e-tron",
    "w": 11000,
    "soc": 52,
-   "capacity_kwh": 77
+   "capacity_kwh": 94.9,
+   "target": 80,
+   "target_control": {
+    "min": 20,
+    "max": 100,
+    "step": 5
+   },
+   "mode": "now",
+   "mode_options": [
+    "off",
+    "pv",
+    "minpv",
+    "now"
+   ],
+   "connected": true,
+   "max_kw": 11,
+   "min_pv_kw": 1.4,
+   "plan": {
+    "state": "charging",
+    "soc": 52,
+    "target": 80,
+    "km_now": 233,
+    "km_target": 358,
+    "known": true,
+    "need_kwh": 26.6,
+    "done": false,
+    "rate_kw": 11.0,
+    "minutes": 145,
+    "cost_eur": 7.55,
+    "pv_hours": 0,
+    "pv_first": null,
+    "pv_kwh": 0.0,
+    "pv_covers": false
+   }
   },
+  "surplus_w": 0.0,
   "price": 0.284,
   "feed_in": 0.08,
   "cost_rate": 3.7487999999999992,
@@ -469,7 +661,21 @@
    ],
    "battery": {
     "name": "Solarbank",
-    "soc": 14
+    "soc": 14,
+    "capacity_kwh": 3.2,
+    "reserve": 7,
+    "stored_kwh": 0.45,
+    "hours_left": null,
+    "outlook": {
+     "soc_sunset": 30.0,
+     "sunset_hour": 16,
+     "soc_peak_today": 30.0,
+     "reserve_at": {
+      "day": "2026-12-08",
+      "hour": 19
+     },
+     "reserve": 7
+    }
    }
   },
   "consumers": [
@@ -520,11 +726,45 @@
    }
   ],
   "ev": {
-   "name": "Wallbox",
+   "name": "Audi A6 e-tron",
    "w": 0,
    "soc": 49,
-   "capacity_kwh": 77
+   "capacity_kwh": 94.9,
+   "target": 80,
+   "target_control": {
+    "min": 20,
+    "max": 100,
+    "step": 5
+   },
+   "mode": "pv",
+   "mode_options": [
+    "off",
+    "pv",
+    "minpv",
+    "now"
+   ],
+   "connected": false,
+   "max_kw": 11,
+   "min_pv_kw": 1.4,
+   "plan": {
+    "state": "unplugged",
+    "soc": 49,
+    "target": 80,
+    "km_now": 219,
+    "km_target": 358,
+    "known": true,
+    "need_kwh": 29.4,
+    "done": false,
+    "rate_kw": 11,
+    "minutes": 160,
+    "cost_eur": 8.35,
+    "pv_hours": 0,
+    "pv_first": null,
+    "pv_kwh": 0.0,
+    "pv_covers": false
+   }
   },
+  "surplus_w": 0.0,
   "price": 0.284,
   "feed_in": 0.08,
   "cost_rate": 0.5506759999999999,
@@ -577,7 +817,21 @@
    ],
    "battery": {
     "name": "Solarbank",
-    "soc": 80
+    "soc": 80,
+    "capacity_kwh": 3.2,
+    "reserve": 7,
+    "stored_kwh": 2.56,
+    "hours_left": 2.6,
+    "outlook": {
+     "soc_sunset": 30.0,
+     "sunset_hour": 16,
+     "soc_peak_today": 30.0,
+     "reserve_at": {
+      "day": "2026-12-08",
+      "hour": 19
+     },
+     "reserve": 7
+    }
    }
   },
   "consumers": [
@@ -628,11 +882,45 @@
    }
   ],
   "ev": {
-   "name": "Wallbox",
+   "name": "Audi A6 e-tron",
    "w": 0,
    "soc": 49,
-   "capacity_kwh": 77
+   "capacity_kwh": 94.9,
+   "target": 80,
+   "target_control": {
+    "min": 20,
+    "max": 100,
+    "step": 5
+   },
+   "mode": "pv",
+   "mode_options": [
+    "off",
+    "pv",
+    "minpv",
+    "now"
+   ],
+   "connected": false,
+   "max_kw": 11,
+   "min_pv_kw": 1.4,
+   "plan": {
+    "state": "unplugged",
+    "soc": 49,
+    "target": 80,
+    "km_now": 219,
+    "km_target": 358,
+    "known": true,
+    "need_kwh": 29.4,
+    "done": false,
+    "rate_kw": 11,
+    "minutes": 160,
+    "cost_eur": 8.35,
+    "pv_hours": 0,
+    "pv_first": null,
+    "pv_kwh": 0.0,
+    "pv_covers": false
+   }
   },
+  "surplus_w": 0.0,
   "price": 0.284,
   "feed_in": 0.08,
   "cost_rate": -0.024,
@@ -685,11 +973,45 @@
   },
   "consumers": [],
   "ev": {
-   "name": "Wallbox",
+   "name": "Audi A6 e-tron",
    "w": 0,
    "soc": 49,
-   "capacity_kwh": 77
+   "capacity_kwh": 94.9,
+   "target": 80,
+   "target_control": {
+    "min": 20,
+    "max": 100,
+    "step": 5
+   },
+   "mode": "pv",
+   "mode_options": [
+    "off",
+    "pv",
+    "minpv",
+    "now"
+   ],
+   "connected": false,
+   "max_kw": 11,
+   "min_pv_kw": 1.4,
+   "plan": {
+    "state": "unplugged",
+    "soc": 49,
+    "target": 80,
+    "km_now": 219,
+    "km_target": 358,
+    "known": true,
+    "need_kwh": 29.4,
+    "done": false,
+    "rate_kw": 11,
+    "minutes": 160,
+    "cost_eur": 8.35,
+    "pv_hours": 0,
+    "pv_first": null,
+    "pv_kwh": 0.0,
+    "pv_covers": false
+   }
   },
+  "surplus_w": 0.0,
   "price": 0.284,
   "feed_in": 0.08,
   "cost_rate": 0.34079999999999994,

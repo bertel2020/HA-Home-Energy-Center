@@ -20,11 +20,12 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER,
+    CONF_BATTERY_CAPACITY, CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER,
     CONF_EV_SOC, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE_ENTITY,
     CONF_PV_POWER,
 )
 from .model import Inputs, Snapshot, compute
+from .planner import simulate_battery
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -112,8 +113,13 @@ def build_timeline(
     tz: tzinfo,
     price_at: Callable[[datetime], float | None],
     feed_in: float,
+    battery_soc_now: float | None = None,
 ) -> dict[str, Any]:
-    """Assemble yesterday, today and tomorrow hour by hour."""
+    """Assemble yesterday, today and tomorrow hour by hour.
+
+    With a battery capacity and its current charge level, the forecast also runs the
+    battery: surplus charges it, deficits empty it down to the reserve.
+    """
     today = now.astimezone(tz).replace(hour=0, minute=0, second=0, microsecond=0)
     yesterday = (today - timedelta(days=1)).replace(tzinfo=tz)
     day_after = (today + timedelta(days=2)).replace(tzinfo=tz)
@@ -148,6 +154,30 @@ def build_timeline(
     tot_pv = sum(pv_share)
     pv_share = [s / tot_pv for s in pv_share] if tot_pv > 0 else [1 / len(pv_ids)] * len(pv_ids) if pv_ids else []
 
+    # Forecast hours first as plain numbers, so the battery can run through them in order.
+    future: list[tuple[datetime, float, float, dict[str, float]] | tuple[datetime, None, None, None]] = []
+    for t in _hours(yesterday, day_after):
+        if t <= current:
+            continue
+        p = prof.get(t.astimezone(tz).hour)
+        fc = forecast_wh.get(t)
+        if p is None and fc is None:
+            future.append((t, None, None, None))
+            continue
+        load = p["load"] / p["n"] if p else 0.0
+        cons = {e: (p["cons"][i] / p["n"] if p else 0.0) for i, e in enumerate(cons_ids)}
+        future.append((t, load, fc or 0.0, cons))
+
+    capacity = conf.get(CONF_BATTERY_CAPACITY)
+    reserve = float(conf.get(CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE))
+    run_battery = bool(conf.get(CONF_BATTERY_POWER) and capacity and battery_soc_now is not None)
+    battery: dict[datetime, tuple[float, float]] = {}
+    if run_battery:
+        known = [(t, pv, load) for t, load, pv, _ in future if load is not None]
+        sim = simulate_battery(battery_soc_now, float(capacity), reserve, [(pv, load) for _, pv, load in known])
+        battery = {t: r for (t, _, _), r in zip(known, sim)}
+
+    future_by_t = {f[0]: f for f in future}
     hours: list[dict[str, Any]] = []
     for t in _hours(yesterday, day_after):
         if t < current:
@@ -156,20 +186,23 @@ def build_timeline(
         elif t == current:
             hours.append(_hour_entry(t, tz, "now", None, None))
         else:
-            p = prof.get(t.astimezone(tz).hour)
-            fc = forecast_wh.get(t)
-            if p is None and fc is None:
+            _, load, pv_total, cons = future_by_t[t]
+            if load is None:
                 hours.append(_hour_entry(t, tz, "forecast", None, None))
                 continue
-            load = p["load"] / p["n"] if p else 0.0
-            pv_total = fc or 0.0
+            soc_after, flow = battery.get(t, (None, 0.0))
             inp = Inputs(
-                grid=load - pv_total,
+                grid=load - pv_total - flow,
                 pv={e: pv_total * pv_share[i] for i, e in enumerate(pv_ids)},
+                battery=flow if run_battery else None,
+                battery_soc=soc_after,
                 ev=0.0,
-                consumers={e: (p["cons"][i] / p["n"] if p else 0.0) for i, e in enumerate(cons_ids)},
+                consumers=cons,
             )
-            hours.append(_hour_entry(t, tz, "forecast", inp, compute(inp), price_at(t)))
+            entry = _hour_entry(t, tz, "forecast", inp, compute(inp), price_at(t))
+            # What a car could take: solar minus the house load, before the battery.
+            entry["surplus"] = round(max(0.0, pv_total - load), 1)
+            hours.append(entry)
 
     def day_entries(day: datetime) -> list[tuple[datetime, Snapshot]]:
         return [(t, past[t][1]) for t in _hours(day, (day + timedelta(days=1)).replace(tzinfo=tz)) if t in past]
@@ -180,6 +213,7 @@ def build_timeline(
 
     tomorrow = (today + timedelta(days=1)).replace(tzinfo=tz)
     return {
+        "battery_outlook": _battery_outlook(hours, today, tz, reserve) if run_battery else None,
         "hours": hours,
         "now_index": next((i for i, h in enumerate(hours) if h["kind"] == "now"), None),
         "totals": {
@@ -193,6 +227,23 @@ def build_timeline(
             "profile_days": PROFILE_DAYS,
         },
         "missing": sorted(e for e in _power_ids(conf) if not means.get(e)),
+    }
+
+
+def _battery_outlook(hours: list[dict[str, Any]], today: datetime, tz: tzinfo, reserve: float) -> dict[str, Any]:
+    """Charge level at the last sunny forecast hour today, and when the reserve is reached."""
+    day = today.date().isoformat()
+    fc = [h for h in hours if h["kind"] == "forecast" and h.get("snapshot")]
+    today_fc = [h for h in fc if h["day"] == day]
+    sunny = [h for h in today_fc if h["snapshot"]["pv_total"] > 0]
+    peak = max((h["battery_soc"] for h in today_fc), default=None)
+    empty = next((h for h in fc if h["battery_soc"] is not None and h["battery_soc"] <= reserve + 0.5), None)
+    return {
+        "soc_sunset": round(sunny[-1]["battery_soc"], 1) if sunny else None,
+        "sunset_hour": sunny[-1]["hour"] + 1 if sunny else None,
+        "soc_peak_today": round(peak, 1) if peak is not None else None,
+        "reserve_at": {"day": empty["day"], "hour": empty["hour"]} if empty else None,
+        "reserve": reserve,
     }
 
 
@@ -289,7 +340,8 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
             return coordinator.price_eur_kwh()
         return value * factor
 
-    result = build_timeline(conf, means, forecast, now, tz, price_at, coordinator.feed_in_eur_kwh())
+    soc_now = coordinator.inputs.battery_soc if coordinator.inputs else None
+    result = build_timeline(conf, means, forecast, now, tz, price_at, coordinator.feed_in_eur_kwh(), soc_now)
     result["available"] = True
     result["generated"] = now.isoformat()
     return result

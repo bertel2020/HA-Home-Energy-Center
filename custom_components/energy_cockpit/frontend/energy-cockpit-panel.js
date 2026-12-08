@@ -209,6 +209,35 @@ class EnergyCockpitPanel extends HTMLElement {
         .note{font-size:13px;color:var(--mute);max-width:72ch;margin:6px 0 0}
         h3{font-size:18px;margin:32px 0 4px}
         #daytab,#tab{overflow-x:auto}
+        .line{position:relative;height:14px;margin:58px 11px 52px}
+        .line .rail{position:absolute;left:0;right:0;top:50%;height:4px;margin-top:-2px;border-radius:2px;background:var(--rule)}
+        .line .fill{position:absolute;left:0;top:0;height:14px;border-radius:7px;background:var(--c)}
+        .line .plan{position:absolute;top:0;height:14px;background:repeating-linear-gradient(90deg,var(--c) 0 10px,transparent 10px 16px);opacity:.45;border-radius:7px}
+        .line .st{position:absolute;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--bg);border:4px solid var(--ink);box-sizing:border-box}
+        .line .st.goal{border-color:var(--c)}
+        .line .st.end{width:14px;height:14px;margin:-7px 0 0 -7px;border:3px solid var(--rule)}
+        .line .res{position:absolute;top:-6px;width:2px;height:26px;margin-left:-1px;background:var(--mute)}
+        .line .lb{position:absolute;transform:translateX(-50%);font-size:13px;line-height:1.3;color:var(--mute);white-space:nowrap;text-align:center}
+        .line .lb b{display:block;color:var(--ink);font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
+        .line .lb.up{bottom:calc(100% + 14px)}.line .lb.dn{top:calc(100% + 14px)}
+        .line .lb.e{transform:translateX(-100%);text-align:right}.line .lb.s{transform:translateX(-11px);text-align:left}
+        .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px 40px}
+        .route{list-style:none;margin:0;padding:0}
+        .route li{position:relative;padding:0 0 18px 36px}
+        .route li::before{content:"";position:absolute;left:0;top:2px;width:12px;height:12px;border-radius:50%;border:4px solid var(--ev);background:var(--bg)}
+        .route li::after{content:"";position:absolute;left:8px;top:24px;bottom:2px;width:4px;border-radius:2px;background:var(--ev);opacity:.35}
+        .route li:last-child::after{display:none}
+        .route li.todo::before{border-color:var(--ink)}
+        .route b{display:block;font-weight:700}.route span{color:var(--mute);font-size:15px}
+        .ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 14px}
+        .ctlname{font-weight:700;min-width:90px}
+        .seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--rule);border-radius:10px;overflow:hidden}
+        .seg button{font:inherit;font-size:14px;padding:8px 12px;border:0;border-right:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+        .seg button:last-child{border-right:0}
+        .seg button[aria-pressed=true]{background:var(--ev);color:#fff;font-weight:700}
+        .seg button:disabled{cursor:default}
+        .tgt input{font:inherit;width:4.5em;padding:6px 8px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink)}
+        .err{color:var(--error-color,#c62828);font-size:14px;margin:4px 0 0}.err:empty{display:none}
         .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
         .empty{max-width:56ch}
       </style>
@@ -239,6 +268,8 @@ class EnergyCockpitPanel extends HTMLElement {
             <button class="lnk" type="button" id="motbtn" aria-pressed="false">Züge anhalten</button>
           </div>
           <div id="tab" hidden></div>
+          <section id="car" hidden><h3 id="carhead"></h3><p class="lede" id="carlede"></p><div id="carline"></div><div class="cols"><div id="carroute"></div><div id="carctl"></div></div></section>
+          <section id="bat" hidden><h3 id="bathead"></h3><p class="lede" id="batlede"></p><div id="batline"></div></section>
           <section id="day" hidden><h3>Tagesbilanz</h3><div id="daytab"></div><p class="note" id="missing"></p></section>
         </section>
       </main>`;
@@ -419,6 +450,8 @@ class EnergyCockpitPanel extends HTMLElement {
       if (!$("tab").hidden) this._renderTable();
     }
     this._renderTimeline();
+    this._renderCar();
+    this._renderBattery();
     this._renderDay();
   }
 
@@ -590,6 +623,139 @@ class EnergyCockpitPanel extends HTMLElement {
     $("missing").textContent = missing.length
       ? `Ohne Langzeitstatistik und daher nicht im Verlauf: ${missing.join(", ")}. Solche Sensoren brauchen eine state_class, damit Home Assistant Stundenwerte speichert.`
       : "Aus Stundenmitteln der Langzeitstatistik.";
+  }
+
+  // ---------- car and battery ----------
+
+  _dur(min) {
+    const h = Math.floor(min / 60), m = Math.round(min % 60);
+    return h ? `${h} Std.${m ? ` ${m} Min.` : ""}` : `${m} Min.`;
+  }
+
+  _line(c, soc, goal, labels, extra = "") {
+    const pos = (v) => `${Math.max(0, Math.min(100, v))}%`;
+    const plan = goal != null && goal > soc ? `<div class="plan" style="left:${pos(soc)};width:${pos(goal - soc)}"></div><span class="st goal" style="left:${pos(goal)}"></span>` : "";
+    return `<div class="line" style="--c:var(--${c})" role="img" aria-label="${esc(labels.aria)}"><div class="rail"></div><div class="fill" style="width:${pos(soc)}"></div>${plan}${extra}`
+      + `<span class="st now" style="left:${pos(soc)}"></span><span class="st end" style="left:100%"></span>`
+      + labels.marks.map((m) => `<span class="lb ${m.dn ? "dn" : "up"}${m.v >= 92 ? " e" : m.v <= 8 ? " s" : ""}" style="left:${pos(m.v)}">${m.html}</span>`).join("") + "</div>";
+  }
+
+  _renderCar() {
+    const $ = (id) => this.shadowRoot.getElementById(id);
+    const ev = this._data.ev, box = $("car");
+    box.hidden = !ev;
+    if (!ev) return;
+    const p = ev.plan || {}, pct = (v) => `${Math.round(v)} %`;
+    const MODES = { off: "Aus", pv: "Nur Sonne", minpv: "Min + Sonne", now: "Sofort" };
+    const modeName = (m) => MODES[m] || m;
+    let head;
+    if (!p.known) head = `${ev.name}: Ladestand oder Akkugröße fehlen`;
+    else if (p.done) head = `Das Auto steht bei ${pct(p.soc)} und hat das Ladeziel erreicht`;
+    else head = `Das Auto steht bei ${pct(p.soc)}, bis zum Ladeziel fehlen ${p.need_kwh.toLocaleString(this._lang)} kWh`;
+    const state = { charging: `Es lädt gerade mit ${this._fmt(ev.w)}.`, plugged: "Eingesteckt, lädt aber gerade nicht.", unplugged: "Nicht eingesteckt.", unknown: "" }[p.state] || "";
+    const sun = this._data.surplus_w;
+    const sunNow = p.state !== "charging" && sun != null && sun >= ev.min_pv_kw * 1000 ? ` Gerade sind ${this._fmt(sun)} Sonnenstrom übrig, genug fürs Auto.` : "";
+    $("carhead").textContent = head;
+    $("carlede").textContent = `${state}${ev.mode ? ` Lademodus: ${modeName(ev.mode)}.` : ""}${sunNow}`.trim();
+
+    if (!p.known) {
+      $("carline").innerHTML = "";
+      $("carroute").innerHTML = this._hass?.user?.is_admin ? `<p class="note">Für Ladelinie und Fahrplan braucht das Cockpit den Ladestand und die Akkugröße des Autos. Beides lässt sich unter <a href="/config/integrations/integration/energy_cockpit">Konfigurieren</a> ergänzen.</p>` : "";
+    } else {
+      const km = (v) => (v == null ? "" : `${v.toLocaleString(this._lang)} km`);
+      $("carline").innerHTML = this._line("ev", p.soc, p.target, {
+        aria: `Ladestand ${pct(p.soc)}${p.km_now != null ? `, etwa ${km(p.km_now)}` : ""}. Ladeziel ${pct(p.target)}.`,
+        marks: [
+          { v: p.soc, html: `<b>${pct(p.soc)}</b>jetzt` },
+          ...(p.target > p.soc + 6 ? [{ v: p.target, html: `<b>${pct(p.target)}</b>Ladeziel` }] : []),
+          ...(p.km_now != null ? [{ v: p.soc, dn: true, html: km(p.km_now) }] : []),
+          ...(p.km_target != null && p.target > p.soc + 20 ? [{ v: p.target, dn: true, html: `≈ ${km(p.km_target)}` }] : []),
+        ],
+      });
+      const steps = [];
+      if (!p.done) {
+        if (p.state === "unplugged") steps.push(["todo", "Einstecken", "Die Wallbox wartet."]);
+        const price = this._data.price;
+        const money = p.cost_eur != null ? ` zum Preis von ${(price * 100).toLocaleString(this._lang, { maximumFractionDigits: 1 })} ct, also etwa ${this._money(p.cost_eur)}` : "";
+        const solar = p.pv_covers ? ` Die Sonne könnte das ab ${p.pv_first} schaffen, etwa ${p.pv_kwh.toLocaleString(this._lang)} kWh Überschuss bis morgen Abend.`
+          : p.pv_hours ? ` Ab ${p.pv_first} gibt es etwas Überschuss, etwa ${p.pv_kwh.toLocaleString(this._lang)} kWh. Für das ganze Ziel reicht das nicht.`
+          : " Auf Sonnenstrom zu warten lohnt sich heute und morgen nicht.";
+        steps.push(["", `Mit ${p.rate_kw.toLocaleString(this._lang)} kW laden, etwa ${this._dur(p.minutes)}`, `${p.need_kwh.toLocaleString(this._lang)} kWh${money}.${solar}`]);
+      }
+      steps.push(["", `${pct(p.target)} erreicht${p.km_target != null ? `, etwa ${km(p.km_target)}` : ""}`, `Gerechnet mit ${ev.capacity_kwh.toLocaleString(this._lang)} kWh Akku, ohne Ladeverluste.`]);
+      $("carroute").innerHTML = `<ol class="route">${steps.map(([c, b, t]) => `<li class="${c}"><b>${esc(b)}</b><span>${esc(t)}</span></li>`).join("")}</ol>`;
+    }
+
+    // Controls: only the mapped mode and target entities, admins only (checked again on the server).
+    const admin = !!this._hass?.user?.is_admin;
+    const modes = ev.mode_options || [], tc = ev.target_control;
+    let ctl = "";
+    if (modes.length) {
+      ctl += `<div class="ctl"><span class="ctlname" id="modelbl">Lademodus</span><div class="seg" role="group" aria-labelledby="modelbl">`
+        + modes.map((m) => `<button type="button" data-mode="${esc(m)}" aria-pressed="${m === ev.mode}"${admin ? "" : " disabled"}>${esc(modeName(m))}</button>`).join("") + "</div></div>";
+    }
+    if (tc) {
+      ctl += `<div class="ctl"><label class="ctlname" for="tgt">Ladeziel</label><span class="tgt"><input id="tgt" type="number" inputmode="numeric" min="${tc.min}" max="${tc.max}" step="${tc.step}" value="${ev.target ?? ""}"${admin ? "" : " disabled"}> %</span>`
+        + (admin ? `<button type="button" class="lnk" id="tgtset">Übernehmen</button>` : "") + "</div>";
+    }
+    if (ctl && !admin) ctl += `<p class="note">Lademodus und Ladeziel ändern können nur Admins.</p>`;
+    const ctlBox = $("carctl");
+    // Do not rebuild while someone is typing a new target.
+    if (!ctlBox.contains(this.shadowRoot.activeElement) || this.shadowRoot.activeElement?.tagName !== "INPUT") {
+      ctlBox.innerHTML = ctl + `<p class="err" id="carerr" role="alert"></p>`;
+      ctlBox.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
+        const m = b.dataset.mode;
+        if (m === ev.mode) return;
+        if (confirm(`Lademodus auf „${modeName(m)}“ ändern?`)) this._evControl({ mode: m });
+      }));
+      ctlBox.querySelector("#tgtset")?.addEventListener("click", () => {
+        const v = Number(ctlBox.querySelector("#tgt").value);
+        if (!Number.isFinite(v)) return;
+        if (confirm(`Ladeziel auf ${v} % ändern?`)) this._evControl({ target: v });
+      });
+    }
+  }
+
+  async _evControl(change) {
+    const err = this.shadowRoot.getElementById("carerr");
+    if (err) err.textContent = "";
+    try {
+      await this._hass.callWS({ type: "energy_cockpit/ev_control", ...change });
+    } catch (e) {
+      if (err) err.textContent = `Hat nicht geklappt: ${e?.message || e}`;
+    }
+  }
+
+  _renderBattery() {
+    const $ = (id) => this.shadowRoot.getElementById(id);
+    const b = this._data.sources.battery, s = this._data.snapshot, box = $("bat");
+    box.hidden = !b || b.soc == null;
+    if (box.hidden) return;
+    const pct = (v) => `${Math.round(v)} %`, o = b.outlook;
+    const kwh = (v) => `${v.toLocaleString(this._lang, { maximumFractionDigits: 2 })} kWh`;
+    let head;
+    const peak = o?.soc_peak_today;
+    if (s.battery_charge > 0) head = `Der Akku lädt mit ${this._fmt(s.battery_charge)}${peak != null && peak > b.soc + 1 ? ` und schafft heute etwa ${pct(peak)}` : ""}`;
+    else if (s.battery_discharge > 0) head = `Der Akku gibt ${this._fmt(s.battery_discharge)} ab${b.hours_left != null ? `, das reicht noch etwa ${this._dur(b.hours_left * 60)}` : ""}`;
+    else head = `Der Akku steht bei ${pct(b.soc)}`;
+    const parts = [];
+    if (b.stored_kwh != null) parts.push(`Gespeichert sind ${kwh(b.stored_kwh)} von ${kwh(b.capacity_kwh)}, die Reserve liegt bei ${pct(b.reserve)}.`);
+    if (o?.reserve_at) {
+      const day = o.reserve_at.day === this._hist?.hours[this._hist.now_index]?.day ? "heute" : "morgen";
+      parts.push(`Nach der Prognose erreicht er die Reserve ${day} gegen ${o.reserve_at.hour + 1} Uhr.`);
+    }
+    if (!b.capacity_kwh) parts.push("Mit der Akkugröße unter Konfigurieren rechnet das Cockpit auch den Füllstand voraus.");
+    $("bathead").textContent = head;
+    $("batlede").textContent = parts.join(" ");
+    const goal = peak != null && peak > b.soc + 1 ? peak : null;
+    $("batline").innerHTML = this._line(s.battery_charge > 0 ? "bat-in" : "bat", b.soc, goal, {
+      aria: `Akku ${pct(b.soc)}${goal != null && goal > b.soc ? `, heute voraussichtlich bis ${pct(goal)}` : ""}. Reserve ${pct(b.reserve)}.`,
+      marks: [
+        { v: b.soc, html: `<b>${pct(b.soc)}</b>jetzt` },
+        ...(goal != null && goal > b.soc + 6 ? [{ v: goal, html: `<b>${pct(goal)}</b>heute` }] : []),
+        { v: b.reserve, dn: true, html: `Reserve ${pct(b.reserve)}` },
+      ],
+    }, `<span class="res" style="left:${b.reserve}%"></span>`);
   }
 
   _renderTable() {

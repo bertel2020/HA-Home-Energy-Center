@@ -18,6 +18,15 @@ CONF_BATTERY_SOC: Final = "battery_soc"
 CONF_EV_POWER: Final = "ev_power"
 CONF_EV_SOC: Final = "ev_soc"
 CONF_EV_CAPACITY: Final = "ev_capacity"
+CONF_EV_TARGET: Final = "ev_target"  # fixed target charge level in %
+CONF_EV_TARGET_ENTITY: Final = "ev_target_entity"  # e.g. evcc limit SoC (number)
+CONF_EV_MODE_ENTITY: Final = "ev_mode_entity"  # e.g. evcc charge mode (select)
+CONF_EV_CONNECTED: Final = "ev_connected"  # binary_sensor: car plugged in
+CONF_EV_MAX_KW: Final = "ev_max_kw"
+CONF_EV_MIN_PV_KW: Final = "ev_min_pv_kw"
+CONF_EV_CONSUMPTION: Final = "ev_consumption"  # kWh per 100 km
+CONF_BATTERY_CAPACITY: Final = "battery_capacity"
+CONF_BATTERY_RESERVE: Final = "battery_reserve"
 CONF_CONSUMERS: Final = "consumers"
 CONF_PRICE_ENTITY: Final = "price_entity"
 CONF_PRICE: Final = "price"
@@ -26,6 +35,12 @@ CONF_STALE_MINUTES: Final = "stale_minutes"
 
 DEFAULT_PRICE_CT: Final = 30.0
 DEFAULT_FEED_IN_CT: Final = 8.0
+DEFAULT_EV_TARGET: Final = 80
+DEFAULT_EV_MAX_KW: Final = 11.0
+# 6 A on one phase is the smallest current most wallboxes can charge with.
+DEFAULT_EV_MIN_PV_KW: Final = 1.4
+DEFAULT_EV_CONSUMPTION: Final = 20.0
+DEFAULT_BATTERY_RESERVE: Final = 10
 
 # Minutes without any report after which the grid meter counts as offline. 0 = off, because
 # many integrations only write a state when the value changes.
@@ -43,6 +58,7 @@ STATIC_URL: Final = "/energy_cockpit_static"
 WS_SUBSCRIBE: Final = f"{DOMAIN}/subscribe"
 WS_HISTORY: Final = f"{DOMAIN}/history"
 HISTORY_TTL_S: Final = 300
+WS_EV_CONTROL: Final = f"{DOMAIN}/ev_control"
 SIGNAL_UPDATE: Final = f"{DOMAIN}_update"
 
 # Price units -> factor to EUR/kWh

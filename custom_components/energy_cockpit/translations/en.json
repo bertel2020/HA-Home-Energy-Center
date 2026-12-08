@@ -24,21 +24,22 @@
           "pv_power": "Solar power",
           "battery_power": "Battery power",
           "battery_invert": "Battery shows charging as positive",
-          "battery_soc": "Battery charge level"
+          "battery_soc": "Battery charge level",
+          "battery_capacity": "Usable battery capacity",
+          "battery_reserve": "Battery reserve"
         },
         "data_description": {
           "pv_power": "One sensor per inverter or balcony system.",
           "battery_power": "Positive while the battery supplies the house.",
-          "battery_invert": "Switch on if charging shows up as a positive value."
+          "battery_invert": "Switch on if charging shows up as a positive value.",
+          "battery_capacity": "Needed for the battery outlook in the forecast.",
+          "battery_reserve": "The battery is not emptied below this level, in the forecast either."
         }
       },
       "loads": {
-        "title": "Car and consumers",
-        "description": "Wallbox and the devices you want to see as separate lines.",
+        "title": "Consumers",
+        "description": "Devices you want to see as separate lines.",
         "data": {
-          "ev_power": "Wallbox power",
-          "ev_soc": "Car charge level",
-          "ev_capacity": "Car battery capacity",
           "consumers": "Consumers with their own meter"
         },
         "data_description": {
@@ -55,6 +56,28 @@
         },
         "data_description": {
           "price_entity": "A sensor in EUR/kWh or ct/kWh, for example a dynamic tariff. It replaces the fixed price."
+        }
+      },
+      "car": {
+        "title": "Car and wallbox",
+        "description": "Everything is optional. With a charge mode and target from evcc, admins can change both right in the panel.",
+        "data": {
+          "ev_power": "Wallbox power",
+          "ev_soc": "Car charge level",
+          "ev_capacity": "Car battery capacity",
+          "ev_target_entity": "Target charge level entity",
+          "ev_target": "Target charge level",
+          "ev_mode_entity": "Charge mode",
+          "ev_connected": "Car plugged in",
+          "ev_max_kw": "Maximum charging power",
+          "ev_min_pv_kw": "Minimum surplus for solar charging",
+          "ev_consumption": "Consumption"
+        },
+        "data_description": {
+          "ev_target_entity": "For example the limit of evcc. Wins over the fixed target below.",
+          "ev_mode_entity": "A select entity, for example the evcc mode (off, pv, minpv, now).",
+          "ev_min_pv_kw": "Most wallboxes need at least 6 A on one phase, about 1.4 kW.",
+          "ev_consumption": "Used to show the range in km."
         }
       }
     },
@@ -93,21 +116,22 @@
           "pv_power": "Solar power",
           "battery_power": "Battery power",
           "battery_invert": "Battery shows charging as positive",
-          "battery_soc": "Battery charge level"
+          "battery_soc": "Battery charge level",
+          "battery_capacity": "Usable battery capacity",
+          "battery_reserve": "Battery reserve"
         },
         "data_description": {
           "pv_power": "One sensor per inverter or balcony system.",
           "battery_power": "Positive while the battery supplies the house.",
-          "battery_invert": "Switch on if charging shows up as a positive value."
+          "battery_invert": "Switch on if charging shows up as a positive value.",
+          "battery_capacity": "Needed for the battery outlook in the forecast.",
+          "battery_reserve": "The battery is not emptied below this level, in the forecast either."
         }
       },
       "loads": {
-        "title": "Car and consumers",
-        "description": "Wallbox and the devices you want to see as separate lines.",
+        "title": "Consumers",
+        "description": "Devices you want to see as separate lines.",
         "data": {
-          "ev_power": "Wallbox power",
-          "ev_soc": "Car charge level",
-          "ev_capacity": "Car battery capacity",
           "consumers": "Consumers with their own meter"
         },
         "data_description": {
@@ -124,6 +148,28 @@
         },
         "data_description": {
           "price_entity": "A sensor in EUR/kWh or ct/kWh, for example a dynamic tariff. It replaces the fixed price."
+        }
+      },
+      "car": {
+        "title": "Car and wallbox",
+        "description": "Everything is optional. With a charge mode and target from evcc, admins can change both right in the panel.",
+        "data": {
+          "ev_power": "Wallbox power",
+          "ev_soc": "Car charge level",
+          "ev_capacity": "Car battery capacity",
+          "ev_target_entity": "Target charge level entity",
+          "ev_target": "Target charge level",
+          "ev_mode_entity": "Charge mode",
+          "ev_connected": "Car plugged in",
+          "ev_max_kw": "Maximum charging power",
+          "ev_min_pv_kw": "Minimum surplus for solar charging",
+          "ev_consumption": "Consumption"
+        },
+        "data_description": {
+          "ev_target_entity": "For example the limit of evcc. Wins over the fixed target below.",
+          "ev_mode_entity": "A select entity, for example the evcc mode (off, pv, minpv, now).",
+          "ev_min_pv_kw": "Most wallboxes need at least 6 A on one phase, about 1.4 kW.",
+          "ev_consumption": "Used to show the range in km."
         }
       }
     },
@@ -147,6 +193,14 @@
       },
       "grid_cost_rate": {
         "name": "Grid cost per hour"
+      },
+      "pv_surplus": {
+        "name": "Solar surplus"
+      }
+    },
+    "binary_sensor": {
+      "pv_surplus_for_ev": {
+        "name": "Enough sun for the car"
       }
     }
   }

@@ -82,13 +82,15 @@ Grenzen, die im Panel auch so beschrieben sind:
 - Sensoren ohne `state_class` haben keine Langzeitstatistik; das Panel nennt sie unter der Tagesbilanz.
 - Akku und Auto fehlen in der Prognose noch (kommt mit Phase 3).
 
-### Phase 3: Auto und Akku
+### Phase 3: Auto und Akku (umgesetzt, Prüfung in echter HA offen)
 
-1. Ladelinie und Fahrplan bis zum Ladeziel aus Ladestand, Akkugröße und Wallbox-Leistung.
-2. evcc-Anbindung lesend: Modus, Ladeziel, Plan.
-3. evcc-Anbindung steuernd: Modus und Ladeziel über die evcc-Entitäten (`select`/`number`). Nur Admins, jede Änderung mit Bestätigung; andere Nutzer sehen Modus und Ladeziel nur. Die Prüfung läuft serverseitig im Websocket-Befehl, nicht nur im Panel.
-4. Hausakku-Prognose: Füllstand bis Sonnenuntergang und Reichweite in den Abend.
-5. Benachrichtigung „genug Sonne fürs Auto“ als Blueprint oder eingebauter Auslöser, abschaltbar.
+1. ✓ Neuer Einrichtungsschritt „Auto und Wallbox“: Ladestand, Akkugröße, Ladeziel (fest oder Entität wie das evcc-Limit), Lademodus (Auswahl-Entität wie der evcc-Modus), eingesteckt, maximale Ladeleistung, Mindestüberschuss, Verbrauch. Beim Akku dazu nutzbare Kapazität und Reserve.
+2. ✓ Ladelinie und Fahrplan: fehlende kWh, Dauer bei voller oder aktueller Leistung, Kosten, Reichweite in km, und ob der Sonnenüberschuss laut Prognose bis morgen Abend reicht.
+3. ✓ evcc lesend und steuernd: Lademodus und Ladeziel im Panel. Websocket-Befehl `energy_cockpit/ev_control` nur für Admins (`require_admin`), nur für die zwei zugeordneten Entitäten und nur mit Werten, die die Entität selbst anbietet (Optionen bzw. min/max). Im Panel mit Rückfrage; andere Nutzer sehen die Werte nur.
+4. ✓ Hausakku: Die Prognose lässt den Akku Stunde für Stunde laufen (Überschuss lädt, Defizit entlädt bis zur Reserve). Daraus „schafft heute etwa N %“, „reicht noch etwa N Std.“ und wann die Reserve erreicht ist. Die Prognose-Stunden der Zeitleiste enthalten jetzt den Akku.
+5. ✓ Benachrichtigung: Sensoren „Genug Sonne fürs Auto“ (an ab Mindestüberschuss, aus erst unter 70 % davon) und „PV-Überschuss“, dazu der Blueprint `blueprints/automation/energy_cockpit/pv_surplus_for_ev.yaml` für eine Meldung aufs Handy.
+
+Bewusst vereinfacht: keine Ladeverluste, keine Leistungsgrenzen des Hausakkus, das Auto lädt in der Prognose nicht.
 
 ### Phase 4: Empfehlungen und Optimierung
 
