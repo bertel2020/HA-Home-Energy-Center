@@ -102,7 +102,7 @@ Vereinfachungen: Alles aus Stundenmitteln der Langzeitstatistik. Ersparnis heiß
 
 ### Phase 5: Veröffentlichung (CI umgesetzt, Repo bleibt vorerst privat)
 
-1. GitHub-Repo, HACS-Validierung, hassfest, CI mit pytest (`.github/workflows/validate.yml`, `tests.yml`). Die Brands-Prüfung ist ausgesetzt, bis Logo und Icon bei `home-assistant/brands` liegen.
+1. GitHub-Repo, HACS-Validierung, hassfest, CI mit pytest (`.github/workflows/validate.yml`, `tests.yml`). Die Brands-Prüfung ist ausgesetzt, bis Logo und Icon bei `home-assistant/brands` liegen. Die HACS-Prüfung läuft erst, wenn das Repo öffentlich ist, weil die HACS-Action private Repos ablehnt.
 2. Release-Post (Facebook und HA-Forum) mit echten Screenshots: zurückgestellt.
 
 ## 3. Weitere sinnvolle Erweiterungen (nicht eingeplant)
