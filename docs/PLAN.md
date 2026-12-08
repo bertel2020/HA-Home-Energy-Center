@@ -59,13 +59,15 @@ Stand 8. Dezember 2026. Grundlage: das Klick-Mockup (`mockup/index.html`), das I
 - Diagnose, Übersetzungen DE/EN, README, HACS-Datei.
 - 14 Tests insgesamt, alle grün (HA 2025.1).
 
-### Phase 1: Liniennetz im echten Panel (nächster Schritt)
+### Phase 1: Liniennetz im echten Panel (weitgehend erledigt, Prüfung in echter HA offen)
 
 1. Plan-Renderer aus dem Mockup als eigenes Modul übernehmen (`frontend/flow-map.js`): route, offset, Abrundung, Gehäuse, Spuren pro Herkunft, Stationen, Züge.
 2. Den Plan aus der Zuordnung erzeugen statt fest verdrahtet: beliebig viele PV-Quellen und Verbraucher, Akku als Zwischenstation, Wallbox als Endstation.
 3. Kopfsatz, Kostenzeile und Zustände wie im Mockup, also Offline, Neuladen, erster Start.
 4. Tabellenansicht und Schalter für die Züge, Tastaturauswahl der Stationen.
-5. Prüfung in echter HA: Seitenleiste, schmal und breit, hell und dunkel, Companion-App.
+5. Prüfung in echter HA: Seitenleiste, schmal und breit, hell und dunkel, Companion-App. Offen.
+
+Stand 8. Dezember 2026: Schritte 1 bis 4 sind umgesetzt (`frontend/flow-map.js`, Panel neu) und auf der Testseite `dev/panel-harness.html` mit Beispieldaten aus dem echten Rechenmodell geprüft, bei 1280 und 375 px, hell und dunkel. Mehr als 8 Verbraucher (schmal: 5) werden zu „Weitere“ zusammengefasst; die Tabelle zeigt sie einzeln. Ohne Netzzähler sind die Netzlinien grau und ohne Züge.
 
 ### Phase 2: Verlauf und Prognose
 

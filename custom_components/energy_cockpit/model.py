@@ -76,6 +76,10 @@ class Snapshot:
     estimated: bool
     plausibility_delta: float | None
     warnings: list[str] = field(default_factory=list)
+    pv_to_grid: float = 0.0
+    battery_to_grid: float = 0.0
+    battery_to_house: float = 0.0
+    grid_to_house: float = 0.0
 
     def as_dict(self) -> dict[str, Any]:
         """Return a JSON-serialisable dict."""
@@ -157,6 +161,8 @@ def compute(inputs: Inputs) -> Snapshot:
         consumers_measured=consumers_measured, rest=rest, mix=mix,
         self_sufficiency=self_sufficiency, estimated=estimated,
         plausibility_delta=delta, warnings=warnings,
+        pv_to_grid=pv_to_grid, battery_to_grid=battery_to_grid,
+        battery_to_house=discharge_to_house, grid_to_house=grid_to_house,
     )
 
 

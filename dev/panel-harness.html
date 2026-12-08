@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Energy Cockpit, Panel-Testseite</title>
+<!-- Development only: runs the real panel with a fake `hass` and payloads from dev/make_harness_data.py.
+     Serve the repository root, e.g. `python3 -m http.server 8765`, then open /dev/panel-harness.html. -->
+<style>
+  body{margin:0;font:14px system-ui,sans-serif}
+  .dev{display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:#222;color:#eee}
+  .dev button{font:inherit;padding:4px 10px;border-radius:6px;border:1px solid #666;background:#333;color:#eee;cursor:pointer}
+  .dev button[aria-pressed=true]{background:#03a9f4;border-color:#03a9f4;color:#000}
+  body.dark{--primary-background-color:#111318;--secondary-background-color:#1b1e25;--primary-text-color:#e8eaed;--secondary-text-color:#a0a7b4;--divider-color:#2a2f39;color-scheme:dark}
+</style>
+</head>
+<body>
+<div class="dev" id="dev"></div>
+<energy-cockpit-panel id="p"></energy-cockpit-panel>
+<script type="module">
+const data = await (await fetch("./harness-data.json")).json();
+let push = null, current = Object.keys(data)[0];
+const hass = {
+  language: "de", user: { is_admin: true },
+  connection: { subscribeMessage: (cb) => { push = cb; cb(data[current]); return Promise.resolve(() => { push = null; }); } },
+};
+await import("../custom_components/energy_cockpit/frontend/energy-cockpit-panel.js?v=dev");
+const p = document.getElementById("p");
+p.hass = hass;
+const dev = document.getElementById("dev");
+const show = (k) => { current = k; push?.(data[k]); dev.querySelectorAll("button[data-k]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.k === k)); };
+dev.innerHTML = Object.keys(data).map((k) => `<button data-k="${k}">${k}</button>`).join("") + '<button id="dark">hell/dunkel</button>';
+dev.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; if (b.id === "dark") document.body.classList.toggle("dark"); else show(b.dataset.k); };
+show(current);
+window.__show = show;
+</script>
+</body>
+</html>

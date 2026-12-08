@@ -1,0 +1,702 @@
+{
+ "Jetzt": {
+  "loaded": true,
+  "snapshot": {
+   "grid_import": 1950,
+   "grid_export": 0.0,
+   "pv_total": 783,
+   "pv_to_house": 714.0,
+   "pv_to_battery": 69,
+   "grid_to_battery": 0,
+   "battery_charge": 69,
+   "battery_discharge": 0.0,
+   "house": 2664,
+   "ev": 0.0,
+   "consumers_measured": 2559.5,
+   "rest": 104.5,
+   "mix": {
+    "sun": 0.268018018018018,
+    "battery": 0.0,
+    "grid": 0.7319819819819819
+   },
+   "self_sufficiency": 0.268018018018018,
+   "estimated": false,
+   "plausibility_delta": null,
+   "warnings": [],
+   "pv_to_grid": 0.0,
+   "battery_to_grid": 0.0,
+   "battery_to_house": 0.0,
+   "grid_to_house": 1950
+  },
+  "sources": {
+   "pv": [
+    {
+     "id": "sensor.pv_dach",
+     "name": "PV Dach",
+     "w": 714
+    },
+    {
+     "id": "sensor.balkon",
+     "name": "Balkonkraftwerk",
+     "w": 69
+    }
+   ],
+   "battery": {
+    "name": "Solarbank",
+    "soc": 14
+   }
+  },
+  "consumers": [
+   {
+    "id": "sensor.wp",
+    "name": "Wärmepumpe",
+    "w": 968
+   },
+   {
+    "id": "sensor.fbh_bad",
+    "name": "FBH Bad",
+    "w": 957.9
+   },
+   {
+    "id": "sensor.ww",
+    "name": "Warmwasser",
+    "w": 359
+   },
+   {
+    "id": "sensor.fbh_dusche",
+    "name": "FBH Duschbad",
+    "w": 151.7
+   },
+   {
+    "id": "sensor.desk",
+    "name": "Schreibtisch",
+    "w": 66
+   },
+   {
+    "id": "sensor.server",
+    "name": "Serverschrank",
+    "w": 51.5
+   },
+   {
+    "id": "sensor.garten",
+    "name": "Garten-Relais",
+    "w": 5.4
+   },
+   {
+    "id": "sensor.wm",
+    "name": "Waschmaschine",
+    "w": 0
+   },
+   {
+    "id": "sensor.tr",
+    "name": "Trockner",
+    "w": 0
+   }
+  ],
+  "ev": {
+   "name": "Wallbox",
+   "w": 0,
+   "soc": 49,
+   "capacity_kwh": 77
+  },
+  "price": 0.284,
+  "feed_in": 0.08,
+  "cost_rate": 0.5538,
+  "stale": [],
+  "updated": "2026-12-08T11:17:00+01:00"
+ },
+ "Sommermittag": {
+  "loaded": true,
+  "snapshot": {
+   "grid_import": 0.0,
+   "grid_export": 1070,
+   "pv_total": 5380,
+   "pv_to_house": 3710,
+   "pv_to_battery": 600,
+   "grid_to_battery": 0.0,
+   "battery_charge": 600,
+   "battery_discharge": 0.0,
+   "house": 3710,
+   "ev": 2800,
+   "consumers_measured": 910.0,
+   "rest": 0.0,
+   "mix": {
+    "sun": 1.0,
+    "battery": 0.0,
+    "grid": 0.0
+   },
+   "self_sufficiency": 1.0,
+   "estimated": false,
+   "plausibility_delta": null,
+   "warnings": [],
+   "pv_to_grid": 1070,
+   "battery_to_grid": 0.0,
+   "battery_to_house": 0.0,
+   "grid_to_house": 0.0
+  },
+  "sources": {
+   "pv": [
+    {
+     "id": "sensor.pv_dach",
+     "name": "PV Dach",
+     "w": 4600
+    },
+    {
+     "id": "sensor.balkon",
+     "name": "Balkonkraftwerk",
+     "w": 780
+    }
+   ],
+   "battery": {
+    "name": "Solarbank",
+    "soc": 62
+   }
+  },
+  "consumers": [
+   {
+    "id": "sensor.wp",
+    "name": "Wärmepumpe",
+    "w": 350
+   },
+   {
+    "id": "sensor.fbh_bad",
+    "name": "FBH Bad",
+    "w": 0
+   },
+   {
+    "id": "sensor.ww",
+    "name": "Warmwasser",
+    "w": 0
+   },
+   {
+    "id": "sensor.fbh_dusche",
+    "name": "FBH Duschbad",
+    "w": 0
+   },
+   {
+    "id": "sensor.desk",
+    "name": "Schreibtisch",
+    "w": 80
+   },
+   {
+    "id": "sensor.server",
+    "name": "Serverschrank",
+    "w": 60
+   },
+   {
+    "id": "sensor.garten",
+    "name": "Garten-Relais",
+    "w": 0
+   },
+   {
+    "id": "sensor.wm",
+    "name": "Waschmaschine",
+    "w": 420
+   },
+   {
+    "id": "sensor.tr",
+    "name": "Trockner",
+    "w": 0
+   }
+  ],
+  "ev": {
+   "name": "Wallbox",
+   "w": 2800,
+   "soc": 63,
+   "capacity_kwh": 77
+  },
+  "price": 0.284,
+  "feed_in": 0.08,
+  "cost_rate": -0.08560000000000001,
+  "stale": [],
+  "updated": "2026-12-08T11:17:00+01:00"
+ },
+ "Abend, Akku entlädt": {
+  "loaded": true,
+  "snapshot": {
+   "grid_import": 650,
+   "grid_export": 0.0,
+   "pv_total": 0.0,
+   "pv_to_house": 0.0,
+   "pv_to_battery": 0.0,
+   "grid_to_battery": 0.0,
+   "battery_charge": 0.0,
+   "battery_discharge": 800,
+   "house": 1450.0,
+   "ev": 0.0,
+   "consumers_measured": 1450.0,
+   "rest": 0.0,
+   "mix": {
+    "sun": 0.0,
+    "battery": 0.5517241379310345,
+    "grid": 0.4482758620689655
+   },
+   "self_sufficiency": 0.5517241379310345,
+   "estimated": false,
+   "plausibility_delta": null,
+   "warnings": [],
+   "pv_to_grid": 0.0,
+   "battery_to_grid": 0.0,
+   "battery_to_house": 800.0,
+   "grid_to_house": 650.0
+  },
+  "sources": {
+   "pv": [
+    {
+     "id": "sensor.pv_dach",
+     "name": "PV Dach",
+     "w": 0
+    },
+    {
+     "id": "sensor.balkon",
+     "name": "Balkonkraftwerk",
+     "w": 0
+    }
+   ],
+   "battery": {
+    "name": "Solarbank",
+    "soc": 41
+   }
+  },
+  "consumers": [
+   {
+    "id": "sensor.wp",
+    "name": "Wärmepumpe",
+    "w": 968
+   },
+   {
+    "id": "sensor.fbh_bad",
+    "name": "FBH Bad",
+    "w": 0
+   },
+   {
+    "id": "sensor.ww",
+    "name": "Warmwasser",
+    "w": 0
+   },
+   {
+    "id": "sensor.fbh_dusche",
+    "name": "FBH Duschbad",
+    "w": 0
+   },
+   {
+    "id": "sensor.desk",
+    "name": "Schreibtisch",
+    "w": 66
+   },
+   {
+    "id": "sensor.server",
+    "name": "Serverschrank",
+    "w": 51
+   },
+   {
+    "id": "sensor.garten",
+    "name": "Garten-Relais",
+    "w": 0
+   },
+   {
+    "id": "sensor.wm",
+    "name": "Waschmaschine",
+    "w": 0
+   },
+   {
+    "id": "sensor.tr",
+    "name": "Trockner",
+    "w": 365
+   }
+  ],
+  "ev": {
+   "name": "Wallbox",
+   "w": 0,
+   "soc": 80,
+   "capacity_kwh": 77
+  },
+  "price": 0.284,
+  "feed_in": 0.08,
+  "cost_rate": 0.1846,
+  "stale": [],
+  "updated": "2026-12-08T11:17:00+01:00"
+ },
+ "Auto lädt": {
+  "loaded": true,
+  "snapshot": {
+   "grid_import": 13200,
+   "grid_export": 0.0,
+   "pv_total": 0.0,
+   "pv_to_house": 0.0,
+   "pv_to_battery": 0.0,
+   "grid_to_battery": 0.0,
+   "battery_charge": 0.0,
+   "battery_discharge": 0.0,
+   "house": 13200.0,
+   "ev": 11000,
+   "consumers_measured": 2285.0,
+   "rest": 0.0,
+   "mix": {
+    "sun": 0.0,
+    "battery": 0.0,
+    "grid": 1.0
+   },
+   "self_sufficiency": 0.0,
+   "estimated": false,
+   "plausibility_delta": null,
+   "warnings": [],
+   "pv_to_grid": 0.0,
+   "battery_to_grid": 0.0,
+   "battery_to_house": 0.0,
+   "grid_to_house": 13200.0
+  },
+  "sources": {
+   "pv": [
+    {
+     "id": "sensor.pv_dach",
+     "name": "PV Dach",
+     "w": 0
+    },
+    {
+     "id": "sensor.balkon",
+     "name": "Balkonkraftwerk",
+     "w": 0
+    }
+   ],
+   "battery": {
+    "name": "Solarbank",
+    "soc": 7
+   }
+  },
+  "consumers": [
+   {
+    "id": "sensor.wp",
+    "name": "Wärmepumpe",
+    "w": 968
+   },
+   {
+    "id": "sensor.fbh_bad",
+    "name": "FBH Bad",
+    "w": 359
+   },
+   {
+    "id": "sensor.ww",
+    "name": "Warmwasser",
+    "w": 241
+   },
+   {
+    "id": "sensor.fbh_dusche",
+    "name": "FBH Duschbad",
+    "w": 600
+   },
+   {
+    "id": "sensor.desk",
+    "name": "Schreibtisch",
+    "w": 66
+   },
+   {
+    "id": "sensor.server",
+    "name": "Serverschrank",
+    "w": 51
+   },
+   {
+    "id": "sensor.garten",
+    "name": "Garten-Relais",
+    "w": 0
+   },
+   {
+    "id": "sensor.wm",
+    "name": "Waschmaschine",
+    "w": 0
+   },
+   {
+    "id": "sensor.tr",
+    "name": "Trockner",
+    "w": 0
+   }
+  ],
+  "ev": {
+   "name": "Wallbox",
+   "w": 11000,
+   "soc": 52,
+   "capacity_kwh": 77
+  },
+  "price": 0.284,
+  "feed_in": 0.08,
+  "cost_rate": 3.7487999999999992,
+  "stale": [],
+  "updated": "2026-12-08T11:17:00+01:00"
+ },
+ "Netzzähler offline": {
+  "loaded": true,
+  "snapshot": {
+   "grid_import": 1939,
+   "grid_export": 0.0,
+   "pv_total": 783,
+   "pv_to_house": 714.0,
+   "pv_to_battery": 69,
+   "grid_to_battery": 0,
+   "battery_charge": 69,
+   "battery_discharge": 0.0,
+   "house": 2653,
+   "ev": 0.0,
+   "consumers_measured": 2559.5,
+   "rest": 93.5,
+   "mix": {
+    "sun": 0.2691292875989446,
+    "battery": 0.0,
+    "grid": 0.7308707124010554
+   },
+   "self_sufficiency": 0.2691292875989446,
+   "estimated": true,
+   "plausibility_delta": null,
+   "warnings": [
+    "grid_unavailable"
+   ],
+   "pv_to_grid": 0.0,
+   "battery_to_grid": 0.0,
+   "battery_to_house": 0.0,
+   "grid_to_house": 1939
+  },
+  "sources": {
+   "pv": [
+    {
+     "id": "sensor.pv_dach",
+     "name": "PV Dach",
+     "w": 714
+    },
+    {
+     "id": "sensor.balkon",
+     "name": "Balkonkraftwerk",
+     "w": 69
+    }
+   ],
+   "battery": {
+    "name": "Solarbank",
+    "soc": 14
+   }
+  },
+  "consumers": [
+   {
+    "id": "sensor.wp",
+    "name": "Wärmepumpe",
+    "w": 968
+   },
+   {
+    "id": "sensor.fbh_bad",
+    "name": "FBH Bad",
+    "w": 957.9
+   },
+   {
+    "id": "sensor.ww",
+    "name": "Warmwasser",
+    "w": 359
+   },
+   {
+    "id": "sensor.fbh_dusche",
+    "name": "FBH Duschbad",
+    "w": 151.7
+   },
+   {
+    "id": "sensor.desk",
+    "name": "Schreibtisch",
+    "w": 66
+   },
+   {
+    "id": "sensor.server",
+    "name": "Serverschrank",
+    "w": 51.5
+   },
+   {
+    "id": "sensor.garten",
+    "name": "Garten-Relais",
+    "w": 5.4
+   },
+   {
+    "id": "sensor.wm",
+    "name": "Waschmaschine",
+    "w": 0
+   },
+   {
+    "id": "sensor.tr",
+    "name": "Trockner",
+    "w": 0
+   }
+  ],
+  "ev": {
+   "name": "Wallbox",
+   "w": 0,
+   "soc": 49,
+   "capacity_kwh": 77
+  },
+  "price": 0.284,
+  "feed_in": 0.08,
+  "cost_rate": 0.5506759999999999,
+  "stale": [
+   "sensor.grid"
+  ],
+  "updated": "2026-12-08T11:17:00+01:00"
+ },
+ "Akku speist ein": {
+  "loaded": true,
+  "snapshot": {
+   "grid_import": 0.0,
+   "grid_export": 300,
+   "pv_total": 0.0,
+   "pv_to_house": 0.0,
+   "pv_to_battery": 0.0,
+   "grid_to_battery": 0.0,
+   "battery_charge": 0.0,
+   "battery_discharge": 900,
+   "house": 600.0,
+   "ev": 0.0,
+   "consumers_measured": 417.0,
+   "rest": 183.0,
+   "mix": {
+    "sun": 0.0,
+    "battery": 1.0,
+    "grid": 0.0
+   },
+   "self_sufficiency": 1.0,
+   "estimated": false,
+   "plausibility_delta": null,
+   "warnings": [],
+   "pv_to_grid": 0.0,
+   "battery_to_grid": 300.0,
+   "battery_to_house": 600.0,
+   "grid_to_house": 0.0
+  },
+  "sources": {
+   "pv": [
+    {
+     "id": "sensor.pv_dach",
+     "name": "PV Dach",
+     "w": 0
+    },
+    {
+     "id": "sensor.balkon",
+     "name": "Balkonkraftwerk",
+     "w": 0
+    }
+   ],
+   "battery": {
+    "name": "Solarbank",
+    "soc": 80
+   }
+  },
+  "consumers": [
+   {
+    "id": "sensor.wp",
+    "name": "Wärmepumpe",
+    "w": 300
+   },
+   {
+    "id": "sensor.fbh_bad",
+    "name": "FBH Bad",
+    "w": 0
+   },
+   {
+    "id": "sensor.ww",
+    "name": "Warmwasser",
+    "w": 0
+   },
+   {
+    "id": "sensor.fbh_dusche",
+    "name": "FBH Duschbad",
+    "w": 0
+   },
+   {
+    "id": "sensor.desk",
+    "name": "Schreibtisch",
+    "w": 66
+   },
+   {
+    "id": "sensor.server",
+    "name": "Serverschrank",
+    "w": 51
+   },
+   {
+    "id": "sensor.garten",
+    "name": "Garten-Relais",
+    "w": 0
+   },
+   {
+    "id": "sensor.wm",
+    "name": "Waschmaschine",
+    "w": 0
+   },
+   {
+    "id": "sensor.tr",
+    "name": "Trockner",
+    "w": 0
+   }
+  ],
+  "ev": {
+   "name": "Wallbox",
+   "w": 0,
+   "soc": 49,
+   "capacity_kwh": 77
+  },
+  "price": 0.284,
+  "feed_in": 0.08,
+  "cost_rate": -0.024,
+  "stale": [],
+  "updated": "2026-12-08T11:17:00+01:00"
+ },
+ "Ohne Verbraucher": {
+  "loaded": true,
+  "snapshot": {
+   "grid_import": 1200,
+   "grid_export": 0.0,
+   "pv_total": 300.0,
+   "pv_to_house": 300.0,
+   "pv_to_battery": 0.0,
+   "grid_to_battery": 0.0,
+   "battery_charge": 0.0,
+   "battery_discharge": 0.0,
+   "house": 1500.0,
+   "ev": 0.0,
+   "consumers_measured": 0,
+   "rest": 1500.0,
+   "mix": {
+    "sun": 0.2,
+    "battery": 0.0,
+    "grid": 0.8
+   },
+   "self_sufficiency": 0.2,
+   "estimated": false,
+   "plausibility_delta": null,
+   "warnings": [],
+   "pv_to_grid": 0.0,
+   "battery_to_grid": 0.0,
+   "battery_to_house": 0.0,
+   "grid_to_house": 1200.0
+  },
+  "sources": {
+   "pv": [
+    {
+     "id": "sensor.pv_dach",
+     "name": "PV Dach",
+     "w": 300
+    },
+    {
+     "id": "sensor.balkon",
+     "name": "Balkonkraftwerk",
+     "w": 0
+    }
+   ],
+   "battery": null
+  },
+  "consumers": [],
+  "ev": {
+   "name": "Wallbox",
+   "w": 0,
+   "soc": 49,
+   "capacity_kwh": 77
+  },
+  "price": 0.284,
+  "feed_in": 0.08,
+  "cost_rate": 0.34079999999999994,
+  "stale": [],
+  "updated": "2026-12-08T11:17:00+01:00"
+ },
+ "Neustart": {
+  "loaded": false
+ }
+}
