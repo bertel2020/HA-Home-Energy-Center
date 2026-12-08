@@ -67,6 +67,8 @@ Stand 8. Dezember 2026. Grundlage: das Klick-Mockup (`mockup/index.html`), das I
 4. Tabellenansicht und Schalter für die Züge, Tastaturauswahl der Stationen.
 5. Prüfung in echter HA: Seitenleiste, schmal und breit, hell und dunkel, Companion-App. Offen.
 
+Nachtrag 8. Dezember 2026: Der Liniennetzplan ist durch Kacheln mit Leitungen ersetzt (`frontend/tile-map.js`, Entwürfe in `mockup/energiefluss-varianten.html`). Die Tabelle ist den Versorgungsleisten („Wer versorgt wen“) gewichen, schmal werden 6 Verbraucher gezeigt.
+
 Stand 8. Dezember 2026: Schritte 1 bis 4 sind umgesetzt (`frontend/flow-map.js`, Panel neu) und auf der Testseite `dev/panel-harness.html` mit Beispieldaten aus dem echten Rechenmodell geprüft, bei 1280 und 375 px, hell und dunkel. Mehr als 8 Verbraucher (schmal: 5) werden zu „Weitere“ zusammengefasst; die Tabelle zeigt sie einzeln. Ohne Netzzähler sind die Netzlinien grau und ohne Züge.
 
 ### Phase 2: Verlauf und Prognose (umgesetzt, Prüfung in echter HA offen)

@@ -1,15 +1,15 @@
 # Energy Cockpit
 
-Live-Energiefluss deines Hauses als eigene Seite in der Home-Assistant-Seitenleiste. Netz, PV, Balkonkraftwerk, Akku, Wallbox und Verbraucher erscheinen als Liniennetzplan: Das Haus ist der Umsteigeknoten, jede Linie zeigt, woher der Strom kommt.
+Live-Energiefluss deines Hauses als eigene Seite in der Home-Assistant-Seitenleiste. Netz, PV, Balkonkraftwerk, Akku, Wallbox und Verbraucher erscheinen als Kacheln rund um das Haus, verbunden durch Leitungen, auf denen der Strom sichtbar fließt.
 
-> **Status:** Vorabversion (0.1.0), noch nicht in einer echten Installation erprobt. Liniennetzplan, Verlauf mit Prognose sowie Auto und Akku sind umgesetzt, siehe [docs/PLAN.md](docs/PLAN.md).
+> **Status:** Vorabversion (0.1.0), noch nicht in einer echten Installation erprobt. Energiefluss, Verlauf mit Prognose sowie Auto und Akku sind umgesetzt, siehe [docs/PLAN.md](docs/PLAN.md).
 
 ## Was die Integration macht
 
 - **Rollen statt Geräte:** Du ordnest deine vorhandenen Sensoren zu (Netzzähler, PV, Akku, Wallbox, Verbraucher). Die Integration spricht keine Hardware selbst an.
 - **Vorzeichen vereinheitlicht:** Ob dein Akku Laden positiv oder negativ zählt, stellst du einmal ein. Danach rechnet alles einheitlich.
 - **Bilanz und Herkunft:** Hausverbrauch, Anteil von Sonne, Akku und Netz, nicht erfasster Rest und Netzkosten pro Stunde.
-- **Liniennetzplan:** Jede Quelle und jeder Verbraucher ist eine Linie, aufgeteilt nach Herkunft. Stationen lassen sich auswählen, der Plan auch als Tabelle zeigen, die Züge anhalten.
+- **Energiefluss:** Quellen links, Verbraucher rechts, das Haus als runder Knoten mit Herkunftsring in der Mitte. Jede Kachel zeigt Leistung, Zustand und den heutigen Verlauf, Akku und Auto den Ladestand. „Wer versorgt wen“ klappt pro Verbraucher eine Leiste nach Herkunft auf. Kacheln lassen sich auswählen, die Bewegung lässt sich anhalten.
 - **Verlauf und Prognose:** Eine Zeitleiste von gestern bis morgen Abend. Vergangene Stunden kommen aus der Langzeitstatistik, die Prognose aus der Solarprognose deines Energie-Dashboards und deinem Verbrauch der letzten 7 Tage. Dazu eine Tagesbilanz mit Kosten.
 - **Auto und Akku:** Ladelinie und Fahrplan bis zum Ladeziel, ob sich Warten auf Sonne lohnt, Füllstand des Hausakkus bis zum Abend. Lademodus und Ladeziel (zum Beispiel von evcc) können Admins direkt im Panel ändern.
 - **Empfehlungen:** Wann große Geräte am besten laufen, ob das Auto auf Sonne warten sollte, wann der Akku leer ist, wie hoch die Grundlast nachts ist.

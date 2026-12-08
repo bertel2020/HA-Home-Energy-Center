@@ -1,13 +1,13 @@
 // Energy Cockpit sidebar panel.
 // Vanilla web component without a build step: HA passes `hass`, `narrow` and `panel`.
-// Live data arrives as a websocket push (energy_cockpit/subscribe); the transit map
-// itself lives in flow-map.js and is loaded with the same cache-busting query as this file.
+// Live data arrives as a websocket push (energy_cockpit/subscribe); the energy flow tiles
+// live in tile-map.js and are loaded with the same cache-busting query as this file.
 
-const { FlowMap } = await import(new URL(`./flow-map.js${new URL(import.meta.url).search}`, import.meta.url));
+const { TileMap, STYLE: TILE_STYLE } = await import(new URL(`./tile-map.js${new URL(import.meta.url).search}`, import.meta.url));
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const PAUSE_KEY = "energy-cockpit-trains-paused";
-const CAP = { vertical: 5, horizontal: 8 };
+const CAP = { vertical: 6, horizontal: 8 };
 const HISTORY_REFRESH_MS = 5 * 60 * 1000;
 const PLAY = "M7 4.5v15l13-7.5z", PAUSE = "M6.5 5h4v14h-4zM13.5 5h4v14h-4z";
 
@@ -209,15 +209,8 @@ class EnergyCockpitPanel extends HTMLElement {
         a{color:var(--accent)}
         .card{--bg:var(--surface);background:var(--bg);border:1px solid var(--rule);border-radius:12px;box-shadow:var(--shadow),var(--lift);padding:16px 18px;margin:20px 0 0;min-width:0}
         .card>h3:first-child{margin-top:0}
-        #map{width:100%;margin:8px 0 0;overflow:hidden}
-        #map svg{display:block;font-family:inherit;fill:var(--ink)}
-        #map .v{font-family:var(--mono);font-weight:600}
-        .ln{transition:opacity .25s}
-        .st{cursor:pointer;outline:none}
-        .st:focus-visible .ring{stroke:var(--accent);stroke-width:3}
-        .pulse{animation:pl 1.6s ease-out infinite;transform-box:fill-box;transform-origin:center}
-        @keyframes pl{from{opacity:.9;transform:scale(.7)}to{opacity:0;transform:scale(1.5)}}
-        @media(prefers-reduced-motion:reduce){.pulse{animation:none;opacity:0}.ln{transition:none}}
+        #map{width:100%;margin:8px 0 0}
+        ${TILE_STYLE}
         .legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 0;padding:0;list-style:none;font-size:14px;color:var(--mute)}
         .legend li{display:flex;align-items:center;gap:8px}.legend i{width:22px;height:6px;border-radius:3px;background:var(--c)}
         .tools{display:flex;flex-wrap:wrap;gap:8px 20px;margin:10px 0 0}
@@ -229,7 +222,25 @@ class EnergyCockpitPanel extends HTMLElement {
         thead th{color:var(--faint);font-size:13px;font-weight:600;border-bottom:1.5px solid var(--rule-strong);white-space:nowrap}
         tbody tr:last-child>*{border-bottom:0}tbody tr:hover>*{background:var(--surface-alt)}tbody th{font-weight:600}
         tbody small{display:block;color:var(--mute);font-weight:400;font-size:13px}
-        #map.fc .ln{stroke-opacity:.5}#map.fc .trn{opacity:.5}
+        #map.fc .ln{opacity:.5}#map.fc .tile{border-style:dashed}
+        .who{margin:14px 0 0;border-top:1px solid var(--rule)}
+        .who summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:12px 0 6px;font-weight:600;color:var(--ink)}
+        .who summary::-webkit-details-marker{display:none}
+        .who summary::before{content:"";align-self:center;width:7px;height:7px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(-45deg);transition:transform .2s;margin:0 4px 0 2px}
+        .who[open] summary::before{transform:rotate(45deg)}
+        .who summary em{font-style:normal;font-weight:400;font-size:14px;color:var(--faint)}
+        .bars{display:flex;flex-direction:column;gap:14px;padding:8px 0 4px;max-width:880px}
+        .bars h4{font-size:13px;font-weight:600;color:var(--faint);margin:6px 0 -4px}
+        .lrow .lh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:15px}
+        .lrow .lh span{display:flex;align-items:center;gap:8px;min-width:0}
+        .lrow .lh i{flex:none;width:10px;height:10px;border-radius:3px;background:var(--c)}
+        .lrow .lh b{font-family:var(--mono);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+        .lbar{height:10px;margin-top:6px;border-radius:5px;background:var(--surface-alt);overflow:hidden}
+        .lbar div{display:flex;gap:2px;height:100%;transition:width .5s}
+        .lbar i{height:100%;border-radius:2px;transition:flex-grow .5s}
+        .lrow p{margin:4px 0 0;font-size:13px;color:var(--faint)}
+        .bars .rest{margin:-4px 0 0;font-size:13px;color:var(--faint)}
+        @media(prefers-reduced-motion:reduce){.lbar div,.lbar i,.who summary::before{transition:none}}
         .tl{margin:14px 0 0;max-width:100%}
         .tlrow{display:flex;align-items:center;gap:10px}
         .play{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--rule);background:var(--surface-alt);color:var(--ink);display:grid;place-items:center;cursor:pointer}
@@ -242,7 +253,7 @@ class EnergyCockpitPanel extends HTMLElement {
         .tlo output{color:var(--ink);font-family:var(--mono);font-weight:600;font-variant-numeric:tabular-nums}
         .note{font-size:13px;color:var(--mute);max-width:72ch;margin:6px 0 0}
         h3{font-size:17px;font-weight:700;margin:32px 0 4px}
-        #daytab,#tab,.scroll{overflow-x:auto}
+        #daytab,.scroll{overflow-x:auto}
         .nudge{display:flex;gap:10px;align-items:flex-start;margin:0 0 10px;font-size:15px;color:var(--mute);max-width:70ch}
         .nudge svg,.tip svg{flex:none;margin-top:3px}.nudge strong,.tip strong{color:var(--ink);font-weight:600}
         .tiplist{display:grid;gap:12px;max-width:72ch}
@@ -305,11 +316,10 @@ class EnergyCockpitPanel extends HTMLElement {
             <li><i style="--c:var(--pv)"></i>Sonne</li><li><i style="--c:var(--bat)"></i>Akku entlädt</li><li><i style="--c:var(--bat-in)"></i>Akku lädt</li>
             <li><i style="--c:var(--grid)"></i>Netzbezug</li><li><i style="--c:var(--ret)"></i>Einspeisung</li><li><i style="--c:var(--ev)"></i>Auto</li>
           </ul>
+          <details class="who" id="whobox"><summary>Wer versorgt wen <em id="whosum"></em></summary><div id="who"></div></details>
           <div class="tools">
-            <button class="lnk" type="button" id="tabbtn" aria-expanded="false" aria-controls="tab">Als Tabelle zeigen</button>
-            <button class="lnk" type="button" id="motbtn" aria-pressed="false">Züge anhalten</button>
+            <button class="lnk" type="button" id="motbtn" aria-pressed="false">Bewegung anhalten</button>
           </div>
-          <div id="tab" hidden></div>
           </div>
           <section class="card" id="tips" hidden><h3>Empfehlungen</h3><div class="tiplist" id="tiplist"></div></section>
           <section class="card" id="car" hidden><h3 id="carhead"></h3><p class="lede" id="carlede"></p><div id="carline"></div><div class="cols"><div id="carroute"></div><div id="carctl"></div></div></section>
@@ -326,13 +336,7 @@ class EnergyCockpitPanel extends HTMLElement {
     this._menu = menu;
 
     const $ = (id) => this.shadowRoot.getElementById(id);
-    $("tabbtn").addEventListener("click", () => {
-      const open = $("tab").hidden;
-      $("tab").hidden = !open;
-      $("tabbtn").setAttribute("aria-expanded", open);
-      $("tabbtn").textContent = open ? "Tabelle ausblenden" : "Als Tabelle zeigen";
-      if (open) this._renderTable();
-    });
+    $("whobox").addEventListener("toggle", () => { if ($("whobox").open) this._renderWho(); });
     // The year balance is the heaviest query: load it only when its section comes into view.
     new IntersectionObserver((es) => {
       this._balWanted = es[0].isIntersecting;
@@ -345,7 +349,7 @@ class EnergyCockpitPanel extends HTMLElement {
     $("play").addEventListener("click", () => (this._playTimer ? this._stopPlay() : this._startPlay()));
     const mot = $("motbtn");
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) mot.hidden = true;
-    const syncMot = () => { mot.setAttribute("aria-pressed", this._paused); mot.textContent = this._paused ? "Züge fahren lassen" : "Züge anhalten"; };
+    const syncMot = () => { mot.setAttribute("aria-pressed", this._paused); mot.textContent = this._paused ? "Bewegung fortsetzen" : "Bewegung anhalten"; };
     syncMot();
     mot.addEventListener("click", () => {
       this._paused = !this._paused;
@@ -357,6 +361,23 @@ class EnergyCockpitPanel extends HTMLElement {
 
   // ---------- model for the map and the table ----------
 
+  // Today's hours of one value for the tile sparklines; the current hour comes from the live data.
+  _series(get, range = {}) {
+    const h = this._hist, d = this._data;
+    if (!h || !d?.snapshot) return null;
+    const today = this._days().today, idx = [];
+    h.hours.forEach((e, i) => { if (e.day === today) idx.push(i); });
+    if (idx.length < 2) return null;
+    const live = {
+      snapshot: d.snapshot, pv: d.sources.pv.map((p) => p.w), consumers: d.consumers.map((c) => c.w),
+      ev: d.ev?.w ?? null, battery_soc: d.sources.battery?.soc ?? null,
+    };
+    const v = idx.map((i) => { const e = i === h.now_index ? live : h.hours[i]; return e.snapshot || i === h.now_index ? get(e) ?? null : null; });
+    const fc = idx.findIndex((i) => h.hours[i].kind === "forecast");
+    const sel = idx.indexOf(this._idx ?? h.now_index);
+    return { v, fc: fc < 0 ? null : fc, sel: sel < 0 ? null : sel, ...range };
+  }
+
   _stations(vertical) {
     const d = this._shown, s = d.snapshot, fmt = (w) => this._fmt(w);
     const mix = s.mix || { sun: 0, battery: 0, grid: 0 };
@@ -367,9 +388,10 @@ class EnergyCockpitPanel extends HTMLElement {
     const sources = [];
 
     d.sources.pv.forEach((p, i) => {
-      const w = p.w ?? 0;
-      sources.push({ k: pvKeys[i], label: p.name, sub: "Sonne", value: w, na: p.w == null, c: "pv", icon: "sun", dir: "in",
-        lanes: [{ c: "pv", w, share: 1, title: `${p.name} → Haus: ${fmt(w)}`, tags: [] }] });
+      const w = p.w ?? 0, series = this._series((e) => e.pv?.[i]);
+      const peak = series ? Math.max(0, ...series.v.slice(0, series.fc ?? undefined).filter((x) => x != null)) : 0;
+      sources.push({ k: pvKeys[i], label: p.name, sub: peak > 0 ? `Spitze heute ${fmt(peak)}` : "Sonne", pill: w > 0 ? "liefert" : "ruht", value: w, na: p.w == null, c: "pv", icon: "sun", dir: "in",
+        series, lanes: [{ c: "pv", w, share: 1, title: `${p.name} → Haus: ${fmt(w)}`, tags: [] }] });
     });
 
     const bat = d.sources.battery;
@@ -381,14 +403,18 @@ class EnergyCockpitPanel extends HTMLElement {
         ? [{ c: "pv", w: s.pv_to_battery, share: share(s.pv_to_battery, v), title: `Sonne → Akku: ${fmt(s.pv_to_battery)}`, tags: pvKeys },
            { c: "grid", w: s.grid_to_battery, share: share(s.grid_to_battery, v), title: `Netz → Akku: ${fmt(s.grid_to_battery)}`, tags: ["grid"] }]
         : [{ c: "bat", w: s.battery_discharge, share: 1, title: `Akku → Haus: ${fmt(s.battery_discharge)}`, tags: [] }];
-      sources.push({ k: "bat", label: `Akku${soc}`, sub: charging ? "lädt" : v > 0 ? "entlädt" : "Ruhe", value: v, c: charging ? "bat-in" : "bat", icon: "bat", dir: charging ? "out" : "in", lanes });
+      const kwh = (x) => x.toLocaleString(this._lang, { maximumFractionDigits: 1 });
+      const sub = bat.soc != null && bat.capacity_kwh ? `${kwh(bat.soc / 100 * bat.capacity_kwh)} von ${kwh(bat.capacity_kwh)} kWh` : soc.trim();
+      sources.push({ k: "bat", label: "Akku", sub, pill: charging ? "lädt" : v > 0 ? "entlädt" : "Ruhe", soc: bat.soc, value: v, c: charging ? "bat-in" : "bat", icon: "bat", dir: charging ? "out" : "in", lanes });
     }
 
     const exp = s.grid_export > 0;
-    const price = (eur) => (eur == null ? "" : `, ${(eur * 100).toLocaleString(this._lang, { maximumFractionDigits: 1 })} ct/kWh`);
+    const price = (eur) => (eur == null ? "" : `${(eur * 100).toLocaleString(this._lang, { maximumFractionDigits: 1 })} ct/kWh`);
     sources.push({
       k: "grid", label: "Netz", na: gridNa, icon: "grid",
-      sub: gridNa ? "Zähler offline" : exp ? `Einspeisung${price(d.feed_in)}` : s.grid_import > 0 ? `Bezug${price(d.price)}` : "kein Austausch",
+      pill: gridNa ? "offline" : exp ? "Einspeisung" : s.grid_import > 0 ? "Bezug" : "kein Austausch",
+      sub: gridNa ? "Zähler offline" : exp ? (d.feed_in != null ? `Vergütung ${price(d.feed_in)}` : "") : d.price != null ? `Preis ${price(d.price)}` : "",
+      series: this._series((e) => (e.snapshot ? (e.snapshot.grid_import ?? 0) - (e.snapshot.grid_export ?? 0) : null)),
       value: exp ? s.grid_export : s.grid_import ?? 0, c: exp ? "ret" : "grid", dir: exp ? "out" : "in",
       lanes: exp
         ? [{ c: "pv", w: s.pv_to_grid, share: share(s.pv_to_grid, s.grid_export), title: `Sonne → Netz: ${fmt(s.pv_to_grid)}`, tags: pvKeys },
@@ -402,7 +428,9 @@ class EnergyCockpitPanel extends HTMLElement {
       { c: "bat", s: mix.battery, tags: ["bat"], n: "Akku" },
       { c: "grid", s: mix.grid, tags: ["grid"], n: "Netz", na: gridNa },
     ].filter((l) => l.s > 0.01).map((l) => ({ c: l.c, w: w * l.s, share: l.s, na: l.na || na, tags: l.tags, title: `${l.n} → ${name}: ${l.na ? "geschätzt" : fmt(w * l.s)}` }));
-    let consumers = d.consumers.map((c, i) => ({ k: `c${i}`, label: c.name, value: c.w ?? 0, na: c.w == null, icon: "plug", c: "ink", lanes: origin(c.name, c.w ?? 0, c.w == null) }));
+    const ofHouse = (w) => (s.house > 0 && w > 0 ? `${Math.round(Math.min(1, w / s.house) * 100)} % des Hauses` : "");
+    let consumers = d.consumers.map((c, i) => ({ k: `c${i}`, i, label: c.name, sub: ofHouse(c.w), value: c.w ?? 0, na: c.w == null, icon: "plug", c: "ink",
+      series: this._series((e) => e.consumers?.[i]), lanes: origin(c.name, c.w ?? 0, c.w == null) }));
 
     // Narrow screens and long lists: the smallest consumers move into one "Weitere" station.
     const fixed = (d.ev ? 1 : 0) + (s.rest != null ? 1 : 0);
@@ -411,24 +439,30 @@ class EnergyCockpitPanel extends HTMLElement {
       const keep = new Set([...consumers].sort((a, b) => b.value - a.value).slice(0, Math.max(0, cap - 1)).map((c) => c.k));
       const kept = consumers.filter((c) => keep.has(c.k)), rest = consumers.filter((c) => !keep.has(c.k));
       const w = rest.reduce((a, c) => a + c.value, 0);
-      kept.push({ k: "more", label: `Weitere (${rest.length})`, short: "Weitere", sub: rest.map((c) => c.label).join(", "), value: w, icon: "dots", c: "ink", lanes: origin("Weitere", w, false), members: rest });
+      const ids = rest.map((c) => c.i);
+      kept.push({ k: "more", label: `Weitere (${rest.length})`, short: "Weitere", sub: rest.map((c) => c.label).join(", "), value: w, icon: "dots", c: "ink", lanes: origin("Weitere", w, false), members: rest,
+        series: this._series((e) => (e.consumers ? ids.reduce((a, j) => a + (e.consumers[j] ?? 0), 0) : null)) });
       consumers = kept;
     }
     if (d.ev) {
-      const w = d.ev.w ?? 0, soc = d.ev.soc != null ? `Auto ${Math.round(d.ev.soc)} %` : "Auto";
-      consumers.push({ k: "ev", label: d.ev.name, short: "Wallbox", sub: w > 0 ? `${soc}, lädt` : soc, value: w, na: d.ev.w == null, icon: "car", c: "ev", pulse: true, lanes: origin(d.ev.name, w, d.ev.w == null) });
+      const w = d.ev.w ?? 0, soc = d.ev.soc != null ? `${Math.round(d.ev.soc)} %` : "";
+      const sub = d.ev.connected === false ? "nicht angesteckt" : [soc, w > 0 ? "lädt" : ""].filter(Boolean).join(", ");
+      consumers.push({ k: "ev", label: d.ev.name, short: "Wallbox", sub, value: w, na: d.ev.w == null, icon: "car", c: "ev", pulse: true,
+        series: this._series((e) => e.ev), lanes: origin(d.ev.name, w, d.ev.w == null) });
     }
-    if (s.rest != null) consumers.push({ k: "rest", label: "Nicht erfasst", short: "Rest", sub: "ohne eigenen Zähler", value: s.rest, icon: "dots", c: "ink", lanes: origin("Nicht erfasst", s.rest, false) });
+    if (s.rest != null) consumers.push({ k: "rest", label: "Nicht erfasst", short: "Rest", sub: "ohne eigenen Zähler", value: s.rest, icon: "dots", c: "ink",
+      series: this._series((e) => e.snapshot?.rest), lanes: origin("Nicht erfasst", s.rest, false) });
     // Selecting a consumer also lights up every line that feeds the house.
     const consumerKeys = consumers.map((c) => c.k);
     for (const st of sources) if (st.dir === "in") for (const l of st.lanes) l.tags.push(...consumerKeys);
 
-    const big = mix.battery > mix.sun ? [mix.battery, "Akku"] : mix.sun > 0 ? [mix.sun, "Sonne"] : [mix.grid, "Netz"];
+    const own = Math.round((mix.sun + mix.battery) * 100);
     const hub = {
       label: s.estimated ? "Haus, geschätzt" : "Haus",
       valueText: s.house == null ? "–" : this._fmt(s.house),
       mix: [{ c: "pv", s: mix.sun }, { c: "bat", s: mix.battery }, { c: gridNa ? "idle" : "grid", s: mix.grid }],
-      caption: s.mix == null ? "Herkunft unbekannt" : s.estimated ? "Herkunft geschätzt" : `${Math.round(big[0] * 100)} % ${big[1]}`,
+      caption: s.mix == null ? "Herkunft unbekannt" : s.estimated ? "Herkunft geschätzt" : `${own} % eigener Strom`,
+      captionHtml: s.mix == null || s.estimated ? null : `<strong${own < 50 ? ' style="color:var(--mute)"' : ""}>${own} %</strong> eigener Strom`,
     };
     return { sources, consumers, hub };
   }
@@ -490,14 +524,14 @@ class EnergyCockpitPanel extends HTMLElement {
       $("kpis").innerHTML = this._costLine(v, gridNa && !e, kind);
       $("lede").textContent = this._lede(v, vs, kind);
       if (!this._map) {
-        this._map = new FlowMap($("map"), {
+        this._map = new TileMap($("map"), {
           build: (vertical) => (this._model = this._stations(vertical)),
           fmt: (w) => this._fmt(w),
         });
         this._map.setPaused(this._paused);
       }
       this._map.draw();
-      if (!$("tab").hidden) this._renderTable();
+      this._renderWho();
     }
     this._renderTimeline();
     this._renderTips(!e);
@@ -870,19 +904,31 @@ class EnergyCockpitPanel extends HTMLElement {
       + `</tbody></table></div><p class="note">Aus Stundenmitteln der Langzeitstatistik. Ersparnis: was derselbe Verbrauch komplett aus dem Netz gekostet hätte, abzüglich Netzbezug und plus Einspeisevergütung. Ladekosten fürs Auto zählen nur den Anteil aus dem Netz.${b.dynamic_configured ? " Dynamischer Tarif: derselbe Netzbezug zum Börsenpreis plus deinem Aufschlag, verglichen mit deinem festen Preis." : ""}</p>`;
   }
 
-  _renderTable() {
-    const m = this._model;
-    if (!m) return;
-    const s = this._shown.snapshot, mix = s.mix || { sun: 0, battery: 0, grid: 0 };
-    const pc = (v) => `${Math.round(v * 100)} %`;
-    const val = (st) => (st.na ? "nicht verfügbar" : this._fmt(st.value));
-    const row = (st, withMix) => `<tr><th scope="row">${esc(st.label)}${st.sub ? `<small>${esc(st.sub)}</small>` : ""}</th><td>${esc(val(st))}</td>`
-      + (withMix && st.value > 0 ? `<td>${pc(mix.sun)}</td><td>${pc(mix.battery)}</td><td>${pc(mix.grid)}</td>` : "<td>–</td><td>–</td><td>–</td>") + "</tr>";
-    const consumers = m.consumers.flatMap((c) => c.members || [c]);
-    this.shadowRoot.getElementById("tab").innerHTML = `<table><caption class="sr">Quellen und Verbraucher mit Herkunft des Stroms</caption>
-      <thead><tr><th scope="col">Linie</th><th scope="col">Leistung</th><th scope="col">Sonne</th><th scope="col">Akku</th><th scope="col">Netz</th></tr></thead><tbody>`
-      + m.sources.map((st) => row(st, false)).join("") + consumers.map((st) => row(st, true)).join("")
-      + `<tr><th scope="row">Haus gesamt</th><td><b>${esc(m.hub.valueText)}</b></td><td>${pc(mix.sun)}</td><td>${pc(mix.battery)}</td><td>${pc(mix.grid)}</td></tr></tbody></table>`;
+  // "Wer versorgt wen": one bar per consumer split by origin, then where each source goes.
+  _renderWho() {
+    const $ = (id) => this.shadowRoot.getElementById(id);
+    const m = this._model, s = this._shown?.snapshot;
+    if (!m || !s) return;
+    const fmt = (w) => this._fmt(w);
+    const NAME = { pv: "Sonne", bat: "Akku", grid: "Netz", house: "Haus", "bat-in": "Akku", ret: "Netz", idle: "Netz, geschätzt" };
+    const consumers = m.consumers.flatMap((c) => c.members || [c]).filter((c) => c.value > 0 && !c.na);
+    const sources = [
+      ["Sonne", "pv", [["house", s.pv_to_house], ["bat-in", s.pv_to_battery], ["ret", s.pv_to_grid]]],
+      ["Akku", "bat", [["house", s.battery_to_house], ["ret", s.battery_to_grid]]],
+      ["Netz", "grid", [["house", s.grid_to_house], ["bat-in", s.grid_to_battery]]],
+    ].map(([n, c, parts]) => ({ n, c, parts: parts.filter((p) => p[1] > 0) })).map((x) => ({ ...x, w: x.parts.reduce((a, p) => a + p[1], 0) })).filter((x) => x.w > 0);
+    const rows = [...consumers.map((c) => c.value), ...sources.map((x) => x.w)];
+    const max = Math.max(1, ...rows);
+    const row = (name, c, w, parts) => `<div class="lrow"><div class="lh"><span><i style="--c:var(--${c})"></i>${esc(name)}</span><b>${esc(fmt(w))}</b></div>`
+      + `<div class="lbar"><div style="width:${(w / max * 100).toFixed(1)}%">${parts.map(([pc, pw]) => `<i style="flex-grow:${pw};background:var(--${pc === "house" ? "mute" : pc})"></i>`).join("")}</div></div>`
+      + `<p>${parts.map(([pc, pw]) => `${NAME[pc] || pc} ${esc(fmt(pw))}`).join(", ")}</p></div>`;
+    const idle = m.consumers.flatMap((c) => c.members || [c]).filter((c) => !(c.value > 0) || c.na).map((c) => c.label);
+    $("whosum").textContent = consumers.length ? `${consumers.length} ${consumers.length === 1 ? "Verbraucher" : "Verbraucher"} aktiv` : "";
+    if (!$("whobox").open) return;
+    $("who").innerHTML = `<div class="bars"><h4>Verbraucher nach Herkunft des Stroms</h4>`
+      + (consumers.length ? consumers.map((c) => row(c.label, c.c === "ink" ? "mute" : c.c, c.value, c.lanes.filter((l) => l.w > 0).map((l) => [l.na ? "idle" : l.c, l.w]))).join("") : '<p class="rest">Gerade zieht kein erfasster Verbraucher Strom.</p>')
+      + (idle.length ? `<p class="rest">Ohne Leistung: ${esc(idle.join(", "))}</p>` : "")
+      + `<h4>Wohin die Quellen liefern</h4>` + sources.map((x) => row(x.n, x.c, x.w, x.parts)).join("") + "</div>";
   }
 }
 
