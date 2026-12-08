@@ -119,7 +119,7 @@ ${TILE_STYLE}
 .stat{padding:10px 12px;border-radius:12px;background:var(--surface-alt);min-width:0}
 .stat small{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--faint)}
 .stat small i{width:8px;height:8px;border-radius:2px;background:var(--c)}
-.stat b{display:block;margin-top:2px;font-family:var(--mono);font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat b{display:block;margin-top:2px;font-family:var(--mono);font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .stat em{display:block;font-style:normal;font-size:12px;color:var(--mute);margin-top:1px}
 .stat.hl{background:var(--accent-soft)}.stat.hl b{color:var(--accent)}
 .line{position:relative;height:14px;margin:52px 11px 46px}
@@ -178,6 +178,28 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .members li:last-child{border:0}.members b{font-family:var(--mono);font-weight:600;white-space:nowrap}
 @keyframes slide{from{opacity:0;transform:translateX(16px)}}
 @keyframes fade{from{opacity:0}}
+.today{display:flex;align-items:center;gap:16px 22px;width:100%;margin:0 0 16px;padding:12px 16px;border:1px solid var(--rule);border-radius:16px;background:var(--surface);box-shadow:var(--shadow);color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:border-color .2s}
+.today:hover{border-color:var(--rule-strong)}.today:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ring{flex:none;position:relative;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--pv) 0 var(--a),var(--bat) var(--a) var(--b),var(--grid) var(--b) 100%)}
+.ring::before{content:"";position:absolute;inset:6px;border-radius:50%;background:var(--surface)}
+.ring b{position:relative;font-family:var(--mono);font-size:13px;font-weight:600}
+.today .tt{display:flex;flex-direction:column;min-width:0;flex:0 0 auto}
+.today .tt b{font-size:16px}.today .tt small{font-size:12px;color:var(--faint)}
+.today .tis{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 16px;min-width:0}
+.today .ti{display:flex;flex-direction:column;min-width:0}
+.today .ti small{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--faint);white-space:nowrap}
+.today .ti small i{width:8px;height:8px;border-radius:2px;background:var(--c)}
+.today .ti b{font-family:var(--mono);font-weight:600;font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.today .ti em{font-style:normal;font-size:12px;color:var(--mute)}
+.today .chev{flex:none;color:var(--faint);transform:rotate(-90deg);display:grid}
+.chart{margin:6px 0 4px}
+.chart svg{display:block;width:100%;height:150px}
+.chart .hit{fill:transparent}
+.chart g.fc rect:not(.hit){opacity:.38}
+.chart g:hover rect:not(.hit){filter:brightness(1.12)}
+.chart .axis{display:flex;justify-content:space-between;font-size:11px;color:var(--faint);margin-top:4px}
+.chart .mixl{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:12px;color:var(--mute)}
+.chart .mixl span{display:flex;align-items:center;gap:6px}.chart .mixl i{width:8px;height:8px;border-radius:2px;background:var(--c)}
 ${SETTINGS_STYLE}
 @media(min-width:1001px){.scrim{display:none}}
 :host(:fullscreen){overflow:auto;background:var(--page)}
@@ -196,6 +218,10 @@ ${SETTINGS_STYLE}
   .card{padding:14px 12px;border-radius:12px}.flow{padding:10px 10px 12px}
   .kpi{flex:1 1 28%;min-width:0;padding:7px 10px}.kpi b{font-size:16px}
   .tlo{margin-left:0}
+  .today{flex-wrap:wrap;padding:12px}
+  .today .tis{flex-basis:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;order:3}
+  .today .tt{flex:1}
+  .chart svg{height:120px}
 }
 @media(prefers-reduced-motion:reduce){.lbar div,.lbar i,.band .rib,.tipbar summary .chev,details.more summary svg{transition:none}.band .dt{animation:none;opacity:0}.sheet,.scrim{animation:none}}
 `;
@@ -492,6 +518,7 @@ class EnergyCockpitPanel extends HTMLElement {
         <section id="ov" hidden>
           <div id="banner"></div>
           <div class="hero"><div><h2 id="head"></h2><ul class="kpis" id="kpis"></ul></div><details class="tipbar" id="tipbar" hidden></details></div>
+          <div id="today"></div>
           <div class="card flow">
             <div class="chead">
               <h3>${t("flow.title")}</h3>
@@ -561,6 +588,7 @@ class EnergyCockpitPanel extends HTMLElement {
     $("tlnow").addEventListener("click", () => { this._stopPlay(); this._select(null); });
     $("play").addEventListener("click", () => (this._playTimer ? this._stopPlay() : this._startPlay()));
     this._wireCar($("car"));
+    $("balance").addEventListener("toggle", (e) => { if (e.target.id === "balmore") this._balMore = e.target.open; }, true);
     const mot = $("motbtn");
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) mot.hidden = true;
     const syncMot = () => {
@@ -816,6 +844,7 @@ class EnergyCockpitPanel extends HTMLElement {
     }
     this._renderTimeline();
     this._renderTipbar(!e);
+    this._renderToday();
   }
 
   _headline(s, kind = "live") {
@@ -860,8 +889,6 @@ class EnergyCockpitPanel extends HTMLElement {
       if (d.cost_rate < 0) chip(t("kpi.feedEarns"), `${this._money(-d.cost_rate)}/h`, "good");
       else chip(t("kpi.costNow"), `${this._money(d.cost_rate)}/h`);
     }
-    const today = this._hist?.totals?.today;
-    if (today && today.cost_eur != null) chip(t("kpi.gridToday"), this._money(today.cost_eur));
     if (d.surplus_w > 50) chip(t("kpi.surplus"), this._fmt(d.surplus_w), "good");
     return chips.join("");
   }
@@ -1275,12 +1302,18 @@ class EnergyCockpitPanel extends HTMLElement {
     } else if (!tot) {
       stats = `<p class="rest">${esc(t("day.none"))}</p>`;
     } else {
-      stats = this._stat(t("n.house"), this._kwh(tot.house_kwh))
-        + this._stat(t("n.gridIn"), this._kwh(tot.grid_import_kwh), this._money(tot.cost_eur))
-        + this._stat(t("n.feedIn"), this._kwh(tot.grid_export_kwh))
+      stats = this._stat(t("autarky"), pc(tot.self_sufficiency), "", "hl")
         + this._stat(t("n.sun"), this._kwh(tot.pv_kwh), this._dayK === "today" && f.today_pv_kwh != null ? t("day.fc", { x: this._kwh(f.today_pv_kwh) }) : "")
-        + this._stat(t("autarky"), pc(tot.self_sufficiency), "", "hl");
+        + this._stat(t("n.house"), this._kwh(tot.house_kwh))
+        + this._stat(t("n.gridIn"), this._kwh(tot.grid_import_kwh), this._money(tot.cost_eur))
+        + this._stat(t("n.feedIn"), this._kwh(tot.grid_export_kwh));
     }
+    // Hourly bars of the day by source; forecast hours lighter.
+    const items = this._dayItems(this._dayK);
+    const chart = this._bars(items.map((x) => x.v), {
+      axis: [0, 12, 23].map((hh) => t("hour", { h: hh })),
+      tip: (i) => t("hour", { h: items[i].hour }),
+    });
     const d = this._data;
     const names = new Map([...d.sources.pv, ...d.consumers].map((x) => [x.id, x.name]));
     const missing = (h.missing || []).map((id) => names.get(id) || id);
@@ -1288,7 +1321,68 @@ class EnergyCockpitPanel extends HTMLElement {
       + (missing.length ? `<br><br>${t("day.noteMissing", { list: esc(missing.join(", ")) })}` : "");
     this._put(box, `<div class="chead"><h3>${esc(t("day.title"))}</h3>${missing.length ? `<span class="badge" style="--c:var(--warnc)">${esc(t("day.missing", { n: missing.length }))}</span>` : ""}${info(note, t("day.about"))}<button type="button" class="ib" data-act="csv" aria-label="${esc(t("day.csv"))}" title="${esc(t("day.csv"))}">${uiIcon("download", 18)}</button>`
       + `<div class="seg" role="group" aria-label="${esc(t("day.label"))}">${K.map(([k, n]) => `<button type="button" data-act="day" data-k="${k}" aria-pressed="${k === this._dayK}">${n}</button>`).join("")}</div></div>`
-      + `<div class="stats">${stats}</div>`);
+      + chart + `<div class="stats">${stats}</div>`);
+  }
+
+  // Hours of one day as chart items (kWh per hour), with the live snapshot for the current hour.
+  _dayItems(key) {
+    const h = this._hist, live = this._data?.snapshot;
+    if (!h) return [];
+    return h.hours.map((e, i) => ({ e, s: e.snapshot || (i === h.now_index ? live : null) }))
+      .filter(({ e }) => this._dayKey(e.day) === key)
+      .map(({ e, s }) => ({
+        hour: e.hour,
+        v: s ? { sun: (s.pv_to_house || 0) / 1000, bat: (s.battery_to_house || 0) / 1000, grid: (s.grid_to_house || 0) / 1000, exp: (s.grid_export || 0) / 1000, fc: e.kind === "forecast" } : null,
+      }));
+  }
+
+  // Stacked bars (sun, battery, grid) above a base line, feed-in below it. Stretches to the card
+  // width; labels stay HTML so they are not distorted. `items` may hold null for gaps.
+  _bars(items, { axis = [], tip = () => "" } = {}) {
+    const n = items.length;
+    if (!n || !items.some((x) => x && x.sun + x.bat + x.grid + x.exp > 0)) return "";
+    const up = Math.max(0.001, ...items.map((x) => (x ? x.sun + x.bat + x.grid : 0)));
+    const dn = Math.max(0, ...items.map((x) => x?.exp || 0));
+    const H = 100, unit = (H - 2) / (up + dn), base = up * unit + 1, W = 10;
+    const kwh = (v) => this._kwh(v, v < 10 ? 1 : 0);
+    let g = "";
+    items.forEach((x, i) => {
+      if (!x) return;
+      const tot = x.sun + x.bat + x.grid;
+      const title = [tip(i), kwh(tot), tot > 0 ? t("chart.own", { p: Math.round((x.sun + x.bat) / tot * 100) }) : "", x.exp > 0.005 ? t("chart.exp", { x: kwh(x.exp) }) : ""].filter(Boolean).join(" · ");
+      let y = base, r = "";
+      for (const [c, v] of [["grid", x.grid], ["bat", x.bat], ["pv", x.sun]]) {
+        if (!(v > 0)) continue;
+        const hh = v * unit;
+        y -= hh;
+        r += `<rect x="${i * W + 1.5}" y="${y.toFixed(2)}" width="${W - 3}" height="${hh.toFixed(2)}" style="fill:var(--${c})"/>`;
+      }
+      if (x.exp > 0) r += `<rect x="${i * W + 1.5}" y="${base}" width="${W - 3}" height="${(x.exp * unit).toFixed(2)}" style="fill:var(--ret)"/>`;
+      g += `<g class="${x.fc ? "fc" : ""}"><title>${esc(title)}</title><rect class="hit" x="${i * W}" y="0" width="${W}" height="${H}"/>${r}</g>`;
+    });
+    const legend = [["pv", "n.sun"], ["bat", "n.bat"], ["grid", "n.grid"], ...(dn > 0 ? [["ret", "n.feedIn"]] : [])];
+    return `<div class="chart"><svg viewBox="0 0 ${n * W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(t("chart.aria"))}">`
+      + `${g}<line x1="0" x2="${n * W}" y1="${base}" y2="${base}" vector-effect="non-scaling-stroke" style="stroke:var(--rule-strong)"/></svg>`
+      + `<div class="axis">${axis.map((a) => `<span>${esc(a)}</span>`).join("")}</div>`
+      + `<div class="mixl">${legend.map(([c, k]) => `<span><i style="--c:var(--${c})"></i>${esc(t(k))}</span>`).join("")}</div></div>`;
+  }
+
+  // Today at a glance on the overview: energy so far, with the day's origin as a ring.
+  _renderToday() {
+    const box = this.shadowRoot.getElementById("today"), h = this._hist, tot = h?.totals?.today;
+    if (!tot || !(tot.house_kwh > 0)) { box.hidden = true; return; }
+    box.hidden = false;
+    const mix = this._dayItems("today").filter((x) => x.v && !x.v.fc).reduce((a, { v }) => ({ sun: a.sun + v.sun, bat: a.bat + v.bat, grid: a.grid + v.grid }), { sun: 0, bat: 0, grid: 0 });
+    const all = mix.sun + mix.bat + mix.grid || 1, a = mix.sun / all * 100, b = a + mix.bat / all * 100;
+    const own = tot.self_sufficiency == null ? "–" : `${Math.round(tot.self_sufficiency * 100)} %`;
+    const now = h.hours[h.now_index];
+    const item = (c, label, v, extra = "") => `<span class="ti"><small><i style="--c:var(--${c})"></i>${esc(label)}</small><b>${esc(v)}</b>${extra ? `<em>${esc(extra)}</em>` : ""}</span>`;
+    this._put(box, `<button type="button" class="today" data-act="goto" data-tab="bilanz" aria-label="${esc(t("today.aria", { own }))}">`
+      + `<span class="ring" style="--a:${a.toFixed(1)}%;--b:${b.toFixed(1)}%"><b>${esc(own)}</b></span>`
+      + `<span class="tt"><b>${esc(t("day.today"))}</b><small>${esc(now ? t("today.upTo", { x: t("hour", { h: now.hour }) }) : "")}</small><small>${esc(t("today.own"))}</small></span>`
+      + `<span class="tis">${item("pv", t("n.sun"), this._kwh(tot.pv_kwh))}${item("mute", t("n.house"), this._kwh(tot.house_kwh))}`
+      + `${item("grid", t("n.gridIn"), this._kwh(tot.grid_import_kwh), tot.cost_eur != null ? this._money(tot.cost_eur) : "")}${item("ret", t("n.feedIn"), this._kwh(tot.grid_export_kwh))}</span>`
+      + `<span class="chev">${uiIcon("chev", 18)}</span></button>`);
   }
 
   async _loadBalance() {
@@ -1325,18 +1419,45 @@ class EnergyCockpitPanel extends HTMLElement {
     const p = b[this._balK], label = cols.find(([k]) => k === this._balK)[1];
     const m = b.month;
     const head = m && m.savings_eur > 0 ? t("bal.head", { month: name(b.month_label), x: this._money(m.savings_eur) }) : t("bal.title");
+    // This month against last month, in percentage points of self-sufficiency.
+    const lm = b.last_month;
+    const pp = this._balK === "month" && lm?.self_sufficiency != null && p.self_sufficiency != null
+      ? Math.round((p.self_sufficiency - lm.self_sufficiency) * 100) : 0;
+    const vs = pp ? t("bal.vs", { d: `${pp > 0 ? "+" : "−"}${Math.abs(pp)}`, m: name(b.last_month_label) }) : "";
     const stats = this._stat(t("bal.savings"), this._money(p.savings_eur), "", "hl")
-      + this._stat(t("n.house"), kwh(p.house_kwh))
+      + this._stat(t("autarky"), pc(p.self_sufficiency), vs)
       + this._stat(t("bal.pv"), kwh(p.pv_kwh), t("bal.selfUsed", { p: pc(p.self_consumption) }))
-      + this._stat(t("autarky"), pc(p.self_sufficiency))
-      + this._stat(t("n.gridIn"), kwh(p.grid_import_kwh), this._money(p.import_cost_eur))
+      + this._stat(t("n.gridIn"), kwh(p.grid_import_kwh), this._money(p.import_cost_eur));
+    const more = this._stat(t("n.house"), kwh(p.house_kwh))
       + this._stat(t("n.feedIn"), kwh(p.grid_export_kwh), this._money(p.feed_in_eur))
       + (b.month?.ev_kwh || b.year?.ev_kwh ? this._stat(t("bal.ev"), kwh(p.ev_kwh), p.ev_ct_kwh != null ? `${p.ev_ct_kwh.toLocaleString(this._lang)} ct/kWh, ${this._money(p.ev_cost_eur)}` : "") : "")
       + (b.dynamic_configured && p.dynamic ? this._stat(t("bal.dyn"), this._money(Math.abs(p.dynamic.difference_eur)), t(p.dynamic.difference_eur <= 0 ? "bal.dynCheaper" : "bal.dynDearer")) : "");
+    // Days of the month (padded to its full length) or months of the year.
+    const series = p.series || [];
+    let items = series, axis = [], tip = (i) => items[i]?.k || "";
+    if (this._balK === "year") {
+      const byK = new Map(series.map((x) => [x.k, x]));
+      const keys = Array.from({ length: 12 }, (_, i) => `${b.year_label}-${String(i + 1).padStart(2, "0")}`);
+      items = keys.map((k) => byK.get(k) || null);
+      const mon = (k) => new Date(`${k}-01T12:00:00`).toLocaleDateString(this._lang, { month: "short" });
+      axis = [keys[0], keys[5], keys[11]].map(mon);
+      tip = (i) => new Date(`${keys[i]}-01T12:00:00`).toLocaleDateString(this._lang, { month: "long" });
+    } else {
+      const ml = this._balK === "month" ? b.month_label : b.last_month_label;
+      const [yy, mm] = ml.split("-").map(Number), days = new Date(yy, mm, 0).getDate();
+      const byK = new Map(series.map((x) => [x.k, x]));
+      const keys = Array.from({ length: days }, (_, i) => `${ml}-${String(i + 1).padStart(2, "0")}`);
+      items = keys.map((k) => byK.get(k) || null);
+      const day = (k) => new Date(`${k}T12:00:00`).toLocaleDateString(this._lang, { day: "numeric", month: "short" });
+      axis = [keys[0], keys[Math.floor(days / 2)], keys[days - 1]].map(day);
+      tip = (i) => day(keys[i]);
+    }
+    const chart = this._bars(items, { axis, tip });
     const note = t("bal.note") + (b.dynamic_configured ? t("bal.noteDyn") : "");
     this._put(box, `<div class="chead"><h3>${esc(head)}</h3>${info(note, t("bal.how"))}`
       + `<div class="seg" role="group" aria-label="${esc(t("bal.period"))}">${cols.map(([k, l]) => `<button type="button" data-act="bal" data-k="${k}" aria-pressed="${k === this._balK}">${esc(name(l))}</button>`).join("")}</div></div>`
-      + `<div class="stats" aria-label="${esc(name(label))}">${stats}</div>`);
+      + chart + `<div class="stats" aria-label="${esc(name(label))}">${stats}</div>`
+      + (more ? `<details class="more"${this._balMore ? " open" : ""} id="balmore"><summary>${esc(t("bal.more"))} ${uiIcon("chev", 16)}</summary><div class="stats">${more}</div></details>` : ""));
   }
 
   // ---------- "Wer versorgt wen" and the band ----------

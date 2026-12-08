@@ -18,7 +18,7 @@ const de = {
   hour: ({ h }) => `${h} Uhr`,
   hourRange: ({ day, h }) => `${day} ${h}–${h + 1} Uhr`,
   when: ({ day, h }) => `${day} ${h} Uhr`,
-  dur: ({ h, m }) => (h ? `${h} Std.${m ? ` ${m} Min.` : ""}` : `${m} Min.`),
+  dur: ({ h, m }) => (h ? `${h} h${m ? ` ${m} min` : ""}` : `${m} min`),
 
   // ---------- frame ----------
   "tab.overview": "Übersicht", "tab.car": "Auto & Akku", "tab.balance": "Bilanz",
@@ -72,7 +72,7 @@ const de = {
   "hl.import": ({ x }) => `Das Haus zieht ${x} aus dem Netz`,
   "hl.self": ({ x }) => `Das Haus versorgt sich selbst mit ${x}`,
   "kpi.houseFc": "Haus, erwartet", "kpi.houseAvg": "Haus, Mittel", "kpi.own": "Eigener Strom", "kpi.gridFc": "Netz, erwartet",
-  "kpi.gridIn": "Netzbezug", "kpi.feedEarns": "Einspeisung bringt", "kpi.costNow": "Kostet gerade", "kpi.gridToday": "Netz heute", "kpi.surplus": "Überschuss",
+  "kpi.gridIn": "Netzbezug", "kpi.feedEarns": "Einspeisung bringt", "kpi.costNow": "Kostet gerade", "kpi.surplus": "Überschuss",
 
   // ---------- timeline ----------
   "tl.play": "Verlauf abspielen", "tl.stop": "Verlauf anhalten", "tl.hour": "Stunde im Verlauf", "tl.about": "Über diese Stunde", "tl.back": "Zurück zu jetzt",
@@ -150,7 +150,7 @@ const de = {
   "day.noteMissing": ({ list }) => `<strong>Ohne Statistik:</strong> ${list}. Solche Sensoren brauchen eine state_class, damit Home Assistant Stundenwerte speichert.`,
   "bal.title": "Monat und Jahr", "bal.computing": "Wird berechnet …", "bal.period": "Zeitraum", "bal.how": "Wie die Bilanz rechnet",
   "bal.head": ({ month, x }) => `Im ${month} hat die Sonne bisher ${x} gespart`,
-  "bal.savings": "Ersparnis durch Sonne", "bal.pv": "Sonne erzeugt", "bal.selfUsed": ({ p }) => `${p} selbst genutzt`, "bal.ev": "Auto geladen",
+  "bal.savings": "Ersparnis", "bal.pv": "Sonne erzeugt", "bal.selfUsed": ({ p }) => `${p} selbst genutzt`, "bal.ev": "Auto geladen",
   "bal.dyn": "Dynamischer Tarif", "bal.dynCheaper": "wäre günstiger gewesen", "bal.dynDearer": "wäre teurer gewesen",
   "bal.note": "Aus Stundenmitteln der Langzeitstatistik. <strong>Ersparnis:</strong> was derselbe Verbrauch komplett aus dem Netz gekostet hätte, abzüglich Netzbezug und plus Einspeisevergütung. Ladekosten fürs Auto zählen nur den Anteil aus dem Netz.",
   "bal.noteDyn": " <strong>Dynamischer Tarif:</strong> derselbe Netzbezug zum Börsenpreis plus Aufschlag, verglichen mit dem festen Preis.",
@@ -209,6 +209,9 @@ const de = {
   "set.sug.title": "Im Energie-Dashboard gefunden", "set.sug.apply": "Übernehmen", "set.sug.hide": "Ausblenden",
   "set.sug.done": ({ n }) => `${n} ${n === 1 ? "Feld" : "Felder"} übernommen. Bitte prüfen und speichern.`,
   "set.err.duplicate": "Dieser Sensor ist schon in einer anderen Rolle eingetragen.",
+  "chart.own": ({ p }) => `${p} % eigener Strom`, "chart.exp": ({ x }) => `${x} eingespeist`, "chart.aria": "Energie nach Herkunft",
+  "today.aria": ({ own }) => `Heute ${own} eigener Strom, zur Bilanz`, "today.upTo": ({ x }) => `bis ${x}`, "today.own": "eigener Strom",
+  "bal.vs": ({ d, m }) => `${d} Pp. ggü. ${m}`, "bal.more": "Weitere Werte",
 };
 
 const en = {
@@ -266,7 +269,7 @@ const en = {
   "hl.import": ({ x }) => `The home draws ${x} from the grid`,
   "hl.self": ({ x }) => `The home powers itself with ${x}`,
   "kpi.houseFc": "Home, expected", "kpi.houseAvg": "Home, average", "kpi.own": "Own power", "kpi.gridFc": "Grid, expected",
-  "kpi.gridIn": "Grid import", "kpi.feedEarns": "Feed-in earns", "kpi.costNow": "Costs now", "kpi.gridToday": "Grid today", "kpi.surplus": "Surplus",
+  "kpi.gridIn": "Grid import", "kpi.feedEarns": "Feed-in earns", "kpi.costNow": "Costs now", "kpi.surplus": "Surplus",
 
   "tl.play": "Play history", "tl.stop": "Pause history", "tl.hour": "Hour in history", "tl.about": "About this hour", "tl.back": "Back to now",
   "tl.live": "Now, live", "tl.fc": ", forecast",
@@ -339,7 +342,7 @@ const en = {
   "day.noteMissing": ({ list }) => `<strong>No statistics:</strong> ${list}. Such sensors need a state_class so Home Assistant stores hourly values.`,
   "bal.title": "Month and year", "bal.computing": "Calculating …", "bal.period": "Period", "bal.how": "How the balance is calculated",
   "bal.head": ({ month, x }) => `Solar has saved ${x} so far in ${month}`,
-  "bal.savings": "Solar savings", "bal.pv": "Solar produced", "bal.selfUsed": ({ p }) => `${p} used yourself`, "bal.ev": "Car charged",
+  "bal.savings": "Savings", "bal.pv": "Solar produced", "bal.selfUsed": ({ p }) => `${p} used yourself`, "bal.ev": "Car charged",
   "bal.dyn": "Dynamic tariff", "bal.dynCheaper": "would have been cheaper", "bal.dynDearer": "would have been more expensive",
   "bal.note": "From hourly means of the long-term statistics. <strong>Savings:</strong> what the same consumption would have cost entirely from the grid, minus grid import, plus feed-in pay. Car charging costs count only the share from the grid.",
   "bal.noteDyn": " <strong>Dynamic tariff:</strong> the same grid import at spot price plus surcharge, compared with the fixed price.",
@@ -396,6 +399,9 @@ const en = {
   "set.sug.title": "Found in the Energy dashboard", "set.sug.apply": "Apply", "set.sug.hide": "Dismiss",
   "set.sug.done": ({ n }) => `${n} ${n === 1 ? "field" : "fields"} filled in. Please check and save.`,
   "set.err.duplicate": "This sensor is already assigned to another role.",
+  "chart.own": ({ p }) => `${p} % own power`, "chart.exp": ({ x }) => `${x} fed in`, "chart.aria": "Energy by source",
+  "today.aria": ({ own }) => `Today ${own} own power, open the balance`, "today.upTo": ({ x }) => `until ${x}`, "today.own": "own power",
+  "bal.vs": ({ d, m }) => `${d} pts vs. ${m}`, "bal.more": "More figures",
 };
 
 export const LANGS = { de, en };

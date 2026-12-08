@@ -44,6 +44,11 @@ def test_balance_savings_ev_cost_and_dynamic_tariff():
     assert d["dynamic_eur"] == round(12 * 0.10 + 34 * 0.40, 2)  # 6 night hours per day are cheap
     assert b["last_month"]["hours"] == 30 * 24
     assert b["year_label"] == "2026" and b["year"]["hours"] == 32 * 24 - 0
+    # Per day for the months, per month for the year: house load by source plus export.
+    assert [x["k"] for x in m["series"]] == ["2026-12-01", "2026-12-02"]
+    assert m["series"][0] == {"k": "2026-12-01", "sun": 1.0, "bat": 0.0, "grid": 23.0, "exp": 1.0}
+    assert len(b["last_month"]["series"]) == 30
+    assert [x["k"] for x in b["year"]["series"]] == ["2026-11", "2026-12"]
 
 
 def test_best_window_needs_consecutive_hours_on_one_day():

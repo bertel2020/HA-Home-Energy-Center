@@ -26,7 +26,10 @@ PriceAt = Callable[[datetime], float | None]
 
 
 def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end: datetime,
-            price_at: PriceAt, feed_in: float, dyn_at: PriceAt | None) -> dict[str, Any] | None:
+            price_at: PriceAt, feed_in: float, dyn_at: PriceAt | None,
+            bucket: Callable[[datetime], str] | None = None) -> dict[str, Any] | None:
+    """Totals of one period; with `bucket`, also the house load by source per day or month (kWh)."""
+    buckets: dict[str, dict[str, float]] = {}
     acc = dict.fromkeys(("house", "imp", "exp", "pv", "own", "ev", "imp_cost", "no_pv_cost",
                          "ev_cost", "fix_cov", "dyn_cov", "dyn_kwh"), 0.0)
     hours = dyn_hours = 0
@@ -43,6 +46,12 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
         acc["pv"] += kwh(snap.pv_total)
         acc["own"] += kwh(snap.pv_to_house + snap.battery_to_house)
         acc["ev"] += kwh(snap.ev)
+        if bucket:
+            b = buckets.setdefault(bucket(t), dict.fromkeys(("sun", "bat", "grid", "exp"), 0.0))
+            b["sun"] += kwh(snap.pv_to_house)
+            b["bat"] += kwh(snap.battery_to_house)
+            b["grid"] += kwh(snap.grid_to_house)
+            b["exp"] += kwh(snap.grid_export)
         acc["imp_cost"] += kwh(snap.grid_import) * price
         acc["no_pv_cost"] += kwh(snap.house) * price
         grid_share = snap.mix.grid if snap.mix else 1.0
@@ -75,6 +84,7 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
         "ev_cost_eur": r(acc["ev_cost"], 2),
         "ev_ct_kwh": r(acc["ev_cost"] / acc["ev"] * 100) if acc["ev"] > 0.5 else None,
         "dynamic": None,
+        "series": [{"k": k, **{n: r(v, 2) for n, v in b.items()}} for k, b in buckets.items()] if bucket else None,
     }
     if dyn_hours:
         out["dynamic"] = {
@@ -96,10 +106,12 @@ def build_balance(conf: dict[str, Any], means: dict[str, Series], now: datetime,
     year = month.replace(month=1)
     end = now.astimezone(dt_util.UTC).replace(minute=0, second=0, microsecond=0)
     args = (conf, means)
+    by_day = lambda t: t.astimezone(tz).strftime("%Y-%m-%d")  # noqa: E731
+    by_month = lambda t: t.astimezone(tz).strftime("%Y-%m")  # noqa: E731
     return {
-        "month": _period(*args, month, end, price_at, feed_in, dyn_at),
-        "last_month": _period(*args, last_month, month, price_at, feed_in, dyn_at),
-        "year": _period(*args, year, end, price_at, feed_in, dyn_at),
+        "month": _period(*args, month, end, price_at, feed_in, dyn_at, by_day),
+        "last_month": _period(*args, last_month, month, price_at, feed_in, dyn_at, by_day),
+        "year": _period(*args, year, end, price_at, feed_in, dyn_at, by_month),
         "month_label": month.strftime("%Y-%m"),
         "last_month_label": last_month.strftime("%Y-%m"),
         "year_label": str(year.year),
