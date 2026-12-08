@@ -205,6 +205,10 @@ const de = {
   "set.err.same_as_grid": "Wähle einen anderen Zähler als den Netzzähler.",
   "set.err.required": "Bitte auswählen.",
   "set.err.invalid": "Wert liegt außerhalb des erlaubten Bereichs.",
+  "flow.full": "Vollbild", "flow.fullExit": "Vollbild beenden", "day.csv": "Stundenwerte als CSV",
+  "set.sug.title": "Im Energie-Dashboard gefunden", "set.sug.apply": "Übernehmen", "set.sug.hide": "Ausblenden",
+  "set.sug.done": ({ n }) => `${n} ${n === 1 ? "Feld" : "Felder"} übernommen. Bitte prüfen und speichern.`,
+  "set.err.duplicate": "Dieser Sensor ist schon in einer anderen Rolle eingetragen.",
 };
 
 const en = {
@@ -388,6 +392,10 @@ const en = {
   "set.err.same_as_grid": "Pick a different meter than the grid meter.",
   "set.err.required": "Please select one.",
   "set.err.invalid": "Value is outside the allowed range.",
+  "flow.full": "Full screen", "flow.fullExit": "Exit full screen", "day.csv": "Hourly values as CSV",
+  "set.sug.title": "Found in the Energy dashboard", "set.sug.apply": "Apply", "set.sug.hide": "Dismiss",
+  "set.sug.done": ({ n }) => `${n} ${n === 1 ? "field" : "fields"} filled in. Please check and save.`,
+  "set.err.duplicate": "This sensor is already assigned to another role.",
 };
 
 export const LANGS = { de, en };

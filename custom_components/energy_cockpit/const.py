@@ -66,6 +66,7 @@ WS_BALANCE: Final = f"{DOMAIN}/balance"
 BALANCE_TTL_S: Final = 3600
 WS_CONFIG: Final = f"{DOMAIN}/config"
 WS_CONFIG_SET: Final = f"{DOMAIN}/config/set"
+WS_SUGGEST: Final = f"{DOMAIN}/config/suggest"
 SIGNAL_UPDATE: Final = f"{DOMAIN}_update"
 
 # Price units -> factor to EUR/kWh

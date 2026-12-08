@@ -134,6 +134,15 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
             errors[key] = "entity_not_found"
     if data.get(CONF_HOUSE_POWER) and data.get(CONF_HOUSE_POWER) == data.get(CONF_GRID_POWER):
         errors[CONF_HOUSE_POWER] = "same_as_grid"
+    # One sensor in two roles counts its power twice and breaks the balance. The first role keeps
+    # it; every later one is marked. The house meter is a cross-check, not part of the balance.
+    seen: set[str] = set()
+    for key in (CONF_GRID_POWER, CONF_PV_POWER, CONF_BATTERY_POWER, CONF_EV_POWER, CONF_CONSUMERS):
+        value = data.get(key)
+        for entity_id in value if isinstance(value, list) else [value] if value else []:
+            if entity_id in seen:
+                errors.setdefault(key, "duplicate")
+            seen.add(entity_id)
     return errors
 
 

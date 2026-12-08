@@ -6,7 +6,7 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, getLocale, when: whenText, tipText }] =
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, getLang, getLocale, when: whenText, tipText }] =
   await Promise.all([mod("tile-map.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js")]);
 
 const PAUSE_KEY = "energy-cockpit-trains-paused";
@@ -180,6 +180,8 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 @keyframes fade{from{opacity:0}}
 ${SETTINGS_STYLE}
 @media(min-width:1001px){.scrim{display:none}}
+:host(:fullscreen){overflow:auto;background:var(--page)}
+:host(.kiosk) header nav,:host(.kiosk) #gear,:host(.kiosk) .tipbar{display:none!important}
 @media(max-width:1000px){
   .sheet{top:auto;left:0;right:0;bottom:0;width:auto;max-height:82vh;border-radius:20px 20px 0 0;animation-name:rise}
   .sheet::before{content:"";align-self:center;width:36px;height:4px;border-radius:2px;background:var(--rule-strong);margin:8px 0 -4px}
@@ -247,6 +249,9 @@ class EnergyCockpitPanel extends HTMLElement {
     this._route = route;
     const tab = (route?.path || "").split("/")[1] || "";
     const known = [...TABS.map((t) => t[0]), "einstellungen"];
+    // /energy-cockpit/fluss: the overview without navigation, for wall tablets.
+    this._kioskRoute = tab === "fluss";
+    this._syncKiosk();
     this._setTab(known.includes(tab) ? tab : "");
   }
 
@@ -407,6 +412,60 @@ class EnergyCockpitPanel extends HTMLElement {
     setTimeout(() => el.remove(), 3500);
   }
 
+  // Kiosk look (route /fluss or full screen): no tabs, no settings, no tip bar.
+  _syncKiosk() {
+    // :fullscreen also matches inside HA's nested shadow roots, where document.fullscreenElement
+    // only names the outermost host.
+    const fs = this.isConnected && this.matches(":fullscreen");
+    this.classList.toggle("kiosk", !!(this._kioskRoute || fs));
+    const b = this.shadowRoot.getElementById("fsbtn");
+    if (b) {
+      const label = t(fs ? "flow.fullExit" : "flow.full");
+      b.innerHTML = uiIcon(fs ? "shrink" : "expand", 18);
+      b.setAttribute("aria-label", label);
+      b.title = label;
+      b.setAttribute("aria-pressed", fs);
+    }
+  }
+
+  async _toggleFull() {
+    try {
+      if (this.matches(":fullscreen")) await document.exitFullscreen();
+      else { this._go(""); await this.requestFullscreen(); }
+    } catch (err) {
+      console.debug("Energy Cockpit: full screen refused", err);
+    }
+  }
+
+  // Hourly values of the day shown in the daily balance, as a CSV file. German uses ";" and a
+  // decimal comma, so spreadsheet apps open it without an import dialog.
+  _csv() {
+    const h = this._hist, d = this._data;
+    if (!h || !d) return;
+    const rows = h.hours.map((e, i) => ({ ...e, snapshot: e.snapshot || (i === h.now_index ? d.snapshot : null) }))
+      .filter((e) => this._dayKey(e.day) === this._dayK);
+    if (!rows.length) return;
+    const de = getLang() === "de", sep = de ? ";" : ",";
+    const num = (v) => (v == null ? "" : (de ? String(Math.round(v * 100) / 100).replace(".", ",") : String(Math.round(v * 100) / 100)));
+    const q = (x) => (/[";,\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x);
+    const head = ["time", "kind", "house_w", "grid_import_w", "grid_export_w", "pv_w", "battery_charge_w", "battery_discharge_w", "rest_w", "battery_soc", "price_eur_kwh",
+      ...d.sources.pv.map((p) => `${p.name} (W)`), ...d.consumers.map((c) => `${c.name} (W)`), ...(d.ev ? [`${d.ev.name} (W)`] : [])];
+    const lines = rows.map((e) => {
+      const s = e.snapshot || {};
+      const at = new Date(e.t), p2 = (n) => String(n).padStart(2, "0");
+      const local = `${at.getFullYear()}-${p2(at.getMonth() + 1)}-${p2(at.getDate())} ${p2(at.getHours())}:00`;
+      return [local, e.kind, ...[s.house, s.grid_import, s.grid_export, s.pv_total, s.battery_charge, s.battery_discharge, s.rest, e.battery_soc, e.price].map(num),
+        ...d.sources.pv.map((_, i) => num(e.pv?.[i])), ...d.consumers.map((_, i) => num(e.consumers?.[i])), ...(d.ev ? [num(e.ev)] : [])].join(sep);
+    });
+    const blob = new Blob(["\ufeff" + [head.map(q).join(sep), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    const d0 = new Date(rows[0].t);
+    a.download = `energy-cockpit-${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, "0")}-${String(d0.getDate()).padStart(2, "0")}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
   // The language changed: build everything again in the new one.
   _rerender() {
     this._map?.destroy();
@@ -440,6 +499,7 @@ class EnergyCockpitPanel extends HTMLElement {
                 ${["tiles", "band", "list"].map((v) => `<button type="button" data-view="${v}" aria-label="${t(`view.${v}`)}" title="${t(`view.${v}`)}">${uiIcon(v, 18)}</button>`).join("")}
               </div>
               <button type="button" class="ib" id="motbtn" aria-pressed="false">${uiIcon("motion", 18)}</button>
+              <button type="button" class="ib" id="fsbtn"${document.fullscreenEnabled ? "" : " hidden"}></button>
               ${info(`<div class="legend">${[["pv", "n.sun"], ["bat", "n.batOut"], ["bat-in", "n.batIn"], ["grid", "n.gridIn"], ["ret", "n.feedIn"], ["ev", "n.car"]].map(([c, k]) => `<i style="--c:var(--${c})"></i>${esc(t(k))}`).join("")}</div><p style="margin:10px 0 0">${esc(t("legend.hint"))}</p>`, t("legend.label"))}
             </div>
             <div id="map"></div>
@@ -518,6 +578,12 @@ class EnergyCockpitPanel extends HTMLElement {
       syncMot();
     });
     this.shadowRoot.addEventListener("keydown", (e) => { if (e.key === "Escape" && this._sheetK) this._closeSheet(); });
+    $("fsbtn").addEventListener("click", () => this._toggleFull());
+    if (!this._fsWired) {
+      this._fsWired = true;
+      document.addEventListener("fullscreenchange", () => { this._syncKiosk(); requestAnimationFrame(() => this._map?.draw()); });
+    }
+    this._syncKiosk();
     // Delegated actions inside cards and the sheet.
     this.shadowRoot.addEventListener("click", (e) => {
       const b = e.target.closest("[data-act]");
@@ -527,6 +593,7 @@ class EnergyCockpitPanel extends HTMLElement {
       else if (a === "more-info") this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: b.dataset.id }, bubbles: true, composed: true }));
       else if (a === "goto") this._go(b.dataset.tab);
       else if (a === "day") { this._dayK = b.dataset.k; this._renderDay(); }
+      else if (a === "csv") this._csv();
       else if (a === "bal") { this._balK = b.dataset.k; this._renderBalance(); }
     });
     this._setTab(this._tab);
@@ -1219,7 +1286,7 @@ class EnergyCockpitPanel extends HTMLElement {
     const missing = (h.missing || []).map((id) => names.get(id) || id);
     const note = esc(t("day.note", { upTo: this._dayK === "today" && now ? t("hour", { h: now.hour }) : "" }))
       + (missing.length ? `<br><br>${t("day.noteMissing", { list: esc(missing.join(", ")) })}` : "");
-    this._put(box, `<div class="chead"><h3>${esc(t("day.title"))}</h3>${missing.length ? `<span class="badge" style="--c:var(--warnc)">${esc(t("day.missing", { n: missing.length }))}</span>` : ""}${info(note, t("day.about"))}`
+    this._put(box, `<div class="chead"><h3>${esc(t("day.title"))}</h3>${missing.length ? `<span class="badge" style="--c:var(--warnc)">${esc(t("day.missing", { n: missing.length }))}</span>` : ""}${info(note, t("day.about"))}<button type="button" class="ib" data-act="csv" aria-label="${esc(t("day.csv"))}" title="${esc(t("day.csv"))}">${uiIcon("download", 18)}</button>`
       + `<div class="seg" role="group" aria-label="${esc(t("day.label"))}">${K.map(([k, n]) => `<button type="button" data-act="day" data-k="${k}" aria-pressed="${k === this._dayK}">${n}</button>`).join("")}</div></div>`
       + `<div class="stats">${stats}</div>`);
   }

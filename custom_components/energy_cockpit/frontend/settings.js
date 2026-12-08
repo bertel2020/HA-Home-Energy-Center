@@ -16,7 +16,7 @@ const own = (id) => id.includes("energy_cockpit");
 const KINDS = {
   power: (id, st) => id.startsWith("sensor.") && POWER_UNITS.includes(unitOf(st)) && !own(id),
   soc: (id, st) => id.startsWith("sensor.") && (unitOf(st) === "%" || st.attributes.device_class === "battery"),
-  price: (id, st) => id.startsWith("sensor.") && PRICE_UNITS.includes(unitOf(st).replace(/\s/g, "").toLowerCase()),
+  price: (id, st) => /^(sensor|input_number|number)\./.test(id) && PRICE_UNITS.includes(unitOf(st).replace(/\s/g, "").toLowerCase()),
   target: (id) => /^(number|input_number|sensor)\./.test(id) && !own(id),
   mode: (id) => /^(select|input_select)\./.test(id),
   binary: (id) => id.startsWith("binary_sensor.") && !own(id),
@@ -62,6 +62,10 @@ const SECTIONS = [
     { k: "dynamic_surcharge", t: "num", unit: "ct/kWh", min: 0, max: 200, step: 0.01, def: 20, when: "dynamic_price_entity", adv: true, help: true },
   ] },
 ];
+// Power roles that feed the balance: one sensor may hold only one of them.
+const ROLES = ["grid_power", "house_power", "pv_power", "battery_power", "ev_power", "consumers"];
+// A sign switch only comes along from the Energy dashboard together with its power sensor.
+const PAIRED = { grid_invert: "grid_power", battery_invert: "battery_power", battery_soc: "battery_power" };
 const FIELDS = Object.fromEntries(SECTIONS.flatMap((s) => s.fields.map((f) => [f.k, { ...f, section: s.id }])));
 
 
@@ -69,6 +73,10 @@ export const SETTINGS_STYLE = `
 .set{max-width:880px;margin:0 auto;display:grid;gap:16px}
 .set .intro{display:flex;align-items:center;gap:10px;margin:0 0 4px}
 .set .intro h2{margin:0;font-size:24px;font-weight:700;flex:1}
+.set .sug{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:14px 16px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--rule));background:var(--accent-soft)}
+.set .sug .sic{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--surface);color:var(--accent)}
+.set .sug>div{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:2px}
+.set .sug span{font-size:14px;color:var(--mute)}
 .set .card{padding:0;overflow:visible}
 .set .shead{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--rule)}
 .set .shead .sic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c)}
@@ -176,6 +184,43 @@ export class SettingsView {
       this.loadError = err?.message || String(err);
     }
     this.render();
+    // What the Energy dashboard already knows; offered for the empty fields only.
+    try {
+      this.suggestion = (await this.hass.callWS({ type: "energy_cockpit/config/suggest" })).config || {};
+    } catch {
+      this.suggestion = {};
+    }
+    this.render();
+  }
+
+  _empty(k) {
+    const v = this.draft?.[k];
+    return v == null || v === "" || (Array.isArray(v) && !v.length);
+  }
+
+  // Suggested fields that would fill a gap; a paired switch only with its sensor.
+  get _pending() {
+    if (!this.draft || this.sugHidden) return [];
+    const sug = this.suggestion || {};
+    return Object.keys(sug).filter((k) => FIELDS[k] && sug[k] != null && (PAIRED[k] ? this._empty(PAIRED[k]) && sug[PAIRED[k]] : this._empty(k)
+      || (FIELDS[k].t === "num" && this.draft[k] === FIELDS[k].def && this.saved?.[k] == null)));
+  }
+
+  _suggestCard() {
+    const keys = this._pending.filter((k) => !PAIRED[k]), t = this.t, sug = this.suggestion;
+    if (!keys.length) return "";
+    const what = keys.map((k) => (Array.isArray(sug[k]) ? `${this._label(k)} (${sug[k].length})` : this._label(k))).join(", ");
+    return `<div class="card sug" role="region" aria-label="${esc(t("set.sug.title"))}"><span class="sic">${uiIcon("spark", 20)}</span>`
+      + `<div><b>${esc(t("set.sug.title"))}</b><span>${esc(what)}</span></div>`
+      + `<button type="button" class="btn" data-act="sug-hide">${esc(t("set.sug.hide"))}</button>`
+      + `<button type="button" class="btn primary" data-act="sug-apply">${esc(t("set.sug.apply"))}</button></div>`;
+  }
+
+  _applySuggestion() {
+    const keys = this._pending;
+    for (const k of keys) this._set(k, structuredClone(this.suggestion[k]));
+    this.ctx.toast(this.t("set.sug.done", { n: keys.filter((k) => !PAIRED[k]).length }));
+    this.render();
   }
 
   get dirty() {
@@ -198,6 +243,7 @@ export class SettingsView {
     const scroll = h.querySelector(".ep-pop ul")?.scrollTop;
     h.innerHTML = `<div class="set">
       <div class="intro"><h2>${esc(t("settings"))}</h2>${info(esc(t("set.intro")), t("set.introLabel"))}</div>
+      ${this._suggestCard()}
       ${SECTIONS.map((s) => this._section(s)).join("")}
       ${this.dirty || this.busy ? `<div class="savebar" role="region" aria-label="${esc(t("set.unsaved"))}"><span>${esc(t(this.busy ? "set.saving" : "set.unsaved"))}</span><button type="button" class="btn" data-act="reset"${this.busy ? " disabled" : ""}>${esc(t("set.discard"))}</button><button type="button" class="btn primary" data-act="save"${this.busy ? " disabled" : ""}>${uiIcon("check", 18)}${esc(t("set.save"))}</button></div>` : ""}
     </div>`;
@@ -282,6 +328,8 @@ export class SettingsView {
 
   _options(f) {
     const q = this.q.trim().toLowerCase(), taken = new Set(f.multi ? this.draft[f.k] || [] : []);
+    // A sensor already in another power role is not offered again: it would count twice.
+    if (ROLES.includes(f.k)) for (const r of ROLES) if (r !== f.k) [this.draft[r]].flat().filter(Boolean).forEach((id) => taken.add(id));
     const ok = KINDS[f.kind];
     const list = Object.entries(this.hass.states)
       .filter(([id, st]) => ok(id, st) && !taken.has(id))
@@ -334,6 +382,8 @@ export class SettingsView {
     if (d.clr) { this._set(d.clr, null); this.render(); return; }
     if (d.rm) { this._set(d.rm, (this.draft[d.rm] || []).filter((x) => x !== d.id)); this.render(); return; }
     if (d.sw) { this._set(d.sw, !this.draft[d.sw]); if (!this.draft[d.sw]) this.draft[d.sw] = false; this.render(); this.host.querySelector(`[data-sw="${d.sw}"]`)?.focus(); return; }
+    if (d.act === "sug-apply") { this._applySuggestion(); return; }
+    if (d.act === "sug-hide") { this.sugHidden = true; this.render(); return; }
     if (d.act === "reset") { this.draft = structuredClone(this.saved); this.errors = {}; this.render(); return; }
     if (d.act === "save") this.save();
   }
@@ -402,15 +452,20 @@ export class SettingsView {
 
   async save() {
     // Fill defaults for visible number fields, like the server would.
-    // Hidden fields do not apply (no battery, no car, price from a sensor): leave them out, so a
-    // stale entity there cannot block saving with an error nobody can see.
-    const out = {};
-    for (const [k, v] of Object.entries(this.draft)) if (FIELDS[k] && this._visible(FIELDS[k])) out[k] = v;
-    for (const f of Object.values(FIELDS)) if (f.t === "num" && out[f.k] == null && f.def != null && this._visible(f)) out[f.k] = f.def;
+    // Hidden fields (battery removed, price from a sensor) are kept, so adding the battery again
+    // brings back its capacity and reserve. If only they fail the check (a stale entity nobody
+    // can see), save once more without them.
+    const shown = {}, hidden = {};
+    for (const [k, v] of Object.entries(this.draft)) if (FIELDS[k]) (this._visible(FIELDS[k]) ? shown : hidden)[k] = v;
+    for (const f of Object.values(FIELDS)) if (f.t === "num" && shown[f.k] == null && f.def != null && this._visible(f)) shown[f.k] = f.def;
+    let out = { ...hidden, ...shown };
     this.busy = true;
     this.render();
     try {
-      const r = await this.hass.callWS({ type: "energy_cockpit/config/set", config: out });
+      const send = () => this.hass.callWS({ type: "energy_cockpit/config/set", config: out });
+      let r = await send();
+      const errs = Object.keys(r.errors || {});
+      if (!r.ok && errs.length && errs.every((k) => k in hidden)) { out = shown; r = await send(); }
       if (r.ok) {
         this.saved = structuredClone(out);
         this.draft = structuredClone(out);
