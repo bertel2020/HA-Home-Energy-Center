@@ -32,6 +32,8 @@ _LOGGER = logging.getLogger(__name__)
 
 HOUR = timedelta(hours=1)
 PROFILE_DAYS = 7
+ON_W = 25.0  # a consumer above this hourly mean counts as running
+MIN_DAYS = 3  # comparisons need at least this many earlier days
 
 # hour start (UTC) -> mean value in that hour
 Series = dict[datetime, float]
@@ -217,6 +219,7 @@ def build_timeline(
 
     tomorrow = (today + timedelta(days=1)).replace(tzinfo=tz)
     return {
+        "anomalies": _anomalies(past, cons_ids, today, current, tz),
         "battery_outlook": _battery_outlook(hours, today, tz, reserve) if run_battery else None,
         "hours": hours,
         "now_index": next((i for i, h in enumerate(hours) if h["kind"] == "now"), None),
@@ -232,6 +235,71 @@ def build_timeline(
         },
         "missing": sorted(e for e in _power_ids(conf) if not means.get(e)),
     }
+
+
+def _anomalies(
+    past: dict[datetime, tuple[Inputs, Snapshot]], cons_ids: list[str], today: datetime, current: datetime, tz: tzinfo,
+) -> dict[str, Any]:
+    """Today against the earlier days: standby load, energy so far and consumers that keep running.
+
+    Only finished hours count. Each part is None without enough earlier days to compare with.
+    """
+    utc = dt_util.UTC
+    t0 = today.astimezone(utc)
+    days = [(today - timedelta(days=k)).replace(tzinfo=tz) for k in range(1, PROFILE_DAYS + 1)]
+
+    def house(t: datetime) -> float | None:
+        snap = past.get(t, (None, None))[1]
+        return None if snap is None or snap.house is None else max(0.0, snap.house - snap.ev)
+
+    def night_min(day: datetime) -> float | None:
+        vals = [v for t in _hours(day, day.replace(hour=5)) if (v := house(t)) is not None]
+        return min(vals) if len(vals) >= 3 else None
+
+    # Standby load of the last complete night (today's once 5 am has passed) against the nights before.
+    last = today if current >= today.replace(hour=5).astimezone(utc) else days[0]
+    earlier = [v for d in days if d < last and (v := night_min(d)) is not None]
+    tonight = night_min(last)
+    base = {"w": round(tonight), "usual_w": round(sorted(earlier)[len(earlier) // 2])} if tonight is not None and len(earlier) >= MIN_DAYS else None
+
+    # House energy (without the car) from midnight to now against the same hours on earlier days.
+    elapsed = list(_hours(today, current.astimezone(tz)))
+    usage = None
+    if elapsed:
+        now_kwh = [house(t) for t in elapsed]
+        before = []
+        for d in days:
+            vals = [house(t) for t in _hours(d, d + (current - t0))]
+            if vals and all(v is not None for v in vals):
+                before.append(sum(vals) / 1000)  # type: ignore[arg-type]
+        if all(v is not None for v in now_kwh) and len(before) >= MIN_DAYS:
+            usage = {"kwh": round(sum(now_kwh) / 1000, 2), "usual_kwh": round(sum(before) / len(before), 2), "hours": len(elapsed)}  # type: ignore[arg-type]
+
+    # Consumers running for hours without a break, longer than on any earlier day.
+    def watts(t: datetime, e: str) -> float | None:
+        inp = past.get(t, (None, None))[0]
+        return None if inp is None else inp.consumers.get(e)
+
+    runs = []
+    for i, e in enumerate(cons_ids):
+        n, t = 0, current - timedelta(hours=1)
+        while n < 48 and (w := watts(t, e)) is not None and w >= ON_W:
+            n += 1
+            t -= timedelta(hours=1)
+        longest = []
+        for d in days:
+            best = cur = 0
+            seen = False
+            for t in _hours(d, (d + timedelta(days=1)).replace(tzinfo=tz)):
+                w = watts(t, e)
+                seen = seen or w is not None
+                cur = cur + 1 if w is not None and w >= ON_W else 0
+                best = max(best, cur)
+            if seen:
+                longest.append(best)
+        if n and len(longest) >= MIN_DAYS and n > max(longest) and max(longest) < 20:  # always-on devices aside
+            runs.append({"i": i, "id": e, "hours": n, "usual_h": max(longest)})
+    return {"base_load": base, "usage": usage, "runs": runs}
 
 
 def _battery_outlook(hours: list[dict[str, Any]], today: datetime, tz: tzinfo, reserve: float) -> dict[str, Any]:
