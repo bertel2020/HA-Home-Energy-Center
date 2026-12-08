@@ -50,6 +50,12 @@ SENSORS: tuple[CockpitSensorDescription, ...] = (
         if c.data and c.data.self_sufficiency is not None else None,
     ),
     CockpitSensorDescription(
+        key="pv_surplus", translation_key="pv_surplus",
+        device_class=SensorDeviceClass.POWER, native_unit_of_measurement=UnitOfPower.WATT,
+        state_class=SensorStateClass.MEASUREMENT, suggested_display_precision=0,
+        value_fn=lambda c: c.surplus_w,
+    ),
+    CockpitSensorDescription(
         key="grid_cost_rate", translation_key="grid_cost_rate",
         native_unit_of_measurement="EUR/h", state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=2,

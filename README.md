@@ -2,15 +2,18 @@
 
 Live-Energiefluss deines Hauses als eigene Seite in der Home-Assistant-Seitenleiste. Netz, PV, Balkonkraftwerk, Akku, Wallbox und Verbraucher erscheinen als Liniennetzplan: Das Haus ist der Umsteigeknoten, jede Linie zeigt, woher der Strom kommt.
 
-> **Status:** frühes Gerüst (0.1.0). Rechenmodell, Einrichtung, Sensoren und Live-Daten laufen. Den Liniennetzplan aus dem Mockup bekommt das Panel in Phase 1, siehe [docs/PLAN.md](docs/PLAN.md).
+> **Status:** Vorabversion (0.1.0), noch nicht in einer echten Installation erprobt. Liniennetzplan, Verlauf mit Prognose sowie Auto und Akku sind umgesetzt, siehe [docs/PLAN.md](docs/PLAN.md).
 
 ## Was die Integration macht
 
 - **Rollen statt Geräte:** Du ordnest deine vorhandenen Sensoren zu (Netzzähler, PV, Akku, Wallbox, Verbraucher). Die Integration spricht keine Hardware selbst an.
 - **Vorzeichen vereinheitlicht:** Ob dein Akku Laden positiv oder negativ zählt, stellst du einmal ein. Danach rechnet alles einheitlich.
 - **Bilanz und Herkunft:** Hausverbrauch, Anteil von Sonne, Akku und Netz, nicht erfasster Rest und Netzkosten pro Stunde.
-- **Ausfälle sichtbar:** Liefert der Netzzähler länger als 5 Minuten nichts, springt ein optionaler Hauszähler ein, und die Seite sagt das deutlich.
-- **Sensoren:** Hausverbrauch, nicht erfasster Verbrauch, Autarkie und Netzkosten pro Stunde, nutzbar in Automationen.
+- **Liniennetzplan:** Jede Quelle und jeder Verbraucher ist eine Linie, aufgeteilt nach Herkunft. Stationen lassen sich auswählen, der Plan auch als Tabelle zeigen, die Züge anhalten.
+- **Verlauf und Prognose:** Eine Zeitleiste von gestern bis morgen Abend. Vergangene Stunden kommen aus der Langzeitstatistik, die Prognose aus der Solarprognose deines Energie-Dashboards und deinem Verbrauch der letzten 7 Tage. Dazu eine Tagesbilanz mit Kosten.
+- **Auto und Akku:** Ladelinie und Fahrplan bis zum Ladeziel, ob sich Warten auf Sonne lohnt, Füllstand des Hausakkus bis zum Abend. Lademodus und Ladeziel (zum Beispiel von evcc) können Admins direkt im Panel ändern.
+- **Ausfälle sichtbar:** Liefert der Netzzähler keine Werte, springt ein optionaler Hauszähler ein, und die Seite sagt das deutlich.
+- **Sensoren:** Hausverbrauch, nicht erfasster Verbrauch, Autarkie, PV-Überschuss, Netzkosten pro Stunde und „Genug Sonne fürs Auto“, nutzbar in Automationen.
 
 ## Installation
 
@@ -37,16 +40,23 @@ starten.
 
 ## Einrichtung
 
-Die Einrichtung hat vier kurze Schritte. Alles außer dem Netzzähler ist optional und lässt sich später unter **Konfigurieren** ändern.
+Die Einrichtung hat fünf kurze Schritte. Alles außer dem Netzzähler ist optional und lässt sich später unter **Konfigurieren** ändern.
 
 1. **Netz:** Netzleistung (positiv bei Bezug) und optional ein Zähler für das ganze Haus.
-2. **Quellen:** PV-Sensoren (einer pro Anlage), Akkuleistung und Ladestand.
-3. **Auto und Verbraucher:** Wallbox, Ladestand und Akkugröße des Autos, Verbraucher mit eigenem Zähler.
-4. **Tarif:** fester Preis und Einspeisevergütung, oder ein Preis-Sensor für dynamische Tarife.
+2. **Quellen:** PV-Sensoren (einer pro Anlage), Akkuleistung, Ladestand, nutzbare Kapazität und Reserve.
+3. **Auto und Wallbox:** Wallbox-Leistung, Ladestand und Akkugröße des Autos, Ladeziel, optional Lademodus und Ladeziel von evcc, eingesteckt-Sensor.
+4. **Verbraucher:** Geräte mit eigenem Zähler.
+5. **Tarif:** fester Preis und Einspeisevergütung, oder ein Preis-Sensor für dynamische Tarife.
 
 Danach erscheint **Energy Cockpit** in der Seitenleiste.
 
-Voraussetzung ist Home Assistant 2025.1 oder neuer.
+Voraussetzung ist Home Assistant 2025.1 oder neuer. Für den Verlauf brauchen die Sensoren eine `state_class`, sonst speichert Home Assistant keine Stundenwerte; das Panel nennt fehlende Sensoren.
+
+### Meldung „Genug Sonne fürs Auto“
+
+[![Blueprint in My Home Assistant importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fbertel2020%2FHA-Energy-Cockpit%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fenergy_cockpit%2Fpv_surplus_for_ev.yaml)
+
+Der Blueprint meldet aufs Handy, sobald der Überschuss für die Wallbox reicht und das Auto nicht eingesteckt ist. Solange das Repository privat ist, funktioniert der Import-Button nicht; dann die Datei `blueprints/automation/energy_cockpit/pv_surplus_for_ev.yaml` nach `/config/blueprints/automation/energy_cockpit/` kopieren.
 
 ## Entwicklung
 
@@ -55,4 +65,4 @@ python3.12 -m venv .venv && .venv/bin/pip install -r requirements_test.txt
 .venv/bin/python -m pytest
 ```
 
-Das Klick-Mockup liegt unter `mockup/index.html`.
+Das Klick-Mockup liegt unter `mockup/index.html`. Das echte Panel lässt sich ohne Home Assistant auf der Testseite `dev/panel-harness.html` prüfen (Repository-Ordner mit `python3 -m http.server` ausliefern). Die Beispieldaten erzeugt `.venv/bin/python dev/make_harness_data.py` aus dem echten Rechenmodell.

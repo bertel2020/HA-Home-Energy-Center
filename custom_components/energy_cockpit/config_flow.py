@@ -12,6 +12,10 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector as sel
 
 from .const import (
+    CONF_BATTERY_CAPACITY, CONF_BATTERY_RESERVE, CONF_EV_CONNECTED, CONF_EV_CONSUMPTION,
+    CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_TARGET_ENTITY,
+    DEFAULT_BATTERY_RESERVE, DEFAULT_EV_CONSUMPTION, DEFAULT_EV_MAX_KW, DEFAULT_EV_MIN_PV_KW,
+    DEFAULT_EV_TARGET,
     CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_CAPACITY,
     CONF_EV_POWER, CONF_EV_SOC, CONF_FEED_IN, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER,
     CONF_PRICE, CONF_PRICE_ENTITY, CONF_PV_POWER, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
@@ -26,6 +30,14 @@ SWITCH = sel.BooleanSelector()
 CENT = sel.NumberSelector(sel.NumberSelectorConfig(min=0, max=200, step=0.01, unit_of_measurement="ct/kWh", mode=sel.NumberSelectorMode.BOX))
 MINUTES = sel.NumberSelector(sel.NumberSelectorConfig(min=0, max=60, step=1, unit_of_measurement="min", mode=sel.NumberSelectorMode.BOX))
 KWH = sel.NumberSelector(sel.NumberSelectorConfig(min=1, max=250, step=0.1, unit_of_measurement="kWh", mode=sel.NumberSelectorMode.BOX))
+
+BAT_KWH = sel.NumberSelector(sel.NumberSelectorConfig(min=0.1, max=250, step=0.1, unit_of_measurement="kWh", mode=sel.NumberSelectorMode.BOX))
+PERCENT = sel.NumberSelector(sel.NumberSelectorConfig(min=0, max=100, step=1, unit_of_measurement="%", mode=sel.NumberSelectorMode.BOX))
+KW = sel.NumberSelector(sel.NumberSelectorConfig(min=0.5, max=50, step=0.1, unit_of_measurement="kW", mode=sel.NumberSelectorMode.BOX))
+CONSUMPTION = sel.NumberSelector(sel.NumberSelectorConfig(min=5, max=50, step=0.5, unit_of_measurement="kWh/100 km", mode=sel.NumberSelectorMode.BOX))
+TARGET_ENTITY = sel.EntitySelector(sel.EntitySelectorConfig(domain=["number", "input_number", "sensor"]))
+MODE_ENTITY = sel.EntitySelector(sel.EntitySelectorConfig(domain=["select", "input_select"]))
+CONNECTED = sel.EntitySelector(sel.EntitySelectorConfig(domain="binary_sensor"))
 
 POWER_KEYS = (CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_BATTERY_POWER, CONF_EV_POWER)
 POWER_LIST_KEYS = (CONF_PV_POWER, CONF_CONSUMERS)
@@ -52,14 +64,28 @@ def sources_schema(v: dict[str, Any]) -> vol.Schema:
         _opt(CONF_BATTERY_POWER, v): POWER,
         vol.Required(CONF_BATTERY_INVERT, default=v.get(CONF_BATTERY_INVERT, False)): SWITCH,
         _opt(CONF_BATTERY_SOC, v): SENSOR,
+        _opt(CONF_BATTERY_CAPACITY, v): BAT_KWH,
+        vol.Required(CONF_BATTERY_RESERVE, default=v.get(CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE)): PERCENT,
+    })
+
+
+def car_schema(v: dict[str, Any]) -> vol.Schema:
+    return vol.Schema({
+        _opt(CONF_EV_POWER, v): POWER,
+        _opt(CONF_EV_SOC, v): SENSOR,
+        _opt(CONF_EV_CAPACITY, v): KWH,
+        _opt(CONF_EV_TARGET_ENTITY, v): TARGET_ENTITY,
+        vol.Required(CONF_EV_TARGET, default=v.get(CONF_EV_TARGET, DEFAULT_EV_TARGET)): PERCENT,
+        _opt(CONF_EV_MODE_ENTITY, v): MODE_ENTITY,
+        _opt(CONF_EV_CONNECTED, v): CONNECTED,
+        vol.Required(CONF_EV_MAX_KW, default=v.get(CONF_EV_MAX_KW, DEFAULT_EV_MAX_KW)): KW,
+        vol.Required(CONF_EV_MIN_PV_KW, default=v.get(CONF_EV_MIN_PV_KW, DEFAULT_EV_MIN_PV_KW)): KW,
+        vol.Required(CONF_EV_CONSUMPTION, default=v.get(CONF_EV_CONSUMPTION, DEFAULT_EV_CONSUMPTION)): CONSUMPTION,
     })
 
 
 def loads_schema(v: dict[str, Any]) -> vol.Schema:
     return vol.Schema({
-        _opt(CONF_EV_POWER, v): POWER,
-        _opt(CONF_EV_SOC, v): SENSOR,
-        _opt(CONF_EV_CAPACITY, v): KWH,
         _opt(CONF_CONSUMERS, v): POWER_MULTI,
     })
 
@@ -98,13 +124,16 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
             errors[CONF_PRICE_ENTITY] = "entity_not_found"
         elif unit not in PRICE_UNITS:
             errors[CONF_PRICE_ENTITY] = "invalid_price_unit"
+    for key in (CONF_EV_TARGET_ENTITY, CONF_EV_MODE_ENTITY, CONF_EV_CONNECTED):
+        if data.get(key) and hass.states.get(data[key]) is None:
+            errors[key] = "entity_not_found"
     if data.get(CONF_HOUSE_POWER) and data.get(CONF_HOUSE_POWER) == data.get(CONF_GRID_POWER):
         errors[CONF_HOUSE_POWER] = "same_as_grid"
     return errors
 
 
 class EnergyCockpitConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Four short steps: grid, sources, loads, tariff."""
+    """Five short steps: grid, sources, car, consumers, tariff."""
 
     VERSION = 1
 
@@ -125,7 +154,10 @@ class EnergyCockpitConfigFlow(ConfigFlow, domain=DOMAIN):
         return await self._step("user", grid_schema, user_input, self.async_step_sources)
 
     async def async_step_sources(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return await self._step("sources", sources_schema, user_input, self.async_step_loads)
+        return await self._step("sources", sources_schema, user_input, self.async_step_car)
+
+    async def async_step_car(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self._step("car", car_schema, user_input, self.async_step_loads)
 
     async def async_step_loads(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return await self._step("loads", loads_schema, user_input, self.async_step_tariff)
@@ -167,7 +199,10 @@ class EnergyCockpitOptionsFlow(OptionsFlow):
         return await self._step("init", grid_schema, user_input, self.async_step_sources)
 
     async def async_step_sources(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return await self._step("sources", sources_schema, user_input, self.async_step_loads)
+        return await self._step("sources", sources_schema, user_input, self.async_step_car)
+
+    async def async_step_car(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self._step("car", car_schema, user_input, self.async_step_loads)
 
     async def async_step_loads(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return await self._step("loads", loads_schema, user_input, self.async_step_tariff)

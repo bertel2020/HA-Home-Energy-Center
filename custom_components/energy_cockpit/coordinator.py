@@ -15,6 +15,10 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_BATTERY_CAPACITY, CONF_BATTERY_RESERVE, CONF_EV_CONNECTED, CONF_EV_CONSUMPTION,
+    CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_TARGET_ENTITY,
+    DEFAULT_BATTERY_RESERVE, DEFAULT_EV_CONSUMPTION, DEFAULT_EV_MAX_KW, DEFAULT_EV_MIN_PV_KW,
+    DEFAULT_EV_TARGET,
     CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER,
     CONF_EV_SOC, CONF_FEED_IN, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE,
     CONF_EV_CAPACITY, CONF_PRICE_ENTITY, CONF_PV_POWER, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
@@ -22,6 +26,7 @@ from .const import (
     STALE_CHECK_INTERVAL_S,
 )
 from .history import async_get_history
+from .planner import SurplusHour, ev_plan, hours_until_reserve
 from .model import Inputs, Snapshot, compute, cost_rate, to_watts
 
 _LOGGER = logging.getLogger(__name__)
@@ -61,7 +66,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         """All entities whose changes trigger a recalculation."""
         c = self.conf
         ids = [c.get(CONF_GRID_POWER), c.get(CONF_HOUSE_POWER), c.get(CONF_BATTERY_POWER),
-               c.get(CONF_BATTERY_SOC), c.get(CONF_EV_POWER), c.get(CONF_EV_SOC), c.get(CONF_PRICE_ENTITY)]
+               c.get(CONF_BATTERY_SOC), c.get(CONF_EV_POWER), c.get(CONF_EV_SOC), c.get(CONF_PRICE_ENTITY),
+               c.get(CONF_EV_TARGET_ENTITY), c.get(CONF_EV_MODE_ENTITY), c.get(CONF_EV_CONNECTED)]
         ids += c.get(CONF_PV_POWER, []) + c.get(CONF_CONSUMERS, [])
         return [i for i in dict.fromkeys(ids) if i]
 
@@ -175,10 +181,90 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             return cached[2]
         result = await async_get_history(self.hass, self)
         self._history = (hour, now, result)
+        # The car plan and battery outlook use the forecast: push them to open panels.
+        self.async_update_listeners()
         return result
 
     def feed_in_eur_kwh(self) -> float:
         return float(self.conf.get(CONF_FEED_IN, DEFAULT_FEED_IN_CT)) / 100
+
+    # ------------------------------------------------------------ car / battery
+
+    @property
+    def surplus_w(self) -> float | None:
+        """Solar power left after the house (without the car): what a car could take now."""
+        s = self.data
+        if s is None or s.house is None:
+            return None
+        return max(0.0, s.pv_total - (s.house - s.ev))
+
+    def ev_target(self) -> float | None:
+        """Target charge level: the target entity (e.g. evcc) wins over the fixed value."""
+        if self.conf.get(CONF_EV_TARGET_ENTITY):
+            return self._number(self.conf[CONF_EV_TARGET_ENTITY])
+        return float(self.conf.get(CONF_EV_TARGET, DEFAULT_EV_TARGET))
+
+    def ev_connected(self) -> bool | None:
+        st = self._state(self.conf.get(CONF_EV_CONNECTED))
+        if st is None or st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return None
+        return st.state == "on"
+
+    def _surplus_forecast(self) -> list[SurplusHour]:
+        if not self._history or not self._history[2].get("hours"):
+            return []
+        hours = self._history[2]["hours"]
+        now = next((h for h in hours if h["kind"] == "now"), None)
+        out = []
+        for h in hours:
+            if h["kind"] == "forecast" and "surplus" in h:
+                day = "heute" if now and h["day"] == now["day"] else "morgen"
+                out.append(SurplusHour(h["t"], f"{day} {h['hour']} Uhr", h["surplus"]))
+        return out
+
+    def _ev_payload(self) -> dict[str, Any] | None:
+        c, inp = self.conf, self.inputs
+        if not c.get(CONF_EV_POWER):
+            return None
+        mode = self._state(c.get(CONF_EV_MODE_ENTITY))
+        target = self._state(c.get(CONF_EV_TARGET_ENTITY))
+        max_kw = float(c.get(CONF_EV_MAX_KW, DEFAULT_EV_MAX_KW))
+        min_pv = float(c.get(CONF_EV_MIN_PV_KW, DEFAULT_EV_MIN_PV_KW))
+        connected = self.ev_connected()
+        plan = ev_plan(
+            soc=inp.ev_soc if inp else None, target=self.ev_target(), capacity_kwh=c.get(CONF_EV_CAPACITY),
+            max_kw=max_kw, min_pv_kw=min_pv, price_eur_kwh=self.price_eur_kwh(),
+            charging_w=inp.ev if inp else None, connected=connected,
+            consumption=float(c.get(CONF_EV_CONSUMPTION, DEFAULT_EV_CONSUMPTION)),
+            forecast=self._surplus_forecast(),
+        )
+        target_ctl = None
+        if target is not None and target.domain in ("number", "input_number"):
+            a = target.attributes
+            target_ctl = {"min": a.get("min", 0), "max": a.get("max", 100), "step": a.get("step", 1)}
+        return {
+            "name": self.name_of(c[CONF_EV_POWER]), "w": inp.ev if inp else None,
+            "soc": inp.ev_soc if inp else None, "capacity_kwh": c.get(CONF_EV_CAPACITY),
+            "target": self.ev_target(), "target_control": target_ctl,
+            "mode": None if mode is None else mode.state,
+            "mode_options": list(mode.attributes.get("options", [])) if mode is not None else [],
+            "connected": connected, "max_kw": max_kw, "min_pv_kw": min_pv, "plan": plan,
+        }
+
+    def _battery_payload(self) -> dict[str, Any] | None:
+        c, inp, s = self.conf, self.inputs, self.data
+        if not c.get(CONF_BATTERY_POWER):
+            return None
+        reserve = float(c.get(CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE))
+        capacity = c.get(CONF_BATTERY_CAPACITY)
+        soc = inp.battery_soc if inp else None
+        return {
+            "name": self.name_of(c[CONF_BATTERY_POWER]), "soc": soc,
+            "capacity_kwh": capacity, "reserve": reserve,
+            "stored_kwh": round(soc / 100 * capacity, 2) if soc is not None and capacity else None,
+            "hours_left": hours_until_reserve(soc, capacity, reserve, s.battery_discharge if s else 0.0),
+            "outlook": self._history[2].get("battery_outlook") if self._history else None,
+        }
 
     def payload(self) -> dict[str, Any]:
         """Everything the panel needs, JSON-serialisable."""
@@ -191,14 +277,12 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "sources": {
                 "pv": [{"id": e, "name": self.name_of(e), "w": inp.pv.get(e) if inp else None}
                        for e in c.get(CONF_PV_POWER, [])],
-                "battery": None if not c.get(CONF_BATTERY_POWER) else {
-                    "name": self.name_of(c[CONF_BATTERY_POWER]), "soc": inp.battery_soc if inp else None},
+                "battery": self._battery_payload(),
             },
             "consumers": [{"id": e, "name": self.name_of(e), "w": inp.consumers.get(e) if inp else None}
                           for e in c.get(CONF_CONSUMERS, [])],
-            "ev": None if not c.get(CONF_EV_POWER) else {
-                "name": self.name_of(c[CONF_EV_POWER]), "w": inp.ev if inp else None,
-                "soc": inp.ev_soc if inp else None, "capacity_kwh": c.get(CONF_EV_CAPACITY)},
+            "ev": self._ev_payload(),
+            "surplus_w": self.surplus_w,
             "price": self.price_eur_kwh(),
             "feed_in": self.feed_in_eur_kwh(),
             "cost_rate": self.cost,

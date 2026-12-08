@@ -24,25 +24,26 @@
           "pv_power": "PV-Leistung",
           "battery_power": "Akkuleistung",
           "battery_invert": "Akku zeigt Laden positiv",
-          "battery_soc": "Akku-Ladestand"
+          "battery_soc": "Akku-Ladestand",
+          "battery_capacity": "Nutzbare Akkukapazität",
+          "battery_reserve": "Akku-Reserve"
         },
         "data_description": {
           "pv_power": "Ein Sensor pro Wechselrichter oder Balkonkraftwerk.",
           "battery_power": "Positiv, solange der Akku das Haus versorgt.",
-          "battery_invert": "Einschalten, wenn Laden als positiver Wert erscheint."
+          "battery_invert": "Einschalten, wenn Laden als positiver Wert erscheint.",
+          "battery_capacity": "Nötig für den Füllstand des Akkus in der Prognose.",
+          "battery_reserve": "Unter diesen Füllstand wird der Akku nicht entladen, auch nicht in der Prognose."
         }
       },
       "loads": {
-        "title": "Auto und Verbraucher",
-        "description": "Wallbox und die Geräte, die als eigene Linie erscheinen sollen.",
+        "title": "Verbraucher",
+        "description": "Geräte, die du als eigene Linie sehen willst.",
         "data": {
-          "ev_power": "Wallbox-Leistung",
-          "ev_soc": "Ladestand Auto",
-          "ev_capacity": "Akkugröße Auto",
           "consumers": "Verbraucher mit eigenem Zähler"
         },
         "data_description": {
-          "consumers": "Was übrig bleibt, erscheint als nicht erfasst."
+          "consumers": "Was übrig bleibt, erscheint als „Nicht erfasst“."
         }
       },
       "tariff": {
@@ -55,6 +56,28 @@
         },
         "data_description": {
           "price_entity": "Ein Sensor in EUR/kWh oder ct/kWh, zum Beispiel ein dynamischer Tarif. Er ersetzt den festen Preis."
+        }
+      },
+      "car": {
+        "title": "Auto und Wallbox",
+        "description": "Alles optional. Mit Lademodus und Ladeziel aus evcc können Admins beides direkt im Panel ändern.",
+        "data": {
+          "ev_power": "Wallbox-Leistung",
+          "ev_soc": "Ladestand des Autos",
+          "ev_capacity": "Akkugröße des Autos",
+          "ev_target_entity": "Entität für das Ladeziel",
+          "ev_target": "Ladeziel",
+          "ev_mode_entity": "Lademodus",
+          "ev_connected": "Auto eingesteckt",
+          "ev_max_kw": "Maximale Ladeleistung",
+          "ev_min_pv_kw": "Mindestüberschuss für PV-Laden",
+          "ev_consumption": "Verbrauch"
+        },
+        "data_description": {
+          "ev_target_entity": "Zum Beispiel das Limit von evcc. Hat Vorrang vor dem festen Ladeziel darunter.",
+          "ev_mode_entity": "Eine Auswahl-Entität, zum Beispiel der evcc-Modus (off, pv, minpv, now).",
+          "ev_min_pv_kw": "Die meisten Wallboxen brauchen mindestens 6 A auf einer Phase, also etwa 1,4 kW.",
+          "ev_consumption": "Für die Reichweite in km."
         }
       }
     },
@@ -93,25 +116,26 @@
           "pv_power": "PV-Leistung",
           "battery_power": "Akkuleistung",
           "battery_invert": "Akku zeigt Laden positiv",
-          "battery_soc": "Akku-Ladestand"
+          "battery_soc": "Akku-Ladestand",
+          "battery_capacity": "Nutzbare Akkukapazität",
+          "battery_reserve": "Akku-Reserve"
         },
         "data_description": {
           "pv_power": "Ein Sensor pro Wechselrichter oder Balkonkraftwerk.",
           "battery_power": "Positiv, solange der Akku das Haus versorgt.",
-          "battery_invert": "Einschalten, wenn Laden als positiver Wert erscheint."
+          "battery_invert": "Einschalten, wenn Laden als positiver Wert erscheint.",
+          "battery_capacity": "Nötig für den Füllstand des Akkus in der Prognose.",
+          "battery_reserve": "Unter diesen Füllstand wird der Akku nicht entladen, auch nicht in der Prognose."
         }
       },
       "loads": {
-        "title": "Auto und Verbraucher",
-        "description": "Wallbox und die Geräte, die als eigene Linie erscheinen sollen.",
+        "title": "Verbraucher",
+        "description": "Geräte, die du als eigene Linie sehen willst.",
         "data": {
-          "ev_power": "Wallbox-Leistung",
-          "ev_soc": "Ladestand Auto",
-          "ev_capacity": "Akkugröße Auto",
           "consumers": "Verbraucher mit eigenem Zähler"
         },
         "data_description": {
-          "consumers": "Was übrig bleibt, erscheint als nicht erfasst."
+          "consumers": "Was übrig bleibt, erscheint als „Nicht erfasst“."
         }
       },
       "tariff": {
@@ -124,6 +148,28 @@
         },
         "data_description": {
           "price_entity": "Ein Sensor in EUR/kWh oder ct/kWh, zum Beispiel ein dynamischer Tarif. Er ersetzt den festen Preis."
+        }
+      },
+      "car": {
+        "title": "Auto und Wallbox",
+        "description": "Alles optional. Mit Lademodus und Ladeziel aus evcc können Admins beides direkt im Panel ändern.",
+        "data": {
+          "ev_power": "Wallbox-Leistung",
+          "ev_soc": "Ladestand des Autos",
+          "ev_capacity": "Akkugröße des Autos",
+          "ev_target_entity": "Entität für das Ladeziel",
+          "ev_target": "Ladeziel",
+          "ev_mode_entity": "Lademodus",
+          "ev_connected": "Auto eingesteckt",
+          "ev_max_kw": "Maximale Ladeleistung",
+          "ev_min_pv_kw": "Mindestüberschuss für PV-Laden",
+          "ev_consumption": "Verbrauch"
+        },
+        "data_description": {
+          "ev_target_entity": "Zum Beispiel das Limit von evcc. Hat Vorrang vor dem festen Ladeziel darunter.",
+          "ev_mode_entity": "Eine Auswahl-Entität, zum Beispiel der evcc-Modus (off, pv, minpv, now).",
+          "ev_min_pv_kw": "Die meisten Wallboxen brauchen mindestens 6 A auf einer Phase, also etwa 1,4 kW.",
+          "ev_consumption": "Für die Reichweite in km."
         }
       }
     },
@@ -147,6 +193,14 @@
       },
       "grid_cost_rate": {
         "name": "Netzkosten pro Stunde"
+      },
+      "pv_surplus": {
+        "name": "PV-Überschuss"
+      }
+    },
+    "binary_sensor": {
+      "pv_surplus_for_ev": {
+        "name": "Genug Sonne fürs Auto"
       }
     }
   }
