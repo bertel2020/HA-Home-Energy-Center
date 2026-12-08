@@ -113,6 +113,7 @@ export const STYLE = `
 .hub small{font-size:13px;color:var(--faint);max-width:15ch;line-height:1.35}
 .hub small strong{color:var(--ok);font-weight:600}
 .ln path{fill:none;stroke-linecap:round;stroke-linejoin:round;transition:opacity .25s}
+.ln g{transition:opacity .25s}.ln g.dim{opacity:var(--ln-dim,.2)}.ln g.dim .dt{opacity:0}
 .ln .dt{animation:tmflow var(--d,1.6s) linear infinite}
 .ln .dt.rev{animation-direction:reverse}
 .tm.paused .ln .dt{animation-play-state:paused;opacity:0}
@@ -330,7 +331,7 @@ export class TileMap {
     this.root.querySelectorAll(".tile,.hub").forEach((t) => t.setAttribute("aria-pressed", t.dataset.k === this.sel));
     // The house is fed by every line, so selecting it keeps all of them lit.
     const lit = (g) => !this.sel || this.sel === "house" || g.dataset.tags.split(" ").includes(this.sel);
-    for (const g of Object.values(this.lines || {})) g.style.opacity = lit(g) ? 1 : 0.2;
+    for (const g of Object.values(this.lines || {})) g.classList.toggle("dim", !lit(g));
   }
 }
 

@@ -11,8 +11,8 @@ Live-Energiefluss deines Hauses als eigene Seite in der Home-Assistant-Seitenlei
 - **Bilanz und Herkunft:** Hausverbrauch, Anteil von Sonne, Akku und Netz, nicht erfasster Rest und Netzkosten pro Stunde.
 - **Energiefluss:** Quellen links, Verbraucher rechts, das Haus als runder Knoten mit Herkunftsring in der Mitte. Jede Kachel zeigt Leistung, Zustand und den heutigen Verlauf, Akku und Auto den Ladestand. „Wer versorgt wen“ klappt pro Verbraucher eine Leiste nach Herkunft auf, das „Stromband“ zeigt alle Flüsse als Sankey-Diagramm. Ein Klick auf eine Kachel oder das Haus öffnet Details: Tagesverlauf, Herkunft des Stroms, Kennzahlen und den Verlauf in Home Assistant. Die Bewegung lässt sich anhalten.
 - **Verlauf und Prognose:** Eine Zeitleiste von gestern bis morgen Abend. Vergangene Stunden kommen aus der Langzeitstatistik, die Prognose aus der Solarprognose deines Energie-Dashboards und deinem Verbrauch der letzten 7 Tage. Dazu eine Tagesbilanz mit Kosten und einem Stundendiagramm. Auf der Übersicht fasst die Leiste „Heute“ Sonne, Haus, Netzbezug und Einspeisung bis jetzt zusammen.
-- **Auto und Akku:** Ladelinie und Fahrplan bis zum Ladeziel, ob sich Warten auf Sonne lohnt, Füllstand des Hausakkus bis zum Abend. Lademodus und Ladeziel (zum Beispiel von evcc) können Admins direkt im Panel ändern.
-- **Empfehlungen:** Wann große Geräte am besten laufen, ob das Auto auf Sonne warten sollte, wann der Akku leer ist, wie hoch die Grundlast nachts ist.
+- **Auto und Akku:** Ladelinie und Fahrplan bis zum Ladeziel, ob sich Warten auf Sonne lohnt, Füllstand des Hausakkus als Kurve 24 Stunden zurück und voraus. Lademodus und Ladeziel (zum Beispiel von evcc) können Admins direkt im Panel ändern.
+- **Empfehlungen:** Wann große Geräte am besten laufen, ob das Auto auf Sonne warten sollte, wann der Akku leer ist, wie hoch die Grundlast nachts ist. In der Bilanz als Karten mit Symbol und Kennzahl.
 - **Monats- und Jahresbilanz:** Ersparnis durch die Sonne, Autarkie, Ladekosten fürs Auto, ein Diagramm pro Tag oder Monat, der Vergleich mit dem Vormonat und auf Wunsch der Vergleich mit einem dynamischen Börsenstrom-Tarif.
 - **Ausfälle sichtbar:** Liefert der Netzzähler keine Werte, springt ein optionaler Hauszähler ein, und die Seite sagt das deutlich.
 - **Deutsch und Englisch:** Das Panel folgt der Sprache von Home Assistant.
@@ -48,7 +48,7 @@ Beim Hinzufügen der Integration gibt es nur einen Bestätigungsschritt. Danach 
 - **Netz:** Netzzähler (Pflicht, positiv bei Bezug), optional ein Zähler für das ganze Haus.
 - **Sonne & Akku:** PV-Sensoren (einer pro Anlage), Akkuleistung, Ladestand, nutzbare Kapazität und Reserve.
 - **Auto & Wallbox:** Wallbox-Leistung, Ladestand und Akkugröße, Ladeziel, optional Lademodus und Ladeziel von evcc sowie ein Sensor für „eingesteckt“.
-- **Verbraucher:** Geräte mit eigenem Zähler.
+- **Verbraucher:** Geräte mit eigenem Zähler. Das Symbol (Wärmepumpe, Heizung, Waschmaschine, Server …) wird aus Icon, Name und Entity-ID erraten.
 - **Tarif:** fester Preis und Einspeisevergütung oder ein Preis-Sensor, optional ein Börsenpreis (zum Beispiel EPEX) mit Aufschlag für den Tarifvergleich.
 
 Ist das Energie-Dashboard schon eingerichtet, schlägt die Seite die Zuordnung daraus vor: Netzzähler, PV, Akku, Geräte und Preise. Wo das Dashboard nur Energiezähler (kWh) kennt, nimmt sie den Leistungssensor desselben Geräts. Der Vorschlag füllt nur leere Felder; prüfen und speichern musst du selbst.
