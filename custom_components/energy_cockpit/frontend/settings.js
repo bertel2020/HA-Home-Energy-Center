@@ -4,6 +4,9 @@
 
 import { esc, info, uiIcon } from "./ui.js";
 
+// Error codes from the server; texts in i18n.js as set.err.<code>.
+const errText = (t, code) => { const k = `set.err.${code}`, v = t(k); return v === k ? code : v; };
+
 const POWER_UNITS = ["W", "kW", "MW"];
 const PRICE_UNITS = ["eur/kwh", "€/kwh", "ct/kwh", "cent/kwh", "c/kwh", "eur/mwh", "€/mwh"];
 const unitOf = (st) => String(st?.attributes?.unit_of_measurement ?? "");
@@ -19,55 +22,48 @@ const KINDS = {
   binary: (id) => id.startsWith("binary_sensor.") && !own(id),
 };
 
-// adv: behind "Weitere Optionen"; when: only shown once that field has a value; unless: hidden once it has one.
+// adv: behind "more options"; when: only shown once that field has a value; unless: hidden once it has one.
+// Labels and help texts come from i18n.js: set.sec.<id>, set.f.<key>, set.h.<key> (help: true).
 const SECTIONS = [
-  { id: "grid", title: "Netz", icon: "grid", fields: [
-    { k: "grid_power", kind: "power", label: "Netzzähler", req: true, help: "Misst, was zwischen Haus und Netz fließt. Positiv bei Bezug aus dem Netz." },
-    { k: "grid_invert", t: "bool", label: "Einspeisung zählt positiv", help: "Einschalten, wenn dein Zähler Einspeisung als positiven Wert meldet." },
-    { k: "house_power", kind: "power", label: "Hauszähler", adv: true, help: "Ein zweiter Zähler für das ganze Haus. Springt ein, wenn der Netzzähler ausfällt, und dient zur Plausibilitätsprüfung." },
-    { k: "stale_minutes", t: "num", unit: "min", min: 0, max: 60, step: 1, def: 0, label: "Netzzähler offline nach", adv: true, help: "Nur sinnvoll, wenn der Zähler regelmäßig meldet, auch bei gleichem Wert. <strong>0</strong> schaltet die Prüfung aus." },
+  { id: "grid", icon: "grid", fields: [
+    { k: "grid_power", kind: "power", req: true, help: true },
+    { k: "grid_invert", t: "bool", help: true },
+    { k: "house_power", kind: "power", adv: true, help: true },
+    { k: "stale_minutes", t: "num", unit: "min", min: 0, max: 60, step: 1, def: 0, adv: true, help: true },
   ] },
-  { id: "sources", title: "Sonne & Akku", icon: "sun", fields: [
-    { k: "pv_power", kind: "power", multi: true, label: "PV-Anlagen", help: "Ein Sensor pro Wechselrichter oder Balkonkraftwerk." },
-    { k: "battery_power", kind: "power", label: "Hausakku", help: "Leistung des Akkus. Positiv, solange er das Haus versorgt." },
-    { k: "battery_soc", kind: "soc", label: "Ladestand", when: "battery_power" },
-    { k: "battery_capacity", t: "num", unit: "kWh", min: 0.1, max: 250, step: 0.1, label: "Nutzbare Kapazität", when: "battery_power", help: "Nötig für den Füllstand in der Prognose." },
-    { k: "battery_reserve", t: "num", unit: "%", min: 0, max: 100, step: 1, def: 10, label: "Reserve", when: "battery_power", help: "Unter diesen Füllstand wird der Akku nicht entladen, auch nicht in der Prognose." },
-    { k: "battery_invert", t: "bool", label: "Laden zählt positiv", when: "battery_power", adv: true, help: "Einschalten, wenn dein Akku Laden als positiven Wert meldet." },
+  { id: "sources", icon: "sun", fields: [
+    { k: "pv_power", kind: "power", multi: true, help: true },
+    { k: "battery_power", kind: "power", help: true },
+    { k: "battery_soc", kind: "soc", when: "battery_power" },
+    { k: "battery_capacity", t: "num", unit: "kWh", min: 0.1, max: 250, step: 0.1, when: "battery_power", help: true },
+    { k: "battery_reserve", t: "num", unit: "%", min: 0, max: 100, step: 1, def: 10, when: "battery_power", help: true },
+    { k: "battery_invert", t: "bool", when: "battery_power", adv: true, help: true },
   ] },
-  { id: "car", title: "Auto & Wallbox", icon: "car", fields: [
-    { k: "ev_power", kind: "power", label: "Wallbox-Leistung" },
-    { k: "ev_soc", kind: "soc", label: "Ladestand des Autos", when: "ev_power" },
-    { k: "ev_capacity", t: "num", unit: "kWh", min: 1, max: 250, step: 0.1, label: "Akkugröße", when: "ev_power" },
-    { k: "ev_connected", kind: "binary", label: "Eingesteckt", when: "ev_power" },
-    { k: "ev_mode_entity", kind: "mode", label: "Lademodus", when: "ev_power", help: "Eine Auswahl-Entität, zum Beispiel der evcc-Modus. Admins können ihn dann im Panel umschalten." },
-    { k: "ev_target_entity", kind: "target", label: "Ladeziel aus Entität", when: "ev_power", help: "Zum Beispiel das Limit von evcc. Hat Vorrang vor dem festen Ladeziel." },
-    { k: "ev_target", t: "num", unit: "%", min: 0, max: 100, step: 1, def: 80, label: "Festes Ladeziel", when: "ev_power", unless: "ev_target_entity" },
-    { k: "ev_max_kw", t: "num", unit: "kW", min: 0.5, max: 50, step: 0.1, def: 11, label: "Maximale Ladeleistung", when: "ev_power", adv: true },
-    { k: "ev_min_pv_kw", t: "num", unit: "kW", min: 0.5, max: 50, step: 0.1, def: 1.4, label: "Mindestüberschuss", when: "ev_power", adv: true, help: "Die meisten Wallboxen brauchen mindestens 6 A auf einer Phase, also etwa 1,4 kW." },
-    { k: "ev_consumption", t: "num", unit: "kWh/100 km", min: 5, max: 50, step: 0.5, def: 20, label: "Verbrauch", when: "ev_power", adv: true, help: "Für die Reichweite in km." },
+  { id: "car", icon: "car", fields: [
+    { k: "ev_power", kind: "power" },
+    { k: "ev_soc", kind: "soc", when: "ev_power" },
+    { k: "ev_capacity", t: "num", unit: "kWh", min: 1, max: 250, step: 0.1, when: "ev_power" },
+    { k: "ev_connected", kind: "binary", when: "ev_power" },
+    { k: "ev_mode_entity", kind: "mode", when: "ev_power", help: true },
+    { k: "ev_target_entity", kind: "target", when: "ev_power", help: true },
+    { k: "ev_target", t: "num", unit: "%", min: 0, max: 100, step: 1, def: 80, when: "ev_power", unless: "ev_target_entity" },
+    { k: "ev_max_kw", t: "num", unit: "kW", min: 0.5, max: 50, step: 0.1, def: 11, when: "ev_power", adv: true },
+    { k: "ev_min_pv_kw", t: "num", unit: "kW", min: 0.5, max: 50, step: 0.1, def: 1.4, when: "ev_power", adv: true, help: true },
+    { k: "ev_consumption", t: "num", unit: "kWh/100 km", min: 5, max: 50, step: 0.5, def: 20, when: "ev_power", adv: true, help: true },
   ] },
-  { id: "loads", title: "Verbraucher", icon: "plug", fields: [
-    { k: "consumers", kind: "power", multi: true, label: "Geräte mit eigenem Zähler", help: "Jedes Gerät bekommt eine eigene Kachel. Was übrig bleibt, erscheint als „Nicht erfasst“." },
+  { id: "loads", icon: "plug", fields: [
+    { k: "consumers", kind: "power", multi: true, help: true },
   ] },
-  { id: "tariff", title: "Tarif", icon: "euro", fields: [
-    { k: "price_entity", kind: "price", label: "Preis-Sensor", help: "Ein Sensor in ct/kWh, EUR/kWh oder EUR/MWh. Ersetzt den festen Preis." },
-    { k: "price", t: "num", unit: "ct/kWh", min: 0, max: 200, step: 0.01, def: 30, label: "Fester Strompreis", unless: "price_entity" },
-    { k: "feed_in", t: "num", unit: "ct/kWh", min: 0, max: 200, step: 0.01, def: 8, label: "Einspeisevergütung" },
-    { k: "dynamic_price_entity", kind: "price", label: "Börsenpreis zum Vergleich", adv: true, help: "Zum Beispiel ein EPEX-Spot-Sensor. Dann zeigt die Bilanz, was ein dynamischer Tarif gekostet hätte." },
-    { k: "dynamic_surcharge", t: "num", unit: "ct/kWh", min: 0, max: 200, step: 0.01, def: 20, label: "Aufschlag auf den Börsenpreis", when: "dynamic_price_entity", adv: true, help: "Netzentgelte, Steuern und Marge pro kWh zusätzlich zum Börsenpreis." },
+  { id: "tariff", icon: "euro", fields: [
+    { k: "price_entity", kind: "price", help: true },
+    { k: "price", t: "num", unit: "ct/kWh", min: 0, max: 200, step: 0.01, def: 30, unless: "price_entity" },
+    { k: "feed_in", t: "num", unit: "ct/kWh", min: 0, max: 200, step: 0.01, def: 8 },
+    { k: "dynamic_price_entity", kind: "price", adv: true, help: true },
+    { k: "dynamic_surcharge", t: "num", unit: "ct/kWh", min: 0, max: 200, step: 0.01, def: 20, when: "dynamic_price_entity", adv: true, help: true },
   ] },
 ];
 const FIELDS = Object.fromEntries(SECTIONS.flatMap((s) => s.fields.map((f) => [f.k, { ...f, section: s.id }])));
 
-const ERRORS = {
-  entity_not_found: "Diese Entität gibt es nicht (mehr).",
-  invalid_unit: "Braucht die Einheit W, kW oder MW.",
-  invalid_price_unit: "Braucht eine Preiseinheit wie ct/kWh, EUR/kWh oder EUR/MWh.",
-  same_as_grid: "Wähle einen anderen Zähler als den Netzzähler.",
-  required: "Bitte auswählen.",
-  invalid: "Wert liegt außerhalb des erlaubten Bereichs.",
-};
 
 export const SETTINGS_STYLE = `
 .set{max-width:880px;margin:0 auto;display:grid;gap:16px}
@@ -140,7 +136,7 @@ export const SETTINGS_STYLE = `
 export class SettingsView {
   /**
    * @param {HTMLElement} host  container inside the panel's shadow root
-   * @param {object} ctx  { hass(), icon(k), toast(text), onSaved() }
+   * @param {object} ctx  { hass(), icon(k), t(key, params), toast(text), onSaved() }
    */
   constructor(host, ctx) {
     this.host = host;
@@ -163,6 +159,12 @@ export class SettingsView {
 
   get hass() { return this.ctx.hass(); }
 
+  get t() { return this.ctx.t; }
+
+  _label(k) { return this.t(`set.f.${k}`); }
+
+  get _locale() { return this.hass?.locale?.language || this.hass?.language || "de"; }
+
   async load() {
     if (!this.hass?.user?.is_admin) { this.render(); return; }
     try {
@@ -183,21 +185,21 @@ export class SettingsView {
   // ---------- rendering ----------
 
   render() {
-    const h = this.host;
+    const h = this.host, t = this.t;
     if (!this.hass?.user?.is_admin) {
-      h.innerHTML = `<div class="set"><div class="card ro">Die Einstellungen können nur Admins ändern.</div></div>`;
+      h.innerHTML = `<div class="set"><div class="card ro">${esc(t("set.adminOnly"))}</div></div>`;
       return;
     }
     if (this.loadError) {
-      h.innerHTML = `<div class="set"><div class="card ro">Die Einstellungen ließen sich nicht laden: ${esc(this.loadError)}</div></div>`;
+      h.innerHTML = `<div class="set"><div class="card ro">${esc(t("set.loadFail", { e: this.loadError }))}</div></div>`;
       return;
     }
-    if (!this.draft) { h.innerHTML = `<div class="set"><div class="card ro">Lade Einstellungen …</div></div>`; return; }
+    if (!this.draft) { h.innerHTML = `<div class="set"><div class="card ro">${esc(t("set.loading"))}</div></div>`; return; }
     const scroll = h.querySelector(".ep-pop ul")?.scrollTop;
     h.innerHTML = `<div class="set">
-      <div class="intro"><h2>Einstellungen</h2>${info("Ordne hier deine Zähler und Sensoren den Rollen zu. Nach dem Speichern lädt das Cockpit kurz neu. Beim Speichern prüft Home Assistant Einheit und Existenz jeder Entität.", "Über die Einstellungen")}</div>
+      <div class="intro"><h2>${esc(t("settings"))}</h2>${info(esc(t("set.intro")), t("set.introLabel"))}</div>
       ${SECTIONS.map((s) => this._section(s)).join("")}
-      ${this.dirty || this.busy ? `<div class="savebar" role="region" aria-label="Ungespeicherte Änderungen"><span>${this.busy ? "Speichere …" : "Ungespeicherte Änderungen"}</span><button type="button" class="btn" data-act="reset"${this.busy ? " disabled" : ""}>Verwerfen</button><button type="button" class="btn primary" data-act="save"${this.busy ? " disabled" : ""}>${uiIcon("check", 18)}Speichern</button></div>` : ""}
+      ${this.dirty || this.busy ? `<div class="savebar" role="region" aria-label="${esc(t("set.unsaved"))}"><span>${esc(t(this.busy ? "set.saving" : "set.unsaved"))}</span><button type="button" class="btn" data-act="reset"${this.busy ? " disabled" : ""}>${esc(t("set.discard"))}</button><button type="button" class="btn primary" data-act="save"${this.busy ? " disabled" : ""}>${uiIcon("check", 18)}${esc(t("set.save"))}</button></div>` : ""}
     </div>`;
     // Focus the search only when the picker itself caused this render (open, pick, keys).
     if (this.openKey && this._focusPick) {
@@ -215,19 +217,19 @@ export class SettingsView {
     const advErr = adv.some((f) => this.errors[f.k]);
     const color = { grid: "grid", sources: "pv", car: "ev", loads: "mute", tariff: "accent" }[s.id];
     return `<section class="card" aria-labelledby="sh-${s.id}">
-      <div class="shead" style="--c:var(--${color})"><span class="sic">${this.ctx.icon(s.icon)}</span><h3 id="sh-${s.id}">${esc(s.title)}</h3><small>${esc(this._summary(s))}</small></div>
+      <div class="shead" style="--c:var(--${color})"><span class="sic">${this.ctx.icon(s.icon)}</span><h3 id="sh-${s.id}">${esc(this.t(`set.sec.${s.id}`))}</h3><small>${esc(this._summary(s))}</small></div>
       <div class="fields">${main.map((f) => this._field(f)).join("")}
-      ${adv.length ? `<details class="adv"${advErr || this._advOpen?.[s.id] ? " open" : ""} data-sec="${s.id}"><summary>Weitere Optionen ${uiIcon("chev", 16)}</summary><div class="fields">${adv.map((f) => this._field(f)).join("")}</div></details>` : ""}
+      ${adv.length ? `<details class="adv"${advErr || this._advOpen?.[s.id] ? " open" : ""} data-sec="${s.id}"><summary>${esc(this.t("set.more"))} ${uiIcon("chev", 16)}</summary><div class="fields">${adv.map((f) => this._field(f)).join("")}</div></details>` : ""}
       </div></section>`;
   }
 
   _summary(s) {
-    const d = this.draft, n = (k) => (d[k] || []).length;
-    if (s.id === "grid") return d.grid_power ? "eingerichtet" : "Netzzähler fehlt";
-    if (s.id === "sources") return [n("pv_power") ? `${n("pv_power")} PV` : "", d.battery_power ? "Akku" : ""].filter(Boolean).join(" · ") || "optional";
-    if (s.id === "car") return d.ev_power ? "eingerichtet" : "optional";
-    if (s.id === "loads") return n("consumers") ? `${n("consumers")} Geräte` : "optional";
-    return d.price_entity ? "Preis-Sensor" : `${fmtNum(d.price ?? 30)} ct/kWh`;
+    const d = this.draft, n = (k) => (d[k] || []).length, t = this.t, opt = t("set.sum.optional");
+    if (s.id === "grid") return t(d.grid_power ? "set.sum.ok" : "set.sum.noGrid");
+    if (s.id === "sources") return [n("pv_power") ? t("set.sum.pv", { n: n("pv_power") }) : "", d.battery_power ? t("set.sum.bat") : ""].filter(Boolean).join(" · ") || opt;
+    if (s.id === "car") return d.ev_power ? t("set.sum.ok") : opt;
+    if (s.id === "loads") return n("consumers") ? t("set.sum.devices", { n: n("consumers") }) : opt;
+    return d.price_entity ? t("set.sum.priceSensor") : `${Number(d.price ?? 30).toLocaleString(this._locale, { maximumFractionDigits: 2 })} ct/kWh`;
   }
 
   _visible(f) {
@@ -238,27 +240,28 @@ export class SettingsView {
   }
 
   _field(f) {
-    const err = this.errors[f.k];
-    const label = `<span class="fl" id="fl-${f.k}">${esc(f.label)}${f.req ? '<em aria-hidden="true">*</em>' : ""}${f.help ? info(f.help, `Hilfe: ${f.label}`) : ""}</span>`;
+    const err = this.errors[f.k], t = this.t, name = this._label(f.k);
+    // Help texts may hold simple markup (<strong>), so they are not escaped.
+    const label = `<span class="fl" id="fl-${f.k}">${esc(name)}${f.req ? '<em aria-hidden="true">*</em>' : ""}${f.help ? info(t(`set.h.${f.k}`), t("set.help", { l: name })) : ""}</span>`;
     let ctl;
     if (f.t === "bool") {
       const on = !!this.draft[f.k];
-      ctl = `<button type="button" class="sw" role="switch" aria-checked="${on}" data-sw="${f.k}" aria-labelledby="fl-${f.k}"><i></i>${on ? "An" : "Aus"}</button>`;
+      ctl = `<button type="button" class="sw" role="switch" aria-checked="${on}" data-sw="${f.k}" aria-labelledby="fl-${f.k}"><i></i>${esc(t(on ? "set.on" : "set.off"))}</button>`;
     } else if (f.t === "num") {
       const v = this.draft[f.k] ?? f.def ?? "";
       ctl = `<label class="num"><input type="number" inputmode="decimal" data-num="${f.k}" min="${f.min}" max="${f.max}" step="${f.step}" value="${esc(v)}" aria-labelledby="fl-${f.k}"${err ? ` aria-invalid="true" aria-describedby="fe-${f.k}"` : ""}><span>${esc(f.unit)}</span></label>`;
     } else if (f.multi) {
       const ids = this.draft[f.k] || [];
-      ctl = `<div class="chips" role="list" aria-labelledby="fl-${f.k}">${ids.map((id) => `<div class="chip" role="listitem">${this._ent(id)}<button type="button" class="ib" data-rm="${f.k}" data-id="${esc(id)}" aria-label="${esc(this._name(id))} entfernen">${uiIcon("close", 18)}</button></div>`).join("")}</div>`
-        + `<div class="ep">${this.openKey === f.k ? this._pop(f) : ""}<button type="button" class="btn add" data-open="${f.k}" aria-expanded="${this.openKey === f.k}">${uiIcon("plus", 18)}Hinzufügen</button></div>`;
+      ctl = `<div class="chips" role="list" aria-labelledby="fl-${f.k}">${ids.map((id) => `<div class="chip" role="listitem">${this._ent(id)}<button type="button" class="ib" data-rm="${f.k}" data-id="${esc(id)}" aria-label="${esc(t("set.remove", { n: this._name(id) }))}">${uiIcon("close", 18)}</button></div>`).join("")}</div>`
+        + `<div class="ep">${this.openKey === f.k ? this._pop(f) : ""}<button type="button" class="btn add" data-open="${f.k}" aria-expanded="${this.openKey === f.k}">${uiIcon("plus", 18)}${esc(t("set.add"))}</button></div>`;
     } else {
       const id = this.draft[f.k];
       ctl = `<div class="ep${id ? " has" : ""}"><button type="button" class="ep-field" data-open="${f.k}" aria-haspopup="listbox" aria-expanded="${this.openKey === f.k}" aria-labelledby="fl-${f.k}"${err ? ` aria-describedby="fe-${f.k}"` : ""}>`
-        + (id ? this._ent(id) : `<span class="ph">Auswählen …</span>`) + `<span class="chev">${uiIcon("chev", 18)}</span></button>`
-        + (id && !f.req ? `<button type="button" class="ib clr" data-clr="${f.k}" aria-label="${esc(f.label)} leeren">${uiIcon("close", 16)}</button>` : "")
+        + (id ? this._ent(id) : `<span class="ph">${esc(t("set.choose"))}</span>`) + `<span class="chev">${uiIcon("chev", 18)}</span></button>`
+        + (id && !f.req ? `<button type="button" class="ib clr" data-clr="${f.k}" aria-label="${esc(t("set.clear", { l: name }))}">${uiIcon("close", 16)}</button>` : "")
         + (this.openKey === f.k ? this._pop(f) : "") + "</div>";
     }
-    return `<div class="f${err ? " bad" : ""}${f.multi ? " wide" : ""}">${label}${ctl}${err ? `<span class="ferr" id="fe-${f.k}">${esc(ERRORS[err] || err)}</span>` : ""}</div>`;
+    return `<div class="f${err ? " bad" : ""}${f.multi ? " wide" : ""}">${label}${ctl}${err ? `<span class="ferr" id="fe-${f.k}">${esc(errText(t, err))}</span>` : ""}</div>`;
   }
 
   _name(id) {
@@ -267,10 +270,10 @@ export class SettingsView {
 
   _val(id) {
     const st = this.hass.states[id];
-    if (!st) return "fehlt";
+    if (!st) return this.t("set.gone");
     if (st.state === "unavailable" || st.state === "unknown") return "–";
     const u = unitOf(st), n = Number(st.state);
-    return Number.isFinite(n) ? `${n.toLocaleString(this.hass.locale?.language || "de", { maximumFractionDigits: 2 })}${u ? ` ${u}` : ""}` : st.state;
+    return Number.isFinite(n) ? `${n.toLocaleString(this._locale, { maximumFractionDigits: 2 })}${u ? ` ${u}` : ""}` : st.state;
   }
 
   _ent(id) {
@@ -289,13 +292,13 @@ export class SettingsView {
   }
 
   _pop(f) {
-    const opts = this._options(f);
+    const opts = this._options(f), t = this.t, name = this._label(f.k);
     this._opts = opts;
     this.active = Math.min(this.active, Math.max(0, opts.length - 1));
-    return `<div class="ep-pop"><div class="sb">${uiIcon("search", 18)}<input type="search" data-q="${f.k}" value="${esc(this.q)}" placeholder="Suchen …" aria-label="${esc(f.label)} suchen" role="combobox" aria-expanded="true" aria-controls="lb-${f.k}" aria-activedescendant="${opts.length ? `op-${this.active}` : ""}" autocomplete="off"></div>`
+    return `<div class="ep-pop"><div class="sb">${uiIcon("search", 18)}<input type="search" data-q="${f.k}" value="${esc(this.q)}" placeholder="${esc(t("set.search"))}" aria-label="${esc(t("set.searchL", { l: name }))}" role="combobox" aria-expanded="true" aria-controls="lb-${f.k}" aria-activedescendant="${opts.length ? `op-${this.active}` : ""}" autocomplete="off"></div>`
       + (opts.length
-        ? `<ul role="listbox" id="lb-${f.k}" aria-label="${esc(f.label)}">${opts.map((id, i) => `<li role="option" id="op-${i}" data-pick="${esc(id)}" aria-selected="${i === this.active}">${this._ent(id)}</li>`).join("")}</ul>`
-        : `<p class="none">Keine passende Entität${this.q ? ` für „${esc(this.q)}“` : ""}.</p>`) + "</div>";
+        ? `<ul role="listbox" id="lb-${f.k}" aria-label="${esc(name)}">${opts.map((id, i) => `<li role="option" id="op-${i}" data-pick="${esc(id)}" aria-selected="${i === this.active}">${this._ent(id)}</li>`).join("")}</ul>`
+        : `<p class="none">${esc(t("set.noMatch", { q: this.q }))}</p>`) + "</div>";
   }
 
   // ---------- interaction ----------
@@ -412,17 +415,17 @@ export class SettingsView {
         this.saved = structuredClone(out);
         this.draft = structuredClone(out);
         this.errors = {};
-        this.ctx.toast(r.changed ? "Gespeichert. Das Cockpit lädt neu." : "Keine Änderung.");
+        this.ctx.toast(this.t(r.changed ? "set.saved" : "set.noChange"));
         this.ctx.onSaved?.();
       } else {
         this.errors = r.errors || {};
         const unseen = Object.keys(this.errors).filter((k) => !FIELDS[k] || !this._visible(FIELDS[k]));
         this.ctx.toast(unseen.length
-          ? `Nicht gespeichert: ${unseen.map((k) => `${FIELDS[k]?.label || k} (${ERRORS[this.errors[k]] || this.errors[k]})`).join(", ")}`
-          : "Bitte die markierten Felder prüfen.");
+          ? this.t("set.notSaved", { list: unseen.map((k) => `${FIELDS[k] ? this._label(k) : k} (${errText(this.t, this.errors[k])})`).join(", ") })
+          : this.t("set.check"));
       }
     } catch (err) {
-      this.ctx.toast(`Speichern fehlgeschlagen: ${err?.message || err}`);
+      this.ctx.toast(this.t("set.saveFail", { e: err?.message || err }));
     } finally {
       this.busy = false;
       this.render();
@@ -432,4 +435,3 @@ export class SettingsView {
 }
 
 const norm = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== "" && v != null && !(Array.isArray(v) && !v.length)).sort(([a], [b]) => a.localeCompare(b)));
-const fmtNum = (v) => Number(v).toLocaleString("de", { maximumFractionDigits: 2 });
