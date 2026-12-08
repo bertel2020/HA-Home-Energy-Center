@@ -100,10 +100,10 @@ Bewusst vereinfacht: keine Ladeverluste, keine Leistungsgrenzen des Hausakkus, d
 
 Vereinfachungen: Alles aus Stundenmitteln der Langzeitstatistik. Ersparnis heißt: derselbe Verbrauch komplett aus dem Netz, abzüglich tatsächlichem Netzbezug, plus Einspeisevergütung. Ladekosten fürs Auto zählen nur den Netzanteil der jeweiligen Stunde.
 
-### Phase 5: Veröffentlichung
+### Phase 5: Veröffentlichung (CI umgesetzt, Repo bleibt vorerst privat)
 
-1. GitHub-Repo, HACS-Validierung, hassfest, CI mit pytest.
-2. Release-Post (Facebook und HA-Forum) mit echten Screenshots.
+1. GitHub-Repo, HACS-Validierung, hassfest, CI mit pytest (`.github/workflows/validate.yml`, `tests.yml`). Die Brands-Prüfung ist ausgesetzt, bis Logo und Icon bei `home-assistant/brands` liegen.
+2. Release-Post (Facebook und HA-Forum) mit echten Screenshots: zurückgestellt.
 
 ## 3. Weitere sinnvolle Erweiterungen (nicht eingeplant)
 
