@@ -11,6 +11,22 @@ const CAP = { vertical: 5, horizontal: 8 };
 const HISTORY_REFRESH_MS = 5 * 60 * 1000;
 const PLAY = "M7 4.5v15l13-7.5z", PAUSE = "M6.5 5h4v14h-4zM13.5 5h4v14h-4z";
 
+// IBM Plex, bundled like in the Zeitarchiv app, so both share one look and need no CDN.
+// @font-face does not work inside a shadow root, so the faces go into the document once.
+if (!document.getElementById("energy-cockpit-fonts")) {
+  const base = new URL("./fonts/", import.meta.url).href;
+  const LAT = "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD";
+  const EXT = "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF";
+  const face = (fam, w, file, range) => `@font-face{font-family:'${fam}';font-style:normal;font-weight:${w};font-display:swap;src:url(${base}${file}.woff2) format('woff2');unicode-range:${range}}`;
+  const st = document.createElement("style");
+  st.id = "energy-cockpit-fonts";
+  st.textContent = [
+    face("IBM Plex Sans", "100 700", "ibm-plex-sans-latin", LAT), face("IBM Plex Sans", "100 700", "ibm-plex-sans-latin-ext", EXT),
+    ...["500", "600"].flatMap((w) => [face("IBM Plex Mono", w, `ibm-plex-mono-${w}-latin`, LAT), face("IBM Plex Mono", w, `ibm-plex-mono-${w}-latin-ext`, EXT)]),
+  ].join("");
+  document.head.append(st);
+}
+
 class EnergyCockpitPanel extends HTMLElement {
   constructor() {
     super();
@@ -33,6 +49,7 @@ class EnergyCockpitPanel extends HTMLElement {
   set hass(hass) {
     const first = !this._hass;
     this._hass = hass;
+    this.toggleAttribute("dark", !!hass.themes?.darkMode);
     if (first) this._render();
     if (this._menu) this._menu.hass = hass;
     // Subscribe once; failures retry on a timer, never on every hass update.
@@ -161,25 +178,40 @@ class EnergyCockpitPanel extends HTMLElement {
     this.shadowRoot.innerHTML = `
       <style>
         :host{display:block;min-height:100vh;
-          --bg:var(--primary-background-color,#fff);--ink:var(--primary-text-color,#141414);--mute:var(--secondary-text-color,#5b6270);--rule:var(--divider-color,#e2e4e9);--accent:var(--primary-color,#03a9f4);
+          /* Zeitarchiv palette (green-tinted neutrals, teal accent). The energy colours follow HA, as in Zeitarchiv. */
+          --page:#F5F6F1;--surface:#FFFFFF;--surface-alt:#EEF1E9;--rule:#E1E6DB;--rule-strong:#CDD5C4;
+          --ink:#131C17;--mute:#4B584E;--faint:#677064;--accent:#0C6B5D;--accent-soft:#E1F1EC;
+          --warnc:#84681D;--warn-soft:#F5EDD3;--ok:#2E7D46;--danger:#A23B36;
+          --shadow:0 1px 2px rgba(19,28,23,.06),0 1px 1px rgba(19,28,23,.04);--lift:0 6px 16px -6px rgba(19,28,23,.16),0 2px 6px rgba(19,28,23,.05);
+          --sans:'IBM Plex Sans',system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,monospace;
           --pv:var(--energy-solar-color,#ff9800);--grid:var(--energy-grid-consumption-color,#488fc2);--ret:var(--energy-grid-return-color,#8353d1);
           --bat-in:var(--energy-battery-in-color,#f06292);--bat:var(--energy-battery-out-color,#4db6ac);--ev:var(--ec-ev-color,#43a047);
-          --idle:color-mix(in srgb,var(--mute) 45%,var(--bg));--warnc:var(--warning-color,#f9a825);
-          background:var(--bg);color:var(--ink);font-family:var(--ha-font-family-body,Roboto,system-ui,sans-serif)}
-        header{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:6px;height:var(--header-height,56px);padding:0 12px 0 4px;background:var(--app-header-background-color,var(--bg));color:var(--app-header-text-color,var(--ink));border-bottom:var(--app-header-border-bottom,1px solid var(--rule))}
-        header h1{flex:1;margin:0 0 0 8px;font-size:20px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-        .live{display:flex;align-items:center;gap:8px;font-size:14px;white-space:nowrap}
-        .live i{width:9px;height:9px;border-radius:50%;background:var(--success-color,#43a047)}
+          /* --bg is "the surface behind me": the page here, the card inside a card. */
+          --bg:var(--page);--idle:color-mix(in srgb,var(--mute) 45%,var(--bg));
+          background:linear-gradient(180deg,transparent,rgba(19,28,23,.055)) fixed,var(--page);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+        :host([dark]){
+          --page:#0E1512;--surface:#171F1B;--surface-alt:#1E2822;--rule:#2A362F;--rule-strong:#3A483E;
+          --ink:#E8ECE4;--mute:#9FAC9B;--faint:#838F85;--accent:#4FC3AE;--accent-soft:#173430;
+          --warnc:#D4B65E;--warn-soft:#332B14;--ok:#6FCB88;--danger:#E28A85;--ret:var(--energy-grid-return-color,#a280db);
+          --shadow:0 1px 2px rgba(0,0,0,.35);--lift:0 8px 20px -6px rgba(0,0,0,.6),0 2px 6px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.045);
+          background:linear-gradient(180deg,transparent,rgba(0,0,0,.3)) fixed,var(--page);color-scheme:dark}
+        header{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:6px;height:var(--header-height,56px);padding:0 12px 0 4px;background:var(--surface);color:var(--ink);border-bottom:1px solid var(--rule)}
+        header h1{flex:1;margin:0 0 0 8px;font-size:20px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .live{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
+        .live i{width:8px;height:8px;border-radius:50%;background:var(--ok)}
         .live.warn i{background:var(--warnc)}
-        main{max-width:1240px;margin:0 auto;padding:24px max(16px,3vw) 48px}
-        h2{font-size:clamp(24px,3.2vw,34px);line-height:1.12;margin:0 0 8px;font-weight:700;max-width:30ch;text-wrap:balance}
+        main{max-width:1240px;margin:0 auto;padding:28px max(16px,3vw) 56px}
+        h2{font-size:clamp(24px,3.2vw,34px);line-height:1.12;margin:0 0 8px;font-weight:700;letter-spacing:-.01em;max-width:30ch;text-wrap:balance}
         .lede{color:var(--mute);margin:0 0 12px;max-width:62ch;line-height:1.5}
-        .kpis{margin:0 0 8px;font-size:15px;color:var(--mute);max-width:62ch}.kpis b{color:var(--ink);font-variant-numeric:tabular-nums}
-        .banner{padding:12px 16px;border-radius:12px;margin:0 0 16px;border:1px solid color-mix(in srgb,var(--warnc) 55%,transparent);background:color-mix(in srgb,var(--warnc) 16%,var(--bg));max-width:72ch}
-        .hint{padding:12px 16px;border-radius:12px;margin:0 0 16px;border:1px solid var(--rule);max-width:72ch}
+        .kpis{margin:0 0 8px;font-size:15px;color:var(--mute);max-width:62ch}.kpis b{color:var(--ink);font-family:var(--mono);font-weight:600;font-variant-numeric:tabular-nums}
+        .banner{padding:10px 14px;border-radius:8px;margin:0 0 16px;border:1px solid color-mix(in srgb,var(--warnc) 45%,transparent);background:var(--warn-soft);max-width:72ch}
+        .hint{padding:9px 12px;border-radius:8px;margin:0 0 16px;border-left:3px solid var(--accent);background:var(--surface-alt);max-width:72ch}
         a{color:var(--accent)}
+        .card{--bg:var(--surface);background:var(--bg);border:1px solid var(--rule);border-radius:12px;box-shadow:var(--shadow),var(--lift);padding:16px 18px;margin:20px 0 0;min-width:0}
+        .card>h3:first-child{margin-top:0}
         #map{width:100%;margin:8px 0 0;overflow:hidden}
         #map svg{display:block;font-family:inherit;fill:var(--ink)}
+        #map .v{font-family:var(--mono);font-weight:600}
         .ln{transition:opacity .25s}
         .st{cursor:pointer;outline:none}
         .st:focus-visible .ring{stroke:var(--accent);stroke-width:3}
@@ -194,28 +226,29 @@ class EnergyCockpitPanel extends HTMLElement {
         table{border-collapse:collapse;width:100%;max-width:760px;margin:12px 0 4px;font-variant-numeric:tabular-nums}
         th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:right;font-weight:400}
         th:first-child,td:first-child{text-align:left;padding-left:0}
-        thead th{color:var(--mute);font-size:14px}tbody th{font-weight:600}
+        thead th{color:var(--faint);font-size:13px;font-weight:600;border-bottom:1.5px solid var(--rule-strong);white-space:nowrap}
+        tbody tr:last-child>*{border-bottom:0}tbody tr:hover>*{background:var(--surface-alt)}tbody th{font-weight:600}
         tbody small{display:block;color:var(--mute);font-weight:400;font-size:13px}
         #map.fc .ln{stroke-opacity:.5}#map.fc .trn{opacity:.5}
         .tl{margin:14px 0 0;max-width:100%}
         .tlrow{display:flex;align-items:center;gap:10px}
-        .play{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--rule);background:var(--bg);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+        .play{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--rule);background:var(--surface-alt);color:var(--ink);display:grid;place-items:center;cursor:pointer}
         .play svg{width:20px;height:20px;fill:currentColor}
         .strip{position:relative;flex:1;min-width:0;height:66px;border-radius:8px}
         .strip svg{display:block;width:100%;height:66px}
         .strip input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
         .strip:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:3px}
         .tlo{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:8px 0 0 50px;font-size:14px;color:var(--mute)}
-        .tlo output{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+        .tlo output{color:var(--ink);font-family:var(--mono);font-weight:600;font-variant-numeric:tabular-nums}
         .note{font-size:13px;color:var(--mute);max-width:72ch;margin:6px 0 0}
-        h3{font-size:18px;margin:32px 0 4px}
+        h3{font-size:17px;font-weight:700;margin:32px 0 4px}
         #daytab,#tab,.scroll{overflow-x:auto}
         .nudge{display:flex;gap:10px;align-items:flex-start;margin:0 0 10px;font-size:15px;color:var(--mute);max-width:70ch}
         .nudge svg,.tip svg{flex:none;margin-top:3px}.nudge strong,.tip strong{color:var(--ink);font-weight:600}
         .tiplist{display:grid;gap:12px;max-width:72ch}
         .tip{display:flex;gap:12px;align-items:flex-start}.tip p{margin:0;color:var(--mute);font-size:15px;line-height:1.5}
         td small{display:block;color:var(--mute);font-size:13px}
-        #balbody td{white-space:nowrap}#balbody td small{white-space:normal;min-width:9ch}
+        #balbody td,#daytab td{white-space:nowrap}#balbody td small{white-space:normal;min-width:9ch}
         .line{position:relative;height:14px;margin:58px 11px 52px}
         .line .rail{position:absolute;left:0;right:0;top:50%;height:4px;margin-top:-2px;border-radius:2px;background:var(--rule)}
         .line .fill{position:absolute;left:0;top:0;height:14px;border-radius:7px;background:var(--c)}
@@ -225,7 +258,7 @@ class EnergyCockpitPanel extends HTMLElement {
         .line .st.end{width:14px;height:14px;margin:-7px 0 0 -7px;border:3px solid var(--rule)}
         .line .res{position:absolute;top:-6px;width:2px;height:26px;margin-left:-1px;background:var(--mute)}
         .line .lb{position:absolute;transform:translateX(-50%);font-size:13px;line-height:1.3;color:var(--mute);white-space:nowrap;text-align:center}
-        .line .lb b{display:block;color:var(--ink);font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
+        .line .lb b{display:block;color:var(--ink);font-family:var(--mono);font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
         .line .lb.up{bottom:calc(100% + 14px)}.line .lb.dn{top:calc(100% + 14px)}
         .line .lb.e{transform:translateX(-100%);text-align:right}.line .lb.s{transform:translateX(-11px);text-align:left}
         .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px 40px}
@@ -238,15 +271,15 @@ class EnergyCockpitPanel extends HTMLElement {
         .route b{display:block;font-weight:700}.route span{color:var(--mute);font-size:15px}
         .ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 14px}
         .ctlname{font-weight:700;min-width:90px}
-        .seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--rule);border-radius:10px;overflow:hidden}
-        .seg button{font:inherit;font-size:14px;padding:8px 12px;border:0;border-right:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
-        .seg button:last-child{border-right:0}
-        .seg button[aria-pressed=true]{background:var(--ev);color:#fff;font-weight:700}
+        .seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:3px;background:var(--surface-alt);border:1px solid var(--rule);border-radius:8px}
+        .seg button{font:inherit;font-size:14px;padding:6px 12px;border:0;border-radius:6px;background:transparent;color:var(--mute);cursor:pointer}
+                .seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:var(--shadow)}
         .seg button:disabled{cursor:default}
         .tgt input{font:inherit;width:4.5em;padding:6px 8px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink)}
-        .err{color:var(--error-color,#c62828);font-size:14px;margin:4px 0 0}.err:empty{display:none}
+        .err{color:var(--danger);font-size:14px;margin:4px 0 0}.err:empty{display:none}
         .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
         .empty{max-width:56ch}
+        @media(max-width:600px){.card{padding:14px 12px;border-radius:10px}#mapcard{padding:8px 8px 14px}.seg{flex-wrap:nowrap}.seg button{padding:6px 8px;font-size:13px;white-space:nowrap}}
       </style>
       <header><span id="menu"></span><h1>Energy Cockpit</h1><div class="live" id="live" role="status"><i aria-hidden="true"></i><span>verbinde …</span></div></header>
       <main>
@@ -258,6 +291,7 @@ class EnergyCockpitPanel extends HTMLElement {
           <div id="nudge"></div>
           <p class="lede" id="lede"></p>
           <div id="hint"></div>
+          <div class="card" id="mapcard">
           <div id="map"></div>
           <div class="tl" id="tl" hidden>
             <div class="tlrow">
@@ -276,11 +310,12 @@ class EnergyCockpitPanel extends HTMLElement {
             <button class="lnk" type="button" id="motbtn" aria-pressed="false">Züge anhalten</button>
           </div>
           <div id="tab" hidden></div>
-          <section id="tips" hidden><h3>Empfehlungen</h3><div class="tiplist" id="tiplist"></div></section>
-          <section id="car" hidden><h3 id="carhead"></h3><p class="lede" id="carlede"></p><div id="carline"></div><div class="cols"><div id="carroute"></div><div id="carctl"></div></div></section>
-          <section id="bat" hidden><h3 id="bathead"></h3><p class="lede" id="batlede"></p><div id="batline"></div></section>
-          <section id="day" hidden><h3>Tagesbilanz</h3><div id="daytab"></div><p class="note" id="missing"></p></section>
-          <section id="balance"><h3 id="balhead">Monats- und Jahresbilanz</h3><div id="balbody"></div></section>
+          </div>
+          <section class="card" id="tips" hidden><h3>Empfehlungen</h3><div class="tiplist" id="tiplist"></div></section>
+          <section class="card" id="car" hidden><h3 id="carhead"></h3><p class="lede" id="carlede"></p><div id="carline"></div><div class="cols"><div id="carroute"></div><div id="carctl"></div></div></section>
+          <section class="card" id="bat" hidden><h3 id="bathead"></h3><p class="lede" id="batlede"></p><div id="batline"></div></section>
+          <section class="card" id="day" hidden><h3>Tagesbilanz</h3><div id="daytab"></div><p class="note" id="missing"></p></section>
+          <section class="card" id="balance"><h3 id="balhead">Monats- und Jahresbilanz</h3><div id="balbody"></div></section>
         </section>
       </main>`;
     // ha-menu-button is provided by the HA frontend; it opens the sidebar on narrow screens.
