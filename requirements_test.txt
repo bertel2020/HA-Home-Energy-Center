@@ -1,0 +1,5 @@
+# Test environment (python3.12 -m venv .venv && .venv/bin/pip install -r requirements_test.txt)
+pytest-homeassistant-custom-component
+home-assistant-frontend==20250109.2
+# pycares >= 4.9 leaves a shutdown thread behind that the HA 2025.1 test plugin rejects
+pycares<4.9

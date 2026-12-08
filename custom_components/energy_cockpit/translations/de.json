@@ -1,0 +1,153 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Netz",
+        "description": "Wähle den Zähler, der misst, was zwischen Haus und Netz fließt.",
+        "data": {
+          "grid_power": "Netzleistung",
+          "grid_invert": "Zähler zeigt Einspeisung positiv",
+          "house_power": "Zähler für den Hausverbrauch (optional)",
+          "stale_minutes": "Netzzähler gilt als offline nach"
+        },
+        "data_description": {
+          "grid_power": "Positiv, solange Strom aus dem Netz kommt. Zählt dein Zähler andersherum, schalte die Option darunter ein.",
+          "grid_invert": "Einschalten, wenn Einspeisung als positiver Wert erscheint.",
+          "house_power": "Ein zweiter Zähler für das ganze Haus. Er springt ein, wenn der Netzzähler ausfällt, und dient zur Plausibilitätsprüfung.",
+          "stale_minutes": "Nur sinnvoll, wenn dein Zähler regelmäßig meldet, auch bei gleichem Wert. 0 schaltet die Prüfung aus."
+        }
+      },
+      "sources": {
+        "title": "Quellen",
+        "description": "PV-Anlagen und Hausakku. Alles ist optional.",
+        "data": {
+          "pv_power": "PV-Leistung",
+          "battery_power": "Akkuleistung",
+          "battery_invert": "Akku zeigt Laden positiv",
+          "battery_soc": "Akku-Ladestand"
+        },
+        "data_description": {
+          "pv_power": "Ein Sensor pro Wechselrichter oder Balkonkraftwerk.",
+          "battery_power": "Positiv, solange der Akku das Haus versorgt.",
+          "battery_invert": "Einschalten, wenn Laden als positiver Wert erscheint."
+        }
+      },
+      "loads": {
+        "title": "Auto und Verbraucher",
+        "description": "Wallbox und die Geräte, die als eigene Linie erscheinen sollen.",
+        "data": {
+          "ev_power": "Wallbox-Leistung",
+          "ev_soc": "Ladestand Auto",
+          "ev_capacity": "Akkugröße Auto",
+          "consumers": "Verbraucher mit eigenem Zähler"
+        },
+        "data_description": {
+          "consumers": "Was übrig bleibt, erscheint als nicht erfasst."
+        }
+      },
+      "tariff": {
+        "title": "Tarif",
+        "description": "Damit zeigt das Cockpit, was der Netzstrom gerade kostet.",
+        "data": {
+          "price_entity": "Preis-Sensor (optional)",
+          "price": "Fester Preis",
+          "feed_in": "Einspeisevergütung"
+        },
+        "data_description": {
+          "price_entity": "Ein Sensor in EUR/kWh oder ct/kWh, zum Beispiel ein dynamischer Tarif. Er ersetzt den festen Preis."
+        }
+      }
+    },
+    "error": {
+      "entity_not_found": "Diese Entität gibt es nicht.",
+      "invalid_unit": "Dieser Sensor braucht die Einheit W, kW oder MW.",
+      "same_as_grid": "Wähle einen anderen Zähler als den Netzzähler.",
+      "invalid_price_unit": "Dieser Sensor braucht eine Preiseinheit wie ct/kWh, EUR/kWh oder EUR/MWh."
+    },
+    "abort": {
+      "single_instance_allowed": "Energy Cockpit ist schon eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Netz",
+        "description": "Wähle den Zähler, der misst, was zwischen Haus und Netz fließt.",
+        "data": {
+          "grid_power": "Netzleistung",
+          "grid_invert": "Zähler zeigt Einspeisung positiv",
+          "house_power": "Zähler für den Hausverbrauch (optional)",
+          "stale_minutes": "Netzzähler gilt als offline nach"
+        },
+        "data_description": {
+          "grid_power": "Positiv, solange Strom aus dem Netz kommt. Zählt dein Zähler andersherum, schalte die Option darunter ein.",
+          "grid_invert": "Einschalten, wenn Einspeisung als positiver Wert erscheint.",
+          "house_power": "Ein zweiter Zähler für das ganze Haus. Er springt ein, wenn der Netzzähler ausfällt, und dient zur Plausibilitätsprüfung.",
+          "stale_minutes": "Nur sinnvoll, wenn dein Zähler regelmäßig meldet, auch bei gleichem Wert. 0 schaltet die Prüfung aus."
+        }
+      },
+      "sources": {
+        "title": "Quellen",
+        "description": "PV-Anlagen und Hausakku. Alles ist optional.",
+        "data": {
+          "pv_power": "PV-Leistung",
+          "battery_power": "Akkuleistung",
+          "battery_invert": "Akku zeigt Laden positiv",
+          "battery_soc": "Akku-Ladestand"
+        },
+        "data_description": {
+          "pv_power": "Ein Sensor pro Wechselrichter oder Balkonkraftwerk.",
+          "battery_power": "Positiv, solange der Akku das Haus versorgt.",
+          "battery_invert": "Einschalten, wenn Laden als positiver Wert erscheint."
+        }
+      },
+      "loads": {
+        "title": "Auto und Verbraucher",
+        "description": "Wallbox und die Geräte, die als eigene Linie erscheinen sollen.",
+        "data": {
+          "ev_power": "Wallbox-Leistung",
+          "ev_soc": "Ladestand Auto",
+          "ev_capacity": "Akkugröße Auto",
+          "consumers": "Verbraucher mit eigenem Zähler"
+        },
+        "data_description": {
+          "consumers": "Was übrig bleibt, erscheint als nicht erfasst."
+        }
+      },
+      "tariff": {
+        "title": "Tarif",
+        "description": "Damit zeigt das Cockpit, was der Netzstrom gerade kostet.",
+        "data": {
+          "price_entity": "Preis-Sensor (optional)",
+          "price": "Fester Preis",
+          "feed_in": "Einspeisevergütung"
+        },
+        "data_description": {
+          "price_entity": "Ein Sensor in EUR/kWh oder ct/kWh, zum Beispiel ein dynamischer Tarif. Er ersetzt den festen Preis."
+        }
+      }
+    },
+    "error": {
+      "entity_not_found": "Diese Entität gibt es nicht.",
+      "invalid_unit": "Dieser Sensor braucht die Einheit W, kW oder MW.",
+      "same_as_grid": "Wähle einen anderen Zähler als den Netzzähler.",
+      "invalid_price_unit": "Dieser Sensor braucht eine Preiseinheit wie ct/kWh, EUR/kWh oder EUR/MWh."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "house_power": {
+        "name": "Hausverbrauch"
+      },
+      "unmetered_power": {
+        "name": "Nicht erfasster Verbrauch"
+      },
+      "self_sufficiency": {
+        "name": "Autarkie"
+      },
+      "grid_cost_rate": {
+        "name": "Netzkosten pro Stunde"
+      }
+    }
+  }
+}
