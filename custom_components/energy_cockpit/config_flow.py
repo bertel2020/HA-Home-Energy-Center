@@ -1,0 +1,179 @@
+"""Config and options flow: map your own entities to energy roles."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import voluptuous as vol
+
+from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import selector as sel
+
+from .const import (
+    CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_CAPACITY,
+    CONF_EV_POWER, CONF_EV_SOC, CONF_FEED_IN, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER,
+    CONF_PRICE, CONF_PRICE_ENTITY, CONF_PV_POWER, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
+    DEFAULT_PRICE_CT, DEFAULT_STALE_MINUTES, DOMAIN, NAME, PRICE_UNITS,
+)
+from .model import UNIT_FACTORS
+
+POWER = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="power"))
+POWER_MULTI = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="power", multiple=True))
+SENSOR = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor"))
+SWITCH = sel.BooleanSelector()
+CENT = sel.NumberSelector(sel.NumberSelectorConfig(min=0, max=200, step=0.01, unit_of_measurement="ct/kWh", mode=sel.NumberSelectorMode.BOX))
+MINUTES = sel.NumberSelector(sel.NumberSelectorConfig(min=0, max=60, step=1, unit_of_measurement="min", mode=sel.NumberSelectorMode.BOX))
+KWH = sel.NumberSelector(sel.NumberSelectorConfig(min=1, max=250, step=0.1, unit_of_measurement="kWh", mode=sel.NumberSelectorMode.BOX))
+
+POWER_KEYS = (CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_BATTERY_POWER, CONF_EV_POWER)
+POWER_LIST_KEYS = (CONF_PV_POWER, CONF_CONSUMERS)
+
+
+def _opt(key: str, values: dict[str, Any], default: Any = None) -> vol.Optional:
+    """Optional field that shows the current value as suggestion."""
+    value = values.get(key, default)
+    return vol.Optional(key, description={"suggested_value": value} if value is not None else None)
+
+
+def grid_schema(v: dict[str, Any]) -> vol.Schema:
+    return vol.Schema({
+        vol.Required(CONF_GRID_POWER, default=v.get(CONF_GRID_POWER, vol.UNDEFINED)): POWER,
+        vol.Required(CONF_GRID_INVERT, default=v.get(CONF_GRID_INVERT, False)): SWITCH,
+        _opt(CONF_HOUSE_POWER, v): POWER,
+        vol.Required(CONF_STALE_MINUTES, default=v.get(CONF_STALE_MINUTES, DEFAULT_STALE_MINUTES)): MINUTES,
+    })
+
+
+def sources_schema(v: dict[str, Any]) -> vol.Schema:
+    return vol.Schema({
+        _opt(CONF_PV_POWER, v): POWER_MULTI,
+        _opt(CONF_BATTERY_POWER, v): POWER,
+        vol.Required(CONF_BATTERY_INVERT, default=v.get(CONF_BATTERY_INVERT, False)): SWITCH,
+        _opt(CONF_BATTERY_SOC, v): SENSOR,
+    })
+
+
+def loads_schema(v: dict[str, Any]) -> vol.Schema:
+    return vol.Schema({
+        _opt(CONF_EV_POWER, v): POWER,
+        _opt(CONF_EV_SOC, v): SENSOR,
+        _opt(CONF_EV_CAPACITY, v): KWH,
+        _opt(CONF_CONSUMERS, v): POWER_MULTI,
+    })
+
+
+def tariff_schema(v: dict[str, Any]) -> vol.Schema:
+    return vol.Schema({
+        _opt(CONF_PRICE_ENTITY, v): SENSOR,
+        vol.Required(CONF_PRICE, default=v.get(CONF_PRICE, DEFAULT_PRICE_CT)): CENT,
+        vol.Required(CONF_FEED_IN, default=v.get(CONF_FEED_IN, DEFAULT_FEED_IN_CT)): CENT,
+    })
+
+
+def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
+    """Return field errors: unknown entities or power sensors without a usable unit."""
+    errors: dict[str, str] = {}
+
+    def check(key: str, entity_id: str) -> None:
+        state = hass.states.get(entity_id)
+        if state is None:
+            errors[key] = "entity_not_found"
+        elif state.attributes.get("restored"):
+            return  # placeholder while the source integration is still starting
+        elif state.attributes.get(ATTR_UNIT_OF_MEASUREMENT) not in UNIT_FACTORS:
+            errors[key] = "invalid_unit"
+
+    for key in POWER_KEYS:
+        if data.get(key):
+            check(key, data[key])
+    for key in POWER_LIST_KEYS:
+        for entity_id in data.get(key) or []:
+            check(key, entity_id)
+    if data.get(CONF_PRICE_ENTITY):
+        state = hass.states.get(data[CONF_PRICE_ENTITY])
+        unit = str((state.attributes if state else {}).get(ATTR_UNIT_OF_MEASUREMENT, "")).replace(" ", "").lower()
+        if state is None:
+            errors[CONF_PRICE_ENTITY] = "entity_not_found"
+        elif unit not in PRICE_UNITS:
+            errors[CONF_PRICE_ENTITY] = "invalid_price_unit"
+    if data.get(CONF_HOUSE_POWER) and data.get(CONF_HOUSE_POWER) == data.get(CONF_GRID_POWER):
+        errors[CONF_HOUSE_POWER] = "same_as_grid"
+    return errors
+
+
+class EnergyCockpitConfigFlow(ConfigFlow, domain=DOMAIN):
+    """Four short steps: grid, sources, loads, tariff."""
+
+    VERSION = 1
+
+    def __init__(self) -> None:
+        self.data: dict[str, Any] = {}
+
+    async def _step(self, step_id: str, schema_fn, user_input, next_step) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            errors = validate(self.hass, user_input)
+            if not errors:
+                self.data.update(user_input)
+                return await next_step()
+        values = {**self.data, **(user_input or {})}
+        return self.async_show_form(step_id=step_id, data_schema=schema_fn(values), errors=errors)
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self._step("user", grid_schema, user_input, self.async_step_sources)
+
+    async def async_step_sources(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self._step("sources", sources_schema, user_input, self.async_step_loads)
+
+    async def async_step_loads(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self._step("loads", loads_schema, user_input, self.async_step_tariff)
+
+    async def async_step_tariff(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self._step("tariff", tariff_schema, user_input, self._finish)
+
+    async def _finish(self) -> ConfigFlowResult:
+        return self.async_create_entry(title=NAME, data=self.data)
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry) -> EnergyCockpitOptionsFlow:
+        return EnergyCockpitOptionsFlow()
+
+
+class EnergyCockpitOptionsFlow(OptionsFlow):
+    """Change the mapping later; same steps, prefilled."""
+
+    def __init__(self) -> None:
+        self.data: dict[str, Any] = {}
+
+    async def _step(self, step_id: str, schema_fn, user_input, next_step) -> ConfigFlowResult:
+        if not self.data:
+            self.data = {**self.config_entry.data, **self.config_entry.options}
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            errors = validate(self.hass, user_input)
+            if not errors:
+                # Cleared optional fields are missing from user_input: drop them explicitly.
+                for key in schema_fn({}).schema:
+                    self.data.pop(str(key), None)
+                self.data.update(user_input)
+                return await next_step()
+        values = {**self.data, **(user_input or {})}
+        return self.async_show_form(step_id=step_id, data_schema=schema_fn(values), errors=errors)
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self._step("init", grid_schema, user_input, self.async_step_sources)
+
+    async def async_step_sources(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self._step("sources", sources_schema, user_input, self.async_step_loads)
+
+    async def async_step_loads(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self._step("loads", loads_schema, user_input, self.async_step_tariff)
+
+    async def async_step_tariff(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self._step("tariff", tariff_schema, user_input, self._finish)
+
+    async def _finish(self) -> ConfigFlowResult:
+        return self.async_create_entry(data=self.data)

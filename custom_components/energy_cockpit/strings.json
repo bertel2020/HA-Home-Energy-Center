@@ -1,0 +1,153 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Grid",
+        "description": "Pick the meter that measures what flows between your house and the grid.",
+        "data": {
+          "grid_power": "Grid power",
+          "grid_invert": "Meter shows export as positive",
+          "house_power": "House consumption meter (optional)",
+          "stale_minutes": "Grid meter counts as offline after"
+        },
+        "data_description": {
+          "grid_power": "Positive while drawing from the grid. If your meter does it the other way round, switch on the option below.",
+          "grid_invert": "Switch on if export shows up as a positive value.",
+          "house_power": "A second meter for the whole house, used as fallback when the grid meter is offline and for a plausibility check.",
+          "stale_minutes": "Only if your meter reports regularly, even when the value stays the same. 0 switches the check off."
+        }
+      },
+      "sources": {
+        "title": "Sources",
+        "description": "Solar systems and home battery. Everything is optional.",
+        "data": {
+          "pv_power": "Solar power",
+          "battery_power": "Battery power",
+          "battery_invert": "Battery shows charging as positive",
+          "battery_soc": "Battery charge level"
+        },
+        "data_description": {
+          "pv_power": "One sensor per inverter or balcony system.",
+          "battery_power": "Positive while the battery supplies the house.",
+          "battery_invert": "Switch on if charging shows up as a positive value."
+        }
+      },
+      "loads": {
+        "title": "Car and consumers",
+        "description": "Wallbox and the devices you want to see as separate lines.",
+        "data": {
+          "ev_power": "Wallbox power",
+          "ev_soc": "Car charge level",
+          "ev_capacity": "Car battery capacity",
+          "consumers": "Consumers with their own meter"
+        },
+        "data_description": {
+          "consumers": "Whatever is left over is shown as unmetered."
+        }
+      },
+      "tariff": {
+        "title": "Tariff",
+        "description": "Used to show what the grid costs right now.",
+        "data": {
+          "price_entity": "Price sensor (optional)",
+          "price": "Fixed price",
+          "feed_in": "Feed-in tariff"
+        },
+        "data_description": {
+          "price_entity": "A sensor in EUR/kWh or ct/kWh, for example a dynamic tariff. It replaces the fixed price."
+        }
+      }
+    },
+    "error": {
+      "entity_not_found": "This entity does not exist.",
+      "invalid_unit": "This sensor needs the unit W, kW or MW.",
+      "same_as_grid": "Choose a different meter than the grid meter.",
+      "invalid_price_unit": "This sensor needs a price unit such as ct/kWh, EUR/kWh or EUR/MWh."
+    },
+    "abort": {
+      "single_instance_allowed": "Energy Cockpit is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Grid",
+        "description": "Pick the meter that measures what flows between your house and the grid.",
+        "data": {
+          "grid_power": "Grid power",
+          "grid_invert": "Meter shows export as positive",
+          "house_power": "House consumption meter (optional)",
+          "stale_minutes": "Grid meter counts as offline after"
+        },
+        "data_description": {
+          "grid_power": "Positive while drawing from the grid. If your meter does it the other way round, switch on the option below.",
+          "grid_invert": "Switch on if export shows up as a positive value.",
+          "house_power": "A second meter for the whole house, used as fallback when the grid meter is offline and for a plausibility check.",
+          "stale_minutes": "Only if your meter reports regularly, even when the value stays the same. 0 switches the check off."
+        }
+      },
+      "sources": {
+        "title": "Sources",
+        "description": "Solar systems and home battery. Everything is optional.",
+        "data": {
+          "pv_power": "Solar power",
+          "battery_power": "Battery power",
+          "battery_invert": "Battery shows charging as positive",
+          "battery_soc": "Battery charge level"
+        },
+        "data_description": {
+          "pv_power": "One sensor per inverter or balcony system.",
+          "battery_power": "Positive while the battery supplies the house.",
+          "battery_invert": "Switch on if charging shows up as a positive value."
+        }
+      },
+      "loads": {
+        "title": "Car and consumers",
+        "description": "Wallbox and the devices you want to see as separate lines.",
+        "data": {
+          "ev_power": "Wallbox power",
+          "ev_soc": "Car charge level",
+          "ev_capacity": "Car battery capacity",
+          "consumers": "Consumers with their own meter"
+        },
+        "data_description": {
+          "consumers": "Whatever is left over is shown as unmetered."
+        }
+      },
+      "tariff": {
+        "title": "Tariff",
+        "description": "Used to show what the grid costs right now.",
+        "data": {
+          "price_entity": "Price sensor (optional)",
+          "price": "Fixed price",
+          "feed_in": "Feed-in tariff"
+        },
+        "data_description": {
+          "price_entity": "A sensor in EUR/kWh or ct/kWh, for example a dynamic tariff. It replaces the fixed price."
+        }
+      }
+    },
+    "error": {
+      "entity_not_found": "This entity does not exist.",
+      "invalid_unit": "This sensor needs the unit W, kW or MW.",
+      "same_as_grid": "Choose a different meter than the grid meter.",
+      "invalid_price_unit": "This sensor needs a price unit such as ct/kWh, EUR/kWh or EUR/MWh."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "house_power": {
+        "name": "House consumption"
+      },
+      "unmetered_power": {
+        "name": "Unmetered consumption"
+      },
+      "self_sufficiency": {
+        "name": "Self-sufficiency"
+      },
+      "grid_cost_rate": {
+        "name": "Grid cost per hour"
+      }
+    }
+  }
+}

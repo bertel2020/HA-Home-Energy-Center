@@ -1,0 +1,110 @@
+# Energy Cockpit: Prüfung und Umsetzungsplan
+
+Stand 8. Dezember 2026. Grundlage: das Klick-Mockup (`mockup/index.html`), das Integrationsgerüst 0.1.0 (`custom_components/energy_cockpit`) und deine echte HA (2026.12.1).
+
+## 1. Ergebnis der Gesamtprüfung
+
+### Aufteilung und Panel
+
+- **Fünf statt sechs Bereiche.** „Heute“ und „Prognose“ haben sich überschnitten, weil die Zeitleiste beides schon abdeckt. Neu: **Jetzt · Verlauf · Geräte · Auto & Akku · Daten**.
+- **Jetzt** beantwortet drei Fragen in dieser Reihenfolge: Was passiert gerade (Satz), was kostet das (Kostenzeile), was sollte ich tun (eine Empfehlung). Darunter kommt der Plan mit Zeitleiste.
+- **Eigene Seite in der Seitenleiste** (panel_custom), kein Dashboard. Damit gibt es eigene Navigation, eigenes Layout und kein Kartenraster. Später kann es eine kleine Lovelace-Karte als Ableger geben (siehe Erweiterungen).
+- **Einstellungen gehören in den HA-Dialog** (Options Flow), nicht ins Panel. Das Panel zeigt die Zuordnung nur an und verlinkt dorthin.
+
+### Darstellung
+
+- Bleibt: **ein** markantes Element, der Liniennetzplan. Alles drumherum bleibt ruhig: Sätze statt Kachelwände, HA-Farben und HA-Schrift.
+- **Barrierefreiheit:** Der Plan bekommt eine Tabellenansicht („Als Tabelle zeigen“). Die Züge lassen sich anhalten und stehen bei „Bewegung reduzieren“ von selbst still. Der Zeitregler ist per Tastatur bedienbar und wird mit Uhrzeit vorgelesen.
+- **Zustände:** Für erster Start, Netzzähler offline, Neuladen nach Einstellungsänderung, Rückblick, Prognose und Beispiel sagt die Seite jeweils in Worten, was los ist. Eine Farbe allein reicht dafür nie.
+
+### Logik (im Gerüst umgesetzt und getestet)
+
+- Vorzeichen werden pro Rolle vereinheitlicht. Bei dir ist das der Akku der Solarbank, der Laden positiv zählt.
+- Bilanz: Haus = Netz + PV + Akku. Die Herkunft wird verursachergerecht verteilt: Einspeisung zuerst aus PV, dann aus dem Akku. Laden zuerst aus PV, dann aus dem Netz.
+- **Review-Fund behoben:** Speist ein Akku ins Netz, wurde der Hausverbrauch zu hoch berechnet.
+- Ersatzwert, wenn der Netzzähler ausfällt: Der Hauszähler (dein Shelly-Kreis) springt ein, die Seite zeigt den Wert als geschätzt.
+- Die Offline-Erkennung über „keine Meldung seit X Minuten“ ist **abschaltbar und standardmäßig aus**. Manche Integrationen melden nur bei Wertänderung, dann gäbe es Fehlalarme. Dein EDL21 meldet laufend, bei dir sind 5 Minuten sinnvoll.
+- Die Plausibilitätsprüfung vergleicht die berechnete Bilanz mit dem Hauszähler. Bei dir liegt die Abweichung bei 11 W (0,4 %).
+- Preise: Unterstützt werden ein fester Preis oder ein Sensor in ct/kWh, EUR/kWh oder EUR/MWh (EPEX). Andere Einheiten lehnt die Einrichtung ab.
+
+### Sicherheit
+
+- Das Panel liest nur. Der Websocket liefert dieselben Werte, die jeder angemeldete HA-Nutzer ohnehin sieht. Admin-Pflicht braucht es dafür nicht.
+- Steuerung (Lademodus, Ladeziel) kommt später **nur über HA-Dienste mit den Rechten des Nutzers** (`hass.callService`). Das Panel bekommt keine eigenen Rechte.
+- Alle Namen aus HA werden vor der Ausgabe escaped, damit kein XSS über Entitätsnamen möglich ist.
+- Es werden keine Tokens oder Zugangsdaten gespeichert. Die Diagnose enthält nur Entitäts-IDs und Leistungswerte.
+- Ausgeliefert wird nur der eigene `frontend/`-Ordner. Der Cache-Bust läuft über einen Inhalts-Hash.
+
+### Performance
+
+- Die Integration fragt nicht ab, sie reagiert auf Zustandsänderungen der zugeordneten Sensoren. Schübe werden in 1 s zusammengefasst. Die Rechnung ist O(Anzahl Sensoren).
+- Das Panel bekommt Push-Daten über den Websocket statt aller HA-Zustände. Es baut den Plan nur bei Größenänderung neu auf und aktualisiert sonst nur die Werte (Phase 1).
+- Die Züge laufen über requestAnimationFrame mit etwa 30 fps. Sie pausieren, wenn der Plan nicht sichtbar ist, und lassen sich abschalten, was für Wandtablets wichtig ist.
+- Der Verlauf kommt aus der Langzeitstatistik (Stundenwerte) statt aus der Rohhistorie. Das sind 72 Werte pro Sensor statt Tausender.
+
+### Was im Mockup noch geschätzt ist
+
+- Die Aufteilung auf die Verbraucher im Rückblick. Die Integration nimmt dafür die echten Stundenwerte aus der Statistik.
+- Der Stundenverlauf der Prognose. Die Integration liest die Stundenwerte direkt aus Forecast.Solar (`energy/solar_forecast`).
+- Der Verbrauch in der Prognose („wie gestern“). Später wird daraus ein Mittel über die letzten 7 Tage gleichen Wochentyps.
+
+## 2. Umsetzungsplan
+
+### Phase 0: Gerüst ✓ (erledigt)
+
+- Config Flow mit vier Schritten und Options Flow, beide mit Prüfung von Einheit und Existenz.
+- Ereignisgetriebener Coordinator, Rechenmodell mit 10 Modelltests.
+- 4 Sensoren: Hausverbrauch, nicht erfasst, Autarkie und Netzkosten pro Stunde.
+- Seitenleisten-Panel mit Live-Websocket. Es bleibt nach einem Neuladen verbunden und versucht es bei Fehlern mit Wartezeit erneut.
+- Diagnose, Übersetzungen DE/EN, README, HACS-Datei.
+- 14 Tests insgesamt, alle grün (HA 2025.1).
+
+### Phase 1: Liniennetz im echten Panel (nächster Schritt)
+
+1. Plan-Renderer aus dem Mockup als eigenes Modul übernehmen (`frontend/flow-map.js`): route, offset, Abrundung, Gehäuse, Spuren pro Herkunft, Stationen, Züge.
+2. Den Plan aus der Zuordnung erzeugen statt fest verdrahtet: beliebig viele PV-Quellen und Verbraucher, Akku als Zwischenstation, Wallbox als Endstation.
+3. Kopfsatz, Kostenzeile und Zustände wie im Mockup, also Offline, Neuladen, erster Start.
+4. Tabellenansicht und Schalter für die Züge, Tastaturauswahl der Stationen.
+5. Prüfung in echter HA: Seitenleiste, schmal und breit, hell und dunkel, Companion-App.
+
+### Phase 2: Verlauf und Prognose
+
+1. Websocket-Befehl `energy_cockpit/history`: Stundenwerte aus der Langzeitstatistik (`recorder.statistics_during_period`) für gestern und heute.
+2. Prognose aus Forecast.Solar (Stundenwerte) und Verbrauchsprofil (Mittel der letzten 7 Tage).
+3. Zeitleiste im Panel: Rückblick, jetzt und Prognose bis morgen 24 Uhr.
+4. Tagesbilanz: Netz, PV, Autarkie und Kosten seit Mitternacht.
+5. Pro Array eine Prognosequelle wählbar. Bei dir: Balkon nur Forecast.Solar, kein doppeltes Solcast.
+
+### Phase 3: Auto und Akku
+
+1. Ladelinie und Fahrplan bis zum Ladeziel aus Ladestand, Akkugröße und Wallbox-Leistung.
+2. evcc-Anbindung lesend: Modus, Ladeziel, Plan.
+3. evcc-Anbindung steuernd: Modus und Ladeziel über die evcc-Entitäten (`select`/`number`). Nur Admins, jede Änderung mit Bestätigung; andere Nutzer sehen Modus und Ladeziel nur. Die Prüfung läuft serverseitig im Websocket-Befehl, nicht nur im Panel.
+4. Hausakku-Prognose: Füllstand bis Sonnenuntergang und Reichweite in den Abend.
+5. Benachrichtigung „genug Sonne fürs Auto“ als Blueprint oder eingebauter Auslöser, abschaltbar.
+
+### Phase 4: Empfehlungen und Optimierung
+
+1. Regelwerk für Empfehlungen: Geräte-Zeitfenster aus PV-Prognose und Tarif, „Auto nicht auf PV warten lassen“, Akku-Hinweise.
+2. Tarifvergleich: „Mit dynamischem Tarif (EPEX) hättest du diesen Monat X € gespart oder mehr bezahlt.“ Deine drei EPEX-Sensoren liefern die Daten.
+3. Monats- und Jahresbilanz: Ersparnis durch PV, Autarkie, Ladekosten Auto.
+
+### Phase 5: Veröffentlichung
+
+1. GitHub-Repo, HACS-Validierung, hassfest, CI mit pytest.
+2. Release-Post (Facebook und HA-Forum) mit echten Screenshots.
+
+## 3. Weitere sinnvolle Erweiterungen (nicht eingeplant)
+
+- **Lovelace-Karte** mit dem kleinen Plan für Dashboards und Wandtablets.
+- **Ereignisse im Plan**, zum Beispiel „Waschmaschine fertig“ oder „Auto voll“ als kurze Markierung in der Zeitleiste.
+- **Anomalien:** Grundlast ungewöhnlich hoch, Gerät läuft seit Stunden.
+- **Mehrere Tarifzonen**, Wärmepumpen-Tarif oder getrennte Zähler.
+- **Export** des Tages als CSV für die eigene Auswertung.
+- **Einstellbarer Startbereich**, damit ein Wandtablet direkt den Plan im Vollbild zeigt.
+
+## 4. Entscheidungen (8. Dezember 2026)
+
+- Panel-Sichtbarkeit: für alle Nutzer, wie im Gerüst. Einstellungen ändern nur Admins.
+- evcc: steuerbar aus dem Panel, aber nur für Admins und mit Bestätigung (Phase 3, Schritt 3).
+- Repo: erst privat auf GitHub (`bertel2020/HA-Energy-Cockpit`), öffentlich frühestens nach Phase 2 im echten HA.

@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Energy Cockpit Mockup</title>
+<meta name="claude:search" content="Klickbares Mockup eines Energie-Cockpits als Home-Assistant-Seitenleisten-Panel. Zeigt den Live-Energiefluss zwischen Netz, PV-Dach, Balkonkraftwerk, Akku, Wallbox und Verbrauchern als moderner Liniennetzplan mit fahrenden Zügen: Das Haus ist der Umsteigeknoten, jeder Verbraucher wird von einer Sonnen- und einer Netzlinie bedient. Dazu Tagesverlauf, Prognose, E-Auto, Akku und eine Bilanzprüfung.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a calm control-room panel, dense and exact
+   IDEA a modern transit map of the house: sources are lines, the house is the interchange, consumers are termini
+   PICTURE rounded 45° lines with casing and soft glow; every consumer is served by two parallel lines, sun and grid, sized by origin; small trains ride the lines
+   COLOUR HA theme tokens first (energy colours of the HA energy dashboard), own values only as fallback; EV green as the one colour HA does not define
+   TYPE HA body font when embedded; Figtree in the mockup. 800 for figures and titles, 400-600 for text
+   LAYOUT HA-style top bar + sticky section tabs; finding + key figures, then the map full width; below: day chart beside forecast, then devices, car, battery, data check; phone stacks */
+:root{color-scheme:light dark;
+--bg:var(--primary-background-color,light-dark(#ffffff,#111318));--surface:var(--secondary-background-color,light-dark(#f3f4f6,#1b1e25));--ink:var(--primary-text-color,light-dark(#141414,#e8eaed));--mute:var(--secondary-text-color,light-dark(#5b6270,#a0a7b4));--rule:var(--divider-color,light-dark(#e2e4e9,#2a2f39));
+--accent:var(--primary-color,#03a9f4);
+--pv:var(--energy-solar-color,#ff9800);--grid:var(--energy-grid-consumption-color,#488fc2);--ret:var(--energy-grid-return-color,#8353d1);--bat-in:var(--energy-battery-in-color,#f06292);--bat:var(--energy-battery-out-color,#4db6ac);--ev:var(--ec-ev-color,#43a047);--house:var(--ink);--idle:light-dark(#c4c8d0,#3d4450);
+--ok:var(--success-color,light-dark(#2e7d32,#66bb6a));--bad:var(--error-color,light-dark(#c62828,#ef5350));--warnc:var(--warning-color,#f9a825)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+html{scroll-padding-top:116px}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 var(--ha-font-family-body,Figtree),Figtree,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:6px;height:56px;padding:0 max(8px,3vw) 0 max(4px,2vw);background:var(--bg);border-bottom:1px solid var(--rule)}
+.menu{flex:none;width:48px;height:48px;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--ink);cursor:pointer}
+.menu:hover{background:var(--surface)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.state{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 16px;font-size:14px;color:var(--mute)}
+.banner{display:none;grid-template-columns:auto 1fr;gap:12px;align-items:start;padding:12px 16px;border-radius:12px;margin:0 0 16px;background:color-mix(in srgb,var(--warnc) 16%,var(--bg));border:1px solid color-mix(in srgb,var(--warnc) 55%,transparent)}
+.banner p{margin:0;font-size:15px}
+.off .banner{display:grid}
+.bar h1{font-size:20px;font-weight:600;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.live{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute);white-space:nowrap}
+.live i{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 var(--ok);animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 7px transparent}}
+nav{position:sticky;top:56px;z-index:4;background:var(--bg);display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:0 max(16px,3vw);border-bottom:1px solid var(--rule);mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent)}
+nav a{flex:none;padding:12px 14px;color:var(--mute);text-decoration:none;font-weight:600;font-size:15px;border-bottom:3px solid transparent}
+nav a:hover,nav a:focus-visible{color:var(--ink);outline:none}
+nav a.on{color:var(--ink);border-color:var(--ink)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,3vw)}
+.band{padding-block:clamp(22px,3vw,40px)}
+.band+.band{border-top:1px solid var(--rule)}
+h2{font-size:clamp(24px,3.2vw,34px);line-height:1.1;letter-spacing:-.02em;font-weight:800;margin:0 0 6px;text-wrap:balance;max-width:28ch}
+h3{font-size:22px;line-height:1.15;letter-spacing:-.01em;font-weight:800;margin:0 0 4px}
+.lede{color:var(--mute);margin:0 0 20px;max-width:62ch}
+.kpis{margin:-8px 0 8px;font-size:15px;color:var(--mute);max-width:62ch}.kpis b{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+.fig{position:relative;min-height:420px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#map{min-height:0;height:clamp(540px,46vw,600px)}
+.ln{transition:opacity .25s}
+#map.fc .ln{opacity:.55}
+#map.fc #trn{opacity:.5}
+#scn{display:flex;overflow-x:auto;max-width:100%;scrollbar-width:none}
+#scnNote:empty{display:none}
+.exrow{margin:14px 0 0}
+.tl{display:grid;grid-template-columns:44px minmax(0,1fr) 10em;gap:14px;align-items:center;margin:2px 0 10px}
+.tl.dim .tlt{opacity:.45}
+.play{width:44px;height:44px;border-radius:50%;border:1px solid var(--rule);background:var(--bg);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.play:hover{background:var(--surface)}
+.tlt{position:relative;height:58px;transition:opacity .2s}
+#tlsvg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#tl{position:absolute;inset:0;width:100%;height:100%;margin:0;background:none;-webkit-appearance:none;appearance:none;cursor:pointer}
+#tl:focus-visible{outline:none}
+#tl::-webkit-slider-runnable-track{height:58px;background:none}
+#tl::-moz-range-track{height:58px;background:none}
+#tl::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:58px;background:none;border:0}
+#tl::-moz-range-thumb{width:22px;height:58px;background:none;border:0}
+.tl .knob{stroke:var(--ink)}.tl.kf .knob{stroke:var(--accent)}.tl.kf .halo{opacity:1}
+#tlo{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+#tlo small{display:block;font-weight:400;font-size:13px;color:var(--mute)}
+@media(max-width:680px){.tl{grid-template-columns:44px minmax(0,1fr)}#tlo{grid-column:1/-1;order:-1}}
+#scn{--l:#000;--r:#000;-webkit-mask-image:linear-gradient(90deg,var(--l),#000 40px,#000 calc(100% - 40px),var(--r));mask-image:linear-gradient(90deg,var(--l),#000 40px,#000 calc(100% - 40px),var(--r))}
+#scn.more{--r:transparent}#scn.ml{--l:transparent}
+#scn button{flex:none;white-space:nowrap}
+.pulse{animation:pl 1.6s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes pl{from{opacity:.9;transform:scale(.7)}to{opacity:0;transform:scale(1.6)}}
+@media(prefers-reduced-motion:reduce){.pulse{animation:none;opacity:0}}
+#trn{pointer-events:none}
+@media(max-width:680px){#map{height:700px}}
+svg text{font-family:Figtree,system-ui,sans-serif;font-variant-numeric:tabular-nums;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+@media(prefers-reduced-motion:reduce){.live i,.lane{animation:none;transition:none}}
+.st{cursor:pointer;outline:none}
+.st:focus-visible .ring{stroke:var(--accent);stroke-width:3;fill:none}
+.cols{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+#day{min-height:360px}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:10px;overflow:hidden;margin-bottom:10px}
+.seg button{font:inherit;font-size:14px;font-weight:600;border:0;background:none;color:var(--mute);padding:10px 14px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.panel{background:var(--surface);border-radius:14px;padding:18px}
+.panel+.panel{margin-top:14px}
+.tip{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:start}
+.tip svg{margin-top:3px}
+.tip p{margin:0;color:var(--mute);font-size:15px}
+.tip strong{font-weight:600}
+dl{display:grid;grid-template-columns:1fr auto;gap:6px 16px;margin:10px 0 0;font-size:15px}
+dt{color:var(--mute)}dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rows{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:minmax(7em,12em) minmax(0,1fr) 5.5em;gap:12px;align-items:center;font-size:15px;padding:4px 0;border-radius:8px}
+.row.hl{background:var(--surface)}
+.row .t{height:12px;border-radius:6px;background:var(--surface);overflow:hidden}
+.row .t i{display:block;height:100%;border-radius:6px;background:var(--c)}
+.row b{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.row small{display:block;color:var(--mute);font-size:13px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.line{position:relative;height:14px;margin:58px 11px 52px}
+.line.two{height:34px;margin-bottom:68px}
+.line .rail{position:absolute;left:0;right:0;top:50%;height:4px;margin-top:-2px;border-radius:2px;background:var(--rule)}
+.line .fill{position:absolute;left:0;top:0;height:14px;border-radius:7px;background:var(--c)}
+.line .plan{position:absolute;top:0;height:14px;background:repeating-linear-gradient(90deg,var(--c) 0 10px,transparent 10px 16px);opacity:.45;border-radius:7px}
+.line .st{position:absolute;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--bg);border:4px solid var(--ink)}
+.line.two .rail{top:7px;box-shadow:0 20px 0 var(--rule)}
+.line .lb.s{transform:translateX(-11px);text-align:left}
+.line .st.goal{border-color:var(--c)}
+.line .st.end{width:14px;height:14px;margin:-7px 0 0 -7px;border:3px solid var(--rule)}
+.line .lb{position:absolute;transform:translateX(-50%);font-size:13px;line-height:1.3;color:var(--mute);white-space:nowrap;text-align:center}
+.line .lb b{display:block;color:var(--ink);font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
+.line .lb.up{bottom:calc(100% + 14px)}.line .lb.dn{top:calc(100% + 14px)}.line .lb.e{transform:translateX(-100%);text-align:right}
+h4{font-size:16px;font-weight:700;margin:0 0 12px}
+.route{list-style:none;margin:0;padding:0}
+.route li{position:relative;padding:0 0 18px 36px}
+.route li::before{content:"";position:absolute;left:0;top:2px;width:12px;height:12px;border-radius:50%;border:4px solid var(--c);background:var(--bg)}
+.route li::after{content:"";position:absolute;left:8px;top:24px;bottom:2px;width:4px;border-radius:2px;background:var(--c);opacity:.35}
+.route li:last-child::after{display:none}
+.route li.todo::before{border-color:var(--ink)}
+.route b{display:block;font-weight:700}.route span{color:var(--mute);font-size:15px}
+dl.flat{margin:0;border-top:1px solid var(--rule);padding-top:10px}
+.fct{border-collapse:collapse;width:100%;max-width:640px;font-variant-numeric:tabular-nums;margin:4px 0 6px}
+.fct th,.fct td{text-align:right;padding:10px 12px;border-bottom:1px solid var(--rule);font-weight:400;vertical-align:top}
+.fct th:first-child{text-align:left;padding-left:0;font-weight:700}.fct thead th{color:var(--mute);font-size:14px}
+.fct small{display:block;color:var(--mute);font-size:13px}
+.lnk{font:inherit;font-weight:600;color:var(--accent);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.nudge{display:flex;gap:10px;align-items:flex-start;margin:0 0 6px;font-size:15px;color:var(--mute);max-width:70ch}
+.nudge svg{flex:none;margin-top:4px}.nudge strong{color:var(--ink);font-weight:600}
+.nudge a,.note a{color:var(--accent);font-weight:600}
+.onboard{display:none;max-width:640px;margin:8px 0 24px}
+body.setup .onboard{display:block}
+body.setup #map,body.setup .tl,body.setup .legend,body.setup .tools,body.setup #maptab,body.setup .nudge,body.setup .kpis{display:none}
+.cta{font:inherit;font-weight:600;border:0;border-radius:10px;background:var(--ink);color:var(--bg);padding:12px 18px;min-height:44px;cursor:pointer;margin-top:6px}
+.tools{display:flex;gap:20px;margin:10px 0 0}
+@media(max-width:480px){.bar a.menu{display:none}}
+#maptab table{border-collapse:collapse;width:100%;max-width:720px;margin:12px 0 4px;font-variant-numeric:tabular-nums}
+#maptab th,#maptab td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:right;font-weight:400}
+#maptab th:first-child,#maptab td:first-child{text-align:left;padding-left:0}
+#maptab thead th{color:var(--mute);font-size:14px}#maptab tbody th{font-weight:600}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:16px;max-width:640px;padding:12px 0;border-top:1px solid var(--rule);margin-top:18px}
+.switch button{flex:none;width:52px;height:32px;border-radius:16px;border:2px solid var(--rule);background:var(--surface);position:relative;cursor:pointer}
+.switch button::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--mute);transition:transform .2s}
+.switch button[aria-checked=true]{background:var(--ev);border-color:var(--ev)}.switch button[aria-checked=true]::after{transform:translateX(20px);background:#fff}
+.switch small{display:block;color:var(--mute);font-size:14px}
+.map-roles{border-collapse:collapse;width:100%;font-size:15px}
+.map-roles th,.map-roles td{text-align:left;padding:9px 10px 9px 0;border-bottom:1px solid var(--rule);vertical-align:top;font-weight:400}
+.map-roles th{font-weight:600;white-space:nowrap}.map-roles code{font-size:13px;color:var(--mute);word-break:break-all}
+.map-roles .no td,.map-roles .no th{color:var(--bad)}
+@media(prefers-reduced-motion:reduce){.switch button::after{transition:none}}
+.hint{font-size:14px;color:var(--mute);margin:10px 0 0}
+.sub2{margin-top:clamp(32px,4vw,48px)}
+@media(max-width:520px){.line .lb.e{display:none}}
+.big{font-size:clamp(36px,5vw,52px);font-weight:800;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+.big small{font-size:18px;color:var(--mute);font-weight:600}
+.ok{color:var(--ok);font-weight:600}.warn{color:var(--bad);font-weight:600}
+.note{font-size:13px;color:var(--mute);margin-top:22px}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}.three{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr) 5em}.row .t{grid-column:1/-1;order:3}.bar h1{font-size:18px}}
+</style>
+</head>
+<body>
+<header class="bar">
+  <button class="menu" type="button" aria-label="Seitenleiste öffnen"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <h1>Energy Cockpit</h1>
+  <div class="live" role="status" id="live"><i aria-hidden="true"></i><span>Aktualisiert 11:17</span></div>
+  <a class="menu" href="#zuordnung" aria-label="Zuordnung ändern" title="Zuordnung ändern"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></a>
+</header>
+<nav aria-label="Bereiche">
+  <a href="#jetzt" class="on" aria-current="true">Jetzt</a><a href="#heute">Verlauf</a><a href="#geraete">Geräte</a><a href="#speicher">Auto &amp; Akku</a><a href="#bilanz">Daten</a>
+</nav>
+
+<main class="wrap">
+<section class="band" id="jetzt">
+  <p class="state" id="scnNote" aria-live="polite"></p>
+  <div class="banner" role="status"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20z" fill="var(--warnc)"/><path d="M12 10v5M12 18v.01" stroke="#000" stroke-width="2" stroke-linecap="round"/></svg><p><strong>Smart Meter liefert seit 4 Minuten keine Werte.</strong> Netzbezug und Autarkie sind ausgeblendet, der Hausverbrauch kommt aus dem Shelly-Kreis.</p></div>
+  <h2 id="head">Das Haus zieht 1,95 kW aus dem Netz, die Sonne deckt 27 %</h2>
+  <p class="lede" id="lede">Wärmepumpe und elektrische Fußbodenheizung ziehen zusammen 2,4 kW, rund neun Zehntel der Last. Das Balkonkraftwerk lädt seinen eigenen Akku.</p>
+  <p class="kpis" id="kpis" aria-live="polite"></p>
+  <p class="nudge" id="nudge"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="var(--pv)"/></svg><span><strong>Waschmaschine und Trockner am besten zwischen 11 und 14 Uhr.</strong> Dann senkt die PV den Netzbezug am stärksten. <a href="#prognose">Alle Empfehlungen</a></span></p>
+  <div class="onboard" id="onboard">
+    <ol class="route" style="--c:var(--accent)">
+      <li class="todo"><b>Netzzähler wählen</b><span>Pflicht. Gefunden: 3 Leistungssensoren, die nach Netz aussehen, darunter dein Smart Meter (EDL21).</span></li>
+      <li class="todo"><b>Quellen und Akku</b><span>Optional. Vorgeschlagen: Kostal Piko (Dach), Solarbank 2 Pro (Balkon und Akku).</span></li>
+      <li class="todo"><b>Auto und Verbraucher</b><span>Optional. Vorgeschlagen: Keba P30 über evcc und 10 Geräte mit eigenem Zähler.</span></li>
+      <li class="todo"><b>Tarif</b><span>Fester Preis oder ein Preis-Sensor.</span></li>
+    </ol>
+    <button class="cta" type="button">Einrichtung starten</button>
+  </div>
+  <div class="fig" id="map"><svg id="mapsvg" role="group" aria-label="Energiefluss von den Quellen über das Haus zu den Verbrauchern. Quellen und Verbraucher sind auswählbar."></svg></div>
+  <div class="tl" id="tlw">
+    <button class="play" id="play" type="button" aria-label="Verlauf abspielen"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path id="playic" d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg></button>
+    <div class="tlt"><svg id="tlsvg" aria-hidden="true"></svg><input type="range" id="tl" min="0" max="71" step="1" value="35" aria-label="Zeitpunkt im Liniennetz, von gestern bis morgen"></div>
+    <output id="tlo" for="tl">jetzt</output>
+  </div>
+  <div class="legend"><span><i style="background:var(--pv)"></i>Sonne</span><span><i style="background:var(--grid)"></i>Netzbezug</span><span><i style="background:var(--ret)"></i>Einspeisung</span><span><i style="background:var(--bat-in)"></i>Akku lädt</span><span><i style="background:var(--bat)"></i>Akku entlädt</span><span><i style="background:var(--ev)"></i>E-Auto</span><span><i style="background:var(--idle)"></i>inaktiv</span><span>Je dicker die Linie, desto mehr Leistung. Jeder Verbraucher zeigt, woher sein Strom kommt. Antippen hebt eine Linie hervor.</span></div>
+  <div class="tools"><button class="lnk" type="button" id="tabbtn" aria-expanded="false" aria-controls="maptab">Als Tabelle zeigen</button><button class="lnk" type="button" id="motbtn" aria-pressed="false">Züge anhalten</button></div>
+  <div id="maptab" hidden></div>
+  <div class="state exrow"><span>Beispiele</span><div class="seg" id="scn" role="group" aria-label="Beispielsituation zeigen" style="margin:0"></div></div>
+</section>
+
+<section class="band" id="heute">
+  <div class="cols">
+    <div>
+      <h3>Seit Mitternacht 14,8 kWh Netzbezug, keine Einspeisung</h3>
+      <p class="lede">Die Grundlast liegt im Winter rund um die Uhr bei 1,2 bis 1,6 kW. Die PV-Spitze kommt da nicht heran.</p>
+      <div class="seg" role="group" aria-label="Zeitraum"><button id="b48" aria-pressed="true">Gestern + heute</button><button id="b24" aria-pressed="false">Nur heute</button></div>
+      <div class="fig" id="day"><svg id="daysvg" role="img" aria-label="Stündlicher Verlauf von Hausverbrauch, PV und Akku-Ladestand"></svg></div>
+      <div class="legend"><span><i style="background:var(--house)"></i>Hausverbrauch</span><span><i style="background:var(--pv)"></i>PV (Dach + Balkon)</span><span><i style="background:var(--pv);opacity:.45"></i>Prognose</span><span><i style="background:var(--bat)"></i>Akku-Ladestand</span></div>
+    </div>
+    <div>
+      <div class="panel">
+        <h3>Heute bisher</h3>
+        <dl id="today"></dl>
+      </div>
+      <div class="panel">
+        <h3>Strompreis</h3>
+        <dl>
+          <dt>Dein Tarif (fest)</dt><dd>28,4 ct/kWh</dd>
+          <dt>Einspeisevergütung</dt><dd>14,54 ct/kWh</dd>
+          <dt>Börse jetzt (EPEX, nur Info)</dt><dd>30,3 ct/kWh</dd>
+          <dt>CO₂ Netzstrom</dt><dd>414 g/kWh</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="prognose">
+  <h3>Heute kommt kein PV-Überschuss, auch nicht zur Mittagsspitze</h3>
+  <p class="lede">Prognose für Dach und Balkon gegen die typische Grundlast des Hauses.</p>
+  <table class="fct">
+    <thead><tr><th scope="col"></th><th scope="col">Dach</th><th scope="col">Balkon</th><th scope="col">Zusammen</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Heute</th><td>4,47 kWh<small>noch 3,67 offen</small></td><td>0,65 kWh<small>Solcast 0,63</small></td><td><b>5,12 kWh</b></td></tr>
+      <tr><th scope="row">Morgen</th><td>4,44 kWh</td><td>0,65 kWh</td><td><b>5,09 kWh</b></td></tr>
+    </tbody>
+  </table>
+  <p class="hint">Stunde für Stunde siehst du die Prognose im Liniennetz. <button class="lnk" id="tlgo" type="button">Morgen 12 Uhr im Plan zeigen</button></p>
+  <div class="panel" style="margin-top:14px">
+    <h3>Empfehlungen</h3>
+    <div class="rows" style="margin-top:10px">
+      <div class="tip"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="var(--ev)"/></svg><p><strong>Audi nicht auf PV warten lassen.</strong> Für PV-Laden braucht die Keba mindestens 1,4 kW Überschuss (6 A, einphasig). Weder heute noch morgen ist der zu erwarten. 49 % reichen für 219 km.</p></div>
+      <div class="tip"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="var(--bat)"/></svg><p><strong>Der Balkon-Akku bleibt halb leer.</strong> Mit dem Rest-Ertrag von 0,55 kWh kommt er bis Sonnenuntergang auf etwa 30 %, gerechnet mit 3,2 kWh Kapazität. Er entlastet vor allem den Abend.</p></div>
+      <div class="tip"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="var(--pv)"/></svg><p><strong>Waschmaschine und Trockner zwischen 11 und 14 Uhr.</strong> Dann senkt die PV den Netzbezug am stärksten, um bis zu 0,9 kW.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="geraete">
+  <h3>Heizen ist gerade der größte Verbraucher</h3>
+  <p class="lede">Gemessene Verbraucher, jetzt. Die Farben zeigen wie im Liniennetz, woher der Strom kommt. Der Rest ist die Differenz zum Hausverbrauch.</p>
+  <div class="rows" id="devs"></div>
+</section>
+
+<section class="band" id="speicher">
+  <h3>Der Audi steht bei 49 %, bis zum Ladeziel fehlen 29,4 kWh</h3>
+  <p class="lede">Wallbox Keba P30 ist bereit, aber nichts eingesteckt. evcc steht auf Smart.</p>
+  <div class="line" style="--c:var(--ev)" role="img" aria-label="Audi-Ladestand: 49 Prozent, etwa 219 Kilometer. Ladeziel 80 Prozent, etwa 360 Kilometer.">
+    <div class="rail"></div><div class="fill" style="width:49%"></div><div class="plan" style="left:49%;width:31%"></div>
+    <span class="st now" style="left:49%"></span><span class="st goal" style="left:80%"></span><span class="st end" style="left:100%"></span>
+    <span class="lb up" style="left:49%"><b>49 %</b>jetzt</span><span class="lb up" style="left:80%"><b>80 %</b>Ladeziel</span>
+    <span class="lb dn" style="left:49%">219 km</span><span class="lb dn" style="left:80%">≈ 360 km</span><span class="lb dn e" style="left:100%">100 %</span>
+  </div>
+  <div class="cols">
+    <div>
+      <h4>Bis zum Ladeziel</h4>
+      <ol class="route" style="--c:var(--ev)">
+        <li class="todo"><b>Einstecken</b><span>Die Wallbox wartet, der Stecker ist frei.</span></li>
+        <li><b>Mit 11 kW laden, etwa 2 Std. 40 Min.</b><span>29,4 kWh zum Festpreis von 28,4 ct, also etwa 8,40 €. Auf PV-Überschuss zu warten lohnt sich heute und morgen nicht.</span></li>
+        <li><b>80 % erreicht, etwa 360 km</b><span>Gerechnet mit 94,9 kWh Akku, ohne Ladeverluste.</span></li>
+      </ol>
+    </div>
+    <div>
+      <h4>Wallbox bisher</h4>
+      <dl class="flat"><dt>Geladen</dt><dd>1.235 kWh</dd><dt>Ladekosten</dt><dd>242 €</dd><dt>Im Schnitt</dt><dd>19,6 ct/kWh</dd></dl>
+      <p class="hint">Deutlich unter dem Netzpreis von 28,4 ct, weil ein Teil der Ladungen aus PV kam.</p>
+    </div>
+  </div>
+
+  <div class="switch"><span>Melden, wenn genug Sonne fürs Auto da ist<small>Push aufs Handy, sobald die PV mindestens 1,4 kW übrig hat und der Audi eingesteckt werden könnte.</small></span><button type="button" role="switch" aria-checked="false" aria-label="Melden, wenn genug Sonne fürs Auto da ist" id="notif"></button></div>
+
+  <h3 class="sub2">Der Balkon-Akku lädt mit 69 W und schafft heute etwa 30 %</h3>
+  <p class="lede">Gespeichert sind gerade 0,45 kWh von 3,2 kWh. Den Rest-Ertrag von 0,55 kWh nimmt er bis Sonnenuntergang noch auf.</p>
+  <div class="line two" style="--c:var(--bat-in)" role="img" aria-label="Balkon-Akku: Hauptakku 12 Prozent, Erweiterung 16 Prozent, zusammen 14 Prozent. Bis Sonnenuntergang etwa 30 Prozent.">
+    <div class="rail"></div>
+    <div class="fill" style="width:12%;top:0"></div><div class="fill" style="width:16%;top:20px"></div>
+    <div class="plan" style="left:14%;width:16%;top:10px"></div>
+    <span class="st now" style="left:12%;top:7px"></span><span class="st now" style="left:16%;top:27px"></span><span class="st goal" style="left:30%"></span><span class="st end" style="left:100%"></span>
+    <span class="lb up s" style="left:0"><b>12 %</b>Hauptakku</span><span class="lb up s" style="left:30%"><b>≈ 30 %</b>abends</span>
+    <span class="lb dn s" style="left:0"><b>16 %</b>Erweiterung</span><span class="lb dn e" style="left:100%">100 %</span>
+  </div>
+  <p class="hint">Gerade gibt er nichts ans Haus ab. Heute hat er 0,07 kWh geladen.</p>
+</section>
+
+<section class="band" id="bilanz">
+  <h3>Die Bilanz geht auf, aber zwei Sensoren tragen den falschen Namen</h3>
+  <p class="lede">Diese Prüfung würde das Cockpit laufend selbst machen.</p>
+  <div class="cols">
+    <div class="panel">
+      <dl>
+        <dt>Netz (eHZ) + Dach-PV (Kostal)</dt><dd>1.950 + 714 = 2.664 W</dd>
+        <dt>Shelly-Pro-3EM-Kreis gemessen</dt><dd>2.653 W</dd>
+        <dt>Abweichung</dt><dd class="ok">−11 W (0,4 %) ✓</dd>
+        <dt>Summe Einzelverbraucher</dt><dd>2.559 W, 96 % erfasst</dd>
+      </dl>
+    </div>
+    <div class="panel">
+      <div class="tip"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20z" fill="var(--grid)"/></svg><p><strong>„Netzbezug" der Solarbank zeigt den Hausverbrauch.</strong> Sie misst am Shelly-Kreis, nicht am Hauptzähler: 2.656 W statt 1.950 W. Das betrifft auch sensor.haushalt_netzbezug.</p></div>
+      <div class="tip" style="margin-top:12px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20z" fill="var(--pv)"/></svg><p><strong>Akku-Vorzeichen uneinheitlich.</strong> Bei evcc zählt Laden als −69 W, bei der Solarbank als +69 W. Das Cockpit normalisiert beides.</p></div>
+    </div>
+  </div>
+  <h3 class="sub2" id="zuordnung">So sind deine Sensoren zugeordnet</h3>
+  <p class="lede">Das ist das Ergebnis der Einrichtung. Ändern lässt es sich jederzeit unter Einstellungen › Geräte &amp; Dienste › Energy Cockpit › Konfigurieren.</p>
+  <table class="map-roles">
+    <tbody>
+      <tr><th scope="row">Netz</th><td>Smart Meter EDL21, positiv bei Bezug<br><code>sensor.smart_meter_aktuelle_gesamtwirkleistung</code></td></tr>
+      <tr><th scope="row">Hauszähler</th><td>Shelly Pro 3EM, Summe der Phasen. Springt ein, wenn der Netzzähler ausfällt, und prüft die Bilanz.</td></tr>
+      <tr><th scope="row">PV</th><td>Kostal Piko (Dach), Solarbank 2 Pro (Balkon)</td></tr>
+      <tr><th scope="row">Akku</th><td>Solarbank 2 Pro mit Erweiterung, 3,2 kWh. Vorzeichen umgedreht, weil die Solarbank Laden positiv zählt.</td></tr>
+      <tr><th scope="row">Auto</th><td>Keba P30 und Audi A6 e-tron über evcc, 94,9 kWh</td></tr>
+      <tr><th scope="row">Verbraucher</th><td>Proxon FWT, Proxon TWWP, FBH Bad, FBH Duschbad, Schreibtisch, Serverschrank, Garten-Relais, Waschmaschine, Trockner, Spülmaschine</td></tr>
+      <tr><th scope="row">Tarif</th><td>28,4 ct/kWh fest, Einspeisung 14,54 ct/kWh</td></tr>
+      <tr><th scope="row">Prognose</th><td>Forecast.Solar für Dach und Balkon. Solcast liefert den Balkon doppelt und bleibt deshalb aus.</td></tr>
+      <tr class="no"><th scope="row">Nicht nutzen</th><td>„Netzbezug" der Solarbank, das ist in Wahrheit der Hausverbrauch<br><code>sensor.haushalt_netzbezug</code></td></tr>
+    </tbody>
+  </table>
+  <p class="note">Momentaufnahme deiner Home-Assistant-Daten vom 8. Dezember 2026, 11:17 Uhr. Die Werte sind echt, im Mockup aber eingefroren.</p>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const f=(w,d=2)=>(w/1000).toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fw=w=>Math.round(w).toLocaleString('de-DE');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// live snapshot (W)
+const L={grid:1950,roof:714,bkw:69,batt:-69,soc:14,shelly:2653};
+L.house=L.grid+L.roof+L.bkw+L.batt;
+const devs=[
+ {n:'Proxon Lüftung/Wärme (FWT)',g:'heat',w:968},{n:'FBH Bad',g:'bath',w:957.9},{n:'Proxon Warmwasser (TWWP)',g:'heat',w:359},
+ {n:'FBH Duschbad',g:'bath',w:151.7},{n:'Schreibtisch',g:'office',w:66},{n:'Serverschrank',g:'office',w:51.5},{n:'Garten-Relais',g:'rest',w:5.4},
+ {n:'Waschmaschine',g:'rest',w:0},{n:'Trockner',g:'rest',w:0},{n:'Spülmaschine',g:'rest',w:0}];
+const meas=devs.reduce((a,d)=>a+d.w,0);
+const grp=g=>devs.filter(d=>d.g===g).reduce((a,d)=>a+d.w,0);
+const rest=Math.max(0,L.house-grp('heat')-grp('bath')-grp('office'));
+
+// ---------- scenarios (Jetzt = real snapshot, others = marked examples) ----------
+const SC={
+ now:{n:'Jetzt',t:'Aktualisiert 11:17',roof:714,bkwBat:69,bkwHouse:0,batHouse:0,imp:1950,exp:0,heat:1327,bath:1109.6,office:117.5,rest:110,car:0,soc:14,carSoc:49,plug:0,
+  h:'Das Haus zieht 1,95 kW aus dem Netz, die Sonne deckt 27 %',d:'Wärmepumpe und elektrische Fußbodenheizung ziehen zusammen 2,4 kW, rund neun Zehntel der Last. Das Balkonkraftwerk lädt seinen eigenen Akku.'},
+ noon:{n:'Sommermittag',ex:1,t:'Beispiel, 13:05 Uhr',roof:4600,bkwBat:600,bkwHouse:180,batHouse:0,imp:0,exp:1070,heat:350,bath:0,office:140,rest:420,car:2800,soc:62,carSoc:63,plug:1,
+  h:'Die Sonne lädt das Auto und speist noch 1,07 kW ein',d:'Die Wallbox nimmt den Überschuss mit 2,8 kW einphasig, Warmwasser läuft mit, und der Balkon-Akku füllt sich nebenher.'},
+ eve:{n:'Abend',ex:1,t:'Beispiel, 19:40 Uhr',roof:0,bkwBat:0,bkwHouse:0,batHouse:800,imp:650,exp:0,heat:968,bath:0,office:117,rest:365,car:0,soc:41,carSoc:80,plug:0,
+  h:'Der Balkon-Akku deckt gerade 55 % des Hauses',d:'Seit Sonnenuntergang gibt die Solarbank 800 W ab. In diesem Tempo reicht ihre Ladung noch etwa anderthalb Stunden.'},
+ night:{n:'Auto lädt',ex:1,t:'Beispiel, 23:10 Uhr',roof:0,bkwBat:0,bkwHouse:0,batHouse:0,imp:13200,exp:0,heat:1327,bath:600,office:117,rest:156,car:11000,soc:7,carSoc:52,plug:1,
+  h:'Die Wallbox zieht 11 kW, das Haus kommt auf 13,2 kW',d:'evcc lädt den Audi in rund zweieinhalb Stunden auf 80 %. Der Netzbezug ist dabei etwa neunmal so hoch wie tagsüber.'},
+ off:{n:'Netzzähler offline',off:1,t:'Netz: keine Daten',roof:714,bkwBat:69,bkwHouse:0,batHouse:0,imp:1939,exp:0,heat:1327,bath:1109.6,office:117.5,rest:99,car:0,soc:14,carSoc:49,plug:0,
+  h:'Netzwerte fehlen gerade, das Haus braucht rund 2,65 kW',d:'Der Hausverbrauch kommt aus dem Shelly-Kreis. Wie viel davon aus dem Netz stammt, ist geschätzt.'},
+ setup:{n:'Erster Start',ex:1,setup:1,t:'Noch nicht eingerichtet',roof:0,bkwBat:0,bkwHouse:0,batHouse:0,imp:0,exp:0,heat:0,bath:0,office:0,rest:0,car:0,soc:0,carSoc:0,plug:0,
+  h:'Wähle zuerst deinen Netzzähler, dann zeichnet das Cockpit den Plan',d:'Alles andere ist optional und lässt sich später ergänzen. Die Vorschläge kommen aus den Sensoren, die es in deiner HA schon gibt.'}};
+let S=SC.now,off=false;
+const consK=['heat','bath','office','rest','car'];
+const mix=s=>{const ct=consK.reduce((a,k)=>a+s[k],0),sun=Math.max(0,s.roof+s.bkwHouse-s.exp);return{ct,sun:sun/ct,bat:s.batHouse/ct,grid:s.imp/ct}};
+function kpis(){
+ if(S.setup){$('kpis').innerHTML='';$('head').textContent=S.h;$('lede').textContent=S.d;return}
+ const ct=v=>v>=100?(v/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'}):Math.round(v)+' ct';
+ $('kpis').innerHTML=S.past?(S.imp?`Netzbezug in dieser Stunde${S.fc?' voraussichtlich':''}: <b>${ct(S.imp/1000*28.4)}</b>.`:S.fc?'In dieser Stunde kommt voraussichtlich nichts aus dem Netz.':'In dieser Stunde kam nichts aus dem Netz.'):off?'Was der Strom gerade kostet, lässt sich ohne Netzzähler nicht sagen.'
+  :S.imp?`Netzbezug kostet gerade <b>${ct(S.imp/1000*28.4)} pro Stunde</b>.${S.ex?'':' Heute bisher 4,24 €.'}`
+  :S.exp?`Die Einspeisung bringt gerade <b>${ct(S.exp/1000*14.54)} pro Stunde</b>, der Strom im Haus kostet nichts.`
+  :'Das Haus läuft gerade ohne Netz und kostet nichts.';
+ $('head').textContent=S.h;$('lede').textContent=S.d;
+}
+kpis();
+
+// ---------- energy flow: modern transit map ----------
+const ms=$('mapsvg'),fig=$('map');
+const IC={
+ sun:'<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>',
+ panel:'<path d="M4 5h16l-2 10H6z"/><path d="M8.7 5 8 15M15.3 5 16 15M5 10h14M12 15v5M8 20h8"/>',
+ grid:'<path d="M12 2 7 22M12 2l5 20M8.5 15h7M9.6 10h4.8M5 6h14M7 6l5 4 5-4"/>',
+ bat:'<rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 10.5v3M6.5 10v4M9.5 10v4"/>',
+ heat:'<path d="M12 21c-3.3 0-6-2.4-6-5.6 0-3.6 3.5-5.2 3.5-9.4 2.6 1.4 4 3.6 4 5.6 1-.8 1.6-2 1.6-3 1.8 1.6 2.9 3.9 2.9 6.6 0 3.3-2.7 5.8-6 5.8z"/>',
+ bath:'<path d="M12 3s6 6.4 6 10.5A6 6 0 0 1 6 13.5C6 9.4 12 3 12 3z"/>',
+ office:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/>',
+ car:'<path d="M3 16v-3l2-5h14l2 5v3z"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/>',
+ dots:'<circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/>'};
+let sel=null,trains=[],visible=true,paused=false;
+const val=(v,na)=>na?'nicht verfügbar':v>=1000?f(v)+' kW':fw(v)+' W';
+const sw=w=>w>0?Math.max(4,Math.min(26,3+Math.sqrt(w)*.48)):3;
+const clean=P=>{P=P.filter((p,i)=>!i||Math.hypot(p.x-P[i-1].x,p.y-P[i-1].y)>.5);return P.length<2?[P[0],{x:P[0].x+.01,y:P[0].y+1}]:P};
+function route(a,b,vert){
+ if(!vert){const dx=b.x-a.x,dy=b.y-a.y,s=Math.sign(dx)||1,d=Math.min(Math.abs(dy),Math.abs(dx)),m=(Math.abs(dx)-d)/2;
+  return[a,{x:a.x+s*m,y:a.y},{x:a.x+s*(m+d),y:b.y},b]}
+ const dx=b.x-a.x,dy=b.y-a.y,s=Math.sign(dy)||1,d=Math.min(Math.abs(dx),Math.abs(dy)),m=(Math.abs(dy)-d)/2;
+ return[a,{x:a.x,y:a.y+s*m},{x:b.x,y:a.y+s*(m+d)},b]}
+const nrm=(p,q)=>{const dx=q.x-p.x,dy=q.y-p.y,l=Math.hypot(dx,dy)||1;return{x:-dy/l,y:dx/l}};
+function offset(P,d){P=clean(P);if(!d)return P;return P.map((p,i)=>{
+ const n1=i>0?nrm(P[i-1],p):null,n2=i<P.length-1?nrm(p,P[i+1]):null;
+ if(!n1||!n2){const n=n1||n2;return{x:p.x+n.x*d,y:p.y+n.y*d}}
+ let nx=n1.x+n2.x,ny=n1.y+n2.y;const l=Math.hypot(nx,ny);if(l<1e-6)return{x:p.x+n1.x*d,y:p.y+n1.y*d};
+ nx/=l;ny/=l;const c=nx*n1.x+ny*n1.y;return{x:p.x+nx*d/c,y:p.y+ny*d/c}})}
+function round(P,r){P=clean(P);let s=`M${P[0].x.toFixed(1)},${P[0].y.toFixed(1)}`;
+ for(let i=1;i<P.length-1;i++){const p=P[i],a=P[i-1],b=P[i+1],la=Math.hypot(p.x-a.x,p.y-a.y),lb=Math.hypot(b.x-p.x,b.y-p.y);
+  const rr=Math.min(r,la/2,lb/2),u={x:p.x-(p.x-a.x)/la*rr,y:p.y-(p.y-a.y)/la*rr},v={x:p.x+(b.x-p.x)/lb*rr,y:p.y+(b.y-p.y)/lb*rr};
+  s+=`L${u.x.toFixed(1)},${u.y.toFixed(1)}Q${p.x.toFixed(1)},${p.y.toFixed(1)} ${v.x.toFixed(1)},${v.y.toFixed(1)}`}
+ const e=P[P.length-1];return s+`L${e.x.toFixed(1)},${e.y.toFixed(1)}`}
+function drawFlow(){
+ const W=ms.clientWidth,H=ms.clientHeight;if(!W||!H)return;
+ const vert=W<640,m=mix(S),bkw=S.bkwBat+S.bkwHouse,batV=S.bkwBat||S.batHouse;
+ const N={
+  roof:{l:'PV Dach',sub:'Kostal, 3 Strings',v:S.roof,c:'pv',i:'sun',h:[0,.12],v2:[.13,0],src:1},
+  bkw:{l:'Balkon',sub:'Solarbank 2 Pro',v:bkw,c:'pv',i:'panel',h:[0,.52],v2:[.5,0],src:1},
+  grid:{l:'Netz',sub:off?'Zähler offline':S.exp?'Einspeisung, 14,5 ct/kWh':S.imp?'Bezug, 28,4 ct/kWh':'kein Austausch',v:S.imp||S.exp,c:off?'idle':S.exp?'ret':'grid',i:'grid',h:[0,.9],v2:[.87,0],src:1,na:off},
+  bat:{l:`Akku ${S.soc} %`,sub:S.bkwBat?'lädt':S.batHouse?'entlädt':'Ruhe',v:batV,c:S.bkwBat?'bat-in':'bat',i:'bat',h:[.21,.52],v2:[.5,.27],mid:1},
+  heat:{l:'Wärme',sub:'Proxon FWT + TWWP',v:S.heat,i:'heat',h:[1,.06]},
+  bath:{l:'Bad-Heizung',sub:'FBH Bad + Duschbad',v:S.bath,i:'bath',h:[1,.29]},
+  office:{l:'Büro & IT',sub:'Schreibtisch, Server',v:S.office,i:'office',h:[1,.52]},
+  rest:{l:'Sonstige',sub:'ohne eigenen Zähler',v:S.rest,i:'dots',h:[1,.73]},
+  car:{l:'Wallbox',sub:S.car?`Audi ${S.carSoc} %, lädt`:`Audi ${S.carSoc} %, bereit`,v:S.car,c:'ev',i:'car',h:[1,.94]}};
+ consK.forEach((k,i)=>N[k].v2=[.05+i*.225,1]);
+ const lw=vert?0:200,rw=vert?0:210,x0=vert?34:lw+16,x1=vert?W-34:W-rw-16,y0=vert?72:36,y1=vert?H-118:H-36;
+ const P={};for(const k in N){const p=vert?N[k].v2:N[k].h;P[k]={x:x0+p[0]*(x1-x0),y:y0+p[1]*(y1-y0)}}
+ const hw=vert?Math.min(200,W-120):150,hh=vert?84:150,hc={x:vert?W/2:x0+.56*(x1-x0),y:vert?y0+.55*(y1-y0):y0+.47*(y1-y0)};
+ const hub={l:hc.x-hw/2,r:hc.x+hw/2,t:hc.y-hh/2,b:hc.y+hh/2};
+ const entry=i=>vert?{x:hub.l+hw*(i+1)/4,y:hub.t}:{x:hub.l,y:hub.t+hh*(i+1)/4};
+ const exit=i=>vert?{x:hub.l+hw*(i+1)/6,y:hub.b}:{x:hub.r,y:hub.t+hh*(i+1)/6};
+ const R=vert?16:24;
+ let under='',lines='',segs=[];
+ const corridor=(pts,lanes,tags)=>{lanes=lanes.filter(l=>l.w>0);
+  if(!lanes.length){lines+=`<path d="${round(pts,R)}" fill="none" stroke="var(--idle)" stroke-width="3" stroke-dasharray="1 8" stroke-linecap="round" class="ln" data-tags="${tags.join(' ')}"/>`;return}
+  const tot=lanes.reduce((a,l)=>a+l.w,0),main=lanes.reduce((a,l)=>l.w>a.w?l:a).c,d0=round(pts,R);
+  under+=`<path d="${d0}" fill="none" stroke="var(--${main})" stroke-opacity=".13" stroke-width="${tot+14}" stroke-linecap="round" stroke-linejoin="round" class="ln" data-tags="${tags.join(' ')}"/><path d="${d0}" fill="none" stroke="var(--bg)" stroke-width="${tot+5}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  let o=-tot/2;
+  for(const l of lanes){const path=round(offset(pts,o+l.w/2),R),tg=(l.tags||tags).join(' ');
+   lines+=`<path d="${path}" fill="none" stroke="var(--${l.c})" stroke-width="${Math.max(2,l.w-(lanes.length>1?1.5:0))}" stroke-linecap="round" stroke-linejoin="round" class="ln" data-tags="${tg}"><title>${l.t}</title></path>`;
+   if(l.v>0&&!l.na)segs.push({d:path,w:l.w,v:l.v,tags:l.tags||tags});o+=l.w}};
+ const tw=(v,share)=>Math.max(2.5,sw(v)*share);
+ // sources
+ corridor(route(P.roof,entry(0),vert),S.roof?[{c:'pv',w:sw(S.roof),v:S.roof,t:`PV Dach → Haus: ${val(S.roof)}`}]:[],['roof','bkw',...consK,'grid']);
+ corridor(route(P.bkw,P.bat,vert),[S.bkwBat&&{c:'bat-in',w:tw(bkw,S.bkwBat/bkw),v:S.bkwBat,t:`Balkon → Akku: ${val(S.bkwBat)}`},S.bkwHouse&&{c:'pv',w:tw(bkw,S.bkwHouse/bkw),v:S.bkwHouse,t:`Balkon → Haus: ${val(S.bkwHouse)}`}].filter(Boolean),['bkw','bat','roof']);
+ const sbOut=S.bkwHouse+S.batHouse;
+ corridor(route(P.bat,entry(1),vert),sbOut?[S.bkwHouse&&{c:'pv',w:tw(sbOut,S.bkwHouse/sbOut),v:S.bkwHouse,t:`Balkon → Haus: ${val(S.bkwHouse)}`,tags:['bkw','roof']},S.batHouse&&{c:'bat',w:tw(sbOut,S.batHouse/sbOut),v:S.batHouse,t:`Akku → Haus: ${val(S.batHouse)}`,tags:['bat',...consK]}].filter(Boolean):[],['bat']);
+ if(S.exp)corridor(route(entry(2),P.grid,vert),[{c:'ret',w:sw(S.exp),v:S.exp,t:`Haus → Netz (Einspeisung): ${val(S.exp)}`}],['grid','roof']);
+ else corridor(route(P.grid,entry(2),vert),S.imp?[{c:off?'idle':'grid',w:sw(S.imp),v:S.imp,na:off,t:off?'Netz → Haus: geschätzt':`Netz → Haus: ${val(S.imp)}`}]:[],['grid',...consK]);
+ // consumers: parallel lines by origin
+ consK.forEach((k,i)=>{const v=S[k];if(!v){corridor(route(exit(i),P[k],vert),[],[k]);return}
+  const t=sw(v),L3=[{c:'pv',s:m.sun,tags:['roof','bkw',k],n:'Sonne'},{c:'bat',s:m.bat,tags:['bat',k],n:'Akku'},{c:off?'idle':'grid',s:m.grid,tags:['grid',k],n:'Netz',na:off}].filter(l=>l.s>.01);
+  corridor(route(exit(i),P[k],vert),L3.map(l=>({c:l.c,w:Math.max(2.5,t*l.s),v:v*l.s,na:l.na,tags:l.tags,t:`${l.n} → ${N[k].l}: ${l.na?'geschätzt':val(v*l.s)}`})),[k])});
+ // interchange
+ const big=m.bat>m.sun?['bat',m.bat,'Akku']:m.sun>0?['pv',m.sun,'Sonne']:['grid',1,'Netz'];
+ let bar='',bxp=hc.x-36;for(const[c,s]of[['pv',m.sun],['bat',m.bat],[off?'idle':'grid',m.grid]])if(s>0){bar+=`<rect x="${bxp}" y="${hc.y+20}" width="${72*s}" height="6" style="fill:var(--${c})"/>`;bxp+=72*s}
+ const top=`<g><rect x="${hub.l}" y="${hub.t}" width="${hw}" height="${hh}" rx="${vert?22:28}" fill="var(--bg)" stroke="var(--ink)" stroke-width="4"/>`+
+  `<text x="${hc.x}" y="${hc.y-(vert?14:26)}" text-anchor="middle" font-size="13" style="fill:var(--mute)">${off?'Haus, geschätzt':'Haus'}</text>`+
+  `<text x="${hc.x}" y="${hc.y+(vert?10:4)}" text-anchor="middle" font-size="${vert?22:26}" font-weight="800">${f(m.ct)} kW</text>`+
+  `<clipPath id="hbclip"><rect x="${hc.x-36}" y="${hc.y+20}" width="72" height="6" rx="3"/></clipPath><g clip-path="url(#hbclip)">${bar}</g>`+
+  (vert?'':`<text x="${hc.x}" y="${hc.y+48}" text-anchor="middle" font-size="13" style="fill:var(--mute)">${off?'Herkunft geschätzt':Math.round(big[1]*100)+' % '+big[2]}</text>`)+`</g>`;
+ // stations
+ const station=(k,i)=>{const n=N[k],p=P[k],on=n.v>0&&!n.na,col=on?`var(--${n.c||'ink'})`:'var(--idle)';
+  const vv=n.na&&vert?'offline':val(n.v,n.na);
+  let g=`<g class="st" tabindex="0" role="button" aria-pressed="${sel===k}" aria-label="${n.l}: ${val(n.v,n.na)}, ${n.sub}" data-k="${k}">`;
+  let tx,ty,an,bx,by;
+  if(!vert){if(n.src){bx=4;tx=42;an='start';ty=p.y}else if(n.mid){bx=p.x-14;by=p.y+26;tx=p.x+20;an='start';ty=p.y+40}else{bx=p.x+24;tx=p.x+62;an='start';ty=p.y}}
+  else{if(n.src){tx=p.x;an='middle';ty=p.y-44}else if(n.mid){tx=p.x+20;an='start';ty=p.y-4}else{tx=p.x;an='middle';ty=p.y+(i%2?78:36)}}
+  const hit=!vert?(n.src?`x="0" y="${p.y-30}" width="${p.x+14}" height="60"`:n.mid?`x="${p.x-18}" y="${p.y-16}" width="130" height="76"`:`x="${p.x-16}" y="${p.y-30}" width="${W-p.x+12}" height="60"`):`x="${p.x-(n.mid?16:38)}" y="${n.src?p.y-64:p.y-16}" width="${n.mid?110:76}" height="${n.src?80:n.mid?40:(i%2?112:72)}"`;
+  g+=`<rect class="ring" fill="transparent" ${hit} rx="12"/>`;
+  if(!vert&&n.mid)g+=`<rect x="${bx-6}" y="${by-6}" width="${(n.l+n.sub).length*6.2+50}" height="54" rx="12" fill="var(--bg)" stroke="var(--rule)"/>`;
+  if(vert&&n.mid)g+=`<rect x="${tx-6}" y="${ty-17}" width="94" height="44" rx="10" fill="var(--bg)" stroke="var(--rule)"/>`;
+  if(vert&&!n.src&&!n.mid&&i%2)g+=`<line x1="${p.x}" x2="${p.x}" y1="${p.y+12}" y2="${p.y+42}" stroke="var(--rule)" stroke-width="1.5"/>`;
+  g+=`<circle cx="${p.x}" cy="${p.y}" r="${vert?8:10}" fill="var(--bg)" stroke="${col}" stroke-width="${vert?4:5}"/>`;
+  if(on&&k==='car')g+=`<circle cx="${p.x}" cy="${p.y}" r="${vert?13:16}" fill="none" stroke="${col}" stroke-width="2" class="pulse"/>`;
+  if(!vert){const yy=n.mid?by:p.y-14;g+=`<rect x="${bx}" y="${yy}" width="28" height="28" rx="8" fill="${col}"/><g transform="translate(${bx+5},${yy+5}) scale(.75)" fill="none" stroke="var(--bg)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${IC[n.i]}</g>`}
+  if(n.mid&&!vert)g+=`<text x="${tx}" y="${ty-4}" font-size="13" style="fill:var(--mute)">${n.l}, ${n.sub}</text><text x="${tx}" y="${ty+15}" font-size="16" font-weight="800">${val(n.v)}</text>`;
+  else{const nm=vert&&!n.src&&!n.mid?n.l.replace('Bad-Heizung','Bad').replace('Büro & IT','Büro').replace('Sonstige','Rest'):n.l,y=!vert?ty-14:ty;
+   g+=`<text x="${tx}" y="${y}" text-anchor="${an}" font-size="13" style="fill:var(--mute)">${nm}</text><text x="${tx}" y="${y+19}" text-anchor="${an}" font-size="${n.na?14:vert?15:18}" font-weight="${n.na?600:800}" style="${n.na?'fill:var(--mute)':''}">${vv}</text>`;
+   if(!vert)g+=`<text x="${tx}" y="${y+37}" text-anchor="${an}" font-size="13" style="fill:var(--mute)">${n.sub}</text>`}
+  return g+'</g>'};
+ let st='';Object.keys(N).forEach(k=>st+=station(k,consK.indexOf(k)));
+ const dots=`<defs><pattern id="mapdots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="var(--rule)"/></pattern><radialGradient id="mapfade"><stop offset=".55" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><mask id="mapmask"><rect width="${W}" height="${H}" fill="url(#mapfade)"/></mask></defs><rect width="${W}" height="${H}" fill="url(#mapdots)" mask="url(#mapmask)"/>`;
+ ms.innerHTML=`${dots}<g>${under}</g><g>${lines}</g><g id="trn"></g>${top}${st}`;
+ ms.querySelectorAll('.st').forEach(g=>{const t=()=>{sel=sel===g.dataset.k?null:g.dataset.k;drawFlow();ms.querySelector(`[data-k="${g.dataset.k}"]`)?.focus()};g.onclick=t;g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();t()}}});
+ ms.querySelectorAll('.ln').forEach(el=>el.style.opacity=!sel||el.dataset.tags.split(' ').includes(sel)?1:.12);
+ const tg=$('trn'),ns='http://www.w3.org/2000/svg';trains=[];
+ for(const s of segs){const path=document.createElementNS(ns,'path');path.setAttribute('d',s.d);path.setAttribute('visibility','hidden');tg.appendChild(path);
+  const len=path.getTotalLength(),n=Math.max(1,Math.min(9,Math.round(s.v/170))),th=Math.max(2.2,Math.min(5,s.w-3)),dim=sel&&!s.tags.includes(sel);
+  for(let i=0;i<n;i++){const r=document.createElementNS(ns,'rect');r.setAttribute('x',-7);r.setAttribute('y',-th/2);r.setAttribute('width',14);r.setAttribute('height',th);r.setAttribute('rx',th/2);r.setAttribute('fill','#fff');tg.appendChild(r);
+   trains.push({r,path,len,o:i/n+Math.random()*.4/n,m:dim?0:.9})}}
+ tick(performance.now());
+}
+function tick(now){for(const t of trains){const u=((t.o+now/1000*(reduce?0:62)/t.len)%1+1)%1,l=u*t.len,a=t.path.getPointAtLength(l),b=t.path.getPointAtLength(Math.min(t.len,l+1));
+ const ang=Math.atan2(b.y-a.y,b.x-a.x)*57.2958,fade=Math.min(1,u*10,(1-u)*10);
+ t.r.setAttribute('transform',`translate(${a.x.toFixed(1)},${a.y.toFixed(1)}) rotate(${ang.toFixed(1)})`);t.r.style.opacity=fade*t.m}}
+let last=0;
+function loop(now){if(visible&&!reduce&&!paused&&now-last>30){tick(now);last=now}requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+const ioMap=new IntersectionObserver(es=>{visible=es[0].isIntersecting});ioMap.observe(fig);
+// scenario switcher
+$('scn').innerHTML=Object.entries(SC).filter(([k])=>k!=='now').map(([k,s])=>`<button data-s="${k}" aria-pressed="false">${s.n}</button>`).join('');
+let tlSync=()=>{};
+const apply=()=>{off=!!S.off;sel=null;document.body.classList.toggle('off',off);document.body.classList.toggle('setup',!!S.setup);fig.classList.toggle('fc',!!S.fc);$('nudge').hidden=S!==SC.now;
+ $('scn').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',SC[b.dataset.s]===S));
+ $('live').lastElementChild.textContent=S.t;$('live').firstElementChild.style.background=off?'var(--warnc)':S.ex||S.past?'var(--mute)':'';
+ $('scnNote').textContent=S.setup?'Beispiel: so sieht der erste Start aus.':S.ex?'Beispielwerte, nicht aus deiner HA':S.fc?'Prognose: PV aus den Forecast.Solar-Tagessummen auf die Stunden verteilt, Verbrauch wie gestern zur gleichen Stunde.':S.past?'Rückblick: Stundenmittel aus deiner HA. Die Aufteilung auf die Verbraucher ist geschätzt.':'';kpis();if(!S.setup){drawFlow();if(!$('maptab').hidden)renderTab()}};
+const setS=k=>{S=SC[k];apply();tlSync()};
+$('scn').onclick=e=>{const b=e.target.closest('button');if(b){setS(b.getAttribute('aria-pressed')==='true'?'now':b.dataset.s);b.scrollIntoView({block:'nearest',inline:'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}};
+{const sc=$('scn'),mo=()=>{sc.classList.toggle('more',sc.scrollLeft+sc.clientWidth<sc.scrollWidth-4);sc.classList.toggle('ml',sc.scrollLeft>4)};sc.addEventListener('scroll',mo,{passive:true});addEventListener('resize',mo);mo();sc.addEventListener('focusin',e=>e.target.scrollIntoView({block:'nearest',inline:'nearest'}))}
+const roMap=new ResizeObserver(drawFlow);roMap.observe(ms);
+
+// ---------- day chart ----------
+const grid=[1599,1428,1309,1515,1279,1481,1337,1542,1460,1625,1129,1218,805,963,1167,1350,964,1219,1519,1303,1107,1873,2257,2189,1367,1234,1534,1364,1491,1213,1360,1208,1419,1290,888];
+const roof=[0,0,0,0,0,0,0,0,48,335,652,812,815,879,573,147,5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,58,266,699];
+const bkw=[0,0,0,0,0,0,0,0,0,26,60,83,83,91,56,7,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,22,45];
+const batt=[0,0,0,0,0,0,0,0,0,-26,-59,-83,-82,-92,-54,-7,341,32,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-22,-45];
+const soc=[7,7,7,7,7,7,7,7,7,8,12,18,21,24,26,27,22,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,8,11];
+const fc={35:803,36:910}; // Forecast.Solar Dach+Balkon, kWh dieser/nächster Stunde
+const house=grid.map((g,i)=>g+roof[i]+bkw[i]+batt[i]);
+const pv=roof.map((r,i)=>r+bkw[i]);
+let from=0;
+const ds=$('daysvg');
+function drawDay(){
+ const W=ds.clientWidth,H=ds.clientHeight,n=37,ml=44,mr=12,mt=14,sh=54,mb=26,ch=H-mt-mb-sh-12;
+ const x=i=>ml+(i-from)/(n-from)*(W-ml-mr),ymax=2500,y=v=>mt+ch-v/ymax*ch;
+ const narrow=W<520;if(W<120||H<160)return;let s='';
+ for(const v of[0,1000,2000]){s+=`<line x1="${ml}" x2="${W-mr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${ml-8}" y="${y(v)+5}" text-anchor="end" font-size="13" style="fill:var(--mute)">${v/1000} kW</text>`}
+ const idx=[];for(let i=from;i<35;i++)idx.push(i);
+ const step=i=>`${x(i)},`;
+ // PV area (hourly steps)
+ let a=`M${x(from)},${y(0)}`;for(const i of idx)a+=`L${x(i)},${y(pv[i])}L${x(i+1)},${y(pv[i])}`;a+=`L${x(35)},${y(0)}Z`;
+ s+=`<path d="${a}" fill="var(--pv)" opacity=".85"/>`;
+ for(const k in fc)s+=`<rect x="${x(+k)+1}" y="${y(fc[k])}" width="${x(+k+1)-x(+k)-2}" height="${y(0)-y(fc[k])}" fill="var(--pv)" opacity=".35" stroke="var(--pv)" stroke-dasharray="3 3"/>`;
+ let l='';idx.forEach((i,j)=>{l+=`${j?'L':'M'}${x(i)},${y(house[i])}L${x(i+1)},${y(house[i])}`});
+ s+=`<path d="${l}" fill="none" stroke="var(--house)" stroke-width="2.5" stroke-linejoin="round"/>`;
+ // SoC strip
+ const sy=mt+ch+12,sb=sy+sh;
+ s+=`<rect x="${ml}" y="${sy}" width="${W-ml-mr}" height="${sh}" fill="var(--surface)" rx="6"/>`;
+ let sp=`M${x(from)},${sb}`;for(const i of idx)sp+=`L${x(i)},${sb-soc[i]/100*sh}L${x(i+1)},${sb-soc[i]/100*sh}`;sp+=`L${x(35)},${sb}Z`;
+ s+=`<path d="${sp}" fill="var(--bat)" opacity=".8"/><text x="${ml-8}" y="${sy+18}" text-anchor="end" font-size="13" style="fill:var(--mute)">Akku</text><text x="${ml-8}" y="${sb-2}" text-anchor="end" font-size="13" style="fill:var(--mute)">0 %</text>`;
+ const so=soc[34];s+=`<text x="${x(35)-4}" y="${sb-so/100*sh-6}" text-anchor="end" font-size="13" font-weight="600">${so} %</text>`;
+ // hour ticks
+ for(let i=from;i<=n;i+=narrow?12:6){const h=i%24;s+=`<text x="${x(i)}" y="${H-6}" text-anchor="middle" font-size="13" style="fill:var(--mute)">${h} Uhr</text>`}
+ if(from===0)s+=`<line x1="${x(24)}" x2="${x(24)}" y1="${mt}" y2="${sb}" stroke="var(--mute)" stroke-dasharray="2 4"/><text x="${x(24)+6}" y="${mt+12}" font-size="13" style="fill:var(--mute)">Heute</text>`;
+ const nx=x(35.28);
+ s+=`<line x1="${nx}" x2="${nx}" y1="${mt}" y2="${sb}" stroke="var(--ink)" stroke-width="1.5"/><text x="${nx-6}" y="${mt+12}" text-anchor="end" font-size="13" font-weight="600">jetzt</text>`;
+ const pk=13;if(from===0&&!narrow)s+=`<text x="${x(pk)+4}" y="${y(pv[pk])-10}" font-size="13" text-anchor="middle">PV-Spitze gestern 0,97 kW</text>`;
+ ds.innerHTML=s;
+}
+const roDay=new ResizeObserver(drawDay);roDay.observe(ds);
+const setR=v=>{from=v;$('b48').setAttribute('aria-pressed',v===0);$('b24').setAttribute('aria-pressed',v===24);drawDay()};
+$('b48').onclick=()=>setR(0);$('b24').onclick=()=>setR(24);
+
+// today summary
+const t=i=>i>=24;let gk=0,pk2=0,hk=0;for(let i=24;i<35;i++){gk+=grid[i];pk2+=pv[i];hk+=house[i]}
+gk+=L.grid*.28;pk2+=(L.roof+L.bkw)*.28;hk+=L.house*.28;
+$('today').innerHTML=[['Netzbezug',f(gk,1)+' kWh'],['Einspeisung','0,0 kWh'],['PV-Ertrag',f(pk2,1)+' kWh'],['Hausverbrauch',f(hk,1)+' kWh'],['Autarkie',Math.round(pk2/hk*100)+' %'],['Stromkosten',(gk/1000*.284).toLocaleString('de-DE',{style:'currency',currency:'EUR'})]]
+ .map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');
+
+// devices
+const max=Math.max(...devs.map(d=>d.w),rest);
+const nm=mix(SC.now),sp=(nm.sun*100).toFixed(1),bp=((nm.sun+nm.bat)*100).toFixed(1),org=`linear-gradient(90deg,var(--pv) ${sp}%,var(--bat) ${sp}% ${bp}%,var(--grid) ${bp}%)`;
+$('devs').innerHTML=[...devs.filter(d=>d.w>0),{n:'Nicht erfasst (Rest)',g:'rest',w:L.house-meas,sub:'Hausverbrauch minus Einzelzähler'},...devs.filter(d=>d.w===0).map(d=>({...d,sub:'aus'}))]
+ .map(d=>`<div class="row"><span>${d.n}${d.sub?`<small>${d.sub}</small>`:''}</span><div class="t"><i style="width:${(d.w/max*100).toFixed(1)}%;--c:${org}${d.g==='rest'?';opacity:.5':''}"></i></div><b>${fw(d.w)} W</b></div>`).join('');
+
+// ---------- timeline: scrub the transit map through yesterday and today ----------
+{
+const tl=$('tl'),tw=$('tlw'),tsv=$('tlsvg'),out=$('tlo'),NOW=35,MAX=71;
+const sh0=SC.now,fix=sh0.office+sh0.rest,hb=sh0.heat/(sh0.heat+sh0.bath);
+const dh=i=>i<24?['gestern',i]:i<48?['heute',i-24]:['morgen',i-48];
+const lbl=i=>{if(i===NOW)return 'jetzt, 11:17 Uhr';const[d,h]=dh(i);return `${d} ${h}–${h+1} Uhr`};
+const cap=t=>t.replace(/^./,c=>c.toUpperCase());
+const split=(o,hs)=>{const v=Math.max(0,hs-fix);o.office=Math.min(hs,sh0.office);o.rest=Math.min(Math.max(0,hs-sh0.office),sh0.rest);o.heat=v*hb;o.bath=v*(1-hb);return o};
+const hourS=i=>{
+ const ch=Math.max(0,-batt[i]),bb=Math.min(bkw[i],ch),bh=bkw[i]-bb,bd=Math.max(0,batt[i]),hs=house[i];
+ const o=split({past:1,t:cap(lbl(i)),roof:roof[i],bkwBat:bb,bkwHouse:bh,batHouse:bd,imp:grid[i],exp:0,car:0,soc:soc[i],carSoc:49,plug:0},hs);
+ const W=cap(lbl(i)),sp=Math.round((roof[i]+bh)/hs*100);
+ if(bd>0){o.h=`${W}: Der Balkon-Akku gab ${fw(bd)} W ans Haus ab`;o.d=`Das Haus brauchte im Mittel ${f(hs)} kW, ${f(grid[i])} kW davon kamen aus dem Netz. Danach war der Akku bei ${soc[i]} %.`}
+ else if(sp>0){o.h=`${W}: Die Sonne deckte ${sp} % des Hauses`;o.d=`Im Mittel brauchte das Haus ${f(hs)} kW. Dach und Balkon lieferten zusammen ${fw(roof[i]+bkw[i])} W${bb?`, davon flossen ${fw(bb)} W in den Balkon-Akku`:''}.`}
+ else{o.h=`${W}: Das Haus lief komplett aus dem Netz`;o.d=`Im Mittel ${f(hs)} kW Netzbezug, keine Sonne. Der Balkon-Akku stand bei ${soc[i]} %.`}
+ return o};
+// forecast: PV hourly profile spread from the Forecast.Solar day totals, load = same hour yesterday, simple balcony-battery model
+const FPV={12:910,13:1250,14:880,15:260,16:20},TPV={8:60,9:330,10:760,11:880,12:1000,13:1050,14:720,15:250,16:30},WH=32,FLOOR=7;
+let fsoc=sh0.soc;
+const fcS=i=>{const[d,h]=dh(i),p=((d==='heute'?FPV:TPV)[h])||0,load=house[h],b=Math.round(p*.128),r=p-b;let bb=0,bh=0,bd=0;
+ if(b>0){bb=Math.min(b,(100-fsoc)*WH);bh=b-bb;fsoc+=bb/WH}else if(h>=16&&fsoc>FLOOR){bd=Math.min(400,(fsoc-FLOOR)*WH,load);fsoc-=bd/WH}
+ const sun=r+bh,imp=Math.max(0,load-sun-bd),exp=Math.max(0,sun+bd-load),so=Math.round(fsoc);
+ const o=split({past:1,fc:1,t:'Prognose, '+lbl(i),roof:r,bkwBat:bb,bkwHouse:bh,batHouse:bd,imp,exp,car:0,soc:so,carSoc:49,plug:0},load);
+ const W=cap(lbl(i)),sp=Math.round(Math.min(sun,load)/load*100);
+ if(bd>0){o.h=`${W}: Der Balkon-Akku soll ${fw(bd)} W ans Haus abgeben`;o.d=`Erwartet werden ${f(load)} kW Verbrauch wie gestern um diese Zeit. Der Akku sinkt dabei auf etwa ${so} %.`}
+ else if(sp>0){o.h=`${W}: Die Sonne soll etwa ${sp} % des Hauses decken`;o.d=`Erwartet werden ${f(load)} kW Verbrauch wie gestern um diese Zeit und ${fw(p)} W PV${bb?`, davon ${fw(bb)} W für den Balkon-Akku`:''}.`}
+ else{o.h=`${W}: Das Haus läuft voraussichtlich komplett aus dem Netz`;o.d=`Erwartet werden ${f(load)} kW Verbrauch wie gestern um diese Zeit, keine Sonne. Der Balkon-Akku steht bei etwa ${so} %.`}
+ return o};
+const H=[...Array(NOW).keys()].map(hourS).concat(sh0);for(let i=NOW+1;i<=MAX;i++)H.push(fcS(i));
+const pad=11;
+function strip(){
+ const W=tsv.clientWidth;if(!W)return;const v=+tl.value,x=i=>pad+i/MAX*(W-2*pad),bw=Math.max(1.5,(W-2*pad)/MAX*.62),top=15,bot=38,base=47,mx=Math.max(...H.map(o=>o.roof+o.bkwHouse+o.batHouse+o.imp));
+ let s='';for(const[k,t]of[[0,'gestern'],[23.5,'heute'],[47.5,'morgen']]){if(k)s+=`<line x1="${x(k)}" x2="${x(k)}" y1="2" y2="${bot}" stroke="var(--rule)" stroke-dasharray="2 3"/>`;s+=`<text x="${k?x(k)+6:x(0)-4}" y="11" font-size="12" style="fill:var(--mute)">${t}</text>`}
+ H.forEach((o,i)=>{let y=bot;const seg=[[o.roof+o.bkwHouse,'pv'],[o.batHouse,'bat'],[o.imp,'grid']],on=S===o,op=on?1:o.fc?.3:.42;
+  for(const[w,c]of seg){if(w<=0)continue;const h=w/mx*(bot-top);y-=h;s+=`<rect x="${(x(i)-bw/2).toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="1" fill="var(--${c})" opacity="${op}"/>`}});
+ s+=`<line x1="${x(0)}" x2="${x(NOW)}" y1="${base}" y2="${base}" stroke="var(--rule)" stroke-width="4" stroke-linecap="round"/><line x1="${x(NOW)}" x2="${x(MAX)}" y1="${base}" y2="${base}" stroke="var(--rule)" stroke-width="4" stroke-dasharray="4 5"/>`+
+  `<line x1="${x(Math.min(v,NOW))}" x2="${x(v)}" y1="${base}" y2="${base}" stroke="var(--mute)" stroke-width="4" opacity=".55" stroke-dasharray="4 5"/><line x1="${x(0)}" x2="${x(Math.min(v,NOW))}" y1="${base}" y2="${base}" stroke="var(--mute)" stroke-width="4" stroke-linecap="round" opacity=".55"/>`+
+  `<line x1="${x(NOW)}" x2="${x(NOW)}" y1="${base-7}" y2="${base+7}" stroke="var(--ink)" stroke-width="2"/>`+
+  `<circle class="halo" cx="${x(v)}" cy="${base}" r="13" fill="none" stroke="var(--accent)" stroke-width="3" opacity="0"/><circle class="knob" cx="${x(v)}" cy="${base}" r="7.5" fill="var(--bg)" stroke-width="4"/>`;
+ tsv.innerHTML=s}
+const show=i=>{S=H[i];apply();const[d,h]=dh(i);
+ out.innerHTML=i===NOW?'jetzt<small>11:17 Uhr, live</small>':`${h}–${h+1} Uhr<small>${d}, ${i>NOW?'Prognose':'Stundenmittel'}</small>`;
+ tl.setAttribute('aria-valuetext',lbl(i)+(i>NOW?', Prognose':''));tw.classList.remove('dim');strip()};
+tl.addEventListener('input',()=>{stop();show(+tl.value)});
+tlSync=()=>{const ex=S.ex||S.off;tw.classList.toggle('dim',!!ex);if(ex){tl.value=NOW;out.innerHTML=`Beispiel<small>nochmal tippen für jetzt</small>`;tl.setAttribute('aria-valuetext','Beispiel')}strip()};
+let timer=0;const ic=$('playic'),pb=$('play');
+function stop(){if(!timer)return;clearInterval(timer);timer=0;ic.setAttribute('d','M7 4.5v15l13-7.5z');pb.setAttribute('aria-label','Verlauf abspielen')}
+pb.onclick=()=>{if(timer)return stop();let i=+tl.value;if(i>=MAX||S.ex||S.off)i=0;const end=i<NOW?NOW:MAX;tl.value=i;show(i);
+ ic.setAttribute('d','M7 5h3.5v14H7zM13.5 5H17v14h-3.5z');pb.setAttribute('aria-label','Wiedergabe anhalten');
+ timer=setInterval(()=>{const n=+tl.value+1;tl.value=n;show(n);if(n>=end)stop()},reduce?900:520)};
+$('tlgo')&&($('tlgo').onclick=()=>{tl.value=60;show(60);document.getElementById('jetzt').scrollIntoView({behavior:reduce?'auto':'smooth'})});
+new ResizeObserver(strip).observe(tsv);
+tl.addEventListener('focus',()=>tw.classList.toggle('kf',tl.matches(':focus-visible')));tl.addEventListener('blur',()=>tw.classList.remove('kf'));tl.addEventListener('keydown',()=>tw.classList.add('kf'));
+}
+
+// ---------- map tools: table view, motion, notify switch ----------
+function renderTab(){
+ const m=mix(S),pc=v=>Math.round(v*100)+' %',kw=w=>w>=1000?f(w)+' kW':fw(w)+' W';
+ const src=[['PV Dach',S.roof],['Balkon',S.bkwBat+S.bkwHouse],['Akku entlädt',S.batHouse],['Akku lädt',S.bkwBat],[S.exp?'Netz, Einspeisung':'Netz, Bezug',S.exp||S.imp]];
+ const cons=[['Wärme',S.heat],['Bad-Heizung',S.bath],['Büro & IT',S.office],['Sonstige',S.rest],['Wallbox',S.car]];
+ $('maptab').innerHTML=`<table><caption class="sr">Quellen und Verbraucher mit Herkunft des Stroms</caption><thead><tr><th scope="col">Linie</th><th scope="col">Leistung</th><th scope="col">Sonne</th><th scope="col">Akku</th><th scope="col">Netz</th></tr></thead><tbody>`+
+  src.map(([n,w])=>`<tr><th scope="row">${n}</th><td>${off&&n.startsWith('Netz')?'nicht verfügbar':kw(w)}</td><td></td><td></td><td></td></tr>`).join('')+
+  cons.map(([n,w])=>`<tr><th scope="row">${n}</th><td>${kw(w)}</td><td>${w?pc(m.sun):'–'}</td><td>${w?pc(m.bat):'–'}</td><td>${w?pc(m.grid):'–'}</td></tr>`).join('')+
+  `<tr><th scope="row">Haus gesamt</th><td><b>${kw(m.ct)}</b></td><td>${pc(m.sun)}</td><td>${pc(m.bat)}</td><td>${pc(m.grid)}</td></tr></tbody></table>`}
+$('tabbtn').onclick=()=>{const t=$('maptab'),open=t.hidden;t.hidden=!open;$('tabbtn').setAttribute('aria-expanded',open);$('tabbtn').textContent=open?'Tabelle ausblenden':'Als Tabelle zeigen';if(open)renderTab()};
+if(reduce)$('motbtn').hidden=true;
+$('motbtn').onclick=()=>{paused=!paused;$('motbtn').setAttribute('aria-pressed',paused);$('motbtn').textContent=paused?'Züge fahren lassen':'Züge anhalten'};
+$('notif').onclick=e=>{const b=e.currentTarget;b.setAttribute('aria-checked',b.getAttribute('aria-checked')!=='true')};
+
+// tabs follow scroll
+const links=[...document.querySelectorAll('nav a')];
+const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){links.forEach(a=>{const on=a.hash==='#'+e.target.id;a.classList.toggle('on',on);on?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current')})}},{rootMargin:'-40% 0px -55% 0px'});
+document.querySelectorAll('main section').forEach(s=>io.observe(s));
+}
+</script>
+</body>
+</html>

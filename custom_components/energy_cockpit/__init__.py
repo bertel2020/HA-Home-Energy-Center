@@ -1,0 +1,54 @@
+"""Energy Cockpit: live energy flow of the house as a sidebar panel."""
+
+from __future__ import annotations
+
+from homeassistant.const import Platform
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.typing import ConfigType
+
+from .const import DOMAIN, SIGNAL_UPDATE
+from .coordinator import EnergyCockpitConfigEntry, EnergyCockpitCoordinator
+from .panel import async_register_panel, async_register_static, async_remove_panel
+from .websocket import async_register_websocket
+
+PLATFORMS: list[Platform] = [Platform.SENSOR]
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Domain-wide setup: websocket commands and static files exist once."""
+    async_register_websocket(hass)
+    await async_register_static(hass)
+    return True
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: EnergyCockpitConfigEntry) -> bool:
+    """Set up the coordinator, sensors and the sidebar panel."""
+    coordinator = EnergyCockpitCoordinator(hass, entry)
+    await coordinator.async_config_entry_first_refresh()
+    coordinator.async_start()
+    entry.runtime_data = coordinator
+    # Subscribers listen to a signal, not to one coordinator, so they survive a reload.
+    entry.async_on_unload(coordinator.async_add_listener(lambda: async_dispatcher_send(hass, SIGNAL_UPDATE)))
+
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    await async_register_panel(hass)
+    entry.async_on_unload(entry.add_update_listener(_async_reload))
+    async_dispatcher_send(hass, SIGNAL_UPDATE)
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: EnergyCockpitConfigEntry) -> bool:
+    """Unload sensors and remove the panel."""
+    entry.runtime_data.closing = True
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded:
+        async_remove_panel(hass)
+        async_dispatcher_send(hass, SIGNAL_UPDATE)
+    return unloaded
+
+
+async def _async_reload(hass: HomeAssistant, entry: EnergyCockpitConfigEntry) -> None:
+    await hass.config_entries.async_reload(entry.entry_id)
