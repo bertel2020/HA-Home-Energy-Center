@@ -86,6 +86,13 @@ for d, prof in ((0, {11: 760, 12: 910, 13: 1250, 14: 880, 15: 260, 16: 20}), (1,
         fc[(datetime(2026, 12, 8, tzinfo=TZ) + timedelta(days=d)).replace(hour=hr).astimezone(UTC)] = float(wh)
 conf.update(battery_capacity=3.2, battery_reserve=7)
 tl = build_timeline(conf, means, fc, now, TZ, lambda t: 0.284, 0.08, battery_soc_now=14)
+# EPEX Spot prices of 7 to 9 December 2026 (EUR/kWh, already with surcharges) as the comparison curve.
+from custom_components.energy_cockpit.history import add_price_curve  # noqa: E402
+SPOT = [0.25001,0.24233,0.23717,0.23662,0.23283,0.25024,0.37868,0.59781,0.70593,0.59268,0.48991,0.3815,0.34235,0.33356,0.34807,0.39059,0.3945,0.37186,0.39925,0.3428,0.2841,0.23776,0.2237,0.19809,
+        0.19205,0.17582,0.1665,0.15838,0.16569,0.17431,0.20602,0.24683,0.29434,0.30909,0.31031,0.30312,0.29923,0.29944,0.311,0.32791,0.33909,0.34599,0.35376,0.33504,0.30477,0.25507,0.22443,0.20755,
+        0.2067,0.19095,0.17571,0.16339,0.16114,0.16469,0.18638,0.22387,0.22353,0.22419,0.22056,0.21463,0.20558,0.1963,0.19284,0.1913,0.19891,0.21587,0.21274,0.20453,0.19606,0.1832,0.18051,0.1663]
+spot = {yday.astimezone(UTC) + timedelta(hours=i): v for i, v in enumerate(SPOT)}
+add_price_curve(tl, False, spot.get, 0.284)
 tl["available"] = True
 tl["missing"] = []
 Path(__file__).with_name("harness-history.json").write_text(json.dumps(tl, ensure_ascii=False))

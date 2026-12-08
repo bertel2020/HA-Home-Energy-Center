@@ -85,6 +85,7 @@ ${TILE_STYLE}
 .tlo{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:6px 0 0 50px;font-size:14px;color:var(--mute);min-height:30px}
 .tlo output{color:var(--ink);font-family:var(--mono);font-weight:600;font-variant-numeric:tabular-nums}
 .tlo .btn{min-height:30px;padding:0 10px;font-size:13px}
+.tlo .cheap{margin-left:auto;font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;color:var(--ok);background:color-mix(in srgb,var(--ok) 13%,transparent)}
 #map.fc .ln{opacity:.5}#map.fc .tile{border-style:dashed}
 .bars{display:flex;flex-direction:column;gap:14px;padding:4px 0}
 .bars h4{font-size:13px;font-weight:600;color:var(--faint);margin:6px 0 -4px}
@@ -553,7 +554,7 @@ class EnergyCockpitPanel extends HTMLElement {
                 <button class="play" type="button" id="play" aria-label="${t("tl.play")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="playic" d="${PLAY}"/></svg></button>
                 <div class="strip"><svg id="tlsvg" aria-hidden="true"></svg><input type="range" id="tlr" min="0" max="71" step="1" aria-label="${t("tl.hour")}"></div>
               </div>
-              <div class="tlo"><output id="tlo" for="tlr"></output><span id="tlinfo">${info('<span id="tlnote"></span>', t("tl.about"))}</span><button class="btn" type="button" id="tlnow" hidden>${t("tl.back")}</button></div>
+              <div class="tlo"><output id="tlo" for="tlr"></output><span id="tlinfo">${info('<span id="tlnote"></span>', t("tl.about"))}</span><button class="btn" type="button" id="tlnow" hidden>${t("tl.back")}</button><span class="cheap" id="tlcheap" hidden></span></div>
             </div>
           </div>
         </section>
@@ -1114,8 +1115,10 @@ class EnergyCockpitPanel extends HTMLElement {
     const live = this._data.snapshot;
     const snap = (i) => (i === now ? live : hours[i].snapshot);
     const max = Math.max(1, ...hours.map((_, i) => snap(i)?.house || 0));
+    const pc = h.price_curve, H = pc ? 98 : 62;
     const svg = $("tlsvg"), W = svg.clientWidth || 600, top = 4, base = 44, bw = W / n;
-    svg.setAttribute("viewBox", `0 0 ${W} 62`);
+    svg.parentElement.style.height = svg.style.height = `${H}px`;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     let out = "";
     const days = [];
     hours.forEach((e, i) => {
@@ -1138,6 +1141,7 @@ class EnergyCockpitPanel extends HTMLElement {
       if (k) out += `<line x1="${i * bw}" x2="${i * bw}" y1="${top}" y2="${base + 16}" style="stroke:var(--rule)"/>`;
       out += `<text x="${i * bw + 4}" y="${base + 14}" font-size="12" style="fill:var(--mute)">${label}</text>`;
     });
+    if (pc) out += this._priceRow(hours, pc, bw, 66, H - 3, sel);
     if (now != null) out += `<path d="M${(now + 0.5) * bw - 5},${base + 6} l5,-5 l5,5z" style="fill:var(--ink)"/>`;
     out += `<rect x="${sel * bw - 1}" y="${top - 3}" width="${bw + 2}" height="${base - top + 4}" rx="2" fill="none" style="stroke:var(--accent);stroke-width:2"/>`;
     svg.innerHTML = out;
@@ -1147,12 +1151,42 @@ class EnergyCockpitPanel extends HTMLElement {
     r.value = sel;
     const label = sel === now ? t("tl.live") : `${this._hourLabel(e)}${e.kind === "forecast" ? t("tl.fc") : ""}`;
     r.setAttribute("aria-valuetext", label);
-    $("tlo").textContent = label;
+    const pv = pc ? (sel === now && pc.key === "price" ? this._data.price : e[pc.key]) : null;
+    $("tlo").textContent = pv != null ? `${label} · ${t(pc.key === "spot" ? "tl.spotAt" : "tl.priceAt", { x: this._ct(pv) })}` : label;
+    const ch = pc?.cheap, cel = $("tlcheap");
+    cel.hidden = !ch;
+    if (ch) {
+      const a = hours[ch.start], b = hours[ch.end - 1];
+      cel.textContent = t("tl.cheap", { day: t(`dayl.${this._dayKey(a.day)}`), a: a.hour, b: (b.hour + 1) % 24, x: this._ct(ch.avg) });
+    }
     $("tlnow").hidden = sel === now;
     const note = e.kind === "forecast" && sel !== now
       ? t("tl.note.fc", { solar: h.forecast.has_solar_forecast, days: h.forecast.profile_days })
       : t(e.kind === "past" ? "tl.note.past" : "tl.note.all");
-    $("tlnote").innerHTML = note;
+    $("tlnote").innerHTML = note + (pc ? `<br><br>${esc(t(pc.key === "spot" ? "tl.note.spot" : "tl.note.tariff"))}` : "");
+  }
+
+  _ct(eur) {
+    return `${(eur * 100).toLocaleString(this._lang, { maximumFractionDigits: 1, minimumFractionDigits: 1 })} ct`;
+  }
+
+  // Price per hour as a step line under the day labels, the cheapest hours from now on in green.
+  _priceRow(hours, pc, bw, y0, y1, sel) {
+    const span = pc.hi - pc.lo || 1, Y = (v) => (y1 - (v - pc.lo) / span * (y1 - y0)).toFixed(1);
+    let d = "", pen = false, out = "";
+    hours.forEach((e, i) => {
+      const v = e[pc.key];
+      if (v == null) { pen = false; return; }
+      d += `${pen ? "L" : "M"}${(i * bw).toFixed(1)},${Y(v)}H${((i + 1) * bw).toFixed(1)}`;
+      pen = true;
+    });
+    const ch = pc.cheap;
+    if (ch) out += `<rect x="${ch.start * bw}" y="${y0 - 2}" width="${(ch.end - ch.start) * bw}" height="${y1 - y0 + 4}" rx="3" style="fill:var(--ok);opacity:.16"/>`;
+    out += `<line x1="0" x2="${hours.length * bw}" y1="${y1 + 1.5}" y2="${y1 + 1.5}" style="stroke:var(--rule)"/>`;
+    out += `<path d="${d}" fill="none" style="stroke:var(--warnc)" stroke-width="1.6" stroke-linejoin="round"/>`;
+    const sv = hours[sel]?.[pc.key];
+    if (sv != null) out += `<circle cx="${(sel + 0.5) * bw}" cy="${Y(sv)}" r="3" style="fill:var(--surface);stroke:var(--warnc)" stroke-width="1.6"/>`;
+    return out;
   }
 
   // ---------- car and battery ----------
