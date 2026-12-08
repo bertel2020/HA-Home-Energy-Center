@@ -100,19 +100,20 @@ export const STYLE = `
 export class TileMap {
   /**
    * @param {HTMLElement} host  element the map fills (its width drives the layout)
-   * @param {object} opts  { build(vertical) -> model, fmt(w) -> string, onSelect(key|null) }
+   * @param {object} opts  { build(vertical) -> model, fmt(w) -> string, t(key) -> text, onSelect(key|null) }
    * The hub is selectable too, with the key "house".
    */
   constructor(host, opts) {
     this.host = host;
     this.opts = opts;
+    this._t = opts.t || ((k) => k);
     this.sel = null;
     this.sig = "";
     this.width = 0;
     this.root = document.createElement("div");
     this.root.className = "tm";
     this.root.setAttribute("role", "group");
-    this.root.setAttribute("aria-label", "Energiefluss");
+    this.root.setAttribute("aria-label", this._t("flow.title"));
     host.appendChild(this.root);
     this._ro = new ResizeObserver(() => {
       const w = host.clientWidth;
@@ -185,10 +186,10 @@ export class TileMap {
     const fmt = this.opts.fmt, on = s.value > 0 && !s.na;
     el.classList.toggle("idle", !on);
     el.style.setProperty("--c", `var(--${s.c === "ink" ? "mute" : s.c})`);
-    const text = s.na ? "nicht verfügbar" : fmt(s.value);
+    const text = s.na ? this._t("na") : fmt(s.value);
     el.setAttribute("aria-label", `${s.label}: ${text}${s.sub ? `, ${s.sub}` : ""}${s.pill ? `, ${s.pill}` : ""}`);
     el.title = s.label;
-    const [num, unit] = s.na ? [vert ? "offline" : "nicht verfügbar", ""] : splitUnit(text);
+    const [num, unit] = s.na ? [vert ? this._t("offline") : this._t("na"), ""] : splitUnit(text);
     const val = `<div class="tv"><b class="${s.na ? "na" : ""}">${esc(num)}</b>${unit ? `<span>${esc(unit)}</span>` : ""}</div>`;
     // The pill arrow points the way the power flows: into the house for sources, away for the rest.
     const toHouse = s.dir === "in";

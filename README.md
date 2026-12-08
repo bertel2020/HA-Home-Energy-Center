@@ -15,6 +15,7 @@ Live-Energiefluss deines Hauses als eigene Seite in der Home-Assistant-Seitenlei
 - **Empfehlungen:** Wann große Geräte am besten laufen, ob das Auto auf Sonne warten sollte, wann der Akku leer ist, wie hoch die Grundlast nachts ist.
 - **Monats- und Jahresbilanz:** Ersparnis durch die Sonne, Autarkie, Ladekosten fürs Auto und auf Wunsch der Vergleich mit einem dynamischen Börsenstrom-Tarif.
 - **Ausfälle sichtbar:** Liefert der Netzzähler keine Werte, springt ein optionaler Hauszähler ein, und die Seite sagt das deutlich.
+- **Deutsch und Englisch:** Das Panel folgt der Sprache von Home Assistant.
 - **Sensoren:** Hausverbrauch, nicht erfasster Verbrauch, Autarkie, PV-Überschuss, Netzkosten pro Stunde und „Genug Sonne fürs Auto“, nutzbar in Automationen.
 
 ## Installation

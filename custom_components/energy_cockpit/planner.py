@@ -22,10 +22,12 @@ def range_km(soc: float | None, capacity_kwh: float | None, consumption: float |
 
 @dataclass(slots=True)
 class SurplusHour:
-    """One forecast hour: start (ISO), local label and expected PV surplus in W."""
+    """One forecast hour: start (ISO), when it is ({"day": "today"|"tomorrow", "hour": h}) and expected PV surplus in W.
+
+    The panel turns `when` into text in the user's language."""
 
     t: str
-    label: str
+    when: dict[str, Any]
     surplus_w: float
 
 
@@ -70,7 +72,7 @@ def ev_plan(
     pv_kwh = sum(min(h.surplus_w, max_kw * 1000) for h in slots) / 1000
     plan.update(
         pv_hours=len(slots),
-        pv_first=slots[0].label if slots else None,
+        pv_first=slots[0].when if slots else None,
         pv_kwh=round(pv_kwh, 1),
         pv_covers=need > 0 and pv_kwh >= need,
     )

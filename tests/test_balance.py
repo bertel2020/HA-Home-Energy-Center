@@ -62,7 +62,7 @@ def test_recommendations_pick_the_relevant_rules():
     }
     payload = {
         "price": 0.30,
-        "ev": {"min_pv_kw": 1.4, "plan": {"known": True, "done": False, "pv_covers": True, "pv_first": "heute 11 Uhr",
+        "ev": {"min_pv_kw": 1.4, "plan": {"known": True, "done": False, "pv_covers": True, "pv_first": {"day": "today", "hour": 11},
                                           "need_kwh": 5.0, "cost_eur": 1.5, "soc": 70, "km_now": 300, "pv_hours": 2}},
         "sources": {"battery": {"soc": 20, "outlook": {"soc_peak_today": 35, "reserve_at": {"day": "d1", "hour": 19}}}},
     }
@@ -70,10 +70,11 @@ def test_recommendations_pick_the_relevant_rules():
     tips = recommendations(payload, history, balance)
     ids = [t["id"] for t in tips]
     assert ids == ["ev_wait", "window", "bat_empty", "bat_low", "dynamic", "base_load", "unmetered"]
-    assert tips[0]["title"] == "Mit dem Laden bis heute 11 Uhr warten"
-    assert tips[1]["title"].startswith("Heute zwischen 10 und 13 Uhr")
-    assert "6,20 €" in tips[4]["title"]
-    assert "1.104 €" in tips[5]["text"]  # 420 W all year at 30 ct
+    assert tips[0]["p"]["when"] == {"day": "today", "hour": 11}
+    assert tips[1]["p"] == {"day": "today", "start": 10, "end": 13, "peak_w": 1600}
+    assert tips[4]["p"]["cheaper"] is True and tips[4]["p"]["eur"] == 6.2
+    assert tips[5]["p"]["year_eur"] == 1103.76  # 420 W all year at 30 ct
+    assert all("title" not in t and "text" not in t for t in tips)  # texts come from the panel
 
 
 def test_recommendations_without_data_are_empty():

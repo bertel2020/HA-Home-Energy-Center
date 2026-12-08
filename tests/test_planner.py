@@ -31,10 +31,11 @@ def test_plan_matches_mockup_numbers():
 
 
 def test_plan_uses_real_charging_power_and_solar_forecast():
-    fc = [SurplusHour("t1", "morgen 12 Uhr", 3000), SurplusHour("t2", "morgen 13 Uhr", 900), SurplusHour("t3", "morgen 14 Uhr", 20000)]
+    tm = lambda h: {"day": "tomorrow", "hour": h}  # noqa: E731
+    fc = [SurplusHour("t1", tm(12), 3000), SurplusHour("t2", tm(13), 900), SurplusHour("t3", tm(14), 20000)]
     p = _plan(charging_w=3700, connected=True, soc=70, forecast=fc)
     assert p["state"] == "charging" and p["rate_kw"] == 3.7
-    assert p["pv_hours"] == 2 and p["pv_first"] == "morgen 12 Uhr"
+    assert p["pv_hours"] == 2 and p["pv_first"] == tm(12)
     assert p["pv_kwh"] == 14.0  # 3 kW + at most 11 kW
     assert p["pv_covers"] is True  # needs 9.5 kWh
 

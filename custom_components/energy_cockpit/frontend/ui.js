@@ -28,7 +28,7 @@ export const uiIcon = (k, size = 20) => `<svg width="${size}" height="${size}" v
 // Stable id from the content, so re-rendering the same text yields the same markup.
 const hash = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33) ^ t.charCodeAt(i); return (h >>> 0).toString(36); };
 // A small "i" button whose text only shows on demand (popover, closes on outside click or Esc).
-export const info = (text, label = "Erklärung") => {
+export const info = (text, label = "i") => {
   const id = `pop-${hash(label + text)}`;
   return `<button type="button" class="info" popovertarget="${id}" aria-label="${esc(label)}">${uiIcon("info", 17)}</button><div popover id="${id}" class="pop" role="tooltip">${text}</div>`;
 };
@@ -52,11 +52,11 @@ export function wirePopovers(root) {
 }
 
 // Modal yes/no question with the platform <dialog>: focus trap, Esc and focus return come built in.
-export function ask(root, title, text, ok = "Übernehmen") {
+export function ask(root, title, text, { ok = "OK", cancel = "Cancel" } = {}) {
   return new Promise((resolve) => {
     const d = document.createElement("dialog");
     d.className = "ask";
-    d.innerHTML = `<form method="dialog"><h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ""}<div class="row"><button value="no" class="btn">Abbrechen</button><button value="yes" class="btn primary" autofocus>${esc(ok)}</button></div></form>`;
+    d.innerHTML = `<form method="dialog"><h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ""}<div class="row"><button value="no" class="btn">${esc(cancel)}</button><button value="yes" class="btn primary" autofocus>${esc(ok)}</button></div></form>`;
     root.appendChild(d);
     // Answer on submit/cancel right away instead of waiting for the asynchronous close event.
     let fin = false;

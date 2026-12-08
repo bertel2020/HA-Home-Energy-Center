@@ -231,8 +231,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         out = []
         for h in hours:
             if h["kind"] == "forecast" and "surplus" in h:
-                day = "heute" if now and h["day"] == now["day"] else "morgen"
-                out.append(SurplusHour(h["t"], f"{day} {h['hour']} Uhr", h["surplus"]))
+                day = "today" if now and h["day"] == now["day"] else "tomorrow"
+                out.append(SurplusHour(h["t"], {"day": day, "hour": h["hour"]}, h["surplus"]))
         return out
 
     def _ev_payload(self) -> dict[str, Any] | None:
