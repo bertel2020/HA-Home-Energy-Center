@@ -118,10 +118,11 @@ export const STYLE = `
 .tm.paused .ln .dt{animation-play-state:paused;opacity:0}
 @keyframes tmflow{to{stroke-dashoffset:-24}}
 @media(prefers-reduced-motion:reduce){.ln .dt{animation:none;opacity:0}.tile,.hub,.hub::before,.socb i{transition:none}.tile:hover,.hub:hover{transform:none}}
-.tm.v{grid-template-columns:minmax(0,1fr);row-gap:36px;padding:0}
+.tm.v{grid-template-columns:minmax(0,1fr);row-gap:30px;padding:0}
 .tm.v .col{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:46px;row-gap:10px;grid-column:1}
-.tm.v .hub{grid-column:1;width:164px}
-.tm.v .hub b{font-size:26px}
+.tm.v .hub{grid-column:1;width:140px}
+.tm.v .hub b{font-size:23px}
+.tm.v .hub .lb{font-size:13px}.tm.v .hub>div{padding:0 12px}
 .tm.v .hub .ic{width:24px;height:24px}
 .tm.v .tile:not(.sm) .tv b{font-size:22px}
 .tm.v .tile{padding:10px 11px}
