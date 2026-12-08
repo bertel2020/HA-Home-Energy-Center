@@ -76,3 +76,15 @@ def test_charge_larger_than_supply_is_clamped():
     assert snap.grid_to_battery <= snap.grid_import
     assert snap.house == 0
     assert snap.mix is None
+
+
+def test_flow_parts_add_up_for_the_map():
+    """Every line on the map comes from these parts; they must balance exactly."""
+    s = compute(Inputs(grid=-300.0, pv={"a": 1000.0}, battery=500.0))
+    assert s.pv_to_grid == 300.0
+    assert s.battery_to_grid == 0.0
+    assert s.battery_to_house == 500.0
+    assert s.pv_to_house + s.battery_to_house + s.grid_to_house == s.house
+    night = compute(Inputs(grid=-300.0, pv={"a": 0.0}, battery=900.0))
+    assert night.battery_to_grid == 300.0
+    assert night.battery_to_house == 600.0 == night.house

@@ -23,7 +23,12 @@ async def async_register_static(hass: HomeAssistant) -> None:
 
 
 def _file_hash() -> str:
-    return hashlib.sha256(PANEL_FILE.read_bytes()).hexdigest()[:12]
+    """Hash over every frontend module; the panel passes it on to its own imports."""
+    digest = hashlib.sha256()
+    for path in sorted(FRONTEND_DIR.glob("*.js")):
+        digest.update(path.name.encode())
+        digest.update(path.read_bytes())
+    return digest.hexdigest()[:12]
 
 
 async def async_register_panel(hass: HomeAssistant) -> None:
