@@ -59,7 +59,7 @@ const SVGNS = "http://www.w3.org/2000/svg";
 const dur = (w) => (w >= 5000 ? 0.7 : w >= 2000 ? 0.95 : w >= 700 ? 1.3 : w >= 200 ? 1.8 : 2.4);
 
 export const STYLE = `
-.tm{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,224px) 156px minmax(0,330px);justify-content:center;align-items:start;gap:clamp(28px,5vw,76px);padding:10px 0}
+.tm{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,224px) 168px minmax(0,330px);justify-content:center;align-items:start;gap:clamp(36px,5.5vw,84px);padding:10px 0}
 .tm>svg.ln{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:-1}
 .tm .col,.tm .inactive-list{display:grid;gap:8px;min-width:0}
 .tm .src{grid-column:1}.tm .dst{grid-column:3}
@@ -69,7 +69,7 @@ export const STYLE = `
 .tm .tile{--c:var(--mute);display:grid;grid-template-columns:32px minmax(0,1fr);align-items:center;gap:5px 10px;width:100%;min-height:56px;padding:8px 10px;border:1px solid var(--rule);border-radius:11px;background:var(--surface-alt);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .tm .tile:hover,.tm .tile[aria-pressed=true]{border-color:var(--c)}
 .tm .tile:focus-visible,.tm .hub:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.tm .tile[data-primary]{grid-template-columns:44px minmax(0,1fr);gap:8px 12px;padding:13px 14px;border-color:color-mix(in srgb,var(--c) 55%,var(--rule));background:linear-gradient(135deg,color-mix(in srgb,var(--c) 15%,var(--surface-alt)),color-mix(in srgb,var(--c) 5%,var(--surface-alt)))}
+.tm .tile[data-primary]{grid-template-columns:44px minmax(0,1fr);gap:8px 12px;padding:13px 14px;border-color:color-mix(in srgb,var(--c) 55%,var(--rule));background:linear-gradient(135deg,color-mix(in srgb,var(--c) 9%,var(--surface-alt)),color-mix(in srgb,var(--c) 3%,var(--surface-alt)))}
 .tm .tile[data-primary] .ic{width:44px;height:44px}.tm .tile[data-primary] .ic svg{width:23px;height:23px}
 .tm .tile[data-dim]{opacity:.57}
 .tm .tile.idle{--c:var(--idle)}
@@ -82,8 +82,8 @@ export const STYLE = `
 .tm:not(.v) .tile[data-tier=s] small,.tm:not(.v) .tile[data-tier=s] .tile-extra{display:none}
 .tm:not(.v) .tile[data-tier=l]{padding:10px 12px;grid-template-columns:38px minmax(0,1fr)}
 .tm:not(.v) .tile[data-tier=l] .ic{width:38px;height:38px}.tm:not(.v) .tile[data-tier=l] .ic svg{width:20px;height:20px}
-.tm:not(.v) .tile[data-tier=l] .tv b{font-size:24px;letter-spacing:-.03em}
-.tm .tile-share{margin-left:auto;padding:1px 6px;border-radius:99px;background:color-mix(in srgb,var(--c) 13%,var(--surface));color:var(--c);font:600 11px/1.5 var(--mono)}
+.tm:not(.v) .tile[data-tier=l] .tv b{font-size:22px;letter-spacing:-.03em}
+.tm .tile-share{margin-left:auto;padding:1px 6px;border-radius:99px;background:color-mix(in srgb,var(--c) 13%,var(--surface));color:color-mix(in srgb,var(--c) 55%,var(--ink));font:600 11px/1.5 var(--mono)}
 .tm .tile.idle .tile-share,.tm .tile[data-tier=s] .tile-share{display:none}
 .tm .tile.rest{border-style:dashed;background:transparent}
 .tm .ic{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;color:var(--c);background:color-mix(in srgb,var(--c) 14%,var(--surface))}
@@ -95,8 +95,8 @@ export const STYLE = `
 .tm .tv{display:flex;align-items:baseline;gap:4px;white-space:nowrap}
 .tm .tv b,.tm .hub b{font:600 16px/1.2 var(--mono);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .tm .tv span,.tm .hub b span{font:400 12px var(--sans);color:var(--mute)}
-.tm .tile[data-primary] .tv b{font-size:32px;letter-spacing:-.045em}
-.tm .src .tv b{font-size:22px}
+.tm .tile[data-primary] .tv b{font-size:28px;letter-spacing:-.04em}
+.tm .src .tv b{font-size:20px}
 .tm:not(.v) .dst>.tile:not([data-primary]):not([data-tier]) .tv b{font-size:18px}
 .tm .idle .tv b,.tm .tv b.na{color:var(--mute)}
 .tm .tv b.na{font:600 13px/1.25 var(--sans);white-space:normal}
@@ -115,11 +115,12 @@ export const STYLE = `
 .tm .socb{display:flex;align-items:center;gap:7px;font:600 11px var(--mono);color:var(--mute)}
 .tm .soc-track{flex:1;height:4px;border-radius:4px;background:var(--rule);overflow:hidden}
 .tm .socb i{display:block;height:100%;background:var(--c)}
-.tm .hub{--glow:var(--accent);position:relative;grid-column:2;display:grid;place-items:center;width:100%;aspect-ratio:1;margin-top:40px;padding:14px;border:1px solid color-mix(in srgb,var(--glow) 35%,var(--rule));border-radius:50%;background:radial-gradient(circle at 50% 38%,color-mix(in srgb,var(--glow) 12%,var(--surface-alt)),var(--surface-alt) 72%);box-shadow:0 0 0 5px color-mix(in srgb,var(--glow) 7%,transparent),0 8px 28px -8px color-mix(in srgb,var(--glow) 55%,transparent);color:var(--ink);font:inherit;cursor:pointer}
+.tm .hub{--glow:var(--mute);position:relative;grid-column:2;align-self:center;display:grid;place-items:center;width:100%;aspect-ratio:1;margin-top:0;padding:14px;border:1px solid color-mix(in srgb,var(--glow) 35%,var(--rule));border-radius:50%;background:radial-gradient(circle at 50% 38%,color-mix(in srgb,var(--glow) 12%,var(--surface-alt)),var(--surface-alt) 72%);box-shadow:0 0 0 5px color-mix(in srgb,var(--glow) 7%,transparent),0 8px 28px -8px color-mix(in srgb,var(--glow) 55%,transparent);color:var(--ink);font:inherit;cursor:pointer}
 .tm .hub:hover,.tm .hub[aria-pressed=true]{border-color:var(--accent)}
 .tm .hub::before{content:"";position:absolute;inset:6px;border-radius:50%;background:conic-gradient(var(--mix,var(--rule) 0% 100%));mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 6.5px))}
 .tm .hub-reading{display:grid;justify-items:center;gap:3px}
-.tm .hub b{font-size:28px;letter-spacing:-.04em;white-space:nowrap}
+.tm .hub b{font-size:34px;letter-spacing:-.045em;white-space:nowrap}
+.tm .hub.long b{font-size:27px}
 .tm .hub b span{margin-left:4px}
 .tm .hub small{font-size:12px;color:var(--mute);text-align:center;line-height:1.25}
 .tm .hub .hub-own{white-space:nowrap;font-size:11px;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,var(--glow) 14%,var(--surface));color:var(--ink);font-weight:600}
@@ -210,7 +211,12 @@ export class TileMap {
     const model = this.opts.build(vertical);
     const sources = model.sources.filter((s) => s.dir !== "out");
     const targets = [...model.consumers, ...model.sources.filter((s) => s.dir === "out")];
-    const leader = targets.reduce((best, s) => !s.na && s.value > (best?.value ?? 0) ? s : best, null);
+    let leader = targets.reduce((best, s) => !s.na && s.value > (best?.value ?? 0) ? s : best, null);
+    // The leading tile only changes hands when the newcomer is clearly bigger, so two near-equal
+    // loads do not swap places (and rebuild every line) each second.
+    const kept = leader && targets.find((s) => s.k === this.leaderKey && !s.na && s.value > 0);
+    if (kept && leader.value <= kept.value * 1.15) leader = kept;
+    this.leaderKey = leader?.k ?? null;
     // Keep the remaining cards in their familiar order while live values change.
     const ordered = leader ? [leader, ...targets.filter((s) => s !== leader)] : targets;
     const all = [...sources, ...ordered];
@@ -322,14 +328,14 @@ export class TileMap {
     if (mix) el.style.setProperty("--mix", mix);
     else el.style.removeProperty("--mix");
     const biggest = h.mix.reduce((best, part) => (part.w > (best?.w ?? 0) ? part : best), null);
-    if (biggest && biggest.c !== "idle") el.style.setProperty("--glow", `var(--${biggest.c})`);
-    else el.style.removeProperty("--glow");
+    el.style.setProperty("--glow", biggest && biggest.c !== "idle" ? `var(--${biggest.c})` : "var(--mute)");
     const own = total > 0 ? h.mix.filter((part) => part.c === "pv" || part.c === "bat").reduce((sum, part) => sum + part.w, 0) / total : null;
     el.setAttribute("aria-label", [h.label, h.valueText, h.caption].filter(Boolean).join(", "));
     const [num, unit] = splitUnit(h.valueText);
+    el.classList.toggle("long", num.length > 4);
     el.firstElementChild.innerHTML = `<b>${esc(num)}${unit ? `<span>${esc(unit)}</span>` : ""}</b>`
       + `<small>${esc(h.label)}</small>`
-      + (own != null ? `<small class="hub-own">${esc(this._t("hub.own", { p: Math.round(own * 100) }))}</small>` : "") + (h.caption ? `<small class="hub-est">${esc(h.caption)}</small>` : "");
+      + (own != null ? `<small class="hub-own">${esc(this._t("hub.own", { p: `${h.caption ? "≈ " : ""}${Math.round(own * 100)}` }))}</small>` : "") + (h.caption ? `<small class="hub-est">${esc(h.caption)}</small>` : "");
   }
 
   _lines(sources, targets) {
