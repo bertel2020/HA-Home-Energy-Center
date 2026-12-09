@@ -76,12 +76,12 @@ export const SETTINGS_STYLE = `
 .set .intro{display:flex;align-items:center;gap:10px;margin:0 0 4px}
 .set .intro h2{margin:0;font-size:24px;font-weight:700;flex:1}
 .set .sug{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:14px 16px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--rule));background:var(--accent-soft)}
-.set .sug .sic{flex:none;width:32px;height:32px;border-radius:6px;display:grid;place-items:center;border:1.5px solid var(--accent);color:var(--accent)}
+.set .sug .sic{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--surface);color:var(--accent)}
 .set .sug>div{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:2px}
 .set .sug span{font-size:14px;color:var(--mute)}
 .set .card{padding:0;overflow:visible}
 .set .shead{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--rule)}
-.set .shead .sic{width:30px;height:30px;border-radius:6px;display:grid;place-items:center;border:1.5px solid var(--c);color:var(--c)}
+.set .shead .sic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c)}
 .set .shead .sic svg{width:18px;height:18px}
 .set .shead h3{margin:0;font-size:16px;flex:1}
 .set .shead small{color:var(--faint);font-size:13px}
@@ -98,7 +98,7 @@ export const SETTINGS_STYLE = `
 .set details.adv summary svg{transition:transform .2s}.set details.adv[open] summary svg{transform:rotate(180deg)}
 .set details.adv .fields{padding:14px 0 2px}
 .ep{position:relative}
-.ep-field{position:relative;display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:6px 40px 6px 12px;border:1px solid var(--rule-strong);border-radius:6px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.ep-field{position:relative;display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:6px 40px 6px 12px;border:1px solid var(--rule-strong);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .ep-field:hover{border-color:var(--mute)}
 .ep-field .tx{flex:1;min-width:0;display:flex;flex-direction:column}
 .ep-field .tx b{font-weight:500;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -108,11 +108,11 @@ export const SETTINGS_STYLE = `
 .ep-field .chev{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--faint);display:grid;pointer-events:none}
 .ep .clr{position:absolute;right:38px;top:24px;transform:translateY(-50%);width:30px;height:30px}
 .ep.has .ep-field{padding-right:74px}
-.ep-pop{position:absolute;z-index:5;left:0;right:0;top:calc(100% + 4px);background:var(--surface);border:1px solid var(--rule-strong);border-radius:8px;box-shadow:var(--lift);overflow:hidden}
+.ep-pop{position:absolute;z-index:5;left:0;right:0;top:calc(100% + 4px);background:var(--surface);border:1px solid var(--rule-strong);border-radius:12px;box-shadow:var(--lift);overflow:hidden}
 .ep-pop .sb{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--rule);color:var(--faint)}
 .ep-pop input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--ink);font:inherit;font-size:15px;padding:6px 0}
 .ep-pop ul{list-style:none;margin:0;padding:4px;max-height:280px;overflow:auto}
-.ep-pop li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:5px;cursor:pointer}
+.ep-pop li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer}
 .ep-pop li[aria-selected=true],.ep-pop li:hover{background:var(--surface-alt)}
 .ep-pop li .tx{flex:1;min-width:0;display:flex;flex-direction:column}
 .ep-pop li .tx b{font-weight:500;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -120,13 +120,13 @@ export const SETTINGS_STYLE = `
 .ep-pop li .val{font-family:var(--mono);font-size:12px;color:var(--mute);white-space:nowrap}
 .ep-pop .none{padding:14px;color:var(--faint);font-size:14px}
 .chips{display:flex;flex-direction:column;gap:6px}
-.chip{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 12px;border:1px solid var(--rule);border-radius:6px;background:var(--surface-alt)}
+.chip{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--surface-alt)}
 .chip .tx{flex:1;min-width:0;display:flex;flex-direction:column}
 .chip .tx b{font-weight:500;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chip .tx small{font-size:12px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chip .val{font-family:var(--mono);font-size:13px;color:var(--mute);white-space:nowrap}
 .add{align-self:flex-start}
-.num{display:flex;align-items:center;min-height:48px;border:1px solid var(--rule-strong);border-radius:6px;background:var(--surface);padding:0 12px;gap:8px}
+.num{display:flex;align-items:center;min-height:48px;border:1px solid var(--rule-strong);border-radius:10px;background:var(--surface);padding:0 12px;gap:8px}
 .num:focus-within{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .num input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--ink);font:500 16px var(--mono);font-variant-numeric:tabular-nums;padding:8px 0}
 .num span{color:var(--faint);font-size:14px;white-space:nowrap}
@@ -134,7 +134,7 @@ export const SETTINGS_STYLE = `
 .sw i{flex:none;position:relative;width:42px;height:24px;border-radius:12px;background:var(--rule-strong);transition:background .2s}
 .sw i::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .2s}
 .sw[aria-checked=true] i{background:var(--accent)}.sw[aria-checked=true] i::after{transform:translateX(18px)}
-.savebar{position:sticky;bottom:12px;z-index:4;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px 10px 18px;border-radius:8px;background:var(--ink);color:var(--page);box-shadow:var(--lift)}
+.savebar{position:sticky;bottom:12px;z-index:4;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px 10px 18px;border-radius:14px;background:var(--ink);color:var(--page);box-shadow:var(--lift)}
 .savebar span{flex:1;font-size:14px;min-width:12ch}
 .savebar .btn{border-color:transparent}
 .savebar .btn:not(.primary){background:transparent;color:var(--page)}
