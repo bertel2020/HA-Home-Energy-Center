@@ -13,7 +13,7 @@ from .coordinator import EnergyCockpitConfigEntry, EnergyCockpitCoordinator
 from .panel import async_register_panel, async_register_static, async_remove_panel
 from .websocket import async_register_websocket
 
-PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.SENSOR]
+PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.SENSOR, Platform.SWITCH]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 

@@ -1,0 +1,12 @@
+{
+  "entity": {
+    "switch": {
+      "ev_automation": {
+        "default": "mdi:ev-station",
+        "state": {
+          "off": "mdi:ev-plug-type2"
+        }
+      }
+    }
+  }
+}

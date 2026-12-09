@@ -32,6 +32,33 @@
       "pv_surplus_for_ev": {
         "name": "Genug Sonne fürs Auto"
       }
+    },
+    "switch": {
+      "ev_automation": {
+        "name": "Lade-Automatik",
+        "state_attributes": {
+          "strategy": {
+            "name": "Strategie"
+          },
+          "paused_until": {
+            "name": "Pausiert bis"
+          },
+          "last_action": {
+            "name": "Letzte Aktion"
+          },
+          "last_action_at": {
+            "name": "Letzte Aktion um"
+          },
+          "last_reason": {
+            "name": "Letzter Grund"
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "not_controllable": {
+      "message": "Der Lademodus muss off, now und einen Sonnenmodus (pv oder smart) anbieten."
     }
   }
 }
