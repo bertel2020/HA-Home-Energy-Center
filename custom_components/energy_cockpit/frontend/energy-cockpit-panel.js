@@ -89,13 +89,16 @@ nav.links .nl[aria-current=page]::after{content:"";position:absolute;left:0;righ
 .live.warn i{background:var(--warnc);box-shadow:0 0 0 3px color-mix(in srgb,var(--warnc) 20%,transparent)}
 main{max-width:1240px;margin:0 auto;padding:20px max(12px,2.5vw) 48px}
 [hidden]{display:none!important}
-.hero{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 24px;margin:0 0 16px}
-.hero>div{flex:1 1 420px;min-width:0}
+.hero{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px 40px;margin:6px 0 20px}
+.hero h2{flex:1 1 360px;min-width:0}
 h2{font-size:clamp(22px,2.8vw,30px);line-height:1.15;margin:0;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
-.kpis{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0;padding:0;list-style:none}
-.kpi{display:flex;flex-direction:column;gap:1px;padding:7px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--rule);min-width:96px}
-.kpi small{font-size:12px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kpi b{font-family:var(--mono);font-weight:600;font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* Key figures: label over value, divided by hairlines, no boxes; the hover read-out explains each. */
+.kpis{display:flex;flex-wrap:wrap;row-gap:12px;margin:0;padding:0;list-style:none}
+.kpis li{display:flex;min-width:0;padding:0 20px;border-left:1px solid var(--rule)}
+.kpis li:first-child{padding-left:0;border-left:0}.kpis li:last-child{padding-right:0}
+.kpi{display:flex;flex-direction:column;gap:3px;min-width:0}
+.kpi small{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi b{display:flex;align-items:center;gap:2px;font:600 24px/1.1 var(--sans);letter-spacing:-.015em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .kpi.good b{color:var(--ok)}.kpi.warn b{color:var(--warnc)}
 .banner{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-radius:12px;margin:0 0 16px;border:1px solid color-mix(in srgb,var(--warnc) 45%,transparent);background:var(--warn-soft);font-size:14px}
 .banner svg{flex:none;color:var(--warnc);margin-top:1px}
@@ -104,8 +107,21 @@ h2{font-size:clamp(22px,2.8vw,30px);line-height:1.15;margin:0;font-weight:700;le
 .note{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:12px;padding:10px 14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--rule));background:var(--accent-soft);font-size:14px}
 .note>svg{flex:none;color:var(--accent)}.note b{flex:1 1 240px;font-weight:600;min-width:0}
 .note .lnk{flex:none;background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
-a.kpi,button.kpi{font:inherit;color:inherit;text-align:left;cursor:pointer;transition:border-color .2s}
-button.kpi:hover{border-color:var(--accent)}button.kpi small{display:flex;align-items:center;gap:4px}button.kpi small svg{width:12px;height:12px;transform:rotate(-90deg)}
+button.kpi{font:inherit;color:inherit;text-align:left;cursor:pointer;background:none;border:0;padding:4px 8px;margin:-4px -8px;border-radius:10px;transition:background-color .15s}
+button.kpi b svg{width:18px;height:18px;color:var(--faint);transform:rotate(-90deg);transition:transform .15s,color .15s}
+button.kpi:hover{background:var(--surface-alt)}button.kpi:hover b svg{color:var(--accent);transform:rotate(-90deg) translateY(2px)}
+button.kpi:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* Hover read-out: one box and one guide for every chart, fixed so re-renders don't move them. */
+.hvt{position:fixed;z-index:20;pointer-events:none;max-width:260px;padding:8px 11px;border-radius:11px;background:var(--surface);color:var(--ink);border:1px solid var(--rule);box-shadow:var(--lift),0 12px 30px -14px rgba(0,0,0,.4);font-size:13px;line-height:1.4}
+.hvt b{display:block;font-weight:600;margin-bottom:3px}
+.hvt span{display:flex;align-items:center;gap:7px;color:var(--mute);white-space:nowrap}
+.hvt span i{flex:none;width:8px;height:8px;border-radius:2px;background:var(--c)}
+.hvt em{margin-left:auto;padding-left:16px;font-style:normal;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.hvt small{display:block;margin-top:4px;padding-top:4px;border-top:1px solid var(--rule);color:var(--mute);font-size:12px}
+.hvg{position:fixed;z-index:19;pointer-events:none}
+.hvg.ln{border-left:1px dashed color-mix(in srgb,var(--ink) 50%,transparent)}
+.hvg.col{border-radius:4px;background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.hvg i{position:absolute;left:-5.5px;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px var(--surface)}
 .dd{position:relative;flex:none}
 .ddb{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 10px 0 12px;border-radius:10px;border:1px solid var(--rule);background:var(--surface);color:var(--ink);font:inherit;font-size:14px;font-weight:500;cursor:pointer}
 .ddb:hover{border-color:var(--rule-strong)}.ddb svg{width:16px;height:16px;color:var(--mute)}
@@ -281,7 +297,6 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .chart svg{display:block;width:100%;height:150px}
 .chart .hit{fill:transparent}
 .chart g.fc rect:not(.hit){opacity:.38}
-.chart g:hover rect:not(.hit){filter:brightness(1.12)}
 .chart .axis{display:flex;justify-content:space-between;font-size:11px;color:var(--faint);margin-top:4px}
 .chart .mixl{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:12px;color:var(--mute)}
 .chart .mixl span{display:flex;align-items:center;gap:6px}.chart .mixl i{width:8px;height:8px;border-radius:2px;background:var(--c)}
@@ -303,11 +318,11 @@ ${SETTINGS_STYLE}
   .live span{display:none}
   main{padding-top:14px}
   .card{padding:14px 12px;border-radius:12px}.flow{padding:10px 10px 12px}
-  .kpi{flex:1 1 28%;min-width:0;padding:7px 10px}.kpi b{font-size:16px}
   .flow .chead h3{flex:1 1 100%}
   .tlo{margin-left:0}
   .hero h2{font-size:21px}
-  .kpis{flex-wrap:nowrap;gap:6px;margin-top:10px}.kpi{padding:5px 10px}.kpi b{font-size:15px}
+  .hero{gap:12px;margin:2px 0 16px}
+  .kpis li{padding:0 14px}.kpi b{font-size:20px}.kpi small{font-size:12px}
   .chart svg{height:120px}
 }
 @media(prefers-reduced-motion:reduce){.lbar div,.lbar i,.band .rib,details.more summary svg{transition:none}.band .dt{animation:none;opacity:0}.sheet,.scrim{animation:none}}
@@ -330,6 +345,7 @@ class EnergyCockpitPanel extends HTMLElement {
     this._view = localStorage.getItem(VIEW_KEY) || "tiles";
     this._tab = "";
     this._hist = null; // timeline from energy_cockpit/history
+    this._hv = {}; // hover read-outs of the charts, by the key in their data-hv attribute
     this._idx = null; // selected hour index, null = live
     this._histAt = 0;
     this._histTimer = null;
@@ -392,6 +408,7 @@ class EnergyCockpitPanel extends HTMLElement {
   }
 
   connectedCallback() {
+    if (this._hvScroll) window.addEventListener("scroll", this._hvScroll, { capture: true, passive: true });
     if (this._hass && !this._unsub && !this._timer) this._subscribe();
     if (this._data) this._update();
   }
@@ -408,6 +425,7 @@ class EnergyCockpitPanel extends HTMLElement {
     clearInterval(this._histTimer);
     this._histTimer = null;
     this._stopPlay();
+    if (this._hvScroll) window.removeEventListener("scroll", this._hvScroll, { capture: true });
   }
 
   _subscribe() {
@@ -644,7 +662,7 @@ class EnergyCockpitPanel extends HTMLElement {
         <div id="msg"></div>
         <section id="ov" hidden>
           <div id="banner"></div>
-          <div class="hero"><div><h2 id="head"></h2><ul class="kpis" id="kpis"></ul></div></div>
+          <div class="hero"><h2 id="head"></h2><ul class="kpis" id="kpis"></ul></div>
           <div class="card flow">
             <div class="chead">
               <h3>${t("flow.title")}</h3>
@@ -665,7 +683,7 @@ class EnergyCockpitPanel extends HTMLElement {
             <div class="tl" id="tl" hidden>
               <div class="tlrow">
                 <button class="play" type="button" id="play" aria-label="${t("tl.play")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="playic" d="${PLAY}"/></svg></button>
-                <div class="strip"><svg id="tlsvg" aria-hidden="true"></svg><input type="range" id="tlr" min="0" max="71" step="1" aria-label="${t("tl.hour")}"></div>
+                <div class="strip" data-hv="tl"><svg id="tlsvg" aria-hidden="true"></svg><input type="range" id="tlr" min="0" max="71" step="1" aria-label="${t("tl.hour")}"></div>
               </div>
               <div class="tlo"><output id="tlo" for="tlr"></output><span id="tlinfo">${info('<span id="tlnote"></span>', t("tl.about"))}</span><button class="btn" type="button" id="tlnow" hidden>${t("tl.back")}</button><span class="cheap" id="tlcheap" hidden></span></div>
             </div>
@@ -676,7 +694,8 @@ class EnergyCockpitPanel extends HTMLElement {
         <section id="bi" hidden><div class="per" id="per"></div><div class="stack"><section class="card" id="day" hidden></section><section class="card" id="balance" hidden></section></div></section>
         <section id="se" hidden></section>
       </main>
-      <div id="sheetwrap"></div>`;
+      <div id="sheetwrap"></div>
+      <div class="hvg" id="hvg" aria-hidden="true" hidden><i></i></div><div class="hvt" id="hvt" aria-hidden="true" hidden></div>`;
     // ha-menu-button is provided by the HA frontend; it opens the sidebar on narrow screens.
     const menu = document.createElement("ha-menu-button");
     menu.hass = this._hass;
@@ -686,6 +705,7 @@ class EnergyCockpitPanel extends HTMLElement {
 
     const $ = (id) => this.shadowRoot.getElementById(id);
     wirePopovers(this.shadowRoot);
+    this._wireHover();
     // Colour scheme of this device, shown in the settings page under its heading.
     const look = Object.assign(document.createElement("section"), { className: "card look" });
     const scheme = this._scheme();
@@ -895,7 +915,7 @@ class EnergyCockpitPanel extends HTMLElement {
       const sub = bat.soc != null && bat.capacity_kwh ? t("st.batOf", { a: kwh(bat.soc / 100 * bat.capacity_kwh), b: kwh(bat.capacity_kwh) }) : "";
       const state = charging ? "charging" : v > 0 ? "discharging" : "rest";
       sources.push({ k: "bat", id: bat.id, label: t("n.bat"), sub, state, pill: t(`pill.${state}`), soc: bat.soc, reserve: bat.reserve, value: v, c: charging ? "bat-in" : "bat", icon: "bat", dir: charging ? "out" : "in", lanes,
-        series: this._series((e) => e.battery_soc, { lo: 0, hi: 100 }) });
+        series: this._series((e) => e.battery_soc, { lo: 0, hi: 100, unit: "pct" }) });
     }
 
     const exp = s.grid_export > 0;
@@ -904,7 +924,7 @@ class EnergyCockpitPanel extends HTMLElement {
       k: "grid", id: d.grid_id, label: t("n.grid"), na: gridNa, icon: "grid",
       pill: t(gridNa ? "offline" : exp ? "pill.export" : s.grid_import > 0 ? "pill.import" : "pill.none"),
       sub: gridNa ? t("st.meterOff") : exp ? (d.feed_in != null ? price(d.feed_in) : "") : d.price != null ? price(d.price) : "",
-      series: this._series((e) => (e.snapshot ? (e.snapshot.grid_import ?? 0) - (e.snapshot.grid_export ?? 0) : null)),
+      series: this._series((e) => (e.snapshot ? (e.snapshot.grid_import ?? 0) - (e.snapshot.grid_export ?? 0) : null), { unit: "signed" }),
       value: exp ? s.grid_export : s.grid_import ?? 0, c: exp ? "ret" : "grid", dir: exp ? "out" : "in",
       lanes: exp
         ? [{ c: "pv", w: s.pv_to_grid, share: share(s.pv_to_grid, s.grid_export), title: `${t("n.sun")} → ${t("n.grid")}: ${fmt(s.pv_to_grid)}`, tags: pvKeys },
@@ -1028,6 +1048,7 @@ class EnergyCockpitPanel extends HTMLElement {
     else if (tab === "planen") { this._renderAhead(); this._renderCar(); this._renderSched(); this._renderBattery(); this._renderTips(); }
     else if (tab === "bilanz") this._renderPeriod();
     if (this._sheetK) this._renderSheet();
+    if (this._hvPt) this._hover();
   }
 
   _renderOverview(v, e, kind, stale, gridNa) {
@@ -1114,7 +1135,7 @@ class EnergyCockpitPanel extends HTMLElement {
   // Key figures as chips instead of sentences.
   _kpis(d, gridNa, kind) {
     const s = d.snapshot, chips = [];
-    const chip = (label, value, cls = "") => chips.push(`<li class="kpi ${cls}"><small>${esc(label)}</small><b>${esc(value)}</b></li>`);
+    const chip = (label, value, cls = "", tip = "") => chips.push(`<li><div class="kpi ${cls}"${tip ? ` data-tip="${esc(t(tip))}"` : ""}><small>${esc(label)}</small><b>${esc(value)}</b></div></li>`);
     const own = s.mix && !s.estimated ? Math.round((s.mix.sun + s.mix.battery) * 100) : null;
     if (kind !== "live") {
       chip(t(kind === "forecast" ? "kpi.houseFc" : "kpi.houseAvg"), this._fmt(s.house));
@@ -1125,15 +1146,107 @@ class EnergyCockpitPanel extends HTMLElement {
     if (gridNa) chip(t("n.grid"), t("offline"), "warn");
     // Skip the chip when the headline already names the same share ("the sun covers 27 %").
     const m = s.mix, hp = m && s.grid_import > 0 && !s.estimated ? (m.battery > m.sun ? m.battery : m.sun) : null;
-    if (own != null && (hp == null || Math.round(hp * 100) !== own)) chip(t("kpi.ownNow"), `${own} %`, own >= 50 ? "good" : "");
+    if (own != null && (hp == null || Math.round(hp * 100) !== own)) chip(t("kpi.ownNow"), `${own} %`, own >= 50 ? "good" : "", "hv.ownNow");
     if (!gridNa && d.cost_rate != null) {
-      if (d.cost_rate < 0) chip(t("kpi.feedEarns"), `${this._money(-d.cost_rate)}/h`, "good");
-      else chip(t("kpi.costNow"), `${this._money(d.cost_rate)}/h`);
+      if (d.cost_rate < 0) chip(t("kpi.feedEarns"), `${this._money(-d.cost_rate)}/h`, "good", "hv.feedEarns");
+      else chip(t("kpi.costNow"), `${this._money(d.cost_rate)}/h`, "", "hv.costNow");
     }
-    if (d.surplus_w > 50) chip(t("kpi.surplus"), this._fmt(d.surplus_w), "good");
+    if (d.surplus_w > 50) chip(t("kpi.surplus"), this._fmt(d.surplus_w), "good", "hv.surplus");
     const today = this._hist?.totals?.today?.self_sufficiency;
-    if (today != null) chips.push(`<li><button type="button" class="kpi" data-act="goto" data-tab="bilanz" aria-label="${esc(t("kpi.ownTodayAria", { p: `${Math.round(today * 100)} %` }))}"><small>${esc(t("kpi.ownToday"))}${uiIcon("chev", 12)}</small><b>${Math.round(today * 100)} %</b></button></li>`);
+    if (today != null) chips.push(`<li><button type="button" class="kpi" data-act="goto" data-tab="bilanz" data-tip="${esc(t("hv.ownToday"))}" aria-label="${esc(t("kpi.ownTodayAria", { p: `${Math.round(today * 100)} %` }))}"><small>${esc(t("kpi.ownToday"))}</small><b>${Math.round(today * 100)} %${uiIcon("chev", 18)}</b></button></li>`);
     return chips.join("");
+  }
+
+  // ---------- hover read-outs ----------
+
+  // One read-out for all charts. A chart registers a source under the key in its data-hv
+  // attribute: n slots, line (dashed guide and a dot) or column guide, and at(i) → { html, y }
+  // with y as a share of the chart height. Other elements may carry a plain data-tip text.
+  // The pointer position is kept, so the read-out follows the live data under a resting mouse.
+  _wireHover() {
+    const root = this.shadowRoot;
+    const at = (e) => { this._hvPt = [e.clientX, e.clientY]; this._hover(); };
+    root.addEventListener("pointermove", at);
+    root.addEventListener("pointerdown", at);
+    // A finger lifts before anyone reads the box: on touch it stays until the next tap or scroll.
+    this.addEventListener("pointerleave", (e) => { if (e.pointerType !== "touch") { this._hvPt = null; this._hover(); } });
+    this._hvScroll = () => { if (this._hvPt) { this._hvPt = null; this._hover(); } };
+    window.addEventListener("scroll", this._hvScroll, { capture: true, passive: true });
+  }
+
+  _hvSource(el) {
+    const k = el.dataset.hv;
+    if (k.startsWith("s:")) {
+      const st = this._station(k.slice(2));
+      return st?.series ? this._seriesHv(st.series, st.c === "ink" ? "mute" : st.c, st.label) : null;
+    }
+    return this._hv[k] || null;
+  }
+
+  // Today's hours of a station, as drawn by spark(): points on the edges, the same value range.
+  _seriesHv(sr, c, name) {
+    const v = sr.v, n = v.length, vals = v.filter((x) => x != null);
+    const lo = sr.lo ?? Math.min(0, ...vals), hi = sr.hi ?? Math.max(1, ...vals), H = 30;
+    return {
+      n, edge: true, line: true, c,
+      at: (i) => {
+        const x = v[i], when = i === sr.now ? t("now") : sr.fc != null && i >= sr.fc ? t("bat.forecast") : "";
+        const title = t("hour", { h: (sr.first ?? 0) + i }) + (when ? ` · ${when}` : "");
+        if (x == null) return { html: this._tipHtml(title, [], t("noValues")) };
+        const signed = sr.unit === "signed";
+        const row = [signed && x < 0 ? "ret" : c, signed ? t(x < 0 ? "n.feedIn" : "n.gridIn") : name, sr.unit === "pct" ? `${Math.round(x)} %` : this._fmt(Math.abs(x))];
+        return { y: (H - 2 - (x - lo) / (hi - lo || 1) * (H - 4)) / H, html: this._tipHtml(title, [row]) };
+      },
+    };
+  }
+
+  _tipHtml(title, rows, foot = "") {
+    return `<b>${esc(title)}</b>${rows.map(([c, l, v]) => `<span><i style="--c:var(--${c})"></i>${esc(l)}<em>${esc(v)}</em></span>`).join("")}${foot ? `<small>${esc(foot)}</small>` : ""}`;
+  }
+
+  _hover() {
+    const box = this.shadowRoot.getElementById("hvt"), g = this.shadowRoot.getElementById("hvg");
+    if (!box) return;
+    const off = () => { box.hidden = true; g.hidden = true; };
+    const pt = this._hvPt;
+    if (!pt) return off();
+    const el = this.shadowRoot.elementFromPoint(pt[0], pt[1])?.closest("[data-hv],[data-tip]");
+    if (!el) return off();
+    const r = el.getBoundingClientRect();
+    let html, x, above, below;
+    if (el.dataset.hv != null) {
+      const src = this._hvSource(el);
+      if (!src?.n || !r.width) return off();
+      const f = Math.max(0, Math.min(0.9999, (pt[0] - r.left) / r.width));
+      const i = src.edge ? Math.round(f * (src.n - 1)) : Math.floor(f * src.n);
+      const it = src.at(i);
+      if (!it) return off();
+      x = r.left + (src.edge ? i / Math.max(1, src.n - 1) : (i + 0.5) / src.n) * r.width;
+      const cw = r.width / src.n;
+      g.className = `hvg ${src.line ? "ln" : "col"}`;
+      Object.assign(g.style, { left: `${src.line ? x : r.left + i * cw}px`, top: `${r.top}px`, width: `${src.line ? 0 : cw}px`, height: `${r.height}px` });
+      g.style.setProperty("--c", `var(--${src.c || "ink"})`);
+      const dot = g.firstElementChild;
+      dot.hidden = it.y == null;
+      if (it.y != null) dot.style.top = `${it.y * r.height}px`;
+      g.hidden = false;
+      html = it.html;
+      above = r.top; below = r.bottom;
+    } else {
+      g.hidden = true;
+      html = esc(el.dataset.tip);
+      // A ribbon is large: the box goes to the pointer. A key figure gets it above its centre.
+      const free = el instanceof SVGElement;
+      x = free ? pt[0] : r.left + r.width / 2;
+      above = free ? pt[1] - 6 : r.top;
+      below = free ? pt[1] + 18 : r.bottom;
+    }
+    if (box._html !== html) { box.innerHTML = html; box._html = html; }
+    box.hidden = false;
+    const w = box.offsetWidth, h = box.offsetHeight;
+    const top = above - h - 8 >= 8 ? above - h - 8 : below + 8;
+    box.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, x - w / 2))}px`;
+    box.style.top = `${top}px`;
   }
 
   // ---------- recommendations ----------
@@ -1228,10 +1341,11 @@ class EnergyCockpitPanel extends HTMLElement {
     return all.find((s) => s.k === k) || all.flatMap((s) => s.members || []).find((s) => s.k === k) || null;
   }
 
-  _chart(series, c) {
+  _chart(series, c, name = "") {
     if (!series) return "";
-    const svg = spark(series, c, false);
+    const svg = spark(series, c, false, false, "sheet");
     if (!svg) return "";
+    this._hv.sheet = this._seriesHv(series, c, name);
     const n = series.v.length, a = series.first ?? 0;
     return `${svg}<div class="axis">${[a, a + Math.floor(n / 2), a + n].map((h) => `<span>${esc(t("hour", { h }))}</span>`).join("")}</div>`;
   }
@@ -1276,7 +1390,7 @@ class EnergyCockpitPanel extends HTMLElement {
         + `<h4>${esc(t("n.house"))}</h4>` : "")
         + big(s.house, t(s.estimated ? "sh.estHouse" : "sh.useNow"))
         + `<h4>${esc(t("sh.origin"))}</h4>${this._mix([{ n: NAMES.pv, c: "pv", w: mix.sun }, { n: NAMES.bat, c: "bat", w: mix.battery }, { n: NAMES.grid, c: s.estimated ? "idle" : "grid", w: mix.grid }]) || `<p class="rest">${esc(t("sh.originUnknown"))}</p>`}`
-        + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, "mute")}` : "")
+        + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, "mute", t("n.house"))}` : "")
         + `<div class="stats">${today ? this._stat(t("sh.today"), this._kwh(today.house_kwh)) + this._stat(t("sh.autarkyToday"), today.self_sufficiency == null ? "–" : `${Math.round(today.self_sufficiency * 100)} %`) : ""}`
         + (d.cost_rate != null ? this._stat(t(d.cost_rate < 0 ? "kpi.feedEarns" : "sh.gridCosts"), `${this._money(Math.abs(d.cost_rate))}/h`) : "")
         + (s.rest != null ? this._stat(t("n.rest"), this._fmt(s.rest)) : "") + "</div>"
@@ -1294,7 +1408,7 @@ class EnergyCockpitPanel extends HTMLElement {
           + `<div class="stats">${b.stored_kwh != null ? this._stat(t("sh.stored"), this._kwh(b.stored_kwh, 2)) : ""}${b.hours_left != null && s.battery_discharge > 0 ? this._stat(t("sh.lasts"), this._dur(b.hours_left * 60)) : ""}${b.outlook?.soc_peak_today > (b.soc ?? 100) + 1 ? this._stat(t("sh.todayUpTo"), `${Math.round(b.outlook.soc_peak_today)} %`) : ""}</div>`
           + (lanes.length && st.state === "charging" ? `<h4>${esc(t("sh.chargesFrom"))}</h4>${this._mix(lanes.map((l) => ({ n: NAMES[l.na ? "idle" : l.c], c: l.na ? "idle" : l.c, w: l.w })), true)}` : "")
           + (st.state === "discharging" ? this._mix([{ n: t("n.house"), c: "bat", w: s.battery_to_house }, { n: t("n.feedIn"), c: "bat", w: s.battery_to_grid }], true) : "")
-          + (series ? `<h4>${esc(t("sh.socToday"))}</h4>${this._chart(series, st.c)}` : "");
+          + (series ? `<h4>${esc(t("sh.socToday"))}</h4>${this._chart(series, st.c, t("hv.soc"))}` : "");
       } else if (k === "grid") {
         const today = this._hist?.totals?.today;
         body = big(st.na ? null : st.value, st.na ? t("st.meterOff") : st.pill)
@@ -1308,7 +1422,7 @@ class EnergyCockpitPanel extends HTMLElement {
         body = big(st.na ? null : st.value, t(st.state === "on" ? "sh.pvOn" : "sh.pvIdle"))
           + `<div class="stats">${st.peak > 0 ? this._stat(t("sh.peakToday"), this._fmt(st.peak)) : ""}${kwh != null ? this._stat(t("sh.soFar"), this._kwh(kwh)) : ""}${fc?.today_pv_kwh != null && d.sources.pv.length === 1 ? this._stat(t("sh.fcToday"), this._kwh(fc.today_pv_kwh)) : ""}</div>`
           + (s.pv_total > 0 ? `<h4>${esc(t("sh.sunGoes"))}</h4>${this._mix([{ n: t("n.house"), c: "pv", w: s.pv_to_house }, { n: t("n.batIn"), c: "pv", w: s.pv_to_battery }, { n: t("n.feedIn"), c: "pv", w: s.pv_to_grid }], true)}` : "")
-          + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, "pv")}` : "");
+          + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, "pv", st.label)}` : "");
       } else {
         const ev = k === "ev" ? this._data.ev : null, p = ev?.plan;
         const share = s.house > 0 && st.value > 0 ? t("st.ofHouse", { p: Math.round(Math.min(1, st.value / s.house) * 100) }) : "";
@@ -1320,7 +1434,7 @@ class EnergyCockpitPanel extends HTMLElement {
           + (ev?.mode ? this._stat(t("sh.mode"), modeName(ev.mode)) : "") + "</div>"
           + (st.members ? `<h4>${esc(t("sh.contains"))}</h4><ul class="members">${st.members.map((m) => `<li><span>${esc(m.label)}</span><b>${esc(m.na ? "–" : this._fmt(m.value))}</b></li>`).join("")}</ul>` : "")
           + (k === "rest" ? `<p class="sub" style="margin-top:14px">${esc(t("sh.restExplain"))}</p>` : "")
-          + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, col)}` : "");
+          + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, col, st.label)}` : "");
         if (ev) acts.push(`<button type="button" class="btn" data-act="goto" data-tab="planen">${tileIcon("car")}${esc(t("sh.plan"))}</button>`);
       }
       if (k === "bat") acts.push(`<button type="button" class="btn" data-act="goto" data-tab="planen">${esc(t("sh.batOutlook"))}</button>`);
@@ -1412,6 +1526,17 @@ class EnergyCockpitPanel extends HTMLElement {
     if (now != null) out += `<path d="M${(now + 0.5) * bw - 5},${base + 6} l5,-5 l5,5z" style="fill:var(--ink)"/>`;
     out += `<rect x="${sel * bw - 1}" y="${top - 3}" width="${bw + 2}" height="${base - top + 4}" rx="2" fill="none" style="stroke:var(--accent);stroke-width:2"/>`;
     svg.innerHTML = out;
+    this._hv.tl = {
+      n,
+      at: (i) => {
+        const e = hours[i], s = snap(i), m = s?.mix;
+        const rows = s && s.house != null ? [["mute", t("n.house"), this._fmt(s.house)],
+          ...(m && !s.estimated ? [["pv", t("n.sun"), m.sun], ["bat", t("n.bat"), m.battery], ["grid", t("n.grid"), m.grid]].filter((r) => r[2] > 0.005).map(([c, l, sh]) => [c, l, this._fmt(s.house * sh)]) : [])] : [];
+        const pv = pc ? (i === now && pc.key === "price" ? this._data.price : e[pc.key]) : null;
+        if (pv != null) rows.push(["warnc", t("hv.price"), `${this._ct(pv)}/kWh`]);
+        return { html: this._tipHtml(i === now ? t("tl.live") : `${this._hourLabel(e)}${e.kind === "forecast" ? t("tl.fc") : ""}`, rows, rows.length ? "" : t("noValues")) };
+      },
+    };
 
     const r = $("tlr"), e = hours[sel];
     r.max = n - 1;
@@ -1587,8 +1712,11 @@ class EnergyCockpitPanel extends HTMLElement {
         if (!plan.feasible) html += `<p class="banner" role="status" style="margin-top:12px">${uiIcon("warn", 18)}<span>${esc(t("sched.short", { kwh: plan.short_kwh.toLocaleString(lc, { maximumFractionDigits: 1 }), by: hm(sc.deadline) }))}</span></p>`;
         const slots = plan.slots, top = Math.max(0.1, ...slots.map((x) => x.kwh));
         const day = (iso) => new Date(iso).toLocaleDateString(lc, { weekday: "short" });
-        const label = (x, i) => `${i === 0 ? t("sched.now") : hm(x.t)} · ${this._kwh(x.kwh, 1)}`;
-        html += `<div class="sbars" role="img" aria-label="${esc(t("sched.aria"))}">${slots.map((x, i) => `<div class="sb${i === 0 ? " now" : ""}" title="${esc(label(x, i))}">`
+                this._hv.sched = {
+          n: slots.length,
+          at: (i) => ({ html: this._tipHtml(i === 0 ? t("sched.now") : hm(slots[i].t), [["pv", t("n.sun"), this._kwh(slots[i].pv_kwh || 0, 1)], ["grid", t("n.grid"), this._kwh(slots[i].grid_kwh || 0, 1)]].filter((r, k) => k === 0 ? slots[i].pv_kwh > 0 : slots[i].grid_kwh > 0), slots[i].kwh > 0 ? "" : t("hv.noCharge")) }),
+        };
+        html += `<div class="sbars" data-hv="sched" role="img" aria-label="${esc(t("sched.aria"))}">${slots.map((x, i) => `<div class="sb${i === 0 ? " now" : ""}">`
           + (x.pv_kwh > 0 ? `<i style="height:${(x.pv_kwh / top * 100).toFixed(1)}%;background:var(--pv)"></i>` : "")
           + (x.grid_kwh > 0 ? `<i style="height:${(x.grid_kwh / top * 100).toFixed(1)}%;background:var(--grid)"></i>` : "") + "</div>").join("")}</div>`
           + `<div class="sax"><span>${esc(t("sched.now"))}</span><span>${esc(t("sched.legend"))}</span><span>${esc(hm(sc.deadline))}</span></div>`;
@@ -1721,12 +1849,18 @@ class EnergyCockpitPanel extends HTMLElement {
     const firstPast = pts.findIndex((v) => v != null);
     const area = past && firstPast <= ni - from ? `${past}L${nowX} ${H}L${firstPast * W} ${H}Z` : "";
     const lab = (i) => { const e = h.hours[i]; return `${t(`dayl.${this._dayKey(e.day)}`)} ${t("hour", { h: e.hour })}`; };
-    const tip = pts.map((v, i) => (v == null ? "" : `<rect class="hit" x="${i * W - W / 2}" y="0" width="${W}" height="${H}"><title>${esc(`${lab(from + i)} · ${Math.round(v)} %`)}</title></rect>`)).join("");
-    return `<div class="chart soc" style="--c:var(--${c})"><svg viewBox="${-W / 2} 0 ${(n - 1) * W + W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(t("bat.curveAria"))}">`
+    this._hv.soc = {
+      n, line: true, c,
+      at: (i) => (pts[i] == null ? null : {
+        y: Number(y(pts[i])) / H,
+        html: this._tipHtml(lab(from + i) + (from + i === ni ? ` · ${t("now")}` : from + i > ni ? ` · ${t("bat.forecast")}` : ""), [[c, t("hv.soc"), `${Math.round(pts[i])} %`]]),
+      }),
+    };
+    return `<div class="chart soc" style="--c:var(--${c})"><svg data-hv="soc" viewBox="${-W / 2} 0 ${(n - 1) * W + W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(t("bat.curveAria"))}">`
       + (b.reserve != null ? `<line class="rs" x1="${-W / 2}" x2="${(n - 1) * W + W / 2}" y1="${y(b.reserve)}" y2="${y(b.reserve)}" vector-effect="non-scaling-stroke"/>` : "")
       + (area ? `<path class="ar" d="${area}"/>` : "")
       + `<path class="ln" d="${past}" vector-effect="non-scaling-stroke"/><path class="ln fc" d="${fc}" vector-effect="non-scaling-stroke"/>`
-      + `<line class="nw" x1="${nowX}" x2="${nowX}" y1="0" y2="${H}" vector-effect="non-scaling-stroke"/>${tip}</svg>`
+      + `<line class="nw" x1="${nowX}" x2="${nowX}" y1="0" y2="${H}" vector-effect="non-scaling-stroke"/></svg>`
       + `<div class="axis"><span>${esc(lab(from))}</span><span>${esc(t("now"))}</span><span>${esc(lab(to))}</span></div>`
       + `<div class="mixl"><span><i></i>${esc(t("bat.measured"))}</span><span><i class="d"></i>${esc(t("bat.forecast"))}</span>${b.reserve != null ? `<span><i class="r"></i>${esc(t("reserve", { p: `${Math.round(b.reserve)} %` }))}</span>` : ""}</div></div>`;
   }
@@ -1754,7 +1888,7 @@ class EnergyCockpitPanel extends HTMLElement {
     const items = this._dayItems(this._dayK);
     const chart = this._bars(items.map((x) => x.v), {
       axis: [0, 12, 23].map((hh) => t("hour", { h: hh })),
-      tip: (i) => t("hour", { h: items[i].hour }),
+      tip: (i) => t("hour", { h: items[i].hour }), key: "day",
     });
     const d = this._data;
     const names = new Map([...d.sources.pv, ...d.consumers].map((x) => [x.id, x.name]));
@@ -1779,7 +1913,7 @@ class EnergyCockpitPanel extends HTMLElement {
 
   // Stacked bars (sun, battery, grid) above a base line, feed-in below it. Stretches to the card
   // width; labels stay HTML so they are not distorted. `items` may hold null for gaps.
-  _bars(items, { axis = [], tip = () => "" } = {}) {
+  _bars(items, { axis = [], tip = () => "", key = "bars" } = {}) {
     const n = items.length;
     if (!n || !items.some((x) => x && x.sun + x.bat + x.grid + x.exp > 0)) return "";
     const up = Math.max(0.001, ...items.map((x) => (x ? x.sun + x.bat + x.grid : 0)));
@@ -1789,8 +1923,6 @@ class EnergyCockpitPanel extends HTMLElement {
     let g = "";
     items.forEach((x, i) => {
       if (!x) return;
-      const tot = x.sun + x.bat + x.grid;
-      const title = [tip(i), kwh(tot), tot > 0 ? t("chart.own", { p: Math.round((x.sun + x.bat) / tot * 100) }) : "", x.exp > 0.005 ? t("chart.exp", { x: kwh(x.exp) }) : ""].filter(Boolean).join(" · ");
       let y = base, r = "";
       for (const [c, v] of [["grid", x.grid], ["bat", x.bat], ["pv", x.sun]]) {
         if (!(v > 0)) continue;
@@ -1799,10 +1931,21 @@ class EnergyCockpitPanel extends HTMLElement {
         r += `<rect x="${i * W + 1.5}" y="${y.toFixed(2)}" width="${W - 3}" height="${hh.toFixed(2)}" style="fill:var(--${c})"/>`;
       }
       if (x.exp > 0) r += `<rect x="${i * W + 1.5}" y="${base}" width="${W - 3}" height="${(x.exp * unit).toFixed(2)}" style="fill:var(--ret)"/>`;
-      g += `<g class="${x.fc ? "fc" : ""}"><title>${esc(title)}</title><rect class="hit" x="${i * W}" y="0" width="${W}" height="${H}"/>${r}</g>`;
+      g += `<g class="${x.fc ? "fc" : ""}">${r}</g>`;
     });
+    this._hv[key] = {
+      n,
+      at: (i) => {
+        const x = items[i];
+        if (!x) return null;
+        const tot = x.sun + x.bat + x.grid;
+        const rows = [["pv", t("n.sun"), x.sun], ["bat", t("n.bat"), x.bat], ["grid", t("n.grid"), x.grid], ["ret", t("n.feedIn"), x.exp]]
+          .filter((r) => r[2] > 0.0005).map(([c, l, v]) => [c, l, kwh(v)]);
+        return { html: this._tipHtml(tip(i) + (x.fc ? ` · ${t("bat.forecast")}` : ""), rows.length ? rows : [["rule", t("n.house"), kwh(0)]], tot > 0 ? t("chart.own", { p: Math.round((x.sun + x.bat) / tot * 100) }) : "") };
+      },
+    };
     const legend = [["pv", "n.sun"], ["bat", "n.bat"], ["grid", "n.grid"], ...(dn > 0 ? [["ret", "n.feedIn"]] : [])];
-    return `<div class="chart"><svg viewBox="0 0 ${n * W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(t("chart.aria"))}">`
+    return `<div class="chart"><svg viewBox="0 0 ${n * W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(t("chart.aria"))}" data-hv="${key}">`
       + `${g}<line x1="0" x2="${n * W}" y1="${base}" y2="${base}" vector-effect="non-scaling-stroke" style="stroke:var(--rule-strong)"/></svg>`
       + `<div class="axis">${axis.map((a) => `<span>${esc(a)}</span>`).join("")}</div>`
       + `<div class="mixl">${legend.map(([c, k]) => `<span><i style="--c:var(--${c})"></i>${esc(t(k))}</span>`).join("")}</div></div>`;
@@ -1838,7 +1981,7 @@ class EnergyCockpitPanel extends HTMLElement {
     const items = rows.map(({ e, s }) => (s ? { sun: (s.pv_to_house || 0) / 1000, bat: (s.battery_to_house || 0) / 1000, grid: (s.grid_to_house || 0) / 1000, exp: (s.grid_export || 0) / 1000, fc: false } : null));
     const lab = (e) => `${t(`dayl.${this._dayKey(e.day)}`)} ${t("hour", { h: e.hour })}`;
     const n = rows.length;
-    const chart = n > 1 ? this._bars(items, { axis: [t("now"), lab(rows[Math.floor(n / 2)].e), lab(rows[n - 1].e)], tip: (i) => lab(rows[i].e) }) : "";
+    const chart = n > 1 ? this._bars(items, { axis: [t("now"), lab(rows[Math.floor(n / 2)].e), lab(rows[n - 1].e)], tip: (i) => lab(rows[i].e), key: "ahead" }) : "";
     const ch = h.price_curve?.cheap;
     let cheap = "";
     if (ch) {
@@ -1919,7 +2062,7 @@ class EnergyCockpitPanel extends HTMLElement {
       axis = [keys[0], keys[Math.floor(days / 2)], keys[days - 1]].map(day);
       tip = (i) => day(keys[i]);
     }
-    const chart = this._bars(items, { axis, tip });
+    const chart = this._bars(items, { axis, tip, key: "bal" });
     const note = t("bal.note") + (b.dynamic_configured ? t("bal.noteDyn") : "");
     this._put(box, `<div class="chead"><h3>${esc(this._balK === "month" ? head : t("bal.headOf", { p: name(label) }))}</h3>${info(note, t("bal.how"))}</div>`
       + chart + `<div class="stats" aria-label="${esc(name(label))}">${stats}</div>`
@@ -2050,7 +2193,7 @@ class EnergyCockpitPanel extends HTMLElement {
     flows.forEach((f, i) => {
       const g = geo[i], c0 = f.na ? "idle" : L.find((x) => x.k === f.from).c, c1 = f.na ? "idle" : R.find((x) => x.k === f.to).c;
       defs += `<linearGradient id="sbg${i}" gradientUnits="userSpaceOnUse" x1="${x0}" x2="${x1}"><stop offset="0" style="stop-color:var(--${c0});stop-opacity:.62"/><stop offset="1" style="stop-color:var(--${c1});stop-opacity:.5"/></linearGradient>`;
-      ribs += `<path class="rib" data-r="${i}" fill="url(#sbg${i})" d="${g.rib}"><title>${esc(g.title)}</title></path>`;
+      ribs += `<path class="rib" data-r="${i}" fill="url(#sbg${i})" d="${g.rib}" data-tip="${esc(g.title)}"></path>`;
       if (!f.na && g.h >= 5) dots += `<path class="dt" data-d="${i}" style="--d:${dur(f.w)}s" stroke-width="${Math.min(4, g.h * 0.42).toFixed(1)}" stroke-dasharray="0 24" d="${g.mid}"/>`;
     });
     const aria = t("band.aria", { list: flows.map((f) => t("band.flow", { a: name(L, f.from), b: name(R, f.to), v: fmt(f.w) })).join(", ") });
