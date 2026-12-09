@@ -83,3 +83,6 @@ PRICE_UNITS: Final = {
     "eur/kwh": 1.0, "€/kwh": 1.0, "ct/kwh": 0.01, "cent/kwh": 0.01, "c/kwh": 0.01,
     "eur/mwh": 0.001, "€/mwh": 0.001,
 }
+
+# Decisions of the charging automation kept for the panel ("why did it switch?").
+SCHEDULE_LOG_SIZE = 20

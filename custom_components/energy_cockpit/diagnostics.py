@@ -20,4 +20,6 @@ async def async_get_config_entry_diagnostics(
         "inputs": asdict(coordinator.inputs) if coordinator.inputs else None,
         "snapshot": coordinator.data.as_dict() if coordinator.data else None,
         "stale": sorted(coordinator.stale),
+        # Charging automation: settings, what it holds and its recent decisions.
+        "schedule": coordinator.sched,
     }

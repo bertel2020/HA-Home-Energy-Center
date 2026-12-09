@@ -55,7 +55,7 @@ out.write_text(json.dumps(data, ensure_ascii=False, indent=1))
 print("wrote", out)
 
 # ---- timeline for the harness: mockup's real hourly means, profile days repeat yesterday ----
-from datetime import datetime, timedelta  # noqa: E402
+from datetime import datetime, timedelta, timezone  # noqa: E402
 from zoneinfo import ZoneInfo  # noqa: E402
 from custom_components.energy_cockpit.history import build_timeline  # noqa: E402
 
@@ -142,6 +142,19 @@ for k, v in data.items():
                                "soc": 100 if once else 80, "km": 447 if once else 358},
                       "state": "ok", "plan": plan, "deadline": deadline.isoformat(),
                       "now": {"mode": plan["slots"][0]["mode"] if plan["feasible"] else "now", "why": "plan" if plan["feasible"] else "short"}}
+    # What the automation did, newest first (as the coordinator's log sends it).
+    def ago(h):
+        return (now - timedelta(hours=h)).astimezone(timezone.utc).isoformat(timespec="seconds")
+    ev["schedule"]["log"] = [] if k != "Auto lädt" else [
+        {"at": ago(0.2), "k": "mode", "to": "off", "frm": "now", "why": "plan", "soc": 49, "price": 31.2},
+        {"at": ago(2), "k": "resume"},
+        {"at": ago(5), "k": "pause", "what": "mode", "to": "now", "until": ago(2)},
+        {"at": ago(6), "k": "target", "to": 100, "frm": 80},
+        {"at": ago(6), "k": "mode", "to": "smart", "frm": "pv", "why": "plan", "soc": 41, "price": 18.4},
+        {"at": ago(6), "k": "on"},
+        {"at": ago(20), "k": "release", "why": "unplugged", "mode": "pv", "target": 80},
+        {"at": ago(30), "k": "expired"},
+    ]
     if k == "Jetzt":
         ev["schedule"].update(plan=None, state="none", deadline=None, next=None, now={"mode": "pv", "why": "sun"})
         ev["schedule"]["settings"].update(week=None)

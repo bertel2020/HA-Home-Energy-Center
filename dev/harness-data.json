@@ -169,7 +169,8 @@
     "now": {
      "mode": "pv",
      "why": "sun"
-    }
+    },
+    "log": []
    },
    "sessions": {
     "recent": [
@@ -999,7 +1000,8 @@
     "now": {
      "mode": "pv",
      "why": "plan"
-    }
+    },
+    "log": []
    },
    "sessions": {
     "recent": [
@@ -2322,7 +2324,59 @@
     "now": {
      "mode": "off",
      "why": "plan"
-    }
+    },
+    "log": [
+     {
+      "at": "2026-12-08T10:05:00+00:00",
+      "k": "mode",
+      "to": "off",
+      "frm": "now",
+      "why": "plan",
+      "soc": 49,
+      "price": 31.2
+     },
+     {
+      "at": "2026-12-08T08:17:00+00:00",
+      "k": "resume"
+     },
+     {
+      "at": "2026-12-08T05:17:00+00:00",
+      "k": "pause",
+      "what": "mode",
+      "to": "now",
+      "until": "2026-12-08T08:17:00+00:00"
+     },
+     {
+      "at": "2026-12-08T04:17:00+00:00",
+      "k": "target",
+      "to": 100,
+      "frm": 80
+     },
+     {
+      "at": "2026-12-08T04:17:00+00:00",
+      "k": "mode",
+      "to": "smart",
+      "frm": "pv",
+      "why": "plan",
+      "soc": 41,
+      "price": 18.4
+     },
+     {
+      "at": "2026-12-08T04:17:00+00:00",
+      "k": "on"
+     },
+     {
+      "at": "2026-12-07T14:17:00+00:00",
+      "k": "release",
+      "why": "unplugged",
+      "mode": "pv",
+      "target": 80
+     },
+     {
+      "at": "2026-12-07T04:17:00+00:00",
+      "k": "expired"
+     }
+    ]
    },
    "sessions": {
     "recent": [
@@ -3133,7 +3187,8 @@
     "now": {
      "mode": "off",
      "why": "plan"
-    }
+    },
+    "log": []
    },
    "sessions": {
     "recent": [
@@ -3955,7 +4010,8 @@
     "now": {
      "mode": "off",
      "why": "plan"
-    }
+    },
+    "log": []
    },
    "sessions": {
     "recent": [
@@ -4691,7 +4747,8 @@
     "now": {
      "mode": "off",
      "why": "plan"
-    }
+    },
+    "log": []
    },
    "sessions": {
     "recent": [],

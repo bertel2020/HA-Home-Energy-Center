@@ -25,7 +25,7 @@ from .const import (
     CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER,
     CONF_EV_SOC, CONF_FEED_IN, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE,
     CONF_EV_CAPACITY, CONF_PRICE_ENTITY, CONF_PV_POWER, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
-    DEFAULT_PRICE_CT, DEFAULT_STALE_MINUTES, DOMAIN, BALANCE_TTL_S, HISTORY_TTL_S, PRICE_UNITS, REFRESH_COOLDOWN_S,
+    DEFAULT_PRICE_CT, SCHEDULE_LOG_SIZE, DEFAULT_STALE_MINUTES, DOMAIN, BALANCE_TTL_S, HISTORY_TTL_S, PRICE_UNITS, REFRESH_COOLDOWN_S,
     STALE_CHECK_INTERVAL_S,
 )
 from .balance import async_get_balance
@@ -78,7 +78,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self.sched: dict[str, Any] = {
             "auto": False, "week": None, "once": None, "min_soc": None, "strategy": "cheap", "price_cap": None,
             "gentle": True, "compare": None, "restore": None, "last_set": None, "restore_target": None,
-            "last_target": None, "paused_until": None,
+            "last_target": None, "paused_until": None, "log": [],
         }
         self._sched_hour: Any = None  # hour of that write
         self._sched_wrote = 0.0  # monotonic time of the last own write: a wallbox may report it late
@@ -372,6 +372,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "auto": bool(sc.get("auto")), "can_auto": self.can_automate(),
             "paused": bool(sc.get("paused_until")), "held": sc.get("restore") is not None,
             "settings": settings, "next": None, "state": "none", "plan": None, "deadline": None, "now": None,
+            "log": list(reversed(sc.get("log") or [])),
         }
         appt = next_appointment(now, sc.get("week"), sc.get("once"), tz)
         soc, cap = plan.get("soc"), c.get(CONF_EV_CAPACITY)
@@ -430,6 +431,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
     async def async_set_schedule(self, change: dict[str, Any]) -> None:
         """Store what the user chose. Turning the automation off hands mode and target back."""
         was_auto = bool(self.sched.get("auto"))
+        if "auto" in change and bool(change["auto"]) != was_auto:
+            self._log("on" if change["auto"] else "off")
         for k in ("auto", "week", "once", "min_soc", "strategy", "price_cap", "gentle", "compare"):
             if k in change:
                 self.sched[k] = change[k]
@@ -437,35 +440,54 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             self.sched["strategy"] = "cheap"
         self.sched["paused_until"] = None
         if was_auto and not self.sched["auto"]:
-            await self._async_release_mode()
+            await self._async_release_mode("off")
         await self._store.async_save(self.sched)
         await self.async_refresh()
         if self.sched["auto"]:
             await self._async_run_schedule()
 
-    async def _async_set_mode(self, mode: str) -> bool:
+    @callback
+    def _log(self, kind: str, **data: Any) -> None:
+        """Remember a decision of the automation, so the panel can say why it did what it did."""
+        log = list(self.sched.get("log") or [])
+        log.append({"at": dt_util.utcnow().isoformat(timespec="seconds"), "k": kind,
+                    **{k: v for k, v in data.items() if v is not None}})
+        self.sched["log"] = log[-SCHEDULE_LOG_SIZE:]
+
+    async def _async_set_mode(self, mode: str, why: str | None = None) -> bool:
         entity_id = self.conf.get(CONF_EV_MODE_ENTITY)
+        st = self._state(entity_id)
+        before = st.state if st is not None else None
         try:
             await self.hass.services.async_call("select", "select_option", {"entity_id": entity_id, "option": mode}, blocking=True)
         except Exception as err:  # noqa: BLE001 - a failing wallbox integration must not break the cockpit
             _LOGGER.warning("Could not switch %s to %s: %s", entity_id, mode, err)
+            self._log("fail", to=mode, error=str(err)[:120])
+            await self._store.async_save(self.sched)
             return False
+        if why is not None:
+            soc = self.inputs.ev_soc if self.inputs else None
+            self._log("mode", to=mode, frm=before, why=why, soc=None if soc is None else round(soc),
+                      price=None if self.price_eur_kwh() is None else round(self.price_eur_kwh() * 100, 1))
         self.sched["last_set"] = mode
         self._sched_hour = dt_util.now().replace(minute=0, second=0, microsecond=0)
         self._sched_wrote = time.monotonic()
         await self._store.async_save(self.sched)
         return True
 
-    async def _async_release_mode(self) -> None:
+    async def _async_release_mode(self, why: str) -> None:
         """Give the charge mode back to what it was before the scheduler took over."""
         restore, last = self.sched.get("restore"), self.sched.get("last_set")
         self.sched["restore"] = self.sched["last_set"] = None
         st = self._state(self.conf.get(CONF_EV_MODE_ENTITY))
+        mode = None
         # Only touch it if it is still the scheduler's own setting.
         if restore and st is not None and st.state == last and restore in self._mode_options() and restore != st.state:
-            await self._async_set_mode(restore)
+            if await self._async_set_mode(restore):
+                mode = restore
             self.sched["last_set"] = None
-        await self._async_restore_target()
+        target = await self._async_restore_target()
+        self._log("release", why=why, mode=mode, target=target)
         await self._store.async_save(self.sched)
 
     async def _async_set_target(self, value: float) -> bool:
@@ -487,7 +509,9 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             await self.hass.services.async_call(st.domain, "set_value", {"entity_id": entity_id, "value": value}, blocking=True)
         except Exception as err:  # noqa: BLE001 - a failing wallbox integration must not break the cockpit
             _LOGGER.warning("Could not set %s to %s: %s", entity_id, value, err)
+            self._log("fail", target=value, error=str(err)[:120])
             return False
+        self._log("target", to=value, frm=cur)
         self.sched["last_target"] = value
         self._sched_wrote = time.monotonic()
         await self._store.async_save(self.sched)
@@ -503,12 +527,13 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         step = float(st.attributes.get("step", 1)) or 1.0 if st else 1.0
         return abs(cur - last) >= step / 2
 
-    async def _async_restore_target(self) -> None:
+    async def _async_restore_target(self) -> float | None:
+        """Put the target level back; the value written, or None."""
         old = self.sched.get("restore_target")
         changed = self._target_changed()
         self.sched["last_target"] = None
         if old is None:
-            return
+            return None
         self.sched["restore_target"] = None
         entity_id = self.conf.get(CONF_EV_TARGET_ENTITY)
         st = self._state(entity_id)
@@ -518,6 +543,9 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 await self.hass.services.async_call(st.domain, "set_value", {"entity_id": entity_id, "value": old}, blocking=True)
             except Exception as err:  # noqa: BLE001
                 _LOGGER.warning("Could not set %s back to %s: %s", entity_id, old, err)
+                return None
+            return old
+        return None
 
     async def _async_run_schedule(self) -> None:
         """Switch the charge mode to what the plan wants for the current hour.
@@ -543,18 +571,20 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 if now < paused:
                     return
                 self.sched["paused_until"] = None
+                self._log("resume")
                 await self._store.async_save(self.sched)
             # A one-off date is dropped the day after (in Home Assistant's time zone).
             once = self.sched.get("once")
             at = dt_util.parse_datetime(once["at"]) if once and isinstance(once.get("at"), str) else None
             if once and (at is None or dt_util.as_local(at).date() < now.date()):
                 self.sched["once"] = None
+                self._log("expired", at=once.get("at"))
                 await self._store.async_save(self.sched)
             ev = self._ev_payload()
             sched = ev["schedule"] if ev else None
             if sched is None or self.ev_connected() is False or sched["now"] is None:
                 if self.sched.get("restore") is not None or self.sched.get("restore_target") is not None:
-                    await self._async_release_mode()
+                    await self._async_release_mode("unplugged" if self.ev_connected() is False else "nothing")
                     self.async_update_listeners()
                 return
             # Changed from outside since the scheduler's last write: the user is in charge now.
@@ -564,6 +594,9 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 return
             if moved:
                 until = dt_util.parse_datetime(sched["deadline"]) if sched["deadline"] else now + timedelta(hours=12)
+                by_mode = self.sched.get("last_set") is not None and st.state != self.sched["last_set"]
+                self._log("pause", what="mode" if by_mode else "target",
+                          to=st.state if by_mode else self._number(self.conf.get(CONF_EV_TARGET_ENTITY)), until=until.isoformat())
                 self.sched["paused_until"] = until.isoformat()
                 self.sched["last_set"] = self.sched["restore"] = None
                 self.sched["last_target"] = self.sched["restore_target"] = None
@@ -586,7 +619,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             if self.sched.get("restore") is None:
                 self.sched["restore"] = st.state if st.state in self._mode_options() else self._pv_mode()
                 await self._store.async_save(self.sched)
-            if await self._async_set_mode(want):
+            if await self._async_set_mode(want, sched["now"]["why"]):
                 self.async_update_listeners()
         finally:
             self._sched_busy = False
