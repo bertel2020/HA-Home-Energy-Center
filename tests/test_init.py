@@ -476,3 +476,23 @@ async def test_one_off_goal_goes_to_the_target_entity_and_back(hass: HomeAssista
     assert (await admin.receive_json())["success"]
     await hass.async_block_till_done()
     assert values == [100.0, 80.0] and hass.states.get("select.evcc_mode").state == "pv"
+
+
+async def test_charging_session_is_recorded_and_reported(hass: HomeAssistant, freezer) -> None:
+    from datetime import timedelta
+
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    hass.states.async_set("sensor.wallbox", "11000", W)
+    await coordinator.async_refresh()
+    assert coordinator.payload()["ev"]["sessions"]["current"] is not None
+    for _ in range(12):  # an hour of ticks
+        freezer.tick(timedelta(minutes=5))
+        coordinator._on_tick(None)
+    hass.states.async_set("binary_sensor.plugged", "off")
+    hass.states.async_set("sensor.wallbox", "0", W)
+    await coordinator.async_refresh()
+    out = coordinator.payload()
+    ses = out["ev"]["sessions"]
+    assert ses["current"] is None and len(ses["recent"]) == 1
+    assert ses["recent"][0]["kwh"] == 11.0 and ses["months"][0]["kwh"] == 11.0
+    assert any(e["id"] == "ev_charged" and e["p"]["kwh"] == 11.0 for e in out["events"])

@@ -47,19 +47,27 @@ def test_flapping_is_quiet_for_half_an_hour():
     assert _ids(log) == ["bat_full"]
 
 
-def test_car_done_only_after_a_real_run_that_reached_the_target():
+def test_plug_in_reminder_when_the_next_date_needs_energy():
     log = EventLog()
-    car = lambda w, soc: {"name": "Auto", "w": w, "soc": soc, "target": 80, "connected": True}  # noqa: E731
-    log.observe(T0, _p(ev=car(3000, 50)))
-    log.observe(T0 + timedelta(minutes=20), _p(ev=car(0, 60)))  # paused by a cloud, target not reached
-    assert _ids(log) == []
-    log.observe(T0 + timedelta(minutes=30), _p(ev=car(3000, 60)))
-    log.observe(T0 + timedelta(minutes=35), _p(ev=car(0, 80)))  # too short a run
-    assert _ids(log) == []
-    log.observe(T0 + timedelta(hours=1), _p(ev=car(3000, 70)))
-    log.observe(T0 + timedelta(hours=2), _p(ev=car(0, 80)))
-    assert _ids(log) == ["ev_done"]
-    assert log.recent()[0]["p"] == {"name": "Auto", "soc": 80}
+    def car(connected, hours_ahead, need=30.0):
+        at = (T0 + timedelta(hours=hours_ahead)).isoformat()
+        return {"name": "Auto", "w": 0, "connected": connected,
+                "schedule": {"next": {"at": at}, "state": "ok", "deadline": at, "plan": {"feasible": True, "need_kwh": need}}}
+    log.observe(T0, _p(ev=car(False, 14)))  # too far ahead: armed
+    log.observe(T0 + timedelta(minutes=5), _p(ev=car(False, 12)))
+    assert _ids(log) == ["ev_plug"] and log.recent()[0]["p"]["kwh"] == 30.0
+    log.observe(T0 + timedelta(minutes=10), _p(ev=car(False, 11.9)))
+    assert _ids(log) == ["ev_plug"]  # once
+    log2 = EventLog()
+    log2.observe(T0, _p(ev=car(True, 10)))
+    log2.observe(T0 + timedelta(minutes=5), _p(ev=car(False, 10, need=0.2)))  # nothing to charge
+    assert _ids(log2) == []
+
+
+def test_added_events_join_the_log():
+    log = EventLog()
+    log.add(T0, "ev_charged", kwh=32.0)
+    assert _ids(log) == ["ev_charged"]
 
 
 def test_plan_falling_short_and_negative_price():

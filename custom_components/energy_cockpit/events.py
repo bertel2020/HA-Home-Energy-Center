@@ -1,8 +1,9 @@
 """Events for the panel's notices: moments worth knowing about afterwards. Pure Python, unit-tested.
 
 The log watches each payload and notes when something turns over: the battery reaches its reserve
-or is full, the car finished charging, the charging plan can no longer reach its target, the price
-goes below zero. Each event is {"id", "at" (ISO time), "p" (numbers for the sentence)}; the panel
+or is full, the car is not plugged in although the next date needs charging, the charging plan can
+no longer reach its target, the price goes below zero. The coordinator adds the end of a charging
+session itself (see sessions.py). Each event is {"id", "at" (ISO time), "p" (numbers for the sentence)}; the panel
 turns code and numbers into text, like the recommendations and data checks.
 
 Watching is idempotent: the same payload twice notes nothing new, so it may run on every push.
@@ -22,9 +23,9 @@ QUIET = timedelta(minutes=30)
 # Battery: reserve reached within this margin, re-armed this far above it; full and its re-arm level.
 RESERVE_MARGIN, RESERVE_REARM = 0.5, 2.0
 FULL_SOC, FULL_REARM = 99.0, 95.0
-# Car: charging above, stopped below this power; a stop counts after this much charging.
-EV_ON_W, EV_OFF_W = 100.0, 50.0
-EV_MIN_RUN = timedelta(minutes=10)
+# Car: remind to plug in when the next date is this close and needs at least this much energy.
+PLUG_AHEAD = timedelta(hours=12)
+PLUG_MIN_KWH = 1.0
 
 
 class EventLog:
@@ -33,7 +34,10 @@ class EventLog:
     def __init__(self) -> None:
         self.items: list[dict[str, Any]] = []
         self._armed: dict[str, bool] = {}
-        self._ev_since: datetime | None = None
+
+    def add(self, now: datetime, eid: str, **p: Any) -> None:
+        """An event noticed elsewhere, such as a finished charging session."""
+        self._fire(now, eid, **p)
 
     def _fire(self, now: datetime, eid: str, **p: Any) -> None:
         last = next((e for e in reversed(self.items) if e["id"] == eid), None)
@@ -60,25 +64,19 @@ class EventLog:
             self._edge(now, "bat_full", soc < FULL_REARM, soc >= FULL_SOC)
 
         ev = payload.get("ev") or {}
-        w = ev.get("w")
-        if w is not None:
-            if w > EV_ON_W:
-                self._ev_since = self._ev_since or now
-            elif w < EV_OFF_W and self._ev_since is not None:
-                ran = now - self._ev_since
-                self._ev_since = None
-                soc_ev, target = ev.get("soc"), ev.get("target")
-                reached = soc_ev is None or target is None or soc_ev >= target - 1
-                # A cloud pausing solar charging is not the end; neither is unplugging.
-                if ran >= EV_MIN_RUN and reached and ev.get("connected") is not False:
-                    self._fire(now, "ev_done", name=ev.get("name"), soc=None if soc_ev is None else round(soc_ev))
-
         sc = ev.get("schedule") or {}
         plan = sc.get("plan") if sc.get("state") == "ok" else None
         if sc.get("next") is None or plan is not None:
             short = bool(plan and not plan.get("feasible", True))
             self._edge(now, "sched_short", not short, short,
                        kwh=(plan or {}).get("short_kwh"), by=sc.get("deadline"))
+        # Unplugged in the evening although tomorrow's date needs energy.
+        nxt = sc.get("next") or {}
+        need = (plan or {}).get("need_kwh") or 0.0
+        soon = bool(nxt.get("at")) and datetime.fromisoformat(nxt["at"]) - now <= PLUG_AHEAD
+        if ev.get("connected") is not None:
+            self._edge(now, "ev_plug", ev["connected"] or not soon, not ev["connected"] and soon and need >= PLUG_MIN_KWH,
+                       name=ev.get("name"), kwh=round(need, 1), by=nxt.get("at"))
 
         price = payload.get("price")
         if price is not None:

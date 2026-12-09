@@ -9,6 +9,8 @@ let locale = "de"; // number and date formatting, as Home Assistant sends it (e.
 
 const num = (v, d = 1) => Number(v).toLocaleString(locale, { maximumFractionDigits: d });
 const kw = (w) => (w >= 1000 ? `${num(w / 1000, 1)} kW` : `${Math.round(w)} W`);
+const hm = (iso) => new Date(iso).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+const money = (v) => (Math.abs(v) < 1 ? `${Math.round(v * 100)} ct` : eur(v));
 const eur = (v) => Number(v).toLocaleString(locale, { style: "currency", currency: "EUR", maximumFractionDigits: Math.abs(v) >= 10 ? 0 : 2, minimumFractionDigits: Math.abs(v) >= 10 ? 0 : 2 });
 
 const de = {
@@ -57,7 +59,16 @@ const de = {
   "ntc.new": "neu", "ntc.anom": "Auffällig heute", "ntc.events": "Letzte 24 Stunden", "ntc.noEvents": "Noch nichts passiert, seit Home Assistant läuft.",
   "ntc.setup": ({ n }) => `Einrichtung und Prüfung (${n})`, "ntc.count": ({ n }) => (n === 1 ? "1 neu" : `${n} neu`),
   "ev.bat_reserve": ({ reserve }) => `Akku hat die Reserve von ${reserve} % erreicht`, "ev.bat_full": "Akku ist voll",
-  "ev.ev_done": ({ name, soc }) => `${name || "Auto"} ist fertig geladen${soc != null ? `, ${soc} %` : ""}`,
+  "ev.ev_charged": ({ name, kwh, pv, eur, soc }) => `${name || "Auto"}: Ladung beendet, ${num(kwh)} kWh, ${pv} % Sonne, ${money(eur)}${soc != null ? `, jetzt ${soc} %` : ""}`,
+  "ev.ev_plug": ({ name, kwh, by }) => `${name || "Auto"} ist nicht eingesteckt. Bis ${by ? hm(by) : "zum Termin"} fehlen ${num(kwh)} kWh`,
+  "evl.title": "Auto geladen", "evl.about": "Jede Ladung mit Energie, Herkunft und Kosten. Die Herkunft folgt der Versorgung des Hauses im selben Moment, Sonne zählt den Hausakku mit. Kosten sind der Netzanteil zum jeweiligen Strompreis. Kilometer rechnen über deinen Verbrauch.",
+  "evl.now": ({ kwh, pv }) => `Lädt gerade: ${kwh} bisher, ${pv} Sonne`, "evl.none": "Noch keine Ladung aufgezeichnet. Die Liste füllt sich ab der nächsten Ladung.",
+  "evl.noneMonth": "In diesem Monat noch keine Ladung.", "evl.charged": "Geladen", "evl.count": ({ n }) => (n === 1 ? "1 Ladung" : `${n} Ladungen`),
+  "evl.inclBat": "inkl. Hausakku", "evl.cost": "Kosten", "evl.per100": "Pro 100 km", "evl.km": ({ km }) => `≈ ${km} km`,
+  "evl.saved": "Gespart", "evl.fuel": ({ x }) => `Verbrenner: ${x}`, "evl.months": "Letzte Monate", "evl.last": "Letzte Ladungen", "evl.to": "bis",
+  "evl.sunShare": ({ p }) => `${p} Sonne`,
+  "evl.cmp": "Vergleich mit Verbrenner", "evl.cmpL": "Verbrauch", "evl.cmpE": "Spritpreis", "evl.cmpSave": "Speichern", "evl.cmpBad": "Bitte Verbrauch (1 bis 30 l) und Preis (0,50 bis 5 €) angeben.",
+  "evl.cmpHint": ({ c }) => `Gleiche Strecke mit einem Verbrenner. Das Auto braucht laut Einstellungen ${c} kWh/100 km.`,
   "ev.sched_short": ({ kwh }) => `Der Ladeplan schafft das Ziel nicht${kwh ? `, es fehlen ${num(kwh)} kWh` : ""}`,
   "ev.price_negative": ({ ct }) => `Der Strompreis ist negativ: ${num(ct)} ct/kWh`,
   "scheme.title": "Farbschema", "scheme.zeitarchiv": "Zeitarchiv", "scheme.home_assistant": "Home Assistant", "scheme.modern": "Modern", "scheme.note": "Gilt für dieses Gerät. Hell oder dunkel folgt Home Assistant.", "car.steps": "So wird geladen",
@@ -358,7 +369,16 @@ const en = {
   "ntc.new": "new", "ntc.anom": "Unusual today", "ntc.events": "Last 24 hours", "ntc.noEvents": "Nothing has happened since Home Assistant started.",
   "ntc.setup": ({ n }) => `Setup and checks (${n})`, "ntc.count": ({ n }) => `${n} new`,
   "ev.bat_reserve": ({ reserve }) => `Battery reached its ${reserve} % reserve`, "ev.bat_full": "Battery is full",
-  "ev.ev_done": ({ name, soc }) => `${name || "Car"} is fully charged${soc != null ? `, ${soc} %` : ""}`,
+  "ev.ev_charged": ({ name, kwh, pv, eur, soc }) => `${name || "Car"}: charging finished, ${num(kwh)} kWh, ${pv} % solar, ${money(eur)}${soc != null ? `, now ${soc} %` : ""}`,
+  "ev.ev_plug": ({ name, kwh, by }) => `${name || "Car"} is not plugged in. ${num(kwh)} kWh missing by ${by ? hm(by) : "the date"}`,
+  "evl.title": "Car charging", "evl.about": "Every charging session with energy, source and cost. The source follows the house supply at the same moment; solar includes the home battery. Cost is the grid part at the price of the moment. Kilometres use your consumption.",
+  "evl.now": ({ kwh, pv }) => `Charging now: ${kwh} so far, ${pv} solar`, "evl.none": "No charging recorded yet. The list fills from the next session.",
+  "evl.noneMonth": "No charging this month yet.", "evl.charged": "Charged", "evl.count": ({ n }) => (n === 1 ? "1 session" : `${n} sessions`),
+  "evl.inclBat": "incl. home battery", "evl.cost": "Cost", "evl.per100": "Per 100 km", "evl.km": ({ km }) => `≈ ${km} km`,
+  "evl.saved": "Saved", "evl.fuel": ({ x }) => `combustion: ${x}`, "evl.months": "Last months", "evl.last": "Last sessions", "evl.to": "to",
+  "evl.sunShare": ({ p }) => `${p} solar`,
+  "evl.cmp": "Compare with a combustion car", "evl.cmpL": "Consumption", "evl.cmpE": "Fuel price", "evl.cmpSave": "Save", "evl.cmpBad": "Please enter consumption (1 to 30 l) and price (0.50 to 5 €).",
+  "evl.cmpHint": ({ c }) => `Same distance with a combustion car. The car uses ${c} kWh/100 km according to the settings.`,
   "ev.sched_short": ({ kwh }) => `The charging plan can't reach the target${kwh ? `, ${num(kwh)} kWh short` : ""}`,
   "ev.price_negative": ({ ct }) => `The power price is negative: ${num(ct)} ct/kWh`,
   "scheme.title": "Colour scheme", "scheme.zeitarchiv": "Zeitarchiv", "scheme.home_assistant": "Home Assistant", "scheme.modern": "Modern", "scheme.note": "Applies to this device. Light or dark follows Home Assistant.", "car.steps": "How it charges",

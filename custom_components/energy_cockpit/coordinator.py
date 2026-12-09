@@ -29,6 +29,7 @@ from .const import (
 from .balance import async_get_balance
 from .check import plausibility
 from .events import EventLog
+from .sessions import SessionTracker, months, summary
 from .history import async_get_history
 from .recommend import recommendations
 from .planner import (
@@ -74,13 +75,15 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         # restore/last_set (charge mode) and restore_target (target level) while it is in charge.
         self.sched: dict[str, Any] = {
             "auto": False, "week": None, "once": None, "min_soc": None, "strategy": "cheap", "price_cap": None,
-            "gentle": True, "restore": None, "last_set": None, "restore_target": None,
+            "gentle": True, "compare": None, "restore": None, "last_set": None, "restore_target": None,
         }
         self._sched_hour: Any = None  # hour of that write
         self._sched_paused_until: Any = None  # a manual change pauses the automation until then
         self._sched_busy = False
         self._tick_hour: int | None = None
         self.events = EventLog()
+        self.sessions = SessionTracker()
+        self._sessions_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.ev_sessions")
         self.stale_after_s = 60 * float(self.conf.get(CONF_STALE_MINUTES, DEFAULT_STALE_MINUTES))
 
     # ------------------------------------------------------------------ setup
@@ -102,6 +105,9 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             # Version 1 had one time for every day.
             if stored.get("ready_by") and not stored.get("week"):
                 self.sched["week"] = [{"t": stored["ready_by"], "goal": None, "unit": "%"}] * 7
+        done = await self._sessions_store.async_load()
+        if isinstance(done, dict):
+            self.sessions = SessionTracker(done.get("sessions"), done.get("current"))
 
     @callback
     def async_start(self) -> None:
@@ -121,6 +127,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
 
     @callback
     def _on_tick(self, _now: Any) -> None:
+        self._track_session()
         if self.stale_after_s and self._stale_ids() != self.stale:
             self.hass.async_create_task(self.async_request_refresh(), eager_start=True)
         # A new hour is a new slot of the charging plan.
@@ -193,9 +200,46 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         snapshot = compute(inputs)
         self.cost = cost_rate(snapshot, self.price_eur_kwh(), self.feed_in_eur_kwh())
         self.updated = dt_util.utcnow().isoformat()
+        self._track_session(snapshot)
         if self.sched.get("auto") and self.hass.is_running:
             self.hass.async_create_task(self._async_run_schedule(), eager_start=True)
         return snapshot
+
+    # ------------------------------------------------------------ sessions
+    @callback
+    def _track_session(self, snap: Snapshot | None = None) -> None:
+        """Feed the charging session tracker; the tick keeps it going while the power stays the same."""
+        if not self.conf.get(CONF_EV_POWER) or self.inputs is None:
+            return
+        snap = snap or self.data
+        shares = None
+        if snap is not None:
+            parts = (snap.pv_to_house, snap.battery_to_house, snap.grid_to_house)
+            total = sum(parts)
+            if total > 0:
+                shares = tuple(p / total for p in parts)
+        now = dt_util.utcnow()
+        had = self.sessions.current is not None
+        done = self.sessions.observe(now, self.inputs.ev, shares, self.price_eur_kwh(), self.inputs.ev_soc, self.ev_connected())
+        if done is not None:
+            s = summary(done)
+            self.events.add(now, "ev_charged", name=self.name_of(self.conf[CONF_EV_POWER]), kwh=s["kwh"],
+                            pv=round(s["pv_share"] * 100), eur=s["cost_eur"], soc=s["soc_to"])
+        if done is not None or had != (self.sessions.current is not None):
+            self._sessions_store.async_delay_save(self.sessions.store, 1)
+        elif self.sessions.current is not None:
+            self._sessions_store.async_delay_save(self.sessions.store, 600)
+
+    def _sessions_payload(self) -> dict[str, Any]:
+        c = self.conf
+        cons = float(c.get(CONF_EV_CONSUMPTION, DEFAULT_EV_CONSUMPTION))
+        cur = self.sessions.current
+        return {
+            "recent": [summary(s) for s in reversed(self.sessions.sessions[-12:])],
+            "current": None if cur is None else {k: (round(v, 2) if isinstance(v, float) else v) for k, v in cur.items()},
+            "months": months(self.sessions.sessions, dt_util.get_default_time_zone(), cons, self.sched.get("compare")),
+            "compare": self.sched.get("compare"), "consumption": cons,
+        }
 
     # ------------------------------------------------------------- payload
     def price_eur_kwh(self) -> float | None:
@@ -367,7 +411,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
     async def async_set_schedule(self, change: dict[str, Any]) -> None:
         """Store what the user chose. Turning the automation off hands mode and target back."""
         was_auto = bool(self.sched.get("auto"))
-        for k in ("auto", "week", "once", "min_soc", "strategy", "price_cap", "gentle"):
+        for k in ("auto", "week", "once", "min_soc", "strategy", "price_cap", "gentle", "compare"):
             if k in change:
                 self.sched[k] = change[k]
         if self.sched.get("strategy") not in STRATEGIES:
@@ -535,6 +579,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "mode_options": list(mode.attributes.get("options", [])) if mode is not None else [],
             "connected": connected, "max_kw": max_kw, "min_pv_kw": min_pv, "plan": plan,
             "schedule": self._schedule(plan, max_kw, min_pv),
+            "sessions": self._sessions_payload(),
         }
 
     def _battery_payload(self) -> dict[str, Any] | None:

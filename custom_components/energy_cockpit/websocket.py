@@ -165,6 +165,10 @@ def _iso(value: Any) -> str:
         vol.Optional("strategy"): vol.In(("cheap", "sun", "now")),
         vol.Optional("price_cap"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=-1, max=2))),
         vol.Optional("gentle"): bool,
+        vol.Optional("compare"): vol.Any(None, vol.Schema({
+            vol.Required("l_100km"): vol.All(vol.Coerce(float), vol.Range(min=1, max=30)),
+            vol.Required("eur_l"): vol.All(vol.Coerce(float), vol.Range(min=0.5, max=5)),
+        })),
     }
 )
 @websocket_api.require_admin
