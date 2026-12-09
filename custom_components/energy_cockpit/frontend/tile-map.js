@@ -103,7 +103,7 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
 .tm .tv b.na{font:600 14px/1.25 var(--sans);letter-spacing:0;color:var(--mute);white-space:normal}
 .tm .tile small{display:block;color:var(--faint);font-size:13px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Origin of a target: a small bar of sun, battery and grid plus the own share */
-.tm .tile-origin{display:flex;align-items:center;gap:8px;color:var(--faint);font-size:12px;white-space:nowrap}
+.tm .tile-origin{display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden;color:var(--faint);font-size:12px;white-space:nowrap}
 .tm .tile-origin .mb{display:inline-flex;flex:none;width:44px;height:5px;border-radius:3px;overflow:hidden;gap:1.5px}
 .tm .tile-origin .mb i{display:block;height:100%;background:var(--origin)}
 
@@ -264,7 +264,8 @@ export class TileMap {
   draw() {
     const width = this.host.clientWidth;
     if (!width) return;
-    const vertical = width < 640;
+    // Three columns need about 760 px (two tile columns, the hub and the gaps for the lines).
+    const vertical = width < 760;
     const model = this.opts.build(vertical);
     const sources = model.sources.filter((s) => s.dir !== "out");
     const targets = [...model.consumers, ...model.sources.filter((s) => s.dir === "out")];
