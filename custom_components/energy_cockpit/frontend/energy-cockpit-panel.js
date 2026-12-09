@@ -299,12 +299,10 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .sched .chips{display:flex;flex-wrap:wrap;gap:8px}.sched .chip{font:inherit;font-size:14px;min-height:34px;padding:0 14px;border-radius:17px;border:1px solid var(--rule-strong);background:var(--surface);color:var(--ink);cursor:pointer}.sched .chip:hover{border-color:var(--ev)}
 .sched input[type=time],.sched input[type=number],.sched input[type=datetime-local],.sched select{font:inherit;font-size:14px;min-height:36px;padding:5px 8px;border:1px solid var(--rule-strong);border-radius:10px;background:var(--surface);color:var(--ink);min-width:0;box-sizing:border-box}
 .sched input:disabled,.sched select:disabled{opacity:.6}
-.sched .appt{margin:12px 0 0}.sched .appt .cl{display:block;font-size:13px;font-weight:600;color:var(--mute);margin:0 0 6px}
 .sched .oncef,.sched .oncev{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sched .oncef input[type=number]{width:5.5em}.sched .oncev b{font-weight:600}.sched .oncev span{color:var(--mute);flex:1}
-.sched .wk{display:grid;grid-template-columns:2.6em minmax(0,1fr) 5em 4.4em;gap:6px 8px;align-items:center}.sched .wd{font-size:14px;font-weight:600}
 .sched .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sched .row2 select,.sched .row2 .unitin{width:100%}
 .sched .unitin{display:flex;align-items:center;gap:6px}.sched .unitin input{flex:1;width:0}.sched .unitin span{font-size:13px;color:var(--mute);white-space:nowrap}
-.sched .strat{border-top:0;margin-top:4px;padding-top:8px}.sched .prio{display:flex;gap:8px;align-items:flex-start;margin:0;font-size:14px}.sched .prio svg{flex:none;margin-top:2px;color:var(--mute)}
+.sched .prio{display:flex;gap:8px;align-items:flex-start;margin:0;font-size:14px}.sched .prio svg{flex:none;margin-top:2px;color:var(--mute)}
 .sbars{display:flex;align-items:flex-end;gap:2px;height:72px;margin-top:14px}
 .sbars .sb{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;border-bottom:1px solid var(--rule-strong)}
 .sbars .sb i{display:block;border-radius:3px 3px 0 0}.sbars .sb.now{box-shadow:inset 0 -3px 0 var(--ink)}
@@ -367,7 +365,6 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 
 .chart{margin:6px 0 4px}
 .chart svg{display:block;width:100%;height:150px}
-.chart .hit{fill:transparent}
 .chart g.fc rect:not(.hit){opacity:.38}
 .chart .axis{display:flex;justify-content:space-between;font-size:11px;color:var(--faint);margin-top:4px}
 .chart .mixl{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:12px;color:var(--mute)}
@@ -503,19 +500,21 @@ class EnergyCockpitPanel extends HTMLElement {
 
   _subscribe() {
     this._subscribing = true;
-    this._unsub = this._hass.connection.subscribeMessage(
+    const sub = this._hass.connection.subscribeMessage(
       (msg) => {
         this._data = msg;
         this._error = null;
         this._retry = 0;
-        if (msg.loaded && msg.configured !== false && !this._histLoading && Date.now() - this._histAt > 60000) this._loadHistory();
+        if (msg.loaded && msg.configured !== false && !this._histLoading && !document.hidden && Date.now() - this._histAt > HISTORY_REFRESH_MS) this._loadHistory();
         if (msg.loaded && this._tab === "bilanz" && Date.now() - (this._balAt || 0) > 3600000) this._loadBalance();
         this._update();
       },
       { type: "energy_cockpit/subscribe" },
     );
-    this._unsub
+    this._unsub = sub;
+    sub
       .catch((err) => {
+        if (this._unsub !== sub) return;
         this._error = err?.message || String(err);
         this._unsub = null;
         this._update();
@@ -632,18 +631,18 @@ class EnergyCockpitPanel extends HTMLElement {
 
   _money(eur) {
     if (eur == null) return "–";
-    if (Math.abs(eur) < 1) return `${Math.round(eur * 100).toLocaleString(this._lang)} ct`;
+    if (Math.abs(eur) < 1) return `${(Math.round(eur * 100) || 0).toLocaleString(this._lang)} ct`;
     return eur.toLocaleString(this._lang, { style: "currency", currency: "EUR" });
   }
 
-  _toast(text) {
+  _toast(text, bad = false) {
     this.shadowRoot.querySelector(".toast")?.remove();
     const el = document.createElement("div");
-    el.className = "toast";
-    el.setAttribute("role", "status");
-    el.innerHTML = `${uiIcon("check", 18)}<span>${esc(text)}</span>`;
+    el.className = bad ? "toast bad" : "toast";
+    el.setAttribute("role", bad ? "alert" : "status");
+    el.innerHTML = `${uiIcon(bad ? "warn" : "check", 18)}<span>${esc(text)}</span>`;
     this.shadowRoot.appendChild(el);
-    setTimeout(() => el.remove(), 3500);
+    setTimeout(() => el.remove(), bad ? 7000 : 3500);
   }
 
   // Kiosk look (route /fluss or full screen): no tabs, no settings, no tip bar.
@@ -713,6 +712,12 @@ class EnergyCockpitPanel extends HTMLElement {
   }
 
   _render() {
+    // Listeners on the shadow root, host and window live as long as this build.
+    this._ac?.abort();
+    this._ac = new AbortController();
+    const signal = this._ac.signal;
+    this._ros?.forEach((r) => r.disconnect());
+    this._ros = [];
     const admin = !!this._hass?.user?.is_admin;
     const links = [...TABS, ["einstellungen", "settings", "gear"]].map(([k, n, ic]) => `<a class="nl" href="#" data-tab="${k}"${k === "einstellungen" && !admin ? " hidden" : ""}>${uiIcon(ic, 16)}<span>${t(n)}</span></a>`).join("");
     const wm = `<span class="wm">Energy <b>Cockpit</b></span>`;
@@ -775,7 +780,7 @@ class EnergyCockpitPanel extends HTMLElement {
     this._menu = menu;
 
     const $ = (id) => this.shadowRoot.getElementById(id);
-    wirePopovers(this.shadowRoot);
+    wirePopovers(this.shadowRoot, signal);
     this._wireHover();
     // Colour scheme of this device, shown in the settings page under its heading.
     const look = Object.assign(document.createElement("section"), { className: "card look" });
@@ -800,7 +805,7 @@ class EnergyCockpitPanel extends HTMLElement {
     });
     this._settings = new SettingsView($("se"), {
       top: look,
-      hass: () => this._hass, icon, t, toast: (text) => this._toast(text),
+      hass: () => this._hass, icon, t, toast: (text) => this._toast(text), signal,
       // The timeline holds positional arrays per PV/consumer: drop it until it is reloaded.
       onSaved: () => { this._histAt = 0; this._balAt = 0; this._hist = null; this._idx = null; this._bal = null; },
     });
@@ -829,7 +834,7 @@ class EnergyCockpitPanel extends HTMLElement {
     });
     $("bell").addEventListener("click", () => this._notices(!this._nOpen));
     $("npanel").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); this._notices(false); $("bell").focus(); } });
-    this.shadowRoot.addEventListener("click", (e) => { if (this._nOpen && !e.composedPath().some((n) => n.classList?.contains("ntc"))) this._notices(false); });
+    this.shadowRoot.addEventListener("click", (e) => { if (this._nOpen && !e.composedPath().some((n) => n.classList?.contains("ntc"))) this._notices(false); }, { signal });
     const vbtn = $("viewbtn"), vmenu = $("views");
     const items = () => [...vmenu.querySelectorAll("button")];
     const viewMenu = (open, focus) => {
@@ -845,7 +850,7 @@ class EnergyCockpitPanel extends HTMLElement {
       else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); list[(i + (e.key === "ArrowDown" ? 1 : list.length - 1)) % list.length].focus(); }
       else if (e.key === "Tab") viewMenu(false);
     });
-    this.shadowRoot.addEventListener("click", (e) => { if (!vmenu.hidden && !e.composedPath().some((n) => n === vmenu || n === vbtn)) viewMenu(false); });
+    this.shadowRoot.addEventListener("click", (e) => { if (!vmenu.hidden && !e.composedPath().some((n) => n === vmenu || n === vbtn)) viewMenu(false); }, { signal });
     vmenu.addEventListener("click", (e) => {
       const b = e.target.closest("[data-view]");
       if (!b) return;
@@ -858,9 +863,10 @@ class EnergyCockpitPanel extends HTMLElement {
       if (this._view === "ribbons") requestAnimationFrame(() => this._ribbons?.draw());
     });
     // Menu links fold into the drawer once the bar gets too narrow for them.
-    new ResizeObserver(() => { const c = this.clientWidth < 880; if (c !== this.hasAttribute("compact")) { this.toggleAttribute("compact", c); if (!c) this._drawer(false, false); } }).observe(this);
+    const ro = (fn, el) => { const r = new ResizeObserver(fn); r.observe(el); this._ros.push(r); };
+    ro(() => { const c = this.clientWidth < 880; if (c !== this.hasAttribute("compact")) { this.toggleAttribute("compact", c); if (!c) this._drawer(false, false); } }, this);
     // The strip is drawn in pixels, so it follows the panel width.
-    new ResizeObserver(() => { if (this._hist && this._data?.snapshot) this._renderTimeline(); }).observe(this.shadowRoot.querySelector(".strip"));
+    ro(() => { if (this._hist && this._data?.snapshot) this._renderTimeline(); }, this.shadowRoot.querySelector(".strip"));
     $("tlr").addEventListener("input", (e) => { this._stopPlay(); this._select(+e.target.value); });
     $("tlnow").addEventListener("click", () => { this._stopPlay(); this._select(null); });
     $("play").addEventListener("click", () => (this._playTimer ? this._stopPlay() : this._startPlay()));
@@ -884,7 +890,7 @@ class EnergyCockpitPanel extends HTMLElement {
     this.shadowRoot.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
       if (this._nOpen) { this._notices(false); $("bell").focus(); } else if (this._sheetK) this._closeSheet();
-    });
+    }, { signal });
     $("fsbtn").addEventListener("click", () => this._toggleFull());
     if (!this._fsWired) {
       this._fsWired = true;
@@ -903,7 +909,8 @@ class EnergyCockpitPanel extends HTMLElement {
       else if (a === "per") { this._per = b.dataset.k; this._back = false; this._renderPeriod(); }
       else if (a === "step") { this._back = b.dataset.d === "-1"; this._renderPeriod(); }
       else if (a === "csv") this._csv();
-    });
+      else if (a === "bal-retry") { this._balAt = 0; this._loadBalance(); }
+    }, { signal });
     this._applyScheme();
     this._setTab(this._tab);
   }
@@ -1016,7 +1023,7 @@ class EnergyCockpitPanel extends HTMLElement {
     }
 
     const exp = s.grid_export > 0;
-    const price = (eur) => (eur == null ? "" : `${(eur * 100).toLocaleString(this._lang, { maximumFractionDigits: 1 })} ct/kWh`);
+    const price = (eur) => (eur == null ? "" : `${(Math.round(eur * 1000) / 10 || 0).toLocaleString(this._lang, { maximumFractionDigits: 1 })} ct/kWh`);
     sources.push({
       k: "grid", id: d.grid_id, label: t("n.grid"), na: gridNa, icon: "grid",
       pill: t(gridNa ? "offline" : exp ? "pill.export" : s.grid_import > 0 ? "pill.import" : "pill.none"),
@@ -1263,12 +1270,14 @@ class EnergyCockpitPanel extends HTMLElement {
   _wireHover() {
     const root = this.shadowRoot;
     const at = (e) => { this._hvPt = [e.clientX, e.clientY]; this._hover(); };
-    root.addEventListener("pointermove", at);
-    root.addEventListener("pointerdown", at);
+    const signal = this._ac.signal;
+    root.addEventListener("pointermove", at, { signal });
+    root.addEventListener("pointerdown", at, { signal });
     // A finger lifts before anyone reads the box: on touch it stays until the next tap or scroll.
-    this.addEventListener("pointerleave", (e) => { if (e.pointerType !== "touch") { this._hvPt = null; this._hover(); } });
+    this.addEventListener("pointerleave", (e) => { if (e.pointerType !== "touch") { this._hvPt = null; this._hover(); } }, { signal });
+    if (this._hvScroll) window.removeEventListener("scroll", this._hvScroll, { capture: true });
     this._hvScroll = () => { if (this._hvPt) { this._hvPt = null; this._hover(); } };
-    window.addEventListener("scroll", this._hvScroll, { capture: true, passive: true });
+    window.addEventListener("scroll", this._hvScroll, { capture: true, passive: true, signal });
   }
 
   _hvSource(el) {
@@ -1917,9 +1926,8 @@ class EnergyCockpitPanel extends HTMLElement {
     } else html += `<p class="nxt"><b>${esc(t("sched.noNext"))}</b><span>${esc(t(`sched.noNextHow.${set.strategy === "now" ? "now" : "sun"}`))}</span></p>`;
     if (sc.now && ev.connected !== false) html += `<p class="sub nowm">${esc(t("sched.nowDoes", { m: t(`sched.mode.${sc.now.mode}`), why: t(`sched.why.${sc.now.why}`) }))}</p>`;
 
-    // Quick choice while plugged in and no one-off date is set.
-    const plugged = ev.connected === true || ["plugged", "charging"].includes(ev.plan?.state);
-    if (plugged && !set.once && admin) {
+    // Quick choice while no one-off date is set, also before plugging in.
+    if (!set.once && admin) {
       const late = new Date().getHours() >= 17;
       html += `<div class="quick"><span id="qlbl">${esc(t("sched.quickQ"))}</span><div class="chips" role="group" aria-labelledby="qlbl">`
         + `<button type="button" class="chip" data-sched="q-morning">${esc(t("sched.q.morning"))}</button>`
@@ -1943,7 +1951,7 @@ class EnergyCockpitPanel extends HTMLElement {
         + (x.pv_kwh > 0 ? `<i style="height:${(x.pv_kwh / top * 100).toFixed(1)}%;background:var(--pv)"></i>` : "")
         + (x.grid_kwh > 0 ? `<i style="height:${(x.grid_kwh / top * 100).toFixed(1)}%;background:var(--grid)"></i>` : "") + "</div>").join("")}</div>`
         + `<div class="sax"><span>${esc(t("sched.now"))}</span><span>${esc(t("sched.legend"))}</span><span>${esc(hm(sc.deadline))}</span></div>`;
-      const ct = (v) => `${(v * 100).toLocaleString(lc, { maximumFractionDigits: 1 })} ct/kWh`;
+      const ct = (v) => `${(Math.round(v * 1000) / 10 || 0).toLocaleString(lc, { maximumFractionDigits: 1 })} ct/kWh`;
       html += `<div class="stats">${this._stat(t("sched.cost"), this._money(plan.cost_eur), plan.saving_eur >= 0.01 ? t("sched.vsNow", { x: this._money(plan.cost_asap_eur) }) : "", plan.saving_eur >= 0.01 ? "hl" : "")}`
         + (plan.saving_eur >= 0.01 ? this._stat(t("sched.save"), this._money(plan.saving_eur)) : "")
         + (plan.pv_kwh > 0 ? this._stat(t("sched.sun"), `${Math.round(plan.pv_share * 100)} %`) : "")
@@ -2030,7 +2038,7 @@ class EnergyCockpitPanel extends HTMLElement {
     // Automation.
     html += `<section class="cs"><h4 id="autolbl">${esc(t("sched.auto"))}</h4><div class="seg full" role="group" aria-labelledby="autolbl">`
       + [["off", false], ["on", true]].map(([k, v]) => `<button type="button" data-sched="auto-${k}" aria-pressed="${sc.auto === v}"${admin && (sc.can_auto || !v) ? "" : " disabled"}>${esc(t(`sched.${k}`))}</button>`).join("")
-      + `</div>${sc.can_auto ? "" : `<p class="rest">${esc(t("sched.autoNeed"))}</p>`}${admin ? "" : `<p class="rest">${esc(t("car.adminOnly"))}</p>`}<p class="err" id="scherr" role="alert"></p></section>`;
+      + `</div>${sc.can_auto ? "" : `<p class="rest">${esc(t("sched.autoNeed"))}</p>`}${admin ? "" : `<p class="rest">${esc(t("car.adminOnly"))}</p>`}</section>`;
     if (manual) html += `<details class="more" id="handbox"${this._handOpen ? " open" : ""}><summary>${esc(t("sched.byHand"))} ${uiIcon("chev", 16)}</summary>${manual}</details>`;
     html += `<p class="sub prio">${uiIcon("info", 16)}<span>${esc(t("sched.prio"))}</span></p>`;
     this._put(box, html);
@@ -2047,8 +2055,8 @@ class EnergyCockpitPanel extends HTMLElement {
     }
     if (tc) {
       // A value the user dragged to but did not apply yet survives pushes.
-      const val = this._tgtDraft ?? ev.target ?? tc.min;
-      html += `<div><label for="tgt">${esc(t("sh.target"))}</label><div class="range"><input id="tgt" type="range" min="${tc.min}" max="${tc.max}" step="${tc.step}" value="${val}"${admin ? "" : " disabled"}><output id="tgto" for="tgt">${Math.round(val)} %</output>`
+      const val = this._tgtDraft ?? ev.target ?? tc.min, known = this._tgtDraft != null || ev.target != null;
+      html += `<div><label for="tgt">${esc(t("sh.target"))}</label><div class="range"><input id="tgt" type="range" min="${tc.min}" max="${tc.max}" step="${tc.step}" value="${val}"${admin ? "" : " disabled"}><output id="tgto" for="tgt">${known ? `${Math.round(val)} %` : "–"}</output>`
         + (admin ? `<button type="button" class="btn primary" id="tgtset"${this._tgtDraft == null ? " hidden" : ""}>${esc(t("apply"))}</button>` : "") + "</div></div>";
     }
     if (!admin) html += `<p class="rest">${esc(t("car.adminOnly"))}</p>`;
@@ -2056,16 +2064,17 @@ class EnergyCockpitPanel extends HTMLElement {
   }
 
   _wireSched(box) {
-    const send = async (change, ok = true) => {
-      const err = box.querySelector("#scherr");
-      if (err) err.textContent = "";
-      try {
-        await this._hass.callWS({ type: "energy_cockpit/ev_schedule", ...change });
-        if (ok) this._toast(t("sched.saved"));
-      } catch (e) {
-        if (err) err.textContent = t("car.failed", { e: e?.message || e });
-        else this._toast(t("car.failed", { e: e?.message || e }));
-      }
+    // One change after the other: quick edits must not overtake each other on the way.
+    const send = (change, ok = true) => {
+      this._schedQ = (this._schedQ || Promise.resolve()).then(async () => {
+        try {
+          await this._hass.callWS({ type: "energy_cockpit/ev_schedule", ...change });
+          if (ok) this._toast(t("sched.saved"));
+        } catch (e) {
+          this._toast(t("car.failed", { e: e?.message || e }), true);
+        }
+      });
+      return this._schedQ;
     };
     const num = (el) => (el && el.value !== "" && Number.isFinite(Number(el.value)) ? Number(el.value) : null);
     // The weekly plan with some days changed; all days empty means no weekly plan.
@@ -2076,8 +2085,6 @@ class EnergyCockpitPanel extends HTMLElement {
     };
     // A one-off date at a local clock time, sent with its offset.
     const at = (d) => d.toISOString();
-    box.addEventListener("toggle", (e) => {
-    }, true);
     box.addEventListener("change", (e) => {
       const id = e.target.id;
       if (["wkt", "wkg", "wku"].includes(id)) {
@@ -2100,7 +2107,14 @@ class EnergyCockpitPanel extends HTMLElement {
         return;
       }
       if (a === "wk-clear") { sendWeek(this._wkSel, null); return; }
-      if (a === "wk-copy") { const w = sc?.settings?.week?.[this._wkSel]; if (w) sendWeek([0, 1, 2, 3, 4], w); return; }
+      if (a === "wk-copy") {
+        const week = sc?.settings?.week || [], w = week[this._wkSel];
+        if (!w) return;
+        const same = (x) => x && x.t === w.t && x.goal === w.goal && x.unit === w.unit;
+        const other = [0, 1, 2, 3, 4].some((i) => week[i] && !same(week[i]));
+        if (!other || await this._ask(t("sched.copyQ"), t("sched.copyText"))) sendWeek([0, 1, 2, 3, 4], w);
+        return;
+      }
       if (a.startsWith("q-")) {
         if (a === "q-sun") { send({ once: null, strategy: "sun" }); return; }
         const d = new Date();
@@ -2113,8 +2127,7 @@ class EnergyCockpitPanel extends HTMLElement {
         } else { d.setHours(18, 0, 0, 0); send({ once: { at: at(d), goal: null, unit: "%" } }); }
       } else if (a === "once-set") {
         const v = box.querySelector("#onceat")?.value, d = v ? new Date(v) : null;
-        const err = box.querySelector("#scherr");
-        if (!d || Number.isNaN(d.getTime()) || d <= new Date()) { if (err) err.textContent = t("sched.onceBad"); return; }
+        if (!d || Number.isNaN(d.getTime()) || d <= new Date()) { this._toast(t("sched.onceBad"), true); return; }
         send({ once: { at: at(d), goal: num(box.querySelector("#oncegoal")), unit: box.querySelector("#onceunit")?.value || "%" } });
       } else if (a === "once-del") send({ once: null });
       else if (a.startsWith("st-")) { if (sc?.settings?.strategy !== a.slice(3)) send({ strategy: a.slice(3) }); }
@@ -2325,7 +2338,7 @@ class EnergyCockpitPanel extends HTMLElement {
     if (!ss) return;
     const lc = this._lang, admin = !!this._hass?.user?.is_admin;
     const pct = (v) => (v == null ? "–" : `${Math.round(v * 100)} %`);
-    const ct = (v) => (v == null ? "–" : `${v.toLocaleString(lc, { maximumFractionDigits: 1 })} ct/kWh`);
+    const ct = (v) => (v == null ? "–" : `${(Math.round(v * 10) / 10 || 0).toLocaleString(lc, { maximumFractionDigits: 1 })} ct/kWh`);
     const mName = (k, long) => new Date(`${k}-01T12:00:00`).toLocaleDateString(lc, long ? { month: "long", year: "numeric" } : { month: "short" });
     const mi = this._per === "month" && this._back ? 1 : 0, m = ss.months[mi];
     let html = `<div class="chead"><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><h3>${esc(t("evl.title"))}</h3>${info(esc(t("evl.about")), t("evl.title"))}</div>`;
@@ -2439,10 +2452,13 @@ class EnergyCockpitPanel extends HTMLElement {
     try {
       const b = await this._hass.callWS({ type: "energy_cockpit/balance" });
       this._bal = b.available ? b : null;
+      this._balFail = !b.available;
     } catch (err) {
       this._bal = null;
+      this._balFail = true;
       console.debug("Energy Cockpit: balance unavailable", err);
     } finally {
+      if (this._balFail) this._balAt = Date.now() - 3600000 + 120000;
       this._balLoading = false;
     }
     if (this._tab === "bilanz") this._renderPeriod();
@@ -2452,8 +2468,11 @@ class EnergyCockpitPanel extends HTMLElement {
     const box = this.shadowRoot.getElementById("balance"), b = this._bal;
     if (this._per === "day") { box.hidden = true; return; }
     if (!b) {
-      box.hidden = !this._balLoading;
-      this._put(box, `<div class="chead"><h3>${esc(t("bal.title"))}</h3></div><p class="rest">${esc(t("bal.computing"))}</p>`);
+      const fail = this._balFail && !this._balLoading;
+      box.hidden = !this._balLoading && !fail;
+      this._put(box, `<div class="chead"><h3>${esc(t("bal.title"))}</h3></div>`
+        + (fail ? `<p class="rest">${esc(t("bal.failed"))}</p><button type="button" class="btn" data-act="bal-retry">${esc(t("retry"))}</button>`
+          : `<p class="rest">${esc(t("bal.computing"))}</p>`));
       return;
     }
     const cols = [["month", b.month_label], ["last_month", b.last_month_label], ["year", b.year_label]].filter(([k]) => b[k]);

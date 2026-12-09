@@ -45,7 +45,7 @@ export const info = (text, label = "i") => {
 };
 
 // Popovers live in the top layer: place them next to the button that opened them.
-export function wirePopovers(root) {
+export function wirePopovers(root, signal) {
   root.addEventListener("click", (e) => {
     const b = e.target.closest("[popovertarget]");
     if (!b) return;
@@ -59,7 +59,7 @@ export function wirePopovers(root) {
       pop.style.left = `${left}px`;
       pop.style.top = `${below ? r.bottom + 8 : Math.max(8, r.top - h - 8)}px`;
     });
-  });
+  }, { signal });
 }
 
 // Modal yes/no question with the platform <dialog>: focus trap, Esc and focus return come built in.
@@ -148,6 +148,7 @@ dialog.ask::backdrop{background:rgba(0,0,0,.35)}
 dialog.ask h3{margin:0 0 6px;font-size:18px}dialog.ask p{margin:0 0 4px;color:var(--mute)}
 dialog.ask .row{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:12px;background:var(--ink);color:var(--page);font-size:14px;box-shadow:var(--lift);animation:toast .25s}
+.toast.bad{background:var(--danger-soft);color:var(--danger);border:1px solid var(--danger)}
 @keyframes toast{from{opacity:0;transform:translate(-50%,8px)}}
 @media(prefers-reduced-motion:reduce){.toast{animation:none}}
 `;
