@@ -114,7 +114,7 @@ main{max-width:1240px;margin:0 auto;padding:20px max(12px,2.5vw) 48px}
 .hero{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 40px;margin:6px 0 20px}
 .hero .hl{flex:1 1 360px;min-width:0}
 /* The one figure the sentence is about, in the colour of its flow. */
-.hero h2 em{font-style:normal;font-variant-numeric:tabular-nums;white-space:nowrap;color:color-mix(in srgb,var(--c,var(--ink)) 78%,var(--ink))}
+.hero h2 em{font-style:normal;font-variant-numeric:tabular-nums;white-space:nowrap;color:color-mix(in srgb,var(--c,var(--ink)) 65%,var(--ink))}
 /* Where the house's power comes from right now: a thin bar under the sentence. */
 .hmix:empty{display:none}.hmix{max-width:420px;margin-top:12px}
 .hmix .mixbar{display:flex;gap:2px;height:6px;border-radius:3px;overflow:hidden;background:var(--surface-alt)}.hmix .mixbar i{height:100%;min-width:3px}
@@ -1299,12 +1299,15 @@ class EnergyCockpitPanel extends HTMLElement {
   }
 
   // Where the house's power comes from in the shown hour: sun, battery, grid; shares above zero only.
+  // With a single source the sentence above already says it all, so no bar then.
   _heroMix(d) {
     const s = d.snapshot, m = s.mix;
     if (!m || s.estimated || !(s.house > 0)) return "";
     const parts = [{ n: t("n.sun"), c: "pv", w: m.sun }, { n: t("n.bat"), c: "bat", w: m.battery }, { n: t("n.grid"), c: "grid", w: m.grid }]
       .filter((p) => p.w > 0.005).map((p) => ({ ...p, w: p.w * s.house }));
-    return this._mix(parts);
+    if (parts.length < 2) return "";
+    // The legend below carries the shares as text; the bar itself is decoration for screen readers.
+    return this._mix(parts).replace(/ role="img" aria-label="[^"]*"/, ' aria-hidden="true"');
   }
 
   // Key figures as chips instead of sentences.
