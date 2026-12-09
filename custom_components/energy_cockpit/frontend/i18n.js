@@ -29,7 +29,7 @@ const de = {
   "tab.now": "Jetzt", "tab.plan": "Planen", "tab.balance": "Bilanz",
   "nav.label": "Bereiche", settings: "Einstellungen", close: "Schließen", cancel: "Abbrechen", apply: "Übernehmen",
   "live.connecting": "verbinde …", "live.gridOff": "Netz offline", "live.gridOffTitle": "Der Netzzähler liefert gerade keine Werte",
-  "live.stamp": ({ t }) => `Stand ${t}`, "live.title": ({ s }) => `Live, ${s}`,
+  "live.stamp": ({ t }) => `zuletzt ${t}`, "live.title": ({ s }) => `Live, ${s}`,
   "mode.off": "Aus", "mode.pv": "Nur Sonne", "mode.minpv": "Min + Sonne", "mode.now": "Sofort",
 
   // ---------- states without data ----------
@@ -53,7 +53,13 @@ const de = {
 
   // ---------- energy flow ----------
   "flow.title": "Energiefluss", "view.label": "Darstellung", "view.tiles": "Kacheln", "view.ribbons": "Flussbänder", "hub.ownRest": "eigener Strom", "view.list": "Wer versorgt wen",
-  "view.motion": "Bewegung", "nav.open": "Menü öffnen", "nav.close": "Menü schließen", "notices": "Meldungen", "ntc.none": "Keine Meldungen.",
+  "view.motion": "Bewegung", "nav.open": "Menü öffnen", "nav.close": "Menü schließen", "notices": "Meldungen",
+  "ntc.new": "neu", "ntc.anom": "Auffällig heute", "ntc.events": "Letzte 24 Stunden", "ntc.noEvents": "Noch nichts passiert, seit Home Assistant läuft.",
+  "ntc.setup": ({ n }) => `Einrichtung und Prüfung (${n})`, "ntc.count": ({ n }) => (n === 1 ? "1 neu" : `${n} neu`),
+  "ev.bat_reserve": ({ reserve }) => `Akku hat die Reserve von ${reserve} % erreicht`, "ev.bat_full": "Akku ist voll",
+  "ev.ev_done": ({ name, soc }) => `${name || "Auto"} ist fertig geladen${soc != null ? `, ${soc} %` : ""}`,
+  "ev.sched_short": ({ kwh }) => `Der Ladeplan schafft das Ziel nicht${kwh ? `, es fehlen ${num(kwh)} kWh` : ""}`,
+  "ev.price_negative": ({ ct }) => `Der Strompreis ist negativ: ${num(ct)} ct/kWh`,
   "scheme.title": "Farbschema", "scheme.zeitarchiv": "Zeitarchiv", "scheme.home_assistant": "Home Assistant", "scheme.modern": "Modern", "scheme.note": "Gilt für dieses Gerät. Hell oder dunkel folgt Home Assistant.", "car.steps": "So wird geladen",
   "kpi.ownToday": "Eigener Strom heute", "kpi.ownTodayAria": ({ p }) => `Eigener Strom heute ${p}, zur Bilanz`,
   "note.all": ({ n }) => `Alle ${n} Empfehlungen`, "note.plan": "Unter Planen",
@@ -306,7 +312,7 @@ const en = {
   "tab.now": "Now", "tab.plan": "Plan", "tab.balance": "Balance",
   "nav.label": "Sections", settings: "Settings", close: "Close", cancel: "Cancel", apply: "Apply",
   "live.connecting": "connecting …", "live.gridOff": "Grid offline", "live.gridOffTitle": "The grid meter is not reporting values",
-  "live.stamp": ({ t }) => `As of ${t}`, "live.title": ({ s }) => `Live, ${s}`,
+  "live.stamp": ({ t }) => `last update ${t}`, "live.title": ({ s }) => `Live, ${s}`,
   "mode.off": "Off", "mode.pv": "Solar only", "mode.minpv": "Min + solar", "mode.now": "Now",
 
   "msg.noconn.title": "No connection to the cockpit",
@@ -327,7 +333,13 @@ const en = {
   estimated: "estimated", na: "unavailable", offline: "offline", now: "now", target: "target",
 
   "flow.title": "Energy flow", "view.label": "View", "view.tiles": "Tiles", "view.ribbons": "Flow ribbons", "hub.ownRest": "own power", "view.list": "Who powers what",
-  "view.motion": "Motion", "nav.open": "Open menu", "nav.close": "Close menu", "notices": "Notices", "ntc.none": "No notices.",
+  "view.motion": "Motion", "nav.open": "Open menu", "nav.close": "Close menu", "notices": "Notices",
+  "ntc.new": "new", "ntc.anom": "Unusual today", "ntc.events": "Last 24 hours", "ntc.noEvents": "Nothing has happened since Home Assistant started.",
+  "ntc.setup": ({ n }) => `Setup and checks (${n})`, "ntc.count": ({ n }) => `${n} new`,
+  "ev.bat_reserve": ({ reserve }) => `Battery reached its ${reserve} % reserve`, "ev.bat_full": "Battery is full",
+  "ev.ev_done": ({ name, soc }) => `${name || "Car"} is fully charged${soc != null ? `, ${soc} %` : ""}`,
+  "ev.sched_short": ({ kwh }) => `The charging plan can't reach the target${kwh ? `, ${num(kwh)} kWh short` : ""}`,
+  "ev.price_negative": ({ ct }) => `The power price is negative: ${num(ct)} ct/kWh`,
   "scheme.title": "Colour scheme", "scheme.zeitarchiv": "Zeitarchiv", "scheme.home_assistant": "Home Assistant", "scheme.modern": "Modern", "scheme.note": "Applies to this device. Light or dark follows Home Assistant.", "car.steps": "How it charges",
   "kpi.ownToday": "Own power today", "kpi.ownTodayAria": ({ p }) => `Own power today ${p}, open the balance`,
   "note.all": ({ n }) => `All ${n} tips`, "note.plan": "Under Plan",
