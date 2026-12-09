@@ -277,6 +277,16 @@ class EnergyCockpitPanel extends HTMLElement {
     this._dayK = "today";
     this._balK = "month";
     this.attachShadow({ mode: "open" });
+    // Home Assistant may create the element and assign hass, route ... before this class is defined
+    // (the modules above load first). Those values then sit as own properties and hide the setters:
+    // take them off and hand them to the setters, in the order HA set them.
+    for (const k of ["panel", "hass", "narrow", "route"]) {
+      if (Object.prototype.hasOwnProperty.call(this, k)) {
+        const v = this[k];
+        delete this[k];
+        this[k] = v;
+      }
+    }
   }
 
   set hass(hass) {
