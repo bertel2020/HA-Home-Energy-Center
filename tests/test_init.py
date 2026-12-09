@@ -1,5 +1,6 @@
 """Config flow, setup, sensors and websocket against a real (test) Home Assistant."""
 
+import pytest
 from homeassistant import config_entries
 from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT
 from homeassistant.core import HomeAssistant
@@ -7,6 +8,17 @@ from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.energy_cockpit.const import DOMAIN, PANEL_URL
+
+
+@pytest.fixture
+def fixed_time(freezer):
+    """A fixed clock (10:00 in the test time zone), set before any token or entry is made.
+
+    Tests that plan "in six hours" or "ready by" would otherwise depend on the time of day.
+    Request it ahead of hass_ws_client: moving the clock afterwards invalidates the access token.
+    """
+    freezer.move_to("2026-12-09 18:00:00+00:00")
+
 
 W = {ATTR_UNIT_OF_MEASUREMENT: "W", "device_class": "power"}
 KW = {ATTR_UNIT_OF_MEASUREMENT: "kW", "device_class": "power"}
@@ -462,7 +474,7 @@ async def test_schedule_drives_newer_evcc_with_smart_mode_and_minimum(hass: Home
     assert hass.states.get("select.evcc_mode").state == "smart"
 
 
-async def test_one_off_goal_goes_to_the_target_entity_and_back(hass: HomeAssistant, hass_ws_client) -> None:
+async def test_one_off_goal_goes_to_the_target_entity_and_back(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
     from datetime import timedelta
 
     from homeassistant.util import dt as dt_util
