@@ -28,6 +28,7 @@ from .const import (
 )
 from .balance import async_get_balance
 from .check import plausibility
+from .events import EventLog
 from .history import async_get_history
 from .recommend import recommendations
 from .planner import SurplusHour, charge_schedule, ev_plan, hours_until_reserve, next_deadline, slots_from_hours
@@ -71,6 +72,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self._sched_paused_until: Any = None  # a manual change pauses the automation until then
         self._sched_busy = False
         self._tick_hour: int | None = None
+        self.events = EventLog()
         self.stale_after_s = 60 * float(self.conf.get(CONF_STALE_MINUTES, DEFAULT_STALE_MINUTES))
 
     # ------------------------------------------------------------------ setup
@@ -498,6 +500,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "checks": self.checks(),
             "updated": self.updated,
         }
+        self.events.observe(dt_util.utcnow(), out)
+        out["events"] = self.events.recent()
         out["tips"] = recommendations(
             out, self._history[2] if self._history else None, self._balance[1] if self._balance else None
         )

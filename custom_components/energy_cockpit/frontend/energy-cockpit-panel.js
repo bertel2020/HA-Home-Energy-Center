@@ -17,6 +17,11 @@ const PLAY = "M7 4.5v15l13-7.5z", PAUSE = "M6.5 5h4v14h-4zM13.5 5h4v14h-4z";
 // Route segments stay German (bookmarks keep working); the labels come from i18n.js.
 const TABS = [["", "tab.now", "now"], ["planen", "tab.plan", "plan"], ["bilanz", "tab.balance", "balance"]];
 const SCHEME_KEY = "energy-cockpit-scheme";
+// When the notices were last opened, and the unusual things seen then (for the badge).
+const SEEN_KEY = "energy-cockpit-notices-seen";
+// Recommendations that report something unusual: they go to the notices, not to the tips.
+const ANOMALY = new Set(["long_run", "base_high", "usage_high"]);
+const EVENT_COLOR = { bat_reserve: "bat", bat_full: "bat-in", ev_done: "ev", sched_short: "warnc", price_negative: "ok" };
 const SCHEMES = ["zeitarchiv", "home_assistant", "modern"];
 // The integration's icon (brand/icon.png) as a vector, so it stays sharp in the menu bar.
 const LOGO = `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="ec-logo-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#173839"/><stop offset="1" stop-color="#0B2025"/></linearGradient></defs>`
@@ -62,7 +67,18 @@ nav.links .nl[aria-current=page]::after{content:"";position:absolute;left:0;righ
 .nbadge{position:absolute;top:2px;right:2px;min-width:16px;height:16px;padding:0 3px;border-radius:99px;background:var(--warnc);color:var(--surface);font:600 10px/1 var(--mono);display:flex;align-items:center;justify-content:center;border:2px solid var(--surface)}
 .nbadge.err{background:var(--danger)}
 .npanel{position:absolute;top:calc(100% + 10px);right:0;width:440px;max-width:calc(100vw - 32px);max-height:min(70vh,560px);overflow:auto;padding:14px;background:var(--surface);border:1px solid var(--rule);border-radius:12px;box-shadow:var(--lift);z-index:20}
-.npanel .chead{margin-bottom:10px}.npanel .rest{padding:4px 2px}
+.npanel .chead{margin-bottom:2px}.npanel .rest{padding:4px 2px;margin:0}
+.npanel .nsec{margin:14px 0 8px;font-size:13px;font-weight:600;color:var(--faint)}
+.nnew{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:99px;font-size:11px;font-weight:600;vertical-align:1px;color:var(--accent);background:var(--accent-soft)}
+.nev{list-style:none;margin:0;padding:0}
+.nev li{position:relative;display:grid;grid-template-columns:10px 5.6em 1fr;gap:12px;align-items:start;padding:6px 0;font-size:14px}
+.nev time{color:var(--mute);font-variant-numeric:tabular-nums}
+.nev i{width:10px;height:10px;margin-top:5px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px var(--surface);position:relative;z-index:1}
+.nev li:not(:last-child)::after{content:"";position:absolute;top:22px;bottom:-8px;left:4.5px;border-left:1px solid var(--rule)}
+.nmore{margin-top:14px;border-top:1px solid var(--rule);padding-top:10px}
+.nmore summary{display:flex;align-items:center;gap:6px;cursor:pointer;list-style:none;font-size:13px;font-weight:600;color:var(--mute)}.nmore summary::-webkit-details-marker{display:none}
+.nmore summary svg{transition:transform .15s}.nmore[open] summary svg{transform:rotate(180deg)}.nmore .chk{margin-top:10px}.nmore .sub{font-size:12px;margin:8px 0 0}
+.nbadge.new{background:var(--accent)}
 .burger{display:none}
 .dback{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.35)}
 .drawer{position:fixed;top:0;right:0;bottom:0;z-index:31;width:min(300px,84vw);overflow-y:auto;background:var(--surface);box-shadow:var(--lift);transform:translateX(100%);visibility:hidden;transition:transform .18s ease,visibility 0s .18s}
@@ -84,7 +100,8 @@ nav.links .nl[aria-current=page]::after{content:"";position:absolute;left:0;righ
 :host([compact]) .live{margin-left:auto}
 :host([compact]) .npanel{position:fixed;top:62px;left:12px;right:12px;width:auto;max-width:none}
 @media(prefers-reduced-motion:reduce){.drawer,.drawer.open{transition:none}}
-.live{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums;padding:0 6px}
+.live{display:flex;align-items:center;gap:7px;min-height:36px;min-width:36px;justify-content:center;font:inherit;font-size:13px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums;padding:0 8px;border:0;border-radius:9px;background:none;cursor:pointer}
+.live:hover{background:var(--surface-alt)}.live span:empty{display:none}.live.warn{color:var(--warnc);font-weight:600}
 .live i{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 20%,transparent)}
 .live.warn i{background:var(--warnc);box-shadow:0 0 0 3px color-mix(in srgb,var(--warnc) 20%,transparent)}
 main{max-width:1240px;margin:0 auto;padding:20px max(12px,2.5vw) 48px}
@@ -653,7 +670,7 @@ class EnergyCockpitPanel extends HTMLElement {
         <span id="menu"></span>
         <a class="brand" href="#" data-tab="" aria-label="Energy Cockpit">${LOGO}${wm}</a>
         <nav class="links" aria-label="${t("nav.label")}">${links}</nav>
-        <div class="live" id="live" role="status" title=""><i aria-hidden="true"></i><span>${t("live.connecting")}</span></div>
+        <button type="button" class="live" id="live" data-act="notices"><i aria-hidden="true"></i><span role="status">${t("live.connecting")}</span></button>
         <div class="ntc"><button type="button" class="nbtn" id="bell" aria-haspopup="true" aria-expanded="false" aria-controls="npanel">${uiIcon("bell", 19)}<span class="nbadge" id="nbadge" hidden></span></button><div class="npanel" id="npanel" hidden></div></div>
         <button type="button" class="burger" id="burger" aria-haspopup="dialog" aria-label="${t("nav.open")}">${uiIcon("menu", 20)}</button>
       </header>
@@ -856,7 +873,14 @@ class EnergyCockpitPanel extends HTMLElement {
     this._nOpen = open;
     p.hidden = !open;
     this.shadowRoot.getElementById("bell").setAttribute("aria-expanded", open);
-    if (open) { this._renderChecks(); requestAnimationFrame(() => p.querySelector("button,[tabindex]")?.focus({ preventScroll: true })); }
+    if (open) {
+      // What was new when the panel opened stays marked while it is open; the badge clears.
+      this._seenBefore = this._seen();
+      localStorage.setItem(SEEN_KEY, JSON.stringify({ at: new Date().toISOString(), an: this._anoms().map((x) => this._anomKey(x)) }));
+      this._renderNotices();
+      this._renderBell();
+      requestAnimationFrame(() => (p.querySelector("button,[tabindex]") || p).focus({ preventScroll: true }));
+    }
   }
 
   // Replace a card's content only when it changed: keeps open popovers, focus and clicks intact.
@@ -992,7 +1016,7 @@ class EnergyCockpitPanel extends HTMLElement {
     const live = $("live");
     live.classList.add("warn");
     live.lastElementChild.textContent = state;
-    live.title = state;
+    live.dataset.tip = state;
     this._put($("msg"), `<div class="card empty"><span class="cico" style="--c:var(--accent)">${tileIcon("house")}</span><h2>${esc(title)}</h2><p>${text}</p>${action}</div>`);
     $("msg").hidden = false;
     for (const id of ["ov", "pl", "bi"]) $(id).hidden = true;
@@ -1037,8 +1061,10 @@ class EnergyCockpitPanel extends HTMLElement {
     const live = $("live");
     live.classList.toggle("warn", stale);
     const stamp = t("live.stamp", { t: new Date(d.updated).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit" }) });
-    live.lastElementChild.textContent = stale ? t("live.gridOff") : stamp;
-    live.title = stale ? t("live.gridOffTitle") : t("live.title", { s: stamp });
+    // All well: just the dot, the time on hover. Trouble: say what it is.
+    live.lastElementChild.textContent = stale ? t("live.gridOff") : "";
+    live.dataset.tip = stale ? t("live.gridOffTitle") : t("live.title", { s: stamp });
+    live.setAttribute("aria-label", `${live.dataset.tip}. ${t("notices")}`);
 
     // From here on: what the timeline shows, live or a past/forecast hour.
     const v = this._viewData(), e = v.hour, kind = e?.kind || "live";
@@ -1320,7 +1346,7 @@ class EnergyCockpitPanel extends HTMLElement {
     const box = this.shadowRoot.getElementById("next");
     const evs = this._nextEvents();
     // "Battery empty at 13:00" is already in the list: show the next recommendation instead.
-    const raw = this._data.tips || [], dup = evs.some((x) => x.c === "bat" && x.text === t("next.reserve"));
+    const raw = this._tips(), dup = evs.some((x) => x.c === "bat" && x.text === t("next.reserve"));
     const tips = [...raw.filter((x) => !(dup && x.id === "bat_empty")), ...raw.filter((x) => dup && x.id === "bat_empty")].map(tipText);
     box.hidden = !this._hist && !tips.length;
     if (box.hidden) return;
@@ -1335,36 +1361,77 @@ class EnergyCockpitPanel extends HTMLElement {
 
   // ---------- data check ----------
 
-  _renderChecks() {
-    const box = this.shadowRoot.getElementById("npanel"), list = this._data?.checks || [];
-    if (!list.length) { this._put(box, `<div class="chead"><h3>${esc(t("notices"))}</h3></div><p class="rest">${esc(t("ntc.none"))}</p>`); return; }
-    const color = { error: "danger", warn: "warnc", info: "mute", ok: "ok" };
-    const icon = { error: "warn", warn: "warn", info: "info", ok: "check" };
-    const bad = list.filter((c) => c.level === "error" || c.level === "warn");
-    const head = bad.length
-      ? `<span class="badge" style="--c:var(--warnc)">${esc(t("chk.n", { n: bad.length }))}</span>`
-      : `<span class="badge" style="--c:var(--ok)">${esc(t("chk.allOk"))}</span>`;
-    this._put(box, `<div class="chead"><span class="cico" style="--c:var(--${bad.length ? "warnc" : "ok"})">${uiIcon(bad.length ? "warn" : "check", 18)}</span><h3>${esc(t("chk.title"))}</h3>${head}${info(esc(t("chk.about")), t("chk.title"))}</div>`
-      + `<div class="chk">${list.map((c) => {
-        const { title, text } = checkText(c);
-        return `<article style="--c:var(--${color[c.level]})"><span class="tci">${uiIcon(icon[c.level], 18)}</span><div><h4>${esc(title)}</h4><p>${esc(text)}</p></div>`
-          + `<span class="badge" style="--c:var(--${color[c.level]})">${esc(t(`chk.level.${c.level}`))}</span></article>`;
-      }).join("")}</div>`);
+  _seen() {
+    try { return JSON.parse(localStorage.getItem(SEEN_KEY)) || { at: null, an: [] }; } catch { return { at: null, an: [] }; }
   }
 
-  // The bell counts what the data check found, like the notices in the Zeitarchiv app.
+  _anomKey(x) {
+    return `${x.id}:${new Date().toDateString()}:${x.p?.name || ""}`;
+  }
+
+  _tips() {
+    return (this._data?.tips || []).filter((x) => !ANOMALY.has(x.id));
+  }
+
+  _anoms() {
+    return (this._data?.tips || []).filter((x) => ANOMALY.has(x.id));
+  }
+
+  _unseen(seen = this._seen()) {
+    const evs = (this._data?.events || []).filter((e) => !seen.at || e.at > seen.at);
+    const an = this._anoms().filter((x) => !(seen.an || []).includes(this._anomKey(x)));
+    return { evs, an };
+  }
+
+  _evTime(iso) {
+    const d = new Date(iso), hm = d.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit" });
+    return d.toDateString() === new Date().toDateString() ? hm : `${t("dayl.yesterday")} ${hm}`;
+  }
+
+  // The notices: what happened in the last 24 hours, what is unusual today, the data check.
+  _renderNotices() {
+    const box = this.shadowRoot.getElementById("npanel"), d = this._data;
+    if (!box || !d) return;
+    const seen = this._seenBefore || this._seen(), fresh = this._unseen(seen);
+    const isNew = (on) => (on ? `<span class="nnew">${esc(t("ntc.new"))}</span>` : "");
+    const checks = d.checks || [], bad = checks.filter((c) => c.level === "error" || c.level === "warn"), quiet = checks.filter((c) => !bad.includes(c));
+    const color = { error: "danger", warn: "warnc", info: "mute", ok: "ok" };
+    const icon = { error: "warn", warn: "warn", info: "info", ok: "check" };
+    const check = (c) => {
+      const { title, text } = checkText(c);
+      return `<article style="--c:var(--${color[c.level]})"><span class="tci">${uiIcon(icon[c.level], 18)}</span><div><h4>${esc(title)}</h4><p>${esc(text)}</p></div></article>`;
+    };
+    const evs = d.events || [], an = this._anoms();
+    let html = `<div class="chead"><h3>${esc(t("notices"))}</h3></div>`;
+    if (bad.length) html += `<h4 class="nsec">${esc(t("chk.title"))}</h4><div class="chk">${bad.map(check).join("")}</div>`;
+    if (an.length) {
+      html += `<h4 class="nsec">${esc(t("ntc.anom"))}</h4><div class="chk">${an.map((x) => {
+        const { title, text } = tipText(x);
+        return `<article style="--c:var(--warnc)"><span class="tci">${tileIcon(x.id === "long_run" ? guessIcon(x.p?.icon, x.p?.name) : TIP_ICON[x.id] || "dots")}</span><div><h4>${esc(title)}${isNew(fresh.an.includes(x))}</h4><p>${esc(text)}</p></div></article>`;
+      }).join("")}</div>`;
+    }
+    html += `<h4 class="nsec">${esc(t("ntc.events"))}</h4>`
+      + (evs.length ? `<ol class="nev">${evs.map((e) => `<li style="--c:var(--${EVENT_COLOR[e.id] || "mute"})"><i aria-hidden="true"></i><time>${esc(this._evTime(e.at))}</time><span>${esc(t(`ev.${e.id}`, e.p || {}))}${isNew(fresh.evs.includes(e))}</span></li>`).join("")}</ol>`
+        : `<p class="rest">${esc(t("ntc.noEvents"))}</p>`);
+    if (quiet.length) html += `<details class="nmore"><summary>${esc(t("ntc.setup", { n: quiet.length }))} ${uiIcon("chev", 16)}</summary><div class="chk">${quiet.map(check).join("")}</div><p class="sub">${esc(t("chk.about"))}</p></details>`;
+    this._put(box, html);
+  }
+
   _renderBell() {
     const bad = (this._data?.checks || []).filter((c) => (c.level === "warn" || c.level === "error") && c.id !== "grid_off");
+    const { evs, an } = this._unseen();
+    const n = bad.length + evs.length + an.length;
     const badge = this.shadowRoot.getElementById("nbadge");
-    badge.hidden = !bad.length;
-    badge.textContent = bad.length > 9 ? "9+" : bad.length;
+    badge.hidden = !n;
+    badge.textContent = n > 9 ? "9+" : n;
     badge.classList.toggle("err", bad.some((c) => c.level === "error"));
-    this.shadowRoot.getElementById("bell").setAttribute("aria-label", bad.length ? `${t("notices")}, ${t("chk.n", { n: bad.length })}` : t("notices"));
-    if (this._nOpen) this._renderChecks();
+    badge.classList.toggle("new", !bad.length);
+    this.shadowRoot.getElementById("bell").setAttribute("aria-label", n ? `${t("notices")}, ${t("ntc.count", { n })}` : t("notices"));
+    if (this._nOpen) this._renderNotices();
   }
 
   _renderTips() {
-    const box = this.shadowRoot.getElementById("tips"), tips = this._data.tips || [];
+    const box = this.shadowRoot.getElementById("tips"), tips = this._tips();
     box.hidden = !tips.length;
     if (box.hidden) return;
     this._put(box, `<div class="chead"><span class="cico" style="--c:var(--accent)">${uiIcon("tip", 18)}</span><h3>${esc(t("tips"))}</h3></div>`

@@ -138,5 +138,14 @@ for k, v in data.items():
                       "state": "ok", "plan": plan, "deadline": deadline.isoformat()}
     if k == "Jetzt":
         ev["schedule"].update(ready_by=None, plan=None, state="off", deadline=None)
+# Events of the last 24 hours, in the shape events.py produces (newest first).
+from datetime import timedelta  # noqa: E402
+EVENTS = [{"id": "bat_reserve", "at": (now - timedelta(minutes=25)).isoformat(), "p": {"soc": 7, "reserve": 7}},
+          {"id": "ev_done", "at": (now - timedelta(hours=3, minutes=10)).isoformat(), "p": {"name": "Audi A6 e-tron", "soc": 80}},
+          {"id": "price_negative", "at": (now - timedelta(hours=9)).isoformat(), "p": {"ct": -1.2}},
+          {"id": "bat_full", "at": (now - timedelta(hours=20)).isoformat(), "p": {}}]
+for k, v in data.items():
+    if v.get("loaded"):
+        v["events"] = [] if k == "Neustart" else EVENTS
 Path(__file__).with_name("harness-data.json").write_text(json.dumps(data, ensure_ascii=False, indent=1))
 print("wrote balance and tips:", [t["id"] for t in data["Jetzt"]["tips"]])
