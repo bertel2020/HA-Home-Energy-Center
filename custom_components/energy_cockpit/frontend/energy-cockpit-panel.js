@@ -919,6 +919,13 @@ class EnergyCockpitPanel extends HTMLElement {
       if (e.key !== "Escape") return;
       if (this._nOpen) { this._notices(false); $("bell").focus(); } else if (this._sheetK) this._closeSheet();
     }, { signal });
+    // A click anywhere outside the detail sheet closes it. Tiles and ribbons (data-k) switch the sheet
+    // themselves, and the info popovers belong to the page, so those clicks are left alone.
+    document.addEventListener("click", (e) => {
+      if (!this._sheetK) return;
+      const inside = e.composedPath().some((n) => n.nodeType === 1 && (n.classList.contains("sheet") || n.hasAttribute("data-k") || n.hasAttribute("popover") || n.hasAttribute("popovertarget")));
+      if (!inside) this._closeSheet(false);
+    }, { signal });
     $("fsbtn").addEventListener("click", () => this._toggleFull());
     if (!this._fsWired) {
       this._fsWired = true;
