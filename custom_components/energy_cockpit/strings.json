@@ -26,12 +26,77 @@
       },
       "pv_surplus": {
         "name": "Solar surplus"
+      },
+      "ev_solar_share": {
+        "name": "Car charged from solar",
+        "state_attributes": {
+          "month_kwh": {
+            "name": "Charged this month"
+          },
+          "month_sessions": {
+            "name": "Charging sessions this month"
+          },
+          "month_cost": {
+            "name": "Cost this month"
+          },
+          "last_session_share": {
+            "name": "Last session from solar"
+          },
+          "last_session_kwh": {
+            "name": "Last session energy"
+          },
+          "last_session_end": {
+            "name": "Last session end"
+          }
+        }
       }
     },
     "binary_sensor": {
       "pv_surplus_for_ev": {
         "name": "Enough sun for the car"
       }
+    },
+    "switch": {
+      "ev_automation": {
+        "name": "Charging automation",
+        "state_attributes": {
+          "strategy": {
+            "name": "Strategy"
+          },
+          "paused_until": {
+            "name": "Paused until"
+          },
+          "last_action": {
+            "name": "Last action"
+          },
+          "last_action_at": {
+            "name": "Last action at"
+          },
+          "last_reason": {
+            "name": "Last reason"
+          }
+        }
+      }
+    },
+    "select": {
+      "ev_strategy": {
+        "name": "Charging strategy",
+        "state": {
+          "cheap": "Cheapest",
+          "sun": "Solar first",
+          "now": "Now"
+        }
+      }
+    },
+    "number": {
+      "ev_min_soc": {
+        "name": "Minimum charge level"
+      }
+    }
+  },
+  "exceptions": {
+    "not_controllable": {
+      "message": "The charge mode entity must offer off, now and a solar mode (pv or smart)."
     }
   }
 }

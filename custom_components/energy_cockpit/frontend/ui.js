@@ -5,15 +5,22 @@ export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&a
 
 // Stroke icons on a 24 grid, same weight as the energy icons in tile-map.js.
 const UI_ICONS = {
+  palette: '<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.8 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.8-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11.5" r="1.2"/><circle cx="10.5" cy="7.5" r="1.2"/><circle cx="15.5" cy="8.5" r="1.2"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  // Menu icons in the drawing style of the Zeitarchiv app's top bar.
+  now: '<path d="M13 2 4 14h7l-2 8 11-12h-8z"/>',
+  plan: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  balance: '<path d="M5 20v-8M12 20V6M19 20v-5"/>',
+  bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   chev: '<path d="m6 9 6 6 6-6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   tiles: '<rect x="3" y="4" width="6" height="5" rx="1.5"/><rect x="3" y="15" width="6" height="5" rx="1.5"/><circle cx="17" cy="12" r="4"/><path d="M9 6.5c3 0 3 5.5 4 5.5M9 17.5c3 0 3-5.5 4-5.5"/>',
-  band: '<path d="M3 5h3c6 0 6 9 12 9h3M3 12h3c5 0 7 7 12 7h3M3 19h3c6 0 6-9 12-9h3"/>',
+  ribbons: '<path d="M3 7h5c5 0 5 5 10 5M3 17h5c5 0 5-5 10-5M18 7v10"/>',
   list: '<path d="M4 6h10M4 12h16M4 18h7"/>',
   pause: '<path d="M8 5v14M16 5v14"/>',
   motion: '<path d="M3 12h3l3-7 4 14 3-7h5"/>',
@@ -38,7 +45,7 @@ export const info = (text, label = "i") => {
 };
 
 // Popovers live in the top layer: place them next to the button that opened them.
-export function wirePopovers(root) {
+export function wirePopovers(root, signal) {
   root.addEventListener("click", (e) => {
     const b = e.target.closest("[popovertarget]");
     if (!b) return;
@@ -52,7 +59,7 @@ export function wirePopovers(root) {
       pop.style.left = `${left}px`;
       pop.style.top = `${below ? r.bottom + 8 : Math.max(8, r.top - h - 8)}px`;
     });
-  });
+  }, { signal });
 }
 
 // Modal yes/no question with the platform <dialog>: focus trap, Esc and focus return come built in.
@@ -90,6 +97,26 @@ export const BASE_STYLE = `
   --warnc:#D4B65E;--warn-soft:#332B14;--ok:#6FCB88;--danger:#E28A85;--danger-soft:#3A1E1C;--ret:var(--energy-grid-return-color,#a280db);
   --ln-dim:.34;--shadow:0 1px 2px rgba(0,0,0,.35);--lift:0 8px 20px -6px rgba(0,0,0,.6),0 2px 6px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.045);
   color-scheme:dark}
+/* The other two colour schemes of the Zeitarchiv app, so both read as one family whichever is picked.
+   "home_assistant" follows HA's core tokens, "modern" is cool slate with cobalt. The energy colours stay. */
+:host([scheme=home_assistant]:not([dark])){
+  --page:#F3F3F3;--surface:#FFFFFF;--surface-alt:#F3F3F3;--rule:#E6E6E6;--rule-strong:#CCCCCC;
+  --ink:#202020;--mute:#5E5E5E;--faint:#6F6F6F;--accent:#006787;--accent-ink:#fff;--accent-soft:#DFF3FC;
+  --warnc:#9A6600;--warn-soft:#FFF4E0;--ok:#2E7D32;--danger:#B30532;--danger-soft:#FFF0EF;
+  --shadow:0 1px 2px rgba(20,20,20,.08),0 1px 1px rgba(20,20,20,.04)}
+:host([scheme=home_assistant][dark]){
+  --page:#141414;--surface:#202020;--surface-alt:#363636;--rule:#4A4A4A;--rule-strong:#5E5E5E;
+  --ink:#F3F3F3;--mute:#CCCCCC;--faint:#9E9E9E;--accent:#37C8FD;--accent-ink:#141414;--accent-soft:#002E3E;
+  --warnc:#FFD166;--warn-soft:#4A2E00;--ok:#66BB6A;--danger:#FD8F90;--danger-soft:#3E0913;--shadow:0 1px 2px rgba(0,0,0,.4)}
+:host([scheme=modern]:not([dark])){
+  --page:#F6F7FB;--surface:#FFFFFF;--surface-alt:#EEF1F6;--rule:#D9DEE8;--rule-strong:#C4CBD8;
+  --ink:#172033;--mute:#545F74;--faint:#656E81;--accent:#3157C8;--accent-ink:#fff;--accent-soft:#E9EEFF;
+  --warnc:#A06200;--warn-soft:#FFF4D6;--ok:#1F8A54;--danger:#C83737;--danger-soft:#FCE8E8;
+  --shadow:0 1px 2px rgba(23,32,51,.07),0 3px 10px rgba(23,32,51,.04);--lift:0 6px 16px -6px rgba(23,32,51,.16),0 2px 6px rgba(23,32,51,.05)}
+:host([scheme=modern][dark]){
+  --page:#0F1218;--surface:#171C25;--surface-alt:#222936;--rule:#303949;--rule-strong:#465166;
+  --ink:#F3F6FB;--mute:#B3BDCC;--faint:#8590A2;--accent:#7EA1FF;--accent-ink:#0F1218;--accent-soft:#233463;
+  --warnc:#E6A15A;--warn-soft:#3C2C18;--ok:#5FCB89;--danger:#F07A7A;--danger-soft:#401F25;--shadow:0 1px 2px rgba(0,0,0,.38)}
 *{box-sizing:border-box}
 a{color:var(--accent)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -121,6 +148,7 @@ dialog.ask::backdrop{background:rgba(0,0,0,.35)}
 dialog.ask h3{margin:0 0 6px;font-size:18px}dialog.ask p{margin:0 0 4px;color:var(--mute)}
 dialog.ask .row{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:12px;background:var(--ink);color:var(--page);font-size:14px;box-shadow:var(--lift);animation:toast .25s}
+.toast.bad{background:var(--danger-soft);color:var(--danger);border:1px solid var(--danger)}
 @keyframes toast{from{opacity:0;transform:translate(-50%,8px)}}
 @media(prefers-reduced-motion:reduce){.toast{animation:none}}
 `;

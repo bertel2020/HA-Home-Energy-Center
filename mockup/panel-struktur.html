@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Energy Cockpit, neue Struktur</title>
+<style>
+@font-face{font-family:"IBM Plex Sans";font-weight:100 700;font-display:swap;src:url(../custom_components/energy_cockpit/frontend/fonts/ibm-plex-sans-latin.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:600;font-display:swap;src:url(../custom_components/energy_cockpit/frontend/fonts/ibm-plex-mono-600-latin.woff2) format("woff2")}
+/* Structure study, not a visual design: three tabs ordered by the question they answer
+   (what happens now, what should I plan, how did it go), settings behind the gear with the data check.
+   Content blocks are simplified; labels are the real ones. */
+:root{color-scheme:light dark;
+--page:light-dark(#F5F6F1,#0E1512);--surface:light-dark(#FFFFFF,#171F1B);--alt:light-dark(#EEF1E9,#1E2822);--rule:light-dark(#E1E6DB,#2A362F);
+--ink:light-dark(#131C17,#E8ECE4);--mute:light-dark(#4B584E,#9FAC9B);--faint:light-dark(#677064,#838F85);--accent:light-dark(#0C6B5D,#4FC3AE);--accent-soft:light-dark(#E1F1EC,#173A33);
+--warnc:light-dark(#84681D,#D4B65E);--warn-soft:light-dark(#F5EDD3,#332B14);
+--pv:#ff9800;--grid:#488fc2;--ret:#8353d1;--bat:#4db6ac;--bat-in:#f06292;--ev:#43a047;
+--sans:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace;
+--lift:0 6px 16px -6px rgba(19,28,23,.16),0 2px 6px rgba(19,28,23,.05)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button{font:inherit;color:inherit}
+.n{font-family:var(--mono);font-weight:600;font-variant-numeric:tabular-nums}
+
+/* ---- the panel ---- */
+header{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:auto auto 1fr auto auto;align-items:center;gap:8px;min-height:56px;padding:0 16px 0 6px;background:var(--surface);border-bottom:1px solid var(--rule)}
+.menu{width:44px;height:44px;border:0;border-radius:50%;background:none;display:grid;place-items:center}
+h1{margin:0;font-size:20px;font-weight:500}
+nav{grid-column:3;justify-self:center}
+.seg{display:inline-flex;padding:3px;gap:2px;border-radius:12px;background:var(--alt)}
+.seg button{border:0;background:none;padding:7px 16px;border-radius:9px;font-size:14px;font-weight:500;color:var(--mute);cursor:pointer;white-space:nowrap}
+.seg button[aria-selected=true],.seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.live{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
+.live i{width:8px;height:8px;border-radius:50%;background:#2E7D46}
+.ib{position:relative;width:40px;height:40px;border:0;border-radius:50%;background:none;display:grid;place-items:center;cursor:pointer;color:var(--mute)}
+.ib:hover,.ib[aria-pressed=true]{background:var(--alt);color:var(--ink)}
+.ib .dot{position:absolute;top:7px;right:7px;width:9px;height:9px;border-radius:50%;background:var(--warnc);border:2px solid var(--surface)}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+main{max-width:1240px;margin:0 auto;padding:20px 20px 48px}
+section[hidden]{display:none}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:16px;padding:16px 18px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.card+.card,.grid+.card,.card+.grid,.grid+.grid{margin-top:16px}
+.chead{display:flex;align-items:center;gap:8px;margin:0 0 12px}
+.chead h3{margin:0;font-size:17px;font-weight:600;flex:1}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.grid>.card{margin:0}
+.hero{display:flex;flex-wrap:wrap;align-items:end;gap:12px 28px;margin:0 0 16px}
+.hero h2{margin:0;font-size:22px;font-weight:600;flex:1 1 420px}
+.kpis{display:flex;gap:10px;margin:0;padding:0;list-style:none}
+.kpi{display:grid;padding:8px 14px;border-radius:12px;background:var(--surface);border:1px solid var(--rule);text-decoration:none;color:inherit}
+.kpi small{font-size:12px;color:var(--mute)}.kpi b{font-size:17px}
+a.kpi:hover{border-color:var(--accent)}
+.ph{display:grid;place-items:center;border-radius:12px;background:repeating-linear-gradient(135deg,var(--alt) 0 10px,transparent 10px 20px);border:1px dashed var(--rule);color:var(--faint);font-size:13px;text-align:center;padding:12px}
+.note{display:flex;align-items:center;gap:10px;margin-top:16px;padding:10px 14px;border-radius:12px;background:var(--accent-soft);font-size:14px}
+.note b{font-weight:600}.note a{margin-left:auto;color:var(--accent);font-weight:500;white-space:nowrap}
+.btn{border:1px solid var(--rule);background:var(--surface);padding:7px 14px;border-radius:10px;font-size:14px;font-weight:500;cursor:pointer}
+.btn.pri{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:12px}
+.stats div{padding:8px 12px;border-radius:10px;background:var(--alt)}
+.stats small{display:block;font-size:12px;color:var(--mute)}
+.tag{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--alt);color:var(--mute)}
+.tag.w{background:var(--warn-soft);color:var(--warnc)}
+.tips{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.tip{padding:10px 12px;border-radius:12px;background:var(--alt);font-size:14px}
+.tip b{display:block;font-weight:600;margin-bottom:2px}
+
+/* view menu in the flow card */
+.dd{position:relative}
+.ddm{position:absolute;right:0;top:calc(100% + 6px);z-index:4;width:240px;padding:6px;border-radius:14px;background:var(--surface);border:1px solid var(--rule);box-shadow:var(--lift)}
+.ddm[hidden]{display:none}
+.ddm button{display:flex;width:100%;align-items:center;gap:10px;border:0;background:none;padding:8px 10px;border-radius:9px;text-align:left;font-size:14px;cursor:pointer}
+.ddm button:hover{background:var(--alt)}
+.ddm button[aria-checked=true]::after{content:"";margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.ddm hr{border:0;border-top:1px solid var(--rule);margin:6px 4px}
+.ddm small{display:block;padding:4px 10px;font-size:12px;color:var(--faint)}
+
+/* settings */
+.set{display:grid;grid-template-columns:220px 1fr;gap:20px;align-items:start}
+.toc{position:sticky;top:76px;display:grid;gap:2px}
+.toc a{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;color:var(--ink);text-decoration:none;font-size:14px}
+.toc a:hover{background:var(--alt)}
+.toc a.on{background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.toc a .tag{margin-left:auto}
+.check{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--rule)}
+.check:first-of-type{border-top:0}
+.check i{width:10px;height:10px;border-radius:50%;background:#2E7D46}.check i.w{background:var(--warnc)}
+.check small{grid-column:2;color:var(--mute);font-size:13px}
+
+@media (max-width:760px){
+  header{grid-template-columns:auto 1fr auto auto;padding-bottom:8px}
+  nav{grid-column:1/-1;grid-row:2;justify-self:stretch}
+  .seg{display:flex}.seg button{flex:1;padding:7px 8px}
+  .live span{display:none}
+  main{padding:14px 12px 40px}
+  .grid,.set{grid-template-columns:1fr}
+  .toc{position:static;grid-auto-flow:column;overflow-x:auto}
+  .hero h2{font-size:19px}
+}
+
+/* ---- notes beside the mockup ---- */
+.doc{max-width:1240px;margin:0 auto;padding:8px 20px 64px}
+.doc h2{font-size:22px;font-weight:600;margin:32px 0 6px}
+.doc p{max-width:72ch;color:var(--mute);margin:0 0 12px}
+.doc table{width:100%;border-collapse:collapse;font-size:14px;background:var(--surface);border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.doc th,.doc td{text-align:left;padding:9px 12px;border-top:1px solid var(--rule);vertical-align:top}
+.doc th{background:var(--alt);font-weight:600;border-top:0}
+.doc td:first-child{color:var(--mute)}
+.doc code{font-family:var(--mono);font-size:13px}
+.tools{position:fixed;right:12px;bottom:12px;z-index:9;display:flex;gap:6px}
+</style>
+</head>
+<body>
+<div class="tools"><button class="btn" id="theme" type="button">hell/dunkel</button></div>
+
+<header>
+  <button class="menu" type="button" aria-label="Seitenleiste"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <h1>Energy Cockpit</h1>
+  <nav><div class="seg" role="tablist" aria-label="Bereiche">
+    <button type="button" role="tab" data-tab="jetzt" aria-selected="true">Jetzt</button>
+    <button type="button" role="tab" data-tab="planen" aria-selected="false">Planen</button>
+    <button type="button" role="tab" data-tab="bilanz" aria-selected="false">Bilanz</button>
+  </div></nav>
+  <div class="live" role="status"><i></i><span>Stand 11:57</span></div>
+  <button class="ib" type="button" data-tab="einstellungen" aria-pressed="false" aria-label="Einstellungen, 1 Hinweis zur Messung" title="Einstellungen"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="dot"></span></button>
+</header>
+
+<main>
+  <!-- ======== JETZT ======== -->
+  <section id="jetzt" role="tabpanel">
+    <div class="hero">
+      <h2>1,95 kW aus dem Netz, die Sonne deckt 27 %</h2>
+      <ul class="kpis">
+        <li><div class="kpi"><small>Kostet gerade</small><b class="n">55 ct/h</b></div></li>
+        <li><a class="kpi" href="#bilanz" data-go="bilanz"><small>Eigener Strom heute</small><b class="n">8 %</b></a></li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="chead">
+        <h3>Energiefluss</h3>
+        <div class="dd">
+          <button class="btn" type="button" id="ddb" aria-haspopup="menu" aria-expanded="false" aria-label="Darstellung: Kacheln">Kacheln ▾</button>
+          <div class="ddm" id="ddm" role="menu" hidden>
+            <button role="menuitemradio" aria-checked="true">Kacheln</button>
+            <button role="menuitemradio" aria-checked="false">Flussbänder</button>
+            <button role="menuitemradio" aria-checked="false">Stromband</button>
+            <button role="menuitemradio" aria-checked="false">Wer versorgt wen</button>
+            <hr>
+            <button role="menuitemcheckbox" aria-checked="true">Bewegung</button>
+            <button role="menuitem">Farben erklärt</button>
+          </div>
+        </div>
+        <button class="ib" type="button" aria-label="Vollbild"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      </div>
+      <div class="ph" style="height:360px">Stern: Quellen · Haus · Ziele (wie umgesetzt)<br>Klick auf eine Kachel öffnet das Detailfenster</div>
+      <div class="ph" style="height:64px;margin-top:12px">Zeitleiste gestern · heute · morgen, zum Zurück- und Vorausschauen</div>
+    </div>
+    <div class="note"><span>Hinweis</span><b>Das Auto könnte ab 13 Uhr mit Sonnenstrom laden.</b><a href="#planen" data-go="planen">Alle Empfehlungen (7)</a></div>
+  </section>
+
+  <!-- ======== PLANEN ======== -->
+  <section id="planen" role="tabpanel" hidden>
+    <div class="card">
+      <div class="chead"><h3>Heute und morgen</h3><span class="tag">Sonnenprognose · Strompreis</span></div>
+      <div class="ph" style="height:150px">Sonne und Preis je Stunde, günstigstes Fenster hervorgehoben</div>
+      <div class="stats"><div><small>Sonne heute</small><b class="n">3,2 kWh</b></div><div><small>Sonne morgen</small><b class="n">9,8 kWh</b></div><div><small>Günstigste Zeit</small><b class="n">03–05 Uhr</b></div></div>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <div class="chead"><h3>Auto laden</h3><span class="tag">nicht eingesteckt</span></div>
+        <div class="ph" style="height:56px">Akkustand 49 % → Ziel 80 %</div>
+        <div class="row" style="margin-top:12px"><div class="seg" role="group" aria-label="Lademodus"><button aria-pressed="false">Aus</button><button aria-pressed="true">Nur Sonne</button><button aria-pressed="false">Min + Sonne</button><button aria-pressed="false">Schnell</button></div></div>
+        <div class="row" style="margin-top:12px"><span>Bereit bis</span><span class="btn n">07:30</span><button class="btn pri" type="button">Ladeplan erstellen</button></div>
+      </div>
+      <div class="card">
+        <div class="chead"><h3>Akku</h3><span class="tag">14 %</span></div>
+        <div class="ph" style="height:120px">Prognose bis morgen, Reserve 7 %</div>
+        <div class="stats"><div><small>Voll um</small><b class="n">13 Uhr</b></div><div><small>Reicht bis</small><b class="n">21 Uhr</b></div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="chead"><h3>Empfehlungen</h3></div>
+      <div class="tips">
+        <div class="tip"><b>Das Auto mit Sonne laden</b>Ab 13 Uhr reicht der Überschuss für 3,4 kW.</div>
+        <div class="tip"><b>Der Akku ist gegen 13 Uhr leer</b>Danach kommt der Strom aus dem Netz.</div>
+        <div class="tip"><b>Morgen wird sonnig</b>Spülmaschine und Wäsche auf den Mittag legen.</div>
+        <div class="tip"><b>Warmwasser läuft seit 7 Stunden</b>An anderen Tagen lief es kaum länger als eine Stunde.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======== BILANZ ======== -->
+  <section id="bilanz" role="tabpanel" hidden>
+    <div class="row" style="margin:0 0 16px">
+      <div class="seg" role="group" aria-label="Zeitraum"><button aria-pressed="true">Tag</button><button aria-pressed="false">Monat</button><button aria-pressed="false">Jahr</button></div>
+      <button class="btn" type="button" aria-label="Davor">‹</button><b>Heute, 9. Dezember</b><button class="btn" type="button" aria-label="Danach">›</button>
+      <span style="flex:1"></span><button class="btn" type="button">Als CSV laden</button>
+    </div>
+    <div class="card">
+      <div class="chead"><h3>Woher kam der Strom</h3></div>
+      <div class="ph" style="height:200px">Stunden des Tags (bei Monat: Tage, bei Jahr: Monate), gestapelt nach Herkunft</div>
+      <div class="stats"><div><small>Eigener Strom</small><b class="n">8 %</b></div><div><small>Sonne</small><b class="n">1,1 kWh</b></div><div><small>Haus</small><b class="n">15,5 kWh</b></div><div><small>Netzbezug</small><b class="n">14,4 kWh</b></div><div><small>Einspeisung</small><b class="n">0,0 kWh</b></div></div>
+    </div>
+    <div class="grid">
+      <div class="card"><div class="chead"><h3>Was die Sonne gespart hat</h3></div><div class="ph" style="height:110px">Ersparnis im Zeitraum, mit Vorjahr</div></div>
+      <div class="card"><div class="chead"><h3>Wer hat verbraucht</h3></div><div class="ph" style="height:110px">Verbraucher nach Menge, Anteil eigener Strom</div></div>
+    </div>
+  </section>
+
+  <!-- ======== EINSTELLUNGEN ======== -->
+  <section id="einstellungen" role="tabpanel" hidden>
+    <div class="set">
+      <div class="toc">
+        <a class="on" href="#s-pruef">Messung prüfen <span class="tag w">1</span></a>
+        <a href="#s-netz">Netz</a><a href="#s-sonne">Sonne & Akku</a><a href="#s-auto">Auto & Wallbox</a><a href="#s-verb">Verbraucher</a><a href="#s-tarif">Tarif</a>
+      </div>
+      <div>
+        <div class="card" id="s-pruef">
+          <div class="chead"><h3>Messung prüfen</h3><span class="tag w">1 Hinweis</span></div>
+          <div class="check"><i></i><b>Die Bilanz stimmt mit dem Hauszähler überein</b><span class="tag">In Ordnung</span><small>Berechnet 2,7 kW, gemessen 2,7 kW</small></div>
+          <div class="check"><i class="w"></i><b>41 % des Verbrauchs gerade nicht erfasst</b><button class="btn" type="button">Verbraucher ergänzen</button><small>1,12 kW von 2,7 kW laufen ohne eigenen Zähler</small></div>
+        </div>
+        <div class="card" id="s-netz"><div class="chead"><h3>Netz</h3></div><div class="ph" style="height:70px">Felder wie bisher</div></div>
+        <div class="card" id="s-sonne"><div class="chead"><h3>Sonne & Akku</h3></div><div class="ph" style="height:70px">Felder wie bisher</div></div>
+        <div class="card" id="s-auto"><div class="chead"><h3>Auto & Wallbox</h3></div><div class="ph" style="height:70px">Felder wie bisher</div></div>
+        <div class="card" id="s-verb"><div class="chead"><h3>Verbraucher</h3></div><div class="ph" style="height:70px">Felder wie bisher</div></div>
+        <div class="card" id="s-tarif"><div class="chead"><h3>Tarif</h3></div><div class="ph" style="height:70px">Felder wie bisher</div></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="doc">
+  <h2>Was wohin wandert</h2>
+  <p>Jeder Reiter beantwortet eine Frage: Was passiert gerade, was steht an, wie ist es gelaufen. Einrichten und Prüfen liegt hinter dem Zahnrad.</p>
+  <table>
+    <tr><th>Bisher</th><th>Neu</th><th>Warum</th></tr>
+    <tr><td>Übersicht</td><td>Jetzt</td><td>Sagt, was der Reiter zeigt: den Moment, mit Zeitleiste zum Zurückschauen.</td></tr>
+    <tr><td>Streifen „Heute“ unter dem Fluss</td><td>Kennzahl „Eigener Strom heute“ oben, führt zur Bilanz</td><td>Doppelte die Tagesbilanz; eine Zahl reicht.</td></tr>
+    <tr><td>4 Ansichts-Knöpfe, Bewegung, Legende im Kartenkopf</td><td>Ein Menü „Darstellung“ plus Vollbild</td><td>Sieben Bedienelemente auf zwei; die Kacheln sind der Standard, die anderen Ansichten bleiben erreichbar.</td></tr>
+    <tr><td>Empfehlungen als Leiste (Übersicht) und Karte (Bilanz)</td><td>Ein Hinweis auf Jetzt, alle unter Planen</td><td>Empfehlungen sind Vorschläge fürs Handeln, keine Rückschau.</td></tr>
+    <tr><td>Auto & Akku</td><td>Planen: Heute und morgen, Auto laden, Akku, Empfehlungen</td><td>Reiter heißt nach der Aufgabe statt nach Geräten; funktioniert auch ohne Auto oder Akku.</td></tr>
+    <tr><td>Auto-Karte und Ladeplan getrennt</td><td>Eine Karte „Auto laden“</td><td>Modus, Ziel und Plan sind eine Entscheidung.</td></tr>
+    <tr><td>Hinweiskarte „Kein Auto eingerichtet“</td><td>Entfällt</td><td>Fehlt das Auto, fehlt die Karte; einrichten unter Einstellungen.</td></tr>
+    <tr><td>Bilanz: Tagesbilanz (Gestern/Heute/Morgen) und Monatskarte (Dez/Nov/Jahr) mit eigenen Umschaltern</td><td>Ein Zeitraum oben: Tag · Monat · Jahr mit ‹ ›</td><td>Eine Zeitsteuerung statt zwei; „Morgen“ gehört zu Planen.</td></tr>
+    <tr><td>Datenprüfung oben in der Bilanz</td><td>Einstellungen → Messung prüfen, Punkt am Zahnrad bei Hinweis</td><td>Wird selten gebraucht und führt fast immer zu einer Einstellung.</td></tr>
+    <tr><td>Routen <code>/</code>, <code>/auto</code>, <code>/bilanz</code>, <code>/einstellungen</code></td><td><code>/</code>, <code>/planen</code>, <code>/bilanz</code>, <code>/einstellungen</code>; <code>/auto</code> leitet weiter</td><td>Alte Lesezeichen bleiben gültig.</td></tr>
+  </table>
+  <h2>Offen</h2>
+  <p>Nicht-Admins sehen das Zahnrad nicht und damit auch die Prüfung nicht. Der Hinweis „nicht erfasst“ steht aber weiter als Kachel im Fluss, mit Erklärung im Detailfenster.</p>
+</div>
+
+<script>
+const tabs = ["jetzt", "planen", "bilanz", "einstellungen"];
+function go(k) {
+  tabs.forEach((t) => document.getElementById(t).hidden = t !== k);
+  document.querySelectorAll("nav [data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === k));
+  document.querySelector(".ib[data-tab]").setAttribute("aria-pressed", k === "einstellungen");
+  scrollTo(0, 0);
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-tab],[data-go]");
+  if (b) { e.preventDefault(); go(b.dataset.tab || b.dataset.go); }
+  const m = document.getElementById("ddm"), dd = document.getElementById("ddb");
+  if (e.target.closest("#ddb")) { m.hidden = !m.hidden; dd.setAttribute("aria-expanded", !m.hidden); }
+  else if (!e.target.closest("#ddm")) { m.hidden = true; dd.setAttribute("aria-expanded", false); }
+  const r = e.target.closest("[role=menuitemradio]");
+  if (r) { m.querySelectorAll("[role=menuitemradio]").forEach((x) => x.setAttribute("aria-checked", x === r)); dd.textContent = `${r.textContent} ▾`; dd.setAttribute("aria-label", `Darstellung: ${r.textContent}`); m.hidden = true; }
+  const c = e.target.closest("[role=menuitemcheckbox]");
+  if (c) c.setAttribute("aria-checked", c.getAttribute("aria-checked") !== "true");
+  const s = e.target.closest(".seg[role=group] button");
+  if (s) s.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === s));
+});
+document.querySelector("[role=tablist]").addEventListener("keydown", (e) => {
+  if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+  const list = ["jetzt", "planen", "bilanz"], i = list.indexOf(document.querySelector("nav [aria-selected=true]").dataset.tab);
+  const n = list[(i + (e.key === "ArrowRight" ? 1 : 2)) % 3];
+  go(n); document.querySelector(`nav [data-tab=${n}]`).focus();
+});
+document.getElementById("theme").onclick = () => {
+  const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  r.dataset.theme = dark ? "light" : "dark";
+};
+</script>
+</body>
+</html>

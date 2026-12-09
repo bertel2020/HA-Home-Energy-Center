@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Energiefluss · Premium-Entwurf</title>
+<style>
+/* ---------- Tokens ---------------------------------------------------------------- */
+:root{
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",Inter,Roboto,"Helvetica Neue",sans-serif;
+  --display:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI Variable Display","Segoe UI",Inter,Roboto,"Helvetica Neue",sans-serif;
+  --r-tile:18px;--r-chip:999px;
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+:root,:root[data-theme=light]{
+  color-scheme:light;
+  --page:#eef0ec;--page-2:#e6e9e3;
+  --card:#f8f9f6;
+  --tile:#ffffff;--tile-2:#fbfcfa;--tile-hi:rgba(255,255,255,1);
+  --edge:rgba(20,32,26,.08);--edge-strong:rgba(20,32,26,.16);
+  --ink:#121a16;--mute:#56625b;--faint:#6b766f;
+  --accent:#0c6b5d;
+  --pv:#f08a00;--grid:#3b82c4;--ret:#7a4bd6;--bat:#129b8c;--bat-in:#d9467a;--ev:#2f9a43;--idle:#a9b2ab;
+  --glyph-mix:62%;            /* how much of the tone an icon glyph keeps (rest = ink) for contrast */
+  --shadow:0 1px 1px rgba(18,26,22,.04),0 2px 4px -1px rgba(18,26,22,.05),0 12px 28px -14px rgba(18,26,22,.18);
+  --shadow-hover:0 1px 1px rgba(18,26,22,.05),0 4px 8px -2px rgba(18,26,22,.07),0 18px 38px -16px rgba(18,26,22,.26);
+  --pri-glyph:#fff;--pri-top:12%;--pri-bot:#000;--pri-mix:80%;--glow-a:.22;--line-a:.85;--halo-a:.16;--dot-core:#fff;
+}
+:root[data-theme=dark]{
+  color-scheme:dark;
+  --page:#080b0a;--page-2:#0d1210;
+  --card:#0e1311;
+  --tile:#141a18;--tile-2:#111614;--tile-hi:rgba(255,255,255,.06);
+  --edge:rgba(255,255,255,.07);--edge-strong:rgba(255,255,255,.14);
+  --ink:#eef2ee;--mute:#a3aea7;--faint:#8b968f;
+  --accent:#5fd3bd;
+  --pv:#ffa83d;--grid:#5ea9e6;--ret:#ab8cf2;--bat:#4fd0bf;--bat-in:#f2779f;--ev:#62c46f;--idle:#46514a;
+  --glyph-mix:100%;
+  --shadow:0 1px 0 rgba(255,255,255,.04) inset,0 1px 2px rgba(0,0,0,.5),0 14px 32px -16px rgba(0,0,0,.8);
+  --shadow-hover:0 1px 0 rgba(255,255,255,.06) inset,0 2px 4px rgba(0,0,0,.5),0 20px 40px -16px rgba(0,0,0,.9);
+  --pri-glyph:#0b100e;--pri-top:28%;--pri-bot:#000;--pri-mix:92%;--glow-a:.42;--line-a:.92;--halo-a:.28;--dot-core:#fff;
+}
+
+/* ---------- Page chrome (Mockup-Bedienung, nicht Teil des Panels) ---------------- */
+*{box-sizing:border-box}
+html,body{margin:0}
+body{min-height:100vh;background:radial-gradient(1200px 600px at 50% -10%,var(--page-2),transparent 70%),var(--page);color:var(--ink);font:15px/1.45 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:clip}
+main{max-width:1180px;margin:0 auto;padding:24px max(12px,3vw) 64px}
+.chrome{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 20px}
+.chrome .ttl{font:600 13px var(--sans);color:var(--mute);margin-right:auto}
+.seg{display:inline-flex;padding:3px;border-radius:14px;background:color-mix(in srgb,var(--ink) 6%,transparent);border:1px solid var(--edge)}
+.seg button{min-height:40px;min-width:44px;padding:0 14px;border:0;border-radius:11px;background:none;color:var(--mute);font:500 14px var(--sans);cursor:pointer;transition:background .2s,color .2s}
+.seg button[aria-pressed=true]{background:var(--tile);color:var(--ink);box-shadow:var(--shadow)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.stage{margin:0 auto;transition:max-width .35s var(--ease)}
+.stage.mobile{max-width:375px}
+
+/* ---------- Card --------------------------------------------------------------- */
+.ec{--dom:var(--pv);position:relative;isolation:isolate;container-type:inline-size;border-radius:28px;padding:22px clamp(14px,3cqi,32px) 26px;background:var(--card);border:1px solid var(--edge);box-shadow:var(--shadow);overflow:hidden}
+/* sehr leichtes Umgebungslicht in der Farbe der stärksten Quelle */
+.ec::before{content:"";position:absolute;inset:-30% 20% auto;height:70%;z-index:-1;background:radial-gradient(closest-side,color-mix(in srgb,var(--dom) 16%,transparent),transparent);opacity:var(--glow-a);transition:background 1s}
+.ec-head{display:flex;align-items:flex-start;gap:12px;margin:0 0 22px}
+.ec-head h2{margin:0;font:600 20px/1.2 var(--display);letter-spacing:-.02em}
+.ec-head p{margin:3px 0 0;color:var(--mute);font-size:14px}
+.live{margin-left:auto;display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:var(--r-chip);border:1px solid var(--edge);background:color-mix(in srgb,var(--tile) 70%,transparent);font:500 12px var(--sans);color:var(--mute);white-space:nowrap}
+.live i{width:7px;height:7px;border-radius:50%;background:var(--ev);box-shadow:0 0 0 0 color-mix(in srgb,var(--ev) 60%,transparent);animation:pulse 2.4s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ev) 55%,transparent)}70%,100%{box-shadow:0 0 0 7px transparent}}
+
+/* ---------- Map layout (Desktop) ------------------------------------------------- */
+.map{position:relative;display:grid;grid-template-columns:minmax(0,260px) 210px minmax(0,340px);justify-content:space-between;column-gap:56px;align-items:start}
+.map>svg.ln{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:0}
+.col{position:relative;z-index:1;display:grid;gap:10px;min-width:0}
+.col h3{margin:0 0 2px 4px;font:600 11px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+.src{grid-column:1}.mid{grid-column:2;align-self:center}.dst{grid-column:3}
+.conn{display:none}
+
+/* ---------- Tiles ------------------------------------------------------------------ */
+.tile{--c:var(--idle);position:relative;display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:4px 12px;width:100%;min-height:60px;padding:11px 14px 11px 11px;border-radius:var(--r-tile);border:1px solid var(--edge);
+  background:linear-gradient(180deg,var(--tile),var(--tile-2));box-shadow:var(--shadow);color:var(--ink);font:inherit;text-align:left;cursor:pointer;
+  transition:transform .25s var(--ease),box-shadow .25s var(--ease),border-color .25s,opacity .3s}
+.tile::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 1px 0 var(--tile-hi)}
+@media(hover:hover){.tile:hover{transform:translateY(-1px);box-shadow:var(--shadow-hover)}}
+.tile:active{transform:scale(.985)}
+.tile[aria-pressed=true]{border-color:color-mix(in srgb,var(--c) 70%,transparent)}
+.tile[data-dim]{opacity:.38}
+.ic{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;
+  background:linear-gradient(160deg,color-mix(in srgb,var(--c) 22%,var(--tile)),color-mix(in srgb,var(--c) 9%,var(--tile)));
+  color:color-mix(in srgb,var(--c) var(--glyph-mix),var(--ink));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 18%,transparent)}
+.ic svg{width:20px;height:20px}
+.body{min-width:0;display:grid;gap:1px}
+.lbl{font:500 13.5px/1.25 var(--sans);color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.val{display:flex;align-items:baseline;gap:4px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.val b{font:600 19px/1.15 var(--display);letter-spacing:-.025em;color:var(--ink)}
+.val u{text-decoration:none;font:500 12px var(--sans);color:var(--mute)}
+.meta{display:flex;align-items:center;gap:6px;min-width:0;font:400 12.5px/1.3 var(--sans);color:var(--faint);font-variant-numeric:tabular-nums;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.meta .o{width:7px;height:7px;flex:none;border-radius:50%;background:var(--o)}
+.meta .mb{display:inline-flex;flex:none;width:34px;height:5px;border-radius:3px;overflow:hidden;gap:1px}
+.meta .mb i{background:var(--o)}
+
+/* Quellen: Wert groß, Verlauf darunter */
+.src .tile{grid-template-columns:40px minmax(0,1fr);align-items:start;padding:13px 14px 12px 12px}
+.src .val b{font-size:26px}
+.src .tile .spark{grid-column:1/-1;margin-top:6px}
+/* Ziele: Name links, Wert rechts */
+.dst .tile>.val{grid-column:3;grid-row:1}
+.dst .tile .body{grid-column:2}
+.dst .tile.rest{border-style:dashed;border-color:var(--edge-strong);background:transparent;box-shadow:none}
+.dst .tile.rest::after{display:none}
+.dst .tile.rest .ic{background:transparent;box-shadow:inset 0 0 0 1px var(--edge-strong);color:var(--mute)}
+/* Hauptziel */
+.tile[data-primary]{grid-template-columns:52px minmax(0,1fr);padding:16px 18px 16px 14px;gap:4px 14px;min-height:96px;border-color:color-mix(in srgb,var(--c) 35%,var(--edge));
+  background:radial-gradient(120% 140% at 0% 0%,color-mix(in srgb,var(--c) 14%,var(--tile)),var(--tile) 60%);
+  box-shadow:var(--shadow),0 18px 40px -22px color-mix(in srgb,var(--c) 70%,transparent)}
+.tile[data-primary] .ic{width:52px;height:52px;border-radius:16px;color:var(--pri-glyph);
+  background:linear-gradient(150deg,color-mix(in srgb,var(--c),#fff var(--pri-top)),color-mix(in srgb,var(--c) var(--pri-mix),var(--pri-bot)));
+  box-shadow:0 8px 18px -8px color-mix(in srgb,var(--c) 90%,transparent),inset 0 1px 0 rgba(255,255,255,.35)}
+.tile[data-primary] .ic svg{width:25px;height:25px}
+.tile[data-primary] .val b{font-size:34px;letter-spacing:-.035em}
+.tile[data-primary] .val u{font-size:14px}
+.badge{justify-self:start;margin-top:4px;display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:var(--r-chip);background:color-mix(in srgb,var(--c) 14%,transparent);color:color-mix(in srgb,var(--c) var(--glyph-mix),var(--ink));font:600 11.5px var(--sans);font-variant-numeric:tabular-nums}
+.soc{display:flex;align-items:center;gap:8px;margin-top:6px;font:600 12px var(--sans);color:var(--mute);font-variant-numeric:tabular-nums}
+.soc span{flex:1;height:6px;border-radius:4px;background:color-mix(in srgb,var(--ink) 9%,transparent);overflow:hidden}
+.soc span i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 70%,transparent),var(--c));transition:width .6s var(--ease)}
+
+/* Sparkline */
+.spark{position:relative;height:30px}
+.spark svg{display:block;width:100%;height:100%;overflow:visible}
+.spark .now{position:absolute;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 22%,transparent)}
+.spark .t{position:absolute;bottom:-15px;font:500 10px var(--sans);color:var(--faint)}
+
+/* Inaktiv */
+.inactive summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 6px;border-radius:12px;list-style:none;color:var(--mute);font:500 13px var(--sans);cursor:pointer}
+.inactive summary::-webkit-details-marker{display:none}
+.inactive summary::before{content:"";width:6px;height:6px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(-45deg);transition:transform .2s}
+.inactive[open] summary::before{transform:rotate(45deg)}
+.inactive summary:hover{color:var(--ink)}
+.inactive .list{display:grid;gap:8px}
+.inactive .tile{opacity:.7;box-shadow:none;background:transparent}
+
+/* ---------- Hub --------------------------------------------------------------------- */
+.mid{display:grid;justify-items:center;gap:14px}
+.hub{--mix:var(--idle) 0 100%;position:relative;display:grid;place-items:center;width:100%;aspect-ratio:1;padding:0;border:0;border-radius:50%;background:none;color:var(--ink);font:inherit;cursor:pointer}
+.hub .halo,.hub .ring{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from -90deg,var(--mix))}
+.hub .halo{inset:8%;filter:blur(26px);opacity:var(--glow-a);transition:opacity .4s}
+.hub .ring{-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 6px));mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 6px))}
+.hub .track{position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 7px color-mix(in srgb,var(--ink) 6%,transparent)}
+.hub .core{position:absolute;inset:13px;display:grid;place-content:center;justify-items:center;gap:2px;border-radius:50%;
+  background:radial-gradient(circle at 50% 22%,var(--tile),var(--tile-2) 70%);
+  box-shadow:var(--shadow),inset 0 1px 0 var(--tile-hi),inset 0 -14px 30px -18px color-mix(in srgb,var(--dom) 40%,transparent)}
+.hub .core b{display:flex;align-items:baseline;gap:5px;font:600 40px/1 var(--display);letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.hub .core b u{text-decoration:none;font:500 15px var(--sans);letter-spacing:0;color:var(--mute)}
+.hub .core small{font:400 13px var(--sans);color:var(--mute);margin-top:4px}
+.hub .own{margin-top:10px;display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 11px;border-radius:var(--r-chip);background:color-mix(in srgb,var(--ink) 6%,transparent);font:600 12.5px var(--sans);font-variant-numeric:tabular-nums;white-space:nowrap}
+.hub .own i{width:7px;height:7px;border-radius:50%;background:var(--pv)}
+.hub[aria-pressed=true] .halo{opacity:calc(var(--glow-a) * 1.6)}
+.legend{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;margin:0;padding:0;list-style:none;font:500 12px var(--sans);color:var(--mute);font-variant-numeric:tabular-nums}
+.legend li{display:flex;align-items:center;gap:6px}
+.legend i{width:8px;height:8px;border-radius:3px;background:var(--o)}
+.hub .mixbar,.hub .rp{display:none}
+
+/* ---------- Leitungen ------------------------------------------------------------- */
+.ln .w{transition:opacity .3s}
+.ln .w.dim{opacity:.12}
+.ln .halo{fill:none;stroke-linecap:round;opacity:var(--halo-a)}
+.ln .core{fill:none;stroke-linecap:round;opacity:var(--line-a)}
+.ln .dt,.ln .dh{fill:none;stroke-linecap:round;animation:run var(--d,1.6s) linear infinite}
+.ln .dh{opacity:.35}
+.ln .dt{stroke:var(--dot-core)}
+.ln .w.dim .dt,.ln .w.dim .dh{opacity:0}
+.ln .port{stroke:var(--card);stroke-width:2}
+@keyframes run{to{stroke-dashoffset:-32}}
+.paused .ln .dt,.paused .ln .dh{animation-play-state:paused}
+
+/* ---------- Mobil (Container < 640 px) ------------------------------------------- */
+@container (max-width:640px){
+  .ec-head{margin-bottom:16px}
+  .ec-head h2{font-size:18px}
+  .map{grid-template-columns:minmax(0,1fr);row-gap:0}
+  .map>svg.ln{display:none}
+  .src,.mid,.dst{grid-column:1}
+  .col{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .col h3,.inactive{grid-column:1/-1}
+  .col>.tile:only-of-type,.dst>.tile[data-primary]{grid-column:1/-1}
+  .dst>.tile:not([data-primary]):last-of-type:nth-of-type(even){grid-column:1/-1}
+  .src .tile{grid-template-columns:32px minmax(0,1fr);padding:10px 10px 10px 9px;gap:2px 9px}
+  .src .val b{font-size:21px}
+  .ic{width:32px;height:32px;border-radius:10px}.ic svg{width:17px;height:17px}
+  .tile{min-height:56px;border-radius:16px}
+  .dst .tile:not([data-primary]){grid-template-columns:32px minmax(0,1fr);align-items:start;padding:10px 10px 10px 9px;gap:2px 9px}
+  .dst .tile:not([data-primary])>.val{grid-column:2;grid-row:2}
+  .dst .tile:not([data-primary]) .body{display:contents}
+  .dst .tile:not([data-primary]) .lbl{grid-column:2;grid-row:1}
+  .dst .tile:not([data-primary]) .ic{grid-row:1/span 3}
+  .dst .tile:not([data-primary]) .meta{grid-column:2;grid-row:3}
+  .tile[data-primary]{grid-template-columns:44px minmax(0,1fr);min-height:80px;padding:13px 14px 13px 12px}
+  .tile[data-primary] .ic{width:44px;height:44px;border-radius:14px}
+  .tile[data-primary] .val b{font-size:28px}
+  .lbl{font-size:13px}
+  .val b{font-size:17px}
+  /* Fluss als senkrechte Strömung zwischen den Gruppen */
+  .conn{display:block;justify-self:center;width:4px;height:26px;margin:4px 0;border-radius:2px;
+    background:repeating-linear-gradient(180deg,var(--cc,var(--pv)) 0 4px,transparent 4px 10px);background-size:4px 10px;opacity:.7;animation:drip 0.9s linear infinite}
+  .mid{gap:8px;width:100%}
+  .hub{aspect-ratio:auto;display:grid;grid-template-columns:84px minmax(0,1fr);place-items:center start;gap:14px;padding:12px 14px 12px 12px;border-radius:22px;border:1px solid var(--edge);background:linear-gradient(180deg,var(--tile),var(--tile-2));box-shadow:var(--shadow)}
+  .hub .halo,.hub .ring,.hub .track{inset:12px auto 12px 12px;width:84px;height:84px;top:50%;margin-top:-42px}
+  .hub .halo{filter:blur(16px)}
+  .hub .ring{-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px))}
+  .hub .track{box-shadow:inset 0 0 0 6px color-mix(in srgb,var(--ink) 6%,transparent)}
+  .hub .core{position:relative;inset:auto;grid-column:2;place-content:start;justify-items:start;background:none;box-shadow:none;border-radius:0}
+  .hub .core b{font-size:30px}
+  .hub .core small{margin-top:2px}
+  .hub .own{margin-top:6px}
+  .hub .halo{opacity:calc(var(--glow-a) * .6)}
+  .hub .own{display:none}
+  .hub .rp{display:grid;position:absolute;left:12px;top:50%;width:84px;height:84px;margin-top:-42px;place-content:center;justify-items:center;font:600 17px/1 var(--display);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .hub .rp small{font:500 10.5px/1.3 var(--sans);letter-spacing:0;color:var(--mute)}
+  .rest .meta,.src .meta{white-space:normal}
+  .src>.tile:last-of-type:nth-of-type(odd){grid-column:1/-1}
+  .hub::before{content:"";grid-column:1;grid-row:1;width:84px;height:84px}
+  .legend{justify-content:flex-start;padding:0 4px}
+  .inactive .list{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@keyframes drip{to{background-position:0 10px}}
+
+/* ---------- Ruhe ------------------------------------------------------------------- */
+@media(prefers-reduced-motion:reduce){
+  .ln .dt,.ln .dh{animation:none;opacity:0}
+  .conn,.live i{animation:none}
+  .tile,.stage,.soc span i{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="chrome" role="toolbar" aria-label="Mockup-Steuerung">
+    <span class="ttl">Entwurf · Energiefluss Premium</span>
+    <span class="seg" id="scen" role="group" aria-label="Szenario"></span>
+    <span class="seg" id="view" role="group" aria-label="Breite">
+      <button type="button" data-v="desktop" aria-pressed="true">Desktop</button>
+      <button type="button" data-v="mobile" aria-pressed="false">Mobil</button>
+    </span>
+    <span class="seg" id="theme" role="group" aria-label="Darstellung">
+      <button type="button" data-v="light" aria-pressed="false">Hell</button>
+      <button type="button" data-v="dark" aria-pressed="false">Dunkel</button>
+    </span>
+  </div>
+
+  <div class="stage" id="stage">
+    <section class="ec" id="ec" aria-labelledby="ec-title">
+      <header class="ec-head">
+        <div>
+          <h2 id="ec-title">Energiefluss</h2>
+          <p id="ec-sub" aria-live="polite"></p>
+        </div>
+        <span class="live"><i></i>Live</span>
+      </header>
+      <div class="map" id="map" role="group" aria-label="Energiefluss"></div>
+    </section>
+  </div>
+</main>
+
+<script>
+/* ---------- Icons (dieselben Glyphen wie tile-map.js) ------------------------------ */
+const ICONS = {
+  sun:'<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>',
+  grid:'<path d="M12 2 7 22M12 2l5 20M8.5 15h7M9.6 10h4.8M5 6h14M7 6l5 4 5-4"/>',
+  bat:'<rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 10.5v3M6.5 10v4M9.5 10v4"/>',
+  car:'<path d="M3 16v-3l2-5h14l2 5v3z"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/>',
+  dots:'<circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/>',
+  heatpump:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="12" r="1"/><path d="M12 11c0-2.5 1-4 3-4M13 12c2.5 0 4 1 4 3M12 13c0 2.5-1 4-3 4M11 12c-2.5 0-4-1-4-3"/>',
+  washer:'<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="13" r="4.5"/><path d="M8 6.5h.01M11 6.5h3"/>',
+  server:'<rect x="4" y="3.5" width="16" height="7" rx="1.5"/><rect x="4" y="13.5" width="16" height="7" rx="1.5"/><path d="M8 7h.01M8 17h.01M12 7h4M12 17h4"/>',
+  cook:'<path d="M4 10h16v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM2 10h2M20 10h2M9.5 6.5c0-1.5 1-1.5 1-3M13.5 6.5c0-1.5 1-1.5 1-3"/>',
+};
+const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
+const ORIGIN = { pv:"Sonne", grid:"Netz", bat:"Akku" };
+
+/* ---------- Szenarien ------------------------------------------------------------- */
+// Tagesverlauf einer PV-Anlage (24 h, W), Spitze peak bei Stunde 13, gemessen bis "now".
+const bell = (peak, now, clip = 1) => Array.from({ length: 24 }, (_, h) => {
+  const v = Math.max(0, Math.cos((h - 13) / 7.5 * Math.PI / 2)) ** 2 * peak;
+  return Math.round(Math.min(v, peak * clip));
+});
+const SCEN = {
+  sun: {
+    label:"Sonne", sub:"Das Haus versorgt sich selbst, der Überschuss geht ins Netz.",
+    sources:[
+      { k:"pvd", label:"PV Dach", icon:"sun", c:"pv", w:3530, meta:"Spitze 3,53\u202fkW", spark:{ v:bell(3530, 13), now:13 } },
+      { k:"pvb", label:"PV Balkon", icon:"sun", c:"pv", w:640, meta:"Spitze 640\u202fW", spark:{ v:bell(640, 13), now:13 } },
+      { k:"bat", label:"Akku", icon:"bat", c:"bat", w:0, soc:100, meta:"voll" },
+    ],
+    targets:[
+      { k:"ret", label:"Einspeisung", icon:"grid", c:"ret", w:3490, meta:"8 ct/kWh Vergütung" },
+      { k:"wp", label:"Wärmepumpe", icon:"heatpump", w:329 },
+      { k:"wm", label:"Waschmaschine", icon:"washer", w:3 },
+      { k:"srv", label:"Server", icon:"server", w:86 },
+      { k:"rest", label:"Nicht erfasst", icon:"dots", w:260, rest:true, meta:"ohne eigenen Zähler" },
+      { k:"ev", label:"Wallbox", icon:"car", c:"ev", w:0 },
+    ],
+  },
+  eve: {
+    label:"Abend", sub:"Die Sonne ist weg. Der Akku hilft, den Rest liefert das Netz.",
+    sources:[
+      { k:"grid", label:"Netz", icon:"grid", c:"grid", w:1850, meta:"31 ct/kWh" },
+      { k:"bat", label:"Akku", icon:"bat", c:"bat", w:600, soc:42, meta:"entlädt · ca. 2 h" },
+      { k:"pvd", label:"PV Dach", icon:"sun", c:"pv", w:0 },
+      { k:"pvb", label:"PV Balkon", icon:"sun", c:"pv", w:0 },
+    ],
+    targets:[
+      { k:"wp", label:"Wärmepumpe", icon:"heatpump", w:1100 },
+      { k:"herd", label:"Herd", icon:"cook", w:1050 },
+      { k:"srv", label:"Server", icon:"server", w:90 },
+      { k:"rest", label:"Nicht erfasst", icon:"dots", w:210, rest:true, meta:"ohne eigenen Zähler" },
+      { k:"ret", label:"Einspeisung", icon:"grid", c:"ret", w:0 },
+      { k:"wm", label:"Waschmaschine", icon:"washer", w:0 },
+    ],
+  },
+  ev: {
+    label:"Auto lädt", sub:"Das Auto lädt schnell, gut die Hälfte kommt aus dem Netz.",
+    sources:[
+      { k:"pvd", label:"PV Dach", icon:"sun", c:"pv", w:4200, meta:"Spitze 4,61\u202fkW", spark:{ v:bell(4610, 12, 1), now:12 } },
+      { k:"pvb", label:"PV Balkon", icon:"sun", c:"pv", w:500, meta:"Spitze 640\u202fW", spark:{ v:bell(640, 12), now:12 } },
+      { k:"grid", label:"Netz", icon:"grid", c:"grid", w:6100, meta:"31 ct/kWh" },
+    ],
+    targets:[
+      { k:"ev", label:"Wallbox", icon:"car", c:"ev", w:9200, badge:"Auto lädt", meta:"68\u202f% → 80\u202f% · fertig 14:20" },
+      { k:"batin", label:"Akku lädt", icon:"bat", c:"bat-in", w:800, meta:"Ladestand 71\u202f%" },
+      { k:"wp", label:"Wärmepumpe", icon:"heatpump", w:600 },
+      { k:"srv", label:"Server", icon:"server", w:90 },
+      { k:"rest", label:"Nicht erfasst", icon:"dots", w:110, rest:true, meta:"ohne eigenen Zähler" },
+    ],
+  },
+};
+
+/* ---------- Format ------------------------------------------------------------------ */
+const fmt = (w) => w >= 1000 ? [(w / 1000).toLocaleString("de-DE", { minimumFractionDigits:2, maximumFractionDigits:2 }), "kW"] : [String(Math.round(w)), "W"];
+const fmtS = (w) => fmt(w).join(" ");
+const pct = (x) => `${Math.round(x * 100)} %`;
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[c]);
+const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+
+/* ---------- Modell aus Szenario --------------------------------------------------- */
+function model(sc) {
+  const live = sc.sources.filter((s) => s.w > 0);
+  const total = live.reduce((a, s) => a + s.w, 0);
+  const mix = {};
+  live.forEach((s) => { mix[s.c] = (mix[s.c] || 0) + s.w; });
+  const order = ["pv", "bat", "grid"].filter((c) => mix[c]);
+  const targets = sc.targets.map((t) => ({ ...t, lanes: t.w > 0 ? order.map((c) => ({ c, w: t.w * mix[c] / total })) : [] }));
+  const activeT = targets.filter((t) => t.w > 0), leader = activeT.reduce((b, t) => (t.w > (b?.w ?? 0) ? t : b), null);
+  return {
+    sources: live, idleSources: sc.sources.filter((s) => !(s.w > 0)),
+    targets: leader ? [leader, ...activeT.filter((t) => t !== leader)] : activeT, idleTargets: targets.filter((t) => !(t.w > 0)),
+    leader, total, mix, order, own: ((mix.pv || 0) + (mix.bat || 0)) / total,
+  };
+}
+
+/* ---------- Bausteine --------------------------------------------------------------- */
+function spark(sp, c) {
+  const v = sp.v, n = v.length, hi = Math.max(...v) || 1, H = 30;
+  const X = (i) => i / (n - 1) * 100, Y = (x) => H - 2 - x / hi * (H - 6);
+  const pts = (a, b) => v.slice(a, b + 1).map((x, j) => `${X(a + j).toFixed(2)},${Y(x).toFixed(2)}`);
+  const past = pts(0, sp.now), fut = pts(sp.now, n - 1), id = `g${Math.random().toString(36).slice(2, 8)}`;
+  const now = `left:${X(sp.now)}%;top:${(Y(v[sp.now]) / H * 100).toFixed(1)}%`;
+  return `<span class="spark" aria-hidden="true"><svg viewBox="0 0 100 ${H}" preserveAspectRatio="none">
+    <defs><linearGradient id="${id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--${c})" stop-opacity=".32"/><stop offset="1" style="stop-color:var(--${c})" stop-opacity="0"/></linearGradient></defs>
+    <path d="M0,${H}L${past.join("L")}L${X(sp.now)},${H}Z" fill="url(#${id})"/>
+    <polyline points="${past.join(" ")}" fill="none" style="stroke:var(--${c})" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+    <polyline points="${fut.join(" ")}" fill="none" style="stroke:var(--${c})" stroke-opacity=".4" stroke-width="1.4" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>
+  </svg><i class="now" style="${now}"></i></span>`;
+}
+
+function originMeta(t) {
+  if (!t.lanes.length) return "";
+  if (t.lanes.length === 1) return `<i class="o" style="--o:var(--${t.lanes[0].c})"></i>${ORIGIN[t.lanes[0].c]}`;
+  const sum = t.lanes.reduce((a, l) => a + l.w, 0);
+  const top = t.lanes.reduce((b, l) => (l.w > b.w ? l : b));
+  return `<span class="mb">${t.lanes.map((l) => `<i style="--o:var(--${l.c});flex:${l.w / sum}"></i>`).join("")}</span>${pct(top.w / sum)} ${ORIGIN[top.c]}`;
+}
+
+function tile(s, { target = false, primary = false } = {}) {
+  const c = s.c || (s.rest ? "idle" : (s.lanes?.[0]?.c ?? "idle"));
+  const tone = s.c ? s.c : target && s.lanes?.length ? s.lanes.reduce((b, l) => (l.w > b.w ? l : b)).c : "idle";
+  const [num, unit] = s.w > 0 ? fmt(s.w) : ["0", "W"];
+  let meta = "";
+  if (target && !s.c && !s.rest) meta = originMeta(s);
+  else if (target && s.rest) meta = `${esc(s.meta)}`;
+  else meta = esc(s.meta || "");
+  if (target && s.c && s.meta) meta = esc(s.meta);
+  const extras = (s.badge ? `<span class="badge">${esc(s.badge)}</span>` : "")
+    + (s.soc != null && !target ? `<span class="soc"><span><i style="width:${s.soc}%"></i></span>${s.soc} %</span>` : "");
+  const aria = [s.label, fmtS(s.w), s.badge, s.meta, target && s.lanes?.length ? "aus " + s.lanes.map((l) => `${ORIGIN[l.c]} ${fmtS(l.w)}`).join(", ") : ""].filter(Boolean).join(", ");
+  const val = `<span class="val"><b data-w="${s.w}">${num}</b><u>${unit}</u></span>`;
+  const body = primary || !target
+    ? `<span class="body"><span class="lbl">${esc(s.label)}</span>${val}${meta ? `<span class="meta">${meta}</span>` : ""}${extras}</span>`
+    : `<span class="body"><span class="lbl">${esc(s.label)}</span>${meta ? `<span class="meta">${meta}</span>` : ""}</span>${val}`;
+  return `<button class="tile${s.rest ? " rest" : ""}" type="button" data-k="${s.k}" aria-pressed="false" ${primary ? "data-primary" : ""}
+    style="--c:var(--${tone})" aria-label="${esc(aria)}"><span class="ic">${icon(s.icon)}</span>${body}${!target && s.spark && s.w > 0 ? spark(s.spark, s.c) : ""}</button>`;
+}
+
+function column(cls, title, live, idle, isTarget, leader) {
+  const idleHtml = idle.length ? `<details class="inactive"><summary>Ohne Leistung (${idle.length})</summary><div class="list">${idle.map((s) => tile(s, { target:isTarget })).join("")}</div></details>` : "";
+  return `<div class="col ${cls}"><h3>${title}</h3>${live.map((s) => tile(s, { target:isTarget, primary: s === leader })).join("")}${idleHtml}</div>`;
+}
+
+/* ---------- Render ----------------------------------------------------------------- */
+const map = document.getElementById("map"), ec = document.getElementById("ec");
+let cur = "sun", M = null, sel = null, prevTotal = 0;
+
+function render() {
+  const sc = SCEN[cur];
+  M = model(sc);
+  const dom = M.order.reduce((b, c) => (M.mix[c] > (M.mix[b] ?? 0) ? c : b), M.order[0]);
+  ec.style.setProperty("--dom", `var(--${dom})`);
+  document.getElementById("ec-sub").textContent = sc.sub;
+
+  // Herkunftsring: Segmente mit kleiner Fuge
+  let a = 0, ring = [], bar = [];
+  const gap = M.order.length > 1 ? 1.2 : 0;
+  M.order.forEach((c) => {
+    const p = M.mix[c] / M.total * 100;
+    ring.push(`var(--${c}) ${(a + gap / 2).toFixed(2)}% ${(a + p - gap / 2).toFixed(2)}%`, `transparent ${(a + p - gap / 2).toFixed(2)}% ${(a + p + gap / 2).toFixed(2)}%`);
+    bar.push(`var(--${c}) ${a.toFixed(2)}% ${(a + p).toFixed(2)}%`);
+    a += p;
+  });
+  if (!gap) ring = [`var(--${M.order[0]}) 0 100%`];
+  const [tn, tu] = fmt(M.total);
+  const legend = M.order.map((c) => `<li style="--o:var(--${c})"><i></i>${ORIGIN[c]} ${fmtS(M.mix[c])}</li>`).join("");
+  const hub = `<div class="mid">
+    <button class="hub" type="button" data-k="house" aria-pressed="false" style="--mix:${ring.join(",")};--mixh:${bar.join(",")}"
+      aria-label="${esc(`${fmtS(M.total)} werden verteilt, ${pct(M.own)} eigener Strom`)}">
+      <span class="halo"></span><span class="track"></span><span class="ring"></span>
+      <span class="core"><b><span class="hv" data-w="${M.total}">${tn}</span><u>${tu}</u></b><small>werden verteilt</small>
+        <span class="own"><i style="background:var(--${M.own >= .5 ? "pv" : "grid"})"></i>${pct(M.own)} eigener Strom</span></span>
+      <span class="rp" aria-hidden="true">${pct(M.own)}<small>eigen</small></span>
+    </button>
+    <ul class="legend" aria-hidden="true">${legend}</ul>
+  </div>`;
+  const ccSrc = `var(--${dom})`, ccDst = M.leader?.c ? `var(--${M.leader.c})` : ccSrc;
+  map.innerHTML = `<svg class="ln" aria-hidden="true"></svg>`
+    + column("src", "Quellen", M.sources, M.idleSources, false, null)
+    + `<span class="conn" style="--cc:${ccSrc}"></span>` + hub + `<span class="conn" style="--cc:${ccDst}"></span>`
+    + column("dst", "Ziele", M.targets, M.idleTargets, true, M.leader);
+  tween(prevTotal, M.total);
+  prevTotal = M.total;
+  requestAnimationFrame(lines);
+  applySel();
+}
+
+// Zahlen zählen beim Szenariowechsel kurz hoch (nur ohne reduzierte Bewegung).
+function tween(from, to) {
+  if (reduce.matches || !from) return;
+  const els = [...map.querySelectorAll("[data-w]")];
+  const t0 = performance.now(), D = 520;
+  const step = (t) => {
+    const k = Math.min(1, (t - t0) / D), e = 1 - (1 - k) ** 3;
+    els.forEach((el) => {
+      const w = +el.dataset.w, start = w * (from / to);
+      const v = start + (w - start) * e, [n, u] = fmt(v), [, uEnd] = fmt(w);
+      el.textContent = u === uEnd ? n : fmt(w)[0];
+    });
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+/* ---------- Leitungen ------------------------------------------------------------- */
+const SVGNS = "http://www.w3.org/2000/svg";
+const dur = (w) => (w >= 5000 ? .8 : w >= 2000 ? 1.05 : w >= 700 ? 1.4 : w >= 200 ? 1.9 : 2.6);
+const f = (n) => n.toFixed(1);
+
+function lines() {
+  const svg = map.querySelector("svg.ln");
+  if (!svg || getComputedStyle(svg).display === "none") return;
+  svg.innerHTML = "";
+  const box = map.getBoundingClientRect(), hb = map.querySelector(".hub .ring").getBoundingClientRect();
+  const cx = hb.left + hb.width / 2 - box.left, cy = hb.top + hb.height / 2 - box.top, r = hb.width / 2;
+  const sides = [
+    [M.sources.map((s) => ({ k:s.k, lanes:[{ c:s.c, w:s.w }], tags:[s.k] })), false],
+    [M.targets.map((t) => ({ k:t.k, lanes:t.lanes, tags:[t.k] })), true],
+  ];
+  for (const [items, isT] of sides) {
+    const side = items.reduce((a, s) => a + s.lanes.reduce((b, l) => b + l.w, 0), 0) || 1;
+    const thick = (w) => 1.4 + 8 * Math.sqrt(w / side);
+    const spread = Math.min(52, 13 * (items.length - 1)) * Math.PI / 180;
+    items.forEach((s, i) => {
+      const b = map.querySelector(`.${isT ? "dst" : "src"} [data-k="${s.k}"]`).getBoundingClientRect();
+      const ang = items.length > 1 ? -spread + 2 * spread * i / (items.length - 1) : 0;
+      const x = (isT ? b.left : b.right) - box.left, y = b.top + b.height / 2 - box.top;
+      const lanes = s.lanes.filter((l) => l.w > 0);
+      lanes.forEach((l, j) => {
+        const th = thick(l.w), off = (j - (lanes.length - 1) / 2) * Math.max(6, th + 2);
+        const dy = r * Math.sin(ang) + off, hy = cy + dy, ty = y + off;
+        const hx = cx + (isT ? 1 : -1) * (Math.sqrt(Math.max(0, r * r - dy * dy)) + 3);
+        const mid = (x + hx) / 2;
+        // Quellen laufen zum Verteiler, Ziele vom Verteiler weg: Pfade immer in Flussrichtung.
+        const d = isT ? `M${f(hx)},${f(hy)}C${f(mid)},${f(hy)} ${f(mid)},${f(ty)} ${f(x)},${f(ty)}`
+                      : `M${f(x)},${f(ty)}C${f(mid)},${f(ty)} ${f(mid)},${f(hy)} ${f(hx)},${f(hy)}`;
+        const g = document.createElementNS(SVGNS, "g");
+        g.setAttribute("class", "w");
+        g.dataset.tags = [...s.tags, l.c].join(" ");
+        const col = `var(--${l.c})`, dw = Math.max(3, Math.min(6, th * .7));
+        g.innerHTML = `<path class="halo" d="${d}" style="stroke:${col}" stroke-width="${f(th + 8)}"/>`
+          + `<path class="core" d="${d}" style="stroke:${col}" stroke-width="${f(th)}"/>`
+          + `<path class="dh" d="${d}" style="stroke:${col};--d:${dur(l.w)}s" stroke-width="${f(dw + 5)}" stroke-dasharray="0 32"/>`
+          + `<path class="dt" d="${d}" style="--d:${dur(l.w)}s" stroke-width="${f(Math.max(2, dw - 1.5))}" stroke-dasharray="0 32"/>`
+          + `<circle class="port" cx="${f(x)}" cy="${f(ty)}" r="${f(Math.max(3, th / 2 + 1.5))}" style="fill:${col}"/>`;
+        svg.appendChild(g);
+      });
+    });
+  }
+  applySel();
+}
+
+/* ---------- Auswahl ------------------------------------------------------------------ */
+function applySel() {
+  const related = new Set();
+  map.querySelectorAll(".ln .w").forEach((g) => {
+    const [k, c] = g.dataset.tags.split(" ");       // Station, Herkunftsfarbe
+    const isSrcLine = M.sources.some((s) => s.k === k);
+    const sSel = M.sources.find((s) => s.k === sel), tSel = M.targets.find((t) => t.k === sel);
+    const lit = !sel || sel === "house" || k === sel
+      || (sSel && !isSrcLine && c === sSel.c)
+      || (tSel && isSrcLine && tSel.lanes.some((l) => l.c === c));
+    g.classList.toggle("dim", !lit);
+    if (lit) related.add(k);
+  });
+  map.querySelectorAll(".tile,.hub").forEach((el) => {
+    const k = el.dataset.k, on = k === sel;
+    el.setAttribute("aria-pressed", on);
+    const src = M.sources.find((s) => s.k === k), tgt = M.targets.find((t) => t.k === k);
+    const rel = !sel || sel === "house" || on || related.has(k);
+    el.toggleAttribute("data-dim", !rel && !!(src || tgt));
+  });
+}
+map.addEventListener("click", (e) => {
+  const el = e.target.closest(".tile,.hub");
+  if (!el) return;
+  sel = sel === el.dataset.k ? null : el.dataset.k;
+  applySel();
+});
+map.addEventListener("toggle", () => requestAnimationFrame(lines), true);
+
+/* ---------- Mockup-Steuerung -------------------------------------------------------- */
+function seg(id, onPick, initial) {
+  const el = document.getElementById(id);
+  const set = (v) => el.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v));
+  el.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; set(b.dataset.v); onPick(b.dataset.v); });
+  set(initial);
+}
+document.getElementById("scen").innerHTML = Object.entries(SCEN).map(([k, v]) => `<button type="button" data-v="${k}">${v.label}</button>`).join("");
+seg("scen", (v) => { cur = v; sel = null; render(); }, cur);
+const prefersDark = matchMedia("(prefers-color-scheme: dark)").matches;
+const params = new URLSearchParams(location.search);
+const theme0 = params.get("theme") || (prefersDark ? "dark" : "light");
+document.documentElement.dataset.theme = theme0;
+seg("theme", (v) => { document.documentElement.dataset.theme = v; }, theme0);
+const stage = document.getElementById("stage");
+const view0 = params.get("view") || "desktop";
+stage.classList.toggle("mobile", view0 === "mobile");
+seg("view", (v) => stage.classList.toggle("mobile", v === "mobile"), view0);
+if (params.get("s") && SCEN[params.get("s")]) {
+  cur = params.get("s");
+  document.querySelectorAll("#scen button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === cur));
+}
+
+let lastW = 0;
+new ResizeObserver(() => { const w = map.clientWidth; if (w !== lastW) { lastW = w; requestAnimationFrame(lines); } }).observe(map);
+stage.addEventListener("transitionend", () => requestAnimationFrame(lines));
+document.addEventListener("visibilitychange", () => map.classList.toggle("paused", document.hidden));
+render();
+</script>
+</body>
+</html>

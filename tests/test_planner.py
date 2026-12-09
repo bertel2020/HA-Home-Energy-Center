@@ -149,6 +149,12 @@ def test_slots_come_from_the_timeline_up_to_the_deadline():
     assert slots[0].frac == 0.75 and slots[0].surplus_w == 700.0
     assert (slots[1].surplus_w, slots[1].price) == (2000, 0.2)
     assert (slots[2].surplus_w, slots[2].price) == (0.0, 0.3)  # no forecast: no sun, current price
+    # A date at :30 keeps the half hour before it, also when that is all that is left.
+    slots = slots_from_hours(hours, now, 700.0, 0.3, T0 + timedelta(hours=3, minutes=30))
+    assert [s.hour for s in slots] == [20, 21, 22, 23] and slots[-1].frac == 0.5
+    late = T0 + timedelta(hours=3, minutes=10)
+    slots = slots_from_hours(hours, late, 700.0, 0.3, T0 + timedelta(hours=3, minutes=40))
+    assert len(slots) == 1 and round(slots[0].frac, 3) == 0.5
 
 
 def test_next_deadline_is_the_next_clock_time():
@@ -177,3 +183,57 @@ def test_battery_efficiency_costs_energy_both_ways():
     assert round(flow) == 900 and soc == 0
     # Lossless is the default.
     assert simulate_battery(100, 1.0, 0, [(0, 5000)])[0][1] == 1000
+
+
+# ---- strategies, minimum charge level, appointments ----
+
+from custom_components.energy_cockpit.planner import next_appointment, soc_for_km  # noqa: E402
+
+
+def test_minimum_goes_in_right_away_even_when_later_is_cheaper():
+    prices = [0.40, 0.40, 0.10, 0.10]
+    r = _sched(_slots(prices), 15.0, min_kwh=5.0)
+    assert r["slots"][0]["grid_kwh"] == 5.0  # the minimum, now
+    assert r["slots"][2]["kwh"] == 10.0 and r["slots"][1]["kwh"] == 0.0
+    assert r["min_kwh"] == 5.0 and r["feasible"]
+
+
+def test_gentle_finishes_late_on_equal_prices():
+    r = _sched(_slots([0.284] * 6), 11.0, gentle=True)
+    assert [s["kwh"] for s in r["slots"]] == [0, 0, 0, 0, 0, 11.0]
+
+
+def test_sun_first_then_the_grid_as_late_as_possible():
+    r = _sched(_slots([0.10, 0.284, 0.284, 0.284], {1: 5000}), 8.0, strategy="sun")
+    assert r["slots"][1]["pv_kwh"] == 5.0
+    assert r["slots"][3]["grid_kwh"] == 3.0 and r["slots"][0]["kwh"] == 0  # not the cheap first hour
+    cheap = _sched(_slots([0.10, 0.284, 0.284, 0.284], {1: 5000}), 8.0)
+    assert cheap["slots"][1]["pv_kwh"] == 5.0 and cheap["slots"][0]["grid_kwh"] == 3.0
+
+
+def test_now_charges_from_the_first_hour():
+    r = _sched(_slots([0.40, 0.10, 0.10]), 11.0, strategy="now")
+    assert r["slots"][0]["kwh"] == 11.0 and r["strategy"] == "now"
+
+
+def test_km_become_a_charge_level():
+    assert round(soc_for_km(200, 94.9, 21.2), 1) == 44.7
+    assert soc_for_km(5000, 94.9, 21.2) == 100.0
+    assert soc_for_km(200, None, 21.2) is None
+
+
+def test_next_appointment_from_the_week_and_a_one_off():
+    week = [{"t": "07:00", "goal": 80, "unit": "%"}] * 5 + [None, None]  # Monday to Friday
+    wed_evening = datetime(2026, 12, 9, 20, 0, tzinfo=TZ)  # a Wednesday
+    a = next_appointment(wed_evening, week, None, TZ)
+    assert a["at"] == datetime(2026, 12, 10, 7, 0, tzinfo=TZ) and a["source"] == "week"
+    fri = datetime(2026, 12, 11, 20, 0, tzinfo=TZ)
+    assert next_appointment(fri, week, None, TZ)["at"] == datetime(2026, 12, 14, 7, 0, tzinfo=TZ)
+    # A one-off on Thursday replaces Thursday's weekly entry.
+    once = {"at": datetime(2026, 12, 10, 5, 30, tzinfo=TZ).isoformat(), "goal": 300, "unit": "km"}
+    a = next_appointment(wed_evening, week, once, TZ)
+    assert a["source"] == "once" and a["goal"] == 300 and a["unit"] == "km"
+    # Once it has passed, Friday's weekly entry is next.
+    after = datetime(2026, 12, 10, 6, 0, tzinfo=TZ)
+    assert next_appointment(after, week, once, TZ)["at"] == datetime(2026, 12, 11, 7, 0, tzinfo=TZ)
+    assert next_appointment(wed_evening, None, None, TZ) is None

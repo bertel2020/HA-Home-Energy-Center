@@ -55,7 +55,7 @@ out.write_text(json.dumps(data, ensure_ascii=False, indent=1))
 print("wrote", out)
 
 # ---- timeline for the harness: mockup's real hourly means, profile days repeat yesterday ----
-from datetime import datetime, timedelta  # noqa: E402
+from datetime import datetime, timedelta, timezone  # noqa: E402
 from zoneinfo import ZoneInfo  # noqa: E402
 from custom_components.energy_cockpit.history import build_timeline  # noqa: E402
 
@@ -134,9 +134,69 @@ for k, v in data.items():
         continue
     slots = slots_from_hours(hours, now, v.get("surplus_w"), 0.284, deadline)
     plan = charge_schedule(slots=slots, need_kwh=ev["plan"]["need_kwh"], max_kw=11.0, min_pv_kw=1.4, feed_in=0.08)
-    ev["schedule"] = {"ready_by": "07:00", "auto": k == "Auto lädt", "can_auto": True, "paused": False, "held": k == "Auto lädt",
-                      "state": "ok", "plan": plan, "deadline": deadline.isoformat()}
+    week = [{"t": "07:00", "goal": 80, "unit": "%"}] * 5 + [None, None]
+    once = {"at": deadline.isoformat(), "goal": 100, "unit": "%"} if k == "Auto lädt" else None
+    ev["schedule"] = {"auto": k == "Auto lädt", "can_auto": True, "paused": False, "held": k == "Auto lädt",
+                      "settings": {"week": week, "once": once, "min_soc": 30, "strategy": "cheap", "price_cap": 0.15, "gentle": True},
+                      "next": {"at": deadline.isoformat(), "source": "once" if once else "week", "goal": 100 if once else 80, "unit": "%",
+                               "soc": 100 if once else 80, "km": 447 if once else 358},
+                      "state": "ok", "plan": plan, "deadline": deadline.isoformat(),
+                      "now": {"mode": plan["slots"][0]["mode"] if plan["feasible"] else "now", "why": "plan" if plan["feasible"] else "short"}}
+    # What the automation did, newest first (as the coordinator's log sends it).
+    def ago(h):
+        return (now - timedelta(hours=h)).astimezone(timezone.utc).isoformat(timespec="seconds")
+    ev["schedule"]["log"] = [] if k != "Auto lädt" else [
+        {"at": ago(0.2), "k": "mode", "to": "off", "frm": "now", "why": "plan", "soc": 49, "price": 31.2},
+        {"at": ago(2), "k": "resume"},
+        {"at": ago(5), "k": "pause", "what": "mode", "to": "now", "until": ago(2)},
+        {"at": ago(6), "k": "target", "to": 100, "frm": 80},
+        {"at": ago(6), "k": "mode", "to": "smart", "frm": "pv", "why": "plan", "soc": 41, "price": 18.4},
+        {"at": ago(6), "k": "on"},
+        {"at": ago(20), "k": "release", "why": "unplugged", "mode": "pv", "target": 80},
+        {"at": ago(30), "k": "expired"},
+    ]
     if k == "Jetzt":
-        ev["schedule"].update(ready_by=None, plan=None, state="off", deadline=None)
+        ev["schedule"].update(plan=None, state="none", deadline=None, next=None, now={"mode": "pv", "why": "sun"})
+        ev["schedule"]["settings"].update(week=None)
+# Charging sessions of the last months, as sessions.py records them.
+import random  # noqa: E402
+from custom_components.energy_cockpit.sessions import months as ev_months, summary as ev_summary  # noqa: E402
+rnd = random.Random(7)
+SESSIONS = []
+d = now - timedelta(days=150)
+while d < now - timedelta(days=1):
+    sunny = d.month in (7, 8, 9) or rnd.random() < 0.25
+    kwh = round(rnd.uniform(8, 38), 2)
+    pv = round(kwh * (rnd.uniform(0.6, 1.0) if sunny else rnd.uniform(0.0, 0.25)), 2)
+    bat = round(min(kwh - pv, kwh * rnd.uniform(0, 0.1)), 2)
+    grid = round(kwh - pv - bat, 2)
+    price = rnd.uniform(0.14, 0.32)
+    start = d.replace(hour=11 if sunny else 1, minute=rnd.choice([0, 15, 30]))
+    mins = round(kwh / (5 if sunny else 11) * 60)
+    soc0 = rnd.randint(20, 55)
+    SESSIONS.append({"start": start.isoformat(), "end": (start + timedelta(minutes=mins)).isoformat(), "kwh": kwh, "pv_kwh": pv,
+                     "bat_kwh": bat, "grid_kwh": grid, "cost_eur": round(grid * price, 2), "minutes": mins,
+                     "soc_from": soc0, "soc_to": min(100, soc0 + round(kwh / 94.9 * 100))})
+    d += timedelta(days=rnd.choice([2, 3, 4, 5]))
+for k, v in data.items():
+    ev = v.get("ev") if v.get("loaded") else None
+    if not ev:
+        continue
+    cmp = {"l_100km": 7.5, "eur_l": 1.72}
+    ev["sessions"] = {"recent": [ev_summary(x) for x in reversed(SESSIONS[-12:])],
+                      "current": {"start": now.isoformat(), "kwh": 6.4, "pv_kwh": 4.1, "bat_kwh": 0.3, "grid_kwh": 2.0, "cost_eur": 0.55, "minutes": 52} if k == "Auto lädt" else None,
+                      "months": ev_months(SESSIONS, TZ, 21.2, cmp, now=now), "compare": cmp, "consumption": 21.2}
+    if k == "Ohne Verbraucher":
+        ev["sessions"].update(recent=[], months=ev_months([], TZ, 21.2, None, now=now), compare=None)
+# Events of the last 24 hours, in the shape events.py produces (newest first).
+from datetime import timedelta  # noqa: E402
+EVENTS = [{"id": "bat_reserve", "at": (now - timedelta(minutes=25)).isoformat(), "p": {"soc": 7, "reserve": 7}},
+          {"id": "ev_charged", "at": (now - timedelta(hours=3, minutes=10)).isoformat(), "p": {"name": "Audi A6 e-tron", "kwh": 31.6, "pv": 72, "eur": 2.48, "soc": 80}},
+          {"id": "ev_plug", "at": (now - timedelta(hours=14)).isoformat(), "p": {"name": "Audi A6 e-tron", "kwh": 28.4, "by": (now - timedelta(hours=2)).isoformat()}},
+          {"id": "price_negative", "at": (now - timedelta(hours=9)).isoformat(), "p": {"ct": -1.2}},
+          {"id": "bat_full", "at": (now - timedelta(hours=20)).isoformat(), "p": {}}]
+for k, v in data.items():
+    if v.get("loaded"):
+        v["events"] = [] if k == "Neustart" else EVENTS
 Path(__file__).with_name("harness-data.json").write_text(json.dumps(data, ensure_ascii=False, indent=1))
 print("wrote balance and tips:", [t["id"] for t in data["Jetzt"]["tips"]])
