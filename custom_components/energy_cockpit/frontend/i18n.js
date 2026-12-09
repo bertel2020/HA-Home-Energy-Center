@@ -52,7 +52,7 @@ const de = {
   estimated: "geschätzt", na: "nicht verfügbar", offline: "offline", now: "jetzt", target: "Ziel",
 
   // ---------- energy flow ----------
-  "flow.title": "Energiefluss", "view.label": "Darstellung", "view.tiles": "Kacheln", "view.ribbons": "Flussbänder", "view.band": "Stromband", "hub.ownRest": "eigener Strom", "view.list": "Wer versorgt wen",
+  "flow.title": "Energiefluss", "view.label": "Darstellung", "view.tiles": "Kacheln", "view.ribbons": "Flussbänder", "hub.ownRest": "eigener Strom", "view.list": "Wer versorgt wen",
   "view.motion": "Bewegung", "nav.open": "Menü öffnen", "nav.close": "Menü schließen", "notices": "Meldungen", "ntc.none": "Keine Meldungen.",
   "scheme.title": "Farbschema", "scheme.zeitarchiv": "Zeitarchiv", "scheme.home_assistant": "Home Assistant", "scheme.modern": "Modern", "scheme.note": "Gilt für dieses Gerät. Hell oder dunkel folgt Home Assistant.", "car.steps": "So wird geladen",
   "kpi.ownToday": "Eigener Strom heute", "kpi.ownTodayAria": ({ p }) => `Eigener Strom heute ${p}, zur Bilanz`,
@@ -179,11 +179,10 @@ const de = {
   "bal.note": "Aus Stundenmitteln der Langzeitstatistik. <strong>Ersparnis:</strong> was derselbe Verbrauch komplett aus dem Netz gekostet hätte, abzüglich Netzbezug und plus Einspeisevergütung. Ladekosten fürs Auto zählen nur den Anteil aus dem Netz.",
   "bal.noteDyn": " <strong>Dynamischer Tarif:</strong> derselbe Netzbezug zum Börsenpreis plus Aufschlag, verglichen mit dem festen Preis.",
 
-  // ---------- who powers what, band ----------
+  // ---------- who powers what ----------
   "who.consumers": "Verbraucher nach Herkunft", "who.none": "Gerade zieht kein erfasster Verbraucher Strom.",
   "who.idle": ({ list }) => `Ohne Leistung: ${list}`, "who.sources": "Wohin die Quellen liefern",
   "band.nothing": "Gerade fließt kein Strom, den das Cockpit zuordnen kann.",
-  "band.flow": ({ a, b, v }) => `${a} nach ${b} ${v}`, "band.aria": ({ list }) => `Stromband: ${list}`,
 
   // ---------- settings ----------
   "set.adminOnly": "Die Einstellungen können nur Admins ändern.",
@@ -322,7 +321,7 @@ const en = {
   "n.otherHouse": "Rest of home",
   estimated: "estimated", na: "unavailable", offline: "offline", now: "now", target: "target",
 
-  "flow.title": "Energy flow", "view.label": "View", "view.tiles": "Tiles", "view.ribbons": "Flow ribbons", "view.band": "Power band", "hub.ownRest": "own power", "view.list": "Who powers what",
+  "flow.title": "Energy flow", "view.label": "View", "view.tiles": "Tiles", "view.ribbons": "Flow ribbons", "hub.ownRest": "own power", "view.list": "Who powers what",
   "view.motion": "Motion", "nav.open": "Open menu", "nav.close": "Close menu", "notices": "Notices", "ntc.none": "No notices.",
   "scheme.title": "Colour scheme", "scheme.zeitarchiv": "Zeitarchiv", "scheme.home_assistant": "Home Assistant", "scheme.modern": "Modern", "scheme.note": "Applies to this device. Light or dark follows Home Assistant.", "car.steps": "How it charges",
   "kpi.ownToday": "Own power today", "kpi.ownTodayAria": ({ p }) => `Own power today ${p}, open the balance`,
@@ -446,7 +445,6 @@ const en = {
   "who.consumers": "Consumers by source", "who.none": "No metered consumer is drawing power right now.",
   "who.idle": ({ list }) => `Not drawing: ${list}`, "who.sources": "Where the sources deliver",
   "band.nothing": "No power is flowing that the cockpit can attribute right now.",
-  "band.flow": ({ a, b, v }) => `${a} to ${b} ${v}`, "band.aria": ({ list }) => `Power band: ${list}`,
 
   "set.adminOnly": "Only admins can change the settings.",
   "set.loadFail": ({ e }) => `Couldn't load the settings: ${e}`,

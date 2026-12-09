@@ -19,7 +19,6 @@ const UI_ICONS = {
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   tiles: '<rect x="3" y="4" width="6" height="5" rx="1.5"/><rect x="3" y="15" width="6" height="5" rx="1.5"/><circle cx="17" cy="12" r="4"/><path d="M9 6.5c3 0 3 5.5 4 5.5M9 17.5c3 0 3-5.5 4-5.5"/>',
-  band: '<path d="M3 5h3c6 0 6 9 12 9h3M3 12h3c5 0 7 7 12 7h3M3 19h3c6 0 6-9 12-9h3"/>',
   ribbons: '<path d="M3 7h5c5 0 5 5 10 5M3 17h5c5 0 5-5 10-5M18 7v10"/>',
   list: '<path d="M4 6h10M4 12h16M4 18h7"/>',
   pause: '<path d="M8 5v14M16 5v14"/>',

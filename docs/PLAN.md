@@ -68,7 +68,7 @@ Stand 8. Dezember 2026. Grundlage: das Klick-Mockup (`mockup/index.html`), das I
 4. Tabellenansicht und Schalter für die Züge, Tastaturauswahl der Stationen.
 5. Prüfung in echter HA: Seitenleiste, schmal und breit, hell und dunkel, Companion-App. Offen.
 
-Nachtrag 8. Dezember 2026: Der Liniennetzplan ist durch Kacheln mit Leitungen ersetzt (`frontend/tile-map.js`, Entwürfe in `mockup/energiefluss-varianten.html`). Die Tabelle ist den Versorgungsleisten („Wer versorgt wen“) gewichen, schmal werden 6 Verbraucher gezeigt. Das Stromband (Sankey) ist als zweite aufklappbare Ansicht dazugekommen.
+Nachtrag 8. Dezember 2026: Der Liniennetzplan ist durch Kacheln mit Leitungen ersetzt (`frontend/tile-map.js`, Entwürfe in `mockup/energiefluss-varianten.html`). Die Tabelle ist den Versorgungsleisten („Wer versorgt wen“) gewichen, schmal werden 6 Verbraucher gezeigt. Das Stromband (Sankey) war eine zweite Ansicht; am 9. Dezember 2026 gestrichen, weil es fast dasselbe zeigte wie die Flussbänder.
 
 Stand 8. Dezember 2026: Schritte 1 bis 4 sind umgesetzt (`frontend/flow-map.js`, Panel neu) und auf der Testseite `dev/panel-harness.html` mit Beispieldaten aus dem echten Rechenmodell geprüft, bei 1280 und 375 px, hell und dunkel. Mehr als 8 Verbraucher (schmal: 5) werden zu „Weitere“ zusammengefasst; die Tabelle zeigt sie einzeln. Ohne Netzzähler sind die Netzlinien grau und ohne Züge.
 
@@ -112,7 +112,7 @@ Vereinfachungen: Alles aus Stundenmitteln der Langzeitstatistik. Ersparnis heiß
 
 - Tabs **Übersicht · Auto & Akku · Bilanz** plus Einstellungen (Zahnrad), mit eigener URL pro Tab (`/energy-cockpit/bilanz`), Zurück und Direktlink.
 - Kopfbereich mit kurzer Überschrift und Kennzahl-Chips statt Fließtext. Erklärungen stecken hinter ⓘ-Popovers, Empfehlungen in einer aufklappbaren Leiste.
-- Energiefluss: Umschalter Kacheln / Flussbänder / Stromband / Liste (Flussbänder: `frontend/flow-ribbons.js`, Quellen links, ein Verteilerbalken in der Mitte, Verbraucher rechts, die Breite eines Bandes ist die Leistung; Entwurf in `mockup/flussband.html`). Ein Klick auf eine Kachel oder das Haus öffnet ein Detail-Sheet (rechts, auf dem Handy von unten) mit Tagesverlauf, Herkunft, Kennzahlen und „Verlauf in Home Assistant“.
+- Energiefluss: Umschalter Kacheln / Flussbänder / Liste (Flussbänder: `frontend/flow-ribbons.js`, Quellen links, ein Verteilerbalken in der Mitte, Verbraucher rechts, die Breite eines Bandes ist die Leistung; Entwurf in `mockup/flussband.html`). Ein Klick auf eine Kachel oder das Haus öffnet ein Detail-Sheet (rechts, auf dem Handy von unten) mit Tagesverlauf, Herkunft, Kennzahlen und „Verlauf in Home Assistant“.
 - Auto & Akku als Karten mit Kennzahlen; Ladeziel per Regler, Bestätigung über einen eigenen Dialog statt `confirm()`.
 - Bilanz als Kennzahlen mit Umschalter (Gestern/Heute/Morgen, Monat/Vormonat/Jahr) statt Tabellen.
 - Mehrsprachig von Anfang an: alle Panel-Texte in `frontend/i18n.js` (Deutsch und Englisch), Sprache folgt Home Assistant und wechselt ohne Neuladen. Das Backend liefert Empfehlungen und Ladezeitpunkte nur noch als Kennung und Zahlen (`{id, c, prio, p}`, `{day, hour}`), die Texte baut das Panel. Eine weitere Sprache ist ein weiterer Block in `i18n.js`.

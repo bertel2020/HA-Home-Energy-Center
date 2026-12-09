@@ -167,15 +167,6 @@ ${RIBBON_STYLE}
 .lbar i{height:100%;border-radius:2px;transition:flex-grow .5s}
 .lrow p{margin:4px 0 0;font-size:13px;color:var(--faint)}
 .rest{margin:0;font-size:13px;color:var(--faint)}
-.band{padding:4px 0 8px}
-.band svg{display:block;overflow:visible}
-.band text{font-family:var(--sans)}
-.band .v{font-family:var(--mono);font-weight:600;font-variant-numeric:tabular-nums}
-.band .rib{transition:opacity .2s}
-.band:has(.rib:hover) .rib:not(:hover){opacity:.35}
-.band .dt{fill:none;stroke:rgba(255,255,255,.88);stroke-linecap:round;animation:bandflow var(--d,1.6s) linear infinite}
-.band.paused .dt{animation-play-state:paused;opacity:0}
-@keyframes bandflow{to{stroke-dashoffset:-24}}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;align-items:start}
 .stack{display:grid;gap:16px}
 .cico{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 15%,transparent)}
@@ -325,7 +316,7 @@ ${SETTINGS_STYLE}
   .kpis li{padding:0 14px}.kpi b{font-size:20px}.kpi small{font-size:12px}
   .chart svg{height:120px}
 }
-@media(prefers-reduced-motion:reduce){.lbar div,.lbar i,.band .rib,details.more summary svg{transition:none}.band .dt{animation:none;opacity:0}.sheet,.scrim{animation:none}}
+@media(prefers-reduced-motion:reduce){.lbar div,.lbar i,details.more summary svg{transition:none}.sheet,.scrim{animation:none}}
 `;
 
 const TIP_ICON = { window: "washer", no_window: "sun", ev_wait: "car", ev_no_sun: "car", bat_empty: "bat", bat_low: "bat", dynamic: "grid", base_load: "plug", unmetered: "dots", base_high: "house", usage_high: "house" };
@@ -342,7 +333,8 @@ class EnergyCockpitPanel extends HTMLElement {
     this._map = null;
     this._ribbons = null;
     this._paused = localStorage.getItem(PAUSE_KEY) === "1";
-    this._view = localStorage.getItem(VIEW_KEY) || "tiles";
+    // The "Stromband" view is gone: a saved choice of it shows the flow ribbons.
+    this._view = { band: "ribbons" }[localStorage.getItem(VIEW_KEY)] || localStorage.getItem(VIEW_KEY) || "tiles";
     this._tab = "";
     this._hist = null; // timeline from energy_cockpit/history
     this._hv = {}; // hover read-outs of the charts, by the key in their data-hv attribute
@@ -633,7 +625,6 @@ class EnergyCockpitPanel extends HTMLElement {
     this._map = null;
     this._ribbons?.destroy();
     this._ribbons = null;
-    this._bandSig = null;
     this._tabShown = false;
     this._sheetK = null;
     this._render();
@@ -669,7 +660,7 @@ class EnergyCockpitPanel extends HTMLElement {
               <div class="dd">
                 <button type="button" class="ddb" id="viewbtn" aria-haspopup="menu" aria-expanded="false" aria-controls="views"></button>
                 <div class="ddm" id="views" role="menu" aria-label="${t("view.label")}" hidden>
-                  ${["tiles", "ribbons", "band", "list"].map((v) => `<button type="button" role="menuitemradio" data-view="${v}" aria-checked="false">${uiIcon(v, 18)}${t(`view.${v}`)}</button>`).join("")}
+                  ${["tiles", "ribbons", "list"].map((v) => `<button type="button" role="menuitemradio" data-view="${v}" aria-checked="false">${uiIcon(v, 18)}${t(`view.${v}`)}</button>`).join("")}
                   <hr><button type="button" role="menuitemcheckbox" id="motbtn" aria-checked="true">${uiIcon("motion", 18)}${t("view.motion")}</button>
                 </div>
               </div>
@@ -678,7 +669,6 @@ class EnergyCockpitPanel extends HTMLElement {
             </div>
             <div id="map"></div>
             <div id="ribbons" hidden></div>
-            <div class="band" id="band" hidden></div>
             <div id="who" hidden></div>
             <div class="tl" id="tl" hidden>
               <div class="tlrow">
@@ -772,12 +762,10 @@ class EnergyCockpitPanel extends HTMLElement {
       vbtn.focus();
       this._view = b.dataset.view;
       localStorage.setItem(VIEW_KEY, this._view);
-      this._bandSig = null;
       this._update();
       if (this._view === "tiles") requestAnimationFrame(() => this._map?.draw());
       if (this._view === "ribbons") requestAnimationFrame(() => this._ribbons?.draw());
     });
-    new ResizeObserver(() => { const w = $("band").clientWidth; if (w && w !== this._bandW) { this._bandW = w; this._bandSig = null; this._renderBand(); } }).observe($("band"));
     // Menu links fold into the drawer once the bar gets too narrow for them.
     new ResizeObserver(() => { const c = this.clientWidth < 880; if (c !== this.hasAttribute("compact")) { this.toggleAttribute("compact", c); if (!c) this._drawer(false, false); } }).observe(this);
     // The strip is drawn in pixels, so it follows the panel width.
@@ -799,7 +787,6 @@ class EnergyCockpitPanel extends HTMLElement {
       localStorage.setItem(PAUSE_KEY, this._paused ? "1" : "0");
       this._map?.setPaused(this._paused);
       this._ribbons?.setPaused(this._paused);
-      $("band").classList.toggle("paused", this._paused);
       syncMot();
     });
     this.shadowRoot.addEventListener("keydown", (e) => {
@@ -1070,7 +1057,6 @@ class EnergyCockpitPanel extends HTMLElement {
     $("map").hidden = !vs || this._view !== "tiles";
     $("ribbons").hidden = !vs || this._view !== "ribbons";
     $("ribbons").classList.toggle("fc", kind === "forecast");
-    $("band").hidden = !vs || this._view !== "band";
     $("who").hidden = !vs || this._view !== "list";
     if (!vs) {
       $("head").textContent = `${prefix}${t("noValues")}`;
@@ -1096,11 +1082,10 @@ class EnergyCockpitPanel extends HTMLElement {
         });
         this._ribbons.setPaused(this._paused);
       }
-      // The map also builds the model the band, the list and the sheet use.
+      // The map also builds the model the list and the sheet use.
       if (this._view === "tiles") this._map.draw();
       else if (this._view === "ribbons") this._ribbons.draw();
       else this._model = this._stations(this.clientWidth < 640);
-      if (this._view === "band") this._renderBand();
       if (this._view === "list") this._renderWho();
     }
     this._renderTimeline();
@@ -2069,7 +2054,7 @@ class EnergyCockpitPanel extends HTMLElement {
       + (more ? `<details class="more"${this._balMore ? " open" : ""} id="balmore"><summary>${esc(t("bal.more"))} ${uiIcon("chev", 16)}</summary><div class="stats">${more}</div></details>` : ""));
   }
 
-  // ---------- "Wer versorgt wen" and the band ----------
+  // ---------- "Wer versorgt wen" ----------
 
   _whoHtml() {
     const m = this._model, s = this._shown?.snapshot;
@@ -2095,109 +2080,6 @@ class EnergyCockpitPanel extends HTMLElement {
 
   _renderWho() {
     this.shadowRoot.getElementById("who").innerHTML = this._whoHtml();
-  }
-
-  // "Stromband": a Sankey from the sources on the left to the consumers, the battery and the grid on the right.
-  _renderBand() {
-    const $ = (id) => this.shadowRoot.getElementById(id);
-    const m = this._model, s = this._shown?.snapshot, host = $("band");
-    if (!m || !s || !host || host.hidden) return;
-    const fmt = (w) => this._fmt(w);
-    host.classList.toggle("paused", !!this._paused);
-    const L = [{ k: "pv", n: t("n.sun"), c: "pv" }, { k: "bat", n: t("n.batOut"), c: "bat" }, s.estimated ? { k: "grid", n: t("n.gridEst"), short: t("n.grid"), c: "idle" } : { k: "grid", n: t("n.gridIn"), c: "grid" }];
-    const R = [];
-    const F = [];
-    const add = (from, to, w, na) => { if (w > 1) F.push({ from, to, w, na }); };
-    let covered = 0;
-    for (const c of m.consumers) {
-      if (!(c.value > 1) || c.na) continue;
-      R.push({ k: c.k, n: c.label, short: c.short, c: c.c === "ink" ? "mute" : c.c });
-      for (const l of c.lanes) add(l.c, c.k, l.w, l.na);
-      covered += c.value;
-    }
-    // Without a meter for every device the rest of the house gets its own band.
-    const other = (s.house ?? 0) - covered;
-    if (other > 20 && m.consumers.length) {
-      const mix = s.mix || { sun: 0, battery: 0, grid: 0 };
-      R.push({ k: "house", n: t("n.otherHouse"), short: t("n.house"), c: "mute" });
-      add("pv", "house", other * mix.sun); add("bat", "house", other * mix.battery); add("grid", "house", other * mix.grid, s.estimated);
-    } else if (!m.consumers.length && s.house > 1) {
-      R.push({ k: "house", n: t("n.house"), c: "mute" });
-      add("pv", "house", s.pv_to_house); add("bat", "house", s.battery_to_house); add("grid", "house", s.grid_to_house, s.estimated);
-    }
-    if (s.pv_to_battery + s.grid_to_battery > 1) R.push({ k: "batIn", n: t("n.batIn"), c: "bat-in" });
-    add("pv", "batIn", s.pv_to_battery); add("grid", "batIn", s.grid_to_battery);
-    if (s.pv_to_grid + s.battery_to_grid > 1) R.push({ k: "ret", n: t("n.feedIn"), c: "ret" });
-    add("pv", "ret", s.pv_to_grid); add("bat", "ret", s.battery_to_grid);
-
-    const sum = (k, side) => F.filter((f) => f[side] === k).reduce((a, f) => a + f.w, 0);
-    const out = (k) => sum(k, "from"), inn = (k) => sum(k, "to");
-    const Ls = L.filter((x) => out(x.k) > 0), Rs = R.filter((x) => inn(x.k) > 0);
-    const tot = F.reduce((a, f) => a + f.w, 0);
-    if (!tot) { this._bandSig = null; host.innerHTML = `<p class="rest">${esc(t("band.nothing"))}</p>`; return; }
-
-    const W = host.clientWidth, narrow = W < 480, gap = 14, box = 26;
-    if (!W) return;
-    const lab = narrow ? 96 : 140, bw = 10;
-    // Absolute scale up to 5 kW, so a quiet night stays a thin band instead of filling the card.
-    const k = 220 / Math.max(tot, 5000);
-    // Each node gets at least a label's height, so names stay next to their bar.
-    const need = (list, v) => list.reduce((a, x) => a + Math.max(box, v(x.k) * k), 0) + gap * (list.length - 1);
-    const H = Math.max(160, need(Ls, out) + 30, need(Rs, inn) + 30);
-    const place = (list, v) => { let y = (H - need(list, v)) / 2; const p = {}; for (const x of list) { const h = v(x.k) * k, bx = Math.max(box, h); p[x.k] = { y: y + (bx - h) / 2, h, o: y + (bx - h) / 2 }; y += bx + gap; } return p; };
-    const pL = place(Ls, out), pR = place(Rs, inn), xL = lab, xR = W - lab - bw, xm = (xL + bw + xR) / 2, x0 = xL + bw, x1 = xR;
-    const idx = (list, key) => list.findIndex((x) => x.k === key);
-    const flows = [...F].sort((a, b) => idx(R, a.to) - idx(R, b.to) || idx(L, a.from) - idx(L, b.from));
-    const dur = (w) => (w >= 5000 ? 0.7 : w >= 2000 ? 0.95 : w >= 700 ? 1.3 : w >= 200 ? 1.8 : 2.4);
-    const name = (list, key) => list.find((x) => x.k === key).n;
-    const geo = flows.map((f) => {
-      const a = pL[f.from].o, b = pR[f.to].o, h = f.w * k;
-      pL[f.from].o += h; pR[f.to].o += h;
-      return {
-        rib: `M${x0},${a}C${xm},${a} ${xm},${b} ${x1},${b}L${x1},${b + h}C${xm},${b + h} ${xm},${a + h} ${x0},${a + h}Z`,
-        mid: `M${x0 + 4},${a + h / 2}C${xm},${a + h / 2} ${xm},${b + h / 2} ${x1 - 4},${b + h / 2}`,
-        h, title: `${name(L, f.from)} → ${name(R, f.to)}: ${f.na ? t("estimated") : fmt(f.w)}`,
-      };
-    });
-    const cut = (t, n) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
-    const labels = (list, p, left, v) => {
-      let g = "", last = -99;
-      for (const x of list) {
-        const q = p[x.k], ym = Math.max(q.y + q.h / 2, last + 38); last = ym;
-        const tx = left ? xL - 10 : xR + bw + 10, an = left ? "end" : "start";
-        g += `<rect data-b="${x.k}" x="${left ? xL : xR}" y="${q.y}" width="${bw}" height="${Math.max(2, q.h)}" rx="3" style="fill:var(--${x.c})"/>`
-          + `<text x="${tx}" y="${ym - 4}" text-anchor="${an}" font-size="13" style="fill:var(--mute)">${esc(cut(narrow ? x.short || x.n : x.n, narrow ? 13 : 20))}</text>`
-          + `<text data-v="${x.k}" x="${tx}" y="${ym + 14}" text-anchor="${an}" font-size="16" class="v" style="fill:var(--ink)">${esc(fmt(v(x.k)))}</text>`;
-      }
-      return g;
-    };
-    // Same bands as last second: move them in place so the dots keep running.
-    const sig = `${W}|${H}|${flows.map((f) => `${f.from}>${f.to}:${f.na ? 1 : 0}`).join(",")}|${Ls.map((x) => x.k)}|${Rs.map((x) => x.k)}`;
-    if (sig === this._bandSig && host.firstElementChild?.tagName === "svg") {
-      const svg = host.firstElementChild;
-      geo.forEach((g, i) => {
-        const r = svg.querySelector(`[data-r="${i}"]`), d = svg.querySelector(`[data-d="${i}"]`);
-        r.setAttribute("d", g.rib); r.firstElementChild.textContent = g.title;
-        if (d) { d.setAttribute("d", g.mid); d.setAttribute("stroke-width", Math.min(4, g.h * 0.42).toFixed(1)); const want = `${dur(flows[i].w)}s`; if (d.style.getPropertyValue("--d") !== want) d.style.setProperty("--d", want); }
-      });
-      const fix = (list, p, v) => { let last = -99; for (const x of list) {
-        const q = p[x.k], ym = Math.max(q.y + q.h / 2, last + 38); last = ym;
-        const b = svg.querySelector(`[data-b="${x.k}"]`); b.setAttribute("y", q.y); b.setAttribute("height", Math.max(2, q.h));
-        const t = svg.querySelector(`[data-v="${x.k}"]`); t.textContent = fmt(v(x.k)); t.setAttribute("y", ym + 14); t.previousElementSibling.setAttribute("y", ym - 4);
-      } };
-      fix(Ls, pL, out); fix(Rs, pR, inn);
-      return;
-    }
-    this._bandSig = sig;
-    let defs = "", ribs = "", dots = "";
-    flows.forEach((f, i) => {
-      const g = geo[i], c0 = f.na ? "idle" : L.find((x) => x.k === f.from).c, c1 = f.na ? "idle" : R.find((x) => x.k === f.to).c;
-      defs += `<linearGradient id="sbg${i}" gradientUnits="userSpaceOnUse" x1="${x0}" x2="${x1}"><stop offset="0" style="stop-color:var(--${c0});stop-opacity:.62"/><stop offset="1" style="stop-color:var(--${c1});stop-opacity:.5"/></linearGradient>`;
-      ribs += `<path class="rib" data-r="${i}" fill="url(#sbg${i})" d="${g.rib}" data-tip="${esc(g.title)}"></path>`;
-      if (!f.na && g.h >= 5) dots += `<path class="dt" data-d="${i}" style="--d:${dur(f.w)}s" stroke-width="${Math.min(4, g.h * 0.42).toFixed(1)}" stroke-dasharray="0 24" d="${g.mid}"/>`;
-    });
-    const aria = t("band.aria", { list: flows.map((f) => t("band.flow", { a: name(L, f.from), b: name(R, f.to), v: fmt(f.w) })).join(", ") });
-    host.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="${esc(aria)}"><defs>${defs}</defs>${ribs}${dots}${labels(Ls, pL, true, out)}${labels(Rs, pR, false, inn)}</svg>`;
   }
 }
 
