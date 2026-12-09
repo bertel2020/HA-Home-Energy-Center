@@ -568,3 +568,39 @@ async def test_one_off_without_offset_is_home_assistant_local_time(hass: HomeAss
     assert (await admin.receive_json())["success"]
     at = dt_util.parse_datetime(coordinator.sched["once"]["at"])
     assert at.tzinfo is not None and at.utcoffset().total_seconds() == 7200 and at.hour == 7
+
+
+async def test_automation_switch_follows_and_drives_the_schedule(hass: HomeAssistant, hass_ws_client) -> None:
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    coordinator.sched["week"] = [{"t": ready_by, "goal": None, "unit": "%"}] * 7
+    eid = "switch.energy_cockpit_charging_automation"
+    assert hass.states.get(eid).state == "off"
+
+    await hass.services.async_call("switch", "turn_on", {"entity_id": eid}, blocking=True)
+    await hass.async_block_till_done()
+    assert coordinator.sched["auto"] is True and calls == ["off"]
+    st = hass.states.get(eid)
+    assert st.state == "on" and st.attributes["last_action"] == "mode" and st.attributes["last_reason"] == "plan"
+
+    # The panel switches it off: the entity follows, and the mode is handed back.
+    admin = await hass_ws_client(hass)
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "auto": False})
+    assert (await admin.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert hass.states.get(eid).state == "off" and hass.states.get("select.evcc_mode").state == "pv"
+
+    # A mode entity without "now" cannot be driven: unavailable, and turning on is refused.
+    hass.states.async_set("select.evcc_mode", "pv", {"options": ["off", "pv"]})
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(eid).state == "unavailable"
+
+
+async def test_no_automation_switch_without_a_charge_mode(hass: HomeAssistant) -> None:
+    _states(hass)
+    hass.states.async_set("sensor.wallbox", "0", W)
+    entry = MockConfigEntry(domain=DOMAIN, data={**MAPPING, "ev_power": "sensor.wallbox"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert not hass.states.async_entity_ids("switch")

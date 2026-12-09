@@ -32,6 +32,33 @@
       "pv_surplus_for_ev": {
         "name": "Enough sun for the car"
       }
+    },
+    "switch": {
+      "ev_automation": {
+        "name": "Charging automation",
+        "state_attributes": {
+          "strategy": {
+            "name": "Strategy"
+          },
+          "paused_until": {
+            "name": "Paused until"
+          },
+          "last_action": {
+            "name": "Last action"
+          },
+          "last_action_at": {
+            "name": "Last action at"
+          },
+          "last_reason": {
+            "name": "Last reason"
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "not_controllable": {
+      "message": "The charge mode entity must offer off, now and a solar mode (pv or smart)."
     }
   }
 }
