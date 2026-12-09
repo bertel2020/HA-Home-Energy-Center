@@ -44,6 +44,11 @@ def test_balance_savings_ev_cost_and_dynamic_tariff():
     assert d["dynamic_eur"] == round(12 * 0.10 + 34 * 0.40, 2)  # 6 night hours per day are cheap
     assert b["last_month"]["hours"] == 30 * 24
     assert b["year_label"] == "2026" and b["year"]["hours"] == 32 * 24 - 0
+    # Per day for the months, per month for the year: house load by source plus export.
+    assert [x["k"] for x in m["series"]] == ["2026-12-01", "2026-12-02"]
+    assert m["series"][0] == {"k": "2026-12-01", "sun": 1.0, "bat": 0.0, "grid": 23.0, "exp": 1.0}
+    assert len(b["last_month"]["series"]) == 30
+    assert [x["k"] for x in b["year"]["series"]] == ["2026-11", "2026-12"]
 
 
 def test_best_window_needs_consecutive_hours_on_one_day():
@@ -62,7 +67,7 @@ def test_recommendations_pick_the_relevant_rules():
     }
     payload = {
         "price": 0.30,
-        "ev": {"min_pv_kw": 1.4, "plan": {"known": True, "done": False, "pv_covers": True, "pv_first": "heute 11 Uhr",
+        "ev": {"min_pv_kw": 1.4, "plan": {"known": True, "done": False, "pv_covers": True, "pv_first": {"day": "today", "hour": 11},
                                           "need_kwh": 5.0, "cost_eur": 1.5, "soc": 70, "km_now": 300, "pv_hours": 2}},
         "sources": {"battery": {"soc": 20, "outlook": {"soc_peak_today": 35, "reserve_at": {"day": "d1", "hour": 19}}}},
     }
@@ -70,10 +75,11 @@ def test_recommendations_pick_the_relevant_rules():
     tips = recommendations(payload, history, balance)
     ids = [t["id"] for t in tips]
     assert ids == ["ev_wait", "window", "bat_empty", "bat_low", "dynamic", "base_load", "unmetered"]
-    assert tips[0]["title"] == "Mit dem Laden bis heute 11 Uhr warten"
-    assert tips[1]["title"].startswith("Heute zwischen 10 und 13 Uhr")
-    assert "6,20 €" in tips[4]["title"]
-    assert "1.104 €" in tips[5]["text"]  # 420 W all year at 30 ct
+    assert tips[0]["p"]["when"] == {"day": "today", "hour": 11}
+    assert tips[1]["p"] == {"day": "today", "start": 10, "end": 13, "peak_w": 1600}
+    assert tips[4]["p"]["cheaper"] is True and tips[4]["p"]["eur"] == 6.2
+    assert tips[5]["p"]["year_eur"] == 1103.76  # 420 W all year at 30 ct
+    assert all("title" not in t and "text" not in t for t in tips)  # texts come from the panel
 
 
 def test_recommendations_without_data_are_empty():

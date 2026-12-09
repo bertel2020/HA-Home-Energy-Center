@@ -10,6 +10,7 @@ Stand 8. Dezember 2026. Grundlage: das Klick-Mockup (`mockup/index.html`), das I
 - **Jetzt** beantwortet drei Fragen in dieser Reihenfolge: Was passiert gerade (Satz), was kostet das (Kostenzeile), was sollte ich tun (eine Empfehlung). Darunter kommt der Plan mit Zeitleiste.
 - **Eigene Seite in der Seitenleiste** (panel_custom), kein Dashboard. Damit gibt es eigene Navigation, eigenes Layout und kein Kartenraster. Später kann es eine kleine Lovelace-Karte als Ableger geben (siehe Erweiterungen).
 - **Einstellungen gehören in den HA-Dialog** (Options Flow), nicht ins Panel. Das Panel zeigt die Zuordnung nur an und verlinkt dorthin.
+  *Geändert am 8. Dezember 2026:* Die Einstellungen liegen jetzt im Panel (Seite „Einstellungen“, nur Admins, Websocket `energy_cockpit/config` und `config/set` mit derselben Prüfung wie früher der Flow). Der Config Flow bestätigt nur noch.
 
 ### Darstellung
 
@@ -67,6 +68,8 @@ Stand 8. Dezember 2026. Grundlage: das Klick-Mockup (`mockup/index.html`), das I
 4. Tabellenansicht und Schalter für die Züge, Tastaturauswahl der Stationen.
 5. Prüfung in echter HA: Seitenleiste, schmal und breit, hell und dunkel, Companion-App. Offen.
 
+Nachtrag 8. Dezember 2026: Der Liniennetzplan ist durch Kacheln mit Leitungen ersetzt (`frontend/tile-map.js`, Entwürfe in `mockup/energiefluss-varianten.html`). Die Tabelle ist den Versorgungsleisten („Wer versorgt wen“) gewichen, schmal werden 6 Verbraucher gezeigt. Das Stromband (Sankey) ist als zweite aufklappbare Ansicht dazugekommen.
+
 Stand 8. Dezember 2026: Schritte 1 bis 4 sind umgesetzt (`frontend/flow-map.js`, Panel neu) und auf der Testseite `dev/panel-harness.html` mit Beispieldaten aus dem echten Rechenmodell geprüft, bei 1280 und 375 px, hell und dunkel. Mehr als 8 Verbraucher (schmal: 5) werden zu „Weitere“ zusammengefasst; die Tabelle zeigt sie einzeln. Ohne Netzzähler sind die Netzlinien grau und ohne Züge.
 
 ### Phase 2: Verlauf und Prognose (umgesetzt, Prüfung in echter HA offen)
@@ -90,7 +93,7 @@ Grenzen, die im Panel auch so beschrieben sind:
 4. ✓ Hausakku: Die Prognose lässt den Akku Stunde für Stunde laufen (Überschuss lädt, Defizit entlädt bis zur Reserve). Daraus „schafft heute etwa N %“, „reicht noch etwa N Std.“ und wann die Reserve erreicht ist. Die Prognose-Stunden der Zeitleiste enthalten jetzt den Akku.
 5. ✓ Benachrichtigung: Sensoren „Genug Sonne fürs Auto“ (an ab Mindestüberschuss, aus erst unter 70 % davon) und „PV-Überschuss“, dazu der Blueprint `blueprints/automation/energy_cockpit/pv_surplus_for_ev.yaml` für eine Meldung aufs Handy.
 
-Bewusst vereinfacht: keine Ladeverluste, keine Leistungsgrenzen des Hausakkus, das Auto lädt in der Prognose nicht.
+Bewusst vereinfacht: keine Ladeverluste, keine Leistungsgrenzen des Hausakkus, das Auto lädt in der Prognose nicht. *Nachtrag 9. Dezember 2026:* Für den Hausakku gibt es optional eine maximale Abgabe (W) und einen Wirkungsgrad (%, Hin- und Rückweg je zur Hälfte); die Prognose lässt den Rest aus dem Netz kommen und rechnet den Verlust ein.
 
 ### Phase 4: Empfehlungen und Optimierung (umgesetzt, Prüfung in echter HA offen)
 
@@ -105,14 +108,37 @@ Vereinfachungen: Alles aus Stundenmitteln der Langzeitstatistik. Ersparnis heiß
 1. GitHub-Repo, HACS-Validierung, hassfest, CI mit pytest (`.github/workflows/validate.yml`, `tests.yml`). Die Brands-Prüfung ist ausgesetzt, bis Logo und Icon bei `home-assistant/brands` liegen. Die HACS-Prüfung läuft erst, wenn das Repo öffentlich ist, weil die HACS-Action private Repos ablehnt.
 2. Release-Post (Facebook und HA-Forum) mit echten Screenshots: zurückgestellt.
 
+### UI-Überarbeitung (8. Dezember 2026)
+
+- Tabs **Übersicht · Auto & Akku · Bilanz** plus Einstellungen (Zahnrad), mit eigener URL pro Tab (`/energy-cockpit/bilanz`), Zurück und Direktlink.
+- Kopfbereich mit kurzer Überschrift und Kennzahl-Chips statt Fließtext. Erklärungen stecken hinter ⓘ-Popovers, Empfehlungen in einer aufklappbaren Leiste.
+- Energiefluss: Umschalter Kacheln / Stromband / Liste. Ein Klick auf eine Kachel oder das Haus öffnet ein Detail-Sheet (rechts, auf dem Handy von unten) mit Tagesverlauf, Herkunft, Kennzahlen und „Verlauf in Home Assistant“.
+- Auto & Akku als Karten mit Kennzahlen; Ladeziel per Regler, Bestätigung über einen eigenen Dialog statt `confirm()`.
+- Bilanz als Kennzahlen mit Umschalter (Gestern/Heute/Morgen, Monat/Vormonat/Jahr) statt Tabellen.
+- Mehrsprachig von Anfang an: alle Panel-Texte in `frontend/i18n.js` (Deutsch und Englisch), Sprache folgt Home Assistant und wechselt ohne Neuladen. Das Backend liefert Empfehlungen und Ladezeitpunkte nur noch als Kennung und Zahlen (`{id, c, prio, p}`, `{day, hour}`), die Texte baut das Panel. Eine weitere Sprache ist ein weiterer Block in `i18n.js`.
+
+### Lücken und Erweiterungen (8. Dezember 2026, Version 0.2.0)
+
+- Vorschlag aus dem Energie-Dashboard (`energy_cockpit/config/suggest`, nur Admins, liest nur): Leistungssensor aus dem Dashboard, sonst der des gleichen Geräts. Unterzähler (`included_in_stat`) bleiben draußen, damit nichts doppelt zählt.
+- Ein Sensor darf nur eine Rolle haben: Der Server lehnt Doppelte ab (`duplicate`), der Picker bietet belegte Sensoren nicht mehr an.
+- Ausgeblendete Felder bleiben beim Speichern erhalten. Scheitern nur sie an der Prüfung, speichert die Seite ohne sie.
+- Wandtablet: Route `/energy-cockpit/fluss` ohne Reiter, Vollbild-Knopf am Energiefluss. CSV-Export der Tagesbilanz.
+- Test, dass Deaktivieren das Panel entfernt und Aktivieren es zurückbringt.
+- Offen in echter HA: Vollbild (die Testseite im Browser-Pane erlaubt es nicht), Vorschlag mit deinen echten Dashboard-Daten.
+
+### Datenprüfung und Ladeplan (9. Dezember 2026)
+
+- **Datenprüfung** (`check.py`, Feld `checks` im Payload, Karte im Reiter Bilanz, Hinweis auf der Übersicht): doppelte Zuordnung (gleicher Wert unter zwei Sensoren ab 100 W), negative Bilanz (Vorzeichen), Abweichung vom Hauszähler, Verbraucher über Hausverbrauch, Sensoren ohne Wert, unglaubwürdige Einheiten (PV über 50 kW, Wallbox über Maximum), nicht erfasster Rest, fehlende Statistik. Bewusst nicht dabei: Vorzeichen des Akkus gegen den Ladestand prüfen (braucht Verlauf des Ladestands).
+- **Ladeplan** (`planner.charge_schedule`, `slots_from_hours`, `next_deadline`): pro Stunde zwei Energieblöcke, Sonne zum Preis der Einspeisevergütung (nur ab Mindestüberschuss) und Netz zum Stundenpreis; die günstigsten Blöcke zuerst, bei gleichem Preis früher. Plan im Payload unter `ev.schedule`.
+- **Automatik** (Coordinator, Websocket `energy_cockpit/ev_schedule`, nur Admins): schaltet den Lademodus pro Stunde zwischen `off`, `pv`, `now`. Einstellungen und der Wert zum Zurücksetzen liegen in einem Store, nicht im Mapping (kein Neuladen). Sicherungen: eine Änderung pro Stunde, nie bei ausgestecktem Auto, Pause bei Änderung von Hand, Rückgabe des alten Modus beim Ausschalten.
+- Offen in echter HA: Verhalten mit evcc (Modus-Namen, Reaktionszeit), Prognosequalität über Nacht.
+
 ## 3. Weitere sinnvolle Erweiterungen (nicht eingeplant)
 
 - **Lovelace-Karte** mit dem kleinen Plan für Dashboards und Wandtablets.
 - **Ereignisse im Plan**, zum Beispiel „Waschmaschine fertig“ oder „Auto voll“ als kurze Markierung in der Zeitleiste.
 - **Anomalien:** Grundlast ungewöhnlich hoch, Gerät läuft seit Stunden.
 - **Mehrere Tarifzonen**, Wärmepumpen-Tarif oder getrennte Zähler.
-- **Export** des Tages als CSV für die eigene Auswertung.
-- **Einstellbarer Startbereich**, damit ein Wandtablet direkt den Plan im Vollbild zeigt.
 
 ## 4. Entscheidungen (8. Dezember 2026)
 

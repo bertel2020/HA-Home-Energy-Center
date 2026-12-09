@@ -10,6 +10,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_FRIENDLY_NAME, ATTR_UNIT_OF_MEASUREMENT, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, EventStateChangedData, HomeAssistant, State, callback
 from homeassistant.helpers.debounce import Debouncer
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
@@ -18,7 +19,7 @@ from .const import (
     CONF_BATTERY_CAPACITY, CONF_BATTERY_RESERVE, CONF_EV_CONNECTED, CONF_EV_CONSUMPTION,
     CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_TARGET_ENTITY,
     DEFAULT_BATTERY_RESERVE, DEFAULT_EV_CONSUMPTION, DEFAULT_EV_MAX_KW, DEFAULT_EV_MIN_PV_KW,
-    DEFAULT_EV_TARGET,
+    DEFAULT_EV_TARGET, SCHEDULE_FALLBACK_MODE, SCHEDULE_MODES, SCHEDULE_STORE_VERSION,
     CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER,
     CONF_EV_SOC, CONF_FEED_IN, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE,
     CONF_EV_CAPACITY, CONF_PRICE_ENTITY, CONF_PV_POWER, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
@@ -26,9 +27,10 @@ from .const import (
     STALE_CHECK_INTERVAL_S,
 )
 from .balance import async_get_balance
+from .check import plausibility
 from .history import async_get_history
 from .recommend import recommendations
-from .planner import SurplusHour, ev_plan, hours_until_reserve
+from .planner import SurplusHour, charge_schedule, ev_plan, hours_until_reserve, next_deadline, slots_from_hours
 from .model import Inputs, Snapshot, compute, cost_rate, to_watts
 
 _LOGGER = logging.getLogger(__name__)
@@ -61,6 +63,14 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self.updated: str | None = None
         self._history: tuple[Any, Any, dict[str, Any]] | None = None
         self._balance: tuple[Any, dict[str, Any]] | None = None
+        # Charging scheduler: what the user asked for (stored) and what it did (memory only).
+        self._store: Store[dict[str, Any]] = Store(hass, SCHEDULE_STORE_VERSION, f"{DOMAIN}.ev_schedule")
+        # last_set: the mode this scheduler wrote last; restore: what to put back when it lets go.
+        self.sched: dict[str, Any] = {"ready_by": None, "auto": False, "restore": None, "last_set": None}
+        self._sched_hour: Any = None  # hour of that write
+        self._sched_paused_until: Any = None  # a manual change pauses the automation until then
+        self._sched_busy = False
+        self._tick_hour: int | None = None
         self.stale_after_s = 60 * float(self.conf.get(CONF_STALE_MINUTES, DEFAULT_STALE_MINUTES))
 
     # ------------------------------------------------------------------ setup
@@ -73,6 +83,12 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                c.get(CONF_EV_TARGET_ENTITY), c.get(CONF_EV_MODE_ENTITY), c.get(CONF_EV_CONNECTED)]
         ids += c.get(CONF_PV_POWER, []) + c.get(CONF_CONSUMERS, [])
         return [i for i in dict.fromkeys(ids) if i]
+
+    async def async_load_schedule(self) -> None:
+        """Read the scheduler's settings; before the first refresh, so the first payload has them."""
+        stored = await self._store.async_load()
+        if isinstance(stored, dict):
+            self.sched.update({k: stored.get(k) for k in ("ready_by", "auto", "restore", "last_set") if k in stored})
 
     @callback
     def async_start(self) -> None:
@@ -94,6 +110,11 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
     def _on_tick(self, _now: Any) -> None:
         if self.stale_after_s and self._stale_ids() != self.stale:
             self.hass.async_create_task(self.async_request_refresh(), eager_start=True)
+        # A new hour is a new slot of the charging plan.
+        hour = dt_util.now().hour
+        if self.sched.get("auto") and hour != self._tick_hour:
+            self._tick_hour = hour
+            self.hass.async_create_task(self._async_run_schedule(), eager_start=True)
 
     # ---------------------------------------------------------------- reading
     def _state(self, entity_id: str | None) -> State | None:
@@ -133,6 +154,12 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         st = self._state(entity_id)
         return str(st.attributes.get(ATTR_FRIENDLY_NAME, entity_id)) if st else entity_id
 
+    def icon_of(self, entity_id: str) -> str | None:
+        """The icon set on the entity (e.g. "mdi:heat-pump"), a hint for the panel's symbol."""
+        st = self._state(entity_id)
+        icon = st.attributes.get("icon") if st else None
+        return str(icon) if icon else None
+
     # -------------------------------------------------------------- compute
     async def _async_update_data(self) -> Snapshot:
         c = self.conf
@@ -153,6 +180,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         snapshot = compute(inputs)
         self.cost = cost_rate(snapshot, self.price_eur_kwh(), self.feed_in_eur_kwh())
         self.updated = dt_util.utcnow().isoformat()
+        if self.sched.get("auto") and self.hass.is_running:
+            self.hass.async_create_task(self._async_run_schedule(), eager_start=True)
         return snapshot
 
     # ------------------------------------------------------------- payload
@@ -231,9 +260,138 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         out = []
         for h in hours:
             if h["kind"] == "forecast" and "surplus" in h:
-                day = "heute" if now and h["day"] == now["day"] else "morgen"
-                out.append(SurplusHour(h["t"], f"{day} {h['hour']} Uhr", h["surplus"]))
+                day = "today" if now and h["day"] == now["day"] else "tomorrow"
+                out.append(SurplusHour(h["t"], {"day": day, "hour": h["hour"]}, h["surplus"]))
         return out
+
+    # ------------------------------------------------------------ charging scheduler
+
+    def _mode_options(self) -> list[str]:
+        st = self._state(self.conf.get(CONF_EV_MODE_ENTITY))
+        return list(st.attributes.get("options", [])) if st is not None else []
+
+    def can_automate(self) -> bool:
+        """The scheduler can only switch a mode entity that offers all the modes it uses."""
+        return all(m in self._mode_options() for m in SCHEDULE_MODES)
+
+    def _schedule(self, plan: dict[str, Any], max_kw: float, min_pv_kw: float) -> dict[str, Any]:
+        """The cheapest plan to reach the target by the chosen time, from the timeline's forecast."""
+        sc = self.sched
+        out: dict[str, Any] = {
+            "ready_by": sc.get("ready_by"), "auto": bool(sc.get("auto")), "can_auto": self.can_automate(),
+            "paused": self._sched_paused_until is not None, "held": sc.get("restore") is not None,
+            "state": "off", "plan": None, "deadline": None,
+        }
+        if not sc.get("ready_by"):
+            return out
+        now = dt_util.now()
+        deadline = next_deadline(now, sc["ready_by"], dt_util.get_default_time_zone())
+        if deadline is None:
+            return out
+        out["deadline"] = deadline.isoformat()
+        hist = self._history[2] if self._history else None
+        if not plan.get("known"):
+            out["state"] = "unknown"
+        elif plan.get("done"):
+            out["state"] = "done"
+        elif not hist or not hist.get("hours"):
+            out["state"] = "no_forecast"
+        else:
+            price = self.price_eur_kwh()
+            slots = slots_from_hours(hist["hours"], now, self.surplus_w, price if price is not None else 0.0, deadline)
+            out["plan"] = charge_schedule(slots=slots, need_kwh=plan["need_kwh"], max_kw=max_kw, min_pv_kw=min_pv_kw, feed_in=self.feed_in_eur_kwh())
+            out["state"] = "ok"
+        return out
+
+    async def async_set_schedule(self, *, ready_by: str | None, auto: bool) -> None:
+        """Store what the user chose. Turning the automation off hands the charge mode back."""
+        was_auto = bool(self.sched.get("auto"))
+        self.sched["ready_by"] = ready_by
+        self.sched["auto"] = bool(auto and ready_by)
+        self._sched_paused_until = None
+        if was_auto and not self.sched["auto"]:
+            await self._async_release_mode()
+        await self._store.async_save(self.sched)
+        await self.async_refresh()
+        if self.sched["auto"]:
+            await self._async_run_schedule()
+
+    async def _async_set_mode(self, mode: str) -> bool:
+        entity_id = self.conf.get(CONF_EV_MODE_ENTITY)
+        try:
+            await self.hass.services.async_call("select", "select_option", {"entity_id": entity_id, "option": mode}, blocking=True)
+        except Exception as err:  # noqa: BLE001 - a failing wallbox integration must not break the cockpit
+            _LOGGER.warning("Could not switch %s to %s: %s", entity_id, mode, err)
+            return False
+        self.sched["last_set"] = mode
+        self._sched_hour = dt_util.now().replace(minute=0, second=0, microsecond=0)
+        await self._store.async_save(self.sched)
+        return True
+
+    async def _async_release_mode(self) -> None:
+        """Give the charge mode back to what it was before the scheduler took over."""
+        restore, last = self.sched.get("restore"), self.sched.get("last_set")
+        self.sched["restore"] = self.sched["last_set"] = None
+        st = self._state(self.conf.get(CONF_EV_MODE_ENTITY))
+        # Only touch it if it is still the scheduler's own setting.
+        if restore and st is not None and st.state == last and restore in self._mode_options() and restore != st.state:
+            await self._async_set_mode(restore)
+            self.sched["last_set"] = None
+        await self._store.async_save(self.sched)
+
+    async def _async_run_schedule(self) -> None:
+        """Switch the charge mode to what the plan wants for the current hour.
+
+        Rules that keep it harmless: only with the automation on and a mode entity that offers
+        off, pv and now; never while the car is unplugged; one change per hour; and a mode
+        changed by hand (or by evcc) pauses it until the plan's deadline.
+        """
+        if self._sched_busy or self.closing or not self.sched.get("auto"):
+            return
+        self._sched_busy = True
+        try:
+            await self.async_history()  # the forecast also feeds the plan when no panel is open
+            if self.data is None:
+                return
+            entity_id = self.conf.get(CONF_EV_MODE_ENTITY)
+            st = self._state(entity_id)
+            if st is None or st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN) or not self.can_automate():
+                return
+            now = dt_util.now()
+            if self._sched_paused_until is not None:
+                if now < self._sched_paused_until:
+                    return
+                self._sched_paused_until = None
+            ev = self._ev_payload()
+            sched = ev["schedule"] if ev else None
+            if sched is None or self.ev_connected() is False or sched["state"] != "ok" or not sched["plan"]["slots"]:
+                if self.sched.get("restore") is not None:
+                    await self._async_release_mode()
+                    self.async_update_listeners()
+                return
+            # Changed from outside since the scheduler's last write: the user is in charge now.
+            if self.sched.get("last_set") is not None and st.state != self.sched["last_set"]:
+                self._sched_paused_until = dt_util.parse_datetime(sched["deadline"])
+                self.sched["last_set"] = self.sched["restore"] = None
+                await self._store.async_save(self.sched)
+                self.async_update_listeners()
+                return
+            first = sched["plan"]["slots"][0]
+            # An infeasible deadline means: as much as possible, now.
+            want = first["mode"] if sched["plan"]["feasible"] else "now"
+            hour = now.replace(minute=0, second=0, microsecond=0)
+            if want == st.state:
+                self.sched["last_set"] = want
+                return
+            if self.sched.get("last_set") is not None and self._sched_hour == hour:
+                return  # one change per hour: no flapping when the forecast shifts
+            if self.sched.get("restore") is None:
+                self.sched["restore"] = st.state if st.state in self._mode_options() else SCHEDULE_FALLBACK_MODE
+                await self._store.async_save(self.sched)
+            if await self._async_set_mode(want):
+                self.async_update_listeners()
+        finally:
+            self._sched_busy = False
 
     def _ev_payload(self) -> dict[str, Any] | None:
         c, inp = self.conf, self.inputs
@@ -256,12 +414,13 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             a = target.attributes
             target_ctl = {"min": a.get("min", 0), "max": a.get("max", 100), "step": a.get("step", 1)}
         return {
-            "name": self.name_of(c[CONF_EV_POWER]), "w": inp.ev if inp else None,
+            "id": c[CONF_EV_POWER], "name": self.name_of(c[CONF_EV_POWER]), "w": inp.ev if inp else None,
             "soc": inp.ev_soc if inp else None, "capacity_kwh": c.get(CONF_EV_CAPACITY),
             "target": self.ev_target(), "target_control": target_ctl,
             "mode": None if mode is None else mode.state,
             "mode_options": list(mode.attributes.get("options", [])) if mode is not None else [],
             "connected": connected, "max_kw": max_kw, "min_pv_kw": min_pv, "plan": plan,
+            "schedule": self._schedule(plan, max_kw, min_pv),
         }
 
     def _battery_payload(self) -> dict[str, Any] | None:
@@ -272,12 +431,45 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         capacity = c.get(CONF_BATTERY_CAPACITY)
         soc = inp.battery_soc if inp else None
         return {
+            "id": c[CONF_BATTERY_POWER], "soc_id": c.get(CONF_BATTERY_SOC),
             "name": self.name_of(c[CONF_BATTERY_POWER]), "soc": soc,
             "capacity_kwh": capacity, "reserve": reserve,
             "stored_kwh": round(soc / 100 * capacity, 2) if soc is not None and capacity else None,
             "hours_left": hours_until_reserve(soc, capacity, reserve, s.battery_discharge if s else 0.0),
             "outlook": self._history[2].get("battery_outlook") if self._history else None,
         }
+
+    def _unavailable(self) -> list[str]:
+        """Mapped power entities that are missing or have no usable state."""
+        c = self.conf
+        ids = [c.get(CONF_GRID_POWER), c.get(CONF_HOUSE_POWER), c.get(CONF_BATTERY_POWER), c.get(CONF_EV_POWER)]
+        ids += c.get(CONF_PV_POWER, []) + c.get(CONF_CONSUMERS, [])
+        out = []
+        for eid in dict.fromkeys(i for i in ids if i):
+            st = self._state(eid)
+            if st is None or st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+                out.append(eid)
+        return out
+
+    def checks(self) -> list[dict[str, Any]]:
+        """Plausibility findings for the current readings (see check.py)."""
+        inp, c = self.inputs, self.conf
+        if inp is None or self.data is None:
+            return []
+        readings = [("pv", e, w) for e, w in inp.pv.items()] + [("consumer", e, w) for e, w in inp.consumers.items()]
+        if c.get(CONF_EV_POWER):
+            readings.append(("ev", c[CONF_EV_POWER], inp.ev))
+        if c.get(CONF_BATTERY_POWER):
+            readings.append(("battery", c[CONF_BATTERY_POWER], inp.battery))
+        hist = self._history[2] if self._history else {}
+        ids = [i for _, i, _ in readings] + [c.get(CONF_GRID_POWER), c.get(CONF_HOUSE_POWER)]
+        return plausibility(
+            self.data, readings=readings, names={e: self.name_of(e) for e in ids if e},
+            unavailable=self._unavailable(), stale=sorted(self.stale), house_meter=bool(c.get(CONF_HOUSE_POWER)),
+            ev_max_kw=float(c.get(CONF_EV_MAX_KW, DEFAULT_EV_MAX_KW)) if c.get(CONF_EV_POWER) else None,
+            yesterday=(hist.get("totals") or {}).get("yesterday"),
+            missing_stats=hist.get("missing"),
+        )
 
     def payload(self) -> dict[str, Any]:
         """Everything the panel needs, JSON-serialisable."""
@@ -286,13 +478,16 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         c = self.conf
         out: dict[str, Any] = {
             "loaded": True,
+            "configured": bool(c.get(CONF_GRID_POWER)),
+            "grid_id": c.get(CONF_GRID_POWER),
             "snapshot": snap.as_dict() if snap else None,
             "sources": {
                 "pv": [{"id": e, "name": self.name_of(e), "w": inp.pv.get(e) if inp else None}
                        for e in c.get(CONF_PV_POWER, [])],
                 "battery": self._battery_payload(),
             },
-            "consumers": [{"id": e, "name": self.name_of(e), "w": inp.consumers.get(e) if inp else None}
+            "consumers": [{"id": e, "name": self.name_of(e), "icon": self.icon_of(e),
+                           "w": inp.consumers.get(e) if inp else None}
                           for e in c.get(CONF_CONSUMERS, [])],
             "ev": self._ev_payload(),
             "surplus_w": self.surplus_w,
@@ -300,6 +495,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "feed_in": self.feed_in_eur_kwh(),
             "cost_rate": self.cost,
             "stale": sorted(self.stale),
+            "checks": self.checks(),
             "updated": self.updated,
         }
         out["tips"] = recommendations(

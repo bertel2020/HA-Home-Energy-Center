@@ -1,6 +1,8 @@
 {
  "Jetzt": {
   "loaded": true,
+  "configured": true,
+  "grid_id": "sensor.grid",
   "snapshot": {
    "grid_import": 1950,
    "grid_export": 0.0,
@@ -42,6 +44,7 @@
     }
    ],
    "battery": {
+    "id": "sensor.solarbank",
     "name": "Solarbank",
     "soc": 14,
     "capacity_kwh": 3.2,
@@ -108,6 +111,7 @@
    }
   ],
   "ev": {
+   "id": "sensor.wallbox",
    "name": "Audi A6 e-tron",
    "w": 0,
    "soc": 49,
@@ -144,6 +148,16 @@
     "pv_first": null,
     "pv_kwh": 0.0,
     "pv_covers": false
+   },
+   "schedule": {
+    "ready_by": null,
+    "auto": false,
+    "can_auto": true,
+    "paused": false,
+    "held": false,
+    "state": "off",
+    "plan": null,
+    "deadline": null
    }
   },
   "surplus_w": 0.0,
@@ -154,51 +168,94 @@
   "updated": "2026-12-08T11:17:00+01:00",
   "tips": [
    {
+    "id": "long_run",
+    "c": "warnc",
+    "prio": 2,
+    "p": {
+     "name": "Warmwasser",
+     "icon": null,
+     "hours": 7,
+     "usual": 1
+    }
+   },
+   {
     "id": "ev_no_sun",
     "c": "ev",
     "prio": 3,
-    "title": "Das Auto nicht auf Sonne warten lassen",
-    "text": "Für Sonnenladen braucht die Wallbox mindestens 1,4 kW Überschuss, der ist weder heute noch morgen zu erwarten. 49 % reichen für etwa 219 km."
+    "p": {
+     "min_pv_kw": 1.4,
+     "soc": 49,
+     "km_now": 219
+    }
    },
    {
     "id": "bat_empty",
     "c": "bat",
     "prio": 4,
-    "title": "Der Akku ist gegen 13 Uhr leer",
-    "text": "Danach kommt der Strom wieder aus dem Netz. Wer abends kochen oder waschen will, macht das besser vorher."
+    "p": {
+     "hour": 13
+    }
    },
    {
     "id": "no_window",
     "c": "grid",
     "prio": 5,
-    "title": "Heute und morgen kommt kaum Sonnenüberschuss",
-    "text": "Große Geräte laufen also ohnehin mit Netzstrom. Die Uhrzeit spielt beim festen Preis keine Rolle."
+    "p": {}
    },
    {
     "id": "bat_low",
     "c": "bat",
     "prio": 6,
-    "title": "Der Akku wird heute nur etwa 7 % voll",
-    "text": "Die Sonne reicht nicht für mehr. Er entlastet vor allem den frühen Abend."
+    "p": {
+     "peak": 7
+    }
    },
    {
     "id": "dynamic",
     "c": "grid",
     "prio": 7,
-    "title": "Dein fester Preis war diesen Monat etwa 3,07 € günstiger als ein dynamischer Tarif",
-    "text": "Gerechnet mit deinem Netzbezug von 249,8 kWh in 179 Stunden mit Börsenpreis, plus Aufschlag für Netzentgelte und Steuern."
+    "p": {
+     "cheaper": false,
+     "eur": 3.07,
+     "import_kwh": 249.8,
+     "hours": 179
+    }
    },
    {
     "id": "base_load",
     "c": "grid",
     "prio": 8,
-    "title": "Nachts läuft eine Grundlast von etwa 1279 W",
-    "text": "So viel braucht das Haus, auch wenn alle schlafen, das sind im Jahr etwa 3.182 €. Messsteckdosen zeigen, wo sie herkommt."
+    "p": {
+     "w": 1279,
+     "year_eur": 3181.95
+    }
+   }
+  ],
+  "checks": [
+   {
+    "id": "balance_ok",
+    "level": "ok",
+    "p": {
+     "delta": 11,
+     "house": 2664,
+     "meter": 2653
+    }
+   },
+   {
+    "id": "rest_high",
+    "level": "info",
+    "p": {
+     "w": 1100,
+     "house": 2664,
+     "share": 41
+    }
    }
   ]
  },
  "Sommermittag": {
   "loaded": true,
+  "configured": true,
+  "grid_id": "sensor.grid",
   "snapshot": {
    "grid_import": 0.0,
    "grid_export": 1070,
@@ -240,6 +297,7 @@
     }
    ],
    "battery": {
+    "id": "sensor.solarbank",
     "name": "Solarbank",
     "soc": 62,
     "capacity_kwh": 3.2,
@@ -306,6 +364,7 @@
    }
   ],
   "ev": {
+   "id": "sensor.wallbox",
    "name": "Audi A6 e-tron",
    "w": 2800,
    "soc": 63,
@@ -342,6 +401,250 @@
     "pv_first": "heute 14 Uhr",
     "pv_kwh": 11.2,
     "pv_covers": false
+   },
+   "schedule": {
+    "ready_by": "07:00",
+    "auto": false,
+    "can_auto": true,
+    "paused": false,
+    "held": false,
+    "state": "ok",
+    "plan": {
+     "slots": [
+      {
+       "t": "2026-12-08T10:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 11,
+       "kwh": 3.2,
+       "pv_kwh": 3.2,
+       "grid_kwh": 0.0,
+       "price": 0.3031,
+       "surplus": 4470,
+       "mode": "pv"
+      },
+      {
+       "t": "2026-12-08T11:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 12,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2992,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T12:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 13,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2994,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T13:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 14,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.311,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T14:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 15,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3279,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T15:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 16,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3391,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T16:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 17,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.346,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T17:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 18,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3538,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T18:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 19,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.335,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T19:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 20,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3048,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T20:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 21,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2551,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T21:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 22,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2244,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T22:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 23,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2076,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T23:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 0,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2067,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T00:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 1,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.191,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T01:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 2,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.1757,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T02:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 3,
+       "kwh": 1.9,
+       "pv_kwh": 0.0,
+       "grid_kwh": 1.9,
+       "price": 0.1634,
+       "surplus": 0,
+       "mode": "now"
+      },
+      {
+       "t": "2026-12-09T03:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 4,
+       "kwh": 11.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 11.0,
+       "price": 0.1611,
+       "surplus": 0,
+       "mode": "now"
+      },
+      {
+       "t": "2026-12-09T04:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 5,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.1647,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T05:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 6,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.1864,
+       "surplus": 0,
+       "mode": "off"
+      }
+     ],
+     "need_kwh": 16.1,
+     "feasible": true,
+     "short_kwh": 0.0,
+     "cost_eur": 2.34,
+     "cost_asap_eur": 4.13,
+     "saving_eur": 1.79,
+     "pv_kwh": 3.2,
+     "grid_kwh": 12.9,
+     "pv_share": 0.199,
+     "first": "2026-12-08T10:00:00+00:00",
+     "last_end": "2026-12-09T04:00:00+00:00"
+    },
+    "deadline": "2026-12-09T07:00:00+01:00"
    }
   },
   "surplus_w": 4470,
@@ -355,41 +658,83 @@
     "id": "bat_empty",
     "c": "bat",
     "prio": 4,
-    "title": "Der Akku ist gegen 13 Uhr leer",
-    "text": "Danach kommt der Strom wieder aus dem Netz. Wer abends kochen oder waschen will, macht das besser vorher."
+    "p": {
+     "hour": 13
+    }
    },
    {
     "id": "no_window",
     "c": "grid",
     "prio": 5,
-    "title": "Heute und morgen kommt kaum Sonnenüberschuss",
-    "text": "Große Geräte laufen also ohnehin mit Netzstrom. Die Uhrzeit spielt beim festen Preis keine Rolle."
+    "p": {}
    },
    {
     "id": "bat_low",
     "c": "bat",
     "prio": 6,
-    "title": "Der Akku wird heute nur etwa 7 % voll",
-    "text": "Die Sonne reicht nicht für mehr. Er entlastet vor allem den frühen Abend."
+    "p": {
+     "peak": 7
+    }
    },
    {
     "id": "dynamic",
     "c": "grid",
     "prio": 7,
-    "title": "Dein fester Preis war diesen Monat etwa 3,07 € günstiger als ein dynamischer Tarif",
-    "text": "Gerechnet mit deinem Netzbezug von 249,8 kWh in 179 Stunden mit Börsenpreis, plus Aufschlag für Netzentgelte und Steuern."
+    "p": {
+     "cheaper": false,
+     "eur": 3.07,
+     "import_kwh": 249.8,
+     "hours": 179
+    }
    },
    {
     "id": "base_load",
     "c": "grid",
     "prio": 8,
-    "title": "Nachts läuft eine Grundlast von etwa 1279 W",
-    "text": "So viel braucht das Haus, auch wenn alle schlafen, das sind im Jahr etwa 3.182 €. Messsteckdosen zeigen, wo sie herkommt."
+    "p": {
+     "w": 1279,
+     "year_eur": 3181.95
+    }
+   }
+  ],
+  "checks": [
+   {
+    "id": "double",
+    "level": "warn",
+    "p": {
+     "a": "Kostal Piko",
+     "b": "Technik Kostal Piko",
+     "w": 4600,
+     "roles": [
+      "pv",
+      "pv"
+     ]
+    }
+   },
+   {
+    "id": "mismatch",
+    "level": "warn",
+    "p": {
+     "delta": -1200,
+     "house": 2300,
+     "meter": 3500
+    }
+   },
+   {
+    "id": "no_stats",
+    "level": "info",
+    "p": {
+     "names": [
+      "Heizstab"
+     ]
+    }
    }
   ]
  },
  "Abend, Akku entlädt": {
   "loaded": true,
+  "configured": true,
+  "grid_id": "sensor.grid",
   "snapshot": {
    "grid_import": 650,
    "grid_export": 0.0,
@@ -431,6 +776,7 @@
     }
    ],
    "battery": {
+    "id": "sensor.solarbank",
     "name": "Solarbank",
     "soc": 41,
     "capacity_kwh": 3.2,
@@ -497,6 +843,7 @@
    }
   ],
   "ev": {
+   "id": "sensor.wallbox",
    "name": "Audi A6 e-tron",
    "w": 0,
    "soc": 80,
@@ -546,41 +893,51 @@
     "id": "bat_empty",
     "c": "bat",
     "prio": 4,
-    "title": "Der Akku ist gegen 13 Uhr leer",
-    "text": "Danach kommt der Strom wieder aus dem Netz. Wer abends kochen oder waschen will, macht das besser vorher."
+    "p": {
+     "hour": 13
+    }
    },
    {
     "id": "no_window",
     "c": "grid",
     "prio": 5,
-    "title": "Heute und morgen kommt kaum Sonnenüberschuss",
-    "text": "Große Geräte laufen also ohnehin mit Netzstrom. Die Uhrzeit spielt beim festen Preis keine Rolle."
+    "p": {}
    },
    {
     "id": "bat_low",
     "c": "bat",
     "prio": 6,
-    "title": "Der Akku wird heute nur etwa 7 % voll",
-    "text": "Die Sonne reicht nicht für mehr. Er entlastet vor allem den frühen Abend."
+    "p": {
+     "peak": 7
+    }
    },
    {
     "id": "dynamic",
     "c": "grid",
     "prio": 7,
-    "title": "Dein fester Preis war diesen Monat etwa 3,07 € günstiger als ein dynamischer Tarif",
-    "text": "Gerechnet mit deinem Netzbezug von 249,8 kWh in 179 Stunden mit Börsenpreis, plus Aufschlag für Netzentgelte und Steuern."
+    "p": {
+     "cheaper": false,
+     "eur": 3.07,
+     "import_kwh": 249.8,
+     "hours": 179
+    }
    },
    {
     "id": "base_load",
     "c": "grid",
     "prio": 8,
-    "title": "Nachts läuft eine Grundlast von etwa 1279 W",
-    "text": "So viel braucht das Haus, auch wenn alle schlafen, das sind im Jahr etwa 3.182 €. Messsteckdosen zeigen, wo sie herkommt."
+    "p": {
+     "w": 1279,
+     "year_eur": 3181.95
+    }
    }
-  ]
+  ],
+  "checks": []
  },
  "Auto lädt": {
   "loaded": true,
+  "configured": true,
+  "grid_id": "sensor.grid",
   "snapshot": {
    "grid_import": 13200,
    "grid_export": 0.0,
@@ -622,6 +979,7 @@
     }
    ],
    "battery": {
+    "id": "sensor.solarbank",
     "name": "Solarbank",
     "soc": 7,
     "capacity_kwh": 3.2,
@@ -688,6 +1046,7 @@
    }
   ],
   "ev": {
+   "id": "sensor.wallbox",
    "name": "Audi A6 e-tron",
    "w": 11000,
    "soc": 52,
@@ -724,6 +1083,250 @@
     "pv_first": null,
     "pv_kwh": 0.0,
     "pv_covers": false
+   },
+   "schedule": {
+    "ready_by": "07:00",
+    "auto": true,
+    "can_auto": true,
+    "paused": false,
+    "held": true,
+    "state": "ok",
+    "plan": {
+     "slots": [
+      {
+       "t": "2026-12-08T10:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 11,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3031,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T11:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 12,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2992,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T12:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 13,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2994,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T13:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 14,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.311,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T14:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 15,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3279,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T15:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 16,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3391,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T16:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 17,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.346,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T17:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 18,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3538,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T18:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 19,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.335,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T19:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 20,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3048,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T20:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 21,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2551,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T21:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 22,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2244,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T22:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 23,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2076,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T23:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 0,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2067,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T00:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 1,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.191,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T01:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 2,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.1757,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T02:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 3,
+       "kwh": 11.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 11.0,
+       "price": 0.1634,
+       "surplus": 0,
+       "mode": "now"
+      },
+      {
+       "t": "2026-12-09T03:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 4,
+       "kwh": 11.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 11.0,
+       "price": 0.1611,
+       "surplus": 0,
+       "mode": "now"
+      },
+      {
+       "t": "2026-12-09T04:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 5,
+       "kwh": 4.6,
+       "pv_kwh": 0.0,
+       "grid_kwh": 4.6,
+       "price": 0.1647,
+       "surplus": 0,
+       "mode": "now"
+      },
+      {
+       "t": "2026-12-09T05:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 6,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.1864,
+       "surplus": 0,
+       "mode": "off"
+      }
+     ],
+     "need_kwh": 26.6,
+     "feasible": true,
+     "short_kwh": 0.0,
+     "cost_eur": 4.33,
+     "cost_asap_eur": 7.99,
+     "saving_eur": 3.66,
+     "pv_kwh": 0.0,
+     "grid_kwh": 26.6,
+     "pv_share": 0.0,
+     "first": "2026-12-09T02:00:00+00:00",
+     "last_end": "2026-12-09T05:00:00+00:00"
+    },
+    "deadline": "2026-12-09T07:00:00+01:00"
    }
   },
   "surplus_w": 0.0,
@@ -734,44 +1337,65 @@
   "updated": "2026-12-08T11:17:00+01:00",
   "tips": [
    {
+    "id": "long_run",
+    "c": "warnc",
+    "prio": 2,
+    "p": {
+     "name": "Warmwasser",
+     "icon": null,
+     "hours": 7,
+     "usual": 1
+    }
+   },
+   {
     "id": "bat_empty",
     "c": "bat",
     "prio": 4,
-    "title": "Der Akku ist gegen 13 Uhr leer",
-    "text": "Danach kommt der Strom wieder aus dem Netz. Wer abends kochen oder waschen will, macht das besser vorher."
+    "p": {
+     "hour": 13
+    }
    },
    {
     "id": "no_window",
     "c": "grid",
     "prio": 5,
-    "title": "Heute und morgen kommt kaum Sonnenüberschuss",
-    "text": "Große Geräte laufen also ohnehin mit Netzstrom. Die Uhrzeit spielt beim festen Preis keine Rolle."
+    "p": {}
    },
    {
     "id": "bat_low",
     "c": "bat",
     "prio": 6,
-    "title": "Der Akku wird heute nur etwa 7 % voll",
-    "text": "Die Sonne reicht nicht für mehr. Er entlastet vor allem den frühen Abend."
+    "p": {
+     "peak": 7
+    }
    },
    {
     "id": "dynamic",
     "c": "grid",
     "prio": 7,
-    "title": "Dein fester Preis war diesen Monat etwa 3,07 € günstiger als ein dynamischer Tarif",
-    "text": "Gerechnet mit deinem Netzbezug von 249,8 kWh in 179 Stunden mit Börsenpreis, plus Aufschlag für Netzentgelte und Steuern."
+    "p": {
+     "cheaper": false,
+     "eur": 3.07,
+     "import_kwh": 249.8,
+     "hours": 179
+    }
    },
    {
     "id": "base_load",
     "c": "grid",
     "prio": 8,
-    "title": "Nachts läuft eine Grundlast von etwa 1279 W",
-    "text": "So viel braucht das Haus, auch wenn alle schlafen, das sind im Jahr etwa 3.182 €. Messsteckdosen zeigen, wo sie herkommt."
+    "p": {
+     "w": 1279,
+     "year_eur": 3181.95
+    }
    }
-  ]
+  ],
+  "checks": []
  },
  "Netzzähler offline": {
   "loaded": true,
+  "configured": true,
+  "grid_id": "sensor.grid",
   "snapshot": {
    "grid_import": 1939,
    "grid_export": 0.0,
@@ -815,6 +1439,7 @@
     }
    ],
    "battery": {
+    "id": "sensor.solarbank",
     "name": "Solarbank",
     "soc": 14,
     "capacity_kwh": 3.2,
@@ -881,6 +1506,7 @@
    }
   ],
   "ev": {
+   "id": "sensor.wallbox",
    "name": "Audi A6 e-tron",
    "w": 0,
    "soc": 49,
@@ -917,6 +1543,250 @@
     "pv_first": null,
     "pv_kwh": 0.0,
     "pv_covers": false
+   },
+   "schedule": {
+    "ready_by": "07:00",
+    "auto": false,
+    "can_auto": true,
+    "paused": false,
+    "held": false,
+    "state": "ok",
+    "plan": {
+     "slots": [
+      {
+       "t": "2026-12-08T10:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 11,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3031,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T11:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 12,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2992,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T12:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 13,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2994,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T13:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 14,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.311,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T14:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 15,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3279,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T15:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 16,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3391,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T16:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 17,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.346,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T17:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 18,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3538,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T18:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 19,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.335,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T19:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 20,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3048,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T20:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 21,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2551,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T21:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 22,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2244,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T22:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 23,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2076,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T23:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 0,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2067,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T00:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 1,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.191,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T01:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 2,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.1757,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T02:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 3,
+       "kwh": 11.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 11.0,
+       "price": 0.1634,
+       "surplus": 0,
+       "mode": "now"
+      },
+      {
+       "t": "2026-12-09T03:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 4,
+       "kwh": 11.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 11.0,
+       "price": 0.1611,
+       "surplus": 0,
+       "mode": "now"
+      },
+      {
+       "t": "2026-12-09T04:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 5,
+       "kwh": 7.4,
+       "pv_kwh": 0.0,
+       "grid_kwh": 7.4,
+       "price": 0.1647,
+       "surplus": 0,
+       "mode": "now"
+      },
+      {
+       "t": "2026-12-09T05:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 6,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.1864,
+       "surplus": 0,
+       "mode": "off"
+      }
+     ],
+     "need_kwh": 29.4,
+     "feasible": true,
+     "short_kwh": 0.0,
+     "cost_eur": 4.79,
+     "cost_asap_eur": 8.83,
+     "saving_eur": 4.04,
+     "pv_kwh": 0.0,
+     "grid_kwh": 29.4,
+     "pv_share": 0.0,
+     "first": "2026-12-09T02:00:00+00:00",
+     "last_end": "2026-12-09T05:00:00+00:00"
+    },
+    "deadline": "2026-12-09T07:00:00+01:00"
    }
   },
   "surplus_w": 0.0,
@@ -929,51 +1799,84 @@
   "updated": "2026-12-08T11:17:00+01:00",
   "tips": [
    {
+    "id": "long_run",
+    "c": "warnc",
+    "prio": 2,
+    "p": {
+     "name": "Warmwasser",
+     "icon": null,
+     "hours": 7,
+     "usual": 1
+    }
+   },
+   {
     "id": "ev_no_sun",
     "c": "ev",
     "prio": 3,
-    "title": "Das Auto nicht auf Sonne warten lassen",
-    "text": "Für Sonnenladen braucht die Wallbox mindestens 1,4 kW Überschuss, der ist weder heute noch morgen zu erwarten. 49 % reichen für etwa 219 km."
+    "p": {
+     "min_pv_kw": 1.4,
+     "soc": 49,
+     "km_now": 219
+    }
    },
    {
     "id": "bat_empty",
     "c": "bat",
     "prio": 4,
-    "title": "Der Akku ist gegen 13 Uhr leer",
-    "text": "Danach kommt der Strom wieder aus dem Netz. Wer abends kochen oder waschen will, macht das besser vorher."
+    "p": {
+     "hour": 13
+    }
    },
    {
     "id": "no_window",
     "c": "grid",
     "prio": 5,
-    "title": "Heute und morgen kommt kaum Sonnenüberschuss",
-    "text": "Große Geräte laufen also ohnehin mit Netzstrom. Die Uhrzeit spielt beim festen Preis keine Rolle."
+    "p": {}
    },
    {
     "id": "bat_low",
     "c": "bat",
     "prio": 6,
-    "title": "Der Akku wird heute nur etwa 7 % voll",
-    "text": "Die Sonne reicht nicht für mehr. Er entlastet vor allem den frühen Abend."
+    "p": {
+     "peak": 7
+    }
    },
    {
     "id": "dynamic",
     "c": "grid",
     "prio": 7,
-    "title": "Dein fester Preis war diesen Monat etwa 3,07 € günstiger als ein dynamischer Tarif",
-    "text": "Gerechnet mit deinem Netzbezug von 249,8 kWh in 179 Stunden mit Börsenpreis, plus Aufschlag für Netzentgelte und Steuern."
+    "p": {
+     "cheaper": false,
+     "eur": 3.07,
+     "import_kwh": 249.8,
+     "hours": 179
+    }
    },
    {
     "id": "base_load",
     "c": "grid",
     "prio": 8,
-    "title": "Nachts läuft eine Grundlast von etwa 1279 W",
-    "text": "So viel braucht das Haus, auch wenn alle schlafen, das sind im Jahr etwa 3.182 €. Messsteckdosen zeigen, wo sie herkommt."
+    "p": {
+     "w": 1279,
+     "year_eur": 3181.95
+    }
+   }
+  ],
+  "checks": [
+   {
+    "id": "grid_off",
+    "level": "error",
+    "p": {
+     "estimated": true,
+     "stale": true
+    }
    }
   ]
  },
  "Akku speist ein": {
   "loaded": true,
+  "configured": true,
+  "grid_id": "sensor.grid",
   "snapshot": {
    "grid_import": 0.0,
    "grid_export": 300,
@@ -1015,6 +1918,7 @@
     }
    ],
    "battery": {
+    "id": "sensor.solarbank",
     "name": "Solarbank",
     "soc": 80,
     "capacity_kwh": 3.2,
@@ -1081,6 +1985,7 @@
    }
   ],
   "ev": {
+   "id": "sensor.wallbox",
    "name": "Audi A6 e-tron",
    "w": 0,
    "soc": 49,
@@ -1117,6 +2022,250 @@
     "pv_first": null,
     "pv_kwh": 0.0,
     "pv_covers": false
+   },
+   "schedule": {
+    "ready_by": "07:00",
+    "auto": false,
+    "can_auto": true,
+    "paused": false,
+    "held": false,
+    "state": "ok",
+    "plan": {
+     "slots": [
+      {
+       "t": "2026-12-08T10:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 11,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3031,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T11:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 12,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2992,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T12:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 13,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2994,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T13:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 14,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.311,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T14:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 15,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3279,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T15:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 16,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3391,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T16:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 17,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.346,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T17:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 18,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3538,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T18:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 19,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.335,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T19:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 20,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3048,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T20:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 21,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2551,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T21:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 22,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2244,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T22:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 23,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2076,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T23:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 0,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2067,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T00:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 1,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.191,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T01:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 2,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.1757,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T02:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 3,
+       "kwh": 11.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 11.0,
+       "price": 0.1634,
+       "surplus": 0,
+       "mode": "now"
+      },
+      {
+       "t": "2026-12-09T03:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 4,
+       "kwh": 11.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 11.0,
+       "price": 0.1611,
+       "surplus": 0,
+       "mode": "now"
+      },
+      {
+       "t": "2026-12-09T04:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 5,
+       "kwh": 7.4,
+       "pv_kwh": 0.0,
+       "grid_kwh": 7.4,
+       "price": 0.1647,
+       "surplus": 0,
+       "mode": "now"
+      },
+      {
+       "t": "2026-12-09T05:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 6,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.1864,
+       "surplus": 0,
+       "mode": "off"
+      }
+     ],
+     "need_kwh": 29.4,
+     "feasible": true,
+     "short_kwh": 0.0,
+     "cost_eur": 4.79,
+     "cost_asap_eur": 8.83,
+     "saving_eur": 4.04,
+     "pv_kwh": 0.0,
+     "grid_kwh": 29.4,
+     "pv_share": 0.0,
+     "first": "2026-12-09T02:00:00+00:00",
+     "last_end": "2026-12-09T05:00:00+00:00"
+    },
+    "deadline": "2026-12-09T07:00:00+01:00"
    }
   },
   "surplus_w": 0.0,
@@ -1130,48 +2279,61 @@
     "id": "ev_no_sun",
     "c": "ev",
     "prio": 3,
-    "title": "Das Auto nicht auf Sonne warten lassen",
-    "text": "Für Sonnenladen braucht die Wallbox mindestens 1,4 kW Überschuss, der ist weder heute noch morgen zu erwarten. 49 % reichen für etwa 219 km."
+    "p": {
+     "min_pv_kw": 1.4,
+     "soc": 49,
+     "km_now": 219
+    }
    },
    {
     "id": "bat_empty",
     "c": "bat",
     "prio": 4,
-    "title": "Der Akku ist gegen 13 Uhr leer",
-    "text": "Danach kommt der Strom wieder aus dem Netz. Wer abends kochen oder waschen will, macht das besser vorher."
+    "p": {
+     "hour": 13
+    }
    },
    {
     "id": "no_window",
     "c": "grid",
     "prio": 5,
-    "title": "Heute und morgen kommt kaum Sonnenüberschuss",
-    "text": "Große Geräte laufen also ohnehin mit Netzstrom. Die Uhrzeit spielt beim festen Preis keine Rolle."
+    "p": {}
    },
    {
     "id": "bat_low",
     "c": "bat",
     "prio": 6,
-    "title": "Der Akku wird heute nur etwa 7 % voll",
-    "text": "Die Sonne reicht nicht für mehr. Er entlastet vor allem den frühen Abend."
+    "p": {
+     "peak": 7
+    }
    },
    {
     "id": "dynamic",
     "c": "grid",
     "prio": 7,
-    "title": "Dein fester Preis war diesen Monat etwa 3,07 € günstiger als ein dynamischer Tarif",
-    "text": "Gerechnet mit deinem Netzbezug von 249,8 kWh in 179 Stunden mit Börsenpreis, plus Aufschlag für Netzentgelte und Steuern."
+    "p": {
+     "cheaper": false,
+     "eur": 3.07,
+     "import_kwh": 249.8,
+     "hours": 179
+    }
    },
    {
     "id": "base_load",
     "c": "grid",
     "prio": 8,
-    "title": "Nachts läuft eine Grundlast von etwa 1279 W",
-    "text": "So viel braucht das Haus, auch wenn alle schlafen, das sind im Jahr etwa 3.182 €. Messsteckdosen zeigen, wo sie herkommt."
+    "p": {
+     "w": 1279,
+     "year_eur": 3181.95
+    }
    }
-  ]
+  ],
+  "checks": []
  },
  "Ohne Verbraucher": {
   "loaded": true,
+  "configured": true,
+  "grid_id": "sensor.grid",
   "snapshot": {
    "grid_import": 1200,
    "grid_export": 0.0,
@@ -1216,6 +2378,7 @@
   },
   "consumers": [],
   "ev": {
+   "id": "sensor.wallbox",
    "name": "Audi A6 e-tron",
    "w": 0,
    "soc": 49,
@@ -1252,6 +2415,250 @@
     "pv_first": null,
     "pv_kwh": 0.0,
     "pv_covers": false
+   },
+   "schedule": {
+    "ready_by": "07:00",
+    "auto": false,
+    "can_auto": true,
+    "paused": false,
+    "held": false,
+    "state": "ok",
+    "plan": {
+     "slots": [
+      {
+       "t": "2026-12-08T10:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 11,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3031,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T11:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 12,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2992,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T12:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 13,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2994,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T13:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 14,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.311,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T14:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 15,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3279,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T15:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 16,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3391,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T16:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 17,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.346,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T17:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 18,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3538,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T18:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 19,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.335,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T19:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 20,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3048,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T20:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 21,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2551,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T21:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 22,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2244,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T22:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 23,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2076,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T23:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 0,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2067,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T00:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 1,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.191,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T01:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 2,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.1757,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T02:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 3,
+       "kwh": 11.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 11.0,
+       "price": 0.1634,
+       "surplus": 0,
+       "mode": "now"
+      },
+      {
+       "t": "2026-12-09T03:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 4,
+       "kwh": 11.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 11.0,
+       "price": 0.1611,
+       "surplus": 0,
+       "mode": "now"
+      },
+      {
+       "t": "2026-12-09T04:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 5,
+       "kwh": 7.4,
+       "pv_kwh": 0.0,
+       "grid_kwh": 7.4,
+       "price": 0.1647,
+       "surplus": 0,
+       "mode": "now"
+      },
+      {
+       "t": "2026-12-09T05:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 6,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.1864,
+       "surplus": 0,
+       "mode": "off"
+      }
+     ],
+     "need_kwh": 29.4,
+     "feasible": true,
+     "short_kwh": 0.0,
+     "cost_eur": 4.79,
+     "cost_asap_eur": 8.83,
+     "saving_eur": 4.04,
+     "pv_kwh": 0.0,
+     "grid_kwh": 29.4,
+     "pv_share": 0.0,
+     "first": "2026-12-09T02:00:00+00:00",
+     "last_end": "2026-12-09T05:00:00+00:00"
+    },
+    "deadline": "2026-12-09T07:00:00+01:00"
    }
   },
   "surplus_w": 0.0,
@@ -1262,36 +2669,151 @@
   "updated": "2026-12-08T11:17:00+01:00",
   "tips": [
    {
+    "id": "long_run",
+    "c": "warnc",
+    "prio": 2,
+    "p": {
+     "name": "sensor.ww",
+     "icon": null,
+     "hours": 7,
+     "usual": 1
+    }
+   },
+   {
     "id": "ev_no_sun",
     "c": "ev",
     "prio": 3,
-    "title": "Das Auto nicht auf Sonne warten lassen",
-    "text": "Für Sonnenladen braucht die Wallbox mindestens 1,4 kW Überschuss, der ist weder heute noch morgen zu erwarten. 49 % reichen für etwa 219 km."
+    "p": {
+     "min_pv_kw": 1.4,
+     "soc": 49,
+     "km_now": 219
+    }
    },
    {
     "id": "no_window",
     "c": "grid",
     "prio": 5,
-    "title": "Heute und morgen kommt kaum Sonnenüberschuss",
-    "text": "Große Geräte laufen also ohnehin mit Netzstrom. Die Uhrzeit spielt beim festen Preis keine Rolle."
+    "p": {}
    },
    {
     "id": "dynamic",
     "c": "grid",
     "prio": 7,
-    "title": "Dein fester Preis war diesen Monat etwa 3,07 € günstiger als ein dynamischer Tarif",
-    "text": "Gerechnet mit deinem Netzbezug von 249,8 kWh in 179 Stunden mit Börsenpreis, plus Aufschlag für Netzentgelte und Steuern."
+    "p": {
+     "cheaper": false,
+     "eur": 3.07,
+     "import_kwh": 249.8,
+     "hours": 179
+    }
    },
    {
     "id": "base_load",
     "c": "grid",
     "prio": 8,
-    "title": "Nachts läuft eine Grundlast von etwa 1279 W",
-    "text": "So viel braucht das Haus, auch wenn alle schlafen, das sind im Jahr etwa 3.182 €. Messsteckdosen zeigen, wo sie herkommt."
+    "p": {
+     "w": 1279,
+     "year_eur": 3181.95
+    }
    }
-  ]
+  ],
+  "checks": []
  },
  "Neustart": {
   "loaded": false
+ },
+ "Nicht eingerichtet": {
+  "loaded": true,
+  "configured": false,
+  "grid_id": "sensor.grid",
+  "snapshot": {
+   "grid_import": null,
+   "grid_export": null,
+   "pv_total": 0.0,
+   "pv_to_house": 0.0,
+   "pv_to_battery": 0.0,
+   "grid_to_battery": 0.0,
+   "battery_charge": 0.0,
+   "battery_discharge": 0.0,
+   "house": null,
+   "ev": 0.0,
+   "consumers_measured": 0,
+   "rest": null,
+   "mix": null,
+   "self_sufficiency": null,
+   "estimated": true,
+   "plausibility_delta": null,
+   "warnings": [
+    "grid_unavailable"
+   ],
+   "pv_to_grid": 0.0,
+   "battery_to_grid": 0.0,
+   "battery_to_house": 0.0,
+   "grid_to_house": 0.0
+  },
+  "sources": {
+   "pv": [
+    {
+     "id": "sensor.pv_dach",
+     "name": "PV Dach",
+     "w": 0
+    },
+    {
+     "id": "sensor.balkon",
+     "name": "Balkonkraftwerk",
+     "w": 0
+    }
+   ],
+   "battery": null
+  },
+  "consumers": [],
+  "ev": null,
+  "surplus_w": null,
+  "price": 0.284,
+  "feed_in": 0.08,
+  "cost_rate": null,
+  "stale": [
+   "sensor.grid"
+  ],
+  "updated": "2026-12-08T11:17:00+01:00",
+  "tips": [
+   {
+    "id": "long_run",
+    "c": "warnc",
+    "prio": 2,
+    "p": {
+     "name": "sensor.ww",
+     "icon": null,
+     "hours": 7,
+     "usual": 1
+    }
+   },
+   {
+    "id": "no_window",
+    "c": "grid",
+    "prio": 5,
+    "p": {}
+   },
+   {
+    "id": "dynamic",
+    "c": "grid",
+    "prio": 7,
+    "p": {
+     "cheaper": false,
+     "eur": 3.07,
+     "import_kwh": 249.8,
+     "hours": 179
+    }
+   },
+   {
+    "id": "base_load",
+    "c": "grid",
+    "prio": 8,
+    "p": {
+     "w": 1279,
+     "year_eur": 3181.95
+    }
+   }
+  ],
+  "checks": []
  }
 }

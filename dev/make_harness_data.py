@@ -20,14 +20,14 @@ def payload(grid, pv, bat, soc, ev, ev_soc, cons, house_meter=None, price=0.284,
     rate = None
     if cost and s.grid_import is not None:
         rate = s.grid_import / 1000 * price - s.grid_export / 1000 * 0.08
-    return {"loaded": True, "snapshot": s.as_dict(),
+    return {"loaded": True, "configured": True, "grid_id": "sensor.grid", "snapshot": s.as_dict(),
             "sources": {"pv": [{"id": k, "name": n, "w": inp.pv[k]} for k, n in PV.items()],
-                        "battery": {"name": "Solarbank", "soc": soc, "capacity_kwh": 3.2, "reserve": 7,
+                        "battery": {"id": "sensor.solarbank", "name": "Solarbank", "soc": soc, "capacity_kwh": 3.2, "reserve": 7,
                                     "stored_kwh": round(soc / 100 * 3.2, 2),
                                     "hours_left": hours_until_reserve(soc, 3.2, 7, s.battery_discharge),
                                     "outlook": {"soc_sunset": 30.0, "sunset_hour": 16, "soc_peak_today": 30.0, "reserve_at": {"day": "2026-12-08", "hour": 19}, "reserve": 7}} if battery else None},
             "consumers": [{"id": k, "name": n, "w": inp.consumers[k]} for k, n in CONS.items()] if consumers else [],
-            "ev": {"name": "Audi A6 e-tron", "w": ev, "soc": ev_soc, "capacity_kwh": 94.9, "target": 80,
+            "ev": {"id": "sensor.wallbox", "name": "Audi A6 e-tron", "w": ev, "soc": ev_soc, "capacity_kwh": 94.9, "target": 80,
                    "target_control": {"min": 20, "max": 100, "step": 5}, "mode": mode,
                    "mode_options": ["off", "pv", "minpv", "now"], "connected": connected or ev > 0, "max_kw": 11, "min_pv_kw": 1.4,
                    "plan": ev_plan(soc=ev_soc, target=80, capacity_kwh=94.9, max_kw=11, min_pv_kw=1.4, price_eur_kwh=price,
@@ -48,6 +48,7 @@ data = {
     "Akku speist ein": payload(-300, [0, 0], 900, 80, 0, 49, [300, 0, 0, 0, 66, 51, 0, 0, 0]),
     "Ohne Verbraucher": payload(1200, [300, 0], 0, 50, 0, 49, [], consumers=False, battery=False),
     "Neustart": {"loaded": False},
+    "Nicht eingerichtet": {**payload(None, [0, 0], None, None, 0, None, [], consumers=False, battery=False), "configured": False, "ev": None},
 }
 out = Path(__file__).with_name("harness-data.json")
 out.write_text(json.dumps(data, ensure_ascii=False, indent=1))
@@ -77,7 +78,7 @@ for day in range(-7, 2):
         means["sensor.pv_dach"][t] = roof[src]; means["sensor.balkon"][t] = bkw[src]
         house = grid[src] + roof[src] + bkw[src] + batt[src]
         heat = 968 if i % 3 else 1327
-        for k, w in zip(CONS, [heat, 400 if 5 <= i <= 8 else 150, 359 if i in (6, 18) else 0, 120 if 6 <= i <= 9 else 0, 66 if 8 <= i <= 18 else 5, 51.5, 5.4, 0, 0]):
+        for k, w in zip(CONS, [heat, 400 if 5 <= i <= 8 else 150, 359 if i in (6, 18) or (day == 1 and i >= 4) else 0, 120 if 6 <= i <= 9 else 0, 66 if 8 <= i <= 18 else 5, 51.5, 5.4, 0, 0]):
             means[k][t] = w
 fc = {}
 for d, prof in ((0, {11: 760, 12: 910, 13: 1250, 14: 880, 15: 260, 16: 20}), (1, {8: 60, 9: 300, 10: 700, 11: 1000, 12: 1150, 13: 1100, 14: 800, 15: 400, 16: 30})):
@@ -85,6 +86,13 @@ for d, prof in ((0, {11: 760, 12: 910, 13: 1250, 14: 880, 15: 260, 16: 20}), (1,
         fc[(datetime(2026, 12, 8, tzinfo=TZ) + timedelta(days=d)).replace(hour=hr).astimezone(UTC)] = float(wh)
 conf.update(battery_capacity=3.2, battery_reserve=7)
 tl = build_timeline(conf, means, fc, now, TZ, lambda t: 0.284, 0.08, battery_soc_now=14)
+# EPEX Spot prices of 7 to 9 December 2026 (EUR/kWh, already with surcharges) as the comparison curve.
+from custom_components.energy_cockpit.history import add_price_curve  # noqa: E402
+SPOT = [0.25001,0.24233,0.23717,0.23662,0.23283,0.25024,0.37868,0.59781,0.70593,0.59268,0.48991,0.3815,0.34235,0.33356,0.34807,0.39059,0.3945,0.37186,0.39925,0.3428,0.2841,0.23776,0.2237,0.19809,
+        0.19205,0.17582,0.1665,0.15838,0.16569,0.17431,0.20602,0.24683,0.29434,0.30909,0.31031,0.30312,0.29923,0.29944,0.311,0.32791,0.33909,0.34599,0.35376,0.33504,0.30477,0.25507,0.22443,0.20755,
+        0.2067,0.19095,0.17571,0.16339,0.16114,0.16469,0.18638,0.22387,0.22353,0.22419,0.22056,0.21463,0.20558,0.1963,0.19284,0.1913,0.19891,0.21587,0.21274,0.20453,0.19606,0.1832,0.18051,0.1663]
+spot = {yday.astimezone(UTC) + timedelta(hours=i): v for i, v in enumerate(SPOT)}
+add_price_curve(tl, False, spot.get, 0.284)
 tl["available"] = True
 tl["missing"] = []
 Path(__file__).with_name("harness-history.json").write_text(json.dumps(tl, ensure_ascii=False))
@@ -103,5 +111,32 @@ for k, v in data.items():
     if v.get("loaded"):
         v["sources"]["battery"] and v["sources"]["battery"].update(outlook=tl["battery_outlook"])
         v["tips"] = recommendations(v, tl, bal)
+# Data check: a few hand-made findings, in the shape check.py produces.
+CHECKS = {
+    "Jetzt": [{"id": "balance_ok", "level": "ok", "p": {"delta": 11, "house": 2664, "meter": 2653}},
+              {"id": "rest_high", "level": "info", "p": {"w": 1100, "house": 2664, "share": 41}}],
+    "Sommermittag": [{"id": "double", "level": "warn", "p": {"a": "Kostal Piko", "b": "Technik Kostal Piko", "w": 4600, "roles": ["pv", "pv"]}},
+                     {"id": "mismatch", "level": "warn", "p": {"delta": -1200, "house": 2300, "meter": 3500}},
+                     {"id": "no_stats", "level": "info", "p": {"names": ["Heizstab"]}}],
+    "Netzzähler offline": [{"id": "grid_off", "level": "error", "p": {"estimated": True, "stale": True}}],
+}
+for k, v in data.items():
+    if v.get("loaded"):
+        v["checks"] = CHECKS.get(k, [])
+
+# Charging plan for tomorrow 07:00 on EPEX prices; "Auto lädt" shows the running automation.
+from custom_components.energy_cockpit.planner import charge_schedule, slots_from_hours  # noqa: E402
+deadline = datetime(2026, 12, 9, 7, 0, tzinfo=TZ)
+hours = [{**h, "price": h.get("spot", h.get("price"))} for h in tl["hours"]]
+for k, v in data.items():
+    ev = v.get("ev") if v.get("loaded") else None
+    if not ev or not ev["plan"].get("known") or ev["plan"].get("done"):
+        continue
+    slots = slots_from_hours(hours, now, v.get("surplus_w"), 0.284, deadline)
+    plan = charge_schedule(slots=slots, need_kwh=ev["plan"]["need_kwh"], max_kw=11.0, min_pv_kw=1.4, feed_in=0.08)
+    ev["schedule"] = {"ready_by": "07:00", "auto": k == "Auto lädt", "can_auto": True, "paused": False, "held": k == "Auto lädt",
+                      "state": "ok", "plan": plan, "deadline": deadline.isoformat()}
+    if k == "Jetzt":
+        ev["schedule"].update(ready_by=None, plan=None, state="off", deadline=None)
 Path(__file__).with_name("harness-data.json").write_text(json.dumps(data, ensure_ascii=False, indent=1))
 print("wrote balance and tips:", [t["id"] for t in data["Jetzt"]["tips"]])

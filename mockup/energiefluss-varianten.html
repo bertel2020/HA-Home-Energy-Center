@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Energiefluss: Entwürfe</title>
+<meta name="claude:search" content="Vier Entwürfe für die Live-Energiefluss-Grafik des Energy Cockpit (Home Assistant): Stromband als Sankey, Ring als Chord-Diagramm, Kacheln mit Leitungen und Versorgungsleisten. Umschaltbar zwischen Mittag, Abend und Nacht sowie hell und dunkel, im Zeitarchiv-Look.">
+<style>
+@font-face{font-family:'IBM Plex Sans';font-style:normal;font-weight:100 700;font-display:swap;src:url(fonts/ibm-plex-sans-latin.woff2) format('woff2'),url(../custom_components/energy_cockpit/frontend/fonts/ibm-plex-sans-latin.woff2) format('woff2')}
+@font-face{font-family:'IBM Plex Mono';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/ibm-plex-mono-600-latin.woff2) format('woff2'),url(../custom_components/energy_cockpit/frontend/fonts/ibm-plex-mono-600-latin.woff2) format('woff2')}
+:root{color-scheme:light dark;
+--page:light-dark(#F5F6F1,#0E1512);--card:light-dark(#FFFFFF,#171F1B);--surface:light-dark(#EEF1E9,#1E2822);--rule:light-dark(#E1E6DB,#2A362F);--rule-strong:light-dark(#CDD5C4,#3A483E);
+--ink:light-dark(#131C17,#E8ECE4);--mute:light-dark(#4B584E,#9FAC9B);--faint:light-dark(#677064,#838F85);--accent:light-dark(#0C6B5D,#4FC3AE);
+--sans:'IBM Plex Sans',system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,monospace;
+--shadow:0 1px 2px rgba(19,28,23,.06),0 1px 1px rgba(19,28,23,.04);--lift:0 6px 16px -6px rgba(19,28,23,.16),0 2px 6px rgba(19,28,23,.05);
+--pv:#ff9800;--grid:#488fc2;--ret:light-dark(#8353d1,#a280db);--bat-in:#f06292;--bat:#4db6ac;--ev:#43a047;--house:light-dark(#5B6B60,#B5C0B1);--idle:light-dark(#c3cabd,#3a463e);
+--dot:light-dark(rgba(255,255,255,.92),rgba(255,255,255,.85))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark;--shadow:0 1px 2px rgba(0,0,0,.35);--lift:0 8px 20px -6px rgba(0,0,0,.6),0 2px 6px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.045)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:linear-gradient(180deg,transparent,light-dark(rgba(19,28,23,.055),rgba(0,0,0,.3))) fixed,var(--page);color:var(--ink);font:16px/1.5 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:28px max(14px,3vw) 64px}
+h1{font-size:28px;line-height:1.2;font-weight:600;margin:0 0 6px;letter-spacing:-.01em}
+.lead{color:var(--mute);margin:0 0 20px;max-width:68ch}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:0 0 22px;position:sticky;top:0;z-index:3;padding:10px 0;background:color-mix(in srgb,var(--page) 88%,transparent);backdrop-filter:blur(8px)}
+.ctl span{font-size:14px;color:var(--mute)}
+.seg{display:inline-flex;padding:3px;border-radius:10px;background:var(--surface);border:1px solid var(--rule)}
+.seg button{font:inherit;font-size:14px;padding:6px 12px;border:0;border-radius:7px;background:none;color:var(--mute);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);font-weight:600;box-shadow:var(--shadow)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,540px),1fr));gap:20px}
+.card{--bg:var(--card);background:var(--card);border:1px solid var(--rule);border-radius:12px;box-shadow:var(--shadow),var(--lift);padding:20px 22px 18px;display:flex;flex-direction:column}
+.card h2{font-size:19px;font-weight:600;margin:0}
+.card .what{margin:2px 0 16px;color:var(--mute);font-size:15px;max-width:60ch}
+.fig{flex:1;display:flex;align-items:center;justify-content:center;min-height:300px;position:relative}
+.fig svg{display:block;overflow:visible}
+.fig text{font-family:var(--sans)}
+.v{font-family:var(--mono);font-weight:600;font-variant-numeric:tabular-nums}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:16px 0 0;padding-top:14px;border-top:1px solid var(--rule);font-size:14px}
+dt{color:var(--faint)}dd{margin:0;color:var(--mute)}
+.flow{fill:none;stroke-linecap:round;animation:flow var(--d,1.4s) linear infinite}
+.flow.rev{animation-direction:reverse}
+@keyframes flow{to{stroke-dashoffset:-24}}
+@media(prefers-reduced-motion:reduce){.flow{animation:none;opacity:0}}
+.rib{transition:opacity .2s}
+.fig:has(.rib:hover) .rib:not(:hover){opacity:.35}
+
+/* Kacheln */
+.tiles{width:100%;display:grid;grid-template-columns:1fr minmax(150px,1.15fr) 1fr;grid-template-rows:auto auto;gap:26px 64px;position:relative}
+.tiles svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.tile{position:relative;z-index:1;background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;box-shadow:var(--shadow)}
+.tile[data-k=pv]{grid-area:1/1}.tile[data-k=bat]{grid-area:1/3}.tile[data-k=grid]{grid-area:2/1}.tile[data-k=ev]{grid-area:2/3}
+.tile.house{grid-column:2;grid-row:1/3;justify-content:center;align-items:center;text-align:center;border-color:var(--rule-strong);background:var(--surface)}
+.tile .hd{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
+.ico{flex:none;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--c);color:var(--card)}
+.ico svg{position:static;width:16px;height:16px}
+.tile.idle .ico{background:var(--idle)}
+.tile b{font-size:22px;line-height:1.25;margin-top:4px}
+.tile.house b{font-size:30px}
+.tile small{font-size:13px;color:var(--faint)}
+.soc{height:5px;border-radius:3px;background:var(--rule);overflow:hidden;margin-top:6px}
+.soc i{display:block;height:100%;width:var(--p);background:var(--c);transition:width .5s}
+.mix{display:flex;width:120px;height:6px;border-radius:3px;overflow:hidden;background:var(--rule);margin:8px 0 4px}
+.mix i{height:100%;transition:flex-grow .5s}
+@media(max-width:560px){
+  .tiles{grid-template-columns:1fr 1fr;grid-template-rows:auto auto auto;gap:44px 14px}
+  .tile[data-k=bat]{grid-area:1/2}.tile[data-k=grid]{grid-area:3/1}.tile[data-k=ev]{grid-area:3/2}
+  .tile.house{grid-column:1/3;grid-row:2}
+  .tile b{font-size:19px}.tile.house b{font-size:26px}
+}
+
+/* Leisten */
+.bars{width:100%;display:flex;flex-direction:column;gap:16px}
+.bars h3{font-size:13px;font-weight:500;color:var(--faint);margin:0 0 -6px}
+.bars hr{border:0;border-top:1px solid var(--rule);margin:2px 0}
+.lrow .lh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:15px}
+.lrow .lh span{display:flex;align-items:center;gap:8px}
+.lrow .lh i{width:10px;height:10px;border-radius:3px;background:var(--c)}
+.lrow .lh b{font-size:15px}
+.lbar{height:12px;margin-top:6px;border-radius:6px;background:var(--surface);overflow:hidden}
+.lbar div{display:flex;height:100%;width:var(--w);transition:width .5s;gap:2px}
+.lbar div i{height:100%;border-radius:2px;transition:flex-grow .5s;background-image:linear-gradient(90deg,transparent 0 40%,rgba(255,255,255,.35) 50%,transparent 60% 100%);background-size:200% 100%;animation:shine 2.4s linear infinite}
+@keyframes shine{from{background-position:100% 0}to{background-position:-100% 0}}
+@media(prefers-reduced-motion:reduce){.lbar div i{animation:none}}
+.lrow p{margin:4px 0 0;font-size:13px;color:var(--faint)}
+.idle-note{margin:-6px 0 0;font-size:13px;color:var(--faint)}
+#scene{min-height:0}
+/* Kacheln, überarbeitet */
+.hero{margin-bottom:28px}
+.hero .what{margin-bottom:20px}
+.k2{width:100%;display:grid;grid-template-columns:1fr minmax(190px,220px) 1fr;grid-template-rows:auto auto;gap:18px 72px;position:relative;align-items:stretch}
+.k2>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;overflow:visible}
+.t2{--tint:color-mix(in srgb,var(--c) 11%,var(--card));position:relative;z-index:1;display:grid;grid-template-rows:auto auto auto 1fr;gap:2px;padding:14px 16px 12px;border-radius:16px;
+  background:linear-gradient(155deg,var(--tint),var(--card) 62%);border:1px solid color-mix(in srgb,var(--c) 22%,var(--rule));box-shadow:var(--shadow),var(--lift);transition:transform .2s,box-shadow .2s}
+.t2:hover{transform:translateY(-2px)}
+.t2.idle{--c:var(--idle);--tint:var(--card)}
+.t2[data-k=pv]{grid-area:1/1}.t2[data-k=bat]{grid-area:1/3}.t2[data-k=grid]{grid-area:2/1}.t2[data-k=ev]{grid-area:2/3}
+.t2h{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mute)}
+.t2h .ic{flex:none;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent)}
+.t2:not(.idle) .ic{box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 8%,transparent),0 4px 14px -4px color-mix(in srgb,var(--c) 60%,transparent)}
+.t2h .ic svg{width:19px;height:19px}
+.pill{margin-left:auto;font-size:12px;line-height:1;padding:5px 8px 5px 7px;border-radius:99px;color:color-mix(in srgb,var(--c) 75%,var(--ink));background:color-mix(in srgb,var(--c) 13%,transparent);display:inline-flex;gap:4px;align-items:center;white-space:nowrap}
+.t2.idle .pill{color:var(--faint);background:var(--surface)}
+.t2v{display:flex;align-items:baseline;gap:5px;margin-top:8px}
+.t2v b{font-family:var(--mono);font-weight:600;font-size:30px;line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.t2v span{font-size:15px;color:var(--mute)}
+.t2.idle .t2v b{color:var(--faint)}
+.t2 small{font-size:13px;color:var(--faint)}
+.t2 .sp{display:block;width:100%;height:34px;margin-top:8px;align-self:end}
+.socb{display:flex;align-items:center;gap:8px;margin-top:10px;align-self:end;font-size:12px;color:var(--mute);font-family:var(--mono)}
+.socb div{flex:1;height:8px;border-radius:4px;background:var(--surface);overflow:hidden;box-shadow:inset 0 0 0 1px var(--rule)}
+.socb i{display:block;height:100%;width:var(--p);border-radius:4px;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 55%,var(--card)),var(--c));transition:width .6s}
+.hub{grid-column:2;grid-row:1/3;align-self:center;justify-self:center;position:relative;z-index:1;width:min(100%,210px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;text-align:center;
+  background:radial-gradient(circle at 50% 35%,var(--card),var(--surface));box-shadow:var(--lift),0 0 0 1px var(--rule)}
+.hub::before{content:"";position:absolute;inset:-7px;border-radius:50%;background:var(--ring);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 6px));mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 6px))}
+.hub .in{display:flex;flex-direction:column;align-items:center;gap:1px}
+.hub .ic{width:30px;height:30px;color:var(--mute)}
+.hub .lb{font-size:14px;color:var(--mute)}
+.hub b{font-family:var(--mono);font-weight:600;font-size:34px;line-height:1.15;letter-spacing:-.02em}
+.hub b span{font-family:var(--sans);font-size:16px;font-weight:400;color:var(--mute);margin-left:4px;letter-spacing:0}
+.hub small{font-size:13px;color:var(--faint);max-width:13ch}
+.hub small strong{color:var(--ok);font-weight:600}
+.who{margin-top:20px;border-top:1px solid var(--rule);padding-top:4px}
+.who summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;font-size:15px;font-weight:600;color:var(--ink)}
+.who summary::-webkit-details-marker{display:none}
+.who summary::before{content:"";width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(-45deg);transition:transform .2s;margin:0 4px}
+.who[open] summary::before{transform:rotate(45deg)}
+.who summary em{font-style:normal;font-weight:400;color:var(--faint);font-size:14px}
+.who .bars{padding:6px 0 4px}
+@media(max-width:620px){
+  .k2{grid-template-columns:1fr 1fr;grid-template-rows:auto auto auto;gap:56px 12px}
+  .t2[data-k=bat]{grid-area:1/2}.t2[data-k=grid]{grid-area:3/1}.t2[data-k=ev]{grid-area:3/2}
+  .hub{grid-column:1/3;grid-row:2;width:190px}
+  .t2{padding:12px 12px 10px}.t2v b{font-size:24px}.pill{display:none}
+}
+@media(prefers-reduced-motion:reduce){.t2{transition:none}.t2:hover{transform:none}}
+.foot{margin-top:28px;color:var(--faint);font-size:14px;max-width:72ch}
+</style>
+</head>
+<body>
+<main>
+<h1>Entwürfe für den Energiefluss</h1>
+<p class="lead">Alle Entwürfe zeigen dieselben Werte. Stell oben eine Tageszeit ein, um zu sehen, wie jeder Entwurf mit viel Sonne, mit dem Akku am Abend und mit einer ruhigen Nacht umgeht.</p>
+<div class="ctl">
+  <span id="lbl-sc">Tageszeit</span>
+  <div class="seg" role="group" aria-labelledby="lbl-sc" id="sc">
+    <button aria-pressed="true" data-v="mittag">Mittag</button><button aria-pressed="false" data-v="abend">Abend</button><button aria-pressed="false" data-v="nacht">Nacht</button>
+  </div>
+  <span id="lbl-th">Darstellung</span>
+  <div class="seg" role="group" aria-labelledby="lbl-th" id="th">
+    <button aria-pressed="false" data-v="light">Hell</button><button aria-pressed="false" data-v="dark">Dunkel</button>
+  </div>
+</div>
+
+<section class="card hero">
+  <h2>Kacheln mit Leitungen, überarbeitet</h2>
+  <p class="what">Getönte Gerätekacheln mit Tagesverlauf, das Haus als runder Knoten mit Herkunftsring. Darunter lassen sich die Versorgungsleisten aufklappen.</p>
+  <div class="fig" id="tiles2"></div>
+  <details class="who" open><summary>Wer versorgt wen <em id="who-sum"></em></summary><div id="who"></div></details>
+</section>
+<h2 style="font-size:17px;font-weight:600;margin:0 0 12px;color:var(--mute)">Die ersten Entwürfe zum Vergleich</h2>
+<div class="grid">
+  <section class="card">
+    <h2>Stromband</h2>
+    <p class="what">Links die Quellen, rechts wohin der Strom geht. Jedes Band ist so breit wie die Leistung, die gerade fließt.</p>
+    <div class="fig" id="sankey"></div>
+    <dl><dt>Stark bei</dt><dd>exakten Anteilen: man sieht sofort, wie viel Sonne ins Auto geht.</dd><dt>Schwächer bei</dt><dd>sehr kleinen Flüssen, die als dünne Linie enden.</dd></dl>
+  </section>
+
+  <section class="card">
+    <h2>Haus-Szene</h2>
+    <p class="what">Eine schlichte Zeichnung von Haus, Dach, Akku, Wallbox und Netz. Der Strom läuft durch die Leitungen, die man im echten Haus auch hätte.</p>
+    <div class="fig" id="scene"></div>
+    <dl><dt>Stark bei</dt><dd>dem ersten Blick: sofort verständlich, auch für Mitbewohner ohne Technikinteresse.</dd><dt>Schwächer bei</dt><dd>vielen Geräten, jedes neue braucht einen festen Platz in der Zeichnung.</dd></dl>
+  </section>
+
+  <section class="card">
+    <h2>Kacheln mit Leitungen</h2>
+    <p class="what">Jedes Gerät bekommt eine Kachel mit Zustand, das Haus steht in der Mitte. Punkte auf den Leitungen zeigen die Richtung.</p>
+    <div class="fig" id="tiles"></div>
+    <dl><dt>Stark bei</dt><dd>Zusatzinfos wie Ladestand und Reichweite, und auf dem Handy.</dd><dt>Schwächer bei</dt><dd>der Frage, welche Quelle welchen Verbraucher versorgt.</dd></dl>
+  </section>
+
+  <section class="card">
+    <h2>Versorgungsleisten</h2>
+    <p class="what">Keine Grafik im engeren Sinn: pro Verbraucher eine Leiste, eingefärbt nach Herkunft des Stroms.</p>
+    <div class="fig" id="bars"></div>
+    <dl><dt>Stark bei</dt><dd>Lesbarkeit und Barrierefreiheit, wächst mit vielen Verbrauchern mit.</dd><dt>Schwächer bei</dt><dd>dem Gefühl von Bewegung, es wirkt eher wie eine Tabelle.</dd></dl>
+  </section>
+</div>
+<p class="foot">Farben wie im Panel: Sonne, Akku entlädt, Netzbezug, Akku lädt, Einspeisung, Auto. Die Punkte bewegen sich schneller, je mehr Leistung fließt; mit „Bewegung reduzieren“ im System stehen sie still.</p>
+</main>
+
+<script>
+const ICONS = {
+  pv: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>',
+  grid: '<path d="M12 2 7 22M12 2l5 20M8.5 15h7M9.6 10h4.8M5 6h14M7 6l5 4 5-4"/>',
+  bat: '<rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 10.5v3M6.5 10v4M9.5 10v4"/>',
+  ev: '<path d="M3 16v-3l2-5h14l2 5v3z"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/>',
+  house: '<path d="M3 11 12 3l9 8M5 9.5V21h14V9.5"/>',
+};
+const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>`;
+
+// Sources and sinks; the battery and the grid appear once on each side.
+const SRC = [{ k: "pv", n: "Sonne", c: "pv" }, { k: "bat", n: "Akku entlädt", c: "bat" }, { k: "grid", n: "Netzbezug", c: "grid" }];
+const SNK = [{ k: "house", n: "Haus", c: "house" }, { k: "ev", n: "Auto", c: "ev" }, { k: "batIn", n: "Akku lädt", c: "bat-in" }, { k: "ret", n: "Einspeisung", c: "ret" }];
+
+const SC = {
+  mittag: { flows: [["pv", "house", 1400], ["pv", "ev", 3700], ["pv", "batIn", 900], ["pv", "ret", 500]],
+    meta: { pv: "heute 23,4 kWh", soc: 64, evSoc: 58, evSub: "lädt, ca. 240 km", ev: true } },
+  abend: { flows: [["pv", "house", 400], ["bat", "house", 1200], ["bat", "ev", 600], ["grid", "ev", 900]],
+    meta: { pv: "heute 31,2 kWh", soc: 41, evSoc: 71, evSub: "lädt, ca. 290 km", ev: true } },
+  nacht: { flows: [["grid", "house", 450]],
+    meta: { pv: "morgen ca. 18 kWh", soc: 8, evSoc: 80, evSub: "nicht angesteckt", ev: false } },
+};
+let sc = "mittag";
+
+const fmt = (w) => (w >= 1000 ? `${(w / 1000).toFixed(1).replace(".", ",")} kW` : `${Math.round(w)} W`);
+const sum = (k, side) => SC[sc].flows.filter((f) => f[side] === k).reduce((a, f) => a + f[2], 0);
+const out = (k) => sum(k, 0), inn = (k) => sum(k, 1);
+const dur = (w) => `${Math.max(0.5, 2.6 - Math.log10(Math.max(w, 10)) * 0.55).toFixed(2)}s`;
+const col = (c) => `var(--${c})`;
+const el = (id) => document.getElementById(id);
+
+/* A: Sankey */
+function sankey() {
+  const host = el("sankey"), W = host.clientWidth, H = 300, narrow = W < 480;
+  const lab = narrow ? 92 : 128, bw = 10, gap = 18, F = SC[sc].flows;
+  const L = SRC.filter((s) => out(s.k) > 0), R = SNK.filter((s) => inn(s.k) > 0);
+  const tot = F.reduce((a, f) => a + f[2], 0);
+  // Absolute scale up to 5 kW, so a quiet night stays a thin band instead of filling the card.
+  const k = Math.min((H - 20 - gap * (L.length - 1)) / tot, (H - 20 - gap * (R.length - 1)) / tot, (H - 40) / Math.max(tot, 5000));
+  const place = (list, v) => { let y = (H - (tot * k + gap * (list.length - 1))) / 2; const p = {}; for (const s of list) { const h = v(s.k) * k; p[s.k] = { y, h, o: y }; y += h + gap; } return p; };
+  const pL = place(L, out), pR = place(R, inn), xL = lab, xR = W - lab - bw, xm = (xL + bw + xR) / 2;
+  let defs = "", ribs = "", dots = "";
+  // Order flows so bands leave and arrive in the same top-to-bottom order and never cross at the bars.
+  const order = (a, b) => SNK.findIndex((s) => s.k === a[1]) - SNK.findIndex((s) => s.k === b[1]) || SRC.findIndex((s) => s.k === a[0]) - SRC.findIndex((s) => s.k === b[0]);
+  [...F].sort(order).forEach((f, i) => {
+    const s = pL[f[0]], t = pR[f[1]], h = f[2] * k, a = s.o, b = t.o; s.o += h; t.o += h;
+    const x0 = xL + bw, x1 = xR, sc0 = SRC.find((x) => x.k === f[0]).c, sc1 = SNK.find((x) => x.k === f[1]).c;
+    defs += `<linearGradient id="sg${i}" gradientUnits="userSpaceOnUse" x1="${x0}" x2="${x1}"><stop offset="0" style="stop-color:${col(sc0)};stop-opacity:.62"/><stop offset="1" style="stop-color:${col(sc1)};stop-opacity:.5"/></linearGradient>`;
+    ribs += `<path class="rib" fill="url(#sg${i})" d="M${x0},${a}C${xm},${a} ${xm},${b} ${x1},${b}L${x1},${b + h}C${xm},${b + h} ${xm},${a + h} ${x0},${a + h}Z"><title>${SRC.find((x) => x.k === f[0]).n} → ${SNK.find((x) => x.k === f[1]).n}: ${fmt(f[2])}</title></path>`;
+    if (h >= 5) dots += `<path class="flow" style="--d:${dur(f[2])}" stroke="var(--dot)" stroke-width="${Math.min(4, h * 0.42)}" stroke-dasharray="0 24" d="M${x0 + 4},${a + h / 2}C${xm},${a + h / 2} ${xm},${b + h / 2} ${x1 - 4},${b + h / 2}"/>`;
+  });
+  const labels = (list, p, left, v) => {
+    let g = "", last = -99;
+    for (const s of list) {
+      const q = p[s.k], ym = Math.max(q.y + q.h / 2, last + 38); last = ym;
+      const x = left ? xL - 10 : xR + bw + 10, a = left ? "end" : "start";
+      g += `<rect x="${left ? xL : xR}" y="${q.y}" width="${bw}" height="${Math.max(2, q.h)}" rx="3" style="fill:${col(s.c)}"/>`
+        + `<text x="${x}" y="${ym - 4}" text-anchor="${a}" font-size="13" style="fill:var(--mute)">${s.n}</text>`
+        + `<text x="${x}" y="${ym + 14}" text-anchor="${a}" font-size="16" class="v" style="fill:var(--ink)">${fmt(v(s.k))}</text>`;
+    }
+    return g;
+  };
+  host.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="Stromband: ${F.map((f) => `${f[0]} nach ${f[1]} ${fmt(f[2])}`).join(", ")}"><defs>${defs}</defs>${ribs}${dots}${labels(L, pL, true, out)}${labels(R, pR, false, inn)}</svg>`;
+}
+
+/* B: House scene */
+function scene() {
+  const host = el("scene"), m = SC[sc].meta, W = Math.min(host.clientWidth, 560), H = W * 0.64, k = W < 480 ? 1.35 : 1;
+  const pv = out("pv"), batOut = out("bat"), batIn = inn("batIn"), grid = out("grid"), ret = inn("ret"), ev = inn("ev"), house = inn("house");
+  const hub = [262, 232];
+  // One line per device; dir 1 runs towards the hub, -1 away from it.
+  const L = [
+    { d: `M262,128L${hub}`, c: "pv", w: pv, dir: 1 },
+    { d: `M58,124C98,150 132,168 172,176L214,176Q232,176 232,194L232,${hub[1]}L${hub}`, c: ret ? "ret" : "grid", w: ret || grid, dir: ret ? -1 : 1 },
+    { d: `M${hub}L222,${hub[1]}Q206,${hub[1]} 206,248L206,252`, c: batIn ? "bat-in" : "bat", w: batIn || batOut, dir: batIn ? -1 : 1 },
+    { d: `M${hub}L352,${hub[1]}`, c: "ev", w: ev, dir: -1 },
+    { d: `M366,246C384,272 404,262 418,262`, c: "ev", w: ev, dir: -1 },
+  ];
+  let lines = "";
+  for (const l of L) {
+    if (!l.w) { lines += `<path d="${l.d}" fill="none" stroke="var(--idle)" stroke-width="2.5" stroke-dasharray="2 7" stroke-linecap="round"/>`; continue; }
+    lines += `<path d="${l.d}" fill="none" style="stroke:${col(l.c)}" stroke-opacity=".28" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`
+      + `<path d="${l.d}" class="flow ${l.dir < 0 ? "rev" : ""}" style="stroke:${col(l.c)};--d:${dur(l.w)}" stroke-width="8" stroke-dasharray="0 24"/>`;
+  }
+  const lbl = (x, y, n, v, a = "middle", sub = "") => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${15 * k}" style="fill:var(--mute)">${n}</text><text x="${x}" y="${y + 21 * k}" text-anchor="${a}" font-size="${19 * k}" class="v" style="fill:var(--ink)">${v}</text>${sub ? `<text x="${x}" y="${y + 39 * k}" text-anchor="${a}" font-size="${13 * k}" style="fill:var(--faint)">${sub}</text>` : ""}`;
+  const panel = (x) => `<path d="M${x},128 l14,-22 h40 l-14,22z" style="fill:${pv ? "color-mix(in srgb,var(--pv) 70%,var(--card))" : "var(--rule-strong)"}" stroke="var(--card)" stroke-width="1.5"/>`;
+  const soc = Math.round(m.soc / 100 * 36);
+  const svg = `<svg width="${W}" height="${H}" viewBox="0 0 520 332" role="img" aria-label="Haus: Sonne ${fmt(pv)}, Netz ${ret ? `Einspeisung ${fmt(ret)}` : `Bezug ${fmt(grid)}`}, Akku ${fmt(batIn || batOut)}, Auto ${fmt(ev)}, Haus ${fmt(house)}">
+    <line x1="8" x2="512" y1="296" y2="296" stroke="var(--rule-strong)" stroke-width="2"/>
+    <g fill="none" stroke="var(--faint)" stroke-width="2" stroke-linejoin="round"><path d="M38,296 L56,116 L74,296 M44,236h24M48,186h16M40,138h32M58,116v-6"/></g>
+    <rect x="172" y="128" width="180" height="168" rx="4" style="fill:var(--surface)" stroke="var(--rule-strong)" stroke-width="2"/>
+    <rect x="164" y="124" width="196" height="8" rx="2" style="fill:var(--rule-strong)"/>
+    ${panel(186)}${panel(236)}${panel(286)}
+    <rect x="300" y="236" width="30" height="60" rx="2" style="fill:var(--card)" stroke="var(--rule-strong)" stroke-width="2"/>
+    <rect x="190" y="252" width="32" height="40" rx="5" style="fill:var(--card)" stroke="var(--faint)" stroke-width="2"/><rect x="200" y="248" width="12" height="5" rx="1.5" style="fill:var(--faint)"/>
+    <rect x="195" y="${288 - soc}" width="22" height="${soc}" rx="2" style="fill:${col(batIn ? "bat-in" : "bat")}" opacity=".85"/>
+    <rect x="352" y="222" width="14" height="26" rx="3" style="fill:var(--card)" stroke="var(--faint)" stroke-width="2"/>
+    <g style="opacity:${m.ev ? 1 : 0.45}"><path d="M410,286v-18l12,-22h58l18,22v18z" style="fill:var(--card)" stroke="var(--faint)" stroke-width="2" stroke-linejoin="round"/><circle cx="432" cy="288" r="9" style="fill:var(--card)" stroke="var(--faint)" stroke-width="2"/><circle cx="480" cy="288" r="9" style="fill:var(--card)" stroke="var(--faint)" stroke-width="2"/></g>
+    ${lines}
+    <circle cx="${hub[0]}" cy="${hub[1]}" r="7" style="fill:var(--card)" stroke="var(--ink)" stroke-width="3"/>
+    ${lbl(262, 98 - 40 * k, "Sonne", fmt(pv), "middle", m.pv)}
+    ${lbl(80, 106 - 40 * k, "Netz", fmt(ret || grid), "start", ret ? "Einspeisung" : grid ? "Bezug" : "ausgeglichen")}
+    ${lbl(274, 170 - 6 * k, "Haus", fmt(house), "start")}
+    <text x="230" y="${290 - 19 * k}" font-size="${13 * k}" style="fill:var(--mute)">Akku ${m.soc} %</text><text x="230" y="288" font-size="${15 * k}" class="v" style="fill:var(--ink)">${fmt(batIn || batOut)}</text>
+    ${lbl(454, 238 - 40 * k, "Auto", fmt(ev), "middle", m.ev ? `${m.evSoc} %` : "nicht angesteckt")}
+  </svg>`;
+  host.innerHTML = svg;
+}
+
+/* C: Tiles */
+function tiles() {
+  const host = el("tiles"), m = SC[sc].meta, F = SC[sc].flows;
+  const pv = out("pv"), batOut = out("bat"), batIn = inn("batIn"), grid = out("grid"), ret = inn("ret"), ev = inn("ev"), house = inn("house");
+  const own = F.filter((f) => f[0] !== "grid").reduce((a, f) => a + f[2], 0), all = F.reduce((a, f) => a + f[2], 0);
+  const T = [
+    { k: "pv", n: "Sonne", c: "pv", v: pv, sub: m.pv, dir: 1, w: pv, pos: "1/1" },
+    { k: "bat", n: "Akku", c: batIn ? "bat-in" : "bat", v: batIn || batOut, sub: `${batIn ? "lädt" : batOut ? "entlädt" : "Ruhe"}, ${m.soc} %`, soc: m.soc, dir: batIn ? -1 : 1, w: batIn || batOut, pos: "1/3" },
+    { k: "grid", n: "Netz", c: ret ? "ret" : "grid", v: ret || grid, sub: ret ? "Einspeisung" : grid ? "Bezug" : "ausgeglichen", dir: ret ? -1 : 1, w: ret || grid, pos: "2/1" },
+    { k: "ev", n: "Auto", c: "ev", v: ev, sub: m.evSub, soc: m.evSoc, dir: -1, w: ev, pos: "2/3" },
+  ];
+  const mix = SRC.map((s) => ({ c: s.c, w: out(s.k) })).filter((x) => x.w);
+  host.innerHTML = `<div class="tiles"><svg aria-hidden="true"></svg>${T.map((t) => `
+    <div class="tile ${t.w ? "" : "idle"}" data-k="${t.k}" style="--c:${col(t.c)}">
+      <div class="hd"><span class="ico">${icon(t.k)}</span>${t.n}</div>
+      <b class="v">${fmt(t.v)}</b><small>${t.sub}</small>
+      ${t.soc != null ? `<div class="soc"><i style="--p:${t.soc}%"></i></div>` : ""}
+    </div>`).join("")}
+    <div class="tile house" data-k="house"><div class="hd"><span class="ico" style="--c:var(--house)">${icon("house")}</span>Haus</div>
+      <b class="v">${fmt(house)}</b>
+      <div class="mix">${mix.map((x) => `<i style="flex-grow:${x.w};background:${col(x.c)}"></i>`).join("")}</div>
+      <small>${Math.round(own / all * 100)} % eigener Strom</small></div></div>`;
+  const wrap = host.firstElementChild, svg = wrap.querySelector("svg"), box = wrap.getBoundingClientRect();
+  const hr = wrap.querySelector(".house").getBoundingClientRect();
+  const rel = (r) => ({ l: r.left - box.left, r: r.right - box.left, t: r.top - box.top, b: r.bottom - box.top, cx: (r.left + r.right) / 2 - box.left, cy: (r.top + r.bottom) / 2 - box.top });
+  const H = rel(hr);
+  let s = "";
+  for (const t of T) {
+    const q = rel(wrap.querySelector(`[data-k=${t.k}]`).getBoundingClientRect());
+    let a, b;
+    if (q.r <= H.l) { a = [q.r, q.cy]; b = [H.l, q.cy]; } else if (q.l >= H.r) { a = [q.l, q.cy]; b = [H.r, q.cy]; }
+    else if (q.b <= H.t) { a = [q.cx, q.b]; b = [q.cx, H.t]; } else { a = [q.cx, q.t]; b = [q.cx, H.b]; }
+    const d = `M${a}L${b}`;
+    if (!t.w) { s += `<path d="${d}" stroke="var(--idle)" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/>`; continue; }
+    s += `<path d="${d}" style="stroke:${col(t.c)}" stroke-opacity=".3" stroke-width="4" stroke-linecap="round"/>`
+      + `<path d="${d}" class="flow ${t.dir < 0 ? "rev" : ""}" style="stroke:${col(t.c)};--d:${dur(t.w)}" stroke-width="7" stroke-dasharray="0 24"/>`;
+  }
+  svg.innerHTML = s;
+}
+
+/* Kacheln, überarbeitet */
+const NOW = { mittag: 13, abend: 19, nacht: 2 };
+const lerp = (pts, h) => { for (let i = 1; i < pts.length; i++) if (h <= pts[i][0]) { const [a, va] = pts[i - 1], [b, vb] = pts[i]; return va + (vb - va) * (h - a) / (b - a); } return pts.at(-1)[1]; };
+// Invented day curves so the sparklines read like a real day up to "now".
+const DAY = {
+  pv: (h) => (h > 6 && h < 20 ? 7000 * Math.sin(Math.PI * (h - 6) / 14) ** 1.6 : 0),
+  bat: (h) => lerp([[0, 14], [2, 8], [9, 6], [13, 64], [16, 92], [17, 88], [19, 41], [24, 14]], h),
+  grid: (h) => lerp([[0, 450], [6, 500], [7.5, 900], [9, -200], [12, -500], [13, -500], [16, -1200], [17.5, 200], [19, 900], [24, 450]], h),
+  ev: (h) => lerp([[0, 0], [10.9, 0], [11, 3700], [15.4, 3700], [15.5, 0], [17.9, 0], [18, 1500], [21, 1500], [21.1, 0], [24, 0]], h),
+};
+function spark(k, c, h0) {
+  const f = DAY[k], N = 48, pts = [];
+  for (let i = 0; i <= N; i++) pts.push(f(i / N * 24));
+  const lo = k === "bat" ? 0 : Math.min(0, ...pts), hi = k === "bat" ? 100 : Math.max(...pts, 1);
+  const X = (i) => (i / N * 100).toFixed(2), Y = (v) => (30 - (v - lo) / (hi - lo) * 26).toFixed(2), zero = Y(0);
+  const upto = Math.round(h0 / 24 * N);
+  const line = pts.slice(0, upto + 1).map((v, i) => `${i ? "L" : "M"}${X(i)},${Y(v)}`).join("");
+  const id = `sp-${k}`;
+  return `<svg class="sp" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true">
+    <defs><linearGradient id="${id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:${c};stop-opacity:.38"/><stop offset="1" style="stop-color:${c};stop-opacity:0"/></linearGradient></defs>
+    <line x1="0" x2="100" y1="${zero}" y2="${zero}" stroke="var(--rule)" stroke-dasharray="1.5 2" vector-effect="non-scaling-stroke"/>
+    <path d="${line}L${X(upto)},${zero}L0,${zero}Z" fill="url(#${id})"/>
+    <path d="${line}" fill="none" style="stroke:${c}" stroke-width="1.8" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+    <line x1="${X(upto)}" x2="${X(upto)}" y1="2" y2="32" style="stroke:${c}" stroke-opacity=".5" vector-effect="non-scaling-stroke"/>
+  </svg>`;
+}
+const split = (w) => (w >= 1000 ? [(w / 1000).toFixed(1).replace(".", ","), "kW"] : [String(Math.round(w)), "W"]);
+const ARROW = { in: '<svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h8M6.5 2.5 10 6l-3.5 3.5"/></svg>' };
+
+function tiles2() {
+  const host = el("tiles2"), m = SC[sc].meta, F = SC[sc].flows, h0 = NOW[sc];
+  const pv = out("pv"), batOut = out("bat"), batIn = inn("batIn"), grid = out("grid"), ret = inn("ret"), ev = inn("ev"), house = inn("house");
+  const own = F.filter((f) => f[0] !== "grid").reduce((a, f) => a + f[2], 0), all = F.reduce((a, f) => a + f[2], 0);
+  const T = [
+    { k: "pv", n: "Sonne", c: "pv", w: pv, pill: pv ? "liefert" : "dunkel", sub: m.pv, dir: 1, spark: true },
+    { k: "bat", n: "Akku", c: batIn ? "bat-in" : "bat", w: batIn || batOut, pill: batIn ? "lädt" : batOut ? "entlädt" : "Ruhe", dir: batIn ? -1 : 1, soc: m.soc, sub: batIn ? "voll gegen 16 Uhr" : batOut ? "reicht bis ca. 23 Uhr" : "wartet auf Sonne" },
+    { k: "grid", n: "Netz", c: ret ? "ret" : "grid", w: ret || grid, pill: ret ? "Einspeisung" : grid ? "Bezug" : "ausgeglichen", dir: ret ? -1 : 1, sub: ret ? "Vergütung ca. 4 ct/h" : grid ? `kostet ca. ${Math.round(grid / 1000 * 32)} ct/h` : "", spark: true },
+    { k: "ev", n: "Auto", c: "ev", w: ev, pill: ev ? "lädt" : m.ev ? "bereit" : "nicht angesteckt", dir: -1, soc: m.evSoc, sub: m.ev ? m.evSub.replace(/^lädt, /, "") : "zuletzt 80 %, ca. 330 km" },
+  ];
+  const mix = SRC.map((s) => ({ c: s.c, w: out(s.k) })).filter((x) => x.w), mt = mix.reduce((a, x) => a + x.w, 0);
+  let acc = 0;
+  const ring = `conic-gradient(${mix.map((x) => { const a = acc; acc += x.w / mt * 100; return `var(--${x.c}) ${a.toFixed(1)}% ${acc.toFixed(1)}%`; }).join(",")})`;
+  const tile = (t) => {
+    const [v, u] = split(t.w);
+    return `<div class="t2 ${t.w ? "" : "idle"}" data-k="${t.k}" style="${t.w ? `--c:${col(t.c)}` : ""}" role="group" aria-label="${t.n}: ${fmt(t.w)}, ${t.pill}">
+      <div class="t2h"><span class="ic">${icon(t.k)}</span>${t.n}<span class="pill">${t.w ? ARROW.in : ""}${t.pill}</span></div>
+      <div class="t2v"><b>${v}</b><span>${u}</span></div>
+      <small>${t.sub || "&nbsp;"}</small>
+      ${t.soc != null ? `<div class="socb"><div><i style="--p:${t.soc}%"></i></div>${t.soc} %</div>` : spark(t.k, col(t.c), h0)}
+    </div>`;
+  };
+  const [hv, hu] = split(house);
+  host.innerHTML = `<div class="k2"><svg aria-hidden="true"></svg>${T.map(tile).join("")}
+    <div class="hub" style="--ring:${ring}" role="group" aria-label="Haus: ${fmt(house)}, ${Math.round(own / all * 100)} Prozent eigener Strom">
+      <div class="in"><span class="ic">${icon("house")}</span><span class="lb">Haus</span><b>${hv}<span>${hu}</span></b><small><strong style="${own / all < 0.5 ? "color:var(--mute)" : ""}">${Math.round(own / all * 100)} %</strong> eigener Strom</small></div></div></div>`;
+  // Pill arrows point the way the power flows: towards the house for sources, away for consumers.
+  host.querySelectorAll(".t2").forEach((n) => { const t = T.find((x) => x.k === n.dataset.k); const a = n.querySelector(".pill svg"); if (a) { const left = n.getBoundingClientRect().left < host.getBoundingClientRect().left + host.clientWidth / 2; a.style.transform = `rotate(${(t.dir > 0) === left ? 0 : 180}deg)`; } });
+  const wrap = host.firstElementChild, svg = wrap.querySelector("svg"), box = wrap.getBoundingClientRect();
+  const hb = wrap.querySelector(".hub").getBoundingClientRect(), hc = [hb.left + hb.width / 2 - box.left, hb.top + hb.height / 2 - box.top], hr = hb.width / 2 + 8;
+  let defs = `<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>`, s = "";
+  for (const t of T) {
+    const r = wrap.querySelector(`.t2[data-k=${t.k}]`).getBoundingClientRect();
+    const q = { l: r.left - box.left, r: r.right - box.left, t: r.top - box.top, b: r.bottom - box.top };
+    const horiz = q.r <= hc[0] - hr || q.l >= hc[0] + hr;
+    let a, d;
+    if (horiz) {
+      a = [q.r <= hc[0] ? q.r : q.l, (q.t + q.b) / 2];
+      const ang = Math.atan2(a[1] - hc[1], a[0] - hc[0]), b = [hc[0] + Math.cos(ang) * hr, hc[1] + Math.sin(ang) * hr], mx = (a[0] + b[0]) / 2;
+      d = `M${a[0].toFixed(1)},${a[1].toFixed(1)}C${mx.toFixed(1)},${a[1].toFixed(1)} ${mx.toFixed(1)},${b[1].toFixed(1)} ${b[0].toFixed(1)},${b[1].toFixed(1)}`;
+    } else {
+      a = [(q.l + q.r) / 2, q.b <= hc[1] ? q.b : q.t];
+      const ang = Math.atan2(a[1] - hc[1], a[0] - hc[0]), b = [hc[0] + Math.cos(ang) * hr, hc[1] + Math.sin(ang) * hr], my = (a[1] + b[1]) / 2;
+      d = `M${a[0].toFixed(1)},${a[1].toFixed(1)}C${a[0].toFixed(1)},${my.toFixed(1)} ${b[0].toFixed(1)},${my.toFixed(1)} ${b[0].toFixed(1)},${b[1].toFixed(1)}`;
+    }
+    s += `<path d="${d}" fill="none" stroke="var(--rule)" stroke-width="8" stroke-linecap="round"/>`;
+    if (!t.w) continue;
+    const gid = `lg-${t.k}`;
+    defs += `<linearGradient id="${gid}" gradientUnits="userSpaceOnUse" x1="${a[0]}" y1="${a[1]}" x2="${hc[0]}" y2="${hc[1]}"><stop offset="0" style="stop-color:${col(t.c)}"/><stop offset="1" style="stop-color:${col(t.c)};stop-opacity:.35"/></linearGradient>`;
+    s += `<path d="${d}" fill="none" stroke="url(#${gid})" stroke-width="3" stroke-linecap="round"/>`
+      + `<path d="${d}" class="flow ${t.dir < 0 ? "rev" : ""}" style="stroke:${col(t.c)};--d:${dur(t.w)}" stroke-width="6.5" stroke-dasharray="0 24" filter="url(#glow)"/>`;
+  }
+  svg.innerHTML = `<defs>${defs}</defs>${s}`;
+  el("who-sum").textContent = `${F.length} ${F.length === 1 ? "Fluss" : "Flüsse"}, ${fmt(all)} insgesamt`;
+}
+
+/* D: Bars */
+function bars(id = "bars") {
+  const host = el(id), F = SC[sc].flows;
+  const maxIn = Math.max(...SNK.map((s) => inn(s.k)), 1), maxOut = Math.max(...SRC.map((s) => out(s.k)), 1), mx = Math.max(maxIn, maxOut);
+  const row = (s, v, parts, by) => `<div class="lrow ${v ? "" : "idle"}"><div class="lh"><span><i style="--c:${col(s.c)}"></i>${s.n}</span><b class="v">${fmt(v)}</b></div>
+    <div class="lbar"><div style="--w:${(v / mx * 100).toFixed(1)}%">${parts.map((p) => `<i style="flex-grow:${p[2]};background-color:${col(by(p).c)}" title="${by(p).n}: ${fmt(p[2])}"></i>`).join("")}</div></div>
+    <p>${v ? parts.map((p) => `${by(p).n} ${fmt(p[2])}`).join(", ") : "gerade nichts"}</p></div>`;
+  const srcOf = (p) => SRC.find((x) => x.k === p[0]), snkOf = (p) => SNK.find((x) => x.k === p[1]);
+  const rest = (list, v) => { const z = list.filter((s) => !v(s.k)).map((s) => s.n); return z.length ? `<p class="idle-note">Gerade ohne Leistung: ${z.join(", ")}</p>` : ""; };
+  host.innerHTML = `<div class="bars"><h3>Wohin der Strom geht, nach Herkunft</h3>${SNK.filter((s) => inn(s.k)).map((s) => row(s, inn(s.k), F.filter((f) => f[1] === s.k), srcOf)).join("")}${rest(SNK, inn)}
+    <hr><h3>Woher er kommt</h3>${SRC.filter((s) => out(s.k)).map((s) => row(s, out(s.k), F.filter((f) => f[0] === s.k), snkOf)).join("")}${rest(SRC, out)}</div>`;
+}
+
+function all() { tiles2(); bars("who"); sankey(); scene(); tiles(); bars(); }
+const seg = (id, fn) => el(id).addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  el(id).querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+  fn(b.dataset.v);
+});
+seg("sc", (v) => { sc = v; all(); });
+seg("th", (v) => { document.documentElement.dataset.theme = v; });
+el("th").querySelector(`[data-v=${matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"}]`).setAttribute("aria-pressed", "true");
+let rt; new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(all, 60); }).observe(document.querySelector("main"));
+document.fonts.ready.then(all);
+all();
+</script>
+</body>
+</html>

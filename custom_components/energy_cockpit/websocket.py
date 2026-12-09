@@ -7,14 +7,20 @@ from typing import Any
 import voluptuous as vol
 
 from homeassistant.components import websocket_api
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.const import ATTR_DEVICE_CLASS, ATTR_UNIT_OF_MEASUREMENT
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
+from .config_flow import clean, full_schema, validate
 from .const import (
-    CONF_EV_MODE_ENTITY, CONF_EV_TARGET_ENTITY, DOMAIN, SIGNAL_UPDATE, WS_BALANCE, WS_EV_CONTROL, WS_HISTORY,
-    WS_SUBSCRIBE,
+    CONF_EV_MODE_ENTITY, CONF_EV_TARGET_ENTITY, DOMAIN, PRICE_UNITS, SIGNAL_UPDATE, WS_BALANCE, WS_CONFIG,
+    WS_CONFIG_SET, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_HISTORY, WS_SUBSCRIBE, WS_SUGGEST,
 )
+from .model import UNIT_FACTORS
+from .suggest import suggest
 
 
 @callback
@@ -23,7 +29,11 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_subscribe)
     websocket_api.async_register_command(hass, ws_history)
     websocket_api.async_register_command(hass, ws_ev_control)
+    websocket_api.async_register_command(hass, ws_ev_schedule)
     websocket_api.async_register_command(hass, ws_balance)
+    websocket_api.async_register_command(hass, ws_config)
+    websocket_api.async_register_command(hass, ws_config_set)
+    websocket_api.async_register_command(hass, ws_suggest)
 
 
 @callback
@@ -131,6 +141,37 @@ async def ws_ev_control(
     connection.send_result(msg["id"])
 
 
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): WS_EV_SCHEDULE,
+        vol.Required("ready_by"): vol.Any(None, vol.All(str, vol.Match(r"^([01]\d|2[0-3]):[0-5]\d$"))),
+        vol.Optional("auto", default=False): bool,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_ev_schedule(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Set the time the car should be ready and whether the plan switches the charge mode itself.
+
+    Admins only. The automation needs a mode entity that offers off, pv and now; it then only
+    ever writes one of those three options to that one entity.
+    """
+    coordinator = _coordinator(hass)
+    if coordinator is None:
+        connection.send_error(msg["id"], "not_loaded", "Energy Cockpit is not loaded")
+        return
+    if msg["auto"] and not msg["ready_by"]:
+        connection.send_error(msg["id"], "invalid_format", "Automation needs a time")
+        return
+    if msg["auto"] and not coordinator.can_automate():
+        connection.send_error(msg["id"], "not_controllable", "The charge mode entity must offer off, pv and now")
+        return
+    await coordinator.async_set_schedule(ready_by=msg["ready_by"], auto=msg["auto"])
+    connection.send_result(msg["id"])
+
+
 @websocket_api.websocket_command({vol.Required("type"): WS_BALANCE})
 @websocket_api.async_response
 async def ws_balance(
@@ -142,3 +183,124 @@ async def ws_balance(
         connection.send_result(msg["id"], {"available": False, "reason": "not_loaded"})
         return
     connection.send_result(msg["id"], await coordinator.async_balance())
+
+
+@callback
+def _entry(hass: HomeAssistant) -> Any:
+    """The config entry, loaded or not: settings stay editable when setup failed."""
+    entries = hass.config_entries.async_entries(DOMAIN)
+    return entries[0] if entries else None
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_CONFIG})
+@websocket_api.require_admin
+@callback
+def ws_config(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Current role mapping for the settings page. Admins only."""
+    entry = _entry(hass)
+    if entry is None:
+        connection.send_error(msg["id"], "not_set_up", "Energy Cockpit is not set up")
+        return
+    connection.send_result(msg["id"], {"config": dict(entry.options or entry.data)})
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_CONFIG_SET, vol.Required("config"): dict})
+@websocket_api.require_admin
+@callback
+def ws_config_set(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Replace the role mapping. Same checks as the config flow had; the entry reloads itself.
+
+    Field errors come back as a normal result, so the panel can show them next to the field.
+    """
+    entry = _entry(hass)
+    if entry is None:
+        connection.send_error(msg["id"], "not_set_up", "Energy Cockpit is not set up")
+        return
+    try:
+        data = full_schema()(clean(msg["config"]))
+    except vol.MultipleInvalid as err:
+        errors = {}
+        for e in err.errors:
+            key = str(e.path[0]) if e.path else "base"
+            errors[key] = "required" if "required" in str(e.msg) else "invalid"
+        connection.send_result(msg["id"], {"ok": False, "errors": errors})
+        return
+    data = clean(data)
+    errors = validate(hass, data)
+    if errors:
+        connection.send_result(msg["id"], {"ok": False, "errors": errors})
+        return
+    changed = hass.config_entries.async_update_entry(entry, data={}, options=data)
+    # A loaded entry reloads through its update listener; a failed one has none, so retry it here.
+    if entry.state is not ConfigEntryState.LOADED:
+        hass.config_entries.async_schedule_reload(entry.entry_id)
+    connection.send_result(msg["id"], {"ok": True, "changed": changed})
+
+
+# Words that mark the main power or charge sensor of a device among several candidates.
+_POWER_WORDS = ("power", "leistung", "wirkleistung", "rate")
+_SOC_WORDS = ("soc", "ladestand", "state_of_charge", "battery_level", "akku")
+
+
+def _common(a: str, b: str) -> int:
+    n = 0
+    for x, y in zip(a.split(".")[-1], b.split(".")[-1]):
+        if x != y:
+            break
+        n += 1
+    return n
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_SUGGEST})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_suggest(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Role mapping proposed from the Energy dashboard. Admins only; reads, never writes."""
+    try:
+        from homeassistant.components.energy.data import async_get_manager  # noqa: PLC0415
+
+        prefs = (await async_get_manager(hass)).data
+    except Exception:  # noqa: BLE001 - energy not set up or changed: nothing to suggest
+        prefs = None
+
+    reg = er.async_get(hass)
+
+    def attrs(eid: str) -> dict[str, Any]:
+        st = hass.states.get(eid)
+        return dict(st.attributes) if st else {}
+
+    def is_power(eid: str) -> bool:
+        return eid.startswith("sensor.") and DOMAIN not in eid and attrs(eid).get(ATTR_UNIT_OF_MEASUREMENT) in UNIT_FACTORS
+
+    def siblings(eid: str) -> list[str]:
+        entry = reg.async_get(eid)
+        if not entry or not entry.device_id:
+            return []
+        return [e.entity_id for e in er.async_entries_for_device(reg, entry.device_id) if e.entity_id != eid]
+
+    def best(eid: str, cands: list[str], words: tuple[str, ...], device_class: str) -> str | None:
+        if not cands:
+            return None
+        score = lambda c: (attrs(c).get(ATTR_DEVICE_CLASS) == device_class,  # noqa: E731
+                           any(w in c for w in words), _common(c, eid))
+        return max(cands, key=score)
+
+    def power_of(eid: str) -> str | None:
+        return best(eid, [c for c in siblings(eid) if is_power(c)], _POWER_WORDS, "power")
+
+    def soc_of(eid: str) -> str | None:
+        cands = [c for c in siblings(eid) if c.startswith("sensor.")
+                 and (attrs(c).get(ATTR_DEVICE_CLASS) == "battery" or attrs(c).get(ATTR_UNIT_OF_MEASUREMENT) == "%")]
+        return best(eid, cands, _SOC_WORDS, "battery")
+
+    def is_price(eid: str) -> bool:
+        return str(attrs(eid).get(ATTR_UNIT_OF_MEASUREMENT, "")).replace(" ", "").lower() in PRICE_UNITS
+
+    config = suggest(prefs, is_power=is_power, power_of=power_of, soc_of=soc_of, is_price=is_price)
+    connection.send_result(msg["id"], {"config": config})

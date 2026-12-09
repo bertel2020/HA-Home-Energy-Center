@@ -1,0 +1,44 @@
+"""Role mapping proposed from the Energy dashboard."""
+
+from custom_components.energy_cockpit.suggest import suggest
+
+POWER = {"sensor.grid_w", "sensor.pv_w", "sensor.kostal_w", "sensor.bat_w", "sensor.wp_w", "sensor.dw_w"}
+DEVICE_POWER = {"sensor.kostal_kwh": "sensor.kostal_w", "sensor.bat_out_kwh": "sensor.bat_w", "sensor.wp_kwh": "sensor.wp_w",
+                "sensor.dw_kwh": "sensor.dw_w", "sensor.dup_kwh": "sensor.pv_w"}
+
+
+def _run(prefs):
+    return suggest(prefs, is_power=POWER.__contains__, power_of=DEVICE_POWER.get,
+                   soc_of=lambda e: "sensor.bat_soc" if e == "sensor.bat_w" else None,
+                   is_price=lambda e: e == "sensor.epex")
+
+
+def test_suggest_uses_power_sensors_and_device_siblings():
+    prefs = {
+        "energy_sources": [
+            {"type": "grid", "stat_energy_from": "sensor.grid_kwh", "power_config": {"stat_rate": "sensor.grid_w", "stat_rate_inverted": True},
+             "stat_rate": "sensor.grid_w", "entity_energy_price": "input_number.price_no_unit", "number_energy_price": 0.3,
+             "number_energy_price_export": 0.1454},
+            {"type": "solar", "stat_energy_from": "sensor.kostal_kwh"},  # no power stored: same device
+            {"type": "solar", "stat_energy_from": "sensor.sb_kwh", "stat_rate": "sensor.pv_w"},
+            {"type": "battery", "stat_energy_from": "sensor.bat_out_kwh", "stat_energy_to": "sensor.bat_in_kwh"},
+            {"type": "water", "stat_energy_from": "sensor.water", "stat_rate": "sensor.water_rate"},
+        ],
+        "device_consumption": [
+            {"stat_consumption": "sensor.wp_kwh"},
+            {"stat_consumption": "sensor.dw_kwh", "included_in_stat": "sensor.wp_kwh"},  # inside the heat pump: skip
+            {"stat_consumption": "sensor.dup_kwh"},  # already the PV power: skip
+            {"stat_consumption": "sensor.unknown_kwh"},
+        ],
+    }
+    assert _run(prefs) == {
+        "grid_power": "sensor.grid_w", "grid_invert": True, "price": 30.0, "feed_in": 14.54,
+        "pv_power": ["sensor.kostal_w", "sensor.pv_w"],
+        "battery_power": "sensor.bat_w", "battery_soc": "sensor.bat_soc",
+        "consumers": ["sensor.wp_w"],
+    }
+
+
+def test_suggest_price_sensor_and_empty_prefs():
+    assert _run(None) == {}
+    assert _run({"energy_sources": [{"type": "grid", "entity_energy_price": "sensor.epex"}]}) == {"price_entity": "sensor.epex"}
