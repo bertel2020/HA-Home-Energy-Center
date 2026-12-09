@@ -64,7 +64,7 @@ def test_car_done_only_after_a_real_run_that_reached_the_target():
 
 def test_plan_falling_short_and_negative_price():
     log = EventLog()
-    sched = lambda ok: {"name": "Auto", "w": 0, "schedule": {"ready_by": "07:00", "state": "ok", "deadline": "2026-12-10T07:00:00+01:00",  # noqa: E731
+    sched = lambda ok: {"name": "Auto", "w": 0, "schedule": {"next": {"soc": 80}, "state": "ok", "deadline": "2026-12-10T07:00:00+01:00",  # noqa: E731
                                                              "plan": {"feasible": ok, "short_kwh": 0 if ok else 4.5}}}
     log.observe(T0, _p(ev=sched(True), price=0.1))
     log.observe(T0 + timedelta(minutes=5), _p(ev=sched(False), price=-0.02))

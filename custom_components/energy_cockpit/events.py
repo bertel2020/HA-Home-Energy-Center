@@ -75,7 +75,7 @@ class EventLog:
 
         sc = ev.get("schedule") or {}
         plan = sc.get("plan") if sc.get("state") == "ok" else None
-        if sc.get("ready_by") is None or plan is not None:
+        if sc.get("next") is None or plan is not None:
             short = bool(plan and not plan.get("feasible", True))
             self._edge(now, "sched_short", not short, short,
                        kwh=(plan or {}).get("short_kwh"), by=sc.get("deadline"))

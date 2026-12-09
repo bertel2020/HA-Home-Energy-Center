@@ -166,16 +166,27 @@ def slots_from_hours(
     return out
 
 
+STRATEGIES = ("cheap", "sun", "now")
+
+
 def charge_schedule(
     *, slots: list[Slot], need_kwh: float, max_kw: float, min_pv_kw: float, feed_in: float,
+    min_kwh: float = 0.0, strategy: str = "cheap", gentle: bool = False,
 ) -> dict[str, Any]:
-    """The cheapest way to get ``need_kwh`` into the car within the slots.
+    """The way to get ``need_kwh`` into the car within the slots, by strategy.
 
     Every slot offers two blocks of energy: what spare solar covers (it costs the feed-in it
     would have earned, and only when the surplus reaches the wallbox minimum) and the rest of
-    the wallbox capacity from the grid at that hour's price. Taking the cheapest blocks first is
-    optimal here; on equal prices earlier wins, so the car is ready sooner and a changed forecast
-    hurts less. Returns per-slot energy plus the cost against charging right away.
+    the wallbox capacity from the grid at that hour's price.
+
+    The first ``min_kwh`` (up to the minimum charge level) always go in right away. The rest:
+    - "cheap": the cheapest blocks first, which is optimal here. On equal prices earlier wins,
+      so the car is ready sooner and a changed forecast hurts less, unless ``gentle``: then
+      later wins, so a high charge level is reached just before leaving, not hours ahead.
+    - "sun": all the sun there is first, the grid only for what is still missing, as late as
+      possible, so a better forecast can still replace it.
+    - "now": as early as possible, the sun first within an hour.
+    Returns per-slot energy plus the cost against charging right away.
     """
     blocks: list[tuple[float, int, str, float]] = []  # cost, slot index, kind, capacity kWh
     for i, sl in enumerate(slots):
@@ -186,13 +197,16 @@ def charge_schedule(
         if cap - pv > MIN_SLOT_KWH:
             blocks.append((sl.price, i, "grid", cap - pv))
 
-    def fill(order: list[tuple[float, int, str, float]]) -> tuple[list[dict[str, float]], float]:
-        per = [{"pv": 0.0, "grid": 0.0} for _ in slots]
-        left = need_kwh
+    def fill(order: list[tuple[float, int, str, float]], per: list[dict[str, float]] | None = None,
+             need: float = need_kwh) -> tuple[list[dict[str, float]], float]:
+        per = per or [{"pv": 0.0, "grid": 0.0} for _ in slots]
+        left = need
         for _cost, i, kind, cap in order:
             if left <= 0:
                 break
-            take = min(cap, left)
+            take = min(cap - per[i][kind], left)
+            if take <= 0:
+                continue
             per[i][kind] += take
             left -= take
         return per, max(0.0, left)
@@ -200,9 +214,18 @@ def charge_schedule(
     def cost_of(per: list[dict[str, float]]) -> float:
         return sum(p["pv"] * feed_in + p["grid"] * sl.price for p, sl in zip(per, slots))
 
-    per, short = fill(sorted(blocks, key=lambda b: (b[0], b[1], b[2] != "pv")))
+    early = sorted(blocks, key=lambda b: (b[1], b[2] != "pv"))
+    if strategy == "now":
+        order = early
+    elif strategy == "sun":
+        order = sorted(blocks, key=lambda b: (b[2] != "pv", b[1] if b[2] == "pv" else -b[1]))
+    else:
+        order = sorted(blocks, key=lambda b: (b[0], -b[1] if gentle else b[1], b[2] != "pv"))
+    first = min(max(0.0, min_kwh), need_kwh)
+    per, short_min = fill(early, need=first)
+    per, short = fill(order, per, need_kwh - first + short_min)
     # Reference: charge as early as possible, solar first within an hour.
-    asap, _ = fill(sorted(blocks, key=lambda b: (b[1], b[2] != "pv")))
+    asap, _ = fill(early)
     out_slots: list[dict[str, Any]] = []
     for p, sl in zip(per, slots):
         kwh = p["pv"] + p["grid"]
@@ -218,6 +241,8 @@ def charge_schedule(
     return {
         "slots": out_slots,
         "need_kwh": round(need_kwh, 2),
+        "min_kwh": round(first, 2),
+        "strategy": strategy,
         "feasible": short <= MIN_SLOT_KWH,
         "short_kwh": round(short, 2),
         "cost_eur": round(cost, 2),
@@ -241,3 +266,47 @@ def next_deadline(now: datetime, ready_by: str, tz: Any) -> datetime | None:
     if cand <= now:
         cand = (cand.replace(tzinfo=None) + timedelta(days=1)).replace(tzinfo=tz)
     return cand
+
+
+WEEKDAYS = 7
+
+
+def soc_for_km(km: float, capacity_kwh: float | None, consumption: float | None) -> float | None:
+    """Charge level that gives ``km`` of range, from capacity and consumption per 100 km."""
+    if not capacity_kwh or not consumption:
+        return None
+    return min(100.0, km * consumption / 100 / capacity_kwh * 100)
+
+
+def next_appointment(now: datetime, week: list[Any] | None, once: dict[str, Any] | None, tz: Any) -> dict[str, Any] | None:
+    """The next time the car has to be ready: the one-off date or the weekly plan, whichever comes first.
+
+    ``week`` holds one entry per weekday (Monday first), each None or {"t": "HH:MM", "goal", "unit"}.
+    ``once`` is {"at": ISO time, "goal", "unit"}; it replaces the weekly entry of its whole day, and
+    once passed it no longer counts itself. Returns {"at": datetime, "goal", "unit", "source"} or None.
+    """
+    local = now.astimezone(tz)
+    cands: list[dict[str, Any]] = []
+    once_at = None
+    if once and once.get("at"):
+        try:
+            once_at = datetime.fromisoformat(once["at"]).astimezone(tz)
+        except ValueError:
+            once_at = None
+        if once_at is not None and once_at > now:
+            cands.append({"at": once_at, "goal": once.get("goal"), "unit": once.get("unit") or "%", "source": "once"})
+    for d in range(WEEKDAYS + 1):
+        day = (local.replace(tzinfo=None) + timedelta(days=d)).date()
+        entry = (week or [None] * WEEKDAYS)[day.weekday()] if week and len(week) == WEEKDAYS else None
+        if not entry or not entry.get("t"):
+            continue
+        if once_at is not None and once_at.date() == day:
+            continue
+        try:
+            hh, mm = (int(x) for x in entry["t"].split(":"))
+        except (ValueError, AttributeError):
+            continue
+        at = datetime(day.year, day.month, day.day, hh, mm, tzinfo=tz)
+        if at > now:
+            cands.append({"at": at, "goal": entry.get("goal"), "unit": entry.get("unit") or "%", "source": "week"})
+    return min(cands, key=lambda c: c["at"]) if cands else None

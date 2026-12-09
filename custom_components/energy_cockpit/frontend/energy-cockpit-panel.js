@@ -252,8 +252,18 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .chk .badge{margin-left:auto;flex:none}.chk article>div{min-width:0;flex:1}
 .banner .lnk{margin-left:auto;flex:none;background:none;border:0;padding:0 2px;font:inherit;font-weight:600;color:var(--accent);cursor:pointer;text-decoration:underline}
 .sched{margin-top:16px;padding-top:14px;border-top:1px solid var(--rule)}.sched>.chead{margin-bottom:0}.sched .chead h4{margin:0;font-size:15px;font-weight:600;flex:1}
-.sched .rdy{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}.sched .rdy label{font-weight:600;font-size:14px}
-.sched input[type=time]{font:inherit;padding:7px 10px;border:1px solid var(--rule-strong);border-radius:10px;background:var(--surface);color:var(--ink)}
+.sched .nxt{margin:10px 0 0;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}.sched .nxt b{font-size:17px;font-weight:600}.sched .nxt span{color:var(--mute);font-size:14px}
+.sched .nowm{margin:4px 0 0;font-size:14px}
+.sched .quick{margin:14px 0 0;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--ev) 10%,transparent)}.sched .quick>span{display:block;font-weight:600;font-size:14px;margin-bottom:8px}
+.sched .chips{display:flex;flex-wrap:wrap;gap:8px}.sched .chip{font:inherit;font-size:14px;min-height:34px;padding:0 14px;border-radius:17px;border:1px solid var(--rule-strong);background:var(--surface);color:var(--ink);cursor:pointer}.sched .chip:hover{border-color:var(--ev)}
+.sched input[type=time],.sched input[type=number],.sched input[type=datetime-local],.sched select{font:inherit;font-size:14px;min-height:36px;padding:5px 8px;border:1px solid var(--rule-strong);border-radius:10px;background:var(--surface);color:var(--ink);min-width:0;box-sizing:border-box}
+.sched input:disabled,.sched select:disabled{opacity:.6}
+.sched .appt{margin:12px 0 0}.sched .appt .cl{display:block;font-size:13px;font-weight:600;color:var(--mute);margin:0 0 6px}
+.sched .oncef,.sched .oncev{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sched .oncef input[type=number]{width:5.5em}.sched .oncev b{font-weight:600}.sched .oncev span{color:var(--mute);flex:1}
+.sched .wk{display:grid;grid-template-columns:2.6em minmax(0,1fr) 5em 4.4em;gap:6px 8px;align-items:center}.sched .wd{font-size:14px;font-weight:600}
+.sched .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sched .row2 select,.sched .row2 .unitin{width:100%}
+.sched .unitin{display:flex;align-items:center;gap:6px}.sched .unitin input{flex:1;width:0}.sched .unitin span{font-size:13px;color:var(--mute);white-space:nowrap}
+.sched .strat{border-top:0;margin-top:4px;padding-top:8px}.sched .prio{display:flex;gap:8px;align-items:flex-start;margin:0;font-size:14px}.sched .prio svg{flex:none;margin-top:2px;color:var(--mute)}
 .sbars{display:flex;align-items:flex-end;gap:2px;height:72px;margin-top:14px}
 .sbars .sb{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;border-bottom:1px solid var(--rule-strong)}
 .sbars .sb i{display:block;border-radius:3px 3px 0 0}.sbars .sb.now{box-shadow:inset 0 -3px 0 var(--ink)}
@@ -1839,81 +1849,177 @@ class EnergyCockpitPanel extends HTMLElement {
     const box = this.shadowRoot.getElementById("sched"), ev = this._data.ev, sc = ev?.schedule;
     box.hidden = !sc;
     if (!sc) return;
-    const admin = !!this._hass?.user?.is_admin, planned = !!sc.ready_by;
-    const state = !planned ? "" : sc.auto ? (sc.paused ? "paused" : "auto") : "plan";
+    const admin = !!this._hass?.user?.is_admin, dis = admin ? "" : " disabled";
+    const set = sc.settings || {}, nx = sc.next, lc = this._lang;
+    const hm = (iso) => new Date(iso).toLocaleTimeString(lc, { hour: "2-digit", minute: "2-digit" });
+    const when = (iso) => {
+      const d = new Date(iso), today = new Date(), dd = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date(today).setHours(0, 0, 0, 0)) / 864e5);
+      const day = dd === 0 ? t("sched.today") : dd === 1 ? t("sched.tomorrow") : d.toLocaleDateString(lc, { weekday: "short", day: dd > 6 ? "numeric" : undefined, month: dd > 6 ? "numeric" : undefined });
+      return `${day} ${hm(iso)}`;
+    };
+    const goalTxt = (g, u) => (g == null ? "" : u === "km" ? `${Math.round(g).toLocaleString(lc)} km` : `${Math.round(g)} %`);
+    const state = sc.auto ? (sc.paused ? "paused" : "auto") : nx ? "plan" : "";
     const badge = state ? `<span class="badge" style="--c:var(--${state === "auto" ? "ev" : state === "paused" ? "warnc" : "mute"})">${esc(t(`sched.state.${state}`))}</span>` : "";
-    const lc = this._lang, hm = (iso) => new Date(iso).toLocaleTimeString(lc, { hour: "2-digit", minute: "2-digit" });
     let html = `<div class="chead"><h4>${esc(t("sched.title"))}</h4>${badge}${info(esc(t("sched.about")), t("sched.title"))}</div>`;
-    html += `<div class="rdy"><label for="rdy">${esc(t("sched.readyBy"))}</label><input type="time" id="rdy" value="${esc(sc.ready_by || "07:00")}"${admin ? "" : " disabled"}>`
-      + (admin ? (planned ? `<button type="button" class="btn" data-sched="clear">${esc(t("sched.clear"))}</button>` : `<button type="button" class="btn primary" data-sched="make">${esc(t("sched.make"))}</button>`) : "") + "</div>";
-    const plan = sc.plan;
-    if (planned) {
-      if (sc.state !== "ok") html += `<p class="sub" style="margin-top:12px">${esc(t({ unknown: "sched.unknown", done: "sched.done", no_forecast: "sched.nofc" }[sc.state] || "sched.nofc"))}</p>`;
-      else if (plan) {
-        if (ev.connected === false) html += `<p class="sub" style="margin-top:12px">${esc(t("sched.unplugged"))}</p>`;
-        if (!plan.feasible) html += `<p class="banner" role="status" style="margin-top:12px">${uiIcon("warn", 18)}<span>${esc(t("sched.short", { kwh: plan.short_kwh.toLocaleString(lc, { maximumFractionDigits: 1 }), by: hm(sc.deadline) }))}</span></p>`;
-        const slots = plan.slots, top = Math.max(0.1, ...slots.map((x) => x.kwh));
-        const day = (iso) => new Date(iso).toLocaleDateString(lc, { weekday: "short" });
-                this._hv.sched = {
-          n: slots.length,
-          at: (i) => ({ html: this._tipHtml(i === 0 ? t("sched.now") : hm(slots[i].t), [["pv", t("n.sun"), this._kwh(slots[i].pv_kwh || 0, 1)], ["grid", t("n.grid"), this._kwh(slots[i].grid_kwh || 0, 1)]].filter((r, k) => k === 0 ? slots[i].pv_kwh > 0 : slots[i].grid_kwh > 0), slots[i].kwh > 0 ? "" : t("hv.noCharge")) }),
-        };
-        html += `<div class="sbars" data-hv="sched" role="img" aria-label="${esc(t("sched.aria"))}">${slots.map((x, i) => `<div class="sb${i === 0 ? " now" : ""}">`
-          + (x.pv_kwh > 0 ? `<i style="height:${(x.pv_kwh / top * 100).toFixed(1)}%;background:var(--pv)"></i>` : "")
-          + (x.grid_kwh > 0 ? `<i style="height:${(x.grid_kwh / top * 100).toFixed(1)}%;background:var(--grid)"></i>` : "") + "</div>").join("")}</div>`
-          + `<div class="sax"><span>${esc(t("sched.now"))}</span><span>${esc(t("sched.legend"))}</span><span>${esc(hm(sc.deadline))}</span></div>`;
-        const first = plan.first, ct = (v) => `${(v * 100).toLocaleString(lc, { maximumFractionDigits: 1 })} ct/kWh`;
-        html += `<div class="stats">${this._stat(t("sched.cost"), this._money(plan.cost_eur), plan.saving_eur >= 0.01 ? t("sched.vsNow", { x: this._money(plan.cost_asap_eur) }) : "", plan.saving_eur >= 0.01 ? "hl" : "")}`
-          + (plan.saving_eur >= 0.01 ? this._stat(t("sched.save"), this._money(plan.saving_eur)) : "")
-          + (plan.pv_kwh > 0 ? this._stat(t("sched.sun"), `${Math.round(plan.pv_share * 100)} %`) : "")
-          + (plan.last_end ? this._stat(t("sched.doneAt"), hm(plan.last_end), day(plan.last_end) !== day(new Date().toISOString()) ? day(plan.last_end) : "") : "") + "</div>";
-        // Charging windows: runs of consecutive hours with energy.
-        const wins = [];
-        slots.forEach((x, i) => {
-          if (x.kwh <= 0.05) return;
-          const w = wins[wins.length - 1];
-          if (w && w.end === i) { w.end = i + 1; w.items.push(x); } else wins.push({ start: i, end: i + 1, items: [x] });
-        });
-        if (wins.length) {
-          html += `<ol class="route win">${wins.map((w) => {
-            const kwh = w.items.reduce((a, x) => a + x.kwh, 0), pv = w.items.reduce((a, x) => a + x.pv_kwh, 0), grid = kwh - pv;
-            const src = t(pv > 0.05 && grid > 0.05 ? "sched.src.mix" : pv > 0.05 ? "sched.src.pv" : "sched.src.grid");
-            const price = grid > 0.05 ? ct(Math.max(...w.items.filter((x) => x.grid_kwh > 0).map((x) => x.price))) : "";
-            const from = w.start === 0 ? t("sched.now") : hm(w.items[0].t), to = hm(new Date(new Date(w.items[w.items.length - 1].t).getTime() + 3600000).toISOString());
-            return `<li><b>${esc(t("sched.winTitle", { from, to }))}</b><span>${esc(t("sched.win", { kwh: kwh.toLocaleString(lc, { maximumFractionDigits: 1 }), src, price }))}</span></li>`;
-          }).join("")}</ol>`;
-          if (first && wins[0].start > 0) html += `<p class="rest">${esc(t("sched.wait"))}</p>`;
-        }
-      }
-      if (sc.paused) html += `<p class="sub" style="margin-top:8px">${esc(t("sched.paused"))}</p>`;
-      // The automation: only for admins, only with a mode entity that can be driven.
-      html += `<div class="ctl"><div><span class="cl" id="autolbl">${esc(t("sched.auto"))}</span><div class="seg full" role="group" aria-labelledby="autolbl">`
-        + [["off", false], ["on", true]].map(([k, v]) => `<button type="button" data-sched="auto-${k}" aria-pressed="${sc.auto === v}"${admin && (sc.can_auto || !v) ? "" : " disabled"}>${esc(t(`sched.${k}`))}</button>`).join("")
-        + `</div>${sc.can_auto ? "" : `<p class="rest">${esc(t("sched.autoNeed"))}</p>`}${admin ? "" : `<p class="rest">${esc(t("car.adminOnly"))}</p>`}</div><p class="err" id="scherr" role="alert"></p></div>`;
+
+    // What comes next and what the car does right now.
+    if (nx) {
+      const parts = [goalTxt(nx.goal ?? nx.soc, nx.goal != null ? nx.unit : "%")];
+      if (nx.km != null && !(nx.goal != null && nx.unit === "km")) parts.push(`≈ ${nx.km.toLocaleString(lc)} km`);
+      html += `<p class="nxt"><b>${esc(t("sched.next", { when: when(nx.at) }))}</b><span>${esc(parts.join(", "))}, ${esc(t(`sched.src.${nx.source}`))}</span></p>`;
+    } else html += `<p class="nxt"><b>${esc(t("sched.noNext"))}</b><span>${esc(t(`sched.noNextHow.${set.strategy === "now" ? "now" : "sun"}`))}</span></p>`;
+    if (sc.now && ev.connected !== false) html += `<p class="sub nowm">${esc(t("sched.nowDoes", { m: t(`sched.mode.${sc.now.mode}`), why: t(`sched.why.${sc.now.why}`) }))}</p>`;
+
+    // Quick choice while plugged in and no one-off date is set.
+    const plugged = ev.connected === true || ["plugged", "charging"].includes(ev.plan?.state);
+    if (plugged && !set.once && admin) {
+      const late = new Date().getHours() >= 17;
+      html += `<div class="quick"><span id="qlbl">${esc(t("sched.quickQ"))}</span><div class="chips" role="group" aria-labelledby="qlbl">`
+        + `<button type="button" class="chip" data-sched="q-morning">${esc(t("sched.q.morning"))}</button>`
+        + (late ? "" : `<button type="button" class="chip" data-sched="q-evening">${esc(t("sched.q.evening"))}</button>`)
+        + `<button type="button" class="chip" data-sched="q-sun">${esc(t("sched.q.sun"))}</button></div></div>`;
     }
+
+    // The plan up to the next date.
+    const plan = sc.plan;
+    if (nx && sc.state !== "ok") html += `<p class="sub" style="margin-top:12px">${esc(t({ unknown: "sched.unknown", done: "sched.done", no_forecast: "sched.nofc" }[sc.state] || "sched.nofc"))}</p>`;
+    else if (plan) {
+      if (ev.connected === false) html += `<p class="sub" style="margin-top:12px">${esc(t("sched.unplugged"))}</p>`;
+      if (!plan.feasible) html += `<p class="banner" role="status" style="margin-top:12px">${uiIcon("warn", 18)}<span>${esc(t("sched.short", { kwh: plan.short_kwh.toLocaleString(lc, { maximumFractionDigits: 1 }), by: hm(sc.deadline) }))}</span></p>`;
+      const slots = plan.slots, top = Math.max(0.1, ...slots.map((x) => x.kwh));
+      const day = (iso) => new Date(iso).toLocaleDateString(lc, { weekday: "short" });
+      this._hv.sched = {
+        n: slots.length,
+        at: (i) => ({ html: this._tipHtml(i === 0 ? t("sched.now") : hm(slots[i].t), [["pv", t("n.sun"), this._kwh(slots[i].pv_kwh || 0, 1)], ["grid", t("n.grid"), this._kwh(slots[i].grid_kwh || 0, 1)]].filter((r, k) => k === 0 ? slots[i].pv_kwh > 0 : slots[i].grid_kwh > 0), slots[i].kwh > 0 ? "" : t("hv.noCharge")) }),
+      };
+      html += `<div class="sbars" data-hv="sched" role="img" aria-label="${esc(t("sched.aria"))}">${slots.map((x, i) => `<div class="sb${i === 0 ? " now" : ""}">`
+        + (x.pv_kwh > 0 ? `<i style="height:${(x.pv_kwh / top * 100).toFixed(1)}%;background:var(--pv)"></i>` : "")
+        + (x.grid_kwh > 0 ? `<i style="height:${(x.grid_kwh / top * 100).toFixed(1)}%;background:var(--grid)"></i>` : "") + "</div>").join("")}</div>`
+        + `<div class="sax"><span>${esc(t("sched.now"))}</span><span>${esc(t("sched.legend"))}</span><span>${esc(hm(sc.deadline))}</span></div>`;
+      const ct = (v) => `${(v * 100).toLocaleString(lc, { maximumFractionDigits: 1 })} ct/kWh`;
+      html += `<div class="stats">${this._stat(t("sched.cost"), this._money(plan.cost_eur), plan.saving_eur >= 0.01 ? t("sched.vsNow", { x: this._money(plan.cost_asap_eur) }) : "", plan.saving_eur >= 0.01 ? "hl" : "")}`
+        + (plan.saving_eur >= 0.01 ? this._stat(t("sched.save"), this._money(plan.saving_eur)) : "")
+        + (plan.pv_kwh > 0 ? this._stat(t("sched.sun"), `${Math.round(plan.pv_share * 100)} %`) : "")
+        + (plan.last_end ? this._stat(t("sched.doneAt"), hm(plan.last_end), day(plan.last_end) !== day(new Date().toISOString()) ? day(plan.last_end) : "") : "") + "</div>";
+      const wins = [];
+      slots.forEach((x, i) => {
+        if (x.kwh <= 0.05) return;
+        const w = wins[wins.length - 1];
+        if (w && w.end === i) { w.end = i + 1; w.items.push(x); } else wins.push({ start: i, end: i + 1, items: [x] });
+      });
+      if (wins.length) {
+        html += `<ol class="route win">${wins.map((w) => {
+          const kwh = w.items.reduce((a, x) => a + x.kwh, 0), pv = w.items.reduce((a, x) => a + x.pv_kwh, 0), grid = kwh - pv;
+          const src = t(pv > 0.05 && grid > 0.05 ? "sched.src.mix" : pv > 0.05 ? "sched.src.pv" : "sched.src.grid");
+          const price = grid > 0.05 ? ct(Math.max(...w.items.filter((x) => x.grid_kwh > 0).map((x) => x.price))) : "";
+          const from = w.start === 0 ? t("sched.now") : hm(w.items[0].t), to = hm(new Date(new Date(w.items[w.items.length - 1].t).getTime() + 3600000).toISOString());
+          return `<li><b>${esc(t("sched.winTitle", { from, to }))}</b><span>${esc(t("sched.win", { kwh: kwh.toLocaleString(lc, { maximumFractionDigits: 1 }), src, price }))}</span></li>`;
+        }).join("")}</ol>`;
+        if (plan.first && wins[0].start > 0) html += `<p class="rest">${esc(t("sched.wait"))}</p>`;
+      }
+    }
+    if (sc.paused) html += `<p class="sub" style="margin-top:8px">${esc(t("sched.paused"))}</p>`;
+
+    // Dates: a one-off date and the weekly plan.
+    const unitSel = (id, u) => `<select id="${id}" aria-label="${esc(t("sched.unit"))}"${dis}>${["%", "km"].map((x) => `<option${x === u ? " selected" : ""}>${x}</option>`).join("")}</select>`;
+    const goalIn = (id, g, u, lbl) => `<input id="${id}" type="number" inputmode="numeric" min="1" max="${u === "km" ? 2000 : 100}" step="${u === "km" ? 10 : 5}" value="${g ?? ""}" placeholder="${Math.round(ev.target ?? 80)}" aria-label="${esc(lbl)}"${dis}>`;
+    const once = set.once;
+    html += `<details class="more"${this._apptOpen ? " open" : ""} id="apptbox"><summary>${esc(t("sched.dates"))} ${uiIcon("chev", 16)}</summary>`;
+    html += `<div class="appt"><span class="cl">${esc(t("sched.once"))}</span>`;
+    if (once) {
+      html += `<div class="oncev"><b>${esc(when(once.at))}</b><span>${esc(once.goal != null ? goalTxt(once.goal, once.unit) : t("sched.goalDefault"))}</span>`
+        + (admin ? `<button type="button" class="btn" data-sched="once-del">${esc(t("sched.delete"))}</button>` : "") + "</div>";
+    } else {
+      const d = new Date(Date.now() + 864e5); d.setHours(7, 0, 0, 0);
+      const local = new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+      html += `<div class="oncef"><input id="onceat" type="datetime-local" value="${local}" aria-label="${esc(t("sched.onceAt"))}"${dis}>${goalIn("oncegoal", null, "%", t("sched.goal"))}${unitSel("onceunit", "%")}`
+        + (admin ? `<button type="button" class="btn primary" data-sched="once-set">${esc(t("sched.onceSet"))}</button>` : "") + "</div>";
+    }
+    html += `<p class="rest">${esc(t("sched.onceHint"))}</p></div>`;
+    const week = set.week || Array(7).fill(null);
+    const dayName = (i) => new Date(2024, 0, 1 + i).toLocaleDateString(lc, { weekday: "short" });
+    html += `<div class="appt"><span class="cl" id="wklbl">${esc(t("sched.week"))}</span><div class="wk" role="group" aria-labelledby="wklbl">`
+      + week.map((w, i) => `<span class="wd">${esc(dayName(i))}</span><input type="time" id="wt${i}" value="${esc(w?.t || "")}" aria-label="${esc(t("sched.weekAt", { d: dayName(i) }))}"${dis}>`
+        + goalIn(`wg${i}`, w?.goal, w?.unit || "%", t("sched.weekGoal", { d: dayName(i) })) + unitSel(`wu${i}`, w?.unit || "%")).join("")
+      + `</div><p class="rest">${esc(t("sched.weekHint"))}</p></div></details>`;
+
+    // Strategy and limits.
+    html += `<details class="more"${this._stratOpen ? " open" : ""} id="stratbox"><summary>${esc(t("sched.strat"))} ${uiIcon("chev", 16)}</summary><div class="ctl strat">`;
+    html += `<div><span class="cl" id="stlbl">${esc(t("sched.strategy"))}</span><div class="seg full" role="group" aria-labelledby="stlbl">`
+      + ["cheap", "sun", "now"].map((k) => `<button type="button" data-sched="st-${k}" aria-pressed="${(set.strategy || "cheap") === k}"${dis}>${esc(t(`sched.st.${k}`))}</button>`).join("")
+      + `</div><p class="rest">${esc(t(`sched.stHint.${set.strategy || "cheap"}`))}</p></div>`;
+    html += `<div class="row2"><div><label for="minsoc">${esc(t("sched.min"))}</label><select id="minsoc"${dis}>`
+      + [null, 10, 20, 30, 40, 50, 60].map((v) => `<option value="${v ?? ""}"${(set.min_soc ?? null) === v ? " selected" : ""}>${v == null ? esc(t("sched.none")) : `${v} %`}</option>`).join("")
+      + `</select></div><div><label for="pcap">${esc(t("sched.cap"))}</label><span class="unitin"><input id="pcap" type="number" inputmode="decimal" step="0.5" min="-50" max="100" value="${set.price_cap == null ? "" : +(set.price_cap * 100).toFixed(1)}" placeholder="${esc(t("sched.none"))}"${dis}><span>ct/kWh</span></span></div></div>`
+      + `<p class="rest">${esc(t("sched.minCapHint"))}</p>`;
+    html += `<div><span class="cl" id="gnlbl">${esc(t("sched.gentle"))}</span><div class="seg full" role="group" aria-labelledby="gnlbl">`
+      + [["on", true], ["off", false]].map(([k, v]) => `<button type="button" data-sched="gn-${k}" aria-pressed="${!!set.gentle === v}"${dis}>${esc(t(`sched.${k}`))}</button>`).join("")
+      + `</div><p class="rest">${esc(t("sched.gentleHint"))}</p></div>`;
+    html += `<p class="sub prio">${uiIcon("info", 16)}<span>${esc(t("sched.prio"))}</span></p></div></details>`;
+
+    // The automation: only for admins, only with a mode entity that can be driven.
+    html += `<div class="ctl"><div><span class="cl" id="autolbl">${esc(t("sched.auto"))}</span><div class="seg full" role="group" aria-labelledby="autolbl">`
+      + [["off", false], ["on", true]].map(([k, v]) => `<button type="button" data-sched="auto-${k}" aria-pressed="${sc.auto === v}"${admin && (sc.can_auto || !v) ? "" : " disabled"}>${esc(t(`sched.${k}`))}</button>`).join("")
+      + `</div>${sc.can_auto ? "" : `<p class="rest">${esc(t("sched.autoNeed"))}</p>`}${admin ? "" : `<p class="rest">${esc(t("car.adminOnly"))}</p>`}</div><p class="err" id="scherr" role="alert"></p></div>`;
     this._put(box, html);
   }
 
   _wireSched(box) {
     const send = async (change, ok = true) => {
-      const sc = this._data?.ev?.schedule;
       const err = box.querySelector("#scherr");
       if (err) err.textContent = "";
       try {
-        await this._hass.callWS({ type: "energy_cockpit/ev_schedule", ready_by: sc?.ready_by ?? null, auto: !!sc?.auto, ...change });
+        await this._hass.callWS({ type: "energy_cockpit/ev_schedule", ...change });
         if (ok) this._toast(t("sched.saved"));
       } catch (e) {
         if (err) err.textContent = t("car.failed", { e: e?.message || e });
         else this._toast(t("car.failed", { e: e?.message || e }));
       }
     };
-    box.addEventListener("change", (e) => { if (e.target.id === "rdy" && e.target.value && this._data?.ev?.schedule?.ready_by) send({ ready_by: e.target.value }); });
+    const num = (el) => (el && el.value !== "" && Number.isFinite(Number(el.value)) ? Number(el.value) : null);
+    const week = () => Array.from({ length: 7 }, (_, i) => {
+      const tm = box.querySelector(`#wt${i}`)?.value;
+      return tm ? { t: tm, goal: num(box.querySelector(`#wg${i}`)), unit: box.querySelector(`#wu${i}`)?.value || "%" } : null;
+    });
+    // A one-off date at a local clock time, sent with its offset.
+    const at = (d) => d.toISOString();
+    box.addEventListener("toggle", (e) => {
+      if (e.target.id === "apptbox") this._apptOpen = e.target.open;
+      if (e.target.id === "stratbox") this._stratOpen = e.target.open;
+    }, true);
+    box.addEventListener("change", (e) => {
+      const id = e.target.id;
+      if (/^w[tgu]\d$/.test(id)) {
+        if (id.startsWith("wu")) { const g = box.querySelector(`#wg${id.slice(2)}`); if (g) g.max = e.target.value === "km" ? 2000 : 100; }
+        const w = week();
+        send({ week: w.some(Boolean) ? w : null });
+      } else if (id === "onceunit") {
+        const g = box.querySelector("#oncegoal"); if (g) g.max = e.target.value === "km" ? 2000 : 100;
+      } else if (id === "minsoc") send({ min_soc: num(e.target) });
+      else if (id === "pcap") { const v = num(e.target); send({ price_cap: v == null ? null : v / 100 }); }
+    });
     box.addEventListener("click", async (e) => {
       const b = e.target.closest("[data-sched]");
       if (!b || b.disabled) return;
       const a = b.dataset.sched, sc = this._data?.ev?.schedule;
-      if (a === "make") send({ ready_by: box.querySelector("#rdy").value || "07:00" });
-      else if (a === "clear") send({ ready_by: null, auto: false });
+      if (a.startsWith("q-")) {
+        if (a === "q-sun") { send({ once: null, strategy: "sun" }); return; }
+        const d = new Date();
+        if (a === "q-morning") {
+          d.setDate(d.getDate() + 1);
+          const w = sc?.settings?.week?.[(d.getDay() + 6) % 7];
+          const [hh, mm] = (w?.t || "07:00").split(":").map(Number);
+          d.setHours(hh, mm, 0, 0);
+          send({ once: { at: at(d), goal: w?.goal ?? null, unit: w?.unit || "%" } });
+        } else { d.setHours(18, 0, 0, 0); send({ once: { at: at(d), goal: null, unit: "%" } }); }
+      } else if (a === "once-set") {
+        const v = box.querySelector("#onceat")?.value, d = v ? new Date(v) : null;
+        const err = box.querySelector("#scherr");
+        if (!d || Number.isNaN(d.getTime()) || d <= new Date()) { if (err) err.textContent = t("sched.onceBad"); return; }
+        send({ once: { at: at(d), goal: num(box.querySelector("#oncegoal")), unit: box.querySelector("#onceunit")?.value || "%" } });
+      } else if (a === "once-del") send({ once: null });
+      else if (a.startsWith("st-")) { if (sc?.settings?.strategy !== a.slice(3)) send({ strategy: a.slice(3) }); }
+      else if (a.startsWith("gn-")) { const v = a === "gn-on"; if (!!sc?.settings?.gentle !== v) send({ gentle: v }); }
       else if (a === "auto-off") { if (sc?.auto) send({ auto: false }); }
       else if (a === "auto-on" && !sc?.auto) {
         if (await this._ask(t("sched.autoQ"), t("sched.autoText"))) send({ auto: true });
