@@ -57,8 +57,9 @@ REFRESH_COOLDOWN_S: Final = 1.0
 
 # Charging scheduler: settings live in a store (not in the mapping), so changing them never reloads.
 SCHEDULE_STORE_VERSION: Final = 1
-SCHEDULE_MODES: Final = ("off", "pv", "now")  # charge modes the scheduler switches between (evcc names)
-SCHEDULE_FALLBACK_MODE: Final = "pv"
+# The scheduler switches between "off", "now" and a solar-only mode, named "pv" in older evcc
+# versions and "smart" in newer ones.
+SCHEDULE_PV_MODES: Final = ("pv", "smart")
 
 PANEL_URL: Final = "energy-cockpit"
 PANEL_ELEMENT: Final = "energy-cockpit-panel"

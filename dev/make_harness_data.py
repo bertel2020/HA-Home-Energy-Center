@@ -134,10 +134,17 @@ for k, v in data.items():
         continue
     slots = slots_from_hours(hours, now, v.get("surplus_w"), 0.284, deadline)
     plan = charge_schedule(slots=slots, need_kwh=ev["plan"]["need_kwh"], max_kw=11.0, min_pv_kw=1.4, feed_in=0.08)
-    ev["schedule"] = {"ready_by": "07:00", "auto": k == "Auto lädt", "can_auto": True, "paused": False, "held": k == "Auto lädt",
-                      "state": "ok", "plan": plan, "deadline": deadline.isoformat()}
+    week = [{"t": "07:00", "goal": 80, "unit": "%"}] * 5 + [None, None]
+    once = {"at": deadline.isoformat(), "goal": 100, "unit": "%"} if k == "Auto lädt" else None
+    ev["schedule"] = {"auto": k == "Auto lädt", "can_auto": True, "paused": False, "held": k == "Auto lädt",
+                      "settings": {"week": week, "once": once, "min_soc": 30, "strategy": "cheap", "price_cap": 0.15, "gentle": True},
+                      "next": {"at": deadline.isoformat(), "source": "once" if once else "week", "goal": 100 if once else 80, "unit": "%",
+                               "soc": 100 if once else 80, "km": 447 if once else 358},
+                      "state": "ok", "plan": plan, "deadline": deadline.isoformat(),
+                      "now": {"mode": plan["slots"][0]["mode"] if plan["feasible"] else "now", "why": "plan" if plan["feasible"] else "short"}}
     if k == "Jetzt":
-        ev["schedule"].update(ready_by=None, plan=None, state="off", deadline=None)
+        ev["schedule"].update(plan=None, state="none", deadline=None, next=None, now={"mode": "pv", "why": "sun"})
+        ev["schedule"]["settings"].update(week=None)
 # Events of the last 24 hours, in the shape events.py produces (newest first).
 from datetime import timedelta  # noqa: E402
 EVENTS = [{"id": "bat_reserve", "at": (now - timedelta(minutes=25)).isoformat(), "p": {"soc": 7, "reserve": 7}},

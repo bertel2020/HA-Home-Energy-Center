@@ -307,7 +307,7 @@ async def test_payload_carries_the_data_check(hass: HomeAssistant) -> None:
     assert found["double"]["level"] == "warn" and found["unavailable"]["p"]["names"] == ["sensor.bkw"]
 
 
-async def _setup_car(hass: HomeAssistant, mode: str = "pv"):
+async def _setup_car(hass: HomeAssistant, mode: str = "pv", options: list[str] | None = None):
     """A mapped car with a select entity for the charge mode that really changes state when called."""
     from datetime import timedelta
 
@@ -317,7 +317,7 @@ async def _setup_car(hass: HomeAssistant, mode: str = "pv"):
     hass.states.async_set("sensor.wallbox", "0", W)
     hass.states.async_set("sensor.ev_soc", "49", {ATTR_UNIT_OF_MEASUREMENT: "%"})
     hass.states.async_set("binary_sensor.plugged", "on")
-    options = ["off", "pv", "minpv", "now"]
+    options = options or ["off", "pv", "minpv", "now"]
     hass.states.async_set("select.evcc_mode", mode, {"options": options})
     calls = []
 
@@ -351,7 +351,7 @@ async def test_schedule_plans_and_switches_the_charge_mode(hass: HomeAssistant, 
     admin = await hass_ws_client(hass)
 
     # Only the plan, nothing switched yet.
-    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "ready_by": ready_by, "auto": False})
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "week": [{"t": ready_by}] * 7, "auto": False})
     assert (await admin.receive_json())["success"]
     sched = coordinator.payload()["ev"]["schedule"]
     assert sched["state"] == "ok" and sched["plan"]["feasible"] and sched["auto"] is False
@@ -359,7 +359,7 @@ async def test_schedule_plans_and_switches_the_charge_mode(hass: HomeAssistant, 
     assert sched["plan"]["saving_eur"] > 0 and calls == []
 
     # Automation on: the current hour is expensive, so the car waits.
-    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "ready_by": ready_by, "auto": True})
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "week": [{"t": ready_by}] * 7, "auto": True})
     assert (await admin.receive_json())["success"]
     await hass.async_block_till_done()
     assert calls == ["off"] and hass.states.get("select.evcc_mode").state == "off"
@@ -371,7 +371,7 @@ async def test_schedule_plans_and_switches_the_charge_mode(hass: HomeAssistant, 
     assert calls == ["off"]
 
     # Turning it off gives the mode back.
-    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "ready_by": ready_by, "auto": False})
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "week": [{"t": ready_by}] * 7, "auto": False})
     assert (await admin.receive_json())["success"]
     await hass.async_block_till_done()
     assert hass.states.get("select.evcc_mode").state == "pv" and coordinator.sched["restore"] is None
@@ -380,7 +380,7 @@ async def test_schedule_plans_and_switches_the_charge_mode(hass: HomeAssistant, 
 async def test_schedule_steps_back_when_the_mode_is_changed_by_hand(hass: HomeAssistant, hass_ws_client) -> None:
     entry, coordinator, calls, ready_by = await _setup_car(hass)
     admin = await hass_ws_client(hass)
-    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "ready_by": ready_by, "auto": True})
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "week": [{"t": ready_by}] * 7, "auto": True})
     assert (await admin.receive_json())["success"]
     await hass.async_block_till_done()
     assert calls == ["off"]
@@ -392,7 +392,7 @@ async def test_schedule_steps_back_when_the_mode_is_changed_by_hand(hass: HomeAs
     assert coordinator.payload()["ev"]["schedule"]["paused"] is True
 
     # Asking again takes control back.
-    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "ready_by": ready_by, "auto": True})
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "week": [{"t": ready_by}] * 7, "auto": True})
     assert (await admin.receive_json())["success"]
     await hass.async_block_till_done()
     assert coordinator.payload()["ev"]["schedule"]["paused"] is False and calls == ["off", "off"]
@@ -402,14 +402,14 @@ async def test_schedule_is_admin_only_and_needs_a_switchable_mode(hass: HomeAssi
     entry, coordinator, calls, ready_by = await _setup_car(hass)
     hass.states.async_set("select.evcc_mode", "pv", {"options": ["off", "pv"]})  # no "now": cannot be driven
     admin = await hass_ws_client(hass)
-    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "ready_by": ready_by, "auto": True})
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "week": [{"t": ready_by}] * 7, "auto": True})
     assert (await admin.receive_json())["error"]["code"] == "not_controllable"
-    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "ready_by": None, "auto": True})
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "week": [{"t": "25:99"}] * 7})
     assert (await admin.receive_json())["error"]["code"] == "invalid_format"
-    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "ready_by": "25:99", "auto": False})
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "strategy": "fastest"})
     assert (await admin.receive_json())["error"]["code"] == "invalid_format"
     user = await hass_ws_client(hass, hass_read_only_access_token)
-    await user.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "ready_by": ready_by, "auto": False})
+    await user.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "week": [{"t": ready_by}] * 7, "auto": False})
     assert (await user.receive_json())["error"]["code"] == "unauthorized"
     assert calls == []
 
@@ -418,9 +418,61 @@ async def test_schedule_leaves_an_unplugged_car_alone(hass: HomeAssistant, hass_
     entry, coordinator, calls, ready_by = await _setup_car(hass)
     hass.states.async_set("binary_sensor.plugged", "off")
     admin = await hass_ws_client(hass)
-    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "ready_by": ready_by, "auto": True})
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "week": [{"t": ready_by}] * 7, "auto": True})
     assert (await admin.receive_json())["success"]
     await hass.async_block_till_done()
     assert calls == [] and hass.states.get("select.evcc_mode").state == "pv"
     # The plan is still shown, so the user sees what happens once the car is plugged in.
     assert coordinator.payload()["ev"]["schedule"]["state"] == "ok"
+
+
+async def test_schedule_drives_newer_evcc_with_smart_mode_and_minimum(hass: HomeAssistant, hass_ws_client) -> None:
+    entry, coordinator, calls, ready_by = await _setup_car(hass, mode="smart", options=["off", "smart", "now"])
+    admin = await hass_ws_client(hass)
+    # No appointment: the car charges with solar only, which newer evcc calls "smart".
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "auto": True, "week": None})
+    assert (await admin.receive_json())["success"]
+    await hass.async_block_till_done()
+    sched = coordinator.payload()["ev"]["schedule"]
+    assert sched["can_auto"] and sched["state"] == "none" and sched["now"] == {"mode": "pv", "why": "sun"}
+    assert calls == []  # already "smart"
+    # Below the minimum level it charges right away, whatever the plan says.
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "min_soc": 60})
+    assert (await admin.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert calls == ["now"] and coordinator.payload()["ev"]["schedule"]["now"]["why"] == "min"
+    # Off again: the mode goes back to "smart".
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "auto": False})
+    assert (await admin.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert hass.states.get("select.evcc_mode").state == "smart"
+
+
+async def test_one_off_goal_goes_to_the_target_entity_and_back(hass: HomeAssistant, hass_ws_client) -> None:
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    attrs = {"min": 20, "max": 100, "step": 5}
+    hass.states.async_set("number.evcc_limit", "80", attrs)
+    values = []
+
+    async def set_value(call):
+        values.append(call.data["value"])
+        hass.states.async_set("number.evcc_limit", str(call.data["value"]), attrs)
+
+    hass.services.async_register("number", "set_value", set_value)
+    coordinator.conf["ev_target_entity"] = "number.evcc_limit"
+    admin = await hass_ws_client(hass)
+    at = (dt_util.now() + timedelta(hours=6)).replace(minute=0, second=0, microsecond=0).isoformat()
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "once": {"at": at, "goal": 100}, "strategy": "now", "auto": True})
+    assert (await admin.receive_json())["success"]
+    await hass.async_block_till_done()
+    sched = coordinator.payload()["ev"]["schedule"]
+    assert sched["next"]["source"] == "once" and sched["next"]["soc"] == 100
+    assert values == [100.0] and calls == ["now"]
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "auto": False})
+    assert (await admin.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert values == [100.0, 80.0] and hass.states.get("select.evcc_mode").state == "pv"
