@@ -650,3 +650,26 @@ async def test_strategy_and_minimum_level_entities(hass: HomeAssistant, hass_ws_
     assert hass.states.get(sel).state == "now" and hass.states.get(num).state == "0.0"
     await hass.services.async_call("number", "set_value", {"entity_id": num, "value": 0}, blocking=True)
     assert coordinator.sched["min_soc"] is None
+
+
+async def test_solar_share_sensor_of_charging(hass: HomeAssistant) -> None:
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    eid = "sensor.energy_cockpit_car_charged_from_solar"
+    assert hass.states.get(eid).state == "unknown"  # no session this month yet
+    start = dt_util.now().replace(day=1, hour=10, minute=0, second=0, microsecond=0)
+    coordinator.sessions.sessions = [
+        {"start": start.isoformat(), "end": (start + timedelta(hours=2)).isoformat(), "kwh": 20.0, "pv_kwh": 10.0,
+         "bat_kwh": 2.0, "grid_kwh": 8.0, "cost_eur": 2.4, "minutes": 120, "soc_from": 40, "soc_to": 60},
+        {"start": (start + timedelta(hours=5)).isoformat(), "end": (start + timedelta(hours=6)).isoformat(), "kwh": 10.0,
+         "pv_kwh": 9.0, "bat_kwh": 0.0, "grid_kwh": 1.0, "cost_eur": 0.3, "minutes": 60, "soc_from": 60, "soc_to": 70},
+    ]
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    st = hass.states.get(eid)
+    assert float(st.state) == 70.0  # (10 + 2 + 9) of 30 kWh
+    assert st.attributes["month_kwh"] == 30.0 and st.attributes["month_sessions"] == 2
+    assert st.attributes["last_session_share"] == 90.0 and st.attributes["last_session_kwh"] == 10.0

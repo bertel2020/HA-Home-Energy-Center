@@ -26,6 +26,29 @@
       },
       "pv_surplus": {
         "name": "Solar surplus"
+      },
+      "ev_solar_share": {
+        "name": "Car charged from solar",
+        "state_attributes": {
+          "month_kwh": {
+            "name": "Charged this month"
+          },
+          "month_sessions": {
+            "name": "Charging sessions this month"
+          },
+          "month_cost": {
+            "name": "Cost this month"
+          },
+          "last_session_share": {
+            "name": "Last session from solar"
+          },
+          "last_session_kwh": {
+            "name": "Last session energy"
+          },
+          "last_session_end": {
+            "name": "Last session end"
+          }
+        }
       }
     },
     "binary_sensor": {

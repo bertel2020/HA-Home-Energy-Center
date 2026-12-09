@@ -22,6 +22,11 @@
       "ev_min_soc": {
         "default": "mdi:battery-alert-variant-outline"
       }
+    },
+    "sensor": {
+      "ev_solar_share": {
+        "default": "mdi:solar-power-variant"
+      }
     }
   }
 }

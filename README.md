@@ -24,7 +24,7 @@ Live-Energiefluss deines Hauses als eigene Seite in der Home-Assistant-Seitenlei
 - **Monats- und Jahresbilanz:** Ersparnis durch die Sonne, Autarkie, Ladekosten fürs Auto, ein Diagramm pro Tag oder Monat, der Vergleich mit dem Vormonat und auf Wunsch der Vergleich mit einem dynamischen Börsenstrom-Tarif.
 - **Ausfälle sichtbar:** Liefert der Netzzähler keine Werte, springt ein optionaler Hauszähler ein, und die Seite sagt das deutlich.
 - **Deutsch und Englisch:** Das Panel folgt der Sprache von Home Assistant.
-- **Sensoren:** Hausverbrauch, nicht erfasster Verbrauch, Autarkie, PV-Überschuss, Netzkosten pro Stunde und „Genug Sonne fürs Auto“, nutzbar in Automationen.
+- **Sensoren:** Hausverbrauch, nicht erfasster Verbrauch, Autarkie, PV-Überschuss, Netzkosten pro Stunde, „Genug Sonne fürs Auto“ und „Sonnenanteil beim Laden“ (Anteil Sonne inkl. Hausakku an den Ladungen dieses Monats, die letzte Ladung in den Attributen), nutzbar in Automationen.
 - **Schalter „Lade-Automatik“:** dasselbe wie „Lademodus automatisch schalten“ im Panel, für Automationen, Skripte und Sprachassistenten. Gibt es nur mit zugeordnetem Lademodus; die Attribute nennen Strategie, Pause und die letzte Entscheidung.
 - **Lade-Strategie und Mindest-Ladestand** als Auswahl- und Zahl-Entität (unter Konfiguration), gleichwertig zu den Feldern auf Planen; 0 % heißt kein Mindeststand.
 
