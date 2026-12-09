@@ -53,7 +53,8 @@ const de = {
 
   // ---------- energy flow ----------
   "flow.title": "Energiefluss", "view.label": "Darstellung", "view.tiles": "Kacheln", "view.ribbons": "Flussbänder", "view.band": "Stromband", "hub.ownRest": "eigener Strom", "view.list": "Wer versorgt wen",
-  "view.motion": "Bewegung", "car.steps": "So wird geladen",
+  "view.motion": "Bewegung", "nav.open": "Menü öffnen", "nav.close": "Menü schließen", "notices": "Meldungen", "ntc.none": "Keine Meldungen.",
+  "scheme.title": "Farbschema", "scheme.zeitarchiv": "Zeitarchiv", "scheme.home_assistant": "Home Assistant", "scheme.modern": "Modern", "scheme.note": "Gilt für dieses Gerät. Hell oder dunkel folgt Home Assistant.", "car.steps": "So wird geladen",
   "kpi.ownToday": "Eigener Strom heute", "kpi.ownTodayAria": ({ p }) => `Eigener Strom heute ${p}, zur Bilanz`,
   "note.all": ({ n }) => `Alle ${n} Empfehlungen`, "note.plan": "Unter Planen",
   "per.day": "Tag", "per.month": "Monat", "per.year": "Jahr", "per.prev": "Davor", "per.next": "Danach",
@@ -318,7 +319,8 @@ const en = {
   estimated: "estimated", na: "unavailable", offline: "offline", now: "now", target: "target",
 
   "flow.title": "Energy flow", "view.label": "View", "view.tiles": "Tiles", "view.ribbons": "Flow ribbons", "view.band": "Power band", "hub.ownRest": "own power", "view.list": "Who powers what",
-  "view.motion": "Motion", "car.steps": "How it charges",
+  "view.motion": "Motion", "nav.open": "Open menu", "nav.close": "Close menu", "notices": "Notices", "ntc.none": "No notices.",
+  "scheme.title": "Colour scheme", "scheme.zeitarchiv": "Zeitarchiv", "scheme.home_assistant": "Home Assistant", "scheme.modern": "Modern", "scheme.note": "Applies to this device. Light or dark follows Home Assistant.", "car.steps": "How it charges",
   "kpi.ownToday": "Own power today", "kpi.ownTodayAria": ({ p }) => `Own power today ${p}, open the balance`,
   "note.all": ({ n }) => `All ${n} tips`, "note.plan": "Under Plan",
   "per.day": "Day", "per.month": "Month", "per.year": "Year", "per.prev": "Previous", "per.next": "Next",
