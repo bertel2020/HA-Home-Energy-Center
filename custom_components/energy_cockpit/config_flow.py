@@ -27,6 +27,8 @@ from .model import UNIT_FACTORS
 POWER = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="power"))
 POWER_MULTI = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="power", multiple=True))
 SENSOR = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor"))
+# A fixed tariff is often kept in a helper (input_number) or a number entity: the panel offers them too.
+PRICE_ENTITY = sel.EntitySelector(sel.EntitySelectorConfig(domain=["sensor", "input_number", "number"]))
 SWITCH = sel.BooleanSelector()
 CENT = sel.NumberSelector(sel.NumberSelectorConfig(min=0, max=200, step=0.01, unit_of_measurement="ct/kWh", mode=sel.NumberSelectorMode.BOX))
 MINUTES = sel.NumberSelector(sel.NumberSelectorConfig(min=0, max=60, step=1, unit_of_measurement="min", mode=sel.NumberSelectorMode.BOX))
@@ -93,10 +95,10 @@ def loads_schema(v: dict[str, Any]) -> vol.Schema:
 
 def tariff_schema(v: dict[str, Any]) -> vol.Schema:
     return vol.Schema({
-        _opt(CONF_PRICE_ENTITY, v): SENSOR,
+        _opt(CONF_PRICE_ENTITY, v): PRICE_ENTITY,
         vol.Required(CONF_PRICE, default=v.get(CONF_PRICE, DEFAULT_PRICE_CT)): CENT,
         vol.Required(CONF_FEED_IN, default=v.get(CONF_FEED_IN, DEFAULT_FEED_IN_CT)): CENT,
-        _opt(CONF_DYN_PRICE_ENTITY, v): SENSOR,
+        _opt(CONF_DYN_PRICE_ENTITY, v): PRICE_ENTITY,
         vol.Required(CONF_DYN_SURCHARGE, default=v.get(CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT)): CENT,
     })
 
