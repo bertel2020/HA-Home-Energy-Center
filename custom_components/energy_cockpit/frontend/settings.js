@@ -164,7 +164,7 @@ export class SettingsView {
     host.addEventListener("keydown", (e) => this._key(e));
     // Close an open picker on any click outside it.
     this._outside = (e) => { if (this.openKey && !e.composedPath().some((n) => n.classList?.contains("ep"))) this._close(); };
-    host.getRootNode().addEventListener("pointerdown", this._outside);
+    host.getRootNode().addEventListener("pointerdown", this._outside, { signal: ctx.signal });
   }
 
   get hass() { return this.ctx.hass(); }

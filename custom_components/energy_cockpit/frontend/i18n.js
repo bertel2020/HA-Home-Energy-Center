@@ -10,7 +10,7 @@ let locale = "de"; // number and date formatting, as Home Assistant sends it (e.
 const num = (v, d = 1) => Number(v).toLocaleString(locale, { maximumFractionDigits: d });
 const kw = (w) => (w >= 1000 ? `${num(w / 1000, 1)} kW` : `${Math.round(w)} W`);
 const hm = (iso) => new Date(iso).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
-const money = (v) => (Math.abs(v) < 1 ? `${Math.round(v * 100)} ct` : eur(v));
+const money = (v) => (Math.abs(v) < 1 ? `${Math.round(v * 100) || 0} ct` : eur(v));
 const eur = (v) => Number(v).toLocaleString(locale, { style: "currency", currency: "EUR", maximumFractionDigits: Math.abs(v) >= 10 ? 0 : 2, minimumFractionDigits: Math.abs(v) >= 10 ? 0 : 2 });
 
 const de = {
@@ -48,9 +48,8 @@ const de = {
 
   // ---------- names ----------
   "n.sun": "Sonne", "n.bat": "Akku", "n.batOut": "Akku entlädt", "n.batIn": "Akku lädt", "n.grid": "Netz", "n.gridEst": "Netz, geschätzt",
-  "n.gridIn": "Netzbezug", "n.feedIn": "Einspeisung", "n.car": "Auto", "n.house": "Haus", "n.houseEst": "Haus, geschätzt",
+  "n.gridIn": "Netzbezug", "n.feedIn": "Einspeisung", "n.car": "Auto", "n.house": "Haus",
   "n.rest": "Nicht erfasst", "n.restShort": "Rest", "n.more": ({ n }) => `Weitere (${n})`, "n.moreShort": "Weitere", "n.wallbox": "Wallbox",
-  "n.otherHouse": "Übriges Haus",
   estimated: "geschätzt", na: "nicht verfügbar", offline: "offline", now: "jetzt", target: "Ziel",
 
   // ---------- energy flow ----------
@@ -86,7 +85,7 @@ const de = {
   "st.ofHouse": ({ p }) => `${p} % des Hauses`, "st.unplugged": "nicht angesteckt", "st.noMeter": "ohne eigenen Zähler",
   "pill.on": "liefert", "pill.idle": "ruht", "pill.charging": "lädt", "pill.discharging": "entlädt", "pill.rest": "Ruhe",
   "pill.export": "Einspeisung", "pill.import": "Bezug", "pill.none": "kein Austausch",
-  "hub.mixUnknown": "Herkunft unbekannt", "hub.mixEst": "Herkunft geschätzt", "hub.own": ({ p }) => `${p} % eigener Strom`, "hub.ownWord": "eigener Strom",
+  "hub.mixUnknown": "Herkunft unbekannt", "hub.mixEst": "Herkunft geschätzt", "hub.own": ({ p }) => `${p} % eigener Strom`,
   noValues: "keine Werte",
 
   // ---------- headline and key figures ----------
@@ -256,7 +255,7 @@ const de = {
   "set.sug.title": "Im Energie-Dashboard gefunden", "set.sug.apply": "Übernehmen", "set.sug.hide": "Ausblenden",
   "set.sug.done": ({ n }) => `${n} ${n === 1 ? "Feld" : "Felder"} übernommen. Bitte prüfen und speichern.`,
   "set.err.duplicate": "Dieser Sensor ist schon in einer anderen Rolle eingetragen.",
-  "chart.own": ({ p }) => `${p} % eigener Strom`, "chart.exp": ({ x }) => `${x} eingespeist`, "chart.aria": "Energie nach Herkunft",
+  "chart.own": ({ p }) => `${p} % eigener Strom`, "chart.aria": "Energie nach Herkunft",
   "bal.vs": ({ d, m }) => `${d} Pp. ggü. ${m}`, "bal.more": "Weitere Werte",
 
   // ---------- charging plan ----------
@@ -274,8 +273,7 @@ const de = {
   "sched.onceHint": "Gilt statt des Wochenplans an diesem Tag und verfällt danach.", "sched.onceBad": "Bitte einen Zeitpunkt in der Zukunft wählen.",
   "sched.goal": "Ziel", "sched.unit": "Einheit", "sched.goalDefault": "Ladeziel der Wallbox",
   "sched.week": "Wochenplan", "sched.weekAt": ({ d }) => `${d}: Abfahrt`, "sched.weekGoal": ({ d }) => `${d}: Ziel`,
-  "sched.weekHint": "Leere Uhrzeit heißt kein Termin. Leeres Ziel nimmt das Ladeziel der Wallbox. Ziel in km rechnet über Verbrauch und Akkugröße.",
-  "sched.limits": "Grenzen", "sched.byHand": "Von Hand steuern", "sched.free": "kein Termin", "sched.freeShort": "frei", "sched.copyWork": "Für Mo bis Fr übernehmen", "sched.weekPick": "Tag antippen, um Abfahrt und Ziel zu ändern.", "ahead.priceRange": ({ lo, hi }) => `Strompreis ${lo} bis ${hi}`, "sched.strategy": "Strategie", "sched.st.cheap": "Günstigst", "sched.st.sun": "Sonne zuerst", "sched.st.now": "Sofort",
+  "sched.limits": "Grenzen", "sched.byHand": "Von Hand steuern", "sched.free": "kein Termin", "sched.freeShort": "frei", "sched.copyWork": "Für Mo bis Fr übernehmen", "sched.copyQ": "Werktage überschreiben?", "sched.copyText": "Mo bis Fr haben schon andere Termine. Sie bekommen dieselbe Abfahrt und dasselbe Ziel.", "bal.failed": "Die Bilanz ließ sich nicht berechnen. Ein neuer Versuch folgt in zwei Minuten.", "retry": "Erneut versuchen", "sched.weekPick": "Tag antippen, um Abfahrt und Ziel zu ändern.", "ahead.priceRange": ({ lo, hi }) => `Strompreis ${lo} bis ${hi}`, "sched.strategy": "Strategie", "sched.st.cheap": "Günstigst", "sched.st.sun": "Sonne zuerst", "sched.st.now": "Sofort",
   "sched.stHint.cheap": "Lädt in den günstigsten Stunden bis zum Termin, Sonne zählt mit der entgangenen Einspeisung.",
   "sched.stHint.sun": "Nimmt alle Sonne bis zum Termin. Netzstrom nur, wenn es sonst nicht reicht, und so spät wie möglich.",
   "sched.stHint.now": "Lädt sofort, wenn das Auto eingesteckt ist.",
@@ -299,9 +297,7 @@ const de = {
   "sched.wait": "Davor wartet das Auto.", "sched.legend": "kWh pro Stunde",
 
   // ---------- data check ----------
-  "chk.title": "Datenprüfung", "chk.about": "Prüft die Zuordnung gegen die Werte von jetzt: ob Sensoren doppelt zählen, die Bilanz aufgeht und Werte glaubwürdig sind.",
-  "chk.allOk": "Alles stimmig", "chk.n": ({ n }) => (n === 1 ? "1 Hinweis" : `${n} Hinweise`), "chk.banner": ({ n }) => (n === 1 ? "Die Datenprüfung hat 1 Auffälligkeit gefunden." : `Die Datenprüfung hat ${n} Auffälligkeiten gefunden.`), "chk.open": "Ansehen",
-  "chk.level.error": "Fehler", "chk.level.warn": "Auffällig", "chk.level.info": "Hinweis", "chk.level.ok": "In Ordnung",
+  "chk.title": "Datenprüfung", "chk.about": "Prüft die Zuordnung gegen die Werte von jetzt: ob Sensoren doppelt zählen, die Bilanz aufgeht und Werte glaubwürdig sind.", "chk.n": ({ n }) => (n === 1 ? "1 Hinweis" : `${n} Hinweise`), "chk.banner": ({ n }) => (n === 1 ? "Die Datenprüfung hat 1 Auffälligkeit gefunden." : `Die Datenprüfung hat ${n} Auffälligkeiten gefunden.`), "chk.open": "Ansehen",
   "chk.grid_off.t": "Der Netzzähler liefert keine Werte",
   "chk.grid_off.x": ({ estimated }) => (estimated ? "Der Verbrauch wird aus dem Hauszähler geschätzt, die Herkunft des Stroms ist ungenau." : "Ohne Hauszähler lässt sich der Verbrauch nicht berechnen. Der Sensor sollte in Home Assistant wieder Werte liefern."),
   "chk.unavailable.t": ({ names }) => (names.length === 1 ? "1 Sensor ohne Wert" : `${names.length} Sensoren ohne Wert`),
@@ -359,9 +355,8 @@ const en = {
   "banner.title": "Grid meter offline.", "banner.est": "Values from the home meter, sources estimated.", "banner.none": "Without a home meter, consumption can't be calculated.",
 
   "n.sun": "Solar", "n.bat": "Battery", "n.batOut": "Battery discharging", "n.batIn": "Battery charging", "n.grid": "Grid", "n.gridEst": "Grid, estimated",
-  "n.gridIn": "Grid import", "n.feedIn": "Feed-in", "n.car": "Car", "n.house": "Home", "n.houseEst": "Home, estimated",
+  "n.gridIn": "Grid import", "n.feedIn": "Feed-in", "n.car": "Car", "n.house": "Home",
   "n.rest": "Unmetered", "n.restShort": "Rest", "n.more": ({ n }) => `More (${n})`, "n.moreShort": "More", "n.wallbox": "Wallbox",
-  "n.otherHouse": "Rest of home",
   estimated: "estimated", na: "unavailable", offline: "offline", now: "now", target: "target",
 
   "flow.title": "Energy flow", "view.label": "View", "view.tiles": "Tiles", "view.ribbons": "Flow ribbons", "hub.ownRest": "own power", "view.list": "Who powers what",
@@ -396,7 +391,7 @@ const en = {
   "st.ofHouse": ({ p }) => `${p} % of the home`, "st.unplugged": "not plugged in", "st.noMeter": "no meter of its own",
   "pill.on": "producing", "pill.idle": "idle", "pill.charging": "charging", "pill.discharging": "discharging", "pill.rest": "idle",
   "pill.export": "Exporting", "pill.import": "Importing", "pill.none": "no exchange",
-  "hub.mixUnknown": "Source unknown", "hub.mixEst": "Sources estimated", "hub.own": ({ p }) => `${p} % own power`, "hub.ownWord": "own power",
+  "hub.mixUnknown": "Source unknown", "hub.mixEst": "Sources estimated", "hub.own": ({ p }) => `${p} % own power`,
   noValues: "no values",
 
   "hl.past.export": ({ x }) => `Self-powered, ${x} fed in`,
@@ -558,7 +553,7 @@ const en = {
   "set.sug.title": "Found in the Energy dashboard", "set.sug.apply": "Apply", "set.sug.hide": "Dismiss",
   "set.sug.done": ({ n }) => `${n} ${n === 1 ? "field" : "fields"} filled in. Please check and save.`,
   "set.err.duplicate": "This sensor is already assigned to another role.",
-  "chart.own": ({ p }) => `${p} % own power`, "chart.exp": ({ x }) => `${x} fed in`, "chart.aria": "Energy by source",
+  "chart.own": ({ p }) => `${p} % own power`, "chart.aria": "Energy by source",
   "bal.vs": ({ d, m }) => `${d} pts vs. ${m}`, "bal.more": "More figures",
 
   // ---------- charging plan ----------
@@ -576,8 +571,7 @@ const en = {
   "sched.onceHint": "Replaces the weekly plan on that day and expires afterwards.", "sched.onceBad": "Please pick a time in the future.",
   "sched.goal": "Goal", "sched.unit": "Unit", "sched.goalDefault": "wallbox charge target",
   "sched.week": "Weekly plan", "sched.weekAt": ({ d }) => `${d}: departure`, "sched.weekGoal": ({ d }) => `${d}: goal`,
-  "sched.weekHint": "An empty time means no date. An empty goal uses the wallbox charge target. A goal in km is converted via consumption and battery size.",
-  "sched.limits": "Limits", "sched.byHand": "Control by hand", "sched.free": "no date", "sched.freeShort": "free", "sched.copyWork": "Use for Mon to Fri", "sched.weekPick": "Tap a day to change departure and goal.", "ahead.priceRange": ({ lo, hi }) => `Power price ${lo} to ${hi}`, "sched.strategy": "Strategy", "sched.st.cheap": "Cheapest", "sched.st.sun": "Solar first", "sched.st.now": "Now",
+  "sched.limits": "Limits", "sched.byHand": "Control by hand", "sched.free": "no date", "sched.freeShort": "free", "sched.copyWork": "Use for Mon to Fri", "sched.copyQ": "Replace weekdays?", "sched.copyText": "Mon to Fri already have other dates. They get the same departure and goal.", "bal.failed": "The balance could not be calculated. It tries again in two minutes.", "retry": "Try again", "sched.weekPick": "Tap a day to change departure and goal.", "ahead.priceRange": ({ lo, hi }) => `Power price ${lo} to ${hi}`, "sched.strategy": "Strategy", "sched.st.cheap": "Cheapest", "sched.st.sun": "Solar first", "sched.st.now": "Now",
   "sched.stHint.cheap": "Charges in the cheapest hours before the date; solar counts at the feed-in it would have earned.",
   "sched.stHint.sun": "Takes all the solar before the date. Grid power only if that is not enough, as late as possible.",
   "sched.stHint.now": "Charges right away when the car is plugged in.",
@@ -601,9 +595,7 @@ const en = {
   "sched.wait": "Until then the car waits.", "sched.legend": "kWh per hour",
 
   // ---------- data check ----------
-  "chk.title": "Data check", "chk.about": "Checks your mapping against the current readings: sensors counted twice, whether the balance adds up and whether values are believable.",
-  "chk.allOk": "All consistent", "chk.n": ({ n }) => (n === 1 ? "1 finding" : `${n} findings`), "chk.banner": ({ n }) => (n === 1 ? "The data check found 1 irregularity." : `The data check found ${n} irregularities.`), "chk.open": "Show",
-  "chk.level.error": "Error", "chk.level.warn": "Suspicious", "chk.level.info": "Note", "chk.level.ok": "OK",
+  "chk.title": "Data check", "chk.about": "Checks your mapping against the current readings: sensors counted twice, whether the balance adds up and whether values are believable.", "chk.n": ({ n }) => (n === 1 ? "1 finding" : `${n} findings`), "chk.banner": ({ n }) => (n === 1 ? "The data check found 1 irregularity." : `The data check found ${n} irregularities.`), "chk.open": "Show",
   "chk.grid_off.t": "The grid meter reports no values",
   "chk.grid_off.x": ({ estimated }) => (estimated ? "Consumption is estimated from the home meter; the source split is approximate." : "Without a home meter, consumption can't be calculated. The sensor should report values in Home Assistant again."),
   "chk.unavailable.t": ({ names }) => (names.length === 1 ? "1 sensor without a value" : `${names.length} sensors without a value`),

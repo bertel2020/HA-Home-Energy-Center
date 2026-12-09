@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import timedelta
 import logging
+import time
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -76,9 +78,13 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self.sched: dict[str, Any] = {
             "auto": False, "week": None, "once": None, "min_soc": None, "strategy": "cheap", "price_cap": None,
             "gentle": True, "compare": None, "restore": None, "last_set": None, "restore_target": None,
+            "last_target": None, "paused_until": None,
         }
         self._sched_hour: Any = None  # hour of that write
-        self._sched_paused_until: Any = None  # a manual change pauses the automation until then
+        self._sched_wrote = 0.0  # monotonic time of the last own write: a wallbox may report it late
+        self._history_lock = asyncio.Lock()
+        self._payload: dict[str, Any] | None = None  # built once per update, shared by all panels
+        self._sessions_saved = 0.0
         self._sched_busy = False
         self._tick_hour: int | None = None
         self.events = EventLog()
@@ -128,6 +134,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
     @callback
     def _on_tick(self, _now: Any) -> None:
         self._track_session()
+        self._observe_events()
         if self.stale_after_s and self._stale_ids() != self.stale:
             self.hass.async_create_task(self.async_request_refresh(), eager_start=True)
         # A new hour is a new slot of the charging plan.
@@ -225,10 +232,18 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             s = summary(done)
             self.events.add(now, "ev_charged", name=self.name_of(self.conf[CONF_EV_POWER]), kwh=s["kwh"],
                             pv=round(s["pv_share"] * 100), eur=s["cost_eur"], soc=s["soc_to"])
+        mono = time.monotonic()
         if done is not None or had != (self.sessions.current is not None):
             self._sessions_store.async_delay_save(self.sessions.store, 1)
-        elif self.sessions.current is not None:
-            self._sessions_store.async_delay_save(self.sessions.store, 600)
+            self._sessions_saved = mono
+        elif self.sessions.current is not None and mono - self._sessions_saved >= 600:
+            # Delaying again on every reading would push the write out forever.
+            self._sessions_store.async_delay_save(self.sessions.store, 1)
+            self._sessions_saved = mono
+
+    async def async_save_sessions(self) -> None:
+        """Write the charging sessions now; on unload, so a reload does not lose a running one."""
+        await self._sessions_store.async_save(self.sessions.store())
 
     def _sessions_payload(self) -> dict[str, Any]:
         c = self.conf
@@ -265,11 +280,12 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         """Timeline data, cached per hour and for a few minutes (several panels share it)."""
         now = dt_util.utcnow()
         hour = now.replace(minute=0, second=0, microsecond=0)
-        cached = self._history
-        if cached and cached[0] == hour and (now - cached[1]).total_seconds() < HISTORY_TTL_S:
-            return cached[2]
-        result = await async_get_history(self.hass, self)
-        self._history = (hour, now, result)
+        async with self._history_lock:  # panel and automation may ask at the same time
+            cached = self._history
+            if cached and cached[0] == hour and (now - cached[1]).total_seconds() < HISTORY_TTL_S:
+                return cached[2]
+            result = await async_get_history(self.hass, self)
+            self._history = (hour, now, result)
         # The car plan and battery outlook use the forecast: push them to open panels.
         self.async_update_listeners()
         return result
@@ -354,7 +370,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         settings = {k: sc.get(k) for k in ("week", "once", "min_soc", "strategy", "price_cap", "gentle")}
         out: dict[str, Any] = {
             "auto": bool(sc.get("auto")), "can_auto": self.can_automate(),
-            "paused": self._sched_paused_until is not None, "held": sc.get("restore") is not None,
+            "paused": bool(sc.get("paused_until")), "held": sc.get("restore") is not None,
             "settings": settings, "next": None, "state": "none", "plan": None, "deadline": None, "now": None,
         }
         appt = next_appointment(now, sc.get("week"), sc.get("once"), tz)
@@ -381,7 +397,10 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 need = (target - soc) / 100 * cap
                 min_kwh = max(0.0, (min_soc - soc) / 100 * cap) if below_min else 0.0
                 price = self.price_eur_kwh()
-                slots = slots_from_hours(hist["hours"], now, self.surplus_w, price if price is not None else 0.0, appt["at"])
+                if price is None:  # price sensor unavailable: never plan with free power
+                    known = [h["price"] for h in hist["hours"] if h.get("price") is not None]
+                    price = max(known) if known else float(c.get(CONF_PRICE, DEFAULT_PRICE_CT)) / 100
+                slots = slots_from_hours(hist["hours"], now, self.surplus_w, price, appt["at"])
                 out["plan"] = charge_schedule(
                     slots=slots, need_kwh=need, max_kw=max_kw, min_pv_kw=min_pv_kw, feed_in=self.feed_in_eur_kwh(),
                     min_kwh=min_kwh, strategy=sc.get("strategy") or "cheap", gentle=bool(sc.get("gentle")) and target > 80,
@@ -416,7 +435,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 self.sched[k] = change[k]
         if self.sched.get("strategy") not in STRATEGIES:
             self.sched["strategy"] = "cheap"
-        self._sched_paused_until = None
+        self.sched["paused_until"] = None
         if was_auto and not self.sched["auto"]:
             await self._async_release_mode()
         await self._store.async_save(self.sched)
@@ -433,6 +452,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             return False
         self.sched["last_set"] = mode
         self._sched_hour = dt_util.now().replace(minute=0, second=0, microsecond=0)
+        self._sched_wrote = time.monotonic()
         await self._store.async_save(self.sched)
         return True
 
@@ -459,6 +479,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         value = max(lo, min(hi, round(value / step) * step))
         cur = self._number(entity_id)
         if cur is not None and abs(cur - value) < step / 2:
+            self.sched["last_target"] = value
             return True
         if self.sched.get("restore_target") is None and cur is not None:
             self.sched["restore_target"] = cur
@@ -467,17 +488,32 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         except Exception as err:  # noqa: BLE001 - a failing wallbox integration must not break the cockpit
             _LOGGER.warning("Could not set %s to %s: %s", entity_id, value, err)
             return False
+        self.sched["last_target"] = value
+        self._sched_wrote = time.monotonic()
         await self._store.async_save(self.sched)
         return True
 
+    def _target_changed(self) -> bool:
+        """The target level differs from what the scheduler wrote last: changed by hand."""
+        last = self.sched.get("last_target")
+        cur = self._number(self.conf.get(CONF_EV_TARGET_ENTITY))
+        if last is None or cur is None:
+            return False
+        st = self._state(self.conf.get(CONF_EV_TARGET_ENTITY))
+        step = float(st.attributes.get("step", 1)) or 1.0 if st else 1.0
+        return abs(cur - last) >= step / 2
+
     async def _async_restore_target(self) -> None:
         old = self.sched.get("restore_target")
+        changed = self._target_changed()
+        self.sched["last_target"] = None
         if old is None:
             return
         self.sched["restore_target"] = None
         entity_id = self.conf.get(CONF_EV_TARGET_ENTITY)
         st = self._state(entity_id)
-        if st is not None and st.domain in ("number", "input_number"):
+        # A level set by hand since then stays.
+        if st is not None and st.domain in ("number", "input_number") and not changed:
             try:
                 await self.hass.services.async_call(st.domain, "set_value", {"entity_id": entity_id, "value": old}, blocking=True)
             except Exception as err:  # noqa: BLE001
@@ -502,19 +538,18 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             if st is None or st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN) or not self.can_automate():
                 return
             now = dt_util.now()
-            if self._sched_paused_until is not None:
-                if now < self._sched_paused_until:
+            paused = dt_util.parse_datetime(self.sched["paused_until"]) if self.sched.get("paused_until") else None
+            if paused is not None:
+                if now < paused:
                     return
-                self._sched_paused_until = None
-            # A one-off date is dropped the day after.
+                self.sched["paused_until"] = None
+                await self._store.async_save(self.sched)
+            # A one-off date is dropped the day after (in Home Assistant's time zone).
             once = self.sched.get("once")
-            if once and once.get("at"):
-                try:
-                    if dt_util.parse_datetime(once["at"]).date() < now.date():
-                        self.sched["once"] = None
-                        await self._store.async_save(self.sched)
-                except (TypeError, ValueError):
-                    pass
+            at = dt_util.parse_datetime(once["at"]) if once and isinstance(once.get("at"), str) else None
+            if once and (at is None or dt_util.as_local(at).date() < now.date()):
+                self.sched["once"] = None
+                await self._store.async_save(self.sched)
             ev = self._ev_payload()
             sched = ev["schedule"] if ev else None
             if sched is None or self.ev_connected() is False or sched["now"] is None:
@@ -523,10 +558,15 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                     self.async_update_listeners()
                 return
             # Changed from outside since the scheduler's last write: the user is in charge now.
-            if self.sched.get("last_set") is not None and st.state != self.sched["last_set"]:
+            # Right after its own write the wallbox may still report the old value.
+            moved = (self.sched.get("last_set") is not None and st.state != self.sched["last_set"]) or self._target_changed()
+            if moved and time.monotonic() - self._sched_wrote < 120:
+                return
+            if moved:
                 until = dt_util.parse_datetime(sched["deadline"]) if sched["deadline"] else now + timedelta(hours=12)
-                self._sched_paused_until = until
+                self.sched["paused_until"] = until.isoformat()
                 self.sched["last_set"] = self.sched["restore"] = None
+                self.sched["last_target"] = self.sched["restore_target"] = None
                 await self._store.async_save(self.sched)
                 self.async_update_listeners()
                 return
@@ -630,8 +670,27 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             missing_stats=hist.get("missing"),
         )
 
+    @callback
+    def async_update_listeners(self) -> None:
+        self._payload = None
+        super().async_update_listeners()
+
+    @callback
+    def _observe_events(self) -> None:
+        """Notices also come up while no panel is open."""
+        if self.data is None or self.inputs is None:
+            return
+        self.events.observe(dt_util.utcnow(), {
+            "sources": {"battery": self._battery_payload()}, "ev": self._ev_payload(), "price": self.price_eur_kwh(),
+        })
+
     def payload(self) -> dict[str, Any]:
-        """Everything the panel needs, JSON-serialisable."""
+        """Everything the panel needs, JSON-serialisable; built once per update for all panels."""
+        if self._payload is None:
+            self._payload = self._build_payload()
+        return self._payload
+
+    def _build_payload(self) -> dict[str, Any]:
         snap = self.data
         inp = self.inputs
         c = self.conf

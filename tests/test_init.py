@@ -388,8 +388,15 @@ async def test_schedule_steps_back_when_the_mode_is_changed_by_hand(hass: HomeAs
     hass.states.async_set("select.evcc_mode", "now", {"options": ["off", "pv", "minpv", "now"]})  # the user wants it now
     await coordinator.async_refresh()  # state changes refresh after a 1 s cooldown; do it right away
     await hass.async_block_till_done()
+    # Right after its own write the wallbox may still be catching up: no pause, no switch yet.
+    assert calls == ["off"] and coordinator.payload()["ev"]["schedule"]["paused"] is False
+    coordinator._sched_wrote = 0.0  # two minutes later
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
     assert calls == ["off"] and hass.states.get("select.evcc_mode").state == "now"
     assert coordinator.payload()["ev"]["schedule"]["paused"] is True
+    # The pause is stored, so a restart does not take control back.
+    assert coordinator.sched["paused_until"] and (await coordinator._store.async_load())["paused_until"]
 
     # Asking again takes control back.
     await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "week": [{"t": ready_by}] * 7, "auto": True})
@@ -477,6 +484,49 @@ async def test_one_off_goal_goes_to_the_target_entity_and_back(hass: HomeAssista
     await hass.async_block_till_done()
     assert values == [100.0, 80.0] and hass.states.get("select.evcc_mode").state == "pv"
 
+
+async def test_target_changed_by_hand_pauses_and_stays(hass: HomeAssistant, hass_ws_client) -> None:
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    attrs = {"min": 20, "max": 100, "step": 5}
+    hass.states.async_set("number.evcc_limit", "80", attrs)
+    values = []
+
+    async def set_value(call):
+        values.append(call.data["value"])
+        hass.states.async_set("number.evcc_limit", str(call.data["value"]), attrs)
+
+    hass.services.async_register("number", "set_value", set_value)
+    coordinator.conf["ev_target_entity"] = "number.evcc_limit"
+    admin = await hass_ws_client(hass)
+    at = (dt_util.now() + timedelta(hours=6)).replace(minute=0, second=0, microsecond=0).isoformat()
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "once": {"at": at, "goal": 100}, "strategy": "now", "auto": True})
+    assert (await admin.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert values == [100.0]
+    hass.states.async_set("number.evcc_limit", "90", attrs)  # the user wants 90 instead
+    coordinator._sched_wrote = 0.0
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert values == [100.0] and coordinator.payload()["ev"]["schedule"]["paused"] is True
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "auto": False})
+    assert (await admin.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert values == [100.0] and hass.states.get("number.evcc_limit").state == "90"
+
+
+async def test_plan_without_a_price_does_not_count_power_as_free(hass: HomeAssistant) -> None:
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    coordinator.conf["price_entity"] = "sensor.tibber"
+    hass.states.async_set("sensor.tibber", "unavailable")
+    for h in coordinator._history[2]["hours"]:
+        h["price"] = None
+    coordinator.sched["week"] = [{"t": ready_by, "goal": None, "unit": "%"}] * 7
+    plan = coordinator._ev_payload()["schedule"]["plan"]
+    assert plan["cost_eur"] > 0
 
 async def test_charging_session_is_recorded_and_reported(hass: HomeAssistant, freezer) -> None:
     from datetime import timedelta

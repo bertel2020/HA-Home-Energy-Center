@@ -46,6 +46,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: EnergyCockpitConfigEntr
     """Unload sensors. The panel stays during a reload (it shows "lädt neu"); it goes away only
     when the entry is disabled or removed."""
     entry.runtime_data.closing = True
+    await entry.runtime_data.async_save_sessions()
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
         if entry.disabled_by:

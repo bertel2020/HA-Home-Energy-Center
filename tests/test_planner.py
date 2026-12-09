@@ -149,6 +149,12 @@ def test_slots_come_from_the_timeline_up_to_the_deadline():
     assert slots[0].frac == 0.75 and slots[0].surplus_w == 700.0
     assert (slots[1].surplus_w, slots[1].price) == (2000, 0.2)
     assert (slots[2].surplus_w, slots[2].price) == (0.0, 0.3)  # no forecast: no sun, current price
+    # A date at :30 keeps the half hour before it, also when that is all that is left.
+    slots = slots_from_hours(hours, now, 700.0, 0.3, T0 + timedelta(hours=3, minutes=30))
+    assert [s.hour for s in slots] == [20, 21, 22, 23] and slots[-1].frac == 0.5
+    late = T0 + timedelta(hours=3, minutes=10)
+    slots = slots_from_hours(hours, late, 700.0, 0.3, T0 + timedelta(hours=3, minutes=40))
+    assert len(slots) == 1 and round(slots[0].frac, 3) == 0.5
 
 
 def test_next_deadline_is_the_next_clock_time():

@@ -146,7 +146,7 @@ def slots_from_hours(
 
     The current hour is cut to its remaining part and uses the live surplus. Forecast hours
     without a forecast (no "surplus" key) count as no sun; a missing price falls back to the
-    current one. Hours that would end after the deadline are left out.
+    current one. The hour of the deadline counts up to the deadline.
     """
     out: list[Slot] = []
     for h in hours:
@@ -154,9 +154,9 @@ def slots_from_hours(
             continue
         t = datetime.fromisoformat(h["t"])
         end = t + timedelta(hours=1)
-        if end > deadline or end <= now:
+        if t >= deadline or end <= now:
             continue
-        frac = min(1.0, max(0.0, (end - now).total_seconds() / 3600))
+        frac = min(1.0, max(0.0, (min(end, deadline) - max(t, now)).total_seconds() / 3600))
         if h["kind"] == "now":
             surplus = live_surplus_w or 0.0
         else:

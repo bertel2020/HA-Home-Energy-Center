@@ -136,7 +136,7 @@ async def ws_ev_control(
     domain = entity_id.split(".", 1)[0]
     try:
         await hass.services.async_call(domain, service, data, blocking=True, context=connection.context(msg))
-    except HomeAssistantError as err:
+    except (HomeAssistantError, vol.Invalid) as err:
         connection.send_error(msg["id"], "failed", str(err))
         return
     connection.send_result(msg["id"])
@@ -150,9 +150,12 @@ _DAY = vol.Any(None, vol.Schema({vol.Required("t"): _TIME, **_GOAL}))
 
 def _iso(value: Any) -> str:
     """A date and time with offset, as the panel sends it."""
-    if not isinstance(value, str) or dt_util.parse_datetime(value) is None:
+    parsed = dt_util.parse_datetime(value) if isinstance(value, str) else None
+    if parsed is None:
         raise vol.Invalid("expected an ISO date and time")
-    return value
+    if parsed.tzinfo is None:  # without an offset it is Home Assistant's local time
+        parsed = parsed.replace(tzinfo=dt_util.get_default_time_zone())
+    return parsed.isoformat()
 
 
 @websocket_api.websocket_command(
