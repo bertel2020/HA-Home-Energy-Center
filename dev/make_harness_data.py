@@ -145,10 +145,41 @@ for k, v in data.items():
     if k == "Jetzt":
         ev["schedule"].update(plan=None, state="none", deadline=None, next=None, now={"mode": "pv", "why": "sun"})
         ev["schedule"]["settings"].update(week=None)
+# Charging sessions of the last months, as sessions.py records them.
+import random  # noqa: E402
+from custom_components.energy_cockpit.sessions import months as ev_months, summary as ev_summary  # noqa: E402
+rnd = random.Random(7)
+SESSIONS = []
+d = now - timedelta(days=150)
+while d < now - timedelta(days=1):
+    sunny = d.month in (7, 8, 9) or rnd.random() < 0.25
+    kwh = round(rnd.uniform(8, 38), 2)
+    pv = round(kwh * (rnd.uniform(0.6, 1.0) if sunny else rnd.uniform(0.0, 0.25)), 2)
+    bat = round(min(kwh - pv, kwh * rnd.uniform(0, 0.1)), 2)
+    grid = round(kwh - pv - bat, 2)
+    price = rnd.uniform(0.14, 0.32)
+    start = d.replace(hour=11 if sunny else 1, minute=rnd.choice([0, 15, 30]))
+    mins = round(kwh / (5 if sunny else 11) * 60)
+    soc0 = rnd.randint(20, 55)
+    SESSIONS.append({"start": start.isoformat(), "end": (start + timedelta(minutes=mins)).isoformat(), "kwh": kwh, "pv_kwh": pv,
+                     "bat_kwh": bat, "grid_kwh": grid, "cost_eur": round(grid * price, 2), "minutes": mins,
+                     "soc_from": soc0, "soc_to": min(100, soc0 + round(kwh / 94.9 * 100))})
+    d += timedelta(days=rnd.choice([2, 3, 4, 5]))
+for k, v in data.items():
+    ev = v.get("ev") if v.get("loaded") else None
+    if not ev:
+        continue
+    cmp = {"l_100km": 7.5, "eur_l": 1.72}
+    ev["sessions"] = {"recent": [ev_summary(x) for x in reversed(SESSIONS[-12:])],
+                      "current": {"start": now.isoformat(), "kwh": 6.4, "pv_kwh": 4.1, "bat_kwh": 0.3, "grid_kwh": 2.0, "cost_eur": 0.55, "minutes": 52} if k == "Auto lädt" else None,
+                      "months": ev_months(SESSIONS, TZ, 21.2, cmp, now=now), "compare": cmp, "consumption": 21.2}
+    if k == "Ohne Verbraucher":
+        ev["sessions"].update(recent=[], months=ev_months([], TZ, 21.2, None, now=now), compare=None)
 # Events of the last 24 hours, in the shape events.py produces (newest first).
 from datetime import timedelta  # noqa: E402
 EVENTS = [{"id": "bat_reserve", "at": (now - timedelta(minutes=25)).isoformat(), "p": {"soc": 7, "reserve": 7}},
-          {"id": "ev_done", "at": (now - timedelta(hours=3, minutes=10)).isoformat(), "p": {"name": "Audi A6 e-tron", "soc": 80}},
+          {"id": "ev_charged", "at": (now - timedelta(hours=3, minutes=10)).isoformat(), "p": {"name": "Audi A6 e-tron", "kwh": 31.6, "pv": 72, "eur": 2.48, "soc": 80}},
+          {"id": "ev_plug", "at": (now - timedelta(hours=14)).isoformat(), "p": {"name": "Audi A6 e-tron", "kwh": 28.4, "by": (now - timedelta(hours=2)).isoformat()}},
           {"id": "price_negative", "at": (now - timedelta(hours=9)).isoformat(), "p": {"ct": -1.2}},
           {"id": "bat_full", "at": (now - timedelta(hours=20)).isoformat(), "p": {}}]
 for k, v in data.items():

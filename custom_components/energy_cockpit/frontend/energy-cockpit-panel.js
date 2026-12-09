@@ -21,7 +21,7 @@ const SCHEME_KEY = "energy-cockpit-scheme";
 const SEEN_KEY = "energy-cockpit-notices-seen";
 // Recommendations that report something unusual: they go to the notices, not to the tips.
 const ANOMALY = new Set(["long_run", "base_high", "usage_high"]);
-const EVENT_COLOR = { bat_reserve: "bat", bat_full: "bat-in", ev_done: "ev", sched_short: "warnc", price_negative: "ok" };
+const EVENT_COLOR = { bat_reserve: "bat", bat_full: "bat-in", ev_charged: "ev", ev_plug: "warnc", sched_short: "warnc", price_negative: "ok" };
 const SCHEMES = ["zeitarchiv", "home_assistant", "modern"];
 // The integration's icon (brand/icon.png) as a vector, so it stays sharp in the menu bar.
 const LOGO = `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="ec-logo-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#173839"/><stop offset="1" stop-color="#0B2025"/></linearGradient></defs>`
@@ -252,6 +252,13 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .chk .badge{margin-left:auto;flex:none}.chk article>div{min-width:0;flex:1}
 .banner .lnk{margin-left:auto;flex:none;background:none;border:0;padding:0 2px;font:inherit;font-weight:600;color:var(--accent);cursor:pointer;text-decoration:underline}
 .sched{margin-top:16px;padding-top:14px;border-top:1px solid var(--rule)}.sched>.chead{margin-bottom:0}.sched .chead h4{margin:0;font-size:15px;font-weight:600;flex:1}
+.evlog .evcur{margin:6px 0 0;color:var(--ev);font-weight:600}.evlog .evm{margin:12px 0 0;font-weight:600}.evlog .evh{margin:18px 0 8px;font-size:15px;font-weight:600}
+.evl{list-style:none;margin:0;padding:0}.evl li{display:grid;grid-template-columns:minmax(0,1fr) 64px 6.5em 6.5em;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--rule)}
+.evl b{display:block;font-weight:600;font-size:14px}.evl small{display:block;color:var(--mute);font-size:13px}.evl .evn{text-align:right}
+.evbar{height:8px;border-radius:4px;background:var(--grid);overflow:hidden}.evbar i{display:block;height:100%;background:var(--pv)}
+@media (max-width:520px){.evl li{grid-template-columns:minmax(0,1fr) 6em 6em}.evl .evbar{grid-column:1/-1;grid-row:2}}
+.evlog .cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}.evlog .cmp label{display:block;font-size:13px;font-weight:600;color:var(--mute);margin:0 0 6px}.evlog .cmp .acts,.evlog .cmp p{grid-column:1/-1;margin:0}
+.evlog .unitin{display:flex;align-items:center;gap:6px}.evlog .unitin input{flex:1;width:0;font:inherit;font-size:14px;min-height:36px;padding:5px 8px;border:1px solid var(--rule-strong);border-radius:10px;background:var(--surface);color:var(--ink)}.evlog .unitin span{font-size:13px;color:var(--mute);white-space:nowrap}
 .sched .nxt{margin:10px 0 0;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}.sched .nxt b{font-size:17px;font-weight:600}.sched .nxt span{color:var(--mute);font-size:14px}
 .sched .nowm{margin:4px 0 0;font-size:14px}
 .sched .quick{margin:14px 0 0;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--ev) 10%,transparent)}.sched .quick>span{display:block;font-weight:600;font-size:14px;margin-bottom:8px}
@@ -721,7 +728,7 @@ class EnergyCockpitPanel extends HTMLElement {
           <div class="grid2 nowx"><section class="card today" id="today" hidden></section><section class="card next" id="next" hidden></section></div>
         </section>
         <section id="pl" hidden><div class="stack"><section class="card ahead" id="ahead" hidden></section><div class="grid2"><section class="card" id="car" hidden><div id="carbody"></div><div class="sched" id="sched" hidden></div></section><section class="card" id="bat" hidden></section></div><section class="card" id="tips" hidden></section></div></section>
-        <section id="bi" hidden><div class="per" id="per"></div><div class="stack"><section class="card" id="day" hidden></section><section class="card" id="balance" hidden></section></div></section>
+        <section id="bi" hidden><div class="per" id="per"></div><div class="stack"><section class="card" id="day" hidden></section><section class="card" id="balance" hidden></section><section class="card evlog" id="evlog" hidden></section></div></section>
         <section id="se" hidden></section>
       </main>
       <div id="sheetwrap"></div>
@@ -817,6 +824,7 @@ class EnergyCockpitPanel extends HTMLElement {
     $("play").addEventListener("click", () => (this._playTimer ? this._stopPlay() : this._startPlay()));
     this._wireCar($("carbody"));
     this._wireSched($("sched"));
+    this._wireEvLog($("evlog"));
     $("balance").addEventListener("toggle", (e) => { if (e.target.id === "balmore") this._balMore = e.target.open; }, true);
     const mot = $("motbtn");
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) mot.hidden = true;
@@ -2217,6 +2225,82 @@ class EnergyCockpitPanel extends HTMLElement {
     this.shadowRoot.getElementById("day").hidden = per !== "day" || !this._hist;
     if (per === "day") { this._renderDay(); this.shadowRoot.getElementById("balance").hidden = true; }
     else { this.shadowRoot.getElementById("day").hidden = true; this._renderBalance(); }
+    this._renderEvLog();
+  }
+
+  // Charging sessions: this month in numbers, the last months as bars, the last sessions as a list.
+  _renderEvLog() {
+    const box = this.shadowRoot.getElementById("evlog"), ev = this._data?.ev, ss = ev?.sessions;
+    box.hidden = !ss;
+    if (!ss) return;
+    const lc = this._lang, admin = !!this._hass?.user?.is_admin;
+    const pct = (v) => (v == null ? "–" : `${Math.round(v * 100)} %`);
+    const ct = (v) => (v == null ? "–" : `${v.toLocaleString(lc, { maximumFractionDigits: 1 })} ct/kWh`);
+    const mName = (k, long) => new Date(`${k}-01T12:00:00`).toLocaleDateString(lc, long ? { month: "long", year: "numeric" } : { month: "short" });
+    const mi = this._per === "month" && this._back ? 1 : 0, m = ss.months[mi];
+    let html = `<div class="chead"><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><h3>${esc(t("evl.title"))}</h3>${info(esc(t("evl.about")), t("evl.title"))}</div>`;
+    if (ss.current) html += `<p class="sub evcur">${esc(t("evl.now", { kwh: this._kwh(ss.current.kwh), pv: pct(ss.current.kwh ? (ss.current.pv_kwh + ss.current.bat_kwh) / ss.current.kwh : null) }))}</p>`;
+    if (!ss.recent.length && !ss.current) {
+      html += `<p class="sub">${esc(t("evl.none"))}</p>`;
+      this._put(box, html);
+      return;
+    }
+    html += `<p class="evm">${esc(mName(m.month, true))}</p>`;
+    if (m.n) {
+      const fuel = m.fuel_eur != null ? t("evl.fuel", { x: this._money(m.fuel_eur) }) : "";
+      html += `<div class="stats">${this._stat(t("evl.charged"), this._kwh(m.kwh, 0), t("evl.count", { n: m.n }))}`
+        + this._stat(t("n.sun"), pct(m.pv_share), t("evl.inclBat"), m.pv_share >= 0.5 ? "hl" : "")
+        + this._stat(t("evl.cost"), this._money(m.cost_eur), m.kwh ? ct(m.cost_eur / m.kwh * 100) : "")
+        + (m.eur_100km != null ? this._stat(t("evl.per100"), this._money(m.eur_100km), m.km != null ? t("evl.km", { km: m.km.toLocaleString(lc) }) : "") : "")
+        + (m.fuel_eur != null ? this._stat(t("evl.saved"), this._money(m.fuel_eur - m.cost_eur), fuel, m.fuel_eur > m.cost_eur ? "hl" : "") : "") + "</div>";
+    } else html += `<p class="sub">${esc(t("evl.noneMonth"))}</p>`;
+    const ms = [...ss.months].reverse();
+    if (ms.some((x) => x.kwh > 0)) {
+      html += `<h4 class="evh">${esc(t("evl.months"))}</h4>` + this._bars(ms.map((x) => ({ sun: x.pv_kwh, bat: 0, grid: x.grid_kwh, exp: 0, fc: false })),
+        { axis: [mName(ms[0].month), mName(ms[ms.length - 1].month)], tip: (i) => `${mName(ms[i].month, true)}${ms[i].cost_eur ? `, ${this._money(ms[i].cost_eur)}` : ""}`, key: "evm" });
+    }
+    if (ss.recent.length) {
+      const when = (s) => {
+        const a = new Date(s.start), z = new Date(s.end);
+        const hm = (d) => d.toLocaleTimeString(lc, { hour: "2-digit", minute: "2-digit" });
+        return `${a.toLocaleDateString(lc, { weekday: "short", day: "numeric", month: "numeric" })}, ${hm(a)} ${t("evl.to")} ${hm(z)}`;
+      };
+      html += `<h4 class="evh">${esc(t("evl.last"))}</h4><ol class="evl">${ss.recent.map((s) => `<li><span class="evw"><b>${esc(when(s))}</b>`
+        + `<small>${esc([this._dur(s.minutes), s.soc_from != null && s.soc_to != null ? `${s.soc_from} → ${s.soc_to} %` : ""].filter(Boolean).join(", "))}</small></span>`
+        + `<span class="evbar" title="${esc(t("evl.sunShare", { p: pct(s.pv_share) }))}"><i style="width:${Math.round(s.pv_share * 100)}%"></i></span>`
+        + `<span class="evn"><b>${esc(this._kwh(s.kwh))}</b><small>${esc(t("evl.sunShare", { p: pct(s.pv_share) }))}</small></span>`
+        + `<span class="evn"><b>${esc(this._money(s.cost_eur))}</b><small>${esc(ct(s.ct_kwh))}</small></span></li>`).join("")}</ol>`;
+    }
+    // Comparison with a combustion car: two numbers, admins only.
+    const cp = ss.compare;
+    html += `<details class="more"${this._cmpOpen ? " open" : ""} id="cmpbox"><summary>${esc(t("evl.cmp"))} ${uiIcon("chev", 16)}</summary><div class="cmp">`
+      + `<div><label for="cmpl">${esc(t("evl.cmpL"))}</label><span class="unitin"><input id="cmpl" type="number" inputmode="decimal" step="0.1" min="1" max="30" value="${cp?.l_100km ?? ""}" placeholder="7,0"${admin ? "" : " disabled"}><span>l/100 km</span></span></div>`
+      + `<div><label for="cmpe">${esc(t("evl.cmpE"))}</label><span class="unitin"><input id="cmpe" type="number" inputmode="decimal" step="0.01" min="0.5" max="5" value="${cp?.eur_l ?? ""}" placeholder="1,75"${admin ? "" : " disabled"}><span>€/l</span></span></div>`
+      + (admin ? `<div class="acts"><button type="button" class="btn primary" data-evl="save">${esc(t("evl.cmpSave"))}</button>${cp ? `<button type="button" class="btn" data-evl="del">${esc(t("sched.delete"))}</button>` : ""}</div>` : `<p class="rest">${esc(t("car.adminOnly"))}</p>`)
+      + `<p class="rest">${esc(t("evl.cmpHint", { c: (ss.consumption ?? 0).toLocaleString(lc) }))}</p><p class="err" id="evlerr" role="alert"></p></div></details>`;
+    this._put(box, html);
+  }
+
+  _wireEvLog(box) {
+    box.addEventListener("toggle", (e) => { if (e.target.id === "cmpbox") this._cmpOpen = e.target.open; }, true);
+    box.addEventListener("click", async (e) => {
+      const b = e.target.closest("[data-evl]");
+      if (!b) return;
+      const err = box.querySelector("#evlerr");
+      if (err) err.textContent = "";
+      let compare = null;
+      if (b.dataset.evl === "save") {
+        const l = Number(box.querySelector("#cmpl").value), p = Number(box.querySelector("#cmpe").value);
+        if (!(l >= 1 && l <= 30 && p >= 0.5 && p <= 5)) { if (err) err.textContent = t("evl.cmpBad"); return; }
+        compare = { l_100km: l, eur_l: p };
+      }
+      try {
+        await this._hass.callWS({ type: "energy_cockpit/ev_schedule", compare });
+        this._toast(t("sched.saved"));
+      } catch (x) {
+        if (err) err.textContent = t("car.failed", { e: x?.message || x });
+      }
+    });
   }
 
   // What is ahead: the forecast hours from now to the end of tomorrow, sun and cheapest hours.
