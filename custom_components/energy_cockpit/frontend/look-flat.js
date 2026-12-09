@@ -42,7 +42,7 @@ HV .nbtn,HV .burger{border-radius:6px}
 HV .npanel{border-color:var(--rule-strong);border-radius:8px}
 HV .nnew{padding:0 6px;border-radius:4px;background:none;border:1px solid color-mix(in srgb,var(--accent) 50%,transparent);font-weight:500}
 HV .banner{border-radius:6px;border-left:4px solid var(--warnc)}
-HV .kpis li{border-radius:6px}HV .kpi{border-radius:5px}HV .hmix .mixbar{border-radius:2px}
+HV .kpis li{border-radius:6px}HV .kpi{border-radius:6px}
 HV .hvt{border-radius:6px;border-color:var(--rule-strong);box-shadow:var(--lift)}
 HV .ddb{border-radius:6px;border-color:var(--rule-strong)}
 HV .ddm{padding:4px;border-radius:8px;border-color:var(--rule-strong)}
