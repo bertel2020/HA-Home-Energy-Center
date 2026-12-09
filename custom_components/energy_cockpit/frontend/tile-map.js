@@ -65,22 +65,28 @@ const IDLE_SHOWN = 2;
 
 export const STYLE = `
 .tm{--tile:var(--surface);--hair:color-mix(in srgb,var(--ink) 8%,transparent);--hair-2:color-mix(in srgb,var(--ink) 14%,transparent);--ease:cubic-bezier(.2,.8,.2,1);
---lift:none;
+--lift:0 1px 0 rgba(255,255,255,.9) inset,0 0 0 .5px rgba(16,28,40,.04),0 1px 2px rgba(16,28,40,.06),0 12px 28px -14px rgba(16,28,40,.22);
 --glow-a:.26;--line-a:.9;--disc:color-mix(in srgb,var(--surface) 88%,transparent);
 position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,270px) 216px minmax(0,350px);justify-content:center;align-items:center;gap:clamp(44px,6vw,100px);padding:14px 0 10px}
-:host([dark]) .tm{--hair:rgba(220,235,225,.08);--hair-2:rgba(220,235,225,.14);--lift:none;--glow-a:.5;--line-a:1}
+:host([dark]) .tm{--hair:rgba(220,235,225,.08);--hair-2:rgba(220,235,225,.14);--lift:0 1px 0 rgba(255,255,255,.05) inset,0 10px 30px -14px rgba(0,0,0,.7);--glow-a:.5;--line-a:1}
 /* A faint light behind the hub in the colour of the biggest source, and a dotted floor that fades out */
+.tm::before{content:"";position:absolute;inset:-8px 0;z-index:-2;pointer-events:none;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--glow,var(--mute)) calc(var(--glow-a) * 45%),transparent),transparent 92%) center/min(100%,760px) 100% no-repeat,
+    radial-gradient(color-mix(in srgb,var(--ink) 9%,transparent) 1px,transparent 1.2px) 0 0/22px 22px;
+  -webkit-mask:radial-gradient(60% 70% at 50% 50%,#000,transparent);mask:radial-gradient(60% 70% at 50% 50%,#000,transparent)}
 .tm>svg.ln{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:-1}
 .tm .col{display:flex;flex-direction:column;gap:12px;min-width:0}
 .tm .src{grid-column:1}.tm .mid{grid-column:2}.tm .dst{grid-column:3}
 .tm .col h4{margin:0 0 0 4px;font:500 13px/1.2 var(--sans);color:var(--faint)}
 
-/* Tiles: plain surface with a ruled edge, no shadow; hover and selection change the edge, nothing floats */
+/* Tiles: plain surface, hairline, soft lift; a rim light along the top edge in dark mode */
 .tm .tile{--c:var(--mute);--c2:color-mix(in srgb,var(--c),#fff 40%);position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 12px;width:100%;min-height:58px;padding:11px 14px;
-  border:1px solid var(--hair-2);border-radius:8px;background:var(--tile);color:var(--ink);font:inherit;text-align:left;cursor:pointer;
-  transition:border-color .15s,opacity .3s}
-@media(hover:hover){.tm .tile:hover{border-color:color-mix(in srgb,var(--ink) 38%,transparent)}}
-.tm .tile[aria-pressed=true]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+  border:1px solid var(--hair);border-radius:18px;background:var(--tile);box-shadow:var(--lift);color:var(--ink);font:inherit;text-align:left;cursor:pointer;
+  transition:transform .3s var(--ease),box-shadow .3s var(--ease),border-color .3s,opacity .3s}
+:host([dark]) .tm .tile:not(.rest):not([data-primary]){border-color:transparent;background:linear-gradient(var(--tile),var(--tile)) padding-box,linear-gradient(180deg,rgba(255,255,255,.15),rgba(255,255,255,.04) 45%,rgba(255,255,255,.02)) border-box}
+@media(hover:hover){.tm .tile:hover{transform:translateY(-2px)}}
+.tm .tile:active{transform:scale(.985)}
+.tm .tile[aria-pressed=true]{border-color:color-mix(in srgb,var(--c) 70%,transparent)}
 .tm .tile:focus-visible,.tm .hub:focus-visible,.tm .chip:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .tm .tile[data-dim]{opacity:.4}
 .tm .tile.rest{border-style:dashed;border-color:var(--hair-2);background:transparent;box-shadow:none}
@@ -90,7 +96,7 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
 .tm .tile-body{display:flex;flex-direction:column;gap:5px;min-width:0}
 .tm .tile-label{display:flex;align-items:center;gap:8px;min-width:0;color:var(--mute);font-size:14px;font-weight:500;line-height:1.25}
 .tm .tile-label .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tm .tile-status{flex:none;display:inline-flex;align-items:center;height:21px;padding:0 7px;border-radius:4px;border:1px solid color-mix(in srgb,var(--c) 45%,transparent);color:color-mix(in srgb,var(--c) 75%,var(--ink));font:500 12px var(--sans)}
+.tm .tile-status{flex:none;display:inline-flex;align-items:center;height:21px;padding:0 8px;border-radius:99px;background:color-mix(in srgb,var(--c) 14%,transparent);color:color-mix(in srgb,var(--c) 75%,var(--ink));font:600 12px var(--sans)}
 .tm .tv{display:flex;align-items:baseline;gap:4px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tm .tv b{font:500 22px/1.05 var(--sans);letter-spacing:-.03em}
 .tm .tv span{font:500 13px var(--sans);color:var(--mute)}
@@ -101,51 +107,54 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
 .tm .tile-origin .mb{display:inline-flex;flex:none;width:44px;height:5px;border-radius:3px;overflow:hidden;gap:1.5px}
 .tm .tile-origin .mb i{display:block;height:100%;background:var(--origin)}
 
-/* Icons: flat line drawing in the colour of the flow, in a thin square frame; neutral devices stay grey */
-.tm .jw{position:relative;display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:6px;color:var(--c);border:1.5px solid var(--c)}
-.tm .jw svg{width:20px;height:20px;stroke-width:1.8}
-.tm .tile.plain .jw{color:var(--mute);border-color:var(--hair-2)}
+/* Jewel icons: a gradient gem with a top highlight; neutral devices get a quiet chip */
+.tm .jw{position:relative;display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:13px;color:#fff;
+  background:linear-gradient(160deg,var(--c2) -10%,var(--c) 70%);
+  box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 -6px 12px -6px rgba(0,0,0,.25) inset,0 6px 14px -6px color-mix(in srgb,var(--c) 75%,transparent)}
+.tm .jw svg{width:20px;height:20px;stroke-width:1.9}
+.tm .tile.plain .jw{background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--mute);box-shadow:none}
 .tm .tile.idle .jw{filter:grayscale(1);opacity:.6}
 
 /* Sources: big value, caption, today's curve across the tile */
 .tm .src .tile{grid-template-columns:auto minmax(0,1fr);align-items:start;padding:14px 16px}
-.tm .src .jw{width:42px;height:42px;border-radius:6px}.tm .src .jw svg{width:22px;height:22px}
+.tm .src .jw{width:44px;height:44px;border-radius:14px}.tm .src .jw svg{width:22px;height:22px}
 .tm .src .tv b{font-size:30px;letter-spacing:-.035em}.tm .src .tv span{font-size:14px}
 .tm .tile-extra{grid-column:1/-1;min-width:0}
 .tm .spw{position:relative;display:block;margin-top:6px}
 .tm .spw .sp{margin:0;height:34px}
-.tm .spw .now{position:absolute;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px var(--tile)}
+.tm .spw .now{position:absolute;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 22%,transparent)}
 .sp{display:block;width:100%;height:30px;margin-top:6px;overflow:visible}
 .tm .socb{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px;margin-top:8px;font:600 14px var(--sans);font-variant-numeric:tabular-nums}
-.tm .soc-track{position:relative;height:8px;border-radius:2px;background:color-mix(in srgb,var(--ink) 8%,transparent)}
-.tm .soc-track i{position:absolute;inset:0 auto 0 0;border-radius:2px;background:var(--c)}
+.tm .soc-track{position:relative;height:8px;border-radius:4px;background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.tm .soc-track i{position:absolute;inset:0 auto 0 0;border-radius:4px;background:linear-gradient(90deg,var(--c),var(--c2));box-shadow:0 0 10px -2px color-mix(in srgb,var(--c) 70%,transparent)}
 .tm .soc-track u{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;border-radius:1px;background:var(--mute)}
 
-/* Targets: value on the right; the biggest one leads, larger and marked by a thick edge in its colour */
+/* Targets: value on the right; the biggest one leads, tinted and larger */
 .tm .dst .tile .tv b{text-align:right}
-.tm .tile[data-primary]{grid-template-columns:auto minmax(0,1fr);padding:16px 18px;border-left:4px solid var(--c)}
-.tm .tile[data-primary] .jw{width:50px;height:50px;border-radius:8px}.tm .tile[data-primary] .jw svg{width:27px;height:27px}
+.tm .tile[data-primary]{grid-template-columns:auto minmax(0,1fr);padding:16px 18px;border-color:color-mix(in srgb,var(--c) 35%,var(--hair));
+  background:linear-gradient(135deg,color-mix(in srgb,var(--c) 12%,var(--tile)),var(--tile) 70%);box-shadow:var(--lift),0 18px 40px -22px color-mix(in srgb,var(--c) 70%,transparent)}
+.tm .tile[data-primary] .jw{width:54px;height:54px;border-radius:17px}.tm .tile[data-primary] .jw svg{width:27px;height:27px}
 .tm .tile[data-primary] .tv b{font-size:40px;letter-spacing:-.04em}.tm .tile[data-primary] .tv span{font-size:17px}
 
 /* Idle devices: quiet outlined chips, still reachable */
 .tm .idle-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0 0 4px;font-size:12px;color:var(--faint)}
-.tm .chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:28px;padding:3px 10px 3px 7px;border-radius:6px;border:1px dashed var(--hair-2);background:none;color:var(--mute);font:500 12px var(--sans);cursor:pointer}
+.tm .chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:28px;padding:3px 10px 3px 7px;border-radius:99px;border:1px dashed var(--hair-2);background:none;color:var(--mute);font:500 12px var(--sans);cursor:pointer}
 .tm .chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tm .chip:hover{border-style:solid;color:var(--ink)}
 .tm .chip svg{flex:none;width:14px;height:14px}
 
-/* Hub: dial ticks, origin ring, flat disc like a meter face */
+/* Hub: halo, dial ticks, origin ring with gaps, frosted disc */
 .tm .mid{align-self:center;display:grid;justify-items:center;gap:16px;min-width:0}
 .tm .hub{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:1;padding:0;border:0;border-radius:50%;background:none;color:var(--ink);font:inherit;cursor:pointer}
 .tm .hub>span{position:absolute;border-radius:50%;pointer-events:none}
-.tm .hub .halo{display:none}
+.tm .hub .halo{inset:-12%;background:conic-gradient(var(--mix,var(--rule) 0% 100%));filter:blur(30px);opacity:var(--glow-a);animation:tmspin 24s linear infinite}
 .tm .hub .ticks{inset:-14px;background:repeating-conic-gradient(from -.4deg,color-mix(in srgb,var(--ink) 30%,transparent) 0 .8deg,transparent .8deg 30deg),repeating-conic-gradient(from -.25deg,color-mix(in srgb,var(--ink) 13%,transparent) 0 .5deg,transparent .5deg 6deg);
   -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 6px));mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 6px))}
 .tm .hub .track{inset:0;border:10px solid color-mix(in srgb,var(--ink) 6%,transparent)}
 .tm .hub .hub-ring{inset:0;background:conic-gradient(var(--mix,var(--rule) 0% 100%));animation:tmsweep 1.1s var(--ease) both;
   -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 10px),#000 calc(100% - 9px)),conic-gradient(#000 var(--ec-sweep),transparent 0);-webkit-mask-composite:source-in;
   mask:radial-gradient(farthest-side,transparent calc(100% - 10px),#000 calc(100% - 9px)) intersect,conic-gradient(#000 var(--ec-sweep),transparent 0)}
-.tm .hub .disc{inset:17px;background:var(--surface);border:1px solid var(--hair-2)}
+.tm .hub .disc{inset:17px;background:var(--disc);backdrop-filter:blur(10px);border:1px solid var(--hair);box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 20px 40px -24px rgba(0,0,0,.35)}
 .tm .hub[aria-pressed=true] .disc{border-color:color-mix(in srgb,var(--accent) 50%,transparent)}
 .tm .hub-reading,.tm .hub-peek{position:relative;grid-area:1/1;display:grid;justify-items:center;gap:2px;max-width:76%;text-align:center;transition:opacity .25s var(--ease),transform .25s var(--ease)}
 .tm .hub-peek{opacity:0;transform:scale(.96)}
@@ -156,8 +165,8 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
 .tm .hub small{font-size:13px;color:var(--mute);line-height:1.25;margin-top:4px}
 .tm .hub .pk-name{margin:0 0 4px;font-weight:600;color:var(--ink);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tm .hub-peek b{font-size:30px}
-.tm .hub .hub-own{display:inline-flex;margin-top:10px;padding:3px 8px;border-radius:4px;border:1px solid var(--hair-2);white-space:nowrap;color:var(--mute);font-size:12px;font-weight:500}
-.tm .hub .hub-own.good{border-color:color-mix(in srgb,var(--bat) 50%,transparent);color:color-mix(in srgb,var(--bat) 65%,var(--ink))}
+.tm .hub .hub-own{display:inline-flex;margin-top:10px;padding:4px 10px;border-radius:99px;background:color-mix(in srgb,var(--ink) 6%,transparent);white-space:nowrap;color:var(--mute);font-size:12px;font-weight:600}
+.tm .hub .hub-own.good{background:color-mix(in srgb,var(--bat) 14%,transparent);color:color-mix(in srgb,var(--bat) 65%,var(--ink))}
 .tm .hub .hub-est{font-size:12px;color:var(--faint);margin-top:2px}
 .tm .hub-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;margin:0;padding:0;list-style:none;font:500 12px var(--sans);color:var(--mute);font-variant-numeric:tabular-nums}
 .tm .hub-legend li{display:flex;align-items:center;gap:6px}
@@ -168,11 +177,11 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
 /* Lines: tapered by power, a soft glow underneath, comets that travel faster when more flows */
 .ln path{fill:none;stroke-linecap:round;stroke-linejoin:round}
 .ln .wire{transition:opacity .3s}.ln .wire.dim{opacity:.12}
-.ln .hl{display:none}
+.ln .hl{filter:blur(5px);opacity:calc(var(--glow-a) * .9)}
 .ln .cl{opacity:var(--line-a)}
 .ln .port{fill:var(--surface);stroke-width:2.2}
 .ln .seat{stroke:var(--disc);stroke-width:2}
-
+.ln .cm{filter:drop-shadow(0 0 4px var(--dc))}
 .ln .wire.dim .cm,.tm.paused .ln .cm,#map.fc .ln .cm{display:none}
 #map.fc .ln{opacity:.83}
 #map.fc .ln .hl{display:none}
