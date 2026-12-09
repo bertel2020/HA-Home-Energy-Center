@@ -199,6 +199,38 @@ ${RIBBON_STYLE}
 .lbar i{height:100%;border-radius:2px;transition:flex-grow .5s}
 .lrow p{margin:4px 0 0;font-size:13px;color:var(--faint)}
 .rest{margin:0;font-size:13px;color:var(--faint)}
+.pgrid{display:grid;grid-template-columns:minmax(0,2fr) minmax(300px,1fr);gap:16px;align-items:start}
+.pgrid .ahead .chart svg{height:190px}
+.pgrid:has(>#bat[hidden]){grid-template-columns:minmax(0,1fr)}
+@media (max-width:980px){.pgrid{grid-template-columns:minmax(0,1fr)}}
+.pband{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:0;align-items:end;height:22px;margin:6px 0 0}
+.pband i{display:block;margin:0 1.5px;border-radius:2px 2px 0 0;background:color-mix(in srgb,var(--ink) 20%,transparent)}.pband i.cw{background:var(--ok)}
+.pleg{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 0;font-size:12px;color:var(--mute)}.pleg span{display:inline-flex;align-items:center;gap:5px}.pleg i{width:10px;height:10px;border-radius:2px}
+.carcols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:0 28px;align-items:start}
+.carcols:has(>#sched[hidden]){grid-template-columns:minmax(0,1fr)}
+.carcols>.sched{margin-top:18px;padding-top:2px;border-top:1px solid var(--rule)}
+.carcols>.carset{border-top:1px solid var(--rule);padding-top:0}
+@media (min-width:861px){.carcols:not(:has(>#sched[hidden]))>.carset{border-left:1px solid var(--rule);padding-left:28px}.carcols>.sched{padding-top:14px}}
+.carcols:has(>#sched[hidden])>.carset{margin-top:16px}
+@media (max-width:860px){.carcols{grid-template-columns:minmax(0,1fr)}}
+.carset .cs{padding:16px 0;border-bottom:1px solid var(--rule)}.carset .cs:last-of-type{border-bottom:0}
+.carset h4{margin:0 0 10px;font-size:15px;font-weight:600}.carset .cl{display:block;font-size:13px;font-weight:600;color:var(--mute);margin:12px 0 6px}.carset h4+.cl{margin-top:0}
+.carset .ctl{margin-top:12px;padding-top:0;border-top:0}
+.sched .oncev .oncei{flex:none}.oncei{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:9px;background:color-mix(in srgb,var(--ev) 14%,transparent);color:var(--ev)}
+.wks{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.wkd{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;padding:7px 2px 6px;border:1px solid var(--rule);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
+.wkd small{font-size:12px;color:var(--mute)}.wkd b{font-family:var(--mono);font-size:13px;font-weight:600}.wkd em{font-style:normal;font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.wkd.set{background:color-mix(in srgb,var(--ev) 12%,var(--surface));border-color:color-mix(in srgb,var(--ev) 35%,transparent)}
+.wkd.today small{color:var(--ev);font-weight:700}.wkd[aria-pressed=true]{outline:2px solid var(--ev);outline-offset:1px}
+.wke{margin:10px 0 0;padding:12px;border-radius:12px;background:var(--surface-alt)}.wke>b{display:block;font-size:14px;margin-bottom:8px}
+.wkf{display:grid;grid-template-columns:minmax(0,1fr) 5em 4.4em;gap:8px}.wke .acts{margin-top:10px;display:flex;flex-wrap:wrap;gap:8px}
+.tgl{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:14px;cursor:pointer}.tgl b{display:block;font-size:14px;font-weight:600}.tgl small{display:block;font-size:13px;color:var(--mute)}
+.tgl input{appearance:none;flex:none;width:42px;height:24px;border-radius:12px;background:var(--rule-strong);position:relative;cursor:pointer;transition:background .15s;margin:0}
+.tgl input::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.tgl input:checked{background:var(--ev)}.tgl input:checked::after{transform:translateX(18px)}.tgl input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.tgl input,.tgl input::after{transition:none}}
+.sched .quick .chips{flex-direction:row;align-items:center}.sched .chips .chip{flex:none;width:auto;display:inline-flex;align-items:center}
+.car .sched .nxt b{font-size:20px}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;align-items:start}
 .stack{display:grid;gap:16px}
 .cico{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 15%,transparent)}
@@ -729,7 +761,7 @@ class EnergyCockpitPanel extends HTMLElement {
           </div>
           <div class="grid2 nowx"><section class="card today" id="today" hidden></section><section class="card next" id="next" hidden></section></div>
         </section>
-        <section id="pl" hidden><div class="stack"><section class="card ahead" id="ahead" hidden></section><div class="grid2"><section class="card" id="car" hidden><div id="carbody"></div><div class="sched" id="sched" hidden></div></section><section class="card" id="bat" hidden></section></div><section class="card" id="tips" hidden></section></div></section>
+        <section id="pl" hidden><div class="stack"><div class="pgrid"><section class="card ahead" id="ahead" hidden></section><section class="card" id="bat" hidden></section></div><section class="card car" id="car" hidden><div id="carbody"></div><div class="carcols"><div class="sched" id="sched" hidden></div><div class="sched carset" id="carset" hidden></div></div></section><section class="card" id="tips" hidden></section></div></section>
         <section id="bi" hidden><div class="per" id="per"></div><div class="stack"><section class="card" id="day" hidden></section><section class="card" id="balance" hidden></section><section class="card evlog" id="evlog" hidden></section></div></section>
         <section id="se" hidden></section>
       </main>
@@ -832,8 +864,8 @@ class EnergyCockpitPanel extends HTMLElement {
     $("tlr").addEventListener("input", (e) => { this._stopPlay(); this._select(+e.target.value); });
     $("tlnow").addEventListener("click", () => { this._stopPlay(); this._select(null); });
     $("play").addEventListener("click", () => (this._playTimer ? this._stopPlay() : this._startPlay()));
-    this._wireCar($("carbody"));
-    this._wireSched($("sched"));
+    this._wireCar($("car"));
+    this._wireSched($("car"));
     this._wireEvLog($("evlog"));
     $("balance").addEventListener("toggle", (e) => { if (e.target.id === "balmore") this._balMore = e.target.open; }, true);
     const mot = $("motbtn");
@@ -1796,18 +1828,19 @@ class EnergyCockpitPanel extends HTMLElement {
         marks: [
           { v: p.soc, html: `<b>${pct(p.soc)}</b>${esc(t("now"))}` },
           ...(p.target > p.soc + 6 ? [{ v: p.target, html: `<b>${pct(p.target)}</b>${esc(t("target"))}` }] : []),
-          ...(p.km_now != null ? [{ v: p.soc, dn: true, html: km(p.km_now) }] : []),
-          ...(p.km_target != null && p.target > p.soc + 20 ? [{ v: p.target, dn: true, html: `≈ ${km(p.km_target)}` }] : []),
         ],
       });
+      // With a charging plan, cost and sun are the plan's (next column); here only what is missing.
+      const planned = ev.schedule?.state === "ok" && ev.schedule.plan;
       html += `<div class="stats">`
         + (p.done ? this._stat(t("sh.target"), t("car.reached"), "", "hl") : this._stat(t("car.missingKwh"), this._kwh(p.need_kwh)) + this._stat(t("car.duration"), this._dur(p.minutes), t("car.at", { kw: p.rate_kw.toLocaleString(this._lang) })))
-        + (!p.done && p.cost_eur != null ? this._stat(t("car.costGrid"), this._money(p.cost_eur)) : "")
-        + (!p.done && p.pv_hours ? this._stat(t("car.sunTomorrow"), this._kwh(p.pv_kwh), t(p.pv_covers ? "car.covers" : "car.notEnough", { when: pvWhen }), p.pv_covers ? "hl" : "") : "")
+        + (p.km_now != null ? this._stat(t("car.range"), km(p.km_now), p.km_target != null && !p.done ? t("car.rangeAt", { km: km(p.km_target) }) : "") : "")
+        + (!planned && !p.done && p.cost_eur != null ? this._stat(t("car.costGrid"), this._money(p.cost_eur)) : "")
+        + (!planned && !p.done && p.pv_hours ? this._stat(t("car.sunTomorrow"), this._kwh(p.pv_kwh), t(p.pv_covers ? "car.covers" : "car.notEnough", { when: pvWhen }), p.pv_covers ? "hl" : "") : "")
         + "</div>";
       const sun = this._data.surplus_w;
       if (p.state !== "charging" && sun != null && sun >= ev.min_pv_kw * 1000) html += `<p class="sub" style="margin-top:10px">${tileIcon("sun").replace("<svg", '<svg width="16" height="16" style="vertical-align:-3px;color:var(--pv)"')} ${esc(t("car.sunNow", { x: this._fmt(sun) }))}</p>`;
-      if (!p.done) {
+      if (!p.done && !planned) {
         const steps = [];
         if (p.state === "unplugged") steps.push(["todo", t("car.plugIn"), t("car.waiting")]);
         const solar = p.pv_covers ? t("car.solarCan", { when: pvWhen }) : p.pv_hours ? t("car.solarSome", { when: pvWhen }) : t("car.solarNone");
@@ -1816,30 +1849,15 @@ class EnergyCockpitPanel extends HTMLElement {
         html += `<details class="more"${this._planOpen ? " open" : ""} id="planbox"><summary>${esc(t("car.steps"))} ${uiIcon("chev", 16)}</summary><ol class="route">${steps.map(([c, b, t]) => `<li class="${c}"><b>${esc(b)}</b><span>${esc(t)}</span></li>`).join("")}</ol></details>`;
       }
     }
-    // Controls: only the mapped mode and target entities, admins only (checked again on the server).
-    const admin = !!this._hass?.user?.is_admin;
-    const modes = ev.mode_options || [], tc = ev.target_control;
-    if (modes.length || tc) {
-      html += `<div class="ctl">`;
-      if (modes.length) {
-        html += `<div><span class="cl" id="modelbl">${esc(t("sh.mode"))}</span><div class="seg full" role="group" aria-labelledby="modelbl">`
-          + modes.map((m) => `<button type="button" data-mode="${esc(m)}" aria-pressed="${m === ev.mode}"${admin ? "" : " disabled"}>${esc(modeName(m))}</button>`).join("") + "</div></div>";
-      }
-      if (tc) {
-        // A value the user dragged to but did not apply yet survives pushes.
-        const val = this._tgtDraft ?? ev.target ?? tc.min;
-        html += `<div><label for="tgt">${esc(t("sh.target"))}</label><div class="range"><input id="tgt" type="range" min="${tc.min}" max="${tc.max}" step="${tc.step}" value="${val}"${admin ? "" : " disabled"}><output id="tgto" for="tgt">${Math.round(val)} %</output>`
-          + (admin ? `<button type="button" class="btn primary" id="tgtset"${this._tgtDraft == null ? " hidden" : ""}>${esc(t("apply"))}</button>` : "") + "</div></div>";
-      }
-      if (!admin) html += `<p class="rest">${esc(t("car.adminOnly"))}</p>`;
-      html += `<p class="err" id="carerr" role="alert"></p></div>`;
-    }
     this._put(box, html);
   }
 
   // Listeners of the car card, attached once; they read the current payload when used.
   _wireCar(box) {
-    box.addEventListener("toggle", (e) => { if (e.target.id === "planbox") this._planOpen = e.target.open; }, true);
+    box.addEventListener("toggle", (e) => {
+      if (e.target.id === "planbox") this._planOpen = e.target.open;
+      if (e.target.id === "handbox") this._handOpen = e.target.open;
+    }, true);
     box.addEventListener("input", (e) => {
       if (e.target.id !== "tgt") return;
       const v = Number(e.target.value), ev = this._data.ev;
@@ -1847,7 +1865,7 @@ class EnergyCockpitPanel extends HTMLElement {
       box.querySelector("#tgto").textContent = `${v} %`;
       const set = box.querySelector("#tgtset");
       if (set) set.hidden = this._tgtDraft == null;
-      box._html = ""; // the DOM no longer matches the last render: let the next one morph it back
+      this.shadowRoot.getElementById("carset")._html = ""; // the DOM no longer matches the last render: let the next one morph it back
     });
     box.addEventListener("click", async (e) => {
       const ev = this._data.ev;
@@ -1877,7 +1895,7 @@ class EnergyCockpitPanel extends HTMLElement {
   _renderSched() {
     const box = this.shadowRoot.getElementById("sched"), ev = this._data.ev, sc = ev?.schedule;
     box.hidden = !sc;
-    if (!sc) return;
+    if (!sc) { this._renderCarSet(null); return; }
     const admin = !!this._hass?.user?.is_admin, dis = admin ? "" : " disabled";
     const set = sc.settings || {}, nx = sc.next, lc = this._lang;
     const hm = (iso) => new Date(iso).toLocaleTimeString(lc, { hour: "2-digit", minute: "2-digit" });
@@ -1949,48 +1967,92 @@ class EnergyCockpitPanel extends HTMLElement {
     }
     if (sc.paused) html += `<p class="sub" style="margin-top:8px">${esc(t("sched.paused"))}</p>`;
 
-    // Dates: a one-off date and the weekly plan.
-    const unitSel = (id, u) => `<select id="${id}" aria-label="${esc(t("sched.unit"))}"${dis}>${["%", "km"].map((x) => `<option${x === u ? " selected" : ""}>${x}</option>`).join("")}</select>`;
+    this._put(box, html);
+    this._renderCarSet(sc);
+  }
+
+  // Right column of the car card: dates, strategy, limits, automation and the manual controls.
+  _renderCarSet(sc) {
+    const box = this.shadowRoot.getElementById("carset"), ev = this._data.ev;
+    if (!ev) return;
+    const admin = !!this._hass?.user?.is_admin, dis = admin ? "" : " disabled", lc = this._lang;
+    const manual = this._carControls(ev, admin);
+    if (!sc) {
+      box.hidden = !manual;
+      this._put(box, manual);
+      return;
+    }
+    box.hidden = false;
+    const set = sc.settings || {};
+    const goalTxt = (g, u) => (g == null ? "" : u === "km" ? `${Math.round(g).toLocaleString(lc)} km` : `${Math.round(g)} %`);
+    const when = (iso) => new Date(iso).toLocaleString(lc, { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+    const unitSel = (id, u, lbl) => `<select id="${id}" aria-label="${esc(lbl)}"${dis}>${["%", "km"].map((x) => `<option${x === u ? " selected" : ""}>${x}</option>`).join("")}</select>`;
     const goalIn = (id, g, u, lbl) => `<input id="${id}" type="number" inputmode="numeric" min="1" max="${u === "km" ? 2000 : 100}" step="${u === "km" ? 10 : 5}" value="${g ?? ""}" placeholder="${Math.round(ev.target ?? 80)}" aria-label="${esc(lbl)}"${dis}>`;
+    let html = `<section class="cs"><h4>${esc(t("sched.dates"))}</h4>`;
+    // One-off date.
     const once = set.once;
-    html += `<details class="more"${this._apptOpen ? " open" : ""} id="apptbox"><summary>${esc(t("sched.dates"))} ${uiIcon("chev", 16)}</summary>`;
-    html += `<div class="appt"><span class="cl">${esc(t("sched.once"))}</span>`;
+    html += `<span class="cl">${esc(t("sched.once"))}</span>`;
     if (once) {
-      html += `<div class="oncev"><b>${esc(when(once.at))}</b><span>${esc(once.goal != null ? goalTxt(once.goal, once.unit) : t("sched.goalDefault"))}</span>`
+      html += `<div class="oncev"><span class="oncei">${uiIcon("plan", 18)}</span><b>${esc(when(once.at))}</b><span>${esc(once.goal != null ? goalTxt(once.goal, once.unit) : t("sched.goalDefault"))}</span>`
         + (admin ? `<button type="button" class="btn" data-sched="once-del">${esc(t("sched.delete"))}</button>` : "") + "</div>";
     } else {
       const d = new Date(Date.now() + 864e5); d.setHours(7, 0, 0, 0);
       const local = new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
-      html += `<div class="oncef"><input id="onceat" type="datetime-local" value="${local}" aria-label="${esc(t("sched.onceAt"))}"${dis}>${goalIn("oncegoal", null, "%", t("sched.goal"))}${unitSel("onceunit", "%")}`
-        + (admin ? `<button type="button" class="btn primary" data-sched="once-set">${esc(t("sched.onceSet"))}</button>` : "") + "</div>";
+      html += `<div class="oncef"><input id="onceat" type="datetime-local" value="${local}" aria-label="${esc(t("sched.onceAt"))}"${dis}>${goalIn("oncegoal", null, "%", t("sched.goal"))}${unitSel("onceunit", "%", t("sched.unit"))}`
+        + (admin ? `<button type="button" class="btn" data-sched="once-set">${esc(t("sched.onceSet"))}</button>` : "") + "</div>";
     }
-    html += `<p class="rest">${esc(t("sched.onceHint"))}</p></div>`;
-    const week = set.week || Array(7).fill(null);
+    html += `<p class="rest">${esc(t("sched.onceHint"))}</p>`;
+    // Weekly plan as a strip of seven days; the chosen day opens its editor below.
+    const week = set.week || Array(7).fill(null), sel = this._wkSel ?? null, today = (new Date().getDay() + 6) % 7;
     const dayName = (i) => new Date(2024, 0, 1 + i).toLocaleDateString(lc, { weekday: "short" });
-    html += `<div class="appt"><span class="cl" id="wklbl">${esc(t("sched.week"))}</span><div class="wk" role="group" aria-labelledby="wklbl">`
-      + week.map((w, i) => `<span class="wd">${esc(dayName(i))}</span><input type="time" id="wt${i}" value="${esc(w?.t || "")}" aria-label="${esc(t("sched.weekAt", { d: dayName(i) }))}"${dis}>`
-        + goalIn(`wg${i}`, w?.goal, w?.unit || "%", t("sched.weekGoal", { d: dayName(i) })) + unitSel(`wu${i}`, w?.unit || "%")).join("")
-      + `</div><p class="rest">${esc(t("sched.weekHint"))}</p></div></details>`;
+    html += `<span class="cl" id="wklbl">${esc(t("sched.week"))}</span><div class="wks" role="group" aria-labelledby="wklbl">`
+      + week.map((w, i) => `<button type="button" class="wkd${w ? " set" : ""}${i === today ? " today" : ""}" data-sched="wk-${i}" aria-pressed="${sel === i}" aria-label="${esc(`${dayName(i)}: ${w ? `${w.t}, ${goalTxt(w.goal, w.unit) || t("sched.goalDefault")}` : t("sched.free")}`)}">`
+        + `<small>${esc(dayName(i))}</small><b>${esc(w ? w.t : "–")}</b><em>${esc(w ? goalTxt(w.goal, w.unit) || "·" : t("sched.freeShort"))}</em></button>`).join("") + "</div>";
+    if (sel != null) {
+      const w = week[sel];
+      html += `<div class="wke"><b>${esc(new Date(2024, 0, 1 + sel).toLocaleDateString(lc, { weekday: "long" }))}</b><div class="wkf">`
+        + `<input type="time" id="wkt" value="${esc(w?.t || "")}" aria-label="${esc(t("sched.weekAt", { d: dayName(sel) }))}"${dis}>`
+        + goalIn("wkg", w?.goal, w?.unit || "%", t("sched.weekGoal", { d: dayName(sel) })) + unitSel("wku", w?.unit || "%", t("sched.unit")) + "</div>"
+        + (admin ? `<div class="acts">${w ? `<button type="button" class="btn" data-sched="wk-clear">${esc(t("sched.free"))}</button>` : ""}${w ? `<button type="button" class="btn" data-sched="wk-copy">${esc(t("sched.copyWork"))}</button>` : ""}</div>` : "") + "</div>";
+    } else html += `<p class="rest">${esc(t("sched.weekPick"))}</p>`;
+    html += "</section>";
 
-    // Strategy and limits.
-    html += `<details class="more"${this._stratOpen ? " open" : ""} id="stratbox"><summary>${esc(t("sched.strat"))} ${uiIcon("chev", 16)}</summary><div class="ctl strat">`;
-    html += `<div><span class="cl" id="stlbl">${esc(t("sched.strategy"))}</span><div class="seg full" role="group" aria-labelledby="stlbl">`
+    // Strategy.
+    html += `<section class="cs"><h4 id="stlbl">${esc(t("sched.strategy"))}</h4><div class="seg full" role="group" aria-labelledby="stlbl">`
       + ["cheap", "sun", "now"].map((k) => `<button type="button" data-sched="st-${k}" aria-pressed="${(set.strategy || "cheap") === k}"${dis}>${esc(t(`sched.st.${k}`))}</button>`).join("")
-      + `</div><p class="rest">${esc(t(`sched.stHint.${set.strategy || "cheap"}`))}</p></div>`;
-    html += `<div class="row2"><div><label for="minsoc">${esc(t("sched.min"))}</label><select id="minsoc"${dis}>`
+      + `</div><p class="rest">${esc(t(`sched.stHint.${set.strategy || "cheap"}`))}</p></section>`;
+    // Limits.
+    html += `<section class="cs"><h4>${esc(t("sched.limits"))}</h4><div class="row2"><div><label for="minsoc">${esc(t("sched.min"))}</label><select id="minsoc"${dis}>`
       + [null, 10, 20, 30, 40, 50, 60].map((v) => `<option value="${v ?? ""}"${(set.min_soc ?? null) === v ? " selected" : ""}>${v == null ? esc(t("sched.none")) : `${v} %`}</option>`).join("")
       + `</select></div><div><label for="pcap">${esc(t("sched.cap"))}</label><span class="unitin"><input id="pcap" type="number" inputmode="decimal" step="0.5" min="-50" max="100" value="${set.price_cap == null ? "" : +(set.price_cap * 100).toFixed(1)}" placeholder="${esc(t("sched.none"))}"${dis}><span>ct/kWh</span></span></div></div>`
-      + `<p class="rest">${esc(t("sched.minCapHint"))}</p>`;
-    html += `<div><span class="cl" id="gnlbl">${esc(t("sched.gentle"))}</span><div class="seg full" role="group" aria-labelledby="gnlbl">`
-      + [["on", true], ["off", false]].map(([k, v]) => `<button type="button" data-sched="gn-${k}" aria-pressed="${!!set.gentle === v}"${dis}>${esc(t(`sched.${k}`))}</button>`).join("")
-      + `</div><p class="rest">${esc(t("sched.gentleHint"))}</p></div>`;
-    html += `<p class="sub prio">${uiIcon("info", 16)}<span>${esc(t("sched.prio"))}</span></p></div></details>`;
-
-    // The automation: only for admins, only with a mode entity that can be driven.
-    html += `<div class="ctl"><div><span class="cl" id="autolbl">${esc(t("sched.auto"))}</span><div class="seg full" role="group" aria-labelledby="autolbl">`
+      + `<p class="rest">${esc(t("sched.minCapHint"))}</p>`
+      + `<label class="tgl"><span><b>${esc(t("sched.gentle"))}</b><small>${esc(t("sched.gentleHint"))}</small></span><input type="checkbox" role="switch" id="gentle"${set.gentle ? " checked" : ""}${dis}></label></section>`;
+    // Automation.
+    html += `<section class="cs"><h4 id="autolbl">${esc(t("sched.auto"))}</h4><div class="seg full" role="group" aria-labelledby="autolbl">`
       + [["off", false], ["on", true]].map(([k, v]) => `<button type="button" data-sched="auto-${k}" aria-pressed="${sc.auto === v}"${admin && (sc.can_auto || !v) ? "" : " disabled"}>${esc(t(`sched.${k}`))}</button>`).join("")
-      + `</div>${sc.can_auto ? "" : `<p class="rest">${esc(t("sched.autoNeed"))}</p>`}${admin ? "" : `<p class="rest">${esc(t("car.adminOnly"))}</p>`}</div><p class="err" id="scherr" role="alert"></p></div>`;
+      + `</div>${sc.can_auto ? "" : `<p class="rest">${esc(t("sched.autoNeed"))}</p>`}${admin ? "" : `<p class="rest">${esc(t("car.adminOnly"))}</p>`}<p class="err" id="scherr" role="alert"></p></section>`;
+    if (manual) html += `<details class="more" id="handbox"${this._handOpen ? " open" : ""}><summary>${esc(t("sched.byHand"))} ${uiIcon("chev", 16)}</summary>${manual}</details>`;
+    html += `<p class="sub prio">${uiIcon("info", 16)}<span>${esc(t("sched.prio"))}</span></p>`;
     this._put(box, html);
+  }
+
+  // Charge mode and target of the mapped entities, admins only (checked again on the server).
+  _carControls(ev, admin) {
+    const modes = ev.mode_options || [], tc = ev.target_control;
+    if (!modes.length && !tc) return "";
+    let html = `<div class="ctl">`;
+    if (modes.length) {
+      html += `<div><span class="cl" id="modelbl">${esc(t("sh.mode"))}</span><div class="seg full" role="group" aria-labelledby="modelbl">`
+        + modes.map((m) => `<button type="button" data-mode="${esc(m)}" aria-pressed="${m === ev.mode}"${admin ? "" : " disabled"}>${esc(modeName(m))}</button>`).join("") + "</div></div>";
+    }
+    if (tc) {
+      // A value the user dragged to but did not apply yet survives pushes.
+      const val = this._tgtDraft ?? ev.target ?? tc.min;
+      html += `<div><label for="tgt">${esc(t("sh.target"))}</label><div class="range"><input id="tgt" type="range" min="${tc.min}" max="${tc.max}" step="${tc.step}" value="${val}"${admin ? "" : " disabled"}><output id="tgto" for="tgt">${Math.round(val)} %</output>`
+        + (admin ? `<button type="button" class="btn primary" id="tgtset"${this._tgtDraft == null ? " hidden" : ""}>${esc(t("apply"))}</button>` : "") + "</div></div>";
+    }
+    if (!admin) html += `<p class="rest">${esc(t("car.adminOnly"))}</p>`;
+    return html + `<p class="err" id="carerr" role="alert"></p></div>`;
   }
 
   _wireSched(box) {
@@ -2006,23 +2068,23 @@ class EnergyCockpitPanel extends HTMLElement {
       }
     };
     const num = (el) => (el && el.value !== "" && Number.isFinite(Number(el.value)) ? Number(el.value) : null);
-    const week = () => Array.from({ length: 7 }, (_, i) => {
-      const tm = box.querySelector(`#wt${i}`)?.value;
-      return tm ? { t: tm, goal: num(box.querySelector(`#wg${i}`)), unit: box.querySelector(`#wu${i}`)?.value || "%" } : null;
-    });
+    // The weekly plan with some days changed; all days empty means no weekly plan.
+    const sendWeek = (days, entry) => {
+      const w = [...(this._data?.ev?.schedule?.settings?.week || Array(7).fill(null))];
+      for (const d of [].concat(days)) w[d] = entry;
+      send({ week: w.some(Boolean) ? w : null });
+    };
     // A one-off date at a local clock time, sent with its offset.
     const at = (d) => d.toISOString();
     box.addEventListener("toggle", (e) => {
-      if (e.target.id === "apptbox") this._apptOpen = e.target.open;
-      if (e.target.id === "stratbox") this._stratOpen = e.target.open;
     }, true);
     box.addEventListener("change", (e) => {
       const id = e.target.id;
-      if (/^w[tgu]\d$/.test(id)) {
-        if (id.startsWith("wu")) { const g = box.querySelector(`#wg${id.slice(2)}`); if (g) g.max = e.target.value === "km" ? 2000 : 100; }
-        const w = week();
-        send({ week: w.some(Boolean) ? w : null });
-      } else if (id === "onceunit") {
+      if (["wkt", "wkg", "wku"].includes(id)) {
+        if (id === "wku") { const g = box.querySelector("#wkg"); if (g) g.max = e.target.value === "km" ? 2000 : 100; }
+        const tm = box.querySelector("#wkt")?.value;
+        sendWeek(this._wkSel, tm ? { t: tm, goal: num(box.querySelector("#wkg")), unit: box.querySelector("#wku")?.value || "%" } : null);
+      } else if (id === "gentle") send({ gentle: e.target.checked }); else if (id === "onceunit") {
         const g = box.querySelector("#oncegoal"); if (g) g.max = e.target.value === "km" ? 2000 : 100;
       } else if (id === "minsoc") send({ min_soc: num(e.target) });
       else if (id === "pcap") { const v = num(e.target); send({ price_cap: v == null ? null : v / 100 }); }
@@ -2031,6 +2093,14 @@ class EnergyCockpitPanel extends HTMLElement {
       const b = e.target.closest("[data-sched]");
       if (!b || b.disabled) return;
       const a = b.dataset.sched, sc = this._data?.ev?.schedule;
+      if (/^wk-\d$/.test(a)) {
+        const d = Number(a.slice(3));
+        this._wkSel = this._wkSel === d ? null : d;
+        this._renderCarSet(sc);
+        return;
+      }
+      if (a === "wk-clear") { sendWeek(this._wkSel, null); return; }
+      if (a === "wk-copy") { const w = sc?.settings?.week?.[this._wkSel]; if (w) sendWeek([0, 1, 2, 3, 4], w); return; }
       if (a.startsWith("q-")) {
         if (a === "q-sun") { send({ once: null, strategy: "sun" }); return; }
         const d = new Date();
@@ -2048,7 +2118,6 @@ class EnergyCockpitPanel extends HTMLElement {
         send({ once: { at: at(d), goal: num(box.querySelector("#oncegoal")), unit: box.querySelector("#onceunit")?.value || "%" } });
       } else if (a === "once-del") send({ once: null });
       else if (a.startsWith("st-")) { if (sc?.settings?.strategy !== a.slice(3)) send({ strategy: a.slice(3) }); }
-      else if (a.startsWith("gn-")) { const v = a === "gn-on"; if (!!sc?.settings?.gentle !== v) send({ gentle: v }); }
       else if (a === "auto-off") { if (sc?.auto) send({ auto: false }); }
       else if (a === "auto-on" && !sc?.auto) {
         if (await this._ask(t("sched.autoQ"), t("sched.autoText"))) send({ auto: true });
@@ -2334,8 +2403,22 @@ class EnergyCockpitPanel extends HTMLElement {
     const items = rows.map(({ e, s }) => (s ? { sun: (s.pv_to_house || 0) / 1000, bat: (s.battery_to_house || 0) / 1000, grid: (s.grid_to_house || 0) / 1000, exp: (s.grid_export || 0) / 1000, fc: false } : null));
     const lab = (e) => `${t(`dayl.${this._dayKey(e.day)}`)} ${t("hour", { h: e.hour })}`;
     const n = rows.length;
-    const chart = n > 1 ? this._bars(items, { axis: [t("now"), lab(rows[Math.floor(n / 2)].e), lab(rows[n - 1].e)], tip: (i) => lab(rows[i].e), key: "ahead" }) : "";
     const ch = h.price_curve?.cheap;
+    const pk = h.price_curve?.key || "price", price = (e) => e[pk] ?? null;
+    const prices = rows.map(({ e }) => price(e)), known = prices.filter((v) => v != null);
+    const chart = n > 1 ? this._bars(items, { axis: [t("now"), lab(rows[Math.floor(n / 2)].e), lab(rows[n - 1].e)], tip: (i) => lab(rows[i].e) + (prices[i] != null ? `, ${this._ct(prices[i])}` : ""), key: "ahead" }) : "";
+    // Price per hour as a band under the bars: cheap hours green, dear ones warm; the cheapest window framed.
+    let band = null;
+    if (chart && known.length > 1 && Math.max(...known) - Math.min(...known) > 0.005) {
+      const lo = Math.min(...known), hi = Math.max(...known);
+      const cw = ch ? [ch.start - h.now_index, ch.end - h.now_index] : null;
+      band = {};
+      band.pband = `<div class="pband" aria-hidden="true">${prices.map((v, i) => {
+        const k = v == null ? 0 : 0.15 + 0.85 * (v - lo) / (hi - lo);
+        return `<i${cw && i >= cw[0] && i < cw[1] ? ' class="cw"' : ""} style="height:${(k * 100).toFixed(0)}%"></i>`;
+      }).join("")}</div>`;
+      band.pleg = `<div class="pleg"><span>${esc(t("ahead.priceRange", { lo: this._ct(lo), hi: this._ct(hi) }))}</span>${cw ? `<span><i style="background:var(--ok)"></i>${esc(t("ahead.cheap"))}</span>` : ""}</div>`;
+    }
     let cheap = "";
     if (ch) {
       const a = h.hours[ch.start], z = h.hours[ch.end - 1];
@@ -2344,7 +2427,8 @@ class EnergyCockpitPanel extends HTMLElement {
     const stats = (f.today_pv_kwh != null ? this._stat(t("ahead.sunToday"), this._kwh(f.today_pv_kwh)) : "")
       + (f.tomorrow_pv_kwh != null ? this._stat(t("ahead.sunTomorrow"), this._kwh(f.tomorrow_pv_kwh)) : "") + cheap;
     this._put(box, `<div class="chead"><h3>${esc(t("ahead.title"))}</h3>${info(t("tl.note.fc", { solar: f.has_solar_forecast, days: f.profile_days }), t("ahead.about"))}</div>`
-      + chart + (stats ? `<div class="stats">${stats}</div>` : ""));
+      + (band ? chart.replace('<div class="axis">', band.pband + '<div class="axis">').slice(0, -6) + band.pleg + "</div>" : chart)
+      + (stats ? `<div class="stats">${stats}</div>` : ""));
   }
 
   async _loadBalance() {
