@@ -51,7 +51,7 @@ main{max-width:1240px;margin:0 auto;padding:20px max(12px,2.5vw) 48px}
 h2{font-size:clamp(22px,2.8vw,30px);line-height:1.15;margin:0;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
 .kpis{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0;padding:0;list-style:none}
 .kpi{display:flex;flex-direction:column;gap:1px;padding:7px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--rule);min-width:96px}
-.kpi small{font-size:12px;color:var(--faint);white-space:nowrap}
+.kpi small{font-size:12px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kpi b{font-family:var(--mono);font-weight:600;font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .kpi.good b{color:var(--ok)}.kpi.warn b{color:var(--warnc)}
 .tipbar{flex:0 1 380px;min-width:min(100%,260px);border:1px solid color-mix(in srgb,var(--accent) 30%,var(--rule));background:var(--accent-soft);border-radius:12px}
@@ -242,6 +242,7 @@ ${SETTINGS_STYLE}
   main{padding-top:14px}
   .card{padding:14px 12px;border-radius:12px}.flow{padding:10px 10px 12px}
   .kpi{flex:1 1 28%;min-width:0;padding:7px 10px}.kpi b{font-size:16px}
+  .flow .chead h3{flex:1 1 100%}
   .tlo{margin-left:0}
   .hero h2{font-size:21px}
   .kpis{flex-wrap:nowrap;gap:6px;margin-top:10px}.kpi{padding:5px 10px}.kpi b{font-size:15px}
@@ -940,7 +941,7 @@ class EnergyCockpitPanel extends HTMLElement {
       return chips.join("");
     }
     if (gridNa) chip(t("n.grid"), t("offline"), "warn");
-    if (own != null) chip(t("kpi.own"), `${own} %`, own >= 50 ? "good" : "");
+    if (own != null) chip(t("kpi.ownNow"), `${own} %`, own >= 50 ? "good" : "");
     if (!gridNa && d.cost_rate != null) {
       if (d.cost_rate < 0) chip(t("kpi.feedEarns"), `${this._money(-d.cost_rate)}/h`, "good");
       else chip(t("kpi.costNow"), `${this._money(d.cost_rate)}/h`);
