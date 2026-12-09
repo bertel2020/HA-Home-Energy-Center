@@ -91,8 +91,8 @@ nav.links .nl[aria-current=page]::after{content:"";position:absolute;left:0;righ
 .drawer .nl[aria-current=page]{background:var(--accent-soft);color:var(--accent)}
 .drawer .nl[aria-current=page] svg{color:var(--accent)}
 .drawer .nl[aria-current=page]::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:3px;border-radius:2px;background:var(--accent)}
-.look{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
-.look h3{margin:0;font-size:16px;flex:1 1 auto}.look p{flex:1 1 100%;margin:0;font-size:13px;color:var(--faint)}
+.look .lookb{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:16px 18px}
+.look .lookb p{flex:1 1 220px;margin:0;font-size:13px;color:var(--mute)}
 /* compact: set from the panel's own width, which the HA sidebar narrows, not from the window. */
 :host([compact]) nav.links{display:none}
 :host([compact]) .burger{display:grid}
@@ -729,7 +729,9 @@ class EnergyCockpitPanel extends HTMLElement {
     // Colour scheme of this device, shown in the settings page under its heading.
     const look = Object.assign(document.createElement("section"), { className: "card look" });
     const scheme = this._scheme();
-    look.innerHTML = `<h3 id="lookh">${esc(t("scheme.title"))}</h3><div class="seg" role="group" aria-labelledby="lookh">${SCHEMES.map((k) => `<button type="button" data-scheme="${k}" aria-pressed="${k === scheme}">${esc(t(`scheme.${k}`))}</button>`).join("")}</div><p>${esc(t("scheme.note"))}</p>`;
+    // Built like the settings cards below it: icon head, then the choice.
+    look.innerHTML = `<div class="shead" style="--c:var(--accent)"><span class="sic">${uiIcon("palette", 18)}</span><h3 id="lookh">${esc(t("scheme.title"))}</h3></div>`
+      + `<div class="lookb"><div class="seg" role="group" aria-labelledby="lookh">${SCHEMES.map((k) => `<button type="button" data-scheme="${k}" aria-pressed="${k === scheme}">${esc(t(`scheme.${k}`))}</button>`).join("")}</div><p>${esc(t("scheme.note"))}</p></div>`;
     look.addEventListener("click", (e) => {
       const b = e.target.closest("[data-scheme]");
       if (!b) return;
