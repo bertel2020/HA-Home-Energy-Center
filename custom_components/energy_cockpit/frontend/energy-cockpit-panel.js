@@ -198,7 +198,31 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .members{list-style:none;margin:0;padding:0}
 .members li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--rule);font-size:14px}
 .members li:last-child{border:0}.members b{font-family:var(--mono);font-weight:600;white-space:nowrap}
-@keyframes slide{from{opacity:0;transform:translateX(16px)}}
+@keyframes slide{from{opacity:0;transform:translateX(24px)}}
+/* Sheet finish, same as the tiles: soft lift, rim light in dark, jewel icon, big sans reading, footer actions */
+.scrim{background:rgba(6,12,18,.28);backdrop-filter:blur(2px)}
+.sheet{border-radius:24px;border-color:color-mix(in srgb,var(--ink) 12%,transparent);box-shadow:0 30px 80px -30px rgba(0,0,0,.5);animation-duration:.28s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+:host([dark]) .sheet{border-color:transparent;background:linear-gradient(var(--surface),var(--surface)) padding-box,linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.04) 45%,rgba(255,255,255,.02)) border-box}
+.sheet .shd{gap:12px;padding:18px 14px 12px 20px}
+.sheet .jw{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:13px;color:#fff;--c2:color-mix(in srgb,var(--c),#fff 40%);
+  background:linear-gradient(160deg,var(--c2) -10%,var(--c) 70%);box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 -6px 12px -6px rgba(0,0,0,.25) inset,0 6px 14px -6px color-mix(in srgb,var(--c) 75%,transparent)}
+.sheet .jw svg{width:20px;height:20px;stroke-width:1.9}
+.sheet .jw.plain{background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--mute);box-shadow:none}
+.sheet .sbd{padding:0 20px 20px}
+.sheet .big{gap:5px;margin:4px 0 0}
+.sheet .big b{font:500 48px/1 var(--sans);letter-spacing:-.04em}
+.sheet .big span{font-size:17px}
+.sheet .sub{margin:8px 0 0}
+.sheet .stats{grid-template-columns:repeat(2,minmax(0,1fr));margin:16px 0 0}
+.sheet .stat{padding:11px 13px;border-radius:14px;background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.sheet .stat b,.sheet .mix-trace b,.sheet .mixl b,.sheet .members b{font-family:var(--sans);letter-spacing:-.01em}
+.sheet .mixbar{height:10px;border-radius:5px}
+.sheet .sp{height:96px}
+.sheet .members li{padding:9px 0;border-color:color-mix(in srgb,var(--ink) 8%,transparent)}
+.sheet .sft{display:flex;gap:8px;padding:12px 20px 18px;border-top:1px solid color-mix(in srgb,var(--ink) 8%,transparent)}
+.sheet .sft:empty{display:none}
+.sheet .sft .btn{flex:1;min-height:44px;border-radius:12px}.sheet .sft .btn svg{flex:none;width:18px;height:18px}
+.sheet .sft .btn:first-child{background:var(--ink);color:var(--surface);border-color:var(--ink)}
 @keyframes fade{from{opacity:0}}
 .today{display:flex;align-items:center;gap:16px 22px;width:100%;margin:0 0 16px;padding:12px 16px;border:1px solid var(--rule);border-radius:16px;background:var(--surface);box-shadow:var(--shadow);color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:border-color .2s}
 .today:hover{border-color:var(--rule-strong)}.today:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -231,7 +255,7 @@ ${SETTINGS_STYLE}
 :host(:fullscreen){overflow:auto;background:var(--page)}
 :host(.kiosk) header nav,:host(.kiosk) #gear,:host(.kiosk) .tipbar{display:none!important}
 @media(max-width:1000px){
-  .sheet{top:auto;left:0;right:0;bottom:0;width:auto;max-height:82vh;border-radius:20px 20px 0 0;animation-name:rise}
+  .sheet{top:auto;left:0;right:0;bottom:0;width:auto;max-height:86vh;border-radius:24px 24px 0 0;animation-name:rise}
   .sheet::before{content:"";align-self:center;width:36px;height:4px;border-radius:2px;background:var(--rule-strong);margin:8px 0 -4px}
 }
 @keyframes rise{from{transform:translateY(24px);opacity:0}}
@@ -1098,6 +1122,7 @@ class EnergyCockpitPanel extends HTMLElement {
     if (!s) { this._closeSheet(false); return; }
     const NAMES = { pv: t("n.sun"), bat: t("n.bat"), grid: t("n.grid"), idle: t("n.gridEst") };
     let title, ic, col, body = "", id = null;
+    const acts = [];
     const big = (w, sub) => `<div class="big"><b>${esc(this._fmt(w).split(" ")[0])}</b><span>${esc(this._fmt(w).split(" ")[1] || "")}</span></div>${sub ? `<p class="sub">${esc(sub)}</p>` : ""}`;
     if (k === "house") {
       title = t("tiles.distribution"); ic = "house"; col = "accent";
@@ -1155,22 +1180,24 @@ class EnergyCockpitPanel extends HTMLElement {
           + (st.members ? `<h4>${esc(t("sh.contains"))}</h4><ul class="members">${st.members.map((m) => `<li><span>${esc(m.label)}</span><b>${esc(m.na ? "–" : this._fmt(m.value))}</b></li>`).join("")}</ul>` : "")
           + (k === "rest" ? `<p class="sub" style="margin-top:14px">${esc(t("sh.restExplain"))}</p>` : "")
           + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, col)}` : "");
-        if (ev) body += `<div class="acts"><button type="button" class="btn" data-act="goto" data-tab="auto">${tileIcon("car")}${esc(t("sh.plan"))}</button></div>`;
+        if (ev) acts.push(`<button type="button" class="btn" data-act="goto" data-tab="auto">${tileIcon("car")}${esc(t("sh.plan"))}</button>`);
       }
-      if (k === "bat") body += `<div class="acts"><button type="button" class="btn" data-act="goto" data-tab="auto">${esc(t("sh.batOutlook"))}</button></div>`;
+      if (k === "bat") acts.push(`<button type="button" class="btn" data-act="goto" data-tab="auto">${esc(t("sh.batOutlook"))}</button>`);
     }
-    if (id) body += `<div class="acts"><button type="button" class="btn" data-act="more-info" data-id="${esc(id)}">${uiIcon("history", 18)}${esc(t("sh.history"))}</button></div>`;
+    if (id) acts.push(`<button type="button" class="btn" data-act="more-info" data-id="${esc(id)}">${uiIcon("history", 18)}${esc(t("sh.history"))}</button>`);
     // The shell is built once per opening, so its slide-in runs once; values update inside it.
     if (!wrap.querySelector(".sheet")) {
       wrap.innerHTML = `<div class="scrim" data-act="close"></div><aside class="sheet" role="dialog" aria-labelledby="shtitle">`
-        + `<div class="shd"><span class="cico"></span><h3 id="shtitle"></h3><button type="button" class="ib" data-act="close" aria-label="${esc(t("close"))}">${uiIcon("close")}</button></div>`
-        + `<div class="sbd"></div></aside>`;
+        + `<div class="shd"><span class="jw"></span><h3 id="shtitle"></h3><button type="button" class="ib" data-act="close" aria-label="${esc(t("close"))}">${uiIcon("close")}</button></div>`
+        + `<div class="sbd"></div><div class="sft"></div></aside>`;
     }
-    const ico = wrap.querySelector(".shd .cico");
+    const ico = wrap.querySelector(".shd .jw");
     ico.style.setProperty("--c", `var(--${col})`);
+    ico.classList.toggle("plain", col === "mute");
     this._put(ico, icon(ic));
     wrap.querySelector("#shtitle").textContent = title;
     this._put(wrap.querySelector(".sbd"), body);
+    this._put(wrap.querySelector(".sft"), acts.join(""));
   }
 
   // ---------- timeline ----------
