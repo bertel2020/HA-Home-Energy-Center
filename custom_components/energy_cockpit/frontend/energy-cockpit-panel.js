@@ -23,6 +23,8 @@ const SEEN_KEY = "energy-cockpit-notices-seen";
 const ANOMALY = new Set(["long_run", "base_high", "usage_high"]);
 const EVENT_COLOR = { bat_reserve: "bat", bat_full: "bat-in", ev_charged: "ev", ev_plug: "warnc", sched_short: "warnc", price_negative: "ok" };
 const SCHEMES = ["zeitarchiv", "home_assistant", "modern"];
+const MODE_KEY = "energy-cockpit-mode";
+const MODES_LOOK = ["auto", "light", "dark"];
 // The integration's icon (brand/icon.png) as a vector, so it stays sharp in the menu bar.
 const LOGO = `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="ec-logo-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#173839"/><stop offset="1" stop-color="#0B2025"/></linearGradient></defs>`
   + `<rect width="64" height="64" rx="15" fill="url(#ec-logo-bg)"/>`
@@ -91,7 +93,7 @@ nav.links .nl[aria-current=page]::after{content:"";position:absolute;left:0;righ
 .drawer .nl[aria-current=page]{background:var(--accent-soft);color:var(--accent)}
 .drawer .nl[aria-current=page] svg{color:var(--accent)}
 .drawer .nl[aria-current=page]::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:3px;border-radius:2px;background:var(--accent)}
-.look .lookb{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:16px 18px}
+.look .lookb{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:16px 18px}.look .lookb+.lookb{padding-top:0}
 .look .lookb p{flex:1 1 220px;margin:0;font-size:13px;color:var(--mute)}
 /* compact: set from the panel's own width, which the HA sidebar narrows, not from the window. */
 :host([compact]) nav.links{display:none}
@@ -410,7 +412,7 @@ class EnergyCockpitPanel extends HTMLElement {
   set hass(hass) {
     const first = !this._hass;
     this._hass = hass;
-    this.toggleAttribute("dark", !!hass.themes?.darkMode);
+    this._applyDark();
     const relang = setLang(hass.locale?.language || hass.language);
     if (first) this._render();
     else if (relang) this._rerender();
@@ -748,8 +750,16 @@ class EnergyCockpitPanel extends HTMLElement {
     const scheme = this._scheme();
     // Built like the settings cards below it: icon head, then the choice.
     look.innerHTML = `<div class="shead" style="--c:var(--accent)"><span class="sic">${uiIcon("palette", 18)}</span><h3 id="lookh">${esc(t("scheme.title"))}</h3></div>`
-      + `<div class="lookb"><div class="seg" role="group" aria-labelledby="lookh">${SCHEMES.map((k) => `<button type="button" data-scheme="${k}" aria-pressed="${k === scheme}">${esc(t(`scheme.${k}`))}</button>`).join("")}</div><p>${esc(t("scheme.note"))}</p></div>`;
+      + `<div class="lookb"><div class="seg" role="group" aria-labelledby="lookh">${SCHEMES.map((k) => `<button type="button" data-scheme="${k}" aria-pressed="${k === scheme}">${esc(t(`scheme.${k}`))}</button>`).join("")}</div></div>`
+      + `<div class="lookb"><div class="seg" role="group" aria-label="${esc(t("scheme.mode"))}">${MODES_LOOK.map((k) => `<button type="button" data-mode-look="${k}" aria-pressed="${k === this._mode()}">${esc(t(`scheme.m.${k}`))}</button>`).join("")}</div><p>${esc(t("scheme.note"))}</p></div>`;
     look.addEventListener("click", (e) => {
+      const m = e.target.closest("[data-mode-look]");
+      if (m) {
+        localStorage.setItem(MODE_KEY, m.dataset.modeLook);
+        look.querySelectorAll("[data-mode-look]").forEach((x) => x.setAttribute("aria-pressed", x === m));
+        this._applyDark();
+        return;
+      }
       const b = e.target.closest("[data-scheme]");
       if (!b) return;
       localStorage.setItem(SCHEME_KEY, b.dataset.scheme);
@@ -864,6 +874,17 @@ class EnergyCockpitPanel extends HTMLElement {
     });
     this._applyScheme();
     this._setTab(this._tab);
+  }
+
+  // Light or dark: this device's choice, or Home Assistant's on "auto".
+  _mode() {
+    const v = localStorage.getItem(MODE_KEY);
+    return MODES_LOOK.includes(v) ? v : "auto";
+  }
+
+  _applyDark() {
+    const m = this._mode();
+    this.toggleAttribute("dark", m === "auto" ? !!this._hass?.themes?.darkMode : m === "dark");
   }
 
   _scheme() {
