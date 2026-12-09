@@ -8,6 +8,12 @@ const UI_ICONS = {
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  // Menu icons in the drawing style of the Zeitarchiv app's top bar.
+  now: '<path d="M13 2 4 14h7l-2 8 11-12h-8z"/>',
+  plan: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  balance: '<path d="M5 20v-8M12 20V6M19 20v-5"/>',
+  bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   chev: '<path d="m6 9 6 6 6-6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
@@ -91,6 +97,26 @@ export const BASE_STYLE = `
   --warnc:#D4B65E;--warn-soft:#332B14;--ok:#6FCB88;--danger:#E28A85;--danger-soft:#3A1E1C;--ret:var(--energy-grid-return-color,#a280db);
   --ln-dim:.34;--shadow:0 1px 2px rgba(0,0,0,.35);--lift:0 8px 20px -6px rgba(0,0,0,.6),0 2px 6px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.045);
   color-scheme:dark}
+/* The other two colour schemes of the Zeitarchiv app, so both read as one family whichever is picked.
+   "home_assistant" follows HA's core tokens, "modern" is cool slate with cobalt. The energy colours stay. */
+:host([scheme=home_assistant]:not([dark])){
+  --page:#F3F3F3;--surface:#FFFFFF;--surface-alt:#F3F3F3;--rule:#E6E6E6;--rule-strong:#CCCCCC;
+  --ink:#202020;--mute:#5E5E5E;--faint:#6F6F6F;--accent:#006787;--accent-ink:#fff;--accent-soft:#DFF3FC;
+  --warnc:#9A6600;--warn-soft:#FFF4E0;--ok:#2E7D32;--danger:#B30532;--danger-soft:#FFF0EF;
+  --shadow:0 1px 2px rgba(20,20,20,.08),0 1px 1px rgba(20,20,20,.04)}
+:host([scheme=home_assistant][dark]){
+  --page:#141414;--surface:#202020;--surface-alt:#363636;--rule:#4A4A4A;--rule-strong:#5E5E5E;
+  --ink:#F3F3F3;--mute:#CCCCCC;--faint:#9E9E9E;--accent:#37C8FD;--accent-ink:#141414;--accent-soft:#002E3E;
+  --warnc:#FFD166;--warn-soft:#4A2E00;--ok:#66BB6A;--danger:#FD8F90;--danger-soft:#3E0913;--shadow:0 1px 2px rgba(0,0,0,.4)}
+:host([scheme=modern]:not([dark])){
+  --page:#F6F7FB;--surface:#FFFFFF;--surface-alt:#EEF1F6;--rule:#D9DEE8;--rule-strong:#C4CBD8;
+  --ink:#172033;--mute:#545F74;--faint:#656E81;--accent:#3157C8;--accent-ink:#fff;--accent-soft:#E9EEFF;
+  --warnc:#A06200;--warn-soft:#FFF4D6;--ok:#1F8A54;--danger:#C83737;--danger-soft:#FCE8E8;
+  --shadow:0 1px 2px rgba(23,32,51,.07),0 3px 10px rgba(23,32,51,.04);--lift:0 6px 16px -6px rgba(23,32,51,.16),0 2px 6px rgba(23,32,51,.05)}
+:host([scheme=modern][dark]){
+  --page:#0F1218;--surface:#171C25;--surface-alt:#222936;--rule:#303949;--rule-strong:#465166;
+  --ink:#F3F6FB;--mute:#B3BDCC;--faint:#8590A2;--accent:#7EA1FF;--accent-ink:#0F1218;--accent-soft:#233463;
+  --warnc:#E6A15A;--warn-soft:#3C2C18;--ok:#5FCB89;--danger:#F07A7A;--danger-soft:#401F25;--shadow:0 1px 2px rgba(0,0,0,.38)}
 *{box-sizing:border-box}
 a{color:var(--accent)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}

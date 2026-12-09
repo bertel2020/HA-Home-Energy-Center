@@ -15,7 +15,14 @@ const CAP = { vertical: 6, horizontal: 6 };
 const HISTORY_REFRESH_MS = 5 * 60 * 1000;
 const PLAY = "M7 4.5v15l13-7.5z", PAUSE = "M6.5 5h4v14h-4zM13.5 5h4v14h-4z";
 // Route segments stay German (bookmarks keep working); the labels come from i18n.js.
-const TABS = [["", "tab.now"], ["planen", "tab.plan"], ["bilanz", "tab.balance"]];
+const TABS = [["", "tab.now", "now"], ["planen", "tab.plan", "plan"], ["bilanz", "tab.balance", "balance"]];
+const SCHEME_KEY = "energy-cockpit-scheme";
+const SCHEMES = ["zeitarchiv", "home_assistant", "modern"];
+// The integration's icon (brand/icon.png) as a vector, so it stays sharp in the menu bar.
+const LOGO = `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="ec-logo-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#173839"/><stop offset="1" stop-color="#0B2025"/></linearGradient></defs>`
+  + `<rect width="64" height="64" rx="15" fill="url(#ec-logo-bg)"/>`
+  + `<path d="M15 47.5V29.2c0-1.2.5-2.3 1.4-3l13.2-11a3.8 3.8 0 0 1 4.8 0l13.2 11c.9.7 1.4 1.8 1.4 3v18.3c0 1.4-1.1 2.5-2.5 2.5h-29c-1.4 0-2.5-1.1-2.5-2.5z" fill="none" stroke="#75E4C5" stroke-width="4.6" stroke-linejoin="round"/>`
+  + `<path d="M19.5 34.5h6.2c4 0 4.6-9.6 8.6-9.6s4.6 9.6 8.6 9.6h3.4" fill="none" stroke="#FFB641" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const MODES = ["off", "pv", "minpv", "now"];
 const modeName = (m) => (MODES.includes(m) ? t(`mode.${m}`) : m);
 const icon = (k) => (["gear", "info", "euro", "tip", "history"].includes(k) ? uiIcon(k, 18) : tileIcon(k));
@@ -38,9 +45,45 @@ if (!document.getElementById("energy-cockpit-fonts")) {
 
 const STYLE = `
 ${BASE_STYLE}
-header{position:sticky;top:0;z-index:6;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-height:var(--header-height,56px);padding:0 8px 0 4px;background:var(--surface);border-bottom:1px solid var(--rule)}
-header h1{margin:0 8px 0 4px;font-size:20px;font-weight:600;white-space:nowrap}
-header nav{flex:1;display:flex;justify-content:center;min-width:0}
+header{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:22px;height:var(--header-height,56px);padding:0 14px 0 4px;background:var(--surface);border-bottom:1px solid var(--rule)}
+/* Menu bar after the Zeitarchiv app: logo and word mark, links with an underline for the open page,
+   the notices bell, and on narrow screens a drawer from the right. */
+.brand{display:flex;align-items:center;gap:9px;flex:none;padding:0 4px 0 8px;color:var(--ink);text-decoration:none}
+.brand svg{width:30px;height:30px;border-radius:7px;flex:none}
+.wm{font-size:18px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}.wm b{font-weight:700;color:var(--accent)}
+nav.links{display:flex;align-items:stretch;gap:22px;height:100%;margin-left:auto}
+.nl{position:relative;display:flex;align-items:center;gap:6px;font-size:14px;font-weight:500;color:var(--mute);text-decoration:none;white-space:nowrap}
+.nl:hover{color:var(--accent)}
+.nl[aria-current=page]{color:var(--accent);font-weight:600}
+nav.links .nl[aria-current=page]::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--accent);border-radius:2px 2px 0 0}
+.ntc{position:relative;flex:none}
+.nbtn,.burger{position:relative;display:grid;place-items:center;width:36px;height:36px;border-radius:9px;border:0;background:none;color:var(--mute);cursor:pointer}
+.nbtn:hover,.burger:hover{background:var(--surface-alt);color:var(--ink)}.nbtn[aria-expanded=true]{background:var(--accent-soft);color:var(--accent)}
+.nbadge{position:absolute;top:2px;right:2px;min-width:16px;height:16px;padding:0 3px;border-radius:99px;background:var(--warnc);color:var(--surface);font:600 10px/1 var(--mono);display:flex;align-items:center;justify-content:center;border:2px solid var(--surface)}
+.nbadge.err{background:var(--danger)}
+.npanel{position:absolute;top:calc(100% + 10px);right:0;width:440px;max-width:calc(100vw - 32px);max-height:min(70vh,560px);overflow:auto;padding:14px;background:var(--surface);border:1px solid var(--rule);border-radius:12px;box-shadow:var(--lift);z-index:20}
+.npanel .chead{margin-bottom:10px}.npanel .rest{padding:4px 2px}
+.burger{display:none}
+.dback{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.35)}
+.drawer{position:fixed;top:0;right:0;bottom:0;z-index:31;width:min(300px,84vw);overflow-y:auto;background:var(--surface);box-shadow:var(--lift);transform:translateX(100%);visibility:hidden;transition:transform .18s ease,visibility 0s .18s}
+.drawer.open{transform:none;visibility:visible;transition:transform .18s ease,visibility 0s}
+.dhead{display:flex;align-items:center;gap:9px;padding:12px 10px 12px 16px;border-bottom:1px solid var(--rule)}
+.dhead svg{width:26px;height:26px;border-radius:6px}.dhead .wm{flex:1;font-size:16px}
+.drawer nav{display:flex;flex-direction:column;padding:6px}
+.drawer .nl{gap:10px;padding:12px 12px 12px 16px;border-radius:8px;font-size:15px;color:var(--ink)}
+.drawer .nl svg{color:var(--faint)}
+.drawer .nl[aria-current=page]{background:var(--accent-soft);color:var(--accent)}
+.drawer .nl[aria-current=page] svg{color:var(--accent)}
+.drawer .nl[aria-current=page]::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:3px;border-radius:2px;background:var(--accent)}
+.look{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.look h3{margin:0;font-size:16px;flex:1 1 auto}.look p{flex:1 1 100%;margin:0;font-size:13px;color:var(--faint)}
+/* compact: set from the panel's own width, which the HA sidebar narrows, not from the window. */
+:host([compact]) nav.links{display:none}
+:host([compact]) .burger{display:grid}
+:host([compact]) header{gap:4px}
+:host([compact]) .live{margin-left:auto}
+:host([compact]) .npanel{position:fixed;top:62px;left:12px;right:12px;width:auto;max-width:none}
+@media(prefers-reduced-motion:reduce){.drawer,.drawer.open{transition:none}}
 .live{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums;padding:0 6px}
 .live i{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 20%,transparent)}
 .live.warn i{background:var(--warnc);box-shadow:0 0 0 3px color-mix(in srgb,var(--warnc) 20%,transparent)}
@@ -72,8 +115,6 @@ button.kpi:hover{border-color:var(--accent)}button.kpi small{display:flex;align-
 .ddm button svg{flex:none;width:18px;height:18px;color:var(--mute)}
 .ddm button[aria-checked=true]{font-weight:600}.ddm button[aria-checked=true]::after{content:"";margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--accent)}
 .ddm hr{border:0;border-top:1px solid var(--rule);margin:6px 4px}
-#gear.dot::after{content:"";position:absolute;top:8px;right:8px;width:9px;height:9px;border-radius:50%;background:var(--warnc);border:2px solid var(--surface)}
-#gear{position:relative}
 .per{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 16px}
 .per .step{display:flex;align-items:center;gap:4px}
 .per .step b{min-width:9ch;text-align:center;font-weight:600}
@@ -251,16 +292,14 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 ${SETTINGS_STYLE}
 @media(min-width:1001px){.scrim{display:none}}
 :host(:fullscreen){overflow:auto;background:var(--page)}
-:host(.kiosk) header nav,:host(.kiosk) #gear,:host(.kiosk) #note{display:none!important}
+:host(.kiosk) nav.links,:host(.kiosk) .burger,:host(.kiosk) .ntc,:host(.kiosk) #note{display:none!important}
 @media(max-width:1000px){
   .sheet{top:auto;left:0;right:0;bottom:0;width:auto;max-height:86vh;border-radius:24px 24px 0 0;animation-name:rise}
   .sheet::before{content:"";align-self:center;width:36px;height:4px;border-radius:2px;background:var(--rule-strong);margin:8px 0 -4px}
 }
 @keyframes rise{from{transform:translateY(24px);opacity:0}}
 @media(max-width:720px){
-  header nav{order:5;flex-basis:100%;justify-content:flex-start;padding:0 4px 8px}
-  header nav .seg{width:100%}header nav .seg button{flex:1;justify-content:center}
-  header h1{flex:1;font-size:18px}
+  .wm{font-size:16px}
   .live span{display:none}
   main{padding-top:14px}
   .card{padding:14px 12px;border-radius:12px}.flow{padding:10px 10px 12px}
@@ -321,7 +360,7 @@ class EnergyCockpitPanel extends HTMLElement {
     if (first) this._render();
     else if (relang) this._rerender();
     if (this._menu) this._menu.hass = hass;
-    this.shadowRoot.getElementById("gear")?.toggleAttribute("hidden", !hass.user?.is_admin);
+    this.shadowRoot.querySelectorAll('a[data-tab="einstellungen"]').forEach((a) => a.toggleAttribute("hidden", !hass.user?.is_admin));
     // Subscribe once; failures retry on a timer, never on every hass update.
     if (!this._unsub && !this._subscribing && !this._timer && this.isConnected) this._subscribe();
   }
@@ -413,8 +452,13 @@ class EnergyCockpitPanel extends HTMLElement {
     this._tab = tab;
     if (!$("ov")) return; // _render() shows it once the DOM exists
     this._tabShown = true;
-    this.shadowRoot.querySelectorAll("header nav button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === tab));
-    $("gear").setAttribute("aria-pressed", tab === "einstellungen");
+    const prefix = this._route?.prefix || location.pathname.split("/").slice(0, 2).join("/");
+    this.shadowRoot.querySelectorAll("a[data-tab]").forEach((a) => {
+      a.href = `${prefix}${a.dataset.tab ? `/${a.dataset.tab}` : ""}`;
+      if (!a.classList.contains("nl")) return;
+      if (a.dataset.tab === tab) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    });
     this._closeSheet(false);
     if (tab === "einstellungen") this._settings.load();
     if (tab === "bilanz" && this._data?.loaded && Date.now() - (this._balAt || 0) > 3600000) this._loadBalance();
@@ -579,14 +623,23 @@ class EnergyCockpitPanel extends HTMLElement {
   }
 
   _render() {
-    const tabs = TABS.map(([k, n]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${k === this._tab}">${t(n)}</button>`).join("");
+    const admin = !!this._hass?.user?.is_admin;
+    const links = [...TABS, ["einstellungen", "settings", "gear"]].map(([k, n, ic]) => `<a class="nl" href="#" data-tab="${k}"${k === "einstellungen" && !admin ? " hidden" : ""}>${uiIcon(ic, 16)}<span>${t(n)}</span></a>`).join("");
+    const wm = `<span class="wm">Energy <b>Cockpit</b></span>`;
     this.shadowRoot.innerHTML = `<style>${STYLE}</style>
       <header>
-        <span id="menu"></span><h1>Energy Cockpit</h1>
-        <nav><div class="seg" role="tablist" aria-label="${t("nav.label")}">${tabs}</div></nav>
+        <span id="menu"></span>
+        <a class="brand" href="#" data-tab="" aria-label="Energy Cockpit">${LOGO}${wm}</a>
+        <nav class="links" aria-label="${t("nav.label")}">${links}</nav>
         <div class="live" id="live" role="status" title=""><i aria-hidden="true"></i><span>${t("live.connecting")}</span></div>
-        <button type="button" class="ib" id="gear" data-tab="einstellungen" aria-label="${t("settings")}" aria-pressed="false"${this._hass?.user?.is_admin ? "" : " hidden"}>${uiIcon("gear")}</button>
+        <div class="ntc"><button type="button" class="nbtn" id="bell" aria-haspopup="true" aria-expanded="false" aria-controls="npanel">${uiIcon("bell", 19)}<span class="nbadge" id="nbadge" hidden></span></button><div class="npanel" id="npanel" hidden></div></div>
+        <button type="button" class="burger" id="burger" aria-haspopup="dialog" aria-label="${t("nav.open")}">${uiIcon("menu", 20)}</button>
       </header>
+      <div class="dback" id="dback" hidden></div>
+      <div class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="${t("nav.label")}" inert>
+        <div class="dhead">${LOGO}${wm}<button type="button" class="ib" id="dclose" aria-label="${t("nav.close")}">${uiIcon("close", 18)}</button></div>
+        <nav>${links}</nav>
+      </div>
       <main>
         <div id="msg"></div>
         <section id="ov" hidden>
@@ -633,26 +686,49 @@ class EnergyCockpitPanel extends HTMLElement {
 
     const $ = (id) => this.shadowRoot.getElementById(id);
     wirePopovers(this.shadowRoot);
-    // The data check is shown inside the settings page, under its heading.
-    this._checksEl = Object.assign(document.createElement("section"), { className: "card", id: "checks", hidden: true });
+    // Colour scheme of this device, shown in the settings page under its heading.
+    const look = Object.assign(document.createElement("section"), { className: "card look" });
+    const scheme = this._scheme();
+    look.innerHTML = `<h3 id="lookh">${esc(t("scheme.title"))}</h3><div class="seg" role="group" aria-labelledby="lookh">${SCHEMES.map((k) => `<button type="button" data-scheme="${k}" aria-pressed="${k === scheme}">${esc(t(`scheme.${k}`))}</button>`).join("")}</div><p>${esc(t("scheme.note"))}</p>`;
+    look.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-scheme]");
+      if (!b) return;
+      localStorage.setItem(SCHEME_KEY, b.dataset.scheme);
+      look.querySelectorAll("[data-scheme]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+      this._applyScheme();
+    });
     this._settings = new SettingsView($("se"), {
-      top: this._checksEl,
+      top: look,
       hass: () => this._hass, icon, t, toast: (text) => this._toast(text),
       // The timeline holds positional arrays per PV/consumer: drop it until it is reloaded.
       onSaved: () => { this._histAt = 0; this._balAt = 0; this._hist = null; this._idx = null; this._bal = null; },
     });
-    this.shadowRoot.querySelector("header").addEventListener("click", (e) => {
-      const b = e.target.closest("[data-tab]");
-      if (b) this._go(b.dataset.tab);
+    // Links carry real addresses (open in a new tab works); a plain click stays in the panel.
+    for (const el of [$("drawer"), this.shadowRoot.querySelector("header")]) {
+      el.addEventListener("click", (e) => {
+        const a = e.target.closest("a[data-tab]");
+        if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+        e.preventDefault();
+        this._drawer(false, false);
+        this._go(a.dataset.tab);
+      });
+    }
+    $("burger").addEventListener("click", () => this._drawer(true));
+    $("dclose").addEventListener("click", () => this._drawer(false));
+    $("dback").addEventListener("click", () => this._drawer(false));
+    $("drawer").addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { e.stopPropagation(); this._drawer(false); return; }
+      if (e.key !== "Tab") return;
+      // A modal drawer: Tab runs round inside it.
+      const items = [...$("drawer").querySelectorAll("a[href]:not([hidden]),button")];
+      const edge = e.shiftKey ? items[0] : items[items.length - 1];
+      if (this.shadowRoot.activeElement !== edge) return;
+      e.preventDefault();
+      items[e.shiftKey ? items.length - 1 : 0].focus();
     });
-    // Arrow keys move between tabs, as in any tab list.
-    this.shadowRoot.querySelector("[role=tablist]").addEventListener("keydown", (e) => {
-      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-      const i = TABS.findIndex((t) => t[0] === this._tab), n = TABS.length;
-      const next = TABS[((i < 0 ? 0 : i) + (e.key === "ArrowRight" ? 1 : n - 1)) % n][0];
-      this._go(next);
-      this.shadowRoot.querySelector(`nav [data-tab="${next}"]`).focus();
-    });
+    $("bell").addEventListener("click", () => this._notices(!this._nOpen));
+    $("npanel").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); this._notices(false); $("bell").focus(); } });
+    this.shadowRoot.addEventListener("click", (e) => { if (this._nOpen && !e.composedPath().some((n) => n.classList?.contains("ntc"))) this._notices(false); });
     const vbtn = $("viewbtn"), vmenu = $("views");
     const items = () => [...vmenu.querySelectorAll("button")];
     const viewMenu = (open, focus) => {
@@ -682,6 +758,8 @@ class EnergyCockpitPanel extends HTMLElement {
       if (this._view === "ribbons") requestAnimationFrame(() => this._ribbons?.draw());
     });
     new ResizeObserver(() => { const w = $("band").clientWidth; if (w && w !== this._bandW) { this._bandW = w; this._bandSig = null; this._renderBand(); } }).observe($("band"));
+    // Menu links fold into the drawer once the bar gets too narrow for them.
+    new ResizeObserver(() => { const c = this.clientWidth < 880; if (c !== this.hasAttribute("compact")) { this.toggleAttribute("compact", c); if (!c) this._drawer(false, false); } }).observe(this);
     // The strip is drawn in pixels, so it follows the panel width.
     new ResizeObserver(() => { if (this._hist && this._data?.snapshot) this._renderTimeline(); }).observe(this.shadowRoot.querySelector(".strip"));
     $("tlr").addEventListener("input", (e) => { this._stopPlay(); this._select(+e.target.value); });
@@ -704,7 +782,10 @@ class EnergyCockpitPanel extends HTMLElement {
       $("band").classList.toggle("paused", this._paused);
       syncMot();
     });
-    this.shadowRoot.addEventListener("keydown", (e) => { if (e.key === "Escape" && this._sheetK) this._closeSheet(); });
+    this.shadowRoot.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      if (this._nOpen) { this._notices(false); $("bell").focus(); } else if (this._sheetK) this._closeSheet();
+    });
     $("fsbtn").addEventListener("click", () => this._toggleFull());
     if (!this._fsWired) {
       this._fsWired = true;
@@ -719,11 +800,43 @@ class EnergyCockpitPanel extends HTMLElement {
       if (a === "close") this._closeSheet();
       else if (a === "more-info") this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: b.dataset.id }, bubbles: true, composed: true }));
       else if (a === "goto") this._go(b.dataset.tab);
+      else if (a === "notices") { e.stopPropagation(); this._notices(true); }
       else if (a === "per") { this._per = b.dataset.k; this._back = false; this._renderPeriod(); }
       else if (a === "step") { this._back = b.dataset.d === "-1"; this._renderPeriod(); }
       else if (a === "csv") this._csv();
     });
+    this._applyScheme();
     this._setTab(this._tab);
+  }
+
+  _scheme() {
+    const v = localStorage.getItem(SCHEME_KEY);
+    return SCHEMES.includes(v) ? v : "zeitarchiv";
+  }
+
+  _applyScheme() {
+    const v = this._scheme();
+    if (v === "zeitarchiv") this.removeAttribute("scheme");
+    else this.setAttribute("scheme", v);
+  }
+
+  _drawer(open, restore = true) {
+    const d = this.shadowRoot.getElementById("drawer");
+    if (!d || d.classList.contains("open") === open) return;
+    d.classList.toggle("open", open);
+    d.inert = !open;
+    this.shadowRoot.getElementById("dback").hidden = !open;
+    if (open) requestAnimationFrame(() => this.shadowRoot.getElementById("dclose").focus());
+    else if (restore) this.shadowRoot.getElementById("burger").focus();
+  }
+
+  _notices(open) {
+    const p = this.shadowRoot.getElementById("npanel");
+    if (!p) return;
+    this._nOpen = open;
+    p.hidden = !open;
+    this.shadowRoot.getElementById("bell").setAttribute("aria-expanded", open);
+    if (open) { this._renderChecks(); requestAnimationFrame(() => p.querySelector("button,[tabindex]")?.focus({ preventScroll: true })); }
   }
 
   // Replace a card's content only when it changed: keeps open popovers, focus and clicks intact.
@@ -870,11 +983,10 @@ class EnergyCockpitPanel extends HTMLElement {
     if (!$("msg")) return;
     const tab = this._tab;
     $("se").hidden = tab !== "einstellungen";
-    this._renderGearDot();
+    this._renderBell();
     if (tab === "einstellungen") {
       $("msg").hidden = true;
       for (const id of ["ov", "pl", "bi"]) $(id).hidden = true;
-      this._renderChecks();
       return;
     }
     if (this._error) {
@@ -927,7 +1039,7 @@ class EnergyCockpitPanel extends HTMLElement {
       ? `<div class="banner" role="status">${uiIcon("warn", 18)}<span><strong>${esc(t("banner.title"))}</strong> ${esc(t(s.estimated ? "banner.est" : "banner.none"))}</span></div>`
       : "")
       + (bad.length && !e
-        ? `<div class="banner" role="status">${uiIcon("warn", 18)}<span>${esc(t("chk.banner", { n: bad.length }))}</span>${this._hass?.user?.is_admin ? `<button type="button" class="lnk" data-act="goto" data-tab="einstellungen">${esc(t("chk.open"))}</button>` : ""}</div>`
+        ? `<div class="banner" role="status">${uiIcon("warn", 18)}<span>${esc(t("chk.banner", { n: bad.length }))}</span><button type="button" class="lnk" data-act="notices">${esc(t("chk.open"))}</button></div>`
         : "");
     const vs = v.snapshot, prefix = e ? `${this._hourLabel(e)}: ` : "";
     $("map").classList.toggle("fc", kind === "forecast");
@@ -1038,9 +1150,8 @@ class EnergyCockpitPanel extends HTMLElement {
   // ---------- data check ----------
 
   _renderChecks() {
-    const box = this._checksEl, list = this._data?.checks || [];
-    box.hidden = !list.length;
-    if (box.hidden) return;
+    const box = this.shadowRoot.getElementById("npanel"), list = this._data?.checks || [];
+    if (!list.length) { this._put(box, `<div class="chead"><h3>${esc(t("notices"))}</h3></div><p class="rest">${esc(t("ntc.none"))}</p>`); return; }
     const color = { error: "danger", warn: "warnc", info: "mute", ok: "ok" };
     const icon = { error: "warn", warn: "warn", info: "info", ok: "check" };
     const bad = list.filter((c) => c.level === "error" || c.level === "warn");
@@ -1055,12 +1166,15 @@ class EnergyCockpitPanel extends HTMLElement {
       }).join("")}</div>`);
   }
 
-  // A dot on the gear while the data check has something to say.
-  _renderGearDot() {
+  // The bell counts what the data check found, like the notices in the Zeitarchiv app.
+  _renderBell() {
     const bad = (this._data?.checks || []).filter((c) => (c.level === "warn" || c.level === "error") && c.id !== "grid_off");
-    const g = this.shadowRoot.getElementById("gear");
-    g.classList.toggle("dot", bad.length > 0);
-    g.setAttribute("aria-label", bad.length ? `${t("settings")}, ${t("chk.n", { n: bad.length })}` : t("settings"));
+    const badge = this.shadowRoot.getElementById("nbadge");
+    badge.hidden = !bad.length;
+    badge.textContent = bad.length > 9 ? "9+" : bad.length;
+    badge.classList.toggle("err", bad.some((c) => c.level === "error"));
+    this.shadowRoot.getElementById("bell").setAttribute("aria-label", bad.length ? `${t("notices")}, ${t("chk.n", { n: bad.length })}` : t("notices"));
+    if (this._nOpen) this._renderChecks();
   }
 
   _renderTips() {
