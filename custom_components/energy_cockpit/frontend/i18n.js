@@ -26,7 +26,7 @@ const de = {
   dur: ({ h, m }) => (h ? `${h} h${m ? ` ${m} min` : ""}` : `${m} min`),
 
   // ---------- frame ----------
-  "tab.overview": "Übersicht", "tab.car": "Auto & Akku", "tab.balance": "Bilanz",
+  "tab.now": "Jetzt", "tab.plan": "Planen", "tab.balance": "Bilanz",
   "nav.label": "Bereiche", settings: "Einstellungen", close: "Schließen", cancel: "Abbrechen", apply: "Übernehmen",
   "live.connecting": "verbinde …", "live.gridOff": "Netz offline", "live.gridOffTitle": "Der Netzzähler liefert gerade keine Werte",
   "live.stamp": ({ t }) => `Stand ${t}`, "live.title": ({ s }) => `Live, ${s}`,
@@ -53,7 +53,12 @@ const de = {
 
   // ---------- energy flow ----------
   "flow.title": "Energiefluss", "view.label": "Darstellung", "view.tiles": "Kacheln", "view.ribbons": "Flussbänder", "view.band": "Stromband", "hub.ownRest": "eigener Strom", "view.list": "Wer versorgt wen",
-  "motion.pause": "Bewegung anhalten", "motion.resume": "Bewegung fortsetzen",
+  "view.motion": "Bewegung", "car.steps": "So wird geladen",
+  "kpi.ownToday": "Eigener Strom heute", "kpi.ownTodayAria": ({ p }) => `Eigener Strom heute ${p}, zur Bilanz`,
+  "note.all": ({ n }) => `Alle ${n} Empfehlungen`, "note.plan": "Unter Planen",
+  "per.day": "Tag", "per.month": "Monat", "per.year": "Jahr", "per.prev": "Davor", "per.next": "Danach",
+  "ahead.title": "Heute und morgen", "ahead.about": "Über die Vorschau", "ahead.cheap": "Günstigste Zeit", "ahead.hours": ({ a, b }) => `${a}–${b} Uhr`,
+  "ahead.sunToday": "Sonne heute, Prognose", "ahead.sunTomorrow": "Sonne morgen, Prognose",
   "legend.label": "Farben und Bedienung", "legend.hint": "Der Punkt an einer Kachel zeigt, woher ihr Strom kommt. Tippe auf eine Kachel oder den Verteilwert, um Details zu sehen.",
   "tiles.sources": "Quellen", "tiles.destinations": "Ziele", "tiles.distribution": "Leistungsverteilung",
   "tiles.distributed": "werden verteilt", "tiles.idle": "Ohne Leistung",
@@ -133,7 +138,6 @@ const de = {
   "sh.batAria": ({ p }) => `Akku ${p}`, reserve: ({ p }) => `Reserve ${p}`,
 
   // ---------- car and battery ----------
-  "car.none": "Kein Auto und kein Akku eingerichtet",
   "car.state.charging": "lädt", "car.state.plugged": "eingesteckt", "car.state.unplugged": "nicht eingesteckt",
   "car.missing": "Für Ladelinie und Ladeplan fehlen Ladestand oder Akkugröße.", "car.add": "Ergänzen",
   "car.aria": ({ soc, km, target }) => `Ladestand ${soc}${km ? `, etwa ${km}` : ""}. Ladeziel ${target}.`,
@@ -158,12 +162,12 @@ const de = {
   "bat.today": "heute", "bat.of": ({ x }) => `von ${x}`, "bat.reserveAt": "Reserve erreicht", "bat.sunset": "Bei Sonnenuntergang",
 
   // ---------- balance ----------
-  "day.title": "Tagesbilanz", "day.label": "Tag", "day.about": "Über die Tagesbilanz", "day.sunFc": "Sonne, Prognose", "day.none": "Für diesen Tag gibt es keine Werte.",
+  "day.title": "Tagesbilanz", "day.about": "Über die Tagesbilanz", "day.none": "Für diesen Tag gibt es keine Werte.",
   "day.fc": ({ x }) => `Prognose ${x}`, autarky: "Eigener Strom",
   "day.missing": ({ n }) => `${n} ohne Statistik`,
   "day.note": ({ upTo }) => `Aus Stundenmitteln der Langzeitstatistik${upTo ? `, heute bis ${upTo}` : ""}.`,
   "day.noteMissing": ({ list }) => `<strong>Ohne Statistik:</strong> ${list}. Solche Sensoren brauchen eine state_class, damit Home Assistant Stundenwerte speichert.`,
-  "bal.title": "Monat und Jahr", "bal.computing": "Wird berechnet …", "bal.period": "Zeitraum", "bal.how": "Wie die Bilanz rechnet",
+  "bal.title": "Monat und Jahr", "bal.headOf": ({ p }) => `Bilanz ${p}`, "bal.computing": "Wird berechnet …", "bal.period": "Zeitraum", "bal.how": "Wie die Bilanz rechnet",
   "bal.head": ({ month, x }) => `Im ${month} hat die Sonne bisher ${x} gespart`,
   "bal.savings": "Ersparnis", "bal.pv": "Sonne erzeugt", "bal.selfUsed": ({ p }) => `${p} selbst genutzt`, "bal.ev": "Auto geladen",
   "bal.dyn": "Dynamischer Tarif", "bal.dynCheaper": "wäre günstiger gewesen", "bal.dynDearer": "wäre teurer gewesen",
@@ -227,7 +231,6 @@ const de = {
   "set.sug.done": ({ n }) => `${n} ${n === 1 ? "Feld" : "Felder"} übernommen. Bitte prüfen und speichern.`,
   "set.err.duplicate": "Dieser Sensor ist schon in einer anderen Rolle eingetragen.",
   "chart.own": ({ p }) => `${p} % eigener Strom`, "chart.exp": ({ x }) => `${x} eingespeist`, "chart.aria": "Energie nach Herkunft",
-  "today.aria": ({ own }) => `Heute ${own} eigener Strom, zur Bilanz`, "today.upTo": ({ x }) => `bis ${x}`, "today.own": "eigener Strom",
   "bal.vs": ({ d, m }) => `${d} Pp. ggü. ${m}`, "bal.more": "Weitere Werte",
 
   // ---------- charging plan ----------
@@ -251,7 +254,7 @@ const de = {
   // ---------- data check ----------
   "chk.title": "Datenprüfung", "chk.about": "Prüft die Zuordnung gegen die Werte von jetzt: ob Sensoren doppelt zählen, die Bilanz aufgeht und Werte glaubwürdig sind.",
   "chk.allOk": "Alles stimmig", "chk.n": ({ n }) => (n === 1 ? "1 Hinweis" : `${n} Hinweise`), "chk.banner": ({ n }) => (n === 1 ? "Die Datenprüfung hat 1 Auffälligkeit gefunden." : `Die Datenprüfung hat ${n} Auffälligkeiten gefunden.`), "chk.open": "Ansehen",
-  "chk.fix": "Zuordnung ändern", "chk.level.error": "Fehler", "chk.level.warn": "Auffällig", "chk.level.info": "Hinweis", "chk.level.ok": "In Ordnung",
+  "chk.level.error": "Fehler", "chk.level.warn": "Auffällig", "chk.level.info": "Hinweis", "chk.level.ok": "In Ordnung",
   "chk.grid_off.t": "Der Netzzähler liefert keine Werte",
   "chk.grid_off.x": ({ estimated }) => (estimated ? "Der Verbrauch wird aus dem Hauszähler geschätzt, die Herkunft des Stroms ist ungenau." : "Ohne Hauszähler lässt sich der Verbrauch nicht berechnen. Der Sensor sollte in Home Assistant wieder Werte liefern."),
   "chk.unavailable.t": ({ names }) => (names.length === 1 ? "1 Sensor ohne Wert" : `${names.length} Sensoren ohne Wert`),
@@ -291,7 +294,7 @@ const en = {
   when: ({ day, h }) => `${day} at ${h}:00`,
   dur: ({ h, m }) => (h ? `${h} h${m ? ` ${m} min` : ""}` : `${m} min`),
 
-  "tab.overview": "Overview", "tab.car": "Car & battery", "tab.balance": "Balance",
+  "tab.now": "Now", "tab.plan": "Plan", "tab.balance": "Balance",
   "nav.label": "Sections", settings: "Settings", close: "Close", cancel: "Cancel", apply: "Apply",
   "live.connecting": "connecting …", "live.gridOff": "Grid offline", "live.gridOffTitle": "The grid meter is not reporting values",
   "live.stamp": ({ t }) => `As of ${t}`, "live.title": ({ s }) => `Live, ${s}`,
@@ -315,7 +318,12 @@ const en = {
   estimated: "estimated", na: "unavailable", offline: "offline", now: "now", target: "target",
 
   "flow.title": "Energy flow", "view.label": "View", "view.tiles": "Tiles", "view.ribbons": "Flow ribbons", "view.band": "Power band", "hub.ownRest": "own power", "view.list": "Who powers what",
-  "motion.pause": "Pause motion", "motion.resume": "Resume motion",
+  "view.motion": "Motion", "car.steps": "How it charges",
+  "kpi.ownToday": "Own power today", "kpi.ownTodayAria": ({ p }) => `Own power today ${p}, open the balance`,
+  "note.all": ({ n }) => `All ${n} tips`, "note.plan": "Under Plan",
+  "per.day": "Day", "per.month": "Month", "per.year": "Year", "per.prev": "Previous", "per.next": "Next",
+  "ahead.title": "Today and tomorrow", "ahead.about": "About the outlook", "ahead.cheap": "Cheapest time", "ahead.hours": ({ a, b }) => `${a}:00–${b}:00`,
+  "ahead.sunToday": "Solar today, forecast", "ahead.sunTomorrow": "Solar tomorrow, forecast",
   "legend.label": "Colours and controls", "legend.hint": "The dot on a tile shows where its power comes from. Tap a tile or the distribution total for details.",
   "tiles.sources": "Sources", "tiles.destinations": "Destinations", "tiles.distribution": "Power distribution",
   "tiles.distributed": "being distributed", "tiles.idle": "Inactive",
@@ -390,7 +398,6 @@ const en = {
   "sh.plan": "Charging plan", "sh.history": "History in Home Assistant",
   "sh.batAria": ({ p }) => `Battery ${p}`, reserve: ({ p }) => `Reserve ${p}`,
 
-  "car.none": "No car or battery set up",
   "car.state.charging": "charging", "car.state.plugged": "plugged in", "car.state.unplugged": "not plugged in",
   "car.missing": "Charge level or battery size is missing for the charge line and plan.", "car.add": "Add",
   "car.aria": ({ soc, km, target }) => `Charge level ${soc}${km ? `, about ${km}` : ""}. Charge target ${target}.`,
@@ -414,12 +421,12 @@ const en = {
   "bat.aria": ({ soc, goal, res }) => `Battery ${soc}${goal ? `, expected to reach ${goal} today` : ""}. Reserve ${res}.`,
   "bat.today": "today", "bat.of": ({ x }) => `of ${x}`, "bat.reserveAt": "Reserve reached", "bat.sunset": "At sunset",
 
-  "day.title": "Daily balance", "day.label": "Day", "day.about": "About the daily balance", "day.sunFc": "Solar, forecast", "day.none": "No values for this day.",
+  "day.title": "Daily balance", "day.about": "About the daily balance", "day.none": "No values for this day.",
   "day.fc": ({ x }) => `Forecast ${x}`, autarky: "Own power",
   "day.missing": ({ n }) => `${n} without statistics`,
   "day.note": ({ upTo }) => `From hourly means of the long-term statistics${upTo ? `, today up to ${upTo}` : ""}.`,
   "day.noteMissing": ({ list }) => `<strong>No statistics:</strong> ${list}. Such sensors need a state_class so Home Assistant stores hourly values.`,
-  "bal.title": "Month and year", "bal.computing": "Calculating …", "bal.period": "Period", "bal.how": "How the balance is calculated",
+  "bal.title": "Month and year", "bal.headOf": ({ p }) => `Balance ${p}`, "bal.computing": "Calculating …", "bal.period": "Period", "bal.how": "How the balance is calculated",
   "bal.head": ({ month, x }) => `Solar has saved ${x} so far in ${month}`,
   "bal.savings": "Savings", "bal.pv": "Solar produced", "bal.selfUsed": ({ p }) => `${p} used yourself`, "bal.ev": "Car charged",
   "bal.dyn": "Dynamic tariff", "bal.dynCheaper": "would have been cheaper", "bal.dynDearer": "would have been more expensive",
@@ -481,7 +488,6 @@ const en = {
   "set.sug.done": ({ n }) => `${n} ${n === 1 ? "field" : "fields"} filled in. Please check and save.`,
   "set.err.duplicate": "This sensor is already assigned to another role.",
   "chart.own": ({ p }) => `${p} % own power`, "chart.exp": ({ x }) => `${x} fed in`, "chart.aria": "Energy by source",
-  "today.aria": ({ own }) => `Today ${own} own power, open the balance`, "today.upTo": ({ x }) => `until ${x}`, "today.own": "own power",
   "bal.vs": ({ d, m }) => `${d} pts vs. ${m}`, "bal.more": "More figures",
 
   // ---------- charging plan ----------
@@ -505,7 +511,7 @@ const en = {
   // ---------- data check ----------
   "chk.title": "Data check", "chk.about": "Checks your mapping against the current readings: sensors counted twice, whether the balance adds up and whether values are believable.",
   "chk.allOk": "All consistent", "chk.n": ({ n }) => (n === 1 ? "1 finding" : `${n} findings`), "chk.banner": ({ n }) => (n === 1 ? "The data check found 1 irregularity." : `The data check found ${n} irregularities.`), "chk.open": "Show",
-  "chk.fix": "Change mapping", "chk.level.error": "Error", "chk.level.warn": "Suspicious", "chk.level.info": "Note", "chk.level.ok": "OK",
+  "chk.level.error": "Error", "chk.level.warn": "Suspicious", "chk.level.info": "Note", "chk.level.ok": "OK",
   "chk.grid_off.t": "The grid meter reports no values",
   "chk.grid_off.x": ({ estimated }) => (estimated ? "Consumption is estimated from the home meter; the source split is approximate." : "Without a home meter, consumption can't be calculated. The sensor should report values in Home Assistant again."),
   "chk.unavailable.t": ({ names }) => (names.length === 1 ? "1 sensor without a value" : `${names.length} sensors without a value`),
