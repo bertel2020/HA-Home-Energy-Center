@@ -1,0 +1,73 @@
+"""Switch: the charging automation, for automations, scripts and voice assistants."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from homeassistant.components.switch import SwitchEntity
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+
+from .const import CONF_EV_MODE_ENTITY, CONF_EV_POWER, DOMAIN, NAME
+from .coordinator import EnergyCockpitConfigEntry, EnergyCockpitCoordinator
+
+
+async def async_setup_entry(
+    hass: HomeAssistant, entry: EnergyCockpitConfigEntry, async_add_entities: AddEntitiesCallback
+) -> None:
+    """Add the switch once a car with a charge mode entity is mapped (a mapping change reloads)."""
+    coordinator = entry.runtime_data
+    if coordinator.conf.get(CONF_EV_POWER) and coordinator.conf.get(CONF_EV_MODE_ENTITY):
+        async_add_entities([ChargingAutomationSwitch(coordinator)])
+
+
+class ChargingAutomationSwitch(CoordinatorEntity[EnergyCockpitCoordinator], SwitchEntity):
+    """The same as "Lademodus automatisch schalten" in the panel; both stay in step.
+
+    Unavailable while the mapped charge mode cannot be driven (it needs off, now and a solar
+    mode). Turning it off hands mode and target back, like the panel does.
+    """
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "ev_automation"
+
+    def __init__(self, coordinator: EnergyCockpitCoordinator) -> None:
+        super().__init__(coordinator)
+        entry_id = coordinator.config_entry.entry_id
+        self._attr_unique_id = f"{entry_id}_ev_automation"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, entry_id)}, name=NAME, entry_type=DeviceEntryType.SERVICE,
+        )
+
+    @property
+    def is_on(self) -> bool:
+        return bool(self.coordinator.sched.get("auto"))
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.can_automate()
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        sc = self.coordinator.sched
+        last = (sc.get("log") or [None])[-1] or {}
+        return {
+            "strategy": sc.get("strategy"),
+            "paused_until": sc.get("paused_until"),
+            "last_action": last.get("k"),
+            "last_action_at": last.get("at"),
+            "last_reason": last.get("why"),
+        }
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        if not self.coordinator.can_automate():
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="not_controllable",
+            )
+        await self.coordinator.async_set_schedule({"auto": True})
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self.coordinator.async_set_schedule({"auto": False})

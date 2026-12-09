@@ -26,12 +26,77 @@
       },
       "pv_surplus": {
         "name": "PV-Überschuss"
+      },
+      "ev_solar_share": {
+        "name": "Sonnenanteil beim Laden",
+        "state_attributes": {
+          "month_kwh": {
+            "name": "Diesen Monat geladen"
+          },
+          "month_sessions": {
+            "name": "Ladungen diesen Monat"
+          },
+          "month_cost": {
+            "name": "Kosten diesen Monat"
+          },
+          "last_session_share": {
+            "name": "Letzte Ladung aus Sonne"
+          },
+          "last_session_kwh": {
+            "name": "Letzte Ladung Energie"
+          },
+          "last_session_end": {
+            "name": "Letzte Ladung Ende"
+          }
+        }
       }
     },
     "binary_sensor": {
       "pv_surplus_for_ev": {
         "name": "Genug Sonne fürs Auto"
       }
+    },
+    "switch": {
+      "ev_automation": {
+        "name": "Lade-Automatik",
+        "state_attributes": {
+          "strategy": {
+            "name": "Strategie"
+          },
+          "paused_until": {
+            "name": "Pausiert bis"
+          },
+          "last_action": {
+            "name": "Letzte Aktion"
+          },
+          "last_action_at": {
+            "name": "Letzte Aktion um"
+          },
+          "last_reason": {
+            "name": "Letzter Grund"
+          }
+        }
+      }
+    },
+    "select": {
+      "ev_strategy": {
+        "name": "Lade-Strategie",
+        "state": {
+          "cheap": "Günstigst",
+          "sun": "Sonne zuerst",
+          "now": "Sofort"
+        }
+      }
+    },
+    "number": {
+      "ev_min_soc": {
+        "name": "Mindest-Ladestand"
+      }
+    }
+  },
+  "exceptions": {
+    "not_controllable": {
+      "message": "Der Lademodus muss off, now und einen Sonnenmodus (pv oder smart) anbieten."
     }
   }
 }

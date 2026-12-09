@@ -14,16 +14,19 @@ Live-Energiefluss deines Hauses als eigene Seite in der Home-Assistant-Seitenlei
 - **Rollen statt Geräte:** Du ordnest deine vorhandenen Sensoren zu (Netzzähler, PV, Akku, Wallbox, Verbraucher). Die Integration spricht keine Hardware selbst an.
 - **Vorzeichen vereinheitlicht:** Ob dein Akku Laden positiv oder negativ zählt, stellst du einmal ein. Danach rechnet alles einheitlich.
 - **Bilanz und Herkunft:** Hausverbrauch, Anteil von Sonne, Akku und Netz, nicht erfasster Rest und Netzkosten pro Stunde.
-- **Energiefluss:** Quellen links, Verbraucher rechts, das Haus als runder Knoten mit Herkunftsring in der Mitte. Jede Kachel zeigt Leistung, Zustand und den heutigen Verlauf, Akku und Auto den Ladestand. „Wer versorgt wen“ klappt pro Verbraucher eine Leiste nach Herkunft auf, das „Stromband“ zeigt alle Flüsse als Sankey-Diagramm. Ein Klick auf eine Kachel oder das Haus öffnet Details: Tagesverlauf, Herkunft des Stroms, Kennzahlen und den Verlauf in Home Assistant. Die Bewegung lässt sich anhalten.
+- **Energiefluss:** Quellen links, Verbraucher rechts, das Haus als runder Knoten mit Herkunftsring in der Mitte. Jede Kachel zeigt Leistung, Zustand und den heutigen Verlauf, Akku und Auto den Ladestand. „Wer versorgt wen“ klappt pro Verbraucher eine Leiste nach Herkunft auf, die „Flussbänder“ zeigen den Strom als breite Bänder über einen Verteilerbalken (die Breite ist die Leistung). Ein Klick auf eine Kachel oder das Haus öffnet Details: Tagesverlauf, Herkunft des Stroms, Kennzahlen und den Verlauf in Home Assistant. Die Bewegung lässt sich anhalten.
 - **Verlauf und Prognose:** Eine Zeitleiste von gestern bis morgen Abend. Vergangene Stunden kommen aus der Langzeitstatistik, die Prognose aus der Solarprognose deines Energie-Dashboards und deinem Verbrauch der letzten 7 Tage. Liefert ein Preis-Sensor die kommenden Stunden mit (zum Beispiel EPEX Spot, Nord Pool, Tibber-artige Listen), zeigt die Zeitleiste darunter die Preiskurve und markiert die drei günstigsten Stunden am Stück. Bei festem Tarif ist das der Börsenpreis aus dem Tarifvergleich. Dazu eine Tagesbilanz mit Kosten und einem Stundendiagramm. Auf der Übersicht fasst die Leiste „Heute“ Sonne, Haus, Netzbezug und Einspeisung bis jetzt zusammen.
 - **Datenprüfung:** Vergleicht deine Zuordnung mit den Werten von jetzt und meldet, was nicht stimmen kann: derselbe Wert unter zwei Sensoren (zum Beispiel doppelt angelegte Integrationen), eine Bilanz, die nicht aufgeht (vertauschtes Vorzeichen), Abweichung vom Hauszähler, Sensoren ohne Wert oder Verlauf, unglaubwürdige Einheiten und nicht erfasster Verbrauch. Als Karte im Reiter Bilanz, auf der Übersicht erscheint bei Auffälligkeiten ein Hinweis.
-- **Ladeplan:** Du sagst, wann das Auto bereit sein soll. Das Cockpit rechnet aus Sonnenprognose, Strompreisen (fest oder stündlich) und Wallbox-Leistung die günstigsten Ladestunden, zeigt Kosten, Ersparnis gegenüber sofort Laden und die Ladefenster. Auf Wunsch schaltet es den Lademodus (zum Beispiel von evcc) stündlich selbst um, siehe unten.
+- **Laden nach Bedarf:** Wochenplan mit Abfahrtszeit und Ziel pro Tag (in % oder km), dazu ein Einmal-Termin, der an seinem Tag den Wochenplan ersetzt und danach verfällt. Beim Einstecken fragt die Karte „Bis wann brauchst du das Auto?“. Das Cockpit rechnet aus Sonnenprognose, Strompreisen (fest oder stündlich) und Wallbox-Leistung die Ladestunden bis zum nächsten Termin, zeigt Kosten, Ersparnis gegenüber sofort Laden und die Ladefenster. Strategie (Günstigst, Sonne zuerst, Sofort), Mindeststand, Preisgrenze und „Akku schonen“ (im Alltag höchstens 80 %) sind einstellbar. Auf Wunsch schaltet es den Lademodus (zum Beispiel von evcc) stündlich selbst um, siehe unten.
+- **Auto geladen (Bilanz):** Jede Ladung mit kWh, Sonnenanteil, Kosten, ct/kWh und Dauer, dazu pro Monat Kosten je 100 km und auf Wunsch der Vergleich mit einem Verbrenner. Meldungen: Ladung beendet (mit kWh, Sonne, Kosten), Auto abends nicht eingesteckt, obwohl der nächste Termin Energie braucht, und Termin nicht zu halten.
 - **Auto und Akku:** Ladelinie und Fahrplan bis zum Ladeziel, ob sich Warten auf Sonne lohnt, Füllstand des Hausakkus als Kurve 24 Stunden zurück und voraus. Lademodus und Ladeziel (zum Beispiel von evcc) können Admins direkt im Panel ändern.
 - **Empfehlungen:** Wann große Geräte am besten laufen, ob das Auto auf Sonne warten sollte, wann der Akku leer ist, wie hoch die Grundlast nachts ist. Dazu Auffälligkeiten im Vergleich zu den letzten 7 Tagen: ein Gerät läuft ungewöhnlich lange am Stück, die Grundlast ist höher als sonst oder der Verbrauch bis jetzt deutlich höher als üblich. In der Bilanz als Karten mit Symbol und Kennzahl.
 - **Monats- und Jahresbilanz:** Ersparnis durch die Sonne, Autarkie, Ladekosten fürs Auto, ein Diagramm pro Tag oder Monat, der Vergleich mit dem Vormonat und auf Wunsch der Vergleich mit einem dynamischen Börsenstrom-Tarif.
 - **Ausfälle sichtbar:** Liefert der Netzzähler keine Werte, springt ein optionaler Hauszähler ein, und die Seite sagt das deutlich.
 - **Deutsch und Englisch:** Das Panel folgt der Sprache von Home Assistant.
-- **Sensoren:** Hausverbrauch, nicht erfasster Verbrauch, Autarkie, PV-Überschuss, Netzkosten pro Stunde und „Genug Sonne fürs Auto“, nutzbar in Automationen.
+- **Sensoren:** Hausverbrauch, nicht erfasster Verbrauch, Autarkie, PV-Überschuss, Netzkosten pro Stunde, „Genug Sonne fürs Auto“ und „Sonnenanteil beim Laden“ (Anteil Sonne inkl. Hausakku an den Ladungen dieses Monats, die letzte Ladung in den Attributen), nutzbar in Automationen.
+- **Schalter „Lade-Automatik“:** dasselbe wie „Lademodus automatisch schalten“ im Panel, für Automationen, Skripte und Sprachassistenten. Gibt es nur mit zugeordnetem Lademodus; die Attribute nennen Strategie, Pause und die letzte Entscheidung.
+- **Lade-Strategie und Mindest-Ladestand** als Auswahl- und Zahl-Entität (unter Konfiguration), gleichwertig zu den Feldern auf Planen; 0 % heißt kein Mindeststand.
 
 ## Installation
 
@@ -68,13 +71,17 @@ Voraussetzung ist Home Assistant 2025.1 oder neuer. Für den Verlauf brauchen di
 
 ### Ladeplan automatisch umsetzen
 
-Der Plan wird immer angezeigt, sobald unter **Auto & Akku** eine Uhrzeit gewählt ist. Das Umschalten ist ein zweiter, bewusster Schritt (nur Admins, mit Rückfrage) und funktioniert nur, wenn der zugeordnete Lademodus die Auswahl `off`, `pv` und `now` bietet (evcc-Namen). Dann gilt:
+Der Plan wird angezeigt, sobald ein Termin ansteht. Das Umschalten ist ein zweiter, bewusster Schritt (nur Admins, mit Rückfrage) und funktioniert nur, wenn der zugeordnete Lademodus `off`, `now` und einen Sonnenmodus bietet (`pv` bei älteren, `smart` bei neueren evcc-Versionen). Dann gilt:
 
-- Pro Stunde steht der Modus auf `now` (Netz nötig), `pv` (nur Sonne) oder `off` (warten). Wird die Zeit knapp, lädt das Cockpit sofort mit voller Leistung.
+- Unter dem Mindeststand lädt das Auto sofort. Mit Termin steht der Modus pro Stunde auf `now` (Netz nötig), Sonne oder `off` (warten); wird die Zeit knapp, lädt es sofort mit voller Leistung. Ohne Termin lädt es mit Sonne, mit Netzstrom nur unter der Preisgrenze (oder immer bei Strategie Sofort).
+- Ist ein Ladeziel als `number` zugeordnet (zum Beispiel evcc), setzt das Cockpit das Ziel des Termins dort und gibt den alten Wert beim Ausschalten zurück.
 - Es schaltet höchstens einmal pro Stunde und nie bei ausgestecktem Auto.
-- Ändert jemand den Modus von Hand (oder evcc), pausiert die Automatik bis zur Fertigzeit.
-- Beim Ausschalten, bei erreichtem Ladeziel oder ohne Plan bekommt der Modus den Wert zurück, den er vorher hatte (auch nach einem Neustart).
-- Der Plan rechnet ohne Ladeverluste. Das Ladeziel setzt weiter evcc beziehungsweise die Wallbox durch.
+- Ändert jemand Modus oder Ladeziel von Hand (oder evcc), pausiert die Automatik bis zum Termin, auch über einen Neustart hinweg.
+- Beim Ausschalten oder bei ausgestecktem Auto bekommen Modus und Ladeziel den Wert zurück, den sie vorher hatten (auch nach einem Neustart). Ein von Hand gesetztes Ladeziel bleibt.
+- Ein- und ausschalten geht auch über den Schalter `switch.energy_cockpit_lade_automatik` (englisch `…_charging_automation`); er ist nicht verfügbar, solange der Lademodus nicht schaltbar ist.
+- Ist Lademodus oder Ladeziel beim Zurückgeben gerade nicht erreichbar, holt das Cockpit es nach, sobald sie wieder da sind.
+- Unter „Was die Automatik getan hat“ stehen die letzten 20 Entscheidungen mit Grund, Ladestand und Strompreis: umgeschaltet, Ziel gesetzt, pausiert, zurückgegeben. Dieselbe Liste steht in der Diagnose der Integration.
+- Der Plan rechnet ohne Ladeverluste. Ob Sonnenüberschuss zuerst in den Hausakku oder ins Auto geht, regelt der Wechselrichter; das Cockpit zeigt es nur an.
 
 ### Meldung „Genug Sonne fürs Auto“
 

@@ -8,6 +8,7 @@ import voluptuous as vol
 
 from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.util import dt as dt_util
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.const import ATTR_DEVICE_CLASS, ATTR_UNIT_OF_MEASUREMENT
@@ -135,17 +136,42 @@ async def ws_ev_control(
     domain = entity_id.split(".", 1)[0]
     try:
         await hass.services.async_call(domain, service, data, blocking=True, context=connection.context(msg))
-    except HomeAssistantError as err:
+    except (HomeAssistantError, vol.Invalid) as err:
         connection.send_error(msg["id"], "failed", str(err))
         return
     connection.send_result(msg["id"])
 
 
+_TIME = vol.All(str, vol.Match(r"^([01]\d|2[0-3]):[0-5]\d$"))
+_GOAL = {vol.Optional("goal", default=None): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=1, max=2000))),
+         vol.Optional("unit", default="%"): vol.In(("%", "km"))}
+_DAY = vol.Any(None, vol.Schema({vol.Required("t"): _TIME, **_GOAL}))
+
+
+def _iso(value: Any) -> str:
+    """A date and time with offset, as the panel sends it."""
+    parsed = dt_util.parse_datetime(value) if isinstance(value, str) else None
+    if parsed is None:
+        raise vol.Invalid("expected an ISO date and time")
+    if parsed.tzinfo is None:  # without an offset it is Home Assistant's local time
+        parsed = parsed.replace(tzinfo=dt_util.get_default_time_zone())
+    return parsed.isoformat()
+
+
 @websocket_api.websocket_command(
     {
         vol.Required("type"): WS_EV_SCHEDULE,
-        vol.Required("ready_by"): vol.Any(None, vol.All(str, vol.Match(r"^([01]\d|2[0-3]):[0-5]\d$"))),
-        vol.Optional("auto", default=False): bool,
+        vol.Optional("auto"): bool,
+        vol.Optional("week"): vol.Any(None, vol.All([_DAY], vol.Length(min=7, max=7))),
+        vol.Optional("once"): vol.Any(None, vol.Schema({vol.Required("at"): _iso, **_GOAL})),
+        vol.Optional("min_soc"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=100))),
+        vol.Optional("strategy"): vol.In(("cheap", "sun", "now")),
+        vol.Optional("price_cap"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=-1, max=2))),
+        vol.Optional("gentle"): bool,
+        vol.Optional("compare"): vol.Any(None, vol.Schema({
+            vol.Required("l_100km"): vol.All(vol.Coerce(float), vol.Range(min=1, max=30)),
+            vol.Required("eur_l"): vol.All(vol.Coerce(float), vol.Range(min=0.5, max=5)),
+        })),
     }
 )
 @websocket_api.require_admin
@@ -153,22 +179,20 @@ async def ws_ev_control(
 async def ws_ev_schedule(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Set the time the car should be ready and whether the plan switches the charge mode itself.
+    """Change the charging settings: appointments, minimum level, strategy, price limit, automation.
 
-    Admins only. The automation needs a mode entity that offers off, pv and now; it then only
-    ever writes one of those three options to that one entity.
+    Admins only. Only the keys sent change. The automation needs a mode entity that offers off,
+    now and a solar mode; it then only ever writes one of those to that one entity, and the
+    appointment's goal to the target entity (number only).
     """
     coordinator = _coordinator(hass)
     if coordinator is None:
         connection.send_error(msg["id"], "not_loaded", "Energy Cockpit is not loaded")
         return
-    if msg["auto"] and not msg["ready_by"]:
-        connection.send_error(msg["id"], "invalid_format", "Automation needs a time")
+    if msg.get("auto") and not coordinator.can_automate():
+        connection.send_error(msg["id"], "not_controllable", "The charge mode entity must offer off, now and a solar mode")
         return
-    if msg["auto"] and not coordinator.can_automate():
-        connection.send_error(msg["id"], "not_controllable", "The charge mode entity must offer off, pv and now")
-        return
-    await coordinator.async_set_schedule(ready_by=msg["ready_by"], auto=msg["auto"])
+    await coordinator.async_set_schedule({k: v for k, v in msg.items() if k not in ("type", "id")})
     connection.send_result(msg["id"])
 
 

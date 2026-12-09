@@ -1,0 +1,90 @@
+"""Events for the panel's notices: moments worth knowing about afterwards. Pure Python, unit-tested.
+
+The log watches each payload and notes when something turns over: the battery reaches its reserve
+or is full, the car is not plugged in although the next date needs charging, the charging plan can
+no longer reach its target, the price goes below zero. The coordinator adds the end of a charging
+session itself (see sessions.py). Each event is {"id", "at" (ISO time), "p" (numbers for the sentence)}; the panel
+turns code and numbers into text, like the recommendations and data checks.
+
+Watching is idempotent: the same payload twice notes nothing new, so it may run on every push.
+An event needs its condition to have been clear before (it is "armed"), so a full battery at
+start-up is not news. The log keeps the last 24 hours in memory; a restart empties it.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from typing import Any
+
+KEEP = timedelta(hours=24)
+MAX_EVENTS = 40
+# The same event again within this time is flapping, not news.
+QUIET = timedelta(minutes=30)
+# Battery: reserve reached within this margin, re-armed this far above it; full and its re-arm level.
+RESERVE_MARGIN, RESERVE_REARM = 0.5, 2.0
+FULL_SOC, FULL_REARM = 99.0, 95.0
+# Car: remind to plug in when the next date is this close and needs at least this much energy.
+PLUG_AHEAD = timedelta(hours=12)
+PLUG_MIN_KWH = 1.0
+
+
+class EventLog:
+    """Turns the stream of payloads into a short list of events."""
+
+    def __init__(self) -> None:
+        self.items: list[dict[str, Any]] = []
+        self._armed: dict[str, bool] = {}
+
+    def add(self, now: datetime, eid: str, **p: Any) -> None:
+        """An event noticed elsewhere, such as a finished charging session."""
+        self._fire(now, eid, **p)
+
+    def _fire(self, now: datetime, eid: str, **p: Any) -> None:
+        last = next((e for e in reversed(self.items) if e["id"] == eid), None)
+        if last and now - datetime.fromisoformat(last["at"]) < QUIET:
+            return
+        self.items.append({"id": eid, "at": now.isoformat(), "p": p})
+
+    def _edge(self, now: datetime, eid: str, arm: bool, fire: bool, **p: Any) -> None:
+        """Arm while `arm` holds, then fire once when `fire` does."""
+        if arm:
+            self._armed[eid] = True
+        elif fire and self._armed.get(eid):
+            self._armed[eid] = False
+            self._fire(now, eid, **p)
+
+    def observe(self, now: datetime, payload: dict[str, Any]) -> None:
+        bat = (payload.get("sources") or {}).get("battery") or {}
+        soc, reserve = bat.get("soc"), bat.get("reserve")
+        if soc is not None and reserve is not None:
+            self._edge(now, "bat_reserve", soc > reserve + RESERVE_REARM,
+                       soc <= reserve + RESERVE_MARGIN,
+                       soc=round(soc), reserve=round(reserve))
+        if soc is not None:
+            self._edge(now, "bat_full", soc < FULL_REARM, soc >= FULL_SOC)
+
+        ev = payload.get("ev") or {}
+        sc = ev.get("schedule") or {}
+        plan = sc.get("plan") if sc.get("state") == "ok" else None
+        if sc.get("next") is None or plan is not None:
+            short = bool(plan and not plan.get("feasible", True))
+            self._edge(now, "sched_short", not short, short,
+                       kwh=(plan or {}).get("short_kwh"), by=sc.get("deadline"))
+        # Unplugged in the evening although tomorrow's date needs energy.
+        nxt = sc.get("next") or {}
+        need = (plan or {}).get("need_kwh") or 0.0
+        soon = bool(nxt.get("at")) and datetime.fromisoformat(nxt["at"]) - now <= PLUG_AHEAD
+        if ev.get("connected") is not None:
+            self._edge(now, "ev_plug", ev["connected"] or not soon, not ev["connected"] and soon and need >= PLUG_MIN_KWH,
+                       name=ev.get("name"), kwh=round(need, 1), by=nxt.get("at"))
+
+        price = payload.get("price")
+        if price is not None:
+            self._edge(now, "price_negative", price >= 0, price < 0, ct=round(price * 100, 1))
+
+        cut = now - KEEP
+        self.items = [e for e in self.items if datetime.fromisoformat(e["at"]) >= cut][-MAX_EVENTS:]
+
+    def recent(self) -> list[dict[str, Any]]:
+        """Newest first."""
+        return list(reversed(self.items))

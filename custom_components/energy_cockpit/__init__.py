@@ -13,7 +13,7 @@ from .coordinator import EnergyCockpitConfigEntry, EnergyCockpitCoordinator
 from .panel import async_register_panel, async_register_static, async_remove_panel
 from .websocket import async_register_websocket
 
-PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.SENSOR]
+PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.NUMBER, Platform.SELECT, Platform.SENSOR, Platform.SWITCH]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
@@ -46,6 +46,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: EnergyCockpitConfigEntr
     """Unload sensors. The panel stays during a reload (it shows "lädt neu"); it goes away only
     when the entry is disabled or removed."""
     entry.runtime_data.closing = True
+    await entry.runtime_data.async_save_sessions()
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
         if entry.disabled_by:

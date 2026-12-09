@@ -6,10 +6,13 @@
 
 let lang = "de"; // text language, one of LANGS
 let locale = "de"; // number and date formatting, as Home Assistant sends it (e.g. "en-GB")
+let currency = "EUR"; // Home Assistant's currency (hass.config.currency)
 
 const num = (v, d = 1) => Number(v).toLocaleString(locale, { maximumFractionDigits: d });
 const kw = (w) => (w >= 1000 ? `${num(w / 1000, 1)} kW` : `${Math.round(w)} W`);
-const eur = (v) => Number(v).toLocaleString(locale, { style: "currency", currency: "EUR", maximumFractionDigits: Math.abs(v) >= 10 ? 0 : 2, minimumFractionDigits: Math.abs(v) >= 10 ? 0 : 2 });
+const hm = (iso) => new Date(iso).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+const money = (v) => (Math.abs(v) < 1 ? `${Math.round(v * 100) || 0} ct` : eur(v));
+const eur = (v) => Number(v).toLocaleString(locale, { style: "currency", currency, maximumFractionDigits: Math.abs(v) >= 10 ? 0 : 2, minimumFractionDigits: Math.abs(v) >= 10 ? 0 : 2 });
 
 const de = {
   // ---------- times ----------
@@ -26,11 +29,11 @@ const de = {
   dur: ({ h, m }) => (h ? `${h} h${m ? ` ${m} min` : ""}` : `${m} min`),
 
   // ---------- frame ----------
-  "tab.overview": "Übersicht", "tab.car": "Auto & Akku", "tab.balance": "Bilanz",
+  "tab.now": "Jetzt", "tab.plan": "Planen", "tab.balance": "Bilanz",
   "nav.label": "Bereiche", settings: "Einstellungen", close: "Schließen", cancel: "Abbrechen", apply: "Übernehmen",
   "live.connecting": "verbinde …", "live.gridOff": "Netz offline", "live.gridOffTitle": "Der Netzzähler liefert gerade keine Werte",
-  "live.stamp": ({ t }) => `Stand ${t}`, "live.title": ({ s }) => `Live, ${s}`,
-  "mode.off": "Aus", "mode.pv": "Nur Sonne", "mode.minpv": "Min + Sonne", "mode.now": "Sofort",
+  "live.stamp": ({ t }) => `zuletzt ${t}`, "live.title": ({ s }) => `Live, ${s}`,
+  "mode.off": "Aus", "mode.pv": "Nur Sonne", "mode.minpv": "Min + Sonne", "mode.smart": "Smart", "mode.now": "Sofort",
 
   // ---------- states without data ----------
   "msg.noconn.title": "Keine Verbindung zum Cockpit",
@@ -46,22 +49,44 @@ const de = {
 
   // ---------- names ----------
   "n.sun": "Sonne", "n.bat": "Akku", "n.batOut": "Akku entlädt", "n.batIn": "Akku lädt", "n.grid": "Netz", "n.gridEst": "Netz, geschätzt",
-  "n.gridIn": "Netzbezug", "n.feedIn": "Einspeisung", "n.car": "Auto", "n.house": "Haus", "n.houseEst": "Haus, geschätzt",
+  "n.gridIn": "Netzbezug", "n.feedIn": "Einspeisung", "n.car": "Auto", "n.house": "Haus",
   "n.rest": "Nicht erfasst", "n.restShort": "Rest", "n.more": ({ n }) => `Weitere (${n})`, "n.moreShort": "Weitere", "n.wallbox": "Wallbox",
-  "n.otherHouse": "Übriges Haus",
   estimated: "geschätzt", na: "nicht verfügbar", offline: "offline", now: "jetzt", target: "Ziel",
 
   // ---------- energy flow ----------
-  "flow.title": "Energiefluss", "view.label": "Darstellung", "view.tiles": "Kacheln", "view.band": "Stromband", "view.list": "Wer versorgt wen",
-  "motion.pause": "Bewegung anhalten", "motion.resume": "Bewegung fortsetzen",
+  "flow.title": "Energiefluss", "view.label": "Darstellung", "view.tiles": "Kacheln", "view.ribbons": "Flussbänder", "hub.ownRest": "eigener Strom", "view.list": "Wer versorgt wen",
+  "view.motion": "Bewegung", "nav.open": "Menü öffnen", "nav.close": "Menü schließen", "notices": "Meldungen",
+  "ntc.new": "neu", "ntc.anom": "Auffällig heute", "ntc.events": "Letzte 24 Stunden", "ntc.noEvents": "Noch nichts passiert, seit Home Assistant läuft.",
+  "ntc.setup": ({ n }) => `Einrichtung und Prüfung (${n})`, "ntc.count": ({ n }) => (n === 1 ? "1 neu" : `${n} neu`),
+  "ev.bat_reserve": ({ reserve }) => `Akku hat die Reserve von ${reserve} % erreicht`, "ev.bat_full": "Akku ist voll",
+  "ev.ev_charged": ({ name, kwh, pv, eur, soc }) => `${name || "Auto"}: Ladung beendet, ${num(kwh)} kWh, ${pv} % Sonne, ${money(eur)}${soc != null ? `, jetzt ${soc} %` : ""}`,
+  "ev.ev_plug": ({ name, kwh, by }) => `${name || "Auto"} ist nicht eingesteckt. Bis ${by ? hm(by) : "zum Termin"} fehlen ${num(kwh)} kWh`,
+  "evl.title": "Auto geladen", "evl.about": "Jede Ladung mit Energie, Herkunft und Kosten. Die Herkunft folgt der Versorgung des Hauses im selben Moment, Sonne zählt den Hausakku mit. Kosten sind der Netzanteil zum jeweiligen Strompreis. Kilometer rechnen über deinen Verbrauch.",
+  "evl.now": ({ kwh, pv }) => `Lädt gerade: ${kwh} bisher, ${pv} Sonne`, "evl.none": "Noch keine Ladung aufgezeichnet. Die Liste füllt sich ab der nächsten Ladung.",
+  "evl.noneMonth": "In diesem Monat noch keine Ladung.", "evl.charged": "Geladen", "evl.count": ({ n }) => (n === 1 ? "1 Ladung" : `${n} Ladungen`),
+  "evl.inclBat": "inkl. Hausakku", "evl.cost": "Kosten", "evl.per100": "Pro 100 km", "evl.km": ({ km }) => `≈ ${km} km`,
+  "evl.saved": "Gespart", "evl.fuel": ({ x }) => `Verbrenner: ${x}`, "evl.months": "Letzte Monate", "evl.last": "Letzte Ladungen", "evl.to": "bis",
+  "evl.sunShare": ({ p }) => `${p} Sonne`,
+  "evl.cmp": "Vergleich mit Verbrenner", "evl.cmpL": "Verbrauch", "evl.cmpE": "Spritpreis", "evl.cmpSave": "Speichern", "evl.cmpBad": "Bitte Verbrauch (1 bis 30 l) und Preis (0,50 bis 5 €) angeben.",
+  "evl.cmpHint": ({ c }) => `Gleiche Strecke mit einem Verbrenner. Das Auto braucht laut Einstellungen ${c} kWh/100 km.`,
+  "ev.sched_short": ({ kwh }) => `Der Ladeplan schafft das Ziel nicht${kwh ? `, es fehlen ${num(kwh)} kWh` : ""}`,
+  "ev.price_negative": ({ ct }) => `Der Strompreis ist negativ: ${num(ct)} ct/kWh`,
+  "look.title": "Stil", "look.soft": "Weich", "look.flat": "Flach", "look.note": "Flach: Linien statt Schatten, eckigere Formen, Icons ohne Verlauf. Gilt für dieses Gerät.", "scheme.title": "Farbschema", "scheme.zeitarchiv": "Zeitarchiv", "scheme.home_assistant": "Home Assistant", "scheme.modern": "Modern", "scheme.note": "Gilt für dieses Gerät. Automatisch folgt Home Assistant.", "scheme.mode": "Hell oder dunkel", "scheme.m.auto": "Automatisch", "scheme.m.light": "Hell", "scheme.m.dark": "Dunkel", "car.steps": "So wird geladen",
+  "kpi.ownToday": "Eigener Strom heute", "kpi.ownTodayAria": ({ p }) => `Eigener Strom heute ${p}, zur Bilanz`,
+  "note.all": ({ n }) => `Alle ${n} Empfehlungen`, "note.plan": "Unter Planen",
+  "per.day": "Tag", "per.month": "Monat", "per.year": "Jahr", "per.prev": "Davor", "per.next": "Danach",
+  "ahead.title": "Heute und morgen", "ahead.about": "Über die Vorschau", "ahead.cheap": "Günstigste Zeit", "ahead.hours": ({ a, b }) => `${a}–${b} Uhr`,
+  "ahead.sunToday": "Sonne heute, Prognose", "ahead.sunTomorrow": "Sonne morgen, Prognose",
   "legend.label": "Farben und Bedienung", "legend.hint": "Der Punkt an einer Kachel zeigt, woher ihr Strom kommt. Tippe auf eine Kachel oder den Verteilwert, um Details zu sehen.",
   "tiles.sources": "Quellen", "tiles.destinations": "Ziele", "tiles.distribution": "Leistungsverteilung",
-  "tiles.distributed": "werden verteilt", "tiles.inactive": ({ n }) => `Ohne Leistung (${n})`,
+  "tiles.distributed": "werden verteilt", "tiles.idle": "Ohne Leistung",
+  "tiles.moreIdle": ({ n, names }) => `${n} weitere: ${names}`, "tiles.own": ({ p }) => `${p} % eigen`,
+  "hub.peekIn": ({ p }) => `liefert ${p} % davon`, "hub.peekOut": ({ p }) => `erhält ${p} % davon`,
   "st.peak": ({ v }) => `Spitze ${v}`, "st.batOf": ({ a, b }) => `${a} von ${b} kWh`, "st.meterOff": "Zähler offline",
   "st.ofHouse": ({ p }) => `${p} % des Hauses`, "st.unplugged": "nicht angesteckt", "st.noMeter": "ohne eigenen Zähler",
   "pill.on": "liefert", "pill.idle": "ruht", "pill.charging": "lädt", "pill.discharging": "entlädt", "pill.rest": "Ruhe",
   "pill.export": "Einspeisung", "pill.import": "Bezug", "pill.none": "kein Austausch",
-  "hub.mixUnknown": "Herkunft unbekannt", "hub.mixEst": "Herkunft geschätzt", "hub.own": ({ p }) => `${p} % eigener Strom`, "hub.ownWord": "eigener Strom",
+  "hub.mixUnknown": "Herkunft unbekannt", "hub.mixEst": "Herkunft geschätzt", "hub.own": ({ p }) => `${p} % eigener Strom`,
   noValues: "keine Werte",
 
   // ---------- headline and key figures ----------
@@ -78,8 +103,17 @@ const de = {
   "hl.importSun": ({ x, p }) => `${x} aus dem Netz, die Sonne deckt ${p} %`,
   "hl.import": ({ x }) => `Das Haus zieht ${x} aus dem Netz`,
   "hl.self": ({ x }) => `Das Haus versorgt sich selbst mit ${x}`,
-  "kpi.houseFc": "Haus, erwartet", "kpi.houseAvg": "Haus, Mittel", "kpi.own": "Eigener Strom", "kpi.ownNow": "Eigenstrom jetzt", "kpi.gridFc": "Netz, erwartet",
+  "kpi.houseFc": "Haus, erwartet", "kpi.houseAvg": "Haus, Mittel", "kpi.own": "Eigener Strom", "kpi.ownNow": "Eigener Strom jetzt", "kpi.gridFc": "Netz, erwartet",
   "kpi.gridIn": "Netzbezug", "kpi.feedEarns": "Einspeiseerlös", "kpi.costNow": "Kostet gerade", "kpi.surplus": "Überschuss",
+  "hv.costNow": "Was der Strom aus dem Netz gerade pro Stunde kostet", "hv.feedEarns": "Was die Einspeisung gerade pro Stunde einbringt",
+  "hv.ownNow": "So viel vom Hausverbrauch decken Sonne und Akku gerade", "hv.surplus": "Sonnenstrom, den das Haus gerade nicht braucht",
+  "hv.ownToday": "Anteil des heutigen Verbrauchs aus Sonne und Akku. Öffnet die Bilanz.",
+  "hv.soc": "Ladestand", "hv.price": "Preis", "hv.noCharge": "In dieser Stunde wird nicht geladen",
+  "today.title": "Heute bisher", "today.upTo": ({ h }) => `bis ${h}`, "today.use": "Verbrauch", "today.fc": ({ x }) => `von ${x} erwartet`, "today.none": "Noch keine volle Stunde heute.",
+  "next.title": "Als Nächstes", "next.none": "In den nächsten 24 Stunden steht nichts Besonderes an.",
+  "next.reserve": "Akku erreicht die Reserve, danach kommt der Strom aus dem Netz", "next.full": "Akku ist voll",
+  "next.surplus": ({ b, x }) => `Sonnenüberschuss bis ${b}, bis zu ${x}`, "next.sunset": "Die Sonne liefert keinen Strom mehr", "next.sunrise": "Die Sonne liefert wieder Strom",
+  "next.cheap": ({ b, x }) => `Günstigster Strom bis ${b}, im Mittel ${x}`, "next.ev": "Das Auto ist fertig geladen",
 
   // ---------- timeline ----------
   "tl.play": "Verlauf abspielen", "tl.stop": "Verlauf anhalten", "tl.hour": "Stunde im Verlauf", "tl.about": "Über diese Stunde", "tl.back": "Zurück zu jetzt",
@@ -118,7 +152,7 @@ const de = {
 
   // ---------- detail sheet ----------
   "sh.estHouse": "geschätzt aus dem Hauszähler", "sh.useNow": "Verbrauch gerade", "sh.origin": "Herkunft", "sh.originUnknown": "Herkunft unbekannt.",
-  "sh.today": "Heute", "sh.autarkyToday": "Autarkie heute", "sh.gridCosts": "Netz kostet",
+  "sh.today": "Heute", "sh.autarkyToday": "Eigener Strom heute", "sh.gridCosts": "Netz kostet",
   "sh.batCharging": "lädt gerade", "sh.batDischarging": "gibt gerade ab", "sh.batIdle": "in Ruhe",
   "sh.stored": "Gespeichert", "sh.lasts": "Reicht noch", "sh.todayUpTo": "Heute bis", "sh.chargesFrom": "Lädt aus", "sh.socToday": "Ladestand heute", "bat.measured": "Gemessen", "bat.forecast": "Prognose", "bat.curveAria": "Ladestand des Akkus, 24 Stunden zurück und voraus",
   "sh.batOutlook": "Akku-Prognose", "sh.feedFrom": "Einspeisung aus", "sh.price": "Strompreis", "sh.feedRate": "Vergütung",
@@ -131,13 +165,12 @@ const de = {
   "sh.batAria": ({ p }) => `Akku ${p}`, reserve: ({ p }) => `Reserve ${p}`,
 
   // ---------- car and battery ----------
-  "car.none": "Kein Auto und kein Akku eingerichtet",
   "car.state.charging": "lädt", "car.state.plugged": "eingesteckt", "car.state.unplugged": "nicht eingesteckt",
   "car.missing": "Für Ladelinie und Ladeplan fehlen Ladestand oder Akkugröße.", "car.add": "Ergänzen",
   "car.aria": ({ soc, km, target }) => `Ladestand ${soc}${km ? `, etwa ${km}` : ""}. Ladeziel ${target}.`,
   "car.reached": "erreicht", "car.missingKwh": "Fehlt", "car.duration": "Dauer", "car.at": ({ kw: v }) => `mit ${v} kW`,
   "car.costGrid": "Kosten aus dem Netz", "car.sunTomorrow": "Sonne bis morgen",
-  "car.covers": ({ when }) => `reicht, ab ${when}`, "car.notEnough": ({ when }) => `ab ${when}, reicht nicht`,
+  "car.range": "Reichweite", "car.rangeAt": ({ km }) => `am Ziel ${km}`, "car.covers": ({ when }) => `reicht, ab ${when}`, "car.notEnough": ({ when }) => `ab ${when}, reicht nicht`,
   "car.sunNow": ({ x }) => `Gerade ${x} Sonnenstrom übrig, genug fürs Auto.`,
   "car.plugIn": "Einstecken", "car.waiting": "Die Wallbox wartet.",
   "car.solarCan": ({ when }) => `Die Sonne könnte das ab ${when} schaffen.`,
@@ -156,23 +189,22 @@ const de = {
   "bat.today": "heute", "bat.of": ({ x }) => `von ${x}`, "bat.reserveAt": "Reserve erreicht", "bat.sunset": "Bei Sonnenuntergang",
 
   // ---------- balance ----------
-  "day.title": "Tagesbilanz", "day.label": "Tag", "day.about": "Über die Tagesbilanz", "day.sunFc": "Sonne, Prognose", "day.none": "Für diesen Tag gibt es keine Werte.",
-  "day.fc": ({ x }) => `Prognose ${x}`, autarky: "Autarkie",
+  "day.title": "Tagesbilanz", "day.about": "Über die Tagesbilanz", "day.none": "Für diesen Tag gibt es keine Werte.",
+  "day.fc": ({ x }) => `Prognose ${x}`, autarky: "Eigener Strom",
   "day.missing": ({ n }) => `${n} ohne Statistik`,
   "day.note": ({ upTo }) => `Aus Stundenmitteln der Langzeitstatistik${upTo ? `, heute bis ${upTo}` : ""}.`,
   "day.noteMissing": ({ list }) => `<strong>Ohne Statistik:</strong> ${list}. Solche Sensoren brauchen eine state_class, damit Home Assistant Stundenwerte speichert.`,
-  "bal.title": "Monat und Jahr", "bal.computing": "Wird berechnet …", "bal.period": "Zeitraum", "bal.how": "Wie die Bilanz rechnet",
+  "bal.title": "Monat und Jahr", "bal.headOf": ({ p }) => `Bilanz ${p}`, "bal.computing": "Wird berechnet …", "bal.period": "Zeitraum", "bal.how": "Wie die Bilanz rechnet",
   "bal.head": ({ month, x }) => `Im ${month} hat die Sonne bisher ${x} gespart`,
   "bal.savings": "Ersparnis", "bal.pv": "Sonne erzeugt", "bal.selfUsed": ({ p }) => `${p} selbst genutzt`, "bal.ev": "Auto geladen",
   "bal.dyn": "Dynamischer Tarif", "bal.dynCheaper": "wäre günstiger gewesen", "bal.dynDearer": "wäre teurer gewesen",
   "bal.note": "Aus Stundenmitteln der Langzeitstatistik. <strong>Ersparnis:</strong> was derselbe Verbrauch komplett aus dem Netz gekostet hätte, abzüglich Netzbezug und plus Einspeisevergütung. Ladekosten fürs Auto zählen nur den Anteil aus dem Netz.",
   "bal.noteDyn": " <strong>Dynamischer Tarif:</strong> derselbe Netzbezug zum Börsenpreis plus Aufschlag, verglichen mit dem festen Preis.",
 
-  // ---------- who powers what, band ----------
+  // ---------- who powers what ----------
   "who.consumers": "Verbraucher nach Herkunft", "who.none": "Gerade zieht kein erfasster Verbraucher Strom.",
   "who.idle": ({ list }) => `Ohne Leistung: ${list}`, "who.sources": "Wohin die Quellen liefern",
   "band.nothing": "Gerade fließt kein Strom, den das Cockpit zuordnen kann.",
-  "band.flow": ({ a, b, v }) => `${a} nach ${b} ${v}`, "band.aria": ({ list }) => `Stromband: ${list}`,
 
   // ---------- settings ----------
   "set.adminOnly": "Die Einstellungen können nur Admins ändern.",
@@ -224,19 +256,38 @@ const de = {
   "set.sug.title": "Im Energie-Dashboard gefunden", "set.sug.apply": "Übernehmen", "set.sug.hide": "Ausblenden",
   "set.sug.done": ({ n }) => `${n} ${n === 1 ? "Feld" : "Felder"} übernommen. Bitte prüfen und speichern.`,
   "set.err.duplicate": "Dieser Sensor ist schon in einer anderen Rolle eingetragen.",
-  "chart.own": ({ p }) => `${p} % eigener Strom`, "chart.exp": ({ x }) => `${x} eingespeist`, "chart.aria": "Energie nach Herkunft",
-  "today.aria": ({ own }) => `Heute ${own} eigener Strom, zur Bilanz`, "today.upTo": ({ x }) => `bis ${x}`, "today.own": "eigener Strom",
+  "chart.own": ({ p }) => `${p} % eigener Strom`, "chart.aria": "Energie nach Herkunft",
   "bal.vs": ({ d, m }) => `${d} Pp. ggü. ${m}`, "bal.more": "Weitere Werte",
 
   // ---------- charging plan ----------
-  "sched.title": "Ladeplan", "sched.about": "Rechnet aus Sonnenprognose, Strompreisen und Wallbox-Leistung, in welchen Stunden das Auto am günstigsten lädt, damit es zur gewählten Zeit das Ladeziel erreicht. Sonnenstrom kostet dabei die entgangene Einspeisevergütung. Gerechnet ohne Ladeverluste.",
-  "sched.readyBy": "Bereit bis", "sched.make": "Plan erstellen", "sched.clear": "Plan löschen", "sched.saved": "Gespeichert.",
+  "sched.title": "Laden nach Bedarf", "sched.about": "Rechnet aus Sonnenprognose, Strompreisen und Wallbox-Leistung, wann das Auto lädt, damit es zum nächsten Termin das Ziel erreicht. Termine kommen aus dem Wochenplan oder einem Einmal-Termin. Sonnenstrom kostet dabei die entgangene Einspeisevergütung. Gerechnet ohne Ladeverluste.",
+  "sched.saved": "Gespeichert.",
+  "sched.next": ({ when }) => `Nächster Termin ${when}`, "sched.src.once": "Einmal-Termin", "sched.src.week": "Wochenplan",
+  "sched.noNext": "Kein Termin", "sched.noNextHow.sun": "Das Auto lädt mit Sonne, mit Netzstrom nur unter der Preisgrenze.", "sched.noNextHow.now": "Das Auto lädt sofort, wenn es eingesteckt ist.",
+  "sched.nowDoes": ({ m, why }) => `Gerade: ${m}, ${why}`,
+  "sched.mode.off": "warten", "sched.mode.pv": "nur Sonne", "sched.mode.now": "sofort laden",
+  "sched.why.min": "unter dem Mindeststand", "sched.why.short": "sonst reicht die Zeit nicht", "sched.why.plan": "so steht es im Plan", "sched.why.done": "das Ziel ist erreicht",
+  "sched.why.strategy": "Strategie Sofort", "sched.why.cheap": "der Strom ist unter der Preisgrenze", "sched.why.sun": "kein Termin",
+  "sched.quickQ": "Bis wann brauchst du das Auto?", "sched.q.morning": "Morgen früh", "sched.q.evening": "Heute Abend", "sched.q.sun": "Egal, nur Sonne",
+  "sched.today": "heute", "sched.tomorrow": "morgen",
+  "sched.dates": "Termine", "sched.once": "Einmal-Termin", "sched.onceAt": "Datum und Uhrzeit", "sched.onceSet": "Termin setzen", "sched.delete": "Löschen",
+  "sched.onceHint": "Gilt statt des Wochenplans an diesem Tag und verfällt danach.", "sched.onceBad": "Bitte einen Zeitpunkt in der Zukunft wählen.",
+  "sched.goal": "Ziel", "sched.unit": "Einheit", "sched.goalDefault": "Ladeziel der Wallbox",
+  "sched.week": "Wochenplan", "sched.weekAt": ({ d }) => `${d}: Abfahrt`, "sched.weekGoal": ({ d }) => `${d}: Ziel`,
+  "sched.limits": "Grenzen", "sched.byHand": "Von Hand steuern", "sched.free": "kein Termin", "sched.freeShort": "frei", "sched.copyWork": "Für Mo bis Fr übernehmen", "sched.copyQ": "Werktage überschreiben?", "evl.noPrice": ({ kwh }) => `${kwh} kWh ohne Preis`, "evl.noPriceNote": "Teils ohne Strompreis geladen (Preis-Sensor nicht verfügbar): Die Kosten sind dann zu niedrig.", "slog.wait": "Lademodus oder Ladeziel gerade nicht erreichbar, wird zurückgestellt, sobald sie wieder da sind", "slog.title": ({ n }) => `Was die Automatik getan hat (${n})`, "slog.mode": ({ to, why }) => `Auf ${to} geschaltet: ${why}`, "slog.soc": ({ p }) => `Auto bei ${p} %`, "slog.price": ({ ct }) => `Strom ${ct} ct/kWh`, "slog.target": ({ to, frm }) => (frm ? `Ladeziel von ${frm} auf ${to} für den Termin` : `Ladeziel ${to} für den Termin`), "slog.pauseMode": ({ to, until }) => `Lademodus von Hand auf ${to} gestellt, Automatik pausiert bis ${until}`, "slog.pauseTarget": ({ to, until }) => `Ladeziel von Hand auf ${to} gestellt, Automatik pausiert bis ${until}`, "slog.resume": "Pause vorbei, die Automatik übernimmt wieder", "slog.rel.off": "Steuerung zurückgegeben", "slog.rel.unplugged": "Auto abgesteckt, Steuerung zurückgegeben", "slog.rel.nothing": "Kein Termin mehr, Steuerung zurückgegeben", "slog.backMode": ({ m }) => `Lademodus wieder ${m}`, "slog.backTarget": ({ v }) => `Ladeziel wieder ${v}`, "slog.backNone": "Nichts zurückzustellen", "slog.expired": "Einmal-Termin vorbei und entfernt", "slog.on": "Automatik eingeschaltet", "slog.off": "Automatik ausgeschaltet", "slog.fail": ({ to }) => `Schalten auf ${to} fehlgeschlagen`, "sched.copyText": "Mo bis Fr haben schon andere Termine. Sie bekommen dieselbe Abfahrt und dasselbe Ziel.", "bal.failed": "Die Bilanz ließ sich nicht berechnen. Ein neuer Versuch folgt in zwei Minuten.", "retry": "Erneut versuchen", "sched.weekPick": "Tag antippen, um Abfahrt und Ziel zu ändern.", "ahead.priceRange": ({ lo, hi }) => `Strompreis ${lo} bis ${hi}`, "sched.strategy": "Strategie", "sched.st.cheap": "Günstigst", "sched.st.sun": "Sonne zuerst", "sched.st.now": "Sofort",
+  "sched.stHint.cheap": "Lädt in den günstigsten Stunden bis zum Termin, Sonne zählt mit der entgangenen Einspeisung.",
+  "sched.stHint.sun": "Nimmt alle Sonne bis zum Termin. Netzstrom nur, wenn es sonst nicht reicht, und so spät wie möglich.",
+  "sched.stHint.now": "Lädt sofort, wenn das Auto eingesteckt ist.",
+  "sched.min": "Mindeststand", "sched.cap": "Preisgrenze", "sched.none": "keine",
+  "sched.minCapHint": "Unter dem Mindeststand lädt das Auto immer sofort. Ohne Termin lädt es mit Netzstrom nur unter der Preisgrenze.",
+  "sched.gentle": "Akku schonen", "sched.gentleHint": "Im Wochenplan höchstens 80 %. Mehr nur per Einmal-Termin, dann fertig kurz vor der Abfahrt.",
+  "sched.prio": "Sonnenüberschuss geht zuerst in den Hausakku, so regelt es der Wechselrichter. Das Cockpit plant damit, schalten kann es das nicht.",
   "sched.auto": "Lademodus automatisch schalten", "sched.on": "An", "sched.off": "Aus",
-  "sched.autoNeed": "Dafür braucht der Lademodus die Auswahl „off“, „pv“ und „now“.",
+  "sched.autoNeed": "Dafür braucht der Lademodus die Auswahl „off“, „now“ und „pv“ oder „smart“.",
   "sched.autoQ": "Automatik einschalten?",
-  "sched.autoText": () => `Das Cockpit stellt den Lademodus der Wallbox stündlich um (aus, Sonne, sofort), damit das Ziel zur gewählten Zeit erreicht wird. Änderst du den Modus von Hand, pausiert es bis zur Fertigzeit. Beim Ausschalten bekommt der Modus seinen alten Wert zurück.`,
+  "sched.autoText": () => `Das Cockpit stellt den Lademodus der Wallbox stündlich um (aus, Sonne, sofort) und setzt das Ladeziel des Termins, damit es rechtzeitig erreicht wird. Änderst du den Modus von Hand, pausiert es bis zum Termin. Beim Ausschalten bekommen Modus und Ladeziel ihren alten Wert zurück.`,
   "sched.state.auto": "Automatik an", "sched.state.paused": "Automatik pausiert", "sched.state.plan": "Nur Plan",
-  "sched.paused": "Du hast den Lademodus von Hand geändert. Die Automatik pausiert bis zur Fertigzeit.",
+  "sched.paused": "Du hast den Lademodus von Hand geändert. Die Automatik pausiert bis zum Termin.",
   "sched.unknown": "Für den Plan fehlen Ladestand oder Akkugröße.", "sched.done": "Das Ladeziel ist schon erreicht, es muss nichts geladen werden.", "sched.nofc": "Die Prognose wird noch geladen.",
   "sched.unplugged": "Das Auto ist nicht eingesteckt. Der Plan gilt, sobald es eingesteckt ist.",
   "sched.cost": "Kosten", "sched.vsNow": ({ x }) => `sofort laden: ${x}`, "sched.save": "Ersparnis", "sched.sun": "Sonnenanteil", "sched.doneAt": "Fertig um",
@@ -247,9 +298,7 @@ const de = {
   "sched.wait": "Davor wartet das Auto.", "sched.legend": "kWh pro Stunde",
 
   // ---------- data check ----------
-  "chk.title": "Datenprüfung", "chk.about": "Prüft die Zuordnung gegen die Werte von jetzt: ob Sensoren doppelt zählen, die Bilanz aufgeht und Werte glaubwürdig sind.",
-  "chk.allOk": "Alles stimmig", "chk.n": ({ n }) => (n === 1 ? "1 Hinweis" : `${n} Hinweise`), "chk.banner": ({ n }) => (n === 1 ? "Die Datenprüfung hat 1 Auffälligkeit gefunden." : `Die Datenprüfung hat ${n} Auffälligkeiten gefunden.`), "chk.open": "Ansehen",
-  "chk.fix": "Zuordnung ändern", "chk.level.error": "Fehler", "chk.level.warn": "Auffällig", "chk.level.info": "Hinweis", "chk.level.ok": "In Ordnung",
+  "chk.title": "Datenprüfung", "chk.about": "Prüft die Zuordnung gegen die Werte von jetzt: ob Sensoren doppelt zählen, die Bilanz aufgeht und Werte glaubwürdig sind.", "chk.n": ({ n }) => (n === 1 ? "1 Hinweis" : `${n} Hinweise`), "chk.banner": ({ n }) => (n === 1 ? "Die Datenprüfung hat 1 Auffälligkeit gefunden." : `Die Datenprüfung hat ${n} Auffälligkeiten gefunden.`), "chk.open": "Ansehen",
   "chk.grid_off.t": "Der Netzzähler liefert keine Werte",
   "chk.grid_off.x": ({ estimated }) => (estimated ? "Der Verbrauch wird aus dem Hauszähler geschätzt, die Herkunft des Stroms ist ungenau." : "Ohne Hauszähler lässt sich der Verbrauch nicht berechnen. Der Sensor sollte in Home Assistant wieder Werte liefern."),
   "chk.unavailable.t": ({ names }) => (names.length === 1 ? "1 Sensor ohne Wert" : `${names.length} Sensoren ohne Wert`),
@@ -289,11 +338,11 @@ const en = {
   when: ({ day, h }) => `${day} at ${h}:00`,
   dur: ({ h, m }) => (h ? `${h} h${m ? ` ${m} min` : ""}` : `${m} min`),
 
-  "tab.overview": "Overview", "tab.car": "Car & battery", "tab.balance": "Balance",
+  "tab.now": "Now", "tab.plan": "Plan", "tab.balance": "Balance",
   "nav.label": "Sections", settings: "Settings", close: "Close", cancel: "Cancel", apply: "Apply",
   "live.connecting": "connecting …", "live.gridOff": "Grid offline", "live.gridOffTitle": "The grid meter is not reporting values",
-  "live.stamp": ({ t }) => `As of ${t}`, "live.title": ({ s }) => `Live, ${s}`,
-  "mode.off": "Off", "mode.pv": "Solar only", "mode.minpv": "Min + solar", "mode.now": "Now",
+  "live.stamp": ({ t }) => `last update ${t}`, "live.title": ({ s }) => `Live, ${s}`,
+  "mode.off": "Off", "mode.pv": "Solar only", "mode.minpv": "Min + solar", "mode.smart": "Smart", "mode.now": "Now",
 
   "msg.noconn.title": "No connection to the cockpit",
   "msg.noconn.text": "Is Energy Cockpit set up under Settings › Devices &amp; services? It retries automatically.",
@@ -307,21 +356,43 @@ const en = {
   "banner.title": "Grid meter offline.", "banner.est": "Values from the home meter, sources estimated.", "banner.none": "Without a home meter, consumption can't be calculated.",
 
   "n.sun": "Solar", "n.bat": "Battery", "n.batOut": "Battery discharging", "n.batIn": "Battery charging", "n.grid": "Grid", "n.gridEst": "Grid, estimated",
-  "n.gridIn": "Grid import", "n.feedIn": "Feed-in", "n.car": "Car", "n.house": "Home", "n.houseEst": "Home, estimated",
+  "n.gridIn": "Grid import", "n.feedIn": "Feed-in", "n.car": "Car", "n.house": "Home",
   "n.rest": "Unmetered", "n.restShort": "Rest", "n.more": ({ n }) => `More (${n})`, "n.moreShort": "More", "n.wallbox": "Wallbox",
-  "n.otherHouse": "Rest of home",
   estimated: "estimated", na: "unavailable", offline: "offline", now: "now", target: "target",
 
-  "flow.title": "Energy flow", "view.label": "View", "view.tiles": "Tiles", "view.band": "Power band", "view.list": "Who powers what",
-  "motion.pause": "Pause motion", "motion.resume": "Resume motion",
+  "flow.title": "Energy flow", "view.label": "View", "view.tiles": "Tiles", "view.ribbons": "Flow ribbons", "hub.ownRest": "own power", "view.list": "Who powers what",
+  "view.motion": "Motion", "nav.open": "Open menu", "nav.close": "Close menu", "notices": "Notices",
+  "ntc.new": "new", "ntc.anom": "Unusual today", "ntc.events": "Last 24 hours", "ntc.noEvents": "Nothing has happened since Home Assistant started.",
+  "ntc.setup": ({ n }) => `Setup and checks (${n})`, "ntc.count": ({ n }) => `${n} new`,
+  "ev.bat_reserve": ({ reserve }) => `Battery reached its ${reserve} % reserve`, "ev.bat_full": "Battery is full",
+  "ev.ev_charged": ({ name, kwh, pv, eur, soc }) => `${name || "Car"}: charging finished, ${num(kwh)} kWh, ${pv} % solar, ${money(eur)}${soc != null ? `, now ${soc} %` : ""}`,
+  "ev.ev_plug": ({ name, kwh, by }) => `${name || "Car"} is not plugged in. ${num(kwh)} kWh missing by ${by ? hm(by) : "the date"}`,
+  "evl.title": "Car charging", "evl.about": "Every charging session with energy, source and cost. The source follows the house supply at the same moment; solar includes the home battery. Cost is the grid part at the price of the moment. Kilometres use your consumption.",
+  "evl.now": ({ kwh, pv }) => `Charging now: ${kwh} so far, ${pv} solar`, "evl.none": "No charging recorded yet. The list fills from the next session.",
+  "evl.noneMonth": "No charging this month yet.", "evl.charged": "Charged", "evl.count": ({ n }) => (n === 1 ? "1 session" : `${n} sessions`),
+  "evl.inclBat": "incl. home battery", "evl.cost": "Cost", "evl.per100": "Per 100 km", "evl.km": ({ km }) => `≈ ${km} km`,
+  "evl.saved": "Saved", "evl.fuel": ({ x }) => `combustion: ${x}`, "evl.months": "Last months", "evl.last": "Last sessions", "evl.to": "to",
+  "evl.sunShare": ({ p }) => `${p} solar`,
+  "evl.cmp": "Compare with a combustion car", "evl.cmpL": "Consumption", "evl.cmpE": "Fuel price", "evl.cmpSave": "Save", "evl.cmpBad": "Please enter consumption (1 to 30 l) and price (0.50 to 5 €).",
+  "evl.cmpHint": ({ c }) => `Same distance with a combustion car. The car uses ${c} kWh/100 km according to the settings.`,
+  "ev.sched_short": ({ kwh }) => `The charging plan can't reach the target${kwh ? `, ${num(kwh)} kWh short` : ""}`,
+  "ev.price_negative": ({ ct }) => `The power price is negative: ${num(ct)} ct/kWh`,
+  "look.title": "Style", "look.soft": "Soft", "look.flat": "Flat", "look.note": "Flat: ruled edges instead of shadows, squarer shapes, icons without gradients. Applies to this device.", "scheme.title": "Colour scheme", "scheme.zeitarchiv": "Zeitarchiv", "scheme.home_assistant": "Home Assistant", "scheme.modern": "Modern", "scheme.note": "Applies to this device. Automatic follows Home Assistant.", "scheme.mode": "Light or dark", "scheme.m.auto": "Automatic", "scheme.m.light": "Light", "scheme.m.dark": "Dark", "car.steps": "How it charges",
+  "kpi.ownToday": "Own power today", "kpi.ownTodayAria": ({ p }) => `Own power today ${p}, open the balance`,
+  "note.all": ({ n }) => `All ${n} tips`, "note.plan": "Under Plan",
+  "per.day": "Day", "per.month": "Month", "per.year": "Year", "per.prev": "Previous", "per.next": "Next",
+  "ahead.title": "Today and tomorrow", "ahead.about": "About the outlook", "ahead.cheap": "Cheapest time", "ahead.hours": ({ a, b }) => `${a}:00–${b}:00`,
+  "ahead.sunToday": "Solar today, forecast", "ahead.sunTomorrow": "Solar tomorrow, forecast",
   "legend.label": "Colours and controls", "legend.hint": "The dot on a tile shows where its power comes from. Tap a tile or the distribution total for details.",
   "tiles.sources": "Sources", "tiles.destinations": "Destinations", "tiles.distribution": "Power distribution",
-  "tiles.distributed": "being distributed", "tiles.inactive": ({ n }) => `Inactive (${n})`,
+  "tiles.distributed": "being distributed", "tiles.idle": "Inactive",
+  "tiles.moreIdle": ({ n, names }) => `${n} more: ${names}`, "tiles.own": ({ p }) => `${p} % own`,
+  "hub.peekIn": ({ p }) => `supplies ${p} % of it`, "hub.peekOut": ({ p }) => `gets ${p} % of it`,
   "st.peak": ({ v }) => `Peak ${v}`, "st.batOf": ({ a, b }) => `${a} of ${b} kWh`, "st.meterOff": "Meter offline",
   "st.ofHouse": ({ p }) => `${p} % of the home`, "st.unplugged": "not plugged in", "st.noMeter": "no meter of its own",
   "pill.on": "producing", "pill.idle": "idle", "pill.charging": "charging", "pill.discharging": "discharging", "pill.rest": "idle",
   "pill.export": "Exporting", "pill.import": "Importing", "pill.none": "no exchange",
-  "hub.mixUnknown": "Source unknown", "hub.mixEst": "Sources estimated", "hub.own": ({ p }) => `${p} % own power`, "hub.ownWord": "own power",
+  "hub.mixUnknown": "Source unknown", "hub.mixEst": "Sources estimated", "hub.own": ({ p }) => `${p} % own power`,
   noValues: "no values",
 
   "hl.past.export": ({ x }) => `Self-powered, ${x} fed in`,
@@ -339,6 +410,15 @@ const en = {
   "hl.self": ({ x }) => `The home powers itself with ${x}`,
   "kpi.houseFc": "Home, expected", "kpi.houseAvg": "Home, average", "kpi.own": "Own power", "kpi.ownNow": "Own power now", "kpi.gridFc": "Grid, expected",
   "kpi.gridIn": "Grid import", "kpi.feedEarns": "Feed-in income", "kpi.costNow": "Costs now", "kpi.surplus": "Surplus",
+  "hv.costNow": "What the power from the grid costs per hour right now", "hv.feedEarns": "What feeding in earns per hour right now",
+  "hv.ownNow": "How much of the home's use solar and the battery cover right now", "hv.surplus": "Solar power the home doesn't need right now",
+  "hv.ownToday": "Share of today's use from solar and the battery. Opens the balance.",
+  "hv.soc": "Charge level", "hv.price": "Price", "hv.noCharge": "No charging in this hour",
+  "today.title": "Today so far", "today.upTo": ({ h }) => `until ${h}`, "today.use": "Used", "today.fc": ({ x }) => `of ${x} expected`, "today.none": "No full hour yet today.",
+  "next.title": "Coming up", "next.none": "Nothing special in the next 24 hours.",
+  "next.reserve": "Battery reaches its reserve, then power comes from the grid", "next.full": "Battery is full",
+  "next.surplus": ({ b, x }) => `Solar surplus until ${b}, up to ${x}`, "next.sunset": "Solar stops producing", "next.sunrise": "Solar starts producing again",
+  "next.cheap": ({ b, x }) => `Cheapest power until ${b}, ${x} on average`, "next.ev": "The car is fully charged",
 
   "tl.play": "Play history", "tl.stop": "Pause history", "tl.hour": "Hour in history", "tl.about": "About this hour", "tl.back": "Back to now",
   "tl.live": "Now, live", "tl.fc": ", forecast",
@@ -374,7 +454,7 @@ const en = {
   "tip.unmetered.x": "With meters on the big consumers, the cockpit shows more precisely where the power goes.",
 
   "sh.estHouse": "estimated from the home meter", "sh.useNow": "current consumption", "sh.origin": "Sources", "sh.originUnknown": "Source unknown.",
-  "sh.today": "Today", "sh.autarkyToday": "Self-sufficiency today", "sh.gridCosts": "Grid costs",
+  "sh.today": "Today", "sh.autarkyToday": "Own power today", "sh.gridCosts": "Grid costs",
   "sh.batCharging": "charging now", "sh.batDischarging": "discharging now", "sh.batIdle": "idle",
   "sh.stored": "Stored", "sh.lasts": "Lasts", "sh.todayUpTo": "Today up to", "sh.chargesFrom": "Charging from", "sh.socToday": "Charge level today", "bat.measured": "Measured", "bat.forecast": "Forecast", "bat.curveAria": "Battery charge level, 24 hours back and ahead",
   "sh.batOutlook": "Battery outlook", "sh.feedFrom": "Feed-in from", "sh.price": "Power price", "sh.feedRate": "Feed-in rate",
@@ -386,13 +466,12 @@ const en = {
   "sh.plan": "Charging plan", "sh.history": "History in Home Assistant",
   "sh.batAria": ({ p }) => `Battery ${p}`, reserve: ({ p }) => `Reserve ${p}`,
 
-  "car.none": "No car or battery set up",
   "car.state.charging": "charging", "car.state.plugged": "plugged in", "car.state.unplugged": "not plugged in",
   "car.missing": "Charge level or battery size is missing for the charge line and plan.", "car.add": "Add",
   "car.aria": ({ soc, km, target }) => `Charge level ${soc}${km ? `, about ${km}` : ""}. Charge target ${target}.`,
   "car.reached": "reached", "car.missingKwh": "Missing", "car.duration": "Duration", "car.at": ({ kw: v }) => `at ${v} kW`,
   "car.costGrid": "Cost from the grid", "car.sunTomorrow": "Solar until tomorrow",
-  "car.covers": ({ when }) => `enough, from ${when}`, "car.notEnough": ({ when }) => `from ${when}, not enough`,
+  "car.range": "Range", "car.rangeAt": ({ km }) => `at the goal ${km}`, "car.covers": ({ when }) => `enough, from ${when}`, "car.notEnough": ({ when }) => `from ${when}, not enough`,
   "car.sunNow": ({ x }) => `${x} of spare solar right now, enough for the car.`,
   "car.plugIn": "Plug in", "car.waiting": "The wallbox is waiting.",
   "car.solarCan": ({ when }) => `Solar could manage this from ${when}.`,
@@ -410,12 +489,12 @@ const en = {
   "bat.aria": ({ soc, goal, res }) => `Battery ${soc}${goal ? `, expected to reach ${goal} today` : ""}. Reserve ${res}.`,
   "bat.today": "today", "bat.of": ({ x }) => `of ${x}`, "bat.reserveAt": "Reserve reached", "bat.sunset": "At sunset",
 
-  "day.title": "Daily balance", "day.label": "Day", "day.about": "About the daily balance", "day.sunFc": "Solar, forecast", "day.none": "No values for this day.",
-  "day.fc": ({ x }) => `Forecast ${x}`, autarky: "Self-sufficiency",
+  "day.title": "Daily balance", "day.about": "About the daily balance", "day.none": "No values for this day.",
+  "day.fc": ({ x }) => `Forecast ${x}`, autarky: "Own power",
   "day.missing": ({ n }) => `${n} without statistics`,
   "day.note": ({ upTo }) => `From hourly means of the long-term statistics${upTo ? `, today up to ${upTo}` : ""}.`,
   "day.noteMissing": ({ list }) => `<strong>No statistics:</strong> ${list}. Such sensors need a state_class so Home Assistant stores hourly values.`,
-  "bal.title": "Month and year", "bal.computing": "Calculating …", "bal.period": "Period", "bal.how": "How the balance is calculated",
+  "bal.title": "Month and year", "bal.headOf": ({ p }) => `Balance ${p}`, "bal.computing": "Calculating …", "bal.period": "Period", "bal.how": "How the balance is calculated",
   "bal.head": ({ month, x }) => `Solar has saved ${x} so far in ${month}`,
   "bal.savings": "Savings", "bal.pv": "Solar produced", "bal.selfUsed": ({ p }) => `${p} used yourself`, "bal.ev": "Car charged",
   "bal.dyn": "Dynamic tariff", "bal.dynCheaper": "would have been cheaper", "bal.dynDearer": "would have been more expensive",
@@ -425,7 +504,6 @@ const en = {
   "who.consumers": "Consumers by source", "who.none": "No metered consumer is drawing power right now.",
   "who.idle": ({ list }) => `Not drawing: ${list}`, "who.sources": "Where the sources deliver",
   "band.nothing": "No power is flowing that the cockpit can attribute right now.",
-  "band.flow": ({ a, b, v }) => `${a} to ${b} ${v}`, "band.aria": ({ list }) => `Power band: ${list}`,
 
   "set.adminOnly": "Only admins can change the settings.",
   "set.loadFail": ({ e }) => `Couldn't load the settings: ${e}`,
@@ -476,19 +554,38 @@ const en = {
   "set.sug.title": "Found in the Energy dashboard", "set.sug.apply": "Apply", "set.sug.hide": "Dismiss",
   "set.sug.done": ({ n }) => `${n} ${n === 1 ? "field" : "fields"} filled in. Please check and save.`,
   "set.err.duplicate": "This sensor is already assigned to another role.",
-  "chart.own": ({ p }) => `${p} % own power`, "chart.exp": ({ x }) => `${x} fed in`, "chart.aria": "Energy by source",
-  "today.aria": ({ own }) => `Today ${own} own power, open the balance`, "today.upTo": ({ x }) => `until ${x}`, "today.own": "own power",
+  "chart.own": ({ p }) => `${p} % own power`, "chart.aria": "Energy by source",
   "bal.vs": ({ d, m }) => `${d} pts vs. ${m}`, "bal.more": "More figures",
 
   // ---------- charging plan ----------
-  "sched.title": "Charging plan", "sched.about": "Works out from the solar forecast, power prices and wallbox power which hours are cheapest for charging so the car reaches the charge target by the chosen time. Solar power costs the feed-in tariff it would have earned. Calculated without charging losses.",
-  "sched.readyBy": "Ready by", "sched.make": "Create plan", "sched.clear": "Delete plan", "sched.saved": "Saved.",
+  "sched.title": "Charge when needed", "sched.about": "Works out from the solar forecast, power prices and wallbox power when the car charges so it reaches the goal by the next date. Dates come from the weekly plan or a one-off date. Solar power costs the feed-in tariff it would have earned. Calculated without charging losses.",
+  "sched.saved": "Saved.",
+  "sched.next": ({ when }) => `Next date ${when}`, "sched.src.once": "one-off date", "sched.src.week": "weekly plan",
+  "sched.noNext": "No date", "sched.noNextHow.sun": "The car charges with solar, from the grid only below the price limit.", "sched.noNextHow.now": "The car charges right away when plugged in.",
+  "sched.nowDoes": ({ m, why }) => `Right now: ${m}, ${why}`,
+  "sched.mode.off": "waiting", "sched.mode.pv": "solar only", "sched.mode.now": "charging now",
+  "sched.why.min": "below the minimum level", "sched.why.short": "otherwise time runs out", "sched.why.plan": "as planned", "sched.why.done": "the goal is reached",
+  "sched.why.strategy": "strategy Now", "sched.why.cheap": "power is below the price limit", "sched.why.sun": "no date",
+  "sched.quickQ": "When do you need the car?", "sched.q.morning": "Tomorrow morning", "sched.q.evening": "This evening", "sched.q.sun": "Whenever, solar only",
+  "sched.today": "today", "sched.tomorrow": "tomorrow",
+  "sched.dates": "Dates", "sched.once": "One-off date", "sched.onceAt": "Date and time", "sched.onceSet": "Set date", "sched.delete": "Delete",
+  "sched.onceHint": "Replaces the weekly plan on that day and expires afterwards.", "sched.onceBad": "Please pick a time in the future.",
+  "sched.goal": "Goal", "sched.unit": "Unit", "sched.goalDefault": "wallbox charge target",
+  "sched.week": "Weekly plan", "sched.weekAt": ({ d }) => `${d}: departure`, "sched.weekGoal": ({ d }) => `${d}: goal`,
+  "sched.limits": "Limits", "sched.byHand": "Control by hand", "sched.free": "no date", "sched.freeShort": "free", "sched.copyWork": "Use for Mon to Fri", "sched.copyQ": "Replace weekdays?", "evl.noPrice": ({ kwh }) => `${kwh} kWh without a price`, "evl.noPriceNote": "Partly charged without a power price (price sensor unavailable): the cost is too low then.", "slog.wait": "Charge mode or target not reachable right now, put back as soon as they are", "slog.title": ({ n }) => `What the automation did (${n})`, "slog.mode": ({ to, why }) => `Switched to ${to}: ${why}`, "slog.soc": ({ p }) => `car at ${p} %`, "slog.price": ({ ct }) => `power ${ct} ct/kWh`, "slog.target": ({ to, frm }) => (frm ? `Target from ${frm} to ${to} for the date` : `Target ${to} for the date`), "slog.pauseMode": ({ to, until }) => `Charge mode set to ${to} by hand, automation paused until ${until}`, "slog.pauseTarget": ({ to, until }) => `Target set to ${to} by hand, automation paused until ${until}`, "slog.resume": "Pause over, the automation takes over again", "slog.rel.off": "Control handed back", "slog.rel.unplugged": "Car unplugged, control handed back", "slog.rel.nothing": "No date left, control handed back", "slog.backMode": ({ m }) => `charge mode back to ${m}`, "slog.backTarget": ({ v }) => `target back to ${v}`, "slog.backNone": "Nothing to put back", "slog.expired": "One-off date passed and removed", "slog.on": "Automation switched on", "slog.off": "Automation switched off", "slog.fail": ({ to }) => `Switching to ${to} failed`, "sched.copyText": "Mon to Fri already have other dates. They get the same departure and goal.", "bal.failed": "The balance could not be calculated. It tries again in two minutes.", "retry": "Try again", "sched.weekPick": "Tap a day to change departure and goal.", "ahead.priceRange": ({ lo, hi }) => `Power price ${lo} to ${hi}`, "sched.strategy": "Strategy", "sched.st.cheap": "Cheapest", "sched.st.sun": "Solar first", "sched.st.now": "Now",
+  "sched.stHint.cheap": "Charges in the cheapest hours before the date; solar counts at the feed-in it would have earned.",
+  "sched.stHint.sun": "Takes all the solar before the date. Grid power only if that is not enough, as late as possible.",
+  "sched.stHint.now": "Charges right away when the car is plugged in.",
+  "sched.min": "Minimum level", "sched.cap": "Price limit", "sched.none": "none",
+  "sched.minCapHint": "Below the minimum level the car always charges right away. Without a date it charges from the grid only below the price limit.",
+  "sched.gentle": "Protect the battery", "sched.gentleHint": "At most 80 % in the weekly plan. More only with a one-off date, finished shortly before departure.",
+  "sched.prio": "Solar surplus goes to the home battery first; the inverter decides that. The cockpit plans with it but cannot switch it.",
   "sched.auto": "Switch charging mode automatically", "sched.on": "On", "sched.off": "Off",
-  "sched.autoNeed": "The charging mode needs the options “off”, “pv” and “now” for that.",
+  "sched.autoNeed": "The charging mode needs the options “off”, “now” and “pv” or “smart” for that.",
   "sched.autoQ": "Turn on the automation?",
-  "sched.autoText": () => `The cockpit switches the charging mode of the wallbox every hour (off, solar, now) so the target is reached on time. If you change the mode by hand, it pauses until the ready time. When you turn it off, the mode gets its old value back.`,
+  "sched.autoText": () => `The cockpit switches the charging mode of the wallbox every hour (off, solar, now) and sets the date's charge target so it is reached on time. If you change the mode by hand, it pauses until the date. When you turn it off, mode and charge target get their old values back.`,
   "sched.state.auto": "Automation on", "sched.state.paused": "Automation paused", "sched.state.plan": "Plan only",
-  "sched.paused": "You changed the charging mode by hand. The automation pauses until the ready time.",
+  "sched.paused": "You changed the charging mode by hand. The automation pauses until the date.",
   "sched.unknown": "Charge level or battery size is missing for the plan.", "sched.done": "The charge target is already reached, nothing to charge.", "sched.nofc": "The forecast is still loading.",
   "sched.unplugged": "The car is not plugged in. The plan applies once it is.",
   "sched.cost": "Cost", "sched.vsNow": ({ x }) => `charging right away: ${x}`, "sched.save": "Savings", "sched.sun": "Solar share", "sched.doneAt": "Done at",
@@ -499,9 +596,7 @@ const en = {
   "sched.wait": "Until then the car waits.", "sched.legend": "kWh per hour",
 
   // ---------- data check ----------
-  "chk.title": "Data check", "chk.about": "Checks your mapping against the current readings: sensors counted twice, whether the balance adds up and whether values are believable.",
-  "chk.allOk": "All consistent", "chk.n": ({ n }) => (n === 1 ? "1 finding" : `${n} findings`), "chk.banner": ({ n }) => (n === 1 ? "The data check found 1 irregularity." : `The data check found ${n} irregularities.`), "chk.open": "Show",
-  "chk.fix": "Change mapping", "chk.level.error": "Error", "chk.level.warn": "Suspicious", "chk.level.info": "Note", "chk.level.ok": "OK",
+  "chk.title": "Data check", "chk.about": "Checks your mapping against the current readings: sensors counted twice, whether the balance adds up and whether values are believable.", "chk.n": ({ n }) => (n === 1 ? "1 finding" : `${n} findings`), "chk.banner": ({ n }) => (n === 1 ? "The data check found 1 irregularity." : `The data check found ${n} irregularities.`), "chk.open": "Show",
   "chk.grid_off.t": "The grid meter reports no values",
   "chk.grid_off.x": ({ estimated }) => (estimated ? "Consumption is estimated from the home meter; the source split is approximate." : "Without a home meter, consumption can't be calculated. The sensor should report values in Home Assistant again."),
   "chk.unavailable.t": ({ names }) => (names.length === 1 ? "1 sensor without a value" : `${names.length} sensors without a value`),
@@ -530,6 +625,16 @@ const en = {
 
 export const LANGS = { de, en };
 
+/** Home Assistant's currency for amounts; an unknown code keeps the one before. */
+export function setCurrency(code) {
+  if (!code || code === currency) return;
+  try { (0).toLocaleString("en", { style: "currency", currency: code }); currency = code; } catch { /* keep */ }
+}
+
+export function getCurrency() {
+  return currency;
+}
+
 /** Follow Home Assistant's language; returns true when the text language changed. */
 export function setLang(hassLang) {
   const code = String(hassLang || "de");
@@ -552,7 +657,7 @@ export function t(key, p = {}) {
 }
 
 /** "heute 11 Uhr" / "today at 11:00" from {day: "today"|"tomorrow", hour}. */
-export const when = (w) => (w ? t("when", { day: t(`dayl.${w.day}`), h: w.hour }) : "");
+export const when = (w) => (!w ? "" : typeof w === "string" ? w : t("when", { day: t(`dayl.${w.day}`), h: w.hour }));
 
 /** Title and sentence of a recommendation from its id and numbers. */
 export function tipText(tip) {
