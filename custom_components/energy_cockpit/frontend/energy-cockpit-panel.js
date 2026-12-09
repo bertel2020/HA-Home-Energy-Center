@@ -111,14 +111,20 @@ nav.links .nl[aria-current=page]::after{content:"";position:absolute;left:0;righ
 .live.warn i{background:var(--warnc);box-shadow:0 0 0 3px color-mix(in srgb,var(--warnc) 20%,transparent)}
 main{max-width:1240px;margin:0 auto;padding:20px max(12px,2.5vw) 48px}
 [hidden]{display:none!important}
-.hero{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px 40px;margin:6px 0 20px}
-.hero h2{flex:1 1 360px;min-width:0}
+.hero{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 40px;margin:6px 0 20px}
+.hero .hl{flex:1 1 360px;min-width:0}
+/* The one figure the sentence is about, in the colour of its flow. */
+.hero h2 em{font-style:normal;font-variant-numeric:tabular-nums;white-space:nowrap;color:color-mix(in srgb,var(--c,var(--ink)) 78%,var(--ink))}
+/* Where the house's power comes from right now: a thin bar under the sentence. */
+.hmix:empty{display:none}.hmix{max-width:420px;margin-top:12px}
+.hmix .mixbar{display:flex;gap:2px;height:6px;border-radius:3px;overflow:hidden;background:var(--surface-alt)}.hmix .mixbar i{height:100%;min-width:3px}
+.hmix .mixl{display:flex;flex-wrap:wrap;gap:4px 14px;margin:7px 0 0;font-size:13px;color:var(--mute)}
+.hmix .mixl span{display:flex;align-items:center;gap:6px}.hmix .mixl i{width:8px;height:8px;border-radius:2px;background:var(--c)}.hmix .mixl b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
 h2{font-size:clamp(22px,2.8vw,30px);line-height:1.15;margin:0;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
-/* Key figures: label over value, divided by hairlines, no boxes; the hover read-out explains each. */
-.kpis{display:flex;flex-wrap:wrap;row-gap:12px;margin:0;padding:0;list-style:none}
-.kpis li{display:flex;min-width:0;padding:0 20px;border-left:1px solid var(--rule)}
-.kpis li:first-child{padding-left:0;border-left:0}.kpis li:last-child{padding-right:0}
-.kpi{display:flex;flex-direction:column;gap:3px;min-width:0}
+/* Key figures: quiet tiles, label over value; the hover read-out explains each. */
+.kpis{display:flex;flex-wrap:wrap;gap:10px;margin:0;padding:0;list-style:none}
+.kpis li{display:flex;min-width:0;background:var(--surface);border:1px solid var(--rule);border-radius:12px}
+.kpi{display:flex;flex-direction:column;gap:3px;min-width:0;padding:9px 16px 10px;border-radius:11px}
 .kpi small{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kpi b{display:flex;align-items:center;gap:2px;font:600 24px/1.1 var(--sans);letter-spacing:-.015em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .kpi.good b{color:var(--ok)}.kpi.warn b{color:var(--warnc)}
@@ -142,9 +148,10 @@ h2{font-size:clamp(22px,2.8vw,30px);line-height:1.15;margin:0;font-weight:700;le
 .next li:not(:last-child)::after{content:"";position:absolute;top:22px;bottom:-8px;left:4.5px;border-left:1px solid var(--rule)}
 .next .tipx{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding-top:12px;border-top:1px solid var(--rule);font-size:14px}
 .next .tipx svg{flex:none;margin-top:1px;color:var(--accent)}.next .tipx b{display:block;font-weight:600}.next .tipx p{margin:2px 0 0;color:var(--mute)}
-button.kpi{font:inherit;color:inherit;text-align:left;cursor:pointer;background:none;border:0;padding:4px 8px;margin:-4px -8px;border-radius:10px;transition:background-color .15s}
-button.kpi b svg{width:18px;height:18px;color:var(--faint);transform:rotate(-90deg);transition:transform .15s,color .15s}
-button.kpi:hover{background:var(--surface-alt)}button.kpi:hover b svg{color:var(--accent);transform:rotate(-90deg) translateY(2px)}
+button.kpi{font:inherit;color:inherit;text-align:left;cursor:pointer;background:none;border:0;transition:background-color .15s}
+button.kpi small{display:flex;align-items:center;gap:2px}
+button.kpi small svg{flex:none;width:16px;height:16px;color:var(--faint);transform:rotate(-90deg);transition:transform .15s,color .15s}
+button.kpi:hover{background:var(--surface-alt)}button.kpi:hover small svg{color:var(--accent);transform:rotate(-90deg) translateY(2px)}
 button.kpi:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* Hover read-out: one box and one guide for every chart, fixed so re-renders don't move them. */
 .hvt{position:fixed;z-index:20;pointer-events:none;max-width:260px;padding:8px 11px;border-radius:11px;background:var(--surface);color:var(--ink);border:1px solid var(--rule);box-shadow:var(--lift),0 12px 30px -14px rgba(0,0,0,.4);font-size:13px;line-height:1.4}
@@ -398,7 +405,7 @@ ${SETTINGS_STYLE}
   .tlo{margin-left:0}
   .hero h2{font-size:21px}
   .hero{gap:12px;margin:2px 0 16px}
-  .kpis li{padding:0 14px}.kpi b{font-size:20px}.kpi small{font-size:12px}
+  .kpi{padding:7px 12px 8px}.kpi b{font-size:20px}.kpi small{font-size:12px}
   .chart svg{height:120px}
 }
 @media(prefers-reduced-motion:reduce){.lbar div,.lbar i,details.more summary svg{transition:none}.sheet,.scrim{animation:none}}
@@ -762,7 +769,7 @@ class EnergyCockpitPanel extends HTMLElement {
         <div id="msg"></div>
         <section id="ov" hidden>
           <div id="banner"></div>
-          <div class="hero"><h2 id="head"></h2><ul class="kpis" id="kpis"></ul></div>
+          <div class="hero"><div class="hl"><h2 id="head"></h2><div class="hmix" id="hmix"></div></div><ul class="kpis" id="kpis"></ul></div>
           <div class="card flow">
             <div class="chead">
               <h3>${t("flow.title")}</h3>
@@ -1228,9 +1235,12 @@ class EnergyCockpitPanel extends HTMLElement {
     $("who").hidden = !vs || this._view !== "list";
     if (!vs) {
       $("head").textContent = `${prefix}${t("noValues")}`;
-      $("kpis").innerHTML = "";
+      $("hmix").innerHTML = $("kpis").innerHTML = "";
     } else {
-      $("head").textContent = prefix + this._headline(vs, kind);
+      const hl = this._headline(vs, kind);
+      // The figure is wrapped in markers by _headline; everything else is escaped as text.
+      $("head").innerHTML = esc(prefix + hl.text).replace(/\u0001(.*?)\u0002/g, `<em style="--c:var(--${hl.c})">$1</em>`);
+      $("hmix").innerHTML = this._heroMix(v);
       $("kpis").innerHTML = this._kpis(v, gridNa && !e, kind);
       if (!this._map) {
         this._map = new TileMap($("map"), {
@@ -1260,29 +1270,41 @@ class EnergyCockpitPanel extends HTMLElement {
     this._renderToday(); this._renderNext();
   }
 
+  // The headline sentence plus the flow colour of its one figure; the figure sits between \u0001 and \u0002.
   _headline(s, kind = "live") {
     const pct = (v) => Math.round(v * 100);
-    const f = (w) => this._fmt(w);
+    const mark = (x) => `\u0001${x}\u0002`;
+    const f = (w) => mark(this._fmt(w));
     const mix = s.mix || { sun: 0, battery: 0, grid: 0 };
+    const out = (text, c = "ink") => ({ text, c });
     if (kind === "past") {
-      if (s.grid_export > 0) return t("hl.past.export", { x: f(s.grid_export) });
-      if (s.grid_import > 0) return t("hl.past.import", { x: f(s.grid_import), sun: mix.sun > 0.005 ? pct(mix.sun) : null });
-      return t("hl.past.self", { x: f(s.house) });
+      if (s.grid_export > 0) return out(t("hl.past.export", { x: f(s.grid_export) }), "ret");
+      if (s.grid_import > 0) return out(t("hl.past.import", { x: f(s.grid_import), sun: mix.sun > 0.005 ? pct(mix.sun) : null }), "grid");
+      return out(t("hl.past.self", { x: f(s.house) }), "ok");
     }
     if (kind === "forecast") {
-      if (s.grid_export > 0) return t("hl.fc.export", { x: f(s.grid_export) });
-      if (mix.sun > 0.005) return t("hl.fc.sun", { p: pct(mix.sun) });
-      return t("hl.fc.grid", { x: f(s.grid_import) });
+      if (s.grid_export > 0) return out(t("hl.fc.export", { x: f(s.grid_export) }), "ret");
+      if (mix.sun > 0.005) return out(t("hl.fc.sun", { p: mark(pct(mix.sun)) }), "pv");
+      return out(t("hl.fc.grid", { x: f(s.grid_import) }), "grid");
     }
-    if (s.house == null) return t("hl.na");
-    if (s.estimated) return t("hl.est", { x: f(s.house) });
-    if (s.grid_export > 0) return t("hl.export", { x: f(s.grid_export) });
+    if (s.house == null) return out(t("hl.na"));
+    if (s.estimated) return out(t("hl.est", { x: f(s.house) }));
+    if (s.grid_export > 0) return out(t("hl.export", { x: f(s.grid_export) }), "ret");
     if (s.grid_import > 0) {
-      if (mix.battery > mix.sun) return t("hl.importBat", { x: f(s.grid_import), p: pct(mix.battery) });
-      if (mix.sun > 0) return t("hl.importSun", { x: f(s.grid_import), p: pct(mix.sun) });
-      return t("hl.import", { x: f(s.grid_import) });
+      if (mix.battery > mix.sun) return out(t("hl.importBat", { x: f(s.grid_import), p: pct(mix.battery) }), "grid");
+      if (mix.sun > 0) return out(t("hl.importSun", { x: f(s.grid_import), p: pct(mix.sun) }), "grid");
+      return out(t("hl.import", { x: f(s.grid_import) }), "grid");
     }
-    return t("hl.self", { x: f(s.house) });
+    return out(t("hl.self", { x: f(s.house) }), "ok");
+  }
+
+  // Where the house's power comes from in the shown hour: sun, battery, grid; shares above zero only.
+  _heroMix(d) {
+    const s = d.snapshot, m = s.mix;
+    if (!m || s.estimated || !(s.house > 0)) return "";
+    const parts = [{ n: t("n.sun"), c: "pv", w: m.sun }, { n: t("n.bat"), c: "bat", w: m.battery }, { n: t("n.grid"), c: "grid", w: m.grid }]
+      .filter((p) => p.w > 0.005).map((p) => ({ ...p, w: p.w * s.house }));
+    return this._mix(parts);
   }
 
   // Key figures as chips instead of sentences.
@@ -1306,7 +1328,7 @@ class EnergyCockpitPanel extends HTMLElement {
     }
     if (d.surplus_w > 50) chip(t("kpi.surplus"), this._fmt(d.surplus_w), "good", "hv.surplus");
     const today = this._hist?.totals?.today?.self_sufficiency;
-    if (today != null) chips.push(`<li><button type="button" class="kpi" data-act="goto" data-tab="bilanz" data-tip="${esc(t("hv.ownToday"))}" aria-label="${esc(t("kpi.ownTodayAria", { p: `${Math.round(today * 100)} %` }))}"><small>${esc(t("kpi.ownToday"))}</small><b>${Math.round(today * 100)} %${uiIcon("chev", 18)}</b></button></li>`);
+    if (today != null) chips.push(`<li><button type="button" class="kpi" data-act="goto" data-tab="bilanz" data-tip="${esc(t("hv.ownToday"))}" aria-label="${esc(t("kpi.ownTodayAria", { p: `${Math.round(today * 100)} %` }))}"><small>${esc(t("kpi.ownToday"))}${uiIcon("chev", 16)}</small><b>${Math.round(today * 100)} %</b></button></li>`);
     return chips.join("");
   }
 
