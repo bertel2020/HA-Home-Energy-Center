@@ -104,9 +104,22 @@ h2{font-size:clamp(22px,2.8vw,30px);line-height:1.15;margin:0;font-weight:700;le
 .banner svg{flex:none;color:var(--warnc);margin-top:1px}
 .flow{padding:12px 16px 14px}
 .flow .chead{flex-wrap:wrap}
-.note{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:12px;padding:10px 14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--rule));background:var(--accent-soft);font-size:14px}
-.note>svg{flex:none;color:var(--accent)}.note b{flex:1 1 240px;font-weight:600;min-width:0}
-.note .lnk{flex:none;background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+/* Today so far and what comes next, side by side under the flow; on narrow screens "next" first. */
+.nowx{margin-top:16px}
+:host([compact]) .nowx .next{order:-1}
+.chead .lnk{display:inline-flex;align-items:center;gap:2px;flex:none;background:none;border:0;padding:4px 2px 4px 6px;border-radius:8px;font:inherit;font-size:14px;font-weight:600;color:var(--accent);cursor:pointer}
+.chead .lnk svg{transform:rotate(-90deg);transition:transform .15s}.chead .lnk:hover{text-decoration:underline;text-underline-offset:3px}.chead .lnk:hover svg{transform:rotate(-90deg) translateY(2px)}
+.chead .upto{font-size:13px;color:var(--faint)}
+.today .mixbar{display:flex;gap:2px;height:12px;border-radius:6px;overflow:hidden;background:var(--surface-alt);margin:6px 0 0}.today .mixbar i{height:100%}
+.today .mixl{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:13px;color:var(--mute)}
+.today .mixl span{display:flex;align-items:center;gap:6px}.today .mixl i{width:8px;height:8px;border-radius:2px;background:var(--c)}.today .mixl b{font-weight:600;color:var(--ink)}
+.next ol{list-style:none;margin:4px 0 0;padding:0}
+.next li{position:relative;display:grid;grid-template-columns:10px 5.4em 1fr;gap:12px;align-items:start;padding:6px 0;font-size:14px}
+.next li time{color:var(--mute);font-variant-numeric:tabular-nums}
+.next li i{width:10px;height:10px;margin-top:5px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px var(--surface);position:relative;z-index:1}
+.next li:not(:last-child)::after{content:"";position:absolute;top:22px;bottom:-8px;left:4.5px;border-left:1px solid var(--rule)}
+.next .tipx{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding-top:12px;border-top:1px solid var(--rule);font-size:14px}
+.next .tipx svg{flex:none;margin-top:1px;color:var(--accent)}.next .tipx b{display:block;font-weight:600}.next .tipx p{margin:2px 0 0;color:var(--mute)}
 button.kpi{font:inherit;color:inherit;text-align:left;cursor:pointer;background:none;border:0;padding:4px 8px;margin:-4px -8px;border-radius:10px;transition:background-color .15s}
 button.kpi b svg{width:18px;height:18px;color:var(--faint);transform:rotate(-90deg);transition:transform .15s,color .15s}
 button.kpi:hover{background:var(--surface-alt)}button.kpi:hover b svg{color:var(--accent);transform:rotate(-90deg) translateY(2px)}
@@ -298,7 +311,7 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 ${SETTINGS_STYLE}
 @media(min-width:1001px){.scrim{display:none}}
 :host(:fullscreen){overflow:auto;background:var(--page)}
-:host(.kiosk) nav.links,:host(.kiosk) .burger,:host(.kiosk) .ntc,:host(.kiosk) #note{display:none!important}
+:host(.kiosk) nav.links,:host(.kiosk) .burger,:host(.kiosk) .ntc,:host(.kiosk) .nowx{display:none!important}
 @media(max-width:1000px){
   .sheet{top:auto;left:0;right:0;bottom:0;width:auto;max-height:86vh;border-radius:24px 24px 0 0;animation-name:rise}
   .sheet::before{content:"";align-self:center;width:36px;height:4px;border-radius:2px;background:var(--rule-strong);margin:8px 0 -4px}
@@ -678,7 +691,7 @@ class EnergyCockpitPanel extends HTMLElement {
               <div class="tlo"><output id="tlo" for="tlr"></output><span id="tlinfo">${info('<span id="tlnote"></span>', t("tl.about"))}</span><button class="btn" type="button" id="tlnow" hidden>${t("tl.back")}</button><span class="cheap" id="tlcheap" hidden></span></div>
             </div>
           </div>
-          <div class="note" id="note" hidden></div>
+          <div class="grid2 nowx"><section class="card today" id="today" hidden></section><section class="card next" id="next" hidden></section></div>
         </section>
         <section id="pl" hidden><div class="stack"><section class="card ahead" id="ahead" hidden></section><div class="grid2"><section class="card" id="car" hidden><div id="carbody"></div><div class="sched" id="sched" hidden></div></section><section class="card" id="bat" hidden></section></div><section class="card" id="tips" hidden></section></div></section>
         <section id="bi" hidden><div class="per" id="per"></div><div class="stack"><section class="card" id="day" hidden></section><section class="card" id="balance" hidden></section></div></section>
@@ -1089,7 +1102,7 @@ class EnergyCockpitPanel extends HTMLElement {
       if (this._view === "list") this._renderWho();
     }
     this._renderTimeline();
-    this._renderNote(!e);
+    this._renderToday(); this._renderNext();
   }
 
   _headline(s, kind = "live") {
@@ -1236,13 +1249,88 @@ class EnergyCockpitPanel extends HTMLElement {
 
   // ---------- recommendations ----------
 
-  // One recommendation under the flow; all of them are in the planning tab.
-  _renderNote(live) {
-    const box = this.shadowRoot.getElementById("note");
-    const tips = (this._data.tips || []).map(tipText);
-    box.hidden = !live || !tips.length;
+  // "Heute bisher": the full hours of today by source, with the totals so far.
+  _renderToday() {
+    const box = this.shadowRoot.getElementById("today"), h = this._hist, tot = h?.totals?.today;
+    box.hidden = !tot;
+    if (!tot) return;
+    let sun = 0, bat = 0, grid = 0, last = null;
+    for (const e of h.hours) {
+      if (e.kind !== "past" || this._dayKey(e.day) !== "today" || !e.snapshot) continue;
+      sun += e.snapshot.pv_to_house || 0; bat += e.snapshot.battery_to_house || 0; grid += e.snapshot.grid_to_house || 0;
+      last = e.hour;
+    }
+    const fc = h.forecast?.today_pv_kwh;
+    const stats = this._stat(t("n.sun"), this._kwh(tot.pv_kwh), fc != null && fc > tot.pv_kwh ? t("today.fc", { x: this._kwh(fc) }) : "")
+      + this._stat(t("today.use"), this._kwh(tot.house_kwh))
+      + this._stat(t("n.gridIn"), this._kwh(tot.grid_import_kwh), tot.cost_eur != null ? this._money(tot.cost_eur) : "")
+      + (tot.grid_export_kwh > 0.05 ? this._stat(t("n.feedIn"), this._kwh(tot.grid_export_kwh), tot.feed_in_eur ? this._money(tot.feed_in_eur) : "") : "");
+    const mix = this._mix([{ n: t("n.sun"), c: "pv", w: sun }, { n: t("n.bat"), c: "bat", w: bat }, { n: t("n.grid"), c: "grid", w: grid }].filter((x) => x.w > (sun + bat + grid) * 0.005));
+    this._put(box, `<div class="chead"><h3>${esc(t("today.title"))}</h3>${last != null ? `<span class="upto">${esc(t("today.upTo", { h: t("hour", { h: last + 1 }) }))}</span>` : ""}`
+      + `<button type="button" class="lnk" data-act="goto" data-tab="bilanz">${esc(t("tab.balance"))}${uiIcon("chev", 16)}</button></div>`
+      + (mix || `<p class="rest">${esc(t("today.none"))}</p>`) + `<div class="stats">${stats}</div>`);
+  }
+
+  // "Als Nächstes": what happens in the next 24 hours, from the timeline and the plans, then the
+  // most important recommendation.
+  _nextEvents() {
+    const h = this._hist, d = this._data;
+    if (!h) return [];
+    const H = h.hours, ni = h.now_index, end = Math.min(H.length - 1, ni + 24), live = d.snapshot;
+    const snap = (i) => (i === ni ? live : H[i].snapshot);
+    const ms = (i) => new Date(H[i].t).getTime();
+    const lab = (i) => (i === ni ? t("now") : `${this._dayKey(H[i].day) === "today" ? "" : `${t(`dayl.${this._dayKey(H[i].day)}`)} `}${t("hour", { h: H[i].hour })}`);
+    const out = [], add = (i, c, text, at = lab(i), key = ms(i)) => out.push({ key, at, c, text });
+    // Battery: reserve reached (shown at the end of that hour, as in the planning tab) or full.
+    const b = d.sources.battery, o = b?.outlook;
+    if (o?.reserve_at && live.battery_discharge > 0) {
+      const i = H.findIndex((e) => e.day === o.reserve_at.day && e.hour === o.reserve_at.hour);
+      if (i >= ni && i <= end) add(i, "bat", t("next.reserve"), i + 1 < H.length ? lab(i + 1) : lab(i), ms(i) + 3600e3);
+    }
+    if (b?.soc != null && b.soc < 98) {
+      for (let i = ni + 1; i <= end; i++) if (H[i].battery_soc >= 98) { add(i, "bat-in", t("next.full")); break; }
+    }
+    // Sun: the next surplus run, sunset and sunrise.
+    const pv = (i) => snap(i)?.pv_total ?? 0, spare = (i) => pv(i) - (snap(i)?.house ?? 0);
+    for (let i = ni; i <= end; i++) {
+      if (spare(i) <= 200) continue;
+      let z = i, top = 0;
+      while (z <= end && spare(z) > 200) { top = Math.max(top, spare(z)); z++; }
+      add(i, "pv", t("next.surplus", { b: t("hour", { h: (H[z - 1].hour + 1) % 24 }), x: this._fmt(top) }));
+      break;
+    }
+    let set = false, rise = false;
+    for (let i = ni + 1; i <= end; i++) {
+      if (!set && pv(i - 1) >= 30 && pv(i) < 30) { add(i, "mute", t("next.sunset")); set = true; }
+      else if (!rise && pv(i - 1) < 30 && pv(i) >= 30) { add(i, "pv", t("next.sunrise")); rise = true; }
+    }
+    // Cheapest hours of a dynamic tariff.
+    const ch = h.price_curve?.cheap;
+    if (ch && ch.end > ni && ch.start <= end) add(Math.max(ch.start, ni), "ok", t("next.cheap", { b: t("hour", { h: (H[ch.end - 1].hour + 1) % 24 }), x: this._ct(ch.avg) }));
+    // Car: end of the charging plan.
+    const sc = d.ev?.schedule, lastEnd = sc?.ready_by && sc.state === "ok" ? sc.plan?.last_end : null;
+    if (lastEnd) {
+      const at = new Date(lastEnd), k = at.getTime();
+      if (k > Date.now() && k <= ms(end)) add(0, "ev", t("next.ev"), (at.toDateString() === new Date().toDateString() ? "" : `${t("dayl.tomorrow")} `) + at.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit" }), k);
+    }
+    return out.sort((a, z) => a.key - z.key).slice(0, 4);
+  }
+
+  _renderNext() {
+    const box = this.shadowRoot.getElementById("next");
+    const evs = this._nextEvents();
+    // "Battery empty at 13:00" is already in the list: show the next recommendation instead.
+    const raw = this._data.tips || [], dup = evs.some((x) => x.c === "bat" && x.text === t("next.reserve"));
+    const tips = [...raw.filter((x) => !(dup && x.id === "bat_empty")), ...raw.filter((x) => dup && x.id === "bat_empty")].map(tipText);
+    box.hidden = !this._hist && !tips.length;
     if (box.hidden) return;
-    this._put(box, `${uiIcon("tip", 18)}<b>${esc(tips[0].title)}</b><button type="button" class="lnk" data-act="goto" data-tab="planen">${esc(t(tips.length > 1 ? "note.all" : "note.plan", { n: tips.length }))}</button>`);
+    const list = evs.length
+      ? `<ol>${evs.map((x) => `<li style="--c:var(--${x.c})"><i aria-hidden="true"></i><time>${esc(x.at)}</time><span>${esc(x.text)}</span></li>`).join("")}</ol>`
+      : `<p class="rest">${esc(t("next.none"))}</p>`;
+    const tip = tips.length
+      ? `<div class="tipx">${uiIcon("tip", 18)}<div><b>${esc(tips[0].title)}</b><p>${esc(tips[0].text)}</p></div></div>` : "";
+    this._put(box, `<div class="chead"><h3>${esc(t("next.title"))}</h3>${tips.length ? `<button type="button" class="lnk" data-act="goto" data-tab="planen">${esc(t(tips.length > 1 ? "note.all" : "note.plan", { n: tips.length }))}${uiIcon("chev", 16)}</button>` : ""}</div>`
+      + (this._hist ? list : "") + tip);
   }
 
   // ---------- data check ----------

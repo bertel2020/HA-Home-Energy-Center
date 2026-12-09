@@ -92,6 +92,11 @@ const de = {
   "hv.ownNow": "So viel vom Hausverbrauch decken Sonne und Akku gerade", "hv.surplus": "Sonnenstrom, den das Haus gerade nicht braucht",
   "hv.ownToday": "Anteil des heutigen Verbrauchs aus Sonne und Akku. Öffnet die Bilanz.",
   "hv.soc": "Ladestand", "hv.price": "Preis", "hv.noCharge": "In dieser Stunde wird nicht geladen",
+  "today.title": "Heute bisher", "today.upTo": ({ h }) => `bis ${h}`, "today.use": "Verbrauch", "today.fc": ({ x }) => `von ${x} erwartet`, "today.none": "Noch keine volle Stunde heute.",
+  "next.title": "Als Nächstes", "next.none": "In den nächsten 24 Stunden steht nichts Besonderes an.",
+  "next.reserve": "Akku erreicht die Reserve, danach kommt der Strom aus dem Netz", "next.full": "Akku ist voll",
+  "next.surplus": ({ b, x }) => `Sonnenüberschuss bis ${b}, bis zu ${x}`, "next.sunset": "Die Sonne liefert keinen Strom mehr", "next.sunrise": "Die Sonne liefert wieder Strom",
+  "next.cheap": ({ b, x }) => `Günstigster Strom bis ${b}, im Mittel ${x}`, "next.ev": "Das Auto ist fertig geladen",
 
   // ---------- timeline ----------
   "tl.play": "Verlauf abspielen", "tl.stop": "Verlauf anhalten", "tl.hour": "Stunde im Verlauf", "tl.about": "Über diese Stunde", "tl.back": "Zurück zu jetzt",
@@ -360,6 +365,11 @@ const en = {
   "hv.ownNow": "How much of the home's use solar and the battery cover right now", "hv.surplus": "Solar power the home doesn't need right now",
   "hv.ownToday": "Share of today's use from solar and the battery. Opens the balance.",
   "hv.soc": "Charge level", "hv.price": "Price", "hv.noCharge": "No charging in this hour",
+  "today.title": "Today so far", "today.upTo": ({ h }) => `until ${h}`, "today.use": "Used", "today.fc": ({ x }) => `of ${x} expected`, "today.none": "No full hour yet today.",
+  "next.title": "Coming up", "next.none": "Nothing special in the next 24 hours.",
+  "next.reserve": "Battery reaches its reserve, then power comes from the grid", "next.full": "Battery is full",
+  "next.surplus": ({ b, x }) => `Solar surplus until ${b}, up to ${x}`, "next.sunset": "Solar stops producing", "next.sunrise": "Solar starts producing again",
+  "next.cheap": ({ b, x }) => `Cheapest power until ${b}, ${x} on average`, "next.ev": "The car is fully charged",
 
   "tl.play": "Play history", "tl.stop": "Pause history", "tl.hour": "Hour in history", "tl.about": "About this hour", "tl.back": "Back to now",
   "tl.live": "Now, live", "tl.fc": ", forecast",
