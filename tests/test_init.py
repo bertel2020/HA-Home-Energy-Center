@@ -397,6 +397,11 @@ async def test_schedule_steps_back_when_the_mode_is_changed_by_hand(hass: HomeAs
     assert coordinator.payload()["ev"]["schedule"]["paused"] is True
     # The pause is stored, so a restart does not take control back.
     assert coordinator.sched["paused_until"] and (await coordinator._store.async_load())["paused_until"]
+    # The log says what happened, newest first.
+    log = coordinator.payload()["ev"]["schedule"]["log"]
+    assert [e["k"] for e in log] == ["pause", "mode", "on"]
+    assert log[0]["what"] == "mode" and log[0]["to"] == "now" and log[0]["until"]
+    assert log[1]["to"] == "off" and log[1]["frm"] == "pv" and log[1]["why"] == "plan" and log[1]["soc"] == 49
 
     # Asking again takes control back.
     await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "week": [{"t": ready_by}] * 7, "auto": True})
@@ -483,6 +488,11 @@ async def test_one_off_goal_goes_to_the_target_entity_and_back(hass: HomeAssista
     assert (await admin.receive_json())["success"]
     await hass.async_block_till_done()
     assert values == [100.0, 80.0] and hass.states.get("select.evcc_mode").state == "pv"
+    log = coordinator.payload()["ev"]["schedule"]["log"]
+    assert [e["k"] for e in log] == ["release", "off", "mode", "target", "on"]
+    assert log[0] == {**log[0], "why": "off", "mode": "pv", "target": 80.0}
+    assert log[3]["to"] == 100.0 and log[3]["frm"] == 80.0 and log[2]["why"] == "plan"
+    assert len(coordinator.sched["log"]) <= 20
 
 
 async def test_target_changed_by_hand_pauses_and_stays(hass: HomeAssistant, hass_ws_client) -> None:

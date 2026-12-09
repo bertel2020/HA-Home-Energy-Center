@@ -74,8 +74,9 @@ Der Plan wird angezeigt, sobald ein Termin ansteht. Das Umschalten ist ein zweit
 - Unter dem Mindeststand lädt das Auto sofort. Mit Termin steht der Modus pro Stunde auf `now` (Netz nötig), Sonne oder `off` (warten); wird die Zeit knapp, lädt es sofort mit voller Leistung. Ohne Termin lädt es mit Sonne, mit Netzstrom nur unter der Preisgrenze (oder immer bei Strategie Sofort).
 - Ist ein Ladeziel als `number` zugeordnet (zum Beispiel evcc), setzt das Cockpit das Ziel des Termins dort und gibt den alten Wert beim Ausschalten zurück.
 - Es schaltet höchstens einmal pro Stunde und nie bei ausgestecktem Auto.
-- Ändert jemand den Modus von Hand (oder evcc), pausiert die Automatik bis zum Termin.
-- Beim Ausschalten oder bei ausgestecktem Auto bekommen Modus und Ladeziel den Wert zurück, den sie vorher hatten (auch nach einem Neustart).
+- Ändert jemand Modus oder Ladeziel von Hand (oder evcc), pausiert die Automatik bis zum Termin, auch über einen Neustart hinweg.
+- Beim Ausschalten oder bei ausgestecktem Auto bekommen Modus und Ladeziel den Wert zurück, den sie vorher hatten (auch nach einem Neustart). Ein von Hand gesetztes Ladeziel bleibt.
+- Unter „Was die Automatik getan hat“ stehen die letzten 20 Entscheidungen mit Grund, Ladestand und Strompreis: umgeschaltet, Ziel gesetzt, pausiert, zurückgegeben. Dieselbe Liste steht in der Diagnose der Integration.
 - Der Plan rechnet ohne Ladeverluste. Ob Sonnenüberschuss zuerst in den Hausakku oder ins Auto geht, regelt der Wechselrichter; das Cockpit zeigt es nur an.
 
 ### Meldung „Genug Sonne fürs Auto“
