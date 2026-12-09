@@ -62,6 +62,7 @@ HV .sched input[type=time],HV .sched input[type=number],HV .sched input[type=dat
 HV .sheet{border-color:var(--rule-strong);border-radius:10px;box-shadow:var(--lift);animation-duration:.2s;background:var(--surface)}
 :host([look=flat][dark]) .sheet{border-color:var(--rule-strong);background:var(--surface)}
 HV .scrim{backdrop-filter:none}
+@media(max-width:1000px){HV .sheet{border-radius:10px 10px 0 0}}
 HV .sheet .jw{width:38px;height:38px;border-radius:6px;color:var(--c);background:none;border:1.5px solid var(--c);box-shadow:none}
 HV .sheet .jw.plain{color:var(--mute);background:none;border-color:var(--rule-strong)}
 HV .sheet .stat{border-radius:6px;background:var(--surface-alt)}
