@@ -29,6 +29,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: EnergyCockpitConfigEntry
     # Panel first: its settings page is how the mapping gets fixed, even if setup fails below.
     await async_register_panel(hass)
     coordinator = EnergyCockpitCoordinator(hass, entry)
+    await coordinator.async_load_schedule()
     await coordinator.async_config_entry_first_refresh()
     coordinator.async_start()
     entry.runtime_data = coordinator

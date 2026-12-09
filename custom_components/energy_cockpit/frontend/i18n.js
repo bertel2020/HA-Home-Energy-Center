@@ -223,6 +223,53 @@ const de = {
   "chart.own": ({ p }) => `${p} % eigener Strom`, "chart.exp": ({ x }) => `${x} eingespeist`, "chart.aria": "Energie nach Herkunft",
   "today.aria": ({ own }) => `Heute ${own} eigener Strom, zur Bilanz`, "today.upTo": ({ x }) => `bis ${x}`, "today.own": "eigener Strom",
   "bal.vs": ({ d, m }) => `${d} Pp. ggü. ${m}`, "bal.more": "Weitere Werte",
+
+  // ---------- charging plan ----------
+  "sched.title": "Ladeplan", "sched.about": "Rechnet aus Sonnenprognose, Strompreisen und Wallbox-Leistung, in welchen Stunden das Auto am günstigsten lädt, damit es zur gewählten Zeit das Ladeziel erreicht. Sonnenstrom kostet dabei die entgangene Einspeisevergütung. Gerechnet ohne Ladeverluste.",
+  "sched.readyBy": "Bereit bis", "sched.make": "Plan erstellen", "sched.clear": "Plan löschen", "sched.saved": "Gespeichert.",
+  "sched.auto": "Lademodus automatisch schalten", "sched.on": "An", "sched.off": "Aus",
+  "sched.autoNeed": "Dafür braucht der Lademodus die Auswahl „off“, „pv“ und „now“.",
+  "sched.autoQ": "Automatik einschalten?",
+  "sched.autoText": ({ car }) => `Das Cockpit stellt den Lademodus von ${car} stündlich um (aus, Sonne, sofort), damit das Ziel zur gewählten Zeit erreicht wird. Änderst du den Modus von Hand, pausiert es bis zur Fertigzeit. Beim Ausschalten bekommt der Modus seinen alten Wert zurück.`,
+  "sched.state.auto": "Automatik an", "sched.state.paused": "Automatik pausiert", "sched.state.plan": "Nur Plan",
+  "sched.paused": "Du hast den Lademodus von Hand geändert. Die Automatik pausiert bis zur Fertigzeit.",
+  "sched.unknown": "Für den Plan fehlen Ladestand oder Akkugröße.", "sched.done": "Das Ladeziel ist schon erreicht, es muss nichts geladen werden.", "sched.nofc": "Die Prognose wird noch geladen.",
+  "sched.unplugged": "Das Auto ist nicht eingesteckt. Der Plan gilt, sobald es eingesteckt ist.",
+  "sched.cost": "Kosten", "sched.vsNow": ({ x }) => `sofort laden: ${x}`, "sched.save": "Ersparnis", "sched.sun": "Sonnenanteil", "sched.doneAt": "Fertig um",
+  "sched.short": ({ kwh, by }) => `Bis ${by} reicht es nicht: ${kwh} kWh fehlen. Der Plan lädt so viel wie möglich, ab sofort.`,
+  "sched.src.pv": "Sonne", "sched.src.grid": "Netz", "sched.src.mix": "Sonne und Netz", "sched.now": "jetzt",
+  "sched.win": ({ kwh, src, price }) => `${kwh} kWh aus ${src}${price ? `, ${price}` : ""}`,
+  "sched.winTitle": ({ from, to }) => `${from} bis ${to}`, "sched.aria": "Geplante Ladeleistung pro Stunde",
+  "sched.wait": "Davor wartet das Auto.", "sched.legend": "kWh pro Stunde",
+
+  // ---------- data check ----------
+  "chk.title": "Datenprüfung", "chk.about": "Prüft die Zuordnung gegen die Werte von jetzt: ob Sensoren doppelt zählen, die Bilanz aufgeht und Werte glaubwürdig sind.",
+  "chk.allOk": "Alles stimmig", "chk.n": ({ n }) => (n === 1 ? "1 Hinweis" : `${n} Hinweise`), "chk.banner": ({ n }) => (n === 1 ? "Die Datenprüfung hat 1 Auffälligkeit gefunden." : `Die Datenprüfung hat ${n} Auffälligkeiten gefunden.`), "chk.open": "Ansehen",
+  "chk.fix": "Zuordnung ändern", "chk.level.error": "Fehler", "chk.level.warn": "Auffällig", "chk.level.info": "Hinweis", "chk.level.ok": "In Ordnung",
+  "chk.grid_off.t": "Der Netzzähler liefert keine Werte",
+  "chk.grid_off.x": ({ estimated }) => (estimated ? "Der Verbrauch wird aus dem Hauszähler geschätzt, die Herkunft des Stroms ist ungenau." : "Ohne Hauszähler lässt sich der Verbrauch nicht berechnen. Der Sensor sollte in Home Assistant wieder Werte liefern."),
+  "chk.unavailable.t": ({ names }) => (names.length === 1 ? "1 Sensor ohne Wert" : `${names.length} Sensoren ohne Wert`),
+  "chk.unavailable.x": ({ names }) => `${names.join(", ")}. Sie zählen als 0 W, bis sie wieder Werte liefern.`,
+  "chk.double.t": ({ a, b }) => `„${a}“ und „${b}“ zeigen denselben Wert`,
+  "chk.double.x": ({ w }) => `Beide melden gerade ${kw(w)}. Messen sie dieselbe Leitung (zum Beispiel eine doppelt angelegte Integration), zählt der Strom doppelt. Dann einen der beiden aus der Zuordnung nehmen.`,
+  "chk.negative_house.t": "Die Bilanz geht nicht auf",
+  "chk.negative_house.x": ({ w }) => `Netz, Sonne und Akku ergeben ${kw(-w)} unter Null. Meist ist ein Vorzeichen vertauscht: Bezug und Einspeisung des Netzzählers oder Laden und Entladen des Akkus.`,
+  "chk.consumers_exceed.t": "Die Verbraucher zählen mehr als das ganze Haus",
+  "chk.consumers_exceed.x": ({ consumers, house }) => `Die Zähler zeigen zusammen ${kw(consumers)}, das Haus nur ${kw(house)}. Vermutlich steckt ein Verbraucher in einem anderen oder ist doppelt zugeordnet.`,
+  "chk.pv_huge.t": "Die Sonnenleistung ist unglaubwürdig hoch",
+  "chk.pv_huge.x": ({ w }) => `${kw(w)} schafft keine Anlage im Haus. Wahrscheinlich stimmt die Einheit nicht (W statt kW).`,
+  "chk.ev_over_max.t": "Die Wallbox liefert mehr als eingestellt",
+  "chk.ev_over_max.x": ({ w, max_kw }) => `${kw(w)} bei einem Maximum von ${num(max_kw)} kW. Maximale Ladeleistung und Einheit prüfen.`,
+  "chk.mismatch.t": "Die Bilanz weicht vom Hauszähler ab",
+  "chk.mismatch.x": ({ house, meter, delta }) => `Berechnet ${kw(house)}, gemessen ${kw(meter)}, Unterschied ${kw(Math.abs(delta))}. Entweder fehlt eine Quelle, eine ist doppelt, oder der Hauszähler misst nur einen Teil des Hauses.`,
+  "chk.balance_ok.t": "Die Bilanz stimmt mit dem Hauszähler überein",
+  "chk.balance_ok.x": ({ house, meter, delta }) => `Berechnet ${kw(house)}, gemessen ${kw(meter)}, Abweichung ${Math.abs(delta)} W.`,
+  "chk.no_house_meter.t": "Kein Hauszähler zugeordnet",
+  "chk.no_house_meter.x": "Mit einem zweiten Zähler für das ganze Haus kann das Cockpit die Bilanz gegenprüfen und bei einem Ausfall des Netzzählers einspringen.",
+  "chk.rest_high.t": ({ share, day }) => `${share} % des Verbrauchs ${day ? "von gestern " : "gerade "}sind nicht erfasst`,
+  "chk.rest_high.x": ({ w, kwh, house, day }) => `${day ? `${num(kwh)} von ${num(house)} kWh` : `${kw(w)} von ${kw(house)}`} laufen über keinen zugeordneten Zähler: Standby, Licht und alles ohne eigenen Zähler. Ein Zähler an den großen Verbrauchern zeigt, wo es herkommt.`,
+  "chk.no_stats.t": ({ names }) => (names.length === 1 ? "Für 1 Sensor gibt es keinen Verlauf" : `Für ${names.length} Sensoren gibt es keinen Verlauf`),
+  "chk.no_stats.x": ({ names }) => `${names.join(", ")}. Ohne state_class speichert Home Assistant keine Stundenwerte, Verlauf und Bilanz lassen sie aus.`,
 };
 
 const en = {
@@ -424,6 +471,53 @@ const en = {
   "chart.own": ({ p }) => `${p} % own power`, "chart.exp": ({ x }) => `${x} fed in`, "chart.aria": "Energy by source",
   "today.aria": ({ own }) => `Today ${own} own power, open the balance`, "today.upTo": ({ x }) => `until ${x}`, "today.own": "own power",
   "bal.vs": ({ d, m }) => `${d} pts vs. ${m}`, "bal.more": "More figures",
+
+  // ---------- charging plan ----------
+  "sched.title": "Charging plan", "sched.about": "Works out from the solar forecast, power prices and wallbox power which hours are cheapest for charging so the car reaches the charge target by the chosen time. Solar power costs the feed-in tariff it would have earned. Calculated without charging losses.",
+  "sched.readyBy": "Ready by", "sched.make": "Create plan", "sched.clear": "Delete plan", "sched.saved": "Saved.",
+  "sched.auto": "Switch charging mode automatically", "sched.on": "On", "sched.off": "Off",
+  "sched.autoNeed": "The charging mode needs the options “off”, “pv” and “now” for that.",
+  "sched.autoQ": "Turn on the automation?",
+  "sched.autoText": ({ car }) => `The cockpit switches the charging mode of ${car} every hour (off, solar, now) so the target is reached on time. If you change the mode by hand, it pauses until the ready time. When you turn it off, the mode gets its old value back.`,
+  "sched.state.auto": "Automation on", "sched.state.paused": "Automation paused", "sched.state.plan": "Plan only",
+  "sched.paused": "You changed the charging mode by hand. The automation pauses until the ready time.",
+  "sched.unknown": "Charge level or battery size is missing for the plan.", "sched.done": "The charge target is already reached, nothing to charge.", "sched.nofc": "The forecast is still loading.",
+  "sched.unplugged": "The car is not plugged in. The plan applies once it is.",
+  "sched.cost": "Cost", "sched.vsNow": ({ x }) => `charging right away: ${x}`, "sched.save": "Savings", "sched.sun": "Solar share", "sched.doneAt": "Done at",
+  "sched.short": ({ kwh, by }) => `Not enough time until ${by}: ${kwh} kWh missing. The plan charges as much as possible, starting now.`,
+  "sched.src.pv": "solar", "sched.src.grid": "the grid", "sched.src.mix": "solar and the grid", "sched.now": "now",
+  "sched.win": ({ kwh, src, price }) => `${kwh} kWh from ${src}${price ? `, ${price}` : ""}`,
+  "sched.winTitle": ({ from, to }) => `${from} to ${to}`, "sched.aria": "Planned charging energy per hour",
+  "sched.wait": "Until then the car waits.", "sched.legend": "kWh per hour",
+
+  // ---------- data check ----------
+  "chk.title": "Data check", "chk.about": "Checks your mapping against the current readings: sensors counted twice, whether the balance adds up and whether values are believable.",
+  "chk.allOk": "All consistent", "chk.n": ({ n }) => (n === 1 ? "1 finding" : `${n} findings`), "chk.banner": ({ n }) => (n === 1 ? "The data check found 1 irregularity." : `The data check found ${n} irregularities.`), "chk.open": "Show",
+  "chk.fix": "Change mapping", "chk.level.error": "Error", "chk.level.warn": "Suspicious", "chk.level.info": "Note", "chk.level.ok": "OK",
+  "chk.grid_off.t": "The grid meter reports no values",
+  "chk.grid_off.x": ({ estimated }) => (estimated ? "Consumption is estimated from the home meter; the source split is approximate." : "Without a home meter, consumption can't be calculated. The sensor should report values in Home Assistant again."),
+  "chk.unavailable.t": ({ names }) => (names.length === 1 ? "1 sensor without a value" : `${names.length} sensors without a value`),
+  "chk.unavailable.x": ({ names }) => `${names.join(", ")}. They count as 0 W until they report again.`,
+  "chk.double.t": ({ a, b }) => `“${a}” and “${b}” show the same value`,
+  "chk.double.x": ({ w }) => `Both report ${kw(w)} right now. If they measure the same line (for example an integration set up twice), the power is counted twice. Remove one of them from the mapping.`,
+  "chk.negative_house.t": "The balance doesn't add up",
+  "chk.negative_house.x": ({ w }) => `Grid, solar and battery add up to ${kw(-w)} below zero. Usually a sign is swapped: import and export of the grid meter, or charging and discharging of the battery.`,
+  "chk.consumers_exceed.t": "The consumers count more than the whole home",
+  "chk.consumers_exceed.x": ({ consumers, house }) => `The meters add up to ${kw(consumers)}, the home is only ${kw(house)}. A consumer is probably inside another one or mapped twice.`,
+  "chk.pv_huge.t": "The solar power is not believable",
+  "chk.pv_huge.x": ({ w }) => `No home system reaches ${kw(w)}. The unit is probably wrong (W instead of kW).`,
+  "chk.ev_over_max.t": "The wallbox delivers more than configured",
+  "chk.ev_over_max.x": ({ w, max_kw }) => `${kw(w)} with a maximum of ${num(max_kw)} kW. Check the maximum charging power and the unit.`,
+  "chk.mismatch.t": "The balance differs from the home meter",
+  "chk.mismatch.x": ({ house, meter, delta }) => `Calculated ${kw(house)}, measured ${kw(meter)}, difference ${kw(Math.abs(delta))}. Either a source is missing, one is counted twice, or the home meter only covers part of the home.`,
+  "chk.balance_ok.t": "The balance matches the home meter",
+  "chk.balance_ok.x": ({ house, meter, delta }) => `Calculated ${kw(house)}, measured ${kw(meter)}, deviation ${Math.abs(delta)} W.`,
+  "chk.no_house_meter.t": "No home meter assigned",
+  "chk.no_house_meter.x": "With a second meter for the whole home, the cockpit can cross-check the balance and step in when the grid meter fails.",
+  "chk.rest_high.t": ({ share, day }) => `${share} % of ${day ? "yesterday's " : "the current "}consumption is not metered`,
+  "chk.rest_high.x": ({ w, kwh, house, day }) => `${day ? `${num(kwh)} of ${num(house)} kWh` : `${kw(w)} of ${kw(house)}`} run through no assigned meter: standby, lights and anything without a meter of its own. A meter on the big consumers shows where it comes from.`,
+  "chk.no_stats.t": ({ names }) => (names.length === 1 ? "1 sensor has no history" : `${names.length} sensors have no history`),
+  "chk.no_stats.x": ({ names }) => `${names.join(", ")}. Without a state_class, Home Assistant stores no hourly values, so history and balance skip them.`,
 };
 
 export const LANGS = { de, en };
@@ -459,4 +553,11 @@ export function tipText(tip) {
   if (p.day) p.day = t(`day.${p.day}`);
   p.km = p.km_now != null && p.soc != null ? t("tip.km", { soc: p.soc, km: p.km_now }) : "";
   return { title: t(`tip.${tip.id}.t`, p), text: t(`tip.${tip.id}.x`, p) };
+}
+
+/** Title and sentence of a data-check finding from its id and numbers. */
+export function checkText(f) {
+  const p = { ...(f.p || {}) };
+  if (p.day) p.day = true;
+  return { title: t(`chk.${f.id}.t`, p), text: t(`chk.${f.id}.x`, p) };
 }
