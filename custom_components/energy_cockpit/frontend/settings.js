@@ -249,6 +249,8 @@ export class SettingsView {
       ${SECTIONS.map((s) => this._section(s)).join("")}
       ${this.dirty || this.busy ? `<div class="savebar" role="region" aria-label="${esc(t("set.unsaved"))}"><span>${esc(t(this.busy ? "set.saving" : "set.unsaved"))}</span><button type="button" class="btn" data-act="reset"${this.busy ? " disabled" : ""}>${esc(t("set.discard"))}</button><button type="button" class="btn primary" data-act="save"${this.busy ? " disabled" : ""}>${uiIcon("check", 18)}${esc(t("set.save"))}</button></div>` : ""}
     </div>`;
+    // The panel's data check sits right under the heading; it is one element that survives renders.
+    if (this.ctx.top) h.querySelector(".intro").after(this.ctx.top);
     // Focus the search only when the picker itself caused this render (open, pick, keys).
     if (this.openKey && this._focusPick) {
       this._focusPick = false;
