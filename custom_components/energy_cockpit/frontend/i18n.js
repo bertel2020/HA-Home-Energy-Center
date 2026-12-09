@@ -88,6 +88,10 @@ const de = {
   "hl.self": ({ x }) => `Das Haus versorgt sich selbst mit ${x}`,
   "kpi.houseFc": "Haus, erwartet", "kpi.houseAvg": "Haus, Mittel", "kpi.own": "Eigener Strom", "kpi.ownNow": "Eigener Strom jetzt", "kpi.gridFc": "Netz, erwartet",
   "kpi.gridIn": "Netzbezug", "kpi.feedEarns": "Einspeiseerlös", "kpi.costNow": "Kostet gerade", "kpi.surplus": "Überschuss",
+  "hv.costNow": "Was der Strom aus dem Netz gerade pro Stunde kostet", "hv.feedEarns": "Was die Einspeisung gerade pro Stunde einbringt",
+  "hv.ownNow": "So viel vom Hausverbrauch decken Sonne und Akku gerade", "hv.surplus": "Sonnenstrom, den das Haus gerade nicht braucht",
+  "hv.ownToday": "Anteil des heutigen Verbrauchs aus Sonne und Akku. Öffnet die Bilanz.",
+  "hv.soc": "Ladestand", "hv.price": "Preis", "hv.noCharge": "In dieser Stunde wird nicht geladen",
 
   // ---------- timeline ----------
   "tl.play": "Verlauf abspielen", "tl.stop": "Verlauf anhalten", "tl.hour": "Stunde im Verlauf", "tl.about": "Über diese Stunde", "tl.back": "Zurück zu jetzt",
@@ -353,6 +357,10 @@ const en = {
   "hl.self": ({ x }) => `The home powers itself with ${x}`,
   "kpi.houseFc": "Home, expected", "kpi.houseAvg": "Home, average", "kpi.own": "Own power", "kpi.ownNow": "Own power now", "kpi.gridFc": "Grid, expected",
   "kpi.gridIn": "Grid import", "kpi.feedEarns": "Feed-in income", "kpi.costNow": "Costs now", "kpi.surplus": "Surplus",
+  "hv.costNow": "What the power from the grid costs per hour right now", "hv.feedEarns": "What feeding in earns per hour right now",
+  "hv.ownNow": "How much of the home's use solar and the battery cover right now", "hv.surplus": "Solar power the home doesn't need right now",
+  "hv.ownToday": "Share of today's use from solar and the battery. Opens the balance.",
+  "hv.soc": "Charge level", "hv.price": "Price", "hv.noCharge": "No charging in this hour",
 
   "tl.play": "Play history", "tl.stop": "Pause history", "tl.hour": "Hour in history", "tl.about": "About this hour", "tl.back": "Back to now",
   "tl.live": "Now, live", "tl.fc": ", forecast",

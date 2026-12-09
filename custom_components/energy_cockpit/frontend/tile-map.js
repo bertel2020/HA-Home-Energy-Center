@@ -356,7 +356,7 @@ export class TileMap {
     const pct = (x) => Math.max(0, Math.min(100, x));
     const extra = s.soc != null && s.k === "bat"
       ? `<span class="tile-extra socb"><span class="soc-track"><i style="width:${pct(s.soc)}%"></i>${s.reserve ? `<u style="left:${pct(s.reserve)}%"></u>` : ""}</span>${Math.round(s.soc)} %</span>`
-      : !target && s.series ? `<span class="tile-extra">${spark(s.series, color, false, true)}</span>` : "";
+      : !target && s.series ? `<span class="tile-extra">${spark(s.series, color, false, true, `s:${s.k}`)}</span>` : "";
     const inline = target && !primary;
     el.classList.toggle("idle", !(s.value > 0) || !!s.na);
     el.classList.toggle("est", !!s.na && s.k === "grid");
@@ -535,7 +535,7 @@ export function splitUnit(t) {
 }
 
 // Today's hours as a small area chart: measured part solid, forecast dashed, selected hour marked.
-export function spark(sr, c, small, dot = false) {
+export function spark(sr, c, small, dot = false, hv = "") {
   const v = sr.v, n = v.length;
   if (n < 2 || !v.some((x) => x != null && x !== 0)) return "";
   const lo = sr.lo ?? Math.min(0, ...v.filter((x) => x != null)), hi = sr.hi ?? Math.max(1, ...v.filter((x) => x != null));
@@ -558,7 +558,7 @@ export function spark(sr, c, small, dot = false) {
   const smallArea = past && last != null && small ? `<path d="${past}L${X(last)},${H}L${X(first)},${H}Z" style="fill:var(--${c})" fill-opacity=".2" stroke="none"/><path d="${past}" fill="none" style="stroke:var(--${c})" stroke-opacity=".7" stroke-width="1.2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>` : "";
   const mark = sr.sel != null && sr.sel >= 0 && sr.sel < n && !small
     ? `<line x1="${X(sr.sel)}" x2="${X(sr.sel)}" y1="0" y2="${H}" style="stroke:var(--${c})" stroke-opacity=".55" vector-effect="non-scaling-stroke"/>` : "";
-  const svg = `<svg class="sp" viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true">`
+  const svg = `<svg class="sp" viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true"${hv ? ` data-hv="${esc(hv)}"` : ""}>`
     + (small ? "" : defs) + (small ? smallArea : `<line x1="0" x2="100" y1="${zero}" y2="${zero}" stroke="var(--rule)" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>${area}`
       + `<path d="${past}" fill="none" style="stroke:var(--${c})" stroke-width="1.6" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`
       + (fut ? `<path d="${fut}" fill="none" style="stroke:var(--${c})" stroke-opacity=".55" stroke-width="1.4" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>` : "") + mark)
