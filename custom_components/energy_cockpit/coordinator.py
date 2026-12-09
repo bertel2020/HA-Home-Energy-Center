@@ -81,7 +81,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "last_target": None, "paused_until": None, "log": [], "release_pending": None,
         }
         self._sched_hour: Any = None  # hour of that write
-        self._sched_wrote = 0.0  # monotonic time of the last own write: a wallbox may report it late
+        self._sched_wrote: float | None = None  # monotonic time of the last own write: a wallbox may report it late
         self._history_lock = asyncio.Lock()
         self._payload: dict[str, Any] | None = None  # built once per update, shared by all panels
         self._sessions_saved = 0.0
@@ -624,7 +624,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             # Changed from outside since the scheduler's last write: the user is in charge now.
             # Right after its own write the wallbox may still report the old value.
             moved = (self.sched.get("last_set") is not None and st.state != self.sched["last_set"]) or self._target_changed()
-            if moved and time.monotonic() - self._sched_wrote < 120:
+            if moved and self._sched_wrote is not None and time.monotonic() - self._sched_wrote < 120:
                 return
             if moved:
                 until = dt_util.parse_datetime(sched["deadline"]) if sched["deadline"] else now + timedelta(hours=12)

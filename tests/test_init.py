@@ -392,7 +392,7 @@ async def test_schedule_steps_back_when_the_mode_is_changed_by_hand(hass: HomeAs
     await hass.async_block_till_done()
     # Right after its own write the wallbox may still be catching up: no pause, no switch yet.
     assert calls == ["off"] and coordinator.payload()["ev"]["schedule"]["paused"] is False
-    coordinator._sched_wrote = 0.0  # two minutes later
+    coordinator._sched_wrote = None  # two minutes later
     await coordinator.async_refresh()
     await hass.async_block_till_done()
     assert calls == ["off"] and hass.states.get("select.evcc_mode").state == "now"
@@ -520,7 +520,7 @@ async def test_target_changed_by_hand_pauses_and_stays(hass: HomeAssistant, hass
     await hass.async_block_till_done()
     assert values == [100.0]
     hass.states.async_set("number.evcc_limit", "90", attrs)  # the user wants 90 instead
-    coordinator._sched_wrote = 0.0
+    coordinator._sched_wrote = None
     await coordinator.async_refresh()
     await hass.async_block_till_done()
     assert values == [100.0] and coordinator.payload()["ev"]["schedule"]["paused"] is True
