@@ -60,7 +60,7 @@ Beim Hinzufügen der Integration gibt es nur einen Bestätigungsschritt. Danach 
 
 Ist das Energie-Dashboard schon eingerichtet, schlägt die Seite die Zuordnung daraus vor: Netzzähler, PV, Akku, Geräte und Preise. Wo das Dashboard nur Energiezähler (kWh) kennt, nimmt sie den Leistungssensor desselben Geräts. Der Vorschlag füllt nur leere Felder; prüfen und speichern musst du selbst.
 
-Felder, die selten gebraucht werden (Vorzeichen, Offline-Erkennung, Ladeleistung), liegen unter **Weitere Optionen**. Beim Speichern prüft Home Assistant Einheit und Existenz jeder Entität und lehnt einen Sensor ab, der schon in einer anderen Rolle steht, weil er sonst doppelt zählt. Danach lädt das Cockpit kurz neu. Werte von ausgeblendeten Feldern bleiben erhalten: Wer den Akku austrägt und später wieder einträgt, muss Kapazität und Reserve nicht neu eingeben.
+Felder, die selten gebraucht werden (Vorzeichen, Offline-Erkennung, Ladeleistung, maximale Abgabe und Wirkungsgrad des Akkus, zum Beispiel 800 W und etwa 81 % bei einem Balkonkraftwerk mit Speicher), liegen unter **Weitere Optionen**. Beim Speichern prüft Home Assistant Einheit und Existenz jeder Entität und lehnt einen Sensor ab, der schon in einer anderen Rolle steht, weil er sonst doppelt zählt. Danach lädt das Cockpit kurz neu. Werte von ausgeblendeten Feldern bleiben erhalten: Wer den Akku austrägt und später wieder einträgt, muss Kapazität und Reserve nicht neu eingeben.
 
 **Wandtablet:** `/energy-cockpit/fluss` zeigt die Übersicht ohne Reiter und Zahnrad. Der Knopf ⛶ am Energiefluss schaltet auf Vollbild. Die Tagesbilanz lässt sich als CSV mit Stundenwerten herunterladen.
 

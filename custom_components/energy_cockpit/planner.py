@@ -8,6 +8,7 @@ the panel says so, and the numbers stay easy to follow.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -81,13 +82,19 @@ def ev_plan(
 
 
 def simulate_battery(
-    soc: float, capacity_kwh: float, reserve: float, hours: list[tuple[float, float]]
+    soc: float, capacity_kwh: float, reserve: float, hours: list[tuple[float, float]],
+    max_discharge_w: float | None = None, efficiency: float = 1.0,
 ) -> list[tuple[float, float]]:
     """Hour by hour: surplus charges, deficit discharges down to the reserve.
 
     ``hours`` holds (pv_w, load_w). Returns (soc after the hour in %, battery power in W),
     power positive while discharging into the house, like the model's sign convention.
+    The power is what flows at the house side; a deficit above ``max_discharge_w`` (e.g. a
+    balcony battery's 800 W output limit) is left to the grid. ``efficiency`` is the round trip
+    (0 to 1), split evenly between charging and discharging.
     """
+    eta = math.sqrt(min(1.0, max(0.05, efficiency)))
+    limit = max_discharge_w if max_discharge_w and max_discharge_w > 0 else math.inf
     cap = capacity_kwh * 1000
     energy = max(0.0, min(cap, soc / 100 * cap))
     floor = max(0.0, min(cap, reserve / 100 * cap))
@@ -95,12 +102,12 @@ def simulate_battery(
     for pv, load in hours:
         surplus = pv - load
         if surplus > 0:
-            charge = min(surplus, cap - energy)
-            energy += charge
+            charge = min(surplus, (cap - energy) / eta)
+            energy += charge * eta
             flow = -charge
         else:
-            discharge = min(-surplus, max(0.0, energy - floor))
-            energy -= discharge
+            discharge = min(-surplus, limit, max(0.0, energy - floor) * eta)
+            energy -= discharge / eta
             flow = discharge
         out.append((energy / cap * 100, flow))
     return out

@@ -13,7 +13,7 @@ from homeassistant.helpers import selector as sel
 
 from .const import (
     CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT,
-    CONF_BATTERY_CAPACITY, CONF_BATTERY_RESERVE, CONF_EV_CONNECTED, CONF_EV_CONSUMPTION,
+    CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, CONF_EV_CONNECTED, CONF_EV_CONSUMPTION,
     CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_TARGET_ENTITY,
     DEFAULT_BATTERY_RESERVE, DEFAULT_EV_CONSUMPTION, DEFAULT_EV_MAX_KW, DEFAULT_EV_MIN_PV_KW,
     DEFAULT_EV_TARGET,
@@ -35,6 +35,8 @@ MINUTES = sel.NumberSelector(sel.NumberSelectorConfig(min=0, max=60, step=1, uni
 KWH = sel.NumberSelector(sel.NumberSelectorConfig(min=1, max=250, step=0.1, unit_of_measurement="kWh", mode=sel.NumberSelectorMode.BOX))
 
 BAT_KWH = sel.NumberSelector(sel.NumberSelectorConfig(min=0.1, max=250, step=0.1, unit_of_measurement="kWh", mode=sel.NumberSelectorMode.BOX))
+EFFICIENCY = sel.NumberSelector(sel.NumberSelectorConfig(min=30, max=100, step=1, unit_of_measurement="%", mode=sel.NumberSelectorMode.BOX))
+WATT = sel.NumberSelector(sel.NumberSelectorConfig(min=50, max=50000, step=10, unit_of_measurement="W", mode=sel.NumberSelectorMode.BOX))
 PERCENT = sel.NumberSelector(sel.NumberSelectorConfig(min=0, max=100, step=1, unit_of_measurement="%", mode=sel.NumberSelectorMode.BOX))
 KW = sel.NumberSelector(sel.NumberSelectorConfig(min=0.5, max=50, step=0.1, unit_of_measurement="kW", mode=sel.NumberSelectorMode.BOX))
 CONSUMPTION = sel.NumberSelector(sel.NumberSelectorConfig(min=5, max=50, step=0.5, unit_of_measurement="kWh/100 km", mode=sel.NumberSelectorMode.BOX))
@@ -69,6 +71,8 @@ def sources_schema(v: dict[str, Any]) -> vol.Schema:
         _opt(CONF_BATTERY_SOC, v): SENSOR,
         _opt(CONF_BATTERY_CAPACITY, v): BAT_KWH,
         vol.Required(CONF_BATTERY_RESERVE, default=v.get(CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE)): PERCENT,
+        _opt(CONF_BATTERY_MAX_DISCHARGE, v): WATT,
+        _opt(CONF_BATTERY_EFFICIENCY, v): EFFICIENCY,
     })
 
 
