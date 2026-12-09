@@ -221,6 +221,9 @@ ${RIBBON_STYLE}
 .carset .ctl{margin-top:12px;padding-top:0;border-top:0}
 .sched .oncev .oncei{flex:none}.oncei{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:9px;background:color-mix(in srgb,var(--ev) 14%,transparent);color:var(--ev)}
 .wks{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.wkd{width:100%}
+/* Narrow panel: four and three per row, so each day is a comfortable target and a set time fits. */
+:host([compact]) .wks{grid-template-columns:repeat(4,minmax(0,1fr))}
 .wkd{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;padding:7px 2px 6px;border:1px solid var(--rule);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
 .wkd small{font-size:12px;color:var(--mute)}.wkd b{font-family:var(--mono);font-size:13px;font-weight:600}.wkd em{font-style:normal;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .wkd.set{background:color-mix(in srgb,var(--ev) 12%,var(--surface));border-color:color-mix(in srgb,var(--ev) 35%,transparent)}
