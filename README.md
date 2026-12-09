@@ -1,5 +1,7 @@
 # Energy Cockpit
 
+<img src="docs/assets/energy-cockpit-icon.png" width="96" height="96" alt="Energy Cockpit Logo">
+
 Live-Energiefluss deines Hauses als eigene Seite in der Home-Assistant-Seitenleiste. Netz, PV, Balkonkraftwerk, Akku, Wallbox und Verbraucher erscheinen als Kacheln rund um das Haus, verbunden durch Leitungen, auf denen der Strom sichtbar fließt.
 
 > **Status:** Vorabversion (0.1.0), noch nicht in einer echten Installation erprobt. Energiefluss, Verlauf mit Prognose sowie Auto und Akku sind umgesetzt, siehe [docs/PLAN.md](docs/PLAN.md).
