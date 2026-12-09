@@ -54,6 +54,21 @@
           }
         }
       }
+    },
+    "select": {
+      "ev_strategy": {
+        "name": "Charging strategy",
+        "state": {
+          "cheap": "Cheapest",
+          "sun": "Solar first",
+          "now": "Now"
+        }
+      }
+    },
+    "number": {
+      "ev_min_soc": {
+        "name": "Minimum charge level"
+      }
     }
   },
   "exceptions": {

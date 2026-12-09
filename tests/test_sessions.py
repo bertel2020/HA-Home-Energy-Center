@@ -63,3 +63,18 @@ def test_monthly_totals_with_cost_per_100_km_and_fuel():
     assert dec["eur_100km"] == 2.4 and dec["fuel_eur"] == 31.5
     assert m[2]["kwh"] == 0 and m[2]["km"] is None and m[2]["eur_100km"] is None
     assert months(ses, TZ, 20.0, None, n=1, now=T0)[0]["fuel_eur"] is None
+
+
+def test_grid_power_without_a_price_is_counted_apart():
+    tr = SessionTracker()
+    tr.observe(T0, 11000, (0.0, 0.0, 1.0), 0.30, 40, True)
+    feed(tr, 5, 60, 11000, (0.0, 0.0, 1.0), 0.30)
+    feed(tr, 60, 120, 11000, (0.0, 0.0, 1.0), None)  # price sensor gone
+    done = tr.observe(T0 + timedelta(hours=2), 0, (1, 0, 0), None, 60, False)
+    assert done["noprice_kwh"] == 11.0 and done["cost_eur"] == round(11.0 * 0.30, 2)
+    m = months(tr.sessions, TZ, 20.0, None, now=T0)[0]
+    assert m["noprice_kwh"] == 11.0
+    # A session with prices throughout has no such key.
+    tr2 = SessionTracker()
+    feed(tr2, 0, 60, 11000, (0.0, 0.0, 1.0), 0.30)
+    assert "noprice_kwh" not in tr2.observe(T0 + timedelta(hours=1), 0, (1, 0, 0), 0.3, None, False)

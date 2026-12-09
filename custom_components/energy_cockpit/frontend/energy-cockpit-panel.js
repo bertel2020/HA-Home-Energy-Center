@@ -6,7 +6,7 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, getLang, getLocale, when: whenText, tipText, checkText }, { FLAT_STYLE }] =
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, getCurrency, getLang, getLocale, when: whenText, tipText, checkText }, { FLAT_STYLE }] =
   await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js")]);
 
 const PAUSE_KEY = "energy-cockpit-trains-paused";
@@ -447,6 +447,7 @@ class EnergyCockpitPanel extends HTMLElement {
     this._hass = hass;
     this._applyDark();
     const relang = setLang(hass.locale?.language || hass.language);
+    setCurrency(hass.config?.currency);
     if (first) this._render();
     else if (relang) this._rerender();
     if (this._menu) this._menu.hass = hass;
@@ -636,7 +637,7 @@ class EnergyCockpitPanel extends HTMLElement {
   _money(eur) {
     if (eur == null) return "–";
     if (Math.abs(eur) < 1) return `${(Math.round(eur * 100) || 0).toLocaleString(this._lang)} ct`;
-    return eur.toLocaleString(this._lang, { style: "currency", currency: "EUR" });
+    return eur.toLocaleString(this._lang, { style: "currency", currency: getCurrency() });
   }
 
   _toast(text, bad = false) {
@@ -1262,7 +1263,7 @@ class EnergyCockpitPanel extends HTMLElement {
   // Key figures as chips instead of sentences.
   _kpis(d, gridNa, kind) {
     const s = d.snapshot, chips = [];
-    const chip = (label, value, cls = "", tip = "") => chips.push(`<li><div class="kpi ${cls}"${tip ? ` data-tip="${esc(t(tip))}"` : ""}><small>${esc(label)}</small><b>${esc(value)}</b></div></li>`);
+    const chip = (label, value, cls = "", tip = "") => chips.push(`<li><div class="kpi ${cls}"${tip ? ` data-tip="${esc(t(tip))}" tabindex="0"` : ""}><small>${esc(label)}</small><b>${esc(value)}</b>${tip ? `<span class="sr">${esc(t(tip))}</span>` : ""}</div></li>`);
     const own = s.mix && !s.estimated ? Math.round((s.mix.sun + s.mix.battery) * 100) : null;
     if (kind !== "live") {
       chip(t(kind === "forecast" ? "kpi.houseFc" : "kpi.houseAvg"), this._fmt(s.house));
@@ -1296,6 +1297,17 @@ class EnergyCockpitPanel extends HTMLElement {
     const signal = this._ac.signal;
     root.addEventListener("pointermove", at, { signal });
     root.addEventListener("pointerdown", at, { signal });
+    // Keyboard: a focused element with an explanation shows it like a hover does.
+    root.addEventListener("focusin", (e) => {
+      const el = e.target.closest?.("[data-tip]");
+      if (!el || el instanceof SVGElement || !el.matches(":focus-visible")) return;
+      const r = el.getBoundingClientRect();
+      this._hvPt = [r.left + r.width / 2, r.top + r.height / 2];
+      this._hover();
+    }, { signal });
+    root.addEventListener("focusout", (e) => {
+      if (e.target.closest?.("[data-tip]") && this._hvPt) { this._hvPt = null; this._hover(); }
+    }, { signal });
     // A finger lifts before anyone reads the box: on touch it stays until the next tap or scroll.
     this.addEventListener("pointerleave", (e) => { if (e.pointerType !== "touch") { this._hvPt = null; this._hover(); } }, { signal });
     if (this._hvScroll) window.removeEventListener("scroll", this._hvScroll, { capture: true });
@@ -1553,7 +1565,7 @@ class EnergyCockpitPanel extends HTMLElement {
     if (x.id === "window" && p.peak_w) f.push(t("tip.f.sun", { x: this._fmt(p.peak_w) }));
     else if (x.id === "ev_wait" && p.need_kwh) f.push(this._kwh(p.need_kwh, p.need_kwh < 10 ? 1 : 0));
     else if (x.id === "ev_no_sun" && p.min_pv_kw) f.push(t("tip.f.minPv", { x: `${p.min_pv_kw.toLocaleString(this._lang)} kW` }));
-    else if ((x.id === "base_load" || x.id === "base_high") && p.year_eur) f.push(t("tip.f.perYear", { x: Math.round(p.year_eur).toLocaleString(this._lang, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }) }));
+    else if ((x.id === "base_load" || x.id === "base_high") && p.year_eur) f.push(t("tip.f.perYear", { x: Math.round(p.year_eur).toLocaleString(this._lang, { style: "currency", currency: getCurrency(), maximumFractionDigits: 0 }) }));
     return f.filter(Boolean);
   }
 
@@ -2075,7 +2087,7 @@ class EnergyCockpitPanel extends HTMLElement {
       + `</div><p class="rest">${esc(t(`sched.stHint.${set.strategy || "cheap"}`))}</p></section>`;
     // Limits.
     html += `<section class="cs"><h4>${esc(t("sched.limits"))}</h4><div class="row2"><div><label for="minsoc">${esc(t("sched.min"))}</label><select id="minsoc"${dis}>`
-      + [null, 10, 20, 30, 40, 50, 60].map((v) => `<option value="${v ?? ""}"${(set.min_soc ?? null) === v ? " selected" : ""}>${v == null ? esc(t("sched.none")) : `${v} %`}</option>`).join("")
+      + [...new Set([null, 10, 20, 30, 40, 50, 60, set.min_soc ?? null])].sort((x, y) => (x ?? -1) - (y ?? -1)).map((v) => `<option value="${v ?? ""}"${(set.min_soc ?? null) === v ? " selected" : ""}>${v == null ? esc(t("sched.none")) : `${v} %`}</option>`).join("")
       + `</select></div><div><label for="pcap">${esc(t("sched.cap"))}</label><span class="unitin"><input id="pcap" type="number" inputmode="decimal" step="0.5" min="-50" max="100" value="${set.price_cap == null ? "" : +(set.price_cap * 100).toFixed(1)}" placeholder="${esc(t("sched.none"))}"${dis}><span>ct/kWh</span></span></div></div>`
       + `<p class="rest">${esc(t("sched.minCapHint"))}</p>`
       + `<label class="tgl"><span><b>${esc(t("sched.gentle"))}</b><small>${esc(t("sched.gentleHint"))}</small></span><input type="checkbox" role="switch" id="gentle"${set.gentle ? " checked" : ""}${dis}></label></section>`;
@@ -2101,7 +2113,7 @@ class EnergyCockpitPanel extends HTMLElement {
     const until = (iso) => (this._haDate(iso) === today ? hm(iso) : at(iso));
     const q = lc.startsWith("de") ? ["„", "“"] : ["“", "”"], mode = (m) => `${q[0]}${modeName(m)}${q[1]}`;
     const pct = (v) => `${Math.round(v)} %`;
-    const COLOR = { mode: "ev", target: "ev", pause: "warnc", resume: "ok", on: "accent", fail: "danger" };
+    const COLOR = { mode: "ev", target: "ev", pause: "warnc", wait: "warnc", resume: "ok", on: "accent", fail: "danger" };
     const line = (e) => {
       switch (e.k) {
         case "mode": {
@@ -2431,7 +2443,8 @@ class EnergyCockpitPanel extends HTMLElement {
       const fuel = m.fuel_eur != null ? t("evl.fuel", { x: this._money(m.fuel_eur) }) : "";
       html += `<div class="stats">${this._stat(t("evl.charged"), this._kwh(m.kwh, 0), t("evl.count", { n: m.n }))}`
         + this._stat(t("n.sun"), pct(m.pv_share), t("evl.inclBat"), m.pv_share >= 0.5 ? "hl" : "")
-        + this._stat(t("evl.cost"), this._money(m.cost_eur), m.kwh ? ct(m.cost_eur / m.kwh * 100) : "")
+        + this._stat(t("evl.cost"), `${m.noprice_kwh >= 0.05 ? "≥ " : ""}${this._money(m.cost_eur)}`,
+          m.noprice_kwh >= 0.05 ? t("evl.noPrice", { kwh: m.noprice_kwh.toLocaleString(lc, { maximumFractionDigits: 1 }) }) : m.kwh ? ct(m.cost_eur / m.kwh * 100) : "")
         + (m.eur_100km != null ? this._stat(t("evl.per100"), this._money(m.eur_100km), m.km != null ? t("evl.km", { km: m.km.toLocaleString(lc) }) : "") : "")
         + (m.fuel_eur != null ? this._stat(t("evl.saved"), this._money(m.fuel_eur - m.cost_eur), fuel, m.fuel_eur > m.cost_eur ? "hl" : "") : "") + "</div>";
     } else html += `<p class="sub">${esc(t("evl.noneMonth"))}</p>`;
@@ -2450,7 +2463,8 @@ class EnergyCockpitPanel extends HTMLElement {
         + `<small>${esc([this._dur(s.minutes), s.soc_from != null && s.soc_to != null ? `${s.soc_from} → ${s.soc_to} %` : ""].filter(Boolean).join(", "))}</small></span>`
         + `<span class="evbar" title="${esc(t("evl.sunShare", { p: pct(s.pv_share) }))}"><i style="width:${Math.round(s.pv_share * 100)}%"></i></span>`
         + `<span class="evn"><b>${esc(this._kwh(s.kwh))}</b><small>${esc(t("evl.sunShare", { p: pct(s.pv_share) }))}</small></span>`
-        + `<span class="evn"><b>${esc(this._money(s.cost_eur))}</b><small>${esc(ct(s.ct_kwh))}</small></span></li>`).join("")}</ol>`;
+        + `<span class="evn"><b>${s.noprice_kwh ? "≥ " : ""}${esc(this._money(s.cost_eur))}</b><small>${esc(s.noprice_kwh ? t("evl.noPrice", { kwh: s.noprice_kwh.toLocaleString(lc, { maximumFractionDigits: 1 }) }) : ct(s.ct_kwh))}</small></span></li>`).join("")}</ol>`
+        + (ss.recent.some((s) => s.noprice_kwh) || m.noprice_kwh >= 0.05 ? `<p class="rest">${esc(t("evl.noPriceNote"))}</p>` : "");
     }
     // Comparison with a combustion car: two numbers, admins only.
     const cp = ss.compare;

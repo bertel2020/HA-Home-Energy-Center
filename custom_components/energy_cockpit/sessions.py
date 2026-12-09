@@ -52,6 +52,8 @@ class SessionTracker:
                 cur["bat_kwh"] += kwh * sh0[1]
                 cur["grid_kwh"] += kwh * sh0[2]
                 cur["cost_eur"] += kwh * sh0[2] * (p0 or 0.0)
+                if p0 is None:  # no price known: counted, but not as free power
+                    cur["noprice_kwh"] = cur.get("noprice_kwh", 0.0) + kwh * sh0[2]
                 cur["minutes"] += dt.total_seconds() / 60
         if w is not None and w > ON_W:
             if cur is None:
@@ -80,6 +82,8 @@ class SessionTracker:
             "soc_from": None if cur.get("soc_from") is None else round(cur["soc_from"]),
             "soc_to": None if cur.get("soc_to") is None else round(cur["soc_to"]),
         }
+        if cur.get("noprice_kwh", 0.0) >= 0.01:
+            done["noprice_kwh"] = _r(cur["noprice_kwh"], 2)
         self.sessions = (self.sessions + [done])[-KEEP:]
         return done
 
@@ -103,7 +107,7 @@ def months(sessions: list[dict[str, Any]], tz: Any, consumption: float | None,
     for _ in range(n):
         keys.append(f"{y:04d}-{m:02d}")
         y, m = (y, m - 1) if m > 1 else (y - 1, 12)
-    tot = {k: {"month": k, "n": 0, "kwh": 0.0, "pv_kwh": 0.0, "grid_kwh": 0.0, "cost_eur": 0.0} for k in keys}
+    tot = {k: {"month": k, "n": 0, "kwh": 0.0, "pv_kwh": 0.0, "grid_kwh": 0.0, "cost_eur": 0.0, "noprice_kwh": 0.0} for k in keys}
     for s in sessions:
         k = datetime.fromisoformat(s["start"]).astimezone(tz).strftime("%Y-%m")
         if k in tot:
@@ -113,6 +117,7 @@ def months(sessions: list[dict[str, Any]], tz: Any, consumption: float | None,
             t["pv_kwh"] += s["pv_kwh"] + s.get("bat_kwh", 0)
             t["grid_kwh"] += s["grid_kwh"]
             t["cost_eur"] += s["cost_eur"]
+            t["noprice_kwh"] += s.get("noprice_kwh", 0.0)
     out = []
     for k in keys:
         t = tot[k]
