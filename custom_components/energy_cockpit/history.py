@@ -20,7 +20,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    CONF_BATTERY_CAPACITY, CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER,
+    CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER,
     CONF_EV_SOC, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE_ENTITY,
     CONF_PV_POWER, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT, PRICE_UNITS,
 )
@@ -180,7 +180,10 @@ def build_timeline(
     battery: dict[datetime, tuple[float, float]] = {}
     if run_battery:
         known = [(t, pv, load) for t, load, pv, _ in future if load is not None]
-        sim = simulate_battery(battery_soc_now, float(capacity), reserve, [(pv, load) for _, pv, load in known])
+        sim = simulate_battery(
+            battery_soc_now, float(capacity), reserve, [(pv, load) for _, pv, load in known],
+            max_discharge_w=conf.get(CONF_BATTERY_MAX_DISCHARGE), efficiency=float(conf.get(CONF_BATTERY_EFFICIENCY, 100)) / 100,
+        )
         battery = {t: r for (t, _, _), r in zip(known, sim)}
 
     future_by_t = {f[0]: f for f in future}

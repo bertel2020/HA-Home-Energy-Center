@@ -93,7 +93,7 @@ Grenzen, die im Panel auch so beschrieben sind:
 4. ✓ Hausakku: Die Prognose lässt den Akku Stunde für Stunde laufen (Überschuss lädt, Defizit entlädt bis zur Reserve). Daraus „schafft heute etwa N %“, „reicht noch etwa N Std.“ und wann die Reserve erreicht ist. Die Prognose-Stunden der Zeitleiste enthalten jetzt den Akku.
 5. ✓ Benachrichtigung: Sensoren „Genug Sonne fürs Auto“ (an ab Mindestüberschuss, aus erst unter 70 % davon) und „PV-Überschuss“, dazu der Blueprint `blueprints/automation/energy_cockpit/pv_surplus_for_ev.yaml` für eine Meldung aufs Handy.
 
-Bewusst vereinfacht: keine Ladeverluste, keine Leistungsgrenzen des Hausakkus, das Auto lädt in der Prognose nicht.
+Bewusst vereinfacht: keine Ladeverluste, keine Leistungsgrenzen des Hausakkus, das Auto lädt in der Prognose nicht. *Nachtrag 9. Dezember 2026:* Für den Hausakku gibt es optional eine maximale Abgabe (W) und einen Wirkungsgrad (%, Hin- und Rückweg je zur Hälfte); die Prognose lässt den Rest aus dem Netz kommen und rechnet den Verlust ein.
 
 ### Phase 4: Empfehlungen und Optimierung (umgesetzt, Prüfung in echter HA offen)
 

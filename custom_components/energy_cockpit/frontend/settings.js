@@ -37,6 +37,8 @@ const SECTIONS = [
     { k: "battery_soc", kind: "soc", when: "battery_power" },
     { k: "battery_capacity", t: "num", unit: "kWh", min: 0.1, max: 250, step: 0.1, when: "battery_power", help: true },
     { k: "battery_reserve", t: "num", unit: "%", min: 0, max: 100, step: 1, def: 10, when: "battery_power", help: true },
+    { k: "battery_max_discharge", t: "num", unit: "W", min: 50, max: 50000, step: 10, when: "battery_power", adv: true, help: true },
+    { k: "battery_efficiency", t: "num", unit: "%", min: 30, max: 100, step: 1, when: "battery_power", adv: true, help: true },
     { k: "battery_invert", t: "bool", when: "battery_power", adv: true, help: true },
   ] },
   { id: "car", icon: "car", fields: [

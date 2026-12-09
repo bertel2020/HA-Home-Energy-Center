@@ -157,3 +157,23 @@ def test_next_deadline_is_the_next_clock_time():
     assert next_deadline(now, "23:30", TZ) == datetime(2026, 12, 9, 23, 30, tzinfo=TZ)
     assert next_deadline(now, "22:00", TZ) == datetime(2026, 12, 10, 22, 0, tzinfo=TZ)
     assert next_deadline(now, "soon", TZ) is None
+
+
+def test_battery_output_limit_leaves_the_rest_to_the_grid():
+    # A balcony battery gives 800 W at most: a 2 kW evening load is not covered.
+    out = simulate_battery(80, 3.2, 10, [(0, 2000), (0, 500)], max_discharge_w=800)
+    assert [round(w) for _, w in out] == [800, 500]
+    assert round(out[0][0], 1) == 55.0 and round(out[1][0], 1) == 39.4  # 80 % of 3.2 kWh, minus 800 W then 500 W
+    unlimited = simulate_battery(80, 3.2, 10, [(0, 2000)])
+    assert round(unlimited[0][1]) == 2000
+
+
+def test_battery_efficiency_costs_energy_both_ways():
+    # 81 % round trip: eta = 0.9 each way. 1000 W of surplus store 900 Wh.
+    (soc, flow), = simulate_battery(0, 1.0, 0, [(1000, 0)], efficiency=0.81)
+    assert flow == -1000 and round(soc, 1) == 90.0
+    # The full battery gives 0.9 of its content at the house.
+    (soc, flow), = simulate_battery(100, 1.0, 0, [(0, 5000)], efficiency=0.81)
+    assert round(flow) == 900 and soc == 0
+    # Lossless is the default.
+    assert simulate_battery(100, 1.0, 0, [(0, 5000)])[0][1] == 1000
