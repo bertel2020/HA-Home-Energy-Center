@@ -170,7 +170,7 @@ const de = {
   "car.aria": ({ soc, km, target }) => `Ladestand ${soc}${km ? `, etwa ${km}` : ""}. Ladeziel ${target}.`,
   "car.reached": "erreicht", "car.missingKwh": "Fehlt", "car.duration": "Dauer", "car.at": ({ kw: v }) => `mit ${v} kW`,
   "car.costGrid": "Kosten aus dem Netz", "car.sunTomorrow": "Sonne bis morgen",
-  "car.covers": ({ when }) => `reicht, ab ${when}`, "car.notEnough": ({ when }) => `ab ${when}, reicht nicht`,
+  "car.range": "Reichweite", "car.rangeAt": ({ km }) => `am Ziel ${km}`, "car.covers": ({ when }) => `reicht, ab ${when}`, "car.notEnough": ({ when }) => `ab ${when}, reicht nicht`,
   "car.sunNow": ({ x }) => `Gerade ${x} Sonnenstrom übrig, genug fürs Auto.`,
   "car.plugIn": "Einstecken", "car.waiting": "Die Wallbox wartet.",
   "car.solarCan": ({ when }) => `Die Sonne könnte das ab ${when} schaffen.`,
@@ -275,7 +275,7 @@ const de = {
   "sched.goal": "Ziel", "sched.unit": "Einheit", "sched.goalDefault": "Ladeziel der Wallbox",
   "sched.week": "Wochenplan", "sched.weekAt": ({ d }) => `${d}: Abfahrt`, "sched.weekGoal": ({ d }) => `${d}: Ziel`,
   "sched.weekHint": "Leere Uhrzeit heißt kein Termin. Leeres Ziel nimmt das Ladeziel der Wallbox. Ziel in km rechnet über Verbrauch und Akkugröße.",
-  "sched.strat": "Strategie und Grenzen", "sched.strategy": "Strategie", "sched.st.cheap": "Günstigst", "sched.st.sun": "Sonne zuerst", "sched.st.now": "Sofort",
+  "sched.limits": "Grenzen", "sched.byHand": "Von Hand steuern", "sched.free": "kein Termin", "sched.freeShort": "frei", "sched.copyWork": "Für Mo bis Fr übernehmen", "sched.weekPick": "Tag antippen, um Abfahrt und Ziel zu ändern.", "ahead.priceRange": ({ lo, hi }) => `Strompreis ${lo} bis ${hi}`, "sched.strategy": "Strategie", "sched.st.cheap": "Günstigst", "sched.st.sun": "Sonne zuerst", "sched.st.now": "Sofort",
   "sched.stHint.cheap": "Lädt in den günstigsten Stunden bis zum Termin, Sonne zählt mit der entgangenen Einspeisung.",
   "sched.stHint.sun": "Nimmt alle Sonne bis zum Termin. Netzstrom nur, wenn es sonst nicht reicht, und so spät wie möglich.",
   "sched.stHint.now": "Lädt sofort, wenn das Auto eingesteckt ist.",
@@ -475,7 +475,7 @@ const en = {
   "car.aria": ({ soc, km, target }) => `Charge level ${soc}${km ? `, about ${km}` : ""}. Charge target ${target}.`,
   "car.reached": "reached", "car.missingKwh": "Missing", "car.duration": "Duration", "car.at": ({ kw: v }) => `at ${v} kW`,
   "car.costGrid": "Cost from the grid", "car.sunTomorrow": "Solar until tomorrow",
-  "car.covers": ({ when }) => `enough, from ${when}`, "car.notEnough": ({ when }) => `from ${when}, not enough`,
+  "car.range": "Range", "car.rangeAt": ({ km }) => `at the goal ${km}`, "car.covers": ({ when }) => `enough, from ${when}`, "car.notEnough": ({ when }) => `from ${when}, not enough`,
   "car.sunNow": ({ x }) => `${x} of spare solar right now, enough for the car.`,
   "car.plugIn": "Plug in", "car.waiting": "The wallbox is waiting.",
   "car.solarCan": ({ when }) => `Solar could manage this from ${when}.`,
@@ -577,7 +577,7 @@ const en = {
   "sched.goal": "Goal", "sched.unit": "Unit", "sched.goalDefault": "wallbox charge target",
   "sched.week": "Weekly plan", "sched.weekAt": ({ d }) => `${d}: departure`, "sched.weekGoal": ({ d }) => `${d}: goal`,
   "sched.weekHint": "An empty time means no date. An empty goal uses the wallbox charge target. A goal in km is converted via consumption and battery size.",
-  "sched.strat": "Strategy and limits", "sched.strategy": "Strategy", "sched.st.cheap": "Cheapest", "sched.st.sun": "Solar first", "sched.st.now": "Now",
+  "sched.limits": "Limits", "sched.byHand": "Control by hand", "sched.free": "no date", "sched.freeShort": "free", "sched.copyWork": "Use for Mon to Fri", "sched.weekPick": "Tap a day to change departure and goal.", "ahead.priceRange": ({ lo, hi }) => `Power price ${lo} to ${hi}`, "sched.strategy": "Strategy", "sched.st.cheap": "Cheapest", "sched.st.sun": "Solar first", "sched.st.now": "Now",
   "sched.stHint.cheap": "Charges in the cheapest hours before the date; solar counts at the feed-in it would have earned.",
   "sched.stHint.sun": "Takes all the solar before the date. Grid power only if that is not enough, as late as possible.",
   "sched.stHint.now": "Charges right away when the car is plugged in.",
@@ -654,7 +654,7 @@ export function t(key, p = {}) {
 }
 
 /** "heute 11 Uhr" / "today at 11:00" from {day: "today"|"tomorrow", hour}. */
-export const when = (w) => (w ? t("when", { day: t(`dayl.${w.day}`), h: w.hour }) : "");
+export const when = (w) => (!w ? "" : typeof w === "string" ? w : t("when", { day: t(`dayl.${w.day}`), h: w.hour }));
 
 /** Title and sentence of a recommendation from its id and numbers. */
 export function tipText(tip) {
