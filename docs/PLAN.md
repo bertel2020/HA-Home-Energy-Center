@@ -126,6 +126,13 @@ Vereinfachungen: Alles aus Stundenmitteln der Langzeitstatistik. Ersparnis heiß
 - Test, dass Deaktivieren das Panel entfernt und Aktivieren es zurückbringt.
 - Offen in echter HA: Vollbild (die Testseite im Browser-Pane erlaubt es nicht), Vorschlag mit deinen echten Dashboard-Daten.
 
+### Datenprüfung und Ladeplan (9. Dezember 2026)
+
+- **Datenprüfung** (`check.py`, Feld `checks` im Payload, Karte im Reiter Bilanz, Hinweis auf der Übersicht): doppelte Zuordnung (gleicher Wert unter zwei Sensoren ab 100 W), negative Bilanz (Vorzeichen), Abweichung vom Hauszähler, Verbraucher über Hausverbrauch, Sensoren ohne Wert, unglaubwürdige Einheiten (PV über 50 kW, Wallbox über Maximum), nicht erfasster Rest, fehlende Statistik. Bewusst nicht dabei: Vorzeichen des Akkus gegen den Ladestand prüfen (braucht Verlauf des Ladestands).
+- **Ladeplan** (`planner.charge_schedule`, `slots_from_hours`, `next_deadline`): pro Stunde zwei Energieblöcke, Sonne zum Preis der Einspeisevergütung (nur ab Mindestüberschuss) und Netz zum Stundenpreis; die günstigsten Blöcke zuerst, bei gleichem Preis früher. Plan im Payload unter `ev.schedule`.
+- **Automatik** (Coordinator, Websocket `energy_cockpit/ev_schedule`, nur Admins): schaltet den Lademodus pro Stunde zwischen `off`, `pv`, `now`. Einstellungen und der Wert zum Zurücksetzen liegen in einem Store, nicht im Mapping (kein Neuladen). Sicherungen: eine Änderung pro Stunde, nie bei ausgestecktem Auto, Pause bei Änderung von Hand, Rückgabe des alten Modus beim Ausschalten.
+- Offen in echter HA: Verhalten mit evcc (Modus-Namen, Reaktionszeit), Prognosequalität über Nacht.
+
 ## 3. Weitere sinnvolle Erweiterungen (nicht eingeplant)
 
 - **Lovelace-Karte** mit dem kleinen Plan für Dashboards und Wandtablets.

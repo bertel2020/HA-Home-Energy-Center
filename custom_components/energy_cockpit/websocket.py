@@ -17,7 +17,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from .config_flow import clean, full_schema, validate
 from .const import (
     CONF_EV_MODE_ENTITY, CONF_EV_TARGET_ENTITY, DOMAIN, PRICE_UNITS, SIGNAL_UPDATE, WS_BALANCE, WS_CONFIG,
-    WS_CONFIG_SET, WS_EV_CONTROL, WS_HISTORY, WS_SUBSCRIBE, WS_SUGGEST,
+    WS_CONFIG_SET, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_HISTORY, WS_SUBSCRIBE, WS_SUGGEST,
 )
 from .model import UNIT_FACTORS
 from .suggest import suggest
@@ -29,6 +29,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_subscribe)
     websocket_api.async_register_command(hass, ws_history)
     websocket_api.async_register_command(hass, ws_ev_control)
+    websocket_api.async_register_command(hass, ws_ev_schedule)
     websocket_api.async_register_command(hass, ws_balance)
     websocket_api.async_register_command(hass, ws_config)
     websocket_api.async_register_command(hass, ws_config_set)
@@ -137,6 +138,37 @@ async def ws_ev_control(
     except HomeAssistantError as err:
         connection.send_error(msg["id"], "failed", str(err))
         return
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): WS_EV_SCHEDULE,
+        vol.Required("ready_by"): vol.Any(None, vol.All(str, vol.Match(r"^([01]\d|2[0-3]):[0-5]\d$"))),
+        vol.Optional("auto", default=False): bool,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_ev_schedule(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Set the time the car should be ready and whether the plan switches the charge mode itself.
+
+    Admins only. The automation needs a mode entity that offers off, pv and now; it then only
+    ever writes one of those three options to that one entity.
+    """
+    coordinator = _coordinator(hass)
+    if coordinator is None:
+        connection.send_error(msg["id"], "not_loaded", "Energy Cockpit is not loaded")
+        return
+    if msg["auto"] and not msg["ready_by"]:
+        connection.send_error(msg["id"], "invalid_format", "Automation needs a time")
+        return
+    if msg["auto"] and not coordinator.can_automate():
+        connection.send_error(msg["id"], "not_controllable", "The charge mode entity must offer off, pv and now")
+        return
+    await coordinator.async_set_schedule(ready_by=msg["ready_by"], auto=msg["auto"])
     connection.send_result(msg["id"])
 
 

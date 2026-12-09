@@ -71,3 +71,89 @@ def test_forecast_runs_the_battery():
     outlook = out["battery_outlook"]
     assert outlook["sunset_hour"] == 13 and outlook["soc_peak_today"] == 100.0
     assert outlook["reserve_at"]["day"] == "2026-12-08"
+
+
+# ---------------------------------------------------------------- charging schedule
+
+from custom_components.energy_cockpit.planner import Slot, charge_schedule, next_deadline, slots_from_hours  # noqa: E402
+
+T0 = datetime(2026, 12, 9, 20, 0, tzinfo=ZoneInfo("UTC"))
+
+
+def _slots(prices, surplus=None, first_frac=1.0):
+    return [Slot(T0 + timedelta(hours=i), "2026-12-09", (20 + i) % 24, first_frac if i == 0 else 1.0,
+                 (surplus or {}).get(i, 0.0), p) for i, p in enumerate(prices)]
+
+
+def _sched(slots, need, **kw):
+    args = dict(max_kw=11.0, min_pv_kw=1.4, feed_in=0.08)
+    args.update(kw)
+    return charge_schedule(slots=slots, need_kwh=need, **args)
+
+
+def test_fixed_price_without_sun_charges_right_away():
+    r = _sched(_slots([0.284] * 8), 22.0)
+    assert [s["kwh"] for s in r["slots"][:3]] == [11.0, 11.0, 0.0]
+    assert r["feasible"] and r["cost_eur"] == r["cost_asap_eur"] == 6.25 and r["saving_eur"] == 0
+    assert r["first"] == T0.isoformat() and r["last_end"] == (T0 + timedelta(hours=2)).isoformat()
+
+
+def test_cheap_night_hours_beat_the_evening():
+    prices = [0.40, 0.40, 0.12, 0.10, 0.11, 0.40]
+    r = _sched(_slots(prices), 20.0)
+    on = [i for i, s in enumerate(r["slots"]) if s["kwh"] > 0]
+    assert on == [3, 4]  # the two cheapest hours hold 22 kWh, the 20 needed
+    assert r["slots"][3]["kwh"] == 11.0 and r["slots"][4]["kwh"] == 9.0
+    assert r["cost_eur"] < r["cost_asap_eur"] and r["saving_eur"] > 0
+    assert all(s["mode"] == "now" for s in r["slots"] if s["kwh"] > 0)
+    assert r["slots"][0]["mode"] == "off"
+
+
+def test_solar_surplus_costs_only_the_feed_in():
+    r = _sched(_slots([0.284] * 6, {3: 5000, 4: 800}), 8.0)
+    # Hour 3 offers 5 kWh of sun at 8 ct, hour 4's 0.8 kW is below the wallbox minimum.
+    # The grid part at equal prices goes to the earliest hour; the sun's hour only needs the sun.
+    assert r["slots"][3]["pv_kwh"] == 5.0 and r["slots"][3]["mode"] == "pv"
+    assert r["slots"][0]["grid_kwh"] == 3.0 and r["slots"][0]["mode"] == "now"
+    assert r["slots"][4]["pv_kwh"] == 0.0
+    assert r["pv_kwh"] == 5.0 and r["grid_kwh"] == 3.0
+    assert r["cost_eur"] == round(5 * 0.08 + 3 * 0.284, 2)
+    pure = _sched(_slots([0.284] * 6, {3: 12000}), 5.0)
+    assert pure["slots"][3]["mode"] == "pv" and pure["pv_share"] == 1.0
+
+
+def test_partial_first_hour_and_infeasible_deadline():
+    r = _sched(_slots([0.30, 0.30], first_frac=0.5), 40.0)
+    assert [s["kwh"] for s in r["slots"]] == [5.5, 11.0]
+    assert r["feasible"] is False and r["short_kwh"] == 23.5
+    # Everything that fits is used, so the car gets as far as possible.
+    assert r["need_kwh"] == 40.0 and r["grid_kwh"] == 16.5
+
+
+def test_nothing_needed_or_no_slots():
+    r = _sched(_slots([0.3, 0.3]), 0.0)
+    assert r["feasible"] and r["first"] is None and r["cost_eur"] == 0
+    r = _sched([], 10.0)
+    assert r["feasible"] is False and r["slots"] == []
+
+
+def test_slots_come_from_the_timeline_up_to_the_deadline():
+    def entry(i, kind="forecast", **kw):
+        t = T0 + timedelta(hours=i)
+        return {"t": t.isoformat(), "day": "2026-12-09", "hour": t.hour, "kind": kind, **kw}
+    hours = [entry(-1, "past"), entry(0, "now"), entry(1, surplus=2000, price=0.2), entry(2, surplus=None, price=None),
+             entry(3, surplus=0), entry(4, surplus=0)]
+    now = T0 + timedelta(minutes=15)
+    slots = slots_from_hours(hours, now, 700.0, 0.3, T0 + timedelta(hours=4))
+    assert [s.hour for s in slots] == [20, 21, 22, 23]  # the hour ending at 4:00 is the last one
+    assert slots[0].frac == 0.75 and slots[0].surplus_w == 700.0
+    assert (slots[1].surplus_w, slots[1].price) == (2000, 0.2)
+    assert (slots[2].surplus_w, slots[2].price) == (0.0, 0.3)  # no forecast: no sun, current price
+
+
+def test_next_deadline_is_the_next_clock_time():
+    now = datetime(2026, 12, 9, 22, 0, tzinfo=TZ)
+    assert next_deadline(now, "07:00", TZ) == datetime(2026, 12, 10, 7, 0, tzinfo=TZ)
+    assert next_deadline(now, "23:30", TZ) == datetime(2026, 12, 9, 23, 30, tzinfo=TZ)
+    assert next_deadline(now, "22:00", TZ) == datetime(2026, 12, 10, 22, 0, tzinfo=TZ)
+    assert next_deadline(now, "soon", TZ) is None

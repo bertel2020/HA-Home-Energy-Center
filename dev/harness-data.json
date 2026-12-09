@@ -148,6 +148,16 @@
     "pv_first": null,
     "pv_kwh": 0.0,
     "pv_covers": false
+   },
+   "schedule": {
+    "ready_by": null,
+    "auto": false,
+    "can_auto": true,
+    "paused": false,
+    "held": false,
+    "state": "off",
+    "plan": null,
+    "deadline": null
    }
   },
   "surplus_w": 0.0,
@@ -218,6 +228,26 @@
     "p": {
      "w": 1279,
      "year_eur": 3181.95
+    }
+   }
+  ],
+  "checks": [
+   {
+    "id": "balance_ok",
+    "level": "ok",
+    "p": {
+     "delta": 11,
+     "house": 2664,
+     "meter": 2653
+    }
+   },
+   {
+    "id": "rest_high",
+    "level": "info",
+    "p": {
+     "w": 1100,
+     "house": 2664,
+     "share": 41
     }
    }
   ]
@@ -371,6 +401,250 @@
     "pv_first": "heute 14 Uhr",
     "pv_kwh": 11.2,
     "pv_covers": false
+   },
+   "schedule": {
+    "ready_by": "07:00",
+    "auto": false,
+    "can_auto": true,
+    "paused": false,
+    "held": false,
+    "state": "ok",
+    "plan": {
+     "slots": [
+      {
+       "t": "2026-12-08T10:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 11,
+       "kwh": 3.2,
+       "pv_kwh": 3.2,
+       "grid_kwh": 0.0,
+       "price": 0.3031,
+       "surplus": 4470,
+       "mode": "pv"
+      },
+      {
+       "t": "2026-12-08T11:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 12,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2992,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T12:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 13,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2994,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T13:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 14,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.311,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T14:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 15,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3279,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T15:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 16,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3391,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T16:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 17,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.346,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T17:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 18,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3538,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T18:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 19,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.335,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T19:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 20,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3048,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T20:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 21,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2551,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T21:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 22,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2244,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T22:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 23,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2076,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T23:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 0,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2067,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T00:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 1,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.191,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T01:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 2,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.1757,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T02:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 3,
+       "kwh": 1.9,
+       "pv_kwh": 0.0,
+       "grid_kwh": 1.9,
+       "price": 0.1634,
+       "surplus": 0,
+       "mode": "now"
+      },
+      {
+       "t": "2026-12-09T03:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 4,
+       "kwh": 11.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 11.0,
+       "price": 0.1611,
+       "surplus": 0,
+       "mode": "now"
+      },
+      {
+       "t": "2026-12-09T04:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 5,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.1647,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T05:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 6,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.1864,
+       "surplus": 0,
+       "mode": "off"
+      }
+     ],
+     "need_kwh": 16.1,
+     "feasible": true,
+     "short_kwh": 0.0,
+     "cost_eur": 2.34,
+     "cost_asap_eur": 4.13,
+     "saving_eur": 1.79,
+     "pv_kwh": 3.2,
+     "grid_kwh": 12.9,
+     "pv_share": 0.199,
+     "first": "2026-12-08T10:00:00+00:00",
+     "last_end": "2026-12-09T04:00:00+00:00"
+    },
+    "deadline": "2026-12-09T07:00:00+01:00"
    }
   },
   "surplus_w": 4470,
@@ -420,6 +694,39 @@
     "p": {
      "w": 1279,
      "year_eur": 3181.95
+    }
+   }
+  ],
+  "checks": [
+   {
+    "id": "double",
+    "level": "warn",
+    "p": {
+     "a": "Kostal Piko",
+     "b": "Technik Kostal Piko",
+     "w": 4600,
+     "roles": [
+      "pv",
+      "pv"
+     ]
+    }
+   },
+   {
+    "id": "mismatch",
+    "level": "warn",
+    "p": {
+     "delta": -1200,
+     "house": 2300,
+     "meter": 3500
+    }
+   },
+   {
+    "id": "no_stats",
+    "level": "info",
+    "p": {
+     "names": [
+      "Heizstab"
+     ]
     }
    }
   ]
@@ -624,7 +931,8 @@
      "year_eur": 3181.95
     }
    }
-  ]
+  ],
+  "checks": []
  },
  "Auto lädt": {
   "loaded": true,
@@ -775,6 +1083,250 @@
     "pv_first": null,
     "pv_kwh": 0.0,
     "pv_covers": false
+   },
+   "schedule": {
+    "ready_by": "07:00",
+    "auto": true,
+    "can_auto": true,
+    "paused": false,
+    "held": true,
+    "state": "ok",
+    "plan": {
+     "slots": [
+      {
+       "t": "2026-12-08T10:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 11,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3031,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T11:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 12,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2992,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T12:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 13,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2994,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T13:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 14,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.311,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T14:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 15,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3279,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T15:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 16,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3391,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T16:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 17,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.346,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T17:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 18,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3538,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T18:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 19,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.335,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T19:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 20,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3048,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T20:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 21,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2551,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T21:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 22,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2244,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T22:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 23,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2076,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T23:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 0,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2067,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T00:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 1,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.191,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T01:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 2,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.1757,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T02:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 3,
+       "kwh": 11.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 11.0,
+       "price": 0.1634,
+       "surplus": 0,
+       "mode": "now"
+      },
+      {
+       "t": "2026-12-09T03:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 4,
+       "kwh": 11.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 11.0,
+       "price": 0.1611,
+       "surplus": 0,
+       "mode": "now"
+      },
+      {
+       "t": "2026-12-09T04:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 5,
+       "kwh": 4.6,
+       "pv_kwh": 0.0,
+       "grid_kwh": 4.6,
+       "price": 0.1647,
+       "surplus": 0,
+       "mode": "now"
+      },
+      {
+       "t": "2026-12-09T05:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 6,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.1864,
+       "surplus": 0,
+       "mode": "off"
+      }
+     ],
+     "need_kwh": 26.6,
+     "feasible": true,
+     "short_kwh": 0.0,
+     "cost_eur": 4.33,
+     "cost_asap_eur": 7.99,
+     "saving_eur": 3.66,
+     "pv_kwh": 0.0,
+     "grid_kwh": 26.6,
+     "pv_share": 0.0,
+     "first": "2026-12-09T02:00:00+00:00",
+     "last_end": "2026-12-09T05:00:00+00:00"
+    },
+    "deadline": "2026-12-09T07:00:00+01:00"
    }
   },
   "surplus_w": 0.0,
@@ -837,7 +1389,8 @@
      "year_eur": 3181.95
     }
    }
-  ]
+  ],
+  "checks": []
  },
  "Netzzähler offline": {
   "loaded": true,
@@ -990,6 +1543,250 @@
     "pv_first": null,
     "pv_kwh": 0.0,
     "pv_covers": false
+   },
+   "schedule": {
+    "ready_by": "07:00",
+    "auto": false,
+    "can_auto": true,
+    "paused": false,
+    "held": false,
+    "state": "ok",
+    "plan": {
+     "slots": [
+      {
+       "t": "2026-12-08T10:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 11,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3031,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T11:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 12,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2992,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T12:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 13,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2994,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T13:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 14,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.311,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T14:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 15,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3279,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T15:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 16,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3391,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T16:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 17,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.346,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T17:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 18,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3538,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T18:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 19,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.335,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T19:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 20,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3048,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T20:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 21,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2551,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T21:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 22,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2244,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T22:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 23,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2076,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T23:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 0,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2067,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T00:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 1,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.191,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T01:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 2,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.1757,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T02:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 3,
+       "kwh": 11.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 11.0,
+       "price": 0.1634,
+       "surplus": 0,
+       "mode": "now"
+      },
+      {
+       "t": "2026-12-09T03:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 4,
+       "kwh": 11.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 11.0,
+       "price": 0.1611,
+       "surplus": 0,
+       "mode": "now"
+      },
+      {
+       "t": "2026-12-09T04:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 5,
+       "kwh": 7.4,
+       "pv_kwh": 0.0,
+       "grid_kwh": 7.4,
+       "price": 0.1647,
+       "surplus": 0,
+       "mode": "now"
+      },
+      {
+       "t": "2026-12-09T05:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 6,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.1864,
+       "surplus": 0,
+       "mode": "off"
+      }
+     ],
+     "need_kwh": 29.4,
+     "feasible": true,
+     "short_kwh": 0.0,
+     "cost_eur": 4.79,
+     "cost_asap_eur": 8.83,
+     "saving_eur": 4.04,
+     "pv_kwh": 0.0,
+     "grid_kwh": 29.4,
+     "pv_share": 0.0,
+     "first": "2026-12-09T02:00:00+00:00",
+     "last_end": "2026-12-09T05:00:00+00:00"
+    },
+    "deadline": "2026-12-09T07:00:00+01:00"
    }
   },
   "surplus_w": 0.0,
@@ -1062,6 +1859,16 @@
     "p": {
      "w": 1279,
      "year_eur": 3181.95
+    }
+   }
+  ],
+  "checks": [
+   {
+    "id": "grid_off",
+    "level": "error",
+    "p": {
+     "estimated": true,
+     "stale": true
     }
    }
   ]
@@ -1215,6 +2022,250 @@
     "pv_first": null,
     "pv_kwh": 0.0,
     "pv_covers": false
+   },
+   "schedule": {
+    "ready_by": "07:00",
+    "auto": false,
+    "can_auto": true,
+    "paused": false,
+    "held": false,
+    "state": "ok",
+    "plan": {
+     "slots": [
+      {
+       "t": "2026-12-08T10:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 11,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3031,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T11:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 12,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2992,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T12:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 13,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2994,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T13:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 14,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.311,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T14:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 15,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3279,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T15:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 16,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3391,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T16:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 17,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.346,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T17:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 18,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3538,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T18:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 19,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.335,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T19:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 20,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3048,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T20:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 21,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2551,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T21:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 22,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2244,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T22:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 23,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2076,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T23:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 0,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2067,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T00:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 1,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.191,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T01:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 2,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.1757,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T02:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 3,
+       "kwh": 11.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 11.0,
+       "price": 0.1634,
+       "surplus": 0,
+       "mode": "now"
+      },
+      {
+       "t": "2026-12-09T03:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 4,
+       "kwh": 11.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 11.0,
+       "price": 0.1611,
+       "surplus": 0,
+       "mode": "now"
+      },
+      {
+       "t": "2026-12-09T04:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 5,
+       "kwh": 7.4,
+       "pv_kwh": 0.0,
+       "grid_kwh": 7.4,
+       "price": 0.1647,
+       "surplus": 0,
+       "mode": "now"
+      },
+      {
+       "t": "2026-12-09T05:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 6,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.1864,
+       "surplus": 0,
+       "mode": "off"
+      }
+     ],
+     "need_kwh": 29.4,
+     "feasible": true,
+     "short_kwh": 0.0,
+     "cost_eur": 4.79,
+     "cost_asap_eur": 8.83,
+     "saving_eur": 4.04,
+     "pv_kwh": 0.0,
+     "grid_kwh": 29.4,
+     "pv_share": 0.0,
+     "first": "2026-12-09T02:00:00+00:00",
+     "last_end": "2026-12-09T05:00:00+00:00"
+    },
+    "deadline": "2026-12-09T07:00:00+01:00"
    }
   },
   "surplus_w": 0.0,
@@ -1276,7 +2327,8 @@
      "year_eur": 3181.95
     }
    }
-  ]
+  ],
+  "checks": []
  },
  "Ohne Verbraucher": {
   "loaded": true,
@@ -1363,6 +2415,250 @@
     "pv_first": null,
     "pv_kwh": 0.0,
     "pv_covers": false
+   },
+   "schedule": {
+    "ready_by": "07:00",
+    "auto": false,
+    "can_auto": true,
+    "paused": false,
+    "held": false,
+    "state": "ok",
+    "plan": {
+     "slots": [
+      {
+       "t": "2026-12-08T10:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 11,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3031,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T11:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 12,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2992,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T12:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 13,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2994,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T13:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 14,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.311,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T14:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 15,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3279,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T15:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 16,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3391,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T16:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 17,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.346,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T17:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 18,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3538,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T18:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 19,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.335,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T19:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 20,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.3048,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T20:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 21,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2551,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T21:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 22,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2244,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T22:00:00+00:00",
+       "day": "2026-12-08",
+       "hour": 23,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2076,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-08T23:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 0,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.2067,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T00:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 1,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.191,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T01:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 2,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.1757,
+       "surplus": 0,
+       "mode": "off"
+      },
+      {
+       "t": "2026-12-09T02:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 3,
+       "kwh": 11.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 11.0,
+       "price": 0.1634,
+       "surplus": 0,
+       "mode": "now"
+      },
+      {
+       "t": "2026-12-09T03:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 4,
+       "kwh": 11.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 11.0,
+       "price": 0.1611,
+       "surplus": 0,
+       "mode": "now"
+      },
+      {
+       "t": "2026-12-09T04:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 5,
+       "kwh": 7.4,
+       "pv_kwh": 0.0,
+       "grid_kwh": 7.4,
+       "price": 0.1647,
+       "surplus": 0,
+       "mode": "now"
+      },
+      {
+       "t": "2026-12-09T05:00:00+00:00",
+       "day": "2026-12-09",
+       "hour": 6,
+       "kwh": 0.0,
+       "pv_kwh": 0.0,
+       "grid_kwh": 0.0,
+       "price": 0.1864,
+       "surplus": 0,
+       "mode": "off"
+      }
+     ],
+     "need_kwh": 29.4,
+     "feasible": true,
+     "short_kwh": 0.0,
+     "cost_eur": 4.79,
+     "cost_asap_eur": 8.83,
+     "saving_eur": 4.04,
+     "pv_kwh": 0.0,
+     "grid_kwh": 29.4,
+     "pv_share": 0.0,
+     "first": "2026-12-09T02:00:00+00:00",
+     "last_end": "2026-12-09T05:00:00+00:00"
+    },
+    "deadline": "2026-12-09T07:00:00+01:00"
    }
   },
   "surplus_w": 0.0,
@@ -1419,7 +2715,8 @@
      "year_eur": 3181.95
     }
    }
-  ]
+  ],
+  "checks": []
  },
  "Neustart": {
   "loaded": false
@@ -1516,6 +2813,7 @@
      "year_eur": 3181.95
     }
    }
-  ]
+  ],
+  "checks": []
  }
 }

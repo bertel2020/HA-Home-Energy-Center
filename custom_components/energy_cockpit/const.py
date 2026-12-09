@@ -53,6 +53,11 @@ STALE_CHECK_INTERVAL_S: Final = 30
 # Coalesce bursts of state changes into one recalculation.
 REFRESH_COOLDOWN_S: Final = 1.0
 
+# Charging scheduler: settings live in a store (not in the mapping), so changing them never reloads.
+SCHEDULE_STORE_VERSION: Final = 1
+SCHEDULE_MODES: Final = ("off", "pv", "now")  # charge modes the scheduler switches between (evcc names)
+SCHEDULE_FALLBACK_MODE: Final = "pv"
+
 PANEL_URL: Final = "energy-cockpit"
 PANEL_ELEMENT: Final = "energy-cockpit-panel"
 PANEL_ICON: Final = "mdi:transit-connection-variant"
@@ -62,6 +67,7 @@ WS_SUBSCRIBE: Final = f"{DOMAIN}/subscribe"
 WS_HISTORY: Final = f"{DOMAIN}/history"
 HISTORY_TTL_S: Final = 300
 WS_EV_CONTROL: Final = f"{DOMAIN}/ev_control"
+WS_EV_SCHEDULE: Final = f"{DOMAIN}/ev_schedule"
 WS_BALANCE: Final = f"{DOMAIN}/balance"
 BALANCE_TTL_S: Final = 3600
 WS_CONFIG: Final = f"{DOMAIN}/config"

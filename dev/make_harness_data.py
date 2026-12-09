@@ -111,5 +111,32 @@ for k, v in data.items():
     if v.get("loaded"):
         v["sources"]["battery"] and v["sources"]["battery"].update(outlook=tl["battery_outlook"])
         v["tips"] = recommendations(v, tl, bal)
+# Data check: a few hand-made findings, in the shape check.py produces.
+CHECKS = {
+    "Jetzt": [{"id": "balance_ok", "level": "ok", "p": {"delta": 11, "house": 2664, "meter": 2653}},
+              {"id": "rest_high", "level": "info", "p": {"w": 1100, "house": 2664, "share": 41}}],
+    "Sommermittag": [{"id": "double", "level": "warn", "p": {"a": "Kostal Piko", "b": "Technik Kostal Piko", "w": 4600, "roles": ["pv", "pv"]}},
+                     {"id": "mismatch", "level": "warn", "p": {"delta": -1200, "house": 2300, "meter": 3500}},
+                     {"id": "no_stats", "level": "info", "p": {"names": ["Heizstab"]}}],
+    "Netzzähler offline": [{"id": "grid_off", "level": "error", "p": {"estimated": True, "stale": True}}],
+}
+for k, v in data.items():
+    if v.get("loaded"):
+        v["checks"] = CHECKS.get(k, [])
+
+# Charging plan for tomorrow 07:00 on EPEX prices; "Auto lädt" shows the running automation.
+from custom_components.energy_cockpit.planner import charge_schedule, slots_from_hours  # noqa: E402
+deadline = datetime(2026, 12, 9, 7, 0, tzinfo=TZ)
+hours = [{**h, "price": h.get("spot", h.get("price"))} for h in tl["hours"]]
+for k, v in data.items():
+    ev = v.get("ev") if v.get("loaded") else None
+    if not ev or not ev["plan"].get("known") or ev["plan"].get("done"):
+        continue
+    slots = slots_from_hours(hours, now, v.get("surplus_w"), 0.284, deadline)
+    plan = charge_schedule(slots=slots, need_kwh=ev["plan"]["need_kwh"], max_kw=11.0, min_pv_kw=1.4, feed_in=0.08)
+    ev["schedule"] = {"ready_by": "07:00", "auto": k == "Auto lädt", "can_auto": True, "paused": False, "held": k == "Auto lädt",
+                      "state": "ok", "plan": plan, "deadline": deadline.isoformat()}
+    if k == "Jetzt":
+        ev["schedule"].update(ready_by=None, plan=None, state="off", deadline=None)
 Path(__file__).with_name("harness-data.json").write_text(json.dumps(data, ensure_ascii=False, indent=1))
 print("wrote balance and tips:", [t["id"] for t in data["Jetzt"]["tips"]])
