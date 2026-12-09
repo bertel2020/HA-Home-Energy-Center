@@ -802,6 +802,8 @@ class EnergyCockpitPanel extends HTMLElement {
       mix: distributed == null ? [] : [{ c: "pv", w: s.pv_total }, { c: "bat", w: s.battery_discharge },
         { c: gridNa ? "idle" : "grid", w: s.grid_import ?? 0 }],
       caption: distributed == null ? t("hub.mixUnknown") : s.estimated ? t("hub.mixEst") : "",
+      // Same figure as the headline chip and the balance: share of the house from sun and battery.
+      own: distributed != null && s.mix ? s.mix.sun + s.mix.battery : undefined,
     };
     return { sources, consumers, hub };
   }
@@ -962,7 +964,9 @@ class EnergyCockpitPanel extends HTMLElement {
       return chips.join("");
     }
     if (gridNa) chip(t("n.grid"), t("offline"), "warn");
-    if (own != null) chip(t("kpi.ownNow"), `${own} %`, own >= 50 ? "good" : "");
+    // Skip the chip when the headline already names the same share ("the sun covers 27 %").
+    const m = s.mix, hp = m && s.grid_import > 0 && !s.estimated ? (m.battery > m.sun ? m.battery : m.sun) : null;
+    if (own != null && (hp == null || Math.round(hp * 100) !== own)) chip(t("kpi.ownNow"), `${own} %`, own >= 50 ? "good" : "");
     if (!gridNa && d.cost_rate != null) {
       if (d.cost_rate < 0) chip(t("kpi.feedEarns"), `${this._money(-d.cost_rate)}/h`, "good");
       else chip(t("kpi.costNow"), `${this._money(d.cost_rate)}/h`);

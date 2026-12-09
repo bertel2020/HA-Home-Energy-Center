@@ -78,7 +78,7 @@ const de = {
   "hl.importSun": ({ x, p }) => `${x} aus dem Netz, die Sonne deckt ${p} %`,
   "hl.import": ({ x }) => `Das Haus zieht ${x} aus dem Netz`,
   "hl.self": ({ x }) => `Das Haus versorgt sich selbst mit ${x}`,
-  "kpi.houseFc": "Haus, erwartet", "kpi.houseAvg": "Haus, Mittel", "kpi.own": "Eigener Strom", "kpi.ownNow": "Eigenstrom jetzt", "kpi.gridFc": "Netz, erwartet",
+  "kpi.houseFc": "Haus, erwartet", "kpi.houseAvg": "Haus, Mittel", "kpi.own": "Eigener Strom", "kpi.ownNow": "Eigener Strom jetzt", "kpi.gridFc": "Netz, erwartet",
   "kpi.gridIn": "Netzbezug", "kpi.feedEarns": "Einspeiseerlös", "kpi.costNow": "Kostet gerade", "kpi.surplus": "Überschuss",
 
   // ---------- timeline ----------
@@ -118,7 +118,7 @@ const de = {
 
   // ---------- detail sheet ----------
   "sh.estHouse": "geschätzt aus dem Hauszähler", "sh.useNow": "Verbrauch gerade", "sh.origin": "Herkunft", "sh.originUnknown": "Herkunft unbekannt.",
-  "sh.today": "Heute", "sh.autarkyToday": "Autarkie heute", "sh.gridCosts": "Netz kostet",
+  "sh.today": "Heute", "sh.autarkyToday": "Eigener Strom heute", "sh.gridCosts": "Netz kostet",
   "sh.batCharging": "lädt gerade", "sh.batDischarging": "gibt gerade ab", "sh.batIdle": "in Ruhe",
   "sh.stored": "Gespeichert", "sh.lasts": "Reicht noch", "sh.todayUpTo": "Heute bis", "sh.chargesFrom": "Lädt aus", "sh.socToday": "Ladestand heute", "bat.measured": "Gemessen", "bat.forecast": "Prognose", "bat.curveAria": "Ladestand des Akkus, 24 Stunden zurück und voraus",
   "sh.batOutlook": "Akku-Prognose", "sh.feedFrom": "Einspeisung aus", "sh.price": "Strompreis", "sh.feedRate": "Vergütung",
@@ -157,7 +157,7 @@ const de = {
 
   // ---------- balance ----------
   "day.title": "Tagesbilanz", "day.label": "Tag", "day.about": "Über die Tagesbilanz", "day.sunFc": "Sonne, Prognose", "day.none": "Für diesen Tag gibt es keine Werte.",
-  "day.fc": ({ x }) => `Prognose ${x}`, autarky: "Autarkie",
+  "day.fc": ({ x }) => `Prognose ${x}`, autarky: "Eigener Strom",
   "day.missing": ({ n }) => `${n} ohne Statistik`,
   "day.note": ({ upTo }) => `Aus Stundenmitteln der Langzeitstatistik${upTo ? `, heute bis ${upTo}` : ""}.`,
   "day.noteMissing": ({ list }) => `<strong>Ohne Statistik:</strong> ${list}. Solche Sensoren brauchen eine state_class, damit Home Assistant Stundenwerte speichert.`,
@@ -374,7 +374,7 @@ const en = {
   "tip.unmetered.x": "With meters on the big consumers, the cockpit shows more precisely where the power goes.",
 
   "sh.estHouse": "estimated from the home meter", "sh.useNow": "current consumption", "sh.origin": "Sources", "sh.originUnknown": "Source unknown.",
-  "sh.today": "Today", "sh.autarkyToday": "Self-sufficiency today", "sh.gridCosts": "Grid costs",
+  "sh.today": "Today", "sh.autarkyToday": "Own power today", "sh.gridCosts": "Grid costs",
   "sh.batCharging": "charging now", "sh.batDischarging": "discharging now", "sh.batIdle": "idle",
   "sh.stored": "Stored", "sh.lasts": "Lasts", "sh.todayUpTo": "Today up to", "sh.chargesFrom": "Charging from", "sh.socToday": "Charge level today", "bat.measured": "Measured", "bat.forecast": "Forecast", "bat.curveAria": "Battery charge level, 24 hours back and ahead",
   "sh.batOutlook": "Battery outlook", "sh.feedFrom": "Feed-in from", "sh.price": "Power price", "sh.feedRate": "Feed-in rate",
@@ -411,7 +411,7 @@ const en = {
   "bat.today": "today", "bat.of": ({ x }) => `of ${x}`, "bat.reserveAt": "Reserve reached", "bat.sunset": "At sunset",
 
   "day.title": "Daily balance", "day.label": "Day", "day.about": "About the daily balance", "day.sunFc": "Solar, forecast", "day.none": "No values for this day.",
-  "day.fc": ({ x }) => `Forecast ${x}`, autarky: "Self-sufficiency",
+  "day.fc": ({ x }) => `Forecast ${x}`, autarky: "Own power",
   "day.missing": ({ n }) => `${n} without statistics`,
   "day.note": ({ upTo }) => `From hourly means of the long-term statistics${upTo ? `, today up to ${upTo}` : ""}.`,
   "day.noteMissing": ({ list }) => `<strong>No statistics:</strong> ${list}. Such sensors need a state_class so Home Assistant stores hourly values.`,

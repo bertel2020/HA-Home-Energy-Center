@@ -182,7 +182,7 @@ export class FlowRibbons {
 
     const h = model.hub, [hn, hu] = split(h.valueText || fmt(total));
     const totalMix = (h.mix || []).reduce((a, p) => a + p.w, 0);
-    const own = totalMix > 0 ? h.mix.filter((p) => p.c === "pv" || p.c === "bat").reduce((a, p) => a + p.w, 0) / totalMix : null;
+    const own = h.own !== undefined ? h.own : totalMix > 0 ? h.mix.filter((p) => p.c === "pv" || p.c === "bat").reduce((a, p) => a + p.w, 0) / totalMix : null;
     const hub = `<text class="hv" x="${f(W / 2)}" y="36">${esc(hn)}${hu ? `<tspan dx="5">${esc(hu)}</tspan>` : ""}</text>`
       + (own != null ? `<text class="hs" x="${f(W / 2)}" y="58"><tspan style="fill:var(--ink);font-weight:600">${h.caption ? "≈ " : ""}${Math.round(own * 100)} %</tspan> ${esc(this._t("hub.ownRest"))}</text>` : "");
 

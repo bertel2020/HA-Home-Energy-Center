@@ -342,7 +342,7 @@ export class TileMap {
     else el.style.removeProperty("--mix");
     const biggest = h.mix.reduce((best, part) => (part.w > (best?.w ?? 0) ? part : best), null);
     el.style.setProperty("--glow", biggest && biggest.c !== "idle" ? `var(--${biggest.c})` : "var(--mute)");
-    const own = total > 0 ? h.mix.filter((part) => part.c === "pv" || part.c === "bat").reduce((sum, part) => sum + part.w, 0) / total : null;
+    const own = h.own !== undefined ? h.own : total > 0 ? h.mix.filter((part) => part.c === "pv" || part.c === "bat").reduce((sum, part) => sum + part.w, 0) / total : null;
     el.setAttribute("aria-label", [h.label, h.valueText, h.caption].filter(Boolean).join(", "));
     const [num, unit] = splitUnit(h.valueText);
     el.classList.toggle("long", num.length > 4);
