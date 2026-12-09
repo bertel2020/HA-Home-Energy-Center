@@ -8,6 +8,8 @@ the panel says so, and the numbers stay easy to follow.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
+from datetime import datetime, timedelta
 from typing import Any
 
 CHARGING_THRESHOLD_W = 100.0
@@ -22,10 +24,12 @@ def range_km(soc: float | None, capacity_kwh: float | None, consumption: float |
 
 @dataclass(slots=True)
 class SurplusHour:
-    """One forecast hour: start (ISO), local label and expected PV surplus in W."""
+    """One forecast hour: start (ISO), when it is ({"day": "today"|"tomorrow", "hour": h}) and expected PV surplus in W.
+
+    The panel turns `when` into text in the user's language."""
 
     t: str
-    label: str
+    when: dict[str, Any]
     surplus_w: float
 
 
@@ -70,7 +74,7 @@ def ev_plan(
     pv_kwh = sum(min(h.surplus_w, max_kw * 1000) for h in slots) / 1000
     plan.update(
         pv_hours=len(slots),
-        pv_first=slots[0].label if slots else None,
+        pv_first=slots[0].when if slots else None,
         pv_kwh=round(pv_kwh, 1),
         pv_covers=need > 0 and pv_kwh >= need,
     )
@@ -78,13 +82,19 @@ def ev_plan(
 
 
 def simulate_battery(
-    soc: float, capacity_kwh: float, reserve: float, hours: list[tuple[float, float]]
+    soc: float, capacity_kwh: float, reserve: float, hours: list[tuple[float, float]],
+    max_discharge_w: float | None = None, efficiency: float = 1.0,
 ) -> list[tuple[float, float]]:
     """Hour by hour: surplus charges, deficit discharges down to the reserve.
 
     ``hours`` holds (pv_w, load_w). Returns (soc after the hour in %, battery power in W),
     power positive while discharging into the house, like the model's sign convention.
+    The power is what flows at the house side; a deficit above ``max_discharge_w`` (e.g. a
+    balcony battery's 800 W output limit) is left to the grid. ``efficiency`` is the round trip
+    (0 to 1), split evenly between charging and discharging.
     """
+    eta = math.sqrt(min(1.0, max(0.05, efficiency)))
+    limit = max_discharge_w if max_discharge_w and max_discharge_w > 0 else math.inf
     cap = capacity_kwh * 1000
     energy = max(0.0, min(cap, soc / 100 * cap))
     floor = max(0.0, min(cap, reserve / 100 * cap))
@@ -92,12 +102,12 @@ def simulate_battery(
     for pv, load in hours:
         surplus = pv - load
         if surplus > 0:
-            charge = min(surplus, cap - energy)
-            energy += charge
+            charge = min(surplus, (cap - energy) / eta)
+            energy += charge * eta
             flow = -charge
         else:
-            discharge = min(-surplus, max(0.0, energy - floor))
-            energy -= discharge
+            discharge = min(-surplus, limit, max(0.0, energy - floor) * eta)
+            energy -= discharge / eta
             flow = discharge
         out.append((energy / cap * 100, flow))
     return out
@@ -109,3 +119,125 @@ def hours_until_reserve(soc: float | None, capacity_kwh: float | None, reserve: 
         return None
     usable_wh = max(0.0, (soc - reserve) / 100 * capacity_kwh * 1000)
     return round(usable_wh / discharge_w, 1)
+
+
+# ---------------------------------------------------------------- charging schedule
+
+# Less than this is rounding noise, not a charging hour.
+MIN_SLOT_KWH = 0.05
+
+
+@dataclass(slots=True)
+class Slot:
+    """One hour (or the rest of the current hour) the car could charge in."""
+
+    t: datetime
+    day: str
+    hour: int
+    frac: float  # share of the hour that is left, 1.0 for a full hour
+    surplus_w: float  # spare solar power, before the car
+    price: float  # EUR/kWh from the grid
+
+
+def slots_from_hours(
+    hours: list[dict[str, Any]], now: datetime, live_surplus_w: float | None, fallback_price: float, deadline: datetime,
+) -> list[Slot]:
+    """Slots from the current hour up to the deadline, out of the timeline's hour entries.
+
+    The current hour is cut to its remaining part and uses the live surplus. Forecast hours
+    without a forecast (no "surplus" key) count as no sun; a missing price falls back to the
+    current one. Hours that would end after the deadline are left out.
+    """
+    out: list[Slot] = []
+    for h in hours:
+        if h.get("kind") not in ("now", "forecast"):
+            continue
+        t = datetime.fromisoformat(h["t"])
+        end = t + timedelta(hours=1)
+        if end > deadline or end <= now:
+            continue
+        frac = min(1.0, max(0.0, (end - now).total_seconds() / 3600))
+        if h["kind"] == "now":
+            surplus = live_surplus_w or 0.0
+        else:
+            surplus = h.get("surplus") or 0.0
+        price = h.get("price")
+        out.append(Slot(t, h["day"], h["hour"], frac, surplus, fallback_price if price is None else price))
+    return out
+
+
+def charge_schedule(
+    *, slots: list[Slot], need_kwh: float, max_kw: float, min_pv_kw: float, feed_in: float,
+) -> dict[str, Any]:
+    """The cheapest way to get ``need_kwh`` into the car within the slots.
+
+    Every slot offers two blocks of energy: what spare solar covers (it costs the feed-in it
+    would have earned, and only when the surplus reaches the wallbox minimum) and the rest of
+    the wallbox capacity from the grid at that hour's price. Taking the cheapest blocks first is
+    optimal here; on equal prices earlier wins, so the car is ready sooner and a changed forecast
+    hurts less. Returns per-slot energy plus the cost against charging right away.
+    """
+    blocks: list[tuple[float, int, str, float]] = []  # cost, slot index, kind, capacity kWh
+    for i, sl in enumerate(slots):
+        cap = max_kw * sl.frac
+        pv = min(sl.surplus_w / 1000 * sl.frac, cap) if sl.surplus_w >= min_pv_kw * 1000 else 0.0
+        if pv > MIN_SLOT_KWH:
+            blocks.append((feed_in, i, "pv", pv))
+        if cap - pv > MIN_SLOT_KWH:
+            blocks.append((sl.price, i, "grid", cap - pv))
+
+    def fill(order: list[tuple[float, int, str, float]]) -> tuple[list[dict[str, float]], float]:
+        per = [{"pv": 0.0, "grid": 0.0} for _ in slots]
+        left = need_kwh
+        for _cost, i, kind, cap in order:
+            if left <= 0:
+                break
+            take = min(cap, left)
+            per[i][kind] += take
+            left -= take
+        return per, max(0.0, left)
+
+    def cost_of(per: list[dict[str, float]]) -> float:
+        return sum(p["pv"] * feed_in + p["grid"] * sl.price for p, sl in zip(per, slots))
+
+    per, short = fill(sorted(blocks, key=lambda b: (b[0], b[1], b[2] != "pv")))
+    # Reference: charge as early as possible, solar first within an hour.
+    asap, _ = fill(sorted(blocks, key=lambda b: (b[1], b[2] != "pv")))
+    out_slots: list[dict[str, Any]] = []
+    for p, sl in zip(per, slots):
+        kwh = p["pv"] + p["grid"]
+        mode = "now" if p["grid"] > MIN_SLOT_KWH else "pv" if p["pv"] > MIN_SLOT_KWH else "off"
+        out_slots.append({
+            "t": sl.t.isoformat(), "day": sl.day, "hour": sl.hour, "kwh": round(kwh, 2), "pv_kwh": round(p["pv"], 2),
+            "grid_kwh": round(p["grid"], 2), "price": round(sl.price, 4), "surplus": round(sl.surplus_w), "mode": mode,
+        })
+    used = [s for s in out_slots if s["mode"] != "off"]
+    cost, cost_asap = cost_of(per), cost_of(asap)
+    pv_kwh = sum(p["pv"] for p in per)
+    grid_kwh = sum(p["grid"] for p in per)
+    return {
+        "slots": out_slots,
+        "need_kwh": round(need_kwh, 2),
+        "feasible": short <= MIN_SLOT_KWH,
+        "short_kwh": round(short, 2),
+        "cost_eur": round(cost, 2),
+        "cost_asap_eur": round(cost_asap, 2),
+        "saving_eur": round(max(0.0, cost_asap - cost), 2),
+        "pv_kwh": round(pv_kwh, 2),
+        "grid_kwh": round(grid_kwh, 2),
+        "pv_share": round(pv_kwh / (pv_kwh + grid_kwh), 3) if pv_kwh + grid_kwh > 0 else 0.0,
+        "first": used[0]["t"] if used else None,
+        "last_end": (datetime.fromisoformat(used[-1]["t"]) + timedelta(hours=1)).isoformat() if used else None,
+    }
+
+
+def next_deadline(now: datetime, ready_by: str, tz: Any) -> datetime | None:
+    """The next time of day "HH:MM" after ``now`` (local time zone), or None if it isn't a time."""
+    try:
+        hh, mm = (int(x) for x in ready_by.split(":"))
+        cand = now.astimezone(tz).replace(hour=hh, minute=mm, second=0, microsecond=0)
+    except (ValueError, AttributeError):
+        return None
+    if cand <= now:
+        cand = (cand.replace(tzinfo=None) + timedelta(days=1)).replace(tzinfo=tz)
+    return cand

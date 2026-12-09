@@ -20,17 +20,20 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    CONF_BATTERY_CAPACITY, CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER,
+    CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER,
     CONF_EV_SOC, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE_ENTITY,
-    CONF_PV_POWER,
+    CONF_PV_POWER, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT, PRICE_UNITS,
 )
 from .model import Inputs, Snapshot, compute
 from .planner import simulate_battery
+from .prices import cheapest_window, hourly_prices
 
 _LOGGER = logging.getLogger(__name__)
 
 HOUR = timedelta(hours=1)
 PROFILE_DAYS = 7
+ON_W = 25.0  # a consumer above this hourly mean counts as running
+MIN_DAYS = 3  # comparisons need at least this many earlier days
 
 # hour start (UTC) -> mean value in that hour
 Series = dict[datetime, float]
@@ -177,7 +180,10 @@ def build_timeline(
     battery: dict[datetime, tuple[float, float]] = {}
     if run_battery:
         known = [(t, pv, load) for t, load, pv, _ in future if load is not None]
-        sim = simulate_battery(battery_soc_now, float(capacity), reserve, [(pv, load) for _, pv, load in known])
+        sim = simulate_battery(
+            battery_soc_now, float(capacity), reserve, [(pv, load) for _, pv, load in known],
+            max_discharge_w=conf.get(CONF_BATTERY_MAX_DISCHARGE), efficiency=float(conf.get(CONF_BATTERY_EFFICIENCY, 100)) / 100,
+        )
         battery = {t: r for (t, _, _), r in zip(known, sim)}
 
     future_by_t = {f[0]: f for f in future}
@@ -216,6 +222,7 @@ def build_timeline(
 
     tomorrow = (today + timedelta(days=1)).replace(tzinfo=tz)
     return {
+        "anomalies": _anomalies(past, cons_ids, today, current, tz),
         "battery_outlook": _battery_outlook(hours, today, tz, reserve) if run_battery else None,
         "hours": hours,
         "now_index": next((i for i, h in enumerate(hours) if h["kind"] == "now"), None),
@@ -231,6 +238,71 @@ def build_timeline(
         },
         "missing": sorted(e for e in _power_ids(conf) if not means.get(e)),
     }
+
+
+def _anomalies(
+    past: dict[datetime, tuple[Inputs, Snapshot]], cons_ids: list[str], today: datetime, current: datetime, tz: tzinfo,
+) -> dict[str, Any]:
+    """Today against the earlier days: standby load, energy so far and consumers that keep running.
+
+    Only finished hours count. Each part is None without enough earlier days to compare with.
+    """
+    utc = dt_util.UTC
+    t0 = today.astimezone(utc)
+    days = [(today - timedelta(days=k)).replace(tzinfo=tz) for k in range(1, PROFILE_DAYS + 1)]
+
+    def house(t: datetime) -> float | None:
+        snap = past.get(t, (None, None))[1]
+        return None if snap is None or snap.house is None else max(0.0, snap.house - snap.ev)
+
+    def night_min(day: datetime) -> float | None:
+        vals = [v for t in _hours(day, day.replace(hour=5)) if (v := house(t)) is not None]
+        return min(vals) if len(vals) >= 3 else None
+
+    # Standby load of the last complete night (today's once 5 am has passed) against the nights before.
+    last = today if current >= today.replace(hour=5).astimezone(utc) else days[0]
+    earlier = [v for d in days if d < last and (v := night_min(d)) is not None]
+    tonight = night_min(last)
+    base = {"w": round(tonight), "usual_w": round(sorted(earlier)[len(earlier) // 2])} if tonight is not None and len(earlier) >= MIN_DAYS else None
+
+    # House energy (without the car) from midnight to now against the same hours on earlier days.
+    elapsed = list(_hours(today, current.astimezone(tz)))
+    usage = None
+    if elapsed:
+        now_kwh = [house(t) for t in elapsed]
+        before = []
+        for d in days:
+            vals = [house(t) for t in _hours(d, d + (current - t0))]
+            if vals and all(v is not None for v in vals):
+                before.append(sum(vals) / 1000)  # type: ignore[arg-type]
+        if all(v is not None for v in now_kwh) and len(before) >= MIN_DAYS:
+            usage = {"kwh": round(sum(now_kwh) / 1000, 2), "usual_kwh": round(sum(before) / len(before), 2), "hours": len(elapsed)}  # type: ignore[arg-type]
+
+    # Consumers running for hours without a break, longer than on any earlier day.
+    def watts(t: datetime, e: str) -> float | None:
+        inp = past.get(t, (None, None))[0]
+        return None if inp is None else inp.consumers.get(e)
+
+    runs = []
+    for i, e in enumerate(cons_ids):
+        n, t = 0, current - timedelta(hours=1)
+        while n < 48 and (w := watts(t, e)) is not None and w >= ON_W:
+            n += 1
+            t -= timedelta(hours=1)
+        longest = []
+        for d in days:
+            best = cur = 0
+            seen = False
+            for t in _hours(d, (d + timedelta(days=1)).replace(tzinfo=tz)):
+                w = watts(t, e)
+                seen = seen or w is not None
+                cur = cur + 1 if w is not None and w >= ON_W else 0
+                best = max(best, cur)
+            if seen:
+                longest.append(best)
+        if n and len(longest) >= MIN_DAYS and n > max(longest) and max(longest) < 20:  # always-on devices aside
+            runs.append({"i": i, "id": e, "hours": n, "usual_h": max(longest)})
+    return {"base_load": base, "usage": usage, "runs": runs}
 
 
 def _battery_outlook(hours: list[dict[str, Any]], today: datetime, tz: tzinfo, reserve: float) -> dict[str, Any]:
@@ -324,8 +396,10 @@ async def _async_solar_forecast(hass: HomeAssistant) -> Series:
     return total
 
 
-def price_function(coordinator: Any, means: dict[str, Series]) -> Callable[[datetime], float | None]:
-    """Import price per hour: the price entity's hourly mean, else the current or fixed price."""
+def price_function(
+    coordinator: Any, means: dict[str, Series], forecast: Series | None = None,
+) -> Callable[[datetime], float | None]:
+    """Import price per hour: the price entity's hourly mean or listed future price, else the current or fixed price."""
     price_id = coordinator.conf.get(CONF_PRICE_ENTITY)
     fixed = coordinator.price_eur_kwh() if not price_id else None
     factor = coordinator.price_factor() if price_id else None
@@ -334,11 +408,62 @@ def price_function(coordinator: Any, means: dict[str, Series]) -> Callable[[date
         if not price_id:
             return fixed
         value = means.get(price_id, {}).get(t)
+        if value is None and forecast:
+            value = forecast.get(t)
         if value is None or factor is None:
             return coordinator.price_eur_kwh()
         return value * factor
 
     return price_at
+
+
+def spot_function(hass: HomeAssistant, conf: dict[str, Any], means: dict[str, Series], now: datetime) -> Callable[[datetime], float | None] | None:
+    """Spot price (e.g. EPEX) per hour in EUR/kWh plus the surcharge: listed prices first, then statistics."""
+    eid = conf.get(CONF_DYN_PRICE_ENTITY)
+    state = hass.states.get(eid) if eid else None
+    if state is None:
+        return None
+    factor = PRICE_UNITS.get(str(state.attributes.get("unit_of_measurement", "")).replace(" ", "").lower())
+    if factor is None:
+        return None
+    listed, series = hourly_prices(state, now), means.get(eid, {})
+    surcharge = float(conf.get(CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT)) / 100
+
+    def spot_at(t: datetime) -> float | None:
+        value = listed.get(t)
+        if value is None:
+            value = series.get(t)
+        return None if value is None else value * factor + surcharge
+
+    return spot_at
+
+
+def add_price_curve(
+    result: dict[str, Any], tariff_dynamic: bool, spot_at: Callable[[datetime], float | None] | None, price_now: float | None,
+) -> None:
+    """Price per hour for the timeline: the own tariff if it changes by the hour, else the spot price.
+
+    Adds "spot" to each hour and "price_curve" = {key, lo, hi, cheap} with the cheapest three
+    hours from now on, or None when there is no curve worth drawing.
+    """
+    hours = result["hours"]
+    for h in hours:
+        if h["kind"] == "now" and h.get("price") is None:
+            h["price"] = price_now
+        if spot_at is not None and (t := dt_util.parse_datetime(h["t"])) is not None:
+            value = spot_at(t.astimezone(dt_util.UTC))
+            if value is not None:
+                h["spot"] = round(value, 5)
+    key = "price" if tariff_dynamic else "spot" if any("spot" in h for h in hours) else None
+    values = [h.get(key) for h in hours] if key else []
+    known = [v for v in values if v is not None]
+    if len(known) < 6 or max(known) - min(known) < 0.005:
+        result["price_curve"] = None
+        return
+    result["price_curve"] = {
+        "key": key, "lo": round(min(known), 5), "hi": round(max(known), 5),
+        "cheap": cheapest_window(values, result.get("now_index") or 0),
+    }
 
 
 async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, Any]:
@@ -350,12 +475,18 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
         return {"available": False, "reason": "recorder"}
     today = dt_util.start_of_local_day(now)
     start = min(today - timedelta(days=PROFILE_DAYS), today - timedelta(days=1))
-    means = await async_statistics(hass, conf, start, now)
+    other = {conf.get(CONF_BATTERY_SOC), conf.get(CONF_EV_SOC), conf.get(CONF_PRICE_ENTITY), conf.get(CONF_DYN_PRICE_ENTITY)} - {None}
+    means = await async_statistics(hass, conf, start, now, other=other)
     forecast = await _async_solar_forecast(hass)
 
-    price_at = price_function(coordinator, means)
+    # A tariff sensor that lists the coming hours (Tibber, aWATTar, Nord Pool ...) prices the forecast too.
+    price_id = conf.get(CONF_PRICE_ENTITY)
+    listed = hourly_prices(hass.states.get(price_id), now) if price_id else {}
+    current = now.astimezone(dt_util.UTC).replace(minute=0, second=0, microsecond=0)
+    price_at = price_function(coordinator, means, listed)
     soc_now = coordinator.inputs.battery_soc if coordinator.inputs else None
     result = build_timeline(conf, means, forecast, now, tz, price_at, coordinator.feed_in_eur_kwh(), soc_now)
+    add_price_curve(result, sum(1 for t in listed if t > current) >= 3, spot_function(hass, conf, means, now), coordinator.price_eur_kwh())
     result["available"] = True
     result["generated"] = now.isoformat()
     return result

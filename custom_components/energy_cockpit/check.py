@@ -1,0 +1,114 @@
+"""Plausibility check of the mapping against the live readings. Pure Python, unit-tested.
+
+Each finding is {"id", "level", "p"}: a code, a level ("error" | "warn" | "info" | "ok") and the
+numbers and names behind it. The panel turns code and numbers into a sentence in the user's
+language, like the recommendations do.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from .model import Snapshot
+
+# Two different sensors reading the same value (within this tolerance) are most likely one
+# physical measurement mapped twice. Below MIN_DOUBLE_W coincidences are too likely to say anything.
+MIN_DOUBLE_W = 100.0
+DOUBLE_ABS_W, DOUBLE_REL = 15.0, 0.015
+# A balance below zero by more than this points at a wrong sign.
+NEGATIVE_BALANCE_W = 100.0
+# Plausible upper bounds for a home: beyond them a unit (W vs kW) is probably off.
+PV_MAX_W = 50_000.0
+EV_OVER_MAX = 1.25
+# Unmetered share of the house load that is worth a hint.
+REST_SHARE = 0.4
+REST_MIN_W = 300.0
+
+LEVEL_ORDER = {"error": 0, "warn": 1, "info": 2, "ok": 3}
+
+
+def _equal(a: float, b: float) -> bool:
+    return abs(a - b) <= max(DOUBLE_ABS_W, DOUBLE_REL * max(a, b))
+
+
+def plausibility(
+    snapshot: Snapshot | None,
+    *,
+    readings: list[tuple[str, str, float | None]],
+    names: dict[str, str],
+    unavailable: list[str],
+    stale: list[str],
+    house_meter: bool,
+    ev_max_kw: float | None = None,
+    yesterday: dict[str, Any] | None = None,
+    missing_stats: list[str] | None = None,
+) -> list[dict[str, Any]]:
+    """All findings for the current state, most severe first.
+
+    ``readings`` holds (role, entity id, watts) for PV, consumers, the car and the battery;
+    ``unavailable`` the mapped entities without a usable state.
+    """
+    out: list[dict[str, Any]] = []
+    name = lambda e: names.get(e, e)  # noqa: E731
+
+    def add(fid: str, level: str, **p: Any) -> None:
+        out.append({"id": fid, "level": level, "p": p})
+
+    if snapshot is None:
+        return out
+
+    grid_off = "grid_unavailable" in snapshot.warnings
+    if grid_off:
+        add("grid_off", "error", estimated=snapshot.house is not None, stale=bool(stale))
+    other = [e for e in unavailable if e not in stale]
+    if other:
+        add("unavailable", "warn", names=[name(e) for e in other])
+
+    # Double counting: the same measurement mapped under two entities.
+    seen: list[tuple[str, str, float]] = []
+    for role, eid, w in readings:
+        if w is None or w < MIN_DOUBLE_W or role == "battery":
+            continue
+        for r2, e2, w2 in seen:
+            if e2 != eid and _equal(w, w2):
+                add("double", "warn", a=name(e2), b=name(eid), w=round(w), roles=[r2, role])
+        seen.append((role, eid, w))
+
+    if snapshot.house is not None and not snapshot.estimated and snapshot.grid_import is not None:
+        raw = (snapshot.grid_import - (snapshot.grid_export or 0.0) + snapshot.pv_total
+               + snapshot.battery_discharge - snapshot.battery_charge)
+        if raw < -NEGATIVE_BALANCE_W:
+            add("negative_house", "warn", w=round(raw))
+
+    if "consumers_exceed_house" in snapshot.warnings:
+        add("consumers_exceed", "warn", consumers=round(snapshot.consumers_measured + snapshot.ev), house=round(snapshot.house or 0))
+
+    if snapshot.pv_total > PV_MAX_W:
+        add("pv_huge", "warn", w=round(snapshot.pv_total))
+    if ev_max_kw and snapshot.ev > ev_max_kw * 1000 * EV_OVER_MAX:
+        add("ev_over_max", "warn", w=round(snapshot.ev), max_kw=ev_max_kw)
+
+    if snapshot.plausibility_delta is not None:
+        meter = round(snapshot.house - snapshot.plausibility_delta) if snapshot.house is not None else None
+        if "balance_mismatch" in snapshot.warnings:
+            add("mismatch", "warn", delta=round(snapshot.plausibility_delta), house=round(snapshot.house or 0), meter=meter)
+        else:
+            add("balance_ok", "ok", delta=round(snapshot.plausibility_delta), house=round(snapshot.house or 0), meter=meter)
+    elif not house_meter and not grid_off:
+        add("no_house_meter", "info")
+
+    # Where the unmetered rest comes from: right now, or yesterday when nothing runs.
+    y = yesterday or {}
+    metered = any(role in ("consumer", "ev") for role, _, _ in readings)  # without any, the rest is simply everything
+    if not metered:
+        pass
+    elif snapshot.house and snapshot.rest is not None and snapshot.house >= REST_MIN_W and snapshot.rest / snapshot.house >= REST_SHARE:
+        add("rest_high", "info", w=round(snapshot.rest), house=round(snapshot.house), share=round(snapshot.rest / snapshot.house * 100))
+    elif y.get("house_kwh") and y.get("rest_kwh") is not None and y["rest_kwh"] / y["house_kwh"] >= REST_SHARE:
+        add("rest_high", "info", kwh=y["rest_kwh"], house=y["house_kwh"], share=round(y["rest_kwh"] / y["house_kwh"] * 100), day="yesterday")
+
+    if missing_stats:
+        add("no_stats", "info", names=[name(e) for e in missing_stats])
+
+    out.sort(key=lambda f: LEVEL_ORDER[f["level"]])
+    return out

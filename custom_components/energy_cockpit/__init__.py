@@ -26,7 +26,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: EnergyCockpitConfigEntry) -> bool:
     """Set up the coordinator, sensors and the sidebar panel."""
+    # Panel first: its settings page is how the mapping gets fixed, even if setup fails below.
+    await async_register_panel(hass)
     coordinator = EnergyCockpitCoordinator(hass, entry)
+    await coordinator.async_load_schedule()
     await coordinator.async_config_entry_first_refresh()
     coordinator.async_start()
     entry.runtime_data = coordinator
@@ -34,20 +37,26 @@ async def async_setup_entry(hass: HomeAssistant, entry: EnergyCockpitConfigEntry
     entry.async_on_unload(coordinator.async_add_listener(lambda: async_dispatcher_send(hass, SIGNAL_UPDATE)))
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    await async_register_panel(hass)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     async_dispatcher_send(hass, SIGNAL_UPDATE)
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: EnergyCockpitConfigEntry) -> bool:
-    """Unload sensors and remove the panel."""
+    """Unload sensors. The panel stays during a reload (it shows "lädt neu"); it goes away only
+    when the entry is disabled or removed."""
     entry.runtime_data.closing = True
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
-        async_remove_panel(hass)
+        if entry.disabled_by:
+            async_remove_panel(hass)
         async_dispatcher_send(hass, SIGNAL_UPDATE)
     return unloaded
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: EnergyCockpitConfigEntry) -> None:
+    """Integration deleted: take the sidebar entry with it."""
+    async_remove_panel(hass)
 
 
 async def _async_reload(hass: HomeAssistant, entry: EnergyCockpitConfigEntry) -> None:
