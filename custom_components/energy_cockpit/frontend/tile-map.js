@@ -1,4 +1,4 @@
-// Energy flow as tiles with a distribution hub, desktop arrows and a compact mobile layout.
+// Energy flow as tiles with a distribution hub, desktop lines and a compact mobile layout.
 // Pure rendering: the panel builds the model, this draws it. Same model as before:
 //   { sources: [Station], consumers: [Station], hub: {label, valueText, mix:[{c,w}], caption} }
 //   Station: { k, label, sub, pill, value, na, c, icon, dir: "in"|"out", lanes: [Lane], soc, series }
@@ -69,22 +69,11 @@ export const STYLE = `
 .tm .tile{--c:var(--mute);display:grid;grid-template-columns:32px minmax(0,1fr);align-items:center;gap:5px 10px;width:100%;min-height:56px;padding:8px 10px;border:1px solid var(--rule);border-radius:11px;background:var(--surface-alt);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .tm .tile:hover,.tm .tile[aria-pressed=true]{border-color:var(--c)}
 .tm .tile:focus-visible,.tm .hub:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.tm .tile[data-primary]{grid-template-columns:44px minmax(0,1fr);gap:8px 12px;padding:13px 14px;border-color:color-mix(in srgb,var(--c) 55%,var(--rule));background:linear-gradient(135deg,color-mix(in srgb,var(--c) 9%,var(--surface-alt)),color-mix(in srgb,var(--c) 3%,var(--surface-alt)))}
+.tm .tile[data-primary]{grid-template-columns:44px minmax(0,1fr);gap:8px 12px;padding:13px 14px;border-color:color-mix(in srgb,var(--c) 45%,var(--rule));background:color-mix(in srgb,var(--c) 9%,var(--surface))}
 .tm .tile[data-primary] .ic{width:44px;height:44px}.tm .tile[data-primary] .ic svg{width:23px;height:23px}
 .tm .tile[data-dim]{opacity:.57}
 .tm .tile.idle{--c:var(--idle)}
-.tm:not(.v) .tile{box-shadow:0 1px 2px color-mix(in srgb,var(--ink) 9%,transparent),0 4px 12px -6px color-mix(in srgb,var(--ink) 14%,transparent)}
-.tm:not(.v) .tile:not(.idle):not(.rest){border-left:3px solid var(--c)}
-.tm:not(.v) .tile[data-tier=s]{min-height:40px;padding:5px 9px;gap:3px 8px;grid-template-columns:24px minmax(0,1fr);box-shadow:none}
-.tm:not(.v) .tile[data-tier=s] .ic{width:24px;height:24px;border-radius:7px}.tm:not(.v) .tile[data-tier=s] .ic svg{width:14px;height:14px}
-.tm:not(.v) .tile[data-tier=s] .tile-label{font-size:12px}
-.tm:not(.v) .tile[data-tier=s] .tv b{font-size:14px}
-.tm:not(.v) .tile[data-tier=s] small,.tm:not(.v) .tile[data-tier=s] .tile-extra{display:none}
-.tm:not(.v) .tile[data-tier=l]{padding:10px 12px;grid-template-columns:38px minmax(0,1fr)}
-.tm:not(.v) .tile[data-tier=l] .ic{width:38px;height:38px}.tm:not(.v) .tile[data-tier=l] .ic svg{width:20px;height:20px}
-.tm:not(.v) .tile[data-tier=l] .tv b{font-size:22px;letter-spacing:-.03em}
-.tm .tile-share{margin-left:auto;padding:1px 6px;border-radius:99px;background:color-mix(in srgb,var(--c) 13%,var(--surface));color:color-mix(in srgb,var(--c) 55%,var(--ink));font:600 11px/1.5 var(--mono)}
-.tm .tile.idle .tile-share,.tm .tile[data-tier=s] .tile-share{display:none}
+.tm:not(.v) .tile{box-shadow:0 1px 2px color-mix(in srgb,var(--ink) 7%,transparent)}
 .tm .tile.rest{border-style:dashed;background:transparent}
 .tm .ic{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;color:var(--c);background:color-mix(in srgb,var(--c) 14%,var(--surface))}
 .tm .ic svg{width:17px;height:17px}
@@ -93,11 +82,11 @@ export const STYLE = `
 .tm .tile-label .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tm .tile-label .mix-dot{width:7px;height:7px;flex:none;border-radius:50%;background:var(--origin)}
 .tm .tv{display:flex;align-items:baseline;gap:4px;white-space:nowrap}
-.tm .tv b,.tm .hub b{font:600 16px/1.2 var(--mono);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.tm .tv b,.tm .hub b{font:600 16px/1.2 var(--sans);letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 .tm .tv span,.tm .hub b span{font:400 12px var(--sans);color:var(--mute)}
 .tm .tile[data-primary] .tv b{font-size:28px;letter-spacing:-.04em}
 .tm .src .tv b{font-size:20px}
-.tm:not(.v) .dst>.tile:not([data-primary]):not([data-tier]) .tv b{font-size:18px}
+.tm:not(.v) .dst>.tile:not([data-primary]) .tv b{font-size:18px}
 .tm .idle .tv b,.tm .tv b.na{color:var(--mute)}
 .tm .tv b.na{font:600 13px/1.25 var(--sans);white-space:normal}
 .tm .tile-values{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;margin-top:3px}
@@ -115,15 +104,15 @@ export const STYLE = `
 .tm .socb{display:flex;align-items:center;gap:7px;font:600 11px var(--mono);color:var(--mute)}
 .tm .soc-track{flex:1;height:4px;border-radius:4px;background:var(--rule);overflow:hidden}
 .tm .socb i{display:block;height:100%;background:var(--c)}
-.tm .hub{--glow:var(--mute);position:relative;grid-column:2;align-self:center;display:grid;place-items:center;width:100%;aspect-ratio:1;margin-top:0;padding:14px;border:1px solid color-mix(in srgb,var(--glow) 35%,var(--rule));border-radius:50%;background:radial-gradient(circle at 50% 38%,color-mix(in srgb,var(--glow) 12%,var(--surface-alt)),var(--surface-alt) 72%);box-shadow:0 0 0 5px color-mix(in srgb,var(--glow) 7%,transparent),0 8px 28px -8px color-mix(in srgb,var(--glow) 55%,transparent);color:var(--ink);font:inherit;cursor:pointer}
+.tm .hub{--glow:var(--mute);position:relative;grid-column:2;align-self:center;display:grid;place-items:center;width:100%;aspect-ratio:1;margin-top:0;padding:14px;border:1px solid var(--rule);border-radius:50%;background:var(--surface-alt);box-shadow:0 1px 2px color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink);font:inherit;cursor:pointer}
 .tm .hub:hover,.tm .hub[aria-pressed=true]{border-color:var(--accent)}
-.tm .hub::before{content:"";position:absolute;inset:6px;border-radius:50%;background:conic-gradient(var(--mix,var(--rule) 0% 100%));mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 6.5px))}
+.tm .hub::before{content:"";position:absolute;inset:7px;border-radius:50%;background:conic-gradient(var(--mix,var(--rule) 0% 100%));mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3.5px))}
 .tm .hub-reading{display:grid;justify-items:center;gap:3px}
-.tm .hub b{font-size:34px;letter-spacing:-.045em;white-space:nowrap}
+.tm .hub b{font-size:34px;letter-spacing:-.03em;white-space:nowrap}
 .tm .hub.long b{font-size:27px}
 .tm .hub b span{margin-left:4px}
 .tm .hub small{font-size:12px;color:var(--mute);text-align:center;line-height:1.25}
-.tm .hub .hub-own{white-space:nowrap;font-size:11px;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,var(--glow) 14%,var(--surface));color:var(--ink);font-weight:600}
+.tm .hub .hub-own{white-space:nowrap;color:var(--ink);font-weight:600}
 .tm .hub .hub-est{font-size:11px;color:var(--faint)}
 .ln path{stroke-linecap:round;stroke-linejoin:round}.ln .cl,.ln .dt{fill:none}
 .ln .wire{opacity:.9;transition:opacity .2s}.ln .wire.dim{opacity:var(--ln-dim,.2)}
@@ -167,7 +156,6 @@ export class TileMap {
     this._t = opts.t || ((k) => k);
     this.sel = null;
     this.sig = "";
-    this.tiers = new Map();
     this.width = 0;
     this.root = document.createElement("div");
     this.root.className = "tm";
@@ -238,8 +226,6 @@ export class TileMap {
       if (this.root.contains(active)) focusKey = active.dataset.k;
       const opened = new Set([...this.root.querySelectorAll(".inactive[open]")].map((details) => details.dataset.group));
       this.root.classList.toggle("v", vertical);
-      const arrows = ["pv", "grid", "bat", "idle"].map((c) =>
-        `<marker id="tm-arrow-${c}" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0L7 3.5L0 7Z" style="fill:var(--${c})"/></marker>`).join("");
       const tile = (s) => `<button class="tile" data-k="${esc(s.k)}" type="button" aria-pressed="false"></button>`;
       const column = (cls, key, { visible, idle }) => {
         const open = opened.has(cls) || idle.some((s) => s.k === this.sel || s.k === focusKey);
@@ -247,19 +233,14 @@ export class TileMap {
           <summary>${esc(this._t("tiles.inactive", { n: idle.length }))}</summary><div class="inactive-list">${idle.map(tile).join("")}</div></details>` : "";
         return `<div class="col ${cls}">${visible.length || idle.length ? `<h4>${esc(this._t(key))}</h4>` : ""}${visible.map(tile).join("")}${inactive}</div>`;
       };
-      this.root.innerHTML = `<svg class="ln" aria-hidden="true"><defs>${arrows}</defs></svg>`
+      this.root.innerHTML = `<svg class="ln" aria-hidden="true"></svg>`
         + column("src", "tiles.sources", groups[0])
         + '<button class="hub" data-k="house" type="button" aria-pressed="false"><span class="hub-reading"></span></button>'
         + column("dst", "tiles.destinations", groups[1]);
       this.lines = new Map();
     }
-    const weigh = (stations) => {
-      const shown = stations.filter((s) => s.value > 0 && !s.na), total = shown.reduce((sum, s) => sum + s.value, 0);
-      return (s) => (shown.length > 1 && total > 0 && s.value > 0 && !s.na ? s.value / total : null);
-    };
-    const shareSrc = weigh(sources), shareDst = weigh(ordered);
-    for (const s of sources) this._fill(s, false, false, vertical ? null : shareSrc(s));
-    for (const s of ordered) this._fill(s, true, s === leader, vertical ? null : shareDst(s));
+    for (const s of sources) this._fill(s, false);
+    for (const s of ordered) this._fill(s, true, s === leader);
     this._hub(model.hub);
     if (!vertical) this._lines(...groups.map(({ visible }) => visible.filter((s) => !s.na && s.lanes.some((lane) => lane.w > 0))));
     this._applySel();
@@ -270,22 +251,8 @@ export class TileMap {
     return this.root.querySelector(`[data-k="${CSS.escape(key)}"]`);
   }
 
-  // Tile size follows the share of its column (with a margin, so a wobbling value does not flip it).
-  _tier(k, share, primary) {
-    const was = this.tiers.get(k);
-    let tier = null;
-    if (share != null && !primary) {
-      if (share >= (was === "l" ? 0.12 : 0.17)) tier = "l";
-      else if (share < (was === "s" ? 0.05 : 0.035)) tier = "s";
-    }
-    this.tiers.set(k, tier);
-    return tier;
-  }
-
-  _fill(s, target, primary = false, share = null) {
+  _fill(s, target, primary = false) {
     const el = this._node(s.k);
-    const tier = this._tier(s.k, share, primary);
-    if (tier) el.dataset.tier = tier; else delete el.dataset.tier;
     const color = s.c === "ink" ? (primary ? "accent" : "mute") : s.c;
     const label = target && s.k === "bat" ? this._t("n.batIn") : target && s.k === "grid" ? this._t("n.feedIn") : s.label;
     const status = s.k === "ev" ? s.pill : !target && (s.k === "grid" || s.k === "bat") && !s.na ? s.pill : "";
@@ -311,8 +278,7 @@ export class TileMap {
     el.title = label;
     el.innerHTML = `<span class="ic">${icon(s.icon)}</span><span class="tile-body"><span class="tile-label"><span class="nm">${esc(label)}</span>${dot}</span>`
       + `<span class="tile-values"><span class="tv"><b${s.na ? ' class="na"' : ""}>${esc(num)}</b>${unit ? `<span>${esc(unit)}</span>` : ""}</span>`
-      + (status ? `<span class="tile-status">${esc(status)}</span>` : "")
-      + (share != null ? `<span class="tile-share">${share < 0.01 ? "&lt;1" : Math.round(share * 100)} %</span>` : "") + "</span>"
+      + (status ? `<span class="tile-status">${esc(status)}</span>` : "") + "</span>"
       + (caption ? `<small>${esc(caption)}</small>` : "") + "</span>" + mix + extra;
   }
 
@@ -347,7 +313,7 @@ export class TileMap {
     for (const [stations, isTarget] of [[sources, false], [targets, true]]) {
       // Width and strength follow the share of this side's total, so a 3 W load stays a thread.
       const side = stations.reduce((sum, s) => sum + s.lanes.reduce((a, lane) => a + Math.max(0, lane.w), 0), 0) || 1;
-      const thick = (w) => 1.3 + 8 * Math.sqrt(Math.max(0, w) / side);
+      const thick = (w) => 1.2 + 6 * Math.sqrt(Math.max(0, w) / side);
       const spread = Math.min(49, 12 * (stations.length - 1)) * Math.PI / 180;
       stations.forEach((s, index) => {
         const bounds = this._node(s.k).getBoundingClientRect();
@@ -376,8 +342,6 @@ export class TileMap {
           const [line, dots] = g.children;
           line.setAttribute("d", d);
           line.setAttribute("style", `stroke:var(--${color});stroke-width:${thick(lane.w).toFixed(1)};stroke-opacity:${(0.5 + 0.5 * Math.sqrt(Math.max(0, lane.w) / side)).toFixed(2)}${lane.w && !lane.na ? "" : ";stroke-dasharray:2 6"}`);
-          const end = isTarget ? "marker-start" : "marker-end";
-          line.setAttribute(end, `url(#tm-arrow-${color})`);
           dots.setAttribute("d", d);
           dots.style.display = lane.w > 0 && !lane.na ? "" : "none";
           dots.style.stroke = `var(--${color})`;
