@@ -54,7 +54,9 @@ const de = {
   // ---------- energy flow ----------
   "flow.title": "Energiefluss", "view.label": "Darstellung", "view.tiles": "Kacheln", "view.band": "Stromband", "view.list": "Wer versorgt wen",
   "motion.pause": "Bewegung anhalten", "motion.resume": "Bewegung fortsetzen",
-  "legend.label": "Farben und Bedienung", "legend.hint": "Tippe auf eine Kachel oder das Haus, um Details zu sehen.",
+  "legend.label": "Farben und Bedienung", "legend.hint": "Tippe auf eine Kachel oder den Verteilwert, um Details zu sehen.",
+  "tiles.sources": "Quellen", "tiles.destinations": "Ziele", "tiles.distribution": "Leistungsverteilung",
+  "tiles.distributed": "werden verteilt", "tiles.inactive": ({ n }) => `Ohne Leistung (${n})`,
   "st.peak": ({ v }) => `Spitze ${v}`, "st.batOf": ({ a, b }) => `${a} von ${b} kWh`, "st.meterOff": "Zähler offline",
   "st.ofHouse": ({ p }) => `${p} % des Hauses`, "st.unplugged": "nicht angesteckt", "st.noMeter": "ohne eigenen Zähler",
   "pill.on": "liefert", "pill.idle": "ruht", "pill.charging": "lädt", "pill.discharging": "entlädt", "pill.rest": "Ruhe",
@@ -312,7 +314,9 @@ const en = {
 
   "flow.title": "Energy flow", "view.label": "View", "view.tiles": "Tiles", "view.band": "Power band", "view.list": "Who powers what",
   "motion.pause": "Pause motion", "motion.resume": "Resume motion",
-  "legend.label": "Colours and controls", "legend.hint": "Tap a tile or the home for details.",
+  "legend.label": "Colours and controls", "legend.hint": "Tap a tile or the distribution total for details.",
+  "tiles.sources": "Sources", "tiles.destinations": "Destinations", "tiles.distribution": "Power distribution",
+  "tiles.distributed": "being distributed", "tiles.inactive": ({ n }) => `Inactive (${n})`,
   "st.peak": ({ v }) => `Peak ${v}`, "st.batOf": ({ a, b }) => `${a} of ${b} kWh`, "st.meterOff": "Meter offline",
   "st.ofHouse": ({ p }) => `${p} % of the home`, "st.unplugged": "not plugged in", "st.noMeter": "no meter of its own",
   "pill.on": "producing", "pill.idle": "idle", "pill.charging": "charging", "pill.discharging": "discharging", "pill.rest": "idle",

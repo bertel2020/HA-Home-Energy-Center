@@ -89,4 +89,4 @@ python3.12 -m venv .venv && .venv/bin/pip install -r requirements_test.txt
 .venv/bin/python -m pytest
 ```
 
-Das Klick-Mockup liegt unter `mockup/index.html`. Das echte Panel lässt sich ohne Home Assistant auf der Testseite `dev/panel-harness.html` prüfen (Repository-Ordner mit `python3 -m http.server` ausliefern). Die Beispieldaten erzeugt `.venv/bin/python dev/make_harness_data.py` aus dem echten Rechenmodell.
+Das [Klick-Mockup für die Übersicht](mockup/uebersicht.html) stellt den Energiefluss in den Mittelpunkt. Der ursprüngliche Entwurf liegt unter `mockup/index.html`. Das echte Panel lässt sich ohne Home Assistant auf der Testseite `dev/panel-harness.html` prüfen (Repository-Ordner mit `python3 -m http.server` ausliefern). Die Beispieldaten erzeugt `.venv/bin/python dev/make_harness_data.py` aus dem echten Rechenmodell.

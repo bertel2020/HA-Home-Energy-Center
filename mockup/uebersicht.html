@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Energy Cockpit · Übersicht</title>
+<style>
+@font-face {
+  font-family: Plex; font-weight: 100 700; font-display: swap;
+  src: url(../custom_components/energy_cockpit/frontend/fonts/ibm-plex-sans-latin.woff2);
+}
+@font-face {
+  font-family: Plex Mono; font-weight: 600; font-display: swap;
+  src: url(../custom_components/energy_cockpit/frontend/fonts/ibm-plex-mono-600-latin.woff2);
+}
+:root {
+  color-scheme: dark;
+  --page:#101715; --surface:#18221f; --raised:#202d28; --line:#304039;
+  --ink:#f2f6f2; --muted:#a9bbb0; --accent:#83e3c4; --tint:#213d34;
+  --pv:#ffb544; --grid:#70b4e0; --ev:#89d7aa; --battery:#63d5c7;
+  --house:#adc0ad; --pump:#a5b1e3; --export:#c9a0f1;
+  --chart-bg:#13201c; --shadow:#0002; --forecast-wire-opacity:.64;
+}
+:root[data-theme=light] {
+  color-scheme: light;
+  --page:#f0f4f0; --surface:#fff; --raised:#edf4ef; --line:#d3dfd8;
+  --ink:#152621; --muted:#435a50; --accent:#096d58; --tint:#e2f5ee;
+  --pv:#ac550b; --grid:#297cac; --ev:#39815a; --battery:#168371;
+  --house:#54775f; --pump:#5c68a7; --export:#8960ba;
+  --chart-bg:#f5f8f5; --shadow:#1633250a; --forecast-wire-opacity:.78;
+}
+* { box-sizing:border-box; }
+body { margin:0; color:var(--ink); background:var(--page); font:16px/1.45 Plex,system-ui,sans-serif; }
+button { color:inherit; font:inherit; cursor:pointer; }
+button:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+button, .panel { -webkit-tap-highlight-color:transparent; }
+[hidden] { display:none !important; }
+h1,h2,h3,p { margin:0; }
+strong, b { font-weight:600; }
+.top { background:var(--surface); border-bottom:1px solid var(--line); }
+.top-inner, main { width:min(1120px,calc(100% - 48px)); margin:auto; }
+.top-inner { min-height:67px; display:flex; align-items:center; justify-content:space-between; gap:16px; }
+.brand { display:flex; align-items:center; gap:11px; font-size:17px; font-weight:600; white-space:nowrap; }
+.brand img { width:36px; height:36px; }
+.top-controls { display:flex; align-items:center; gap:14px; }
+.sample { color:var(--muted); font-size:13px; }
+.icon-btn, .quiet { display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:7px 10px; min-height:36px; border:1px solid var(--line); border-radius:9px; background:var(--surface); }
+.icon-btn { width:38px; padding:0; }
+svg { display:block; }
+main { padding:31px 0 42px; }
+.hero { display:flex; align-items:end; justify-content:space-between; gap:24px; margin-bottom:22px; }
+.period { display:inline-flex; align-items:center; gap:7px; margin-bottom:10px; color:var(--accent); font-size:13px; font-weight:600; }
+.period::before, .dot { width:8px; height:8px; flex:none; border-radius:50%; background:var(--tone,var(--accent)); }
+.period::before { content:""; }
+h1 { font-size:clamp(28px,4vw,47px); line-height:1.04; letter-spacing:-.043em; max-width:650px; }
+.hero p { margin-top:10px; color:var(--muted); }
+.summary { display:grid; grid-template-columns:repeat(2,minmax(118px,1fr)); gap:8px; flex:none; }
+.metric { border-left:1px solid var(--line); padding-left:16px; }
+.metric small, .metric strong { display:block; white-space:nowrap; }
+.metric small { color:var(--muted); font-size:13px; }
+.metric strong, .num { font-family:Plex Mono,ui-monospace,monospace; font-weight:600; }
+.metric strong { margin-top:4px; font-size:20px; letter-spacing:-.04em; }
+.panel { background:var(--surface); border:1px solid var(--line); border-radius:17px; box-shadow:0 10px 40px var(--shadow); }
+.flow { overflow:hidden; }
+.flow-top { padding:19px 22px 12px; display:flex; gap:12px; justify-content:space-between; align-items:center; flex-wrap:wrap; }
+h2 { font-size:20px; letter-spacing:-.02em; }
+.segment { display:inline-flex; gap:2px; padding:3px; border:1px solid var(--line); border-radius:10px; background:var(--chart-bg); }
+.segment button { border:0; background:none; padding:6px 11px; border-radius:7px; font-size:13px; color:var(--muted); }
+.segment button[aria-pressed=true] { color:var(--ink); background:var(--raised); font-weight:600; }
+.flow-content { padding:0 22px; }
+.chart { --label:158px; position:relative; height:306px; }
+.chart-head { position:absolute; top:3px; color:var(--muted); font-size:12px; font-weight:600; }
+.chart-head.right { right:0; width:var(--label); text-align:left; padding-left:12px; }
+.plot { position:absolute; inset:24px var(--label) 0; width:calc(100% - var(--label)*2); height:calc(100% - 24px); overflow:visible; }
+.plot .ribbon { --strength:86%; transition:opacity .2s ease; }
+.plot .ribbon[data-estimate] { --strength:52%; }
+.plot .ribbon.active { --strength:100%; }
+.plot .ribbon.faded { opacity:.13; }
+.ribbon path { fill:color-mix(in srgb,var(--source-color) var(--strength),var(--surface)); stroke:var(--surface); stroke-width:.65; vector-effect:non-scaling-stroke; }
+.nodes { position:absolute; inset:24px 0 0; pointer-events:none; }
+.node { position:absolute; width:var(--label); transform:translateY(-50%); pointer-events:auto; background:transparent; border:0; border-radius:7px; padding:7px 12px 7px 0; display:grid; gap:3px; text-align:left; }
+.node[data-side=right] { right:0; padding:7px 0 7px 12px; }
+.node[aria-pressed=true] { background:var(--raised); }
+.node-name { display:flex; align-items:center; gap:7px; color:var(--muted); font-size:14px; line-height:1.15; }
+.node strong { font-size:18px; line-height:1.15; }
+.legend { display:flex; align-items:center; gap:8px; min-height:42px; font-size:13px; color:var(--muted); }
+.legend .quiet { margin-left:auto; min-height:30px; padding:3px 8px; font-size:12px; }
+.detail { display:flex; gap:10px 16px; align-items:center; flex-wrap:wrap; margin:5px 0 13px; padding:11px 13px; background:var(--raised); border-radius:10px; font-size:14px; }
+.detail span { color:var(--muted); }
+.detail button { margin-left:auto; }
+.detail-links { display:contents; }
+.tile-map { position:relative; isolation:isolate; display:grid; gap:clamp(36px,6.6vw,92px); grid-template-columns:minmax(155px,218px) 124px minmax(155px,325px); justify-content:center; align-items:start; padding:13px 0; }
+.tile-side { display:grid; gap:8px; }
+.tile-side h3 { font-size:12px; color:var(--muted); font-weight:600; }
+.tile { display:grid; grid-template-columns:32px minmax(0,1fr); align-items:center; gap:5px 10px; text-align:left; width:100%; min-height:56px; padding:8px 10px; border:1px solid var(--line); border-radius:11px; background:var(--chart-bg); }
+.tile:hover,.tile[aria-pressed=true] { border-color:var(--tone); }
+.tile[data-primary] { grid-template-columns:40px minmax(0,1fr); gap:8px 11px; padding:11px 12px; border-color:color-mix(in srgb,var(--tone) 50%,var(--line)); background:color-mix(in srgb,var(--tone) 10%,var(--chart-bg)); }
+.tile[data-primary] b { font-size:25px; letter-spacing:-.04em; }
+.tile[data-primary] .tile-status { flex-basis:100%; }
+.tile-side[data-side=sources] b { font-size:19px; }
+.tile[data-dim] { opacity:.53; }
+.tile-icon { display:grid; place-items:center; width:32px; height:32px; border-radius:8px; color:var(--tone); background:color-mix(in srgb,var(--tone) 13%,var(--chart-bg)); }
+.tile[data-primary] .tile-icon { width:40px; height:40px; }
+.tile-label { display:flex; align-items:center; gap:6px; font-size:13px; color:var(--muted); line-height:1.15; }
+.tile-label .dot { width:7px; height:7px; }
+.tile b { display:block; margin-top:3px; font-size:16px; line-height:1.2; }
+.tile-status { color:var(--accent); font-size:12px; }
+.tile-values { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 6px; }
+.tile-mix { grid-column:2; display:flex; gap:2px; height:4px; margin-top:1px; border-radius:5px; overflow:hidden; }
+.tile-mix i { background:var(--tone); }
+.tile-spark { grid-column:2; width:100%; max-height:24px; color:var(--pv); }
+.tile-hub { display:grid; position:relative; place-items:center; width:100%; aspect-ratio:1; margin-top:48px; border:1px solid var(--line); border-radius:50%; background:var(--chart-bg); }
+.hub-ring { position:absolute; inset:5px; border-radius:50%; background:conic-gradient(var(--mix)); mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px)); }
+.hub-reading { display:grid; justify-items:center; align-content:center; gap:3px; padding:8px; }
+.hub-reading span { color:var(--muted); font-size:12px; }
+.tile-hub b { font-size:21px; }
+.tile-wires { position:absolute; inset:0; width:100%; height:100%; z-index:-1; pointer-events:none; }
+.tile-wires path { stroke-linecap:round; stroke-linejoin:round; }
+.tile-wires .wire { opacity:.88; }
+.tile-wires .wire[data-estimate] { opacity:var(--forecast-wire-opacity); }
+.tile-wires .wire[data-dim] { opacity:.16; }
+.detail .trace { display:none; }
+.matrix { min-height:306px; padding:8px 0 16px; }
+.matrix h3 { margin:7px 0 9px; font-size:14px; color:var(--muted); font-weight:500; }
+.matrix button { display:flex; align-items:center; width:100%; justify-content:space-between; gap:10px; margin-bottom:5px; background:var(--chart-bg); border:1px solid var(--line); border-radius:10px; padding:11px 12px; text-align:left; }
+.matrix button[aria-pressed=true] { border-color:var(--accent); }
+.timeline { border-top:1px solid var(--line); padding:12px 22px 14px; display:grid; grid-template-columns:auto 1fr; gap:14px; align-items:center; }
+.timeline h3 { font-size:13px; white-space:nowrap; }
+.timeline-track { position:relative; display:grid; grid-template-columns:repeat(3,1fr); gap:5px; }
+.timeline-track button { display:grid; grid-template-columns:auto auto; justify-content:center; gap:6px; align-items:center; padding:7px; min-height:38px; background:var(--chart-bg); border:1px solid var(--line); border-radius:7px; color:var(--muted); font-size:13px; }
+.timeline-track button[aria-pressed=true] { color:var(--accent); border-color:var(--accent); background:var(--tint); font-weight:600; }
+.timeline-track time { white-space:nowrap; }
+.lower { display:grid; grid-template-columns:1.65fr 1fr; gap:12px; margin-top:12px; }
+.today,.idea { padding:16px 21px 18px; }
+.today header { display:flex; align-items:center; gap:12px; }
+.today header small { color:var(--muted); }
+.totals { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-top:14px; }
+.totals small { display:flex; align-items:center; gap:6px; color:var(--muted); font-size:12px; }
+.totals b { display:block; margin-top:4px; font-size:16px; }
+.idea { display:grid; grid-template-columns:34px 1fr; gap:10px; align-items:start; }
+.idea .bulb { display:grid; place-items:center; width:34px; height:34px; background:var(--tint); color:var(--accent); border-radius:9px; }
+.idea p { font-size:14px; color:var(--muted); margin-top:6px; }
+.idea strong { color:var(--ink); }
+@media (max-width:780px) {
+  .hero { display:block; }
+  .summary { width:max-content; margin-top:17px; }
+  .lower { grid-template-columns:1fr; }
+  .tile-map { gap:clamp(25px,6vw,48px); grid-template-columns:minmax(120px,1fr) 110px minmax(120px,1.3fr); }
+}
+@media (max-width:570px) {
+  .tile-map { grid-template-columns:1fr; gap:11px; padding:5px 0 9px; }
+  .tile-side { gap:6px 8px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .tile-side h3,.tile[data-primary],.tile:only-of-type { grid-column:1/-1; }
+  .tile-side[data-side=targets] > .tile:last-child:nth-of-type(even) { grid-column:1/-1; }
+  .tile-hub { display:block; aspect-ratio:auto; margin:0; overflow:hidden; border-radius:9px; }
+  .hub-reading { display:flex; align-items:baseline; gap:7px; padding:7px 10px 10px; }
+  .hub-reading span { font-size:12px; }
+  .tile-hub b { font-size:15px; }
+  .hub-ring { inset:auto 0 0; height:3px; border-radius:0; mask:none; background:linear-gradient(to right,var(--mix)); }
+  .tile-wires { display:none; }
+  .tile { grid-template-columns:26px minmax(0,1fr); gap:4px 6px; padding:6px 7px; }
+  .tile-icon { width:26px; height:26px; }
+  .tile-label { font-size:12px; }
+  .tile b { font-size:14px; }
+  .tile[data-primary] { padding:9px 10px; }
+  .tile[data-primary] b { font-size:23px; }
+  .tile-side[data-side=sources] b { font-size:16px; }
+  .tile-spark { max-height:18px; }
+  .detail[data-tiles] { display:grid; gap:7px; }
+  .detail[data-tiles] .detail-links { display:none; }
+  .detail[data-tiles] .trace { display:grid; gap:6px; }
+  .trace-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(34px,.55fr) auto; align-items:center; gap:9px; }
+  .trace-row svg { width:100%; height:12px; color:var(--tone); }
+  .trace-row .num { color:var(--ink); }
+}
+@media (375px <= width <= 570px) {
+  .tile-side[data-side=targets] { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .tile-side[data-side=targets] > .tile:nth-of-type(4):last-child { grid-column:auto; }
+  .tile-side[data-side=targets]:has(.tile:nth-of-type(4)) .tile:not([data-primary]) {
+    grid-template-columns:minmax(0,1fr); align-content:start; min-height:84px;
+  }
+  .tile-side[data-side=targets]:has(.tile:nth-of-type(4)) .tile:not([data-primary]) .tile-icon { width:21px; height:21px; }
+  .tile-side[data-side=targets]:has(.tile:nth-of-type(4)) .tile:not([data-primary]) .tile-mix { grid-column:1; }
+}
+@media (max-width:530px) {
+  .top-inner,main { width:calc(100% - 24px); }
+  .top-inner { min-height:56px; }
+  .top-controls { gap:8px; }
+  .brand { gap:7px; font-size:15px; }
+  .brand img { width:30px; height:30px; }
+  .sample { font-size:11px; }
+  main { padding-top:21px; }
+  .hero { margin-bottom:16px; }
+  .hero p { font-size:14px; margin-top:7px; }
+  .summary { width:100%; gap:7px; margin-top:13px; }
+  .metric { padding-left:8px; }
+  .metric strong { font-size:17px; }
+  .flow-top { padding:12px 12px 7px; column-gap:6px; }
+  .flow-top h2 { font-size:17px; }
+  .segment button { padding:5px 7px; }
+  .flow-content { padding:0 12px; }
+  .chart { --label:91px; height:304px; }
+  .node-name { font-size:12px; gap:5px; }
+  .node strong { font-size:14px; }
+  .chart-head.right,.node[data-side=right] { padding-left:8px; }
+  .legend { font-size:12px; }
+  .timeline { display:block; padding:10px 12px 12px; }
+  .timeline h3 { margin-bottom:6px; }
+  .timeline-track button { display:flex; flex-direction:column; gap:1px; min-height:44px; padding:4px; font-size:12px; }
+  .today,.idea { padding:14px 12px; }
+  .totals { grid-template-columns:repeat(2,1fr); row-gap:11px; }
+}
+@media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <div class="brand"><img src="../custom_components/energy_cockpit/brand/icon.png" alt="">Energy Cockpit</div>
+    <div class="top-controls">
+      <span class="sample">Beispieldaten</span>
+      <button class="icon-btn" id="theme" type="button" aria-label="Helle Ansicht aktivieren" title="Farbschema umschalten"></button>
+    </div>
+  </div>
+</header>
+<main>
+  <section class="hero" aria-labelledby="headline">
+    <div>
+      <span class="period" id="period"></span>
+      <h1 id="headline"></h1>
+      <p id="subtitle"></p>
+    </div>
+    <div class="summary" id="summary"></div>
+  </section>
+  <section class="panel flow" aria-labelledby="flow-title">
+    <div class="flow-top">
+      <h2 id="flow-title">Energiefluss</h2>
+      <div class="segment" id="views" role="group" aria-label="Darstellung">
+        <button type="button" data-view="band" aria-pressed="true">Stromband</button>
+        <button type="button" data-view="tiles" aria-pressed="false">Kacheln</button>
+        <button type="button" data-view="list" aria-pressed="false">Liste</button>
+      </div>
+    </div>
+    <div class="flow-content">
+      <div class="chart" id="chart">
+        <span class="chart-head">Quellen</span>
+        <span class="chart-head right">Ziele</span>
+        <svg class="plot" id="plot" viewBox="0 0 600 282" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div class="nodes" id="nodes"></div>
+      </div>
+      <div class="tile-map" id="tiles" hidden></div>
+      <div class="matrix" id="matrix" hidden></div>
+      <div class="legend" id="legend"><span id="hint">Die Breite zeigt die Leistung.</span><button type="button" id="live" class="quiet" hidden>Zurück zu live</button></div>
+      <div class="detail" id="detail" hidden></div>
+    </div>
+    <div class="timeline">
+      <h3>Zeitpunkt</h3>
+      <div class="timeline-track" id="moments" role="group" aria-label="Zeitpunkt des Energieflusses">
+        <button type="button" data-moment="past" aria-pressed="false">Verlauf <time>09:00</time></button>
+        <button type="button" data-moment="live" aria-pressed="true">Live <time>12:18</time></button>
+        <button type="button" data-moment="next" aria-pressed="false">Prognose <time>16:00</time></button>
+      </div>
+    </div>
+  </section>
+  <div class="lower">
+    <section class="panel today" aria-labelledby="today">
+      <header><h2 id="today">Heute</h2><small>bis 12:18 Uhr</small></header>
+      <div class="totals">
+        <div><small><i class="dot" style="--tone:var(--pv)"></i>Solarertrag</small><b class="num">9,4 kWh</b></div>
+        <div><small><i class="dot" style="--tone:var(--house)"></i>Verbrauch</small><b class="num">14,8 kWh</b></div>
+        <div><small><i class="dot" style="--tone:var(--grid)"></i>Netzbezug</small><b class="num">6,6 kWh</b></div>
+        <div><small><i class="dot" style="--tone:var(--export)"></i>Einspeisung</small><b class="num">0,8 kWh</b></div>
+      </div>
+    </section>
+    <section class="panel idea" aria-labelledby="recommendation">
+      <div class="bulb" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 18h6m-5 3h4m-5-6v-1c0-1.6-3-2.6-3-6a6 6 0 0 1 12 0c0 3.4-3 4.4-3 6v1z"/></svg>
+      </div>
+      <div><h2 id="recommendation">Günstig laden</h2><p>Das günstigste Netzstromfenster ist <strong>morgen von 03 bis 06 Uhr</strong>.</p></div>
+    </section>
+  </div>
+</main>
+<script>
+const nodes = {
+  solar: {label: "Solar", color: "pv"},
+  grid: {label: "Netzbezug", color: "grid"},
+  discharge: {label: "Akku entlädt", color: "battery"},
+  ev: {label: "Wallbox", color: "ev"},
+  house: {label: "Haushalt", color: "house"},
+  pump: {label: "Wärmepumpe", color: "pump"},
+  charge: {label: "Akku lädt", color: "battery"},
+  export: {label: "Einspeisung", color: "export"},
+};
+const moments = {
+  live: {
+    period: "Live · 12:18 Uhr", headline: "Die Wallbox lädt mit 4,20 kW",
+    subtitle: "Solar liefert den größten Teil der Ladeleistung.",
+    batterySoc: 62, solarPoint: 4,
+    metrics: [["Netzbezug", "1,62 kW"], ["Netzkosten jetzt", "0,46 €/h"]],
+    sources: ["solar", "grid"], targets: ["ev", "house", "pump", "charge"],
+    flows: [
+      ["solar", "ev", 3.10], ["solar", "house", 1.10], ["solar", "pump", .48], ["solar", "charge", .70],
+      ["grid", "ev", 1.10], ["grid", "house", .40], ["grid", "pump", .12],
+    ],
+  },
+  past: {
+    period: "Verlauf · 09:00 Uhr", headline: "Das Haus bezog 1,50 kW aus dem Netz",
+    subtitle: "Die Wärmepumpe war der größte einzelne Verbraucher.",
+    solarPoint: 2,
+    metrics: [["Solar", "1,14 kW"], ["Netzkosten damals", "0,43 €/h"]],
+    sources: ["solar", "grid"], targets: ["house", "pump"],
+    flows: [["solar", "house", .46], ["solar", "pump", .68], ["grid", "house", .74], ["grid", "pump", .76]],
+  },
+  next: {
+    period: "Prognose · 16:00 Uhr", headline: "Solar könnte 0,75 kW einspeisen",
+    subtitle: "In dieser Prognose deckt die PV-Anlage den gesamten Verbrauch.",
+    batterySoc: 81, solarPoint: 6,
+    metrics: [["Solar erwartet", "2,75 kW"], ["Netzbezug erwartet", "0,00 kW"]],
+    sources: ["solar"], targets: ["house", "pump", "charge", "export"],
+    flows: [["solar", "house", .96], ["solar", "pump", .44], ["solar", "charge", .60], ["solar", "export", .75]],
+  },
+};
+const $ = id => document.getElementById(id);
+const fmt = new Intl.NumberFormat("de-DE", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const power = value => value < 1 ? `${Math.round(value * 1000)} W` : `${fmt.format(value)} kW`;
+const state = {moment: "live", view: "band", selected: null};
+const sides = ["sources", "targets"];
+const marker = key => `<span class="node-name"><i class="dot" style="--tone:var(--${nodes[key].color})"></i>${nodes[key].label}</span>`;
+const paths = (item, key) => item.flows.filter(([source, target]) => source === key || target === key);
+const sum = (item, key) => paths(item, key).reduce((total, [, , value]) => total + value, 0);
+const filtered = (source, target) => state.selected && ![source, target].includes(state.selected);
+
+function renderGraph(item) {
+  const height = 282;
+  const scale = 200 / Math.max(4, item.flows.reduce((total, [, , value]) => total + value, 0));
+  const map = {};
+  for (const side of sides) {
+    const keys = item[side];
+    const heights = keys.map(key => Math.max(34, sum(item, key) * scale));
+    const gap = 14;
+    let y = (height - heights.reduce((a, b) => a + b, 0) - gap * (keys.length - 1)) / 2;
+    keys.forEach((key, index) => {
+      const center = y + heights[index] / 2;
+      map[key] = {center, offset: center - sum(item, key) * scale / 2};
+      y += heights[index] + gap;
+    });
+  }
+  $("nodes").innerHTML = sides.flatMap(side => item[side].map(key => {
+    const position = map[key].center / height * 100;
+    return `<button type="button" class="node" data-key="${key}" data-side="${side === "targets" ? "right" : "left"}" style="top:${position}%"
+      aria-pressed="${state.selected === key}">${marker(key)}<strong class="num">${power(sum(item, key))}</strong></button>`;
+  })).join("");
+  const curves = item.flows.map(([source, target, value]) => {
+    const topStart = map[source].offset;
+    const topEnd = map[target].offset;
+    const weight = value * scale;
+    const bottomStart = topStart + weight;
+    const bottomEnd = topEnd + weight;
+    map[source].offset = bottomStart;
+    map[target].offset = bottomEnd;
+    const path = `M0,${topStart} C220,${topStart} 380,${topEnd} 600,${topEnd}
+      L600,${bottomEnd} C380,${bottomEnd} 220,${bottomStart} 0,${bottomStart} Z`;
+    const appearance = filtered(source, target) ? "faded" : state.selected ? "active" : "";
+    return `<g class="ribbon ${appearance}" style="--source-color:var(--${nodes[source].color})"${state.moment === "next" ? " data-estimate" : ""}>
+      <path d="${path}" fill="var(--${nodes[source].color})"/></g>`;
+  });
+  $("plot").innerHTML = curves.join("");
+}
+
+const symbols = {
+  solar: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/>',
+  grid: '<path d="m8 22 4-20 4 20m-9-9h10M9 8h6M5 18h14"/>',
+  export: '<path d="M5 12h14m-5-5 5 5-5 5"/>',
+  ev: '<path d="m4 10 2-5h12l2 5m-16 0h16v7H4zm2 7v2m12-2v2M7 14h2m6 0h2"/>',
+  house: '<path d="m3 11 9-8 9 8M6 10v10h12V10m-8 10v-6h4v6"/>',
+  pump: '<path d="M6 20c-4-3 3-5 0-9m6 9c-4-3 3-5 0-9m6 9c-4-3 3-5 0-9M4 5h16"/>',
+  charge: '<rect x="3" y="7" width="17" height="10" rx="2"/><path d="M22 10v4m-13-2h5m-2.5-2.5v5"/>',
+  discharge: '<rect x="3" y="7" width="17" height="10" rx="2"/><path d="M22 10v4m-13-2h5"/>',
+};
+const symbol = (key, size = 17) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+  stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${symbols[key]}</svg>`;
+const narrowTiles = matchMedia("(max-width:570px)");
+const rankedTargets = item => [...item.targets].sort((a, b) => sum(item, b) - sum(item, a));
+
+function solarSpark(point) {
+  const readings = [0, .28, 1.14, 3.55, 5.38, 4.52, 2.75, .95, 0];
+  const pairs = readings.map((value, index) => [3 + 14 * index, 25 - value * 4]);
+  const current = pairs[point];
+  return `<svg class="tile-spark" viewBox="0 0 118 28" preserveAspectRatio="none" role="img" aria-label="Solarleistung im Tagesverlauf">
+    <path d="M3 25H115" stroke="var(--line)" fill="none" vector-effect="non-scaling-stroke"/>
+    <polyline points="${pairs.slice(0, 5).join(" ")}" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    <polyline points="${pairs.slice(4).join(" ")}" fill="none" stroke="currentColor" stroke-opacity=".64" stroke-width="1.5" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>
+    <circle cx="${current[0]}" cy="${current[1]}" r="2" fill="currentColor"/>
+  </svg>`;
+}
+
+function powerMix(item, key) {
+  const links = paths(item, key);
+  const total = sum(item, key);
+  const label = links.map(([source, , value]) => `${nodes[source].label} ${Math.round(value / total * 100)} %`).join(", ");
+  const bars = links.map(([source, , value]) => `<i style="--tone:var(--${nodes[source].color});flex:${value / total * 100}"></i>`).join("");
+  return `<span class="tile-mix" role="img" aria-label="Strommix: ${label}" title="${label}">${bars}</span>`;
+}
+
+function renderTiles(item) {
+  const ranked = rankedTargets(item);
+  const tile = key => {
+    const source = item.sources.includes(key);
+    const links = paths(item, key);
+    const related = links.some(link => link.includes(state.selected));
+    const dim = state.selected && key !== state.selected && !related;
+    const status = {ev: "Lädt", charge: `${item.batterySoc} %`}[key];
+    const origin = !source && links.length === 1 ? nodes[links[0][0]] : null;
+    const dot = origin ? `<i class="dot" style="--tone:var(--${origin.color})" role="img"
+      aria-label="Versorgt durch ${origin.label}" title="${origin.label}"></i>` : "";
+    return `<button class="tile" type="button" data-key="${key}"${dim ? " data-dim" : ""}${key === ranked[0] ? " data-primary" : ""}
+      aria-pressed="${state.selected === key}" style="--tone:var(--${nodes[key].color})">
+      <span class="tile-icon">${symbol(key)}</span>
+      <span><span class="tile-label">${nodes[key].label}${dot}</span><span class="tile-values"><b class="num">${power(sum(item, key))}</b>
+        ${status ? `<span class="tile-status"${key === "charge" ? ` aria-label="Akkuladestand ${status}"` : ""}>${status}</span>` : ""}</span></span>
+      ${key === "solar" ? solarSpark(item.solarPoint) : source || origin ? "" : powerMix(item, key)}
+    </button>`;
+  };
+  const [sources, targets] = sides.map(side => `<div class="tile-side" data-side="${side}">
+    <h3>${side === "sources" ? "Quellen" : "Ziele"}</h3>${(side === "sources" ? item.sources : ranked).map(tile).join("")}</div>`);
+  const total = item.flows.reduce((value, [, , load]) => value + load, 0);
+  let end = 0;
+  const mix = item.sources.map((key, index) => {
+    const start = end;
+    end = index === item.sources.length - 1 ? 100 : end + sum(item, key) / total * 100;
+    return `var(--${nodes[key].color}) ${start}% ${end}%`;
+  }).join(",");
+  $("tiles").innerHTML = `<svg class="tile-wires" aria-hidden="true"></svg>${sources}
+    <div class="tile-hub">
+      <span class="hub-ring" style="--mix:${mix}" aria-hidden="true"></span>
+      <div class="hub-reading"><b class="num">${power(total)}</b><span>werden verteilt</span></div>
+    </div>${targets}`;
+  drawWires(item);
+}
+
+function drawWires(item) {
+  const map = $("tiles");
+  if (map.hidden || narrowTiles.matches) return;
+  const bounds = map.getBoundingClientRect();
+  const rect = element => {
+    const b = element.getBoundingClientRect();
+    const x = b.left - bounds.left, y = b.top - bounds.top;
+    return {x, right: x + b.width, cx: x + b.width / 2, cy: y + b.height / 2};
+  };
+  const hub = rect(map.querySelector(".tile-hub"));
+  const radius = (hub.right - hub.x) / 2;
+  const hubEdge = (y, side) => hub.cx + side * Math.sqrt(Math.max(0, radius ** 2 - (y - hub.cy) ** 2));
+  const tile = key => rect(map.querySelector(`[data-key="${key}"]`));
+  const wire = (path, source, value, dim) => {
+    const color = `var(--${nodes[source].color})`;
+    return `<g class="wire"${dim ? " data-dim" : ""}${state.moment === "next" ? " data-estimate" : ""}><path d="${path}" fill="none" stroke="${color}" stroke-width="${Math.min(4, 1.7 + value * .5)}"
+      marker-end="url(#arrow-${source})" ${state.moment === "next" ? 'stroke-dasharray="3 5"' : ""}/></g>`;
+  };
+  const sources = item.sources.map((key, index) => {
+    const box = tile(key);
+    const spread = index - (item.sources.length - 1) / 2;
+    const dim = state.selected && !paths(item, key).some(link => link.includes(state.selected));
+    const y = hub.cy + spread * 44, x = hubEdge(y, -1) + 1;
+    const mid = (box.right + x) / 2;
+    return wire(`M${box.right} ${box.cy} C${mid} ${box.cy} ${mid} ${y} ${x} ${y}`, key, sum(item, key), dim);
+  });
+  const targets = rankedTargets(item).flatMap((key, index) => {
+    const box = tile(key);
+    const links = paths(item, key).sort((a, b) => b[2] - a[2]);
+    return links.map(([source, target, value], lane) => {
+      const offset = (lane - (links.length - 1) / 2) * 6;
+      const endY = box.cy + offset;
+      const dim = filtered(source, target);
+      const spread = index - (item.targets.length - 1) / 2;
+      const startY = hub.cy + spread * 24 + offset, startX = hubEdge(startY, 1) - 1;
+      const mid = (startX + box.x) / 2;
+      return wire(`M${startX} ${startY} C${mid} ${startY} ${mid} ${endY} ${box.x} ${endY}`, source, value, dim);
+    });
+  });
+  const svg = map.querySelector(".tile-wires");
+  svg.setAttribute("viewBox", `0 0 ${bounds.width} ${bounds.height}`);
+  const arrows = item.sources.map(key => `<marker id="arrow-${key}" markerWidth="7" markerHeight="7"
+    refX="7" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L7 3.5L0 7Z" fill="var(--${nodes[key].color})"/></marker>`).join("");
+  svg.innerHTML = `<defs>${arrows}</defs>` + [...sources, ...targets].join("");
+}
+new ResizeObserver(() => drawWires(moments[state.moment])).observe($("tiles"));
+narrowTiles.addEventListener("change", () => drawWires(moments[state.moment]));
+
+function renderMatrix(item) {
+  $("matrix").innerHTML = sides.map(side => `<h3>${side === "sources" ? "Quellen" : "Ziele"}</h3>
+    <div>${item[side].map(key => `<button type="button"
+      data-key="${key}" aria-pressed="${state.selected === key}">${marker(key)}<b class="num">${power(sum(item, key))}</b></button>`).join("")}</div>`
+  ).join("");
+}
+
+function renderDetail(item) {
+  const key = state.selected;
+  $("detail").hidden = !key;
+  if (!key) return;
+  $("detail").toggleAttribute("data-tiles", state.view === "tiles");
+  const from = item.sources.includes(key);
+  const links = paths(item, key).map(([source, target, value]) => ({
+    label: nodes[from ? target : source].label,
+    tone: nodes[source].color,
+    value: power(value),
+  }));
+  const numbers = links.map(link => `<span>${link.label} <b class="num">${link.value}</b></span>`).join("");
+  const trace = state.view === "tiles" ? `<div class="trace">${links.map(link => `<div class="trace-row">
+    <span>${link.label}</span>
+    <svg viewBox="0 0 40 12" preserveAspectRatio="none" style="--tone:var(--${link.tone})" aria-hidden="true">
+      <path d="M1 6H38M32 2L38 6L32 10" fill="none" stroke="currentColor" stroke-width="1.5"
+        stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+    </svg>
+    <b class="num">${link.value}</b></div>`).join("")}</div>` : "";
+  $("detail").innerHTML = `<strong>${nodes[key].label} ${from ? "versorgt" : "erhält Strom aus"}</strong>
+    <div class="detail-links">${numbers}</div>${trace}<button class="quiet" type="button" id="clear" aria-label="Auswahl aufheben">Zurücksetzen</button>`;
+}
+
+function render() {
+  const item = moments[state.moment];
+  $("period").textContent = item.period;
+  $("headline").textContent = item.headline;
+  $("subtitle").textContent = item.subtitle;
+  $("summary").innerHTML = item.metrics.map(([label, amount]) =>
+    `<div class="metric"><small>${label}</small><strong>${amount}</strong></div>`).join("");
+  $("chart").hidden = state.view !== "band";
+  $("tiles").hidden = state.view !== "tiles";
+  $("matrix").hidden = state.view !== "list";
+  $("hint").hidden = state.view === "list" || (state.view === "tiles" && !!state.selected);
+  $("hint").textContent = state.view === "tiles" ? "Kachel auswählen für die genaue Aufteilung." : "Die Farbe zeigt die Quelle, die Breite die Leistung.";
+  $("legend").hidden = $("hint").hidden && state.moment === "live";
+  if (state.view === "band") renderGraph(item);
+  else if (state.view === "tiles") renderTiles(item);
+  else renderMatrix(item);
+  renderDetail(item);
+  $("live").hidden = state.moment === "live";
+  for (const button of $("views").querySelectorAll("button")) button.setAttribute("aria-pressed", button.dataset.view === state.view);
+  for (const button of $("moments").querySelectorAll("button")) button.setAttribute("aria-pressed", button.dataset.moment === state.moment);
+}
+function pick(moment) {
+  state.moment = moment;
+  state.selected = null;
+  render();
+}
+$("moments").addEventListener("click", event => {
+  const button = event.target.closest("[data-moment]");
+  if (button) pick(button.dataset.moment);
+});
+$("live").addEventListener("click", () => {
+  pick("live");
+  $("moments").querySelector('[data-moment="live"]').focus();
+});
+$("views").addEventListener("click", event => {
+  const button = event.target.closest("[data-view]");
+  if (!button) return;
+  state.view = button.dataset.view;
+  render();
+});
+document.querySelector(".flow-content").addEventListener("click", event => {
+  const key = event.target.closest("[data-key]")?.dataset.key;
+  if (!key && !event.target.closest("#clear")) return;
+  const previous = state.selected;
+  state.selected = state.selected === key ? null : key || null;
+  render();
+  const activeView = $({band: "chart", tiles: "tiles", list: "matrix"}[state.view]);
+  activeView.querySelector(`[data-key="${key || previous}"]`)?.focus();
+});
+function applyTheme(mode) {
+  document.documentElement.dataset.theme = mode;
+  const isLight = mode === "light";
+  const label = isLight ? "Dunkle Ansicht aktivieren" : "Helle Ansicht aktivieren";
+  $("theme").setAttribute("aria-label", label);
+  $("theme").title = label;
+  $("theme").innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+    ${isLight ? '<path d="M20 15.4A8.8 8.8 0 0 1 8.6 4 8.8 8.8 0 1 0 20 15.4Z"/>' : '<circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/>'}
+    </svg>`;
+}
+applyTheme("dark");
+$("theme").addEventListener("click", () => applyTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light"));
+render();
+</script>
+</body>
+</html>
