@@ -179,8 +179,6 @@ async def test_ev_control_is_admin_only_and_validated(hass: HomeAssistant, hass_
     hass.states.async_set("select.evcc_mode", "pv", {"options": ["off", "pv", "minpv", "now"]})
     hass.states.async_set("number.evcc_limit", "80", {"min": 20, "max": 100, "step": 5})
     hass.states.async_set("binary_sensor.evcc_connected", "off")
-    select_calls = async_mock_service(hass, "select", "select_option")
-    number_calls = async_mock_service(hass, "number", "set_value")
     data = {**MAPPING, "ev_power": "sensor.ev", "ev_soc": "sensor.ev_soc", "ev_capacity": 94.9,
             "ev_mode_entity": "select.evcc_mode", "ev_target_entity": "number.evcc_limit",
             "ev_connected": "binary_sensor.evcc_connected"}
@@ -188,6 +186,9 @@ async def test_ev_control_is_admin_only_and_validated(hass: HomeAssistant, hass_
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
+    # After setup: the entry loads the real select and number domains, which register these.
+    select_calls = async_mock_service(hass, "select", "select_option")
+    number_calls = async_mock_service(hass, "number", "set_value")
 
     ev = entry.runtime_data.payload()["ev"]
     assert ev["mode"] == "pv" and ev["target"] == 80 and ev["connected"] is False
@@ -325,13 +326,14 @@ async def _setup_car(hass: HomeAssistant, mode: str = "pv", options: list[str] |
         calls.append(call.data["option"])
         hass.states.async_set("select.evcc_mode", call.data["option"], {"options": options})
 
-    hass.services.async_register("select", "select_option", select_option)
     conf = {**MAPPING, "ev_power": "sensor.wallbox", "ev_soc": "sensor.ev_soc", "ev_capacity": 94.9, "ev_target": 80,
             "ev_mode_entity": "select.evcc_mode", "ev_connected": "binary_sensor.plugged"}
     entry = MockConfigEntry(domain=DOMAIN, data=conf)
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
+    # After setup: the entry loads the real select domain, which registers its own service.
+    hass.services.async_register("select", "select_option", select_option)
     coordinator = entry.runtime_data
     # Timeline: expensive now, cheap hours 2 to 4 ahead.
     t0 = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
@@ -604,3 +606,47 @@ async def test_no_automation_switch_without_a_charge_mode(hass: HomeAssistant) -
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     assert not hass.states.async_entity_ids("switch")
+
+
+async def test_hand_back_waits_for_an_unavailable_mode_entity(hass: HomeAssistant, hass_ws_client) -> None:
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    admin = await hass_ws_client(hass)
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "week": [{"t": ready_by}] * 7, "auto": True})
+    assert (await admin.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert calls == ["off"]
+    opts = {"options": ["off", "pv", "minpv", "now"]}
+    hass.states.async_set("select.evcc_mode", "unavailable", opts)  # the wallbox is offline
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "auto": False})
+    assert (await admin.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert coordinator.sched["release_pending"] == "off" and coordinator.sched["restore"] == "pv"
+    assert coordinator.sched["log"][-1]["k"] == "wait"
+
+    hass.states.async_set("select.evcc_mode", "off", opts)  # back, still the automation's setting
+    coordinator._on_tick(None)
+    await hass.async_block_till_done()
+    assert calls == ["off", "pv"] and coordinator.sched["release_pending"] is None and coordinator.sched["restore"] is None
+    assert coordinator.sched["log"][-1] == {**coordinator.sched["log"][-1], "k": "release", "mode": "pv"}
+
+
+async def test_strategy_and_minimum_level_entities(hass: HomeAssistant, hass_ws_client) -> None:
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    sel, num = "select.energy_cockpit_charging_strategy", "number.energy_cockpit_minimum_charge_level"
+    assert hass.states.get(sel).state == "cheap" and hass.states.get(num).state == "0.0"
+
+    # _setup_car mocks select.select_option for the wallbox, so drive this entity directly.
+    await hass.data["entity_components"]["select"].get_entity(sel).async_select_option("sun")
+    await hass.services.async_call("number", "set_value", {"entity_id": num, "value": 35}, blocking=True)
+    await hass.async_block_till_done()
+    assert coordinator.sched["strategy"] == "sun" and coordinator.sched["min_soc"] == 35
+    assert coordinator.payload()["ev"]["schedule"]["settings"]["min_soc"] == 35
+
+    # The panel changes them: the entities follow. 0 means no minimum.
+    admin = await hass_ws_client(hass)
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "strategy": "now", "min_soc": None})
+    assert (await admin.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert hass.states.get(sel).state == "now" and hass.states.get(num).state == "0.0"
+    await hass.services.async_call("number", "set_value", {"entity_id": num, "value": 0}, blocking=True)
+    assert coordinator.sched["min_soc"] is None

@@ -78,7 +78,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self.sched: dict[str, Any] = {
             "auto": False, "week": None, "once": None, "min_soc": None, "strategy": "cheap", "price_cap": None,
             "gentle": True, "compare": None, "restore": None, "last_set": None, "restore_target": None,
-            "last_target": None, "paused_until": None, "log": [],
+            "last_target": None, "paused_until": None, "log": [], "release_pending": None,
         }
         self._sched_hour: Any = None  # hour of that write
         self._sched_wrote = 0.0  # monotonic time of the last own write: a wallbox may report it late
@@ -142,6 +142,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         if self.sched.get("auto") and hour != self._tick_hour:
             self._tick_hour = hour
             self.hass.async_create_task(self._async_run_schedule(), eager_start=True)
+        elif not self.sched.get("auto") and self.sched.get("release_pending"):
+            self.hass.async_create_task(self._async_retry_release(), eager_start=True)
 
     # ---------------------------------------------------------------- reading
     def _state(self, entity_id: str | None) -> State | None:
@@ -433,6 +435,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         was_auto = bool(self.sched.get("auto"))
         if "auto" in change and bool(change["auto"]) != was_auto:
             self._log("on" if change["auto"] else "off")
+            if change["auto"]:
+                self.sched["release_pending"] = None  # in charge again, nothing to hand back
         for k in ("auto", "week", "once", "min_soc", "strategy", "price_cap", "gentle", "compare"):
             if k in change:
                 self.sched[k] = change[k]
@@ -476,19 +480,46 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         return True
 
     async def _async_release_mode(self, why: str) -> None:
-        """Give the charge mode back to what it was before the scheduler took over."""
+        """Give charge mode and target back to what they were before the scheduler took over.
+
+        An entity that is unavailable right now, or a call that fails, keeps what is to be put
+        back: the tick tries again until it worked (or the automation is in charge again).
+        """
         restore, last = self.sched.get("restore"), self.sched.get("last_set")
-        self.sched["restore"] = self.sched["last_set"] = None
         st = self._state(self.conf.get(CONF_EV_MODE_ENTITY))
-        mode = None
+        mode, pending = None, False
+        if restore and last is not None and (st is None or st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN)):
+            pending = True
         # Only touch it if it is still the scheduler's own setting.
-        if restore and st is not None and st.state == last and restore in self._mode_options() and restore != st.state:
+        elif restore and st is not None and st.state == last and restore in self._mode_options() and restore != st.state:
             if await self._async_set_mode(restore):
                 mode = restore
-            self.sched["last_set"] = None
-        target = await self._async_restore_target()
-        self._log("release", why=why, mode=mode, target=target)
+            else:
+                pending = True
+        if not pending:
+            self.sched["restore"] = self.sched["last_set"] = None
+        target, target_pending = await self._async_restore_target()
+        if pending or target_pending:
+            if not self.sched.get("release_pending"):
+                self._log("wait", why=why)
+            self.sched["release_pending"] = why
+        else:
+            self.sched["release_pending"] = None
+        if mode is not None or target is not None or not (pending or target_pending):
+            self._log("release", why=why, mode=mode, target=target)
         await self._store.async_save(self.sched)
+
+    async def _async_retry_release(self) -> None:
+        """Hand back what could not be handed back before (the automation is off by now)."""
+        why = self.sched.get("release_pending")
+        if self._sched_busy or self.closing or not why or self.sched.get("auto"):
+            return
+        self._sched_busy = True
+        try:
+            await self._async_release_mode(why)
+            self.async_update_listeners()
+        finally:
+            self._sched_busy = False
 
     async def _async_set_target(self, value: float) -> bool:
         """Write the appointment's goal to the target entity (number only), remembering the old one."""
@@ -527,25 +558,28 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         step = float(st.attributes.get("step", 1)) or 1.0 if st else 1.0
         return abs(cur - last) >= step / 2
 
-    async def _async_restore_target(self) -> float | None:
-        """Put the target level back; the value written, or None."""
+    async def _async_restore_target(self) -> tuple[float | None, bool]:
+        """Put the target level back: (value written or None, still to do later)."""
         old = self.sched.get("restore_target")
-        changed = self._target_changed()
-        self.sched["last_target"] = None
         if old is None:
-            return None
-        self.sched["restore_target"] = None
+            self.sched["last_target"] = None
+            return None, False
         entity_id = self.conf.get(CONF_EV_TARGET_ENTITY)
         st = self._state(entity_id)
+        if entity_id and (st is None or st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN)):
+            return None, True  # try again once it is back
+        changed = self._target_changed()
         # A level set by hand since then stays.
         if st is not None and st.domain in ("number", "input_number") and not changed:
             try:
                 await self.hass.services.async_call(st.domain, "set_value", {"entity_id": entity_id, "value": old}, blocking=True)
             except Exception as err:  # noqa: BLE001
                 _LOGGER.warning("Could not set %s back to %s: %s", entity_id, old, err)
-                return None
-            return old
-        return None
+                return None, True
+            self.sched["restore_target"] = self.sched["last_target"] = None
+            return old, False
+        self.sched["restore_target"] = self.sched["last_target"] = None
+        return None, False
 
     async def _async_run_schedule(self) -> None:
         """Switch the charge mode to what the plan wants for the current hour.

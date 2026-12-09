@@ -54,6 +54,21 @@
           }
         }
       }
+    },
+    "select": {
+      "ev_strategy": {
+        "name": "Lade-Strategie",
+        "state": {
+          "cheap": "Günstigst",
+          "sun": "Sonne zuerst",
+          "now": "Sofort"
+        }
+      }
+    },
+    "number": {
+      "ev_min_soc": {
+        "name": "Mindest-Ladestand"
+      }
     }
   },
   "exceptions": {

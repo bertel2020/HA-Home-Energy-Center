@@ -7,6 +7,21 @@
           "off": "mdi:ev-plug-type2"
         }
       }
+    },
+    "select": {
+      "ev_strategy": {
+        "default": "mdi:strategy",
+        "state": {
+          "cheap": "mdi:currency-eur",
+          "sun": "mdi:solar-power",
+          "now": "mdi:flash"
+        }
+      }
+    },
+    "number": {
+      "ev_min_soc": {
+        "default": "mdi:battery-alert-variant-outline"
+      }
     }
   }
 }
