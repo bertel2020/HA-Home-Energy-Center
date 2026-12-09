@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Energy Cockpit · Flussband (Entwurf B)</title>
+<style>
+@font-face {
+  font-family: Plex; font-weight: 100 700; font-display: swap;
+  src: url(../custom_components/energy_cockpit/frontend/fonts/ibm-plex-sans-latin.woff2);
+}
+:root {
+  color-scheme: dark;
+  --page:#101715; --surface:#18221f; --line:#304039; --ink:#f2f6f2; --muted:#a9bbb0; --accent:#83e3c4;
+  --pv:#ffb544; --grid:#70b4e0; --battery:#63d5c7; --ev:#89d7aa; --house:#adc0ad; --pump:#a5b1e3; --export:#c9a0f1; --rest:#8a9a90;
+  --ribbon:.74; --bus:#e9f1ea;
+}
+:root[data-theme=light] {
+  color-scheme: light;
+  --page:#f0f4f0; --surface:#fff; --line:#d3dfd8; --ink:#152621; --muted:#435a50; --accent:#096d58;
+  --pv:#e08a10; --grid:#297cac; --battery:#168371; --ev:#39815a; --house:#6f8f79; --pump:#5c68a7; --export:#8960ba; --rest:#8a9a90;
+  --ribbon:.62; --bus:#26382f;
+}
+* { box-sizing:border-box; }
+body { margin:0; color:var(--ink); background:var(--page); font:16px/1.45 Plex,system-ui,sans-serif; }
+button { color:inherit; font:inherit; cursor:pointer; }
+button:focus-visible, .nd:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+main { width:min(1040px,calc(100% - 32px)); margin:auto; padding:28px 0 48px; }
+header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px; color:var(--muted); font-size:14px; }
+.tools { display:flex; gap:8px; flex-wrap:wrap; }
+.btn { padding:6px 12px; min-height:34px; border:1px solid var(--line); border-radius:9px; background:var(--surface); font-size:14px; }
+.btn[aria-pressed=true] { border-color:var(--accent); color:var(--accent); }
+h1 { margin:0 0 6px; font-size:clamp(24px,3.6vw,40px); line-height:1.08; letter-spacing:-.035em; }
+.sub { margin:0 0 20px; color:var(--muted); }
+.card { padding:18px 16px 12px; border:1px solid var(--line); border-radius:16px; background:var(--surface); }
+#fig { width:100%; }
+svg { display:block; width:100%; overflow:visible; font-family:Plex,system-ui,sans-serif; }
+.rib { opacity:var(--ribbon); transition:opacity .2s; animation:fadein .5s both; }
+.rib.rest { opacity:calc(var(--ribbon) * .55); }
+.dim .rib { opacity:.1; } .dim .rib.on { opacity:calc(var(--ribbon) + .2); }
+.dim .nd { opacity:.45; } .dim .nd.on { opacity:1; }
+.flow { fill:none; stroke:var(--ink); stroke-opacity:.38; stroke-width:1.4; stroke-linecap:round; stroke-dasharray:1 15; animation:run 1.6s linear infinite; pointer-events:none; }
+.dim .flow { stroke-opacity:.1; } .dim .rib.on .flow { stroke-opacity:.55; }
+.nd { cursor:default; transition:opacity .2s; }
+.nm { fill:var(--muted); font-size:13px; }
+.vl { fill:var(--ink); font-size:19px; font-weight:600; letter-spacing:-.02em; }
+.vl tspan { fill:var(--muted); font-size:12px; font-weight:400; letter-spacing:0; }
+.hubv { fill:var(--ink); font-size:42px; font-weight:600; letter-spacing:-.04em; text-anchor:middle; }
+.hubv tspan { fill:var(--muted); font-size:15px; font-weight:400; letter-spacing:0; }
+.hubs { fill:var(--muted); font-size:13px; text-anchor:middle; }
+.hubs b { fill:var(--ink); }
+.ic { fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.legend { margin:14px 4px 0; color:var(--muted); font-size:13px; }
+@keyframes run { to { stroke-dashoffset:-16; } }
+@keyframes fadein { from { opacity:0; } }
+@media (prefers-reduced-motion:reduce) { .flow { animation:none; stroke-opacity:0; } .rib { animation:none; } }
+@media (max-width:640px) { header { flex-direction:column; align-items:flex-start; } main { padding-top:16px; } .card { padding:14px 8px 8px; } .vl { font-size:16px; } .nm { font-size:12px; } .hubv { font-size:34px; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <span>Entwurf B · Flussband statt Kabel</span>
+    <span class="tools"><span class="tools" id="scen" role="group" aria-label="Beispiel"></span><button class="btn" id="theme" type="button">Hell / Dunkel</button></span>
+  </header>
+  <h1 id="head"></h1>
+  <p class="sub" id="sub"></p>
+  <section class="card"><div id="fig"></div></section>
+  <p class="legend">Die Breite eines Bandes ist die Leistung. Links kommt der Strom an, in der Mitte wird er verteilt, rechts geht er ab. Über ein Element fahren hebt dessen Band hervor.</p>
+</main>
+<script>
+const ICONS = {
+  pv: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>',
+  grid: '<path d="M12 2 7 22M12 2l5 20M8.5 15h7M9.6 10h4.8M5 6h14M7 6l5 4 5-4"/>',
+  bat: '<rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 10.5v3M6.5 10v4M9.5 10v4"/>',
+  car: '<path d="M3 16v-3l2-5h14l2 5v3z"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/>',
+  pump: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="12" r="1"/><path d="M12 11c0-2.5 1-4 3-4M13 12c2.5 0 4 1 4 3M12 13c0 2.5-1 4-3 4M11 12c-2.5 0-4-1-4-3"/>',
+  washer: '<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="13" r="4.5"/><path d="M8 6.5h.01M11 6.5h3"/>',
+  server: '<rect x="4" y="3.5" width="16" height="7" rx="1.5"/><rect x="4" y="13.5" width="16" height="7" rx="1.5"/><path d="M8 7h.01M8 17h.01M12 7h4M12 17h4"/>',
+  cook: '<path d="M4 10h16v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM2 10h2M20 10h2M9.5 6.5c0-1.5 1-1.5 1-3M13.5 6.5c0-1.5 1-1.5 1-3"/>',
+  dots: '<circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/>',
+};
+const S = (id, name, icon, color, w, kind) => ({ id, name, icon, color, w, kind });
+const SCEN = {
+  sun: { label: "Sonne, Einspeisung", head: "Das Haus versorgt sich selbst und speist 3,38 kW ein",
+    sub: "Kein Netzbezug, der Überschuss geht ins Netz.",
+    src: [S("d", "PV Dach", "pv", "pv", 3390, "own"), S("b", "PV Balkon", "pv", "pv", 640, "own")],
+    dst: [S("e", "Einspeisung", "grid", "export", 3380), S("w", "Wärmepumpe", "pump", "pump", 287), S("s", "Server", "server", "house", 86), S("x", "Waschmaschine", "washer", "house", 3), S("r", "Nicht erfasst", "dots", "rest", 273, "rest")] },
+  grid: { label: "Abend, Netzbezug", head: "Das Haus bezieht 2,40 kW aus dem Netz",
+    sub: "Die Sonne ist weg, der Akku gibt 600 W ab (sein Limit).",
+    src: [S("n", "Netz", "grid", "grid", 2400), S("a", "Akku", "bat", "battery", 600, "own")],
+    dst: [S("w", "Wärmepumpe", "pump", "pump", 1100), S("h", "Herd", "cook", "house", 1500), S("s", "Server", "server", "house", 90), S("r", "Nicht erfasst", "dots", "rest", 310, "rest")] },
+  car: { label: "Auto lädt", head: "Das Auto lädt mit 9,20 kW, die Hälfte kommt aus dem Netz",
+    sub: "Viele Verbraucher, ein sehr großes Ziel: so sieht das Band bei viel Leistung aus.",
+    src: [S("n", "Netz", "grid", "grid", 6050), S("d", "PV Dach", "pv", "pv", 4200, "own"), S("b", "PV Balkon", "pv", "pv", 500, "own")],
+    dst: [S("c", "Wallbox", "car", "ev", 9200), S("x", "Waschmaschine", "washer", "house", 700), S("w", "Wärmepumpe", "pump", "pump", 600), S("r", "Nicht erfasst", "dots", "rest", 160, "rest"), S("s", "Server", "server", "house", 90)] },
+  night: { label: "Nacht", head: "Nachts trägt der Akku den Grundbedarf",
+    sub: "Der Akku liefert 800 W, den Rest zieht das Haus aus dem Netz.",
+    src: [S("a", "Akku", "bat", "battery", 800, "own"), S("n", "Netz", "grid", "grid", 350)],
+    dst: [S("w", "Wärmepumpe", "pump", "pump", 700), S("r", "Nicht erfasst", "dots", "rest", 365, "rest"), S("s", "Server", "server", "house", 85)] },
+};
+
+const fmt = (w) => w >= 1000 ? [(w / 1000).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), "kW"] : [String(Math.round(w)), "W"];
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const fig = document.getElementById("fig");
+let current = "sun";
+
+function ribbon(x0, ya, yb, x1, za, zb) {
+  const m = (x0 + x1) / 2;
+  return `M${x0},${ya}C${m},${ya} ${m},${za} ${x1},${za}L${x1},${zb}C${m},${zb} ${m},${yb} ${x0},${yb}Z`;
+}
+function centre(x0, y0, x1, y1) {
+  const m = (x0 + x1) / 2;
+  return `M${x0},${y0}C${m},${y0} ${m},${y1} ${x1},${y1}`;
+}
+
+function draw() {
+  const sc = SCEN[current], W = Math.max(300, fig.clientWidth), narrow = W < 640;
+  document.getElementById("head").textContent = sc.head;
+  document.getElementById("sub").textContent = sc.sub;
+  const total = sc.src.reduce((a, s) => a + s.w, 0);
+  const own = sc.src.filter((s) => s.kind === "own").reduce((a, s) => a + s.w, 0) / total;
+  const labelW = narrow ? 112 : Math.min(150, W * 0.18), busW = 12, busX = W / 2 - busW / 2;
+  const xl = labelW, xr = W - labelW;                       // where the ribbons start / end
+  const SLOT = 52, GAP = 8, TOP = 96;                       // slot height of a label, gap, space for the total
+  const scale = Math.min(0.056, 250 / total);               // px per W
+  const th = (w) => Math.max(3, w * scale);
+  const stackH = (list) => list.reduce((a, s) => a + Math.max(SLOT, th(s.w)), 0) + GAP * (list.length - 1);
+  const busH = sc.src.reduce((a, s) => a + th(s.w), 0), colH = Math.max(stackH(sc.src), stackH(sc.dst), busH);
+  const H = TOP + colH + 8;
+  const busY = TOP + (colH - busH) / 2;
+
+  let defs = "", rib = "", nodes = "";
+  // Place the items of one side, returns y-centre and thickness; also the position on the bus.
+  const place = (list, left) => {
+    let y = TOP + (colH - stackH(list)) / 2, bus = busY;
+    return list.map((s, i) => {
+      const t = th(s.w), slot = Math.max(SLOT, t), cy = y + slot / 2;
+      y += slot + GAP;
+      const b0 = bus; bus += (left ? t : th(s.w));
+      return { s, i, t, cy, b0 };
+    });
+  };
+  const bar = (s) => (s.kind === "rest" ? ` stroke="var(--${s.color})" stroke-dasharray="3 3" fill="none" stroke-width="1.5"` : ` fill="var(--${s.color})"`);
+  const side = (list, left) => place(list, left).forEach(({ s, i, t, cy, b0 }) => {
+    const id = `${left ? "l" : "r"}${i}`, x0 = left ? xl : xr, x1 = left ? busX : busX + busW;
+    // the ribbon leaves the node (x0) and meets the bus (x1) at its own stripe
+    const a = cy - t / 2, b = cy + t / 2, p = b0, q = b0 + t;
+    defs += `<linearGradient id="g${id}" gradientUnits="userSpaceOnUse" x1="${x0}" x2="${x1}" y1="0" y2="0">`
+      + (left ? `<stop offset="0" stop-color="var(--${s.color})"/><stop offset="1" stop-color="var(--${s.color})" stop-opacity=".45"/>`
+        : `<stop offset="0" stop-color="var(--${s.color})" stop-opacity=".45"/><stop offset="1" stop-color="var(--${s.color})"/>`) + `</linearGradient>`;
+    const d = left ? ribbon(x0, a, b, x1, p, q) : ribbon(x1, p, q, x0, a, b);
+    rib += `<g class="rib${s.kind === "rest" ? " rest" : ""}" data-n="${id}"><path d="${d}" fill="url(#g${id})"/>`
+      + `<path class="flow" d="${left ? centre(x0, cy, x1, (p + q) / 2) : centre(x1, (p + q) / 2, x0, cy)}"/></g>`;
+    // node: marker at the ribbon edge, icon, name and value
+    const [num, unit] = fmt(s.w), off = narrow ? 0 : 28, tx = left ? off : xr + 16 + off, ix = left ? 0 : xr + 16;
+    const mx = left ? xl - 6 : xr;
+    nodes += `<g class="nd" data-n="${id}" tabindex="0" role="img" aria-label="${esc(s.name)} ${num} ${unit}">`
+      + `<rect x="${mx}" y="${a}" width="6" height="${Math.max(t, 3)}" rx="3"${bar(s)}/>`
+      + (narrow ? "" : `<g transform="translate(${ix},${cy - 12})"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" style="stroke:var(--${s.color})">${ICONS[s.icon]}</svg></g>`)
+      + `<text x="${tx}" y="${cy - 3}" class="nm">${esc(s.name)}</text>`
+      + `<text x="${tx}" y="${cy + 17}" class="vl">${num}<tspan dx="3">${unit}</tspan></text></g>`;
+  });
+  side(sc.src, true); side(sc.dst, false);
+
+  // bus: stacked colours of the sources, so the mix reads off the bar
+  let acc = busY, stops = "";
+  sc.src.forEach((s) => { const h = th(s.w); stops += `<stop offset="${((acc - busY) / busH * 100).toFixed(1)}%" stop-color="var(--${s.color})"/><stop offset="${((acc + h - busY) / busH * 100).toFixed(1)}%" stop-color="var(--${s.color})"/>`; acc += h; });
+  defs += `<linearGradient id="gbus" x1="0" x2="0" y1="0" y2="1">${stops}</linearGradient>`;
+  const [tn, tu] = fmt(total);
+  const hub = `<text class="hubv" x="${W / 2}" y="40">${tn}<tspan dx="5">${tu}</tspan></text>`
+    + `<text class="hubs" x="${W / 2}" y="64"><tspan class="b" style="fill:var(--ink);font-weight:600">${Math.round(own * 100)} %</tspan> eigener Strom</text>`;
+
+  fig.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="group" aria-label="Energiefluss"><defs>${defs}</defs>${hub}`
+    + `<g>${rib}</g><rect x="${busX}" y="${busY}" width="${busW}" height="${busH}" rx="6" fill="url(#gbus)"/>${nodes}</svg>`;
+
+  const svg = fig.firstElementChild;
+  const on = (n) => { svg.classList.add("dim"); svg.querySelectorAll(`[data-n="${n}"]`).forEach((e) => e.classList.add("on")); };
+  const off = () => { svg.classList.remove("dim"); svg.querySelectorAll(".on").forEach((e) => e.classList.remove("on")); };
+  svg.querySelectorAll(".nd").forEach((e) => {
+    e.addEventListener("pointerenter", () => on(e.dataset.n)); e.addEventListener("pointerleave", off);
+    e.addEventListener("focus", () => on(e.dataset.n)); e.addEventListener("blur", off);
+  });
+}
+
+const scen = document.getElementById("scen");
+scen.innerHTML = Object.entries(SCEN).map(([k, v]) => `<button class="btn" type="button" data-k="${k}" aria-pressed="${k === current}">${v.label}</button>`).join("");
+scen.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-k]"); if (!b) return;
+  current = b.dataset.k; scen.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b)); draw();
+});
+document.getElementById("theme").addEventListener("click", () => {
+  const r = document.documentElement, light = r.dataset.theme !== "light";
+  r.dataset.theme = light ? "light" : "dark";
+});
+if (matchMedia("(prefers-color-scheme: light)").matches) document.documentElement.dataset.theme = "light";
+new ResizeObserver(draw).observe(fig);
+draw();
+</script>
+</body>
+</html>

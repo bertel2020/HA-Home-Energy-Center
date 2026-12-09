@@ -6,8 +6,8 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, getLang, getLocale, when: whenText, tipText, checkText }] =
-  await Promise.all([mod("tile-map.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js")]);
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, getLang, getLocale, when: whenText, tipText, checkText }] =
+  await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js")]);
 
 const PAUSE_KEY = "energy-cockpit-trains-paused";
 const VIEW_KEY = "energy-cockpit-flow-view";
@@ -71,8 +71,9 @@ h2{font-size:clamp(22px,2.8vw,30px);line-height:1.15;margin:0;font-weight:700;le
 .ov-after .today{margin:0}
 /* Day and period switches drop below a long heading instead of squeezing it. */
 #day .chead,#balance .chead{flex-wrap:wrap;row-gap:10px}#day .chead h3,#balance .chead h3{flex:1 1 220px}
-#map{width:100%}
+#map,#ribbons{width:100%}
 ${TILE_STYLE}
+${RIBBON_STYLE}
 .legend{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;margin:4px 0 0;font-size:13px}
 .legend i{width:20px;height:6px;border-radius:3px;background:var(--c)}
 .tl{margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--rule)}
@@ -271,6 +272,7 @@ class EnergyCockpitPanel extends HTMLElement {
     this._retry = 0;
     this._timer = null;
     this._map = null;
+    this._ribbons = null;
     this._paused = localStorage.getItem(PAUSE_KEY) === "1";
     this._view = localStorage.getItem(VIEW_KEY) || "tiles";
     this._tab = "";
@@ -338,6 +340,8 @@ class EnergyCockpitPanel extends HTMLElement {
     this._timer = null;
     this._map?.destroy();
     this._map = null;
+    this._ribbons?.destroy();
+    this._ribbons = null;
     clearInterval(this._histTimer);
     this._histTimer = null;
     this._stopPlay();
@@ -391,7 +395,7 @@ class EnergyCockpitPanel extends HTMLElement {
     if (tab === "einstellungen") this._settings.load();
     if (tab === "bilanz" && this._data?.loaded && Date.now() - (this._balAt || 0) > 3600000) this._loadBalance();
     this._update();
-    if (tab === "") requestAnimationFrame(() => this._map?.draw());
+    if (tab === "") requestAnimationFrame(() => (this._view === "ribbons" ? this._ribbons : this._map)?.draw());
   }
 
   // ---------- timeline data ----------
@@ -541,6 +545,8 @@ class EnergyCockpitPanel extends HTMLElement {
   _rerender() {
     this._map?.destroy();
     this._map = null;
+    this._ribbons?.destroy();
+    this._ribbons = null;
     this._tipSig = null;
     this._bandSig = null;
     this._tabShown = false;
@@ -567,13 +573,14 @@ class EnergyCockpitPanel extends HTMLElement {
             <div class="chead">
               <h3>${t("flow.title")}</h3>
               <div class="seg icons" role="group" aria-label="${t("view.label")}" id="views">
-                ${["tiles", "band", "list"].map((v) => `<button type="button" data-view="${v}" aria-label="${t(`view.${v}`)}" title="${t(`view.${v}`)}">${uiIcon(v, 18)}</button>`).join("")}
+                ${["tiles", "ribbons", "band", "list"].map((v) => `<button type="button" data-view="${v}" aria-label="${t(`view.${v}`)}" title="${t(`view.${v}`)}">${uiIcon(v, 18)}</button>`).join("")}
               </div>
               <button type="button" class="ib" id="motbtn" aria-pressed="false">${uiIcon("motion", 18)}</button>
               <button type="button" class="ib" id="fsbtn"${document.fullscreenEnabled ? "" : " hidden"}></button>
               ${info(`<div class="legend">${[["pv", "n.sun"], ["bat", "n.batOut"], ["bat-in", "n.batIn"], ["grid", "n.gridIn"], ["ret", "n.feedIn"], ["ev", "n.car"]].map(([c, k]) => `<i style="--c:var(--${c})"></i>${esc(t(k))}`).join("")}</div><p style="margin:10px 0 0">${esc(t("legend.hint"))}</p>`, t("legend.label"))}
             </div>
             <div id="map"></div>
+            <div id="ribbons" hidden></div>
             <div class="band" id="band" hidden></div>
             <div id="who" hidden></div>
             <div class="tl" id="tl" hidden>
@@ -625,6 +632,7 @@ class EnergyCockpitPanel extends HTMLElement {
       this._bandSig = null;
       this._update();
       if (this._view === "tiles") requestAnimationFrame(() => this._map?.draw());
+      if (this._view === "ribbons") requestAnimationFrame(() => this._ribbons?.draw());
     });
     new ResizeObserver(() => { const w = $("band").clientWidth; if (w && w !== this._bandW) { this._bandW = w; this._bandSig = null; this._renderBand(); } }).observe($("band"));
     // The strip is drawn in pixels, so it follows the panel width.
@@ -648,6 +656,7 @@ class EnergyCockpitPanel extends HTMLElement {
       this._paused = !this._paused;
       localStorage.setItem(PAUSE_KEY, this._paused ? "1" : "0");
       this._map?.setPaused(this._paused);
+      this._ribbons?.setPaused(this._paused);
       $("band").classList.toggle("paused", this._paused);
       syncMot();
     });
@@ -655,7 +664,7 @@ class EnergyCockpitPanel extends HTMLElement {
     $("fsbtn").addEventListener("click", () => this._toggleFull());
     if (!this._fsWired) {
       this._fsWired = true;
-      document.addEventListener("fullscreenchange", () => { this._syncKiosk(); requestAnimationFrame(() => this._map?.draw()); });
+      document.addEventListener("fullscreenchange", () => { this._syncKiosk(); requestAnimationFrame(() => { this._map?.draw(); this._ribbons?.draw(); }); });
     }
     this._syncKiosk();
     // Delegated actions inside cards and the sheet.
@@ -876,6 +885,8 @@ class EnergyCockpitPanel extends HTMLElement {
     $("map").classList.toggle("fc", kind === "forecast");
     this.shadowRoot.querySelectorAll("#views button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.view === this._view));
     $("map").hidden = !vs || this._view !== "tiles";
+    $("ribbons").hidden = !vs || this._view !== "ribbons";
+    $("ribbons").classList.toggle("fc", kind === "forecast");
     $("band").hidden = !vs || this._view !== "band";
     $("who").hidden = !vs || this._view !== "list";
     if (!vs) {
@@ -893,8 +904,18 @@ class EnergyCockpitPanel extends HTMLElement {
         });
         this._map.setPaused(this._paused);
       }
+      if (!this._ribbons) {
+        this._ribbons = new FlowRibbons($("ribbons"), {
+          build: (narrow) => (this._model = this._stations(narrow)),
+          fmt: (w) => this._fmt(w),
+          t, icons: ICONS, split: splitUnit,
+          onSelect: (k) => (k ? this._openSheet(k) : this._closeSheet(false)),
+        });
+        this._ribbons.setPaused(this._paused);
+      }
       // The map also builds the model the band, the list and the sheet use.
       if (this._view === "tiles") this._map.draw();
+      else if (this._view === "ribbons") this._ribbons.draw();
       else this._model = this._stations(this.clientWidth < 640);
       if (this._view === "band") this._renderBand();
       if (this._view === "list") this._renderWho();
@@ -1027,7 +1048,8 @@ class EnergyCockpitPanel extends HTMLElement {
     this._sheetK = null;
     this.shadowRoot.getElementById("sheetwrap").innerHTML = "";
     this._map?.setSelected(null);
-    if (restore && k) this.shadowRoot.querySelector(`#map [data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true });
+    this._ribbons?.setSelected(null);
+    if (restore && k) this.shadowRoot.querySelector(`:is(#map,#ribbons) [data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true });
   }
 
   _station(k) {

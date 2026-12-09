@@ -112,7 +112,7 @@ Vereinfachungen: Alles aus Stundenmitteln der Langzeitstatistik. Ersparnis heiß
 
 - Tabs **Übersicht · Auto & Akku · Bilanz** plus Einstellungen (Zahnrad), mit eigener URL pro Tab (`/energy-cockpit/bilanz`), Zurück und Direktlink.
 - Kopfbereich mit kurzer Überschrift und Kennzahl-Chips statt Fließtext. Erklärungen stecken hinter ⓘ-Popovers, Empfehlungen in einer aufklappbaren Leiste.
-- Energiefluss: Umschalter Kacheln / Stromband / Liste. Ein Klick auf eine Kachel oder das Haus öffnet ein Detail-Sheet (rechts, auf dem Handy von unten) mit Tagesverlauf, Herkunft, Kennzahlen und „Verlauf in Home Assistant“.
+- Energiefluss: Umschalter Kacheln / Flussbänder / Stromband / Liste (Flussbänder: `frontend/flow-ribbons.js`, Quellen links, ein Verteilerbalken in der Mitte, Verbraucher rechts, die Breite eines Bandes ist die Leistung; Entwurf in `mockup/flussband.html`). Ein Klick auf eine Kachel oder das Haus öffnet ein Detail-Sheet (rechts, auf dem Handy von unten) mit Tagesverlauf, Herkunft, Kennzahlen und „Verlauf in Home Assistant“.
 - Auto & Akku als Karten mit Kennzahlen; Ladeziel per Regler, Bestätigung über einen eigenen Dialog statt `confirm()`.
 - Bilanz als Kennzahlen mit Umschalter (Gestern/Heute/Morgen, Monat/Vormonat/Jahr) statt Tabellen.
 - Mehrsprachig von Anfang an: alle Panel-Texte in `frontend/i18n.js` (Deutsch und Englisch), Sprache folgt Home Assistant und wechselt ohne Neuladen. Das Backend liefert Empfehlungen und Ladezeitpunkte nur noch als Kennung und Zahlen (`{id, c, prio, p}`, `{day, hour}`), die Texte baut das Panel. Eine weitere Sprache ist ein weiterer Block in `i18n.js`.

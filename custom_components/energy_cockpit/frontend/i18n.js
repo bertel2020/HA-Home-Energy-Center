@@ -52,7 +52,7 @@ const de = {
   estimated: "geschätzt", na: "nicht verfügbar", offline: "offline", now: "jetzt", target: "Ziel",
 
   // ---------- energy flow ----------
-  "flow.title": "Energiefluss", "view.label": "Darstellung", "view.tiles": "Kacheln", "view.band": "Stromband", "view.list": "Wer versorgt wen",
+  "flow.title": "Energiefluss", "view.label": "Darstellung", "view.tiles": "Kacheln", "view.ribbons": "Flussbänder", "view.band": "Stromband", "hub.ownRest": "eigener Strom", "view.list": "Wer versorgt wen",
   "motion.pause": "Bewegung anhalten", "motion.resume": "Bewegung fortsetzen",
   "legend.label": "Farben und Bedienung", "legend.hint": "Der Punkt an einer Kachel zeigt, woher ihr Strom kommt. Tippe auf eine Kachel oder den Verteilwert, um Details zu sehen.",
   "tiles.sources": "Quellen", "tiles.destinations": "Ziele", "tiles.distribution": "Leistungsverteilung",
@@ -312,7 +312,7 @@ const en = {
   "n.otherHouse": "Rest of home",
   estimated: "estimated", na: "unavailable", offline: "offline", now: "now", target: "target",
 
-  "flow.title": "Energy flow", "view.label": "View", "view.tiles": "Tiles", "view.band": "Power band", "view.list": "Who powers what",
+  "flow.title": "Energy flow", "view.label": "View", "view.tiles": "Tiles", "view.ribbons": "Flow ribbons", "view.band": "Power band", "hub.ownRest": "own power", "view.list": "Who powers what",
   "motion.pause": "Pause motion", "motion.resume": "Resume motion",
   "legend.label": "Colours and controls", "legend.hint": "The dot on a tile shows where its power comes from. Tap a tile or the distribution total for details.",
   "tiles.sources": "Sources", "tiles.destinations": "Destinations", "tiles.distribution": "Power distribution",
