@@ -54,7 +54,7 @@ const de = {
   // ---------- energy flow ----------
   "flow.title": "Energiefluss", "view.label": "Darstellung", "view.tiles": "Kacheln", "view.band": "Stromband", "view.list": "Wer versorgt wen",
   "motion.pause": "Bewegung anhalten", "motion.resume": "Bewegung fortsetzen",
-  "legend.label": "Farben und Bedienung", "legend.hint": "Tippe auf eine Kachel oder den Verteilwert, um Details zu sehen.",
+  "legend.label": "Farben und Bedienung", "legend.hint": "Der Punkt an einer Kachel zeigt, woher ihr Strom kommt. Tippe auf eine Kachel oder den Verteilwert, um Details zu sehen.",
   "tiles.sources": "Quellen", "tiles.destinations": "Ziele", "tiles.distribution": "Leistungsverteilung",
   "tiles.distributed": "werden verteilt", "tiles.inactive": ({ n }) => `Ohne Leistung (${n})`,
   "st.peak": ({ v }) => `Spitze ${v}`, "st.batOf": ({ a, b }) => `${a} von ${b} kWh`, "st.meterOff": "Zähler offline",
@@ -78,8 +78,8 @@ const de = {
   "hl.importSun": ({ x, p }) => `${x} aus dem Netz, die Sonne deckt ${p} %`,
   "hl.import": ({ x }) => `Das Haus zieht ${x} aus dem Netz`,
   "hl.self": ({ x }) => `Das Haus versorgt sich selbst mit ${x}`,
-  "kpi.houseFc": "Haus, erwartet", "kpi.houseAvg": "Haus, Mittel", "kpi.own": "Eigener Strom", "kpi.gridFc": "Netz, erwartet",
-  "kpi.gridIn": "Netzbezug", "kpi.feedEarns": "Einspeisung bringt", "kpi.costNow": "Kostet gerade", "kpi.surplus": "Überschuss",
+  "kpi.houseFc": "Haus, erwartet", "kpi.houseAvg": "Haus, Mittel", "kpi.own": "Eigener Strom", "kpi.ownNow": "Eigenstrom jetzt", "kpi.gridFc": "Netz, erwartet",
+  "kpi.gridIn": "Netzbezug", "kpi.feedEarns": "Einspeiseerlös", "kpi.costNow": "Kostet gerade", "kpi.surplus": "Überschuss",
 
   // ---------- timeline ----------
   "tl.play": "Verlauf abspielen", "tl.stop": "Verlauf anhalten", "tl.hour": "Stunde im Verlauf", "tl.about": "Über diese Stunde", "tl.back": "Zurück zu jetzt",
@@ -314,7 +314,7 @@ const en = {
 
   "flow.title": "Energy flow", "view.label": "View", "view.tiles": "Tiles", "view.band": "Power band", "view.list": "Who powers what",
   "motion.pause": "Pause motion", "motion.resume": "Resume motion",
-  "legend.label": "Colours and controls", "legend.hint": "Tap a tile or the distribution total for details.",
+  "legend.label": "Colours and controls", "legend.hint": "The dot on a tile shows where its power comes from. Tap a tile or the distribution total for details.",
   "tiles.sources": "Sources", "tiles.destinations": "Destinations", "tiles.distribution": "Power distribution",
   "tiles.distributed": "being distributed", "tiles.inactive": ({ n }) => `Inactive (${n})`,
   "st.peak": ({ v }) => `Peak ${v}`, "st.batOf": ({ a, b }) => `${a} of ${b} kWh`, "st.meterOff": "Meter offline",
@@ -337,8 +337,8 @@ const en = {
   "hl.importSun": ({ x, p }) => `${x} from the grid, solar covers ${p} %`,
   "hl.import": ({ x }) => `The home draws ${x} from the grid`,
   "hl.self": ({ x }) => `The home powers itself with ${x}`,
-  "kpi.houseFc": "Home, expected", "kpi.houseAvg": "Home, average", "kpi.own": "Own power", "kpi.gridFc": "Grid, expected",
-  "kpi.gridIn": "Grid import", "kpi.feedEarns": "Feed-in earns", "kpi.costNow": "Costs now", "kpi.surplus": "Surplus",
+  "kpi.houseFc": "Home, expected", "kpi.houseAvg": "Home, average", "kpi.own": "Own power", "kpi.ownNow": "Own power now", "kpi.gridFc": "Grid, expected",
+  "kpi.gridIn": "Grid import", "kpi.feedEarns": "Feed-in income", "kpi.costNow": "Costs now", "kpi.surplus": "Surplus",
 
   "tl.play": "Play history", "tl.stop": "Pause history", "tl.hour": "Hour in history", "tl.about": "About this hour", "tl.back": "Back to now",
   "tl.live": "Now, live", "tl.fc": ", forecast",

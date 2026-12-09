@@ -73,6 +73,7 @@ export const STYLE = `
 .tm .tile[data-primary] .ic{width:40px;height:40px}
 .tm .tile[data-dim]{opacity:.57}
 .tm .tile.idle{--c:var(--idle)}
+.tm .tile.rest{border-style:dashed;background:transparent}
 .tm .ic{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;color:var(--c);background:color-mix(in srgb,var(--c) 14%,var(--surface))}
 .tm .ic svg{width:17px;height:17px}
 .tm .tile-body{min-width:0}
@@ -263,6 +264,7 @@ export class TileMap {
       : !target && s.series ? `<span class="tile-extra">${spark(s.series, color, false)}</span>` : "";
     el.classList.toggle("idle", !(s.value > 0) || !!s.na);
     el.toggleAttribute("data-primary", primary);
+    el.classList.toggle("rest", s.k === "rest");
     el.style.setProperty("--c", `var(--${color})`);
     el.setAttribute("aria-label", [label, text, status, caption, s.k === "bat" && s.soc != null ? this._t("sh.batAria", { p: `${Math.round(s.soc)} %` }) : "", mixLabel].filter(Boolean).join(", "));
     el.title = label;
