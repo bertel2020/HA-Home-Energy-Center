@@ -360,7 +360,7 @@ async def _setup_car(hass: HomeAssistant, mode: str = "pv", options: list[str] |
     return entry, coordinator, calls, ready_by
 
 
-async def test_schedule_plans_and_switches_the_charge_mode(hass: HomeAssistant, hass_ws_client) -> None:
+async def test_schedule_plans_and_switches_the_charge_mode(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
     entry, coordinator, calls, ready_by = await _setup_car(hass)
     admin = await hass_ws_client(hass)
 
@@ -391,7 +391,7 @@ async def test_schedule_plans_and_switches_the_charge_mode(hass: HomeAssistant, 
     assert hass.states.get("select.evcc_mode").state == "pv" and coordinator.sched["restore"] is None
 
 
-async def test_schedule_steps_back_when_the_mode_is_changed_by_hand(hass: HomeAssistant, hass_ws_client) -> None:
+async def test_schedule_steps_back_when_the_mode_is_changed_by_hand(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
     entry, coordinator, calls, ready_by = await _setup_car(hass)
     admin = await hass_ws_client(hass)
     await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "week": [{"t": ready_by}] * 7, "auto": True})
@@ -424,7 +424,7 @@ async def test_schedule_steps_back_when_the_mode_is_changed_by_hand(hass: HomeAs
     assert coordinator.payload()["ev"]["schedule"]["paused"] is False and calls == ["off", "off"]
 
 
-async def test_schedule_is_admin_only_and_needs_a_switchable_mode(hass: HomeAssistant, hass_ws_client, hass_read_only_access_token) -> None:
+async def test_schedule_is_admin_only_and_needs_a_switchable_mode(fixed_time, hass: HomeAssistant, hass_ws_client, hass_read_only_access_token) -> None:
     entry, coordinator, calls, ready_by = await _setup_car(hass)
     hass.states.async_set("select.evcc_mode", "pv", {"options": ["off", "pv"]})  # no "now": cannot be driven
     admin = await hass_ws_client(hass)
@@ -440,7 +440,7 @@ async def test_schedule_is_admin_only_and_needs_a_switchable_mode(hass: HomeAssi
     assert calls == []
 
 
-async def test_schedule_leaves_an_unplugged_car_alone(hass: HomeAssistant, hass_ws_client) -> None:
+async def test_schedule_leaves_an_unplugged_car_alone(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
     entry, coordinator, calls, ready_by = await _setup_car(hass)
     hass.states.async_set("binary_sensor.plugged", "off")
     admin = await hass_ws_client(hass)
@@ -452,7 +452,7 @@ async def test_schedule_leaves_an_unplugged_car_alone(hass: HomeAssistant, hass_
     assert coordinator.payload()["ev"]["schedule"]["state"] == "ok"
 
 
-async def test_schedule_drives_newer_evcc_with_smart_mode_and_minimum(hass: HomeAssistant, hass_ws_client) -> None:
+async def test_schedule_drives_newer_evcc_with_smart_mode_and_minimum(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
     entry, coordinator, calls, ready_by = await _setup_car(hass, mode="smart", options=["off", "smart", "now"])
     admin = await hass_ws_client(hass)
     # No appointment: the car charges with solar only, which newer evcc calls "smart".
@@ -509,7 +509,7 @@ async def test_one_off_goal_goes_to_the_target_entity_and_back(fixed_time, hass:
     assert len(coordinator.sched["log"]) <= 20
 
 
-async def test_target_changed_by_hand_pauses_and_stays(hass: HomeAssistant, hass_ws_client) -> None:
+async def test_target_changed_by_hand_pauses_and_stays(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
     from datetime import timedelta
 
     from homeassistant.util import dt as dt_util
@@ -542,7 +542,7 @@ async def test_target_changed_by_hand_pauses_and_stays(hass: HomeAssistant, hass
     assert values == [100.0] and hass.states.get("number.evcc_limit").state == "90"
 
 
-async def test_plan_without_a_price_does_not_count_power_as_free(hass: HomeAssistant) -> None:
+async def test_plan_without_a_price_does_not_count_power_as_free(fixed_time, hass: HomeAssistant) -> None:
     entry, coordinator, calls, ready_by = await _setup_car(hass)
     coordinator.conf["price_entity"] = "sensor.tibber"
     hass.states.async_set("sensor.tibber", "unavailable")
@@ -552,7 +552,7 @@ async def test_plan_without_a_price_does_not_count_power_as_free(hass: HomeAssis
     plan = coordinator._ev_payload()["schedule"]["plan"]
     assert plan["cost_eur"] > 0
 
-async def test_charging_session_is_recorded_and_reported(hass: HomeAssistant, freezer) -> None:
+async def test_charging_session_is_recorded_and_reported(fixed_time, hass: HomeAssistant, freezer) -> None:
     from datetime import timedelta
 
     entry, coordinator, calls, ready_by = await _setup_car(hass)
@@ -572,7 +572,7 @@ async def test_charging_session_is_recorded_and_reported(hass: HomeAssistant, fr
     assert any(e["id"] == "ev_charged" and e["p"]["kwh"] == 11.0 for e in out["events"])
 
 
-async def test_one_off_without_offset_is_home_assistant_local_time(hass: HomeAssistant, hass_ws_client) -> None:
+async def test_one_off_without_offset_is_home_assistant_local_time(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
     from homeassistant.util import dt as dt_util
 
     await hass.config.async_set_time_zone("Europe/Berlin")
@@ -584,7 +584,7 @@ async def test_one_off_without_offset_is_home_assistant_local_time(hass: HomeAss
     assert at.tzinfo is not None and at.utcoffset().total_seconds() == 7200 and at.hour == 7
 
 
-async def test_automation_switch_follows_and_drives_the_schedule(hass: HomeAssistant, hass_ws_client) -> None:
+async def test_automation_switch_follows_and_drives_the_schedule(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
     entry, coordinator, calls, ready_by = await _setup_car(hass)
     coordinator.sched["week"] = [{"t": ready_by, "goal": None, "unit": "%"}] * 7
     eid = "switch.energy_cockpit_charging_automation"
@@ -620,7 +620,7 @@ async def test_no_automation_switch_without_a_charge_mode(hass: HomeAssistant) -
     assert not hass.states.async_entity_ids("switch")
 
 
-async def test_hand_back_waits_for_an_unavailable_mode_entity(hass: HomeAssistant, hass_ws_client) -> None:
+async def test_hand_back_waits_for_an_unavailable_mode_entity(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
     entry, coordinator, calls, ready_by = await _setup_car(hass)
     admin = await hass_ws_client(hass)
     await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "week": [{"t": ready_by}] * 7, "auto": True})
@@ -642,7 +642,7 @@ async def test_hand_back_waits_for_an_unavailable_mode_entity(hass: HomeAssistan
     assert coordinator.sched["log"][-1] == {**coordinator.sched["log"][-1], "k": "release", "mode": "pv"}
 
 
-async def test_strategy_and_minimum_level_entities(hass: HomeAssistant, hass_ws_client) -> None:
+async def test_strategy_and_minimum_level_entities(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
     entry, coordinator, calls, ready_by = await _setup_car(hass)
     sel, num = "select.energy_cockpit_charging_strategy", "number.energy_cockpit_minimum_charge_level"
     assert hass.states.get(sel).state == "cheap" and hass.states.get(num).state == "0.0"
@@ -664,7 +664,7 @@ async def test_strategy_and_minimum_level_entities(hass: HomeAssistant, hass_ws_
     assert coordinator.sched["min_soc"] is None
 
 
-async def test_solar_share_sensor_of_charging(hass: HomeAssistant) -> None:
+async def test_solar_share_sensor_of_charging(fixed_time, hass: HomeAssistant) -> None:
     from datetime import timedelta
 
     from homeassistant.util import dt as dt_util
