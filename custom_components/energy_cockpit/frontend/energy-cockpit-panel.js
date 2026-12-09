@@ -73,7 +73,7 @@ nav.links .nl[aria-current=page]::after{content:"";position:absolute;left:0;righ
 .npanel{position:absolute;top:calc(100% + 10px);right:0;width:440px;max-width:calc(100vw - 32px);max-height:min(70vh,560px);overflow:auto;padding:14px;background:var(--surface);border:1px solid var(--rule);border-radius:12px;box-shadow:var(--lift);z-index:20}
 .npanel .chead{margin-bottom:2px}.npanel .rest{padding:4px 2px;margin:0}
 .npanel .nsec{margin:14px 0 8px;font-size:13px;font-weight:600;color:var(--faint)}
-.nnew{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:99px;font-size:11px;font-weight:600;vertical-align:1px;color:var(--accent);background:var(--accent-soft)}
+.nnew{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:99px;font-size:12px;font-weight:600;vertical-align:1px;color:var(--accent);background:var(--accent-soft)}
 .nev{list-style:none;margin:0;padding:0}
 .nev li{position:relative;display:grid;grid-template-columns:10px 5.6em 1fr;gap:12px;align-items:start;padding:6px 0;font-size:14px}
 .nev time{color:var(--mute);font-variant-numeric:tabular-nums}
@@ -222,7 +222,7 @@ ${RIBBON_STYLE}
 .sched .oncev .oncei{flex:none}.oncei{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:9px;background:color-mix(in srgb,var(--ev) 14%,transparent);color:var(--ev)}
 .wks{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
 .wkd{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;padding:7px 2px 6px;border:1px solid var(--rule);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
-.wkd small{font-size:12px;color:var(--mute)}.wkd b{font-family:var(--mono);font-size:13px;font-weight:600}.wkd em{font-style:normal;font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.wkd small{font-size:12px;color:var(--mute)}.wkd b{font-family:var(--mono);font-size:13px;font-weight:600}.wkd em{font-style:normal;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .wkd.set{background:color-mix(in srgb,var(--ev) 12%,var(--surface));border-color:color-mix(in srgb,var(--ev) 35%,transparent)}
 .wkd.today small{color:color-mix(in srgb,var(--ev) 55%,var(--ink));font-weight:700}.wkd[aria-pressed=true]{outline:2px solid var(--ev);outline-offset:1px}
 .wke{margin:10px 0 0;padding:12px;border-radius:12px;background:var(--surface-alt)}.wke>b{display:block;font-size:14px;margin-bottom:8px}
@@ -267,7 +267,7 @@ ${RIBBON_STYLE}
 .ctl label,.ctl .cl{display:block;font-size:13px;font-weight:600;color:var(--mute);margin:0 0 6px}
 .seg.full{display:flex;width:100%}.seg.full button{flex:1;justify-content:center}
 .range{display:flex;align-items:center;gap:12px}
-.range input{flex:1;accent-color:var(--accent);height:28px;min-width:0}
+.range input{flex:1;accent-color:var(--accent);height:44px;min-width:0}
 .range output{font-family:var(--mono);font-weight:600;min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}
 .range .btn{min-height:32px}
 .err{color:var(--danger);font-size:14px;margin:0}.err:empty{display:none}
@@ -325,7 +325,7 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .sheet .shd h3{flex:1;margin:0;font-size:17px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sheet .sbd{flex:1;overflow:auto;padding:0 16px 16px;overscroll-behavior:contain}
 .sheet .sp{height:84px;margin:6px 0 0}
-.sheet .axis{display:flex;justify-content:space-between;font-size:11px;color:var(--faint);margin-top:2px}
+.sheet .axis{display:flex;justify-content:space-between;font-size:12px;color:var(--faint);margin-top:2px}
 .sheet h4{font-size:13px;font-weight:600;color:var(--faint);margin:18px 0 8px}
 .sheet .mixbar{display:flex;gap:2px;height:12px;border-radius:6px;overflow:hidden;background:var(--surface-alt)}
 .sheet .mix-trace{display:grid;gap:8px;margin:6px 0 12px}
@@ -370,7 +370,7 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .chart{margin:6px 0 4px}
 .chart svg{display:block;width:100%;height:150px}
 .chart g.fc rect:not(.hit){opacity:.38}
-.chart .axis{display:flex;justify-content:space-between;font-size:11px;color:var(--faint);margin-top:4px}
+.chart .axis{display:flex;justify-content:space-between;font-size:12px;color:var(--faint);margin-top:4px}
 .chart .mixl{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:12px;color:var(--mute)}
 .chart .mixl span{display:flex;align-items:center;gap:6px}.chart .mixl i{width:8px;height:8px;border-radius:2px;background:var(--c)}
 .chart.soc{margin-top:14px}.chart.soc svg{height:110px;overflow:visible}
@@ -399,6 +399,20 @@ ${SETTINGS_STYLE}
   .chart svg{height:120px}
 }
 @media(prefers-reduced-motion:reduce){.lbar div,.lbar i,details.more summary svg{transition:none}.sheet,.scrim{animation:none}}
+/* Small controls keep their look but get a 44 px hit area: an invisible frame around them (--hit sets how far). */
+.info,.ib,.chead .lnk,.banner .lnk,.brand,.tm .chip{position:relative}
+.info::after,.ib::after,.chead .lnk::after,.banner .lnk::after,.brand::after,.tm .chip::after{content:"";position:absolute;inset:var(--hit,-8px)}
+.ib{--hit:-4px}.ib.clr{--hit:-7px}.chead .lnk,.banner .lnk{--hit:-9px -4px}.brand{--hit:-7px 0}.tm .chip{--hit:-8px -2px}
+/* On touch screens the compact controls become real 44 px targets; with a mouse they stay as they are. */
+@media(pointer:coarse){
+  .nbtn,.burger,.ib,.live{min-width:44px;min-height:44px}.nbtn,.burger,.ib{width:44px;height:44px}
+  .ddb,.seg button{min-height:44px}
+  .info{width:44px;height:44px;margin:-8px}.ep .ib.clr{width:44px;height:44px}
+  .info::after,.ib::after{display:none}
+  .btn,.play{min-height:44px}.play{min-width:44px}
+  .sched input[type=time],.sched input[type=number],.sched input[type=datetime-local],.sched select,.evlog .unitin input{min-height:44px}
+  .sched .chip{min-height:44px}
+}
 ${FLAT_STYLE}
 `;
 
