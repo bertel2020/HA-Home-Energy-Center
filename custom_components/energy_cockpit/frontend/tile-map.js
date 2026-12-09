@@ -202,6 +202,12 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
 .tm.v .src .tv b{font-size:22px}
 .tm.v .src .tile-label{flex-wrap:wrap;row-gap:2px}
 .tm.v .src .tile-body{grid-column:1/-1}
+/* Icon, reading and curve side by side in one row per source: about half as tall. */
+  .tm.v .src{grid-template-columns:minmax(0,1fr)}
+  .tm.v .src .tile{grid-template-columns:auto minmax(0,1fr) minmax(72px,34%);align-items:center;gap:0 12px}
+  .tm.v .src .tile-body{grid-column:2}
+  .tm.v .src .tile-extra{grid-column:3;grid-row:1}
+  .tm.v .src .spw{margin-top:0}
 .tm.v .tile small{white-space:normal}
 .tm.v .tile[data-primary] .tv b{font-size:30px}
 `;

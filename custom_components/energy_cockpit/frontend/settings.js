@@ -128,7 +128,7 @@ export const SETTINGS_STYLE = `
 .add{align-self:flex-start}
 .num{display:flex;align-items:center;min-height:48px;border:1px solid var(--rule-strong);border-radius:10px;background:var(--surface);padding:0 12px;gap:8px}
 .num:focus-within{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-.num input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--ink);font:500 16px var(--mono);font-variant-numeric:tabular-nums;padding:8px 0}
+.num input{flex:1;min-width:0;align-self:stretch;border:0;outline:0;background:transparent;color:var(--ink);font:500 16px var(--mono);font-variant-numeric:tabular-nums;padding:0}
 .num span{color:var(--faint);font-size:14px;white-space:nowrap}
 .sw{display:flex;align-items:center;gap:12px;min-height:48px;padding:0;border:0;background:transparent;color:var(--ink);font:inherit;font-size:15px;cursor:pointer;text-align:left}
 .sw i{flex:none;position:relative;width:42px;height:24px;border-radius:12px;background:var(--rule-strong);transition:background .2s}

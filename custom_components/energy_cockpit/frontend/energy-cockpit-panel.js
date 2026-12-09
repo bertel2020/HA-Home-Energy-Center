@@ -28,8 +28,8 @@ const SCHEMES = ["zeitarchiv", "home_assistant", "modern"];
 const MODE_KEY = "energy-cockpit-mode";
 const MODES_LOOK = ["auto", "light", "dark"];
 // The integration's icon (brand/icon.png) as a vector, so it stays sharp in the menu bar.
-const LOGO = `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="ec-logo-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#173839"/><stop offset="1" stop-color="#0B2025"/></linearGradient></defs>`
-  + `<rect width="64" height="64" rx="15" fill="url(#ec-logo-bg)"/>`
+const LOGO = (id) => `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#173839"/><stop offset="1" stop-color="#0B2025"/></linearGradient></defs>`
+  + `<rect width="64" height="64" rx="15" fill="url(#${id})"/>`
   + `<path d="M15 47.5V29.2c0-1.2.5-2.3 1.4-3l13.2-11a3.8 3.8 0 0 1 4.8 0l13.2 11c.9.7 1.4 1.8 1.4 3v18.3c0 1.4-1.1 2.5-2.5 2.5h-29c-1.4 0-2.5-1.1-2.5-2.5z" fill="none" stroke="#75E4C5" stroke-width="4.6" stroke-linejoin="round"/>`
   + `<path d="M19.5 34.5h6.2c4 0 4.6-9.6 8.6-9.6s4.6 9.6 8.6 9.6h3.4" fill="none" stroke="#FFB641" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const MODES = ["off", "pv", "minpv", "smart", "now"];
@@ -68,7 +68,7 @@ nav.links .nl[aria-current=page]::after{content:"";position:absolute;left:0;righ
 .ntc{position:relative;flex:none}
 .nbtn,.burger{position:relative;display:grid;place-items:center;width:36px;height:36px;border-radius:9px;border:0;background:none;color:var(--mute);cursor:pointer}
 .nbtn:hover,.burger:hover{background:var(--surface-alt);color:var(--ink)}.nbtn[aria-expanded=true]{background:var(--accent-soft);color:var(--accent)}
-.nbadge{position:absolute;top:2px;right:2px;min-width:16px;height:16px;padding:0 3px;border-radius:99px;background:var(--warnc);color:var(--surface);font:600 10px/1 var(--mono);display:flex;align-items:center;justify-content:center;border:2px solid var(--surface)}
+.nbadge{position:absolute;top:0;right:0;min-width:18px;height:18px;padding:0 4px;border-radius:99px;background:var(--warnc);color:var(--surface);font:600 12px/1 var(--mono);display:flex;align-items:center;justify-content:center;border:2px solid var(--surface)}
 .nbadge.err{background:var(--danger)}
 .npanel{position:absolute;top:calc(100% + 10px);right:0;width:440px;max-width:calc(100vw - 32px);max-height:min(70vh,560px);overflow:auto;padding:14px;background:var(--surface);border:1px solid var(--rule);border-radius:12px;box-shadow:var(--lift);z-index:20}
 .npanel .chead{margin-bottom:2px}.npanel .rest{padding:4px 2px;margin:0}
@@ -412,7 +412,7 @@ ${SETTINGS_STYLE}
   .ddb,.seg button{min-height:44px}
   .info{width:44px;height:44px;margin:-8px}.ep .ib.clr{width:44px;height:44px}
   .info::after,.ib::after{display:none}
-  .btn,.play{min-height:44px}.play{min-width:44px}
+  .btn,.tlo .btn,.range .btn,.ddm button,.play,details.more summary,.nmore summary,.set details.adv summary,button.kpi{min-height:44px}.play{min-width:44px}
   .sched input[type=time],.sched input[type=number],.sched input[type=datetime-local],.sched select,.evlog .unitin input{min-height:44px}
   .sched .chip{min-height:44px}
 }
@@ -747,7 +747,7 @@ class EnergyCockpitPanel extends HTMLElement {
     this.shadowRoot.innerHTML = `<style>${STYLE}</style>
       <header>
         <span id="menu"></span>
-        <a class="brand" href="#" data-tab="" aria-label="Energy Cockpit">${LOGO}${wm}</a>
+        <a class="brand" href="#" data-tab="" aria-label="Energy Cockpit">${LOGO("ec-logo-bg")}${wm}</a>
         <nav class="links" aria-label="${t("nav.label")}">${links}</nav>
         <button type="button" class="live" id="live" data-act="notices"><i aria-hidden="true"></i><span role="status">${t("live.connecting")}</span></button>
         <div class="ntc"><button type="button" class="nbtn" id="bell" aria-haspopup="true" aria-expanded="false" aria-controls="npanel">${uiIcon("bell", 19)}<span class="nbadge" id="nbadge" hidden></span></button><div class="npanel" id="npanel" hidden></div></div>
@@ -755,7 +755,7 @@ class EnergyCockpitPanel extends HTMLElement {
       </header>
       <div class="dback" id="dback" hidden></div>
       <div class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="${t("nav.label")}" inert>
-        <div class="dhead">${LOGO}${wm}<button type="button" class="ib" id="dclose" aria-label="${t("nav.close")}">${uiIcon("close", 18)}</button></div>
+        <div class="dhead">${LOGO("ec-logo-bg-d")}${wm}<button type="button" class="ib" id="dclose" aria-label="${t("nav.close")}">${uiIcon("close", 18)}</button></div>
         <nav>${links}</nav>
       </div>
       <main>
@@ -789,8 +789,8 @@ class EnergyCockpitPanel extends HTMLElement {
           </div>
           <div class="grid2 nowx"><section class="card today" id="today" hidden></section><section class="card next" id="next" hidden></section></div>
         </section>
-        <section id="pl" hidden><div class="stack"><section class="card car" id="car" hidden><div id="carbody"></div><div class="carcols"><div class="sched" id="sched" hidden></div><div class="sched carset" id="carset" hidden></div></div></section><div class="pgrid"><section class="card ahead" id="ahead" hidden></section><section class="card" id="bat" hidden></section></div><section class="card" id="tips" hidden></section></div></section>
-        <section id="bi" hidden><div class="per" id="per"></div><div class="stack"><section class="card" id="day" hidden></section><section class="card" id="balance" hidden></section><section class="card evlog" id="evlog" hidden></section></div></section>
+        <section id="pl" hidden><h2 class="sr">${t("tab.plan")}</h2><div class="stack"><section class="card car" id="car" hidden><div id="carbody"></div><div class="carcols"><div class="sched" id="sched" hidden></div><div class="sched carset" id="carset" hidden></div></div></section><div class="pgrid"><section class="card ahead" id="ahead" hidden></section><section class="card" id="bat" hidden></section></div><section class="card" id="tips" hidden></section></div></section>
+        <section id="bi" hidden><h2 class="sr">${t("tab.balance")}</h2><div class="per" id="per"></div><div class="stack"><section class="card" id="day" hidden></section><section class="card" id="balance" hidden></section><section class="card evlog" id="evlog" hidden></section></div></section>
         <section id="se" hidden></section>
       </main>
       <div id="sheetwrap"></div>
@@ -2059,7 +2059,7 @@ class EnergyCockpitPanel extends HTMLElement {
         n: slots.length,
         at: (i) => ({ html: this._tipHtml(i === 0 ? t("sched.now") : hm(slots[i].t), [["pv", t("n.sun"), this._kwh(slots[i].pv_kwh || 0, 1)], ["grid", t("n.grid"), this._kwh(slots[i].grid_kwh || 0, 1)]].filter((r, k) => k === 0 ? slots[i].pv_kwh > 0 : slots[i].grid_kwh > 0), slots[i].kwh > 0 ? "" : t("hv.noCharge")) }),
       };
-      html += `<div class="sbars" data-hv="sched" role="img" aria-label="${esc(t("sched.aria"))}">${slots.map((x, i) => `<div class="sb${i === 0 ? " now" : ""}">`
+      html += `<div class="sbars" data-hv="sched" role="img" aria-label="${esc(t("sched.aria") + ". " + t("sched.sum", { total: this._kwh(slots.reduce((a, x) => a + x.kwh, 0), 1), peak: this._kwh(top, 1), at: hm(slots[slots.map((x) => x.kwh).indexOf(Math.max(...slots.map((x) => x.kwh)))].t) }))}">${slots.map((x, i) => `<div class="sb${i === 0 ? " now" : ""}">`
         + (x.pv_kwh > 0 ? `<i style="height:${(x.pv_kwh / top * 100).toFixed(1)}%;background:var(--pv)"></i>` : "")
         + (x.grid_kwh > 0 ? `<i style="height:${(x.grid_kwh / top * 100).toFixed(1)}%;background:var(--grid)"></i>` : "") + "</div>").join("")}</div>`
         + `<div class="sax"><span>${esc(t("sched.now"))}</span><span>${esc(t("sched.legend"))}</span><span>${esc(hm(sc.deadline))}</span></div>`;
@@ -2361,7 +2361,7 @@ class EnergyCockpitPanel extends HTMLElement {
         html: this._tipHtml(lab(from + i) + (from + i === ni ? ` · ${t("now")}` : from + i > ni ? ` · ${t("bat.forecast")}` : ""), [[c, t("hv.soc"), `${Math.round(pts[i])} %`]]),
       }),
     };
-    return `<div class="chart soc" style="--c:var(--${c})"><svg data-hv="soc" viewBox="${-W / 2} 0 ${(n - 1) * W + W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(t("bat.curveAria"))}">`
+    return `<div class="chart soc" style="--c:var(--${c})"><svg data-hv="soc" viewBox="${-W / 2} 0 ${(n - 1) * W + W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(t("bat.curveAria") + ". " + t("soc.sum", { min: Math.round(Math.min(...pts.filter((v) => v != null))) + " %", max: Math.round(Math.max(...pts.filter((v) => v != null))) + " %" }))}">`
       + (b.reserve != null ? `<line class="rs" x1="${-W / 2}" x2="${(n - 1) * W + W / 2}" y1="${y(b.reserve)}" y2="${y(b.reserve)}" vector-effect="non-scaling-stroke"/>` : "")
       + (area ? `<path class="ar" d="${area}"/>` : "")
       + `<path class="ln" d="${past}" vector-effect="non-scaling-stroke"/><path class="ln fc" d="${fc}" vector-effect="non-scaling-stroke"/>`
@@ -2449,8 +2449,11 @@ class EnergyCockpitPanel extends HTMLElement {
         return { html: this._tipHtml(tip(i) + (x.fc ? ` · ${t("bat.forecast")}` : ""), rows.length ? rows : [["rule", t("n.house"), kwh(0)]], tot > 0 ? t("chart.own", { p: Math.round((x.sun + x.bat) / tot * 100) }) : "") };
       },
     };
+    const tots = items.map((x) => x.sun + x.bat + x.grid + (x.exp || 0));
+    const pk = tots.indexOf(Math.max(...tots));
+    const sum = t("chart.sum", { total: kwh(tots.reduce((a, b) => a + b, 0)), peak: kwh(tots[pk] || 0), at: tip(Math.max(pk, 0)) });
     const legend = [["pv", "n.sun"], ["bat", "n.bat"], ["grid", "n.grid"], ...(dn > 0 ? [["ret", "n.feedIn"]] : [])];
-    return `<div class="chart"><svg viewBox="0 0 ${n * W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(t("chart.aria"))}" data-hv="${key}">`
+    return `<div class="chart"><svg viewBox="0 0 ${n * W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(t("chart.aria") + ". " + sum)}" data-hv="${key}">`
       + `${g}<line x1="0" x2="${n * W}" y1="${base}" y2="${base}" vector-effect="non-scaling-stroke" style="stroke:var(--rule-strong)"/></svg>`
       + `<div class="axis">${axis.map((a) => `<span>${esc(a)}</span>`).join("")}</div>`
       + `<div class="mixl">${legend.map(([c, k]) => `<span><i style="--c:var(--${c})"></i>${esc(t(k))}</span>`).join("")}</div></div>`;

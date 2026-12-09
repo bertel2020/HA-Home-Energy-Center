@@ -256,7 +256,7 @@ const de = {
   "set.sug.title": "Im Energie-Dashboard gefunden", "set.sug.apply": "Übernehmen", "set.sug.hide": "Ausblenden",
   "set.sug.done": ({ n }) => `${n} ${n === 1 ? "Feld" : "Felder"} übernommen. Bitte prüfen und speichern.`,
   "set.err.duplicate": "Dieser Sensor ist schon in einer anderen Rolle eingetragen.",
-  "chart.own": ({ p }) => `${p} % eigener Strom`, "chart.aria": "Energie nach Herkunft",
+  "chart.own": ({ p }) => `${p} % eigener Strom`, "chart.aria": "Energie nach Herkunft", "chart.sum": ({ total, peak, at }) => `Gesamt ${total}, Höchstwert ${peak} um ${at}`, "sched.sum": ({ total, peak, at }) => `Gesamt ${total}, Höchstwert ${peak} um ${at}`, "soc.sum": ({ min, max }) => `Ladestand zwischen ${min} und ${max}`,
   "bal.vs": ({ d, m }) => `${d} Pp. ggü. ${m}`, "bal.more": "Weitere Werte",
 
   // ---------- charging plan ----------
@@ -553,7 +553,7 @@ const en = {
   "set.sug.title": "Found in the Energy dashboard", "set.sug.apply": "Apply", "set.sug.hide": "Dismiss",
   "set.sug.done": ({ n }) => `${n} ${n === 1 ? "field" : "fields"} filled in. Please check and save.`,
   "set.err.duplicate": "This sensor is already assigned to another role.",
-  "chart.own": ({ p }) => `${p} % own power`, "chart.aria": "Energy by source",
+  "chart.own": ({ p }) => `${p} % own power`, "chart.aria": "Energy by source", "chart.sum": ({ total, peak, at }) => `Total ${total}, peak ${peak} at ${at}`, "sched.sum": ({ total, peak, at }) => `Total ${total}, peak ${peak} at ${at}`, "soc.sum": ({ min, max }) => `Charge between ${min} and ${max}`,
   "bal.vs": ({ d, m }) => `${d} pts vs. ${m}`, "bal.more": "More figures",
 
   // ---------- charging plan ----------
