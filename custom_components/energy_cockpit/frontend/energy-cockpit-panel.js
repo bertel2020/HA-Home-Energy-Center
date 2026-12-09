@@ -1901,16 +1901,37 @@ class EnergyCockpitPanel extends HTMLElement {
 
   // ---------- charging plan ----------
 
+  // Dates of the charging plan are wall-clock times in Home Assistant's time zone, like the
+  // weekly plan on the server, also when the browser is somewhere else.
+  _haTz() {
+    const tz = this._hass?.config?.time_zone;
+    try { if (tz) new Intl.DateTimeFormat("en", { timeZone: tz }); return tz || undefined; } catch { return undefined; }
+  }
+
+  // Now in that zone, `days` ahead: date "YYYY-MM-DD", weekday wd (0 = Monday), hour, wall "YYYY-MM-DDTHH:MM".
+  _haNow(days = 0) {
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: this._haTz(), year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+      .formatToParts(new Date()).map((x) => [x.type, x.value]));
+    const u = new Date(Date.UTC(+p.year, +p.month - 1, +p.day + days));
+    return { date: u.toISOString().slice(0, 10), wd: (u.getUTCDay() + 6) % 7, h: +p.hour, wall: `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}` };
+  }
+
+  // The calendar day of a moment in that zone, "YYYY-MM-DD".
+  _haDate(iso) {
+    return new Date(iso).toLocaleDateString("en-CA", { timeZone: this._haTz() });
+  }
+
   _renderSched() {
     const box = this.shadowRoot.getElementById("sched"), ev = this._data.ev, sc = ev?.schedule;
     box.hidden = !sc;
     if (!sc) { this._renderCarSet(null); return; }
     const admin = !!this._hass?.user?.is_admin, dis = admin ? "" : " disabled";
     const set = sc.settings || {}, nx = sc.next, lc = this._lang;
-    const hm = (iso) => new Date(iso).toLocaleTimeString(lc, { hour: "2-digit", minute: "2-digit" });
+    const timeZone = this._haTz();
+    const hm = (iso) => new Date(iso).toLocaleTimeString(lc, { hour: "2-digit", minute: "2-digit", timeZone });
     const when = (iso) => {
-      const d = new Date(iso), today = new Date(), dd = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date(today).setHours(0, 0, 0, 0)) / 864e5);
-      const day = dd === 0 ? t("sched.today") : dd === 1 ? t("sched.tomorrow") : d.toLocaleDateString(lc, { weekday: "short", day: dd > 6 ? "numeric" : undefined, month: dd > 6 ? "numeric" : undefined });
+      const d = new Date(iso), dd = Math.round((Date.parse(this._haDate(iso)) - Date.parse(this._haNow().date)) / 864e5);
+      const day = dd === 0 ? t("sched.today") : dd === 1 ? t("sched.tomorrow") : d.toLocaleDateString(lc, { weekday: "short", day: dd > 6 ? "numeric" : undefined, month: dd > 6 ? "numeric" : undefined, timeZone });
       return `${day} ${hm(iso)}`;
     };
     const goalTxt = (g, u) => (g == null ? "" : u === "km" ? `${Math.round(g).toLocaleString(lc)} km` : `${Math.round(g)} %`);
@@ -1928,7 +1949,7 @@ class EnergyCockpitPanel extends HTMLElement {
 
     // Quick choice while no one-off date is set, also before plugging in.
     if (!set.once && admin) {
-      const late = new Date().getHours() >= 17;
+      const late = this._haNow().h >= 17;
       html += `<div class="quick"><span id="qlbl">${esc(t("sched.quickQ"))}</span><div class="chips" role="group" aria-labelledby="qlbl">`
         + `<button type="button" class="chip" data-sched="q-morning">${esc(t("sched.q.morning"))}</button>`
         + (late ? "" : `<button type="button" class="chip" data-sched="q-evening">${esc(t("sched.q.evening"))}</button>`)
@@ -1942,7 +1963,7 @@ class EnergyCockpitPanel extends HTMLElement {
       if (ev.connected === false) html += `<p class="sub" style="margin-top:12px">${esc(t("sched.unplugged"))}</p>`;
       if (!plan.feasible) html += `<p class="banner" role="status" style="margin-top:12px">${uiIcon("warn", 18)}<span>${esc(t("sched.short", { kwh: plan.short_kwh.toLocaleString(lc, { maximumFractionDigits: 1 }), by: hm(sc.deadline) }))}</span></p>`;
       const slots = plan.slots, top = Math.max(0.1, ...slots.map((x) => x.kwh));
-      const day = (iso) => new Date(iso).toLocaleDateString(lc, { weekday: "short" });
+      const day = (iso) => new Date(iso).toLocaleDateString(lc, { weekday: "short", timeZone });
       this._hv.sched = {
         n: slots.length,
         at: (i) => ({ html: this._tipHtml(i === 0 ? t("sched.now") : hm(slots[i].t), [["pv", t("n.sun"), this._kwh(slots[i].pv_kwh || 0, 1)], ["grid", t("n.grid"), this._kwh(slots[i].grid_kwh || 0, 1)]].filter((r, k) => k === 0 ? slots[i].pv_kwh > 0 : slots[i].grid_kwh > 0), slots[i].kwh > 0 ? "" : t("hv.noCharge")) }),
@@ -1993,7 +2014,7 @@ class EnergyCockpitPanel extends HTMLElement {
     box.hidden = false;
     const set = sc.settings || {};
     const goalTxt = (g, u) => (g == null ? "" : u === "km" ? `${Math.round(g).toLocaleString(lc)} km` : `${Math.round(g)} %`);
-    const when = (iso) => new Date(iso).toLocaleString(lc, { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+    const when = (iso) => new Date(iso).toLocaleString(lc, { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", timeZone: this._haTz() });
     const unitSel = (id, u, lbl) => `<select id="${id}" aria-label="${esc(lbl)}"${dis}>${["%", "km"].map((x) => `<option${x === u ? " selected" : ""}>${x}</option>`).join("")}</select>`;
     const goalIn = (id, g, u, lbl) => `<input id="${id}" type="number" inputmode="numeric" min="1" max="${u === "km" ? 2000 : 100}" step="${u === "km" ? 10 : 5}" value="${g ?? ""}" placeholder="${Math.round(ev.target ?? 80)}" aria-label="${esc(lbl)}"${dis}>`;
     let html = `<section class="cs"><h4>${esc(t("sched.dates"))}</h4>`;
@@ -2004,14 +2025,13 @@ class EnergyCockpitPanel extends HTMLElement {
       html += `<div class="oncev"><span class="oncei">${uiIcon("plan", 18)}</span><b>${esc(when(once.at))}</b><span>${esc(once.goal != null ? goalTxt(once.goal, once.unit) : t("sched.goalDefault"))}</span>`
         + (admin ? `<button type="button" class="btn" data-sched="once-del">${esc(t("sched.delete"))}</button>` : "") + "</div>";
     } else {
-      const d = new Date(Date.now() + 864e5); d.setHours(7, 0, 0, 0);
-      const local = new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+      const local = `${this._haNow(1).date}T07:00`;
       html += `<div class="oncef"><input id="onceat" type="datetime-local" value="${local}" aria-label="${esc(t("sched.onceAt"))}"${dis}>${goalIn("oncegoal", null, "%", t("sched.goal"))}${unitSel("onceunit", "%", t("sched.unit"))}`
         + (admin ? `<button type="button" class="btn" data-sched="once-set">${esc(t("sched.onceSet"))}</button>` : "") + "</div>";
     }
     html += `<p class="rest">${esc(t("sched.onceHint"))}</p>`;
     // Weekly plan as a strip of seven days; the chosen day opens its editor below.
-    const week = set.week || Array(7).fill(null), sel = this._wkSel ?? null, today = (new Date().getDay() + 6) % 7;
+    const week = set.week || Array(7).fill(null), sel = this._wkSel ?? null, today = this._haNow().wd;
     const dayName = (i) => new Date(2024, 0, 1 + i).toLocaleDateString(lc, { weekday: "short" });
     html += `<span class="cl" id="wklbl">${esc(t("sched.week"))}</span><div class="wks" role="group" aria-labelledby="wklbl">`
       + week.map((w, i) => `<button type="button" class="wkd${w ? " set" : ""}${i === today ? " today" : ""}" data-sched="wk-${i}" aria-pressed="${sel === i}" aria-label="${esc(`${dayName(i)}: ${w ? `${w.t}, ${goalTxt(w.goal, w.unit) || t("sched.goalDefault")}` : t("sched.free")}`)}">`
@@ -2083,8 +2103,8 @@ class EnergyCockpitPanel extends HTMLElement {
       for (const d of [].concat(days)) w[d] = entry;
       send({ week: w.some(Boolean) ? w : null });
     };
-    // A one-off date at a local clock time, sent with its offset.
-    const at = (d) => d.toISOString();
+    // A one-off date as wall-clock time in Home Assistant's zone; the server adds the offset.
+    const at = (date, hhmm) => `${date}T${hhmm}:00`;
     box.addEventListener("change", (e) => {
       const id = e.target.id;
       if (["wkt", "wkg", "wku"].includes(id)) {
@@ -2117,18 +2137,14 @@ class EnergyCockpitPanel extends HTMLElement {
       }
       if (a.startsWith("q-")) {
         if (a === "q-sun") { send({ once: null, strategy: "sun" }); return; }
-        const d = new Date();
         if (a === "q-morning") {
-          d.setDate(d.getDate() + 1);
-          const w = sc?.settings?.week?.[(d.getDay() + 6) % 7];
-          const [hh, mm] = (w?.t || "07:00").split(":").map(Number);
-          d.setHours(hh, mm, 0, 0);
-          send({ once: { at: at(d), goal: w?.goal ?? null, unit: w?.unit || "%" } });
-        } else { d.setHours(18, 0, 0, 0); send({ once: { at: at(d), goal: null, unit: "%" } }); }
+          const n = this._haNow(1), w = sc?.settings?.week?.[n.wd];
+          send({ once: { at: at(n.date, w?.t || "07:00"), goal: w?.goal ?? null, unit: w?.unit || "%" } });
+        } else send({ once: { at: at(this._haNow().date, "18:00"), goal: null, unit: "%" } });
       } else if (a === "once-set") {
-        const v = box.querySelector("#onceat")?.value, d = v ? new Date(v) : null;
-        if (!d || Number.isNaN(d.getTime()) || d <= new Date()) { this._toast(t("sched.onceBad"), true); return; }
-        send({ once: { at: at(d), goal: num(box.querySelector("#oncegoal")), unit: box.querySelector("#onceunit")?.value || "%" } });
+        const v = box.querySelector("#onceat")?.value || "";
+        if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(v) || v <= this._haNow().wall) { this._toast(t("sched.onceBad"), true); return; }
+        send({ once: { at: at(v.slice(0, 10), v.slice(11)), goal: num(box.querySelector("#oncegoal")), unit: box.querySelector("#onceunit")?.value || "%" } });
       } else if (a === "once-del") send({ once: null });
       else if (a.startsWith("st-")) { if (sc?.settings?.strategy !== a.slice(3)) send({ strategy: a.slice(3) }); }
       else if (a === "auto-off") { if (sc?.auto) send({ auto: false }); }

@@ -546,3 +546,15 @@ async def test_charging_session_is_recorded_and_reported(hass: HomeAssistant, fr
     assert ses["current"] is None and len(ses["recent"]) == 1
     assert ses["recent"][0]["kwh"] == 11.0 and ses["months"][0]["kwh"] == 11.0
     assert any(e["id"] == "ev_charged" and e["p"]["kwh"] == 11.0 for e in out["events"])
+
+
+async def test_one_off_without_offset_is_home_assistant_local_time(hass: HomeAssistant, hass_ws_client) -> None:
+    from homeassistant.util import dt as dt_util
+
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    admin = await hass_ws_client(hass)
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "once": {"at": "2030-07-01T07:00:00"}})
+    assert (await admin.receive_json())["success"]
+    at = dt_util.parse_datetime(coordinator.sched["once"]["at"])
+    assert at.tzinfo is not None and at.utcoffset().total_seconds() == 7200 and at.hour == 7
