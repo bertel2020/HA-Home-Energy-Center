@@ -96,7 +96,7 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
 .tm .tile-body{display:flex;flex-direction:column;gap:5px;min-width:0}
 .tm .tile-label{display:flex;align-items:center;gap:8px;min-width:0;color:var(--mute);font-size:14px;font-weight:500;line-height:1.25}
 .tm .tile-label .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tm .tile-status{flex:none;display:inline-flex;align-items:center;height:21px;padding:0 8px;border-radius:99px;background:color-mix(in srgb,var(--c) 14%,transparent);color:color-mix(in srgb,var(--c) 75%,var(--ink));font:600 12px var(--sans)}
+.tm .tile-status{flex:none;display:inline-flex;align-items:center;height:21px;padding:0 8px;border-radius:99px;background:color-mix(in srgb,var(--c) 14%,transparent);color:color-mix(in srgb,var(--c) 60%,var(--ink));font:600 12px var(--sans)}
 .tm .tv{display:flex;align-items:baseline;gap:4px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tm .tv b{font:500 22px/1.05 var(--sans);letter-spacing:-.03em}
 .tm .tv span{font:500 13px var(--sans);color:var(--mute)}
