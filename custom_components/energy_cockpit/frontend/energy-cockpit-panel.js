@@ -67,6 +67,8 @@ h2{font-size:clamp(22px,2.8vw,30px);line-height:1.15;margin:0;font-weight:700;le
 .banner svg{flex:none;color:var(--warnc);margin-top:1px}
 .flow{padding:12px 16px 14px}
 .flow .chead{flex-wrap:wrap}
+.ov-after{display:grid;gap:12px;margin-top:12px}
+.ov-after .today{margin:0}
 /* Day and period switches drop below a long heading instead of squeezing it. */
 #day .chead,#balance .chead{flex-wrap:wrap;row-gap:10px}#day .chead h3,#balance .chead h3{flex:1 1 220px}
 #map{width:100%}
@@ -86,7 +88,6 @@ ${TILE_STYLE}
 .tlo output{color:var(--ink);font-family:var(--mono);font-weight:600;font-variant-numeric:tabular-nums}
 .tlo .btn{min-height:30px;padding:0 10px;font-size:13px}
 .tlo .cheap{margin-left:auto;font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;color:var(--ok);background:color-mix(in srgb,var(--ok) 13%,transparent)}
-#map.fc .ln{opacity:.5}#map.fc .tile{border-style:dashed}
 .bars{display:flex;flex-direction:column;gap:14px;padding:4px 0}
 .bars h4{font-size:13px;font-weight:600;color:var(--faint);margin:6px 0 -4px}
 .lrow .lh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:15px}
@@ -184,6 +185,10 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .sheet .axis{display:flex;justify-content:space-between;font-size:11px;color:var(--faint);margin-top:2px}
 .sheet h4{font-size:13px;font-weight:600;color:var(--faint);margin:18px 0 8px}
 .sheet .mixbar{display:flex;gap:2px;height:12px;border-radius:6px;overflow:hidden;background:var(--surface-alt)}
+.sheet .mix-trace{display:grid;gap:8px;margin:6px 0 12px}
+.sheet .mix-trace div{display:grid;grid-template-columns:minmax(0,1fr) minmax(32px,.65fr) auto;align-items:center;gap:10px;font-size:14px}
+.sheet .mix-trace svg{width:100%;height:12px;color:var(--c)}
+.sheet .mix-trace b{font:600 14px var(--mono);white-space:nowrap}
 .sheet .mixbar i{height:100%}
 .sheet .mixl{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:13px;color:var(--mute)}
 .sheet .mixl span{display:flex;align-items:center;gap:6px}.sheet .mixl i{width:8px;height:8px;border-radius:2px;background:var(--c)}
@@ -556,8 +561,7 @@ class EnergyCockpitPanel extends HTMLElement {
         <div id="msg"></div>
         <section id="ov" hidden>
           <div id="banner"></div>
-          <div class="hero"><div><h2 id="head"></h2><ul class="kpis" id="kpis"></ul></div><details class="tipbar" id="tipbar" hidden></details></div>
-          <div id="today"></div>
+          <div class="hero"><div><h2 id="head"></h2><ul class="kpis" id="kpis"></ul></div></div>
           <div class="card flow">
             <div class="chead">
               <h3>${t("flow.title")}</h3>
@@ -579,6 +583,7 @@ class EnergyCockpitPanel extends HTMLElement {
               <div class="tlo"><output id="tlo" for="tlr"></output><span id="tlinfo">${info('<span id="tlnote"></span>', t("tl.about"))}</span><button class="btn" type="button" id="tlnow" hidden>${t("tl.back")}</button><span class="cheap" id="tlcheap" hidden></span></div>
             </div>
           </div>
+          <div class="ov-after"><div id="today" hidden></div><details class="tipbar" id="tipbar" hidden></details></div>
         </section>
         <section id="ca" hidden><div class="grid2"><section class="card" id="car" hidden></section><section class="card" id="bat" hidden></section></div><section class="card sched" id="sched" hidden></section><div class="card" id="canone" hidden></div></section>
         <section id="bi" hidden><div class="stack"><section class="card" id="checks" hidden></section><section class="card" id="day" hidden></section><section class="card" id="balance"></section><section class="card" id="tips" hidden></section></div></section>
@@ -764,23 +769,29 @@ class EnergyCockpitPanel extends HTMLElement {
     }
     if (d.ev) {
       const w = d.ev.w ?? 0, soc = d.ev.soc != null ? `${Math.round(d.ev.soc)} %` : "";
-      const sub = d.ev.connected === false ? t("st.unplugged") : [soc, w > 0 ? t("pill.charging") : ""].filter(Boolean).join(", ");
-      consumers.push({ k: "ev", id: d.ev.id, label: d.ev.name, short: t("n.wallbox"), sub, value: w, na: d.ev.w == null, icon: "car", c: "ev", pulse: true,
+      const pill = w > 0 ? t("pill.charging") : "", caption = d.ev.connected === false && !pill ? t("st.unplugged") : soc;
+      const sub = [caption, pill].filter(Boolean).join(", ");
+      consumers.push({ k: "ev", id: d.ev.id, label: d.ev.name, short: t("n.wallbox"), sub, pill, caption, value: w, na: d.ev.w == null, icon: "car", c: "ev", pulse: true,
         series: this._series((e) => e.ev), lanes: origin(d.ev.name, w, d.ev.w == null) });
     }
     if (s.rest != null) consumers.push({ k: "rest", label: t("n.rest"), short: t("n.restShort"), sub: t("st.noMeter"), value: s.rest, icon: "dots", c: "ink",
       series: this._series((e) => e.snapshot?.rest), lanes: origin(t("n.rest"), s.rest, false) });
-    // Selecting a consumer also lights up every line that feeds the house.
-    const consumerKeys = consumers.map((c) => c.k);
-    for (const st of sources) if (st.dir === "in") for (const l of st.lanes) l.tags.push(...consumerKeys);
+    // Link a source only to destinations it is contributing to at the displayed time.
+    const destinations = [...consumers, ...sources.filter((st) => st.dir === "out")];
+    for (const st of sources.filter((source) => source.dir === "in")) {
+      for (const lane of st.lanes) lane.tags.push(...destinations
+        .filter((target) => target.lanes.some((part) => part.w > 0 && part.c === lane.c && part.tags.includes(st.k)))
+        .map((target) => target.k));
+    }
 
-    const own = Math.round((mix.sun + mix.battery) * 100);
+    const distributed = s.house == null ? null : s.house + s.battery_charge + (s.grid_export ?? 0);
     const hub = {
-      label: t(s.estimated ? "n.houseEst" : "n.house"),
-      valueText: s.house == null ? "–" : this._fmt(s.house),
-      mix: [{ c: "pv", s: mix.sun }, { c: "bat", s: mix.battery }, { c: gridNa ? "idle" : "grid", s: mix.grid }],
-      caption: s.mix == null ? t("hub.mixUnknown") : s.estimated ? t("hub.mixEst") : t("hub.own", { p: own }),
-      captionHtml: s.mix == null || s.estimated ? null : `<strong${own < 50 ? ' style="color:var(--mute)"' : ""}>${own} %</strong> ${esc(t("hub.ownWord"))}`,
+      label: t("tiles.distributed"),
+      value: distributed,
+      valueText: fmt(distributed),
+      mix: distributed == null ? [] : [{ c: "pv", w: s.pv_total }, { c: "bat", w: s.battery_discharge },
+        { c: gridNa ? "idle" : "grid", w: s.grid_import ?? 0 }],
+      caption: distributed == null ? t("hub.mixUnknown") : s.estimated ? t("hub.mixEst") : "",
     };
     return { sources, consumers, hub };
   }
@@ -1039,9 +1050,13 @@ class EnergyCockpitPanel extends HTMLElement {
     return series.v.slice(0, series.now).reduce((a, x) => a + (x ?? 0), 0) / 1000;
   }
 
-  _mix(parts) {
+  _mix(parts, trace = false) {
     const tot = parts.reduce((a, p) => a + p.w, 0);
     if (!(tot > 0)) return "";
+    if (trace) return `<div class="mix-trace">${parts.filter((p) => p.w > 0).map((p) =>
+      `<div><span>${esc(p.n)}</span><svg viewBox="0 0 40 12" preserveAspectRatio="none" style="--c:var(--${p.c})" aria-hidden="true">
+        <path d="M1 6H38M32 2L38 6L32 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+      </svg><b>${esc(this._fmt(p.w))}</b></div>`).join("")}</div>`;
     return `<div class="mixbar" role="img" aria-label="${esc(parts.map((p) => `${p.n} ${this._fmt(p.w)}`).join(", "))}">${parts.map((p) => `<i style="flex-grow:${p.w};background:var(--${p.c})"></i>`).join("")}</div>`
       + `<div class="mixl">${parts.map((p) => `<span><i style="--c:var(--${p.c})"></i>${esc(p.n)} <b>${Math.round(p.w / tot * 100)} %</b></span>`).join("")}</div>`;
   }
@@ -1058,11 +1073,15 @@ class EnergyCockpitPanel extends HTMLElement {
     let title, ic, col, body = "", id = null;
     const big = (w, sub) => `<div class="big"><b>${esc(this._fmt(w).split(" ")[0])}</b><span>${esc(this._fmt(w).split(" ")[1] || "")}</span></div>${sub ? `<p class="sub">${esc(sub)}</p>` : ""}`;
     if (k === "house") {
-      title = t("n.house"); ic = "house"; col = "accent";
+      title = t("tiles.distribution"); ic = "house"; col = "accent";
+      const hub = this._model?.hub;
       const mix = s.mix || { sun: 0, battery: 0, grid: 0 };
       const series = this._series((e) => e.snapshot?.house);
       const today = this._hist?.totals?.today;
-      body = big(s.house, t(s.estimated ? "sh.estHouse" : "sh.useNow"))
+      body = (hub ? big(hub.value, [hub.label, hub.caption].filter(Boolean).join(" · "))
+        + this._mix(hub.mix.map((part) => ({ ...part, n: NAMES[part.c] })), true)
+        + `<h4>${esc(t("n.house"))}</h4>` : "")
+        + big(s.house, t(s.estimated ? "sh.estHouse" : "sh.useNow"))
         + `<h4>${esc(t("sh.origin"))}</h4>${this._mix([{ n: NAMES.pv, c: "pv", w: mix.sun }, { n: NAMES.bat, c: "bat", w: mix.battery }, { n: NAMES.grid, c: s.estimated ? "idle" : "grid", w: mix.grid }]) || `<p class="rest">${esc(t("sh.originUnknown"))}</p>`}`
         + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, "mute")}` : "")
         + `<div class="stats">${today ? this._stat(t("sh.today"), this._kwh(today.house_kwh)) + this._stat(t("sh.autarkyToday"), today.self_sufficiency == null ? "–" : `${Math.round(today.self_sufficiency * 100)} %`) : ""}`
@@ -1080,12 +1099,14 @@ class EnergyCockpitPanel extends HTMLElement {
         body = big(st.value, t(st.state === "charging" ? "sh.batCharging" : st.state === "discharging" ? "sh.batDischarging" : "sh.batIdle"))
           + (b.soc != null ? this._line(st.c, b.soc, null, { aria: t("sh.batAria", { p: `${Math.round(b.soc)} %` }), marks: [{ v: b.soc, html: `<b>${Math.round(b.soc)} %</b>${esc(t("now"))}` }, { v: b.reserve, dn: true, html: esc(t("reserve", { p: `${Math.round(b.reserve)} %` })) }] }, `<span class="res" style="left:${b.reserve}%"></span>`) : "")
           + `<div class="stats">${b.stored_kwh != null ? this._stat(t("sh.stored"), this._kwh(b.stored_kwh, 2)) : ""}${b.hours_left != null && s.battery_discharge > 0 ? this._stat(t("sh.lasts"), this._dur(b.hours_left * 60)) : ""}${b.outlook?.soc_peak_today > (b.soc ?? 100) + 1 ? this._stat(t("sh.todayUpTo"), `${Math.round(b.outlook.soc_peak_today)} %`) : ""}</div>`
-          + (lanes.length && st.state === "charging" ? `<h4>${esc(t("sh.chargesFrom"))}</h4>${this._mix(lanes.map((l) => ({ n: NAMES[l.c], c: l.c, w: l.w })))}` : "")
+          + (lanes.length && st.state === "charging" ? `<h4>${esc(t("sh.chargesFrom"))}</h4>${this._mix(lanes.map((l) => ({ n: NAMES[l.na ? "idle" : l.c], c: l.na ? "idle" : l.c, w: l.w })), true)}` : "")
+          + (st.state === "discharging" ? this._mix([{ n: t("n.house"), c: "bat", w: s.battery_to_house }, { n: t("n.feedIn"), c: "bat", w: s.battery_to_grid }], true) : "")
           + (series ? `<h4>${esc(t("sh.socToday"))}</h4>${this._chart(series, st.c)}` : "");
       } else if (k === "grid") {
         const today = this._hist?.totals?.today;
         body = big(st.na ? null : st.value, st.na ? t("st.meterOff") : st.pill)
-          + (st.c === "ret" && lanes.length ? `<h4>${esc(t("sh.feedFrom"))}</h4>${this._mix(lanes.map((l) => ({ n: NAMES[l.c], c: l.c, w: l.w })))}` : "")
+          + (st.c === "ret" && lanes.length ? `<h4>${esc(t("sh.feedFrom"))}</h4>${this._mix(lanes.map((l) => ({ n: NAMES[l.c], c: l.c, w: l.w })), true)}` : "")
+          + (!st.na && st.c === "grid" && st.value > 0 ? this._mix([{ n: t("n.house"), c: "grid", w: s.grid_to_house }, { n: t("n.batIn"), c: "grid", w: s.grid_to_battery }], true) : "")
           + `<div class="stats">${d.price != null ? this._stat(t("sh.price"), `${(d.price * 100).toLocaleString(this._lang, { maximumFractionDigits: 1 })} ct`) : ""}${d.feed_in != null ? this._stat(t("sh.feedRate"), `${(d.feed_in * 100).toLocaleString(this._lang, { maximumFractionDigits: 1 })} ct`) : ""}`
           + (today ? this._stat(t("sh.importToday"), this._kwh(today.grid_import_kwh), this._money(today.cost_eur)) + this._stat(t("sh.exportToday"), this._kwh(today.grid_export_kwh)) : "") + "</div>"
           + (series ? `<h4>${esc(t("sh.today"))} <span style="font-weight:400">${esc(t("sh.gridChart"))}</span></h4>${this._chart(series, "grid")}` : "");
@@ -1093,13 +1114,13 @@ class EnergyCockpitPanel extends HTMLElement {
         const fc = this._hist?.forecast;
         body = big(st.na ? null : st.value, t(st.state === "on" ? "sh.pvOn" : "sh.pvIdle"))
           + `<div class="stats">${st.peak > 0 ? this._stat(t("sh.peakToday"), this._fmt(st.peak)) : ""}${kwh != null ? this._stat(t("sh.soFar"), this._kwh(kwh)) : ""}${fc?.today_pv_kwh != null && d.sources.pv.length === 1 ? this._stat(t("sh.fcToday"), this._kwh(fc.today_pv_kwh)) : ""}</div>`
-          + (s.pv_total > 0 ? `<h4>${esc(t("sh.sunGoes"))}</h4>${this._mix([{ n: t("n.house"), c: "mute", w: s.pv_to_house }, { n: t("n.bat"), c: "bat-in", w: s.pv_to_battery }, { n: t("n.grid"), c: "ret", w: s.pv_to_grid }].filter((p) => p.w > 0))}` : "")
+          + (s.pv_total > 0 ? `<h4>${esc(t("sh.sunGoes"))}</h4>${this._mix([{ n: t("n.house"), c: "pv", w: s.pv_to_house }, { n: t("n.batIn"), c: "pv", w: s.pv_to_battery }, { n: t("n.feedIn"), c: "pv", w: s.pv_to_grid }], true)}` : "")
           + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, "pv")}` : "");
       } else {
         const ev = k === "ev" ? this._data.ev : null, p = ev?.plan;
         const share = s.house > 0 && st.value > 0 ? t("st.ofHouse", { p: Math.round(Math.min(1, st.value / s.house) * 100) }) : "";
         body = big(st.na ? null : st.value, st.na ? t("na") : share || (st.value > 0 ? "" : t("sh.nothing")))
-          + (lanes.length ? `<h4>${esc(t("sh.comesFrom"))}</h4>${this._mix(lanes.map((l) => ({ n: NAMES[l.na ? "idle" : l.c], c: l.na ? "idle" : l.c, w: l.w })))}` : "")
+          + (lanes.length ? `<h4>${esc(t("sh.comesFrom"))}</h4>${this._mix(lanes.map((l) => ({ n: NAMES[l.na ? "idle" : l.c], c: l.na ? "idle" : l.c, w: l.w })), true)}` : "")
           + `<div class="stats">${kwh != null ? this._stat(t("sh.soFar"), this._kwh(kwh, 2)) : ""}`
           + (ev && ev.soc != null ? this._stat(t("sh.soc"), `${Math.round(ev.soc)} %`, p?.km_now != null ? `≈ ${p.km_now.toLocaleString(this._lang)} km` : "") : "")
           + (ev && ev.target != null ? this._stat(t("sh.target"), `${Math.round(ev.target)} %`) : "")
