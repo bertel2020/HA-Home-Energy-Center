@@ -1439,7 +1439,7 @@ class EnergyCockpitPanel extends HTMLElement {
       else if (a === "clear") send({ ready_by: null, auto: false });
       else if (a === "auto-off") { if (sc?.auto) send({ auto: false }); }
       else if (a === "auto-on" && !sc?.auto) {
-        if (await this._ask(t("sched.autoQ"), t("sched.autoText", { car: this._data.ev.name }))) send({ auto: true });
+        if (await this._ask(t("sched.autoQ"), t("sched.autoText"))) send({ auto: true });
       }
     });
   }
