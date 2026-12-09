@@ -1,7 +1,7 @@
 // Energy flow as tiles with a distribution hub, desktop lines and a compact mobile layout.
 // Pure rendering: the panel builds the model, this draws it. Same model as before:
 //   { sources: [Station], consumers: [Station], hub: {label, valueText, mix:[{c,w}], caption} }
-//   Station: { k, label, sub, pill, value, na, c, icon, dir: "in"|"out", lanes: [Lane], soc, series }
+//   Station: { k, label, sub, pill, value, na, c, icon, dir: "in"|"out", lanes: [Lane], soc, reserve, series }
 //   Lane:    { c, w, title, tags, na }
 //   series:  { v: [W|null per hour], now, sel, fc, lo, hi }  (today's hours for the sparkline)
 // Colours are CSS custom property names without "--" (pv, grid, ret, bat, bat-in, ev, ink, idle).
@@ -55,136 +55,155 @@ export function guessIcon(...hints) {
 export const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k] || ICONS.plug}</svg>`;
 const SVGNS = "http://www.w3.org/2000/svg";
 
-// Dot speed follows power, in a few steps so a value that wobbles does not restart the animation.
-const dur = (w) => (w >= 5000 ? 0.7 : w >= 2000 ? 0.95 : w >= 700 ? 1.3 : w >= 200 ? 1.8 : 2.4);
+// The hub ring draws itself once when the map is built. @property does not work inside a
+// shadow root, so the angle is registered here; without it the ring simply appears.
+try { CSS.registerProperty({ name: "--ec-sweep", syntax: "<angle>", inherits: false, initialValue: "360deg" }); } catch { /* already registered or unsupported */ }
+
+// Comet speed follows power, in a few steps so a value that wobbles does not restart the motion.
+const dur = (w) => (w >= 5000 ? 1.4 : w >= 2000 ? 1.9 : w >= 700 ? 2.4 : w >= 200 ? 3 : 3.6);
+const IDLE_SHOWN = 2;
 
 export const STYLE = `
-.tm{--tile:#fff;--tile-2:color-mix(in srgb,var(--surface-alt) 40%,#fff);--tile-hi:#fff;--edge:color-mix(in srgb,var(--ink) 9%,transparent);
---sh:0 1px 1px rgba(18,26,22,.04),0 2px 4px -1px rgba(18,26,22,.05),0 12px 28px -14px rgba(18,26,22,.18);
---sh-hover:0 1px 1px rgba(18,26,22,.05),0 4px 8px -2px rgba(18,26,22,.07),0 18px 38px -16px rgba(18,26,22,.26);
---glyph-mix:62%;--pri-glyph:#fff;--pri-top:12%;--pri-bot:#000;--pri-mix:80%;--glow-a:.22;--halo-a:.16;--line-a:.85;
-position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,240px) 184px minmax(0,330px);justify-content:center;align-items:start;gap:clamp(36px,5.5vw,84px);padding:10px 0}
-:host([dark]) .tm{--tile:var(--surface-alt);--tile-2:var(--surface);--tile-hi:rgba(255,255,255,.06);--edge:rgba(255,255,255,.07);
---sh:0 1px 0 rgba(255,255,255,.04) inset,0 1px 2px rgba(0,0,0,.5),0 14px 32px -16px rgba(0,0,0,.8);
---sh-hover:0 1px 0 rgba(255,255,255,.06) inset,0 2px 4px rgba(0,0,0,.5),0 20px 40px -16px rgba(0,0,0,.9);
---glyph-mix:100%;--pri-glyph:#0b100e;--pri-top:28%;--pri-bot:#000;--pri-mix:92%;--glow-a:.42;--halo-a:.28}
+.tm{--tile:var(--surface);--hair:color-mix(in srgb,var(--ink) 8%,transparent);--hair-2:color-mix(in srgb,var(--ink) 14%,transparent);--ease:cubic-bezier(.2,.8,.2,1);
+--lift:0 1px 0 rgba(255,255,255,.9) inset,0 0 0 .5px rgba(16,28,40,.04),0 1px 2px rgba(16,28,40,.06),0 12px 28px -14px rgba(16,28,40,.22);
+--glow-a:.26;--line-a:.9;--disc:color-mix(in srgb,var(--surface) 88%,transparent);
+position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,270px) 216px minmax(0,350px);justify-content:center;align-items:center;gap:clamp(44px,6vw,100px);padding:14px 0 10px}
+:host([dark]) .tm{--hair:rgba(220,235,225,.08);--hair-2:rgba(220,235,225,.14);--lift:0 1px 0 rgba(255,255,255,.05) inset,0 10px 30px -14px rgba(0,0,0,.7);--glow-a:.5;--line-a:1}
+/* A faint light behind the hub in the colour of the biggest source, and a dotted floor that fades out */
+.tm::before{content:"";position:absolute;inset:-8px 0;z-index:-2;pointer-events:none;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--glow,var(--mute)) calc(var(--glow-a) * 45%),transparent),transparent 92%) center/min(100%,760px) 100% no-repeat,
+    radial-gradient(color-mix(in srgb,var(--ink) 9%,transparent) 1px,transparent 1.2px) 0 0/22px 22px;
+  -webkit-mask:radial-gradient(60% 70% at 50% 50%,#000,transparent);mask:radial-gradient(60% 70% at 50% 50%,#000,transparent)}
 .tm>svg.ln{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:-1}
-.tm .col,.tm .inactive-list{display:grid;gap:10px;min-width:0}
+.tm .col{display:flex;flex-direction:column;gap:12px;min-width:0}
 .tm .src{grid-column:1}.tm .mid{grid-column:2}.tm .dst{grid-column:3}
-.tm .col h4{margin:0 0 0 4px;font:600 11px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
-.tm .inactive summary{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 6px;list-style:none;color:var(--mute);font-size:13px;font-weight:500;cursor:pointer}
-.tm .inactive summary::-webkit-details-marker{display:none}
-.tm .inactive summary::before{content:"";width:6px;height:6px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(-45deg);transition:transform .2s}
-.tm .inactive[open] summary::before{transform:rotate(45deg)}
-.tm .inactive summary:hover{color:var(--ink)}
-.tm .inactive-list{margin-top:2px}
-.tm .inactive .tile{opacity:.7;box-shadow:none;background:transparent}
-.tm .tile{--c:var(--mute);position:relative;display:grid;grid-template-columns:40px minmax(0,1fr);align-items:center;gap:5px 12px;width:100%;min-height:60px;padding:11px 14px 11px 11px;border:1px solid var(--edge);border-radius:18px;background:linear-gradient(180deg,var(--tile),var(--tile-2));box-shadow:var(--sh),inset 0 1px 0 var(--tile-hi);color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s,border-color .25s,opacity .3s}
-@media(hover:hover){.tm .tile:hover{transform:translateY(-1px);box-shadow:var(--sh-hover),inset 0 1px 0 var(--tile-hi)}}
+.tm .col h4{margin:0 0 0 4px;font:500 13px/1.2 var(--sans);color:var(--faint)}
+
+/* Tiles: plain surface, hairline, soft lift; a rim light along the top edge in dark mode */
+.tm .tile{--c:var(--mute);--c2:color-mix(in srgb,var(--c),#fff 40%);position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 12px;width:100%;min-height:58px;padding:11px 14px;
+  border:1px solid var(--hair);border-radius:18px;background:var(--tile);box-shadow:var(--lift);color:var(--ink);font:inherit;text-align:left;cursor:pointer;
+  transition:transform .3s var(--ease),box-shadow .3s var(--ease),border-color .3s,opacity .3s}
+:host([dark]) .tm .tile:not(.rest):not([data-primary]){border-color:transparent;background:linear-gradient(var(--tile),var(--tile)) padding-box,linear-gradient(180deg,rgba(255,255,255,.15),rgba(255,255,255,.04) 45%,rgba(255,255,255,.02)) border-box}
+@media(hover:hover){.tm .tile:hover{transform:translateY(-2px)}}
 .tm .tile:active{transform:scale(.985)}
 .tm .tile[aria-pressed=true]{border-color:color-mix(in srgb,var(--c) 70%,transparent)}
-.tm .tile:focus-visible,.tm .hub:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.tm .tile[data-primary]{grid-template-columns:52px minmax(0,1fr);gap:6px 14px;min-height:96px;padding:16px 18px 16px 14px;border-color:color-mix(in srgb,var(--c) 35%,var(--edge));background:radial-gradient(120% 140% at 0% 0%,color-mix(in srgb,var(--c) 14%,var(--tile)),var(--tile) 60%);box-shadow:var(--sh),0 18px 40px -22px color-mix(in srgb,var(--c) 70%,transparent),inset 0 1px 0 var(--tile-hi)}
-.tm .tile[data-primary] .ic{width:52px;height:52px;border-radius:16px;color:var(--pri-glyph);background:linear-gradient(150deg,color-mix(in srgb,var(--c),#fff var(--pri-top)),color-mix(in srgb,var(--c) var(--pri-mix),var(--pri-bot)));box-shadow:0 8px 18px -8px color-mix(in srgb,var(--c) 90%,transparent),inset 0 1px 0 rgba(255,255,255,.35)}
-.tm .tile[data-primary] .ic svg{width:25px;height:25px}
-.tm .tile[data-dim]{opacity:.38}
-.tm .tile.idle{--c:var(--idle)}
-.tm .tile.rest{border-style:dashed;border-color:var(--rule-strong);background:transparent;box-shadow:none}
-.tm .ic{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;color:color-mix(in srgb,var(--c) var(--glyph-mix),var(--ink));background:linear-gradient(160deg,color-mix(in srgb,var(--c) 22%,var(--tile)),color-mix(in srgb,var(--c) 9%,var(--tile)));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 18%,transparent)}
-.tm .ic svg{width:20px;height:20px}
-.tm .tile-body{min-width:0}
-.tm .tile-label{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:13.5px;font-weight:500;line-height:1.25}
-.tm .tile-label .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tm .tv{display:flex;align-items:baseline;gap:4px;white-space:nowrap}
-.tm .tv b,.tm .hub b{font:600 19px/1.15 var(--sans);letter-spacing:-.025em;font-variant-numeric:tabular-nums}
-.tm .tv span,.tm .hub b span{font:500 12px var(--sans);color:var(--mute)}
-.tm .tile[data-primary] .tv b{font-size:34px;letter-spacing:-.035em}
-.tm .tile[data-primary] .tv span{font-size:14px}
-.tm .src .tv b{font-size:26px}
-.tm .idle .tv b,.tm .tv b.na{color:var(--mute)}
-.tm .tv b.na{font:600 13px/1.25 var(--sans);white-space:normal}
-.tm .tile-values{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;margin-top:2px}
-.tm .tile[data-primary] .tile-values{display:grid;justify-items:start;gap:4px}
-.tm .tile-status{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:99px;background:color-mix(in srgb,var(--c) 14%,transparent);color:color-mix(in srgb,var(--c) var(--glyph-mix),var(--ink));font:600 11.5px var(--sans)}
-.tm .tile small,.tm .tile-origin{display:block;color:var(--faint);font-size:12.5px;line-height:1.3;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tm .tile-origin{display:flex;align-items:center;gap:6px}
-.tm .tile-origin .mix-dot{width:7px;height:7px;flex:none;border-radius:50%;background:var(--origin)}
-.tm .tile-origin .mb{display:inline-flex;flex:none;width:34px;height:5px;border-radius:3px;overflow:hidden;gap:1px}
-.tm .tile-origin .mb i{background:var(--origin)}
-.tm:not(.v) .dst>.tile:not([data-primary]) .tile-body{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:0 8px}
-.tm:not(.v) .dst>.tile:not([data-primary]) .tile-values{justify-content:flex-end;margin:0}
-.tm:not(.v) .dst>.tile:not([data-primary]) .tile-body small,.tm:not(.v) .dst>.tile:not([data-primary]) .tile-origin{grid-column:1/-1}
-.tm .tile-extra{grid-column:2;min-width:0}
-.sp{display:block;width:100%;height:30px;margin-top:6px;overflow:visible}
+.tm .tile:focus-visible,.tm .hub:focus-visible,.tm .chip:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.tm .tile[data-dim]{opacity:.4}
+.tm .tile.rest{border-style:dashed;border-color:var(--hair-2);background:transparent;box-shadow:none}
+.tm .tile.est{border-style:dashed;border-color:color-mix(in srgb,var(--warnc) 50%,transparent)}
+.tm .tile.est .jw{filter:saturate(.3)}
+.tm .tile.est .tile-status{--c:var(--warnc)}
+.tm .tile-body{display:flex;flex-direction:column;gap:5px;min-width:0}
+.tm .tile-label{display:flex;align-items:center;gap:8px;min-width:0;color:var(--mute);font-size:14px;font-weight:500;line-height:1.25}
+.tm .tile-label .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tm .tile-status{flex:none;display:inline-flex;align-items:center;height:21px;padding:0 8px;border-radius:99px;background:color-mix(in srgb,var(--c) 14%,transparent);color:color-mix(in srgb,var(--c) 75%,var(--ink));font:600 12px var(--sans)}
+.tm .tv{display:flex;align-items:baseline;gap:4px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tm .tv b{font:500 22px/1.05 var(--sans);letter-spacing:-.03em}
+.tm .tv span{font:500 13px var(--sans);color:var(--mute)}
+.tm .tv b.na{font:600 14px/1.25 var(--sans);letter-spacing:0;color:var(--mute);white-space:normal}
+.tm .tile small{display:block;color:var(--faint);font-size:13px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Origin of a target: a small bar of sun, battery and grid plus the own share */
+.tm .tile-origin{display:flex;align-items:center;gap:8px;color:var(--faint);font-size:12px;white-space:nowrap}
+.tm .tile-origin .mb{display:inline-flex;flex:none;width:44px;height:5px;border-radius:3px;overflow:hidden;gap:1.5px}
+.tm .tile-origin .mb i{display:block;height:100%;background:var(--origin)}
+
+/* Jewel icons: a gradient gem with a top highlight; neutral devices get a quiet chip */
+.tm .jw{position:relative;display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:13px;color:#fff;
+  background:linear-gradient(160deg,var(--c2) -10%,var(--c) 70%);
+  box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 -6px 12px -6px rgba(0,0,0,.25) inset,0 6px 14px -6px color-mix(in srgb,var(--c) 75%,transparent)}
+.tm .jw svg{width:20px;height:20px;stroke-width:1.9}
+.tm .tile.plain .jw{background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--mute);box-shadow:none}
+.tm .tile.idle .jw{filter:grayscale(1);opacity:.6}
+
+/* Sources: big value, caption, today's curve across the tile */
+.tm .src .tile{grid-template-columns:auto minmax(0,1fr);align-items:start;padding:14px 16px}
+.tm .src .jw{width:44px;height:44px;border-radius:14px}.tm .src .jw svg{width:22px;height:22px}
+.tm .src .tv b{font-size:30px;letter-spacing:-.035em}.tm .src .tv span{font-size:14px}
+.tm .tile-extra{grid-column:1/-1;min-width:0}
 .tm .spw{position:relative;display:block;margin-top:6px}
-.tm .spw .sp{margin:0;height:30px}
+.tm .spw .sp{margin:0;height:34px}
 .tm .spw .now{position:absolute;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 22%,transparent)}
-.tm .tile .sp{height:20px;margin-top:0}
-.tm .socb{display:flex;align-items:center;gap:8px;margin-top:4px;font:600 12px var(--sans);color:var(--mute);font-variant-numeric:tabular-nums}
-.tm .soc-track{flex:1;height:6px;border-radius:4px;background:color-mix(in srgb,var(--ink) 9%,transparent);overflow:hidden}
-.tm .socb i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 70%,transparent),var(--c))}
-.tm .mid{align-self:center;display:grid;justify-items:center;gap:14px;min-width:0}
-.tm .hub{position:relative;display:block;width:100%;aspect-ratio:1;padding:0;border:0;border-radius:50%;background:none;color:var(--ink);font:inherit;cursor:pointer}
-.tm .hub .halo,.tm .hub .hub-ring,.tm .hub .track{position:absolute;inset:0;border-radius:50%;pointer-events:none}
-.tm .hub .halo{inset:8%;background:conic-gradient(var(--mix,var(--rule) 0% 100%));filter:blur(24px);opacity:var(--glow-a);transition:opacity .4s}
-.tm .hub[aria-pressed=true] .halo{opacity:calc(var(--glow-a) * 1.6)}
-.tm .hub .hub-ring{background:conic-gradient(var(--mix,var(--rule) 0% 100%));-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 6px));mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 6px))}
-.tm .hub .track{box-shadow:inset 0 0 0 7px color-mix(in srgb,var(--ink) 6%,transparent)}
-.tm .hub-reading{position:absolute;inset:13px;display:grid;place-content:center;justify-items:center;gap:2px;border-radius:50%;background:radial-gradient(circle at 50% 22%,var(--tile),var(--tile-2) 70%);box-shadow:var(--sh),inset 0 1px 0 var(--tile-hi)}
-.tm .hub b{display:flex;align-items:baseline;gap:4px;font-size:36px;letter-spacing:-.045em;line-height:1;white-space:nowrap}
-.tm .hub.long b{font-size:28px}
-.tm .hub b span{font-size:15px;letter-spacing:0}
-.tm .hub small{font-size:13px;color:var(--mute);text-align:center;line-height:1.25;margin-top:3px}
-.tm .hub .hub-own{display:inline-flex;margin-top:8px;padding:4px 9px;border-radius:99px;background:color-mix(in srgb,var(--ink) 6%,transparent);white-space:nowrap;color:var(--ink);font-size:12px;font-weight:600}
-.tm .hub .hub-est{font-size:11px;color:var(--faint);margin-top:2px}
+.sp{display:block;width:100%;height:30px;margin-top:6px;overflow:visible}
+.tm .socb{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px;margin-top:8px;font:600 14px var(--sans);font-variant-numeric:tabular-nums}
+.tm .soc-track{position:relative;height:8px;border-radius:4px;background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.tm .soc-track i{position:absolute;inset:0 auto 0 0;border-radius:4px;background:linear-gradient(90deg,var(--c),var(--c2));box-shadow:0 0 10px -2px color-mix(in srgb,var(--c) 70%,transparent)}
+.tm .soc-track u{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;border-radius:1px;background:var(--mute)}
+
+/* Targets: value on the right; the biggest one leads, tinted and larger */
+.tm .dst .tile .tv b{text-align:right}
+.tm .tile[data-primary]{grid-template-columns:auto minmax(0,1fr);padding:16px 18px;border-color:color-mix(in srgb,var(--c) 35%,var(--hair));
+  background:linear-gradient(135deg,color-mix(in srgb,var(--c) 12%,var(--tile)),var(--tile) 70%);box-shadow:var(--lift),0 18px 40px -22px color-mix(in srgb,var(--c) 70%,transparent)}
+.tm .tile[data-primary] .jw{width:54px;height:54px;border-radius:17px}.tm .tile[data-primary] .jw svg{width:27px;height:27px}
+.tm .tile[data-primary] .tv b{font-size:40px;letter-spacing:-.04em}.tm .tile[data-primary] .tv span{font-size:17px}
+
+/* Idle devices: quiet outlined chips, still reachable */
+.tm .idle-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0 0 4px;font-size:12px;color:var(--faint)}
+.tm .chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:28px;padding:3px 10px 3px 7px;border-radius:99px;border:1px dashed var(--hair-2);background:none;color:var(--mute);font:500 12px var(--sans);cursor:pointer}
+.tm .chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tm .chip:hover{border-style:solid;color:var(--ink)}
+.tm .chip svg{flex:none;width:14px;height:14px}
+
+/* Hub: halo, dial ticks, origin ring with gaps, frosted disc */
+.tm .mid{align-self:center;display:grid;justify-items:center;gap:16px;min-width:0}
+.tm .hub{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:1;padding:0;border:0;border-radius:50%;background:none;color:var(--ink);font:inherit;cursor:pointer}
+.tm .hub>span{position:absolute;border-radius:50%;pointer-events:none}
+.tm .hub .halo{inset:-12%;background:conic-gradient(var(--mix,var(--rule) 0% 100%));filter:blur(30px);opacity:var(--glow-a);animation:tmspin 24s linear infinite}
+.tm .hub .ticks{inset:-14px;background:repeating-conic-gradient(from -.4deg,color-mix(in srgb,var(--ink) 30%,transparent) 0 .8deg,transparent .8deg 30deg),repeating-conic-gradient(from -.25deg,color-mix(in srgb,var(--ink) 13%,transparent) 0 .5deg,transparent .5deg 6deg);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 6px));mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 6px))}
+.tm .hub .track{inset:0;border:10px solid color-mix(in srgb,var(--ink) 6%,transparent)}
+.tm .hub .hub-ring{inset:0;background:conic-gradient(var(--mix,var(--rule) 0% 100%));animation:tmsweep 1.1s var(--ease) both;
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 10px),#000 calc(100% - 9px)),conic-gradient(#000 var(--ec-sweep),transparent 0);-webkit-mask-composite:source-in;
+  mask:radial-gradient(farthest-side,transparent calc(100% - 10px),#000 calc(100% - 9px)) intersect,conic-gradient(#000 var(--ec-sweep),transparent 0)}
+.tm .hub .disc{inset:17px;background:var(--disc);backdrop-filter:blur(10px);border:1px solid var(--hair);box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 20px 40px -24px rgba(0,0,0,.35)}
+.tm .hub[aria-pressed=true] .disc{border-color:color-mix(in srgb,var(--accent) 50%,transparent)}
+.tm .hub-reading,.tm .hub-peek{position:relative;grid-area:1/1;display:grid;justify-items:center;gap:2px;max-width:76%;text-align:center;transition:opacity .25s var(--ease),transform .25s var(--ease)}
+.tm .hub-peek{opacity:0;transform:scale(.96)}
+.tm .hub.peeking .hub-peek{opacity:1;transform:none}.tm .hub.peeking .hub-reading{opacity:0;transform:scale(1.04)}
+.tm .hub b{display:flex;align-items:baseline;gap:4px;font:500 40px/1 var(--sans);letter-spacing:-.04em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tm .hub.long b{font-size:30px}
+.tm .hub b span{font-size:17px;font-weight:500;letter-spacing:0;color:var(--mute)}
+.tm .hub small{font-size:13px;color:var(--mute);line-height:1.25;margin-top:4px}
+.tm .hub .pk-name{margin:0 0 4px;font-weight:600;color:var(--ink);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tm .hub-peek b{font-size:30px}
+.tm .hub .hub-own{display:inline-flex;margin-top:10px;padding:4px 10px;border-radius:99px;background:color-mix(in srgb,var(--ink) 6%,transparent);white-space:nowrap;color:var(--mute);font-size:12px;font-weight:600}
+.tm .hub .hub-own.good{background:color-mix(in srgb,var(--bat) 14%,transparent);color:color-mix(in srgb,var(--bat) 65%,var(--ink))}
+.tm .hub .hub-est{font-size:12px;color:var(--faint);margin-top:2px}
 .tm .hub-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;margin:0;padding:0;list-style:none;font:500 12px var(--sans);color:var(--mute);font-variant-numeric:tabular-nums}
 .tm .hub-legend li{display:flex;align-items:center;gap:6px}
 .tm .hub-legend i{width:8px;height:8px;border-radius:3px;background:var(--o)}
-.ln path{stroke-linecap:round;stroke-linejoin:round}.ln .cl,.ln .dt,.ln .dh,.ln .hl{fill:none}
+@keyframes tmsweep{from{--ec-sweep:0deg}}
+@keyframes tmspin{to{transform:rotate(1turn)}}
+
+/* Lines: tapered by power, a soft glow underneath, comets that travel faster when more flows */
+.ln path{fill:none;stroke-linecap:round;stroke-linejoin:round}
 .ln .wire{transition:opacity .3s}.ln .wire.dim{opacity:.12}
-.ln .hl{opacity:var(--halo-a)}
+.ln .hl{filter:blur(5px);opacity:calc(var(--glow-a) * .9)}
 .ln .cl{opacity:var(--line-a)}
-.ln .dh{opacity:.35}
-.ln .dt{stroke:#fff}
-.ln .dt,.ln .dh{animation:tmflow var(--d,1.6s) linear infinite}
-.ln .port{stroke:var(--surface);stroke-width:2}
-.ln .wire.dim .dt,.ln .wire.dim .dh{opacity:0}
-.tm.paused .ln .dt,.tm.paused .ln .dh,#map.fc .ln .dt,#map.fc .ln .dh{animation-play-state:paused;opacity:0}
+.ln .port{fill:var(--surface);stroke-width:2.2}
+.ln .seat{stroke:var(--disc);stroke-width:2}
+.ln .cm{filter:drop-shadow(0 0 4px var(--dc))}
+.ln .wire.dim .cm,.tm.paused .ln .cm,#map.fc .ln .cm{display:none}
 #map.fc .ln{opacity:.83}
 #map.fc .ln .hl{display:none}
 :host([dark]) #map.fc .ln{opacity:.67}
 #map.fc .ln .cl{stroke-dasharray:3 5}
-@keyframes tmflow{to{stroke-dashoffset:-24}}
-@media(prefers-reduced-motion:reduce){.ln .dt,.ln .dh{animation:none;opacity:0}.ln .wire,.tm .tile{transition:none}}
-.tm.v{grid-template-columns:minmax(0,1fr);gap:10px;padding:4px 0 7px}
-.tm.v > .ln{display:none}
-.tm.v .col{grid-column:1;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px}
-.tm.v .mid{grid-column:1;gap:0}
-.tm.v .hub-legend{display:none}
-.tm.v .col h4,.tm.v .inactive,.tm.v .tile[data-primary],.tm.v .tile:only-of-type{grid-column:1/-1}
-.tm.v .dst>.tile:last-of-type:nth-of-type(even){grid-column:1/-1}
-.tm.v.three .dst{grid-template-columns:repeat(3,minmax(0,1fr))}
-.tm.v.three .dst>.tile:not([data-primary]){grid-column:auto;grid-template-columns:minmax(0,1fr);align-content:start;min-height:84px}
-.tm.v.three .dst>.tile:not([data-primary]) .ic{width:21px;height:21px}
-.tm.v.three .dst>.tile:not([data-primary]) .tile-extra{grid-column:1}
-.tm.v .tile{grid-template-columns:26px minmax(0,1fr);padding:6px 7px;gap:4px 6px;border-radius:14px}
-.tm.v .tile .ic{width:26px;height:26px;border-radius:9px}
-.tm.v .tile .ic svg{width:16px;height:16px}
-.tm.v .tile[data-primary]{grid-template-columns:40px minmax(0,1fr);padding:9px 10px;gap:7px 10px}
-.tm.v .tile[data-primary] .ic{width:40px;height:40px;border-radius:13px}
-.tm.v .tile-label{font-size:12px}
-.tm.v .tile-label .nm{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
-.tm.v .tile b{font-size:14px}.tm.v .src .tile b{font-size:16px}.tm.v .tile[data-primary] b{font-size:23px}
-.tm.v .tile .sp{height:17px}
-.tm.v .tile small,.tm.v .tile-origin{font-size:11.5px}
-.tm.v .hub{aspect-ratio:auto;padding:7px 10px 10px;border:1px solid var(--edge);border-radius:14px;overflow:hidden;background:linear-gradient(180deg,var(--tile),var(--tile-2));box-shadow:var(--sh)}
-.tm.v .hub .halo,.tm.v .hub .track{display:none}
-.tm.v .hub .hub-ring{inset:auto 0 0;height:3px;border-radius:0;-webkit-mask:none;mask:none;background:linear-gradient(to right,var(--mix,var(--rule) 0% 100%))}
-.tm.v .hub-reading{position:static;display:flex;align-items:baseline;justify-content:center;gap:4px 8px;flex-wrap:wrap;border-radius:0;background:none;box-shadow:none}
-.tm.v .hub .hub-est{display:none}
-.tm.v .hub .hub-own{margin:0;padding:0;background:none;font-size:12px}
-.tm.v .hub b{font-size:15px;letter-spacing:-.02em}
-.tm.v .hub small{margin:0}
+@media(prefers-reduced-motion:reduce){.ln .cm{display:none}.tm .hub .halo,.tm .hub .hub-ring{animation:none}.ln .wire,.tm .tile,.tm .hub-reading,.tm .hub-peek{transition:none}}
+
+/* Narrow: no lines; sources in two columns, the hub as a smaller dial, targets as rows */
+.tm.v{grid-template-columns:minmax(0,1fr);gap:18px;padding:4px 0 8px}
+.tm.v::before,.tm.v>.ln{display:none}
+.tm.v .col{grid-column:1}.tm.v .mid{grid-column:1;gap:12px}
+.tm.v .src{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tm.v .src h4,.tm.v .src .idle-row,.tm.v .src .tile.wide{grid-column:1/-1}
+.tm.v .hub{width:184px}.tm.v .hub .disc{inset:14px}.tm.v .hub b{font-size:30px}.tm.v .hub.long b{font-size:24px}.tm.v .hub small{font-size:12px}
+.tm.v .hub .hub-own{margin-top:6px;padding:3px 9px}
+.tm.v .src .tile{padding:12px}
+.tm.v .src .jw{width:32px;height:32px;border-radius:10px}.tm.v .src .jw svg{width:18px;height:18px}
+.tm.v .src .tv b{font-size:22px}
+.tm.v .src .tile-label{flex-wrap:wrap;row-gap:2px}
+.tm.v .src .tile-body{grid-column:1/-1}
+.tm.v .tile small{white-space:normal}
+.tm.v .tile[data-primary] .tv b{font-size:30px}
 `;
 
 export class TileMap {
@@ -193,8 +212,12 @@ export class TileMap {
     this.opts = opts;
     this._t = opts.t || ((k) => k);
     this.sel = null;
+    this.hover = null;
     this.sig = "";
     this.width = 0;
+    this.allIdle = new Set();
+    this.byKey = new Map();
+    this.uid = `tm${Math.random().toString(36).slice(2, 7)}`;
     this.root = document.createElement("div");
     this.root.className = "tm";
     this.root.setAttribute("role", "group");
@@ -208,11 +231,19 @@ export class TileMap {
     });
     this._ro.observe(host);
     this.root.addEventListener("click", (e) => {
-      const tile = e.target.closest(".tile,.hub");
+      const all = e.target.closest("[data-all]");
+      if (all) { this.allIdle.add(all.dataset.all); this.draw(); this._node(all.dataset.first)?.focus(); return; }
+      const tile = e.target.closest(".tile,.hub,.chip");
       if (!tile) return;
       this.setSelected(this.sel === tile.dataset.k ? null : tile.dataset.k);
       this.opts.onSelect?.(this.sel);
     });
+    // Pointing at a tile lights its lines and lets the hub say what that tile contributes.
+    const point = (e) => this._point(e.target.closest?.(".tile")?.dataset.k ?? null);
+    this.root.addEventListener("pointerover", point);
+    this.root.addEventListener("focusin", point);
+    this.root.addEventListener("pointerleave", () => this._point(null));
+    this.root.addEventListener("focusout", (e) => { if (!this.root.contains(e.relatedTarget)) this._point(null); });
   }
 
   destroy() {
@@ -243,9 +274,11 @@ export class TileMap {
     const kept = leader && targets.find((s) => s.k === this.leaderKey && !s.na && s.value > 0);
     if (kept && leader.value <= kept.value * 1.15) leader = kept;
     this.leaderKey = leader?.k ?? null;
-    // Keep the remaining cards in their familiar order while live values change.
+    // Keep the remaining cards in their familiar order while live values change; "rest" stays last.
     const ordered = leader ? [leader, ...targets.filter((s) => s !== leader)] : targets;
+    ordered.sort((a, b) => (a.k === "rest") - (b.k === "rest"));
     const all = [...sources, ...ordered];
+    this.byKey = new Map(all.map((s) => [s.k, s]));
     const groups = [sources, ordered].map((stations) => ({
       visible: stations.filter((s) => s.value > 0 || s.na),
       idle: stations.filter((s) => !(s.value > 0) && !s.na),
@@ -255,33 +288,39 @@ export class TileMap {
       this.opts.onSelect?.(null);
     }
 
-    const sig = JSON.stringify([vertical, ...groups.map(({ visible, idle }) => [visible.map((s) => s.k), idle.map((s) => s.k)])]);
-    this.root.classList.toggle("three", vertical && width >= 340 && !!leader && groups[1].visible.length === 4);
+    const sig = JSON.stringify([vertical, [...this.allIdle], ...groups.map(({ visible, idle }) => [visible.map((s) => s.k), idle.map((s) => [s.k, s.label])])]);
     let focusKey = null;
     if (sig !== this.sig) {
       this.sig = sig;
       const active = this.root.getRootNode().activeElement;
       if (this.root.contains(active)) focusKey = active.dataset.k;
-      const opened = new Set([...this.root.querySelectorAll(".inactive[open]")].map((details) => details.dataset.group));
       this.root.classList.toggle("v", vertical);
-      const tile = (s) => `<button class="tile" data-k="${esc(s.k)}" type="button" aria-pressed="false"></button>`;
-      const column = (cls, key, { visible, idle }) => {
-        const open = opened.has(cls) || idle.some((s) => s.k === this.sel || s.k === focusKey);
-        const inactive = idle.length ? `<details class="inactive" data-group="${cls}"${open ? " open" : ""}>
-          <summary>${esc(this._t("tiles.inactive", { n: idle.length }))}</summary><div class="inactive-list">${idle.map(tile).join("")}</div></details>` : "";
-        return `<div class="col ${cls}">${visible.length || idle.length ? `<h4>${esc(this._t(key))}</h4>` : ""}${visible.map(tile).join("")}${inactive}</div>`;
+      const tile = (s, i, list) => `<button class="tile${vertical && list.length % 2 && i === list.length - 1 ? " wide" : ""}" data-k="${esc(s.k)}" type="button" aria-pressed="false" aria-haspopup="dialog"></button>`;
+      // Idle devices: two chips at most, the rest behind "+n" until asked for.
+      const chips = (cls, idle) => {
+        if (!idle.length) return "";
+        const open = this.allIdle.has(cls) || idle.slice(IDLE_SHOWN).some((s) => s.k === this.sel || s.k === focusKey);
+        const shown = open ? idle : idle.slice(0, IDLE_SHOWN), hidden = idle.slice(shown.length);
+        const names = hidden.map((s) => s.label).join(", ");
+        return `<div class="idle-row"><span>${esc(this._t("tiles.idle"))}</span>`
+          + shown.map((s) => `<button class="chip" type="button" data-k="${esc(s.k)}" aria-pressed="false" aria-haspopup="dialog" title="${esc(s.label)}">${icon(s.icon)}<span>${esc(s.label)}</span></button>`).join("")
+          + (hidden.length ? `<button class="chip" type="button" data-all="${cls}" data-first="${esc(hidden[0].k)}" title="${esc(names)}" aria-label="${esc(this._t("tiles.moreIdle", { n: hidden.length, names }))}">+${hidden.length}</button>` : "")
+          + "</div>";
       };
-      this.root.innerHTML = `<svg class="ln" aria-hidden="true"></svg>`
+      const column = (cls, key, { visible, idle }) =>
+        `<div class="col ${cls}">${visible.length || idle.length ? `<h4>${esc(this._t(key))}</h4>` : ""}${visible.map(tile).join("")}${chips(cls, idle)}</div>`;
+      this.root.innerHTML = `<svg class="ln" aria-hidden="true"><defs><linearGradient id="${this.uid}c"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".75" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff"/></linearGradient></defs></svg>`
         + column("src", "tiles.sources", groups[0])
-        + '<div class="mid"><button class="hub" data-k="house" type="button" aria-pressed="false"><span class="halo"></span><span class="track"></span><span class="hub-ring"></span><span class="hub-reading"></span></button><ul class="hub-legend"></ul></div>'
+        + '<div class="mid"><button class="hub" data-k="house" type="button" aria-pressed="false" aria-haspopup="dialog"><span class="halo"></span><span class="ticks"></span><span class="track"></span><span class="hub-ring"></span><span class="disc"></span><span class="hub-reading"></span><span class="hub-peek" aria-hidden="true"></span></button><ul class="hub-legend"></ul></div>'
         + column("dst", "tiles.destinations", groups[1]);
       this.lines = new Map();
     }
-    for (const s of sources) this._fill(s, false);
-    for (const s of ordered) this._fill(s, true, s === leader);
+    for (const s of groups[0].visible) this._fill(s, false);
+    for (const s of groups[1].visible) this._fill(s, true, s === leader);
     this._hub(model.hub);
     if (!vertical) this._lines(...groups.map(({ visible }) => visible.filter((s) => !s.na && s.lanes.some((lane) => lane.w > 0))));
     this._applySel();
+    this._peek();
     if (focusKey) this._node(focusKey)?.focus({ preventScroll: true });
   }
 
@@ -289,37 +328,47 @@ export class TileMap {
     return this.root.querySelector(`[data-k="${CSS.escape(key)}"]`);
   }
 
+  _label(s, target) {
+    return target && s.k === "bat" ? this._t("n.batIn") : target && s.k === "grid" ? this._t("n.feedIn") : s.label;
+  }
+
   _fill(s, target, primary = false) {
     const el = this._node(s.k);
+    if (!el) return;
     const color = s.c === "ink" ? (primary ? "accent" : "mute") : s.c;
-    const label = target && s.k === "bat" ? this._t("n.batIn") : target && s.k === "grid" ? this._t("n.feedIn") : s.label;
-    const status = s.k === "ev" ? s.pill : !target && (s.k === "grid" || s.k === "bat") && !s.na ? s.pill : "";
+    const label = this._label(s, target);
+    const status = s.k === "ev" ? s.pill : !target && (s.k === "grid" || s.k === "bat") ? s.pill : "";
     const caption = s.k === "ev" ? s.caption : !target || ["bat", "grid", "rest", "more"].includes(s.k) ? s.sub : "";
     const parts = target && !s.na ? s.lanes.filter((lane) => lane.w > 0) : [];
     const origin_ = (lane) => this._t(({ pv: "n.sun", bat: "n.bat", grid: lane.na ? "n.gridEst" : "n.grid" })[lane.c]);
     const tone = (lane) => lane.na ? "idle" : lane.c;
     const mixLabel = parts.map((lane) => `${origin_(lane)} ${this.opts.fmt(lane.w)}`).join(", ");
     const mixTotal = parts.reduce((sum, lane) => sum + lane.w, 0);
-    const top = parts.reduce((best, lane) => (lane.w > (best?.w ?? 0) ? lane : best), null);
-    const origin = !parts.length || caption ? "" : parts.length === 1
-      ? `<span class="tile-origin" title="${esc(mixLabel)}"><i class="mix-dot" style="--origin:var(--${tone(parts[0])})"></i>${esc(origin_(parts[0]))}</span>`
-      : `<span class="tile-origin" title="${esc(mixLabel)}"><span class="mb" aria-hidden="true">`
-        + parts.map((lane) => `<i style="--origin:var(--${tone(lane)});flex:${lane.w / mixTotal * 100}"></i>`).join("") + `</span>${Math.round(top.w / mixTotal * 100)} % ${esc(origin_(top))}</span>`;
+    const own = parts.filter((lane) => lane.c === "pv" || lane.c === "bat").reduce((sum, lane) => sum + lane.w, 0);
+    const est = parts.some((lane) => lane.na);
+    const origin = !parts.length || caption ? "" : `<span class="tile-origin" title="${esc(mixLabel)}"><span class="mb" aria-hidden="true">`
+      + parts.map((lane) => `<i style="--origin:var(--${tone(lane)});flex:${lane.w / mixTotal * 100}"></i>`).join("")
+      + `</span>${esc(this._t("tiles.own", { p: `${est ? "≈ " : ""}${Math.round(own / mixTotal * 100)}` }))}</span>`;
     const text = s.na ? this._t("na") : this.opts.fmt(s.value);
     const [num, unit] = s.na ? [this._t("offline"), ""] : splitUnit(text);
+    const value = `<span class="tv"><b${s.na ? ' class="na"' : ""}>${esc(num)}</b>${unit ? `<span>${esc(unit)}</span>` : ""}</span>`;
+    const pct = (x) => Math.max(0, Math.min(100, x));
     const extra = s.soc != null && s.k === "bat"
-      ? `<span class="tile-extra socb"><span class="soc-track"><i style="width:${Math.max(0, Math.min(100, s.soc))}%"></i></span>${Math.round(s.soc)} %</span>`
+      ? `<span class="tile-extra socb"><span class="soc-track"><i style="width:${pct(s.soc)}%"></i>${s.reserve ? `<u style="left:${pct(s.reserve)}%"></u>` : ""}</span>${Math.round(s.soc)} %</span>`
       : !target && s.series ? `<span class="tile-extra">${spark(s.series, color, false, true)}</span>` : "";
+    const inline = target && !primary;
     el.classList.toggle("idle", !(s.value > 0) || !!s.na);
+    el.classList.toggle("est", !!s.na && s.k === "grid");
+    el.classList.toggle("plain", s.c === "ink" && !primary);
     el.toggleAttribute("data-primary", primary);
     el.classList.toggle("rest", s.k === "rest");
     el.style.setProperty("--c", `var(--${color})`);
     el.setAttribute("aria-label", [label, text, status, caption, s.k === "bat" && s.soc != null ? this._t("sh.batAria", { p: `${Math.round(s.soc)} %` }) : "", mixLabel].filter(Boolean).join(", "));
     el.title = label;
-    el.innerHTML = `<span class="ic">${icon(s.icon)}</span><span class="tile-body"><span class="tile-label"><span class="nm">${esc(label)}</span></span>`
-      + `<span class="tile-values"><span class="tv"><b${s.na ? ' class="na"' : ""}>${esc(num)}</b>${unit ? `<span>${esc(unit)}</span>` : ""}</span>`
+    el.innerHTML = `<span class="jw">${icon(s.icon)}</span><span class="tile-body"><span class="tile-label"><span class="nm">${esc(label)}</span>`
       + (status ? `<span class="tile-status">${esc(status)}</span>` : "") + "</span>"
-      + (caption ? `<small>${esc(caption)}</small>` : origin) + "</span>" + extra;
+      + (inline ? "" : value) + (caption ? `<small>${esc(caption)}</small>` : origin) + "</span>"
+      + (inline ? value : "") + extra;
   }
 
   _hub(h) {
@@ -341,41 +390,69 @@ export class TileMap {
     if (mix) el.style.setProperty("--mix", mix);
     else el.style.removeProperty("--mix");
     const biggest = h.mix.reduce((best, part) => (part.w > (best?.w ?? 0) ? part : best), null);
-    el.style.setProperty("--glow", biggest && biggest.c !== "idle" ? `var(--${biggest.c})` : "var(--mute)");
+    this.root.style.setProperty("--glow", biggest && biggest.c !== "idle" ? `var(--${biggest.c})` : "var(--mute)");
     const own = h.own !== undefined ? h.own : total > 0 ? h.mix.filter((part) => part.c === "pv" || part.c === "bat").reduce((sum, part) => sum + part.w, 0) / total : null;
+    this.hubTotal = h.value;
     el.setAttribute("aria-label", [h.label, h.valueText, h.caption].filter(Boolean).join(", "));
     const [num, unit] = splitUnit(h.valueText);
     el.classList.toggle("long", num.length > 4);
     el.querySelector(".hub-reading").innerHTML = `<b>${esc(num)}${unit ? `<span>${esc(unit)}</span>` : ""}</b>`
       + `<small>${esc(h.label)}</small>`
-      + (own != null ? `<small class="hub-own">${esc(this._t("hub.own", { p: `${h.caption ? "≈ " : ""}${Math.round(own * 100)}` }))}</small>` : "") + (h.caption ? `<small class="hub-est">${esc(h.caption)}</small>` : "");
+      + (own != null ? `<small class="hub-own${own >= 0.5 ? " good" : ""}">${esc(this._t("hub.own", { p: `${h.caption ? "≈ " : ""}${Math.round(own * 100)}` }))}</small>` : "") + (h.caption ? `<small class="hub-est">${esc(h.caption)}</small>` : "");
+  }
+
+  // What the hub shows while a tile is pointed at: its name, its power and its share of the total.
+  _point(key) {
+    if (key === this.hover) return;
+    this.hover = key;
+    this._applySel();
+    this._peek();
+  }
+
+  _peek() {
+    const hub = this._node("house");
+    if (!hub) return;
+    const s = this.hover && !this.root.classList.contains("v") ? this.byKey.get(this.hover) : null;
+    hub.classList.toggle("peeking", !!s && !s.na && s.value > 0);
+    if (!s || s.na || !(s.value > 0)) return;
+    const target = s.dir !== "in";
+    const [num, unit] = splitUnit(this.opts.fmt(s.value));
+    const p = this.hubTotal > 0 ? Math.round(Math.min(1, s.value / this.hubTotal) * 100) : null;
+    hub.querySelector(".hub-peek").innerHTML = `<small class="pk-name">${esc(this._label(s, target))}</small><b>${esc(num)}${unit ? `<span>${esc(unit)}</span>` : ""}</b>`
+      + (p != null ? `<small>${esc(this._t(target ? "hub.peekOut" : "hub.peekIn", { p }))}</small>` : "");
   }
 
   _lines(sources, targets) {
     const svg = this.root.querySelector("svg.ln"), box = this.root.getBoundingClientRect();
     const hb = this._node("house").getBoundingClientRect();
-    const cx = hb.left + hb.width / 2 - box.left, cy = hb.top + hb.height / 2 - box.top, radius = hb.width / 2;
+    const cx = hb.left + hb.width / 2 - box.left, cy = hb.top + hb.height / 2 - box.top, radius = hb.width / 2 - 3;
     const live = new Set();
 
     for (const [stations, isTarget] of [[sources, false], [targets, true]]) {
       // Width and strength follow the share of this side's total, so a 3 W load stays a thread.
       const side = stations.reduce((sum, s) => sum + s.lanes.reduce((a, lane) => a + Math.max(0, lane.w), 0), 0) || 1;
-      const thick = (w) => 1.4 + 8 * Math.sqrt(Math.max(0, w) / side);
-      const spread = Math.min(49, 12 * (stations.length - 1)) * Math.PI / 180;
+      const thick = (w) => 1.6 + 10 * Math.sqrt(Math.max(0, w) / side);
+      const spread = Math.min(52, 13 * (stations.length - 1)) * Math.PI / 180;
       stations.forEach((s, index) => {
         const bounds = this._node(s.k).getBoundingClientRect();
         const angle = stations.length > 1 ? -spread + 2 * spread * index / (stations.length - 1) : 0;
         const x = (isTarget ? bounds.left : bounds.right) - box.left;
         const y = (bounds.top + bounds.bottom) / 2 - box.top;
         const lanes = s.lanes.filter((lane) => lane.w > 0);
+        // Strands of one station run side by side, so a mixed feed shows every origin.
+        const widths = lanes.map((lane) => thick(lane.w)), gapW = 1.5;
+        const span = widths.reduce((a, w) => a + w, 0) + gapW * (lanes.length - 1);
+        let at = -span / 2;
+        const end = isTarget && s.c !== "ink" ? s.c : null;
         lanes.forEach((lane, i) => {
           const key = `${s.k}:${lane.c}`;
           live.add(key);
-          const color = lane.na ? "idle" : lane.c;
-          const offset = (i - (lanes.length - 1) / 2) * Math.max(5, thick(lane.w) + 1.5);
+          const color = lane.na ? "idle" : lane.c, to = lane.na ? "idle" : end || color;
+          const th = widths[i], offset = at + th / 2;
+          at += th + gapW;
           const dy = radius * Math.sin(angle) + offset;
           const hy = cy + dy, ty = y + offset;
-          const hx = cx + (isTarget ? 1 : -1) * (Math.sqrt(Math.max(0, radius ** 2 - dy ** 2)) + 3);
+          const hx = cx + (isTarget ? 1 : -1) * Math.sqrt(Math.max(0, radius ** 2 - dy ** 2));
           const mid = (x + hx) / 2;
           // Paths always run in the direction of the flow: sources to the hub, hub to the targets.
           const d = isTarget ? `M${f(hx)},${f(hy)}C${f(mid)},${f(hy)} ${f(mid)},${f(ty)} ${f(x)},${f(ty)}`
@@ -384,27 +461,42 @@ export class TileMap {
           if (!g) {
             g = document.createElementNS(SVGNS, "g");
             g.setAttribute("class", "wire");
-            g.innerHTML = '<path class="hl"/><path class="cl"/><path class="dh" stroke-dasharray="0 24"/><path class="dt" stroke-dasharray="0 24"/><circle class="port"/>';
+            const id = `${this.uid}-${this.lines.size}-${Math.random().toString(36).slice(2, 6)}`;
+            g.innerHTML = `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" y1="0" y2="0"><stop offset=".15"/><stop offset="1"/></linearGradient>`
+              + `<path class="hl" stroke="url(#${id})"/><path class="cl" stroke="url(#${id})"/><circle class="port"/><circle class="seat"/>`
+              + [0, 1].map(() => `<ellipse class="cm" fill="url(#${this.uid}c)"><animateMotion repeatCount="indefinite" rotate="auto" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines=".4 0 .6 1"/></ellipse>`).join("");
             svg.appendChild(g);
             this.lines.set(key, g);
           }
-          const [halo, line, dh, dt, port] = g.children;
-          const th = thick(lane.w), dw = Math.max(3, Math.min(6, th * 0.7)), moving = lane.w > 0 && !lane.na;
+          const [grad, halo, line, port, seat, ...comets] = g.children;
+          const moving = !lane.na && lane.w > 5;
+          grad.setAttribute("x1", f(isTarget ? hx : x));
+          grad.setAttribute("x2", f(isTarget ? x : hx));
+          grad.children[0].style.stopColor = `var(--${color})`;
+          grad.children[1].style.stopColor = `var(--${to})`;
           halo.setAttribute("d", d);
-          halo.setAttribute("style", `stroke:var(--${color});stroke-width:${(th + 8).toFixed(1)}`);
+          halo.setAttribute("stroke-width", (th + 6).toFixed(1));
           line.setAttribute("d", d);
-          line.setAttribute("style", `stroke:var(--${color});stroke-width:${th.toFixed(1)};stroke-opacity:${(0.6 + 0.4 * Math.sqrt(Math.max(0, lane.w) / side)).toFixed(2)}${moving ? "" : ";stroke-dasharray:2 6"}`);
-          for (const [dots, width] of [[dh, dw + 5], [dt, Math.max(2, dw - 1.5)]]) {
-            dots.setAttribute("d", d);
-            dots.style.display = moving ? "" : "none";
-            dots.setAttribute("stroke-width", width.toFixed(1));
-            dots.style.setProperty("--d", `${dur(lane.w)}s`);
-          }
-          dh.style.stroke = `var(--${color})`;
-          port.setAttribute("cx", f(x));
-          port.setAttribute("cy", f(ty));
-          port.setAttribute("r", Math.max(3, th / 2 + 1.5).toFixed(1));
-          port.style.fill = `var(--${color})`;
+          line.setAttribute("stroke-width", th.toFixed(1));
+          line.style.strokeDasharray = moving || lane.w <= 5 ? "" : "5 6";
+          const [px, py] = [f(x), f(ty)], [sx, sy] = [f(hx), f(hy)];
+          port.setAttribute("cx", px); port.setAttribute("cy", py);
+          port.setAttribute("r", Math.max(4, th / 2 + 2.5).toFixed(1));
+          port.style.stroke = `var(--${to})`;
+          seat.setAttribute("cx", sx); seat.setAttribute("cy", sy);
+          seat.setAttribute("r", Math.max(2.5, th / 2 + 0.5).toFixed(1));
+          seat.style.fill = `var(--${color})`;
+          const t = dur(lane.w);
+          comets.forEach((cm, n) => {
+            cm.style.display = moving ? "" : "none";
+            cm.setAttribute("rx", Math.min(14, 6 + th).toFixed(1));
+            cm.setAttribute("ry", Math.min(3.2, th / 2.6 + 1).toFixed(1));
+            cm.style.setProperty("--dc", `var(--${to})`);
+            const motion = cm.firstElementChild;
+            // Only touch the motion when something really changed, so the comets glide on.
+            if (motion.getAttribute("path") !== d) motion.setAttribute("path", d);
+            if (motion.getAttribute("dur") !== `${t}s`) { motion.setAttribute("dur", `${t}s`); motion.setAttribute("begin", `${-(t / 2) * n}s`); }
+          });
           g.dataset.tags = [s.k, ...lane.tags].join(" ");
         });
       });
@@ -415,17 +507,20 @@ export class TileMap {
   }
 
   _applySel() {
+    const key = this.sel ?? this.hover;
     const related = new Set();
     for (const line of this.lines?.values() || []) {
       const tags = line.dataset.tags.split(" ");
-      const lit = !this.sel || this.sel === "house" || tags.includes(this.sel);
+      const lit = !key || key === "house" || tags.includes(key);
       line.classList.toggle("dim", !lit);
-      if (lit) for (const k of tags) related.add(k);
+      // Only the pointed tile's own lines name its partners; a source feeding every target
+      // must not keep all of them lit when one target is pointed at.
+      if (tags[0] === key) for (const k of tags) related.add(k);
     }
-    this.root.querySelectorAll(".tile,.hub").forEach((tile) => {
+    this.root.querySelectorAll(".tile,.hub,.chip[data-k]").forEach((tile) => {
       const selected = tile.dataset.k === this.sel;
       tile.setAttribute("aria-pressed", selected);
-      tile.toggleAttribute("data-dim", !!this.sel && this.sel !== "house" && !selected && !related.has(tile.dataset.k) && !this.root.classList.contains("v"));
+      if (tile.classList.contains("tile")) tile.toggleAttribute("data-dim", !!key && key !== "house" && tile.dataset.k !== key && !related.has(tile.dataset.k) && !this.root.classList.contains("v"));
     });
   }
 }
