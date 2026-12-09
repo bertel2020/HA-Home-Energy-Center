@@ -62,6 +62,14 @@ async def test_settings_over_websocket(hass: HomeAssistant, hass_ws_client, hass
     assert (await admin.receive_json())["result"]["errors"] == {"consumers": "duplicate"}
     assert entry.options == {}
 
+    # A fixed tariff kept in a helper is a valid price entity.
+    hass.states.async_set("input_number.tariff", "0.28", {"unit_of_measurement": "EUR/kWh"})
+    await admin.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {**MAPPING, "price_entity": "input_number.tariff"}})
+    assert (await admin.receive_json())["result"] == {"ok": True, "changed": True}
+    await hass.async_block_till_done()
+    assert entry.options["price_entity"] == "input_number.tariff"
+    assert entry.runtime_data.price_eur_kwh() == 0.28
+
     # Cleared fields ("" or []) are dropped; defaults are filled in.
     await admin.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {**MAPPING, "consumers": [], "ev_soc": ""}})
     assert (await admin.receive_json())["result"] == {"ok": True, "changed": True}
