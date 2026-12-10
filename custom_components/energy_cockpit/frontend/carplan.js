@@ -1,4 +1,4 @@
-// The car's charging plan on the "Planen" page: three questions on the left, the result on the
+// The car's charging plan on the "Auto" page: three questions on the left, the result on the
 // right, the car's charge on top.
 // Works on fixed and dynamic prices: with the same price in every hour the timeline shows the
 // sun instead of prices.

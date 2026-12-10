@@ -1,4 +1,4 @@
-"""Select: the charging strategy (as on the Planen page) and the own charge mode."""
+"""Select: the charging strategy (as on the Auto page) and the own charge mode."""
 
 from __future__ import annotations
 

@@ -29,7 +29,8 @@ const de = {
   dur: ({ h, m }) => (h ? `${h} h${m ? ` ${m} min` : ""}` : `${m} min`),
 
   // ---------- frame ----------
-  "tab.now": "Jetzt", "tab.plan": "Planen", "tab.balance": "Bilanz",
+  "tab.now": "Jetzt", "tab.plan": "Planen", "tab.car": "Auto", "tab.balance": "Bilanz",
+  "car.none.title": "Kein Auto eingerichtet", "car.none.text": "Sobald in den Einstellungen unter Auto die Ladeleistung der Wallbox gewählt ist, steht hier der Ladeplan.",
   "nav.label": "Bereiche", settings: "Einstellungen", close: "Schließen", cancel: "Abbrechen", apply: "Übernehmen",
   "live.connecting": "verbinde …", "live.gridOff": "Netz offline", "live.gridOffTitle": "Der Netzzähler liefert gerade keine Werte",
   "live.stamp": ({ t }) => `zuletzt ${t}`, "live.title": ({ s }) => `Live, ${s}`,
@@ -310,7 +311,7 @@ const de = {
   "sched.win": ({ kwh, src, price }) => `${kwh} kWh aus ${src}${price ? `, ${price}` : ""}`,
   "sched.winTitle": ({ from, to }) => `${from} bis ${to}`, "sched.aria": "Geplante Ladeleistung pro Stunde",
   "sched.wait": "Davor wartet das Auto.", "sched.legend": "kWh pro Stunde",
-  // The charging plan on the "Planen" page.
+  // The charging plan on the "Auto" page.
   "x.head.none": "Keine Abfahrt geplant.", "x.head.free": "Ohne Abfahrtszeit.",
   "x.q.free": "Ohne Zeit", "x.q.freeNote": "Keine feste Abfahrt, der Wochenplan ruht, bis du wieder eine Zeit wählst.", "x.r.free": "ruht",
   "x.st.sunFree": "Mit Sonne", "x.free.sun": "Nur Überschuss, Netz nur unter der Preisgrenze", "x.free.now": "Sobald eingesteckt",
@@ -389,7 +390,8 @@ const en = {
   when: ({ day, h }) => `${day} at ${h}:00`,
   dur: ({ h, m }) => (h ? `${h} h${m ? ` ${m} min` : ""}` : `${m} min`),
 
-  "tab.now": "Now", "tab.plan": "Plan", "tab.balance": "Balance",
+  "tab.now": "Now", "tab.plan": "Plan", "tab.car": "Car", "tab.balance": "Balance",
+  "car.none.title": "No car set up", "car.none.text": "Once the wallbox's charging power is chosen under Car in the settings, the charging plan shows here.",
   "nav.label": "Sections", settings: "Settings", close: "Close", cancel: "Cancel", apply: "Apply",
   "live.connecting": "connecting …", "live.gridOff": "Grid offline", "live.gridOffTitle": "The grid meter is not reporting values",
   "live.stamp": ({ t }) => `last update ${t}`, "live.title": ({ s }) => `Live, ${s}`,
@@ -659,7 +661,7 @@ const en = {
   "sched.win": ({ kwh, src, price }) => `${kwh} kWh from ${src}${price ? `, ${price}` : ""}`,
   "sched.winTitle": ({ from, to }) => `${from} to ${to}`, "sched.aria": "Planned charging energy per hour",
   "sched.wait": "Until then the car waits.", "sched.legend": "kWh per hour",
-  // The charging plan on the "Planen" page.
+  // The charging plan on the "Auto" page.
   "x.head.none": "No departure planned.", "x.head.free": "No departure time.",
   "x.q.free": "No time", "x.q.freeNote": "No fixed departure; the weekly plan rests until you pick a time again.", "x.r.free": "resting",
   "x.st.sunFree": "With solar", "x.free.sun": "Surplus only, grid only below the price limit", "x.free.now": "As soon as plugged in",

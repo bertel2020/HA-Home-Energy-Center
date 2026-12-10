@@ -22,7 +22,7 @@ async def async_setup_entry(
 
 
 class MinimumLevelNumber(CoordinatorEntity[EnergyCockpitCoordinator], NumberEntity):
-    """The same as "Mindeststand" on the Planen page."""
+    """The same as "Mindeststand" on the Auto page."""
 
     _attr_has_entity_name = True
     _attr_translation_key = "ev_min_soc"

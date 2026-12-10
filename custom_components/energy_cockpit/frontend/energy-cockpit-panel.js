@@ -15,7 +15,7 @@ const CAP = { vertical: 6, horizontal: 6 };
 const HISTORY_REFRESH_MS = 5 * 60 * 1000;
 const PLAY = "M7 4.5v15l13-7.5z", PAUSE = "M6.5 5h4v14h-4zM13.5 5h4v14h-4z";
 // Route segments stay German (bookmarks keep working); the labels come from i18n.js.
-const TABS = [["", "tab.now", "now"], ["planen", "tab.plan", "plan"], ["bilanz", "tab.balance", "balance"]];
+const TABS = [["", "tab.now", "now"], ["planen", "tab.plan", "plan"], ["auto", "tab.car", "car"], ["bilanz", "tab.balance", "balance"]];
 const SCHEME_KEY = "energy-cockpit-scheme";
 const LOOK_KEY = "energy-cockpit-look";
 const LOOKS = ["soft", "flat"];
@@ -492,14 +492,6 @@ class EnergyCockpitPanel extends HTMLElement {
   set route(route) {
     this._route = route;
     let tab = (route?.path || "").split("/")[1] || "";
-    // /auto was the car and battery tab before it became "planen": old bookmarks land there.
-    if (tab === "auto") {
-      tab = "planen";
-      if (route.prefix) {
-        history.replaceState(null, "", `${route.prefix}/planen`);
-        window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: true } }));
-      }
-    }
     const known = [...TABS.map((t) => t[0]), "einstellungen"];
     // /energy-cockpit/fluss: the overview without navigation, for wall tablets.
     this._kioskRoute = tab === "fluss";
@@ -795,7 +787,9 @@ class EnergyCockpitPanel extends HTMLElement {
           </div>
           <div class="grid2 nowx"><section class="card today" id="today" hidden></section><section class="card next" id="next" hidden></section></div>
         </section>
-        <section id="pl" hidden><h2 class="sr">${t("tab.plan")}</h2><div class="stack"><section class="card car x vb" id="car" hidden><div id="carx"></div><div class="carcols" id="carcols"><div class="sched" id="sched" hidden></div><div class="sched carset" id="carset" hidden></div></div></section><div class="pgrid"><section class="card ahead" id="ahead" hidden></section><section class="card" id="bat" hidden></section></div><section class="card" id="tips" hidden></section></div></section>
+        <section id="pl" hidden><h2 class="sr">${t("tab.plan")}</h2><div class="stack"><div class="pgrid"><section class="card ahead" id="ahead" hidden></section><section class="card" id="bat" hidden></section></div><section class="card" id="tips" hidden></section></div></section>
+        <section id="au" hidden><h2 class="sr">${t("tab.car")}</h2><div class="stack"><section class="card car x vb" id="car" hidden><div id="carx"></div><div class="carcols" id="carcols"><div class="sched" id="sched" hidden></div><div class="sched carset" id="carset" hidden></div></div></section>`
+          + `<section class="card empty" id="noev" hidden><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><h2>${esc(t("car.none.title"))}</h2><p>${esc(t("car.none.text"))}</p>${admin ? `<button type="button" class="btn primary" data-act="goto" data-tab="einstellungen">${uiIcon("gear", 18)}${esc(t("settings"))}</button>` : ""}</section></div></section>
         <section id="bi" hidden><h2 class="sr">${t("tab.balance")}</h2><div class="per" id="per"></div><div class="stack"><section class="card" id="day" hidden></section><section class="card" id="balance" hidden></section><section class="card evlog" id="evlog" hidden></section></div></section>
         <section id="se" hidden></section>
       </main>
@@ -1181,7 +1175,7 @@ class EnergyCockpitPanel extends HTMLElement {
     this._renderBell();
     if (tab === "einstellungen") {
       $("msg").hidden = true;
-      for (const id of ["ov", "pl", "bi"]) $(id).hidden = true;
+      for (const id of ["ov", "pl", "au", "bi"]) $(id).hidden = true;
       return;
     }
     if (this._error) {
@@ -1205,6 +1199,10 @@ class EnergyCockpitPanel extends HTMLElement {
     $("msg").hidden = true;
     $("ov").hidden = tab !== "";
     $("pl").hidden = tab !== "planen";
+    $("au").hidden = tab !== "auto";
+    // The car tab only once a car is mapped; a bookmark to it without one says how to add it.
+    this.shadowRoot.querySelectorAll('a.nl[data-tab="auto"]').forEach((a) => a.toggleAttribute("hidden", !d.ev));
+    $("noev").hidden = tab !== "auto" || !!d.ev;
     $("bi").hidden = tab !== "bilanz";
 
     const gridNa = s.warnings.includes("grid_unavailable");
@@ -1222,7 +1220,8 @@ class EnergyCockpitPanel extends HTMLElement {
     this._shown = v;
 
     if (tab === "") this._renderOverview(v, e, kind, stale, gridNa);
-    else if (tab === "planen") { this._renderAhead(); this._renderCar(); this._renderSched(); this._renderBattery(); this._renderTips(); }
+    else if (tab === "planen") { this._renderAhead(); this._renderBattery(); this._renderTips(); }
+    else if (tab === "auto") { this._renderCar(); this._renderSched(); }
     else if (tab === "bilanz") this._renderPeriod();
     if (this._sheetK) this._renderSheet();
     if (this._hvPt) this._hover();
@@ -1748,7 +1747,7 @@ class EnergyCockpitPanel extends HTMLElement {
           + (st.members ? `<h4>${esc(t("sh.contains"))}</h4><ul class="members">${st.members.map((m) => `<li><span>${esc(m.label)}</span><b>${esc(m.na ? "–" : this._fmt(m.value))}</b></li>`).join("")}</ul>` : "")
           + (k === "rest" ? `<p class="sub" style="margin-top:14px">${esc(t("sh.restExplain"))}</p>` : "")
           + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, col, st.label)}` : "");
-        if (ev) acts.push(`<button type="button" class="btn" data-act="goto" data-tab="planen">${tileIcon("car")}${esc(t("sh.plan"))}</button>`);
+        if (ev) acts.push(`<button type="button" class="btn" data-act="goto" data-tab="auto">${tileIcon("car")}${esc(t("sh.plan"))}</button>`);
       }
       if (k === "bat") acts.push(`<button type="button" class="btn" data-act="goto" data-tab="planen">${esc(t("sh.batOutlook"))}</button>`);
     }
