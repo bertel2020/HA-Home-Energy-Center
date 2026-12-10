@@ -96,3 +96,21 @@ def test_the_wallbox_meter_counts_the_kwh() -> None:
         tr.observe(t + timedelta(hours=3, minutes=5 * i), 11000, sun, 0.3, 50, True, meter=5.0 + 500.0)
     done = tr.observe(t + timedelta(hours=4, minutes=10), 0, sun, 0.3, 60, False, meter=505.0)
     assert "metered" not in done and done["kwh"] == 11.92  # from the power readings
+
+
+def test_totals_over_30_days_365_days_and_the_year() -> None:
+    from custom_components.energy_cockpit.sessions import periods
+
+    def sess(days_ago, kwh, pv, grid, cost):
+        start = (T0 - timedelta(days=days_ago)).isoformat()
+        return {"start": start, "end": start, "kwh": kwh, "pv_kwh": pv, "bat_kwh": 0.0, "grid_kwh": grid, "cost_eur": cost, "minutes": 60}
+
+    s = [sess(400, 10, 10, 0, 0), sess(100, 20, 0, 20, 6.0), sess(5, 10, 5, 5, 1.5)]
+    out = {p["key"]: p for p in periods(s, TZ, 0.30, now=T0)}
+    assert out["30d"]["n"] == 1 and out["30d"]["kwh"] == 10 and out["30d"]["pv_share"] == 0.5
+    assert out["30d"]["ct_kwh"] == 15.0 and out["30d"]["saved_eur"] == 1.5  # 5 kWh solar at 30 ct
+    assert out["365d"]["n"] == 2 and out["365d"]["cost_eur"] == 7.5
+    assert out["year"]["n"] == 2  # the session 100 days ago lies in this year (since 1 January)
+    # Without any grid kWh, today's price values the solar part.
+    out = {p["key"]: p for p in periods([sess(400, 10, 10, 0, 0)], TZ, 0.30, now=T0 + timedelta(days=0))}
+    assert out["365d"]["n"] == 0 and out["365d"]["pv_share"] is None

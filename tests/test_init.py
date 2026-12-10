@@ -1355,3 +1355,46 @@ async def test_the_wallbox_meter_needs_an_energy_unit(hass: HomeAssistant, hass_
     assert (await admin.receive_json())["result"]["ok"] is True
     await hass.async_block_till_done()
     assert entry.runtime_data._meter_kwh() == 1234
+
+
+async def test_departures_from_a_calendar_and_a_line_for_the_display(fixed_time, hass: HomeAssistant) -> None:
+    from homeassistant.core import SupportsResponse
+
+    _states(hass)
+    hass.states.async_set("sensor.wallbox", "0", W)
+    hass.states.async_set("calendar.car", "off")
+    hass.states.async_set("notify.wallbox_display", "unknown")
+    conf = {**MAPPING, "ev_power": "sensor.wallbox", "ev_capacity": 50, "ev_calendar": "calendar.car",
+            "ev_notify": "notify.wallbox_display"}
+    entry = MockConfigEntry(domain=DOMAIN, data=conf)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    asked: list[dict] = []
+    sent: list[str] = []
+
+    async def get_events(call):
+        asked.append(dict(call.data))
+        return {"calendar.car": {"events": [{"start": "2026-12-10T07:15:00+01:00", "end": "2026-12-10T08:00:00+01:00",
+                                             "summary": "Messe 85 %"}]}}
+
+    async def send_message(call):
+        sent.append(call.data["message"])
+
+    hass.services.async_register("calendar", "get_events", get_events, supports_response=SupportsResponse.ONLY)
+    hass.services.async_register("notify", "send_message", send_message)
+    coordinator = entry.runtime_data
+    await coordinator._async_read_calendar(force=True)
+    await coordinator.async_refresh()
+    nxt = coordinator.payload()["ev"]["schedule"]["next"]
+    assert nxt["source"] == "calendar" and nxt["goal"] == 85 and nxt["title"] == "Messe 85 %"
+    assert coordinator.payload()["ev"]["schedule"]["calendar"][0]["title"] == "Messe 85 %"
+    # Read again only after a quarter of an hour.
+    await coordinator._async_read_calendar()
+    assert len(asked) == 1
+
+    # The display gets a line when it changes, not every 30 seconds.
+    coordinator.notice_line = lambda: "05:00 85 %"
+    await coordinator._async_notify()
+    await coordinator._async_notify()
+    assert sent == ["05:00 85 %"]

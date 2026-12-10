@@ -165,3 +165,28 @@ def months(sessions: list[dict[str, Any]], tz: Any, consumption: float | None,
                     "eur_100km": round(t["cost_eur"] / km * 100, 2) if km else None,
                     "fuel_eur": None if fuel is None else round(fuel, 2)})
     return out
+
+
+def periods(sessions: list[dict[str, Any]], tz: Any, price_now: float | None,
+            now: datetime | None = None) -> list[dict[str, Any]]:
+    """Totals over the last 30 days, the last 365 days and this calendar year.
+
+    ``saved_eur``: what the solar and battery part would have cost from the grid, at the average
+    grid price of those sessions (or today's price when they took nothing from the grid).
+    """
+    now = (now or datetime.now(tz)).astimezone(tz)
+    spans = (("30d", now - timedelta(days=30)), ("365d", now - timedelta(days=365)),
+             ("year", now.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)))
+    out = []
+    for key, since in spans:
+        chosen = [s for s in sessions if datetime.fromisoformat(s["start"]) >= since]
+        kwh = sum(s["kwh"] for s in chosen)
+        sun = sum(s["pv_kwh"] + s.get("bat_kwh", 0) for s in chosen)
+        grid = sum(s["grid_kwh"] for s in chosen)
+        cost = sum(s["cost_eur"] for s in chosen)
+        priced = grid - sum(s.get("noprice_kwh", 0.0) for s in chosen)
+        grid_price = cost / priced if priced >= 0.5 else price_now
+        out.append({"key": key, "n": len(chosen), "kwh": _r(kwh, 1), "pv_share": round(sun / kwh, 3) if kwh else None,
+                    "cost_eur": _r(cost, 2), "ct_kwh": round(cost / kwh * 100, 1) if kwh else None,
+                    "saved_eur": None if grid_price is None else _r(sun * grid_price, 2)})
+    return out

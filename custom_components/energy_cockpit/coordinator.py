@@ -26,7 +26,7 @@ from .const import (
     CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_TARGET_ENTITY, CONF_EV_CAR_LIMIT,
     CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_FAULT, CONF_EV_PHASES, CONF_EV_STATUS, DEFAULT_EV_PHASES, OWN_MODES,
     CONF_EV_CAR_LIMIT_WRITE, CONF_EV_CONSUMPTION_ENTITY, CONF_EV_REFRESH, CONF_EV_SOC_MORE,
-    CONF_EV_PHASE_SWITCH, CONF_EV_ENERGY,
+    CONF_EV_PHASE_SWITCH, CONF_EV_ENERGY, CONF_EV_CALENDAR, CONF_EV_NOTIFY,
     DEFAULT_BATTERY_RESERVE, DEFAULT_EV_CONSUMPTION, DEFAULT_EV_MAX_KW, DEFAULT_EV_MIN_PV_KW,
     DEFAULT_EV_TARGET, SCHEDULE_PV_MODES, SCHEDULE_STORE_VERSION,
     CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER, CONF_ICONS, CONF_NAMES,
@@ -41,11 +41,11 @@ from .carstate import Energy, Reading, consumption, estimate, newest, should_ref
 from .charger import SETTLE_S, Charger, Watch, available_w, max_amps
 from .check import plausibility
 from .events import EventLog
-from .sessions import SessionTracker, months, summary
+from .sessions import SessionTracker, months, periods, summary
 from .history import async_get_history
 from .recommend import recommendations
 from .planner import (
-    STRATEGIES, SurplusHour, charge_schedule, ev_plan, plan_summary, hours_until_reserve, next_appointment, range_km, slots_from_hours,
+    STRATEGIES, SurplusHour, calendar_departures, charge_schedule, ev_plan, plan_summary, hours_until_reserve, next_appointment, range_km, slots_from_hours,
     soc_for_km,
 )
 from .model import Inputs, Snapshot, compute, cost_rate, to_watts
@@ -149,6 +149,10 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self._plugged_at: Any = None  # when the car was plugged in, seen by this cockpit
         self._was_connected: bool | None = None
         self._car_busy = False
+        # Departures read from a calendar (memory only, read every 15 minutes).
+        self._calendar: list[dict[str, Any]] = []
+        self._calendar_read: float | None = None
+        self._notified: tuple[str, float] | None = None  # the line sent last and when
 
     # ------------------------------------------------------------------ setup
     @property
@@ -378,6 +382,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "recent": [summary(s) for s in reversed(self.sessions.sessions[-12:])],
             "current": None if cur is None else {k: (round(v, 2) if isinstance(v, float) else v) for k, v in cur.items()},
             "months": months(self.sessions.sessions, dt_util.get_default_time_zone(), cons, self.sched.get("compare")),
+            "periods": periods(self.sessions.sessions, dt_util.get_default_time_zone(), self.price_eur_kwh()),
             "compare": self.sched.get("compare"), "consumption": cons,
         }
 
@@ -528,8 +533,63 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 self._was_connected = connected
             await self._async_refresh_car(now, connected)
             await self._async_car_limit(now, connected)
+            await self._async_read_calendar()
+            await self._async_notify()
         finally:
             self._car_busy = False
+
+    async def _async_read_calendar(self, force: bool = False) -> None:
+        """Departures from the calendar for the next eight days, read every 15 minutes."""
+        eid = self.conf.get(CONF_EV_CALENDAR)
+        mono = time.monotonic()
+        if not eid:
+            self._calendar = []
+            return
+        if not force and self._calendar_read is not None and mono - self._calendar_read < 900:
+            return
+        self._calendar_read = mono
+        start = dt_util.now()
+        try:
+            resp = await self.hass.services.async_call(
+                "calendar", "get_events",
+                {"entity_id": eid, "start_date_time": start.isoformat(), "end_date_time": (start + timedelta(days=8)).isoformat()},
+                blocking=True, return_response=True)
+        except Exception as err:  # noqa: BLE001 - a calendar that fails must not stop charging
+            _LOGGER.warning("Could not read %s: %s", eid, err)
+            return
+        events = ((resp or {}).get(eid) or {}).get("events") or []
+        found = calendar_departures(events, dt_util.get_default_time_zone())
+        if found != self._calendar:
+            self._calendar = found
+            self.async_update_listeners()
+            if self.sched.get("auto"):
+                self.hass.async_create_task(self._async_run_schedule(), eager_start=True)
+
+    def notice_line(self) -> str | None:
+        """The plan in one short line for a small display, the same in every language: "05:00 80 %"."""
+        ev = self.payload().get("ev")
+        sc = (ev or {}).get("schedule") or {}
+        if not ev or ev.get("connected") is not True or not sc.get("auto"):
+            return None
+        if sc.get("state") == "done":
+            return None if ev.get("soc") is None else f"{round(ev['soc'])} % ok"
+        end, soc = (sc.get("plan") or {}).get("last_end"), (sc.get("next") or {}).get("soc")
+        when = dt_util.parse_datetime(end) if end else None
+        if when is None or soc is None:
+            return None
+        return f"{dt_util.as_local(when).strftime('%H:%M')} {soc} %"
+
+    async def _async_notify(self) -> None:
+        """Send the plan's line to the notify entity when it changes, at most every ten minutes."""
+        eid = self.conf.get(CONF_EV_NOTIFY)
+        if not eid:
+            return
+        line = self.notice_line()
+        mono = time.monotonic()
+        if line is None or (self._notified is not None and (self._notified[0] == line or mono - self._notified[1] < 600)):
+            return
+        self._notified = (line, mono)
+        await self._async_call("notify", "send_message", {"entity_id": eid, "message": line})
 
     async def _async_refresh_car(self, now: Any, connected: bool | None) -> None:
         eid = self.conf.get(CONF_EV_REFRESH)
@@ -673,9 +733,11 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "paused": bool(sc.get("paused_until")), "paused_until": sc.get("paused_until"), "held": sc.get("restore") is not None,
             "settings": settings, "next": None, "state": "none", "plan": None, "alts": None, "deadline": None, "now": None,
             "log": list(reversed(sc.get("log") or [])),
+            "calendar": [{"at": d["at"].isoformat(), "goal": d["goal"], "unit": d["unit"], "title": d["title"]}
+                         for d in self._calendar if d["at"] > now][:5],
         }
         # "free": no departure at all until one is chosen again; the weekly plan rests meanwhile.
-        appt = None if sc.get("free") else next_appointment(now, sc.get("week"), sc.get("days"), tz)
+        appt = None if sc.get("free") else next_appointment(now, sc.get("week"), sc.get("days"), tz, self._calendar)
         soc, cap = plan.get("soc"), c.get(CONF_EV_CAPACITY)
         min_soc = sc.get("min_soc")
         below_min = soc is not None and min_soc is not None and soc < min_soc
@@ -694,7 +756,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             capped = target is not None and limit is not None and 0 < limit < target
             if capped:
                 target = limit
-            out["next"] = {"at": appt["at"].isoformat(), "source": appt["source"], "goal": appt["goal"], "unit": appt["unit"],
+            out["next"] = {"at": appt["at"].isoformat(), "source": appt["source"], "title": appt.get("title"),
+                           "goal": appt["goal"], "unit": appt["unit"],
                            "soc": None if target is None else round(target), "capped": capped, "want": None if want is None else round(want), "km": range_km(target, cap, self.ev_consumption())}
             out["deadline"] = appt["at"].isoformat()
             hist = self._history[2] if self._history else None

@@ -184,9 +184,14 @@ function statusLine(P, m) {
   else if (now.why === "strategy") head = t("x.stat.now");
   else if (now.why === "cheap") head = t("x.stat.cheap");
   else head = t("x.stat.sun");
+  const why = [];
+  const price = P._data?.price, avg = plan?.grid_kwh > 0.05 ? plan.cost_eur / plan.grid_kwh : null;
+  if (now.why === "plan" && now.mode === "off" && !m.fixed && price != null && avg != null && avg < price - 0.005) why.push(t("x.why.cheap", { now: ct(price, m.lc), plan: ct(avg, m.lc) }));
+  if (now.why === "plan" && now.mode === "off" && m.fixed && P._data?.surplus_w != null && ev.min_pv_kw) why.push(t("x.why.sun", { now: P._fmt(P._data.surplus_w), need: P._fmt(ev.min_pv_kw * 1000) }));
+  if (now.why === "plan" && plan?.cost_eur > 0.005) why.push(t("x.why.cost", { eur: P._money(plan.cost_eur) }));
   const ph = ev.charger?.phase_switch ? ` · ${t("x.ph", { n: ev.charger.phases })}` : "";
   const wb = ev.mode ? `<span class="wb">${esc(t("x.stat.wb", { m: P._modeName(ev.mode) }) + ph)}</span>` : "";
-  return `<p class="xstat" role="status"><b>${esc(head)}</b>${sub ? ` ${esc(sub)}` : ""}${wb}</p>`;
+  return `<p class="xstat" role="status"><b>${esc(head)}</b>${sub ? ` ${esc(sub)}` : ""}${why.length ? `<span class="why">${esc(why.join(" "))}</span>` : ""}${wb}</p>`;
 }
 
 // "Charge to full", as on the evcc card: off, on, or once until the car is unplugged.
@@ -259,6 +264,11 @@ function session(P, ev, m) {
     P._stat(t("x.sess.cost"), P._money(s.cost_eur || 0), ctKwh != null ? ct(ctKwh / 100, lc) : ""),
   ];
   if (s.soc_from != null && socTo != null) stats.push(P._stat(t("x.sess.soc"), `${Math.round(s.soc_from)} → ${pct(socTo)}`, ""));
+  if (cur && ev.w > 100 && m.soc != null && m.cap) {
+    const lim = ev.car_limit != null && ev.car_limit > 0 && !ev.car_limit_writable ? ev.car_limit : 100;
+    const g = Math.min(m.goal ?? 100, lim), left = (g - m.soc) / 100 * m.cap;
+    if (left > 0.05) stats.push(P._stat(t("x.sess.left"), P._kwh(left, 1), t("x.sess.eta", { p: pct(g), at: m.tm(new Date(Date.now() + left / (ev.w / 1000) * 3.6e6).toISOString()) })));
+  }
   return `<div class="xsess"><h3 class="xeyebrow">${esc(title)}${cur ? ` <span class="xlive">${esc(t("x.sess.live"))}</span>` : ""}</h3><div class="stats">${stats.join("")}</div>`
     + (s.noprice_kwh ? `<p class="rest">${esc(t("evl.noPriceNote"))}</p>` : "") + `<p class="rest">${esc(t("x.sess.more"))}</p></div>`;
 }
@@ -342,6 +352,11 @@ function departures(P, ev, sc, m) {
     if (scope === "week" && week && sel.wd < 5) acts.push(`<button type="button" class="lnk" data-x="dcopy"${dis}>${esc(t("sched.copyWork"))}</button>`);
     if (acts.length) html += `<p class="xedf">${acts.join(" ")}</p>`;
     html += "</div>";
+  }
+  const cal = sc?.calendar || [];
+  if (cal.length) {
+    const goal = (d) => (d.goal == null ? "" : d.unit === "km" ? ` · ${Math.round(d.goal).toLocaleString(lc)} km` : ` · ${pct(d.goal)}`);
+    html += `<div class="xcal"><h4>${esc(t("x.cal.title"))}</h4><ul>${cal.map((d) => `<li><b>${esc(m.tm(d.at))}</b> ${esc(d.title || "")}${esc(goal(d))}${nx?.source === "calendar" && nx.at === d.at ? ` <span class="xlive">${esc(t("x.cal.next"))}</span>` : ""}</li>`).join("")}</ul></div>`;
   }
   return html + "</div>";
 }

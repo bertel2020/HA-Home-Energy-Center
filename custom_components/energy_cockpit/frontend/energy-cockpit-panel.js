@@ -291,7 +291,7 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .banner .lnk{margin-left:auto;flex:none;background:none;border:0;padding:0 2px;font:inherit;font-weight:600;color:var(--accent);cursor:pointer;text-decoration:underline}
 .sched{margin-top:16px;padding-top:14px;border-top:1px solid var(--rule)}.carh{flex-wrap:wrap;row-gap:12px;align-items:center}.carh .cico{width:44px;height:44px;border-radius:12px}.carh .cico svg{width:24px;height:24px}.carn{flex:1 1 200px;min-width:0}.carn h3{margin:0;font-size:22px;font-weight:650;line-height:1.2}.cst{display:block;margin-top:2px;font-size:14px;color:var(--mute)}.cst.on{color:color-mix(in srgb,var(--ev) 70%,var(--ink));font-weight:600}.csrc{display:block;margin-top:2px;font-size:13px;color:var(--faint)}.autob{flex:0 1 330px;display:flex;flex-direction:column;align-items:stretch;padding:10px 14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--ev) 35%,var(--rule));background:color-mix(in srgb,var(--ev) 8%,var(--surface))}.autob .tgl{margin:0}.autob .tgl b{font-size:15px}.autob.off,.autob.need{border-color:var(--rule);background:var(--surface)}.autob.paused{border-color:color-mix(in srgb,var(--warnc) 45%,var(--rule));background:color-mix(in srgb,var(--warnc) 9%,var(--surface))}.autob.paused .tgl input:checked{background:var(--warnc)}.autob .lnk{align-self:flex-start;margin-top:4px;padding-left:0}.autob .tgl input:disabled{opacity:.5;cursor:not-allowed}.car #carbody>.line{margin:56px 11px 26px}@media (max-width:620px){.autob{flex-basis:100%}}.sched>.chead{margin-bottom:0}.sched .chead h4{margin:0;font-size:15px;font-weight:600;flex:1}
 .evlog .evcur{margin:6px 0 0;color:var(--ev);font-weight:600}.evlog .evm{margin:12px 0 0;font-weight:600}.evlog .evh{margin:18px 0 8px;font-size:15px;font-weight:600}
-.evl{list-style:none;margin:0;padding:0}.evl li{display:grid;grid-template-columns:minmax(0,1fr) 64px 6.5em 6.5em;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--rule)}
+.evp{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.evp th{font-size:12px;font-weight:600;color:var(--mute);text-align:right;padding:4px 6px}.evp th:first-child,.evp td:first-child{text-align:left;padding-left:0}.evp td{text-align:right;padding:8px 6px;border-top:1px solid var(--rule)}.evpw{overflow-x:auto}.xstat .why{display:block;margin-top:2px;font-size:13px;color:var(--mute)}.xcal{margin-top:12px}.xcal h4{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--mute)}.xcal ul{list-style:none;margin:0;padding:0;font-size:14px}.xcal li{padding:3px 0}.evl{list-style:none;margin:0;padding:0}.evl li{display:grid;grid-template-columns:minmax(0,1fr) 64px 6.5em 6.5em;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--rule)}
 .evl b{display:block;font-weight:600;font-size:14px}.evl small{display:block;color:var(--mute);font-size:13px}.evl .evn{text-align:right}
 .evbar{height:8px;border-radius:4px;background:var(--grid);overflow:hidden}.evbar i{display:block;height:100%;background:var(--pv)}
 @media (max-width:520px){.evl li{grid-template-columns:minmax(0,1fr) 6em 6em}.evl .evbar{grid-column:1/-1;grid-row:2}}
@@ -2688,6 +2688,13 @@ class EnergyCockpitPanel extends HTMLElement {
     if (ms.some((x) => x.kwh > 0)) {
       html += `<h4 class="evh">${esc(t("evl.months"))}</h4>` + this._bars(ms.map((x) => ({ sun: x.pv_kwh, bat: 0, grid: x.grid_kwh, exp: 0, fc: false })),
         { axis: [mName(ms[0].month), mName(ms[ms.length - 1].month)], tip: (i) => `${mName(ms[i].month, true)}${ms[i].cost_eur ? `, ${this._money(ms[i].cost_eur)}` : ""}`, key: "evm" });
+    }
+    const per = ss.periods || [];
+    if (per.some((x) => x.n)) {
+      const money = (v) => (v == null ? "–" : this._money(v));
+      html += `<h4 class="evh">${esc(t("evl.periods"))}</h4><div class="evpw"><table class="evp"><thead><tr><th></th><th>${esc(t("evl.p.kwh"))}</th><th>${esc(t("evl.p.sun"))}</th><th>${esc(t("evl.p.ct"))}</th><th>${esc(t("evl.p.cost"))}</th><th>${esc(t("evl.p.saved"))}</th></tr></thead><tbody>`
+        + per.map((x) => `<tr><td>${esc(t(`evl.p.${x.key}`))}</td><td>${esc(this._kwh(x.kwh, x.kwh < 10 ? 1 : 0))}</td><td>${esc(pct(x.pv_share))}</td><td>${esc(ct(x.ct_kwh))}</td><td>${esc(money(x.cost_eur))}</td><td>${esc(money(x.saved_eur))}</td></tr>`).join("")
+        + `</tbody></table></div><p class="rest">${esc(t("evl.p.hint"))}</p>`;
     }
     if (ss.recent.length) {
       const when = (s) => {

@@ -7,6 +7,8 @@ the panel says so, and the numbers stay easy to follow.
 
 from __future__ import annotations
 
+import re
+
 from dataclasses import dataclass
 import math
 from datetime import datetime, timedelta
@@ -286,13 +288,16 @@ def soc_for_km(km: float, capacity_kwh: float | None, consumption: float | None)
     return min(100.0, km * consumption / 100 / capacity_kwh * 100)
 
 
-def next_appointment(now: datetime, week: list[Any] | None, days: dict[str, Any] | None, tz: Any) -> dict[str, Any] | None:
+def next_appointment(now: datetime, week: list[Any] | None, days: dict[str, Any] | None, tz: Any,
+                     calendar: list[dict[str, Any]] | None = None) -> dict[str, Any] | None:
     """The next time the car has to be ready, from the weekly plan and the dates that differ from it.
 
     ``week`` holds one entry per weekday (Monday first), each None or {"t": "HH:MM", "goal", "unit"}.
     ``days`` maps a date ("YYYY-MM-DD", local) to an entry like the week's, or to {"off": True} for no
     departure that day; such a date replaces the weekly entry of its day.
-    Returns {"at": datetime, "goal", "unit", "source"} with source "week" or "once", or None.
+    ``calendar`` holds departures read from a calendar: {"at": datetime, "goal", "unit", "title"}; the
+    earliest of all wins.
+    Returns {"at": datetime, "goal", "unit", "source"} with source "week", "once" or "calendar", or None.
     """
     local = now.astimezone(tz)
     days = days or {}
@@ -318,7 +323,38 @@ def next_appointment(now: datetime, week: list[Any] | None, days: dict[str, Any]
         if at > now:
             cands.append({"at": at, "goal": entry.get("goal"), "unit": entry.get("unit") or "%", "source": source})
             break  # days are in order: the first one ahead is the next
+    for ev in calendar or []:
+        if ev["at"] > now:
+            cands.append({"at": ev["at"], "goal": ev.get("goal"), "unit": ev.get("unit") or "%", "source": "calendar",
+                          "title": ev.get("title")})
     return min(cands, key=lambda c: c["at"]) if cands else None
+
+
+GOAL_PCT = re.compile(r"(\d{1,3})\s*%")
+GOAL_KM = re.compile(r"(\d{1,4})\s*km\b", re.IGNORECASE)
+
+
+def calendar_departures(events: list[dict[str, Any]], tz: Any) -> list[dict[str, Any]]:
+    """Departures from calendar events: every event with a time of day; a goal in its text ("80 %", "250 km")."""
+    out = []
+    for e in events:
+        start = e.get("start")
+        if not isinstance(start, str) or "T" not in start:
+            continue  # a whole-day event says nothing about the time to leave
+        try:
+            at = datetime.fromisoformat(start)
+        except ValueError:
+            continue
+        if at.tzinfo is None:
+            at = at.replace(tzinfo=tz)
+        text = f"{e.get('summary') or ''} {e.get('description') or ''}"
+        goal, unit = None, "%"
+        if (m := GOAL_PCT.search(text)) and 0 < int(m.group(1)) <= 100:
+            goal = int(m.group(1))
+        elif m := GOAL_KM.search(text):
+            goal, unit = int(m.group(1)), "km"
+        out.append({"at": at, "goal": goal, "unit": unit, "title": (e.get("summary") or "")[:60]})
+    return sorted(out, key=lambda d: d["at"])
 
 
 def _date(key: str) -> Any:

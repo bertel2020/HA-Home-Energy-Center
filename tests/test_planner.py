@@ -245,3 +245,26 @@ def test_next_appointment_from_the_week_and_a_one_off():
     # A date beyond the week still counts when nothing comes before it.
     a = next_appointment(wed_evening, None, {"2026-12-30": {"t": "09:00"}}, TZ)
     assert a["at"] == datetime(2026, 12, 30, 9, 0, tzinfo=TZ)
+
+
+def test_departures_from_a_calendar() -> None:
+    from custom_components.energy_cockpit.planner import calendar_departures
+
+    tz = ZoneInfo("Europe/Berlin")
+    events = [
+        {"start": "2026-12-11T07:30:00+01:00", "summary": "Dienstreise 90 %"},
+        {"start": "2026-12-12", "summary": "Urlaub"},  # whole day: no time to leave
+        {"start": "2026-12-13T09:00:00+01:00", "summary": "Oma", "description": "hin und zurück 250 km"},
+        {"start": "2026-12-14T08:00:00", "summary": "Arbeit"},
+        {"start": "2026-12-15T08:00:00+01:00", "summary": "Kein Ziel 250 %"},
+    ]
+    out = calendar_departures(events, tz)
+    assert [(d["at"].hour, d["goal"], d["unit"]) for d in out] == [(7, 90, "%"), (9, 250, "km"), (8, None, "%"), (8, None, "%")]
+    assert out[2]["at"].tzinfo is tz
+    # The earliest wins against the weekly plan; the week still counts when it is earlier.
+    now = datetime(2026, 12, 10, 18, 0, tzinfo=tz)
+    week = [{"t": "06:00", "goal": None, "unit": "%"}] * 7
+    nxt = next_appointment(now, week, {}, tz, out)
+    assert nxt["source"] == "week" and nxt["at"].hour == 6
+    nxt = next_appointment(now, None, {}, tz, out)
+    assert nxt["source"] == "calendar" and nxt["goal"] == 90 and nxt["title"] == "Dienstreise 90 %"

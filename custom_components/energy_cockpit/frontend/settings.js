@@ -26,6 +26,8 @@ const KINDS = {
   fault: (id) => /^(binary_sensor|sensor)\./.test(id) && !own(id),
   status: (id) => id.startsWith("sensor.") && !own(id),
   refresh: (id) => /^(button|input_button|script)\./.test(id) && !own(id),
+  calendar: (id) => id.startsWith("calendar.") && !own(id),
+  notify: (id) => id.startsWith("notify.") && !own(id),
   phase: (id) => /^(switch|input_boolean|select|input_select|number|input_number)\./.test(id) && !own(id),
   energy: (id, st) => id.startsWith("sensor.") && ["Wh", "kWh", "MWh"].includes(unitOf(st)) && !own(id),
   sensor: (id) => id.startsWith("sensor.") && !own(id),
@@ -75,6 +77,8 @@ const SECTIONS = [
     { k: "ev_min_pv_kw", t: "num", unit: "kW", min: 0.5, max: 50, step: 0.1, def: 1.4, when: "ev_power", adv: true, help: true },
     { k: "ev_consumption", t: "num", unit: "kWh/100 km", min: 5, max: 50, step: 0.5, def: 20, when: "ev_power", adv: true, help: true },
     { k: "ev_consumption_entity", kind: "sensor", when: "ev_power", adv: true, help: true },
+    { k: "ev_calendar", kind: "calendar", when: "ev_power", adv: true, help: true },
+    { k: "ev_notify", kind: "notify", when: "ev_power", adv: true, help: true },
   ] },
   { id: "loads", icon: "plug", fields: [
     { k: "consumers", kind: "power", multi: true, help: true },
