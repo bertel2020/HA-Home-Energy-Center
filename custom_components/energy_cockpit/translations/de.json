@@ -97,6 +97,9 @@
       }
     },
     "number": {
+      "ev_target": {
+        "name": "Ladeziel"
+      },
       "ev_min_soc": {
         "name": "Mindest-Ladestand"
       }

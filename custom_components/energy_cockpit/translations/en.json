@@ -97,6 +97,9 @@
       }
     },
     "number": {
+      "ev_target": {
+        "name": "Charge target"
+      },
       "ev_min_soc": {
         "name": "Minimum charge level"
       }

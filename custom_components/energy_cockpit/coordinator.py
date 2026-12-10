@@ -12,6 +12,8 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_FRIENDLY_NAME, ATTR_UNIT_OF_MEASUREMENT, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, EventStateChangedData, HomeAssistant, State, callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
@@ -66,6 +68,10 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         )
         # The options flow stores the complete mapping, so it replaces data instead of merging.
         self.conf: dict[str, Any] = dict(entry.options or entry.data)
+        # The cockpit's own target number shows ev_target(); as the target entity it would read itself.
+        tgt = er.async_get(hass).async_get(self.conf.get(CONF_EV_TARGET_ENTITY) or "")
+        if tgt is not None and tgt.platform == DOMAIN:
+            self.conf.pop(CONF_EV_TARGET_ENTITY, None)
         self.stale: set[str] = set()
         self.inputs: Inputs | None = None
         self.cost: float | None = None
@@ -544,6 +550,20 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         await self._store.async_save(self.sched)
         await self.async_refresh()
         await self._async_run_schedule()
+
+    async def async_set_target_level(self, value: float) -> None:
+        """Set the target level as the panel's bar does: the target entity, else the cockpit's own."""
+        entity_id = self.conf.get(CONF_EV_TARGET_ENTITY)
+        if not entity_id:
+            await self.async_set_schedule({"target": float(value)})
+            return
+        st = self._state(entity_id)
+        if st is None or st.domain not in ("number", "input_number"):
+            raise HomeAssistantError(f"{entity_id} cannot be changed")
+        if self.sched.get("auto") and self.holds_target():
+            await self.async_set_own_target(value)
+            return
+        await self.hass.services.async_call(st.domain, "set_value", {"entity_id": entity_id, "value": value}, blocking=True)
 
     async def async_set_schedule(self, change: dict[str, Any]) -> None:
         """Store what the user chose. Turning the automation off hands mode and target back."""

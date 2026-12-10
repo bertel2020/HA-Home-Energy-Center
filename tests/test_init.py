@@ -1003,3 +1003,38 @@ async def test_own_wallbox_control_replaces_the_evcc_mode(fixed_time, hass: Home
     assert (await admin.receive_json())["success"]
     await hass.async_block_till_done()
     assert hass.states.get(mode).state == "pv" and coordinator.sched["log"][-1] == {**coordinator.sched["log"][-1], "k": "release", "mode": "pv"}
+
+
+async def test_own_target_number(hass: HomeAssistant) -> None:
+    """Without a target entity the level lives in the cockpit's own number, and setting it sticks."""
+    _states(hass)
+    hass.states.async_set("sensor.ev", "0", W)
+    hass.states.async_set("sensor.ev_soc", "49", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    entry = MockConfigEntry(domain=DOMAIN, data={**MAPPING, "ev_power": "sensor.ev", "ev_soc": "sensor.ev_soc",
+                                                 "ev_capacity": 60, "ev_target": 80})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    eid = "number.energy_cockpit_charge_target"
+    assert float(hass.states.get(eid).state) == 80
+    await hass.services.async_call("number", "set_value", {"entity_id": eid, "value": 65}, blocking=True)
+    await hass.async_block_till_done()
+    assert float(hass.states.get(eid).state) == 65
+    assert entry.runtime_data.payload()["ev"]["target"] == 65
+
+
+async def test_own_number_is_not_its_own_source(hass: HomeAssistant) -> None:
+    """Chosen as the target entity, the cockpit's own number is ignored instead of reading itself."""
+    from homeassistant.helpers import entity_registry as er
+
+    _states(hass)
+    hass.states.async_set("sensor.ev", "0", W)
+    entry = MockConfigEntry(domain=DOMAIN, data={**MAPPING, "ev_power": "sensor.ev", "ev_target": 75})
+    entry.add_to_hass(hass)
+    er.async_get(hass).async_get_or_create("number", DOMAIN, f"{entry.entry_id}_ev_target",
+                                           suggested_object_id="energy_cockpit_charge_target")
+    hass.config_entries.async_update_entry(entry, options={**entry.data, "ev_target_entity": "number.energy_cockpit_charge_target"})
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert "ev_target_entity" not in entry.runtime_data.conf
+    assert entry.runtime_data.ev_target() == 75
