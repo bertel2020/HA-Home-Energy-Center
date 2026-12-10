@@ -103,8 +103,10 @@ def _totals(entries: list[tuple[datetime, Snapshot]], price_at: Callable[[dateti
         "pv_kwh": kwh(lambda s: s.pv_total),
         "ev_kwh": kwh(lambda s: s.ev),
         "rest_kwh": kwh(lambda s: s.rest or 0.0),
-        # Lowest hourly mean between midnight and 5 am: the house's standby load.
-        "base_load_w": round(min((s.house for t, s in valid if t.astimezone(tz).hour < 5), default=0.0)),
+        # Lowest hourly mean between midnight and 5 am: the house's standby load, without the car and
+        # without the consumers that have a meter of their own (their share is shown with them).
+        "base_load_w": round(min((s.rest if s.rest is not None else max(0.0, s.house - s.ev)
+                                  for t, s in valid if t.astimezone(tz).hour < 5), default=0.0)),
         "self_sufficiency": round(own / house, 3) if house > 0 else None,
         "cost_eur": round(cost, 2),
         "feed_in_eur": round(kwh(lambda s: s.grid_export) * feed_in, 2),

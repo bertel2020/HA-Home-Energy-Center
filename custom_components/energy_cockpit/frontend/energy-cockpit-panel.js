@@ -1159,6 +1159,19 @@ class EnergyCockpitPanel extends HTMLElement {
     for (const id of ["ov", "pl", "bi"]) $(id).hidden = true;
   }
 
+  // The dot in the header: just the dot when all is well, the time on hover; trouble says what it is.
+  _renderLive(d) {
+    const gridNa = d.snapshot.warnings.includes("grid_unavailable");
+    const stale = (d.stale || []).length > 0 || gridNa;
+    const live = this.shadowRoot.getElementById("live");
+    live.classList.toggle("warn", stale);
+    const stamp = t("live.stamp", { t: new Date(d.updated).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit" }) });
+    live.lastElementChild.textContent = stale ? t("live.gridOff") : "";
+    live.dataset.tip = stale ? t("live.gridOffTitle") : t("live.title", { s: stamp });
+    live.setAttribute("aria-label", `${live.dataset.tip}. ${t("notices")}`);
+    return { gridNa, stale };
+  }
+
   _update() {
     const $ = (id) => this.shadowRoot.getElementById(id);
     if (!$("msg")) return;
@@ -1168,6 +1181,7 @@ class EnergyCockpitPanel extends HTMLElement {
     if (tab === "einstellungen") {
       $("msg").hidden = true;
       for (const id of ["ov", "pl", "au", "bi"]) $(id).hidden = true;
+      if (this._data?.snapshot) this._renderLive(this._data); // opened here first: the dot still says how the data is
       return;
     }
     if (this._error) {
@@ -1197,15 +1211,7 @@ class EnergyCockpitPanel extends HTMLElement {
     $("noev").hidden = tab !== "auto" || !!d.ev;
     $("bi").hidden = tab !== "bilanz";
 
-    const gridNa = s.warnings.includes("grid_unavailable");
-    const stale = (d.stale || []).length > 0 || gridNa;
-    const live = $("live");
-    live.classList.toggle("warn", stale);
-    const stamp = t("live.stamp", { t: new Date(d.updated).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit" }) });
-    // All well: just the dot, the time on hover. Trouble: say what it is.
-    live.lastElementChild.textContent = stale ? t("live.gridOff") : "";
-    live.dataset.tip = stale ? t("live.gridOffTitle") : t("live.title", { s: stamp });
-    live.setAttribute("aria-label", `${live.dataset.tip}. ${t("notices")}`);
+    const { gridNa, stale } = this._renderLive(d);
 
     // From here on: what the timeline shows, live or a past/forecast hour.
     const v = this._viewData(), e = v.hour, kind = e?.kind || "live";
@@ -1595,7 +1601,9 @@ class EnergyCockpitPanel extends HTMLElement {
   }
 
   _renderTips() {
-    const box = this.shadowRoot.getElementById("tips"), tips = this._tips();
+    // "Battery empty at 20:00" stands in the battery card next to it already.
+    const shown = !!this._data?.sources?.battery?.outlook?.reserve_at;
+    const box = this.shadowRoot.getElementById("tips"), tips = this._tips().filter((x) => !(shown && x.id === "bat_empty"));
     box.hidden = !tips.length;
     if (box.hidden) return;
     this._put(box, `<div class="chead"><span class="cico" style="--c:var(--accent)">${uiIcon("tip", 18)}</span><h3>${esc(t("tips"))}</h3></div>`
@@ -2591,7 +2599,7 @@ class EnergyCockpitPanel extends HTMLElement {
         return { html: this._tipHtml(tip(i) + (x.fc ? ` · ${t("bat.forecast")}` : ""), rows.length ? rows : [["rule", t("n.house"), kwh(0)]], tot > 0 ? t("chart.own", { p: Math.round((x.sun + x.bat) / tot * 100) }) : "") };
       },
     };
-    const tots = items.map((x) => x.sun + x.bat + x.grid + (x.exp || 0));
+    const tots = items.map((x) => (x ? x.sun + x.bat + x.grid + (x.exp || 0) : 0)); // null: a gap without data
     const pk = tots.indexOf(Math.max(...tots));
     const sum = t("chart.sum", { total: kwh(tots.reduce((a, b) => a + b, 0)), peak: kwh(tots[pk] || 0), at: tip(Math.max(pk, 0)) });
     const legend = [["pv", "n.sun"], ["bat", "n.bat"], ["grid", "n.grid"], ...(dn > 0 ? [["ret", "n.feedIn"]] : [])];

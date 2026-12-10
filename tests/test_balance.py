@@ -84,3 +84,19 @@ def test_recommendations_pick_the_relevant_rules():
 
 def test_recommendations_without_data_are_empty():
     assert recommendations({}, None, None) == []
+
+
+def test_no_car_tips_while_the_automation_plans_the_car():
+    plan = {"known": True, "done": False, "pv_covers": False, "pv_hours": 0, "state": "plugged", "soc": 42, "km_now": 188}
+    hours = {"hours": [{"kind": "now", "day": "d1", "hour": 16}]}
+    off = recommendations({"ev": {"plan": plan, "schedule": {"auto": False}}}, hours, None)
+    assert [t["id"] for t in off] == ["ev_no_sun", "no_window"]
+    on = recommendations({"ev": {"plan": plan, "schedule": {"auto": True}}}, hours, None)
+    assert [t["id"] for t in on] == ["no_window"]
+
+
+def test_base_load_says_whether_metered_devices_are_left_out():
+    history = {"hours": [], "totals": {"yesterday": {"base_load_w": 420}}}
+    tip = lambda payload: next(t for t in recommendations(payload, history, None) if t["id"] == "base_load")  # noqa: E731
+    assert tip({"consumers": [{"id": "sensor.heat"}]})["p"]["metered"] is True
+    assert tip({})["p"]["metered"] is False

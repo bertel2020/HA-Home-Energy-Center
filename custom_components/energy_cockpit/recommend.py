@@ -60,7 +60,8 @@ def recommendations(payload: dict[str, Any], history: dict[str, Any] | None, bal
     # 2. The car: wait for the sun or not.
     ev = payload.get("ev") or {}
     plan = ev.get("plan") or {}
-    if plan.get("known") and not plan.get("done"):
+    # While the automation plans the car, the Auto page says how it charges: no tips of their own.
+    if plan.get("known") and not plan.get("done") and not (ev.get("schedule") or {}).get("auto"):
         car = {"soc": plan.get("soc"), "km_now": plan.get("km_now")}
         if plan.get("pv_covers"):
             tip("ev_wait", "ev", 1, when=plan["pv_first"], need_kwh=plan["need_kwh"], cost_eur=plan.get("cost_eur") or 0, **car)
@@ -109,7 +110,8 @@ def recommendations(payload: dict[str, Any], history: dict[str, Any] | None, bal
     y = ((history or {}).get("totals") or {}).get("yesterday") or {}
     base = y.get("base_load_w")
     if base and base >= BASE_LOAD_NOTICE_W and not base_high:
-        tip("base_load", "grid", 8, w=round(base), year_eur=round(base / 1000 * 8760 * price, 2) if price else None)
+        tip("base_load", "grid", 8, w=round(base), metered=bool(payload.get("consumers")),
+            year_eur=round(base / 1000 * 8760 * price, 2) if price else None)
     if y.get("house_kwh") and y.get("rest_kwh") is not None and y["rest_kwh"] / y["house_kwh"] >= UNMETERED_NOTICE:
         tip("unmetered", "ink", 9, share=round(y["rest_kwh"] / y["house_kwh"] * 100))
 
