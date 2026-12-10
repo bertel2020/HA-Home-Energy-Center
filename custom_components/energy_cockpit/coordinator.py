@@ -24,7 +24,7 @@ from .const import (
     CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_PHASES, DEFAULT_EV_PHASES, OWN_MODES,
     DEFAULT_BATTERY_RESERVE, DEFAULT_EV_CONSUMPTION, DEFAULT_EV_MAX_KW, DEFAULT_EV_MIN_PV_KW,
     DEFAULT_EV_TARGET, SCHEDULE_PV_MODES, SCHEDULE_STORE_VERSION,
-    CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER, CONF_ICONS,
+    CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER, CONF_ICONS, CONF_NAMES,
     CONF_EV_SOC, CONF_FEED_IN, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE,
     CONF_EV_CAPACITY, CONF_PRICE_ENTITY, CONF_PV_POWER, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
     DEFAULT_PRICE_CT, SCHEDULE_LOG_SIZE, DEFAULT_STALE_MINUTES, DOMAIN, BALANCE_TTL_S, HISTORY_TTL_S, PRICE_UNITS, REFRESH_COOLDOWN_S,
@@ -191,7 +191,10 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         return to_watts(value, st.attributes.get(ATTR_UNIT_OF_MEASUREMENT), invert)
 
     def name_of(self, entity_id: str) -> str:
-        """Friendly name for display, falls back to the entity id."""
+        """Own name set in the panel, else the friendly name, else the entity id."""
+        own = (self.conf.get(CONF_NAMES) or {}).get(entity_id)
+        if own:
+            return str(own)
         st = self._state(entity_id)
         return str(st.attributes.get(ATTR_FRIENDLY_NAME, entity_id)) if st else entity_id
 

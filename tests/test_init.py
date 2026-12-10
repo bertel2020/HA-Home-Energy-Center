@@ -102,6 +102,17 @@ async def test_settings_over_websocket(hass: HomeAssistant, hass_ws_client, hass
     payload = entry.runtime_data.payload()
     assert [p["sym"] for p in payload["sources"]["pv"]] == [None, "panel"] and payload["consumers"][0]["sym"] == "fan"
 
+    # Own names: only for listed sensors, trimmed, not empty; they replace the friendly name.
+    await admin.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {**MAPPING, "names": {"sensor.temp": "X"}}})
+    assert (await admin.receive_json())["result"]["errors"] == {"names": "invalid"}
+    await admin.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {**MAPPING, "names": {"sensor.bkw": "   "}}})
+    assert (await admin.receive_json())["result"]["errors"] == {"names": "invalid"}
+    await admin.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {**MAPPING, "names": {"sensor.bkw": " Balkon ", "sensor.heat": "WP"}}})
+    assert (await admin.receive_json())["result"]["ok"] is True
+    await hass.async_block_till_done()
+    payload = entry.runtime_data.payload()
+    assert payload["sources"]["pv"][1]["name"] == "Balkon" and payload["consumers"][0]["name"] == "WP"
+
     user = await hass_ws_client(hass, hass_read_only_access_token)
     await user.send_json_auto_id({"type": "energy_cockpit/config"})
     assert (await user.receive_json())["error"]["code"] == "unauthorized"

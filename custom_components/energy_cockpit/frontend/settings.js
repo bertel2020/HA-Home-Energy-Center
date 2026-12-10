@@ -131,6 +131,11 @@ export const SETTINGS_STYLE = `
 .chip{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--surface-alt)}
 .chip .tx{flex:1;min-width:0;display:flex;flex-direction:column}
 .chip .tx b{font-weight:500;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip .nmi{width:100%;min-width:0;margin:-2px 0 0 -6px;padding:1px 5px;border:1px solid transparent;border-radius:6px;background:none;color:var(--ink);font:500 14px/1.35 var(--sans);text-overflow:ellipsis}
+.chip .nmi::placeholder{color:var(--ink);opacity:1}
+.chip .nmi:hover{border-color:var(--rule-strong)}
+.chip .nmi:focus{outline:none;border-color:var(--accent);background:var(--surface);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+.chip .nmi:focus::placeholder{color:var(--faint)}
 .chip .tx small{font-size:12px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chip .val{font-family:var(--mono);font-size:13px;color:var(--mute);white-space:nowrap}
 .add{align-self:flex-start}
@@ -327,7 +332,7 @@ export class SettingsView {
       ctl = `<label class="num"><input type="number" inputmode="decimal" data-num="${f.k}" min="${f.min}" max="${f.max}" step="${f.step}" value="${esc(v)}" aria-labelledby="fl-${f.k}"${err ? ` aria-invalid="true" aria-describedby="fe-${f.k}"` : ""}><span>${esc(f.unit)}</span></label>`;
     } else if (f.multi) {
       const ids = this.draft[f.k] || [];
-      ctl = `<div class="chips" role="list" aria-labelledby="fl-${f.k}">${ids.map((id) => `<div class="chip" role="listitem">${this._sym(f, id)}${this._ent(id)}<button type="button" class="ib" data-rm="${f.k}" data-id="${esc(id)}" aria-label="${esc(t("set.remove", { n: this._name(id) }))}">${uiIcon("close", 18)}</button></div>`).join("")}</div>`
+      ctl = `<div class="chips" role="list" aria-labelledby="fl-${f.k}">${ids.map((id) => `<div class="chip" role="listitem">${this._sym(f, id)}${this._entName(id)}<button type="button" class="ib" data-rm="${f.k}" data-id="${esc(id)}" aria-label="${esc(t("set.remove", { n: this._shown(id) }))}">${uiIcon("close", 18)}</button></div>`).join("")}</div>`
         + `<div class="ep">${this.openKey === f.k ? this._pop(f) : ""}<button type="button" class="btn add" data-open="${f.k}" aria-expanded="${this.openKey === f.k}">${uiIcon("plus", 18)}${esc(t("set.add"))}</button></div>`;
     } else {
       const id = this.draft[f.k];
@@ -351,13 +356,25 @@ export class SettingsView {
     return Number.isFinite(n) ? `${n.toLocaleString(this._locale, { maximumFractionDigits: 2 })}${u ? ` ${u}` : ""}` : st.state;
   }
 
+  // The name shown in the cockpit: an own name if one is set, otherwise the entity's.
+  _shown(id) {
+    return this.draft.names?.[id] || this._name(id);
+  }
+
+  // A listed PV system or device: its name is an inline field; empty means the entity's own name.
+  _entName(id) {
+    const own = this.draft.names?.[id] || "", name = this._name(id);
+    return `<span class="tx"><input class="nmi" data-nm="${esc(id)}" value="${esc(own)}" placeholder="${esc(name)}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(this.t("set.nameFor", { n: name }))}" title="${esc(this.t("set.nameHint"))}">`
+      + `<small>${esc(id)}</small></span><span class="val">${esc(this._val(id))}</span>`;
+  }
+
   _ent(id) {
     return `<span class="tx"><b>${esc(this._name(id))}</b><small>${esc(id)}</small></span><span class="val">${esc(this._val(id))}</span>`;
   }
 
   // The symbol of a PV system or device: its own choice, otherwise the guessed one.
   _sym(f, id) {
-    const own = this.draft.icons?.[id], cur = own || this.ctx.sym(f.k, id), open = this.symOpen === id, t = this.t, name = this._name(id);
+    const own = this.draft.icons?.[id], cur = own || this.ctx.sym(f.k, id), open = this.symOpen === id, t = this.t, name = this._shown(id);
     const keys = this.ctx.symKeys(f.k);
     const pop = open ? `<div class="sympop" role="group" aria-label="${esc(t("set.symFor", { n: name }))}">`
       + `<button type="button" class="btn symauto" data-symset="" data-id="${esc(id)}" aria-pressed="${!own}">${esc(t("set.symAuto"))}</button>`
@@ -437,6 +454,7 @@ export class SettingsView {
     if (d.rm) {
       this._set(d.rm, (this.draft[d.rm] || []).filter((x) => x !== d.id));
       if (this.draft.icons?.[d.id]) { const ic = { ...this.draft.icons }; delete ic[d.id]; this._set("icons", Object.keys(ic).length ? ic : null); }
+      if (this.draft.names?.[d.id]) { const nm = { ...this.draft.names }; delete nm[d.id]; this._set("names", Object.keys(nm).length ? nm : null); }
       this.render(); return;
     }
     if (d.sw) { this._set(d.sw, !this.draft[d.sw]); if (!this.draft[d.sw]) this.draft[d.sw] = false; this.render(); this.host.querySelector(`[data-sw="${d.sw}"]`)?.focus(); return; }
@@ -470,6 +488,13 @@ export class SettingsView {
       tmp.innerHTML = this._pop(f);
       pop.lastElementChild.replaceWith(tmp.firstElementChild.lastElementChild);
       t.setAttribute("aria-activedescendant", this._opts.length ? "op-0" : "");
+      return;
+    }
+    if (t.dataset.nm != null) {
+      const nm = { ...(this.draft.names || {}) }, v = t.value.trim();
+      if (v) nm[t.dataset.nm] = v; else delete nm[t.dataset.nm];
+      this._set("names", Object.keys(nm).length ? nm : null);
+      this._syncBar();
       return;
     }
     if (t.dataset.num) {
@@ -522,6 +547,8 @@ export class SettingsView {
     const listed = new Set([...(this.draft.pv_power || []), ...(this.draft.consumers || [])]);
     const icons = Object.fromEntries(Object.entries(this.draft.icons || {}).filter(([id]) => listed.has(id)));
     if (Object.keys(icons).length) out.icons = icons;
+    const names = Object.fromEntries(Object.entries(this.draft.names || {}).map(([id, n]) => [id, String(n).trim()]).filter(([id, n]) => n && listed.has(id)));
+    if (Object.keys(names).length) out.names = names;
     this.busy = true;
     this.render();
     try {

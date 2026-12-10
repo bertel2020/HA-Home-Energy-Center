@@ -15,7 +15,7 @@ from .const import (
     CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT,
     CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, CONF_EV_CONNECTED, CONF_EV_CONSUMPTION,
     CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_TARGET_ENTITY,
-    CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_PHASES, DEFAULT_EV_PHASES, CONF_ICONS,
+    CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_PHASES, DEFAULT_EV_PHASES, CONF_ICONS, CONF_NAMES,
     DEFAULT_BATTERY_RESERVE, DEFAULT_EV_CONSUMPTION, DEFAULT_EV_MAX_KW, DEFAULT_EV_MIN_PV_KW,
     DEFAULT_EV_TARGET,
     CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_CAPACITY,
@@ -163,6 +163,8 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
     listed = set(data.get(CONF_PV_POWER) or []) | set(data.get(CONF_CONSUMERS) or [])
     if any(e not in listed for e in data.get(CONF_ICONS) or {}):
         errors[CONF_ICONS] = "invalid"
+    if any(e not in listed for e in data.get(CONF_NAMES) or {}):
+        errors[CONF_NAMES] = "invalid"
     seen: set[str] = set()
     for key in (CONF_GRID_POWER, CONF_PV_POWER, CONF_BATTERY_POWER, CONF_EV_POWER, CONF_CONSUMERS):
         value = data.get(key)
@@ -183,6 +185,8 @@ def full_schema() -> vol.Schema:
         fields.update(schema_fn({}).schema)
     # Own symbols for PV systems and devices: set in the panel only, so not part of a flow step.
     fields[vol.Optional(CONF_ICONS)] = vol.Schema({str: vol.All(str, vol.Match(r"^[a-z]{2,16}$"))})
+    # Own display names for the same sensors, trimmed; an empty name means the entity's own.
+    fields[vol.Optional(CONF_NAMES)] = vol.Schema({str: vol.All(str, str.strip, vol.Length(min=1, max=40))})
     return vol.Schema(fields)
 
 
