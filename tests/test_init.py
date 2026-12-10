@@ -1283,3 +1283,75 @@ async def test_writing_the_car_limit_needs_a_number(hass: HomeAssistant, hass_ws
         "ev_soc_more": ["sensor.gone"], "ev_refresh": "button.gone"}})
     assert (await admin.receive_json())["result"]["errors"] == {
         "ev_car_limit_write": "not_writable", "ev_soc_more": "entity_not_found", "ev_refresh": "entity_not_found"}
+
+
+async def test_one_phase_with_little_sun(fixed_time, hass: HomeAssistant) -> None:
+    """With a phase switch, weak sun stops the car, switches to one phase and charges on."""
+    _states(hass)
+    hass.states.async_set("sensor.grid", "-3000", W)  # 3 kW export
+    hass.states.async_set("sensor.batt", "0", W)
+    hass.states.async_set("sensor.wallbox", "0", W)
+    hass.states.async_set("binary_sensor.plugged", "on")
+    amps = {"min": 6, "max": 16, "step": 1, ATTR_UNIT_OF_MEASUREMENT: "A"}
+    hass.states.async_set("number.wb_current", "6", amps)
+    hass.states.async_set("switch.wb_charge", "on")
+    hass.states.async_set("select.wb_phases", "3p", {"options": ["1p", "3p"]})
+    conf = {**MAPPING, "ev_power": "sensor.wallbox", "ev_connected": "binary_sensor.plugged", "ev_capacity": 50,
+            "ev_current": "number.wb_current", "ev_enable": "switch.wb_charge", "ev_phases": 3,
+            "ev_phase_switch": "select.wb_phases"}
+    entry = MockConfigEntry(domain=DOMAIN, data=conf)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    calls: list[tuple[str, str]] = []
+
+    async def record(call):
+        calls.append((call.service, call.data.get("option", call.data.get("value", ""))))
+        if call.service == "turn_off":
+            hass.states.async_set("switch.wb_charge", "off")
+        elif call.service == "turn_on":
+            hass.states.async_set("switch.wb_charge", "on")
+        elif call.service == "select_option":
+            hass.states.async_set("select.wb_phases", call.data["option"], {"options": ["1p", "3p"]})
+        elif call.service == "set_value":
+            hass.states.async_set("number.wb_current", str(call.data["value"]), amps)
+
+    for domain, service in (("switch", "turn_on"), ("switch", "turn_off"), ("select", "select_option"), ("number", "set_value")):
+        hass.services.async_register(domain, service, record)
+    coordinator = entry.runtime_data
+    await coordinator.async_set_own_mode("pv")
+    await coordinator.async_refresh()
+    assert coordinator.phases_now() == 3
+    await coordinator.async_drive_charger()
+    assert ("select_option", "1p") not in calls  # not at once: a cloud may pass
+    coordinator._charger.down_since -= 1000
+    await coordinator.async_drive_charger()
+    # Stopped first, then switched; the car drew nothing.
+    assert ("turn_off", "") in calls and ("select_option", "1p") in calls
+    assert calls.index(("turn_off", "")) < calls.index(("select_option", "1p"))
+    assert coordinator.phases_now() == 1 and coordinator.sched["log"][-1]["k"] == "phases"
+    assert coordinator.payload()["ev"]["charger"]["phases"] == 1
+    # On one phase 3 kW carry 13 A: it starts again after the start delay.
+    coordinator._charger.enough_since = None
+    await coordinator.async_drive_charger()
+    coordinator._charger.enough_since -= 1000
+    await coordinator.async_drive_charger()
+    assert calls[-1] == ("turn_on", "") and ("set_value", 13) in calls
+
+
+async def test_the_wallbox_meter_needs_an_energy_unit(hass: HomeAssistant, hass_ws_client) -> None:
+    _states(hass)
+    hass.states.async_set("sensor.wallbox", "0", W)
+    hass.states.async_set("sensor.wb_total", "1234", {ATTR_UNIT_OF_MEASUREMENT: "kWh"})
+    entry = MockConfigEntry(domain=DOMAIN, data={})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    admin = await hass_ws_client(hass)
+    base = {**MAPPING, "ev_power": "sensor.wallbox"}
+    await admin.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {**base, "ev_energy": "sensor.temp"}})
+    assert (await admin.receive_json())["result"]["errors"] == {"ev_energy": "invalid_energy_unit"}
+    await admin.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {**base, "ev_energy": "sensor.wb_total"}})
+    assert (await admin.receive_json())["result"]["ok"] is True
+    await hass.async_block_till_done()
+    assert entry.runtime_data._meter_kwh() == 1234

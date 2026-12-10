@@ -1,7 +1,8 @@
 """Own wallbox control: when to charge and with which current."""
 
 from custom_components.energy_cockpit.charger import (
-    SETTLE_S, STALL_S, START_DELAY_S, STOP_DELAY_S, Charger, Decision, Watch, available_w, max_amps,
+    PHASE_DOWN_S, PHASE_PAUSE_S, PHASE_UP_S, SETTLE_S, STALL_S, START_DELAY_S, STOP_DELAY_S, Charger, Decision, Watch,
+    available_w, max_amps,
 )
 
 KW = dict(phases=3, min_a=6, max_a=16, full=False)
@@ -125,3 +126,35 @@ def test_allowed_to_charge_but_the_car_takes_nothing() -> None:
     assert not w.stalled(10 + 3 * STALL_S, on=False, power_w=0)
     # Without a command of the cockpit nothing is known.
     assert not Watch().stalled(STALL_S * 3, on=True, power_w=0)
+
+
+def test_one_phase_while_the_sun_is_weak() -> None:
+    c = Charger()
+    ph = dict(min_a=6)
+    # 3 kW carry 6 A on one phase (1.4 kW), not on three (4.1 kW): down after a while.
+    assert c.phases(mode="pv", now=0, avail_w=3000, current=3, **ph) == 3
+    assert c.phases(mode="pv", now=PHASE_DOWN_S, avail_w=3000, current=3, **ph) == 1
+    c.switched(PHASE_DOWN_S)
+    # Enough for three phases: up again, but only after the pause and a while of sun.
+    t = PHASE_DOWN_S + 10
+    assert c.phases(mode="pv", now=t, avail_w=6000, current=1, **ph) == 1
+    t = PHASE_DOWN_S + PHASE_PAUSE_S
+    assert c.phases(mode="pv", now=t, avail_w=6000, current=1, **ph) == 1
+    assert c.phases(mode="pv", now=t + PHASE_UP_S - 1, avail_w=6000, current=1, **ph) == 1
+    assert c.phases(mode="pv", now=t + PHASE_UP_S, avail_w=6000, current=1, **ph) == 3
+    # A cloud in between starts the wait afresh.
+    c2 = Charger()
+    assert c2.phases(mode="minpv", now=0, avail_w=6000, current=1, **ph) == 1
+    assert c2.phases(mode="minpv", now=100, avail_w=2000, current=1, **ph) == 1
+    assert c2.phases(mode="minpv", now=PHASE_UP_S + 1, avail_w=6000, current=1, **ph) == 1
+    # "Now" always on three, "off" leaves it as it is.
+    assert Charger().phases(mode="now", now=0, avail_w=0, current=1, **ph) == 3
+    assert Charger().phases(mode="off", now=0, avail_w=0, current=1, **ph) == 1
+
+
+def test_minimum_plus_solar_keeps_its_phase_timers() -> None:
+    c = Charger()
+    for now in range(0, int(PHASE_UP_S) + 30, 30):
+        c.decide(mode="minpv", now=now, avail_w=6000, is_on=True, phases=1, min_a=6, max_a=16, full=False)
+        got = c.phases(mode="minpv", now=now, avail_w=6000, current=1, min_a=6)
+    assert got == 3

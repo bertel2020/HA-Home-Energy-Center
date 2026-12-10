@@ -7,6 +7,9 @@ supply; the grid part costs the price of that moment, sun and battery cost nothi
 
 A session starts with the first reading above the charging threshold and ends when the car is
 unplugged or has not charged for an hour (a cloud pausing solar charging does not split it).
+
+With the wallbox's energy meter, a session's kWh are the meter's difference; the shares and
+the cost keep the split of the power readings, scaled to the meter.
 """
 
 from __future__ import annotations
@@ -33,13 +36,38 @@ class SessionTracker:
         self.sessions: list[dict[str, Any]] = list(sessions or [])
         self.current: dict[str, Any] | None = current
         self._last: tuple[datetime, float, tuple[float, float, float], float | None] | None = None
+        self._meter: float | None = None  # the meter at the last reading, before a session starts
+
+    @staticmethod
+    def _metered(cur: dict[str, Any]) -> float | None:
+        """kWh by the meter, when it fits the power readings (a reset or a wrong sensor does not)."""
+        a, b = cur.get("meter_from"), cur.get("meter_to")
+        if a is None or b is None:
+            return None
+        delta = b - a
+        return delta if 0 <= delta <= cur["kwh"] * 1.5 + 0.5 else None
+
+    @classmethod
+    def scaled(cls, cur: dict[str, Any]) -> dict[str, Any]:
+        """A session with its energy from the meter, the split kept."""
+        delta = cls._metered(cur)
+        if delta is None or cur["kwh"] <= 0:
+            return cur
+        f = delta / cur["kwh"]
+        out = {**cur, "kwh": delta, "metered": True}
+        for k in ("pv_kwh", "bat_kwh", "grid_kwh", "cost_eur", "noprice_kwh"):
+            if k in cur:
+                out[k] = cur[k] * f
+        return out
 
     def observe(self, now: datetime, w: float | None, shares: tuple[float, float, float] | None,
-                price: float | None, soc: float | None, connected: bool | None) -> dict[str, Any] | None:
+                price: float | None, soc: float | None, connected: bool | None,
+                meter: float | None = None) -> dict[str, Any] | None:
         """Take one reading. ``shares`` is (sun, battery, grid) of the house supply, summing to 1.
 
-        Returns the session that just ended, if any.
+        ``meter``: the wallbox's energy meter in kWh, if it has one. Returns the session that just ended, if any.
         """
+        before, self._meter = self._meter, meter if meter is not None else self._meter
         last, self._last = self._last, (now, w or 0.0, shares or (0.0, 0.0, 1.0), price)
         cur = self.current
         if last is not None and cur is not None:
@@ -59,9 +87,14 @@ class SessionTracker:
             if cur is None:
                 cur = self.current = {"start": now.isoformat(), "kwh": 0.0, "pv_kwh": 0.0, "bat_kwh": 0.0, "grid_kwh": 0.0,
                                       "cost_eur": 0.0, "minutes": 0.0, "soc_from": soc, "soc_to": soc}
+                start = before if before is not None else meter
+                if start is not None:
+                    cur["meter_from"] = start
             cur["last_on"] = now.isoformat()
         if cur is None:
             return None
+        if meter is not None and cur.get("meter_from") is not None:
+            cur["meter_to"] = meter
         if soc is not None:
             cur["soc_to"] = soc
             if cur.get("soc_from") is None:
@@ -75,6 +108,7 @@ class SessionTracker:
         cur, self.current = self.current, None
         if cur is None or cur["kwh"] < MIN_KWH:
             return None
+        cur = self.scaled(cur)
         done = {
             "start": cur["start"], "end": cur.get("last_on") or cur["start"],
             "kwh": _r(cur["kwh"], 2), "pv_kwh": _r(cur["pv_kwh"], 2), "bat_kwh": _r(cur["bat_kwh"], 2),
@@ -84,6 +118,8 @@ class SessionTracker:
         }
         if cur.get("noprice_kwh", 0.0) >= 0.01:
             done["noprice_kwh"] = _r(cur["noprice_kwh"], 2)
+        if cur.get("metered"):
+            done["metered"] = True
         self.sessions = (self.sessions + [done])[-KEEP:]
         return done
 

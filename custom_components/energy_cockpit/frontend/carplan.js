@@ -184,7 +184,8 @@ function statusLine(P, m) {
   else if (now.why === "strategy") head = t("x.stat.now");
   else if (now.why === "cheap") head = t("x.stat.cheap");
   else head = t("x.stat.sun");
-  const wb = ev.mode ? `<span class="wb">${esc(t("x.stat.wb", { m: P._modeName(ev.mode) }))}</span>` : "";
+  const ph = ev.charger?.phase_switch ? ` · ${t("x.ph", { n: ev.charger.phases })}` : "";
+  const wb = ev.mode ? `<span class="wb">${esc(t("x.stat.wb", { m: P._modeName(ev.mode) }) + ph)}</span>` : "";
   return `<p class="xstat" role="status"><b>${esc(head)}</b>${sub ? ` ${esc(sub)}` : ""}${wb}</p>`;
 }
 

@@ -78,3 +78,21 @@ def test_grid_power_without_a_price_is_counted_apart():
     tr2 = SessionTracker()
     feed(tr2, 0, 60, 11000, (0.0, 0.0, 1.0), 0.30)
     assert "noprice_kwh" not in tr2.observe(T0 + timedelta(hours=1), 0, (1, 0, 0), 0.3, None, False)
+
+
+def test_the_wallbox_meter_counts_the_kwh() -> None:
+    tr = SessionTracker()
+    t = T0
+    sun = (0.5, 0.0, 0.5)
+    tr.observe(t, 0, sun, 0.3, 40, True, meter=1000.0)
+    for i in range(1, 13):  # an hour at 11 kW by the power readings
+        tr.observe(t + timedelta(minutes=5 * i), 11000, sun, 0.3, 50, True, meter=1000.0 + 10.0 * i / 12)
+    done = tr.observe(t + timedelta(minutes=70), 0, sun, 0.3, 60, False, meter=1010.0)
+    assert done["kwh"] == 10.0 and done["metered"] is True
+    assert done["pv_kwh"] == 5.0 and done["grid_kwh"] == 5.0 and done["cost_eur"] == 1.5
+    # A meter that jumps (reset, wrong sensor) is ignored.
+    tr.observe(t + timedelta(hours=3), 0, sun, 0.3, 40, True, meter=5.0)
+    for i in range(1, 13):
+        tr.observe(t + timedelta(hours=3, minutes=5 * i), 11000, sun, 0.3, 50, True, meter=5.0 + 500.0)
+    done = tr.observe(t + timedelta(hours=4, minutes=10), 0, sun, 0.3, 60, False, meter=505.0)
+    assert "metered" not in done and done["kwh"] == 11.92  # from the power readings

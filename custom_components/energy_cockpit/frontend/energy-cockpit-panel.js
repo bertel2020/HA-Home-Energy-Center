@@ -1690,6 +1690,13 @@ class EnergyCockpitPanel extends HTMLElement {
       + `<div class="mixl">${parts.map((p) => `<span><i style="--c:var(--${p.c})"></i>${esc(p.n)} <b>${Math.round(p.w / tot * 100)} %</b></span>`).join("")}</div>`;
   }
 
+  // How the solar forecast is tuned to the own system (or that it will be).
+  _calNote(f) {
+    if (!f?.has_solar_forecast) return "";
+    const c = f.calibration;
+    return c?.factor != null ? esc(t("tl.note.cal", { p: `${Math.round(c.factor * 100)} %`, days: c.days })) : esc(t("tl.note.calSoon"));
+  }
+
   _stat(label, value, extra = "", cls = "") {
     return `<div class="stat ${cls}"><small>${esc(label)}</small><b>${esc(value)}</b>${extra ? `<em>${esc(extra)}</em>` : ""}</div>`;
   }
@@ -1876,7 +1883,7 @@ class EnergyCockpitPanel extends HTMLElement {
     }
     $("tlnow").hidden = sel === now;
     const note = e.kind === "forecast" && sel !== now
-      ? t("tl.note.fc", { solar: h.forecast.has_solar_forecast, days: h.forecast.profile_days })
+      ? t("tl.note.fc", { solar: h.forecast.has_solar_forecast, days: h.forecast.profile_days }) + this._calNote(h.forecast)
       : t(e.kind === "past" ? "tl.note.past" : "tl.note.all");
     $("tlnote").innerHTML = note + (pc ? `<br><br>${esc(t(pc.key === "spot" ? "tl.note.spot" : "tl.note.tariff"))}` : "");
   }
@@ -2124,7 +2131,7 @@ class EnergyCockpitPanel extends HTMLElement {
     const until = (iso) => (this._haDate(iso) === today ? hm(iso) : at(iso));
     const q = lc.startsWith("de") ? ["„", "“"] : ["“", "”"], mode = (m) => `${q[0]}${modeName(m)}${q[1]}`;
     const pct = (v) => `${Math.round(v)} %`;
-    const COLOR = { mode: "ev", target: "ev", own_target: "accent", pause: "warnc", wait: "warnc", resume: "ok", on: "accent", fail: "danger", foreign: "warnc", take_over: "ok", car_limit: "ev", car_limit_back: "ev", car_limit_user: "warnc" };
+    const COLOR = { mode: "ev", target: "ev", own_target: "accent", pause: "warnc", wait: "warnc", resume: "ok", on: "accent", fail: "danger", foreign: "warnc", take_over: "ok", phases: "accent", car_limit: "ev", car_limit_back: "ev", car_limit_user: "warnc" };
     const line = (e) => {
       switch (e.k) {
         case "mode": {
@@ -2135,6 +2142,7 @@ class EnergyCockpitPanel extends HTMLElement {
         case "target": return [t("slog.target", { to: pct(e.to), frm: e.frm != null ? pct(e.frm) : "" }), ""];
         case "own_target": return [t("slog.ownTarget", { v: pct(e.to) }), t("slog.ownTargetSub")];
         case "foreign": return [t("slog.foreign", { what: e.what }), ""];
+        case "phases": return [t("slog.phases", { to: e.to }), ""];
         case "car_limit": return [t("slog.car_limit", { to: pct(e.to), frm: pct(e.frm) }), ""];
         case "car_limit_back": case "car_limit_user": return [t(`slog.${e.k}`, { to: pct(e.to) }), ""];
         case "pause": return [t(e.what === "target" ? "slog.pauseTarget" : "slog.pauseMode", { to: e.what === "target" ? pct(e.to) : mode(e.to), until: until(e.until) }), ""];
@@ -2764,7 +2772,7 @@ class EnergyCockpitPanel extends HTMLElement {
     }
     const stats = (f.today_pv_kwh != null ? this._stat(t("ahead.sunToday"), this._kwh(f.today_pv_kwh)) : "")
       + (f.tomorrow_pv_kwh != null ? this._stat(t("ahead.sunTomorrow"), this._kwh(f.tomorrow_pv_kwh)) : "") + cheap;
-    this._put(box, `<div class="chead"><h3>${esc(t("ahead.title"))}</h3>${info(t("tl.note.fc", { solar: f.has_solar_forecast, days: f.profile_days }), t("ahead.about"))}</div>`
+    this._put(box, `<div class="chead"><h3>${esc(t("ahead.title"))}</h3>${info(t("tl.note.fc", { solar: f.has_solar_forecast, days: f.profile_days }) + this._calNote(f), t("ahead.about"))}</div>`
       + (band ? chart.replace('<div class="axis">', band.pband + '<div class="axis">').slice(0, -6) + band.pleg + "</div>" : chart)
       + (stats ? `<div class="stats">${stats}</div>` : ""));
   }

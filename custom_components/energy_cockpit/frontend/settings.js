@@ -26,6 +26,8 @@ const KINDS = {
   fault: (id) => /^(binary_sensor|sensor)\./.test(id) && !own(id),
   status: (id) => id.startsWith("sensor.") && !own(id),
   refresh: (id) => /^(button|input_button|script)\./.test(id) && !own(id),
+  phase: (id) => /^(switch|input_boolean|select|input_select|number|input_number)\./.test(id) && !own(id),
+  energy: (id, st) => id.startsWith("sensor.") && ["Wh", "kWh", "MWh"].includes(unitOf(st)) && !own(id),
   sensor: (id) => id.startsWith("sensor.") && !own(id),
 };
 
@@ -60,6 +62,8 @@ const SECTIONS = [
     { k: "ev_enable", kind: "enable", when: "ev_power", help: true },
     { k: "ev_disable", kind: "disable", when: "ev_power", button: "ev_enable", help: true },
     { k: "ev_phases", t: "num", unit: "", min: 1, max: 3, step: 2, def: 3, when: "ev_current", help: true },
+    { k: "ev_phase_switch", kind: "phase", when: "ev_current", adv: true, help: true },
+    { k: "ev_energy", kind: "energy", when: "ev_power", adv: true, help: true },
     { k: "ev_fault", kind: "fault", when: "ev_current", adv: true, help: true },
     { k: "ev_status", kind: "status", when: "ev_current", adv: true, help: true },
     { k: "ev_mode_entity", kind: "mode", when: "ev_power", unless: "ev_current", adv: true, help: true },

@@ -15,7 +15,7 @@ from .const import (
     CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT,
     CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, CONF_EV_CONNECTED, CONF_EV_CONSUMPTION,
     CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_TARGET_ENTITY, CONF_EV_CAR_LIMIT,
-    CONF_EV_FAULT, CONF_EV_STATUS, CONF_EV_CAR_LIMIT_WRITE, CONF_EV_CONSUMPTION_ENTITY, CONF_EV_REFRESH, CONF_EV_SOC_MORE,
+    CONF_EV_FAULT, CONF_EV_STATUS, CONF_EV_PHASE_SWITCH, CONF_EV_ENERGY, CONF_EV_CAR_LIMIT_WRITE, CONF_EV_CONSUMPTION_ENTITY, CONF_EV_REFRESH, CONF_EV_SOC_MORE,
     CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_PHASES, DEFAULT_EV_PHASES, CONF_ICONS, CONF_NAMES,
     DEFAULT_BATTERY_RESERVE, DEFAULT_EV_CONSUMPTION, DEFAULT_EV_MAX_KW, DEFAULT_EV_MIN_PV_KW,
     DEFAULT_EV_TARGET,
@@ -50,6 +50,9 @@ ENABLE = sel.EntitySelector(sel.EntitySelectorConfig(domain=["switch", "input_bo
 DISABLE = sel.EntitySelector(sel.EntitySelectorConfig(domain=["button", "input_button"]))
 FAULT = sel.EntitySelector(sel.EntitySelectorConfig(domain=["binary_sensor", "sensor"]))
 SENSOR_MULTI = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", multiple=True))
+PHASE_SWITCH = sel.EntitySelector(sel.EntitySelectorConfig(
+    domain=["switch", "input_boolean", "select", "input_select", "number", "input_number"]))
+ENERGY = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="energy"))
 REFRESH = sel.EntitySelector(sel.EntitySelectorConfig(domain=["button", "input_button", "script"]))
 PHASES = vol.All(vol.Coerce(int), vol.In((1, 3)))
 BUTTONS = ("button", "input_button")
@@ -103,6 +106,8 @@ def car_schema(v: dict[str, Any]) -> vol.Schema:
         _opt(CONF_EV_ENABLE, v): ENABLE,
         _opt(CONF_EV_DISABLE, v): DISABLE,
         vol.Required(CONF_EV_PHASES, default=v.get(CONF_EV_PHASES, DEFAULT_EV_PHASES)): PHASES,
+        _opt(CONF_EV_PHASE_SWITCH, v): PHASE_SWITCH,
+        _opt(CONF_EV_ENERGY, v): ENERGY,
         _opt(CONF_EV_FAULT, v): FAULT,
         _opt(CONF_EV_STATUS, v): SENSOR,
         vol.Required(CONF_EV_MAX_KW, default=v.get(CONF_EV_MAX_KW, DEFAULT_EV_MAX_KW)): KW,
@@ -157,9 +162,12 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
         elif unit not in PRICE_UNITS:
             errors[key] = "invalid_price_unit"
     for key in (CONF_EV_TARGET_ENTITY, CONF_EV_CAR_LIMIT, CONF_EV_MODE_ENTITY, CONF_EV_CONNECTED, CONF_EV_CURRENT, CONF_EV_ENABLE, CONF_EV_DISABLE,
-                CONF_EV_FAULT, CONF_EV_STATUS, CONF_EV_REFRESH, CONF_EV_CONSUMPTION_ENTITY):
+                CONF_EV_FAULT, CONF_EV_STATUS, CONF_EV_REFRESH, CONF_EV_CONSUMPTION_ENTITY, CONF_EV_PHASE_SWITCH, CONF_EV_ENERGY):
         if data.get(key) and hass.states.get(data[key]) is None:
             errors[key] = "entity_not_found"
+    meter = hass.states.get(data[CONF_EV_ENERGY]) if data.get(CONF_EV_ENERGY) else None
+    if meter is not None and str(meter.attributes.get(ATTR_UNIT_OF_MEASUREMENT, "")).replace(" ", "").lower() not in ("wh", "kwh", "mwh"):
+        errors[CONF_EV_ENERGY] = "invalid_energy_unit"
     if any(hass.states.get(e) is None for e in data.get(CONF_EV_SOC_MORE) or []):
         errors[CONF_EV_SOC_MORE] = "entity_not_found"
     # Writing the car's limit needs a limit that can be set.

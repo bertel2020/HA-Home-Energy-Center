@@ -26,6 +26,7 @@ from .const import (
     CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_TARGET_ENTITY, CONF_EV_CAR_LIMIT,
     CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_FAULT, CONF_EV_PHASES, CONF_EV_STATUS, DEFAULT_EV_PHASES, OWN_MODES,
     CONF_EV_CAR_LIMIT_WRITE, CONF_EV_CONSUMPTION_ENTITY, CONF_EV_REFRESH, CONF_EV_SOC_MORE,
+    CONF_EV_PHASE_SWITCH, CONF_EV_ENERGY,
     DEFAULT_BATTERY_RESERVE, DEFAULT_EV_CONSUMPTION, DEFAULT_EV_MAX_KW, DEFAULT_EV_MIN_PV_KW,
     DEFAULT_EV_TARGET, SCHEDULE_PV_MODES, SCHEDULE_STORE_VERSION,
     CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER, CONF_ICONS, CONF_NAMES,
@@ -35,8 +36,9 @@ from .const import (
     STALE_CHECK_INTERVAL_S,
 )
 from .balance import async_get_balance
+from .calibrate import ForecastLog
 from .carstate import Energy, Reading, consumption, estimate, newest, should_refresh
-from .charger import Charger, Watch, available_w, max_amps
+from .charger import SETTLE_S, Charger, Watch, available_w, max_amps
 from .check import plausibility
 from .events import EventLog
 from .sessions import SessionTracker, months, summary
@@ -51,6 +53,16 @@ from .model import Inputs, Snapshot, compute, cost_rate, to_watts
 _LOGGER = logging.getLogger(__name__)
 # Texts of a fault sensor that mean "no fault".
 FAULT_OK = frozenset({"", "ok", "none", "no error", "no_error", "noerror", "normal", "kein fehler", "keine", "0"})
+
+
+def _phase_count(text: str) -> int | None:
+    """1 or 3 from a phase switch's state or option: "1", "3p", "1-phasig", "three"."""
+    t = text.strip().lower()
+    if t.startswith(("1", "one", "single", "ein")):
+        return 1
+    if t.startswith(("3", "three", "drei")):
+        return 3
+    return None
 
 # Words a power sensor's name ends with that say what is measured, not what the device is.
 POWER_SUFFIX = re.compile(r"[\s_-]+(?:aktuelle\s+)?(?:leistung|wirkleistung|power|active\s+power|current\s+power)$", re.IGNORECASE)
@@ -118,10 +130,14 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self.events = EventLog()
         self.sessions = SessionTracker()
         self._sessions_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.ev_sessions")
+        # Forecast and measured solar yield per hour, to tune the forecast to the own system.
+        self.forecast_log = ForecastLog()
+        self._forecast_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.forecast_log")
         self.stale_after_s = 60 * float(self.conf.get(CONF_STALE_MINUTES, DEFAULT_STALE_MINUTES))
         # Own wallbox control: the solar control's memory and what was sent last (memory only).
         self._charger = Charger()
         self._charger_on: bool | None = None  # unknown after a start: sent again once
+        self._phase_sent: tuple[int, float] | None = None  # phases asked for and when: a wallbox may show it late
         self._watch = Watch()  # what the wallbox does after a command: someone else, or a car that takes nothing
         self._stalled = False
         self._fault: str | None = None  # the fault reported last, so a new one becomes an event once
@@ -143,7 +159,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                c.get(CONF_BATTERY_SOC), c.get(CONF_EV_POWER), c.get(CONF_EV_SOC), c.get(CONF_PRICE_ENTITY),
                c.get(CONF_EV_TARGET_ENTITY), c.get(CONF_EV_CAR_LIMIT), c.get(CONF_EV_MODE_ENTITY), c.get(CONF_EV_CONNECTED),
                c.get(CONF_EV_CURRENT), c.get(CONF_EV_ENABLE), c.get(CONF_EV_FAULT), c.get(CONF_EV_STATUS),
-               c.get(CONF_EV_CONSUMPTION_ENTITY)]
+               c.get(CONF_EV_CONSUMPTION_ENTITY), c.get(CONF_EV_PHASE_SWITCH)]
         ids += c.get(CONF_EV_SOC_MORE) or []
         ids += c.get(CONF_PV_POWER, []) + c.get(CONF_CONSUMERS, [])
         return [i for i in dict.fromkeys(ids) if i]
@@ -164,6 +180,13 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         done = await self._sessions_store.async_load()
         if isinstance(done, dict):
             self.sessions = SessionTracker(done.get("sessions"), done.get("current"))
+        fc = await self._forecast_store.async_load()
+        if isinstance(fc, dict) and isinstance(fc.get("rows"), dict):
+            self.forecast_log = ForecastLog(fc["rows"])
+
+    @callback
+    def save_forecast_log(self) -> None:
+        self._forecast_store.async_delay_save(lambda: {"rows": self.forecast_log.rows}, 60)
 
     @callback
     def async_start(self) -> None:
@@ -318,7 +341,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 shares = tuple(p / total for p in parts)
         now = dt_util.utcnow()
         had = self.sessions.current is not None
-        done = self.sessions.observe(now, self.inputs.ev, shares, self.price_eur_kwh(), self.inputs.ev_soc, self.ev_connected())
+        done = self.sessions.observe(now, self.inputs.ev, shares, self.price_eur_kwh(), self.inputs.ev_soc, self.ev_connected(),
+                                     self._meter_kwh())
         if done is not None:
             s = summary(done)
             self.events.add(now, "ev_charged", name=self.name_of(self.conf[CONF_EV_POWER]), kwh=s["kwh"],
@@ -332,14 +356,24 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             self._sessions_store.async_delay_save(self.sessions.store, 1)
             self._sessions_saved = mono
 
+    def _meter_kwh(self) -> float | None:
+        """The wallbox's energy meter in kWh."""
+        eid = self.conf.get(CONF_EV_ENERGY)
+        value, st = self._number(eid), self._state(eid)
+        if value is None or st is None:
+            return None
+        unit = str(st.attributes.get(ATTR_UNIT_OF_MEASUREMENT, "kWh")).replace(" ", "").lower()
+        return {"wh": value / 1000, "kwh": value, "mwh": value * 1000}.get(unit)
+
     async def async_save_sessions(self) -> None:
-        """Write the charging sessions now; on unload, so a reload does not lose a running one."""
+        """Write the charging sessions and the forecast log now; on unload, so a reload loses nothing."""
         await self._sessions_store.async_save(self.sessions.store())
+        await self._forecast_store.async_save({"rows": self.forecast_log.rows})
 
     def _sessions_payload(self) -> dict[str, Any]:
         c = self.conf
         cons = self.ev_consumption()
-        cur = self.sessions.current
+        cur = None if self.sessions.current is None else SessionTracker.scaled(self.sessions.current)
         return {
             "recent": [summary(s) for s in reversed(self.sessions.sessions[-12:])],
             "current": None if cur is None else {k: (round(v, 2) if isinstance(v, float) else v) for k, v in cur.items()},
@@ -1059,6 +1093,58 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         return await self._async_call(domain, "press", {"entity_id": eid})
 
     @callback
+    def phases_now(self) -> int:
+        """The phases the wallbox charges on: what the phase switch says, else the setting."""
+        c = self.conf
+        fixed = int(c.get(CONF_EV_PHASES, DEFAULT_EV_PHASES))
+        st = self._state(c.get(CONF_EV_PHASE_SWITCH))
+        if st is None or st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return fixed
+        if st.domain in ("switch", "input_boolean"):
+            return 3 if st.state == "on" else 1
+        return _phase_count(st.state) or fixed
+
+    async def _async_set_phases(self, phases: int) -> bool:
+        eid = self.conf[CONF_EV_PHASE_SWITCH]
+        st = self._state(eid)
+        if st is None:
+            return False
+        if st.domain in ("switch", "input_boolean"):
+            return await self._async_call(st.domain, "turn_on" if phases == 3 else "turn_off", {"entity_id": eid})
+        if st.domain in ("select", "input_select"):
+            option = next((o for o in st.attributes.get("options", []) if _phase_count(str(o)) == phases), None)
+            if option is None:
+                return False
+            return await self._async_call(st.domain, "select_option", {"entity_id": eid, "option": option})
+        return await self._async_call(st.domain, "set_value", {"entity_id": eid, "value": phases})
+
+    async def _async_drive_phases(self, now: float, mode: str, avail: float | None, is_on: bool | None, min_a: int) -> bool:
+        """Switch between one and three phases when the sun asks for it; True: not now, wait.
+
+        A wallbox switches phases only while it does not charge: stop first, switch once the
+        car takes nothing, then the next run starts on the new phases.
+        """
+        cur = self.phases_now()
+        want = self._charger.phases(mode=mode, now=now, avail_w=avail, current=cur, min_a=min_a)
+        if want == cur:
+            self._phase_sent = None
+            return False
+        if self._phase_sent is not None and self._phase_sent[0] == want and now - self._phase_sent[1] < SETTLE_S:
+            return True  # sent: the wallbox has not shown it yet
+        if is_on is not False:
+            if await self._async_switch_charger(False):
+                self._charger_on = False
+                self._watch.sent_on(now, False)
+        if self.inputs is not None and (self.inputs.ev or 0) > 100:
+            return True  # still drawing: switch once it stopped
+        if await self._async_set_phases(want):
+            self._phase_sent = (want, now)
+            self._charger.switched(now)
+            self._log("phases", to=want, frm=cur)
+            await self._store.async_save(self.sched)
+            self.async_update_listeners()
+        return True
+
     def _clear_foreign(self) -> None:
         """The cockpit drives the wallbox again: everything is sent anew on the next run."""
         if not self.sched.get("foreign"):
@@ -1155,14 +1241,19 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             if self.sched.get("foreign"):
                 self._set_stalled(False)
                 return  # someone else drives the wallbox: the cockpit does not fight over it
-            phases = int(c.get(CONF_EV_PHASES, DEFAULT_EV_PHASES))
             min_a = math.ceil(float(st.attributes.get("min", 6)))
-            max_a = max(min_a, max_amps(float(st.attributes.get("max", 16)), phases,
-                                        float(c.get(CONF_EV_MAX_KW, DEFAULT_EV_MAX_KW))))
+            mode = self.mode_now() or "off"
+            avail = available_w(inp.ev, inp.grid, inp.battery)
             limit = self._charge_limit()
             full = inp.ev_soc is not None and limit is not None and inp.ev_soc >= limit
+            # A full car needs no other phases: it stops anyway.
+            if c.get(CONF_EV_PHASE_SWITCH) and not full and await self._async_drive_phases(now, mode, avail, is_on, min_a):
+                return
+            phases = self.phases_now()
+            max_a = max(min_a, max_amps(float(st.attributes.get("max", 16)), phases,
+                                        float(c.get(CONF_EV_MAX_KW, DEFAULT_EV_MAX_KW))))
             d = self._charger.decide(
-                mode=self.mode_now() or "off", now=now, avail_w=available_w(inp.ev, inp.grid, inp.battery),
+                mode=mode, now=now, avail_w=avail,
                 phases=phases, min_a=min_a, max_a=max_a, is_on=bool(is_on), full=full,
             )
             if d.on:
@@ -1218,6 +1309,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "mode": self.mode_now() if self.own_control or c.get(CONF_EV_MODE_ENTITY) else None,
             "mode_options": self._mode_options(), "own_control": self.own_control,
             "charger": {"on": self._charger_on, "amps": self._number(c.get(CONF_EV_CURRENT)),
+                        "phases": self.phases_now(), "phase_switch": bool(c.get(CONF_EV_PHASE_SWITCH)),
                         "foreign": self.sched.get("foreign"), "stalled": self._stalled,
                         "fault": self.wallbox_fault(), "status": self.wallbox_status()} if self.own_control else None,
             "connected": connected, "max_kw": max_kw, "min_pv_kw": min_pv, "plan": plan,

@@ -10,6 +10,10 @@ feeds it every 30 seconds and carries out what it decides.
   so a passing cloud neither starts nor stops the car.
 - "minpv": always at least the smallest current, more while the sun gives more.
 
+With a phase switch, the solar modes charge on one phase while the sun does not carry the
+smallest current on three (1.4 instead of 4.1 kW at 6 A), and on three once it does for a
+while. "now" always charges on three. Between two switches there is a pause.
+
 Watch looks at what the wallbox does after a command: someone else changed it (an app, an
 automation, another charge controller), or it is allowed to charge and the car takes nothing.
 """
@@ -22,6 +26,9 @@ import math
 VOLTS = 230.0
 START_DELAY_S = 60.0
 STOP_DELAY_S = 180.0
+PHASE_UP_S = 300.0  # enough sun for three phases this long: up to three
+PHASE_DOWN_S = 120.0  # too little for three phases this long: down to one, before the solar stop
+PHASE_PAUSE_S = 600.0  # at least this long between two switches
 
 
 def available_w(ev_w: float | None, grid_w: float | None, battery_w: float | None) -> float | None:
@@ -56,9 +63,42 @@ class Charger:
 
     enough_since: float | None = None
     short_since: float | None = None
+    up_since: float | None = None
+    down_since: float | None = None
+    switched_at: float | None = None
 
     def reset(self) -> None:
-        self.enough_since = self.short_since = None
+        self.enough_since = self.short_since = None  # the phase timers run on: minpv decides afresh every time
+
+    def phases(self, *, mode: str, now: float, avail_w: float | None, current: int, min_a: int) -> int:
+        """How many phases to charge on: 1 or 3. current: the phases the wallbox uses now."""
+        if mode == "now":
+            return 3
+        if mode not in ("pv", "minpv"):
+            return current
+        if self.switched_at is not None and now - self.switched_at < PHASE_PAUSE_S:
+            return current
+        three = avail_w is not None and avail_w >= min_a * VOLTS * 3
+        if current >= 3:
+            self.up_since = None
+            if three:
+                self.down_since = None
+                return 3
+            if self.down_since is None:
+                self.down_since = now
+            return 1 if now - self.down_since >= PHASE_DOWN_S else 3
+        self.down_since = None
+        if not three:
+            self.up_since = None
+            return 1
+        if self.up_since is None:
+            self.up_since = now
+        return 3 if now - self.up_since >= PHASE_UP_S else 1
+
+    def switched(self, now: float) -> None:
+        """The phases were switched: wait before the next switch, and start afresh."""
+        self.switched_at = now
+        self.up_since = self.down_since = self.enough_since = self.short_since = None
 
     def decide(
         self, *, mode: str, now: float, avail_w: float | None, phases: int, min_a: int, max_a: int,

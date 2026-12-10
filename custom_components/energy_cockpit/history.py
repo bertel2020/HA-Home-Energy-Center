@@ -24,6 +24,7 @@ from .const import (
     CONF_EV_SOC, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE_ENTITY,
     CONF_PV_POWER, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT, PRICE_UNITS,
 )
+from .calibrate import tuned
 from .model import Inputs, Snapshot, compute
 from .planner import simulate_battery
 from .prices import cheapest_window, hourly_prices
@@ -480,6 +481,9 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     other = {conf.get(CONF_BATTERY_SOC), conf.get(CONF_EV_SOC), conf.get(CONF_PRICE_ENTITY), conf.get(CONF_DYN_PRICE_ENTITY)} - {None}
     means = await async_statistics(hass, conf, start, now, other=other)
     forecast = await _async_solar_forecast(hass)
+    cal = calibrate_forecast(coordinator, conf, means, forecast, now, tz)
+    if cal is not None:
+        forecast = tuned(forecast, cal, tz)
 
     # A tariff sensor that lists the coming hours (Tibber, aWATTar, Nord Pool ...) prices the forecast too.
     price_id = conf.get(CONF_PRICE_ENTITY)
@@ -489,6 +493,26 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     soc_now = coordinator.inputs.battery_soc if coordinator.inputs else None
     result = build_timeline(conf, means, forecast, now, tz, price_at, coordinator.feed_in_eur_kwh(), soc_now)
     add_price_curve(result, sum(1 for t in listed if t > current) >= 3, spot_function(hass, conf, means, now), coordinator.price_eur_kwh())
+    result["forecast"]["calibration"] = None if cal is None else {"factor": cal["overall"], "days": cal["days"], "n": cal["n"]}
     result["available"] = True
     result["generated"] = now.isoformat()
     return result
+
+
+def calibrate_forecast(coordinator: Any, conf: dict[str, Any], means: dict[str, Series], forecast: Series,
+                       now: datetime, tz: tzinfo) -> dict[str, Any] | None:
+    """Log the raw forecast, put the measured yield next to past hours, and return the learnt factors."""
+    log = getattr(coordinator, "forecast_log", None)
+    pv_ids = conf.get(CONF_PV_POWER, [])
+    if log is None or not forecast or not pv_ids:
+        return None
+
+    def measured(t: datetime) -> float | None:
+        vals = [means.get(e, {}).get(t) for e in pv_ids]
+        return None if any(v is None for v in vals) else sum(max(0.0, v) for v in vals)
+
+    changed = log.record(now.astimezone(dt_util.UTC), forecast)
+    changed = log.settle(now.astimezone(dt_util.UTC), measured) or changed
+    if changed:
+        coordinator.save_forecast_log()
+    return log.factors(now.astimezone(dt_util.UTC), tz)
