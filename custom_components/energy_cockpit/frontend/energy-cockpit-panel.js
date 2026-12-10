@@ -2110,7 +2110,8 @@ class EnergyCockpitPanel extends HTMLElement {
       html += `<section class="cs"><h4>${esc(t("sched.cap"))}</h4><span class="unitin"><input id="pcap" type="number" inputmode="decimal" step="0.5" min="-50" max="100" value="${set.price_cap == null ? "" : +(set.price_cap * 100).toFixed(1)}" placeholder="${esc(t("sched.none"))}" aria-label="${esc(t("sched.cap"))}"${dis}><span>ct/kWh</span></span>`
         + `<p class="rest">${esc(t("x.set.capHint"))}</p>`
         + `<label class="tgl"><span><b>${esc(t("sched.gentle"))}</b><small>${esc(t("sched.gentleHint"))}</small></span><input type="checkbox" role="switch" id="gentle"${set.gentle ? " checked" : ""}${dis}></label></section>`;
-      if (modes.length) html += `<section class="cs"><h4 id="modelbl">${esc(t("x.set.wb"))}</h4><div class="seg full" role="group" aria-labelledby="modelbl">`
+      // Switching the wallbox by hand is only offered here when the tiles cannot drive it.
+      if (modes.length && !sc?.can_auto && !sc?.auto) html += `<section class="cs"><h4 id="modelbl">${esc(t("x.set.wb"))}</h4><div class="seg full" role="group" aria-labelledby="modelbl">`
         + modes.map((x) => `<button type="button" data-mode="${esc(x)}" aria-pressed="${x === ev.mode}"${dis}>${esc(modeName(x))}</button>`).join("") + `</div><p class="rest">${esc(t("x.set.wbHint"))}</p></section>`;
       html += `<p class="sub prio">${uiIcon("info", 16)}<span>${esc(t("sched.prio"))}</span></p>`;
     }
@@ -2368,8 +2369,9 @@ class EnergyCockpitPanel extends HTMLElement {
         // A tile is the automation: taking over the wallbox the first time asks once.
         const k = a.slice(3), set = sc?.settings || {};
         if (!sc?.auto && !(await this._ask(t("sched.autoQ"), t("x.autoText")))) return;
-        if (k === "off") { if (!sc?.auto || !set.hold) send({ auto: true, hold: true }); }
-        else if (!sc?.auto || set.hold || set.strategy !== k) send({ auto: true, strategy: k });
+        // Paused after a change by hand, the same tile takes over again.
+        if (k === "off") { if (!sc?.auto || sc.paused || !set.hold) send({ auto: true, hold: true }); }
+        else if (!sc?.auto || sc.paused || set.hold || set.strategy !== k) send({ auto: true, strategy: k });
       }
     });
   }

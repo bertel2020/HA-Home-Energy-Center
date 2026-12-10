@@ -437,7 +437,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         settings = {k: sc.get(k) for k in ("week", "once", "free", "min_soc", "strategy", "hold", "full", "price_cap", "gentle")}
         out: dict[str, Any] = {
             "auto": bool(sc.get("auto")), "can_auto": self.can_automate(),
-            "paused": bool(sc.get("paused_until")), "held": sc.get("restore") is not None,
+            "paused": bool(sc.get("paused_until")), "paused_until": sc.get("paused_until"), "held": sc.get("restore") is not None,
             "settings": settings, "next": None, "state": "none", "plan": None, "alts": None, "deadline": None, "now": None,
             "log": list(reversed(sc.get("log") or [])),
         }

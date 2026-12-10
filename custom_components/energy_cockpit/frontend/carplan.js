@@ -47,7 +47,8 @@ function model(P, ev, sc) {
   // The tiles are the automation: a strategy, or "off" held until another is chosen. With the
   // automation off (the wallbox by hand) no tile is chosen.
   const canOff = !!sc.can_auto || !!sc.auto;
-  const chosen = !sc.auto ? null : sc.settings?.hold ? "off" : (fixed || !nx) && strat === "cheap" ? "sun" : strat;
+  // Paused, because the wallbox was switched elsewhere, no tile is chosen either.
+  const chosen = !sc.auto || sc.paused ? null : sc.settings?.hold ? "off" : (fixed || !nx) && strat === "cheap" ? "sun" : strat;
   const cap = ev.capacity_kwh, soc = p.soc;
   const goal = nx?.soc ?? p.target;
   const reach = (a) => (soc == null || !cap || !plan ? null : Math.min(100, Math.round(soc + (plan.need_kwh - a.short_kwh) / cap * 100)));
@@ -163,7 +164,7 @@ function options(P, m) {
     } else sub = t(!m.nx ? `x.free.${k}` : `sched.stHint.${k}`);
     return `<button type="button" class="xmode ${k}${on ? " on" : ""}" data-sched="st-${k}" role="radio" aria-checked="${on}"${m.admin && m.canOff ? "" : " disabled"}>`
       + `${uiIcon(MODE_ICON[k], 26)}<b>${esc(name)}</b>${v ? `<span class="v">${esc(v)}</span>` : ""}${sub ? `<small class="${warn ? "warn" : good ? "good" : ""}">${esc(sub)}</small>` : ""}</button>`;
-  }).join("") + "</div>" + fullRow(P, m) + autoNote(P, m);
+  }).join("") + "</div>" + autoNote(P, m) + fullRow(P, m);
 }
 
 // "Charge to full", as on the evcc card: off, on, or once until the car is unplugged.
@@ -186,11 +187,18 @@ function autoNote(P, m) {
   const sc = P._data?.ev?.schedule, ev = P._data?.ev;
   if (!sc) return "";
   let txt = "", link = "";
+  const mode = ev?.mode ? P._modeName(ev.mode) : null;
   if (!sc.auto && !sc.can_auto) {
     txt = t("auto.need");
     if (m.admin) link = `<button type="button" class="lnk" data-act="goto" data-tab="einstellungen">${esc(t("auto.setup"))}</button>`;
-  } else if (!sc.auto) txt = t("x.hand", { m: ev?.mode ? P._modeName(ev.mode) : "–" });
-  else if (sc.paused) txt = t("auto.paused");
+  } else if (!sc.auto || sc.paused) {
+    // Switched by hand, here before or in the wallbox's own app: what it does now and how to hand back.
+    const until = sc.paused && sc.paused_until ? t("x.handUntil", { at: m.tm(sc.paused_until) }) : "";
+    return `<p class="xauto hand">${uiIcon("info", 16)}<span><b>${esc(t("x.handNow", { m: mode || "–" }))}</b> ${esc(t("x.handKeep", { until }))}</span></p>`;
+  } else if (mode) {
+    // In charge: the wallbox's own mode, so the tiles and the wallbox are seen together.
+    return `<p class="xwb">${esc(t("x.wbNow", { m: mode }))}</p>`;
+  }
   return txt ? `<p class="xauto">${uiIcon("info", 16)}<span>${esc(txt)} ${link}</span></p>` : "";
 }
 
@@ -524,6 +532,8 @@ export const CARX_STYLE = `
 .xfh{flex-basis:100%;margin:0;font-size:13px;color:var(--mute);text-align:right}
 @media (max-width:600px){.xfh{text-align:left}}
 .xauto{display:flex;align-items:flex-start;gap:6px;margin:10px 0 0;font-size:13px;color:var(--mute)}.xauto svg{flex:none;margin-top:1px}
+.xauto.hand{align-items:flex-start;margin:12px 0 0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--warnc) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--warnc) 35%,var(--rule));color:var(--ink);line-height:1.4}.xauto.hand svg{color:var(--warnc)}.xauto.hand b{font-weight:650}
+.xwb{margin:10px 0 0;font-size:13px;color:var(--mute)}
 .xauto .lnk{background:none;border:0;padding:0;font:inherit;color:var(--accent);font-weight:600;cursor:pointer;text-decoration:underline}
 /* Tabs: Control, Settings, Plan, History */
 .xtabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:18px 0 0;border-bottom:1px solid var(--rule)}
