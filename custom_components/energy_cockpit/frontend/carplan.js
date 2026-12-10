@@ -312,17 +312,23 @@ function departures(P, ev, sc, m) {
   const dayGoal = (e, date) => {
     if (fullOn(date)) return { txt: pct(lim), full: true };
     if (e?.goal != null && e.unit === "km") return { txt: goalTxt(e), full: false };
-    const g = goalPct(e, m, ev);
-    return g > lim ? { txt: pct(lim), full: true } : { txt: pct(g), full: false };
+    // A goal above the car's limit stays, when the cockpit may raise the limit for it.
+    const g = goalPct(e, m, ev), cap = ev?.car_limit_writable ? 100 : lim;
+    return g > cap ? { txt: pct(cap), full: true } : { txt: pct(g), full: false };
   };
+  // A departure from the calendar on that day, when it comes before the one of the week.
+  const calOn = (date) => (sc?.calendar || []).find((d) => wall(P, d.at).slice(0, 10) === date);
   const strip = days.map((n, i) => {
-    const { e, own } = dayEntry(sc, n.date, n.wd), dg = e ? dayGoal(e, n.date) : null;
+    let { e, own } = dayEntry(sc, n.date, n.wd), fromCal = false;
+    const c = calOn(n.date), ct_ = c ? wall(P, c.at).slice(11, 16) : null;
+    if (c && (!e || ct_ < e.t)) { e = { t: ct_, goal: c.goal, unit: c.unit }; fromCal = true; }
+    const dg = e ? dayGoal(e, n.date) : null;
     const past = i === 0 && e && `${n.date}T${e.t}` <= P._haNow().wall;
     const cls = ["xday", i === 0 ? "today" : "", e ? "set" : "none", !m.free && n.date === nxDate ? "next" : "", past ? "past" : ""].filter(Boolean).join(" ");
     const name = `${label(n, i)}${i > 1 ? "" : ` ${wdShort(n.wd)}`}`;
-    const aria = `${name}: ${e ? `${e.t}, ${dg.txt}${dg.full ? ` (${t("x.dep.full")})` : ""}` : t("sched.freeShort")}${own ? `, ${t("x.dep.own")}` : ""}`;
+    const aria = `${name}: ${e ? `${e.t}, ${dg.txt}${dg.full ? ` (${t("x.dep.full")})` : ""}` : t("sched.freeShort")}${own ? `, ${t("x.dep.own")}` : ""}${fromCal ? `, ${t("x.cal.title")}` : ""}`;
     return `<button type="button" class="${cls}" data-x="day-${n.date}" aria-pressed="${sel?.date === n.date}" aria-label="${esc(aria)}"${dis}>`
-      + `<small>${esc(wdShort(n.wd))}${own ? '<i class="own" aria-hidden="true"></i>' : ""}</small>`
+      + `<small>${esc(wdShort(n.wd))}${own ? '<i class="own" aria-hidden="true"></i>' : ""}${fromCal ? '<i class="calm" aria-hidden="true"></i>' : ""}</small>`
       + `<b>${esc(e ? e.t : "–")}</b><em${dg?.full ? ' class="full"' : ""}>${esc(e ? dg.txt : i ? dm(n) : t("sched.freeShort"))}</em></button>`;
   }).join("");
   const head = `<div class="qh"><h4 id="xdeph">${esc(t("x.dep.title"))}</h4>`
@@ -355,7 +361,8 @@ function departures(P, ev, sc, m) {
   }
   const cal = sc?.calendar || [];
   if (cal.length) {
-    const goal = (d) => (d.goal == null ? "" : d.unit === "km" ? ` · ${Math.round(d.goal).toLocaleString(lc)} km` : ` · ${pct(d.goal)}`);
+    // The goal, unless the title says it already ("Dienstreise 90 %").
+    const goal = (d) => (d.goal == null || new RegExp(`\\b${d.goal}\\s*(%|km)`, "i").test(d.title || "") ? "" : d.unit === "km" ? ` · ${Math.round(d.goal).toLocaleString(lc)} km` : ` · ${pct(d.goal)}`);
     html += `<div class="xcal"><h4>${esc(t("x.cal.title"))}</h4><ul>${cal.map((d) => `<li><b>${esc(m.tm(d.at))}</b> ${esc(d.title || "")}${esc(goal(d))}${nx?.source === "calendar" && nx.at === d.at ? ` <span class="xlive">${esc(t("x.cal.next"))}</span>` : ""}</li>`).join("")}</ul></div>`;
   }
   return html + "</div>";
