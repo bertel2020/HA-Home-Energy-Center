@@ -173,6 +173,7 @@ button.kpi:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .per{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 16px}
 .per .step{display:flex;align-items:center;gap:4px}
 .per .step b{min-width:9ch;text-align:center;font-weight:600}
+.evlog .evstep{display:flex;align-items:center;gap:4px}.evlog .evstep b{min-width:13ch;text-align:center}
 .per .sp{flex:1}
 .ahead .stats{margin-top:12px}
 /* Day and period switches drop below a long heading instead of squeezing it. */
@@ -788,9 +789,9 @@ class EnergyCockpitPanel extends HTMLElement {
           <div class="grid2 nowx"><section class="card today" id="today" hidden></section><section class="card next" id="next" hidden></section></div>
         </section>
         <section id="pl" hidden><h2 class="sr">${t("tab.plan")}</h2><div class="stack"><div class="pgrid"><section class="card ahead" id="ahead" hidden></section><section class="card" id="bat" hidden></section></div><section class="card" id="tips" hidden></section></div></section>
-        <section id="au" hidden><h2 class="sr">${t("tab.car")}</h2><div class="stack"><section class="card car x vb" id="car" hidden><div id="carx"></div><div class="carcols" id="carcols"><div class="sched" id="sched" hidden></div><div class="sched carset" id="carset" hidden></div></div></section>`
+        <section id="au" hidden><h2 class="sr">${t("tab.car")}</h2><div class="stack"><section class="card car x vb" id="car" hidden><div id="carx"></div><div class="carcols" id="carcols"><div class="sched" id="sched" hidden></div><div class="sched carset" id="carset" hidden></div></div></section><section class="card evlog" id="evlog" hidden></section>`
           + `<section class="card empty" id="noev" hidden><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><h2>${esc(t("car.none.title"))}</h2><p>${esc(t("car.none.text"))}</p>${admin ? `<button type="button" class="btn primary" data-act="goto" data-tab="einstellungen">${uiIcon("gear", 18)}${esc(t("settings"))}</button>` : ""}</section></div></section>
-        <section id="bi" hidden><h2 class="sr">${t("tab.balance")}</h2><div class="per" id="per"></div><div class="stack"><section class="card" id="day" hidden></section><section class="card" id="balance" hidden></section><section class="card evlog" id="evlog" hidden></section></div></section>
+        <section id="bi" hidden><h2 class="sr">${t("tab.balance")}</h2><div class="per" id="per"></div><div class="stack"><section class="card" id="day" hidden></section><section class="card" id="balance" hidden></section></div></section>
         <section id="se" hidden></section>
       </main>
       <div id="sheetwrap"></div>
@@ -1221,7 +1222,7 @@ class EnergyCockpitPanel extends HTMLElement {
 
     if (tab === "") this._renderOverview(v, e, kind, stale, gridNa);
     else if (tab === "planen") { this._renderAhead(); this._renderBattery(); this._renderTips(); }
-    else if (tab === "auto") { this._renderCar(); this._renderSched(); }
+    else if (tab === "auto") { this._renderCar(); this._renderSched(); this._renderEvLog(); }
     else if (tab === "bilanz") this._renderPeriod();
     if (this._sheetK) this._renderSheet();
     if (this._hvPt) this._hover();
@@ -2533,7 +2534,6 @@ class EnergyCockpitPanel extends HTMLElement {
     this.shadowRoot.getElementById("day").hidden = per !== "day" || !this._hist;
     if (per === "day") { this._renderDay(); this.shadowRoot.getElementById("balance").hidden = true; }
     else { this.shadowRoot.getElementById("day").hidden = true; this._renderBalance(); }
-    this._renderEvLog();
   }
 
   // Charging sessions: this month in numbers, the last months as bars, the last sessions as a list.
@@ -2545,7 +2545,8 @@ class EnergyCockpitPanel extends HTMLElement {
     const pct = (v) => (v == null ? "–" : `${Math.round(v * 100)} %`);
     const ct = (v) => (v == null ? "–" : `${(Math.round(v * 10) / 10 || 0).toLocaleString(lc, { maximumFractionDigits: 1 })} ct/kWh`);
     const mName = (k, long) => new Date(`${k}-01T12:00:00`).toLocaleDateString(lc, long ? { month: "long", year: "numeric" } : { month: "short" });
-    const mi = this._per === "month" && this._back ? 1 : 0, m = ss.months[mi];
+    // The month of the numbers, stepped in the card itself: 0 is this month.
+    const mi = Math.min(this._evlMi || 0, ss.months.length - 1), m = ss.months[mi];
     let html = `<div class="chead"><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><h3>${esc(t("evl.title"))}</h3>${info(esc(t("evl.about")), t("evl.title"))}</div>`;
     if (ss.current) html += `<p class="sub evcur">${esc(t("evl.now", { kwh: this._kwh(ss.current.kwh), pv: pct(ss.current.kwh ? (ss.current.pv_kwh + ss.current.bat_kwh) / ss.current.kwh : null) }))}</p>`;
     if (!ss.recent.length && !ss.current) {
@@ -2553,7 +2554,8 @@ class EnergyCockpitPanel extends HTMLElement {
       this._put(box, html);
       return;
     }
-    html += `<p class="evm">${esc(mName(m.month, true))}</p>`;
+    const stepBtn = (d, dis, rot, label) => `<button type="button" class="ib" data-evl="m${d}" aria-label="${esc(label)}"${dis ? " disabled" : ""}>${uiIcon("chev", 18).replace("<svg", `<svg style="transform:rotate(${rot}deg)"`)}</button>`;
+    html += `<p class="evm evstep">${stepBtn(1, mi >= ss.months.length - 1, 90, t("per.prev"))}<b aria-live="polite">${esc(mName(m.month, true))}</b>${stepBtn(-1, mi === 0, -90, t("per.next"))}</p>`;
     if (m.n) {
       const fuel = m.fuel_eur != null ? t("evl.fuel", { x: this._money(m.fuel_eur) }) : "";
       html += `<div class="stats">${this._stat(t("evl.charged"), this._kwh(m.kwh, 0), t("evl.count", { n: m.n }))}`
@@ -2596,6 +2598,11 @@ class EnergyCockpitPanel extends HTMLElement {
     box.addEventListener("click", async (e) => {
       const b = e.target.closest("[data-evl]");
       if (!b) return;
+      if (b.dataset.evl.startsWith("m")) {
+        this._evlMi = Math.max(0, (this._evlMi || 0) + Number(b.dataset.evl.slice(1)));
+        this._renderEvLog();
+        return;
+      }
       const err = box.querySelector("#evlerr");
       if (err) err.textContent = "";
       let compare = null;
