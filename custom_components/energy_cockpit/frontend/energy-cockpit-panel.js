@@ -444,7 +444,7 @@ class EnergyCockpitPanel extends HTMLElement {
     this._hist = null; // timeline from energy_cockpit/history
     this._xEd = null; // open departure editor of the trial views
     this._xGoal = null; // goal dragged in view B, not applied yet
-    this._xRules = false; // dates and limits unfolded in the trial views
+    this._xTab = "ctl"; // the car card's tab: ctl, set, plan or log
     this._hv = {}; // hover read-outs of the charts, by the key in their data-hv attribute
     this._idx = null; // selected hour index, null = live
     this._histAt = 0;
@@ -1960,7 +1960,6 @@ class EnergyCockpitPanel extends HTMLElement {
     const ev = this._data.ev, car = this.shadowRoot.getElementById("car");
     car.hidden = !ev?.schedule;
     if (!ev?.schedule) return;
-    car.classList.toggle("rules", this._xRules);
     const carx = this.shadowRoot.getElementById("carx");
     this._put(carx, renderCarX(this, ev, ev.schedule));
     const sw = carx.querySelector("#autosw");
@@ -1970,10 +1969,15 @@ class EnergyCockpitPanel extends HTMLElement {
   // Listeners of the car card, attached once; they read the current payload when used.
   _wireCar(box) {
     box.addEventListener("toggle", (e) => {
-      if (e.target.id === "handbox") this._handOpen = e.target.open;
       if (e.target.id === "logbox") this._logOpen = e.target.open;
     }, true);
     box.addEventListener("input", (e) => {
+      if (e.target.id === "minsoc") {
+        const v = Number(e.target.value);
+        box.querySelector("#minsoco").textContent = v ? `${v} %` : t("sched.none");
+        this.shadowRoot.getElementById("carset")._html = "";
+        return;
+      }
       if (e.target.id !== "tgt") return;
       const v = Number(e.target.value), ev = this._data.ev;
       this._tgtDraft = v === ev?.target ? null : v;
@@ -2054,52 +2058,61 @@ class EnergyCockpitPanel extends HTMLElement {
     const when = (iso) => new Date(iso).toLocaleString(lc, { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", timeZone: this._haTz() });
     const unitSel = (id, u, lbl) => `<select id="${id}" aria-label="${esc(lbl)}"${dis}>${["%", "km"].map((x) => `<option${x === u ? " selected" : ""}>${x}</option>`).join("")}</select>`;
     const goalIn = (id, g, u, lbl) => `<input id="${id}" type="number" inputmode="numeric" min="1" max="${u === "km" ? 2000 : 100}" step="${u === "km" ? 10 : 5}" value="${g ?? ""}" placeholder="${Math.round(ev.target ?? 80)}" aria-label="${esc(lbl)}"${dis}>`;
-    let html = `<section class="cs"><h4>${esc(t("sched.dates"))}</h4>`;
-    // One-off date.
-    const once = set.once;
-    html += `<span class="cl">${esc(t("sched.once"))}</span>`;
-    if (once) {
-      html += `<div class="oncev"><span class="oncei">${uiIcon("plan", 18)}</span><b>${esc(when(once.at))}</b><span>${esc(once.goal != null ? goalTxt(once.goal, once.unit) : t("sched.goalDefault"))}</span>`
-        + (admin ? `<button type="button" class="btn" data-sched="once-del">${esc(t("sched.delete"))}</button>` : "") + "</div>";
+    const tab = this._xTab || "ctl";
+    let html = "";
+    box.hidden = tab !== "set" && tab !== "plan";
+    if (box.hidden) { this._put(box, ""); return; }
+    if (tab === "plan") {
+      html = `<section class="cs">`;
+      // One-off date.
+      const once = set.once;
+      html += `<span class="cl">${esc(t("sched.once"))}</span>`;
+      if (once) {
+        html += `<div class="oncev"><span class="oncei">${uiIcon("plan", 18)}</span><b>${esc(when(once.at))}</b><span>${esc(once.goal != null ? goalTxt(once.goal, once.unit) : t("sched.goalDefault"))}</span>`
+          + (admin ? `<button type="button" class="btn" data-sched="once-del">${esc(t("sched.delete"))}</button>` : "") + "</div>";
+      } else {
+        const local = `${this._haNow(1).date}T07:00`;
+        html += `<div class="oncef"><input id="onceat" type="datetime-local" value="${local}" aria-label="${esc(t("sched.onceAt"))}"${dis}>${goalIn("oncegoal", null, "%", t("sched.goal"))}${unitSel("onceunit", "%", t("sched.unit"))}`
+          + (admin ? `<button type="button" class="btn" data-sched="once-set">${esc(t("sched.onceSet"))}</button>` : "") + "</div>";
+      }
+      html += `<p class="rest">${esc(t("sched.onceHint"))}</p>`;
+      // Weekly plan as a strip of seven days; the chosen day opens its editor below.
+      const week = set.week || Array(7).fill(null), sel = this._wkSel ?? null, today = this._haNow().wd;
+      const dayName = (i) => new Date(2024, 0, 1 + i).toLocaleDateString(lc, { weekday: "short" });
+      html += `<span class="cl" id="wklbl">${esc(t("sched.week"))}</span><div class="wks" role="group" aria-labelledby="wklbl">`
+        + week.map((w, i) => `<button type="button" class="wkd${w ? " set" : ""}${i === today ? " today" : ""}" data-sched="wk-${i}" aria-pressed="${sel === i}" aria-label="${esc(`${dayName(i)}: ${w ? `${w.t}, ${goalTxt(w.goal, w.unit) || t("sched.goalDefault")}` : t("sched.free")}`)}">`
+          + `<small>${esc(dayName(i))}</small><b>${esc(w ? w.t : "–")}</b><em>${esc(w ? goalTxt(w.goal, w.unit) || (ev.target != null ? `${Math.round(ev.target)} %` : "·") : t("sched.freeShort"))}</em></button>`).join("") + "</div>";
+      if (sel != null) {
+        const w = week[sel];
+        html += `<div class="wke"><b>${esc(new Date(2024, 0, 1 + sel).toLocaleDateString(lc, { weekday: "long" }))}</b><div class="wkf">`
+          + `<input type="time" id="wkt" value="${esc(w?.t || "")}" aria-label="${esc(t("sched.weekAt", { d: dayName(sel) }))}"${dis}>`
+          + goalIn("wkg", w?.goal, w?.unit || "%", t("sched.weekGoal", { d: dayName(sel) })) + unitSel("wku", w?.unit || "%", t("sched.unit")) + "</div>"
+          + (admin ? `<div class="acts">${w ? `<button type="button" class="btn" data-sched="wk-clear">${esc(t("sched.free"))}</button>` : ""}${w ? `<button type="button" class="btn" data-sched="wk-copy">${esc(t("sched.copyWork"))}</button>` : ""}</div>` : "") + "</div>";
+      } else html += `<p class="rest">${esc(t("sched.weekPick"))}</p>`;
+      html += "</section>";
     } else {
-      const local = `${this._haNow(1).date}T07:00`;
-      html += `<div class="oncef"><input id="onceat" type="datetime-local" value="${local}" aria-label="${esc(t("sched.onceAt"))}"${dis}>${goalIn("oncegoal", null, "%", t("sched.goal"))}${unitSel("onceunit", "%", t("sched.unit"))}`
-        + (admin ? `<button type="button" class="btn" data-sched="once-set">${esc(t("sched.onceSet"))}</button>` : "") + "</div>";
+      // As on the evcc card: target and minimum level as sliders, then price limit and the battery.
+      const tc = ev.target_control, modes = ev.mode_options || [];
+      const tv = this._tgtDraft ?? ev.target ?? tc?.min, ms = set.min_soc ?? 0;
+      html = `<section class="cs"><h4>${esc(t("x.set.levels"))}</h4>`;
+      if (tc) html += `<div class="xsr"><label for="tgt">${esc(t("sh.target"))}</label><input id="tgt" type="range" min="${tc.min}" max="${tc.max}" step="${tc.step}" value="${tv ?? tc.min}"${dis}><output id="tgto" for="tgt">${tv != null ? `${Math.round(tv)} %` : "–"}</output>`
+        + (admin ? `<button type="button" class="btn primary sm" id="tgtset"${this._tgtDraft == null ? " hidden" : ""}>${esc(t("apply"))}</button>` : "") + "</div>";
+      html += `<div class="xsr"><label for="minsoc">${esc(t("sched.min"))}</label><input id="minsoc" type="range" min="0" max="80" step="5" value="${ms}"${dis}><output id="minsoco" for="minsoc">${ms ? `${ms} %` : esc(t("sched.none"))}</output></div>`
+        + `<p class="rest">${esc(t("x.set.minHint"))}</p></section>`;
+      html += `<section class="cs"><h4>${esc(t("sched.cap"))}</h4><span class="unitin"><input id="pcap" type="number" inputmode="decimal" step="0.5" min="-50" max="100" value="${set.price_cap == null ? "" : +(set.price_cap * 100).toFixed(1)}" placeholder="${esc(t("sched.none"))}" aria-label="${esc(t("sched.cap"))}"${dis}><span>ct/kWh</span></span>`
+        + `<p class="rest">${esc(t("x.set.capHint"))}</p>`
+        + `<label class="tgl"><span><b>${esc(t("sched.gentle"))}</b><small>${esc(t("sched.gentleHint"))}</small></span><input type="checkbox" role="switch" id="gentle"${set.gentle ? " checked" : ""}${dis}></label></section>`;
+      if (modes.length) html += `<section class="cs"><h4 id="modelbl">${esc(t("x.set.wb"))}</h4><div class="seg full" role="group" aria-labelledby="modelbl">`
+        + modes.map((x) => `<button type="button" data-mode="${esc(x)}" aria-pressed="${x === ev.mode}"${dis}>${esc(modeName(x))}</button>`).join("") + `</div><p class="rest">${esc(t("x.set.wbHint"))}</p></section>`;
+      html += `<p class="sub prio">${uiIcon("info", 16)}<span>${esc(t("sched.prio"))}</span></p>`;
     }
-    html += `<p class="rest">${esc(t("sched.onceHint"))}</p>`;
-    // Weekly plan as a strip of seven days; the chosen day opens its editor below.
-    const week = set.week || Array(7).fill(null), sel = this._wkSel ?? null, today = this._haNow().wd;
-    const dayName = (i) => new Date(2024, 0, 1 + i).toLocaleDateString(lc, { weekday: "short" });
-    html += `<span class="cl" id="wklbl">${esc(t("sched.week"))}</span><div class="wks" role="group" aria-labelledby="wklbl">`
-      + week.map((w, i) => `<button type="button" class="wkd${w ? " set" : ""}${i === today ? " today" : ""}" data-sched="wk-${i}" aria-pressed="${sel === i}" aria-label="${esc(`${dayName(i)}: ${w ? `${w.t}, ${goalTxt(w.goal, w.unit) || t("sched.goalDefault")}` : t("sched.free")}`)}">`
-        + `<small>${esc(dayName(i))}</small><b>${esc(w ? w.t : "–")}</b><em>${esc(w ? goalTxt(w.goal, w.unit) || "·" : t("sched.freeShort"))}</em></button>`).join("") + "</div>";
-    if (sel != null) {
-      const w = week[sel];
-      html += `<div class="wke"><b>${esc(new Date(2024, 0, 1 + sel).toLocaleDateString(lc, { weekday: "long" }))}</b><div class="wkf">`
-        + `<input type="time" id="wkt" value="${esc(w?.t || "")}" aria-label="${esc(t("sched.weekAt", { d: dayName(sel) }))}"${dis}>`
-        + goalIn("wkg", w?.goal, w?.unit || "%", t("sched.weekGoal", { d: dayName(sel) })) + unitSel("wku", w?.unit || "%", t("sched.unit")) + "</div>"
-        + (admin ? `<div class="acts">${w ? `<button type="button" class="btn" data-sched="wk-clear">${esc(t("sched.free"))}</button>` : ""}${w ? `<button type="button" class="btn" data-sched="wk-copy">${esc(t("sched.copyWork"))}</button>` : ""}</div>` : "") + "</div>";
-    } else html += `<p class="rest">${esc(t("sched.weekPick"))}</p>`;
-    html += "</section>";
-
-    // Strategy.
-    html += `<section class="cs cs-st"><h4 id="stlbl">${esc(t("sched.strategy"))}</h4><div class="seg full" role="group" aria-labelledby="stlbl">`
-      + ["cheap", "sun", "now"].map((k) => `<button type="button" data-sched="st-${k}" aria-pressed="${(set.strategy || "cheap") === k}"${dis}>${esc(t(`sched.st.${k}`))}</button>`).join("")
-      + `</div><p class="rest">${esc(t(`sched.stHint.${set.strategy || "cheap"}`))}</p></section>`;
-    // Limits.
-    html += `<section class="cs"><h4>${esc(t("sched.limits"))}</h4><div class="row2"><div><label for="minsoc">${esc(t("sched.min"))}</label><select id="minsoc"${dis}>`
-      + [...new Set([null, 10, 20, 30, 40, 50, 60, set.min_soc ?? null])].sort((x, y) => (x ?? -1) - (y ?? -1)).map((v) => `<option value="${v ?? ""}"${(set.min_soc ?? null) === v ? " selected" : ""}>${v == null ? esc(t("sched.none")) : `${v} %`}</option>`).join("")
-      + `</select></div><div><label for="pcap">${esc(t("sched.cap"))}</label><span class="unitin"><input id="pcap" type="number" inputmode="decimal" step="0.5" min="-50" max="100" value="${set.price_cap == null ? "" : +(set.price_cap * 100).toFixed(1)}" placeholder="${esc(t("sched.none"))}"${dis}><span>ct/kWh</span></span></div></div>`
-      + `<p class="rest">${esc(t("sched.minCapHint"))}</p>`
-      + `<label class="tgl"><span><b>${esc(t("sched.gentle"))}</b><small>${esc(t("sched.gentleHint"))}</small></span><input type="checkbox" role="switch" id="gentle"${set.gentle ? " checked" : ""}${dis}></label></section>`;
     if (!admin) html += `<p class="rest">${esc(t("car.adminOnly"))}</p>`;
-    if (manual) html += `<details class="more" id="handbox"${this._handOpen ? " open" : ""}><summary>${esc(t("sched.byHand"))} ${uiIcon("chev", 16)}</summary>${manual}</details>`;
-    html += `<p class="sub prio">${uiIcon("info", 16)}<span>${esc(t("sched.prio"))}</span></p>`;
+    html += `<p class="err" id="carerr" role="alert"></p>`;
     this._put(box, html);
   }
 
   // What the automation did and why, newest first; times in Home Assistant's zone.
-  _schedLog(log) {
+  _schedLog(log, flat) {
     if (!log?.length) return "";
     const lc = this._lang, timeZone = this._haTz(), today = this._haNow().date, yday = this._haNow(-1).date;
     const hm = (iso) => new Date(iso).toLocaleTimeString(lc, { hour: "2-digit", minute: "2-digit", timeZone });
@@ -2133,6 +2146,7 @@ class EnergyCockpitPanel extends HTMLElement {
       const [main, sub] = line(e);
       return `<li style="--c:var(--${COLOR[e.k] || "mute"})"><i aria-hidden="true"></i><time datetime="${esc(e.at)}">${esc(at(e.at))}</time><span>${esc(main)}${sub ? `<small>${esc(sub)}</small>` : ""}</span></li>`;
     }).join("");
+    if (flat) return `<ol class="nev slog">${items}</ol>`;
     return `<details class="more slogb" id="logbox"${this._logOpen ? " open" : ""}><summary>${esc(t("slog.title", { n: log.length }))} ${uiIcon("chev", 16)}</summary><ol class="nev slog">${items}</ol></details>`;
   }
 
@@ -2156,6 +2170,15 @@ class EnergyCockpitPanel extends HTMLElement {
   }
 
   _wireSched(box) {
+    // Arrow keys move between the car card's tabs.
+    box.addEventListener("keydown", (e) => {
+      const tb = e.target.closest?.(".xtab");
+      if (!tb || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+      const all = [...box.querySelectorAll(".xtab")], i = all.indexOf(tb);
+      const n = e.key === "Home" ? 0 : e.key === "End" ? all.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + all.length) % all.length;
+      e.preventDefault();
+      all[n].click();
+    });
     // One change after the other: quick edits must not overtake each other on the way.
     const send = (change, ok = true) => {
       this._schedQ = (this._schedQ || Promise.resolve()).then(async () => {
@@ -2193,7 +2216,7 @@ class EnergyCockpitPanel extends HTMLElement {
         sendWeek(this._wkSel, tm ? { t: tm, goal: num(box.querySelector("#wkg")), unit: box.querySelector("#wku")?.value || "%" } : null);
       } else if (id === "gentle") send({ gentle: e.target.checked }); else if (id === "onceunit") {
         const g = box.querySelector("#oncegoal"); if (g) g.max = e.target.value === "km" ? 2000 : 100;
-      } else if (id === "minsoc") send({ min_soc: num(e.target) });
+      } else if (id === "minsoc") send({ min_soc: num(e.target) || null });
       else if (id === "pcap") { const v = num(e.target); send({ price_cap: v == null ? null : v / 100 }); }
     });
     // Trial views: the departure editor, the goal of view B and the folded dates and limits.
@@ -2271,14 +2294,12 @@ class EnergyCockpitPanel extends HTMLElement {
       const a = b.dataset.x, ed = this._xEd, ev = this._data?.ev;
       if (a === "edit") this._xEd = ed ? null : openEditor(this);
       else if (a === "close") this._xEd = null;
-      else if (a === "rules") this._xRules = !this._xRules;
-      else if (a === "hand") {
-        // Manual control: unfold the settings with the manual box open, or fold both again.
-        const open = this._xRules && this._handOpen;
-        this._xRules = !open;
-        this._handOpen = !open;
-        const hb = this.shadowRoot.getElementById("handbox");
-        if (hb) hb.open = !open;
+      else if (a.startsWith("tab-")) {
+        this._xTab = a.slice(4);
+        this._renderCarSet(ev?.schedule);
+        this._renderCar();
+        this.shadowRoot.getElementById(b.id || `xt-${this._xTab}`)?.focus();
+        return;
       }
       else if (a === "free") { this._xEd = null; this._xGoal = null; if (!this._data?.ev?.schedule?.settings?.free) send({ free: true, once: null }); return; }
       else if (ed && a.startsWith("d-")) ed.day = a.slice(2);
@@ -2304,7 +2325,6 @@ class EnergyCockpitPanel extends HTMLElement {
         this._xGoal = null;
       } else return;
       this._renderCar();
-      if ((a === "rules" || a === "hand") && this._xRules) this.shadowRoot.getElementById(a === "hand" ? "handbox" : "carcols")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     });
     box.addEventListener("click", async (e) => {
       const b = e.target.closest("[data-sched]");
@@ -2336,7 +2356,16 @@ class EnergyCockpitPanel extends HTMLElement {
         if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(v) || v <= this._haNow().wall) { this._toast(t("sched.onceBad"), true); return; }
         send({ once: { at: at(v.slice(0, 10), v.slice(11)), goal: num(box.querySelector("#oncegoal")), unit: box.querySelector("#onceunit")?.value || "%" } });
       } else if (a === "once-del") send({ once: null });
-      else if (a.startsWith("st-")) { if (sc?.settings?.strategy !== a.slice(3)) send({ strategy: a.slice(3) }); }
+      else if (a === "st-off") { if (this._data.ev.mode !== "off") this._evControl({ mode: "off" }); }
+      else if (a.startsWith("st-")) {
+        const k = a.slice(3), ev = this._data.ev;
+        if (ev.mode === "off" && sc?.auto) send({ strategy: k }); // the automation takes over again
+        else if (ev.mode === "off") {
+          if (sc?.settings?.strategy !== k) await send({ strategy: k }, false);
+          const pv = ["pv", "smart"].find((x) => (ev.mode_options || []).includes(x));
+          this._evControl({ mode: k === "now" ? "now" : pv || "now" });
+        } else if (sc?.settings?.strategy !== k) send({ strategy: k });
+      }
     });
   }
 

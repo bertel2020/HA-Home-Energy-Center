@@ -314,7 +314,7 @@ const de = {
   // The charging plan on the "Auto" page.
   "x.head.none": "Keine Abfahrt geplant.", "x.head.free": "Ohne Abfahrtszeit.",
   "x.q.free": "Ohne Zeit", "x.q.freeNote": "Keine feste Abfahrt, der Wochenplan ruht, bis du wieder eine Zeit wählst.", "x.r.free": "ruht",
-  "x.st.sunFree": "Mit Sonne", "x.free.sun": "Nur Überschuss, Netz nur unter der Preisgrenze", "x.free.now": "Sobald eingesteckt",
+  "x.tab.ctl": "Steuerung", "x.tab.set": "Einstellungen", "x.tab.plan": "Plan", "x.tab.log": "Verlauf", "x.log.none": "Die Automatik hat noch nichts geschaltet.", "x.set.levels": "Ladestand", "x.set.minHint": "Unter dem Mindeststand lädt das Auto immer sofort, auch aus dem Netz.", "x.set.capHint": "Ohne Termin lädt das Auto mit Netzstrom nur unter dieser Grenze.", "x.set.wb": "Wallbox direkt", "x.set.wbHint": "Schaltet die Wallbox ohne Umweg. Mit Automatik pausiert sie dann bis zur Abfahrt.", "x.st.off": "Aus", "x.off.auto": "Lädt nicht, Automatik pausiert bis zur Abfahrt", "x.off.hand": "Lädt nicht, Wallbox bleibt aus", "x.st.sunFree": "Mit Sonne", "x.free.sun": "Nur Überschuss, Netz nur unter der Preisgrenze", "x.free.now": "Sobald eingesteckt",
   "x.head.done": ({ when, goal }) => `Für ${when} ist das Ziel ${goal} schon erreicht.`,
   "x.head.wait": ({ when, goal }) => `Nächste Abfahrt ${when}, Ziel ${goal}.`,
   "x.head.short": ({ when, goal, reach }) => `Bis ${when} schafft das Auto nur ${reach} statt ${goal}.`,
@@ -664,7 +664,7 @@ const en = {
   // The charging plan on the "Auto" page.
   "x.head.none": "No departure planned.", "x.head.free": "No departure time.",
   "x.q.free": "No time", "x.q.freeNote": "No fixed departure; the weekly plan rests until you pick a time again.", "x.r.free": "resting",
-  "x.st.sunFree": "With solar", "x.free.sun": "Surplus only, grid only below the price limit", "x.free.now": "As soon as plugged in",
+  "x.tab.ctl": "Control", "x.tab.set": "Settings", "x.tab.plan": "Plan", "x.tab.log": "History", "x.log.none": "The automation has not switched anything yet.", "x.set.levels": "Charge level", "x.set.minHint": "Below the minimum level the car always charges right away, from the grid too.", "x.set.capHint": "Without a date the car charges from the grid only below this limit.", "x.set.wb": "Wallbox directly", "x.set.wbHint": "Switches the wallbox directly. With the automation on, it then pauses until departure.", "x.st.off": "Off", "x.off.auto": "No charging, automation paused until departure", "x.off.hand": "No charging, the wallbox stays off", "x.st.sunFree": "With solar", "x.free.sun": "Surplus only, grid only below the price limit", "x.free.now": "As soon as plugged in",
   "x.head.done": ({ when, goal }) => `For ${when} the goal of ${goal} is already reached.`,
   "x.head.wait": ({ when, goal }) => `Next departure ${when}, goal ${goal}.`,
   "x.head.short": ({ when, goal, reach }) => `By ${when} the car only gets to ${reach} instead of ${goal}.`,
