@@ -44,9 +44,10 @@ function model(P, ev, sc) {
   const strat = sc.settings?.strategy || "cheap";
   // Without a departure, or at a flat price, "cheapest" is the same as solar first.
   const opts = fixed || !nx ? ["sun", "now"] : ["cheap", "sun", "now"];
-  // "Off" switches the wallbox itself, beside the strategy and with or without the automation.
-  const canOff = ev.mode != null && (ev.mode_options || []).includes("off"), off = canOff && ev.mode === "off";
-  const chosen = off ? "off" : (fixed || !nx) && strat === "cheap" ? "sun" : strat;
+  // The tiles are the automation: a strategy, or "off" held until another is chosen. With the
+  // automation off (the wallbox by hand) no tile is chosen.
+  const canOff = !!sc.can_auto || !!sc.auto;
+  const chosen = !sc.auto ? null : sc.settings?.hold ? "off" : (fixed || !nx) && strat === "cheap" ? "sun" : strat;
   const cap = ev.capacity_kwh, soc = p.soc;
   const goal = nx?.soc ?? p.target;
   const reach = (a) => (soc == null || !cap || !plan ? null : Math.min(100, Math.round(soc + (plan.need_kwh - a.short_kwh) / cap * 100)));
@@ -153,19 +154,55 @@ function options(P, m) {
     const a = k === "off" ? null : alts?.[k], on = k === chosen;
     const name = t(k === "off" ? "x.st.off" : !m.nx && k === "sun" ? "x.st.sunFree" : fixed && k === "sun" ? "x.st.sunFixed" : `sched.st.${k}`);
     let v = "", sub = "", warn = false, good = false;
-    if (k === "off") sub = t(m.auto ? "x.off.auto" : "x.off.hand");
+    if (k === "off") sub = t("x.off.hold");
     else if (a) {
       v = P._money(a.cost_eur);
       if (!a.feasible) { sub = t("x.reach", { p: pct(m.reach(a)) }); warn = true; } else if (a.last_end) sub = t("x.readyAt", { at: m.tm(a.last_end) });
       if (!fixed && a.saving_eur >= 0.01 && a.cost_eur === cheapest) { sub = t("x.saves", { x: P._money(a.saving_eur) }); good = true; }
       else if (fixed && a.pv_kwh > 0.05) sub = t("x.sunShare", { p: share(a.pv_share) });
     } else sub = t(!m.nx ? `x.free.${k}` : `sched.stHint.${k}`);
-    return `<button type="button" class="xmode ${k}${on ? " on" : ""}" data-sched="st-${k}" role="radio" aria-checked="${on}"${m.admin ? "" : " disabled"}>`
+    return `<button type="button" class="xmode ${k}${on ? " on" : ""}" data-sched="st-${k}" role="radio" aria-checked="${on}"${m.admin && m.canOff ? "" : " disabled"}>`
       + `${uiIcon(MODE_ICON[k], 26)}<b>${esc(name)}</b>${v ? `<span class="v">${esc(v)}</span>` : ""}${sub ? `<small class="${warn ? "warn" : good ? "good" : ""}">${esc(sub)}</small>` : ""}</button>`;
-  }).join("") + "</div>";
+  }).join("") + "</div>" + autoNote(P, m);
 }
 
-const TABS = [["ctl", "x.tab.ctl", "bolt"], ["set", "x.tab.set", "sliders"], ["plan", "x.tab.plan", "plan"], ["log", "x.tab.log", "history"]];
+// Under the tiles, when the cockpit is not in charge: by hand, paused, or not possible yet.
+function autoNote(P, m) {
+  const sc = P._data?.ev?.schedule, ev = P._data?.ev;
+  if (!sc) return "";
+  let txt = "", link = "";
+  if (!sc.auto && !sc.can_auto) {
+    txt = t("auto.need");
+    if (m.admin) link = `<button type="button" class="lnk" data-act="goto" data-tab="einstellungen">${esc(t("auto.setup"))}</button>`;
+  } else if (!sc.auto) txt = t("x.hand", { m: ev?.mode ? P._modeName(ev.mode) : "–" });
+  else if (sc.paused) txt = t("auto.paused");
+  return txt ? `<p class="xauto">${uiIcon("info", 16)}<span>${esc(txt)} ${link}</span></p>` : "";
+}
+
+// The charge going on, or else the last one, as on the evcc card's session tab.
+function session(P, ev, m) {
+  const ss = ev.sessions || {}, cur = ss.current, s = cur || ss.recent?.[0];
+  if (!s) return `<div class="xsess"><p class="xsub">${esc(t("x.sess.none"))}</p></div>`;
+  const lc = m.lc, timeZone = P._haTz();
+  const hm = (iso) => new Date(iso).toLocaleTimeString(lc, { hour: "2-digit", minute: "2-digit", timeZone });
+  const day = (iso) => (P._haDate(iso) === P._haNow().date ? t("sched.today") : new Date(iso).toLocaleDateString(lc, { weekday: "short", day: "numeric", month: "numeric", timeZone }));
+  const title = cur ? t("x.sess.now", { at: hm(s.start) }) : t("x.sess.last", { day: day(s.start), from: hm(s.start), to: hm(s.end || s.start) });
+  const kwh = s.kwh || 0, sun = (s.pv_kwh || 0) + (s.bat_kwh || 0), cons = ss.consumption;
+  const km = cons && kwh ? Math.round(kwh / cons * 100) : null;
+  const ctKwh = kwh ? s.cost_eur / kwh * 100 : null;
+  const socTo = cur ? m.soc ?? s.soc_to : s.soc_to;
+  const stats = [
+    P._stat(t("x.sess.kwh"), P._kwh(kwh, 1), km != null ? t("x.sess.km", { km: km.toLocaleString(lc) }) : ""),
+    P._stat(t("x.sess.dur"), P._dur(s.minutes || 0), cur && ev.w > 0 ? t("x.sess.power", { p: P._fmt(ev.w) }) : ""),
+    P._stat(t("x.sess.sun"), kwh ? share(sun / kwh) : "–", sun > 0.05 ? t("x.sess.sunKwh", { kwh: P._kwh(sun, 1) }) : "", sun / (kwh || 1) >= 0.5 ? "hl" : ""),
+    P._stat(t("x.sess.cost"), P._money(s.cost_eur || 0), ctKwh != null ? ct(ctKwh / 100, lc) : ""),
+  ];
+  if (s.soc_from != null && socTo != null) stats.push(P._stat(t("x.sess.soc"), `${Math.round(s.soc_from)} → ${pct(socTo)}`, ""));
+  return `<div class="xsess"><h3 class="xeyebrow">${esc(title)}${cur ? ` <span class="xlive">${esc(t("x.sess.live"))}</span>` : ""}</h3><div class="stats">${stats.join("")}</div>`
+    + (s.noprice_kwh ? `<p class="rest">${esc(t("evl.noPriceNote"))}</p>` : "") + `<p class="rest">${esc(t("x.sess.more"))}</p></div>`;
+}
+
+const TABS = [["ctl", "x.tab.ctl", "bolt"], ["set", "x.tab.set", "sliders"], ["plan", "x.tab.plan", "plan"], ["sess", "x.tab.sess", "history"]];
 // The tab bar under the tiles; settings and dates come from the panel below the card's own part.
 function tabBar(P) {
   const cur = P._xTab || "ctl";
@@ -192,12 +229,12 @@ function editor(P, m) {
 }
 
 // Weekly plan, limits and the log, folded: the details live in the classic settings column.
-function head(P, ev, sc, m, withAuto) {
+function head(P, ev, sc, m) {
   const p = m.p;
   const st = ["charging", "plugged", "unplugged"].includes(p.state) ? t(`car.state.${p.state}`) : "";
   const parts = [st ? st[0].toUpperCase() + st.slice(1) + (p.state === "charging" ? ` · ${P._fmt(ev.w)}` : "") : "", m.soc != null ? pct(m.soc) : "", p.km_now != null ? `${p.km_now.toLocaleString(m.lc)} km` : ""].filter(Boolean);
   return `<div class="chead carh"><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><div class="carn"><h3>${esc(ev.name)}</h3>`
-    + `<span class="cst${p.state === "charging" ? " on" : ""}">${esc(parts.join(" · "))}</span></div>${withAuto ? P._autoBox(sc) : ""}</div>`;
+    + `<span class="cst${p.state === "charging" ? " on" : ""}">${esc(parts.join(" · "))}</span></div></div>`;
 }
 
 // What the goal handle on the bar changes: the goal of the next departure, the target entity
@@ -282,7 +319,7 @@ function viewB(P, ev, sc, m) {
   // The goal slider only when the bar cannot be dragged (charge level unknown).
   const left = `<div class="xleft">${q1}${nx && !bar ? q2 : ""}</div>`;
   // On top, as on the evcc card: the car with the automation, its charge, how to charge, the tabs.
-  const top = `<div class="xtop">${head(P, ev, sc, m, true)}${bar}${options(P, m)}${tabBar(P)}</div>`;
+  const top = `<div class="xtop">${head(P, ev, sc, m)}${bar}${options(P, m)}${tabBar(P)}</div>`;
   const tab = P._xTab || "ctl";
 
   // The result.
@@ -330,7 +367,7 @@ function viewB(P, ev, sc, m) {
   let body;
   if (tab === "ctl") body = `<div class="xcols">${left}${right}</div>`;
   else if (tab === "plan") body = steps ? `<div class="xpl"><h3 class="xeyebrow">${esc(t("x.res"))}</h3>${steps}</div>` : "";
-  else if (tab === "log") body = P._schedLog(sc.log, true) || `<p class="xsub">${esc(t("x.log.none"))}</p>`;
+  else if (tab === "sess") body = session(P, ev, m) + `<h3 class="xeyebrow xlogh">${esc(t("x.log.title"))}</h3>` + (P._schedLog(sc.log, true) || `<p class="rest">${esc(t("x.log.none"))}</p>`);
   else body = "";
   return `<div class="xbgrid">${top}<div id="xtp" role="tabpanel" aria-labelledby="xt-${tab}"${body ? "" : " hidden"}>${body}</div></div>`;
 }
@@ -453,7 +490,9 @@ export const CARX_STYLE = `
 .xmode small{font-size:12px;line-height:1.3;color:var(--mute)}.xmode small.warn{color:var(--warnc)}.xmode small.good{color:var(--ok);font-weight:600}
 .xmode.on{background:var(--ev);border-color:var(--ev);color:#fff}.xmode.on small{color:color-mix(in srgb,#fff 85%,transparent);font-weight:400}
 .xmode.off.on{background:var(--ink);border-color:var(--ink);color:var(--surface)}.xmode.off.on small{color:color-mix(in srgb,var(--surface) 80%,transparent)}
-.xmode:disabled{cursor:default}
+.xmode:disabled{cursor:default}.xmode:disabled:not(.on){opacity:.6}
+.xauto{display:flex;align-items:flex-start;gap:6px;margin:10px 0 0;font-size:13px;color:var(--mute)}.xauto svg{flex:none;margin-top:1px}
+.xauto .lnk{background:none;border:0;padding:0;font:inherit;color:var(--accent);font-weight:600;cursor:pointer;text-decoration:underline}
 /* Tabs: Control, Settings, Plan, History */
 .xtabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:18px 0 0;border-bottom:1px solid var(--rule)}
 .xtab{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px 10px;border:0;border-bottom:3px solid transparent;margin-bottom:-1px;background:none;color:var(--mute);font:inherit;font-size:14px;cursor:pointer;min-width:0}
@@ -463,7 +502,10 @@ export const CARX_STYLE = `
 .xcols{display:grid;grid-template-columns:minmax(300px,5fr) minmax(0,6fr);gap:0 32px;align-items:start}
 .xcols .xright{padding-top:14px;align-self:stretch}
 .xpl{padding-top:14px}.xpl .xsteps{max-width:640px}
-#xtp>.nev.slog{margin-top:14px}#xtp>.xsub{margin-top:14px}
+#xtp>.nev.slog{margin-top:10px}#xtp>.xsub{margin-top:14px}
+.xsess{padding-top:14px}.xsess .stats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:10px}.xsess .rest{margin-top:8px}
+.xlogh{margin-top:22px;padding-top:14px;border-top:1px solid var(--rule)}
+.xlive{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--ev) 16%,transparent);color:var(--ev);font-size:11px;letter-spacing:.04em}
 .car.x .carcols{margin-top:0}
 .car.x .carset .cs{padding:16px 0}
 .xsr{display:grid;grid-template-columns:minmax(110px,auto) minmax(0,1fr) 5ch;align-items:center;gap:6px 16px;margin:4px 0}

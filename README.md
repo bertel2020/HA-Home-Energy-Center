@@ -72,11 +72,11 @@ Voraussetzung ist Home Assistant 2025.1 oder neuer. Für den Verlauf brauchen di
 
 ### Ladeplan automatisch umsetzen
 
-Der Plan wird angezeigt, sobald ein Termin ansteht. Das Umschalten ist ein zweiter, bewusster Schritt (nur Admins, mit Rückfrage) und schaltet den eigenen Lademodus (Aus, Nur Sonne, Sofort), sobald das Cockpit die Wallbox regelt. Mit evcc braucht es einen Lademodus mit `off`, `now` und einem Sonnenmodus (`pv` bei älteren, `smart` bei neueren evcc-Versionen). Dann gilt:
+Der Plan wird angezeigt, sobald ein Termin ansteht. Umgeschaltet wird über die Kacheln im Reiter Auto: *Aus*, *Günstigst*, *Sonne zuerst* und *Sofort* (nur Admins, beim ersten Mal mit Rückfrage). Eine Kachel zu wählen heißt, das Cockpit steuert; *Aus* hält die Wallbox aus, bis eine andere Kachel gewählt wird, auch gegen den Mindeststand. Wer die Wallbox unter Einstellungen → „Wallbox direkt“ von Hand schaltet, nimmt dem Cockpit die Steuerung wieder ab. Geschaltet wird der eigene Lademodus (Aus, Nur Sonne, Sofort), sobald das Cockpit die Wallbox regelt. Mit evcc braucht es einen Lademodus mit `off`, `now` und einem Sonnenmodus (`pv` bei älteren, `smart` bei neueren evcc-Versionen). Dann gilt:
 
 - Unter dem Mindeststand lädt das Auto sofort. Mit Termin steht der Modus pro Stunde auf `now` (Netz nötig), Sonne oder `off` (warten); wird die Zeit knapp, lädt es sofort mit voller Leistung. Ohne Termin lädt es mit Sonne, mit Netzstrom nur unter der Preisgrenze (oder immer bei Strategie Sofort).
 - Ist ein Ladeziel als `number` zugeordnet (zum Beispiel evcc), setzt das Cockpit das Ziel des Termins dort und gibt den alten Wert beim Ausschalten zurück.
-- Es schaltet höchstens einmal pro Stunde und nie bei ausgestecktem Auto.
+- Von sich aus schaltet es höchstens einmal pro Stunde und nie bei ausgestecktem Auto; eine Wahl in den Kacheln wirkt sofort.
 - Ändert jemand Modus oder Ladeziel von Hand (oder evcc), pausiert die Automatik bis zum Termin, auch über einen Neustart hinweg.
 - Beim Ausschalten oder bei ausgestecktem Auto bekommen Modus und Ladeziel den Wert zurück, den sie vorher hatten (auch nach einem Neustart). Ein von Hand gesetztes Ladeziel bleibt.
 - Ein- und ausschalten geht auch über den Schalter `switch.energy_cockpit_lade_automatik` (englisch `…_charging_automation`); er ist nicht verfügbar, solange der Lademodus nicht schaltbar ist.

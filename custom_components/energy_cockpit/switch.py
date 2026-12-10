@@ -59,6 +59,7 @@ class ChargingAutomationSwitch(CoordinatorEntity[EnergyCockpitCoordinator], Swit
         last = (sc.get("log") or [None])[-1] or {}
         return {
             "strategy": sc.get("strategy"),
+            "hold_off": bool(sc.get("hold")),
             "paused_until": sc.get("paused_until"),
             "last_action": last.get("k"),
             "last_action_at": last.get("at"),

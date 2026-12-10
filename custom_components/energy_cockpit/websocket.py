@@ -175,6 +175,7 @@ def _iso(value: Any) -> str:
         vol.Optional("free"): bool,
         vol.Optional("min_soc"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=100))),
         vol.Optional("strategy"): vol.In(("cheap", "sun", "now")),
+        vol.Optional("hold"): bool,
         vol.Optional("price_cap"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=-1, max=2))),
         vol.Optional("gentle"): bool,
         vol.Optional("compare"): vol.Any(None, vol.Schema({

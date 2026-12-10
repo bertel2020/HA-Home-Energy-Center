@@ -470,6 +470,30 @@ async def test_schedule_steps_back_when_the_mode_is_changed_by_hand(fixed_time, 
     assert coordinator.payload()["ev"]["schedule"]["paused"] is False and calls == ["off", "off"]
 
 
+async def test_off_holds_the_wallbox_until_a_way_to_charge_is_chosen(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    admin = await hass_ws_client(hass)
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "strategy": "now", "auto": True})
+    assert (await admin.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert hass.states.get("select.evcc_mode").state == "now"
+
+    # "Off": right away, against the strategy and the minimum level, and it stays so.
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "hold": True, "min_soc": 80})
+    assert (await admin.receive_json())["success"]
+    await hass.async_block_till_done()
+    sched = coordinator.payload()["ev"]["schedule"]
+    assert hass.states.get("select.evcc_mode").state == "off"
+    assert sched["now"] == {"mode": "off", "why": "hold"} and sched["settings"]["hold"] is True
+    assert sched["paused"] is False and coordinator.sched["auto"] is True
+
+    # Choosing how to charge ends it, again right away.
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "strategy": "now"})
+    assert (await admin.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert coordinator.sched["hold"] is False and hass.states.get("select.evcc_mode").state == "now"
+
+
 async def test_schedule_is_admin_only_and_needs_a_switchable_mode(fixed_time, hass: HomeAssistant, hass_ws_client, hass_read_only_access_token) -> None:
     entry, coordinator, calls, ready_by = await _setup_car(hass)
     hass.states.async_set("select.evcc_mode", "pv", {"options": ["off", "pv"]})  # no "now": cannot be driven

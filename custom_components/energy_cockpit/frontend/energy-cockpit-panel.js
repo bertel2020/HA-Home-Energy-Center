@@ -1923,17 +1923,6 @@ class EnergyCockpitPanel extends HTMLElement {
   }
 
   // The automation switch in the head of the car card: on, paused, off, or not possible yet.
-  _autoBox(sc) {
-    if (!sc) return "";
-    const admin = !!this._hass?.user?.is_admin;
-    const st = sc.auto ? (sc.paused ? "paused" : "on") : sc.can_auto ? "off" : "need";
-    const can = admin && (sc.can_auto || sc.auto);
-    return `<div class="autob ${st}"><label class="tgl"><span><b>${esc(t("auto.title"))}</b><small>${esc(t(`auto.${st}`))}</small></span>`
-      + `<input type="checkbox" role="switch" id="autosw"${sc.auto ? " checked" : ""}${can ? "" : " disabled"}></label>`
-      + (st === "need" && admin ? `<button type="button" class="lnk" data-act="goto" data-tab="einstellungen">${esc(t("auto.setup"))}${uiIcon("chev", 16)}</button>` : "")
-      + "</div>";
-  }
-
   // What is missing until the car's target: energy, time, range, grid cost and tomorrow's sun.
   // slim: without energy, time and range, which the charge bar above already shows.
   _carStats(ev, planned = false, slim = false) {
@@ -1962,8 +1951,6 @@ class EnergyCockpitPanel extends HTMLElement {
     if (!ev?.schedule) return;
     const carx = this.shadowRoot.getElementById("carx");
     this._put(carx, renderCarX(this, ev, ev.schedule));
-    const sw = carx.querySelector("#autosw");
-    if (sw) sw.checked = !!ev.schedule.auto;
   }
 
   // Listeners of the car card, attached once; they read the current payload when used.
@@ -1994,7 +1981,13 @@ class EnergyCockpitPanel extends HTMLElement {
       if (b.dataset.mode) {
         const m = b.dataset.mode;
         if (m === ev.mode) return;
-        if (await this._ask(t("car.modeQ", { m: modeName(m) }), t("car.modeText", { car: ev.name, from: modeName(ev.mode), to: modeName(m) }))) this._evControl({ mode: m });
+        const auto = !!ev.schedule?.auto;
+        if (!(await this._ask(t("car.modeQ", { m: modeName(m) }), t("car.modeText", { car: ev.name, from: modeName(ev.mode), to: modeName(m) }) + (auto ? ` ${t("x.handText")}` : "")))) return;
+        // By hand means the cockpit stops switching: it hands back first, then the chosen mode is set.
+        if (auto) {
+          try { await this._hass.callWS({ type: "energy_cockpit/ev_schedule", auto: false }); } catch (err) { this._toast(t("car.failed", { e: err?.message || err }), true); return; }
+        }
+        this._evControl({ mode: m });
         return;
       }
       const v = this._tgtDraft;
@@ -2202,14 +2195,6 @@ class EnergyCockpitPanel extends HTMLElement {
     const at = (date, hhmm) => `${date}T${hhmm}:00`;
     box.addEventListener("change", async (e) => {
       const id = e.target.id;
-      if (id === "autosw") {
-        const sw = e.target, sc = this._data?.ev?.schedule;
-        if (sw.checked && !sc?.auto) {
-          if (await this._ask(t("sched.autoQ"), t("sched.autoText"))) send({ auto: true });
-          else sw.checked = false;
-        } else if (!sw.checked && sc?.auto) send({ auto: false });
-        return;
-      }
       if (["wkt", "wkg", "wku"].includes(id)) {
         if (id === "wku") { const g = box.querySelector("#wkg"); if (g) g.max = e.target.value === "km" ? 2000 : 100; }
         const tm = box.querySelector("#wkt")?.value;
@@ -2356,15 +2341,12 @@ class EnergyCockpitPanel extends HTMLElement {
         if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(v) || v <= this._haNow().wall) { this._toast(t("sched.onceBad"), true); return; }
         send({ once: { at: at(v.slice(0, 10), v.slice(11)), goal: num(box.querySelector("#oncegoal")), unit: box.querySelector("#onceunit")?.value || "%" } });
       } else if (a === "once-del") send({ once: null });
-      else if (a === "st-off") { if (this._data.ev.mode !== "off") this._evControl({ mode: "off" }); }
       else if (a.startsWith("st-")) {
-        const k = a.slice(3), ev = this._data.ev;
-        if (ev.mode === "off" && sc?.auto) send({ strategy: k }); // the automation takes over again
-        else if (ev.mode === "off") {
-          if (sc?.settings?.strategy !== k) await send({ strategy: k }, false);
-          const pv = ["pv", "smart"].find((x) => (ev.mode_options || []).includes(x));
-          this._evControl({ mode: k === "now" ? "now" : pv || "now" });
-        } else if (sc?.settings?.strategy !== k) send({ strategy: k });
+        // A tile is the automation: taking over the wallbox the first time asks once.
+        const k = a.slice(3), set = sc?.settings || {};
+        if (!sc?.auto && !(await this._ask(t("sched.autoQ"), t("x.autoText")))) return;
+        if (k === "off") { if (!sc?.auto || !set.hold) send({ auto: true, hold: true }); }
+        else if (!sc?.auto || set.hold || set.strategy !== k) send({ auto: true, strategy: k });
       }
     });
   }

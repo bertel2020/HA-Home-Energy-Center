@@ -79,7 +79,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         # Settings: weekly plan, one-off date, no departure (free), minimum level, strategy, price limit, gentle; plus
         # restore/last_set (charge mode) and restore_target (target level) while it is in charge.
         self.sched: dict[str, Any] = {
-            "auto": False, "week": None, "once": None, "free": False, "min_soc": None, "strategy": "cheap", "price_cap": None,
+            "auto": False, "week": None, "once": None, "free": False, "min_soc": None, "strategy": "cheap", "hold": False, "price_cap": None,
             "gentle": True, "compare": None, "restore": None, "last_set": None, "restore_target": None,
             "last_target": None, "paused_until": None, "log": [], "release_pending": None,
             "mode": "pv",  # the cockpit's own charge mode, when it drives the wallbox itself
@@ -410,7 +410,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         sc, c = self.sched, self.conf
         now = dt_util.now()
         tz = dt_util.get_default_time_zone()
-        settings = {k: sc.get(k) for k in ("week", "once", "free", "min_soc", "strategy", "price_cap", "gentle")}
+        settings = {k: sc.get(k) for k in ("week", "once", "free", "min_soc", "strategy", "hold", "price_cap", "gentle")}
         out: dict[str, Any] = {
             "auto": bool(sc.get("auto")), "can_auto": self.can_automate(),
             "paused": bool(sc.get("paused_until")), "held": sc.get("restore") is not None,
@@ -461,6 +461,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
     def _want(self, sched: dict[str, Any], below_min: bool) -> dict[str, str]:
         """The mode for this hour and why: "off", "pv" (solar only) or "now"."""
         sc = self.sched
+        if sc.get("hold"):  # "Off" chosen: stays off until another way to charge is chosen
+            return {"mode": "off", "why": "hold"}
         if below_min:
             return {"mode": "now", "why": "min"}
         if sched["state"] == "ok" and sched["plan"]["slots"]:
@@ -483,15 +485,19 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             self._log("on" if change["auto"] else "off")
             if change["auto"]:
                 self.sched["release_pending"] = None  # in charge again, nothing to hand back
-        for k in ("auto", "week", "once", "free", "min_soc", "strategy", "price_cap", "gentle", "compare"):
+        for k in ("auto", "week", "once", "free", "min_soc", "strategy", "hold", "price_cap", "gentle", "compare"):
             if k in change:
                 self.sched[k] = change[k]
+        # Choosing how to charge ends "off".
+        if "strategy" in change and "hold" not in change:
+            self.sched["hold"] = False
         # Choosing a departure ends "no departure".
         if "free" not in change and (change.get("once") or change.get("week")):
             self.sched["free"] = False
         if self.sched.get("strategy") not in STRATEGIES:
             self.sched["strategy"] = "cheap"
         self.sched["paused_until"] = None
+        self._sched_hour = None  # a choice of the user acts right away, not after the hourly limit
         if was_auto and not self.sched["auto"]:
             await self._async_release_mode("off")
         await self._store.async_save(self.sched)
