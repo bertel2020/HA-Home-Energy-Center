@@ -6,7 +6,7 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, getCurrency, getLang, getLocale, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, carViewSwitch, openEditor, wall, CAR_VIEWS, CARX_STYLE }] =
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, getCurrency, getLang, getLocale, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, openEditor, wall, CARX_STYLE }] =
   await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js")]);
 
 const PAUSE_KEY = "energy-cockpit-trains-paused";
@@ -17,7 +17,6 @@ const PLAY = "M7 4.5v15l13-7.5z", PAUSE = "M6.5 5h4v14h-4zM13.5 5h4v14h-4z";
 // Route segments stay German (bookmarks keep working); the labels come from i18n.js.
 const TABS = [["", "tab.now", "now"], ["planen", "tab.plan", "plan"], ["bilanz", "tab.balance", "balance"]];
 const SCHEME_KEY = "energy-cockpit-scheme";
-const CARVIEW_KEY = "energy-cockpit-car-view"; // trial views of the charging plan
 const LOOK_KEY = "energy-cockpit-look";
 const LOOKS = ["soft", "flat"];
 // When the notices were last opened, and the unusual things seen then (for the badge).
@@ -442,7 +441,6 @@ class EnergyCockpitPanel extends HTMLElement {
     this._view = { band: "ribbons" }[localStorage.getItem(VIEW_KEY)] || localStorage.getItem(VIEW_KEY) || "tiles";
     this._tab = "";
     this._hist = null; // timeline from energy_cockpit/history
-    this._carView = CAR_VIEWS.includes(localStorage.getItem(CARVIEW_KEY)) ? localStorage.getItem(CARVIEW_KEY) : "a";
     this._xEd = null; // open departure editor of the trial views
     this._xGoal = null; // goal dragged in view B, not applied yet
     this._xRules = false; // dates and limits unfolded in the trial views
@@ -797,7 +795,7 @@ class EnergyCockpitPanel extends HTMLElement {
           </div>
           <div class="grid2 nowx"><section class="card today" id="today" hidden></section><section class="card next" id="next" hidden></section></div>
         </section>
-        <section id="pl" hidden><h2 class="sr">${t("tab.plan")}</h2><div class="stack"><div class="cvsw" id="cvsw" hidden></div><section class="card car" id="car" hidden><div id="carx"></div><div id="carbody"></div><div class="carcols" id="carcols"><div class="sched" id="sched" hidden></div><div class="sched carset" id="carset" hidden></div></div></section><div class="pgrid"><section class="card ahead" id="ahead" hidden></section><section class="card" id="bat" hidden></section></div><section class="card" id="tips" hidden></section></div></section>
+        <section id="pl" hidden><h2 class="sr">${t("tab.plan")}</h2><div class="stack"><section class="card car x vb" id="car" hidden><div id="carx"></div><div class="carcols" id="carcols"><div class="sched" id="sched" hidden></div><div class="sched carset" id="carset" hidden></div></div></section><div class="pgrid"><section class="card ahead" id="ahead" hidden></section><section class="card" id="bat" hidden></section></div><section class="card" id="tips" hidden></section></div></section>
         <section id="bi" hidden><h2 class="sr">${t("tab.balance")}</h2><div class="per" id="per"></div><div class="stack"><section class="card" id="day" hidden></section><section class="card" id="balance" hidden></section><section class="card evlog" id="evlog" hidden></section></div></section>
         <section id="se" hidden></section>
       </main>
@@ -913,16 +911,6 @@ class EnergyCockpitPanel extends HTMLElement {
     $("tlnow").addEventListener("click", () => { this._stopPlay(); this._select(null); });
     $("play").addEventListener("click", () => (this._playTimer ? this._stopPlay() : this._startPlay()));
     this._wireCar($("car"));
-    $("cvsw").addEventListener("click", (e) => {
-      const b = e.target.closest("[data-cv]");
-      if (!b || b.dataset.cv === this._carView) return;
-      this._carView = b.dataset.cv;
-      localStorage.setItem(CARVIEW_KEY, this._carView);
-      this._xEd = null;
-      this._xGoal = null;
-      this._renderCar();
-      this._renderSched();
-    });
     this._wireSched($("car"));
     this._wireEvLog($("evlog"));
     $("balance").addEventListener("toggle", (e) => { if (e.target.id === "balmore") this._balMore = e.target.open; }, true);
@@ -1946,20 +1934,6 @@ class EnergyCockpitPanel extends HTMLElement {
       + "</div>";
   }
 
-  // Next date, what the car does right now and the quick choice: the head of the car card.
-  _carNext(ev, sc) {
-    if (!sc) return "";
-    const set = sc.settings || {}, nx = sc.next, lc = this._lang;
-    let html = "";
-    if (nx) {
-      const parts = [this._goalTxt(nx.goal ?? nx.soc, nx.goal != null ? nx.unit : "%")];
-      if (nx.km != null && !(nx.goal != null && nx.unit === "km")) parts.push(`≈ ${nx.km.toLocaleString(lc)} km`);
-      html += `<p class="nxt"><b>${esc(t("sched.next", { when: this._schedWhen(nx.at) }))}</b><span>${esc(parts.join(", "))}, ${esc(t(`sched.src.${nx.source}`))}</span></p>`;
-    } else html += `<p class="nxt"><b>${esc(t("sched.noNext"))}</b><span>${esc(t(`sched.noNextHow.${set.strategy === "now" ? "now" : "sun"}`))}</span></p>`;
-    if (sc.now && ev.connected !== false) html += `<p class="sub nowm">${esc(t("sched.nowDoes", { m: t(`sched.mode.${sc.now.mode}`), why: t(`sched.why.${sc.now.why}`) }))}</p>`;
-    return html;
-  }
-
   // What is missing until the car's target: energy, time, range, grid cost and tomorrow's sun.
   _carStats(ev, planned = false) {
     const p = ev.plan || {};
@@ -1982,81 +1956,20 @@ class EnergyCockpitPanel extends HTMLElement {
     return modeName(m);
   }
 
-  _carQuick(sc) {
-    if (!sc || sc.settings?.once || !this._hass?.user?.is_admin) return "";
-    const late = this._haNow().h >= 17;
-    return `<div class="quick"><span id="qlbl">${esc(t("sched.quickQ"))}</span><div class="chips" role="group" aria-labelledby="qlbl">`
-      + `<button type="button" class="chip" data-sched="q-morning">${esc(t("sched.q.morning"))}</button>`
-      + (late ? "" : `<button type="button" class="chip" data-sched="q-evening">${esc(t("sched.q.evening"))}</button>`)
-      + `<button type="button" class="chip" data-sched="q-sun">${esc(t("sched.q.sun"))}</button></div></div>`;
-  }
-
   _renderCar() {
-    const box = this.shadowRoot.getElementById("carbody");
-    const ev = this._data.ev;
-    const car = this.shadowRoot.getElementById("car"), cvsw = this.shadowRoot.getElementById("cvsw");
-    car.hidden = !ev;
-    cvsw.hidden = !ev?.schedule;
-    if (!ev) return;
-    // Trial views A and B of the charging plan, switchable against this one.
-    const xv = ev.schedule ? this._carView : "old";
-    if (ev.schedule) this._put(cvsw, carViewSwitch(this._carView));
-    car.classList.toggle("x", xv !== "old");
-    car.classList.toggle("rules", xv !== "old" && this._xRules);
-    car.classList.toggle("vb", xv === "b");
+    const ev = this._data.ev, car = this.shadowRoot.getElementById("car");
+    car.hidden = !ev?.schedule;
+    if (!ev?.schedule) return;
+    car.classList.toggle("rules", this._xRules);
     const carx = this.shadowRoot.getElementById("carx");
-    this._put(carx, xv !== "old" ? renderCarX(this, ev, ev.schedule, xv) : "");
-    if (xv !== "old") {
-      this._put(box, "");
-      const sw = carx.querySelector("#autosw");
-      if (sw) sw.checked = !!ev.schedule.auto;
-      return;
-    }
-    const p = ev.plan || {}, pct = (v) => `${Math.round(v)} %`;
-    const stateTxt = ["charging", "plugged", "unplugged"].includes(p.state) ? esc(t(`car.state.${p.state}`)) : "";
-    const pvWhen = whenText(p.pv_first);
-    const km = (v) => (v == null ? "" : `${v.toLocaleString(this._lang)} km`);
-    const sc = ev.schedule, cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
-    let html = `<div class="chead carh"><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><div class="carn"><h3>${esc(ev.name)}</h3>`
-      + (stateTxt ? `<span class="cst${p.state === "charging" ? " on" : ""}">${cap(stateTxt)}${p.state === "charging" ? ` · ${esc(this._fmt(ev.w))}` : ""}</span>` : "")
-      + `</div>${this._autoBox(sc)}</div>`;
-    if (!p.known) {
-      html += `<p class="sub">${esc(t("car.missing"))}</p>`
-        + (this._hass?.user?.is_admin ? `<div class="acts" style="margin-top:12px"><button type="button" class="btn" data-act="goto" data-tab="einstellungen">${uiIcon("gear", 18)}${esc(t("car.add"))}</button></div>` : "")
-        + this._carNext(ev, sc) + this._carQuick(sc);
-    } else {
-      html += this._line("ev", p.soc, p.target, {
-        aria: t("car.aria", { soc: pct(p.soc), km: km(p.km_now), target: pct(p.target) }),
-        marks: [
-          { v: p.soc, html: `<b>${pct(p.soc)}</b>${esc(t("now"))}` },
-          ...(p.target > p.soc + 6 ? [{ v: p.target, html: `<b>${pct(p.target)}</b>${esc(t("target"))}` }] : []),
-        ],
-      });
-      html += this._carNext(ev, sc);
-      // With a charging plan, cost and sun are the plan's (next column); here only what is missing.
-      const planned = ev.schedule?.state === "ok" && ev.schedule.plan;
-      html += this._carStats(ev, planned) + this._carQuick(sc);
-      const sun = this._data.surplus_w;
-      if (p.state !== "charging" && sun != null && sun >= ev.min_pv_kw * 1000) html += `<p class="sub" style="margin-top:10px">${tileIcon("sun").replace("<svg", '<svg width="16" height="16" style="vertical-align:-3px;color:var(--pv)"')} ${esc(t("car.sunNow", { x: this._fmt(sun) }))}</p>`;
-      if (!p.done && !planned) {
-        const steps = [];
-        if (p.state === "unplugged") steps.push(["todo", t("car.plugIn"), t("car.waiting")]);
-        const solar = p.pv_covers ? t("car.solarCan", { when: pvWhen }) : p.pv_hours ? t("car.solarSome", { when: pvWhen }) : t("car.solarNone");
-        steps.push(["", t("car.chargeAt", { kw: p.rate_kw.toLocaleString(this._lang), dur: this._dur(p.minutes) }), solar]);
-        steps.push(["", t("car.reachedAt", { p: pct(p.target), km: km(p.km_target) }), t("car.calc", { kwh: ev.capacity_kwh.toLocaleString(this._lang) })]);
-        html += `<details class="more"${this._planOpen ? " open" : ""} id="planbox"><summary>${esc(t("car.steps"))} ${uiIcon("chev", 16)}</summary><ol class="route">${steps.map(([c, b, t]) => `<li class="${c}"><b>${esc(b)}</b><span>${esc(t)}</span></li>`).join("")}</ol></details>`;
-      }
-    }
-    this._put(box, html);
-    // A switch the user flipped keeps its own state; follow the server's.
-    const sw = box.querySelector("#autosw");
-    if (sw) sw.checked = !!sc?.auto;
+    this._put(carx, renderCarX(this, ev, ev.schedule));
+    const sw = carx.querySelector("#autosw");
+    if (sw) sw.checked = !!ev.schedule.auto;
   }
 
   // Listeners of the car card, attached once; they read the current payload when used.
   _wireCar(box) {
     box.addEventListener("toggle", (e) => {
-      if (e.target.id === "planbox") this._planOpen = e.target.open;
       if (e.target.id === "handbox") this._handOpen = e.target.open;
       if (e.target.id === "logbox") this._logOpen = e.target.open;
     }, true);
@@ -2118,53 +2031,9 @@ class EnergyCockpitPanel extends HTMLElement {
     const box = this.shadowRoot.getElementById("sched"), ev = this._data.ev, sc = ev?.schedule;
     box.hidden = !sc;
     if (!sc) { this._renderCarSet(null); return; }
-    if (this._carView !== "old") { box.hidden = true; this._put(box, ""); this._renderCarSet(sc); return; }
-    const nx = sc.next, lc = this._lang, timeZone = this._haTz();
-    const hm = (iso) => new Date(iso).toLocaleTimeString(lc, { hour: "2-digit", minute: "2-digit", timeZone });
-    let html = `<div class="chead"><h4>${esc(t("sched.title"))}</h4>${info(esc(t("sched.about")), t("sched.title"))}</div>`;
-    if (!nx) html += `<p class="sub" style="margin-top:8px">${esc(t("sched.noPlan"))}</p>`;
-
-    // The plan up to the next date.
-    const plan = sc.plan;
-    if (nx && sc.state !== "ok") html += `<p class="sub" style="margin-top:12px">${esc(t({ unknown: "sched.unknown", done: "sched.done", no_forecast: "sched.nofc" }[sc.state] || "sched.nofc"))}</p>`;
-    else if (plan) {
-      if (ev.connected === false) html += `<p class="sub" style="margin-top:12px">${esc(t("sched.unplugged"))}</p>`;
-      if (!plan.feasible) html += `<p class="banner" role="status" style="margin-top:12px">${uiIcon("warn", 18)}<span>${esc(t("sched.short", { kwh: plan.short_kwh.toLocaleString(lc, { maximumFractionDigits: 1 }), by: hm(sc.deadline) }))}</span></p>`;
-      const slots = plan.slots, top = Math.max(0.1, ...slots.map((x) => x.kwh));
-      const day = (iso) => new Date(iso).toLocaleDateString(lc, { weekday: "short", timeZone });
-      this._hv.sched = {
-        n: slots.length,
-        at: (i) => ({ html: this._tipHtml(i === 0 ? t("sched.now") : hm(slots[i].t), [["pv", t("n.sun"), this._kwh(slots[i].pv_kwh || 0, 1)], ["grid", t("n.grid"), this._kwh(slots[i].grid_kwh || 0, 1)]].filter((r, k) => k === 0 ? slots[i].pv_kwh > 0 : slots[i].grid_kwh > 0), slots[i].kwh > 0 ? "" : t("hv.noCharge")) }),
-      };
-      html += `<div class="sbars" data-hv="sched" role="img" aria-label="${esc(t("sched.aria") + ". " + t("sched.sum", { total: this._kwh(slots.reduce((a, x) => a + x.kwh, 0), 1), peak: this._kwh(top, 1), at: hm(slots[slots.map((x) => x.kwh).indexOf(Math.max(...slots.map((x) => x.kwh)))].t) }))}">${slots.map((x, i) => `<div class="sb${i === 0 ? " now" : ""}">`
-        + (x.pv_kwh > 0 ? `<i style="height:${(x.pv_kwh / top * 100).toFixed(1)}%;background:var(--pv)"></i>` : "")
-        + (x.grid_kwh > 0 ? `<i style="height:${(x.grid_kwh / top * 100).toFixed(1)}%;background:var(--grid)"></i>` : "") + "</div>").join("")}</div>`
-        + `<div class="sax"><span>${esc(t("sched.now"))}</span><span>${esc(t("sched.legend"))}</span><span>${esc(hm(sc.deadline))}</span></div>`;
-      const ct = (v) => `${(Math.round(v * 1000) / 10 || 0).toLocaleString(lc, { maximumFractionDigits: 1 })} ct/kWh`;
-      html += `<div class="stats">${this._stat(t("sched.cost"), this._money(plan.cost_eur), plan.saving_eur >= 0.01 ? t("sched.vsNow", { x: this._money(plan.cost_asap_eur) }) : "", plan.saving_eur >= 0.01 ? "hl" : "")}`
-        + (plan.saving_eur >= 0.01 ? this._stat(t("sched.save"), this._money(plan.saving_eur)) : "")
-        + (plan.pv_kwh > 0 ? this._stat(t("sched.sun"), `${Math.round(plan.pv_share * 100)} %`) : "")
-        + (plan.last_end ? this._stat(t("sched.doneAt"), hm(plan.last_end), day(plan.last_end) !== day(new Date().toISOString()) ? day(plan.last_end) : "") : "") + "</div>";
-      const wins = [];
-      slots.forEach((x, i) => {
-        if (x.kwh <= 0.05) return;
-        const w = wins[wins.length - 1];
-        if (w && w.end === i) { w.end = i + 1; w.items.push(x); } else wins.push({ start: i, end: i + 1, items: [x] });
-      });
-      if (wins.length) {
-        html += `<ol class="route win">${wins.map((w) => {
-          const kwh = w.items.reduce((a, x) => a + x.kwh, 0), pv = w.items.reduce((a, x) => a + x.pv_kwh, 0), grid = kwh - pv;
-          const src = t(pv > 0.05 && grid > 0.05 ? "sched.src.mix" : pv > 0.05 ? "sched.src.pv" : "sched.src.grid");
-          const price = grid > 0.05 ? ct(Math.max(...w.items.filter((x) => x.grid_kwh > 0).map((x) => x.price))) : "";
-          const from = w.start === 0 ? t("sched.now") : hm(w.items[0].t), to = hm(new Date(new Date(w.items[w.items.length - 1].t).getTime() + 3600000).toISOString());
-          return `<li><b>${esc(t("sched.winTitle", { from, to }))}</b><span>${esc(t("sched.win", { kwh: kwh.toLocaleString(lc, { maximumFractionDigits: 1 }), src, price }))}</span></li>`;
-        }).join("")}</ol>`;
-        if (plan.first && wins[0].start > 0) html += `<p class="rest">${esc(t("sched.wait"))}</p>`;
-      }
-    }
-    html += this._schedLog(sc.log);
-
-    this._put(box, html);
+    // The plan itself is shown in the car card; this column only holds the settings.
+    box.hidden = true;
+    this._put(box, "");
     this._renderCarSet(sc);
   }
 

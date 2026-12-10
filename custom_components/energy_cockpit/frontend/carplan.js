@@ -1,12 +1,11 @@
-// Two trial views of the car's charging plan on the "Planen" page, switchable against the
-// classic one: A puts the answer first (one sentence, timeline, choices with their outcome),
-// B asks three questions and shows the result next to them. Both work on fixed and dynamic
-// prices: with the same price in every hour the timeline shows the sun instead of prices.
+// The car's charging plan on the "Planen" page: three questions on the left, the result on the
+// right, the car's charge on top.
+// Works on fixed and dynamic prices: with the same price in every hour the timeline shows the
+// sun instead of prices.
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ esc, uiIcon }, { t }, { icon: tileIcon }] = await Promise.all([mod("ui.js"), mod("i18n.js"), mod("tile-map.js")]);
+const [{ esc, uiIcon, info }, { t }, { icon: tileIcon }] = await Promise.all([mod("ui.js"), mod("i18n.js"), mod("tile-map.js")]);
 
-export const CAR_VIEWS = ["old", "a", "b"];
 const TIMES = ["06:00", "06:30", "07:00", "07:30", "08:00", "12:00", "17:00", "18:00"];
 
 // The same price in every hour of the plan: then only the sun makes a difference.
@@ -207,18 +206,6 @@ function head(P, ev, sc, m, withAuto) {
     + `<span class="cst${p.state === "charging" ? " on" : ""}">${esc(parts.join(" · "))}</span></div>${withAuto ? P._autoBox(sc) : ""}</div>`;
 }
 
-function viewA(P, ev, sc, m) {
-  const h = headline(P, m);
-  let html = head(P, ev, sc, m, true);
-  html += `<h2 class="xans">${sentence(P, m, h.text, m.admin)}</h2>`;
-  if (!m.nx && m.admin) html += `<div class="acts" style="margin-top:10px"><button type="button" class="btn" data-x="edit" aria-expanded="${!!P._xEd}">${uiIcon("plan", 18)}${esc(t("x.addDep"))}</button></div>`;
-  if (h.sub) html += `<p class="xsub">${esc(h.sub)}</p>`;
-  html += editor(P, m);
-  if (m.plan) html += timeline(P, m) + options(P, m, false);
-  html += P._schedLog(sc.log) + rules(P, m, sc);
-  return html;
-}
-
 function viewB(P, ev, sc, m) {
   const { nx, plan, lc } = m;
   // 1. When: the quick choices, marked when they are the next departure.
@@ -254,8 +241,15 @@ function viewB(P, ev, sc, m) {
   const top = `<div class="xtop">${head(P, ev, sc, m, true)}${bar}</div>`;
 
   // The result.
-  let right = `<div class="xright"><h3 class="xeyebrow">${esc(t("x.res"))}</h3>`;
-  if (plan) {
+  // The eyebrow carries the explanation of how the plan is worked out.
+  let right = `<div class="xright"><div class="xeyeh"><h3 class="xeyebrow">${esc(t("x.res"))}</h3>${info(esc(t("sched.about")), t("x.res"))}</div>`;
+  const p0 = m.p;
+  if (!p0.known) {
+    // Charge level or battery size unknown: no line and no plan, only the way to fix it.
+    right += `<p class="xsub">${esc(t("car.missing"))}</p>`
+      + (m.admin ? `<div class="acts" style="margin-top:10px"><button type="button" class="btn" data-act="goto" data-tab="einstellungen">${uiIcon("gear", 18)}${esc(t("car.add"))}</button></div>` : "");
+  } else if (plan) {
+    if (ev.connected === false) right += `<p class="xnote">${esc(t("sched.unplugged"))}</p>`;
     const doneAt = plan.last_end ? m.tm(plan.last_end) : "";
     const txt = !plan.feasible ? t("x.head.short", { when: P._schedWhen(nx.at), goal: pct(m.goal), reach: pct(m.reach(plan)) })
       : m.fixed && plan.pv_share >= 0.05 ? t("x.res.sun", { at: doneAt, goal: pct(m.goal), p: share(plan.pv_share) })
@@ -281,6 +275,10 @@ function viewB(P, ev, sc, m) {
     const h = headline(P, m);
     right += `<h2 class="xans">${sentence(P, m, h.text, false)}</h2>${h.sub ? `<p class="xsub">${esc(h.sub)}</p>` : ""}${P._carNow(ev, sc)}${P._carStats(ev)}`;
   }
+  // Enough spare sun for the car right now, while it is not charging.
+  const sun = P._data.surplus_w;
+  if (p0.known && p0.state !== "charging" && sun != null && ev.min_pv_kw != null && sun >= ev.min_pv_kw * 1000)
+    right += `<p class="xnote sun">${tileIcon("sun").replace("<svg", '<svg width="16" height="16"')}${esc(t("car.sunNow", { x: P._fmt(sun) }))}</p>`;
   right += "</div>";
   // What the automation did: below both columns, folded.
   const log = P._schedLog(sc.log);
@@ -302,19 +300,13 @@ export function openEditor(P) {
   return { day: P._haNow(1).date, t: "07:00", goal: Math.round(ev?.target ?? 80), scope: "once" };
 }
 
-export function renderCarX(P, ev, sc, view) {
+export function renderCarX(P, ev, sc) {
   const m = model(P, ev, sc);
-  return view === "b" ? viewB(P, ev, sc, m) : viewA(P, ev, sc, m);
-}
-
-export function carViewSwitch(view) {
-  return `<span>${esc(t("x.view"))}</span><div class="seg" role="group" aria-label="${esc(t("x.view"))}">`
-    + CAR_VIEWS.map((v) => `<button type="button" data-cv="${v}" aria-pressed="${v === view}">${esc(t(`x.view.${v}`))}</button>`).join("") + "</div>";
+  return viewB(P, ev, sc, m);
 }
 
 export const CARX_STYLE = `
-.cvsw{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
-.car.x #carbody,.car.x .carcols>#sched{display:none}
+.car.x .carcols>#sched{display:none}
 .car.x .carcols{display:none}.car.x.rules .carcols{display:block;margin-top:4px}
 .car.x .carset .cs-st{display:none}
 .car.x .carcols>.carset{border-top:0}
@@ -389,7 +381,9 @@ export const CARX_STYLE = `
 .car.x.vb>#carcols{grid-column:1;grid-row:3;margin-top:0}
 .car.x.vb .xright{grid-column:2;grid-row:2/span 2;padding-top:14px;align-self:stretch}
 .car.x.vb .xlog{grid-column:1/-1;grid-row:4;border-top:1px solid var(--rule);margin-top:12px}
-.car.x.vb .xright .nowm{margin:6px 0 0}.car.x.vb .xright .stats{margin-top:14px}
+.car.x.vb .xright .nowm{margin:6px 0 0}
+.xeyeh{display:flex;align-items:center;gap:6px;margin:14px 0 0}.xeyeh .xeyebrow{margin:0}
+.xnote{display:flex;align-items:center;gap:6px;margin:8px 0 0;font-size:13px;color:var(--mute)}.xnote.sun svg{flex:none;color:var(--pv)}.car.x.vb .xright .stats{margin-top:14px}
 .car.x.vb .xleft .xrules{margin-top:0;border-top:0}
 .xleft{min-width:0}.xright{min-width:0;border-left:1px solid var(--rule);padding-left:32px}
 .xright .xans{font-size:clamp(18px,1.7vw,22px)}.xright .xplot{height:100px}.xright .xtl{margin-top:10px}
