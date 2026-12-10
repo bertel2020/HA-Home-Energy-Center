@@ -57,6 +57,7 @@ const SECTIONS = [
     { k: "ev_mode_entity", kind: "mode", when: "ev_power", unless: "ev_current", adv: true, help: true },
     { k: "ev_target_entity", kind: "target", when: "ev_power", help: true },
     { k: "ev_target", t: "num", unit: "%", min: 0, max: 100, step: 1, def: 80, when: "ev_power", unless: "ev_target_entity" },
+    { k: "ev_car_limit", kind: "target", when: "ev_power", help: true },
     { k: "ev_max_kw", t: "num", unit: "kW", min: 0.5, max: 50, step: 0.1, def: 11, when: "ev_power", adv: true },
     { k: "ev_min_pv_kw", t: "num", unit: "kW", min: 0.5, max: 50, step: 0.1, def: 1.4, when: "ev_power", adv: true, help: true },
     { k: "ev_consumption", t: "num", unit: "kWh/100 km", min: 5, max: 50, step: 0.5, def: 20, when: "ev_power", adv: true, help: true },

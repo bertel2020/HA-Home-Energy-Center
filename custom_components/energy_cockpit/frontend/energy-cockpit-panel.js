@@ -6,7 +6,7 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, getCurrency, getLang, getLocale, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, openEditor, wall, CARX_STYLE }] =
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, getCurrency, getLang, getLocale, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, openEditor, wall, barCtl, CARX_STYLE }] =
   await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js")]);
 
 const PAUSE_KEY = "energy-cockpit-trains-paused";
@@ -1935,16 +1935,16 @@ class EnergyCockpitPanel extends HTMLElement {
   }
 
   // What is missing until the car's target: energy, time, range, grid cost and tomorrow's sun.
-  _carStats(ev, planned = false) {
+  // slim: without energy, time and range, which the charge bar above already shows.
+  _carStats(ev, planned = false, slim = false) {
     const p = ev.plan || {};
     if (!p.known) return "";
     const km = (v) => (v == null ? "" : `${v.toLocaleString(this._lang)} km`), pvWhen = whenText(p.pv_first);
-    return `<div class="stats">`
-      + (p.done ? this._stat(t("sh.target"), t("car.reached"), "", "hl") : this._stat(t("car.missingKwh"), this._kwh(p.need_kwh)) + this._stat(t("car.duration"), this._dur(p.minutes), t("car.at", { kw: p.rate_kw.toLocaleString(this._lang) })))
-      + (p.km_now != null ? this._stat(t("car.range"), km(p.km_now), p.km_target != null && !p.done ? t("car.rangeAt", { km: km(p.km_target) }) : "") : "")
+    const html = (slim ? "" : (p.done ? this._stat(t("sh.target"), t("car.reached"), "", "hl") : this._stat(t("car.missingKwh"), this._kwh(p.need_kwh)) + this._stat(t("car.duration"), this._dur(p.minutes), t("car.at", { kw: p.rate_kw.toLocaleString(this._lang) })))
+      + (p.km_now != null ? this._stat(t("car.range"), km(p.km_now), p.km_target != null && !p.done ? t("car.rangeAt", { km: km(p.km_target) }) : "") : ""))
       + (!planned && !p.done && p.cost_eur != null ? this._stat(t("car.costGrid"), this._money(p.cost_eur)) : "")
-      + (!planned && !p.done && p.pv_hours ? this._stat(t("car.sunTomorrow"), this._kwh(p.pv_kwh), t(p.pv_covers ? "car.covers" : "car.notEnough", { when: pvWhen }), p.pv_covers ? "hl" : "") : "")
-      + "</div>";
+      + (!planned && !p.done && p.pv_hours ? this._stat(t("car.sunTomorrow"), this._kwh(p.pv_kwh), t(p.pv_covers ? "car.covers" : "car.notEnough", { when: pvWhen }), p.pv_covers ? "hl" : "") : "");
+    return html ? `<div class="stats">${html}</div>` : "";
   }
 
   // What the car does right now, as one line ("Gerade: nur Sonne, kein Termin").
@@ -2206,9 +2206,61 @@ class EnergyCockpitPanel extends HTMLElement {
         box.querySelector("#xq2o").textContent = `${v} %`;
         const pl = this._data?.ev?.plan, k = box.querySelector("#xq2k");
         if (k && pl?.km_now != null && pl.soc) k.textContent = `${Math.round(v * pl.km_now / pl.soc).toLocaleString(this._lang)} km`;
-        box.querySelector("#xq2b").hidden = this._xGoal == null;
+        const bar = box.querySelector(".cbar");
+        box.querySelector("#xq2b").hidden = this._xGoal == null || !!bar;
+        // The charge bar on top follows the slider and carries the apply button.
+        if (bar && !this._barRaf) this._barRaf = requestAnimationFrame(() => { this._barRaf = 0; this._renderCar(); });
       } else return;
       box.querySelector("#carx")._html = ""; // the DOM no longer matches the last render
+    });
+    // The goal handle on the charge bar: drag it, tap the bar, or use the arrow keys. It changes a
+    // draft (the departure's goal or the target entity's value) until applied under the bar.
+    const setGoal = (v, focus) => {
+      const ctl = barCtl(this);
+      if (!ctl || !Number.isFinite(v)) return;
+      v = Math.max(ctl.min, Math.min(ctl.max, Math.round(v / ctl.step) * ctl.step));
+      const d = ctl.cur != null && Math.round(ctl.cur) === v ? null : v;
+      if (ctl.kind === "dep") this._xGoal = d; else this._tgtDraft = d;
+      if (this._barRaf) return;
+      this._barRaf = requestAnimationFrame(() => {
+        this._barRaf = 0;
+        this._renderCar();
+        if (ctl.kind === "ent") this._renderCarSet(this._data?.ev?.schedule);
+        if (focus) this.shadowRoot.querySelector(".cbar .gh")?.focus({ preventScroll: true });
+      });
+    };
+    const barAt = (e) => {
+      const r = this.shadowRoot.querySelector(".cbar")?.getBoundingClientRect();
+      return r?.width ? (e.clientX - r.left) / r.width * 100 : NaN;
+    };
+    box.addEventListener("pointerdown", (e) => {
+      if (e.button || !e.target.closest(".cbar.drag")) return;
+      e.preventDefault();
+      setGoal(barAt(e));
+      const move = (ev) => setGoal(barAt(ev));
+      const up = () => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+        window.removeEventListener("pointercancel", up);
+        requestAnimationFrame(() => this.shadowRoot.querySelector(".cbar .gh")?.focus({ preventScroll: true }));
+      };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+      window.addEventListener("pointercancel", up);
+    });
+    box.addEventListener("keydown", (e) => {
+      if (!e.target.matches?.(".cbar .gh")) return;
+      const ctl = barCtl(this);
+      if (!ctl) return;
+      const cur = ctl.draft ?? ctl.cur ?? ctl.min;
+      const step = { ArrowRight: ctl.step, ArrowUp: ctl.step, ArrowLeft: -ctl.step, ArrowDown: -ctl.step, PageUp: 10, PageDown: -10 }[e.key];
+      if (step != null) setGoal(cur + step, true);
+      else if (e.key === "Home") setGoal(ctl.min, true);
+      else if (e.key === "End") setGoal(ctl.max, true);
+      else if (e.key === "Escape" && ctl.draft != null) { this._xGoal = null; this._tgtDraft = null; this._renderCar(); this._renderCarSet(this._data?.ev?.schedule); }
+      else if (e.key === "Enter" && ctl.draft != null) { this.shadowRoot.querySelector(".xbacts .primary")?.click(); }
+      else return;
+      e.preventDefault();
     });
     box.addEventListener("change", (e) => {
       if (e.target.id === "xtime" && this._xEd && /^\d\d:\d\d$/.test(e.target.value)) { this._xEd.t = e.target.value; this._renderCar(); }
@@ -2241,6 +2293,11 @@ class EnergyCockpitPanel extends HTMLElement {
           sendWeek(wd, { t: ed.t, goal: ed.goal, unit: "%" });
         }
         this._xEd = null;
+      } else if (a === "barback") { this._xGoal = null; this._tgtDraft = null; this._renderCarSet(ev?.schedule); }
+      else if (a === "tgt" && this._tgtDraft != null && ev?.target_control) {
+        this._evControl({ target: this._tgtDraft });
+        this._tgtDraft = null;
+        this._renderCarSet(ev.schedule);
       } else if (a === "goal" && this._xGoal != null && ev?.schedule?.next) {
         const w = wall(this, ev.schedule.next.at);
         send({ once: { at: at(w.slice(0, 10), w.slice(11)), goal: this._xGoal, unit: "%" } });
@@ -2295,6 +2352,7 @@ class EnergyCockpitPanel extends HTMLElement {
       this._toast(t("car.applied"));
     } catch (e) {
       if (err) err.textContent = t("car.failed", { e: e?.message || e });
+      if (!err?.offsetParent) this._toast(t("car.failed", { e: e?.message || e }), true);
     }
   }
 

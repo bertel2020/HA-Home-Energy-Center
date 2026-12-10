@@ -20,7 +20,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_BATTERY_CAPACITY, CONF_BATTERY_RESERVE, CONF_EV_CONNECTED, CONF_EV_CONSUMPTION,
-    CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_TARGET_ENTITY,
+    CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_TARGET_ENTITY, CONF_EV_CAR_LIMIT,
     CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_PHASES, DEFAULT_EV_PHASES, OWN_MODES,
     DEFAULT_BATTERY_RESERVE, DEFAULT_EV_CONSUMPTION, DEFAULT_EV_MAX_KW, DEFAULT_EV_MIN_PV_KW,
     DEFAULT_EV_TARGET, SCHEDULE_PV_MODES, SCHEDULE_STORE_VERSION,
@@ -108,7 +108,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         c = self.conf
         ids = [c.get(CONF_GRID_POWER), c.get(CONF_HOUSE_POWER), c.get(CONF_BATTERY_POWER),
                c.get(CONF_BATTERY_SOC), c.get(CONF_EV_POWER), c.get(CONF_EV_SOC), c.get(CONF_PRICE_ENTITY),
-               c.get(CONF_EV_TARGET_ENTITY), c.get(CONF_EV_MODE_ENTITY), c.get(CONF_EV_CONNECTED),
+               c.get(CONF_EV_TARGET_ENTITY), c.get(CONF_EV_CAR_LIMIT), c.get(CONF_EV_MODE_ENTITY), c.get(CONF_EV_CONNECTED),
                c.get(CONF_EV_CURRENT), c.get(CONF_EV_ENABLE)]
         ids += c.get(CONF_PV_POWER, []) + c.get(CONF_CONSUMERS, [])
         return [i for i in dict.fromkeys(ids) if i]
@@ -811,6 +811,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "id": c[CONF_EV_POWER], "name": self.name_of(c[CONF_EV_POWER]), "w": inp.ev if inp else None,
             "soc": inp.ev_soc if inp else None, "capacity_kwh": c.get(CONF_EV_CAPACITY),
             "target": self.ev_target(), "target_control": target_ctl,
+            # The car's own limit, apart from the cockpit's target: the car stops there on its own.
+            "car_limit": self._number(c.get(CONF_EV_CAR_LIMIT)),
             "mode": self.mode_now() if self.own_control or c.get(CONF_EV_MODE_ENTITY) else None,
             "mode_options": self._mode_options(), "own_control": self.own_control,
             "charger": {"on": self._charger_on, "amps": self._number(c.get(CONF_EV_CURRENT))} if self.own_control else None,

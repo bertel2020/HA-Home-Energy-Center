@@ -206,6 +206,62 @@ function head(P, ev, sc, m, withAuto) {
     + `<span class="cst${p.state === "charging" ? " on" : ""}">${esc(parts.join(" · "))}</span></div>${withAuto ? P._autoBox(sc) : ""}</div>`;
 }
 
+// What the goal handle on the bar changes: the goal of the next departure, the target entity
+// (e.g. evcc), or nothing when the target is a fixed value of the settings.
+export function barCtl(P, ev = P._data?.ev) {
+  if (!P._hass?.user?.is_admin || !ev?.plan?.known) return null;
+  if (ev.schedule?.next) return { kind: "dep", min: 20, max: 100, step: 5, draft: P._xGoal, cur: ev.schedule.next.soc };
+  const tc = ev.target_control;
+  return tc ? { kind: "ent", min: tc.min, max: tc.max, step: tc.step || 1, draft: P._tgtDraft, cur: ev.target } : null;
+}
+
+// The car's charge from now to the goal, with range, energy and the car's own limit.
+function carBar(P, ev, m) {
+  const p = m.p, soc = m.soc, lc = m.lc;
+  if (!p.known || soc == null) return "";
+  const ctl = barCtl(P, ev), draft = ctl?.draft ?? null;
+  const g = draft ?? m.goal ?? null, lim = ev.car_limit;
+  const pos = (v) => `${Math.max(0, Math.min(100, v))}%`;
+  const km = (v) => (m.kmPer != null ? `${Math.round(v * m.kmPer).toLocaleString(lc)} km` : "");
+  const edge = (v) => (v >= 92 ? " e" : v <= 8 ? " s" : "");
+  // Labels of "now" and the goal side by side when the two are close.
+  // The two labels lean away from each other, so they never meet, however narrow the card.
+  let nowCls = edge(soc), goalCls = g != null ? edge(g) : "";
+  if (g != null && g >= soc) { nowCls = soc >= 20 ? " e" : " s"; goalCls = g <= 80 ? " s" : " e"; }
+  else if (g != null) { goalCls = g >= 20 ? " e" : " s"; nowCls = soc <= 80 ? " s" : " e"; }
+  const over = g != null && lim != null && lim < g - 0.5;
+  const top = g != null && g > soc ? (over ? Math.max(soc, lim) : g) : soc;
+  let seg = "";
+  if (g != null && g > soc) {
+    seg += `<div class="plan" style="left:${pos(soc)};width:${pos(top - soc)}"></div>`;
+    if (over && g > top) seg += `<div class="plan over" style="left:${pos(top)};width:${pos(g - top)}"></div>`;
+  }
+  const goalName = t(ctl?.kind === "dep" || (m.nx && !ctl) ? "bar.goalDep" : "bar.goalApp");
+  const gKm = g != null ? km(g) : "";
+  const handle = g == null ? "" : ctl
+    ? `<span class="st goal gh${draft != null ? " draft" : ""}" style="left:${pos(g)}" role="slider" tabindex="0" aria-label="${esc(goalName)}" aria-valuemin="${ctl.min}" aria-valuemax="${ctl.max}" aria-valuenow="${Math.round(g)}" aria-valuetext="${esc(pct(g) + (gKm ? `, ${gKm}` : ""))}"></span>`
+    : `<span class="st goal" style="left:${pos(g)}"></span>`;
+  const limMark = lim != null ? `<span class="clim${over ? " warn" : ""}" style="left:${pos(lim)}" aria-hidden="true"></span><span class="lb dn clb${edge(lim)}${over ? " warn" : ""}" style="left:${pos(lim)}">${tileIcon("car").replace("<svg", '<svg width="14" height="14"')}${esc(t("bar.carLimit", { p: pct(lim) }))}</span>` : "";
+  const line = `<div class="line cbar${ctl ? " drag" : ""}" style="--c:var(--ev)" data-min="${ctl?.min ?? 0}" data-max="${ctl?.max ?? 100}">`
+    + `<div class="rail"></div><div class="fill" style="width:${pos(soc)}"></div>${seg}${limMark}`
+    + `<span class="st now" style="left:${pos(soc)}"></span><span class="st end" style="left:100%"></span>${handle}`
+    + `<span class="lb up${nowCls}" style="left:${pos(soc)}"><b>${pct(soc)}</b>${esc(t("now"))}${p.km_now != null ? `<i> · </i><span>${esc(`${p.km_now.toLocaleString(lc)} km`)}</span>` : ""}</span>`
+    + (g != null && Math.abs(g - soc) >= 1 ? `<span class="lb up gl${goalCls}${draft != null ? " draft" : ""}" style="left:${pos(g)}"><b>${pct(g)}</b>${esc(goalName)}${gKm ? `<i> · </i><span>${esc(gKm)}</span>` : ""}</span>` : "")
+    + "</div>";
+  // Facts under the bar: what is in the battery, what is missing until the goal, the car's limit.
+  const cap = m.cap, facts = [];
+  if (cap) facts.push(t("bar.inBat", { kwh: P._kwh(soc / 100 * cap, 1), cap: P._kwh(cap, 0) }));
+  if (g != null && cap) {
+    const need = Math.max(0, (Math.min(g, over ? lim : g) - soc) / 100 * cap), rate = p.rate_kw || ev.max_kw;
+    facts.push(need < 0.05 ? t("bar.done") : t("bar.need", { kwh: P._kwh(need, 1), dur: rate ? P._dur(need / rate * 60) : "–", km: m.kmPer != null ? `${Math.round((Math.min(g, over ? lim : g) - soc) * m.kmPer).toLocaleString(lc)} km` : "" }));
+  }
+  const acts = draft != null && ctl
+    ? `<span class="xbacts"><button type="button" class="btn primary sm" data-x="${ctl.kind === "dep" ? "goal" : "tgt"}">${esc(t(ctl.kind === "dep" ? "bar.applyDep" : "bar.applyEnt", { p: pct(draft) }))}</button><button type="button" class="btn sm" data-x="barback">${esc(t("cancel"))}</button></span>`
+    : ctl ? `<span class="xbhint">${esc(t(ctl.kind === "dep" ? "bar.dragDep" : "bar.dragEnt"))}</span>` : "";
+  const warn = over ? `<p class="xnote warn">${esc(t("bar.limitLow", { car: pct(lim), goal: pct(g) }))}</p>` : "";
+  return `<div class="xbar">${line}<div class="xfacts">${facts.map((f) => `<span>${esc(f)}</span>`).join("")}${acts}</div>${warn}</div>`;
+}
+
 function viewB(P, ev, sc, m) {
   const { nx, plan, lc } = m;
   // 1. When: the quick choices, marked when they are the next departure.
@@ -224,20 +280,16 @@ function viewB(P, ev, sc, m) {
   // 2. How full: a draft until applied, for this departure only.
   const g = P._xGoal ?? m.goal ?? 80;
   const km = (v) => (m.kmPer != null ? ` · ${Math.round(v * m.kmPer).toLocaleString(lc)} km` : "");
+  const bar = carBar(P, ev, m);
   const q2 = `<div class="xq"><div class="qh"><span class="qn">2</span><h4><label for="xq2">${esc(t("x.q2"))}</label></h4><output id="xq2o" for="xq2">${pct(g)}</output></div>`
     + `<input type="range" id="xq2" min="20" max="100" step="5" value="${g}"${nx && m.admin ? "" : " disabled"}>`
     + `<div class="xsl"><span>${esc(m.soc != null ? `${t("now")} ${pct(m.soc)}${km(m.soc)}` : "")}</span><span id="xq2k">${esc(km(g).replace(" · ", ""))}</span></div>`
-    + `<button type="button" class="btn primary" data-x="goal" id="xq2b"${P._xGoal == null ? " hidden" : ""}>${esc(t("x.q2apply"))}</button></div>`;
+    + `<button type="button" class="btn primary" data-x="goal" id="xq2b"${P._xGoal == null || bar ? " hidden" : ""}>${esc(t("x.q2apply"))}</button></div>`;
   // 3. How: the strategies with what they mean.
   const q3 = (n) => `<div class="xq"><div class="qh"><span class="qn">${n}</span><h4>${esc(t(m.fixed ? "x.q3fixed" : "x.q3"))}</h4></div>${options(P, m, true)}</div>`;
   // Without a departure there is no goal to ask for, only how to charge.
   const left = `<div class="xleft">${q1}${nx ? q2 + (plan ? q3(3) : "") : q3(2)}${rules(P, m, sc)}</div>`;
   // On top, across both columns: the car, the automation and its charge from now to the goal.
-  const p = m.p;
-  const bar = p.known && m.soc != null ? P._line("ev", m.soc, m.goal, {
-    aria: t("car.aria", { soc: pct(m.soc), km: p.km_now != null ? `${p.km_now.toLocaleString(lc)} km` : "", target: pct(m.goal ?? m.soc) }),
-    marks: [{ v: m.soc, html: `<b>${pct(m.soc)}</b>${esc(t("now"))}` }, ...(m.goal != null && m.goal > m.soc + 6 ? [{ v: m.goal, html: `<b>${pct(m.goal)}</b>${esc(t("target"))}` }] : [])],
-  }) : "";
   const top = `<div class="xtop">${head(P, ev, sc, m, true)}${bar}</div>`;
 
   // The result.
@@ -273,7 +325,7 @@ function viewB(P, ev, sc, m) {
     right += `<ol class="xsteps">${st.map(([at, c, main, sub], i) => `<li class="${i && c !== "ink" && c !== "faint" ? "do" : ""}" style="--c:var(--${c})"><time>${esc(at)}</time><i aria-hidden="true"></i><span>${esc(main)}${sub ? `<small>${esc(sub)}</small>` : ""}</span></li>`).join("")}</ol>`;
   } else {
     const h = headline(P, m);
-    right += `<h2 class="xans">${sentence(P, m, h.text, false)}</h2>${h.sub ? `<p class="xsub">${esc(h.sub)}</p>` : ""}${P._carNow(ev, sc)}${P._carStats(ev)}`;
+    right += `<h2 class="xans">${sentence(P, m, h.text, false)}</h2>${h.sub ? `<p class="xsub">${esc(h.sub)}</p>` : ""}${P._carNow(ev, sc)}${P._carStats(ev, false, true)}`;
   }
   // Enough spare sun for the car right now, while it is not charging.
   const sun = P._data.surplus_w;
@@ -376,7 +428,24 @@ export const CARX_STYLE = `
 .car.x.vb>#carx,.car.x.vb .xbgrid{display:contents}
 .car.x.vb>*{grid-column:1/-1}
 .car.x.vb .xtop{grid-column:1/-1;grid-row:1;padding-bottom:4px;border-bottom:1px solid var(--rule)}
-.car.x.vb .xtop .line{margin:44px 11px 34px}
+.car.x.vb .xtop .line{margin:62px 11px 40px}
+.xbar{padding-bottom:10px}
+.cbar.drag{touch-action:none;cursor:pointer}
+.cbar .plan.over{background:repeating-linear-gradient(90deg,var(--warnc) 0 10px,transparent 10px 16px)}
+.cbar .gh{cursor:grab;z-index:2;width:28px;height:28px;margin:-14px 0 0 -14px;background:var(--surface);box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.cbar .gh:active{cursor:grabbing}.cbar .gh:focus-visible{outline:3px solid color-mix(in srgb,var(--ev) 50%,transparent);outline-offset:2px}
+.cbar .gh.draft{background:var(--ev)}
+.cbar .lb.gl b{color:color-mix(in srgb,var(--ev) 70%,var(--ink))}.cbar .lb.draft b{text-decoration:underline dotted;text-underline-offset:4px}
+.cbar .clim{position:absolute;top:-8px;width:3px;height:30px;margin-left:-1.5px;border-radius:2px;background:var(--ink);opacity:.55;z-index:1}
+.cbar .clim.warn{background:var(--warnc);opacity:1}
+.cbar .lb.clb{display:inline-flex;align-items:center;gap:4px;top:calc(100% + 10px);font-size:12px}.cbar .lb.clb svg{flex:none}
+.cbar .lb.clb.warn{color:var(--warnc);font-weight:600}
+.xfacts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;font-size:14px;color:var(--mute)}
+.xbacts{display:inline-flex;flex-wrap:wrap;gap:8px;margin-left:auto;min-width:0}.xbhint{margin-left:auto;font-size:13px;color:var(--faint)}
+.btn.sm{min-height:32px;padding:4px 12px;font-size:14px}
+.xnote.warn{color:var(--warnc);font-weight:600}
+.cbar .lb i{font-style:normal}
+@media (max-width:600px){.xbacts,.xbhint{margin-left:0;flex-basis:100%}.cbar .lb.up i{display:none}.cbar .lb.up span{display:block}.car.x.vb .xtop .line{margin-top:78px}}
 .car.x.vb .xleft{grid-column:1;grid-row:2}
 .car.x.vb>#carcols{grid-column:1;grid-row:3;margin-top:0}
 .car.x.vb .xright{grid-column:2;grid-row:2/span 2;padding-top:14px;align-self:stretch}

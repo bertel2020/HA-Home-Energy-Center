@@ -20,6 +20,7 @@ CONF_EV_SOC: Final = "ev_soc"
 CONF_EV_CAPACITY: Final = "ev_capacity"
 CONF_EV_TARGET: Final = "ev_target"  # fixed target charge level in %
 CONF_EV_TARGET_ENTITY: Final = "ev_target_entity"  # e.g. evcc limit SoC (number)
+CONF_EV_CAR_LIMIT: Final = "ev_car_limit"  # the car's own charge limit (read only, %)
 CONF_EV_MODE_ENTITY: Final = "ev_mode_entity"  # e.g. evcc charge mode (select)
 CONF_EV_CONNECTED: Final = "ev_connected"  # binary_sensor: car plugged in
 # Own wallbox control (replaces evcc): the charging current and a way to start and stop charging.

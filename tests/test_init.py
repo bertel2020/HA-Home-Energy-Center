@@ -213,9 +213,10 @@ async def test_ev_control_is_admin_only_and_validated(hass: HomeAssistant, hass_
     hass.states.async_set("select.evcc_mode", "pv", {"options": ["off", "pv", "minpv", "now"]})
     hass.states.async_set("number.evcc_limit", "80", {"min": 20, "max": 100, "step": 5})
     hass.states.async_set("binary_sensor.evcc_connected", "off")
+    hass.states.async_set("sensor.car_limit", "70", {ATTR_UNIT_OF_MEASUREMENT: "%"})
     data = {**MAPPING, "ev_power": "sensor.ev", "ev_soc": "sensor.ev_soc", "ev_capacity": 94.9,
             "ev_mode_entity": "select.evcc_mode", "ev_target_entity": "number.evcc_limit",
-            "ev_connected": "binary_sensor.evcc_connected"}
+            "ev_connected": "binary_sensor.evcc_connected", "ev_car_limit": "sensor.car_limit"}
     entry = MockConfigEntry(domain=DOMAIN, data=data)
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
@@ -227,6 +228,8 @@ async def test_ev_control_is_admin_only_and_validated(hass: HomeAssistant, hass_
     ev = entry.runtime_data.payload()["ev"]
     assert ev["mode"] == "pv" and ev["target"] == 80 and ev["connected"] is False
     assert ev["target_control"] == {"min": 20, "max": 100, "step": 5}
+    # The car's own limit is shown apart from the cockpit's target.
+    assert ev["car_limit"] == 70
     assert ev["plan"]["need_kwh"] == 29.4 and ev["plan"]["state"] == "unplugged"
     assert hass.states.get("binary_sensor.energy_cockpit_enough_sun_for_the_car").state == "off"
 

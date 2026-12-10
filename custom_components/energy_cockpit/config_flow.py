@@ -14,7 +14,7 @@ from homeassistant.helpers import selector as sel
 from .const import (
     CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT,
     CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, CONF_EV_CONNECTED, CONF_EV_CONSUMPTION,
-    CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_TARGET_ENTITY,
+    CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_TARGET_ENTITY, CONF_EV_CAR_LIMIT,
     CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_PHASES, DEFAULT_EV_PHASES, CONF_ICONS, CONF_NAMES,
     DEFAULT_BATTERY_RESERVE, DEFAULT_EV_CONSUMPTION, DEFAULT_EV_MAX_KW, DEFAULT_EV_MIN_PV_KW,
     DEFAULT_EV_TARGET,
@@ -89,6 +89,7 @@ def car_schema(v: dict[str, Any]) -> vol.Schema:
         _opt(CONF_EV_CAPACITY, v): KWH,
         _opt(CONF_EV_TARGET_ENTITY, v): TARGET_ENTITY,
         vol.Required(CONF_EV_TARGET, default=v.get(CONF_EV_TARGET, DEFAULT_EV_TARGET)): PERCENT,
+        _opt(CONF_EV_CAR_LIMIT, v): TARGET_ENTITY,
         _opt(CONF_EV_MODE_ENTITY, v): MODE_ENTITY,
         _opt(CONF_EV_CONNECTED, v): CONNECTED,
         _opt(CONF_EV_CURRENT, v): CURRENT,
@@ -145,7 +146,7 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
             errors[key] = "entity_not_found"
         elif unit not in PRICE_UNITS:
             errors[key] = "invalid_price_unit"
-    for key in (CONF_EV_TARGET_ENTITY, CONF_EV_MODE_ENTITY, CONF_EV_CONNECTED, CONF_EV_CURRENT, CONF_EV_ENABLE, CONF_EV_DISABLE):
+    for key in (CONF_EV_TARGET_ENTITY, CONF_EV_CAR_LIMIT, CONF_EV_MODE_ENTITY, CONF_EV_CONNECTED, CONF_EV_CURRENT, CONF_EV_ENABLE, CONF_EV_DISABLE):
         if data.get(key) and hass.states.get(data[key]) is None:
             errors[key] = "entity_not_found"
     # Own wallbox control needs the current and a way to start and stop: a switch, or two buttons.
