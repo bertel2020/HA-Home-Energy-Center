@@ -92,6 +92,7 @@
         "state": {
           "off": "Off",
           "pv": "Solar only",
+          "minpv": "Solar plus minimum",
           "now": "Now"
         }
       }

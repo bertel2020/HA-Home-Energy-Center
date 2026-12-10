@@ -8,6 +8,10 @@ feeds it every 30 seconds and carries out what it decides.
 - "pv": only with what would otherwise go to the grid. It starts once the solar surplus
   carries the smallest current for a while and stops once it has been missing for a while,
   so a passing cloud neither starts nor stops the car.
+- "minpv": always at least the smallest current, more while the sun gives more.
+
+Watch looks at what the wallbox does after a command: someone else changed it (an app, an
+automation, another charge controller), or it is allowed to charge and the car takes nothing.
 """
 
 from __future__ import annotations
@@ -68,6 +72,9 @@ class Charger:
             self.reset()
             return Decision(True, max_a)
         amps = math.floor(avail_w / (VOLTS * phases)) if avail_w is not None else 0
+        if mode == "minpv":
+            self.reset()
+            return Decision(True, max(min_a, min(max_a, amps)))
         if amps >= min_a:
             self.short_since = None
             if not is_on:
@@ -86,3 +93,78 @@ class Charger:
             self.short_since = None
             return Decision(False, min_a)
         return Decision(True, min_a)  # keep going at the smallest current for a while
+
+
+# Time the wallbox gets to show what it was told, before a difference counts.
+SETTLE_S = 90.0
+# The car draws power although the cockpit stopped it: charging, not a standby load.
+CHARGING_W = 1000.0
+# Allowed to charge, but the car takes less than this for STALL_S: it does not charge.
+IDLE_W = 100.0
+STALL_S = 300.0
+
+
+@dataclass(slots=True)
+class Watch:
+    """Compares what the cockpit told the wallbox with what it does.
+
+    A difference counts as someone else's only once the wallbox had shown the cockpit's own
+    value: a wallbox that ignores a command, or is slow to report it, is not someone else.
+    """
+
+    amps: float | None = None  # current sent last
+    amps_at: float = 0.0
+    amps_seen: bool = False  # the wallbox showed that current since
+    on: bool | None = None  # start or stop sent last
+    on_at: float = 0.0
+    on_seen: bool = False  # the switch showed it, or (stopped) the car stopped drawing
+    draw_since: float | None = None  # drawing power although stopped
+    idle_since: float | None = None  # allowed to charge, but drawing nothing
+
+    def reset(self) -> None:
+        self.amps = self.on = self.draw_since = self.idle_since = None
+        self.amps_seen = self.on_seen = False
+
+    def sent_amps(self, now: float, amps: float) -> None:
+        self.amps, self.amps_at, self.amps_seen = float(amps), now, False
+
+    def sent_on(self, now: float, on: bool) -> None:
+        self.on, self.on_at, self.on_seen = on, now, False
+        self.draw_since = self.idle_since = None
+
+    def foreign(self, now: float, *, amps: float | None, switch: bool | None, power_w: float | None) -> str | None:
+        """What someone else changed: "current", "switch" (stopped or started it) or "start"; None: nothing.
+
+        switch: the state of an enable switch, None behind buttons. power_w: what the car draws.
+        """
+        if self.amps is not None and amps is not None:
+            if abs(amps - self.amps) < 0.5:
+                self.amps_seen = True
+            elif self.amps_seen and now - self.amps_at >= SETTLE_S:
+                return "current"
+        if self.on is not None and switch is not None:
+            if switch == self.on:
+                self.on_seen = True
+            elif self.on_seen and now - self.on_at >= SETTLE_S:
+                return "switch"
+        # Behind buttons only the power tells: stopped, the car stopped drawing, then draws again.
+        if self.on is False and switch is None and power_w is not None:
+            if power_w < CHARGING_W:
+                if now - self.on_at >= SETTLE_S:
+                    self.on_seen = True
+                self.draw_since = None
+            elif self.on_seen:
+                if self.draw_since is None:
+                    self.draw_since = now
+                if now - self.draw_since >= SETTLE_S:
+                    return "start"
+        return None
+
+    def stalled(self, now: float, *, on: bool, power_w: float | None) -> bool:
+        """Allowed to charge for STALL_S, and the car takes nothing."""
+        if not on or self.on is not True or power_w is None or power_w >= IDLE_W:
+            self.idle_since = None
+            return False
+        if self.idle_since is None:
+            self.idle_since = now
+        return now - self.idle_since >= STALL_S

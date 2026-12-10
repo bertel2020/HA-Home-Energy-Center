@@ -1,7 +1,7 @@
 """Own wallbox control: when to charge and with which current."""
 
 from custom_components.energy_cockpit.charger import (
-    START_DELAY_S, STOP_DELAY_S, Charger, Decision, available_w, max_amps,
+    SETTLE_S, STALL_S, START_DELAY_S, STOP_DELAY_S, Charger, Decision, Watch, available_w, max_amps,
 )
 
 KW = dict(phases=3, min_a=6, max_a=16, full=False)
@@ -61,3 +61,67 @@ def test_solar_keeps_the_smallest_current_for_a_while_before_it_stops() -> None:
     assert c.decide(mode="pv", now=STOP_DELAY_S + 10, avail_w=2000, is_on=True, **KW) == Decision(True, 6)
     # Without a grid reading there is no surplus.
     assert Charger().decide(mode="pv", now=0, avail_w=None, is_on=False, **KW) == Decision(False, 6)
+
+
+def test_minimum_plus_solar_always_charges() -> None:
+    c = Charger()
+    # No surplus at all, or no reading: the smallest current, right away.
+    assert c.decide(mode="minpv", now=0, avail_w=0, is_on=False, **KW) == Decision(True, 6)
+    assert c.decide(mode="minpv", now=0, avail_w=None, is_on=False, **KW) == Decision(True, 6)
+    # More sun, more current, up to the highest.
+    assert c.decide(mode="minpv", now=10, avail_w=6900, is_on=True, **KW) == Decision(True, 10)
+    assert c.decide(mode="minpv", now=20, avail_w=20000, is_on=True, **KW) == Decision(True, 16)
+    # A full car stops here too.
+    assert c.decide(mode="minpv", now=30, avail_w=6900, is_on=True, phases=3, min_a=6, max_a=16, full=True) == Decision(False, 6)
+
+
+def test_a_current_changed_by_someone_else() -> None:
+    w = Watch()
+    w.sent_amps(0, 10)
+    # The wallbox has not shown the new value yet: slow, not someone else.
+    assert w.foreign(30, amps=6, switch=None, power_w=0) is None
+    assert w.foreign(200, amps=6, switch=None, power_w=0) is None
+    # It shows 10 A, then later 13 A without the cockpit sending anything.
+    assert w.foreign(210, amps=10, switch=None, power_w=6900) is None
+    assert w.foreign(220, amps=13, switch=None, power_w=9000) == "current"
+    # Right after a new command the old value is no news.
+    w.sent_amps(300, 8)
+    assert w.foreign(310, amps=8, switch=None, power_w=5500) is None
+    assert w.foreign(320, amps=10, switch=None, power_w=6900) is None  # within the settle time
+    assert w.foreign(300 + SETTLE_S, amps=10, switch=None, power_w=6900) == "current"
+
+
+def test_a_switch_turned_by_someone_else() -> None:
+    w = Watch()
+    w.sent_on(0, True)
+    assert w.foreign(10, amps=None, switch=True, power_w=4000) is None
+    assert w.foreign(SETTLE_S - 1, amps=None, switch=False, power_w=0) is None
+    assert w.foreign(SETTLE_S, amps=None, switch=False, power_w=0) == "switch"
+
+
+def test_charging_started_behind_buttons() -> None:
+    w = Watch()
+    w.sent_on(0, False)
+    # The car still draws while the wallbox stops: that is the stop taking effect.
+    assert w.foreign(20, amps=None, switch=None, power_w=4000) is None
+    assert w.foreign(SETTLE_S, amps=None, switch=None, power_w=0) is None
+    # Stopped, then charging again for a while: someone pressed start.
+    assert w.foreign(SETTLE_S + 30, amps=None, switch=None, power_w=4000) is None
+    assert w.foreign(2 * SETTLE_S + 30, amps=None, switch=None, power_w=4000) == "start"
+    # A standby load is not charging.
+    w.sent_on(1000, False)
+    assert w.foreign(1000 + SETTLE_S, amps=None, switch=None, power_w=0) is None
+    assert w.foreign(2000, amps=None, switch=None, power_w=300) is None
+
+
+def test_allowed_to_charge_but_the_car_takes_nothing() -> None:
+    w = Watch()
+    w.sent_on(0, True)
+    assert not w.stalled(10, on=True, power_w=0)
+    assert not w.stalled(10 + STALL_S - 1, on=True, power_w=0)
+    assert w.stalled(10 + STALL_S, on=True, power_w=0)
+    # Once it draws, all is well again; stopped by the cockpit is never stalled.
+    assert not w.stalled(10 + STALL_S + 30, on=True, power_w=4000)
+    assert not w.stalled(10 + 3 * STALL_S, on=False, power_w=0)
+    # Without a command of the cockpit nothing is known.
+    assert not Watch().stalled(STALL_S * 3, on=True, power_w=0)

@@ -28,6 +28,8 @@ CONF_EV_CURRENT: Final = "ev_current"  # number (A), e.g. Keba charging current
 CONF_EV_ENABLE: Final = "ev_enable"  # switch / input_boolean, or a button that starts charging
 CONF_EV_DISABLE: Final = "ev_disable"  # button that stops charging, with a start button
 CONF_EV_PHASES: Final = "ev_phases"  # 1 or 3
+CONF_EV_FAULT: Final = "ev_fault"  # binary_sensor (on: fault) or sensor (a number other than 0: error code)
+CONF_EV_STATUS: Final = "ev_status"  # sensor with the wallbox's own status text, shown with notices
 CONF_EV_MAX_KW: Final = "ev_max_kw"
 CONF_EV_MIN_PV_KW: Final = "ev_min_pv_kw"
 CONF_EV_CONSUMPTION: Final = "ev_consumption"  # kWh per 100 km
@@ -69,7 +71,7 @@ SCHEDULE_STORE_VERSION: Final = 1
 # versions and "smart" in newer ones.
 SCHEDULE_PV_MODES: Final = ("pv", "smart")
 # The cockpit's own charge mode, when it drives the wallbox itself.
-OWN_MODES: Final = ("off", "pv", "now")
+OWN_MODES: Final = ("off", "pv", "minpv", "now")
 DEFAULT_EV_PHASES: Final = 3
 
 PANEL_URL: Final = "energy-cockpit"

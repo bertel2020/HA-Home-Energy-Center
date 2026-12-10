@@ -23,7 +23,7 @@ const LOOKS = ["soft", "flat"];
 const SEEN_KEY = "energy-cockpit-notices-seen";
 // Recommendations that report something unusual: they go to the notices, not to the tips.
 const ANOMALY = new Set(["long_run", "base_high", "usage_high"]);
-const EVENT_COLOR = { bat_reserve: "bat", bat_full: "bat-in", ev_charged: "ev", ev_plug: "warnc", sched_short: "warnc", price_negative: "ok" };
+const EVENT_COLOR = { bat_reserve: "bat", bat_full: "bat-in", ev_charged: "ev", ev_plug: "warnc", sched_short: "warnc", price_negative: "ok", ev_foreign: "warnc", ev_stalled: "warnc", ev_fault: "danger" };
 const SCHEMES = ["zeitarchiv", "home_assistant", "modern"];
 const MODE_KEY = "energy-cockpit-mode";
 const MODES_LOOK = ["auto", "light", "dark"];
@@ -949,6 +949,7 @@ class EnergyCockpitPanel extends HTMLElement {
       else if (a === "step") { this._back = b.dataset.d === "-1"; this._renderPeriod(); }
       else if (a === "csv") this._csv();
       else if (a === "bal-retry") { this._balAt = 0; this._loadBalance(); }
+      else if (a === "takeover") this._hass.callWS({ type: "energy_cockpit/ev_schedule", take_over: true }).catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
     }, { signal });
     this._applyScheme();
     this._applyLook();
@@ -2123,7 +2124,7 @@ class EnergyCockpitPanel extends HTMLElement {
     const until = (iso) => (this._haDate(iso) === today ? hm(iso) : at(iso));
     const q = lc.startsWith("de") ? ["„", "“"] : ["“", "”"], mode = (m) => `${q[0]}${modeName(m)}${q[1]}`;
     const pct = (v) => `${Math.round(v)} %`;
-    const COLOR = { mode: "ev", target: "ev", own_target: "accent", pause: "warnc", wait: "warnc", resume: "ok", on: "accent", fail: "danger" };
+    const COLOR = { mode: "ev", target: "ev", own_target: "accent", pause: "warnc", wait: "warnc", resume: "ok", on: "accent", fail: "danger", foreign: "warnc", take_over: "ok" };
     const line = (e) => {
       switch (e.k) {
         case "mode": {
@@ -2133,6 +2134,7 @@ class EnergyCockpitPanel extends HTMLElement {
         }
         case "target": return [t("slog.target", { to: pct(e.to), frm: e.frm != null ? pct(e.frm) : "" }), ""];
         case "own_target": return [t("slog.ownTarget", { v: pct(e.to) }), t("slog.ownTargetSub")];
+        case "foreign": return [t("slog.foreign", { what: e.what }), ""];
         case "pause": return [t(e.what === "target" ? "slog.pauseTarget" : "slog.pauseMode", { to: e.what === "target" ? pct(e.to) : mode(e.to), until: until(e.until) }), ""];
         case "release": {
           const back = [e.mode ? t("slog.backMode", { m: mode(e.mode) }) : "", e.target != null ? t("slog.backTarget", { v: pct(e.target) }) : ""].filter(Boolean).join(", ");

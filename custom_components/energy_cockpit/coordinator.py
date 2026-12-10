@@ -24,7 +24,7 @@ from homeassistant.util import dt as dt_util
 from .const import (
     CONF_BATTERY_CAPACITY, CONF_BATTERY_RESERVE, CONF_EV_CONNECTED, CONF_EV_CONSUMPTION,
     CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_TARGET_ENTITY, CONF_EV_CAR_LIMIT,
-    CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_PHASES, DEFAULT_EV_PHASES, OWN_MODES,
+    CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_FAULT, CONF_EV_PHASES, CONF_EV_STATUS, DEFAULT_EV_PHASES, OWN_MODES,
     DEFAULT_BATTERY_RESERVE, DEFAULT_EV_CONSUMPTION, DEFAULT_EV_MAX_KW, DEFAULT_EV_MIN_PV_KW,
     DEFAULT_EV_TARGET, SCHEDULE_PV_MODES, SCHEDULE_STORE_VERSION,
     CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER, CONF_ICONS, CONF_NAMES,
@@ -34,7 +34,7 @@ from .const import (
     STALE_CHECK_INTERVAL_S,
 )
 from .balance import async_get_balance
-from .charger import Charger, available_w, max_amps
+from .charger import Charger, Watch, available_w, max_amps
 from .check import plausibility
 from .events import EventLog
 from .sessions import SessionTracker, months, summary
@@ -47,6 +47,8 @@ from .planner import (
 from .model import Inputs, Snapshot, compute, cost_rate, to_watts
 
 _LOGGER = logging.getLogger(__name__)
+# Texts of a fault sensor that mean "no fault".
+FAULT_OK = frozenset({"", "ok", "none", "no error", "no_error", "noerror", "normal", "kein fehler", "keine", "0"})
 
 # Words a power sensor's name ends with that say what is measured, not what the device is.
 POWER_SUFFIX = re.compile(r"[\s_-]+(?:aktuelle\s+)?(?:leistung|wirkleistung|power|active\s+power|current\s+power)$", re.IGNORECASE)
@@ -99,6 +101,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "gentle": True, "compare": None, "restore": None, "last_set": None, "restore_target": None,
             "last_target": None, "paused_until": None, "log": [], "release_pending": None,
             "mode": "pv",  # the cockpit's own charge mode, when it drives the wallbox itself
+            "foreign": None,  # {"what", "at"}: someone else switched the wallbox, the cockpit keeps out
         }
         self._sched_hour: Any = None  # hour of that write
         self._sched_wrote: float | None = None  # monotonic time of the last own write: a wallbox may report it late
@@ -115,6 +118,9 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         # Own wallbox control: the solar control's memory and what was sent last (memory only).
         self._charger = Charger()
         self._charger_on: bool | None = None  # unknown after a start: sent again once
+        self._watch = Watch()  # what the wallbox does after a command: someone else, or a car that takes nothing
+        self._stalled = False
+        self._fault: str | None = None  # the fault reported last, so a new one becomes an event once
         self._drive_busy = False
         self._goal: float | None = None  # the appointment's goal while the plan is in charge
 
@@ -126,7 +132,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         ids = [c.get(CONF_GRID_POWER), c.get(CONF_HOUSE_POWER), c.get(CONF_BATTERY_POWER),
                c.get(CONF_BATTERY_SOC), c.get(CONF_EV_POWER), c.get(CONF_EV_SOC), c.get(CONF_PRICE_ENTITY),
                c.get(CONF_EV_TARGET_ENTITY), c.get(CONF_EV_CAR_LIMIT), c.get(CONF_EV_MODE_ENTITY), c.get(CONF_EV_CONNECTED),
-               c.get(CONF_EV_CURRENT), c.get(CONF_EV_ENABLE)]
+               c.get(CONF_EV_CURRENT), c.get(CONF_EV_ENABLE), c.get(CONF_EV_FAULT), c.get(CONF_EV_STATUS)]
         ids += c.get(CONF_PV_POWER, []) + c.get(CONF_CONSUMERS, [])
         return [i for i in dict.fromkeys(ids) if i]
 
@@ -442,6 +448,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         if mode not in OWN_MODES:
             raise ValueError(mode)
         self.sched["mode"] = mode
+        self._clear_foreign()
         await self._store.async_save(self.sched)
         self.async_update_listeners()
         await self.async_drive_charger()
@@ -595,6 +602,9 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
     async def async_set_schedule(self, change: dict[str, Any]) -> None:
         """Store what the user chose. Turning the automation off hands mode and target back."""
         was_auto = bool(self.sched.get("auto"))
+        # A tile, or "take over again": the user wants the cockpit to drive the wallbox again.
+        if change.pop("take_over", False) or "auto" in change or "strategy" in change or "hold" in change:
+            self._clear_foreign()
         if "auto" in change and bool(change["auto"]) != was_auto:
             self._log("on" if change["auto"] else "off")
             if change["auto"]:
@@ -891,6 +901,64 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             domain = eid.split(".", 1)[0]
         return await self._async_call(domain, "press", {"entity_id": eid})
 
+    @callback
+    def _clear_foreign(self) -> None:
+        """The cockpit drives the wallbox again: everything is sent anew on the next run."""
+        if not self.sched.get("foreign"):
+            return
+        self._log("take_over")
+        self.sched["foreign"] = None
+        self._watch.reset()
+        self._charger.reset()
+        self._charger_on = None
+
+    async def _async_foreign(self, what: str) -> None:
+        """Someone else switched the wallbox: note it and keep out until the user hands it back."""
+        self.sched["foreign"] = {"what": what, "at": dt_util.utcnow().isoformat(timespec="seconds")}
+        self._log("foreign", what=what)
+        self.events.add(dt_util.utcnow(), "ev_foreign", name=self.name_of(self.conf[CONF_EV_POWER]), what=what)
+        self._charger.reset()
+        await self._store.async_save(self.sched)
+        self.async_update_listeners()
+
+    @callback
+    def _set_stalled(self, stalled: bool) -> None:
+        if stalled == self._stalled:
+            return
+        self._stalled = stalled
+        if stalled:
+            self.events.add(dt_util.utcnow(), "ev_stalled", name=self.name_of(self.conf[CONF_EV_POWER]))
+        self.async_update_listeners()
+
+    def wallbox_fault(self) -> dict[str, Any] | None:
+        """The fault the wallbox reports: a binary sensor that is on, or an error code other than 0."""
+        st = self._state(self.conf.get(CONF_EV_FAULT))
+        if st is None or st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return None
+        if st.domain == "binary_sensor":
+            bad = st.state == "on"
+        else:
+            try:
+                bad = float(st.state) != 0
+            except ValueError:
+                bad = st.state.strip().lower() not in FAULT_OK
+        return {"id": st.entity_id, "name": self.name_of(st.entity_id), "state": st.state} if bad else None
+
+    def wallbox_status(self) -> dict[str, Any] | None:
+        st = self._state(self.conf.get(CONF_EV_STATUS))
+        if st is None or st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return None
+        return {"id": st.entity_id, "name": self.name_of(st.entity_id), "state": st.state}
+
+    @callback
+    def _note_fault(self) -> None:
+        """A fault that appears is an event once; it may come back only after it was gone."""
+        fault = self.wallbox_fault()
+        key = None if fault is None else fault["state"]
+        if key is not None and key != self._fault:
+            self.events.add(dt_util.utcnow(), "ev_fault", name=fault["name"], state=fault["state"])
+        self._fault = key
+
     async def async_drive_charger(self) -> None:
         """Start, stop and set the current of the wallbox from the own charge mode (every 30 s).
 
@@ -902,32 +970,63 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self._drive_busy = True
         try:
             c, inp = self.conf, self.inputs
+            now = time.monotonic()
+            self._note_fault()
             if self.ev_connected() is False:
                 self._charger.reset()
+                self._watch.reset()
                 self._charger_on = None  # whatever the wallbox does now, tell it again next time
+                self._set_stalled(False)
+                if self.sched.get("foreign"):  # unplugged: the next car starts with the cockpit in charge
+                    self.sched["foreign"] = None
+                    await self._store.async_save(self.sched)
+                    self.async_update_listeners()
                 return
             cur_id = c[CONF_EV_CURRENT]
             st = self._state(cur_id)
             if st is None or st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
                 return
+            is_on = self._charger_is_on()
+            en = self._state(c[CONF_EV_ENABLE])
+            switch = is_on if en is not None and en.domain in ("switch", "input_boolean") else None
+            if not self.sched.get("foreign"):
+                # The current only counts while the cockpit lets the car charge: stopped, some wallboxes reset it.
+                what = self._watch.foreign(now, amps=self._number(cur_id) if self._charger_on else None,
+                                           switch=switch, power_w=inp.ev)
+                if what:
+                    await self._async_foreign(what)
+            if self.sched.get("foreign"):
+                self._set_stalled(False)
+                return  # someone else drives the wallbox: the cockpit does not fight over it
             phases = int(c.get(CONF_EV_PHASES, DEFAULT_EV_PHASES))
             min_a = math.ceil(float(st.attributes.get("min", 6)))
             max_a = max(min_a, max_amps(float(st.attributes.get("max", 16)), phases,
                                         float(c.get(CONF_EV_MAX_KW, DEFAULT_EV_MAX_KW))))
             limit = self._charge_limit()
             full = inp.ev_soc is not None and limit is not None and inp.ev_soc >= limit
-            is_on = self._charger_is_on()
             d = self._charger.decide(
-                mode=self.mode_now() or "off", now=time.monotonic(), avail_w=available_w(inp.ev, inp.grid, inp.battery),
+                mode=self.mode_now() or "off", now=now, avail_w=available_w(inp.ev, inp.grid, inp.battery),
                 phases=phases, min_a=min_a, max_a=max_a, is_on=bool(is_on), full=full,
             )
             if d.on:
                 amps = self._number(cur_id)
                 if amps is None or abs(amps - d.amps) >= 0.5:
-                    await self._async_call(st.domain, "set_value", {"entity_id": cur_id, "value": d.amps})
+                    if await self._async_call(st.domain, "set_value", {"entity_id": cur_id, "value": d.amps}):
+                        self._watch.sent_amps(now, d.amps)
+                elif self._watch.amps is None or abs(self._watch.amps - d.amps) >= 0.5:
+                    self._watch.sent_amps(now, d.amps)  # already set: what the wallbox should keep
             if (is_on is None or d.on != is_on) and await self._async_switch_charger(d.on):
                 self._charger_on = d.on
+                self._watch.sent_on(now, d.on)
                 self.async_update_listeners()
+            elif self._watch.on is None and is_on is not None:
+                self._watch.sent_on(now, is_on)
+            # The car's own limit stops it on purpose: that is not a car that does not charge.
+            car_limit = self._number(c.get(CONF_EV_CAR_LIMIT))
+            at_car_limit = inp.ev_soc is not None and car_limit is not None and inp.ev_soc >= car_limit - 1
+            # Only with a car known to be plugged in: without one, an idle wallbox is just waiting.
+            self._set_stalled(self.ev_connected() is True and not at_car_limit
+                              and self._watch.stalled(now, on=d.on, power_w=inp.ev))
         finally:
             self._drive_busy = False
 
@@ -958,7 +1057,9 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "car_limit": self._number(c.get(CONF_EV_CAR_LIMIT)),
             "mode": self.mode_now() if self.own_control or c.get(CONF_EV_MODE_ENTITY) else None,
             "mode_options": self._mode_options(), "own_control": self.own_control,
-            "charger": {"on": self._charger_on, "amps": self._number(c.get(CONF_EV_CURRENT))} if self.own_control else None,
+            "charger": {"on": self._charger_on, "amps": self._number(c.get(CONF_EV_CURRENT)),
+                        "foreign": self.sched.get("foreign"), "stalled": self._stalled,
+                        "fault": self.wallbox_fault(), "status": self.wallbox_status()} if self.own_control else None,
             "connected": connected, "max_kw": max_kw, "min_pv_kw": min_pv, "plan": plan,
             "schedule": self._schedule(plan, max_kw, min_pv),
             "sessions": self._sessions_payload(),

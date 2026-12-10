@@ -997,7 +997,7 @@ async def test_own_wallbox_control_replaces_the_evcc_mode(fixed_time, hass: Home
     # Now: the highest current, then start.
     await hass.services.async_call("select", "select_option", {"entity_id": mode, "option": "now"}, blocking=True)
     assert currents == [16] and pressed[-1] == "button.keba_enable"
-    assert coordinator.payload()["ev"]["mode"] == "now" and coordinator.payload()["ev"]["mode_options"] == ["off", "pv", "now"]
+    assert coordinator.payload()["ev"]["mode"] == "now" and coordinator.payload()["ev"]["mode_options"] == ["off", "pv", "minpv", "now"]
 
     # Back to solar with 6 kW export: it keeps charging with what the sun gives, 8 A on three phases.
     hass.states.async_set("sensor.grid", "-6", KW)
@@ -1081,3 +1081,78 @@ async def test_own_number_is_not_its_own_source(hass: HomeAssistant) -> None:
     await hass.async_block_till_done()
     assert "ev_target_entity" not in entry.runtime_data.conf
     assert entry.runtime_data.ev_target() == 75
+
+
+async def test_someone_else_drives_the_wallbox(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
+    """A current changed from outside: the cockpit notes it, keeps out, and takes over again when told."""
+    _states(hass)
+    hass.states.async_set("sensor.wallbox", "0", W)
+    hass.states.async_set("sensor.ev_soc", "49", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    hass.states.async_set("binary_sensor.plugged", "on")
+    amps = {"min": 6, "max": 16, "step": 1, ATTR_UNIT_OF_MEASUREMENT: "A"}
+    hass.states.async_set("number.keba_current", "6", amps)
+    hass.states.async_set("button.keba_enable", "unknown")
+    hass.states.async_set("button.keba_disable", "unknown")
+    hass.states.async_set("sensor.keba_error", "0")
+    hass.states.async_set("sensor.keba_status", "ready for charging")
+    conf = {**MAPPING, "ev_power": "sensor.wallbox", "ev_soc": "sensor.ev_soc", "ev_capacity": 94.9, "ev_target": 80,
+            "ev_connected": "binary_sensor.plugged", "ev_current": "number.keba_current",
+            "ev_enable": "button.keba_enable", "ev_disable": "button.keba_disable", "ev_phases": 3,
+            "ev_fault": "sensor.keba_error", "ev_status": "sensor.keba_status"}
+    entry = MockConfigEntry(domain=DOMAIN, data=conf)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    currents: list[float] = []
+
+    async def press(call):
+        pass
+
+    async def set_value(call):
+        currents.append(call.data["value"])
+        hass.states.async_set(call.data["entity_id"], str(call.data["value"]), amps)
+
+    hass.services.async_register("button", "press", press)
+    hass.services.async_register("number", "set_value", set_value)
+    coordinator = entry.runtime_data
+    await coordinator.async_set_own_mode("now")
+    await coordinator.async_drive_charger()
+    assert currents == [16]
+    charger = coordinator.payload()["ev"]["charger"]
+    assert charger["foreign"] is None and charger["fault"] is None
+    assert charger["status"]["state"] == "ready for charging"
+
+    # The wallbox's app sets 10 A, well after the cockpit's own command.
+    coordinator._watch.amps_at -= 1000
+    hass.states.async_set("number.keba_current", "10", amps)
+    await coordinator.async_drive_charger()
+    charger = coordinator.payload()["ev"]["charger"]
+    assert charger["foreign"]["what"] == "current"
+    assert coordinator.sched["log"][-1]["k"] == "foreign"
+    assert any(e["id"] == "ev_foreign" for e in coordinator.events.recent())
+    # It keeps out: no fight over the current.
+    await coordinator.async_drive_charger()
+    assert currents == [16]
+
+    # "Take over again" from the panel: the cockpit sends its current again.
+    admin = await hass_ws_client(hass)
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "take_over": True})
+    assert (await admin.receive_json())["success"]
+    await coordinator.async_drive_charger()
+    assert currents == [16, 16] and coordinator.payload()["ev"]["charger"]["foreign"] is None
+    assert coordinator.sched["log"][-1]["k"] == "take_over"
+
+    # A fault code shows on the car and once among the notices.
+    hass.states.async_set("sensor.keba_error", "3")
+    await coordinator.async_refresh()
+    await coordinator.async_drive_charger()
+    await coordinator.async_drive_charger()
+    assert coordinator.payload()["ev"]["charger"]["fault"]["state"] == "3"
+    assert [e["id"] for e in coordinator.events.recent()].count("ev_fault") == 1
+
+    # Unplugged: the next car starts with the cockpit in charge again.
+    await coordinator._async_foreign("start")
+    hass.states.async_set("binary_sensor.plugged", "off")
+    await coordinator.async_refresh()
+    await coordinator.async_drive_charger()
+    assert coordinator.sched["foreign"] is None

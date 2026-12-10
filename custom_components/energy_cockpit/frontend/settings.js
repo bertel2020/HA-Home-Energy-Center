@@ -23,6 +23,8 @@ const KINDS = {
   enable: (id) => /^(switch|input_boolean|button|input_button)\./.test(id) && !own(id),
   disable: (id) => /^(button|input_button)\./.test(id) && !own(id),
   binary: (id) => id.startsWith("binary_sensor.") && !own(id),
+  fault: (id) => /^(binary_sensor|sensor)\./.test(id) && !own(id),
+  status: (id) => id.startsWith("sensor.") && !own(id),
 };
 
 // adv: behind "more options"; when: only shown once that field has a value; unless: hidden once it has one;
@@ -54,6 +56,8 @@ const SECTIONS = [
     { k: "ev_enable", kind: "enable", when: "ev_power", help: true },
     { k: "ev_disable", kind: "disable", when: "ev_power", button: "ev_enable", help: true },
     { k: "ev_phases", t: "num", unit: "", min: 1, max: 3, step: 2, def: 3, when: "ev_current", help: true },
+    { k: "ev_fault", kind: "fault", when: "ev_current", adv: true, help: true },
+    { k: "ev_status", kind: "status", when: "ev_current", adv: true, help: true },
     { k: "ev_mode_entity", kind: "mode", when: "ev_power", unless: "ev_current", adv: true, help: true },
     { k: "ev_target_entity", kind: "target", when: "ev_power", help: true },
     { k: "ev_target", t: "num", unit: "%", min: 0, max: 100, step: 1, def: 80, when: "ev_power", unless: "ev_target_entity" },

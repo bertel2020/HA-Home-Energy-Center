@@ -190,6 +190,8 @@ def _iso(value: Any) -> str:
         vol.Optional("full"): vol.In(("off", "on", "once")),
         vol.Optional("price_cap"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=-1, max=2))),
         vol.Optional("gentle"): bool,
+        # Someone else had switched the wallbox: the cockpit drives it again.
+        vol.Optional("take_over"): True,
         vol.Optional("compare"): vol.Any(None, vol.Schema({
             vol.Required("l_100km"): vol.All(vol.Coerce(float), vol.Range(min=1, max=30)),
             vol.Required("eur_l"): vol.All(vol.Coerce(float), vol.Range(min=0.5, max=5)),

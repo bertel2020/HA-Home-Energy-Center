@@ -164,13 +164,14 @@ function options(P, m) {
     } else sub = t(!m.nx ? `x.free.${k}` : `sched.stHint.${k}`);
     return `<button type="button" class="xmode ${k}${on ? " on" : ""}" data-sched="st-${k}" role="radio" aria-checked="${on}"${m.admin && m.canOff ? "" : " disabled"}>`
       + `${uiIcon(MODE_ICON[k], 26)}<b>${esc(name)}</b>${v ? `<span class="v">${esc(v)}</span>` : ""}${sub ? `<small class="${warn ? "warn" : good ? "good" : ""}">${esc(sub)}</small>` : ""}</button>`;
-  }).join("") + "</div>" + autoNote(P, m) + statusLine(P, m);
+  }).join("") + "</div>" + chargerNote(P, m) + autoNote(P, m) + statusLine(P, m);
 }
 
 // Under the tiles, while the cockpit is in charge: what it does now, until when, and why.
 function statusLine(P, m) {
   const ev = P._data?.ev, sc = ev?.schedule, now = sc?.now;
-  if (!sc?.auto || sc.paused || !now) return "";
+  // Someone else drives the wallbox: what the plan would do is not what happens.
+  if (!sc?.auto || sc.paused || !now || ev.charger?.foreign) return "";
   const { plan, nx } = m, w0 = m.wins[0], end = plan?.last_end ? m.tm(plan.last_end) : "";
   let head, sub = "";
   if (ev.connected === false) head = t("x.stat.unplugged");
@@ -202,6 +203,23 @@ function fullRow(P, m) {
   return `<div class="xfull"><span class="xfl" id="xfulll">${esc(t("x.full"))}</span><div class="seg" role="group" aria-labelledby="xfulll">`
     + ["off", "on", "once"].map((k) => `<button type="button" data-sched="full-${k}" aria-pressed="${cur === k}"${dis}>${esc(t(`x.full.${k}`))}</button>`).join("")
     + `</div>${hint ? `<p class="xfh">${esc(hint)}</p>` : ""}</div>`;
+}
+
+// Under the tiles, when the cockpit drives the wallbox itself: someone else switched it, the car
+// takes nothing although it may, or the wallbox reports a fault.
+function chargerNote(P, m) {
+  const ch = P._data?.ev?.charger;
+  if (!ch) return "";
+  const status = ch.status ? ` · ${esc(t("x.status", ch.status))}` : "";
+  let out = "";
+  if (ch.fault) out += `<p class="xauto hand" role="alert">${uiIcon("warn", 16)}<span><b>${esc(t("x.fault.head", ch.fault))}</b>${status}</span></p>`;
+  if (ch.foreign) {
+    const btn = m.admin ? ` <button type="button" class="lnk" data-act="takeover">${esc(t("x.foreign.btn"))}</button>` : "";
+    out += `<p class="xauto hand">${uiIcon("info", 16)}<span><b>${esc(t("x.foreign.head"))}</b> ${esc(t("x.foreign.text", { what: t(`x.what.${ch.foreign.what}`), at: m.tm(ch.foreign.at) }))}${btn}</span></p>`;
+  } else if (ch.stalled) {
+    out += `<p class="xauto hand">${uiIcon("info", 16)}<span><b>${esc(t("x.stall.head"))}</b> ${esc(t("x.stall.text"))}${ch.fault ? "" : status}</span></p>`;
+  }
+  return out;
 }
 
 // Under the tiles, when the cockpit is not in charge: by hand, paused, or not possible yet.
