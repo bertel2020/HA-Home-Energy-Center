@@ -371,6 +371,10 @@ async def test_schedule_plans_and_switches_the_charge_mode(fixed_time, hass: Hom
     assert sched["state"] == "ok" and sched["plan"]["feasible"] and sched["auto"] is False
     assert [s["mode"] for s in sched["plan"]["slots"][:5]] == ["off", "off", "now", "now", "now"]
     assert sched["plan"]["saving_eur"] > 0 and calls == []
+    # Every strategy in short; the chosen one matches the plan, charging right away costs most.
+    alts = sched["alts"]
+    assert set(alts) == {"cheap", "sun", "now"} and "slots" not in alts["cheap"]
+    assert alts["cheap"]["cost_eur"] == sched["plan"]["cost_eur"] <= alts["now"]["cost_eur"]
 
     # Automation on: the current hour is expensive, so the car waits.
     await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "week": [{"t": ready_by}] * 7, "auto": True})

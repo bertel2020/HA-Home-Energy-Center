@@ -256,6 +256,14 @@ def charge_schedule(
     }
 
 
+PLAN_SUMMARY = ("feasible", "short_kwh", "cost_eur", "saving_eur", "pv_kwh", "grid_kwh", "pv_share", "first", "last_end")
+
+
+def plan_summary(plan: dict[str, Any]) -> dict[str, Any]:
+    """What a plan amounts to, without its slots: to compare the strategies side by side."""
+    return {k: plan[k] for k in PLAN_SUMMARY}
+
+
 def next_deadline(now: datetime, ready_by: str, tz: Any) -> datetime | None:
     """The next time of day "HH:MM" after ``now`` (local time zone), or None if it isn't a time."""
     try:

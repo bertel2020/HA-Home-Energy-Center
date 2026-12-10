@@ -38,7 +38,7 @@ from .sessions import SessionTracker, months, summary
 from .history import async_get_history
 from .recommend import recommendations
 from .planner import (
-    STRATEGIES, SurplusHour, charge_schedule, ev_plan, hours_until_reserve, next_appointment, range_km, slots_from_hours,
+    STRATEGIES, SurplusHour, charge_schedule, ev_plan, plan_summary, hours_until_reserve, next_appointment, range_km, slots_from_hours,
     soc_for_km,
 )
 from .model import Inputs, Snapshot, compute, cost_rate, to_watts
@@ -411,7 +411,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         out: dict[str, Any] = {
             "auto": bool(sc.get("auto")), "can_auto": self.can_automate(),
             "paused": bool(sc.get("paused_until")), "held": sc.get("restore") is not None,
-            "settings": settings, "next": None, "state": "none", "plan": None, "deadline": None, "now": None,
+            "settings": settings, "next": None, "state": "none", "plan": None, "alts": None, "deadline": None, "now": None,
             "log": list(reversed(sc.get("log") or [])),
         }
         appt = next_appointment(now, sc.get("week"), sc.get("once"), tz)
@@ -442,10 +442,14 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                     known = [h["price"] for h in hist["hours"] if h.get("price") is not None]
                     price = max(known) if known else float(c.get(CONF_PRICE, DEFAULT_PRICE_CT)) / 100
                 slots = slots_from_hours(hist["hours"], now, self.surplus_w, price, appt["at"])
-                out["plan"] = charge_schedule(
+                chosen = sc.get("strategy") or "cheap"
+                plans = {s: charge_schedule(
                     slots=slots, need_kwh=need, max_kw=max_kw, min_pv_kw=min_pv_kw, feed_in=self.feed_in_eur_kwh(),
-                    min_kwh=min_kwh, strategy=sc.get("strategy") or "cheap", gentle=bool(sc.get("gentle")) and target > 80,
-                )
+                    min_kwh=min_kwh, strategy=s, gentle=bool(sc.get("gentle")) and target > 80,
+                ) for s in STRATEGIES}
+                out["plan"] = plans[chosen]
+                # Every strategy in short, so the page can show what each choice would mean.
+                out["alts"] = {s: plan_summary(p) for s, p in plans.items()}
                 out["state"] = "ok"
         out["now"] = self._want(out, below_min)
         return out

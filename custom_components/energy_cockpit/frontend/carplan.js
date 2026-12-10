@@ -1,0 +1,387 @@
+// Two trial views of the car's charging plan on the "Planen" page, switchable against the
+// classic one: A puts the answer first (one sentence, timeline, choices with their outcome),
+// B asks three questions and shows the result next to them. Both work on fixed and dynamic
+// prices: with the same price in every hour the timeline shows the sun instead of prices.
+const q = new URL(import.meta.url).search;
+const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
+const [{ esc, uiIcon }, { t }, { icon: tileIcon }] = await Promise.all([mod("ui.js"), mod("i18n.js"), mod("tile-map.js")]);
+
+export const CAR_VIEWS = ["old", "a", "b"];
+const TIMES = ["06:00", "06:30", "07:00", "07:30", "08:00", "12:00", "17:00", "18:00"];
+
+// The same price in every hour of the plan: then only the sun makes a difference.
+const isFixed = (slots) => slots.length > 0 && Math.max(...slots.map((s) => s.price)) - Math.min(...slots.map((s) => s.price)) < 0.002;
+
+// Neighbouring hours with charging, as windows.
+function windows(slots) {
+  const out = [];
+  slots.forEach((x, i) => {
+    if (x.kwh <= 0.05) return;
+    const w = out[out.length - 1];
+    if (w && w.end === i) { w.end = i + 1; w.items.push(x); } else out.push({ start: i, end: i + 1, items: [x] });
+  });
+  for (const w of out) {
+    w.kwh = w.items.reduce((a, x) => a + x.kwh, 0);
+    w.pv = w.items.reduce((a, x) => a + x.pv_kwh, 0);
+    w.grid = w.kwh - w.pv;
+    w.src = w.pv > 0.05 && w.grid > 0.05 ? "mix" : w.pv > 0.05 ? "pv" : "grid";
+    w.from = w.items[0].t;
+    w.to = new Date(new Date(w.items[w.items.length - 1].t).getTime() + 3600000).toISOString();
+    const g = w.items.filter((x) => x.grid_kwh > 0);
+    w.price = g.length ? g.reduce((a, x) => a + x.price * x.grid_kwh, 0) / g.reduce((a, x) => a + x.grid_kwh, 0) : null;
+  }
+  return out;
+}
+
+// Everything both views need, worked out once per render.
+function model(P, ev, sc) {
+  const lc = P._lang, timeZone = P._haTz();
+  const hm = (iso) => new Date(iso).toLocaleTimeString(lc, { hour: "2-digit", minute: "2-digit", timeZone });
+  const today = P._haNow().date;
+  // A time, with the weekday when it is not today.
+  const tm = (iso) => (P._haDate(iso) === today ? hm(iso) : `${new Date(iso).toLocaleDateString(lc, { weekday: "short", timeZone })} ${hm(iso)}`);
+  const p = ev.plan || {}, nx = sc.next, plan = sc.state === "ok" ? sc.plan : null;
+  const fixed = plan ? isFixed(plan.slots) : false;
+  const strat = sc.settings?.strategy || "cheap";
+  const opts = fixed ? ["sun", "now"] : ["cheap", "sun", "now"];
+  const chosen = fixed && strat === "cheap" ? "sun" : strat;
+  const cap = ev.capacity_kwh, soc = p.soc;
+  const goal = nx?.soc ?? p.target;
+  const reach = (a) => (soc == null || !cap || !plan ? null : Math.min(100, Math.round(soc + (plan.need_kwh - a.short_kwh) / cap * 100)));
+  const kmPer = p.km_now != null && soc ? p.km_now / soc : null;
+  return { lc, hm, tm, p, nx, plan, fixed, opts, chosen, cap, soc, goal, reach, kmPer, alts: sc.alts, admin: !!P._hass?.user?.is_admin, wins: plan ? windows(plan.slots) : [] };
+}
+
+const pct = (v) => `${Math.round(v)} %`;
+const CHIP = "\u0001", GOAL = "\u0002";
+
+// The sentence on top: what happens until the next departure. Departure and goal are chips
+// that open the editor.
+function headline(P, m) {
+  const { nx, plan, fixed, goal } = m;
+  if (!nx) return { text: t("x.head.none"), sub: t(`sched.noNextHow.${m.chosen === "now" ? "now" : "sun"}`) };
+  const args = { when: CHIP, goal: GOAL };
+  if (!plan) {
+    const st = P._data.ev.schedule.state;
+    return { text: t(st === "done" ? "x.head.done" : "x.head.wait", args), sub: st === "done" ? "" : t({ unknown: "sched.unknown", no_forecast: "sched.nofc" }[st] || "sched.nofc") };
+  }
+  let text;
+  if (!plan.feasible) text = t("x.head.short", { ...args, reach: pct(m.reach(plan)) });
+  else if (fixed && plan.pv_share >= 0.05) text = t(plan.grid_kwh <= 0.05 ? "x.head.allSun" : "x.head.sun", { ...args, p: share(plan.pv_share) });
+  else text = t(plan.cost_eur <= 0.005 ? "x.head.allSun" : "x.head.cost", { ...args, cost: P._money(plan.cost_eur) });
+  const parts = [];
+  if (m.wins.length) parts.push(t("x.sub.plan", { wins: m.wins.slice(0, 2).map((w) => t("x.win", { from: w.start === 0 ? t("sched.now") : m.tm(w.from), to: m.hm(w.to), src: t(`x.src.${w.src}`) })).join(t("x.and")) + (m.wins.length > 2 ? " …" : "") }));
+  if (plan.feasible && plan.last_end) {
+    const lead = Math.round((Date.parse(nx.at) - Date.parse(plan.last_end)) / 60000);
+    parts.push(lead >= 30 ? t("x.sub.lead", { at: m.tm(plan.last_end), lead: P._dur(lead) }) : t("x.sub.ready", { at: m.tm(plan.last_end) }));
+  }
+  const now = m.alts?.now;
+  if (now && m.chosen !== "now" && now.cost_eur - plan.cost_eur >= 0.01) parts.push(t("x.sub.now", { x: P._money(now.cost_eur) }));
+  if (P._data.ev.connected === false) parts.unshift(t("sched.unplugged"));
+  return { text, sub: parts.join(" ") };
+}
+
+const share = (s) => `${Math.round(s * 100)} %`;
+
+// Sentence with the two chips in place of their markers.
+function sentence(P, m, text, chips) {
+  const nx = m.nx;
+  const chip = (label, open) => chips
+    ? `<button type="button" class="xchip" data-x="edit" aria-expanded="${open}">${esc(label)}${uiIcon("chev", 16)}</button>`
+    : `<em>${esc(label)}</em>`;
+  const open = !!P._xEd;
+  return esc(text)
+    .replace(CHIP, nx ? chip(P._schedWhen(nx.at), open) : "")
+    .replace(GOAL, nx ? chip(m.goal != null ? pct(m.goal) : "–", open) : "");
+}
+
+// Hours up to the departure: price (dynamic) or sun (fixed) behind, the charging in front,
+// the car's charge level as a line.
+function timeline(P, m) {
+  const { plan, fixed, cap, soc } = m, s = plan.slots, n = s.length;
+  if (!n) return "";
+  const top = Math.max(0.1, m.p.rate_kw || 0, ...s.map((x) => x.kwh));
+  const pMax = Math.max(0.01, ...s.map((x) => x.price)), sMax = Math.max(1, top * 1000, ...s.map((x) => x.surplus || 0));
+  const bars = s.map((x, i) => {
+    const bg = fixed
+      ? (x.surplus > 0 ? `<i class="bg sun" style="height:${(x.surplus / sMax * 100).toFixed(1)}%"></i>` : "")
+      : `<i class="bg pr" style="height:${Math.max(3, x.price / pMax * 62).toFixed(1)}%"></i>`;
+    const c = (x.grid_kwh > 0 ? `<i style="height:${(x.grid_kwh / top * 86).toFixed(1)}%;background:var(--grid)"></i>` : "")
+      + (x.pv_kwh > 0 ? `<i style="height:${(x.pv_kwh / top * 86).toFixed(1)}%;background:var(--pv)"></i>` : "");
+    return `<div class="xb${i === 0 ? " now" : ""}">${bg}${c ? `<span class="ch">${c}</span>` : ""}</div>`;
+  }).join("");
+  // Charge level after each hour.
+  let line = "", labels = "";
+  if (soc != null && cap) {
+    const pts = [[0, soc]];
+    let v = soc, endI = 0;
+    s.forEach((x, i) => { v = Math.min(100, v + x.kwh / cap * 100); pts.push([i + 1, v]); if (x.kwh > 0.05) endI = i + 1; });
+    line = `<svg class="xsoc" viewBox="0 0 ${n} 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.map(([x, y]) => `${x},${(100 - y).toFixed(1)}`).join(" ")}" vector-effect="non-scaling-stroke"/></svg>`;
+    const lab = (i, val, cls) => `<span class="xl ${cls}" style="left:${(i / n * 100).toFixed(2)}%;bottom:${Math.min(88, val).toFixed(1)}%">${pct(val)}</span>`;
+    labels = lab(0, soc, "s") + (endI ? lab(endI, pts[endI][1], endI > n * 0.8 ? "e" : "m") : "");
+  }
+  const step = Math.max(1, Math.ceil(n / (P.clientWidth < 600 ? 4 : 8)));
+  const ax = s.map((x, i) => (i % step === 0 ? `<span style="left:${(i / n * 100).toFixed(2)}%">${esc(i === 0 ? t("sched.now") : m.hm(x.t))}</span>` : "")).join("");
+  P._hv.xsched = {
+    n,
+    at: (i) => {
+      const x = s[i];
+      const rows = [];
+      if (fixed) { if (x.surplus > 0) rows.push(["pv", t("x.tip.sun"), P._fmt(x.surplus)]); } else rows.push(["mute", t("x.tip.price"), `${(x.price * 100).toLocaleString(m.lc, { maximumFractionDigits: 1 })} ct`]);
+      if (x.pv_kwh > 0) rows.push(["pv", t("x.tip.pv"), P._kwh(x.pv_kwh, 1)]);
+      if (x.grid_kwh > 0) rows.push(["grid", t("x.tip.grid"), P._kwh(x.grid_kwh, 1)]);
+      return { html: P._tipHtml(i === 0 ? t("sched.now") : m.tm(x.t), rows, x.kwh > 0 ? "" : t("hv.noCharge")) };
+    },
+  };
+  const dep = m.nx ? `<span class="xdep">${esc(t("x.dep", { at: m.hm(m.nx.at) }))}</span>` : "";
+  const legend = [fixed ? ["sunbg", t("x.leg.sun")] : ["prbg", t("x.leg.price")], ...(plan.pv_kwh > 0.05 ? [["pv", t("x.leg.pv")]] : []), ...(plan.grid_kwh > 0.05 ? [["grid", t("x.leg.grid")]] : []), ["socl", t("x.leg.soc")]];
+  const aria = `${t("x.aria")}. ${plan.pv_kwh > 0.05 ? `${t("x.leg.pv")} ${P._kwh(plan.pv_kwh, 1)}. ` : ""}${plan.grid_kwh > 0.05 ? `${t("x.leg.grid")} ${P._kwh(plan.grid_kwh, 1)}.` : ""}`;
+  return `<div class="xtl"><div class="xplot" data-hv="xsched" role="img" aria-label="${esc(aria)}"><div class="xbars">${bars}</div>${line}${labels}${dep}</div><div class="xax">${ax}</div>`
+    + `<div class="xleg">${legend.map(([k, l]) => `<span><i class="${k}"></i>${esc(l)}</span>`).join("")}${fixed ? `<span>${esc(t("x.fixedPrice", { ct: (s[0].price * 100).toLocaleString(m.lc, { maximumFractionDigits: 1 }) }))}</span>` : ""}</div></div>`;
+}
+
+// The ways to charge, each with what it would mean.
+function options(P, m, compact) {
+  const { alts, opts, chosen, fixed } = m;
+  const cheapest = alts ? Math.min(...opts.map((k) => alts[k]?.cost_eur ?? Infinity)) : null;
+  return `<div class="xopts${compact ? " c" : ""}" role="radiogroup" aria-label="${esc(t("x.how"))}">` + opts.map((k) => {
+    const a = alts?.[k], on = k === chosen;
+    const name = t(fixed && k === "sun" ? "x.st.sunFixed" : `sched.st.${k}`);
+    let v = "", sub = "", tag = "", warn = false;
+    if (a) {
+      v = P._money(a.cost_eur);
+      if (!a.feasible) { sub = t("x.reach", { p: pct(m.reach(a)) }); warn = true; } else if (a.last_end) sub = t("x.readyAt", { at: m.tm(a.last_end) });
+      if (fixed) tag = a.pv_kwh > 0.05 ? t("x.sunShare", { p: share(a.pv_share) }) : "";
+      else if (a.saving_eur >= 0.01 && a.cost_eur === cheapest) tag = t("x.saves", { x: P._money(a.saving_eur) });
+    } else sub = t(`sched.stHint.${k}`);
+    return `<button type="button" class="xopt${on ? " on" : ""}" data-sched="st-${k}" role="radio" aria-checked="${on}"${m.admin ? "" : " disabled"}>`
+      + `<b>${esc(name)}</b>${v ? `<span class="v">${esc(v)}</span>` : ""}${sub ? `<small${warn ? ' class="warn"' : ""}>${esc(sub)}</small>` : ""}${tag ? `<span class="tag">${esc(tag)}</span>` : ""}</button>`;
+  }).join("") + "</div>";
+}
+
+// Departure, goal and whether it is just this once or every week.
+function editor(P, m) {
+  const e = P._xEd;
+  if (!e) return "";
+  const lc = m.lc;
+  const days = Array.from({ length: 6 }, (_, i) => P._haNow(i));
+  const dayName = (n, i) => (i === 0 ? t("sched.today") : i === 1 ? t("sched.tomorrow") : new Date(`${n.date}T12:00:00Z`).toLocaleDateString(lc, { weekday: "short", timeZone: "UTC" }));
+  const wd = days.find((n) => n.date === e.day)?.wd ?? P._haNow(1).wd;
+  const wdLong = new Date(2024, 0, 1 + wd).toLocaleDateString(lc, { weekday: "long" });
+  const btn = (x, label, on, mono) => `<button type="button" class="xpick${mono ? " mono" : ""}" data-x="${x}" aria-pressed="${on}">${esc(label)}</button>`;
+  return `<div class="xed" role="group" aria-labelledby="xedh"><h4 id="xedh">${esc(t("x.ed.title"))}</h4>`
+    + `<div class="xrow">${days.map((n, i) => btn(`d-${n.date}`, dayName(n, i), n.date === e.day)).join("")}</div>`
+    + `<div class="xrow">${TIMES.map((x) => btn(`t-${x}`, x, x === e.t, true)).join("")}<input type="time" id="xtime" value="${esc(e.t)}" aria-label="${esc(t("x.ed.time"))}"></div>`
+    + `<div class="xrow xgoal"><label for="xedg">${esc(t("sched.goal"))}</label><input type="range" id="xedg" min="20" max="100" step="5" value="${e.goal}"><output id="xedgo" for="xedg">${pct(e.goal)}</output></div>`
+    + `<div class="xrow">${btn("sc-once", t("x.ed.once"), e.scope === "once")}${btn("sc-week", t("x.ed.week", { d: wdLong }), e.scope === "week")}</div>`
+    + `<p class="rest">${esc(t(e.scope === "once" ? "sched.onceHint" : "x.ed.weekHint"))}</p>`
+    + `<div class="acts"><button type="button" class="btn primary" data-x="apply"${m.admin ? "" : " disabled"}>${esc(t("apply"))}</button><button type="button" class="btn" data-x="close">${esc(t("cancel"))}</button></div></div>`;
+}
+
+// Weekly plan, limits and the log, folded: the details live in the classic settings column.
+function rules(P, m, sc) {
+  const set = sc.settings || {}, week = set.week || Array(7).fill(null), lc = m.lc;
+  const dayName = (i) => new Date(2024, 0, 1 + i).toLocaleDateString(lc, { weekday: "short" });
+  const used = week.map((w, i) => [w, i]).filter(([w]) => w);
+  const same = used.length && used.every(([w]) => w.t === used[0][0].t && w.goal === used[0][0].goal);
+  const wk = !used.length ? t("x.r.noWeek") : same && used.length === 5 && used.every(([, i]) => i < 5)
+    ? t("x.r.workdays", { at: used[0][0].t, goal: P._goalTxt(used[0][0].goal, used[0][0].unit) || t("sched.goalDefault") })
+    : t("x.r.days", { n: used.length });
+  const once = set.once ? ` · ${t("x.r.once", { at: P._schedWhen(set.once.at) })}` : "";
+  const lim = [set.min_soc != null ? t("x.r.min", { p: set.min_soc }) : "", set.price_cap != null ? t("x.r.cap", { ct: (set.price_cap * 100).toLocaleString(lc, { maximumFractionDigits: 1 }) }) : "", set.gentle ? t("sched.gentle") : ""].filter(Boolean).join(" · ") || t("sched.none");
+  const open = !!P._xRules;
+  const row = (label, val, extra = "") => `<button type="button" class="xrule" data-x="rules" aria-expanded="${open}" aria-controls="carcols"><b>${esc(label)}</b>${extra}<span class="val">${esc(val)}</span>${uiIcon("chev", 16)}</button>`;
+  return `<div class="xrules">${row(t("x.r.dates"), wk + once, `<span class="wkmini" aria-hidden="true">${week.map((w, i) => `<i${w ? ' class="set"' : ""}>${esc(dayName(i).slice(0, 2))}</i>`).join("")}</span>`)}${row(t("sched.limits"), lim)}</div>`;
+}
+
+function head(P, ev, sc, m, withAuto) {
+  const p = m.p;
+  const st = ["charging", "plugged", "unplugged"].includes(p.state) ? t(`car.state.${p.state}`) : "";
+  const parts = [st ? st[0].toUpperCase() + st.slice(1) + (p.state === "charging" ? ` · ${P._fmt(ev.w)}` : "") : "", m.soc != null ? pct(m.soc) : "", p.km_now != null ? `${p.km_now.toLocaleString(m.lc)} km` : ""].filter(Boolean);
+  return `<div class="chead carh"><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><div class="carn"><h3>${esc(ev.name)}</h3>`
+    + `<span class="cst${p.state === "charging" ? " on" : ""}">${esc(parts.join(" · "))}</span></div>${withAuto ? P._autoBox(sc) : ""}</div>`;
+}
+
+function viewA(P, ev, sc, m) {
+  const h = headline(P, m);
+  let html = head(P, ev, sc, m, true);
+  html += `<h2 class="xans">${sentence(P, m, h.text, m.admin)}</h2>`;
+  if (!m.nx && m.admin) html += `<div class="acts" style="margin-top:10px"><button type="button" class="btn" data-x="edit" aria-expanded="${!!P._xEd}">${uiIcon("plan", 18)}${esc(t("x.addDep"))}</button></div>`;
+  if (h.sub) html += `<p class="xsub">${esc(h.sub)}</p>`;
+  html += editor(P, m);
+  if (m.plan) html += timeline(P, m) + options(P, m, false);
+  html += P._schedLog(sc.log) + rules(P, m, sc);
+  return html;
+}
+
+function viewB(P, ev, sc, m) {
+  const { nx, plan, lc } = m;
+  // 1. When: the quick choices, marked when they are the next departure.
+  const now = P._haNow(), tmr = P._haNow(1), wt = sc.settings?.week?.[tmr.wd]?.t || "07:00";
+  const nxWall = nx ? wall(P, nx.at) : "";
+  const quick = [];
+  if (now.h < 17) quick.push(["q-evening", t("x.q.evening"), nxWall === `${now.date}T18:00`]);
+  quick.push(["q-morning", t("x.q.morning", { at: wt }), nxWall === `${tmr.date}T${wt}`]);
+  const q1 = `<div class="xq"><div class="qh"><span class="qn">1</span><h4>${esc(t("x.q1"))}</h4></div>`
+    + `<div class="chips">${quick.map(([k, l, on]) => `<button type="button" class="chip" data-sched="${k}" aria-pressed="${on}"${m.admin ? "" : " disabled"}>${esc(l)}</button>`).join("")}`
+    + `<button type="button" class="chip" data-x="edit" aria-expanded="${!!P._xEd}"${m.admin ? "" : " disabled"}>${esc(t("x.q.other"))}</button></div>`
+    + `<p class="rest">${esc(nx ? t("x.q.next", { when: P._schedWhen(nx.at), src: t(`sched.src.${nx.source}`) }) : t("sched.noNext"))} <button type="button" class="lnk" data-x="rules" aria-expanded="${!!P._xRules}">${esc(t("x.r.dates"))}</button></p>`
+    + editor(P, m) + "</div>";
+  // 2. How full: a draft until applied, for this departure only.
+  const g = P._xGoal ?? m.goal ?? 80;
+  const km = (v) => (m.kmPer != null ? ` · ${Math.round(v * m.kmPer).toLocaleString(lc)} km` : "");
+  const q2 = `<div class="xq"><div class="qh"><span class="qn">2</span><h4><label for="xq2">${esc(t("x.q2"))}</label></h4><output id="xq2o" for="xq2">${pct(g)}</output></div>`
+    + `<input type="range" id="xq2" min="20" max="100" step="5" value="${g}"${nx && m.admin ? "" : " disabled"}>`
+    + `<div class="xsl"><span>${esc(m.soc != null ? `${t("now")} ${pct(m.soc)}${km(m.soc)}` : "")}</span><span id="xq2k">${esc(km(g).replace(" · ", ""))}</span></div>`
+    + `<button type="button" class="btn primary" data-x="goal" id="xq2b"${P._xGoal == null ? " hidden" : ""}>${esc(t("x.q2apply"))}</button></div>`;
+  // 3. How: the strategies with what they mean.
+  const q3 = `<div class="xq"><div class="qh"><span class="qn">3</span><h4>${esc(t(m.fixed ? "x.q3fixed" : "x.q3"))}</h4></div>${options(P, m, true)}</div>`;
+  const left = `<div class="xleft">${head(P, ev, sc, m, false)}${q1}${nx ? q2 + (plan ? q3 : "") : ""}<div class="xq">${P._autoBox(sc)}</div></div>`;
+
+  // The result.
+  let right = `<div class="xright"><h3 class="xeyebrow">${esc(t("x.res"))}</h3>`;
+  if (plan) {
+    const doneAt = plan.last_end ? m.tm(plan.last_end) : "";
+    const txt = !plan.feasible ? t("x.head.short", { when: P._schedWhen(nx.at), goal: pct(m.goal), reach: pct(m.reach(plan)) })
+      : m.fixed && plan.pv_share >= 0.05 ? t("x.res.sun", { at: doneAt, goal: pct(m.goal), p: share(plan.pv_share) })
+        : t("x.res.cost", { at: doneAt, goal: pct(m.goal), cost: P._money(plan.cost_eur) });
+    right += `<h2 class="xans">${esc(txt)}</h2>${timeline(P, m)}`;
+    const nowAlt = m.alts?.now;
+    right += `<div class="stats">${P._stat(t("sched.cost"), P._money(plan.cost_eur), nowAlt && nowAlt.cost_eur - plan.cost_eur >= 0.01 ? t("sched.vsNow", { x: P._money(nowAlt.cost_eur) }) : "", plan.saving_eur >= 0.01 ? "hl" : "")}`
+      + P._stat(t("x.energy"), P._kwh(plan.pv_kwh + plan.grid_kwh, 1), plan.pv_kwh > 0.05 ? t("x.split", { pv: P._kwh(plan.pv_kwh, 1), grid: P._kwh(plan.grid_kwh, 1) }) : t("x.allGrid"))
+      + (nx.km != null ? P._stat(t("x.rangeThen"), `${nx.km.toLocaleString(lc)} km`, m.p.km_now != null ? t("x.rangeNow", { km: m.p.km_now.toLocaleString(lc) }) : "") : "") + "</div>";
+    if (m.fixed && plan.pv_kwh > 0.05) right += `<p class="rest">${esc(t("x.feedNote"))}</p>`;
+    // The plan as a timetable.
+    const st = [];
+    const first = m.wins[0];
+    if (!first || first.start > 0) st.push([t("sched.now"), "faint", t("x.s.wait"), m.fixed ? t("x.s.waitSun") : t("x.s.waitPrice", { ct: ct(plan.slots[0]?.price, lc) })]);
+    for (const w of m.wins) {
+      st.push([w.start === 0 ? t("sched.now") : m.tm(w.from), w.src === "pv" ? "pv" : w.src === "grid" ? "grid" : "pv", t(`x.s.${w.src}`, { kwh: w.kwh.toLocaleString(lc, { maximumFractionDigits: 1 }) }),
+        w.price != null && !m.fixed ? t("x.s.price", { ct: ct(w.price, lc) }) : w.src !== "grid" ? t("x.s.sunNote") : ""]);
+    }
+    if (plan.feasible && plan.last_end) st.push([m.tm(plan.last_end), "ev", t("x.s.done", { goal: pct(m.goal) }), nx.km != null ? `${nx.km.toLocaleString(lc)} km` : ""]);
+    st.push([m.tm(nx.at), "ink", t("x.s.dep"), ""]);
+    right += `<ol class="xsteps">${st.map(([at, c, main, sub], i) => `<li class="${i && c !== "ink" && c !== "faint" ? "do" : ""}" style="--c:var(--${c})"><time>${esc(at)}</time><i aria-hidden="true"></i><span>${esc(main)}${sub ? `<small>${esc(sub)}</small>` : ""}</span></li>`).join("")}</ol>`;
+  } else {
+    const h = headline(P, m);
+    right += `<h2 class="xans">${sentence(P, m, h.text, false)}</h2>${h.sub ? `<p class="xsub">${esc(h.sub)}</p>` : ""}`;
+  }
+  right += P._schedLog(sc.log) + "</div>";
+  return `<div class="xbgrid">${left}${right}</div>`;
+}
+
+const ct = (eur, lc) => `${((eur ?? 0) * 100).toLocaleString(lc, { maximumFractionDigits: 1 })} ct/kWh`;
+
+// Wall-clock time of a moment in Home Assistant's zone, "YYYY-MM-DDTHH:MM".
+export function wall(P, iso) {
+  const hm = new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: P._haTz() });
+  return `${P._haDate(iso)}T${hm}`;
+}
+
+// The editor, opened on the next departure or tomorrow 07:00.
+export function openEditor(P) {
+  const ev = P._data?.ev, nx = ev?.schedule?.next;
+  if (nx) { const w = wall(P, nx.at); return { day: w.slice(0, 10), t: w.slice(11), goal: Math.round(nx.soc ?? ev.target ?? 80), scope: "once" }; }
+  return { day: P._haNow(1).date, t: "07:00", goal: Math.round(ev?.target ?? 80), scope: "once" };
+}
+
+export function renderCarX(P, ev, sc, view) {
+  const m = model(P, ev, sc);
+  return view === "b" ? viewB(P, ev, sc, m) : viewA(P, ev, sc, m);
+}
+
+export function carViewSwitch(view) {
+  return `<span>${esc(t("x.view"))}</span><div class="seg" role="group" aria-label="${esc(t("x.view"))}">`
+    + CAR_VIEWS.map((v) => `<button type="button" data-cv="${v}" aria-pressed="${v === view}">${esc(t(`x.view.${v}`))}</button>`).join("") + "</div>";
+}
+
+export const CARX_STYLE = `
+.cvsw{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.car.x #carbody,.car.x .carcols>#sched{display:none}
+.car.x .carcols{display:none}.car.x.rules .carcols{display:block;margin-top:4px}
+.car.x .carset .cs-st{display:none}
+.car.x .carcols>.carset{border-top:0}
+.xans{margin:16px 0 0;font-size:clamp(19px,2.1vw,25px);line-height:1.3;font-weight:700;max-width:60ch}
+.xans em{font-style:normal;white-space:nowrap}
+.xsub{margin:6px 0 0;color:var(--mute);font-size:14px;max-width:80ch}
+.xchip{display:inline-flex;align-items:center;gap:2px;margin:0 1px;padding:0 6px 0 9px;font:inherit;line-height:1.35;border-radius:8px;cursor:pointer;white-space:nowrap;vertical-align:baseline;
+  color:color-mix(in srgb,var(--ev) 55%,var(--ink));background:color-mix(in srgb,var(--ev) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--ev) 38%,transparent)}
+.xchip svg{flex:none;opacity:.75}.xchip[aria-expanded=true] svg{transform:rotate(180deg)}
+.xchip:hover{background:color-mix(in srgb,var(--ev) 20%,var(--surface))}
+.xtl{margin-top:16px}
+.xplot{position:relative;height:140px;border-bottom:1px solid var(--rule-strong)}
+.xbars{position:absolute;inset:0;display:flex;align-items:flex-end;gap:2px}
+.xb{position:relative;flex:1;min-width:0;height:100%}
+.xb i{position:absolute;left:0;right:0;bottom:0;border-radius:3px 3px 0 0}
+.xb .bg.pr{background:color-mix(in srgb,var(--ink) 11%,transparent)}
+.xb .bg.sun{background:color-mix(in srgb,var(--pv) 26%,transparent);border-radius:0}
+.xb .ch{position:absolute;inset:0;display:flex;flex-direction:column-reverse}
+.xb .ch i{position:static;flex:none;border-radius:0}.xb .ch i:last-child{border-radius:3px 3px 0 0}
+.xb.now{box-shadow:inset 0 -3px 0 var(--ink)}
+.xsoc{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.xsoc polyline{fill:none;stroke:var(--ev);stroke-width:3;stroke-linejoin:round}
+.xl{position:absolute;margin-bottom:6px;font:600 12px/1 var(--mono);color:var(--ink);background:color-mix(in srgb,var(--surface) 80%,transparent);padding:2px 3px;border-radius:4px;pointer-events:none;white-space:nowrap}
+.xl.m{transform:translateX(-50%)}.xl.e{transform:translateX(-100%)}
+.xdep{position:absolute;right:0;top:-2px;transform:translateY(-100%);padding:2px 7px;border-radius:5px;background:var(--ink);color:var(--surface);font-size:12px;font-weight:600;white-space:nowrap}
+.xplot::after{content:"";position:absolute;right:0;top:-4px;bottom:0;width:2px;background:var(--ink)}
+.xtl{padding-top:20px}
+.xax{position:relative;height:18px;margin-top:4px;font:12px var(--mono);color:var(--mute)}
+.xax span{position:absolute;white-space:nowrap}
+.xleg{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:13px;color:var(--mute)}
+.xleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.xleg i.pv{background:var(--pv)}.xleg i.grid{background:var(--grid)}.xleg i.prbg{background:color-mix(in srgb,var(--ink) 14%,transparent)}
+.xleg i.sunbg{background:color-mix(in srgb,var(--pv) 30%,transparent)}.xleg i.socl{height:3px;border-radius:2px;background:var(--ev);vertical-align:3px}
+.xopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:16px}
+.xopt{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:11px 14px;border-radius:12px;border:1px solid var(--rule-strong);background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.xopt:hover:not(:disabled){border-color:var(--accent)}
+.xopt b{font-size:15px;font-weight:600;padding-right:16px}
+.xopt .v{font:600 18px/1.3 var(--mono);font-variant-numeric:tabular-nums}
+.xopt small{font-size:13px;color:var(--mute)}.xopt small.warn{color:var(--warnc)}
+.xopt .tag{margin-top:4px;font-size:12px;font-weight:600;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
+.xopt.on{border:2px solid var(--accent);padding:10px 13px;background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+.xopt.on::after{content:"";position:absolute;top:12px;right:12px;width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+.xopt:disabled{cursor:default}
+.xopts.c{grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px;margin-top:0}
+.xopts.c .xopt{padding:8px 10px}.xopts.c .xopt.on{padding:7px 9px}.xopts.c .xopt .v{font-size:15px}.xopts.c .xopt .tag{display:none}.xopts.c .xopt.on::after{top:9px;right:9px;width:8px;height:8px}
+.xed{margin-top:14px;padding:14px;border-radius:12px;border:1px solid var(--rule-strong);background:var(--surface)}
+.xed h4{margin:0 0 4px;font-size:15px}.xq .xed h4{display:none}.xq .xed .xrow:first-of-type{margin-top:0}
+.xrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
+.xpick{font:inherit;font-size:14px;min-height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--rule-strong);background:var(--surface);color:var(--ink);cursor:pointer}
+.xpick.mono{font-family:var(--mono);font-weight:600;font-variant-numeric:tabular-nums}
+.xpick[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+.xrow input[type=time]{font:600 14px var(--mono);min-height:34px;padding:0 8px;border-radius:9px;border:1px solid var(--rule-strong);background:var(--surface-alt);color:var(--ink)}
+.xgoal label{font-size:13px;font-weight:600;color:var(--mute);min-width:40px}
+.xgoal input{flex:1;min-width:120px;accent-color:var(--ev);height:34px}
+.xgoal output,.xq output{font:600 15px var(--mono);min-width:4.5ch;text-align:right}
+.xed .acts{margin-top:12px}
+.xrules{margin-top:16px;border-top:1px solid var(--rule)}
+.xrule{display:flex;align-items:center;gap:12px;width:100%;padding:12px 2px;border:0;border-bottom:1px solid var(--rule);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.xrule b{font-weight:600;flex:none}.xrule .val{flex:1;min-width:0;color:var(--mute);font-size:14px}
+.xrule svg{flex:none;color:var(--faint);transform:rotate(-90deg);transition:transform .2s}.xrule[aria-expanded=true] svg{transform:none}
+.wkmini{display:flex;gap:3px;flex:none}
+.wkmini i{width:24px;height:22px;border-radius:6px;display:grid;place-items:center;font:600 11px var(--sans);font-style:normal;background:var(--surface-alt);color:var(--faint)}
+.wkmini i.set{background:color-mix(in srgb,var(--ev) 16%,transparent);color:color-mix(in srgb,var(--ev) 55%,var(--ink))}
+.xbgrid{display:grid;grid-template-columns:minmax(280px,380px) minmax(0,1fr);gap:0 28px;align-items:start}
+.xleft{min-width:0}.xright{min-width:0;border-left:1px solid var(--rule);padding-left:28px}
+.xq{padding:14px 0;border-bottom:1px solid var(--rule)}.xq:last-child{border-bottom:0}
+.xq .autob{margin:0}
+.qh{display:flex;align-items:center;gap:10px;margin-bottom:10px}.qh h4{flex:1;margin:0;font-size:15px}
+.qn{flex:none;width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--surface);display:grid;place-items:center;font-size:13px;font-weight:600}
+.xq .chips{display:flex;flex-direction:row;flex-wrap:wrap;gap:6px}.xq .chips .chip{flex:none;width:auto}
+.xq .chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+.xq input[type=range]{width:100%;accent-color:var(--ev);height:34px}
+.xsl{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.xq #xq2b{margin-top:10px}
+.xq .lnk{background:none;border:0;padding:0;font:inherit;color:var(--accent);font-weight:600;cursor:pointer;text-decoration:underline}
+.xeyebrow{margin:14px 0 0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:600}
+.xright .xans{margin-top:4px}
+.xsteps{list-style:none;margin:16px 0 0;padding:0}
+.xsteps li{display:grid;grid-template-columns:auto 14px 1fr;gap:10px;align-items:start;padding:5px 0}
+.xsteps time{min-width:6ch;font:600 14px var(--mono);text-align:right;white-space:nowrap}
+.xsteps i{width:12px;height:12px;margin-top:4px;border-radius:50%;border:2px solid var(--c);background:var(--surface);box-sizing:border-box}
+.xsteps li.do i{background:var(--c)}
+.xsteps small{display:block;color:var(--mute);font-size:13px}
+@media (max-width:860px){.xbgrid{grid-template-columns:minmax(0,1fr)}.xright{border-left:0;padding-left:0;border-top:1px solid var(--rule)}}
+@media (max-width:600px){.xrule{flex-wrap:wrap;row-gap:4px}.xrule .val{flex-basis:100%;order:3}.xplot{height:120px}}
+@media (pointer:coarse){.xpick,.xchip,.xopt,.xrule{min-height:44px}}
+`;
