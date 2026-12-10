@@ -6,7 +6,7 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, getCurrency, getLang, getLocale, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, openEditor, wall, barCtl, CARX_STYLE }] =
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, getCurrency, getLang, getLocale, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, wall, barCtl, dayEntry, CARX_STYLE }] =
   await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js")]);
 
 const PAUSE_KEY = "energy-cockpit-trains-paused";
@@ -224,17 +224,6 @@ ${RIBBON_STYLE}
 .carset .cs{padding:16px 0;border-bottom:1px solid var(--rule)}.carset .cs:last-of-type{border-bottom:0}
 .carset h4{margin:0 0 10px;font-size:15px;font-weight:600}.carset .cl{display:block;font-size:13px;font-weight:600;color:var(--mute);margin:12px 0 6px}.carset h4+.cl{margin-top:0}
 .carset .ctl{margin-top:12px;padding-top:0;border-top:0}
-.sched .oncev .oncei{flex:none}.oncei{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:9px;background:color-mix(in srgb,var(--ev) 14%,transparent);color:var(--ev)}
-.wks{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
-.wkd{width:100%}
-/* Narrow panel: four and three per row, so each day is a comfortable target and a set time fits. */
-:host([compact]) .wks{grid-template-columns:repeat(4,minmax(0,1fr))}
-.wkd{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;padding:7px 2px 6px;border:1px solid var(--rule);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
-.wkd small{font-size:12px;color:var(--mute)}.wkd b{font-family:var(--mono);font-size:13px;font-weight:600}.wkd em{font-style:normal;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.wkd.set{background:color-mix(in srgb,var(--ev) 12%,var(--surface));border-color:color-mix(in srgb,var(--ev) 35%,transparent)}
-.wkd.today small{color:color-mix(in srgb,var(--ev) 55%,var(--ink));font-weight:700}.wkd[aria-pressed=true]{outline:2px solid var(--ev);outline-offset:1px}
-.wke{margin:10px 0 0;padding:12px;border-radius:12px;background:var(--surface-alt)}.wke>b{display:block;font-size:14px;margin-bottom:8px}
-.wkf{display:grid;grid-template-columns:minmax(0,1fr) 5em 4.4em;gap:8px}.wke .acts{margin-top:10px;display:flex;flex-wrap:wrap;gap:8px}
 .tgl{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:14px;cursor:pointer}.tgl b{display:block;font-size:14px;font-weight:600}.tgl small{display:block;font-size:13px;color:var(--mute)}
 .tgl input{appearance:none;flex:none;width:42px;height:24px;border-radius:12px;background:var(--rule-strong);position:relative;cursor:pointer;transition:background .15s;margin:0}
 .tgl input::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 2px rgba(0,0,0,.25)}
@@ -311,7 +300,6 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .car .chips{display:flex;flex-wrap:wrap;gap:8px}.car .chip{font:inherit;font-size:14px;min-height:34px;padding:0 14px;border-radius:17px;border:1px solid var(--rule-strong);background:var(--surface);color:var(--ink);cursor:pointer}.car .chip:hover{border-color:var(--ev)}
 .sched input[type=time],.sched input[type=number],.sched input[type=datetime-local],.sched select{font:inherit;font-size:14px;min-height:36px;padding:5px 8px;border:1px solid var(--rule-strong);border-radius:10px;background:var(--surface);color:var(--ink);min-width:0;box-sizing:border-box}
 .sched input:disabled,.sched select:disabled{opacity:.6}
-.sched .oncef,.sched .oncev{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sched .oncef input[type=number]{width:5.5em}.sched .oncev b{font-weight:600}.sched .oncev span{color:var(--mute);flex:1}
 .sched .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sched .row2 select,.sched .row2 .unitin{width:100%}
 .sched .unitin{display:flex;align-items:center;gap:6px}.sched .unitin input{flex:1;width:0}.sched .unitin span{font-size:13px;color:var(--mute);white-space:nowrap}
 .sched .prio{display:flex;gap:8px;align-items:flex-start;margin:0;font-size:14px}.sched .prio svg{flex:none;margin-top:2px;color:var(--mute)}
@@ -442,7 +430,9 @@ class EnergyCockpitPanel extends HTMLElement {
     this._view = { band: "ribbons" }[localStorage.getItem(VIEW_KEY)] || localStorage.getItem(VIEW_KEY) || "tiles";
     this._tab = "";
     this._hist = null; // timeline from energy_cockpit/history
-    this._xEd = null; // open departure editor of the trial views
+    this._daySel = null; // date open in the departures strip, "YYYY-MM-DD"
+    this._dayScope = "once"; // a change there applies to that date only, or to its weekday every week
+    this._dayGoal = null; // goal being dragged in that day's editor
     this._xGoal = null; // goal dragged in view B, not applied yet
     this._xTab = "ctl"; // the car card's tab: ctl, set, plan or log
     this._hv = {}; // hover read-outs of the charts, by the key in their data-hv attribute
@@ -2062,43 +2052,11 @@ class EnergyCockpitPanel extends HTMLElement {
     }
     box.hidden = false;
     const set = sc.settings || {};
-    const goalTxt = (g, u) => (g == null ? "" : u === "km" ? `${Math.round(g).toLocaleString(lc)} km` : `${Math.round(g)} %`);
-    const when = (iso) => new Date(iso).toLocaleString(lc, { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", timeZone: this._haTz() });
-    const unitSel = (id, u, lbl) => `<select id="${id}" aria-label="${esc(lbl)}"${dis}>${["%", "km"].map((x) => `<option${x === u ? " selected" : ""}>${x}</option>`).join("")}</select>`;
-    const goalIn = (id, g, u, lbl) => `<input id="${id}" type="number" inputmode="numeric" min="1" max="${u === "km" ? 2000 : 100}" step="${u === "km" ? 10 : 5}" value="${g ?? ""}" placeholder="${Math.round(ev.target ?? 80)}" aria-label="${esc(lbl)}"${dis}>`;
     const tab = this._xTab || "ctl";
-    let html = "";
-    box.hidden = tab !== "set" && tab !== "plan";
+    let html;
+    box.hidden = tab !== "set";
     if (box.hidden) { this._put(box, ""); return; }
-    if (tab === "plan") {
-      html = `<section class="cs">`;
-      // One-off date.
-      const once = set.once;
-      html += `<span class="cl">${esc(t("sched.once"))}</span>`;
-      if (once) {
-        html += `<div class="oncev"><span class="oncei">${uiIcon("plan", 18)}</span><b>${esc(when(once.at))}</b><span>${esc(once.goal != null ? goalTxt(once.goal, once.unit) : t("sched.goalDefault"))}</span>`
-          + (admin ? `<button type="button" class="btn" data-sched="once-del">${esc(t("sched.delete"))}</button>` : "") + "</div>";
-      } else {
-        const local = `${this._haNow(1).date}T07:00`;
-        html += `<div class="oncef"><input id="onceat" type="datetime-local" value="${local}" aria-label="${esc(t("sched.onceAt"))}"${dis}>${goalIn("oncegoal", null, "%", t("sched.goal"))}${unitSel("onceunit", "%", t("sched.unit"))}`
-          + (admin ? `<button type="button" class="btn" data-sched="once-set">${esc(t("sched.onceSet"))}</button>` : "") + "</div>";
-      }
-      html += `<p class="rest">${esc(t("sched.onceHint"))}</p>`;
-      // Weekly plan as a strip of seven days; the chosen day opens its editor below.
-      const week = set.week || Array(7).fill(null), sel = this._wkSel ?? null, today = this._haNow().wd;
-      const dayName = (i) => new Date(2024, 0, 1 + i).toLocaleDateString(lc, { weekday: "short" });
-      html += `<span class="cl" id="wklbl">${esc(t("sched.week"))}</span><div class="wks" role="group" aria-labelledby="wklbl">`
-        + week.map((w, i) => `<button type="button" class="wkd${w ? " set" : ""}${i === today ? " today" : ""}" data-sched="wk-${i}" aria-pressed="${sel === i}" aria-label="${esc(`${dayName(i)}: ${w ? `${w.t}, ${goalTxt(w.goal, w.unit) || t("sched.goalDefault")}` : t("sched.free")}`)}">`
-          + `<small>${esc(dayName(i))}</small><b>${esc(w ? w.t : "–")}</b><em>${esc(w ? goalTxt(w.goal, w.unit) || (ev.target != null ? `${Math.round(ev.target)} %` : "·") : t("sched.freeShort"))}</em></button>`).join("") + "</div>";
-      if (sel != null) {
-        const w = week[sel];
-        html += `<div class="wke"><b>${esc(new Date(2024, 0, 1 + sel).toLocaleDateString(lc, { weekday: "long" }))}</b><div class="wkf">`
-          + `<input type="time" id="wkt" value="${esc(w?.t || "")}" aria-label="${esc(t("sched.weekAt", { d: dayName(sel) }))}"${dis}>`
-          + goalIn("wkg", w?.goal, w?.unit || "%", t("sched.weekGoal", { d: dayName(sel) })) + unitSel("wku", w?.unit || "%", t("sched.unit")) + "</div>"
-          + (admin ? `<div class="acts">${w ? `<button type="button" class="btn" data-sched="wk-clear">${esc(t("sched.free"))}</button>` : ""}${w ? `<button type="button" class="btn" data-sched="wk-copy">${esc(t("sched.copyWork"))}</button>` : ""}</div>` : "") + "</div>";
-      } else html += `<p class="rest">${esc(t("sched.weekPick"))}</p>`;
-      html += "</section>";
-    } else {
+    {
       // As on the evcc card: target and minimum level as sliders, then price limit and the battery.
       const tc = ev.target_control || { min: 20, max: 100, step: 5 }, modes = ev.mode_options || [];
       const tv = this._tgtDraft ?? ev.target ?? tc?.min, ms = set.min_soc ?? 0;
@@ -2133,7 +2091,7 @@ class EnergyCockpitPanel extends HTMLElement {
     const until = (iso) => (this._haDate(iso) === today ? hm(iso) : at(iso));
     const q = lc.startsWith("de") ? ["„", "“"] : ["“", "”"], mode = (m) => `${q[0]}${modeName(m)}${q[1]}`;
     const pct = (v) => `${Math.round(v)} %`;
-    const COLOR = { mode: "ev", target: "ev", pause: "warnc", wait: "warnc", resume: "ok", on: "accent", fail: "danger" };
+    const COLOR = { mode: "ev", target: "ev", own_target: "accent", pause: "warnc", wait: "warnc", resume: "ok", on: "accent", fail: "danger" };
     const line = (e) => {
       switch (e.k) {
         case "mode": {
@@ -2142,6 +2100,7 @@ class EnergyCockpitPanel extends HTMLElement {
           return [t("slog.mode", { to: mode(e.to), why }), more];
         }
         case "target": return [t("slog.target", { to: pct(e.to), frm: e.frm != null ? pct(e.frm) : "" }), ""];
+        case "own_target": return [t("slog.ownTarget", { v: pct(e.to) }), t("slog.ownTargetSub")];
         case "pause": return [t(e.what === "target" ? "slog.pauseTarget" : "slog.pauseMode", { to: e.what === "target" ? pct(e.to) : mode(e.to), until: until(e.until) }), ""];
         case "release": {
           const back = [e.mode ? t("slog.backMode", { m: mode(e.mode) }) : "", e.target != null ? t("slog.backTarget", { v: pct(e.target) }) : ""].filter(Boolean).join(", ");
@@ -2211,19 +2170,14 @@ class EnergyCockpitPanel extends HTMLElement {
     const at = (date, hhmm) => `${date}T${hhmm}:00`;
     box.addEventListener("change", async (e) => {
       const id = e.target.id;
-      if (["wkt", "wkg", "wku"].includes(id)) {
-        if (id === "wku") { const g = box.querySelector("#wkg"); if (g) g.max = e.target.value === "km" ? 2000 : 100; }
-        const tm = box.querySelector("#wkt")?.value;
-        sendWeek(this._wkSel, tm ? { t: tm, goal: num(box.querySelector("#wkg")), unit: box.querySelector("#wku")?.value || "%" } : null);
-      } else if (id === "gentle") send({ gentle: e.target.checked }); else if (id === "onceunit") {
-        const g = box.querySelector("#oncegoal"); if (g) g.max = e.target.value === "km" ? 2000 : 100;
-      } else if (id === "minsoc") send({ min_soc: num(e.target) || null });
+      if (id === "gentle") send({ gentle: e.target.checked });
+      else if (id === "minsoc") send({ min_soc: num(e.target) || null });
       else if (id === "pcap") { const v = num(e.target); send({ price_cap: v == null ? null : v / 100 }); }
     });
     // Trial views: the departure editor, the goal of view B and the folded dates and limits.
     box.addEventListener("input", (e) => {
       const id = e.target.id, v = Number(e.target.value);
-      if (id === "xedg" && this._xEd) { this._xEd.goal = v; box.querySelector("#xedgo").textContent = `${v} %`; }
+      if (id === "xedg" && this._daySel) { this._dayGoal = v; box.querySelector("#xedgo").textContent = `${v} %`; }
       else if (id === "xq2") {
         const g = Math.round(this._data?.ev?.schedule?.next?.soc ?? NaN);
         this._xGoal = v === g ? null : v;
@@ -2253,6 +2207,24 @@ class EnergyCockpitPanel extends HTMLElement {
         if (focus) this.shadowRoot.querySelector(".cbar .gh")?.focus({ preventScroll: true });
       });
     };
+    // Letting go of the handle sets the goal at once; the draft stays shown until the new value is in.
+    const commitGoal = () => {
+      clearTimeout(this._goalKeyT);
+      const ev = this._data?.ev;
+      if (this._goalSent) return;
+      if (this._xGoal != null && ev?.schedule?.next) {
+        const w = wall(this, ev.schedule.next.at);
+        send({ once: { at: at(w.slice(0, 10), w.slice(11)), goal: this._xGoal, unit: "%" } });
+      } else if (this._tgtDraft != null) this._setTarget(this._tgtDraft);
+      else return;
+      this._goalSent = true;
+      clearTimeout(this._goalT);
+      this._goalT = setTimeout(() => {
+        this._goalSent = false; this._xGoal = null; this._tgtDraft = null;
+        this._renderCar(); this._renderCarSet(this._data?.ev?.schedule);
+      }, 4000);
+      this._renderCar();
+    };
     const barAt = (e) => {
       const r = this.shadowRoot.querySelector(".cbar")?.getBoundingClientRect();
       return r?.width ? (e.clientX - r.left) / r.width * 100 : NaN;
@@ -2260,12 +2232,14 @@ class EnergyCockpitPanel extends HTMLElement {
     box.addEventListener("pointerdown", (e) => {
       if (e.button || !e.target.closest(".cbar.drag")) return;
       e.preventDefault();
+      clearTimeout(this._goalT); this._goalSent = false;
       setGoal(barAt(e));
       const move = (ev) => setGoal(barAt(ev));
-      const up = () => {
+      const up = (ev) => {
         window.removeEventListener("pointermove", move);
         window.removeEventListener("pointerup", up);
         window.removeEventListener("pointercancel", up);
+        if (ev.type === "pointerup") requestAnimationFrame(commitGoal);
         requestAnimationFrame(() => this.shadowRoot.querySelector(".cbar .gh")?.focus({ preventScroll: true }));
       };
       window.addEventListener("pointermove", move);
@@ -2278,44 +2252,83 @@ class EnergyCockpitPanel extends HTMLElement {
       if (!ctl) return;
       const cur = ctl.draft ?? ctl.cur ?? ctl.min;
       const step = { ArrowRight: ctl.step, ArrowUp: ctl.step, ArrowLeft: -ctl.step, ArrowDown: -ctl.step, PageUp: 10, PageDown: -10 }[e.key];
+      // Keys move the draft; it is set shortly after the last key, or right away with Enter.
+      const moved = step != null || e.key === "Home" || e.key === "End";
+      if (moved) { clearTimeout(this._goalT); this._goalSent = false; }
       if (step != null) setGoal(cur + step, true);
       else if (e.key === "Home") setGoal(ctl.min, true);
       else if (e.key === "End") setGoal(ctl.max, true);
-      else if (e.key === "Escape" && ctl.draft != null) { this._xGoal = null; this._tgtDraft = null; this._renderCar(); this._renderCarSet(this._data?.ev?.schedule); }
-      else if (e.key === "Enter" && ctl.draft != null) { this.shadowRoot.querySelector(".xbacts .primary")?.click(); }
+      else if (e.key === "Escape" && ctl.draft != null && !this._goalSent) { clearTimeout(this._goalKeyT); this._xGoal = null; this._tgtDraft = null; this._renderCar(); this._renderCarSet(this._data?.ev?.schedule); }
+      else if (e.key === "Enter" && ctl.draft != null) commitGoal();
       else return;
+      if (moved) { clearTimeout(this._goalKeyT); this._goalKeyT = setTimeout(commitGoal, 900); }
       e.preventDefault();
     });
+    // The departures strip: every change applies right away, to that date or to its weekday.
+    const daySet = (t0) => {
+      const date = this._daySel, sc = this._data?.ev?.schedule;
+      if (!date || !sc) return;
+      const n = this._haNow((Date.parse(`${date}T12:00:00Z`) - Date.parse(`${this._haNow().date}T12:00:00Z`)) / 86400000);
+      const { e } = dayEntry(sc, date, n.wd);
+      let entry = null;
+      if (t0 !== null) {
+        const tm = t0 ?? e?.t;
+        if (!tm) return;
+        const g = this._dayGoal, keep = g == null && e?.goal != null;
+        entry = { t: tm, goal: keep ? e.goal : g ?? Math.round(this._data.ev.target ?? 80), unit: keep ? e.unit || "%" : "%" };
+      }
+      this._dayGoal = null;
+      const week = [...(sc.settings?.week || Array(7).fill(null))];
+      if (this._dayScope === "week") {
+        week[n.wd] = entry;
+        // The date shows the weekly plan again, with the change.
+        send({ week: week.some(Boolean) ? week : null, ...(sc.settings?.days?.[date] ? { day: { date, entry: null } } : {}) });
+        return;
+      }
+      if (entry && `${date}T${entry.t}` <= this._haNow().wall) { this._toast(t("sched.onceBad"), true); this._renderCar(); return; }
+      const w = week[n.wd], same = entry ? w && w.t === entry.t && (w.goal ?? null) === entry.goal && (w.unit || "%") === entry.unit : !w;
+      send({ day: { date, entry: same ? null : entry ?? { off: true } } });
+    };
     box.addEventListener("change", (e) => {
-      if (e.target.id === "xtime" && this._xEd && /^\d\d:\d\d$/.test(e.target.value)) { this._xEd.t = e.target.value; this._renderCar(); }
+      if (e.target.id === "xtime" && this._daySel && /^\d\d:\d\d$/.test(e.target.value)) daySet(e.target.value);
+      else if (e.target.id === "xedg" && this._daySel) daySet(undefined);
     });
     box.addEventListener("click", (e) => {
       const b = e.target.closest("[data-x]");
       if (!b || b.disabled) return;
-      const a = b.dataset.x, ed = this._xEd, ev = this._data?.ev;
-      if (a === "edit") this._xEd = ed ? null : openEditor(this);
-      else if (a === "close") this._xEd = null;
-      else if (a.startsWith("tab-")) {
+      const a = b.dataset.x, ev = this._data?.ev;
+      if (a.startsWith("day-")) {
+        const d = a.slice(4);
+        this._daySel = this._daySel === d ? null : d;
+        this._dayScope = "once"; this._dayGoal = null;
+      } else if (a.startsWith("ds-")) {
+        const k = a.slice(3), d = this._daySel, sc = ev?.schedule;
+        this._dayScope = k;
+        // "Every <weekday>" takes what this date shows into the weekly plan.
+        const own = d && sc?.settings?.days?.[d];
+        if (k === "week" && own) {
+          const wd = (new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7, week = [...(sc.settings?.week || Array(7).fill(null))];
+          week[wd] = own.off ? null : own;
+          send({ week: week.some(Boolean) ? week : null, day: { date: d, entry: null } });
+        }
+      } else if (a.startsWith("dt-")) { daySet(a === "dt-off" ? null : a.slice(3)); return; }
+      else if (a === "dreset" && this._daySel) { send({ day: { date: this._daySel, entry: null } }); return; }
+      else if (a === "dcopy" && this._daySel) {
+        const week = ev?.schedule?.settings?.week || [], w = week[(new Date(`${this._daySel}T12:00:00Z`).getUTCDay() + 6) % 7];
+        if (!w) return;
+        const same = (x) => x && x.t === w.t && x.goal === w.goal && x.unit === w.unit;
+        const other = [0, 1, 2, 3, 4].some((i) => week[i] && !same(week[i]));
+        (async () => { if (!other || await this._ask(t("sched.copyQ"), t("sched.copyText"))) sendWeek([0, 1, 2, 3, 4], w); })();
+        return;
+      } else if (a.startsWith("tab-")) {
         this._xTab = a.slice(4);
         this._renderCarSet(ev?.schedule);
         this._renderCar();
         this.shadowRoot.getElementById(b.id || `xt-${this._xTab}`)?.focus();
         return;
       }
-      else if (a === "free") { this._xEd = null; this._xGoal = null; if (!this._data?.ev?.schedule?.settings?.free) send({ free: true, once: null }); return; }
-      else if (ed && a.startsWith("d-")) ed.day = a.slice(2);
-      else if (ed && a.startsWith("t-")) ed.t = a.slice(2);
-      else if (ed && a.startsWith("sc-")) ed.scope = a.slice(3);
-      else if (ed && a === "apply") {
-        if (ed.scope === "once") {
-          if (`${ed.day}T${ed.t}` <= this._haNow().wall) { this._toast(t("sched.onceBad"), true); return; }
-          send({ once: { at: at(ed.day, ed.t), goal: ed.goal, unit: "%" } });
-        } else {
-          const wd = (new Date(`${ed.day}T12:00:00Z`).getUTCDay() + 6) % 7;
-          sendWeek(wd, { t: ed.t, goal: ed.goal, unit: "%" });
-        }
-        this._xEd = null;
-      } else if (a === "barback") { this._xGoal = null; this._tgtDraft = null; this._renderCarSet(ev?.schedule); }
+      else if (a === "free") { this._xGoal = null; send({ free: !this._data?.ev?.schedule?.settings?.free }); return; }
+      else if (a === "barback") { this._xGoal = null; this._tgtDraft = null; this._renderCarSet(ev?.schedule); }
       else if (a === "tgt" && this._tgtDraft != null) {
         this._setTarget(this._tgtDraft);
         this._tgtDraft = null;
@@ -2331,33 +2344,7 @@ class EnergyCockpitPanel extends HTMLElement {
       const b = e.target.closest("[data-sched]");
       if (!b || b.disabled) return;
       const a = b.dataset.sched, sc = this._data?.ev?.schedule;
-      if (/^wk-\d$/.test(a)) {
-        const d = Number(a.slice(3));
-        this._wkSel = this._wkSel === d ? null : d;
-        this._renderCarSet(sc);
-        return;
-      }
-      if (a === "wk-clear") { sendWeek(this._wkSel, null); return; }
-      if (a === "wk-copy") {
-        const week = sc?.settings?.week || [], w = week[this._wkSel];
-        if (!w) return;
-        const same = (x) => x && x.t === w.t && x.goal === w.goal && x.unit === w.unit;
-        const other = [0, 1, 2, 3, 4].some((i) => week[i] && !same(week[i]));
-        if (!other || await this._ask(t("sched.copyQ"), t("sched.copyText"))) sendWeek([0, 1, 2, 3, 4], w);
-        return;
-      }
-      if (a.startsWith("q-")) {
-        if (a === "q-sun") { send({ once: null, strategy: "sun" }); return; }
-        if (a === "q-morning") {
-          const n = this._haNow(1), w = sc?.settings?.week?.[n.wd];
-          send({ once: { at: at(n.date, w?.t || "07:00"), goal: w?.goal ?? null, unit: w?.unit || "%" } });
-        } else send({ once: { at: at(this._haNow().date, "18:00"), goal: null, unit: "%" } });
-      } else if (a === "once-set") {
-        const v = box.querySelector("#onceat")?.value || "";
-        if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(v) || v <= this._haNow().wall) { this._toast(t("sched.onceBad"), true); return; }
-        send({ once: { at: at(v.slice(0, 10), v.slice(11)), goal: num(box.querySelector("#oncegoal")), unit: box.querySelector("#onceunit")?.value || "%" } });
-      } else if (a === "once-del") send({ once: null });
-      else if (a.startsWith("full-")) {
+      if (a.startsWith("full-")) {
         const k = a.slice(5);
         if ((sc?.settings?.full || "off") === k) return;
         if (k !== "off" && !sc?.auto) {

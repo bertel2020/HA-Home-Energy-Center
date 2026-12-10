@@ -137,6 +137,11 @@ async def ws_ev_control(
         if not lo <= msg["target"] <= hi:
             connection.send_error(msg["id"], "invalid_target", f"Target must be between {lo:g} and {hi:g}")
             return
+        # The plan holds the entity with a date's goal: the user's level is kept aside and used from now on.
+        if coordinator.sched.get("auto") and coordinator.holds_target():
+            await coordinator.async_set_own_target(msg["target"])
+            connection.send_result(msg["id"])
+            return
         service, data = "set_value", {"entity_id": entity_id, "value": msg["target"]}
     else:
         connection.send_error(msg["id"], "invalid_format", "Send mode or target")
@@ -172,6 +177,11 @@ def _iso(value: Any) -> str:
         vol.Optional("auto"): bool,
         vol.Optional("week"): vol.Any(None, vol.All([_DAY], vol.Length(min=7, max=7))),
         vol.Optional("once"): vol.Any(None, vol.Schema({vol.Required("at"): _iso, **_GOAL})),
+        # One date that differs from the weekly plan: a time and goal, no departure ({"off": true}), or None for the week again.
+        vol.Optional("day"): vol.Schema({
+            vol.Required("date"): vol.All(str, vol.Match(r"^\d{4}-\d\d-\d\d$")),
+            vol.Required("entry"): vol.Any(None, vol.Schema({vol.Required("off"): True}), vol.Schema({vol.Required("t"): _TIME, **_GOAL})),
+        }),
         vol.Optional("free"): bool,
         vol.Optional("min_soc"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=100))),
         vol.Optional("target"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=10, max=100))),

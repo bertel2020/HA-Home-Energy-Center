@@ -79,7 +79,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         # Settings: weekly plan, one-off date, no departure (free), minimum level, strategy, price limit, gentle; plus
         # restore/last_set (charge mode) and restore_target (target level) while it is in charge.
         self.sched: dict[str, Any] = {
-            "auto": False, "week": None, "once": None, "free": False, "min_soc": None, "target": None, "strategy": "cheap", "hold": False, "full": "off", "full_plugged": False, "price_cap": None,
+            "auto": False, "week": None, "days": {}, "free": False, "min_soc": None, "target": None, "strategy": "cheap", "hold": False, "full": "off", "full_plugged": False, "price_cap": None,
             "gentle": True, "compare": None, "restore": None, "last_set": None, "restore_target": None,
             "last_target": None, "paused_until": None, "log": [], "release_pending": None,
             "mode": "pv",  # the cockpit's own charge mode, when it drives the wallbox itself
@@ -121,6 +121,11 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             # Version 1 had one time for every day.
             if stored.get("ready_by") and not stored.get("week"):
                 self.sched["week"] = [{"t": stored["ready_by"], "goal": None, "unit": "%"}] * 7
+            # Up to version 3, one single one-off date; now one entry per date that differs from the week.
+            if isinstance(stored.get("once"), dict) and not stored.get("days"):
+                self._set_once(stored["once"])
+            if not isinstance(self.sched.get("days"), dict):
+                self.sched["days"] = {}
         done = await self._sessions_store.async_load()
         if isinstance(done, dict):
             self.sessions = SessionTracker(done.get("sessions"), done.get("current"))
@@ -351,8 +356,15 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         return max(0.0, s.pv_total - (s.house - s.ev))
 
     def ev_target(self) -> float | None:
-        """Target charge level: the target entity (e.g. evcc) wins over the fixed value."""
+        """Target charge level: the target entity (e.g. evcc) wins over the fixed value.
+
+        While the plan has written a date's goal into that entity, the level it replaced is the
+        user's own: reading the entity back would make the cockpit's goal its own source.
+        """
         if self.conf.get(CONF_EV_TARGET_ENTITY):
+            held = (getattr(self, "sched", None) or {}).get("restore_target")
+            if held is not None and not self._target_changed():
+                return float(held)
             return self._number(self.conf[CONF_EV_TARGET_ENTITY])
         # Without a target entity the goal set on the panel's bar wins over the value of the setup.
         own = (getattr(self, "sched", None) or {}).get("target")
@@ -434,7 +446,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         sc, c = self.sched, self.conf
         now = dt_util.now()
         tz = dt_util.get_default_time_zone()
-        settings = {k: sc.get(k) for k in ("week", "once", "free", "min_soc", "strategy", "hold", "full", "price_cap", "gentle")}
+        settings = {k: sc.get(k) for k in ("week", "days", "free", "min_soc", "strategy", "hold", "full", "price_cap", "gentle")}
         out: dict[str, Any] = {
             "auto": bool(sc.get("auto")), "can_auto": self.can_automate(),
             "paused": bool(sc.get("paused_until")), "paused_until": sc.get("paused_until"), "held": sc.get("restore") is not None,
@@ -442,7 +454,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "log": list(reversed(sc.get("log") or [])),
         }
         # "free": no departure at all until one is chosen again; the weekly plan rests meanwhile.
-        appt = None if sc.get("free") else next_appointment(now, sc.get("week"), sc.get("once"), tz)
+        appt = None if sc.get("free") else next_appointment(now, sc.get("week"), sc.get("days"), tz)
         soc, cap = plan.get("soc"), c.get(CONF_EV_CAPACITY)
         min_soc = sc.get("min_soc")
         below_min = soc is not None and min_soc is not None and soc < min_soc
@@ -454,8 +466,14 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 target = 80.0
             if self.full_on():  # "charge to full" wins over the date's goal
                 target = 100.0
+            # The car stops at its own limit: plan, costs and times only up to there.
+            limit = self._number(c.get(CONF_EV_CAR_LIMIT))
+            want = target
+            capped = target is not None and limit is not None and 0 < limit < target
+            if capped:
+                target = limit
             out["next"] = {"at": appt["at"].isoformat(), "source": appt["source"], "goal": appt["goal"], "unit": appt["unit"],
-                           "soc": None if target is None else round(target), "km": range_km(target, cap, float(c.get(CONF_EV_CONSUMPTION, DEFAULT_EV_CONSUMPTION)))}
+                           "soc": None if target is None else round(target), "capped": capped, "want": None if want is None else round(want), "km": range_km(target, cap, float(c.get(CONF_EV_CONSUMPTION, DEFAULT_EV_CONSUMPTION)))}
             out["deadline"] = appt["at"].isoformat()
             hist = self._history[2] if self._history else None
             if soc is None or target is None or not cap:
@@ -504,6 +522,29 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             return {"mode": "now", "why": "cheap"}
         return {"mode": "pv", "why": "sun"}
 
+    def _set_once(self, once: dict[str, Any]) -> None:
+        """A one-off date and time, as before: it replaces the weekly entry of its day."""
+        at = dt_util.parse_datetime(once.get("at") or "") if isinstance(once.get("at"), str) else None
+        if at is None:
+            return
+        at = dt_util.as_local(at)
+        days = dict(self.sched.get("days") or {})
+        days[at.date().isoformat()] = {"t": at.strftime("%H:%M"), "goal": once.get("goal"), "unit": once.get("unit") or "%"}
+        self.sched["days"] = days
+
+    def holds_target(self) -> bool:
+        """The plan has put a date's goal into the target entity and keeps the user's level aside."""
+        return self.sched.get("restore_target") is not None and not self._target_changed()
+
+    async def async_set_own_target(self, value: float) -> None:
+        """The user's level while the plan holds the target entity: kept aside, used from now on."""
+        self.sched["restore_target"] = float(value)
+        self._log("own_target", to=float(value))
+        self._sched_hour = None
+        await self._store.async_save(self.sched)
+        await self.async_refresh()
+        await self._async_run_schedule()
+
     async def async_set_schedule(self, change: dict[str, Any]) -> None:
         """Store what the user chose. Turning the automation off hands mode and target back."""
         was_auto = bool(self.sched.get("auto"))
@@ -511,7 +552,19 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             self._log("on" if change["auto"] else "off")
             if change["auto"]:
                 self.sched["release_pending"] = None  # in charge again, nothing to hand back
-        for k in ("auto", "week", "once", "free", "min_soc", "target", "strategy", "hold", "full", "price_cap", "gentle", "compare"):
+        if "once" in change:  # a date and time: the day of it differs from the week
+            if change["once"] is None:
+                self.sched["days"] = {}
+            else:
+                self._set_once(change["once"])
+        if "day" in change:
+            days = dict(self.sched.get("days") or {})
+            if change["day"]["entry"] is None:
+                days.pop(change["day"]["date"], None)
+            else:
+                days[change["day"]["date"]] = change["day"]["entry"]
+            self.sched["days"] = days
+        for k in ("auto", "week", "free", "min_soc", "target", "strategy", "hold", "full", "price_cap", "gentle", "compare"):
             if k in change:
                 self.sched[k] = change[k]
         if "full" in change:
@@ -520,7 +573,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         if "strategy" in change and "hold" not in change:
             self.sched["hold"] = False
         # Choosing a departure ends "no departure".
-        if "free" not in change and (change.get("once") or change.get("week")):
+        if "free" not in change and (change.get("once") or change.get("week") or ((change.get("day") or {}).get("entry") or {}).get("t")):
             self.sched["free"] = False
         if self.sched.get("strategy") not in STRATEGIES:
             self.sched["strategy"] = "cheap"
@@ -694,12 +747,15 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 self.sched["paused_until"] = None
                 self._log("resume")
                 await self._store.async_save(self.sched)
-            # A one-off date is dropped the day after (in Home Assistant's time zone).
-            once = self.sched.get("once")
-            at = dt_util.parse_datetime(once["at"]) if once and isinstance(once.get("at"), str) else None
-            if once and (at is None or dt_util.as_local(at).date() < now.date()):
-                self.sched["once"] = None
-                self._log("expired", at=once.get("at"))
+            # A date that differed from the week is dropped the day after (in Home Assistant's time zone).
+            today = dt_util.as_local(now).date().isoformat()
+            days = self.sched.get("days") or {}
+            gone = sorted(k for k in days if k < today)
+            if gone:
+                for k in gone:
+                    if days[k].get("t"):
+                        self._log("expired", at=f"{k}T{days[k]['t']}")
+                self.sched["days"] = {k: v for k, v in days.items() if k >= today}
                 await self._store.async_save(self.sched)
             ev = self._ev_payload()
             sched = ev["schedule"] if ev else None
@@ -739,7 +795,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             if want == cur:
                 self.sched["last_set"] = want
                 return
-            if self.sched.get("last_set") is not None and self._sched_hour == hour and sched["now"]["why"] != "min":
+            if self.sched.get("last_set") is not None and self._sched_hour == hour and sched["now"]["why"] not in ("min", "short"):
                 return  # one change per hour: no flapping when the forecast shifts
             if self.sched.get("restore") is None:
                 self.sched["restore"] = cur if cur in self._mode_options() else self._pv_mode()

@@ -286,35 +286,43 @@ def soc_for_km(km: float, capacity_kwh: float | None, consumption: float | None)
     return min(100.0, km * consumption / 100 / capacity_kwh * 100)
 
 
-def next_appointment(now: datetime, week: list[Any] | None, once: dict[str, Any] | None, tz: Any) -> dict[str, Any] | None:
-    """The next time the car has to be ready: the one-off date or the weekly plan, whichever comes first.
+def next_appointment(now: datetime, week: list[Any] | None, days: dict[str, Any] | None, tz: Any) -> dict[str, Any] | None:
+    """The next time the car has to be ready, from the weekly plan and the dates that differ from it.
 
     ``week`` holds one entry per weekday (Monday first), each None or {"t": "HH:MM", "goal", "unit"}.
-    ``once`` is {"at": ISO time, "goal", "unit"}; it replaces the weekly entry of its whole day, and
-    once passed it no longer counts itself. Returns {"at": datetime, "goal", "unit", "source"} or None.
+    ``days`` maps a date ("YYYY-MM-DD", local) to an entry like the week's, or to {"off": True} for no
+    departure that day; such a date replaces the weekly entry of its day.
+    Returns {"at": datetime, "goal", "unit", "source"} with source "week" or "once", or None.
     """
     local = now.astimezone(tz)
+    days = days or {}
+    last = max([local.date() + timedelta(days=WEEKDAYS)] + [d for d in (_date(k) for k in days) if d])
     cands: list[dict[str, Any]] = []
-    once_at = None
-    if once and once.get("at"):
-        try:
-            once_at = datetime.fromisoformat(once["at"]).astimezone(tz)
-        except ValueError:
-            once_at = None
-        if once_at is not None and once_at > now:
-            cands.append({"at": once_at, "goal": once.get("goal"), "unit": once.get("unit") or "%", "source": "once"})
-    for d in range(WEEKDAYS + 1):
-        day = (local.replace(tzinfo=None) + timedelta(days=d)).date()
-        entry = (week or [None] * WEEKDAYS)[day.weekday()] if week and len(week) == WEEKDAYS else None
+    day = local.date()
+    while day <= last:
+        own = days.get(day.isoformat())
+        if own is not None:
+            entry, source = (None if own.get("off") else own), "once"
+        else:
+            entry = week[day.weekday()] if week and len(week) == WEEKDAYS and day <= local.date() + timedelta(days=WEEKDAYS) else None
+            source = "week"
+        day_ = day
+        day += timedelta(days=1)
         if not entry or not entry.get("t"):
-            continue
-        if once_at is not None and once_at.date() == day:
             continue
         try:
             hh, mm = (int(x) for x in entry["t"].split(":"))
         except (ValueError, AttributeError):
             continue
-        at = datetime(day.year, day.month, day.day, hh, mm, tzinfo=tz)
+        at = datetime(day_.year, day_.month, day_.day, hh, mm, tzinfo=tz)
         if at > now:
-            cands.append({"at": at, "goal": entry.get("goal"), "unit": entry.get("unit") or "%", "source": "week"})
+            cands.append({"at": at, "goal": entry.get("goal"), "unit": entry.get("unit") or "%", "source": source})
+            break  # days are in order: the first one ahead is the next
     return min(cands, key=lambda c: c["at"]) if cands else None
+
+
+def _date(key: str) -> Any:
+    try:
+        return datetime.strptime(key, "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        return None

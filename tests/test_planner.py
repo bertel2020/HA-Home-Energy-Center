@@ -229,11 +229,19 @@ def test_next_appointment_from_the_week_and_a_one_off():
     assert a["at"] == datetime(2026, 12, 10, 7, 0, tzinfo=TZ) and a["source"] == "week"
     fri = datetime(2026, 12, 11, 20, 0, tzinfo=TZ)
     assert next_appointment(fri, week, None, TZ)["at"] == datetime(2026, 12, 14, 7, 0, tzinfo=TZ)
-    # A one-off on Thursday replaces Thursday's weekly entry.
-    once = {"at": datetime(2026, 12, 10, 5, 30, tzinfo=TZ).isoformat(), "goal": 300, "unit": "km"}
-    a = next_appointment(wed_evening, week, once, TZ)
+    # A date of its own on Thursday replaces Thursday's weekly entry.
+    days = {"2026-12-10": {"t": "05:30", "goal": 300, "unit": "km"}}
+    a = next_appointment(wed_evening, week, days, TZ)
     assert a["source"] == "once" and a["goal"] == 300 and a["unit"] == "km"
+    assert a["at"] == datetime(2026, 12, 10, 5, 30, tzinfo=TZ)
     # Once it has passed, Friday's weekly entry is next.
     after = datetime(2026, 12, 10, 6, 0, tzinfo=TZ)
-    assert next_appointment(after, week, once, TZ)["at"] == datetime(2026, 12, 11, 7, 0, tzinfo=TZ)
+    assert next_appointment(after, week, days, TZ)["at"] == datetime(2026, 12, 11, 7, 0, tzinfo=TZ)
     assert next_appointment(wed_evening, None, None, TZ) is None
+    # No departure on Friday: Monday is next; several dates can differ at once.
+    days = {"2026-12-11": {"off": True}, "2026-12-13": {"t": "10:00", "goal": None, "unit": "%"}}
+    a = next_appointment(datetime(2026, 12, 10, 8, 0, tzinfo=TZ), week, days, TZ)
+    assert a["at"] == datetime(2026, 12, 13, 10, 0, tzinfo=TZ) and a["source"] == "once"
+    # A date beyond the week still counts when nothing comes before it.
+    a = next_appointment(wed_evening, None, {"2026-12-30": {"t": "09:00"}}, TZ)
+    assert a["at"] == datetime(2026, 12, 30, 9, 0, tzinfo=TZ)

@@ -417,6 +417,7 @@ async def test_schedule_plans_and_switches_the_charge_mode(fixed_time, hass: Hom
     assert sched["next"]["source"] == "once" and coordinator.sched["free"] is False
     await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "once": None})
     assert (await admin.receive_json())["success"]
+    assert coordinator.sched["days"] == {}
 
     # Automation on: the current hour is expensive, so the car waits.
     await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "week": [{"t": ready_by}] * 7, "auto": True})
@@ -660,6 +661,82 @@ async def test_target_changed_by_hand_pauses_and_stays(fixed_time, hass: HomeAss
     assert values == [100.0] and hass.states.get("number.evcc_limit").state == "90"
 
 
+async def test_plan_stops_at_the_cars_own_limit(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    hass.states.async_set("sensor.car_limit", "90", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    coordinator.conf["ev_car_limit"] = "sensor.car_limit"
+    coordinator.sched["week"] = [{"t": ready_by, "goal": None, "unit": "%"}] * 7
+    coordinator.sched["full"] = "on"
+    coordinator.sched["auto"] = True
+    sched = coordinator._ev_payload()["schedule"]
+    # "Full" wished, the car takes 90 %: the plan charges 49 % -> 90 % of 94.9 kWh, not to 100 %.
+    assert sched["next"]["soc"] == 90 and sched["next"]["want"] == 100 and sched["next"]["capped"] is True
+    need = sum(s["kwh"] for s in sched["plan"]["slots"])
+    assert abs(need - (90 - 49) / 100 * 94.9) < 0.2
+    # Below the limit nothing changes.
+    coordinator.sched["full"] = "off"
+    sched = coordinator._ev_payload()["schedule"]
+    assert sched["next"]["soc"] == 80 and sched["next"]["capped"] is False
+
+
+async def test_own_target_is_kept_while_the_plan_writes_its_goal(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    attrs = {"min": 20, "max": 100, "step": 5}
+    hass.states.async_set("number.evcc_limit", "80", attrs)
+    values = []
+
+    async def set_value(call):
+        values.append(call.data["value"])
+        hass.states.async_set("number.evcc_limit", str(call.data["value"]), attrs)
+
+    hass.services.async_register("number", "set_value", set_value)
+    coordinator.conf["ev_target_entity"] = "number.evcc_limit"
+    admin = await hass_ws_client(hass)
+    # The weekly plan follows the user's level (no goal of its own); today's date wants 100 %.
+    at = (dt_util.now() + timedelta(hours=6)).replace(minute=0, second=0, microsecond=0).isoformat()
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "week": [{"t": ready_by}] * 7,
+                                   "once": {"at": at, "goal": 100}, "strategy": "now", "auto": True})
+    assert (await admin.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert values == [100.0]
+    # The entity holds the plan's 100 %, the user's own level is still 80 %.
+    assert coordinator.ev_target() == 80 and coordinator.payload()["ev"]["target"] == 80
+    # The user sets 85 % on the panel meanwhile: kept aside, the plan's 100 % stays in the entity.
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_control", "target": 85})
+    assert (await admin.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert values == [100.0] and coordinator.ev_target() == 85
+    assert coordinator.payload()["ev"]["schedule"]["paused"] is False
+    # Handing back puts the user's new level there.
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "auto": False})
+    assert (await admin.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert values == [100.0, 85.0] and coordinator.ev_target() == 85
+
+async def test_not_enough_time_switches_right_away(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    admin = await hass_ws_client(hass)
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "week": [{"t": ready_by}] * 7, "auto": True})
+    assert (await admin.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert calls == ["off"]  # expensive now, the plan waits
+    # Within the same hour the departure moves up, too close for the plan: charging starts now,
+    # without waiting for the next hour (only the way back to waiting is limited to once an hour).
+    soon = (dt_util.now() + timedelta(hours=2)).strftime("%H:00")
+    coordinator.sched["days"] = {dt_util.now().date().isoformat(): {"t": soon, "goal": 100, "unit": "%"}}
+    await coordinator.async_refresh()
+    await coordinator._async_run_schedule()
+    assert calls == ["off", "now"]
+    assert coordinator.sched["log"][-1]["why"] == "short"
+
 async def test_plan_without_a_price_does_not_count_power_as_free(fixed_time, hass: HomeAssistant) -> None:
     entry, coordinator, calls, ready_by = await _setup_car(hass)
     coordinator.conf["price_entity"] = "sensor.tibber"
@@ -698,8 +775,33 @@ async def test_one_off_without_offset_is_home_assistant_local_time(fixed_time, h
     admin = await hass_ws_client(hass)
     await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "once": {"at": "2030-07-01T07:00:00"}})
     assert (await admin.receive_json())["success"]
-    at = dt_util.parse_datetime(coordinator.sched["once"]["at"])
-    assert at.tzinfo is not None and at.utcoffset().total_seconds() == 7200 and at.hour == 7
+    assert coordinator.sched["days"] == {"2030-07-01": {"t": "07:00", "goal": None, "unit": "%"}}
+
+
+async def test_one_date_differs_from_the_week(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    admin = await hass_ws_client(hass)
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "week": [{"t": ready_by}] * 7})
+    assert (await admin.receive_json())["success"]
+    today = dt_util.now().date()
+    tomorrow, after = (today + timedelta(days=1)).isoformat(), (today + timedelta(days=2)).isoformat()
+    # Tomorrow without a departure, the day after at 10:00 with 90 %.
+    for day, e in ((tomorrow, {"off": True}), (after, {"t": "10:00", "goal": 90})):
+        await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "day": {"date": day, "entry": e}})
+        assert (await admin.receive_json())["success"]
+    days = coordinator.payload()["ev"]["schedule"]["settings"]["days"]
+    assert days == {tomorrow: {"off": True}, after: {"t": "10:00", "goal": 90.0, "unit": "%"}}
+    # Back to the week for tomorrow.
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "day": {"date": tomorrow, "entry": None}})
+    assert (await admin.receive_json())["success"]
+    assert list(coordinator.sched["days"]) == [after]
+    # A wrong date is refused.
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "day": {"date": "morgen", "entry": None}})
+    assert not (await admin.receive_json())["success"]
 
 
 async def test_automation_switch_follows_and_drives_the_schedule(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
