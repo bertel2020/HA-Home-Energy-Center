@@ -108,6 +108,22 @@ export class FlowRibbons {
     });
   }
 
+  // Names longer than their room end in "…"; the whole name stays as the tooltip.
+  _fit() {
+    for (const el of this.root.querySelectorAll(".nm[data-w]")) {
+      const max = Number(el.dataset.w), full = el.textContent;
+      if (!(max > 0) || el.getComputedTextLength() <= max) continue;
+      let lo = 0, hi = full.length;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        el.textContent = `${full.slice(0, mid).trimEnd()}…`;
+        if (el.getComputedTextLength() <= max) lo = mid; else hi = mid - 1;
+      }
+      el.textContent = `${full.slice(0, lo).trimEnd()}…`;
+      el.insertAdjacentHTML("afterbegin", `<title>${esc(full)}</title>`);
+    }
+  }
+
   draw() {
     const W = this.host.clientWidth;
     if (!W) return;
@@ -125,7 +141,7 @@ export class FlowRibbons {
       return;
     }
 
-    const labelW = narrow ? 112 : Math.min(150, W * 0.18), busW = 12, busX = W / 2 - busW / 2;
+    const labelW = narrow ? 112 : Math.min(210, Math.max(150, W * 0.2)), busW = 12, busX = W / 2 - busW / 2;
     const xl = labelW, xr = W - labelW, SLOT = 52, GAP = 8, TOP = 84;
     const scale = Math.min(0.056, 250 / total);
     const th = (w) => Math.max(3, w * scale);
@@ -164,7 +180,7 @@ export class FlowRibbons {
         nodes += `<g class="nd" data-k="${esc(s.k)}" tabindex="0" role="button" aria-pressed="false" aria-label="${esc(`${s.label}, ${text}`)}">`
           + `<rect x="${mx}" y="${f(a)}" width="6" height="${f(Math.max(t, 3))}" rx="3"${mark}/>`
           + (narrow ? "" : `<g transform="translate(${ix},${f(cy - 11)})"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" style="stroke:var(--${c})">${icons[s.icon] || icons.plug}</svg></g>`)
-          + `<text x="${tx}" y="${f(cy - 3)}" class="nm">${esc(s.k === "grid" && s.dir === "out" ? this._t("n.feedIn") : s.label)}</text>`
+          + `<text x="${tx}" y="${f(cy - 3)}" class="nm" data-w="${f(left ? xl - 12 - tx : W - tx)}">${esc(s.k === "grid" && s.dir === "out" ? this._t("n.feedIn") : s.label)}</text>`
           + `<text x="${tx}" y="${f(cy + 17)}" class="vl">${esc(num)}${unit ? `<tspan dx="3">${esc(unit)}</tspan>` : ""}</text></g>`;
       });
     };
@@ -189,6 +205,7 @@ export class FlowRibbons {
     this.root.classList.toggle("fresh", fresh);
     this.root.innerHTML = `<svg class="rbs" viewBox="0 0 ${W} ${f(H)}" height="${f(H)}" role="group" aria-label="${esc(this._t("flow.title"))}"><defs>${defs}</defs>${hub}`
       + `<g>${rib}</g><rect class="bus" data-k="house" tabindex="0" role="button" aria-label="${esc([h.label, h.valueText].filter(Boolean).join(", "))}" x="${f(busX)}" y="${f(busY)}" width="${busW}" height="${f(busH)}" rx="6" fill="url(#rbbus)"/>${nodes}</svg>`;
+    this._fit();
     this._apply();
   }
 }
