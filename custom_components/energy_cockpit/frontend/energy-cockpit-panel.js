@@ -289,7 +289,7 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .chk .tci svg{width:18px;height:18px}.chk h4{margin:2px 0 4px;font-size:14px;line-height:1.35;font-weight:600}.chk p{margin:0;color:var(--mute);font-size:13px;line-height:1.45}
 .chk .badge{margin-left:auto;flex:none}.chk article>div{min-width:0;flex:1}
 .banner .lnk{margin-left:auto;flex:none;background:none;border:0;padding:0 2px;font:inherit;font-weight:600;color:var(--accent);cursor:pointer;text-decoration:underline}
-.sched{margin-top:16px;padding-top:14px;border-top:1px solid var(--rule)}.carh{flex-wrap:wrap;row-gap:12px;align-items:center}.carh .cico{width:44px;height:44px;border-radius:12px}.carh .cico svg{width:24px;height:24px}.carn{flex:1 1 200px;min-width:0}.carn h3{margin:0;font-size:22px;font-weight:650;line-height:1.2}.cst{display:block;margin-top:2px;font-size:14px;color:var(--mute)}.cst.on{color:color-mix(in srgb,var(--ev) 70%,var(--ink));font-weight:600}.autob{flex:0 1 330px;display:flex;flex-direction:column;align-items:stretch;padding:10px 14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--ev) 35%,var(--rule));background:color-mix(in srgb,var(--ev) 8%,var(--surface))}.autob .tgl{margin:0}.autob .tgl b{font-size:15px}.autob.off,.autob.need{border-color:var(--rule);background:var(--surface)}.autob.paused{border-color:color-mix(in srgb,var(--warnc) 45%,var(--rule));background:color-mix(in srgb,var(--warnc) 9%,var(--surface))}.autob.paused .tgl input:checked{background:var(--warnc)}.autob .lnk{align-self:flex-start;margin-top:4px;padding-left:0}.autob .tgl input:disabled{opacity:.5;cursor:not-allowed}.car #carbody>.line{margin:56px 11px 26px}@media (max-width:620px){.autob{flex-basis:100%}}.sched>.chead{margin-bottom:0}.sched .chead h4{margin:0;font-size:15px;font-weight:600;flex:1}
+.sched{margin-top:16px;padding-top:14px;border-top:1px solid var(--rule)}.carh{flex-wrap:wrap;row-gap:12px;align-items:center}.carh .cico{width:44px;height:44px;border-radius:12px}.carh .cico svg{width:24px;height:24px}.carn{flex:1 1 200px;min-width:0}.carn h3{margin:0;font-size:22px;font-weight:650;line-height:1.2}.cst{display:block;margin-top:2px;font-size:14px;color:var(--mute)}.cst.on{color:color-mix(in srgb,var(--ev) 70%,var(--ink));font-weight:600}.csrc{display:block;margin-top:2px;font-size:13px;color:var(--faint)}.autob{flex:0 1 330px;display:flex;flex-direction:column;align-items:stretch;padding:10px 14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--ev) 35%,var(--rule));background:color-mix(in srgb,var(--ev) 8%,var(--surface))}.autob .tgl{margin:0}.autob .tgl b{font-size:15px}.autob.off,.autob.need{border-color:var(--rule);background:var(--surface)}.autob.paused{border-color:color-mix(in srgb,var(--warnc) 45%,var(--rule));background:color-mix(in srgb,var(--warnc) 9%,var(--surface))}.autob.paused .tgl input:checked{background:var(--warnc)}.autob .lnk{align-self:flex-start;margin-top:4px;padding-left:0}.autob .tgl input:disabled{opacity:.5;cursor:not-allowed}.car #carbody>.line{margin:56px 11px 26px}@media (max-width:620px){.autob{flex-basis:100%}}.sched>.chead{margin-bottom:0}.sched .chead h4{margin:0;font-size:15px;font-weight:600;flex:1}
 .evlog .evcur{margin:6px 0 0;color:var(--ev);font-weight:600}.evlog .evm{margin:12px 0 0;font-weight:600}.evlog .evh{margin:18px 0 8px;font-size:15px;font-weight:600}
 .evl{list-style:none;margin:0;padding:0}.evl li{display:grid;grid-template-columns:minmax(0,1fr) 64px 6.5em 6.5em;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--rule)}
 .evl b{display:block;font-weight:600;font-size:14px}.evl small{display:block;color:var(--mute);font-size:13px}.evl .evn{text-align:right}
@@ -2096,7 +2096,7 @@ class EnergyCockpitPanel extends HTMLElement {
         + `<p class="rest">${esc(t("x.set.minHint"))}</p>`;
       // The car's own limit, read from the car: it explains why "full" may mean less than 100 %.
       if (ev.car_limit != null) html += `<div class="xsr ro"><span>${esc(t("x.set.carLimit"))}</span><span class="limb" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, ev.car_limit))}%"></i></span><output>${Math.round(ev.car_limit)} %</output></div>`
-        + `<p class="rest">${esc(t("x.set.carLimitHint"))}</p>`;
+        + `<p class="rest">${esc(ev.car_limit_raised != null ? t("x.set.carLimitRaised", { p: `${Math.round(ev.car_limit_raised)} %` }) : t(ev.car_limit_writable ? "x.set.carLimitWrite" : "x.set.carLimitHint"))}</p>`;
       html += "</section>";
       html += `<section class="cs"><h4>${esc(t("sched.cap"))}</h4><span class="unitin"><input id="pcap" type="number" inputmode="decimal" step="0.5" min="-50" max="100" value="${set.price_cap == null ? "" : +(set.price_cap * 100).toFixed(1)}" placeholder="${esc(t("sched.none"))}" aria-label="${esc(t("sched.cap"))}"${dis}><span>ct/kWh</span></span>`
         + `<p class="rest">${esc(t("x.set.capHint"))}</p>`
@@ -2124,7 +2124,7 @@ class EnergyCockpitPanel extends HTMLElement {
     const until = (iso) => (this._haDate(iso) === today ? hm(iso) : at(iso));
     const q = lc.startsWith("de") ? ["„", "“"] : ["“", "”"], mode = (m) => `${q[0]}${modeName(m)}${q[1]}`;
     const pct = (v) => `${Math.round(v)} %`;
-    const COLOR = { mode: "ev", target: "ev", own_target: "accent", pause: "warnc", wait: "warnc", resume: "ok", on: "accent", fail: "danger", foreign: "warnc", take_over: "ok" };
+    const COLOR = { mode: "ev", target: "ev", own_target: "accent", pause: "warnc", wait: "warnc", resume: "ok", on: "accent", fail: "danger", foreign: "warnc", take_over: "ok", car_limit: "ev", car_limit_back: "ev", car_limit_user: "warnc" };
     const line = (e) => {
       switch (e.k) {
         case "mode": {
@@ -2135,6 +2135,8 @@ class EnergyCockpitPanel extends HTMLElement {
         case "target": return [t("slog.target", { to: pct(e.to), frm: e.frm != null ? pct(e.frm) : "" }), ""];
         case "own_target": return [t("slog.ownTarget", { v: pct(e.to) }), t("slog.ownTargetSub")];
         case "foreign": return [t("slog.foreign", { what: e.what }), ""];
+        case "car_limit": return [t("slog.car_limit", { to: pct(e.to), frm: pct(e.frm) }), ""];
+        case "car_limit_back": case "car_limit_user": return [t(`slog.${e.k}`, { to: pct(e.to) }), ""];
         case "pause": return [t(e.what === "target" ? "slog.pauseTarget" : "slog.pauseMode", { to: e.what === "target" ? pct(e.to) : mode(e.to), until: until(e.until) }), ""];
         case "release": {
           const back = [e.mode ? t("slog.backMode", { m: mode(e.mode) }) : "", e.target != null ? t("slog.backTarget", { v: pct(e.target) }) : ""].filter(Boolean).join(", ");

@@ -16,7 +16,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_EV_CONSUMPTION, CONF_EV_POWER, DEFAULT_EV_CONSUMPTION, DOMAIN, NAME
+from .const import CONF_EV_POWER, DOMAIN, NAME
 from .coordinator import EnergyCockpitConfigEntry, EnergyCockpitCoordinator
 from .sessions import months, summary
 
@@ -131,7 +131,7 @@ class EvSolarShareSensor(CoordinatorEntity[EnergyCockpitCoordinator], SensorEnti
         now = dt_util.now()
         key = (len(done), done[-1]["end"] if done else None, now.strftime("%Y-%m"))
         if key != self._key:
-            cons = float(c.conf.get(CONF_EV_CONSUMPTION, DEFAULT_EV_CONSUMPTION))
+            cons = c.ev_consumption()
             self._month = months(done, dt_util.get_default_time_zone(), cons, None, n=1, now=now)[0]
             self._key = key
         return self._month

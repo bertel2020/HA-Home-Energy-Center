@@ -196,7 +196,7 @@ function fullRow(P, m) {
   let hint = "";
   if (cur !== "off") {
     // "Full" is what the car accepts: with its own limit below 100 %, that limit, not 100 %.
-    const capped = ev?.car_limit != null && ev.car_limit < 99.5;
+    const capped = ev?.car_limit != null && ev.car_limit < 99.5 && !ev.car_limit_writable;
     hint = !sc.auto ? t("x.full.later")
       : t(`x.full.${cur === "once" ? "hintOnce" : "hintOn"}${capped ? "Car" : ""}`, { p: pct(capped ? ev.car_limit : 100) });
   }
@@ -349,9 +349,13 @@ function departures(P, ev, sc, m) {
 function head(P, ev, sc, m) {
   const p = m.p;
   const st = ["charging", "plugged", "unplugged"].includes(p.state) ? t(`car.state.${p.state}`) : "";
-  const parts = [st ? st[0].toUpperCase() + st.slice(1) + (p.state === "charging" ? ` · ${P._fmt(ev.w)}` : "") : "", m.soc != null ? pct(m.soc) : "", p.km_now != null ? `${p.km_now.toLocaleString(m.lc)} km` : ""].filter(Boolean);
+  const si = ev.soc_info, est = !!si?.estimated;
+  const parts = [st ? st[0].toUpperCase() + st.slice(1) + (p.state === "charging" ? ` · ${P._fmt(ev.w)}` : "") : "", m.soc != null ? `${est ? "≈ " : ""}${pct(m.soc)}` : "", p.km_now != null ? `${p.km_now.toLocaleString(m.lc)} km` : ""].filter(Boolean);
+  // Where the level comes from: estimated since a reading, or a reading over an hour old.
+  const old = si && Date.now() - new Date(si.at).getTime() > 3600e3;
+  const src = !si ? "" : est ? t("car.socFrom", { p: pct(si.measured), at: m.tm(si.at), name: si.name }) : old ? t("car.socOld", { at: m.tm(si.at), name: si.name }) : "";
   return `<div class="chead carh"><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><div class="carn"><h3>${esc(ev.name)}</h3>`
-    + `<span class="cst${p.state === "charging" ? " on" : ""}">${esc(parts.join(" · "))}</span></div></div>`;
+    + `<span class="cst${p.state === "charging" ? " on" : ""}">${esc(parts.join(" · "))}</span>${src ? `<small class="csrc">${esc(src)}</small>` : ""}</div></div>`;
 }
 
 // What the goal handle on the bar changes: the goal of the next departure, the target entity
@@ -380,7 +384,7 @@ function carBar(P, ev, m) {
   let nowCls = edge(soc), goalCls = g != null ? edge(g) : "";
   if (g != null && g >= soc) { nowCls = soc >= 20 ? " e" : " s"; goalCls = g <= 80 ? " s" : " e"; }
   else if (g != null) { goalCls = g >= 20 ? " e" : " s"; nowCls = soc <= 80 ? " s" : " e"; }
-  const over = g != null && lim != null && lim < g - 0.5;
+  const above = g != null && lim != null && lim < g - 0.5, over = above && !ev.car_limit_writable;
   const top = g != null && g > soc ? (over ? Math.max(soc, lim) : g) : soc;
   let seg = "";
   if (g != null && g > soc) {
@@ -419,7 +423,8 @@ function carBar(P, ev, m) {
   const acts = !ctl ? "" : draft != null
     ? `<span class="xbhint" role="status">${esc(t(P._goalSent ? "bar.set" : "bar.letGo", { p: pct(draft) }))}</span>`
     : `<span class="xbhint">${esc(t(ctl.kind === "dep" ? "bar.dragDep" : ctl.kind === "own" ? "bar.dragOwn" : "bar.dragEnt"))}</span>`;
-  const warn = over ? `<p class="xnote warn">${esc(t("bar.limitLow", { car: pct(lim), goal: pct(g) }))}</p>` : "";
+  const warn = over ? `<p class="xnote warn">${esc(t("bar.limitLow", { car: pct(lim), goal: pct(g) }))}</p>`
+    : above && ev.car_limit_raised == null ? `<p class="xnote">${esc(t("bar.limitRaise", { car: pct(lim), goal: pct(g) }))}</p>` : "";
   return `<div class="xbar">${line}<div class="xfacts"><span>${facts.map((f) => esc(f)).join('<i aria-hidden="true"> · </i>')}</span>${acts}</div>${warn}</div>`;
 }
 

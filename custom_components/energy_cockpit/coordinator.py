@@ -25,6 +25,7 @@ from .const import (
     CONF_BATTERY_CAPACITY, CONF_BATTERY_RESERVE, CONF_EV_CONNECTED, CONF_EV_CONSUMPTION,
     CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_TARGET_ENTITY, CONF_EV_CAR_LIMIT,
     CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_FAULT, CONF_EV_PHASES, CONF_EV_STATUS, DEFAULT_EV_PHASES, OWN_MODES,
+    CONF_EV_CAR_LIMIT_WRITE, CONF_EV_CONSUMPTION_ENTITY, CONF_EV_REFRESH, CONF_EV_SOC_MORE,
     DEFAULT_BATTERY_RESERVE, DEFAULT_EV_CONSUMPTION, DEFAULT_EV_MAX_KW, DEFAULT_EV_MIN_PV_KW,
     DEFAULT_EV_TARGET, SCHEDULE_PV_MODES, SCHEDULE_STORE_VERSION,
     CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER, CONF_ICONS, CONF_NAMES,
@@ -34,6 +35,7 @@ from .const import (
     STALE_CHECK_INTERVAL_S,
 )
 from .balance import async_get_balance
+from .carstate import Energy, Reading, consumption, estimate, newest, should_refresh
 from .charger import Charger, Watch, available_w, max_amps
 from .check import plausibility
 from .events import EventLog
@@ -102,6 +104,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "last_target": None, "paused_until": None, "log": [], "release_pending": None,
             "mode": "pv",  # the cockpit's own charge mode, when it drives the wallbox itself
             "foreign": None,  # {"what", "at"}: someone else switched the wallbox, the cockpit keeps out
+            "refreshed_at": None,  # last time the cockpit asked the car for fresh data
+            "restore_limit": None, "wrote_limit": None, "limit_at": None,  # the car's own limit while the cockpit raised it
         }
         self._sched_hour: Any = None  # hour of that write
         self._sched_wrote: float | None = None  # monotonic time of the last own write: a wallbox may report it late
@@ -123,6 +127,12 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self._fault: str | None = None  # the fault reported last, so a new one becomes an event once
         self._drive_busy = False
         self._goal: float | None = None  # the appointment's goal while the plan is in charge
+        # The car's charge level between two readings of its cloud (memory only).
+        self._energy = Energy()
+        self._soc_reading: Reading | None = None
+        self._plugged_at: Any = None  # when the car was plugged in, seen by this cockpit
+        self._was_connected: bool | None = None
+        self._car_busy = False
 
     # ------------------------------------------------------------------ setup
     @property
@@ -132,7 +142,9 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         ids = [c.get(CONF_GRID_POWER), c.get(CONF_HOUSE_POWER), c.get(CONF_BATTERY_POWER),
                c.get(CONF_BATTERY_SOC), c.get(CONF_EV_POWER), c.get(CONF_EV_SOC), c.get(CONF_PRICE_ENTITY),
                c.get(CONF_EV_TARGET_ENTITY), c.get(CONF_EV_CAR_LIMIT), c.get(CONF_EV_MODE_ENTITY), c.get(CONF_EV_CONNECTED),
-               c.get(CONF_EV_CURRENT), c.get(CONF_EV_ENABLE), c.get(CONF_EV_FAULT), c.get(CONF_EV_STATUS)]
+               c.get(CONF_EV_CURRENT), c.get(CONF_EV_ENABLE), c.get(CONF_EV_FAULT), c.get(CONF_EV_STATUS),
+               c.get(CONF_EV_CONSUMPTION_ENTITY)]
+        ids += c.get(CONF_EV_SOC_MORE) or []
         ids += c.get(CONF_PV_POWER, []) + c.get(CONF_CONSUMERS, [])
         return [i for i in dict.fromkeys(ids) if i]
 
@@ -171,6 +183,9 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
 
     @callback
     def _on_tick(self, _now: Any) -> None:
+        if self.inputs is not None:
+            self._energy.observe(dt_util.utcnow(), self.inputs.ev)
+            self.inputs.ev_soc = self._ev_soc()
         self._track_session()
         self._observe_events()
         if self.stale_after_s and self._stale_ids() != self.stale:
@@ -184,6 +199,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             self.hass.async_create_task(self._async_retry_release(), eager_start=True)
         if self.own_control:
             self.hass.async_create_task(self.async_drive_charger(), eager_start=True)
+        if self.conf.get(CONF_EV_POWER):
+            self.hass.async_create_task(self.async_care_for_car(), eager_start=True)
 
     # ---------------------------------------------------------------- reading
     def _state(self, entity_id: str | None) -> State | None:
@@ -245,13 +262,15 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self.stale = self._stale_ids()
         grid_id = c.get(CONF_GRID_POWER)
         grid = None if grid_id in self.stale else self._watts(grid_id, c.get(CONF_GRID_INVERT, False))
+        ev_w = self._watts(c.get(CONF_EV_POWER))
+        self._energy.observe(dt_util.utcnow(), ev_w)
         inputs = Inputs(
             grid=grid,
             pv={eid: self._watts(eid) for eid in c.get(CONF_PV_POWER, [])},
             battery=self._watts(c.get(CONF_BATTERY_POWER), c.get(CONF_BATTERY_INVERT, False)),
             battery_soc=self._number(c.get(CONF_BATTERY_SOC)),
-            ev=self._watts(c.get(CONF_EV_POWER)),
-            ev_soc=self._number(c.get(CONF_EV_SOC)),
+            ev=ev_w,
+            ev_soc=self._ev_soc(),
             consumers={eid: self._watts(eid) for eid in c.get(CONF_CONSUMERS, [])},
             house_meter=None if c.get(CONF_HOUSE_POWER) in self.stale else self._watts(c.get(CONF_HOUSE_POWER)),
         )
@@ -319,7 +338,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
 
     def _sessions_payload(self) -> dict[str, Any]:
         c = self.conf
-        cons = float(c.get(CONF_EV_CONSUMPTION, DEFAULT_EV_CONSUMPTION))
+        cons = self.ev_consumption()
         cur = self.sessions.current
         return {
             "recent": [summary(s) for s in reversed(self.sessions.sessions[-12:])],
@@ -408,6 +427,143 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             return None
         return st.state == "on"
 
+    # ------------------------------------------------------------ the car itself
+
+    def _soc_readings(self) -> list[Reading]:
+        """Every source's charge level with the time it last changed."""
+        c = self.conf
+        out = []
+        for eid in dict.fromkeys([c.get(CONF_EV_SOC), *(c.get(CONF_EV_SOC_MORE) or [])]):
+            value, st = self._number(eid), self._state(eid)
+            if value is not None and st is not None and 0 <= value <= 100:
+                out.append(Reading(value, st.last_changed, eid))
+        return out
+
+    def _ev_soc(self) -> float | None:
+        """The newest reading plus what the wallbox charged since then."""
+        self._soc_reading = newest(self._soc_readings())
+        value = estimate(self._soc_reading, self._energy, self.conf.get(CONF_EV_CAPACITY))
+        return None if value is None else round(value, 1)
+
+    def _soc_info(self) -> dict[str, Any] | None:
+        r = self._soc_reading
+        if r is None:
+            return None
+        soc = self.inputs.ev_soc if self.inputs else None
+        return {"measured": r.value, "at": r.at.isoformat(), "source": r.source, "name": self.name_of(r.source),
+                "estimated": soc is not None and soc - r.value >= 0.5}
+
+    def _consumption_read(self) -> float | None:
+        eid = self.conf.get(CONF_EV_CONSUMPTION_ENTITY)
+        value, st = self._number(eid), self._state(eid)
+        if value is None or st is None:
+            return None
+        read = consumption(value, st.attributes.get(ATTR_UNIT_OF_MEASUREMENT))
+        return None if read is None else round(read, 1)
+
+    def ev_consumption(self) -> float:
+        """kWh/100 km: from the car's sensor when it has a plausible value, else the fixed number."""
+        read = self._consumption_read()
+        return read if read is not None else float(self.conf.get(CONF_EV_CONSUMPTION, DEFAULT_EV_CONSUMPTION))
+
+    def car_limit_writable(self) -> bool:
+        """The cockpit may raise the car's own limit: allowed in the settings, and a number it can set."""
+        c = self.conf
+        st = self._state(c.get(CONF_EV_CAR_LIMIT))
+        return bool(c.get(CONF_EV_CAR_LIMIT_WRITE)) and st is not None and st.domain in ("number", "input_number")
+
+    def _limit_want(self) -> float | None:
+        """The level the cockpit charges to: full, the appointment's goal, or the target."""
+        if self.full_on():
+            return 100.0
+        if self.sched.get("auto") and self._goal is not None:
+            return self._goal
+        return self.ev_target()
+
+    async def async_care_for_car(self) -> None:
+        """Every 30 s: ask the car for fresh data now and then, and raise or restore its own limit."""
+        if self._car_busy or self.closing:
+            return
+        self._car_busy = True
+        try:
+            now = dt_util.utcnow()
+            connected = self.ev_connected()
+            if connected and self._was_connected is False:
+                self._plugged_at = now
+            if connected is not None:
+                self._was_connected = connected
+            await self._async_refresh_car(now, connected)
+            await self._async_car_limit(now, connected)
+        finally:
+            self._car_busy = False
+
+    async def _async_refresh_car(self, now: Any, connected: bool | None) -> None:
+        eid = self.conf.get(CONF_EV_REFRESH)
+        st = self._state(eid)
+        if not connected or st is None or st.state == STATE_UNAVAILABLE:
+            return
+        last = dt_util.parse_datetime(self.sched["refreshed_at"]) if self.sched.get("refreshed_at") else None
+        r = self._soc_reading
+        charging = bool(self.inputs and (self.inputs.ev or 0) >= 1000)
+        if not should_refresh(now, last=last, reading_at=r.at if r else None, plugged_at=self._plugged_at, charging=charging):
+            return
+        domain = st.domain
+        service = "turn_on" if domain == "script" else "press"
+        self.sched["refreshed_at"] = now.isoformat()
+        await self._store.async_save(self.sched)
+        await self._async_call(domain, service, {"entity_id": eid})
+
+    async def _async_car_limit(self, now: Any, connected: bool | None) -> None:
+        """Raise the car's limit to the level the cockpit charges to, and put it back afterwards.
+
+        A value set in the car or its app since then stays: the cockpit lets go of it. The old
+        value still showing is a car that has not taken the new one yet, not a change.
+        """
+        held, wrote = self.sched.get("restore_limit"), self.sched.get("wrote_limit")
+        eid = self.conf.get(CONF_EV_CAR_LIMIT)
+        st = self._state(eid)
+        if not self.car_limit_writable():
+            if held is not None:  # switched off in the settings: forget it, the car keeps what it has
+                self.sched["restore_limit"] = self.sched["wrote_limit"] = self.sched["limit_at"] = None
+                await self._store.async_save(self.sched)
+            return
+        cur = self._number(eid)
+        if st is None or cur is None:
+            return  # the car's cloud is away: try again later
+        step = float(st.attributes.get("step", 1)) or 1.0
+        lo, hi = float(st.attributes.get("min", 0)), float(st.attributes.get("max", 100))
+        if wrote is not None and abs(cur - wrote) >= step / 2 and (held is None or abs(cur - held) >= step / 2):
+            self._log("car_limit_user", to=cur)
+            self.sched["restore_limit"] = self.sched["wrote_limit"] = self.sched["limit_at"] = None
+            await self._store.async_save(self.sched)
+            self.async_update_listeners()
+            return
+        base = held if held is not None else cur
+        want = self._limit_want() if connected else None
+        value = None if want is None else max(lo, min(hi, math.ceil(want / step - 1e-9) * step))
+        last = dt_util.parse_datetime(self.sched["limit_at"]) if self.sched.get("limit_at") else None
+        if value is not None and value > base + step / 2:
+            if abs(cur - value) < step / 2:
+                return
+            # Sent already and the car is slow to show it: not again for a while.
+            if wrote is not None and abs(wrote - value) < step / 2 and last is not None and now - last < timedelta(minutes=15):
+                return
+            if await self._async_call(st.domain, "set_value", {"entity_id": eid, "value": value}):
+                if held is None:
+                    self.sched["restore_limit"] = cur
+                self.sched["wrote_limit"], self.sched["limit_at"] = value, now.isoformat()
+                self._log("car_limit", to=value, frm=base)
+                await self._store.async_save(self.sched)
+                self.async_update_listeners()
+        elif held is not None and connected is not None:
+            # No longer needed: unplugged, or a goal within the car's own limit.
+            if abs(cur - held) >= step / 2 and not await self._async_call(st.domain, "set_value", {"entity_id": eid, "value": held}):
+                return
+            self._log("car_limit_back", to=held)
+            self.sched["restore_limit"] = self.sched["wrote_limit"] = self.sched["limit_at"] = None
+            await self._store.async_save(self.sched)
+            self.async_update_listeners()
+
     def _surplus_forecast(self) -> list[SurplusHour]:
         if not self._history or not self._history[2].get("hours"):
             return []
@@ -469,7 +625,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             return None
         if unit == "km":
             c = self.conf
-            return soc_for_km(float(goal), c.get(CONF_EV_CAPACITY), float(c.get(CONF_EV_CONSUMPTION, DEFAULT_EV_CONSUMPTION)))
+            return soc_for_km(float(goal), c.get(CONF_EV_CAPACITY), self.ev_consumption())
         return max(0.0, min(100.0, float(goal)))
 
     def _schedule(self, plan: dict[str, Any], max_kw: float, min_pv_kw: float) -> dict[str, Any]:
@@ -497,14 +653,15 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 target = 80.0
             if self.full_on():  # "charge to full" wins over the date's goal
                 target = 100.0
-            # The car stops at its own limit: plan, costs and times only up to there.
-            limit = self._number(c.get(CONF_EV_CAR_LIMIT))
+            # The car stops at its own limit: plan, costs and times only up to there,
+            # unless the cockpit raises that limit itself.
+            limit = None if self.car_limit_writable() else self._number(c.get(CONF_EV_CAR_LIMIT))
             want = target
             capped = target is not None and limit is not None and 0 < limit < target
             if capped:
                 target = limit
             out["next"] = {"at": appt["at"].isoformat(), "source": appt["source"], "goal": appt["goal"], "unit": appt["unit"],
-                           "soc": None if target is None else round(target), "capped": capped, "want": None if want is None else round(want), "km": range_km(target, cap, float(c.get(CONF_EV_CONSUMPTION, DEFAULT_EV_CONSUMPTION)))}
+                           "soc": None if target is None else round(target), "capped": capped, "want": None if want is None else round(want), "km": range_km(target, cap, self.ev_consumption())}
             out["deadline"] = appt["at"].isoformat()
             hist = self._history[2] if self._history else None
             if soc is None or target is None or not cap:
@@ -1042,7 +1199,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             soc=inp.ev_soc if inp else None, target=self.ev_target(), capacity_kwh=c.get(CONF_EV_CAPACITY),
             max_kw=max_kw, min_pv_kw=min_pv, price_eur_kwh=self.price_eur_kwh(),
             charging_w=inp.ev if inp else None, connected=connected,
-            consumption=float(c.get(CONF_EV_CONSUMPTION, DEFAULT_EV_CONSUMPTION)),
+            consumption=self.ev_consumption(),
             forecast=self._surplus_forecast(),
         )
         target_ctl = None
@@ -1051,10 +1208,13 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             target_ctl = {"min": a.get("min", 0), "max": a.get("max", 100), "step": a.get("step", 1)}
         return {
             "id": c[CONF_EV_POWER], "name": self.name_of(c[CONF_EV_POWER]), "w": inp.ev if inp else None,
-            "soc": inp.ev_soc if inp else None, "capacity_kwh": c.get(CONF_EV_CAPACITY),
+            "soc": inp.ev_soc if inp else None, "soc_info": self._soc_info(), "capacity_kwh": c.get(CONF_EV_CAPACITY),
+            "consumption": self.ev_consumption(),
+            "consumption_from": c.get(CONF_EV_CONSUMPTION_ENTITY) if self._consumption_read() is not None else None,
             "target": self.ev_target(), "target_control": target_ctl,
             # The car's own limit, apart from the cockpit's target: the car stops there on its own.
             "car_limit": self._number(c.get(CONF_EV_CAR_LIMIT)),
+            "car_limit_raised": self.sched.get("restore_limit"), "car_limit_writable": self.car_limit_writable(),
             "mode": self.mode_now() if self.own_control or c.get(CONF_EV_MODE_ENTITY) else None,
             "mode_options": self._mode_options(), "own_control": self.own_control,
             "charger": {"on": self._charger_on, "amps": self._number(c.get(CONF_EV_CURRENT)),

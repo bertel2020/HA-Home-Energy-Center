@@ -1156,3 +1156,130 @@ async def test_someone_else_drives_the_wallbox(fixed_time, hass: HomeAssistant, 
     await coordinator.async_refresh()
     await coordinator.async_drive_charger()
     assert coordinator.sched["foreign"] is None
+
+
+async def test_the_car_between_two_readings(fixed_time, hass: HomeAssistant, freezer) -> None:
+    """Newest of several sources, carried on with the energy charged; fresh data asked for; consumption from the car."""
+    _states(hass)
+    hass.states.async_set("sensor.wallbox", "0", W)
+    hass.states.async_set("sensor.soc_a", "40", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    hass.states.async_set("binary_sensor.plugged", "off")
+    hass.states.async_set("button.car_refresh", "unknown")
+    hass.states.async_set("sensor.car_consumption", "197", {ATTR_UNIT_OF_MEASUREMENT: "Wh/km"})
+    conf = {**MAPPING, "ev_power": "sensor.wallbox", "ev_soc": "sensor.soc_a", "ev_soc_more": ["sensor.soc_b"],
+            "ev_capacity": 50, "ev_connected": "binary_sensor.plugged", "ev_refresh": "button.car_refresh",
+            "ev_consumption": 25, "ev_consumption_entity": "sensor.car_consumption"}
+    entry = MockConfigEntry(domain=DOMAIN, data=conf)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    pressed: list[str] = []
+
+    async def press(call):
+        pressed.append(call.data["entity_id"])
+
+    hass.services.async_register("button", "press", press)
+    coordinator = entry.runtime_data
+    ev = coordinator.payload()["ev"]
+    assert ev["consumption"] == 19.7 and ev["consumption_from"] == "sensor.car_consumption"
+    assert ev["soc"] == 40 and ev["soc_info"]["estimated"] is False
+
+    # A second integration reports later: its value counts.
+    freezer.tick(60)
+    hass.states.async_set("sensor.soc_b", "42", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    await coordinator.async_refresh()
+    assert coordinator.payload()["ev"]["soc"] == 42
+
+    # Plugged in: the car is asked once for fresh data, not again right after.
+    await coordinator.async_care_for_car()
+    freezer.tick(60)
+    hass.states.async_set("binary_sensor.plugged", "on")
+    await coordinator.async_care_for_car()
+    await coordinator.async_care_for_car()
+    assert pressed == ["button.car_refresh"]
+
+    # Half an hour at 10 kW without a new reading: 5 kWh, 90 % of it in a 50 kWh battery.
+    hass.states.async_set("sensor.wallbox", "10000", W)
+    await coordinator.async_refresh()
+    for _ in range(60):
+        freezer.tick(30)
+        coordinator._on_tick(None)
+        await hass.async_block_till_done()
+    await coordinator.async_refresh()
+    ev = coordinator.payload()["ev"]
+    assert ev["soc"] == 51.0 and ev["soc_info"]["estimated"] is True and ev["soc_info"]["measured"] == 42
+
+    # An implausible consumption falls back to the fixed number.
+    hass.states.async_set("sensor.car_consumption", "0", {ATTR_UNIT_OF_MEASUREMENT: "Wh/km"})
+    await coordinator.async_refresh()
+    assert coordinator.payload()["ev"]["consumption"] == 25 and coordinator.payload()["ev"]["consumption_from"] is None
+
+
+async def test_the_cockpit_raises_the_car_limit_and_puts_it_back(fixed_time, hass: HomeAssistant) -> None:
+    _states(hass)
+    hass.states.async_set("sensor.wallbox", "0", W)
+    hass.states.async_set("sensor.ev_soc", "50", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    hass.states.async_set("binary_sensor.plugged", "on")
+    lim = {"min": 50, "max": 100, "step": 10, ATTR_UNIT_OF_MEASUREMENT: "%"}
+    hass.states.async_set("number.car_limit", "80", lim)
+    conf = {**MAPPING, "ev_power": "sensor.wallbox", "ev_soc": "sensor.ev_soc", "ev_capacity": 50, "ev_target": 85,
+            "ev_connected": "binary_sensor.plugged", "ev_car_limit": "number.car_limit", "ev_car_limit_write": True}
+    entry = MockConfigEntry(domain=DOMAIN, data=conf)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    sent: list[float] = []
+    slow = {"car": False}
+
+    async def set_value(call):
+        sent.append(call.data["value"])
+        if not slow["car"]:
+            hass.states.async_set(call.data["entity_id"], str(call.data["value"]), lim)
+
+    hass.services.async_register("number", "set_value", set_value)
+    coordinator = entry.runtime_data
+    assert coordinator.payload()["ev"]["car_limit_writable"] is True
+
+    # A target of 85 % above the car's 80 %: raised to the next step, 90 %.
+    await coordinator.async_care_for_car()
+    assert sent == [90] and coordinator.sched["restore_limit"] == 80
+    assert coordinator.sched["log"][-1]["k"] == "car_limit"
+    await coordinator.async_care_for_car()
+    assert sent == [90]
+
+    # Unplugged: back to the car's own limit.
+    hass.states.async_set("binary_sensor.plugged", "off")
+    await coordinator.async_care_for_car()
+    assert sent == [90, 80] and coordinator.sched["restore_limit"] is None
+    assert coordinator.sched["log"][-1]["k"] == "car_limit_back"
+
+    # A car slow to show the new value is not a change by hand; nor sent again at once.
+    hass.states.async_set("binary_sensor.plugged", "on")
+    slow["car"] = True
+    await coordinator.async_care_for_car()
+    await coordinator.async_care_for_car()
+    assert sent == [90, 80, 90] and coordinator.sched["restore_limit"] == 80
+
+    # Set in the car's app: that value stays.
+    hass.states.async_set("number.car_limit", "100", lim)
+    await coordinator.async_care_for_car()
+    assert coordinator.sched["restore_limit"] is None and coordinator.sched["log"][-1]["k"] == "car_limit_user"
+    hass.states.async_set("binary_sensor.plugged", "off")
+    await coordinator.async_care_for_car()
+    assert sent == [90, 80, 90]
+
+
+async def test_writing_the_car_limit_needs_a_number(hass: HomeAssistant, hass_ws_client) -> None:
+    _states(hass)
+    hass.states.async_set("sensor.wallbox", "0", W)
+    hass.states.async_set("sensor.car_limit", "80", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    entry = MockConfigEntry(domain=DOMAIN, data={})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    admin = await hass_ws_client(hass)
+    await admin.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {
+        **MAPPING, "ev_power": "sensor.wallbox", "ev_car_limit": "sensor.car_limit", "ev_car_limit_write": True,
+        "ev_soc_more": ["sensor.gone"], "ev_refresh": "button.gone"}})
+    assert (await admin.receive_json())["result"]["errors"] == {
+        "ev_car_limit_write": "not_writable", "ev_soc_more": "entity_not_found", "ev_refresh": "entity_not_found"}

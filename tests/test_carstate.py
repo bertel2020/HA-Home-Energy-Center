@@ -1,0 +1,76 @@
+"""The car between two readings of its cloud: charge level, consumption, when to ask for data."""
+
+from datetime import datetime, timedelta, timezone
+
+from custom_components.energy_cockpit.carstate import (
+    EFFICIENCY, Energy, Reading, consumption, estimate, newest, should_refresh,
+)
+
+T0 = datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc)
+
+
+def at(minutes: float) -> datetime:
+    return T0 + timedelta(minutes=minutes)
+
+
+def test_the_newest_reading_wins() -> None:
+    a, b = Reading(40, at(0), "sensor.a"), Reading(38, at(10), "sensor.b")
+    assert newest([a, b]) is b
+    assert newest([]) is None
+
+
+def test_energy_since_a_moment() -> None:
+    e = Energy()
+    e.observe(at(0), 0)
+    for m in range(10, 71, 15):  # one hour at 11 kW
+        e.observe(at(m), 11000)
+    assert round(e.since(at(10)), 2) == 11.0
+    assert round(e.since(at(0)), 2) == 11.0
+    assert e.since(at(70)) == 0
+    # A long gap without readings adds nothing: the power then is unknown.
+    e.observe(at(200), 0)
+    assert round(e.total, 2) == 11.0
+    assert e.since(at(-30)) == e.since(at(0))  # before the record: from its start
+
+
+def test_the_level_carries_on_with_the_energy_charged() -> None:
+    e = Energy()
+    e.observe(at(0), 11000)
+    e.observe(at(15), 11000)
+    e.observe(at(30), 11000)  # 5.5 kWh within half an hour
+    r = Reading(40, at(0), "sensor.soc")
+    assert round(estimate(r, e, 55), 1) == round(40 + 5.5 * EFFICIENCY / 55 * 100, 1)
+    # A fresh reading counts from its own time.
+    assert estimate(Reading(52, at(30), "sensor.soc"), e, 55) == 52
+    # Never above 100 %, and without a battery size just the reading.
+    assert estimate(Reading(99, at(0), "s"), e, 55) == 100
+    assert estimate(r, e, None) == 40
+    assert estimate(None, e, 55) is None
+
+
+def test_consumption_in_the_units_cars_report() -> None:
+    assert consumption(19.7, "kWh/100km") == 19.7
+    assert consumption(19.7, "kWh/100 km") == 19.7
+    assert consumption(197, "Wh/km") == 19.7
+    assert consumption(5, "km/kWh") == 20
+    assert round(consumption(3.1, "mi/kWh"), 1) == 20.0
+    # Implausible or unknown: the fixed number applies.
+    assert consumption(0, "kWh/100km") is None
+    assert consumption(0, "km/kWh") is None
+    assert consumption(20, "l/100km") is None
+
+
+def test_when_to_ask_the_car_for_fresh_data() -> None:
+    # Right after plugging in, when the reading is from before.
+    assert should_refresh(at(1), last=None, reading_at=at(-120), plugged_at=at(0), charging=False)
+    # Not twice for the same plugging, and never within half an hour.
+    assert not should_refresh(at(5), last=at(1), reading_at=at(-120), plugged_at=at(0), charging=False)
+    assert not should_refresh(at(20), last=at(1), reading_at=at(-120), plugged_at=at(0), charging=True)
+    # A fresh reading after plugging in: nothing to ask.
+    assert not should_refresh(at(2), last=None, reading_at=at(1), plugged_at=at(0), charging=False)
+    # While charging, a reading over an hour old.
+    assert should_refresh(at(100), last=at(1), reading_at=at(30), plugged_at=at(0), charging=True)
+    assert not should_refresh(at(100), last=at(1), reading_at=at(30), plugged_at=at(0), charging=False)
+    assert not should_refresh(at(80), last=at(1), reading_at=at(30), plugged_at=at(0), charging=True)
+    # No reading at all.
+    assert should_refresh(at(0), last=None, reading_at=None, plugged_at=None, charging=False)

@@ -25,6 +25,8 @@ const KINDS = {
   binary: (id) => id.startsWith("binary_sensor.") && !own(id),
   fault: (id) => /^(binary_sensor|sensor)\./.test(id) && !own(id),
   status: (id) => id.startsWith("sensor.") && !own(id),
+  refresh: (id) => /^(button|input_button|script)\./.test(id) && !own(id),
+  sensor: (id) => id.startsWith("sensor.") && !own(id),
 };
 
 // adv: behind "more options"; when: only shown once that field has a value; unless: hidden once it has one;
@@ -50,6 +52,8 @@ const SECTIONS = [
   { id: "car", icon: "car", fields: [
     { k: "ev_power", kind: "power" },
     { k: "ev_soc", kind: "soc", when: "ev_power" },
+    { k: "ev_soc_more", kind: "soc", multi: true, when: "ev_soc", adv: true, help: true },
+    { k: "ev_refresh", kind: "refresh", when: "ev_soc", adv: true, help: true },
     { k: "ev_capacity", t: "num", unit: "kWh", min: 1, max: 250, step: 0.1, when: "ev_power" },
     { k: "ev_connected", kind: "binary", when: "ev_power" },
     { k: "ev_current", kind: "current", when: "ev_power", help: true },
@@ -62,9 +66,11 @@ const SECTIONS = [
     { k: "ev_target_entity", kind: "target", when: "ev_power", help: true },
     { k: "ev_target", t: "num", unit: "%", min: 0, max: 100, step: 1, def: 80, when: "ev_power", unless: "ev_target_entity" },
     { k: "ev_car_limit", kind: "target", when: "ev_power", help: true },
+    { k: "ev_car_limit_write", t: "bool", when: "ev_car_limit", help: true },
     { k: "ev_max_kw", t: "num", unit: "kW", min: 0.5, max: 50, step: 0.1, def: 11, when: "ev_power", adv: true },
     { k: "ev_min_pv_kw", t: "num", unit: "kW", min: 0.5, max: 50, step: 0.1, def: 1.4, when: "ev_power", adv: true, help: true },
     { k: "ev_consumption", t: "num", unit: "kWh/100 km", min: 5, max: 50, step: 0.5, def: 20, when: "ev_power", adv: true, help: true },
+    { k: "ev_consumption_entity", kind: "sensor", when: "ev_power", adv: true, help: true },
   ] },
   { id: "loads", icon: "plug", fields: [
     { k: "consumers", kind: "power", multi: true, help: true },
