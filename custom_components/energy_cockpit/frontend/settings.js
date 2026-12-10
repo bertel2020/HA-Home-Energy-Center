@@ -87,7 +87,7 @@ const FIELDS = Object.fromEntries(SECTIONS.flatMap((s) => s.fields.map((f) => [f
 export const SETTINGS_STYLE = `
 .set{max-width:880px;margin:0 auto;display:grid;gap:16px}
 .set .intro{display:flex;align-items:center;gap:10px;margin:0 0 4px}
-.set .intro h2{margin:0;font-size:24px;font-weight:700;flex:1}
+.set .intro p{margin:0;font-size:14px;color:var(--mute);max-width:70ch}
 .set .sug{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:14px 16px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--rule));background:var(--accent-soft)}
 .set .sug .sic{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--surface);color:var(--accent)}
 .set .sug>div{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:2px}
@@ -278,7 +278,7 @@ export class SettingsView {
     if (!this.draft) { h.innerHTML = `<div class="set"><div class="card ro">${esc(t("set.loading"))}</div></div>`; return; }
     const scroll = h.querySelector(".ep-pop ul")?.scrollTop;
     h.innerHTML = `<div class="set">
-      <div class="intro"><h2>${esc(t("settings"))}</h2>${info(esc(t("set.intro")), t("set.introLabel"))}</div>
+      <div class="intro"><h2 class="sr">${esc(t("settings"))}</h2><p>${esc(t("set.intro"))}</p></div>
       ${this._suggestCard()}
       ${SECTIONS.map((s) => this._section(s)).join("")}
       ${this.dirty || this.busy ? `<div class="savebar" role="region" aria-label="${esc(t("set.unsaved"))}"><span>${esc(t(this.busy ? "set.saving" : "set.unsaved"))}</span><button type="button" class="btn" data-act="reset"${this.busy ? " disabled" : ""}>${esc(t("set.discard"))}</button><button type="button" class="btn primary" data-act="save"${this.busy ? " disabled" : ""}>${uiIcon("check", 18)}${esc(t("set.save"))}</button></div>` : ""}

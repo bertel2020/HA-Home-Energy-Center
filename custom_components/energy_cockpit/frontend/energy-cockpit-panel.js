@@ -115,7 +115,7 @@ nav.links .nl[aria-current=page]::after{content:"";position:absolute;left:0;righ
 main{padding:20px max(12px,2.5vw) 48px}
 [hidden]{display:none!important}
 /* The overview's statement is the flow card's title: what the house does now, then the key figures as pills. */
-.fhead{align-items:flex-start;margin-bottom:10px}
+.fhead{align-items:flex-start;margin-bottom:10px}.fhead>.info{margin-block:0}
 .ftitle{flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:2px}
 .ftitle small{font-size:13px;color:var(--mute)}
 .ftitle h2{font-size:clamp(20px,2.2vw,26px);line-height:1.2;font-weight:700}
