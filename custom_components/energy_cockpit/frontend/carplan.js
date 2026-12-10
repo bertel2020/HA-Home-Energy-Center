@@ -244,10 +244,12 @@ function session(P, ev, m) {
     + (s.noprice_kwh ? `<p class="rest">${esc(t("evl.noPriceNote"))}</p>` : "") + `<p class="rest">${esc(t("x.sess.more"))}</p></div>`;
 }
 
-const TABS = [["ctl", "x.tab.ctl", "bolt"], ["set", "x.tab.set", "sliders"], ["plan", "x.tab.plan", "plan"], ["sess", "x.tab.sess", "history"]];
+const TABS = [["plan", "x.tab.plan", "plan"], ["set", "x.tab.set", "sliders"], ["sess", "x.tab.log", "history"]];
+// The tab shown: the plan unless settings or the history were chosen.
+export const carTab = (P) => (P._xTab === "set" || P._xTab === "sess" ? P._xTab : "plan");
 // The tab bar under the tiles; settings and dates come from the panel below the card's own part.
 function tabBar(P) {
-  const cur = P._xTab || "ctl";
+  const cur = carTab(P);
   return `<div class="xtabs" role="tablist" aria-label="${esc(t("tab.car"))}">` + TABS.map(([k, l, ic]) => `<button type="button" role="tab" class="xtab" id="xt-${k}" data-x="tab-${k}" aria-selected="${cur === k}" aria-controls="${k === "set" ? "carset" : "xtp"}" tabindex="${cur === k ? 0 : -1}">${uiIcon(ic, 20)}<span>${esc(t(l))}</span></button>`).join("") + "</div>";
 }
 
@@ -407,12 +409,15 @@ function viewB(P, ev, sc, m) {
   const howFor = nx ? t("x.howFor", { at: P._schedWhen(nx.at), goal: pct(m.goal) }) : t("x.howFree");
   const how = `<div class="xsec xhow"><div class="qh"><h4>${esc(t("x.howQ"))}</h4><span class="qsub">${esc(howFor)}</span></div>${options(P, m)}</div>`;
   const top = `<div class="xtop">${head(P, ev, sc, m)}${bar}${fullRow(P, m)}${q1}${nx && !bar ? q2 : ""}${how}${tabBar(P)}</div>`;
-  const tab = P._xTab || "ctl";
+  const tab = carTab(P);
 
   // The result.
   // The eyebrow carries the explanation of how the plan is worked out.
   let steps = "";
-  let right = `<div class="xright"><div class="xeyeh"><h3 class="xeyebrow">${esc(t("x.res"))}</h3>${info(esc(t("sched.about")), t("x.res"))}</div>`;
+  // A plan can be read as a chart or as a timetable.
+  const asList = !!P._planList && !!plan && m.p.known;
+  const view = plan && m.p.known ? `<div class="seg sm xview" role="group" aria-label="${esc(t("x.view"))}">${[["chart", "x.view.chart"], ["list", "x.view.list"]].map(([k, l]) => `<button type="button" data-x="view-${k}" aria-pressed="${(k === "list") === asList}">${esc(t(l))}</button>`).join("")}</div>` : "";
+  let right = `<div class="xright"><div class="xeyeh"><h3 class="xeyebrow">${esc(t("x.res"))}</h3>${info(esc(t("sched.about")), t("x.res"))}${view}</div>`;
   const p0 = m.p;
   if (!p0.known) {
     // Charge level or battery size unknown: no line and no plan, only the way to fix it.
@@ -424,10 +429,9 @@ function viewB(P, ev, sc, m) {
     const txt = !plan.feasible ? t("x.head.short", { when: P._schedWhen(nx.at), goal: pct(m.goal), reach: pct(m.reach(plan)) })
       : m.fixed && plan.pv_share >= 0.05 ? t("x.res.sun", { at: doneAt, goal: pct(m.goal), p: share(plan.pv_share) })
         : t("x.res.cost", { at: doneAt, goal: pct(m.goal), cost: P._money(plan.cost_eur) });
-    right += `<h2 class="xans">${esc(txt)}</h2>${timeline(P, m)}`;
-    const nowAlt = m.alts?.now;
-    right += `<div class="stats">${P._stat(t("sched.cost"), P._money(plan.cost_eur), nowAlt && nowAlt.cost_eur - plan.cost_eur >= 0.01 ? t("sched.vsNow", { x: P._money(nowAlt.cost_eur) }) : "", plan.saving_eur >= 0.01 ? "hl" : "")}`
-      + P._stat(t("x.energy"), P._kwh(plan.pv_kwh + plan.grid_kwh, 1), plan.pv_kwh > 0.05 ? t("x.split", { pv: P._kwh(plan.pv_kwh, 1), grid: P._kwh(plan.grid_kwh, 1) }) : t("x.allGrid"))
+    right += `<h2 class="xans">${esc(txt)}</h2>\u0003`;
+    // The cost stands in the tile and the sentence above: here what they do not say.
+    right += `<div class="stats">` + P._stat(t("x.energy"), P._kwh(plan.pv_kwh + plan.grid_kwh, 1), plan.pv_kwh > 0.05 ? t("x.split", { pv: P._kwh(plan.pv_kwh, 1), grid: P._kwh(plan.grid_kwh, 1) }) : t("x.allGrid"))
       + (nx.km != null ? P._stat(t("x.rangeThen"), `${nx.km.toLocaleString(lc)} km`, m.p.km_now != null ? t("x.rangeNow", { km: m.p.km_now.toLocaleString(lc) }) : "") : "") + "</div>";
     if (m.fixed && plan.pv_kwh > 0.05) right += `<p class="rest">${esc(t("x.feedNote"))}</p>`;
     // The plan as a timetable.
@@ -450,10 +454,9 @@ function viewB(P, ev, sc, m) {
   if (p0.known && p0.state !== "charging" && sun != null && ev.min_pv_kw != null && sun >= ev.min_pv_kw * 1000)
     right += `<p class="xnote sun">${tileIcon("sun").replace("<svg", '<svg width="16" height="16"')}${esc(t("car.sunNow", { x: P._fmt(sun) }))}</p>`;
   right += "</div>";
-  // What the automation did: below both columns, folded.
+  right = right.replace("\u0003", asList && steps ? steps : plan && m.p.known ? timeline(P, m) : "");
   let body;
-  if (tab === "ctl") body = `<div class="xone">${right}</div>`;
-  else if (tab === "plan") body = `<div class="xpl"><h3 class="xeyebrow">${esc(t("x.res"))}</h3>${steps || `<p class="rest">${esc(t(m.free ? "x.q.freeNote" : "sched.noNext"))}</p>`}</div>`;
+  if (tab === "plan") body = `<div class="xone">${right}</div>`;
   else if (tab === "sess") body = session(P, ev, m) + `<h3 class="xeyebrow xlogh">${esc(t("x.log.title"))}</h3>` + (P._schedLog(sc.log, true) || `<p class="rest">${esc(t("x.log.none"))}</p>`);
   else body = "";
   return `<div class="xbgrid">${top}<div id="xtp" role="tabpanel" aria-labelledby="xt-${tab}"${body ? "" : " hidden"}>${body}</div></div>`;
@@ -497,7 +500,9 @@ export const CARX_STYLE = `
 .xsoc{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 .xsoc polyline{fill:none;stroke:var(--ev);stroke-width:3;stroke-linejoin:round}
 .xl{position:absolute;margin-bottom:6px;font:600 12px/1 var(--mono);color:var(--ink);background:color-mix(in srgb,var(--surface) 80%,transparent);padding:2px 3px;border-radius:4px;pointer-events:none;white-space:nowrap}
-.xl.m{transform:translateX(-50%)}.xl.e{transform:translateX(-100%)}
+.xl.m{transform:translateX(-50%)}
+/* At the end the departure flag stands above: the label goes below the line. */
+.xl.e{transform:translate(calc(-100% - 6px),calc(100% + 12px))}
 .xdep{position:absolute;right:0;top:-2px;transform:translateY(-100%);padding:2px 7px;border-radius:5px;background:var(--ink);color:var(--surface);font-size:12px;font-weight:600;white-space:nowrap}
 .xplot::after{content:"";position:absolute;right:0;top:-4px;bottom:0;width:2px;background:var(--ink)}
 .xtl{padding-top:20px}
@@ -621,6 +626,8 @@ export const CARX_STYLE = `
 .xstat b{font-weight:600}.xstat .wb{display:block;font-size:12.5px;color:var(--mute);margin-top:2px}
 .xone .xright{border-left:0;padding-left:0;padding-top:14px}
 .xone .xplot{height:130px}
+.xeyeh .xview{margin-left:auto}.xone .xsteps{margin-top:12px}
+.slogd{margin:14px 0 2px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}.slogn{font-weight:600;font-size:12px;color:var(--mute);margin-left:4px}
 .xcols{display:grid;grid-template-columns:minmax(300px,5fr) minmax(0,6fr);gap:0 32px;align-items:start}
 .xcols .xright{padding-top:14px;align-self:stretch}
 .xpl{padding-top:14px}.xpl .xsteps{max-width:640px}
@@ -630,13 +637,16 @@ export const CARX_STYLE = `
 .xlive{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--ev) 16%,transparent);color:var(--ev);font-size:11px;letter-spacing:.04em}
 .car.x .carcols{margin-top:0}
 .car.x .carset .cs{padding:16px 0}
-.xsr{display:grid;grid-template-columns:minmax(110px,auto) minmax(0,1fr) 5ch;align-items:center;gap:6px 16px;margin:4px 0}
+.xsr{display:grid;grid-template-columns:minmax(110px,auto) minmax(0,1fr) 6ch;align-items:center;gap:6px 16px;margin:4px 0}
 .xsr label{font-size:15px}.xsr input[type=range]{width:100%;accent-color:var(--ev);height:36px;margin:0}
-.xsr output{font:600 15px var(--mono);text-align:right;font-variant-numeric:tabular-nums}
+.xsr output{font:600 15px var(--mono);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.xsr.ro>span:first-child{font-size:15px}
+.limb{position:relative;height:6px;border-radius:3px;background:repeating-linear-gradient(135deg,var(--rule) 0 4px,transparent 4px 8px)}
+.limb i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:color-mix(in srgb,var(--ev) 45%,var(--rule))}
 .xsr .btn{grid-column:2/-1;justify-self:start}
-.xsr+.rest{margin-top:2px}
+.xsr+.rest{margin-top:2px}.cs .rest+.xsr{margin-top:14px}
 .xsr{max-width:760px}.car.x .carset .unitin{max-width:280px}
 @media (max-width:960px){.xcols{grid-template-columns:minmax(0,1fr)}.xright{border-left:0;padding-left:0;border-top:1px solid var(--rule)}}
 @media (max-width:600px){.xmodes{grid-template-columns:repeat(2,minmax(0,1fr))}.xmode small{display:none}.xmode.on small{display:block}.xplot{height:120px}
-  .xtab{font-size:12px}.xsr{grid-template-columns:minmax(0,1fr) 5ch}.xsr label{grid-column:1/-1}.xsr .btn{grid-column:1/-1}}
+  .xtab{font-size:12px}.xsr{grid-template-columns:minmax(0,1fr) 6ch}.xsr label,.xsr.ro>span:first-child{grid-column:1/-1}.xsr .btn{grid-column:1/-1}}
 `;

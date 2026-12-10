@@ -77,7 +77,7 @@ nav.links .nl[aria-current=page]::after{content:"";position:absolute;left:0;righ
 .nev{list-style:none;margin:0;padding:0}
 .nev li{position:relative;display:grid;grid-template-columns:10px 5.6em 1fr;gap:12px;align-items:start;padding:6px 0;font-size:14px}
 .nev time{color:var(--mute);font-variant-numeric:tabular-nums}
-.nev.slog{margin-top:8px}.nev.slog li{grid-template-columns:10px 7.2em 1fr}.nev.slog small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
+.nev.slog{margin-top:8px}.nev.slog li{grid-template-columns:10px 7.2em 1fr}.nev.slog.g li{grid-template-columns:10px 3.4em 1fr}.nev.slog small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
 .nev i{width:10px;height:10px;margin-top:5px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px var(--surface);position:relative;z-index:1}
 .nev li:not(:last-child)::after{content:"";position:absolute;top:22px;bottom:-8px;left:4.5px;border-left:1px solid var(--rule)}
 .nmore{margin-top:14px;border-top:1px solid var(--rule);padding-top:10px}
@@ -434,7 +434,8 @@ class EnergyCockpitPanel extends HTMLElement {
     this._dayScope = "once"; // a change there applies to that date only, or to its weekday every week
     this._dayGoal = null; // goal being dragged in that day's editor
     this._xGoal = null; // goal dragged in view B, not applied yet
-    this._xTab = "ctl"; // the car card's tab: ctl, set, plan or log
+    this._xTab = "plan"; // the car card's tab: plan, set or sess
+    this._planList = false; // the plan as a timetable instead of a chart
     this._hv = {}; // hover read-outs of the charts, by the key in their data-hv attribute
     this._idx = null; // selected hour index, null = live
     this._histAt = 0;
@@ -1978,6 +1979,13 @@ class EnergyCockpitPanel extends HTMLElement {
       if (set) set.hidden = this._tgtDraft == null;
       this.shadowRoot.getElementById("carset")._html = ""; // the DOM no longer matches the last render: let the next one morph it back
     });
+    // The standard goal is set when the slider is let go, as on the bar.
+    box.addEventListener("change", (e) => {
+      if (e.target.id !== "tgt" || !this.shadowRoot.getElementById("carset")?.contains(e.target)) return;
+      const v = Number(e.target.value);
+      this._tgtDraft = null;
+      if (v !== this._data.ev?.target) this._setTarget(v);
+    });
     box.addEventListener("click", async (e) => {
       const ev = this._data.ev;
       if (!ev) return;
@@ -2052,7 +2060,7 @@ class EnergyCockpitPanel extends HTMLElement {
     }
     box.hidden = false;
     const set = sc.settings || {};
-    const tab = this._xTab || "ctl";
+    const tab = this._xTab || "plan";
     let html;
     box.hidden = tab !== "set";
     if (box.hidden) { this._put(box, ""); return; }
@@ -2061,10 +2069,15 @@ class EnergyCockpitPanel extends HTMLElement {
       const tc = ev.target_control || { min: 20, max: 100, step: 5 }, modes = ev.mode_options || [];
       const tv = this._tgtDraft ?? ev.target ?? tc?.min, ms = set.min_soc ?? 0;
       html = `<section class="cs"><h4>${esc(t("x.set.levels"))}</h4>`;
-      if (tc) html += `<div class="xsr"><label for="tgt">${esc(t("sh.target"))}</label><input id="tgt" type="range" min="${tc.min}" max="${tc.max}" step="${tc.step}" value="${tv ?? tc.min}"${dis}><output id="tgto" for="tgt">${tv != null ? `${Math.round(tv)} %` : "–"}</output>`
-        + (admin ? `<button type="button" class="btn primary sm" id="tgtset"${this._tgtDraft == null ? " hidden" : ""}>${esc(t("apply"))}</button>` : "") + "</div>";
+      // The standard goal: departures without a goal of their own, and without a departure. Set when let go.
+      if (tc) html += `<div class="xsr"><label for="tgt">${esc(t("x.set.std"))}</label><input id="tgt" type="range" min="${tc.min}" max="${tc.max}" step="${tc.step}" value="${tv ?? tc.min}"${dis}><output id="tgto" for="tgt">${tv != null ? `${Math.round(tv)} %` : "–"}</output></div>`
+        + `<p class="rest">${esc(t("x.set.stdHint"))}</p>`;
       html += `<div class="xsr"><label for="minsoc">${esc(t("sched.min"))}</label><input id="minsoc" type="range" min="0" max="80" step="5" value="${ms}"${dis}><output id="minsoco" for="minsoc">${ms ? `${ms} %` : esc(t("sched.none"))}</output></div>`
-        + `<p class="rest">${esc(t("x.set.minHint"))}</p></section>`;
+        + `<p class="rest">${esc(t("x.set.minHint"))}</p>`;
+      // The car's own limit, read from the car: it explains why "full" may mean less than 100 %.
+      if (ev.car_limit != null) html += `<div class="xsr ro"><span>${esc(t("x.set.carLimit"))}</span><span class="limb" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, ev.car_limit))}%"></i></span><output>${Math.round(ev.car_limit)} %</output></div>`
+        + `<p class="rest">${esc(t("x.set.carLimitHint"))}</p>`;
+      html += "</section>";
       html += `<section class="cs"><h4>${esc(t("sched.cap"))}</h4><span class="unitin"><input id="pcap" type="number" inputmode="decimal" step="0.5" min="-50" max="100" value="${set.price_cap == null ? "" : +(set.price_cap * 100).toFixed(1)}" placeholder="${esc(t("sched.none"))}" aria-label="${esc(t("sched.cap"))}"${dis}><span>ct/kWh</span></span>`
         + `<p class="rest">${esc(t("x.set.capHint"))}</p>`
         + `<label class="tgl"><span><b>${esc(t("sched.gentle"))}</b><small>${esc(t("sched.gentleHint"))}</small></span><input type="checkbox" role="switch" id="gentle"${set.gentle ? " checked" : ""}${dis}></label></section>`;
@@ -2114,7 +2127,25 @@ class EnergyCockpitPanel extends HTMLElement {
       const [main, sub] = line(e);
       return `<li style="--c:var(--${COLOR[e.k] || "mute"})"><i aria-hidden="true"></i><time datetime="${esc(e.at)}">${esc(at(e.at))}</time><span>${esc(main)}${sub ? `<small>${esc(sub)}</small>` : ""}</span></li>`;
     }).join("");
-    if (flat) return `<ol class="nev slog">${items}</ol>`;
+    if (flat) {
+      // The history: by day, and a run of the same entry as one line with how often it came.
+      const days = [];
+      for (const e of log) {
+        const d = this._haDate(e.at), [main, sub] = line(e);
+        let g = days[days.length - 1];
+        if (!g || g.d !== d) days.push(g = { d, at: e.at, rows: [] });
+        const r = g.rows[g.rows.length - 1];
+        if (r && r.k === e.k && r.main === main) { r.n += 1; r.last = e.at; }
+        else g.rows.push({ k: e.k, main, sub, at: e.at, last: e.at, n: 1 });
+      }
+      const dayName = (g) => (g.d === today ? t("dayl.today") : g.d === yday ? t("dayl.yesterday")
+        : new Date(g.at).toLocaleDateString(lc, { weekday: "long", day: "numeric", month: "long", timeZone }));
+      return days.map((g) => `<h4 class="slogd">${esc(dayName(g))}</h4><ol class="nev slog">${g.rows.map((r) => {
+        // A run shows when it began and how often it came.
+        const span = hm(r.last < r.at ? r.last : r.at);
+        return `<li style="--c:var(--${COLOR[r.k] || "mute"})"><i aria-hidden="true"></i><time datetime="${esc(r.at)}">${esc(span)}</time><span>${esc(r.main)}${r.n > 1 ? ` <b class="slogn">${esc(t("slog.times", { n: r.n }))}</b>` : ""}${r.sub ? `<small>${esc(r.sub)}</small>` : ""}</span></li>`;
+      }).join("")}</ol>`.replace('class="nev slog"', 'class="nev slog g"')).join("");
+    }
     return `<details class="more slogb" id="logbox"${this._logOpen ? " open" : ""}><summary>${esc(t("slog.title", { n: log.length }))} ${uiIcon("chev", 16)}</summary><ol class="nev slog">${items}</ol></details>`;
   }
 
@@ -2327,6 +2358,7 @@ class EnergyCockpitPanel extends HTMLElement {
         this.shadowRoot.getElementById(b.id || `xt-${this._xTab}`)?.focus();
         return;
       }
+      else if (a === "view-chart" || a === "view-list") this._planList = a === "view-list";
       else if (a === "free-0" || a === "free-1") {
         const free = a === "free-1";
         this._xGoal = null;
