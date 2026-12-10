@@ -1411,8 +1411,123 @@ async def test_under_the_price_limit_it_charges_with_a_departure_and_past_the_go
     coordinator.sched["price_cap"] = price + 0.01
     assert coordinator._want(plan, False) == {"mode": "now", "why": "cheap"}
     assert coordinator._want({"state": "done"}, False) == {"mode": "now", "why": "cheap"}
+    # With its own control the wallbox charges on to the car's own limit, not to the goal.
+    coordinator.sched["auto"], coordinator._goal, coordinator._last_why = True, 80.0, "cheap"
+    assert coordinator._charge_limit() == 100.0
+    coordinator._last_why = "plan"
+    assert coordinator._charge_limit() == 80.0
     coordinator.sched["price_cap"] = price - 0.01
     assert coordinator._want({"state": "done"}, False) == {"mode": "pv", "why": "done"}
     # "Off" chosen wins over everything.
     coordinator.sched["price_cap"], coordinator.sched["hold"] = price + 0.01, True
     assert coordinator._want(plan, False) == {"mode": "off", "why": "hold"}
+
+
+async def test_the_raised_car_limit_survives_a_slow_car_a_missing_entity_and_an_unknown_plan(fixed_time, hass: HomeAssistant) -> None:
+    _states(hass)
+    hass.states.async_set("sensor.wallbox", "0", W)
+    hass.states.async_set("sensor.ev_soc", "50", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    hass.states.async_set("binary_sensor.plugged", "on")
+    lim = {"min": 50, "max": 100, "step": 10, ATTR_UNIT_OF_MEASUREMENT: "%"}
+    hass.states.async_set("number.car_limit", "80", lim)
+    conf = {**MAPPING, "ev_power": "sensor.wallbox", "ev_soc": "sensor.ev_soc", "ev_capacity": 50, "ev_target": 85,
+            "ev_connected": "binary_sensor.plugged", "ev_car_limit": "number.car_limit", "ev_car_limit_write": True}
+    entry = MockConfigEntry(domain=DOMAIN, data=conf)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    sent: list[float] = []
+
+    async def set_value(call):  # a car that takes it, but shows it only later
+        sent.append(call.data["value"])
+
+    hass.services.async_register("number", "set_value", set_value)
+    coordinator = entry.runtime_data
+    await coordinator.async_care_for_car()
+    assert sent == [90]
+    hass.states.async_set("number.car_limit", "90", lim)
+    # The goal goes up to 100 while the car still shows 90: not a change by hand.
+    coordinator.conf["ev_target"] = 100
+    coordinator.sched["limit_at"] = None
+    await coordinator.async_care_for_car()
+    assert sent == [90, 100]
+    await coordinator.async_care_for_car()
+    assert coordinator.sched["restore_limit"] == 80 and coordinator.sched["log"][-1]["k"] == "car_limit"
+
+    # The car's integration reloads: the entity is gone for a moment. Nothing is forgotten.
+    hass.states.async_remove("number.car_limit")
+    await coordinator.async_care_for_car()
+    assert coordinator.sched["restore_limit"] == 80
+    hass.states.async_set("number.car_limit", "100", lim)
+
+    # The plan does not know for a moment (automation on, no charge level): the limit stays raised.
+    coordinator.sched["auto"] = True
+    coordinator._sched_state = "unknown"
+    coordinator.conf["ev_target"] = 70
+    await coordinator.async_care_for_car()
+    assert sent == [90, 100] and coordinator.sched["restore_limit"] == 80
+    # Unplugged: back.
+    hass.states.async_set("binary_sensor.plugged", "off")
+    await coordinator.async_care_for_car()
+    assert sent == [90, 100, 80] and coordinator.sched["restore_limit"] is None
+
+
+async def test_phases_that_do_not_switch_are_given_up_for_an_hour(fixed_time, hass: HomeAssistant) -> None:
+    from custom_components.energy_cockpit.coordinator import PHASE_TRIES
+
+    _states(hass)
+    hass.states.async_set("sensor.grid", "-3000", W)
+    hass.states.async_set("sensor.batt", "0", W)
+    hass.states.async_set("sensor.wallbox", "0", W)
+    hass.states.async_set("binary_sensor.plugged", "on")
+    hass.states.async_set("number.wb_current", "6", {"min": 6, "max": 16, "step": 1, ATTR_UNIT_OF_MEASUREMENT: "A"})
+    hass.states.async_set("switch.wb_charge", "off")
+    hass.states.async_set("select.wb_phases", "3p", {"options": ["1p", "3p"]})
+    conf = {**MAPPING, "ev_power": "sensor.wallbox", "ev_connected": "binary_sensor.plugged", "ev_capacity": 50,
+            "ev_current": "number.wb_current", "ev_enable": "switch.wb_charge", "ev_phases": 3,
+            "ev_phase_switch": "select.wb_phases"}
+    entry = MockConfigEntry(domain=DOMAIN, data=conf)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    from homeassistant.exceptions import HomeAssistantError
+
+    async def broken(call):
+        raise HomeAssistantError("wallbox says no")
+
+    hass.services.async_register("select", "select_option", broken)
+    for service in ("turn_on", "turn_off"):
+        hass.services.async_register("switch", service, lambda call: None)
+    hass.services.async_register("number", "set_value", lambda call: None)
+    coordinator = entry.runtime_data
+    for _ in range(PHASE_TRIES):
+        coordinator._charger.down_since = -1e9  # little sun for long enough: one phase
+        await coordinator._async_drive_phases(1000.0, "pv", 1500.0, False, 6)
+    assert coordinator.sched["log"][-1]["k"] == "phases_failed"
+    assert await coordinator._async_drive_phases(1100.0, "now", 1500.0, False, 6) is False
+
+
+async def test_a_display_that_failed_gets_the_line_again(fixed_time, hass: HomeAssistant) -> None:
+    _states(hass)
+    hass.states.async_set("sensor.wallbox", "0", W)
+    entry = MockConfigEntry(domain=DOMAIN, data={**MAPPING, "ev_power": "sensor.wallbox", "ev_notify": "notify.display"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    from homeassistant.exceptions import HomeAssistantError
+
+    tries: list[str] = []
+
+    async def send(call):
+        tries.append(call.data["message"])
+        if len(tries) == 1:
+            raise HomeAssistantError("display offline")
+
+    hass.services.async_register("notify", "send_message", send)
+    coordinator = entry.runtime_data
+    coordinator.notice_line = lambda: "05:00 80 %"
+    await coordinator._async_notify()
+    await coordinator._async_notify()
+    await coordinator._async_notify()
+    assert tries == ["05:00 80 %", "05:00 80 %"]

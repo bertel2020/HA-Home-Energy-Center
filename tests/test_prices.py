@@ -67,3 +67,19 @@ def test_flat_price_draws_no_curve():
     res = {"hours": hours(12, 2), "now_index": 2}
     add_price_curve(res, True, None, 0.284)
     assert res["price_curve"] is None
+
+
+def test_co2_from_a_sensor_in_grams_or_a_green_share() -> None:
+    from types import SimpleNamespace
+
+    from custom_components.energy_cockpit.prices import hourly_co2
+
+    now = datetime(2026, 12, 10, 12, 20, tzinfo=UTC)
+    grams = SimpleNamespace(state="320", attributes={"unit_of_measurement": "gCO2eq/kWh", "forecast": [
+        {"datetime": "2026-12-10T13:00:00+00:00", "carbon_intensity": 250}]})
+    hours, g = hourly_co2(grams, now)
+    assert g and hours[datetime(2026, 12, 10, 12, tzinfo=UTC)] == 320 and hours[datetime(2026, 12, 10, 13, tzinfo=UTC)] == 250
+    share = SimpleNamespace(state="70", attributes={"unit_of_measurement": "%", "forecast": [
+        {"start": "2026-12-10T13:00:00+00:00", "gsi": 40}]})
+    hours, g = hourly_co2(share, now)
+    assert not g and hours[datetime(2026, 12, 10, 12, tzinfo=UTC)] == 30 and hours[datetime(2026, 12, 10, 13, tzinfo=UTC)] == 60

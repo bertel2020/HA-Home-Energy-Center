@@ -169,11 +169,13 @@ def slots_from_hours(
 
 
 STRATEGIES = ("cheap", "sun", "now")
+GREEN = "green"  # only with a CO2 sensor
 
 
 def charge_schedule(
     *, slots: list[Slot], need_kwh: float, max_kw: float, min_pv_kw: float, feed_in: float,
     min_kwh: float = 0.0, strategy: str = "cheap", gentle: bool = False,
+    co2: list[float | None] | None = None, co2_grams: bool = False,
 ) -> dict[str, Any]:
     """The way to get ``need_kwh`` into the car within the slots, by strategy.
 
@@ -188,6 +190,9 @@ def charge_schedule(
     - "sun": all the sun there is first, the grid only for what is still missing, as late as
       possible, so a better forecast can still replace it.
     - "now": as early as possible, the sun first within an hour.
+    - "green": the sun first, then the hours with the cleanest grid power (``co2`` per slot,
+      lower is cleaner; an hour without a value counts as the mean of the others).
+    With ``co2_grams`` (g/kWh) the plan says how much CO2 its grid power brings.
     Returns per-slot energy plus the cost against charging right away.
     """
     blocks: list[tuple[float, int, str, float]] = []  # cost, slot index, kind, capacity kWh
@@ -217,10 +222,14 @@ def charge_schedule(
         return sum(p["pv"] * feed_in + p["grid"] * sl.price for p, sl in zip(per, slots))
 
     early = sorted(blocks, key=lambda b: (b[1], b[2] != "pv"))
+    known = [v for v in co2 or [] if v is not None]
+    dirt = [sum(known) / len(known) if v is None else v for v in co2] if known and co2 else None
     if strategy == "now":
         order = early
     elif strategy == "sun":
         order = sorted(blocks, key=lambda b: (b[2] != "pv", b[1] if b[2] == "pv" else -b[1]))
+    elif strategy == GREEN and dirt:
+        order = sorted(blocks, key=lambda b: (0.0 if b[2] == "pv" else dirt[b[1]] + 1.0, -b[1] if gentle else b[1]))
     else:
         order = sorted(blocks, key=lambda b: (b[0], -b[1] if gentle else b[1], b[2] != "pv"))
     first = min(max(0.0, min_kwh), need_kwh)
@@ -253,12 +262,13 @@ def charge_schedule(
         "pv_kwh": round(pv_kwh, 2),
         "grid_kwh": round(grid_kwh, 2),
         "pv_share": round(pv_kwh / (pv_kwh + grid_kwh), 3) if pv_kwh + grid_kwh > 0 else 0.0,
+        "co2_kg": round(sum(p["grid"] * v for p, v in zip(per, dirt)) / 1000, 1) if dirt and co2_grams else None,
         "first": used[0]["t"] if used else None,
         "last_end": (datetime.fromisoformat(used[-1]["t"]) + timedelta(hours=1)).isoformat() if used else None,
     }
 
 
-PLAN_SUMMARY = ("feasible", "short_kwh", "cost_eur", "saving_eur", "pv_kwh", "grid_kwh", "pv_share", "first", "last_end")
+PLAN_SUMMARY = ("feasible", "short_kwh", "cost_eur", "saving_eur", "pv_kwh", "grid_kwh", "pv_share", "first", "last_end", "co2_kg")
 
 
 def plan_summary(plan: dict[str, Any]) -> dict[str, Any]:
@@ -330,8 +340,23 @@ def next_appointment(now: datetime, week: list[Any] | None, days: dict[str, Any]
     return min(cands, key=lambda c: c["at"]) if cands else None
 
 
-GOAL_PCT = re.compile(r"(\d{1,3})\s*%")
-GOAL_KM = re.compile(r"(\d{1,4})\s*km\b", re.IGNORECASE)
+# A number with its separators ("80,5 %", "1.200 km", "312,4 km"), never the tail of a longer one.
+GOAL_PCT = re.compile(r"(?<![\d.,])(\d+(?:[.,]\d+)*)\s*%")
+GOAL_KM = re.compile(r"(?<![\d.,])(\d+(?:[.,]\d+)*)\s*km\b", re.IGNORECASE)
+
+
+def _number(text: str) -> float | None:
+    """A written number: a comma is the decimal sign, a dot before three digits groups thousands."""
+    if "," in text:
+        text = text.replace(".", "").replace(",", ".", 1)
+        if "," in text:
+            return None
+    elif re.fullmatch(r"\d{1,3}(\.\d{3})+", text):
+        text = text.replace(".", "")
+    try:
+        return float(text)
+    except ValueError:
+        return None
 
 
 def calendar_departures(events: list[dict[str, Any]], tz: Any) -> list[dict[str, Any]]:
@@ -349,10 +374,12 @@ def calendar_departures(events: list[dict[str, Any]], tz: Any) -> list[dict[str,
             at = at.replace(tzinfo=tz)
         text = f"{e.get('summary') or ''} {e.get('description') or ''}"
         goal, unit = None, "%"
-        if (m := GOAL_PCT.search(text)) and 0 < int(m.group(1)) <= 100:
-            goal = int(m.group(1))
-        elif m := GOAL_KM.search(text):
-            goal, unit = int(m.group(1)), "km"
+        pct = (m := GOAL_PCT.search(text)) and _number(m.group(1))
+        km = (m := GOAL_KM.search(text)) and _number(m.group(1))
+        if pct and 0 < pct <= 100:
+            goal = round(pct)
+        elif km and 0 < km <= 5000:
+            goal, unit = round(km), "km"
         out.append({"at": at, "goal": goal, "unit": unit, "title": (e.get("summary") or "")[:60]})
     return sorted(out, key=lambda d: d["at"])
 

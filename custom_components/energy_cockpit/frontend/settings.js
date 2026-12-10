@@ -79,6 +79,7 @@ const SECTIONS = [
     { k: "ev_consumption_entity", kind: "sensor", when: "ev_power", adv: true, help: true },
     { k: "ev_calendar", kind: "calendar", when: "ev_power", adv: true, help: true },
     { k: "ev_notify", kind: "notify", when: "ev_power", adv: true, help: true },
+    { k: "ev_co2", kind: "sensor", when: "ev_power", adv: true, help: true },
   ] },
   { id: "loads", icon: "plug", fields: [
     { k: "consumers", kind: "power", multi: true, help: true },

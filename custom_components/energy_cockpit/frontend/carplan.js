@@ -44,11 +44,13 @@ function model(P, ev, sc) {
   const strat = sc.settings?.strategy || "cheap";
   // Without a departure, or at a flat price, "cheapest" is the same as solar first.
   const opts = fixed || !nx ? ["sun", "now"] : ["cheap", "sun", "now"];
+  // With a sensor for how clean grid power is: greenest as well, for a departure.
+  if (nx && sc.alts?.green) opts.splice(opts.indexOf("now"), 0, "green");
   // The tiles are the automation: a strategy, or "off" held until another is chosen. With the
   // automation off (the wallbox by hand) no tile is chosen.
   const canOff = !!sc.can_auto || !!sc.auto;
   // Paused, because the wallbox was switched elsewhere, no tile is chosen either.
-  const chosen = !sc.auto || sc.paused ? null : sc.settings?.hold ? "off" : (fixed || !nx) && strat === "cheap" ? "sun" : strat;
+  const chosen = !sc.auto || sc.paused ? null : sc.settings?.hold ? "off" : ((fixed || !nx) && strat === "cheap") || (!nx && strat === "green") ? "sun" : strat;
   const cap = ev.capacity_kwh, soc = p.soc;
   const goal = nx?.soc ?? p.target;
   const reach = (a) => (soc == null || !cap || !plan ? null : Math.min(100, Math.round(soc + (plan.need_kwh - a.short_kwh) / cap * 100)));
@@ -146,7 +148,7 @@ function timeline(P, m) {
 
 // The ways to charge as large tiles, as on the evcc card: off first, then the strategies,
 // each with what it would mean for the next departure.
-const MODE_ICON = { off: "power", cheap: "euro", sun: "sun", now: "bolt" };
+const MODE_ICON = { off: "power", cheap: "euro", sun: "sun", green: "leaf", now: "bolt" };
 function options(P, m) {
   const { chosen, fixed } = m, alts = m.nx ? m.alts : null;
   const opts = (m.canOff ? ["off"] : []).concat(m.opts);
@@ -161,6 +163,7 @@ function options(P, m) {
       if (!a.feasible) { sub = t("x.reach", { p: pct(m.reach(a)) }); warn = true; } else if (a.last_end) sub = t("x.readyAt", { at: m.tm(a.last_end) });
       if (!fixed && a.saving_eur >= 0.01 && a.cost_eur === cheapest) { sub = t("x.saves", { x: P._money(a.saving_eur) }); good = true; }
       else if (fixed && a.pv_kwh > 0.05) sub = t("x.sunShare", { p: share(a.pv_share) });
+      if (k === "green" && a.feasible && a.co2_kg != null) { sub = t("x.co2", { kg: a.co2_kg.toLocaleString(m.lc, { maximumFractionDigits: 1 }) }); good = false; }
     } else sub = t(!m.nx ? `x.free.${k}` : `sched.stHint.${k}`);
     return `<button type="button" class="xmode ${k}${on ? " on" : ""}" data-sched="st-${k}" role="radio" aria-checked="${on}"${m.admin && m.canOff ? "" : " disabled"}>`
       + `${uiIcon(MODE_ICON[k], 26)}<b>${esc(name)}</b>${v ? `<span class="v">${esc(v)}</span>` : ""}${sub ? `<small class="${warn ? "warn" : good ? "good" : ""}">${esc(sub)}</small>` : ""}</button>`;
@@ -179,14 +182,15 @@ function statusLine(P, m) {
   else if (now.why === "min") head = t("x.stat.min", { p: pct(sc.settings?.min_soc ?? 0) });
   else if (now.why === "short") { head = t("x.stat.short"); if (plan && nx) sub = t("x.stat.reach", { at: m.tm(nx.at), p: pct(m.reach(plan) ?? m.goal) }); }
   else if (now.why === "done") head = t("x.stat.done");
-  else if (now.why === "plan" && now.mode === "off") { head = t(m.fixed ? "x.stat.waitSun" : "x.stat.waitCheap"); if (w0) sub = t("x.stat.from", { at: m.tm(w0.from), end }); }
+  else if (now.why === "plan" && now.mode === "off") { head = t(m.chosen === "green" ? "x.stat.waitGreen" : m.fixed ? "x.stat.waitSun" : "x.stat.waitCheap"); if (w0) sub = t("x.stat.from", { at: m.tm(w0.from), end }); }
   else if (now.why === "plan") { head = t(now.mode === "pv" ? "x.stat.chargeSun" : "x.stat.chargeNow"); if (end) sub = t("x.stat.until", { end }); }
   else if (now.why === "strategy") head = t("x.stat.now");
   else if (now.why === "cheap") head = t("x.stat.cheap");
   else head = t("x.stat.sun");
   const why = [];
-  const price = P._data?.price, avg = plan?.grid_kwh > 0.05 ? plan.cost_eur / plan.grid_kwh : null;
-  if (now.why === "plan" && now.mode === "off" && !m.fixed && price != null && avg != null && avg < price - 0.005) why.push(t("x.why.cheap", { now: ct(price, m.lc), plan: ct(avg, m.lc) }));
+  const gridKwh = (plan?.slots || []).reduce((a, s) => a + (s.grid_kwh || 0), 0);
+  const price = P._data?.price, avg = gridKwh > 0.05 ? plan.slots.reduce((a, s) => a + (s.grid_kwh || 0) * s.price, 0) / gridKwh : null;
+  if (now.why === "plan" && now.mode === "off" && !m.fixed && m.chosen !== "green" && price != null && avg != null && avg < price - 0.005) why.push(t("x.why.cheap", { now: ct(price, m.lc), plan: ct(avg, m.lc) }));
   if (now.why === "plan" && now.mode === "off" && m.fixed && P._data?.surplus_w != null && ev.min_pv_kw) why.push(t("x.why.sun", { now: P._fmt(P._data.surplus_w), need: P._fmt(ev.min_pv_kw * 1000) }));
   if (now.why === "plan" && plan?.cost_eur > 0.005) why.push(t("x.why.cost", { eur: P._money(plan.cost_eur) }));
   const capped = sc.settings?.price_cap != null && price != null && price <= sc.settings.price_cap + 1e-6;
@@ -323,7 +327,8 @@ function departures(P, ev, sc, m) {
   const strip = days.map((n, i) => {
     let { e, own } = dayEntry(sc, n.date, n.wd), fromCal = false;
     const c = calOn(n.date), ct_ = c ? wall(P, c.at).slice(11, 16) : null;
-    if (c && (!e || ct_ < e.t)) { e = { t: ct_, goal: c.goal, unit: c.unit }; fromCal = true; }
+    const gone = i === 0 && e && `${n.date}T${e.t}` <= P._haNow().wall;
+    if (c && (!e || gone || ct_ < e.t)) { e = { t: ct_, goal: c.goal, unit: c.unit }; fromCal = true; }
     const dg = e ? dayGoal(e, n.date) : null;
     const past = i === 0 && e && `${n.date}T${e.t}` <= P._haNow().wall;
     const cls = ["xday", i === 0 ? "today" : "", e ? "set" : "none", !m.free && n.date === nxDate ? "next" : "", past ? "past" : ""].filter(Boolean).join(" ");
@@ -365,7 +370,7 @@ function departures(P, ev, sc, m) {
   if (cal.length) {
     // The goal, unless the title says it already ("Dienstreise 90 %").
     const goal = (d) => (d.goal == null || new RegExp(`\\b${d.goal}\\s*(%|km)`, "i").test(d.title || "") ? "" : d.unit === "km" ? ` · ${Math.round(d.goal).toLocaleString(lc)} km` : ` · ${pct(d.goal)}`);
-    html += `<div class="xcal"><h4>${esc(t("x.cal.title"))}</h4><ul>${cal.map((d) => `<li><b>${esc(m.tm(d.at))}</b> ${esc(d.title || "")}${esc(goal(d))}${nx?.source === "calendar" && nx.at === d.at ? ` <span class="xlive">${esc(t("x.cal.next"))}</span>` : ""}</li>`).join("")}</ul></div>`;
+    html += `<div class="xcal"><h4>${esc(t("x.cal.title"))}</h4><ul>${cal.slice(0, 5).map((d) => `<li><b>${esc(m.tm(d.at))}</b> ${esc(d.title || "")}${esc(goal(d))}${nx?.source === "calendar" && nx.at === d.at ? ` <span class="xlive">${esc(t("x.cal.next"))}</span>` : ""}</li>`).join("")}</ul></div>`;
   }
   return html + "</div>";
 }

@@ -48,28 +48,56 @@ def _number(value: Any) -> float | None:
     return v if math.isfinite(v) else None
 
 
-def _items(attrs: dict[str, Any]) -> list[dict[str, Any]]:
-    """Every list entry that looks like {time, price}, from all list attributes."""
+def _items(attrs: dict[str, Any], value_keys: tuple[str, ...] = VALUE_KEYS) -> list[dict[str, Any]]:
+    """Every list entry that looks like {time, value}, from all list attributes."""
     out: list[dict[str, Any]] = []
     for value in attrs.values():
         if isinstance(value, list) and value and isinstance(value[0], dict):
-            if any(k in value[0] for k in TIME_KEYS) and any(k in value[0] for k in VALUE_KEYS):
+            if any(k in value[0] for k in TIME_KEYS) and any(k in value[0] for k in value_keys):
                 out.extend(v for v in value if isinstance(v, dict))
     return out
+
+
+def _hourly(state: Any, value_keys: tuple[str, ...]) -> dict[datetime, float]:
+    sums: dict[datetime, list[float]] = {}
+    for item in _items(dict(state.attributes), value_keys):
+        t = _hour(next((item[k] for k in TIME_KEYS if k in item), None))
+        v = next((n for k in value_keys if k in item and (n := _number(item[k])) is not None), None)
+        if t is None or v is None:
+            continue
+        sums.setdefault(t, []).append(v)
+    return {t: sum(vs) / len(vs) for t, vs in sums.items()}
+
+
+GREEN_KEYS = ("carbon_intensity", "co2_intensity", "co2", "intensity", "gsi", "green_share", "value")
+
+
+def hourly_co2(state: Any, now: datetime | None = None) -> tuple[dict[datetime, float], bool]:
+    """CO2 per UTC hour, lower is cleaner, and whether it is in g/kWh.
+
+    A sensor in g/kWh (Electricity Maps, CO2 Signal and the like) as it is; a green share or
+    index in % (Grünstromindex and the like) as 100 minus it, so lower is cleaner there too.
+    The current hour comes from the state when the list does not have it.
+    """
+    if state is None:
+        return {}, False
+    unit = str(state.attributes.get("unit_of_measurement", "")).replace(" ", "").lower()
+    share = unit == "%"
+    hours = _hourly(state, GREEN_KEYS)
+    current = (now or dt_util.utcnow()).astimezone(dt_util.UTC).replace(minute=0, second=0, microsecond=0)
+    live = _number(state.state)
+    if current not in hours and live is not None:
+        hours[current] = live
+    if share:
+        hours = {t: 100.0 - v for t, v in hours.items()}
+    return hours, "g" in unit and not share
 
 
 def hourly_prices(state: Any, now: datetime | None = None) -> dict[datetime, float]:
     """Mean price per UTC hour in the entity's unit; empty if the sensor lists no prices."""
     if state is None:
         return {}
-    sums: dict[datetime, list[float]] = {}
-    for item in _items(dict(state.attributes)):
-        t = _hour(next((item[k] for k in TIME_KEYS if k in item), None))
-        v = next((n for k in VALUE_KEYS if k in item and (n := _number(item[k])) is not None), None)
-        if t is None or v is None:
-            continue
-        sums.setdefault(t, []).append(v)
-    hours = {t: sum(vs) / len(vs) for t, vs in sums.items()}
+    hours = _hourly(state, VALUE_KEYS)
     if not hours:
         return {}
     current = (now or dt_util.utcnow()).astimezone(dt_util.UTC).replace(minute=0, second=0, microsecond=0)

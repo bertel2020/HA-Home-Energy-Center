@@ -84,7 +84,8 @@
         "state": {
           "cheap": "Cheapest",
           "sun": "Solar first",
-          "now": "Now"
+          "now": "Now",
+          "green": "Greenest"
         }
       },
       "ev_mode": {
@@ -109,6 +110,28 @@
   "exceptions": {
     "not_controllable": {
       "message": "Charging needs either the wallbox (charging current and start/stop) or a charge mode entity that offers off, now and a solar mode (pv or smart)."
+    }
+  },
+  "issues": {
+    "wallbox_unavailable": {
+      "title": "Wallbox not reachable",
+      "description": "For more than 15 minutes these entities of the wallbox have had no value: {entities}. The Energy Cockpit cannot measure or switch charging meanwhile. Check the wallbox, its network connection and its integration."
+    },
+    "wallbox_fault": {
+      "title": "Wallbox reports a fault",
+      "description": "{name} reports: {state}. Charging may not work. Look at the wallbox or its app; the note goes away once the fault is gone."
+    },
+    "car_soc_stale": {
+      "title": "Car charge level out of date",
+      "description": "The car is plugged in, but {name} has not reported a new charge level for {hours} hours. The Energy Cockpit carries the last value on with the energy charged, so plans and goals may be off. Check the car's integration and its account."
+    },
+    "phases_failed": {
+      "title": "Wallbox does not switch phases",
+      "description": "Switching between one and three phases did not take three times in a row. The Energy Cockpit charges on the phases there are and tries again in an hour. Check the phase switch entity and whether the wallbox allows switching."
+    },
+    "calendar_unreadable": {
+      "title": "Departure calendar cannot be read",
+      "description": "Reading {entity} failed several times in a row. Departures from this calendar are not planned meanwhile; the weekly plan still is. Check the calendar's integration."
     }
   }
 }

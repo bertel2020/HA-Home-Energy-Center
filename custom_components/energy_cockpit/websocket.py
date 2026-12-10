@@ -18,7 +18,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from .config_flow import clean, full_schema, validate
 from .const import (
     CONF_EV_MODE_ENTITY, CONF_EV_TARGET_ENTITY, DOMAIN, PRICE_UNITS, SIGNAL_UPDATE, WS_BALANCE, WS_CONFIG,
-    WS_CONFIG_SET, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_HISTORY, WS_SUBSCRIBE, WS_SUGGEST,
+    WS_CONFIG_SET, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_HISTORY, WS_SESSIONS, WS_SUBSCRIBE, WS_SUGGEST,
 )
 from .model import UNIT_FACTORS
 from .suggest import suggest
@@ -32,6 +32,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_ev_control)
     websocket_api.async_register_command(hass, ws_ev_schedule)
     websocket_api.async_register_command(hass, ws_balance)
+    websocket_api.async_register_command(hass, ws_sessions)
     websocket_api.async_register_command(hass, ws_config)
     websocket_api.async_register_command(hass, ws_config_set)
     websocket_api.async_register_command(hass, ws_suggest)
@@ -185,7 +186,7 @@ def _iso(value: Any) -> str:
         vol.Optional("free"): bool,
         vol.Optional("min_soc"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=100))),
         vol.Optional("target"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=10, max=100))),
-        vol.Optional("strategy"): vol.In(("cheap", "sun", "now")),
+        vol.Optional("strategy"): vol.In(("cheap", "sun", "now", "green")),
         vol.Optional("hold"): bool,
         vol.Optional("full"): vol.In(("off", "on", "once")),
         vol.Optional("price_cap"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=-1, max=2))),
@@ -231,6 +232,19 @@ async def ws_balance(
         connection.send_result(msg["id"], {"available": False, "reason": "not_loaded"})
         return
     connection.send_result(msg["id"], await coordinator.async_balance())
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_SESSIONS})
+@callback
+def ws_sessions(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Every recorded charging session, newest first: for the CSV file."""
+    coordinator = _coordinator(hass)
+    if coordinator is None:
+        connection.send_result(msg["id"], {"sessions": []})
+        return
+    connection.send_result(msg["id"], {"sessions": coordinator.all_sessions()})
 
 
 @callback

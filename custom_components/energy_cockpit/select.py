@@ -11,7 +11,6 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import CONF_EV_POWER, DOMAIN, NAME, OWN_MODES
 from .coordinator import EnergyCockpitConfigEntry, EnergyCockpitCoordinator
-from .planner import STRATEGIES
 
 
 async def async_setup_entry(
@@ -36,10 +35,9 @@ class ChargingStrategySelect(CoordinatorEntity[EnergyCockpitCoordinator], Select
     _attr_has_entity_name = True
     _attr_translation_key = "ev_strategy"
     _attr_entity_category = EntityCategory.CONFIG
-    _attr_options = list(STRATEGIES)
-
     def __init__(self, coordinator: EnergyCockpitCoordinator) -> None:
         super().__init__(coordinator)
+        self._attr_options = list(coordinator.strategies())
         entry_id = coordinator.config_entry.entry_id
         self._attr_unique_id = f"{entry_id}_ev_strategy"
         self._attr_device_info = DeviceInfo(

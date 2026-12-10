@@ -67,13 +67,19 @@ class Energy:
         return max(0.0, self.total - base)
 
 
-def estimate(reading: Reading | None, energy: Energy, capacity_kwh: float | None) -> float | None:
-    """The reading plus what was charged since, in % (at most 100)."""
+def estimate(reading: Reading | None, energy: Energy, capacity_kwh: float | None,
+             plugged_at: datetime | None = None) -> float | None:
+    """The reading plus what was charged since, in % (at most 100).
+
+    Plugged in again since the reading: the car may have been driven in between, so what was
+    charged before that does not count on top; only what went in since plugging in.
+    """
     if reading is None:
         return None
     if not capacity_kwh:
         return reading.value
-    added = energy.since(reading.at) * EFFICIENCY / float(capacity_kwh) * 100
+    since = plugged_at if plugged_at is not None and plugged_at > reading.at else reading.at
+    added = energy.since(since) * EFFICIENCY / float(capacity_kwh) * 100
     return min(100.0, reading.value + added)
 
 
@@ -106,7 +112,10 @@ def should_refresh(now: datetime, *, last: datetime | None, reading_at: datetime
     if last is not None and now - last < REFRESH_PAUSE:
         return False
     if reading_at is None:
-        return True
+        # Nothing read yet: right after plugging in, and while charging; not every half hour for days.
+        if last is None or (plugged_at is not None and last < plugged_at):
+            return True
+        return charging
     if plugged_at is not None and now - plugged_at <= REFRESH_AFTER_PLUG and reading_at < plugged_at:
         return last is None or last < plugged_at
     return charging and now - reading_at >= REFRESH_OLD

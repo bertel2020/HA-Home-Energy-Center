@@ -9,6 +9,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN, SIGNAL_UPDATE
+from . import repairs
 from .coordinator import EnergyCockpitConfigEntry, EnergyCockpitCoordinator
 from .panel import async_register_panel, async_register_static, async_remove_panel
 from .websocket import async_register_websocket
@@ -56,8 +57,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: EnergyCockpitConfigEntr
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: EnergyCockpitConfigEntry) -> None:
-    """Integration deleted: take the sidebar entry with it."""
+    """Integration deleted: take the sidebar entry and its notes in the repairs with it."""
     async_remove_panel(hass)
+    repairs.remove_all(hass, entry.entry_id)
 
 
 async def _async_reload(hass: HomeAssistant, entry: EnergyCockpitConfigEntry) -> None:

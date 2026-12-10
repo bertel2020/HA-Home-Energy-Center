@@ -84,7 +84,8 @@
         "state": {
           "cheap": "Günstigst",
           "sun": "Sonne zuerst",
-          "now": "Sofort"
+          "now": "Sofort",
+          "green": "Grünster Strom"
         }
       },
       "ev_mode": {
@@ -109,6 +110,28 @@
   "exceptions": {
     "not_controllable": {
       "message": "Die Automatik braucht entweder die Wallbox (Ladestrom und Start/Stopp) oder einen Lademodus mit off, now und einem Sonnenmodus (pv oder smart)."
+    }
+  },
+  "issues": {
+    "wallbox_unavailable": {
+      "title": "Wallbox nicht erreichbar",
+      "description": "Diese Entitäten der Wallbox haben seit über 15 Minuten keinen Wert: {entities}. Das Energy Cockpit kann so lange nicht messen und nicht schalten. Prüfe die Wallbox, ihre Netzwerkverbindung und ihre Integration."
+    },
+    "wallbox_fault": {
+      "title": "Wallbox meldet einen Fehler",
+      "description": "{name} meldet: {state}. Laden funktioniert dann womöglich nicht. Sieh an der Wallbox oder in ihrer App nach; der Hinweis verschwindet, sobald der Fehler weg ist."
+    },
+    "car_soc_stale": {
+      "title": "Ladestand des Autos veraltet",
+      "description": "Das Auto ist eingesteckt, aber {name} meldet seit {hours} Stunden keinen neuen Ladestand. Das Energy Cockpit rechnet mit dem letzten Wert und der geladenen Energie weiter, Plan und Ziel können daher daneben liegen. Prüfe die Integration des Autos und sein Konto."
+    },
+    "phases_failed": {
+      "title": "Wallbox schaltet die Phasen nicht um",
+      "description": "Das Umschalten zwischen einer und drei Phasen hat dreimal hintereinander nicht gegriffen. Das Energy Cockpit lädt auf den bisherigen Phasen weiter und versucht es in einer Stunde erneut. Prüfe die Entität für die Phasenumschaltung und ob die Wallbox das Umschalten erlaubt."
+    },
+    "calendar_unreadable": {
+      "title": "Kalender für Abfahrten nicht lesbar",
+      "description": "{entity} ließ sich mehrmals hintereinander nicht lesen. Abfahrten aus diesem Kalender werden so lange nicht geplant, der Wochenplan schon. Prüfe die Integration des Kalenders."
     }
   }
 }

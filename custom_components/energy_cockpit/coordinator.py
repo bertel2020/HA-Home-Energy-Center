@@ -26,7 +26,7 @@ from .const import (
     CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_TARGET_ENTITY, CONF_EV_CAR_LIMIT,
     CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_FAULT, CONF_EV_PHASES, CONF_EV_STATUS, DEFAULT_EV_PHASES, OWN_MODES,
     CONF_EV_CAR_LIMIT_WRITE, CONF_EV_CONSUMPTION_ENTITY, CONF_EV_REFRESH, CONF_EV_SOC_MORE,
-    CONF_EV_PHASE_SWITCH, CONF_EV_ENERGY, CONF_EV_CALENDAR, CONF_EV_NOTIFY,
+    CONF_EV_PHASE_SWITCH, CONF_EV_ENERGY, CONF_EV_CALENDAR, CONF_EV_NOTIFY, CONF_EV_CO2,
     DEFAULT_BATTERY_RESERVE, DEFAULT_EV_CONSUMPTION, DEFAULT_EV_MAX_KW, DEFAULT_EV_MIN_PV_KW,
     DEFAULT_EV_TARGET, SCHEDULE_PV_MODES, SCHEDULE_STORE_VERSION,
     CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER, CONF_ICONS, CONF_NAMES,
@@ -38,6 +38,8 @@ from .const import (
 from .balance import async_get_balance
 from .calibrate import ForecastLog
 from .carstate import Energy, Reading, consumption, estimate, newest, should_refresh
+from . import repairs
+from .prices import hourly_co2
 from .charger import SETTLE_S, Charger, Watch, available_w, max_amps
 from .check import plausibility
 from .events import EventLog
@@ -45,7 +47,7 @@ from .sessions import SessionTracker, months, periods, summary
 from .history import async_get_history
 from .recommend import recommendations
 from .planner import (
-    STRATEGIES, SurplusHour, calendar_departures, charge_schedule, ev_plan, plan_summary, hours_until_reserve, next_appointment, range_km, slots_from_hours,
+    GREEN, STRATEGIES, SurplusHour, calendar_departures, charge_schedule, ev_plan, plan_summary, hours_until_reserve, next_appointment, range_km, slots_from_hours,
     soc_for_km,
 )
 from .model import Inputs, Snapshot, compute, cost_rate, to_watts
@@ -70,6 +72,8 @@ POWER_SUFFIX = re.compile(r"[\s_-]+(?:aktuelle\s+)?(?:leistung|wirkleistung|powe
 # Between two switches of its own the automation waits this long; a choice of the user, the minimum
 # level and running short of time act at once.
 MIN_SWITCH_S = 300
+CALL_TIMEOUT_S = 30  # a service call that takes longer is given up
+PHASE_TRIES = 3  # switches of the phases that do not take before giving up for an hour
 # Once short of time it charges now until the plan would be done this many minutes before departure.
 SPARE_MIN = 30
 
@@ -138,6 +142,9 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self._charger = Charger()
         self._charger_on: bool | None = None  # unknown after a start: sent again once
         self._phase_sent: tuple[int, float] | None = None  # phases asked for and when: a wallbox may show it late
+        self._phase_tries = 0  # switches that did not take
+        self._phase_stuck: float | None = None  # given up on switching phases until then
+        self._amps_tries: tuple[int, int] = (0, 0)  # current sent and how often without the wallbox taking it
         self._watch = Watch()  # what the wallbox does after a command: someone else, or a car that takes nothing
         self._stalled = False
         self._fault: str | None = None  # the fault reported last, so a new one becomes an event once
@@ -148,6 +155,11 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self._soc_reading: Reading | None = None
         self._plugged_at: Any = None  # when the car was plugged in, seen by this cockpit
         self._was_connected: bool | None = None
+        self._soc_seen: dict[str, tuple[float, Any]] = {}  # each source's value and since when
+        self._sched_state: str | None = None  # the plan's state as last worked out
+        self._calendar_fails = 0  # reads of the calendar that failed in a row
+        self._issues_since = repairs.Since()
+        self._issues: dict[str, dict[str, str]] = {}  # the notes in the repairs shown now
         self._car_busy = False
         # Departures read from a calendar (memory only, read every 15 minutes).
         self._calendar: list[dict[str, Any]] = []
@@ -215,6 +227,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             self.inputs.ev_soc = self._ev_soc()
         self._track_session()
         self._observe_events()
+        self._sync_issues()
         if self.stale_after_s and self._stale_ids() != self.stale:
             self.hass.async_create_task(self.async_request_refresh(), eager_start=True)
         # A new hour is a new slot of the charging plan.
@@ -374,6 +387,10 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         await self._sessions_store.async_save(self.sessions.store())
         await self._forecast_store.async_save({"rows": self.forecast_log.rows})
 
+    def all_sessions(self) -> list[dict[str, Any]]:
+        """Every finished session, newest first, with its shares and price per kWh."""
+        return [summary(s) for s in reversed(self.sessions.sessions)]
+
     def _sessions_payload(self) -> dict[str, Any]:
         c = self.conf
         cons = self.ev_consumption()
@@ -475,13 +492,17 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         for eid in dict.fromkeys([c.get(CONF_EV_SOC), *(c.get(CONF_EV_SOC_MORE) or [])]):
             value, st = self._number(eid), self._state(eid)
             if value is not None and st is not None and 0 <= value <= 100:
-                out.append(Reading(value, st.last_changed, eid))
+                # The same value back after "unavailable" is the old reading, not a new one.
+                seen = self._soc_seen.get(eid)
+                at = seen[1] if seen is not None and abs(seen[0] - value) < 0.05 else st.last_changed
+                self._soc_seen[eid] = (value, at)
+                out.append(Reading(value, at, eid))
         return out
 
     def _ev_soc(self) -> float | None:
         """The newest reading plus what the wallbox charged since then."""
         self._soc_reading = newest(self._soc_readings())
-        value = estimate(self._soc_reading, self._energy, self.conf.get(CONF_EV_CAPACITY))
+        value = estimate(self._soc_reading, self._energy, self.conf.get(CONF_EV_CAPACITY), self._plugged_at)
         return None if value is None else round(value, 1)
 
     def _soc_info(self) -> dict[str, Any] | None:
@@ -550,13 +571,16 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self._calendar_read = mono
         start = dt_util.now()
         try:
-            resp = await self.hass.services.async_call(
-                "calendar", "get_events",
-                {"entity_id": eid, "start_date_time": start.isoformat(), "end_date_time": (start + timedelta(days=8)).isoformat()},
-                blocking=True, return_response=True)
+            async with asyncio.timeout(CALL_TIMEOUT_S):
+                resp = await self.hass.services.async_call(
+                    "calendar", "get_events",
+                    {"entity_id": eid, "start_date_time": start.isoformat(), "end_date_time": (start + timedelta(days=8)).isoformat()},
+                    blocking=True, return_response=True)
         except Exception as err:  # noqa: BLE001 - a calendar that fails must not stop charging
             _LOGGER.warning("Could not read %s: %s", eid, err)
+            self._calendar_fails += 1
             return
+        self._calendar_fails = 0
         events = ((resp or {}).get(eid) or {}).get("events") or []
         found = calendar_departures(events, dt_util.get_default_time_zone())
         if found != self._calendar:
@@ -588,8 +612,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         mono = time.monotonic()
         if line is None or (self._notified is not None and (self._notified[0] == line or mono - self._notified[1] < 600)):
             return
-        self._notified = (line, mono)
-        await self._async_call("notify", "send_message", {"entity_id": eid, "message": line})
+        if await self._async_call("notify", "send_message", {"entity_id": eid, "message": line}):
+            self._notified = (line, mono)
 
     async def _async_refresh_car(self, now: Any, connected: bool | None) -> None:
         eid = self.conf.get(CONF_EV_REFRESH)
@@ -616,17 +640,20 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         held, wrote = self.sched.get("restore_limit"), self.sched.get("wrote_limit")
         eid = self.conf.get(CONF_EV_CAR_LIMIT)
         st = self._state(eid)
-        if not self.car_limit_writable():
+        if not self.conf.get(CONF_EV_CAR_LIMIT_WRITE):
             if held is not None:  # switched off in the settings: forget it, the car keeps what it has
                 self.sched["restore_limit"] = self.sched["wrote_limit"] = self.sched["limit_at"] = None
                 await self._store.async_save(self.sched)
             return
         cur = self._number(eid)
-        if st is None or cur is None:
-            return  # the car's cloud is away: try again later
+        if st is None or cur is None or st.domain not in ("number", "input_number"):
+            return  # the car's cloud or its integration is away: try again later
         step = float(st.attributes.get("step", 1)) or 1.0
         lo, hi = float(st.attributes.get("min", 0)), float(st.attributes.get("max", 100))
-        if wrote is not None and abs(cur - wrote) >= step / 2 and (held is None or abs(cur - held) >= step / 2):
+        last = dt_util.parse_datetime(self.sched["limit_at"]) if self.sched.get("limit_at") else None
+        prev = self.sched.get("prev_limit")  # written before the last one: a slow car may still show it
+        if (wrote is not None and abs(cur - wrote) >= step / 2 and (held is None or abs(cur - held) >= step / 2)
+                and (prev is None or abs(cur - prev) >= step / 2)):
             self._log("car_limit_user", to=cur)
             self.sched["restore_limit"] = self.sched["wrote_limit"] = self.sched["limit_at"] = None
             await self._store.async_save(self.sched)
@@ -635,7 +662,6 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         base = held if held is not None else cur
         want = self._limit_want() if connected else None
         value = None if want is None else max(lo, min(hi, math.ceil(want / step - 1e-9) * step))
-        last = dt_util.parse_datetime(self.sched["limit_at"]) if self.sched.get("limit_at") else None
         if value is not None and value > base + step / 2:
             if abs(cur - value) < step / 2:
                 return
@@ -645,16 +671,19 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             if await self._async_call(st.domain, "set_value", {"entity_id": eid, "value": value}):
                 if held is None:
                     self.sched["restore_limit"] = cur
+                self.sched["prev_limit"] = wrote
                 self.sched["wrote_limit"], self.sched["limit_at"] = value, now.isoformat()
                 self._log("car_limit", to=value, frm=base)
                 await self._store.async_save(self.sched)
                 self.async_update_listeners()
-        elif held is not None and connected is not None:
-            # No longer needed: unplugged, or a goal within the car's own limit.
+        elif held is not None and connected is not None and (
+                connected is False or not self.sched.get("auto") or self._sched_state in ("ok", "done", "none")):
+            # No longer needed: unplugged, or a goal within the car's own limit. While the plan does
+            # not know (no charge level for a moment, after a start) the raised limit stays.
             if abs(cur - held) >= step / 2 and not await self._async_call(st.domain, "set_value", {"entity_id": eid, "value": held}):
                 return
             self._log("car_limit_back", to=held)
-            self.sched["restore_limit"] = self.sched["wrote_limit"] = self.sched["limit_at"] = None
+            self.sched["restore_limit"] = self.sched["wrote_limit"] = self.sched["limit_at"] = self.sched["prev_limit"] = None
             await self._store.async_save(self.sched)
             self.async_update_listeners()
 
@@ -734,7 +763,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "settings": settings, "next": None, "state": "none", "plan": None, "alts": None, "deadline": None, "now": None,
             "log": list(reversed(sc.get("log") or [])),
             "calendar": [{"at": d["at"].isoformat(), "goal": d["goal"], "unit": d["unit"], "title": d["title"]}
-                         for d in self._calendar if d["at"] > now][:5],
+                         for d in self._calendar if d["at"] > now][:30],
         }
         # "free": no departure at all until one is chosen again; the weekly plan rests meanwhile.
         appt = None if sc.get("free") else next_appointment(now, sc.get("week"), sc.get("days"), tz, self._calendar)
@@ -775,18 +804,35 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                     known = [h["price"] for h in hist["hours"] if h.get("price") is not None]
                     price = max(known) if known else float(c.get(CONF_PRICE, DEFAULT_PRICE_CT)) / 100
                 slots = slots_from_hours(hist["hours"], now, self.surplus_w, price, appt["at"])
-                chosen = sc.get("strategy") or "cheap"
+                strategies = self.strategies()
+                chosen = sc.get("strategy") if sc.get("strategy") in strategies else "cheap"
+                co2, grams = self._co2_for(slots)
                 plans = {s: charge_schedule(
                     slots=slots, need_kwh=need, max_kw=max_kw, min_pv_kw=min_pv_kw, feed_in=self.feed_in_eur_kwh(),
-                    min_kwh=min_kwh, strategy=s, gentle=bool(sc.get("gentle")) and target > 80,
-                ) for s in STRATEGIES}
+                    min_kwh=min_kwh, strategy=s, gentle=bool(sc.get("gentle")) and target > 80, co2=co2, co2_grams=grams,
+                ) for s in strategies}
                 out["plan"] = plans[chosen]
                 # Every strategy in short, so the page can show what each choice would mean.
                 out["alts"] = {s: plan_summary(p) for s, p in plans.items()}
                 out["state"] = "ok"
         out["now"] = self._want(out, below_min)
         self._last_why = out["now"]["why"]
+        self._sched_state = out["state"]
         return out
+
+    def strategies(self) -> tuple[str, ...]:
+        """The ways to charge on offer: "green" too when a sensor tells how clean grid power is."""
+        return (*STRATEGIES, GREEN) if self.conf.get(CONF_EV_CO2) else STRATEGIES
+
+    def _co2_for(self, slots: list[Any]) -> tuple[list[float | None] | None, bool]:
+        """CO2 of grid power for each slot (lower is cleaner), and whether in g/kWh."""
+        eid = self.conf.get(CONF_EV_CO2)
+        if not eid:
+            return None, False
+        hours, grams = hourly_co2(self._state(eid))
+        if not hours:
+            return None, False
+        return [hours.get(dt_util.as_utc(s.t).replace(minute=0, second=0, microsecond=0)) for s in slots], grams
 
     def _want(self, sched: dict[str, Any], below_min: bool) -> dict[str, str]:
         """The mode for this hour and why: "off", "pv" (solar only) or "now"."""
@@ -891,7 +937,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         # Choosing a departure ends "no departure".
         if "free" not in change and (change.get("once") or change.get("week") or ((change.get("day") or {}).get("entry") or {}).get("t")):
             self.sched["free"] = False
-        if self.sched.get("strategy") not in STRATEGIES:
+        if self.sched.get("strategy") not in self.strategies():
             self.sched["strategy"] = "cheap"
         self.sched["paused_until"] = None
         self._sched_hour = None  # a choice of the user acts right away, not after the hourly limit
@@ -1105,8 +1151,10 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             full = self.full_on()
             goal = 100.0 if full else (sched.get("next") or {}).get("soc")
             self._goal = float(goal) if (full or sched["state"] == "ok") and goal is not None else None
-            if self._goal is not None and want != "off":
-                await self._async_set_target(self._goal)
+            # Under the price limit it charges past the goal: the car's own limit stops it.
+            stop = 100.0 if sched["now"]["why"] == "cheap" else self._goal
+            if stop is not None and want != "off":
+                await self._async_set_target(stop)
             hour = now.replace(minute=0, second=0, microsecond=0)
             if want == cur:
                 self.sched["last_set"] = want
@@ -1129,6 +1177,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
 
     def _charge_limit(self) -> float | None:
         """The level at which charging stops: the appointment's goal while the plan is in charge."""
+        if self.sched.get("auto") and self._last_why == "cheap" and not self.sched.get("paused_until"):
+            return 100.0  # under the price limit: up to the car's own limit
         if self.sched.get("auto") and self._goal is not None:
             return self._goal
         return self.ev_target()
@@ -1142,7 +1192,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
 
     async def _async_call(self, domain: str, service: str, data: dict[str, Any]) -> bool:
         try:
-            await self.hass.services.async_call(domain, service, data, blocking=True)
+            async with asyncio.timeout(CALL_TIMEOUT_S):  # a cloud that hangs must not hold the cockpit
+                await self.hass.services.async_call(domain, service, data, blocking=True)
         except Exception as err:  # noqa: BLE001 - a failing wallbox integration must not break the cockpit
             _LOGGER.warning("Could not call %s.%s for %s: %s", domain, service, data.get("entity_id"), err)
             return False
@@ -1192,13 +1243,19 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         A wallbox switches phases only while it does not charge: stop first, switch once the
         car takes nothing, then the next run starts on the new phases.
         """
+        if self._phase_stuck is not None and now < self._phase_stuck:
+            return False  # the switch did not take: charge on the phases there are
         cur = self.phases_now()
         want = self._charger.phases(mode=mode, now=now, avail_w=avail, current=cur, min_a=min_a)
         if want == cur:
-            self._phase_sent = None
+            self._phase_sent, self._phase_tries = None, 0
             return False
-        if self._phase_sent is not None and self._phase_sent[0] == want and now - self._phase_sent[1] < SETTLE_S:
-            return True  # sent: the wallbox has not shown it yet
+        if self._phase_sent is not None and self._phase_sent[0] == want:
+            if now - self._phase_sent[1] < SETTLE_S:
+                return True  # sent: the wallbox has not shown it yet
+            self._phase_sent = None  # sent and not shown: that try failed
+            if self._phase_failed(now, want, cur):
+                return False
         if is_on is not False:
             if await self._async_switch_charger(False):
                 self._charger_on = False
@@ -1211,6 +1268,18 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             self._log("phases", to=want, frm=cur)
             await self._store.async_save(self.sched)
             self.async_update_listeners()
+        elif self._phase_failed(now, want, cur):
+            return False
+        return True
+
+    def _phase_failed(self, now: float, want: int, cur: int) -> bool:
+        """One more switch that did not take; after PHASE_TRIES give up for an hour. True: given up."""
+        self._phase_tries += 1
+        if self._phase_tries < PHASE_TRIES:
+            return False
+        self._phase_tries, self._phase_stuck = 0, now + 3600
+        self._log("phases_failed", to=want, frm=cur)
+        self.async_update_listeners()
         return True
 
     def _clear_foreign(self) -> None:
@@ -1231,6 +1300,27 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self._charger.reset()
         await self._store.async_save(self.sched)
         self.async_update_listeners()
+
+    @callback
+    def _sync_issues(self) -> None:
+        """Lasting problems with the car and the wallbox as notes in the repairs."""
+        if self.closing or not self.conf.get(CONF_EV_POWER):
+            return
+        c = self.conf
+        ids = [c.get(CONF_EV_POWER)]
+        if self.own_control:
+            ids += [c.get(CONF_EV_ENABLE), c.get(CONF_EV_CURRENT)]
+        away = [eid for eid in dict.fromkeys(ids) if eid and ((st := self._state(eid)) is None or st.state == STATE_UNAVAILABLE)]
+        r = self._soc_reading
+        want = repairs.wanted(
+            now=dt_util.utcnow(), since=self._issues_since, wallbox_away=away,
+            fault=self.wallbox_fault() if self.own_control else None, connected=self.ev_connected(),
+            soc_configured=bool(c.get(CONF_EV_SOC)), soc_at=r.at if r else None,
+            soc_name=self.name_of(r.source if r else c.get(CONF_EV_SOC)) if c.get(CONF_EV_SOC) else None,
+            phases_stuck=self._phase_stuck is not None and time.monotonic() < self._phase_stuck,
+            calendar_fails=self._calendar_fails, calendar=c.get(CONF_EV_CALENDAR),
+        )
+        repairs.sync(self.hass, self.config_entry.entry_id, want, self._issues)
 
     @callback
     def _set_stalled(self, stalled: bool) -> None:
@@ -1326,8 +1416,15 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             )
             if d.on:
                 amps = self._number(cur_id)
+                if amps is not None and abs(amps - d.amps) < 0.5:
+                    self._amps_tries = (0, 0)
                 if amps is None or abs(amps - d.amps) >= 0.5:
-                    if await self._async_call(st.domain, "set_value", {"entity_id": cur_id, "value": d.amps}):
+                    # A wallbox that keeps a lower current of its own (cable, switch, its app) is told
+                    # three times, then left alone until the cockpit wants another current.
+                    sent, n = self._amps_tries
+                    n = n + 1 if sent == d.amps else 1
+                    self._amps_tries = (d.amps, n)
+                    if n <= 3 and await self._async_call(st.domain, "set_value", {"entity_id": cur_id, "value": d.amps}):
                         self._watch.sent_amps(now, d.amps)
                 elif self._watch.amps is None or abs(self._watch.amps - d.amps) >= 0.5:
                     self._watch.sent_amps(now, d.amps)  # already set: what the wallbox should keep

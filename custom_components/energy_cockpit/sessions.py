@@ -40,12 +40,16 @@ class SessionTracker:
 
     @staticmethod
     def _metered(cur: dict[str, Any]) -> float | None:
-        """kWh by the meter, when it fits the power readings (a reset or a wrong sensor does not)."""
+        """kWh by the meter, when it fits the power readings.
+
+        A reset, a meter per session that starts again at 0, a meter that hangs or a wrong sensor
+        does not fit: then the power readings count.
+        """
         a, b = cur.get("meter_from"), cur.get("meter_to")
         if a is None or b is None:
             return None
         delta = b - a
-        return delta if 0 <= delta <= cur["kwh"] * 1.5 + 0.5 else None
+        return delta if max(0.0, cur["kwh"] * 0.6 - 0.5) <= delta <= cur["kwh"] * 1.5 + 0.5 else None
 
     @classmethod
     def scaled(cls, cur: dict[str, Any]) -> dict[str, Any]:

@@ -114,3 +114,37 @@ def test_totals_over_30_days_365_days_and_the_year() -> None:
     # Without any grid kWh, today's price values the solar part.
     out = {p["key"]: p for p in periods([sess(400, 10, 10, 0, 0)], TZ, 0.30, now=T0 + timedelta(days=0))}
     assert out["365d"]["n"] == 0 and out["365d"]["pv_share"] is None
+
+
+def test_a_meter_that_hangs_or_starts_again_at_zero_does_not_count() -> None:
+    from custom_components.energy_cockpit.sessions import SessionTracker
+
+    base = {"kwh": 22.0, "pv_kwh": 2.0, "bat_kwh": 0.0, "grid_kwh": 20.0, "cost_eur": 6.0}
+    assert SessionTracker.scaled({**base, "meter_from": 100.0, "meter_to": 100.0}) ["kwh"] == 22.0  # hangs
+    assert SessionTracker.scaled({**base, "meter_from": 12.0, "meter_to": 22.0})["kwh"] == 22.0  # per session
+    out = SessionTracker.scaled({**base, "meter_from": 100.0, "meter_to": 121.0})
+    assert out["kwh"] == 21.0 and out["metered"]
+
+
+async def test_every_session_for_the_csv(hass, hass_ws_client) -> None:
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    from custom_components.energy_cockpit.const import DOMAIN
+
+    from .test_init import MAPPING, W, _states
+
+    _states(hass)
+    hass.states.async_set("sensor.wallbox", "0", W)
+    entry = MockConfigEntry(domain=DOMAIN, data={**MAPPING, "ev_power": "sensor.wallbox"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    start = T0.isoformat()
+    entry.runtime_data.sessions.sessions = [
+        {"start": start, "end": start, "kwh": 10.0, "pv_kwh": 5.0, "bat_kwh": 0.0, "grid_kwh": 5.0, "cost_eur": 1.5, "minutes": 60},
+        {"start": start, "end": start, "kwh": 20.0, "pv_kwh": 0.0, "bat_kwh": 0.0, "grid_kwh": 20.0, "cost_eur": 6.0, "minutes": 120},
+    ] * 10
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "energy_cockpit/sessions"})
+    out = (await client.receive_json())["result"]["sessions"]
+    assert len(out) == 20 and out[0]["kwh"] == 20.0 and out[1]["ct_kwh"] == 15.0

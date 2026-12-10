@@ -1,0 +1,83 @@
+"""Problems with the car and the wallbox as notes in Home Assistant's repairs.
+
+Only what lasts: a value away for a moment is no repair. Each note goes away by itself as soon
+as the problem is gone. Nothing here can be fixed by a click; the note says what to look at.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
+
+from .const import DOMAIN
+
+ISSUES = ("wallbox_unavailable", "wallbox_fault", "car_soc_stale", "phases_failed", "calendar_unreadable")
+AWAY_FOR = timedelta(minutes=15)  # an entity of the wallbox away this long is a problem
+SOC_OLD = timedelta(hours=12)  # a charge level this old while plugged in is a problem
+SOC_AWAY_FOR = timedelta(hours=1)  # no source has a value this long
+CALENDAR_FAILS = 3  # reads in a row (every 15 minutes)
+
+
+class Since:
+    """When each condition began, so only one that lasts becomes a note."""
+
+    def __init__(self) -> None:
+        self._since: dict[str, datetime] = {}
+
+    def lasts(self, key: str, now: datetime, active: bool, for_: timedelta) -> bool:
+        if not active:
+            self._since.pop(key, None)
+            return False
+        start = self._since.setdefault(key, now)
+        return now - start >= for_
+
+
+def wanted(*, now: datetime, since: Since, wallbox_away: list[str], fault: dict[str, Any] | None,
+           connected: bool | None, soc_configured: bool, soc_at: datetime | None, soc_name: str | None,
+           phases_stuck: bool, calendar_fails: int, calendar: str | None) -> dict[str, dict[str, str]]:
+    """The notes that should be there now, with their placeholders."""
+    out: dict[str, dict[str, str]] = {}
+    if since.lasts("wallbox", now, bool(wallbox_away), AWAY_FOR):
+        out["wallbox_unavailable"] = {"entities": ", ".join(wallbox_away)}
+    if fault is not None:
+        out["wallbox_fault"] = {"name": fault["name"], "state": str(fault["state"])}
+    plugged = connected is not False
+    if soc_configured and plugged:
+        if soc_at is None:
+            if since.lasts("soc", now, True, SOC_AWAY_FOR):
+                out["car_soc_stale"] = {"name": soc_name or "", "hours": str(round(SOC_AWAY_FOR.total_seconds() / 3600))}
+        else:
+            since.lasts("soc", now, False, SOC_AWAY_FOR)
+            if now - soc_at >= SOC_OLD:
+                out["car_soc_stale"] = {"name": soc_name or "", "hours": str(int((now - soc_at).total_seconds() // 3600))}
+    else:
+        since.lasts("soc", now, False, SOC_AWAY_FOR)
+    if phases_stuck:
+        out["phases_failed"] = {}
+    if calendar and calendar_fails >= CALENDAR_FAILS:
+        out["calendar_unreadable"] = {"entity": calendar}
+    return out
+
+
+def sync(hass: HomeAssistant, entry_id: str, want: dict[str, dict[str, str]], shown: dict[str, dict[str, str]]) -> None:
+    """Create what is wanted and new or changed, delete what is no longer wanted. ``shown`` is updated."""
+    for key in ISSUES:
+        issue_id = f"{entry_id}_{key}"
+        if key in want:
+            if shown.get(key) != want[key]:
+                ir.async_create_issue(
+                    hass, DOMAIN, issue_id, is_fixable=False, is_persistent=False,
+                    severity=ir.IssueSeverity.ERROR if key == "wallbox_fault" else ir.IssueSeverity.WARNING,
+                    translation_key=key, translation_placeholders=want[key],
+                )
+                shown[key] = want[key]
+        elif key in shown:
+            ir.async_delete_issue(hass, DOMAIN, issue_id)
+            del shown[key]
+
+
+def remove_all(hass: HomeAssistant, entry_id: str) -> None:
+    for key in ISSUES:
+        ir.async_delete_issue(hass, DOMAIN, f"{entry_id}_{key}")

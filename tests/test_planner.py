@@ -268,3 +268,30 @@ def test_departures_from_a_calendar() -> None:
     assert nxt["source"] == "week" and nxt["at"].hour == 6
     nxt = next_appointment(now, None, {}, tz, out)
     assert nxt["source"] == "calendar" and nxt["goal"] == 90 and nxt["title"] == "Dienstreise 90 %"
+
+
+def test_goals_in_a_calendar_read_german_numbers() -> None:
+    from custom_components.energy_cockpit.planner import calendar_departures
+
+    tz = ZoneInfo("Europe/Berlin")
+
+    def goal(text):
+        d = calendar_departures([{"start": "2026-12-11T07:00:00+01:00", "summary": text}], tz)[0]
+        return d["goal"], d["unit"]
+
+    assert goal("München 312,4 km") == (312, "km")
+    assert goal("Urlaub 1.200 km") == (1200, "km")
+    assert goal("Fahrt 85,0 %") == (85, "%")
+    assert goal("Raum 101 %") == (None, "%")
+
+
+def test_greenest_takes_the_sun_then_the_cleanest_hours():
+    prices = [0.20, 0.30, 0.30, 0.30]
+    co2 = [500.0, 120.0, None, 300.0]  # the third hour unknown: counts as the mean of the others
+    r = _sched(_slots(prices, surplus={3: 5000.0}), 15.0, strategy="green", co2=co2, co2_grams=True)
+    kwh = [(s["pv_kwh"], s["grid_kwh"]) for s in r["slots"]]
+    assert kwh[3][0] == 5.0 and kwh[1] == (0.0, 10.0) and kwh[0] == (0.0, 0.0)
+    assert r["co2_kg"] == 1.2  # 10 kWh at 120 g
+    # Cheapest goes for the 20 ct hour instead; without a CO2 sensor there is no number.
+    assert _sched(_slots(prices), 10.0, strategy="cheap")["slots"][0]["kwh"] == 10.0
+    assert _sched(_slots(prices), 10.0)["co2_kg"] is None

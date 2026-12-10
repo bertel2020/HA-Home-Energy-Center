@@ -291,7 +291,7 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .banner .lnk{margin-left:auto;flex:none;background:none;border:0;padding:0 2px;font:inherit;font-weight:600;color:var(--accent);cursor:pointer;text-decoration:underline}
 .sched{margin-top:16px;padding-top:14px;border-top:1px solid var(--rule)}.carh{flex-wrap:wrap;row-gap:12px;align-items:center}.carh .cico{width:44px;height:44px;border-radius:12px}.carh .cico svg{width:24px;height:24px}.carn{flex:1 1 200px;min-width:0}.carn h3{margin:0;font-size:22px;font-weight:650;line-height:1.2}.cst{display:block;margin-top:2px;font-size:14px;color:var(--mute)}.cst.on{color:color-mix(in srgb,var(--ev) 70%,var(--ink));font-weight:600}.csrc{display:block;margin-top:2px;font-size:13px;color:var(--faint)}.autob{flex:0 1 330px;display:flex;flex-direction:column;align-items:stretch;padding:10px 14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--ev) 35%,var(--rule));background:color-mix(in srgb,var(--ev) 8%,var(--surface))}.autob .tgl{margin:0}.autob .tgl b{font-size:15px}.autob.off,.autob.need{border-color:var(--rule);background:var(--surface)}.autob.paused{border-color:color-mix(in srgb,var(--warnc) 45%,var(--rule));background:color-mix(in srgb,var(--warnc) 9%,var(--surface))}.autob.paused .tgl input:checked{background:var(--warnc)}.autob .lnk{align-self:flex-start;margin-top:4px;padding-left:0}.autob .tgl input:disabled{opacity:.5;cursor:not-allowed}.car #carbody>.line{margin:56px 11px 26px}@media (max-width:620px){.autob{flex-basis:100%}}.sched>.chead{margin-bottom:0}.sched .chead h4{margin:0;font-size:15px;font-weight:600;flex:1}
 .evlog .evcur{margin:6px 0 0;color:var(--ev);font-weight:600}.evlog .evm{margin:12px 0 0;font-weight:600}.evlog .evh{margin:18px 0 8px;font-size:15px;font-weight:600}
-.evp{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.evp th{font-size:12px;font-weight:600;color:var(--mute);text-align:right;padding:4px 6px}.evp th:first-child,.evp td:first-child{text-align:left;padding-left:0}.evp td{text-align:right;padding:8px 6px;border-top:1px solid var(--rule)}.evpw{overflow-x:auto}.xstat .why{display:block;margin-top:2px;font-size:13px;color:var(--mute)}.xday .calm{display:inline-block;width:6px;height:6px;border-radius:2px;background:var(--accent);margin-left:3px;vertical-align:middle}.xcal{margin-top:12px}.xcal h4{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--mute)}.xcal ul{list-style:none;margin:0;padding:0;font-size:14px}.xcal li{padding:3px 0}.evl{list-style:none;margin:0;padding:0}.evl li{display:grid;grid-template-columns:minmax(0,1fr) 64px 6.5em 6.5em;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--rule)}
+.evp{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.evp th{font-size:12px;font-weight:600;color:var(--mute);text-align:right;padding:4px 6px}.evp th:first-child,.evp td:first-child{text-align:left;padding-left:0}.evp td{text-align:right;padding:8px 6px;border-top:1px solid var(--rule)}.evpw{overflow-x:auto}.xstat .why{display:block;margin-top:2px;font-size:13px;color:var(--mute)}.xday .calm{display:inline-block;width:6px;height:6px;border-radius:2px;background:var(--accent);margin-left:3px;vertical-align:middle}.xcal{margin-top:12px}.xcal h4{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--mute)}.xcal ul{list-style:none;margin:0;padding:0;font-size:14px}.xcal li{padding:3px 0}.evcsv{margin:12px 0 0}.evl{list-style:none;margin:0;padding:0}.evl li{display:grid;grid-template-columns:minmax(0,1fr) 64px 6.5em 6.5em;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--rule)}
 .evl b{display:block;font-weight:600;font-size:14px}.evl small{display:block;color:var(--mute);font-size:13px}.evl .evn{text-align:right}
 .evbar{height:8px;border-radius:4px;background:var(--grid);overflow:hidden}.evbar i{display:block;height:100%;background:var(--pv)}
 @media (max-width:520px){.evl li{grid-template-columns:minmax(0,1fr) 6em 6em}.evl .evbar{grid-column:1/-1;grid-row:2}}
@@ -713,6 +713,33 @@ class EnergyCockpitPanel extends HTMLElement {
     a.href = URL.createObjectURL(blob);
     const d0 = new Date(rows[0].t);
     a.download = `energy-cockpit-${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, "0")}-${String(d0.getDate()).padStart(2, "0")}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  // Every charging session as a CSV file, for a company car's bill or the tax return. Times in
+  // Home Assistant's zone; German with ";" and a decimal comma, like the daily values.
+  async _evCsv() {
+    let rows;
+    try {
+      rows = (await this._hass.callWS({ type: "energy_cockpit/sessions" })).sessions || [];
+    } catch (err) {
+      this._toast(t("evl.csvFail", { e: err?.message || err }), true);
+      return;
+    }
+    if (!rows.length) return;
+    const de = getLang() === "de", sep = de ? ";" : ",", timeZone = this._haTz();
+    const num = (v, d = 2) => (v == null ? "" : (de ? String(+v.toFixed(d)).replace(".", ",") : String(+v.toFixed(d))));
+    const q = (x) => (/[";,\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x);
+    const when = (iso) => (iso ? new Date(iso).toLocaleString("sv-SE", { timeZone, hour12: false }).slice(0, 16) : "");
+    const head = ["start", "end", "minutes", "kwh", "solar_kwh", "battery_kwh", "grid_kwh", "solar_share", "cost_eur", "ct_kwh",
+      "kwh_without_price", "soc_from", "soc_to", "from_meter"];
+    const lines = rows.map((s) => [when(s.start), when(s.end), num(s.minutes, 0), num(s.kwh), num(s.pv_kwh), num(s.bat_kwh ?? 0), num(s.grid_kwh),
+      num(s.pv_share, 3), num(s.cost_eur), num(s.ct_kwh, 1), num(s.noprice_kwh ?? 0), num(s.soc_from, 0), num(s.soc_to, 0), s.metered ? "1" : "0"].join(sep));
+    const blob = new Blob(["\ufeff" + [head.map(q).join(sep), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `energy-cockpit-ladungen-${when(new Date().toISOString()).slice(0, 10)}.csv`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
@@ -2131,7 +2158,7 @@ class EnergyCockpitPanel extends HTMLElement {
     const until = (iso) => (this._haDate(iso) === today ? hm(iso) : at(iso));
     const q = lc.startsWith("de") ? ["„", "“"] : ["“", "”"], mode = (m) => `${q[0]}${modeName(m)}${q[1]}`;
     const pct = (v) => `${Math.round(v)} %`;
-    const COLOR = { mode: "ev", target: "ev", own_target: "accent", pause: "warnc", wait: "warnc", resume: "ok", on: "accent", fail: "danger", foreign: "warnc", take_over: "ok", phases: "accent", car_limit: "ev", car_limit_back: "ev", car_limit_user: "warnc" };
+    const COLOR = { mode: "ev", target: "ev", own_target: "accent", pause: "warnc", wait: "warnc", resume: "ok", on: "accent", fail: "danger", foreign: "warnc", take_over: "ok", phases: "accent", phases_failed: "danger", car_limit: "ev", car_limit_back: "ev", car_limit_user: "warnc" };
     const line = (e) => {
       switch (e.k) {
         case "mode": {
@@ -2143,6 +2170,7 @@ class EnergyCockpitPanel extends HTMLElement {
         case "own_target": return [t("slog.ownTarget", { v: pct(e.to) }), t("slog.ownTargetSub")];
         case "foreign": return [t("slog.foreign", { what: e.what }), ""];
         case "phases": return [t("slog.phases", { to: e.to }), ""];
+        case "phases_failed": return [t("slog.phasesFailed", { to: e.to }), ""];
         case "car_limit": return [t("slog.car_limit", { to: pct(e.to), frm: pct(e.frm) }), ""];
         case "car_limit_back": case "car_limit_user": return [t(`slog.${e.k}`, { to: pct(e.to) }), ""];
         case "pause": return [t(e.what === "target" ? "slog.pauseTarget" : "slog.pauseMode", { to: e.what === "target" ? pct(e.to) : mode(e.to), until: until(e.until) }), ""];
@@ -2709,6 +2737,7 @@ class EnergyCockpitPanel extends HTMLElement {
         + `<span class="evn"><b>${s.noprice_kwh ? "≥ " : ""}${esc(this._money(s.cost_eur))}</b><small>${esc(s.noprice_kwh ? t("evl.noPrice", { kwh: s.noprice_kwh.toLocaleString(lc, { maximumFractionDigits: 1 }) }) : ct(s.ct_kwh))}</small></span></li>`).join("")}</ol>`
         + (ss.recent.some((s) => s.noprice_kwh) || m.noprice_kwh >= 0.05 ? `<p class="rest">${esc(t("evl.noPriceNote"))}</p>` : "");
     }
+    if (ss.recent.length) html += `<p class="evcsv"><button type="button" class="btn" data-evl="csv">${uiIcon("download", 18)}${esc(t("evl.csv"))}</button></p>`;
     // Comparison with a combustion car: two numbers, admins only.
     const cp = ss.compare;
     html += `<details class="more"${this._cmpOpen ? " open" : ""} id="cmpbox"><summary>${esc(t("evl.cmp"))} ${uiIcon("chev", 16)}</summary><div class="cmp">`
@@ -2724,6 +2753,7 @@ class EnergyCockpitPanel extends HTMLElement {
     box.addEventListener("click", async (e) => {
       const b = e.target.closest("[data-evl]");
       if (!b) return;
+      if (b.dataset.evl === "csv") { this._evCsv(); return; }
       if (b.dataset.evl.startsWith("m")) {
         this._evlMi = Math.max(0, (this._evlMi || 0) + Number(b.dataset.evl.slice(1)));
         this._renderEvLog();

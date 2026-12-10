@@ -74,3 +74,22 @@ def test_when_to_ask_the_car_for_fresh_data() -> None:
     assert not should_refresh(at(80), last=at(1), reading_at=at(30), plugged_at=at(0), charging=True)
     # No reading at all.
     assert should_refresh(at(0), last=None, reading_at=None, plugged_at=None, charging=False)
+
+
+def test_plugged_in_again_counts_only_what_went_in_since() -> None:
+    e = Energy()
+    e.observe(at(0), 0)
+    for m in range(10, 71, 15):  # 11 kWh in the morning, then the car is driven
+        e.observe(at(m), 11000)
+    e.observe(at(71), 0)
+    e.observe(at(600), 0)  # plugged in again in the evening, nothing charged yet
+    r = Reading(40.0, at(0), "sensor.soc")
+    assert estimate(r, e, 50) > 55  # without knowing of the drive
+    assert estimate(r, e, 50, plugged_at=at(600)) == 40.0
+
+
+def test_without_any_reading_the_car_is_not_woken_every_half_hour() -> None:
+    assert should_refresh(at(0), last=None, reading_at=None, plugged_at=None, charging=False)
+    assert not should_refresh(at(120), last=at(0), reading_at=None, plugged_at=None, charging=False)
+    assert should_refresh(at(120), last=at(0), reading_at=None, plugged_at=None, charging=True)
+    assert should_refresh(at(121), last=at(0), reading_at=None, plugged_at=at(120), charging=False)
