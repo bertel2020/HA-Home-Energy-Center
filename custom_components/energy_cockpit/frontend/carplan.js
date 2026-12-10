@@ -287,9 +287,15 @@ function carBar(P, ev, m) {
   const handle = g == null ? "" : ctl
     ? `<span class="st goal gh${draft != null ? " draft" : ""}" style="left:${pos(g)}" role="slider" tabindex="0" aria-label="${esc(goalName)}" aria-valuemin="${ctl.min}" aria-valuemax="${ctl.max}" aria-valuenow="${Math.round(g)}" aria-valuetext="${esc(pct(g) + (gKm ? `, ${gKm}` : ""))}"></span>`
     : `<span class="st goal" style="left:${pos(g)}"></span>`;
-  const limMark = lim != null ? `<span class="clim${over ? " warn" : ""}" style="left:${pos(lim)}" aria-hidden="true"></span><span class="lb dn clb${edge(lim)}${over ? " warn" : ""}" style="left:${pos(lim)}">${tileIcon("car").replace("<svg", '<svg width="14" height="14"')}${esc(t("bar.carLimit", { p: pct(lim) }))}</span>` : "";
-  const line = `<div class="line cbar${ctl ? " drag" : ""}" style="--c:var(--ev)" data-min="${ctl?.min ?? 0}" data-max="${ctl?.max ?? 100}">`
-    + `<div class="rail"></div><div class="fill" style="width:${pos(soc)}"></div>${seg}${limMark}`
+  // The minimum level of the automation, a mark of its own under the rail.
+  const mn = ev.schedule?.settings?.min_soc || null, low = mn != null && soc < mn;
+  // When both labels under the rail come close, the minimum moves to a second row.
+  const two = mn != null && lim != null && Math.abs(lim - mn) < 45;
+  const minCls = (mn != null ? edge(mn) : "") + (two ? " l2" : ""), limCls = lim == null ? "" : lim >= 85 ? " e" : edge(lim);
+  const minMark = mn != null ? `<span class="cmin${low ? " low" : ""}" style="left:${pos(mn)}" aria-hidden="true"></span><span class="lb dn clb cmb${minCls}${low ? " low" : ""}" style="left:${pos(mn)}">${esc(t("bar.min", { p: pct(mn) }))}</span>` : "";
+  const limMark = lim != null ? `<span class="clim${over ? " warn" : ""}" style="left:${pos(lim)}" aria-hidden="true"></span><span class="lb dn clb${limCls}${over ? " warn" : ""}" style="left:${pos(lim)}">${tileIcon("car").replace("<svg", '<svg width="14" height="14"')}${esc(t("bar.carLimit", { p: pct(lim) }))}</span>` : "";
+  const line = `<div class="line cbar${ctl ? " drag" : ""}${two ? " two" : ""}" style="--c:var(--ev)" data-min="${ctl?.min ?? 0}" data-max="${ctl?.max ?? 100}">`
+    + `<div class="rail"></div><div class="fill" style="width:${pos(soc)}"></div>${seg}${minMark}${limMark}`
     + `<span class="st now" style="left:${pos(soc)}"></span><span class="st end" style="left:100%"></span>${handle}`
     + `<span class="lb up${nowCls}" style="left:${pos(soc)}"><b>${pct(soc)}</b>${esc(t("now"))}${p.km_now != null ? `<i> · </i><span>${esc(`${p.km_now.toLocaleString(lc)} km`)}</span>` : ""}</span>`
     + (g != null && Math.abs(g - soc) >= 1 ? `<span class="lb up gl${goalCls}${draft != null ? " draft" : ""}" style="left:${pos(g)}"><b>${pct(g)}</b>${esc(goalName)}${gKm ? `<i> · </i><span>${esc(gKm)}</span>` : ""}</span>` : "")
@@ -465,6 +471,9 @@ export const CARX_STYLE = `
 .cbar .clim.warn{background:var(--warnc);opacity:1}
 .cbar .lb.clb{display:inline-flex;align-items:center;gap:4px;top:calc(100% + 10px);font-size:12px}.cbar .lb.clb svg{flex:none}
 .cbar .lb.clb.warn{color:var(--warnc);font-weight:600}
+.cbar .cmin{position:absolute;top:-5px;width:0;height:24px;margin-left:-1px;border-left:2px dashed var(--ink);opacity:.6;z-index:1}
+.cbar .lb.clb.l2{top:calc(100% + 32px)}.car.x.vb .xtop .line.two{margin-bottom:62px}
+.cbar .cmin.low{border-left-color:var(--warnc);opacity:1}.cbar .lb.cmb.low{color:var(--warnc);font-weight:600}
 .xfacts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;font-size:14px;color:var(--mute)}
 .xbacts{display:inline-flex;flex-wrap:wrap;gap:8px;margin-left:auto;min-width:0}.xbhint{margin-left:auto;font-size:13px;color:var(--faint)}
 .btn.sm{min-height:32px;padding:4px 12px;font-size:14px}
