@@ -1951,6 +1951,21 @@ class EnergyCockpitPanel extends HTMLElement {
     if (!ev?.schedule) return;
     const carx = this.shadowRoot.getElementById("carx");
     this._put(carx, renderCarX(this, ev, ev.schedule));
+    this._fitBarLabels(carx);
+    if (!this._barRo && window.ResizeObserver) (this._barRo = new ResizeObserver(() => this._fitBarLabels(carx))).observe(carx);
+  }
+
+  // Labels of the charge bar stay inside the card: one that would stick out is moved back in.
+  _fitBarLabels(root) {
+    const card = root.querySelector(".xbar");
+    if (!card) return;
+    const box = card.getBoundingClientRect();
+    for (const el of root.querySelectorAll(".cbar .lb")) {
+      el.style.translate = "";
+      const r = el.getBoundingClientRect();
+      const dx = r.right > box.right ? box.right - r.right : r.left < box.left ? box.left - r.left : 0;
+      if (dx) el.style.translate = `${Math.round(dx)}px 0`;
+    }
   }
 
   // Listeners of the car card, attached once; they read the current payload when used.
@@ -1994,7 +2009,7 @@ class EnergyCockpitPanel extends HTMLElement {
       if (v == null) return;
       const ok = await this._ask(t("car.targetQ", { v }), t("car.targetWas", { v: Math.round(ev.target) }));
       this._tgtDraft = null;
-      if (ok) this._evControl({ target: v });
+      if (ok) this._setTarget(v);
       // A dragged slider ignores its value attribute, so reset the property itself.
       const tgt = box.querySelector("#tgt");
       if (tgt && !ok) tgt.value = ev.target;
@@ -2085,7 +2100,7 @@ class EnergyCockpitPanel extends HTMLElement {
       html += "</section>";
     } else {
       // As on the evcc card: target and minimum level as sliders, then price limit and the battery.
-      const tc = ev.target_control, modes = ev.mode_options || [];
+      const tc = ev.target_control || { min: 20, max: 100, step: 5 }, modes = ev.mode_options || [];
       const tv = this._tgtDraft ?? ev.target ?? tc?.min, ms = set.min_soc ?? 0;
       html = `<section class="cs"><h4>${esc(t("x.set.levels"))}</h4>`;
       if (tc) html += `<div class="xsr"><label for="tgt">${esc(t("sh.target"))}</label><input id="tgt" type="range" min="${tc.min}" max="${tc.max}" step="${tc.step}" value="${tv ?? tc.min}"${dis}><output id="tgto" for="tgt">${tv != null ? `${Math.round(tv)} %` : "–"}</output>`
@@ -2233,7 +2248,7 @@ class EnergyCockpitPanel extends HTMLElement {
       this._barRaf = requestAnimationFrame(() => {
         this._barRaf = 0;
         this._renderCar();
-        if (ctl.kind === "ent") this._renderCarSet(this._data?.ev?.schedule);
+        if (ctl.kind !== "dep") this._renderCarSet(this._data?.ev?.schedule);
         if (focus) this.shadowRoot.querySelector(".cbar .gh")?.focus({ preventScroll: true });
       });
     };
@@ -2300,8 +2315,8 @@ class EnergyCockpitPanel extends HTMLElement {
         }
         this._xEd = null;
       } else if (a === "barback") { this._xGoal = null; this._tgtDraft = null; this._renderCarSet(ev?.schedule); }
-      else if (a === "tgt" && this._tgtDraft != null && ev?.target_control) {
-        this._evControl({ target: this._tgtDraft });
+      else if (a === "tgt" && this._tgtDraft != null) {
+        this._setTarget(this._tgtDraft);
         this._tgtDraft = null;
         this._renderCarSet(ev.schedule);
       } else if (a === "goal" && this._xGoal != null && ev?.schedule?.next) {
@@ -2361,6 +2376,13 @@ class EnergyCockpitPanel extends HTMLElement {
 
   _ask(title, text) {
     return ask(this.shadowRoot, title, text, { ok: t("apply"), cancel: t("cancel") });
+  }
+
+  // The charge target: the target entity when there is one, else the cockpit's own target.
+  _setTarget(v) {
+    if (this._data?.ev?.target_control) return this._evControl({ target: v });
+    this._hass.callWS({ type: "energy_cockpit/ev_schedule", target: v })
+      .catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
   }
 
   async _evControl(change) {

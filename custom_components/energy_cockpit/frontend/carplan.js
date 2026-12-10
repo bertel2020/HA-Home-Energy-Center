@@ -258,7 +258,9 @@ export function barCtl(P, ev = P._data?.ev) {
   if (!P._hass?.user?.is_admin || !ev?.plan?.known) return null;
   if (ev.schedule?.next) return { kind: "dep", min: 20, max: 100, step: 5, draft: P._xGoal, cur: ev.schedule.next.soc };
   const tc = ev.target_control;
-  return tc ? { kind: "ent", min: tc.min, max: tc.max, step: tc.step || 1, draft: P._tgtDraft, cur: ev.target } : null;
+  if (tc) return { kind: "ent", min: tc.min, max: tc.max, step: tc.step || 1, draft: P._tgtDraft, cur: ev.target };
+  // Without a target entity the cockpit keeps its own target, changed right here.
+  return { kind: "own", min: 20, max: 100, step: 5, draft: P._tgtDraft, cur: ev.target };
 }
 
 // The car's charge from now to the goal, with range, energy and the car's own limit.
@@ -293,12 +295,12 @@ function carBar(P, ev, m) {
   const two = mn != null && lim != null && Math.abs(lim - mn) < 45;
   const minCls = (mn != null ? edge(mn) : "") + (two ? " l2" : ""), limCls = lim == null ? "" : lim >= 85 ? " e" : edge(lim);
   const minMark = mn != null ? `<span class="cmin${low ? " low" : ""}" style="left:${pos(mn)}" aria-hidden="true"></span><span class="lb dn clb cmb${minCls}${low ? " low" : ""}" style="left:${pos(mn)}">${esc(t("bar.min", { p: pct(mn) }))}</span>` : "";
-  const limMark = lim != null ? `<span class="clim${over ? " warn" : ""}" style="left:${pos(lim)}" aria-hidden="true"></span><span class="lb dn clb${limCls}${over ? " warn" : ""}" style="left:${pos(lim)}">${tileIcon("car").replace("<svg", '<svg width="14" height="14"')}${esc(t("bar.carLimit", { p: pct(lim) }))}</span>` : "";
+  const limMark = lim != null ? `<span class="clim${over ? " warn" : ""}" style="left:${pos(lim)}" aria-hidden="true"></span><span class="lb dn clb${limCls}${over ? " warn" : ""}" style="left:${pos(lim)}">${tileIcon("car").replace("<svg", '<svg width="13" height="13"')}${esc(t("bar.carLimit", { p: pct(lim) }))}</span>` : "";
   const line = `<div class="line cbar${ctl ? " drag" : ""}${two ? " two" : ""}" style="--c:var(--ev)" data-min="${ctl?.min ?? 0}" data-max="${ctl?.max ?? 100}">`
     + `<div class="rail"></div><div class="fill" style="width:${pos(soc)}"></div>${seg}${minMark}${limMark}`
     + `<span class="st now" style="left:${pos(soc)}"></span><span class="st end" style="left:100%"></span>${handle}`
-    + `<span class="lb up${nowCls}" style="left:${pos(soc)}"><b>${pct(soc)}</b>${esc(t("now"))}${p.km_now != null ? `<i> · </i><span>${esc(`${p.km_now.toLocaleString(lc)} km`)}</span>` : ""}</span>`
-    + (g != null && Math.abs(g - soc) >= 1 ? `<span class="lb up gl${goalCls}${draft != null ? " draft" : ""}" style="left:${pos(g)}"><b>${pct(g)}</b>${esc(goalName)}${gKm ? `<i> · </i><span>${esc(gKm)}</span>` : ""}</span>` : "")
+    + `<span class="lb up${nowCls}" style="left:${pos(soc)}"><b>${pct(soc)}${p.km_now != null ? `<small>${esc(`${p.km_now.toLocaleString(lc)} km`)}</small>` : ""}</b>${esc(t("now"))}</span>`
+    + (g != null && Math.abs(g - soc) >= 1 ? `<span class="lb up gl${goalCls}${draft != null ? " draft" : ""}" style="left:${pos(g)}"><b>${pct(g)}${gKm ? `<small>${esc(gKm)}</small>` : ""}</b>${esc(goalName)}</span>` : "")
     + "</div>";
   // Facts under the bar: what is in the battery, what is missing until the goal, the car's limit.
   const cap = m.cap, facts = [];
@@ -309,9 +311,9 @@ function carBar(P, ev, m) {
   }
   const acts = draft != null && ctl
     ? `<span class="xbacts"><button type="button" class="btn primary sm" data-x="${ctl.kind === "dep" ? "goal" : "tgt"}">${esc(t(ctl.kind === "dep" ? "bar.applyDep" : "bar.applyEnt", { p: pct(draft) }))}</button><button type="button" class="btn sm" data-x="barback">${esc(t("cancel"))}</button></span>`
-    : ctl ? `<span class="xbhint">${esc(t(ctl.kind === "dep" ? "bar.dragDep" : "bar.dragEnt"))}</span>` : "";
+    : ctl ? `<span class="xbhint">${esc(t(ctl.kind === "dep" ? "bar.dragDep" : ctl.kind === "own" ? "bar.dragOwn" : "bar.dragEnt"))}</span>` : "";
   const warn = over ? `<p class="xnote warn">${esc(t("bar.limitLow", { car: pct(lim), goal: pct(g) }))}</p>` : "";
-  return `<div class="xbar">${line}<div class="xfacts">${facts.map((f) => `<span>${esc(f)}</span>`).join("")}${acts}</div>${warn}</div>`;
+  return `<div class="xbar">${line}<div class="xfacts"><span>${facts.map((f) => esc(f)).join('<i aria-hidden="true"> · </i>')}</span>${acts}</div>${warn}</div>`;
 }
 
 function viewB(P, ev, sc, m) {
@@ -459,7 +461,7 @@ export const CARX_STYLE = `
 .xgoal output,.xq output{font:600 15px var(--mono);min-width:4.5ch;text-align:right}
 .xed .acts{margin-top:12px}
 .car.x.vb .xtop{padding-bottom:0}
-.car.x.vb .xtop .line{margin:62px 11px 40px}
+.car.x.vb .xtop .line{margin:50px 11px 32px}
 .xbar{padding-bottom:10px}
 .cbar.drag{touch-action:none;cursor:pointer}
 .cbar .plan.over{background:repeating-linear-gradient(90deg,var(--warnc) 0 10px,transparent 10px 16px)}
@@ -469,17 +471,18 @@ export const CARX_STYLE = `
 .cbar .lb.gl b{color:color-mix(in srgb,var(--ev) 70%,var(--ink))}.cbar .lb.draft b{text-decoration:underline dotted;text-underline-offset:4px}
 .cbar .clim{position:absolute;top:-8px;width:3px;height:30px;margin-left:-1.5px;border-radius:2px;background:var(--ink);opacity:.55;z-index:1}
 .cbar .clim.warn{background:var(--warnc);opacity:1}
-.cbar .lb.clb{display:inline-flex;align-items:center;gap:4px;top:calc(100% + 10px);font-size:12px}.cbar .lb.clb svg{flex:none}
+.cbar .lb.up{bottom:calc(100% + 10px);font-size:12px;line-height:1.25}.cbar .lb.up b{display:flex;align-items:baseline;gap:6px;font-size:17px}.cbar .lb.e b{justify-content:flex-end}.cbar .lb.up small{font:500 13px/1 var(--sans);color:var(--mute)}
+.cbar .lb.clb{display:inline-flex;align-items:center;gap:4px;top:calc(100% + 8px);font-size:12px}.cbar .lb.clb svg{flex:none}
 .cbar .lb.clb.warn{color:var(--warnc);font-weight:600}
 .cbar .cmin{position:absolute;top:-5px;width:0;height:24px;margin-left:-1px;border-left:2px dashed var(--ink);opacity:.6;z-index:1}
-.cbar .lb.clb.l2{top:calc(100% + 32px)}.car.x.vb .xtop .line.two{margin-bottom:62px}
+.cbar .lb.clb.l2{top:calc(100% + 28px)}.car.x.vb .xtop .line.two{margin-bottom:50px}
 .cbar .cmin.low{border-left-color:var(--warnc);opacity:1}.cbar .lb.cmb.low{color:var(--warnc);font-weight:600}
-.xfacts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;font-size:14px;color:var(--mute)}
+.xfacts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;font-size:13px;color:var(--mute)}.xfacts i{font-style:normal;color:var(--faint)}
 .xbacts{display:inline-flex;flex-wrap:wrap;gap:8px;margin-left:auto;min-width:0}.xbhint{margin-left:auto;font-size:13px;color:var(--faint)}
 .btn.sm{min-height:32px;padding:4px 12px;font-size:14px}
 .xnote.warn{color:var(--warnc);font-weight:600}
 .cbar .lb i{font-style:normal}
-@media (max-width:600px){.xbacts,.xbhint{margin-left:0;flex-basis:100%}.cbar .lb.up i{display:none}.cbar .lb.up span{display:block}.car.x.vb .xtop .line{margin-top:78px}}
+@media (max-width:600px){.xbacts,.xbhint{margin-left:0;flex-basis:100%}}
 .car.x.vb .xright .nowm{margin:6px 0 0}
 .xeyeh{display:flex;align-items:center;gap:6px;margin:14px 0 0}.xeyeh .xeyebrow{margin:0}
 .xnote{display:flex;align-items:center;gap:6px;margin:8px 0 0;font-size:13px;color:var(--mute)}.xnote.sun svg{flex:none;color:var(--pv)}.car.x.vb .xright .stats{margin-top:14px}

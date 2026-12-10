@@ -526,6 +526,22 @@ async def test_charge_to_full_sets_100_and_once_ends_when_unplugged(fixed_time, 
     assert "full_end" in [e["k"] for e in coordinator.payload()["ev"]["schedule"]["log"][:3]]
 
 
+async def test_own_target_without_a_target_entity(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    coordinator.conf.pop("ev_target_entity", None)
+    admin = await hass_ws_client(hass)
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "target": 90})
+    assert (await admin.receive_json())["success"]
+    ev = coordinator.payload()["ev"]
+    assert ev["target"] == 90.0 and ev["plan"]["target"] == 90.0
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "target": 5})
+    assert not (await admin.receive_json())["success"]
+    # Cleared, the value of the setup counts again.
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "target": None})
+    assert (await admin.receive_json())["success"]
+    assert coordinator.payload()["ev"]["target"] != 90.0
+
+
 async def test_schedule_is_admin_only_and_needs_a_switchable_mode(fixed_time, hass: HomeAssistant, hass_ws_client, hass_read_only_access_token) -> None:
     entry, coordinator, calls, ready_by = await _setup_car(hass)
     hass.states.async_set("select.evcc_mode", "pv", {"options": ["off", "pv"]})  # no "now": cannot be driven

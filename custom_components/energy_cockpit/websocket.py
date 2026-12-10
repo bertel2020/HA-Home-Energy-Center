@@ -174,6 +174,7 @@ def _iso(value: Any) -> str:
         vol.Optional("once"): vol.Any(None, vol.Schema({vol.Required("at"): _iso, **_GOAL})),
         vol.Optional("free"): bool,
         vol.Optional("min_soc"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=100))),
+        vol.Optional("target"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=10, max=100))),
         vol.Optional("strategy"): vol.In(("cheap", "sun", "now")),
         vol.Optional("hold"): bool,
         vol.Optional("full"): vol.In(("off", "on", "once")),

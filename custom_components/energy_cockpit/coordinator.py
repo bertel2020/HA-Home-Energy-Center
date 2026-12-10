@@ -79,7 +79,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         # Settings: weekly plan, one-off date, no departure (free), minimum level, strategy, price limit, gentle; plus
         # restore/last_set (charge mode) and restore_target (target level) while it is in charge.
         self.sched: dict[str, Any] = {
-            "auto": False, "week": None, "once": None, "free": False, "min_soc": None, "strategy": "cheap", "hold": False, "full": "off", "full_plugged": False, "price_cap": None,
+            "auto": False, "week": None, "once": None, "free": False, "min_soc": None, "target": None, "strategy": "cheap", "hold": False, "full": "off", "full_plugged": False, "price_cap": None,
             "gentle": True, "compare": None, "restore": None, "last_set": None, "restore_target": None,
             "last_target": None, "paused_until": None, "log": [], "release_pending": None,
             "mode": "pv",  # the cockpit's own charge mode, when it drives the wallbox itself
@@ -354,6 +354,10 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         """Target charge level: the target entity (e.g. evcc) wins over the fixed value."""
         if self.conf.get(CONF_EV_TARGET_ENTITY):
             return self._number(self.conf[CONF_EV_TARGET_ENTITY])
+        # Without a target entity the goal set on the panel's bar wins over the value of the setup.
+        own = (getattr(self, "sched", None) or {}).get("target")
+        if own is not None:
+            return float(own)
         return float(self.conf.get(CONF_EV_TARGET, DEFAULT_EV_TARGET))
 
     def ev_connected(self) -> bool | None:
@@ -507,7 +511,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             self._log("on" if change["auto"] else "off")
             if change["auto"]:
                 self.sched["release_pending"] = None  # in charge again, nothing to hand back
-        for k in ("auto", "week", "once", "free", "min_soc", "strategy", "hold", "full", "price_cap", "gentle", "compare"):
+        for k in ("auto", "week", "once", "free", "min_soc", "target", "strategy", "hold", "full", "price_cap", "gentle", "compare"):
             if k in change:
                 self.sched[k] = change[k]
         if "full" in change:
