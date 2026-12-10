@@ -47,6 +47,12 @@ from .model import Inputs, Snapshot, compute, cost_rate, to_watts
 
 _LOGGER = logging.getLogger(__name__)
 
+# Between two switches of its own the automation waits this long; a choice of the user, the minimum
+# level and running short of time act at once.
+MIN_SWITCH_S = 300
+# Once short of time it charges now until the plan would be done this many minutes before departure.
+SPARE_MIN = 30
+
 type EnergyCockpitConfigEntry = ConfigEntry[EnergyCockpitCoordinator]
 
 
@@ -92,6 +98,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         }
         self._sched_hour: Any = None  # hour of that write
         self._sched_wrote: float | None = None  # monotonic time of the last own write: a wallbox may report it late
+        self._last_why: str | None = None  # why of the last worked-out mode: "short" holds on until there is time to spare
         self._history_lock = asyncio.Lock()
         self._payload: dict[str, Any] | None = None  # built once per update, shared by all panels
         self._sessions_saved = 0.0
@@ -506,6 +513,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 out["alts"] = {s: plan_summary(p) for s, p in plans.items()}
                 out["state"] = "ok"
         out["now"] = self._want(out, below_min)
+        self._last_why = out["now"]["why"]
         return out
 
     def _want(self, sched: dict[str, Any], below_min: bool) -> dict[str, str]:
@@ -516,7 +524,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         if below_min:
             return {"mode": "now", "why": "min"}
         if sched["state"] == "ok" and sched["plan"]["slots"]:
-            if not sched["plan"]["feasible"]:
+            # Short of time: charge now. Back to the plan only with time to spare, or it flips at the edge.
+            if not sched["plan"]["feasible"] or (self._last_why == "short" and not self._spare(sched)):
                 return {"mode": "now", "why": "short"}
             return {"mode": sched["plan"]["slots"][0]["mode"], "why": "plan"}
         if sched["state"] == "done":
@@ -527,6 +536,13 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         if cap_eur is not None and price is not None and price <= cap_eur:
             return {"mode": "now", "why": "cheap"}
         return {"mode": "pv", "why": "sun"}
+
+    @staticmethod
+    def _spare(sched: dict[str, Any]) -> bool:
+        """The plan is done SPARE_MIN minutes or more before the departure."""
+        end = dt_util.parse_datetime(sched["plan"].get("last_end") or "")
+        at = dt_util.parse_datetime((sched.get("next") or {}).get("at") or "")
+        return end is not None and at is not None and at - end >= timedelta(minutes=SPARE_MIN)
 
     def _set_once(self, once: dict[str, Any]) -> None:
         """A one-off date and time, as before: it replaces the weekly entry of its day."""
@@ -614,7 +630,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                     **{k: v for k, v in data.items() if v is not None}})
         self.sched["log"] = log[-SCHEDULE_LOG_SIZE:]
 
-    async def _async_set_mode(self, mode: str, why: str | None = None) -> bool:
+    async def _async_set_mode(self, mode: str, why: str | None = None, user: bool = False) -> bool:
         entity_id = self.conf.get(CONF_EV_MODE_ENTITY)
         before = self.mode_now()
         try:
@@ -629,7 +645,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             return False
         if why is not None:
             soc = self.inputs.ev_soc if self.inputs else None
-            self._log("mode", to=mode, frm=before, why=why, soc=None if soc is None else round(soc),
+            self._log("mode", to=mode, frm=before, why=why, user=user or None, soc=None if soc is None else round(soc),
                       price=None if self.price_eur_kwh() is None else round(self.price_eur_kwh() * 100, 1))
         self.sched["last_set"] = mode
         self._sched_hour = dt_util.now().replace(minute=0, second=0, microsecond=0)
@@ -817,10 +833,14 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 return
             if self.sched.get("last_set") is not None and self._sched_hour == hour and sched["now"]["why"] not in ("min", "short"):
                 return  # one change per hour: no flapping when the forecast shifts
+            if (self._sched_hour is not None and self._sched_wrote is not None and sched["now"]["why"] not in ("min", "short")
+                    and time.monotonic() - self._sched_wrote < MIN_SWITCH_S):
+                return  # not again within minutes of its own switch; a choice of the user acts right away
             if self.sched.get("restore") is None:
                 self.sched["restore"] = cur if cur in self._mode_options() else self._pv_mode()
                 await self._store.async_save(self.sched)
-            if await self._async_set_mode(want, sched["now"]["why"]):
+            # Right after a choice of the user (the hourly limit is lifted): the switch follows that choice.
+            if await self._async_set_mode(want, sched["now"]["why"], user=self._sched_hour is None):
                 self.async_update_listeners()
         finally:
             self._sched_busy = False

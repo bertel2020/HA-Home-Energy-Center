@@ -277,20 +277,31 @@ function departures(P, ev, sc, m) {
   const nxDate = nx ? wall(P, nx.at).slice(0, 10) : "";
   const goalTxt = (e) => (e?.goal != null && e.unit === "km" ? `${Math.round(e.goal).toLocaleString(lc)} km` : pct(goalPct(e, m, ev)));
   const sel = days.find((n) => n.date === P._daySel) || null;
+  // What the car gets on that day: "full" up to the car's limit, any goal at most that limit.
+  const lim = ev?.car_limit != null && ev.car_limit > 0 ? ev.car_limit : 100, full = sc?.settings?.full || "off";
+  const fullOn = (date) => !!sc?.auto && (full === "on" || (full === "once" && date === nxDate));
+  const dayGoal = (e, date) => {
+    if (fullOn(date)) return { txt: pct(lim), full: true };
+    if (e?.goal != null && e.unit === "km") return { txt: goalTxt(e), full: false };
+    const g = goalPct(e, m, ev);
+    return g > lim ? { txt: pct(lim), full: true } : { txt: pct(g), full: false };
+  };
   const strip = days.map((n, i) => {
-    const { e, own } = dayEntry(sc, n.date, n.wd);
+    const { e, own } = dayEntry(sc, n.date, n.wd), dg = e ? dayGoal(e, n.date) : null;
     const past = i === 0 && e && `${n.date}T${e.t}` <= P._haNow().wall;
     const cls = ["xday", i === 0 ? "today" : "", e ? "set" : "none", !m.free && n.date === nxDate ? "next" : "", past ? "past" : ""].filter(Boolean).join(" ");
     const name = `${label(n, i)}${i > 1 ? "" : ` ${wdShort(n.wd)}`}`;
-    const aria = `${name}: ${e ? `${e.t}, ${goalTxt(e)}` : t("sched.freeShort")}${own ? `, ${t("x.dep.own")}` : ""}`;
+    const aria = `${name}: ${e ? `${e.t}, ${dg.txt}${dg.full ? ` (${t("x.dep.full")})` : ""}` : t("sched.freeShort")}${own ? `, ${t("x.dep.own")}` : ""}`;
     return `<button type="button" class="${cls}" data-x="day-${n.date}" aria-pressed="${sel?.date === n.date}" aria-label="${esc(aria)}"${dis}>`
       + `<small>${esc(wdShort(n.wd))}${own ? '<i class="own" aria-hidden="true"></i>' : ""}</small>`
-      + `<b>${esc(e ? e.t : "–")}</b><em>${esc(e ? goalTxt(e) : i ? dm(n) : t("sched.freeShort"))}</em></button>`;
+      + `<b>${esc(e ? e.t : "–")}</b><em${dg?.full ? ' class="full"' : ""}>${esc(e ? dg.txt : i ? dm(n) : t("sched.freeShort"))}</em></button>`;
   }).join("");
   const head = `<div class="qh"><h4 id="xdeph">${esc(t("x.dep.title"))}</h4>`
     + `<div class="seg sm" role="group" aria-label="${esc(t("x.dep.title"))}">${[["0", "x.dep.with"], ["1", "x.dep.without"]].map(([k, l]) => `<button type="button" data-x="free-${k}" aria-pressed="${m.free === (k === "1")}"${dis}>${esc(t(l))}</button>`).join("")}</div></div>`;
   // When and how full stand above the tiles; here only what is not said there.
-  const note = m.free ? t("x.q.freeNote") : nx ? "" : t("sched.noNext");
+  const capNote = !m.free && days.some((n) => { const { e } = dayEntry(sc, n.date, n.wd); return e && dayGoal(e, n.date).full; })
+    ? t(full !== "off" && sc?.auto ? "x.dep.fullNote" : "x.dep.capNote", { p: pct(lim) }) : "";
+  const note = [m.free ? t("x.q.freeNote") : nx ? "" : t("sched.noNext"), capNote].filter(Boolean).join(" ");
   let html = `<div class="xq xdeps xsec">${head}<div class="xdays${m.free ? " rest" : ""}" role="group" aria-labelledby="xdeph">${strip}</div>`
     + (note || !sel ? `<p class="rest">${esc([note, sel ? "" : t("x.dep.pick")].filter(Boolean).join(" "))}</p>` : "");
   if (sel) {
@@ -520,6 +531,7 @@ export const CARX_STYLE = `
 .xday small{font-size:12px;color:var(--mute);white-space:nowrap;display:inline-flex;align-items:center;gap:3px}
 .xday b{font:600 13px var(--mono);font-variant-numeric:tabular-nums}
 .xday em{font-style:normal;font-size:12px;color:var(--mute);white-space:nowrap}
+.xday em.full{color:var(--ev);font-weight:600}.xday em.full::after{content:"";display:inline-block;width:4px;height:4px;margin-left:2px;vertical-align:middle;border-radius:50%;background:currentColor}
 .xday.none b{color:var(--faint,var(--mute))}
 .xday.past{opacity:.6}
 .xday.today small{color:var(--ink);font-weight:700}

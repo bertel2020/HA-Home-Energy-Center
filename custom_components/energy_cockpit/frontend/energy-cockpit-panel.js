@@ -1963,6 +1963,7 @@ class EnergyCockpitPanel extends HTMLElement {
   _wireCar(box) {
     box.addEventListener("toggle", (e) => {
       if (e.target.id === "logbox") this._logOpen = e.target.open;
+      if (e.target.id === "logold") this._logOldOpen = e.target.open;
     }, true);
     box.addEventListener("input", (e) => {
       if (e.target.id === "minsoc") {
@@ -2110,7 +2111,7 @@ class EnergyCockpitPanel extends HTMLElement {
         case "mode": {
           const why = t(`sched.why.${e.why}`) || e.why;
           const more = [e.soc != null ? t("slog.soc", { p: e.soc }) : "", e.price != null ? t("slog.price", { ct: e.price.toLocaleString(lc) }) : ""].filter(Boolean).join(", ");
-          return [t("slog.mode", { to: mode(e.to), why }), more];
+          return [t("slog.mode", { to: mode(e.to), why }), [e.user ? t("slog.byYou") : "", more].filter(Boolean).join(" · ")];
         }
         case "target": return [t("slog.target", { to: pct(e.to), frm: e.frm != null ? pct(e.frm) : "" }), ""];
         case "own_target": return [t("slog.ownTarget", { v: pct(e.to) }), t("slog.ownTargetSub")];
@@ -2128,23 +2129,40 @@ class EnergyCockpitPanel extends HTMLElement {
       return `<li style="--c:var(--${COLOR[e.k] || "mute"})"><i aria-hidden="true"></i><time datetime="${esc(e.at)}">${esc(at(e.at))}</time><span>${esc(main)}${sub ? `<small>${esc(sub)}</small>` : ""}</span></li>`;
     }).join("");
     if (flat) {
-      // The history: by day, and a run of the same entry as one line with how often it came.
-      const days = [];
-      for (const e of log) {
-        const d = this._haDate(e.at), [main, sub] = line(e);
-        let g = days[days.length - 1];
-        if (!g || g.d !== d) days.push(g = { d, at: e.at, rows: [] });
-        const r = g.rows[g.rows.length - 1];
-        if (r && r.k === e.k && r.main === main) { r.n += 1; r.last = e.at; }
-        else g.rows.push({ k: e.k, main, sub, at: e.at, last: e.at, n: 1 });
+      // The history, newest first. Three or more switches of the mode within minutes of each other
+      // are one line; a run of the same entry is one line with how often it came. The latest five
+      // rows are open, older ones folded.
+      const ms = (iso) => new Date(iso).getTime(), GAP = 10 * 60e3, rows = [];
+      for (let i = 0; i < log.length;) {
+        const e = log[i];
+        let j = i + 1;
+        if (e.k === "mode") while (j < log.length && log[j].k === "mode" && Math.abs(ms(log[j - 1].at) - ms(log[j].at)) <= GAP) j += 1;
+        if (j - i >= 3) {
+          const burst = log.slice(i, j), users = burst.filter((x) => x.user).length, [last] = line(e);
+          rows.push({ k: "mode", at: burst[burst.length - 1].at, n: 1,
+            main: t("slog.burst", { n: burst.length, from: hm(burst[burst.length - 1].at), to: hm(e.at) }),
+            sub: [users ? t(users === burst.length ? "slog.burstAllYou" : "slog.burstYou", { n: users }) : "", t("slog.burstLast", { x: last })].filter(Boolean).join(" ") });
+          i = j;
+          continue;
+        }
+        const [main, sub] = line(e), r = rows[rows.length - 1];
+        if (r && r.k === e.k && r.main === main && this._haDate(r.at) === this._haDate(e.at)) { r.n += 1; r.at = e.at; }
+        else rows.push({ k: e.k, main, sub, at: e.at, n: 1 });
+        i += 1;
       }
-      const dayName = (g) => (g.d === today ? t("dayl.today") : g.d === yday ? t("dayl.yesterday")
-        : new Date(g.at).toLocaleDateString(lc, { weekday: "long", day: "numeric", month: "long", timeZone }));
-      return days.map((g) => `<h4 class="slogd">${esc(dayName(g))}</h4><ol class="nev slog">${g.rows.map((r) => {
-        // A run shows when it began and how often it came.
-        const span = hm(r.last < r.at ? r.last : r.at);
-        return `<li style="--c:var(--${COLOR[r.k] || "mute"})"><i aria-hidden="true"></i><time datetime="${esc(r.at)}">${esc(span)}</time><span>${esc(r.main)}${r.n > 1 ? ` <b class="slogn">${esc(t("slog.times", { n: r.n }))}</b>` : ""}${r.sub ? `<small>${esc(r.sub)}</small>` : ""}</span></li>`;
-      }).join("")}</ol>`.replace('class="nev slog"', 'class="nev slog g"')).join("");
+      const dayName = (d, at) => (d === today ? t("dayl.today") : d === yday ? t("dayl.yesterday")
+        : new Date(at).toLocaleDateString(lc, { weekday: "long", day: "numeric", month: "long", timeZone }));
+      const render = (list) => {
+        let html = "", day = null;
+        for (const r of list) {
+          const d = this._haDate(r.at);
+          if (d !== day) { html += `${day === null ? "" : "</ol>"}<h4 class="slogd">${esc(dayName(d, r.at))}</h4><ol class="nev slog g">`; day = d; }
+          html += `<li style="--c:var(--${COLOR[r.k] || "mute"})"><i aria-hidden="true"></i><time datetime="${esc(r.at)}">${esc(hm(r.at))}</time><span>${esc(r.main)}${r.n > 1 ? ` <b class="slogn">${esc(t("slog.times", { n: r.n }))}</b>` : ""}${r.sub ? `<small>${esc(r.sub)}</small>` : ""}</span></li>`;
+        }
+        return day === null ? "" : `${html}</ol>`;
+      };
+      const OPEN = 5, old = rows.slice(OPEN);
+      return render(rows.slice(0, OPEN)) + (old.length ? `<details class="more slogold" id="logold"${this._logOldOpen ? " open" : ""}><summary>${esc(t("slog.older", { n: old.length }))} ${uiIcon("chev", 16)}</summary>${render(old)}</details>` : "");
     }
     return `<details class="more slogb" id="logbox"${this._logOpen ? " open" : ""}><summary>${esc(t("slog.title", { n: log.length }))} ${uiIcon("chev", 16)}</summary><ol class="nev slog">${items}</ol></details>`;
   }

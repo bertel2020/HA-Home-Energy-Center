@@ -737,6 +737,49 @@ async def test_not_enough_time_switches_right_away(fixed_time, hass: HomeAssista
     assert calls == ["off", "now"]
     assert coordinator.sched["log"][-1]["why"] == "short"
 
+async def test_automation_waits_minutes_between_its_own_switches(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    admin = await hass_ws_client(hass)
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "week": [{"t": ready_by}] * 7, "auto": True})
+    assert (await admin.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert calls == ["off"]
+    assert coordinator.sched["log"][-1]["user"] is True  # the switch followed the user's choice
+    # A new hour has begun, but its own switch was moments ago: a reason of its own waits.
+    coordinator._sched_hour = coordinator._sched_hour.replace(year=2000)
+    coordinator.sched.update(week=None, free=True, strategy="now")
+    await coordinator.async_refresh()
+    await coordinator._async_run_schedule()
+    assert calls == ["off"]
+    coordinator._sched_wrote -= 301
+    await coordinator._async_run_schedule()
+    assert calls == ["off", "now"]
+    assert coordinator.sched["log"][-1]["why"] == "strategy"
+    assert "user" not in coordinator.sched["log"][-1]
+
+async def test_short_of_time_holds_until_there_is_time_to_spare(fixed_time, hass: HomeAssistant) -> None:
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    at = dt_util.now() + timedelta(hours=6)
+
+    def sched(feasible: bool, spare_min: int) -> dict:
+        end = at - timedelta(minutes=spare_min)
+        return {"state": "ok", "next": {"at": at.isoformat()},
+                "plan": {"feasible": feasible, "last_end": end.isoformat(), "slots": [{"mode": "off"}]}}
+
+    coordinator._last_why = "plan"
+    assert coordinator._want(sched(False, 0), False)["why"] == "short"
+    # Just feasible again: it keeps charging rather than flipping back at the edge.
+    coordinator._last_why = "short"
+    assert coordinator._want(sched(True, 10), False) == {"mode": "now", "why": "short"}
+    assert coordinator._want(sched(True, 45), False) == {"mode": "off", "why": "plan"}
+    # Without having been short, a tight plan is just the plan.
+    coordinator._last_why = "plan"
+    assert coordinator._want(sched(True, 10), False)["why"] == "plan"
+
 async def test_plan_without_a_price_does_not_count_power_as_free(fixed_time, hass: HomeAssistant) -> None:
     entry, coordinator, calls, ready_by = await _setup_car(hass)
     coordinator.conf["price_entity"] = "sensor.tibber"
