@@ -2319,11 +2319,15 @@ class EnergyCockpitPanel extends HTMLElement {
       clearTimeout(this._goalKeyT);
       const ev = this._data?.ev;
       if (this._goalSent) return;
-      if (this._xGoal != null && ev?.schedule?.next) {
-        const w = wall(this, ev.schedule.next.at);
-        send({ once: { at: at(w.slice(0, 10), w.slice(11)), goal: this._xGoal, unit: "%" } });
-      } else if (this._tgtDraft != null) this._setTarget(this._tgtDraft);
-      else return;
+      // "Charge to full" would hold the goal at 100 %: a goal chosen by hand turns it off.
+      const sc = ev?.schedule, full = sc?.auto && ["on", "once"].includes(sc?.settings?.full) ? { full: "off" } : {};
+      if (this._xGoal != null && sc?.next) {
+        const w = wall(this, sc.next.at);
+        send({ once: { at: at(w.slice(0, 10), w.slice(11)), goal: this._xGoal, unit: "%" }, ...full });
+      } else if (this._tgtDraft != null) {
+        this._setTarget(this._tgtDraft);
+        if (full.full) send(full);
+      } else return;
       this._goalSent = true;
       clearTimeout(this._goalT);
       this._goalT = setTimeout(() => {
