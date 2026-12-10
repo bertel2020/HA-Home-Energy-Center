@@ -189,6 +189,8 @@ function statusLine(P, m) {
   if (now.why === "plan" && now.mode === "off" && !m.fixed && price != null && avg != null && avg < price - 0.005) why.push(t("x.why.cheap", { now: ct(price, m.lc), plan: ct(avg, m.lc) }));
   if (now.why === "plan" && now.mode === "off" && m.fixed && P._data?.surplus_w != null && ev.min_pv_kw) why.push(t("x.why.sun", { now: P._fmt(P._data.surplus_w), need: P._fmt(ev.min_pv_kw * 1000) }));
   if (now.why === "plan" && plan?.cost_eur > 0.005) why.push(t("x.why.cost", { eur: P._money(plan.cost_eur) }));
+  const capped = sc.settings?.price_cap != null && price != null && price <= sc.settings.price_cap + 1e-6;
+  if (capped && (now.why === "cheap" || (now.why === "plan" && now.mode === "now"))) why.push(t("x.why.cap", { now: ct(price, m.lc), cap: ct(sc.settings.price_cap, m.lc) }));
   const ph = ev.charger?.phase_switch ? ` · ${t("x.ph", { n: ev.charger.phases })}` : "";
   const wb = ev.mode ? `<span class="wb">${esc(t("x.stat.wb", { m: P._modeName(ev.mode) }) + ph)}</span>` : "";
   return `<p class="xstat" role="status"><b>${esc(head)}</b>${sub ? ` ${esc(sub)}` : ""}${why.length ? `<span class="why">${esc(why.join(" "))}</span>` : ""}${wb}</p>`;

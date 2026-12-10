@@ -795,18 +795,23 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             return {"mode": "off", "why": "hold"}
         if below_min:
             return {"mode": "now", "why": "min"}
+        # At or below the price limit the car always charges, with a departure too and past its goal.
+        cap_eur, price = sc.get("price_cap"), self.price_eur_kwh()
+        cheap = cap_eur is not None and price is not None and price <= cap_eur
         if sched["state"] == "ok" and sched["plan"]["slots"]:
             # Short of time: charge now. Back to the plan only with time to spare, or it flips at the edge.
             if not sched["plan"]["feasible"] or (self._last_why == "short" and not self._spare(sched)):
                 return {"mode": "now", "why": "short"}
-            return {"mode": sched["plan"]["slots"][0]["mode"], "why": "plan"}
+            mode = sched["plan"]["slots"][0]["mode"]
+            if cheap and mode != "now":
+                return {"mode": "now", "why": "cheap"}
+            return {"mode": mode, "why": "plan"}
+        if cheap:
+            return {"mode": "now", "why": "cheap"}
         if sched["state"] == "done":
             return {"mode": "pv", "why": "done"}
         if sc.get("strategy") == "now":
             return {"mode": "now", "why": "strategy"}
-        cap_eur, price = sc.get("price_cap"), self.price_eur_kwh()
-        if cap_eur is not None and price is not None and price <= cap_eur:
-            return {"mode": "now", "why": "cheap"}
         return {"mode": "pv", "why": "sun"}
 
     @staticmethod

@@ -1398,3 +1398,21 @@ async def test_departures_from_a_calendar_and_a_line_for_the_display(fixed_time,
     await coordinator._async_notify()
     await coordinator._async_notify()
     assert sent == ["05:00 85 %"]
+
+
+async def test_under_the_price_limit_it_charges_with_a_departure_and_past_the_goal(fixed_time, hass: HomeAssistant) -> None:
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    plan = {"state": "ok", "next": {"at": "2026-12-11T06:00:00+01:00"},
+            "plan": {"feasible": True, "last_end": "2026-12-11T04:00:00+01:00", "slots": [{"mode": "off"}]}}
+    coordinator._last_why = "plan"
+    coordinator.sched["price_cap"] = None
+    assert coordinator._want(plan, False) == {"mode": "off", "why": "plan"}
+    price = coordinator.price_eur_kwh()
+    coordinator.sched["price_cap"] = price + 0.01
+    assert coordinator._want(plan, False) == {"mode": "now", "why": "cheap"}
+    assert coordinator._want({"state": "done"}, False) == {"mode": "now", "why": "cheap"}
+    coordinator.sched["price_cap"] = price - 0.01
+    assert coordinator._want({"state": "done"}, False) == {"mode": "pv", "why": "done"}
+    # "Off" chosen wins over everything.
+    coordinator.sched["price_cap"], coordinator.sched["hold"] = price + 0.01, True
+    assert coordinator._want(plan, False) == {"mode": "off", "why": "hold"}
