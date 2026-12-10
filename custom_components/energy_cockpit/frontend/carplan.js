@@ -1,5 +1,5 @@
-// The car's charging plan on the "Auto" page: three questions on the left, the result on the
-// right, the car's charge on top.
+// The car's charging plan on the "Auto" page: the charge with its goal, when the car leaves and
+// how to charge on top, the plan and the settings in tabs below.
 // Works on fixed and dynamic prices: with the same price in every hour the timeline shows the
 // sun instead of prices.
 const q = new URL(import.meta.url).search;
@@ -164,7 +164,27 @@ function options(P, m) {
     } else sub = t(!m.nx ? `x.free.${k}` : `sched.stHint.${k}`);
     return `<button type="button" class="xmode ${k}${on ? " on" : ""}" data-sched="st-${k}" role="radio" aria-checked="${on}"${m.admin && m.canOff ? "" : " disabled"}>`
       + `${uiIcon(MODE_ICON[k], 26)}<b>${esc(name)}</b>${v ? `<span class="v">${esc(v)}</span>` : ""}${sub ? `<small class="${warn ? "warn" : good ? "good" : ""}">${esc(sub)}</small>` : ""}</button>`;
-  }).join("") + "</div>" + autoNote(P, m) + fullRow(P, m);
+  }).join("") + "</div>" + autoNote(P, m) + statusLine(P, m);
+}
+
+// Under the tiles, while the cockpit is in charge: what it does now, until when, and why.
+function statusLine(P, m) {
+  const ev = P._data?.ev, sc = ev?.schedule, now = sc?.now;
+  if (!sc?.auto || sc.paused || !now) return "";
+  const { plan, nx } = m, w0 = m.wins[0], end = plan?.last_end ? m.tm(plan.last_end) : "";
+  let head, sub = "";
+  if (ev.connected === false) head = t("x.stat.unplugged");
+  else if (now.why === "hold") head = t("x.stat.hold");
+  else if (now.why === "min") head = t("x.stat.min", { p: pct(sc.settings?.min_soc ?? 0) });
+  else if (now.why === "short") { head = t("x.stat.short"); if (plan && nx) sub = t("x.stat.reach", { at: m.tm(nx.at), p: pct(m.reach(plan) ?? m.goal) }); }
+  else if (now.why === "done") head = t("x.stat.done");
+  else if (now.why === "plan" && now.mode === "off") { head = t(m.fixed ? "x.stat.waitSun" : "x.stat.waitCheap"); if (w0) sub = t("x.stat.from", { at: m.tm(w0.from), end }); }
+  else if (now.why === "plan") { head = t(now.mode === "pv" ? "x.stat.chargeSun" : "x.stat.chargeNow"); if (end) sub = t("x.stat.until", { end }); }
+  else if (now.why === "strategy") head = t("x.stat.now");
+  else if (now.why === "cheap") head = t("x.stat.cheap");
+  else head = t("x.stat.sun");
+  const wb = ev.mode ? `<span class="wb">${esc(t("x.stat.wb", { m: P._modeName(ev.mode) }))}</span>` : "";
+  return `<p class="xstat" role="status"><b>${esc(head)}</b>${sub ? ` ${esc(sub)}` : ""}${wb}</p>`;
 }
 
 // "Charge to full", as on the evcc card: off, on, or once until the car is unplugged.
@@ -197,9 +217,6 @@ function autoNote(P, m) {
     // Switched by hand, here before or in the wallbox's own app: what it does now and how to hand back.
     const until = sc.paused && sc.paused_until ? t("x.handUntil", { at: m.tm(sc.paused_until) }) : "";
     return `<p class="xauto hand">${uiIcon("info", 16)}<span><b>${esc(t("x.handNow", { m: mode || "–" }))}</b> ${esc(t("x.handKeep", { until }))}</span></p>`;
-  } else if (mode) {
-    // In charge: the wallbox's own mode, so the tiles and the wallbox are seen together.
-    return `<p class="xwb">${esc(t("x.wbNow", { m: mode }))}</p>`;
   }
   return txt ? `<p class="xauto">${uiIcon("info", 16)}<span>${esc(txt)} ${link}</span></p>` : "";
 }
@@ -269,10 +286,11 @@ function departures(P, ev, sc, m) {
       + `<b>${esc(e ? e.t : "–")}</b><em>${esc(e ? goalTxt(e) : i ? dm(n) : t("sched.freeShort"))}</em></button>`;
   }).join("");
   const head = `<div class="qh"><h4 id="xdeph">${esc(t("x.dep.title"))}</h4>`
-    + `<button type="button" class="chip sm" data-x="free" aria-pressed="${m.free}"${dis}>${esc(t("x.q.free"))}</button></div>`;
-  const note = m.free ? t("x.q.freeNote") : nx ? t("x.dep.next", { when: P._schedWhen(nx.at), goal: pct(m.goal ?? goalPct(nx, m, ev)) }) : t("sched.noNext");
-  let html = `<div class="xq xdeps">${head}<div class="xdays${m.free ? " rest" : ""}" role="group" aria-labelledby="xdeph">${strip}</div>`
-    + `<p class="rest">${esc(note)}${sel ? "" : ` ${esc(t("x.dep.pick"))}`}</p>`;
+    + `<div class="seg sm" role="group" aria-label="${esc(t("x.dep.title"))}">${[["0", "x.dep.with"], ["1", "x.dep.without"]].map(([k, l]) => `<button type="button" data-x="free-${k}" aria-pressed="${m.free === (k === "1")}"${dis}>${esc(t(l))}</button>`).join("")}</div></div>`;
+  // When and how full stand above the tiles; here only what is not said there.
+  const note = m.free ? t("x.q.freeNote") : nx ? "" : t("sched.noNext");
+  let html = `<div class="xq xdeps xsec">${head}<div class="xdays${m.free ? " rest" : ""}" role="group" aria-labelledby="xdeph">${strip}</div>`
+    + (note || !sel ? `<p class="rest">${esc([note, sel ? "" : t("x.dep.pick")].filter(Boolean).join(" "))}</p>` : "");
   if (sel) {
     const i = days.indexOf(sel), { e, own } = dayEntry(sc, sel.date, sel.wd);
     const scope = P._dayScope || "once", week = sc?.settings?.week?.[sel.wd] || null;
@@ -384,9 +402,11 @@ function viewB(P, ev, sc, m) {
     + `<div class="xsl"><span>${esc(m.soc != null ? `${t("now")} ${pct(m.soc)}${km(m.soc)}` : "")}</span><span id="xq2k">${esc(km(g).replace(" · ", ""))}</span></div>`
     + `<button type="button" class="btn primary" data-x="goal" id="xq2b"${P._xGoal == null || bar ? " hidden" : ""}>${esc(t("x.q2apply"))}</button></div>`;
   // The goal slider only when the bar cannot be dragged (charge level unknown).
-  const left = `<div class="xleft">${q1}${nx && !bar ? q2 : ""}</div>`;
-  // On top, as on the evcc card: the car with the automation, its charge, how to charge, the tabs.
-  const top = `<div class="xtop">${head(P, ev, sc, m)}${bar}${options(P, m)}${tabBar(P)}</div>`;
+  // On top, in the order of the questions: the car and its charge with the goal, when it leaves,
+  // how to charge; then the tabs. The goal slider only when the bar cannot be dragged.
+  const howFor = nx ? t("x.howFor", { at: P._schedWhen(nx.at), goal: pct(m.goal) }) : t("x.howFree");
+  const how = `<div class="xsec xhow"><div class="qh"><h4>${esc(t("x.howQ"))}</h4><span class="qsub">${esc(howFor)}</span></div>${options(P, m)}</div>`;
+  const top = `<div class="xtop">${head(P, ev, sc, m)}${bar}${fullRow(P, m)}${q1}${nx && !bar ? q2 : ""}${how}${tabBar(P)}</div>`;
   const tab = P._xTab || "ctl";
 
   // The result.
@@ -432,7 +452,7 @@ function viewB(P, ev, sc, m) {
   right += "</div>";
   // What the automation did: below both columns, folded.
   let body;
-  if (tab === "ctl") body = `<div class="xcols">${left}${right}</div>`;
+  if (tab === "ctl") body = `<div class="xone">${right}</div>`;
   else if (tab === "plan") body = `<div class="xpl"><h3 class="xeyebrow">${esc(t("x.res"))}</h3>${steps || `<p class="rest">${esc(t(m.free ? "x.q.freeNote" : "sched.noNext"))}</p>`}</div>`;
   else if (tab === "sess") body = session(P, ev, m) + `<h3 class="xeyebrow xlogh">${esc(t("x.log.title"))}</h3>` + (P._schedLog(sc.log, true) || `<p class="rest">${esc(t("x.log.none"))}</p>`);
   else body = "";
@@ -491,7 +511,7 @@ export const CARX_STYLE = `
 .xdeps .chip.sm{min-height:30px;padding:0 12px;font-size:13px}
 .xdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:4px}
 .xdays.rest{opacity:.55}
-.xday{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;padding:7px 2px 6px;border:1px solid var(--rule);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
+.xday{display:flex;flex-direction:column;align-items:center;gap:1px;width:100%;min-width:0;padding:7px 2px 6px;border:1px solid var(--rule);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
 .xday small{font-size:12px;color:var(--mute);white-space:nowrap;display:inline-flex;align-items:center;gap:3px}
 .xday b{font:600 13px var(--mono);font-variant-numeric:tabular-nums}
 .xday em{font-style:normal;font-size:12px;color:var(--mute);white-space:nowrap}
@@ -592,6 +612,15 @@ export const CARX_STYLE = `
 .xtab span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .xtab:hover{color:var(--ink)}.xtab[aria-selected=true]{color:var(--ev);border-bottom-color:var(--ev);font-weight:600}
 .xtab:focus-visible{outline:2px solid var(--ev);outline-offset:-2px;border-radius:8px 8px 0 0}
+.xsec{margin-top:16px;padding-top:14px;border-top:1px solid var(--rule)}
+.xtop .xq{padding-bottom:0;border-bottom:0}
+.xtop .qh{flex-wrap:wrap}.xtop .qh h4{white-space:nowrap}.qsub{font-size:13px;color:var(--mute)}
+.seg.sm button{min-height:30px;padding:0 12px;font-size:13px}
+.xhow .qh h4{flex:none}
+.xstat{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:var(--surface-alt);font-size:14px;line-height:1.45}
+.xstat b{font-weight:600}.xstat .wb{display:block;font-size:12.5px;color:var(--mute);margin-top:2px}
+.xone .xright{border-left:0;padding-left:0;padding-top:14px}
+.xone .xplot{height:130px}
 .xcols{display:grid;grid-template-columns:minmax(300px,5fr) minmax(0,6fr);gap:0 32px;align-items:start}
 .xcols .xright{padding-top:14px;align-self:stretch}
 .xpl{padding-top:14px}.xpl .xsteps{max-width:640px}

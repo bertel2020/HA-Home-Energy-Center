@@ -2327,7 +2327,12 @@ class EnergyCockpitPanel extends HTMLElement {
         this.shadowRoot.getElementById(b.id || `xt-${this._xTab}`)?.focus();
         return;
       }
-      else if (a === "free") { this._xGoal = null; send({ free: !this._data?.ev?.schedule?.settings?.free }); return; }
+      else if (a === "free-0" || a === "free-1") {
+        const free = a === "free-1";
+        this._xGoal = null;
+        if (!!this._data?.ev?.schedule?.settings?.free !== free) send({ free });
+        return;
+      }
       else if (a === "barback") { this._xGoal = null; this._tgtDraft = null; this._renderCarSet(ev?.schedule); }
       else if (a === "tgt" && this._tgtDraft != null) {
         this._setTarget(this._tgtDraft);
