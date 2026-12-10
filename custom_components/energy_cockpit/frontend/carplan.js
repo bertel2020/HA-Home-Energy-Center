@@ -370,7 +370,10 @@ function carBar(P, ev, m) {
     if (over && g > top) seg += `<div class="plan over" style="left:${pos(top)};width:${pos(g - top)}"></div>`;
   }
   const goalName = t(ctl?.kind === "dep" || (m.nx && !ctl) ? "bar.goalDep" : "bar.goalApp");
-  const gKm = g != null ? km(g) : "";
+  // The number says what the car will get: the car's limit when the wish is above it. The handle
+  // stays at the wish, and while it is dragged the number follows the hand.
+  const shown = g != null && over && draft == null ? Math.max(soc, lim) : g;
+  const gKm = g != null ? km(g) : "", shownKm = shown != null ? km(shown) : "";
   const handle = g == null ? "" : ctl
     ? `<span class="st goal gh${draft != null && !P._goalSent ? " draft" : ""}" style="left:${pos(g)}" role="slider" tabindex="0" aria-label="${esc(goalName)}" aria-valuemin="${ctl.min}" aria-valuemax="${ctl.max}" aria-valuenow="${Math.round(g)}" aria-valuetext="${esc(pct(g) + (gKm ? `, ${gKm}` : ""))}"></span>`
     : `<span class="st goal" style="left:${pos(g)}"></span>`;
@@ -385,7 +388,7 @@ function carBar(P, ev, m) {
     + `<div class="rail"></div><div class="fill" style="width:${pos(soc)}"></div>${seg}${minMark}${limMark}`
     + `<span class="st now" style="left:${pos(soc)}"></span><span class="st end" style="left:100%"></span>${handle}`
     + `<span class="lb up${nowCls}" style="left:${pos(soc)}"><b>${pct(soc)}${p.km_now != null ? `<small>${esc(`${p.km_now.toLocaleString(lc)} km`)}</small>` : ""}</b>${esc(t("now"))}</span>`
-    + (g != null && Math.abs(g - soc) >= 1 ? `<span class="lb up gl${goalCls}${draft != null && !P._goalSent ? " draft" : ""}" style="left:${pos(g)}"><b>${pct(g)}${gKm ? `<small>${esc(gKm)}</small>` : ""}</b>${esc(goalName)}</span>` : "")
+    + (shown != null && Math.abs(shown - soc) >= 1 ? `<span class="lb up gl${shown === g ? goalCls : edge(shown) || " e"}${draft != null && !P._goalSent ? " draft" : ""}" style="left:${pos(shown)}"><b>${pct(shown)}${shownKm ? `<small>${esc(shownKm)}</small>` : ""}</b>${esc(goalName)}</span>` : "")
     + "</div>";
   // Facts under the bar: what is in the battery, what is missing until the goal, the car's limit.
   const cap = m.cap, facts = [];
