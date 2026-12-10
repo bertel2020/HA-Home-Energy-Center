@@ -192,7 +192,11 @@ function rules(P, m, sc) {
   const lim = [set.min_soc != null ? t("x.r.min", { p: set.min_soc }) : "", set.price_cap != null ? t("x.r.cap", { ct: (set.price_cap * 100).toLocaleString(lc, { maximumFractionDigits: 1 }) }) : "", set.gentle ? t("sched.gentle") : ""].filter(Boolean).join(" · ") || t("sched.none");
   const open = !!P._xRules;
   const row = (label, val, extra = "") => `<button type="button" class="xrule" data-x="rules" aria-expanded="${open}" aria-controls="carcols"><b>${esc(label)}</b>${extra}<span class="val">${esc(val)}</span>${uiIcon("chev", 16)}</button>`;
-  return `<div class="xrules">${row(t("x.r.dates"), wk + once, `<span class="wkmini" aria-hidden="true">${week.map((w, i) => `<i${w ? ' class="set"' : ""}>${esc(dayName(i).slice(0, 2))}</i>`).join("")}</span>`)}${row(t("sched.limits"), lim)}</div>`;
+  // Manual control as its own row when the wallbox has modes; it unfolds with the manual box open.
+  const ev = P._data?.ev, modes = ev?.mode_options || [];
+  const hand = modes.length || ev?.target_control
+    ? `<button type="button" class="xrule" data-x="hand" aria-expanded="${open && !!P._handOpen}" aria-controls="handbox"><b>${esc(t("sched.byHand"))}</b><span class="val">${esc(ev.mode ? P._modeName(ev.mode) : "")}</span>${uiIcon("chev", 16)}</button>` : "";
+  return `<div class="xrules">${row(t("x.r.dates"), wk + once, `<span class="wkmini" aria-hidden="true">${week.map((w, i) => `<i${w ? ' class="set"' : ""}>${esc(dayName(i).slice(0, 2))}</i>`).join("")}</span>`)}${row(t("sched.limits"), lim)}${hand}</div>`;
 }
 
 function head(P, ev, sc, m, withAuto) {
@@ -240,7 +244,14 @@ function viewB(P, ev, sc, m) {
   // 3. How: the strategies with what they mean.
   const q3 = (n) => `<div class="xq"><div class="qh"><span class="qn">${n}</span><h4>${esc(t(m.fixed ? "x.q3fixed" : "x.q3"))}</h4></div>${options(P, m, true)}</div>`;
   // Without a departure there is no goal to ask for, only how to charge.
-  const left = `<div class="xleft">${head(P, ev, sc, m, false)}${q1}${nx ? q2 + (plan ? q3(3) : "") : q3(2)}<div class="xq">${P._autoBox(sc)}</div></div>`;
+  const left = `<div class="xleft">${q1}${nx ? q2 + (plan ? q3(3) : "") : q3(2)}${rules(P, m, sc)}</div>`;
+  // On top, across both columns: the car, the automation and its charge from now to the goal.
+  const p = m.p;
+  const bar = p.known && m.soc != null ? P._line("ev", m.soc, m.goal, {
+    aria: t("car.aria", { soc: pct(m.soc), km: p.km_now != null ? `${p.km_now.toLocaleString(lc)} km` : "", target: pct(m.goal ?? m.soc) }),
+    marks: [{ v: m.soc, html: `<b>${pct(m.soc)}</b>${esc(t("now"))}` }, ...(m.goal != null && m.goal > m.soc + 6 ? [{ v: m.goal, html: `<b>${pct(m.goal)}</b>${esc(t("target"))}` }] : [])],
+  }) : "";
+  const top = `<div class="xtop">${head(P, ev, sc, m, true)}${bar}</div>`;
 
   // The result.
   let right = `<div class="xright"><h3 class="xeyebrow">${esc(t("x.res"))}</h3>`;
@@ -268,10 +279,12 @@ function viewB(P, ev, sc, m) {
     right += `<ol class="xsteps">${st.map(([at, c, main, sub], i) => `<li class="${i && c !== "ink" && c !== "faint" ? "do" : ""}" style="--c:var(--${c})"><time>${esc(at)}</time><i aria-hidden="true"></i><span>${esc(main)}${sub ? `<small>${esc(sub)}</small>` : ""}</span></li>`).join("")}</ol>`;
   } else {
     const h = headline(P, m);
-    right += `<h2 class="xans">${sentence(P, m, h.text, false)}</h2>${h.sub ? `<p class="xsub">${esc(h.sub)}</p>` : ""}`;
+    right += `<h2 class="xans">${sentence(P, m, h.text, false)}</h2>${h.sub ? `<p class="xsub">${esc(h.sub)}</p>` : ""}${P._carNow(ev, sc)}${P._carStats(ev)}`;
   }
-  right += P._schedLog(sc.log) + "</div>";
-  return `<div class="xbgrid">${left}${right}</div>`;
+  right += "</div>";
+  // What the automation did: below both columns, folded.
+  const log = P._schedLog(sc.log);
+  return `<div class="xbgrid">${top}${left}${right}${log ? `<div class="xlog">${log}</div>` : ""}</div>`;
 }
 
 const ct = (eur, lc) => `${((eur ?? 0) * 100).toLocaleString(lc, { maximumFractionDigits: 1 })} ct/kWh`;
@@ -366,6 +379,18 @@ export const CARX_STYLE = `
 .wkmini i{width:24px;height:22px;border-radius:6px;display:grid;place-items:center;font:600 11px var(--sans);font-style:normal;background:var(--surface-alt);color:var(--faint)}
 .wkmini i.set{background:color-mix(in srgb,var(--ev) 16%,transparent);color:color-mix(in srgb,var(--ev) 55%,var(--ink))}
 .xbgrid{display:grid;grid-template-columns:minmax(320px,5fr) minmax(0,6fr);gap:0 32px;align-items:start}
+/* View B: the card itself is the grid, so the unfolded dates and limits sit under the left column */
+.car.x.vb{display:grid;grid-template-columns:minmax(320px,5fr) minmax(0,6fr);column-gap:32px;align-items:start}
+.car.x.vb>#carx,.car.x.vb .xbgrid{display:contents}
+.car.x.vb>*{grid-column:1/-1}
+.car.x.vb .xtop{grid-column:1/-1;grid-row:1;padding-bottom:4px;border-bottom:1px solid var(--rule)}
+.car.x.vb .xtop .line{margin:44px 11px 34px}
+.car.x.vb .xleft{grid-column:1;grid-row:2}
+.car.x.vb>#carcols{grid-column:1;grid-row:3;margin-top:0}
+.car.x.vb .xright{grid-column:2;grid-row:2/span 2;padding-top:14px;align-self:stretch}
+.car.x.vb .xlog{grid-column:1/-1;grid-row:4;border-top:1px solid var(--rule);margin-top:12px}
+.car.x.vb .xright .nowm{margin:6px 0 0}.car.x.vb .xright .stats{margin-top:14px}
+.car.x.vb .xleft .xrules{margin-top:0;border-top:0}
 .xleft{min-width:0}.xright{min-width:0;border-left:1px solid var(--rule);padding-left:32px}
 .xright .xans{font-size:clamp(18px,1.7vw,22px)}.xright .xplot{height:100px}.xright .xtl{margin-top:10px}
 .xright .stats{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
@@ -387,7 +412,10 @@ export const CARX_STYLE = `
 .xsteps i{width:12px;height:12px;margin-top:4px;border-radius:50%;border:2px solid var(--c);background:var(--surface);box-sizing:border-box}
 .xsteps li.do i{background:var(--c)}
 .xsteps small{display:block;color:var(--mute);font-size:13px}
-@media (max-width:960px){.xbgrid{grid-template-columns:minmax(0,1fr)}.xright{border-left:0;padding-left:0;border-top:1px solid var(--rule)}}
+@media (max-width:960px){.xbgrid{grid-template-columns:minmax(0,1fr)}.xright{border-left:0;padding-left:0;border-top:1px solid var(--rule)}
+  .car.x.vb{grid-template-columns:minmax(0,1fr)}
+  .car.x.vb .xtop,.car.x.vb .xleft,.car.x.vb>#carcols,.car.x.vb .xright,.car.x.vb .xlog{grid-column:1;grid-row:auto}
+  .car.x.vb .xleft{order:1}.car.x.vb>#carcols{order:2}.car.x.vb .xright{order:3}.car.x.vb .xlog{order:4}}
 @media (max-width:600px){.xrule{flex-wrap:wrap;row-gap:4px}.xrule .val{flex-basis:100%;order:3}.xplot{height:120px}}
 @media (pointer:coarse){.xpick,.xchip,.xopt,.xrule{min-height:44px}}
 `;

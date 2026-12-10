@@ -1960,6 +1960,28 @@ class EnergyCockpitPanel extends HTMLElement {
     return html;
   }
 
+  // What is missing until the car's target: energy, time, range, grid cost and tomorrow's sun.
+  _carStats(ev, planned = false) {
+    const p = ev.plan || {};
+    if (!p.known) return "";
+    const km = (v) => (v == null ? "" : `${v.toLocaleString(this._lang)} km`), pvWhen = whenText(p.pv_first);
+    return `<div class="stats">`
+      + (p.done ? this._stat(t("sh.target"), t("car.reached"), "", "hl") : this._stat(t("car.missingKwh"), this._kwh(p.need_kwh)) + this._stat(t("car.duration"), this._dur(p.minutes), t("car.at", { kw: p.rate_kw.toLocaleString(this._lang) })))
+      + (p.km_now != null ? this._stat(t("car.range"), km(p.km_now), p.km_target != null && !p.done ? t("car.rangeAt", { km: km(p.km_target) }) : "") : "")
+      + (!planned && !p.done && p.cost_eur != null ? this._stat(t("car.costGrid"), this._money(p.cost_eur)) : "")
+      + (!planned && !p.done && p.pv_hours ? this._stat(t("car.sunTomorrow"), this._kwh(p.pv_kwh), t(p.pv_covers ? "car.covers" : "car.notEnough", { when: pvWhen }), p.pv_covers ? "hl" : "") : "")
+      + "</div>";
+  }
+
+  // What the car does right now, as one line ("Gerade: nur Sonne, kein Termin").
+  _carNow(ev, sc) {
+    return sc?.now && ev.connected !== false ? `<p class="sub nowm">${esc(t("sched.nowDoes", { m: t(`sched.mode.${sc.now.mode}`), why: t(`sched.why.${sc.now.why}`) }))}</p>` : "";
+  }
+
+  _modeName(m) {
+    return modeName(m);
+  }
+
   _carQuick(sc) {
     if (!sc || sc.settings?.once || !this._hass?.user?.is_admin) return "";
     const late = this._haNow().h >= 17;
@@ -1981,6 +2003,7 @@ class EnergyCockpitPanel extends HTMLElement {
     if (ev.schedule) this._put(cvsw, carViewSwitch(this._carView));
     car.classList.toggle("x", xv !== "old");
     car.classList.toggle("rules", xv !== "old" && this._xRules);
+    car.classList.toggle("vb", xv === "b");
     const carx = this.shadowRoot.getElementById("carx");
     this._put(carx, xv !== "old" ? renderCarX(this, ev, ev.schedule, xv) : "");
     if (xv !== "old") {
@@ -2012,12 +2035,7 @@ class EnergyCockpitPanel extends HTMLElement {
       html += this._carNext(ev, sc);
       // With a charging plan, cost and sun are the plan's (next column); here only what is missing.
       const planned = ev.schedule?.state === "ok" && ev.schedule.plan;
-      html += `<div class="stats">`
-        + (p.done ? this._stat(t("sh.target"), t("car.reached"), "", "hl") : this._stat(t("car.missingKwh"), this._kwh(p.need_kwh)) + this._stat(t("car.duration"), this._dur(p.minutes), t("car.at", { kw: p.rate_kw.toLocaleString(this._lang) })))
-        + (p.km_now != null ? this._stat(t("car.range"), km(p.km_now), p.km_target != null && !p.done ? t("car.rangeAt", { km: km(p.km_target) }) : "") : "")
-        + (!planned && !p.done && p.cost_eur != null ? this._stat(t("car.costGrid"), this._money(p.cost_eur)) : "")
-        + (!planned && !p.done && p.pv_hours ? this._stat(t("car.sunTomorrow"), this._kwh(p.pv_kwh), t(p.pv_covers ? "car.covers" : "car.notEnough", { when: pvWhen }), p.pv_covers ? "hl" : "") : "")
-        + "</div>" + this._carQuick(sc);
+      html += this._carStats(ev, planned) + this._carQuick(sc);
       const sun = this._data.surplus_w;
       if (p.state !== "charging" && sun != null && sun >= ev.min_pv_kw * 1000) html += `<p class="sub" style="margin-top:10px">${tileIcon("sun").replace("<svg", '<svg width="16" height="16" style="vertical-align:-3px;color:var(--pv)"')} ${esc(t("car.sunNow", { x: this._fmt(sun) }))}</p>`;
       if (!p.done && !planned) {
@@ -2333,6 +2351,14 @@ class EnergyCockpitPanel extends HTMLElement {
       if (a === "edit") this._xEd = ed ? null : openEditor(this);
       else if (a === "close") this._xEd = null;
       else if (a === "rules") this._xRules = !this._xRules;
+      else if (a === "hand") {
+        // Manual control: unfold the settings with the manual box open, or fold both again.
+        const open = this._xRules && this._handOpen;
+        this._xRules = !open;
+        this._handOpen = !open;
+        const hb = this.shadowRoot.getElementById("handbox");
+        if (hb) hb.open = !open;
+      }
       else if (a === "free") { this._xEd = null; this._xGoal = null; if (!this._data?.ev?.schedule?.settings?.free) send({ free: true, once: null }); return; }
       else if (ed && a.startsWith("d-")) ed.day = a.slice(2);
       else if (ed && a.startsWith("t-")) ed.t = a.slice(2);
@@ -2352,7 +2378,7 @@ class EnergyCockpitPanel extends HTMLElement {
         this._xGoal = null;
       } else return;
       this._renderCar();
-      if (a === "rules" && this._xRules) this.shadowRoot.getElementById("carcols").scrollIntoView({ behavior: "smooth", block: "nearest" });
+      if ((a === "rules" || a === "hand") && this._xRules) this.shadowRoot.getElementById(a === "hand" ? "handbox" : "carcols")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     });
     box.addEventListener("click", async (e) => {
       const b = e.target.closest("[data-sched]");
