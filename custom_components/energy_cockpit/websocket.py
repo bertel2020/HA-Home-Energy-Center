@@ -172,6 +172,7 @@ def _iso(value: Any) -> str:
         vol.Optional("auto"): bool,
         vol.Optional("week"): vol.Any(None, vol.All([_DAY], vol.Length(min=7, max=7))),
         vol.Optional("once"): vol.Any(None, vol.Schema({vol.Required("at"): _iso, **_GOAL})),
+        vol.Optional("free"): bool,
         vol.Optional("min_soc"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=100))),
         vol.Optional("strategy"): vol.In(("cheap", "sun", "now")),
         vol.Optional("price_cap"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=-1, max=2))),

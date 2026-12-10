@@ -134,6 +134,18 @@ export const SETTINGS_STYLE = `
 .chip .tx small{font-size:12px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chip .val{font-family:var(--mono);font-size:13px;color:var(--mute);white-space:nowrap}
 .add{align-self:flex-start}
+.symw{position:relative;flex:none;display:flex}
+.symb{width:34px;height:34px;display:grid;place-items:center;padding:0;border-radius:8px;border:1px solid var(--rule-strong);background:var(--surface);color:var(--mute);cursor:pointer}
+.symb:hover{border-color:var(--mute);color:var(--ink)}
+.symb.own{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 55%,var(--rule))}
+.symb svg{width:18px;height:18px}
+.sympop{position:absolute;z-index:6;left:0;top:calc(100% + 6px);width:min(300px,78vw);padding:10px;background:var(--surface);border:1px solid var(--rule-strong);border-radius:12px;box-shadow:var(--lift)}
+.symgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:4px;margin-top:8px}
+.symk{height:40px;display:grid;place-items:center;padding:0;border-radius:8px;border:1px solid transparent;background:none;color:var(--ink);cursor:pointer}
+.symk:hover{background:var(--surface-alt)}
+.symk[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.symk svg{width:20px;height:20px}
+.symauto[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
 .num{display:flex;align-items:center;min-height:48px;border:1px solid var(--rule-strong);border-radius:10px;background:var(--surface);padding:0 12px;gap:8px}
 .num:focus-within{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .num input{flex:1;min-width:0;align-self:stretch;border:0;outline:0;background:transparent;color:var(--ink);font:500 16px var(--mono);font-variant-numeric:tabular-nums;padding:0}
@@ -171,7 +183,11 @@ export class SettingsView {
     host.addEventListener("input", (e) => this._input(e));
     host.addEventListener("keydown", (e) => this._key(e));
     // Close an open picker on any click outside it.
-    this._outside = (e) => { if (this.openKey && !e.composedPath().some((n) => n.classList?.contains("ep"))) this._close(); };
+    this._outside = (e) => {
+      const path = e.composedPath();
+      if (this.openKey && !path.some((n) => n.classList?.contains("ep"))) this._close();
+      if (this.symOpen && !path.some((n) => n.classList?.contains("symw"))) this._closeSym(false);
+    };
     host.getRootNode().addEventListener("pointerdown", this._outside, { signal: ctx.signal });
   }
 
@@ -311,7 +327,7 @@ export class SettingsView {
       ctl = `<label class="num"><input type="number" inputmode="decimal" data-num="${f.k}" min="${f.min}" max="${f.max}" step="${f.step}" value="${esc(v)}" aria-labelledby="fl-${f.k}"${err ? ` aria-invalid="true" aria-describedby="fe-${f.k}"` : ""}><span>${esc(f.unit)}</span></label>`;
     } else if (f.multi) {
       const ids = this.draft[f.k] || [];
-      ctl = `<div class="chips" role="list" aria-labelledby="fl-${f.k}">${ids.map((id) => `<div class="chip" role="listitem">${this._ent(id)}<button type="button" class="ib" data-rm="${f.k}" data-id="${esc(id)}" aria-label="${esc(t("set.remove", { n: this._name(id) }))}">${uiIcon("close", 18)}</button></div>`).join("")}</div>`
+      ctl = `<div class="chips" role="list" aria-labelledby="fl-${f.k}">${ids.map((id) => `<div class="chip" role="listitem">${this._sym(f, id)}${this._ent(id)}<button type="button" class="ib" data-rm="${f.k}" data-id="${esc(id)}" aria-label="${esc(t("set.remove", { n: this._name(id) }))}">${uiIcon("close", 18)}</button></div>`).join("")}</div>`
         + `<div class="ep">${this.openKey === f.k ? this._pop(f) : ""}<button type="button" class="btn add" data-open="${f.k}" aria-expanded="${this.openKey === f.k}">${uiIcon("plus", 18)}${esc(t("set.add"))}</button></div>`;
     } else {
       const id = this.draft[f.k];
@@ -337,6 +353,23 @@ export class SettingsView {
 
   _ent(id) {
     return `<span class="tx"><b>${esc(this._name(id))}</b><small>${esc(id)}</small></span><span class="val">${esc(this._val(id))}</span>`;
+  }
+
+  // The symbol of a PV system or device: its own choice, otherwise the guessed one.
+  _sym(f, id) {
+    const own = this.draft.icons?.[id], cur = own || this.ctx.sym(f.k, id), open = this.symOpen === id, t = this.t, name = this._name(id);
+    const keys = this.ctx.symKeys(f.k);
+    const pop = open ? `<div class="sympop" role="group" aria-label="${esc(t("set.symFor", { n: name }))}">`
+      + `<button type="button" class="btn symauto" data-symset="" data-id="${esc(id)}" aria-pressed="${!own}">${esc(t("set.symAuto"))}</button>`
+      + `<div class="symgrid">${keys.map((k) => `<button type="button" class="symk" data-symset="${k}" data-id="${esc(id)}" aria-pressed="${own === k}" title="${esc(t(`sym.${k}`))}" aria-label="${esc(t(`sym.${k}`))}">${this.ctx.icon(k)}</button>`).join("")}</div></div>` : "";
+    return `<span class="symw"><button type="button" class="symb${own ? " own" : ""}" data-symo="${esc(id)}" aria-expanded="${open}" aria-label="${esc(t("set.symFor", { n: name }))}: ${esc(t(`sym.${cur}`))}">${this.ctx.icon(cur)}</button>${pop}</span>`;
+  }
+
+  _closeSym(focus) {
+    const id = this.symOpen;
+    this.symOpen = null;
+    this.render();
+    if (focus) this.host.querySelector(`[data-symo="${CSS.escape(id)}"]`)?.focus();
   }
 
   _options(f) {
@@ -387,13 +420,25 @@ export class SettingsView {
       this._advOpen = { ...this._advOpen, [det.dataset.sec]: !det.open };
       return;
     }
+    if (d.symo) { if (this.symOpen === d.symo) this._closeSym(true); else { this.symOpen = d.symo; this.render(); this.host.querySelector(".sympop [aria-pressed=true]")?.focus(); } return; }
+    if ("symset" in d) {
+      const ic = { ...(this.draft.icons || {}) };
+      if (d.symset) ic[d.id] = d.symset; else delete ic[d.id];
+      this._set("icons", Object.keys(ic).length ? ic : null);
+      this._closeSym(true);
+      return;
+    }
     if (d.open) {
       if (this.openKey === d.open) { this._close(); return; }
       this.openKey = d.open; this.q = ""; this.active = 0; this._focusPick = true; this.render(); return;
     }
     if (d.pick) { this._focusPick = true; this._pick(d.pick); return; }
     if (d.clr) { this._set(d.clr, null); this.render(); return; }
-    if (d.rm) { this._set(d.rm, (this.draft[d.rm] || []).filter((x) => x !== d.id)); this.render(); return; }
+    if (d.rm) {
+      this._set(d.rm, (this.draft[d.rm] || []).filter((x) => x !== d.id));
+      if (this.draft.icons?.[d.id]) { const ic = { ...this.draft.icons }; delete ic[d.id]; this._set("icons", Object.keys(ic).length ? ic : null); }
+      this.render(); return;
+    }
     if (d.sw) { this._set(d.sw, !this.draft[d.sw]); if (!this.draft[d.sw]) this.draft[d.sw] = false; this.render(); this.host.querySelector(`[data-sw="${d.sw}"]`)?.focus(); return; }
     if (d.act === "sug-apply") { this._applySuggestion(); return; }
     if (d.act === "sug-hide") { this.sugHidden = true; this.render(); return; }
@@ -446,6 +491,7 @@ export class SettingsView {
   }
 
   _key(e) {
+    if (this.symOpen && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); this._closeSym(true); return; }
     if (!this.openKey) return;
     const n = this._opts?.length || 0;
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); this._close(); return; }
@@ -472,6 +518,10 @@ export class SettingsView {
     for (const [k, v] of Object.entries(this.draft)) if (FIELDS[k]) (this._visible(FIELDS[k]) ? shown : hidden)[k] = v;
     for (const f of Object.values(FIELDS)) if (f.t === "num" && shown[f.k] == null && f.def != null && this._visible(f)) shown[f.k] = f.def;
     let out = { ...hidden, ...shown };
+    // Own symbols, only for sensors still listed.
+    const listed = new Set([...(this.draft.pv_power || []), ...(this.draft.consumers || [])]);
+    const icons = Object.fromEntries(Object.entries(this.draft.icons || {}).filter(([id]) => listed.has(id)));
+    if (Object.keys(icons).length) out.icons = icons;
     this.busy = true;
     this.render();
     try {

@@ -91,6 +91,17 @@ async def test_settings_over_websocket(hass: HomeAssistant, hass_ws_client, hass
     payload = entry.runtime_data.payload()
     assert payload["configured"] is True and payload["snapshot"]["house"] == 2664
 
+    # Own symbols: only for listed sensors and known shapes; they reach the panel.
+    await admin.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {**MAPPING, "icons": {"sensor.temp": "sun"}}})
+    assert (await admin.receive_json())["result"]["errors"] == {"icons": "invalid"}
+    await admin.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {**MAPPING, "icons": {"sensor.roof": "<b>"}}})
+    assert (await admin.receive_json())["result"]["errors"] == {"icons": "invalid"}
+    await admin.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {**MAPPING, "icons": {"sensor.bkw": "panel", "sensor.heat": "fan"}}})
+    assert (await admin.receive_json())["result"]["ok"] is True
+    await hass.async_block_till_done()
+    payload = entry.runtime_data.payload()
+    assert [p["sym"] for p in payload["sources"]["pv"]] == [None, "panel"] and payload["consumers"][0]["sym"] == "fan"
+
     user = await hass_ws_client(hass, hass_read_only_access_token)
     await user.send_json_auto_id({"type": "energy_cockpit/config"})
     assert (await user.receive_json())["error"]["code"] == "unauthorized"
@@ -375,6 +386,23 @@ async def test_schedule_plans_and_switches_the_charge_mode(fixed_time, hass: Hom
     alts = sched["alts"]
     assert set(alts) == {"cheap", "sun", "now"} and "slots" not in alts["cheap"]
     assert alts["cheap"]["cost_eur"] == sched["plan"]["cost_eur"] <= alts["now"]["cost_eur"]
+
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+
+    # No departure: the weekly plan rests, nothing is planned; choosing a date ends it.
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "free": True})
+    assert (await admin.receive_json())["success"]
+    sched = coordinator.payload()["ev"]["schedule"]
+    assert sched["next"] is None and sched["plan"] is None and sched["settings"]["free"] is True
+    at = (dt_util.now() + timedelta(hours=5)).replace(minute=0, second=0, microsecond=0).isoformat()
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "once": {"at": at}})
+    assert (await admin.receive_json())["success"]
+    sched = coordinator.payload()["ev"]["schedule"]
+    assert sched["next"]["source"] == "once" and coordinator.sched["free"] is False
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "once": None})
+    assert (await admin.receive_json())["success"]
 
     # Automation on: the current hour is expensive, so the car waits.
     await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "week": [{"t": ready_by}] * 7, "auto": True})

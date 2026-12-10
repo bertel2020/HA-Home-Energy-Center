@@ -15,7 +15,7 @@ from .const import (
     CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT,
     CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, CONF_EV_CONNECTED, CONF_EV_CONSUMPTION,
     CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_TARGET_ENTITY,
-    CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_PHASES, DEFAULT_EV_PHASES,
+    CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_PHASES, DEFAULT_EV_PHASES, CONF_ICONS,
     DEFAULT_BATTERY_RESERVE, DEFAULT_EV_CONSUMPTION, DEFAULT_EV_MAX_KW, DEFAULT_EV_MIN_PV_KW,
     DEFAULT_EV_TARGET,
     CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_CAPACITY,
@@ -159,6 +159,10 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
         errors[CONF_HOUSE_POWER] = "same_as_grid"
     # One sensor in two roles counts its power twice and breaks the balance. The first role keeps
     # it; every later one is marked. The house meter is a cross-check, not part of the balance.
+    # Symbols only for sensors still in the list.
+    listed = set(data.get(CONF_PV_POWER) or []) | set(data.get(CONF_CONSUMERS) or [])
+    if any(e not in listed for e in data.get(CONF_ICONS) or {}):
+        errors[CONF_ICONS] = "invalid"
     seen: set[str] = set()
     for key in (CONF_GRID_POWER, CONF_PV_POWER, CONF_BATTERY_POWER, CONF_EV_POWER, CONF_CONSUMERS):
         value = data.get(key)
@@ -177,12 +181,14 @@ def full_schema() -> vol.Schema:
     fields: dict[Any, Any] = {}
     for schema_fn in SCHEMAS:
         fields.update(schema_fn({}).schema)
+    # Own symbols for PV systems and devices: set in the panel only, so not part of a flow step.
+    fields[vol.Optional(CONF_ICONS)] = vol.Schema({str: vol.All(str, vol.Match(r"^[a-z]{2,16}$"))})
     return vol.Schema(fields)
 
 
 def clean(data: dict[str, Any]) -> dict[str, Any]:
     """Drop empty values, so a cleared field counts as not set."""
-    return {k: v for k, v in data.items() if v not in (None, "", [])}
+    return {k: v for k, v in data.items() if v not in (None, "", [], {})}
 
 
 class EnergyCockpitConfigFlow(ConfigFlow, domain=DOMAIN):

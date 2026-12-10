@@ -24,7 +24,7 @@ from .const import (
     CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_PHASES, DEFAULT_EV_PHASES, OWN_MODES,
     DEFAULT_BATTERY_RESERVE, DEFAULT_EV_CONSUMPTION, DEFAULT_EV_MAX_KW, DEFAULT_EV_MIN_PV_KW,
     DEFAULT_EV_TARGET, SCHEDULE_PV_MODES, SCHEDULE_STORE_VERSION,
-    CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER,
+    CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER, CONF_ICONS,
     CONF_EV_SOC, CONF_FEED_IN, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE,
     CONF_EV_CAPACITY, CONF_PRICE_ENTITY, CONF_PV_POWER, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
     DEFAULT_PRICE_CT, SCHEDULE_LOG_SIZE, DEFAULT_STALE_MINUTES, DOMAIN, BALANCE_TTL_S, HISTORY_TTL_S, PRICE_UNITS, REFRESH_COOLDOWN_S,
@@ -76,10 +76,10 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         # Charging scheduler: what the user asked for (stored) and what it did (memory only).
         self._store: Store[dict[str, Any]] = Store(hass, SCHEDULE_STORE_VERSION, f"{DOMAIN}.ev_schedule")
         # last_set: the mode this scheduler wrote last; restore: what to put back when it lets go.
-        # Settings: weekly plan, one-off date, minimum level, strategy, price limit, gentle; plus
+        # Settings: weekly plan, one-off date, no departure (free), minimum level, strategy, price limit, gentle; plus
         # restore/last_set (charge mode) and restore_target (target level) while it is in charge.
         self.sched: dict[str, Any] = {
-            "auto": False, "week": None, "once": None, "min_soc": None, "strategy": "cheap", "price_cap": None,
+            "auto": False, "week": None, "once": None, "free": False, "min_soc": None, "strategy": "cheap", "price_cap": None,
             "gentle": True, "compare": None, "restore": None, "last_set": None, "restore_target": None,
             "last_target": None, "paused_until": None, "log": [], "release_pending": None,
             "mode": "pv",  # the cockpit's own charge mode, when it drives the wallbox itself
@@ -407,14 +407,15 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         sc, c = self.sched, self.conf
         now = dt_util.now()
         tz = dt_util.get_default_time_zone()
-        settings = {k: sc.get(k) for k in ("week", "once", "min_soc", "strategy", "price_cap", "gentle")}
+        settings = {k: sc.get(k) for k in ("week", "once", "free", "min_soc", "strategy", "price_cap", "gentle")}
         out: dict[str, Any] = {
             "auto": bool(sc.get("auto")), "can_auto": self.can_automate(),
             "paused": bool(sc.get("paused_until")), "held": sc.get("restore") is not None,
             "settings": settings, "next": None, "state": "none", "plan": None, "alts": None, "deadline": None, "now": None,
             "log": list(reversed(sc.get("log") or [])),
         }
-        appt = next_appointment(now, sc.get("week"), sc.get("once"), tz)
+        # "free": no departure at all until one is chosen again; the weekly plan rests meanwhile.
+        appt = None if sc.get("free") else next_appointment(now, sc.get("week"), sc.get("once"), tz)
         soc, cap = plan.get("soc"), c.get(CONF_EV_CAPACITY)
         min_soc = sc.get("min_soc")
         below_min = soc is not None and min_soc is not None and soc < min_soc
@@ -479,9 +480,12 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             self._log("on" if change["auto"] else "off")
             if change["auto"]:
                 self.sched["release_pending"] = None  # in charge again, nothing to hand back
-        for k in ("auto", "week", "once", "min_soc", "strategy", "price_cap", "gentle", "compare"):
+        for k in ("auto", "week", "once", "free", "min_soc", "strategy", "price_cap", "gentle", "compare"):
             if k in change:
                 self.sched[k] = change[k]
+        # Choosing a departure ends "no departure".
+        if "free" not in change and (change.get("once") or change.get("week")):
+            self.sched["free"] = False
         if self.sched.get("strategy") not in STRATEGIES:
             self.sched["strategy"] = "cheap"
         self.sched["paused_until"] = None
@@ -884,17 +888,18 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         snap = self.data
         inp = self.inputs
         c = self.conf
+        syms = c.get(CONF_ICONS) or {}  # own symbols chosen in the panel
         out: dict[str, Any] = {
             "loaded": True,
             "configured": bool(c.get(CONF_GRID_POWER)),
             "grid_id": c.get(CONF_GRID_POWER),
             "snapshot": snap.as_dict() if snap else None,
             "sources": {
-                "pv": [{"id": e, "name": self.name_of(e), "w": inp.pv.get(e) if inp else None}
+                "pv": [{"id": e, "name": self.name_of(e), "sym": syms.get(e), "w": inp.pv.get(e) if inp else None}
                        for e in c.get(CONF_PV_POWER, [])],
                 "battery": self._battery_payload(),
             },
-            "consumers": [{"id": e, "name": self.name_of(e), "icon": self.icon_of(e),
+            "consumers": [{"id": e, "name": self.name_of(e), "icon": self.icon_of(e), "sym": syms.get(e),
                            "w": inp.consumers.get(e) if inp else None}
                           for e in c.get(CONF_CONSUMERS, [])],
             "ev": self._ev_payload(),

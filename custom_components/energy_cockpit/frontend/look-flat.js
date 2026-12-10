@@ -15,15 +15,15 @@ HV .tm .tile.est{border-style:dashed;border-color:color-mix(in srgb,var(--warnc)
 HV .tm .tile:active{transform:none}
 HV .tm .tile[aria-pressed=true]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
 HV .tm .tile-status{height:auto;padding:0 7px;border-radius:4px;background:none;border:1px solid color-mix(in srgb,var(--c) 45%,transparent);font-weight:500}
-HV .tm .jw{width:38px;height:38px;border-radius:6px;color:var(--c);background:none;border:1.5px solid var(--c);box-shadow:none}
+HV .tm .jw{width:32px;height:32px;border-radius:6px;color:var(--c);background:none;border:1.5px solid var(--c);box-shadow:none}
 HV .tm .jw svg{stroke-width:1.8}
 HV .tm .tile.plain .jw{color:var(--mute);background:none;border-color:var(--hair-2)}
-HV .tm .src .jw{width:42px;height:42px;border-radius:6px}
+HV .tm .src .jw{width:34px;height:34px;border-radius:6px}
 HV .tm .spw .now{box-shadow:0 0 0 2px var(--tile)}
 HV .tm .soc-track{border-radius:2px}
 HV .tm .soc-track i{border-radius:2px;background:var(--c);box-shadow:none}
 HV .tm .tile[data-primary]{border:1px solid var(--hair-2);border-left:4px solid var(--c);background:var(--tile);box-shadow:none}
-HV .tm .tile[data-primary] .jw{width:50px;height:50px;border-radius:8px}
+HV .tm .tile[data-primary] .jw{width:40px;height:40px;border-radius:8px}
 HV .tm .chip{border-radius:6px}
 HV .tm .hub .halo{display:none}
 HV .tm .hub .disc{background:var(--surface);backdrop-filter:none;border:1px solid var(--hair-2);box-shadow:none}

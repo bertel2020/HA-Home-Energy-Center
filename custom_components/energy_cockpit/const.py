@@ -35,6 +35,7 @@ CONF_BATTERY_RESERVE: Final = "battery_reserve"
 CONF_BATTERY_MAX_DISCHARGE: Final = "battery_max_discharge"  # W, e.g. 800 for a balcony battery
 CONF_BATTERY_EFFICIENCY: Final = "battery_efficiency"  # round trip in %
 CONF_CONSUMERS: Final = "consumers"
+CONF_ICONS: Final = "icons"  # {entity_id: symbol key} chosen in the panel for PV systems and devices
 CONF_PRICE_ENTITY: Final = "price_entity"
 CONF_PRICE: Final = "price"
 CONF_FEED_IN: Final = "feed_in"

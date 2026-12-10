@@ -845,6 +845,9 @@ class EnergyCockpitPanel extends HTMLElement {
     this._settings = new SettingsView($("se"), {
       top: look,
       hass: () => this._hass, icon, t, toast: (text) => this._toast(text), signal,
+      // Symbols for PV systems and devices: the guess without an own choice, and what can be picked.
+      sym: (k, id) => (k === "pv_power" ? "sun" : guessIcon(this._hass?.states[id]?.attributes?.icon, this._hass?.states[id]?.attributes?.friendly_name, id)),
+      symKeys: (k) => (k === "pv_power" ? ["sun", "panel", "house", "bat", "plug"] : ["heatpump", "water", "heat", "fan", "washer", "fridge", "cook", "server", "pc", "tv", "light", "pool", "car", "bat", "house", "plug"]),
       // The timeline holds positional arrays per PV/consumer: drop it until it is reloaded.
       onSaved: () => { this._histAt = 0; this._balAt = 0; this._hist = null; this._idx = null; this._bal = null; },
     });
@@ -1070,7 +1073,7 @@ class EnergyCockpitPanel extends HTMLElement {
     d.sources.pv.forEach((p, i) => {
       const w = p.w ?? 0, series = this._series((e) => e.pv?.[i]);
       const peak = series ? Math.max(0, ...series.v.slice(0, series.fc ?? undefined).filter((x) => x != null)) : 0;
-      sources.push({ k: pvKeys[i], id: p.id, label: p.name, sub: peak > 0 ? t("st.peak", { v: fmt(peak) }) : t("n.sun"), state: w > 0 ? "on" : "idle", pill: t(w > 0 ? "pill.on" : "pill.idle"), value: w, na: p.w == null, c: "pv", icon: "sun", dir: "in", peak,
+      sources.push({ k: pvKeys[i], id: p.id, label: p.name, sub: peak > 0 ? t("st.peak", { v: fmt(peak) }) : t("n.sun"), state: w > 0 ? "on" : "idle", pill: t(w > 0 ? "pill.on" : "pill.idle"), value: w, na: p.w == null, c: "pv", icon: ICONS[p.sym] ? p.sym : "sun", dir: "in", peak,
         series, lanes: [{ c: "pv", w, share: 1, title: `${p.name} → ${t("n.house")}: ${fmt(w)}`, tags: [] }] });
     });
 
@@ -1110,7 +1113,7 @@ class EnergyCockpitPanel extends HTMLElement {
       { c: "grid", s: mix.grid, tags: ["grid"], n: t("n.grid"), na: gridNa },
     ].filter((l) => l.s > 0.01).map((l) => ({ c: l.c, w: w * l.s, share: l.s, na: l.na || na, tags: l.tags, title: `${l.n} → ${name}: ${l.na ? t("estimated") : fmt(w * l.s)}` }));
     const ofHouse = (w) => (s.house > 0 && w > 0 ? t("st.ofHouse", { p: Math.round(Math.min(1, w / s.house) * 100) }) : "");
-    let consumers = d.consumers.map((c, i) => ({ k: `c${i}`, i, id: c.id, label: c.name, sub: ofHouse(c.w), value: c.w ?? 0, na: c.w == null, icon: guessIcon(c.icon, c.name, c.id), c: "ink",
+    let consumers = d.consumers.map((c, i) => ({ k: `c${i}`, i, id: c.id, label: c.name, sub: ofHouse(c.w), value: c.w ?? 0, na: c.w == null, icon: ICONS[c.sym] ? c.sym : guessIcon(c.icon, c.name, c.id), c: "ink",
       series: this._series((e) => e.consumers?.[i]), lanes: origin(c.name, c.w ?? 0, c.w == null) }));
 
     // Narrow screens and long lists: the smallest consumers move into one "Weitere" station.
@@ -2317,6 +2320,7 @@ class EnergyCockpitPanel extends HTMLElement {
       if (a === "edit") this._xEd = ed ? null : openEditor(this);
       else if (a === "close") this._xEd = null;
       else if (a === "rules") this._xRules = !this._xRules;
+      else if (a === "free") { this._xEd = null; this._xGoal = null; if (!this._data?.ev?.schedule?.settings?.free) send({ free: true, once: null }); return; }
       else if (ed && a.startsWith("d-")) ed.day = a.slice(2);
       else if (ed && a.startsWith("t-")) ed.t = a.slice(2);
       else if (ed && a.startsWith("sc-")) ed.scope = a.slice(3);
