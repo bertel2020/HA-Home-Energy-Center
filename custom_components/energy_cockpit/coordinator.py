@@ -6,6 +6,7 @@ import asyncio
 from datetime import timedelta
 import logging
 import math
+import re
 import time
 from typing import Any
 
@@ -46,6 +47,9 @@ from .planner import (
 from .model import Inputs, Snapshot, compute, cost_rate, to_watts
 
 _LOGGER = logging.getLogger(__name__)
+
+# Words a power sensor's name ends with that say what is measured, not what the device is.
+POWER_SUFFIX = re.compile(r"[\s_-]+(?:aktuelle\s+)?(?:leistung|wirkleistung|power|active\s+power|current\s+power)$", re.IGNORECASE)
 
 # Between two switches of its own the automation waits this long; a choice of the user, the minimum
 # level and running short of time act at once.
@@ -215,6 +219,13 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             return str(own)
         st = self._state(entity_id)
         return str(st.attributes.get(ATTR_FRIENDLY_NAME, entity_id)) if st else entity_id
+
+    def label_of(self, entity_id: str) -> str:
+        """The device's name for a power sensor: "Solarbank Leistung" reads as "Solarbank"."""
+        name = self.name_of(entity_id)
+        if (self.conf.get(CONF_NAMES) or {}).get(entity_id):
+            return name
+        return POWER_SUFFIX.sub("", name).strip() or name
 
     def icon_of(self, entity_id: str) -> str | None:
         """The icon set on the entity (e.g. "mdi:heat-pump"), a hint for the panel's symbol."""
@@ -962,7 +973,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         soc = inp.battery_soc if inp else None
         return {
             "id": c[CONF_BATTERY_POWER], "soc_id": c.get(CONF_BATTERY_SOC),
-            "name": self.name_of(c[CONF_BATTERY_POWER]), "soc": soc,
+            "name": self.label_of(c[CONF_BATTERY_POWER]), "soc": soc,
             "capacity_kwh": capacity, "reserve": reserve,
             "stored_kwh": round(soc / 100 * capacity, 2) if soc is not None and capacity else None,
             "hours_left": hours_until_reserve(soc, capacity, reserve, s.battery_discharge if s else 0.0),
@@ -1032,11 +1043,11 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "grid_id": c.get(CONF_GRID_POWER),
             "snapshot": snap.as_dict() if snap else None,
             "sources": {
-                "pv": [{"id": e, "name": self.name_of(e), "sym": syms.get(e), "w": inp.pv.get(e) if inp else None}
+                "pv": [{"id": e, "name": self.label_of(e), "sym": syms.get(e), "w": inp.pv.get(e) if inp else None}
                        for e in c.get(CONF_PV_POWER, [])],
                 "battery": self._battery_payload(),
             },
-            "consumers": [{"id": e, "name": self.name_of(e), "icon": self.icon_of(e), "sym": syms.get(e),
+            "consumers": [{"id": e, "name": self.label_of(e), "icon": self.icon_of(e), "sym": syms.get(e),
                            "w": inp.consumers.get(e) if inp else None}
                           for e in c.get(CONF_CONSUMERS, [])],
             "ev": self._ev_payload(),

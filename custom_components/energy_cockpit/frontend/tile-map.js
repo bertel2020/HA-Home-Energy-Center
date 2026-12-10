@@ -142,6 +142,7 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
 .tm .tile-origin .mb.soc i{background:var(--c)}
 
 /* Idle devices: quiet outlined chips, still reachable */
+.tm .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .tm .idle-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0 0 4px;font-size:12px;color:var(--faint)}
 .tm .chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:28px;padding:3px 10px 3px 7px;border-radius:99px;border:1px dashed var(--hair-2);background:none;color:var(--mute);font:500 12px var(--sans);cursor:pointer}
 .tm .chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -295,8 +296,8 @@ export class TileMap {
     const all = [...sources, ...ordered];
     this.byKey = new Map(all.map((s) => [s.k, s]));
     const groups = [sources, ordered].map((stations) => ({
-      visible: stations.filter((s) => s.value > 0 || s.na),
-      idle: stations.filter((s) => !(s.value > 0) && !s.na),
+      visible: stations.filter((s) => s.value > 0 || s.na || s.keep),
+      idle: stations.filter((s) => !(s.value > 0) && !s.na && !s.keep),
     }));
     if (this.sel && this.sel !== "house" && !all.some((s) => s.k === this.sel)) {
       this.sel = null;
@@ -368,7 +369,7 @@ export class TileMap {
     const est = parts.some((lane) => lane.na);
     const origin = !parts.length || caption ? "" : `<span class="tile-origin" title="${esc(mixLabel)}"><span class="mb" aria-hidden="true">`
       + parts.map((lane) => `<i style="--origin:var(--${tone(lane)});flex:${lane.w / mixTotal * 100}"></i>`).join("")
-      + `</span>${esc(this._t("tiles.own", { p: `${est ? "≈ " : ""}${Math.round(own / mixTotal * 100)}` }))}</span>`;
+      + `</span><span class="vh">${esc(this._t("tiles.own", { p: `${est ? "≈ " : ""}${Math.round(own / mixTotal * 100)}` }))}</span></span>`;
     const text = s.na ? this._t("na") : this.opts.fmt(s.value);
     const [num, unit] = s.na ? [this._t("offline"), ""] : splitUnit(text);
     const value = `<span class="tv"><b${s.na ? ' class="na"' : ""}>${esc(num)}</b>${unit ? `<span>${esc(unit)}</span>` : ""}</span>`;

@@ -98,6 +98,9 @@ nav.links .nl[aria-current=page]::after{content:"";position:absolute;left:0;righ
 .drawer .nl[aria-current=page]::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:3px;border-radius:2px;background:var(--accent)}
 .look .lookb{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:16px 18px}.look .lookb+.lookb{padding-top:0}
 .look .lookb p{flex:1 1 220px;margin:0;font-size:13px;color:var(--mute)}
+.look .lookb .ll{flex:0 0 9em;font-size:14px;font-weight:600}
+.look .lookn{margin:0;padding:0 18px 16px;font-size:13px;color:var(--mute)}
+@media (max-width:600px){.look .lookb .ll{flex-basis:100%}}
 /* compact: set from the panel's own width, which the HA sidebar narrows, not from the window. */
 :host([compact]) nav.links{display:none}
 :host([compact]) .burger{display:grid}
@@ -363,12 +366,13 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .sheet .sft .btn:first-child{background:var(--ink);color:var(--surface);border-color:var(--ink)}
 @keyframes fade{from{opacity:0}}
 
-.chart{margin:6px 0 4px}
+.chart{margin:6px 0 4px;position:relative}
+.chart .ymax{position:absolute;left:0;top:-2px;transform:translateY(-100%);font:500 11px var(--mono);color:var(--faint);pointer-events:none}
 .chart svg{display:block;width:100%;height:150px}
 .chart g.fc rect:not(.hit){opacity:.38}
 .chart .axis{display:flex;justify-content:space-between;font-size:12px;color:var(--faint);margin-top:4px}
 .chart .mixl{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:12px;color:var(--mute)}
-.chart .mixl span{display:flex;align-items:center;gap:6px}.chart .mixl i{width:8px;height:8px;border-radius:2px;background:var(--c)}
+.chart .mixl span{display:flex;align-items:center;gap:6px}.chart .mixl i{width:8px;height:8px;border-radius:2px;background:var(--c)}.chart .mixl .fcl i{opacity:.38}
 .chart.soc{margin-top:14px}.chart.soc svg{height:110px;overflow:visible}
 .soc .ln{fill:none;stroke:var(--c);stroke-width:2;stroke-linejoin:round}.soc .ln.fc{stroke-dasharray:4 4;opacity:.7}
 .soc .ar{fill:var(--c);opacity:.12}.soc .rs{stroke:var(--mute);stroke-dasharray:2 3;opacity:.6}.soc .nw{stroke:var(--rule-strong)}
@@ -802,9 +806,11 @@ class EnergyCockpitPanel extends HTMLElement {
     const scheme = this._scheme();
     // Built like the settings cards below it: icon head, then the choice.
     look.innerHTML = `<div class="shead" style="--c:var(--accent)"><span class="sic">${uiIcon("palette", 18)}</span><h3 id="lookh">${esc(t("scheme.title"))}</h3></div>`
-      + `<div class="lookb"><div class="seg" role="group" aria-labelledby="lookh">${SCHEMES.map((k) => `<button type="button" data-scheme="${k}" aria-pressed="${k === scheme}">${esc(t(`scheme.${k}`))}</button>`).join("")}</div></div>`
-      + `<div class="lookb"><div class="seg" role="group" aria-label="${esc(t("look.title"))}">${LOOKS.map((k) => `<button type="button" data-look="${k}" aria-pressed="${k === this._look()}">${esc(t(`look.${k}`))}</button>`).join("")}</div><p>${esc(t("look.note"))}</p></div>`
-      + `<div class="lookb"><div class="seg" role="group" aria-label="${esc(t("scheme.mode"))}">${MODES_LOOK.map((k) => `<button type="button" data-mode-look="${k}" aria-pressed="${k === this._mode()}">${esc(t(`scheme.m.${k}`))}</button>`).join("")}</div><p>${esc(t("scheme.note"))}</p></div>`;
+      // Each choice with its name on the left, as in the settings cards; one note for all three.
+      + `<div class="lookb"><span class="ll" id="lookc">${esc(t("scheme.colors"))}</span><div class="seg" role="group" aria-labelledby="lookc">${SCHEMES.map((k) => `<button type="button" data-scheme="${k}" aria-pressed="${k === scheme}">${esc(t(`scheme.${k}`))}</button>`).join("")}</div></div>`
+      + `<div class="lookb"><span class="ll" id="looks">${esc(t("look.title"))}</span><div class="seg" role="group" aria-labelledby="looks">${LOOKS.map((k) => `<button type="button" data-look="${k}" aria-pressed="${k === this._look()}">${esc(t(`look.${k}`))}</button>`).join("")}</div><p>${esc(t("look.note"))}</p></div>`
+      + `<div class="lookb"><span class="ll" id="lookm">${esc(t("scheme.mode"))}</span><div class="seg" role="group" aria-labelledby="lookm">${MODES_LOOK.map((k) => `<button type="button" data-mode-look="${k}" aria-pressed="${k === this._mode()}">${esc(t(`scheme.m.${k}`))}</button>`).join("")}</div><p>${esc(t("scheme.note"))}</p></div>`
+      + `<p class="lookn">${esc(t("scheme.device"))}</p>`;
     look.addEventListener("click", (e) => {
       const m = e.target.closest("[data-mode-look]");
       if (m) {
@@ -1104,9 +1110,13 @@ class EnergyCockpitPanel extends HTMLElement {
     }
     if (d.ev) {
       const w = d.ev.w ?? 0, soc = d.ev.soc != null ? `${Math.round(d.ev.soc)} %` : "";
-      const pill = w > 0 ? t("pill.charging") : "", caption = d.ev.connected === false && !pill ? t("st.unplugged") : soc;
+      // Plugged in and the plan waits for its hours: the tile stays and says from when.
+      const sc = d.ev.schedule, first = sc?.plan?.first;
+      const waits = !(w > 0) && d.ev.connected !== false && sc?.auto && !sc.paused && sc.now?.why === "plan" && sc.now.mode === "off" && first
+        ? t("ev.waitsFrom", { at: this._schedWhen(first) }) : "";
+      const pill = w > 0 ? t("pill.charging") : "", caption = d.ev.connected === false && !pill ? t("st.unplugged") : [soc, waits].filter(Boolean).join(" · ");
       const sub = [caption, pill].filter(Boolean).join(", ");
-      consumers.push({ k: "ev", id: d.ev.id, label: d.ev.name, short: t("n.wallbox"), sub, pill, caption, value: w, na: d.ev.w == null, icon: "car", c: "ev", pulse: true,
+      consumers.push({ k: "ev", id: d.ev.id, label: d.ev.name, short: t("n.wallbox"), sub, pill, caption, value: w, na: d.ev.w == null, icon: "car", c: "ev", pulse: true, keep: !!waits,
         series: this._series((e) => e.ev), lanes: origin(d.ev.name, w, d.ev.w == null) });
     }
     if (s.rest != null) consumers.push({ k: "rest", label: t("n.rest"), short: t("n.restShort"), sub: t("st.noMeter"), value: s.rest, icon: "dots", c: "ink",
@@ -2537,7 +2547,7 @@ class EnergyCockpitPanel extends HTMLElement {
         + this._stat(t("n.sun"), this._kwh(tot.pv_kwh), this._dayK === "today" && f.today_pv_kwh != null ? t("day.fc", { x: this._kwh(f.today_pv_kwh) }) : "")
         + this._stat(t("n.house"), this._kwh(tot.house_kwh))
         + this._stat(t("n.gridIn"), this._kwh(tot.grid_import_kwh), this._money(tot.cost_eur))
-        + this._stat(t("n.feedIn"), this._kwh(tot.grid_export_kwh));
+        + this._stat(t("n.feedIn"), this._kwh(tot.grid_export_kwh), tot.feed_in_eur > 0 ? this._money(tot.feed_in_eur) : "");
     }
     // Hourly bars of the day by source; forecast hours lighter.
     const items = this._dayItems(this._dayK);
@@ -2550,7 +2560,9 @@ class EnergyCockpitPanel extends HTMLElement {
     const missing = (h.missing || []).map((id) => names.get(id) || id);
     const note = esc(t("day.note", { upTo: this._dayK === "today" && now ? t("hour", { h: now.hour }) : "" }))
       + (missing.length ? `<br><br>${t("day.noteMissing", { list: esc(missing.join(", ")) })}` : "");
-    this._put(box, `<div class="chead"><h3>${esc(t("day.title"))}</h3>${missing.length ? `<span class="badge" style="--c:var(--warnc)">${esc(t("day.missing", { n: missing.length }))}</span>` : ""}${info(note, t("day.about"))}</div>`
+    const dayHead = tot && tot.self_sufficiency != null
+      ? t(this._dayK === "today" ? "day.headToday" : "day.headYesterday", { p: pc(tot.self_sufficiency) }) : t("day.title");
+    this._put(box, `<div class="chead"><h3>${esc(dayHead)}</h3>${missing.length ? `<span class="badge" style="--c:var(--warnc)">${esc(t("day.missing", { n: missing.length }))}</span>` : ""}${info(note, t("day.about"))}</div>`
       + chart + `<div class="stats">${stats}</div>`);
   }
 
@@ -2603,10 +2615,11 @@ class EnergyCockpitPanel extends HTMLElement {
     const pk = tots.indexOf(Math.max(...tots));
     const sum = t("chart.sum", { total: kwh(tots.reduce((a, b) => a + b, 0)), peak: kwh(tots[pk] || 0), at: tip(Math.max(pk, 0)) });
     const legend = [["pv", "n.sun"], ["bat", "n.bat"], ["grid", "n.grid"], ...(dn > 0 ? [["ret", "n.feedIn"]] : [])];
-    return `<div class="chart"><svg viewBox="0 0 ${n * W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(t("chart.aria") + ". " + sum)}" data-hv="${key}">`
+    const fcl = items.some((x) => x?.fc) ? `<span class="fcl"><i style="--c:var(--grid)"></i>${esc(t("bat.forecast"))}</span>` : "";
+    return `<div class="chart"><span class="ymax" aria-hidden="true">${esc(kwh(up))}</span><svg viewBox="0 0 ${n * W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(t("chart.aria") + ". " + sum)}" data-hv="${key}">`
       + `${g}<line x1="0" x2="${n * W}" y1="${base}" y2="${base}" vector-effect="non-scaling-stroke" style="stroke:var(--rule-strong)"/></svg>`
       + `<div class="axis">${axis.map((a) => `<span>${esc(a)}</span>`).join("")}</div>`
-      + `<div class="mixl">${legend.map(([c, k]) => `<span><i style="--c:var(--${c})"></i>${esc(t(k))}</span>`).join("")}</div></div>`;
+      + `<div class="mixl">${legend.map(([c, k]) => `<span><i style="--c:var(--${c})"></i>${esc(t(k))}</span>`).join("")}${fcl}</div></div>`;
   }
 
   // The balance tab's one time control: day, month or year, and a step back to the one before.
@@ -2619,7 +2632,8 @@ class EnergyCockpitPanel extends HTMLElement {
     if (per === "day") { label = t(this._back ? "day.yesterday" : "day.today"); canBack = !!this._hist; }
     else if (per === "month") { label = b ? month(this._back ? b.last_month_label : b.month_label) : "…"; canBack = !!b?.last_month; }
     else label = b?.year_label || "…";
-    const step = per === "year" ? "" : `<span class="step"><button type="button" class="ib" data-act="step" data-d="-1" aria-label="${esc(t("per.prev"))}"${this._back || !canBack ? " disabled" : ""}>${uiIcon("chev", 18).replace("<svg", '<svg style="transform:rotate(90deg)"')}</button>`
+    if (per === "year") canBack = false; // only this year is kept so far
+    const step = `<span class="step"><button type="button" class="ib" data-act="step" data-d="-1" aria-label="${esc(t("per.prev"))}"${this._back || !canBack ? " disabled" : ""}>${uiIcon("chev", 18).replace("<svg", '<svg style="transform:rotate(90deg)"')}</button>`
       + `<b aria-live="polite">${esc(label)}</b><button type="button" class="ib" data-act="step" data-d="1" aria-label="${esc(t("per.next"))}"${this._back ? "" : " disabled"}>${uiIcon("chev", 18).replace("<svg", '<svg style="transform:rotate(-90deg)"')}</button></span>`;
     this._put(box, `<div class="seg" role="group" aria-label="${esc(t("bal.period"))}">${["day", "month", "year"].map((k) => `<button type="button" data-act="per" data-k="${k}" aria-pressed="${k === per}">${esc(t(`per.${k}`))}</button>`).join("")}</div>`
       + `${step}<span class="sp"></span>`
@@ -2790,8 +2804,11 @@ class EnergyCockpitPanel extends HTMLElement {
     const kwh = (v) => `${Math.round(v).toLocaleString(this._lang)} kWh`;
     const pc = (v) => (v == null ? "–" : `${Math.round(v * 100)} %`);
     const p = b[this._balK], label = cols.find(([k]) => k === this._balK)[1];
-    const m = b.month;
-    const head = m && m.savings_eur > 0 ? t("bal.head", { month: name(b.month_label), x: this._money(m.savings_eur) }) : t("bal.title");
+    const head = p.savings_eur > 0
+      ? (this._balK === "year" ? t("bal.headYear", { y: label, x: this._money(p.savings_eur) })
+        : this._balK === "month" ? t("bal.head", { month: name(label), x: this._money(p.savings_eur) })
+          : t("bal.headPast", { month: name(label), x: this._money(p.savings_eur) }))
+      : t("bal.headOf", { p: name(label) });
     // This month against last month, in percentage points of self-sufficiency.
     const lm = b.last_month;
     const pp = this._balK === "month" && lm?.self_sufficiency != null && p.self_sufficiency != null
@@ -2827,7 +2844,7 @@ class EnergyCockpitPanel extends HTMLElement {
     }
     const chart = this._bars(items, { axis, tip, key: "bal" });
     const note = t("bal.note") + (b.dynamic_configured ? t("bal.noteDyn") : "");
-    this._put(box, `<div class="chead"><h3>${esc(this._balK === "month" ? head : t("bal.headOf", { p: name(label) }))}</h3>${info(note, t("bal.how"))}</div>`
+    this._put(box, `<div class="chead"><h3>${esc(head)}</h3>${info(note, t("bal.how"))}</div>`
       + chart + `<div class="stats" aria-label="${esc(name(label))}">${stats}</div>`
       + (more ? `<details class="more"${this._balMore ? " open" : ""} id="balmore"><summary>${esc(t("bal.more"))} ${uiIcon("chev", 16)}</summary><div class="stats">${more}</div></details>` : ""));
   }
