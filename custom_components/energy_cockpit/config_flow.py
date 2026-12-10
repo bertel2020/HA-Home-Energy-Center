@@ -15,6 +15,7 @@ from .const import (
     CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT,
     CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, CONF_EV_CONNECTED, CONF_EV_CONSUMPTION,
     CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_TARGET_ENTITY,
+    CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_PHASES, DEFAULT_EV_PHASES,
     DEFAULT_BATTERY_RESERVE, DEFAULT_EV_CONSUMPTION, DEFAULT_EV_MAX_KW, DEFAULT_EV_MIN_PV_KW,
     DEFAULT_EV_TARGET,
     CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_CAPACITY,
@@ -43,6 +44,11 @@ CONSUMPTION = sel.NumberSelector(sel.NumberSelectorConfig(min=5, max=50, step=0.
 TARGET_ENTITY = sel.EntitySelector(sel.EntitySelectorConfig(domain=["number", "input_number", "sensor"]))
 MODE_ENTITY = sel.EntitySelector(sel.EntitySelectorConfig(domain=["select", "input_select"]))
 CONNECTED = sel.EntitySelector(sel.EntitySelectorConfig(domain="binary_sensor"))
+CURRENT = sel.EntitySelector(sel.EntitySelectorConfig(domain=["number", "input_number"]))
+ENABLE = sel.EntitySelector(sel.EntitySelectorConfig(domain=["switch", "input_boolean", "button", "input_button"]))
+DISABLE = sel.EntitySelector(sel.EntitySelectorConfig(domain=["button", "input_button"]))
+PHASES = vol.All(vol.Coerce(int), vol.In((1, 3)))
+BUTTONS = ("button", "input_button")
 
 POWER_KEYS = (CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_BATTERY_POWER, CONF_EV_POWER)
 POWER_LIST_KEYS = (CONF_PV_POWER, CONF_CONSUMERS)
@@ -85,6 +91,10 @@ def car_schema(v: dict[str, Any]) -> vol.Schema:
         vol.Required(CONF_EV_TARGET, default=v.get(CONF_EV_TARGET, DEFAULT_EV_TARGET)): PERCENT,
         _opt(CONF_EV_MODE_ENTITY, v): MODE_ENTITY,
         _opt(CONF_EV_CONNECTED, v): CONNECTED,
+        _opt(CONF_EV_CURRENT, v): CURRENT,
+        _opt(CONF_EV_ENABLE, v): ENABLE,
+        _opt(CONF_EV_DISABLE, v): DISABLE,
+        vol.Required(CONF_EV_PHASES, default=v.get(CONF_EV_PHASES, DEFAULT_EV_PHASES)): PHASES,
         vol.Required(CONF_EV_MAX_KW, default=v.get(CONF_EV_MAX_KW, DEFAULT_EV_MAX_KW)): KW,
         vol.Required(CONF_EV_MIN_PV_KW, default=v.get(CONF_EV_MIN_PV_KW, DEFAULT_EV_MIN_PV_KW)): KW,
         vol.Required(CONF_EV_CONSUMPTION, default=v.get(CONF_EV_CONSUMPTION, DEFAULT_EV_CONSUMPTION)): CONSUMPTION,
@@ -135,9 +145,16 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
             errors[key] = "entity_not_found"
         elif unit not in PRICE_UNITS:
             errors[key] = "invalid_price_unit"
-    for key in (CONF_EV_TARGET_ENTITY, CONF_EV_MODE_ENTITY, CONF_EV_CONNECTED):
+    for key in (CONF_EV_TARGET_ENTITY, CONF_EV_MODE_ENTITY, CONF_EV_CONNECTED, CONF_EV_CURRENT, CONF_EV_ENABLE, CONF_EV_DISABLE):
         if data.get(key) and hass.states.get(data[key]) is None:
             errors[key] = "entity_not_found"
+    # Own wallbox control needs the current and a way to start and stop: a switch, or two buttons.
+    if data.get(CONF_EV_CURRENT) and not data.get(CONF_EV_ENABLE):
+        errors.setdefault(CONF_EV_ENABLE, "needs_enable")
+    if data.get(CONF_EV_ENABLE) and not data.get(CONF_EV_CURRENT):
+        errors.setdefault(CONF_EV_CURRENT, "needs_current")
+    if str(data.get(CONF_EV_ENABLE, "")).split(".", 1)[0] in BUTTONS and not data.get(CONF_EV_DISABLE):
+        errors.setdefault(CONF_EV_DISABLE, "needs_disable")
     if data.get(CONF_HOUSE_POWER) and data.get(CONF_HOUSE_POWER) == data.get(CONF_GRID_POWER):
         errors[CONF_HOUSE_POWER] = "same_as_grid"
     # One sensor in two roles counts its power twice and breaks the balance. The first role keeps

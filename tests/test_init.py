@@ -685,3 +685,101 @@ async def test_solar_share_sensor_of_charging(fixed_time, hass: HomeAssistant) -
     assert float(st.state) == 70.0  # (10 + 2 + 9) of 30 kWh
     assert st.attributes["month_kwh"] == 30.0 and st.attributes["month_sessions"] == 2
     assert st.attributes["last_session_share"] == 90.0 and st.attributes["last_session_kwh"] == 10.0
+
+
+async def test_own_wallbox_control_replaces_the_evcc_mode(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
+    """Keba style: the current as a number, start and stop as buttons; the cockpit's own mode drives them."""
+    from custom_components.energy_cockpit.config_flow import validate
+
+    _states(hass)
+    hass.states.async_set("sensor.wallbox", "0", W)
+    hass.states.async_set("sensor.ev_soc", "49", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    hass.states.async_set("binary_sensor.plugged", "on")
+    amps = {"min": 6, "max": 16, "step": 1, ATTR_UNIT_OF_MEASUREMENT: "A"}
+    hass.states.async_set("number.keba_current", "6", amps)
+    hass.states.async_set("button.keba_enable", "unknown")
+    hass.states.async_set("button.keba_disable", "unknown")
+    conf = {**MAPPING, "ev_power": "sensor.wallbox", "ev_soc": "sensor.ev_soc", "ev_capacity": 94.9, "ev_target": 80,
+            "ev_connected": "binary_sensor.plugged", "ev_current": "number.keba_current",
+            "ev_enable": "button.keba_enable", "ev_disable": "button.keba_disable", "ev_phases": 3}
+    assert validate(hass, conf) == {}
+    assert validate(hass, {**conf, "ev_disable": None}) == {"ev_disable": "needs_disable"}
+    assert validate(hass, {**conf, "ev_current": None}) == {"ev_current": "needs_current"}
+    entry = MockConfigEntry(domain=DOMAIN, data=conf)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    pressed, currents = [], []
+
+    async def press(call):
+        pressed.append(call.data["entity_id"])
+
+    async def set_value(call):
+        currents.append(call.data["value"])
+        hass.states.async_set(call.data["entity_id"], str(call.data["value"]), amps)
+
+    hass.services.async_register("button", "press", press)
+    hass.services.async_register("number", "set_value", set_value)
+    coordinator = entry.runtime_data
+    mode = "select.energy_cockpit_charging_mode"
+    assert hass.states.get(mode).state == "pv"
+    assert hass.states.get("switch.energy_cockpit_charging_automation").state == "off"  # can be switched on
+    assert coordinator.can_automate()
+
+    # Solar only, the grid imports: stop once, then nothing more to say.
+    await coordinator.async_drive_charger()
+    await coordinator.async_drive_charger()
+    assert pressed == ["button.keba_disable"] and currents == []
+
+    # Now: the highest current, then start.
+    await hass.services.async_call("select", "select_option", {"entity_id": mode, "option": "now"}, blocking=True)
+    assert currents == [16] and pressed[-1] == "button.keba_enable"
+    assert coordinator.payload()["ev"]["mode"] == "now" and coordinator.payload()["ev"]["mode_options"] == ["off", "pv", "now"]
+
+    # Back to solar with 6 kW export: it keeps charging with what the sun gives, 8 A on three phases.
+    hass.states.async_set("sensor.grid", "-6", KW)
+    await coordinator.async_refresh()
+    await hass.services.async_call("select", "select_option", {"entity_id": mode, "option": "pv"}, blocking=True)
+    assert currents[-1] == 8 and pressed[-1] == "button.keba_enable"
+
+    # The panel switches it off.
+    admin = await hass_ws_client(hass)
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_control", "mode": "off"})
+    assert (await admin.receive_json())["success"]
+    assert pressed[-1] == "button.keba_disable" and hass.states.get(mode).state == "off"
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_control", "mode": "turbo"})
+    assert (await admin.receive_json())["error"]["code"] == "invalid_mode"
+
+    # Unplugged: the wallbox is left alone.
+    hass.states.async_set("binary_sensor.plugged", "off")
+    await coordinator.async_refresh()
+    n = len(pressed)
+    await coordinator.async_set_own_mode("now")
+    assert len(pressed) == n
+
+    # The automation switches the own mode by the plan and gives it back when turned off.
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+
+    hass.states.async_set("binary_sensor.plugged", "on")
+    await coordinator.async_set_own_mode("pv")
+    t0 = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+    hours = []
+    for i in range(12):
+        t = t0 + timedelta(hours=i)
+        local = t.astimezone(dt_util.get_default_time_zone())
+        hours.append({"t": t.isoformat(), "day": local.date().isoformat(), "hour": local.hour,
+                      "kind": "now" if i == 0 else "forecast", "price": 0.10 if 2 <= i <= 4 else 0.40, "surplus": 0})
+    coordinator._history = (t0, dt_util.utcnow(), {"available": True, "hours": hours})
+    ready_by = (dt_util.now() + timedelta(hours=7)).strftime("%H:00")
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "auto": True,
+                                   "week": [{"t": ready_by, "goal": None, "unit": "%"}] * 7})
+    assert (await admin.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert hass.states.get(mode).state == "off" and coordinator.sched["log"][-1]["k"] == "mode"
+    assert pressed[-1] == "button.keba_disable"
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "auto": False})
+    assert (await admin.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert hass.states.get(mode).state == "pv" and coordinator.sched["log"][-1] == {**coordinator.sched["log"][-1], "k": "release", "mode": "pv"}

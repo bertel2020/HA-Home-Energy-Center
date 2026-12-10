@@ -18,17 +18,20 @@ from .coordinator import EnergyCockpitConfigEntry, EnergyCockpitCoordinator
 async def async_setup_entry(
     hass: HomeAssistant, entry: EnergyCockpitConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    """Add the switch once a car with a charge mode entity is mapped (a mapping change reloads)."""
+    """Add the switch once the cockpit drives the wallbox or a charge mode entity is mapped.
+
+    A mapping change reloads the entry.
+    """
     coordinator = entry.runtime_data
-    if coordinator.conf.get(CONF_EV_POWER) and coordinator.conf.get(CONF_EV_MODE_ENTITY):
+    if coordinator.own_control or (coordinator.conf.get(CONF_EV_POWER) and coordinator.conf.get(CONF_EV_MODE_ENTITY)):
         async_add_entities([ChargingAutomationSwitch(coordinator)])
 
 
 class ChargingAutomationSwitch(CoordinatorEntity[EnergyCockpitCoordinator], SwitchEntity):
     """The same as "Lademodus automatisch schalten" in the panel; both stay in step.
 
-    Unavailable while the mapped charge mode cannot be driven (it needs off, now and a solar
-    mode). Turning it off hands mode and target back, like the panel does.
+    Unavailable while a mapped charge mode entity cannot be driven (it needs off, now and a
+    solar mode); the cockpit's own charge mode always can. Turning it off hands mode and target back, like the panel does.
     """
 
     _attr_has_entity_name = True

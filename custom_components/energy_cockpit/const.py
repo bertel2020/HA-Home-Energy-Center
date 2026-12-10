@@ -22,6 +22,11 @@ CONF_EV_TARGET: Final = "ev_target"  # fixed target charge level in %
 CONF_EV_TARGET_ENTITY: Final = "ev_target_entity"  # e.g. evcc limit SoC (number)
 CONF_EV_MODE_ENTITY: Final = "ev_mode_entity"  # e.g. evcc charge mode (select)
 CONF_EV_CONNECTED: Final = "ev_connected"  # binary_sensor: car plugged in
+# Own wallbox control (replaces evcc): the charging current and a way to start and stop charging.
+CONF_EV_CURRENT: Final = "ev_current"  # number (A), e.g. Keba charging current
+CONF_EV_ENABLE: Final = "ev_enable"  # switch / input_boolean, or a button that starts charging
+CONF_EV_DISABLE: Final = "ev_disable"  # button that stops charging, with a start button
+CONF_EV_PHASES: Final = "ev_phases"  # 1 or 3
 CONF_EV_MAX_KW: Final = "ev_max_kw"
 CONF_EV_MIN_PV_KW: Final = "ev_min_pv_kw"
 CONF_EV_CONSUMPTION: Final = "ev_consumption"  # kWh per 100 km
@@ -60,6 +65,9 @@ SCHEDULE_STORE_VERSION: Final = 1
 # The scheduler switches between "off", "now" and a solar-only mode, named "pv" in older evcc
 # versions and "smart" in newer ones.
 SCHEDULE_PV_MODES: Final = ("pv", "smart")
+# The cockpit's own charge mode, when it drives the wallbox itself.
+OWN_MODES: Final = ("off", "pv", "now")
+DEFAULT_EV_PHASES: Final = 3
 
 PANEL_URL: Final = "energy-cockpit"
 PANEL_ELEMENT: Final = "energy-cockpit-panel"

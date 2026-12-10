@@ -1418,8 +1418,11 @@ class EnergyCockpitPanel extends HTMLElement {
     if (box._html !== html) { box.innerHTML = html; box._html = html; }
     box.hidden = false;
     const w = box.offsetWidth, h = box.offsetHeight;
-    const top = above - h - 8 >= 8 ? above - h - 8 : below + 8;
-    box.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, x - w / 2))}px`;
+    // Inside the detail sheet the box stays within the sheet, not just the window.
+    const fr = el.closest(".sheet")?.getBoundingClientRect() || { left: 0, right: innerWidth, top: 0 };
+    const lo = Math.max(8, fr.left + 8), hi = Math.min(innerWidth, fr.right) - w - 8;
+    const top = above - h - 8 >= fr.top + 8 ? above - h - 8 : below + 8;
+    box.style.left = `${Math.max(lo, Math.min(hi, x - w / 2))}px`;
     box.style.top = `${top}px`;
   }
 

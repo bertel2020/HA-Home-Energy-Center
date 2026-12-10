@@ -86,6 +86,14 @@
           "sun": "Sonne zuerst",
           "now": "Sofort"
         }
+      },
+      "ev_mode": {
+        "name": "Lademodus",
+        "state": {
+          "off": "Aus",
+          "pv": "Nur Sonne",
+          "now": "Sofort"
+        }
       }
     },
     "number": {
@@ -96,7 +104,7 @@
   },
   "exceptions": {
     "not_controllable": {
-      "message": "Der Lademodus muss off, now und einen Sonnenmodus (pv oder smart) anbieten."
+      "message": "Die Automatik braucht entweder die Wallbox (Ladestrom und Start/Stopp) oder einen Lademodus mit off, now und einem Sonnenmodus (pv oder smart)."
     }
   }
 }

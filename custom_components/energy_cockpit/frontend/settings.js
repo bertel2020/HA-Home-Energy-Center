@@ -19,10 +19,14 @@ const KINDS = {
   price: (id, st) => /^(sensor|input_number|number)\./.test(id) && PRICE_UNITS.includes(unitOf(st).replace(/\s/g, "").toLowerCase()),
   target: (id) => /^(number|input_number|sensor)\./.test(id) && !own(id),
   mode: (id) => /^(select|input_select)\./.test(id),
+  current: (id, st) => /^(number|input_number)\./.test(id) && unitOf(st) === "A" && !own(id),
+  enable: (id) => /^(switch|input_boolean|button|input_button)\./.test(id) && !own(id),
+  disable: (id) => /^(button|input_button)\./.test(id) && !own(id),
   binary: (id) => id.startsWith("binary_sensor.") && !own(id),
 };
 
-// adv: behind "more options"; when: only shown once that field has a value; unless: hidden once it has one.
+// adv: behind "more options"; when: only shown once that field has a value; unless: hidden once it has one;
+// button: only shown while that field holds a button.
 // Labels and help texts come from i18n.js: set.sec.<id>, set.f.<key>, set.h.<key> (help: true).
 const SECTIONS = [
   { id: "grid", icon: "grid", fields: [
@@ -46,7 +50,11 @@ const SECTIONS = [
     { k: "ev_soc", kind: "soc", when: "ev_power" },
     { k: "ev_capacity", t: "num", unit: "kWh", min: 1, max: 250, step: 0.1, when: "ev_power" },
     { k: "ev_connected", kind: "binary", when: "ev_power" },
-    { k: "ev_mode_entity", kind: "mode", when: "ev_power", help: true },
+    { k: "ev_current", kind: "current", when: "ev_power", help: true },
+    { k: "ev_enable", kind: "enable", when: "ev_power", help: true },
+    { k: "ev_disable", kind: "disable", when: "ev_power", button: "ev_enable", help: true },
+    { k: "ev_phases", t: "num", unit: "", min: 1, max: 3, step: 2, def: 3, when: "ev_current", help: true },
+    { k: "ev_mode_entity", kind: "mode", when: "ev_power", unless: "ev_current", adv: true, help: true },
     { k: "ev_target_entity", kind: "target", when: "ev_power", help: true },
     { k: "ev_target", t: "num", unit: "%", min: 0, max: 100, step: 1, def: 80, when: "ev_power", unless: "ev_target_entity" },
     { k: "ev_max_kw", t: "num", unit: "kW", min: 0.5, max: 50, step: 0.1, def: 11, when: "ev_power", adv: true },
@@ -286,6 +294,7 @@ export class SettingsView {
     const d = this.draft;
     if (f.when && !d[f.when]) return false;
     if (f.unless && d[f.unless]) return false;
+    if (f.button && !/^(input_)?button\./.test(d[f.button] || "")) return false;
     return true;
   }
 

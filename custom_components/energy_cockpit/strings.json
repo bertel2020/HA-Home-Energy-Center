@@ -86,6 +86,14 @@
           "sun": "Solar first",
           "now": "Now"
         }
+      },
+      "ev_mode": {
+        "name": "Charging mode",
+        "state": {
+          "off": "Off",
+          "pv": "Solar only",
+          "now": "Now"
+        }
       }
     },
     "number": {
@@ -96,7 +104,7 @@
   },
   "exceptions": {
     "not_controllable": {
-      "message": "The charge mode entity must offer off, now and a solar mode (pv or smart)."
+      "message": "Charging needs either the wallbox (charging current and start/stop) or a charge mode entity that offers off, now and a solar mode (pv or smart)."
     }
   }
 }

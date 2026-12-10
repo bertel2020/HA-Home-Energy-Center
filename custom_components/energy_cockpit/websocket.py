@@ -102,7 +102,7 @@ async def ws_history(
 async def ws_ev_control(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Set the charge mode or the target of the mapped entities (e.g. evcc). Admins only.
+    """Set the charge mode (the cockpit's own or a mapped entity, e.g. evcc) or the target. Admins only.
 
     Only the two entities chosen in the options can be changed, and only to values the
     entity itself offers, so the panel cannot be used to call arbitrary services.
@@ -112,6 +112,14 @@ async def ws_ev_control(
         connection.send_error(msg["id"], "not_loaded", "Energy Cockpit is not loaded")
         return
     conf = coordinator.conf
+    if "mode" in msg and coordinator.own_control:
+        try:
+            await coordinator.async_set_own_mode(msg["mode"])
+        except ValueError:
+            connection.send_error(msg["id"], "invalid_mode", "Unknown charge mode")
+            return
+        connection.send_result(msg["id"])
+        return
     if "mode" in msg:
         entity_id = conf.get(CONF_EV_MODE_ENTITY)
         state = hass.states.get(entity_id) if entity_id else None
@@ -190,7 +198,7 @@ async def ws_ev_schedule(
         connection.send_error(msg["id"], "not_loaded", "Energy Cockpit is not loaded")
         return
     if msg.get("auto") and not coordinator.can_automate():
-        connection.send_error(msg["id"], "not_controllable", "The charge mode entity must offer off, now and a solar mode")
+        connection.send_error(msg["id"], "not_controllable", "Needs the wallbox, or a charge mode entity with off, now and a solar mode")
         return
     await coordinator.async_set_schedule({k: v for k, v in msg.items() if k not in ("type", "id")})
     connection.send_result(msg["id"])
