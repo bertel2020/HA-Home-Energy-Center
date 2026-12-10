@@ -1145,13 +1145,26 @@ class EnergyCockpitPanel extends HTMLElement {
         .map((target) => target.k));
     }
 
+    // Surplus: solar left after the house without the car. It goes to the battery, the car or the grid;
+    // those targets form their own group and their solar lines turn green.
+    const evW = s.ev ?? d.ev?.w ?? 0;
+    const sur = s.house == null ? 0 : Math.min(s.pv_total, Math.max(0, s.pv_total - (s.house - evW)));
+    const grouped = sur >= 50;
+    if (grouped) {
+      for (const st of destinations) {
+        if (!["bat", "grid", "ev"].includes(st.k)) continue;
+        st.grp = "sur";
+        for (const lane of st.lanes) if (lane.c === "pv") lane.tone = "ok";
+      }
+    }
     const distributed = s.house == null ? null : s.house + s.battery_charge + (s.grid_export ?? 0);
     const hub = {
       label: t("tiles.distributed"),
       value: distributed,
       valueText: fmt(distributed),
-      mix: distributed == null ? [] : [{ c: "pv", w: s.pv_total }, { c: "bat", w: s.battery_discharge },
-        { c: gridNa ? "idle" : "grid", w: s.grid_import ?? 0 }],
+      mix: distributed == null ? [] : [{ c: "pv", w: s.pv_total - (grouped ? sur : 0), lw: s.pv_total }, ...(grouped ? [{ c: "ok", w: sur, n: "hub.surplus" }] : []),
+        { c: "bat", w: s.battery_discharge }, { c: gridNa ? "idle" : "grid", w: s.grid_import ?? 0 }],
+      groups: grouped ? { house: t("tiles.grpHouse", { x: fmt(Math.max(0, s.house - evW)) }), sur: t("tiles.grpSur", { x: fmt(sur) }) } : null,
       caption: distributed == null ? t("hub.mixUnknown") : s.estimated ? t("hub.mixEst") : "",
       // Same figure as the headline chip and the balance: share of the house from sun and battery.
       own: distributed != null && s.mix ? s.mix.sun + s.mix.battery : undefined,

@@ -78,7 +78,8 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
 .tm>svg.ln{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:-1}
 .tm .col{display:flex;flex-direction:column;gap:9px;min-width:0}
 .tm .src{grid-column:1}.tm .mid{grid-column:2}.tm .dst{grid-column:3}
-.tm .col h4{margin:0 0 0 4px;font:500 13px/1.2 var(--sans);color:var(--faint)}
+.tm .col h4{margin:0 0 0 4px;font:500 13px/1.2 var(--sans);color:var(--faint);font-variant-numeric:tabular-nums}
+.tm .col h4.grp-sur{margin-top:8px;padding-top:12px;border-top:1px dashed color-mix(in srgb,var(--ok) 45%,transparent);color:color-mix(in srgb,var(--ok) 80%,var(--ink))}
 
 /* Tiles: plain surface, hairline, soft lift; a rim light along the top edge in dark mode */
 .tm .tile{--c:var(--mute);--c2:color-mix(in srgb,var(--c),#fff 40%);position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:3px 10px;width:100%;min-height:50px;padding:8px 12px;
@@ -285,6 +286,9 @@ export class TileMap {
     // Keep the remaining cards in their familiar order while live values change; "rest" stays last.
     const ordered = leader ? [leader, ...targets.filter((s) => s !== leader)] : targets;
     ordered.sort((a, b) => (a.k === "rest") - (b.k === "rest"));
+    // With a surplus the targets split into the house and what the surplus feeds.
+    const grp = model.hub.groups;
+    if (grp) ordered.sort((a, b) => (a.grp === "sur") - (b.grp === "sur"));
     const all = [...sources, ...ordered];
     this.byKey = new Map(all.map((s) => [s.k, s]));
     const groups = [sources, ordered].map((stations) => ({
@@ -296,7 +300,7 @@ export class TileMap {
       this.opts.onSelect?.(null);
     }
 
-    const sig = JSON.stringify([vertical, [...this.allIdle], ...groups.map(({ visible, idle }) => [visible.map((s) => s.k), idle.map((s) => [s.k, s.label])])]);
+    const sig = JSON.stringify([vertical, !!grp, ordered.filter((s) => s.grp).map((s) => s.k), [...this.allIdle], ...groups.map(({ visible, idle }) => [visible.map((s) => s.k), idle.map((s) => [s.k, s.label])])]);
     let focusKey = null;
     if (sig !== this.sig) {
       this.sig = sig;
@@ -315,8 +319,12 @@ export class TileMap {
           + (hidden.length ? `<button class="chip" type="button" data-all="${cls}" data-first="${esc(hidden[0].k)}" title="${esc(names)}" aria-label="${esc(this._t("tiles.moreIdle", { n: hidden.length, names }))}">+${hidden.length}</button>` : "")
           + "</div>";
       };
-      const column = (cls, key, { visible, idle }) =>
-        `<div class="col ${cls}">${visible.length || idle.length ? `<h4>${esc(this._t(key))}</h4>` : ""}${visible.map(tile).join("")}${chips(cls, idle)}</div>`;
+      const column = (cls, key, { visible, idle }) => {
+        const home = visible.filter((s) => s.grp !== "sur"), sur = visible.filter((s) => s.grp === "sur");
+        if (cls !== "dst" || !grp || !sur.length) return `<div class="col ${cls}">${visible.length || idle.length ? `<h4>${esc(this._t(key))}</h4>` : ""}${visible.map(tile).join("")}${chips(cls, idle)}</div>`;
+        return `<div class="col ${cls}">${home.length ? `<h4 data-g="house"></h4>${home.map(tile).join("")}` : ""}`
+          + `<h4 class="grp-sur" data-g="sur"></h4>${sur.map(tile).join("")}${chips(cls, idle)}</div>`;
+      };
       this.root.innerHTML = `<svg class="ln" aria-hidden="true"><defs><linearGradient id="${this.uid}c"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".75" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff"/></linearGradient></defs></svg>`
         + column("src", "tiles.sources", groups[0])
         + '<div class="mid"><button class="hub" data-k="house" type="button" aria-pressed="false" aria-haspopup="dialog"><span class="halo"></span><span class="ticks"></span><span class="track"></span><span class="hub-ring"></span><span class="disc"></span><span class="hub-reading"></span><span class="hub-peek" aria-hidden="true"></span></button><ul class="hub-legend"></ul></div>'
@@ -326,6 +334,7 @@ export class TileMap {
     for (const s of groups[0].visible) this._fill(s, false);
     for (const s of groups[1].visible) this._fill(s, true, s === leader);
     this._hub(model.hub);
+    for (const h of this.root.querySelectorAll("h4[data-g]")) h.textContent = grp?.[h.dataset.g] ?? "";
     if (!vertical) this._lines(...groups.map(({ visible }) => visible.filter((s) => !s.na && s.lanes.some((lane) => lane.w > 0))));
     this._applySel();
     this._peek();
@@ -385,16 +394,18 @@ export class TileMap {
     let end = 0;
     const parts = h.mix.filter((part) => part.w > 0), gap = parts.length > 1 ? 1.2 : 0;
     const stops = [];
-    parts.forEach((part) => {
+    parts.forEach((part, i) => {
       const start = end;
       end += part.w / total * 100;
-      stops.push(`var(--${part.c}) ${(start + gap / 2).toFixed(2)}% ${(end - gap / 2).toFixed(2)}%`);
-      if (gap) stops.push(`transparent ${(end - gap / 2).toFixed(2)}% ${(end + gap / 2).toFixed(2)}%`);
+      // The surplus is part of the sun: it joins the sun's arc without a gap.
+      const joinPrev = part.c === "ok", joinNext = parts[i + 1]?.c === "ok";
+      stops.push(`var(--${part.c}) ${(start + (joinPrev ? 0 : gap / 2)).toFixed(2)}% ${(end - (joinNext ? 0 : gap / 2)).toFixed(2)}%`);
+      if (gap && !joinNext) stops.push(`transparent ${(end - gap / 2).toFixed(2)}% ${(end + gap / 2).toFixed(2)}%`);
     });
     const mix = stops.join(", ");
     const names = { pv: "n.sun", bat: "n.bat", grid: "n.grid" };
-    this.root.querySelector(".hub-legend").innerHTML = parts.filter((part) => names[part.c])
-      .map((part) => `<li style="--o:var(--${part.c})"><i></i>${esc(this._t(names[part.c]))} ${esc(this.opts.fmt(part.w))}</li>`).join("");
+    this.root.querySelector(".hub-legend").innerHTML = parts.filter((part) => part.n || names[part.c])
+      .map((part) => `<li style="--o:var(--${part.c})"><i></i>${esc(this._t(part.n || names[part.c]))} ${esc(this.opts.fmt(part.lw ?? part.w))}</li>`).join("");
     if (mix) el.style.setProperty("--mix", mix);
     else el.style.removeProperty("--mix");
     const biggest = h.mix.reduce((best, part) => (part.w > (best?.w ?? 0) ? part : best), null);
@@ -455,7 +466,7 @@ export class TileMap {
         lanes.forEach((lane, i) => {
           const key = `${s.k}:${lane.c}`;
           live.add(key);
-          const color = lane.na ? "idle" : lane.c, to = lane.na ? "idle" : end || color;
+          const color = lane.na ? "idle" : lane.tone || lane.c, to = lane.na ? "idle" : lane.tone || end || color;
           const th = widths[i], offset = at + th / 2;
           at += th + gapW;
           const dy = radius * Math.sin(angle) + offset;
