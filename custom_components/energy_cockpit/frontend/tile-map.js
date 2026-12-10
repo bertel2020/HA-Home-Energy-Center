@@ -133,10 +133,13 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
 
 /* Targets: value on the right; the biggest one leads, tinted and larger */
 .tm .dst .tile .tv b{text-align:right}
-.tm .tile[data-primary]{grid-template-columns:auto minmax(0,1fr);padding:11px 14px;border-color:color-mix(in srgb,var(--c) 35%,var(--hair));
+/* All targets share one size; the biggest is only tinted, not larger */
+.tm .dst .tile{min-height:64px}
+.tm .tile[data-primary]{border-color:color-mix(in srgb,var(--c) 35%,var(--hair));
   background:linear-gradient(135deg,color-mix(in srgb,var(--c) 12%,var(--tile)),var(--tile) 70%);box-shadow:var(--lift),0 18px 40px -22px color-mix(in srgb,var(--c) 70%,transparent)}
-.tm .tile[data-primary] .jw{width:42px;height:42px;border-radius:14px}.tm .tile[data-primary] .jw svg{width:22px;height:22px}
-.tm .tile[data-primary] .tv b{font-size:30px;letter-spacing:-.04em}.tm .tile[data-primary] .tv span{font-size:15px}
+/* Battery as a target: its charge level as a slim bar in the second line */
+.tm .tile-origin .mb.soc{width:56px;gap:0;background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.tm .tile-origin .mb.soc i{background:var(--c)}
 
 /* Idle devices: quiet outlined chips, still reachable */
 .tm .idle-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0 0 4px;font-size:12px;color:var(--faint)}
@@ -211,7 +214,7 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
   .tm.v .src .tile-extra{grid-column:3;grid-row:1}
   .tm.v .src .spw{margin-top:0}
 .tm.v .tile small{white-space:normal}
-.tm.v .tile[data-primary] .tv b{font-size:30px}
+.tm.v .dst .tile small{white-space:nowrap}
 `;
 
 export class TileMap {
@@ -370,10 +373,12 @@ export class TileMap {
     const [num, unit] = s.na ? [this._t("offline"), ""] : splitUnit(text);
     const value = `<span class="tv"><b${s.na ? ' class="na"' : ""}>${esc(num)}</b>${unit ? `<span>${esc(unit)}</span>` : ""}</span>`;
     const pct = (x) => Math.max(0, Math.min(100, x));
-    const extra = s.soc != null && s.k === "bat"
+    const socLine = target && s.k === "bat" && s.soc != null
+      ? `<span class="tile-origin"><span class="mb soc" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, s.soc))}%"></i></span>${esc([`${Math.round(s.soc)} %`, s.sub].filter(Boolean).join(" · "))}</span>` : "";
+    const extra = s.soc != null && s.k === "bat" && !target
       ? `<span class="tile-extra socb"><span class="soc-track"><i style="width:${pct(s.soc)}%"></i>${s.reserve ? `<u style="left:${pct(s.reserve)}%"></u>` : ""}</span>${Math.round(s.soc)} %</span>`
       : !target && s.series ? `<span class="tile-extra">${spark(s.series, color, false, true, `s:${s.k}`)}</span>` : "";
-    const inline = target && !primary;
+    const inline = target;
     el.classList.toggle("idle", !(s.value > 0) || !!s.na);
     el.classList.toggle("est", !!s.na && s.k === "grid");
     el.classList.toggle("plain", s.c === "ink" && !primary);
@@ -384,7 +389,7 @@ export class TileMap {
     el.title = label;
     el.innerHTML = `<span class="jw">${icon(s.icon)}</span><span class="tile-body"><span class="tile-label"><span class="nm">${esc(label)}</span>`
       + (status ? `<span class="tile-status">${esc(status)}</span>` : "") + "</span>"
-      + (inline ? "" : value) + (caption ? `<small>${esc(caption)}</small>` : origin) + "</span>"
+      + (inline ? "" : value) + (socLine || (caption ? `<small>${esc(caption)}</small>` : origin)) + "</span>"
       + (inline ? value : "") + extra;
   }
 
