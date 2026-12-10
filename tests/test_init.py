@@ -380,9 +380,22 @@ async def _setup_car(hass: HomeAssistant, mode: str = "pv", options: list[str] |
         local = t.astimezone(dt_util.get_default_time_zone())
         hours.append({"t": t.isoformat(), "day": local.date().isoformat(), "hour": local.hour,
                       "kind": "now" if i == 0 else "forecast", "price": 0.10 if 2 <= i <= 4 else 0.40, "surplus": 0})
-    coordinator._history = (t0, dt_util.utcnow(), {"available": True, "hours": hours})
+    coordinator._history = (t0, dt_util.utcnow(), {"available": True, "hours": hours, "tariff_dynamic": True})
     ready_by = (dt_util.now() + timedelta(hours=7)).strftime("%H:00")
     return entry, coordinator, calls, ready_by
+
+
+async def test_without_a_dynamic_tariff_cheapest_plans_solar_first(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
+    """Hourly means of a fixed tariff are no prices to wait for: "cheapest" plans like solar first."""
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    coordinator._history[2]["tariff_dynamic"] = False
+    admin = await hass_ws_client(hass)
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "week": [{"t": ready_by}] * 7, "auto": False})
+    assert (await admin.receive_json())["success"]
+    sched = coordinator.payload()["ev"]["schedule"]
+    assert sched["dynamic"] is False and sched["settings"]["strategy"] == "cheap"
+    assert [s["mode"] for s in sched["plan"]["slots"][:3]] != ["off", "off", "now"]
+    assert sched["plan"]["cost_eur"] == sched["alts"]["sun"]["cost_eur"]
 
 
 async def test_schedule_plans_and_switches_the_charge_mode(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
@@ -1034,7 +1047,7 @@ async def test_own_wallbox_control_replaces_the_evcc_mode(fixed_time, hass: Home
         local = t.astimezone(dt_util.get_default_time_zone())
         hours.append({"t": t.isoformat(), "day": local.date().isoformat(), "hour": local.hour,
                       "kind": "now" if i == 0 else "forecast", "price": 0.10 if 2 <= i <= 4 else 0.40, "surplus": 0})
-    coordinator._history = (t0, dt_util.utcnow(), {"available": True, "hours": hours})
+    coordinator._history = (t0, dt_util.utcnow(), {"available": True, "hours": hours, "tariff_dynamic": True})
     ready_by = (dt_util.now() + timedelta(hours=7)).strftime("%H:00")
     await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "auto": True,
                                    "week": [{"t": ready_by, "goal": None, "unit": "%"}] * 7})

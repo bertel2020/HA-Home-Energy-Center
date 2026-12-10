@@ -492,7 +492,10 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     price_at = price_function(coordinator, means, listed)
     soc_now = coordinator.inputs.battery_soc if coordinator.inputs else None
     result = build_timeline(conf, means, forecast, now, tz, price_at, coordinator.feed_in_eur_kwh(), soc_now)
-    add_price_curve(result, sum(1 for t in listed if t > current) >= 3, spot_function(hass, conf, means, now), coordinator.price_eur_kwh())
+    # Dynamic: the own tariff lists the coming hours. Otherwise "cheapest" has nothing to choose from.
+    dynamic = sum(1 for t in listed if t > current) >= 3
+    add_price_curve(result, dynamic, spot_function(hass, conf, means, now), coordinator.price_eur_kwh())
+    result["tariff_dynamic"] = dynamic
     result["forecast"]["calibration"] = None if cal is None else {"factor": cal["overall"], "days": cal["days"], "n": cal["n"]}
     result["available"] = True
     result["generated"] = now.isoformat()

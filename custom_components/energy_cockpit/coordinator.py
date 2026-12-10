@@ -761,6 +761,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "auto": bool(sc.get("auto")), "can_auto": self.can_automate(),
             "paused": bool(sc.get("paused_until")), "paused_until": sc.get("paused_until"), "held": sc.get("restore") is not None,
             "settings": settings, "next": None, "state": "none", "plan": None, "alts": None, "deadline": None, "now": None,
+            # Whether the own tariff lists the coming hours: only then "cheapest" is a choice of its own.
+            "dynamic": bool(self._history and self._history[2].get("tariff_dynamic")),
             "log": list(reversed(sc.get("log") or [])),
             "calendar": [{"at": d["at"].isoformat(), "goal": d["goal"], "unit": d["unit"], "title": d["title"]}
                          for d in self._calendar if d["at"] > now][:30],
@@ -806,6 +808,9 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 slots = slots_from_hours(hist["hours"], now, self.surplus_w, price, appt["at"])
                 strategies = self.strategies()
                 chosen = sc.get("strategy") if sc.get("strategy") in strategies else "cheap"
+                # Without a dynamic tariff "cheapest" would chase past hourly means: solar first instead.
+                if not out["dynamic"] and chosen == "cheap":
+                    chosen = "sun"
                 co2, grams = self._co2_for(slots)
                 plans = {s: charge_schedule(
                     slots=slots, need_kwh=need, max_kw=max_kw, min_pv_kw=min_pv_kw, feed_in=self.feed_in_eur_kwh(),

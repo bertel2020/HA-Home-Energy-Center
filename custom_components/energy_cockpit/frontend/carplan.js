@@ -40,7 +40,8 @@ function model(P, ev, sc) {
   // A time, with the weekday when it is not today.
   const tm = (iso) => (P._haDate(iso) === today ? hm(iso) : `${new Date(iso).toLocaleDateString(lc, { weekday: "short", timeZone })} ${hm(iso)}`);
   const p = ev.plan || {}, nx = sc.next, plan = sc.state === "ok" ? sc.plan : null;
-  const fixed = plan ? isFixed(plan.slots) : false;
+  // Without a dynamic tariff (one that lists the coming hours) there is no "cheapest" to choose.
+  const fixed = sc.dynamic === false || (plan ? isFixed(plan.slots) : false);
   const strat = sc.settings?.strategy || "cheap";
   // Without a departure, or at a flat price, "cheapest" is the same as solar first.
   const opts = fixed || !nx ? ["sun", "now"] : ["cheap", "sun", "now"];
@@ -166,7 +167,8 @@ function options(P, m) {
       if (k === "green" && a.feasible && a.co2_kg != null) { sub = t("x.co2", { kg: a.co2_kg.toLocaleString(m.lc, { maximumFractionDigits: 1 }) }); good = false; }
     } else sub = t(!m.nx ? `x.free.${k}` : `sched.stHint.${k}`);
     return `<button type="button" class="xmode ${k}${on ? " on" : ""}" data-sched="st-${k}" role="radio" aria-checked="${on}"${m.admin && m.canOff ? "" : " disabled"}>`
-      + `${uiIcon(MODE_ICON[k], 26)}<b>${esc(name)}</b>${v ? `<span class="v">${esc(v)}</span>` : ""}${sub ? `<small class="${warn ? "warn" : good ? "good" : ""}">${esc(sub)}</small>` : ""}</button>`;
+      + `<span class="ic">${uiIcon(MODE_ICON[k], 20)}</span><b>${esc(name)}</b>`
+      + `<span class="ln">${v ? `<span class="v">${esc(v)}</span>` : ""}${sub ? `<small class="${warn ? "warn" : good ? "good" : ""}">${esc(sub)}</small>` : ""}</span></button>`;
   }).join("") + "</div>" + chargerNote(P, m) + autoNote(P, m) + statusLine(P, m);
 }
 
@@ -343,7 +345,7 @@ function departures(P, ev, sc, m) {
   // When and how full stand above the tiles; here only what is not said there.
   const capNote = !m.free && days.some((n) => { const { e } = dayEntry(sc, n.date, n.wd); return e && dayGoal(e, n.date).full; })
     ? t(full !== "off" && sc?.auto ? "x.dep.fullNote" : "x.dep.capNote", { p: pct(lim) }) : "";
-  const note = [m.free ? t("x.q.freeNote") : nx ? "" : t("sched.noNext"), capNote].filter(Boolean).join(" ");
+  const note = [m.free ? t("x.q.freeNote") : nx ? "" : `${t("sched.noNext")}.`, capNote].filter(Boolean).join(" ");
   let html = `<div class="xq xdeps xsec">${head}<div class="xdays${m.free ? " rest" : ""}" role="group" aria-labelledby="xdeph">${strip}</div>`
     + (note || !sel ? `<p class="rest">${esc([note, sel ? "" : t("x.dep.pick")].filter(Boolean).join(" "))}</p>` : "");
   if (sel) {
@@ -471,11 +473,11 @@ function viewB(P, ev, sc, m) {
     + `<div class="xsl"><span>${esc(m.soc != null ? `${t("now")} ${pct(m.soc)}${km(m.soc)}` : "")}</span><span id="xq2k">${esc(km(g).replace(" · ", ""))}</span></div>`
     + `<button type="button" class="btn primary" data-x="goal" id="xq2b"${P._xGoal == null || bar ? " hidden" : ""}>${esc(t("x.q2apply"))}</button></div>`;
   // The goal slider only when the bar cannot be dragged (charge level unknown).
-  // On top, in the order of the questions: the car and its charge with the goal, when it leaves,
-  // how to charge; then the tabs. The goal slider only when the bar cannot be dragged.
+  // On top: the car and its charge with the goal, how to charge; then the tabs.
+  // When it leaves stands in the plan tab. The goal slider only when the bar cannot be dragged.
   const howFor = nx ? t("x.howFor", { at: P._schedWhen(nx.at), goal: pct(m.goal) }) : t("x.howFree");
   const how = `<div class="xsec xhow"><div class="qh"><h4>${esc(t("x.howQ"))}</h4><span class="qsub">${esc(howFor)}</span></div>${options(P, m)}</div>`;
-  const top = `<div class="xtop">${head(P, ev, sc, m)}${bar}${fullRow(P, m)}${q1}${nx && !bar ? q2 : ""}${how}${tabBar(P)}</div>`;
+  const top = `<div class="xtop">${head(P, ev, sc, m)}${bar}${fullRow(P, m)}${nx && !bar ? q2 : ""}${how}${tabBar(P)}</div>`;
   const tab = carTab(P);
 
   // The result.
@@ -523,7 +525,8 @@ function viewB(P, ev, sc, m) {
   right += "</div>";
   right = right.replace("\u0003", asList && steps ? steps : plan && m.p.known ? timeline(P, m) : "");
   let body;
-  if (tab === "plan") body = `<div class="xone">${right}</div>`;
+  // The departures of the week belong to the plan, above its result.
+  if (tab === "plan") body = `${q1}<div class="xone">${right}</div>`;
   else if (tab === "sess") body = session(P, ev, m) + `<h3 class="xeyebrow xlogh">${esc(t("x.log.title"))}</h3>` + (P._schedLog(sc.log, true) || `<p class="rest">${esc(t("x.log.none"))}</p>`);
   else body = "";
   return `<div class="xbgrid">${top}<div id="xtp" role="tabpanel" aria-labelledby="xt-${tab}"${body ? "" : " hidden"}>${body}</div></div>`;
@@ -661,14 +664,17 @@ export const CARX_STYLE = `
 .xsteps small{display:block;color:var(--mute);font-size:13px}
 @media (pointer:coarse){.xpick,.xchip,.xmode,.xtab{min-height:44px}}
 /* Mode tiles, as on the evcc card: icon over name, the chosen one filled */
-.xmodes{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:10px;margin:4px 0 0}
-.xmode{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;min-width:0;padding:14px 10px 12px;border-radius:14px;border:1px solid var(--rule-strong);background:var(--surface);color:var(--ink);font:inherit;text-align:center;cursor:pointer}
+.xmodes{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px;margin:4px 0 0}
+.xmode{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:10px;row-gap:1px;align-items:center;min-width:0;padding:9px 12px;border-radius:12px;border:1px solid var(--rule-strong);background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,background-color .15s}
+.xmode .ic{grid-row:1/3;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink)}
+.xmode b{font-size:14px;font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xmode .ln{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;min-width:0;line-height:1.3}
+.xmode .v{font:600 13px var(--mono);font-variant-numeric:tabular-nums}
+.xmode small{font-size:12px;color:var(--mute)}.xmode small.warn{color:var(--warnc)}.xmode small.good{color:var(--ok);font-weight:600}
 .xmode:hover:not(:disabled){border-color:var(--ev)}.xmode:focus-visible{outline:3px solid color-mix(in srgb,var(--ev) 45%,transparent);outline-offset:2px}
-.xmode svg{flex:none;margin-bottom:2px}.xmode b{font-size:15px;font-weight:600}
-.xmode .v{font:600 15px/1.3 var(--mono);font-variant-numeric:tabular-nums}
-.xmode small{font-size:12px;line-height:1.3;color:var(--mute)}.xmode small.warn{color:var(--warnc)}.xmode small.good{color:var(--ok);font-weight:600}
-.xmode.on{background:var(--ev);border-color:var(--ev);color:#fff}.xmode.on small{color:color-mix(in srgb,#fff 85%,transparent);font-weight:400}
-.xmode.off.on{background:var(--ink);border-color:var(--ink);color:var(--surface)}.xmode.off.on small{color:color-mix(in srgb,var(--surface) 80%,transparent)}
+.xmode.on{background:color-mix(in srgb,var(--ev) 10%,var(--surface));border-color:var(--ev);box-shadow:inset 0 0 0 1px var(--ev)}
+.xmode.on .ic{background:var(--ev);color:#fff}
+.xmode.off.on{background:color-mix(in srgb,var(--ink) 6%,var(--surface));border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}.xmode.off.on .ic{background:var(--ink);color:var(--surface)}
 .xmode:disabled{cursor:default}.xmode:disabled:not(.on){opacity:.6}
 .xfull{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:12px 0 0}
 .xfl{font-size:15px;margin-right:auto}.xfull .seg button{min-height:30px;padding:0 14px}
