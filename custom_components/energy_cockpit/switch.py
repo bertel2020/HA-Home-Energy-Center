@@ -60,6 +60,7 @@ class ChargingAutomationSwitch(CoordinatorEntity[EnergyCockpitCoordinator], Swit
         return {
             "strategy": sc.get("strategy"),
             "hold_off": bool(sc.get("hold")),
+            "charge_to_full": sc.get("full") or "off",
             "paused_until": sc.get("paused_until"),
             "last_action": last.get("k"),
             "last_action_at": last.get("at"),

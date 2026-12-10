@@ -494,6 +494,38 @@ async def test_off_holds_the_wallbox_until_a_way_to_charge_is_chosen(fixed_time,
     assert coordinator.sched["hold"] is False and hass.states.get("select.evcc_mode").state == "now"
 
 
+async def test_charge_to_full_sets_100_and_once_ends_when_unplugged(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    attrs = {"min": 20, "max": 100, "step": 5}
+    hass.states.async_set("number.evcc_limit", "80", attrs)
+    values = []
+
+    async def set_value(call):
+        values.append(call.data["value"])
+        hass.states.async_set("number.evcc_limit", str(call.data["value"]), attrs)
+
+    hass.services.async_register("number", "set_value", set_value)
+    coordinator.conf["ev_target_entity"] = "number.evcc_limit"
+    admin = await hass_ws_client(hass)
+
+    # Without a date, "once" still writes 100 % to the target.
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "strategy": "sun", "full": "once", "auto": True})
+    assert (await admin.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert values == [100.0] and coordinator.payload()["ev"]["schedule"]["settings"]["full"] == "once"
+    # A date's goal gives way to it as well.
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "week": [{"t": ready_by, "goal": 70}] * 7})
+    assert (await admin.receive_json())["success"]
+    assert coordinator.payload()["ev"]["schedule"]["next"]["soc"] == 100
+
+    # Unplugged: "once" is over, the log says so.
+    hass.states.async_set("binary_sensor.plugged", "off")
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert coordinator.sched["full"] == "off"
+    assert "full_end" in [e["k"] for e in coordinator.payload()["ev"]["schedule"]["log"][:3]]
+
+
 async def test_schedule_is_admin_only_and_needs_a_switchable_mode(fixed_time, hass: HomeAssistant, hass_ws_client, hass_read_only_access_token) -> None:
     entry, coordinator, calls, ready_by = await _setup_car(hass)
     hass.states.async_set("select.evcc_mode", "pv", {"options": ["off", "pv"]})  # no "now": cannot be driven

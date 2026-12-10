@@ -163,7 +163,22 @@ function options(P, m) {
     } else sub = t(!m.nx ? `x.free.${k}` : `sched.stHint.${k}`);
     return `<button type="button" class="xmode ${k}${on ? " on" : ""}" data-sched="st-${k}" role="radio" aria-checked="${on}"${m.admin && m.canOff ? "" : " disabled"}>`
       + `${uiIcon(MODE_ICON[k], 26)}<b>${esc(name)}</b>${v ? `<span class="v">${esc(v)}</span>` : ""}${sub ? `<small class="${warn ? "warn" : good ? "good" : ""}">${esc(sub)}</small>` : ""}</button>`;
-  }).join("") + "</div>" + autoNote(P, m);
+  }).join("") + "</div>" + fullRow(P, m) + autoNote(P, m);
+}
+
+// "Charge to full", as on the evcc card: off, on, or once until the car is unplugged.
+function fullRow(P, m) {
+  const sc = P._data?.ev?.schedule, ev = P._data?.ev;
+  if (!sc) return "";
+  const cur = sc.settings?.full || "off", dis = m.admin && m.canOff ? "" : " disabled";
+  let hint = "";
+  if (cur !== "off") {
+    hint = !sc.auto ? t("x.full.later") : t(cur === "once" ? "x.full.hintOnce" : "x.full.hintOn");
+    if (sc.auto && ev?.car_limit != null && ev.car_limit < 99.5) hint += ` ${t("x.full.limit", { p: pct(ev.car_limit) })}`;
+  }
+  return `<div class="xfull"><span class="xfl" id="xfulll">${esc(t("x.full"))}</span><div class="seg" role="group" aria-labelledby="xfulll">`
+    + ["off", "on", "once"].map((k) => `<button type="button" data-sched="full-${k}" aria-pressed="${cur === k}"${dis}>${esc(t(`x.full.${k}`))}</button>`).join("")
+    + `</div>${hint ? `<p class="xfh">${esc(hint)}</p>` : ""}</div>`;
 }
 
 // Under the tiles, when the cockpit is not in charge: by hand, paused, or not possible yet.
@@ -491,6 +506,11 @@ export const CARX_STYLE = `
 .xmode.on{background:var(--ev);border-color:var(--ev);color:#fff}.xmode.on small{color:color-mix(in srgb,#fff 85%,transparent);font-weight:400}
 .xmode.off.on{background:var(--ink);border-color:var(--ink);color:var(--surface)}.xmode.off.on small{color:color-mix(in srgb,var(--surface) 80%,transparent)}
 .xmode:disabled{cursor:default}.xmode:disabled:not(.on){opacity:.6}
+.xfull{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:12px 0 0}
+.xfl{font-size:15px;margin-right:auto}.xfull .seg button{min-height:30px;padding:0 14px}
+.xfull .seg button[aria-pressed=true]{background:var(--ev);color:#fff}
+.xfh{flex-basis:100%;margin:0;font-size:13px;color:var(--mute);text-align:right}
+@media (max-width:600px){.xfh{text-align:left}}
 .xauto{display:flex;align-items:flex-start;gap:6px;margin:10px 0 0;font-size:13px;color:var(--mute)}.xauto svg{flex:none;margin-top:1px}
 .xauto .lnk{background:none;border:0;padding:0;font:inherit;color:var(--accent);font-weight:600;cursor:pointer;text-decoration:underline}
 /* Tabs: Control, Settings, Plan, History */

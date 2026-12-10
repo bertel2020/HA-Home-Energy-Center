@@ -2341,6 +2341,14 @@ class EnergyCockpitPanel extends HTMLElement {
         if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(v) || v <= this._haNow().wall) { this._toast(t("sched.onceBad"), true); return; }
         send({ once: { at: at(v.slice(0, 10), v.slice(11)), goal: num(box.querySelector("#oncegoal")), unit: box.querySelector("#onceunit")?.value || "%" } });
       } else if (a === "once-del") send({ once: null });
+      else if (a.startsWith("full-")) {
+        const k = a.slice(5);
+        if ((sc?.settings?.full || "off") === k) return;
+        if (k !== "off" && !sc?.auto) {
+          if (!(await this._ask(t("sched.autoQ"), t("x.autoText")))) return;
+          send({ auto: true, full: k });
+        } else send({ full: k });
+      }
       else if (a.startsWith("st-")) {
         // A tile is the automation: taking over the wallbox the first time asks once.
         const k = a.slice(3), set = sc?.settings || {};

@@ -79,7 +79,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         # Settings: weekly plan, one-off date, no departure (free), minimum level, strategy, price limit, gentle; plus
         # restore/last_set (charge mode) and restore_target (target level) while it is in charge.
         self.sched: dict[str, Any] = {
-            "auto": False, "week": None, "once": None, "free": False, "min_soc": None, "strategy": "cheap", "hold": False, "price_cap": None,
+            "auto": False, "week": None, "once": None, "free": False, "min_soc": None, "strategy": "cheap", "hold": False, "full": "off", "full_plugged": False, "price_cap": None,
             "gentle": True, "compare": None, "restore": None, "last_set": None, "restore_target": None,
             "last_target": None, "paused_until": None, "log": [], "release_pending": None,
             "mode": "pv",  # the cockpit's own charge mode, when it drives the wallbox itself
@@ -225,9 +225,29 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self.cost = cost_rate(snapshot, self.price_eur_kwh(), self.feed_in_eur_kwh())
         self.updated = dt_util.utcnow().isoformat()
         self._track_session(snapshot)
+        self._check_full_once()
         if self.sched.get("auto") and self.hass.is_running:
             self.hass.async_create_task(self._async_run_schedule(), eager_start=True)
         return snapshot
+
+    def full_on(self) -> bool:
+        """Charge to 100 % ("on", or "once" until unplugged), while the cockpit is in charge."""
+        return bool(self.sched.get("auto")) and self.sched.get("full") in ("on", "once")
+
+    @callback
+    def _check_full_once(self) -> None:
+        """"Once" ends when the car is unplugged after it was plugged in."""
+        if self.sched.get("full") != "once":
+            return
+        connected = self.ev_connected()
+        if connected and not self.sched.get("full_plugged"):
+            self.sched["full_plugged"] = True
+        elif connected is False and self.sched.get("full_plugged"):
+            self.sched["full"], self.sched["full_plugged"] = "off", False
+            self._log("full_end")
+        else:
+            return
+        self.hass.async_create_task(self._store.async_save(self.sched))
 
     # ------------------------------------------------------------ sessions
     @callback
@@ -410,7 +430,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         sc, c = self.sched, self.conf
         now = dt_util.now()
         tz = dt_util.get_default_time_zone()
-        settings = {k: sc.get(k) for k in ("week", "once", "free", "min_soc", "strategy", "hold", "price_cap", "gentle")}
+        settings = {k: sc.get(k) for k in ("week", "once", "free", "min_soc", "strategy", "hold", "full", "price_cap", "gentle")}
         out: dict[str, Any] = {
             "auto": bool(sc.get("auto")), "can_auto": self.can_automate(),
             "paused": bool(sc.get("paused_until")), "held": sc.get("restore") is not None,
@@ -428,6 +448,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             # Gentle: everyday dates stop at 80 %, more only for a one-off date.
             if sc.get("gentle") and appt["source"] == "week" and target is not None and target > 80:
                 target = 80.0
+            if self.full_on():  # "charge to full" wins over the date's goal
+                target = 100.0
             out["next"] = {"at": appt["at"].isoformat(), "source": appt["source"], "goal": appt["goal"], "unit": appt["unit"],
                            "soc": None if target is None else round(target), "km": range_km(target, cap, float(c.get(CONF_EV_CONSUMPTION, DEFAULT_EV_CONSUMPTION)))}
             out["deadline"] = appt["at"].isoformat()
@@ -485,9 +507,11 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             self._log("on" if change["auto"] else "off")
             if change["auto"]:
                 self.sched["release_pending"] = None  # in charge again, nothing to hand back
-        for k in ("auto", "week", "once", "free", "min_soc", "strategy", "hold", "price_cap", "gentle", "compare"):
+        for k in ("auto", "week", "once", "free", "min_soc", "strategy", "hold", "full", "price_cap", "gentle", "compare"):
             if k in change:
                 self.sched[k] = change[k]
+        if "full" in change:
+            self.sched["full_plugged"] = change["full"] == "once" and self.ev_connected() is True
         # Choosing how to charge ends "off".
         if "strategy" in change and "hold" not in change:
             self.sched["hold"] = False
@@ -701,10 +725,12 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             if want == "pv":
                 want = self._pv_mode() or want
             # The appointment's goal goes to the target entity while the plan is in charge.
-            goal = (sched.get("next") or {}).get("soc")
-            self._goal = float(goal) if sched["state"] == "ok" and goal is not None else None
-            if sched["state"] == "ok" and goal is not None and want != "off":
-                await self._async_set_target(goal)
+            # "Charge to full" sets 100 % with or without a date.
+            full = self.full_on()
+            goal = 100.0 if full else (sched.get("next") or {}).get("soc")
+            self._goal = float(goal) if (full or sched["state"] == "ok") and goal is not None else None
+            if self._goal is not None and want != "off":
+                await self._async_set_target(self._goal)
             hour = now.replace(minute=0, second=0, microsecond=0)
             if want == cur:
                 self.sched["last_set"] = want
