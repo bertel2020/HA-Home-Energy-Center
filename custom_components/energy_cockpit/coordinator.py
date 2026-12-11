@@ -42,7 +42,7 @@ from .calibrate import ForecastLog
 from .carstate import Efficiency, Energy, PlugCounter, Reading, consumption, estimate, newest, should_refresh
 from . import repairs
 from .prices import hourly_co2
-from .charger import SETTLE_S, VOLTS, Charger, Watch, available_w, failsafe_args, fallback, max_amps
+from .charger import CHARGING_W, SETTLE_S, VOLTS, Charger, Watch, available_w, failsafe_args, fallback, max_amps
 from .check import plausibility
 from .events import EventLog
 from .sessions import SessionTracker, months, periods, summary
@@ -140,6 +140,9 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "blind_unit": "kWh", "blind_km": 100,  # the goal without a level in km instead
             # Charging losses: samples learned from the car's readings, or a loss in % set by hand.
             "eff": [], "loss_fixed": None,
+            # Dry run beside another control (evcc): the cockpit works out and logs what it would
+            # do, but switches nothing. dry_stats: since when, and how long it agreed with the wallbox.
+            "dry_run": False, "dry_stats": None,
             "plug": None,  # PlugCounter: energy charged since the car was plugged in
         }
         self._plug_seen: bool | None = None  # connected at the last update (memory only)
@@ -200,6 +203,10 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self._failsafe: tuple[int, int] | None = None  # (timeout, current) the failsafe script got last
         self._failsafe_try: float | None = None  # when it failed last: tried again after ten minutes
         self._let_go = False  # the wallbox was left as the settings say: the cockpit is done with it
+        # Dry run (memory only): what the cockpit would have the wallbox do, what it does, and when last.
+        self._dry: dict[str, Any] | None = None
+        self._dry_real: dict[str, Any] | None = None
+        self._dry_t: float | None = None
 
     # ------------------------------------------------------------------ setup
     @property
@@ -847,7 +854,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             mine = connected and not self.sched.get("other_car")
             if mine:
                 await self._async_refresh_car(now, connected)
-            await self._async_car_limit(now, mine)
+            if not self.dry:  # the dry run leaves the car's own limit alone too
+                await self._async_car_limit(now, mine)
             await self._async_read_calendar()
             await self._async_read_weather()
             await self._async_notify()
@@ -1002,6 +1010,11 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         c = self.conf
         return bool(c.get(CONF_EV_POWER) and c.get(CONF_EV_CURRENT) and c.get(CONF_EV_ENABLE))
 
+    @property
+    def dry(self) -> bool:
+        """Dry run: the cockpit drives nothing, it only works out and logs what it would do."""
+        return bool(self.sched.get("dry_run")) and self.own_control
+
     def _mode_options(self) -> list[str]:
         if self.own_control:
             return list(OWN_MODES)
@@ -1056,7 +1069,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         sc, c = self.sched, self.conf
         now = dt_util.now()
         tz = dt_util.get_default_time_zone()
-        settings = {k: sc.get(k) for k in ("week", "days", "free", "min_soc", "strategy", "hold", "prefer", "speed", "back", "price_cap", "gentle", "pv_share", "bat_help", "on_plug", "amps", "by_amount", "amount_kwh", "blind_kwh", "other_car", "blind_unit", "blind_km", "loss_fixed")}
+        settings = {k: sc.get(k) for k in ("week", "days", "free", "min_soc", "strategy", "hold", "prefer", "speed", "back", "price_cap", "gentle", "pv_share", "bat_help", "on_plug", "amps", "by_amount", "amount_kwh", "blind_kwh", "other_car", "blind_unit", "blind_km", "loss_fixed", "dry_run")}
         settings["choice"] = self.choice()
         out: dict[str, Any] = {
             "auto": bool(sc.get("auto")), "can_auto": self.can_automate(),
@@ -1264,6 +1277,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             self.sched["days"] = days
         if "other_car" in change and bool(change["other_car"]) != bool(self.sched.get("other_car")):
             self._log("other_car", on=bool(change["other_car"]))
+        if "dry_run" in change and bool(change["dry_run"]) != bool(self.sched.get("dry_run")):
+            self._set_dry(bool(change.pop("dry_run")))
         for k in ("auto", "week", "free", "min_soc", "target", "price_cap", "gentle", "compare", "speed", "pv_share", "bat_help", "on_plug",
                   "amps", "by_amount", "amount_kwh", "blind_kwh", "other_car", "blind_unit", "blind_km", "loss_fixed"):
             if k in change:
@@ -1305,6 +1320,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
     def _log(self, kind: str, **data: Any) -> None:
         """Remember a decision of the automation, so the panel can say why it did what it did."""
         log = list(self.sched.get("log") or [])
+        if self.dry and not kind.startswith("dry"):
+            data["dry"] = True  # decided in the dry run: nothing was switched
         log.append({"at": dt_util.utcnow().isoformat(timespec="seconds"), "k": kind,
                     **{k: v for k, v in data.items() if v is not None}})
         self.sched["log"] = log[-SCHEDULE_LOG_SIZE:]
@@ -1656,7 +1673,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         Someone else in charge (foreign): untouched. Every call is given up after CALL_TIMEOUT_S.
         unloaded: the entry is already unloaded (it is being removed), so "closing" is set already.
         """
-        if not self.own_control or self._let_go or (self.closing and not unloaded) or self.sched.get("foreign"):
+        if not self.own_control or self.dry or self._let_go or (self.closing and not unloaded) or self.sched.get("foreign"):
             return
         self._let_go = True  # once: a disabled entry that is removed later is not touched again
         self.closing = True  # no tick may switch it back on meanwhile
@@ -1780,6 +1797,9 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             c, inp = self.conf, self.inputs
             now = time.monotonic()
             self._note_fault()
+            if self.dry:
+                await self._async_dry_drive(now)
+                return
             if self.sched.get("foreign"):
                 await self._async_failsafe((0, 0))  # someone else drives it: no fallback of the cockpit's
             else:
@@ -1823,21 +1843,13 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             lo, hi = self.amp_range() or (6, 16)
             min_a = lo
             mode = self.mode_now() or "off"
-            ch = self._charger
-            ch.share = self.pv_share()
-            ch.start_s = 60 * float(c.get(CONF_EV_START_DELAY, DEFAULT_EV_START_DELAY))
-            ch.stop_s = 60 * float(c.get(CONF_EV_STOP_DELAY, DEFAULT_EV_STOP_DELAY))
-            avail = available_w(inp.ev, inp.grid, inp.battery, self.battery_helps())
-            limit = self._charge_limit()
-            full = inp.ev_soc is not None and limit is not None and inp.ev_soc >= limit
+            avail, full = self._tune_charger()
             # A full car needs no other phases: it stops anyway.
             # Switching phases stops the charge: not before the plan is known.
             if c.get(CONF_EV_PHASE_SWITCH) and not full and not settling and await self._async_drive_phases(now, mode, avail, is_on, min_a):
                 return
             phases = self.phases_now()
-            max_a = max(min_a, max_amps(hi, phases, self._kw_limit()))
-            if (fixed := self.fixed_amps()) is not None:
-                max_a = max(min_a, min(max_a, fixed))
+            max_a = self._max_a(min_a, hi, phases)
             d = self._charger.decide(
                 mode=mode, now=now, avail_w=avail,
                 phases=phases, min_a=min_a, max_a=max_a, is_on=bool(is_on), full=full,
@@ -1878,6 +1890,85 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         finally:
             self._drive_busy = False
 
+    def _tune_charger(self) -> tuple[float | None, bool]:
+        """Hand the solar control its settings; (power the car could take, the car is full)."""
+        c, inp, ch = self.conf, self.inputs, self._charger
+        ch.share = self.pv_share()
+        ch.start_s = 60 * float(c.get(CONF_EV_START_DELAY, DEFAULT_EV_START_DELAY))
+        ch.stop_s = 60 * float(c.get(CONF_EV_STOP_DELAY, DEFAULT_EV_STOP_DELAY))
+        limit = self._charge_limit()
+        full = inp.ev_soc is not None and limit is not None and inp.ev_soc >= limit
+        return available_w(inp.ev, inp.grid, inp.battery, self.battery_helps()), full
+
+    def _max_a(self, min_a: int, hi: int, phases: int) -> int:
+        max_a = max(min_a, max_amps(hi, phases, self._kw_limit()))
+        if (fixed := self.fixed_amps()) is not None:
+            max_a = max(min_a, min(max_a, fixed))
+        return max_a
+
+    def _set_dry(self, on: bool) -> None:
+        """Start or end the dry run. Ended, the cockpit tells the wallbox everything anew."""
+        self.sched["dry_run"] = on
+        self._dry = self._dry_real = self._dry_t = None
+        self._charger.reset()
+        self._watch.reset()
+        self._charger_on = None
+        self._failsafe = None
+        self._set_stalled(False)
+        if on:
+            self.sched["foreign"] = None  # nothing to keep out of: it switches nothing anyway
+            self.sched["dry_stats"] = {"since": dt_util.utcnow().isoformat(timespec="seconds"), "same_s": 0.0, "diff_s": 0.0}
+        self._log("dry_on" if on else "dry_off")
+
+    async def _async_dry_drive(self, now: float) -> None:
+        """The dry run: decide as async_drive_charger does, on a wallbox of its own in memory.
+
+        It starts from what the wallbox does, then follows its own decisions, so the start and
+        stop delays and the phase pause work as they would. Only starts, stops and phase switches
+        go into the log; the current changes too often for it. Nothing is sent.
+        """
+        c, inp, ch = self.conf, self.inputs, self._charger
+        if self.ev_connected() is False:
+            ch.reset()
+            self._dry = self._dry_real = self._dry_t = None
+            return
+        real_on = self._charger_is_on()
+        if real_on is None:
+            real_on = (inp.ev or 0) >= CHARGING_W
+        real = {"on": bool(real_on), "amps": self._number(c[CONF_EV_CURRENT]), "ph": self.phases_now()}
+        sim = self._dry or {"on": real["on"], "amps": real["amps"], "ph": real["ph"]}
+        lo, hi = self.amp_range() or (6, 16)
+        mode = self.mode_now() or "off"
+        avail, full = self._tune_charger()
+        ph, logged = sim["ph"], False
+        if c.get(CONF_EV_PHASE_SWITCH) and not full:
+            want = ch.phases(mode=mode, now=now, avail_w=avail, current=ph, min_a=lo)
+            if want != ph:
+                ch.switched(now)
+                self._log("dry_phases", to=want, frm=ph)
+                ph, logged = want, True
+        d = ch.decide(mode=mode, now=now, avail_w=avail, phases=ph, min_a=lo, max_a=self._max_a(lo, hi, ph),
+                      is_on=sim["on"], full=full)
+        if d.on != sim["on"]:
+            self._log("dry_switch", on=d.on, amps=d.amps if d.on else None, real=real["on"])
+            logged = True
+        stats = self.sched.get("dry_stats") or {"since": dt_util.utcnow().isoformat(timespec="seconds"), "same_s": 0.0, "diff_s": 0.0}
+        if self._dry_t is not None:
+            dt = min(120.0, max(0.0, now - self._dry_t))  # a long gap (a restart) does not count
+            stats["same_s" if d.on == real["on"] else "diff_s"] += dt
+        self.sched["dry_stats"] = stats
+        self._dry, self._dry_real, self._dry_t = {"on": d.on, "amps": d.amps if d.on else None, "ph": ph}, real, now
+        if logged:
+            await self._store.async_save(self.sched)
+        self.async_update_listeners()
+
+    def _dry_payload(self) -> dict[str, Any] | None:
+        if not self.dry:
+            return None
+        st = self.sched.get("dry_stats") or {}
+        return {"want": self._dry, "real": self._dry_real, "since": st.get("since"),
+                "same_s": round(st.get("same_s") or 0), "diff_s": round(st.get("diff_s") or 0)}
+
     def _ev_payload(self) -> dict[str, Any] | None:
         c, inp = self.conf, self.inputs
         if not c.get(CONF_EV_POWER):
@@ -1907,7 +1998,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                         "phases": self.phases_now(), "phase_switch": bool(c.get(CONF_EV_PHASE_SWITCH)),
                         "foreign": self.sched.get("foreign"), "stalled": self._stalled,
                         "fault": self.wallbox_fault(), "status": self.wallbox_status(),
-                        "range": list(self.amp_range() or (6, 16)), "wired": self._wired_phases()} if self.own_control else None,
+                        "range": list(self.amp_range() or (6, 16)), "wired": self._wired_phases(),
+                        "dry": self._dry_payload()} if self.own_control else None,
             "connected": connected, "max_kw": max_kw, "min_pv_kw": min_pv, "plan": plan,
             "schedule": self._schedule(plan, rate, min_pv),
             # Charged since plugging in, and "now" for an amount while it runs.

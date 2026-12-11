@@ -342,6 +342,15 @@ function chargerNote(P, m) {
   const status = ch.status ? ` · ${esc(t("x.status", ch.status))}` : "";
   let out = "";
   if (ch.fault) out += `<p class="xauto hand" role="alert">${uiIcon("warn", 16)}<span><b>${esc(t("x.fault.head", ch.fault))}</b>${status}</span></p>`;
+  if (ch.dry) {
+    // Dry run: what the cockpit would have the wallbox do against what it does, and how often both agreed.
+    const d = ch.dry, say = (x, k) => (!x ? "–" : t(`x.dry.${k}${x.on ? "On" : "Off"}`, { a: x.amps != null ? Math.round(x.amps) : "–", ph: x.ph }));
+    const tot = d.same_s + d.diff_s, pct = tot >= 600 ? Math.round(d.same_s / tot * 100) : null;
+    const agree = pct != null && d.since ? ` ${t("x.dry.agree", { p: pct, since: m.tm(d.since) })}` : "";
+    const btn = m.admin ? ` <button type="button" class="lnk" data-act="dryoff">${esc(t("x.dry.btn"))}</button>` : "";
+    out += `<p class="xauto hand dry">${uiIcon("info", 16)}<span><b>${esc(t("x.dry.head"))}</b> ${esc(t("x.dry.text", { want: say(d.want, "want"), real: say(d.real, "real") }))}${esc(agree)}${btn}</span></p>`;
+    return out;
+  }
   if (ch.foreign) {
     const btn = m.admin ? ` <button type="button" class="lnk" data-act="takeover">${esc(t("x.foreign.btn"))}</button>` : "";
     out += `<p class="xauto hand">${uiIcon("info", 16)}<span><b>${esc(t("x.foreign.head"))}</b> ${esc(t("x.foreign.text", { what: t(`x.what.${ch.foreign.what}`), at: m.tm(ch.foreign.at) }))}${btn}</span></p>`;
@@ -1093,6 +1102,7 @@ export const CARX_STYLE = `
 @media (pointer:coarse){.xsw button{min-height:40px}}
 @media (max-width:600px){.xmodes{grid-template-columns:1fr;gap:10px}.xmb{min-height:64px;padding:14px 44px 12px 14px}.xopts{padding:0 14px 14px}}
 .xauto{display:flex;align-items:flex-start;gap:6px;margin:10px 0 0;font-size:13px;color:var(--mute)}.xauto svg{flex:none;margin-top:1px}
+.xauto.hand.dry{background:color-mix(in srgb,var(--accent) 8%,var(--surface));border-color:color-mix(in srgb,var(--accent) 30%,var(--rule))}.xauto.hand.dry svg{color:var(--accent)}
 .xauto.hand{align-items:flex-start;margin:12px 0 0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--warnc) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--warnc) 35%,var(--rule));color:var(--ink);line-height:1.4}.xauto.hand svg{color:var(--warnc)}.xauto.hand b{font-weight:650}
 .xwb{margin:10px 0 0;font-size:13px;color:var(--mute)}
 .xauto .lnk{background:none;border:0;padding:0;font:inherit;color:var(--accent);font-weight:600;cursor:pointer;text-decoration:underline}

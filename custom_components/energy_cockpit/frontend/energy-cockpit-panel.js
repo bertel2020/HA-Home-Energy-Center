@@ -980,6 +980,7 @@ class EnergyCockpitPanel extends HTMLElement {
       else if (a === "bal-retry") { this._balAt = 0; this._loadBalance(); }
       else if (a === "takeover") this._hass.callWS({ type: "energy_cockpit/ev_schedule", take_over: true }).catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
     }, { signal });
+      else if (a === "dryoff") this._hass.callWS({ type: "energy_cockpit/ev_schedule", dry_run: false }).catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
     this._applyScheme();
     this._applyLook();
     this._setTab(this._tab);
@@ -2136,6 +2137,8 @@ class EnergyCockpitPanel extends HTMLElement {
           + `<span class="seg xplug" role="group" aria-label="${esc(t("x.r.plug"))}">${["last", "smart", "now", "off"].map((k) => `<button type="button" data-x="plug-${k}" aria-pressed="${plug === k}"${dis}>${esc(t(k === "last" ? "x.plug.last" : `x.st.${k}`))}</button>`).join("")}</span></li>`;
         html += "</ul>";
       }
+        // Dry run beside another control: the cockpit works everything out, but switches nothing.
+        html += `<li class="tg"><span class="ic m">${uiIcon("motion", 18)}</span><label class="tgl" for="dry"><span><b>${esc(t("x.r.dry"))}</b><small>${esc(t("x.r.dryHint"))}</small></span><input type="checkbox" role="switch" id="dry"${set.dry_run ? " checked" : ""}${dis}></label></li>`;
       // Switching the wallbox by hand is only offered here when the tiles cannot drive it.
       if (modes.length && !sc?.can_auto && !sc?.auto) html += `<section class="cs"><h4 id="modelbl">${esc(t("x.set.wb"))}</h4><div class="seg full" role="group" aria-labelledby="modelbl">`
         + modes.map((x) => `<button type="button" data-mode="${esc(x)}" aria-pressed="${x === ev.mode}"${dis}>${esc(modeName(x))}</button>`).join("") + `</div><p class="rest">${esc(t("x.set.wbHint"))}</p></section>`;
@@ -2177,7 +2180,7 @@ class EnergyCockpitPanel extends HTMLElement {
     const until = (iso) => (this._haDate(iso) === today ? hm(iso) : at(iso));
     const q = lc.startsWith("de") ? ["„", "“"] : ["“", "”"], mode = (m) => `${q[0]}${modeName(m)}${q[1]}`;
     const pct = (v) => `${Math.round(v)} %`;
-    const COLOR = { mode: "ev", pause: "warnc", wait: "warnc", resume: "ok", on: "accent", fail: "danger", foreign: "warnc", take_over: "ok", phases: "accent", plug_choice: "ev", phases_failed: "danger", let_go: "warnc", restart: "mute", other_car: "ev", car_limit: "ev", car_limit_back: "ev", car_limit_user: "warnc" };
+    const COLOR = { mode: "ev", pause: "warnc", wait: "warnc", resume: "ok", on: "accent", fail: "danger", foreign: "warnc", take_over: "ok", phases: "accent", plug_choice: "ev", phases_failed: "danger", let_go: "warnc", restart: "mute", other_car: "ev", dry_on: "accent", dry_off: "ok", dry_switch: "mute", dry_phases: "mute", car_limit: "ev", car_limit_back: "ev", car_limit_user: "warnc" };
     const line = (e) => {
       switch (e.k) {
         case "mode": {
@@ -2191,6 +2194,8 @@ class EnergyCockpitPanel extends HTMLElement {
         case "other_car": return [t(e.on ? "slog.other_on" : "slog.other_off")];
         case "let_go": return [t("slog.let_go", { why: e.why, to: e.to }), e.failed ? t("slog.let_goFailed") : ""];
         case "restart": return [t("slog.restart", { on: e.on, amps: e.amps != null ? Math.round(e.amps) : null }), ""];
+        case "dry_switch": return [t(e.on ? "slog.dry_start" : "slog.dry_stop", { a: e.amps }), t(e.real ? "slog.dry_realOn" : "slog.dry_realOff")];
+        case "dry_phases": return [t("slog.dry_phases", { to: e.to }), ""];
         case "plug_choice": return [t("slog.plug", { m: t(`x.st.${e.to}`) }), ""];
         case "phases_failed": return [t("slog.phasesFailed", { to: e.to }), ""];
         case "car_limit": return [t("slog.car_limit", { to: pct(e.to), frm: pct(e.frm) }), ""];
@@ -2206,7 +2211,7 @@ class EnergyCockpitPanel extends HTMLElement {
       }
     };
     const items = log.map((e) => {
-      const [main, sub] = line(e);
+      const [main, s0] = line(e), sub = e.dry ? [s0, t("slog.dryTag")].filter(Boolean).join(" · ") : s0;
       return `<li style="--c:var(--${COLOR[e.k] || "mute"})"><i aria-hidden="true"></i><time datetime="${esc(e.at)}">${esc(at(e.at))}</time><span>${esc(main)}${sub ? `<small>${esc(sub)}</small>` : ""}</span></li>`;
     }).join("");
     if (flat) {
@@ -2226,7 +2231,7 @@ class EnergyCockpitPanel extends HTMLElement {
           i = j;
           continue;
         }
-        const [main, sub] = line(e), r = rows[rows.length - 1];
+        const [main, s0] = line(e), r = rows[rows.length - 1], sub = e.dry ? [s0, t("slog.dryTag")].filter(Boolean).join(" · ") : s0;
         if (r && r.k === e.k && r.main === main && this._haDate(r.at) === this._haDate(e.at)) { r.n += 1; r.at = e.at; }
         else rows.push({ k: e.k, to: e.to, main, sub, at: e.at, n: 1 });
         i += 1;
@@ -2299,6 +2304,7 @@ class EnergyCockpitPanel extends HTMLElement {
       if (id === "gentle") send({ gentle: e.target.checked });
       else if (id === "pcap") { const v = num(e.target); if (this._svDraft) delete this._svDraft.cap; send({ price_cap: v == null ? null : v / 100 }); }
     });
+      if (id === "dry") send({ dry_run: e.target.checked });
     // Trial views: the departure editor, the goal of view B and the folded dates and limits.
     box.addEventListener("input", (e) => {
       const id = e.target.id, v = Number(e.target.value);

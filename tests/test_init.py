@@ -2012,3 +2012,40 @@ async def test_charging_losses_set_by_hand_or_learned(fixed_time, hass: HomeAssi
     await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "loss_fixed": None})
     assert (await admin.receive_json())["success"]
     assert coordinator.eta() == 0.95
+
+
+async def test_dry_run_switches_nothing_and_logs_what_it_would_do(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
+    entry, calls = await _own_wallbox(hass, ev_failsafe="script.wb_failsafe", ev_car_limit="number.car_limit", ev_car_limit_write=True)
+    hass.states.async_set("number.car_limit", "50", {"min": 50, "max": 100, "step": 10})
+    coordinator = entry.runtime_data
+    admin = await hass_ws_client(hass)
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "dry_run": True})
+    assert (await admin.receive_json())["success"]
+    assert coordinator.dry and coordinator.sched["log"][-1]["k"] == "dry_on"
+    calls.clear()
+    # "Off": the cockpit would stop the charge, the wallbox (evcc) goes on charging.
+    await coordinator.async_set_own_mode("off")
+    await coordinator.async_drive_charger()
+    await coordinator.async_care_for_car()
+    assert calls == []
+    assert hass.states.get("switch.wb_charge").state == "on"
+    dry = [e for e in coordinator.sched["log"] if e["k"] == "dry_switch"]
+    assert dry[-1]["on"] is False and dry[-1]["real"] is True
+    coordinator._log("resume")  # the plan's own entries are marked as decided in the dry run
+    assert coordinator.sched["log"][-1]["dry"] is True
+    # Two runs a minute apart: a minute in which it disagreed with the wallbox.
+    coordinator._dry_t -= 60
+    await coordinator.async_drive_charger()
+    await coordinator.async_refresh()
+    d = coordinator.payload()["ev"]["charger"]["dry"]
+    assert d["want"]["on"] is False and d["real"]["on"] is True and d["diff_s"] >= 60 and d["same_s"] == 0
+    # Not even when Home Assistant stops.
+    await coordinator.async_let_go("ha_stop")
+    assert calls == [] and coordinator.sched["log"][-1]["k"] != "let_go"
+    coordinator._let_go = coordinator.closing = False
+    # Ended: the cockpit drives the wallbox again and stops it.
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "dry_run": False})
+    assert (await admin.receive_json())["success"]
+    await coordinator.async_drive_charger()
+    assert ("turn_off", None) in calls and hass.states.get("switch.wb_charge").state == "off"
+    assert any(e["k"] == "dry_off" for e in coordinator.sched["log"])
