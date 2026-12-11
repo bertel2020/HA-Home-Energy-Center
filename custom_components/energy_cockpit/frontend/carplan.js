@@ -415,7 +415,7 @@ function head(P, ev, sc, m, bar) {
   const old = si && Date.now() - new Date(si.at).getTime() > 3600e3;
   const src = !si ? "" : est ? t("car.socFrom", { p: pct(si.measured), at: m.tm(si.at), name: si.name }) : old ? t("car.socOld", { at: m.tm(si.at), name: si.name }) : "";
   return `<div class="chead carh"><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><div class="carn"><h3>${esc(ev.name)}</h3>`
-    + `<span class="cst${bar ? " pill" : ""}${on ? " on" : ""}">${bar ? "<i aria-hidden=\"true\"></i>" : ""}${esc(parts.join(" · "))}</span>${src ? `<small class="csrc">${esc(src)}</small>` : ""}</div></div>`;
+    + `<span class="cst${bar ? " pill" : ""}${on ? " on" : p.state === "plugged" ? " plug" : ""}">${bar ? "<i aria-hidden=\"true\"></i>" : ""}${esc(parts.join(" · "))}</span>${src ? `<small class="csrc">${esc(src)}</small>` : ""}</div></div>`;
 }
 
 // What the goal handle on the bar changes: the goal of the next departure, the target entity
@@ -494,7 +494,7 @@ function carBar(P, ev, m) {
   const minMark = mn != null ? `<span class="tick min${low ? " warn" : ""}" style="left:${pos(mn)}" aria-hidden="true"></span><span class="lb tk${side(mn)}${two ? " l2" : ""}${low ? " warn" : ""}" style="left:${pos(mn)}">${esc(t("bar.min", { p: pct(mn) }))}</span>` : "";
   const limMark = lim != null ? `<span class="tick${over ? " warn" : ""}" style="left:${pos(lim)}" aria-hidden="true"></span><span class="lb tk${side(lim)}${over ? " warn" : ""}" style="left:${pos(lim)}">${tileIcon("car").replace("<svg", '<svg width="13" height="13"')}${esc(t("bar.carLimit", { p: pct(lim) }))}</span>` : "";
   const line = `<div class="cbar${ctl ? " drag" : ""}${charging ? " chg" : ""}${mn != null || lim != null ? " marks" : ""}${two ? " two" : ""}" data-min="${ctl?.min ?? 0}" data-max="${ctl?.max ?? 100}">`
-    + `<div class="bg"></div>${capped}<div class="fl" style="width:${pos(soc)}"></div>${sesSeg}${seg}${minMark}${limMark}`
+    + `<div class="bg">${capped}<div class="fl" style="width:${pos(soc)}"></div>${sesSeg}${seg}</div>${minMark}${limMark}`
     + `<span class="edge" style="left:${pos(soc)}"></span>${sesLb}${handle}</div>`;
 
   // Four figures: before charging what is missing, how long, from when and at what cost; while
@@ -704,6 +704,8 @@ export const CARX_STYLE = `
 .xbar{padding:6px 0 12px}
 .carh .cst.pill{display:inline-flex;align-items:center;gap:7px;width:max-content;max-width:100%;margin-top:4px;padding:3px 11px;border-radius:99px;background:var(--surface-alt);font-size:13px;font-weight:600;color:var(--mute)}
 .carh .cst.pill i{flex:none;width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.7}
+.carn:has(>.cst.pill){display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}.carn:has(>.cst.pill) h3{flex:0 1 auto}.carn:has(>.cst.pill) .csrc{flex-basis:100%;margin-top:0}.carh .cst.pill{margin-top:0}
+.carh .cst.pill.plug{color:var(--ink)}.carh .cst.pill.plug i{background:var(--ev);opacity:1}
 .carh .cst.pill.on{background:color-mix(in srgb,var(--ev) 14%,var(--surface));color:color-mix(in srgb,var(--ev) 72%,var(--ink))}
 .carh .cst.pill.on i{opacity:1;animation:xpulse 1.6s ease-in-out infinite}
 .xhero{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 24px;margin:16px 0 14px}
@@ -723,14 +725,14 @@ export const CARX_STYLE = `
 .cbar.marks{margin-bottom:34px}.cbar.two{margin-bottom:52px}
 .xbar:has(.lb.plus) .cbar{margin-top:30px}
 .cbar.drag{touch-action:none;cursor:pointer}
-.cbar .bg{position:absolute;inset:0;border-radius:9px;background:var(--surface-alt);box-shadow:inset 0 1px 2px rgba(0,0,0,.09)}
-.cbar .cap{position:absolute;top:0;bottom:0;right:0;border-radius:0 9px 9px 0;background:repeating-linear-gradient(135deg,transparent 0 5px,color-mix(in srgb,var(--ink) 9%,transparent) 5px 7px)}
-.cbar .fl{position:absolute;left:0;top:0;bottom:0;border-radius:9px;background:linear-gradient(90deg,color-mix(in srgb,var(--ev) 78%,#0b3d17),var(--ev))}
-.cbar .ses{position:absolute;top:0;bottom:0;border-radius:0 9px 9px 0;background:linear-gradient(90deg,color-mix(in srgb,var(--ev) 62%,#fff),var(--ev));box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.cbar .bg{position:absolute;inset:0;overflow:hidden;border-radius:9px;background:var(--surface-alt);box-shadow:inset 0 1px 2px rgba(0,0,0,.09)}
+.cbar .cap{position:absolute;top:0;bottom:0;right:0;background:repeating-linear-gradient(135deg,transparent 0 5px,color-mix(in srgb,var(--ink) 9%,transparent) 5px 7px)}
+.cbar .fl{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,color-mix(in srgb,var(--ev) 78%,#0b3d17),var(--ev))}
+.cbar .ses{position:absolute;top:0;bottom:0;background:linear-gradient(90deg,color-mix(in srgb,var(--ev) 62%,#fff),var(--ev));box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
 .cbar .ses.sun{background:linear-gradient(90deg,color-mix(in srgb,var(--pv) 55%,#fff),var(--pv))}
-.cbar .pl{position:absolute;top:3px;bottom:3px;border-radius:0 6px 6px 0;background:color-mix(in srgb,var(--ev) 28%,var(--surface))}
+.cbar .pl{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--ev) 28%,var(--surface))}
 .cbar .pl.mv{background:repeating-linear-gradient(110deg,color-mix(in srgb,var(--ev) 20%,var(--surface)) 0 10px,color-mix(in srgb,var(--ev) 42%,var(--surface)) 10px 20px);background-size:200% 100%;animation:xflow 1.2s linear infinite}
-.cbar .pl.over{border-radius:0;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--warnc) 38%,var(--surface)) 0 4px,transparent 4px 7px);animation:none}
+.cbar .pl.over{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--warnc) 38%,var(--surface)) 0 4px,transparent 4px 7px);animation:none}
 .cbar .edge{position:absolute;top:50%;width:4px;height:26px;margin:-13px 0 0 -2px;border-radius:2px;background:var(--ink);z-index:1}
 .cbar.chg .edge{background:#fff;box-shadow:0 0 0 2px var(--ev),0 0 10px 2px color-mix(in srgb,var(--ev) 55%,transparent);animation:xglow 1.6s ease-in-out infinite}
 .cbar .tick{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:1px;background:var(--ink);opacity:.4;z-index:1}
