@@ -26,6 +26,7 @@ const ANOMALY = new Set(["long_run", "base_high", "usage_high"]);
 const EVENT_COLOR = { bat_reserve: "bat", bat_full: "bat-in", ev_charged: "ev", ev_plug: "warnc", sched_short: "warnc", price_negative: "ok", ev_foreign: "warnc", ev_stalled: "warnc", ev_fault: "danger" };
 const SCHEMES = ["zeitarchiv", "home_assistant", "modern"];
 const MODE_KEY = "energy-cockpit-mode";
+const FOLD_KEY = "energy-cockpit-car-tabs-folded";
 const MODES_LOOK = ["auto", "light", "dark"];
 // The integration's icon (brand/icon.png) as a vector, so it stays sharp in the menu bar.
 const LOGO = (id) => `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#173839"/><stop offset="1" stop-color="#0B2025"/></linearGradient></defs>`
@@ -439,6 +440,7 @@ class EnergyCockpitPanel extends HTMLElement {
     this._dayGoal = null; // goal being dragged in that day's editor
     this._xGoal = null; // goal dragged in view B, not applied yet
     this._xTab = "plan"; // the car card's tab: plan, set or sess
+    this._xFold = localStorage.getItem(FOLD_KEY) === "1"; // the tabs' content folded away
     this._hv = {}; // hover read-outs of the charts, by the key in their data-hv attribute
     this._idx = null; // selected hour index, null = live
     this._histAt = 0;
@@ -2110,7 +2112,7 @@ class EnergyCockpitPanel extends HTMLElement {
     const set = sc.settings || {};
     const tab = this._xTab || "plan";
     let html;
-    box.hidden = tab !== "set";
+    box.hidden = tab !== "set" || this._xFold;
     if (box.hidden) { this._put(box, ""); return; }
     {
       // Each setting as a rule that reads as a sentence, its value in a stepper on the right.
@@ -2447,11 +2449,15 @@ class EnergyCockpitPanel extends HTMLElement {
         const other = [0, 1, 2, 3, 4].some((i) => week[i] && !same(week[i]));
         (async () => { if (!other || await this._ask(t("sched.copyQ"), t("sched.copyText"))) sendWeek([0, 1, 2, 3, 4], w); })();
         return;
-      } else if (a.startsWith("tab-")) {
-        this._xTab = a.slice(4);
+      } else if (a.startsWith("tab-") || a === "fold") {
+        // The open tab or the arrow folds and unfolds; another tab opens unfolded.
+        const k = a === "fold" ? this._xTab || "plan" : a.slice(4);
+        this._xFold = a === "fold" || k === (this._xTab || "plan") ? !this._xFold : false;
+        localStorage.setItem(FOLD_KEY, this._xFold ? "1" : "0");
+        this._xTab = k;
         this._renderCarSet(ev?.schedule);
         this._renderCar();
-        this.shadowRoot.getElementById(b.id || `xt-${this._xTab}`)?.focus();
+        this.shadowRoot.querySelector(a === "fold" ? ".xfold" : `#xt-${k}`)?.focus();
         return;
       }
       else if (a === "free-0" || a === "free-1") {

@@ -400,8 +400,10 @@ const TABS = [["plan", "x.tab.plan", "plan"], ["set", "x.tab.set", "sliders"], [
 export const carTab = (P) => (P._xTab === "set" || P._xTab === "sess" ? P._xTab : "plan");
 // The tab bar under the tiles; settings and dates come from the panel below the card's own part.
 function tabBar(P) {
-  const cur = carTab(P);
-  return `<div class="xtabs" role="tablist" aria-label="${esc(t("tab.car"))}">` + TABS.map(([k, l, ic]) => `<button type="button" role="tab" class="xtab" id="xt-${k}" data-x="tab-${k}" aria-selected="${cur === k}" aria-controls="${k === "set" ? "carset" : "xtp"}" tabindex="${cur === k ? 0 : -1}">${uiIcon(ic, 20)}<span>${esc(t(l))}</span></button>`).join("") + "</div>";
+  // Folded, no tab is open: a click on the open tab or on the arrow folds and unfolds.
+  const cur = carTab(P), fold = !!P._xFold;
+  return `<div class="xtabs${fold ? " fold" : ""}" role="tablist" aria-label="${esc(t("tab.car"))}">` + TABS.map(([k, l, ic]) => `<button type="button" role="tab" class="xtab" id="xt-${k}" data-x="tab-${k}" aria-selected="${!fold && cur === k}" aria-controls="${k === "set" ? "carset" : "xtp"}" tabindex="${cur === k ? 0 : -1}">${uiIcon(ic, 20)}<span>${esc(t(l))}</span></button>`).join("")
+    + `<button type="button" class="xfold" data-x="fold" aria-expanded="${!fold}" aria-controls="xtp carset">${uiIcon("chev", 18)}<span>${esc(t(fold ? "x.tab.open" : "x.tab.close"))}</span></button></div>`;
 }
 
 // The next seven days, each with its departure: from the weekly plan, or of its own on that date.
@@ -510,7 +512,7 @@ function head(P, ev, sc, m, bar) {
   const old = si && Date.now() - new Date(si.at).getTime() > 3600e3;
   const src = !si ? "" : est ? t("car.socFrom", { p: pct(si.measured), at: m.tm(si.at), name: si.name }) : old ? t("car.socOld", { at: m.tm(si.at), name: si.name }) : "";
   return `<div class="chead carh"><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><div class="carn"><h3>${esc(ev.name)}</h3>`
-    + `<span class="cst${bar ? " pill" : ""}${on ? " on" : p.state === "plugged" ? " plug" : ""}">${bar ? "<i aria-hidden=\"true\"></i>" : ""}${esc(parts.join(" · "))}</span>${src ? `<small class="csrc">${esc(src)}</small>` : ""}</div></div>`;
+    + `<span class="cst${bar ? " pill" : ""}${on ? " on" : p.state === "plugged" ? " plug" : ""}">${bar ? "<i aria-hidden=\"true\"></i>" : ""}${esc(parts.join(" · "))}</span>${bar && m.chips ? m.chips : ""}${src ? `<small class="csrc">${esc(src)}</small>` : ""}</div></div>`;
 }
 
 // What the goal handle on the bar changes: the goal of the next departure, the target entity
@@ -541,7 +543,7 @@ function carBar(P, ev, m) {
   const shown = g != null && over && draft == null ? Math.max(soc, lim) : g;
   const goalName = t(ctl?.kind === "dep" || (m.nx && !ctl) ? "bar.goalDep" : "bar.goalApp");
   const sc = ev.schedule, nx = m.nx, plan = m.plan;
-  const charging = p.state === "charging" && ev.w > 50, sunNow = charging && sc?.now?.mode === "pv";
+  const charging = p.state === "charging" && ev.w > 50;
   const need = g != null && cap ? Math.max(0, (top - soc) / 100 * cap) : 0;
   // When the car is ready: at today's power while it charges, else as planned.
   const finish = need < 0.05 ? null : charging ? new Date(Date.now() + need / (ev.w / 1000) * 3.6e6).toISOString() : plan?.feasible ? plan.last_end : null;
@@ -565,7 +567,7 @@ function carBar(P, ev, m) {
     const lead = nx ? Math.round((Date.parse(nx.at) - Date.parse(finish)) / 60000) : null;
     depS = esc(t("bar.ready", { at: m.tm(finish) })) + (lead == null ? "" : lead >= 5 ? ` · <span class="ok">${esc(t("bar.buffer", { d: P._dur(lead) }))}</span>` : lead < 0 ? ` · <span class="bad">${esc(t("bar.tooLate"))}</span>` : "");
   }
-  const heroOf = (f) => `<div class="xhero">${hv}<p class="xwhen"><b>${esc(depB)}</b>${depS ? `<span>${depS}</span>` : ""}${f}</p></div>`;
+  const heroOf = (f = "") => `<div class="xhero">${hv}<p class="xwhen"><b>${esc(depB)}</b>${depS ? `<span>${depS}</span>` : ""}${f}</p></div>`;
 
   // The bar.
   let seg = "";
@@ -598,8 +600,6 @@ function carBar(P, ev, m) {
   const stat = (label, value, extra = "", cls = "") => `<span class="xf${cls ? ` ${cls}` : ""}">${esc(label)} <b>${esc(value)}</b>${extra ? ` <em>${esc(extra)}</em>` : ""}</span>`;
   const stats = [];
   if (charging) {
-    const ph = ev.charger?.phases ? t("x.ph", { n: ev.charger.phases }) : "";
-    stats.push(stat(t("bar.s.power"), P._fmt(ev.w), ph, sunNow ? "sun" : "hl"));
     if (ss) {
       const cons = ev.sessions?.consumption, addKm = cons && ss.kwh ? Math.round(ss.kwh / cons * 100) : null;
       stats.push(stat(t("bar.s.since", { at: hm(ss.start) }), P._kwh(ss.kwh || 0, 1), addKm ? `+${addKm.toLocaleString(lc)} km` : "", ss.kwh > 0.05 && sun >= 0.5 ? "sun" : ""));
@@ -616,13 +616,14 @@ function carBar(P, ev, m) {
       stats.push(stat(t("bar.s.cost"), P._money(plan.cost_eur || 0), kwh > 0.05 ? ct((plan.cost_eur || 0) / kwh, lc) : "", plan.cost_eur <= 0.005 ? "sun" : ""));
     }
   }
-  const figs = stats.length ? `<span class="xfs">${stats.join("")}</span>` : "";
+  // They go up into the card's head as chips beside the state; the power is already in the state.
+  m.chips = stats.join("");
 
   // The goal is set when the handle is let go; meanwhile the line says what is being changed.
   const hint = ctl && draft != null ? `<p class="xbhint" role="status">${esc(t(P._goalSent ? "bar.set" : "bar.letGo", { p: pct(draft) }))}</p>` : "";
   const warn = over ? `<p class="xwarnb">${esc(t("bar.limitLow", { car: pct(lim), goal: pct(g) }))}</p>`
     : above && ev.car_limit_raised == null ? `<p class="xnote">${esc(t("bar.limitRaise", { car: pct(lim), goal: pct(g) }))}</p>` : "";
-  return `<div class="xbar">${heroOf(figs)}${line}${hint}${warn}</div>`;
+  return `<div class="xbar">${heroOf("")}${line}${hint}${warn}</div>`;
 }
 
 // Why the car charges when it does, in one sentence, with the mean price and the saving.
@@ -721,7 +722,8 @@ function viewB(P, ev, sc, m) {
   right += "</div>";
   let body;
   // The departures of the week belong to the plan, above its result.
-  if (tab === "plan") body = `${q1}<div class="xone">${right}</div>`;
+  if (P._xFold) body = "";
+  else if (tab === "plan") body = `${q1}<div class="xone">${right}</div>`;
   else if (tab === "sess") body = history(P, ev, sc, m);
   else body = "";
   return `<div class="xbgrid">${top}<div id="xtp" role="tabpanel" aria-labelledby="xt-${tab}"${body ? "" : " hidden"}>${body}</div></div>`;
@@ -842,7 +844,7 @@ export const CARX_STYLE = `
 .xbar{padding:6px 0 12px}
 .carh .cst.pill{display:inline-flex;align-items:center;gap:7px;width:max-content;max-width:100%;margin-top:4px;padding:3px 11px;border-radius:99px;background:var(--surface-alt);font-size:13px;font-weight:600;color:var(--mute)}
 .carh .cst.pill i{flex:none;width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.7}
-.carn:has(>.cst.pill){display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}.carn:has(>.cst.pill) h3{flex:0 1 auto}.carn:has(>.cst.pill) .csrc{flex-basis:100%;margin-top:0}.carh .cst.pill{margin-top:0}
+.carn:has(>.cst.pill){display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}.carn:has(>.cst.pill) h3{margin-right:4px}.carn:has(>.cst.pill) h3{flex:0 1 auto}.carn:has(>.cst.pill) .csrc{flex-basis:100%;margin-top:0}.carh .cst.pill{margin-top:0}
 .carh .cst.pill.plug{color:var(--ink)}.carh .cst.pill.plug i{background:var(--ev);opacity:1}
 .carh .cst.pill.on{background:color-mix(in srgb,var(--ev) 14%,var(--surface));color:color-mix(in srgb,var(--ev) 72%,var(--ink))}
 .carh .cst.pill.on i{opacity:1;animation:xpulse 1.6s ease-in-out infinite}
@@ -890,17 +892,16 @@ export const CARX_STYLE = `
 .cbar .gh{cursor:grab}.cbar .gh:active{cursor:grabbing}
 .cbar .gh:focus-visible{outline:3px solid color-mix(in srgb,var(--ev) 50%,transparent);outline-offset:2px}
 .cbar .gh.draft{background:var(--ev)}.cbar .gh.draft::after{background:linear-gradient(90deg,#fff 0 2px,transparent 2px 3px,#fff 3px 5px,transparent 5px 6px,#fff 6px 8px)}
-.xfs{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:2px 0;margin-top:3px;font-size:13px;color:var(--mute)}
-.xf{white-space:nowrap}.xf+.xf::before{content:"·";margin:0 8px;color:var(--faint)}
-.xf b{font:600 13px var(--mono);font-variant-numeric:tabular-nums;color:var(--ink)}.xf em{font-style:normal}
-.xf.hl b{color:color-mix(in srgb,var(--ev) 72%,var(--ink))}.xf.sun b{color:color-mix(in srgb,var(--pv) 65%,var(--ink))}
+.xf{display:inline-flex;align-items:baseline;gap:5px;padding:3px 11px;border:1px solid var(--rule);border-radius:99px;font-size:13px;color:var(--mute);white-space:nowrap}
+.xf b{font:600 13px var(--mono);font-variant-numeric:tabular-nums;color:var(--ink)}.xf em{font-style:normal;font-size:12px}
+.xf.sun b{color:color-mix(in srgb,var(--pv) 65%,var(--ink))}
 .xbhint{margin:8px 14px 0;font-size:12px;color:var(--faint);text-align:right}
 .xwarnb{margin:10px 0 0;padding:8px 12px;border-radius:10px;font-size:13px;background:color-mix(in srgb,var(--warnc) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--warnc) 35%,var(--rule))}
 @keyframes xflow{from{background-position:0 0}to{background-position:-40px 0}}
 @keyframes xglow{0%,100%{box-shadow:0 0 0 2px var(--ev),0 0 6px 1px color-mix(in srgb,var(--ev) 40%,transparent)}50%{box-shadow:0 0 0 2px var(--ev),0 0 16px 5px color-mix(in srgb,var(--ev) 62%,transparent)}}
 @keyframes xpulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
 @media (prefers-reduced-motion:reduce){.cbar .pl.mv,.cbar.chg .edge,.carh .cst.pill.on i{animation:none}}
-@media (max-width:600px){.xhero .xn{font-size:28px}.xhero .xn u{font-size:16px}.xwhen{align-items:flex-start;text-align:left;width:100%}.xfs{justify-content:flex-start;gap:2px 14px}.xf+.xf::before{content:none}.xbhint{text-align:left}}
+@media (max-width:600px){.xhero .xn{font-size:28px}.xhero .xn u{font-size:16px}.xwhen{align-items:flex-start;text-align:left;width:100%}.xbhint{text-align:left}}
 .xnote.warn{color:var(--warnc);font-weight:600}
 .car.x.vb .xright .nowm{margin:6px 0 0}
 .xeyeh{display:flex;align-items:center;gap:6px;margin:14px 0 0}.xeyeh .xeyebrow{margin:0}
@@ -974,6 +975,12 @@ export const CARX_STYLE = `
 .xtab{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px 10px;border:0;border-bottom:3px solid transparent;margin-bottom:-1px;background:none;color:var(--mute);font:inherit;font-size:14px;cursor:pointer;min-width:0}
 .xtab span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .xtab:hover{color:var(--ink)}.xtab[aria-selected=true]{color:var(--ev);border-bottom-color:var(--ev);font-weight:600}
+.xtabs.fold{border-bottom-color:transparent}
+.xfold{justify-self:end;align-self:center;display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:0;border-radius:99px;background:none;color:var(--mute);font:inherit;font-size:13px;cursor:pointer}
+.xfold:hover{color:var(--ink);background:var(--surface-alt)}.xfold:focus-visible{outline:2px solid var(--ev);outline-offset:1px}
+.xfold svg{transform:rotate(180deg);transition:transform .2s}.xtabs.fold .xfold svg{transform:none}
+@media (prefers-reduced-motion:reduce){.xfold svg{transition:none}}
+@media (max-width:600px){.xfold{padding:8px}.xfold span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
 .xtab:focus-visible{outline:2px solid var(--ev);outline-offset:-2px;border-radius:8px 8px 0 0}
 .xsec{margin-top:16px;padding-top:14px;border-top:1px solid var(--rule)}
 .xtop .xq{padding-bottom:0;border-bottom:0}
