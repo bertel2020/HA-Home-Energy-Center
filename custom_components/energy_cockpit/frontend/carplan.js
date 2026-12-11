@@ -355,9 +355,10 @@ function departures(P, ev, sc, m) {
     const cls = ["xday", i === 0 ? "today" : "", e ? "set" : "none", !m.free && n.date === nxDate ? "next" : "", past ? "past" : ""].filter(Boolean).join(" ");
     const name = `${label(n, i)}${i > 1 ? "" : ` ${wdShort(n.wd)}`}`;
     const aria = `${name}: ${e ? `${e.t}, ${dg.txt}${dg.full ? ` (${t("x.dep.full")})` : ""}` : t("sched.freeShort")}${own ? `, ${t("x.dep.own")}` : ""}${fromCal ? `, ${t("x.cal.title")}` : ""}`;
-    return `<button type="button" class="${cls}" data-x="day-${n.date}" aria-pressed="${sel?.date === n.date}" aria-label="${esc(aria)}"${dis}>`
-      + `<small>${esc(wdShort(n.wd))}${own ? '<i class="own" aria-hidden="true"></i>' : ""}${fromCal ? '<i class="calm" aria-hidden="true"></i>' : ""}</small>`
-      + `<b>${esc(e ? e.t : "–")}</b><em${dg?.full ? ' class="full"' : ""}>${esc(e ? dg.txt : i ? dm(n) : t("sched.freeShort"))}</em></button>`;
+    const nextTag = cls.includes(" next") ? ` data-next="${esc(t("x.dep.next"))}"` : "";
+    return `<button type="button" class="${cls}" data-x="day-${n.date}" aria-pressed="${sel?.date === n.date}" aria-label="${esc(aria)}"${nextTag}${dis}>`
+      + `<small><span>${esc(wdShort(n.wd))}</span> <span class="dt">${esc(dm(n))}</span>${own ? '<i class="own" aria-hidden="true"></i>' : ""}${fromCal ? '<i class="calm" aria-hidden="true"></i>' : ""}</small>`
+      + `<b>${esc(e ? e.t : t("sched.freeShort"))}</b><em${dg?.full ? ' class="full"' : ""}>${e ? esc(dg.txt) : `<span class="dt2">${esc(dm(n))}</span>`}</em></button>`;
   }).join("");
   const head = `<div class="qh"><h4 id="xdeph">${esc(t("x.dep.title"))}</h4>`
     + `<div class="seg sm" role="group" aria-label="${esc(t("x.dep.title"))}">${[["0", "x.dep.with"], ["1", "x.dep.without"]].map(([k, l]) => `<button type="button" data-x="free-${k}" aria-pressed="${m.free === (k === "1")}"${dis}>${esc(t(l))}</button>`).join("")}</div></div>`;
@@ -365,6 +366,7 @@ function departures(P, ev, sc, m) {
   const capNote = !m.free && days.some((n) => { const { e } = dayEntry(sc, n.date, n.wd); return e && dayGoal(e, n.date).full; })
     ? t(full !== "off" && sc?.auto ? "x.dep.fullNote" : "x.dep.capNote", { p: pct(lim) }) : "";
   const note = [m.free ? t("x.q.freeNote") : nx ? "" : `${t("sched.noNext")}.`, capNote].filter(Boolean).join(" ");
+  const anyOwn = days.some((n) => dayEntry(sc, n.date, n.wd).own);
   let html = `<div class="xq xdeps xsec">${head}<div class="xdays${m.free ? " rest" : ""}" role="group" aria-labelledby="xdeph">${strip}</div>`
     + (note || !sel ? `<p class="rest">${esc([note, sel ? "" : t("x.dep.pick")].filter(Boolean).join(" "))}</p>` : "");
   if (sel) {
@@ -374,19 +376,19 @@ function departures(P, ev, sc, m) {
     const pick = (x, label, on, mono) => `<button type="button" class="xpick${mono ? " mono" : ""}" data-x="${x}" aria-pressed="${on}"${dis}>${esc(label)}</button>`;
     const title = i < 2 ? `${label(sel, i)}, ${wdShort(sel.wd)} ${dm(sel)}` : `${wdLong(sel.wd)}, ${dm(sel)}`;
     const usual = week ? `${wdShort(sel.wd)} ${week.t}` : t("sched.freeShort");
-    html += `<div class="xed" role="group" aria-labelledby="xedh"><div class="xedh"><h4 id="xedh">${esc(title)}</h4>`
+    html += `<div class="xed" role="group" aria-labelledby="xedh" style="--i:${i};--n:${days.length}"><div class="xedh"><h4 id="xedh">${esc(title)}</h4>`
       + `<div class="seg" role="group" aria-label="${esc(t("x.dep.scope"))}">${["once", "week"].map((k) => `<button type="button" data-x="ds-${k}" aria-pressed="${scope === k}"${dis}>${esc(k === "once" ? t("x.ed.once") : t("x.ed.week", { d: wdLong(sel.wd) }))}</button>`).join("")}</div></div>`
-      + `<div class="xrow">${TIMES.map((x) => pick(`dt-${x}`, x, e?.t === x, true)).join("")}`
+      + `<div class="xrow"><span class="xrl" aria-hidden="true">${esc(t("x.ed.at"))}</span><span class="xpicks">${TIMES.map((x) => pick(`dt-${x}`, x, e?.t === x, true)).join("")}`
       + `<input type="time" id="xtime" value="${esc(e && !TIMES.includes(e.t) ? e.t : "")}" aria-label="${esc(t("x.ed.time"))}"${dis}>`
-      + pick("dt-off", t("x.dep.off"), !e, false) + "</div>"
-      + `<div class="xrow xgoal"><label for="xedg">${esc(t("sched.goal"))}</label><input type="range" id="xedg" min="20" max="100" step="5" value="${g}"${e && m.admin ? "" : " disabled"}><output id="xedgo" for="xedg">${pct(g)}</output></div>`
-      + (own && scope === "once" ? "" : `<p class="rest">${esc(scope === "once" ? t("sched.onceHint") : t("x.ed.weekHint"))}</p>`);
-    const acts = [];
+      + pick("dt-off", t("x.dep.off"), !e, false) + "</span></div>"
+      + `<div class="xrow xgoal"><label class="xrl" for="xedg">${esc(t("sched.goal"))}</label><input type="range" id="xedg" min="20" max="100" step="5" value="${g}"${e && m.admin ? "" : " disabled"}><output id="xedgo" for="xedg">${pct(g)}</output></div>`
+    const acts = own && scope === "once" ? [] : [esc(scope === "once" ? t("sched.onceHint") : t("x.ed.weekHint"))];
     if (own && scope === "once") acts.push(`<span class="own" aria-hidden="true"></span>${esc(t("x.dep.differs", { usual }))} <button type="button" class="lnk" data-x="dreset"${dis}>${esc(t("x.dep.reset"))}</button>`);
     if (scope === "week" && week && sel.wd < 5) acts.push(`<button type="button" class="lnk" data-x="dcopy"${dis}>${esc(t("sched.copyWork"))}</button>`);
     if (acts.length) html += `<p class="xedf">${acts.join(" ")}</p>`;
     html += "</div>";
   }
+  if (anyOwn && !m.free) html += `<p class="xlegend"><i class="own" aria-hidden="true"></i>${esc(t("x.dep.own"))}</p>`;
   const cal = sc?.calendar || [];
   if (cal.length) {
     // The goal, unless the title says it already ("Dienstreise 90 %").
@@ -604,35 +606,45 @@ export const CARX_STYLE = `
 .xleg i.sunbg{background:color-mix(in srgb,var(--pv) 30%,transparent)}.xleg i.socl{height:3px;border-radius:2px;background:var(--ev);vertical-align:3px}
 .xdeps .qh{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .xdeps .chip.sm{min-height:30px;padding:0 12px;font-size:13px}
-.xdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:4px}
+.xdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:4px}
 .xdays.rest{opacity:.55}
-.xday{display:flex;flex-direction:column;align-items:center;gap:1px;width:100%;min-width:0;padding:7px 2px 6px;border:1px solid var(--rule);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
+.xday{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;width:100%;min-width:0;padding:7px 2px 6px;border:1px solid var(--rule);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
 .xday small{font-size:12px;color:var(--mute);white-space:nowrap;display:inline-flex;align-items:center;gap:3px}
-.xday b{font:600 13px var(--mono);font-variant-numeric:tabular-nums}
-.xday em{font-style:normal;font-size:12px;color:var(--mute);white-space:nowrap}
+.xday small span:first-child{font-weight:600;color:var(--ink)}
+.xday b{font:600 14px var(--mono);font-variant-numeric:tabular-nums}
+.xday em{font-style:normal;font-size:12px;color:var(--mute);white-space:nowrap;min-height:1.45em}
 .xday em.full{color:var(--ev);font-weight:600}.xday em.full::after{content:"";display:inline-block;width:4px;height:4px;margin-left:2px;vertical-align:middle;border-radius:50%;background:currentColor}
-.xday.none b{color:var(--faint,var(--mute))}
+.xday .dt2{display:none}
+.xday.none{background:var(--page);border-style:dashed}
+.xday.none b{font:500 13px var(--sans);color:var(--faint,var(--mute))}
 .xday.past{opacity:.6}
-.xday.today small{color:var(--ink);font-weight:700}
-.xday.next{background:color-mix(in srgb,var(--ev) 14%,var(--surface));border-color:color-mix(in srgb,var(--ev) 55%,transparent)}
-.xday.next small{color:color-mix(in srgb,var(--ev) 60%,var(--ink));font-weight:700}
-.xday[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:1px}
+.xday[data-next]::after{content:attr(data-next);position:absolute;top:-8px;left:50%;transform:translateX(-50%);padding:0 6px;border-radius:99px;background:var(--ev);color:#fff;font-size:10px;font-weight:600;line-height:16px;white-space:nowrap}
+.xday[aria-pressed=true]{border:2px solid var(--ev);background:color-mix(in srgb,var(--ev) 8%,var(--surface));padding:6px 1px 5px}
 .xday:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .own{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--warnc);flex:none}
-.xq .xed .xedh h4{display:block;margin:0}
-.xedh{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.xlegend{display:flex;align-items:center;gap:6px;margin:8px 0 0;font-size:12px;color:var(--mute)}
+.xq .xed .xedh h4{display:block;margin:0;font-size:15px}
+.xedh{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;margin-bottom:10px}
 .xedh .seg{margin:0}
-.xedf{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 0;font-size:13px;color:var(--mute)}
+.xedf{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0 0;padding-top:10px;border-top:1px solid var(--tline);font-size:13px;color:var(--mute)}
 .xed .lnk{background:none;border:0;padding:0;font:inherit;color:var(--accent);font-weight:600;cursor:pointer;text-decoration:underline}
-.xed{margin-top:14px;padding:14px;border-radius:12px;border:1px solid var(--rule-strong);background:var(--surface)}
-.xed h4{margin:0 0 4px;font-size:15px}.xq .xed h4{display:none}.xq .xed .xrow:first-of-type{margin-top:0}
+.xed{--tint:color-mix(in srgb,var(--ev) 8%,var(--surface));--tline:color-mix(in srgb,var(--ev) 28%,var(--rule));position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:10px 28px;margin-top:12px;padding:12px 14px;border-radius:12px;border:1px solid var(--tline);background:var(--tint)}
+.xed::before{content:"";position:absolute;top:-6px;left:calc((var(--i) + .5) / var(--n) * 100%);width:10px;height:10px;transform:translateX(-50%) rotate(45deg);background:var(--tint);border-left:1px solid var(--tline);border-top:1px solid var(--tline)}
+.xed>.xedh,.xed>.xedf{flex-basis:100%}
+.xed h4{margin:0 0 4px;font-size:15px}.xq .xed h4{display:none}
 .xrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
+.xed .xrow{margin-top:0;gap:8px;flex-wrap:nowrap;align-items:flex-start;min-width:0}
+.xrl{flex:none;min-width:52px;font-size:13px;font-weight:400;color:var(--mute);line-height:30px}
+.xpicks{display:flex;flex-wrap:wrap;gap:4px;min-width:0}
 .xpick{font:inherit;font-size:14px;min-height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--rule-strong);background:var(--surface);color:var(--ink);cursor:pointer}
+.xed .xpick{font-size:13px;min-height:30px;padding:0 9px;border-radius:8px}
 .xpick.mono{font-family:var(--mono);font-weight:600;font-variant-numeric:tabular-nums}
-.xpick[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--surface)}
-.xrow input[type=time]{font:600 14px var(--mono);min-height:34px;padding:0 8px;border-radius:9px;border:1px solid var(--rule-strong);background:var(--surface-alt);color:var(--ink)}
+.xpick:not(.mono){color:var(--mute)}
+.xpick[aria-pressed=true]{border:2px solid var(--ev);padding:0 8px;color:var(--ok);font-weight:600}
+.xrow input[type=time]{font:600 13px var(--mono);min-height:30px;padding:0 8px;border-radius:8px;border:1px solid var(--rule-strong);background:var(--surface);color:var(--ink)}
 .xgoal label{font-size:13px;font-weight:600;color:var(--mute);min-width:40px}
-.xgoal input{flex:1;min-width:120px;accent-color:var(--ev);height:34px}
+.xed .xgoal{align-items:center;width:300px;max-width:100%}
+.xgoal input{flex:1;min-width:120px;accent-color:var(--ev);height:30px}
 .xgoal output,.xq output{font:600 15px var(--mono);min-width:4.5ch;text-align:right}
 .xed .acts{margin-top:12px}
 .car.x.vb .xtop{padding-bottom:0}
@@ -748,6 +760,6 @@ export const CARX_STYLE = `
 .xsr+.rest{margin-top:2px}.cs .rest+.xsr{margin-top:14px}
 .xsr{max-width:760px}.car.x .carset .unitin{max-width:280px}
 @media (max-width:960px){.xcols{grid-template-columns:minmax(0,1fr)}.xright{border-left:0;padding-left:0;border-top:1px solid var(--rule)}}
-@media (max-width:600px){.xmodes{grid-template-columns:repeat(2,minmax(0,1fr))}.xmode small{display:none}.xmode.on small{display:block}.xplot{height:120px}
+@media (max-width:600px){.xday .dt{display:none}.xday .dt2{display:inline}.xdays{gap:4px}.xday b{font-size:12px}.xday em{font-size:11px}.xed .xrow,.xed .xgoal{width:100%}.xed{row-gap:10px}.xmodes{grid-template-columns:repeat(2,minmax(0,1fr))}.xmode small{display:none}.xmode.on small{display:block}.xplot{height:120px}
   .xtab{font-size:12px}.xsr{grid-template-columns:minmax(0,1fr) 6ch}.xsr label,.xsr.ro>span:first-child{grid-column:1/-1}.xsr .btn{grid-column:1/-1}}
 `;
