@@ -188,7 +188,10 @@ def _iso(value: Any) -> str:
         vol.Optional("target"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=10, max=100))),
         vol.Optional("strategy"): vol.In(("cheap", "sun", "now", "green")),
         vol.Optional("hold"): bool,
-        vol.Optional("full"): vol.In(("off", "on", "once")),
+        # How to charge: off, smart (this once: single) or now; what smart puts first; how fast now is.
+        vol.Optional("choice"): vol.In(("off", "smart", "single", "now")),
+        vol.Optional("prefer"): vol.In(("cheap", "sun", "green")),
+        vol.Optional("speed"): vol.In(("slow", "fast")),
         vol.Optional("price_cap"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=-1, max=2))),
         vol.Optional("gentle"): bool,
         # Someone else had switched the wallbox: the cockpit drives it again.

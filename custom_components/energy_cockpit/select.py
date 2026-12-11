@@ -1,4 +1,5 @@
-"""Select: the charging strategy (as on the Auto page) and the own charge mode."""
+"""Select: how to charge (as on the Auto page), what smart charging puts first, how fast "now" is,
+and the own charge mode."""
 
 from __future__ import annotations
 
@@ -23,33 +24,71 @@ async def async_setup_entry(
     coordinator = entry.runtime_data
     entities: list[SelectEntity] = []
     if coordinator.conf.get(CONF_EV_POWER):
-        entities.append(ChargingStrategySelect(coordinator))
+        entities += [ChargingStrategySelect(coordinator), PreferSelect(coordinator)]
+        if coordinator.slow_kw() is not None:
+            entities.append(SpeedSelect(coordinator))
     if coordinator.own_control:
         entities.append(ChargeModeSelect(coordinator))
     async_add_entities(entities)
 
 
-class ChargingStrategySelect(CoordinatorEntity[EnergyCockpitCoordinator], SelectEntity):
-    """Cheapest, solar first or now: how the plan fills the car up to the next date."""
-
+class _ScheduleSelect(CoordinatorEntity[EnergyCockpitCoordinator], SelectEntity):
     _attr_has_entity_name = True
-    _attr_translation_key = "ev_strategy"
     _attr_entity_category = EntityCategory.CONFIG
+    _key = ""
+
     def __init__(self, coordinator: EnergyCockpitCoordinator) -> None:
         super().__init__(coordinator)
-        self._attr_options = list(coordinator.strategies())
         entry_id = coordinator.config_entry.entry_id
-        self._attr_unique_id = f"{entry_id}_ev_strategy"
+        self._attr_unique_id = f"{entry_id}_{self._attr_translation_key}"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry_id)}, name=NAME, entry_type=DeviceEntryType.SERVICE,
         )
 
+
+class ChargingStrategySelect(_ScheduleSelect):
+    """Off, smart (this once only: single) or now: as the tiles on the Auto page."""
+
+    _attr_translation_key = "ev_strategy"
+    _attr_options = ["off", "smart", "single", "now"]
+
     @property
     def current_option(self) -> str:
-        return self.coordinator.sched.get("strategy") or "cheap"
+        return self.coordinator.choice()
 
     async def async_select_option(self, option: str) -> None:
-        await self.coordinator.async_set_schedule({"strategy": option})
+        await self.coordinator.async_set_schedule({"auto": True, "choice": option})
+
+
+class PreferSelect(_ScheduleSelect):
+    """What smart charging puts first: the price, the sun, or clean grid power."""
+
+    _attr_translation_key = "ev_prefer"
+
+    def __init__(self, coordinator: EnergyCockpitCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_options = list(coordinator.prefers())
+
+    @property
+    def current_option(self) -> str:
+        return self.coordinator.sched.get("prefer") or "cheap"
+
+    async def async_select_option(self, option: str) -> None:
+        await self.coordinator.async_set_schedule({"prefer": option})
+
+
+class SpeedSelect(_ScheduleSelect):
+    """How fast "now" charges: the smallest current (more with sun) or full power."""
+
+    _attr_translation_key = "ev_speed"
+    _attr_options = ["slow", "fast"]
+
+    @property
+    def current_option(self) -> str:
+        return self.coordinator.sched.get("speed") or "fast"
+
+    async def async_select_option(self, option: str) -> None:
+        await self.coordinator.async_set_schedule({"speed": option})
 
 
 class ChargeModeSelect(CoordinatorEntity[EnergyCockpitCoordinator], SelectEntity):

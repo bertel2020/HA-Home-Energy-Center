@@ -52,6 +52,8 @@ from .planner import (
 )
 from .model import Inputs, Snapshot, compute, cost_rate, to_watts
 
+PREFERS = ("cheap", "sun", GREEN)  # what "smart" can put first
+
 _LOGGER = logging.getLogger(__name__)
 # Texts of a fault sensor that mean "no fault".
 FAULT_OK = frozenset({"", "ok", "none", "no error", "no_error", "noerror", "normal", "kein fehler", "keine", "0"})
@@ -115,7 +117,10 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         # Settings: weekly plan, one-off date, no departure (free), minimum level, strategy, price limit, gentle; plus
         # restore/last_set (charge mode) and restore_target (target level) while it is in charge.
         self.sched: dict[str, Any] = {
-            "auto": False, "week": None, "days": {}, "free": False, "min_soc": None, "target": None, "strategy": "cheap", "hold": False, "full": "off", "full_plugged": False, "price_cap": None,
+            "auto": False, "week": None, "days": {}, "free": False, "min_soc": None, "target": None, "strategy": "cheap", "hold": False, "price_cap": None,
+            # How to charge: off (hold), smart by "prefer" (once: "single"), or now at a "speed";
+            # "back" is the choice before "now", "plugged" whether the car was plugged in since.
+            "prefer": "cheap", "speed": "fast", "single": False, "back": None, "plugged": False,
             "gentle": True, "compare": None, "restore": None, "last_set": None, "restore_target": None,
             "last_target": None, "paused_until": None, "log": [], "release_pending": None,
             "mode": "pv",  # the cockpit's own charge mode, when it drives the wallbox itself
@@ -193,6 +198,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 self._set_once(stored["once"])
             if not isinstance(self.sched.get("days"), dict):
                 self.sched["days"] = {}
+            self._migrate_choice(stored)
         done = await self._sessions_store.async_load()
         if isinstance(done, dict):
             self.sessions = SessionTracker(done.get("sessions"), done.get("current"))
@@ -319,29 +325,68 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self.cost = cost_rate(snapshot, self.price_eur_kwh(), self.feed_in_eur_kwh())
         self.updated = dt_util.utcnow().isoformat()
         self._track_session(snapshot)
-        self._check_full_once()
+        self._check_this_charge()
         if self.sched.get("auto") and self.hass.is_running:
             self.hass.async_create_task(self._async_run_schedule(), eager_start=True)
         return snapshot
 
-    def full_on(self) -> bool:
-        """Charge to 100 % ("on", or "once" until unplugged), while the cockpit is in charge."""
-        return bool(self.sched.get("auto")) and self.sched.get("full") in ("on", "once")
+    def _migrate_choice(self, stored: dict[str, Any]) -> None:
+        """Up to version 0.1.0: four strategies side by side and "charge to full" of its own."""
+        if "prefer" in stored:
+            return
+        strategy = stored.get("strategy")
+        self.sched["prefer"] = strategy if strategy in PREFERS else "cheap"
+        if strategy == "now":
+            self.sched["back"] = "smart"
+        # "Always full" is a standard goal of 100 % without the gentle limit; "once" ends.
+        if stored.get("full") == "on":
+            self.sched["target"], self.sched["gentle"] = 100.0, False
+            self._log("full_moved")
+
+    def choice(self) -> str:
+        """How to charge: "off", "smart", "single" (smart this once, then off) or "now"."""
+        if self.sched.get("hold"):
+            return "off"
+        if self.sched.get("strategy") == "now":
+            return "now"
+        return "single" if self.sched.get("single") else "smart"
+
+    def prefers(self) -> tuple[str, ...]:
+        """What "smart" puts first: the strategies without "now"."""
+        return tuple(s for s in self.strategies() if s != "now")
+
+    def _apply_choice(self, choice: str) -> None:
+        sc = self.sched
+        if choice == "now":
+            if self.choice() != "now":
+                sc["back"] = self.choice()
+            sc["hold"], sc["strategy"], sc["single"] = False, "now", False
+        else:
+            prefer = sc.get("prefer")
+            sc["hold"], sc["single"], sc["back"] = choice == "off", choice == "single", None
+            sc["strategy"] = prefer if prefer in self.prefers() else "cheap"
+        sc["plugged"] = self.ev_connected() is True
 
     @callback
-    def _check_full_once(self) -> None:
-        """"Once" ends when the car is unplugged after it was plugged in."""
-        if self.sched.get("full") != "once":
+    def _check_this_charge(self) -> None:
+        """"Now" and "smart once" are for one charge: they end when the car is unplugged."""
+        choice = self.choice()
+        if not self.sched.get("auto") or choice not in ("now", "single"):
             return
         connected = self.ev_connected()
-        if connected and not self.sched.get("full_plugged"):
-            self.sched["full_plugged"] = True
-        elif connected is False and self.sched.get("full_plugged"):
-            self.sched["full"], self.sched["full_plugged"] = "off", False
-            self._log("full_end")
+        if connected and not self.sched.get("plugged"):
+            self.sched["plugged"] = True
+        elif connected is False and self.sched.get("plugged"):
+            self._end_this_charge(choice, "unplugged")
         else:
             return
         self.hass.async_create_task(self._store.async_save(self.sched))
+
+    @callback
+    def _end_this_charge(self, choice: str, why: str) -> None:
+        self._apply_choice((self.sched.get("back") or "smart") if choice == "now" else "off")
+        self._log(f"{choice}_end", why=why)
+        self._sched_hour = None
 
     # ------------------------------------------------------------ sessions
     @callback
@@ -534,8 +579,6 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
 
     def _limit_want(self) -> float | None:
         """The level the cockpit charges to: full, the appointment's goal, or the target."""
-        if self.full_on():
-            return 100.0
         if self.sched.get("auto") and self._goal is not None:
             return self._goal
         return self.ev_target()
@@ -756,13 +799,15 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         sc, c = self.sched, self.conf
         now = dt_util.now()
         tz = dt_util.get_default_time_zone()
-        settings = {k: sc.get(k) for k in ("week", "days", "free", "min_soc", "strategy", "hold", "full", "price_cap", "gentle")}
+        settings = {k: sc.get(k) for k in ("week", "days", "free", "min_soc", "strategy", "hold", "prefer", "speed", "back", "price_cap", "gentle")}
+        settings["choice"] = self.choice()
         out: dict[str, Any] = {
             "auto": bool(sc.get("auto")), "can_auto": self.can_automate(),
             "paused": bool(sc.get("paused_until")), "paused_until": sc.get("paused_until"), "held": sc.get("restore") is not None,
             "settings": settings, "next": None, "state": "none", "plan": None, "alts": None, "deadline": None, "now": None,
             # Whether the own tariff lists the coming hours: only then "cheapest" is a choice of its own.
             "dynamic": bool(self._history and self._history[2].get("tariff_dynamic")),
+            "slow_kw": self.slow_kw(),  # "now, slowly" can be had: the smallest current, more with sun
             "log": list(reversed(sc.get("log") or [])),
             "calendar": [{"at": d["at"].isoformat(), "goal": d["goal"], "unit": d["unit"], "title": d["title"]}
                          for d in self._calendar if d["at"] > now][:30],
@@ -778,8 +823,6 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             # Gentle: everyday dates stop at 80 %, more only for a one-off date.
             if sc.get("gentle") and appt["source"] == "week" and target is not None and target > 80:
                 target = 80.0
-            if self.full_on():  # "charge to full" wins over the date's goal
-                target = 100.0
             # The car stops at its own limit: plan, costs and times only up to there,
             # unless the cockpit raises that limit itself.
             limit = None if self.car_limit_writable() else self._number(c.get(CONF_EV_CAR_LIMIT))
@@ -816,6 +859,15 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                     slots=slots, need_kwh=need, max_kw=max_kw, min_pv_kw=min_pv_kw, feed_in=self.feed_in_eur_kwh(),
                     min_kwh=min_kwh, strategy=s, gentle=bool(sc.get("gentle")) and target > 80, co2=co2, co2_grams=grams,
                 ) for s in strategies}
+                # "Now", slowly: the smallest current all the time (more with sun is a bonus, not planned).
+                slow_kw = self.slow_kw()
+                if slow_kw is not None:
+                    plans["slow"] = charge_schedule(
+                        slots=slots, need_kwh=need, max_kw=slow_kw, min_pv_kw=min(min_pv_kw, slow_kw), feed_in=self.feed_in_eur_kwh(),
+                        min_kwh=min_kwh, strategy="now", co2=co2, co2_grams=grams)
+                    # Slowly only while it makes it in time: else it charges at full power, as planned.
+                    if chosen == "now" and sc.get("speed") == "slow" and plans["slow"]["feasible"]:
+                        chosen = "slow"
                 out["plan"] = plans[chosen]
                 # Every strategy in short, so the page can show what each choice would mean.
                 out["alts"] = {s: plan_summary(p) for s, p in plans.items()}
@@ -839,8 +891,30 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             return None, False
         return [hours.get(dt_util.as_utc(s.t).replace(minute=0, second=0, microsecond=0)) for s in slots], grams
 
+    def slow_kw(self) -> float | None:
+        """Power of "now, slowly": the smallest current, on one phase when the wallbox can switch.
+
+        None when the wallbox has no such mode ("minpv": the smallest current, more with sun).
+        """
+        if "minpv" not in self._mode_options():
+            return None
+        c = self.conf
+        st = self._state(c.get(CONF_EV_CURRENT))
+        amps = float(st.attributes.get("min", 6)) if st is not None else 6.0
+        phases = 1 if c.get(CONF_EV_PHASE_SWITCH) else int(c.get(CONF_EV_PHASES, DEFAULT_EV_PHASES))
+        return round(max(6.0, amps) * 230 * phases / 1000, 1)
+
     def _want(self, sched: dict[str, Any], below_min: bool) -> dict[str, str]:
-        """The mode for this hour and why: "off", "pv" (solar only) or "now"."""
+        """The mode for this hour and why: "off", "pv" (solar only), "minpv" or "now"."""
+        out = self._want_mode(sched, below_min)
+        # "Now, slowly": the smallest current and more with sun, unless time runs short.
+        in_time = sched["state"] != "ok" or bool(((sched.get("alts") or {}).get("slow") or {}).get("feasible"))
+        if (out["mode"] == "now" and out["why"] in ("plan", "strategy") and self.sched.get("strategy") == "now"
+                and self.sched.get("speed") == "slow" and self.slow_kw() is not None and in_time):
+            return {"mode": "minpv", "why": out["why"]}
+        return out
+
+    def _want_mode(self, sched: dict[str, Any], below_min: bool) -> dict[str, str]:
         sc = self.sched
         if sc.get("hold"):  # "Off" chosen: stays off until another way to charge is chosen
             return {"mode": "off", "why": "hold"}
@@ -913,7 +987,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         """Store what the user chose. Turning the automation off hands mode and target back."""
         was_auto = bool(self.sched.get("auto"))
         # A tile, or "take over again": the user wants the cockpit to drive the wallbox again.
-        if change.pop("take_over", False) or "auto" in change or "strategy" in change or "hold" in change:
+        if change.pop("take_over", False) or any(k in change for k in ("auto", "strategy", "hold", "choice", "prefer", "speed")):
             self._clear_foreign()
         if "auto" in change and bool(change["auto"]) != was_auto:
             self._log("on" if change["auto"] else "off")
@@ -931,19 +1005,33 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             else:
                 days[change["day"]["date"]] = change["day"]["entry"]
             self.sched["days"] = days
-        for k in ("auto", "week", "free", "min_soc", "target", "strategy", "hold", "full", "price_cap", "gentle", "compare"):
+        for k in ("auto", "week", "free", "min_soc", "target", "price_cap", "gentle", "compare", "speed"):
             if k in change:
                 self.sched[k] = change[k]
-        if "full" in change:
-            self.sched["full_plugged"] = change["full"] == "once" and self.ev_connected() is True
-        # Choosing how to charge ends "off".
-        if "strategy" in change and "hold" not in change:
-            self.sched["hold"] = False
+        # How to charge. "strategy" and "hold" as before: a priority is "smart" with it, "now" is "now".
+        choice = change.get("choice")
+        if change.get("prefer") in self.prefers():
+            self.sched["prefer"] = change["prefer"]
+            choice = choice or (self.choice() if self.choice() in ("smart", "single") else "smart")
+        if "strategy" in change:
+            if change["strategy"] == "now":
+                choice = choice or "now"
+            else:
+                self.sched["prefer"] = change["strategy"]
+                choice = choice or (self.choice() if self.choice() in ("smart", "single") else "smart")
+        if change.get("hold") is True:
+            choice = "off"
+        elif change.get("hold") is False and choice is None and self.choice() == "off":
+            choice = "smart"
+        if choice is not None:
+            self._apply_choice(choice)
         # Choosing a departure ends "no departure".
         if "free" not in change and (change.get("once") or change.get("week") or ((change.get("day") or {}).get("entry") or {}).get("t")):
             self.sched["free"] = False
         if self.sched.get("strategy") not in self.strategies():
             self.sched["strategy"] = "cheap"
+        if self.sched.get("prefer") not in self.prefers():
+            self.sched["prefer"] = "cheap"
         self.sched["paused_until"] = None
         self._sched_hour = None  # a choice of the user acts right away, not after the hourly limit
         if was_auto and not self.sched["auto"]:
@@ -1148,14 +1236,20 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 await self._store.async_save(self.sched)
                 self.async_update_listeners()
                 return
+            # The appointment's goal goes to the target entity while the plan is in charge.
+            goal = (sched.get("next") or {}).get("soc")
+            self._goal = float(goal) if sched["state"] == "ok" and goal is not None else None
+            # "Smart once" ends at its goal: from then on the car does not charge.
+            soc, limit = self.inputs.ev_soc if self.inputs else None, goal if goal is not None else self.ev_target()
+            if (self.choice() == "single" and sched["now"]["why"] not in ("min", "cheap")
+                    and soc is not None and limit is not None and soc >= limit - 0.5):
+                self._end_this_charge("single", "goal")
+                await self._store.async_save(self.sched)
+                self.async_update_listeners()
+                sched["now"] = {"mode": "off", "why": "hold"}
             want = sched["now"]["mode"]
             if want == "pv":
                 want = self._pv_mode() or want
-            # The appointment's goal goes to the target entity while the plan is in charge.
-            # "Charge to full" sets 100 % with or without a date.
-            full = self.full_on()
-            goal = 100.0 if full else (sched.get("next") or {}).get("soc")
-            self._goal = float(goal) if (full or sched["state"] == "ok") and goal is not None else None
             # Under the price limit it charges past the goal: the car's own limit stops it.
             stop = 100.0 if sched["now"]["why"] == "cheap" else self._goal
             if stop is not None and want != "off":

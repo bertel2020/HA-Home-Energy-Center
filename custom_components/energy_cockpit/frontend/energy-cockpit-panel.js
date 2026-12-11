@@ -2319,15 +2319,11 @@ class EnergyCockpitPanel extends HTMLElement {
       clearTimeout(this._goalKeyT);
       const ev = this._data?.ev;
       if (this._goalSent) return;
-      // "Charge to full" would hold the goal at 100 %: a goal chosen by hand turns it off.
-      const sc = ev?.schedule, full = sc?.auto && ["on", "once"].includes(sc?.settings?.full) ? { full: "off" } : {};
-      if (this._xGoal != null && sc?.next) {
-        const w = wall(this, sc.next.at);
-        send({ once: { at: at(w.slice(0, 10), w.slice(11)), goal: this._xGoal, unit: "%" }, ...full });
-      } else if (this._tgtDraft != null) {
-        this._setTarget(this._tgtDraft);
-        if (full.full) send(full);
-      } else return;
+      if (this._xGoal != null && ev?.schedule?.next) {
+        const w = wall(this, ev.schedule.next.at);
+        send({ once: { at: at(w.slice(0, 10), w.slice(11)), goal: this._xGoal, unit: "%" } });
+      } else if (this._tgtDraft != null) this._setTarget(this._tgtDraft);
+      else return;
       this._goalSent = true;
       clearTimeout(this._goalT);
       this._goalT = setTimeout(() => {
@@ -2461,22 +2457,18 @@ class EnergyCockpitPanel extends HTMLElement {
       const b = e.target.closest("[data-sched]");
       if (!b || b.disabled) return;
       const a = b.dataset.sched, sc = this._data?.ev?.schedule;
-      if (a.startsWith("full-")) {
-        const k = a.slice(5);
-        if ((sc?.settings?.full || "off") === k) return;
-        if (k !== "off" && !sc?.auto) {
-          if (!(await this._ask(t("sched.autoQ"), t("x.autoText")))) return;
-          send({ auto: true, full: k });
-        } else send({ full: k });
-      }
-      else if (a.startsWith("st-")) {
+      const cur = sc?.settings?.choice || "smart";
+      if (a.startsWith("st-")) {
         // A tile is the automation: taking over the wallbox the first time asks once.
-        const k = a.slice(3), set = sc?.settings || {};
+        const k = a.slice(3);
         if (!sc?.auto && !(await this._ask(t("sched.autoQ"), t("x.autoText")))) return;
-        // Paused after a change by hand, the same tile takes over again.
-        if (k === "off") { if (!sc?.auto || sc.paused || !set.hold) send({ auto: true, hold: true }); }
-        else if (!sc?.auto || sc.paused || set.hold || set.strategy !== k) send({ auto: true, strategy: k });
+        // Paused after a change by hand, the same tile takes over again. Smart keeps "this once".
+        const same = k === cur || (k === "smart" && cur === "single");
+        if (!sc?.auto || sc.paused || !same) send({ auto: true, choice: k === "smart" && cur === "single" ? "single" : k });
       }
+      else if (a.startsWith("pref-")) { if (sc?.settings?.prefer !== a.slice(5)) send({ prefer: a.slice(5) }); }
+      else if (a === "once-0" || a === "once-1") { const k = a === "once-1" ? "single" : "smart"; if (cur !== k) send({ choice: k }); }
+      else if (a.startsWith("spd-")) { if ((sc?.settings?.speed || "fast") !== a.slice(4)) send({ speed: a.slice(4) }); }
     });
   }
 

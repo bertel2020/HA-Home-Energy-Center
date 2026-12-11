@@ -411,7 +411,7 @@ async def test_schedule_plans_and_switches_the_charge_mode(fixed_time, hass: Hom
     assert sched["plan"]["saving_eur"] > 0 and calls == []
     # Every strategy in short; the chosen one matches the plan, charging right away costs most.
     alts = sched["alts"]
-    assert set(alts) == {"cheap", "sun", "now"} and "slots" not in alts["cheap"]
+    assert set(alts) == {"cheap", "sun", "now", "slow"} and "slots" not in alts["cheap"]
     assert alts["cheap"]["cost_eur"] == sched["plan"]["cost_eur"] <= alts["now"]["cost_eur"]
 
     from datetime import timedelta
@@ -508,36 +508,86 @@ async def test_off_holds_the_wallbox_until_a_way_to_charge_is_chosen(fixed_time,
     assert coordinator.sched["hold"] is False and hass.states.get("select.evcc_mode").state == "now"
 
 
-async def test_charge_to_full_sets_100_and_once_ends_when_unplugged(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
+async def test_now_is_for_this_charge_and_returns_when_unplugged(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
     entry, coordinator, calls, ready_by = await _setup_car(hass)
-    attrs = {"min": 20, "max": 100, "step": 5}
-    hass.states.async_set("number.evcc_limit", "80", attrs)
-    values = []
-
-    async def set_value(call):
-        values.append(call.data["value"])
-        hass.states.async_set("number.evcc_limit", str(call.data["value"]), attrs)
-
-    hass.services.async_register("number", "set_value", set_value)
-    coordinator.conf["ev_target_entity"] = "number.evcc_limit"
     admin = await hass_ws_client(hass)
-
-    # Without a date, "once" still writes 100 % to the target.
-    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "strategy": "sun", "full": "once", "auto": True})
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "auto": True, "choice": "smart", "prefer": "sun"})
+    assert (await admin.receive_json())["success"]
+    assert coordinator.choice() == "smart" and coordinator.sched["strategy"] == "sun"
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "choice": "now"})
     assert (await admin.receive_json())["success"]
     await hass.async_block_till_done()
-    assert values == [100.0] and coordinator.payload()["ev"]["schedule"]["settings"]["full"] == "once"
-    # A date's goal gives way to it as well.
-    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "week": [{"t": ready_by, "goal": 70}] * 7})
-    assert (await admin.receive_json())["success"]
-    assert coordinator.payload()["ev"]["schedule"]["next"]["soc"] == 100
-
-    # Unplugged: "once" is over, the log says so.
+    assert coordinator.choice() == "now" and coordinator.sched["back"] == "smart" and coordinator.sched["plugged"] is True
+    assert coordinator.payload()["ev"]["schedule"]["settings"]["choice"] == "now"
+    # Unplugged: back to what was chosen before, with the same priority.
     hass.states.async_set("binary_sensor.plugged", "off")
     await coordinator.async_refresh()
     await hass.async_block_till_done()
-    assert coordinator.sched["full"] == "off"
-    assert "full_end" in [e["k"] for e in coordinator.payload()["ev"]["schedule"]["log"][:3]]
+    assert coordinator.choice() == "smart" and coordinator.sched["strategy"] == "sun" and coordinator.sched["back"] is None
+    assert "now_end" in [e["k"] for e in coordinator.sched["log"][-3:]]
+
+    # From "off", "now" goes back to "off".
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "choice": "off"})
+    assert (await admin.receive_json())["success"]
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "choice": "now"})
+    assert (await admin.receive_json())["success"]
+    hass.states.async_set("binary_sensor.plugged", "on")
+    await coordinator.async_refresh()
+    hass.states.async_set("binary_sensor.plugged", "off")
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert coordinator.choice() == "off"
+
+
+async def test_now_slowly_charges_with_the_smallest_current(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    admin = await hass_ws_client(hass)
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "auto": True, "choice": "now", "speed": "slow",
+                                   "week": [{"t": ready_by, "goal": 60}] * 7})
+    assert (await admin.receive_json())["success"]
+    await hass.async_block_till_done()
+    sched = coordinator.payload()["ev"]["schedule"]
+    # 6 A on three phases: 4.1 kW, enough for 49 % -> 60 % of 94.9 kWh within 7 hours.
+    assert coordinator.slow_kw() == 4.1 and sched["alts"]["slow"]["feasible"]
+    assert sched["now"] == {"mode": "minpv", "why": "plan"} and calls[-1] == "minpv"
+    assert sched["alts"]["slow"]["last_end"] > sched["alts"]["now"]["last_end"]
+    # Too little time slowly: full power.
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "week": [{"t": ready_by, "goal": 100}] * 7})
+    assert (await admin.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert coordinator.payload()["ev"]["schedule"]["now"]["mode"] == "now"
+
+
+async def test_smart_once_ends_at_the_goal(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    admin = await hass_ws_client(hass)
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "auto": True, "choice": "single",
+                                   "week": [{"t": ready_by, "goal": 60}] * 7})
+    assert (await admin.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert coordinator.choice() == "single" and coordinator.sched["strategy"] == "cheap"
+    # The car has reached its goal: from now on the cockpit holds it off.
+    hass.states.async_set("sensor.ev_soc", "60", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert coordinator.choice() == "off" and calls[-1] == "off"
+    assert coordinator.sched["log"][-1] == {**coordinator.sched["log"][-1], "k": "single_end", "why": "goal"}
+
+
+async def test_old_settings_move_to_the_new_choice(fixed_time, hass: HomeAssistant) -> None:
+    from homeassistant.helpers.storage import Store
+
+    _states(hass)
+    hass.states.async_set("sensor.wallbox", "0", W)
+    await Store(hass, 1, f"{DOMAIN}.ev_schedule").async_save({"auto": True, "strategy": "now", "full": "on", "gentle": True})
+    entry = MockConfigEntry(domain=DOMAIN, data={**MAPPING, "ev_power": "sensor.wallbox"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    sc = entry.runtime_data.sched
+    # "Always full" is a standard goal of 100 % without the gentle limit; "now" goes back to smart.
+    assert sc["target"] == 100.0 and sc["gentle"] is False and sc["prefer"] == "cheap" and sc["back"] == "smart"
+    assert entry.runtime_data.choice() == "now" and sc["log"][-1]["k"] == "full_moved"
 
 
 async def test_own_target_without_a_target_entity(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
@@ -678,16 +728,15 @@ async def test_plan_stops_at_the_cars_own_limit(fixed_time, hass: HomeAssistant,
     entry, coordinator, calls, ready_by = await _setup_car(hass)
     hass.states.async_set("sensor.car_limit", "90", {ATTR_UNIT_OF_MEASUREMENT: "%"})
     coordinator.conf["ev_car_limit"] = "sensor.car_limit"
-    coordinator.sched["week"] = [{"t": ready_by, "goal": None, "unit": "%"}] * 7
-    coordinator.sched["full"] = "on"
-    coordinator.sched["auto"] = True
+    coordinator.sched["week"] = [{"t": ready_by, "goal": 100, "unit": "%"}] * 7
+    coordinator.sched["auto"], coordinator.sched["gentle"] = True, False
     sched = coordinator._ev_payload()["schedule"]
-    # "Full" wished, the car takes 90 %: the plan charges 49 % -> 90 % of 94.9 kWh, not to 100 %.
+    # 100 % wished, the car takes 90 %: the plan charges 49 % -> 90 % of 94.9 kWh, not to 100 %.
     assert sched["next"]["soc"] == 90 and sched["next"]["want"] == 100 and sched["next"]["capped"] is True
     need = sum(s["kwh"] for s in sched["plan"]["slots"])
     assert abs(need - (90 - 49) / 100 * 94.9) < 0.2
     # Below the limit nothing changes.
-    coordinator.sched["full"] = "off"
+    coordinator.sched["week"] = [{"t": ready_by, "goal": None, "unit": "%"}] * 7
     sched = coordinator._ev_payload()["schedule"]
     assert sched["next"]["soc"] == 80 and sched["next"]["capped"] is False
 
@@ -920,14 +969,20 @@ async def test_hand_back_waits_for_an_unavailable_mode_entity(fixed_time, hass: 
 
 async def test_strategy_and_minimum_level_entities(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
     entry, coordinator, calls, ready_by = await _setup_car(hass)
-    sel, num = "select.energy_cockpit_charging_strategy", "number.energy_cockpit_minimum_charge_level"
-    assert hass.states.get(sel).state == "cheap" and hass.states.get(num).state == "0.0"
+    sel, num = "select.energy_cockpit_how_to_charge", "number.energy_cockpit_minimum_charge_level"
+    pre, spd = "select.energy_cockpit_smart_charging_puts_first", "select.energy_cockpit_speed_of_charging_now"
+    assert hass.states.get(sel).state == "smart" and hass.states.get(num).state == "0.0"
+    assert hass.states.get(pre).state == "cheap" and hass.states.get(spd).state == "fast"
 
-    # _setup_car mocks select.select_option for the wallbox, so drive this entity directly.
-    await hass.data["entity_components"]["select"].get_entity(sel).async_select_option("sun")
+    # _setup_car mocks select.select_option for the wallbox, so drive these entities directly.
+    selects = hass.data["entity_components"]["select"]
+    await selects.get_entity(pre).async_select_option("sun")
+    await selects.get_entity(spd).async_select_option("slow")
     await hass.services.async_call("number", "set_value", {"entity_id": num, "value": 35}, blocking=True)
     await hass.async_block_till_done()
-    assert coordinator.sched["strategy"] == "sun" and coordinator.sched["min_soc"] == 35
+    assert coordinator.sched["strategy"] == "sun" and coordinator.sched["speed"] == "slow" and coordinator.sched["min_soc"] == 35
+    await selects.get_entity(sel).async_select_option("single")
+    assert coordinator.choice() == "single" and coordinator.sched["auto"] is True
     assert coordinator.payload()["ev"]["schedule"]["settings"]["min_soc"] == 35
 
     # The panel changes them: the entities follow. 0 means no minimum.

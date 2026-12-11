@@ -80,12 +80,27 @@
     },
     "select": {
       "ev_strategy": {
-        "name": "Lade-Strategie",
+        "name": "Wie laden",
         "state": {
-          "cheap": "Günstigst",
-          "sun": "Sonne zuerst",
-          "now": "Sofort",
-          "green": "Grünster Strom"
+          "off": "Aus",
+          "smart": "Intelligent",
+          "single": "Intelligent, einmalig",
+          "now": "Sofort"
+        }
+      },
+      "ev_prefer": {
+        "name": "Vorrang beim intelligenten Laden",
+        "state": {
+          "cheap": "Günstig",
+          "sun": "Sonne",
+          "green": "Grün"
+        }
+      },
+      "ev_speed": {
+        "name": "Tempo bei Sofort",
+        "state": {
+          "slow": "Langsam",
+          "fast": "Schnell"
         }
       },
       "ev_mode": {

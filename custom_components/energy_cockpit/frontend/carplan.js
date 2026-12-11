@@ -42,21 +42,24 @@ function model(P, ev, sc) {
   const p = ev.plan || {}, nx = sc.next, plan = sc.state === "ok" ? sc.plan : null;
   // Without a dynamic tariff (one that lists the coming hours) there is no "cheapest" to choose.
   const fixed = sc.dynamic === false || (plan ? isFixed(plan.slots) : false);
-  const strat = sc.settings?.strategy || "cheap";
-  // Without a departure, or at a flat price, "cheapest" is the same as solar first.
-  const opts = fixed || !nx ? ["sun", "now"] : ["cheap", "sun", "now"];
-  // With a sensor for how clean grid power is: greenest as well, for a departure.
-  if (nx && sc.alts?.green) opts.splice(opts.indexOf("now"), 0, "green");
-  // The tiles are the automation: a strategy, or "off" held until another is chosen. With the
-  // automation off (the wallbox by hand) no tile is chosen.
+  const set = sc.settings || {};
+  // Three ways to charge: off, smart (always, or this once and then off) and now.
+  const choice = set.choice || (set.hold ? "off" : set.strategy === "now" ? "now" : "smart");
+  const opts = ["smart", "now"];
+  // What smart puts first. Without a departure, or at a flat price, "cheapest" is the same as
+  // solar first; "green" needs a sensor for how clean grid power is, and a departure.
+  const prefers = (fixed || !nx ? ["sun"] : ["cheap", "sun"]).concat(nx && sc.alts?.green ? ["green"] : []);
+  const prefer = prefers.includes(set.prefer) ? set.prefer : "sun";
+  const speed = sc.slow_kw != null && set.speed === "slow" ? "slow" : "fast";
+  // The tiles are the automation. With the automation off (the wallbox by hand) no tile is chosen.
   const canOff = !!sc.can_auto || !!sc.auto;
   // Paused, because the wallbox was switched elsewhere, no tile is chosen either.
-  const chosen = !sc.auto || sc.paused ? null : sc.settings?.hold ? "off" : ((fixed || !nx) && strat === "cheap") || (!nx && strat === "green") ? "sun" : strat;
+  const chosen = !sc.auto || sc.paused ? null : choice === "single" ? "smart" : choice;
   const cap = ev.capacity_kwh, soc = p.soc;
   const goal = nx?.soc ?? p.target;
   const reach = (a) => (soc == null || !cap || !plan ? null : Math.min(100, Math.round(soc + (plan.need_kwh - a.short_kwh) / cap * 100)));
   const kmPer = p.km_now != null && soc ? p.km_now / soc : null;
-  return { lc, hm, tm, p, nx, plan, fixed, free: !!sc.settings?.free, opts, chosen, canOff, auto: !!sc.auto, cap, soc, goal, reach, kmPer, alts: sc.alts, admin: !!P._hass?.user?.is_admin, wins: plan ? windows(plan.slots) : [] };
+  return { lc, hm, tm, p, nx, plan, fixed, free: !!sc.settings?.free, opts, chosen, choice, prefer, prefers, speed, slowKw: sc.slow_kw, back: set.back, canOff, auto: !!sc.auto, cap, soc, goal, reach, kmPer, alts: sc.alts, admin: !!P._hass?.user?.is_admin, wins: plan ? windows(plan.slots) : [] };
 }
 
 const pct = (v) => `${Math.round(v)} %`;
@@ -149,27 +152,57 @@ function timeline(P, m) {
 
 // The ways to charge as large tiles, as on the evcc card: off first, then the strategies,
 // each with what it would mean for the next departure.
-const MODE_ICON = { off: "power", cheap: "euro", sun: "sun", green: "leaf", now: "bolt" };
+const MODE_ICON = { off: "power", smart: "spark", now: "bolt" };
+// What a plan means, in short: cost, and when ready, or how far it gets; for "smart" the saving.
+function planLine(P, m, a, k) {
+  let sub = "", warn = false, good = false;
+  if (!a.feasible) { sub = t("x.reach", { p: pct(m.reach(a)) }); warn = true; } else if (a.last_end) sub = t("x.readyAt", { at: m.tm(a.last_end) });
+  if (k === "smart" && a.feasible) {
+    if (m.prefer === "green" && a.co2_kg != null) sub = t("x.co2", { kg: a.co2_kg.toLocaleString(m.lc, { maximumFractionDigits: 1 }) });
+    else if (!m.fixed && a.saving_eur >= 0.01) { sub = t("x.saves", { x: P._money(a.saving_eur) }); good = true; }
+    else if (m.fixed && a.pv_kwh > 0.05) sub = t("x.sunShare", { p: share(a.pv_share) });
+  }
+  return { v: P._money(a.cost_eur), sub, warn, good };
+}
 function options(P, m) {
-  const { chosen, fixed } = m, alts = m.nx ? m.alts : null;
+  const { chosen } = m, alts = m.nx ? m.alts : null;
   const opts = (m.canOff ? ["off"] : []).concat(m.opts);
-  const cheapest = alts ? Math.min(...m.opts.map((k) => alts[k]?.cost_eur ?? Infinity)) : null;
   return `<div class="xmodes" role="radiogroup" aria-label="${esc(t("x.how"))}" style="--n:${opts.length}">` + opts.map((k) => {
-    const a = k === "off" ? null : alts?.[k], on = k === chosen;
-    const name = t(k === "off" ? "x.st.off" : !m.nx && k === "sun" ? "x.st.sunFree" : fixed && k === "sun" ? "x.st.sunFixed" : `sched.st.${k}`);
+    const on = k === chosen;
+    const a = k === "smart" ? alts?.[m.prefer] : k === "now" ? alts?.[m.speed === "slow" ? "slow" : "now"] : null;
+    let name = t(`x.st.${k}`), tag = "";
+    if (k === "smart" && m.choice === "single") tag = t("x.opt.once");
+    if (k === "now" && m.speed === "slow") tag = t("x.spd.slow");
     let v = "", sub = "", warn = false, good = false;
     if (k === "off") sub = t("x.off.hold");
-    else if (a) {
-      v = P._money(a.cost_eur);
-      if (!a.feasible) { sub = t("x.reach", { p: pct(m.reach(a)) }); warn = true; } else if (a.last_end) sub = t("x.readyAt", { at: m.tm(a.last_end) });
-      if (!fixed && a.saving_eur >= 0.01 && a.cost_eur === cheapest) { sub = t("x.saves", { x: P._money(a.saving_eur) }); good = true; }
-      else if (fixed && a.pv_kwh > 0.05) sub = t("x.sunShare", { p: share(a.pv_share) });
-      if (k === "green" && a.feasible && a.co2_kg != null) { sub = t("x.co2", { kg: a.co2_kg.toLocaleString(m.lc, { maximumFractionDigits: 1 }) }); good = false; }
-    } else sub = t(!m.nx ? `x.free.${k}` : `sched.stHint.${k}`);
+    else if (a) ({ v, sub, warn, good } = planLine(P, m, a, k));
+    else sub = t(`x.free.${k}`);
     return `<button type="button" class="xmode ${k}${on ? " on" : ""}" data-sched="st-${k}" role="radio" aria-checked="${on}"${m.admin && m.canOff ? "" : " disabled"}>`
-      + `<span class="ic">${uiIcon(MODE_ICON[k], 20)}</span><b>${esc(name)}</b>`
+      + `<span class="ic">${uiIcon(MODE_ICON[k], 20)}</span><b>${esc(name)}${tag ? ` <i class="tag">${esc(tag)}</i>` : ""}</b>`
       + `<span class="ln">${v ? `<span class="v">${esc(v)}</span>` : ""}${sub ? `<small class="${warn ? "warn" : good ? "good" : ""}">${esc(sub)}</small>` : ""}</span></button>`;
-  }).join("") + "</div>" + chargerNote(P, m) + autoNote(P, m) + statusLine(P, m);
+  }).join("") + "</div>" + choiceOpts(P, m) + chargerNote(P, m) + autoNote(P, m) + statusLine(P, m);
+}
+
+// Under the chosen tile, its options: for smart what it puts first and whether always or this
+// once; for now how fast.
+function choiceOpts(P, m) {
+  const { chosen } = m, alts = m.nx ? m.alts : null, dis = m.admin ? "" : " disabled";
+  const seg = (label, items) => `<div class="xor"><span class="xol">${esc(label)}</span><div class="seg" role="group" aria-label="${esc(label)}">`
+    + items.map(([key, txt, small, on]) => `<button type="button" data-sched="${key}" aria-pressed="${on}"${dis}>${esc(txt)}${small ? `<small>${esc(small)}</small>` : ""}</button>`).join("") + "</div></div>";
+  let rows = "", note = "";
+  if (chosen === "smart") {
+    if (m.prefers.length > 1) rows += seg(t("x.opt.prefer"), m.prefers.map((k) => [`pref-${k}`, t(`x.pref.${k}`), alts?.[k] ? P._money(alts[k].cost_eur) : "", k === m.prefer]));
+    rows += seg(t("x.opt.when"), [["once-0", t("x.opt.always"), "", m.choice !== "single"], ["once-1", t("x.opt.once"), "", m.choice === "single"]]);
+    if (m.choice === "single") note = t("x.single.hint", { goal: pct(m.goal ?? 80) });
+  } else if (chosen === "now") {
+    const ev = P._data?.ev, kw = (v) => `${v.toLocaleString(m.lc, { maximumFractionDigits: 1 })} kW`;
+    if (m.slowKw != null) rows += seg(t("x.opt.speed"), [["spd-slow", t("x.spd.slow"), t("x.spd.slowSub", { kw: kw(m.slowKw) }), m.speed === "slow"],
+      ["spd-fast", t("x.spd.fast"), ev?.max_kw ? kw(ev.max_kw) : "", m.speed !== "slow"]]);
+    const back = m.back === "single" ? `${t("x.st.smart")}, ${t("x.opt.once").toLowerCase()}` : t(`x.st.${m.back || "smart"}`);
+    note = t("x.now.back", { m: back });
+  }
+  if (!rows && !note) return "";
+  return `<div class="xopts">${rows}${note ? `<p class="xon">${esc(note)}</p>` : ""}</div>`;
 }
 
 // Under the tiles, while the cockpit is in charge: what it does now, until when, and why.
@@ -184,7 +217,8 @@ function statusLine(P, m) {
   else if (now.why === "min") head = t("x.stat.min", { p: pct(sc.settings?.min_soc ?? 0) });
   else if (now.why === "short") { head = t("x.stat.short"); if (plan && nx) sub = t("x.stat.reach", { at: m.tm(nx.at), p: pct(m.reach(plan) ?? m.goal) }); }
   else if (now.why === "done") head = t("x.stat.done");
-  else if (now.why === "plan" && now.mode === "off") { head = t(m.chosen === "green" ? "x.stat.waitGreen" : m.fixed ? "x.stat.waitSun" : "x.stat.waitCheap"); if (w0) sub = t("x.stat.from", { at: m.tm(w0.from), end }); }
+  else if (now.mode === "minpv") { head = t("x.stat.slow"); if (end) sub = t("x.stat.until", { end }); }
+  else if (now.why === "plan" && now.mode === "off") { head = t(m.prefer === "green" ? "x.stat.waitGreen" : m.fixed ? "x.stat.waitSun" : "x.stat.waitCheap"); if (w0) sub = t("x.stat.from", { at: m.tm(w0.from), end }); }
   else if (now.why === "plan") { head = t(now.mode === "pv" ? "x.stat.chargeSun" : "x.stat.chargeNow"); if (end) sub = t("x.stat.until", { end }); }
   else if (now.why === "strategy") head = t("x.stat.now");
   else if (now.why === "cheap") head = t("x.stat.cheap");
@@ -192,7 +226,7 @@ function statusLine(P, m) {
   const why = [];
   const gridKwh = (plan?.slots || []).reduce((a, s) => a + (s.grid_kwh || 0), 0);
   const price = P._data?.price, avg = gridKwh > 0.05 ? plan.slots.reduce((a, s) => a + (s.grid_kwh || 0) * s.price, 0) / gridKwh : null;
-  if (now.why === "plan" && now.mode === "off" && !m.fixed && m.chosen !== "green" && price != null && avg != null && avg < price - 0.005) why.push(t("x.why.cheap", { now: ct(price, m.lc), plan: ct(avg, m.lc) }));
+  if (now.why === "plan" && now.mode === "off" && !m.fixed && m.prefer !== "green" && price != null && avg != null && avg < price - 0.005) why.push(t("x.why.cheap", { now: ct(price, m.lc), plan: ct(avg, m.lc) }));
   if (now.why === "plan" && now.mode === "off" && m.fixed && P._data?.surplus_w != null && ev.min_pv_kw) why.push(t("x.why.sun", { now: P._fmt(P._data.surplus_w), need: P._fmt(ev.min_pv_kw * 1000) }));
   if (now.why === "plan" && plan?.cost_eur > 0.005) why.push(t("x.why.cost", { eur: P._money(plan.cost_eur) }));
   const capped = sc.settings?.price_cap != null && price != null && price <= sc.settings.price_cap + 1e-6;
@@ -200,23 +234,6 @@ function statusLine(P, m) {
   const ph = ev.charger?.phase_switch ? ` · ${t("x.ph", { n: ev.charger.phases })}` : "";
   const wb = ev.mode ? `<span class="wb">${esc(t("x.stat.wb", { m: P._modeName(ev.mode) }) + ph)}</span>` : "";
   return `<p class="xstat" role="status"><b>${esc(head)}</b>${sub ? ` ${esc(sub)}` : ""}${why.length ? `<span class="why">${esc(why.join(" "))}</span>` : ""}${wb}</p>`;
-}
-
-// "Charge to full", as on the evcc card: off, on, or once until the car is unplugged.
-function fullRow(P, m) {
-  const sc = P._data?.ev?.schedule, ev = P._data?.ev;
-  if (!sc) return "";
-  const cur = sc.settings?.full || "off", dis = m.admin && m.canOff ? "" : " disabled";
-  let hint = "";
-  if (cur !== "off") {
-    // "Full" is what the car accepts: with its own limit below 100 %, that limit, not 100 %.
-    const capped = ev?.car_limit != null && ev.car_limit < 99.5 && !ev.car_limit_writable;
-    hint = !sc.auto ? t("x.full.later")
-      : t(`x.full.${cur === "once" ? "hintOnce" : "hintOn"}${capped ? "Car" : ""}`, { p: pct(capped ? ev.car_limit : 100) });
-  }
-  return `<div class="xfull"><span class="xfl" id="xfulll">${esc(t("x.full"))}</span><div class="seg" role="group" aria-labelledby="xfulll">`
-    + ["off", "on", "once"].map((k) => `<button type="button" data-sched="full-${k}" aria-pressed="${cur === k}"${dis}>${esc(t(`x.full.${k}`))}</button>`).join("")
-    + `</div>${hint ? `<p class="xfh">${esc(hint)}</p>` : ""}</div>`;
 }
 
 // Under the tiles, when the cockpit drives the wallbox itself: someone else switched it, the car
@@ -475,9 +492,10 @@ function viewB(P, ev, sc, m) {
   // The goal slider only when the bar cannot be dragged (charge level unknown).
   // On top: the car and its charge with the goal, how to charge; then the tabs.
   // When it leaves stands in the plan tab. The goal slider only when the bar cannot be dragged.
-  const howFor = nx ? t("x.howFor", { at: P._schedWhen(nx.at), goal: pct(m.goal) }) : t("x.howFree");
+  const howFor = (m.chosen === "now" ? t("x.howNow", { goal: pct(m.goal ?? 80) }) : nx ? t("x.howFor", { at: P._schedWhen(nx.at), goal: pct(m.goal) }) : t("x.howFree"))
+    + (m.chosen && m.choice === "single" ? t("x.howThen") : "");
   const how = `<div class="xsec xhow"><div class="qh"><h4>${esc(t("x.howQ"))}</h4><span class="qsub">${esc(howFor)}</span></div>${options(P, m)}</div>`;
-  const top = `<div class="xtop">${head(P, ev, sc, m)}${bar}${fullRow(P, m)}${nx && !bar ? q2 : ""}${how}${tabBar(P)}</div>`;
+  const top = `<div class="xtop">${head(P, ev, sc, m)}${bar}${nx && !bar ? q2 : ""}${how}${tabBar(P)}</div>`;
   const tab = carTab(P);
 
   // The result.
@@ -676,11 +694,14 @@ export const CARX_STYLE = `
 .xmode.on .ic{background:var(--ev);color:#fff}
 .xmode.off.on{background:color-mix(in srgb,var(--ink) 6%,var(--surface));border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}.xmode.off.on .ic{background:var(--ink);color:var(--surface)}
 .xmode:disabled{cursor:default}.xmode:disabled:not(.on){opacity:.6}
-.xfull{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:12px 0 0}
-.xfl{font-size:15px;margin-right:auto}.xfull .seg button{min-height:30px;padding:0 14px}
-.xfull .seg button[aria-pressed=true]{background:var(--ev);color:#fff}
-.xfh{flex-basis:100%;margin:0;font-size:13px;color:var(--mute);text-align:right}
-@media (max-width:600px){.xfh{text-align:left}}
+.xmode b .tag{font-style:normal;font-weight:500;font-size:12px;color:var(--ev);margin-left:2px}
+.xopts{display:grid;gap:8px;margin:8px 0 0;padding:10px 12px;border:1px solid var(--rule);border-radius:12px}
+.xor{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px}
+.xol{font-size:14px;color:var(--mute)}
+.xopts .seg button{min-height:32px;padding:3px 14px;line-height:1.2;display:inline-flex;flex-direction:column;align-items:center;justify-content:center}
+.xopts .seg button small{font:500 11px var(--mono);color:var(--mute);font-variant-numeric:tabular-nums}
+.xopts .seg button[aria-pressed=true]{background:var(--ev);color:#fff}.xopts .seg button[aria-pressed=true] small{color:rgba(255,255,255,.85)}
+.xon{margin:0;font-size:13px;color:var(--mute)}
 .xauto{display:flex;align-items:flex-start;gap:6px;margin:10px 0 0;font-size:13px;color:var(--mute)}.xauto svg{flex:none;margin-top:1px}
 .xauto.hand{align-items:flex-start;margin:12px 0 0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--warnc) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--warnc) 35%,var(--rule));color:var(--ink);line-height:1.4}.xauto.hand svg{color:var(--warnc)}.xauto.hand b{font-weight:650}
 .xwb{margin:10px 0 0;font-size:13px;color:var(--mute)}

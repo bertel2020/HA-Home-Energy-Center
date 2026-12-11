@@ -80,12 +80,27 @@
     },
     "select": {
       "ev_strategy": {
-        "name": "Charging strategy",
+        "name": "How to charge",
         "state": {
-          "cheap": "Cheapest",
-          "sun": "Solar first",
-          "now": "Now",
-          "green": "Greenest"
+          "off": "Off",
+          "smart": "Smart",
+          "single": "Smart, this once",
+          "now": "Now"
+        }
+      },
+      "ev_prefer": {
+        "name": "Smart charging puts first",
+        "state": {
+          "cheap": "Price",
+          "sun": "Sun",
+          "green": "Clean power"
+        }
+      },
+      "ev_speed": {
+        "name": "Speed of charging now",
+        "state": {
+          "slow": "Slow",
+          "fast": "Fast"
         }
       },
       "ev_mode": {
