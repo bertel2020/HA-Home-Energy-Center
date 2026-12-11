@@ -119,3 +119,45 @@ def should_refresh(now: datetime, *, last: datetime | None, reading_at: datetime
     if plugged_at is not None and now - plugged_at <= REFRESH_AFTER_PLUG and reading_at < plugged_at:
         return last is None or last < plugged_at
     return charging and now - reading_at >= REFRESH_OLD
+
+
+class PlugCounter:
+    """Energy charged since the car was plugged in, for amounts in kWh ("10 kWh now", "15 kWh by 6:00").
+
+    The wallbox's energy meter counts when it has one and its difference fits the power readings
+    (a meter that restarts per session or hangs does not); else the power over time. Kept as a
+    dict across restarts; only the time in between is lost.
+    """
+
+    def __init__(self, data: dict | None = None) -> None:
+        data = data or {}
+        self.kwh = float(data.get("kwh") or 0.0)
+        self.meter0: float | None = data.get("meter0")
+        self.meter: float | None = data.get("meter")
+        self._last: tuple[datetime, float] | None = None
+
+    def reset(self) -> None:
+        self.kwh, self.meter0, self.meter, self._last = 0.0, None, None, None
+
+    def observe(self, now: datetime, power_w: float | None, meter: float | None = None) -> None:
+        if self._last is not None:
+            at, w = self._last
+            dt = (now - at).total_seconds()
+            if 0 <= dt <= GAP_S and w > 0:
+                self.kwh += w * dt / 3.6e6
+        self._last = (now, max(0.0, power_w)) if power_w is not None else None
+        if meter is not None:
+            if self.meter0 is None or meter < self.meter0:
+                self.meter0 = meter - min(self.kwh, meter)  # what went in before the meter was seen
+            self.meter = meter
+
+    def value(self) -> float:
+        """kWh since plugging in."""
+        if self.meter0 is not None and self.meter is not None:
+            delta = self.meter - self.meter0
+            if max(0.0, self.kwh * 0.6 - 0.5) <= delta <= self.kwh * 1.5 + 0.5:
+                return delta
+        return self.kwh
+
+    def store(self) -> dict:
+        return {"kwh": round(self.kwh, 4), "meter0": self.meter0, "meter": self.meter}

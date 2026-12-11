@@ -50,11 +50,7 @@ class MinimumLevelNumber(CoordinatorEntity[EnergyCockpitCoordinator], NumberEnti
 
 
 class TargetLevelNumber(CoordinatorEntity[EnergyCockpitCoordinator], NumberEntity):
-    """The level the car charges to, the same as the target on the Auto page.
-
-    Without a target entity in the setup this is where the level lives; with one (e.g. evcc)
-    it shows and sets that entity's level.
-    """
+    """The level the car charges to, the same as the target on the Auto page: it lives in the cockpit."""
 
     _attr_has_entity_name = True
     _attr_translation_key = "ev_target"

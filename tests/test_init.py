@@ -107,11 +107,15 @@ async def test_settings_over_websocket(hass: HomeAssistant, hass_ws_client, hass
     assert (await admin.receive_json())["result"]["errors"] == {"names": "invalid"}
     await admin.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {**MAPPING, "names": {"sensor.bkw": "   "}}})
     assert (await admin.receive_json())["result"]["errors"] == {"names": "invalid"}
-    await admin.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {**MAPPING, "names": {"sensor.bkw": " Balkon ", "sensor.heat": "WP"}}})
+    await admin.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {**MAPPING, "names": {"sensor.bkw": " Balkon ", "sensor.heat": "WP", "sensor.batt": "Speicher"}}})
     assert (await admin.receive_json())["result"]["ok"] is True
     await hass.async_block_till_done()
     payload = entry.runtime_data.payload()
     assert payload["sources"]["pv"][1]["name"] == "Balkon" and payload["consumers"][0]["name"] == "WP"
+    assert payload["sources"]["battery"]["name"] == "Speicher"
+    # The wallbox may get a name too, but only while it is set.
+    await admin.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {**MAPPING, "names": {"sensor.wallbox": "Keba"}}})
+    assert (await admin.receive_json())["result"]["errors"] == {"names": "invalid"}
 
     user = await hass_ws_client(hass, hass_read_only_access_token)
     await user.send_json_auto_id({"type": "energy_cockpit/config"})
@@ -211,11 +215,10 @@ async def test_ev_control_is_admin_only_and_validated(hass: HomeAssistant, hass_
     hass.states.async_set("sensor.ev", "0", W)
     hass.states.async_set("sensor.ev_soc", "49", {ATTR_UNIT_OF_MEASUREMENT: "%"})
     hass.states.async_set("select.evcc_mode", "pv", {"options": ["off", "pv", "minpv", "now"]})
-    hass.states.async_set("number.evcc_limit", "80", {"min": 20, "max": 100, "step": 5})
     hass.states.async_set("binary_sensor.evcc_connected", "off")
     hass.states.async_set("sensor.car_limit", "70", {ATTR_UNIT_OF_MEASUREMENT: "%"})
     data = {**MAPPING, "ev_power": "sensor.ev", "ev_soc": "sensor.ev_soc", "ev_capacity": 94.9,
-            "ev_mode_entity": "select.evcc_mode", "ev_target_entity": "number.evcc_limit",
+            "ev_mode_entity": "select.evcc_mode",
             "ev_connected": "binary_sensor.evcc_connected", "ev_car_limit": "sensor.car_limit"}
     entry = MockConfigEntry(domain=DOMAIN, data=data)
     entry.add_to_hass(hass)
@@ -223,11 +226,10 @@ async def test_ev_control_is_admin_only_and_validated(hass: HomeAssistant, hass_
     await hass.async_block_till_done()
     # After setup: the entry loads the real select and number domains, which register these.
     select_calls = async_mock_service(hass, "select", "select_option")
-    number_calls = async_mock_service(hass, "number", "set_value")
 
     ev = entry.runtime_data.payload()["ev"]
     assert ev["mode"] == "pv" and ev["target"] == 80 and ev["connected"] is False
-    assert ev["target_control"] == {"min": 20, "max": 100, "step": 5}
+    assert "target_control" not in ev  # the target lives in the cockpit only
     # The car's own limit is shown apart from the cockpit's target.
     assert ev["car_limit"] == 70
     assert ev["plan"]["need_kwh"] == 29.4 and ev["plan"]["state"] == "unplugged"
@@ -240,10 +242,7 @@ async def test_ev_control_is_admin_only_and_validated(hass: HomeAssistant, hass_
     await admin.send_json_auto_id({"type": "energy_cockpit/ev_control", "mode": "turbo"})
     assert (await admin.receive_json())["error"]["code"] == "invalid_mode"
     await admin.send_json_auto_id({"type": "energy_cockpit/ev_control", "target": 90})
-    assert (await admin.receive_json())["success"]
-    assert number_calls[-1].data == {"entity_id": "number.evcc_limit", "value": 90.0}
-    await admin.send_json_auto_id({"type": "energy_cockpit/ev_control", "target": 5})
-    assert (await admin.receive_json())["error"]["code"] == "invalid_target"
+    assert (await admin.receive_json())["error"]["code"] == "invalid_format"
 
     user = await hass_ws_client(hass, hass_read_only_access_token)
     await user.send_json_auto_id({"type": "energy_cockpit/ev_control", "mode": "now"})
@@ -592,7 +591,6 @@ async def test_old_settings_move_to_the_new_choice(fixed_time, hass: HomeAssista
 
 async def test_own_target_without_a_target_entity(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
     entry, coordinator, calls, ready_by = await _setup_car(hass)
-    coordinator.conf.pop("ev_target_entity", None)
     admin = await hass_ws_client(hass)
     await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "target": 90})
     assert (await admin.receive_json())["success"]
@@ -656,22 +654,12 @@ async def test_schedule_drives_newer_evcc_with_smart_mode_and_minimum(fixed_time
     assert hass.states.get("select.evcc_mode").state == "smart"
 
 
-async def test_one_off_goal_goes_to_the_target_entity_and_back(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
+async def test_one_off_goal_switches_the_mode_and_hands_it_back(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
     from datetime import timedelta
 
     from homeassistant.util import dt as dt_util
 
     entry, coordinator, calls, ready_by = await _setup_car(hass)
-    attrs = {"min": 20, "max": 100, "step": 5}
-    hass.states.async_set("number.evcc_limit", "80", attrs)
-    values = []
-
-    async def set_value(call):
-        values.append(call.data["value"])
-        hass.states.async_set("number.evcc_limit", str(call.data["value"]), attrs)
-
-    hass.services.async_register("number", "set_value", set_value)
-    coordinator.conf["ev_target_entity"] = "number.evcc_limit"
     admin = await hass_ws_client(hass)
     at = (dt_util.now() + timedelta(hours=6)).replace(minute=0, second=0, microsecond=0).isoformat()
     await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "once": {"at": at, "goal": 100}, "strategy": "now", "auto": True})
@@ -679,49 +667,15 @@ async def test_one_off_goal_goes_to_the_target_entity_and_back(fixed_time, hass:
     await hass.async_block_till_done()
     sched = coordinator.payload()["ev"]["schedule"]
     assert sched["next"]["source"] == "once" and sched["next"]["soc"] == 100
-    assert values == [100.0] and calls == ["now"]
+    assert calls == ["now"] and coordinator.payload()["ev"]["target"] == 80  # the date's goal does not touch the own target
     await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "auto": False})
     assert (await admin.receive_json())["success"]
     await hass.async_block_till_done()
-    assert values == [100.0, 80.0] and hass.states.get("select.evcc_mode").state == "pv"
+    assert hass.states.get("select.evcc_mode").state == "pv"
     log = coordinator.payload()["ev"]["schedule"]["log"]
-    assert [e["k"] for e in log] == ["release", "off", "mode", "target", "on"]
-    assert log[0] == {**log[0], "why": "off", "mode": "pv", "target": 80.0}
-    assert log[3]["to"] == 100.0 and log[3]["frm"] == 80.0 and log[2]["why"] == "plan"
+    assert [e["k"] for e in log] == ["release", "off", "mode", "on"]
+    assert log[0] == {**log[0], "why": "off", "mode": "pv"} and "target" not in log[0] and log[2]["why"] == "plan"
     assert len(coordinator.sched["log"]) <= 20
-
-
-async def test_target_changed_by_hand_pauses_and_stays(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
-    from datetime import timedelta
-
-    from homeassistant.util import dt as dt_util
-
-    entry, coordinator, calls, ready_by = await _setup_car(hass)
-    attrs = {"min": 20, "max": 100, "step": 5}
-    hass.states.async_set("number.evcc_limit", "80", attrs)
-    values = []
-
-    async def set_value(call):
-        values.append(call.data["value"])
-        hass.states.async_set("number.evcc_limit", str(call.data["value"]), attrs)
-
-    hass.services.async_register("number", "set_value", set_value)
-    coordinator.conf["ev_target_entity"] = "number.evcc_limit"
-    admin = await hass_ws_client(hass)
-    at = (dt_util.now() + timedelta(hours=6)).replace(minute=0, second=0, microsecond=0).isoformat()
-    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "once": {"at": at, "goal": 100}, "strategy": "now", "auto": True})
-    assert (await admin.receive_json())["success"]
-    await hass.async_block_till_done()
-    assert values == [100.0]
-    hass.states.async_set("number.evcc_limit", "90", attrs)  # the user wants 90 instead
-    coordinator._sched_wrote = None
-    await coordinator.async_refresh()
-    await hass.async_block_till_done()
-    assert values == [100.0] and coordinator.payload()["ev"]["schedule"]["paused"] is True
-    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "auto": False})
-    assert (await admin.receive_json())["success"]
-    await hass.async_block_till_done()
-    assert values == [100.0] and hass.states.get("number.evcc_limit").state == "90"
 
 
 async def test_plan_stops_at_the_cars_own_limit(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
@@ -740,44 +694,6 @@ async def test_plan_stops_at_the_cars_own_limit(fixed_time, hass: HomeAssistant,
     sched = coordinator._ev_payload()["schedule"]
     assert sched["next"]["soc"] == 80 and sched["next"]["capped"] is False
 
-
-async def test_own_target_is_kept_while_the_plan_writes_its_goal(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
-    from datetime import timedelta
-
-    from homeassistant.util import dt as dt_util
-
-    entry, coordinator, calls, ready_by = await _setup_car(hass)
-    attrs = {"min": 20, "max": 100, "step": 5}
-    hass.states.async_set("number.evcc_limit", "80", attrs)
-    values = []
-
-    async def set_value(call):
-        values.append(call.data["value"])
-        hass.states.async_set("number.evcc_limit", str(call.data["value"]), attrs)
-
-    hass.services.async_register("number", "set_value", set_value)
-    coordinator.conf["ev_target_entity"] = "number.evcc_limit"
-    admin = await hass_ws_client(hass)
-    # The weekly plan follows the user's level (no goal of its own); today's date wants 100 %.
-    at = (dt_util.now() + timedelta(hours=6)).replace(minute=0, second=0, microsecond=0).isoformat()
-    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "week": [{"t": ready_by}] * 7,
-                                   "once": {"at": at, "goal": 100}, "strategy": "now", "auto": True})
-    assert (await admin.receive_json())["success"]
-    await hass.async_block_till_done()
-    assert values == [100.0]
-    # The entity holds the plan's 100 %, the user's own level is still 80 %.
-    assert coordinator.ev_target() == 80 and coordinator.payload()["ev"]["target"] == 80
-    # The user sets 85 % on the panel meanwhile: kept aside, the plan's 100 % stays in the entity.
-    await admin.send_json_auto_id({"type": "energy_cockpit/ev_control", "target": 85})
-    assert (await admin.receive_json())["success"]
-    await hass.async_block_till_done()
-    assert values == [100.0] and coordinator.ev_target() == 85
-    assert coordinator.payload()["ev"]["schedule"]["paused"] is False
-    # Handing back puts the user's new level there.
-    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "auto": False})
-    assert (await admin.receive_json())["success"]
-    await hass.async_block_till_done()
-    assert values == [100.0, 85.0] and coordinator.ev_target() == 85
 
 async def test_not_enough_time_switches_right_away(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
     from datetime import timedelta
@@ -1117,7 +1033,7 @@ async def test_own_wallbox_control_replaces_the_evcc_mode(fixed_time, hass: Home
 
 
 async def test_own_target_number(hass: HomeAssistant) -> None:
-    """Without a target entity the level lives in the cockpit's own number, and setting it sticks."""
+    """The level lives in the cockpit's own number, and setting it sticks."""
     _states(hass)
     hass.states.async_set("sensor.ev", "0", W)
     hass.states.async_set("sensor.ev_soc", "49", {ATTR_UNIT_OF_MEASUREMENT: "%"})
@@ -1134,17 +1050,14 @@ async def test_own_target_number(hass: HomeAssistant) -> None:
     assert entry.runtime_data.payload()["ev"]["target"] == 65
 
 
-async def test_own_number_is_not_its_own_source(hass: HomeAssistant) -> None:
-    """Chosen as the target entity, the cockpit's own number is ignored instead of reading itself."""
-    from homeassistant.helpers import entity_registry as er
-
+async def test_an_outside_target_entity_of_older_setups_is_dropped(hass: HomeAssistant) -> None:
+    """The target level lives in the cockpit: a target entity left in an older setup is ignored."""
     _states(hass)
     hass.states.async_set("sensor.ev", "0", W)
-    entry = MockConfigEntry(domain=DOMAIN, data={**MAPPING, "ev_power": "sensor.ev", "ev_target": 75})
+    hass.states.async_set("number.evcc_limit", "90", {"min": 20, "max": 100, "step": 5})
+    entry = MockConfigEntry(domain=DOMAIN, data={**MAPPING, "ev_power": "sensor.ev", "ev_target": 75,
+                                                 "ev_target_entity": "number.evcc_limit"})
     entry.add_to_hass(hass)
-    er.async_get(hass).async_get_or_create("number", DOMAIN, f"{entry.entry_id}_ev_target",
-                                           suggested_object_id="energy_cockpit_charge_target")
-    hass.config_entries.async_update_entry(entry, options={**entry.data, "ev_target_entity": "number.energy_cockpit_charge_target"})
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     assert "ev_target_entity" not in entry.runtime_data.conf
@@ -1515,7 +1428,7 @@ async def test_the_raised_car_limit_survives_a_slow_car_a_missing_entity_and_an_
     assert sent == [90]
     hass.states.async_set("number.car_limit", "90", lim)
     # The goal goes up to 100 while the car still shows 90: not a change by hand.
-    coordinator.conf["ev_target"] = 100
+    coordinator.sched["target"] = 100.0
     coordinator.sched["limit_at"] = None
     await coordinator.async_care_for_car()
     assert sent == [90, 100]
@@ -1531,7 +1444,7 @@ async def test_the_raised_car_limit_survives_a_slow_car_a_missing_entity_and_an_
     # The plan does not know for a moment (automation on, no charge level): the limit stays raised.
     coordinator.sched["auto"] = True
     coordinator._sched_state = "unknown"
-    coordinator.conf["ev_target"] = 70
+    coordinator.sched["target"] = 70.0
     await coordinator.async_care_for_car()
     assert sent == [90, 100] and coordinator.sched["restore_limit"] == 80
     # Unplugged: back.
@@ -1634,16 +1547,15 @@ async def test_battery_values_from_entities(hass: HomeAssistant) -> None:
 
 
 async def test_price_feed_in_and_target_fall_back_to_fixed_values(hass: HomeAssistant) -> None:
-    """Price, feed-in tariff and charge target from entities; while one has no value, the fixed number applies."""
+    """Price and feed-in tariff from entities; while one has no value, the fixed number applies."""
     from custom_components.energy_cockpit.config_flow import validate
 
     _states(hass)
     hass.states.async_set("sensor.tibber", "0.31", {ATTR_UNIT_OF_MEASUREMENT: "EUR/kWh"})
     hass.states.async_set("input_number.feed", "6.5", {ATTR_UNIT_OF_MEASUREMENT: "ct/kWh"})
     hass.states.async_set("sensor.wallbox", "0", W)
-    hass.states.async_set("input_number.limit", "90", {ATTR_UNIT_OF_MEASUREMENT: "%"})
     conf = {**MAPPING, "price_entity": "sensor.tibber", "feed_in_entity": "input_number.feed",
-            "ev_power": "sensor.wallbox", "ev_target": 70, "ev_target_entity": "input_number.limit"}
+            "ev_power": "sensor.wallbox"}
     assert validate(hass, conf) == {}
     assert validate(hass, {**conf, "feed_in_entity": "sensor.house"}) == {"feed_in_entity": "invalid_price_unit"}
 
@@ -1652,10 +1564,10 @@ async def test_price_feed_in_and_target_fall_back_to_fixed_values(hass: HomeAssi
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     coord = entry.runtime_data
-    assert coord.price_eur_kwh() == 0.31 and coord.feed_in_eur_kwh() == 0.065 and coord.ev_target() == 90
-    for eid in ("sensor.tibber", "input_number.feed", "input_number.limit"):
+    assert coord.price_eur_kwh() == 0.31 and coord.feed_in_eur_kwh() == 0.065
+    for eid in ("sensor.tibber", "input_number.feed"):
         hass.states.async_set(eid, "unavailable")
-    assert coord.price_eur_kwh() == 0.284 and coord.feed_in_eur_kwh() == 0.1454 and coord.ev_target() == 70
+    assert coord.price_eur_kwh() == 0.284 and coord.feed_in_eur_kwh() == 0.1454
 
 
 async def test_current_range_solar_settings_and_plug_choice(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
@@ -1737,3 +1649,215 @@ async def test_plug_from_status_sensor_and_wallbox_enable_state(hass):
     hass.states.async_set("binary_sensor.keba_enable_user", "unavailable")
     coordinator._charger_on = None
     assert coordinator._charger_is_on() is None
+
+
+async def test_target_from_the_setup_becomes_the_own_target_once(hass: HomeAssistant) -> None:
+    """The settings no longer hold the target level: one set there moves to the cockpit's own."""
+    _states(hass)
+    hass.states.async_set("sensor.wallbox", "0", W)
+    entry = MockConfigEntry(domain=DOMAIN, data={**MAPPING, "ev_power": "sensor.wallbox", "ev_target": 90})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = entry.runtime_data
+    assert coordinator.sched["target"] == 90 and coordinator.ev_target() == 90
+    # The setup's value no longer matters once the own target is set.
+    coordinator.conf["ev_target"] = 80
+    assert coordinator.ev_target() == 90
+
+
+async def _own_wallbox(hass: HomeAssistant, **extra):
+    """Own control with a switch, the car plugged in and charging; returns (entry, calls)."""
+    _states(hass)
+    hass.states.async_set("sensor.wallbox", "11000", W)
+    hass.states.async_set("binary_sensor.plugged", "on")
+    amps = {"min": 6, "max": 16, "step": 1, ATTR_UNIT_OF_MEASUREMENT: "A"}
+    hass.states.async_set("number.wb_current", "16", amps)
+    hass.states.async_set("switch.wb_charge", "on")
+    calls: list[tuple[str, object]] = []
+
+    async def record(call):
+        calls.append((call.service, call.data.get("value", call.data.get("variables"))))
+        if call.service in ("turn_on", "turn_off") and call.domain == "switch":
+            hass.states.async_set("switch.wb_charge", "on" if call.service == "turn_on" else "off")
+        elif call.service == "set_value":
+            hass.states.async_set("number.wb_current", str(call.data["value"]), amps)
+
+    conf = {**MAPPING, "ev_power": "sensor.wallbox", "ev_connected": "binary_sensor.plugged", "ev_capacity": 50,
+            "ev_current": "number.wb_current", "ev_enable": "switch.wb_charge", "ev_phases": 3, **extra}
+    entry = MockConfigEntry(domain=DOMAIN, data=conf)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    # After the setup, which loads the real switch and number platforms with their own services.
+    for domain, service in (("switch", "turn_on"), ("switch", "turn_off"), ("number", "set_value"), ("script", "turn_on")):
+        hass.services.async_register(domain, service, record)
+    return entry, calls
+
+
+async def test_a_reload_leaves_the_wallbox_and_disabling_stops_it(fixed_time, hass: HomeAssistant) -> None:
+    entry, calls = await _own_wallbox(hass)
+    await entry.runtime_data.async_set_own_mode("pv")
+    calls.clear()
+    # Saving the settings reloads the entry: the charge goes on without a pause.
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert ("turn_off", None) not in calls
+    coordinator = entry.runtime_data
+    await hass.config_entries.async_set_disabled_by(entry.entry_id, config_entries.ConfigEntryDisabler.USER)
+    await hass.async_block_till_done()
+    assert ("turn_off", None) in calls and hass.states.get("switch.wb_charge").state == "off"
+    log = coordinator.sched["log"][-1]
+    assert log["k"] == "let_go" and log["why"] == "disabled" and log["to"] == "stop"
+
+
+async def test_home_assistant_stops_by_the_charge_mode(fixed_time, hass: HomeAssistant) -> None:
+    from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+
+    entry, calls = await _own_wallbox(hass)
+    coordinator = entry.runtime_data
+    await coordinator.async_set_own_mode("now")
+    calls.clear()
+    # "Now" goes on as it is.
+    await coordinator.async_let_go("ha_stop")
+    assert calls == [] and coordinator.sched["log"][-1]["to"] == "keep"
+    # Smallest current chosen: the stop event sets it.
+    coordinator._let_go = coordinator.closing = False
+    coordinator.conf["ev_on_stop"] = "min"
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STOP)
+    await hass.async_block_till_done()
+    assert calls == [("set_value", 6)] and coordinator.sched["log"][-1]["why"] == "ha_stop"
+    # Only once.
+    await coordinator.async_let_go("removed", unloaded=True)
+    assert calls == [("set_value", 6)]
+
+
+async def test_removing_the_cockpit_stops_the_wallbox_but_not_a_foreign_one(fixed_time, hass: HomeAssistant) -> None:
+    entry, calls = await _own_wallbox(hass)
+    await entry.runtime_data.async_set_own_mode("pv")
+    calls.clear()
+    assert await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert ("turn_off", None) in calls
+    entry2, calls2 = await _own_wallbox(hass)
+    entry2.runtime_data.sched["foreign"] = {"what": "switch", "at": "2026-12-09T18:00:00+00:00"}
+    calls2.clear()
+    assert await hass.config_entries.async_remove(entry2.entry_id)
+    await hass.async_block_till_done()
+    assert ("turn_off", None) not in calls2
+
+
+async def test_failsafe_of_the_wallbox_with_a_heartbeat(fixed_time, hass: HomeAssistant) -> None:
+    entry, calls = await _own_wallbox(hass, ev_failsafe="script.wb_failsafe")
+    coordinator = entry.runtime_data
+    await coordinator.async_set_own_mode("minpv")
+    assert ("turn_on", {"timeout": 120, "current": 6}) in calls
+    # "Now" goes on as it is: no fallback.
+    await coordinator.async_set_own_mode("now")
+    assert calls[-1] == ("turn_on", {"timeout": 0, "current": 0}) or ("turn_on", {"timeout": 0, "current": 0}) in calls
+    await coordinator.async_set_own_mode("minpv")
+    calls.clear()
+    await coordinator.async_drive_charger()
+    assert not [c for c in calls if c[0] == "set_value"]  # just sent: no heartbeat yet
+    coordinator._beat -= 100
+    await coordinator.async_drive_charger()
+    assert [c for c in calls if c[0] == "set_value"]  # the same current again
+    # Someone else drives it: the cockpit's failsafe goes off.
+    coordinator.sched["foreign"] = {"what": "switch", "at": "2026-12-09T18:00:00+00:00"}
+    calls.clear()
+    await coordinator.async_drive_charger()
+    assert calls == [("turn_on", {"timeout": 0, "current": 0})]
+
+
+async def test_after_a_start_a_charge_is_not_stopped_before_the_plan_is_known(fixed_time, hass: HomeAssistant) -> None:
+    entry, calls = await _own_wallbox(hass)
+    hass.states.async_set("sensor.car_soc", "90", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    coordinator = entry.runtime_data
+    coordinator.conf["ev_soc"] = "sensor.car_soc"
+    coordinator.sched["mode"] = "now"
+    coordinator.sched["auto"] = True
+    coordinator._sched_ran = False
+    coordinator._ha_starting = True
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    coordinator._sched_ran = False  # as right after a start, before the scheduler has run
+    calls.clear()
+    # Over the target of 80 %, but the plan's goal (memory only) may be higher: it waits.
+    await coordinator.async_drive_charger()
+    assert ("turn_off", None) not in calls
+    assert coordinator.sched["log"][-1] == {**coordinator.sched["log"][-1], "k": "restart", "on": True, "amps": 16.0}
+    coordinator._sched_ran = True
+    await coordinator.async_drive_charger()
+    assert ("turn_off", None) in calls
+
+
+async def test_now_for_an_amount_ends_once_it_went_in(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    admin = await hass_ws_client(hass)
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "auto": True, "choice": "smart"})
+    assert (await admin.receive_json())["success"]
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "choice": "now", "by_amount": True, "amount_kwh": 5})
+    assert (await admin.receive_json())["success"]
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    start = coordinator.sched["amount_from"]
+    assert start is not None and coordinator.payload()["ev"]["amount"] == {"kwh": 5.0, "done": 0.0}
+    assert coordinator.payload()["ev"]["schedule"]["settings"]["by_amount"] is True
+    coordinator._plug.kwh = start + 3
+    await coordinator.async_refresh()
+    assert coordinator.choice() == "now" and coordinator.payload()["ev"]["amount"]["done"] == 3.0
+    # The amount went in: "now" ends and the choice before comes back; the amount stays for next time.
+    coordinator._plug.kwh = start + 5
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert coordinator.choice() == "smart" and coordinator.payload()["ev"]["amount"] is None
+    assert {"k": "now_end", "why": "amount"}.items() <= next(e for e in reversed(coordinator.sched["log"]) if e["k"] == "now_end").items()
+    assert coordinator.sched["by_amount"] is True and coordinator.sched["amount_kwh"] == 5
+    # Unplugged: the count since plugging in starts again.
+    hass.states.async_set("binary_sensor.plugged", "off")
+    await coordinator.async_refresh()
+    assert coordinator.plug_kwh() == 0
+
+
+async def test_now_with_a_fixed_current(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
+    entry, calls = await _own_wallbox(hass)
+    coordinator = entry.runtime_data
+    admin = await hass_ws_client(hass)
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "auto": True, "choice": "now", "speed": "fixed", "amps": 10})
+    assert (await admin.receive_json())["success"]
+    await coordinator.async_drive_charger()
+    await hass.async_block_till_done()
+    assert ("set_value", 10) in calls and hass.states.get("number.wb_current").state == "10"
+    assert coordinator.now_kw() == 6.9
+    ev = coordinator.payload()["ev"]
+    assert ev["charger"]["range"] == [6, 16] and ev["schedule"]["settings"]["amps"] == 10
+    # Out of the wallbox's range: at most its highest current.
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "amps": 32})
+    assert (await admin.receive_json())["success"]
+    assert coordinator.fixed_amps() == 16
+    # Smart does not take the fixed current.
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "choice": "smart"})
+    assert (await admin.receive_json())["success"]
+    assert coordinator.fixed_amps() is None
+
+
+async def test_a_departure_with_a_goal_in_kwh(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    admin = await hass_ws_client(hass)
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "auto": True, "choice": "smart",
+                                   "week": [{"t": ready_by, "goal": 15, "unit": "kWh"}] * 7})
+    assert (await admin.receive_json())["success"]
+    coordinator._plug.kwh = 5.0
+    await coordinator.async_refresh()
+    sc = coordinator.payload()["ev"]["schedule"]
+    # 10 kWh still to go on top of 49 % of 94.9 kWh.
+    assert sc["next"]["unit"] == "kWh" and sc["next"]["left_kwh"] == 10.0 and sc["next"]["soc"] == 60
+    assert sc["state"] == "ok" and round(sc["plan"]["need_kwh"], 1) == 10.0
+    # Without a charge level: planned with the amount itself.
+    hass.states.async_set("sensor.ev_soc", "unknown")
+    await coordinator.async_refresh()
+    sc = coordinator.payload()["ev"]["schedule"]
+    assert sc["next"]["soc"] is None and sc["state"] == "ok" and round(sc["plan"]["need_kwh"], 1) == 10.0
+    coordinator._plug.kwh = 15.0
+    await coordinator.async_refresh()
+    assert coordinator.payload()["ev"]["schedule"]["state"] == "done"

@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta, timezone
 
 from custom_components.energy_cockpit.carstate import (
-    EFFICIENCY, Energy, Reading, consumption, estimate, newest, should_refresh,
+    EFFICIENCY, Energy, PlugCounter, Reading, consumption, estimate, newest, should_refresh,
 )
 
 T0 = datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc)
@@ -93,3 +93,24 @@ def test_without_any_reading_the_car_is_not_woken_every_half_hour() -> None:
     assert not should_refresh(at(120), last=at(0), reading_at=None, plugged_at=None, charging=False)
     assert should_refresh(at(120), last=at(0), reading_at=None, plugged_at=None, charging=True)
     assert should_refresh(at(121), last=at(0), reading_at=None, plugged_at=at(120), charging=False)
+
+
+def test_energy_since_plugging_in_from_power_or_meter() -> None:
+    c = PlugCounter()
+    for m in (0, 10, 20, 30):
+        c.observe(at(m), 11000)
+    assert round(c.value(), 2) == 5.5
+    # A meter seen later counts from there on, with what went in before it.
+    c.observe(at(30), 11000, meter=1000.0)
+    for m in (40, 50):
+        c.observe(at(m), 11000)
+    c.observe(at(60), 11000, meter=1005.6)
+    assert round(c.value(), 2) == 11.1
+    # A meter that jumps far from the power (another session, a reset) is not believed.
+    c.observe(at(61), 0, meter=1500.0)
+    assert round(c.value(), 2) == round(c.kwh, 2)
+    # Kept across a restart, and started again when unplugged.
+    again = PlugCounter(c.store())
+    assert round(again.kwh, 2) == round(c.kwh, 2)
+    again.reset()
+    assert again.value() == 0

@@ -295,3 +295,11 @@ def test_greenest_takes_the_sun_then_the_cleanest_hours():
     # Cheapest goes for the 20 ct hour instead; without a CO2 sensor there is no number.
     assert _sched(_slots(prices), 10.0, strategy="cheap")["slots"][0]["kwh"] == 10.0
     assert _sched(_slots(prices), 10.0)["co2_kg"] is None
+
+
+def test_a_goal_in_kwh_from_the_calendar() -> None:
+    from datetime import timezone
+
+    from custom_components.energy_cockpit.planner import calendar_departures
+    out = calendar_departures([{"start": "2026-12-10T07:15:00+01:00", "summary": "Messe", "description": "laden 15 kWh"}], timezone.utc)
+    assert out[0]["goal"] == 15 and out[0]["unit"] == "kWh"

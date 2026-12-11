@@ -185,3 +185,16 @@ def test_a_helping_battery_gives_the_car_its_charge_and_its_discharge() -> None:
     assert available_w(ev_w=0, grid_w=0, battery_w=-1000, battery_helps=True) == 1000
     # Discharging into the car no longer counts against it.
     assert available_w(ev_w=4140, grid_w=0, battery_w=800, battery_helps=True) == 4140
+
+
+def test_fallback_follows_the_mode_unless_chosen():
+    from custom_components.energy_cockpit.charger import failsafe_args, fallback
+
+    assert fallback("auto", "now") == "keep"
+    assert fallback("auto", "minpv") == "min"
+    assert fallback("auto", "pv") == "stop" and fallback("auto", "off") == "stop"
+    assert fallback(None, None) == "stop"
+    assert fallback("keep", "pv") == "keep" and fallback("min", "now") == "min" and fallback("stop", "now") == "stop"
+    assert failsafe_args("stop", 6, 120) == (120, 0)
+    assert failsafe_args("min", 6, 120) == (120, 6)
+    assert failsafe_args("keep", 6, 120) == (0, 0)

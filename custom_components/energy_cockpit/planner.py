@@ -343,6 +343,7 @@ def next_appointment(now: datetime, week: list[Any] | None, days: dict[str, Any]
 # A number with its separators ("80,5 %", "1.200 km", "312,4 km"), never the tail of a longer one.
 GOAL_PCT = re.compile(r"(?<![\d.,])(\d+(?:[.,]\d+)*)\s*%")
 GOAL_KM = re.compile(r"(?<![\d.,])(\d+(?:[.,]\d+)*)\s*km\b", re.IGNORECASE)
+GOAL_KWH = re.compile(r"(?<![\d.,])(\d+(?:[.,]\d+)*)\s*kwh\b", re.IGNORECASE)
 
 
 def _number(text: str) -> float | None:
@@ -360,7 +361,7 @@ def _number(text: str) -> float | None:
 
 
 def calendar_departures(events: list[dict[str, Any]], tz: Any) -> list[dict[str, Any]]:
-    """Departures from calendar events: every event with a time of day; a goal in its text ("80 %", "250 km")."""
+    """Departures from calendar events: every event with a time of day; a goal in its text ("80 %", "250 km", "15 kWh")."""
     out = []
     for e in events:
         start = e.get("start")
@@ -376,10 +377,13 @@ def calendar_departures(events: list[dict[str, Any]], tz: Any) -> list[dict[str,
         goal, unit = None, "%"
         pct = (m := GOAL_PCT.search(text)) and _number(m.group(1))
         km = (m := GOAL_KM.search(text)) and _number(m.group(1))
+        kwh = (m := GOAL_KWH.search(text)) and _number(m.group(1))
         if pct and 0 < pct <= 100:
             goal = round(pct)
         elif km and 0 < km <= 5000:
             goal, unit = round(km), "km"
+        elif kwh and 0 < kwh <= 200:
+            goal, unit = round(kwh, 1), "kWh"
         out.append({"at": at, "goal": goal, "unit": unit, "title": (e.get("summary") or "")[:60]})
     return sorted(out, key=lambda d: d["at"])
 

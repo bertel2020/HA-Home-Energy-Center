@@ -56,6 +56,26 @@ def max_amps(entity_max: float, phases: int, max_kw: float | None) -> int:
     return amps
 
 
+def fallback(choice: str | None, mode: str | None) -> str:
+    """What the wallbox is left with once the cockpit no longer drives it: "keep", "min" or "stop".
+
+    "auto" follows the charge mode: "now" goes on as it is, "minpv" keeps the smallest current
+    (what it would take anyway), everything else stops, so nothing charges from the grid unasked.
+    """
+    if choice in ("keep", "min", "stop"):
+        return choice
+    return {"now": "keep", "minpv": "min"}.get(mode or "", "stop")
+
+
+def failsafe_args(what: str, min_a: int, timeout_s: int) -> tuple[int, int]:
+    """(timeout in s, current in A) for the wallbox's own failsafe; (0, 0) switches it off."""
+    if what == "stop":
+        return timeout_s, 0
+    if what == "min":
+        return timeout_s, min_a
+    return 0, 0
+
+
 @dataclass(slots=True)
 class Decision:
     on: bool

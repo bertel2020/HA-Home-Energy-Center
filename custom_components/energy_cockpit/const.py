@@ -19,7 +19,6 @@ CONF_EV_POWER: Final = "ev_power"
 CONF_EV_SOC: Final = "ev_soc"
 CONF_EV_CAPACITY: Final = "ev_capacity"
 CONF_EV_TARGET: Final = "ev_target"  # fixed target charge level in %
-CONF_EV_TARGET_ENTITY: Final = "ev_target_entity"  # e.g. evcc limit SoC (number)
 CONF_EV_CAR_LIMIT: Final = "ev_car_limit"  # the car's own charge limit (read only, %)
 CONF_EV_MODE_ENTITY: Final = "ev_mode_entity"  # e.g. evcc charge mode (select)
 CONF_EV_CONNECTED: Final = "ev_connected"  # binary_sensor (on: plugged in) or the wallbox status (A to F, words)
@@ -45,6 +44,11 @@ CONF_EV_MIN_CURRENT: Final = "ev_min_current"
 CONF_EV_MAX_CURRENT: Final = "ev_max_current"
 CONF_EV_START_DELAY: Final = "ev_start_delay"
 CONF_EV_STOP_DELAY: Final = "ev_stop_delay"
+# What the wallbox is left with when the cockpit stops driving it (Home Assistant stops, the entry is
+# disabled or removed): "auto" (by the charge mode), "keep", "min" (smallest current) or "stop".
+CONF_EV_ON_STOP: Final = "ev_on_stop"
+# Script that sets the wallbox's own failsafe, called with the variables timeout (s, 0: off) and current (A).
+CONF_EV_FAILSAFE: Final = "ev_failsafe"
 CONF_EV_CONSUMPTION: Final = "ev_consumption"  # kWh per 100 km
 CONF_EV_CONSUMPTION_ENTITY: Final = "ev_consumption_entity"  # sensor with the car's consumption; the number above is the fallback
 CONF_EV_SOC_MORE: Final = "ev_soc_more"  # more sensors for the charge level: the newest reading wins
@@ -69,7 +73,7 @@ BATTERY_SETTINGS: Final = (
 )
 CONF_CONSUMERS: Final = "consumers"
 CONF_ICONS: Final = "icons"  # {entity_id: symbol key} chosen in the panel for PV systems and devices
-CONF_NAMES: Final = "names"  # {entity_id: display name} set in the panel for PV systems and devices
+CONF_NAMES: Final = "names"  # {entity_id: display name} set in the panel for PV systems, devices, battery and wallbox
 CONF_PRICE_ENTITY: Final = "price_entity"
 CONF_PRICE: Final = "price"
 CONF_FEED_IN: Final = "feed_in"
@@ -87,6 +91,14 @@ DEFAULT_EV_MIN_PV_KW: Final = 1.4
 DEFAULT_EV_CONSUMPTION: Final = 20.0
 DEFAULT_EV_START_DELAY: Final = 1.0
 DEFAULT_EV_STOP_DELAY: Final = 3.0
+ON_STOP_CHOICES: Final = ("auto", "keep", "min", "stop")
+DEFAULT_EV_ON_STOP: Final = "auto"
+# The wallbox falls back on its own after this long without a command from the cockpit; while it
+# charges, the cockpit sends its current again at least every FAILSAFE_BEAT_S.
+FAILSAFE_TIMEOUT_S: Final = 120
+FAILSAFE_BEAT_S: Final = 50
+# After a start, a plan that has not been worked out yet must not stop a charge that is running.
+START_GRACE_S: Final = 120
 # What the car does when it is plugged in: keep the last choice, or start with one of the tiles.
 ON_PLUG_CHOICES: Final = ("last", "smart", "now", "off")
 DEFAULT_BATTERY_RESERVE: Final = 10

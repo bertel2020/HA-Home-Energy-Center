@@ -53,6 +53,7 @@ const KINDS = {
   fault: (id) => /^(binary_sensor|sensor)\./.test(id) && !own(id),
   status: (id) => id.startsWith("sensor.") && !own(id),
   refresh: (id) => /^(button|input_button|script)\./.test(id) && !own(id),
+  script: (id) => id.startsWith("script.") && !own(id),
   calendar: (id) => id.startsWith("calendar.") && !own(id),
   notify: (id) => id.startsWith("notify.") && !own(id),
   phase: (id) => /^(switch|input_boolean|select|input_select|number|input_number)\./.test(id) && !own(id),
@@ -65,7 +66,7 @@ const KINDS = {
 };
 
 // adv: behind "more options"; when: only shown once that field has a value; unless: hidden once it has one;
-// button: only shown while that field holds a button; helper: while it holds a helper or a button; ent: the number may come from an entity of
+// rename: the chosen sensor gets an own display name; button: only shown while that field holds a button; helper: while it holds a helper or a button; ent: the number may come from an entity of
 // that kind instead, stored as <key>_entity, with the number kept as the fallback.
 // Labels and help texts come from i18n.js: set.sec.<id>, set.f.<key>, set.h.<key> (help: true).
 const SECTIONS = [
@@ -77,7 +78,7 @@ const SECTIONS = [
   ] },
   { id: "sources", icon: "sun", fields: [
     { k: "pv_power", kind: "power", multi: true, help: true },
-    { k: "battery_power", kind: "power", help: true },
+    { k: "battery_power", kind: "power", help: true, rename: true },
     { k: "battery_soc", kind: "soc", when: "battery_power" },
     { k: "battery_capacity", t: "num", unit: "kWh", min: 0.1, max: 250, step: 0.1, when: "battery_power", help: true, ent: "kwh" },
     { k: "battery_reserve", t: "num", unit: "%", min: 0, max: 100, step: 1, def: 10, when: "battery_power", help: true, ent: "pct" },
@@ -86,7 +87,7 @@ const SECTIONS = [
     { k: "battery_invert", t: "bool", when: "battery_power", adv: true, help: true },
   ] },
   { id: "car", icon: "car", fields: [
-    { k: "ev_power", kind: "power" },
+    { k: "ev_power", kind: "power", rename: true },
     { k: "ev_soc", kind: "soc", when: "ev_power" },
     { k: "ev_soc_more", kind: "soc", multi: true, when: "ev_soc", adv: true, help: true },
     { k: "ev_refresh", kind: "refresh", when: "ev_soc", adv: true, help: true },
@@ -102,11 +103,12 @@ const SECTIONS = [
     { k: "ev_phase_switch", kind: "phase", when: "ev_current", adv: true, help: true },
     { k: "ev_start_delay", t: "num", unit: "min", min: 0, max: 30, step: 0.5, def: 1, when: "ev_current", adv: true, help: true },
     { k: "ev_stop_delay", t: "num", unit: "min", min: 0, max: 30, step: 0.5, def: 3, when: "ev_current", adv: true, help: true },
+    { k: "ev_on_stop", t: "seg", opts: ["auto", "keep", "min", "stop"], def: "auto", when: "ev_current", adv: true, help: true, wide: true },
+    { k: "ev_failsafe", kind: "script", when: "ev_current", adv: true, help: true },
     { k: "ev_energy", kind: "energy", when: "ev_power", adv: true, help: true },
     { k: "ev_fault", kind: "fault", when: "ev_current", adv: true, help: true },
     { k: "ev_status", kind: "status", when: "ev_current", adv: true, help: true },
     { k: "ev_mode_entity", kind: "mode", when: "ev_power", unless: "ev_current", adv: true, help: true },
-    { k: "ev_target", t: "num", unit: "%", min: 0, max: 100, step: 1, def: 80, when: "ev_power", help: true, ent: "target" },
     { k: "ev_car_limit", kind: "target", when: "ev_power", help: true },
     { k: "ev_car_limit_write", t: "bool", when: "ev_car_limit", help: true },
     // With own control both follow from the current range and the phases.
@@ -161,6 +163,7 @@ export const SETTINGS_STYLE = `
 .set .fnote{font-size:13px;color:var(--faint)}
 .set .fnote.warn{color:var(--warning-color,#b45309)}
 .set .f>.seg{align-self:flex-start}
+@media (max-width:520px){.set .f>.seg{display:grid;grid-template-columns:1fr 1fr;align-self:stretch}.set .f>.seg button{justify-content:center}}
 .set .f.bad .ep-field,.set .f.bad .num{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
 .set details.adv{grid-column:1/-1;border-top:1px dashed var(--rule)}
 .set details.adv summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:6px;padding:10px 0 0;font-size:14px;font-weight:600;color:var(--accent)}
@@ -198,6 +201,11 @@ export const SETTINGS_STYLE = `
 .chip .nmi:hover{border-color:var(--rule-strong)}
 .chip .nmi:focus{outline:none;border-color:var(--accent);background:var(--surface);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
 .chip .nmi:focus::placeholder{color:var(--faint)}
+.set .nmrow{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--faint)}
+.set .nmrow span{flex:none}
+.set .nmf{flex:1;min-width:0;padding:4px 8px;border:1px solid var(--rule-strong);border-radius:8px;background:var(--surface);color:var(--ink);font:500 14px/1.35 var(--sans)}
+.set .nmf::placeholder{color:var(--faint)}
+.set .nmf:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
 .chip .tx small{font-size:12px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chip .val{font-family:var(--mono);font-size:13px;color:var(--mute);white-space:nowrap}
 .add{align-self:flex-start}
@@ -397,7 +405,7 @@ export class SettingsView {
       ctl = this._picker(FIELDS[ek], f.k, err)
         + (fb != null && fb !== "" ? `<span class="fnote">${esc(t("set.fallback", { v: `${Number(fb).toLocaleString(this._locale, { maximumFractionDigits: 2 })} ${f.unit}` }))}</span>` : "");
     } else if (f.t === "seg") {
-      const cur = Number(this.draft[f.k] ?? f.def);
+      const raw = this.draft[f.k] ?? f.def, cur = typeof f.opts[0] === "number" ? Number(raw) : raw;
       ctl = `<span class="seg" role="group" aria-labelledby="fl-${f.k}">${f.opts.map((v) => `<button type="button" data-seg="${f.k}" data-v="${v}" aria-pressed="${cur === v}">${esc(t(`set.seg.${f.k}.${v}`))}</button>`).join("")}</span>`
         + (f.k === "ev_phases" && this.draft.ev_phase_switch ? `<span class="fnote">${esc(t("set.ph.switch"))}</span>` : "");
     } else if (f.t === "bool") {
@@ -413,7 +421,7 @@ export class SettingsView {
       ctl = `<div class="chips" role="list" aria-labelledby="fl-${f.k}">${ids.map((id) => `<div class="chip" role="listitem">${this._sym(f, id)}${this._entName(id)}<button type="button" class="ib" data-rm="${f.k}" data-id="${esc(id)}" aria-label="${esc(t("set.remove", { n: this._shown(id) }))}">${uiIcon("close", 18)}</button></div>`).join("")}</div>`
         + `<div class="ep">${this.openKey === f.k ? this._pop(f) : ""}<button type="button" class="btn add" data-open="${f.k}" aria-expanded="${this.openKey === f.k}">${uiIcon("plus", 18)}${esc(t("set.add"))}</button></div>`;
     } else {
-      ctl = this._picker(f, f.k, err) + this._readNote(f);
+      ctl = this._picker(f, f.k, err) + this._readNote(f) + (f.rename ? this._rename(f) : "");
     }
     return `<div class="f${err ? " bad" : ""}${f.multi || f.wide ? " wide" : ""}">${label}${ctl}${err ? `<span class="ferr" id="fe-${f.k}">${esc(errText(t, err))}</span>` : ""}</div>`;
   }
@@ -473,6 +481,14 @@ export class SettingsView {
     const own = this.draft.names?.[id] || "", name = this._name(id);
     return `<span class="tx"><input class="nmi" data-nm="${esc(id)}" value="${esc(own)}" placeholder="${esc(name)}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(this.t("set.nameFor", { n: name }))}" title="${esc(this.t("set.nameHint"))}">`
       + `<small>${esc(id)}</small></span><span class="val">${esc(this._val(id))}</span>`;
+  }
+
+  // Battery and wallbox: the display name under the picker, as for PV systems and devices.
+  _rename(f) {
+    const id = this.draft[f.k];
+    if (!id) return "";
+    const own = this.draft.names?.[id] || "", name = this._name(id), t = this.t;
+    return `<label class="nmrow"><span>${esc(t("set.nameLabel"))}</span><input class="nmf" data-nm="${esc(id)}" value="${esc(own)}" placeholder="${esc(name)}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(t("set.nameFor", { n: name }))}" title="${esc(t("set.nameHint"))}"></label>`;
   }
 
   _ent(id) {
@@ -557,7 +573,7 @@ export class SettingsView {
       this.openKey = d.open; this.q = ""; this.active = 0; this._focusPick = true; this.render(); return;
     }
     if (d.pick) { this._focusPick = true; this._pick(d.pick); return; }
-    if (d.seg) { this._set(d.seg, Number(d.v)); this.render(); this.host.querySelector(`[data-seg="${d.seg}"][data-v="${d.v}"]`)?.focus(); return; }
+    if (d.seg) { this._set(d.seg, Number.isFinite(Number(d.v)) ? Number(d.v) : d.v); this.render(); this.host.querySelector(`[data-seg="${d.seg}"][data-v="${d.v}"]`)?.focus(); return; }
     if (d.src) {
       const ent = d.v === "ent";
       this._entMode = { ...this._entMode, [d.src]: ent };
@@ -664,9 +680,10 @@ export class SettingsView {
     let out = { ...hidden, ...shown };
     // Own symbols, only for sensors still listed.
     const listed = new Set([...(this.draft.pv_power || []), ...(this.draft.consumers || [])]);
+    const named = new Set([...listed, this.draft.battery_power, this.draft.ev_power].filter(Boolean));
     const icons = Object.fromEntries(Object.entries(this.draft.icons || {}).filter(([id]) => listed.has(id)));
     if (Object.keys(icons).length) out.icons = icons;
-    const names = Object.fromEntries(Object.entries(this.draft.names || {}).map(([id, n]) => [id, String(n).trim()]).filter(([id, n]) => n && listed.has(id)));
+    const names = Object.fromEntries(Object.entries(this.draft.names || {}).map(([id, n]) => [id, String(n).trim()]).filter(([id, n]) => n && named.has(id)));
     if (Object.keys(names).length) out.names = names;
     this.busy = true;
     this.render();

@@ -29,6 +29,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: EnergyCockpitConfigEntry
     """Set up the coordinator, sensors and the sidebar panel."""
     # Panel first: its settings page is how the mapping gets fixed, even if setup fails below.
     await async_register_panel(hass)
+    hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)  # the one of the last unload is done with
     coordinator = EnergyCockpitCoordinator(hass, entry)
     await coordinator.async_load_schedule()
     await coordinator.async_config_entry_first_refresh()
@@ -46,8 +47,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: EnergyCockpitConfigEntry
 async def async_unload_entry(hass: HomeAssistant, entry: EnergyCockpitConfigEntry) -> bool:
     """Unload sensors. The panel stays during a reload (it shows "lädt neu"); it goes away only
     when the entry is disabled or removed."""
-    entry.runtime_data.closing = True
-    await entry.runtime_data.async_save_sessions()
+    coordinator = entry.runtime_data
+    if entry.disabled_by:  # off for good: leave the wallbox as the settings say; a reload leaves it alone
+        await coordinator.async_let_go("disabled")
+    coordinator.closing = True
+    await coordinator.async_save_sessions()
+    # Home Assistant drops runtime_data after the unload: kept here in case the entry is removed next.
+    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
         if entry.disabled_by:
@@ -57,7 +63,13 @@ async def async_unload_entry(hass: HomeAssistant, entry: EnergyCockpitConfigEntr
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: EnergyCockpitConfigEntry) -> None:
-    """Integration deleted: take the sidebar entry and its notes in the repairs with it."""
+    """Integration deleted: take the sidebar entry and its notes in the repairs with it.
+
+    The wallbox is left as the settings say; the entry was unloaded just before, which a reload
+    does too, so only here is it clear that the cockpit is gone."""
+    coordinator = hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
+    if isinstance(coordinator, EnergyCockpitCoordinator):
+        await coordinator.async_let_go("removed", unloaded=True)
     async_remove_panel(hass)
     repairs.remove_all(hass, entry.entry_id)
 

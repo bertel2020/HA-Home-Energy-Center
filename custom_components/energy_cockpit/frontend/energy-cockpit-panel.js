@@ -6,7 +6,7 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, getCurrency, getLang, getLocale, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, wall, barCtl, dayEntry, CARX_STYLE }] =
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, getCurrency, getLang, getLocale, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, wall, barCtl, dayEntry, unitTxt, unitDefault, CARX_STYLE }] =
   await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js")]);
 
 const PAUSE_KEY = "energy-cockpit-trains-paused";
@@ -438,6 +438,7 @@ class EnergyCockpitPanel extends HTMLElement {
     this._daySel = null; // date open in the departures strip, "YYYY-MM-DD"
     this._dayScope = "once"; // a change there applies to that date only, or to its weekday every week
     this._dayGoal = null; // goal being dragged in that day's editor
+    this._dayUnit = null; // unit of the goal chosen there (%, km, kWh)
     this._xGoal = null; // goal dragged in view B, not applied yet
     this._xTab = "plan"; // the car card's tab: plan, set or sess
     this._xFold = localStorage.getItem(FOLD_KEY) === "1"; // the tabs' content folded away
@@ -1964,7 +1965,7 @@ class EnergyCockpitPanel extends HTMLElement {
   }
 
   _goalTxt(g, u) {
-    return g == null ? "" : u === "km" ? `${Math.round(g).toLocaleString(this._lang)} km` : `${Math.round(g)} %`;
+    return g == null ? "" : unitTxt(g, u || "%", this._lang);
   }
 
   // The automation switch in the head of the car card: on, paused, off, or not possible yet.
@@ -2020,48 +2021,20 @@ class EnergyCockpitPanel extends HTMLElement {
       if (e.target.id === "logold") this._logOldOpen = e.target.open;
       if (e.target.dataset?.idle) (this._idleOpen ||= {})[e.target.dataset.idle] = e.target.open;
     }, true);
-    box.addEventListener("input", (e) => {
-      if (e.target.id !== "tgt") return;
-      const v = Number(e.target.value), ev = this._data.ev;
-      this._tgtDraft = v === ev?.target ? null : v;
-      box.querySelector("#tgto").textContent = `${v} %`;
-      const set = box.querySelector("#tgtset");
-      if (set) set.hidden = this._tgtDraft == null;
-      this.shadowRoot.getElementById("carset")._html = ""; // the DOM no longer matches the last render: let the next one morph it back
-    });
-    // The standard goal is set when the slider is let go, as on the bar.
-    box.addEventListener("change", (e) => {
-      if (e.target.id !== "tgt" || !this.shadowRoot.getElementById("carset")?.contains(e.target)) return;
-      const v = Number(e.target.value);
-      this._tgtDraft = null;
-      if (v !== this._data.ev?.target) this._setTarget(v);
-    });
     box.addEventListener("click", async (e) => {
       const ev = this._data.ev;
       if (!ev) return;
-      const b = e.target.closest("[data-mode],#tgtset");
+      const b = e.target.closest("[data-mode]");
       if (!b) return;
-      if (b.dataset.mode) {
-        const m = b.dataset.mode;
-        if (m === ev.mode) return;
-        const auto = !!ev.schedule?.auto;
-        if (!(await this._ask(t("car.modeQ", { m: modeName(m) }), t("car.modeText", { car: ev.name, from: modeName(ev.mode), to: modeName(m) }) + (auto ? ` ${t("x.handText")}` : "")))) return;
-        // By hand means the cockpit stops switching: it hands back first, then the chosen mode is set.
-        if (auto) {
-          try { await this._hass.callWS({ type: "energy_cockpit/ev_schedule", auto: false }); } catch (err) { this._toast(t("car.failed", { e: err?.message || err }), true); return; }
-        }
-        this._evControl({ mode: m });
-        return;
+      const m = b.dataset.mode;
+      if (m === ev.mode) return;
+      const auto = !!ev.schedule?.auto;
+      if (!(await this._ask(t("car.modeQ", { m: modeName(m) }), t("car.modeText", { car: ev.name, from: modeName(ev.mode), to: modeName(m) }) + (auto ? ` ${t("x.handText")}` : "")))) return;
+      // By hand means the cockpit stops switching: it hands back first, then the chosen mode is set.
+      if (auto) {
+        try { await this._hass.callWS({ type: "energy_cockpit/ev_schedule", auto: false }); } catch (err) { this._toast(t("car.failed", { e: err?.message || err }), true); return; }
       }
-      const v = this._tgtDraft;
-      if (v == null) return;
-      const ok = await this._ask(t("car.targetQ", { v }), t("car.targetWas", { v: Math.round(ev.target) }));
-      this._tgtDraft = null;
-      if (ok) this._setTarget(v);
-      // A dragged slider ignores its value attribute, so reset the property itself.
-      const tgt = box.querySelector("#tgt");
-      if (tgt && !ok) tgt.value = ev.target;
-      this._renderCar();
+      this._evControl({ mode: m });
     });
   }
 
@@ -2116,15 +2089,15 @@ class EnergyCockpitPanel extends HTMLElement {
     if (box.hidden) { this._put(box, ""); return; }
     {
       // Each setting as a rule that reads as a sentence, its value in a stepper on the right.
-      const tc = ev.target_control || { min: 20, max: 100, step: 5 }, modes = ev.mode_options || [];
-      const tv = this._svVal("goal", this._tgtDraft ?? ev.target ?? tc.min), ms = this._svVal("min", set.min_soc ?? 0);
+      const modes = ev.mode_options || [];
+      const tv = this._svVal("goal", this._tgtDraft ?? ev.target ?? 20), ms = this._svVal("min", set.min_soc ?? 0);
       const cap = this._svVal("cap", set.price_cap ?? null), lim = ev.car_limit != null && ev.car_limit > 0 ? ev.car_limit : null;
       const pctTxt = (v) => (v ? `${Math.round(v)} %` : t("sched.none"));
       const step = (k, out, n) => `<span class="xstep"><button type="button" data-x="sv" data-k="${k}" data-d="-1" aria-label="${esc(t("x.r.less", { n }))}"${dis}>−</button>${out}<button type="button" data-x="sv" data-k="${k}" data-d="1" aria-label="${esc(t("x.r.more", { n }))}"${dis}>+</button></span>`;
       const row = (ic, cls, head, sub, ctl, extra = "") => `<li><span class="ic ${cls}">${uiIcon(ic, 18)}</span><p>${head}<small>${sub}</small></p>${ctl}${extra}</li>`;
       html = `<ul class="xrules">`;
       html += row("bolt", "w", esc(t("x.rule.min")), esc(t("x.r.minSub")), step("min", `<output>${esc(pctTxt(ms))}</output>`, t("sched.min")));
-      if (tc) html += row("target", "e", esc(t("x.r.goal")), esc(t("x.r.goalSub")), step("goal", `<output>${tv != null ? `${Math.round(tv)} %` : "–"}</output>`, t("x.set.std")));
+      html += row("target", "e", esc(t("x.r.goal")), esc(t("x.r.goalSub")), step("goal", `<output>${tv != null ? `${Math.round(tv)} %` : "–"}</output>`, t("x.set.std")));
       // The car's own limit, read from the car: it explains why "full" may mean less than 100 %.
       if (lim != null) html += row("lock", "m", esc(t("x.r.lim")), esc(ev.car_limit_raised != null ? t("x.set.carLimitRaised", { p: `${Math.round(ev.car_limit_raised)} %` }) : t(ev.car_limit_writable ? "x.set.carLimitWrite" : "x.set.carLimitHint")), `<span class="ro">${Math.round(lim)} %</span>`);
       // The price limit with the next 24 hours of prices: the green hours it always charges in.
@@ -2196,7 +2169,7 @@ class EnergyCockpitPanel extends HTMLElement {
     const until = (iso) => (this._haDate(iso) === today ? hm(iso) : at(iso));
     const q = lc.startsWith("de") ? ["„", "“"] : ["“", "”"], mode = (m) => `${q[0]}${modeName(m)}${q[1]}`;
     const pct = (v) => `${Math.round(v)} %`;
-    const COLOR = { mode: "ev", target: "ev", own_target: "accent", pause: "warnc", wait: "warnc", resume: "ok", on: "accent", fail: "danger", foreign: "warnc", take_over: "ok", phases: "accent", plug_choice: "ev", phases_failed: "danger", car_limit: "ev", car_limit_back: "ev", car_limit_user: "warnc" };
+    const COLOR = { mode: "ev", pause: "warnc", wait: "warnc", resume: "ok", on: "accent", fail: "danger", foreign: "warnc", take_over: "ok", phases: "accent", plug_choice: "ev", phases_failed: "danger", let_go: "warnc", restart: "mute", car_limit: "ev", car_limit_back: "ev", car_limit_user: "warnc" };
     const line = (e) => {
       switch (e.k) {
         case "mode": {
@@ -2205,20 +2178,21 @@ class EnergyCockpitPanel extends HTMLElement {
           const more = [e.user ? t("slog.byYou") : "", e.soc != null ? t("slog.soc", { p: e.soc }) : "", e.price != null ? t("slog.price", { ct: e.price.toLocaleString(lc) }) : ""].filter(Boolean).join(", ");
           return [said !== key ? said : t("slog.mode", { to: mode(e.to), why: t(`sched.why.${e.why}`) }), more];
         }
-        case "target": return [t("slog.target", { to: pct(e.to), frm: e.frm != null ? pct(e.frm) : "" }), ""];
-        case "own_target": return [t("slog.ownTarget", { v: pct(e.to) }), t("slog.ownTargetSub")];
         case "foreign": return [t("slog.foreign", { what: e.what }), ""];
         case "phases": return [t("slog.phases", { to: e.to }), ""];
+        case "let_go": return [t("slog.let_go", { why: e.why, to: e.to }), e.failed ? t("slog.let_goFailed") : ""];
+        case "restart": return [t("slog.restart", { on: e.on, amps: e.amps != null ? Math.round(e.amps) : null }), ""];
         case "plug_choice": return [t("slog.plug", { m: t(`x.st.${e.to}`) }), ""];
         case "phases_failed": return [t("slog.phasesFailed", { to: e.to }), ""];
         case "car_limit": return [t("slog.car_limit", { to: pct(e.to), frm: pct(e.frm) }), ""];
         case "car_limit_back": case "car_limit_user": return [t(`slog.${e.k}`, { to: pct(e.to) }), ""];
-        case "pause": return [t(e.what === "target" ? "slog.pauseTarget" : "slog.pauseMode", { to: e.what === "target" ? pct(e.to) : mode(e.to), until: until(e.until) }), ""];
+        case "pause": return [t("slog.pauseMode", { to: mode(e.to), until: until(e.until) }), ""];
         case "release": {
-          const back = [e.mode ? t("slog.backMode", { m: mode(e.mode) }) : "", e.target != null ? t("slog.backTarget", { v: pct(e.target) }) : ""].filter(Boolean).join(", ");
+          const back = e.mode ? t("slog.backMode", { m: mode(e.mode) }) : "";
           return [t(`slog.rel.${e.why}`), back ? back[0].toUpperCase() + back.slice(1) : t("slog.backNone")];
         }
-        case "fail": return [t("slog.fail", { to: e.to != null ? mode(e.to) : pct(e.target) }), e.error || ""];
+        case "fail": return [t("slog.fail", { to: mode(e.to) }), e.error || ""];
+        case "now_end": return [t(e.why === "amount" ? "slog.now_amount" : "slog.now_end"), ""];
         default: return [t(`slog.${e.k}`), ""];
       }
     };
@@ -2267,20 +2241,14 @@ class EnergyCockpitPanel extends HTMLElement {
     return `<details class="more slogb" id="logbox"${this._logOpen ? " open" : ""}><summary>${esc(t("slog.title", { n: log.length }))} ${uiIcon("chev", 16)}</summary><ol class="nev slog">${items}</ol></details>`;
   }
 
-  // Charge mode and target of the mapped entities, admins only (checked again on the server).
+  // Charge mode of the mapped entity, admins only (checked again on the server).
   _carControls(ev, admin) {
-    const modes = ev.mode_options || [], tc = ev.target_control;
-    if (!modes.length && !tc) return "";
+    const modes = ev.mode_options || [];
+    if (!modes.length) return "";
     let html = `<div class="ctl">`;
     if (modes.length) {
       html += `<div><span class="cl" id="modelbl">${esc(t("sh.mode"))}</span><div class="seg full" role="group" aria-labelledby="modelbl">`
         + modes.map((m) => `<button type="button" data-mode="${esc(m)}" aria-pressed="${m === ev.mode}"${admin ? "" : " disabled"}>${esc(modeName(m))}</button>`).join("") + "</div></div>";
-    }
-    if (tc) {
-      // A value the user dragged to but did not apply yet survives pushes.
-      const val = this._tgtDraft ?? ev.target ?? tc.min, known = this._tgtDraft != null || ev.target != null;
-      html += `<div><label for="tgt">${esc(t("sh.target"))}</label><div class="range"><input id="tgt" type="range" min="${tc.min}" max="${tc.max}" step="${tc.step}" value="${val}"${admin ? "" : " disabled"}><output id="tgto" for="tgt">${known ? `${Math.round(val)} %` : "–"}</output>`
-        + (admin ? `<button type="button" class="btn primary" id="tgtset"${this._tgtDraft == null ? " hidden" : ""}>${esc(t("apply"))}</button>` : "") + "</div></div>";
     }
     if (!admin) html += `<p class="rest">${esc(t("car.adminOnly"))}</p>`;
     return html + `<p class="err" id="carerr" role="alert"></p></div>`;
@@ -2325,7 +2293,7 @@ class EnergyCockpitPanel extends HTMLElement {
     // Trial views: the departure editor, the goal of view B and the folded dates and limits.
     box.addEventListener("input", (e) => {
       const id = e.target.id, v = Number(e.target.value);
-      if (id === "xedg" && this._daySel) { this._dayGoal = v; box.querySelector("#xedgo").textContent = `${v} %`; }
+      if (id === "xedg" && this._daySel) { this._dayGoal = v; box.querySelector("#xedgo").textContent = unitTxt(v, e.target.dataset.u || "%", this._lang); }
       else if (id === "xq2") {
         const g = Math.round(this._data?.ev?.schedule?.next?.soc ?? NaN);
         this._xGoal = v === g ? null : v;
@@ -2422,8 +2390,9 @@ class EnergyCockpitPanel extends HTMLElement {
       if (t0 !== null) {
         const tm = t0 ?? e?.t;
         if (!tm) return;
-        const g = this._dayGoal, keep = g == null && e?.goal != null;
-        entry = { t: tm, goal: keep ? e.goal : g ?? Math.round(this._data.ev.target ?? 80), unit: keep ? e.unit || "%" : "%" };
+        const u = this._dayUnit || e?.unit || "%", g = this._dayGoal, keep = g == null && e?.goal != null && (e.unit || "%") === u;
+        const ev = this._data.ev, p = ev.plan || {}, kmPer = p.km_now != null && p.soc ? p.km_now / p.soc : null;
+        entry = { t: tm, goal: keep ? e.goal : g ?? unitDefault(u, Math.round(ev.target ?? 80), kmPer), unit: u };
       }
       this._dayGoal = null;
       const week = [...(sc.settings?.week || Array(7).fill(null))];
@@ -2448,7 +2417,13 @@ class EnergyCockpitPanel extends HTMLElement {
       if (a.startsWith("day-")) {
         const d = a.slice(4);
         this._daySel = this._daySel === d ? null : d;
-        this._dayScope = "once"; this._dayGoal = null;
+        this._dayScope = "once"; this._dayGoal = null; this._dayUnit = null;
+      } else if (a.startsWith("du-")) {
+        // Another unit: the goal starts again from what it means there.
+        if (this._dayUnit === a.slice(3)) return;
+        this._dayUnit = a.slice(3); this._dayGoal = null;
+        daySet(undefined);
+        return;
       } else if (a.startsWith("ds-")) {
         const k = a.slice(3), d = this._daySel, sc = ev?.schedule;
         this._dayScope = k;
@@ -2492,16 +2467,16 @@ class EnergyCockpitPanel extends HTMLElement {
       }
       else if (a === "sv") {
         // Steppers: show at once, send once the clicking stops.
-        const k = b.dataset.k, d = Number(b.dataset.d), set = ev?.schedule?.settings || {}, tc = ev?.target_control || { min: 20, max: 100, step: 5 };
+        const k = b.dataset.k, d = Number(b.dataset.d), set = ev?.schedule?.settings || {};
         const dr = (this._svDraft ||= {}), tm = (this._svT ||= {});
-        const base = k === "goal" ? ev?.target ?? tc.min : k === "min" ? set.min_soc ?? 0 : k === "share" ? set.pv_share ?? 100 : k === "bat" ? set.bat_help ?? null : set.price_cap ?? null;
+        const base = k === "goal" ? ev?.target ?? 20 : k === "min" ? set.min_soc ?? 0 : k === "share" ? set.pv_share ?? 100 : k === "bat" ? set.bat_help ?? null : set.price_cap ?? null;
         const cur = dr[k] ? dr[k].v : base;
         let v;
         if (k === "min") v = Math.max(0, Math.min(80, (cur || 0) + d * 5));
         else if (k === "share") v = Math.max(25, Math.min(100, cur + d * 25));
         // The battery threshold: "never" above 100 %, coming back down from there.
         else if (k === "bat") v = cur == null ? (d < 0 ? 100 : null) : cur + d * 10 > 100 ? null : Math.max(20, cur + d * 10);
-        else if (k === "goal") v = Math.max(tc.min, Math.min(tc.max, (cur ?? tc.min) + d * (tc.step || 5)));
+        else if (k === "goal") v = Math.max(20, Math.min(100, (cur ?? 20) + d * 5));
         else if (d === 0) v = null;
         else if (cur == null) {
           // A first limit: the cheapest quarter of the next day's hours.
@@ -2546,14 +2521,31 @@ class EnergyCockpitPanel extends HTMLElement {
         const same = k === cur || (k === "smart" && cur === "single");
         if (!sc?.auto || sc.paused || !same) send({ auto: true, choice: k === "smart" && cur === "single" ? "single" : k });
       }
-      else if (!b.closest(".xmode")?.classList.contains("on") && /^(pref-|once-|spd-)/.test(a)) {
+      else if (/^(amp|kwh)-/.test(a)) {
+        // The current of "fixed" and the amount: show at once, send once the clicking stops.
+        const k = a.startsWith("amp") ? "amps" : "kwh", d = a.endsWith("--1") ? -1 : 1, ev = this._data?.ev, set = sc?.settings || {};
+        const [lo, hi] = ev?.charger?.range || [6, 16];
+        const dr = (this._svDraft ||= {}), tm = (this._svT ||= {});
+        const cur = this._svVal(k, k === "amps" ? set.amps ?? hi : set.amount_kwh ?? 10);
+        const v = k === "amps" ? Math.max(lo, Math.min(hi, cur + d)) : Math.max(1, Math.min(100, cur + (cur + d * 0.5 < 10 ? d : d * 5)));
+        if (v === cur) return;
+        dr[k] = { v, at: Date.now(), sent: false };
+        clearTimeout(tm[k]);
+        tm[k] = setTimeout(() => { if (dr[k]) { dr[k].sent = true; dr[k].at = Date.now(); } send(k === "amps" ? { amps: v } : { amount_kwh: v }); }, 700);
+        this._renderCar();
+        this.shadowRoot.querySelector(`[data-sched="${a}"]`)?.focus();
+        return;
+      }
+      else if (!b.closest(".xmode")?.classList.contains("on") && /^(pref-|once-|spd-|amt-)/.test(a)) {
         // An option of a tile not chosen yet chooses that tile with it.
         if (!sc?.auto && !(await this._ask(t("sched.autoQ"), t("x.autoText")))) return;
-        const change = { auto: true, choice: a.startsWith("spd-") ? "now" : a === "once-1" ? "single" : "smart" };
+        const change = { auto: true, choice: a.startsWith("spd-") || a.startsWith("amt-") ? "now" : a === "once-1" ? "single" : "smart" };
         if (a.startsWith("pref-")) { change.prefer = a.slice(5); if (cur === "single") change.choice = "single"; }
         if (a.startsWith("spd-")) change.speed = a.slice(4);
+        if (a.startsWith("amt-")) change.by_amount = a === "amt-1";
         send(change);
       }
+      else if (a.startsWith("amt-")) { if (!!sc?.settings?.by_amount !== (a === "amt-1")) send({ by_amount: a === "amt-1" }); }
       else if (a.startsWith("pref-")) { if (sc?.settings?.prefer !== a.slice(5)) send({ prefer: a.slice(5) }); }
       else if (a === "once-0" || a === "once-1") { const k = a === "once-1" ? "single" : "smart"; if (cur !== k) send({ choice: k }); }
       else if (a.startsWith("spd-")) { if ((sc?.settings?.speed || "fast") !== a.slice(4)) send({ speed: a.slice(4) }); }
@@ -2564,9 +2556,8 @@ class EnergyCockpitPanel extends HTMLElement {
     return ask(this.shadowRoot, title, text, { ok: t("apply"), cancel: t("cancel") });
   }
 
-  // The charge target: the target entity when there is one, else the cockpit's own target.
+  // The charge target: the cockpit's own.
   _setTarget(v) {
-    if (this._data?.ev?.target_control) return this._evControl({ target: v });
     this._hass.callWS({ type: "energy_cockpit/ev_schedule", target: v })
       .catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
   }

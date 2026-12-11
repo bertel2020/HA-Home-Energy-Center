@@ -50,7 +50,8 @@ function model(P, ev, sc) {
   // solar first; "green" needs a sensor for how clean grid power is, and a departure.
   const prefers = (fixed || !nx ? ["sun"] : ["cheap", "sun"]).concat(nx && sc.alts?.green ? ["green"] : []);
   const prefer = prefers.includes(set.prefer) ? set.prefer : "sun";
-  const speed = sc.slow_kw != null && set.speed === "slow" ? "slow" : "fast";
+  const own = !!ev.own_control;
+  const speed = sc.slow_kw != null && set.speed === "slow" ? "slow" : own && set.speed === "fixed" ? "fixed" : "fast";
   // The tiles are the automation. With the automation off (the wallbox by hand) no tile is chosen.
   const canOff = !!sc.can_auto || !!sc.auto;
   // Paused, because the wallbox was switched elsewhere, no tile is chosen either.
@@ -59,7 +60,7 @@ function model(P, ev, sc) {
   const goal = nx?.soc ?? p.target;
   const reach = (a) => (soc == null || !cap || !plan ? null : Math.min(100, Math.round(soc + (plan.need_kwh - a.short_kwh) / cap * 100)));
   const kmPer = p.km_now != null && soc ? p.km_now / soc : null;
-  return { lc, hm, tm, p, nx, plan, fixed, free: !!sc.settings?.free, opts, chosen, choice, prefer, prefers, speed, slowKw: sc.slow_kw, back: set.back, canOff, auto: !!sc.auto, cap, soc, goal, reach, kmPer, alts: sc.alts, admin: !!P._hass?.user?.is_admin, wins: plan ? windows(plan.slots) : [] };
+  return { lc, hm, tm, p, nx, plan, fixed, free: !!sc.settings?.free, opts, chosen, choice, prefer, prefers, speed, own, slowKw: sc.slow_kw, back: set.back, canOff, auto: !!sc.auto, cap, soc, goal, reach, kmPer, alts: sc.alts, admin: !!P._hass?.user?.is_admin, wins: plan ? windows(plan.slots) : [] };
 }
 
 const pct = (v) => `${Math.round(v)} %`;
@@ -227,7 +228,7 @@ function options(P, m) {
   const dis = m.admin && m.canOff ? "" : " disabled";
   return `<div class="xmodes" role="radiogroup" aria-label="${esc(t("x.how"))}" style="--n:${opts.length}">` + opts.map((k) => {
     const on = k === chosen;
-    const a = k === "smart" ? alts?.[m.prefer] : k === "now" ? alts?.[m.speed === "slow" ? "slow" : "now"] : null;
+    const a = k === "smart" ? alts?.[m.prefer] : k === "now" && !P._data?.ev?.amount ? alts?.[m.speed === "slow" ? "slow" : "now"] : null;
     let v = "", sub = "", warn = false, good = false;
     if (k === "off") sub = t("x.off.hold");
     else if (a) ({ v, sub, warn, good } = planLine(P, m, a, k));
@@ -247,16 +248,38 @@ function options(P, m) {
 // always or this once; for now how fast. Each with a small icon, the label stays for screen readers.
 function choiceOpts(P, m, k) {
   const alts = m.nx ? m.alts : null, dis = m.admin ? "" : " disabled";
-  const sw = (label, items) => `<div class="xsw" role="group" aria-label="${esc(label)}">`
+  const sw = (label, items) => `<div class="xsw${items.length > 2 ? " n3" : ""}" role="group" aria-label="${esc(label)}">`
     + items.map(([key, ic, txt, small, on]) => `<button type="button" data-sched="${key}" aria-pressed="${on}"${dis}><span>${uiIcon(ic, 14)}${esc(txt)}</span>${small ? `<small>${esc(small)}</small>` : ""}</button>`).join("") + "</div>";
   let rows = "";
   if (k === "smart") {
     if (m.prefers.length > 1) rows += sw(t("x.opt.prefer"), m.prefers.map((p) => [`pref-${p}`, PREF_ICON[p] || "spark", t(`x.pref.${p}`), alts?.[p] ? P._money(alts[p].cost_eur) : "", p === m.prefer]));
     rows += sw(t("x.opt.when"), [["once-0", "inf", t("x.opt.always"), "", m.choice !== "single"], ["once-1", "once", t("x.opt.once"), "", m.choice === "single"]]);
-  } else if (k === "now" && m.slowKw != null) {
-    const ev = P._data?.ev, kw = (v) => `${v.toLocaleString(m.lc, { maximumFractionDigits: 1 })} kW`;
-    rows += sw(t("x.opt.speed"), [["spd-slow", "leaf", t("x.spd.slow"), t("x.spd.slowSub", { kw: kw(m.slowKw) }), m.speed === "slow"],
-      ["spd-fast", "bolt", t("x.spd.fast"), ev?.max_kw ? kw(ev.max_kw) : "", m.speed !== "slow"]]);
+  } else if (k === "now") {
+    const ev = P._data?.ev, set = ev?.schedule?.settings || {}, ch = ev?.charger;
+    const kw = (v) => `${v.toLocaleString(m.lc, { maximumFractionDigits: 1 })} kW`;
+    const step = (key, label, out, less, more) => `<span class="xstep"><button type="button" data-sched="${key}--1" aria-label="${esc(less)}"${dis}>−</button>`
+      + `<output aria-live="polite" aria-label="${esc(label)}">${esc(out)}</output><button type="button" data-sched="${key}-1" aria-label="${esc(more)}"${dis}>+</button></span>`;
+    // How fast: dynamic (smallest current, more with sun), fast, or a fixed current of the cockpit's own drive.
+    const [lo, hi] = ch?.range || [6, 16], ph = ch?.wired || 3;
+    const amps = Math.max(lo, Math.min(hi, P._svVal("amps", set.amps ?? hi)));
+    const ampKw = amps * 230 * ph / 1000;
+    const spd = [];
+    if (m.slowKw != null) spd.push(["spd-slow", "leaf", t("x.spd.slow"), m.own ? kw(m.slowKw) : t("x.spd.slowSub", { kw: kw(m.slowKw) }), m.speed === "slow"]);
+    spd.push(["spd-fast", "bolt", t("x.spd.fast"), ev?.max_kw ? kw(ev.max_kw) : "", m.speed === "fast"]);
+    if (m.own) spd.push(["spd-fixed", "sliders", t("x.spd.fixed"), kw(ampKw), m.speed === "fixed"]);
+    if (spd.length > 1) rows += sw(t("x.opt.speed"), spd);
+    if (m.speed === "fixed") rows += `<div class="xfine"><span>${esc(t("x.amp.lbl", { n: ph }))}</span>${step("amp", t("x.amp.aria"), `${amps} A`, t("x.amp.less"), t("x.amp.more"))}</div>`;
+    // How much: up to the goal, or an amount in kWh, after which "now" ends.
+    const byAmt = !!set.by_amount, kwh = P._svVal("kwh", set.amount_kwh ?? 10);
+    const goal = m.goal ?? ev?.target;
+    rows += sw(t("x.opt.amount"), [["amt-0", "target", t("x.amt.goal"), goal != null ? pct(goal) : "", !byAmt],
+      ["amt-1", "battery", t("x.amt.kwh"), P._kwh(kwh, 0), byAmt]]);
+    if (byAmt) {
+      const cons = ev?.consumption, add = cons ? Math.round(kwh / cons * 100) : null;
+      const to = m.soc != null && m.cap ? Math.min(100, Math.round(m.soc + kwh / m.cap * 100)) : null;
+      const note = [add ? `≈ +${add.toLocaleString(m.lc)} km` : "", to != null ? t("x.amt.to", { p: pct(to) }) : ""].filter(Boolean).join(" · ");
+      rows += `<div class="xfine"><span>${esc(note || t("x.amt.note"))}</span>${step("kwh", t("x.amt.aria"), P._kwh(kwh, 0), t("x.amt.less"), t("x.amt.more"))}</div>`;
+    }
   }
   return rows ? `<div class="xopts">${rows}</div>` : "";
 }
@@ -413,8 +436,19 @@ export function dayEntry(sc, date, wd) {
   return { e: sc?.settings?.week?.[wd] || null, own: false };
 }
 
+// The goal's slider per unit: from, to, step.
+export const GOAL_UNITS = { "%": [20, 100, 5], km: [25, 800, 25], kWh: [5, 100, 5] };
+export const unitTxt = (g, u, lc) => (u === "km" ? `${Math.round(g).toLocaleString(lc)} km` : u === "kWh" ? `${Number(g).toLocaleString(lc, { maximumFractionDigits: 1 })} kWh` : `${Math.round(g)} %`);
+// A first goal in another unit: what the % goal means there, or a usual amount.
+export function unitDefault(u, pctGoal, kmPer) {
+  const [lo, hi, st] = GOAL_UNITS[u];
+  const v = u === "%" ? pctGoal : u === "km" ? (kmPer ? pctGoal * kmPer : 200) : 15;
+  return Math.max(lo, Math.min(hi, Math.round(v / st) * st));
+}
+
 // A goal in % for the slider: km goals are converted with the car's range per %.
 const goalPct = (e, m, ev) => {
+  if (e?.goal != null && e.unit === "kWh") return Math.round(ev?.target ?? 80);
   if (e?.goal != null && e.unit !== "km") return Math.round(e.goal);
   if (e?.goal != null && m.kmPer) return Math.min(100, Math.max(20, Math.round(e.goal / m.kmPer / 5) * 5));
   return Math.round(ev?.target ?? 80);
@@ -428,14 +462,14 @@ function departures(P, ev, sc, m) {
   const dm = (n) => `${Number(n.date.slice(8))}.`;
   const label = (n, i) => (i === 0 ? t("sched.today") : i === 1 ? t("sched.tomorrow") : `${wdShort(n.wd)} ${dm(n)}`);
   const nxDate = nx ? wall(P, nx.at).slice(0, 10) : "";
-  const goalTxt = (e) => (e?.goal != null && e.unit === "km" ? `${Math.round(e.goal).toLocaleString(lc)} km` : pct(goalPct(e, m, ev)));
+  const goalTxt = (e) => (e?.goal != null && (e.unit === "km" || e.unit === "kWh") ? unitTxt(e.goal, e.unit, lc) : pct(goalPct(e, m, ev)));
   const sel = days.find((n) => n.date === P._daySel) || null;
   // What the car gets on that day: "full" up to the car's limit, any goal at most that limit.
   const lim = ev?.car_limit != null && ev.car_limit > 0 ? ev.car_limit : 100, full = sc?.settings?.full || "off";
   const fullOn = (date) => !!sc?.auto && (full === "on" || (full === "once" && date === nxDate));
   const dayGoal = (e, date) => {
     if (fullOn(date)) return { txt: pct(lim), full: true };
-    if (e?.goal != null && e.unit === "km") return { txt: goalTxt(e), full: false };
+    if (e?.goal != null && (e.unit === "km" || e.unit === "kWh")) return { txt: goalTxt(e), full: false };
     // A goal above the car's limit stays, when the cockpit may raise the limit for it.
     const g = goalPct(e, m, ev), cap = ev?.car_limit_writable ? 100 : lim;
     return g > cap ? { txt: pct(cap), full: true } : { txt: pct(g), full: false };
@@ -469,7 +503,10 @@ function departures(P, ev, sc, m) {
   if (sel) {
     const i = days.indexOf(sel), { e, own } = dayEntry(sc, sel.date, sel.wd);
     const scope = P._dayScope || "once", week = sc?.settings?.week?.[sel.wd] || null;
-    const g = P._dayGoal ?? goalPct(e, m, ev);
+    // The goal in %, km or kWh (an amount on top of what is in the car).
+    const units = ["%"].concat(m.kmPer || (ev?.consumption && m.cap) ? ["km"] : [], ["kWh"]);
+    const u0 = P._dayUnit || e?.unit || "%", u = units.includes(u0) ? u0 : "%", [ulo, uhi, ust] = GOAL_UNITS[u];
+    const g = P._dayGoal ?? (e?.goal != null && (e.unit || "%") === u ? e.goal : unitDefault(u, goalPct(e, m, ev), m.kmPer));
     const pick = (x, label, on, mono) => `<button type="button" class="xpick${mono ? " mono" : ""}" data-x="${x}" aria-pressed="${on}"${dis}>${esc(label)}</button>`;
     const title = i < 2 ? `${label(sel, i)}, ${wdShort(sel.wd)} ${dm(sel)}` : `${wdLong(sel.wd)}, ${dm(sel)}`;
     const usual = week ? `${wdShort(sel.wd)} ${week.t}` : t("sched.freeShort");
@@ -478,7 +515,9 @@ function departures(P, ev, sc, m) {
       + `<div class="xrow"><span class="xrl" aria-hidden="true">${esc(t("x.ed.at"))}</span><span class="xpicks">${TIMES.map((x) => pick(`dt-${x}`, x, e?.t === x, true)).join("")}`
       + `<input type="time" id="xtime" value="${esc(e && !TIMES.includes(e.t) ? e.t : "")}" aria-label="${esc(t("x.ed.time"))}"${dis}>`
       + pick("dt-off", t("x.dep.off"), !e, false) + "</span></div>"
-      + `<div class="xrow xgoal"><label class="xrl" for="xedg">${esc(t("sched.goal"))}</label><input type="range" id="xedg" min="20" max="100" step="5" value="${g}"${e && m.admin ? "" : " disabled"}><output id="xedgo" for="xedg">${pct(g)}</output></div>`
+      + `<div class="xrow xgoal"><label class="xrl" for="xedg">${esc(t("sched.goal"))}</label><input type="range" id="xedg" data-u="${u}" min="${ulo}" max="${uhi}" step="${ust}" value="${g}"${e && m.admin ? "" : " disabled"}><output id="xedgo" for="xedg">${esc(unitTxt(g, u, lc))}</output>`
+      + `<span class="seg sm" role="group" aria-label="${esc(t("x.ed.unit"))}">${units.map((x) => `<button type="button" data-x="du-${x}" aria-pressed="${x === u}"${e && m.admin ? "" : " disabled"}>${esc(x)}</button>`).join("")}</span></div>`
+      + (u === "kWh" ? `<p class="xedf">${esc(t("x.ed.kwhHint"))}</p>` : "")
     const acts = own && scope === "once" ? [] : [esc(scope === "once" ? t("sched.onceHint") : t("x.ed.weekHint"))];
     if (own && scope === "once") acts.push(`<span class="own" aria-hidden="true"></span>${esc(t("x.dep.differs", { usual }))} <button type="button" class="lnk" data-x="dreset"${dis}>${esc(t("x.dep.reset"))}</button>`);
     if (scope === "week" && week && sel.wd < 5) acts.push(`<button type="button" class="lnk" data-x="dcopy"${dis}>${esc(t("sched.copyWork"))}</button>`);
@@ -489,7 +528,7 @@ function departures(P, ev, sc, m) {
   const cal = sc?.calendar || [];
   if (cal.length) {
     // The goal, unless the title says it already ("Dienstreise 90 %").
-    const goal = (d) => (d.goal == null || new RegExp(`\\b${d.goal}\\s*(%|km)`, "i").test(d.title || "") ? "" : d.unit === "km" ? ` · ${Math.round(d.goal).toLocaleString(lc)} km` : ` · ${pct(d.goal)}`);
+    const goal = (d) => (d.goal == null || new RegExp(`\\b${d.goal}\\s*(%|km|kWh)`, "i").test(d.title || "") ? "" : ` · ${unitTxt(d.goal, d.unit, lc)}`);
     html += `<div class="xcal"><h4>${esc(t("x.cal.title"))}</h4><ul>${cal.slice(0, 5).map((d) => `<li><b>${esc(m.tm(d.at))}</b> ${esc(d.title || "")}${esc(goal(d))}${nx?.source === "calendar" && nx.at === d.at ? ` <span class="xlive">${esc(t("x.cal.next"))}</span>` : ""}</li>`).join("")}</ul></div>`;
   }
   return html + "</div>";
@@ -507,23 +546,27 @@ function head(P, ev, sc, m, bar) {
   if (on && sc?.now?.mode === "pv") state = t("bar.pill.sun");
   if (on) state += ` · ${P._fmt(ev.w)}`;
   else if (p.state === "plugged" && w0 && w0.start > 0 && m.chosen) state += ` · ${t("bar.pill.from", { at: m.tm(w0.from) })}`;
-  const parts = [state, !bar && m.soc != null ? `${est ? "≈ " : ""}${pct(m.soc)}` : "", !bar && p.km_now != null ? `${p.km_now.toLocaleString(m.lc)} km` : ""].filter(Boolean);
+  const parts = [state, !bar && m.soc != null ? `${est ? "≈ " : ""}${pct(m.soc)}` : "", !bar && p.km_now != null ? `${p.km_now.toLocaleString(m.lc)} km` : "",
+    !bar && m.soc == null && ev.amount ? t("x.amt.noSoc") : ""].filter(Boolean);
   // Where the level comes from: estimated since a reading, or a reading over an hour old.
   const old = si && Date.now() - new Date(si.at).getTime() > 3600e3;
   const src = !si ? "" : est ? t("car.socFrom", { p: pct(si.measured), at: m.tm(si.at), name: si.name }) : old ? t("car.socOld", { at: m.tm(si.at), name: si.name }) : "";
   return `<div class="chead carh"><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><div class="carn"><h3>${esc(ev.name)}</h3>`
-    + `<span class="cst${bar ? " pill" : ""}${on ? " on" : p.state === "plugged" ? " plug" : ""}">${bar ? "<i aria-hidden=\"true\"></i>" : ""}${esc(parts.join(" · "))}</span>${bar && m.chips ? m.chips : ""}${src ? `<small class="csrc">${esc(src)}</small>` : ""}</div></div>`;
+    + `<span class="cst${bar ? " pill" : ""}${on ? " on" : p.state === "plugged" ? " plug" : ""}">${bar ? "<i aria-hidden=\"true\"></i>" : ""}${esc(parts.join(" · "))}</span>${bar && m.chips ? m.chips : !bar && ev.amount ? amtChip(P, ev) : ""}${src ? `<small class="csrc">${esc(src)}</small>` : ""}</div></div>`;
 }
 
-// What the goal handle on the bar changes: the goal of the next departure, the target entity
-// (e.g. evcc), or nothing when the target is a fixed value of the settings.
+// What the goal handle on the bar changes: the goal of the next departure, else the cockpit's own target.
 export function barCtl(P, ev = P._data?.ev) {
   if (!P._hass?.user?.is_admin || !ev?.plan?.known) return null;
   if (ev.schedule?.next) return { kind: "dep", min: 20, max: 100, step: 5, draft: P._xGoal, cur: ev.schedule.next.soc };
-  const tc = ev.target_control;
-  if (tc) return { kind: "ent", min: tc.min, max: tc.max, step: tc.step || 1, draft: P._tgtDraft, cur: ev.target };
-  // Without a target entity the cockpit keeps its own target, changed right here.
   return { kind: "own", min: 20, max: 100, step: 5, draft: P._tgtDraft, cur: ev.target };
+}
+
+// "Now" for an amount: how much of it went in, and what is left.
+function amtChip(P, ev) {
+  const a = ev.amount, left = Math.max(0, a.kwh - a.done);
+  const of = t("x.amt.of", { done: a.done.toLocaleString(P._lang, { maximumFractionDigits: 1 }), kwh: P._kwh(a.kwh, 0) });
+  return `<span class="xf amt">${esc(t("x.amt.kwh"))} <b>${esc(of)}</b>${left >= 0.05 && a.done >= 0.05 ? ` <em>${esc(t("x.amt.left", { kwh: P._kwh(left, 1) }))}</em>` : ""}</span>`;
 }
 
 // The car's charge from now to the goal: the two levels in big numbers with the departure and
@@ -544,7 +587,10 @@ function carBar(P, ev, m) {
   const goalName = t(ctl?.kind === "dep" || (m.nx && !ctl) ? "bar.goalDep" : "bar.goalApp");
   const sc = ev.schedule, nx = m.nx, plan = m.plan;
   const charging = p.state === "charging" && ev.w > 50;
-  const need = g != null && cap ? Math.max(0, (top - soc) / 100 * cap) : 0;
+  // "Now" for an amount ends there, maybe before the goal.
+  const amt = ev.amount, amtLeft = amt ? Math.max(0, amt.kwh - amt.done) : null;
+  const need0 = g != null && cap ? Math.max(0, (top - soc) / 100 * cap) : 0;
+  const need = amtLeft != null ? Math.min(need0, amtLeft) : need0;
   // When the car is ready: at today's power while it charges, else as planned.
   const finish = need < 0.05 ? null : charging ? new Date(Date.now() + need / (ev.w / 1000) * 3.6e6).toISOString() : plan?.feasible ? plan.last_end : null;
   // The charge going on: where it started, and how much of it came from the sun.
@@ -599,6 +645,7 @@ function carBar(P, ev, m) {
   // They sit on the right under the departure, one line of label and value each, side by side.
   const stat = (label, value, extra = "", cls = "") => `<span class="xf${cls ? ` ${cls}` : ""}">${esc(label)} <b>${esc(value)}</b>${extra ? ` <em>${esc(extra)}</em>` : ""}</span>`;
   const stats = [];
+  if (amt) stats.push(amtChip(P, ev));
   if (charging) {
     if (ss) {
       const cons = ev.sessions?.consumption, addKm = cons && ss.kwh ? Math.round(ss.kwh / cons * 100) : null;
@@ -607,7 +654,7 @@ function carBar(P, ev, m) {
     if (g != null) stats.push(stat(t("bar.s.left"), need < 0.05 ? t("bar.done") : `≈ ${P._dur(need / (ev.w / 1000) * 60)}`));
   } else if (g != null && need >= 0.05 && cap) {
     const rate = p.rate_kw || ev.max_kw;
-    stats.push(stat(t("bar.s.need"), P._kwh(need, 1), km(top - soc) ? `+${km(top - soc)}` : ""));
+    if (!amt) stats.push(stat(t("bar.s.need"), P._kwh(need, 1), km(top - soc) ? `+${km(top - soc)}` : ""));
     if (rate) stats.push(stat(t("bar.s.dur"), `≈ ${P._dur(need / rate * 60)}`));
     const w0 = m.wins[0];
     if (plan && w0) stats.push(stat(t("bar.s.from"), w0.start === 0 ? t("sched.now") : m.tm(w0.from), t(`x.src.${w0.src}`), w0.src === "pv" ? "sun" : ""));
@@ -835,7 +882,8 @@ export const CARX_STYLE = `
 .xpick[aria-pressed=true]{border:2px solid var(--ev);padding:0 8px;color:var(--ok);font-weight:600}
 .xrow input[type=time]{font:600 13px var(--mono);min-height:30px;padding:0 8px;border-radius:8px;border:1px solid var(--rule-strong);background:var(--surface);color:var(--ink)}
 .xgoal label{font-size:13px;font-weight:600;color:var(--mute);min-width:40px}
-.xed .xgoal{align-items:center;width:300px;max-width:100%}
+.xed .xgoal{align-items:center;flex-wrap:wrap;gap:8px 10px;width:420px;max-width:100%}
+.xgoal output{min-width:8ch}
 .xgoal input{flex:1;min-width:120px;accent-color:var(--ev);height:30px}
 .xgoal output,.xq output{font:600 15px var(--mono);min-width:4.5ch;text-align:right}
 .xed .acts{margin-top:12px}
@@ -957,11 +1005,17 @@ export const CARX_STYLE = `
 .xmode.on .xsw{background:color-mix(in srgb,var(--hue) 12%,var(--surface))}
 .xsw button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:34px;padding:4px 8px;border:0;border-radius:9px;background:none;font:inherit;font-size:13px;line-height:1.25;color:var(--mute);text-align:center;cursor:pointer}
 .xsw button>span{display:inline-flex;align-items:center;gap:5px;max-width:100%;white-space:nowrap}
-.xsw button svg{flex:none}
+.xsw button svg{flex:none}.xsw.n3{gap:2px}.xsw.n3 button{padding:4px 2px;font-size:12px}.xsw.n3 button>span{overflow:hidden;text-overflow:ellipsis}.xsw.n3 button>span svg{display:none}.xsw.n3 button small{font-size:11px}
 .xsw button:hover:not(:disabled){color:var(--ink)}
 .xsw button[aria-pressed=true]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 3px color-mix(in srgb,var(--ink) 16%,transparent)}
 .xsw button small{font:500 11.5px var(--mono);color:var(--faint);font-variant-numeric:tabular-nums}
 .xsw button[aria-pressed=true] small{color:var(--ok)}
+.xfine{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;padding:5px 6px 5px 10px;border-radius:10px;background:var(--surface);border:1px solid var(--rule)}
+.xfine>span:first-child{font-size:12.5px;color:var(--mute)}
+.xstep{display:inline-flex;align-items:center;border:1px solid var(--rule-strong);border-radius:9px;overflow:hidden;background:var(--surface)}
+.xstep button{width:32px;height:32px;display:grid;place-items:center;border:0;background:none;font:inherit;font-size:17px;color:var(--mute);cursor:pointer}
+.xstep button:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink)}
+.xstep output{min-width:58px;text-align:center;font:600 14px var(--mono);font-variant-numeric:tabular-nums}
 .xsw button:disabled{cursor:default}
 .xsw button:focus-visible{outline:2px solid var(--ev);outline-offset:1px}
 @media (pointer:coarse){.xsw button{min-height:40px}}
