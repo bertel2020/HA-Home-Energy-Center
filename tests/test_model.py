@@ -88,3 +88,22 @@ def test_flow_parts_add_up_for_the_map():
     night = compute(Inputs(grid=-300.0, pv={"a": 0.0}, battery=900.0))
     assert night.battery_to_grid == 300.0
     assert night.battery_to_house == 600.0 == night.house
+
+
+def test_plug_state_reads_binary_sensors_iec_letters_and_words():
+    from custom_components.energy_cockpit.model import plug_state
+
+    assert plug_state("on", "binary_sensor") is True and plug_state("off", "binary_sensor") is False
+    assert [plug_state(s) for s in ("A", "B", "C", "d", "C2", "E", "F")] == [False, True, True, True, True, None, None]
+    assert plug_state("Charging") is True and plug_state("SuspendedEV") is True and plug_state("Available") is False
+    assert plug_state("not connected") is False and plug_state("verbunden") is True
+    # "ready" says nothing about the plug, nor does an empty state.
+    assert plug_state("ready") is None and plug_state("") is None and plug_state("an") is None
+
+
+def test_on_off_reads_switch_like_states():
+    from custom_components.energy_cockpit.model import on_off
+
+    assert [on_off(s) for s in ("on", "True", "1", "1.0", "enabled")] == [True] * 5
+    assert [on_off(s) for s in ("off", "false", "0", "disabled", "gesperrt")] == [False] * 5
+    assert on_off("maybe") is None and on_off("") is None

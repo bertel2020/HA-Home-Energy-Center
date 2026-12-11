@@ -15,6 +15,65 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 UNIT_FACTORS: dict[str, float] = {"W": 1.0, "kW": 1000.0, "MW": 1_000_000.0}
+# Battery settings that may come from an entity: accepted units and the factor to the stored unit.
+SETTING_UNITS: dict[str, dict[str, float]] = {
+    "kwh": {"wh": 0.001, "kwh": 1.0, "mwh": 1000.0},
+    "w": {"w": 1.0, "kw": 1000.0, "mw": 1_000_000.0},
+    "pct": {"%": 1.0},
+}
+
+
+def setting_value(value: float | None, unit: str | None, kind: str) -> float | None:
+    """A battery setting read from an entity, in the unit the fixed number uses; None if unusable."""
+    factor = SETTING_UNITS[kind].get(str(unit or "").replace(" ", "").lower())
+    if value is None or factor is None or value < 0:
+        return None
+    return value * factor
+
+
+def _norm(state: str) -> str:
+    return "".join(ch for ch in str(state).strip().lower() if ch not in " _-")
+
+
+# A wallbox's status words. Plugged: IEC 61851 B, C and D, OCPP Preparing to Finishing, and the
+# usual words; not plugged: A, OCPP Available. "ready" and "idle" say nothing about the plug.
+PLUGGED = frozenset({
+    "connected", "plugged", "pluggedin", "charging", "preparing", "suspendedev", "suspendedevse", "finishing",
+    "finished", "complete", "completed", "chargingfinished", "chargingcomplete", "paused", "waitingforcar",
+    "verbunden", "eingesteckt", "angeschlossen", "laden", "lädt", "ladend", "ladenbeendet", "pausiert",
+})
+UNPLUGGED = frozenset({
+    "disconnected", "notconnected", "unplugged", "notplugged", "nocar", "novehicle", "available",
+    "nichtverbunden", "getrennt", "nichteingesteckt", "keinauto", "keinfahrzeug", "frei",
+})
+
+
+def plug_state(state: str, domain: str = "sensor") -> bool | None:
+    """Whether a car is plugged in, from a binary sensor or a wallbox status; None: it does not say."""
+    if domain == "binary_sensor":
+        return {"on": True, "off": False}.get(state)
+    s = _norm(state)
+    # IEC 61851 letters, also with the sub-state digit (B1, C2); E and F are faults.
+    if s and s[0] in "abcdef" and (len(s) == 1 or (len(s) == 2 and s[1].isdigit())):
+        return {"a": False, "b": True, "c": True, "d": True}.get(s[:1])
+    if s in UNPLUGGED:
+        return False
+    return True if s in PLUGGED else None
+
+
+ON_WORDS = frozenset({"on", "true", "1", "yes", "enabled", "enable", "ein", "an", "ja", "aktiv", "freigegeben"})
+OFF_WORDS = frozenset({"off", "false", "0", "no", "disabled", "disable", "aus", "nein", "inaktiv", "gesperrt"})
+
+
+def on_off(state: str) -> bool | None:
+    """On or off from a binary sensor, a switch or a sensor with on/off, true/false, 1/0; None otherwise."""
+    s = _norm(state)
+    if s in ON_WORDS or s in OFF_WORDS:
+        return s in ON_WORDS
+    try:
+        return float(s) != 0
+    except ValueError:
+        return None
 
 # Deviation between calculated and measured house load that still counts as plausible.
 PLAUSIBLE_ABS_W = 50.0

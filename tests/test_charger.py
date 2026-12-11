@@ -158,3 +158,30 @@ def test_minimum_plus_solar_keeps_its_phase_timers() -> None:
         c.decide(mode="minpv", now=now, avail_w=6000, is_on=True, phases=1, min_a=6, max_a=16, full=False)
         got = c.phases(mode="minpv", now=now, avail_w=6000, current=1, min_a=6)
     assert got == 3
+
+
+def test_a_sun_share_below_full_starts_earlier_with_the_smallest_current() -> None:
+    """75 % sun: 6 A on three phases (4.14 kW) start from 3.1 kW surplus, the rest from the grid."""
+    c = Charger(share=0.75, start_s=0, stop_s=0)
+    assert c.decide(mode="pv", now=0, avail_w=3000, is_on=False, **KW) == Decision(False, 6)
+    assert c.decide(mode="pv", now=0, avail_w=3200, is_on=False, **KW) == Decision(True, 6)
+    assert c.decide(mode="pv", now=1, avail_w=5000, is_on=True, **KW) == Decision(True, 7)
+    # Below the share it stops, here at once.
+    assert c.decide(mode="pv", now=2, avail_w=3000, is_on=True, **KW) == Decision(False, 6)
+
+
+def test_reaction_times_are_settings() -> None:
+    c = Charger(start_s=300, stop_s=30)
+    assert c.decide(mode="pv", now=0, avail_w=5000, is_on=False, **KW) == Decision(False, 6)
+    assert c.decide(mode="pv", now=299, avail_w=5000, is_on=False, **KW) == Decision(False, 6)
+    assert c.decide(mode="pv", now=300, avail_w=5000, is_on=False, **KW) == Decision(True, 7)
+    assert c.decide(mode="pv", now=310, avail_w=1000, is_on=True, **KW) == Decision(True, 6)
+    assert c.decide(mode="pv", now=340, avail_w=1000, is_on=True, **KW) == Decision(False, 6)
+
+
+def test_a_helping_battery_gives_the_car_its_charge_and_its_discharge() -> None:
+    # Charging with 1 kW: that kilowatt is the car's once the battery may help.
+    assert available_w(ev_w=0, grid_w=0, battery_w=-1000) == 0
+    assert available_w(ev_w=0, grid_w=0, battery_w=-1000, battery_helps=True) == 1000
+    # Discharging into the car no longer counts against it.
+    assert available_w(ev_w=4140, grid_w=0, battery_w=800, battery_helps=True) == 4140

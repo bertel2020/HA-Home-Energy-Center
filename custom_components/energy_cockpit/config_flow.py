@@ -12,19 +12,21 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import selector as sel
 
 from .const import (
+    BATTERY_SETTINGS, CONF_EV_MAX_CURRENT, CONF_EV_MIN_CURRENT, CONF_EV_START_DELAY, CONF_EV_STOP_DELAY,
+    DEFAULT_EV_START_DELAY, DEFAULT_EV_STOP_DELAY,
     CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT,
     CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, CONF_EV_CONNECTED, CONF_EV_CONSUMPTION,
     CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_TARGET_ENTITY, CONF_EV_CAR_LIMIT,
     CONF_EV_FAULT, CONF_EV_STATUS, CONF_EV_PHASE_SWITCH, CONF_EV_ENERGY, CONF_EV_CALENDAR, CONF_EV_NOTIFY, CONF_EV_CO2, CONF_EV_CAR_LIMIT_WRITE, CONF_EV_CONSUMPTION_ENTITY, CONF_EV_REFRESH, CONF_EV_SOC_MORE,
-    CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_PHASES, DEFAULT_EV_PHASES, CONF_ICONS, CONF_NAMES,
+    CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_ENABLED_STATE, CONF_EV_PHASES, DEFAULT_EV_PHASES, CONF_ICONS, CONF_NAMES,
     DEFAULT_BATTERY_RESERVE, DEFAULT_EV_CONSUMPTION, DEFAULT_EV_MAX_KW, DEFAULT_EV_MIN_PV_KW,
     DEFAULT_EV_TARGET,
     CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_CAPACITY,
     CONF_EV_POWER, CONF_EV_SOC, CONF_FEED_IN, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER,
-    CONF_PRICE, CONF_PRICE_ENTITY, CONF_PV_POWER, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
+    CONF_FEED_IN_ENTITY, CONF_PRICE, CONF_PRICE_ENTITY, CONF_PV_POWER, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
     DEFAULT_PRICE_CT, DEFAULT_STALE_MINUTES, DOMAIN, NAME, PRICE_UNITS,
 )
-from .model import UNIT_FACTORS
+from .model import SETTING_UNITS, UNIT_FACTORS
 
 POWER = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="power"))
 POWER_MULTI = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="power", multiple=True))
@@ -44,7 +46,8 @@ KW = sel.NumberSelector(sel.NumberSelectorConfig(min=0.5, max=50, step=0.1, unit
 CONSUMPTION = sel.NumberSelector(sel.NumberSelectorConfig(min=5, max=50, step=0.5, unit_of_measurement="kWh/100 km", mode=sel.NumberSelectorMode.BOX))
 TARGET_ENTITY = sel.EntitySelector(sel.EntitySelectorConfig(domain=["number", "input_number", "sensor"]))
 MODE_ENTITY = sel.EntitySelector(sel.EntitySelectorConfig(domain=["select", "input_select"]))
-CONNECTED = sel.EntitySelector(sel.EntitySelectorConfig(domain="binary_sensor"))
+CONNECTED = sel.EntitySelector(sel.EntitySelectorConfig(domain=["binary_sensor", "sensor"]))
+ENABLED_STATE = sel.EntitySelector(sel.EntitySelectorConfig(domain=["binary_sensor", "sensor", "switch"]))
 CURRENT = sel.EntitySelector(sel.EntitySelectorConfig(domain=["number", "input_number"]))
 ENABLE = sel.EntitySelector(sel.EntitySelectorConfig(domain=["switch", "input_boolean", "button", "input_button"]))
 DISABLE = sel.EntitySelector(sel.EntitySelectorConfig(domain=["button", "input_button"]))
@@ -56,6 +59,10 @@ ENERGY = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_cla
 CALENDAR = sel.EntitySelector(sel.EntitySelectorConfig(domain="calendar"))
 NOTIFY = sel.EntitySelector(sel.EntitySelectorConfig(domain="notify"))
 REFRESH = sel.EntitySelector(sel.EntitySelectorConfig(domain=["button", "input_button", "script"]))
+# A battery value from a sensor or a helper, as an alternative to the fixed number.
+SETTING_ENTITY = sel.EntitySelector(sel.EntitySelectorConfig(domain=["sensor", "number", "input_number"]))
+AMPS = sel.NumberSelector(sel.NumberSelectorConfig(min=1, max=80, step=1, unit_of_measurement="A", mode=sel.NumberSelectorMode.BOX))
+DELAY = sel.NumberSelector(sel.NumberSelectorConfig(min=0, max=30, step=0.5, unit_of_measurement="min", mode=sel.NumberSelectorMode.BOX))
 PHASES = vol.All(vol.Coerce(int), vol.In((1, 3)))
 BUTTONS = ("button", "input_button")
 
@@ -88,6 +95,7 @@ def sources_schema(v: dict[str, Any]) -> vol.Schema:
         vol.Required(CONF_BATTERY_RESERVE, default=v.get(CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE)): PERCENT,
         _opt(CONF_BATTERY_MAX_DISCHARGE, v): WATT,
         _opt(CONF_BATTERY_EFFICIENCY, v): EFFICIENCY,
+        **{_opt(ent, v): SETTING_ENTITY for _, ent, _ in BATTERY_SETTINGS},
     })
 
 
@@ -107,8 +115,13 @@ def car_schema(v: dict[str, Any]) -> vol.Schema:
         _opt(CONF_EV_CURRENT, v): CURRENT,
         _opt(CONF_EV_ENABLE, v): ENABLE,
         _opt(CONF_EV_DISABLE, v): DISABLE,
+        _opt(CONF_EV_ENABLED_STATE, v): ENABLED_STATE,
         vol.Required(CONF_EV_PHASES, default=v.get(CONF_EV_PHASES, DEFAULT_EV_PHASES)): PHASES,
         _opt(CONF_EV_PHASE_SWITCH, v): PHASE_SWITCH,
+        _opt(CONF_EV_MIN_CURRENT, v): AMPS,
+        _opt(CONF_EV_MAX_CURRENT, v): AMPS,
+        vol.Required(CONF_EV_START_DELAY, default=v.get(CONF_EV_START_DELAY, DEFAULT_EV_START_DELAY)): DELAY,
+        vol.Required(CONF_EV_STOP_DELAY, default=v.get(CONF_EV_STOP_DELAY, DEFAULT_EV_STOP_DELAY)): DELAY,
         _opt(CONF_EV_ENERGY, v): ENERGY,
         _opt(CONF_EV_FAULT, v): FAULT,
         _opt(CONF_EV_STATUS, v): SENSOR,
@@ -133,6 +146,7 @@ def tariff_schema(v: dict[str, Any]) -> vol.Schema:
         _opt(CONF_PRICE_ENTITY, v): PRICE_ENTITY,
         vol.Required(CONF_PRICE, default=v.get(CONF_PRICE, DEFAULT_PRICE_CT)): CENT,
         vol.Required(CONF_FEED_IN, default=v.get(CONF_FEED_IN, DEFAULT_FEED_IN_CT)): CENT,
+        _opt(CONF_FEED_IN_ENTITY, v): PRICE_ENTITY,
         _opt(CONF_DYN_PRICE_ENTITY, v): PRICE_ENTITY,
         vol.Required(CONF_DYN_SURCHARGE, default=v.get(CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT)): CENT,
     })
@@ -157,7 +171,7 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
     for key in POWER_LIST_KEYS:
         for entity_id in data.get(key) or []:
             check(key, entity_id)
-    for key in (CONF_PRICE_ENTITY, CONF_DYN_PRICE_ENTITY):
+    for key in (CONF_PRICE_ENTITY, CONF_FEED_IN_ENTITY, CONF_DYN_PRICE_ENTITY):
         if not data.get(key):
             continue
         state = hass.states.get(data[key])
@@ -166,11 +180,20 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
             errors[key] = "entity_not_found"
         elif unit not in PRICE_UNITS:
             errors[key] = "invalid_price_unit"
-    for key in (CONF_EV_TARGET_ENTITY, CONF_EV_CAR_LIMIT, CONF_EV_MODE_ENTITY, CONF_EV_CONNECTED, CONF_EV_CURRENT, CONF_EV_ENABLE, CONF_EV_DISABLE,
+    for key in (CONF_EV_TARGET_ENTITY, CONF_EV_CAR_LIMIT, CONF_EV_MODE_ENTITY, CONF_EV_CONNECTED, CONF_EV_CURRENT, CONF_EV_ENABLE, CONF_EV_DISABLE, CONF_EV_ENABLED_STATE,
                 CONF_EV_FAULT, CONF_EV_STATUS, CONF_EV_REFRESH, CONF_EV_CONSUMPTION_ENTITY, CONF_EV_PHASE_SWITCH, CONF_EV_ENERGY,
                 CONF_EV_CALENDAR, CONF_EV_NOTIFY, CONF_EV_CO2):
         if data.get(key) and hass.states.get(data[key]) is None:
             errors[key] = "entity_not_found"
+    for _, key, kind in BATTERY_SETTINGS:
+        if not data.get(key):
+            continue
+        state = hass.states.get(data[key])
+        unit = str((state.attributes if state else {}).get(ATTR_UNIT_OF_MEASUREMENT, "")).replace(" ", "").lower()
+        if state is None:
+            errors[key] = "entity_not_found"
+        elif not state.attributes.get("restored") and unit not in SETTING_UNITS[kind]:
+            errors[key] = {"kwh": "invalid_energy_unit", "w": "invalid_unit", "pct": "invalid_percent_unit"}[kind]
     meter = hass.states.get(data[CONF_EV_ENERGY]) if data.get(CONF_EV_ENERGY) else None
     if meter is not None and str(meter.attributes.get(ATTR_UNIT_OF_MEASUREMENT, "")).replace(" ", "").lower() not in ("wh", "kwh", "mwh"):
         errors[CONF_EV_ENERGY] = "invalid_energy_unit"
@@ -186,6 +209,8 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
         errors.setdefault(CONF_EV_CURRENT, "needs_current")
     if str(data.get(CONF_EV_ENABLE, "")).split(".", 1)[0] in BUTTONS and not data.get(CONF_EV_DISABLE):
         errors.setdefault(CONF_EV_DISABLE, "needs_disable")
+    if data.get(CONF_EV_MIN_CURRENT) and data.get(CONF_EV_MAX_CURRENT) and data[CONF_EV_MIN_CURRENT] > data[CONF_EV_MAX_CURRENT]:
+        errors[CONF_EV_MAX_CURRENT] = "below_min"
     if data.get(CONF_HOUSE_POWER) and data.get(CONF_HOUSE_POWER) == data.get(CONF_GRID_POWER):
         errors[CONF_HOUSE_POWER] = "same_as_grid"
     # One sensor in two roles counts its power twice and breaks the balance. The first role keeps

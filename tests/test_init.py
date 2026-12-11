@@ -1599,3 +1599,141 @@ async def test_a_display_that_failed_gets_the_line_again(fixed_time, hass: HomeA
     await coordinator._async_notify()
     await coordinator._async_notify()
     assert tries == ["05:00 80 %", "05:00 80 %"]
+
+
+async def test_battery_values_from_entities(hass: HomeAssistant) -> None:
+    """Capacity, reserve, output limit and efficiency may come from entities; the fixed numbers stay the fallback."""
+    from custom_components.energy_cockpit.config_flow import validate
+
+    _states(hass)
+    hass.states.async_set("sensor.batt_soc", "50", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    hass.states.async_set("sensor.batt_cap", "3200", {ATTR_UNIT_OF_MEASUREMENT: "Wh"})
+    hass.states.async_set("number.batt_min_soc", "7", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    hass.states.async_set("sensor.batt_max_out", "0.8", {ATTR_UNIT_OF_MEASUREMENT: "kW"})
+    conf = {**MAPPING, "battery_soc": "sensor.batt_soc", "battery_capacity": 5.0, "battery_reserve": 10,
+            "battery_capacity_entity": "sensor.batt_cap", "battery_reserve_entity": "number.batt_min_soc",
+            "battery_max_discharge_entity": "sensor.batt_max_out"}
+    assert validate(hass, conf) == {}
+    assert validate(hass, {**conf, "battery_reserve_entity": "sensor.batt_cap"}) == {"battery_reserve_entity": "invalid_percent_unit"}
+    assert validate(hass, {**conf, "battery_capacity_entity": "sensor.house"}) == {"battery_capacity_entity": "invalid_energy_unit"}
+    assert validate(hass, {**conf, "battery_efficiency_entity": "sensor.gone"}) == {"battery_efficiency_entity": "entity_not_found"}
+
+    entry = MockConfigEntry(domain=DOMAIN, data=conf)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coord = entry.runtime_data
+    resolved = coord.battery_conf()
+    assert resolved["battery_capacity"] == 3.2 and resolved["battery_reserve"] == 7 and resolved["battery_max_discharge"] == 800
+    assert "battery_efficiency" not in resolved
+    bat = coord.payload()["sources"]["battery"]
+    assert bat["capacity_kwh"] == 3.2 and bat["reserve"] == 7 and bat["stored_kwh"] == 1.6
+    # Unavailable: the fixed number applies again.
+    hass.states.async_set("sensor.batt_cap", "unavailable", {ATTR_UNIT_OF_MEASUREMENT: "Wh"})
+    assert coord.battery_conf()["battery_capacity"] == 5.0
+
+
+async def test_price_feed_in_and_target_fall_back_to_fixed_values(hass: HomeAssistant) -> None:
+    """Price, feed-in tariff and charge target from entities; while one has no value, the fixed number applies."""
+    from custom_components.energy_cockpit.config_flow import validate
+
+    _states(hass)
+    hass.states.async_set("sensor.tibber", "0.31", {ATTR_UNIT_OF_MEASUREMENT: "EUR/kWh"})
+    hass.states.async_set("input_number.feed", "6.5", {ATTR_UNIT_OF_MEASUREMENT: "ct/kWh"})
+    hass.states.async_set("sensor.wallbox", "0", W)
+    hass.states.async_set("input_number.limit", "90", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    conf = {**MAPPING, "price_entity": "sensor.tibber", "feed_in_entity": "input_number.feed",
+            "ev_power": "sensor.wallbox", "ev_target": 70, "ev_target_entity": "input_number.limit"}
+    assert validate(hass, conf) == {}
+    assert validate(hass, {**conf, "feed_in_entity": "sensor.house"}) == {"feed_in_entity": "invalid_price_unit"}
+
+    entry = MockConfigEntry(domain=DOMAIN, data=conf)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coord = entry.runtime_data
+    assert coord.price_eur_kwh() == 0.31 and coord.feed_in_eur_kwh() == 0.065 and coord.ev_target() == 90
+    for eid in ("sensor.tibber", "input_number.feed", "input_number.limit"):
+        hass.states.async_set(eid, "unavailable")
+    assert coord.price_eur_kwh() == 0.284 and coord.feed_in_eur_kwh() == 0.1454 and coord.ev_target() == 70
+
+
+async def test_current_range_solar_settings_and_plug_choice(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
+    """The current range narrows the wallbox, kW follow from it; sun share, battery help and the plug-in choice."""
+    from custom_components.energy_cockpit.config_flow import validate
+
+    _states(hass)
+    hass.states.async_set("sensor.wallbox", "0", W)
+    hass.states.async_set("sensor.batt_soc", "90", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    hass.states.async_set("binary_sensor.plugged", "off")
+    hass.states.async_set("number.wb_current", "6", {"min": 6, "max": 32, "step": 1, ATTR_UNIT_OF_MEASUREMENT: "A"})
+    hass.states.async_set("switch.wb_enable", "off")
+    conf = {**MAPPING, "battery_soc": "sensor.batt_soc", "ev_power": "sensor.wallbox", "ev_connected": "binary_sensor.plugged",
+            "ev_current": "number.wb_current", "ev_enable": "switch.wb_enable", "ev_phases": 3, "ev_max_current": 16}
+    assert validate(hass, conf) == {}
+    assert validate(hass, {**conf, "ev_min_current": 20}) == {"ev_max_current": "below_min"}
+    entry = MockConfigEntry(domain=DOMAIN, data=conf)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coord = entry.runtime_data
+    assert coord.amp_range() == (6, 16)
+    assert coord.ev_max_kw() == 11.04 and coord.ev_min_pv_kw() == 4.14
+    ev = coord.payload()["ev"]
+    assert ev["max_kw"] == 11.04 and ev["min_pv_kw"] == 4.14
+
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "pv_share": 75, "bat_help": 80, "on_plug": "now"})
+    assert (await ws.receive_json())["success"]
+    settings = coord.payload()["ev"]["schedule"]["settings"]
+    assert settings["pv_share"] == 75 and settings["bat_help"] == 80 and settings["on_plug"] == "now"
+    assert coord.ev_min_pv_kw() == 3.1 and coord.battery_helps()
+    hass.states.async_set("sensor.batt_soc", "70", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    await coord.async_refresh()
+    assert not coord.battery_helps()
+
+    # Plugging in starts with the choice set for it, once the automation is in charge.
+    await ws.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "auto": True, "choice": "smart"})
+    assert (await ws.receive_json())["success"]
+    assert coord.choice() == "smart"
+    hass.states.async_set("binary_sensor.plugged", "on")
+    await coord.async_refresh()
+    assert coord.choice() == "now"
+    assert any(e["k"] == "plug_choice" and e["to"] == "now" for e in coord.sched["log"])
+
+
+async def test_plug_from_status_sensor_and_wallbox_enable_state(hass):
+    """Plugged in from the wallbox status; behind a helper the wallbox's own enable state counts."""
+    from custom_components.energy_cockpit.config_flow import validate
+
+    _states(hass)
+    hass.states.async_set("sensor.wallbox", "0", W)
+    hass.states.async_set("sensor.keba_status", "C")
+    hass.states.async_set("number.keba_current", "6", {"min": 6, "max": 16, "step": 1, ATTR_UNIT_OF_MEASUREMENT: "A"})
+    hass.states.async_set("input_boolean.keba_freigabe", "on")
+    hass.states.async_set("binary_sensor.keba_enable_user", "off")
+    conf = {**MAPPING, "ev_power": "sensor.wallbox", "ev_capacity": 50, "ev_connected": "sensor.keba_status",
+            "ev_current": "number.keba_current", "ev_enable": "input_boolean.keba_freigabe",
+            "ev_enabled_state": "binary_sensor.keba_enable_user"}
+    assert validate(hass, conf) == {}
+    assert validate(hass, {**conf, "ev_enabled_state": "binary_sensor.missing"}) == {"ev_enabled_state": "entity_not_found"}
+    entry = MockConfigEntry(domain=DOMAIN, data=conf)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = entry.runtime_data
+    assert "binary_sensor.keba_enable_user" in coordinator.tracked_entities
+
+    assert coordinator.ev_connected() is True
+    for state, want in (("A", False), ("B", True), ("F", None), ("unavailable", None)):
+        hass.states.async_set("sensor.keba_status", state)
+        assert coordinator.ev_connected() is want, state
+
+    # The helper says on, the wallbox says it is locked: the wallbox wins.
+    assert coordinator._charger_is_on() is False
+    hass.states.async_set("binary_sensor.keba_enable_user", "on")
+    assert coordinator._charger_is_on() is True
+    # Unreadable: back to what the cockpit sent last.
+    hass.states.async_set("binary_sensor.keba_enable_user", "unavailable")
+    coordinator._charger_on = None
+    assert coordinator._charger_is_on() is None

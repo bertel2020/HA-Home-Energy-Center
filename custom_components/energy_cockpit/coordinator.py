@@ -22,15 +22,16 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    CONF_BATTERY_CAPACITY, CONF_BATTERY_RESERVE, CONF_EV_CONNECTED, CONF_EV_CONSUMPTION,
+    BATTERY_SETTINGS, CONF_BATTERY_CAPACITY, CONF_BATTERY_RESERVE, CONF_EV_CONNECTED, CONF_EV_CONSUMPTION,
+    CONF_EV_MAX_CURRENT, CONF_EV_MIN_CURRENT, CONF_EV_START_DELAY, CONF_EV_STOP_DELAY, DEFAULT_EV_START_DELAY, DEFAULT_EV_STOP_DELAY,
     CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_TARGET_ENTITY, CONF_EV_CAR_LIMIT,
-    CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_FAULT, CONF_EV_PHASES, CONF_EV_STATUS, DEFAULT_EV_PHASES, OWN_MODES,
+    CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_ENABLED_STATE, CONF_EV_FAULT, CONF_EV_PHASES, CONF_EV_STATUS, DEFAULT_EV_PHASES, OWN_MODES,
     CONF_EV_CAR_LIMIT_WRITE, CONF_EV_CONSUMPTION_ENTITY, CONF_EV_REFRESH, CONF_EV_SOC_MORE,
     CONF_EV_PHASE_SWITCH, CONF_EV_ENERGY, CONF_EV_CALENDAR, CONF_EV_NOTIFY, CONF_EV_CO2,
     DEFAULT_BATTERY_RESERVE, DEFAULT_EV_CONSUMPTION, DEFAULT_EV_MAX_KW, DEFAULT_EV_MIN_PV_KW,
     DEFAULT_EV_TARGET, SCHEDULE_PV_MODES, SCHEDULE_STORE_VERSION,
     CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER, CONF_ICONS, CONF_NAMES,
-    CONF_EV_SOC, CONF_FEED_IN, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE,
+    CONF_EV_SOC, CONF_FEED_IN, CONF_FEED_IN_ENTITY, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE,
     CONF_EV_CAPACITY, CONF_PRICE_ENTITY, CONF_PV_POWER, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
     DEFAULT_PRICE_CT, SCHEDULE_LOG_SIZE, DEFAULT_STALE_MINUTES, DOMAIN, BALANCE_TTL_S, HISTORY_TTL_S, PRICE_UNITS, REFRESH_COOLDOWN_S,
     STALE_CHECK_INTERVAL_S,
@@ -40,7 +41,7 @@ from .calibrate import ForecastLog
 from .carstate import Energy, Reading, consumption, estimate, newest, should_refresh
 from . import repairs
 from .prices import hourly_co2
-from .charger import SETTLE_S, Charger, Watch, available_w, max_amps
+from .charger import SETTLE_S, VOLTS, Charger, Watch, available_w, max_amps
 from .check import plausibility
 from .events import EventLog
 from .sessions import SessionTracker, months, periods, summary
@@ -50,7 +51,7 @@ from .planner import (
     GREEN, STRATEGIES, SurplusHour, calendar_departures, charge_schedule, ev_plan, plan_summary, hours_until_reserve, next_appointment, range_km, slots_from_hours,
     soc_for_km,
 )
-from .model import Inputs, Snapshot, compute, cost_rate, to_watts
+from .model import Inputs, Snapshot, compute, cost_rate, on_off, plug_state, setting_value, to_watts
 
 PREFERS = ("cheap", "sun", GREEN)  # what "smart" can put first
 
@@ -127,7 +128,12 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "foreign": None,  # {"what", "at"}: someone else switched the wallbox, the cockpit keeps out
             "refreshed_at": None,  # last time the cockpit asked the car for fresh data
             "restore_limit": None, "wrote_limit": None, "limit_at": None,  # the car's own limit while the cockpit raised it
+            # Solar charging: the share of the smallest current that has to come from the sun (%),
+            # from which charge level the home battery may help the car (None: never), and the
+            # choice to start with when the car is plugged in ("last": keep it).
+            "pv_share": 100, "bat_help": None, "on_plug": "last",
         }
+        self._plug_seen: bool | None = None  # connected at the last update (memory only)
         self._sched_hour: Any = None  # hour of that write
         self._sched_wrote: float | None = None  # monotonic time of the last own write: a wallbox may report it late
         self._last_why: str | None = None  # why of the last worked-out mode: "short" holds on until there is time to spare
@@ -179,9 +185,10 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         ids = [c.get(CONF_GRID_POWER), c.get(CONF_HOUSE_POWER), c.get(CONF_BATTERY_POWER),
                c.get(CONF_BATTERY_SOC), c.get(CONF_EV_POWER), c.get(CONF_EV_SOC), c.get(CONF_PRICE_ENTITY),
                c.get(CONF_EV_TARGET_ENTITY), c.get(CONF_EV_CAR_LIMIT), c.get(CONF_EV_MODE_ENTITY), c.get(CONF_EV_CONNECTED),
-               c.get(CONF_EV_CURRENT), c.get(CONF_EV_ENABLE), c.get(CONF_EV_FAULT), c.get(CONF_EV_STATUS),
+               c.get(CONF_EV_CURRENT), c.get(CONF_EV_ENABLE), c.get(CONF_EV_ENABLED_STATE), c.get(CONF_EV_FAULT), c.get(CONF_EV_STATUS),
                c.get(CONF_EV_CONSUMPTION_ENTITY), c.get(CONF_EV_PHASE_SWITCH)]
         ids += c.get(CONF_EV_SOC_MORE) or []
+        ids += [c.get(ent) for _, ent, _ in BATTERY_SETTINGS] + [c.get(CONF_FEED_IN_ENTITY)]
         ids += c.get(CONF_PV_POWER, []) + c.get(CONF_CONSUMERS, [])
         return [i for i in dict.fromkeys(ids) if i]
 
@@ -274,6 +281,16 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         except ValueError:
             return None
 
+    def battery_conf(self) -> dict[str, Any]:
+        """The settings with each battery value read from its entity where one is set and usable."""
+        conf = dict(self.conf)
+        for key, ent, kind in BATTERY_SETTINGS:
+            st = self._state(conf.get(ent))
+            value = setting_value(self._number(conf.get(ent)), st.attributes.get(ATTR_UNIT_OF_MEASUREMENT), kind) if st else None
+            if value is not None:
+                conf[key] = round(value, 3)
+        return conf
+
     def _watts(self, entity_id: str | None, invert: bool = False) -> float | None:
         st = self._state(entity_id)
         value = self._number(entity_id)
@@ -325,6 +342,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self.cost = cost_rate(snapshot, self.price_eur_kwh(), self.feed_in_eur_kwh())
         self.updated = dt_util.utcnow().isoformat()
         self._track_session(snapshot)
+        self._check_plug()
         self._check_this_charge()
         if self.sched.get("auto") and self.hass.is_running:
             self.hass.async_create_task(self._async_run_schedule(), eager_start=True)
@@ -366,6 +384,21 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             sc["hold"], sc["single"], sc["back"] = choice == "off", choice == "single", None
             sc["strategy"] = prefer if prefer in self.prefers() else "cheap"
         sc["plugged"] = self.ev_connected() is True
+
+    @callback
+    def _check_plug(self) -> None:
+        """Plugged in: start with the choice set for it, unless that is "keep the last one"."""
+        connected, seen = self.ev_connected(), self._plug_seen
+        if connected is not None:
+            self._plug_seen = connected
+        want = self.sched.get("on_plug") or "last"
+        if not (connected and seen is False) or want == "last" or not self.sched.get("auto"):
+            return
+        if want != self.choice():
+            self._apply_choice(want)
+            self._log("plug_choice", to=want)
+            self._sched_hour = None
+            self.hass.async_create_task(self._store.async_save(self.sched))
 
     @callback
     def _check_this_charge(self) -> None:
@@ -450,23 +483,21 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
 
     # ------------------------------------------------------------- payload
     def price_eur_kwh(self) -> float | None:
-        """Current import price; an entity in ct/kWh or EUR/kWh wins over the fixed price."""
-        eid = self.conf.get(CONF_PRICE_ENTITY)
-        if eid:
-            value = self._number(eid)
-            st = self._state(eid)
-            if value is None or st is None:
-                return None
-            factor = self.price_factor()
-            return value * factor if factor is not None else None
-        return float(self.conf.get(CONF_PRICE, DEFAULT_PRICE_CT)) / 100
+        """Current import price; an entity in ct/kWh or EUR/kWh wins, the fixed price is the fallback."""
+        value = self._price_read(CONF_PRICE_ENTITY)
+        return value if value is not None else float(self.conf.get(CONF_PRICE, DEFAULT_PRICE_CT)) / 100
 
-    def price_factor(self) -> float | None:
-        """Factor from the price entity's unit to EUR/kWh, None if the unit is unknown."""
-        st = self._state(self.conf.get(CONF_PRICE_ENTITY))
+    def price_factor(self, key: str = CONF_PRICE_ENTITY) -> float | None:
+        """Factor from a price entity's unit to EUR/kWh, None if the unit is unknown."""
+        st = self._state(self.conf.get(key))
         if st is None:
             return None
         return PRICE_UNITS.get(str(st.attributes.get(ATTR_UNIT_OF_MEASUREMENT, "")).replace(" ", "").lower())
+
+    def _price_read(self, key: str) -> float | None:
+        """A price entity's value in EUR/kWh; None while it is not set, unavailable or in an unknown unit."""
+        value, factor = self._number(self.conf.get(key)), self.price_factor(key)
+        return None if value is None or factor is None else value * factor
 
     async def async_history(self) -> dict[str, Any]:
         """Timeline data, cached per hour and for a few minutes (several panels share it)."""
@@ -493,7 +524,9 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         return result
 
     def feed_in_eur_kwh(self) -> float:
-        return float(self.conf.get(CONF_FEED_IN, DEFAULT_FEED_IN_CT)) / 100
+        """Feed-in tariff: from its entity when that has a value, else the fixed one."""
+        value = self._price_read(CONF_FEED_IN_ENTITY)
+        return value if value is not None else float(self.conf.get(CONF_FEED_IN, DEFAULT_FEED_IN_CT)) / 100
 
     # ------------------------------------------------------------ car / battery
 
@@ -506,7 +539,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         return max(0.0, s.pv_total - (s.house - s.ev))
 
     def ev_target(self) -> float | None:
-        """Target charge level: the target entity (e.g. evcc) wins over the fixed value.
+        """Target charge level: the target entity (e.g. evcc) wins; without a value the fixed one applies.
 
         While the plan has written a date's goal into that entity, the level it replaced is the
         user's own: reading the entity back would make the cockpit's goal its own source.
@@ -515,7 +548,9 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             held = (getattr(self, "sched", None) or {}).get("restore_target")
             if held is not None and not self._target_changed():
                 return float(held)
-            return self._number(self.conf[CONF_EV_TARGET_ENTITY])
+            value = self._number(self.conf[CONF_EV_TARGET_ENTITY])
+            if value is not None:
+                return value
         # Without a target entity the goal set on the panel's bar wins over the value of the setup.
         own = (getattr(self, "sched", None) or {}).get("target")
         if own is not None:
@@ -526,7 +561,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         st = self._state(self.conf.get(CONF_EV_CONNECTED))
         if st is None or st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
             return None
-        return st.state == "on"
+        return plug_state(st.state, st.domain)
 
     # ------------------------------------------------------------ the car itself
 
@@ -799,7 +834,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         sc, c = self.sched, self.conf
         now = dt_util.now()
         tz = dt_util.get_default_time_zone()
-        settings = {k: sc.get(k) for k in ("week", "days", "free", "min_soc", "strategy", "hold", "prefer", "speed", "back", "price_cap", "gentle")}
+        settings = {k: sc.get(k) for k in ("week", "days", "free", "min_soc", "strategy", "hold", "prefer", "speed", "back", "price_cap", "gentle", "pv_share", "bat_help", "on_plug")}
         settings["choice"] = self.choice()
         out: dict[str, Any] = {
             "auto": bool(sc.get("auto")), "can_auto": self.can_automate(),
@@ -899,8 +934,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         if "minpv" not in self._mode_options():
             return None
         c = self.conf
-        st = self._state(c.get(CONF_EV_CURRENT))
-        amps = float(st.attributes.get("min", 6)) if st is not None else 6.0
+        amps = float((self.amp_range() or (6, 16))[0])
         phases = 1 if c.get(CONF_EV_PHASE_SWITCH) else int(c.get(CONF_EV_PHASES, DEFAULT_EV_PHASES))
         return round(max(6.0, amps) * 230 * phases / 1000, 1)
 
@@ -1005,7 +1039,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             else:
                 days[change["day"]["date"]] = change["day"]["entry"]
             self.sched["days"] = days
-        for k in ("auto", "week", "free", "min_soc", "target", "price_cap", "gentle", "compare", "speed"):
+        for k in ("auto", "week", "free", "min_soc", "target", "price_cap", "gentle", "compare", "speed", "pv_share", "bat_help", "on_plug"):
             if k in change:
                 self.sched[k] = change[k]
         # How to charge. "strategy" and "hold" as before: a priority is "smart" with it, "now" is "now".
@@ -1282,8 +1316,18 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             return self._goal
         return self.ev_target()
 
+    def _enabled_state(self) -> bool | None:
+        """What the wallbox itself says about being allowed to charge; None: nothing set, or unreadable."""
+        st = self._state(self.conf.get(CONF_EV_ENABLED_STATE))
+        if st is None or st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return None
+        return on_off(st.state)
+
     def _charger_is_on(self) -> bool | None:
-        """A switch says itself; behind buttons only what the cockpit sent last is known."""
+        """The wallbox's own enable state if set; a switch says itself; behind buttons only what the cockpit sent last is known."""
+        if self.conf.get(CONF_EV_ENABLED_STATE):
+            got = self._enabled_state()
+            return got if got is not None else self._charger_on
         st = self._state(self.conf.get(CONF_EV_ENABLE))
         if st is not None and st.domain in ("switch", "input_boolean"):
             return None if st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN) else st.state == "on"
@@ -1311,6 +1355,51 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         return await self._async_call(domain, "press", {"entity_id": eid})
 
     @callback
+    def amp_range(self) -> tuple[int, int] | None:
+        """Smallest and largest charging current: what the current entity allows, narrowed by the settings."""
+        st = self._state(self.conf.get(CONF_EV_CURRENT))
+        if st is None:
+            return None
+        lo, hi = math.ceil(float(st.attributes.get("min", 6))), math.floor(float(st.attributes.get("max", 16)))
+        if self.conf.get(CONF_EV_MIN_CURRENT):
+            lo = max(lo, math.ceil(float(self.conf[CONF_EV_MIN_CURRENT])))
+        if self.conf.get(CONF_EV_MAX_CURRENT):
+            hi = min(hi, math.floor(float(self.conf[CONF_EV_MAX_CURRENT])))
+        return lo, max(lo, hi)
+
+    def _kw_limit(self) -> float | None:
+        """The old charging power setting, while no largest current replaces it."""
+        c = self.conf
+        return None if c.get(CONF_EV_MAX_CURRENT) or not c.get(CONF_EV_MAX_KW) else float(c[CONF_EV_MAX_KW])
+
+    def _wired_phases(self) -> int:
+        """Phases the car can charge on at most: three with a phase switch, else the setting."""
+        return 3 if self.conf.get(CONF_EV_PHASE_SWITCH) else int(self.conf.get(CONF_EV_PHASES, DEFAULT_EV_PHASES))
+
+    def ev_max_kw(self) -> float:
+        """Highest charging power: from the current range with own control, else the setting."""
+        r = self.amp_range() if self.own_control else None
+        if r is None:
+            return float(self.conf.get(CONF_EV_MAX_KW, DEFAULT_EV_MAX_KW))
+        ph = self._wired_phases()
+        return round(max_amps(r[1], ph, self._kw_limit()) * VOLTS * ph / 1000, 2)
+
+    def ev_min_pv_kw(self) -> float:
+        """Surplus from which solar charging works: the sun's share of the smallest current, on one phase with a switch."""
+        r = self.amp_range() if self.own_control else None
+        if r is None:
+            return float(self.conf.get(CONF_EV_MIN_PV_KW, DEFAULT_EV_MIN_PV_KW))
+        ph = 1 if self.conf.get(CONF_EV_PHASE_SWITCH) else self._wired_phases()
+        return round(r[0] * VOLTS * ph / 1000 * self.pv_share(), 2)
+
+    def pv_share(self) -> float:
+        return max(0.25, min(1.0, float(self.sched.get("pv_share") or 100) / 100))
+
+    def battery_helps(self) -> bool:
+        """The home battery may give the car its charge: set, and full enough."""
+        th, soc = self.sched.get("bat_help"), self.inputs.battery_soc if self.inputs else None
+        return th is not None and soc is not None and soc >= float(th)
+
     def phases_now(self) -> int:
         """The phases the wallbox charges on: what the phase switch says, else the setting."""
         c = self.conf
@@ -1488,7 +1577,11 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 return
             is_on = self._charger_is_on()
             en = self._state(c[CONF_EV_ENABLE])
-            switch = is_on if en is not None and en.domain in ("switch", "input_boolean") else None
+            # The wallbox's own enable state beats the helper that sets it.
+            if c.get(CONF_EV_ENABLED_STATE):
+                switch = self._enabled_state()
+            else:
+                switch = is_on if en is not None and en.domain in ("switch", "input_boolean") else None
             if not self.sched.get("foreign"):
                 # The current only counts while the cockpit lets the car charge: stopped, some wallboxes reset it.
                 what = self._watch.foreign(now, amps=self._number(cur_id) if self._charger_on else None,
@@ -1498,17 +1591,21 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             if self.sched.get("foreign"):
                 self._set_stalled(False)
                 return  # someone else drives the wallbox: the cockpit does not fight over it
-            min_a = math.ceil(float(st.attributes.get("min", 6)))
+            lo, hi = self.amp_range() or (6, 16)
+            min_a = lo
             mode = self.mode_now() or "off"
-            avail = available_w(inp.ev, inp.grid, inp.battery)
+            ch = self._charger
+            ch.share = self.pv_share()
+            ch.start_s = 60 * float(c.get(CONF_EV_START_DELAY, DEFAULT_EV_START_DELAY))
+            ch.stop_s = 60 * float(c.get(CONF_EV_STOP_DELAY, DEFAULT_EV_STOP_DELAY))
+            avail = available_w(inp.ev, inp.grid, inp.battery, self.battery_helps())
             limit = self._charge_limit()
             full = inp.ev_soc is not None and limit is not None and inp.ev_soc >= limit
             # A full car needs no other phases: it stops anyway.
             if c.get(CONF_EV_PHASE_SWITCH) and not full and await self._async_drive_phases(now, mode, avail, is_on, min_a):
                 return
             phases = self.phases_now()
-            max_a = max(min_a, max_amps(float(st.attributes.get("max", 16)), phases,
-                                        float(c.get(CONF_EV_MAX_KW, DEFAULT_EV_MAX_KW))))
+            max_a = max(min_a, max_amps(hi, phases, self._kw_limit()))
             d = self._charger.decide(
                 mode=mode, now=now, avail_w=avail,
                 phases=phases, min_a=min_a, max_a=max_a, is_on=bool(is_on), full=full,
@@ -1547,8 +1644,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         if not c.get(CONF_EV_POWER):
             return None
         target = self._state(c.get(CONF_EV_TARGET_ENTITY))
-        max_kw = float(c.get(CONF_EV_MAX_KW, DEFAULT_EV_MAX_KW))
-        min_pv = float(c.get(CONF_EV_MIN_PV_KW, DEFAULT_EV_MIN_PV_KW))
+        max_kw, min_pv = self.ev_max_kw(), self.ev_min_pv_kw()
         connected = self.ev_connected()
         plan = ev_plan(
             soc=inp.ev_soc if inp else None, target=self.ev_target(), capacity_kwh=c.get(CONF_EV_CAPACITY),
@@ -1582,7 +1678,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         }
 
     def _battery_payload(self) -> dict[str, Any] | None:
-        c, inp, s = self.conf, self.inputs, self.data
+        c, inp, s = self.battery_conf(), self.inputs, self.data
         if not c.get(CONF_BATTERY_POWER):
             return None
         reserve = float(c.get(CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE))
@@ -1624,7 +1720,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         return plausibility(
             self.data, readings=readings, names={e: self.name_of(e) for e in ids if e},
             unavailable=self._unavailable(), stale=sorted(self.stale), house_meter=bool(c.get(CONF_HOUSE_POWER)),
-            ev_max_kw=float(c.get(CONF_EV_MAX_KW, DEFAULT_EV_MAX_KW)) if c.get(CONF_EV_POWER) else None,
+            ev_max_kw=self.ev_max_kw() if c.get(CONF_EV_POWER) else None,
             yesterday=(hist.get("totals") or {}).get("yesterday"),
             missing_stats=hist.get("missing"),
         )

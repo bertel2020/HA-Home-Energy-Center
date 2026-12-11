@@ -22,11 +22,13 @@ CONF_EV_TARGET: Final = "ev_target"  # fixed target charge level in %
 CONF_EV_TARGET_ENTITY: Final = "ev_target_entity"  # e.g. evcc limit SoC (number)
 CONF_EV_CAR_LIMIT: Final = "ev_car_limit"  # the car's own charge limit (read only, %)
 CONF_EV_MODE_ENTITY: Final = "ev_mode_entity"  # e.g. evcc charge mode (select)
-CONF_EV_CONNECTED: Final = "ev_connected"  # binary_sensor: car plugged in
+CONF_EV_CONNECTED: Final = "ev_connected"  # binary_sensor (on: plugged in) or the wallbox status (A to F, words)
 # Own wallbox control (replaces evcc): the charging current and a way to start and stop charging.
 CONF_EV_CURRENT: Final = "ev_current"  # number (A), e.g. Keba charging current
 CONF_EV_ENABLE: Final = "ev_enable"  # switch / input_boolean, or a button that starts charging
 CONF_EV_DISABLE: Final = "ev_disable"  # button that stops charging, with a start button
+# Behind a helper or buttons: what the wallbox itself says about being allowed to charge (on/off, true/false).
+CONF_EV_ENABLED_STATE: Final = "ev_enabled_state"
 CONF_EV_PHASES: Final = "ev_phases"  # 1 or 3; with a phase switch, what applies while it says nothing
 CONF_EV_PHASE_SWITCH: Final = "ev_phase_switch"  # switch (on: 3), select (an option with 1 or 3) or number: phases to charge on
 CONF_EV_ENERGY: Final = "ev_energy"  # the wallbox's energy meter (kWh, rising): exact kWh for charging sessions
@@ -37,15 +39,34 @@ CONF_EV_FAULT: Final = "ev_fault"  # binary_sensor (on: fault) or sensor (a numb
 CONF_EV_STATUS: Final = "ev_status"  # sensor with the wallbox's own status text, shown with notices
 CONF_EV_MAX_KW: Final = "ev_max_kw"
 CONF_EV_MIN_PV_KW: Final = "ev_min_pv_kw"
+# With own wallbox control: the current range (A) narrowed below what the current entity allows,
+# and how long solar charging waits before it starts or stops (minutes).
+CONF_EV_MIN_CURRENT: Final = "ev_min_current"
+CONF_EV_MAX_CURRENT: Final = "ev_max_current"
+CONF_EV_START_DELAY: Final = "ev_start_delay"
+CONF_EV_STOP_DELAY: Final = "ev_stop_delay"
 CONF_EV_CONSUMPTION: Final = "ev_consumption"  # kWh per 100 km
 CONF_EV_CONSUMPTION_ENTITY: Final = "ev_consumption_entity"  # sensor with the car's consumption; the number above is the fallback
 CONF_EV_SOC_MORE: Final = "ev_soc_more"  # more sensors for the charge level: the newest reading wins
 CONF_EV_REFRESH: Final = "ev_refresh"  # button (or script) that asks the car for fresh data
 CONF_EV_CAR_LIMIT_WRITE: Final = "ev_car_limit_write"  # the cockpit may raise the car's own limit and put it back
+CONF_FEED_IN_ENTITY: Final = "feed_in_entity"  # feed-in tariff from an entity; the fixed feed_in is the fallback
 CONF_BATTERY_CAPACITY: Final = "battery_capacity"
 CONF_BATTERY_RESERVE: Final = "battery_reserve"
 CONF_BATTERY_MAX_DISCHARGE: Final = "battery_max_discharge"  # W, e.g. 800 for a balcony battery
 CONF_BATTERY_EFFICIENCY: Final = "battery_efficiency"  # round trip in %
+# Each battery value may also come from an entity; the fixed number above is then the fallback.
+CONF_BATTERY_CAPACITY_ENTITY: Final = "battery_capacity_entity"
+CONF_BATTERY_RESERVE_ENTITY: Final = "battery_reserve_entity"
+CONF_BATTERY_MAX_DISCHARGE_ENTITY: Final = "battery_max_discharge_entity"
+CONF_BATTERY_EFFICIENCY_ENTITY: Final = "battery_efficiency_entity"
+# (fixed number, entity, unit kind of model.SETTING_UNITS)
+BATTERY_SETTINGS: Final = (
+    (CONF_BATTERY_CAPACITY, CONF_BATTERY_CAPACITY_ENTITY, "kwh"),
+    (CONF_BATTERY_RESERVE, CONF_BATTERY_RESERVE_ENTITY, "pct"),
+    (CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_MAX_DISCHARGE_ENTITY, "w"),
+    (CONF_BATTERY_EFFICIENCY, CONF_BATTERY_EFFICIENCY_ENTITY, "pct"),
+)
 CONF_CONSUMERS: Final = "consumers"
 CONF_ICONS: Final = "icons"  # {entity_id: symbol key} chosen in the panel for PV systems and devices
 CONF_NAMES: Final = "names"  # {entity_id: display name} set in the panel for PV systems and devices
@@ -64,6 +85,10 @@ DEFAULT_EV_MAX_KW: Final = 11.0
 # 6 A on one phase is the smallest current most wallboxes can charge with.
 DEFAULT_EV_MIN_PV_KW: Final = 1.4
 DEFAULT_EV_CONSUMPTION: Final = 20.0
+DEFAULT_EV_START_DELAY: Final = 1.0
+DEFAULT_EV_STOP_DELAY: Final = 3.0
+# What the car does when it is plugged in: keep the last choice, or start with one of the tiles.
+ON_PLUG_CHOICES: Final = ("last", "smart", "now", "off")
 DEFAULT_BATTERY_RESERVE: Final = 10
 
 # Minutes without any report after which the grid meter counts as offline. 0 = off, because

@@ -17,7 +17,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .config_flow import clean, full_schema, validate
 from .const import (
-    CONF_EV_MODE_ENTITY, CONF_EV_TARGET_ENTITY, DOMAIN, PRICE_UNITS, SIGNAL_UPDATE, WS_BALANCE, WS_CONFIG,
+    CONF_EV_MODE_ENTITY, CONF_EV_TARGET_ENTITY, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_BALANCE, WS_CONFIG,
     WS_CONFIG_SET, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_HISTORY, WS_SESSIONS, WS_SUBSCRIBE, WS_SUGGEST,
 )
 from .model import UNIT_FACTORS
@@ -194,6 +194,9 @@ def _iso(value: Any) -> str:
         vol.Optional("speed"): vol.In(("slow", "fast")),
         vol.Optional("price_cap"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=-1, max=2))),
         vol.Optional("gentle"): bool,
+        vol.Optional("pv_share"): vol.All(vol.Coerce(int), vol.Range(min=25, max=100)),
+        vol.Optional("bat_help"): vol.Any(None, vol.All(vol.Coerce(int), vol.Range(min=10, max=100))),
+        vol.Optional("on_plug"): vol.In(ON_PLUG_CHOICES),
         # Someone else had switched the wallbox: the cockpit drives it again.
         vol.Optional("take_over"): True,
         vol.Optional("compare"): vol.Any(None, vol.Schema({

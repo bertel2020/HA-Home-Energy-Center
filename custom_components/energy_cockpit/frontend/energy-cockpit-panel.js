@@ -2138,10 +2138,28 @@ class EnergyCockpitPanel extends HTMLElement {
       html += row("euro", "g", esc(t(cap == null ? "x.r.capOff" : "x.rule.cap")), esc(capSub), `<span class="xcapc">${step("cap", capIn, t("sched.cap"))}${clr}</span>`, mini);
       html += `<li class="tg"><span class="ic e">${uiIcon("leaf", 18)}</span><label class="tgl" for="gentle"><span><b>${esc(t("sched.gentle"))}</b><small>${esc(t("sched.gentleHint"))}</small></span><input type="checkbox" role="switch" id="gentle"${set.gentle ? " checked" : ""}${dis}></label></li>`;
       html += "</ul>";
+      // Solar charging, while the cockpit drives the wallbox itself: how much has to be sun,
+      // whether the home battery may help, and what plugging in starts with.
+      if (ev.charger) {
+        const share = this._svVal("share", set.pv_share ?? 100), bat = this._svVal("bat", set.bat_help ?? null), plug = set.on_plug || "last";
+        const full = ev.min_pv_kw ? ev.min_pv_kw / ((set.pv_share ?? 100) / 100) : null;
+        const kwT = (v) => `${v.toLocaleString(lc, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kW`;
+        const sunKw = full != null ? full * share / 100 : null, gridKw = full != null ? full - sunKw : null;
+        html += `<p class="xgrp">${esc(t("x.grp.sun"))}</p><ul class="xrules">`;
+        html += row("sun", "p", esc(t("x.r.share")), esc(share >= 100 || full == null ? t("x.r.shareAll") : t("x.r.shareSub", { a: kwT(sunKw), b: kwT(gridKw) })),
+          step("share", `<output>${share} %</output>`, t("x.r.shareN")),
+          full != null ? `<span class="xneed" aria-hidden="true"><i class="s" style="width:${share}%"></i><i class="g" style="width:${100 - share}%"></i></span>`
+            + `<span class="xneedk"><span><i class="s"></i>${esc(t("x.r.sun"))} <b>${esc(kwT(sunKw))}</b></span><span><i class="g"></i>${esc(t("x.r.grid"))} <b>${esc(kwT(gridKw))}</b></span></span>` : "");
+        if (this._data.sources?.battery) html += row("battery", "b", esc(t("x.r.bat")), esc(t(bat == null ? "x.r.batOff" : "x.r.batOn")), step("bat", `<output>${bat == null ? esc(t("x.r.never")) : `${bat} %`}</output>`, t("x.r.batN")));
+        html += `<li><span class="ic e">${uiIcon("plug", 18)}</span><p>${esc(t("x.r.plug"))}<small>${esc(t(`x.r.plug.${plug}`))}</small></p>`
+          + `<span class="seg xplug" role="group" aria-label="${esc(t("x.r.plug"))}">${["last", "smart", "now", "off"].map((k) => `<button type="button" data-x="plug-${k}" aria-pressed="${plug === k}"${dis}>${esc(t(k === "last" ? "x.plug.last" : `x.st.${k}`))}</button>`).join("")}</span></li>`;
+        html += "</ul>";
+      }
       // Switching the wallbox by hand is only offered here when the tiles cannot drive it.
       if (modes.length && !sc?.can_auto && !sc?.auto) html += `<section class="cs"><h4 id="modelbl">${esc(t("x.set.wb"))}</h4><div class="seg full" role="group" aria-labelledby="modelbl">`
         + modes.map((x) => `<button type="button" data-mode="${esc(x)}" aria-pressed="${x === ev.mode}"${dis}>${esc(modeName(x))}</button>`).join("") + `</div><p class="rest">${esc(t("x.set.wbHint"))}</p></section>`;
-      html += `<p class="sub prio">${uiIcon("info", 16)}<span>${esc(t("sched.prio"))}</span></p>`;
+      // The battery goes first, unless it may help the car.
+      if (!(ev.charger && set.bat_help != null)) html += `<p class="sub prio">${uiIcon("info", 16)}<span>${esc(t("sched.prio"))}</span></p>`;
     }
     if (!admin) html += `<p class="rest">${esc(t("car.adminOnly"))}</p>`;
     html += `<p class="err" id="carerr" role="alert"></p>`;
@@ -2178,7 +2196,7 @@ class EnergyCockpitPanel extends HTMLElement {
     const until = (iso) => (this._haDate(iso) === today ? hm(iso) : at(iso));
     const q = lc.startsWith("de") ? ["„", "“"] : ["“", "”"], mode = (m) => `${q[0]}${modeName(m)}${q[1]}`;
     const pct = (v) => `${Math.round(v)} %`;
-    const COLOR = { mode: "ev", target: "ev", own_target: "accent", pause: "warnc", wait: "warnc", resume: "ok", on: "accent", fail: "danger", foreign: "warnc", take_over: "ok", phases: "accent", phases_failed: "danger", car_limit: "ev", car_limit_back: "ev", car_limit_user: "warnc" };
+    const COLOR = { mode: "ev", target: "ev", own_target: "accent", pause: "warnc", wait: "warnc", resume: "ok", on: "accent", fail: "danger", foreign: "warnc", take_over: "ok", phases: "accent", plug_choice: "ev", phases_failed: "danger", car_limit: "ev", car_limit_back: "ev", car_limit_user: "warnc" };
     const line = (e) => {
       switch (e.k) {
         case "mode": {
@@ -2191,6 +2209,7 @@ class EnergyCockpitPanel extends HTMLElement {
         case "own_target": return [t("slog.ownTarget", { v: pct(e.to) }), t("slog.ownTargetSub")];
         case "foreign": return [t("slog.foreign", { what: e.what }), ""];
         case "phases": return [t("slog.phases", { to: e.to }), ""];
+        case "plug_choice": return [t("slog.plug", { m: t(`x.st.${e.to}`) }), ""];
         case "phases_failed": return [t("slog.phasesFailed", { to: e.to }), ""];
         case "car_limit": return [t("slog.car_limit", { to: pct(e.to), frm: pct(e.frm) }), ""];
         case "car_limit_back": case "car_limit_user": return [t(`slog.${e.k}`, { to: pct(e.to) }), ""];
@@ -2460,6 +2479,11 @@ class EnergyCockpitPanel extends HTMLElement {
         this.shadowRoot.querySelector(a === "fold" ? ".xfold" : `#xt-${k}`)?.focus();
         return;
       }
+      else if (a.startsWith("plug-")) {
+        const v = a.slice(5);
+        if ((ev?.schedule?.settings?.on_plug || "last") !== v) send({ on_plug: v });
+        return;
+      }
       else if (a === "free-0" || a === "free-1") {
         const free = a === "free-1";
         this._xGoal = null;
@@ -2470,10 +2494,13 @@ class EnergyCockpitPanel extends HTMLElement {
         // Steppers: show at once, send once the clicking stops.
         const k = b.dataset.k, d = Number(b.dataset.d), set = ev?.schedule?.settings || {}, tc = ev?.target_control || { min: 20, max: 100, step: 5 };
         const dr = (this._svDraft ||= {}), tm = (this._svT ||= {});
-        const base = k === "goal" ? ev?.target ?? tc.min : k === "min" ? set.min_soc ?? 0 : set.price_cap ?? null;
+        const base = k === "goal" ? ev?.target ?? tc.min : k === "min" ? set.min_soc ?? 0 : k === "share" ? set.pv_share ?? 100 : k === "bat" ? set.bat_help ?? null : set.price_cap ?? null;
         const cur = dr[k] ? dr[k].v : base;
         let v;
         if (k === "min") v = Math.max(0, Math.min(80, (cur || 0) + d * 5));
+        else if (k === "share") v = Math.max(25, Math.min(100, cur + d * 25));
+        // The battery threshold: "never" above 100 %, coming back down from there.
+        else if (k === "bat") v = cur == null ? (d < 0 ? 100 : null) : cur + d * 10 > 100 ? null : Math.max(20, cur + d * 10);
         else if (k === "goal") v = Math.max(tc.min, Math.min(tc.max, (cur ?? tc.min) + d * (tc.step || 5)));
         else if (d === 0) v = null;
         else if (cur == null) {
@@ -2486,7 +2513,7 @@ class EnergyCockpitPanel extends HTMLElement {
         const go = () => {
           if (dr[k]) { dr[k].sent = true; dr[k].at = Date.now(); }
           if (k === "goal") { if (v !== ev?.target) this._setTarget(v); }
-          else send(k === "min" ? { min_soc: v || null } : { price_cap: v });
+          else send(k === "min" ? { min_soc: v || null } : k === "share" ? { pv_share: v } : k === "bat" ? { bat_help: v } : { price_cap: v });
         };
         if (k === "cap" && (d === 0 || cur == null)) go(); else tm[k] = setTimeout(go, 700);
         this._renderCarSet(ev?.schedule);

@@ -7,7 +7,9 @@ feeds it every 30 seconds and carries out what it decides.
 - "now": charging with the highest current.
 - "pv": only with what would otherwise go to the grid. It starts once the solar surplus
   carries the smallest current for a while and stops once it has been missing for a while,
-  so a passing cloud neither starts nor stops the car.
+  so a passing cloud neither starts nor stops the car. With a sun share below 100 % it
+  starts and keeps going once the surplus carries that share of the smallest current; the
+  rest of it comes from the grid.
 - "minpv": always at least the smallest current, more while the sun gives more.
 
 With a phase switch, the solar modes charge on one phase while the sun does not carry the
@@ -31,15 +33,18 @@ PHASE_DOWN_S = 120.0  # too little for three phases this long: down to one, befo
 PHASE_PAUSE_S = 600.0  # at least this long between two switches
 
 
-def available_w(ev_w: float | None, grid_w: float | None, battery_w: float | None) -> float | None:
+def available_w(ev_w: float | None, grid_w: float | None, battery_w: float | None, battery_helps: bool = False) -> float | None:
     """Power the car could take without grid import: what it takes now plus the export.
 
-    grid: + import, - export. A home battery that discharges would only move its charge into
-    the car, so that counts against the car.
+    grid: + import, - export; battery: + discharge, - charge. A home battery that discharges would
+    only move its charge into the car, so that counts against the car. When the battery may help
+    (full enough), its discharge no longer counts against the car and what it charges with counts
+    for the car: the car goes first.
     """
     if grid_w is None:
         return None
-    return (ev_w or 0.0) - grid_w - max(0.0, battery_w or 0.0)
+    bat = battery_w or 0.0
+    return (ev_w or 0.0) - grid_w + (-min(0.0, bat) if battery_helps else -max(0.0, bat))
 
 
 def max_amps(entity_max: float, phases: int, max_kw: float | None) -> int:
@@ -61,6 +66,9 @@ class Decision:
 class Charger:
     """What the solar control remembers between two runs."""
 
+    start_s: float = START_DELAY_S  # enough sun this long: start
+    stop_s: float = STOP_DELAY_S  # too little this long: stop
+    share: float = 1.0  # part of the smallest current that has to come from the sun
     enough_since: float | None = None
     short_since: float | None = None
     up_since: float | None = None
@@ -78,7 +86,7 @@ class Charger:
             return current
         if self.switched_at is not None and now - self.switched_at < PHASE_PAUSE_S:
             return current
-        three = avail_w is not None and avail_w >= min_a * VOLTS * 3
+        three = avail_w is not None and avail_w >= min_a * VOLTS * 3 * self.share
         if current >= 3:
             self.up_since = None
             if three:
@@ -115,21 +123,21 @@ class Charger:
         if mode == "minpv":
             self.reset()
             return Decision(True, max(min_a, min(max_a, amps)))
-        if amps >= min_a:
+        if avail_w is not None and avail_w >= min_a * VOLTS * phases * self.share - 1e-6:
             self.short_since = None
             if not is_on:
                 if self.enough_since is None:
                     self.enough_since = now
-                if now - self.enough_since < START_DELAY_S:
+                if now - self.enough_since < self.start_s:
                     return Decision(False, min_a)
             self.enough_since = None
-            return Decision(True, min(max_a, amps))
+            return Decision(True, max(min_a, min(max_a, amps)))
         self.enough_since = None
         if not is_on:
             return Decision(False, min_a)
         if self.short_since is None:
             self.short_since = now
-        if now - self.short_since >= STOP_DELAY_S:
+        if now - self.short_since >= self.stop_s:
             self.short_since = None
             return Decision(False, min_a)
         return Decision(True, min_a)  # keep going at the smallest current for a while
