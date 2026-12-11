@@ -39,7 +39,7 @@ from .const import (
 )
 from .balance import async_get_balance
 from .calibrate import ForecastLog
-from .carstate import Energy, PlugCounter, Reading, consumption, estimate, newest, should_refresh
+from .carstate import Efficiency, Energy, PlugCounter, Reading, consumption, estimate, newest, should_refresh
 from . import repairs
 from .prices import hourly_co2
 from .charger import SETTLE_S, VOLTS, Charger, Watch, available_w, failsafe_args, fallback, max_amps
@@ -138,6 +138,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             # another car charges this time, the own car's level does not count; ends on unplugging.
             "blind_kwh": DEFAULT_BLIND_KWH, "other_car": False,
             "blind_unit": "kWh", "blind_km": 100,  # the goal without a level in km instead
+            # Charging losses: samples learned from the car's readings, or a loss in % set by hand.
+            "eff": [], "loss_fixed": None,
             "plug": None,  # PlugCounter: energy charged since the car was plugged in
         }
         self._plug_seen: bool | None = None  # connected at the last update (memory only)
@@ -175,6 +177,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self._soc_reading: Reading | None = None
         self._plugged_at: Any = None  # when the car was plugged in, seen by this cockpit
         self._plug_soc: float | None = None  # the own car's last reading at that moment
+        self._eff: Efficiency | None = None  # learned charging losses, from sched["eff"]
         self._was_connected: bool | None = None
         self._soc_seen: dict[str, tuple[float, Any]] = {}  # each source's value and since when
         self._sched_state: str | None = None  # the plan's state as last worked out
@@ -578,7 +581,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         return {
             "recent": [summary(s) for s in reversed(self.sessions.sessions[-12:])],
             "current": None if cur is None else {k: (round(v, 2) if isinstance(v, float) else v) for k, v in cur.items()},
-            "months": months(self.sessions.sessions, dt_util.get_default_time_zone(), cons, self.sched.get("compare")),
+            "months": months(self.sessions.sessions, dt_util.get_default_time_zone(), cons / self.eta(), self.sched.get("compare")),
             "periods": periods(self.sessions.sessions, dt_util.get_default_time_zone(), self.price_eur_kwh()),
             "compare": self.sched.get("compare"), "consumption": cons,
         }
@@ -675,8 +678,43 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             self._soc_reading = None
             return None
         self._soc_reading = newest(self._soc_readings())
-        value = estimate(self._soc_reading, self._energy, self.conf.get(CONF_EV_CAPACITY), self._plugged_at)
+        self._learn_efficiency()
+        value = estimate(self._soc_reading, self._energy, self.conf.get(CONF_EV_CAPACITY), self._plugged_at, self.eta())
         return None if value is None else round(value, 1)
+
+    @property
+    def efficiency(self) -> Efficiency:
+        if self._eff is None:
+            self._eff = Efficiency(self.sched.get("eff"))
+        return self._eff
+
+    def _learn_efficiency(self) -> None:
+        """A rise of the own car's level between two readings, against the wallbox's energy: one sample."""
+        w = self.inputs.ev if self.inputs else None
+        sample = self.efficiency.observe(self._soc_reading, self._energy, self.conf.get(CONF_EV_CAPACITY), self._plugged_at,
+                                         self.ev_connected(), self.phases_now(), (w or 0.0) > 100)
+        if sample is not None:
+            self.sched["eff"] = self.efficiency.samples
+            self._store.async_delay_save(lambda: self.sched, 5)
+
+    def eta(self) -> float:
+        """Share of the wallbox's energy that ends up as charge level: set by hand, learned, or 90 %."""
+        loss = self.sched.get("loss_fixed")
+        if loss is not None:
+            return 1 - float(loss) / 100
+        return self.efficiency.value(self.phases_now())[0]
+
+    def eta_info(self) -> dict[str, Any]:
+        """For the panel: the share now, by hand or learned, and what was learned for each number of phases."""
+        eff = self.efficiency
+        by = {}
+        for ph in (1, 3):
+            n = sum(1 for x in eff.samples if x.get("ph") == ph)
+            if n:
+                v, used = eff.value(ph)
+                by[str(ph)] = {"eta": round(v, 3), "n": n, "own": used == n}
+        return {"eta": round(self.eta(), 3), "fixed": self.sched.get("loss_fixed"), "n": len(eff.samples), "by": by,
+                "phases": self.phases_now()}
 
     def other_hint(self) -> bool:
         """The own car's level does not rise although the wallbox charged a fair amount: maybe another car.
@@ -690,7 +728,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         kwh = self.plug_kwh()
         if kwh < OTHER_HINT_KWH or r.at < at + timedelta(minutes=20):
             return False
-        return r.value - self._plug_soc < 0.3 * kwh / float(cap) * 100
+        return r.value - self._plug_soc < 0.3 * kwh * self.eta() / float(cap) * 100
 
     def _soc_info(self) -> dict[str, Any] | None:
         r = self._soc_reading
@@ -1007,7 +1045,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             soc, cap = self.inputs.ev_soc if self.inputs else None, self.conf.get(CONF_EV_CAPACITY)
             if soc is None or not cap or left_kwh is None:
                 return None
-            return max(0.0, min(100.0, soc + left_kwh / float(cap) * 100))
+            return max(0.0, min(100.0, soc + left_kwh * self.eta() / float(cap) * 100))
         if unit == "km":
             c = self.conf
             return soc_for_km(float(goal), c.get(CONF_EV_CAPACITY), self.ev_consumption(at))
@@ -1018,7 +1056,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         sc, c = self.sched, self.conf
         now = dt_util.now()
         tz = dt_util.get_default_time_zone()
-        settings = {k: sc.get(k) for k in ("week", "days", "free", "min_soc", "strategy", "hold", "prefer", "speed", "back", "price_cap", "gentle", "pv_share", "bat_help", "on_plug", "amps", "by_amount", "amount_kwh", "blind_kwh", "other_car", "blind_unit", "blind_km")}
+        settings = {k: sc.get(k) for k in ("week", "days", "free", "min_soc", "strategy", "hold", "prefer", "speed", "back", "price_cap", "gentle", "pv_share", "bat_help", "on_plug", "amps", "by_amount", "amount_kwh", "blind_kwh", "other_car", "blind_unit", "blind_km", "loss_fixed")}
         settings["choice"] = self.choice()
         out: dict[str, Any] = {
             "auto": bool(sc.get("auto")), "can_auto": self.can_automate(),
@@ -1047,7 +1085,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 cons = self.ev_consumption(appt["at"])
                 km = float(appt["goal"]) if appt["unit"] == "km" and appt["goal"] is not None else (
                     float(sc.get("blind_km") or 100) if sc.get("blind_unit") == "km" else None)
-                total = km * cons / 100 if km is not None and cons else float(sc.get("blind_kwh") or DEFAULT_BLIND_KWH)
+                # km need energy in the battery: from the wallbox that much more.
+                total = km * cons / 100 / self.eta() if km is not None and cons else float(sc.get("blind_kwh") or DEFAULT_BLIND_KWH)
             left = None if total is None else max(0.0, total - self.plug_kwh())
             goal = None if blind else self._goal_soc(appt["goal"], appt["unit"], left, appt["at"])
             # The consumption on the way: at the temperature of the departure.
@@ -1072,11 +1111,12 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 out["next"]["goal_kwh"] = round(total, 2)
                 out["next"]["blind"] = blind
                 if target is None:  # level unknown: the amount itself, in km
-                    out["next"]["km"] = round(left / cons_at * 100) if cons_at else None
+                    out["next"]["km"] = round(left * self.eta() / cons_at * 100) if cons_at else None
             out["deadline"] = appt["at"].isoformat()
             hist = self._history[2] if self._history else None
             # Without a known level an amount in kWh is planned as it is.
-            need = (target - soc) / 100 * cap if soc is not None and target is not None and cap else left
+            # What the wallbox has to give: the level's energy plus the losses.
+            need = (target - soc) / 100 * cap / self.eta() if soc is not None and target is not None and cap else left
             if need is None:
                 out["state"] = "unknown"
             elif need < 0.05 or (target is not None and soc is not None and soc >= target - 0.5):
@@ -1084,7 +1124,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             elif not hist or not hist.get("hours"):
                 out["state"] = "no_forecast"
             else:
-                min_kwh = max(0.0, (min_soc - soc) / 100 * cap) if below_min else 0.0
+                min_kwh = max(0.0, (min_soc - soc) / 100 * cap / self.eta()) if below_min else 0.0
                 price = self.price_eur_kwh()
                 if price is None:  # price sensor unavailable: never plan with free power
                     known = [h["price"] for h in hist["hours"] if h.get("price") is not None]
@@ -1225,7 +1265,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         if "other_car" in change and bool(change["other_car"]) != bool(self.sched.get("other_car")):
             self._log("other_car", on=bool(change["other_car"]))
         for k in ("auto", "week", "free", "min_soc", "target", "price_cap", "gentle", "compare", "speed", "pv_share", "bat_help", "on_plug",
-                  "amps", "by_amount", "amount_kwh", "blind_kwh", "other_car", "blind_unit", "blind_km"):
+                  "amps", "by_amount", "amount_kwh", "blind_kwh", "other_car", "blind_unit", "blind_km", "loss_fixed"):
             if k in change:
                 self.sched[k] = change[k]
         # How to charge. "strategy" and "hold" as before: a priority is "smart" with it, "now" is "now".
@@ -1850,7 +1890,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             max_kw=rate, min_pv_kw=min_pv, price_eur_kwh=self.price_eur_kwh(),
             charging_w=inp.ev if inp else None, connected=connected,
             consumption=self.ev_consumption(),
-            forecast=self._surplus_forecast(),
+            forecast=self._surplus_forecast(), efficiency=self.eta(),
         )
         return {
             "id": c[CONF_EV_POWER], "name": self.name_of(c[CONF_EV_POWER]), "w": inp.ev if inp else None,
@@ -1871,7 +1911,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "connected": connected, "max_kw": max_kw, "min_pv_kw": min_pv, "plan": plan,
             "schedule": self._schedule(plan, rate, min_pv),
             # Charged since plugging in, and "now" for an amount while it runs.
-            "plug_kwh": round(self.plug_kwh(), 2), "other_hint": self.other_hint(),
+            "plug_kwh": round(self.plug_kwh(), 2), "other_hint": self.other_hint(), "eff": self.eta_info(),
             "amount": {"kwh": float(self.sched.get("amount_kwh") or 0), "done": round(done, 2)}
             if (done := self.amount_done()) is not None else None,
             "sessions": self._sessions_payload(),

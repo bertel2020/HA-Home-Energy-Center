@@ -58,9 +58,11 @@ function model(P, ev, sc) {
   const chosen = !sc.auto || sc.paused ? null : choice === "single" ? "smart" : choice;
   const cap = ev.capacity_kwh, soc = p.soc;
   const goal = nx?.soc ?? p.target;
-  const reach = (a) => (soc == null || !cap || !plan ? null : Math.min(100, Math.round(soc + (plan.need_kwh - a.short_kwh) / cap * 100)));
+  // Share of the wallbox's energy that ends up in the battery (learned, or 90 %).
+  const eta = ev.eff?.eta ?? 0.9;
+  const reach = (a) => (soc == null || !cap || !plan ? null : Math.min(100, Math.round(soc + (plan.need_kwh - a.short_kwh) * eta / cap * 100)));
   const kmPer = p.km_now != null && soc ? p.km_now / soc : null;
-  return { lc, hm, tm, p, nx, plan, fixed, free: !!sc.settings?.free, opts, chosen, choice, prefer, prefers, speed, own, slowKw: sc.slow_kw, back: set.back, canOff, auto: !!sc.auto, cap, soc, goal, reach, kmPer, alts: sc.alts, admin: !!P._hass?.user?.is_admin, wins: plan ? windows(plan.slots) : [] };
+  return { lc, hm, tm, p, nx, plan, fixed, free: !!sc.settings?.free, opts, chosen, choice, prefer, prefers, speed, own, slowKw: sc.slow_kw, back: set.back, canOff, auto: !!sc.auto, cap, soc, goal, reach, eta, kmPer, alts: sc.alts, admin: !!P._hass?.user?.is_admin, wins: plan ? windows(plan.slots) : [] };
 }
 
 const pct = (v) => `${Math.round(v)} %`;
@@ -276,8 +278,8 @@ function choiceOpts(P, m, k) {
     rows += sw(t("x.opt.amount"), [["amt-0", "target", t("x.amt.goal"), goal != null ? pct(goal) : "", !byAmt],
       ["amt-1", "battery", t("x.amt.kwh"), P._kwh(kwh, 0), byAmt, fine === "kwh"]]);
     if (byAmt && fine === "kwh") {
-      const cons = ev?.consumption, add = cons ? Math.round(kwh / cons * 100) : null;
-      const to = m.soc != null && m.cap ? Math.min(100, Math.round(m.soc + kwh / m.cap * 100)) : null;
+      const cons = ev?.consumption, add = cons ? Math.round(kwh * m.eta / cons * 100) : null;
+      const to = m.soc != null && m.cap ? Math.min(100, Math.round(m.soc + kwh * m.eta / m.cap * 100)) : null;
       const note = [add ? `≈ +${add.toLocaleString(m.lc)} km` : "", to != null ? t("x.amt.to", { p: pct(to) }) : ""].filter(Boolean).join(" · ");
       rows += `<div class="xfine${fresh}"><span>${esc(note || t("x.amt.note"))}</span>${step("kwh", t("x.amt.aria"), P._kwh(kwh, 0), t("x.amt.less"), t("x.amt.more"))}</div>`;
     }
@@ -604,7 +606,8 @@ function carBar(P, ev, m) {
   const charging = p.state === "charging" && ev.w > 50;
   // "Now" for an amount ends there, maybe before the goal.
   const amt = ev.amount, amtLeft = amt ? Math.max(0, amt.kwh - amt.done) : null;
-  const need0 = g != null && cap ? Math.max(0, (top - soc) / 100 * cap) : 0;
+  // What the wallbox has to give: the battery's part plus the losses.
+  const need0 = g != null && cap ? Math.max(0, (top - soc) / 100 * cap / m.eta) : 0;
   const need = amtLeft != null ? Math.min(need0, amtLeft) : need0;
   // When the car is ready: at today's power while it charges, else as planned.
   const finish = need < 0.05 ? null : charging ? new Date(Date.now() + need / (ev.w / 1000) * 3.6e6).toISOString() : plan?.feasible ? plan.last_end : null;
@@ -663,7 +666,7 @@ function carBar(P, ev, m) {
   if (amt) stats.push(amtChip(P, ev));
   if (charging) {
     if (ss) {
-      const cons = ev.sessions?.consumption, addKm = cons && ss.kwh ? Math.round(ss.kwh / cons * 100) : null;
+      const cons = ev.sessions?.consumption, addKm = cons && ss.kwh ? Math.round(ss.kwh * m.eta / cons * 100) : null;
       stats.push(stat(t("bar.s.since", { at: hm(ss.start) }), P._kwh(ss.kwh || 0, 1), addKm ? `+${addKm.toLocaleString(lc)} km` : "", ss.kwh > 0.05 && sun >= 0.5 ? "sun" : ""));
     }
     if (g != null) stats.push(stat(t("bar.s.left"), need < 0.05 ? t("bar.done") : `≈ ${P._dur(need / (ev.w / 1000) * 60)}`));
@@ -705,10 +708,10 @@ function blindBar(P, ev, m) {
   const ownGoal = nx?.goal_kwh != null && nx.unit === "%", inKm = set.blind_unit === "km";
   const cons = nx?.cold?.cons ?? ev.consumption;
   const bkm = P._svVal("bkm", set.blind_km ?? 100);
-  const goal = ownGoal ? (inKm && cons ? bkm * cons / 100 : P._svVal("bkwh", set.blind_kwh ?? 20)) : nx?.goal_kwh ?? null;
+  const goal = ownGoal ? (inKm && cons ? bkm * cons / 100 / m.eta : P._svVal("bkwh", set.blind_kwh ?? 20)) : nx?.goal_kwh ?? null;
   if (goal == null && !other) return "";
   const lc = m.lc, done = ev.plug_kwh || 0;
-  const kmOf = (k) => (cons ? Math.round(k / cons * 100) : null);
+  const kmOf = (k) => (cons ? Math.round(k * m.eta / cons * 100) : null);
   const n = (v) => v.toLocaleString(lc, { maximumFractionDigits: v < 10 && v % 1 ? 1 : 0 });
   const num = (v, cls) => `<span class="xn${cls}">${n(v)}<u>kWh</u></span>`;
   const left = goal != null ? Math.max(0, goal - done) : null;
@@ -819,7 +822,7 @@ function viewB(P, ev, sc, m) {
     // No departure: when the sun is enough for the car, and the coming hours as a chart.
     const capEur = sc.settings?.price_cap;
     const head = p0.pv_covers ? t("x.free.sunFull", { when: whenText(p0.pv_first), goal: pct(m.goal ?? 80) }) : t("x.free.sun", { when: whenText(p0.pv_first), kwh: P._kwh(p0.pv_kwh, 1) });
-    const kmSun = m.kmPer && m.cap ? Math.round(Math.min(p0.pv_kwh, p0.need_kwh || p0.pv_kwh) / m.cap * 100 * m.kmPer) : null;
+    const kmSun = m.kmPer && m.cap ? Math.round(Math.min(p0.pv_kwh, p0.need_kwh || p0.pv_kwh) * m.eta / m.cap * 100 * m.kmPer) : null;
     const sub = [kmSun ? t("x.free.km", { km: kmSun.toLocaleString(lc) }) : "", capEur != null ? t("x.free.cap", { ct: ctShort(capEur, lc) }) : ""].filter(Boolean).join(" ");
     right += `<h2 class="xans">${esc(head)}</h2>${sub ? `<p class="xwhy">${esc(sub)}</p>` : ""}${freeChart(P, m, ev)}`;
   } else {

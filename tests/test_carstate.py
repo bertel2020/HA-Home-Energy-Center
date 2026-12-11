@@ -114,3 +114,50 @@ def test_energy_since_plugging_in_from_power_or_meter() -> None:
     assert round(again.kwh, 2) == round(c.kwh, 2)
     again.reset()
     assert again.value() == 0
+
+
+from custom_components.energy_cockpit.carstate import Efficiency  # noqa: E402
+
+
+def _charge(energy: Energy, t0: datetime, minutes: int, w: float) -> None:
+    for i in range(minutes + 1):
+        energy.observe(t0 + timedelta(minutes=i), w)
+
+
+def test_charging_losses_are_learned_from_real_readings() -> None:
+    t0 = datetime(2026, 12, 1, 18, tzinfo=timezone.utc)
+    energy, eff = Energy(), Efficiency()
+    _charge(energy, t0, 120, 11000)  # 22 kWh from the wallbox
+    plug = t0 - timedelta(minutes=5)
+    # A reading from before plugging in does not count: the car may have been driven since.
+    assert eff.observe(Reading(40, t0 - timedelta(minutes=10), "s"), energy, 100, plug, True, 3, True) is None
+    assert eff.observe(Reading(40, t0, "s"), energy, 100, plug, True, 3, True) is None  # the anchor
+    # 10 kWh later only 8 %: too little rise for a sample yet.
+    assert eff.observe(Reading(48, t0 + timedelta(minutes=55), "s"), energy, 100, plug, True, 3, True) is None
+    # 22 kWh for 20 %: 91 % arrive.
+    s = eff.observe(Reading(60, t0 + timedelta(minutes=120), "s"), energy, 100, plug, True, 3, True)
+    assert s is not None and s["ph"] == 3 and abs(s["eta"] - 0.909) < 0.01
+    # One sample is not enough: still the usual 90 %.
+    assert eff.value(3) == (0.9, 0)
+
+
+def test_the_median_counts_per_number_of_phases() -> None:
+    samples = [{"eta": e, "ph": 3} for e in (0.92, 0.9, 0.91)] + [{"eta": e, "ph": 1} for e in (0.8, 0.82)]
+    eff = Efficiency(samples)
+    assert eff.value(3) == (0.91, 3)
+    # One phase has too few of its own: all of them count.
+    assert eff.value(1) == (0.9, 5)
+    # Unplugged, or an implausible sample (a wrong reading), teaches nothing.
+    t0 = datetime(2026, 12, 1, 18, tzinfo=timezone.utc)
+    energy = Energy()
+    _charge(energy, t0, 60, 11000)
+    assert eff.observe(Reading(40, t0, "s"), energy, 100, t0, False, 3, True) is None
+    eff.observe(Reading(40, t0, "s"), energy, 100, t0, True, 3, True)
+    assert eff.observe(Reading(70, t0 + timedelta(minutes=60), "s"), energy, 100, t0, True, 3, True) is None  # 30 % from 11 kWh
+
+
+def test_an_estimate_uses_the_learned_share() -> None:
+    t0 = datetime(2026, 12, 1, 18, tzinfo=timezone.utc)
+    energy = Energy()
+    _charge(energy, t0, 60, 10000)
+    assert round(estimate(Reading(40, t0, "s"), energy, 100, None, 0.8), 1) == 48.0

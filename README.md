@@ -109,7 +109,7 @@ Voll laden heißt: das Ziel auf 100 % ziehen oder das Standardziel auf 100 % ste
 - Ein- und ausschalten geht auch über den Schalter `switch.energy_cockpit_lade_automatik` (englisch `…_charging_automation`); er ist nicht verfügbar, solange der Lademodus nicht schaltbar ist.
 - Ist der Lademodus beim Zurückgeben gerade nicht erreichbar, holt das Cockpit es nach, sobald er wieder da ist.
 - Unter „Was die Automatik getan hat“ stehen die letzten 20 Entscheidungen mit Grund, Ladestand und Strompreis: umgeschaltet, pausiert, zurückgegeben. Dieselbe Liste steht in der Diagnose der Integration.
-- Der Plan rechnet ohne Ladeverluste. Ob Sonnenüberschuss zuerst in den Hausakku oder ins Auto geht, regelt der Wechselrichter; das Cockpit zeigt es nur an.
+- Ladeverluste lernt das Cockpit aus dem Anstieg des Ladestands gegen die Energie der Wallbox, getrennt nach 1 und 3 Phasen; bis dahin rechnet es mit 10 %, auf Wunsch mit einem festen Wert. Ob Sonnenüberschuss zuerst in den Hausakku oder ins Auto geht, regelt der Wechselrichter; das Cockpit zeigt es nur an.
 
 ### Meldung „Genug Sonne fürs Auto“
 

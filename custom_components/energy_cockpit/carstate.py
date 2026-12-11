@@ -67,8 +67,78 @@ class Energy:
         return max(0.0, self.total - base)
 
 
+class Efficiency:
+    """Learns how much of the wallbox's energy ends up as charge level, from the car's own readings.
+
+    Between two real readings while the car stays plugged in (no drive in between), the rise in
+    charge level against the energy the wallbox gave in that time is one sample: "% of the
+    capacity per kWh", which also takes in a capacity set a bit off. Kept apart by the number of
+    phases, as one phase at a small current loses more. The median of the last samples counts,
+    once there are enough; before that the usual 90 %.
+    """
+
+    MIN_KWH = 5.0  # a sample needs this much energy
+    MIN_RISE = 10.0  # and this rise in %, so rounding of the level does not count much
+    LOW, HIGH = 0.7, 1.0  # samples outside are a wrong reading, not a loss
+    NEED = 3  # samples before the learned value counts
+    KEEP = 20  # samples per phase count
+
+    def __init__(self, samples: list[dict] | None = None) -> None:
+        self.samples: list[dict] = list(samples or [])
+        self._anchor: Reading | None = None
+        self._phases: set[int] = set()
+        self._seen: datetime | None = None
+
+    def observe(self, reading: Reading | None, energy: Energy, capacity_kwh: float | None,
+                plugged_at: datetime | None, connected: bool | None, phases: int, charging: bool) -> dict | None:
+        """Take the newest real reading; returns a new sample when one was learned."""
+        if not connected or plugged_at is None:
+            self._anchor, self._phases = None, set()
+            return None
+        if charging:
+            self._phases.add(phases)  # phases seen while charging since the anchor
+        if reading is None or reading.at == self._seen:
+            return None
+        self._seen = reading.at
+        a = self._anchor
+        # Only readings taken while plugged in, and inside the energy record.
+        first = energy.points[0][0] if energy.points else None
+        if reading.at < plugged_at or first is None or reading.at < first:
+            return None
+        if a is None or reading.value < a.value:
+            self._anchor, self._phases = reading, set()
+            return None
+        kwh = energy.since(a.at) - energy.since(reading.at)
+        rise = reading.value - a.value
+        if kwh < self.MIN_KWH or rise < self.MIN_RISE or not capacity_kwh:
+            return None  # too little yet: keep the anchor and wait for more
+        eta = rise / 100 * float(capacity_kwh) / kwh
+        mixed = len(self._phases) > 1
+        self._anchor, self._phases = reading, set()
+        if mixed or not self.LOW <= eta <= self.HIGH:
+            return None
+        sample = {"at": reading.at.isoformat(), "eta": round(eta, 3), "ph": phases, "kwh": round(kwh, 2), "rise": round(rise, 1)}
+        same = [x for x in self.samples if x.get("ph") == phases][-(self.KEEP - 1):]
+        self.samples = [x for x in self.samples if x.get("ph") != phases] + same + [sample]
+        return sample
+
+    def value(self, phases: int | None = None) -> tuple[float, int]:
+        """The learned share for these phases (all phases when they have too few), and from how many samples."""
+        def median(xs: list[float]) -> float:
+            xs = sorted(xs)
+            n = len(xs)
+            return xs[n // 2] if n % 2 else (xs[n // 2 - 1] + xs[n // 2]) / 2
+        own = [x["eta"] for x in self.samples if phases is None or x.get("ph") == phases]
+        if len(own) >= self.NEED:
+            return median(own), len(own)
+        every = [x["eta"] for x in self.samples]
+        if len(every) >= self.NEED:
+            return median(every), len(every)
+        return EFFICIENCY, 0
+
+
 def estimate(reading: Reading | None, energy: Energy, capacity_kwh: float | None,
-             plugged_at: datetime | None = None) -> float | None:
+             plugged_at: datetime | None = None, efficiency: float = EFFICIENCY) -> float | None:
     """The reading plus what was charged since, in % (at most 100).
 
     Plugged in again since the reading: the car may have been driven in between, so what was
@@ -79,7 +149,7 @@ def estimate(reading: Reading | None, energy: Energy, capacity_kwh: float | None
     if not capacity_kwh:
         return reading.value
     since = plugged_at if plugged_at is not None and plugged_at > reading.at else reading.at
-    added = energy.since(since) * EFFICIENCY / float(capacity_kwh) * 100
+    added = energy.since(since) * efficiency / float(capacity_kwh) * 100
     return min(100.0, reading.value + added)
 
 

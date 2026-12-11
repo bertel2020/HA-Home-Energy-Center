@@ -178,6 +178,7 @@ def _iso(value: Any) -> str:
         vol.Optional("other_car"): bool,
         vol.Optional("blind_unit"): vol.In(("kWh", "km")),
         vol.Optional("blind_km"): vol.All(vol.Coerce(float), vol.Range(min=5, max=1000)),
+        vol.Optional("loss_fixed"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=40))),
         vol.Optional("price_cap"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=-1, max=2))),
         vol.Optional("gentle"): bool,
         vol.Optional("pv_share"): vol.All(vol.Coerce(int), vol.Range(min=25, max=100)),

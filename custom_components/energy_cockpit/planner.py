@@ -1,8 +1,8 @@
 """Car charging plan and home battery outlook. Pure Python, unit-tested.
 
 Everything here is an estimate from the current state plus the hourly forecast of the
-timeline (see history.py). Charging losses and battery power limits are ignored on purpose:
-the panel says so, and the numbers stay easy to follow.
+timeline (see history.py). Charging losses come in as one share
+(learned from the car's readings, see carstate.Efficiency); battery power limits are ignored.
 """
 
 from __future__ import annotations
@@ -47,8 +47,13 @@ def ev_plan(
     connected: bool | None,
     consumption: float | None,
     forecast: list[SurplusHour],
+    efficiency: float = 1.0,
 ) -> dict[str, Any]:
-    """How far to the target, how long at full power, and whether the sun could do it."""
+    """How far to the target, how long at full power, and whether the sun could do it.
+
+    ``efficiency``: share of the wallbox's energy that ends up in the battery; the need is what
+    the wallbox has to give.
+    """
     charging = (charging_w or 0.0) > CHARGING_THRESHOLD_W
     state = "charging" if charging else "plugged" if connected else "unplugged" if connected is False else "unknown"
     plan: dict[str, Any] = {
@@ -61,7 +66,7 @@ def ev_plan(
     if soc is None or target is None or not capacity_kwh:
         plan["known"] = False
         return plan
-    need = max(0.0, (target - soc) / 100 * capacity_kwh)
+    need = max(0.0, (target - soc) / 100 * capacity_kwh / max(0.5, efficiency))
     rate_kw = (charging_w or 0.0) / 1000 if charging else max_kw
     plan.update(
         known=True,

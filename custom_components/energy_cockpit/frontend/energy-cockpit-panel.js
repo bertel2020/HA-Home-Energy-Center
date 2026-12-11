@@ -2109,6 +2109,14 @@ class EnergyCockpitPanel extends HTMLElement {
       const mini = cap != null && pr ? `<span class="xmini" aria-hidden="true">${pr.map((p) => `<i class="${p <= cap + 1e-6 ? "in" : ""}" style="height:${Math.max(4, Math.round(Math.max(0, p) / hi * 100))}%"></i>`).join("")}</span>` : "";
       const clr = cap != null && admin ? `<button type="button" class="xclr" data-x="sv" data-k="cap" data-d="0" aria-label="${esc(t("x.r.capOff"))}">${uiIcon("close", 14)}</button>` : "";
       html += row("euro", "g", esc(t(cap == null ? "x.r.capOff" : "x.rule.cap")), esc(capSub), `<span class="xcapc">${step("cap", capIn, t("sched.cap"))}${clr}</span>`, mini);
+      // Charging losses: learned from the car's readings, or a fixed value.
+      if (ev.eff && ev.capacity_kwh) {
+        const f = ev.eff, fixed = this._svVal("loss", set.loss_fixed ?? null), loss = fixed ?? Math.round((1 - f.eta) * 100);
+        const by = Object.entries(f.by || {}).sort((a, b) => b[0] - a[0]).map(([ph, x]) => t("x.r.lossPh", { ph: Number(ph), p: Math.round((1 - x.eta) * 100), n: x.n })).join(" · ");
+        const sub = fixed != null ? t("x.r.lossFixed") : f.n >= 3 ? t("x.r.lossLearned", { by }) : t("x.r.lossNone", { n: f.n, p: loss });
+        const clrL = fixed != null && admin ? `<button type="button" class="xclr" data-x="sv" data-k="loss" data-d="0" aria-label="${esc(t("x.r.lossLearn"))}">${uiIcon("close", 14)}</button>` : "";
+        html += row("battery", "m", esc(t("x.r.loss")), esc(sub), `<span class="xcapc">${step("loss", `<output>${loss} %</output>`, t("x.r.loss"))}${clrL}</span>`);
+      }
       html += `<li class="tg"><span class="ic e">${uiIcon("leaf", 18)}</span><label class="tgl" for="gentle"><span><b>${esc(t("sched.gentle"))}</b><small>${esc(t("sched.gentleHint"))}</small></span><input type="checkbox" role="switch" id="gentle"${set.gentle ? " checked" : ""}${dis}></label></li>`;
       html += "</ul>";
       // Solar charging, while the cockpit drives the wallbox itself: how much has to be sun,
@@ -2470,7 +2478,8 @@ class EnergyCockpitPanel extends HTMLElement {
         // Steppers: show at once, send once the clicking stops.
         const k = b.dataset.k, d = Number(b.dataset.d), set = ev?.schedule?.settings || {};
         const dr = (this._svDraft ||= {}), tm = (this._svT ||= {});
-        const base = k === "goal" ? ev?.target ?? 20 : k === "min" ? set.min_soc ?? 0 : k === "share" ? set.pv_share ?? 100 : k === "bat" ? set.bat_help ?? null : set.price_cap ?? null;
+        const base = k === "goal" ? ev?.target ?? 20 : k === "min" ? set.min_soc ?? 0 : k === "share" ? set.pv_share ?? 100 : k === "bat" ? set.bat_help ?? null
+          : k === "loss" ? set.loss_fixed ?? null : set.price_cap ?? null;
         const cur = dr[k] ? dr[k].v : base;
         let v;
         if (k === "min") v = Math.max(0, Math.min(80, (cur || 0) + d * 5));
@@ -2478,6 +2487,8 @@ class EnergyCockpitPanel extends HTMLElement {
         // The battery threshold: "never" above 100 %, coming back down from there.
         else if (k === "bat") v = cur == null ? (d < 0 ? 100 : null) : cur + d * 10 > 100 ? null : Math.max(20, cur + d * 10);
         else if (k === "goal") v = Math.max(20, Math.min(100, (cur ?? 20) + d * 5));
+        // The loss by hand starts at what was learned; the cross lets it learn again.
+        else if (k === "loss") v = d === 0 ? null : Math.max(0, Math.min(40, (cur ?? Math.round((1 - (ev?.eff?.eta ?? 0.9)) * 100)) + d));
         else if (d === 0) v = null;
         else if (cur == null) {
           // A first limit: the cheapest quarter of the next day's hours.
@@ -2489,9 +2500,9 @@ class EnergyCockpitPanel extends HTMLElement {
         const go = () => {
           if (dr[k]) { dr[k].sent = true; dr[k].at = Date.now(); }
           if (k === "goal") { if (v !== ev?.target) this._setTarget(v); }
-          else send(k === "min" ? { min_soc: v || null } : k === "share" ? { pv_share: v } : k === "bat" ? { bat_help: v } : { price_cap: v });
+          else send(k === "min" ? { min_soc: v || null } : k === "share" ? { pv_share: v } : k === "bat" ? { bat_help: v } : k === "loss" ? { loss_fixed: v } : { price_cap: v });
         };
-        if (k === "cap" && (d === 0 || cur == null)) go(); else tm[k] = setTimeout(go, 700);
+        if ((k === "cap" || k === "loss") && d === 0 || (k === "cap" && cur == null)) go(); else tm[k] = setTimeout(go, 700);
         this._renderCarSet(ev?.schedule);
         this.shadowRoot.querySelector(`[data-x="sv"][data-k="${k}"][data-d="${d}"]`)?.focus();
         return;

@@ -232,7 +232,8 @@ async def test_ev_control_is_admin_only_and_validated(hass: HomeAssistant, hass_
     assert "target_control" not in ev  # the target lives in the cockpit only
     # The car's own limit is shown apart from the cockpit's target.
     assert ev["car_limit"] == 70
-    assert ev["plan"]["need_kwh"] == 29.4 and ev["plan"]["state"] == "unplugged"
+    # 29.4 kWh more in the battery, at the usual 90 % from the wallbox.
+    assert ev["plan"]["need_kwh"] == 32.7 and ev["plan"]["state"] == "unplugged"
     assert hass.states.get("binary_sensor.energy_cockpit_enough_sun_for_the_car").state == "off"
 
     admin = await hass_ws_client(hass)
@@ -688,7 +689,7 @@ async def test_plan_stops_at_the_cars_own_limit(fixed_time, hass: HomeAssistant,
     # 100 % wished, the car takes 90 %: the plan charges 49 % -> 90 % of 94.9 kWh, not to 100 %.
     assert sched["next"]["soc"] == 90 and sched["next"]["want"] == 100 and sched["next"]["capped"] is True
     need = sum(s["kwh"] for s in sched["plan"]["slots"])
-    assert abs(need - (90 - 49) / 100 * 94.9) < 0.2
+    assert abs(need - (90 - 49) / 100 * 94.9 / 0.9) < 0.2
     # Below the limit nothing changes.
     coordinator.sched["week"] = [{"t": ready_by, "goal": None, "unit": "%"}] * 7
     sched = coordinator._ev_payload()["schedule"]
@@ -1850,8 +1851,8 @@ async def test_a_departure_with_a_goal_in_kwh(fixed_time, hass: HomeAssistant, h
     coordinator._plug.kwh = 5.0
     await coordinator.async_refresh()
     sc = coordinator.payload()["ev"]["schedule"]
-    # 10 kWh still to go on top of 49 % of 94.9 kWh.
-    assert sc["next"]["unit"] == "kWh" and sc["next"]["left_kwh"] == 10.0 and sc["next"]["soc"] == 60
+    # 10 kWh still to go on top of 49 % of 94.9 kWh, 90 % of it in the battery.
+    assert sc["next"]["unit"] == "kWh" and sc["next"]["left_kwh"] == 10.0 and sc["next"]["soc"] == 58
     assert sc["state"] == "ok" and round(sc["plan"]["need_kwh"], 1) == 10.0
     # Without a charge level: planned with the amount itself.
     hass.states.async_set("sensor.ev_soc", "unknown")
@@ -1881,8 +1882,9 @@ async def test_without_a_charge_level_a_goal_becomes_an_amount(fixed_time, hass:
     await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "week": [{"t": ready_by, "goal": 100, "unit": "km"}] * 7})
     assert (await admin.receive_json())["success"]
     sc = coordinator.payload()["ev"]["schedule"]
-    assert sc["next"]["goal_kwh"] == round(cons, 2) and sc["state"] == "ok"
-    coordinator._plug.kwh = cons + 0.1
+    # From the wallbox: what the battery needs plus the losses.
+    assert sc["next"]["goal_kwh"] == round(cons / 0.9, 2) and sc["state"] == "ok"
+    coordinator._plug.kwh = cons / 0.9 + 0.1
     await coordinator.async_refresh()
     assert coordinator.payload()["ev"]["schedule"]["state"] == "done"
 
@@ -1959,7 +1961,7 @@ async def test_a_goal_without_level_in_km_and_a_hint_for_another_car(fixed_time,
     hass.states.async_set("sensor.ev_soc", "unknown")
     await coordinator.async_refresh()
     nx = coordinator.payload()["ev"]["schedule"]["next"]
-    assert nx["blind"] is True and nx["goal_kwh"] == round(150 * coordinator.ev_consumption() / 100, 2)
+    assert nx["blind"] is True and nx["goal_kwh"] == round(150 * coordinator.ev_consumption() / 100 / 0.9, 2)
     # Plugged in at 49 %; 5 kWh later a fresh reading still says 49 %: maybe another car.
     hass.states.async_set("sensor.ev_soc", "49", {ATTR_UNIT_OF_MEASUREMENT: "%"})
     await coordinator.async_refresh()
@@ -1990,3 +1992,23 @@ def test_a_session_of_another_car_has_no_km_of_the_own() -> None:
     assert done["other"] is True and done["kwh"] == 2.0
     m = months(tr.sessions, tz, 20.0, None, n=1, now=t)[0]
     assert m["kwh"] == 2.0 and m["other_kwh"] == 2.0 and m["km"] is None
+
+
+async def test_charging_losses_set_by_hand_or_learned(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    ev = coordinator.payload()["ev"]
+    assert ev["eff"]["eta"] == 0.9 and ev["eff"]["n"] == 0 and ev["eff"]["fixed"] is None
+    # Learned: three samples on three phases.
+    coordinator.sched["eff"] = [{"eta": 0.94, "ph": 3}, {"eta": 0.95, "ph": 3}, {"eta": 0.96, "ph": 3}]
+    coordinator._eff = None
+    assert coordinator.eta() == 0.95
+    await coordinator.async_refresh()
+    assert coordinator.payload()["ev"]["eff"]["by"]["3"] == {"eta": 0.95, "n": 3, "own": True}
+    # By hand: 15 % loss.
+    admin = await hass_ws_client(hass)
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "loss_fixed": 15})
+    assert (await admin.receive_json())["success"]
+    assert coordinator.eta() == 0.85 and coordinator.payload()["ev"]["plan"]["need_kwh"] == round((80 - 49) / 100 * 94.9 / 0.85, 1)
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "loss_fixed": None})
+    assert (await admin.receive_json())["success"]
+    assert coordinator.eta() == 0.95
