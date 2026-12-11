@@ -399,16 +399,23 @@ function departures(P, ev, sc, m) {
 }
 
 // Weekly plan, limits and the log, folded: the details live in the classic settings column.
-function head(P, ev, sc, m) {
+// With the bar below, the level and range stand there in big numbers: here only the state, as a
+// pill that glows while the car charges.
+function head(P, ev, sc, m, bar) {
   const p = m.p;
   const st = ["charging", "plugged", "unplugged"].includes(p.state) ? t(`car.state.${p.state}`) : "";
   const si = ev.soc_info, est = !!si?.estimated;
-  const parts = [st ? st[0].toUpperCase() + st.slice(1) + (p.state === "charging" ? ` · ${P._fmt(ev.w)}` : "") : "", m.soc != null ? `${est ? "≈ " : ""}${pct(m.soc)}` : "", p.km_now != null ? `${p.km_now.toLocaleString(m.lc)} km` : ""].filter(Boolean);
+  const on = p.state === "charging", w0 = m.wins[0];
+  let state = st ? st[0].toUpperCase() + st.slice(1) : "";
+  if (on && sc?.now?.mode === "pv") state = t("bar.pill.sun");
+  if (on) state += ` · ${P._fmt(ev.w)}`;
+  else if (p.state === "plugged" && w0 && w0.start > 0 && m.chosen) state += ` · ${t("bar.pill.from", { at: m.tm(w0.from) })}`;
+  const parts = [state, !bar && m.soc != null ? `${est ? "≈ " : ""}${pct(m.soc)}` : "", !bar && p.km_now != null ? `${p.km_now.toLocaleString(m.lc)} km` : ""].filter(Boolean);
   // Where the level comes from: estimated since a reading, or a reading over an hour old.
   const old = si && Date.now() - new Date(si.at).getTime() > 3600e3;
   const src = !si ? "" : est ? t("car.socFrom", { p: pct(si.measured), at: m.tm(si.at), name: si.name }) : old ? t("car.socOld", { at: m.tm(si.at), name: si.name }) : "";
   return `<div class="chead carh"><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><div class="carn"><h3>${esc(ev.name)}</h3>`
-    + `<span class="cst${p.state === "charging" ? " on" : ""}">${esc(parts.join(" · "))}</span>${src ? `<small class="csrc">${esc(src)}</small>` : ""}</div></div>`;
+    + `<span class="cst${bar ? " pill" : ""}${on ? " on" : ""}">${bar ? "<i aria-hidden=\"true\"></i>" : ""}${esc(parts.join(" · "))}</span>${src ? `<small class="csrc">${esc(src)}</small>` : ""}</div></div>`;
 }
 
 // What the goal handle on the bar changes: the goal of the next departure, the target entity
@@ -422,63 +429,108 @@ export function barCtl(P, ev = P._data?.ev) {
   return { kind: "own", min: 20, max: 100, step: 5, draft: P._tgtDraft, cur: ev.target };
 }
 
-// The car's charge from now to the goal, with range, energy and the car's own limit.
+// The car's charge from now to the goal: the two levels in big numbers with the departure and
+// when the car is ready, a bar that moves while it charges, and the figures that matter now.
 function carBar(P, ev, m) {
-  const p = m.p, soc = m.soc, lc = m.lc;
+  const p = m.p, soc = m.soc, lc = m.lc, cap = m.cap;
   if (!p.known || soc == null) return "";
-  const ctl = barCtl(P, ev), draft = ctl?.draft ?? null;
+  const ctl = barCtl(P, ev), draft = ctl?.draft ?? null, drafting = draft != null && !P._goalSent;
   // The goal as wished, also above the car's limit: the bar shows the part the car will not take.
   const g = draft ?? m.nx?.want ?? m.goal ?? null, lim = ev.car_limit;
   const pos = (v) => `${Math.max(0, Math.min(100, v))}%`;
   const km = (v) => (m.kmPer != null ? `${Math.round(v * m.kmPer).toLocaleString(lc)} km` : "");
-  const edge = (v) => (v >= 92 ? " e" : v <= 8 ? " s" : "");
-  // Labels of "now" and the goal side by side when the two are close.
-  // The two labels lean away from each other, so they never meet, however narrow the card.
-  let nowCls = edge(soc), goalCls = g != null ? edge(g) : "";
-  if (g != null && g >= soc) { nowCls = soc >= 20 ? " e" : " s"; goalCls = g <= 80 ? " s" : " e"; }
-  else if (g != null) { goalCls = g >= 20 ? " e" : " s"; nowCls = soc <= 80 ? " s" : " e"; }
   const above = g != null && lim != null && lim < g - 0.5, over = above && !ev.car_limit_writable;
   const top = g != null && g > soc ? (over ? Math.max(soc, lim) : g) : soc;
-  let seg = "";
-  if (g != null && g > soc) {
-    seg += `<div class="plan" style="left:${pos(soc)};width:${pos(top - soc)}"></div>`;
-    if (over && g > top) seg += `<div class="plan over" style="left:${pos(top)};width:${pos(g - top)}"></div>`;
-  }
-  const goalName = t(ctl?.kind === "dep" || (m.nx && !ctl) ? "bar.goalDep" : "bar.goalApp");
   // The number says what the car will get: the car's limit when the wish is above it. The handle
   // stays at the wish, and while it is dragged the number follows the hand.
   const shown = g != null && over && draft == null ? Math.max(soc, lim) : g;
-  const gKm = g != null ? km(g) : "", shownKm = shown != null ? km(shown) : "";
-  const handle = g == null ? "" : ctl
-    ? `<span class="st goal gh${draft != null && !P._goalSent ? " draft" : ""}" style="left:${pos(g)}" role="slider" tabindex="0" aria-label="${esc(goalName)}" aria-valuemin="${ctl.min}" aria-valuemax="${ctl.max}" aria-valuenow="${Math.round(g)}" aria-valuetext="${esc(pct(g) + (gKm ? `, ${gKm}` : ""))}"></span>`
-    : `<span class="st goal" style="left:${pos(g)}"></span>`;
-  // The minimum level of the automation, a mark of its own under the rail.
-  const mn = ev.schedule?.settings?.min_soc || null, low = mn != null && soc < mn;
-  // When both labels under the rail come close, the minimum moves to a second row.
-  const two = mn != null && lim != null && Math.abs(lim - mn) < 45;
-  const minCls = (mn != null ? edge(mn) : "") + (two ? " l2" : ""), limCls = lim == null ? "" : lim >= 85 ? " e" : edge(lim);
-  const minMark = mn != null ? `<span class="cmin${low ? " low" : ""}" style="left:${pos(mn)}" aria-hidden="true"></span><span class="lb dn clb cmb${minCls}${low ? " low" : ""}" style="left:${pos(mn)}">${esc(t("bar.min", { p: pct(mn) }))}</span>` : "";
-  const limMark = lim != null ? `<span class="clim${over ? " warn" : ""}" style="left:${pos(lim)}" aria-hidden="true"></span><span class="lb dn clb${limCls}${over ? " warn" : ""}" style="left:${pos(lim)}">${tileIcon("car").replace("<svg", '<svg width="13" height="13"')}${esc(t("bar.carLimit", { p: pct(lim) }))}</span>` : "";
-  const line = `<div class="line cbar${ctl ? " drag" : ""}${two ? " two" : ""}" style="--c:var(--ev)" data-min="${ctl?.min ?? 0}" data-max="${ctl?.max ?? 100}">`
-    + `<div class="rail"></div><div class="fill" style="width:${pos(soc)}"></div>${seg}${minMark}${limMark}`
-    + `<span class="st now" style="left:${pos(soc)}"></span><span class="st end" style="left:100%"></span>${handle}`
-    + `<span class="lb up${nowCls}" style="left:${pos(soc)}"><b>${pct(soc)}${p.km_now != null ? `<small>${esc(`${p.km_now.toLocaleString(lc)} km`)}</small>` : ""}</b>${esc(t("now"))}</span>`
-    + (shown != null && Math.abs(shown - soc) >= 1 ? `<span class="lb up gl${shown === g ? goalCls : edge(shown) || " e"}${draft != null && !P._goalSent ? " draft" : ""}" style="left:${pos(shown)}"><b>${pct(shown)}${shownKm ? `<small>${esc(shownKm)}</small>` : ""}</b>${esc(goalName)}</span>` : "")
-    + "</div>";
-  // Facts under the bar: what is in the battery, what is missing until the goal, the car's limit.
-  const cap = m.cap, facts = [];
-  if (cap) facts.push(t("bar.inBat", { kwh: P._kwh(soc / 100 * cap, 1), cap: P._kwh(cap, 0) }));
-  if (g != null && cap) {
-    const need = Math.max(0, (Math.min(g, over ? lim : g) - soc) / 100 * cap), rate = p.rate_kw || ev.max_kw;
-    facts.push(need < 0.05 ? t("bar.done") : t("bar.need", { kwh: P._kwh(need, 1), dur: rate ? P._dur(need / rate * 60) : "–", km: m.kmPer != null ? `${Math.round((Math.min(g, over ? lim : g) - soc) * m.kmPer).toLocaleString(lc)} km` : "" }));
+  const goalName = t(ctl?.kind === "dep" || (m.nx && !ctl) ? "bar.goalDep" : "bar.goalApp");
+  const sc = ev.schedule, nx = m.nx, plan = m.plan;
+  const charging = p.state === "charging" && ev.w > 50, sunNow = charging && sc?.now?.mode === "pv";
+  const need = g != null && cap ? Math.max(0, (top - soc) / 100 * cap) : 0;
+  // When the car is ready: at today's power while it charges, else as planned.
+  const finish = need < 0.05 ? null : charging ? new Date(Date.now() + need / (ev.w / 1000) * 3.6e6).toISOString() : plan?.feasible ? plan.last_end : null;
+  // The charge going on: where it started, and how much of it came from the sun.
+  const ss = charging ? ev.sessions?.current : null;
+  const from = ss?.soc_from != null && ss.soc_from < soc - 0.5 ? Math.max(0, ss.soc_from) : null;
+  const sun = ss?.kwh ? ((ss.pv_kwh || 0) + (ss.bat_kwh || 0)) / ss.kwh : 0;
+  const hm = (iso) => m.hm(iso);
+
+  // The big numbers, and on the right the departure and whether it is reached in time.
+  const num = (v, cls) => `<span class="xn${cls}">${Math.round(v)}<u>%</u></span>`;
+  const showGoal = shown != null && Math.abs(shown - soc) >= 1;
+  const gCls = (over && draft == null ? " warn" : "") + (drafting ? " draft" : "");
+  const hv = `<p class="hv"><span class="sr">${esc(t("now"))}</span>${ev.soc_info?.estimated ? '<span class="apx" aria-hidden="true">≈</span>' : ""}${num(soc, "")}${p.km_now != null ? `<span class="km">${esc(`${p.km_now.toLocaleString(lc)} km`)}</span>` : ""}`
+    + (showGoal ? `<span class="arr" aria-hidden="true">→</span><span class="sr">${esc(goalName)}</span>${num(shown, ` goal${gCls}`)}<span class="km">${esc([km(shown), over && draft == null ? t("bar.wanted", { p: pct(g) }) : ""].filter(Boolean).join(" · "))}</span>` : "")
+    + "</p>";
+  let depB = nx ? t("bar.dep", { when: P._schedWhen(nx.at) }) : t("bar.noDep"), depS = "";
+  if (g != null && need < 0.05) depS = `<span class="ok">${esc(t("bar.done"))}</span>`;
+  else if (nx && plan && !plan.feasible && !charging) depS = `<span class="bad">${esc(t("bar.late", { p: pct(m.reach(plan) ?? soc) }))}</span>`;
+  else if (finish) {
+    const lead = nx ? Math.round((Date.parse(nx.at) - Date.parse(finish)) / 60000) : null;
+    depS = esc(t("bar.ready", { at: m.tm(finish) })) + (lead == null ? "" : lead >= 5 ? ` · <span class="ok">${esc(t("bar.buffer", { d: P._dur(lead) }))}</span>` : lead < 0 ? ` · <span class="bad">${esc(t("bar.tooLate"))}</span>` : "");
   }
+  const hero = `<div class="xhero">${hv}<p class="xwhen"><b>${esc(depB)}</b>${depS ? `<span>${depS}</span>` : ""}</p></div>`;
+
+  // The bar.
+  let seg = "";
+  if (g != null && g > soc) {
+    seg += `<div class="pl${charging ? " mv" : ""}" style="left:${pos(soc)};width:${pos(top - soc)}"></div>`;
+    if (over && g > top) seg += `<div class="pl over" style="left:${pos(top)};width:${pos(g - top)}"></div>`;
+  }
+  // What this charge has added, a lighter part of the fill: orange when it was mostly sun.
+  const sesSeg = from != null ? `<div class="ses${sun >= 0.5 ? " sun" : ""}" style="left:${pos(from)};width:${pos(soc - from)}"></div>` : "";
+  const sesLb = from != null && soc - from >= 2 ? `<span class="lb plus${sun >= 0.5 ? " sun" : ""}" style="left:${pos((from + soc) / 2)}">${esc(t("bar.since", { p: pct(soc - from), at: hm(ss.start) }))}</span>` : "";
+  // Above the car's limit the car takes nothing: hatched, unless the cockpit may raise the limit.
+  const capped = lim != null && lim < 100 && !ev.car_limit_writable ? `<div class="cap" style="left:${pos(lim)}"></div>` : "";
+  const handle = g == null ? "" : ctl
+    ? `<span class="hd gh${drafting ? " draft" : ""}${over ? " warn" : ""}" style="left:${pos(g)}" role="slider" tabindex="0" aria-label="${esc(goalName)}" aria-valuemin="${ctl.min}" aria-valuemax="${ctl.max}" aria-valuenow="${Math.round(g)}" aria-valuetext="${esc(pct(g) + (km(g) ? `, ${km(g)}` : ""))}"></span>`
+    : `<span class="hd ro${over ? " warn" : ""}" style="left:${pos(g)}"></span>`;
+  // The minimum level of the automation and the car's limit: fine marks with a label below.
+  const mn = sc?.settings?.min_soc || null, low = mn != null && soc < mn;
+  // When both labels under the bar come close, the minimum moves to a second row.
+  const two = mn != null && lim != null && Math.abs(lim - mn) < 30;
+  const side = (v) => (v >= 85 ? " e" : v <= 15 ? " s" : "");
+  const minMark = mn != null ? `<span class="tick min${low ? " warn" : ""}" style="left:${pos(mn)}" aria-hidden="true"></span><span class="lb tk${side(mn)}${two ? " l2" : ""}${low ? " warn" : ""}" style="left:${pos(mn)}">${esc(t("bar.min", { p: pct(mn) }))}</span>` : "";
+  const limMark = lim != null ? `<span class="tick${over ? " warn" : ""}" style="left:${pos(lim)}" aria-hidden="true"></span><span class="lb tk${side(lim)}${over ? " warn" : ""}" style="left:${pos(lim)}">${tileIcon("car").replace("<svg", '<svg width="13" height="13"')}${esc(t("bar.carLimit", { p: pct(lim) }))}</span>` : "";
+  const line = `<div class="cbar${ctl ? " drag" : ""}${charging ? " chg" : ""}${mn != null || lim != null ? " marks" : ""}${two ? " two" : ""}" data-min="${ctl?.min ?? 0}" data-max="${ctl?.max ?? 100}">`
+    + `<div class="bg"></div>${capped}<div class="fl" style="width:${pos(soc)}"></div>${sesSeg}${seg}${minMark}${limMark}`
+    + `<span class="edge" style="left:${pos(soc)}"></span>${sesLb}${handle}</div>`;
+
+  // Four figures: before charging what is missing, how long, from when and at what cost; while
+  // charging the power, what came in since the start, the time left and when it is done.
+  const stat = (label, value, extra = "", cls = "", more = "") => `<div class="xs${cls ? ` ${cls}` : ""}"><small>${esc(label)}</small><b>${esc(value)}${extra ? `<em>${esc(extra)}</em>` : ""}</b>${more}</div>`;
+  const stats = [];
+  if (charging) {
+    const ph = ev.charger?.phases ? t("x.ph", { n: ev.charger.phases }) : "";
+    stats.push(stat(t("bar.s.power"), P._fmt(ev.w), ph, sunNow ? "sun" : "hl"));
+    if (ss) {
+      const cons = ev.sessions?.consumption, addKm = cons && ss.kwh ? Math.round(ss.kwh / cons * 100) : null;
+      const mix = ss.kwh > 0.05 ? `<span class="mix" aria-label="${esc(t("x.sess.sun"))} ${share(sun)}"><i style="width:${share(sun).replace(" ", "")}"></i></span>` : "";
+      stats.push(stat(t("bar.s.since", { at: hm(ss.start) }), P._kwh(ss.kwh || 0, 1), addKm ? `+${addKm.toLocaleString(lc)} km` : "", "", mix));
+    }
+    if (g != null) stats.push(stat(t("bar.s.left"), need < 0.05 ? t("bar.done") : `≈ ${P._dur(need / (ev.w / 1000) * 60)}`));
+    if (finish) stats.push(stat(t("bar.s.end"), m.tm(finish)));
+  } else if (g != null && need >= 0.05 && cap) {
+    const rate = p.rate_kw || ev.max_kw;
+    stats.push(stat(t("bar.s.need"), P._kwh(need, 1), km(top - soc) ? `+${km(top - soc)}` : ""));
+    if (rate) stats.push(stat(t("bar.s.dur"), `≈ ${P._dur(need / rate * 60)}`));
+    const w0 = m.wins[0];
+    if (plan && w0) stats.push(stat(t("bar.s.from"), w0.start === 0 ? t("sched.now") : m.tm(w0.from), t(`x.src.${w0.src}`), w0.src === "pv" ? "sun" : ""));
+    if (plan && !draft) {
+      const kwh = (plan.pv_kwh || 0) + (plan.grid_kwh || 0);
+      stats.push(stat(t("bar.s.cost"), P._money(plan.cost_eur || 0), kwh > 0.05 ? ct((plan.cost_eur || 0) / kwh, lc) : "", plan.cost_eur <= 0.005 ? "sun" : ""));
+    }
+  }
+  const figs = stats.length ? `<div class="xsts" style="--k:${stats.length}">${stats.join("")}</div>` : "";
+
   // The goal is set when the handle is let go; meanwhile the line says what is being changed.
-  const acts = !ctl ? "" : draft != null
-    ? `<span class="xbhint" role="status">${esc(t(P._goalSent ? "bar.set" : "bar.letGo", { p: pct(draft) }))}</span>`
-    : `<span class="xbhint">${esc(t(ctl.kind === "dep" ? "bar.dragDep" : ctl.kind === "own" ? "bar.dragOwn" : "bar.dragEnt"))}</span>`;
-  const warn = over ? `<p class="xnote warn">${esc(t("bar.limitLow", { car: pct(lim), goal: pct(g) }))}</p>`
+  const hint = !ctl ? "" : draft != null
+    ? `<p class="xbhint" role="status">${esc(t(P._goalSent ? "bar.set" : "bar.letGo", { p: pct(draft) }))}</p>`
+    : `<p class="xbhint">${esc(t(ctl.kind === "dep" ? "bar.dragDep" : ctl.kind === "own" ? "bar.dragOwn" : "bar.dragEnt"))}</p>`;
+  const warn = over ? `<p class="xwarnb">${esc(t("bar.limitLow", { car: pct(lim), goal: pct(g) }))}</p>`
     : above && ev.car_limit_raised == null ? `<p class="xnote">${esc(t("bar.limitRaise", { car: pct(lim), goal: pct(g) }))}</p>` : "";
-  return `<div class="xbar">${line}<div class="xfacts"><span>${facts.map((f) => esc(f)).join('<i aria-hidden="true"> · </i>')}</span>${acts}</div>${warn}</div>`;
+  return `<div class="xbar">${hero}${line}${figs}${hint}${warn}</div>`;
 }
 
 function viewB(P, ev, sc, m) {
@@ -499,7 +551,7 @@ function viewB(P, ev, sc, m) {
   const howFor = (m.chosen === "now" ? t("x.howNow", { goal: pct(m.goal ?? 80) }) : nx ? t("x.howFor", { at: P._schedWhen(nx.at), goal: pct(m.goal) }) : t("x.howFree"))
     + (m.chosen && m.choice === "single" ? t("x.howThen") : "");
   const how = `<div class="xsec xhow"><div class="qh"><h4>${esc(t("x.howQ"))}</h4><span class="qsub">${esc(howFor)}</span></div>${options(P, m)}</div>`;
-  const top = `<div class="xtop">${head(P, ev, sc, m)}${bar}${nx && !bar ? q2 : ""}${how}${tabBar(P)}</div>`;
+  const top = `<div class="xtop">${head(P, ev, sc, m, !!bar)}${bar}${nx && !bar ? q2 : ""}${how}${tabBar(P)}</div>`;
   const tab = carTab(P);
 
   // The result.
@@ -648,28 +700,71 @@ export const CARX_STYLE = `
 .xgoal output,.xq output{font:600 15px var(--mono);min-width:4.5ch;text-align:right}
 .xed .acts{margin-top:12px}
 .car.x.vb .xtop{padding-bottom:0}
-.car.x.vb .xtop .line{margin:50px 11px 32px}
-.xbar{padding-bottom:10px}
-.cbar.drag{touch-action:none;cursor:pointer}
-.cbar .plan.over{background:repeating-linear-gradient(90deg,var(--warnc) 0 10px,transparent 10px 16px)}
-.cbar .gh{cursor:grab;z-index:2;width:28px;height:28px;margin:-14px 0 0 -14px;background:var(--surface);box-shadow:0 1px 4px rgba(0,0,0,.25)}
-.cbar .gh:active{cursor:grabbing}.cbar .gh:focus-visible{outline:3px solid color-mix(in srgb,var(--ev) 50%,transparent);outline-offset:2px}
-.cbar .gh.draft{background:var(--ev)}
-.cbar .lb.gl b{color:color-mix(in srgb,var(--ev) 70%,var(--ink))}.cbar .lb.draft b{text-decoration:underline dotted;text-underline-offset:4px}
-.cbar .clim{position:absolute;top:-8px;width:3px;height:30px;margin-left:-1.5px;border-radius:2px;background:var(--ink);opacity:.55;z-index:1}
-.cbar .clim.warn{background:var(--warnc);opacity:1}
-.cbar .lb.up{bottom:calc(100% + 10px);font-size:12px;line-height:1.25}.cbar .lb.up b{display:flex;align-items:baseline;gap:6px;font-size:17px}.cbar .lb.e b{justify-content:flex-end}.cbar .lb.up small{font:500 13px/1 var(--sans);color:var(--mute)}
-.cbar .lb.clb{display:inline-flex;align-items:center;gap:4px;top:calc(100% + 8px);font-size:12px}.cbar .lb.clb svg{flex:none}
-.cbar .lb.clb.warn{color:var(--warnc);font-weight:600}
-.cbar .cmin{position:absolute;top:-5px;width:0;height:24px;margin-left:-1px;border-left:2px dashed var(--ink);opacity:.6;z-index:1}
-.cbar .lb.clb.l2{top:calc(100% + 28px)}.car.x.vb .xtop .line.two{margin-bottom:50px}
-.cbar .cmin.low{border-left-color:var(--warnc);opacity:1}.cbar .lb.cmb.low{color:var(--warnc);font-weight:600}
-.xfacts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;font-size:13px;color:var(--mute)}.xfacts i{font-style:normal;color:var(--faint)}
-.xbacts{display:inline-flex;flex-wrap:wrap;gap:8px;margin-left:auto;min-width:0}.xbhint{margin-left:auto;font-size:13px;color:var(--faint)}
 .btn.sm{min-height:32px;padding:4px 12px;font-size:14px}
+.xbar{padding:6px 0 12px}
+.carh .cst.pill{display:inline-flex;align-items:center;gap:7px;width:max-content;max-width:100%;margin-top:4px;padding:3px 11px;border-radius:99px;background:var(--surface-alt);font-size:13px;font-weight:600;color:var(--mute)}
+.carh .cst.pill i{flex:none;width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.7}
+.carh .cst.pill.on{background:color-mix(in srgb,var(--ev) 14%,var(--surface));color:color-mix(in srgb,var(--ev) 72%,var(--ink))}
+.carh .cst.pill.on i{opacity:1;animation:xpulse 1.6s ease-in-out infinite}
+.xhero{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 24px;margin:16px 0 14px}
+.xhero p{margin:0}
+.xhero .hv{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.xhero .xn{font:600 34px/1 var(--mono);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.xhero .xn u{text-decoration:none;font-size:20px;margin-left:2px;color:var(--mute)}
+.xhero .xn.goal{color:color-mix(in srgb,var(--ev) 72%,var(--ink))}.xhero .xn.warn{color:var(--warnc)}
+.xhero .xn.draft{text-decoration:underline dotted 2px;text-underline-offset:6px}
+.xhero .apx{font:600 24px/1 var(--mono);color:var(--mute);margin-right:-6px}
+.xhero .km{font-size:14px;color:var(--mute)}
+.xhero .arr{align-self:center;margin:0 2px;font-size:22px;color:var(--faint)}
+.xwhen{display:flex;flex-direction:column;align-items:flex-end;text-align:right}
+.xwhen b{font-size:15px;font-weight:600}.xwhen span{font-size:13px;color:var(--mute)}
+.xwhen .ok{color:var(--ok);font-weight:600}.xwhen .bad{color:var(--warnc);font-weight:600}
+.cbar{position:relative;height:18px;margin:8px 14px 12px}
+.cbar.marks{margin-bottom:34px}.cbar.two{margin-bottom:52px}
+.xbar:has(.lb.plus) .cbar{margin-top:30px}
+.cbar.drag{touch-action:none;cursor:pointer}
+.cbar .bg{position:absolute;inset:0;border-radius:9px;background:var(--surface-alt);box-shadow:inset 0 1px 2px rgba(0,0,0,.09)}
+.cbar .cap{position:absolute;top:0;bottom:0;right:0;border-radius:0 9px 9px 0;background:repeating-linear-gradient(135deg,transparent 0 5px,color-mix(in srgb,var(--ink) 9%,transparent) 5px 7px)}
+.cbar .fl{position:absolute;left:0;top:0;bottom:0;border-radius:9px;background:linear-gradient(90deg,color-mix(in srgb,var(--ev) 78%,#0b3d17),var(--ev))}
+.cbar .ses{position:absolute;top:0;bottom:0;border-radius:0 9px 9px 0;background:linear-gradient(90deg,color-mix(in srgb,var(--ev) 62%,#fff),var(--ev));box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.cbar .ses.sun{background:linear-gradient(90deg,color-mix(in srgb,var(--pv) 55%,#fff),var(--pv))}
+.cbar .pl{position:absolute;top:3px;bottom:3px;border-radius:0 6px 6px 0;background:color-mix(in srgb,var(--ev) 28%,var(--surface))}
+.cbar .pl.mv{background:repeating-linear-gradient(110deg,color-mix(in srgb,var(--ev) 20%,var(--surface)) 0 10px,color-mix(in srgb,var(--ev) 42%,var(--surface)) 10px 20px);background-size:200% 100%;animation:xflow 1.2s linear infinite}
+.cbar .pl.over{border-radius:0;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--warnc) 38%,var(--surface)) 0 4px,transparent 4px 7px);animation:none}
+.cbar .edge{position:absolute;top:50%;width:4px;height:26px;margin:-13px 0 0 -2px;border-radius:2px;background:var(--ink);z-index:1}
+.cbar.chg .edge{background:#fff;box-shadow:0 0 0 2px var(--ev),0 0 10px 2px color-mix(in srgb,var(--ev) 55%,transparent);animation:xglow 1.6s ease-in-out infinite}
+.cbar .tick{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:1px;background:var(--ink);opacity:.4;z-index:1}
+.cbar .tick.min{background:none;border-left:2px dotted var(--ink);opacity:.45}
+.cbar .tick.warn{background:var(--warnc);opacity:1}.cbar .tick.min.warn{background:none;border-left-color:var(--warnc)}
+.cbar .lb{position:absolute;white-space:nowrap;font-size:12px;line-height:1.2;color:var(--mute);transform:translateX(-50%)}
+.cbar .lb.tk{top:calc(100% + 9px);display:inline-flex;align-items:center;gap:4px}.cbar .lb.tk svg{flex:none}
+.cbar .lb.l2{top:calc(100% + 28px)}
+.cbar .lb.e{transform:translateX(-100%)}.cbar .lb.s{transform:none}
+.cbar .lb.warn{color:var(--warnc);font-weight:600}
+.cbar .lb.plus{bottom:calc(100% + 7px);font:600 12px var(--mono);color:color-mix(in srgb,var(--ev) 72%,var(--ink))}
+.cbar .lb.plus.sun{color:color-mix(in srgb,var(--pv) 65%,var(--ink))}
+.cbar .hd{position:absolute;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;background:var(--surface);border:3px solid var(--ev);box-shadow:0 2px 6px rgba(0,0,0,.2);z-index:2;display:grid;place-items:center}
+.cbar .hd::after{content:"";width:8px;height:10px;background:linear-gradient(90deg,var(--ev) 0 2px,transparent 2px 3px,var(--ev) 3px 5px,transparent 5px 6px,var(--ev) 6px 8px);opacity:.75}
+.cbar .hd.ro{width:20px;height:20px;margin:-10px 0 0 -10px}.cbar .hd.ro::after{display:none}
+.cbar .hd.warn{border-color:var(--warnc)}.cbar .hd.warn::after{background:linear-gradient(90deg,var(--warnc) 0 2px,transparent 2px 3px,var(--warnc) 3px 5px,transparent 5px 6px,var(--warnc) 6px 8px)}
+.cbar .gh{cursor:grab}.cbar .gh:active{cursor:grabbing}
+.cbar .gh:focus-visible{outline:3px solid color-mix(in srgb,var(--ev) 50%,transparent);outline-offset:2px}
+.cbar .gh.draft{background:var(--ev)}.cbar .gh.draft::after{background:linear-gradient(90deg,#fff 0 2px,transparent 2px 3px,#fff 3px 5px,transparent 5px 6px,#fff 6px 8px)}
+.xsts{display:grid;grid-template-columns:repeat(var(--k),minmax(0,1fr));gap:1px;border:1px solid var(--rule);border-radius:12px;overflow:hidden;background:var(--rule)}
+.xs{min-width:0;padding:9px 12px;background:var(--surface)}
+.xs small{display:block;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xs b{display:block;font:600 16px var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xs b em{font:500 12px var(--sans);font-style:normal;color:var(--mute);margin-left:5px}
+.xs.hl b{color:color-mix(in srgb,var(--ev) 72%,var(--ink))}.xs.sun b{color:color-mix(in srgb,var(--pv) 65%,var(--ink))}
+.xs .mix{display:block;height:4px;margin-top:6px;border-radius:2px;overflow:hidden;background:#488fc2}.xs .mix i{display:block;height:100%;background:var(--pv)}
+.xbhint{margin:8px 0 0;font-size:12px;color:var(--faint);text-align:right}
+.xwarnb{margin:10px 0 0;padding:8px 12px;border-radius:10px;font-size:13px;background:color-mix(in srgb,var(--warnc) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--warnc) 35%,var(--rule))}
+@keyframes xflow{from{background-position:0 0}to{background-position:-40px 0}}
+@keyframes xglow{0%,100%{box-shadow:0 0 0 2px var(--ev),0 0 6px 1px color-mix(in srgb,var(--ev) 40%,transparent)}50%{box-shadow:0 0 0 2px var(--ev),0 0 16px 5px color-mix(in srgb,var(--ev) 62%,transparent)}}
+@keyframes xpulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
+@media (prefers-reduced-motion:reduce){.cbar .pl.mv,.cbar.chg .edge,.carh .cst.pill.on i{animation:none}}
+@media (max-width:600px){.xhero .xn{font-size:28px}.xhero .xn u{font-size:16px}.xwhen{align-items:flex-start;text-align:left;width:100%}.xsts{grid-template-columns:1fr 1fr}.xs:last-child:nth-child(odd){grid-column:span 2}.xbhint{text-align:left}}
 .xnote.warn{color:var(--warnc);font-weight:600}
-.cbar .lb i{font-style:normal}
-@media (max-width:600px){.xbacts,.xbhint{margin-left:0;flex-basis:100%}}
 .car.x.vb .xright .nowm{margin:6px 0 0}
 .xeyeh{display:flex;align-items:center;gap:6px;margin:14px 0 0}.xeyeh .xeyebrow{margin:0}
 .xnote{display:flex;align-items:center;gap:6px;margin:8px 0 0;font-size:13px;color:var(--mute)}.xnote.sun svg{flex:none;color:var(--pv)}.car.x.vb .xright .stats{margin-top:14px}
