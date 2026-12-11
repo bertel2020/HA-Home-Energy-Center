@@ -846,7 +846,7 @@ export const CARX_STYLE = `
 .carh .cst.pill.plug{color:var(--ink)}.carh .cst.pill.plug i{background:var(--ev);opacity:1}
 .carh .cst.pill.on{background:color-mix(in srgb,var(--ev) 14%,var(--surface));color:color-mix(in srgb,var(--ev) 72%,var(--ink))}
 .carh .cst.pill.on i{opacity:1;animation:xpulse 1.6s ease-in-out infinite}
-.xhero{display:flex;flex-wrap:wrap;align-items:last baseline;justify-content:space-between;gap:8px 24px;margin:16px 0 14px}
+.xhero{display:flex;flex-wrap:wrap;align-items:last baseline;justify-content:space-between;gap:8px 24px;margin:16px 14px 14px}
 .xhero p{margin:0}
 .xhero .hv{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
 .xhero .xn{font:600 34px/1 var(--mono);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
@@ -894,7 +894,7 @@ export const CARX_STYLE = `
 .xf{white-space:nowrap}.xf+.xf::before{content:"·";margin:0 8px;color:var(--faint)}
 .xf b{font:600 13px var(--mono);font-variant-numeric:tabular-nums;color:var(--ink)}.xf em{font-style:normal}
 .xf.hl b{color:color-mix(in srgb,var(--ev) 72%,var(--ink))}.xf.sun b{color:color-mix(in srgb,var(--pv) 65%,var(--ink))}
-.xbhint{margin:8px 0 0;font-size:12px;color:var(--faint);text-align:right}
+.xbhint{margin:8px 14px 0;font-size:12px;color:var(--faint);text-align:right}
 .xwarnb{margin:10px 0 0;padding:8px 12px;border-radius:10px;font-size:13px;background:color-mix(in srgb,var(--warnc) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--warnc) 35%,var(--rule))}
 @keyframes xflow{from{background-position:0 0}to{background-position:-40px 0}}
 @keyframes xglow{0%,100%{box-shadow:0 0 0 2px var(--ev),0 0 6px 1px color-mix(in srgb,var(--ev) 40%,transparent)}50%{box-shadow:0 0 0 2px var(--ev),0 0 16px 5px color-mix(in srgb,var(--ev) 62%,transparent)}}
