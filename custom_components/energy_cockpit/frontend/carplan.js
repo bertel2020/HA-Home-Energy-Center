@@ -249,7 +249,7 @@ function options(P, m) {
 function choiceOpts(P, m, k) {
   const alts = m.nx ? m.alts : null, dis = m.admin ? "" : " disabled";
   const sw = (label, items) => `<div class="xsw${items.length > 2 ? " n3" : ""}" role="group" aria-label="${esc(label)}">`
-    + items.map(([key, ic, txt, small, on]) => `<button type="button" data-sched="${key}" aria-pressed="${on}"${dis}><span>${uiIcon(ic, 14)}${esc(txt)}</span>${small ? `<small>${esc(small)}</small>` : ""}</button>`).join("") + "</div>";
+    + items.map(([key, ic, txt, small, on, open]) => `<button type="button" data-sched="${key}" aria-pressed="${on}"${on && open != null ? ` aria-expanded="${open}"` : ""}${dis}><span>${uiIcon(ic, 14)}${esc(txt)}</span>${small ? `<small>${esc(small)}${on && open != null ? `<i class="xmore${open ? " up" : ""}" aria-hidden="true">${uiIcon("chev", 11)}</i>` : ""}</small>` : ""}</button>`).join("") + "</div>";
   let rows = "";
   if (k === "smart") {
     if (m.prefers.length > 1) rows += sw(t("x.opt.prefer"), m.prefers.map((p) => [`pref-${p}`, PREF_ICON[p] || "spark", t(`x.pref.${p}`), alts?.[p] ? P._money(alts[p].cost_eur) : "", p === m.prefer]));
@@ -266,15 +266,18 @@ function choiceOpts(P, m, k) {
     const spd = [];
     if (m.slowKw != null) spd.push(["spd-slow", "leaf", t("x.spd.slow"), m.own ? kw(m.slowKw) : t("x.spd.slowSub", { kw: kw(m.slowKw) }), m.speed === "slow"]);
     spd.push(["spd-fast", "bolt", t("x.spd.fast"), ev?.max_kw ? kw(ev.max_kw) : "", m.speed === "fast"]);
-    if (m.own) spd.push(["spd-fixed", "sliders", t("x.spd.fixed"), kw(ampKw), m.speed === "fixed"]);
+    // The current and the amount are set now and then: their steppers open on a tap of the chosen
+    // option and close again by themselves, the value stays in the option.
+    const fine = P._xFine;
+    if (m.own) spd.push(["spd-fixed", "sliders", t("x.spd.fixed"), kw(ampKw), m.speed === "fixed", fine === "amp"]);
     if (spd.length > 1) rows += sw(t("x.opt.speed"), spd);
-    if (m.speed === "fixed") rows += `<div class="xfine"><span>${esc(t("x.amp.lbl", { n: ph }))}</span>${step("amp", t("x.amp.aria"), `${amps} A`, t("x.amp.less"), t("x.amp.more"))}</div>`;
+    if (m.speed === "fixed" && (fine === "amp" || spd.length < 2)) rows += `<div class="xfine"><span>${esc(t("x.amp.lbl", { n: ph }))}</span>${step("amp", t("x.amp.aria"), `${amps} A`, t("x.amp.less"), t("x.amp.more"))}</div>`;
     // How much: up to the goal, or an amount in kWh, after which "now" ends.
     const byAmt = !!set.by_amount, kwh = P._svVal("kwh", set.amount_kwh ?? 10);
     const goal = m.goal ?? ev?.target;
     rows += sw(t("x.opt.amount"), [["amt-0", "target", t("x.amt.goal"), goal != null ? pct(goal) : "", !byAmt],
-      ["amt-1", "battery", t("x.amt.kwh"), P._kwh(kwh, 0), byAmt]]);
-    if (byAmt) {
+      ["amt-1", "battery", t("x.amt.kwh"), P._kwh(kwh, 0), byAmt, fine === "kwh"]]);
+    if (byAmt && fine === "kwh") {
       const cons = ev?.consumption, add = cons ? Math.round(kwh / cons * 100) : null;
       const to = m.soc != null && m.cap ? Math.min(100, Math.round(m.soc + kwh / m.cap * 100)) : null;
       const note = [add ? `≈ +${add.toLocaleString(m.lc)} km` : "", to != null ? t("x.amt.to", { p: pct(to) }) : ""].filter(Boolean).join(" · ");
@@ -298,7 +301,12 @@ function statusParts(P, m) {
   else if (now.why === "short") { head = t("x.stat.short"); tone = "grid"; if (plan && nx) sub = t("x.stat.reach", { at: m.tm(nx.at), p: pct(m.reach(plan) ?? m.goal) }); }
   else if (now.why === "done") head = t("x.stat.done");
   else if (now.mode === "minpv") { head = t("x.stat.slow"); if (end) sub = t("x.stat.until", { end }); }
-  else if (now.why === "plan" && now.mode === "off") { head = t(m.prefer === "green" ? "x.stat.waitGreen" : m.fixed ? "x.stat.waitSun" : "x.stat.waitCheap"); tone = "wait"; if (w0) sub = t("x.stat.from", { at: m.tm(w0.from), end }); }
+  else if (now.why === "plan" && now.mode === "off") {
+    // Solar first: the sun when the first window has some, else the grid comes last, before leaving.
+    const sunny = m.prefer === "sun" || m.fixed;
+    head = t(m.prefer === "green" ? "x.stat.waitGreen" : !sunny ? "x.stat.waitCheap" : !w0 || w0.src !== "grid" ? "x.stat.waitSun" : "x.stat.waitLate");
+    tone = "wait"; if (w0) sub = t("x.stat.from", { at: m.tm(w0.from), end });
+  }
   else if (now.why === "plan") { head = t(now.mode === "pv" ? "x.stat.chargeSun" : "x.stat.chargeNow"); if (now.mode !== "pv") tone = "grid"; if (end) sub = t("x.stat.until", { end }); }
   else if (now.why === "strategy") { head = t("x.stat.now"); tone = "grid"; }
   else if (now.why === "cheap") { head = t("x.stat.cheap"); tone = "grid"; }
@@ -306,7 +314,7 @@ function statusParts(P, m) {
   const why = [];
   const gridKwh = (plan?.slots || []).reduce((a, s) => a + (s.grid_kwh || 0), 0);
   const price = P._data?.price, avg = gridKwh > 0.05 ? plan.slots.reduce((a, s) => a + (s.grid_kwh || 0) * s.price, 0) / gridKwh : null;
-  if (now.why === "plan" && now.mode === "off" && !m.fixed && m.prefer !== "green" && price != null && avg != null && avg < price - 0.005) why.push(t("x.why.cheap", { now: ct(price, m.lc), plan: ct(avg, m.lc) }));
+  if (now.why === "plan" && now.mode === "off" && !m.fixed && m.prefer === "cheap" && price != null && avg != null && avg < price - 0.005) why.push(t("x.why.cheap", { now: ct(price, m.lc), plan: ct(avg, m.lc) }));
   if (now.why === "plan" && now.mode === "off" && m.fixed && P._data?.surplus_w != null && ev.min_pv_kw) why.push(t("x.why.sun", { now: P._fmt(P._data.surplus_w), need: P._fmt(ev.min_pv_kw * 1000) }));
   if (now.why === "plan" && plan?.cost_eur > 0.005) why.push(t("x.why.cost", { eur: P._money(plan.cost_eur) }));
   const capped = sc.settings?.price_cap != null && price != null && price <= sc.settings.price_cap + 1e-6;
@@ -1010,6 +1018,8 @@ export const CARX_STYLE = `
 .xsw button[aria-pressed=true]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 3px color-mix(in srgb,var(--ink) 16%,transparent)}
 .xsw button small{font:500 11.5px var(--mono);color:var(--faint);font-variant-numeric:tabular-nums}
 .xsw button[aria-pressed=true] small{color:var(--ok)}
+.xsw small .xmore{display:inline-flex;vertical-align:-1px;margin-left:3px;color:var(--faint)}.xsw small .xmore.up svg{transform:rotate(180deg)}
+.xfine{animation:xfine .18s ease-out}@keyframes xfine{from{opacity:0;transform:translateY(-4px)}}@media (prefers-reduced-motion:reduce){.xfine{animation:none}}
 .xfine{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;padding:5px 6px 5px 10px;border-radius:10px;background:var(--surface);border:1px solid var(--rule)}
 .xfine>span:first-child{font-size:12.5px;color:var(--mute)}
 .xstep{display:inline-flex;align-items:center;border:1px solid var(--rule-strong);border-radius:9px;overflow:hidden;background:var(--surface)}

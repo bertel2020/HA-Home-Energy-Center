@@ -2532,7 +2532,9 @@ class EnergyCockpitPanel extends HTMLElement {
         dr[k] = { v, at: Date.now(), sent: false };
         clearTimeout(tm[k]);
         tm[k] = setTimeout(() => { if (dr[k]) { dr[k].sent = true; dr[k].at = Date.now(); } send(k === "amps" ? { amps: v } : { amount_kwh: v }); }, 700);
+        this._xFine = k === "amps" ? "amp" : "kwh";
         this._renderCar();
+        this._fineOpen(this._xFine);
         this.shadowRoot.querySelector(`[data-sched="${a}"]`)?.focus();
         return;
       }
@@ -2544,12 +2546,34 @@ class EnergyCockpitPanel extends HTMLElement {
         if (a.startsWith("spd-")) change.speed = a.slice(4);
         if (a.startsWith("amt-")) change.by_amount = a === "amt-1";
         send(change);
+        if (a === "spd-fixed" || a === "amt-1") this._fineOpen(a === "amt-1" ? "kwh" : "amp");
+      }
+      // The chosen "fixed" or "amount" again opens or closes its stepper; choosing it opens it.
+      else if (a === "spd-fixed" || a === "amt-1") {
+        const f = a === "amt-1" ? "kwh" : "amp", set = sc?.settings || {};
+        const chosen = a === "amt-1" ? !!set.by_amount : set.speed === "fixed";
+        if (!chosen) { send(a === "amt-1" ? { by_amount: true } : { speed: "fixed" }); this._fineOpen(f); }
+        else this._fineOpen(this._xFine === f ? null : f);
       }
       else if (a.startsWith("amt-")) { if (!!sc?.settings?.by_amount !== (a === "amt-1")) send({ by_amount: a === "amt-1" }); }
       else if (a.startsWith("pref-")) { if (sc?.settings?.prefer !== a.slice(5)) send({ prefer: a.slice(5) }); }
       else if (a === "once-0" || a === "once-1") { const k = a === "once-1" ? "single" : "smart"; if (cur !== k) send({ choice: k }); }
       else if (a.startsWith("spd-")) { if ((sc?.settings?.speed || "fast") !== a.slice(4)) send({ speed: a.slice(4) }); }
     });
+  }
+
+  // One stepper of the "now" tile at a time, open while it is used: it closes 6 s after the last
+  // tap, later while the pointer or the focus is still on it.
+  _fineOpen(f) {
+    clearTimeout(this._xFineT);
+    if (this._xFine !== f) { this._xFine = f; this._renderCar(); }
+    if (!f) return;
+    const close = () => {
+      const el = this.shadowRoot.querySelector(".xfine");
+      if (el && (el.matches(":hover") || el.contains(this.shadowRoot.activeElement))) { this._xFineT = setTimeout(close, 3000); return; }
+      this._xFine = null; this._renderCar();
+    };
+    this._xFineT = setTimeout(close, 6000);
   }
 
   _ask(title, text) {
