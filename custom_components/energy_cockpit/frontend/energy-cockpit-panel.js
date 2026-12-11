@@ -835,7 +835,7 @@ class EnergyCockpitPanel extends HTMLElement {
     const $ = (id) => this.shadowRoot.getElementById(id);
     wirePopovers(this.shadowRoot, signal);
     this._wireHover();
-    // Colour scheme of this device, shown in the settings page under its heading.
+    // How the cockpit looks on this device, shown at the end of the settings page.
     const look = Object.assign(document.createElement("section"), { className: "card look" });
     const scheme = this._scheme();
     // Built like the settings cards below it: icon head, then the choice.
@@ -843,8 +843,7 @@ class EnergyCockpitPanel extends HTMLElement {
       // Each choice with its name on the left, as in the settings cards; one note for all three.
       + `<div class="lookb"><span class="ll" id="lookc">${esc(t("scheme.colors"))}</span><div class="seg" role="group" aria-labelledby="lookc">${SCHEMES.map((k) => `<button type="button" data-scheme="${k}" aria-pressed="${k === scheme}">${esc(t(`scheme.${k}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"><span class="ll" id="looks">${esc(t("look.title"))}</span><div class="seg" role="group" aria-labelledby="looks">${LOOKS.map((k) => `<button type="button" data-look="${k}" aria-pressed="${k === this._look()}">${esc(t(`look.${k}`))}</button>`).join("")}</div><p>${esc(t("look.note"))}</p></div>`
-      + `<div class="lookb"><span class="ll" id="lookm">${esc(t("scheme.mode"))}</span><div class="seg" role="group" aria-labelledby="lookm">${MODES_LOOK.map((k) => `<button type="button" data-mode-look="${k}" aria-pressed="${k === this._mode()}">${esc(t(`scheme.m.${k}`))}</button>`).join("")}</div><p>${esc(t("scheme.note"))}</p></div>`
-      + `<p class="lookn">${esc(t("scheme.device"))}</p>`;
+      + `<div class="lookb"><span class="ll" id="lookm">${esc(t("scheme.mode"))}</span><div class="seg" role="group" aria-labelledby="lookm">${MODES_LOOK.map((k) => `<button type="button" data-mode-look="${k}" aria-pressed="${k === this._mode()}">${esc(t(`scheme.m.${k}`))}</button>`).join("")}</div><p>${esc(t("scheme.note"))}</p></div>`;
     look.addEventListener("click", (e) => {
       const m = e.target.closest("[data-mode-look]");
       if (m) {

@@ -21,7 +21,7 @@ from .const import (
     CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_ENABLED_STATE, CONF_EV_PHASES, DEFAULT_EV_PHASES, CONF_ICONS, CONF_NAMES,
     DEFAULT_BATTERY_RESERVE, DEFAULT_EV_CONSUMPTION, DEFAULT_EV_MAX_KW, DEFAULT_EV_MIN_PV_KW,
     DEFAULT_EV_TARGET,
-    CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_CAPACITY,
+    CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_CAPACITY, CONF_EV_CAPACITY_ENTITY,
     CONF_EV_POWER, CONF_EV_SOC, CONF_FEED_IN, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER,
     CONF_FEED_IN_ENTITY, CONF_PRICE, CONF_PRICE_ENTITY, CONF_PV_POWER, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
     DEFAULT_PRICE_CT, DEFAULT_STALE_MINUTES, DOMAIN, NAME, PRICE_UNITS,
@@ -109,6 +109,7 @@ def car_schema(v: dict[str, Any]) -> vol.Schema:
         _opt(CONF_EV_SOC_MORE, v): SENSOR_MULTI,
         _opt(CONF_EV_REFRESH, v): REFRESH,
         _opt(CONF_EV_CAPACITY, v): KWH,
+        _opt(CONF_EV_CAPACITY_ENTITY, v): SETTING_ENTITY,
         vol.Required(CONF_EV_TARGET, default=v.get(CONF_EV_TARGET, DEFAULT_EV_TARGET)): PERCENT,
         _opt(CONF_EV_CAR_LIMIT, v): CAR_LIMIT,
         vol.Required(CONF_EV_CAR_LIMIT_WRITE, default=v.get(CONF_EV_CAR_LIMIT_WRITE, False)): SWITCH,
@@ -201,6 +202,15 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
             errors[key] = "entity_not_found"
         elif not state.attributes.get("restored") and unit not in SETTING_UNITS[kind]:
             errors[key] = {"kwh": "invalid_energy_unit", "w": "invalid_unit", "pct": "invalid_percent_unit"}[kind]
+    for _, key, kind in ((CONF_EV_CAPACITY, CONF_EV_CAPACITY_ENTITY, "kwh"),):
+        if not data.get(key):
+            continue
+        state = hass.states.get(data[key])
+        unit = str((state.attributes if state else {}).get(ATTR_UNIT_OF_MEASUREMENT, "")).replace(" ", "").lower()
+        if state is None:
+            errors[key] = "entity_not_found"
+        elif not state.attributes.get("restored") and unit not in SETTING_UNITS[kind]:
+            errors[key] = "invalid_energy_unit"
     meter = hass.states.get(data[CONF_EV_ENERGY]) if data.get(CONF_EV_ENERGY) else None
     if meter is not None and str(meter.attributes.get(ATTR_UNIT_OF_MEASUREMENT, "")).replace(" ", "").lower() not in ("wh", "kwh", "mwh"):
         errors[CONF_EV_ENERGY] = "invalid_energy_unit"

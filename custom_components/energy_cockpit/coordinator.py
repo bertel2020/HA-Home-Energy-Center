@@ -33,7 +33,7 @@ from .const import (
     DEFAULT_EV_TARGET, SCHEDULE_PV_MODES, SCHEDULE_STORE_VERSION,
     CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER, CONF_ICONS, CONF_NAMES,
     CONF_EV_SOC, CONF_FEED_IN, CONF_FEED_IN_ENTITY, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE,
-    CONF_EV_CAPACITY, CONF_PRICE_ENTITY, CONF_PV_POWER, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
+    CONF_EV_CAPACITY, CONF_EV_CAPACITY_ENTITY, CONF_PRICE_ENTITY, CONF_PV_POWER, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
     DEFAULT_PRICE_CT, SCHEDULE_LOG_SIZE, DEFAULT_STALE_MINUTES, DOMAIN, BALANCE_TTL_S, HISTORY_TTL_S, PRICE_UNITS, REFRESH_COOLDOWN_S,
     STALE_CHECK_INTERVAL_S, CONF_EV_ON_STOP, CONF_EV_FAILSAFE, DEFAULT_EV_ON_STOP, DEFAULT_BLIND_KWH, OTHER_HINT_KWH, FAILSAFE_TIMEOUT_S, FAILSAFE_BEAT_S,
     START_GRACE_S,
@@ -225,7 +225,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                c.get(CONF_BATTERY_SOC), c.get(CONF_EV_POWER), c.get(CONF_EV_SOC), c.get(CONF_PRICE_ENTITY),
                c.get(CONF_EV_CAR_LIMIT), c.get(CONF_EV_MODE_ENTITY), c.get(CONF_EV_CONNECTED),
                c.get(CONF_EV_CURRENT), c.get(CONF_EV_ENABLE), c.get(CONF_EV_ENABLED_STATE), c.get(CONF_EV_FAULT), c.get(CONF_EV_STATUS),
-               c.get(CONF_EV_CONSUMPTION_ENTITY), c.get(CONF_EV_PHASE_SWITCH)]
+               c.get(CONF_EV_CONSUMPTION_ENTITY), c.get(CONF_EV_PHASE_SWITCH), c.get(CONF_EV_CAPACITY_ENTITY)]
         ids += c.get(CONF_EV_SOC_MORE) or []
         ids += [c.get(ent) for _, ent, _ in BATTERY_SETTINGS] + [c.get(CONF_FEED_IN_ENTITY)]
         ids += c.get(CONF_PV_POWER, []) + c.get(CONF_CONSUMERS, [])
@@ -333,6 +333,13 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             return float(st.state)
         except ValueError:
             return None
+
+    def ev_capacity(self) -> float | None:
+        """The car's battery size in kWh: from its entity where one is set and usable, else the number."""
+        ent = self.conf.get(CONF_EV_CAPACITY_ENTITY)
+        st = self._state(ent)
+        value = setting_value(self._number(ent), st.attributes.get(ATTR_UNIT_OF_MEASUREMENT), "kwh") if st else None
+        return round(value, 3) if value else self.conf.get(CONF_EV_CAPACITY)
 
     def battery_conf(self) -> dict[str, Any]:
         """The settings with each battery value read from its entity where one is set and usable."""
@@ -734,7 +741,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             return None
         self._soc_reading = newest(self._soc_readings())
         self._learn_efficiency()
-        value = estimate(self._soc_reading, self._energy, self.conf.get(CONF_EV_CAPACITY), self._plugged_at, self.eta())
+        value = estimate(self._soc_reading, self._energy, self.ev_capacity(), self._plugged_at, self.eta())
         return None if value is None else round(value, 1)
 
     @property
@@ -746,7 +753,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
     def _learn_efficiency(self) -> None:
         """A rise of the own car's level between two readings, against the wallbox's energy: one sample."""
         w = self.inputs.ev if self.inputs else None
-        sample = self.efficiency.observe(self._soc_reading, self._eff_energy(), self.conf.get(CONF_EV_CAPACITY), self._plugged_at,
+        sample = self.efficiency.observe(self._soc_reading, self._eff_energy(), self.ev_capacity(), self._plugged_at,
                                          self.ev_connected(), self.phases_now(), (w or 0.0) > 100)
         if sample is not None:
             self.sched["eff"] = self.efficiency.samples
@@ -785,7 +792,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         Only with a reading of the own car taken well after plugging in, so a car that is slow to
         report is not taken for another one.
         """
-        r, cap, at = self._soc_reading, self.conf.get(CONF_EV_CAPACITY), self._plugged_at
+        r, cap, at = self._soc_reading, self.ev_capacity(), self._plugged_at
         if self.sched.get("other_car") or r is None or not cap or at is None or self._plug_soc is None or self.ev_connected() is not True:
             return False
         kwh = self.plug_kwh()
@@ -860,7 +867,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         if r is None or r.at <= at:
             return
         self._back = False
-        cap, e = self.conf.get(CONF_EV_CAPACITY), self._eff_energy()
+        cap, e = self.ev_capacity(), self._eff_energy()
         came = r.value - (e.since(at) - e.since(r.at)) * self.eta() / float(cap) * 100 if cap else None
         temps = [t for t in (left.get("temp"), self.temp_at()) if t is not None]
         cold = cold_factor(sum(temps) / len(temps)) if temps else 0.0
@@ -1180,13 +1187,13 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         if goal is None:
             return None
         if unit == "kWh":
-            soc, cap = self.inputs.ev_soc if self.inputs else None, self.conf.get(CONF_EV_CAPACITY)
+            soc, cap = self.inputs.ev_soc if self.inputs else None, self.ev_capacity()
             if soc is None or not cap or left_kwh is None:
                 return None
             return max(0.0, min(100.0, soc + left_kwh * self.eta() / float(cap) * 100))
         if unit == "km":
             c = self.conf
-            return soc_for_km(float(goal), c.get(CONF_EV_CAPACITY), self.ev_consumption(at))
+            return soc_for_km(float(goal), self.ev_capacity(), self.ev_consumption(at))
         return max(0.0, min(100.0, float(goal)))
 
     def _schedule(self, plan: dict[str, Any], max_kw: float, min_pv_kw: float) -> dict[str, Any]:
@@ -1209,7 +1216,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         }
         # "free": no departure at all until one is chosen again; the weekly plan rests meanwhile.
         appt = None if sc.get("free") else next_appointment(now, sc.get("week"), sc.get("days"), tz, self._calendar)
-        soc, cap = plan.get("soc"), c.get(CONF_EV_CAPACITY)
+        soc, cap = plan.get("soc"), self.ev_capacity()
         min_soc = sc.get("min_soc")
         below_min = soc is not None and min_soc is not None and soc < min_soc
         if appt:
@@ -2121,7 +2128,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         rate = self.now_kw() or max_kw  # "now" at a fixed current charges slower
         connected = self.ev_connected()
         plan = ev_plan(
-            soc=inp.ev_soc if inp else None, target=self.ev_target(), capacity_kwh=c.get(CONF_EV_CAPACITY),
+            soc=inp.ev_soc if inp else None, target=self.ev_target(), capacity_kwh=self.ev_capacity(),
             max_kw=rate, min_pv_kw=min_pv, price_eur_kwh=self.price_eur_kwh(),
             charging_w=inp.ev if inp else None, connected=connected,
             consumption=self.ev_consumption(),
@@ -2129,7 +2136,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         )
         return {
             "id": c[CONF_EV_POWER], "name": self.car_name(), "w": inp.ev if inp else None,
-            "soc": inp.ev_soc if inp else None, "soc_info": self._soc_info(), "capacity_kwh": c.get(CONF_EV_CAPACITY),
+            "soc": inp.ev_soc if inp else None, "soc_info": self._soc_info(), "capacity_kwh": self.ev_capacity(),
             "consumption": self.ev_consumption(),
             "consumption_from": c.get(CONF_EV_CONSUMPTION_ENTITY) if self._consumption_read() is not None else None,
             "target": self.ev_target(),

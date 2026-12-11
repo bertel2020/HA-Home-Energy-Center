@@ -1567,6 +1567,28 @@ async def test_battery_values_from_entities(hass: HomeAssistant) -> None:
     assert coord.battery_conf()["battery_capacity"] == 5.0
 
 
+async def test_car_battery_size_from_an_entity(hass: HomeAssistant) -> None:
+    """The car's battery size may come from an entity; the fixed number stays the fallback."""
+    from custom_components.energy_cockpit.config_flow import validate
+
+    _states(hass)
+    hass.states.async_set("sensor.wallbox", "0", W)
+    hass.states.async_set("sensor.car_cap", "77000", {ATTR_UNIT_OF_MEASUREMENT: "Wh"})
+    conf = {**MAPPING, "ev_power": "sensor.wallbox", "ev_capacity": 60, "ev_capacity_entity": "sensor.car_cap"}
+    assert validate(hass, conf) == {}
+    assert validate(hass, {**conf, "ev_capacity_entity": "sensor.house"}) == {"ev_capacity_entity": "invalid_energy_unit"}
+    assert validate(hass, {**conf, "ev_capacity_entity": "sensor.gone"}) == {"ev_capacity_entity": "entity_not_found"}
+
+    entry = MockConfigEntry(domain=DOMAIN, data=conf)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coord = entry.runtime_data
+    assert coord.ev_capacity() == 77
+    hass.states.async_set("sensor.car_cap", "unavailable", {ATTR_UNIT_OF_MEASUREMENT: "Wh"})
+    assert coord.ev_capacity() == 60
+
+
 async def test_price_feed_in_and_target_fall_back_to_fixed_values(hass: HomeAssistant) -> None:
     """Price and feed-in tariff from entities; while one has no value, the fixed number applies."""
     from custom_components.energy_cockpit.config_flow import validate

@@ -18,6 +18,7 @@ CONF_BATTERY_SOC: Final = "battery_soc"
 CONF_EV_POWER: Final = "ev_power"
 CONF_EV_SOC: Final = "ev_soc"
 CONF_EV_CAPACITY: Final = "ev_capacity"
+CONF_EV_CAPACITY_ENTITY: Final = "ev_capacity_entity"  # the car's battery size from an entity; the number above is the fallback
 CONF_EV_TARGET: Final = "ev_target"  # fixed target charge level in %
 CONF_EV_CAR_LIMIT: Final = "ev_car_limit"  # the car's own charge limit (read only, %)
 CONF_EV_MODE_ENTITY: Final = "ev_mode_entity"  # e.g. evcc charge mode (select)

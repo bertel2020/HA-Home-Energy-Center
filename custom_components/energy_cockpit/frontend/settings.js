@@ -2,7 +2,8 @@
 // The server validates again (units, existence) and reloads the entry; this page only offers
 // fitting entities, hides fields that do not apply yet and keeps explanations behind "i" buttons.
 
-import { esc, info, uiIcon } from "./ui.js";
+// With the same cache-busting query as this file, so an update never pairs it with an old ui.js.
+const { esc, info, uiIcon } = await import(new URL(`./ui.js${new URL(import.meta.url).search}`, import.meta.url));
 
 // Error codes from the server; texts in i18n.js as set.err.<code>.
 const errText = (t, code) => { const k = `set.err.${code}`, v = t(k); return v === k ? code : v; };
@@ -69,13 +70,15 @@ const KINDS = {
 };
 
 // adv: behind "more options"; when: only shown once that field has a value; unless: hidden once it has one;
+// grp: the sub-group of a section with groups; need: a note while empty says what is missing without it;
+// sign: a sign switch that says live what the power sensor's value means with it; t "name": the own name of the sensor in "of";
 // rename: the chosen sensor gets an own display name; button: only shown while that field holds a button; helper: while it holds a helper or a button; ent: the number may come from an entity of
 // that kind instead, stored as <key>_entity, with the number kept as the fallback.
 // Labels and help texts come from i18n.js: set.sec.<id>, set.f.<key>, set.h.<key> (help: true).
 const SECTIONS = [
   { id: "grid", icon: "grid", fields: [
     { k: "grid_power", kind: "power", req: true, help: true },
-    { k: "grid_invert", t: "bool", help: true },
+    { k: "grid_invert", t: "bool", help: true, sign: "grid_power" },
     { k: "house_power", kind: "power", adv: true, help: true },
     { k: "stale_minutes", t: "num", unit: "min", min: 0, max: 60, step: 1, def: 0, adv: true, help: true },
   ] },
@@ -85,35 +88,40 @@ const SECTIONS = [
     { k: "battery_soc", kind: "soc", when: "battery_power" },
     { k: "battery_capacity", t: "num", unit: "kWh", min: 0.1, max: 250, step: 0.1, when: "battery_power", help: true, ent: "kwh" },
     { k: "battery_reserve", t: "num", unit: "%", min: 0, max: 100, step: 1, def: 10, when: "battery_power", help: true, ent: "pct" },
+    { k: "battery_invert", t: "bool", when: "battery_power", help: true, sign: "battery_power" },
     { k: "battery_max_discharge", t: "num", unit: "W", min: 50, max: 50000, step: 10, when: "battery_power", adv: true, help: true, ent: "w" },
     { k: "battery_efficiency", t: "num", unit: "%", min: 30, max: 100, step: 1, when: "battery_power", adv: true, help: true, ent: "pct" },
-    { k: "battery_invert", t: "bool", when: "battery_power", adv: true, help: true },
-  ] },
-  { id: "car", icon: "car", fields: [
-    { k: "ev_power", kind: "power", rename: true },
-    { k: "ev_soc", kind: "soc", when: "ev_power" },
-    { k: "ev_soc_more", kind: "soc", multi: true, when: "ev_soc", adv: true, help: true },
-    { k: "ev_refresh", kind: "refresh", when: "ev_soc", adv: true, help: true },
-    { k: "ev_capacity", t: "num", unit: "kWh", min: 1, max: 250, step: 0.1, when: "ev_power" },
-    { k: "ev_connected", kind: "plug", when: "ev_power", help: true },
-    { k: "ev_current", kind: "current", when: "ev_power", help: true },
-    { k: "ev_enable", kind: "enable", when: "ev_power", help: true },
-    { k: "ev_disable", kind: "disable", when: "ev_power", button: "ev_enable", help: true },
-    { k: "ev_enabled_state", kind: "enstate", when: "ev_power", helper: "ev_enable", adv: true, help: true },
-    { k: "ev_phases", t: "seg", opts: [1, 3], def: 3, when: "ev_current", help: true, wide: true },
-    { k: "ev_min_current", t: "num", unit: "A", min: 1, max: 80, step: 1, when: "ev_current", help: true, amps: "min" },
-    { k: "ev_max_current", t: "num", unit: "A", min: 1, max: 80, step: 1, when: "ev_current", help: true, amps: "max" },
-    { k: "ev_phase_switch", kind: "phase", when: "ev_current", adv: true, help: true },
-    { k: "ev_start_delay", t: "num", unit: "min", min: 0, max: 30, step: 0.5, def: 1, when: "ev_current", adv: true, help: true },
-    { k: "ev_stop_delay", t: "num", unit: "min", min: 0, max: 30, step: 0.5, def: 3, when: "ev_current", adv: true, help: true },
-    { k: "ev_on_stop", t: "seg", opts: ["auto", "keep", "min", "stop"], def: "auto", when: "ev_current", adv: true, help: true, wide: true },
-    { k: "ev_failsafe", kind: "script", when: "ev_current", adv: true, help: true },
+      ] },
+  { id: "car", icon: "car", groups: ["box", "car", "ctl"], fields: [
+    // The wallbox: what it measures and whether a car is in.
+    { k: "ev_power", kind: "power", grp: "box" },
+    { k: "ev_connected", kind: "plug", when: "ev_power", help: true, grp: "box" },
+    // The car: its name, charge level, battery and limit.
+    { k: "ev_name", t: "name", of: "ev_power", when: "ev_power", grp: "car" },
+    { k: "ev_soc", kind: "soc", when: "ev_power", need: true, grp: "car" },
+    { k: "ev_capacity", t: "num", unit: "kWh", min: 1, max: 250, step: 0.1, when: "ev_power", ent: "kwh", need: true, grp: "car" },
+    { k: "ev_car_limit", kind: "target", when: "ev_power", help: true, grp: "car" },
+    { k: "ev_car_limit_write", t: "bool", when: "ev_car_limit", help: true, grp: "car" },
+    { k: "ev_soc_more", kind: "soc", multi: true, when: "ev_soc", help: true, grp: "car" },
+    { k: "ev_refresh", kind: "refresh", when: "ev_soc", help: true, grp: "car" },
+    // Steering the wallbox: current, start and stop, phases and what happens when the cockpit lets go.
+    { k: "ev_current", kind: "current", when: "ev_power", help: true, grp: "ctl" },
+    { k: "ev_enable", kind: "enable", when: "ev_power", help: true, grp: "ctl" },
+    { k: "ev_disable", kind: "disable", when: "ev_power", button: "ev_enable", help: true, grp: "ctl" },
+    { k: "ev_enabled_state", kind: "enstate", when: "ev_power", helper: "ev_enable", help: true, grp: "ctl" },
+    { k: "ev_phase_switch", kind: "phase", when: "ev_current", help: true, grp: "ctl" },
+    { k: "ev_phases", t: "seg", opts: [1, 3], def: 3, when: "ev_current", help: true, wide: true, grp: "ctl" },
+    { k: "ev_min_current", t: "num", unit: "A", min: 1, max: 80, step: 1, when: "ev_current", help: true, amps: "min", grp: "ctl" },
+    { k: "ev_max_current", t: "num", unit: "A", min: 1, max: 80, step: 1, when: "ev_current", help: true, amps: "max", grp: "ctl" },
+    { k: "ev_start_delay", t: "num", unit: "min", min: 0, max: 30, step: 0.5, def: 1, when: "ev_current", help: true, grp: "ctl" },
+    { k: "ev_stop_delay", t: "num", unit: "min", min: 0, max: 30, step: 0.5, def: 3, when: "ev_current", help: true, grp: "ctl" },
+    { k: "ev_on_stop", t: "seg", opts: ["auto", "keep", "min", "stop"], def: "auto", when: "ev_current", help: true, wide: true, grp: "ctl" },
+    { k: "ev_failsafe", kind: "script", when: "ev_current", help: true, grp: "ctl" },
+    // Rarely needed.
     { k: "ev_energy", kind: "energy", when: "ev_power", adv: true, help: true },
     { k: "ev_fault", kind: "fault", when: "ev_current", adv: true, help: true },
     { k: "ev_status", kind: "status", when: "ev_current", adv: true, help: true },
     { k: "ev_mode_entity", kind: "mode", when: "ev_power", unless: "ev_current", adv: true, help: true },
-    { k: "ev_car_limit", kind: "target", when: "ev_power", help: true },
-    { k: "ev_car_limit_write", t: "bool", when: "ev_car_limit", help: true },
     // With own control both follow from the current range and the phases.
     { k: "ev_max_kw", t: "num", unit: "kW", min: 0.5, max: 50, step: 0.1, def: 11, when: "ev_power", unless: "ev_current", adv: true },
     { k: "ev_min_pv_kw", t: "num", unit: "kW", min: 0.5, max: 50, step: 0.1, def: 1.4, when: "ev_power", unless: "ev_current", adv: true, help: true },
@@ -139,7 +147,7 @@ const SECTIONS = [
 const ROLES = ["grid_power", "house_power", "pv_power", "battery_power", "ev_power", "consumers"];
 // A sign switch only comes along from the Energy dashboard together with its power sensor.
 const PAIRED = { grid_invert: "grid_power", battery_invert: "battery_power", battery_soc: "battery_power" };
-const FIELDS = Object.fromEntries(SECTIONS.flatMap((s) => s.fields.flatMap((f) => [[f.k, { ...f, section: s.id }],
+const FIELDS = Object.fromEntries(SECTIONS.flatMap((s) => s.fields.filter((f) => f.t !== "name").flatMap((f) => [[f.k, { ...f, section: s.id }],
   // The entity alternative of a number: its own key, shown inside the number's field.
   ...(f.ent ? [[`${f.k}_entity`, { k: `${f.k}_entity`, kind: f.ent, of: f.k, when: f.when, adv: f.adv, section: s.id }]] : [])])));
 
@@ -212,6 +220,15 @@ export const SETTINGS_STYLE = `
 .set .nmf{flex:1;min-width:0;padding:4px 8px;border:1px solid var(--rule-strong);border-radius:8px;background:var(--surface);color:var(--ink);font:500 14px/1.35 var(--sans)}
 .set .nmf::placeholder{color:var(--faint)}
 .set .nmf:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+.chip .nmw{display:flex;align-items:center;gap:2px;min-width:0}
+.chip .nmw .pen{flex:none;display:grid;color:var(--faint);pointer-events:none}
+.chip .nmi:focus+.pen{visibility:hidden}
+.chip .nmi{field-sizing:content;width:auto;min-width:4ch;max-width:100%}
+.set .num.nm input{font:500 15px var(--sans)}
+.set .num.nm input::placeholder{color:var(--faint)}
+.set h4.sgrp{grid-column:1/-1;margin:8px 0 -4px;padding-top:14px;border-top:1px solid var(--rule);font-size:14px;font-weight:600;color:var(--ink)}
+.set h4.sgrp:first-child{margin-top:0;padding-top:0;border-top:0}
+.set .shead small.gap{color:var(--warning-color,#b45309);font-weight:500}
 .chip .tx small{font-size:12px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chip .val{font-family:var(--mono);font-size:13px;color:var(--mute);white-space:nowrap}
 .add{align-self:flex-start}
@@ -355,10 +372,12 @@ export class SettingsView {
       <div class="intro"><h2 class="sr">${esc(t("settings"))}</h2><p>${esc(t("set.intro"))}</p></div>
       ${this._suggestCard()}
       ${SECTIONS.map((s) => this._section(s)).join("")}
+      <div class="lookslot"></div>
       ${this.dirty || this.busy ? `<div class="savebar" role="region" aria-label="${esc(t("set.unsaved"))}"><span>${esc(t(this.busy ? "set.saving" : "set.unsaved"))}</span><button type="button" class="btn" data-act="reset"${this.busy ? " disabled" : ""}>${esc(t("set.discard"))}</button><button type="button" class="btn primary" data-act="save"${this.busy ? " disabled" : ""}>${uiIcon("check", 18)}${esc(t("set.save"))}</button></div>` : ""}
     </div>`;
-    // The panel's data check sits right under the heading; it is one element that survives renders.
-    if (this.ctx.top) h.querySelector(".intro").after(this.ctx.top);
+    // How the cockpit looks on this device: not saved with the settings, so it comes last, apart from them.
+    // It is one element that survives renders.
+    if (this.ctx.top) h.querySelector(".lookslot").replaceWith(this.ctx.top);
     // Focus the search only when the picker itself caused this render (open, pick, keys).
     if (this.openKey && this._focusPick) {
       this._focusPick = false;
@@ -372,22 +391,37 @@ export class SettingsView {
   _section(s) {
     const shown = s.fields.filter((f) => this._visible(f));
     const main = shown.filter((f) => !f.adv), adv = shown.filter((f) => f.adv);
+    const body = s.groups
+      ? s.groups.map((g) => main.filter((f) => f.grp === g)).filter((fs) => fs.length)
+        .map((fs) => `<h4 class="sgrp">${esc(this.t(`set.grp.${fs[0].grp}`))}</h4>${fs.map((f) => this._field(f)).join("")}`).join("")
+      : main.map((f) => this._field(f)).join("");
     const advErr = adv.some((f) => this.errors[f.k] || (f.ent && this.errors[`${f.k}_entity`]));
     const color = { grid: "grid", sources: "pv", car: "ev", loads: "mute", tariff: "accent" }[s.id];
     return `<section class="card" aria-labelledby="sh-${s.id}">
-      <div class="shead" style="--c:var(--${color})"><span class="sic">${this.ctx.icon(s.icon)}</span><h3 id="sh-${s.id}">${esc(this.t(`set.sec.${s.id}`))}</h3><small>${esc(this._summary(s))}</small></div>
-      <div class="fields">${main.map((f) => this._field(f)).join("")}
+      <div class="shead" style="--c:var(--${color})"><span class="sic">${this.ctx.icon(s.icon)}</span><h3 id="sh-${s.id}">${esc(this.t(`set.sec.${s.id}`))}</h3>${this._summary(s)}</div>
+      <div class="fields">${body}
       ${adv.length ? `<details class="adv"${advErr || this._advOpen?.[s.id] ? " open" : ""} data-sec="${s.id}"><summary>${esc(this.t("set.more"))} ${uiIcon("chev", 16)}</summary><div class="fields">${adv.map((f) => this._field(f)).join("")}</div></details>` : ""}
       </div></section>`;
   }
 
+  // The head's note: what is set up, or the first gap that keeps something from working.
   _summary(s) {
-    const d = this.draft, n = (k) => (d[k] || []).length, t = this.t, opt = t("set.sum.optional");
-    if (s.id === "grid") return t(d.grid_power ? "set.sum.ok" : "set.sum.noGrid");
-    if (s.id === "sources") return [n("pv_power") ? t("set.sum.pv", { n: n("pv_power") }) : "", d.battery_power ? t("set.sum.bat") : ""].filter(Boolean).join(" · ") || opt;
-    if (s.id === "car") return d.ev_power ? t("set.sum.ok") : opt;
-    if (s.id === "loads") return n("consumers") ? t("set.sum.devices", { n: n("consumers") }) : opt;
-    return d.price_entity ? t("set.sum.priceSensor") : `${Number(d.price ?? 30).toLocaleString(this._locale, { maximumFractionDigits: 2 })} ct/kWh`;
+    const d = this.draft, n = (k) => (d[k] || []).length, t = this.t, has = (k) => !!d[k] || d[k] === 0 || !!d[`${k}_entity`];
+    const out = (txt, gap) => `<small${gap ? ' class="gap"' : ""}>${esc(txt)}</small>`;
+    if (s.id === "grid") return d.grid_power ? out(t(d.house_power ? "set.sum.gridHouse" : "set.sum.grid")) : out(t("set.sum.noGrid"), true);
+    if (s.id === "sources") {
+      if (d.battery_power && !has("battery_capacity")) return out(t("set.sum.noBatCap"), true);
+      return out([n("pv_power") ? t("set.sum.pv", { n: n("pv_power") }) : "", d.battery_power ? t("set.sum.bat") : ""].filter(Boolean).join(" · ") || t("set.sum.optional"));
+    }
+    if (s.id === "car") {
+      if (!d.ev_power) return out(t("set.sum.optional"));
+      if (!d.ev_soc) return out(t("set.sum.noSoc"), true);
+      if (!has("ev_capacity")) return out(t("set.sum.noCap"), true);
+      return out(t(d.ev_current && d.ev_enable ? "set.sum.steers" : "set.sum.measures"));
+    }
+    if (s.id === "loads") return out(n("consumers") ? t("set.sum.devices", { n: n("consumers") }) : t("set.sum.optional"));
+    const price = d.price_entity ? t("set.sum.priceSensor") : `${Number(d.price ?? 30).toLocaleString(this._locale, { maximumFractionDigits: 2 })} ct/kWh`;
+    return out(d.dynamic_price_entity ? `${price} · ${t("set.sum.dyn")}` : price);
   }
 
   _visible(f) {
@@ -406,6 +440,7 @@ export class SettingsView {
     // Help texts may hold simple markup (<strong>), so they are not escaped.
     const label = `<span class="fl" id="fl-${f.k}">${esc(name)}${f.req ? '<em aria-hidden="true">*</em>' : ""}${f.help ? info(t(`set.h.${f.k}`), t("set.help", { l: name })) : ""}${src}</span>`;
     let ctl;
+    if (f.t === "name") return this._carName(f);
     if (byEnt) {
       const fb = this.draft[f.k] ?? f.def;
       ctl = this._picker(FIELDS[ek], f.k, err)
@@ -416,7 +451,8 @@ export class SettingsView {
         + (f.k === "ev_phases" && this.draft.ev_phase_switch ? `<span class="fnote">${esc(t("set.ph.switch"))}</span>` : "");
     } else if (f.t === "bool") {
       const on = !!this.draft[f.k];
-      ctl = `<button type="button" class="sw" role="switch" aria-checked="${on}" data-sw="${f.k}" aria-labelledby="fl-${f.k}"><i></i>${esc(t(on ? "set.on" : "set.off"))}</button>`;
+      ctl = `<button type="button" class="sw" role="switch" aria-checked="${on}" data-sw="${f.k}" aria-labelledby="fl-${f.k}"><i></i>${esc(t(on ? "set.on" : "set.off"))}</button>`
+        + (f.sign ? this._signNote(f) : "");
     } else if (f.t === "num") {
       const v = this.draft[f.k] ?? f.def ?? "", amps = f.amps ? this._amps() : null;
       const ph = amps ? ` placeholder="${amps[f.amps]}"` : "";
@@ -429,6 +465,7 @@ export class SettingsView {
     } else {
       ctl = this._picker(f, f.k, err) + this._readNote(f) + (f.rename ? this._rename(f) : "");
     }
+    if (f.need && !err && !this.draft[f.k] && this.draft[f.k] !== 0 && !this.draft[`${f.k}_entity`]) ctl += `<span class="fnote warn">${esc(t(`set.need.${f.k}`))}</span>`;
     return `<div class="f${err ? " bad" : ""}${f.multi || f.wide ? " wide" : ""}">${label}${ctl}${err ? `<span class="ferr" id="fe-${f.k}">${esc(errText(t, err))}</span>` : ""}</div>`;
   }
 
@@ -446,6 +483,24 @@ export class SettingsView {
   _ampsNote(f, amps) {
     const n = Number(this.draft[f.k]) || amps[f.amps], kw = (p) => `${(n * 230 * p / 1000).toLocaleString(this._locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kW`;
     return f.amps === "min" ? this.t("set.kw.min", { a: kw(1), b: kw(3) }) : this.t("set.kw.max", { v: kw(amps.ph), n: amps.ph });
+  }
+
+  // A sign switch, said with the sensor's value right now: which way the power flows with this setting.
+  _signNote(f) {
+    const st = this.hass.states[this.draft[f.sign]], n = Number(st?.state);
+    if (!st || !Number.isFinite(n)) return "";
+    const w = n * ({ kW: 1000, MW: 1e6 }[unitOf(st)] || 1) * (this.draft[f.k] ? -1 : 1), t = this.t;
+    const dir = Math.abs(w) < 20 ? "zero" : w > 0 ? "pos" : "neg", v = this._val(this.draft[f.sign]);
+    return `<span class="fnote">${esc(t(`set.sign.${f.k}.${dir}`, { v }))}</span>`;
+  }
+
+  // The car's name: the wallbox sensor's own name, as the cockpit names the car after it; empty means
+  // the name of the car's device, which the charge level sensor belongs to.
+  _carName(f) {
+    const id = this.draft[f.of], t = this.t, own = this.draft.names?.[id] || "";
+    const soc = this.hass.entities?.[this.draft.ev_soc], dev = soc?.device_id && this.hass.devices?.[soc.device_id];
+    const ph = (dev && (dev.name_by_user || dev.name)) || this._name(id), name = t("set.f.ev_name");
+    return `<div class="f"><span class="fl" id="fl-${f.k}">${esc(name)}</span><label class="num nm"><input data-nm="${esc(id)}" value="${esc(own)}" placeholder="${esc(ph)}" maxlength="40" spellcheck="false" autocomplete="off" aria-labelledby="fl-${f.k}"></label></div>`;
   }
 
   // What the cockpit reads from a status entity right now, so a sensor that does not fit shows at once.
@@ -485,7 +540,7 @@ export class SettingsView {
   // A listed PV system or device: its name is an inline field; empty means the entity's own name.
   _entName(id) {
     const own = this.draft.names?.[id] || "", name = this._name(id);
-    return `<span class="tx"><input class="nmi" data-nm="${esc(id)}" value="${esc(own)}" placeholder="${esc(name)}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(this.t("set.nameFor", { n: name }))}" title="${esc(this.t("set.nameHint"))}">`
+    return `<span class="tx"><span class="nmw"><input class="nmi" data-nm="${esc(id)}" value="${esc(own)}" placeholder="${esc(name)}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(this.t("set.nameFor", { n: name }))}" title="${esc(this.t("set.nameHint"))}"><span class="pen" aria-hidden="true">${uiIcon("pen", 14)}</span></span>`
       + `<small>${esc(id)}</small></span><span class="val">${esc(this._val(id))}</span>`;
   }
 
