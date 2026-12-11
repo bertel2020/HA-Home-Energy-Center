@@ -1944,3 +1944,49 @@ async def test_a_cold_departure_needs_more_per_km(fixed_time, hass: HomeAssistan
     assert coordinator.ev_consumption(t0 + timedelta(hours=12)) == 18
     coordinator.conf["ev_cold_sensor"] = True
     assert coordinator.ev_consumption(t0 + timedelta(hours=12)) == round(18 * 1.45, 1)
+
+
+async def test_a_goal_without_level_in_km_and_a_hint_for_another_car(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    admin = await hass_ws_client(hass)
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "auto": True, "choice": "smart", "blind_unit": "km", "blind_km": 150,
+                                   "week": [{"t": ready_by, "goal": 80, "unit": "%"}] * 7})
+    assert (await admin.receive_json())["success"]
+    hass.states.async_set("sensor.ev_soc", "unknown")
+    await coordinator.async_refresh()
+    nx = coordinator.payload()["ev"]["schedule"]["next"]
+    assert nx["blind"] is True and nx["goal_kwh"] == round(150 * coordinator.ev_consumption() / 100, 2)
+    # Plugged in at 49 %; 5 kWh later a fresh reading still says 49 %: maybe another car.
+    hass.states.async_set("sensor.ev_soc", "49", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    await coordinator.async_refresh()
+    coordinator._plug_soc = 49.0
+    coordinator._plug.kwh = 5.0
+    coordinator._plugged_at = dt_util.utcnow() - timedelta(minutes=10)
+    assert coordinator.other_hint() is False  # no reading yet 20 minutes after plugging in
+    coordinator._plugged_at = dt_util.utcnow() - timedelta(hours=1)
+    coordinator._soc_reading = coordinator._soc_reading.__class__(49.0, dt_util.utcnow(), "sensor.ev_soc")
+    assert coordinator.other_hint() is True
+    # The level rose as it should: no hint.
+    coordinator._soc_reading = coordinator._soc_reading.__class__(53.0, dt_util.utcnow(), "sensor.ev_soc")
+    assert coordinator.other_hint() is False
+
+
+def test_a_session_of_another_car_has_no_km_of_the_own() -> None:
+    from datetime import datetime, timedelta, timezone
+
+    from custom_components.energy_cockpit.sessions import SessionTracker, months
+
+    tz = timezone.utc
+    t = datetime(2026, 12, 1, 10, tzinfo=tz)
+    tr = SessionTracker()
+    tr.observe(t, 10000, (0, 0, 1), 0.3, None, True)
+    tr.current["other"] = True
+    tr.observe(t + timedelta(minutes=12), 0, (0, 0, 1), 0.3, None, True)
+    done = tr.observe(t + timedelta(minutes=13), 0, (0, 0, 1), 0.3, None, False)
+    assert done["other"] is True and done["kwh"] == 2.0
+    m = months(tr.sessions, tz, 20.0, None, n=1, now=t)[0]
+    assert m["kwh"] == 2.0 and m["other_kwh"] == 2.0 and m["km"] is None

@@ -124,6 +124,8 @@ class SessionTracker:
             done["noprice_kwh"] = _r(cur["noprice_kwh"], 2)
         if cur.get("metered"):
             done["metered"] = True
+        if cur.get("other"):  # another car: counts for energy and cost, not for the own car's km
+            done["other"] = True
         self.sessions = (self.sessions + [done])[-KEEP:]
         return done
 
@@ -147,12 +149,14 @@ def months(sessions: list[dict[str, Any]], tz: Any, consumption: float | None,
     for _ in range(n):
         keys.append(f"{y:04d}-{m:02d}")
         y, m = (y, m - 1) if m > 1 else (y - 1, 12)
-    tot = {k: {"month": k, "n": 0, "kwh": 0.0, "pv_kwh": 0.0, "grid_kwh": 0.0, "cost_eur": 0.0, "noprice_kwh": 0.0} for k in keys}
+    tot = {k: {"month": k, "n": 0, "kwh": 0.0, "pv_kwh": 0.0, "grid_kwh": 0.0, "cost_eur": 0.0, "noprice_kwh": 0.0, "other_kwh": 0.0} for k in keys}
     for s in sessions:
         k = datetime.fromisoformat(s["start"]).astimezone(tz).strftime("%Y-%m")
         if k in tot:
             t = tot[k]
             t["n"] += 1
+            if s.get("other"):
+                t["other_kwh"] += s["kwh"]
             t["kwh"] += s["kwh"]
             t["pv_kwh"] += s["pv_kwh"] + s.get("bat_kwh", 0)
             t["grid_kwh"] += s["grid_kwh"]
@@ -161,12 +165,13 @@ def months(sessions: list[dict[str, Any]], tz: Any, consumption: float | None,
     out = []
     for k in keys:
         t = tot[k]
-        km = t["kwh"] / consumption * 100 if consumption and t["kwh"] else None
+        own = t["kwh"] - t["other_kwh"]  # km only for the own car
+        km = own / consumption * 100 if consumption and own > 0.05 else None
         fuel = km / 100 * compare["l_100km"] * compare["eur_l"] if km and compare else None
         out.append({**{x: _r(v, 2) if isinstance(v, float) else v for x, v in t.items()},
                     "pv_share": round(t["pv_kwh"] / t["kwh"], 3) if t["kwh"] else None,
                     "km": None if km is None else round(km),
-                    "eur_100km": round(t["cost_eur"] / km * 100, 2) if km else None,
+                    "eur_100km": round(t["cost_eur"] * own / t["kwh"] / km * 100, 2) if km else None,
                     "fuel_eur": None if fuel is None else round(fuel, 2)})
     return out
 

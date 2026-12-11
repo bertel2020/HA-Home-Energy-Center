@@ -267,7 +267,9 @@ function choiceOpts(P, m, k) {
     const fine = P._xFine;
     if (m.own) spd.push(["spd-fixed", "sliders", t("x.spd.fixed"), kw(ampKw), m.speed === "fixed", fine === "amp"]);
     if (spd.length > 1) rows += sw(t("x.opt.speed"), spd);
-    if (m.speed === "fixed" && (fine === "amp" || spd.length < 2)) rows += `<div class="xfine"><span>${esc(t("x.amp.lbl", { n: ph }))}</span>${step("amp", t("x.amp.aria"), `${amps} A`, t("x.amp.less"), t("x.amp.more"))}</div>`;
+    // Fading in only right after opening, not on every new drawing.
+    const fresh = Date.now() - (P._xFineAt || 0) < 300 ? " fresh" : "";
+    if (m.speed === "fixed" && (fine === "amp" || spd.length < 2)) rows += `<div class="xfine${fresh}"><span>${esc(t("x.amp.lbl", { n: ph }))}</span>${step("amp", t("x.amp.aria"), `${amps} A`, t("x.amp.less"), t("x.amp.more"))}</div>`;
     // How much: up to the goal, or an amount in kWh, after which "now" ends.
     const byAmt = !!set.by_amount, kwh = P._svVal("kwh", set.amount_kwh ?? 10);
     const goal = m.goal ?? ev?.target;
@@ -277,7 +279,7 @@ function choiceOpts(P, m, k) {
       const cons = ev?.consumption, add = cons ? Math.round(kwh / cons * 100) : null;
       const to = m.soc != null && m.cap ? Math.min(100, Math.round(m.soc + kwh / m.cap * 100)) : null;
       const note = [add ? `≈ +${add.toLocaleString(m.lc)} km` : "", to != null ? t("x.amt.to", { p: pct(to) }) : ""].filter(Boolean).join(" · ");
-      rows += `<div class="xfine"><span>${esc(note || t("x.amt.note"))}</span>${step("kwh", t("x.amt.aria"), P._kwh(kwh, 0), t("x.amt.less"), t("x.amt.more"))}</div>`;
+      rows += `<div class="xfine${fresh}"><span>${esc(note || t("x.amt.note"))}</span>${step("kwh", t("x.amt.aria"), P._kwh(kwh, 0), t("x.amt.less"), t("x.amt.more"))}</div>`;
     }
   }
   return rows ? `<div class="xopts">${rows}</div>` : "";
@@ -407,7 +409,7 @@ function history(P, ev, sc, m) {
     const ctKwh = kwh ? cost / kwh : null, sh = kwh ? Math.max(0, Math.min(1, sun / kwh)) : 0;
     const k = kwh > 0.05 ? `<div class="k"><span><b>${esc(P._kwh(kwh, 1))}</b><small>${esc(t("x.h.charged"))}</small></span><span><b>${s.noprice_kwh ? "≥ " : ""}${esc(P._money(cost))}</b><small>${ctKwh != null ? esc(ct(ctKwh, lc)) : ""}</small></span></div>`
       + `<span class="mix" role="img" aria-label="${esc(t("x.sess.sun"))} ${share(sh)}"><i class="s" style="width:${(sh * 100).toFixed(1)}%"></i><i class="g" style="width:${((1 - sh) * 100).toFixed(1)}%"></i></span>` : "";
-    return `<section class="xses${s.cur ? " cur" : ""}"><div class="xsh"><div><h4>${title(s)}${s.cur ? ` <span class="xlive">${esc(t("x.sess.live"))}</span>` : ""}</h4><span class="meta">${esc(meta)}</span></div>${k}</div>${evRows(own[i])}</section>`;
+    return `<section class="xses${s.cur ? " cur" : ""}"><div class="xsh"><div><h4>${title(s)}${s.cur ? ` <span class="xlive">${esc(t("x.sess.live"))}</span>` : ""}${s.other ? ` <span class="xlive oth">${esc(t("x.other.name"))}</span>` : ""}</h4><span class="meta">${esc(meta)}</span></div>${k}</div>${evRows(own[i])}</section>`;
   };
   // Decisions outside any charge, one block per day, folded until opened.
   const idle = [];
@@ -700,10 +702,12 @@ function blindBar(P, ev, m) {
   if (m.soc != null) return "";
   const nx = m.nx, set = ev.schedule?.settings || {}, other = !!set.other_car;
   // A goal in % stands for the amount set for this case: that one can be changed right here.
-  const ownGoal = nx?.goal_kwh != null && nx.unit === "%";
-  const goal = ownGoal ? P._svVal("bkwh", set.blind_kwh ?? 20) : nx?.goal_kwh ?? null;
+  const ownGoal = nx?.goal_kwh != null && nx.unit === "%", inKm = set.blind_unit === "km";
+  const cons = nx?.cold?.cons ?? ev.consumption;
+  const bkm = P._svVal("bkm", set.blind_km ?? 100);
+  const goal = ownGoal ? (inKm && cons ? bkm * cons / 100 : P._svVal("bkwh", set.blind_kwh ?? 20)) : nx?.goal_kwh ?? null;
   if (goal == null && !other) return "";
-  const lc = m.lc, cons = ev.consumption, done = ev.plug_kwh || 0;
+  const lc = m.lc, done = ev.plug_kwh || 0;
   const kmOf = (k) => (cons ? Math.round(k / cons * 100) : null);
   const n = (v) => v.toLocaleString(lc, { maximumFractionDigits: v < 10 && v % 1 ? 1 : 0 });
   const num = (v, cls) => `<span class="xn${cls}">${n(v)}<u>kWh</u></span>`;
@@ -721,8 +725,11 @@ function blindBar(P, ev, m) {
   const line = goal != null ? `<div class="cbar${charging ? " chg" : ""}"><div class="bg"><div class="fl" style="width:${w}%"></div>`
     + `<div class="pl${charging ? " mv" : ""}" style="left:${w}%;width:${100 - w}%"></div></div><span class="edge" style="left:${w}%"></span></div>` : "";
   const dis = m.admin ? "" : " disabled";
-  const fine = ownGoal ? `<div class="xfine xbfine"><span>${esc(t("bar.blind.goal"))}</span><span class="xstep"><button type="button" data-sched="bkwh--1" aria-label="${esc(t("x.amt.less"))}"${dis}>−</button>`
-    + `<output aria-live="polite" aria-label="${esc(t("bar.blind.goal"))}">${esc(P._kwh(goal, 0))}</output><button type="button" data-sched="bkwh-1" aria-label="${esc(t("x.amt.more"))}"${dis}>+</button></span></div>` : "";
+  // The goal without a level in kWh or in km, set right here.
+  const k = inKm ? "bkm" : "bkwh", shown = inKm ? `${bkm.toLocaleString(lc)} km` : P._kwh(goal, 0);
+  const units = `<span class="seg sm" role="group" aria-label="${esc(t("x.ed.unit"))}">${["kWh", "km"].map((u) => `<button type="button" data-sched="bu-${u}" aria-pressed="${(u === "km") === inKm}"${dis}>${u}</button>`).join("")}</span>`;
+  const fine = ownGoal ? `<div class="xfine xbfine"><span>${esc(t("bar.blind.goal"))}</span><span class="xbf">${cons ? units : ""}<span class="xstep"><button type="button" data-sched="${k}--1" aria-label="${esc(t("x.amt.less"))}"${dis}>−</button>`
+    + `<output aria-live="polite" aria-label="${esc(t("bar.blind.goal"))}">${esc(shown)}</output><button type="button" data-sched="${k}-1" aria-label="${esc(t("x.amt.more"))}"${dis}>+</button></span></span></div>` : "";
   const note = `<p class="xnote">${esc(other ? t("bar.blind.other", { name: ev.name }) : t("bar.blind.noSoc"))}</p>`;
   return `<div class="xbar">${hero}${line}${fine}${note}${coldNote(P, m)}</div>`;
 }
@@ -790,7 +797,9 @@ function viewB(P, ev, sc, m) {
   // When it leaves stands in the plan tab. The goal slider only when the bar cannot be dragged.
   const how = `<div class="xsec xhow"><div class="qh"><h4>${esc(t("x.howQ"))}</h4></div>${options(P, m)}</div>`;
   const st = statusParts(P, m);
-  const top = `<div class="xtop">${head(P, ev, sc, m, !!bar)}${bar}${st ? statusLine(st) : ""}${nx && !bar ? q2 : ""}${how}${tabBar(P)}</div>`;
+  // The own car's level does not rise although the wallbox charges: maybe another car.
+  const ohint = ev.other_hint && m.admin ? `<div class="xohint" role="status"><span>${esc(t("x.other.hint", { name: ev.name, kwh: P._kwh(ev.plug_kwh || 0, 1) }))}</span><button type="button" data-sched="other-1">${esc(t("x.other.yes"))}</button></div>` : "";
+  const top = `<div class="xtop">${head(P, ev, sc, m, !!bar)}${bar}${ohint}${st ? statusLine(st) : ""}${nx && !bar ? q2 : ""}${how}${tabBar(P)}</div>`;
   const tab = carTab(P);
 
   // The result: why the car charges when it does, the chart, and the run of it as a band.
@@ -1063,11 +1072,13 @@ export const CARX_STYLE = `
 .xsw button small{font:500 11.5px var(--mono);color:var(--faint);font-variant-numeric:tabular-nums}
 .xsw button[aria-pressed=true] small{color:var(--ok)}
 .xsw small .xmore{display:inline-flex;vertical-align:-1px;margin-left:3px;color:var(--faint)}.xsw small .xmore.up svg{transform:rotate(180deg)}
-.xbfine{margin:0 14px 8px}
+.xbfine{margin:0 14px 8px}.xbf{display:inline-flex;align-items:center;gap:8px}
+.xohint{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:10px 0 0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--warnc) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--warnc) 35%,var(--rule));font-size:13px;line-height:1.4}
+.xohint>span{flex:1 1 260px}.xohint button{padding:5px 12px;border-radius:9px;border:1px solid var(--rule-strong);background:var(--surface);font:inherit;font-weight:600;color:var(--ink);cursor:pointer}
 .xcold{display:flex;align-items:flex-start;gap:6px}.xcold svg{flex:none;margin-top:2px;color:var(--accent)}
 .xother{margin-left:8px;padding:2px 9px;border:1px solid var(--rule-strong);border-radius:999px;background:none;font-family:inherit;font-size:12px;font-weight:500;line-height:1.5;color:var(--mute);cursor:pointer;vertical-align:3px}
 .xother:hover{color:var(--ink);border-color:var(--ink)}.xother[aria-pressed=true]{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 50%,var(--rule))}
-.xfine{animation:xfine .18s ease-out}@keyframes xfine{from{opacity:0;transform:translateY(-4px)}}@media (prefers-reduced-motion:reduce){.xfine{animation:none}}
+.xfine.fresh{animation:xfine .18s ease-out}@keyframes xfine{from{opacity:0;transform:translateY(-4px)}}@media (prefers-reduced-motion:reduce){.xfine.fresh{animation:none}}
 .xfine{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;padding:5px 6px 5px 10px;border-radius:10px;background:var(--surface);border:1px solid var(--rule)}
 .xfine>span:first-child{font-size:12.5px;color:var(--mute)}
 .xstep{display:inline-flex;align-items:center;border:1px solid var(--rule-strong);border-radius:9px;overflow:hidden;background:var(--surface)}
@@ -1126,7 +1137,7 @@ export const CARX_STYLE = `
 .xses.idle>summary{cursor:pointer;list-style:none;padding:10px 14px}.xses.idle>summary::-webkit-details-marker{display:none}
 .xses.idle h4{font-weight:500;color:var(--mute)}.xses.idle>summary svg{color:var(--mute);transition:transform .15s}.xses.idle[open]>summary svg{transform:rotate(180deg)}
 .xhmore{margin-top:12px}.xlink{appearance:none;border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--accent);cursor:pointer}.xlink:hover{text-decoration:underline}
-.xlive{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--ev) 16%,transparent);color:var(--ev);font-size:11px;letter-spacing:.04em}
+.xlive{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--ev) 16%,transparent);color:var(--ev);font-size:11px;letter-spacing:.04em}.xlive.oth{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--mute)}
 .car.x .carcols{margin-top:0}
 .car.x .carset .cs{padding:16px 0}
 .xrules{list-style:none;margin:0;padding:4px 0 0;max-width:820px}

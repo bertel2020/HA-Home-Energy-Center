@@ -97,6 +97,8 @@ ON_STOP_CHOICES: Final = ("auto", "keep", "min", "stop")
 DEFAULT_EV_ON_STOP: Final = "auto"
 # Without a charge level (a guest car, the car's cloud away): charge this much from plugging in.
 DEFAULT_BLIND_KWH: Final = 20.0
+# This much charged since plugging in without the own car's level rising: ask whether it is another car.
+OTHER_HINT_KWH: Final = 3.0
 # The wallbox falls back on its own after this long without a command from the cockpit; while it
 # charges, the cockpit sends its current again at least every FAILSAFE_BEAT_S.
 FAILSAFE_TIMEOUT_S: Final = 120

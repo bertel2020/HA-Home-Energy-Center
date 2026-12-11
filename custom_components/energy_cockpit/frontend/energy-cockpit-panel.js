@@ -2523,21 +2523,25 @@ class EnergyCockpitPanel extends HTMLElement {
         if (!sc?.auto || sc.paused || !same) send({ auto: true, choice: k === "smart" && cur === "single" ? "single" : k });
       }
       else if (a === "other-1" || a === "other-0") send({ other_car: a === "other-1" });
-      else if (/^(amp|kwh|bkwh)-/.test(a)) {
+      else if (a === "bu-kWh" || a === "bu-km") { if ((sc?.settings?.blind_unit || "kWh") !== a.slice(3)) send({ blind_unit: a.slice(3) }); }
+      else if (/^(amp|kwh|bkwh|bkm)-/.test(a)) {
         // The current of "fixed" and the amounts: show at once, send once the clicking stops.
-        const k = a.startsWith("amp") ? "amps" : a.startsWith("bkwh") ? "bkwh" : "kwh", d = a.endsWith("--1") ? -1 : 1, ev = this._data?.ev, set = sc?.settings || {};
-        const field = { amps: "amps", kwh: "amount_kwh", bkwh: "blind_kwh" }[k];
+        const k = a.startsWith("amp") ? "amps" : a.startsWith("bkwh") ? "bkwh" : a.startsWith("bkm") ? "bkm" : "kwh", d = a.endsWith("--1") ? -1 : 1, ev = this._data?.ev, set = sc?.settings || {};
+        const field = { amps: "amps", kwh: "amount_kwh", bkwh: "blind_kwh", bkm: "blind_km" }[k];
         const [lo, hi] = ev?.charger?.range || [6, 16];
         const dr = (this._svDraft ||= {}), tm = (this._svT ||= {});
-        const cur = this._svVal(k, k === "amps" ? set.amps ?? hi : set[field] ?? (k === "bkwh" ? 20 : 10));
-        const v = k === "amps" ? Math.max(lo, Math.min(hi, cur + d)) : Math.max(1, Math.min(100, cur + (cur + d * 0.5 < 10 ? d : d * 5)));
+        const cur = this._svVal(k, k === "amps" ? set.amps ?? hi : set[field] ?? ({ bkwh: 20, bkm: 100 }[k] ?? 10));
+        const v = k === "amps" ? Math.max(lo, Math.min(hi, cur + d))
+          : k === "bkm" ? Math.max(10, Math.min(1000, cur + d * (cur + d * 0.5 < 100 ? 10 : 25)))
+          : Math.max(1, Math.min(100, cur + (cur + d * 0.5 < 10 ? d : d * 5)));
         if (v === cur) return;
         dr[k] = { v, at: Date.now(), sent: false };
         clearTimeout(tm[k]);
         tm[k] = setTimeout(() => { if (dr[k]) { dr[k].sent = true; dr[k].at = Date.now(); } send({ [field]: v }); }, 700);
-        if (k !== "bkwh") this._xFine = k === "amps" ? "amp" : "kwh";
+        const blind = k === "bkwh" || k === "bkm";
+        if (!blind) this._xFine = k === "amps" ? "amp" : "kwh";
         this._renderCar();
-        if (k !== "bkwh") this._fineOpen(this._xFine);
+        if (!blind) this._fineOpen(this._xFine);
         this.shadowRoot.querySelector(`[data-sched="${a}"]`)?.focus();
         return;
       }
@@ -2569,7 +2573,7 @@ class EnergyCockpitPanel extends HTMLElement {
   // tap, later while the pointer or the focus is still on it.
   _fineOpen(f) {
     clearTimeout(this._xFineT);
-    if (this._xFine !== f) { this._xFine = f; this._renderCar(); }
+    if (this._xFine !== f) { this._xFine = f; this._xFineAt = Date.now(); this._renderCar(); }
     if (!f) return;
     const close = () => {
       const el = this.shadowRoot.querySelector(".xfine");
