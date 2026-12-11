@@ -99,7 +99,7 @@
       "ev_speed": {
         "name": "Speed of charging now",
         "state": {
-          "slow": "Slow",
+          "slow": "Dynamic",
           "fast": "Fast"
         }
       },

@@ -99,7 +99,7 @@
       "ev_speed": {
         "name": "Tempo bei Sofort",
         "state": {
-          "slow": "Langsam",
+          "slow": "Dynamisch",
           "fast": "Schnell"
         }
       },
