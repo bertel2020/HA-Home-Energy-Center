@@ -328,31 +328,67 @@ function autoNote(P, m) {
 }
 
 // The charge going on, or else the last one, as on the evcc card's session tab.
-function session(P, ev, m) {
-  const ss = ev.sessions || {}, cur = ss.current, s = cur || ss.recent?.[0];
-  if (!s) return `<div class="xsess"><p class="xsub">${esc(t("x.sess.none"))}</p></div>`;
-  const lc = m.lc, timeZone = P._haTz();
+// The history tab: the latest charges, each with what the automation decided around it.
+function history(P, ev, sc, m) {
+  const ss = ev.sessions || {}, lc = m.lc, timeZone = P._haTz();
+  const ms = (iso) => new Date(iso).getTime(), now = Date.now();
   const hm = (iso) => new Date(iso).toLocaleTimeString(lc, { hour: "2-digit", minute: "2-digit", timeZone });
-  const day = (iso) => (P._haDate(iso) === P._haNow().date ? t("sched.today") : new Date(iso).toLocaleDateString(lc, { weekday: "short", day: "numeric", month: "numeric", timeZone }));
-  const title = cur ? t("x.sess.now", { at: hm(s.start) }) : t("x.sess.last", { day: day(s.start), from: hm(s.start), to: hm(s.end || s.start) });
-  const kwh = s.kwh || 0, sun = (s.pv_kwh || 0) + (s.bat_kwh || 0), cons = ss.consumption;
-  const km = cons && kwh ? Math.round(kwh / cons * 100) : null;
-  const ctKwh = kwh ? s.cost_eur / kwh * 100 : null;
-  const socTo = cur ? m.soc ?? s.soc_to : s.soc_to;
-  const stats = [
-    P._stat(t("x.sess.kwh"), P._kwh(kwh, 1), km != null ? t("x.sess.km", { km: km.toLocaleString(lc) }) : ""),
-    P._stat(t("x.sess.dur"), P._dur(s.minutes || 0), cur && ev.w > 0 ? t("x.sess.power", { p: P._fmt(ev.w) }) : ""),
-    P._stat(t("x.sess.sun"), kwh ? share(sun / kwh) : "–", sun > 0.05 ? t("x.sess.sunKwh", { kwh: P._kwh(sun, 1) }) : "", sun / (kwh || 1) >= 0.5 ? "hl" : ""),
-    P._stat(t("x.sess.cost"), P._money(s.cost_eur || 0), ctKwh != null ? ct(ctKwh / 100, lc) : ""),
-  ];
-  if (s.soc_from != null && socTo != null) stats.push(P._stat(t("x.sess.soc"), `${Math.round(s.soc_from)} → ${pct(socTo)}`, ""));
-  if (cur && ev.w > 100 && m.soc != null && m.cap) {
-    const lim = ev.car_limit != null && ev.car_limit > 0 && !ev.car_limit_writable ? ev.car_limit : 100;
-    const g = Math.min(m.goal ?? 100, lim), left = (g - m.soc) / 100 * m.cap;
-    if (left > 0.05) stats.push(P._stat(t("x.sess.left"), P._kwh(left, 1), t("x.sess.eta", { p: pct(g), at: m.tm(new Date(Date.now() + left / (ev.w / 1000) * 3.6e6).toISOString()) })));
+  const hourOf = (iso) => Number(new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", hour12: false, timeZone }));
+  const today = P._haNow().date, yday = P._haNow(-1).date;
+  const list = [...(ss.current ? [{ ...ss.current, cur: true }] : []), ...(ss.recent || [])].slice(0, 5);
+  const rows = P._schedLog(sc.log, "rows") || [];
+  // Each decision goes to the charge it is nearest to: from six hours before it began to two after it ended.
+  const own = list.map(() => []), loose = [];
+  for (const r of rows) {
+    const x = ms(r.at);
+    let best = -1, dist = Infinity;
+    list.forEach((s, i) => {
+      const a = ms(s.start), z = s.cur ? now : ms(s.end || s.start);
+      if (x < a - 6 * 3600e3 || x > z + 2 * 3600e3) return;
+      const d = x < a ? a - x : x > z ? x - z : 0;
+      if (d < dist) { dist = d; best = i; }
+    });
+    (best < 0 ? loose : own[best]).push(r);
   }
-  return `<div class="xsess"><h3 class="xeyebrow">${esc(title)}${cur ? ` <span class="xlive">${esc(t("x.sess.live"))}</span>` : ""}</h3><div class="stats">${stats.join("")}</div>`
-    + (s.noprice_kwh ? `<p class="rest">${esc(t("evl.noPriceNote"))}</p>` : "") + `<p class="rest">${esc(t("x.sess.more"))}</p></div>`;
+  // A night charge belongs to the morning it ends in: "tonight" for one begun at 23:30.
+  const title = (s) => {
+    if (s.cur) return esc(t("x.h.now"));
+    const h = hourOf(s.start), night = h >= 22 || h < 5;
+    const d = P._haDate(night && h >= 22 ? new Date(ms(s.start) + 3 * 3600e3).toISOString() : s.start);
+    const part = t(`x.h.p.${night ? "night" : h < 10 ? "morning" : h < 14 ? "midday" : h < 18 ? "afternoon" : "evening"}`);
+    const day = new Date(`${d}T12:00:00Z`).toLocaleDateString(lc, { weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC" });
+    const sun = s.kwh ? ((s.pv_kwh || 0) + (s.bat_kwh || 0)) / s.kwh : 0;
+    const src = !s.kwh ? "" : t(sun >= 0.8 ? "x.h.sun" : sun <= 0.2 ? "x.h.grid" : "x.h.mix");
+    return esc(t("x.h.when", { rel: d === today ? "today" : d === yday ? "yday" : null, day, part }) + (src ? `, ${src}` : ""));
+  };
+  const evRows = (list) => list.length ? `<ol>${list.map((r) => `<li style="--c:var(--${r.color})"><i aria-hidden="true"></i><time datetime="${esc(r.at)}">${esc(hm(r.at))}</time><span>${esc(r.main)}${r.n > 1 ? ` <b class="slogn">${esc(t("slog.times", { n: r.n }))}</b>` : ""}${r.sub ? ` <small>· ${esc(r.sub)}</small>` : ""}</span></li>`).join("")}</ol>` : "";
+  const block = (s, i) => {
+    const kwh = s.kwh || 0, sun = (s.pv_kwh || 0) + (s.bat_kwh || 0), cost = s.cost_eur || 0;
+    const to = s.cur ? m.soc ?? s.soc_to : s.soc_to;
+    const meta = [s.cur ? t("x.h.since", { at: hm(s.start) }) : `${hm(s.start)}–${hm(s.end || s.start)}`,
+      s.soc_from != null && to != null ? `${Math.round(s.soc_from)} → ${pct(to)}` : "", s.cur && ev.w > 0 ? P._fmt(ev.w) : ""].filter(Boolean).join(" · ");
+    const ctKwh = kwh ? cost / kwh : null, sh = kwh ? Math.max(0, Math.min(1, sun / kwh)) : 0;
+    const k = kwh > 0.05 ? `<div class="k"><span><b>${esc(P._kwh(kwh, 1))}</b><small>${esc(t("x.h.charged"))}</small></span><span><b>${s.noprice_kwh ? "≥ " : ""}${esc(P._money(cost))}</b><small>${ctKwh != null ? esc(ct(ctKwh, lc)) : ""}</small></span></div>`
+      + `<span class="mix" role="img" aria-label="${esc(t("x.sess.sun"))} ${share(sh)}"><i class="s" style="width:${(sh * 100).toFixed(1)}%"></i><i class="g" style="width:${((1 - sh) * 100).toFixed(1)}%"></i></span>` : "";
+    return `<section class="xses${s.cur ? " cur" : ""}"><div class="xsh"><div><h4>${title(s)}${s.cur ? ` <span class="xlive">${esc(t("x.sess.live"))}</span>` : ""}</h4><span class="meta">${esc(meta)}</span></div>${k}</div>${evRows(own[i])}</section>`;
+  };
+  // Decisions outside any charge, one block per day, folded until opened.
+  const idle = [];
+  for (const r of loose) {
+    const d = P._haDate(r.at), g = idle[idle.length - 1];
+    if (g && g.d === d) g.rows.push(r); else idle.push({ d, rows: [r] });
+  }
+  const idleBlock = (g) => {
+    const first = g.rows[g.rows.length - 1].at, last = g.rows[0].at, open = !!P._idleOpen?.[g.d];
+    const day = g.d === today ? t("dayl.today") : g.d === yday ? t("dayl.yesterday") : new Date(`${g.d}T12:00:00Z`).toLocaleDateString(lc, { weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC" });
+    return `<details class="xses idle" data-idle="${esc(g.d)}"${open ? " open" : ""}><summary><div><h4>${esc(t("x.h.idle"))}</h4><span class="meta">${esc(`${day} ${hm(first)}${first === last ? "" : `–${hm(last)}`} · ${t("x.h.n", { n: g.rows.reduce((a, r) => a + r.n, 0) })}`)}</span></div>${uiIcon("chev", 16)}</summary>${evRows(g.rows)}</details>`;
+  };
+  const blocks = [...list.map((s, i) => ({ at: s.cur ? now : ms(s.end || s.start), html: block(s, i) })), ...idle.map((g) => ({ at: ms(g.rows[0].at), html: idleBlock(g) }))]
+    .sort((a, b) => b.at - a.at).map((x) => x.html).join("");
+  if (!blocks) return `<div class="xhist"><p class="xsub">${esc(t("x.sess.none"))}</p></div>`;
+  return `<div class="xhist"><h3 class="xeyebrow">${esc(t("x.h.title"))}</h3>${blocks}`
+    + (list.some((s) => s.noprice_kwh) ? `<p class="rest">${esc(t("evl.noPriceNote"))}</p>` : "")
+    + `<p class="rest xhmore">${esc(t("x.h.more"))} <button type="button" class="xlink" data-x="to-evlog">${esc(t("x.h.toLog"))}</button></p></div>`;
 }
 
 const TABS = [["plan", "x.tab.plan", "plan"], ["set", "x.tab.set", "sliders"], ["sess", "x.tab.log", "history"]];
@@ -687,7 +723,7 @@ function viewB(P, ev, sc, m) {
   let body;
   // The departures of the week belong to the plan, above its result.
   if (tab === "plan") body = `${q1}<div class="xone">${right}</div>`;
-  else if (tab === "sess") body = session(P, ev, m) + `<h3 class="xeyebrow xlogh">${esc(t("x.log.title"))}</h3>` + (P._schedLog(sc.log, true) || `<p class="rest">${esc(t("x.log.none"))}</p>`);
+  else if (tab === "sess") body = history(P, ev, sc, m);
   else body = "";
   return `<div class="xbgrid">${top}<div id="xtp" role="tabpanel" aria-labelledby="xt-${tab}"${body ? "" : " hidden"}>${body}</div></div>`;
 }
@@ -937,8 +973,22 @@ export const CARX_STYLE = `
 .xcols .xright{padding-top:14px;align-self:stretch}
 
 #xtp>.nev.slog{margin-top:10px}#xtp>.xsub{margin-top:14px}
-.xsess{padding-top:14px}.xsess .stats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:10px}.xsess .rest{margin-top:8px}
-.xlogh{margin-top:22px;padding-top:14px;border-top:1px solid var(--rule)}
+.xhist{padding-top:14px;max-width:900px}
+.xses{display:block;border:1px solid var(--rule);border-radius:12px;margin:10px 0 0;overflow:hidden;background:var(--surface)}
+.xses>.xsh,.xses>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:center;padding:12px 14px}
+.xses h4{margin:0;font-size:15px;font-weight:600}.xses .meta{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.xses .k{display:flex;gap:18px;justify-content:flex-end;text-align:right}
+.xses .k b{display:block;font:600 15px var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}.xses .k small{font-size:12px;color:var(--mute);white-space:nowrap}
+.xses .mix{grid-column:1/-1;display:flex;height:8px;border-radius:4px;overflow:hidden;margin-top:6px;background:var(--surface-alt)}
+.xses .mix i{display:block}.xses .mix i.s{background:var(--pv)}.xses .mix i.g{background:var(--grid)}
+.xses ol{list-style:none;margin:0;padding:8px 14px 10px;background:var(--surface-alt)}
+.xses ol li{display:grid;grid-template-columns:10px 3.4em minmax(0,1fr);gap:8px;align-items:baseline;padding:3px 0;font-size:14px}
+.xses ol li i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.xses ol li time{font:500 13px var(--mono);color:var(--mute);font-variant-numeric:tabular-nums}.xses ol li small{color:var(--mute);font-size:13px}
+.xses.cur{border-color:color-mix(in srgb,var(--ev) 45%,var(--rule))}
+.xses.idle>summary{cursor:pointer;list-style:none;padding:10px 14px}.xses.idle>summary::-webkit-details-marker{display:none}
+.xses.idle h4{font-weight:500;color:var(--mute)}.xses.idle>summary svg{color:var(--mute);transition:transform .15s}.xses.idle[open]>summary svg{transform:rotate(180deg)}
+.xhmore{margin-top:12px}.xlink{appearance:none;border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--accent);cursor:pointer}.xlink:hover{text-decoration:underline}
 .xlive{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--ev) 16%,transparent);color:var(--ev);font-size:11px;letter-spacing:.04em}
 .car.x .carcols{margin-top:0}
 .car.x .carset .cs{padding:16px 0}
@@ -967,5 +1017,5 @@ export const CARX_STYLE = `
 .xmini i{flex:1;background:color-mix(in srgb,var(--grid) 30%,var(--surface));border-radius:1px}.xmini i.in{background:var(--ev)}
 @media (max-width:960px){.xcols{grid-template-columns:minmax(0,1fr)}.xright{border-left:0;padding-left:0;border-top:1px solid var(--rule)}}
 @media (max-width:600px){.xday .dt{display:none}.xday .dt2{display:inline}.xdays{gap:4px}.xday b{font-size:12px}.xday em{font-size:11px}.xed .xrow,.xed .xgoal{width:100%}.xed{row-gap:10px}.xplot{height:120px}
-  .xtab{font-size:12px}.xrules>li{grid-template-columns:34px minmax(0,1fr)}.xrules>li>.xstep,.xrules>li>.xcapc,.xrules>li>.ro{grid-column:2;justify-self:start}}
+  .xtab{font-size:12px}.xses>.xsh{grid-template-columns:minmax(0,1fr)}.xses .k{justify-content:flex-start;text-align:left}.xrules>li{grid-template-columns:34px minmax(0,1fr)}.xrules>li>.xstep,.xrules>li>.xcapc,.xrules>li>.ro{grid-column:2;justify-self:start}}
 `;

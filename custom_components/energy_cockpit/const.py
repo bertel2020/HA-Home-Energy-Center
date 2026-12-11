@@ -108,4 +108,4 @@ PRICE_UNITS: Final = {
 }
 
 # Decisions of the charging automation kept for the panel ("why did it switch?").
-SCHEDULE_LOG_SIZE = 20
+SCHEDULE_LOG_SIZE = 60

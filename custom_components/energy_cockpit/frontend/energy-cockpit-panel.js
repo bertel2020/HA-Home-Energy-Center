@@ -2016,6 +2016,7 @@ class EnergyCockpitPanel extends HTMLElement {
     box.addEventListener("toggle", (e) => {
       if (e.target.id === "logbox") this._logOpen = e.target.open;
       if (e.target.id === "logold") this._logOldOpen = e.target.open;
+      if (e.target.dataset?.idle) (this._idleOpen ||= {})[e.target.dataset.idle] = e.target.open;
     }, true);
     box.addEventListener("input", (e) => {
       if (e.target.id !== "tgt") return;
@@ -2225,6 +2226,8 @@ class EnergyCockpitPanel extends HTMLElement {
         else rows.push({ k: e.k, main, sub, at: e.at, n: 1 });
         i += 1;
       }
+      // The rows themselves, for the history tab that hangs them under their charges.
+      if (flat === "rows") return rows.map((r) => ({ ...r, color: COLOR[r.k] || "mute" }));
       const dayName = (d, at) => (d === today ? t("dayl.today") : d === yday ? t("dayl.yesterday")
         : new Date(at).toLocaleDateString(lc, { weekday: "long", day: "numeric", month: "long", timeZone }));
       const render = (list) => {
@@ -2483,6 +2486,7 @@ class EnergyCockpitPanel extends HTMLElement {
         this.shadowRoot.querySelector(`[data-x="sv"][data-k="${k}"][data-d="${d}"]`)?.focus();
         return;
       }
+      else if (a === "to-evlog") { this.shadowRoot.getElementById("evlog")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
       else if (a === "barback") { this._xGoal = null; this._tgtDraft = null; this._renderCarSet(ev?.schedule); }
       else if (a === "tgt" && this._tgtDraft != null) {
         this._setTarget(this._tgtDraft);
@@ -2762,19 +2766,7 @@ class EnergyCockpitPanel extends HTMLElement {
         + per.map((x) => `<tr><td>${esc(t(`evl.p.${x.key}`))}</td><td>${esc(this._kwh(x.kwh, x.kwh < 10 ? 1 : 0))}</td><td>${esc(pct(x.pv_share))}</td><td>${esc(ct(x.ct_kwh))}</td><td>${esc(money(x.cost_eur))}</td><td>${esc(money(x.saved_eur))}</td></tr>`).join("")
         + `</tbody></table></div><p class="rest">${esc(t("evl.p.hint"))}</p>`;
     }
-    if (ss.recent.length) {
-      const when = (s) => {
-        const a = new Date(s.start), z = new Date(s.end);
-        const hm = (d) => d.toLocaleTimeString(lc, { hour: "2-digit", minute: "2-digit" });
-        return `${a.toLocaleDateString(lc, { weekday: "short", day: "numeric", month: "numeric" })}, ${hm(a)} ${t("evl.to")} ${hm(z)}`;
-      };
-      html += `<h4 class="evh">${esc(t("evl.last"))}</h4><ol class="evl">${ss.recent.map((s) => `<li><span class="evw"><b>${esc(when(s))}</b>`
-        + `<small>${esc([this._dur(s.minutes), s.soc_from != null && s.soc_to != null ? `${s.soc_from} → ${s.soc_to} %` : ""].filter(Boolean).join(", "))}</small></span>`
-        + `<span class="evbar" title="${esc(t("evl.sunShare", { p: pct(s.pv_share) }))}"><i style="width:${Math.round(s.pv_share * 100)}%"></i></span>`
-        + `<span class="evn"><b>${esc(this._kwh(s.kwh))}</b><small>${esc(t("evl.sunShare", { p: pct(s.pv_share) }))}</small></span>`
-        + `<span class="evn"><b>${s.noprice_kwh ? "≥ " : ""}${esc(this._money(s.cost_eur))}</b><small>${esc(s.noprice_kwh ? t("evl.noPrice", { kwh: s.noprice_kwh.toLocaleString(lc, { maximumFractionDigits: 1 }) }) : ct(s.ct_kwh))}</small></span></li>`).join("")}</ol>`
-        + (ss.recent.some((s) => s.noprice_kwh) || m.noprice_kwh >= 0.05 ? `<p class="rest">${esc(t("evl.noPriceNote"))}</p>` : "");
-    }
+    if (m.noprice_kwh >= 0.05) html += `<p class="rest">${esc(t("evl.noPriceNote"))}</p>`;
     if (ss.recent.length) html += `<p class="evcsv"><button type="button" class="btn" data-evl="csv">${uiIcon("download", 18)}${esc(t("evl.csv"))}</button></p>`;
     // Comparison with a combustion car: two numbers, admins only.
     const cp = ss.compare;
