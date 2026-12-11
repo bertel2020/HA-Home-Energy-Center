@@ -785,7 +785,7 @@ async def test_charging_session_is_recorded_and_reported(fixed_time, hass: HomeA
     out = coordinator.payload()
     ses = out["ev"]["sessions"]
     assert ses["current"] is None and len(ses["recent"]) == 1
-    assert ses["recent"][0]["kwh"] == 11.0 and ses["months"][0]["kwh"] == 11.0
+    assert ses["recent"][0]["kwh"] == 11.0 and coordinator.session_period("day")["total"]["kwh"] == 11.0
     assert any(e["id"] == "ev_charged" and e["p"]["kwh"] == 11.0 for e in out["events"])
 
 
@@ -2049,6 +2049,26 @@ async def test_dry_run_switches_nothing_and_logs_what_it_would_do(fixed_time, ha
     await coordinator.async_drive_charger()
     assert ("turn_off", None) in calls and hass.states.get("switch.wb_charge").state == "off"
     assert any(e["k"] == "dry_off" for e in coordinator.sched["log"])
+
+
+async def test_charging_history_of_a_period(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
+    _states(hass)
+    entry = MockConfigEntry(domain=DOMAIN, data=MAPPING)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    entry.runtime_data.sessions.sessions.append({
+        "start": "2026-12-08T22:00:00+00:00", "end": "2026-12-09T02:00:00+00:00",
+        "kwh": 20.0, "pv_kwh": 0.0, "bat_kwh": 5.0, "grid_kwh": 15.0, "cost_eur": 4.5,
+    })
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "energy_cockpit/sessions_period", "unit": "week"})
+    res = (await client.receive_json())["result"]
+    assert res["unit"] == "week" and res["car"] == "own" and len(res["bars"]) == 7
+    assert res["total"]["kwh"] == 20 and res["total"]["pv_share"] == 0.25 and res["total"]["km"] > 0
+    assert len(res["sessions"]) == 1
+    await client.send_json_auto_id({"type": "energy_cockpit/sessions_period", "unit": "month", "offset": 1})
+    assert not (await client.receive_json())["success"]
 
 
 async def test_consumption_learned_from_the_own_drives(fixed_time, hass: HomeAssistant) -> None:

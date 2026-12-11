@@ -291,7 +291,7 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .chk .badge{margin-left:auto;flex:none}.chk article>div{min-width:0;flex:1}
 .banner .lnk{margin-left:auto;flex:none;background:none;border:0;padding:0 2px;font:inherit;font-weight:600;color:var(--accent);cursor:pointer;text-decoration:underline}
 .sched{margin-top:16px;padding-top:14px;border-top:1px solid var(--rule)}.carh{flex-wrap:wrap;row-gap:12px;align-items:center}.carh .cico{width:44px;height:44px;border-radius:12px}.carh .cico svg{width:24px;height:24px}.carn{flex:1 1 200px;min-width:0}.carn h3{margin:0;font-size:22px;font-weight:650;line-height:1.2}.cst{display:block;margin-top:2px;font-size:14px;color:var(--mute)}.cst.on{color:color-mix(in srgb,var(--ev) 70%,var(--ink));font-weight:600}.csrc{display:block;margin-top:2px;font-size:13px;color:var(--faint)}.autob{flex:0 1 330px;display:flex;flex-direction:column;align-items:stretch;padding:10px 14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--ev) 35%,var(--rule));background:color-mix(in srgb,var(--ev) 8%,var(--surface))}.autob .tgl{margin:0}.autob .tgl b{font-size:15px}.autob.off,.autob.need{border-color:var(--rule);background:var(--surface)}.autob.paused{border-color:color-mix(in srgb,var(--warnc) 45%,var(--rule));background:color-mix(in srgb,var(--warnc) 9%,var(--surface))}.autob.paused .tgl input:checked{background:var(--warnc)}.autob .lnk{align-self:flex-start;margin-top:4px;padding-left:0}.autob .tgl input:disabled{opacity:.5;cursor:not-allowed}.car #carbody>.line{margin:56px 11px 26px}@media (max-width:620px){.autob{flex-basis:100%}}.sched>.chead{margin-bottom:0}.sched .chead h4{margin:0;font-size:15px;font-weight:600;flex:1}
-.evlog .evcur{margin:6px 0 0;color:var(--ev);font-weight:600}.evlog .evm{margin:12px 0 0;font-weight:600}.evlog .evh{margin:18px 0 8px;font-size:15px;font-weight:600}
+.evlog .evcur{margin:6px 0 0;color:var(--ev);font-weight:600}.evlog .evq{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:14px 0 16px}.evlog .evlab{font-weight:600}.evlog .stats+.chart{margin-top:24px}.evlog .evcsv{display:flex;flex-wrap:wrap;gap:8px}.evl li>span:first-child{min-width:0}.evl .evn small{white-space:nowrap}.evlog .evm{margin:12px 0 0;font-weight:600}.evlog .evh{margin:18px 0 8px;font-size:15px;font-weight:600}
 .evp{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.evp th{font-size:12px;font-weight:600;color:var(--mute);text-align:right;padding:4px 6px}.evp th:first-child,.evp td:first-child{text-align:left;padding-left:0}.evp td{text-align:right;padding:8px 6px;border-top:1px solid var(--rule)}.evpw{overflow-x:auto}.xstat .why{display:block;margin-top:2px;font-size:13px;color:var(--mute)}.xday .calm{display:inline-block;width:6px;height:6px;border-radius:2px;background:var(--accent);margin-left:3px;vertical-align:middle}.xcal{margin-top:12px}.xcal h4{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--mute)}.xcal ul{list-style:none;margin:0;padding:0;font-size:14px}.xcal li{padding:3px 0}.evcsv{margin:12px 0 0}.evl{list-style:none;margin:0;padding:0}.evl li{display:grid;grid-template-columns:minmax(0,1fr) 64px 6.5em 6.5em;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--rule)}
 .evl b{display:block;font-weight:600;font-size:14px}.evl small{display:block;color:var(--mute);font-size:13px}.evl .evn{text-align:right}
 .evbar{height:8px;border-radius:4px;background:var(--grid);overflow:hidden}.evbar i{display:block;height:100%;background:var(--pv)}
@@ -721,13 +721,14 @@ class EnergyCockpitPanel extends HTMLElement {
 
   // Every charging session as a CSV file, for a company car's bill or the tax return. Times in
   // Home Assistant's zone; German with ";" and a decimal comma, like the daily values.
-  async _evCsv() {
-    let rows;
-    try {
-      rows = (await this._hass.callWS({ type: "energy_cockpit/sessions" })).sessions || [];
-    } catch (err) {
-      this._toast(t("evl.csvFail", { e: err?.message || err }), true);
-      return;
+  async _evCsv(rows = null, tag = "") {
+    if (!rows) {
+      try {
+        rows = (await this._hass.callWS({ type: "energy_cockpit/sessions" })).sessions || [];
+      } catch (err) {
+        this._toast(t("evl.csvFail", { e: err?.message || err }), true);
+        return;
+      }
     }
     if (!rows.length) return;
     const de = getLang() === "de", sep = de ? ";" : ",", timeZone = this._haTz();
@@ -735,13 +736,14 @@ class EnergyCockpitPanel extends HTMLElement {
     const q = (x) => (/[";,\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x);
     const when = (iso) => (iso ? new Date(iso).toLocaleString("sv-SE", { timeZone, hour12: false }).slice(0, 16) : "");
     const head = ["start", "end", "minutes", "kwh", "solar_kwh", "battery_kwh", "grid_kwh", "solar_share", "cost_eur", "ct_kwh",
-      "kwh_without_price", "soc_from", "soc_to", "from_meter"];
+      "kwh_without_price", "soc_from", "soc_to", "from_meter", "other_car", "way", "temp_c"];
     const lines = rows.map((s) => [when(s.start), when(s.end), num(s.minutes, 0), num(s.kwh), num(s.pv_kwh), num(s.bat_kwh ?? 0), num(s.grid_kwh),
-      num(s.pv_share, 3), num(s.cost_eur), num(s.ct_kwh, 1), num(s.noprice_kwh ?? 0), num(s.soc_from, 0), num(s.soc_to, 0), s.metered ? "1" : "0"].join(sep));
+      num(s.pv_share, 3), num(s.cost_eur), num(s.ct_kwh, 1), num(s.noprice_kwh ?? 0), num(s.soc_from, 0), num(s.soc_to, 0), s.metered ? "1" : "0",
+      s.other ? "1" : "0", s.mode || "", num(s.temp_c, 1)].join(sep));
     const blob = new Blob(["\ufeff" + [head.map(q).join(sep), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `energy-cockpit-ladungen-${when(new Date().toISOString()).slice(0, 10)}.csv`;
+    a.download = `energy-cockpit-ladungen-${tag || when(new Date().toISOString()).slice(0, 10)}.csv`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
@@ -2519,7 +2521,14 @@ class EnergyCockpitPanel extends HTMLElement {
         this.shadowRoot.querySelector(`[data-x="sv"][data-k="${k}"][data-d="${d}"]`)?.focus();
         return;
       }
-      else if (a === "to-evlog") { this.shadowRoot.getElementById("evlog")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+      else if (a === "to-evlog") {
+        // From the latest charges to the history: this week, the same car filter.
+        this._evq = { unit: "week", offset: 0, car: this._evq?.car || "own" };
+        this._evAll = false;
+        this._renderEvLog();
+        this.shadowRoot.getElementById("evlog")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
       else if (a === "barback") { this._xGoal = null; this._tgtDraft = null; this._renderCarSet(ev?.schedule); }
       else if (a === "tgt" && this._tgtDraft != null) {
         this._setTarget(this._tgtDraft);
@@ -2812,49 +2821,118 @@ class EnergyCockpitPanel extends HTMLElement {
     else { this.shadowRoot.getElementById("day").hidden = true; this._renderBalance(); }
   }
 
-  // Charging sessions: this month in numbers, the last months as bars, the last sessions as a list.
+  // Charging history: one day, week, month, year or all, stepped back period by period. The server
+  // works the period out (energy by hour, so a night charge counts for both days); the push only
+  // says whether there is anything and what is charging now.
+  async _loadEvPeriod(force = false) {
+    const q = this._evq || (this._evq = { unit: "week", offset: 0, car: "own" });
+    const key = `${q.unit}|${q.offset}|${q.car}`;
+    if (!this._hass || this._evrBusy === key) return;
+    if (!force && this._evrKey === key && Date.now() - (this._evrAt || 0) < 60e3) return;
+    this._evrBusy = key;
+    try {
+      const r = await this._hass.callWS({ type: "energy_cockpit/sessions_period", ...q });
+      const q2 = this._evq;
+      if (`${q2.unit}|${q2.offset}|${q2.car}` === key) {
+        this._evr = r; this._evrKey = key; this._evrAt = Date.now(); this._evrErr = null;
+        this._renderEvLog();
+      }
+    } catch (err) {
+      this._evrErr = err?.message || String(err);
+      this._evrAt = Date.now();
+      this._renderEvLog();
+    } finally {
+      if (this._evrBusy === key) this._evrBusy = null;
+    }
+  }
+
   _renderEvLog() {
     const box = this.shadowRoot.getElementById("evlog"), ev = this._data?.ev, ss = ev?.sessions;
     box.hidden = !ss;
     if (!ss) return;
-    const lc = this._lang, admin = !!this._hass?.user?.is_admin;
+    const lc = this._lang, admin = !!this._hass?.user?.is_admin, timeZone = this._haTz();
     const pct = (v) => (v == null ? "–" : `${Math.round(v * 100)} %`);
     const ct = (v) => (v == null ? "–" : `${(Math.round(v * 10) / 10 || 0).toLocaleString(lc, { maximumFractionDigits: 1 })} ct/kWh`);
-    const mName = (k, long) => new Date(`${k}-01T12:00:00`).toLocaleDateString(lc, long ? { month: "long", year: "numeric" } : { month: "short" });
-    // The month of the numbers, stepped in the card itself: 0 is this month.
-    const mi = Math.min(this._evlMi || 0, ss.months.length - 1), m = ss.months[mi];
-    let html = `<div class="chead"><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><h3>${esc(t("evl.title"))}</h3>${info(esc(t("evl.about")), t("evl.title"))}</div>`;
+    const kwh = (v) => this._kwh(v, v < 10 ? 1 : 0);
+    const date = (iso, o) => new Date(iso).toLocaleDateString(lc, { ...o, timeZone });
+    const hm = (iso) => new Date(iso).toLocaleTimeString(lc, { hour: "2-digit", minute: "2-digit", timeZone });
+    let html = `<div class="chead"><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><h3>${esc(t("evl.title"))}</h3>${info(`${esc(t("evl.about"))}<br><br>${esc(t("evl.savedHint"))}`, t("evl.title"))}</div>`;
     if (ss.current) html += `<p class="sub evcur">${esc(t("evl.now", { kwh: this._kwh(ss.current.kwh), pv: pct(ss.current.kwh ? (ss.current.pv_kwh + ss.current.bat_kwh) / ss.current.kwh : null) }))}</p>`;
     if (!ss.recent.length && !ss.current) {
-      html += `<p class="sub">${esc(t("evl.none"))}</p>`;
-      this._put(box, html);
+      this._put(box, html + `<p class="sub">${esc(t("evl.none"))}</p>`);
       return;
     }
-    const stepBtn = (d, dis, rot, label) => `<button type="button" class="ib" data-evl="m${d}" aria-label="${esc(label)}"${dis ? " disabled" : ""}>${uiIcon("chev", 18).replace("<svg", `<svg style="transform:rotate(${rot}deg)"`)}</button>`;
-    html += `<p class="evm evstep">${stepBtn(1, mi >= ss.months.length - 1, 90, t("per.prev"))}<b aria-live="polite">${esc(mName(m.month, true))}</b>${stepBtn(-1, mi === 0, -90, t("per.next"))}</p>`;
-    if (m.n) {
-      const fuel = m.fuel_eur != null ? t("evl.fuel", { x: this._money(m.fuel_eur) }) : "";
-      html += `<div class="stats">${this._stat(t("evl.charged"), this._kwh(m.kwh, 0), t("evl.count", { n: m.n }))}`
+    this._loadEvPeriod();
+    const q = this._evq, r = this._evrKey === `${q.unit}|${q.offset}|${q.car}` ? this._evr : null;
+    // The period's name: today, KW 50 with its days, December 2026, 2026, since March 2025.
+    const label = () => {
+      if (!r) return "…";
+      const s = r.start, last = new Date(Date.parse(r.end) - 1).toISOString(), y = new Date().getFullYear();
+      if (q.unit === "day") {
+        const d = this._haDate(s);
+        return d === this._haNow().date ? t("day.today") : d === this._haNow(-1).date ? t("day.yesterday")
+          : date(s, { weekday: "short", day: "numeric", month: "long", ...(d.slice(0, 4) === String(y) ? {} : { year: "numeric" }) });
+      }
+      if (q.unit === "week") {
+        const [yy, mm, dd] = this._haDate(s).split("-").map(Number), th = Date.UTC(yy, mm - 1, dd + 3);
+        const w = 1 + Math.floor((th - Date.UTC(new Date(th).getUTCFullYear(), 0, 1)) / 864e5 / 7);
+        return t("evl.week", { w, from: date(s, { day: "numeric", month: "short" }), to: date(last, { day: "numeric", month: "short" }) });
+      }
+      if (q.unit === "month") return date(s, { month: "long", year: "numeric" });
+      if (q.unit === "year") return date(s, { year: "numeric" });
+      return r.first ? t("evl.since", { x: date(r.first, { month: "long", year: "numeric" }) }) : t("per.all");
+    };
+    const seg = (name, keys, cur, lab) => `<div class="seg" role="group" aria-label="${esc(name)}">${keys.map((k) => `<button type="button" data-evl="${k}" aria-pressed="${k.split(":")[1] === cur}">${esc(lab(k.split(":")[1]))}</button>`).join("")}</div>`;
+    const stepBtn = (d, dis, rot, lab) => `<button type="button" class="ib" data-evl="p${d}" aria-label="${esc(lab)}"${dis ? " disabled" : ""}>${uiIcon("chev", 18).replace("<svg", `<svg style="transform:rotate(${rot}deg)"`)}</button>`;
+    const atFirst = !r || q.unit === "all" || !r.first || Date.parse(r.start) <= Date.parse(r.first);
+    html += `<div class="evq">${seg(t("bal.period"), ["u:day", "u:week", "u:month", "u:year", "u:all"], q.unit, (k) => t(`per.${k}`))}`
+      + (q.unit === "all" ? `<b class="evlab" aria-live="polite">${esc(label())}</b>`
+        : `<span class="evstep">${stepBtn(-1, atFirst, 90, t("per.prev"))}<b aria-live="polite">${esc(label())}</b>${stepBtn(1, q.offset >= 0, -90, t("per.next"))}</span>`)
+      + ((r?.has_other || q.car !== "own") ? seg(t("evl.car"), ["c:own", "c:other", "c:all"], q.car, (k) => t(`evl.car.${k}`)) : "") + "</div>";
+    if (!r) {
+      html += this._evrErr ? `<p class="err" role="alert">${esc(t("evl.failed", { e: this._evrErr }))}</p>` : `<p class="rest">${esc(t("evl.loading"))}</p>`;
+    } else if (!r.total.n) {
+      html += `<p class="sub">${esc(t(`evl.empty.${q.unit}`))}</p>`;
+    } else {
+      const m = r.total, p = r.prev;
+      const vs = p && p.kwh >= 0.05 ? Math.round((m.kwh / p.kwh - 1) * 100) : null;
+      const cp = ss.compare, fuel = cp && m.km ? m.km * cp.l_100km / 100 * cp.eur_l : null, own = m.km ? m.eur_100km * m.km / 100 : null;
+      html += `<div class="stats">${this._stat(t("evl.charged"), kwh(m.kwh), [t("evl.count", { n: m.n }), vs != null ? t("evl.vs", { x: `${vs > 0 ? "+" : vs < 0 ? "−" : "±"}${Math.abs(vs)} %`, p: t(`evl.prev.${q.unit}`) }) : ""].filter(Boolean).join(" · "))}`
         + this._stat(t("n.sun"), pct(m.pv_share), t("evl.inclBat"), m.pv_share >= 0.5 ? "hl" : "")
         + this._stat(t("evl.cost"), `${m.noprice_kwh >= 0.05 ? "≥ " : ""}${this._money(m.cost_eur)}`,
-          m.noprice_kwh >= 0.05 ? t("evl.noPrice", { kwh: m.noprice_kwh.toLocaleString(lc, { maximumFractionDigits: 1 }) }) : m.kwh ? ct(m.cost_eur / m.kwh * 100) : "")
-        + (m.eur_100km != null ? this._stat(t("evl.per100"), this._money(m.eur_100km), m.km != null ? t("evl.km", { km: m.km.toLocaleString(lc) }) : "") : "")
-        + (m.fuel_eur != null ? this._stat(t("evl.saved"), this._money(m.fuel_eur - m.cost_eur), fuel, m.fuel_eur > m.cost_eur ? "hl" : "") : "") + "</div>";
-    } else html += `<p class="sub">${esc(t("evl.noneMonth"))}</p>`;
-    const ms = [...ss.months].reverse();
-    if (ms.some((x) => x.kwh > 0)) {
-      html += `<h4 class="evh">${esc(t("evl.months"))}</h4>` + this._bars(ms.map((x) => ({ sun: x.pv_kwh, bat: 0, grid: x.grid_kwh, exp: 0, fc: false })),
-        { axis: [mName(ms[0].month), mName(ms[ms.length - 1].month)], tip: (i) => `${mName(ms[i].month, true)}${ms[i].cost_eur ? `, ${this._money(ms[i].cost_eur)}` : ""}`, key: "evm" });
+          m.noprice_kwh >= 0.05 ? t("evl.noPrice", { kwh: m.noprice_kwh.toLocaleString(lc, { maximumFractionDigits: 1 }) }) : ct(m.ct_kwh))
+        + (m.saved_eur ? this._stat(t("evl.bySun"), this._money(m.saved_eur), "", "hl") : "")
+        + (m.eur_100km != null ? this._stat(t("evl.per100"), this._money(m.eur_100km), t("evl.km", { km: m.km.toLocaleString(lc) })) : "")
+        + (fuel != null ? this._stat(t("evl.fuelSaved"), this._money(fuel - own), t("evl.fuel", { x: this._money(fuel) }), fuel > own ? "hl" : "") : "") + "</div>";
+      // Bars: hours of the day, days of the week or month, months of the year, years.
+      const bars = r.bars, n = bars.length;
+      const long = { day: (s) => t("hour", { h: Number(new Date(s).toLocaleTimeString("en-GB", { hour: "2-digit", hour12: false, timeZone })) }), week: (s) => date(s, { weekday: "long", day: "numeric", month: "numeric" }),
+        month: (s) => date(s, { weekday: "short", day: "numeric", month: "short" }), year: (s) => date(s, { month: "long", year: "numeric" }), all: (s) => date(s, { year: "numeric" }) }[q.unit];
+      const short = { day: long, week: (s) => date(s, { weekday: "short" }), month: (s) => date(s, { day: "numeric", month: "numeric" }),
+        year: (s) => date(s, { month: "short" }), all: long }[q.unit];
+      const ax = n === 1 ? [0] : q.unit === "week" || n <= 3 ? bars.map((_, i) => i) : [0, Math.floor((n - 1) / 2), n - 1];
+      html += this._bars(bars.map((b) => ({ sun: b.pv, bat: b.bat, grid: b.grid, exp: 0, fc: false })), {
+        axis: ax.map((i) => short(bars[i].start)), key: "evp",
+        tip: (i) => `${long(bars[i].start)}${bars[i].cost ? `, ${this._money(bars[i].cost)}` : ""}`,
+      });
+      // The period's charges, newest first; a long list folds after six.
+      const list = this._evAll ? r.sessions : r.sessions.slice(0, 6);
+      const mode = (k) => (k === "hand" ? t("evl.hand") : k ? t(`sched.st.${k}`) : "");
+      html += `<h4 class="evh">${esc(t("evl.list"))}</h4><ul class="evl">${list.map((s) => {
+        const sh = s.kwh ? Math.max(0, Math.min(1, ((s.pv_kwh || 0) + (s.bat_kwh || 0)) / s.kwh)) : 0;
+        const when = `${date(s.start, { weekday: "short", day: "numeric", month: "numeric" })}, ${hm(s.start)}–${s.cur ? "" : hm(s.end || s.start)}`;
+        const sub = [s.soc_from != null && s.soc_to != null ? `${Math.round(s.soc_from)} → ${Math.round(s.soc_to)} %` : "", mode(s.mode),
+          s.temp_c != null ? `${s.temp_c.toLocaleString(lc, { maximumFractionDigits: 0 })} °C` : ""].filter(Boolean).join(" · ");
+        return `<li><span><b>${esc(when)}${s.cur ? ` <span class="xlive">${esc(t("x.sess.live"))}</span>` : ""}${s.other ? ` <span class="xlive oth">${esc(t("x.other.name"))}</span>` : ""}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>`
+          + `<span class="evbar" role="img" aria-label="${esc(`${t("n.sun")} ${pct(sh)}`)}"><i style="width:${(sh * 100).toFixed(1)}%"></i></span>`
+          + `<span class="evn"><b>${esc(kwh(s.kwh || 0))}</b><small>${esc(pct(sh))} ${esc(t("n.sun"))}</small></span>`
+          + `<span class="evn"><b>${s.noprice_kwh ? "≥ " : ""}${esc(this._money(s.cost_eur || 0))}</b><small>${esc(ct(s.ct_kwh))}</small></span></li>`;
+      }).join("")}</ul>`
+        + (r.sessions.length > 6 && !this._evAll ? `<p class="evcsv"><button type="button" class="btn" data-evl="more">${esc(t("evl.more", { n: r.sessions.length }))}</button></p>` : "");
+      if (m.noprice_kwh >= 0.05) html += `<p class="rest">${esc(t("evl.noPriceNote"))}</p>`;
     }
-    const per = ss.periods || [];
-    if (per.some((x) => x.n)) {
-      const money = (v) => (v == null ? "–" : this._money(v));
-      html += `<h4 class="evh">${esc(t("evl.periods"))}</h4><div class="evpw"><table class="evp"><thead><tr><th></th><th>${esc(t("evl.p.kwh"))}</th><th>${esc(t("evl.p.sun"))}</th><th>${esc(t("evl.p.ct"))}</th><th>${esc(t("evl.p.cost"))}</th><th>${esc(t("evl.p.saved"))}</th></tr></thead><tbody>`
-        + per.map((x) => `<tr><td>${esc(t(`evl.p.${x.key}`))}</td><td>${esc(this._kwh(x.kwh, x.kwh < 10 ? 1 : 0))}</td><td>${esc(pct(x.pv_share))}</td><td>${esc(ct(x.ct_kwh))}</td><td>${esc(money(x.cost_eur))}</td><td>${esc(money(x.saved_eur))}</td></tr>`).join("")
-        + `</tbody></table></div><p class="rest">${esc(t("evl.p.hint"))}</p>`;
-    }
-    if (m.noprice_kwh >= 0.05) html += `<p class="rest">${esc(t("evl.noPriceNote"))}</p>`;
-    if (ss.recent.length) html += `<p class="evcsv"><button type="button" class="btn" data-evl="csv">${uiIcon("download", 18)}${esc(t("evl.csv"))}</button></p>`;
+    html += `<p class="evcsv">${r?.sessions.some((s) => !s.cur) ? `<button type="button" class="btn" data-evl="csvp">${uiIcon("download", 18)}${esc(t("evl.csvPeriod"))}</button>` : ""}`
+      + `<button type="button" class="btn" data-evl="csv">${uiIcon("download", 18)}${esc(t("evl.csv"))}</button></p>`;
     // Comparison with a combustion car: two numbers, admins only.
     const cp = ss.compare;
     html += `<details class="more"${this._cmpOpen ? " open" : ""} id="cmpbox"><summary>${esc(t("evl.cmp"))} ${uiIcon("chev", 16)}</summary><div class="cmp">`
@@ -2870,9 +2948,15 @@ class EnergyCockpitPanel extends HTMLElement {
     box.addEventListener("click", async (e) => {
       const b = e.target.closest("[data-evl]");
       if (!b) return;
-      if (b.dataset.evl === "csv") { this._evCsv(); return; }
-      if (b.dataset.evl.startsWith("m")) {
-        this._evlMi = Math.max(0, (this._evlMi || 0) + Number(b.dataset.evl.slice(1)));
+      const v = b.dataset.evl, q = this._evq || (this._evq = { unit: "week", offset: 0, car: "own" });
+      if (v === "csv") { this._evCsv(); return; }
+      if (v === "csvp") { this._evCsv((this._evr?.sessions || []).filter((s) => !s.cur), `${q.unit}-${this._haDate(this._evr.start)}`); return; }
+      if (v === "more") { this._evAll = true; this._renderEvLog(); return; }
+      if (/^(u:|c:|p-?1$)/.test(v)) {
+        if (v.startsWith("u:")) { q.unit = v.slice(2); q.offset = 0; }
+        else if (v.startsWith("c:")) q.car = v.slice(2);
+        else q.offset = Math.min(0, q.offset + Number(v.slice(1)));
+        this._evAll = false;
         this._renderEvLog();
         return;
       }

@@ -1,6 +1,8 @@
 """Charging sessions: energy, sources, cost, end of a session, monthly totals."""
 
 from datetime import datetime, timedelta
+
+import pytest
 from zoneinfo import ZoneInfo
 
 from custom_components.energy_cockpit.sessions import SessionTracker, months, summary
@@ -98,24 +100,6 @@ def test_the_wallbox_meter_counts_the_kwh() -> None:
     assert "metered" not in done and done["kwh"] == 11.92  # from the power readings
 
 
-def test_totals_over_30_days_365_days_and_the_year() -> None:
-    from custom_components.energy_cockpit.sessions import periods
-
-    def sess(days_ago, kwh, pv, grid, cost):
-        start = (T0 - timedelta(days=days_ago)).isoformat()
-        return {"start": start, "end": start, "kwh": kwh, "pv_kwh": pv, "bat_kwh": 0.0, "grid_kwh": grid, "cost_eur": cost, "minutes": 60}
-
-    s = [sess(400, 10, 10, 0, 0), sess(100, 20, 0, 20, 6.0), sess(5, 10, 5, 5, 1.5)]
-    out = {p["key"]: p for p in periods(s, TZ, 0.30, now=T0)}
-    assert out["30d"]["n"] == 1 and out["30d"]["kwh"] == 10 and out["30d"]["pv_share"] == 0.5
-    assert out["30d"]["ct_kwh"] == 15.0 and out["30d"]["saved_eur"] == 1.5  # 5 kWh solar at 30 ct
-    assert out["365d"]["n"] == 2 and out["365d"]["cost_eur"] == 7.5
-    assert out["year"]["n"] == 2  # the session 100 days ago lies in this year (since 1 January)
-    # Without any grid kWh, today's price values the solar part.
-    out = {p["key"]: p for p in periods([sess(400, 10, 10, 0, 0)], TZ, 0.30, now=T0 + timedelta(days=0))}
-    assert out["365d"]["n"] == 0 and out["365d"]["pv_share"] is None
-
-
 def test_a_meter_that_hangs_or_starts_again_at_zero_does_not_count() -> None:
     from custom_components.energy_cockpit.sessions import SessionTracker
 
@@ -124,6 +108,107 @@ def test_a_meter_that_hangs_or_starts_again_at_zero_does_not_count() -> None:
     assert SessionTracker.scaled({**base, "meter_from": 12.0, "meter_to": 22.0})["kwh"] == 22.0  # per session
     out = SessionTracker.scaled({**base, "meter_from": 100.0, "meter_to": 121.0})
     assert out["kwh"] == 21.0 and out["metered"]
+
+
+def test_a_session_keeps_its_hours_its_way_and_the_temperature() -> None:
+    tr = SessionTracker()
+    t = datetime(2026, 12, 10, 23, 30, tzinfo=TZ)  # over midnight
+    for i in range(13):  # an hour at 11 kW, readings every 5 minutes
+        mode = "cheap" if i < 10 else "now"
+        tr.observe(t + timedelta(minutes=5 * i), 11000, (0.0, 0.2, 0.8), 0.25, 40, True, tags={"mode": mode, "temp": 2.0 if i < 6 else 4.0})
+    done = tr.observe(t + timedelta(minutes=65), 0, (1, 0, 0), 0.25, 60, False)
+    assert [r[0] for r in done["slots"]] == ["2026-12-10T22:00:00+00:00", "2026-12-10T23:00:00+00:00"]  # UTC
+    assert sum(r[1] + r[2] + r[3] for r in done["slots"]) == pytest.approx(done["kwh"], abs=0.01)
+    assert done["slots"][0][2] == pytest.approx(5.5 * 0.2, abs=0.01) and done["slots"][0][4] == pytest.approx(5.5 * 0.8 * 0.25, abs=0.01)
+    assert done["mode"] == "cheap" and done["temp_c"] == 3.1  # 6 readings at 2 °C, 7 at 4 °C
+    assert "slots" not in summary(done)
+
+
+def test_every_session_is_kept() -> None:
+    tr = SessionTracker()
+    for d in range(450):
+        t = T0 + timedelta(days=d)
+        tr.observe(t, 11000, (1, 0, 0), 0.3, None, True)
+        tr.observe(t + timedelta(minutes=10), 11000, (1, 0, 0), 0.3, None, True)
+        tr.observe(t + timedelta(minutes=11), 0, (1, 0, 0), 0.3, None, False)
+    assert len(tr.sessions) == 450
+
+
+def test_the_meter_scales_the_hours_too() -> None:
+    cur = {"kwh": 10.0, "pv_kwh": 5.0, "bat_kwh": 0.0, "grid_kwh": 5.0, "cost_eur": 1.5, "meter_from": 0.0, "meter_to": 12.0,
+           "slots": [["2026-12-09T09:00:00+00:00", 5.0, 0.0, 5.0, 1.5]]}
+    assert SessionTracker.scaled(cur)["slots"][0][1:] == pytest.approx([6.0, 0.0, 6.0, 1.8])
+
+
+def _ses(start, end, pv, bat, grid, cost, **kw):
+    s = {"start": start.isoformat(), "end": end.isoformat(), "kwh": pv + bat + grid, "pv_kwh": pv, "bat_kwh": bat,
+         "grid_kwh": grid, "cost_eur": cost, "minutes": int((end - start).total_seconds() // 60)}
+    return {**s, **kw}
+
+
+def test_a_night_charge_counts_for_both_days_and_old_sessions_are_spread() -> None:
+    from custom_components.energy_cockpit.sessions import rollup
+
+    now = datetime(2026, 12, 11, 14, 0, tzinfo=TZ)
+    # Old style, no hours: 22:00 to 02:00, 20 kWh from the grid, spread evenly.
+    night = _ses(datetime(2026, 12, 10, 22, 0, tzinfo=TZ), datetime(2026, 12, 11, 2, 0, tzinfo=TZ), 0, 0, 20, 5.0)
+    today = rollup([night], TZ, "day", 0, now=now)
+    yday = rollup([night], TZ, "day", -1, now=now)
+    assert today["total"]["kwh"] == 10.0 and yday["total"]["kwh"] == 10.0
+    assert today["total"]["n"] == 1 and today["total"]["cost_eur"] == 2.5
+    assert len(today["bars"]) == 24 and today["bars"][0]["grid"] == 5.0 and today["bars"][2]["grid"] == 0
+    assert today["prev"]["kwh"] == 10.0 and today["sessions"][0]["kwh"] == 20
+    assert rollup([night], TZ, "week", 0, now=now)["total"]["kwh"] == 20.0
+
+
+def test_periods_week_from_monday_month_year_all_and_clock_change() -> None:
+    from custom_components.energy_cockpit.sessions import rollup, span
+
+    now = datetime(2026, 12, 11, 14, 0, tzinfo=TZ)  # a Friday
+    w = span("week", 0, now, TZ)
+    assert w[0] == datetime(2026, 12, 7, tzinfo=TZ) and w[-1] == datetime(2026, 12, 14, tzinfo=TZ) and len(w) == 8
+    assert span("week", -1, now, TZ)[0] == datetime(2026, 11, 30, tzinfo=TZ)
+    assert len(span("month", 0, now, TZ)) == 32 and span("month", -12, now, TZ)[0] == datetime(2025, 12, 1, tzinfo=TZ)
+    assert span("year", -1, now, TZ)[0] == datetime(2025, 1, 1, tzinfo=TZ) and len(span("year", 0, now, TZ)) == 13
+    assert len(span("day", 0, datetime(2026, 10, 25, 12, tzinfo=TZ), TZ)) == 26  # 25 hours when the clock goes back
+    assert len(span("day", 0, datetime(2026, 3, 29, 12, tzinfo=TZ), TZ)) == 24  # 23 hours in spring
+    s = [_ses(datetime(2025, 6, 1, 11, tzinfo=TZ), datetime(2025, 6, 1, 13, tzinfo=TZ), 10, 0, 0, 0.0),
+         _ses(datetime(2026, 12, 8, 11, tzinfo=TZ), datetime(2026, 12, 8, 12, tzinfo=TZ), 4, 1, 5, 1.5)]
+    a = rollup(s, TZ, "all", 0, now=now, price_now=0.3)
+    assert [b["start"][:4] for b in a["bars"]] == ["2025", "2026"] and a["prev"] is None
+    assert a["total"]["kwh"] == 20.0 and a["total"]["pv_share"] == 0.75 and a["first"].startswith("2025-06-01")
+    y = rollup(s, TZ, "year", 0, now=now, price_now=0.3)
+    assert y["bars"][11]["pv"] == 4.0 and y["bars"][11]["bat"] == 1.0 and y["total"]["n"] == 1
+    assert y["total"]["saved_eur"] == 1.5  # 5 kWh sun and battery at the 30 ct the grid part cost
+    assert y["prev"]["kwh"] == 10.0
+
+
+def test_the_car_filter_and_kilometres_at_the_temperature() -> None:
+    from custom_components.energy_cockpit.sessions import rollup
+
+    now = datetime(2026, 12, 11, 14, 0, tzinfo=TZ)
+    t = datetime(2026, 12, 9, 10, tzinfo=TZ)
+    s = [_ses(t, t + timedelta(hours=1), 0, 0, 20, 6.0, temp_c=-5.0),
+         _ses(t + timedelta(hours=3), t + timedelta(hours=4), 0, 0, 10, 3.0, other=True)]
+    cons = lambda temp: 25.0 if temp is not None and temp < 0 else 20.0  # noqa: E731
+    own = rollup(s, TZ, "week", 0, now=now, consumption=cons)
+    assert own["total"]["kwh"] == 20.0 and own["total"]["km"] == 80 and own["total"]["eur_100km"] == 7.5
+    assert own["has_other"] is True and len(own["sessions"]) == 1
+    other = rollup(s, TZ, "week", 0, car="other", now=now, consumption=cons)
+    assert other["total"]["kwh"] == 10.0 and other["total"]["km"] is None
+    both = rollup(s, TZ, "week", 0, car="all", now=now, consumption=cons)
+    assert both["total"]["kwh"] == 30.0 and both["total"]["km"] == 80 and both["total"]["eur_100km"] == 7.5
+
+
+def test_the_charge_going_on_is_counted_and_listed() -> None:
+    from custom_components.energy_cockpit.sessions import rollup
+
+    now = datetime(2026, 12, 11, 14, 0, tzinfo=TZ)
+    tr = SessionTracker()
+    for i in range(13):
+        tr.observe(datetime(2026, 12, 11, 12, 0, tzinfo=TZ) + timedelta(minutes=5 * i), 6000, (1, 0, 0), 0.3, 50, True)
+    out = rollup([], TZ, "day", 0, now=now, current=SessionTracker.scaled(tr.current))
+    assert out["total"]["kwh"] == 6.0 and out["sessions"][0]["cur"] is True and "slots" not in out["sessions"][0]
 
 
 async def test_every_session_for_the_csv(hass, hass_ws_client) -> None:

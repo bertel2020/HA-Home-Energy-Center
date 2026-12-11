@@ -45,7 +45,7 @@ from .prices import hourly_co2
 from .charger import CHARGING_W, SETTLE_S, VOLTS, Charger, Watch, available_w, failsafe_args, fallback, max_amps
 from .check import plausibility
 from .events import EventLog
-from .sessions import SessionTracker, months, periods, summary
+from .sessions import SessionTracker, rollup, summary
 from .history import async_get_history
 from .recommend import recommendations
 from .planner import (
@@ -491,7 +491,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         if self.sched.get("other_car") and self.sessions.current is not None:
             self.sessions.current["other"] = True
         done = self.sessions.observe(now, self.inputs.ev, shares, self.price_eur_kwh(), self.inputs.ev_soc, self.ev_connected(),
-                                     self._meter_kwh())
+                                     self._meter_kwh(), self._session_tags())
         if done is not None:
             s = summary(done)
             self.events.add(now, "ev_charged", name=self.name_of(self.conf[CONF_EV_POWER]), kwh=s["kwh"],
@@ -505,6 +505,22 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             # Delaying again on every reading would push the write out forever.
             self._sessions_store.async_delay_save(self.sessions.store, 1)
             self._sessions_saved = mono
+
+    def _session_tags(self) -> dict[str, Any]:
+        """How the car charges now and the outside temperature, kept with the session for the history.
+
+        mode: "hand" without the automation, "now", or what "smart" puts first (cheap, sun, green).
+        """
+        if (self.inputs.ev or 0.0) <= 100:
+            return {}
+        sc = self.sched
+        if not sc.get("auto") or self.choice() == "off":
+            mode = "hand"
+        elif self.choice() == "now":
+            mode = "now"
+        else:
+            mode = sc.get("strategy") or "cheap"
+        return {"mode": mode, "temp": self.temp_at()}
 
     @callback
     def _count_plug(self, now: Any, session_ended: bool) -> None:
@@ -588,15 +604,27 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         """Every finished session, newest first, with its shares and price per kWh."""
         return [summary(s) for s in reversed(self.sessions.sessions)]
 
+    def session_period(self, unit: str, offset: int = 0, car: str = "own") -> dict[str, Any]:
+        """One period of the charging history for the panel: bars, totals, the period before, sessions."""
+        base = self.ev_consumption_base()
+        flat = self._consumption_read() is not None and not self.conf.get(CONF_EV_COLD_SENSOR)
+        eta = self.eta()
+
+        def consumption(temp: float | None) -> float | None:  # kWh from the wallbox per 100 km
+            return (base if flat else base * (1 + cold_factor(temp))) / eta if base and eta else None
+
+        cur = None if self.sessions.current is None else SessionTracker.scaled(self.sessions.current)
+        return rollup(self.sessions.sessions, dt_util.get_default_time_zone(), unit, offset, car,
+                      current=cur, consumption=consumption, price_now=self.price_eur_kwh())
+
     def _sessions_payload(self) -> dict[str, Any]:
         c = self.conf
         cons = self.ev_consumption_base()
         cur = None if self.sessions.current is None else SessionTracker.scaled(self.sessions.current)
         return {
             "recent": [summary(s) for s in reversed(self.sessions.sessions[-12:])],
-            "current": None if cur is None else {k: (round(v, 2) if isinstance(v, float) else v) for k, v in cur.items()},
-            "months": months(self.sessions.sessions, dt_util.get_default_time_zone(), cons / self.eta(), self.sched.get("compare")),
-            "periods": periods(self.sessions.sessions, dt_util.get_default_time_zone(), self.price_eur_kwh()),
+            "current": None if cur is None else {k: (round(v, 2) if isinstance(v, float) else v) for k, v in cur.items()
+                                                 if k not in ("slots", "modes", "temp_sum", "temp_kwh")},
             "compare": self.sched.get("compare"), "consumption": cons,
         }
 

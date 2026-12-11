@@ -18,9 +18,10 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from .config_flow import clean, full_schema, validate
 from .const import (
     CONF_EV_MODE_ENTITY, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_BALANCE, WS_CONFIG,
-    WS_CONFIG_SET, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_HISTORY, WS_SESSIONS, WS_SUBSCRIBE, WS_SUGGEST,
+    WS_CONFIG_SET, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_HISTORY, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST,
 )
 from .model import UNIT_FACTORS
+from .sessions import UNITS
 from .suggest import suggest
 
 
@@ -33,6 +34,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_ev_schedule)
     websocket_api.async_register_command(hass, ws_balance)
     websocket_api.async_register_command(hass, ws_sessions)
+    websocket_api.async_register_command(hass, ws_sessions_period)
     websocket_api.async_register_command(hass, ws_config)
     websocket_api.async_register_command(hass, ws_config_set)
     websocket_api.async_register_command(hass, ws_suggest)
@@ -239,6 +241,24 @@ def ws_sessions(
         connection.send_result(msg["id"], {"sessions": []})
         return
     connection.send_result(msg["id"], {"sessions": coordinator.all_sessions()})
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): WS_SESSIONS_PERIOD,
+    vol.Optional("unit", default="week"): vol.In(UNITS),
+    vol.Optional("offset", default=0): vol.All(vol.Coerce(int), vol.Range(min=-1000, max=0)),
+    vol.Optional("car", default="own"): vol.In(("own", "other", "all")),
+})
+@callback
+def ws_sessions_period(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Charging history of one day, week, month, year or all: bars, totals, the period before, sessions."""
+    coordinator = _coordinator(hass)
+    if coordinator is None:
+        connection.send_result(msg["id"], {"available": False})
+        return
+    connection.send_result(msg["id"], coordinator.session_period(msg["unit"], msg["offset"], msg["car"]))
 
 
 @callback
