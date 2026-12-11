@@ -177,15 +177,17 @@ function options(P, m) {
     if (k === "off") sub = t("x.off.hold");
     else if (a) ({ v, sub, warn, good } = planLine(P, m, a, k));
     else sub = t(`x.free.${k}`);
-    return `<button type="button" class="xmode ${k}${on ? " on" : ""}" data-sched="st-${k}" role="radio" aria-checked="${on}"${m.admin && m.canOff ? "" : " disabled"}>`
-      + `<span class="ic">${uiIcon(MODE_ICON[k], 20)}</span><b>${esc(name)}${tag ? ` <i class="tag">${esc(tag)}</i>` : ""}</b>`
-      + `<span class="ln">${v ? `<span class="v">${esc(v)}</span>` : ""}${sub ? `<small class="${warn ? "warn" : good ? "good" : ""}">${esc(sub)}</small>` : ""}</span></button>`;
-  }).join("") + "</div>" + choiceOpts(P, m, opts.indexOf(chosen), opts.length) + chargerNote(P, m) + autoNote(P, m) + statusLine(P, m);
+    // The chosen tile carries its options below its head.
+    const more = on ? choiceOpts(P, m) : "";
+    return `<div class="xmode ${k}${on ? " on" : ""}${more ? " more" : ""}"><button type="button" class="xmb" data-sched="st-${k}" role="radio" aria-checked="${on}"${m.admin && m.canOff ? "" : " disabled"}>`
+      + `<span class="ic">${uiIcon(MODE_ICON[k], 22)}</span><b>${esc(name)}${tag ? ` <i class="tag">${esc(tag)}</i>` : ""}</b>`
+      + `<span class="ln">${v ? `<span class="v">${esc(v)}</span>` : ""}${sub ? `<small class="${warn ? "warn" : good ? "good" : ""}">${esc(sub)}</small>` : ""}</span></button>${more}</div>`;
+  }).join("") + "</div>" + chargerNote(P, m) + autoNote(P, m) + statusLine(P, m);
 }
 
-// Under the chosen tile, its options: for smart what it puts first and whether always or this
+// In the chosen tile, its options: for smart what it puts first and whether always or this
 // once; for now how fast.
-function choiceOpts(P, m, at, n) {
+function choiceOpts(P, m) {
   const { chosen } = m, alts = m.nx ? m.alts : null, dis = m.admin ? "" : " disabled";
   const seg = (label, items) => `<div class="xor"><span class="xol">${esc(label)}</span><div class="seg" role="group" aria-label="${esc(label)}">`
     + items.map(([key, txt, small, on]) => `<button type="button" data-sched="${key}" aria-pressed="${on}"${dis}>${esc(txt)}${small ? `<small>${esc(small)}</small>` : ""}</button>`).join("") + "</div></div>";
@@ -202,9 +204,7 @@ function choiceOpts(P, m, at, n) {
     note = t("x.now.back", { m: back });
   }
   if (!rows && !note) return "";
-  // The tray points at its tile: --i/--n for one row of tiles, --c for two columns on a phone.
-  const tip = at < 0 ? " notip" : "";
-  return `<div class="xopts${tip}" style="--i:${at};--n:${n};--c:${at % 2}">${rows}${note ? `<p class="xon">${esc(note)}</p>` : ""}</div>`;
+  return `<div class="xopts">${rows}${note ? `<p class="xon">${esc(note)}</p>` : ""}</div>`;
 }
 
 // Under the tiles, while the cockpit is in charge: what it does now, until when, and why.
@@ -793,30 +793,29 @@ export const CARX_STYLE = `
 .xsteps small{display:block;color:var(--mute);font-size:13px}
 @media (pointer:coarse){.xpick,.xchip,.xmode,.xtab{min-height:44px}}
 /* Mode tiles, as on the evcc card: icon over name, the chosen one filled */
-.xmodes{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px;margin:4px 0 0}
-.xmode{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:10px;row-gap:1px;align-items:center;min-width:0;padding:9px 12px;border-radius:12px;border:1px solid var(--rule-strong);background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,background-color .15s}
-.xmode .ic{grid-row:1/3;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink)}
-.xmode b{font-size:14px;font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.xmode .ln{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;min-width:0;line-height:1.3}
-.xmode .v{font:600 13px var(--mono);font-variant-numeric:tabular-nums}
-.xmode small{font-size:12px;color:var(--mute)}.xmode small.warn{color:var(--warnc)}.xmode small.good{color:var(--ok);font-weight:600}
-.xmode:hover:not(:disabled){border-color:var(--ev)}.xmode:focus-visible{outline:3px solid color-mix(in srgb,var(--ev) 45%,transparent);outline-offset:2px}
-.xmode.on{background:color-mix(in srgb,var(--ev) 10%,var(--surface));border-color:var(--ev);box-shadow:inset 0 0 0 1px var(--ev)}
+.xmodes{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:10px;margin:6px 0 0;align-items:start}
+.xmode{--tline:color-mix(in srgb,var(--ev) 30%,var(--rule));min-width:0;border-radius:14px;border:1px solid var(--rule-strong);background:var(--surface);transition:border-color .15s,background-color .15s}
+.xmb{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:12px;row-gap:2px;align-items:center;width:100%;min-height:72px;padding:14px 16px;border:0;border-radius:13px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.xmode .ic{grid-row:1/3;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink)}
+.xmode b{font-size:15px;font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xmode .ln{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;min-width:0;line-height:1.35}
+.xmode .v{font:600 14px var(--mono);font-variant-numeric:tabular-nums}
+.xmode small{font-size:13px;color:var(--mute)}.xmode small.warn{color:var(--warnc)}.xmode small.good{color:var(--ok);font-weight:600}
+.xmode:has(.xmb:hover:not(:disabled)){border-color:var(--ev)}.xmb:focus-visible{outline:3px solid color-mix(in srgb,var(--ev) 45%,transparent);outline-offset:2px}
+.xmode.on{background:color-mix(in srgb,var(--ev) 8%,var(--surface));border-color:var(--ev);box-shadow:inset 0 0 0 1px var(--ev)}
 .xmode.on .ic{background:var(--ev);color:#fff}
 .xmode.off.on{background:color-mix(in srgb,var(--ink) 6%,var(--surface));border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}.xmode.off.on .ic{background:var(--ink);color:var(--surface)}
-.xmode:disabled{cursor:default}.xmode:disabled:not(.on){opacity:.6}
+.xmb:disabled{cursor:default}.xmode:has(.xmb:disabled):not(.on){opacity:.6}
 .xmode b .tag{font-style:normal;font-weight:500;font-size:12px;color:var(--ev);margin-left:2px}
-.xopts{--tint:color-mix(in srgb,var(--ev) 8%,var(--surface));--tline:color-mix(in srgb,var(--ev) 28%,var(--rule));position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;margin:10px 0 0;padding:8px 12px;border-radius:10px;background:var(--tint);border:1px solid var(--tline)}
-.xopts::before{content:"";position:absolute;top:-6px;left:calc((var(--i) + .5) / var(--n) * 100%);width:10px;height:10px;transform:translateX(-50%) rotate(45deg);background:var(--tint);border-left:1px solid var(--tline);border-top:1px solid var(--tline)}
-.xopts.notip::before{display:none}
-.xor{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.xopts{display:flex;flex-direction:column;gap:8px;margin:0 16px;padding:12px 0 14px;border-top:1px solid var(--tline)}
+.xor{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;min-width:0;flex-wrap:wrap}
 .xol{font-size:13px;color:var(--mute)}
-.xopts .seg{padding:2px;border-radius:9px}
+.xopts .seg{padding:2px;border-radius:9px;background:var(--surface)}
 .xopts .seg button{min-height:30px;padding:0 10px;font-size:13px;border-radius:7px;align-items:baseline;line-height:30px}
 .xopts .seg button small{font:500 12px var(--mono);color:var(--faint);font-variant-numeric:tabular-nums}
 .xopts .seg button[aria-pressed=true] small{color:var(--ok)}
-.xon{flex-basis:100%;margin:0;font-size:13px;color:var(--mute)}
-@media (max-width:600px){.xopts::before{left:calc((var(--c) + .5) / 2 * 100%)}.xopts{gap:8px}.xor{width:100%;justify-content:space-between}}
+.xon{margin:0;font-size:13px;color:var(--mute);line-height:1.4}
+@media (max-width:600px){.xmodes{grid-template-columns:1fr;gap:8px}.xmb{min-height:60px;padding:12px 14px}.xopts{margin:0 14px}}
 .xauto{display:flex;align-items:flex-start;gap:6px;margin:10px 0 0;font-size:13px;color:var(--mute)}.xauto svg{flex:none;margin-top:1px}
 .xauto.hand{align-items:flex-start;margin:12px 0 0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--warnc) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--warnc) 35%,var(--rule));color:var(--ink);line-height:1.4}.xauto.hand svg{color:var(--warnc)}.xauto.hand b{font-weight:650}
 .xwb{margin:10px 0 0;font-size:13px;color:var(--mute)}
@@ -857,6 +856,6 @@ export const CARX_STYLE = `
 .xsr+.rest{margin-top:2px}.cs .rest+.xsr{margin-top:14px}
 .xsr{max-width:760px}.car.x .carset .unitin{max-width:280px}
 @media (max-width:960px){.xcols{grid-template-columns:minmax(0,1fr)}.xright{border-left:0;padding-left:0;border-top:1px solid var(--rule)}}
-@media (max-width:600px){.xday .dt{display:none}.xday .dt2{display:inline}.xdays{gap:4px}.xday b{font-size:12px}.xday em{font-size:11px}.xed .xrow,.xed .xgoal{width:100%}.xed{row-gap:10px}.xmodes{grid-template-columns:repeat(2,minmax(0,1fr))}.xmode small{display:none}.xmode.on small{display:block}.xplot{height:120px}
+@media (max-width:600px){.xday .dt{display:none}.xday .dt2{display:inline}.xdays{gap:4px}.xday b{font-size:12px}.xday em{font-size:11px}.xed .xrow,.xed .xgoal{width:100%}.xed{row-gap:10px}.xplot{height:120px}
   .xtab{font-size:12px}.xsr{grid-template-columns:minmax(0,1fr) 6ch}.xsr label,.xsr.ro>span:first-child{grid-column:1/-1}.xsr .btn{grid-column:1/-1}}
 `;
