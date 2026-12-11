@@ -97,7 +97,7 @@
         }
       },
       "ev_speed": {
-        "name": "Tempo bei Sofort",
+        "name": "Sofort-Laden",
         "state": {
           "slow": "Dynamisch",
           "fast": "Schnell"

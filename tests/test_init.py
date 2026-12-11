@@ -970,7 +970,7 @@ async def test_hand_back_waits_for_an_unavailable_mode_entity(fixed_time, hass: 
 async def test_strategy_and_minimum_level_entities(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
     entry, coordinator, calls, ready_by = await _setup_car(hass)
     sel, num = "select.energy_cockpit_how_to_charge", "number.energy_cockpit_minimum_charge_level"
-    pre, spd = "select.energy_cockpit_smart_charging_puts_first", "select.energy_cockpit_speed_of_charging_now"
+    pre, spd = "select.energy_cockpit_smart_charging_puts_first", "select.energy_cockpit_charge_now"
     assert hass.states.get(sel).state == "smart" and hass.states.get(num).state == "0.0"
     assert hass.states.get(pre).state == "cheap" and hass.states.get(spd).state == "fast"
 
