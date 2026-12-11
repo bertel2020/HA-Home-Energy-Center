@@ -439,7 +439,6 @@ class EnergyCockpitPanel extends HTMLElement {
     this._dayGoal = null; // goal being dragged in that day's editor
     this._xGoal = null; // goal dragged in view B, not applied yet
     this._xTab = "plan"; // the car card's tab: plan, set or sess
-    this._planList = false; // the plan as a timetable instead of a chart
     this._hv = {}; // hover read-outs of the charts, by the key in their data-hv attribute
     this._idx = null; // selected hour index, null = live
     this._histAt = 0;
@@ -2434,7 +2433,6 @@ class EnergyCockpitPanel extends HTMLElement {
         this.shadowRoot.getElementById(b.id || `xt-${this._xTab}`)?.focus();
         return;
       }
-      else if (a === "view-chart" || a === "view-list") this._planList = a === "view-list";
       else if (a === "free-0" || a === "free-1") {
         const free = a === "free-1";
         this._xGoal = null;
