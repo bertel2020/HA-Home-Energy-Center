@@ -1099,6 +1099,7 @@ export const CARX_STYLE = `
 .xtop .qh{flex-wrap:wrap}.xtop .qh h4{white-space:nowrap}.qsub{font-size:13px;color:var(--mute)}
 .seg.sm button{min-height:30px;padding:0 12px;font-size:13px}
 .xhow .qh h4{flex:none}
+.xbar:has(+.xstat){padding-bottom:0}.xbar+.xstat{margin-top:2px}
 .xstat{display:flex;gap:8px;align-items:baseline;margin:12px 0 0;padding:10px 12px;border-radius:12px;background:var(--surface-alt);font-size:14px;line-height:1.45}
 .xstat .xdot{transform:translateY(-1px)}
 .xstat b{font-weight:600}.xstat .why{display:block;color:var(--mute)}.xstat .wb{display:block;font-size:12.5px;color:var(--mute);margin-top:2px}
