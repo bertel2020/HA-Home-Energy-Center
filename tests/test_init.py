@@ -1861,3 +1861,49 @@ async def test_a_departure_with_a_goal_in_kwh(fixed_time, hass: HomeAssistant, h
     coordinator._plug.kwh = 15.0
     await coordinator.async_refresh()
     assert coordinator.payload()["ev"]["schedule"]["state"] == "done"
+
+
+async def test_without_a_charge_level_a_goal_becomes_an_amount(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    admin = await hass_ws_client(hass)
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "auto": True, "choice": "smart", "blind_kwh": 12,
+                                   "week": [{"t": ready_by, "goal": 80, "unit": "%"}] * 7})
+    assert (await admin.receive_json())["success"]
+    hass.states.async_set("sensor.ev_soc", "unknown")
+    coordinator._plug.kwh = 2.0
+    await coordinator.async_refresh()
+    sc = coordinator.payload()["ev"]["schedule"]
+    # 80 % means nothing without a level: the amount set for this case, from plugging in.
+    assert sc["next"]["blind"] is True and sc["next"]["goal_kwh"] == 12.0 and sc["next"]["left_kwh"] == 10.0
+    assert sc["state"] == "ok" and round(sc["plan"]["need_kwh"], 1) == 10.0
+    # A goal in km needs only the consumption.
+    cons = coordinator.ev_consumption()
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "week": [{"t": ready_by, "goal": 100, "unit": "km"}] * 7})
+    assert (await admin.receive_json())["success"]
+    sc = coordinator.payload()["ev"]["schedule"]
+    assert sc["next"]["goal_kwh"] == round(cons, 2) and sc["state"] == "ok"
+    coordinator._plug.kwh = cons + 0.1
+    await coordinator.async_refresh()
+    assert coordinator.payload()["ev"]["schedule"]["state"] == "done"
+
+
+async def test_another_car_ignores_the_own_level_until_unplugged(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    admin = await hass_ws_client(hass)
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "auto": True, "choice": "smart",
+                                   "week": [{"t": ready_by, "goal": 80, "unit": "%"}] * 7})
+    assert (await admin.receive_json())["success"]
+    assert coordinator.payload()["ev"]["soc"] is not None
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "other_car": True})
+    assert (await admin.receive_json())["success"]
+    ev = coordinator.payload()["ev"]
+    assert ev["soc"] is None and ev["soc_info"] is None
+    assert ev["schedule"]["settings"]["other_car"] is True and ev["schedule"]["next"]["blind"] is True
+    assert {"k": "other_car", "on": True}.items() <= coordinator.sched["log"][-1].items()
+    # Unplugged: the next car is the own one again.
+    hass.states.async_set("binary_sensor.plugged", "off")
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert coordinator.sched["other_car"] is False
+    assert any(e["k"] == "other_car" and e["on"] is False for e in coordinator.sched["log"])
+    assert coordinator.payload()["ev"]["soc"] is not None

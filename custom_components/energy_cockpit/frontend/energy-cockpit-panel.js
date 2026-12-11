@@ -2169,7 +2169,7 @@ class EnergyCockpitPanel extends HTMLElement {
     const until = (iso) => (this._haDate(iso) === today ? hm(iso) : at(iso));
     const q = lc.startsWith("de") ? ["„", "“"] : ["“", "”"], mode = (m) => `${q[0]}${modeName(m)}${q[1]}`;
     const pct = (v) => `${Math.round(v)} %`;
-    const COLOR = { mode: "ev", pause: "warnc", wait: "warnc", resume: "ok", on: "accent", fail: "danger", foreign: "warnc", take_over: "ok", phases: "accent", plug_choice: "ev", phases_failed: "danger", let_go: "warnc", restart: "mute", car_limit: "ev", car_limit_back: "ev", car_limit_user: "warnc" };
+    const COLOR = { mode: "ev", pause: "warnc", wait: "warnc", resume: "ok", on: "accent", fail: "danger", foreign: "warnc", take_over: "ok", phases: "accent", plug_choice: "ev", phases_failed: "danger", let_go: "warnc", restart: "mute", other_car: "ev", car_limit: "ev", car_limit_back: "ev", car_limit_user: "warnc" };
     const line = (e) => {
       switch (e.k) {
         case "mode": {
@@ -2180,6 +2180,7 @@ class EnergyCockpitPanel extends HTMLElement {
         }
         case "foreign": return [t("slog.foreign", { what: e.what }), ""];
         case "phases": return [t("slog.phases", { to: e.to }), ""];
+        case "other_car": return [t(e.on ? "slog.other_on" : "slog.other_off")];
         case "let_go": return [t("slog.let_go", { why: e.why, to: e.to }), e.failed ? t("slog.let_goFailed") : ""];
         case "restart": return [t("slog.restart", { on: e.on, amps: e.amps != null ? Math.round(e.amps) : null }), ""];
         case "plug_choice": return [t("slog.plug", { m: t(`x.st.${e.to}`) }), ""];
@@ -2521,20 +2522,22 @@ class EnergyCockpitPanel extends HTMLElement {
         const same = k === cur || (k === "smart" && cur === "single");
         if (!sc?.auto || sc.paused || !same) send({ auto: true, choice: k === "smart" && cur === "single" ? "single" : k });
       }
-      else if (/^(amp|kwh)-/.test(a)) {
-        // The current of "fixed" and the amount: show at once, send once the clicking stops.
-        const k = a.startsWith("amp") ? "amps" : "kwh", d = a.endsWith("--1") ? -1 : 1, ev = this._data?.ev, set = sc?.settings || {};
+      else if (a === "other-1" || a === "other-0") send({ other_car: a === "other-1" });
+      else if (/^(amp|kwh|bkwh)-/.test(a)) {
+        // The current of "fixed" and the amounts: show at once, send once the clicking stops.
+        const k = a.startsWith("amp") ? "amps" : a.startsWith("bkwh") ? "bkwh" : "kwh", d = a.endsWith("--1") ? -1 : 1, ev = this._data?.ev, set = sc?.settings || {};
+        const field = { amps: "amps", kwh: "amount_kwh", bkwh: "blind_kwh" }[k];
         const [lo, hi] = ev?.charger?.range || [6, 16];
         const dr = (this._svDraft ||= {}), tm = (this._svT ||= {});
-        const cur = this._svVal(k, k === "amps" ? set.amps ?? hi : set.amount_kwh ?? 10);
+        const cur = this._svVal(k, k === "amps" ? set.amps ?? hi : set[field] ?? (k === "bkwh" ? 20 : 10));
         const v = k === "amps" ? Math.max(lo, Math.min(hi, cur + d)) : Math.max(1, Math.min(100, cur + (cur + d * 0.5 < 10 ? d : d * 5)));
         if (v === cur) return;
         dr[k] = { v, at: Date.now(), sent: false };
         clearTimeout(tm[k]);
-        tm[k] = setTimeout(() => { if (dr[k]) { dr[k].sent = true; dr[k].at = Date.now(); } send(k === "amps" ? { amps: v } : { amount_kwh: v }); }, 700);
-        this._xFine = k === "amps" ? "amp" : "kwh";
+        tm[k] = setTimeout(() => { if (dr[k]) { dr[k].sent = true; dr[k].at = Date.now(); } send({ [field]: v }); }, 700);
+        if (k !== "bkwh") this._xFine = k === "amps" ? "amp" : "kwh";
         this._renderCar();
-        this._fineOpen(this._xFine);
+        if (k !== "bkwh") this._fineOpen(this._xFine);
         this.shadowRoot.querySelector(`[data-sched="${a}"]`)?.focus();
         return;
       }

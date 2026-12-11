@@ -34,7 +34,7 @@ from .const import (
     CONF_EV_SOC, CONF_FEED_IN, CONF_FEED_IN_ENTITY, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE,
     CONF_EV_CAPACITY, CONF_PRICE_ENTITY, CONF_PV_POWER, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
     DEFAULT_PRICE_CT, SCHEDULE_LOG_SIZE, DEFAULT_STALE_MINUTES, DOMAIN, BALANCE_TTL_S, HISTORY_TTL_S, PRICE_UNITS, REFRESH_COOLDOWN_S,
-    STALE_CHECK_INTERVAL_S, CONF_EV_ON_STOP, CONF_EV_FAILSAFE, DEFAULT_EV_ON_STOP, FAILSAFE_TIMEOUT_S, FAILSAFE_BEAT_S,
+    STALE_CHECK_INTERVAL_S, CONF_EV_ON_STOP, CONF_EV_FAILSAFE, DEFAULT_EV_ON_STOP, DEFAULT_BLIND_KWH, FAILSAFE_TIMEOUT_S, FAILSAFE_BEAT_S,
     START_GRACE_S,
 )
 from .balance import async_get_balance
@@ -134,6 +134,9 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             # "Now" at a fixed current (A, with speed "fixed"), and for an amount instead of up to the
             # goal: by_amount, amount_kwh, and the plug counter's value when the amount started.
             "amps": None, "by_amount": False, "amount_kwh": 10.0, "amount_from": None,
+            # Without a charge level a goal in % becomes this amount from plugging in. "other_car":
+            # another car charges this time, the own car's level does not count; ends on unplugging.
+            "blind_kwh": DEFAULT_BLIND_KWH, "other_car": False,
             "plug": None,  # PlugCounter: energy charged since the car was plugged in
         }
         self._plug_seen: bool | None = None  # connected at the last update (memory only)
@@ -489,6 +492,10 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             if before or self._plug.meter0 is not None:
                 self._plug.reset()
                 self.sched["amount_from"] = None
+            if self.sched.get("other_car"):  # "another car" was for this one charge
+                self.sched["other_car"] = False
+                self._log("other_car", on=False)
+                self._store.async_delay_save(lambda: self.sched, 1)
         else:
             self._plug.observe(now, self.inputs.ev if self.inputs else None, self._meter_kwh())
         self.sched["plug"] = self._plug.store()
@@ -657,7 +664,10 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         return out
 
     def _ev_soc(self) -> float | None:
-        """The newest reading plus what the wallbox charged since then."""
+        """The newest reading plus what the wallbox charged since then; none while another car charges."""
+        if self.sched.get("other_car"):
+            self._soc_reading = None
+            return None
         self._soc_reading = newest(self._soc_readings())
         value = estimate(self._soc_reading, self._energy, self.conf.get(CONF_EV_CAPACITY), self._plugged_at)
         return None if value is None else round(value, 1)
@@ -707,8 +717,11 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 self._plugged_at = now
             if connected is not None:
                 self._was_connected = connected
-            await self._async_refresh_car(now, connected)
-            await self._async_car_limit(now, connected)
+            # Another car at the wallbox: the own car is not asked, its limit not raised.
+            mine = connected and not self.sched.get("other_car")
+            if mine:
+                await self._async_refresh_car(now, connected)
+            await self._async_car_limit(now, mine)
             await self._async_read_calendar()
             await self._async_notify()
         finally:
@@ -916,7 +929,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         sc, c = self.sched, self.conf
         now = dt_util.now()
         tz = dt_util.get_default_time_zone()
-        settings = {k: sc.get(k) for k in ("week", "days", "free", "min_soc", "strategy", "hold", "prefer", "speed", "back", "price_cap", "gentle", "pv_share", "bat_help", "on_plug", "amps", "by_amount", "amount_kwh")}
+        settings = {k: sc.get(k) for k in ("week", "days", "free", "min_soc", "strategy", "hold", "prefer", "speed", "back", "price_cap", "gentle", "pv_share", "bat_help", "on_plug", "amps", "by_amount", "amount_kwh", "blind_kwh", "other_car")}
         settings["choice"] = self.choice()
         out: dict[str, Any] = {
             "auto": bool(sc.get("auto")), "can_auto": self.can_automate(),
@@ -937,9 +950,17 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         if appt:
             # An amount in kWh counts what went in since plugging in.
             by_kwh = appt["unit"] == "kWh" and appt["goal"] is not None
-            left = max(0.0, float(appt["goal"]) - self.plug_kwh()) if by_kwh else None
-            goal = self._goal_soc(appt["goal"], appt["unit"], left)
-            target = goal if goal is not None or by_kwh else plan.get("target")
+            total = float(appt["goal"]) if by_kwh else None
+            # Without a charge level every goal becomes such an amount: km by the consumption,
+            # a level in % the amount set for this case.
+            blind = soc is None and not by_kwh
+            if blind:
+                cons = self.ev_consumption()
+                total = (float(appt["goal"]) * cons / 100 if appt["unit"] == "km" and appt["goal"] is not None and cons
+                         else float(sc.get("blind_kwh") or DEFAULT_BLIND_KWH))
+            left = None if total is None else max(0.0, total - self.plug_kwh())
+            goal = None if blind else self._goal_soc(appt["goal"], appt["unit"], left)
+            target = goal if goal is not None or by_kwh or blind else plan.get("target")
             # Gentle: everyday dates stop at 80 %, more only for a one-off date.
             if sc.get("gentle") and appt["source"] == "week" and target is not None and target > 80:
                 target = 80.0
@@ -953,8 +974,10 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             out["next"] = {"at": appt["at"].isoformat(), "source": appt["source"], "title": appt.get("title"),
                            "goal": appt["goal"], "unit": appt["unit"],
                            "soc": None if target is None else round(target), "capped": capped, "want": None if want is None else round(want), "km": range_km(target, cap, self.ev_consumption())}
-            if by_kwh:
+            if total is not None:
                 out["next"]["left_kwh"] = round(left, 2)
+                out["next"]["goal_kwh"] = round(total, 2)
+                out["next"]["blind"] = blind
                 if target is None:  # level unknown: the amount itself, in km
                     out["next"]["km"] = round(left / self.ev_consumption() * 100) if self.ev_consumption() else None
             out["deadline"] = appt["at"].isoformat()
@@ -1106,8 +1129,10 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             else:
                 days[change["day"]["date"]] = change["day"]["entry"]
             self.sched["days"] = days
+        if "other_car" in change and bool(change["other_car"]) != bool(self.sched.get("other_car")):
+            self._log("other_car", on=bool(change["other_car"]))
         for k in ("auto", "week", "free", "min_soc", "target", "price_cap", "gentle", "compare", "speed", "pv_share", "bat_help", "on_plug",
-                  "amps", "by_amount", "amount_kwh"):
+                  "amps", "by_amount", "amount_kwh", "blind_kwh", "other_car"):
             if k in change:
                 self.sched[k] = change[k]
         # How to charge. "strategy" and "hold" as before: a priority is "smart" with it, "now" is "now".
@@ -1279,8 +1304,9 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             self._goal = float(goal) if sched["state"] == "ok" and goal is not None else None
             # "Smart once" ends at its goal: from then on the car does not charge.
             soc, limit = self.inputs.ev_soc if self.inputs else None, goal if goal is not None else self.ev_target()
-            if (self.choice() == "single" and sched["now"]["why"] not in ("min", "cheap")
-                    and soc is not None and limit is not None and soc >= limit - 0.5):
+            left = (sched.get("next") or {}).get("left_kwh")
+            reached = (soc is not None and limit is not None and soc >= limit - 0.5) or (soc is None and left is not None and left < 0.05)
+            if self.choice() == "single" and sched["now"]["why"] not in ("min", "cheap") and reached:
                 self._end_this_charge("single", "goal")
                 await self._store.async_save(self.sched)
                 self.async_update_listeners()

@@ -174,6 +174,8 @@ def _iso(value: Any) -> str:
         vol.Optional("amps"): vol.All(vol.Coerce(int), vol.Range(min=1, max=80)),
         vol.Optional("by_amount"): bool,
         vol.Optional("amount_kwh"): vol.All(vol.Coerce(float), vol.Range(min=1, max=200)),
+        vol.Optional("blind_kwh"): vol.All(vol.Coerce(float), vol.Range(min=1, max=200)),
+        vol.Optional("other_car"): bool,
         vol.Optional("price_cap"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=-1, max=2))),
         vol.Optional("gentle"): bool,
         vol.Optional("pv_share"): vol.All(vol.Coerce(int), vol.Range(min=25, max=100)),

@@ -224,7 +224,6 @@ const PREF_ICON = { cheap: "euro", sun: "sun", green: "leaf" };
 function options(P, m) {
   const { chosen } = m, alts = m.nx ? m.alts : null;
   const opts = (m.canOff ? ["off"] : []).concat(m.opts);
-  const st = statusParts(P, m), inTile = st && opts.includes(chosen);
   const dis = m.admin && m.canOff ? "" : " disabled";
   return `<div class="xmodes" role="radiogroup" aria-label="${esc(t("x.how"))}" style="--n:${opts.length}">` + opts.map((k) => {
     const on = k === chosen;
@@ -233,15 +232,12 @@ function options(P, m) {
     if (k === "off") sub = t("x.off.hold");
     else if (a) ({ v, sub, warn, good } = planLine(P, m, a, k));
     else sub = t(`x.free.${k}`);
-    // The chosen tile says what happens right now in place of what the way does: that is known,
-    // it was chosen. The wallbox's own mode as a small chip below.
-    const line = on && inTile
-      ? `<span class="ln now"><i class="xdot ${st.tone}" aria-hidden="true"></i><span>${esc(st.head)}${st.sub ? ` ${esc(st.sub)}` : ""}</span></span>${st.wb ? `<span class="xwbc">${uiIcon("plug", 12)}<span>${esc(st.wb)}</span></span>` : ""}`
-      : `<span class="ln">${v ? `<span class="v">${esc(v)}</span>` : ""}${sub ? `<small class="${warn ? "warn" : good ? "good" : ""}">${esc(sub)}</small>` : ""}</span>`;
+    // What the way does; what happens right now stands under the charge bar, so the tiles keep their height.
+    const line = `<span class="ln">${v ? `<span class="v">${esc(v)}</span>` : ""}${sub ? `<small class="${warn ? "warn" : good ? "good" : ""}">${esc(sub)}</small>` : ""}</span>`;
     return `<div class="xmode ${k}${on ? " on" : ""}"><button type="button" class="xmb" data-sched="st-${k}" role="radio" aria-checked="${on}"${dis}>`
       + `<span class="ic">${uiIcon(MODE_ICON[k], 22)}</span><span class="xnm"><b>${esc(t(`x.st.${k}`))}</b>${line}</span>`
       + `<span class="xrd" aria-hidden="true">${uiIcon("check", 13)}</span></button>${choiceOpts(P, m, k)}</div>`;
-  }).join("") + "</div>" + chargerNote(P, m) + autoNote(P, m) + (st && !inTile ? statusLine(st) : "");
+  }).join("") + "</div>" + chargerNote(P, m) + autoNote(P, m);
 }
 
 // At the foot of each tile its options, without a label: for smart what it puts first and whether
@@ -294,27 +290,33 @@ function statusParts(P, m) {
   // Someone else drives the wallbox: what the plan would do is not what happens.
   if (!sc?.auto || sc.paused || !now || ev.charger?.foreign) return null;
   const { plan, nx } = m, w0 = m.wins[0], end = plan?.last_end ? m.tm(plan.last_end) : "";
-  let head, sub = "", tone = "";
-  if (ev.connected === false) { head = t("x.stat.unplugged"); tone = "idle"; }
-  else if (now.why === "hold") { head = t("x.stat.hold"); tone = "idle"; }
-  else if (now.why === "min") { head = t("x.stat.min", { p: pct(sc.settings?.min_soc ?? 0) }); tone = "grid"; }
-  else if (now.why === "short") { head = t("x.stat.short"); tone = "grid"; if (plan && nx) sub = t("x.stat.reach", { at: m.tm(nx.at), p: pct(m.reach(plan) ?? m.goal) }); }
-  else if (now.why === "done") head = t("x.stat.done");
-  else if (now.mode === "minpv") { head = t("x.stat.slow"); if (end) sub = t("x.stat.until", { end }); }
+  let k, sub = "", tone = "", arg = {};
+  if (ev.connected === false) { k = "unplugged"; tone = "idle"; }
+  else if (now.why === "hold") { k = "hold"; tone = "idle"; }
+  else if (now.why === "min") { k = "min"; arg = { p: pct(sc.settings?.min_soc ?? 0) }; tone = "grid"; }
+  else if (now.why === "short") {
+    k = "short"; tone = "grid";
+    if (plan && nx) sub = t("x.stat.reach", { at: m.tm(nx.at), p: pct(m.reach(plan) ?? m.goal) });
+  }
+  else if (now.why === "done") k = "done";
+  else if (now.mode === "minpv") k = "slow";
   else if (now.why === "plan" && now.mode === "off") {
     // Solar first: the sun when the first window has some, else the grid comes last, before leaving.
     const sunny = m.prefer === "sun" || m.fixed;
-    head = t(m.prefer === "green" ? "x.stat.waitGreen" : !sunny ? "x.stat.waitCheap" : !w0 || w0.src !== "grid" ? "x.stat.waitSun" : "x.stat.waitLate");
-    tone = "wait"; if (w0) sub = t("x.stat.from", { at: m.tm(w0.from), end });
+    k = m.prefer === "green" ? "waitGreen" : !sunny ? "waitCheap" : !w0 || w0.src !== "grid" ? "waitSun" : "waitLate";
+    tone = "wait";
+    if (w0) sub = t("x.stat.from", { at: m.tm(w0.from), end });
   }
-  else if (now.why === "plan") { head = t(now.mode === "pv" ? "x.stat.chargeSun" : "x.stat.chargeNow"); if (now.mode !== "pv") tone = "grid"; if (end) sub = t("x.stat.until", { end }); }
-  else if (now.why === "strategy") { head = t("x.stat.now"); tone = "grid"; }
-  else if (now.why === "cheap") { head = t("x.stat.cheap"); tone = "grid"; }
-  else head = t("x.stat.sun");
+  else if (now.why === "plan") { k = now.mode === "pv" ? "chargeSun" : "chargeNow"; if (now.mode !== "pv") tone = "grid"; }
+  else if (now.why === "strategy") { k = "now"; tone = "grid"; }
+  else if (now.why === "cheap") { k = "cheap"; tone = "grid"; }
+  else k = "sun";
+  if (end && ["slow", "chargeSun", "chargeNow"].includes(k)) sub = t("x.stat.until", { end });
+  const head = t(`x.stat.${k}`, arg);
   const why = [];
   const gridKwh = (plan?.slots || []).reduce((a, s) => a + (s.grid_kwh || 0), 0);
   const price = P._data?.price, avg = gridKwh > 0.05 ? plan.slots.reduce((a, s) => a + (s.grid_kwh || 0) * s.price, 0) / gridKwh : null;
-  if (now.why === "plan" && now.mode === "off" && !m.fixed && m.prefer === "cheap" && price != null && avg != null && avg < price - 0.005) why.push(t("x.why.cheap", { now: ct(price, m.lc), plan: ct(avg, m.lc) }));
+  if (now.why === "plan" && now.mode === "off" && !m.fixed && m.prefer === "cheap" && price != null && avg != null && avg < price - 0.005) why.push(t("x.why.priceNow", { now: ct(price, m.lc), plan: ct(avg, m.lc) }));
   if (now.why === "plan" && now.mode === "off" && m.fixed && P._data?.surplus_w != null && ev.min_pv_kw) why.push(t("x.why.sun", { now: P._fmt(P._data.surplus_w), need: P._fmt(ev.min_pv_kw * 1000) }));
   if (now.why === "plan" && plan?.cost_eur > 0.005) why.push(t("x.why.cost", { eur: P._money(plan.cost_eur) }));
   const capped = sc.settings?.price_cap != null && price != null && price <= sc.settings.price_cap + 1e-6;
@@ -323,7 +325,7 @@ function statusParts(P, m) {
   const wb = ev.mode ? t("x.wbChip", { m: P._modeName(ev.mode) }) + ph : "";
   return { head, sub, why, wb, tone };
 }
-// Under the tiles, when no tile is chosen: the same as a line of its own, with the reasons.
+// Under the charge bar: what happens right now, with the reasons and the wallbox's own mode.
 function statusLine(st) {
   return `<p class="xstat" role="status"><i class="xdot ${st.tone}" aria-hidden="true"></i><span><b>${esc(st.head)}</b>${st.sub ? ` ${esc(st.sub)}` : ""}${st.why.length ? `<span class="why">${esc(st.why.join(" "))}</span>` : ""}${st.wb ? `<span class="wb">${esc(st.wb)}</span>` : ""}</span></p>`;
 }
@@ -559,7 +561,10 @@ function head(P, ev, sc, m, bar) {
   // Where the level comes from: estimated since a reading, or a reading over an hour old.
   const old = si && Date.now() - new Date(si.at).getTime() > 3600e3;
   const src = !si ? "" : est ? t("car.socFrom", { p: pct(si.measured), at: m.tm(si.at), name: si.name }) : old ? t("car.socOld", { at: m.tm(si.at), name: si.name }) : "";
-  return `<div class="chead carh"><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><div class="carn"><h3>${esc(ev.name)}</h3>`
+  // Another car at the wallbox (a guest's): the own car's level does not count, for this one charge.
+  const other = !!sc?.settings?.other_car, plugged = p.state === "plugged" || p.state === "charging";
+  const swap = m.admin && (other || (plugged && si)) ? `<button type="button" class="xother" data-sched="other-${other ? 0 : 1}" aria-pressed="${other}">${esc(other ? t("x.other.back", { name: ev.name }) : t("x.other.ask"))}</button>` : "";
+  return `<div class="chead carh"><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><div class="carn"><h3>${esc(other ? t("x.other.name") : ev.name)}${swap}</h3>`
     + `<span class="cst${bar ? " pill" : ""}${on ? " on" : p.state === "plugged" ? " plug" : ""}">${bar ? "<i aria-hidden=\"true\"></i>" : ""}${esc(parts.join(" · "))}</span>${bar && m.chips ? m.chips : !bar && ev.amount ? amtChip(P, ev) : ""}${src ? `<small class="csrc">${esc(src)}</small>` : ""}</div></div>`;
 }
 
@@ -681,6 +686,39 @@ function carBar(P, ev, m) {
   return `<div class="xbar">${heroOf("")}${line}${hint}${warn}</div>`;
 }
 
+// Without a charge level (another car, or the car's cloud away): the goal as an amount from
+// plugging in, what went in so far, and when it is done.
+function blindBar(P, ev, m) {
+  if (m.soc != null) return "";
+  const nx = m.nx, set = ev.schedule?.settings || {}, other = !!set.other_car;
+  // A goal in % stands for the amount set for this case: that one can be changed right here.
+  const ownGoal = nx?.goal_kwh != null && nx.unit === "%";
+  const goal = ownGoal ? P._svVal("bkwh", set.blind_kwh ?? 20) : nx?.goal_kwh ?? null;
+  if (goal == null && !other) return "";
+  const lc = m.lc, cons = ev.consumption, done = ev.plug_kwh || 0;
+  const kmOf = (k) => (cons ? Math.round(k / cons * 100) : null);
+  const n = (v) => v.toLocaleString(lc, { maximumFractionDigits: v < 10 && v % 1 ? 1 : 0 });
+  const num = (v, cls) => `<span class="xn${cls}">${n(v)}<u>kWh</u></span>`;
+  const left = goal != null ? Math.max(0, goal - done) : null;
+  const charging = m.p.state === "charging" && ev.w > 50;
+  const hv = `<p class="hv"><span class="sr">${esc(t("bar.blind.done"))}</span>${num(done, "")}${kmOf(done) ? `<span class="km">+${kmOf(done).toLocaleString(lc)} km</span>` : ""}`
+    + (goal != null ? `<span class="arr" aria-hidden="true">→</span><span class="sr">${esc(t("bar.goalDep"))}</span>${num(goal, " goal")}${kmOf(goal) ? `<span class="km">≈ ${kmOf(goal).toLocaleString(lc)} km</span>` : ""}` : "") + "</p>";
+  const finish = left == null || left < 0.05 ? null : charging ? new Date(Date.now() + left / (ev.w / 1000) * 3.6e6).toISOString() : m.plan?.feasible ? m.plan.last_end : null;
+  let depS = "";
+  if (left != null && left < 0.05) depS = `<span class="ok">${esc(t("bar.done"))}</span>`;
+  else if (finish) depS = esc(t("bar.ready", { at: m.tm(finish) }));
+  const depB = nx ? t("bar.dep", { when: P._schedWhen(nx.at) }) : t("bar.noDep");
+  const hero = `<div class="xhero">${hv}<p class="xwhen"><b>${esc(depB)}</b>${depS ? `<span>${depS}</span>` : ""}</p></div>`;
+  const w = goal ? Math.max(0, Math.min(100, done / goal * 100)) : 0;
+  const line = goal != null ? `<div class="cbar${charging ? " chg" : ""}"><div class="bg"><div class="fl" style="width:${w}%"></div>`
+    + `<div class="pl${charging ? " mv" : ""}" style="left:${w}%;width:${100 - w}%"></div></div><span class="edge" style="left:${w}%"></span></div>` : "";
+  const dis = m.admin ? "" : " disabled";
+  const fine = ownGoal ? `<div class="xfine xbfine"><span>${esc(t("bar.blind.goal"))}</span><span class="xstep"><button type="button" data-sched="bkwh--1" aria-label="${esc(t("x.amt.less"))}"${dis}>−</button>`
+    + `<output aria-live="polite" aria-label="${esc(t("bar.blind.goal"))}">${esc(P._kwh(goal, 0))}</output><button type="button" data-sched="bkwh-1" aria-label="${esc(t("x.amt.more"))}"${dis}>+</button></span></div>` : "";
+  const note = `<p class="xnote">${esc(other ? t("bar.blind.other", { name: ev.name }) : t("bar.blind.noSoc"))}</p>`;
+  return `<div class="xbar">${hero}${line}${fine}${note}</div>`;
+}
+
 // Why the car charges when it does, in one sentence, with the mean price and the saving.
 function planWhy(P, m) {
   const { plan, nx, wins } = m;
@@ -734,7 +772,7 @@ function viewB(P, ev, sc, m) {
   // 2. How full: a draft until applied, for this departure only.
   const g = P._xGoal ?? m.goal ?? 80;
   const km = (v) => (m.kmPer != null ? ` · ${Math.round(v * m.kmPer).toLocaleString(lc)} km` : "");
-  const bar = carBar(P, ev, m);
+  const bar = carBar(P, ev, m) || blindBar(P, ev, m);
   const q2 = `<div class="xq"><div class="qh"><h4><label for="xq2">${esc(t("x.q2"))}</label></h4><output id="xq2o" for="xq2">${pct(g)}</output></div>`
     + `<input type="range" id="xq2" min="20" max="100" step="5" value="${g}"${nx && m.admin ? "" : " disabled"}>`
     + `<div class="xsl"><span>${esc(m.soc != null ? `${t("now")} ${pct(m.soc)}${km(m.soc)}` : "")}</span><span id="xq2k">${esc(km(g).replace(" · ", ""))}</span></div>`
@@ -743,7 +781,8 @@ function viewB(P, ev, sc, m) {
   // On top: the car and its charge with the goal, how to charge; then the tabs.
   // When it leaves stands in the plan tab. The goal slider only when the bar cannot be dragged.
   const how = `<div class="xsec xhow"><div class="qh"><h4>${esc(t("x.howQ"))}</h4></div>${options(P, m)}</div>`;
-  const top = `<div class="xtop">${head(P, ev, sc, m, !!bar)}${bar}${nx && !bar ? q2 : ""}${how}${tabBar(P)}</div>`;
+  const st = statusParts(P, m);
+  const top = `<div class="xtop">${head(P, ev, sc, m, !!bar)}${bar}${st ? statusLine(st) : ""}${nx && !bar ? q2 : ""}${how}${tabBar(P)}</div>`;
   const tab = carTab(P);
 
   // The result: why the car charges when it does, the chart, and the run of it as a band.
@@ -990,10 +1029,7 @@ export const CARX_STYLE = `
 .xmode .ln{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;min-width:0;line-height:1.35}
 .xmode .v{font:600 14px var(--mono);font-variant-numeric:tabular-nums}
 .xmode small{font-size:13px;color:var(--mute)}.xmode small.warn{color:var(--warnc)}.xmode small.good{color:var(--ok);font-weight:600}
-.xmode .ln.now{flex-wrap:nowrap;gap:7px;font-size:13.5px;font-weight:550;color:var(--ink)}
-.xmode .ln.now .xdot{align-self:center}
-.xwbc{display:inline-flex;align-items:center;gap:5px;max-width:100%;margin-top:4px;padding:1px 8px 1px 6px;border-radius:99px;font-size:11.5px;font-weight:600;color:var(--mute);background:color-mix(in srgb,var(--ink) 6%,transparent);white-space:nowrap}
-.xwbc svg{flex:none}.xwbc span{overflow:hidden;text-overflow:ellipsis}
+
 .xrd{position:absolute;top:14px;right:14px;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--rule-strong);background:var(--surface);color:transparent;pointer-events:none}
 .xrd svg{stroke-width:3}
 .xmode:has(.xmb:hover:not(:disabled)):not(.on){border-color:var(--rule-strong);box-shadow:0 2px 10px color-mix(in srgb,var(--ink) 7%,transparent)}
@@ -1019,6 +1055,9 @@ export const CARX_STYLE = `
 .xsw button small{font:500 11.5px var(--mono);color:var(--faint);font-variant-numeric:tabular-nums}
 .xsw button[aria-pressed=true] small{color:var(--ok)}
 .xsw small .xmore{display:inline-flex;vertical-align:-1px;margin-left:3px;color:var(--faint)}.xsw small .xmore.up svg{transform:rotate(180deg)}
+.xbfine{margin:0 14px 8px}
+.xother{margin-left:8px;padding:2px 9px;border:1px solid var(--rule-strong);border-radius:999px;background:none;font-family:inherit;font-size:12px;font-weight:500;line-height:1.5;color:var(--mute);cursor:pointer;vertical-align:3px}
+.xother:hover{color:var(--ink);border-color:var(--ink)}.xother[aria-pressed=true]{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 50%,var(--rule))}
 .xfine{animation:xfine .18s ease-out}@keyframes xfine{from{opacity:0;transform:translateY(-4px)}}@media (prefers-reduced-motion:reduce){.xfine{animation:none}}
 .xfine{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;padding:5px 6px 5px 10px;border-radius:10px;background:var(--surface);border:1px solid var(--rule)}
 .xfine>span:first-child{font-size:12.5px;color:var(--mute)}
