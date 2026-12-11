@@ -1907,3 +1907,40 @@ async def test_another_car_ignores_the_own_level_until_unplugged(fixed_time, has
     assert coordinator.sched["other_car"] is False
     assert any(e["k"] == "other_car" and e["on"] is False for e in coordinator.sched["log"])
     assert coordinator.payload()["ev"]["soc"] is not None
+
+
+async def test_a_cold_departure_needs_more_per_km(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
+    from datetime import timedelta
+
+    from homeassistant.core import SupportsResponse
+    from homeassistant.util import dt as dt_util
+
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    base = coordinator.ev_consumption()
+    hass.states.async_set("weather.home", "cloudy", {"temperature": 10, "temperature_unit": "°C"})
+    coordinator.conf["ev_weather"] = "weather.home"
+    # The forecast: -10 °C at every hour of the next day.
+    t0 = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+
+    async def forecasts(call):
+        return {"weather.home": {"forecast": [{"datetime": (t0 + timedelta(hours=i)).isoformat(), "temperature": -10} for i in range(48)]}}
+
+    hass.services.async_register("weather", "get_forecasts", forecasts, supports_response=SupportsResponse.ONLY)
+    await coordinator._async_read_weather()
+    # Now it is 10 °C (from the forecast too, it is the nearest hour), at the departure -10 °C.
+    assert coordinator.cold_info(t0 + timedelta(hours=12)) == {"temp": -10.0, "base": base, "cons": round(base * 1.45, 1), "pct": 45}
+    hass.states.async_set("sensor.ev_soc", "49", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    admin = await hass_ws_client(hass)
+    await admin.send_json_auto_id({"type": "energy_cockpit/ev_schedule", "auto": True, "choice": "smart",
+                                   "week": [{"t": ready_by, "goal": 200, "unit": "km"}] * 7})
+    assert (await admin.receive_json())["success"]
+    nx = coordinator.payload()["ev"]["schedule"]["next"]
+    assert nx["cold"]["pct"] == 45
+    # 200 km at 1.45 times the consumption, of 94.9 kWh.
+    assert nx["soc"] == round(200 * base * 1.45 / 100 / 94.9 * 100)
+    # A consumption from the car's sensor has the cold in it already.
+    hass.states.async_set("sensor.car_cons", "18", {ATTR_UNIT_OF_MEASUREMENT: "kWh/100km"})
+    coordinator.conf["ev_consumption_entity"] = "sensor.car_cons"
+    assert coordinator.ev_consumption(t0 + timedelta(hours=12)) == 18
+    coordinator.conf["ev_cold_sensor"] = True
+    assert coordinator.ev_consumption(t0 + timedelta(hours=12)) == round(18 * 1.45, 1)

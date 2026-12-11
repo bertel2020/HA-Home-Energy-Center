@@ -683,7 +683,15 @@ function carBar(P, ev, m) {
   const hint = ctl && draft != null ? `<p class="xbhint" role="status">${esc(t(P._goalSent ? "bar.set" : "bar.letGo", { p: pct(draft) }))}</p>` : "";
   const warn = over ? `<p class="xwarnb">${esc(t("bar.limitLow", { car: pct(lim), goal: pct(g) }))}</p>`
     : above && ev.car_limit_raised == null ? `<p class="xnote">${esc(t("bar.limitRaise", { car: pct(lim), goal: pct(g) }))}</p>` : "";
-  return `<div class="xbar">${heroOf("")}${line}${hint}${warn}</div>`;
+  return `<div class="xbar">${heroOf("")}${line}${hint}${warn}${coldNote(P, m)}</div>`;
+}
+
+// Cold at the departure: the car needs more per 100 km, the km goals and ranges count with it.
+function coldNote(P, m) {
+  const c = m.nx?.cold;
+  if (!c || c.pct < 3) return "";
+  const n = (v, d = 0) => v.toLocaleString(m.lc, { maximumFractionDigits: d });
+  return `<p class="xnote xcold">${uiIcon("thermo", 13)}<span>${esc(t("bar.cold", { temp: n(c.temp).replace("-", "−"), cons: n(c.cons, 1), pct: n(c.pct) }))}</span></p>`;
 }
 
 // Without a charge level (another car, or the car's cloud away): the goal as an amount from
@@ -716,7 +724,7 @@ function blindBar(P, ev, m) {
   const fine = ownGoal ? `<div class="xfine xbfine"><span>${esc(t("bar.blind.goal"))}</span><span class="xstep"><button type="button" data-sched="bkwh--1" aria-label="${esc(t("x.amt.less"))}"${dis}>−</button>`
     + `<output aria-live="polite" aria-label="${esc(t("bar.blind.goal"))}">${esc(P._kwh(goal, 0))}</output><button type="button" data-sched="bkwh-1" aria-label="${esc(t("x.amt.more"))}"${dis}>+</button></span></div>` : "";
   const note = `<p class="xnote">${esc(other ? t("bar.blind.other", { name: ev.name }) : t("bar.blind.noSoc"))}</p>`;
-  return `<div class="xbar">${hero}${line}${fine}${note}</div>`;
+  return `<div class="xbar">${hero}${line}${fine}${note}${coldNote(P, m)}</div>`;
 }
 
 // Why the car charges when it does, in one sentence, with the mean price and the saving.
@@ -1056,6 +1064,7 @@ export const CARX_STYLE = `
 .xsw button[aria-pressed=true] small{color:var(--ok)}
 .xsw small .xmore{display:inline-flex;vertical-align:-1px;margin-left:3px;color:var(--faint)}.xsw small .xmore.up svg{transform:rotate(180deg)}
 .xbfine{margin:0 14px 8px}
+.xcold{display:flex;align-items:flex-start;gap:6px}.xcold svg{flex:none;margin-top:2px;color:var(--accent)}
 .xother{margin-left:8px;padding:2px 9px;border:1px solid var(--rule-strong);border-radius:999px;background:none;font-family:inherit;font-size:12px;font-weight:500;line-height:1.5;color:var(--mute);cursor:pointer;vertical-align:3px}
 .xother:hover{color:var(--ink);border-color:var(--ink)}.xother[aria-pressed=true]{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 50%,var(--rule))}
 .xfine{animation:xfine .18s ease-out}@keyframes xfine{from{opacity:0;transform:translateY(-4px)}}@media (prefers-reduced-motion:reduce){.xfine{animation:none}}

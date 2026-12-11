@@ -291,6 +291,28 @@ def next_deadline(now: datetime, ready_by: str, tz: Any) -> datetime | None:
 WEEKDAYS = 7
 
 
+# Extra consumption in the cold: heating and a cold battery. (°C, share on top), linear in between.
+COLD_CURVE = ((-20.0, 0.65), (-10.0, 0.45), (0.0, 0.25), (15.0, 0.0))
+
+
+def cold_factor(temp_c: float | None) -> float:
+    """Share on top of the consumption at this outside temperature: 0 from 15 °C, 0.25 at 0 °C, 0.45 at -10 °C."""
+    if temp_c is None:
+        return 0.0
+    pts = COLD_CURVE
+    if temp_c <= pts[0][0]:
+        return pts[0][1]
+    for (t0, f0), (t1, f1) in zip(pts, pts[1:]):
+        if temp_c <= t1:
+            return f0 + (f1 - f0) * (temp_c - t0) / (t1 - t0)
+    return 0.0
+
+
+def to_celsius(value: float, unit: Any) -> float:
+    """A temperature in °C, from °F too."""
+    return (value - 32) * 5 / 9 if str(unit or "").replace(" ", "") in ("°F", "F") else value
+
+
 def soc_for_km(km: float, capacity_kwh: float | None, consumption: float | None) -> float | None:
     """Charge level that gives ``km`` of range, from capacity and consumption per 100 km."""
     if not capacity_kwh or not consumption:

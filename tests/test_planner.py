@@ -303,3 +303,13 @@ def test_a_goal_in_kwh_from_the_calendar() -> None:
     from custom_components.energy_cockpit.planner import calendar_departures
     out = calendar_departures([{"start": "2026-12-10T07:15:00+01:00", "summary": "Messe", "description": "laden 15 kWh"}], timezone.utc)
     assert out[0]["goal"] == 15 and out[0]["unit"] == "kWh"
+
+
+from custom_components.energy_cockpit.planner import cold_factor, to_celsius  # noqa: E402
+
+
+def test_more_consumption_in_the_cold() -> None:
+    assert cold_factor(None) == 0 and cold_factor(20) == 0 and cold_factor(15) == 0
+    assert cold_factor(0) == 0.25 and cold_factor(-10) == 0.45 and cold_factor(-30) == 0.65
+    assert round(cold_factor(7.5), 3) == 0.125 and round(cold_factor(-5), 2) == 0.35
+    assert round(to_celsius(23, "°F")) == -5 and to_celsius(-5, "°C") == -5

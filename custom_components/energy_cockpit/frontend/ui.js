@@ -19,6 +19,7 @@ const UI_ICONS = {
   bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   chev: '<path d="m6 9 6 6 6-6"/>',
+  thermo: '<path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',

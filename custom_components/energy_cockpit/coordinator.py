@@ -27,7 +27,7 @@ from .const import (
     CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_CAR_LIMIT,
     CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_ENABLED_STATE, CONF_EV_FAULT, CONF_EV_PHASES, CONF_EV_STATUS, DEFAULT_EV_PHASES, OWN_MODES,
     CONF_EV_CAR_LIMIT_WRITE, CONF_EV_CONSUMPTION_ENTITY, CONF_EV_REFRESH, CONF_EV_SOC_MORE,
-    CONF_EV_PHASE_SWITCH, CONF_EV_ENERGY, CONF_EV_CALENDAR, CONF_EV_NOTIFY, CONF_EV_CO2,
+    CONF_EV_PHASE_SWITCH, CONF_EV_ENERGY, CONF_EV_CALENDAR, CONF_EV_NOTIFY, CONF_EV_CO2, CONF_EV_WEATHER, CONF_EV_COLD_SENSOR,
     DEFAULT_BATTERY_RESERVE, DEFAULT_EV_CONSUMPTION, DEFAULT_EV_MAX_KW, DEFAULT_EV_MIN_PV_KW,
     DEFAULT_EV_TARGET, SCHEDULE_PV_MODES, SCHEDULE_STORE_VERSION,
     CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER, CONF_ICONS, CONF_NAMES,
@@ -50,7 +50,7 @@ from .history import async_get_history
 from .recommend import recommendations
 from .planner import (
     GREEN, STRATEGIES, SurplusHour, calendar_departures, charge_schedule, ev_plan, plan_summary, hours_until_reserve, next_appointment, range_km, slots_from_hours,
-    soc_for_km,
+    soc_for_km, cold_factor, to_celsius,
 )
 from .model import Inputs, Snapshot, compute, cost_rate, on_off, plug_state, setting_value, to_watts
 
@@ -182,6 +182,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self._car_busy = False
         # Departures read from a calendar (memory only, read every 15 minutes).
         self._calendar: list[dict[str, Any]] = []
+        self._temps: list[tuple[Any, float]] = []  # hourly temperatures of the weather forecast, in °C
+        self._temps_read: float | None = None
         self._calendar_read: float | None = None
         self._notified: tuple[str, float] | None = None  # the line sent last and when
         # After a start: the plan's goal is memory only, so until the scheduler has run once a
@@ -567,7 +569,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
 
     def _sessions_payload(self) -> dict[str, Any]:
         c = self.conf
-        cons = self.ev_consumption()
+        cons = self.ev_consumption_base()
         cur = None if self.sessions.current is None else SessionTracker.scaled(self.sessions.current)
         return {
             "recent": [summary(s) for s in reversed(self.sessions.sessions[-12:])],
@@ -688,10 +690,76 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         read = consumption(value, st.attributes.get(ATTR_UNIT_OF_MEASUREMENT))
         return None if read is None else round(read, 1)
 
-    def ev_consumption(self) -> float:
+    def ev_consumption_base(self) -> float:
         """kWh/100 km: from the car's sensor when it has a plausible value, else the fixed number."""
         read = self._consumption_read()
         return read if read is not None else float(self.conf.get(CONF_EV_CONSUMPTION, DEFAULT_EV_CONSUMPTION))
+
+    def ev_consumption(self, at: Any = None) -> float:
+        """kWh/100 km at that time (now without one): more in the cold.
+
+        A value from the car's own sensor mostly has the cold in it already: the surcharge on it
+        only when chosen in the settings.
+        """
+        base = self.ev_consumption_base()
+        if self._consumption_read() is not None and not self.conf.get(CONF_EV_COLD_SENSOR):
+            return base
+        return round(base * (1 + cold_factor(self.temp_at(at))), 1)
+
+    def cold_info(self, at: Any = None) -> dict[str, Any] | None:
+        """The temperature at that time and what it does to the consumption; None without a temperature."""
+        temp = self.temp_at(at)
+        if temp is None:
+            return None
+        base, cons = self.ev_consumption_base(), self.ev_consumption(at)
+        return {"temp": round(temp, 1), "base": base, "cons": cons, "pct": round((cons / base - 1) * 100) if base else 0}
+
+    def temp_at(self, at: Any = None) -> float | None:
+        """Outside temperature in °C at that time: the weather's hourly forecast near it, else what it is now."""
+        eid = self.conf.get(CONF_EV_WEATHER)
+        st = self._state(eid)
+        if st is None or st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return None
+        if at is not None and self._temps:
+            near = min(self._temps, key=lambda x: abs((x[0] - at).total_seconds()))
+            if abs((near[0] - at).total_seconds()) <= 2 * 3600:
+                return near[1]
+        if st.domain == "weather":
+            value, unit = st.attributes.get("temperature"), st.attributes.get("temperature_unit")
+        else:
+            value, unit = st.state, st.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+        try:
+            return to_celsius(float(value), unit)
+        except (TypeError, ValueError):
+            return None
+
+    async def _async_read_weather(self) -> None:
+        """The weather's hourly temperatures, read every 30 minutes; nothing for a temperature sensor."""
+        eid = self.conf.get(CONF_EV_WEATHER)
+        st = self._state(eid)
+        if not eid or st is None or st.domain != "weather":
+            self._temps = []
+            return
+        mono = time.monotonic()
+        if self._temps_read is not None and mono - self._temps_read < 1800:
+            return
+        self._temps_read = mono
+        try:
+            async with asyncio.timeout(CALL_TIMEOUT_S):
+                resp = await self.hass.services.async_call(
+                    "weather", "get_forecasts", {"entity_id": eid, "type": "hourly"}, blocking=True, return_response=True)
+        except Exception as err:  # noqa: BLE001 - weather that fails must not stop charging
+            _LOGGER.debug("Could not read the forecast of %s: %s", eid, err)
+            return
+        unit = st.attributes.get("temperature_unit")
+        temps = []
+        for f in ((resp or {}).get(eid) or {}).get("forecast") or []:
+            at = dt_util.parse_datetime(str(f.get("datetime") or ""))
+            try:
+                temps.append((at, to_celsius(float(f["temperature"]), unit)))
+            except (KeyError, TypeError, ValueError):
+                continue
+        self._temps = [x for x in temps if x[0] is not None]
 
     def car_limit_writable(self) -> bool:
         """The cockpit may raise the car's own limit: allowed in the settings, and a number it can set."""
@@ -723,6 +791,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 await self._async_refresh_car(now, connected)
             await self._async_car_limit(now, mine)
             await self._async_read_calendar()
+            await self._async_read_weather()
             await self._async_notify()
         finally:
             self._car_busy = False
@@ -910,7 +979,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         opts = self._mode_options()
         return "off" in opts and "now" in opts and self._pv_mode() is not None
 
-    def _goal_soc(self, goal: Any, unit: str, left_kwh: float | None = None) -> float | None:
+    def _goal_soc(self, goal: Any, unit: str, left_kwh: float | None = None, at: Any = None) -> float | None:
         """An appointment's goal as a charge level; km via capacity and consumption, kWh on top of the level now."""
         if goal is None:
             return None
@@ -921,7 +990,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             return max(0.0, min(100.0, soc + left_kwh / float(cap) * 100))
         if unit == "km":
             c = self.conf
-            return soc_for_km(float(goal), c.get(CONF_EV_CAPACITY), self.ev_consumption())
+            return soc_for_km(float(goal), c.get(CONF_EV_CAPACITY), self.ev_consumption(at))
         return max(0.0, min(100.0, float(goal)))
 
     def _schedule(self, plan: dict[str, Any], max_kw: float, min_pv_kw: float) -> dict[str, Any]:
@@ -955,11 +1024,13 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             # a level in % the amount set for this case.
             blind = soc is None and not by_kwh
             if blind:
-                cons = self.ev_consumption()
+                cons = self.ev_consumption(appt["at"])
                 total = (float(appt["goal"]) * cons / 100 if appt["unit"] == "km" and appt["goal"] is not None and cons
                          else float(sc.get("blind_kwh") or DEFAULT_BLIND_KWH))
             left = None if total is None else max(0.0, total - self.plug_kwh())
-            goal = None if blind else self._goal_soc(appt["goal"], appt["unit"], left)
+            goal = None if blind else self._goal_soc(appt["goal"], appt["unit"], left, appt["at"])
+            # The consumption on the way: at the temperature of the departure.
+            cons_at = self.ev_consumption(appt["at"])
             target = goal if goal is not None or by_kwh or blind else plan.get("target")
             # Gentle: everyday dates stop at 80 %, more only for a one-off date.
             if sc.get("gentle") and appt["source"] == "week" and target is not None and target > 80:
@@ -973,13 +1044,14 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 target = limit
             out["next"] = {"at": appt["at"].isoformat(), "source": appt["source"], "title": appt.get("title"),
                            "goal": appt["goal"], "unit": appt["unit"],
-                           "soc": None if target is None else round(target), "capped": capped, "want": None if want is None else round(want), "km": range_km(target, cap, self.ev_consumption())}
+                           "soc": None if target is None else round(target), "capped": capped, "want": None if want is None else round(want), "km": range_km(target, cap, cons_at),
+                           "cold": self.cold_info(appt["at"])}
             if total is not None:
                 out["next"]["left_kwh"] = round(left, 2)
                 out["next"]["goal_kwh"] = round(total, 2)
                 out["next"]["blind"] = blind
                 if target is None:  # level unknown: the amount itself, in km
-                    out["next"]["km"] = round(left / self.ev_consumption() * 100) if self.ev_consumption() else None
+                    out["next"]["km"] = round(left / cons_at * 100) if cons_at else None
             out["deadline"] = appt["at"].isoformat()
             hist = self._history[2] if self._history else None
             # Without a known level an amount in kWh is planned as it is.
