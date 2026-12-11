@@ -64,8 +64,16 @@ def test_grid_off_is_an_error_first():
 
 
 def test_stale_entities_are_not_reported_twice():
-    found = _run(Inputs(grid=None, house_meter=900), unavailable=["sensor.grid"], stale=["sensor.grid"])
+    found = _run(Inputs(grid=None, house_meter=900), unavailable=["sensor.grid"], stale=["sensor.grid"], grid_id="sensor.grid")
     assert _ids(found) == ["grid_off"] and found[0]["p"]["estimated"] is True
+
+
+def test_stale_house_meter_is_reported():
+    found = _run(Inputs(grid=500), unavailable=["sensor.house"], stale=["sensor.house"], grid_id="sensor.grid",
+                 names={"sensor.house": "Haus"})
+    late = next(f for f in found if f["id"] == "stale")
+    assert late["level"] == "warn" and late["p"]["names"] == ["Haus"]
+    assert "unavailable" not in _ids(found)
 
 
 def test_unit_and_limit_hints():

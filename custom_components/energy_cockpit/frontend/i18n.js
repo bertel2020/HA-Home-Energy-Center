@@ -32,20 +32,18 @@ const de = {
   "tab.now": "Jetzt", "tab.plan": "Planen", "tab.car": "Auto", "tab.balance": "Bilanz",
   "car.none.title": "Kein Auto eingerichtet", "car.none.text": "Sobald in den Einstellungen unter Auto die Ladeleistung der Wallbox gewählt ist, steht hier der Ladeplan.",
   "nav.label": "Bereiche", settings: "Einstellungen", close: "Schließen", cancel: "Abbrechen", apply: "Übernehmen",
-  "live.connecting": "verbinde …", "live.gridOff": "Netz offline", "live.gridOffTitle": "Der Netzzähler liefert gerade keine Werte",
-  "live.stamp": ({ t }) => `zuletzt ${t}`, "live.title": ({ s }) => `Live, ${s}`,
   "mode.off": "Aus", "mode.pv": "Nur Sonne", "mode.minpv": "Min + Sonne", "mode.smart": "Smart", "mode.now": "Sofort",
 
   // ---------- states without data ----------
   "msg.noconn.title": "Keine Verbindung zum Cockpit",
   "msg.noconn.text": "Ist Energy Cockpit unter Einstellungen › Geräte &amp; Dienste eingerichtet? Ein neuer Versuch läuft automatisch.",
-  "msg.noconn.state": "keine Verbindung", "msg.errLabel": "Fehlermeldung",
+  "msg.errLabel": "Fehlermeldung",
   "msg.wait.title": "Einen Moment …", "msg.wait.text": "Warte auf die ersten Werte.",
-  "msg.reload.title": "Cockpit lädt neu", "msg.reload.text": "Nach einer Änderung der Einstellungen dauert das ein paar Sekunden.", "msg.reload.state": "wird geladen",
+  "msg.reload.title": "Cockpit lädt neu", "msg.reload.text": "Nach einer Änderung der Einstellungen dauert das ein paar Sekunden.",
   "msg.setup.title": "Noch nicht eingerichtet",
   "msg.setup.admin": "Wähle zuerst deinen Netzzähler. PV, Akku, Auto und Geräte kannst du danach jederzeit ergänzen.",
   "msg.setup.user": "Ein Admin muss das Cockpit zuerst unter Einstellungen einrichten.",
-  "msg.setup.state": "nicht eingerichtet", "msg.setup.btn": "Jetzt einrichten",
+  "msg.setup.btn": "Jetzt einrichten",
   "banner.title": "Netzzähler offline.", "banner.est": "Werte aus dem Hauszähler, Herkunft geschätzt.", "banner.none": "Ohne Hauszähler lässt sich der Verbrauch nicht berechnen.",
 
   // ---------- names ----------
@@ -441,6 +439,10 @@ const de = {
 
   // ---------- data check ----------
   "chk.title": "Datenprüfung", "chk.about": "Prüft die Zuordnung gegen die Werte von jetzt: ob Sensoren doppelt zählen, die Bilanz aufgeht und Werte glaubwürdig sind.", "chk.n": ({ n }) => (n === 1 ? "1 Hinweis" : `${n} Hinweise`), "chk.banner": ({ n }) => (n === 1 ? "Die Datenprüfung hat 1 Auffälligkeit gefunden." : `Die Datenprüfung hat ${n} Auffälligkeiten gefunden.`), "chk.open": "Ansehen",
+  "chk.noconn.t": "Keine Verbindung zum Cockpit",
+  "chk.noconn.x": ({ err }) => `Ein neuer Versuch läuft automatisch. Fehlermeldung: ${err}`,
+  "chk.stale.t": ({ names }) => (names.length === 1 ? "1 Sensor liefert keine neuen Werte" : `${names.length} Sensoren liefern keine neuen Werte`),
+  "chk.stale.x": ({ names }) => `${names.join(", ")}. Der letzte Wert ist älter als die eingestellte Wartezeit.`,
   "chk.grid_off.t": "Der Netzzähler liefert keine Werte",
   "chk.grid_off.x": ({ estimated }) => (estimated ? "Der Verbrauch wird aus dem Hauszähler geschätzt, die Herkunft des Stroms ist ungenau." : "Ohne Hauszähler lässt sich der Verbrauch nicht berechnen. Der Sensor sollte in Home Assistant wieder Werte liefern."),
   "chk.unavailable.t": ({ names }) => (names.length === 1 ? "1 Sensor ohne Wert" : `${names.length} Sensoren ohne Wert`),
@@ -483,19 +485,17 @@ const en = {
   "tab.now": "Now", "tab.plan": "Plan", "tab.car": "Car", "tab.balance": "Balance",
   "car.none.title": "No car set up", "car.none.text": "Once the wallbox's charging power is chosen under Car in the settings, the charging plan shows here.",
   "nav.label": "Sections", settings: "Settings", close: "Close", cancel: "Cancel", apply: "Apply",
-  "live.connecting": "connecting …", "live.gridOff": "Grid offline", "live.gridOffTitle": "The grid meter is not reporting values",
-  "live.stamp": ({ t }) => `last update ${t}`, "live.title": ({ s }) => `Live, ${s}`,
   "mode.off": "Off", "mode.pv": "Solar only", "mode.minpv": "Min + solar", "mode.smart": "Smart", "mode.now": "Now",
 
   "msg.noconn.title": "No connection to the cockpit",
   "msg.noconn.text": "Is Energy Cockpit set up under Settings › Devices &amp; services? It retries automatically.",
-  "msg.noconn.state": "no connection", "msg.errLabel": "Error message",
+  "msg.errLabel": "Error message",
   "msg.wait.title": "One moment …", "msg.wait.text": "Waiting for the first values.",
-  "msg.reload.title": "Cockpit is reloading", "msg.reload.text": "After a settings change this takes a few seconds.", "msg.reload.state": "loading",
+  "msg.reload.title": "Cockpit is reloading", "msg.reload.text": "After a settings change this takes a few seconds.",
   "msg.setup.title": "Not set up yet",
   "msg.setup.admin": "Pick your grid meter first. Solar, battery, car and devices can be added any time.",
   "msg.setup.user": "An admin needs to set up the cockpit in its settings first.",
-  "msg.setup.state": "not set up", "msg.setup.btn": "Set up now",
+  "msg.setup.btn": "Set up now",
   "banner.title": "Grid meter offline.", "banner.est": "Values from the home meter, sources estimated.", "banner.none": "Without a home meter, consumption can't be calculated.",
 
   "n.sun": "Solar", "n.bat": "Battery", "n.batOut": "Battery discharging", "n.batIn": "Battery charging", "n.grid": "Grid", "n.gridEst": "Grid, estimated",
@@ -881,6 +881,10 @@ const en = {
 
   // ---------- data check ----------
   "chk.title": "Data check", "chk.about": "Checks your mapping against the current readings: sensors counted twice, whether the balance adds up and whether values are believable.", "chk.n": ({ n }) => (n === 1 ? "1 finding" : `${n} findings`), "chk.banner": ({ n }) => (n === 1 ? "The data check found 1 irregularity." : `The data check found ${n} irregularities.`), "chk.open": "Show",
+  "chk.noconn.t": "No connection to the cockpit",
+  "chk.noconn.x": ({ err }) => `It retries automatically. Error message: ${err}`,
+  "chk.stale.t": ({ names }) => (names.length === 1 ? "1 sensor stopped reporting" : `${names.length} sensors stopped reporting`),
+  "chk.stale.x": ({ names }) => `${names.join(", ")}. The last value is older than the configured timeout.`,
   "chk.grid_off.t": "The grid meter reports no values",
   "chk.grid_off.x": ({ estimated }) => (estimated ? "Consumption is estimated from the home meter; the source split is approximate." : "Without a home meter, consumption can't be calculated. The sensor should report values in Home Assistant again."),
   "chk.unavailable.t": ({ names }) => (names.length === 1 ? "1 sensor without a value" : `${names.length} sensors without a value`),

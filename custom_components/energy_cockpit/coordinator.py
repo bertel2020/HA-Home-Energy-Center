@@ -2184,7 +2184,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         ids = [i for _, i, _ in readings] + [c.get(CONF_GRID_POWER), c.get(CONF_HOUSE_POWER)]
         return plausibility(
             self.data, readings=readings, names={e: self.name_of(e) for e in ids if e},
-            unavailable=self._unavailable(), stale=sorted(self.stale), house_meter=bool(c.get(CONF_HOUSE_POWER)),
+            unavailable=self._unavailable(), stale=sorted(self.stale), house_meter=bool(c.get(CONF_HOUSE_POWER)), grid_id=c.get(CONF_GRID_POWER),
             ev_max_kw=self.ev_max_kw() if c.get(CONF_EV_POWER) else None,
             yesterday=(hist.get("totals") or {}).get("yesterday"),
             missing_stats=hist.get("missing"),

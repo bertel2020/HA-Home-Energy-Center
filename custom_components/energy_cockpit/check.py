@@ -39,6 +39,7 @@ def plausibility(
     unavailable: list[str],
     stale: list[str],
     house_meter: bool,
+    grid_id: str | None = None,
     ev_max_kw: float | None = None,
     yesterday: dict[str, Any] | None = None,
     missing_stats: list[str] | None = None,
@@ -60,6 +61,10 @@ def plausibility(
     grid_off = "grid_unavailable" in snapshot.warnings
     if grid_off:
         add("grid_off", "error", estimated=snapshot.house is not None, stale=bool(stale))
+    # A stale grid meter is the grid_off finding already; any other stale meter says so here.
+    late = [e for e in stale if e != grid_id]
+    if late:
+        add("stale", "warn", names=[name(e) for e in late])
     other = [e for e in unavailable if e not in stale]
     if other:
         add("unavailable", "warn", names=[name(e) for e in other])
