@@ -2513,6 +2513,14 @@ class EnergyCockpitPanel extends HTMLElement {
         const same = k === cur || (k === "smart" && cur === "single");
         if (!sc?.auto || sc.paused || !same) send({ auto: true, choice: k === "smart" && cur === "single" ? "single" : k });
       }
+      else if (!b.closest(".xmode")?.classList.contains("on") && /^(pref-|once-|spd-)/.test(a)) {
+        // An option of a tile not chosen yet chooses that tile with it.
+        if (!sc?.auto && !(await this._ask(t("sched.autoQ"), t("x.autoText")))) return;
+        const change = { auto: true, choice: a.startsWith("spd-") ? "now" : a === "once-1" ? "single" : "smart" };
+        if (a.startsWith("pref-")) { change.prefer = a.slice(5); if (cur === "single") change.choice = "single"; }
+        if (a.startsWith("spd-")) change.speed = a.slice(4);
+        send(change);
+      }
       else if (a.startsWith("pref-")) { if (sc?.settings?.prefer !== a.slice(5)) send({ prefer: a.slice(5) }); }
       else if (a === "once-0" || a === "once-1") { const k = a === "once-1" ? "single" : "smart"; if (cur !== k) send({ choice: k }); }
       else if (a.startsWith("spd-")) { if ((sc?.settings?.speed || "fast") !== a.slice(4)) send({ speed: a.slice(4) }); }
