@@ -126,6 +126,11 @@ function planChart(P, m, rows, o = {}) {
     const h = hr(rows[i]);
     if (h >= 21 || h < 6) { let j = i; while (j < n && (hr(rows[j]) >= 21 || hr(rows[j]) < 6)) j++; night += `<i class="xnight" style="left:${pos(i)};width:${pos(j - i)}"></i>`; i = j; } else i++;
   }
+  // The hours the car charges, as a band over the full height: when it charges reads at a glance.
+  let band = "";
+  for (let i = 0; i < n;) {
+    if ((rows[i].pv || 0) + (rows[i].grid || 0) > 0.005) { let j = i; while (j < n && (rows[j].pv || 0) + (rows[j].grid || 0) > 0.005) j++; band += `<i class="xchgb" style="left:${pos(i)};width:${pos(j - i)}"></i>`; i = j; } else i++;
+  }
   // Sun forecast: an area under the columns.
   const sunPts = rows.map((x, i) => `${i + 0.5},${(100 - Math.min(1, (x.sun || 0) / sMax) * 62).toFixed(1)}`);
   const sun = rows.some((x) => x.sun > 0) ? `<svg class="xsunf" viewBox="0 0 ${n} 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0,100 L0.5,${sunPts[0].split(",")[1]} L${sunPts.join(" L")} L${n},100 Z"/></svg>` : "";
@@ -178,9 +183,9 @@ function planChart(P, m, rows, o = {}) {
   const dep = o.dep ? `<span class="xdep">${esc(t("x.dep", { at: m.hm(o.dep) }))}</span>` : "";
   const anyPv = rows.some((x) => x.pv > 0), anyGrid = rows.some((x) => x.grid > 0);
   const legend = [...(price ? [["prl", t("x.leg.priceLine")]] : []), ...(o.cap != null && price ? [["capl", t("x.ch.cap", { ct: ctShort(o.cap, m.lc) })]] : []),
-    ...(anyGrid ? [["grid", t("x.leg.grid")]] : []), ...(anyPv ? [["pv", t("x.leg.pv")]] : []), ...(sun ? [["sunbg", t("x.leg.sunFc")]] : []), ...(line ? [["socl", t("x.leg.soc")]] : [])];
+    ...(band ? [["chgb", t("x.leg.chg")]] : []), ...(anyGrid ? [["grid", t("x.leg.grid")]] : []), ...(anyPv ? [["pv", t("x.leg.pv")]] : []), ...(sun ? [["sunbg", t("x.leg.sunFc")]] : []), ...(line ? [["socl", t("x.leg.soc")]] : [])];
   const aria = `${t(o.dep ? "x.aria" : "x.aria.free")}. ${anyPv ? `${t("x.leg.pv")} ${P._kwh(rows.reduce((a, x) => a + (x.pv || 0), 0), 1)}. ` : ""}${anyGrid ? `${t("x.leg.grid")} ${P._kwh(rows.reduce((a, x) => a + (x.grid || 0), 0), 1)}.` : ""}`;
-  return `<div class="xtl"><div class="xplot${o.dep ? " dep" : ""}" data-hv="xsched" role="img" aria-label="${esc(aria)}">${night}${sun}<div class="xbars">${bars}</div>${price}${line}${labels}${dep}</div><div class="xax">${ax}</div>`
+  return `<div class="xtl"><div class="xplot${o.dep ? " dep" : ""}" data-hv="xsched" role="img" aria-label="${esc(aria)}">${night}${band}${sun}<div class="xbars">${bars}</div>${price}${line}${labels}${dep}</div><div class="xax">${ax}</div>`
     + `<div class="xleg">${legend.map(([k, l]) => `<span><i class="${k}"></i>${esc(l)}</span>`).join("")}${o.flat && o.flatCt != null ? `<span>${esc(t("x.fixedPrice", { ct: (o.flatCt * 100).toLocaleString(m.lc, { maximumFractionDigits: 1 }) }))}</span>` : ""}</div></div>`;
 }
 
@@ -887,6 +892,7 @@ export const CARX_STYLE = `
 .xtl{margin-top:16px;padding-top:22px}
 .xplot{position:relative;height:150px;border-bottom:1px solid var(--rule-strong)}
 .xnight{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.xchgb{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--ev) 13%,transparent);box-shadow:inset 2px 0 0 color-mix(in srgb,var(--ev) 55%,transparent),inset -2px 0 0 color-mix(in srgb,var(--ev) 55%,transparent)}
 .xsunf{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.xsunf path{fill:color-mix(in srgb,var(--pv) 20%,transparent)}
 .xbars{position:absolute;inset:0;display:flex;align-items:flex-end;gap:2px}
 .xb{position:relative;flex:1;min-width:0;height:100%}
@@ -909,7 +915,7 @@ export const CARX_STYLE = `
 .xax span{position:absolute;white-space:nowrap}
 .xleg{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:12px;color:var(--mute)}
 .xleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-.xleg i.pv{background:var(--pv)}.xleg i.grid{background:var(--grid)}.xleg i.prl{height:2px;width:14px;border-radius:1px;background:var(--ink);vertical-align:3px}
+.xleg i.pv{background:var(--pv)}.xleg i.chgb{background:color-mix(in srgb,var(--ev) 18%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ev) 55%,transparent)}.xleg i.grid{background:var(--grid)}.xleg i.prl{height:2px;width:14px;border-radius:1px;background:var(--ink);vertical-align:3px}
 .xleg i.capl{height:0;width:14px;border-top:2px dashed var(--warnc);border-radius:0;vertical-align:3px}
 .xleg i.sunbg{background:color-mix(in srgb,var(--pv) 30%,transparent)}.xleg i.socl{height:2px;width:14px;border-radius:2px;background:var(--ev);vertical-align:3px}
 .xwhy{margin:4px 0 0;font-size:14px;color:var(--mute)}
@@ -1054,7 +1060,7 @@ export const CARX_STYLE = `
 .xsl{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
 .xq #xq2b{margin-top:10px}
 .xq .lnk{background:none;border:0;padding:0;font:inherit;color:var(--accent);font-weight:600;cursor:pointer;text-decoration:underline}
-.xeyebrow{margin:14px 0 0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:600}
+.xeyebrow{margin:14px 0 0;font-size:15px;color:var(--ink);font-weight:600}
 .xright .xans{margin-top:4px}
 @media (pointer:coarse){.xpick,.xchip,.xmode,.xtab{min-height:44px}}
 /* Mode tiles: icon in a rounded square, name, what it does (the chosen one: what happens now),
@@ -1111,7 +1117,14 @@ export const CARX_STYLE = `
 .xsw button:disabled{cursor:default}
 .xsw button:focus-visible{outline:2px solid var(--ev);outline-offset:1px}
 @media (pointer:coarse){.xsw button{min-height:40px}}
-@media (max-width:600px){.xmodes{grid-template-columns:1fr;gap:10px}.xmb{min-height:64px;padding:14px 44px 12px 14px}.xopts{padding:0 14px 14px}}
+/* On a phone the three ways stand side by side as compact buttons; only the chosen one's options open below them. */
+@media (max-width:600px){.xmodes{gap:8px}.xmode{display:contents}
+.xmb{flex-direction:column;justify-content:center;gap:6px;min-height:84px;padding:10px 4px;border:1px solid var(--rule);border-radius:14px;background:var(--surface);text-align:center}
+.xnm{align-items:center;flex:none;max-width:100%}.xmode b{font-size:14px}.xmode .ln{justify-content:center}.xmode .ln small,.xrd{display:none}.xmode .v{font-size:12px;color:var(--mute)}
+.xmode .ic{width:34px;height:34px;border-radius:11px}
+.xmode.on .xmb{border-color:color-mix(in srgb,var(--hue) 70%,var(--surface));background:color-mix(in srgb,var(--hue) 10%,var(--surface));box-shadow:0 0 0 1px color-mix(in srgb,var(--hue) 70%,var(--surface))}
+.xmode.on .v{color:var(--ink)}.xmb:disabled:not(:is(.on *)){opacity:.6}
+.xopts{grid-column:1/-1;grid-row:2;margin:2px 0 0;padding:12px;border-radius:14px;background:color-mix(in srgb,var(--hue) 6%,var(--surface))}.xmode:not(.on) .xopts{display:none}}
 .xauto{display:flex;align-items:flex-start;gap:6px;margin:10px 0 0;font-size:13px;color:var(--mute)}.xauto svg{flex:none;margin-top:1px}
 .xauto.hand.dry{background:color-mix(in srgb,var(--accent) 8%,var(--surface));border-color:color-mix(in srgb,var(--accent) 30%,var(--rule))}.xauto.hand.dry svg{color:var(--accent)}
 .xauto.hand{align-items:flex-start;margin:12px 0 0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--warnc) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--warnc) 35%,var(--rule));color:var(--ink);line-height:1.4}.xauto.hand svg{color:var(--warnc)}.xauto.hand b{font-weight:650}
@@ -1140,7 +1153,7 @@ export const CARX_STYLE = `
 .xstat b{font-weight:600}.xstat .why{display:block;color:var(--mute)}.xstat .wb{display:block;font-size:12.5px;color:var(--mute);margin-top:2px}
 .xone .xright{border-left:0;padding-left:0;padding-top:14px}
 
-.xone .slogd{margin:14px 0 2px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}.slogn{font-weight:600;font-size:12px;color:var(--mute);margin-left:4px}
+.xone .slogd{margin:14px 0 2px;font-size:13px;font-weight:600;color:var(--mute)}.slogn{font-weight:600;font-size:12px;color:var(--mute);margin-left:4px}
 .xcols{display:grid;grid-template-columns:minmax(300px,5fr) minmax(0,6fr);gap:0 32px;align-items:start}
 .xcols .xright{padding-top:14px;align-self:stretch}
 
@@ -1173,7 +1186,7 @@ export const CARX_STYLE = `
 .xrules .ic.g{background:color-mix(in srgb,var(--grid) 16%,var(--surface));color:var(--grid)}
 .xrules .ic.p{background:color-mix(in srgb,var(--pv) 18%,var(--surface));color:var(--pv)}
 .xrules .ic.b{background:color-mix(in srgb,var(--bat) 16%,var(--surface));color:var(--bat)}
-.xgrp{margin:14px 0 0;padding-top:12px;border-top:2px solid var(--rule);font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--faint)}
+.xgrp{margin:14px 0 0;padding-top:12px;border-top:2px solid var(--rule);font-size:15px;font-weight:600;color:var(--ink)}
 .xrules .xwide{grid-column:2/-1}
 .xneed{grid-column:2/-1;display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--surface-alt)}
 .xneed i{display:block}.xneed .s,.xneedk i.s{background:var(--pv)}.xneed .g,.xneedk i.g{background:color-mix(in srgb,var(--grid) 55%,var(--surface))}

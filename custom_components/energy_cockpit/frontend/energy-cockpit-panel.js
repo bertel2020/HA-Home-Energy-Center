@@ -2094,6 +2094,8 @@ class EnergyCockpitPanel extends HTMLElement {
       const pctTxt = (v) => (v ? `${Math.round(v)} %` : t("sched.none"));
       const step = (k, out, n) => `<span class="xstep"><button type="button" data-x="sv" data-k="${k}" data-d="-1" aria-label="${esc(t("x.r.less", { n }))}"${dis}>−</button>${out}<button type="button" data-x="sv" data-k="${k}" data-d="1" aria-label="${esc(t("x.r.more", { n }))}"${dis}>+</button></span>`;
       const row = (ic, cls, head, sub, ctl, extra = "") => `<li><span class="ic ${cls}">${uiIcon(ic, 18)}</span><p>${head}<small>${sub}</small></p>${ctl}${extra}</li>`;
+      // An info button in a rule's head: the button stands in the sentence, its popover after it, outside the <p>.
+      const tip = (text, label) => { const h = info(esc(text), label), i = h.indexOf("<div popover"); return [h.slice(0, i), h.slice(i)]; };
       html = `<ul class="xrules">`;
       html += row("bolt", "w", esc(t("x.rule.min")), esc(t("x.r.minSub")), step("min", `<output>${esc(pctTxt(ms))}</output>`, t("sched.min")));
       html += row("target", "e", esc(t("x.r.goal")), esc(t("x.r.goalSub")), step("goal", `<output>${tv != null ? `${Math.round(tv)} %` : "–"}</output>`, t("x.set.std")));
@@ -2107,20 +2109,22 @@ class EnergyCockpitPanel extends HTMLElement {
       const hi = pr ? Math.max(...pr, 0.01) : 1;
       const mini = cap != null && pr ? `<span class="xmini" aria-hidden="true">${pr.map((p) => `<i class="${p <= cap + 1e-6 ? "in" : ""}" style="height:${Math.max(4, Math.round(Math.max(0, p) / hi * 100))}%"></i>`).join("")}</span>` : "";
       const clr = cap != null && admin ? `<button type="button" class="xclr" data-x="sv" data-k="cap" data-d="0" aria-label="${esc(t("x.r.capOff"))}">${uiIcon("close", 14)}</button>` : "";
-      html += row("euro", "g", esc(t(cap == null ? "x.r.capOff" : "x.rule.cap")), esc(capSub), `<span class="xcapc">${step("cap", capIn, t("sched.cap"))}${clr}</span>`, mini);
+      html += row("euro", "g", esc(t("x.rule.cap")), esc(capSub), `<span class="xcapc">${step("cap", capIn, t("sched.cap"))}${clr}</span>`, mini);
       // Charging losses: learned from the car's readings, or a fixed value.
       if (ev.eff && ev.capacity_kwh) {
         const f = ev.eff, fixed = this._svVal("loss", set.loss_fixed ?? null), loss = fixed ?? Math.round((1 - f.eta) * 100);
         const by = Object.entries(f.by || {}).sort((a, b) => b[0] - a[0]).map(([ph, x]) => t("x.r.lossPh", { ph: Number(ph), p: Math.round((1 - x.eta) * 100), n: x.n })).join(" · ");
         const sub = fixed != null ? t("x.r.lossFixed") : f.n >= 3 ? t("x.r.lossLearned", { by }) : t("x.r.lossNone", { n: f.n, p: loss });
         const clrL = fixed != null && admin ? `<button type="button" class="xclr" data-x="sv" data-k="loss" data-d="0" aria-label="${esc(t("x.r.lossLearn"))}">${uiIcon("close", 14)}</button>` : "";
-        html += row("battery", "m", esc(t("x.r.loss")), esc(sub), `<span class="xcapc">${step("loss", `<output>${loss} %</output>`, t("x.r.loss"))}${clrL}</span>`);
+        const [lb, lp] = fixed == null && f.n < 3 ? tip(t("x.r.lossHow"), t("x.r.loss")) : ["", ""];
+        html += row("battery", "m", esc(t("x.r.loss")) + lb, esc(sub), `<span class="xcapc">${step("loss", `<output>${loss} %</output>`, t("x.r.loss"))}${clrL}</span>`, lp);
       }
       // Consumption: from the car's sensor, learned from its drives, or the number in the settings.
       if (ev.cons && (ev.cons.odometer || ev.cons.n)) {
         const c = ev.cons, per = (v) => `${v.toLocaleString(lc, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kWh/100 km`;
         const sub = c.from === "sensor" ? t("x.r.consSensor") : c.from === "learned" ? t("x.r.consLearned", { n: c.n }) : t("x.r.consNone", { n: c.n });
-        html += row("car", "e", esc(t("x.r.cons")), esc(sub), `<span class="ro">${esc(per(c.from === "learned" ? c.learned : ev.consumption))}</span>`);
+        const [cb, cpp] = c.from !== "sensor" && c.from !== "learned" ? tip(t("x.r.consHow"), t("x.r.cons")) : ["", ""];
+        html += row("car", "e", esc(t("x.r.cons")) + cb, esc(sub), `<span class="ro">${esc(per(c.from === "learned" ? c.learned : ev.consumption))}</span>`, cpp);
       }
       html += `<li class="tg"><span class="ic e">${uiIcon("leaf", 18)}</span><label class="tgl" for="gentle"><span><b>${esc(t("sched.gentle"))}</b><small>${esc(t("sched.gentleHint"))}</small></span><input type="checkbox" role="switch" id="gentle"${set.gentle ? " checked" : ""}${dis}></label></li>`;
       html += "</ul>";
