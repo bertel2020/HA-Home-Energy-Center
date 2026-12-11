@@ -279,7 +279,7 @@ const de = {
   "set.f.ev_car_limit": "Ladelimit im Auto", "set.h.ev_car_limit": "Das Limit, das im Auto selbst eingestellt ist, etwa aus der Integration des Herstellers oder aus evcc. Liegt es unter dem Ladeziel, hört das Auto vorher auf, außer das Cockpit darf es anheben.",
   "bar.goalDep": "Ziel für Abfahrt", "bar.goalApp": "Ladeziel", "bar.carLimit": ({ p }) => `Limit ${p}`, "bar.min": ({ p }) => `Min. ${p}`, "bar.letGo": ({ p }) => `Loslassen setzt ${p}`, "bar.set": ({ p }) => `${p} gesetzt`,
   "bar.done": "Ziel erreicht", "bar.dep": ({ when }) => `Abfahrt ${when}`, "bar.noDep": "Keine Abfahrt geplant", "bar.ready": ({ at }) => `fertig etwa ${at}`, "bar.buffer": ({ d }) => `${d} Puffer`, "bar.tooLate": "zu knapp", "bar.late": ({ p }) => `erreicht bis dahin nur ${p}`, "bar.wanted": ({ p }) => `gewünscht ${p}`, "bar.since": ({ p, at }) => `+${p} seit ${at}`,
-  "bar.s.need": "Fehlt bis zum Ziel", "bar.s.dur": "Ladedauer", "bar.s.from": "Lädt ab", "bar.s.cost": "Kosten", "bar.s.power": "Leistung", "bar.s.since": ({ at }) => `Geladen seit ${at}`, "bar.s.left": "Restzeit", "bar.s.end": "Fertig um", "bar.pill.from": ({ at }) => `lädt ab ${at}`, "bar.pill.sun": "Lädt mit Sonne",
+  "bar.s.need": "Fehlt", "bar.s.dur": "Ladedauer", "bar.s.from": "ab", "bar.s.cost": "Kosten", "bar.s.power": "Leistung", "bar.s.since": ({ at }) => `Geladen seit ${at}`, "bar.s.left": "Restzeit", "bar.pill.from": ({ at }) => `lädt ab ${at}`, "bar.pill.sun": "Lädt mit Sonne",
   "bar.limitLow": ({ car, goal }) => `Das Auto lädt selbst nur bis ${car}. Für ${goal} das Limit im Auto anheben.`,
  
   "bar.applyDep": ({ p }) => `${p} für die Abfahrt übernehmen`, "bar.applyEnt": ({ p }) => `Ladeziel ${p} setzen`,
@@ -662,7 +662,7 @@ const en = {
   "set.f.ev_car_limit": "Charge limit in the car", "set.h.ev_car_limit": "The limit set in the car itself, for example from the maker's integration or from evcc. When it is below the charge target, the car stops earlier, unless the cockpit may raise it.",
   "bar.goalDep": "goal for departure", "bar.goalApp": "charge target", "bar.carLimit": ({ p }) => `Limit ${p}`, "bar.min": ({ p }) => `Min. ${p}`, "bar.letGo": ({ p }) => `Let go to set ${p}`, "bar.set": ({ p }) => `${p} set`,
   "bar.done": "Goal reached", "bar.dep": ({ when }) => `Departure ${when}`, "bar.noDep": "No departure planned", "bar.ready": ({ at }) => `ready about ${at}`, "bar.buffer": ({ d }) => `${d} to spare`, "bar.tooLate": "cutting it close", "bar.late": ({ p }) => `only reaches ${p} by then`, "bar.wanted": ({ p }) => `wished ${p}`, "bar.since": ({ p, at }) => `+${p} since ${at}`,
-  "bar.s.need": "Missing to the goal", "bar.s.dur": "Charging time", "bar.s.from": "Charges from", "bar.s.cost": "Cost", "bar.s.power": "Power", "bar.s.since": ({ at }) => `Charged since ${at}`, "bar.s.left": "Time left", "bar.s.end": "Ready at", "bar.pill.from": ({ at }) => `charges from ${at}`, "bar.pill.sun": "Charging with solar",
+  "bar.s.need": "Missing", "bar.s.dur": "Charging time", "bar.s.from": "from", "bar.s.cost": "Cost", "bar.s.power": "Power", "bar.s.since": ({ at }) => `Charged since ${at}`, "bar.s.left": "Time left", "bar.pill.from": ({ at }) => `charges from ${at}`, "bar.pill.sun": "Charging with solar",
   "bar.limitLow": ({ car, goal }) => `The car itself only charges to ${car}. Raise the limit in the car for ${goal}.`,
  
   "bar.applyDep": ({ p }) => `Use ${p} for the departure`, "bar.applyEnt": ({ p }) => `Set charge target to ${p}`,

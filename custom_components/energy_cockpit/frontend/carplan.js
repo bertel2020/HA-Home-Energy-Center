@@ -565,7 +565,7 @@ function carBar(P, ev, m) {
     const lead = nx ? Math.round((Date.parse(nx.at) - Date.parse(finish)) / 60000) : null;
     depS = esc(t("bar.ready", { at: m.tm(finish) })) + (lead == null ? "" : lead >= 5 ? ` · <span class="ok">${esc(t("bar.buffer", { d: P._dur(lead) }))}</span>` : lead < 0 ? ` · <span class="bad">${esc(t("bar.tooLate"))}</span>` : "");
   }
-  const hero = `<div class="xhero">${hv}<p class="xwhen"><b>${esc(depB)}</b>${depS ? `<span>${depS}</span>` : ""}</p></div>`;
+  const heroOf = (f) => `<div class="xhero">${hv}<p class="xwhen"><b>${esc(depB)}</b>${depS ? `<span>${depS}</span>` : ""}${f}</p></div>`;
 
   // The bar.
   let seg = "";
@@ -594,18 +594,17 @@ function carBar(P, ev, m) {
 
   // Four figures: before charging what is missing, how long, from when and at what cost; while
   // charging the power, what came in since the start, the time left and when it is done.
-  const stat = (label, value, extra = "", cls = "", more = "") => `<div class="xs${cls ? ` ${cls}` : ""}"><small>${esc(label)}</small><b>${esc(value)}${extra ? `<em>${esc(extra)}</em>` : ""}</b>${more}</div>`;
+  // They sit on the right under the departure, one line of label and value each, side by side.
+  const stat = (label, value, extra = "", cls = "") => `<span class="xf${cls ? ` ${cls}` : ""}">${esc(label)} <b>${esc(value)}</b>${extra ? ` <em>${esc(extra)}</em>` : ""}</span>`;
   const stats = [];
   if (charging) {
     const ph = ev.charger?.phases ? t("x.ph", { n: ev.charger.phases }) : "";
     stats.push(stat(t("bar.s.power"), P._fmt(ev.w), ph, sunNow ? "sun" : "hl"));
     if (ss) {
       const cons = ev.sessions?.consumption, addKm = cons && ss.kwh ? Math.round(ss.kwh / cons * 100) : null;
-      const mix = ss.kwh > 0.05 ? `<span class="mix" aria-label="${esc(t("x.sess.sun"))} ${share(sun)}"><i style="width:${share(sun).replace(" ", "")}"></i></span>` : "";
-      stats.push(stat(t("bar.s.since", { at: hm(ss.start) }), P._kwh(ss.kwh || 0, 1), addKm ? `+${addKm.toLocaleString(lc)} km` : "", "", mix));
+      stats.push(stat(t("bar.s.since", { at: hm(ss.start) }), P._kwh(ss.kwh || 0, 1), addKm ? `+${addKm.toLocaleString(lc)} km` : "", ss.kwh > 0.05 && sun >= 0.5 ? "sun" : ""));
     }
     if (g != null) stats.push(stat(t("bar.s.left"), need < 0.05 ? t("bar.done") : `≈ ${P._dur(need / (ev.w / 1000) * 60)}`));
-    if (finish) stats.push(stat(t("bar.s.end"), m.tm(finish)));
   } else if (g != null && need >= 0.05 && cap) {
     const rate = p.rate_kw || ev.max_kw;
     stats.push(stat(t("bar.s.need"), P._kwh(need, 1), km(top - soc) ? `+${km(top - soc)}` : ""));
@@ -617,13 +616,13 @@ function carBar(P, ev, m) {
       stats.push(stat(t("bar.s.cost"), P._money(plan.cost_eur || 0), kwh > 0.05 ? ct((plan.cost_eur || 0) / kwh, lc) : "", plan.cost_eur <= 0.005 ? "sun" : ""));
     }
   }
-  const figs = stats.length ? `<div class="xsts" style="--k:${stats.length}">${stats.join("")}</div>` : "";
+  const figs = stats.length ? `<span class="xfs">${stats.join("")}</span>` : "";
 
   // The goal is set when the handle is let go; meanwhile the line says what is being changed.
   const hint = ctl && draft != null ? `<p class="xbhint" role="status">${esc(t(P._goalSent ? "bar.set" : "bar.letGo", { p: pct(draft) }))}</p>` : "";
   const warn = over ? `<p class="xwarnb">${esc(t("bar.limitLow", { car: pct(lim), goal: pct(g) }))}</p>`
     : above && ev.car_limit_raised == null ? `<p class="xnote">${esc(t("bar.limitRaise", { car: pct(lim), goal: pct(g) }))}</p>` : "";
-  return `<div class="xbar">${hero}${line}${figs}${hint}${warn}</div>`;
+  return `<div class="xbar">${heroOf(figs)}${line}${hint}${warn}</div>`;
 }
 
 // Why the car charges when it does, in one sentence, with the mean price and the saving.
@@ -847,7 +846,7 @@ export const CARX_STYLE = `
 .carh .cst.pill.plug{color:var(--ink)}.carh .cst.pill.plug i{background:var(--ev);opacity:1}
 .carh .cst.pill.on{background:color-mix(in srgb,var(--ev) 14%,var(--surface));color:color-mix(in srgb,var(--ev) 72%,var(--ink))}
 .carh .cst.pill.on i{opacity:1;animation:xpulse 1.6s ease-in-out infinite}
-.xhero{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 24px;margin:16px 0 14px}
+.xhero{display:flex;flex-wrap:wrap;align-items:last baseline;justify-content:space-between;gap:8px 24px;margin:16px 0 14px}
 .xhero p{margin:0}
 .xhero .hv{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
 .xhero .xn{font:600 34px/1 var(--mono);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
@@ -856,7 +855,7 @@ export const CARX_STYLE = `
 .xhero .xn.draft{text-decoration:underline dotted 2px;text-underline-offset:6px}
 .xhero .apx{font:600 24px/1 var(--mono);color:var(--mute);margin-right:-6px}
 .xhero .km{font-size:14px;color:var(--mute)}
-.xhero .arr{align-self:center;margin:0 2px;font-size:22px;color:var(--faint)}
+.xhero .arr{margin:0 2px;font-size:22px;line-height:1;color:var(--faint);transform:translateY(-3px)}
 .xwhen{display:flex;flex-direction:column;align-items:flex-end;text-align:right}
 .xwhen b{font-size:15px;font-weight:600}.xwhen span{font-size:13px;color:var(--mute)}
 .xwhen .ok{color:var(--ok);font-weight:600}.xwhen .bad{color:var(--warnc);font-weight:600}
@@ -891,20 +890,17 @@ export const CARX_STYLE = `
 .cbar .gh{cursor:grab}.cbar .gh:active{cursor:grabbing}
 .cbar .gh:focus-visible{outline:3px solid color-mix(in srgb,var(--ev) 50%,transparent);outline-offset:2px}
 .cbar .gh.draft{background:var(--ev)}.cbar .gh.draft::after{background:linear-gradient(90deg,#fff 0 2px,transparent 2px 3px,#fff 3px 5px,transparent 5px 6px,#fff 6px 8px)}
-.xsts{display:grid;grid-template-columns:repeat(var(--k),minmax(0,1fr));gap:1px;border:1px solid var(--rule);border-radius:12px;overflow:hidden;background:var(--rule)}
-.xs{min-width:0;padding:9px 12px;background:var(--surface)}
-.xs small{display:block;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.xs b{display:block;font:600 16px var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.xs b em{font:500 12px var(--sans);font-style:normal;color:var(--mute);margin-left:5px}
-.xs.hl b{color:color-mix(in srgb,var(--ev) 72%,var(--ink))}.xs.sun b{color:color-mix(in srgb,var(--pv) 65%,var(--ink))}
-.xs .mix{display:block;height:4px;margin-top:6px;border-radius:2px;overflow:hidden;background:#488fc2}.xs .mix i{display:block;height:100%;background:var(--pv)}
+.xfs{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:2px 0;margin-top:3px;font-size:13px;color:var(--mute)}
+.xf{white-space:nowrap}.xf+.xf::before{content:"·";margin:0 8px;color:var(--faint)}
+.xf b{font:600 13px var(--mono);font-variant-numeric:tabular-nums;color:var(--ink)}.xf em{font-style:normal}
+.xf.hl b{color:color-mix(in srgb,var(--ev) 72%,var(--ink))}.xf.sun b{color:color-mix(in srgb,var(--pv) 65%,var(--ink))}
 .xbhint{margin:8px 0 0;font-size:12px;color:var(--faint);text-align:right}
 .xwarnb{margin:10px 0 0;padding:8px 12px;border-radius:10px;font-size:13px;background:color-mix(in srgb,var(--warnc) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--warnc) 35%,var(--rule))}
 @keyframes xflow{from{background-position:0 0}to{background-position:-40px 0}}
 @keyframes xglow{0%,100%{box-shadow:0 0 0 2px var(--ev),0 0 6px 1px color-mix(in srgb,var(--ev) 40%,transparent)}50%{box-shadow:0 0 0 2px var(--ev),0 0 16px 5px color-mix(in srgb,var(--ev) 62%,transparent)}}
 @keyframes xpulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
 @media (prefers-reduced-motion:reduce){.cbar .pl.mv,.cbar.chg .edge,.carh .cst.pill.on i{animation:none}}
-@media (max-width:600px){.xhero .xn{font-size:28px}.xhero .xn u{font-size:16px}.xwhen{align-items:flex-start;text-align:left;width:100%}.xsts{grid-template-columns:1fr 1fr}.xs:last-child:nth-child(odd){grid-column:span 2}.xbhint{text-align:left}}
+@media (max-width:600px){.xhero .xn{font-size:28px}.xhero .xn u{font-size:16px}.xwhen{align-items:flex-start;text-align:left;width:100%}.xfs{justify-content:flex-start;gap:2px 14px}.xf+.xf::before{content:none}.xbhint{text-align:left}}
 .xnote.warn{color:var(--warnc);font-weight:600}
 .car.x.vb .xright .nowm{margin:6px 0 0}
 .xeyeh{display:flex;align-items:center;gap:6px;margin:14px 0 0}.xeyeh .xeyebrow{margin:0}
