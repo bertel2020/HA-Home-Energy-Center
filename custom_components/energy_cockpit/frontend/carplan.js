@@ -1069,7 +1069,7 @@ export const CARX_STYLE = `
 .xmode.on .xsw{background:color-mix(in srgb,var(--hue) 12%,var(--surface))}
 .xsw button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:34px;padding:4px 8px;border:0;border-radius:9px;background:none;font:inherit;font-size:13px;line-height:1.25;color:var(--mute);text-align:center;cursor:pointer}
 .xsw button>span{display:inline-flex;align-items:center;gap:5px;max-width:100%;white-space:nowrap}
-.xsw button svg{flex:none}.xsw.n3{gap:2px}.xsw.n3 button{padding:4px 2px;font-size:12px}.xsw.n3 button>span{overflow:hidden;text-overflow:ellipsis}.xsw.n3 button>span svg{display:none}.xsw.n3 button small{font-size:11px}
+.xsw button svg{flex:none}.xsw.n3{gap:2px}.xsw.n3 button{padding:4px 2px}.xsw.n3 button>span{overflow:hidden;text-overflow:ellipsis}.xsw.n3 button>span svg{display:none}.xsw button small{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .xsw button:hover:not(:disabled){color:var(--ink)}
 .xsw button[aria-pressed=true]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 3px color-mix(in srgb,var(--ink) 16%,transparent)}
 .xsw button small{font:500 11.5px var(--mono);color:var(--faint);font-variant-numeric:tabular-nums}
