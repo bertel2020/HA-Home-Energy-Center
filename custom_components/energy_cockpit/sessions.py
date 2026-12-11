@@ -366,11 +366,15 @@ def rollup(sessions: list[dict[str, Any]], tz: tzinfo, unit: str, offset: int = 
     prev = None
     if unit != "all":
         prev = _sum(every, span(unit, offset - 1, now, tz, first), car, consumption, price_now, False)
+    has_other = any(s.get("other") for s in every)
+    # Per car in this period, for the car menu: its sessions and kWh.
+    cars = {c: {k: v[k] for k in ("n", "kwh")} for c in ("own", "other")
+            for v in [_sum(every, bounds, c, None, price_now, False)]} if has_other else None
     return {
         "unit": unit, "offset": 0 if unit == "all" else offset, "car": car,
         "start": bounds[0].isoformat(), "end": bounds[-1].isoformat(),
         "first": None if first is None else first.astimezone(tz).isoformat(),
-        "has_other": any(s.get("other") for s in every),
+        "has_other": has_other, "cars": cars,
         "total": out, "bars": out.pop("bars"),
         "prev": None if prev is None else {k: prev[k] for k in ("n", "kwh", "pv_share", "cost_eur")},
         "sessions": [{**summary(s), "cur": True} if s.get("cur") else summary(s)

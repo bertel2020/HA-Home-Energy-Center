@@ -251,6 +251,26 @@ async def test_ev_control_is_admin_only_and_validated(hass: HomeAssistant, hass_
     assert len(select_calls) == 1
 
 
+async def test_the_car_is_named_after_its_device(hass: HomeAssistant) -> None:
+    from homeassistant.helpers import device_registry as dr, entity_registry as er
+
+    _states(hass)
+    hass.states.async_set("sensor.wallbox_power", "0", W)
+    car = MockConfigEntry(domain="audiconnect")
+    car.add_to_hass(hass)
+    dev = dr.async_get(hass).async_get_or_create(config_entry_id=car.entry_id, identifiers={("audiconnect", "vin")}, name="Q4 e-tron")
+    soc = er.async_get(hass).async_get_or_create("sensor", "audiconnect", "vin_soc", device_id=dev.id, suggested_object_id="q4_soc")
+    hass.states.async_set(soc.entity_id, "49", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    entry = MockConfigEntry(domain=DOMAIN, data={**MAPPING, "ev_power": "sensor.wallbox_power", "ev_soc": soc.entity_id})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.payload()["ev"]["name"] == "Q4 e-tron"
+    dr.async_get(hass).async_update_device(dev.id, name_by_user="Familienauto")
+    await entry.runtime_data.async_refresh()
+    assert entry.runtime_data.payload()["ev"]["name"] == "Familienauto"
+
+
 async def test_surplus_sensor_has_hysteresis(hass: HomeAssistant) -> None:
     _states(hass)
     entry = MockConfigEntry(domain=DOMAIN, data={"grid_power": "sensor.grid", "pv_power": ["sensor.roof"]})

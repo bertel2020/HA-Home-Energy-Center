@@ -413,15 +413,12 @@ function history(P, ev, sc, m) {
   };
   const evRows = (list) => list.length ? `<ol>${list.map((r) => `<li style="--c:var(--${r.color})"><i aria-hidden="true"></i><time datetime="${esc(r.at)}">${esc(hm(r.at))}</time><span>${esc(r.main)}${r.n > 1 ? ` <b class="slogn">${esc(t("slog.times", { n: r.n }))}</b>` : ""}${r.sub ? ` <small>· ${esc(r.sub)}</small>` : ""}</span></li>`).join("")}</ol>` : "";
   const block = (s, i) => {
-    const kwh = s.kwh || 0, sun = (s.pv_kwh || 0) + (s.bat_kwh || 0), cost = s.cost_eur || 0;
-    const to = s.cur ? m.soc ?? s.soc_to : s.soc_to;
+    // Energy, cost and solar share of each charge stand in the card Ladevorgänge; here only what the cockpit did.
+    const kwh = s.kwh || 0, to = s.cur ? m.soc ?? s.soc_to : s.soc_to;
     const meta = [s.cur ? t("x.h.since", { at: hm(s.start) }) : `${hm(s.start)}–${hm(s.end || s.start)}`,
-      s.soc_from != null && to != null ? `${Math.round(s.soc_from)} → ${pct(to)}` : "", s.cur && ev.w > 0 ? P._fmt(ev.w) : "",
+      kwh > 0.05 ? P._kwh(kwh, kwh < 10 ? 1 : 0) : "", s.soc_from != null && to != null ? `${Math.round(s.soc_from)} → ${pct(to)}` : "", s.cur && ev.w > 0 ? P._fmt(ev.w) : "",
       s.loss != null ? t("x.h.loss", { p: s.loss }) : ""].filter(Boolean).join(" · ");
-    const ctKwh = kwh ? cost / kwh : null, sh = kwh ? Math.max(0, Math.min(1, sun / kwh)) : 0;
-    const k = kwh > 0.05 ? `<div class="k"><span><b>${esc(P._kwh(kwh, 1))}</b><small>${esc(t("x.h.charged"))}</small></span><span><b>${s.noprice_kwh ? "≥ " : ""}${esc(P._money(cost))}</b><small>${ctKwh != null ? esc(ct(ctKwh, lc)) : ""}</small></span></div>`
-      + `<span class="mix" role="img" aria-label="${esc(t("x.sess.sun"))} ${share(sh)}"><i class="s" style="width:${(sh * 100).toFixed(1)}%"></i><i class="g" style="width:${((1 - sh) * 100).toFixed(1)}%"></i></span>` : "";
-    return `<section class="xses${s.cur ? " cur" : ""}"><div class="xsh"><div><h4>${title(s)}${s.cur ? ` <span class="xlive">${esc(t("x.sess.live"))}</span>` : ""}${s.other ? ` <span class="xlive oth">${esc(t("x.other.name"))}</span>` : ""}</h4><span class="meta">${esc(meta)}</span></div>${k}</div>${evRows(own[i])}</section>`;
+    return `<section class="xses${s.cur ? " cur" : ""}"><div class="xsh"><div><h4>${title(s)}${s.cur ? ` <span class="xlive">${esc(t("x.sess.live"))}</span>` : ""}${s.other ? ` <span class="xlive oth">${esc(t("x.other.name"))}</span>` : ""}</h4><span class="meta">${esc(meta)}</span></div></div>${evRows(own[i])}</section>`;
   };
   // Decisions outside any charge, one block per day, folded until opened.
   const idle = [];
@@ -437,8 +434,7 @@ function history(P, ev, sc, m) {
   const blocks = [...list.map((s, i) => ({ at: s.cur ? now : ms(s.end || s.start), html: block(s, i) })), ...idle.map((g) => ({ at: ms(g.rows[0].at), html: idleBlock(g) }))]
     .sort((a, b) => b.at - a.at).map((x) => x.html).join("");
   if (!blocks) return `<div class="xhist"><p class="xsub">${esc(t("x.sess.none"))}</p></div>`;
-  return `<div class="xhist"><h3 class="xeyebrow">${esc(t("x.h.title"))}</h3>${blocks}`
-    + (list.some((s) => s.noprice_kwh) ? `<p class="rest">${esc(t("evl.noPriceNote"))}</p>` : "")
+  return `<div class="xhist"><p class="xsub">${esc(t("x.h.intro"))}</p>${blocks}`
     + `<p class="rest xhmore">${esc(t("x.h.more"))} <button type="button" class="xlink" data-x="to-evlog">${esc(t("x.h.toLog"))}</button></p></div>`;
 }
 
@@ -498,22 +494,27 @@ function departures(P, ev, sc, m) {
     const g = goalPct(e, m, ev), cap = ev?.car_limit_writable ? 100 : lim;
     return g > cap ? { txt: pct(cap), full: true } : { txt: pct(g), full: false };
   };
-  // A departure from the calendar on that day, when it comes before the one of the week.
-  const calOn = (date) => (sc?.calendar || []).find((d) => wall(P, d.at).slice(0, 10) === date);
+  // Departures from the calendar on that day. The tile shows the earliest; a later one stands under it.
+  const calsOn = (date) => (sc?.calendar || []).filter((d) => wall(P, d.at).slice(0, 10) === date);
+  // The goal, unless the title says it already ("Dienstreise 90 %").
+  const calGoal = (d) => (d.goal == null || new RegExp(`\\b${d.goal}\\s*(%|km|kWh)`, "i").test(d.title || "") ? "" : ` · ${unitTxt(d.goal, d.unit, lc)}`);
+  const calTxt = (d) => `${wall(P, d.at).slice(11, 16)} ${d.title || ""}${calGoal(d)}`.trim();
   const strip = days.map((n, i) => {
     let { e, own } = dayEntry(sc, n.date, n.wd), fromCal = false;
-    const c = calOn(n.date), ct_ = c ? wall(P, c.at).slice(11, 16) : null;
+    const cals = calsOn(n.date), c = cals[0], ct_ = c ? wall(P, c.at).slice(11, 16) : null;
     const gone = i === 0 && e && `${n.date}T${e.t}` <= P._haNow().wall;
     if (c && (!e || gone || ct_ < e.t)) { e = { t: ct_, goal: c.goal, unit: c.unit }; fromCal = true; }
+    const later = cals.filter((d) => wall(P, d.at).slice(11, 16) !== e?.t);
     const dg = e ? dayGoal(e, n.date) : null;
     const past = i === 0 && e && `${n.date}T${e.t}` <= P._haNow().wall;
     const cls = ["xday", i === 0 ? "today" : "", e ? "set" : "none", !m.free && n.date === nxDate ? "next" : "", past ? "past" : ""].filter(Boolean).join(" ");
     const name = `${label(n, i)}${i > 1 ? "" : ` ${wdShort(n.wd)}`}`;
-    const aria = `${name}: ${e ? `${e.t}, ${dg.txt}${dg.full ? ` (${t("x.dep.full")})` : ""}` : t("sched.freeShort")}${own ? `, ${t("x.dep.own")}` : ""}${fromCal ? `, ${t("x.cal.title")}` : ""}`;
+    const aria = `${name}: ${e ? `${e.t}, ${dg.txt}${dg.full ? ` (${t("x.dep.full")})` : ""}` : t("sched.freeShort")}${own ? `, ${t("x.dep.own")}` : ""}${cals.length ? `, ${t("x.cal.title")}: ${cals.map(calTxt).join(", ")}` : ""}`;
     const nextTag = cls.includes(" next") ? ` data-next="${esc(t("x.dep.next"))}"` : "";
     return `<button type="button" class="${cls}" data-x="day-${n.date}" aria-pressed="${sel?.date === n.date}" aria-label="${esc(aria)}"${nextTag}${dis}>`
       + `<small><span>${esc(wdShort(n.wd))}</span> <span class="dt">${esc(dm(n))}</span>${own ? '<i class="own" aria-hidden="true"></i>' : ""}${fromCal ? '<i class="calm" aria-hidden="true"></i>' : ""}</small>`
-      + `<b>${esc(e ? e.t : t("sched.freeShort"))}</b><em${dg?.full ? ' class="full"' : ""}>${e ? esc(dg.txt) : `<span class="dt2">${esc(dm(n))}</span>`}</em></button>`;
+      + `<b>${esc(e ? e.t : t("sched.freeShort"))}</b><em${dg?.full ? ' class="full"' : ""}>${e ? esc(dg.txt) : `<span class="dt2">${esc(dm(n))}</span>`}</em>`
+      + `${later.length ? `<em class="xcal2" aria-hidden="true"><i class="calm"></i>${esc(wall(P, later[0].at).slice(11, 16))}${later.length > 1 ? " …" : ""}</em>` : ""}</button>`;
   }).join("");
   const head = `<div class="qh"><h4 id="xdeph">${esc(t("x.dep.title"))}</h4>`
     + `<div class="seg sm" role="group" aria-label="${esc(t("x.dep.title"))}">${[["0", "x.dep.with"], ["1", "x.dep.without"]].map(([k, l]) => `<button type="button" data-x="free-${k}" aria-pressed="${m.free === (k === "1")}"${dis}>${esc(t(l))}</button>`).join("")}</div></div>`;
@@ -546,15 +547,14 @@ function departures(P, ev, sc, m) {
     if (own && scope === "once") acts.push(`<span class="own" aria-hidden="true"></span>${esc(t("x.dep.differs", { usual }))} <button type="button" class="lnk" data-x="dreset"${dis}>${esc(t("x.dep.reset"))}</button>`);
     if (scope === "week" && week && sel.wd < 5) acts.push(`<button type="button" class="lnk" data-x="dcopy"${dis}>${esc(t("sched.copyWork"))}</button>`);
     if (acts.length) html += `<p class="xedf">${acts.join(" ")}</p>`;
+    const selCals = calsOn(sel.date);
+    if (selCals.length) html += `<p class="xedf"><i class="calm" aria-hidden="true"></i> ${esc(t("x.cal.inDay", { list: selCals.map(calTxt).join(", ") }))}</p>`;
     html += "</div>";
   }
-  if (anyOwn && !m.free) html += `<p class="xlegend"><i class="own" aria-hidden="true"></i>${esc(t("x.dep.own"))}</p>`;
-  const cal = sc?.calendar || [];
-  if (cal.length) {
-    // The goal, unless the title says it already ("Dienstreise 90 %").
-    const goal = (d) => (d.goal == null || new RegExp(`\\b${d.goal}\\s*(%|km|kWh)`, "i").test(d.title || "") ? "" : ` · ${unitTxt(d.goal, d.unit, lc)}`);
-    html += `<div class="xcal"><h4>${esc(t("x.cal.title"))}</h4><ul>${cal.slice(0, 5).map((d) => `<li><b>${esc(m.tm(d.at))}</b> ${esc(d.title || "")}${esc(goal(d))}${nx?.source === "calendar" && nx.at === d.at ? ` <span class="xlive">${esc(t("x.cal.next"))}</span>` : ""}</li>`).join("")}</ul></div>`;
-  }
+  // What the marks on the tiles mean; the calendar's entries are named in the tile's label and its editor.
+  const anyCal = days.some((n) => calsOn(n.date).length);
+  const legend = [anyOwn ? `<span><i class="own" aria-hidden="true"></i>${esc(t("x.dep.own"))}</span>` : "", anyCal ? `<span><i class="calm" aria-hidden="true"></i>${esc(t("x.cal.mark"))}</span>` : ""].filter(Boolean);
+  if (legend.length && !m.free) html += `<p class="xlegend">${legend.join("")}</p>`;
   return html + "</div>";
 }
 
@@ -579,7 +579,7 @@ function head(P, ev, sc, m, bar) {
   const other = !!sc?.settings?.other_car, plugged = p.state === "plugged" || p.state === "charging";
   const swap = m.admin && (other || (plugged && si)) ? `<button type="button" class="xother" data-sched="other-${other ? 0 : 1}" aria-pressed="${other}">${esc(other ? t("x.other.back", { name: ev.name }) : t("x.other.ask"))}</button>` : "";
   return `<div class="chead carh"><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><div class="carn"><h3>${esc(other ? t("x.other.name") : ev.name)}${swap}</h3>`
-    + `<span class="cst${bar ? " pill" : ""}${on ? " on" : p.state === "plugged" ? " plug" : ""}">${bar ? "<i aria-hidden=\"true\"></i>" : ""}${esc(parts.join(" · "))}</span>${bar && m.chips ? m.chips : !bar && ev.amount ? amtChip(P, ev) : ""}${src ? `<small class="csrc">${esc(src)}</small>` : ""}</div></div>`;
+    + `<span class="cst${bar ? " pill" : ""}${on ? " on" : p.state === "plugged" ? " plug" : ""}">${bar ? "<i aria-hidden=\"true\"></i>" : ""}${esc(parts.join(" · "))}</span>${bar && m.chips ? `<span class="xfh">${m.chips}</span>` : !bar && ev.amount ? amtChip(P, ev) : ""}${src ? `<small class="csrc">${esc(src)}</small>` : ""}</div></div>`;
 }
 
 // What the goal handle on the bar changes: the goal of the next departure, else the cockpit's own target.
@@ -698,7 +698,9 @@ function carBar(P, ev, m) {
   const hint = ctl && draft != null ? `<p class="xbhint" role="status">${esc(t(P._goalSent ? "bar.set" : "bar.letGo", { p: pct(draft) }))}</p>` : "";
   const warn = over ? `<p class="xwarnb">${esc(t("bar.limitLow", { car: pct(lim), goal: pct(g) }))}</p>`
     : above && ev.car_limit_raised == null ? `<p class="xnote">${esc(t("bar.limitRaise", { car: pct(lim), goal: pct(g) }))}</p>` : "";
-  return `<div class="xbar">${heroOf("")}${line}${hint}${warn}${coldNote(P, m)}</div>`;
+  // On a phone the figures leave the head and stand as one quiet line under the bar.
+  const figs = m.chips ? `<p class="xfb">${m.chips}</p>` : "";
+  return `<div class="xbar">${heroOf("")}${line}${figs}${hint}${warn}${coldNote(P, m)}</div>`;
 }
 
 // Cold at the departure: the car needs more per 100 km, the km goals and ranges count with it.
@@ -926,7 +928,10 @@ export const CARX_STYLE = `
 .xdeps .qh{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .xdeps .chip.sm{min-height:30px;padding:0 12px;font-size:13px}
 .xdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:4px}
-.xdays.rest{opacity:.55}
+.xdays.rest{opacity:.5}.xdays.rest .xday{background:var(--page);border-style:dashed}.xdays.rest .xday b,.xdays.rest .xday em{color:var(--faint,var(--mute))}
+.calm{display:inline-block;width:6px;height:6px;border-radius:50%;border:1.5px solid var(--accent);box-sizing:border-box;flex:none}
+.xday em.xcal2{display:inline-flex;align-items:center;gap:3px;min-height:0;font:500 11px var(--mono);color:var(--mute)}
+.xlegend span{display:inline-flex;align-items:center;gap:6px}.xlegend{flex-wrap:wrap;column-gap:16px}
 .xday{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;width:100%;min-width:0;padding:7px 2px 6px;border:1px solid var(--rule);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
 .xday small{font-size:12px;color:var(--mute);white-space:nowrap;display:inline-flex;align-items:center;gap:3px}
 .xday small span:first-child{font-weight:600;color:var(--ink)}
@@ -1023,6 +1028,8 @@ export const CARX_STYLE = `
 .xf{display:inline-flex;align-items:baseline;gap:5px;padding:3px 11px;border:1px solid var(--rule);border-radius:99px;font-size:13px;color:var(--mute);white-space:nowrap}
 .xf b{font:600 13px var(--mono);font-variant-numeric:tabular-nums;color:var(--ink)}.xf em{font-style:normal;font-size:12px}
 .xf.sun b{color:color-mix(in srgb,var(--pv) 65%,var(--ink))}
+.xfh{display:contents}.xfb{display:none}
+@media (max-width:600px){.xfh{display:none}.xfb{display:flex;flex-wrap:wrap;gap:4px 14px;margin:10px 0 0}.xfb .xf{padding:0;border:0}}
 .xbhint{margin:8px 14px 0;font-size:12px;color:var(--faint);text-align:right}
 .xwarnb{margin:10px 0 0;padding:8px 12px;border-radius:10px;font-size:13px;background:color-mix(in srgb,var(--warnc) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--warnc) 35%,var(--rule))}
 @keyframes xflow{from{background-position:0 0}to{background-position:-40px 0}}

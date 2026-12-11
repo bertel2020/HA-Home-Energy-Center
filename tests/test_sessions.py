@@ -194,6 +194,8 @@ def test_the_car_filter_and_kilometres_at_the_temperature() -> None:
     own = rollup(s, TZ, "week", 0, now=now, consumption=cons)
     assert own["total"]["kwh"] == 20.0 and own["total"]["km"] == 80 and own["total"]["eur_100km"] == 7.5
     assert own["has_other"] is True and len(own["sessions"]) == 1
+    assert own["cars"] == {"own": {"n": 1, "kwh": 20.0}, "other": {"n": 1, "kwh": 10.0}}
+    assert rollup(s[:1], TZ, "week", 0, now=now)["cars"] is None  # never another car: no menu
     other = rollup(s, TZ, "week", 0, car="other", now=now, consumption=cons)
     assert other["total"]["kwh"] == 10.0 and other["total"]["km"] is None
     both = rollup(s, TZ, "week", 0, car="all", now=now, consumption=cons)

@@ -287,8 +287,17 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .chk .badge{margin-left:auto;flex:none}.chk article>div{min-width:0;flex:1}
 .banner .lnk{margin-left:auto;flex:none;background:none;border:0;padding:0 2px;font:inherit;font-weight:600;color:var(--accent);cursor:pointer;text-decoration:underline}
 .sched{margin-top:16px;padding-top:14px;border-top:1px solid var(--rule)}.carh{flex-wrap:wrap;row-gap:12px;align-items:center}.carh .cico{width:44px;height:44px;border-radius:12px}.carh .cico svg{width:24px;height:24px}.carn{flex:1 1 200px;min-width:0}.carn h3{margin:0;font-size:22px;font-weight:650;line-height:1.2}.cst{display:block;margin-top:2px;font-size:14px;color:var(--mute)}.cst.on{color:color-mix(in srgb,var(--ev) 70%,var(--ink));font-weight:600}.csrc{display:block;margin-top:2px;font-size:13px;color:var(--faint)}.autob{flex:0 1 330px;display:flex;flex-direction:column;align-items:stretch;padding:10px 14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--ev) 35%,var(--rule));background:color-mix(in srgb,var(--ev) 8%,var(--surface))}.autob .tgl{margin:0}.autob .tgl b{font-size:15px}.autob.off,.autob.need{border-color:var(--rule);background:var(--surface)}.autob.paused{border-color:color-mix(in srgb,var(--warnc) 45%,var(--rule));background:color-mix(in srgb,var(--warnc) 9%,var(--surface))}.autob.paused .tgl input:checked{background:var(--warnc)}.autob .lnk{align-self:flex-start;margin-top:4px;padding-left:0}.autob .tgl input:disabled{opacity:.5;cursor:not-allowed}.car #carbody>.line{margin:56px 11px 26px}@media (max-width:620px){.autob{flex-basis:100%}}.sched>.chead{margin-bottom:0}.sched .chead h4{margin:0;font-size:15px;font-weight:600;flex:1}
-.evlog .evcur{margin:6px 0 0;color:var(--ev);font-weight:600}.evlog .evq{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:14px 0 16px}.evlog .evlab{font-weight:600}.evlog .stats+.chart{margin-top:24px}.evlog .evcsv{display:flex;flex-wrap:wrap;gap:8px}.evl li>span:first-child{min-width:0}.evl .evn small{white-space:nowrap}.evlog .evm{margin:12px 0 0;font-weight:600}.evlog .evh{margin:18px 0 8px;font-size:15px;font-weight:600}
-.evp{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.evp th{font-size:12px;font-weight:600;color:var(--mute);text-align:right;padding:4px 6px}.evp th:first-child,.evp td:first-child{text-align:left;padding-left:0}.evp td{text-align:right;padding:8px 6px;border-top:1px solid var(--rule)}.evpw{overflow-x:auto}.xstat .why{display:block;margin-top:2px;font-size:13px;color:var(--mute)}.xday .calm{display:inline-block;width:6px;height:6px;border-radius:2px;background:var(--accent);margin-left:3px;vertical-align:middle}.xcal{margin-top:12px}.xcal h4{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--mute)}.xcal ul{list-style:none;margin:0;padding:0;font-size:14px}.xcal li{padding:3px 0}.evcsv{margin:12px 0 0}.evl{list-style:none;margin:0;padding:0}.evl li{display:grid;grid-template-columns:minmax(0,1fr) 64px 6.5em 6.5em;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--rule)}
+.evlog .evcur{margin:6px 0 0;color:var(--ev);font-weight:600}.evlog .evq{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:14px 0 20px}.evlog .evlab{font-weight:600}.evlog .stats+.chart{margin-top:24px}
+.evlog .evper{margin-left:auto;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px 12px}.evlog .evstep b{font-size:15px}
+.evlog .evcn{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:600}.evlog .evcn svg,.evlog .evcar .ddb>svg:first-child{color:var(--ev)}
+.evlog .evcar .ddb{background:var(--surface-alt);border-color:transparent}.evlog .evcar .ddb:hover{border-color:var(--rule-strong)}
+.evlog .evcar .ddm{left:0;right:auto;min-width:260px}.evlog .evcar .ddm small{margin-left:auto;padding-left:16px;font-size:13px;font-weight:400;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
+.evlog .evsum{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}.evlog .evsum b{font-family:var(--mono);font-size:36px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.evlog .evsum span{color:var(--mute);font-size:15px}
+.evlog .evmix{display:flex;gap:2px;height:10px;margin:14px 0 8px;border-radius:5px;overflow:hidden}.evlog .evmix i{min-width:3px;background:var(--c)}
+.evlog .evmixl{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute)}.evlog .evmixl span{display:flex;align-items:center;gap:6px}.evlog .evmixl i{width:8px;height:8px;border-radius:2px;background:var(--c)}.evlog .evmixl b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.evlog .evnums{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 20px;margin-top:20px;padding-top:16px;border-top:1px solid var(--rule)}.evlog .evnums .stat,.evlog .evnums .stat.hl{padding:0;background:none}.evlog .evnums+.chart{margin-top:32px}
+@media (max-width:600px){.evlog .evper{margin-left:0;width:100%}.evlog .evper .evstep{width:100%;justify-content:space-between}.evlog .evper .seg{display:flex;width:100%}.evlog .evper .seg button{flex:1;justify-content:center;padding-inline:4px}}.evlog .evcsv{display:flex;flex-wrap:wrap;gap:8px}.evl li>span:first-child{min-width:0}.evl .evn small{white-space:nowrap}.evlog .evm{margin:12px 0 0;font-weight:600}.evlog .evh{margin:18px 0 8px;font-size:15px;font-weight:600}
+.evp{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.evp th{font-size:12px;font-weight:600;color:var(--mute);text-align:right;padding:4px 6px}.evp th:first-child,.evp td:first-child{text-align:left;padding-left:0}.evp td{text-align:right;padding:8px 6px;border-top:1px solid var(--rule)}.evpw{overflow-x:auto}.xstat .why{display:block;margin-top:2px;font-size:13px;color:var(--mute)}.evcsv{margin:12px 0 0}.evl{list-style:none;margin:0;padding:0}.evl li{display:grid;grid-template-columns:minmax(0,1fr) 64px 6.5em 6.5em;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--rule)}
 .evl b{display:block;font-weight:600;font-size:14px}.evl small{display:block;color:var(--mute);font-size:13px}.evl .evn{text-align:right}
 .evbar{height:8px;border-radius:4px;background:var(--grid);overflow:hidden}.evbar i{display:block;height:100%;background:var(--pv)}
 @media (max-width:520px){.evl li{grid-template-columns:minmax(0,1fr) 6em 6em}.evl .evbar{grid-column:1/-1;grid-row:2}}
@@ -2872,10 +2881,24 @@ class EnergyCockpitPanel extends HTMLElement {
     const seg = (name, keys, cur, lab) => `<div class="seg" role="group" aria-label="${esc(name)}">${keys.map((k) => `<button type="button" data-evl="${k}" aria-pressed="${k.split(":")[1] === cur}">${esc(lab(k.split(":")[1]))}</button>`).join("")}</div>`;
     const stepBtn = (d, dis, rot, lab) => `<button type="button" class="ib" data-evl="p${d}" aria-label="${esc(lab)}"${dis ? " disabled" : ""}>${uiIcon("chev", 18).replace("<svg", `<svg style="transform:rotate(${rot}deg)"`)}</button>`;
     const atFirst = !r || q.unit === "all" || !r.first || Date.parse(r.start) <= Date.parse(r.first);
-    html += `<div class="evq">${seg(t("bal.period"), ["u:day", "u:week", "u:month", "u:year", "u:all"], q.unit, (k) => t(`per.${k}`))}`
+    // Left: whose charges. The own car by name; a menu only once another car has charged here.
+    const carName = ev.name || t("n.car"), cars = r?.cars;
+    const carLab = (k) => (k === "own" ? carName : t(`evl.car.${k}L`));
+    let car;
+    if (cars || q.car !== "own") {
+      const of = (k) => (k === "all" ? { n: (cars?.own.n || 0) + (cars?.other.n || 0), kwh: (cars?.own.kwh || 0) + (cars?.other.kwh || 0) } : cars?.[k]);
+      const meta = (k) => { const c = of(k); return !cars ? "" : c?.n ? `${t("evl.count", { n: c.n })} · ${kwh(c.kwh)}` : t("evl.car.none"); };
+      const open = !!this._evCarOpen;
+      car = `<div class="dd evcar"><button type="button" class="ddb" data-evl="cmenu" aria-haspopup="menu" aria-expanded="${open}" aria-controls="evcarm" aria-label="${esc(`${t("evl.car")}: ${carLab(q.car)}`)}">${uiIcon("car", 16)}<span>${esc(carLab(q.car))}</span>${uiIcon("chev", 16)}</button>`
+        + `<div class="ddm" id="evcarm" role="menu" aria-label="${esc(t("evl.car"))}"${open ? "" : " hidden"}>${["own", "other", "all"].map((k) => `<button type="button" role="menuitemradio" data-evl="c:${k}" aria-checked="${k === q.car}"><span>${esc(carLab(k))}</span><small>${esc(meta(k))}</small></button>`).join("")}</div></div>`;
+    } else {
+      car = `<span class="evcn">${uiIcon("car", 16)}${esc(carName)}</span>`;
+    }
+    // Right: which period, and the unit to step by.
+    html += `<div class="evq">${car}<div class="evper">`
       + (q.unit === "all" ? `<b class="evlab" aria-live="polite">${esc(label())}</b>`
         : `<span class="evstep">${stepBtn(-1, atFirst, 90, t("per.prev"))}<b aria-live="polite">${esc(label())}</b>${stepBtn(1, q.offset >= 0, -90, t("per.next"))}</span>`)
-      + ((r?.has_other || q.car !== "own") ? seg(t("evl.car"), ["c:own", "c:other", "c:all"], q.car, (k) => t(`evl.car.${k}`)) : "") + "</div>";
+      + `${seg(t("bal.period"), ["u:day", "u:week", "u:month", "u:year", "u:all"], q.unit, (k) => t(`per.${k}`))}</div></div>`;
     if (!r) {
       html += this._evrErr ? `<p class="err" role="alert">${esc(t("evl.failed", { e: this._evrErr }))}</p>` : `<p class="rest">${esc(t("evl.loading"))}</p>`;
     } else if (!r.total.n) {
@@ -2884,12 +2907,20 @@ class EnergyCockpitPanel extends HTMLElement {
       const m = r.total, p = r.prev;
       const vs = p && p.kwh >= 0.05 ? Math.round((m.kwh / p.kwh - 1) * 100) : null;
       const cp = ss.compare, fuel = cp && m.km ? m.km * cp.l_100km / 100 * cp.eur_l : null, own = m.km ? m.eur_100km * m.km / 100 : null;
-      html += `<div class="stats">${this._stat(t("evl.charged"), kwh(m.kwh), [t("evl.count", { n: m.n }), vs != null ? t("evl.vs", { x: `${vs > 0 ? "+" : vs < 0 ? "−" : "±"}${Math.abs(vs)} %`, p: t(`evl.prev.${q.unit}`) }) : ""].filter(Boolean).join(" · "))}`
-        + this._stat(t("n.sun"), pct(m.pv_share), t("evl.inclBat"), m.pv_share >= 0.5 ? "hl" : "")
-        + this._stat(t("evl.cost"), `${m.noprice_kwh >= 0.05 ? "≥ " : ""}${this._money(m.cost_eur)}`,
+      // The period's sum first, then where it came from as one bar, then the money.
+      const cmp = vs == null ? "" : vs === 0 ? t(`evl.same.${q.unit}`) : t(vs > 0 ? "evl.up" : "evl.down", { p: Math.abs(vs), than: t(`evl.than.${q.unit}`) });
+      html += `<div class="evsum"><b>${esc(kwh(m.kwh))}</b><span>${esc([t("evl.sumCharged"), t("evl.count", { n: m.n }), cmp].filter(Boolean).join(", "))}</span></div>`;
+      const src = [["pv", "n.sun", m.pv_kwh], ["bat", "n.bat", m.bat_kwh], ["grid", "n.grid", m.grid_kwh]], tot = src.reduce((a, x) => a + (x[2] || 0), 0);
+      if (tot > 0) {
+        const part = src.filter((x) => x[2] > 0).map(([c, k, v]) => [c, k, v / tot]);
+        const txt = part.map(([, k, f]) => `${t(k)} ${pct(f)}`).join(", ");
+        html += `<div class="evmix" role="img" aria-label="${esc(txt)}">${part.map(([c, , f]) => `<i style="flex:${f.toFixed(4)};--c:var(--${c})"></i>`).join("")}</div>`
+          + `<div class="mixl evmixl" aria-hidden="true">${part.map(([c, k, f]) => `<span><i style="--c:var(--${c})"></i>${esc(t(k))} <b>${esc(pct(f))}</b></span>`).join("")}</div>`;
+      }
+      html += `<div class="stats evnums">` + this._stat(t("evl.cost"), `${m.noprice_kwh >= 0.05 ? "≥ " : ""}${this._money(m.cost_eur)}`,
           m.noprice_kwh >= 0.05 ? t("evl.noPrice", { kwh: m.noprice_kwh.toLocaleString(lc, { maximumFractionDigits: 1 }) }) : ct(m.ct_kwh))
-        + (m.saved_eur ? this._stat(t("evl.bySun"), this._money(m.saved_eur), "", "hl") : "")
         + (m.eur_100km != null ? this._stat(t("evl.per100"), this._money(m.eur_100km), t("evl.km", { km: m.km.toLocaleString(lc) })) : "")
+        + (m.saved_eur ? this._stat(t("evl.bySun"), this._money(m.saved_eur), "", "hl") : "")
         + (fuel != null ? this._stat(t("evl.fuelSaved"), this._money(fuel - own), t("evl.fuel", { x: this._money(fuel) }), fuel > own ? "hl" : "") : "") + "</div>";
       // Bars: hours of the day, days of the week or month, months of the year, years.
       const bars = r.bars, n = bars.length;
@@ -2930,7 +2961,26 @@ class EnergyCockpitPanel extends HTMLElement {
     this._put(box, html);
   }
 
+  // The car menu: opens on its button or the down arrow, closes on a choice, Escape, Tab or a click elsewhere.
+  _evCarMenu(open, focus) {
+    this._evCarOpen = open;
+    this._renderEvLog();
+    const box = this.shadowRoot.getElementById("evlog");
+    if (open && focus) (box.querySelector("#evcarm [aria-checked=true]") || box.querySelector("#evcarm button"))?.focus();
+    else if (focus) box.querySelector(".evcar .ddb")?.focus();
+  }
+
   _wireEvLog(box) {
+    this.shadowRoot.addEventListener("click", (e) => { if (this._evCarOpen && !e.composedPath().some((n) => n.classList?.contains("evcar"))) this._evCarMenu(false); }, { signal: this._ac.signal });
+    box.addEventListener("keydown", (e) => {
+      if (!e.target.closest?.(".evcar")) return;
+      const list = [...box.querySelectorAll("#evcarm button")], i = list.indexOf(this.shadowRoot.activeElement);
+      if (e.key === "ArrowDown" && i < 0) { e.preventDefault(); this._evCarMenu(true, true); }
+      else if (!this._evCarOpen) return;
+      else if (e.key === "Escape") { e.stopPropagation(); this._evCarMenu(false, true); }
+      else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && i >= 0) { e.preventDefault(); list[(i + (e.key === "ArrowDown" ? 1 : list.length - 1)) % list.length].focus(); }
+      else if (e.key === "Tab") this._evCarMenu(false);
+    });
     box.addEventListener("toggle", (e) => { if (e.target.id === "cmpbox") this._cmpOpen = e.target.open; }, true);
     box.addEventListener("click", async (e) => {
       const b = e.target.closest("[data-evl]");
@@ -2939,12 +2989,14 @@ class EnergyCockpitPanel extends HTMLElement {
       if (v === "csv") { this._evCsv(); return; }
       if (v === "csvp") { this._evCsv((this._evr?.sessions || []).filter((s) => !s.cur), `${q.unit}-${this._haDate(this._evr.start)}`); return; }
       if (v === "more") { this._evAll = true; this._renderEvLog(); return; }
+      if (v === "cmenu") { this._evCarMenu(!this._evCarOpen, true); return; }
       if (/^(u:|c:|p-?1$)/.test(v)) {
         if (v.startsWith("u:")) { q.unit = v.slice(2); q.offset = 0; }
-        else if (v.startsWith("c:")) q.car = v.slice(2);
+        else if (v.startsWith("c:")) { q.car = v.slice(2); this._evCarOpen = false; }
         else q.offset = Math.min(0, q.offset + Number(v.slice(1)));
         this._evAll = false;
         this._renderEvLog();
+        if (v.startsWith("c:")) box.querySelector(".evcar .ddb")?.focus();
         return;
       }
       const err = box.querySelector("#evlerr");

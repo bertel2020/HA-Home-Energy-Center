@@ -15,6 +15,7 @@ from homeassistant.const import (
     ATTR_FRIENDLY_NAME, ATTR_UNIT_OF_MEASUREMENT, EVENT_HOMEASSISTANT_STOP, STATE_UNAVAILABLE, STATE_UNKNOWN,
 )
 from homeassistant.core import Event, EventStateChangedData, HomeAssistant, State, callback
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
@@ -357,6 +358,16 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             return str(own)
         st = self._state(entity_id)
         return str(st.attributes.get(ATTR_FRIENDLY_NAME, entity_id)) if st else entity_id
+
+    def car_name(self) -> str:
+        """The car's name: an own name for it, else its device's (where its charge level comes from), else the wallbox power's."""
+        power, soc = self.conf[CONF_EV_POWER], self.conf.get(CONF_EV_SOC)
+        if not (self.conf.get(CONF_NAMES) or {}).get(power) and soc:
+            ent = er.async_get(self.hass).async_get(soc)
+            dev = dr.async_get(self.hass).async_get(ent.device_id) if ent and ent.device_id else None
+            if dev and (dev.name_by_user or dev.name):
+                return str(dev.name_by_user or dev.name)
+        return self.name_of(power)
 
     def label_of(self, entity_id: str) -> str:
         """The device's name for a power sensor: "Solarbank Leistung" reads as "Solarbank"."""
@@ -2117,7 +2128,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             forecast=self._surplus_forecast(), efficiency=self.eta(),
         )
         return {
-            "id": c[CONF_EV_POWER], "name": self.name_of(c[CONF_EV_POWER]), "w": inp.ev if inp else None,
+            "id": c[CONF_EV_POWER], "name": self.car_name(), "w": inp.ev if inp else None,
             "soc": inp.ev_soc if inp else None, "soc_info": self._soc_info(), "capacity_kwh": c.get(CONF_EV_CAPACITY),
             "consumption": self.ev_consumption(),
             "consumption_from": c.get(CONF_EV_CONSUMPTION_ENTITY) if self._consumption_read() is not None else None,
