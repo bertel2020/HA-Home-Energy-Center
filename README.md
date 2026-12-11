@@ -7,7 +7,7 @@
 
 Live-Energiefluss deines Hauses als eigene Seite in der Home-Assistant-Seitenleiste. Netz, PV, Balkonkraftwerk, Akku, Wallbox und Verbraucher erscheinen als Kacheln rund um das Haus, verbunden durch Leitungen, auf denen der Strom sichtbar fließt.
 
-> **Status:** Vorabversion (0.1.0), noch nicht in einer echten Installation erprobt. Energiefluss, Verlauf mit Prognose sowie Auto und Akku sind umgesetzt, siehe [docs/PLAN.md](docs/PLAN.md).
+> **Status:** Vorabversion (0.1.0), noch nicht in einer echten Installation erprobt. Energiefluss, Verlauf mit Prognose sowie Auto und Akku sind umgesetzt.
 
 ## Was die Integration macht
 
@@ -125,5 +125,3 @@ Der Blueprint meldet aufs Handy, sobald der Überschuss für die Wallbox reicht 
 python3.12 -m venv .venv && .venv/bin/pip install -r requirements_test.txt
 .venv/bin/python -m pytest
 ```
-
-Das [Klick-Mockup für die Übersicht](mockup/uebersicht.html) stellt den Energiefluss in den Mittelpunkt. Der ursprüngliche Entwurf liegt unter `mockup/index.html`. Das echte Panel lässt sich ohne Home Assistant auf der Testseite `dev/panel-harness.html` prüfen (Repository-Ordner mit `python3 -m http.server` ausliefern). Die Beispieldaten erzeugt `.venv/bin/python dev/make_harness_data.py` aus dem echten Rechenmodell.
