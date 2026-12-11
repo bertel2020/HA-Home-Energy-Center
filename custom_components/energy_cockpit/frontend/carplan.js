@@ -901,7 +901,7 @@ export const CARX_STYLE = `
 @keyframes xglow{0%,100%{box-shadow:0 0 0 2px var(--ev),0 0 6px 1px color-mix(in srgb,var(--ev) 40%,transparent)}50%{box-shadow:0 0 0 2px var(--ev),0 0 16px 5px color-mix(in srgb,var(--ev) 62%,transparent)}}
 @keyframes xpulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
 @media (prefers-reduced-motion:reduce){.cbar .pl.mv,.cbar.chg .edge,.carh .cst.pill.on i{animation:none}}
-@media (max-width:600px){.xhero .xn{font-size:28px}.xhero .xn u{font-size:16px}.xwhen{align-items:flex-start;text-align:left;width:100%}.xbhint{text-align:left}}
+@media (max-width:600px){.carh{align-items:flex-start}.xhero .xn{font-size:28px}.xhero .xn u{font-size:16px}.xwhen{align-items:flex-start;text-align:left;width:100%}.xbhint{text-align:left}}
 .xnote.warn{color:var(--warnc);font-weight:600}
 .car.x.vb .xright .nowm{margin:6px 0 0}
 .xeyeh{display:flex;align-items:center;gap:6px;margin:14px 0 0}.xeyeh .xeyebrow{margin:0}

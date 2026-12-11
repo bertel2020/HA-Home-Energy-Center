@@ -168,7 +168,7 @@ export const SETTINGS_STYLE = `
 .set details.adv summary svg{transition:transform .2s}.set details.adv[open] summary svg{transform:rotate(180deg)}
 .set details.adv .fields{padding:14px 0 2px}
 .ep{position:relative}
-.ep-field{position:relative;display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:6px 40px 6px 12px;border:1px solid var(--rule-strong);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.ep-field{position:relative;display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:4px 40px 4px 12px;border:1px solid var(--rule-strong);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .ep-field:hover{border-color:var(--mute)}
 .ep-field .tx{flex:1;min-width:0;display:flex;flex-direction:column}
 .ep-field .tx b{font-weight:500;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
