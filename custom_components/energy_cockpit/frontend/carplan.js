@@ -416,7 +416,8 @@ function history(P, ev, sc, m) {
     const kwh = s.kwh || 0, sun = (s.pv_kwh || 0) + (s.bat_kwh || 0), cost = s.cost_eur || 0;
     const to = s.cur ? m.soc ?? s.soc_to : s.soc_to;
     const meta = [s.cur ? t("x.h.since", { at: hm(s.start) }) : `${hm(s.start)}–${hm(s.end || s.start)}`,
-      s.soc_from != null && to != null ? `${Math.round(s.soc_from)} → ${pct(to)}` : "", s.cur && ev.w > 0 ? P._fmt(ev.w) : ""].filter(Boolean).join(" · ");
+      s.soc_from != null && to != null ? `${Math.round(s.soc_from)} → ${pct(to)}` : "", s.cur && ev.w > 0 ? P._fmt(ev.w) : "",
+      s.loss != null ? t("x.h.loss", { p: s.loss }) : ""].filter(Boolean).join(" · ");
     const ctKwh = kwh ? cost / kwh : null, sh = kwh ? Math.max(0, Math.min(1, sun / kwh)) : 0;
     const k = kwh > 0.05 ? `<div class="k"><span><b>${esc(P._kwh(kwh, 1))}</b><small>${esc(t("x.h.charged"))}</small></span><span><b>${s.noprice_kwh ? "≥ " : ""}${esc(P._money(cost))}</b><small>${ctKwh != null ? esc(ct(ctKwh, lc)) : ""}</small></span></div>`
       + `<span class="mix" role="img" aria-label="${esc(t("x.sess.sun"))} ${share(sh)}"><i class="s" style="width:${(sh * 100).toFixed(1)}%"></i><i class="g" style="width:${((1 - sh) * 100).toFixed(1)}%"></i></span>` : "";

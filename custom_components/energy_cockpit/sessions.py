@@ -126,6 +126,8 @@ class SessionTracker:
             done["metered"] = True
         if cur.get("other"):  # another car: counts for energy and cost, not for the own car's km
             done["other"] = True
+        if cur.get("eta_kwh"):  # the charging loss measured during it, in %
+            done["loss"] = round((1 - cur["eta_w"] / cur["eta_kwh"]) * 100)
         self.sessions = (self.sessions + [done])[-KEEP:]
         return done
 

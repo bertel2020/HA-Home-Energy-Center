@@ -34,6 +34,7 @@ CONF_EV_ENERGY: Final = "ev_energy"  # the wallbox's energy meter (kWh, rising):
 CONF_EV_CALENDAR: Final = "ev_calendar"  # calendar whose timed events are departures; a goal in the text ("80 %", "250 km")
 CONF_EV_WEATHER: Final = "ev_weather"  # weather entity (hourly forecast) or a temperature sensor: consumption in the cold
 CONF_EV_COLD_SENSOR: Final = "ev_cold_sensor"  # the cold surcharge also on the car's own consumption sensor
+CONF_EV_ODOMETER: Final = "ev_odometer"  # the car's odometer: consumption learned from its own drives
 CONF_EV_CO2: Final = "ev_co2"  # sensor: CO2 of grid power (g/kWh) or its green share (%), the coming hours in an attribute
 CONF_EV_NOTIFY: Final = "ev_notify"  # notify entity (e.g. a wallbox display): the plan in one line on changes
 CONF_EV_FAULT: Final = "ev_fault"  # binary_sensor (on: fault) or sensor (a number other than 0: error code)

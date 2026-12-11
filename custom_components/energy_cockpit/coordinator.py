@@ -27,7 +27,7 @@ from .const import (
     CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_CAR_LIMIT,
     CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_ENABLED_STATE, CONF_EV_FAULT, CONF_EV_PHASES, CONF_EV_STATUS, DEFAULT_EV_PHASES, OWN_MODES,
     CONF_EV_CAR_LIMIT_WRITE, CONF_EV_CONSUMPTION_ENTITY, CONF_EV_REFRESH, CONF_EV_SOC_MORE,
-    CONF_EV_PHASE_SWITCH, CONF_EV_ENERGY, CONF_EV_CALENDAR, CONF_EV_NOTIFY, CONF_EV_CO2, CONF_EV_WEATHER, CONF_EV_COLD_SENSOR,
+    CONF_EV_PHASE_SWITCH, CONF_EV_ENERGY, CONF_EV_CALENDAR, CONF_EV_NOTIFY, CONF_EV_CO2, CONF_EV_WEATHER, CONF_EV_COLD_SENSOR, CONF_EV_ODOMETER,
     DEFAULT_BATTERY_RESERVE, DEFAULT_EV_CONSUMPTION, DEFAULT_EV_MAX_KW, DEFAULT_EV_MIN_PV_KW,
     DEFAULT_EV_TARGET, SCHEDULE_PV_MODES, SCHEDULE_STORE_VERSION,
     CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER, CONF_ICONS, CONF_NAMES,
@@ -39,7 +39,7 @@ from .const import (
 )
 from .balance import async_get_balance
 from .calibrate import ForecastLog
-from .carstate import Efficiency, Energy, PlugCounter, Reading, consumption, estimate, newest, should_refresh
+from .carstate import Consumption, Efficiency, Energy, Meter, PlugCounter, Reading, consumption, estimate, newest, should_refresh
 from . import repairs
 from .prices import hourly_co2
 from .charger import CHARGING_W, SETTLE_S, VOLTS, Charger, Watch, available_w, failsafe_args, fallback, max_amps
@@ -140,6 +140,9 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "blind_unit": "kWh", "blind_km": 100,  # the goal without a level in km instead
             # Charging losses: samples learned from the car's readings, or a loss in % set by hand.
             "eff": [], "loss_fixed": None,
+            # Consumption learned from the own car's drives (at 15 °C), and where it left the last
+            # time it was unplugged: {"soc", "km", "at", "temp"}.
+            "cons": [], "left": None,
             # Dry run beside another control (evcc): the cockpit works out and logs what it would
             # do, but switches nothing. dry_stats: since when, and how long it agreed with the wallbox.
             "dry_run": False, "dry_stats": None,
@@ -181,6 +184,10 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self._plugged_at: Any = None  # when the car was plugged in, seen by this cockpit
         self._plug_soc: float | None = None  # the own car's last reading at that moment
         self._eff: Efficiency | None = None  # learned charging losses, from sched["eff"]
+        self._meter = Meter()  # the wallbox's own meter as a record over time, when it has one
+        self._cons: Consumption | None = None  # consumption learned from drives, from sched["cons"]
+        self._plug_other = False  # another car was marked while plugged in this time
+        self._back = False  # plugged in again: the level it came back with is still to be learned
         self._was_connected: bool | None = None
         self._soc_seen: dict[str, tuple[float, Any]] = {}  # each source's value and since when
         self._sched_state: str | None = None  # the plan's state as last worked out
@@ -698,11 +705,19 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
     def _learn_efficiency(self) -> None:
         """A rise of the own car's level between two readings, against the wallbox's energy: one sample."""
         w = self.inputs.ev if self.inputs else None
-        sample = self.efficiency.observe(self._soc_reading, self._energy, self.conf.get(CONF_EV_CAPACITY), self._plugged_at,
+        sample = self.efficiency.observe(self._soc_reading, self._eff_energy(), self.conf.get(CONF_EV_CAPACITY), self._plugged_at,
                                          self.ev_connected(), self.phases_now(), (w or 0.0) > 100)
         if sample is not None:
             self.sched["eff"] = self.efficiency.samples
+            cur = self.sessions.current
+            if cur is not None:  # the loss measured during this charge, for the history
+                cur["eta_kwh"] = cur.get("eta_kwh", 0.0) + sample["kwh"]
+                cur["eta_w"] = cur.get("eta_w", 0.0) + sample["eta"] * sample["kwh"]
             self._store.async_delay_save(lambda: self.sched, 5)
+
+    def _eff_energy(self) -> Energy:
+        """What the wallbox gave: its own meter when it has one that counts, else the power over time."""
+        return self._meter if self.conf.get(CONF_EV_ENERGY) and self._meter.points else self._energy
 
     def eta(self) -> float:
         """Share of the wallbox's energy that ends up as charge level: set by hand, learned, or 90 %."""
@@ -754,9 +769,70 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         return None if read is None else round(read, 1)
 
     def ev_consumption_base(self) -> float:
-        """kWh/100 km: from the car's sensor when it has a plausible value, else the fixed number."""
+        """kWh/100 km: from the car's sensor when it has a plausible value, else learned from drives, else the fixed number."""
         read = self._consumption_read()
-        return read if read is not None else float(self.conf.get(CONF_EV_CONSUMPTION, DEFAULT_EV_CONSUMPTION))
+        if read is not None:
+            return read
+        learned = self.consumption_learn.value()[0]
+        return round(learned, 1) if learned is not None else float(self.conf.get(CONF_EV_CONSUMPTION, DEFAULT_EV_CONSUMPTION))
+
+    @property
+    def consumption_learn(self) -> Consumption:
+        if self._cons is None:
+            self._cons = Consumption(self.sched.get("cons"))
+        return self._cons
+
+    def _odometer(self) -> float | None:
+        """The car's odometer in km."""
+        eid = self.conf.get(CONF_EV_ODOMETER)
+        value, st = self._number(eid), self._state(eid)
+        if value is None or st is None:
+            return None
+        unit = str(st.attributes.get(ATTR_UNIT_OF_MEASUREMENT, "km")).strip().lower()
+        return value * 1.609344 if unit in ("mi", "miles") else value
+
+    def _car_left(self) -> None:
+        """Unplugged: remember the level and odometer the own car leaves with.
+
+        Only with a real reading after which little went in, so the level is close to measured.
+        """
+        r, km = self._soc_reading, self._odometer()
+        soc = self.inputs.ev_soc if self.inputs else None
+        ok = (not self._plug_other and r is not None and soc is not None and km is not None
+              and self._eff_energy().since(r.at) <= 2.0)
+        self.sched["left"] = {"soc": round(soc, 1), "km": round(km, 1), "at": dt_util.utcnow().isoformat(timespec="seconds"),
+                              "temp": self.temp_at()} if ok else None
+        self._store.async_delay_save(lambda: self.sched, 5)
+
+    def _learn_consumption(self) -> None:
+        """Back and plugged in: the first reading since then gives the level it came back with.
+
+        What went in between plugging in and that reading is taken off again. Waits up to three
+        hours for a reading; another car marked meanwhile learns nothing.
+        """
+        left, at, r = self.sched.get("left"), self._plugged_at, self._soc_reading
+        if not self._back or at is None:
+            return
+        if not left or self.sched.get("other_car") or dt_util.utcnow() - at > timedelta(hours=3):
+            self._back = False
+            return
+        if r is None or r.at <= at:
+            return
+        self._back = False
+        cap, e = self.conf.get(CONF_EV_CAPACITY), self._eff_energy()
+        came = r.value - (e.since(at) - e.since(r.at)) * self.eta() / float(cap) * 100 if cap else None
+        temps = [t for t in (left.get("temp"), self.temp_at()) if t is not None]
+        cold = cold_factor(sum(temps) / len(temps)) if temps else 0.0
+        if self.consumption_learn.learn(left, came, self._odometer(), cap, cold, dt_util.utcnow()) is not None:
+            self.sched["cons"] = self.consumption_learn.samples
+        self.sched["left"] = None
+        self._store.async_delay_save(lambda: self.sched, 5)
+
+    def cons_info(self) -> dict[str, Any]:
+        """For the panel: what was learned from the drives, and where the consumption comes from now."""
+        v, n = self.consumption_learn.value()
+        src = "sensor" if self._consumption_read() is not None else "learned" if v is not None else "fixed"
+        return {"learned": None if v is None else round(v, 1), "n": n, "from": src, "odometer": bool(self.conf.get(CONF_EV_ODOMETER))}
 
     def ev_consumption(self, at: Any = None) -> float:
         """kWh/100 km at that time (now without one): more in the cold.
@@ -848,6 +924,14 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 self._plugged_at = now
                 r = self._soc_reading
                 self._plug_soc = None if r is None else r.value
+                self._back = bool(self.conf.get(CONF_EV_ODOMETER))
+                self._plug_other = False
+            if connected and self.sched.get("other_car"):
+                self._plug_other = True
+            if connected is False and self._was_connected and self.conf.get(CONF_EV_ODOMETER):
+                self._car_left()
+            if connected:
+                self._learn_consumption()
             if connected is not None:
                 self._was_connected = connected
             # Another car at the wallbox: the own car is not asked, its limit not raised.
@@ -2003,7 +2087,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "connected": connected, "max_kw": max_kw, "min_pv_kw": min_pv, "plan": plan,
             "schedule": self._schedule(plan, rate, min_pv),
             # Charged since plugging in, and "now" for an amount while it runs.
-            "plug_kwh": round(self.plug_kwh(), 2), "other_hint": self.other_hint(), "eff": self.eta_info(),
+            "plug_kwh": round(self.plug_kwh(), 2), "other_hint": self.other_hint(), "eff": self.eta_info(), "cons": self.cons_info(),
             "amount": {"kwh": float(self.sched.get("amount_kwh") or 0), "done": round(done, 2)}
             if (done := self.amount_done()) is not None else None,
             "sessions": self._sessions_payload(),

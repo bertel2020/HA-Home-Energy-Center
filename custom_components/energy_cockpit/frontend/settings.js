@@ -60,6 +60,7 @@ const KINDS = {
   energy: (id, st) => id.startsWith("sensor.") && ["Wh", "kWh", "MWh"].includes(unitOf(st)) && !own(id),
   sensor: (id) => id.startsWith("sensor.") && !own(id),
   // Outside temperature: a weather entity (with its forecast) or a temperature sensor.
+  odo: (id, st) => id.startsWith("sensor.") && !own(id) && (["km", "mi"].includes(unitOf(st)) || st.attributes.device_class === "distance"),
   temp: (id, st) => id.startsWith("weather.") || (id.startsWith("sensor.") && !own(id) && (["°C", "°F"].includes(unitOf(st)) || st.attributes.device_class === "temperature")),
   // A battery value from an entity instead of a fixed number (ent: on the number field).
   kwh: (id, st) => setting(id) && ["wh", "kwh", "mwh"].includes(unitOf(st).replace(/\s/g, "").toLowerCase()),
@@ -117,6 +118,7 @@ const SECTIONS = [
     { k: "ev_max_kw", t: "num", unit: "kW", min: 0.5, max: 50, step: 0.1, def: 11, when: "ev_power", unless: "ev_current", adv: true },
     { k: "ev_min_pv_kw", t: "num", unit: "kW", min: 0.5, max: 50, step: 0.1, def: 1.4, when: "ev_power", unless: "ev_current", adv: true, help: true },
     { k: "ev_consumption", t: "num", unit: "kWh/100 km", min: 5, max: 50, step: 0.5, def: 20, when: "ev_power", adv: true, help: true, ent: "sensor" },
+    { k: "ev_odometer", kind: "odo", when: "ev_power", adv: true, help: true },
     { k: "ev_weather", kind: "temp", when: "ev_power", adv: true, help: true },
     { k: "ev_cold_sensor", t: "bool", when: "ev_weather", adv: true, help: true },
     { k: "ev_calendar", kind: "calendar", when: "ev_power", adv: true, help: true },

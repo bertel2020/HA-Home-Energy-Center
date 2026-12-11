@@ -2049,3 +2049,51 @@ async def test_dry_run_switches_nothing_and_logs_what_it_would_do(fixed_time, ha
     await coordinator.async_drive_charger()
     assert ("turn_off", None) in calls and hass.states.get("switch.wb_charge").state == "off"
     assert any(e["k"] == "dry_off" for e in coordinator.sched["log"])
+
+
+async def test_consumption_learned_from_the_own_drives(fixed_time, hass: HomeAssistant) -> None:
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+
+    from custom_components.energy_cockpit.carstate import Reading
+
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    km = {ATTR_UNIT_OF_MEASUREMENT: "km"}
+    coordinator.conf["ev_odometer"] = "sensor.odo"
+    hass.states.async_set("sensor.odo", "10000", km)
+    now = dt_util.utcnow()
+    # Unplugged right after a reading: it leaves with 80 % at 10 000 km.
+    coordinator._soc_reading = Reading(80, now, "sensor.car_soc")
+    coordinator.inputs.ev_soc = 80
+    coordinator._car_left()
+    assert coordinator.sched["left"]["soc"] == 80 and coordinator.sched["left"]["km"] == 10000
+    # Back after 150 km and plugged in; the car's first reading since: 52 %.
+    hass.states.async_set("sensor.odo", "10150", km)
+    coordinator._plugged_at, coordinator._back = now, True
+    coordinator._learn_consumption()  # no reading since plugging in yet: waits
+    assert coordinator._back and coordinator.sched["left"]
+    coordinator._soc_reading = Reading(52, now + timedelta(minutes=1), "sensor.car_soc")
+    coordinator._learn_consumption()
+    s = coordinator.sched["cons"][-1]
+    assert s["km"] == 150 and s["per100"] == round(28 / 100 * 94.9 / 150 * 100, 1)
+    assert coordinator.sched["left"] is None and not coordinator._back
+    # Three drives: the learned value replaces the fixed number.
+    coordinator.sched["cons"] = [{"base": 16.0}, {"base": 17.0}, {"base": 30.0}]
+    coordinator._cons = None
+    if coordinator._consumption_read() is None:
+        assert coordinator.ev_consumption_base() == 17.0
+        assert coordinator.cons_info() == {"learned": 17.0, "n": 3, "from": "learned", "odometer": True}
+    # Another car this time: nothing is remembered on unplugging.
+    coordinator._plug_other = True
+    coordinator._car_left()
+    assert coordinator.sched["left"] is None
+
+
+async def test_the_loss_of_a_charge_is_kept_with_it(fixed_time, hass: HomeAssistant) -> None:
+    from custom_components.energy_cockpit.sessions import SessionTracker
+
+    t = SessionTracker()
+    t.current = {"start": "2026-12-09T22:00:00+00:00", "kwh": 20.0, "pv_kwh": 0.0, "bat_kwh": 0.0, "grid_kwh": 20.0,
+                 "cost_eur": 5.0, "minutes": 120, "eta_kwh": 20.0, "eta_w": 0.88 * 12 + 0.92 * 8}
+    assert t._finish()["loss"] == 10

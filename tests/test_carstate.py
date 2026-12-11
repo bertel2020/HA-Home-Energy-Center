@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta, timezone
 
 from custom_components.energy_cockpit.carstate import (
-    EFFICIENCY, Energy, PlugCounter, Reading, consumption, estimate, newest, should_refresh,
+    EFFICIENCY, Consumption, Energy, Meter, PlugCounter, Reading, consumption, estimate, newest, should_refresh,
 )
 
 T0 = datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc)
@@ -161,3 +161,32 @@ def test_an_estimate_uses_the_learned_share() -> None:
     energy = Energy()
     _charge(energy, t0, 60, 10000)
     assert round(estimate(Reading(40, t0, "s"), energy, 100, None, 0.8), 1) == 48.0
+
+
+def test_the_wallbox_meter_counts_on_after_it_starts_again() -> None:
+    m = Meter()
+    m.observe(at(0), 1200.0)
+    m.observe(at(60), 1205.0)
+    m.observe(at(90), 0.5)  # a meter that counts each charge on its own
+    m.observe(at(120), 3.0)
+    m.observe(at(130), None)
+    assert round(m.total, 3) == 8.0
+    assert round(m.since(at(60)), 3) == 3.0
+
+
+def test_consumption_learned_from_drives_at_mild_weather() -> None:
+    c = Consumption()
+    left = {"soc": 80, "km": 10000}
+    # 30 % of 60 kWh over 100 km: 18 kWh/100 km, in the cold 25 % more than at 15 °C.
+    s = c.learn(left, 50, 10100, 60, 0.25, at(0))
+    assert s["per100"] == 18.0 and s["base"] == 14.4
+    assert c.value() == (None, 1)
+    # Too short, too little, implausible: nothing.
+    assert c.learn(left, 79, 10100, 60, 0, at(1)) is None
+    assert c.learn(left, 70, 10010, 60, 0, at(1)) is None
+    assert c.learn(left, 20, 10050, 60, 0, at(1)) is None  # 72 kWh/100 km
+    assert c.learn(None, 50, 10100, 60, 0, at(1)) is None
+    c.learn(left, 52, 10100, 60, 0, at(2))
+    c.learn(left, 49, 10100, 60, 0, at(3))
+    v, n = c.value()
+    assert n == 3 and round(v, 1) == 16.8

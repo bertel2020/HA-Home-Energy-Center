@@ -2118,6 +2118,12 @@ class EnergyCockpitPanel extends HTMLElement {
         const clrL = fixed != null && admin ? `<button type="button" class="xclr" data-x="sv" data-k="loss" data-d="0" aria-label="${esc(t("x.r.lossLearn"))}">${uiIcon("close", 14)}</button>` : "";
         html += row("battery", "m", esc(t("x.r.loss")), esc(sub), `<span class="xcapc">${step("loss", `<output>${loss} %</output>`, t("x.r.loss"))}${clrL}</span>`);
       }
+      // Consumption: from the car's sensor, learned from its drives, or the number in the settings.
+      if (ev.cons && (ev.cons.odometer || ev.cons.n)) {
+        const c = ev.cons, per = (v) => `${v.toLocaleString(lc, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kWh/100 km`;
+        const sub = c.from === "sensor" ? t("x.r.consSensor") : c.from === "learned" ? t("x.r.consLearned", { n: c.n }) : t("x.r.consNone", { n: c.n });
+        html += row("car", "e", esc(t("x.r.cons")), esc(sub), `<span class="ro">${esc(per(c.from === "learned" ? c.learned : ev.consumption))}</span>`);
+      }
       html += `<li class="tg"><span class="ic e">${uiIcon("leaf", 18)}</span><label class="tgl" for="gentle"><span><b>${esc(t("sched.gentle"))}</b><small>${esc(t("sched.gentleHint"))}</small></span><input type="checkbox" role="switch" id="gentle"${set.gentle ? " checked" : ""}${dis}></label></li>`;
       html += "</ul>";
       // Solar charging, while the cockpit drives the wallbox itself: how much has to be sun,

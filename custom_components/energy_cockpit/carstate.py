@@ -67,6 +67,71 @@ class Energy:
         return max(0.0, self.total - base)
 
 
+class Meter(Energy):
+    """The wallbox's own energy meter as the same running total.
+
+    A meter that starts again at 0 (some count each charge on its own) goes on counting from
+    there, so the total only ever rises.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._raw: float | None = None
+
+    def observe(self, now: datetime, kwh: float | None) -> None:  # type: ignore[override]
+        if kwh is None:
+            return
+        if self._raw is not None:
+            self.total += kwh - self._raw if kwh >= self._raw else max(0.0, kwh)
+        self._raw = kwh
+        self.points.append((now, self.total))
+        while len(self.points) > 2 and self.points[1][0] < now - KEEP:
+            self.points.popleft()
+
+
+class Consumption:
+    """Learns the car's consumption from its own drives: the level it left with against the level
+    it came back with, over the km the odometer counted in between.
+
+    One drive is one sample, in kWh from the battery per 100 km. It is brought back to the mild
+    weather of 15 °C with the cold curve, so the cold surcharge can go on top again for any
+    departure. The median of the last samples counts, once there are enough.
+    """
+
+    MIN_KM = 20.0  # shorter drives say little with whole percent of charge level
+    MIN_DROP = 5.0  # %
+    LOW, HIGH = 8.0, 45.0  # kWh/100 km: outside is a wrong reading
+    NEED = 3
+    KEEP = 20
+
+    def __init__(self, samples: list[dict] | None = None) -> None:
+        self.samples: list[dict] = list(samples or [])
+
+    def learn(self, left: dict | None, soc: float | None, km: float | None, capacity_kwh: float | None,
+              cold: float, at: datetime) -> dict | None:
+        """left: {"soc", "km"} when the car was unplugged; soc, km: on its return. cold: the cold factor on the way."""
+        if not left or soc is None or km is None or not capacity_kwh:
+            return None
+        dist, drop = km - float(left["km"]), float(left["soc"]) - soc
+        if dist < self.MIN_KM or drop < self.MIN_DROP:
+            return None
+        per100 = drop / 100 * float(capacity_kwh) / dist * 100
+        base = per100 / (1 + cold)
+        if not self.LOW <= per100 <= self.HIGH:
+            return None
+        sample = {"at": at.isoformat(), "base": round(base, 2), "km": round(dist, 1), "drop": round(drop, 1), "per100": round(per100, 1)}
+        self.samples = self.samples[-(self.KEEP - 1):] + [sample]
+        return sample
+
+    def value(self) -> tuple[float | None, int]:
+        """The learned consumption at 15 °C and from how many drives; None before enough."""
+        xs = sorted(x["base"] for x in self.samples)
+        n = len(xs)
+        if n < self.NEED:
+            return None, n
+        return (xs[n // 2] if n % 2 else (xs[n // 2 - 1] + xs[n // 2]) / 2), n
+
+
 class Efficiency:
     """Learns how much of the wallbox's energy ends up as charge level, from the car's own readings.
 
