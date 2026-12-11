@@ -2180,9 +2180,10 @@ class EnergyCockpitPanel extends HTMLElement {
     const line = (e) => {
       switch (e.k) {
         case "mode": {
-          const why = t(`sched.why.${e.why}`) || e.why;
-          const more = [e.soc != null ? t("slog.soc", { p: e.soc }) : "", e.price != null ? t("slog.price", { ct: e.price.toLocaleString(lc) }) : ""].filter(Boolean).join(", ");
-          return [t("slog.mode", { to: mode(e.to), why }), [e.user ? t("slog.byYou") : "", more].filter(Boolean).join(" · ")];
+          // What the switch means in everyday words; the technical line only for a pairing without one.
+          const key = `slog.a.${e.to}.${e.why}`, said = t(key);
+          const more = [e.user ? t("slog.byYou") : "", e.soc != null ? t("slog.soc", { p: e.soc }) : "", e.price != null ? t("slog.price", { ct: e.price.toLocaleString(lc) }) : ""].filter(Boolean).join(", ");
+          return [said !== key ? said : t("slog.mode", { to: mode(e.to), why: t(`sched.why.${e.why}`) }), more];
         }
         case "target": return [t("slog.target", { to: pct(e.to), frm: e.frm != null ? pct(e.frm) : "" }), ""];
         case "own_target": return [t("slog.ownTarget", { v: pct(e.to) }), t("slog.ownTargetSub")];
@@ -2223,11 +2224,11 @@ class EnergyCockpitPanel extends HTMLElement {
         }
         const [main, sub] = line(e), r = rows[rows.length - 1];
         if (r && r.k === e.k && r.main === main && this._haDate(r.at) === this._haDate(e.at)) { r.n += 1; r.at = e.at; }
-        else rows.push({ k: e.k, main, sub, at: e.at, n: 1 });
+        else rows.push({ k: e.k, to: e.to, main, sub, at: e.at, n: 1 });
         i += 1;
       }
       // The rows themselves, for the history tab that hangs them under their charges.
-      if (flat === "rows") return rows.map((r) => ({ ...r, color: COLOR[r.k] || "mute" }));
+      if (flat === "rows") return rows.map((r) => ({ ...r, color: (r.k === "mode" && { now: "grid", pv: "pv", minpv: "pv", off: "mute" }[r.to]) || COLOR[r.k] || "mute" }));
       const dayName = (d, at) => (d === today ? t("dayl.today") : d === yday ? t("dayl.yesterday")
         : new Date(at).toLocaleDateString(lc, { weekday: "long", day: "numeric", month: "long", timeZone }));
       const render = (list) => {
