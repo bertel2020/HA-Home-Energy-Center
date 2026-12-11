@@ -695,10 +695,13 @@ export const CARX_STYLE = `
 .xmode.off.on{background:color-mix(in srgb,var(--ink) 6%,var(--surface));border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}.xmode.off.on .ic{background:var(--ink);color:var(--surface)}
 .xmode:disabled{cursor:default}.xmode:disabled:not(.on){opacity:.6}
 .xmode b .tag{font-style:normal;font-weight:500;font-size:12px;color:var(--ev);margin-left:2px}
-.xopts{display:grid;gap:8px;margin:8px 0 0;padding:10px 12px;border:1px solid var(--rule);border-radius:12px}
-.xor{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px}
+.xopts{display:grid;grid-template-columns:auto minmax(0,300px);justify-content:space-between;align-items:center;gap:8px 16px;margin:8px 0 0;padding:10px 12px;border:1px solid var(--rule);border-radius:12px}
+.xor{display:contents}
 .xol{font-size:14px;color:var(--mute)}
-.xopts .seg button{min-height:32px;padding:3px 14px;line-height:1.2;display:inline-flex;flex-direction:column;align-items:center;justify-content:center}
+.xopts .seg{display:flex;width:100%;box-sizing:border-box}
+.xopts .seg button{flex:1 1 0;min-width:0;min-height:42px;padding:3px 10px;line-height:1.2;display:inline-flex;flex-direction:column;align-items:center;justify-content:center}
+.xon{grid-column:1/-1}
+@media (max-width:480px){.xopts{grid-template-columns:minmax(0,1fr)}.xol{margin-bottom:-2px}}
 .xopts .seg button small{font:500 11px var(--mono);color:var(--mute);font-variant-numeric:tabular-nums}
 .xopts .seg button[aria-pressed=true]{background:var(--ev);color:#fff}.xopts .seg button[aria-pressed=true] small{color:rgba(255,255,255,.85)}
 .xon{margin:0;font-size:13px;color:var(--mute)}
