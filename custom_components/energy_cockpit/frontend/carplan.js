@@ -180,12 +180,12 @@ function options(P, m) {
     return `<button type="button" class="xmode ${k}${on ? " on" : ""}" data-sched="st-${k}" role="radio" aria-checked="${on}"${m.admin && m.canOff ? "" : " disabled"}>`
       + `<span class="ic">${uiIcon(MODE_ICON[k], 20)}</span><b>${esc(name)}${tag ? ` <i class="tag">${esc(tag)}</i>` : ""}</b>`
       + `<span class="ln">${v ? `<span class="v">${esc(v)}</span>` : ""}${sub ? `<small class="${warn ? "warn" : good ? "good" : ""}">${esc(sub)}</small>` : ""}</span></button>`;
-  }).join("") + "</div>" + choiceOpts(P, m) + chargerNote(P, m) + autoNote(P, m) + statusLine(P, m);
+  }).join("") + "</div>" + choiceOpts(P, m, opts.indexOf(chosen), opts.length) + chargerNote(P, m) + autoNote(P, m) + statusLine(P, m);
 }
 
 // Under the chosen tile, its options: for smart what it puts first and whether always or this
 // once; for now how fast.
-function choiceOpts(P, m) {
+function choiceOpts(P, m, at, n) {
   const { chosen } = m, alts = m.nx ? m.alts : null, dis = m.admin ? "" : " disabled";
   const seg = (label, items) => `<div class="xor"><span class="xol">${esc(label)}</span><div class="seg" role="group" aria-label="${esc(label)}">`
     + items.map(([key, txt, small, on]) => `<button type="button" data-sched="${key}" aria-pressed="${on}"${dis}>${esc(txt)}${small ? `<small>${esc(small)}</small>` : ""}</button>`).join("") + "</div></div>";
@@ -202,7 +202,9 @@ function choiceOpts(P, m) {
     note = t("x.now.back", { m: back });
   }
   if (!rows && !note) return "";
-  return `<div class="xopts">${rows}${note ? `<p class="xon">${esc(note)}</p>` : ""}</div>`;
+  // The tray points at its tile: --i/--n for one row of tiles, --c for two columns on a phone.
+  const tip = at < 0 ? " notip" : "";
+  return `<div class="xopts${tip}" style="--i:${at};--n:${n};--c:${at % 2}">${rows}${note ? `<p class="xon">${esc(note)}</p>` : ""}</div>`;
 }
 
 // Under the tiles, while the cockpit is in charge: what it does now, until when, and why.
@@ -695,16 +697,17 @@ export const CARX_STYLE = `
 .xmode.off.on{background:color-mix(in srgb,var(--ink) 6%,var(--surface));border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}.xmode.off.on .ic{background:var(--ink);color:var(--surface)}
 .xmode:disabled{cursor:default}.xmode:disabled:not(.on){opacity:.6}
 .xmode b .tag{font-style:normal;font-weight:500;font-size:12px;color:var(--ev);margin-left:2px}
-.xopts{display:grid;grid-template-columns:auto minmax(0,300px);justify-content:space-between;align-items:center;gap:8px 16px;margin:8px 0 0;padding:10px 12px;border:1px solid var(--rule);border-radius:12px}
-.xor{display:contents}
-.xol{font-size:14px;color:var(--mute)}
-.xopts .seg{display:flex;width:100%;box-sizing:border-box}
-.xopts .seg button{flex:1 1 0;min-width:0;min-height:42px;padding:3px 10px;line-height:1.2;display:inline-flex;flex-direction:column;align-items:center;justify-content:center}
-.xon{grid-column:1/-1}
-@media (max-width:480px){.xopts{grid-template-columns:minmax(0,1fr)}.xol{margin-bottom:-2px}}
-.xopts .seg button small{font:500 11px var(--mono);color:var(--mute);font-variant-numeric:tabular-nums}
-.xopts .seg button[aria-pressed=true]{background:var(--ev);color:#fff}.xopts .seg button[aria-pressed=true] small{color:rgba(255,255,255,.85)}
-.xon{margin:0;font-size:13px;color:var(--mute)}
+.xopts{--tint:color-mix(in srgb,var(--ev) 8%,var(--surface));--tline:color-mix(in srgb,var(--ev) 28%,var(--rule));position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;margin:10px 0 0;padding:8px 12px;border-radius:10px;background:var(--tint);border:1px solid var(--tline)}
+.xopts::before{content:"";position:absolute;top:-6px;left:calc((var(--i) + .5) / var(--n) * 100%);width:10px;height:10px;transform:translateX(-50%) rotate(45deg);background:var(--tint);border-left:1px solid var(--tline);border-top:1px solid var(--tline)}
+.xopts.notip::before{display:none}
+.xor{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.xol{font-size:13px;color:var(--mute)}
+.xopts .seg{padding:2px;border-radius:9px}
+.xopts .seg button{min-height:30px;padding:0 10px;font-size:13px;border-radius:7px;align-items:baseline;line-height:30px}
+.xopts .seg button small{font:500 12px var(--mono);color:var(--faint);font-variant-numeric:tabular-nums}
+.xopts .seg button[aria-pressed=true] small{color:var(--ok)}
+.xon{flex-basis:100%;margin:0;font-size:13px;color:var(--mute)}
+@media (max-width:600px){.xopts::before{left:calc((var(--c) + .5) / 2 * 100%)}.xopts{gap:8px}.xor{width:100%;justify-content:space-between}}
 .xauto{display:flex;align-items:flex-start;gap:6px;margin:10px 0 0;font-size:13px;color:var(--mute)}.xauto svg{flex:none;margin-top:1px}
 .xauto.hand{align-items:flex-start;margin:12px 0 0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--warnc) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--warnc) 35%,var(--rule));color:var(--ink);line-height:1.4}.xauto.hand svg{color:var(--warnc)}.xauto.hand b{font-weight:650}
 .xwb{margin:10px 0 0;font-size:13px;color:var(--mute)}
