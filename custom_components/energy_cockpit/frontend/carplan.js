@@ -767,6 +767,9 @@ function planWhy(P, m) {
   const now = P._data?.price;
   if (!m.fixed && avg != null) parts.push(now != null && now > avg + 0.005 ? t("x.why.avgVs", { avg: ctShort(avg, m.lc), now: ctShort(now, m.lc) }) : t("x.why.avg", { avg: ctShort(avg, m.lc) }));
   if (pv) parts.push(t("x.why.sunShare", { p: share(plan.pv_share) }));
+  // Tight: the plan counts only on the sun a poor day brings.
+  const cau = P._data?.ev?.schedule?.cautious;
+  if (cau) parts.push(t("x.why.cautious", { p: share(cau.share) }));
   const alt = m.alts?.now;
   const chip = m.chosen !== "now" && alt && alt.cost_eur - plan.cost_eur >= 0.01 ? t("x.why.saves", { x: P._money(alt.cost_eur - plan.cost_eur) }) : "";
   return { head, sub: parts.join(" · "), chip };

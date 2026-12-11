@@ -20,6 +20,11 @@ MIN_WH = 150.0  # hours with less forecast say little (dawn, dusk, overcast)
 MIN_HOURS = 3  # an hour of the day needs this many comparisons for a factor of its own
 MIN_TOTAL = 12  # the overall factor needs this many comparisons
 LO, HI = 0.3, 2.0  # a factor outside this is a broken sensor or forecast, not the roof
+# The cautious forecast: how much of it a poor day still brings, against an average day.
+CAUTIOUS = 0.7  # until enough days are known
+CAUTIOUS_DAYS = 7
+CAUTIOUS_MIN_WH = 2000.0  # a day needs this much forecast to count
+CAUTIOUS_LO = 0.3
 
 
 def _key(t: datetime) -> str:
@@ -83,6 +88,29 @@ class ForecastLog:
         hours = {h: round(me / fc, 3) for h, (fc, me, c) in per.items() if c >= MIN_HOURS and fc > 0}
         return {"overall": None if overall is None else round(overall, 3), "hours": hours, "n": n,
                 "days": len({k[:10] for k, (fc, me) in self.rows.items() if me is not None})}
+
+
+def cautious(rows: dict[str, list[Any]], now: datetime, tz: tzinfo) -> tuple[float, int]:
+    """How much of the (tuned) forecast a poor day still brings, and from how many days.
+
+    Each day of the last three weeks is measured against its forecast. The fifth-worst of
+    twenty days (the 20th percentile) against the average of all of them: a day that bad
+    comes about once a week. Until a week is known: 70 %.
+    """
+    days: dict[str, list[float]] = {}
+    for k, (fc, me) in rows.items():
+        t = datetime.fromisoformat(k)
+        if me is None or fc is None or t < now - WINDOW:
+            continue
+        d = days.setdefault(t.astimezone(tz).date().isoformat(), [0.0, 0.0])
+        d[0] += fc
+        d[1] += me
+    ratios = sorted(me / fc for fc, me in days.values() if fc >= CAUTIOUS_MIN_WH)
+    if len(ratios) < CAUTIOUS_DAYS:
+        return CAUTIOUS, len(ratios)
+    mean = sum(ratios) / len(ratios)
+    low = ratios[int(0.2 * (len(ratios) - 1))]
+    return round(max(CAUTIOUS_LO, min(1.0, low / mean)), 2), len(ratios)
 
 
 def tuned(forecast: dict[datetime, float], cal: dict[str, Any], tz: tzinfo) -> dict[datetime, float]:

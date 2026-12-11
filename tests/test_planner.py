@@ -313,3 +313,23 @@ def test_more_consumption_in_the_cold() -> None:
     assert cold_factor(0) == 0.25 and cold_factor(-10) == 0.45 and cold_factor(-30) == 0.65
     assert round(cold_factor(7.5), 3) == 0.125 and round(cold_factor(-5), 2) == 0.35
     assert round(to_celsius(23, "°F")) == -5 and to_celsius(-5, "°C") == -5
+
+
+def test_planned_sun_is_at_risk_only_when_it_cannot_be_made_up():
+    from custom_components.energy_cockpit.planner import cautious_slots, sun_at_risk
+
+    # Sun of 5 kW in hours 2 to 4, cheap at noon; the departure right after the sun: tight.
+    prices = [0.30] * 5
+    sun = {2: 5000.0, 3: 5000.0, 4: 5000.0}
+    tight = _slots(prices, sun)
+    r = _sched(tight, 15.0, strategy="sun")
+    assert r["pv_kwh"] == 15.0
+    assert sun_at_risk(r, 11.0, tight, 0.7) == 4.5  # 30 % of the sun, nothing after it
+    # The same sun with three hours left after it: a cloud can still be made up from the grid.
+    roomy = _slots(prices + [0.30] * 3, sun)
+    assert sun_at_risk(_sched(roomy, 15.0, strategy="sun"), 11.0, roomy, 0.7) == 0.0
+    # Planned with the cautious sun, the grid takes the part that may not come.
+    c = _sched(cautious_slots(tight, 0.7), 15.0, strategy="sun")
+    assert c["feasible"] and round(c["pv_kwh"], 1) == 10.5 and round(c["grid_kwh"], 1) == 4.5
+    # No sun planned: nothing at risk.
+    assert sun_at_risk(_sched(_slots(prices), 15.0), 11.0, _slots(prices), 0.7) == 0.0

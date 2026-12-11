@@ -38,7 +38,7 @@ from .const import (
     START_GRACE_S,
 )
 from .balance import async_get_balance
-from .calibrate import ForecastLog
+from .calibrate import ForecastLog, cautious
 from .carstate import Consumption, Efficiency, Energy, Meter, PlugCounter, Reading, consumption, estimate, newest, should_refresh
 from . import repairs
 from .prices import hourly_co2
@@ -50,7 +50,7 @@ from .history import async_get_history
 from .recommend import recommendations
 from .planner import (
     GREEN, STRATEGIES, SurplusHour, calendar_departures, charge_schedule, ev_plan, plan_summary, hours_until_reserve, next_appointment, range_km, slots_from_hours,
-    soc_for_km, cold_factor, to_celsius,
+    soc_for_km, cold_factor, to_celsius, cautious_slots, sun_at_risk,
 )
 from .model import Inputs, Snapshot, compute, cost_rate, on_off, plug_state, setting_value, to_watts
 
@@ -288,6 +288,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
     def _on_tick(self, _now: Any) -> None:
         if self.inputs is not None:
             self._energy.observe(dt_util.utcnow(), self.inputs.ev)
+            self._meter.observe(dt_util.utcnow(), self._meter_kwh())
             self.inputs.ev_soc = self._ev_soc()
         self._track_session()
         self._observe_events()
@@ -378,6 +379,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         grid = None if grid_id in self.stale else self._watts(grid_id, c.get(CONF_GRID_INVERT, False))
         ev_w = self._watts(c.get(CONF_EV_POWER))
         self._energy.observe(dt_util.utcnow(), ev_w)
+        self._meter.observe(dt_util.utcnow(), self._meter_kwh())
         inputs = Inputs(
             grid=grid,
             pv={eid: self._watts(eid) for eid in c.get(CONF_PV_POWER, [])},
@@ -1261,19 +1263,34 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 if not out["dynamic"] and chosen == "cheap":
                     chosen = "sun"
                 co2, grams = self._co2_for(slots)
-                plans = {s: charge_schedule(
-                    slots=slots, need_kwh=need, max_kw=max_kw, min_pv_kw=min_pv_kw, feed_in=self.feed_in_eur_kwh(),
-                    min_kwh=min_kwh, strategy=s, gentle=bool(sc.get("gentle")) and target is not None and target > 80, co2=co2, co2_grams=grams,
-                ) for s in strategies}
                 # "Now", slowly: the smallest current all the time (more with sun is a bonus, not planned).
                 slow_kw = self.slow_kw()
-                if slow_kw is not None:
-                    plans["slow"] = charge_schedule(
-                        slots=slots, need_kwh=need, max_kw=slow_kw, min_pv_kw=min(min_pv_kw, slow_kw), feed_in=self.feed_in_eur_kwh(),
-                        min_kwh=min_kwh, strategy="now", co2=co2, co2_grams=grams)
+
+                def build(sl: list[Any]) -> dict[str, Any]:
+                    ps = {s: charge_schedule(
+                        slots=sl, need_kwh=need, max_kw=max_kw, min_pv_kw=min_pv_kw, feed_in=self.feed_in_eur_kwh(),
+                        min_kwh=min_kwh, strategy=s, gentle=bool(sc.get("gentle")) and target is not None and target > 80, co2=co2, co2_grams=grams,
+                    ) for s in strategies}
+                    if slow_kw is not None:
+                        ps["slow"] = charge_schedule(
+                            slots=sl, need_kwh=need, max_kw=slow_kw, min_pv_kw=min(min_pv_kw, slow_kw), feed_in=self.feed_in_eur_kwh(),
+                            min_kwh=min_kwh, strategy="now", co2=co2, co2_grams=grams)
+                    return ps
+
+                def pick(ps: dict[str, Any]) -> str:
                     # Slowly only while it makes it in time: else it charges at full power, as planned.
-                    if chosen == "now" and sc.get("speed") == "slow" and plans["slow"]["feasible"]:
-                        chosen = "slow"
+                    return "slow" if chosen == "now" and sc.get("speed") == "slow" and "slow" in ps and ps["slow"]["feasible"] else chosen
+
+                plans = build(slots)
+                # Tight: planned sun that may not come could not be made up afterwards. Then the plan
+                # counts only on what a poor day brings, so it is ready even under clouds.
+                share, days = self.cautious_share()
+                key = pick(plans)
+                risk = sun_at_risk(plans[key], slow_kw if key == "slow" else max_kw, slots, share)
+                if risk >= 0.5:
+                    plans = build(cautious_slots(slots, share))
+                    out["cautious"] = {"share": share, "days": days, "risk_kwh": risk}
+                chosen = pick(plans)
                 out["plan"] = plans[chosen]
                 # Every strategy in short, so the page can show what each choice would mean.
                 out["alts"] = {s: plan_summary(p) for s, p in plans.items()}
@@ -1282,6 +1299,10 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self._last_why = out["now"]["why"]
         self._sched_state = out["state"]
         return out
+
+    def cautious_share(self) -> tuple[float, int]:
+        """How much of the forecast a poor day still brings (learned from the own roof), and from how many days."""
+        return cautious(self.forecast_log.rows, dt_util.utcnow(), dt_util.get_default_time_zone())
 
     def strategies(self) -> tuple[str, ...]:
         """The ways to charge on offer: "green" too when a sensor tells how clean grid power is."""

@@ -173,6 +173,28 @@ def slots_from_hours(
     return out
 
 
+def cautious_slots(slots: list[Slot], share: float) -> list[Slot]:
+    """The slots with only ``share`` of the forecast sun; the hour going on keeps what it measures."""
+    return [sl if i == 0 else Slot(sl.t, sl.day, sl.hour, sl.frac, sl.surplus_w * share, sl.price) for i, sl in enumerate(slots)]
+
+
+def sun_at_risk(plan: dict[str, Any], max_kw: float, slots: list[Slot], share: float) -> float:
+    """kWh of planned sun that may not come and could not be made up afterwards: 0 when it could.
+
+    The plan is worked out again every hour, so sun that stays away can still be replaced from
+    the grid in the hours after it. Only what does not fit into those hours is at risk: then
+    the departure is tight, and the plan should not count on all the sun.
+    """
+    rows = plan.get("slots") or []
+    used = [i for i, r in enumerate(rows) if i > 0 and r.get("pv_kwh", 0) > MIN_SLOT_KWH]
+    if not used:
+        return 0.0
+    risk = sum(r["pv_kwh"] for r in rows[1:]) * (1 - share)
+    last = used[-1]
+    room = sum(max(0.0, max_kw * sl.frac - r["kwh"]) for sl, r in zip(slots[last + 1:], rows[last + 1:]))
+    return round(max(0.0, risk - room), 2)
+
+
 STRATEGIES = ("cheap", "sun", "now")
 GREEN = "green"  # only with a CO2 sensor
 

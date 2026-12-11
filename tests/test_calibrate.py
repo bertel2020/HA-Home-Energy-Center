@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta, timezone
 
-from custom_components.energy_cockpit.calibrate import ForecastLog, tuned
+from custom_components.energy_cockpit.calibrate import CAUTIOUS, ForecastLog, cautious, tuned
 
 UTC = timezone.utc
 
@@ -50,3 +50,18 @@ def test_without_comparisons_the_forecast_stays() -> None:
     t = datetime(2026, 12, 1, 11, tzinfo=UTC)
     cal = ForecastLog().factors(t, UTC)
     assert tuned({t: 1000}, cal, UTC) == {t: 1000}
+
+
+def test_the_cautious_share_from_poor_days() -> None:
+    now = datetime(2026, 12, 30, 12, tzinfo=timezone.utc)
+    rows = {}
+    # 20 days of 10 kWh forecast: most bring it all, four only a third.
+    for d in range(20):
+        t = now - timedelta(days=d + 1)
+        rows[t.isoformat()] = [10000.0, 3300.0 if d % 5 == 0 else 10000.0]
+    share, n = cautious(rows, now, timezone.utc)
+    mean = (16 * 1.0 + 4 * 0.33) / 20
+    assert n == 20 and share == round(0.33 / mean, 2)
+    # Too few days, or days with little forecast: the usual 70 %.
+    assert cautious(dict(list(rows.items())[:5]), now, timezone.utc) == (CAUTIOUS, 5)
+    assert cautious({k: [1000.0, 300.0] for k in rows}, now, timezone.utc) == (CAUTIOUS, 0)
