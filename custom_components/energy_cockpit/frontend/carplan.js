@@ -942,16 +942,30 @@ export const CARX_STYLE = `
 .xlive{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--ev) 16%,transparent);color:var(--ev);font-size:11px;letter-spacing:.04em}
 .car.x .carcols{margin-top:0}
 .car.x .carset .cs{padding:16px 0}
-.xsr{display:grid;grid-template-columns:minmax(110px,auto) minmax(0,1fr) 6ch;align-items:center;gap:6px 16px;margin:4px 0}
-.xsr label{font-size:15px}.xsr input[type=range]{width:100%;accent-color:var(--ev);height:36px;margin:0}
-.xsr output{font:600 15px var(--mono);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.xsr.ro>span:first-child{font-size:15px}
-.limb{position:relative;height:6px;border-radius:3px;background:repeating-linear-gradient(135deg,var(--rule) 0 4px,transparent 4px 8px)}
-.limb i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:color-mix(in srgb,var(--ev) 45%,var(--rule))}
-.xsr .btn{grid-column:2/-1;justify-self:start}
-.xsr+.rest{margin-top:2px}.cs .rest+.xsr{margin-top:14px}
-.xsr{max-width:760px}.car.x .carset .unitin{max-width:280px}
+.xrules{list-style:none;margin:0;padding:4px 0 0;max-width:820px}
+.xrules>li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:6px 14px;padding:13px 0;border-bottom:1px solid var(--rule)}
+.xrules>li:last-child{border-bottom:0}
+.xrules .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--surface-alt);color:var(--mute)}
+.xrules .ic.w{background:color-mix(in srgb,var(--warnc) 16%,var(--surface));color:var(--warnc)}
+.xrules .ic.e{background:color-mix(in srgb,var(--ev) 16%,var(--surface));color:var(--ev)}
+.xrules .ic.g{background:color-mix(in srgb,var(--grid) 16%,var(--surface));color:var(--grid)}
+.xrules p{margin:0;font-size:15px}.xrules p small{display:block;font-size:13px;color:var(--mute)}
+.xrules .ro{font:600 15px var(--mono);color:var(--mute);padding-right:12px;font-variant-numeric:tabular-nums}
+.xrules .tg .tgl{grid-column:2/-1;margin:0}.xrules .tg .tgl b{font-size:15px;font-weight:400}
+.xstep{display:inline-flex;align-items:center;border:1px solid var(--rule-strong);border-radius:10px;overflow:hidden;background:var(--surface)}
+.xstep button{appearance:none;border:0;background:none;font:inherit;cursor:pointer;width:36px;height:36px;display:grid;place-items:center;font-size:18px;color:var(--mute)}
+.xstep button:hover:not(:disabled){background:var(--surface-alt);color:var(--ink)}.xstep button:disabled{cursor:default;opacity:.45}
+.xstep output{min-width:72px;text-align:center;font:600 15px var(--mono);font-variant-numeric:tabular-nums}
+.xstep .pin{display:inline-flex;align-items:baseline;gap:3px;padding:0 2px}
+.xstep .pin input{width:4.5ch;border:0;background:none;padding:0;min-height:0;text-align:right;font:600 15px var(--mono);color:var(--ink);-moz-appearance:textfield}
+.xstep .pin input::-webkit-inner-spin-button,.xstep .pin input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.xstep .pin input::placeholder{color:var(--ink);opacity:1;font-weight:600}.xstep .pin input:placeholder-shown{width:6ch;text-align:center}.xstep .pin input:placeholder-shown+span{display:none}
+.xstep .pin span{font-size:13px;color:var(--mute)}
+.xcapc{display:inline-flex;align-items:center;gap:4px}
+.xclr{appearance:none;border:0;background:none;cursor:pointer;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--mute)}.xclr:hover{background:var(--surface-alt);color:var(--ink)}
+.xmini{grid-column:2/-1;display:flex;align-items:flex-end;gap:1px;height:26px}
+.xmini i{flex:1;background:color-mix(in srgb,var(--grid) 30%,var(--surface));border-radius:1px}.xmini i.in{background:var(--ev)}
 @media (max-width:960px){.xcols{grid-template-columns:minmax(0,1fr)}.xright{border-left:0;padding-left:0;border-top:1px solid var(--rule)}}
 @media (max-width:600px){.xday .dt{display:none}.xday .dt2{display:inline}.xdays{gap:4px}.xday b{font-size:12px}.xday em{font-size:11px}.xed .xrow,.xed .xgoal{width:100%}.xed{row-gap:10px}.xplot{height:120px}
-  .xtab{font-size:12px}.xsr{grid-template-columns:minmax(0,1fr) 6ch}.xsr label,.xsr.ro>span:first-child{grid-column:1/-1}.xsr .btn{grid-column:1/-1}}
+  .xtab{font-size:12px}.xrules>li{grid-template-columns:34px minmax(0,1fr)}.xrules>li>.xstep,.xrules>li>.xcapc,.xrules>li>.ro{grid-column:2;justify-self:start}}
 `;

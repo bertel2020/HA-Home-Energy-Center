@@ -2018,12 +2018,6 @@ class EnergyCockpitPanel extends HTMLElement {
       if (e.target.id === "logold") this._logOldOpen = e.target.open;
     }, true);
     box.addEventListener("input", (e) => {
-      if (e.target.id === "minsoc") {
-        const v = Number(e.target.value);
-        box.querySelector("#minsoco").textContent = v ? `${v} %` : t("sched.none");
-        this.shadowRoot.getElementById("carset")._html = "";
-        return;
-      }
       if (e.target.id !== "tgt") return;
       const v = Number(e.target.value), ev = this._data.ev;
       this._tgtDraft = v === ev?.target ? null : v;
@@ -2118,22 +2112,29 @@ class EnergyCockpitPanel extends HTMLElement {
     box.hidden = tab !== "set";
     if (box.hidden) { this._put(box, ""); return; }
     {
-      // As on the evcc card: target and minimum level as sliders, then price limit and the battery.
+      // Each setting as a rule that reads as a sentence, its value in a stepper on the right.
       const tc = ev.target_control || { min: 20, max: 100, step: 5 }, modes = ev.mode_options || [];
-      const tv = this._tgtDraft ?? ev.target ?? tc?.min, ms = set.min_soc ?? 0;
-      html = `<section class="cs"><h4>${esc(t("x.set.levels"))}</h4>`;
-      // The standard goal: departures without a goal of their own, and without a departure. Set when let go.
-      if (tc) html += `<div class="xsr"><label for="tgt">${esc(t("x.set.std"))}</label><input id="tgt" type="range" min="${tc.min}" max="${tc.max}" step="${tc.step}" value="${tv ?? tc.min}"${dis}><output id="tgto" for="tgt">${tv != null ? `${Math.round(tv)} %` : "–"}</output></div>`
-        + `<p class="rest">${esc(t("x.set.stdHint"))}</p>`;
-      html += `<div class="xsr"><label for="minsoc">${esc(t("sched.min"))}</label><input id="minsoc" type="range" min="0" max="80" step="5" value="${ms}"${dis}><output id="minsoco" for="minsoc">${ms ? `${ms} %` : esc(t("sched.none"))}</output></div>`
-        + `<p class="rest">${esc(t("x.set.minHint"))}</p>`;
+      const tv = this._svVal("goal", this._tgtDraft ?? ev.target ?? tc.min), ms = this._svVal("min", set.min_soc ?? 0);
+      const cap = this._svVal("cap", set.price_cap ?? null), lim = ev.car_limit != null && ev.car_limit > 0 ? ev.car_limit : null;
+      const pctTxt = (v) => (v ? `${Math.round(v)} %` : t("sched.none"));
+      const step = (k, out, n) => `<span class="xstep"><button type="button" data-x="sv" data-k="${k}" data-d="-1" aria-label="${esc(t("x.r.less", { n }))}"${dis}>−</button>${out}<button type="button" data-x="sv" data-k="${k}" data-d="1" aria-label="${esc(t("x.r.more", { n }))}"${dis}>+</button></span>`;
+      const row = (ic, cls, head, sub, ctl, extra = "") => `<li><span class="ic ${cls}">${uiIcon(ic, 18)}</span><p>${head}<small>${sub}</small></p>${ctl}${extra}</li>`;
+      html = `<ul class="xrules">`;
+      html += row("bolt", "w", esc(t("x.rule.min")), esc(t("x.r.minSub")), step("min", `<output>${esc(pctTxt(ms))}</output>`, t("sched.min")));
+      if (tc) html += row("target", "e", esc(t("x.r.goal")), esc(t("x.r.goalSub")), step("goal", `<output>${tv != null ? `${Math.round(tv)} %` : "–"}</output>`, t("x.set.std")));
       // The car's own limit, read from the car: it explains why "full" may mean less than 100 %.
-      if (ev.car_limit != null) html += `<div class="xsr ro"><span>${esc(t("x.set.carLimit"))}</span><span class="limb" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, ev.car_limit))}%"></i></span><output>${Math.round(ev.car_limit)} %</output></div>`
-        + `<p class="rest">${esc(ev.car_limit_raised != null ? t("x.set.carLimitRaised", { p: `${Math.round(ev.car_limit_raised)} %` }) : t(ev.car_limit_writable ? "x.set.carLimitWrite" : "x.set.carLimitHint"))}</p>`;
-      html += "</section>";
-      html += `<section class="cs"><h4>${esc(t("sched.cap"))}</h4><span class="unitin"><input id="pcap" type="number" inputmode="decimal" step="0.5" min="-50" max="100" value="${set.price_cap == null ? "" : +(set.price_cap * 100).toFixed(1)}" placeholder="${esc(t("sched.none"))}" aria-label="${esc(t("sched.cap"))}"${dis}><span>ct/kWh</span></span>`
-        + `<p class="rest">${esc(t("x.set.capHint"))}</p>`
-        + `<label class="tgl"><span><b>${esc(t("sched.gentle"))}</b><small>${esc(t("sched.gentleHint"))}</small></span><input type="checkbox" role="switch" id="gentle"${set.gentle ? " checked" : ""}${dis}></label></section>`;
+      if (lim != null) html += row("lock", "m", esc(t("x.r.lim")), esc(ev.car_limit_raised != null ? t("x.set.carLimitRaised", { p: `${Math.round(ev.car_limit_raised)} %` }) : t(ev.car_limit_writable ? "x.set.carLimitWrite" : "x.set.carLimitHint")), `<span class="ro">${Math.round(lim)} %</span>`);
+      // The price limit with the next 24 hours of prices: the green hours it always charges in.
+      const pr = this._dayPrices(), n = cap == null || !pr ? null : pr.filter((p) => p <= cap + 1e-6).length;
+      const capIn = `<span class="pin"><input id="pcap" type="number" inputmode="decimal" step="0.5" min="-50" max="100" value="${cap == null ? "" : +(cap * 100).toFixed(1)}" placeholder="${esc(t("sched.none"))}" aria-label="${esc(t("sched.cap"))}"${dis}><span>ct</span></span>`;
+      const capSub = cap == null ? t("x.r.capOffSub") : n == null ? t("x.r.capSub", { lim: lim != null ? `${Math.round(lim)} %` : "100 %" })
+        : n ? t("x.r.capHours", { n, lim: lim != null ? `${Math.round(lim)} %` : "100 %" }) : t("x.r.capNone");
+      const hi = pr ? Math.max(...pr, 0.01) : 1;
+      const mini = cap != null && pr ? `<span class="xmini" aria-hidden="true">${pr.map((p) => `<i class="${p <= cap + 1e-6 ? "in" : ""}" style="height:${Math.max(4, Math.round(Math.max(0, p) / hi * 100))}%"></i>`).join("")}</span>` : "";
+      const clr = cap != null && admin ? `<button type="button" class="xclr" data-x="sv" data-k="cap" data-d="0" aria-label="${esc(t("x.r.capOff"))}">${uiIcon("close", 14)}</button>` : "";
+      html += row("euro", "g", esc(t(cap == null ? "x.r.capOff" : "x.rule.cap")), esc(capSub), `<span class="xcapc">${step("cap", capIn, t("sched.cap"))}${clr}</span>`, mini);
+      html += `<li class="tg"><span class="ic e">${uiIcon("leaf", 18)}</span><label class="tgl" for="gentle"><span><b>${esc(t("sched.gentle"))}</b><small>${esc(t("sched.gentleHint"))}</small></span><input type="checkbox" role="switch" id="gentle"${set.gentle ? " checked" : ""}${dis}></label></li>`;
+      html += "</ul>";
       // Switching the wallbox by hand is only offered here when the tiles cannot drive it.
       if (modes.length && !sc?.can_auto && !sc?.auto) html += `<section class="cs"><h4 id="modelbl">${esc(t("x.set.wb"))}</h4><div class="seg full" role="group" aria-labelledby="modelbl">`
         + modes.map((x) => `<button type="button" data-mode="${esc(x)}" aria-pressed="${x === ev.mode}"${dis}>${esc(modeName(x))}</button>`).join("") + `</div><p class="rest">${esc(t("x.set.wbHint"))}</p></section>`;
@@ -2142,6 +2143,23 @@ class EnergyCockpitPanel extends HTMLElement {
     if (!admin) html += `<p class="rest">${esc(t("car.adminOnly"))}</p>`;
     html += `<p class="err" id="carerr" role="alert"></p>`;
     this._put(box, html);
+  }
+
+  // A stepped value not yet confirmed by the server, else the server's.
+  _svVal(k, srv) {
+    const d = this._svDraft?.[k];
+    if (!d) return srv;
+    const same = d.v == null || srv == null ? d.v == srv : Math.abs(d.v - srv) < 1e-6;
+    if ((same && d.sent) || Date.now() - d.at > 15000) { delete this._svDraft[k]; return srv; }
+    return d.v;
+  }
+
+  // Prices of the next 24 hours from the timeline, in €/kWh, or null.
+  _dayPrices() {
+    const h = this._hist, key = h?.price_curve?.key || "price";
+    if (!h?.hours?.length) return null;
+    const pr = h.hours.slice(h.now_index, h.now_index + 24).map((e) => e[key]).filter((p) => p != null);
+    return pr.length >= 12 ? pr : null;
   }
 
   // What the automation did and why, newest first; times in Home Assistant's zone.
@@ -2277,8 +2295,7 @@ class EnergyCockpitPanel extends HTMLElement {
     box.addEventListener("change", async (e) => {
       const id = e.target.id;
       if (id === "gentle") send({ gentle: e.target.checked });
-      else if (id === "minsoc") send({ min_soc: num(e.target) || null });
-      else if (id === "pcap") { const v = num(e.target); send({ price_cap: v == null ? null : v / 100 }); }
+      else if (id === "pcap") { const v = num(e.target); if (this._svDraft) delete this._svDraft.cap; send({ price_cap: v == null ? null : v / 100 }); }
     });
     // Trial views: the departure editor, the goal of view B and the folded dates and limits.
     box.addEventListener("input", (e) => {
@@ -2437,6 +2454,33 @@ class EnergyCockpitPanel extends HTMLElement {
         const free = a === "free-1";
         this._xGoal = null;
         if (!!this._data?.ev?.schedule?.settings?.free !== free) send({ free });
+        return;
+      }
+      else if (a === "sv") {
+        // Steppers: show at once, send once the clicking stops.
+        const k = b.dataset.k, d = Number(b.dataset.d), set = ev?.schedule?.settings || {}, tc = ev?.target_control || { min: 20, max: 100, step: 5 };
+        const dr = (this._svDraft ||= {}), tm = (this._svT ||= {});
+        const base = k === "goal" ? ev?.target ?? tc.min : k === "min" ? set.min_soc ?? 0 : set.price_cap ?? null;
+        const cur = dr[k] ? dr[k].v : base;
+        let v;
+        if (k === "min") v = Math.max(0, Math.min(80, (cur || 0) + d * 5));
+        else if (k === "goal") v = Math.max(tc.min, Math.min(tc.max, (cur ?? tc.min) + d * (tc.step || 5)));
+        else if (d === 0) v = null;
+        else if (cur == null) {
+          // A first limit: the cheapest quarter of the next day's hours.
+          const pr = this._dayPrices();
+          v = pr ? Math.ceil([...pr].sort((x, y) => x - y)[Math.floor(pr.length / 4)] * 200) / 200 : 0.2;
+        } else v = Math.max(-0.5, Math.min(1, Math.round((cur + d * 0.005) * 1000) / 1000));
+        dr[k] = { v, at: Date.now(), sent: false };
+        clearTimeout(tm[k]);
+        const go = () => {
+          if (dr[k]) { dr[k].sent = true; dr[k].at = Date.now(); }
+          if (k === "goal") { if (v !== ev?.target) this._setTarget(v); }
+          else send(k === "min" ? { min_soc: v || null } : { price_cap: v });
+        };
+        if (k === "cap" && (d === 0 || cur == null)) go(); else tm[k] = setTimeout(go, 700);
+        this._renderCarSet(ev?.schedule);
+        this.shadowRoot.querySelector(`[data-x="sv"][data-k="${k}"][data-d="${d}"]`)?.focus();
         return;
       }
       else if (a === "barback") { this._xGoal = null; this._tgtDraft = null; this._renderCarSet(ev?.schedule); }
