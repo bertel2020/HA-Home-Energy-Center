@@ -337,7 +337,6 @@ dialog.set-dlg::backdrop{background:rgba(0,0,0,.35)}
 .ep-field .tx b{font-weight:500;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ep-field .tx small{font-size:12px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ep-field .ph{flex:1;color:var(--faint)}
-.ep-field .val{font-family:var(--sans);font-size:13px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
 .ep-field .chev{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--faint);display:grid;pointer-events:none}
 .ep .clr{position:absolute;right:38px;top:24px;transform:translateY(-50%);width:30px;height:30px}
 .ep.has .ep-field{padding-right:74px}
@@ -373,14 +372,12 @@ dialog.set-dlg::backdrop{background:rgba(0,0,0,.35)}
 .set .num.nm input{font:500 15px var(--sans)}
 .set .num.nm input::placeholder{color:var(--faint)}
 .chip .tx small{font-size:12px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.chip .val{font-family:var(--sans);font-size:13px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
 .ep .chip{min-height:48px;background:var(--surface);border-color:var(--rule-strong);padding-right:40px}
 /* The clear and choose buttons of a chosen entity sit where the picker has them, so every X lines up. */
 .ep .chip:has(.clr){padding-right:74px}
 .ep .chip .ib[data-open]{position:absolute;right:2px;top:24px;transform:translateY(-50%)}
-/* Phones: the reading goes below the name, so the entity id gets the full width. */
-@media (max-width:520px){.ep-field,.chip{flex-wrap:wrap;row-gap:0}.ep-field .tx,.chip .tx{flex:1 1 calc(100% - 120px)}
-  .ep-field .val,.chip .val{order:3;flex-basis:100%;font-size:12px}.chip .val{padding-left:44px}.ep .chip .val{padding-left:0}}
+/* What the entity reads right now, below its field; updated in place while the dialog is open. */
+.set .lv{display:block;font-variant-numeric:tabular-nums}.set .lv:empty{display:none}.set .lv b{font-weight:500;color:var(--ink)}.set .lv .warn b{color:inherit}.chips .lv{margin:4px 0 2px}
 .symgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:4px}
 .symk{height:40px;display:grid;place-items:center;padding:0;border-radius:8px;border:1px solid transparent;background:none;color:var(--ink);cursor:pointer}
 .symk:hover{background:var(--surface-alt)}
@@ -582,15 +579,24 @@ export class SettingsView {
 
   // Called with every state change in Home Assistant: at most once a second, and only for chosen entities.
   live() {
-    if (this._liveT || !this.draft || this.dlg) return;
+    if (this._liveT || !this.draft) return;
     this._liveT = setTimeout(() => {
       this._liveT = null;
-      if (this.dlg || !this.draft || !this.host.isConnected) return;
+      if (!this.draft || !this.host.isConnected) return;
+      if (this.dlg) { this._liveNotes(); return; }
       const now = Object.values(this.draft).flat().filter((v) => typeof v === "string").map((id) => this.hass.states[id]);
       if (this._seen?.length === now.length && now.every((st, i) => st === this._seen[i])) return;
       this._seen = now;
       this._refresh();
     }, 1000);
+  }
+
+  // An open dialog gets only its notes rewritten, so focus, typing and an open list stay as they are.
+  _liveNotes() {
+    for (const el of this.modal.querySelectorAll("[data-note]")) {
+      const html = this._noteText(el.dataset.note, el.dataset.nk);
+      if (el._html !== html) { el._html = html; el.innerHTML = html; }
+    }
   }
 
   _renderPage() {
@@ -850,14 +856,14 @@ export class SettingsView {
     if (byEnt) {
       // The value that applies while the entity has none, editable right here.
       const fb = this.draft[f.k] ?? f.def ?? "";
-      ctl = this._picker(FIELDS[ek], f.k, err)
+      ctl = this._picker(FIELDS[ek], f.k, err) + (err ? "" : this._note("now", this.draft[ek]))
         + `<label class="fnote fb">${esc(t("set.fbPre"))}<input class="fbi" type="number" inputmode="decimal" data-num="${f.k}" min="${f.min}" max="${f.max}" step="${f.step}" value="${esc(fb)}" aria-label="${esc(t("set.fbL", { l: name }))}">${esc(f.unit)}</label>`;
     } else if (f.t === "seg") {
       const raw = this.draft[f.k] ?? f.def, cur = typeof f.opts[0] === "number" ? Number(raw) : raw;
       ctl = `<span class="seg" role="group" aria-labelledby="fl-${f.k}">${f.opts.map((v) => `<button type="button" data-seg="${f.k}" data-v="${v}" aria-pressed="${cur === v}">${esc(t(`set.seg.${f.k}.${v}`))}</button>`).join("")}</span>`
         + (f.k === "ev_phases" && this.draft.ev_phase_switch ? `<span class="fnote">${esc(t("set.ph.switch"))}</span>` : "");
     } else if (f.t === "bool") {
-      ctl = f.sign ? this._signNote(f) : "";
+      ctl = f.sign ? this._note("sign", f.k) : "";
     } else if (f.t === "num") {
       const v = this.draft[f.k] ?? f.def ?? "", amps = f.amps ? this._amps() : null;
       const ph = amps ? ` placeholder="${amps[f.amps]}"` : "";
@@ -865,13 +871,14 @@ export class SettingsView {
         + (amps ? `<span class="fnote" data-kw="${f.k}">${esc(this._ampsNote(f, amps))}</span>` : "");
     } else if (f.multi) {
       const ids = this.draft[f.k] || [];
-      ctl = `<div class="chips" role="list" aria-labelledby="fl-${f.k}">${ids.map((id) => `<div role="listitem"><div class="chip">${this._entName(id)}<button type="button" class="ib" data-rm="${f.k}" data-id="${esc(id)}" aria-label="${esc(t("set.remove", { n: this._shown(id) }))}">${uiIcon("close", 18)}</button></div></div>`).join("")}</div>`
+      ctl = `<div class="chips" role="list" aria-labelledby="fl-${f.k}">${ids.map((id) => `<div role="listitem"><div class="chip">${this._entName(id)}<button type="button" class="ib" data-rm="${f.k}" data-id="${esc(id)}" aria-label="${esc(t("set.remove", { n: this._shown(id) }))}">${uiIcon("close", 18)}</button></div>${this._note("now", id)}</div>`).join("")}</div>`
         + `<div class="ep">${this.openKey === f.k ? this._pop(f) : ""}<button type="button" class="btn add" data-open="${f.k}" aria-expanded="${this.openKey === f.k}">${uiIcon("plus", 18)}${esc(t("set.add"))}</button></div>`;
     } else {
       const id = this.draft[f.k], d = this.draft;
       // Battery, wallbox and the car's charge level: once chosen they show as a chip with the name at a pencil.
       const nm = f.carName && d.ev_power ? { id: d.ev_power, ph: this._carPh(), label: t("set.f.ev_name") } : f.rename ? {} : null;
-      ctl = (id && nm ? this._one(f, err, nm) : this._picker(f, f.k, err)) + this._readNote(f);
+      ctl = (id && nm ? this._one(f, err, nm) : this._picker(f, f.k, err))
+        + (err && !this.hass.states[f.swap?.id || id] ? "" : READS[f.k] ? this._note("read", f.k) : this._note("now", f.swap?.id || id));
     }
     if (!f.req && !err && this._missing(f)) ctl += `<span class="fnote warn">${esc(t(`set.need.${f.k}`))}</span>`;
     return `<div class="f${err ? " bad" : ""}">${label}${ctl}${err ? `<span class="ferr" id="fe-${f.k}">${esc(errText(t, err, f))}</span>` : ""}</div>${f.k === "battery_pv" && this.draft[f.k] ? this._pvMore(this.draft[f.k]) : ""}`;
@@ -893,13 +900,37 @@ export class SettingsView {
     return f.amps === "min" ? this.t("set.kw.min", { a: kw(1), b: kw(3) }) : this.t("set.kw.max", { v: kw(amps.ph), n: amps.ph });
   }
 
-  // A sign switch, said with the sensor's value right now: which way the power flows with this setting.
+  // A note that follows the entity: what it reads, what the cockpit makes of it, or which way power flows.
+  _note(kind, key) {
+    return key ? `<span class="lv" data-note="${kind}" data-nk="${esc(key)}">${this._noteText(kind, key)}</span>` : "";
+  }
+
+  _noteText(kind, key) {
+    return kind === "sign" ? this._signNote(FIELDS[key]) : kind === "read" ? this._readNote(FIELDS[key]) : this._nowNote(key);
+  }
+
+  // What an entity reads right now. Scripts, buttons, calendars and the like have no reading worth showing.
+  _nowNote(id) {
+    const st = this.hass.states[id], t = this.t;
+    if (!id) return "";
+    if (!st) return `<span class="fnote warn">${esc(t("set.now.gone"))}</span>`;
+    if (/^(script|scene|button|input_button|calendar|notify)\./.test(id)) return "";
+    if (["unavailable", "unknown"].includes(st.state)) return `<span class="fnote warn">${esc(t("set.now.none"))}</span>`;
+    return `<span class="fnote">${this._withVal("set.now", this._val(id))}</span>`;
+  }
+
+  // A note's text with the reading in it set off from the words around it.
+  _withVal(key, v) {
+    return esc(this.t(key, { v: "\u0001" })).replace("\u0001", () => `<b>${esc(v)}</b>`);
+  }
+
+  // A sign switch, said for the sensor's value right now: which way the power flows with this setting.
   _signNote(f) {
     const st = this.hass.states[this.draft[f.sign]], n = Number(st?.state);
     if (!st || !Number.isFinite(n)) return "";
     const w = n * ({ kW: 1000, MW: 1e6 }[unitOf(st)] || 1) * (this.draft[f.k] ? -1 : 1), t = this.t;
-    const dir = Math.abs(w) < 20 ? "zero" : w > 0 ? "pos" : "neg", v = this._val(this.draft[f.sign]);
-    return `<span class="fnote">${esc(t(`set.sign.${f.k}.${dir}`, { v }))}</span>`;
+    const dir = Math.abs(w) < 20 ? "zero" : w > 0 ? "pos" : "neg";
+    return `<span class="fnote">${esc(t(`set.sign.${f.k}.${dir}`))}</span>`;
   }
 
   // The car is named after the wallbox sensor; without an own name it takes the name of the car's device,
@@ -913,7 +944,7 @@ export class SettingsView {
     return dev ? dev.name_by_user || dev.name : null;
   }
 
-  // A chosen entity as a chip: its name at a pencil, the id and reading, a button to choose another.
+  // A chosen entity as a chip: its name at a pencil, the id, a button to choose another.
   _one(f, err, nm) {
     const id = this.draft[f.k], t = this.t, name = this._label(f.k);
     return `<div class="ep has"><div class="chip">${this._entName(id, nm)}`
@@ -925,9 +956,9 @@ export class SettingsView {
   // What the cockpit reads from a status entity right now, so a sensor that does not fit shows at once.
   _readNote(f) {
     const st = this.hass.states[this.draft[f.k]], r = READS[f.k];
-    if (!r || !st || ["unavailable", "unknown"].includes(st.state)) return "";
-    const v = r[0](st), t = this.t;
-    return `<span class="fnote${v == null ? " warn" : ""}">${esc(t(`set.read.${r[1]}.${v == null ? "unknown" : v ? "on" : "off"}`, { v: this.hass.formatEntityState?.(st) ?? st.state }))}</span>`;
+    if (!r || !st || ["unavailable", "unknown"].includes(st.state)) return this._nowNote(this.draft[f.k]);
+    const v = r[0](st);
+    return `<span class="fnote${v == null ? " warn" : ""}">${this._withVal(`set.read.${r[1]}.${v == null ? "unknown" : v ? "on" : "off"}`, this.hass.formatEntityState?.(st) ?? st.state)}</span>`;
   }
 
   // One entity picker; lid names the field whose label and error it uses.
@@ -962,11 +993,12 @@ export class SettingsView {
     const key = nm.id || id, own = this.draft.names?.[key] || "", name = nm.ph || this._name(id);
     const aria = nm.label || this.t("set.nameFor", { n: name });
     return `<span class="tx"><span class="nmw"><input class="nmi" data-nm="${esc(key)}" value="${esc(own)}" placeholder="${esc(name)}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(aria)}" title="${esc(this.t("set.nameHint"))}"><span class="pen" aria-hidden="true">${uiIcon("pen", 14)}</span></span>`
-      + `<small>${esc(id)}</small></span><span class="val">${esc(this._val(id))}</span>`;
+      + `<small>${esc(id)}</small></span>`;
   }
 
-  _ent(id) {
-    return `<span class="tx"><b>${esc(this._name(id))}</b><small>${esc(id)}</small></span><span class="val">${esc(this._val(id))}</span>`;
+  // Readings stand in the open list only, to compare; a chosen entity has its reading below the field.
+  _ent(id, val) {
+    return `<span class="tx"><b>${esc(this._name(id))}</b><small>${esc(id)}</small></span>${val ? `<span class="val">${esc(this._val(id))}</span>` : ""}`;
   }
 
   _options(f) {
@@ -1000,7 +1032,7 @@ export class SettingsView {
     this.active = Math.min(this.active, Math.max(0, opts.length - 1));
     return `<div class="ep-pop"><div class="sb">${uiIcon("search", 18)}<input type="search" data-q="${f.k}" value="${esc(this.q)}" placeholder="${esc(t("set.search"))}" aria-label="${esc(t("set.searchL", { l: name }))}" role="combobox" aria-expanded="true" aria-controls="lb-${f.k}" aria-activedescendant="${opts.length ? `op-${this.active}` : ""}" autocomplete="off"></div>`
       + (opts.length
-        ? `<ul role="listbox" id="lb-${f.k}" aria-label="${esc(name)}">${opts.map((id, i) => `<li role="option" id="op-${i}" data-pick="${esc(id)}" aria-selected="${i === this.active}">${this._ent(id)}</li>`).join("")}</ul>`
+        ? `<ul role="listbox" id="lb-${f.k}" aria-label="${esc(name)}">${opts.map((id, i) => `<li role="option" id="op-${i}" data-pick="${esc(id)}" aria-selected="${i === this.active}">${this._ent(id, true)}</li>`).join("")}</ul>`
         : `<p class="none">${esc(t("set.noMatch", { q: this.q }))}</p>`) + "</div>";
   }
 
