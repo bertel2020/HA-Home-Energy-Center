@@ -56,3 +56,30 @@ async def test_history_from_statistics(hass: HomeAssistant, hass_ws_client) -> N
     hours = sum((bal[k] or {}).get("hours", 0) for k in ("month", "last_month"))
     assert hours >= 20
     assert "tips" in entry.runtime_data.payload()
+
+
+async def test_yield_comes_from_the_inverters_counter(hass: HomeAssistant, hass_ws_client) -> None:
+    _states(hass)
+    hass.states.async_set("sensor.total", "130", {"unit_of_measurement": "kWh", "state_class": "total_increasing"})
+    entry = MockConfigEntry(domain=DOMAIN, data={**MAPPING, "pv_extras": {"sensor.roof": {"energy": "sensor.total"}}})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    today = dt_util.start_of_local_day()
+    # One hour yesterday, one today: the counter rose by 4 and then by 3 kWh.
+    rows = [{"start": today - timedelta(hours=24), "state": 110.0, "sum": 4.0},
+            {"start": today, "state": 113.0, "sum": 7.0}]
+    async_import_statistics(hass, {
+        "has_mean": False, "has_sum": True, "name": None, "source": "recorder",
+        "statistic_id": "sensor.total", "unit_of_measurement": "kWh",
+    }, rows)
+    await async_wait_recording_done(hass)
+
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "energy_cockpit/history"})
+    res = (await client.receive_json())["result"]
+    got = res["pv_yield"]["sensor.roof"]
+    assert got["today"] == 3.0
+    # On the first of a month yesterday belongs to the month before.
+    assert got["month"] == (3.0 if today.day == 1 else 7.0)

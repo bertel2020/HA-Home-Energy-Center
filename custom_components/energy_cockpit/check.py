@@ -43,6 +43,7 @@ def plausibility(
     ev_max_kw: float | None = None,
     yesterday: dict[str, Any] | None = None,
     missing_stats: list[str] | None = None,
+    pv_faults: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     """All findings for the current state, most severe first.
 
@@ -87,6 +88,9 @@ def plausibility(
 
     if "consumers_exceed_house" in snapshot.warnings:
         add("consumers_exceed", "warn", consumers=round(snapshot.consumers_measured + snapshot.ev), house=round(snapshot.house or 0))
+
+    if pv_faults:
+        add("pv_fault", "warn", names=pv_faults)
 
     if snapshot.pv_total > PV_MAX_W:
         add("pv_huge", "warn", w=round(snapshot.pv_total))

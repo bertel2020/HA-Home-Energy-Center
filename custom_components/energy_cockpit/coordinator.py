@@ -33,7 +33,7 @@ from .const import (
     DEFAULT_EV_TARGET, SCHEDULE_PV_MODES, SCHEDULE_STORE_VERSION,
     CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER, CONF_ICONS, CONF_NAMES,
     CONF_EV_SOC, CONF_FEED_IN, CONF_FEED_IN_ENTITY, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE,
-    CONF_EV_CAPACITY, CONF_EV_CAPACITY_ENTITY, CONF_PRICE_ENTITY, CONF_PV_POWER, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
+    CONF_EV_CAPACITY, CONF_EV_CAPACITY_ENTITY, CONF_PRICE_ENTITY, CONF_PV_EXTRAS, CONF_PV_POWER, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
     DEFAULT_PRICE_CT, SCHEDULE_LOG_SIZE, DEFAULT_STALE_MINUTES, DOMAIN, BALANCE_TTL_S, HISTORY_TTL_S, PRICE_UNITS, REFRESH_COOLDOWN_S,
     STALE_CHECK_INTERVAL_S, CONF_EV_ON_STOP, CONF_EV_FAILSAFE, DEFAULT_EV_ON_STOP, DEFAULT_BLIND_KWH, OTHER_HINT_KWH, OTHER_PLUG_DELAY, FAILSAFE_TIMEOUT_S, FAILSAFE_BEAT_S,
     START_GRACE_S, BANK_FORECAST_S, BANK_SHARE, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_FORECAST, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_MAX_SOC,
@@ -252,6 +252,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         ids += c.get(CONF_EV_SOC_MORE) or []
         ids += [c.get(ent) for _, ent, _ in BATTERY_SETTINGS] + [c.get(CONF_FEED_IN_ENTITY)]
         ids += c.get(CONF_PV_POWER, []) + c.get(CONF_CONSUMERS, [])
+        for extra in (c.get(CONF_PV_EXTRAS) or {}).values():
+            ids += [extra.get("status"), extra.get("fault"), *(extra.get("strings") or [])]
         return [i for i in dict.fromkeys(ids) if i]
 
     async def async_load_schedule(self) -> None:
@@ -1967,7 +1969,10 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
 
     def wallbox_fault(self) -> dict[str, Any] | None:
         """The fault the wallbox reports: a binary sensor that is on, or an error code other than 0."""
-        st = self._state(self.conf.get(CONF_EV_FAULT))
+        return self._fault_of(self.conf.get(CONF_EV_FAULT))
+
+    def _fault_of(self, entity_id: str | None) -> dict[str, Any] | None:
+        st = self._state(entity_id)
         if st is None or st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
             return None
         if st.domain == "binary_sensor":
@@ -1978,6 +1983,17 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             except ValueError:
                 bad = st.state.strip().lower() not in FAULT_OK
         return {"id": st.entity_id, "name": self.name_of(st.entity_id), "state": st.state} if bad else None
+
+    def _pv_extra(self, pv_id: str) -> dict[str, Any]:
+        """Status, fault, rated power and strings of one PV system, as far as they are set."""
+        extra = (self.conf.get(CONF_PV_EXTRAS) or {}).get(pv_id) or {}
+        st = self._state(extra.get("status"))
+        return {
+            "status": None if st is None or st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN) else st.state,
+            "fault": self._fault_of(extra.get("fault")),
+            "peak_kw": extra.get("peak_kw"),
+            "strings": [{"id": e, "name": self.label_of(e), "w": self._watts(e)} for e in extra.get("strings") or []],
+        }
 
     def wallbox_status(self) -> dict[str, Any] | None:
         st = self._state(self.conf.get(CONF_EV_STATUS))
@@ -2517,6 +2533,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             ev_max_kw=self.ev_max_kw() if c.get(CONF_EV_POWER) else None,
             yesterday=(hist.get("totals") or {}).get("yesterday"),
             missing_stats=hist.get("missing"),
+            pv_faults=[self.label_of(e) for e in c.get(CONF_PV_POWER, []) if self._pv_extra(e)["fault"]],
         )
 
     @callback
@@ -2550,7 +2567,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "grid_id": c.get(CONF_GRID_POWER),
             "snapshot": snap.as_dict() if snap else None,
             "sources": {
-                "pv": [{"id": e, "name": self.label_of(e), "sym": syms.get(e), "w": inp.pv.get(e) if inp else None}
+                "pv": [{"id": e, "name": self.label_of(e), "sym": syms.get(e), "w": inp.pv.get(e) if inp else None,
+                        **self._pv_extra(e)}
                        for e in c.get(CONF_PV_POWER, [])],
                 "battery": self._battery_payload(),
             },

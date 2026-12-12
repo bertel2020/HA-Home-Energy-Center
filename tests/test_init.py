@@ -124,6 +124,40 @@ async def test_settings_over_websocket(hass: HomeAssistant, hass_ws_client, hass
     assert (await user.receive_json())["error"]["code"] == "unauthorized"
 
 
+async def test_pv_extras_are_checked_saved_and_delivered(hass: HomeAssistant, hass_ws_client) -> None:
+    _states(hass)
+    hass.states.async_set("sensor.total", "125406", {"unit_of_measurement": "kWh", "state_class": "total_increasing"})
+    hass.states.async_set("sensor.state", "Einspeisen (MPP)")
+    hass.states.async_set("binary_sensor.problem", "on", {"friendly_name": "Wechselrichter Problem"})
+    hass.states.async_set("sensor.string1", "262", {"unit_of_measurement": "W", "friendly_name": "String 1 Leistung"})
+    entry = MockConfigEntry(domain=DOMAIN, data=MAPPING)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    admin = await hass_ws_client(hass)
+
+    async def save(extras, **more):
+        await admin.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {**MAPPING, "pv_extras": extras, **more}})
+        return (await admin.receive_json())["result"]
+
+    assert (await save({"sensor.heat": {"status": "sensor.state"}}))["errors"] == {"pv_extras": "invalid"}
+    assert (await save({"sensor.roof": {"energy": "sensor.string1"}}))["errors"] == {"pvx~energy~sensor.roof": "invalid_energy_unit"}
+    # A string must not be a sensor that already counts in the balance.
+    assert (await save({"sensor.roof": {"strings": ["sensor.bkw"]}}))["errors"] == {"pvx~strings~sensor.roof": "duplicate"}
+    full = {"energy": "sensor.total", "status": "sensor.state", "fault": "binary_sensor.problem",
+            "peak_kw": 7.5, "strings": ["sensor.string1"]}
+    result = await save({"sensor.roof": full}, names={"sensor.string1": "Ost"})
+    assert result["ok"], result
+    await hass.async_block_till_done()
+
+    payload = entry.runtime_data.payload()
+    roof = next(p for p in payload["sources"]["pv"] if p["id"] == "sensor.roof")
+    assert roof["status"] == "Einspeisen (MPP)" and roof["peak_kw"] == 7.5
+    assert roof["fault"]["name"] == "Wechselrichter Problem"
+    assert roof["strings"] == [{"id": "sensor.string1", "name": "Ost", "w": 262.0}]
+    assert any(c["id"] == "pv_fault" for c in payload["checks"])
+
+
 async def test_setup_sensors_panel_and_websocket(hass: HomeAssistant, hass_ws_client) -> None:
     _states(hass)
     entry = MockConfigEntry(domain=DOMAIN, data=MAPPING)

@@ -35,6 +35,21 @@ const onOff = (st) => {
   if (ON.has(s) || OFF.has(s)) return ON.has(s);
   return s !== "" && Number.isFinite(Number(s)) ? Number(s) !== 0 : null;
 };
+// Extras of one PV system live in the draft as flat keys (pvx~field~sensor), so pickers, clearing,
+// numbers and errors work like everywhere else; saving folds them back into pv_extras.
+const PVX = {
+  energy: { kind: "energy", help: true },
+  status: { kind: "status", help: true },
+  fault: { kind: "fault", help: true },
+  peak_kw: { t: "num", unit: "kWp", min: 0.1, max: 1000, step: 0.01, help: true },
+  strings: { kind: "power", multi: true, help: true },
+};
+const pvxKey = (field, id) => `pvx~${field}~${id}`;
+const flatten = (config) => {
+  const { pv_extras: extras, ...out } = config;
+  for (const [id, x] of Object.entries(extras || {})) for (const [field, v] of Object.entries(x)) out[pvxKey(field, id)] = structuredClone(v);
+  return out;
+};
 const READS = { ev_connected: [plugState, "plug"], ev_car_plugged: [plugState, "plug"], ev_enabled_state: [onOff, "en"] };
 
 // Which entities a picker offers.
@@ -48,6 +63,7 @@ const KINDS = {
   enable: (id) => /^(switch|input_boolean|button|input_button)\./.test(id) && !own(id),
   disable: (id) => /^(button|input_button)\./.test(id) && !own(id),
   binary: (id) => id.startsWith("binary_sensor.") && !own(id),
+  energy: (id, st) => id.startsWith("sensor.") && ["Wh", "kWh", "MWh"].includes(unitOf(st)) && String(st.attributes.state_class || "").startsWith("total") && !own(id),
   // Plugged in: a binary sensor, or the wallbox status as text (A to F, "charging", ...).
   plug: (id, st) => (id.startsWith("binary_sensor.") && !own(id)) || textSensor(id, st),
   enstate: (id, st) => (/^(binary_sensor|switch)\./.test(id) && !own(id)) || textSensor(id, st),
@@ -262,6 +278,13 @@ export const SETTINGS_STYLE = `
 @media (max-width:520px){.ep-field,.chip{flex-wrap:wrap;row-gap:0}.ep-field .tx,.chip .tx{flex:1 1 calc(100% - 120px)}
   .ep-field .val,.chip .val{order:3;flex-basis:100%;font-size:12px}.chip .val{padding-left:44px}.ep .chip .val{padding-left:0}}
 .add{align-self:flex-start}
+.pvx{margin:2px 0 4px}
+.pvx.open{margin:6px 0 10px;border:1px solid var(--rule);border-radius:10px}
+.pvxh{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 4px;border:0;background:none;color:var(--accent);font:600 13px var(--sans);cursor:pointer}
+.pvxh span{color:var(--faint);font-weight:500}
+.pvxh svg{transition:transform .2s}.pvxh[aria-expanded=true] svg{transform:rotate(180deg)}
+.pvx.open .pvxh{padding:0 12px}
+.set .pvx .fields{padding:6px 12px 12px}
 .symw{position:relative;flex:none;display:flex}
 .symb{width:34px;height:34px;display:grid;place-items:center;padding:0;border-radius:8px;border:1px solid var(--rule-strong);background:var(--surface);color:var(--mute);cursor:pointer}
 .symb:hover{border-color:var(--mute);color:var(--ink)}
@@ -323,7 +346,24 @@ export class SettingsView {
 
   get t() { return this.ctx.t; }
 
-  _label(k) { return this.t(`set.f.${FIELDS[k]?.of || k}`); }
+  _label(k) { return this.t(`set.f.${FIELDS[k]?.tk || FIELDS[k]?.of || k}`); }
+
+  // The field definitions of one PV system's extras, registered when first needed.
+  _pvFields(id) {
+    return Object.entries(PVX).map(([field, def]) => {
+      const k = pvxKey(field, id);
+      return (FIELDS[k] ??= { ...def, k, tk: `pvx_${field}`, pv: id, section: "sources" });
+    });
+  }
+
+  // Below a listed PV system: what else its inverter can tell, folded away until wanted.
+  _pvMore(id) {
+    const fields = this._pvFields(id), t = this.t;
+    const set = fields.filter((f) => !this._empty(f.k)).length;
+    const open = this._pvOpen?.has(id) || fields.some((f) => this.errors[f.k]);
+    return `<div class="pvx${open ? " open" : ""}"><button type="button" class="pvxh" data-pvo="${esc(id)}" aria-expanded="${open}" aria-label="${esc(t("set.pvx.more", { n: this._shown(id) }))}">${esc(t("set.pvx.title"))}${set ? `<span>${esc(t("set.pvx.n", { n: set }))}</span>` : ""}${uiIcon("chev", 16)}</button>`
+      + (open ? `<div class="fields">${fields.map((f) => this._field(f)).join("")}</div>` : "") + "</div>";
+  }
 
   // A number with an entity alternative shows the picker while an entity is set or was chosen.
   _fromEntity(f) { return !!f.ent && (this.draft[`${f.k}_entity`] != null || !!this._entMode?.[f.k]); }
@@ -334,7 +374,7 @@ export class SettingsView {
     if (!this.hass?.user?.is_admin) { this.render(); return; }
     try {
       const r = await this.hass.callWS({ type: "energy_cockpit/config" });
-      this.saved = r.config || {};
+      this.saved = flatten(r.config || {});
       if (!this.draft) this.draft = structuredClone(this.saved);
       this.loadError = null;
     } catch (err) {
@@ -479,7 +519,7 @@ export class SettingsView {
     // Help texts may hold simple markup (<strong>), so they are not escaped.
     const on = !!this.draft[f.k];
     const sw = f.t === "bool" ? `<button type="button" class="sw" role="switch" aria-checked="${on}" data-sw="${f.k}" aria-labelledby="fn-${f.k}"><i></i></button>` : "";
-    const label = `<span class="fl" id="fl-${f.k}"><span id="fn-${f.k}">${esc(name)}</span>${f.req ? '<em aria-hidden="true">*</em>' : ""}${f.help ? info(t(`set.h.${f.k}`), t("set.help", { l: name })) : ""}${src}${sw}</span>`;
+    const label = `<span class="fl" id="fl-${f.k}"><span id="fn-${f.k}">${esc(name)}</span>${f.req ? '<em aria-hidden="true">*</em>' : ""}${f.help ? info(t(`set.h.${f.tk || f.k}`), t("set.help", { l: name })) : ""}${src}${sw}</span>`;
     let ctl;
     if (byEnt) {
       // The value that applies while the entity has none, editable right here.
@@ -499,7 +539,7 @@ export class SettingsView {
         + (amps ? `<span class="fnote" data-kw="${f.k}">${esc(this._ampsNote(f, amps))}</span>` : "");
     } else if (f.multi) {
       const ids = this.draft[f.k] || [];
-      ctl = `<div class="chips" role="list" aria-labelledby="fl-${f.k}">${ids.map((id) => `<div class="chip" role="listitem">${this._sym(f, id)}${this._entName(id)}<button type="button" class="ib" data-rm="${f.k}" data-id="${esc(id)}" aria-label="${esc(t("set.remove", { n: this._shown(id) }))}">${uiIcon("close", 18)}</button></div>`).join("")}</div>`
+      ctl = `<div class="chips" role="list" aria-labelledby="fl-${f.k}">${ids.map((id) => `<div role="listitem"><div class="chip">${f.pv ? "" : this._sym(f, id)}${this._entName(id)}<button type="button" class="ib" data-rm="${f.k}" data-id="${esc(id)}" aria-label="${esc(t("set.remove", { n: this._shown(id) }))}">${uiIcon("close", 18)}</button></div>${f.k === "pv_power" ? this._pvMore(id) : ""}</div>`).join("")}</div>`
         + `<div class="ep">${this.openKey === f.k ? this._pop(f) : ""}<button type="button" class="btn add" data-open="${f.k}" aria-expanded="${this.openKey === f.k}">${uiIcon("plus", 18)}${esc(t("set.add"))}</button></div>`;
     } else {
       const id = this.draft[f.k], d = this.draft;
@@ -619,6 +659,11 @@ export class SettingsView {
   _options(f) {
     const q = this.q.trim().toLowerCase(), taken = new Set(f.multi ? this.draft[f.k] || [] : []);
     // A sensor already in another power role is not offered again: it would count twice.
+    if (f.tk === "pvx_strings") {
+      // A string is a part of a system: nothing that already feeds the balance, and in one system only.
+      for (const r of ROLES) [this.draft[r]].flat().filter(Boolean).forEach((id) => taken.add(id));
+      for (const [k, v] of Object.entries(this.draft)) if (k.startsWith("pvx~strings~")) v.forEach((id) => taken.add(id));
+    }
     if (ROLES.includes(f.k)) for (const r of ROLES) if (r !== f.k) [this.draft[r]].flat().filter(Boolean).forEach((id) => taken.add(id));
     const ok = KINDS[f.kind];
     const list = Object.entries(this.hass.states)
@@ -670,6 +715,15 @@ export class SettingsView {
       if (d.symset) ic[d.id] = d.symset; else delete ic[d.id];
       this._set("icons", Object.keys(ic).length ? ic : null);
       this._closeSym(true);
+      return;
+    }
+    if (d.pvo) {
+      this._pvOpen ??= new Set();
+      const open = t.getAttribute("aria-expanded") === "true";
+      if (open) { this._pvOpen.delete(d.pvo); for (const f of this._pvFields(d.pvo)) delete this.errors[f.k]; } else this._pvOpen.add(d.pvo);
+      this.openKey = null;
+      this.render();
+      this.host.querySelector(`[data-pvo="${CSS.escape(d.pvo)}"]`)?.focus();
       return;
     }
     if (d.open) {
@@ -784,12 +838,20 @@ export class SettingsView {
     // brings back its capacity and reserve. If only they fail the check (a stale entity nobody
     // can see), save once more without them.
     const shown = {}, hidden = {};
-    for (const [k, v] of Object.entries(this.draft)) if (FIELDS[k]) (this._visible(FIELDS[k]) ? shown : hidden)[k] = v;
+    for (const [k, v] of Object.entries(this.draft)) if (FIELDS[k] && !FIELDS[k].pv) (this._visible(FIELDS[k]) ? shown : hidden)[k] = v;
     for (const f of Object.values(FIELDS)) if ((f.t === "num" || f.t === "seg") && shown[f.k] == null && f.def != null && this._visible(f)) shown[f.k] = f.def;
     let out = { ...hidden, ...shown };
     // Own symbols, only for sensors still listed.
     const listed = new Set([...(this.draft.pv_power || []), ...(this.draft.consumers || [])]);
-    const named = new Set([...listed, this.draft.battery_power, this.draft.ev_power].filter(Boolean));
+    const extras = {}, strings = [];
+    for (const id of this.draft.pv_power || []) {
+      const x = {};
+      for (const field of Object.keys(PVX)) if (!this._empty(pvxKey(field, id))) x[field] = this.draft[pvxKey(field, id)];
+      if (Object.keys(x).length) extras[id] = x;
+      strings.push(...(x.strings || []));
+    }
+    if (Object.keys(extras).length) out.pv_extras = extras;
+    const named = new Set([...listed, ...strings, this.draft.battery_power, this.draft.ev_power].filter(Boolean));
     const icons = Object.fromEntries(Object.entries(this.draft.icons || {}).filter(([id]) => listed.has(id)));
     if (Object.keys(icons).length) out.icons = icons;
     const names = Object.fromEntries(Object.entries(this.draft.names || {}).map(([id, n]) => [id, String(n).trim()]).filter(([id, n]) => n && named.has(id)));
@@ -802,8 +864,8 @@ export class SettingsView {
       const errs = Object.keys(r.errors || {});
       if (!r.ok && errs.length && errs.every((k) => k in hidden)) { out = shown; r = await send(); }
       if (r.ok) {
-        this.saved = structuredClone(out);
-        this.draft = structuredClone(out);
+        this.saved = flatten(out);
+        this.draft = flatten(out);
         this.errors = {};
         this.ctx.toast(this.t(r.changed ? "set.saved" : "set.noChange"));
         this.ctx.onSaved?.();

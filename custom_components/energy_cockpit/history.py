@@ -22,7 +22,7 @@ from homeassistant.util import dt as dt_util
 from .const import (
     CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER,
     CONF_EV_SOC, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE_ENTITY,
-    CONF_PV_POWER, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT, PRICE_UNITS,
+    CONF_PV_EXTRAS, CONF_PV_POWER, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT, PRICE_UNITS,
 )
 from .calibrate import tuned
 from .model import Inputs, Snapshot, compute
@@ -497,6 +497,42 @@ def add_price_curve(
     }
 
 
+async def async_pv_yield(hass: HomeAssistant, conf: dict[str, Any], now: datetime) -> dict[str, dict[str, float]]:
+    """Today's and this month's yield in kWh, from each PV system's own yield counter.
+
+    "change" survives a counter that starts over every day. The running hour comes from the
+    five-minute values, so the number lags a few minutes at most.
+    """
+    meters = {pv: x["energy"] for pv, x in (conf.get(CONF_PV_EXTRAS) or {}).items() if x.get("energy")}
+    if not meters:
+        return {}
+    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+    from homeassistant.components.recorder.statistics import statistics_during_period  # noqa: PLC0415
+
+    today = dt_util.start_of_local_day(now)
+    month = dt_util.start_of_local_day(today.replace(day=1))
+    hour = now.replace(minute=0, second=0, microsecond=0)
+    ids = set(meters.values())
+    rows: dict[str, list[Any]] = {eid: [] for eid in ids}
+    for start, end, period in ((month, hour, "hour"), (hour, now, "5minute")):
+        if start >= end:
+            continue
+        got = await get_instance(hass).async_add_executor_job(
+            statistics_during_period, hass, start, end, ids, period, {"energy": "kWh"}, {"change"}
+        )
+        for eid, items in got.items():
+            rows[eid] += items
+    out: dict[str, dict[str, float]] = {}
+    for pv, eid in meters.items():
+        changes = [(r["start"], r["change"]) for r in rows[eid] if r.get("change") is not None]
+        if changes:
+            out[pv] = {
+                "today": round(sum(c for t, c in changes if t >= today.timestamp()), 2),
+                "month": round(sum(c for _, c in changes), 2),
+            }
+    return out
+
+
 async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, Any]:
     """Collect statistics and forecast, then build the timeline."""
     conf = coordinator.conf
@@ -524,6 +560,7 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     dynamic = sum(1 for t in listed if t > current) >= 3
     add_price_curve(result, dynamic, spot_function(hass, conf, means, now), coordinator.price_eur_kwh())
     result["tariff_dynamic"] = dynamic
+    result["pv_yield"] = await async_pv_yield(hass, conf, now)
     result["forecast"]["calibration"] = None if cal is None else {"factor": cal["overall"], "days": cal["days"], "n": cal["n"]}
     result["available"] = True
     result["generated"] = now.isoformat()

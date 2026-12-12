@@ -24,7 +24,7 @@ from .const import (
     DEFAULT_EV_TARGET,
     CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_CAPACITY, CONF_EV_CAPACITY_ENTITY,
     CONF_EV_POWER, CONF_EV_SOC, CONF_FEED_IN, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER,
-    CONF_FEED_IN_ENTITY, CONF_PRICE, CONF_PRICE_ENTITY, CONF_PV_POWER, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
+    CONF_FEED_IN_ENTITY, CONF_PRICE, CONF_PRICE_ENTITY, CONF_PV_EXTRAS, CONF_PV_POWER, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
     DEFAULT_PRICE_CT, DEFAULT_STALE_MINUTES, DOMAIN, NAME, PRICE_UNITS,
 )
 from .model import SETTING_UNITS, UNIT_FACTORS
@@ -259,11 +259,40 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
         errors[CONF_HOUSE_POWER] = "same_as_grid"
     # One sensor in two roles counts its power twice and breaks the balance. The first role keeps
     # it; every later one is marked. The house meter is a cross-check, not part of the balance.
+    # Extras of the PV systems. Errors name system and field, so the panel can show them in place.
+    roles = {e for k in (CONF_GRID_POWER, CONF_PV_POWER, CONF_BATTERY_POWER, CONF_EV_POWER, CONF_CONSUMERS)
+             for e in (data.get(k) if isinstance(data.get(k), list) else [data.get(k)]) if e}
+    strings: set[str] = set()
+    for pv_id, extra in (data.get(CONF_PV_EXTRAS) or {}).items():
+        if pv_id not in (data.get(CONF_PV_POWER) or []):
+            errors[CONF_PV_EXTRAS] = "invalid"
+            continue
+        if meter_id := extra.get("energy"):
+            meter = hass.states.get(meter_id)
+            if meter is None:
+                errors[f"pvx~energy~{pv_id}"] = "entity_not_found"
+            elif not meter.attributes.get("restored") and str(meter.attributes.get(ATTR_UNIT_OF_MEASUREMENT, "")).lower() not in ("wh", "kwh", "mwh"):
+                errors[f"pvx~energy~{pv_id}"] = "invalid_energy_unit"
+        for field in ("status", "fault"):
+            if extra.get(field) and hass.states.get(extra[field]) is None:
+                errors[f"pvx~{field}~{pv_id}"] = "entity_not_found"
+        for entity_id in extra.get("strings") or []:
+            found: dict[str, str] = {}
+            state = hass.states.get(entity_id)
+            if state is None:
+                found = {"code": "entity_not_found"}
+            elif not state.attributes.get("restored") and state.attributes.get(ATTR_UNIT_OF_MEASUREMENT) not in UNIT_FACTORS:
+                found = {"code": "invalid_unit"}
+            elif entity_id in roles or entity_id in strings:
+                found = {"code": "duplicate"}
+            strings.add(entity_id)
+            if found:
+                errors[f"pvx~strings~{pv_id}"] = found["code"]
     # Symbols only for sensors still in the list.
     listed = set(data.get(CONF_PV_POWER) or []) | set(data.get(CONF_CONSUMERS) or [])
     if any(e not in listed for e in data.get(CONF_ICONS) or {}):
         errors[CONF_ICONS] = "invalid"
-    named = listed | {data.get(CONF_BATTERY_POWER), data.get(CONF_EV_POWER)}
+    named = listed | strings | {data.get(CONF_BATTERY_POWER), data.get(CONF_EV_POWER)}
     if any(e not in named for e in data.get(CONF_NAMES) or {}):
         errors[CONF_NAMES] = "invalid"
     seen: set[str] = set()
@@ -288,6 +317,13 @@ def full_schema() -> vol.Schema:
     fields[vol.Optional(CONF_ICONS)] = vol.Schema({str: vol.All(str, vol.Match(r"^[a-z]{2,16}$"))})
     # Own display names for the same sensors, trimmed; an empty name means the entity's own.
     fields[vol.Optional(CONF_NAMES)] = vol.Schema({str: vol.All(str, str.strip, vol.Length(min=1, max=40))})
+    fields[vol.Optional(CONF_PV_EXTRAS)] = vol.Schema({str: vol.Schema({
+        vol.Optional("energy"): str,
+        vol.Optional("status"): str,
+        vol.Optional("fault"): str,
+        vol.Optional("peak_kw"): vol.All(vol.Coerce(float), vol.Range(min=0.1, max=1000)),
+        vol.Optional("strings"): vol.All([str], vol.Length(max=8)),
+    })})
     return vol.Schema(fields)
 
 

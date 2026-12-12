@@ -12,6 +12,8 @@ CONF_GRID_POWER: Final = "grid_power"
 CONF_GRID_INVERT: Final = "grid_invert"
 CONF_HOUSE_POWER: Final = "house_power"
 CONF_PV_POWER: Final = "pv_power"
+# Optional extras per PV system, keyed by its power sensor: {energy, status, fault, peak_kw, strings}.
+CONF_PV_EXTRAS: Final = "pv_extras"
 CONF_BATTERY_POWER: Final = "battery_power"
 CONF_BATTERY_INVERT: Final = "battery_invert"
 CONF_BATTERY_SOC: Final = "battery_soc"

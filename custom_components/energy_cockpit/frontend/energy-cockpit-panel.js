@@ -397,6 +397,7 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .sheet .big b{font:500 48px/1 var(--sans);letter-spacing:-.04em}
 .sheet .big span{font-size:17px}
 .sheet .sub{margin:8px 0 0}
+.sheet .pvfault{display:flex;align-items:center;gap:6px;color:var(--warning-color,#b45309);font-weight:500}
 .sheet .stats{grid-template-columns:repeat(2,minmax(0,1fr));margin:16px 0 0}
 .sheet .stat{padding:11px 13px;border-radius:14px}
 .sheet .stat b,.sheet .mix-trace b,.sheet .mixl b,.sheet .members b{font-family:var(--sans);letter-spacing:-.01em}
@@ -1860,8 +1861,15 @@ class EnergyCockpitPanel extends HTMLElement {
           + (series ? `<h4>${esc(t("sh.today"))} <span style="font-weight:400">${esc(t("sh.gridChart"))}</span></h4>${this._chart(series, "grid")}` : "");
       } else if (k.startsWith("pv")) {
         const fc = this._hist?.forecast;
+        // The system's own extras. Live values only: a past hour of the timeline has none of them.
+        const p = d.sources.pv.find((x) => x.id === st.id) || {}, live = !d.hour;
+        const counted = this._hist?.pv_yield?.[st.id], sofar = counted?.today ?? kwh;
+        const strings = live ? (p.strings || []).filter((x) => x.w != null) : [], top = Math.max(0, ...strings.map((x) => x.w));
         body = big(st.na ? null : st.value, t(st.state === "on" ? "sh.pvOn" : "sh.pvIdle"))
-          + `<div class="stats">${st.peak > 0 ? this._stat(t("sh.peakToday"), this._fmt(st.peak)) : ""}${kwh != null ? this._stat(t("sh.soFar"), this._kwh(kwh)) : ""}${fc?.today_pv_kwh != null && d.sources.pv.length === 1 ? this._stat(t("sh.fcToday"), this._kwh(fc.today_pv_kwh)) : ""}</div>`
+          + (live && p.fault ? `<p class="sub pvfault">${uiIcon("warn", 16)} ${esc(t("sh.pvFault", { s: p.fault.state === "on" ? p.fault.name : p.fault.state }))}</p>` : "")
+          + (live && p.status ? `<p class="sub">${esc(t("sh.pvStatus", { s: p.status }))}</p>` : "")
+          + `<div class="stats">${st.peak > 0 ? this._stat(t("sh.peakToday"), this._fmt(st.peak)) : ""}${sofar != null ? this._stat(t("sh.soFar"), this._kwh(sofar)) : ""}${counted ? this._stat(t("sh.month"), this._kwh(counted.month, 0)) : ""}${p.peak_kw && live && st.value != null ? this._stat(t("sh.load"), `${Math.round((st.value / (p.peak_kw * 1000)) * 100)} %`, t("sh.ofPeak", { v: p.peak_kw.toLocaleString(this._lang) })) : ""}${p.peak_kw && sofar != null ? this._stat(t("sh.specific"), `${(sofar / p.peak_kw).toLocaleString(this._lang, { maximumFractionDigits: 2 })} kWh/kWp`) : ""}${fc?.today_pv_kwh != null && d.sources.pv.length === 1 ? this._stat(t("sh.fcToday"), this._kwh(fc.today_pv_kwh)) : ""}</div>`
+          + (strings.length ? `<h4>${esc(t("sh.strings"))}</h4><div class="stats">${strings.map((x) => this._stat(x.name, this._fmt(x.w), "", "", { c: "pv", bar: [["pv", top > 0 ? Math.max(0, x.w) / top : 0]] })).join("")}</div>` : "")
           + (s.pv_total > 0 ? `<h4>${esc(t("sh.sunGoes"))}</h4>${this._mix([{ n: t("n.house"), c: "pv", w: s.pv_to_house }, { n: t("n.batIn"), c: "pv", w: s.pv_to_battery }, { n: t("n.feedIn"), c: "pv", w: s.pv_to_grid }], true)}` : "")
           + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, "pv", st.label)}` : "");
       } else {
