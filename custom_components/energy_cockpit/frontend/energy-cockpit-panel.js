@@ -113,18 +113,19 @@ main{padding:20px max(12px,2.5vw) 48px}
 [hidden]{display:none!important}
 /* The overview's statement is the flow card's title: what the house does now, then the key figures as pills. */
 .fhead{align-items:flex-start;margin-bottom:10px}.fhead>.info{margin-block:0}
-.ftitle{flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:2px}
-.ftitle small{font-size:13px;color:var(--mute)}
-.ftitle h2{font-size:clamp(20px,2.2vw,26px);line-height:1.2;font-weight:700}
+/* Sentence and pills share one line where they fit; the sentence stays a calm 17-20 px. */
+.ftitle{flex:1 1 300px;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}
+.ftitle>small{flex:1 0 100%;font-size:13px;color:var(--mute)}
+.ftitle h2{flex:0 1 auto;font-size:clamp(17px,1.6vw,20px);line-height:1.25;font-weight:650;letter-spacing:0}
 /* The one figure the sentence is about, in the colour of its flow. */
 .ftitle h2 em{font-style:normal;font-variant-numeric:tabular-nums;white-space:nowrap;color:color-mix(in srgb,var(--c,var(--ink)) 65%,var(--ink))}
 h2{font-size:clamp(22px,2.8vw,30px);line-height:1.15;margin:0;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
 /* Key figures: one-line pills under the title, label then value; the hover read-out explains each. */
-.kpis{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px;padding:0;list-style:none}.kpis:empty{display:none}
+.kpis{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}.kpis:empty{display:none}
 .kpis li{display:flex;min-width:0;background:var(--surface-alt);border-radius:99px}
-.kpi{display:flex;align-items:center;gap:7px;min-width:0;min-height:32px;padding:0 13px;border-radius:99px}
-.kpi small{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kpi b{display:flex;align-items:center;font:600 15px/1 var(--sans);font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi{display:flex;align-items:center;gap:6px;min-width:0;min-height:28px;padding:0 11px;border-radius:99px}
+.kpi small{font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi b{display:flex;align-items:center;font:600 13.5px/1 var(--sans);font-variant-numeric:tabular-nums;white-space:nowrap}
 .kpi.good b{color:var(--ok)}.kpi.warn b{color:var(--warnc)}
 .banner{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-radius:12px;margin:0 0 16px;border:1px solid color-mix(in srgb,var(--warnc) 45%,transparent);background:var(--warn-soft);font-size:14px}
 .banner svg{flex:none;color:var(--warnc);margin-top:1px}

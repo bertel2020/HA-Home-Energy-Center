@@ -78,8 +78,8 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
 .tm>svg.ln{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:-1}
 .tm .col{display:flex;flex-direction:column;gap:9px;min-width:0}
 .tm .src{grid-column:1}.tm .mid{grid-column:2}.tm .dst{grid-column:3}
-/* Both headings on one line: the columns stretch, the tiles stay centred below their heading. */
-.tm:not(.v) .col{align-self:stretch}.tm:not(.v) .col>h4:first-child{margin-bottom:auto}.tm:not(.v) .col>:last-child{margin-bottom:auto}
+/* The columns stretch and the tiles stay centred; a group heading (house / surplus) stays on top. */
+.tm:not(.v) .col{align-self:stretch}.tm:not(.v) .col>h4:first-child{margin-bottom:auto}.tm:not(.v) .col>:first-child:not(h4){margin-top:auto}.tm:not(.v) .col>:last-child{margin-bottom:auto}
 .tm .col h4{margin:0 0 0 4px;font:500 13px/1.2 var(--sans);color:var(--faint);font-variant-numeric:tabular-nums}
 .tm .col h4.grp-sur{margin-top:8px;padding-top:12px;border-top:1px dashed color-mix(in srgb,var(--ok) 45%,transparent);color:color-mix(in srgb,var(--ok) 80%,var(--ink))}
 
@@ -335,7 +335,7 @@ export class TileMap {
       };
       const column = (cls, key, { visible, idle }) => {
         const home = visible.filter((s) => s.grp !== "sur"), sur = visible.filter((s) => s.grp === "sur");
-        if (cls !== "dst" || !grp || !sur.length) return `<div class="col ${cls}">${visible.length || idle.length ? `<h4>${esc(this._t(key))}</h4>` : ""}${visible.map(tile).join("")}${chips(cls, idle)}</div>`;
+        if (cls !== "dst" || !grp || !sur.length) return `<div class="col ${cls}" role="group" aria-label="${esc(this._t(key))}">${visible.map(tile).join("")}${chips(cls, idle)}</div>`;
         return `<div class="col ${cls}">${home.length ? `<h4 data-g="house"></h4>${home.map(tile).join("")}` : ""}`
           + `<h4 class="grp-sur" data-g="sur"></h4>${sur.map(tile).join("")}${chips(cls, idle)}</div>`;
       };
