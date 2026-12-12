@@ -4,6 +4,7 @@ import pytest
 from homeassistant import config_entries
 from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -2367,12 +2368,15 @@ async def test_balcony_battery_control(fixed_time, hass: HomeAssistant) -> None:
     await hass.async_block_till_done()
     assert coord.sched["bank_on"] and coord.sched["bank_prior"] == "smartmeter"
     assert [c.data["option"] for c in selects] == ["manual"]
+    assert numbers == []  # the bank has not reported the mode yet
+    hass.states.async_set("select.bank_mode", "manual", {"options": ["manual", "smartmeter"]})
+    await hass.async_block_till_done()
+    await coord.async_bank_tick()
     assert [c.data["value"] for c in numbers] == [700]
     bank = coord.payload()["sources"]["battery"]["bank"]
     assert not bank["dry"] and bank["why"] == "direct" and bank["sent_w"] == 700 and bank["leave"] == "smartmeter"
 
     # The bank follows; the next tick within the gap sends nothing.
-    hass.states.async_set("select.bank_mode", "manual", {"options": ["manual", "smartmeter"]})
     hass.states.async_set("number.bank_load", "700", {**W, "min": 0, "max": 800, "step": 10})
     await hass.async_block_till_done()
     await coord.async_bank_tick()
@@ -2420,3 +2424,142 @@ async def test_balcony_battery_control(fixed_time, hass: HomeAssistant) -> None:
     n = len(selects)
     await coord.async_set_bank({"on": False})
     assert len(selects) == n
+
+
+def _wallbox(hass: HomeAssistant, *, on: str, amps: str, extra: dict | None = None) -> MockConfigEntry:
+    _states(hass)
+    hass.states.async_set("sensor.grid", "0", W)
+    hass.states.async_set("sensor.batt", "0", W)
+    hass.states.async_set("sensor.wallbox", "0", W)
+    hass.states.async_set("binary_sensor.plugged", "on")
+    hass.states.async_set("number.wb_current", amps, {"min": 6, "max": 16, "step": 1, ATTR_UNIT_OF_MEASUREMENT: "A"})
+    hass.states.async_set("switch.wb_charge", on)
+    conf = {**MAPPING, "ev_power": "sensor.wallbox", "ev_connected": "binary_sensor.plugged", "ev_capacity": 50,
+            "ev_current": "number.wb_current", "ev_enable": "switch.wb_charge", "ev_phases": 3, **(extra or {})}
+    entry = MockConfigEntry(domain=DOMAIN, data=conf)
+    entry.add_to_hass(hass)
+    return entry
+
+
+def _record(hass: HomeAssistant, calls: list, broken: tuple[str, ...] = ()) -> None:
+    async def record(call):
+        calls.append((call.service, call.data.get("option", call.data.get("value", ""))))
+        if call.service in broken:
+            raise HomeAssistantError("wallbox says no")
+
+    for domain, service in (("switch", "turn_on"), ("switch", "turn_off"), ("select", "select_option"), ("number", "set_value")):
+        hass.services.async_register(domain, service, record)
+
+
+async def _driven(hass: HomeAssistant, entry: MockConfigEntry, mode: str, broken: tuple[str, ...] = ()):
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    calls: list = []
+    _record(hass, calls, broken)
+    coordinator = entry.runtime_data
+    await coordinator.async_set_own_mode(mode)
+    await coordinator.async_refresh()
+    calls.clear()
+    return coordinator, calls
+
+
+async def test_off_stops_the_wallbox_without_a_current_entity(fixed_time, hass: HomeAssistant) -> None:
+    entry = _wallbox(hass, on="on", amps="unavailable")
+    coordinator, calls = await _driven(hass, entry, "off")
+    await coordinator.async_drive_charger()
+    assert ("turn_off", "") in calls and not any(c[0] == "set_value" for c in calls)
+
+
+async def test_no_start_while_the_current_cannot_be_set(fixed_time, hass: HomeAssistant) -> None:
+    entry = _wallbox(hass, on="off", amps="16")
+    coordinator, calls = await _driven(hass, entry, "minpv", broken=("set_value",))
+    for _ in range(5):
+        await coordinator.async_drive_charger()
+    assert ("turn_on", "") not in calls
+    assert calls.count(("set_value", 6)) >= 5  # told again, not given up: 16 A is more than it may
+    assert coordinator.payload()["ev"]["charger"]["fail"] == "current"
+
+
+async def test_a_charge_above_the_wanted_current_is_paused(fixed_time, hass: HomeAssistant) -> None:
+    entry = _wallbox(hass, on="on", amps="16")
+    coordinator, calls = await _driven(hass, entry, "minpv", broken=("set_value",))
+    coordinator._amps_failed = 0  # choosing the mode has tried once already
+    await coordinator.async_drive_charger()
+    await coordinator.async_drive_charger()
+    assert ("turn_off", "") not in calls  # a failed call or two do not interrupt a charge
+    await coordinator.async_drive_charger()
+    assert ("turn_off", "") in calls
+
+
+async def test_a_failed_stop_is_shown(fixed_time, hass: HomeAssistant) -> None:
+    entry = _wallbox(hass, on="on", amps="6")
+    coordinator, calls = await _driven(hass, entry, "off", broken=("turn_off",))
+    await coordinator.async_drive_charger()
+    assert coordinator.payload()["ev"]["charger"]["fail"] == "stop"
+
+
+@pytest.mark.parametrize(("power", "broken"), [("unavailable", ("turn_off",)), ("0", ("turn_off",)), ("unavailable", ())])
+async def test_no_phase_switch_without_a_seen_standstill(fixed_time, hass: HomeAssistant, power: str, broken: tuple) -> None:
+    hass.states.async_set("select.wb_phases", "3p", {"options": ["1p", "3p"]})
+    entry = _wallbox(hass, on="on", amps="6", extra={"ev_phase_switch": "select.wb_phases"})
+    coordinator, calls = await _driven(hass, entry, "pv", broken=broken)
+    hass.states.async_set("sensor.wallbox", power, W)
+    await coordinator.async_refresh()
+    calls.clear()
+    coordinator._charger.down_since = -1e9
+    await coordinator._async_drive_phases(1000.0, "pv", 1500.0, True, 6)
+    assert not any(c[0] == "select_option" for c in calls)
+    if power == "0":  # the stop keeps failing: given up, and it charges on
+        assert await coordinator._async_drive_phases(1200.0, "pv", 1500.0, True, 6) is False
+        assert coordinator.sched["log"][-1]["k"] == "phases_nostop"
+
+
+def _bank(hass: HomeAssistant) -> MockConfigEntry:
+    _states(hass)
+    hass.states.async_set("sensor.grid", "0.7", KW)
+    hass.states.async_set("sensor.bank_out", "0", W)
+    hass.states.async_set("sensor.bank_pv", "500", W)
+    hass.states.async_set("sensor.bank_soc", "30", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    hass.states.async_set("number.bank_load", "0", {**W, "min": 0, "max": 800, "step": 10})
+    hass.states.async_set("select.bank_mode", "smartmeter", {"options": ["manual", "smartmeter"]})
+    entry = MockConfigEntry(domain=DOMAIN, data={
+        **MAPPING, "pv_power": ["sensor.roof"], "battery_power": "sensor.bank_out", "battery_invert": False,
+        "battery_soc": "sensor.bank_soc", "battery_capacity": 3.2, "battery_reserve": 7,
+        "battery_pv": "sensor.bank_pv", "battery_output": "number.bank_load", "battery_mode": "select.bank_mode"})
+    entry.add_to_hass(hass)
+    return entry
+
+
+async def test_the_bank_gets_no_output_while_its_mode_fails(fixed_time, hass: HomeAssistant) -> None:
+    coordinator, calls = await _driven_bank(hass, broken=("select_option",))
+    await coordinator.async_set_bank({"on": True})
+    await coordinator.async_bank_tick()
+    assert not any(c[0] == "set_value" for c in calls)
+    assert coordinator.payload()["sources"]["battery"]["bank"]["fail"] == "mode"
+
+
+async def _driven_bank(hass: HomeAssistant, broken: tuple[str, ...] = ()):
+    entry = _bank(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    calls: list = []
+    _record(hass, calls, broken)
+    return entry.runtime_data, calls
+
+
+async def test_a_failed_return_of_the_bank_is_tried_again(fixed_time, hass: HomeAssistant) -> None:
+    coordinator, calls = await _driven_bank(hass, broken=("select_option",))
+    coordinator.sched.update(bank_on=True, bank_prior="smartmeter")
+    hass.states.async_set("select.bank_mode", "manual", {"options": ["manual", "smartmeter"]})
+    await coordinator.async_set_bank({"on": False})
+    bank = coordinator.payload()["sources"]["battery"]["bank"]
+    assert not bank["on"] and bank["release"] and bank["fail"] == "release"
+    await coordinator.async_bank_tick()
+    assert len(calls) == 1  # not every half minute
+    coordinator._bank_mode_at -= 301
+    await coordinator.async_bank_tick()
+    assert calls == [("select_option", "smartmeter")] * 2
+    hass.states.async_set("select.bank_mode", "smartmeter", {"options": ["manual", "smartmeter"]})
+    await coordinator.async_bank_tick()
+    bank = coordinator.payload()["sources"]["battery"]["bank"]
+    assert not bank["release"] and bank["fail"] is None

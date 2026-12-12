@@ -83,6 +83,8 @@ POWER_SUFFIX = re.compile(r"[\s_-]+(?:aktuelle\s+)?(?:leistung|wirkleistung|powe
 MIN_SWITCH_S = 300
 CALL_TIMEOUT_S = 30  # a service call that takes longer is given up
 PHASE_TRIES = 3  # switches of the phases that do not take before giving up for an hour
+PHASE_STOP_S = 180  # a charge that has not stopped after this long: no phase switch for an hour
+AMPS_TRIES = 3  # a current the wallbox does not take is sent this often
 # Once short of time it charges now until the plan would be done this many minutes before departure.
 SPARE_MIN = 30
 
@@ -180,6 +182,11 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self._phase_tries = 0  # switches that did not take
         self._phase_stuck: float | None = None  # given up on switching phases until then
         self._amps_tries: tuple[int, int] = (0, 0)  # current sent and how often without the wallbox taking it
+        self._amps_failed = 0  # calls in a row that could not set the current
+        self._amps_over = False  # the wallbox keeps a higher current than it was told three times
+        self._cmd_fail: str | None = None  # "current", "start" or "stop": the wallbox did not take it
+        self._phase_wait: float | None = None  # waiting since then for the charge to stop before a switch
+        self._phase_hold: float | None = None  # it did not stop: no phase switch until then
         self._watch = Watch()  # what the wallbox does after a command: someone else, or a car that takes nothing
         self._stalled = False
         self._fault: str | None = None  # the fault reported last, so a new one becomes an event once
@@ -1824,12 +1831,12 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         A wallbox switches phases only while it does not charge: stop first, switch once the
         car takes nothing, then the next run starts on the new phases.
         """
-        if self._phase_stuck is not None and now < self._phase_stuck:
+        if any(t is not None and now < t for t in (self._phase_stuck, self._phase_hold)):
             return False  # the switch did not take: charge on the phases there are
         cur = self.phases_now()
         want = self._charger.phases(mode=mode, now=now, avail_w=avail, current=cur, min_a=min_a)
         if want == cur:
-            self._phase_sent, self._phase_tries = None, 0
+            self._phase_sent, self._phase_tries, self._phase_wait = None, 0, None
             return False
         if self._phase_sent is not None and self._phase_sent[0] == want:
             if now - self._phase_sent[1] < SETTLE_S:
@@ -1837,12 +1844,20 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             self._phase_sent = None  # sent and not shown: that try failed
             if self._phase_failed(now, want, cur):
                 return False
+        power = self.inputs.ev if self.inputs is not None else None
+        if power is None:
+            self._phase_wait = None
+            return False  # without a reading a standstill cannot be seen: charge on as it is
         if is_on is not False:
-            if await self._async_switch_charger(False):
+            stopped = await self._async_switch_charger(False)
+            if stopped:
                 self._charger_on = False
                 self._watch.sent_on(now, False)
-        if self.inputs is not None and (self.inputs.ev or 0) > 100:
-            return True  # still drawing: switch once it stopped
+            if not stopped or self._charger_is_on() is not False:
+                return self._phase_waits(now, want, cur)  # until the wallbox says it stopped
+        if power > 100:
+            return self._phase_waits(now, want, cur)  # still drawing: switch once it stopped
+        self._phase_wait = None
         if await self._async_set_phases(want):
             self._phase_sent = (want, now)
             self._charger.switched(now)
@@ -1852,6 +1867,17 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         elif self._phase_failed(now, want, cur):
             return False
         return True
+
+    def _phase_waits(self, now: float, want: int, cur: int) -> bool:
+        """The charge has not stopped yet. True: go on waiting; False: given up for an hour."""
+        if self._phase_wait is None:
+            self._phase_wait = now
+        if now - self._phase_wait < PHASE_STOP_S:
+            return True
+        self._phase_wait, self._phase_hold = None, now + 3600
+        self._log("phases_nostop", to=want, frm=cur)
+        self.async_update_listeners()
+        return False
 
     def _phase_failed(self, now: float, want: int, cur: int) -> bool:
         """One more switch that did not take; after PHASE_TRIES give up for an hour. True: given up."""
@@ -1971,6 +1997,12 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             self.events.add(dt_util.utcnow(), "ev_stalled", name=self.name_of(self.conf[CONF_EV_POWER]))
         self.async_update_listeners()
 
+    @callback
+    def _set_cmd_fail(self, what: str | None) -> None:
+        if what != self._cmd_fail:
+            self._cmd_fail = what
+            self.async_update_listeners()
+
     def wallbox_fault(self) -> dict[str, Any] | None:
         """The fault the wallbox reports: a binary sensor that is on, or an error code other than 0."""
         return self._fault_of(self.conf.get(CONF_EV_FAULT))
@@ -2047,6 +2079,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 self._watch.reset()
                 self._charger_on = None  # whatever the wallbox does now, tell it again next time
                 self._set_stalled(False)
+                self._set_cmd_fail(None)
+                self._amps_over, self._amps_failed, self._amps_tries = False, 0, (0, 0)
                 if self.sched.get("foreign"):  # unplugged: the next car starts with the cockpit in charge
                     self.sched["foreign"] = None
                     await self._store.async_save(self.sched)
@@ -2054,8 +2088,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 return
             cur_id = c[CONF_EV_CURRENT]
             st = self._state(cur_id)
-            if st is None or st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
-                return
+            # A current that cannot be set must not keep the cockpit from stopping.
+            no_current = st is None or st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN)
             is_on = self._charger_is_on()
             en = self._state(c[CONF_EV_ENABLE])
             # The wallbox's own enable state beats the helper that sets it.
@@ -2071,6 +2105,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                     await self._async_foreign(what)
             if self.sched.get("foreign"):
                 self._set_stalled(False)
+                self._set_cmd_fail(None)
                 return  # someone else drives the wallbox: the cockpit does not fight over it
             if self._ha_starting:
                 self._ha_starting = False
@@ -2083,7 +2118,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             avail, full = self._tune_charger()
             # A full car needs no other phases: it stops anyway.
             # Switching phases stops the charge: not before the plan is known.
-            if c.get(CONF_EV_PHASE_SWITCH) and not full and not settling and await self._async_drive_phases(now, mode, avail, is_on, min_a):
+            if c.get(CONF_EV_PHASE_SWITCH) and not no_current and not full and not settling and await self._async_drive_phases(now, mode, avail, is_on, min_a):
                 return
             phases = self.phases_now()
             max_a = self._max_a(min_a, hi, phases)
@@ -2091,39 +2126,62 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 mode=mode, now=now, avail_w=avail,
                 phases=phases, min_a=min_a, max_a=max_a, is_on=bool(is_on), full=full,
             )
-            if d.on:
+            over = failed = False  # the wallbox would charge with more than it may; setting it failed
+            if d.on and not no_current:
                 amps = self._number(cur_id)
-                if amps is not None and abs(amps - d.amps) < 0.5:
-                    self._amps_tries = (0, 0)
                 if amps is None or abs(amps - d.amps) >= 0.5:
-                    # A wallbox that keeps a lower current of its own (cable, switch, its app) is told
-                    # three times, then left alone until the cockpit wants another current.
+                    over = amps is not None and amps > d.amps + max(float(st.attributes.get("step") or 1), 1.0) - 0.5
                     sent, n = self._amps_tries
-                    n = n + 1 if sent == d.amps else 1
-                    self._amps_tries = (d.amps, n)
-                    if n <= 3 and await self._async_call(st.domain, "set_value", {"entity_id": cur_id, "value": d.amps}):
-                        self._watch.sent_amps(now, d.amps)
-                        self._beat = now
-                elif self._watch.amps is None or abs(self._watch.amps - d.amps) >= 0.5:
-                    self._watch.sent_amps(now, d.amps)  # already set: what the wallbox should keep
-                elif self._failsafe and self._failsafe[0] and (self._beat is None or now - self._beat >= FAILSAFE_BEAT_S):
-                    # The same current again: the wallbox's failsafe counts the time since the last command.
-                    if await self._async_call(st.domain, "set_value", {"entity_id": cur_id, "value": d.amps}):
-                        self._beat = now
-            if not d.on and is_on is not False and settling:
+                    if sent != d.amps:
+                        n = 0
+                    # A wallbox that keeps a lower current of its own (cable, switch, its app) is told
+                    # AMPS_TRIES times, then left alone until the cockpit wants another current. One
+                    # that would charge with more is told every time.
+                    if n < AMPS_TRIES or over:
+                        if await self._async_call(st.domain, "set_value", {"entity_id": cur_id, "value": d.amps}):
+                            self._amps_tries, self._amps_failed = (d.amps, n + 1), 0
+                            self._watch.sent_amps(now, d.amps)
+                            self._beat = now
+                        else:
+                            failed = True
+                            self._amps_tries = (d.amps, n)
+                            self._amps_failed += 1
+                    if over and n >= AMPS_TRIES:
+                        self._amps_over = True
+                else:
+                    self._amps_tries = (0, 0)
+                    if self._watch.amps is None or abs(self._watch.amps - d.amps) >= 0.5:
+                        self._watch.sent_amps(now, d.amps)  # already set: what the wallbox should keep
+                    elif self._failsafe and self._failsafe[0] and (self._beat is None or now - self._beat >= FAILSAFE_BEAT_S):
+                        # The same current again: the wallbox's failsafe counts the time since the last command.
+                        if await self._async_call(st.domain, "set_value", {"entity_id": cur_id, "value": d.amps}):
+                            self._beat = now
+                if not over:
+                    self._amps_over, self._amps_failed = False, 0
+            # Never start with more current than wanted; a charge that stays above it is paused.
+            held = over and (self._amps_over or self._amps_failed >= AMPS_TRIES or (failed and is_on is not True))
+            on = d.on and not held
+            fail = "current" if over and (failed or held) else None
+            if d.on and no_current:
+                pass  # no start without a current to set; a running charge goes on
+            elif not d.on and is_on is not False and settling:
                 pass  # the plan's goal may be higher than the target: wait for it before stopping
-            elif (is_on is None or d.on != is_on) and await self._async_switch_charger(d.on):
-                self._charger_on = d.on
-                self._watch.sent_on(now, d.on)
-                self.async_update_listeners()
+            elif is_on is None or on != is_on:
+                if await self._async_switch_charger(on):
+                    self._charger_on = on
+                    self._watch.sent_on(now, on)
+                    self.async_update_listeners()
+                else:
+                    fail = "start" if on else "stop"
             elif self._watch.on is None and is_on is not None:
                 self._watch.sent_on(now, is_on)
+            self._set_cmd_fail(fail)
             # The car's own limit stops it on purpose: that is not a car that does not charge.
             car_limit = self._number(c.get(CONF_EV_CAR_LIMIT))
             at_car_limit = inp.ev_soc is not None and car_limit is not None and inp.ev_soc >= car_limit - 1
             # Only with a car known to be plugged in: without one, an idle wallbox is just waiting.
             self._set_stalled(self.ev_connected() is True and not at_car_limit
-                              and self._watch.stalled(now, on=d.on, power_w=inp.ev))
+                              and self._watch.stalled(now, on=on, power_w=inp.ev))
         finally:
             self._drive_busy = False
 
@@ -2152,6 +2210,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self._charger_on = None
         self._failsafe = None
         self._set_stalled(False)
+        self._set_cmd_fail(None)
+        self._amps_over, self._amps_failed, self._amps_tries = False, 0, (0, 0)
         if on:
             self.sched["foreign"] = None  # nothing to keep out of: it switches nothing anyway
             self.sched["dry_stats"] = {"since": dt_util.utcnow().isoformat(timespec="seconds"), "same_s": 0.0, "diff_s": 0.0}
@@ -2233,7 +2293,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "mode_options": self._mode_options(), "own_control": self.own_control,
             "charger": {"on": self._charger_on, "amps": self._number(c.get(CONF_EV_CURRENT)),
                         "phases": self.phases_now(), "phase_switch": bool(c.get(CONF_EV_PHASE_SWITCH)),
-                        "foreign": self.sched.get("foreign"), "stalled": self._stalled,
+                        "foreign": self.sched.get("foreign"), "stalled": self._stalled, "fail": self._cmd_fail,
                         "fault": self.wallbox_fault(), "status": self.wallbox_status(),
                         "range": list(self.amp_range() or (6, 16)), "wired": self._wired_phases(),
                         "dry": self._dry_payload()} if self.own_control else None,
@@ -2342,12 +2402,12 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 ctl = self.bank_options()[0]
                 if mode is not None and mode.state != ctl and mode.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN):
                     sc["bank_prior"] = mode.state
-                sc["bank_on"], sc["bank_foreign"] = True, None
+                sc["bank_on"], sc["bank_foreign"], sc["bank_release"] = True, None, False
                 self._bank_let_go = False
                 self._bank_reset()
             else:
-                await self._async_bank_release()
-                sc["bank_on"] = False
+                # Handed back by the tick below, and again until the bank reports it.
+                sc["bank_on"], sc["bank_release"] = False, True
                 self._bank_reset()
         await self._store.async_save(sc)
         self._sync_bank_issue()
@@ -2376,11 +2436,35 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
     async def async_bank_let_go(self, why: str) -> None:
         """The cockpit stops for good (Home Assistant stops, the entry is disabled or removed):
         leave the bank as the settings say, once. Not while someone else is in charge of it."""
-        if self._bank_let_go or not self.sched.get("bank_on") or self.sched.get("bank_foreign") or not self.bank_can_control():
+        sc = self.sched
+        driving = sc.get("bank_on") and not sc.get("bank_foreign")
+        if self._bank_let_go or not (driving or sc.get("bank_release")) or not self.bank_can_control():
             return
         self._bank_let_go = True
         await self._async_bank_release()
         _LOGGER.debug("Balcony battery let go: %s", why)
+
+    async def _async_bank_return(self) -> None:
+        """The control was switched off: hand the bank back until it reports another mode."""
+        sc, c = self.sched, self.conf
+        if not sc.get("bank_release"):
+            return
+        mode = self._state(c.get(CONF_BATTERY_MODE))
+        ctl, opts = self.bank_options()
+        if c.get(CONF_BATTERY_MODE) and (mode is None or mode.state in (STATE_UNAVAILABLE, STATE_UNKNOWN)):
+            self._bank_fail = "release"  # cannot be reached: tried again once it is back
+            return
+        opt = let_go_option(sc.get("bank_fallback"), sc.get("bank_prior"), ctl, opts)
+        if mode is None or not opt or opt == ctl or mode.state != ctl:
+            sc["bank_release"], self._bank_fail = False, None
+            await self._store.async_save(sc)
+            return
+        mono = time.monotonic()
+        if self._bank_mode_at is None or mono - self._bank_mode_at >= 300:
+            again = self._bank_mode_at is not None
+            self._bank_mode_at = mono
+            if not await self._async_bank_release() or again:
+                self._bank_fail = "release"
 
     async def _async_bank_foreign(self, what: str) -> None:
         """Someone else set the bank: keep out until the user hands it back."""
@@ -2401,6 +2485,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self._bank_busy = True
         try:
             await self._async_bank_forecast()
+            await self._async_bank_return()
             state, sp, out_max = self._bank_state()
             if sp is not None and out_max:
                 if self._bank_live():
@@ -2433,7 +2518,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "dry": not self._bank_live(), "on": bool(sc.get("bank_on")), "foreign": sc.get("bank_foreign"),
             "can": self.bank_can_control(), "ctl_option": ctl, "options": opts, "fallback": sc.get("bank_fallback"),
             "prior": sc.get("bank_prior"), "leave": let_go_option(sc.get("bank_fallback"), sc.get("bank_prior"), ctl, opts),
-            "fail": self._bank_fail,
+            "fail": self._bank_fail, "release": bool(sc.get("bank_release")),
         }
 
     async def _async_bank_drive(self, target_w: float, out_max: float) -> None:
@@ -2447,13 +2532,16 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         if what:
             await self._async_bank_foreign(what)
             return
-        if mode.state != ctl and (self._bank_mode_at is None or mono - self._bank_mode_at >= 300):
-            self._bank_mode_at = mono
-            self._bank_watch.note_mode_write()
-            ok = await self._async_call("select", "select_option", {"entity_id": c[CONF_BATTERY_MODE], "option": ctl})
-            self._bank_fail = None if ok else "mode"
-            if not ok:
-                return
+        if mode.state != ctl:
+            # The output counts only in the control mode: nothing is written until the bank reports it.
+            if self._bank_mode_at is None or mono - self._bank_mode_at >= 300:
+                self._bank_mode_at = mono
+                self._bank_watch.note_mode_write()
+                ok = await self._async_call("select", "select_option", {"entity_id": c[CONF_BATTERY_MODE], "option": ctl})
+                self._bank_fail = None if ok else "mode"
+            return
+        if self._bank_fail == "mode":
+            self._bank_fail = None
         last = self._bank_step.last
         w = self._bank_step.want(mono, max(lo, target_w), out_max)
         if w is None:

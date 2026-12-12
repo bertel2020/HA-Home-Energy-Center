@@ -196,8 +196,14 @@ def compute(inputs: Inputs) -> Snapshot:
     grid_import = max(0.0, grid)
     grid_export = max(0.0, -grid)
     if not estimated:
-        grid_import = grid_import if inputs.grid_import is None else inputs.grid_import
-        grid_export = grid_export if inputs.grid_export is None else inputs.grid_export
+        bought, sold = inputs.grid_import, inputs.grid_export
+        if bought is not None and sold is not None:
+            grid_import, grid_export = bought, sold
+        elif bought is not None:
+            # One counter: the mean is import less export, which gives the other direction.
+            grid_import, grid_export = bought, max(0.0, bought - grid)
+        elif sold is not None:
+            grid_import, grid_export = max(0.0, grid + sold), sold
 
     # Balance: everything that comes in minus what goes out.
     house = max(0.0, grid_import - grid_export + pv_total + battery)

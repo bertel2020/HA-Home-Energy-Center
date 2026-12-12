@@ -2287,7 +2287,7 @@ class EnergyCockpitPanel extends HTMLElement {
     const until = (iso) => (this._haDate(iso) === today ? hm(iso) : at(iso));
     const q = lc.startsWith("de") ? ["„", "“"] : ["“", "”"], mode = (m) => `${q[0]}${modeName(m)}${q[1]}`;
     const pct = (v) => `${Math.round(v)} %`;
-    const COLOR = { mode: "ev", pause: "warnc", wait: "warnc", resume: "ok", on: "accent", fail: "danger", foreign: "warnc", take_over: "ok", phases: "accent", plug_choice: "ev", phases_failed: "danger", let_go: "warnc", restart: "mute", other_car: "ev", dry_on: "accent", dry_off: "ok", dry_switch: "mute", dry_phases: "mute", car_limit: "ev", car_limit_back: "ev", car_limit_user: "warnc" };
+    const COLOR = { mode: "ev", pause: "warnc", wait: "warnc", resume: "ok", on: "accent", fail: "danger", foreign: "warnc", take_over: "ok", phases: "accent", plug_choice: "ev", phases_failed: "danger", phases_nostop: "danger", let_go: "warnc", restart: "mute", other_car: "ev", dry_on: "accent", dry_off: "ok", dry_switch: "mute", dry_phases: "mute", car_limit: "ev", car_limit_back: "ev", car_limit_user: "warnc" };
     const line = (e) => {
       switch (e.k) {
         case "mode": {
@@ -2305,6 +2305,7 @@ class EnergyCockpitPanel extends HTMLElement {
         case "restart": return [t("slog.restart", { on: e.on, amps: e.amps != null ? Math.round(e.amps) : null }), ""];
         case "plug_choice": return [t("slog.plug", { m: t(`x.st.${e.to}`) }), ""];
         case "phases_failed": return [t("slog.phasesFailed", { to: e.to }), ""];
+        case "phases_nostop": return [t("slog.phasesNoStop", { to: e.to }), ""];
         case "car_limit": return [t("slog.car_limit", { to: pct(e.to), frm: pct(e.frm) }), ""];
         case "car_limit_back": case "car_limit_user": return [t(`slog.${e.k}`, { to: pct(e.to) }), ""];
         case "pause": return [t("slog.pauseMode", { to: mode(e.to), until: until(e.until) }), ""];
@@ -2790,7 +2791,7 @@ class EnergyCockpitPanel extends HTMLElement {
     const hint = !k.has_forecast ? t("bank.noFc") : !k.forecast ? t("bank.fcWait") : "";
     const badge = k.foreign ? ["bank.paused", "warnc"] : live ? ["bank.live", "ok"] : ["bank.dry", "mute"];
     const foreign = k.foreign ? `<p class="warn">${esc(t("bank.foreign", { what: t(`bank.fw.${k.foreign.what}`) }))}</p>` : "";
-    const fail = live && k.fail ? `<p class="warn">${esc(t(`bank.fail.${k.fail}`))}</p>` : "";
+    const fail = (live || k.fail === "release") && k.fail ? `<p class="warn">${esc(t(`bank.fail.${k.fail}`))}</p>` : "";
     let ctl = "";
     if (admin && k.can) {
       const btn = k.foreign ? `<button type="button" class="btn primary" data-act="bank-take">${esc(t("bank.take"))}</button>`

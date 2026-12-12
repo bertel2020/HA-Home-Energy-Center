@@ -122,3 +122,10 @@ def test_own_modules_of_the_battery(ac, charge, discharge, dc):
     assert (snap.battery_charge, snap.battery_discharge, snap.bank_dc) == (charge, discharge, dc)
     assert snap.pv_total == 4058
     assert snap.pv_to_battery == charge and snap.grid_to_battery == 0
+
+
+def test_one_grid_counter_gives_the_other_direction() -> None:
+    """An hour with 1 kWh bought and 1 kWh sold averages to zero; either counter alone tells both."""
+    for known in ({"grid_import": 1000.0}, {"grid_export": 1000.0}):
+        snap = compute(Inputs(grid=0.0, pv={"a": 1000.0}, **known))
+        assert (snap.grid_import, snap.grid_export, snap.house) == (1000.0, 1000.0, 1000.0)
