@@ -177,7 +177,10 @@ button.kpi:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .per .sp{flex:1}
 .ahead .stats{margin-top:12px}
 /* Day and period switches drop below a long heading instead of squeezing it. */
-#day .chead,#balance .chead{flex-wrap:wrap;row-gap:10px}#day .chead h3,#balance .chead h3{flex:1 1 220px}
+#bi .chead{flex-wrap:wrap;row-gap:10px}#bi .chead .cttl{flex:1 1 220px;min-width:0}#bi .chead .cttl h3{margin:0}#bi .chart{margin-top:22px}
+.chart rect.bd.fut{fill:var(--mute);opacity:.08}#day>.rest{margin:12px 0 0}
+.per .step b .ls{display:none}
+@media (max-width:600px){.per{flex-wrap:nowrap;gap:8px}.per .seg{flex:none}.per .step{margin-left:auto;gap:0}.per .step b{min-width:0}.per .step b .lf{display:none}.per .step b .ls{display:inline}#bi .stats>:last-child:nth-child(odd){grid-column:1/-1}}
 #map,#ribbons{width:100%}
 ${TILE_STYLE}
 ${RIBBON_STYLE}
@@ -955,7 +958,6 @@ class EnergyCockpitPanel extends HTMLElement {
     this._wireCar($("car"));
     this._wireSched($("car"));
     this._wireEvLog($("evlog"));
-    $("balance").addEventListener("toggle", (e) => { if (e.target.id === "balmore") this._balMore = e.target.open; }, true);
     const mot = $("motbtn");
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) mot.hidden = true;
     const syncMot = () => {
@@ -2735,19 +2737,11 @@ class EnergyCockpitPanel extends HTMLElement {
     const box = this.shadowRoot.getElementById("day"), h = this._hist;
     box.hidden = !h;
     if (!h) return;
-    const pc = (v) => (v == null ? "–" : `${Math.round(v * 100)} %`);
-    const f = h.forecast, now = h.hours[h.now_index];
+    const f = h.forecast, now = h.hours[h.now_index], today = this._dayK === "today";
     const tot = h.totals[this._dayK];
-    let stats;
-    if (!tot) {
-      stats = `<p class="rest">${esc(t("day.none"))}</p>`;
-    } else {
-      stats = this._stat(t("autarky"), pc(tot.self_sufficiency), "", "hl")
-        + this._stat(t("n.sun"), this._kwh(tot.pv_kwh), this._dayK === "today" && f.today_pv_kwh != null ? t("day.fc", { x: this._kwh(f.today_pv_kwh) }) : "")
-        + this._stat(t("n.house"), this._kwh(tot.house_kwh))
-        + this._stat(t("n.gridIn"), this._kwh(tot.grid_import_kwh), this._money(tot.cost_eur))
-        + this._stat(t("n.feedIn"), this._kwh(tot.grid_export_kwh), tot.feed_in_eur > 0 ? this._money(tot.feed_in_eur) : "");
-    }
+    const stats = tot
+      ? this._periodTiles(tot, { kwh: (v) => this._kwh(v), cost: tot.cost_eur, sun: today && f.today_pv_kwh != null ? t("day.fc", { x: this._kwh(f.today_pv_kwh) }) : null })
+      : `<p class="rest">${esc(t("day.none"))}</p>`;
     // Hourly bars of the day by source; forecast hours lighter.
     const items = this._dayItems(this._dayK);
     const chart = this._bars(items.map((x) => x.v), {
@@ -2757,12 +2751,37 @@ class EnergyCockpitPanel extends HTMLElement {
     const d = this._data;
     const names = new Map([...d.sources.pv, ...d.consumers].map((x) => [x.id, x.name]));
     const missing = (h.missing || []).map((id) => names.get(id) || id);
-    const note = esc(t("day.note", { upTo: this._dayK === "today" && now ? t("hour", { h: now.hour }) : "" }))
+    const note = esc(t("day.note", { upTo: today && now ? t("hour", { h: now.hour }) : "" }))
       + (missing.length ? `<br><br>${t("day.noteMissing", { list: esc(missing.join(", ")) })}` : "");
-    const dayHead = tot && tot.self_sufficiency != null
-      ? t(this._dayK === "today" ? "day.headToday" : "day.headYesterday", { p: pc(tot.self_sufficiency) }) : t("day.title");
-    this._put(box, `<div class="chead"><h3>${esc(dayHead)}</h3>${missing.length ? `<span class="badge" style="--c:var(--warnc)">${esc(t("day.missing", { n: missing.length }))}</span>` : ""}${info(note, t("day.about"))}</div>`
-      + chart + `<div class="stats">${stats}</div>`);
+    const own = tot?.self_sufficiency != null ? this._pc(tot.self_sufficiency) : null;
+    let head = t("day.title"), sub = [];
+    if (tot?.savings_eur > 0) { head = t(today ? "day.saveToday" : "day.saveYesterday", { x: this._money(tot.savings_eur) }); if (own) sub.push(t("bal.own", { p: own })); }
+    else if (own) head = t(today ? "day.headToday" : "day.headYesterday", { p: own });
+    const csv = `<button type="button" class="ib" data-act="csv" aria-label="${esc(t("day.csv"))}" title="${esc(t("day.csv"))}">${uiIcon("download", 20)}</button>`;
+    this._put(box, `<div class="chead">${this._balTitle(head, sub)}${missing.length ? `<span class="badge" style="--c:var(--warnc)">${esc(t("day.missing", { n: missing.length }))}</span>` : ""}${csv}${info(note, t("day.about"))}</div>`
+      + chart + (tot ? `<div class="stats">${stats}</div>` : stats));
+  }
+
+  _pc(v) { return v == null ? "–" : `${Math.round(v * 100)} %`; }
+
+  // Heading of a balance card with an optional line below it.
+  _balTitle(head, sub) {
+    return `<div class="cttl"><h3>${esc(head)}</h3>${sub.length ? `<p class="csub">${esc(sub.join(", "))}</p>` : ""}</div>`;
+  }
+
+  // The same tiles in the same order for a day, a month and a year. What the heading already says
+  // (savings, own power) is not repeated here.
+  _periodTiles(p, { kwh, cost, sun = null, dyn = null }) {
+    const bat = !!this._data.sources.battery || p.battery_in_kwh > 0 || p.battery_out_kwh > 0;
+    const evCt = p.ev_ct_kwh ?? (p.ev_kwh > 0.5 && p.ev_cost_eur != null ? Math.round(p.ev_cost_eur / p.ev_kwh * 1000) / 10 : null);
+    const none = (v) => (v > 0.05 ? kwh(v) : t("bal.none"));
+    return this._stat(t("bal.pv"), kwh(p.pv_kwh), sun ?? (p.self_consumption != null ? t("bal.selfUsed", { p: this._pc(p.self_consumption) }) : ""))
+      + (bat ? this._stat(t("bal.batOut"), kwh(p.battery_out_kwh || 0), t("bal.batIn", { x: kwh(p.battery_in_kwh || 0) })) : "")
+      + this._stat(t("n.gridIn"), kwh(p.grid_import_kwh), cost != null ? this._money(cost) : "")
+      + this._stat(t("n.feedIn"), none(p.grid_export_kwh), p.feed_in_eur > 0 ? this._money(p.feed_in_eur) : "")
+      + this._stat(t("n.house"), kwh(p.house_kwh))
+      + (p.ev_kwh > 0.05 ? this._stat(t("bal.ev"), kwh(p.ev_kwh), evCt != null ? `${evCt.toLocaleString(this._lang)} ct/kWh, ${this._money(p.ev_cost_eur)}` : "") : "")
+      + (dyn ? this._stat(t("bal.dyn"), this._money(Math.abs(dyn.difference_eur)), t(dyn.difference_eur <= 0 ? "bal.dynCheaper" : "bal.dynDearer")) : "");
   }
 
   // Hours of one day as chart items (kWh per hour), with the live snapshot for the current hour.
@@ -2830,17 +2849,17 @@ class EnergyCockpitPanel extends HTMLElement {
     const box = this.shadowRoot.getElementById("per"), b = this._bal, per = this._per;
     if (per === "day") this._dayK = this._back ? "yesterday" : "today";
     else this._balK = per === "year" ? "year" : this._back ? "last_month" : "month";
-    const month = (label) => new Date(`${label}-01T12:00:00`).toLocaleDateString(this._lang, { month: "long", year: "numeric" });
-    let label, canBack = false;
+    const month = (label, f = "long") => new Date(`${label}-01T12:00:00`).toLocaleDateString(this._lang, { month: f, year: "numeric" });
+    let label, short, canBack = false;
     if (per === "day") { label = t(this._back ? "day.yesterday" : "day.today"); canBack = !!this._hist; }
-    else if (per === "month") { label = b ? month(this._back ? b.last_month_label : b.month_label) : "…"; canBack = !!b?.last_month; }
+    else if (per === "month") { const ml = this._back ? b?.last_month_label : b?.month_label; label = ml ? month(ml) : "…"; short = ml ? month(ml, "short") : "…"; canBack = !!b?.last_month; }
     else label = b?.year_label || "…";
+    short ??= label;
     if (per === "year") canBack = false; // only this year is kept so far
     const step = `<span class="step"><button type="button" class="ib" data-act="step" data-d="-1" aria-label="${esc(t("per.prev"))}"${this._back || !canBack ? " disabled" : ""}>${uiIcon("chev", 18).replace("<svg", '<svg style="transform:rotate(90deg)"')}</button>`
-      + `<b aria-live="polite">${esc(label)}</b><button type="button" class="ib" data-act="step" data-d="1" aria-label="${esc(t("per.next"))}"${this._back ? "" : " disabled"}>${uiIcon("chev", 18).replace("<svg", '<svg style="transform:rotate(-90deg)"')}</button></span>`;
+      + `<b aria-live="polite"><span class="lf">${esc(label)}</span><span class="ls" aria-hidden="true">${esc(short)}</span></b><button type="button" class="ib" data-act="step" data-d="1" aria-label="${esc(t("per.next"))}"${this._back ? "" : " disabled"}>${uiIcon("chev", 18).replace("<svg", '<svg style="transform:rotate(-90deg)"')}</button></span>`;
     this._put(box, `<div class="seg" role="group" aria-label="${esc(t("bal.period"))}">${["day", "month", "year"].map((k) => `<button type="button" data-act="per" data-k="${k}" aria-pressed="${k === per}">${esc(t(`per.${k}`))}</button>`).join("")}</div>`
-      + `${step}<span class="sp"></span>`
-      + (per === "day" && this._hist ? `<button type="button" class="btn" data-act="csv">${uiIcon("download", 18)}${esc(t("day.csv"))}</button>` : ""));
+      + step);
     this.shadowRoot.getElementById("day").hidden = per !== "day" || !this._hist;
     if (per === "day") { this._renderDay(); this.shadowRoot.getElementById("balance").hidden = true; }
     else { this.shadowRoot.getElementById("day").hidden = true; this._renderBalance(); }
@@ -3162,53 +3181,65 @@ class EnergyCockpitPanel extends HTMLElement {
     box.hidden = !cols.length;
     if (!cols.length) return;
     if (!cols.some(([k]) => k === this._balK)) { box.hidden = true; return; }
-    const name = (label) => (label.length === 4 ? label : new Date(`${label}-01T12:00:00`).toLocaleDateString(this._lang, { month: "long" }));
-    const kwh = (v) => `${Math.round(v).toLocaleString(this._lang)} kWh`;
-    const pc = (v) => (v == null ? "–" : `${Math.round(v * 100)} %`);
-    const p = b[this._balK], label = cols.find(([k]) => k === this._balK)[1];
+    const K = this._balK, lang = this._lang;
+    const name = (label) => (label.length === 4 ? label : new Date(`${label}-01T12:00:00`).toLocaleDateString(lang, { month: "long" }));
+    const kwh = (v) => `${Math.round(v).toLocaleString(lang)} kWh`;
+    const p = b[K], label = cols.find(([k]) => k === K)[1];
     const head = p.savings_eur > 0
-      ? (this._balK === "year" ? t("bal.headYear", { y: label, x: this._money(p.savings_eur) })
-        : this._balK === "month" ? t("bal.head", { month: name(label), x: this._money(p.savings_eur) })
+      ? (K === "year" ? t("bal.headYear", { y: label, x: this._money(p.savings_eur) })
+        : K === "month" ? t("bal.head", { month: name(label), x: this._money(p.savings_eur) })
           : t("bal.headPast", { month: name(label), x: this._money(p.savings_eur) }))
       : t("bal.headOf", { p: name(label) });
+    const sub = [];
+    if (p.self_sufficiency != null) sub.push(t("bal.own", { p: this._pc(p.self_sufficiency) }));
     // This month against last month, in percentage points of self-sufficiency.
     const lm = b.last_month;
-    const pp = this._balK === "month" && lm?.self_sufficiency != null && p.self_sufficiency != null
-      ? Math.round((p.self_sufficiency - lm.self_sufficiency) * 100) : 0;
-    const vs = pp ? t("bal.vs", { d: `${pp > 0 ? "+" : "−"}${Math.abs(pp)}`, m: name(b.last_month_label) }) : "";
-    const stats = this._stat(t("bal.savings"), this._money(p.savings_eur), "", "hl")
-      + this._stat(t("autarky"), pc(p.self_sufficiency), vs)
-      + this._stat(t("bal.pv"), kwh(p.pv_kwh), t("bal.selfUsed", { p: pc(p.self_consumption) }))
-      + this._stat(t("n.gridIn"), kwh(p.grid_import_kwh), this._money(p.import_cost_eur));
-    const more = this._stat(t("n.house"), kwh(p.house_kwh))
-      + this._stat(t("n.feedIn"), kwh(p.grid_export_kwh), this._money(p.feed_in_eur))
-      + (b.month?.ev_kwh || b.year?.ev_kwh ? this._stat(t("bal.ev"), kwh(p.ev_kwh), p.ev_ct_kwh != null ? `${p.ev_ct_kwh.toLocaleString(this._lang)} ct/kWh, ${this._money(p.ev_cost_eur)}` : "") : "")
-      + (b.dynamic_configured && p.dynamic ? this._stat(t("bal.dyn"), this._money(Math.abs(p.dynamic.difference_eur)), t(p.dynamic.difference_eur <= 0 ? "bal.dynCheaper" : "bal.dynDearer")) : "");
-    // Days of the month (padded to its full length) or months of the year.
-    const series = p.series || [];
-    let items = series, axis = [], tip = (i) => items[i]?.k || "";
-    if (this._balK === "year") {
-      const byK = new Map(series.map((x) => [x.k, x]));
-      const keys = Array.from({ length: 12 }, (_, i) => `${b.year_label}-${String(i + 1).padStart(2, "0")}`);
-      items = keys.map((k) => byK.get(k) || null);
-      const mon = (k) => new Date(`${k}-01T12:00:00`).toLocaleDateString(this._lang, { month: "short" });
-      axis = [keys[0], keys[5], keys[11]].map(mon);
-      tip = (i) => new Date(`${keys[i]}-01T12:00:00`).toLocaleDateString(this._lang, { month: "long" });
-    } else {
-      const ml = this._balK === "month" ? b.month_label : b.last_month_label;
+    const pp = K === "month" && lm?.self_sufficiency != null && p.self_sufficiency != null ? Math.round((p.self_sufficiency - lm.self_sufficiency) * 100) : 0;
+    if (pp) sub.push(t("bal.cmp", { d: pp, m: name(b.last_month_label) }));
+    const stats = this._periodTiles(p, { kwh, cost: p.import_cost_eur, dyn: b.dynamic_configured ? p.dynamic : null });
+    // Days of the month or months of the year. Days and months still to come are a faint band; a
+    // year with only this month so far shows this month's days instead of eleven empty months.
+    const has = (x) => x && x.sun + x.bat + x.grid + x.exp > 0;
+    const now = new Date(), ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const dayLabel = (k) => new Date(`${k}T12:00:00`).toLocaleDateString(lang, { day: "numeric", month: "short" });
+    const daysOf = (ml, series) => {
       const [yy, mm] = ml.split("-").map(Number), days = new Date(yy, mm, 0).getDate();
-      const byK = new Map(series.map((x) => [x.k, x]));
+      const byK = new Map((series || []).map((x) => [x.k, x]));
       const keys = Array.from({ length: days }, (_, i) => `${ml}-${String(i + 1).padStart(2, "0")}`);
-      items = keys.map((k) => byK.get(k) || null);
-      const day = (k) => new Date(`${k}T12:00:00`).toLocaleDateString(this._lang, { day: "numeric", month: "short" });
-      axis = [keys[0], keys[Math.floor(days / 2)], keys[days - 1]].map(day);
-      tip = (i) => day(keys[i]);
+      const items = keys.map((k) => byK.get(k) || null), first = items.findIndex(has);
+      return {
+        items, axis: [keys[0], keys[Math.floor(days / 2)], keys[days - 1]].map(dayLabel), tip: (i) => dayLabel(keys[i]),
+        fut: ml === ym ? now.getDate() : days, since: first > 0 ? dayLabel(keys[first]) : null,
+      };
+    };
+    let v;
+    const series = p.series || [];
+    if (K !== "year") v = daysOf(K === "month" ? b.month_label : b.last_month_label, series);
+    else {
+      const ks = series.filter(has).map((x) => x.k).sort();
+      if (ks.length <= 1 && ks[0] === b.month_label && b.month?.series) {
+        v = daysOf(b.month_label, b.month.series);
+        const first = v.items.findIndex(has);
+        v.since = new Date(`${b.month_label}-${String(first + 1).padStart(2, "0")}T12:00:00`).toLocaleDateString(lang, { day: "numeric", month: "long" });
+      } else {
+        const y = Number(b.year_label), m0 = ks.length ? Number(ks[0].slice(5)) : 1;
+        const byK = new Map(series.map((x) => [x.k, x]));
+        const keys = Array.from({ length: 13 - m0 }, (_, i) => `${y}-${String(m0 + i).padStart(2, "0")}`);
+        const mon = (k, f) => new Date(`${k}-01T12:00:00`).toLocaleDateString(lang, { month: f });
+        v = {
+          items: keys.map((k) => byK.get(k) || null), tip: (i) => mon(keys[i], "long"),
+          axis: (keys.length > 2 ? [keys[0], keys[Math.floor((keys.length - 1) / 2)], keys[keys.length - 1]] : keys).map((k) => mon(k, "short")),
+          fut: y === now.getFullYear() ? now.getMonth() + 1 - (m0 - 1) : keys.length,
+          since: m0 > 1 ? new Date(`${keys[0]}-01T12:00:00`).toLocaleDateString(lang, { month: "long", year: "numeric" }) : null,
+        };
+      }
     }
-    const chart = this._bars(items, { axis, tip, key: "bal" });
+    if (v.since) sub.push(t("bal.since", { x: v.since }));
+    const n = v.items.length;
+    const chart = this._bars(v.items, { axis: v.axis, tip: v.tip, key: "bal", bands: v.fut < n ? [{ a: v.fut, z: n, cls: "fut" }] : [] });
     const note = t("bal.note") + (b.dynamic_configured ? t("bal.noteDyn") : "");
-    this._put(box, `<div class="chead"><h3>${esc(head)}</h3>${info(note, t("bal.how"))}</div>`
-      + chart + `<div class="stats" aria-label="${esc(name(label))}">${stats}</div>`
-      + (more ? `<details class="more"${this._balMore ? " open" : ""} id="balmore"><summary>${esc(t("bal.more"))} ${uiIcon("chev", 16)}</summary><div class="stats">${more}</div></details>` : ""));
+    this._put(box, `<div class="chead">${this._balTitle(head, sub)}${info(note, t("bal.how"))}</div>`
+      + chart + `<div class="stats" aria-label="${esc(name(label))}">${stats}</div>`);
   }
 
   // ---------- "Wer versorgt wen" ----------

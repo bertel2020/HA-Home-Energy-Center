@@ -47,6 +47,10 @@ def test_timeline_past_now_forecast_and_totals():
     assert today["hours"] == 11
     assert today["grid_import_kwh"] == 11.0
     assert today["cost_eur"] == 3.3
+    # Same savings as the month balance: no sun today, so nothing saved; yesterday 0.5 kWh at 0.30.
+    assert today["savings_eur"] == 0.0 and out["totals"]["yesterday"]["savings_eur"] == 0.15
+    assert today["battery_in_kwh"] == 0.0 and today["battery_out_kwh"] == 0.0
+    assert today["self_consumption"] is None and out["totals"]["yesterday"]["self_consumption"] == 1.0
     assert out["totals"]["yesterday"]["pv_kwh"] == 0.5
     assert out["forecast"]["tomorrow_pv_kwh"] == 2.0
     assert out["missing"] == ["sensor.ev"]

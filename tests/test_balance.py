@@ -38,6 +38,7 @@ def test_balance_savings_ev_cost_and_dynamic_tariff():
     assert m["import_cost_eur"] == 13.8 and m["feed_in_eur"] == 0.16 and m["net_cost_eur"] == 13.64
     assert m["savings_eur"] == 0.76  # 48 kWh * 0.30 = 14.40 without PV
     assert m["self_consumption"] == 0.5
+    assert m["battery_in_kwh"] == 0.0 and m["battery_out_kwh"] == 0.0
     assert m["ev_kwh"] == 1.0 and m["ev_ct_kwh"] == 30.0
     d = m["dynamic"]
     assert d["hours"] == 48 and d["fixed_eur"] == 13.8

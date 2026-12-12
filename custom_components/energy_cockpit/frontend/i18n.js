@@ -258,7 +258,7 @@ const de = {
   "day.noteMissing": ({ list }) => `<strong>Ohne Statistik:</strong> ${list}. Solche Sensoren brauchen eine state_class, damit Home Assistant Stundenwerte speichert.`,
   "bal.title": "Monat und Jahr", "bal.headOf": ({ p }) => `Bilanz ${p}`, "bal.computing": "Wird berechnet …", "bal.period": "Zeitraum", "bal.how": "Wie die Bilanz rechnet",
   "bal.head": ({ month, x }) => `Im ${month} hat die Sonne bisher ${x} gespart`, "bal.headPast": ({ month, x }) => `Im ${month} hat die Sonne ${x} gespart`, "bal.headYear": ({ y, x }) => `${y} hat die Sonne bisher ${x} gespart`,
-  "bal.savings": "Ersparnis", "bal.pv": "Sonne erzeugt", "bal.selfUsed": ({ p }) => `${p} selbst genutzt`, "bal.ev": "Auto geladen",
+  "bal.pv": "Sonne erzeugt", "bal.selfUsed": ({ p }) => `${p} selbst genutzt`, "bal.ev": "Auto geladen",
   "bal.dyn": "Dynamischer Tarif", "bal.dynCheaper": "wäre günstiger gewesen", "bal.dynDearer": "wäre teurer gewesen",
   "bal.note": "Aus Stundenmitteln der Langzeitstatistik. <strong>Ersparnis:</strong> was derselbe Verbrauch komplett aus dem Netz gekostet hätte, abzüglich Netzbezug und plus Einspeisevergütung. Ladekosten fürs Auto zählen nur den Anteil aus dem Netz.",
   "bal.noteDyn": " <strong>Dynamischer Tarif:</strong> derselbe Netzbezug zum Börsenpreis plus Aufschlag, verglichen mit dem festen Preis.",
@@ -355,7 +355,7 @@ const de = {
   "set.err.duplicate": "Dieser Sensor ist schon in einer anderen Rolle eingetragen.",
   "set.err.needs_enable": "Zum Ladestrom gehört ein Schalter oder eine Taste zum Starten.", "set.err.needs_current": "Zum Starten gehört der Ladestrom der Wallbox.", "set.err.needs_disable": "Zur Start-Taste gehört eine Taste zum Stoppen.",
   "chart.own": ({ p }) => `${p} % eigener Strom`, "chart.aria": "Energie nach Herkunft", "chart.sum": ({ total, peak, at }) => `Gesamt ${total}, Höchstwert ${peak} um ${at}`, "sched.sum": ({ total, peak, at }) => `Gesamt ${total}, Höchstwert ${peak} um ${at}`, "soc.sum": ({ min, max }) => `Ladestand zwischen ${min} und ${max}`,
-  "bal.vs": ({ d, m }) => `${d} Pp. ggü. ${m}`, "bal.more": "Weitere Werte",
+  "bal.cmp": ({ d, m }) => (d > 0 ? `${d} Punkte mehr als im ${m}` : `${-d} Punkte weniger als im ${m}`), "bal.own": ({ p }) => `${p} eigener Strom`, "bal.since": ({ x }) => `erfasst seit ${x}`, "bal.batOut": "Aus dem Akku", "bal.batIn": ({ x }) => `${x} geladen`, "bal.none": "keine", "day.saveToday": ({ x }) => `Heute hat die Sonne bisher ${x} gespart`, "day.saveYesterday": ({ x }) => `Gestern hat die Sonne ${x} gespart`,
 
   // ---------- charging plan ----------
   "sched.title": "Laden nach Bedarf", "sched.about": "Rechnet aus Sonnenprognose, Strompreisen und Wallbox-Leistung, wann das Auto lädt, damit es zur nächsten Abfahrt das Ziel erreicht. Abfahrten kommen aus dem Wochenplan oder von einem einzelnen Tag mit eigener Zeit. Sonnenstrom kostet dabei die entgangene Einspeisevergütung. Gerechnet ohne Ladeverluste.",
@@ -707,7 +707,7 @@ const en = {
   "day.noteMissing": ({ list }) => `<strong>No statistics:</strong> ${list}. Such sensors need a state_class so Home Assistant stores hourly values.`,
   "bal.title": "Month and year", "bal.headOf": ({ p }) => `Balance ${p}`, "bal.computing": "Calculating …", "bal.period": "Period", "bal.how": "How the balance is calculated",
   "bal.head": ({ month, x }) => `Solar has saved ${x} so far in ${month}`, "bal.headPast": ({ month, x }) => `Solar saved ${x} in ${month}`, "bal.headYear": ({ y, x }) => `Solar has saved ${x} so far in ${y}`,
-  "bal.savings": "Savings", "bal.pv": "Solar produced", "bal.selfUsed": ({ p }) => `${p} used yourself`, "bal.ev": "Car charged",
+  "bal.pv": "Solar produced", "bal.selfUsed": ({ p }) => `${p} used yourself`, "bal.ev": "Car charged",
   "bal.dyn": "Dynamic tariff", "bal.dynCheaper": "would have been cheaper", "bal.dynDearer": "would have been more expensive",
   "bal.note": "From hourly means of the long-term statistics. <strong>Savings:</strong> what the same consumption would have cost entirely from the grid, minus grid import, plus feed-in pay. Car charging costs count only the share from the grid.",
   "bal.noteDyn": " <strong>Dynamic tariff:</strong> the same grid import at spot price plus surcharge, compared with the fixed price.",
@@ -802,7 +802,7 @@ const en = {
   "set.err.duplicate": "This sensor is already assigned to another role.",
   "set.err.needs_enable": "The charging current needs a switch or a button to start.", "set.err.needs_current": "Starting needs the wallbox's charging current.", "set.err.needs_disable": "A start button needs a button to stop.",
   "chart.own": ({ p }) => `${p} % own power`, "chart.aria": "Energy by source", "chart.sum": ({ total, peak, at }) => `Total ${total}, peak ${peak} at ${at}`, "sched.sum": ({ total, peak, at }) => `Total ${total}, peak ${peak} at ${at}`, "soc.sum": ({ min, max }) => `Charge between ${min} and ${max}`,
-  "bal.vs": ({ d, m }) => `${d} pts vs. ${m}`, "bal.more": "More figures",
+  "bal.cmp": ({ d, m }) => (d > 0 ? `${d} points more than in ${m}` : `${-d} points less than in ${m}`), "bal.own": ({ p }) => `${p} own power`, "bal.since": ({ x }) => `recorded since ${x}`, "bal.batOut": "From the battery", "bal.batIn": ({ x }) => `${x} charged`, "bal.none": "none", "day.saveToday": ({ x }) => `Solar has saved ${x} so far today`, "day.saveYesterday": ({ x }) => `Solar saved ${x} yesterday`,
 
   // ---------- charging plan ----------
   "sched.title": "Charge when needed", "sched.about": "Works out from the solar forecast, power prices and wallbox power when the car charges so it reaches the goal by the next departure. Departures come from the weekly plan or from a single day with its own time. Solar power costs the feed-in tariff it would have earned. Calculated without charging losses.",

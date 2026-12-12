@@ -96,21 +96,35 @@ def _totals(entries: list[tuple[datetime, Snapshot]], price_at: Callable[[dateti
             cost += s.grid_import / 1000 * price
     house = kwh(lambda s: s.house)
     own = kwh(lambda s: s.pv_to_house + s.battery_to_house)
+    pv = kwh(lambda s: s.pv_total)
+    export = kwh(lambda s: s.grid_export)
+    # Same reckoning as the month balance: the whole use at the grid price, less what was paid.
+    no_pv = ev_cost = 0.0
+    for t, s in valid:
+        price = price_at(t)
+        if price is not None:
+            no_pv += s.house / 1000 * price
+            ev_cost += s.ev / 1000 * (s.mix.grid if s.mix else 1.0) * price
     return {
         "hours": len(valid),
         "house_kwh": house,
         "grid_import_kwh": kwh(lambda s: s.grid_import),
         "grid_export_kwh": kwh(lambda s: s.grid_export),
-        "pv_kwh": kwh(lambda s: s.pv_total),
+        "pv_kwh": pv,
         "ev_kwh": kwh(lambda s: s.ev),
+        "ev_cost_eur": round(ev_cost, 2),
+        "battery_in_kwh": kwh(lambda s: s.battery_charge),
+        "battery_out_kwh": kwh(lambda s: s.battery_discharge),
         "rest_kwh": kwh(lambda s: s.rest or 0.0),
         # Lowest hourly mean between midnight and 5 am: the house's standby load, without the car and
         # without the consumers that have a meter of their own (their share is shown with them).
         "base_load_w": round(min((s.rest if s.rest is not None else max(0.0, s.house - s.ev)
                                   for t, s in valid if t.astimezone(tz).hour < 5), default=0.0)),
         "self_sufficiency": round(own / house, 3) if house > 0 else None,
+        "self_consumption": round((pv - export) / pv, 3) if pv > 0 else None,
         "cost_eur": round(cost, 2),
-        "feed_in_eur": round(kwh(lambda s: s.grid_export) * feed_in, 2),
+        "feed_in_eur": round(export * feed_in, 2),
+        "savings_eur": round(no_pv - cost + export * feed_in, 2),
     }
 
 

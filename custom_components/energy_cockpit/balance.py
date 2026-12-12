@@ -30,7 +30,7 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
             bucket: Callable[[datetime], str] | None = None) -> dict[str, Any] | None:
     """Totals of one period; with `bucket`, also the house load by source per day or month (kWh)."""
     buckets: dict[str, dict[str, float]] = {}
-    acc = dict.fromkeys(("house", "imp", "exp", "pv", "own", "ev", "imp_cost", "no_pv_cost",
+    acc = dict.fromkeys(("house", "imp", "exp", "pv", "own", "ev", "bat_in", "bat_out", "imp_cost", "no_pv_cost",
                          "ev_cost", "fix_cov", "dyn_cov", "dyn_kwh"), 0.0)
     hours = dyn_hours = 0
     for t in _hours(start, end):
@@ -46,6 +46,8 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
         acc["pv"] += kwh(snap.pv_total)
         acc["own"] += kwh(snap.pv_to_house + snap.battery_to_house)
         acc["ev"] += kwh(snap.ev)
+        acc["bat_in"] += kwh(snap.battery_charge)
+        acc["bat_out"] += kwh(snap.battery_discharge)
         if bucket:
             b = buckets.setdefault(bucket(t), dict.fromkeys(("sun", "bat", "grid", "exp"), 0.0))
             b["sun"] += kwh(snap.pv_to_house)
@@ -74,6 +76,8 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
         "grid_export_kwh": r(acc["exp"]),
         "pv_kwh": r(acc["pv"]),
         "ev_kwh": r(acc["ev"]),
+        "battery_in_kwh": r(acc["bat_in"]),
+        "battery_out_kwh": r(acc["bat_out"]),
         "self_sufficiency": r(acc["own"] / acc["house"], 3) if acc["house"] > 0 else None,
         "self_consumption": r((acc["pv"] - acc["exp"]) / acc["pv"], 3) if acc["pv"] > 0 else None,
         "import_cost_eur": r(acc["imp_cost"], 2),
