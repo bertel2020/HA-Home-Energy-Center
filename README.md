@@ -11,7 +11,7 @@ Live-Energiefluss deines Hauses als eigene Seite in der Home-Assistant-Seitenlei
 
 ## Was die Integration macht
 
-- **Rollen statt Geräte:** Du ordnest deine vorhandenen Sensoren zu (Netzzähler, PV, Akku, Wallbox, Verbraucher). Die Integration spricht keine Hardware selbst an.
+- **Rollen statt Geräte:** Du ordnest deine vorhandenen Sensoren zu (Netzzähler, PV, Akku, Wallbox, Verbraucher). Die Integration spricht keine Hardware selbst an: Sie liest deine Entitäten und steuert, wenn du Wallbox oder Solarbank dafür zuordnest, auch nur über deren Entitäten.
 - **Vorzeichen vereinheitlicht:** Ob dein Akku Laden positiv oder negativ zählt, stellst du einmal ein. Danach rechnet alles einheitlich.
 - **Bilanz und Herkunft:** Hausverbrauch, Anteil von Sonne, Akku und Netz, nicht erfasster Rest und Netzkosten pro Stunde.
 - **Energiefluss:** Quellen links, Verbraucher rechts, das Haus als runder Knoten mit Herkunftsring in der Mitte. Jede Kachel zeigt Leistung, Zustand und den heutigen Verlauf, Akku und Auto den Ladestand. „Wer versorgt wen“ klappt pro Verbraucher eine Leiste nach Herkunft auf, die „Flussbänder“ zeigen den Strom als breite Bänder über einen Verteilerbalken (die Breite ist die Leistung). Ein Klick auf eine Kachel oder das Haus öffnet Details: Tagesverlauf, Herkunft des Stroms, Kennzahlen und den Verlauf in Home Assistant. Die Bewegung lässt sich anhalten.
@@ -87,7 +87,7 @@ Beim Hinzufügen der Integration gibt es nur einen Bestätigungsschritt. Danach 
 
 Ist das Energie-Dashboard schon eingerichtet, schlägt die Seite die Zuordnung daraus vor: Netzzähler, PV, Akku, Geräte und Preise. Wo das Dashboard nur Energiezähler (kWh) kennt, nimmt sie den Leistungssensor desselben Geräts. Der Vorschlag füllt nur leere Felder; prüfen und speichern musst du selbst.
 
-Felder, die selten gebraucht werden (Vorzeichen, Offline-Erkennung, Ladeleistung, maximale Abgabe und Wirkungsgrad des Akkus, zum Beispiel 800 W und etwa 81 % bei einem Balkonkraftwerk mit Speicher), liegen unter **Weitere Optionen**. Beim Speichern prüft Home Assistant Einheit und Existenz jeder Entität und lehnt einen Sensor ab, der schon in einer anderen Rolle steht, weil er sonst doppelt zählt. Danach lädt das Cockpit kurz neu. Werte von ausgeblendeten Feldern bleiben erhalten: Wer den Akku austrägt und später wieder einträgt, muss Kapazität und Reserve nicht neu eingeben.
+Die Vorzeichen von Netz und Akku stehen direkt beim jeweiligen Sensor. Felder, die selten gebraucht werden (Offline-Erkennung, Ladeleistung, maximale Abgabe und Wirkungsgrad des Akkus, zum Beispiel 800 W und etwa 81 % bei einem Balkonkraftwerk mit Speicher), liegen unter **Weitere Optionen**. Beim Speichern prüft Home Assistant Einheit und Existenz jeder Entität und lehnt einen Sensor ab, der schon in einer anderen Rolle steht, weil er sonst doppelt zählt. Danach lädt das Cockpit kurz neu. Werte von ausgeblendeten Feldern bleiben erhalten: Wer den Akku austrägt und später wieder einträgt, muss Kapazität und Reserve nicht neu eingeben.
 
 **Wandtablet:** `/energy-cockpit/fluss` zeigt die Übersicht ohne Reiter und Zahnrad. Der Knopf ⛶ am Energiefluss schaltet auf Vollbild. Die Tagesbilanz lässt sich als CSV mit Stundenwerten herunterladen.
 
