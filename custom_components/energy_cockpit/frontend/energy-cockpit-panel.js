@@ -404,9 +404,9 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .sheet .mixbar{height:10px;border-radius:5px}
 .sheet .sp{height:96px}
 .sheet .members li{padding:9px 0;border-color:color-mix(in srgb,var(--ink) 8%,transparent)}
-.sheet .sft{display:flex;gap:8px;padding:12px 20px 18px;border-top:1px solid color-mix(in srgb,var(--ink) 8%,transparent)}
+.sheet .sft{display:flex;flex-wrap:wrap;gap:8px;padding:12px 20px 18px;border-top:1px solid color-mix(in srgb,var(--ink) 8%,transparent)}
 .sheet .sft:empty{display:none}
-.sheet .sft .btn{flex:1;min-height:44px;border-radius:12px}.sheet .sft .btn svg{flex:none;width:18px;height:18px}
+.sheet .sft .btn{flex:1 1 auto;min-height:44px;border-radius:12px}.sheet .sft .btn svg{flex:none;width:18px;height:18px}
 .sheet .sft .btn:first-child{background:var(--ink);color:var(--surface);border-color:var(--ink)}
 @keyframes fade{from{opacity:0}}
 
@@ -1137,7 +1137,8 @@ class EnergyCockpitPanel extends HTMLElement {
     return { v, fc: fc < 0 ? null : fc, sel: sel < 0 ? null : sel, now: idx.indexOf(h.now_index), first: h.hours[idx[0]].hour, ...range };
   }
 
-  _stations(vertical) {
+  // merge: the tiles show a storage with its own modules as one tile (the ribbons keep both apart).
+  _stations(vertical, merge = false) {
     const d = this._shown, s = d.snapshot, fmt = (w) => this._fmt(w);
     const mix = s.mix || { sun: 0, battery: 0, grid: 0 };
     // Without a grid meter the grid share is only estimated: grey lines, no trains.
@@ -1145,12 +1146,27 @@ class EnergyCockpitPanel extends HTMLElement {
     const pvKeys = d.sources.pv.map((_, i) => `pv${i}`);
     const share = (part, total) => (total > 0 ? part / total : 0);
     const sources = [];
+    // The storage's own modules sit behind it: only its AC exchange with the house is a line.
+    // ac > 0: it gives to the house, ac < 0: it takes from the house.
+    const own = merge && d.sources.battery ? d.sources.pv.findIndex((p) => p.own) : -1;
+    const modW = own < 0 ? 0 : Math.max(0, d.sources.pv[own].w ?? 0);
+    const flow = (s.battery_discharge ?? 0) - (s.battery_charge ?? 0) + modW;
+    const ac = own < 0 || Math.abs(flow) < 1 ? 0 : flow;
+    const modOut = Math.max(0, Math.min(modW, ac)); // module power that goes on into the house
+    const roofKeys = pvKeys.filter((_, i) => i !== own);
+    const pvTags = modOut > 0 ? [...roofKeys, "bat"] : roofKeys;
+    let bank = null;
 
     d.sources.pv.forEach((p, i) => {
       const w = p.w ?? 0, series = this._series((e) => e.pv?.[i]);
       const peak = series ? Math.max(0, ...series.v.slice(0, series.fc ?? undefined).filter((x) => x != null)) : 0;
       // The battery's own modules feed the battery, not the house directly.
       const label = p.own && !p.named ? t("n.bankPv") : p.name;
+      if (i === own) {
+        // Forecast hours carry no value for the modules: a dash, not "unavailable".
+        bank = { id: p.id, label: p.named ? p.name : t("bank.mods"), title: p.named ? p.name : t("bank.modsTitle"), w: modW, na: p.w == null, fc: d.hour?.kind === "forecast", peak, series, icon: ICONS[p.sym] ? p.sym : guessPv(p.name, p.id), ac };
+        return;
+      }
       sources.push({ k: pvKeys[i], id: p.id, label, sub: peak > 0 ? t("st.peak", { v: fmt(peak) }) : t("n.sun"), state: w > 0 ? "on" : "idle", pill: t(w > 0 ? "pill.on" : "pill.idle"), value: w, na: p.w == null, c: "pv", icon: ICONS[p.sym] ? p.sym : guessPv(p.name, p.id), dir: "in", peak,
         series, lanes: [{ c: "pv", w, share: 1, title: p.own ? `${label}: ${fmt(w)}` : `${p.name} → ${t("n.house")}: ${fmt(w)}`, tags: [] }] });
     });
@@ -1159,15 +1175,22 @@ class EnergyCockpitPanel extends HTMLElement {
     if (bat) {
       const charging = s.battery_charge > 0;
       const v = charging ? s.battery_charge : s.battery_discharge;
-      const lanes = charging
-        ? [{ c: "pv", w: s.pv_to_battery, share: share(s.pv_to_battery, v), title: `${t("n.sun")} → ${t("n.bat")}: ${fmt(s.pv_to_battery)}`, tags: pvKeys },
-           { c: "grid", w: s.grid_to_battery, share: share(s.grid_to_battery, v), title: `${t("n.grid")} → ${t("n.bat")}: ${fmt(s.grid_to_battery)}`, tags: ["grid"] }]
-        : [{ c: "bat", w: s.battery_discharge, share: 1, title: `${t("n.bat")} → ${t("n.house")}: ${fmt(s.battery_discharge)}`, tags: [] }];
+      // With own modules the line carries the AC exchange; the module part never is on it while charging.
+      const sunIn = bank ? Math.max(0, s.pv_to_battery - (s.bank_dc || 0)) : s.pv_to_battery;
+      const takes = bank ? ac < 0 : charging;
+      const lanes = takes
+        ? [{ c: "pv", w: sunIn, share: share(sunIn, bank ? -ac : v), title: `${t("n.sun")} → ${t("n.bat")}: ${fmt(sunIn)}`, tags: roofKeys },
+           { c: "grid", w: s.grid_to_battery, share: share(s.grid_to_battery, bank ? -ac : v), title: `${t("n.grid")} → ${t("n.bat")}: ${fmt(s.grid_to_battery)}`, tags: ["grid"] }]
+        : bank
+          ? [{ c: "pv", w: modOut, share: share(modOut, ac), title: `${bank.label} → ${t("n.house")}: ${fmt(modOut)}`, tags: [] },
+             { c: "bat", w: Math.max(0, ac - modOut), share: share(ac - modOut, ac), title: `${t("n.bat")} → ${t("n.house")}: ${fmt(ac - modOut)}`, tags: [] }]
+          : [{ c: "bat", w: s.battery_discharge, share: 1, title: `${t("n.bat")} → ${t("n.house")}: ${fmt(s.battery_discharge)}`, tags: [] }];
       const kwh = (x) => x.toLocaleString(this._lang, { maximumFractionDigits: 1 });
       const sub = bat.soc != null && bat.capacity_kwh ? t("st.batOf", { a: kwh(bat.soc / 100 * bat.capacity_kwh), b: kwh(bat.capacity_kwh) }) : "";
       const state = charging ? "charging" : v > 0 ? "discharging" : "rest";
-      sources.push({ k: "bat", id: bat.id, label: t("n.bat"), sub, state, pill: t(`pill.${state}`), soc: bat.soc, reserve: bat.reserve, value: v, c: charging ? "bat-in" : "bat", icon: "bat", dir: charging ? "out" : "in", lanes,
-        keep: bat.soc != null, // the charge level matters even while the battery rests
+      sources.push({ k: "bat", id: bat.id, label: t("n.bat"), sub, state, pill: t(`pill.${state}`), soc: bat.soc, reserve: bat.reserve, value: v, c: charging ? "bat-in" : "bat", icon: "bat", dir: takes ? "out" : "in", lanes,
+        ...(bank ? { bank, flow: Math.abs(ac) } : {}),
+        keep: bat.soc != null || !!bank && (bank.na || bank.w > 0 || ac !== 0), // the charge level matters even while the battery rests
         series: this._series((e) => e.battery_soc, { lo: 0, hi: 100, unit: "pct" }) });
     }
 
@@ -1180,14 +1203,14 @@ class EnergyCockpitPanel extends HTMLElement {
       series: this._series((e) => (e.snapshot ? (e.snapshot.grid_import ?? 0) - (e.snapshot.grid_export ?? 0) : null), { unit: "signed" }),
       value: exp ? s.grid_export : s.grid_import ?? 0, c: exp ? "ret" : "grid", dir: exp ? "out" : "in",
       lanes: exp
-        ? [{ c: "pv", w: s.pv_to_grid, share: share(s.pv_to_grid, s.grid_export), title: `${t("n.sun")} → ${t("n.grid")}: ${fmt(s.pv_to_grid)}`, tags: pvKeys },
+        ? [{ c: "pv", w: s.pv_to_grid, share: share(s.pv_to_grid, s.grid_export), title: `${t("n.sun")} → ${t("n.grid")}: ${fmt(s.pv_to_grid)}`, tags: pvTags },
            { c: "bat", w: s.battery_to_grid, share: share(s.battery_to_grid, s.grid_export), title: `${t("n.bat")} → ${t("n.grid")}: ${fmt(s.battery_to_grid)}`, tags: ["bat"] }]
         : [{ c: "grid", w: s.grid_import ?? 0, share: 1, na: gridNa, title: `${t("n.grid")} → ${t("n.house")}: ${gridNa ? t("estimated") : fmt(s.grid_import)}`, tags: [] }],
     });
 
     // Consumers carry one lane per origin, in the proportions of the house mix.
     const origin = (name, w, na) => [
-      { c: "pv", s: mix.sun, tags: pvKeys, n: t("n.sun") },
+      { c: "pv", s: mix.sun, tags: pvTags, n: t("n.sun") },
       { c: "bat", s: mix.battery, tags: ["bat"], n: t("n.bat") },
       { c: "grid", s: mix.grid, tags: ["grid"], n: t("n.grid"), na: gridNa },
     ].filter((l) => l.s > 0.01).map((l) => ({ c: l.c, w: w * l.s, share: l.s, na: l.na || na, tags: l.tags, title: `${l.n} → ${name}: ${l.na ? t("estimated") : fmt(w * l.s)}` }));
@@ -1243,12 +1266,13 @@ class EnergyCockpitPanel extends HTMLElement {
         for (const lane of st.lanes) if (lane.c === "pv") lane.tone = "ok";
       }
     }
-    const distributed = s.house == null ? null : s.house + s.battery_charge + (s.grid_export ?? 0);
+    const hidden = bank ? dc : 0; // one tile with its modules: what stays in it is on no line
+    const distributed = s.house == null ? null : s.house + s.battery_charge - hidden + (s.grid_export ?? 0);
     const hub = {
       label: t("tiles.distributed"),
       value: distributed,
       valueText: fmt(distributed),
-      mix: distributed == null ? [] : [{ c: "pv", w: s.pv_total - (grouped ? sur : 0), lw: s.pv_total }, ...(grouped ? [{ c: "ok", w: sur, n: "hub.surplus" }] : []),
+      mix: distributed == null ? [] : [{ c: "pv", w: s.pv_total - hidden - (grouped ? sur : 0), lw: s.pv_total - hidden }, ...(grouped ? [{ c: "ok", w: sur, n: "hub.surplus" }] : []),
         { c: "bat", w: s.battery_discharge }, { c: gridNa ? "idle" : "grid", w: s.grid_import ?? 0 }],
       groups: grouped ? { house: t("tiles.grpHouse", { x: fmt(Math.max(0, s.house - evW)) }), sur: t("tiles.grpSur", { x: fmt(d.ev ? Math.min(sur, evW) : sur) }) } : null,
       caption: distributed == null ? t("hub.mixUnknown") : s.estimated ? t("hub.mixEst") : "",
@@ -1367,7 +1391,7 @@ class EnergyCockpitPanel extends HTMLElement {
       $("kpis").innerHTML = this._kpis(v, gridNa && !e, kind);
       if (!this._map) {
         this._map = new TileMap($("map"), {
-          build: (vertical) => (this._model = this._stations(vertical)),
+          build: (vertical) => (this._model = this._stations(vertical, true)),
           fmt: (w) => this._fmt(w),
           t,
           onSelect: (k) => (k ? this._openSheet(k) : this._closeSheet(false)),
@@ -1773,11 +1797,11 @@ class EnergyCockpitPanel extends HTMLElement {
     return all.find((s) => s.k === k) || all.flatMap((s) => s.members || []).find((s) => s.k === k) || null;
   }
 
-  _chart(series, c, name = "") {
+  _chart(series, c, name = "", key = "sheet") {
     if (!series) return "";
-    const svg = spark(series, c, false, false, "sheet");
+    const svg = spark(series, c, false, false, key);
     if (!svg) return "";
-    this._hv.sheet = this._seriesHv(series, c, name);
+    this._hv[key] = this._seriesHv(series, c, name);
     const n = series.v.length, a = series.first ?? 0;
     return `${svg}<div class="axis">${[a, a + Math.floor(n / 2), a + n].map((h) => `<span>${esc(t("hour", { h }))}</span>`).join("")}</div>`;
   }
@@ -1816,6 +1840,18 @@ class EnergyCockpitPanel extends HTMLElement {
     return `<div class="stat ${cls}"${c ? ` style="--c:var(--${c})"` : ""}><small>${sym}${esc(label)}</small><b>${num}</b>${sb}${extra ? `<em>${esc(extra)}</em>` : ""}</div>`;
   }
 
+  // What a PV system reports beyond its power: fault, status, yield, load and strings.
+  // Live values only: a past hour of the timeline has none of the system's extras.
+  _pvFigures(d, id, value, peak, series) {
+    const fc = this._hist?.forecast, p = d.sources.pv.find((x) => x.id === id) || {}, live = !d.hour;
+    const counted = this._hist?.pv_yield?.[id], sofar = counted?.today ?? this._todayKwh(series);
+    const strings = live ? (p.strings || []).filter((x) => x.w != null) : [], top = Math.max(0, ...strings.map((x) => x.w));
+    return (live && p.fault ? `<p class="sub pvfault">${uiIcon("warn", 16)} ${esc(t("sh.pvFault", { s: p.fault.state === "on" ? p.fault.name : p.fault.state }))}</p>` : "")
+      + (live && p.status ? `<p class="sub">${esc(t("sh.pvStatus", { s: p.status }))}</p>` : "")
+      + `<div class="stats">${peak > 0 ? this._stat(t("sh.peakToday"), this._fmt(peak)) : ""}${sofar != null ? this._stat(t("sh.soFar"), this._kwh(sofar)) : ""}${counted ? this._stat(t("sh.month"), this._kwh(counted.month, 0)) : ""}${p.peak_kw && live && value != null ? this._stat(t("sh.load"), `${Math.round((value / (p.peak_kw * 1000)) * 100)} %`, t("sh.ofPeak", { v: p.peak_kw.toLocaleString(this._lang) })) : ""}${p.peak_kw && sofar != null ? this._stat(t("sh.specific"), `${(sofar / p.peak_kw).toLocaleString(this._lang, { maximumFractionDigits: 2 })} kWh/kWp`) : ""}${fc?.today_pv_kwh != null && !p.own && d.sources.pv.filter((x) => !x.own).length === 1 ? this._stat(t("sh.fcToday"), this._kwh(fc.today_pv_kwh)) : ""}</div>`
+      + (strings.length ? `<h4>${esc(t("sh.strings"))}</h4><div class="stats">${strings.map((x) => this._stat(x.name, this._fmt(x.w), "", "", { c: "pv", bar: [["pv", top > 0 ? Math.max(0, x.w) / top : 0]] })).join("")}</div>` : "");
+  }
+
   _renderSheet() {
     const wrap = this.shadowRoot.getElementById("sheetwrap");
     const k = this._sheetK, d = this._shown || this._data, s = d?.snapshot;
@@ -1848,13 +1884,18 @@ class EnergyCockpitPanel extends HTMLElement {
       const lanes = (st.lanes || []).filter((l) => l.w > 0);
       if (k === "bat") {
         const b = this._data.sources.battery, live = !d.hour; // fault and temperature have no past hours
+        const from = st.state !== "charging" ? "" : this._mix([
+          ...(st.bank ? [{ n: st.bank.title, c: "pv", w: s.bank_dc || 0 }] : []),
+          ...(st.dir === "out" ? lanes.map((l) => ({ n: NAMES[l.na ? "idle" : l.c], c: l.na ? "idle" : l.c, w: l.w })) : [])], true);
         body = big(st.value, t(st.state === "charging" ? "sh.batCharging" : st.state === "discharging" ? "sh.batDischarging" : "sh.batIdle"))
           + (live && b.fault ? `<p class="sub pvfault">${uiIcon("warn", 16)} ${esc(t("sh.pvFault", { s: b.fault.state === "on" ? b.fault.name : b.fault.state }))}</p>` : "")
           + (b.soc != null ? this._line(st.c, b.soc, null, { aria: t("sh.batAria", { p: `${Math.round(b.soc)} %` }), marks: [{ v: b.soc, html: `<b>${Math.round(b.soc)} %</b>${esc(t("now"))}` }, { v: b.reserve, dn: true, html: esc(t("reserve", { p: `${Math.round(b.reserve)} %` })) }] }, `<span class="res" style="left:${b.reserve}%"></span>`) : "")
           + `<div class="stats">${b.stored_kwh != null ? this._stat(t("sh.stored"), this._kwh(b.stored_kwh, 2)) : ""}${b.hours_left != null && s.battery_discharge > 0 ? this._stat(t("sh.lasts"), this._dur(b.hours_left * 60)) : ""}${b.outlook?.soc_peak_today > (b.soc ?? 100) + 1 ? this._stat(t("sh.todayUpTo"), `${Math.round(b.outlook.soc_peak_today)} %`) : ""}${live && b.temp ? this._stat(t("sh.temp"), `${b.temp.value.toLocaleString(this._lang, { maximumFractionDigits: 1 })} ${b.temp.unit}`) : ""}</div>`
-          + (lanes.length && st.state === "charging" ? `<h4>${esc(t("sh.chargesFrom"))}</h4>${this._mix(lanes.map((l) => ({ n: NAMES[l.na ? "idle" : l.c], c: l.na ? "idle" : l.c, w: l.w })), true)}` : "")
+          + (from ? `<h4>${esc(t("sh.chargesFrom"))}</h4>${from}` : "")
           + (st.state === "discharging" ? this._mix([{ n: t("n.house"), c: "bat", w: s.battery_to_house }, { n: t("n.feedIn"), c: "bat", w: s.battery_to_grid }], true) : "")
-          + (series ? `<h4>${esc(t("sh.socToday"))}</h4>${this._chart(series, st.c, t("hv.soc"))}` : "");
+          + (series ? `<h4>${esc(t("sh.socToday"))}</h4>${this._chart(series, st.c, t("hv.soc"))}` : "")
+          + (st.bank ? `<h4>${esc(st.bank.title)}</h4>${big(st.bank.na ? null : st.bank.w)}${this._pvFigures(d, st.bank.id, st.bank.na ? null : st.bank.w, st.bank.peak, st.bank.series)}${this._chart(st.bank.series, "pv", st.bank.title, "bank")}` : "");
+        if (st.bank) acts.push(`<button type="button" class="btn" data-act="more-info" data-id="${esc(st.bank.id)}">${uiIcon("history", 18)}${esc(st.bank.title)}</button>`);
       } else if (k === "grid") {
         const today = this._hist?.totals?.today;
         body = big(st.na ? null : st.value, st.na ? t("st.meterOff") : st.pill)
@@ -1864,16 +1905,8 @@ class EnergyCockpitPanel extends HTMLElement {
           + (today ? this._stat(t("sh.importToday"), this._kwh(today.grid_import_kwh), this._money(today.cost_eur)) + this._stat(t("sh.exportToday"), this._kwh(today.grid_export_kwh)) : "") + "</div>"
           + (series ? `<h4>${esc(t("sh.today"))} <span style="font-weight:400">${esc(t("sh.gridChart"))}</span></h4>${this._chart(series, "grid")}` : "");
       } else if (k.startsWith("pv")) {
-        const fc = this._hist?.forecast;
-        // The system's own extras. Live values only: a past hour of the timeline has none of them.
-        const p = d.sources.pv.find((x) => x.id === st.id) || {}, live = !d.hour;
-        const counted = this._hist?.pv_yield?.[st.id], sofar = counted?.today ?? kwh;
-        const strings = live ? (p.strings || []).filter((x) => x.w != null) : [], top = Math.max(0, ...strings.map((x) => x.w));
         body = big(st.na ? null : st.value, t(st.state === "on" ? "sh.pvOn" : "sh.pvIdle"))
-          + (live && p.fault ? `<p class="sub pvfault">${uiIcon("warn", 16)} ${esc(t("sh.pvFault", { s: p.fault.state === "on" ? p.fault.name : p.fault.state }))}</p>` : "")
-          + (live && p.status ? `<p class="sub">${esc(t("sh.pvStatus", { s: p.status }))}</p>` : "")
-          + `<div class="stats">${st.peak > 0 ? this._stat(t("sh.peakToday"), this._fmt(st.peak)) : ""}${sofar != null ? this._stat(t("sh.soFar"), this._kwh(sofar)) : ""}${counted ? this._stat(t("sh.month"), this._kwh(counted.month, 0)) : ""}${p.peak_kw && live && st.value != null ? this._stat(t("sh.load"), `${Math.round((st.value / (p.peak_kw * 1000)) * 100)} %`, t("sh.ofPeak", { v: p.peak_kw.toLocaleString(this._lang) })) : ""}${p.peak_kw && sofar != null ? this._stat(t("sh.specific"), `${(sofar / p.peak_kw).toLocaleString(this._lang, { maximumFractionDigits: 2 })} kWh/kWp`) : ""}${fc?.today_pv_kwh != null && !p.own && d.sources.pv.filter((x) => !x.own).length === 1 ? this._stat(t("sh.fcToday"), this._kwh(fc.today_pv_kwh)) : ""}</div>`
-          + (strings.length ? `<h4>${esc(t("sh.strings"))}</h4><div class="stats">${strings.map((x) => this._stat(x.name, this._fmt(x.w), "", "", { c: "pv", bar: [["pv", top > 0 ? Math.max(0, x.w) / top : 0]] })).join("")}</div>` : "")
+          + this._pvFigures(d, st.id, st.value, st.peak, series)
           + (s.pv_total > 0 ? `<h4>${esc(t("sh.sunGoes"))}</h4>${this._mix([{ n: t("n.house"), c: "pv", w: s.pv_to_house }, { n: t("n.batIn"), c: "pv", w: s.pv_to_battery }, { n: t("n.feedIn"), c: "pv", w: s.pv_to_grid }], true)}` : "")
           + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, "pv", st.label)}` : "");
       } else {

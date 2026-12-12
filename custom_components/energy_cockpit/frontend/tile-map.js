@@ -180,6 +180,14 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
 .tm:not(.v) .src .tile-extra.socb{margin-top:8px}
 .tm:not(.v) .src .spw{margin-top:0}
 .tm:not(.v) .src .spw .sp{height:20px}
+/* A storage with its own modules: two rows below the charge level. */
+.tm .src .tile .parts{grid-column:1/-1;grid-row:4;display:grid;gap:6px;min-width:0;margin-top:9px;padding-top:8px;border-top:1px solid var(--hair);font-size:13px;color:var(--mute)}
+.tm .part{display:flex;align-items:center;gap:8px;min-width:0}
+.tm .part>svg{flex:none;width:16px;height:16px;color:var(--p)}
+.tm .part .pn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tm .part .mini{flex:1;min-width:0}.tm .part .mini .sp{height:16px;margin:0}
+.tm .part b{flex:none;color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tm .part.off,.tm .part.off>svg,.tm .part.off b{color:var(--faint)}
 /* All targets share one size; the biggest only gets an edge in its colour */
 .tm .dst .tile{min-height:64px}
 .tm .tile[data-primary]{border-color:color-mix(in srgb,var(--c) 60%,var(--tile));box-shadow:0 0 0 1px color-mix(in srgb,var(--c) 60%,var(--tile)),var(--lift)}
@@ -444,12 +452,26 @@ export class TileMap {
     el.toggleAttribute("data-primary", primary);
     el.classList.toggle("rest", s.k === "rest");
     el.style.setProperty("--c", `var(--${color})`);
-    el.setAttribute("aria-label", [label, text, status, caption, s.k === "bat" && s.soc != null ? this._t("sh.batAria", { p: `${Math.round(s.soc)} %` }) : "", mixLabel].filter(Boolean).join(", "));
+    const bank = !target && s.bank ? this._bank(s.bank) : null;
+    el.classList.toggle("combo", !!bank);
+    el.setAttribute("aria-label", [label, text, status, caption, s.k === "bat" && s.soc != null ? this._t("sh.batAria", { p: `${Math.round(s.soc)} %` }) : "", mixLabel, bank?.label].filter(Boolean).join(", "));
     el.title = label;
     el.innerHTML = `<span class="jw">${icon(s.icon)}</span><span class="tile-body"><span class="tile-label"><span class="nm">${esc(label)}</span>`
       + (status ? `<span class="tile-status">${esc(status)}</span>` : "") + "</span>"
       + (inline ? "" : value) + (socLine || (caption ? `<small>${esc(caption)}</small>` : origin)) + "</span>"
-      + (inline ? value : "") + extra;
+      + (inline ? value : "") + extra + (bank?.html || "");
+  }
+
+  // A storage with its own modules: what they bring, and what it exchanges with the house.
+  _bank(b) {
+    const mods = b.na ? (b.fc ? "–" : this._t("na")) : this.opts.fmt(b.w);
+    const way = this._t(b.ac < 0 ? "tiles.fromHouse" : "tiles.toHouse"), ex = b.ac ? this.opts.fmt(Math.abs(b.ac)) : this._t("tiles.noFlow");
+    const row = (ic, c, name, val, mid = "", off = false) => `<span class="part${off ? " off" : ""}" style="--p:var(--${c})">${icon(ic)}<span class="pn">${esc(name)}</span><span class="mini">${mid}</span><b>${esc(val)}</b></span>`;
+    return {
+      label: `${b.label} ${mods}, ${way} ${ex}`,
+      html: `<span class="parts">${row(b.icon, "pv", b.label, mods, b.series ? spark(b.series, "pv", true) : "", !(b.w > 0))}`
+        + `${row("house", b.ac < 0 ? "bat-in" : "bat", way, ex, "", !b.ac)}</span>`,
+    };
   }
 
   _hub(h) {
@@ -496,11 +518,12 @@ export class TileMap {
     const hub = this._node("house");
     if (!hub) return;
     const s = this.hover && !this.root.classList.contains("v") ? this.byKey.get(this.hover) : null;
-    hub.classList.toggle("peeking", !!s && !s.na && s.value > 0);
-    if (!s || s.na || !(s.value > 0)) return;
+    const w = s?.flow ?? s?.value; // a storage with own modules: what is on its line
+    hub.classList.toggle("peeking", !!s && !s.na && w > 0);
+    if (!s || s.na || !(w > 0)) return;
     const target = s.dir !== "in";
-    const [num, unit] = splitUnit(this.opts.fmt(s.value));
-    const p = this.hubTotal > 0 ? Math.round(Math.min(1, s.value / this.hubTotal) * 100) : null;
+    const [num, unit] = splitUnit(this.opts.fmt(w));
+    const p = this.hubTotal > 0 ? Math.round(Math.min(1, w / this.hubTotal) * 100) : null;
     hub.querySelector(".hub-peek").innerHTML = `<small class="pk-name">${esc(this._label(s, target))}</small><b>${esc(num)}${unit ? `<span>${esc(unit)}</span>` : ""}</b>`
       + (p != null ? `<small>${esc(this._t(target ? "hub.peekOut" : "hub.peekIn", { p }))}</small>` : "");
   }

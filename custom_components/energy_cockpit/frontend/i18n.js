@@ -47,7 +47,7 @@ const de = {
   "banner.title": "Netzzähler offline.", "banner.est": "Werte aus dem Hauszähler, Herkunft geschätzt.", "banner.none": "Ohne Hauszähler lässt sich der Verbrauch nicht berechnen.",
 
   // ---------- names ----------
-  "n.sun": "Sonne", "n.bat": "Akku", "n.batOut": "Akku entlädt", "n.bankPv": "Akku-Module", "n.batIn": "Akku lädt", "n.grid": "Netz", "n.gridEst": "Netz, geschätzt",
+  "n.sun": "Sonne", "n.bat": "Akku", "n.batOut": "Akku entlädt", "n.bankPv": "Akku-Module", "bank.mods": "eigene Module", "bank.modsTitle": "Eigene Module", "tiles.toHouse": "ans Haus", "tiles.fromHouse": "aus dem Haus", "tiles.noFlow": "nichts", "n.batIn": "Akku lädt", "n.grid": "Netz", "n.gridEst": "Netz, geschätzt",
   "n.gridIn": "Netzbezug", "n.feedIn": "Einspeisung", "n.car": "Auto", "n.house": "Haus",
   "n.rest": "Nicht erfasst", "n.restShort": "Rest", "n.more": ({ n }) => `Weitere (${n})`, "n.moreShort": "Weitere", "n.wallbox": "Wallbox",
   estimated: "geschätzt", na: "nicht verfügbar", offline: "offline", now: "jetzt", target: "Ziel",
@@ -557,7 +557,7 @@ const en = {
   "msg.setup.btn": "Set up now",
   "banner.title": "Grid meter offline.", "banner.est": "Values from the home meter, sources estimated.", "banner.none": "Without a home meter, consumption can't be calculated.",
 
-  "n.sun": "Solar", "n.bat": "Battery", "n.batOut": "Battery discharging", "n.bankPv": "Battery modules", "n.batIn": "Battery charging", "n.grid": "Grid", "n.gridEst": "Grid, estimated",
+  "n.sun": "Solar", "n.bat": "Battery", "n.batOut": "Battery discharging", "n.bankPv": "Battery modules", "bank.mods": "own modules", "bank.modsTitle": "Own modules", "tiles.toHouse": "to the home", "tiles.fromHouse": "from the home", "tiles.noFlow": "nothing", "n.batIn": "Battery charging", "n.grid": "Grid", "n.gridEst": "Grid, estimated",
   "n.gridIn": "Grid import", "n.feedIn": "Feed-in", "n.car": "Car", "n.house": "Home",
   "n.rest": "Unmetered", "n.restShort": "Rest", "n.more": ({ n }) => `More (${n})`, "n.moreShort": "More", "n.wallbox": "Wallbox",
   estimated: "estimated", na: "unavailable", offline: "offline", now: "now", target: "target",
