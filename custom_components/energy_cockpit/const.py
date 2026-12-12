@@ -149,6 +149,7 @@ WS_HISTORY: Final = f"{DOMAIN}/history"
 HISTORY_TTL_S: Final = 300
 WS_EV_CONTROL: Final = f"{DOMAIN}/ev_control"
 WS_EV_SCHEDULE: Final = f"{DOMAIN}/ev_schedule"
+WS_BANK: Final = f"{DOMAIN}/bank"
 WS_BALANCE: Final = f"{DOMAIN}/balance"
 WS_SESSIONS: Final = f"{DOMAIN}/sessions"
 WS_SESSIONS_PERIOD: Final = f"{DOMAIN}/sessions_period"

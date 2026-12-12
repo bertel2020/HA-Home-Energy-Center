@@ -220,8 +220,97 @@ class Stepper:
         self.sent += 1
         return value
 
+    def undo(self, last: float | None, at: float | None) -> None:
+        """The value did not go out: forget it, so it is tried again after the gap."""
+        self.last, self.at = last, at
+        self.sent = max(0, self.sent - 1)
+
     def reset(self) -> None:
         self.last = self.at = None
+
+
+# Options of a mode select under which the bank follows an output setpoint.
+CONTROL_WORDS = ("manual", "manuell", "custom", "benutzerdefiniert", "user_defined", "self")
+
+
+def control_option(options: list[str] | None) -> str | None:
+    """The mode option in which the output setpoint applies ("manual" on the Anker Solarbank)."""
+    for word in CONTROL_WORDS:
+        for opt in options or []:
+            if word in str(opt).lower():
+                return opt
+    return None
+
+
+def let_go_option(fallback: str | None, prior: str | None, control: str | None, options: list[str] | None) -> str | None:
+    """The mode to leave the bank in when the cockpit stops driving it; None: leave it as it is.
+
+    ``fallback``: "keep", an option of the select, or None for the mode it had before the cockpit
+    took over (unless that was the control mode itself).
+    """
+    if fallback == "keep":
+        return None
+    if fallback and fallback in (options or []):
+        return fallback
+    if prior and prior != control and prior in (options or []):
+        return prior
+    return None
+
+
+@dataclass(slots=True)
+class Watch:
+    """Someone else sets the bank: a value the cockpit has not sent, or a mode it did not choose.
+
+    The output entity of a cloud API may come back with a value sent a few minutes ago, so every
+    value sent within ``keep_s`` counts as the cockpit's own. The mode counts as changed from
+    outside only once it was seen in the control mode since the cockpit last wrote it.
+    """
+
+    keep_s: float = 900.0
+    tol_w: float = 20.0
+    sent: list[tuple[float, float]] = field(default_factory=list)  # (value, when)
+    mode_ok: bool = False
+
+    def note_sent(self, now: float, value: float) -> None:
+        self.sent = [(v, t) for v, t in self.sent if now - t < self.keep_s] + [(value, now)]
+
+    def note_mode_write(self) -> None:
+        self.mode_ok = False
+
+    def foreign(self, now: float, *, value: float | None, mode: str | None, control: str | None) -> str | None:
+        """"mode" or "output" when someone else changed it, else None."""
+        if mode is not None and control is not None:
+            if mode == control:
+                self.mode_ok = True
+            elif self.mode_ok:
+                return "mode"
+        recent = [v for v, t in self.sent if now - t < self.keep_s]
+        if value is not None and recent and all(abs(value - v) > self.tol_w for v in recent):
+            return "output"
+        return None
+
+    def reset(self) -> None:
+        self.sent, self.mode_ok = [], False
+
+
+@dataclass(slots=True)
+class Smooth:
+    """Mean of a reading over the last ``window_s`` seconds; cleared when the output changes."""
+
+    window_s: float = 120.0
+    rows: list[tuple[float, float]] = field(default_factory=list)
+
+    def add(self, now: float, value: float | None) -> float | None:
+        if value is None:
+            return self.mean()
+        self.rows = [(t, v) for t, v in self.rows if now - t < self.window_s] + [(now, value)]
+        return self.mean()
+
+    def mean(self) -> float | None:
+        return sum(v for _, v in self.rows) / len(self.rows) if self.rows else None
+
+    def clear(self) -> None:
+        self.rows = []
 
 
 def plan_rows(hours: list[BankHour], plan: Plan) -> list[dict[str, Any]]:

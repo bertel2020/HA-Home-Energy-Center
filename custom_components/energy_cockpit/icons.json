@@ -6,6 +6,12 @@
         "state": {
           "off": "mdi:ev-plug-type2"
         }
+      },
+      "bank_control": {
+        "default": "mdi:home-battery",
+        "state": {
+          "off": "mdi:home-battery-outline"
+        }
       }
     },
     "select": {

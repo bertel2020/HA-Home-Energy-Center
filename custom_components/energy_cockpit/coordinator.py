@@ -40,7 +40,9 @@ from .const import (
     CONF_BATTERY_MODE, CONF_BATTERY_OUTPUT, CONF_BATTERY_PV,
 )
 from .balance import async_get_balance
-from .bank import BankHour, Stepper, decide as bank_decide, plan_day, plan_rows
+from .bank import (
+    FULL_SOC as BANK_FULL_SOC, BankHour, Smooth, Stepper, Watch as BankWatch, control_option, decide as bank_decide, let_go_option, plan_day, plan_rows,
+)
 from .calibrate import ForecastLog, cautious
 from .carstate import Consumption, Efficiency, Energy, Meter, PlugCounter, Reading, consumption, estimate, newest, should_refresh
 from . import repairs
@@ -150,6 +152,10 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             # do, but switches nothing. dry_stats: since when, and how long it agreed with the wallbox.
             "dry_run": False, "dry_stats": None,
             "plug": None,  # PlugCounter: energy charged since the car was plugged in
+            # Balcony battery: the cockpit drives it (else a dry run), someone else set it
+            # ({"what", "at"}: it keeps out), the mode it had before the cockpit took over, and
+            # the mode to leave it in ("keep", an option, None: the one before).
+            "bank_on": False, "bank_foreign": None, "bank_prior": None, "bank_fallback": None,
         }
         self._plug_seen: bool | None = None  # connected at the last update (memory only)
         self._sched_hour: Any = None  # hour of that write
@@ -225,6 +231,11 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self._bank_day: Any = None
         self._bank: dict[str, Any] | None = None
         self._bank_busy = False
+        self._bank_watch = BankWatch()
+        self._bank_grid = Smooth()  # the grid at night, over two minutes: the bank answers late
+        self._bank_mode_at: float | None = None  # when the cockpit last chose the mode
+        self._bank_fail: str | None = None  # "mode" or "output": the last call failed
+        self._bank_let_go = False
 
     # ------------------------------------------------------------------ setup
     @property
@@ -1833,6 +1844,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         return fallback(self.conf.get(CONF_EV_ON_STOP, DEFAULT_EV_ON_STOP), self.mode_now())
 
     async def _on_ha_stop(self, _event: Event) -> None:
+        await self.async_bank_let_go("ha_stop")
         await self.async_let_go("ha_stop")
 
     async def async_let_go(self, why: str, unloaded: bool = False) -> None:
@@ -2233,23 +2245,160 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             out.append(BankHour(t, float(wh), float(wh) * BANK_SHARE, frac))
         return out
 
-    async def async_bank_tick(self) -> None:
-        """Work out what the balcony battery should give the house (every 30 s).
+    def bank_options(self) -> tuple[str | None, list[str]]:
+        """The mode option in which the output setpoint applies, and all options of the mode select."""
+        st = self._state(self.conf.get(CONF_BATTERY_MODE))
+        opts = [str(o) for o in (st.attributes.get("options") or [])] if st is not None else []
+        return control_option(opts), opts
 
-        Dry run: nothing is sent. What would go out, under the same limits a real control keeps
-        (see bank.Stepper), is counted so the panel can show how often it would change it.
+    def bank_can_control(self) -> bool:
+        """Mapped well enough to drive: own modules, an output number and a mode with a control option."""
+        c = self.conf
+        return bool(c.get(CONF_BATTERY_PV) and c.get(CONF_BATTERY_OUTPUT) and c.get(CONF_BATTERY_MODE)) and self.bank_options()[0] is not None
+
+    def _bank_live(self) -> bool:
+        """The cockpit drives the bank now: switched on, nobody else in charge, not let go."""
+        return bool(self.sched.get("bank_on")) and not self.sched.get("bank_foreign") and not self._bank_let_go and self.bank_can_control()
+
+    def _bank_output(self) -> tuple[float | None, float, float]:
+        """The output number now (W), its smallest value (W) and the factor from its unit to W."""
+        st = self._state(self.conf.get(CONF_BATTERY_OUTPUT))
+        unit = st.attributes.get(ATTR_UNIT_OF_MEASUREMENT) if st is not None else None
+        factor = to_watts(1.0, unit) or 1.0
+        lo = st.attributes.get("min") if st is not None else None
+        value = self._number(self.conf.get(CONF_BATTERY_OUTPUT))
+        return (value * factor if value is not None else None,
+                float(lo) * factor if isinstance(lo, (int, float)) and lo > 0 else 0.0, factor)
+
+    async def async_set_bank(self, change: dict[str, Any]) -> None:
+        """Switch the control on or off, take over again after someone else set the bank, or
+        choose the mode it is left in. Off: the bank is left in that mode at once."""
+        sc = self.sched
+        if "fallback" in change:
+            sc["bank_fallback"] = change["fallback"]
+        if change.get("take_over") and sc.get("bank_foreign"):
+            sc["bank_foreign"] = None
+            self._bank_reset()
+        if "on" in change and bool(change["on"]) != bool(sc.get("bank_on")):
+            if change["on"]:
+                mode = self._state(self.conf.get(CONF_BATTERY_MODE))
+                ctl = self.bank_options()[0]
+                if mode is not None and mode.state != ctl and mode.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+                    sc["bank_prior"] = mode.state
+                sc["bank_on"], sc["bank_foreign"] = True, None
+                self._bank_let_go = False
+                self._bank_reset()
+            else:
+                await self._async_bank_release()
+                sc["bank_on"] = False
+                self._bank_reset()
+        await self._store.async_save(sc)
+        await self.async_bank_tick()
+
+    def _bank_reset(self) -> None:
+        """Everything is sent anew on the next tick."""
+        self._bank_step.reset()
+        self._bank_watch.reset()
+        self._bank_grid.clear()
+        self._bank_mode_at = None
+        self._bank_fail = None
+
+    async def _async_bank_release(self) -> bool:
+        """Leave the bank in the mode the settings say (nothing when it is to stay as it is)."""
+        c, sc = self.conf, self.sched
+        ctl, opts = self.bank_options()
+        opt = let_go_option(sc.get("bank_fallback"), sc.get("bank_prior"), ctl, opts)
+        mode = self._state(c.get(CONF_BATTERY_MODE))
+        if not opt or mode is None or mode.state == opt:
+            return True
+        ok = await self._async_call("select", "select_option", {"entity_id": c[CONF_BATTERY_MODE], "option": opt})
+        _LOGGER.info("Balcony battery left in %s%s", opt, "" if ok else " (failed)")
+        return ok
+
+    async def async_bank_let_go(self, why: str) -> None:
+        """The cockpit stops for good (Home Assistant stops, the entry is disabled or removed):
+        leave the bank as the settings say, once. Not while someone else is in charge of it."""
+        if self._bank_let_go or not self.sched.get("bank_on") or self.sched.get("bank_foreign") or not self.bank_can_control():
+            return
+        self._bank_let_go = True
+        await self._async_bank_release()
+        _LOGGER.debug("Balcony battery let go: %s", why)
+
+    async def _async_bank_foreign(self, what: str) -> None:
+        """Someone else set the bank: keep out until the user hands it back."""
+        self.sched["bank_foreign"] = {"what": what, "at": dt_util.utcnow().isoformat(timespec="seconds")}
+        self.events.add(dt_util.utcnow(), "bank_foreign", name=self.name_of(self.conf.get(CONF_BATTERY_PV)), what=what)
+        self._bank_reset()
+        await self._store.async_save(self.sched)
+
+    async def async_bank_tick(self) -> None:
+        """Work out what the balcony battery should give the house, and set it (every 30 s).
+
+        Switched off: a dry run, nothing is sent; what would go out under the same limits
+        (bank.Stepper) is counted. Switched on: the mode goes to the control option, the setpoint
+        goes out under those limits. A value or mode the cockpit did not set: it keeps out.
         """
         if self._bank_busy or self.closing or self.inputs is None:
             return
         self._bank_busy = True
         try:
             await self._async_bank_forecast()
-            self._bank = self._bank_state()
+            state, sp, out_max = self._bank_state()
+            if sp is not None and out_max:
+                if self._bank_live():
+                    await self._async_bank_drive(sp.w, out_max)
+                else:
+                    self._bank_step.want(time.monotonic(), sp.w, out_max)
+            state.update(sent_w=self._bank_step.last, cmds_today=self._bank_step.sent, **self._bank_ctl())
+            self._bank = state
         finally:
             self._bank_busy = False
         self.async_update_listeners()
 
-    def _bank_state(self) -> dict[str, Any]:
+    def _bank_ctl(self) -> dict[str, Any]:
+        """The control's side of the panel state."""
+        sc = self.sched
+        ctl, opts = self.bank_options()
+        return {
+            "dry": not self._bank_live(), "on": bool(sc.get("bank_on")), "foreign": sc.get("bank_foreign"),
+            "can": self.bank_can_control(), "ctl_option": ctl, "options": opts, "fallback": sc.get("bank_fallback"),
+            "prior": sc.get("bank_prior"), "leave": let_go_option(sc.get("bank_fallback"), sc.get("bank_prior"), ctl, opts),
+            "fail": self._bank_fail,
+        }
+
+    async def _async_bank_drive(self, target_w: float, out_max: float) -> None:
+        c, mono = self.conf, time.monotonic()
+        ctl = self.bank_options()[0]
+        mode = self._state(c[CONF_BATTERY_MODE])
+        value, lo, factor = self._bank_output()
+        if mode is None or mode.state in (STATE_UNAVAILABLE, STATE_UNKNOWN) or value is None:
+            return
+        what = self._bank_watch.foreign(mono, value=value, mode=mode.state, control=ctl)
+        if what:
+            await self._async_bank_foreign(what)
+            return
+        if mode.state != ctl and (self._bank_mode_at is None or mono - self._bank_mode_at >= 300):
+            self._bank_mode_at = mono
+            self._bank_watch.note_mode_write()
+            ok = await self._async_call("select", "select_option", {"entity_id": c[CONF_BATTERY_MODE], "option": ctl})
+            self._bank_fail = None if ok else "mode"
+            if not ok:
+                return
+        last = self._bank_step.last
+        w = self._bank_step.want(mono, max(lo, target_w), out_max)
+        if w is None:
+            return
+        ok = await self._async_call(c[CONF_BATTERY_OUTPUT].split(".", 1)[0], "set_value",
+                                    {"entity_id": c[CONF_BATTERY_OUTPUT], "value": round(w / factor, 3)})
+        if ok:
+            self._bank_watch.note_sent(mono, w)
+            self._bank_grid.clear()  # the house sees the new output at once: start the mean anew
+            self._bank_fail = None
+        else:
+            self._bank_step.undo(last, mono)  # tried again after the gap
+            self._bank_fail = "output"
+
+    def _bank_state(self) -> tuple[dict[str, Any], Any, float | None]:
         c, inp, bc = self.conf, self.inputs, self.battery_conf()
         now = dt_util.utcnow()
         today = dt_util.now().date()
@@ -2261,35 +2410,38 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         missing = [k for k, v in (("soc", inp.battery_soc), ("capacity", cap), ("out_max", out_max), ("pv", pv)) if v is None or v == ""]
         mode = self._state(c.get(CONF_BATTERY_MODE))
         state: dict[str, Any] = {
-            "dry": True, "pv_w": pv, "real_w": inp.battery, "out_max_w": out_max, "missing": missing,
+            "pv_w": pv, "real_w": inp.battery, "out_max_w": out_max, "missing": missing,
             "forecast": bool(self._bank_fc), "has_forecast": bool(c.get(CONF_BATTERY_FORECAST)),
             "mode": mode.state if mode is not None else None, "output_id": c.get(CONF_BATTERY_OUTPUT),
-            "cmds_today": self._bank_step.sent,
         }
         if missing:
-            return state
+            return state, None, None
         hours = self._bank_hours(now)
         eff = float(bc.get(CONF_BATTERY_EFFICIENCY) or 100) / 100
         plan = plan_day(hours, soc=float(inp.battery_soc), capacity_kwh=float(cap), out_max_w=float(out_max),
                         efficiency=eff, now=now) if hours else None
+        live = self._bank_live()
+        # Driving it, the bank gives what was sent: its own reading comes minutes late over the cloud.
+        output = self._bank_step.last if live and self._bank_step.last is not None else inp.battery
+        grid = self._bank_grid.add(time.monotonic(), inp.grid) if live else inp.grid
+        if hours and inp.battery_soc >= BANK_FULL_SOC and hours[0].t <= now:
+            # Full, the bank turns its modules down: count what they could make (cautious forecast).
+            pv = max(pv, hours[0].low)
         sp = bank_decide(
-            pv_w=pv, output_w=inp.battery, grid_w=inp.grid, ev_w=inp.ev, car_counts=self.battery_helps(),
+            pv_w=pv, output_w=output, grid_w=grid, ev_w=inp.ev, car_counts=self.battery_helps(),
             soc=inp.battery_soc, reserve=float(bc.get(CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE)),
             out_max_w=float(out_max), charge_w=plan.charge_w_now(hours) if plan else None,
         )
-        if sp is not None:
-            self._bank_step.want(time.monotonic(), sp.w, float(out_max))
         iso = lambda t: t.isoformat(timespec="minutes") if t else None  # noqa: E731
         state.update(
-            want_w=round(sp.w) if sp else None, why=sp.why if sp else None, sent_w=self._bank_step.last,
-            cmds_today=self._bank_step.sent,
+            want_w=round(sp.w) if sp else None, why=sp.why if sp else None,
             plan={
                 "full_at": iso(plan.full_at), "naive_full_at": iso(plan.naive_full_at), "held": plan.held,
                 "clip_kwh": round(plan.clip_wh / 1000, 2), "naive_clip_kwh": round(plan.naive_clip_wh / 1000, 2),
                 "short_kwh": round(plan.short_wh / 1000, 2), "rows": plan_rows(hours, plan),
             } if plan else None,
         )
-        return state
+        return state, sp, float(out_max)
 
     def _unavailable(self) -> list[str]:
         """Mapped power entities that are missing or have no usable state."""

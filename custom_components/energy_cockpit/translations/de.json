@@ -76,6 +76,29 @@
             "name": "Letzter Grund"
           }
         }
+      },
+      "bank_control": {
+        "name": "Balkonspeicher steuern",
+        "state_attributes": {
+          "setpoint": {
+            "name": "Sollwert"
+          },
+          "reason": {
+            "name": "Grund"
+          },
+          "sent": {
+            "name": "Gesendet"
+          },
+          "changes_today": {
+            "name": "Änderungen heute"
+          },
+          "foreign": {
+            "name": "Von außen geändert"
+          },
+          "foreign_at": {
+            "name": "Von außen geändert um"
+          }
+        }
       }
     },
     "select": {
@@ -125,6 +148,9 @@
   "exceptions": {
     "not_controllable": {
       "message": "Die Automatik braucht entweder die Wallbox (Ladestrom und Start/Stopp) oder einen Lademodus mit off, now und einem Sonnenmodus (pv oder smart)."
+    },
+    "bank_not_controllable": {
+      "message": "Dazu braucht es die Module, eine Abgabe-Vorgabe und eine Betriebsart mit einer manuellen Option."
     }
   },
   "issues": {

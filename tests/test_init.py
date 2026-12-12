@@ -2231,3 +2231,85 @@ async def test_balcony_battery_dry_run(fixed_time, hass: HomeAssistant) -> None:
     assert coord.payload()["sources"]["battery"]["bank"]["why"] == "direct"
     await hass.async_block_till_done()
     assert calls == []  # dry run: nothing goes to the bank
+
+
+async def test_balcony_battery_control(fixed_time, hass: HomeAssistant) -> None:
+    """Switched on, the cockpit sets the mode and the output; a change from outside makes it keep out;
+    switched off, it leaves the bank in the mode it had before."""
+    import time
+
+    from pytest_homeassistant_custom_component.common import async_mock_service
+
+    _states(hass)
+    hass.states.async_set("sensor.bank_out", "0", W)
+    hass.states.async_set("sensor.bank_pv", "500", W)
+    hass.states.async_set("sensor.bank_soc", "30", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    hass.states.async_set("number.bank_load", "0", {**W, "min": 0, "max": 800, "step": 10})
+    hass.states.async_set("select.bank_mode", "smartmeter", {"options": ["manual", "smartmeter"]})
+    conf = {**MAPPING, "pv_power": ["sensor.roof"], "battery_power": "sensor.bank_out", "battery_invert": False,
+            "battery_soc": "sensor.bank_soc", "battery_capacity": 3.2, "battery_reserve": 7,
+            "battery_pv": "sensor.bank_pv", "battery_output": "number.bank_load", "battery_mode": "select.bank_mode"}
+    entry = MockConfigEntry(domain=DOMAIN, data=conf)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coord = entry.runtime_data
+    numbers = async_mock_service(hass, "number", "set_value")
+    selects = async_mock_service(hass, "select", "select_option")
+    assert coord.bank_can_control() and coord.bank_options() == ("manual", ["manual", "smartmeter"])
+    assert hass.states.get("switch.energy_cockpit_control_balcony_battery").state == "off"
+
+    # The house takes 700 W from the grid while the sun gives 500 W: switched on, mode to manual, output set.
+    hass.states.async_set("sensor.grid", "0.7", KW)
+    await coord.async_refresh()
+    await coord.async_set_bank({"on": True})
+    await hass.async_block_till_done()
+    assert coord.sched["bank_on"] and coord.sched["bank_prior"] == "smartmeter"
+    assert [c.data["option"] for c in selects] == ["manual"]
+    assert [c.data["value"] for c in numbers] == [700]
+    bank = coord.payload()["sources"]["battery"]["bank"]
+    assert not bank["dry"] and bank["why"] == "direct" and bank["sent_w"] == 700 and bank["leave"] == "smartmeter"
+
+    # The bank follows; the next tick within the gap sends nothing.
+    hass.states.async_set("select.bank_mode", "manual", {"options": ["manual", "smartmeter"]})
+    hass.states.async_set("number.bank_load", "700", {**W, "min": 0, "max": 800, "step": 10})
+    await hass.async_block_till_done()
+    await coord.async_bank_tick()
+    assert len(numbers) == 1 and len(selects) == 1
+
+    # The house now exports: the output goes down once the gap is over (the sun charges again).
+    hass.states.async_set("sensor.grid", "-1.0", KW)
+    await coord.async_refresh()
+    coord._bank_step.at = time.monotonic() - 61
+    await coord.async_bank_tick()
+    assert numbers[-1].data["value"] < 700
+
+    # Someone switches the mode back to smartmeter: the cockpit keeps out and says so.
+    hass.states.async_set("select.bank_mode", "smartmeter", {"options": ["manual", "smartmeter"]})
+    await hass.async_block_till_done()
+    sent = len(numbers)
+    await coord.async_bank_tick()
+    assert coord.sched["bank_foreign"]["what"] == "mode"
+    bank = coord.payload()["sources"]["battery"]["bank"]
+    assert bank["dry"] and bank["foreign"]
+    await coord.async_bank_tick()
+    assert len(numbers) == sent and len(selects) == 1
+    assert any(e["id"] == "bank_foreign" for e in coord.events.items)
+
+    # Taken over again: manual once more; switched off: back to smartmeter.
+    await coord.async_set_bank({"take_over": True})
+    await hass.async_block_till_done()
+    assert coord.sched["bank_foreign"] is None and selects[-1].data["option"] == "manual"
+    hass.states.async_set("select.bank_mode", "manual", {"options": ["manual", "smartmeter"]})
+    await hass.async_block_till_done()
+    await coord.async_set_bank({"on": False})
+    await hass.async_block_till_done()
+    assert not coord.sched["bank_on"] and selects[-1].data["option"] == "smartmeter"
+    # "leave as is": switching off touches nothing.
+    n = len(selects)
+    await coord.async_set_bank({"on": True, "fallback": "keep"})
+    hass.states.async_set("select.bank_mode", "manual", {"options": ["manual", "smartmeter"]})
+    await hass.async_block_till_done()
+    n = len(selects)
+    await coord.async_set_bank({"on": False})
+    assert len(selects) == n

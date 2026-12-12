@@ -76,6 +76,29 @@
             "name": "Last reason"
           }
         }
+      },
+      "bank_control": {
+        "name": "Control balcony battery",
+        "state_attributes": {
+          "setpoint": {
+            "name": "Setpoint"
+          },
+          "reason": {
+            "name": "Reason"
+          },
+          "sent": {
+            "name": "Sent"
+          },
+          "changes_today": {
+            "name": "Changes today"
+          },
+          "foreign": {
+            "name": "Changed from outside"
+          },
+          "foreign_at": {
+            "name": "Changed from outside at"
+          }
+        }
       }
     },
     "select": {
@@ -125,6 +148,9 @@
   "exceptions": {
     "not_controllable": {
       "message": "Charging needs either the wallbox (charging current and start/stop) or a charge mode entity that offers off, now and a solar mode (pv or smart)."
+    },
+    "bank_not_controllable": {
+      "message": "Needs the modules, an output setpoint and a mode select with a manual option."
     }
   },
   "issues": {

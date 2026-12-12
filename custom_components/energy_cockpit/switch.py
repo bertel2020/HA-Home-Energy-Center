@@ -11,7 +11,7 @@ from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import CONF_EV_MODE_ENTITY, CONF_EV_POWER, DOMAIN, NAME
+from .const import CONF_BATTERY_MODE, CONF_BATTERY_OUTPUT, CONF_BATTERY_PV, CONF_EV_MODE_ENTITY, CONF_EV_POWER, DOMAIN, NAME
 from .coordinator import EnergyCockpitConfigEntry, EnergyCockpitCoordinator
 
 
@@ -23,8 +23,13 @@ async def async_setup_entry(
     A mapping change reloads the entry.
     """
     coordinator = entry.runtime_data
-    if coordinator.own_control or (coordinator.conf.get(CONF_EV_POWER) and coordinator.conf.get(CONF_EV_MODE_ENTITY)):
-        async_add_entities([ChargingAutomationSwitch(coordinator)])
+    c = coordinator.conf
+    entities: list[SwitchEntity] = []
+    if coordinator.own_control or (c.get(CONF_EV_POWER) and c.get(CONF_EV_MODE_ENTITY)):
+        entities.append(ChargingAutomationSwitch(coordinator))
+    if c.get(CONF_BATTERY_PV) and c.get(CONF_BATTERY_OUTPUT) and c.get(CONF_BATTERY_MODE):
+        entities.append(BankControlSwitch(coordinator))
+    async_add_entities(entities)
 
 
 class ChargingAutomationSwitch(CoordinatorEntity[EnergyCockpitCoordinator], SwitchEntity):
@@ -78,3 +83,51 @@ class ChargingAutomationSwitch(CoordinatorEntity[EnergyCockpitCoordinator], Swit
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self.coordinator.async_set_schedule({"auto": False})
+
+
+class BankControlSwitch(CoordinatorEntity[EnergyCockpitCoordinator], SwitchEntity):
+    """The cockpit drives the balcony battery's output (off: dry run). Same as in the panel.
+
+    Unavailable while the mode select offers no option the output setpoint applies in.
+    Turning it off leaves the bank in the mode the panel says.
+    """
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "bank_control"
+
+    def __init__(self, coordinator: EnergyCockpitCoordinator) -> None:
+        super().__init__(coordinator)
+        entry_id = coordinator.config_entry.entry_id
+        self._attr_unique_id = f"{entry_id}_bank_control"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, entry_id)}, name=NAME, entry_type=DeviceEntryType.SERVICE,
+        )
+
+    @property
+    def is_on(self) -> bool:
+        return bool(self.coordinator.sched.get("bank_on"))
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.bank_can_control()
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        k = self.coordinator._bank or {}
+        foreign = self.coordinator.sched.get("bank_foreign") or {}
+        return {
+            "setpoint": k.get("want_w"),
+            "reason": k.get("why"),
+            "sent": k.get("sent_w"),
+            "changes_today": k.get("cmds_today"),
+            "foreign": foreign.get("what"),
+            "foreign_at": foreign.get("at"),
+        }
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        if not self.coordinator.bank_can_control():
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="bank_not_controllable")
+        await self.coordinator.async_set_bank({"on": True, "take_over": True})
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self.coordinator.async_set_bank({"on": False})

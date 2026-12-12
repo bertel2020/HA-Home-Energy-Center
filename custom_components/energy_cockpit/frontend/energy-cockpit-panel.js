@@ -23,7 +23,7 @@ const LOOKS = ["soft", "flat"];
 const SEEN_KEY = "energy-cockpit-notices-seen";
 // Recommendations that report something unusual: they go to the notices, not to the tips.
 const ANOMALY = new Set(["long_run", "base_high", "usage_high"]);
-const EVENT_COLOR = { bat_reserve: "bat", bat_full: "bat-in", ev_charged: "ev", ev_plug: "warnc", sched_short: "warnc", price_negative: "ok", ev_foreign: "warnc", ev_stalled: "warnc", ev_fault: "danger" };
+const EVENT_COLOR = { bat_reserve: "bat", bat_full: "bat-in", ev_charged: "ev", ev_plug: "warnc", sched_short: "warnc", price_negative: "ok", ev_foreign: "warnc", bank_foreign: "warnc", ev_stalled: "warnc", ev_fault: "danger" };
 const SCHEMES = ["zeitarchiv", "home_assistant", "modern"];
 const MODE_KEY = "energy-cockpit-mode";
 const FOLD_KEY = "energy-cockpit-car-tabs-folded";
@@ -269,7 +269,7 @@ button.stat.carw:hover{background:color-mix(in srgb,var(--ev) 13%,var(--surface)
 .big span{color:var(--mute)}
 .sub{margin:2px 0 0;color:var(--mute);font-size:14px}
 .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:12px 0 0}
-#bat .stats{grid-template-columns:repeat(2,minmax(0,1fr))}#bat .bank{margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)}#bat .bank h4{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:14px;font-weight:600}#bat .bank p{margin:0 0 10px;color:var(--mute);font-size:13px;line-height:1.45}#bat .bank p.fine{margin:10px 0 0;font-size:12px}#bat .stats>:last-child:nth-child(odd){grid-column:1/-1}
+#bat .stats{grid-template-columns:repeat(2,minmax(0,1fr))}#bat .bank{margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)}#bat .bank h4{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:14px;font-weight:600}#bat .bank p{margin:0 0 10px;color:var(--mute);font-size:13px;line-height:1.45}#bat .bank p.fine{margin:10px 0 0;font-size:12px}#bat .bank p.warn{color:color-mix(in srgb,var(--warnc) 70%,var(--ink))}#bat .bctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:12px}#bat .bctl .fb{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)}#bat .bctl select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:8px;min-height:32px;padding:0 8px}#bat .stats>:last-child:nth-child(odd){grid-column:1/-1}
 @media (min-width:981px){.pgrid{align-items:stretch}.pgrid>#bat{display:flex;flex-direction:column}.pgrid>#bat .chart.soc{flex:1;display:flex;flex-direction:column}.pgrid>#bat .socp{flex:1;display:flex;flex-direction:column;min-height:110px}.pgrid>#bat .chart.soc svg{flex:1;height:auto}}#bat .stat{padding:10px 12px}#bat .stat b{font-size:20px}
 /* Key figures: a white tile with a hairline, an optional coloured symbol, the number large with a quiet unit,
    and a thin bar where the figure has a reference (share of the forecast, of the use, ...). */
@@ -1037,6 +1037,11 @@ class EnergyCockpitPanel extends HTMLElement {
       else if (a === "bal-retry") { this._balAt = 0; this._loadBalance(); }
       else if (a === "dryoff") this._hass.callWS({ type: "energy_cockpit/ev_schedule", dry_run: false }).catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
       else if (a === "takeover") this._hass.callWS({ type: "energy_cockpit/ev_schedule", take_over: true }).catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
+      else if (a === "bank-on" || a === "bank-off" || a === "bank-take") this._bankWS(a === "bank-take" ? { take_over: true } : { on: a === "bank-on", take_over: true });
+    }, { signal });
+    this.shadowRoot.addEventListener("change", (e) => {
+      const s = e.target.closest?.("select[data-bank-fb]");
+      if (s) this._bankWS({ fallback: s.value || null });
     }, { signal });
     this._applyScheme();
     this._applyLook();
@@ -2750,22 +2755,44 @@ class EnergyCockpitPanel extends HTMLElement {
       + this._bankHtml(b.bank));
   }
 
-  // The balcony battery's control as a dry run: what it would set now, and what the plan changes
-  // against charging at once (when it is full, what the peak above its limit loses).
+  _bankWS(change) {
+    this._hass.callWS({ type: "energy_cockpit/bank", ...change }).catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
+  }
+
+  // The balcony battery's control: what it sets (or would set, in the dry run) now, and what the
+  // plan changes against charging at once (when it is full, what the peak above its limit loses).
+  // Admins switch it on and off, take over after a change from outside, and pick the mode it is left in.
   _bankHtml(k) {
     if (!k) return "";
+    const admin = !!this._hass?.user?.is_admin, live = !k.dry, pre = live ? "bank.on." : "bank.";
     const timeZone = this._haTz(), hm = (iso) => new Date(iso).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone });
     const p = k.plan, saved = p ? Math.max(0, p.naive_clip_kwh - p.clip_kwh) : 0;
     const note = k.missing.length ? t("bank.missing", { x: k.missing.map((m) => t(`bank.m.${m}`)).join(", ") })
-      : k.why ? t(`bank.why.${k.why}`, { w: this._fmt(k.want_w) }) : "";
-    const stats = k.missing.length ? "" : this._stat(t("bank.would"), this._fmt(k.sent_w ?? k.want_w), t("bank.real", { w: this._fmt(k.real_w) }))
+      : k.why ? t(`${pre}why.${k.why}`, { w: this._fmt(k.want_w) }) : "";
+    const stats = k.missing.length ? "" : this._stat(t(live ? "bank.on.set" : "bank.would"), this._fmt(k.sent_w ?? k.want_w), t("bank.real", { w: this._fmt(k.real_w) }))
       + (p?.full_at ? this._stat(t("bank.fullAt"), hm(p.full_at), p.held && p.naive_full_at ? t("bank.naiveAt", { x: hm(p.naive_full_at) }) : "") : "")
       + (p && p.naive_clip_kwh >= 0.01 ? this._stat(t("bank.saved"), this._kwh(saved, 2), t("bank.clip", { x: this._kwh(p.naive_clip_kwh, 2) })) : "")
-      + this._stat(t("bank.cmds"), String(k.cmds_today ?? 0), t("bank.cmdsHint"));
+      + this._stat(t("bank.cmds"), String(k.cmds_today ?? 0), t(live ? "bank.on.cmdsHint" : "bank.cmdsHint"));
     const hint = !k.has_forecast ? t("bank.noFc") : !k.forecast ? t("bank.fcWait") : "";
-    return `<div class="bank"><h4>${esc(t("bank.title"))}<span class="badge">${esc(t("bank.dry"))}</span></h4>`
-      + (note ? `<p>${esc(note)}</p>` : "") + (stats ? `<div class="stats">${stats}</div>` : "")
-      + (hint ? `<p class="fine">${esc(hint)}</p>` : "") + "</div>";
+    const badge = k.foreign ? ["bank.paused", "warnc"] : live ? ["bank.live", "ok"] : ["bank.dry", "mute"];
+    const foreign = k.foreign ? `<p class="warn">${esc(t("bank.foreign", { what: t(`bank.fw.${k.foreign.what}`) }))}</p>` : "";
+    const fail = live && k.fail ? `<p class="warn">${esc(t(`bank.fail.${k.fail}`))}</p>` : "";
+    let ctl = "";
+    if (admin && k.can) {
+      const btn = k.foreign ? `<button type="button" class="btn primary" data-act="bank-take">${esc(t("bank.take"))}</button>`
+        : k.on ? `<button type="button" class="btn" data-act="bank-off">${esc(t("bank.stop"))}</button>`
+        : `<button type="button" class="btn primary" data-act="bank-on">${esc(t("bank.start"))}</button>`;
+      const prior = k.prior && k.prior !== k.ctl_option ? k.prior : null;
+      const opts = [["", prior ? t("bank.fb.prior", { x: prior }) : t("bank.fb.keep")], ...(prior ? [["keep", t("bank.fb.keep")]] : []),
+        ...k.options.filter((o) => o !== k.ctl_option && o !== prior).map((o) => [o, o])];
+      const fb = `<label class="fb">${esc(t("bank.fb.label"))}<select data-bank-fb>${opts.map(([v, l]) => `<option value="${esc(v)}"${(k.fallback || "") === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
+      ctl = `<div class="bctl">${btn}${fb}</div>`;
+    } else if (!k.can && k.output_id) {
+      ctl = `<p class="fine">${esc(t("bank.cannot"))}</p>`;
+    }
+    return `<div class="bank"><h4>${esc(t("bank.title"))}<span class="badge" style="--c:var(--${badge[1]})">${esc(t(badge[0]))}</span></h4>`
+      + foreign + fail + (note ? `<p>${esc(note)}</p>` : "") + (stats ? `<div class="stats">${stats}</div>` : "")
+      + (hint ? `<p class="fine">${esc(hint)}</p>` : "") + ctl + "</div>";
   }
 
   // Charge level over the last and next 24 hours: measured as a solid line with a soft area,

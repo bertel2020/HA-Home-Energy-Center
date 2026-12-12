@@ -141,3 +141,52 @@ def test_stepper_waits_for_a_real_change() -> None:
     assert st.want(500, 30, 800) is None
     assert st.want(600, 900, 800) == 800
     assert st.sent == 5
+
+
+def test_control_and_let_go_options() -> None:
+    from custom_components.energy_cockpit.bank import control_option, let_go_option
+
+    assert control_option(["manual", "smartmeter"]) == "manual"
+    assert control_option(["Smart", "Benutzerdefiniert"]) == "Benutzerdefiniert"
+    assert control_option(["auto"]) is None and control_option(None) is None
+    opts = ["manual", "smartmeter"]
+    assert let_go_option(None, "smartmeter", "manual", opts) == "smartmeter"
+    assert let_go_option(None, "manual", "manual", opts) is None  # it was in manual already: leave it
+    assert let_go_option("keep", "smartmeter", "manual", opts) is None
+    assert let_go_option("smartmeter", None, "manual", opts) == "smartmeter"
+    assert let_go_option("gone", "smartmeter", "manual", opts) == "smartmeter"
+
+
+def test_watch_tells_own_values_from_foreign_ones() -> None:
+    from custom_components.energy_cockpit.bank import Watch
+
+    w = Watch()
+    # Nothing sent yet, mode never seen in manual: nothing is foreign.
+    assert w.foreign(0, value=300, mode="smartmeter", control="manual") is None
+    w.note_sent(0, 300)
+    w.note_sent(100, 500)
+    assert w.foreign(110, value=300, mode="manual", control="manual") is None  # an older own value, late over the cloud
+    assert w.foreign(120, value=510, mode="manual", control="manual") is None  # within the tolerance
+    assert w.foreign(130, value=0, mode="manual", control="manual") == "output"
+    assert w.foreign(140, value=500, mode="smartmeter", control="manual") == "mode"
+    w.note_mode_write()  # the cockpit itself chose the mode: until it is seen, no complaint
+    assert w.foreign(150, value=500, mode="smartmeter", control="manual") is None
+    # Values sent long ago no longer count, and without a recent one there is nothing to compare.
+    assert w.foreign(5000, value=0, mode="manual", control="manual") is None
+
+
+def test_smooth_and_stepper_undo() -> None:
+    from custom_components.energy_cockpit.bank import Smooth, Stepper
+
+    s = Smooth(window_s=120)
+    assert s.add(0, 100) == 100 and s.add(60, 300) == 200
+    assert s.add(150, None) == 200  # nothing new: the mean stays
+    assert s.add(170, 500) == 400  # the first one is older than two minutes
+    s.clear()
+    assert s.mean() is None
+
+    st = Stepper()
+    assert st.want(0, 300, 800) == 300 and st.sent == 1
+    st.undo(None, 0)
+    assert st.last is None and st.sent == 0
+    assert st.want(1, 300, 800) == 300

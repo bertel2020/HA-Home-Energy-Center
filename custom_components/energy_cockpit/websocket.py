@@ -18,7 +18,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from .config_flow import clean, full_schema, validate
 from .const import (
     CONF_EV_MODE_ENTITY, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_BALANCE, WS_CONFIG,
-    WS_CONFIG_SET, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_HISTORY, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST,
+    WS_BANK, WS_CONFIG_SET, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_HISTORY, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST,
 )
 from .model import UNIT_FACTORS
 from .sessions import UNITS
@@ -32,6 +32,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_history)
     websocket_api.async_register_command(hass, ws_ev_control)
     websocket_api.async_register_command(hass, ws_ev_schedule)
+    websocket_api.async_register_command(hass, ws_bank)
     websocket_api.async_register_command(hass, ws_balance)
     websocket_api.async_register_command(hass, ws_sessions)
     websocket_api.async_register_command(hass, ws_sessions_period)
@@ -214,6 +215,31 @@ async def ws_ev_schedule(
         connection.send_error(msg["id"], "not_controllable", "Needs the wallbox, or a charge mode entity with off, now and a solar mode")
         return
     await coordinator.async_set_schedule({k: v for k, v in msg.items() if k not in ("type", "id")})
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): WS_BANK,
+        vol.Optional("on"): bool,
+        vol.Optional("take_over"): True,
+        vol.Optional("fallback"): vol.Any(None, vol.All(str, vol.Length(min=1, max=64))),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_bank(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Balcony battery: drive it or not, take over again, the mode it is left in. Admins only."""
+    coordinator = _coordinator(hass)
+    if coordinator is None:
+        connection.send_error(msg["id"], "not_loaded", "Energy Cockpit is not loaded")
+        return
+    if msg.get("on") and not coordinator.bank_can_control():
+        connection.send_error(msg["id"], "not_controllable", "Needs the modules, an output number and a mode select with a manual option")
+        return
+    await coordinator.async_set_bank({k: v for k, v in msg.items() if k not in ("type", "id")})
     connection.send_result(msg["id"])
 
 

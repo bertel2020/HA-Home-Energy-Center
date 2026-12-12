@@ -49,6 +49,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: EnergyCockpitConfigEntr
     when the entry is disabled or removed."""
     coordinator = entry.runtime_data
     if entry.disabled_by:  # off for good: leave the wallbox as the settings say; a reload leaves it alone
+        await coordinator.async_bank_let_go("disabled")
         await coordinator.async_let_go("disabled")
     coordinator.closing = True
     await coordinator.async_save_sessions()
@@ -69,6 +70,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: EnergyCockpitConfigEntr
     does too, so only here is it clear that the cockpit is gone."""
     coordinator = hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
     if isinstance(coordinator, EnergyCockpitCoordinator):
+        await coordinator.async_bank_let_go("removed")
         await coordinator.async_let_go("removed", unloaded=True)
     async_remove_panel(hass)
     repairs.remove_all(hass, entry.entry_id)
