@@ -38,7 +38,7 @@ const onOff = (st) => {
 // Extras of one PV system live in the draft as flat keys (pvx~field~sensor), so pickers, clearing,
 // numbers and errors work like everywhere else; saving folds them back into pv_extras.
 const PVX = {
-  energy: { kind: "energy", help: true },
+  energy: { kind: "meter", help: true },
   status: { kind: "status", help: true },
   fault: { kind: "fault", help: true },
   peak_kw: { t: "num", unit: "kWp", min: 0.1, max: 1000, step: 0.01, help: true },
@@ -65,7 +65,7 @@ const KINDS = {
   enable: (id) => /^(switch|input_boolean|button|input_button)\./.test(id) && !own(id),
   disable: (id) => /^(button|input_button)\./.test(id) && !own(id),
   binary: (id) => id.startsWith("binary_sensor.") && !own(id),
-  energy: (id, st) => id.startsWith("sensor.") && ["Wh", "kWh", "MWh"].includes(unitOf(st)) && String(st.attributes.state_class || "").startsWith("total") && !own(id),
+  meter: (id, st) => id.startsWith("sensor.") && ["Wh", "kWh", "MWh"].includes(unitOf(st)) && String(st.attributes.state_class || "").startsWith("total") && !own(id),
   // Plugged in: a binary sensor, or the wallbox status as text (A to F, "charging", ...).
   plug: (id, st) => (id.startsWith("binary_sensor.") && !own(id)) || textSensor(id, st),
   enstate: (id, st) => (/^(binary_sensor|switch)\./.test(id) && !own(id)) || textSensor(id, st),
@@ -101,6 +101,8 @@ const SECTIONS = [
   { id: "grid", icon: "grid", fields: [
     { k: "grid_power", kind: "power", req: true, help: true },
     { k: "grid_invert", t: "bool", help: true, sign: "grid_power" },
+    { k: "grid_import_energy", kind: "meter", when: "grid_power", help: true },
+    { k: "grid_export_energy", kind: "meter", when: "grid_power", help: true },
     { k: "house_power", kind: "power", adv: true, help: true },
     { k: "stale_minutes", t: "num", unit: "min", min: 0, max: 60, step: 1, def: 0, adv: true, help: true },
   ] },
@@ -670,6 +672,8 @@ export class SettingsView {
       for (const r of [...ROLES, "battery_pv"]) [this.draft[r]].flat().filter(Boolean).forEach((id) => taken.add(id));
       for (const [k, v] of Object.entries(this.draft)) if (k.startsWith("pvx~strings~")) v.forEach((id) => taken.add(id));
     }
+    for (const [a, b] of [["grid_import_energy", "grid_export_energy"], ["grid_export_energy", "grid_import_energy"]])
+      if (f.k === a && this.draft[b]) taken.add(this.draft[b]);
     if (ROLES.includes(f.k)) for (const r of ROLES) if (r !== f.k) [this.draft[r]].flat().filter(Boolean).forEach((id) => taken.add(id));
     const ok = KINDS[f.kind];
     const list = Object.entries(this.hass.states)

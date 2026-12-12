@@ -11,6 +11,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
 
 from custom_components.energy_cockpit.const import DOMAIN
+from custom_components.energy_cockpit.history import meter_series
 
 from .test_init import MAPPING, _states
 
@@ -83,3 +84,45 @@ async def test_yield_comes_from_the_inverters_counter(hass: HomeAssistant, hass_
     assert got["today"] == 3.0
     # On the first of a month yesterday belongs to the month before.
     assert got["month"] == (3.0 if today.day == 1 else 7.0)
+
+
+async def test_grid_counters_beat_the_power_sensor(hass: HomeAssistant, hass_ws_client) -> None:
+    _states(hass)
+    meter = {"unit_of_measurement": "kWh", "state_class": "total_increasing"}
+    hass.states.async_set("sensor.bought", "1000", meter)
+    hass.states.async_set("sensor.sold", "500", meter)
+    entry = MockConfigEntry(domain=DOMAIN, data={**MAPPING, "grid_import_energy": "sensor.bought",
+                                                 "grid_export_energy": "sensor.sold"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    start = dt_util.start_of_local_day() - timedelta(days=1)
+    async_import_statistics(hass, {
+        "has_mean": True, "has_sum": False, "name": None, "source": "recorder",
+        "statistic_id": "sensor.grid", "unit_of_measurement": "kW",
+    }, [{"start": start + timedelta(hours=i), "mean": 1.5, "min": 1.5, "max": 1.5} for i in range(4)])
+    # Import and export within the same hour, which the mean power cannot show.
+    for eid, step in (("sensor.bought", 2.0), ("sensor.sold", 0.5)):
+        async_import_statistics(hass, {
+            "has_mean": False, "has_sum": True, "name": None, "source": "recorder",
+            "statistic_id": eid, "unit_of_measurement": "kWh",
+        }, [{"start": start + timedelta(hours=i), "state": 100 + i * step, "sum": i * step} for i in range(4)])
+    await async_wait_recording_done(hass)
+
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "energy_cockpit/history"})
+    res = (await client.receive_json())["result"]
+    second = res["hours"][1]["snapshot"]
+    assert second["grid_import"] == 2000.0 and second["grid_export"] == 500.0 and second["house"] == 1500.0
+    assert "sensor.bought" not in res["missing"]
+
+
+def test_a_counter_after_a_gap_is_not_counted_twice() -> None:
+    hour = timedelta(hours=1)
+    t0 = dt_util.as_utc(dt_util.start_of_local_day())
+    rows = [{"start": (t0 + hour * i).timestamp(), "change": c} for i, c in ((0, 1.0), (1, 1.0), (4, 6.0))]
+    # The power sensor kept reporting: hours 2 and 3 are counted already.
+    assert meter_series(rows, {t0 + hour * 3: 500.0}) == {t0: 1000.0, t0 + hour: 1000.0}
+    # It was gone too, as after a restart: the counter caught up, and that counts.
+    assert meter_series(rows, {})[t0 + hour * 4] == 6000.0

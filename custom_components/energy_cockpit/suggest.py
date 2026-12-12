@@ -13,7 +13,7 @@ from typing import Any
 
 from .const import (
     CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_FEED_IN,
-    CONF_GRID_INVERT, CONF_GRID_POWER, CONF_PRICE, CONF_PRICE_ENTITY, CONF_PV_POWER,
+    CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_PRICE, CONF_PRICE_ENTITY, CONF_PV_POWER,
 )
 
 Lookup = Callable[[str], "str | None"]
@@ -32,6 +32,7 @@ def suggest(
     power_of: Lookup,
     soc_of: Lookup,
     is_price: Callable[[str], bool],
+    is_meter: Callable[[str], bool] = lambda _: False,
 ) -> dict[str, Any]:
     """Role mapping from Energy dashboard preferences; only what could be found."""
     out: dict[str, Any] = {}
@@ -61,6 +62,12 @@ def suggest(
             out[CONF_GRID_POWER] = grid
             if inverted:
                 out[CONF_GRID_INVERT] = True
+        # Only a single register per direction: one of several tariffs would miss the rest.
+        for key, field, old in ((CONF_GRID_IMPORT_ENERGY, "stat_energy_from", "flow_from"),
+                                (CONF_GRID_EXPORT_ENERGY, "stat_energy_to", "flow_to")):
+            found = [e for s in grids for e in [s.get(field), *(f.get(field) for f in s.get(old) or [])] if e]
+            if len(found) == 1 and is_meter(found[0]):
+                out[key] = found[0]
         price_entity = g.get("entity_energy_price") or frm.get("entity_energy_price")
         price = g.get("number_energy_price") if g.get("number_energy_price") is not None else frm.get("number_energy_price")
         feed_in = g.get("number_energy_price_export")

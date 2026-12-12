@@ -400,5 +400,9 @@ async def ws_suggest(
     def is_price(eid: str) -> bool:
         return str(attrs(eid).get(ATTR_UNIT_OF_MEASUREMENT, "")).replace(" ", "").lower() in PRICE_UNITS
 
-    config = suggest(prefs, is_power=is_power, power_of=power_of, soc_of=soc_of, is_price=is_price)
+    def is_meter(eid: str) -> bool:
+        return (str(attrs(eid).get(ATTR_UNIT_OF_MEASUREMENT, "")).lower() in ("wh", "kwh", "mwh")
+                and str(attrs(eid).get("state_class", "")).startswith("total"))
+
+    config = suggest(prefs, is_power=is_power, power_of=power_of, soc_of=soc_of, is_price=is_price, is_meter=is_meter)
     connection.send_result(msg["id"], {"config": config})

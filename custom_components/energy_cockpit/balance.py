@@ -79,7 +79,7 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
         "battery_in_kwh": r(acc["bat_in"]),
         "battery_out_kwh": r(acc["bat_out"]),
         "self_sufficiency": r(acc["own"] / acc["house"], 3) if acc["house"] > 0 else None,
-        "self_consumption": r((acc["pv"] - acc["exp"]) / acc["pv"], 3) if acc["pv"] > 0 else None,
+        "self_consumption": r(max(0.0, acc["pv"] - acc["exp"]) / acc["pv"], 3) if acc["pv"] > 0 else None,
         "import_cost_eur": r(acc["imp_cost"], 2),
         "feed_in_eur": r(revenue, 2),
         "net_cost_eur": r(net, 2),

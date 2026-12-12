@@ -103,6 +103,10 @@ class Inputs:
     ev_soc: float | None = None
     consumers: dict[str, float | None] = field(default_factory=dict)
     house_meter: float | None = None
+    # Past hours only, from the grid meter's counters: both directions on their own, since one hour
+    # can hold import and export. None: taken from the sign of ``grid``.
+    grid_import: float | None = None
+    grid_export: float | None = None
     # Key in ``pv`` of the battery's own modules (Anker Solarbank): DC, behind the battery.
     # ``battery`` is then only what the battery and the house network exchange.
     bank_pv: str | None = None
@@ -172,6 +176,8 @@ def compute(inputs: Inputs) -> Snapshot:
 
     estimated = False
     grid = inputs.grid
+    if grid is None and inputs.grid_import is not None and inputs.grid_export is not None:
+        grid = inputs.grid_import - inputs.grid_export
     if grid is None:
         warnings.append("grid_unavailable")
         if inputs.house_meter is None:
@@ -189,9 +195,12 @@ def compute(inputs: Inputs) -> Snapshot:
 
     grid_import = max(0.0, grid)
     grid_export = max(0.0, -grid)
+    if not estimated:
+        grid_import = grid_import if inputs.grid_import is None else inputs.grid_import
+        grid_export = grid_export if inputs.grid_export is None else inputs.grid_export
 
     # Balance: everything that comes in minus what goes out.
-    house = max(0.0, grid + pv_total + battery)
+    house = max(0.0, grid_import - grid_export + pv_total + battery)
 
     # Attribution. Export comes from PV first, the rest from the battery.
     pv_to_grid = min(pv_total, grid_export)

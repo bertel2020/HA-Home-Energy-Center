@@ -15,7 +15,7 @@ from .const import (
     BATTERY_SETTINGS, CONF_EV_MAX_CURRENT, CONF_EV_MIN_CURRENT, CONF_EV_START_DELAY, CONF_EV_STOP_DELAY,
     DEFAULT_EV_START_DELAY, DEFAULT_EV_STOP_DELAY, CONF_EV_ON_STOP, CONF_EV_FAILSAFE, DEFAULT_EV_ON_STOP, ON_STOP_CHOICES,
     CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT,
-    CONF_BATTERY_FAULT, CONF_BATTERY_FORECAST, CONF_BATTERY_TEMP, CONF_BATTERY_MAX_SOC, CONF_BATTERY_MODE, CONF_BATTERY_OUTPUT, CONF_BATTERY_PV,
+    CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY, CONF_BATTERY_FAULT, CONF_BATTERY_FORECAST, CONF_BATTERY_TEMP, CONF_BATTERY_MAX_SOC, CONF_BATTERY_MODE, CONF_BATTERY_OUTPUT, CONF_BATTERY_PV,
     CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, CONF_EV_CAR_PLUGGED, CONF_EV_CONNECTED, CONF_EV_CONSUMPTION,
     CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_CAR_LIMIT,
     CONF_EV_FAULT, CONF_EV_STATUS, CONF_EV_PHASE_SWITCH, CONF_EV_ENERGY, CONF_EV_CALENDAR, CONF_EV_NOTIFY, CONF_EV_CO2, CONF_EV_CAR_LIMIT_WRITE, CONF_EV_CONSUMPTION_ENTITY, CONF_EV_REFRESH, CONF_EV_SOC_MORE, CONF_EV_WEATHER, CONF_EV_COLD_SENSOR, CONF_EV_ODOMETER,
@@ -86,6 +86,8 @@ def grid_schema(v: dict[str, Any]) -> vol.Schema:
     return vol.Schema({
         vol.Required(CONF_GRID_POWER, default=v.get(CONF_GRID_POWER, vol.UNDEFINED)): POWER,
         vol.Required(CONF_GRID_INVERT, default=v.get(CONF_GRID_INVERT, False)): SWITCH,
+        _opt(CONF_GRID_IMPORT_ENERGY, v): ENERGY,
+        _opt(CONF_GRID_EXPORT_ENERGY, v): ENERGY,
         _opt(CONF_HOUSE_POWER, v): POWER,
         vol.Required(CONF_STALE_MINUTES, default=v.get(CONF_STALE_MINUTES, DEFAULT_STALE_MINUTES)): MINUTES,
     })
@@ -190,6 +192,18 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
     for key in POWER_LIST_KEYS:
         for entity_id in data.get(key) or []:
             check(key, entity_id)
+    for key in (CONF_GRID_IMPORT_ENERGY, CONF_GRID_EXPORT_ENERGY):
+        if not data.get(key):
+            continue
+        state = hass.states.get(data[key])
+        if state is None:
+            errors[key] = "entity_not_found"
+        elif not state.attributes.get("restored") and (
+                str(state.attributes.get(ATTR_UNIT_OF_MEASUREMENT, "")).lower() not in ("wh", "kwh", "mwh")
+                or not str(state.attributes.get("state_class", "")).startswith("total")):
+            errors[key] = "invalid_energy_meter"
+    if data.get(CONF_GRID_EXPORT_ENERGY) and data.get(CONF_GRID_EXPORT_ENERGY) == data.get(CONF_GRID_IMPORT_ENERGY):
+        errors[CONF_GRID_EXPORT_ENERGY] = "duplicate"
     for key in (CONF_PRICE_ENTITY, CONF_FEED_IN_ENTITY, CONF_DYN_PRICE_ENTITY):
         if not data.get(key):
             continue

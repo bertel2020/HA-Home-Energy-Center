@@ -11,6 +11,9 @@ NAME: Final = "Energy Cockpit"
 CONF_GRID_POWER: Final = "grid_power"
 CONF_GRID_INVERT: Final = "grid_invert"
 CONF_HOUSE_POWER: Final = "house_power"
+# The grid meter's counters (kWh, rising): past hours then come from them instead of the power sensor.
+CONF_GRID_IMPORT_ENERGY: Final = "grid_import_energy"
+CONF_GRID_EXPORT_ENERGY: Final = "grid_export_energy"
 CONF_PV_POWER: Final = "pv_power"
 # Optional extras per PV system, keyed by its power sensor: {energy, status, fault, peak_kw, strings}.
 CONF_PV_EXTRAS: Final = "pv_extras"

@@ -22,7 +22,7 @@ from homeassistant.util import dt as dt_util
 from .const import (
     CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_PV, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER,
     CONF_EV_SOC, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE_ENTITY,
-    CONF_PV_EXTRAS, CONF_PV_POWER, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT, PRICE_UNITS,
+    CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY, CONF_PV_EXTRAS, CONF_PV_POWER, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT, PRICE_UNITS,
 )
 from .calibrate import tuned
 from .model import Inputs, Snapshot, compute
@@ -58,6 +58,8 @@ def _inputs_at(conf: dict[str, Any], means: dict[str, Series], t: datetime) -> I
         ev_soc=get(conf.get(CONF_EV_SOC)),
         consumers={e: get(e) for e in conf.get(CONF_CONSUMERS, [])},
         house_meter=get(conf.get(CONF_HOUSE_POWER)),
+        grid_import=get(conf.get(CONF_GRID_IMPORT_ENERGY)),
+        grid_export=get(conf.get(CONF_GRID_EXPORT_ENERGY)),
     )
 
 
@@ -123,7 +125,7 @@ def _totals(entries: list[tuple[datetime, Snapshot]], price_at: Callable[[dateti
         "base_load_w": round(min((s.rest if s.rest is not None else max(0.0, s.house - s.ev)
                                   for t, s in valid if t.astimezone(tz).hour < 5), default=0.0)),
         "self_sufficiency": round(own / house, 3) if house > 0 else None,
-        "self_consumption": round((pv - export) / pv, 3) if pv > 0 else None,
+        "self_consumption": round(max(0.0, pv - export) / pv, 3) if pv > 0 else None,
         "cost_eur": round(cost, 2),
         "feed_in_eur": round(export * feed_in, 2),
         "savings_eur": round(no_pv - cost + export * feed_in, 2),
@@ -255,7 +257,7 @@ def build_timeline(
             "has_solar_forecast": bool(forecast_wh),
             "profile_days": PROFILE_DAYS,
         },
-        "missing": sorted(e for e in _power_ids(conf) if not means.get(e)),
+        "missing": sorted(e for e in [*_power_ids(conf), *_grid_meters(conf)] if not means.get(e)),
     }
 
 
@@ -350,6 +352,25 @@ def _power_ids(conf: dict[str, Any]) -> list[str]:
     return [i for i in dict.fromkeys(ids) if i]
 
 
+def _grid_meters(conf: dict[str, Any]) -> list[str]:
+    return [e for k in (CONF_GRID_IMPORT_ENERGY, CONF_GRID_EXPORT_ENERGY) if (e := conf.get(k))]
+
+
+def meter_series(rows: list[dict[str, Any]], power: Series) -> Series:
+    """A counter's kWh per hour as the mean power in W that hour.
+
+    After a gap the first hour holds everything counted meanwhile. That is kept only where the
+    power sensor missed the gap too; where it has the hours, they would be counted twice.
+    """
+    seen = {dt_util.utc_from_timestamp(r["start"]) for r in rows}
+    out: Series = {}
+    for r in rows:
+        t = dt_util.utc_from_timestamp(r["start"])
+        if r.get("change") is not None and (t - HOUR in seen or t - HOUR not in power):
+            out[t] = max(0.0, r["change"]) * 1000
+    return out
+
+
 # ---------------------------------------------------------------- Home Assistant side
 
 
@@ -378,6 +399,15 @@ async def async_statistics(
                 for r in items
                 if r.get("mean") is not None
             }
+    if meters := set(_grid_meters(conf)):
+        # One hour more in front, to tell a gap from the start of the range.
+        rows = await get_instance(hass).async_add_executor_job(
+            statistics_during_period, hass, start - HOUR, end, meters, "hour", {"energy": "kWh"}, {"change"}
+        )
+        power_w = out.get(conf.get(CONF_GRID_POWER), {})
+        first = dt_util.as_utc(start)
+        for eid, items in rows.items():
+            out[eid] = {t: w for t, w in meter_series(items, power_w).items() if t >= first}
     return out
 
 

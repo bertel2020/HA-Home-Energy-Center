@@ -10,7 +10,7 @@ DEVICE_POWER = {"sensor.kostal_kwh": "sensor.kostal_w", "sensor.bat_out_kwh": "s
 def _run(prefs):
     return suggest(prefs, is_power=POWER.__contains__, power_of=DEVICE_POWER.get,
                    soc_of=lambda e: "sensor.bat_soc" if e == "sensor.bat_w" else None,
-                   is_price=lambda e: e == "sensor.epex")
+                   is_price=lambda e: e == "sensor.epex", is_meter=lambda e: e.endswith("_kwh"))
 
 
 def test_suggest_uses_power_sensors_and_device_siblings():
@@ -32,7 +32,7 @@ def test_suggest_uses_power_sensors_and_device_siblings():
         ],
     }
     assert _run(prefs) == {
-        "grid_power": "sensor.grid_w", "grid_invert": True, "price": 30.0, "feed_in": 14.54,
+        "grid_power": "sensor.grid_w", "grid_invert": True, "grid_import_energy": "sensor.grid_kwh", "price": 30.0, "feed_in": 14.54,
         "pv_power": ["sensor.kostal_w", "sensor.pv_w"],
         "battery_power": "sensor.bat_w", "battery_soc": "sensor.bat_soc",
         "consumers": ["sensor.wp_w"],
@@ -42,3 +42,10 @@ def test_suggest_uses_power_sensors_and_device_siblings():
 def test_suggest_price_sensor_and_empty_prefs():
     assert _run(None) == {}
     assert _run({"energy_sources": [{"type": "grid", "entity_energy_price": "sensor.epex"}]}) == {"price_entity": "sensor.epex"}
+
+
+def test_suggest_grid_counters_only_with_a_single_register():
+    one = {"energy_sources": [{"type": "grid", "stat_energy_from": "sensor.in_kwh", "stat_energy_to": "sensor.out_kwh"}]}
+    assert _run(one) == {"grid_import_energy": "sensor.in_kwh", "grid_export_energy": "sensor.out_kwh"}
+    two = {"energy_sources": [{"type": "grid", "flow_from": [{"stat_energy_from": "sensor.ht_kwh"}, {"stat_energy_from": "sensor.nt_kwh"}]}]}
+    assert _run(two) == {}
