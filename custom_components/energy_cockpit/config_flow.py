@@ -24,7 +24,7 @@ from .const import (
     DEFAULT_EV_TARGET,
     CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_CAPACITY, CONF_EV_CAPACITY_ENTITY,
     CONF_EV_POWER, CONF_EV_SOC, CONF_FEED_IN, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER,
-    CONF_FEED_IN_ENTITY, CONF_PRICE, CONF_PRICE_ENTITY, CONF_PV_EXTRAS, CONF_PV_POWER, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
+    CONF_FEED_IN_ENTITY, CONF_PRICE, CONF_PRICE_ENTITY, CONF_PV_EXTRAS, CONF_PV_POWER, CONF_CONSUMER_METERS, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
     DEFAULT_PRICE_CT, DEFAULT_STALE_MINUTES, DOMAIN, NAME, PRICE_UNITS,
 )
 from .model import SETTING_UNITS, UNIT_FACTORS
@@ -319,6 +319,21 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
             strings.add(entity_id)
             if found:
                 errors[f"pvx~strings~{pv_id}"] = found["code"]
+    used: set[str] = set()
+    for device, meter_id in (data.get(CONF_CONSUMER_METERS) or {}).items():
+        if device not in (data.get(CONF_CONSUMERS) or []):
+            errors[CONF_CONSUMER_METERS] = "invalid"
+            continue
+        meter = hass.states.get(meter_id)
+        if meter is None:
+            errors[f"cm~{device}"] = "entity_not_found"
+        elif not meter.attributes.get("restored") and (
+                str(meter.attributes.get(ATTR_UNIT_OF_MEASUREMENT, "")).lower() not in ("wh", "kwh", "mwh")
+                or not str(meter.attributes.get("state_class", "")).startswith("total")):
+            errors[f"cm~{device}"] = "invalid_energy_meter"
+        elif meter_id in used:
+            errors[f"cm~{device}"] = "duplicate"
+        used.add(meter_id)
     # Symbols only for sensors still in the list.
     listed = set(data.get(CONF_PV_POWER) or []) | set(data.get(CONF_CONSUMERS) or [])
     if any(e not in listed for e in data.get(CONF_ICONS) or {}):
@@ -348,6 +363,7 @@ def full_schema() -> vol.Schema:
     fields[vol.Optional(CONF_ICONS)] = vol.Schema({str: vol.All(str, vol.Match(r"^[a-z]{2,16}$"))})
     # Own display names for the same sensors, trimmed; an empty name means the entity's own.
     fields[vol.Optional(CONF_NAMES)] = vol.Schema({str: vol.All(str, str.strip, vol.Length(min=1, max=40))})
+    fields[vol.Optional(CONF_CONSUMER_METERS)] = vol.Schema({str: str})
     fields[vol.Optional(CONF_PV_EXTRAS)] = vol.Schema({str: vol.Schema({
         vol.Optional("energy"): str,
         vol.Optional("status"): str,

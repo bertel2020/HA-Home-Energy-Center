@@ -35,7 +35,7 @@ def test_suggest_uses_power_sensors_and_device_siblings():
         "grid_power": "sensor.grid_w", "grid_invert": True, "grid_import_energy": "sensor.grid_kwh", "price": 30.0, "feed_in": 14.54,
         "pv_power": ["sensor.kostal_w", "sensor.pv_w"],
         "battery_power": "sensor.bat_w", "battery_soc": "sensor.bat_soc",
-        "consumers": ["sensor.wp_w"],
+        "consumers": ["sensor.wp_w"], "consumer_meters": {"sensor.wp_w": "sensor.wp_kwh"},
     }
 
 

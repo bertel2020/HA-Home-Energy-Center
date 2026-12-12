@@ -47,8 +47,12 @@ const PVX = {
 const pvxKey = (field, id) => `pvx~${field}~${id}`;
 // The battery's own modules are no system of their own: their status and fault are the battery's.
 const BANK_PVX = ["energy", "peak_kw", "strings"];
+// A device's own energy counter lives in the draft as cm~sensor; saving folds it into consumer_meters.
+const cmKey = (id) => `cm~${id}`;
+const cmField = (id) => (FIELDS[cmKey(id)] ??= { k: cmKey(id), tk: "cmeter", kind: "meter", help: true, dev: id, section: "loads" });
 const flatten = (config) => {
-  const { pv_extras: extras, ...out } = config;
+  const { pv_extras: extras, consumer_meters: meters, ...out } = config;
+  for (const [id, meter] of Object.entries(meters || {})) out[cmField(id).k] = meter;
   for (const [id, x] of Object.entries(extras || {})) for (const [field, v] of Object.entries(x)) out[pvxKey(field, id)] = structuredClone(v);
   return out;
 };
@@ -91,88 +95,118 @@ const KINDS = {
   fcast: (id, st) => id.startsWith("sensor.") && !own(id) && ["Wh", "kWh", "W", "kW"].includes(unitOf(st)),
 };
 
-// adv: behind "more options"; when: only shown once that field has a value; unless: hidden once it has one;
-// grp: the sub-group of a section with groups; need: a note while empty says what is missing without it;
+// Every section shows its roles as tiles; a tile opens its fields in a dialog.
+// when: only shown once that field has a value; unless: hidden once it has one;
+// need: a note while empty says what is missing without it;
 // sign: a sign switch that says live what the power sensor's value means with it; t "name": the own name of the sensor in "of";
 // rename: the chosen sensor gets an own display name; button: only shown while that field holds a button; helper: while it holds a helper or a button; ent: the number may come from an entity of
 // that kind instead, stored as <key>_entity, with the number kept as the fallback.
 // Labels and help texts come from i18n.js: set.sec.<id>, set.f.<key>, set.h.<key> (help: true).
 const SECTIONS = [
-  { id: "grid", icon: "grid", fields: [
+  { id: "grid", color: "grid", tiles: [
+    { id: "grid", icon: "grid", keys: ["grid_power", "grid_invert", "stale_minutes"] },
+    { id: "import", ui: "balance", keys: ["grid_import_energy"] },
+    { id: "export", ui: "balance", keys: ["grid_export_energy"] },
+    { id: "house", icon: "house", keys: ["house_power"], opt: true },
+  ], fields: [
     { k: "grid_power", kind: "power", req: true, help: true },
     { k: "grid_invert", t: "bool", help: true, sign: "grid_power" },
     { k: "grid_import_energy", kind: "meter", when: "grid_power", help: true },
     { k: "grid_export_energy", kind: "meter", when: "grid_power", help: true },
-    { k: "house_power", kind: "power", adv: true, help: true },
-    { k: "stale_minutes", t: "num", unit: "min", min: 0, max: 60, step: 1, def: 0, adv: true, help: true },
+    { k: "house_power", kind: "power", help: true },
+    { k: "stale_minutes", t: "num", unit: "min", min: 0, max: 60, step: 1, def: 0, help: true },
   ] },
-  { id: "sources", icon: "sun", fields: [
+  { id: "sun", color: "pv", list: "pv_power", fields: [
     { k: "pv_power", kind: "power", multi: true, help: true },
+  ] },
+  { id: "battery", color: "bat-in", tiles: [
+    { id: "battery", ui: "battery", keys: ["battery_power", "battery_invert", "battery_fault", "battery_temp"] },
+    { id: "soc", ui: "target", keys: ["battery_soc"] },
+    { id: "capacity", ui: "sliders", keys: ["battery_capacity", "battery_reserve", "battery_max_discharge", "battery_efficiency"], sub: "battery_reserve" },
+    { id: "modules", ui: "sun", keys: ["battery_pv", "battery_forecast", "battery_output", "battery_mode", "battery_max_soc"], opt: true },
+  ], fields: [
     { k: "battery_power", kind: "power", help: true, rename: true },
     { k: "battery_soc", kind: "soc", when: "battery_power" },
-    { k: "battery_capacity", t: "num", unit: "kWh", min: 0.1, max: 250, step: 0.1, when: "battery_power", help: true, ent: "kwh" },
+    { k: "battery_capacity", t: "num", unit: "kWh", min: 0.1, max: 250, step: 0.1, when: "battery_power", need: true, help: true, ent: "kwh" },
     { k: "battery_reserve", t: "num", unit: "%", min: 0, max: 100, step: 1, def: 10, when: "battery_power", help: true, ent: "pct" },
     { k: "battery_invert", t: "bool", when: "battery_power", help: true, sign: "battery_power" },
-    { k: "battery_max_discharge", t: "num", unit: "W", min: 50, max: 50000, step: 10, when: "battery_power", adv: true, help: true, ent: "w" },
-    { k: "battery_efficiency", t: "num", unit: "%", min: 30, max: 100, step: 1, when: "battery_power", adv: true, help: true, ent: "pct" },
-    { k: "battery_fault", kind: "fault", when: "battery_power", adv: true, help: true },
-    { k: "battery_temp", kind: "celsius", when: "battery_power", adv: true, help: true },
+    { k: "battery_max_discharge", t: "num", unit: "W", min: 50, max: 50000, step: 10, when: "battery_power", help: true, ent: "w" },
+    { k: "battery_efficiency", t: "num", unit: "%", min: 30, max: 100, step: 1, when: "battery_power", help: true, ent: "pct" },
+    { k: "battery_fault", kind: "fault", when: "battery_power", help: true },
+    { k: "battery_temp", kind: "celsius", when: "battery_power", help: true },
     // A balcony battery with its own modules: its solar power, their forecast, and how it is set.
-    { k: "battery_pv", kind: "power", when: "battery_power", adv: true, help: true },
-    { k: "battery_forecast", kind: "fcast", when: "battery_pv", adv: true, help: true },
-    { k: "battery_output", kind: "outnum", when: "battery_pv", adv: true, help: true },
-    { k: "battery_mode", kind: "mode", when: "battery_output", adv: true, help: true },
-    { k: "battery_max_soc", t: "num", unit: "%", min: 50, max: 100, step: 1, when: "battery_pv", adv: true, help: true, ent: "pct" },
+    { k: "battery_pv", kind: "power", when: "battery_power", help: true },
+    { k: "battery_forecast", kind: "fcast", when: "battery_pv", help: true },
+    { k: "battery_output", kind: "outnum", when: "battery_pv", help: true },
+    { k: "battery_mode", kind: "mode", when: "battery_output", help: true },
+    { k: "battery_max_soc", t: "num", unit: "%", min: 50, max: 100, step: 1, when: "battery_pv", help: true, ent: "pct" },
       ] },
-  { id: "car", icon: "car", groups: ["box", "car", "ctl"], fields: [
+  { id: "car", color: "ev", groups: ["box", "car", "ctl", "more"], tiles: [
+    { id: "power", grp: "box", ui: "bolt", keys: ["ev_power", "ev_energy", "ev_mode_entity", "ev_max_kw", "ev_min_pv_kw"] },
+    { id: "connected", grp: "box", ui: "plug", keys: ["ev_connected"] },
+    { id: "car_soc", grp: "car", ui: "car", keys: ["ev_soc", "ev_soc_more", "ev_car_plugged", "ev_refresh"] },
+    { id: "car_batt", grp: "car", ui: "battery", keys: ["ev_capacity", "ev_consumption", "ev_odometer", "ev_weather", "ev_cold_sensor"], sub: "ev_consumption" },
+    { id: "limit", grp: "car", ui: "target", keys: ["ev_car_limit", "ev_car_limit_write"] },
+    { id: "current", grp: "ctl", ui: "sliders", keys: ["ev_current", "ev_min_current", "ev_max_current"] },
+    { id: "startstop", grp: "ctl", ui: "power", keys: ["ev_enable", "ev_disable", "ev_enabled_state", "ev_start_delay", "ev_stop_delay", "ev_on_stop"] },
+    { id: "phases", grp: "ctl", ui: "bolt", keys: ["ev_phase_switch", "ev_phases"], any: true },
+    { id: "safety", grp: "ctl", ui: "warn", keys: ["ev_failsafe", "ev_fault", "ev_status"], opt: true, any: true },
+    { id: "calendar", grp: "more", ui: "plan", keys: ["ev_calendar"], opt: true },
+    { id: "notify", grp: "more", ui: "bell", keys: ["ev_notify"], opt: true },
+    { id: "co2", grp: "more", ui: "leaf", keys: ["ev_co2"], opt: true },
+  ], fields: [
     // The wallbox: what it measures and whether a car is in.
-    { k: "ev_power", kind: "power", grp: "box" }, // its name is the car's: set at the charge level
-    { k: "ev_connected", kind: "plug", when: "ev_power", help: true, grp: "box" },
+    { k: "ev_power", kind: "power" }, // its name is the car's: set at the charge level
+    { k: "ev_connected", kind: "plug", when: "ev_power", help: true },
     // The car: charge level (with the car's name at its pencil), battery and limit.
-    { k: "ev_soc", kind: "soc", when: "ev_power", need: true, grp: "car", carName: true },
-    { k: "ev_capacity", t: "num", unit: "kWh", min: 1, max: 250, step: 0.1, when: "ev_power", ent: "kwh", need: true, grp: "car" },
-    { k: "ev_car_limit", kind: "target", when: "ev_power", help: true, grp: "car" },
-    { k: "ev_car_limit_write", t: "bool", when: "ev_car_limit", help: true, grp: "car" },
-    { k: "ev_soc_more", kind: "soc", multi: true, when: "ev_soc", help: true, grp: "car" },
-    { k: "ev_car_plugged", kind: "plug", when: "ev_power", help: true, grp: "car" },
-    { k: "ev_refresh", kind: "refresh", when: "ev_soc", help: true, grp: "car" },
+    { k: "ev_soc", kind: "soc", when: "ev_power", need: true, carName: true },
+    { k: "ev_capacity", t: "num", unit: "kWh", min: 1, max: 250, step: 0.1, when: "ev_power", ent: "kwh", need: true },
+    { k: "ev_car_limit", kind: "target", when: "ev_power", help: true },
+    { k: "ev_car_limit_write", t: "bool", when: "ev_car_limit", help: true },
+    { k: "ev_soc_more", kind: "soc", multi: true, when: "ev_soc", help: true },
+    { k: "ev_car_plugged", kind: "plug", when: "ev_power", help: true },
+    { k: "ev_refresh", kind: "refresh", when: "ev_soc", help: true },
     // Steering the wallbox: current, start and stop, phases and what happens when the cockpit lets go.
-    { k: "ev_current", kind: "current", when: "ev_power", help: true, grp: "ctl" },
-    { k: "ev_enable", kind: "enable", when: "ev_power", help: true, grp: "ctl" },
-    { k: "ev_disable", kind: "disable", when: "ev_power", button: "ev_enable", help: true, grp: "ctl" },
-    { k: "ev_enabled_state", kind: "enstate", when: "ev_power", helper: "ev_enable", help: true, grp: "ctl" },
-    { k: "ev_phase_switch", kind: "phase", when: "ev_current", help: true, grp: "ctl" },
-    { k: "ev_phases", t: "seg", opts: [1, 3], def: 3, when: "ev_current", help: true, wide: true, grp: "ctl" },
-    { k: "ev_min_current", t: "num", unit: "A", min: 1, max: 80, step: 1, when: "ev_current", help: true, amps: "min", grp: "ctl" },
-    { k: "ev_max_current", t: "num", unit: "A", min: 1, max: 80, step: 1, when: "ev_current", help: true, amps: "max", grp: "ctl" },
-    { k: "ev_start_delay", t: "num", unit: "min", min: 0, max: 30, step: 0.5, def: 1, when: "ev_current", help: true, grp: "ctl" },
-    { k: "ev_stop_delay", t: "num", unit: "min", min: 0, max: 30, step: 0.5, def: 3, when: "ev_current", help: true, grp: "ctl" },
-    { k: "ev_on_stop", t: "seg", opts: ["auto", "keep", "min", "stop"], def: "auto", when: "ev_current", help: true, wide: true, grp: "ctl" },
-    { k: "ev_failsafe", kind: "script", when: "ev_current", help: true, grp: "ctl" },
-    // Rarely needed.
-    { k: "ev_energy", kind: "energy", when: "ev_power", adv: true, help: true },
-    { k: "ev_fault", kind: "fault", when: "ev_current", adv: true, help: true },
-    { k: "ev_status", kind: "status", when: "ev_current", adv: true, help: true },
-    { k: "ev_mode_entity", kind: "mode", when: "ev_power", unless: "ev_current", adv: true, help: true },
+    { k: "ev_current", kind: "current", when: "ev_power", help: true },
+    { k: "ev_enable", kind: "enable", when: "ev_power", help: true },
+    { k: "ev_disable", kind: "disable", when: "ev_power", button: "ev_enable", help: true },
+    { k: "ev_enabled_state", kind: "enstate", when: "ev_power", helper: "ev_enable", help: true },
+    { k: "ev_phase_switch", kind: "phase", when: "ev_current", help: true },
+    { k: "ev_phases", t: "seg", opts: [1, 3], def: 3, when: "ev_current", help: true, wide: true },
+    { k: "ev_min_current", t: "num", unit: "A", min: 1, max: 80, step: 1, when: "ev_current", help: true, amps: "min" },
+    { k: "ev_max_current", t: "num", unit: "A", min: 1, max: 80, step: 1, when: "ev_current", help: true, amps: "max" },
+    { k: "ev_start_delay", t: "num", unit: "min", min: 0, max: 30, step: 0.5, def: 1, when: "ev_current", help: true },
+    { k: "ev_stop_delay", t: "num", unit: "min", min: 0, max: 30, step: 0.5, def: 3, when: "ev_current", help: true },
+    { k: "ev_on_stop", t: "seg", opts: ["auto", "keep", "min", "stop"], def: "auto", when: "ev_current", help: true, wide: true },
+    { k: "ev_failsafe", kind: "script", when: "ev_current", help: true },
+    // Without own control, and extras.
+    { k: "ev_energy", kind: "energy", when: "ev_power", help: true },
+    { k: "ev_fault", kind: "fault", when: "ev_current", help: true },
+    { k: "ev_status", kind: "status", when: "ev_current", help: true },
+    { k: "ev_mode_entity", kind: "mode", when: "ev_power", unless: "ev_current", help: true },
     // With own control both follow from the current range and the phases.
-    { k: "ev_max_kw", t: "num", unit: "kW", min: 0.5, max: 50, step: 0.1, def: 11, when: "ev_power", unless: "ev_current", adv: true },
-    { k: "ev_min_pv_kw", t: "num", unit: "kW", min: 0.5, max: 50, step: 0.1, def: 1.4, when: "ev_power", unless: "ev_current", adv: true, help: true },
-    { k: "ev_consumption", t: "num", unit: "kWh/100 km", min: 5, max: 50, step: 0.5, def: 20, when: "ev_power", adv: true, help: true, ent: "sensor" },
-    { k: "ev_odometer", kind: "odo", when: "ev_power", adv: true, help: true },
-    { k: "ev_weather", kind: "temp", when: "ev_power", adv: true, help: true },
-    { k: "ev_cold_sensor", t: "bool", when: "ev_weather", adv: true, help: true },
-    { k: "ev_calendar", kind: "calendar", when: "ev_power", adv: true, help: true },
-    { k: "ev_notify", kind: "notify", when: "ev_power", adv: true, help: true },
-    { k: "ev_co2", kind: "sensor", when: "ev_power", adv: true, help: true },
+    { k: "ev_max_kw", t: "num", unit: "kW", min: 0.5, max: 50, step: 0.1, def: 11, when: "ev_power", unless: "ev_current" },
+    { k: "ev_min_pv_kw", t: "num", unit: "kW", min: 0.5, max: 50, step: 0.1, def: 1.4, when: "ev_power", unless: "ev_current", help: true },
+    { k: "ev_consumption", t: "num", unit: "kWh/100 km", min: 5, max: 50, step: 0.5, def: 20, when: "ev_power", help: true, ent: "sensor" },
+    { k: "ev_odometer", kind: "odo", when: "ev_power", help: true },
+    { k: "ev_weather", kind: "temp", when: "ev_power", help: true },
+    { k: "ev_cold_sensor", t: "bool", when: "ev_weather", help: true },
+    { k: "ev_calendar", kind: "calendar", when: "ev_power", help: true },
+    { k: "ev_notify", kind: "notify", when: "ev_power", help: true },
+    { k: "ev_co2", kind: "sensor", when: "ev_power", help: true },
   ] },
-  { id: "loads", icon: "plug", fields: [
+  { id: "loads", color: "ret", list: "consumers", fields: [
     { k: "consumers", kind: "power", multi: true, help: true },
   ] },
-  { id: "tariff", icon: "euro", fields: [
+  { id: "tariff", color: "faint", tiles: [
+    { id: "price", ui: "euro", keys: ["price"] },
+    { id: "feed_in", ui: "euro", keys: ["feed_in"] },
+    { id: "dynamic", ui: "history", keys: ["dynamic_price_entity", "dynamic_surcharge"], opt: true },
+  ], fields: [
     { k: "price", t: "num", unit: "ct/kWh", min: 0, max: 200, step: 0.01, def: 30, help: true, ent: "price" },
     { k: "feed_in", t: "num", unit: "ct/kWh", min: 0, max: 200, step: 0.01, def: 8, help: true, ent: "price" },
-    { k: "dynamic_price_entity", kind: "price", adv: true, help: true },
-    { k: "dynamic_surcharge", t: "num", unit: "ct/kWh", min: 0, max: 200, step: 0.01, def: 20, when: "dynamic_price_entity", adv: true, help: true },
+    { k: "dynamic_price_entity", kind: "price", help: true },
+    { k: "dynamic_surcharge", t: "num", unit: "ct/kWh", min: 0, max: 200, step: 0.01, def: 20, when: "dynamic_price_entity", help: true },
   ] },
 ];
 // Power roles that feed the balance: one sensor may hold only one of them.
@@ -206,9 +240,58 @@ export const SETTINGS_STYLE = `
 .set .shead .sic svg{width:18px;height:18px}
 .set .shead h3{margin:0;font-size:16px;flex:1}
 .set .shead small{color:var(--faint);font-size:13px}
-.set .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px 20px;padding:16px 18px}
+/* A section is washed in its energy colour; its roles are tiles of one height. */
+.set section.st-sec{padding:18px;background:radial-gradient(140% 120% at 0% 0%,color-mix(in srgb,var(--c) 17%,transparent),color-mix(in srgb,var(--c) 5%,transparent) 70%),var(--surface);border:1px solid color-mix(in srgb,var(--c) 32%,var(--rule))}
+.st-sech{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px}
+.st-sech h3{flex:1;margin:0;font-size:17px}
+.st-sech small{color:var(--faint);font-size:13px}
+.st-sech small.gap{color:var(--warning-color,#b45309);font-weight:500}
+.st-sec>p{margin:4px 0 12px;font-size:13.5px;color:var(--mute)}
+.st-sec h4{margin:16px 0 8px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.st-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media(max-width:860px){.st-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:620px){.st-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.set section.st-sec{padding:14px 12px}}
+.st-tile,.st-add{height:132px;min-width:0;border-radius:12px;font:inherit;color:var(--ink);cursor:pointer}
+.st-tile{display:flex;flex-direction:column;padding:0;overflow:hidden;text-align:left;background:var(--surface);border:1px solid var(--card-line);box-shadow:var(--card-shadow)}
+.st-tile:hover{border-color:var(--rule-strong)}
+.st-tile.bad{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
+.st-tile>i{flex:none;height:3px;background:var(--c)}
+.st-body{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;gap:5px;padding:10px 12px 11px}
+.st-head{display:flex;align-items:flex-start;gap:7px}
+.st-head svg{flex:none;width:18px;height:18px;color:var(--c)}
+.st-head b{flex:1;min-width:0;font-size:13px;font-weight:600;line-height:1.3;hyphens:auto;overflow-wrap:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.st-foot{margin-top:auto;display:flex;flex-direction:column;gap:3px;min-width:0}
+.st-val{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-val.st-long{font-size:14px}
+.st-val small{font-size:12px;font-weight:500;color:var(--faint)}
+.st-meta{font-size:11.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-meta.st-empty{font-style:italic}
+.st-meta.st-gap{color:var(--warning-color,#b45309);font-style:normal;font-weight:500}
+.st-meta.st-err{color:var(--danger);font-style:normal;font-weight:500}
+.st-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:8px;text-align:center;background:none;border:1px dashed var(--rule-strong)}
+.st-add span{width:28px;height:28px;border-radius:99px;display:grid;place-items:center;border:1px solid var(--rule);background:var(--surface-alt);color:var(--mute)}
+.st-add span svg{width:17px;height:17px}
+.st-add b{font-size:13px;font-weight:600;max-width:100%;overflow-wrap:break-word;hyphens:auto}
+.st-add small{font-size:11.5px;color:var(--faint)}
+.st-add:hover span{color:var(--accent);border-color:var(--accent)}
+/* The dialog of one tile. Lists open in the flow, so the scrolling body never cuts them off. */
+dialog.set-dlg{width:min(480px,calc(100vw - 24px));max-height:min(720px,calc(100dvh - 32px));padding:0;overflow:hidden;border:1px solid var(--rule-strong);border-top:3px solid var(--c);border-radius:14px;background:var(--surface);color:var(--ink);box-shadow:var(--lift)}
+dialog.set-dlg[open]{display:flex;flex-direction:column}
+dialog.set-dlg::backdrop{background:rgba(0,0,0,.35)}
+.st-dh{display:flex;align-items:center;gap:10px;padding:12px 12px 4px 18px}
+.st-dh h3{flex:1;min-width:0;margin:0;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.set.st-indlg{display:flex;flex-direction:column;gap:16px;max-width:none;width:100%;margin:0;padding:8px 18px 18px;overflow:auto;min-height:0}
+.st-indlg h4{margin:4px 0 -4px;padding-top:14px;border-top:1px solid var(--rule);font-size:14px;font-weight:600}
+.st-indlg .ep-pop{position:static;margin-top:4px;box-shadow:none}
+.st-indlg .ep-pop ul{max-height:240px}
+.st-df{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:12px 18px 14px;border-top:1px solid var(--rule)}
+.st-df .st-rm{margin-right:auto}
+.lookd>summary{list-style:none;cursor:pointer;border-bottom:0}
+.lookd>summary::-webkit-details-marker{display:none}
+.lookd[open]>summary{border-bottom:1px solid var(--rule)}
+.lookd>summary>svg{color:var(--faint);transition:transform .2s}.lookd[open]>summary>svg{transform:rotate(180deg)}
+.set .fields{display:grid;gap:14px}
 .set .f{min-width:0;display:flex;flex-direction:column;gap:6px}
-.set .f.wide{grid-column:1/-1}
 .set .fl{display:flex;align-items:center;gap:2px;font-size:13px;font-weight:600;color:var(--mute);min-height:20px}
 .set .fl em{font-style:normal;color:var(--danger);margin-left:2px}
 .set .ferr{font-size:13px;color:var(--danger)}
@@ -225,11 +308,6 @@ export const SETTINGS_STYLE = `
 .set .f>.seg{align-self:flex-start}
 @media (max-width:520px){.set .f>.seg{display:grid;grid-template-columns:1fr 1fr;align-self:stretch}.set .f>.seg button{justify-content:center}}
 .set .f.bad .ep-field,.set .f.bad .ep .chip,.set .f.bad .num{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
-.set details.adv{grid-column:1/-1;border-top:1px dashed var(--rule)}
-.set details.adv summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:6px;padding:10px 0 0;font-size:14px;font-weight:600;color:var(--accent)}
-.set details.adv summary::-webkit-details-marker{display:none}
-.set details.adv summary svg{transition:transform .2s}.set details.adv[open] summary svg{transform:rotate(180deg)}
-.set details.adv .fields{padding:14px 0 2px}
 .ep{position:relative}
 .ep-field{position:relative;display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:4px 40px 4px 12px;border:1px solid var(--rule-strong);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .ep-field:hover{border-color:var(--mute)}
@@ -272,9 +350,6 @@ export const SETTINGS_STYLE = `
 .chip .nmi{field-sizing:content;width:auto;min-width:4ch;max-width:100%}
 .set .num.nm input{font:500 15px var(--sans)}
 .set .num.nm input::placeholder{color:var(--faint)}
-.set h4.sgrp{grid-column:1/-1;margin:8px 0 -4px;padding-top:14px;border-top:1px solid var(--rule);font-size:14px;font-weight:600;color:var(--ink)}
-.set h4.sgrp:first-child{margin-top:0;padding-top:0;border-top:0}
-.set .shead small.gap{color:var(--warning-color,#b45309);font-weight:500}
 .chip .tx small{font-size:12px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chip .val{font-family:var(--sans);font-size:13px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
 .ep .chip{min-height:48px;background:var(--surface);border-color:var(--rule-strong);padding-right:40px}
@@ -284,26 +359,13 @@ export const SETTINGS_STYLE = `
 /* Phones: the reading goes below the name, so the entity id gets the full width. */
 @media (max-width:520px){.ep-field,.chip{flex-wrap:wrap;row-gap:0}.ep-field .tx,.chip .tx{flex:1 1 calc(100% - 120px)}
   .ep-field .val,.chip .val{order:3;flex-basis:100%;font-size:12px}.chip .val{padding-left:44px}.ep .chip .val{padding-left:0}}
-.add{align-self:flex-start}
-.pvx{margin:2px 0 4px}
-.pvx.open{margin:6px 0 10px;border:1px solid var(--rule);border-radius:10px}
-.pvxh{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 4px;border:0;background:none;color:var(--accent);font:600 13px var(--sans);cursor:pointer}
-.pvxh span{color:var(--faint);font-weight:500}
-.pvxh svg{transition:transform .2s}.pvxh[aria-expanded=true] svg{transform:rotate(180deg)}
-.pvx.open .pvxh{padding:0 12px}
-.set .pvx .fields{padding:6px 12px 12px}
-.symw{position:relative;flex:none;display:flex}
-.symb{width:34px;height:34px;display:grid;place-items:center;padding:0;border-radius:8px;border:1px solid var(--rule-strong);background:var(--surface);color:var(--mute);cursor:pointer}
-.symb:hover{border-color:var(--mute);color:var(--ink)}
-.symb.own{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 55%,var(--rule))}
-.symb svg{width:18px;height:18px}
-.sympop{position:absolute;z-index:6;left:0;top:calc(100% + 6px);width:min(300px,78vw);padding:10px;background:var(--surface);border:1px solid var(--rule-strong);border-radius:12px;box-shadow:var(--lift)}
-.symgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:4px;margin-top:8px}
+.symgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:4px}
 .symk{height:40px;display:grid;place-items:center;padding:0;border-radius:8px;border:1px solid transparent;background:none;color:var(--ink);cursor:pointer}
 .symk:hover{background:var(--surface-alt)}
 .symk[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
 .symk svg{width:20px;height:20px}
-.symauto[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.st-indlg .symgrid+.btn,.st-indlg .symauto{align-self:flex-start}
+.st-indlg .symauto[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
 .num{display:flex;align-items:center;min-height:48px;border:1px solid var(--rule-strong);border-radius:10px;background:var(--surface);padding:0 12px;gap:8px}
 .num:focus-within{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .num input{flex:1;min-width:0;align-self:stretch;border:0;outline:0;background:transparent;color:var(--ink);font:500 16px var(--sans);font-variant-numeric:tabular-nums;padding:0}
@@ -318,7 +380,7 @@ export const SETTINGS_STYLE = `
 .savebar .btn:not(.primary){background:transparent;color:var(--page)}
 .savebar .btn:not(.primary):hover{background:rgba(127,127,127,.25)}
 .set .ro{padding:16px 18px;color:var(--mute)}
-@media(prefers-reduced-motion:reduce){.sw i,.sw i::after,.set details.adv summary svg{transition:none}}
+@media(prefers-reduced-motion:reduce){.sw i,.sw i::after,.lookd>summary>svg{transition:none}}
 `;
 
 export class SettingsView {
@@ -337,14 +399,23 @@ export class SettingsView {
     this.active = 0;
     this.busy = false;
     this.loadError = null;
+    this.dlg = null; // the tile whose dialog is open
+    this.page = document.createElement("div");
+    this.modal = document.createElement("dialog");
+    this.modal.className = "set-dlg";
+    host.replaceChildren(this.page, this.modal);
+    // Esc cancels, like the close button; a browser that closes on its own does the same.
+    this.modal.addEventListener("cancel", (e) => { e.preventDefault(); this._shut(false); });
+    // The close event comes late: it may belong to the dialog before the one now open.
+    this.modal.addEventListener("close", () => { if (this.dlg && !this.modal.open) this._shut(false); });
     host.addEventListener("click", (e) => this._click(e));
     host.addEventListener("input", (e) => this._input(e));
     host.addEventListener("keydown", (e) => this._key(e));
-    // Close an open picker on any click outside it.
+    // Close an open picker on any click outside it. In the dialog it stays: closing would move the
+    // buttons away under the pointer.
     this._outside = (e) => {
       const path = e.composedPath();
-      if (this.openKey && !path.some((n) => n.classList?.contains("ep"))) this._close();
-      if (this.symOpen && !path.some((n) => n.classList?.contains("symw"))) this._closeSym(false);
+      if (this.openKey && !this.dlg && !path.some((n) => n.classList?.contains("ep"))) this._close();
     };
     host.getRootNode().addEventListener("pointerdown", this._outside, { signal: ctx.signal });
   }
@@ -360,17 +431,13 @@ export class SettingsView {
     const bank = id === this.draft.battery_pv;
     return Object.entries(PVX).filter(([field]) => !bank || BANK_PVX.includes(field)).map(([field, def]) => {
       const k = pvxKey(field, id);
-      return (FIELDS[k] ??= { ...def, k, tk: `pvx_${field}`, pv: id, section: "sources" });
+      return (FIELDS[k] ??= { ...def, k, tk: `pvx_${field}`, pv: id, section: "sun" });
     });
   }
 
-  // Below a listed PV system, or the battery's own modules: what else can be told, folded away until wanted.
+  // Below a PV system's sensor, or the battery's own modules: what else can be told.
   _pvMore(id) {
-    const fields = this._pvFields(id), t = this.t;
-    const set = fields.filter((f) => !this._empty(f.k)).length;
-    const open = this._pvOpen?.has(id) || fields.some((f) => this.errors[f.k]);
-    return `<div class="pvx${open ? " open" : ""}"><button type="button" class="pvxh" data-pvo="${esc(id)}" aria-expanded="${open}" aria-label="${esc(t("set.pvx.more", { n: this._shown(id) }))}">${esc(t(id === this.draft.battery_pv ? "set.pvx.bank" : "set.pvx.title"))}${set ? `<span>${esc(t("set.pvx.n", { n: set }))}</span>` : ""}${uiIcon("chev", 16)}</button>`
-      + (open ? `<div class="fields">${fields.map((f) => this._field(f)).join("")}</div>` : "") + "</div>";
+    return `<h4>${esc(this.t(id === this.draft.battery_pv ? "set.pvx.bank" : "set.pvx.title"))}</h4>${this._pvFields(id).map((f) => this._field(f)).join("")}`;
   }
 
   // A number with an entity alternative shows the picker while an entity is set or was chosen.
@@ -404,17 +471,24 @@ export class SettingsView {
   }
 
   // Suggested fields that would fill a gap; a paired switch only with its sensor.
+  get _sug() { return flatten(this.suggestion || {}); }
+
   get _pending() {
     if (!this.draft || this.sugHidden) return [];
-    const sug = this.suggestion || {};
-    return Object.keys(sug).filter((k) => FIELDS[k] && sug[k] != null && (PAIRED[k] ? this._empty(PAIRED[k]) && sug[PAIRED[k]] : this._empty(k)
+    const sug = this._sug;
+    // Counters only for devices that are listed, or are about to be.
+    const devices = this._empty("consumers") ? sug.consumers || [] : this.draft.consumers;
+    const used = new Set(Object.entries(this.draft).filter(([k]) => k.startsWith("cm~")).map(([, v]) => v));
+    return Object.keys(sug).filter((k) => FIELDS[k] && sug[k] != null && (FIELDS[k].dev ? devices.includes(FIELDS[k].dev) && this._empty(k) && !used.has(sug[k])
+      : PAIRED[k] ? this._empty(PAIRED[k]) && sug[PAIRED[k]] : this._empty(k)
       || (FIELDS[k].t === "num" && this.draft[k] === FIELDS[k].def && this.saved?.[k] == null)));
   }
 
   _suggestCard() {
-    const keys = this._pending.filter((k) => !PAIRED[k]), t = this.t, sug = this.suggestion;
-    if (!keys.length) return "";
-    const what = keys.map((k) => (Array.isArray(sug[k]) ? `${this._label(k)} (${sug[k].length})` : this._label(k))).join(", ");
+    const pending = this._pending, t = this.t, sug = this._sug;
+    const keys = pending.filter((k) => !PAIRED[k] && !FIELDS[k].dev), meters = pending.filter((k) => FIELDS[k].dev).length;
+    if (!keys.length && !meters) return "";
+    const what = [...keys.map((k) => (Array.isArray(sug[k]) ? `${this._label(k)} (${sug[k].length})` : this._label(k))), ...(meters ? [t("set.sug.meters", { n: meters })] : [])].join(", ");
     return `<div class="card sug" role="region" aria-label="${esc(t("set.sug.title"))}"><span class="sic">${uiIcon("download", 20)}</span>`
       + `<div><b>${esc(t("set.sug.title"))}</b><span>${esc(what)}</span></div>`
       + `<button type="button" class="btn" data-act="sug-hide">${esc(t("set.sug.hide"))}</button>`
@@ -423,7 +497,8 @@ export class SettingsView {
 
   _applySuggestion() {
     const keys = this._pending;
-    for (const k of keys) this._set(k, structuredClone(this.suggestion[k]));
+    const sug = this._sug;
+    for (const k of keys) this._set(k, structuredClone(sug[k]));
     this.ctx.toast(this.t("set.sug.done", { n: keys.filter((k) => !PAIRED[k]).length }));
     this.render();
   }
@@ -435,17 +510,23 @@ export class SettingsView {
   // ---------- rendering ----------
 
   render() {
-    const h = this.host, t = this.t;
-    if (!this.hass?.user?.is_admin) {
-      h.innerHTML = `<div class="set"><div class="card ro">${esc(t("set.adminOnly"))}</div></div>`;
-      return;
+    this._renderPage();
+    this._renderDialog();
+    // Focus the search only when the picker itself caused this render (open, pick, keys).
+    if (this.openKey && this._focusPick) {
+      this._focusPick = false;
+      const input = this.host.querySelector(".ep-pop input");
+      input?.focus();
+      input?.setSelectionRange(this.q.length, this.q.length);
     }
-    if (this.loadError) {
-      h.innerHTML = `<div class="set"><div class="card ro">${esc(t("set.loadFail", { e: this.loadError }))}</div></div>`;
-      return;
-    }
-    if (!this.draft) { h.innerHTML = `<div class="set"><div class="card ro">${esc(t("set.loading"))}</div></div>`; return; }
-    const scroll = h.querySelector(".ep-pop ul")?.scrollTop;
+  }
+
+  _renderPage() {
+    const h = this.page, t = this.t;
+    const note = (text) => { h.innerHTML = `<div class="set"><div class="card ro">${esc(text)}</div></div>`; };
+    if (!this.hass?.user?.is_admin) return note(t("set.adminOnly"));
+    if (this.loadError) return note(t("set.loadFail", { e: this.loadError }));
+    if (!this.draft) return note(t("set.loading"));
     const gaps = SECTIONS.map((s) => this._sum(s)).filter(([, gap]) => gap).map(([txt]) => txt);
     const jump = [...SECTIONS.map((s) => [s.id, t(`set.sec.${s.id}`), this._sum(s)[1]]), ...(this.ctx.top ? [["look", t("set.jump.look"), false]] : [])];
     h.innerHTML = `<div class="set">
@@ -459,36 +540,79 @@ export class SettingsView {
     // How the cockpit looks on this device: not saved with the settings, so it comes last, apart from them.
     // It is one element that survives renders.
     if (this.ctx.top) h.querySelector(".lookslot").replaceWith(this.ctx.top);
-    // Focus the search only when the picker itself caused this render (open, pick, keys).
-    if (this.openKey && this._focusPick) {
-      this._focusPick = false;
-      const input = h.querySelector(".ep-pop input");
-      input?.focus();
-      input?.setSelectionRange(this.q.length, this.q.length);
-      if (scroll != null) { const ul = h.querySelector(".ep-pop ul"); if (ul) ul.scrollTop = scroll; }
-    }
   }
 
   _section(s) {
-    const shown = s.fields.filter((f) => this._visible(f));
-    const main = shown.filter((f) => !f.adv), adv = shown.filter((f) => f.adv);
-    const body = s.groups
-      ? s.groups.map((g) => main.filter((f) => f.grp === g)).filter((fs) => fs.length)
-        .map((fs) => `<h4 class="sgrp">${esc(this.t(`set.grp.${fs[0].grp}`))}</h4>${fs.map((f) => this._field(f)).join("")}`).join("")
-      : main.map((f) => this._field(f)).join("");
-    const advErr = adv.some((f) => this.errors[f.k] || (f.ent && this.errors[`${f.k}_entity`]));
-    const color = { grid: "grid", sources: "pv", car: "ev", loads: "mute", tariff: "accent" }[s.id];
-    return `<section class="card" id="sec-${s.id}" aria-labelledby="sh-${s.id}">
-      <div class="shead" style="--c:var(--${color})"><span class="sic">${this.ctx.icon(s.icon)}</span><h3 id="sh-${s.id}">${esc(this.t(`set.sec.${s.id}`))}</h3>${this._summary(s)}</div>
-      <div class="fields">${body}
-      ${adv.length ? `<details class="adv"${advErr || this._advOpen?.[s.id] ? " open" : ""} data-sec="${s.id}"><summary>${esc(this.t("set.more"))} ${uiIcon("chev", 16)}</summary><div class="fields">${adv.map((f) => this._field(f)).join("")}</div></details>` : ""}
-      </div></section>`;
+    const t = this.t, [txt, gap] = this._sum(s);
+    let body;
+    if (s.list) {
+      body = `<div class="st-grid">${(this.draft[s.list] || []).map((id) => this._deviceTile(s, id)).join("")}${this._addTile(`${s.id}|+`, t(`set.tile.add.${s.list}`), t("set.tile.pick"))}</div>`;
+    } else {
+      body = (s.groups || [null]).map((g) => {
+        const tiles = s.tiles.filter((x) => !g || x.grp === g).map((x) => this._tile(s, x)).join("");
+        return tiles ? `${g ? `<h4>${esc(t(`set.grp.${g}`))}</h4>` : ""}<div class="st-grid">${tiles}</div>` : "";
+      }).join("");
+    }
+    return `<section class="card st-sec" id="sec-${s.id}" style="--c:var(--${s.color})" aria-labelledby="sh-${s.id}">`
+      + `<div class="st-sech"><h3 id="sh-${s.id}">${esc(t(`set.sec.${s.id}`))}</h3><small${gap ? ' class="gap"' : ""}>${esc(txt)}</small></div>`
+      + `<p>${esc(t(`set.text.${s.id}`))}</p>${body}</section>`;
   }
 
-  // The head's note: what is set up, or the first gap that keeps something from working.
-  _summary(s) {
-    const [txt, gap] = this._sum(s);
-    return `<small${gap ? ' class="gap"' : ""}>${esc(txt)}</small>`;
+  // The fields of a tile that apply right now.
+  _fields(tile) { return tile.keys.map((k) => FIELDS[k]).filter((f) => this._visible(f)); }
+
+  _stored(k) { return !this._empty(k) || !this._empty(`${k}_entity`); }
+
+  // What a tile says about one field: {val, meta}, or null while there is nothing to say.
+  _reading(k) {
+    const f = FIELDS[k], d = this.draft, t = this.t;
+    if (f.t === "num") {
+      const ent = d[`${k}_entity`];
+      if (ent) return { val: this._val(ent), meta: ent };
+      const v = d[k] ?? f.def;
+      return v == null ? null : { val: `${Number(v).toLocaleString(this._locale, { maximumFractionDigits: 2 })} ${f.unit}`, meta: t("set.tile.fixed") };
+    }
+    if (f.t === "seg") return { val: t(`set.seg.${k}.${d[k] ?? f.def}`), meta: t("set.tile.fixed") };
+    if (f.t === "bool") return null;
+    const id = f.multi ? d[k]?.[0] : d[k];
+    if (!id) return null;
+    // A button, script or calendar has no reading worth showing: its name says more.
+    return /^(button|input_button|script|calendar|notify)\./.test(id) ? { val: this._name(id), meta: id, long: true } : { val: this._val(id), meta: id };
+  }
+
+  _tile(s, tile) {
+    const fields = this._fields(tile);
+    if (!fields.length) return "";
+    const d = this.draft, t = this.t, key = `${s.id}|${tile.id}`;
+    const icon = tile.ui ? uiIcon(tile.ui, 18) : this.ctx.icon(tile.icon);
+    const err = fields.flatMap((f) => [f.k, `${f.k}_entity`]).find((k) => this.errors[k]);
+    let name = t(`set.tile.${s.id}.${tile.id}`);
+    // The battery and the car go by their own names once they have one.
+    if (tile.id === "battery") name = d.names?.[d.battery_power] || name;
+    if (tile.id === "car_soc" && d.ev_soc) name = d.names?.[d.ev_power] || this._carDevice() || name;
+    // A number with a default (the surcharge) alone does not make an optional tile set up.
+    if (tile.opt && !err && !tile.keys.some((k) => FIELDS[k].def == null && this._stored(k))) return this._addTile(key, name, t("set.tile.optional"), icon);
+    // The first field speaks for the tile; where any of them may (any), the first one that is set.
+    const main = tile.any || tile.opt ? fields.find((f) => this._stored(f.k)) || fields.find((f) => f.def != null) || fields[0] : fields[0];
+    const r = this._reading(main.k);
+    const gap = fields.find((f) => (f.need || f.req) && !this._stored(f.k));
+    const sub = tile.sub && r && this._visible(FIELDS[tile.sub]) && this._reading(tile.sub);
+    const meta = err ? ["st-err", errText(t, this.errors[err])] : gap ? ["st-gap", t("set.tile.missing")] : r ? ["", r.meta] : ["st-empty", t("set.tile.none")];
+    return `<button type="button" class="st-tile${err ? " bad" : ""}" data-tile="${esc(key)}" aria-haspopup="dialog"><i></i><span class="st-body"><span class="st-head">${icon}<b>${esc(name)}</b></span>`
+      + `<span class="st-foot">${r ? `<span class="st-val${r.long ? " st-long" : ""}">${esc(r.val)}${sub ? ` <small>· ${esc(sub.val)}</small>` : ""}</span>` : ""}<span class="st-meta ${meta[0]}">${esc(meta[1])}</span></span></span></button>`;
+  }
+
+  // A listed PV system or device as a tile of its own.
+  _deviceTile(s, id) {
+    const t = this.t, bad = this.errors[s.list] || Object.keys(this.errors).find((k) => (k.startsWith("pvx~") && k.endsWith(`~${id}`)) || k === cmKey(id));
+    const counted = s.list === "consumers" && this.draft[cmKey(id)] && this.draft[cmKey(id)] === this.saved?.[cmKey(id)] ? this.ctx.energy(id) : null;
+    const msg = bad ? errText(t, this.errors[s.list] || this.errors[bad]) : counted ? t("set.cm.month", { v: this.ctx.kwh(counted.month, 0) }) : id;
+    return `<button type="button" class="st-tile${bad ? " bad" : ""}" data-tile="${esc(`${s.id}|=${id}`)}" aria-haspopup="dialog"><i></i><span class="st-body"><span class="st-head">${this.ctx.icon(this.draft.icons?.[id] || this.ctx.sym(s.list, id))}<b>${esc(this._shown(id))}</b></span>`
+      + `<span class="st-foot"><span class="st-val">${esc(this._val(id))}${counted ? ` <small>· ${esc(t("set.cm.today", { v: this.ctx.kwh(counted.today) }))}</small>` : ""}</span><span class="st-meta${bad ? " st-err" : ""}">${esc(msg)}</span></span></span></button>`;
+  }
+
+  _addTile(key, name, sub, icon) {
+    return `<button type="button" class="st-add" data-tile="${esc(key)}" aria-haspopup="dialog"><span>${icon || uiIcon("plus", 17)}</span><b>${esc(name)}</b><small>${esc(sub)}</small></button>`;
   }
 
   // [text, gap]: what is set up, as a short list, or the first gap that keeps something from working.
@@ -496,10 +620,8 @@ export class SettingsView {
     const d = this.draft, n = (k) => (d[k] || []).length, t = this.t, has = (k) => !!d[k] || d[k] === 0 || !!d[`${k}_entity`];
     const list = (...xs) => [xs.filter(Boolean).join(", ") || t("set.sum.optional"), false];
     if (s.id === "grid") return d.grid_power ? list(t("set.sum.grid"), d.house_power && t("set.sum.house")) : [t("set.sum.noGrid"), true];
-    if (s.id === "sources") {
-      if (d.battery_power && !has("battery_capacity")) return [t("set.sum.noBatCap"), true];
-      return list(n("pv_power") && t("set.sum.pv", { n: n("pv_power") }), d.battery_power && t("set.sum.bat"));
-    }
+    if (s.id === "sun") return list(n("pv_power") && t("set.sum.pv", { n: n("pv_power") }));
+    if (s.id === "battery") return d.battery_power && !has("battery_capacity") ? [t("set.sum.noBatCap"), true] : list(d.battery_power && t("set.sum.bat"));
     if (s.id === "car") {
       if (!d.ev_power) return list();
       if (!d.ev_soc) return [t("set.sum.noSoc"), true];
@@ -511,6 +633,86 @@ export class SettingsView {
     return list(price, d.dynamic_price_entity && t("set.sum.dyn"));
   }
 
+  // ---------- the dialog of a tile ----------
+
+  // What a tile key stands for: a role tile, one listed sensor ("=id") or the choice of a new one ("+").
+  _target(key) {
+    const bar = key.indexOf("|"), s = SECTIONS.find((x) => x.id === key.slice(0, bar)), rest = key.slice(bar + 1);
+    if (rest === "+") return { key, s, add: true };
+    if (rest.startsWith("=")) return { key, s, id: rest.slice(1) };
+    return { key, s, tile: s.tiles.find((x) => x.id === rest) };
+  }
+
+  _show(key) {
+    this.snap = { draft: structuredClone(this.draft), errors: { ...this.errors }, entMode: { ...this._entMode } };
+    this.dlg = this._target(key);
+    this.openKey = this.dlg.add ? this.dlg.s.list : null;
+    this.q = ""; this.active = 0; this._focusPick = !!this.dlg.add;
+    this.modal.style.setProperty("--c", `var(--${this.dlg.s.color})`);
+    this.modal.innerHTML = "";
+    this.modal.showModal(); // first: nothing in a closed dialog can take the focus
+    this.render();
+  }
+
+  // keep: what was changed stays in the draft; otherwise the draft is as it was when the dialog opened.
+  _shut(keep) {
+    if (!this.dlg) return;
+    const { key, s } = this.dlg;
+    if (!keep) { this.draft = this.snap.draft; this.errors = this.snap.errors; this._entMode = this.snap.entMode; }
+    this.dlg = null;
+    this.openKey = null;
+    this.q = "";
+    if (this.modal.open) this.modal.close();
+    this.render();
+    (this.page.querySelector(`[data-tile="${CSS.escape(key)}"]`) || this.page.querySelector(`#sec-${s.id} [data-tile]`))?.focus({ preventScroll: true });
+  }
+
+  // Leaving the settings tab: a modal dialog would lock the page behind the other tab.
+  leave() { this._shut(false); }
+
+  // New figures of the device counters: only the tiles change, and never under an open dialog.
+  counted() { if (this.draft && !this.dlg && (this.draft.consumers || []).some((id) => this.draft[cmKey(id)])) this._renderPage(); }
+
+  _renderDialog() {
+    const d = this.dlg, t = this.t;
+    if (!d) return;
+    const scroll = this.modal.querySelector(".st-indlg")?.scrollTop || 0, list = this.modal.querySelector(".ep-pop ul")?.scrollTop || 0;
+    let title, body;
+    if (d.add) {
+      title = t(`set.tile.add.${d.s.list}`);
+      body = `<div class="ep">${this._pop(FIELDS[d.s.list])}</div>`;
+    } else if (d.id) {
+      title = this._shown(d.id);
+      body = this._deviceFields(d.s, d.id);
+    } else {
+      title = t(`set.tile.${d.s.id}.${d.tile.id}`);
+      body = this._fields(d.tile).map((f) => this._field(f)).join("");
+    }
+    this.modal.setAttribute("aria-label", title);
+    this.modal.innerHTML = `<div class="st-dh"><h3>${esc(title)}</h3><button type="button" class="ib" data-dlg="cancel" aria-label="${esc(t("set.dlg.close"))}">${uiIcon("close", 18)}</button></div>`
+      + `<div class="set st-indlg">${body}</div>`
+      + `<div class="st-df">${d.id ? `<button type="button" class="btn st-rm" data-rm="${d.s.list}" data-id="${esc(d.id)}">${esc(t("set.dlg.remove"))}</button>` : ""}`
+      + `<button type="button" class="btn" data-dlg="cancel">${esc(t("set.dlg.cancel"))}</button>`
+      + (d.add ? "" : `<button type="button" class="btn primary" data-dlg="apply">${esc(t("set.dlg.apply"))}</button>`) + "</div>";
+    this.modal.querySelector(".st-indlg").scrollTop = scroll;
+    const ul = this.modal.querySelector(".ep-pop ul");
+    if (ul) ul.scrollTop = list;
+  }
+
+  // One PV system or device: its name, its sensor, its symbol and, for PV, what else can be told.
+  _deviceFields(s, id) {
+    const t = this.t, k = `swap~${s.list}~${id}`;
+    FIELDS[k] = { k, tk: "sensor", kind: "power", swap: { list: s.list, id }, req: true, section: s.id };
+    const own = this.draft.icons?.[id], cur = own || this.ctx.sym(s.list, id);
+    return `<div class="f"><span class="fl">${esc(t("set.nameLabel"))}</span><label class="num nm"><input data-nm="${esc(id)}" value="${esc(this.draft.names?.[id] || "")}" placeholder="${esc(this._name(id))}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(t("set.nameFor", { n: this._name(id) }))}"></label></div>`
+      + this._field(FIELDS[k], this.errors[s.list])
+      + (s.list === "consumers" ? this._field(cmField(id)) : "")
+      + `<div class="f" role="group" aria-label="${esc(t("set.symFor", { n: this._shown(id) }))}"><span class="fl">${esc(t("set.sym"))}</span>`
+      + `<button type="button" class="btn symauto" data-symset="" data-id="${esc(id)}" aria-pressed="${!own}">${esc(t("set.symAuto"))}</button>`
+      + `<div class="symgrid">${this.ctx.symKeys(s.list).map((x) => `<button type="button" class="symk" data-symset="${x}" data-id="${esc(id)}" aria-pressed="${cur === x}" title="${esc(t(`sym.${x}`))}" aria-label="${esc(t(`sym.${x}`))}">${this.ctx.icon(x)}</button>`).join("")}</div></div>`
+      + (s.list === "pv_power" ? this._pvMore(id) : "");
+  }
+
   _visible(f) {
     const d = this.draft;
     if (f.when && !d[f.when]) return false;
@@ -520,9 +722,9 @@ export class SettingsView {
     return true;
   }
 
-  _field(f) {
+  _field(f, listErr) {
     const ek = `${f.k}_entity`, byEnt = this._fromEntity(f);
-    const err = this.errors[f.k] || (f.ent ? this.errors[ek] : null), t = this.t, name = this._label(f.k);
+    const err = listErr || this.errors[f.k] || (f.ent ? this.errors[ek] : null), t = this.t, name = this._label(f.k);
     const src = f.ent ? `<span class="seg" role="group" aria-label="${esc(t("set.src", { l: name }))}">${["num", "ent"].map((v) => `<button type="button" data-src="${f.k}" data-v="${v}" aria-pressed="${byEnt === (v === "ent")}">${esc(t(`set.src.${v}`))}</button>`).join("")}</span>` : "";
     // Help texts may hold simple markup (<strong>), so they are not escaped.
     const on = !!this.draft[f.k];
@@ -547,16 +749,16 @@ export class SettingsView {
         + (amps ? `<span class="fnote" data-kw="${f.k}">${esc(this._ampsNote(f, amps))}</span>` : "");
     } else if (f.multi) {
       const ids = this.draft[f.k] || [];
-      ctl = `<div class="chips" role="list" aria-labelledby="fl-${f.k}">${ids.map((id) => `<div role="listitem"><div class="chip">${f.pv ? "" : this._sym(f, id)}${this._entName(id)}<button type="button" class="ib" data-rm="${f.k}" data-id="${esc(id)}" aria-label="${esc(t("set.remove", { n: this._shown(id) }))}">${uiIcon("close", 18)}</button></div>${f.k === "pv_power" ? this._pvMore(id) : ""}</div>`).join("")}</div>`
+      ctl = `<div class="chips" role="list" aria-labelledby="fl-${f.k}">${ids.map((id) => `<div role="listitem"><div class="chip">${this._entName(id)}<button type="button" class="ib" data-rm="${f.k}" data-id="${esc(id)}" aria-label="${esc(t("set.remove", { n: this._shown(id) }))}">${uiIcon("close", 18)}</button></div></div>`).join("")}</div>`
         + `<div class="ep">${this.openKey === f.k ? this._pop(f) : ""}<button type="button" class="btn add" data-open="${f.k}" aria-expanded="${this.openKey === f.k}">${uiIcon("plus", 18)}${esc(t("set.add"))}</button></div>`;
     } else {
       const id = this.draft[f.k], d = this.draft;
       // Battery, wallbox and the car's charge level: once chosen they show as a chip with the name at a pencil.
       const nm = f.carName && d.ev_power ? { id: d.ev_power, ph: this._carPh(), label: t("set.f.ev_name") } : f.rename ? {} : null;
-      ctl = (id && nm ? this._one(f, err, nm) : this._picker(f, f.k, err)) + this._readNote(f) + (f.k === "battery_pv" && id ? this._pvMore(id) : "");
+      ctl = (id && nm ? this._one(f, err, nm) : this._picker(f, f.k, err)) + this._readNote(f);
     }
     if (f.need && !err && !this.draft[f.k] && this.draft[f.k] !== 0 && !this.draft[`${f.k}_entity`]) ctl += `<span class="fnote warn">${esc(t(`set.need.${f.k}`))}</span>`;
-    return `<div class="f${err ? " bad" : ""}${f.multi || f.wide || (f.k === "battery_pv" && this.draft[f.k]) ? " wide" : ""}">${label}${ctl}${err ? `<span class="ferr" id="fe-${f.k}">${esc(errText(t, err))}</span>` : ""}</div>`;
+    return `<div class="f${err ? " bad" : ""}">${label}${ctl}${err ? `<span class="ferr" id="fe-${f.k}">${esc(errText(t, err))}</span>` : ""}</div>${f.k === "battery_pv" && this.draft[f.k] ? this._pvMore(this.draft[f.k]) : ""}`;
   }
 
   // The wallbox's current range as the current entity allows it; the old kW limit narrows the top
@@ -587,8 +789,12 @@ export class SettingsView {
   // The car is named after the wallbox sensor; without an own name it takes the name of the car's device,
   // which the charge level sensor belongs to.
   _carPh() {
+    return this._carDevice() || this._name(this.draft.ev_power);
+  }
+
+  _carDevice() {
     const soc = this.hass.entities?.[this.draft.ev_soc], dev = soc?.device_id && this.hass.devices?.[soc.device_id];
-    return (dev && (dev.name_by_user || dev.name)) || this._name(this.draft.ev_power);
+    return dev ? dev.name_by_user || dev.name : null;
   }
 
   // A chosen entity as a chip: its name at a pencil, the id and reading, a button to choose another.
@@ -610,7 +816,7 @@ export class SettingsView {
 
   // One entity picker; lid names the field whose label and error it uses.
   _picker(f, lid, err) {
-    const id = this.draft[f.k], t = this.t, name = this._label(f.k);
+    const id = f.swap ? f.swap.id : this.draft[f.k], t = this.t, name = this._label(f.k);
     return `<div class="ep${id ? " has" : ""}"><button type="button" class="ep-field" data-open="${f.k}" aria-haspopup="listbox" aria-expanded="${this.openKey === f.k}" aria-labelledby="fl-${lid}"${err ? ` aria-describedby="fe-${lid}"` : ""}>`
       + (id ? this._ent(id) : `<span class="ph">${esc(t("set.choose"))}</span>`) + `<span class="chev">${uiIcon("chev", 18)}</span></button>`
       + (id && !f.req ? `<button type="button" class="ib clr" data-clr="${f.k}" aria-label="${esc(t("set.clear", { l: name }))}">${uiIcon("close", 16)}</button>` : "")
@@ -626,7 +832,7 @@ export class SettingsView {
     if (!st) return this.t("set.gone");
     if (st.state === "unavailable" || st.state === "unknown") return "–";
     const u = unitOf(st), n = Number(st.state);
-    return Number.isFinite(n) ? `${n.toLocaleString(this._locale, { maximumFractionDigits: 2 })}${u ? ` ${u}` : ""}` : st.state;
+    return Number.isFinite(n) ? `${n.toLocaleString(this._locale, { maximumFractionDigits: 2 })}${u ? ` ${u}` : ""}` : this.hass.formatEntityState?.(st) ?? st.state;
   }
 
   // The name shown in the cockpit: an own name if one is set, otherwise the entity's.
@@ -647,23 +853,6 @@ export class SettingsView {
     return `<span class="tx"><b>${esc(this._name(id))}</b><small>${esc(id)}</small></span><span class="val">${esc(this._val(id))}</span>`;
   }
 
-  // The symbol of a PV system or device: its own choice, otherwise the guessed one.
-  _sym(f, id) {
-    const own = this.draft.icons?.[id], cur = own || this.ctx.sym(f.k, id), open = this.symOpen === id, t = this.t, name = this._shown(id);
-    const keys = this.ctx.symKeys(f.k);
-    const pop = open ? `<div class="sympop" role="group" aria-label="${esc(t("set.symFor", { n: name }))}">`
-      + `<button type="button" class="btn symauto" data-symset="" data-id="${esc(id)}" aria-pressed="${!own}">${esc(t("set.symAuto"))}</button>`
-      + `<div class="symgrid">${keys.map((k) => `<button type="button" class="symk" data-symset="${k}" data-id="${esc(id)}" aria-pressed="${own === k}" title="${esc(t(`sym.${k}`))}" aria-label="${esc(t(`sym.${k}`))}">${this.ctx.icon(k)}</button>`).join("")}</div></div>` : "";
-    return `<span class="symw"><button type="button" class="symb${own ? " own" : ""}" data-symo="${esc(id)}" aria-expanded="${open}" aria-label="${esc(t("set.symFor", { n: name }))}: ${esc(t(`sym.${cur}`))}">${this.ctx.icon(cur)}</button>${pop}</span>`;
-  }
-
-  _closeSym(focus) {
-    const id = this.symOpen;
-    this.symOpen = null;
-    this.render();
-    if (focus) this.host.querySelector(`[data-symo="${CSS.escape(id)}"]`)?.focus();
-  }
-
   _options(f) {
     const q = this.q.trim().toLowerCase(), taken = new Set(f.multi ? this.draft[f.k] || [] : []);
     // A sensor already in another power role is not offered again: it would count twice.
@@ -674,7 +863,11 @@ export class SettingsView {
     }
     for (const [a, b] of [["grid_import_energy", "grid_export_energy"], ["grid_export_energy", "grid_import_energy"]])
       if (f.k === a && this.draft[b]) taken.add(this.draft[b]);
-    if (ROLES.includes(f.k)) for (const r of ROLES) if (r !== f.k) [this.draft[r]].flat().filter(Boolean).forEach((id) => taken.add(id));
+    if (f.dev) for (const [k, v] of Object.entries(this.draft)) if (k.startsWith("cm~") && k !== f.k) taken.add(v);
+    // Another sensor for a listed system or device: nothing already listed there either.
+    const role = f.swap?.list || f.k;
+    if (f.swap) (this.draft[role] || []).forEach((id) => taken.add(id));
+    if (ROLES.includes(role)) for (const r of ROLES) if (r !== role) [this.draft[r]].flat().filter(Boolean).forEach((id) => taken.add(id));
     const ok = KINDS[f.kind];
     const list = Object.entries(this.hass.states)
       .filter(([id, st]) => ok(id, st) && !taken.has(id))
@@ -711,29 +904,17 @@ export class SettingsView {
   }
 
   _click(e) {
-    const t = e.target.closest("button,li,summary");
+    const t = e.target.closest("button,li");
     if (!t) return;
     const d = t.dataset;
-    if (t.tagName === "SUMMARY") {
-      const det = t.parentElement;
-      this._advOpen = { ...this._advOpen, [det.dataset.sec]: !det.open };
-      return;
-    }
-    if (d.symo) { if (this.symOpen === d.symo) this._closeSym(true); else { this.symOpen = d.symo; this.render(); this.host.querySelector(".sympop [aria-pressed=true]")?.focus(); } return; }
+    if (d.tile) { this._show(d.tile); return; }
+    if (d.dlg) { this._shut(d.dlg === "apply"); return; }
     if ("symset" in d) {
       const ic = { ...(this.draft.icons || {}) };
       if (d.symset) ic[d.id] = d.symset; else delete ic[d.id];
       this._set("icons", Object.keys(ic).length ? ic : null);
-      this._closeSym(true);
-      return;
-    }
-    if (d.pvo) {
-      this._pvOpen ??= new Set();
-      const open = t.getAttribute("aria-expanded") === "true";
-      if (open) { this._pvOpen.delete(d.pvo); for (const f of this._pvFields(d.pvo)) delete this.errors[f.k]; } else this._pvOpen.add(d.pvo);
-      this.openKey = null;
       this.render();
-      this.host.querySelector(`[data-pvo="${CSS.escape(d.pvo)}"]`)?.focus();
+      this.host.querySelector(`[data-symset="${d.symset}"]`)?.focus();
       return;
     }
     if (d.open) {
@@ -756,11 +937,14 @@ export class SettingsView {
       this._set(d.rm, (this.draft[d.rm] || []).filter((x) => x !== d.id));
       if (this.draft.icons?.[d.id]) { const ic = { ...this.draft.icons }; delete ic[d.id]; this._set("icons", Object.keys(ic).length ? ic : null); }
       if (this.draft.names?.[d.id]) { const nm = { ...this.draft.names }; delete nm[d.id]; this._set("names", Object.keys(nm).length ? nm : null); }
-      this.render(); return;
+      if (d.rm === "consumers") this._set(cmKey(d.id), null);
+      if (this.dlg?.id === d.id) this._shut(true); else this.render();
+      return;
     }
     if (d.sw) { this._set(d.sw, !this.draft[d.sw]); if (!this.draft[d.sw]) this.draft[d.sw] = false; this.render(); this.host.querySelector(`[data-sw="${d.sw}"]`)?.focus(); return; }
     if (d.jump) {
       const el = d.jump === "look" ? this.ctx.top : this.host.querySelector(`#sec-${d.jump}`);
+      if (d.jump === "look") el?.querySelector("details")?.setAttribute("open", "");
       el?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
       return;
     }
@@ -773,7 +957,16 @@ export class SettingsView {
   _pick(id) {
     const f = FIELDS[this.openKey];
     if (!f) return;
-    if (f.multi) {
+    if (f.swap) { this._swap(f.swap, id); return; }
+    if (this.dlg?.add) {
+      // A new system or device: on to its dialog, where Cancel still takes it back.
+      this._set(f.k, [...(this.draft[f.k] || []), id]);
+      this.dlg = this._target(`${this.dlg.s.id}|=${id}`);
+      this.openKey = null;
+      this.q = "";
+      this.render();
+      this.modal.querySelector("input")?.focus();
+    } else if (f.multi) {
       this._set(f.k, [...(this.draft[f.k] || []), id]);
       this.q = "";
       this.render(); // stays open to add more
@@ -781,6 +974,22 @@ export class SettingsView {
       this._set(f.k, id);
       this._close();
     }
+  }
+
+  // Another sensor for a listed system or device: its place, name, symbol and extras move along.
+  _swap({ list, id }, to) {
+    const d = this.draft;
+    d[list] = d[list].map((x) => (x === id ? to : x));
+    for (const map of ["names", "icons"]) if (d[map]?.[id] != null) { d[map] = { ...d[map], [to]: d[map][id] }; delete d[map][id]; }
+    for (const field of Object.keys(PVX)) if (d[pvxKey(field, id)] != null) { d[pvxKey(field, to)] = d[pvxKey(field, id)]; delete d[pvxKey(field, id)]; }
+    if (d[cmKey(id)] != null) { d[cmField(to).k] = d[cmKey(id)]; delete d[cmKey(id)]; }
+    delete this.errors[cmKey(id)];
+    delete this.errors[list];
+    this.dlg = this._target(`${this.dlg.s.id}|=${to}`);
+    this.openKey = null;
+    this.q = "";
+    this.render();
+    this.modal.querySelector(`[data-open^="swap~"]`)?.focus();
   }
 
   _input(e) {
@@ -818,16 +1027,14 @@ export class SettingsView {
   _syncBar() {
     const bar = this.host.querySelector(".savebar");
     if (!!bar === this.dirty) return;
-    const focus = this.host.getRootNode().activeElement?.dataset?.num;
-    this.render();
-    if (focus) { const el = this.host.querySelector(`[data-num="${focus}"]`); el?.focus(); }
+    // Only the page: the dialog with the field being typed in stays as it is.
+    this._renderPage();
   }
 
   _key(e) {
-    if (this.symOpen && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); this._closeSym(true); return; }
     if (!this.openKey) return;
     const n = this._opts?.length || 0;
-    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); this._close(); return; }
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (this.dlg?.add) this._shut(false); else this._close(); return; }
     if (!e.target.dataset.q) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
@@ -848,7 +1055,7 @@ export class SettingsView {
     // brings back its capacity and reserve. If only they fail the check (a stale entity nobody
     // can see), save once more without them.
     const shown = {}, hidden = {};
-    for (const [k, v] of Object.entries(this.draft)) if (FIELDS[k] && !FIELDS[k].pv) (this._visible(FIELDS[k]) ? shown : hidden)[k] = v;
+    for (const [k, v] of Object.entries(this.draft)) if (FIELDS[k] && !FIELDS[k].pv && !FIELDS[k].dev) (this._visible(FIELDS[k]) ? shown : hidden)[k] = v;
     for (const f of Object.values(FIELDS)) if ((f.t === "num" || f.t === "seg") && shown[f.k] == null && f.def != null && this._visible(f)) shown[f.k] = f.def;
     let out = { ...hidden, ...shown };
     // Own symbols, only for sensors still listed.
@@ -862,6 +1069,8 @@ export class SettingsView {
       strings.push(...(x.strings || []));
     }
     if (Object.keys(extras).length) out.pv_extras = extras;
+    const meters = Object.fromEntries((this.draft.consumers || []).filter((id) => !this._empty(cmKey(id))).map((id) => [id, this.draft[cmKey(id)]]));
+    if (Object.keys(meters).length) out.consumer_meters = meters;
     const named = new Set([...listed, ...strings, this.draft.battery_power, this.draft.ev_power].filter(Boolean));
     const icons = Object.fromEntries(Object.entries(this.draft.icons || {}).filter(([id]) => listed.has(id)));
     if (Object.keys(icons).length) out.icons = icons;
@@ -893,7 +1102,9 @@ export class SettingsView {
     } finally {
       this.busy = false;
       this.render();
-      this.host.querySelector(".f.bad")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      // Show the first field the server refused, in its tile's dialog.
+      const bad = this.page.querySelector(".st-tile.bad");
+      if (bad && Object.keys(this.errors).length) { bad.scrollIntoView({ block: "center" }); this._show(bad.dataset.tile); }
     }
   }
 }

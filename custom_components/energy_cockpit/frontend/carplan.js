@@ -522,7 +522,7 @@ function departures(P, ev, sc, m) {
     const aria = `${name}: ${e ? `${e.t}, ${dg.txt}${dg.full ? ` (${t("x.dep.full")})` : ""}` : t("sched.freeShort")}${own ? `, ${t("x.dep.own")}` : ""}${cals.length ? `, ${t("x.cal.title")}: ${cals.map(calTxt).join(", ")}` : ""}`;
     const nextTag = cls.includes(" next") ? ` data-next="${esc(t("x.dep.next"))}"` : "";
     return `<button type="button" class="${cls}" data-x="day-${n.date}" aria-pressed="${sel?.date === n.date}" aria-label="${esc(aria)}"${nextTag}${dis}>`
-      + `<small><span>${esc(wdShort(n.wd))}</span> <span class="dt">${esc(dm(n))}</span>${own ? '<i class="own" aria-hidden="true"></i>' : ""}${fromCal ? '<i class="calm" aria-hidden="true"></i>' : ""}</small>`
+      + `<small><span>${esc(wdShort(n.wd))}</span> <span class="dt">${esc(dm(n))}</span>${own ? '<i class="owndot" aria-hidden="true"></i>' : ""}${fromCal ? '<i class="calm" aria-hidden="true"></i>' : ""}</small>`
       + `<b>${esc(e ? e.t : t("sched.freeShort"))}</b><em${dg?.full ? ' class="full"' : ""}>${e ? esc(dg.txt) : `<span class="dt2">${esc(dm(n))}</span>`}</em>`
       + `${later.length ? `<em class="xcal2" aria-hidden="true"><i class="calm"></i>${esc(wall(P, later[0].at).slice(11, 16))}${later.length > 1 ? " …" : ""}</em>` : ""}</button>`;
   }).join("");
@@ -555,7 +555,7 @@ function departures(P, ev, sc, m) {
       + `<span class="seg sm" role="group" aria-label="${esc(t("x.ed.unit"))}">${units.map((x) => `<button type="button" data-x="du-${x}" aria-pressed="${x === u}"${e && m.admin ? "" : " disabled"}>${esc(x)}</button>`).join("")}</span></div>`
       + (u === "kWh" ? `<p class="xedf">${esc(t("x.ed.kwhHint"))}</p>` : "")
     const acts = own && scope === "once" ? [] : [esc(scope === "once" ? t("sched.onceHint") : t("x.ed.weekHint"))];
-    if (own && scope === "once") acts.push(`<span class="own" aria-hidden="true"></span>${esc(t("x.dep.differs", { usual }))} <button type="button" class="lnk" data-x="dreset"${dis}>${esc(t("x.dep.reset"))}</button>`);
+    if (own && scope === "once") acts.push(`<span class="owndot" aria-hidden="true"></span>${esc(t("x.dep.differs", { usual }))} <button type="button" class="lnk" data-x="dreset"${dis}>${esc(t("x.dep.reset"))}</button>`);
     if (scope === "week" && week && sel.wd < 5) acts.push(`<button type="button" class="lnk" data-x="dcopy"${dis}>${esc(t("sched.copyWork"))}</button>`);
     if (acts.length) html += `<p class="xedf">${acts.join(" ")}</p>`;
     const selCals = calsOn(sel.date);
@@ -564,7 +564,7 @@ function departures(P, ev, sc, m) {
   }
   // What the marks on the tiles mean; the calendar's entries are named in the tile's label and its editor.
   const anyCal = days.some((n) => calsOn(n.date).length);
-  const legend = [anyOwn ? `<span><i class="own" aria-hidden="true"></i>${esc(t("x.dep.own"))}</span>` : "", anyCal ? `<span><i class="calm" aria-hidden="true"></i>${esc(t("x.cal.mark"))}</span>` : ""].filter(Boolean);
+  const legend = [anyOwn ? `<span><i class="owndot" aria-hidden="true"></i>${esc(t("x.dep.own"))}</span>` : "", anyCal ? `<span><i class="calm" aria-hidden="true"></i>${esc(t("x.cal.mark"))}</span>` : ""].filter(Boolean);
   if (legend.length && !m.free) html += `<p class="xlegend">${legend.join("")}</p>`;
   return html + "</div>";
 }
@@ -958,7 +958,7 @@ export const CARX_STYLE = `
 .xday[data-next]::after{content:attr(data-next);position:absolute;top:-8px;left:50%;transform:translateX(-50%);padding:0 6px;border-radius:99px;background:var(--ev);color:#fff;font-size:10px;font-weight:600;line-height:16px;white-space:nowrap}
 .xday[aria-pressed=true]{border:2px solid var(--ev);background:color-mix(in srgb,var(--ev) 8%,var(--surface));padding:6px 1px 5px}
 .xday:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.own{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--warnc);flex:none}
+.owndot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--warnc);flex:none}
 .xlegend{display:flex;align-items:center;gap:6px;margin:8px 0 0;font-size:12px;color:var(--mute)}
 .xq .xed .xedh h4{display:block;margin:0;font-size:15px}
 .xedh{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;margin-bottom:10px}

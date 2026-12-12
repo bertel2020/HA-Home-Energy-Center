@@ -20,7 +20,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_PV, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER,
+    CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_PV, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_CONSUMER_METERS, CONF_EV_POWER,
     CONF_EV_SOC, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE_ENTITY,
     CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY, CONF_PV_EXTRAS, CONF_PV_POWER, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT, PRICE_UNITS,
 )
@@ -574,6 +574,66 @@ async def async_pv_yield(hass: HomeAssistant, conf: dict[str, Any], now: datetim
     return out
 
 
+async def async_consumer_energy(hass: HomeAssistant, coordinator: Any, now: datetime) -> dict[str, dict[str, float]]:
+    """Today's and this month's kWh and grid costs of every device with its own counter.
+
+    Costs count the share of each hour that came from the grid at that hour's price, like the
+    car in the balance. The running hour takes the current share and price.
+    """
+    conf = coordinator.conf
+    meters = {d: m for d, m in (conf.get(CONF_CONSUMER_METERS) or {}).items() if d in conf.get(CONF_CONSUMERS, [])}
+    if not meters:
+        return {}
+    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+    from homeassistant.components.recorder.statistics import statistics_during_period  # noqa: PLC0415
+
+    today = dt_util.start_of_local_day(now)
+    month = dt_util.start_of_local_day(today.replace(day=1))
+    hour = now.astimezone(dt_util.UTC).replace(minute=0, second=0, microsecond=0)
+    ids = set(meters.values())
+    rows: dict[str, list[Any]] = {eid: [] for eid in ids}
+    for start, end, period in ((month, hour, "hour"), (hour, now, "5minute")):
+        if start >= end:
+            continue
+        got = await get_instance(hass).async_add_executor_job(
+            statistics_during_period, hass, start, end, ids, period, {"energy": "kWh"}, {"change"}
+        )
+        for eid, items in got.items():
+            rows[eid] += items
+
+    power = set(_power_ids(conf)) - set(conf.get(CONF_CONSUMERS, []))
+    other = {conf.get(CONF_PRICE_ENTITY)} - {None}
+    means = await async_statistics(hass, conf, month, hour, power=power | {conf.get(CONF_HOUSE_POWER)} - {None}, other=other)
+    price_at = price_function(coordinator, means)
+    live = coordinator.data
+    now_share = live.mix.grid if live and live.mix else 1.0
+    now_price = coordinator.price_eur_kwh() or 0.0
+    hourly: dict[float, float] = {}  # hour start -> grid costs of one kWh used in it
+
+    def cost_of(start: float) -> float:
+        if start >= hour.timestamp():
+            return now_share * now_price
+        t = dt_util.utc_from_timestamp(start - start % 3600)
+        if t.timestamp() not in hourly:
+            snap = compute(_inputs_at(conf, means, t))
+            share = snap.mix.grid if snap.house is not None and snap.mix else 1.0
+            hourly[t.timestamp()] = share * (price_at(t) or 0.0)
+        return hourly[t.timestamp()]
+
+    out: dict[str, dict[str, float]] = {}
+    for device, eid in meters.items():
+        changes = [(r["start"], max(0.0, r["change"])) for r in rows[eid] if r.get("change") is not None]
+        if changes:
+            day = [(t, c) for t, c in changes if t >= today.timestamp()]
+            out[device] = {
+                "today": round(sum(c for _, c in day), 2),
+                "month": round(sum(c for _, c in changes), 2),
+                "today_eur": round(sum(c * cost_of(t) for t, c in day), 2),
+                "month_eur": round(sum(c * cost_of(t) for t, c in changes), 2),
+            }
+    return out
+
+
 async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, Any]:
     """Collect statistics and forecast, then build the timeline."""
     conf = coordinator.conf
@@ -602,6 +662,7 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     add_price_curve(result, dynamic, spot_function(hass, conf, means, now), coordinator.price_eur_kwh())
     result["tariff_dynamic"] = dynamic
     result["pv_yield"] = await async_pv_yield(hass, conf, now)
+    result["consumer_energy"] = await async_consumer_energy(hass, coordinator, now)
     result["forecast"]["calibration"] = None if cal is None else {"factor": cal["overall"], "days": cal["days"], "n": cal["n"]}
     result["available"] = True
     result["generated"] = now.isoformat()

@@ -12,7 +12,7 @@ from collections.abc import Callable
 from typing import Any
 
 from .const import (
-    CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_FEED_IN,
+    CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_CONSUMER_METERS, CONF_FEED_IN,
     CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_PRICE, CONF_PRICE_ENTITY, CONF_PV_POWER,
 )
 
@@ -99,7 +99,15 @@ def suggest(
 
     # Devices measured inside another device (included_in_stat) would be counted twice.
     devices = [d for d in (prefs or {}).get("device_consumption") or [] if not d.get("included_in_stat")]
-    consumers = [c for d in devices if (c := power(d.get("stat_rate"), d.get("stat_consumption")))]
+    consumers: list[str] = []
+    counters: dict[str, str] = {}
+    for d in devices:
+        if found := power(d.get("stat_rate"), d.get("stat_consumption")):
+            consumers.append(found)
+            if (meter := d.get("stat_consumption")) and is_meter(meter):
+                counters[found] = meter
     if consumers:
         out[CONF_CONSUMERS] = consumers
+    if counters:
+        out[CONF_CONSUMER_METERS] = counters
     return out

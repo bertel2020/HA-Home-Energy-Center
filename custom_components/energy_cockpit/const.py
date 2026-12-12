@@ -98,6 +98,7 @@ BATTERY_SETTINGS: Final = (
     (CONF_BATTERY_MAX_SOC, CONF_BATTERY_MAX_SOC_ENTITY, "pct"),
 )
 CONF_CONSUMERS: Final = "consumers"
+CONF_CONSUMER_METERS: Final = "consumer_meters"  # {power sensor: energy counter in kWh} of listed devices
 CONF_ICONS: Final = "icons"  # {entity_id: symbol key} chosen in the panel for PV systems and devices
 CONF_NAMES: Final = "names"  # {entity_id: display name} set in the panel for PV systems, devices, battery and wallbox
 CONF_PRICE_ENTITY: Final = "price_entity"

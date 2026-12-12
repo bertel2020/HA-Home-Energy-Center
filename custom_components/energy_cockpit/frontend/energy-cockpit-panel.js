@@ -630,6 +630,7 @@ class EnergyCockpitPanel extends HTMLElement {
     });
     this._closeSheet(false);
     if (tab === "einstellungen") this._settings.load();
+    else this._settings.leave();
     if (tab === "bilanz" && this._data?.loaded && this._balDue()) this._loadBalance();
     this._update();
     if (tab === "") requestAnimationFrame(() => (this._view === "ribbons" ? this._ribbons : this._map)?.draw());
@@ -656,6 +657,7 @@ class EnergyCockpitPanel extends HTMLElement {
       this._histLoading = false;
     }
     this._update();
+    if (this._tab === "einstellungen") this._settings.counted();
   }
 
   // Selected hour of the timeline, or null while showing live values.
@@ -896,11 +898,11 @@ class EnergyCockpitPanel extends HTMLElement {
     const look = Object.assign(document.createElement("section"), { className: "card look" });
     const scheme = this._scheme();
     // Built like the settings cards below it: icon head, then the choice.
-    look.innerHTML = `<div class="shead" style="--c:var(--accent)"><span class="sic">${uiIcon("palette", 18)}</span><h3 id="lookh">${esc(t("scheme.title"))}</h3></div>`
+    look.innerHTML = `<details class="lookd"><summary class="shead" style="--c:var(--accent)"><span class="sic">${uiIcon("palette", 18)}</span><h3 id="lookh">${esc(t("scheme.title"))}</h3>${uiIcon("chev", 18)}</summary>`
       // Each choice with its name on the left, as in the settings cards; one note for all three.
       + `<div class="lookb"><span class="ll" id="lookc">${esc(t("scheme.colors"))}</span><div class="seg" role="group" aria-labelledby="lookc">${SCHEMES.map((k) => `<button type="button" data-scheme="${k}" aria-pressed="${k === scheme}">${esc(t(`scheme.${k}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"><span class="ll" id="looks">${esc(t("look.title"))}</span><div class="seg" role="group" aria-labelledby="looks">${LOOKS.map((k) => `<button type="button" data-look="${k}" aria-pressed="${k === this._look()}">${esc(t(`look.${k}`))}</button>`).join("")}</div><p>${esc(t("look.note"))}</p></div>`
-      + `<div class="lookb"><span class="ll" id="lookm">${esc(t("scheme.mode"))}</span><div class="seg" role="group" aria-labelledby="lookm">${MODES_LOOK.map((k) => `<button type="button" data-mode-look="${k}" aria-pressed="${k === this._mode()}">${esc(t(`scheme.m.${k}`))}</button>`).join("")}</div><p>${esc(t("scheme.note"))}</p></div>`;
+      + `<div class="lookb"><span class="ll" id="lookm">${esc(t("scheme.mode"))}</span><div class="seg" role="group" aria-labelledby="lookm">${MODES_LOOK.map((k) => `<button type="button" data-mode-look="${k}" aria-pressed="${k === this._mode()}">${esc(t(`scheme.m.${k}`))}</button>`).join("")}</div><p>${esc(t("scheme.note"))}</p></div></details>`;
     look.addEventListener("click", (e) => {
       const m = e.target.closest("[data-mode-look]");
       if (m) {
@@ -931,6 +933,7 @@ class EnergyCockpitPanel extends HTMLElement {
         : ["heatpump", "water", "heat", "fan", "sauna", "washer", "dryer", "dish", "fridge", "cook", "coffee", "server", "wifi", "pc", "tv", "light", "pool",
           "tools", "garage", "car", "bike", "bat", "house", "plug"]),
       // The timeline holds positional arrays per PV/consumer: drop it until it is reloaded.
+      energy: (id) => this._hist?.consumer_energy?.[id], kwh: (v, digits) => this._kwh(v, digits),
       onSaved: () => { this._histAt = 0; this._balAt = 0; this._hist = null; this._idx = null; this._bal = null; },
     });
     // Links carry real addresses (open in a new tab works); a plain click stays in the panel.
@@ -1884,6 +1887,8 @@ class EnergyCockpitPanel extends HTMLElement {
       title = st.label; ic = st.icon; col = st.c === "ink" ? "mute" : st.c; id = st.id;
       const series = st.series, kwh = this._todayKwh(series);
       const lanes = (st.lanes || []).filter((l) => l.w > 0);
+      // A device with its own counter: exact kWh instead of the sum of the hourly means.
+      const counted = k.startsWith("c") && !d.hour ? this._hist?.consumer_energy?.[id] : null;
       if (k === "bat") {
         const b = this._data.sources.battery, live = !d.hour; // fault and temperature have no past hours
         const from = st.state !== "charging" ? "" : this._mix([
@@ -1916,7 +1921,7 @@ class EnergyCockpitPanel extends HTMLElement {
         const share = s.house > 0 && st.value > 0 ? t("st.ofHouse", { p: Math.round(Math.min(1, st.value / s.house) * 100) }) : "";
         body = big(st.na ? null : st.value, st.na ? t("na") : share || (st.value > 0 ? "" : t("sh.nothing")))
           + (lanes.length ? `<h4>${esc(t("sh.comesFrom"))}</h4>${this._mix(lanes.map((l) => ({ n: NAMES[l.na ? "idle" : l.c], c: l.na ? "idle" : l.c, w: l.w })), true)}` : "")
-          + `<div class="stats">${kwh != null ? this._stat(t("sh.soFar"), this._kwh(kwh, 2)) : ""}`
+          + `<div class="stats">${counted ? this._stat(t("sh.soFar"), this._kwh(counted.today, 2), this._money(counted.today_eur)) + this._stat(t("sh.month"), this._kwh(counted.month), this._money(counted.month_eur)) : kwh != null ? this._stat(t("sh.soFar"), this._kwh(kwh, 2)) : ""}`
           + (ev && ev.soc != null ? this._stat(t("sh.soc"), `${Math.round(ev.soc)} %`, p?.km_now != null ? `≈ ${p.km_now.toLocaleString(this._lang)} km` : "") : "")
           + (ev && ev.target != null ? this._stat(t("sh.target"), `${Math.round(ev.target)} %`) : "")
           + (ev?.mode ? this._stat(t("sh.mode"), modeName(ev.mode)) : "") + "</div>"

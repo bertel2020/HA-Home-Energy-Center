@@ -88,6 +88,42 @@ async def test_yield_comes_from_the_inverters_counter(hass: HomeAssistant, hass_
     assert got["month"] == (3.0 if today.day == 1 else 7.0)
 
 
+async def test_a_devices_counter_gives_its_use_and_grid_costs(hass: HomeAssistant, hass_ws_client) -> None:
+    _states(hass)
+    hass.states.async_set("sensor.heat_total", "50", {"unit_of_measurement": "kWh", "state_class": "total_increasing"})
+    entry = MockConfigEntry(domain=DOMAIN, data=MAPPING)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+
+    async def send(meters):
+        await client.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {**MAPPING, "consumer_meters": meters}})
+        return (await client.receive_json())["result"]
+
+    # Only a rising kWh counter, and only for a listed device.
+    assert (await send({"sensor.heat": "sensor.grid"}))["errors"] == {"cm~sensor.heat": "invalid_energy_meter"}
+    assert (await send({"sensor.roof": "sensor.heat_total"}))["errors"] == {"consumer_meters": "invalid"}
+    assert (await send({"sensor.heat": "sensor.heat_total"}))["ok"] is True
+    await hass.async_block_till_done()
+
+    today = dt_util.start_of_local_day()
+    # One hour yesterday with 4 kWh, one today with 3 kWh. Without power statistics all of it counts as grid.
+    rows = [{"start": today - timedelta(hours=24), "state": 10.0, "sum": 4.0},
+            {"start": today, "state": 13.0, "sum": 7.0}]
+    async_import_statistics(hass, {
+        "has_mean": False, "has_sum": True, "name": None, "source": "recorder",
+        "statistic_id": "sensor.heat_total", "unit_of_measurement": "kWh",
+    }, rows)
+    await async_wait_recording_done(hass)
+
+    await client.send_json_auto_id({"type": "energy_cockpit/history"})
+    got = (await client.receive_json())["result"]["consumer_energy"]["sensor.heat"]
+    month = 3.0 if today.day == 1 else 7.0
+    assert got["today"] == 3.0 and got["month"] == month
+    assert got["today_eur"] == round(3.0 * 0.284, 2) and got["month_eur"] == round(month * 0.284, 2)
+
+
 async def test_grid_counters_beat_the_power_sensor(hass: HomeAssistant, hass_ws_client) -> None:
     _states(hass)
     meter = {"unit_of_measurement": "kWh", "state_class": "total_increasing"}
