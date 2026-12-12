@@ -397,7 +397,7 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .sheet .big b{font:500 48px/1 var(--sans);letter-spacing:-.04em}
 .sheet .big span{font-size:17px}
 .sheet .sub{margin:8px 0 0}
-.sheet .pvfault{display:flex;align-items:center;gap:6px;color:var(--warning-color,#b45309);font-weight:500}
+.sheet .pvfault{display:flex;align-items:center;gap:6px;color:var(--warnc);font-weight:500}
 .sheet .stats{grid-template-columns:repeat(2,minmax(0,1fr));margin:16px 0 0}
 .sheet .stat{padding:11px 13px;border-radius:14px}
 .sheet .stat b,.sheet .mix-trace b,.sheet .mixl b,.sheet .members b{font-family:var(--sans);letter-spacing:-.01em}

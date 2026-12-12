@@ -116,7 +116,7 @@ export const BASE_STYLE = `
 :host([scheme=home_assistant]:not([dark])){
   --page:#F3F3F3;--surface:#FFFFFF;--surface-alt:#F3F3F3;--rule:#E6E6E6;--rule-strong:#CCCCCC;
   --ink:#202020;--mute:#5E5E5E;--faint:#6F6F6F;--accent:#006787;--accent-ink:#fff;--accent-soft:#DFF3FC;
-  --warnc:#9A6600;--warn-soft:#FFF4E0;--ok:#2E7D32;--danger:#B30532;--danger-soft:#FFF0EF;
+  --warnc:#946200;--warn-soft:#FFF4E0;--ok:#2E7D32;--danger:#B30532;--danger-soft:#FFF0EF;
   --shadow:0 1px 2px rgba(20,20,20,.08),0 1px 1px rgba(20,20,20,.04)}
 :host([scheme=home_assistant][dark]){
   --page:#141414;--surface:#202020;--surface-alt:#363636;--rule:#4A4A4A;--rule-strong:#5E5E5E;

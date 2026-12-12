@@ -146,6 +146,8 @@ async def test_pv_extras_are_checked_saved_and_delivered(hass: HomeAssistant, ha
 
     assert (await save({"sensor.heat": {"status": "sensor.state"}}))["errors"] == {"pv_extras": "invalid"}
     assert (await save({"sensor.roof": {"energy": "sensor.string1"}}))["errors"] == {"pvx~energy~sensor.roof": "invalid_energy_unit"}
+    # A number out of range names its system and field too.
+    assert (await save({"sensor.roof": {"peak_kw": 5000}}))["errors"] == {"pvx~peak_kw~sensor.roof": "invalid"}
     # A string must not be a sensor that already counts in the balance.
     assert (await save({"sensor.roof": {"strings": ["sensor.bkw"]}}))["errors"] == {"pvx~strings~sensor.roof": "duplicate"}
     full = {"energy": "sensor.total", "status": "sensor.state", "fault": "binary_sensor.problem",
@@ -182,6 +184,11 @@ async def test_battery_fault_temperature_and_its_own_modules(hass: HomeAssistant
         return (await admin.receive_json())["result"]
 
     assert (await save(battery_temp="sensor.pv1"))["errors"] == {"battery_temp": "invalid_temperature_unit"}
+    # The modules' sensor holds no other role, and a chosen charge level has to exist.
+    for taken in ("sensor.grid", "sensor.akku", "sensor.heat"):
+        assert (await save(battery_pv=taken))["errors"] == {"battery_pv": "duplicate"}
+    assert (await save(battery_soc="sensor.gone", ev_soc="sensor.gone", ev_failsafe="script.gone"))["errors"] == {
+        "battery_soc": "entity_not_found", "ev_soc": "entity_not_found", "ev_failsafe": "entity_not_found"}
     # The modules' own sensor is no string of itself.
     assert (await save(pv_extras={"sensor.module": {"strings": ["sensor.module"]}}))["errors"] == {
         "pvx~strings~sensor.module": "duplicate"}

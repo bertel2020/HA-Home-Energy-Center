@@ -215,7 +215,8 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
             errors[key] = "invalid_price_unit"
     for key in (CONF_EV_CAR_LIMIT, CONF_EV_MODE_ENTITY, CONF_EV_CONNECTED, CONF_EV_CAR_PLUGGED, CONF_EV_CURRENT, CONF_EV_ENABLE, CONF_EV_DISABLE, CONF_EV_ENABLED_STATE,
                 CONF_EV_FAULT, CONF_EV_STATUS, CONF_EV_REFRESH, CONF_EV_CONSUMPTION_ENTITY, CONF_EV_PHASE_SWITCH, CONF_EV_ENERGY,
-                CONF_EV_CALENDAR, CONF_EV_NOTIFY, CONF_EV_CO2, CONF_EV_WEATHER, CONF_EV_ODOMETER):
+                CONF_EV_CALENDAR, CONF_EV_NOTIFY, CONF_EV_CO2, CONF_EV_WEATHER, CONF_EV_ODOMETER,
+                CONF_BATTERY_SOC, CONF_EV_SOC, CONF_EV_FAILSAFE):
         if data.get(key) and hass.states.get(data[key]) is None:
             errors[key] = "entity_not_found"
     if data.get(CONF_BATTERY_FAULT) and hass.states.get(data[CONF_BATTERY_FAULT]) is None:
@@ -231,6 +232,9 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
         check(CONF_BATTERY_PV, data[CONF_BATTERY_PV])
         if data[CONF_BATTERY_PV] in (data.get(CONF_PV_POWER) or []):
             errors[CONF_BATTERY_PV] = "in_pv_list"
+        elif data[CONF_BATTERY_PV] in (data.get(CONF_GRID_POWER), data.get(CONF_BATTERY_POWER), data.get(CONF_EV_POWER),
+                                       *(data.get(CONF_CONSUMERS) or [])):
+            errors[CONF_BATTERY_PV] = "duplicate"
     if data.get(CONF_BATTERY_FORECAST):
         entry = er.async_get(hass).async_get(data[CONF_BATTERY_FORECAST])
         if hass.states.get(data[CONF_BATTERY_FORECAST]) is None:

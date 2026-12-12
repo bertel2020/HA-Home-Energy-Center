@@ -17,7 +17,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .config_flow import clean, full_schema, validate
 from .const import (
-    CONF_EV_MODE_ENTITY, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_BALANCE, WS_CONFIG,
+    CONF_EV_MODE_ENTITY, CONF_PV_EXTRAS, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_BALANCE, WS_CONFIG,
     WS_BANK, WS_CONFIG_SET, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_HISTORY, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST,
 )
 from .model import UNIT_FACTORS
@@ -324,6 +324,9 @@ async def ws_config_set(
         errors = {}
         for e in err.errors:
             key = str(e.path[0]) if e.path else "base"
+            # Extras of one PV system are named like in validate(), so the panel can mark the field.
+            if key == CONF_PV_EXTRAS and len(e.path) > 2:
+                key = f"pvx~{e.path[2]}~{e.path[1]}"
             errors[key] = "required" if "required" in str(e.msg) else "invalid"
         connection.send_result(msg["id"], {"ok": False, "errors": errors})
         return
