@@ -385,7 +385,6 @@ async def _async_solar_forecast(hass: HomeAssistant) -> Series:
         return {}
     try:
         from homeassistant.components.energy.data import async_get_manager  # noqa: PLC0415
-        from homeassistant.components.energy.websocket_api import async_get_energy_platforms  # noqa: PLC0415
     except ImportError:
         return {}
     manager = await async_get_manager(hass)
@@ -397,23 +396,35 @@ async def _async_solar_forecast(hass: HomeAssistant) -> Series:
         if source["type"] == "solar"
         for eid in source.get("config_entry_solar_forecast") or []
     }
-    platforms = await async_get_energy_platforms(hass)
     total: Series = {}
     for entry_id in entry_ids:
-        entry = hass.config_entries.async_get_entry(entry_id)
-        if entry is None or entry.domain not in platforms:
-            continue
-        try:
-            forecast = await platforms[entry.domain](hass, entry_id)
-        except Exception:  # noqa: BLE001 - a broken forecast must not break the panel
-            _LOGGER.debug("Solar forecast of %s failed", entry_id, exc_info=True)
-            continue
-        for stamp, wh in ((forecast or {}).get("wh_hours") or {}).items():
-            t = dt_util.parse_datetime(stamp)
-            if t is not None:
-                t = t.astimezone(dt_util.UTC).replace(minute=0, second=0, microsecond=0)
-                total[t] = total.get(t, 0.0) + float(wh)
+        for t, wh in (await async_entry_forecast(hass, entry_id) or {}).items():
+            total[t] = total.get(t, 0.0) + wh
     return total
+
+
+async def async_entry_forecast(hass: HomeAssistant, entry_id: str) -> Series | None:
+    """One forecast integration entry's Wh per hour (UTC hour starts); None when it offers none."""
+    try:
+        from homeassistant.components.energy.websocket_api import async_get_energy_platforms  # noqa: PLC0415
+    except ImportError:
+        return None
+    entry = hass.config_entries.async_get_entry(entry_id)
+    platforms = await async_get_energy_platforms(hass)
+    if entry is None or entry.domain not in platforms:
+        return None
+    try:
+        forecast = await platforms[entry.domain](hass, entry_id)
+    except Exception:  # noqa: BLE001 - a broken forecast must not break the panel
+        _LOGGER.debug("Solar forecast of %s failed", entry_id, exc_info=True)
+        return None
+    out: Series = {}
+    for stamp, wh in ((forecast or {}).get("wh_hours") or {}).items():
+        t = dt_util.parse_datetime(stamp)
+        if t is not None:
+            t = t.astimezone(dt_util.UTC).replace(minute=0, second=0, microsecond=0)
+            out[t] = out.get(t, 0.0) + float(wh)
+    return out
 
 
 def price_function(

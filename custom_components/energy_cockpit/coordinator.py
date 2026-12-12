@@ -36,9 +36,11 @@ from .const import (
     CONF_EV_CAPACITY, CONF_EV_CAPACITY_ENTITY, CONF_PRICE_ENTITY, CONF_PV_POWER, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
     DEFAULT_PRICE_CT, SCHEDULE_LOG_SIZE, DEFAULT_STALE_MINUTES, DOMAIN, BALANCE_TTL_S, HISTORY_TTL_S, PRICE_UNITS, REFRESH_COOLDOWN_S,
     STALE_CHECK_INTERVAL_S, CONF_EV_ON_STOP, CONF_EV_FAILSAFE, DEFAULT_EV_ON_STOP, DEFAULT_BLIND_KWH, OTHER_HINT_KWH, FAILSAFE_TIMEOUT_S, FAILSAFE_BEAT_S,
-    START_GRACE_S,
+    START_GRACE_S, BANK_FORECAST_S, BANK_SHARE, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_FORECAST, CONF_BATTERY_MAX_DISCHARGE,
+    CONF_BATTERY_MODE, CONF_BATTERY_OUTPUT, CONF_BATTERY_PV,
 )
 from .balance import async_get_balance
+from .bank import BankHour, Stepper, decide as bank_decide, plan_day, plan_rows
 from .calibrate import ForecastLog, cautious
 from .carstate import Consumption, Efficiency, Energy, Meter, PlugCounter, Reading, consumption, estimate, newest, should_refresh
 from . import repairs
@@ -47,7 +49,7 @@ from .charger import CHARGING_W, SETTLE_S, VOLTS, Charger, Watch, available_w, f
 from .check import plausibility
 from .events import EventLog
 from .sessions import SessionTracker, rollup, summary
-from .history import async_get_history
+from .history import async_entry_forecast, async_get_history
 from .recommend import recommendations
 from .planner import (
     GREEN, STRATEGIES, SurplusHour, calendar_departures, charge_schedule, ev_plan, plan_summary, hours_until_reserve, next_appointment, range_km, slots_from_hours,
@@ -215,6 +217,14 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self._dry: dict[str, Any] | None = None
         self._dry_real: dict[str, Any] | None = None
         self._dry_t: float | None = None
+        # Balcony battery (memory only): its forecast and when it was read, what the cockpit would
+        # set (dry run: nothing is sent) and the state shown in the panel.
+        self._bank_fc: dict[Any, float] | None = None
+        self._bank_fc_read: float | None = None
+        self._bank_step = Stepper()
+        self._bank_day: Any = None
+        self._bank: dict[str, Any] | None = None
+        self._bank_busy = False
 
     # ------------------------------------------------------------------ setup
     @property
@@ -225,7 +235,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                c.get(CONF_BATTERY_SOC), c.get(CONF_EV_POWER), c.get(CONF_EV_SOC), c.get(CONF_PRICE_ENTITY),
                c.get(CONF_EV_CAR_LIMIT), c.get(CONF_EV_MODE_ENTITY), c.get(CONF_EV_CONNECTED),
                c.get(CONF_EV_CURRENT), c.get(CONF_EV_ENABLE), c.get(CONF_EV_ENABLED_STATE), c.get(CONF_EV_FAULT), c.get(CONF_EV_STATUS),
-               c.get(CONF_EV_CONSUMPTION_ENTITY), c.get(CONF_EV_PHASE_SWITCH), c.get(CONF_EV_CAPACITY_ENTITY)]
+               c.get(CONF_EV_CONSUMPTION_ENTITY), c.get(CONF_EV_PHASE_SWITCH), c.get(CONF_EV_CAPACITY_ENTITY),
+               c.get(CONF_BATTERY_PV), c.get(CONF_BATTERY_OUTPUT), c.get(CONF_BATTERY_MODE)]
         ids += c.get(CONF_EV_SOC_MORE) or []
         ids += [c.get(ent) for _, ent, _ in BATTERY_SETTINGS] + [c.get(CONF_FEED_IN_ENTITY)]
         ids += c.get(CONF_PV_POWER, []) + c.get(CONF_CONSUMERS, [])
@@ -307,6 +318,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             self.hass.async_create_task(self.async_drive_charger(), eager_start=True)
         if self.conf.get(CONF_EV_POWER):
             self.hass.async_create_task(self.async_care_for_car(), eager_start=True)
+        if self.conf.get(CONF_BATTERY_PV):
+            self.hass.async_create_task(self.async_bank_tick(), eager_start=True)
 
     # ---------------------------------------------------------------- reading
     def _state(self, entity_id: str | None) -> State | None:
@@ -2180,7 +2193,103 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "stored_kwh": round(soc / 100 * capacity, 2) if soc is not None and capacity else None,
             "hours_left": hours_until_reserve(soc, capacity, reserve, s.battery_discharge if s else 0.0),
             "outlook": self._history[2].get("battery_outlook") if self._history else None,
+            "bank": self._bank if c.get(CONF_BATTERY_PV) else None,
         }
+
+    # ---------------------------------------------------------------- balcony battery
+    def bank_out_max(self) -> float | None:
+        """What the bank may give the house at most (W): the output number's maximum, else the setting."""
+        st = self._state(self.conf.get(CONF_BATTERY_OUTPUT))
+        top = st.attributes.get("max") if st is not None else None
+        if isinstance(top, (int, float)) and top > 0:
+            return float(to_watts(float(top), st.attributes.get(ATTR_UNIT_OF_MEASUREMENT)) or top)
+        value = self.battery_conf().get(CONF_BATTERY_MAX_DISCHARGE)
+        return float(value) if value else None
+
+    async def _async_bank_forecast(self) -> None:
+        """Read the forecast of the bank's modules again once it is older than BANK_FORECAST_S."""
+        eid = self.conf.get(CONF_BATTERY_FORECAST)
+        mono = time.monotonic()
+        if not eid:
+            self._bank_fc = None
+            return
+        if self._bank_fc_read is not None and mono - self._bank_fc_read < BANK_FORECAST_S:
+            return
+        self._bank_fc_read = mono
+        entry = er.async_get(self.hass).async_get(eid)
+        self._bank_fc = await async_entry_forecast(self.hass, entry.config_entry_id) if entry and entry.config_entry_id else None
+
+    def _bank_hours(self, now: Any) -> list[BankHour]:
+        """The rest of today from the bank's forecast, the hour going on cut to what is left of it."""
+        if not self._bank_fc:
+            return []
+        end = dt_util.start_of_local_day() + timedelta(days=1)
+        out = []
+        for t, wh in sorted(self._bank_fc.items()):
+            stop = t + timedelta(hours=1)
+            if stop <= now or t >= end:
+                continue
+            frac = min(1.0, (stop - max(t, now)).total_seconds() / 3600)
+            out.append(BankHour(t, float(wh), float(wh) * BANK_SHARE, frac))
+        return out
+
+    async def async_bank_tick(self) -> None:
+        """Work out what the balcony battery should give the house (every 30 s).
+
+        Dry run: nothing is sent. What would go out, under the same limits a real control keeps
+        (see bank.Stepper), is counted so the panel can show how often it would change it.
+        """
+        if self._bank_busy or self.closing or self.inputs is None:
+            return
+        self._bank_busy = True
+        try:
+            await self._async_bank_forecast()
+            self._bank = self._bank_state()
+        finally:
+            self._bank_busy = False
+        self.async_update_listeners()
+
+    def _bank_state(self) -> dict[str, Any]:
+        c, inp, bc = self.conf, self.inputs, self.battery_conf()
+        now = dt_util.utcnow()
+        today = dt_util.now().date()
+        if today != self._bank_day:
+            self._bank_day, self._bank_step.sent = today, 0
+        pv = self._watts(c.get(CONF_BATTERY_PV))
+        out_max = self.bank_out_max()
+        cap = bc.get(CONF_BATTERY_CAPACITY)
+        missing = [k for k, v in (("soc", inp.battery_soc), ("capacity", cap), ("out_max", out_max), ("pv", pv)) if v is None or v == ""]
+        mode = self._state(c.get(CONF_BATTERY_MODE))
+        state: dict[str, Any] = {
+            "dry": True, "pv_w": pv, "real_w": inp.battery, "out_max_w": out_max, "missing": missing,
+            "forecast": bool(self._bank_fc), "has_forecast": bool(c.get(CONF_BATTERY_FORECAST)),
+            "mode": mode.state if mode is not None else None, "output_id": c.get(CONF_BATTERY_OUTPUT),
+            "cmds_today": self._bank_step.sent,
+        }
+        if missing:
+            return state
+        hours = self._bank_hours(now)
+        eff = float(bc.get(CONF_BATTERY_EFFICIENCY) or 100) / 100
+        plan = plan_day(hours, soc=float(inp.battery_soc), capacity_kwh=float(cap), out_max_w=float(out_max),
+                        efficiency=eff, now=now) if hours else None
+        sp = bank_decide(
+            pv_w=pv, output_w=inp.battery, grid_w=inp.grid, ev_w=inp.ev, car_counts=self.battery_helps(),
+            soc=inp.battery_soc, reserve=float(bc.get(CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE)),
+            out_max_w=float(out_max), charge_w=plan.charge_w_now(hours) if plan else None,
+        )
+        if sp is not None:
+            self._bank_step.want(time.monotonic(), sp.w, float(out_max))
+        iso = lambda t: t.isoformat(timespec="minutes") if t else None  # noqa: E731
+        state.update(
+            want_w=round(sp.w) if sp else None, why=sp.why if sp else None, sent_w=self._bank_step.last,
+            cmds_today=self._bank_step.sent,
+            plan={
+                "full_at": iso(plan.full_at), "naive_full_at": iso(plan.naive_full_at), "held": plan.held,
+                "clip_kwh": round(plan.clip_wh / 1000, 2), "naive_clip_kwh": round(plan.naive_clip_wh / 1000, 2),
+                "short_kwh": round(plan.short_wh / 1000, 2), "rows": plan_rows(hours, plan),
+            } if plan else None,
+        )
+        return state
 
     def _unavailable(self) -> list[str]:
         """Mapped power entities that are missing or have no usable state."""

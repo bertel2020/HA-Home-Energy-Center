@@ -2171,3 +2171,63 @@ async def test_the_loss_of_a_charge_is_kept_with_it(fixed_time, hass: HomeAssist
     t.current = {"start": "2026-12-09T22:00:00+00:00", "kwh": 20.0, "pv_kwh": 0.0, "bat_kwh": 0.0, "grid_kwh": 20.0,
                  "cost_eur": 5.0, "minutes": 120, "eta_kwh": 20.0, "eta_w": 0.88 * 12 + 0.92 * 8}
     assert t._finish()["loss"] == 10
+
+
+async def test_balcony_battery_dry_run(fixed_time, hass: HomeAssistant) -> None:
+    """With its own modules mapped, the cockpit works out what the bank should give the house and sends nothing."""
+    import time
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+
+    from custom_components.energy_cockpit.config_flow import validate
+
+    _states(hass)
+    hass.states.async_set("sensor.bank_out", "0", W)
+    hass.states.async_set("sensor.bank_pv", "500", W)
+    hass.states.async_set("sensor.bank_soc", "30", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    hass.states.async_set("number.bank_load", "0", {**W, "min": 0, "max": 800, "step": 10})
+    hass.states.async_set("sensor.bank_fc", "1.2", {ATTR_UNIT_OF_MEASUREMENT: "kWh"})
+    conf = {**MAPPING, "pv_power": ["sensor.roof"], "battery_power": "sensor.bank_out", "battery_invert": False,
+            "battery_soc": "sensor.bank_soc", "battery_capacity": 3.2, "battery_reserve": 7,
+            "battery_pv": "sensor.bank_pv", "battery_output": "number.bank_load"}
+    assert validate(hass, conf) == {}
+    assert validate(hass, {**conf, "pv_power": ["sensor.roof", "sensor.bank_pv"]}) == {"battery_pv": "in_pv_list"}
+    assert validate(hass, {**conf, "battery_forecast": "sensor.bank_fc"}) == {"battery_forecast": "no_forecast_entry"}
+    assert validate(hass, {**conf, "battery_output": "sensor.temp"}) == {"battery_output": "invalid_unit"}
+
+    entry = MockConfigEntry(domain=DOMAIN, data=conf)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coord = entry.runtime_data
+    calls = []
+    hass.services.async_register("number", "set_value", lambda call: calls.append(call))
+    assert coord.bank_out_max() == 800
+
+    # The house exports (grid 1.95 kW import in _states: set to export) and no forecast: charge all the sun.
+    hass.states.async_set("sensor.grid", "-1.5", KW)
+    await hass.async_block_till_done()
+    await coord.async_bank_tick()
+    bank = coord.payload()["sources"]["battery"]["bank"]
+    assert bank["dry"] and bank["missing"] == [] and bank["plan"] is None
+    assert (bank["want_w"], bank["why"]) == (0, "charge")
+
+    # A sunny forecast with a peak above 800 W: the morning goes to the house, room is kept.
+    now = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+    coord._bank_fc = {now + timedelta(hours=i): wh for i, wh in enumerate([500, 900, 950, 900, 700, 600, 500, 300])}
+    coord._bank_fc_read = time.monotonic()
+    coord.conf["battery_forecast"] = "sensor.bank_fc"  # read just now: not read again
+    hass.states.async_set("sensor.bank_soc", "60", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    await hass.async_block_till_done()
+    await coord.async_bank_tick()
+    bank = coord.payload()["sources"]["battery"]["bank"]
+    assert bank["why"] == "hold" and bank["want_w"] > 0
+    assert bank["plan"]["held"] and bank["plan"]["clip_kwh"] == 0 and bank["plan"]["naive_clip_kwh"] > 0
+    # The house takes power from the grid: the bank covers it from the sun.
+    hass.states.async_set("sensor.grid", "0.7", KW)
+    await coord.async_refresh()  # past the refresh cooldown
+    await coord.async_bank_tick()
+    assert coord.payload()["sources"]["battery"]["bank"]["why"] == "direct"
+    await hass.async_block_till_done()
+    assert calls == []  # dry run: nothing goes to the bank

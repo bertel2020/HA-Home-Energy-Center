@@ -68,6 +68,17 @@ CONF_BATTERY_CAPACITY_ENTITY: Final = "battery_capacity_entity"
 CONF_BATTERY_RESERVE_ENTITY: Final = "battery_reserve_entity"
 CONF_BATTERY_MAX_DISCHARGE_ENTITY: Final = "battery_max_discharge_entity"
 CONF_BATTERY_EFFICIENCY_ENTITY: Final = "battery_efficiency_entity"
+# Balcony battery with its own modules (a "bank", e.g. Anker Solarbank): the battery power is then
+# what it gives the house. Its own solar power, the forecast for its modules (an entity of the
+# forecast integration), the number that sets what it gives the house (W) and its mode select.
+CONF_BATTERY_PV: Final = "battery_pv"
+CONF_BATTERY_FORECAST: Final = "battery_forecast"
+CONF_BATTERY_OUTPUT: Final = "battery_output"
+CONF_BATTERY_MODE: Final = "battery_mode"
+# The plan relies on this share of the forecast when it leaves charging for later.
+BANK_SHARE: Final = 0.8
+# The forecast of the bank's modules is read again after this long.
+BANK_FORECAST_S: Final = 900
 # (fixed number, entity, unit kind of model.SETTING_UNITS)
 BATTERY_SETTINGS: Final = (
     (CONF_BATTERY_CAPACITY, CONF_BATTERY_CAPACITY_ENTITY, "kwh"),

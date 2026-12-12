@@ -269,7 +269,7 @@ button.stat.carw:hover{background:color-mix(in srgb,var(--ev) 13%,var(--surface)
 .big span{color:var(--mute)}
 .sub{margin:2px 0 0;color:var(--mute);font-size:14px}
 .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:12px 0 0}
-#bat .stats{grid-template-columns:repeat(2,minmax(0,1fr))}#bat .stats>:last-child:nth-child(odd){grid-column:1/-1}
+#bat .stats{grid-template-columns:repeat(2,minmax(0,1fr))}#bat .bank{margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)}#bat .bank h4{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:14px;font-weight:600}#bat .bank p{margin:0 0 10px;color:var(--mute);font-size:13px;line-height:1.45}#bat .bank p.fine{margin:10px 0 0;font-size:12px}#bat .stats>:last-child:nth-child(odd){grid-column:1/-1}
 @media (min-width:981px){.pgrid{align-items:stretch}.pgrid>#bat{display:flex;flex-direction:column}.pgrid>#bat .chart.soc{flex:1;display:flex;flex-direction:column}.pgrid>#bat .socp{flex:1;display:flex;flex-direction:column;min-height:110px}.pgrid>#bat .chart.soc svg{flex:1;height:auto}}#bat .stat{padding:10px 12px}#bat .stat b{font-size:20px}
 /* Key figures: a white tile with a hairline, an optional coloured symbol, the number large with a quiet unit,
    and a thin bar where the figure has a reference (share of the forecast, of the use, ...). */
@@ -2746,7 +2746,26 @@ class EnergyCockpitPanel extends HTMLElement {
       + (s.battery_discharge > 0 && b.hours_left != null ? this._stat(t("sh.lasts"), this._dur(b.hours_left * 60)) : "")
       + (reserveAt ? this._stat(t("bat.reserveAt"), reserveAt[0], reserveAt[1] || "") : "")
       + (o?.soc_sunset != null ? this._stat(t("bat.sunset"), pct(o.soc_sunset)) : "") + "</div>"
-      + this._socCurve(b, c));
+      + this._socCurve(b, c)
+      + this._bankHtml(b.bank));
+  }
+
+  // The balcony battery's control as a dry run: what it would set now, and what the plan changes
+  // against charging at once (when it is full, what the peak above its limit loses).
+  _bankHtml(k) {
+    if (!k) return "";
+    const timeZone = this._haTz(), hm = (iso) => new Date(iso).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone });
+    const p = k.plan, saved = p ? Math.max(0, p.naive_clip_kwh - p.clip_kwh) : 0;
+    const note = k.missing.length ? t("bank.missing", { x: k.missing.map((m) => t(`bank.m.${m}`)).join(", ") })
+      : k.why ? t(`bank.why.${k.why}`, { w: this._fmt(k.want_w) }) : "";
+    const stats = k.missing.length ? "" : this._stat(t("bank.would"), this._fmt(k.sent_w ?? k.want_w), t("bank.real", { w: this._fmt(k.real_w) }))
+      + (p?.full_at ? this._stat(t("bank.fullAt"), hm(p.full_at), p.held && p.naive_full_at ? t("bank.naiveAt", { x: hm(p.naive_full_at) }) : "") : "")
+      + (p && p.naive_clip_kwh >= 0.01 ? this._stat(t("bank.saved"), this._kwh(saved, 2), t("bank.clip", { x: this._kwh(p.naive_clip_kwh, 2) })) : "")
+      + this._stat(t("bank.cmds"), String(k.cmds_today ?? 0), t("bank.cmdsHint"));
+    const hint = !k.has_forecast ? t("bank.noFc") : !k.forecast ? t("bank.fcWait") : "";
+    return `<div class="bank"><h4>${esc(t("bank.title"))}<span class="badge">${esc(t("bank.dry"))}</span></h4>`
+      + (note ? `<p>${esc(note)}</p>` : "") + (stats ? `<div class="stats">${stats}</div>` : "")
+      + (hint ? `<p class="fine">${esc(hint)}</p>` : "") + "</div>";
   }
 
   // Charge level over the last and next 24 hours: measured as a solid line with a soft area,

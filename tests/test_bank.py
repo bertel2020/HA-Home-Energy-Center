@@ -1,0 +1,143 @@
+"""Balcony battery plan and setpoint (bank.py)."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from custom_components.energy_cockpit.bank import (
+    BankHour, Stepper, decide, plan_day, plan_rows, room_wh,
+)
+
+T0 = datetime(2026, 6, 20, 5, tzinfo=timezone.utc)
+# A sunny June day of an east-facing balcony system, Wh per hour from 5:00 to 20:00.
+JUNE = [20, 150, 380, 600, 760, 880, 900, 860, 790, 750, 600, 450, 300, 150, 40]
+
+
+def day(values: list[float], share: float = 1.0, start: datetime = T0) -> list[BankHour]:
+    return [BankHour(start + timedelta(hours=i), wh, wh * share) for i, wh in enumerate(values)]
+
+
+def test_room_counts_the_charging_loss() -> None:
+    assert room_wh(50, 2.0) == pytest.approx(1000)
+    assert room_wh(50, 2.0, 0.81) == pytest.approx(1000 / 0.9)
+    assert room_wh(100, 2.0) == 0
+
+
+def test_charging_at_once_fills_by_noon_and_loses_the_peak() -> None:
+    p = plan_day(day(JUNE), soc=5, capacity_kwh=3.2, out_max_w=800)
+    # 3040 Wh of room: 20+150+380+600+760+880 = 2790, so full 250/900 into the 11:00 hour.
+    assert p.naive_full_at == T0 + timedelta(hours=6, seconds=3600 * 250 / 900)
+    # After that: 100 W above 800 for the rest of 11:00, then 60 Wh at 12:00.
+    assert p.naive_clip_wh == pytest.approx(100 * 650 / 900 + 60, abs=0.1)
+
+
+def test_plan_keeps_room_for_the_peak_and_is_full_later() -> None:
+    hours = day(JUNE)
+    p = plan_day(hours, soc=5, capacity_kwh=3.2, out_max_w=800)
+    assert p.clip_wh == 0
+    assert p.held
+    assert p.full_at is not None and p.full_at > p.naive_full_at
+    # Full at the latest one hour before the last sunny hour ends (19:00).
+    assert p.full_at <= T0 + timedelta(hours=14)
+    # Early morning goes to the house, not into the battery.
+    assert p.charge_wh[0] == 0
+    assert sum(p.charge_wh) == pytest.approx(room_wh(5, 3.2), abs=1)
+    rows = plan_rows(hours, p)
+    assert rows[6]["wh"] == 900 and rows[6]["charge"] >= 100
+
+
+def test_cautious_forecast_starts_charging_earlier() -> None:
+    sure = plan_day(day(JUNE), soc=5, capacity_kwh=3.2, out_max_w=800)
+    shy = plan_day(day(JUNE, share=0.6), soc=5, capacity_kwh=3.2, out_max_w=800)
+    first = lambda p: next(i for i, c in enumerate(p.charge_wh) if c > 0)  # noqa: E731
+    assert first(shy) <= first(sure)
+    assert shy.full_at is not None and shy.full_at <= sure.full_at
+
+
+def test_no_peak_no_holding_back() -> None:
+    winter = [50, 200, 400, 450, 380, 200, 60]
+    p = plan_day(day(winter), soc=10, capacity_kwh=3.2, out_max_w=800)
+    assert not p.held
+    assert p.clip_wh == 0 and p.naive_clip_wh == 0
+
+
+def test_forecast_too_small_charges_everything_at_once() -> None:
+    p = plan_day(day([100, 300, 300]), soc=5, capacity_kwh=3.2, out_max_w=800)
+    assert p.short_wh > 0
+    assert p.charge_wh == [100, 300, 300]
+    assert p.full_at is None
+
+
+def test_full_battery_needs_no_charging() -> None:
+    p = plan_day(day(JUNE), soc=100, capacity_kwh=3.2, out_max_w=800)
+    assert sum(p.charge_wh) == 0
+    assert p.full_at == T0
+    # Full already: the hours above 800 lose their peak either way.
+    assert p.clip_wh == p.naive_clip_wh > 0
+
+
+def test_part_of_the_hour_left() -> None:
+    hours = day(JUNE)
+    hours[0] = BankHour(hours[0].t, 600, 600, frac=0.5)
+    p = plan_day(hours, soc=99.9, capacity_kwh=3.2, out_max_w=800, now=hours[0].t + timedelta(minutes=30))
+    assert p.charge_w_now(hours) is not None
+
+
+# ---------------------------------------------------------------- setpoint
+
+def test_no_sun_covers_the_house_without_the_car() -> None:
+    sp = decide(pv_w=0, output_w=200, grid_w=2400, ev_w=2000, car_counts=False, soc=60, reserve=7, out_max_w=800, charge_w=None)
+    assert (sp.w, sp.why) == (600, "night")
+    sp = decide(pv_w=0, output_w=200, grid_w=2400, ev_w=2000, car_counts=True, soc=60, reserve=7, out_max_w=800, charge_w=None)
+    assert (sp.w, sp.why) == (800, "night")
+
+
+def test_no_sun_at_the_reserve_gives_nothing() -> None:
+    sp = decide(pv_w=0, output_w=0, grid_w=300, ev_w=0, car_counts=False, soc=7, reserve=7, out_max_w=800, charge_w=None)
+    assert (sp.w, sp.why) == (0, "reserve")
+
+
+def test_full_gives_all_solar_power() -> None:
+    sp = decide(pv_w=650, output_w=0, grid_w=-3000, ev_w=0, car_counts=False, soc=100, reserve=7, out_max_w=800, charge_w=None)
+    assert (sp.w, sp.why) == (650, "full")
+    sp = decide(pv_w=900, output_w=0, grid_w=-3000, ev_w=0, car_counts=False, soc=100, reserve=7, out_max_w=800, charge_w=None)
+    assert sp.w == 800
+
+
+def test_hold_gives_what_the_plan_does_not_charge() -> None:
+    sp = decide(pv_w=500, output_w=0, grid_w=-2000, ev_w=0, car_counts=False, soc=30, reserve=7, out_max_w=800, charge_w=100)
+    assert (sp.w, sp.why) == (400, "hold")
+    sp = decide(pv_w=500, output_w=0, grid_w=-2000, ev_w=0, car_counts=False, soc=30, reserve=7, out_max_w=800, charge_w=None)
+    assert (sp.w, sp.why) == (0, "charge")
+
+
+def test_direct_use_before_charging() -> None:
+    # The house takes 300 W from the grid: the bank gives that instead of charging.
+    sp = decide(pv_w=500, output_w=0, grid_w=300, ev_w=0, car_counts=False, soc=30, reserve=7, out_max_w=800, charge_w=None)
+    assert (sp.w, sp.why) == (300, "direct")
+    # More than the sun gives: the battery helps, down to the reserve.
+    sp = decide(pv_w=200, output_w=0, grid_w=500, ev_w=0, car_counts=False, soc=30, reserve=7, out_max_w=800, charge_w=None)
+    assert (sp.w, sp.why) == (500, "direct")
+    sp = decide(pv_w=200, output_w=0, grid_w=500, ev_w=0, car_counts=False, soc=7, reserve=7, out_max_w=800, charge_w=None)
+    assert (sp.w, sp.why) == (200, "direct")
+
+
+def test_without_a_charge_level_nothing() -> None:
+    assert decide(pv_w=100, output_w=0, grid_w=0, ev_w=0, car_counts=False, soc=None, reserve=7, out_max_w=800, charge_w=None) is None
+
+
+# ---------------------------------------------------------------- stepper
+
+def test_stepper_waits_for_a_real_change() -> None:
+    st = Stepper()
+    assert st.want(0, 333, 800) == 330
+    assert st.want(100, 360, 800) is None  # 30 W: too little
+    assert st.want(100, 400, 800) == 400
+    assert st.want(120, 500, 800) is None  # only 20 s later
+    assert st.want(170, 500, 800) == 500
+    assert st.want(400, 0, 800) == 0  # the edge goes out even as a small step
+    assert st.want(500, 30, 800) is None
+    assert st.want(600, 900, 800) == 800
+    assert st.sent == 5
