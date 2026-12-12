@@ -135,7 +135,10 @@ export const BASE_STYLE = `
 a{color:var(--accent)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.card{--bg:var(--surface);background:var(--bg);border:1px solid var(--rule);border-radius:var(--r);box-shadow:var(--shadow);padding:16px 18px;min-width:0}
+/* Cards: a visible edge and a tight shadow, so they stand off the page in every colour scheme */
+:host{--card-line:color-mix(in srgb,var(--ink) 11%,var(--surface));--card-shadow:0 1px 2px color-mix(in srgb,var(--ink) 6%,transparent),0 3px 10px -4px color-mix(in srgb,var(--ink) 10%,transparent)}
+:host([dark]){--card-line:color-mix(in srgb,var(--ink) 12%,var(--surface));--card-shadow:0 1px 2px rgba(0,0,0,.4),0 4px 12px -6px rgba(0,0,0,.5)}
+.card{--bg:var(--surface);background:var(--bg);border:1px solid var(--card-line);border-radius:var(--r);box-shadow:var(--card-shadow);padding:16px 18px;min-width:0}
 .chead{display:flex;align-items:center;gap:8px;min-height:36px;margin:0 0 8px}
 .chead h3{flex:1;margin:0;font-size:16px;font-weight:600;min-width:0}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;font:inherit;font-size:14px;font-weight:600;min-height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--rule-strong);background:var(--surface);color:var(--ink);cursor:pointer;white-space:nowrap}
