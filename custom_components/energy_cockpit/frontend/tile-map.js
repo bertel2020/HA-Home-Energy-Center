@@ -102,7 +102,7 @@ export const STYLE = `
 --lift:0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 4px 10px -4px color-mix(in srgb,var(--ink) 10%,transparent);
 --lift-hi:0 2px 4px color-mix(in srgb,var(--ink) 8%,transparent),0 10px 20px -8px color-mix(in srgb,var(--ink) 16%,transparent);
 --glow-a:.26;--line-a:.9;--disc:color-mix(in srgb,var(--surface) 88%,transparent);
-position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,236px) 184px minmax(0,300px);justify-content:center;align-items:center;gap:clamp(36px,5vw,84px);padding:10px 0 8px}
+position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,300px) 184px minmax(0,300px);justify-content:center;align-items:center;gap:clamp(36px,5vw,84px);padding:10px 0 8px}
 :host([dark]) .tm{--tile:color-mix(in srgb,var(--surface),#fff 5%);--hair:rgba(220,235,225,.1);--hair-2:rgba(220,235,225,.2);--lift:0 1px 0 rgba(255,255,255,.05) inset,0 1px 2px rgba(0,0,0,.4),0 6px 14px -6px rgba(0,0,0,.6);--lift-hi:0 1px 0 rgba(255,255,255,.05) inset,0 2px 4px rgba(0,0,0,.4),0 12px 22px -8px rgba(0,0,0,.7);--glow-a:.34;--line-a:1}
 /* A faint light behind the hub in the colour of the biggest source, and a dotted floor that fades out */
 .tm::before{content:"";position:absolute;inset:-8px 0;z-index:-2;pointer-events:none;
@@ -166,6 +166,20 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
 .tm .soc-track u{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;border-radius:1px;background:var(--mute)}
 
 .tm .dst .tile .tv b{text-align:right}
+/* Wide: a source reads like a target, name and caption left, the reading right; the curve runs
+   flat below, so the column stays low. */
+.tm:not(.v) .src .tile{grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto auto;align-items:center;gap:1px 10px;padding:8px 12px}
+.tm:not(.v) .src .tile-body{display:contents}
+.tm:not(.v) .src .jw{grid-column:1;grid-row:1/span 2}
+.tm:not(.v) .src .tile-label{grid-column:2;grid-row:1;gap:6px}
+.tm:not(.v) .src .tile small{grid-column:2;grid-row:2}
+.tm:not(.v) .src .tile:not(:has(small)) .tile-label{grid-row:1/span 2}
+.tm:not(.v) .src .tv{grid-column:3;grid-row:1/span 2;justify-self:end}
+.tm:not(.v) .src .tv b{font-size:22px}
+.tm:not(.v) .src .tile-extra{grid-row:3;margin-top:4px}
+.tm:not(.v) .src .tile-extra.socb{margin-top:8px}
+.tm:not(.v) .src .spw{margin-top:0}
+.tm:not(.v) .src .spw .sp{height:20px}
 /* All targets share one size; the biggest only gets an edge in its colour */
 .tm .dst .tile{min-height:64px}
 .tm .tile[data-primary]{border-color:color-mix(in srgb,var(--c) 60%,var(--tile));box-shadow:0 0 0 1px color-mix(in srgb,var(--c) 60%,var(--tile)),var(--lift)}
