@@ -222,9 +222,9 @@ ${RIBBON_STYLE}
 .bleg{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:12px;color:var(--mute)}.bleg span{display:inline-flex;align-items:center;gap:6px}
 .bleg i{width:12px;height:10px;border-radius:2px;opacity:.45}.bleg i.sun{background:var(--pv)}.bleg i.cheap{background:var(--ok)}.bleg i.car{background:var(--ev);height:4px;opacity:1}
 .ahead .chead .cttl{flex:1;min-width:0}.ahead .chead .cttl h3{margin:0}.ahead .chart{margin-top:22px}.csub{margin:2px 0 0;font-size:13px;color:var(--faint)}
-.stat.sunw{background:color-mix(in srgb,var(--pv) 14%,var(--surface))}
-button.stat.carw{display:block;width:100%;border:0;text-align:left;font:inherit;color:inherit;cursor:pointer;background:color-mix(in srgb,var(--ev) 12%,var(--surface))}
-button.stat.carw:hover{background:color-mix(in srgb,var(--ev) 20%,var(--surface))}button.stat.carw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stat.sunw{background:color-mix(in srgb,var(--pv) 8%,var(--surface));border-color:color-mix(in srgb,var(--pv) 30%,var(--rule))}
+button.stat.carw{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;background:color-mix(in srgb,var(--ev) 7%,var(--surface));border-color:color-mix(in srgb,var(--ev) 28%,var(--rule))}
+button.stat.carw:hover{background:color-mix(in srgb,var(--ev) 13%,var(--surface))}button.stat.carw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (max-width:600px){.ahead .stats>:last-child:nth-child(odd){grid-column:1/-1}}
 .pband{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:0;align-items:end;height:22px;margin:6px 0 0}
 .pband i{display:block;margin:0 1.5px;border-radius:2px 2px 0 0;background:color-mix(in srgb,var(--ink) 20%,transparent)}.pband i.cw{background:var(--ok)}
@@ -255,13 +255,19 @@ button.stat.carw:hover{background:color-mix(in srgb,var(--ev) 20%,var(--surface)
 .big b{font-family:var(--mono);font-size:34px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .big span{color:var(--mute)}
 .sub{margin:2px 0 0;color:var(--mute);font-size:14px}
-.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:12px 0 0}
-.stat{padding:10px 12px;border-radius:12px;background:var(--surface-alt);min-width:0}
-.stat small{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--faint)}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:12px 0 0}
+#bat .stats{grid-template-columns:repeat(2,minmax(0,1fr))}#bat .stat{padding:10px 12px}#bat .stat b{font-size:20px}
+/* Key figures: a white tile with a hairline, an optional coloured symbol, the number large with a quiet unit,
+   and a thin bar where the figure has a reference (share of the forecast, of the use, ...). */
+.stat{--c:var(--mute);padding:12px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--rule);min-width:0}
+.stat small{display:flex;align-items:center;gap:7px;min-height:22px;font-size:12.5px;line-height:1.25;color:var(--mute)}
 .stat small i{width:8px;height:8px;border-radius:2px;background:var(--c)}
-.stat b{display:block;margin-top:2px;font-family:var(--mono);font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.stat em{display:block;font-style:normal;font-size:12px;color:var(--mute);margin-top:1px}
-.stat.hl{background:var(--accent-soft)}.stat.hl b{color:var(--accent)}
+.stat .si{flex:none;width:22px;height:22px;border-radius:7px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 15%,var(--surface));color:color-mix(in srgb,var(--c) 72%,var(--ink))}.stat .si svg{width:14px;height:14px}
+.stat b{display:block;margin-top:6px;font-family:var(--sans);font-size:24px;font-weight:600;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.stat b .u{margin-left:3px;font-size:13px;font-weight:500;letter-spacing:0;color:var(--faint)}
+.stat .sb{display:flex;gap:1px;height:5px;margin-top:10px;border-radius:3px;overflow:hidden;background:var(--surface-alt)}.stat .sb i{display:block;min-width:2px}
+.stat em{display:block;font-style:normal;font-size:12px;color:var(--faint);margin-top:5px}
+.stat.hl{background:color-mix(in srgb,var(--accent) 7%,var(--surface));border-color:color-mix(in srgb,var(--accent) 22%,var(--rule))}.stat.hl b{color:var(--accent)}
 .stat.hl small,.stat.hl em{color:var(--mute)}
 .line{position:relative;height:14px;margin:52px 11px 46px}
 .line .rail{position:absolute;left:0;right:0;top:50%;height:4px;margin-top:-2px;border-radius:2px;background:var(--rule)}
@@ -310,7 +316,7 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .evlog .evsum{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}.evlog .evsum b{font-family:var(--mono);font-size:36px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.evlog .evsum span{color:var(--mute);font-size:15px}
 .evlog .evmix{display:flex;gap:2px;height:10px;margin:14px 0 8px;border-radius:5px;overflow:hidden}.evlog .evmix i{min-width:3px;background:var(--c)}
 .evlog .evmixl{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute)}.evlog .evmixl span{display:flex;align-items:center;gap:6px}.evlog .evmixl i{width:8px;height:8px;border-radius:2px;background:var(--c)}.evlog .evmixl b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
-.evlog .evnums{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 20px;margin-top:20px;padding-top:16px;border-top:1px solid var(--rule)}.evlog .evnums .stat,.evlog .evnums .stat.hl{padding:0;background:none}.evlog .evnums+.chart{margin-top:32px}
+.evlog .evnums{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 20px;margin-top:20px;padding-top:16px;border-top:1px solid var(--rule)}.evlog .evnums .stat,.evlog .evnums .stat.hl{padding:0;background:none;border:0}.evlog .evnums+.chart{margin-top:32px}
 @media (max-width:600px){.evlog .evper{margin-left:0;width:100%}.evlog .evper .evstep{width:100%;justify-content:space-between}.evlog .evper .seg{display:flex;width:100%}.evlog .evper .seg button{flex:1;justify-content:center;padding-inline:4px}}.evlog .evcsv{display:flex;flex-wrap:wrap;gap:8px}.evl li>span:first-child{min-width:0}.evl .evn small{white-space:nowrap}.evlog .evm{margin:12px 0 0;font-weight:600}.evlog .evh{margin:18px 0 8px;font-size:15px;font-weight:600}
 .evp{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.evp th{font-size:12px;font-weight:600;color:var(--mute);text-align:right;padding:4px 6px}.evp th:first-child,.evp td:first-child{text-align:left;padding-left:0}.evp td{text-align:right;padding:8px 6px;border-top:1px solid var(--rule)}.evpw{overflow-x:auto}.xstat .why{display:block;margin-top:2px;font-size:13px;color:var(--mute)}.evcsv{margin:12px 0 0}.evl{list-style:none;margin:0;padding:0}.evl li{display:grid;grid-template-columns:minmax(0,1fr) 64px 6.5em 6.5em;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--rule)}
 .evl b{display:block;font-weight:600;font-size:14px}.evl small{display:block;color:var(--mute);font-size:13px}.evl .evn{text-align:right}
@@ -376,7 +382,7 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .sheet .big span{font-size:17px}
 .sheet .sub{margin:8px 0 0}
 .sheet .stats{grid-template-columns:repeat(2,minmax(0,1fr));margin:16px 0 0}
-.sheet .stat{padding:11px 13px;border-radius:14px;background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.sheet .stat{padding:11px 13px;border-radius:14px}
 .sheet .stat b,.sheet .mix-trace b,.sheet .mixl b,.sheet .members b{font-family:var(--sans);letter-spacing:-.01em}
 .sheet .mixbar{height:10px;border-radius:5px}
 .sheet .sp{height:96px}
@@ -1537,15 +1543,19 @@ class EnergyCockpitPanel extends HTMLElement {
       sun += e.snapshot.pv_to_house || 0; bat += e.snapshot.battery_to_house || 0; grid += e.snapshot.grid_to_house || 0;
       last = e.hour;
     }
-    const fc = h.forecast?.today_pv_kwh;
-    const stats = this._stat(t("n.sun"), this._kwh(tot.pv_kwh), fc != null && fc > tot.pv_kwh ? t("today.fc", { x: this._kwh(fc) }) : "")
-      + this._stat(t("today.use"), this._kwh(tot.house_kwh))
-      + this._stat(t("n.gridIn"), this._kwh(tot.grid_import_kwh), tot.cost_eur != null ? this._money(tot.cost_eur) : "")
-      + (tot.grid_export_kwh > 0.05 ? this._stat(t("n.feedIn"), this._kwh(tot.grid_export_kwh), tot.feed_in_eur ? this._money(tot.feed_in_eur) : "") : "");
-    const mix = this._mix([{ n: t("n.sun"), c: "pv", w: sun }, { n: t("n.bat"), c: "bat", w: bat }, { n: t("n.grid"), c: "grid", w: grid }].filter((x) => x.w > (sun + bat + grid) * 0.005));
+    const fc = h.forecast?.today_pv_kwh, all = sun + bat + grid;
+    const mixParts = [["pv", "n.sun", sun], ["bat", "n.bat", bat], ["grid", "n.grid", grid]].filter((x) => all > 0 && x[2] > all * 0.005);
+    const pc = (x) => `${Math.round(x * 100)} %`;
+    const stats = this._stat(t("n.sun"), this._kwh(tot.pv_kwh), fc != null && fc > tot.pv_kwh ? t("today.fcOf", { p: pc(tot.pv_kwh / fc), x: this._kwh(fc) }) : "", "",
+      { ic: "sun", c: "pv", bar: fc > tot.pv_kwh ? [["pv", tot.pv_kwh / fc]] : null })
+      + this._stat(t("today.use"), this._kwh(tot.house_kwh), mixParts.map(([, k, w]) => `${pc(w / all)} ${t(k)}`).join(", "), "",
+        { ic: "house", c: "mute", bar: mixParts.length ? mixParts.map(([k, , w]) => [k, w / all]) : null })
+      + this._stat(t("n.gridIn"), this._kwh(tot.grid_import_kwh), [tot.cost_eur != null ? this._money(tot.cost_eur) : "", tot.cost_eur && tot.grid_import_kwh > 0.5 ? `${this._ct(tot.cost_eur / tot.grid_import_kwh)}/kWh` : ""].filter(Boolean).join(", "), "",
+        { ic: "grid", c: "grid", bar: tot.house_kwh > 0 ? [["grid", tot.grid_import_kwh / tot.house_kwh]] : null })
+      + (tot.grid_export_kwh > 0.05 ? this._stat(t("n.feedIn"), this._kwh(tot.grid_export_kwh), tot.feed_in_eur ? this._money(tot.feed_in_eur) : "", "", { ic: "grid", c: "ret" }) : "");
     this._put(box, `<div class="chead"><h3>${esc(t("today.title"))}</h3>${last != null ? `<span class="upto">${esc(t("today.upTo", { h: t("hour", { h: last + 1 }) }))}</span>` : ""}`
       + `<button type="button" class="lnk" data-act="goto" data-tab="bilanz">${esc(t("tab.balance"))}${uiIcon("chev", 16)}</button></div>`
-      + (mix || `<p class="rest">${esc(t("today.none"))}</p>`) + `<div class="stats">${stats}</div>`);
+      + (all > 0 ? "" : `<p class="rest">${esc(t("today.none"))}</p>`) + `<div class="stats">${stats}</div>`);
   }
 
   // "Als Nächstes": what happens in the next 24 hours, from the timeline and the plans, then the
@@ -1767,8 +1777,14 @@ class EnergyCockpitPanel extends HTMLElement {
     return c?.factor != null ? esc(t("tl.note.cal", { p: `${Math.round(c.factor * 100)} %`, days: c.days })) : esc(t("tl.note.calSoon"));
   }
 
-  _stat(label, value, extra = "", cls = "") {
-    return `<div class="stat ${cls}"><small>${esc(label)}</small><b>${esc(value)}</b>${extra ? `<em>${esc(extra)}</em>` : ""}</div>`;
+  // ic: symbol (tile or ui icon), c: colour name, bar: [[colour, share 0..1], ...].
+  _stat(label, value, extra = "", cls = "", { ic = "", c = "", bar = null } = {}) {
+    const v = String(value), m = v.match(/^([≥≈~Ø−+-]?\s?[\d.,]+)\s(\S+)$/);
+    const num = m ? `${esc(m[1])}<span class="u">${esc(m[2])}</span>` : esc(v);
+    const sym = ic ? `<span class="si">${["euro", "bolt", "leaf", "now", "plan"].includes(ic) ? uiIcon(ic, 15) : tileIcon(ic)}</span>` : "";
+    const parts = (bar || []).filter(([, x]) => x > 0.002);
+    const sb = bar ? `<span class="sb" aria-hidden="true">${parts.map(([k, x]) => `<i style="flex:0 0 ${(Math.min(1, x) * 100).toFixed(1)}%;background:var(--${k})"></i>`).join("")}</span>` : "";
+    return `<div class="stat ${cls}"${c ? ` style="--c:var(--${c})"` : ""}><small>${sym}${esc(label)}</small><b>${num}</b>${sb}${extra ? `<em>${esc(extra)}</em>` : ""}</div>`;
   }
 
   _renderSheet() {
@@ -2019,10 +2035,11 @@ class EnergyCockpitPanel extends HTMLElement {
     const p = ev.plan || {};
     if (!p.known) return "";
     const km = (v) => (v == null ? "" : `${v.toLocaleString(this._lang)} km`), pvWhen = whenText(p.pv_first);
-    const html = (slim ? "" : (p.done ? this._stat(t("sh.target"), t("car.reached"), "", "hl") : this._stat(t("car.missingKwh"), this._kwh(p.need_kwh)) + this._stat(t("car.duration"), this._dur(p.minutes), t("car.at", { kw: p.rate_kw.toLocaleString(this._lang) })))
+    const html = (slim ? "" : (p.done ? this._stat(t("sh.target"), t("car.reached"), "", "hl", { ic: "car", c: "accent" }) : this._stat(t("car.missingKwh"), this._kwh(p.need_kwh), "", "", { ic: "car", c: "ev" }) + this._stat(t("car.duration"), this._dur(p.minutes), t("car.at", { kw: p.rate_kw.toLocaleString(this._lang) })))
       + (p.km_now != null ? this._stat(t("car.range"), km(p.km_now), p.km_target != null && !p.done ? t("car.rangeAt", { km: km(p.km_target) }) : "") : ""))
-      + (!planned && !p.done && p.cost_eur != null ? this._stat(t("car.costGrid"), this._money(p.cost_eur)) : "")
-      + (!planned && !p.done && p.pv_hours ? this._stat(t("car.sunTomorrow"), this._kwh(p.pv_kwh), t(p.pv_covers ? "car.covers" : "car.notEnough", { when: pvWhen }), p.pv_covers ? "hl" : "") : "");
+      + (!planned && !p.done && p.cost_eur != null ? this._stat(t("car.costGrid"), this._money(p.cost_eur), "", "", { ic: "grid", c: "grid" }) : "")
+      + (!planned && !p.done && p.pv_hours ? this._stat(t("car.sunTomorrow"), this._kwh(p.pv_kwh), t(p.pv_covers ? "car.covers" : "car.notEnough", { when: pvWhen }), p.pv_covers ? "hl" : "",
+        { ic: "sun", c: "pv", bar: p.need_kwh > 0 ? [["pv", Math.min(1, p.pv_kwh / p.need_kwh)]] : null }) : "");
     return html ? `<div class="stats">${html}</div>` : "";
   }
 
@@ -2704,7 +2721,8 @@ class EnergyCockpitPanel extends HTMLElement {
           { v: b.reserve, dn: true, html: esc(t("reserve", { p: pct(b.reserve) })) },
         ],
       }, `<span class="res" style="left:${b.reserve}%"></span>`)
-      + `<div class="stats">${b.stored_kwh != null ? this._stat(t("sh.stored"), this._kwh(b.stored_kwh, 2), b.capacity_kwh ? t("bat.of", { x: this._kwh(b.capacity_kwh, 1) }) : "") : ""}`
+      + `<div class="stats">${b.stored_kwh != null ? this._stat(t("sh.stored"), this._kwh(b.stored_kwh, 2), b.capacity_kwh ? t("bat.of", { x: this._kwh(b.capacity_kwh, 1) }) : "", "",
+        { ic: "bat", c: "bat", bar: b.capacity_kwh ? [["bat", b.stored_kwh / b.capacity_kwh]] : null }) : ""}`
       + (s.battery_discharge > 0 && b.hours_left != null ? this._stat(t("sh.lasts"), this._dur(b.hours_left * 60)) : "")
       + (reserveAt ? this._stat(t("bat.reserveAt"), reserveAt[0], reserveAt[1] || "") : "")
       + (o?.soc_sunset != null ? this._stat(t("bat.sunset"), pct(o.soc_sunset)) : "") + "</div>"
@@ -2764,7 +2782,8 @@ class EnergyCockpitPanel extends HTMLElement {
     const f = h.forecast, now = h.hours[h.now_index], today = this._dayK === "today";
     const tot = h.totals[this._dayK];
     const stats = tot
-      ? this._periodTiles(tot, { kwh: (v) => this._kwh(v), cost: tot.cost_eur, sun: today && f.today_pv_kwh != null ? t("day.fc", { x: this._kwh(f.today_pv_kwh) }) : null })
+      ? this._periodTiles(tot, { kwh: (v) => this._kwh(v), cost: tot.cost_eur, sun: today && f.today_pv_kwh != null ? t("day.fc", { x: this._kwh(f.today_pv_kwh) }) : null,
+        sunBar: today && f.today_pv_kwh > 0 ? [["pv", tot.pv_kwh / f.today_pv_kwh]] : null })
       : `<p class="rest">${esc(t("day.none"))}</p>`;
     // Hourly bars of the day by source; forecast hours lighter.
     const items = this._dayItems(this._dayK);
@@ -2795,17 +2814,20 @@ class EnergyCockpitPanel extends HTMLElement {
 
   // The same tiles in the same order for a day, a month and a year. What the heading already says
   // (savings, own power) is not repeated here.
-  _periodTiles(p, { kwh, cost, sun = null, dyn = null }) {
+  _periodTiles(p, { kwh, cost, sun = null, sunBar = null, dyn = null }) {
     const bat = !!this._data.sources.battery || p.battery_in_kwh > 0 || p.battery_out_kwh > 0;
     const evCt = p.ev_ct_kwh ?? (p.ev_kwh > 0.5 && p.ev_cost_eur != null ? Math.round(p.ev_cost_eur / p.ev_kwh * 1000) / 10 : null);
     const none = (v) => (v > 0.05 ? kwh(v) : t("bal.none"));
-    return this._stat(t("bal.pv"), kwh(p.pv_kwh), sun ?? (p.self_consumption != null ? t("bal.selfUsed", { p: this._pc(p.self_consumption) }) : ""))
-      + (bat ? this._stat(t("bal.batOut"), kwh(p.battery_out_kwh || 0), t("bal.batIn", { x: kwh(p.battery_in_kwh || 0) })) : "")
-      + this._stat(t("n.gridIn"), kwh(p.grid_import_kwh), cost != null ? this._money(cost) : "")
-      + this._stat(t("n.feedIn"), none(p.grid_export_kwh), p.feed_in_eur > 0 ? this._money(p.feed_in_eur) : "")
-      + this._stat(t("n.house"), kwh(p.house_kwh))
-      + (p.ev_kwh > 0.05 ? this._stat(t("bal.ev"), kwh(p.ev_kwh), evCt != null ? `${evCt.toLocaleString(this._lang)} ct/kWh, ${this._money(p.ev_cost_eur)}` : "") : "")
-      + (dyn ? this._stat(t("bal.dyn"), this._money(Math.abs(dyn.difference_eur)), t(dyn.difference_eur <= 0 ? "bal.dynCheaper" : "bal.dynDearer")) : "");
+    return this._stat(t("bal.pv"), kwh(p.pv_kwh), sun ?? (p.self_consumption != null ? t("bal.selfUsed", { p: this._pc(p.self_consumption) }) : ""), "",
+      { ic: "sun", c: "pv", bar: sun != null ? sunBar : p.self_consumption != null ? [["pv", p.self_consumption]] : null })
+      + (bat ? this._stat(t("bal.batOut"), kwh(p.battery_out_kwh || 0), t("bal.batIn", { x: kwh(p.battery_in_kwh || 0) }), "", { ic: "bat", c: "bat" }) : "")
+      + this._stat(t("n.gridIn"), kwh(p.grid_import_kwh), cost != null ? this._money(cost) : "", "",
+        { ic: "grid", c: "grid", bar: p.house_kwh > 0 ? [["grid", p.grid_import_kwh / p.house_kwh]] : null })
+      + this._stat(t("n.feedIn"), none(p.grid_export_kwh), p.feed_in_eur > 0 ? this._money(p.feed_in_eur) : "", "", { ic: "grid", c: "ret" })
+      + this._stat(t("n.house"), kwh(p.house_kwh), p.self_sufficiency != null ? t("bal.own", { p: this._pc(p.self_sufficiency) }) : "", "",
+        { ic: "house", c: "mute", bar: p.self_sufficiency != null ? [["pv", p.self_sufficiency], ["grid", 1 - p.self_sufficiency]] : null })
+      + (p.ev_kwh > 0.05 ? this._stat(t("bal.ev"), kwh(p.ev_kwh), evCt != null ? `${evCt.toLocaleString(this._lang)} ct/kWh, ${this._money(p.ev_cost_eur)}` : "", "", { ic: "car", c: "ev" }) : "")
+      + (dyn ? this._stat(t("bal.dyn"), this._money(Math.abs(dyn.difference_eur)), t(dyn.difference_eur <= 0 ? "bal.dynCheaper" : "bal.dynDearer"), "", { ic: "euro", c: "accent" }) : "");
   }
 
   // Hours of one day as chart items (kWh per hour), with the live snapshot for the current hour.
@@ -3125,12 +3147,13 @@ class EnergyCockpitPanel extends HTMLElement {
     // Sun today: what is still to come, once part of the day is measured.
     const done = h.totals?.today?.pv_kwh, left = f.today_pv_kwh != null && done != null ? Math.max(0, f.today_pv_kwh - done) : null;
     const sunToday = f.today_pv_kwh == null ? ""
-      : left != null && left >= 0.05 ? this._stat(t("ahead.sunLeft"), this._kwh(left), t("ahead.ofFc", { x: this._kwh(f.today_pv_kwh) }))
-        : this._stat(t("ahead.sunToday"), this._kwh(done ?? f.today_pv_kwh), done != null ? t("ahead.fcWas", { x: this._kwh(f.today_pv_kwh) }) : t("ahead.fc"));
+      : left != null && left >= 0.05 ? this._stat(t("ahead.sunLeft"), this._kwh(left), t("ahead.ofFc", { x: this._kwh(f.today_pv_kwh) }), "",
+        { ic: "sun", c: "pv", bar: f.today_pv_kwh > 0 ? [["pv", left / f.today_pv_kwh]] : null })
+        : this._stat(t("ahead.sunToday"), this._kwh(done ?? f.today_pv_kwh), done != null ? t("ahead.fcWas", { x: this._kwh(f.today_pv_kwh) }) : t("ahead.fc"), "", { ic: "sun", c: "pv" });
     const stats = sunToday
-      + (f.tomorrow_pv_kwh != null ? this._stat(t("ahead.sunTomorrow"), this._kwh(f.tomorrow_pv_kwh), t("ahead.fc")) : "")
-      + (sun ? this._stat(t("ahead.sunWin"), span(sun[0], sun[1]), `${dayOf(sun[0])} · ${t("ahead.upTo", { x: this._fmt(sun[2]) })}`, "sunw") : "")
-      + (cw ? this._stat(t("ahead.cheap"), span(cw[0], cw[1]), `${dayOf(cw[0])} · Ø ${this._ct(ch.avg)}`, "hl") : "")
+      + (f.tomorrow_pv_kwh != null ? this._stat(t("ahead.sunTomorrow"), this._kwh(f.tomorrow_pv_kwh), t("ahead.fc"), "", { ic: "sun", c: "pv" }) : "")
+      + (sun ? this._stat(t("ahead.sunWin"), span(sun[0], sun[1]), `${dayOf(sun[0])}, ${t("ahead.upTo", { x: this._fmt(sun[2]) })}`, "sunw", { ic: "sun", c: "pv" }) : "")
+      + (cw ? this._stat(t("ahead.cheap"), span(cw[0], cw[1]), `${dayOf(cw[0])}, Ø ${this._ct(ch.avg)}`, "hl", { ic: "euro", c: "accent" }) : "")
       + (car.length ? this._carStat(rows, car) : "");
     this._put(box, `<div class="chead"><div class="cttl"><h3>${esc(t("ahead.title"))}</h3><p class="csub">${esc(t("ahead.sub"))}</p></div>${info(t("tl.note.fc", { solar: f.has_solar_forecast, days: f.profile_days }) + this._calNote(f), t("ahead.about"))}</div>`
       + (pband ? chart.replace('<div class="axis">', pband + '<div class="axis">') : chart).replace('<div class="mixl">', bleg + '<div class="mixl">')
@@ -3167,7 +3190,7 @@ class EnergyCockpitPanel extends HTMLElement {
   _carStat(rows, car) {
     const kwh = (this._data.ev.schedule.plan.slots || []).reduce((a, x) => a + (x.kwh || 0), 0), [a] = car[0], z = car[car.length - 1][1];
     const when = t("ahead.hours", { a: rows[a].e.hour, b: (rows[z - 1].e.hour + 1) % 24 });
-    return `<button type="button" class="stat carw" data-act="goto" data-tab="auto"><small>${esc(t("ahead.car"))}</small><b>${esc(when)}</b><em>${esc(`${t(`dayl.${this._dayKey(rows[a].e.day)}`)} · ${this._kwh(kwh, kwh < 10 ? 1 : 0)}`)}</em></button>`;
+    return `<button type="button" class="stat carw" style="--c:var(--ev)" data-act="goto" data-tab="auto"><small><span class="si">${tileIcon("car")}</span>${esc(t("ahead.car"))}</small><b>${esc(when)}</b><em>${esc(`${t(`dayl.${this._dayKey(rows[a].e.day)}`)}, ${this._kwh(kwh, kwh < 10 ? 1 : 0)}`)}</em></button>`;
   }
 
   async _loadBalance() {
