@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 from homeassistant.util import dt as dt_util
 
-from custom_components.energy_cockpit.history import async_live_factor, build_timeline
+from custom_components.energy_cockpit.history import async_live_factor, build_timeline, held_back
 
 TZ = ZoneInfo("Europe/Berlin")
 CONF = {"grid_power": "sensor.grid", "pv_power": ["sensor.roof", "sensor.bkw"], "consumers": ["sensor.heat"],
@@ -122,3 +122,55 @@ async def test_the_live_factor_leaves_out_modules_behind_a_full_storage(hass):
     assert await factor(79.0, 4000.0, 0.0, {**conf, "balcony_max_soc": 80}) == 1.0  # full at its own limit
     alone = {k: v for k, v in conf.items() if k != "pv_power"}
     assert await factor(100.0, 0.0, 0.0, alone) is None
+
+
+def test_a_roof_under_snow_leaves_the_forecast_to_the_balcony():
+    now = datetime(2026, 1, 8, 8, 10, tzinfo=TZ)
+    start = datetime(2025, 12, 31, 0, tzinfo=TZ).astimezone(dt_util.UTC)
+    conf = {"grid_power": "sensor.grid", "pv_power": ["sensor.roof"], "balcony_pv": "sensor.mods", "balcony_power": "sensor.bank",
+            "balcony_soc": "sensor.soc", "balcony_capacity": 3.2}
+    means = {"sensor.grid": _series(start, 8 * 24, lambda t: 500.0), "sensor.bank": _series(start, 8 * 24, lambda t: 0.0),
+             "sensor.roof": _series(start, 8 * 24, lambda t: 900.0 if t.hour == 12 else 0.0),
+             "sensor.mods": _series(start, 8 * 24, lambda t: 100.0 if t.hour == 12 else 0.0)}
+    noon = datetime(2026, 1, 8, 12, tzinfo=TZ).astimezone(dt_util.UTC)
+    fc = {noon: 100.0, noon + timedelta(days=1): 1000.0}  # today without the roof's part
+    snow = {"sensor.roof": {"share": 0.9, "days": [now.date()]}}
+    out = build_timeline(conf, means, fc, now, TZ, lambda t: None, 0.08, None, 50.0, None, snow)
+    today, tomorrow = out["hours"][36], out["hours"][60]
+    assert today["pv"] == [0.0, 100.0]
+    assert [round(x) for x in tomorrow["pv"]] == [900, 100]
+
+
+def test_zero_export_is_not_bad_weather():
+    t = [datetime(2026, 6, 8, 12, 5 * i, tzinfo=dt_util.UTC) for i in range(4)]
+    conf = {"grid_power": "sensor.grid", "battery_power": "sensor.batt"}
+    # Turned down; the battery still charges; cloud, the battery helps out; exporting.
+    steps = {"sensor.grid": dict(zip(t, [20.0, -10.0, 15.0, -900.0])), "sensor.batt": dict(zip(t, [-5.0, -2500.0, 1200.0, 0.0]))}
+    assert held_back(conf, steps) == {t[0]}
+    assert held_back(conf, {"sensor.grid": steps["sensor.grid"]}) == set()  # battery unknown: not claimed
+    assert held_back({"grid_power": "sensor.grid"}, steps) == set(t[:3])  # no battery at all
+    # A balcony storage that keeps the grid at zero by giving is no inverter turned down.
+    bank = {"grid_power": "sensor.grid", "balcony_pv": "sensor.mods", "balcony_power": "sensor.bank"}
+    assert held_back(bank, {**steps, "sensor.bank": dict.fromkeys(t, 400.0)}) == set()
+
+
+async def test_the_live_factor_waits_while_the_inverter_holds_back(hass):
+    now = datetime(2026, 6, 8, 12, 0, tzinfo=dt_util.UTC)
+    conf = {"grid_power": "sensor.grid", "pv_power": ["sensor.roof"], "battery_power": "sensor.batt"}
+    fc = {now + timedelta(hours=h): 5000.0 for h in range(-4, 5)}
+
+    async def factor(grid, batt):
+        def rows(_hass, _start, _end, ids, *_):
+            at = [(now - timedelta(minutes=5 * i)).timestamp() for i in range(1, 25)]
+            return {e: [{"start": t, "mean": v} for t in at] for e, v in
+                    {"sensor.roof": 600.0, "sensor.grid": grid, "sensor.batt": batt}.items() if e in ids}
+
+        async def job(fn, *args):
+            return fn(*args)
+
+        with patch("homeassistant.components.recorder.get_instance", return_value=SimpleNamespace(async_add_executor_job=job)), \
+             patch("homeassistant.components.recorder.statistics.statistics_during_period", rows):
+            return await async_live_factor(hass, SimpleNamespace(settings=lambda: conf), {}, fc, now)
+
+    assert await factor(0.0, 0.0) is None  # battery full, nothing exported
+    assert await factor(0.0, 800.0) < 0.5  # clouds: the battery covers the house

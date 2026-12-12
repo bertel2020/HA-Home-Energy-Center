@@ -229,6 +229,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self._calendar: list[dict[str, Any]] = []
         self._temps: list[tuple[Any, float]] = []  # hourly temperatures of the weather forecast, in °C
         self._temps_read: float | None = None
+        self._day_highs: dict[Any, float] = {}  # local day -> highest temperature forecast for it, in °C
         self._calendar_read: float | None = None
         self._notified: tuple[str, float] | None = None  # the line sent last and when
         # After a start: the plan's goal is memory only, so until the scheduler has run once a
@@ -1036,6 +1037,20 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             except (KeyError, TypeError, ValueError):
                 continue
         self._temps = [x for x in temps if x[0] is not None]
+
+    async def async_day_highs(self, now: Any) -> dict[Any, float]:
+        """The highest temperature of today and tomorrow; a day the forecast does not cover is left out."""
+        await self._async_read_weather()
+        today = dt_util.as_local(now).date()
+        temps = [(dt_util.as_local(at), c) for at, c in self._temps]
+        for d in (today, today + timedelta(days=1)):
+            day = [(at, c) for at, c in temps if at.date() == d]
+            # In the afternoon the forecast only has the evening left: today keeps what was seen before.
+            if day and (d == today or max(at for at, _ in day).hour >= 15):
+                high = max(c for _, c in day)
+                self._day_highs[d] = max(high, self._day_highs.get(d, high)) if d == today else high
+        self._day_highs = {d: c for d, c in self._day_highs.items() if d >= today}
+        return dict(self._day_highs) if temps else {}
 
     def car_limit_writable(self) -> bool:
         """The cockpit may raise the car's own limit: allowed in the settings, and a number it can set."""

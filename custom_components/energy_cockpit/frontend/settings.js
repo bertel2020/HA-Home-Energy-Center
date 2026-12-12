@@ -115,7 +115,8 @@ const KINDS = {
 };
 
 // Every section shows its roles as tiles; a tile opens its fields in a dialog.
-// when: only shown once that field has a value; unless: hidden once it has one;
+// list: one tile per listed sensor, the role tiles of the section come after them.
+// when (also: a second one): only shown once that field has a value; unless: hidden once it has one;
 // need: a note while empty says what is missing without it; needs: the same, once that other field has a value;
 // sign: a sign switch that says live what the power sensor's value means with it; t "name": the own name of the sensor in "of";
 // rename: the chosen sensor gets an own display name; button: only shown while that field holds a button; helper: while it holds a helper or a button; ent: the number may come from an entity of
@@ -136,8 +137,11 @@ const SECTIONS = [
     { k: "house_power", kind: "power", help: true },
     { k: "stale_minutes", t: "num", unit: "min", min: 0, max: 60, step: 1, def: 0, help: true },
   ] },
-  { id: "sun", color: "pv", list: "pv_power", fields: [
+  { id: "sun", color: "pv", list: "pv_power", tiles: [
+    { id: "weather", ui: "thermo", keys: ["ev_weather"], opt: true },
+  ], fields: [
     { k: "pv_power", kind: "power", multi: true, help: true },
+    { k: "ev_weather", kind: "temp", help: true }, // for snow on the modules and for the car in the cold
   ] },
   { id: "battery", color: "bat-in", tiles: [
     { id: "battery", ui: "battery", start: true, keys: ["battery_power", "battery_invert", "battery_fault", "battery_temp"] },
@@ -181,7 +185,7 @@ const SECTIONS = [
     { id: "power", grp: "box", ui: "bolt", start: true, keys: ["ev_power", "ev_energy", "ev_mode_entity", "ev_max_kw", "ev_min_pv_kw"] },
     { id: "connected", grp: "box", ui: "plug", keys: ["ev_connected"] },
     { id: "car_soc", grp: "car", ui: "car", keys: ["ev_soc", "ev_soc_more", "ev_car_plugged", "ev_refresh"] },
-    { id: "car_batt", grp: "car", ui: "battery", keys: ["ev_capacity", "ev_consumption", "ev_odometer", "ev_weather", "ev_cold_sensor"], sub: "ev_consumption" },
+    { id: "car_batt", grp: "car", ui: "battery", keys: ["ev_capacity", "ev_consumption", "ev_odometer", "ev_cold_sensor"], sub: "ev_consumption" },
     { id: "limit", grp: "car", ui: "target", keys: ["ev_car_limit", "ev_car_limit_write"] },
     { id: "current", grp: "ctl", ui: "sliders", keys: ["ev_current", "ev_min_current", "ev_max_current"] },
     { id: "startstop", grp: "ctl", ui: "power", keys: ["ev_enable", "ev_disable", "ev_enabled_state", "ev_start_delay", "ev_stop_delay", "ev_on_stop"] },
@@ -225,8 +229,7 @@ const SECTIONS = [
     { k: "ev_min_pv_kw", t: "num", unit: "kW", min: 0.5, max: 50, step: 0.1, def: 1.4, when: "ev_power", unless: "ev_current", help: true },
     { k: "ev_consumption", t: "num", unit: "kWh/100 km", min: 5, max: 50, step: 0.5, def: 20, when: "ev_power", help: true, ent: "sensor" },
     { k: "ev_odometer", kind: "odo", when: "ev_power", help: true },
-    { k: "ev_weather", kind: "temp", when: "ev_power", help: true },
-    { k: "ev_cold_sensor", t: "bool", when: "ev_weather", help: true },
+    { k: "ev_cold_sensor", t: "bool", when: "ev_weather", also: "ev_power", help: true },
     { k: "ev_calendar", kind: "calendar", when: "ev_power", help: true },
     { k: "ev_notify", kind: "notify", when: "ev_power", help: true },
     { k: "ev_co2", kind: "sensor", when: "ev_power", help: true },
@@ -638,7 +641,7 @@ export class SettingsView {
     const t = this.t, [txt, gap] = this._sum(s);
     let body;
     if (s.list) {
-      body = `<div class="st-grid">${(this.draft[s.list] || []).map((id) => this._deviceTile(s, id)).join("")}${this._addTile(`${s.id}|+`, t(`set.tile.add.${s.list}`), t("set.tile.pick"))}</div>`;
+      body = `<div class="st-grid">${(this.draft[s.list] || []).map((id) => this._deviceTile(s, id)).join("")}${this._addTile(`${s.id}|+`, t(`set.tile.add.${s.list}`), t("set.tile.pick"))}${(s.tiles || []).map((x) => this._tile(s, x)).join("")}</div>`;
     } else {
       body = (s.groups || [null]).map((g) => {
         const tiles = s.tiles.filter((x) => !g || x.grp === g).map((x) => this._tile(s, x)).join("");
@@ -742,8 +745,9 @@ export class SettingsView {
     const list = (...xs) => [xs.filter(Boolean).join(", ") || t("set.sum.optional"), false];
     const fields = s.fields.filter((f) => !f.multi && this._visible(f)), miss = fields.find((f) => this._missing(f));
     if (miss) return [t("set.sum.miss", { l: this._label(miss.k) }), true];
-    const gone = s.list ? (d[s.list] || []).find((id) => this._deviceGone(id)) : s.fields.find((f) => this._visible(f) && this._gone(f.k))?.k;
-    if (gone) return [t("set.sum.gone", { l: s.list ? this._shown(gone) : this._label(gone) }), true];
+    const dev = s.list && (d[s.list] || []).find((id) => this._deviceGone(id));
+    const gone = s.fields.find((f) => f.k !== s.list && this._visible(f) && this._gone(f.k))?.k;
+    if (dev || gone) return [t("set.sum.gone", { l: dev ? this._shown(dev) : this._label(gone) }), true];
     if (s.id === "balcony" && d.balcony_pv && this._extraKeys(d.balcony_pv).some((k) => this._gone(k))) return [t("set.sum.gone", { l: this._shown(d.balcony_pv) }), true];
     if (s.id === "grid") return list(t("set.sum.grid"), d.house_power && t("set.sum.house"), (d.grid_import_energy || d.grid_export_energy) && t("set.sum.meters"));
     if (s.id === "sun") return list(n("pv_power") && t("set.sum.pv", { n: n("pv_power") }));
@@ -866,6 +870,7 @@ export class SettingsView {
     const d = this.draft;
     // A field goes with its parent, also when that one is hidden itself and only keeps its value.
     if (f.when && (!d[f.when] || !this._visible(FIELDS[f.when]))) return false;
+    if (f.also && !d[f.also]) return false;
     if (f.unless && d[f.unless]) return false;
     if (f.button && !/^(input_)?button\./.test(d[f.button] || "")) return false;
     if (f.helper && !/^(input_boolean|input_button|button)\./.test(d[f.helper] || "")) return false;

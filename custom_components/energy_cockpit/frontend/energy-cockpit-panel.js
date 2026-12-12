@@ -1858,7 +1858,7 @@ class EnergyCockpitPanel extends HTMLElement {
     if (!f?.has_solar_forecast) return "";
     const c = f.calibration;
     const now = f.live != null && Math.abs(f.live - 1) >= 0.05 ? esc(t(f.live < 1 ? "tl.note.liveLess" : "tl.note.liveMore", { p: `${Math.round(Math.abs(f.live - 1) * 100)} %` })) : "";
-    return (c?.factor != null ? esc(t("tl.note.cal", { p: `${Math.round(c.factor * 100)} %`, days: c.days })) : esc(t("tl.note.calSoon"))) + now;
+    return (c?.factor != null ? esc(t("tl.note.cal", { p: `${Math.round(c.factor * 100)} %`, days: c.days })) : esc(t("tl.note.calSoon"))) + (f.snow?.length ? esc(t("tl.note.snow", { n: f.snow.length })) : "") + now;
   }
 
   // ic: symbol (tile or ui icon), c: colour name, bar: [[colour, share 0..1], ...].

@@ -23,13 +23,14 @@ from .const import (
     CONF_BALCONY_CAPACITY, CONF_BALCONY_EFFICIENCY, CONF_BALCONY_INVERT, CONF_BALCONY_MAX_DISCHARGE, CONF_BALCONY_MAX_SOC, CONF_BALCONY_RESERVE, CONF_BALCONY_SOC,
     CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_CONSUMER_METERS, CONF_EV_POWER,
     CONF_EV_SOC, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE_ENTITY,
-    CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY, CONF_PV_EXTRAS, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT, PRICE_UNITS,
+    CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY, CONF_PV_EXTRAS, CONF_PV_POWER, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT, PRICE_UNITS,
 )
-from .calibrate import LIVE_WINDOW, follow, live_factor, tuned
+from .calibrate import KEEP, LIVE_WINDOW, follow, live_factor, tuned
 from .model import Inputs, Snapshot, compute
 from .planner import simulate_battery
 from .roles import all_pv, bank_power, bank_pv, direct_pv
 from .prices import cheapest_window, hourly_prices
+from .snow import THAW_C, snowed_in, without
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -37,6 +38,7 @@ HOUR = timedelta(hours=1)
 PROFILE_DAYS = 7
 ON_W = 25.0  # a consumer above this hourly mean counts as running
 BANK_FULL = 3.0  # this close (%) to its charge limit the storage turns its modules down
+IDLE_W = 100.0  # below this a meter or a storage counts as standing still
 MIN_DAYS = 3  # comparisons need at least this many earlier days
 
 # hour start (UTC) -> mean value in that hour
@@ -148,6 +150,7 @@ def build_timeline(
     battery_soc_now: float | None = None,
     bank_soc_now: float | None = None,
     bank_fc: Series | None = None,
+    snow: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Assemble yesterday, today and tomorrow hour by hour.
 
@@ -155,7 +158,8 @@ def build_timeline(
     battery: surplus charges it, deficits empty it down to the reserve. The balcony storage the
     same, ahead of the home battery and only from its own modules (``bank_fc``, Wh). Without a
     forecast of their own, their part comes from what they made so far. ``forecast_wh`` is the sun of
-    all systems, the balcony modules included.
+    all systems, the balcony modules included. ``snow``: roofs that bring nothing, see ``snowed_in``;
+    their part is already out of ``forecast_wh``.
     """
     today = now.astimezone(tz).replace(hour=0, minute=0, second=0, microsecond=0)
     yesterday = (today - timedelta(days=1)).replace(tzinfo=tz)
@@ -191,6 +195,11 @@ def build_timeline(
     tot_pv = sum(pv_share)
     pv_share = [s / tot_pv for s in pv_share] if tot_pv > 0 else [1 / len(pv_ids)] * len(pv_ids) if pv_ids else []
 
+    def shares(t: datetime) -> list[float]:
+        """Each array's part of the direct sun that hour; a roof under snow has none."""
+        free = [0.0 if e in (snow or {}) and t.astimezone(tz).date() in snow[e]["days"] else s for e, s in zip(pv_ids, pv_share)]
+        return [s / sum(free) for s in free] if sum(free) > 0 else [0.0] * len(free) if snow else pv_share
+
     # Forecast hours first as plain numbers, so the battery can run through them in order.
     future: list[tuple[datetime, float, float, dict[str, float]] | tuple[datetime, None, None, None]] = []
     for t in _hours(yesterday, day_after):
@@ -212,7 +221,9 @@ def build_timeline(
     known = [(t, pv, load) for t, load, pv, _ in future if load is not None]
     left = [(pv, load) for _, pv, load in known]
     if run_bank and not bank_fc and (part := _module_part(conf, means)) is not None:
-        bank_fc = {t: pv * part for t, pv, _ in known}
+        # With roofs under snow more of what is left comes from the modules.
+        free = {t: sum(s for e, s in zip(pv_ids, pv_share) if not (snow and e in snow and t.astimezone(tz).date() in snow[e]["days"])) for t, _, _ in known}
+        bank_fc = {t: pv * part / (part + (1 - part) * (free[t] if pv_ids else 1)) if part > 0 else 0.0 for t, pv, _ in known}
 
     def run(soc: float, floor: float, capacity: str, limit: str, efficiency: str, most: list[float] | None = None) -> dict[datetime, tuple[float, float]]:
         """One battery through the forecast; what it takes or gives is gone for the next one."""
@@ -249,10 +260,11 @@ def build_timeline(
             bank_soc, bank_flow = bank.get(t, (None, 0.0))
             # The balcony modules' part of the sun reaches the house through their storage.
             own = bank_pv(conf)
-            mods = 0.0 if not own else pv_total if not pv_ids else min(pv_total, (bank_fc or {}).get(t, 0.0))
+            parts = shares(t)
+            mods = 0.0 if not own else pv_total if not any(parts) else min(pv_total, (bank_fc or {}).get(t, 0.0))
             inp = Inputs(
                 grid=round(load - pv_total - flow - bank_flow, 3),
-                pv={**{e: (pv_total - mods) * pv_share[i] for i, e in enumerate(pv_ids)}, **({own: mods} if own else {})},
+                pv={**{e: (pv_total - mods) * parts[i] for i, e in enumerate(pv_ids)}, **({own: mods} if own else {})},
                 bank_pv=own,
                 battery=flow if run_battery else None,
                 battery_soc=soc_after,
@@ -699,7 +711,9 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     cal = calibrate_forecast(coordinator, conf, means, forecast, now, tz)
     if cal is not None:
         forecast = tuned(forecast, cal, tz)
-    live = await async_live_factor(hass, coordinator, means, forecast, now)
+    snow = await async_snow(hass, coordinator, now, tz)
+    forecast = without(forecast, snow, tz)
+    live = await async_live_factor(hass, coordinator, means, forecast, now, set(snow))
     forecast = follow(forecast, live, dt_util.as_utc(now))
 
     # A tariff sensor that lists the coming hours (Tibber, aWATTar, Nord Pool ...) prices the forecast too.
@@ -709,7 +723,7 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     price_at = price_function(coordinator, means, listed)
     soc_now, bank_soc_now = (coordinator.inputs.battery_soc, coordinator.inputs.bank_soc) if coordinator.inputs else (None, None)
     result = build_timeline(coordinator.settings(), means, forecast, now, tz, price_at, coordinator.feed_in_eur_kwh(), soc_now, bank_soc_now,
-                            await coordinator.async_bank_forecast())
+                            await coordinator.async_bank_forecast(), snow)
     # Dynamic: the own tariff lists the coming hours. Otherwise "cheapest" has nothing to choose from.
     dynamic = sum(1 for t in listed if t > current) >= 3
     add_price_curve(result, dynamic, spot_function(hass, conf, means, now), coordinator.price_eur_kwh())
@@ -718,15 +732,48 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     result["consumer_energy"] = await async_consumer_energy(hass, coordinator, now)
     result["forecast"]["calibration"] = None if cal is None else {"factor": cal["overall"], "days": cal["days"], "n": cal["n"]}
     result["forecast"]["live"] = None if live is None else round(live, 2)
+    result["forecast"]["snow"] = [{"id": e, "days": [d.isoformat() for d in s["days"]]} for e, s in snow.items()]
     result["available"] = True
     result["generated"] = now.isoformat()
     return result
 
 
-async def async_live_factor(hass: HomeAssistant, coordinator: Any, means: dict[str, Series], forecast: Series, now: datetime) -> float | None:
-    """How the last two hours did against the (tuned) forecast, from the five-minute values."""
+async def async_snow(hass: HomeAssistant, coordinator: Any, now: datetime, tz: tzinfo) -> dict[str, dict[str, Any]]:
+    """The roofs under snow. Only on cold days, and only with a weather entity that says so."""
+    conf, log = coordinator.conf, getattr(coordinator, "forecast_log", None)
+    roofs = list(conf.get(CONF_PV_POWER) or [])
+    if log is None or not log.rows or not roofs:
+        return {}
+    warmest = await coordinator.async_day_highs(now)
+    if warmest.get(now.astimezone(tz).date(), THAW_C) >= THAW_C:
+        return {}
+    made = await async_statistics(hass, {}, now - KEEP, now, power=set(all_pv(conf)), other=set())
+    if any(e not in made for e in all_pv(conf)):
+        return {}
+    return snowed_in(log.rows, made, roofs, dt_util.as_utc(now), tz, warmest)
+
+
+def held_back(conf: dict[str, Any], steps: dict[str, Series]) -> set[datetime]:
+    """The moments an inverter with zero export turns itself down: the sun just covers the house.
+
+    Nothing flows over the grid meter and no storage takes or gives anything. The yield then
+    follows the house and says nothing about the weather. Works without knowing when the battery
+    counts as full, which its own charge limit decides.
+    """
+    still = [e for e in (conf.get(CONF_GRID_POWER), conf.get(CONF_BATTERY_POWER), bank_power(conf)) if e]
+    if not conf.get(CONF_GRID_POWER):
+        return set()
+    return {t for t in steps.get(still[0], {}) if all(abs(steps.get(e, {}).get(t, IDLE_W)) < IDLE_W for e in still)}
+
+
+async def async_live_factor(hass: HomeAssistant, coordinator: Any, means: dict[str, Series], forecast: Series, now: datetime,
+                            covered: set[str] | None = None) -> float | None:
+    """How the last two hours did against the (tuned) forecast, from the five-minute values.
+
+    ``covered``: roofs under snow; the forecast has no part of them any more.
+    """
     conf = coordinator.settings()
-    ids = all_pv(conf)
+    ids = [e for e in all_pv(conf) if e not in (covered or ())]
     if not forecast or not ids:
         return None
     from homeassistant.components.recorder import get_instance  # noqa: PLC0415
@@ -735,12 +782,13 @@ async def async_live_factor(hass: HomeAssistant, coordinator: Any, means: dict[s
     own, soc_id = bank_pv(conf), conf.get(CONF_BALCONY_SOC)
     rows = await get_instance(hass).async_add_executor_job(
         statistics_during_period, hass, dt_util.as_utc(now) - LIVE_WINDOW, dt_util.as_utc(now),
-        {*ids, *([soc_id] if own and soc_id else [])}, "5minute", {"power": "W"}, {"mean"},
+        {*ids, *(e for e in (conf.get(CONF_GRID_POWER), conf.get(CONF_BATTERY_POWER), bank_power(conf), soc_id) if e)}, "5minute", {"power": "W"}, {"mean"},
     )
     steps = {eid: {dt_util.utc_from_timestamp(r["start"]): r["mean"] for r in items if r.get("mean") is not None}
              for eid, items in rows.items()}
     expected = forecast
     full = float(conf.get(CONF_BALCONY_MAX_SOC) or 100) - BANK_FULL
+    skip = held_back(conf, steps)
     if own and any(v >= full for v in steps.get(soc_id, {}).values()):
         # A full storage turns its modules down: that is not the weather. The other systems tell.
         part = _module_part(conf, means)
@@ -749,7 +797,7 @@ async def async_live_factor(hass: HomeAssistant, coordinator: Any, means: dict[s
             return None
         expected = {t: wh * (1 - part) for t, wh in forecast.items()}
     series = [steps.get(e, {}) for e in ids]
-    measured = {t: sum(s[t] for s in series) for t in series[0] if all(t in s for s in series)}
+    measured = {t: sum(s[t] for s in series) for t in series[0] if t not in skip and all(t in s for s in series)}
     log = getattr(coordinator, "forecast_log", None)
     peak = max([*expected.values(), *(me for _, me in (log.rows.values() if log else []) if me is not None)])
     return live_factor(expected, measured, dt_util.as_utc(now), peak)
