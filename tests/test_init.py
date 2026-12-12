@@ -2575,3 +2575,43 @@ async def test_a_largest_current_below_the_wallbox_does_not_charge(fixed_time, h
     assert ("turn_off", "") in calls and ("turn_on", "") not in calls and not any(c[0] == "set_value" for c in calls)
     charger = coordinator.payload()["ev"]["charger"]
     assert charger["fail"] == "range" and charger["limits"] == [6, 4]
+
+
+async def _save(hass: HomeAssistant, hass_ws_client, entry, **change) -> dict:
+    client = await hass_ws_client(hass)
+    conf = {**entry.data, **entry.options, **change}
+    await client.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {k: v for k, v in conf.items() if v is not None}})
+    res = await client.receive_json()
+    await hass.async_block_till_done()
+    return res["result"]
+
+
+@pytest.mark.parametrize("broken", [(), ("turn_off",)])
+async def test_a_replaced_wallbox_is_handed_back(fixed_time, hass: HomeAssistant, hass_ws_client, broken: tuple) -> None:
+    hass.states.async_set("number.other_current", "6", {"min": 6, "max": 16, ATTR_UNIT_OF_MEASUREMENT: "A"})
+    hass.states.async_set("switch.other_charge", "off")
+    entry = _wallbox(hass, on="on", amps="16", extra={"ev_on_stop": "stop"})
+    coordinator, calls = await _driven(hass, entry, "now", broken=broken)
+    res = await _save(hass, hass_ws_client, entry, ev_current="number.other_current", ev_enable="switch.other_charge")
+    assert res["ok"] and ("turn_off", "") in calls
+    assert res.get("not_released") == (["wallbox"] if broken else None)
+
+
+async def test_other_settings_leave_a_charge_alone(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
+    entry = _wallbox(hass, on="on", amps="16", extra={"ev_on_stop": "stop"})
+    coordinator, calls = await _driven(hass, entry, "now")
+    calls.clear()
+    res = await _save(hass, hass_ws_client, entry, price=31.0)
+    assert res["ok"] and "not_released" not in res and ("turn_off", "") not in calls
+
+
+async def test_a_replaced_bank_is_handed_back_and_not_inherited(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
+    hass.states.async_set("number.other_load", "0", {**W, "min": 0, "max": 800})
+    coordinator, calls = await _driven_bank(hass)
+    coordinator.sched.update(bank_on=True, bank_prior="smartmeter")
+    hass.states.async_set("select.bank_mode", "manual", {"options": ["manual", "smartmeter"]})
+    entry = coordinator.config_entry
+    res = await _save(hass, hass_ws_client, entry, battery_output="number.other_load")
+    assert res["ok"] and ("select_option", "smartmeter") in calls
+    new = entry.runtime_data
+    assert new is not coordinator and not new.sched["bank_on"] and new.sched["bank_prior"] is None

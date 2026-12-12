@@ -306,8 +306,8 @@ def ws_config(
 
 @websocket_api.websocket_command({vol.Required("type"): WS_CONFIG_SET, vol.Required("config"): dict})
 @websocket_api.require_admin
-@callback
-def ws_config_set(
+@websocket_api.async_response
+async def ws_config_set(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
     """Replace the role mapping. Same checks as the config flow had; the entry reloads itself.
@@ -332,11 +332,13 @@ def ws_config_set(
     if errors:
         connection.send_result(msg["id"], {"ok": False, "errors": errors})
         return
+    # A wallbox or battery that is replaced goes back first, while the cockpit still knows it.
+    lost = await entry.runtime_data.async_release_replaced(data) if entry.state is ConfigEntryState.LOADED else []
     changed = hass.config_entries.async_update_entry(entry, data={}, options=data)
     # A loaded entry reloads through its update listener; a failed one has none, so retry it here.
     if entry.state is not ConfigEntryState.LOADED:
         hass.config_entries.async_schedule_reload(entry.entry_id)
-    connection.send_result(msg["id"], {"ok": True, "changed": changed})
+    connection.send_result(msg["id"], {"ok": True, "changed": changed, **({"not_released": lost} if lost else {})})
 
 
 # Words that mark the main power or charge sensor of a device among several candidates.

@@ -878,7 +878,8 @@ export class SettingsView {
         this.saved = flatten(out);
         this.draft = flatten(out);
         this.errors = {};
-        this.ctx.toast(this.t(r.changed ? "set.saved" : "set.noChange"));
+        if (r.not_released) this.ctx.toast(r.not_released.map((x) => this.t(`set.lost.${x}`)).join(" "), true);
+        else this.ctx.toast(this.t(r.changed ? "set.saved" : "set.noChange"));
         this.ctx.onSaved?.();
       } else {
         this.errors = r.errors || {};

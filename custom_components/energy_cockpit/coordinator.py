@@ -1917,16 +1917,55 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         await self.async_bank_let_go("ha_stop")
         await self.async_let_go("ha_stop")
 
-    async def async_let_go(self, why: str, unloaded: bool = False) -> None:
+    async def async_release_replaced(self, new: dict[str, Any]) -> list[str]:
+        """The settings are about to name other control entities: hand the devices mapped so far
+        back first, and forget what was kept about them. Returns those that could not be reached:
+        "wallbox", "bank".
+
+        Called before the entry is updated; the reload that follows starts with the new ones.
+        """
+        old, sc, lost = self.conf, self.sched, []
+
+        def changed(*keys: str) -> bool:
+            return any(old.get(k) != new.get(k) for k in keys)
+
+        def gone(entity_id: str | None) -> bool:
+            st = self._state(entity_id)
+            return st is None or st.state == STATE_UNAVAILABLE  # a call on such an entity does nothing
+
+        if self.own_control and changed(CONF_EV_CURRENT, CONF_EV_ENABLE, CONF_EV_DISABLE):
+            if not self.dry and not sc.get("foreign"):
+                what = self.fallback_now()
+                needed = {"stop": CONF_EV_ENABLE, "min": CONF_EV_CURRENT}.get(what)
+                unreachable = needed is not None and gone(old.get(needed))
+                if not await self.async_let_go("replaced") or unreachable:
+                    lost.append("wallbox")
+            sc["foreign"] = None
+        elif self.own_control and changed(CONF_EV_FAILSAFE):
+            await self._async_failsafe((0, 0), force=True)  # the script that is no longer named
+        if old.get(CONF_BATTERY_MODE) and (
+            changed(CONF_BATTERY_OUTPUT, CONF_BATTERY_MODE) or (old.get(CONF_BATTERY_PV) and not new.get(CONF_BATTERY_PV))
+        ):
+            if (sc.get("bank_on") and not sc.get("bank_foreign")) or sc.get("bank_release"):
+                self._bank_let_go = True  # no tick may take it over again
+                if gone(old.get(CONF_BATTERY_MODE)) or not await self._async_bank_release():
+                    lost.append("bank")
+            sc.update(bank_on=False, bank_foreign=None, bank_release=False, bank_prior=None, bank_fallback=None)
+            self._bank_reset()
+        await self._store.async_save(sc)
+        return lost
+
+    async def async_let_go(self, why: str, unloaded: bool = False) -> bool:
         """The cockpit stops driving the wallbox (Home Assistant stops, the entry is disabled or
         removed): leave it as the settings say. A reload after saving the settings does not come here,
         so a charge goes on without a pause.
 
         Someone else in charge (foreign): untouched. Every call is given up after CALL_TIMEOUT_S.
         unloaded: the entry is already unloaded (it is being removed), so "closing" is set already.
+        False: the wallbox did not take what it was to be left with.
         """
         if not self.own_control or self.dry or self._let_go or (self.closing and not unloaded) or self.sched.get("foreign"):
-            return
+            return True
         self._let_go = True  # once: a disabled entry that is removed later is not touched again
         self.closing = True  # no tick may switch it back on meanwhile
         c = self.conf
@@ -1946,6 +1985,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             await self._async_failsafe((0, 0), force=True)
         self._log("let_go", why=why, to=what, failed=None if done else True)
         await self._store.async_save(self.sched)
+        return done
 
     async def _async_failsafe(self, want: tuple[int, int], force: bool = False) -> None:
         """Hand the wallbox's own failsafe (timeout, current) to the script when it changed.

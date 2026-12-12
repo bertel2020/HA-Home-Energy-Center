@@ -760,20 +760,22 @@ class EnergyCockpitPanel extends HTMLElement {
     const de = getLang() === "de", sep = de ? ";" : ",";
     const num = (v) => (v == null ? "" : (de ? String(Math.round(v * 100) / 100).replace(".", ",") : String(Math.round(v * 100) / 100)));
     const q = (x) => (/[";,\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x);
-    const head = ["time", "kind", "house_w", "grid_import_w", "grid_export_w", "pv_w", "battery_charge_w", "battery_discharge_w", "rest_w", "battery_soc", "price_eur_kwh",
+    const timeZone = this._haTz();
+    const head = ["time", "utc_offset", "kind", "house_w", "grid_import_w", "grid_export_w", "pv_w", "battery_charge_w", "battery_discharge_w", "rest_w", "battery_soc", "price_eur_kwh",
       ...d.sources.pv.map((p) => `${p.name} (W)`), ...d.consumers.map((c) => `${c.name} (W)`), ...(d.ev ? [`${d.ev.charger_name || d.ev.name} (W)`] : [])];
     const lines = rows.map((e) => {
       const s = e.snapshot || {};
-      const at = new Date(e.t), p2 = (n) => String(n).padStart(2, "0");
-      const local = `${at.getFullYear()}-${p2(at.getMonth() + 1)}-${p2(at.getDate())} ${p2(at.getHours())}:00`;
-      return [local, e.kind, ...[s.house, s.grid_import, s.grid_export, s.pv_total, s.battery_charge, s.battery_discharge, s.rest, e.battery_soc, e.price].map(num),
+      // Home Assistant's clock, with its offset: the autumn's two 2 o'clock hours stay apart.
+      const at = new Date(e.t);
+      const local = at.toLocaleString("sv-SE", { timeZone, hour12: false }).slice(0, 16);
+      const offset = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset" }).formatToParts(at).find((x) => x.type === "timeZoneName").value.slice(3) || "+00:00";
+      return [local, offset, e.kind, ...[s.house, s.grid_import, s.grid_export, s.pv_total, s.battery_charge, s.battery_discharge, s.rest, e.battery_soc, e.price].map(num),
         ...d.sources.pv.map((_, i) => num(e.pv?.[i])), ...d.consumers.map((_, i) => num(e.consumers?.[i])), ...(d.ev ? [num(e.ev)] : [])].join(sep);
     });
     const blob = new Blob(["\ufeff" + [head.map(q).join(sep), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    const d0 = new Date(rows[0].t);
-    a.download = `energy-cockpit-${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, "0")}-${String(d0.getDate()).padStart(2, "0")}.csv`;
+    a.download = `energy-cockpit-${rows[0].day}.csv`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
@@ -922,7 +924,7 @@ class EnergyCockpitPanel extends HTMLElement {
     });
     this._settings = new SettingsView($("se"), {
       top: look,
-      hass: () => this._hass, icon, t, toast: (text) => this._toast(text), signal,
+      hass: () => this._hass, icon, t, toast: (text, bad) => this._toast(text, bad), signal,
       // Symbols for PV systems and devices: the guess without an own choice, and what can be picked.
       sym: (k, id) => (k === "pv_power" ? guessPv(this._hass?.states[id]?.attributes?.friendly_name, id) : guessIcon(this._hass?.states[id]?.attributes?.icon, this._hass?.states[id]?.attributes?.friendly_name, id)),
       symKeys: (k) => (k === "pv_power" ? ["sun", "panel", "roof", "balcony", "carport", "garage", "wind", "house", "bat", "plug"]
