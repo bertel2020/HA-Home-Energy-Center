@@ -12,10 +12,12 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er, selector as sel
 
 from .const import (
-    BATTERY_SETTINGS, CONF_EV_MAX_CURRENT, CONF_EV_MIN_CURRENT, CONF_EV_START_DELAY, CONF_EV_STOP_DELAY,
+    BALCONY_SETTINGS, BATTERY_SETTINGS, CONF_EV_MAX_CURRENT, CONF_EV_MIN_CURRENT, CONF_EV_START_DELAY, CONF_EV_STOP_DELAY,
     DEFAULT_EV_START_DELAY, DEFAULT_EV_STOP_DELAY, CONF_EV_ON_STOP, CONF_EV_FAILSAFE, DEFAULT_EV_ON_STOP, ON_STOP_CHOICES,
     CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT,
-    CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY, CONF_BATTERY_FAULT, CONF_BATTERY_FORECAST, CONF_BATTERY_TEMP, CONF_BATTERY_MAX_SOC, CONF_BATTERY_MODE, CONF_BATTERY_OUTPUT, CONF_BATTERY_PV,
+    CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY, CONF_BATTERY_FAULT, CONF_BATTERY_TEMP,
+    CONF_BALCONY_CAPACITY, CONF_BALCONY_EFFICIENCY, CONF_BALCONY_FAULT, CONF_BALCONY_FORECAST, CONF_BALCONY_INVERT, CONF_BALCONY_MAX_DISCHARGE,
+    CONF_BALCONY_MAX_SOC, CONF_BALCONY_MODE, CONF_BALCONY_OUTPUT, CONF_BALCONY_POWER, CONF_BALCONY_PV, CONF_BALCONY_RESERVE, CONF_BALCONY_SOC, CONF_BALCONY_TEMP,
     CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, CONF_EV_CAR_PLUGGED, CONF_EV_CONNECTED, CONF_EV_CONSUMPTION,
     CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_CAR_LIMIT,
     CONF_EV_FAULT, CONF_EV_STATUS, CONF_EV_PHASE_SWITCH, CONF_EV_ENERGY, CONF_EV_CALENDAR, CONF_EV_NOTIFY, CONF_EV_CO2, CONF_EV_CAR_LIMIT_WRITE, CONF_EV_CONSUMPTION_ENTITY, CONF_EV_REFRESH, CONF_EV_SOC_MORE, CONF_EV_WEATHER, CONF_EV_COLD_SENSOR, CONF_EV_ODOMETER,
@@ -72,7 +74,7 @@ DELAY = sel.NumberSelector(sel.NumberSelectorConfig(min=0, max=30, step=0.5, uni
 PHASES = vol.All(vol.Coerce(int), vol.In((1, 3)))
 BUTTONS = ("button", "input_button")
 
-POWER_KEYS = (CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_BATTERY_POWER, CONF_EV_POWER)
+POWER_KEYS = (CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_BATTERY_POWER, CONF_BALCONY_PV, CONF_BALCONY_POWER, CONF_EV_POWER)
 POWER_LIST_KEYS = (CONF_PV_POWER, CONF_CONSUMERS)
 
 
@@ -106,11 +108,26 @@ def sources_schema(v: dict[str, Any]) -> vol.Schema:
         **{_opt(ent, v): SETTING_ENTITY for _, ent, _ in BATTERY_SETTINGS},
         _opt(CONF_BATTERY_FAULT, v): FAULT,
         _opt(CONF_BATTERY_TEMP, v): SENSOR,
-        _opt(CONF_BATTERY_PV, v): POWER,
-        _opt(CONF_BATTERY_FORECAST, v): SENSOR,
-        _opt(CONF_BATTERY_OUTPUT, v): OUTPUT,
-        _opt(CONF_BATTERY_MODE, v): MODE_ENTITY,
-        _opt(CONF_BATTERY_MAX_SOC, v): MAX_SOC,
+    })
+
+
+def balcony_schema(v: dict[str, Any]) -> vol.Schema:
+    return vol.Schema({
+        _opt(CONF_BALCONY_PV, v): POWER,
+        _opt(CONF_BALCONY_POWER, v): POWER,
+        vol.Required(CONF_BALCONY_INVERT, default=v.get(CONF_BALCONY_INVERT, False)): SWITCH,
+        _opt(CONF_BALCONY_SOC, v): SENSOR,
+        _opt(CONF_BALCONY_CAPACITY, v): BAT_KWH,
+        vol.Required(CONF_BALCONY_RESERVE, default=v.get(CONF_BALCONY_RESERVE, DEFAULT_BATTERY_RESERVE)): PERCENT,
+        _opt(CONF_BALCONY_MAX_DISCHARGE, v): WATT,
+        _opt(CONF_BALCONY_EFFICIENCY, v): EFFICIENCY,
+        _opt(CONF_BALCONY_MAX_SOC, v): MAX_SOC,
+        **{_opt(ent, v): SETTING_ENTITY for _, ent, _ in BALCONY_SETTINGS},
+        _opt(CONF_BALCONY_FAULT, v): FAULT,
+        _opt(CONF_BALCONY_TEMP, v): SENSOR,
+        _opt(CONF_BALCONY_FORECAST, v): SENSOR,
+        _opt(CONF_BALCONY_OUTPUT, v): OUTPUT,
+        _opt(CONF_BALCONY_MODE, v): MODE_ENTITY,
     })
 
 
@@ -216,39 +233,34 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
     for key in (CONF_EV_CAR_LIMIT, CONF_EV_MODE_ENTITY, CONF_EV_CONNECTED, CONF_EV_CAR_PLUGGED, CONF_EV_CURRENT, CONF_EV_ENABLE, CONF_EV_DISABLE, CONF_EV_ENABLED_STATE,
                 CONF_EV_FAULT, CONF_EV_STATUS, CONF_EV_REFRESH, CONF_EV_CONSUMPTION_ENTITY, CONF_EV_PHASE_SWITCH, CONF_EV_ENERGY,
                 CONF_EV_CALENDAR, CONF_EV_NOTIFY, CONF_EV_CO2, CONF_EV_WEATHER, CONF_EV_ODOMETER,
-                CONF_BATTERY_SOC, CONF_EV_SOC, CONF_EV_FAILSAFE):
+                CONF_BATTERY_SOC, CONF_BATTERY_FAULT, CONF_BALCONY_SOC, CONF_BALCONY_FAULT, CONF_BALCONY_OUTPUT, CONF_BALCONY_MODE,
+                CONF_EV_SOC, CONF_EV_FAILSAFE):
         if data.get(key) and hass.states.get(data[key]) is None:
             errors[key] = "entity_not_found"
-    if data.get(CONF_BATTERY_FAULT) and hass.states.get(data[CONF_BATTERY_FAULT]) is None:
-        errors[CONF_BATTERY_FAULT] = "entity_not_found"
-    if data.get(CONF_BATTERY_TEMP):
-        state = hass.states.get(data[CONF_BATTERY_TEMP])
+    for key in (CONF_BATTERY_TEMP, CONF_BALCONY_TEMP):
+        if not data.get(key):
+            continue
+        state = hass.states.get(data[key])
         if state is None:
-            errors[CONF_BATTERY_TEMP] = "entity_not_found"
-        elif not state.attributes.get("restored") and state.attributes.get(ATTR_UNIT_OF_MEASUREMENT) not in ("°C", "°F"):
-            errors[CONF_BATTERY_TEMP] = "invalid_temperature_unit"
-    # The bank's own modules reach the house through the bank: not a PV system of their own.
-    if data.get(CONF_BATTERY_PV):
-        check(CONF_BATTERY_PV, data[CONF_BATTERY_PV])
-        if data[CONF_BATTERY_PV] in (data.get(CONF_PV_POWER) or []):
-            errors[CONF_BATTERY_PV] = "in_pv_list"
-        elif data[CONF_BATTERY_PV] in (data.get(CONF_GRID_POWER), data.get(CONF_BATTERY_POWER), data.get(CONF_EV_POWER),
-                                       *(data.get(CONF_CONSUMERS) or [])):
-            errors[CONF_BATTERY_PV] = "duplicate"
-    if data.get(CONF_BATTERY_FORECAST):
-        entry = er.async_get(hass).async_get(data[CONF_BATTERY_FORECAST])
-        if hass.states.get(data[CONF_BATTERY_FORECAST]) is None:
-            errors[CONF_BATTERY_FORECAST] = "entity_not_found"
-        elif entry is None or not entry.config_entry_id:
-            errors[CONF_BATTERY_FORECAST] = "no_forecast_entry"
-    for key in (CONF_BATTERY_OUTPUT, CONF_BATTERY_MODE):
-        if data.get(key) and hass.states.get(data[key]) is None:
             errors[key] = "entity_not_found"
-    if data.get(CONF_BATTERY_OUTPUT):
-        st = hass.states.get(data[CONF_BATTERY_OUTPUT])
+        elif not state.attributes.get("restored") and state.attributes.get(ATTR_UNIT_OF_MEASUREMENT) not in ("°C", "°F"):
+            errors[key] = "invalid_temperature_unit"
+    # The modules make the balcony plant; a storage alone is a home battery.
+    if data.get(CONF_BALCONY_POWER) and not data.get(CONF_BALCONY_PV):
+        errors[CONF_BALCONY_PV] = "required"
+    elif data.get(CONF_BALCONY_PV) and data[CONF_BALCONY_PV] in (data.get(CONF_PV_POWER) or []):
+        errors[CONF_BALCONY_PV] = "in_pv_list"
+    if data.get(CONF_BALCONY_FORECAST):
+        entry = er.async_get(hass).async_get(data[CONF_BALCONY_FORECAST])
+        if hass.states.get(data[CONF_BALCONY_FORECAST]) is None:
+            errors[CONF_BALCONY_FORECAST] = "entity_not_found"
+        elif entry is None or not entry.config_entry_id:
+            errors[CONF_BALCONY_FORECAST] = "no_forecast_entry"
+    if data.get(CONF_BALCONY_OUTPUT):
+        st = hass.states.get(data[CONF_BALCONY_OUTPUT])
         if st is not None and not st.attributes.get("restored") and st.attributes.get(ATTR_UNIT_OF_MEASUREMENT) not in UNIT_FACTORS:
-            errors[CONF_BATTERY_OUTPUT] = "invalid_unit"
-    for _, key, kind in BATTERY_SETTINGS:
+            errors[CONF_BALCONY_OUTPUT] = "invalid_unit"
+    for _, key, kind in (*BATTERY_SETTINGS, *BALCONY_SETTINGS):
         if not data.get(key):
             continue
         state = hass.states.get(data[key])
@@ -294,12 +306,12 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
         errors[CONF_HOUSE_POWER] = "same_as_grid"
     # One sensor in two roles counts its power twice and breaks the balance. The first role keeps
     # it; every later one is marked. The house meter is a cross-check, not part of the balance.
-    # Extras of the PV systems and of the bank's own modules. Errors name system and field, so the panel can show them in place.
-    roles = {e for k in (CONF_GRID_POWER, CONF_PV_POWER, CONF_BATTERY_PV, CONF_BATTERY_POWER, CONF_EV_POWER, CONF_CONSUMERS)
+    # Extras of the PV systems and of the balcony plant. Errors name system and field, so the panel can show them in place.
+    roles = {e for k in (CONF_GRID_POWER, CONF_PV_POWER, CONF_BATTERY_POWER, CONF_BALCONY_PV, CONF_BALCONY_POWER, CONF_EV_POWER, CONF_CONSUMERS)
              for e in (data.get(k) if isinstance(data.get(k), list) else [data.get(k)]) if e}
     strings: set[str] = set()
     for pv_id, extra in (data.get(CONF_PV_EXTRAS) or {}).items():
-        if pv_id not in (data.get(CONF_PV_POWER) or []) and pv_id != data.get(CONF_BATTERY_PV):
+        if pv_id not in (data.get(CONF_PV_POWER) or []) and pv_id != data.get(CONF_BALCONY_PV):
             errors[CONF_PV_EXTRAS] = "invalid"
             continue
         if meter_id := extra.get("energy"):
@@ -339,14 +351,14 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
             errors[f"cm~{device}"] = "duplicate"
         used.add(meter_id)
     # Symbols only for sensors still in the list.
-    listed = set(data.get(CONF_PV_POWER) or []) | set(data.get(CONF_CONSUMERS) or [])
+    listed = set(data.get(CONF_PV_POWER) or []) | set(data.get(CONF_CONSUMERS) or []) | {data.get(CONF_BALCONY_PV)} - {None}
     if any(e not in listed for e in data.get(CONF_ICONS) or {}):
         errors[CONF_ICONS] = "invalid"
     named = listed | strings | {data.get(CONF_BATTERY_POWER), data.get(CONF_EV_POWER)}
     if any(e not in named for e in data.get(CONF_NAMES) or {}):
         errors[CONF_NAMES] = "invalid"
     seen: set[str] = set()
-    for key in (CONF_GRID_POWER, CONF_PV_POWER, CONF_BATTERY_POWER, CONF_EV_POWER, CONF_CONSUMERS):
+    for key in (CONF_GRID_POWER, CONF_PV_POWER, CONF_BATTERY_POWER, CONF_BALCONY_PV, CONF_BALCONY_POWER, CONF_EV_POWER, CONF_CONSUMERS):
         value = data.get(key)
         for entity_id in value if isinstance(value, list) else [value] if value else []:
             if entity_id in seen:
@@ -355,7 +367,7 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
     return errors
 
 
-SCHEMAS = (grid_schema, sources_schema, car_schema, loads_schema, tariff_schema)
+SCHEMAS = (grid_schema, sources_schema, balcony_schema, car_schema, loads_schema, tariff_schema)
 
 
 def full_schema() -> vol.Schema:
@@ -387,6 +399,7 @@ class EnergyCockpitConfigFlow(ConfigFlow, domain=DOMAIN):
     """One confirmation step. The mapping itself is set up in the panel."""
 
     VERSION = 1
+    MINOR_VERSION = 2
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:

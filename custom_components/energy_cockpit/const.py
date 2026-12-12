@@ -67,9 +67,8 @@ CONF_EV_CAR_LIMIT_WRITE: Final = "ev_car_limit_write"  # the cockpit may raise t
 CONF_FEED_IN_ENTITY: Final = "feed_in_entity"  # feed-in tariff from an entity; the fixed feed_in is the fallback
 CONF_BATTERY_CAPACITY: Final = "battery_capacity"
 CONF_BATTERY_RESERVE: Final = "battery_reserve"
-CONF_BATTERY_MAX_DISCHARGE: Final = "battery_max_discharge"  # W, e.g. 800 for a balcony battery
+CONF_BATTERY_MAX_DISCHARGE: Final = "battery_max_discharge"  # W
 CONF_BATTERY_EFFICIENCY: Final = "battery_efficiency"  # round trip in %
-CONF_BATTERY_MAX_SOC: Final = "battery_max_soc"  # charge limit in %: at it the battery counts as full
 CONF_BATTERY_FAULT: Final = "battery_fault"  # binary_sensor (on: fault) or sensor (a number other than 0: error code)
 CONF_BATTERY_TEMP: Final = "battery_temp"  # temperature of the cells, shown only
 # Each battery value may also come from an entity; the fixed number above is then the fallback.
@@ -77,14 +76,30 @@ CONF_BATTERY_CAPACITY_ENTITY: Final = "battery_capacity_entity"
 CONF_BATTERY_RESERVE_ENTITY: Final = "battery_reserve_entity"
 CONF_BATTERY_MAX_DISCHARGE_ENTITY: Final = "battery_max_discharge_entity"
 CONF_BATTERY_EFFICIENCY_ENTITY: Final = "battery_efficiency_entity"
-CONF_BATTERY_MAX_SOC_ENTITY: Final = "battery_max_soc_entity"
-# Balcony battery with its own modules (a "bank", e.g. Anker Solarbank): the battery power is then
-# what it gives the house. Its own solar power, the forecast for its modules (an entity of the
-# forecast integration), the number that sets what it gives the house (W) and its mode select.
-CONF_BATTERY_PV: Final = "battery_pv"
-CONF_BATTERY_FORECAST: Final = "battery_forecast"
-CONF_BATTERY_OUTPUT: Final = "battery_output"
-CONF_BATTERY_MODE: Final = "battery_mode"
+# Balcony power plant, next to the PV systems and the home battery: its modules' solar power makes
+# it one. With a storage of its own (a "bank", e.g. Anker Solarbank) it also has the power it gives
+# the house: solar power passed on and battery together, not the battery's power. The rest is the
+# storage: the forecast for its modules (an entity of the forecast integration), the number that
+# sets what it gives the house (W) and its mode select.
+CONF_BALCONY_PV: Final = "balcony_pv"
+CONF_BALCONY_POWER: Final = "balcony_power"
+CONF_BALCONY_INVERT: Final = "balcony_invert"
+CONF_BALCONY_SOC: Final = "balcony_soc"
+CONF_BALCONY_CAPACITY: Final = "balcony_capacity"
+CONF_BALCONY_RESERVE: Final = "balcony_reserve"
+CONF_BALCONY_MAX_DISCHARGE: Final = "balcony_max_discharge"  # W, e.g. 800
+CONF_BALCONY_EFFICIENCY: Final = "balcony_efficiency"  # round trip in %
+CONF_BALCONY_MAX_SOC: Final = "balcony_max_soc"  # charge limit in %: at it the storage counts as full
+CONF_BALCONY_FAULT: Final = "balcony_fault"
+CONF_BALCONY_TEMP: Final = "balcony_temp"
+CONF_BALCONY_FORECAST: Final = "balcony_forecast"
+CONF_BALCONY_OUTPUT: Final = "balcony_output"
+CONF_BALCONY_MODE: Final = "balcony_mode"
+CONF_BALCONY_CAPACITY_ENTITY: Final = "balcony_capacity_entity"
+CONF_BALCONY_RESERVE_ENTITY: Final = "balcony_reserve_entity"
+CONF_BALCONY_MAX_DISCHARGE_ENTITY: Final = "balcony_max_discharge_entity"
+CONF_BALCONY_EFFICIENCY_ENTITY: Final = "balcony_efficiency_entity"
+CONF_BALCONY_MAX_SOC_ENTITY: Final = "balcony_max_soc_entity"
 # The plan relies on this share of the forecast when it leaves charging for later.
 BANK_SHARE: Final = 0.8
 # The forecast of the bank's modules is read again after this long.
@@ -95,7 +110,13 @@ BATTERY_SETTINGS: Final = (
     (CONF_BATTERY_RESERVE, CONF_BATTERY_RESERVE_ENTITY, "pct"),
     (CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_MAX_DISCHARGE_ENTITY, "w"),
     (CONF_BATTERY_EFFICIENCY, CONF_BATTERY_EFFICIENCY_ENTITY, "pct"),
-    (CONF_BATTERY_MAX_SOC, CONF_BATTERY_MAX_SOC_ENTITY, "pct"),
+)
+BALCONY_SETTINGS: Final = (
+    (CONF_BALCONY_CAPACITY, CONF_BALCONY_CAPACITY_ENTITY, "kwh"),
+    (CONF_BALCONY_RESERVE, CONF_BALCONY_RESERVE_ENTITY, "pct"),
+    (CONF_BALCONY_MAX_DISCHARGE, CONF_BALCONY_MAX_DISCHARGE_ENTITY, "w"),
+    (CONF_BALCONY_EFFICIENCY, CONF_BALCONY_EFFICIENCY_ENTITY, "pct"),
+    (CONF_BALCONY_MAX_SOC, CONF_BALCONY_MAX_SOC_ENTITY, "pct"),
 )
 CONF_CONSUMERS: Final = "consumers"
 CONF_CONSUMER_METERS: Final = "consumer_meters"  # {power sensor: energy counter in kWh} of listed devices

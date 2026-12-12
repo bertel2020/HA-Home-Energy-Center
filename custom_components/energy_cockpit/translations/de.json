@@ -176,7 +176,7 @@
     },
     "bank_foreign": {
       "title": "Balkonspeicher-Steuerung pausiert",
-      "description": "{entity} wurde außerhalb des Energy Cockpits geändert, deshalb stellt das Cockpit den Balkonspeicher nicht mehr. Soll etwas anderes ihn steuern, beende die Steuerung im Energy Cockpit (Akku-Karte). Sonst schalte ab, was ihn geändert hat, etwa eine Automation oder die App des Speichers, und drücke in der Akku-Karte auf Wieder übernehmen. Dann verschwindet der Hinweis."
+      "description": "{entity} wurde außerhalb des Energy Cockpits geändert, deshalb stellt das Cockpit den Balkonspeicher nicht mehr. Soll etwas anderes ihn steuern, beende die Steuerung im Energy Cockpit (Karte des Balkonkraftwerks). Sonst schalte ab, was ihn geändert hat, etwa eine Automation oder die App des Speichers, und drücke auf dieser Karte auf Wieder übernehmen. Dann verschwindet der Hinweis."
     }
   }
 }

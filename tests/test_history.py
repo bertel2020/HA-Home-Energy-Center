@@ -77,7 +77,7 @@ def test_past_hours_count_the_batterys_own_modules():
     start = datetime(2026, 12, 7, 0, tzinfo=TZ).astimezone(dt_util.UTC)
     means = {eid: _series(start, 35, lambda t, w=w: w) for eid, w in
              (("sensor.grid", -1000.0), ("sensor.roof", 2000.0), ("sensor.out", 0.0), ("sensor.bank", 800.0))}
-    conf = {"grid_power": "sensor.grid", "pv_power": ["sensor.roof"], "battery_power": "sensor.out", "battery_pv": "sensor.bank"}
+    conf = {"grid_power": "sensor.grid", "pv_power": ["sensor.roof"], "balcony_power": "sensor.out", "balcony_pv": "sensor.bank"}
     hour = build_timeline(conf, means, {}, now, TZ, lambda t: 0.30, 0.08)["hours"][0]
     assert hour["pv"] == [2000.0, 800.0]  # the modules after the plants, as the panel lists them
     assert (hour["snapshot"]["house"], hour["snapshot"]["battery_charge"]) == (1000.0, 800.0)

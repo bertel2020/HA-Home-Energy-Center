@@ -54,14 +54,17 @@ class EventLog:
             self._fire(now, eid, **p)
 
     def observe(self, now: datetime, payload: dict[str, Any]) -> None:
-        bat = (payload.get("sources") or {}).get("battery") or {}
-        soc, reserve = bat.get("soc"), bat.get("reserve")
-        if soc is not None and reserve is not None:
-            self._edge(now, "bat_reserve", soc > reserve + RESERVE_REARM,
-                       soc <= reserve + RESERVE_MARGIN,
-                       soc=round(soc), reserve=round(reserve))
-        if soc is not None:
-            self._edge(now, "bat_full", soc < FULL_REARM, soc >= FULL_SOC)
+        # The balcony storage's events carry its name: the home battery is "the battery".
+        for key, prefix in (("battery", "bat"), ("balcony", "bal")):
+            bat = (payload.get("sources") or {}).get(key) or {}
+            soc, reserve = bat.get("soc"), bat.get("reserve")
+            own = {"name": bat.get("name")} if key == "balcony" else {}
+            if soc is not None and reserve is not None:
+                self._edge(now, f"{prefix}_reserve", soc > reserve + RESERVE_REARM,
+                           soc <= reserve + RESERVE_MARGIN,
+                           soc=round(soc), reserve=round(reserve), **own)
+            if soc is not None:
+                self._edge(now, f"{prefix}_full", soc < FULL_REARM, soc >= FULL_SOC, **own)
 
         ev = payload.get("ev") or {}
         sc = ev.get("schedule") or {}

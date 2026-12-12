@@ -176,7 +176,7 @@
     },
     "bank_foreign": {
       "title": "Balcony battery control paused",
-      "description": "{entity} was changed outside the Energy Cockpit, so the cockpit no longer sets the balcony battery. If something else should keep control, switch the control off in the Energy Cockpit (battery card). Otherwise turn off whatever changed it, such as an automation or the battery's app, and press Take over again in the battery card. The note goes away then."
+      "description": "{entity} was changed outside the Energy Cockpit, so the cockpit no longer sets the balcony battery. If something else should keep control, switch the control off in the Energy Cockpit (balcony card). Otherwise turn off whatever changed it, such as an automation or the battery's app, and press Take over again on that card. The note goes away then."
     }
   }
 }

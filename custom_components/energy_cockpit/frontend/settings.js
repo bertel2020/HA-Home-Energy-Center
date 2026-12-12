@@ -47,7 +47,7 @@ const PVX = {
 };
 const pvxKey = (field, id) => `pvx~${field}~${id}`;
 const pvxField = (field, id) => { const k = pvxKey(field, id); return (FIELDS[k] ??= { ...PVX[field], k, tk: `pvx_${field}`, pv: id, section: "sun" }); };
-// The battery's own modules are no system of their own: their status and fault are the battery's.
+// Balcony modules behind a storage have no inverter of their own: status and fault are the storage's.
 const BANK_PVX = ["energy", "peak_kw", "strings"];
 // A device's own energy counter lives in the draft as cm~sensor; saving folds it into consumer_meters.
 const cmKey = (id) => `cm~${id}`;
@@ -143,7 +143,6 @@ const SECTIONS = [
     { id: "battery", ui: "battery", start: true, keys: ["battery_power", "battery_invert", "battery_fault", "battery_temp"] },
     { id: "soc", ui: "level", keys: ["battery_soc"] },
     { id: "capacity", ui: "sliders", keys: ["battery_capacity", "battery_reserve", "battery_max_discharge", "battery_efficiency"], sub: "battery_reserve" },
-    { id: "modules", ui: "sun", keys: ["battery_pv", "battery_forecast", "battery_output", "battery_mode", "battery_max_soc"], opt: true },
   ], fields: [
     { k: "battery_power", kind: "power", help: true, rename: true },
     { k: "battery_soc", kind: "soc", when: "battery_power", need: true },
@@ -154,13 +153,30 @@ const SECTIONS = [
     { k: "battery_efficiency", t: "num", unit: "%", min: 30, max: 100, step: 1, when: "battery_power", help: true, ent: "pct" },
     { k: "battery_fault", kind: "fault", when: "battery_power", help: true },
     { k: "battery_temp", kind: "celsius", when: "battery_power", help: true },
-    // A balcony battery with its own modules: its solar power, their forecast, and how it is set.
-    { k: "battery_pv", kind: "power", when: "battery_power", help: true },
-    { k: "battery_forecast", kind: "fcast", when: "battery_pv", help: true },
-    { k: "battery_output", kind: "outnum", when: "battery_pv", help: true },
-    { k: "battery_mode", kind: "mode", when: "battery_output", help: true },
-    { k: "battery_max_soc", t: "num", unit: "%", min: 50, max: 100, step: 1, when: "battery_pv", help: true, ent: "pct" },
-      ] },
+  ] },
+  // The modules make it a balcony plant; what its storage gives the home makes it one with a storage.
+  { id: "balcony", color: "pv", tiles: [
+    { id: "modules", icon: "balcony", start: true, keys: ["balcony_pv"] },
+    { id: "storage", ui: "battery", keys: ["balcony_power", "balcony_invert", "balcony_fault", "balcony_temp"], opt: true },
+    { id: "soc", ui: "level", keys: ["balcony_soc"] },
+    { id: "capacity", ui: "sliders", keys: ["balcony_capacity", "balcony_reserve", "balcony_max_discharge", "balcony_max_soc", "balcony_efficiency"], sub: "balcony_reserve" },
+    { id: "control", ui: "power", keys: ["balcony_output", "balcony_mode", "balcony_forecast"], opt: true },
+  ], fields: [
+    { k: "balcony_pv", kind: "power", help: true, rename: true },
+    { k: "balcony_power", kind: "power", when: "balcony_pv", help: true },
+    { k: "balcony_invert", t: "bool", when: "balcony_power", help: true, sign: "balcony_power" },
+    { k: "balcony_fault", kind: "fault", when: "balcony_power", help: true },
+    { k: "balcony_temp", kind: "celsius", when: "balcony_power", help: true },
+    { k: "balcony_soc", kind: "soc", when: "balcony_power", need: true },
+    { k: "balcony_capacity", t: "num", unit: "kWh", min: 0.1, max: 250, step: 0.1, when: "balcony_power", need: true, help: true, ent: "kwh" },
+    { k: "balcony_reserve", t: "num", unit: "%", min: 0, max: 100, step: 1, def: 10, when: "balcony_power", help: true, ent: "pct" },
+    { k: "balcony_max_discharge", t: "num", unit: "W", min: 50, max: 50000, step: 10, when: "balcony_power", help: true, ent: "w" },
+    { k: "balcony_max_soc", t: "num", unit: "%", min: 50, max: 100, step: 1, when: "balcony_power", help: true, ent: "pct" },
+    { k: "balcony_efficiency", t: "num", unit: "%", min: 30, max: 100, step: 1, when: "balcony_power", help: true, ent: "pct" },
+    { k: "balcony_output", kind: "outnum", when: "balcony_power", help: true },
+    { k: "balcony_mode", kind: "mode", when: "balcony_output", help: true },
+    { k: "balcony_forecast", kind: "fcast", when: "balcony_power", help: true },
+  ] },
   { id: "car", color: "ev", groups: ["box", "car", "ctl", "more"], tiles: [
     { id: "power", grp: "box", ui: "bolt", start: true, keys: ["ev_power", "ev_energy", "ev_mode_entity", "ev_max_kw", "ev_min_pv_kw"] },
     { id: "connected", grp: "box", ui: "plug", keys: ["ev_connected"] },
@@ -230,7 +246,7 @@ const SECTIONS = [
   ] },
 ];
 // Power roles that feed the balance: one sensor may hold only one of them.
-const ROLES = ["grid_power", "house_power", "pv_power", "battery_power", "ev_power", "consumers"];
+const ROLES = ["grid_power", "house_power", "pv_power", "battery_power", "balcony_pv", "balcony_power", "ev_power", "consumers"];
 // A sign switch only comes along from the Energy dashboard together with its power sensor.
 const PAIRED = { grid_invert: "grid_power", battery_invert: "battery_power", battery_soc: "battery_power" };
 const FIELDS = Object.fromEntries(SECTIONS.flatMap((s) => s.fields.filter((f) => f.t !== "name").flatMap((f) => [[f.k, { ...f, section: s.id }],
@@ -450,13 +466,13 @@ export class SettingsView {
 
   // The field definitions of one PV system's extras, registered when first needed.
   _pvFields(id) {
-    const bank = id === this.draft.battery_pv;
+    const bank = id === this.draft.balcony_pv && !!this.draft.balcony_power;
     return Object.entries(PVX).filter(([field]) => !bank || BANK_PVX.includes(field)).map(([field]) => pvxField(field, id));
   }
 
-  // Below a PV system's sensor, or the battery's own modules: what else can be told.
+  // Below a PV system's sensor, or the balcony modules: what else can be told.
   _pvMore(id) {
-    return `<h4>${esc(this.t(id === this.draft.battery_pv ? "set.pvx.bank" : "set.pvx.title"))}</h4>${this._pvFields(id).map((f) => this._field(f)).join("")}`;
+    return `<h4>${esc(this.t(id === this.draft.balcony_pv ? "set.pvx.bank" : "set.pvx.title"))}</h4>${this._pvFields(id).map((f) => this._field(f)).join("")}`;
   }
 
   // A number with an entity alternative shows the picker while an entity is set or was chosen.
@@ -647,7 +663,7 @@ export class SettingsView {
     return [k, `${k}_entity`].some((x) => FIELDS[x]?.kind && [this.draft[x]].flat().some((id) => id && !this.hass.states[id]));
   }
 
-  // The keys of what belongs to one listed system or device, or to the battery's own modules.
+  // The keys of what belongs to one listed system or device, or to the balcony modules.
   _extraKeys(id) { return [...Object.keys(PVX).map((field) => pvxKey(field, id)), cmKey(id)]; }
 
   // What a tile says about one field: {val, meta}, or null while there is nothing to say.
@@ -683,11 +699,12 @@ export class SettingsView {
     if (!fields.length) return "";
     const d = this.draft, t = this.t, key = `${s.id}|${tile.id}`;
     const icon = tile.ui ? uiIcon(tile.ui, 18) : this.ctx.icon(tile.icon);
-    const extra = tile.keys.includes("battery_pv") && d.battery_pv ? this._extraKeys(d.battery_pv) : [];
+    const extra = tile.keys.includes("balcony_pv") && d.balcony_pv ? this._extraKeys(d.balcony_pv) : [];
     const err = [...fields.flatMap((f) => [f.k, `${f.k}_entity`]), ...extra].find((k) => this.errors[k]);
     let name = t(`set.tile.${s.id}.${tile.id}`);
     // The battery and the car go by their own names once they have one.
     if (tile.id === "battery") name = d.names?.[d.battery_power] || name;
+    if (tile.id === "modules") name = d.names?.[d.balcony_pv] || name;
     if (tile.id === "car_soc" && d.ev_soc) name = d.names?.[d.ev_power] || this._carDevice() || name;
     // A number with a default (the surcharge) alone does not make an optional tile set up.
     if (tile.opt && !err && !tile.keys.some((k) => FIELDS[k].def == null && this._stored(k))) return this._addTile(key, name, t("set.tile.optional"), icon);
@@ -727,10 +744,11 @@ export class SettingsView {
     if (miss) return [t("set.sum.miss", { l: this._label(miss.k) }), true];
     const gone = s.list ? (d[s.list] || []).find((id) => this._deviceGone(id)) : s.fields.find((f) => this._visible(f) && this._gone(f.k))?.k;
     if (gone) return [t("set.sum.gone", { l: s.list ? this._shown(gone) : this._label(gone) }), true];
-    if (s.id === "battery" && d.battery_power && d.battery_pv && this._extraKeys(d.battery_pv).some((k) => this._gone(k))) return [t("set.sum.gone", { l: this._shown(d.battery_pv) }), true];
+    if (s.id === "balcony" && d.balcony_pv && this._extraKeys(d.balcony_pv).some((k) => this._gone(k))) return [t("set.sum.gone", { l: this._shown(d.balcony_pv) }), true];
     if (s.id === "grid") return list(t("set.sum.grid"), d.house_power && t("set.sum.house"), (d.grid_import_energy || d.grid_export_energy) && t("set.sum.meters"));
     if (s.id === "sun") return list(n("pv_power") && t("set.sum.pv", { n: n("pv_power") }));
-    if (s.id === "battery") return d.battery_power ? list(this._reading("battery_capacity")?.val, d.battery_pv && t("set.sum.modules"), d.battery_pv && d.battery_output && t("set.sum.ctl")) : list();
+    if (s.id === "battery") return d.battery_power ? list(this._reading("battery_capacity")?.val) : list();
+    if (s.id === "balcony") return d.balcony_pv ? list(t(d.balcony_power ? "set.sum.storage" : "set.sum.noStorage"), d.balcony_power && this._reading("balcony_capacity")?.val, d.balcony_power && d.balcony_output && t("set.sum.ctl")) : list();
     if (s.id === "car") {
       if (!d.ev_power) return list();
       return list(t("set.sum.box"), t("set.sum.car"), d.ev_current && d.ev_enable && t("set.sum.ctl"));
@@ -881,7 +899,7 @@ export class SettingsView {
         + (err && !this.hass.states[f.swap?.id || id] ? "" : READS[f.k] ? this._note("read", f.k) : this._note("now", f.swap?.id || id));
     }
     if (!f.req && !err && this._missing(f)) ctl += `<span class="fnote warn">${esc(t(`set.need.${f.k}`))}</span>`;
-    return `<div class="f${err ? " bad" : ""}">${label}${ctl}${err ? `<span class="ferr" id="fe-${f.k}">${esc(errText(t, err, f))}</span>` : ""}</div>${f.k === "battery_pv" && this.draft[f.k] ? this._pvMore(this.draft[f.k]) : ""}`;
+    return `<div class="f${err ? " bad" : ""}">${label}${ctl}${err ? `<span class="ferr" id="fe-${f.k}">${esc(errText(t, err, f))}</span>` : ""}</div>${f.k === "balcony_pv" && this.draft[f.k] ? this._pvMore(this.draft[f.k]) : ""}`;
   }
 
   // The wallbox's current range as the current entity allows it; the old kW limit narrows the top
@@ -1006,7 +1024,7 @@ export class SettingsView {
     // A sensor already in another power role is not offered again: it would count twice.
     if (f.tk === "pvx_strings") {
       // A string is a part of a system: nothing that already feeds the balance, and in one system only.
-      for (const r of [...ROLES, "battery_pv"]) [this.draft[r]].flat().filter(Boolean).forEach((id) => taken.add(id));
+      for (const r of ROLES) [this.draft[r]].flat().filter(Boolean).forEach((id) => taken.add(id));
       for (const [k, v] of Object.entries(this.draft)) if (k.startsWith("pvx~strings~")) v.forEach((id) => taken.add(id));
     }
     for (const [a, b] of [["grid_import_energy", "grid_export_energy"], ["grid_export_energy", "grid_import_energy"]])
@@ -1015,8 +1033,7 @@ export class SettingsView {
     // Another sensor for a listed system or device: nothing already listed there either.
     const role = f.swap?.list || f.k;
     if (f.swap) (this.draft[role] || []).forEach((id) => taken.add(id));
-    const roles = [...ROLES, "battery_pv"];
-    if (roles.includes(role)) for (const r of roles) if (r !== role && this._visible(FIELDS[r])) [this.draft[r]].flat().filter(Boolean).forEach((id) => taken.add(id));
+    if (ROLES.includes(role)) for (const r of ROLES) if (r !== role && this._visible(FIELDS[r])) [this.draft[r]].flat().filter(Boolean).forEach((id) => taken.add(id));
     const ok = KINDS[f.kind];
     const list = Object.entries(this.hass.states)
       .filter(([id, st]) => ok(id, st) && !taken.has(id))
@@ -1210,17 +1227,16 @@ export class SettingsView {
     // Own symbols, only for sensors still listed.
     const listed = new Set([...(this.draft.pv_power || []), ...(this.draft.consumers || [])]);
     const extras = {}, strings = [];
-    // The battery's own modules count only while the field shows (it goes with the battery).
-    for (const id of [...(this.draft.pv_power || []), shown.battery_pv].filter(Boolean)) {
+    for (const id of [...(this.draft.pv_power || []), shown.balcony_pv].filter(Boolean)) {
       const x = {};
-      for (const field of id === shown.battery_pv ? BANK_PVX : Object.keys(PVX)) if (!this._empty(pvxKey(field, id))) x[field] = this.draft[pvxKey(field, id)];
+      for (const field of id === shown.balcony_pv && shown.balcony_power ? BANK_PVX : Object.keys(PVX)) if (!this._empty(pvxKey(field, id))) x[field] = this.draft[pvxKey(field, id)];
       if (Object.keys(x).length) extras[id] = x;
       strings.push(...(x.strings || []));
     }
     if (Object.keys(extras).length) out.pv_extras = extras;
     const meters = Object.fromEntries((this.draft.consumers || []).filter((id) => !this._empty(cmKey(id))).map((id) => [id, this.draft[cmKey(id)]]));
     if (Object.keys(meters).length) out.consumer_meters = meters;
-    const named = new Set([...listed, ...strings, this.draft.battery_power, this.draft.ev_power].filter(Boolean));
+    const named = new Set([...listed, ...strings, this.draft.battery_power, this.draft.balcony_pv, this.draft.ev_power].filter(Boolean));
     const icons = Object.fromEntries(Object.entries(this.draft.icons || {}).filter(([id]) => listed.has(id)));
     if (Object.keys(icons).length) out.icons = icons;
     const names = Object.fromEntries(Object.entries(this.draft.names || {}).map(([id, n]) => [id, String(n).trim()]).filter(([id, n]) => n && named.has(id)));

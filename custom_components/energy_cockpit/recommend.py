@@ -68,8 +68,9 @@ def recommendations(payload: dict[str, Any], history: dict[str, Any] | None, bal
         elif plan.get("pv_hours", 0) == 0 and plan.get("state") != "charging":
             tip("ev_no_sun", "ev", 3, min_pv_kw=ev.get("min_pv_kw", 1.4), **car)
 
-    # 3. Home battery.
-    bat = (payload.get("sources") or {}).get("battery") or {}
+    # 3. Home battery; without one, the balcony storage.
+    sources = payload.get("sources") or {}
+    bat = sources.get("battery") or sources.get("balcony") or {}
     outlook = bat.get("outlook") or {}
     if outlook.get("reserve_at") and now:
         when = outlook["reserve_at"]

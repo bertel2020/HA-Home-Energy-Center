@@ -32,6 +32,7 @@ MAPPING = {
     "pv_power": ["sensor.roof", "sensor.bkw"], "battery_power": "sensor.batt", "battery_invert": True,
     "consumers": ["sensor.heat"], "price": 28.4, "feed_in": 14.54,
 }
+NO_BATTERY = {k: v for k, v in MAPPING.items() if not k.startswith("battery_")}
 
 
 def _states(hass: HomeAssistant) -> None:
@@ -164,15 +165,16 @@ async def test_pv_extras_are_checked_saved_and_delivered(hass: HomeAssistant, ha
     assert any(c["id"] == "pv_fault" for c in payload["checks"])
 
 
-async def test_battery_fault_temperature_and_its_own_modules(hass: HomeAssistant, hass_ws_client) -> None:
+async def test_battery_fault_temperature_and_balcony_strings(hass: HomeAssistant, hass_ws_client) -> None:
     _states(hass)
     watts = {"unit_of_measurement": "W"}
     hass.states.async_set("sensor.akku", "-300", watts)
     hass.states.async_set("sensor.module", "500", watts)
+    hass.states.async_set("sensor.out", "200", watts)
     hass.states.async_set("sensor.pv1", "262", {**watts, "friendly_name": "PV1"})
     hass.states.async_set("sensor.code", "0", {"friendly_name": "Fehlercode"})
     hass.states.async_set("sensor.temp", "-3.5", {"unit_of_measurement": "°C"})
-    mapping = {**MAPPING, "battery_power": "sensor.akku", "battery_pv": "sensor.module"}
+    mapping = {**MAPPING, "battery_power": "sensor.akku", "balcony_pv": "sensor.module", "balcony_power": "sensor.out"}
     entry = MockConfigEntry(domain=DOMAIN, data=mapping)
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
@@ -186,7 +188,7 @@ async def test_battery_fault_temperature_and_its_own_modules(hass: HomeAssistant
     assert (await save(battery_temp="sensor.pv1"))["errors"] == {"battery_temp": "invalid_temperature_unit"}
     # The modules' sensor holds no other role, and a chosen charge level has to exist.
     for taken in ("sensor.grid", "sensor.akku", "sensor.heat"):
-        assert (await save(battery_pv=taken))["errors"] == {"battery_pv": "duplicate"}
+        assert (await save(balcony_pv=taken))["errors"] == {"balcony_pv" if taken != "sensor.heat" else "consumers": "duplicate"}
     assert (await save(battery_soc="sensor.gone", ev_soc="sensor.gone", ev_failsafe="script.gone"))["errors"] == {
         "battery_soc": "entity_not_found", "ev_soc": "entity_not_found", "ev_failsafe": "entity_not_found"}
     # The modules' own sensor is no string of itself.
@@ -1656,14 +1658,14 @@ async def test_battery_values_from_entities(hass: HomeAssistant) -> None:
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     coord = entry.runtime_data
-    resolved = coord.battery_conf()
+    resolved = coord.settings()
     assert resolved["battery_capacity"] == 3.2 and resolved["battery_reserve"] == 7 and resolved["battery_max_discharge"] == 800
     assert "battery_efficiency" not in resolved
     bat = coord.payload()["sources"]["battery"]
     assert bat["capacity_kwh"] == 3.2 and bat["reserve"] == 7 and bat["stored_kwh"] == 1.6
     # Unavailable: the fixed number applies again.
     hass.states.async_set("sensor.batt_cap", "unavailable", {ATTR_UNIT_OF_MEASUREMENT: "Wh"})
-    assert coord.battery_conf()["battery_capacity"] == 5.0
+    assert coord.settings()["battery_capacity"] == 5.0
 
 
 async def test_car_battery_size_from_an_entity(hass: HomeAssistant) -> None:
@@ -2293,13 +2295,13 @@ async def test_balcony_battery_dry_run(fixed_time, hass: HomeAssistant) -> None:
     hass.states.async_set("sensor.bank_soc", "30", {ATTR_UNIT_OF_MEASUREMENT: "%"})
     hass.states.async_set("number.bank_load", "0", {**W, "min": 0, "max": 800, "step": 10})
     hass.states.async_set("sensor.bank_fc", "1.2", {ATTR_UNIT_OF_MEASUREMENT: "kWh"})
-    conf = {**MAPPING, "pv_power": ["sensor.roof"], "battery_power": "sensor.bank_out", "battery_invert": False,
-            "battery_soc": "sensor.bank_soc", "battery_capacity": 3.2, "battery_reserve": 7,
-            "battery_pv": "sensor.bank_pv", "battery_output": "number.bank_load"}
+    conf = {**NO_BATTERY, "pv_power": ["sensor.roof"], "balcony_power": "sensor.bank_out", "balcony_invert": False,
+            "balcony_soc": "sensor.bank_soc", "balcony_capacity": 3.2, "balcony_reserve": 7,
+            "balcony_pv": "sensor.bank_pv", "balcony_output": "number.bank_load"}
     assert validate(hass, conf) == {}
-    assert validate(hass, {**conf, "pv_power": ["sensor.roof", "sensor.bank_pv"]}) == {"battery_pv": "in_pv_list"}
-    assert validate(hass, {**conf, "battery_forecast": "sensor.bank_fc"}) == {"battery_forecast": "no_forecast_entry"}
-    assert validate(hass, {**conf, "battery_output": "sensor.temp"}) == {"battery_output": "invalid_unit"}
+    assert validate(hass, {**conf, "pv_power": ["sensor.roof", "sensor.bank_pv"]}) == {"balcony_pv": "in_pv_list"}
+    assert validate(hass, {**conf, "balcony_forecast": "sensor.bank_fc"}) == {"balcony_forecast": "no_forecast_entry"}
+    assert validate(hass, {**conf, "balcony_output": "sensor.temp"}) == {"balcony_output": "invalid_unit"}
 
     entry = MockConfigEntry(domain=DOMAIN, data=conf)
     entry.add_to_hass(hass)
@@ -2314,7 +2316,7 @@ async def test_balcony_battery_dry_run(fixed_time, hass: HomeAssistant) -> None:
     hass.states.async_set("sensor.grid", "-1.5", KW)
     await hass.async_block_till_done()
     await coord.async_bank_tick()
-    bank = coord.payload()["sources"]["battery"]["bank"]
+    bank = coord.payload()["sources"]["balcony"]["bank"]
     assert bank["dry"] and bank["missing"] == [] and bank["plan"] is None
     assert (bank["want_w"], bank["why"]) == (0, "charge")
 
@@ -2329,18 +2331,18 @@ async def test_balcony_battery_dry_run(fixed_time, hass: HomeAssistant) -> None:
     now = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
     coord._bank_fc = {now + timedelta(hours=i): wh for i, wh in enumerate([500, 900, 950, 900, 700, 600, 500, 300])}
     coord._bank_fc_read = time.monotonic()
-    coord.conf["battery_forecast"] = "sensor.bank_fc"  # read just now: not read again
+    coord.conf["balcony_forecast"] = "sensor.bank_fc"  # read just now: not read again
     hass.states.async_set("sensor.bank_soc", "60", {ATTR_UNIT_OF_MEASUREMENT: "%"})
     await hass.async_block_till_done()
     await coord.async_bank_tick()
-    bank = coord.payload()["sources"]["battery"]["bank"]
+    bank = coord.payload()["sources"]["balcony"]["bank"]
     assert bank["why"] == "hold" and bank["want_w"] > 0
     assert bank["plan"]["held"] and bank["plan"]["clip_kwh"] == 0 and bank["plan"]["naive_clip_kwh"] > 0
     # The house takes power from the grid: the bank covers it from the sun.
     hass.states.async_set("sensor.grid", "0.7", KW)
     await coord.async_refresh()  # past the refresh cooldown
     await coord.async_bank_tick()
-    assert coord.payload()["sources"]["battery"]["bank"]["why"] == "direct"
+    assert coord.payload()["sources"]["balcony"]["bank"]["why"] == "direct"
     await hass.async_block_till_done()
     assert calls == []  # dry run: nothing goes to the bank
 
@@ -2358,9 +2360,9 @@ async def test_balcony_battery_control(fixed_time, hass: HomeAssistant) -> None:
     hass.states.async_set("sensor.bank_soc", "30", {ATTR_UNIT_OF_MEASUREMENT: "%"})
     hass.states.async_set("number.bank_load", "0", {**W, "min": 0, "max": 800, "step": 10})
     hass.states.async_set("select.bank_mode", "smartmeter", {"options": ["manual", "smartmeter"]})
-    conf = {**MAPPING, "pv_power": ["sensor.roof"], "battery_power": "sensor.bank_out", "battery_invert": False,
-            "battery_soc": "sensor.bank_soc", "battery_capacity": 3.2, "battery_reserve": 7,
-            "battery_pv": "sensor.bank_pv", "battery_output": "number.bank_load", "battery_mode": "select.bank_mode"}
+    conf = {**NO_BATTERY, "pv_power": ["sensor.roof"], "balcony_power": "sensor.bank_out", "balcony_invert": False,
+            "balcony_soc": "sensor.bank_soc", "balcony_capacity": 3.2, "balcony_reserve": 7,
+            "balcony_pv": "sensor.bank_pv", "balcony_output": "number.bank_load", "balcony_mode": "select.bank_mode"}
     entry = MockConfigEntry(domain=DOMAIN, data=conf)
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
@@ -2383,7 +2385,7 @@ async def test_balcony_battery_control(fixed_time, hass: HomeAssistant) -> None:
     await hass.async_block_till_done()
     await coord.async_bank_tick()
     assert [c.data["value"] for c in numbers] == [700]
-    bank = coord.payload()["sources"]["battery"]["bank"]
+    bank = coord.payload()["sources"]["balcony"]["bank"]
     assert not bank["dry"] and bank["why"] == "direct" and bank["sent_w"] == 700 and bank["leave"] == "smartmeter"
 
     # The bank follows; the next tick within the gap sends nothing.
@@ -2405,7 +2407,7 @@ async def test_balcony_battery_control(fixed_time, hass: HomeAssistant) -> None:
     sent = len(numbers)
     await coord.async_bank_tick()
     assert coord.sched["bank_foreign"]["what"] == "mode"
-    bank = coord.payload()["sources"]["battery"]["bank"]
+    bank = coord.payload()["sources"]["balcony"]["bank"]
     assert bank["dry"] and bank["foreign"]
     await coord.async_bank_tick()
     assert len(numbers) == sent and len(selects) == 1
@@ -2533,9 +2535,9 @@ def _bank(hass: HomeAssistant) -> MockConfigEntry:
     hass.states.async_set("number.bank_load", "0", {**W, "min": 0, "max": 800, "step": 10})
     hass.states.async_set("select.bank_mode", "smartmeter", {"options": ["manual", "smartmeter"]})
     entry = MockConfigEntry(domain=DOMAIN, data={
-        **MAPPING, "pv_power": ["sensor.roof"], "battery_power": "sensor.bank_out", "battery_invert": False,
-        "battery_soc": "sensor.bank_soc", "battery_capacity": 3.2, "battery_reserve": 7,
-        "battery_pv": "sensor.bank_pv", "battery_output": "number.bank_load", "battery_mode": "select.bank_mode"})
+        **NO_BATTERY, "pv_power": ["sensor.roof"], "balcony_power": "sensor.bank_out", "balcony_invert": False,
+        "balcony_soc": "sensor.bank_soc", "balcony_capacity": 3.2, "balcony_reserve": 7,
+        "balcony_pv": "sensor.bank_pv", "balcony_output": "number.bank_load", "balcony_mode": "select.bank_mode"})
     entry.add_to_hass(hass)
     return entry
 
@@ -2545,7 +2547,7 @@ async def test_the_bank_gets_no_output_while_its_mode_fails(fixed_time, hass: Ho
     await coordinator.async_set_bank({"on": True})
     await coordinator.async_bank_tick()
     assert not any(c[0] == "set_value" for c in calls)
-    assert coordinator.payload()["sources"]["battery"]["bank"]["fail"] == "mode"
+    assert coordinator.payload()["sources"]["balcony"]["bank"]["fail"] == "mode"
 
 
 async def _driven_bank(hass: HomeAssistant, broken: tuple[str, ...] = ()):
@@ -2562,7 +2564,7 @@ async def test_a_failed_return_of_the_bank_is_tried_again(fixed_time, hass: Home
     coordinator.sched.update(bank_on=True, bank_prior="smartmeter")
     hass.states.async_set("select.bank_mode", "manual", {"options": ["manual", "smartmeter"]})
     await coordinator.async_set_bank({"on": False})
-    bank = coordinator.payload()["sources"]["battery"]["bank"]
+    bank = coordinator.payload()["sources"]["balcony"]["bank"]
     assert not bank["on"] and bank["release"] and bank["fail"] == "release"
     await coordinator.async_bank_tick()
     assert len(calls) == 1  # not every half minute
@@ -2571,7 +2573,7 @@ async def test_a_failed_return_of_the_bank_is_tried_again(fixed_time, hass: Home
     assert calls == [("select_option", "smartmeter")] * 2
     hass.states.async_set("select.bank_mode", "smartmeter", {"options": ["manual", "smartmeter"]})
     await coordinator.async_bank_tick()
-    bank = coordinator.payload()["sources"]["battery"]["bank"]
+    bank = coordinator.payload()["sources"]["balcony"]["bank"]
     assert not bank["release"] and bank["fail"] is None
 
 
@@ -2621,7 +2623,7 @@ async def test_a_replaced_bank_is_handed_back_and_not_inherited(fixed_time, hass
     coordinator.sched.update(bank_on=True, bank_prior="smartmeter")
     hass.states.async_set("select.bank_mode", "manual", {"options": ["manual", "smartmeter"]})
     entry = coordinator.config_entry
-    res = await _save(hass, hass_ws_client, entry, battery_output="number.other_load")
+    res = await _save(hass, hass_ws_client, entry, balcony_output="number.other_load")
     assert res["ok"] and ("select_option", "smartmeter") in calls
     new = entry.runtime_data
     assert new is not coordinator and not new.sched["bank_on"] and new.sched["bank_prior"] is None
@@ -2758,3 +2760,59 @@ async def test_a_mode_on_its_way_is_still_waited_for_after_a_restart(fixed_time,
     await hass.async_block_till_done()
     coordinator = entry.runtime_data
     assert coordinator.sched["bank_release"] and coordinator.sched["bank_mode_sent"]
+
+
+async def test_old_storage_with_own_modules_becomes_the_balcony_plant(hass: HomeAssistant) -> None:
+    """Entry 1.1 to 1.2: the storage moves out of the home battery's place, with its name and extras."""
+    _states(hass)
+    hass.states.async_set("sensor.bank_out", "300", W)
+    hass.states.async_set("sensor.bank_pv", "500", W)
+    entry = MockConfigEntry(domain=DOMAIN, version=1, minor_version=1, data={}, options={
+        **NO_BATTERY, "pv_power": ["sensor.roof"], "battery_power": "sensor.bank_out", "battery_invert": False, "battery_capacity": 3.2,
+        "battery_reserve": 7, "battery_max_soc": 90, "battery_pv": "sensor.bank_pv", "names": {"sensor.bank_out": "Solarbank"},
+        "pv_extras": {"sensor.bank_pv": {"peak_kw": 0.9}}})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.minor_version == 2 and not any(k.startswith("battery_") for k in entry.options)
+    assert entry.options["balcony_power"] == "sensor.bank_out" and entry.options["balcony_max_soc"] == 90
+    assert entry.options["names"] == {"sensor.bank_pv": "Solarbank"}
+    from custom_components.energy_cockpit.config_flow import full_schema, validate
+    assert validate(hass, full_schema()(dict(entry.options))) == {}
+    src = entry.runtime_data.payload()["sources"]
+    assert src["battery"] is None and (src["balcony"]["name"], src["balcony"]["w"]) == ("Solarbank", 300)
+    assert src["pv"][-1]["own"] and src["pv"][-1]["peak_kw"] == 0.9
+
+
+async def test_home_battery_and_balcony_plant_side_by_side(hass: HomeAssistant) -> None:
+    _states(hass)  # the home battery charges with 69 W
+    hass.states.async_set("sensor.bank_out", "300", W)
+    hass.states.async_set("sensor.bank_pv", "500", W)
+    hass.states.async_set("sensor.batt_soc", "40", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    hass.states.async_set("sensor.bank_soc", "80", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    conf = {**MAPPING, "pv_power": ["sensor.roof"], "battery_soc": "sensor.batt_soc",
+            "balcony_pv": "sensor.bank_pv", "balcony_power": "sensor.bank_out", "balcony_soc": "sensor.bank_soc"}
+    entry = MockConfigEntry(domain=DOMAIN, data=conf, minor_version=2)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coord = entry.runtime_data
+    data = coord.payload()
+    assert (data["sources"]["battery"]["soc"], data["sources"]["balcony"]["soc"]) == (40, 80)
+    assert (data["snapshot"]["battery_charge"], data["snapshot"]["bank_charge"]) == (269, 200)
+    # Each goes by its own charge level when it may help the car.
+    coord.sched["bat_help"] = 60
+    assert coord.bank_helps() and not coord.battery_helps()
+
+
+async def test_balcony_plant_without_a_storage_is_plain_solar(hass: HomeAssistant) -> None:
+    _states(hass)
+    conf = {**MAPPING, "pv_power": ["sensor.roof"], "balcony_pv": "sensor.bkw"}
+    entry = MockConfigEntry(domain=DOMAIN, data=conf, minor_version=2)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    data = entry.runtime_data.payload()
+    own = data["sources"]["pv"][-1]
+    assert (own["id"], own["own"], own["balcony"], own["sym"]) == ("sensor.bkw", False, True, "balcony")
+    assert data["sources"]["balcony"] is None and data["snapshot"]["house"] == 2664

@@ -23,7 +23,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    BATTERY_SETTINGS, CONF_BATTERY_CAPACITY, CONF_BATTERY_RESERVE, CONF_EV_CAR_PLUGGED, CONF_EV_CONNECTED, CONF_EV_CONSUMPTION,
+    BALCONY_SETTINGS, BATTERY_SETTINGS, CONF_BATTERY_CAPACITY, CONF_BATTERY_RESERVE, CONF_EV_CAR_PLUGGED, CONF_EV_CONNECTED, CONF_EV_CONSUMPTION,
     CONF_EV_MAX_CURRENT, CONF_EV_MIN_CURRENT, CONF_EV_START_DELAY, CONF_EV_STOP_DELAY, DEFAULT_EV_START_DELAY, DEFAULT_EV_STOP_DELAY,
     CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_CAR_LIMIT,
     CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_ENABLED_STATE, CONF_EV_FAULT, CONF_EV_PHASES, CONF_EV_STATUS, DEFAULT_EV_PHASES, OWN_MODES,
@@ -36,8 +36,10 @@ from .const import (
     CONF_EV_CAPACITY, CONF_EV_CAPACITY_ENTITY, CONF_PRICE_ENTITY, CONF_PV_EXTRAS, CONF_PV_POWER, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
     DEFAULT_PRICE_CT, SCHEDULE_LOG_SIZE, DEFAULT_STALE_MINUTES, DOMAIN, HISTORY_TTL_S, PRICE_UNITS, REFRESH_COOLDOWN_S,
     STALE_CHECK_INTERVAL_S, CONF_EV_ON_STOP, CONF_EV_FAILSAFE, DEFAULT_EV_ON_STOP, DEFAULT_BLIND_KWH, OTHER_HINT_KWH, OTHER_PLUG_DELAY, FAILSAFE_TIMEOUT_S, FAILSAFE_BEAT_S,
-    START_GRACE_S, BANK_FORECAST_S, BANK_SHARE, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_FORECAST, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_MAX_SOC,
-    CONF_BATTERY_FAULT, CONF_BATTERY_MODE, CONF_BATTERY_OUTPUT, CONF_BATTERY_PV, CONF_BATTERY_TEMP,
+    START_GRACE_S, BANK_FORECAST_S, BANK_SHARE, CONF_BATTERY_FAULT, CONF_BATTERY_TEMP,
+    CONF_BALCONY_CAPACITY, CONF_BALCONY_EFFICIENCY, CONF_BALCONY_FAULT, CONF_BALCONY_FORECAST, CONF_BALCONY_INVERT, CONF_BALCONY_MAX_DISCHARGE,
+    CONF_BALCONY_MAX_SOC, CONF_BALCONY_MODE, CONF_BALCONY_OUTPUT, CONF_BALCONY_POWER, CONF_BALCONY_PV, CONF_BALCONY_RESERVE, CONF_BALCONY_SOC,
+    CONF_BALCONY_TEMP,
 )
 from .balance import async_get_balance
 from .bank import (
@@ -53,6 +55,7 @@ from .events import EventLog
 from .sessions import SessionTracker, rollup, summary
 from .history import async_entry_forecast, async_get_history
 from .recommend import recommendations
+from .roles import all_pv, bank_power, bank_pv
 from .planner import (
     GREEN, STRATEGIES, SurplusHour, calendar_departures, charge_schedule, ev_plan, plan_summary, hours_until_reserve, next_appointment, range_km, slots_from_hours,
     soc_for_km, cold_factor, to_celsius, cautious_slots, sun_at_risk,
@@ -265,11 +268,12 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                c.get(CONF_EV_CAR_LIMIT), c.get(CONF_EV_MODE_ENTITY), c.get(CONF_EV_CONNECTED), c.get(CONF_EV_CAR_PLUGGED),
                c.get(CONF_EV_CURRENT), c.get(CONF_EV_ENABLE), c.get(CONF_EV_ENABLED_STATE), c.get(CONF_EV_FAULT), c.get(CONF_EV_STATUS),
                c.get(CONF_EV_CONSUMPTION_ENTITY), c.get(CONF_EV_PHASE_SWITCH), c.get(CONF_EV_CAPACITY_ENTITY),
-               c.get(CONF_BATTERY_PV), c.get(CONF_BATTERY_OUTPUT), c.get(CONF_BATTERY_MODE),
-               c.get(CONF_BATTERY_FAULT), c.get(CONF_BATTERY_TEMP)]
+               c.get(CONF_BATTERY_FAULT), c.get(CONF_BATTERY_TEMP),
+               c.get(CONF_BALCONY_POWER), c.get(CONF_BALCONY_SOC), c.get(CONF_BALCONY_OUTPUT), c.get(CONF_BALCONY_MODE),
+               c.get(CONF_BALCONY_FAULT), c.get(CONF_BALCONY_TEMP)]
         ids += c.get(CONF_EV_SOC_MORE) or []
-        ids += [c.get(ent) for _, ent, _ in BATTERY_SETTINGS] + [c.get(CONF_FEED_IN_ENTITY)]
-        ids += c.get(CONF_PV_POWER, []) + c.get(CONF_CONSUMERS, [])
+        ids += [c.get(ent) for _, ent, _ in (*BATTERY_SETTINGS, *BALCONY_SETTINGS)] + [c.get(CONF_FEED_IN_ENTITY)]
+        ids += all_pv(c) + c.get(CONF_CONSUMERS, [])
         for extra in (c.get(CONF_PV_EXTRAS) or {}).values():
             ids += [extra.get("status"), extra.get("fault"), *(extra.get("strings") or [])]
         return [i for i in dict.fromkeys(ids) if i]
@@ -350,7 +354,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             self.hass.async_create_task(self.async_drive_charger(), eager_start=True)
         if self.conf.get(CONF_EV_POWER):
             self.hass.async_create_task(self.async_care_for_car(), eager_start=True)
-        if self.conf.get(CONF_BATTERY_PV):
+        if bank_power(self.conf):
             self.hass.async_create_task(self.async_bank_tick(), eager_start=True)
 
     # ---------------------------------------------------------------- reading
@@ -386,10 +390,10 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         value = setting_value(self._number(ent), st.attributes.get(ATTR_UNIT_OF_MEASUREMENT), "kwh") if st else None
         return round(value, 3) if value else self.conf.get(CONF_EV_CAPACITY)
 
-    def battery_conf(self) -> dict[str, Any]:
-        """The settings with each battery value read from its entity where one is set and usable."""
+    def settings(self) -> dict[str, Any]:
+        """The settings with each value of the home battery and the balcony storage read from its entity where one is set and usable."""
         conf = dict(self.conf)
-        for key, ent, kind in BATTERY_SETTINGS:
+        for key, ent, kind in (*BATTERY_SETTINGS, *BALCONY_SETTINGS):
             st = self._state(conf.get(ent))
             value = setting_value(self._number(conf.get(ent)), st.attributes.get(ATTR_UNIT_OF_MEASUREMENT), kind) if st else None
             if value is not None:
@@ -449,11 +453,12 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         ev_w = self._watts(c.get(CONF_EV_POWER))
         self._energy.observe(dt_util.utcnow(), ev_w)
         self._meter.observe(dt_util.utcnow(), self._meter_kwh())
-        bank_pv = c.get(CONF_BATTERY_PV) if c.get(CONF_BATTERY_POWER) else None
         inputs = Inputs(
             grid=grid,
-            pv={eid: self._watts(eid) for eid in [*c.get(CONF_PV_POWER, []), *([bank_pv] if bank_pv else [])]},
-            bank_pv=bank_pv,
+            pv={eid: self._watts(eid) for eid in all_pv(c)},
+            bank=self._watts(bank_power(c), c.get(CONF_BALCONY_INVERT, False)),
+            bank_soc=self._number(c.get(CONF_BALCONY_SOC)) if bank_power(c) else None,
+            bank_pv=bank_pv(c),
             battery=self._watts(c.get(CONF_BATTERY_POWER), c.get(CONF_BATTERY_INVERT, False)),
             battery_soc=self._number(c.get(CONF_BATTERY_SOC)),
             ev=ev_w,
@@ -759,7 +764,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         s = self.data
         if s is None or s.house is None:
             return None
-        # What goes from the battery's own modules straight into it is not there to take.
+        # What goes from the balcony modules straight into their storage is not there to take.
         return max(0.0, s.pv_total - s.bank_dc - (s.house - s.ev))
 
     def ev_target(self) -> float | None:
@@ -1822,6 +1827,11 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         th, soc = self.sched.get("bat_help"), self.inputs.battery_soc if self.inputs else None
         return th is not None and soc is not None and soc >= float(th)
 
+    def bank_helps(self) -> bool:
+        """The same for the balcony storage, by its own charge level."""
+        th, soc = self.sched.get("bat_help"), self.inputs.bank_soc if self.inputs else None
+        return th is not None and soc is not None and soc >= float(th)
+
     def phases_now(self) -> int:
         """The phases the wallbox charges on: what the phase switch says, else the setting."""
         c = self.conf
@@ -1963,14 +1973,14 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             sc["foreign"] = None
         elif self.own_control and changed(CONF_EV_FAILSAFE):
             await self._async_failsafe((0, 0), force=True)  # the script that is no longer named
-        if old.get(CONF_BATTERY_MODE) and (
-            changed(CONF_BATTERY_OUTPUT, CONF_BATTERY_MODE) or (old.get(CONF_BATTERY_PV) and not new.get(CONF_BATTERY_PV))
+        if old.get(CONF_BALCONY_MODE) and (
+            changed(CONF_BALCONY_OUTPUT, CONF_BALCONY_MODE) or (bank_power(old) and not bank_power(new))
         ):
             if (sc.get("bank_on") and not sc.get("bank_foreign")) or sc.get("bank_release"):
                 self._bank_let_go = True  # no tick may take it over again
                 async with self._bank_lock:
                     # A mode still on its way may arrive after this: say so.
-                    if gone(old.get(CONF_BATTERY_MODE)) or not await self._async_bank_release() or self.sched.get("bank_mode_sent"):
+                    if gone(old.get(CONF_BALCONY_MODE)) or not await self._async_bank_release() or self.sched.get("bank_mode_sent"):
                         lost.append("bank")
             sc.update(bank_on=False, bank_foreign=None, bank_release=False, bank_prior=None, bank_fallback=None,
                       bank_mode_sent=None)
@@ -2298,7 +2308,11 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         ch.stop_s = 60 * float(c.get(CONF_EV_STOP_DELAY, DEFAULT_EV_STOP_DELAY))
         limit = self._charge_limit()
         full = inp.ev_soc is not None and limit is not None and inp.ev_soc >= limit
-        return available_w(inp.ev, inp.grid, inp.battery, self.battery_helps()), full
+        bank = inp.bank
+        if bank is not None and bank > 0:
+            # Solar power the storage passes on is as good for the car as any other: only its battery counts.
+            bank = max(0.0, bank - max(0.0, inp.pv.get(inp.bank_pv) or 0.0))
+        return available_w(inp.ev, inp.grid, inp.battery, self.battery_helps(), bank, self.bank_helps()), full
 
     def _max_a(self, min_a: int, hi: int, phases: int) -> int:
         max_a = max(min_a, max_amps(hi, phases, self._kw_limit()))
@@ -2414,7 +2428,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         }
 
     def _battery_payload(self) -> dict[str, Any] | None:
-        c, inp, s = self.battery_conf(), self.inputs, self.data
+        c, inp, s = self.settings(), self.inputs, self.data
         if not c.get(CONF_BATTERY_POWER):
             return None
         reserve = float(c.get(CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE))
@@ -2425,35 +2439,61 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "name": self.label_of(c[CONF_BATTERY_POWER]), "soc": soc,
             "capacity_kwh": capacity, "reserve": reserve,
             "stored_kwh": round(soc / 100 * capacity, 2) if soc is not None and capacity else None,
-            "hours_left": hours_until_reserve(soc, capacity, reserve, s.battery_discharge if s else 0.0),
+            "hours_left": hours_until_reserve(soc, capacity, reserve, s.battery_discharge - s.bank_discharge if s else 0.0),
             "outlook": self._history[2].get("battery_outlook") if self._history else None,
-            "bank": self._bank if c.get(CONF_BATTERY_PV) else None,
             "fault": self._fault_of(c.get(CONF_BATTERY_FAULT)),
             "temp": self._temperature(c.get(CONF_BATTERY_TEMP)),
+        }
+
+    def balcony_name(self) -> str:
+        """The balcony plant's name: an own one (kept with its modules), else its device's."""
+        own, power = self.conf.get(CONF_BALCONY_PV), bank_power(self.conf)
+        return self.label_of(own if (self.conf.get(CONF_NAMES) or {}).get(own) or not power else power)
+
+    def _balcony_payload(self) -> dict[str, Any] | None:
+        """The balcony plant's storage; None without one (its modules are in the list of PV systems)."""
+        c, inp, s = self.settings(), self.inputs, self.data
+        power = bank_power(c)
+        if not power:
+            return None
+        reserve = float(c.get(CONF_BALCONY_RESERVE, DEFAULT_BATTERY_RESERVE))
+        capacity = c.get(CONF_BALCONY_CAPACITY)
+        soc = inp.bank_soc if inp else None
+        return {
+            "id": power, "soc_id": c.get(CONF_BALCONY_SOC), "pv_id": c[CONF_BALCONY_PV],
+            "name": self.balcony_name(), "named": c[CONF_BALCONY_PV] in (c.get(CONF_NAMES) or {}), "soc": soc, "w": inp.bank if inp else None,
+            "capacity_kwh": capacity, "reserve": reserve,
+            "stored_kwh": round(soc / 100 * capacity, 2) if soc is not None and capacity else None,
+            "hours_left": hours_until_reserve(soc, capacity, reserve, s.bank_discharge if s else 0.0),
+            "outlook": self._history[2].get("bank_outlook") if self._history else None,
+            "bank": self._bank,
+            "fault": self._fault_of(c.get(CONF_BALCONY_FAULT)),
+            "temp": self._temperature(c.get(CONF_BALCONY_TEMP)),
         }
 
     # ---------------------------------------------------------------- balcony battery
     def bank_out_max(self) -> float | None:
         """What the bank may give the house at most (W): the output number's maximum, else the setting."""
-        st = self._state(self.conf.get(CONF_BATTERY_OUTPUT))
+        st = self._state(self.conf.get(CONF_BALCONY_OUTPUT))
         top = st.attributes.get("max") if st is not None else None
         if isinstance(top, (int, float)) and top > 0:
             return float(to_watts(float(top), st.attributes.get(ATTR_UNIT_OF_MEASUREMENT)) or top)
-        value = self.battery_conf().get(CONF_BATTERY_MAX_DISCHARGE)
+        value = self.settings().get(CONF_BALCONY_MAX_DISCHARGE)
         return float(value) if value else None
 
-    async def _async_bank_forecast(self) -> None:
-        """Read the forecast of the bank's modules again once it is older than BANK_FORECAST_S."""
-        eid = self.conf.get(CONF_BATTERY_FORECAST)
+    async def async_bank_forecast(self) -> dict[Any, float] | None:
+        """The forecast of the storage's own modules (Wh per hour), read again once it is older than BANK_FORECAST_S."""
+        eid = self.conf.get(CONF_BALCONY_FORECAST)
         mono = time.monotonic()
-        if not eid:
+        if not eid or not bank_power(self.conf):
             self._bank_fc = None
-            return
+            return None
         if self._bank_fc_read is not None and mono - self._bank_fc_read < BANK_FORECAST_S:
-            return
+            return self._bank_fc
         self._bank_fc_read = mono
         entry = er.async_get(self.hass).async_get(eid)
         self._bank_fc = await async_entry_forecast(self.hass, entry.config_entry_id) if entry and entry.config_entry_id else None
+        return self._bank_fc
 
     def _bank_hours(self, now: Any) -> list[BankHour]:
         """The rest of today from the bank's forecast, the hour going on cut to what is left of it."""
@@ -2471,14 +2511,14 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
 
     def bank_options(self) -> tuple[str | None, list[str]]:
         """The mode option in which the output setpoint applies, and all options of the mode select."""
-        st = self._state(self.conf.get(CONF_BATTERY_MODE))
+        st = self._state(self.conf.get(CONF_BALCONY_MODE))
         opts = [str(o) for o in (st.attributes.get("options") or [])] if st is not None else []
         return control_option(opts), opts
 
     def bank_can_control(self) -> bool:
         """Mapped well enough to drive: own modules, an output number and a mode with a control option."""
         c = self.conf
-        return bool(c.get(CONF_BATTERY_PV) and c.get(CONF_BATTERY_OUTPUT) and c.get(CONF_BATTERY_MODE)) and self.bank_options()[0] is not None
+        return bool(bank_power(c) and c.get(CONF_BALCONY_OUTPUT) and c.get(CONF_BALCONY_MODE)) and self.bank_options()[0] is not None
 
     def _bank_live(self) -> bool:
         """The cockpit drives the bank now: switched on, nobody else in charge, not let go."""
@@ -2486,11 +2526,11 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
 
     def _bank_output(self) -> tuple[float | None, float, float]:
         """The output number now (W), its smallest value (W) and the factor from its unit to W."""
-        st = self._state(self.conf.get(CONF_BATTERY_OUTPUT))
+        st = self._state(self.conf.get(CONF_BALCONY_OUTPUT))
         unit = st.attributes.get(ATTR_UNIT_OF_MEASUREMENT) if st is not None else None
         factor = to_watts(1.0, unit) or 1.0
         lo = st.attributes.get("min") if st is not None else None
-        value = self._number(self.conf.get(CONF_BATTERY_OUTPUT))
+        value = self._number(self.conf.get(CONF_BALCONY_OUTPUT))
         return (value * factor if value is not None else None,
                 float(lo) * factor if isinstance(lo, (int, float)) and lo > 0 else 0.0, factor)
 
@@ -2505,7 +2545,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             self._bank_reset()
         if "on" in change and bool(change["on"]) != bool(sc.get("bank_on")):
             if change["on"]:
-                mode = self._state(self.conf.get(CONF_BATTERY_MODE))
+                mode = self._state(self.conf.get(CONF_BALCONY_MODE))
                 ctl = self.bank_options()[0]
                 if mode is not None and mode.state != ctl and mode.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN):
                     sc["bank_prior"] = mode.state
@@ -2534,10 +2574,10 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         c, sc = self.conf, self.sched
         ctl, opts = self.bank_options()
         opt = let_go_option(sc.get("bank_fallback"), sc.get("bank_prior"), ctl, opts)
-        mode = self._state(c.get(CONF_BATTERY_MODE))
+        mode = self._state(c.get(CONF_BALCONY_MODE))
         if not opt or mode is None or mode.state == opt:
             return True
-        ok = await self._async_call("select", "select_option", {"entity_id": c[CONF_BATTERY_MODE], "option": opt})
+        ok = await self._async_call("select", "select_option", {"entity_id": c[CONF_BALCONY_MODE], "option": opt})
         _LOGGER.info("Balcony battery left in %s%s", opt, "" if ok else " (failed)")
         return ok
 
@@ -2558,9 +2598,9 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         sc, c = self.sched, self.conf
         if not sc.get("bank_release"):
             return
-        mode = self._state(c.get(CONF_BATTERY_MODE))
+        mode = self._state(c.get(CONF_BALCONY_MODE))
         ctl, opts = self.bank_options()
-        if c.get(CONF_BATTERY_MODE) and (mode is None or mode.state in (STATE_UNAVAILABLE, STATE_UNKNOWN)):
+        if c.get(CONF_BALCONY_MODE) and (mode is None or mode.state in (STATE_UNAVAILABLE, STATE_UNKNOWN)):
             self._bank_fail = "release"  # cannot be reached: tried again once it is back
             return
         opt = let_go_option(sc.get("bank_fallback"), sc.get("bank_prior"), ctl, opts)
@@ -2585,7 +2625,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
     async def _async_bank_foreign(self, what: str) -> None:
         """Someone else set the bank: keep out until the user hands it back."""
         self.sched["bank_foreign"] = {"what": what, "at": dt_util.utcnow().isoformat(timespec="seconds")}
-        self.events.add(dt_util.utcnow(), "bank_foreign", name=self.name_of(self.conf.get(CONF_BATTERY_PV)), what=what)
+        self.events.add(dt_util.utcnow(), "bank_foreign", name=self.balcony_name(), what=what)
         self._bank_reset()
         await self._store.async_save(self.sched)
 
@@ -2607,7 +2647,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         try:
             if self.closing:
                 return
-            await self._async_bank_forecast()
+            await self.async_bank_forecast()
             await self._async_bank_return()
             state, sp, out_max = self._bank_state()
             if sp is not None and out_max:
@@ -2629,7 +2669,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         sc, want = self.sched, None
         foreign = sc.get("bank_foreign")
         if sc.get("bank_on") and foreign and not self.closing:
-            key = CONF_BATTERY_MODE if foreign.get("what") == "mode" else CONF_BATTERY_OUTPUT
+            key = CONF_BALCONY_MODE if foreign.get("what") == "mode" else CONF_BALCONY_OUTPUT
             eid = self.conf.get(key)
             want = {"entity": self.name_of(eid) if eid else ""}
         repairs.sync_bank(self.hass, self.config_entry.entry_id, want, self._bank_issue)
@@ -2648,7 +2688,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
     async def _async_bank_drive(self, target_w: float, out_max: float) -> None:
         c, mono = self.conf, time.monotonic()
         ctl = self.bank_options()[0]
-        mode = self._state(c[CONF_BATTERY_MODE])
+        mode = self._state(c[CONF_BALCONY_MODE])
         value, lo, factor = self._bank_output()
         if mode is None or mode.state in (STATE_UNAVAILABLE, STATE_UNKNOWN) or value is None:
             return
@@ -2661,7 +2701,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             if self._bank_mode_at is None or mono - self._bank_mode_at >= 300:
                 self._bank_mode_at = mono
                 self._bank_watch.note_mode_write()
-                ok = await self._async_call("select", "select_option", {"entity_id": c[CONF_BATTERY_MODE], "option": ctl})
+                ok = await self._async_call("select", "select_option", {"entity_id": c[CONF_BALCONY_MODE], "option": ctl})
                 self._bank_fail = None if ok else "mode"
                 if ok:  # wall clock and stored: a restart must not forget what is on its way
                     self.sched["bank_mode_sent"] = dt_util.utcnow().timestamp()
@@ -2676,8 +2716,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         w = self._bank_step.want(mono, max(lo, target_w), out_max)
         if w is None:
             return
-        ok = await self._async_call(c[CONF_BATTERY_OUTPUT].split(".", 1)[0], "set_value",
-                                    {"entity_id": c[CONF_BATTERY_OUTPUT], "value": round(w / factor, 3)})
+        ok = await self._async_call(c[CONF_BALCONY_OUTPUT].split(".", 1)[0], "set_value",
+                                    {"entity_id": c[CONF_BALCONY_OUTPUT], "value": round(w / factor, 3)})
         if ok:
             self._bank_watch.note_sent(mono, w)
             self._bank_grid.clear()  # the house sees the new output at once: start the mean anew
@@ -2687,40 +2727,42 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             self._bank_fail = "output"
 
     def _bank_state(self) -> tuple[dict[str, Any], Any, float | None]:
-        c, inp, bc = self.conf, self.inputs, self.battery_conf()
+        c, inp, bc = self.conf, self.inputs, self.settings()
         now = dt_util.utcnow()
         today = dt_util.now().date()
         if today != self._bank_day:
             self._bank_day, self._bank_step.sent = today, 0
-        pv = self._watts(c.get(CONF_BATTERY_PV))
+        pv = self._watts(c.get(CONF_BALCONY_PV))
         out_max = self.bank_out_max()
-        cap = bc.get(CONF_BATTERY_CAPACITY)
-        missing = [k for k, v in (("soc", inp.battery_soc), ("capacity", cap), ("out_max", out_max), ("pv", pv)) if v is None or v == ""]
-        mode = self._state(c.get(CONF_BATTERY_MODE))
+        cap = bc.get(CONF_BALCONY_CAPACITY)
+        missing = [k for k, v in (("soc", inp.bank_soc), ("capacity", cap), ("out_max", out_max), ("pv", pv)) if v is None or v == ""]
+        mode = self._state(c.get(CONF_BALCONY_MODE))
         state: dict[str, Any] = {
-            "pv_w": pv, "real_w": inp.battery, "out_max_w": out_max, "missing": missing,
-            "forecast": bool(self._bank_fc), "has_forecast": bool(c.get(CONF_BATTERY_FORECAST)),
-            "mode": mode.state if mode is not None else None, "output_id": c.get(CONF_BATTERY_OUTPUT),
+            "pv_w": pv, "real_w": inp.bank, "out_max_w": out_max, "missing": missing,
+            "forecast": bool(self._bank_fc), "has_forecast": bool(c.get(CONF_BALCONY_FORECAST)),
+            "mode": mode.state if mode is not None else None, "output_id": c.get(CONF_BALCONY_OUTPUT),
         }
         if missing:
             return state, None, None
         hours = self._bank_hours(now)
-        eff = float(bc.get(CONF_BATTERY_EFFICIENCY) or 100) / 100
-        top = float(bc.get(CONF_BATTERY_MAX_SOC) or 100)  # the bank's own charge limit
+        eff = float(bc.get(CONF_BALCONY_EFFICIENCY) or 100) / 100
+        top = float(bc.get(CONF_BALCONY_MAX_SOC) or 100)  # the bank's own charge limit
         full_soc = full_level(top)
         state["full_soc"] = full_soc
-        plan = plan_day(hours, soc=float(inp.battery_soc), capacity_kwh=float(cap), out_max_w=float(out_max),
+        plan = plan_day(hours, soc=float(inp.bank_soc), capacity_kwh=float(cap), out_max_w=float(out_max),
                         efficiency=eff, now=now, top=top) if hours else None
         live = self._bank_live()
         # Driving it, the bank gives what was sent: its own reading comes minutes late over the cloud.
-        output = self._bank_step.last if live and self._bank_step.last is not None else inp.battery
-        grid = self._bank_grid.add(time.monotonic(), inp.grid) if live else inp.grid
-        if hours and inp.battery_soc >= full_soc and hours[0].t <= now:
+        output = self._bank_step.last if live and self._bank_step.last is not None else inp.bank
+        # What the home battery charges with is no need of the house: the storage must not empty into it.
+        grid = None if inp.grid is None else inp.grid + min(0.0, inp.battery or 0.0)
+        grid = self._bank_grid.add(time.monotonic(), grid) if live else grid
+        if hours and inp.bank_soc >= full_soc and hours[0].t <= now:
             # Full, the bank turns its modules down: count what they could make (cautious forecast).
             pv = max(pv, hours[0].low)
         sp = bank_decide(
-            pv_w=pv, output_w=output, grid_w=grid, ev_w=inp.ev, car_counts=self.battery_helps(),
-            soc=inp.battery_soc, reserve=float(bc.get(CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE)),
+            pv_w=pv, output_w=output, grid_w=grid, ev_w=inp.ev, car_counts=self.bank_helps(),
+            soc=inp.bank_soc, reserve=float(bc.get(CONF_BALCONY_RESERVE, DEFAULT_BATTERY_RESERVE)),
             out_max_w=float(out_max), charge_w=plan.charge_w_now(hours) if plan else None, full_soc=full_soc,
         )
         iso = lambda t: t.isoformat(timespec="minutes") if t else None  # noqa: E731
@@ -2737,8 +2779,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
     def _unavailable(self) -> list[str]:
         """Mapped power entities that are missing or have no usable state."""
         c = self.conf
-        ids = [c.get(CONF_GRID_POWER), c.get(CONF_HOUSE_POWER), c.get(CONF_BATTERY_POWER), c.get(CONF_EV_POWER)]
-        ids += c.get(CONF_PV_POWER, []) + c.get(CONF_CONSUMERS, []) + [c.get(CONF_BATTERY_PV)]
+        ids = [c.get(CONF_GRID_POWER), c.get(CONF_HOUSE_POWER), c.get(CONF_BATTERY_POWER), bank_power(c), c.get(CONF_EV_POWER)]
+        ids += all_pv(c) + c.get(CONF_CONSUMERS, [])
         out = []
         for eid in dict.fromkeys(i for i in ids if i):
             st = self._state(eid)
@@ -2756,6 +2798,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             readings.append(("ev", c[CONF_EV_POWER], inp.ev))
         if c.get(CONF_BATTERY_POWER):
             readings.append(("battery", c[CONF_BATTERY_POWER], inp.battery))
+        if bank_power(c):
+            readings.append(("battery", c[CONF_BALCONY_POWER], inp.bank))
         hist = self._history[2] if self._history else {}
         ids = [i for _, i, _ in readings] + [c.get(CONF_GRID_POWER), c.get(CONF_HOUSE_POWER)]
         return plausibility(
@@ -2764,9 +2808,11 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             ev_max_kw=self.ev_max_kw() if c.get(CONF_EV_POWER) else None,
             yesterday=(hist.get("totals") or {}).get("yesterday"),
             missing_stats=hist.get("missing"),
-            pv_faults=[self.label_of(e) for e in c.get(CONF_PV_POWER, []) if self._pv_extra(e)["fault"]],
-            battery_fault=self.label_of(c[CONF_BATTERY_POWER])
-            if c.get(CONF_BATTERY_POWER) and self._fault_of(c.get(CONF_BATTERY_FAULT)) else None,
+            pv_faults=[self.balcony_name() if e == c.get(CONF_BALCONY_PV) else self.label_of(e) for e in all_pv(c) if self._pv_extra(e)["fault"]],
+            battery_faults=[
+                *([self.label_of(c[CONF_BATTERY_POWER])] if c.get(CONF_BATTERY_POWER) and self._fault_of(c.get(CONF_BATTERY_FAULT)) else []),
+                *([self.balcony_name()] if bank_power(c) and self._fault_of(c.get(CONF_BALCONY_FAULT)) else []),
+            ],
         )
 
     @callback
@@ -2780,7 +2826,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         if self.data is None or self.inputs is None:
             return
         self.events.observe(dt_util.utcnow(), {
-            "sources": {"battery": self._battery_payload()}, "ev": self._ev_payload(), "price": self.price_eur_kwh(),
+            "sources": {"battery": self._battery_payload(), "balcony": self._balcony_payload()}, "ev": self._ev_payload(), "price": self.price_eur_kwh(),
         })
 
     def payload(self) -> dict[str, Any]:
@@ -2803,12 +2849,12 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 "pv": [{"id": e, "name": self.label_of(e), "sym": syms.get(e), "w": inp.pv.get(e) if inp else None,
                         **self._pv_extra(e)}
                        for e in c.get(CONF_PV_POWER, [])]
-                # The battery's own modules come last, in the order of the readings.
-                + ([{"id": inp.bank_pv, "name": self.label_of(inp.bank_pv), "sym": syms.get(inp.bank_pv) or "balcony",
-                     "w": inp.pv.get(inp.bank_pv), "own": True, "named": inp.bank_pv in (c.get(CONF_NAMES) or {}),
-                     **self._pv_extra(inp.bank_pv)}]
-                   if inp and inp.bank_pv else []),
+                # The balcony plant comes last, in the order of the readings. "own": behind its storage.
+                + ([{"id": own, "name": self.balcony_name(), "sym": syms.get(own) or "balcony",
+                     "w": inp.pv.get(own) if inp else None, "own": bool(bank_pv(c)), "balcony": True, "named": own in (c.get(CONF_NAMES) or {}), **self._pv_extra(own)}]
+                   if (own := c.get(CONF_BALCONY_PV)) else []),
                 "battery": self._battery_payload(),
+                "balcony": self._balcony_payload(),
             },
             "consumers": [{"id": e, "name": self.label_of(e), "icon": self.icon_of(e), "sym": syms.get(e),
                            "w": inp.consumers.get(e) if inp else None}

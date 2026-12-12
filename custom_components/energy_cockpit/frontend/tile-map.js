@@ -52,6 +52,9 @@ const GUESS_PV = [
   ["wind", /wind/],
   ["roof", /dach|roof/],
 ];
+// Stations with a charge level: the home battery and the balcony storage.
+const STORAGE = new Set(["bat", "bal"]);
+
 export function guessPv(...hints) {
   const s = hints.filter(Boolean).join(" ").toLowerCase();
   return GUESS_PV.find(([, re]) => re.test(s))?.[0] || "sun";
@@ -416,7 +419,7 @@ export class TileMap {
   }
 
   _label(s, target) {
-    return target && s.k === "bat" ? this._t("n.batIn") : target && s.k === "grid" ? this._t("n.feedIn") : s.label;
+    return target && STORAGE.has(s.k) ? this._t("n.batIn") : target && s.k === "grid" ? this._t("n.feedIn") : s.label;
   }
 
   _fill(s, target, primary = false) {
@@ -424,8 +427,8 @@ export class TileMap {
     if (!el) return;
     const color = s.c === "ink" ? (primary ? "accent" : "mute") : s.c;
     const label = this._label(s, target);
-    const status = s.k === "ev" ? s.pill : !target && (s.k === "grid" || s.k === "bat") ? s.pill : "";
-    const caption = s.k === "ev" ? s.caption : !target || ["bat", "grid", "rest", "more"].includes(s.k) ? s.sub : "";
+    const status = s.k === "ev" ? s.pill : !target && (s.k === "grid" || STORAGE.has(s.k)) ? s.pill : "";
+    const caption = s.k === "ev" ? s.caption : !target || ["bat", "bal", "grid", "rest", "more"].includes(s.k) ? s.sub : "";
     const parts = target && !s.na ? s.lanes.filter((lane) => lane.w > 0) : [];
     const origin_ = (lane) => this._t(({ pv: "n.sun", bat: "n.bat", grid: lane.na ? "n.gridEst" : "n.grid" })[lane.c]);
     const tone = (lane) => lane.na ? "idle" : lane.c;
@@ -440,9 +443,9 @@ export class TileMap {
     const [num, unit] = s.na ? [this._t("offline"), ""] : splitUnit(text);
     const value = `<span class="tv"><b${s.na ? ' class="na"' : ""}>${esc(num)}</b>${unit ? `<span>${esc(unit)}</span>` : ""}</span>`;
     const pct = (x) => Math.max(0, Math.min(100, x));
-    const socLine = target && s.k === "bat" && s.soc != null
+    const socLine = target && STORAGE.has(s.k) && s.soc != null
       ? `<span class="tile-origin"><span class="mb soc" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, s.soc))}%"></i></span>${esc([`${Math.round(s.soc)} %`, s.sub].filter(Boolean).join(" · "))}</span>` : "";
-    const extra = s.soc != null && s.k === "bat" && !target
+    const extra = s.soc != null && STORAGE.has(s.k) && !target
       ? `<span class="tile-extra socb"><span class="soc-track"><i style="width:${pct(s.soc)}%"></i>${s.reserve ? `<u style="left:${pct(s.reserve)}%"></u>` : ""}</span>${Math.round(s.soc)} %</span>`
       : !target && s.series ? `<span class="tile-extra">${spark(s.series, color, false, true, `s:${s.k}`)}</span>` : "";
     const inline = target;
@@ -454,7 +457,7 @@ export class TileMap {
     el.style.setProperty("--c", `var(--${color})`);
     const bank = !target && s.bank ? this._bank(s.bank) : null;
     el.classList.toggle("combo", !!bank);
-    el.setAttribute("aria-label", [label, text, status, caption, s.k === "bat" && s.soc != null ? this._t("sh.batAria", { p: `${Math.round(s.soc)} %` }) : "", mixLabel, bank?.label].filter(Boolean).join(", "));
+    el.setAttribute("aria-label", [label, text, status, caption, STORAGE.has(s.k) && s.soc != null ? this._t("sh.batAria", { p: `${Math.round(s.soc)} %` }) : "", mixLabel, bank?.label].filter(Boolean).join(", "));
     el.title = label;
     el.innerHTML = `<span class="jw">${icon(s.icon)}</span><span class="tile-body"><span class="tile-label"><span class="nm">${esc(label)}</span>`
       + (status ? `<span class="tile-status">${esc(status)}</span>` : "") + "</span>"

@@ -11,8 +11,9 @@ from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import CONF_BATTERY_MODE, CONF_BATTERY_OUTPUT, CONF_BATTERY_PV, CONF_EV_MODE_ENTITY, CONF_EV_POWER, DOMAIN, NAME
+from .const import CONF_BALCONY_MODE, CONF_BALCONY_OUTPUT, CONF_EV_MODE_ENTITY, CONF_EV_POWER, DOMAIN, NAME
 from .coordinator import EnergyCockpitConfigEntry, EnergyCockpitCoordinator
+from .roles import bank_power
 
 
 async def async_setup_entry(
@@ -27,7 +28,7 @@ async def async_setup_entry(
     entities: list[SwitchEntity] = []
     if coordinator.own_control or (c.get(CONF_EV_POWER) and c.get(CONF_EV_MODE_ENTITY)):
         entities.append(ChargingAutomationSwitch(coordinator))
-    if c.get(CONF_BATTERY_PV) and c.get(CONF_BATTERY_OUTPUT) and c.get(CONF_BATTERY_MODE):
+    if bank_power(c) and c.get(CONF_BALCONY_OUTPUT) and c.get(CONF_BALCONY_MODE):
         entities.append(BankControlSwitch(coordinator))
     async_add_entities(entities)
 

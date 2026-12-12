@@ -90,7 +90,7 @@ def ev_plan(
 
 def simulate_battery(
     soc: float, capacity_kwh: float, reserve: float, hours: list[tuple[float, float]],
-    max_discharge_w: float | None = None, efficiency: float = 1.0,
+    max_discharge_w: float | None = None, efficiency: float = 1.0, max_charge_w: list[float] | None = None,
 ) -> list[tuple[float, float]]:
     """Hour by hour: surplus charges, deficit discharges down to the reserve.
 
@@ -98,7 +98,8 @@ def simulate_battery(
     power positive while discharging into the house, like the model's sign convention.
     The power is what flows at the house side; a deficit above ``max_discharge_w`` (e.g. a
     balcony battery's 800 W output limit) is left to the grid. ``efficiency`` is the round trip
-    (0 to 1), split evenly between charging and discharging.
+    (0 to 1), split evenly between charging and discharging. ``max_charge_w``: the most it can
+    charge with in each hour, such as a balcony storage that only its own modules fill.
     """
     eta = math.sqrt(min(1.0, max(0.05, efficiency)))
     limit = max_discharge_w if max_discharge_w and max_discharge_w > 0 else math.inf
@@ -106,10 +107,10 @@ def simulate_battery(
     energy = max(0.0, min(cap, soc / 100 * cap))
     floor = max(0.0, min(cap, reserve / 100 * cap))
     out: list[tuple[float, float]] = []
-    for pv, load in hours:
+    for i, (pv, load) in enumerate(hours):
         surplus = pv - load
         if surplus > 0:
-            charge = min(surplus, (cap - energy) / eta)
+            charge = min(surplus, (cap - energy) / eta, max_charge_w[i] if max_charge_w else math.inf)
             energy += charge * eta
             flow = -charge
         else:

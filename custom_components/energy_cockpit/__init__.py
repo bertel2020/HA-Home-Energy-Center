@@ -10,6 +10,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN, SIGNAL_UPDATE
 from . import repairs
+from .roles import migrate_mapping
 from .coordinator import EnergyCockpitConfigEntry, EnergyCockpitCoordinator
 from .panel import async_register_panel, async_register_static, async_remove_panel
 from .websocket import async_register_websocket
@@ -22,6 +23,16 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Domain-wide setup: websocket commands and static files exist once."""
     async_register_websocket(hass)
     await async_register_static(hass)
+    return True
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: EnergyCockpitConfigEntry) -> bool:
+    """1.1 to 1.2: a home battery with its own modules becomes the balcony power plant."""
+    if entry.version > 1:
+        return False
+    if entry.minor_version < 2:
+        hass.config_entries.async_update_entry(
+            entry, data=migrate_mapping(dict(entry.data)), options=migrate_mapping(dict(entry.options)), minor_version=2)
     return True
 
 

@@ -44,7 +44,7 @@ def plausibility(
     yesterday: dict[str, Any] | None = None,
     missing_stats: list[str] | None = None,
     pv_faults: list[str] | None = None,
-    battery_fault: str | None = None,
+    battery_faults: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     """All findings for the current state, most severe first.
 
@@ -92,8 +92,8 @@ def plausibility(
 
     if pv_faults:
         add("pv_fault", "warn", names=pv_faults)
-    if battery_fault:
-        add("battery_fault", "warn", name=battery_fault)
+    for fault in battery_faults or []:
+        add("battery_fault", "warn", name=fault)
 
     if snapshot.pv_total > PV_MAX_W:
         add("pv_huge", "warn", w=round(snapshot.pv_total))

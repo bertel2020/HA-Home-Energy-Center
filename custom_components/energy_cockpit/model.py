@@ -107,8 +107,10 @@ class Inputs:
     # can hold import and export. None: taken from the sign of ``grid``.
     grid_import: float | None = None
     grid_export: float | None = None
-    # Key in ``pv`` of the battery's own modules (Anker Solarbank): DC, behind the battery.
-    # ``battery`` is then only what the battery and the house network exchange.
+    # A balcony plant with a storage (Anker Solarbank): what it and the house network exchange
+    # (+ into the house), and the key in ``pv`` of its modules: DC, behind its battery.
+    bank: float | None = None
+    bank_soc: float | None = None
     bank_pv: str | None = None
 
 
@@ -146,7 +148,10 @@ class Snapshot:
     battery_to_grid: float = 0.0
     battery_to_house: float = 0.0
     grid_to_house: float = 0.0
-    bank_dc: float = 0.0  # from the battery's own modules straight into it, never on the house network
+    # ``battery_*`` above are the home battery and the balcony storage together; of that the latter:
+    bank_charge: float = 0.0
+    bank_discharge: float = 0.0
+    bank_dc: float = 0.0  # from its own modules straight into it, never on the house network
 
     def as_dict(self) -> dict[str, Any]:
         """Return a JSON-serialisable dict."""
@@ -166,11 +171,13 @@ def compute(inputs: Inputs) -> Snapshot:
     # Own modules feed the battery first; what it does not pass on to the house stays in it. So the
     # cells see the AC exchange less the modules, and the house balance comes out the same.
     own = _clean(inputs.pv.get(inputs.bank_pv)) if inputs.bank_pv else 0.0
-    ac = inputs.battery or 0.0
-    battery = ac - own
+    ac = inputs.bank or 0.0
+    home, bank = inputs.battery or 0.0, ac - own
     bank_dc = max(0.0, own - max(0.0, ac))
-    charge = max(0.0, -battery)
-    discharge = max(0.0, battery)
+    bank_charge, bank_discharge = max(0.0, -bank), max(0.0, bank)
+    battery = home + bank
+    charge = max(0.0, -home) + bank_charge
+    discharge = max(0.0, home) + bank_discharge
     ev = _clean(inputs.ev)
     consumers_measured = sum(_clean(v) for v in inputs.consumers.values())
 
@@ -187,7 +194,7 @@ def compute(inputs: Inputs) -> Snapshot:
                 battery_discharge=discharge, house=None, ev=ev,
                 consumers_measured=consumers_measured, rest=None, mix=None,
                 self_sufficiency=None, estimated=True, plausibility_delta=None,
-                warnings=warnings, bank_dc=bank_dc,
+                warnings=warnings, bank_charge=bank_charge, bank_discharge=bank_discharge, bank_dc=bank_dc,
             )
         # Fallback: estimate the grid from the measured house load.
         grid = inputs.house_meter - pv_total - battery
@@ -216,14 +223,17 @@ def compute(inputs: Inputs) -> Snapshot:
     # Balance: everything that comes in minus what goes out.
     house = max(0.0, grid_import - grid_export + pv_total + battery)
 
-    # Attribution. Export comes from PV first, the rest from the battery.
-    pv_to_grid = min(pv_total, grid_export)
+    # Attribution. Export comes from PV first, the rest from the battery. What the balcony modules
+    # put into their own storage never reaches the house network, so it cannot be fed in.
+    pv_to_grid = min(pv_total - bank_dc, grid_export)
     battery_to_grid = min(discharge, grid_export - pv_to_grid)
     discharge_to_house = discharge - battery_to_grid
     pv_available = pv_total - pv_to_grid
     # Charging comes from PV first, then from the grid (clamped against sensor lag).
     pv_to_battery = min(charge, pv_available)
     grid_to_battery = min(grid_import, charge - pv_to_battery)
+    # With two batteries one may charge while the other gives: that part does not reach the house.
+    discharge_to_house -= min(discharge_to_house, charge - pv_to_battery - grid_to_battery)
     pv_to_house = pv_available - pv_to_battery
     grid_to_house = grid_import - grid_to_battery
 
@@ -251,7 +261,8 @@ def compute(inputs: Inputs) -> Snapshot:
         battery_discharge=discharge, house=house, ev=ev,
         consumers_measured=consumers_measured, rest=rest, mix=mix,
         self_sufficiency=self_sufficiency, estimated=estimated,
-        plausibility_delta=delta, warnings=warnings, bank_dc=bank_dc,
+        plausibility_delta=delta, warnings=warnings,
+        bank_charge=bank_charge, bank_discharge=bank_discharge, bank_dc=bank_dc,
         pv_to_grid=pv_to_grid, battery_to_grid=battery_to_grid,
         battery_to_house=discharge_to_house, grid_to_house=grid_to_house,
     )

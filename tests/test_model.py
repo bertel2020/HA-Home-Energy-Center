@@ -117,7 +117,7 @@ def test_on_off_reads_switch_like_states():
 ])
 def test_own_modules_of_the_battery(ac, charge, discharge, dc):
     # An Anker Solarbank: the battery reading is what it gives the house, its modules sit behind it.
-    snap = compute(Inputs(grid=-1753, pv={"roof": 3221, "bank": 837}, bank_pv="bank", battery=ac))
+    snap = compute(Inputs(grid=-1753, pv={"roof": 3221, "bank": 837}, bank_pv="bank", bank=ac))
     assert snap.house == pytest.approx(3221 - 1753 + ac)
     assert (snap.battery_charge, snap.battery_discharge, snap.bank_dc) == (charge, discharge, dc)
     assert snap.pv_total == 4058
@@ -139,3 +139,22 @@ def test_one_grid_counter_invents_nothing() -> None:
     assert (lump.grid_import, lump.grid_export) == (300.0, 1000.0)
     none_yet = compute(Inputs(grid=300.0, pv={}, grid_import=0.0))
     assert none_yet.grid_export == 0.0
+
+
+def test_home_battery_and_balcony_storage_together():
+    # The home battery gives 500 W while the balcony storage charges 300 W from its own modules.
+    snap = compute(Inputs(grid=100, pv={"roof": 1000, "bank": 300}, battery=500, bank=0, bank_pv="bank"))
+    assert (snap.battery_charge, snap.battery_discharge) == (300, 500)
+    assert (snap.bank_charge, snap.bank_discharge, snap.bank_dc) == (300, 0, 300)
+    assert snap.house == 1600
+    assert snap.pv_to_house + snap.battery_to_house + snap.grid_to_house == snap.house
+
+
+def test_one_battery_charging_the_other_is_not_house_load():
+    snap = compute(Inputs(grid=0, pv={}, battery=-200, bank=500))
+    assert snap.house == 300 == snap.battery_to_house
+
+
+def test_stored_balcony_power_is_not_fed_in():
+    snap = compute(Inputs(grid=-600, pv={"roof": 0, "bank": 500}, battery=900, bank=0, bank_pv="bank"))
+    assert (snap.pv_to_grid, snap.battery_to_grid, snap.house) == (0, 600, 300)

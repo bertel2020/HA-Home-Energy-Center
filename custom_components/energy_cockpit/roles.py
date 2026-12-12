@@ -1,0 +1,51 @@
+"""Who plays which part in the mapping: PV systems, the balcony power plant, its storage.
+
+Plain Python without Home Assistant imports.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from .const import CONF_BALCONY_POWER, CONF_BALCONY_PV, CONF_NAMES, CONF_PV_POWER
+
+
+def bank_pv(conf: dict[str, Any]) -> str | None:
+    """The balcony modules behind a storage of their own; None without a storage."""
+    return conf.get(CONF_BALCONY_PV) if conf.get(CONF_BALCONY_POWER) else None
+
+
+def bank_power(conf: dict[str, Any]) -> str | None:
+    """What the balcony storage gives the house; None without modules, which make it a balcony plant."""
+    return conf.get(CONF_BALCONY_POWER) if conf.get(CONF_BALCONY_PV) else None
+
+
+def direct_pv(conf: dict[str, Any]) -> list[str]:
+    """Every PV system that feeds the house directly: also a balcony plant without a storage."""
+    own = conf.get(CONF_BALCONY_PV)
+    return [*(conf.get(CONF_PV_POWER) or []), *([own] if own and not bank_pv(conf) else [])]
+
+
+def all_pv(conf: dict[str, Any]) -> list[str]:
+    """Every PV system, the balcony plant last."""
+    own = conf.get(CONF_BALCONY_PV)
+    return [*(conf.get(CONF_PV_POWER) or []), *([own] if own else [])]
+
+
+# What only a battery with its own modules had, in the mapping before the balcony plant was a type.
+_OLD_BANK = ("battery_pv", "battery_forecast", "battery_output", "battery_mode", "battery_max_soc", "battery_max_soc_entity")
+
+
+def migrate_mapping(old: dict[str, Any]) -> dict[str, Any]:
+    """Up to entry version 1.1 a balcony storage was set up as the home battery with "own modules":
+    it becomes the balcony plant, and the home battery is free again."""
+    if not (old.get("battery_pv") and old.get("battery_power")):
+        return {k: v for k, v in old.items() if k not in _OLD_BANK}
+    new = {("balcony_" + k[8:] if k.startswith("battery_") else k): v for k, v in old.items()}
+    names = dict(new.get(CONF_NAMES) or {})
+    # The plant has one name, kept with its modules; the storage's was the one shown.
+    if own := names.pop(old["battery_power"], None):
+        names[old["battery_pv"]] = own
+    if CONF_NAMES in new:
+        new[CONF_NAMES] = names
+    return new

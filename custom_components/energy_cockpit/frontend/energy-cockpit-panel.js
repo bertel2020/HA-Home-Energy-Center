@@ -23,7 +23,7 @@ const LOOKS = ["soft", "flat"];
 const SEEN_KEY = "energy-cockpit-notices-seen";
 // Recommendations that report something unusual: they go to the notices, not to the tips.
 const ANOMALY = new Set(["long_run", "base_high", "usage_high"]);
-const EVENT_COLOR = { bat_reserve: "bat", bat_full: "bat-in", ev_charged: "ev", ev_plug: "warnc", sched_short: "warnc", price_negative: "ok", ev_foreign: "warnc", bank_foreign: "warnc", ev_stalled: "warnc", ev_fault: "danger" };
+const EVENT_COLOR = { bat_reserve: "bat", bat_full: "bat-in", bal_reserve: "bat", bal_full: "bat-in", ev_charged: "ev", ev_plug: "warnc", sched_short: "warnc", price_negative: "ok", ev_foreign: "warnc", bank_foreign: "warnc", ev_stalled: "warnc", ev_fault: "danger" };
 const SCHEMES = ["zeitarchiv", "home_assistant", "modern"];
 const MODE_KEY = "energy-cockpit-mode";
 const FOLD_KEY = "energy-cockpit-car-tabs-folded";
@@ -218,7 +218,9 @@ ${RIBBON_STYLE}
 .rest{margin:0;font-size:13px;color:var(--faint)}
 .pgrid{display:grid;grid-template-columns:minmax(0,2fr) minmax(300px,1fr);gap:16px;align-items:start}
 .pgrid .ahead .chart svg{height:190px}
-.pgrid:has(>#bat[hidden]){grid-template-columns:minmax(0,1fr)}
+.pgrid:has(>#bat[hidden]):has(>#bal[hidden]){grid-template-columns:minmax(0,1fr)}
+/* Home battery and balcony storage: side by side below the forecast. */
+@media (min-width:981px){.pgrid:has(>#bat:not([hidden])):has(>#bal:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}.pgrid:has(>#bat:not([hidden])):has(>#bal:not([hidden]))>#ahead{grid-column:1/-1}}
 @media (max-width:980px){.pgrid{grid-template-columns:minmax(0,1fr)}}
 .chart rect.bd{opacity:.16}.chart rect.bd.sun{fill:var(--pv)}.chart rect.bd.cheap{fill:var(--ok)}.chart rect.bd.car{fill:var(--ev);opacity:1}
 .chart line.tk{stroke:var(--rule-strong);stroke-dasharray:3 3}
@@ -269,8 +271,8 @@ button.stat.carw:hover{background:color-mix(in srgb,var(--ev) 13%,var(--surface)
 .big span{color:var(--mute)}
 .sub{margin:2px 0 0;color:var(--mute);font-size:14px}
 .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:12px 0 0}
-#bat .stats{grid-template-columns:repeat(2,minmax(0,1fr))}#bat .bank{margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)}#bat .bank h4{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:14px;font-weight:600}#bat .bank p{margin:0 0 10px;color:var(--mute);font-size:13px;line-height:1.45}#bat .bank p.fine{margin:10px 0 0;font-size:12px}#bat .bank p.warn{color:color-mix(in srgb,var(--warnc) 70%,var(--ink))}#bat .bctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:12px}#bat .bctl .fb{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)}#bat .bctl select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:8px;min-height:32px;padding:0 8px}#bat .stats>:last-child:nth-child(odd){grid-column:1/-1}
-@media (min-width:981px){.pgrid{align-items:stretch}.pgrid>#bat{display:flex;flex-direction:column}.pgrid>#bat .chart.soc{flex:1;display:flex;flex-direction:column}.pgrid>#bat .socp{flex:1;display:flex;flex-direction:column;min-height:110px}.pgrid>#bat .chart.soc svg{flex:1;height:auto}}#bat .stat{padding:10px 12px}#bat .stat b{font-size:20px}
+:is(#bat,#bal) .stats{grid-template-columns:repeat(2,minmax(0,1fr))}:is(#bat,#bal) .bank{margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)}:is(#bat,#bal) .bank h4{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:14px;font-weight:600}:is(#bat,#bal) .bank p{margin:0 0 10px;color:var(--mute);font-size:13px;line-height:1.45}:is(#bat,#bal) .bank p.fine{margin:10px 0 0;font-size:12px}:is(#bat,#bal) .bank p.warn{color:color-mix(in srgb,var(--warnc) 70%,var(--ink))}:is(#bat,#bal) .bctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:12px}:is(#bat,#bal) .bctl .fb{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)}:is(#bat,#bal) .bctl select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:8px;min-height:32px;padding:0 8px}:is(#bat,#bal) .stats>:last-child:nth-child(odd){grid-column:1/-1}
+@media (min-width:981px){.pgrid{align-items:stretch}.pgrid>:is(#bat,#bal){display:flex;flex-direction:column}.pgrid>:is(#bat,#bal) .chart.soc{flex:1;display:flex;flex-direction:column}.pgrid>:is(#bat,#bal) .socp{flex:1;display:flex;flex-direction:column;min-height:110px}.pgrid>:is(#bat,#bal) .chart.soc svg{flex:1;height:auto}}:is(#bat,#bal) .stat{padding:10px 12px}:is(#bat,#bal) .stat b{font-size:20px}
 /* Key figures: a white tile with a hairline, an optional coloured symbol, the number large with a quiet unit,
    and a thin bar where the figure has a reference (share of the forecast, of the use, ...). */
 .stat{--c:var(--mute);padding:12px 14px;border-radius:14px;background:var(--tile-bg);border:1px solid var(--card-line,var(--rule));box-shadow:var(--card-shadow);min-width:0}
@@ -684,7 +686,7 @@ class EnergyCockpitPanel extends HTMLElement {
     return {
       ...d, hour: e, snapshot: e.snapshot, stale: [], price: e.price,
       cost_rate: e.price == null ? null : (e.snapshot.grid_import / 1000) * e.price,
-      sources: { pv: d.sources.pv.map((p, i) => ({ ...p, w: e.pv?.[i] ?? null })), battery: d.sources.battery && { ...d.sources.battery, soc: e.battery_soc } },
+      sources: { pv: d.sources.pv.map((p, i) => ({ ...p, w: e.pv?.[i] ?? null })), battery: d.sources.battery && { ...d.sources.battery, soc: e.battery_soc }, balcony: d.sources.balcony && { ...d.sources.balcony, soc: e.bank_soc } },
       consumers: d.consumers.map((c, i) => ({ ...c, w: e.consumers?.[i] ?? null })),
       ev: d.ev && { ...d.ev, w: e.ev, soc: e.ev_soc },
     };
@@ -772,7 +774,7 @@ class EnergyCockpitPanel extends HTMLElement {
     const num = (v) => (v == null ? "" : (de ? String(Math.round(v * 100) / 100).replace(".", ",") : String(Math.round(v * 100) / 100)));
     const q = (x) => (/[";,\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x);
     const timeZone = this._haTz();
-    const head = ["time", "utc_offset", "kind", "house_w", "grid_import_w", "grid_export_w", "pv_w", "battery_charge_w", "battery_discharge_w", "rest_w", "battery_soc", "price_eur_kwh",
+    const head = ["time", "utc_offset", "kind", "house_w", "grid_import_w", "grid_export_w", "pv_w", "battery_charge_w", "battery_discharge_w", "rest_w", "battery_soc", ...(d.sources.balcony ? ["balcony_soc"] : []), "price_eur_kwh",
       ...d.sources.pv.map((p) => `${p.name} (W)`), ...d.consumers.map((c) => `${c.name} (W)`), ...(d.ev ? [`${d.ev.charger_name || d.ev.name} (W)`] : [])];
     const lines = rows.map((e) => {
       const s = e.snapshot || {};
@@ -780,7 +782,7 @@ class EnergyCockpitPanel extends HTMLElement {
       const at = new Date(e.t);
       const local = at.toLocaleString("sv-SE", { timeZone, hour12: false }).slice(0, 16);
       const offset = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset" }).formatToParts(at).find((x) => x.type === "timeZoneName").value.slice(3) || "+00:00";
-      return [local, offset, e.kind, ...[s.house, s.grid_import, s.grid_export, s.pv_total, s.battery_charge, s.battery_discharge, s.rest, e.battery_soc, e.price].map(num),
+      return [local, offset, e.kind, ...[s.house, s.grid_import, s.grid_export, s.pv_total, s.battery_charge, s.battery_discharge, s.rest, e.battery_soc, ...(d.sources.balcony ? [e.bank_soc] : []), e.price].map(num),
         ...d.sources.pv.map((_, i) => num(e.pv?.[i])), ...d.consumers.map((_, i) => num(e.consumers?.[i])), ...(d.ev ? [num(e.ev)] : [])].join(sep);
     });
     const blob = new Blob(["\ufeff" + [head.map(q).join(sep), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" });
@@ -885,7 +887,7 @@ class EnergyCockpitPanel extends HTMLElement {
           </div>
           <div class="grid2 nowx"><section class="card today" id="today" hidden></section><section class="card next" id="next" hidden></section></div>
         </section>
-        <section id="pl" hidden><h2 class="sr">${t("tab.plan")}</h2><div class="phead" id="phead" hidden></div><div class="stack"><div class="pgrid"><section class="card ahead" id="ahead" hidden></section><section class="card" id="bat" hidden></section></div><section class="card" id="tips" hidden></section></div></section>
+        <section id="pl" hidden><h2 class="sr">${t("tab.plan")}</h2><div class="phead" id="phead" hidden></div><div class="stack"><div class="pgrid"><section class="card ahead" id="ahead" hidden></section><section class="card" id="bat" hidden></section><section class="card" id="bal" hidden></section></div><section class="card" id="tips" hidden></section></div></section>
         <section id="au" hidden><h2 class="sr">${t("tab.car")}</h2><div class="stack"><section class="card car x vb" id="car" hidden><div id="carx"></div><div class="carcols" id="carcols"><div class="sched" id="sched" hidden></div><div class="sched carset" id="carset" hidden></div></div></section><section class="card evlog" id="evlog" hidden></section>`
           + `<section class="card empty" id="noev" hidden><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><h2>${esc(t("car.none.title"))}</h2><p>${esc(t("car.none.text"))}</p>${admin ? `<button type="button" class="btn primary" data-act="goto" data-tab="einstellungen">${uiIcon("gear", 18)}${esc(t("settings"))}</button>` : ""}</section></div></section>
         <section id="bi" hidden><h2 class="sr">${t("tab.balance")}</h2><div class="per" id="per"></div><div class="stack"><section class="card" id="day" hidden></section><section class="card" id="balance" hidden></section></div></section>
@@ -1144,7 +1146,7 @@ class EnergyCockpitPanel extends HTMLElement {
     if (idx.length < 2) return null;
     const live = {
       snapshot: d.snapshot, pv: d.sources.pv.map((p) => p.w), consumers: d.consumers.map((c) => c.w),
-      ev: d.ev?.w ?? null, battery_soc: d.sources.battery?.soc ?? null,
+      ev: d.ev?.w ?? null, battery_soc: d.sources.battery?.soc ?? null, bank_soc: d.sources.balcony?.soc ?? null,
     };
     const v = idx.map((i) => { const e = i === h.now_index ? live : h.hours[i]; return e.snapshot || i === h.now_index ? get(e) ?? null : null; });
     const fc = idx.findIndex((i) => h.hours[i].kind === "forecast");
@@ -1152,7 +1154,7 @@ class EnergyCockpitPanel extends HTMLElement {
     return { v, fc: fc < 0 ? null : fc, sel: sel < 0 ? null : sel, now: idx.indexOf(h.now_index), first: h.hours[idx[0]].hour, ...range };
   }
 
-  // merge: the tiles show a storage with its own modules as one tile (the ribbons keep both apart).
+  // merge: the tiles show a balcony plant and its storage as one tile (the ribbons keep both apart).
   _stations(vertical, merge = false) {
     const d = this._shown, s = d.snapshot, fmt = (w) => this._fmt(w);
     const mix = s.mix || { sun: 0, battery: 0, grid: 0 };
@@ -1161,53 +1163,65 @@ class EnergyCockpitPanel extends HTMLElement {
     const pvKeys = d.sources.pv.map((_, i) => `pv${i}`);
     const share = (part, total) => (total > 0 ? part / total : 0);
     const sources = [];
-    // The storage's own modules sit behind it: only its AC exchange with the house is a line.
+    // The balcony modules sit behind their storage: only its AC exchange with the house is a line.
     // ac > 0: it gives to the house, ac < 0: it takes from the house.
-    const own = merge && d.sources.battery ? d.sources.pv.findIndex((p) => p.own) : -1;
+    const own = merge && d.sources.balcony ? d.sources.pv.findIndex((p) => p.own) : -1;
     const modW = own < 0 ? 0 : Math.max(0, d.sources.pv[own].w ?? 0);
-    const flow = (s.battery_discharge ?? 0) - (s.battery_charge ?? 0) + modW;
+    const flow = (s.bank_discharge ?? 0) - (s.bank_charge ?? 0) + modW;
     const ac = own < 0 || Math.abs(flow) < 1 ? 0 : flow;
     const modOut = Math.max(0, Math.min(modW, ac)); // module power that goes on into the house
     const roofKeys = pvKeys.filter((_, i) => i !== own);
-    const pvTags = modOut > 0 ? [...roofKeys, "bat"] : roofKeys;
+    const pvTags = modOut > 0 ? [...roofKeys, "bal"] : roofKeys;
+    const batTags = [...(d.sources.battery ? ["bat"] : []), ...(d.sources.balcony ? ["bal"] : [])];
     let bank = null;
 
     d.sources.pv.forEach((p, i) => {
       const w = p.w ?? 0, series = this._series((e) => e.pv?.[i]);
       const peak = series ? Math.max(0, ...series.v.slice(0, series.fc ?? undefined).filter((x) => x != null)) : 0;
-      // The battery's own modules feed the battery, not the house directly.
-      const label = p.own && !p.named ? t("n.bankPv") : p.name;
+      // Behind a storage the modules feed that, not the house directly. Without an own name the plant is called what it is.
+      const label = p.own ? t("n.bankPv") : p.balcony && !p.named ? t("n.bal") : p.name;
       if (i === own) {
         // Forecast hours carry no value for the modules: a dash, not "unavailable".
-        bank = { id: p.id, label: p.named ? p.name : t("bank.mods"), title: p.named ? p.name : t("bank.modsTitle"), w: modW, na: p.w == null, fc: d.hour?.kind === "forecast", peak, series, icon: ICONS[p.sym] ? p.sym : guessPv(p.name, p.id), ac };
+        bank = { id: p.id, label: t("bank.mods"), title: t("bank.modsTitle"), w: modW, na: p.w == null, fc: d.hour?.kind === "forecast", peak, series, icon: ICONS[p.sym] ? p.sym : guessPv(p.name, p.id), ac };
         return;
       }
       sources.push({ k: pvKeys[i], id: p.id, label, sub: peak > 0 ? t("st.peak", { v: fmt(peak) }) : t("n.sun"), state: w > 0 ? "on" : "idle", pill: t(w > 0 ? "pill.on" : "pill.idle"), value: w, na: p.w == null, c: "pv", icon: ICONS[p.sym] ? p.sym : guessPv(p.name, p.id), dir: "in", peak,
-        series, lanes: [{ c: "pv", w, share: 1, title: p.own ? `${label}: ${fmt(w)}` : `${p.name} → ${t("n.house")}: ${fmt(w)}`, tags: [] }] });
+        series, lanes: [{ c: "pv", w, share: 1, title: p.own ? `${label}: ${fmt(w)}` : `${label} → ${t("n.house")}: ${fmt(w)}`, tags: [] }] });
     });
 
-    const bat = d.sources.battery;
-    if (bat) {
-      const charging = s.battery_charge > 0;
-      const v = charging ? s.battery_charge : s.battery_discharge;
-      // With own modules the line carries the AC exchange; the module part never is on it while charging.
-      const sunIn = bank ? Math.max(0, s.pv_to_battery - (s.bank_dc || 0)) : s.pv_to_battery;
-      const takes = bank ? ac < 0 : charging;
+    // The home battery and the balcony storage, each with its own part of what charges and gives.
+    const dc = s.bank_dc || 0; // balcony modules straight into their storage: nothing else can take that
+    const acCharge = Math.max(0, (s.battery_charge ?? 0) - dc);
+    const net = (a, b) => (a - b < 0.5 ? 0 : a - b); // both together minus one: no leftovers of rounding
+    const storage = (k, bat, label, charge, discharge, soc) => {
+      const mods = k === "bal" ? bank : null, inner = k === "bal" ? dc : 0;
+      const charging = charge > 0, v = charging ? charge : discharge;
+      // What it takes from the house network, split like everything that charges now.
+      const part = acCharge > 0 ? Math.max(0, charge - inner) / acCharge : 0;
+      const sunAc = Math.max(0, s.pv_to_battery - dc) * part, gridIn = s.grid_to_battery * part;
+      // With its modules in the tile the line carries the AC exchange; the module part never is on it while charging.
+      const sunIn = mods ? sunAc : sunAc + inner, takes = mods ? ac < 0 : charging, all = mods ? -ac : v;
       const lanes = takes
-        ? [{ c: "pv", w: sunIn, share: share(sunIn, bank ? -ac : v), title: `${t("n.sun")} → ${t("n.bat")}: ${fmt(sunIn)}`, tags: roofKeys },
-           { c: "grid", w: s.grid_to_battery, share: share(s.grid_to_battery, bank ? -ac : v), title: `${t("n.grid")} → ${t("n.bat")}: ${fmt(s.grid_to_battery)}`, tags: ["grid"] }]
-        : bank
-          ? [{ c: "pv", w: modOut, share: share(modOut, ac), title: `${bank.label} → ${t("n.house")}: ${fmt(modOut)}`, tags: [] },
+        ? [{ c: "pv", w: sunIn, share: share(sunIn, all), title: `${t("n.sun")} → ${label}: ${fmt(sunIn)}`, tags: roofKeys },
+           { c: "grid", w: gridIn, share: share(gridIn, all), title: `${t("n.grid")} → ${label}: ${fmt(gridIn)}`, tags: ["grid"] }]
+        : mods
+          ? [{ c: "pv", w: modOut, share: share(modOut, ac), title: `${mods.label} → ${t("n.house")}: ${fmt(modOut)}`, tags: [] },
              { c: "bat", w: Math.max(0, ac - modOut), share: share(ac - modOut, ac), title: `${t("n.bat")} → ${t("n.house")}: ${fmt(ac - modOut)}`, tags: [] }]
-          : [{ c: "bat", w: s.battery_discharge, share: 1, title: `${t("n.bat")} → ${t("n.house")}: ${fmt(s.battery_discharge)}`, tags: [] }];
+          : [{ c: "bat", w: discharge, share: 1, title: `${label} → ${t("n.house")}: ${fmt(discharge)}`, tags: [] }];
       const kwh = (x) => x.toLocaleString(this._lang, { maximumFractionDigits: 1 });
       const sub = bat.soc != null && bat.capacity_kwh ? t("st.batOf", { a: kwh(bat.soc / 100 * bat.capacity_kwh), b: kwh(bat.capacity_kwh) }) : "";
       const state = charging ? "charging" : v > 0 ? "discharging" : "rest";
-      sources.push({ k: "bat", id: bat.id, label: t("n.bat"), sub, state, pill: t(`pill.${state}`), soc: bat.soc, reserve: bat.reserve, value: v, c: charging ? "bat-in" : "bat", icon: "bat", dir: takes ? "out" : "in", lanes,
-        ...(bank ? { bank, flow: Math.abs(ac) } : {}),
-        keep: bat.soc != null || !!bank && (bank.na || bank.w > 0 || ac !== 0), // the charge level matters even while the battery rests
-        series: this._series((e) => e.battery_soc, { lo: 0, hi: 100, unit: "pct" }) });
-    }
+      // Where its discharge goes, in the proportions of both together.
+      const out = share(discharge, s.battery_discharge);
+      sources.push({ k, id: bat.id, label, sub, state, pill: t(`pill.${state}`), soc: bat.soc, reserve: bat.reserve, value: v, c: charging ? "bat-in" : "bat", icon: mods?.icon || "bat", dir: takes ? "out" : "in", lanes,
+        sunAc, toHouse: s.battery_to_house * out, toGrid: s.battery_to_grid * out,
+        ...(mods ? { bank: mods, flow: Math.abs(ac) } : {}),
+        keep: bat.soc != null || !!mods && (mods.na || mods.w > 0 || ac !== 0), // the charge level matters even while the battery rests
+        series: this._series(soc, { lo: 0, hi: 100, unit: "pct" }) });
+    };
+    const bal = d.sources.balcony, bc = s.bank_charge ?? 0, bd = s.bank_discharge ?? 0;
+    if (bal) storage("bal", bal, bal.named ? bal.name : t("n.bal"), bc, bd, (e) => e.bank_soc);
+    if (d.sources.battery) storage("bat", d.sources.battery, t("n.bat"), net(s.battery_charge ?? 0, bc), net(s.battery_discharge ?? 0, bd), (e) => e.battery_soc);
 
     const exp = s.grid_export > 0;
     const price = (eur) => (eur == null ? "" : `${(Math.round(eur * 1000) / 10 || 0).toLocaleString(this._lang, { maximumFractionDigits: 1 })} ct/kWh`);
@@ -1219,14 +1233,14 @@ class EnergyCockpitPanel extends HTMLElement {
       value: exp ? s.grid_export : s.grid_import ?? 0, c: exp ? "ret" : "grid", dir: exp ? "out" : "in",
       lanes: exp
         ? [{ c: "pv", w: s.pv_to_grid, share: share(s.pv_to_grid, s.grid_export), title: `${t("n.sun")} → ${t("n.grid")}: ${fmt(s.pv_to_grid)}`, tags: pvTags },
-           { c: "bat", w: s.battery_to_grid, share: share(s.battery_to_grid, s.grid_export), title: `${t("n.bat")} → ${t("n.grid")}: ${fmt(s.battery_to_grid)}`, tags: ["bat"] }]
+           { c: "bat", w: s.battery_to_grid, share: share(s.battery_to_grid, s.grid_export), title: `${t("n.bat")} → ${t("n.grid")}: ${fmt(s.battery_to_grid)}`, tags: batTags }]
         : [{ c: "grid", w: s.grid_import ?? 0, share: 1, na: gridNa, title: `${t("n.grid")} → ${t("n.house")}: ${gridNa ? t("estimated") : fmt(s.grid_import)}`, tags: [] }],
     });
 
     // Consumers carry one lane per origin, in the proportions of the house mix.
     const origin = (name, w, na) => [
       { c: "pv", s: mix.sun, tags: pvTags, n: t("n.sun") },
-      { c: "bat", s: mix.battery, tags: ["bat"], n: t("n.bat") },
+      { c: "bat", s: mix.battery, tags: batTags, n: t("n.bat") },
       { c: "grid", s: mix.grid, tags: ["grid"], n: t("n.grid"), na: gridNa },
     ].filter((l) => l.s > 0.01).map((l) => ({ c: l.c, w: w * l.s, share: l.s, na: l.na || na, tags: l.tags, title: `${l.n} → ${name}: ${l.na ? t("estimated") : fmt(w * l.s)}` }));
     const ofHouse = (w) => (s.house > 0 && w > 0 ? t("st.ofHouse", { p: Math.round(Math.min(1, w / s.house) * 100) }) : "");
@@ -1271,12 +1285,11 @@ class EnergyCockpitPanel extends HTMLElement {
     // Surplus: solar left after the house without the car. It goes to the battery, the car or the grid;
     // those targets form their own group and their solar lines turn green.
     const evW = s.ev ?? d.ev?.w ?? 0;
-    const dc = s.bank_dc || 0; // own modules straight into the battery: nothing else can take that
     const sur = s.house == null ? 0 : Math.min(s.pv_total, Math.max(0, s.pv_total - dc - (s.house - evW)));
     const grouped = sur >= 50;
     if (grouped) {
       for (const st of destinations) {
-        if (!["bat", "grid", "ev"].includes(st.k) || (st.k === "bat" && s.pv_to_battery - dc < 50)) continue;
+        if (!["bat", "bal", "grid", "ev"].includes(st.k) || (st.sunAc != null && st.sunAc < 50)) continue;
         st.grp = "sur";
         for (const lane of st.lanes) if (lane.c === "pv") lane.tone = "ok";
       }
@@ -1637,13 +1650,15 @@ class EnergyCockpitPanel extends HTMLElement {
     const lab = (i) => (i === ni ? t("now") : `${this._dayKey(H[i].day) === "today" ? "" : `${t(`dayl.${this._dayKey(H[i].day)}`)} `}${t("hour", { h: H[i].hour })}`);
     const out = [], add = (i, c, text, at = lab(i), key = ms(i)) => out.push({ key, at, c, text });
     // Battery: reserve reached (shown at the end of that hour, as in the planning tab) or full.
-    const b = d.sources.battery, o = b?.outlook;
-    if (o?.reserve_at && live.battery_discharge > 0) {
+    for (const [b, soc, gives, name] of [[d.sources.battery, "battery_soc", live.battery_discharge - (live.bank_discharge ?? 0), "next."], [d.sources.balcony, "bank_soc", live.bank_discharge ?? 0, "next.bal."]]) {
+    const o = b?.outlook;
+    if (o?.reserve_at && gives >= 1) {
       const i = H.findIndex((e) => e.day === o.reserve_at.day && e.hour === o.reserve_at.hour);
-      if (i >= ni && i <= end) add(i, "bat", t("next.reserve"), i + 1 < H.length ? lab(i + 1) : lab(i), ms(i) + 3600e3);
+      if (i >= ni && i <= end) add(i, "bat", t(`${name}reserve`), i + 1 < H.length ? lab(i + 1) : lab(i), ms(i) + 3600e3);
     }
     if (b?.soc != null && b.soc < 98) {
-      for (let i = ni + 1; i <= end; i++) if (H[i].battery_soc >= 98) { add(i, "bat-in", t("next.full")); break; }
+      for (let i = ni + 1; i <= end; i++) if (H[i][soc] >= 98) { add(i, "bat-in", t(`${name}full`)); break; }
+    }
     }
     // Sun: the next surplus run, sunset and sunrise.
     const pv = (i) => snap(i)?.pv_total ?? 0, spare = (i) => pv(i) - (snap(i)?.house ?? 0);
@@ -1675,7 +1690,7 @@ class EnergyCockpitPanel extends HTMLElement {
     const box = this.shadowRoot.getElementById("next");
     const evs = this._nextEvents();
     // "Battery empty at 13:00" is already in the list: show the next recommendation instead.
-    const raw = this._tips(), dup = evs.some((x) => x.c === "bat" && x.text === t("next.reserve"));
+    const raw = this._tips(), dup = evs.some((x) => x.c === "bat" && x.text === t(this._data.sources.battery ? "next.reserve" : "next.bal.reserve"));
     const tips = [...raw.filter((x) => !(dup && x.id === "bat_empty")), ...raw.filter((x) => dup && x.id === "bat_empty")].map(tipText);
     box.hidden = !this._hist && !tips.length;
     if (box.hidden) return;
@@ -1761,7 +1776,7 @@ class EnergyCockpitPanel extends HTMLElement {
 
   _renderTips() {
     // "Battery empty at 20:00" stands in the battery card next to it already.
-    const shown = !!this._data?.sources?.battery?.outlook?.reserve_at;
+    const src = this._data?.sources, shown = !!(src?.battery || src?.balcony)?.outlook?.reserve_at;
     const box = this.shadowRoot.getElementById("tips"), tips = this._tips().filter((x) => !(shown && x.id === "bat_empty"));
     box.hidden = !tips.length;
     if (box.hidden) return;
@@ -1899,17 +1914,17 @@ class EnergyCockpitPanel extends HTMLElement {
       const lanes = (st.lanes || []).filter((l) => l.w > 0);
       // A device with its own counter: exact kWh instead of the sum of the hourly means.
       const counted = k.startsWith("c") && !d.hour ? this._hist?.consumer_energy?.[id] : null;
-      if (k === "bat") {
-        const b = this._data.sources.battery, live = !d.hour; // fault and temperature have no past hours
+      if (k === "bat" || k === "bal") {
+        const b = this._data.sources[k === "bat" ? "battery" : "balcony"], live = !d.hour; // fault and temperature have no past hours
         const from = st.state !== "charging" ? "" : this._mix([
           ...(st.bank ? [{ n: st.bank.title, c: "pv", w: s.bank_dc || 0 }] : []),
           ...(st.dir === "out" ? lanes.map((l) => ({ n: NAMES[l.na ? "idle" : l.c], c: l.na ? "idle" : l.c, w: l.w })) : [])], true);
         body = big(st.value, t(st.state === "charging" ? "sh.batCharging" : st.state === "discharging" ? "sh.batDischarging" : "sh.batIdle"))
           + (live && b.fault ? `<p class="sub pvfault">${uiIcon("warn", 16)} ${esc(t("sh.pvFault", { s: b.fault.state === "on" ? b.fault.name : b.fault.state }))}</p>` : "")
           + (b.soc != null ? this._line(st.c, b.soc, null, { aria: t("sh.batAria", { p: `${Math.round(b.soc)} %` }), marks: [{ v: b.soc, html: `<b>${Math.round(b.soc)} %</b>${esc(t("now"))}` }, { v: b.reserve, dn: true, html: esc(t("reserve", { p: `${Math.round(b.reserve)} %` })) }] }, `<span class="res" style="left:${b.reserve}%"></span>`) : "")
-          + `<div class="stats">${b.stored_kwh != null ? this._stat(t("sh.stored"), this._kwh(b.stored_kwh, 2)) : ""}${b.hours_left != null && s.battery_discharge > 0 ? this._stat(t("sh.lasts"), this._dur(b.hours_left * 60)) : ""}${b.outlook?.soc_peak_today > (b.soc ?? 100) + 1 ? this._stat(t("sh.todayUpTo"), `${Math.round(b.outlook.soc_peak_today)} %`) : ""}${live && b.temp ? this._stat(t("sh.temp"), `${b.temp.value.toLocaleString(this._lang, { maximumFractionDigits: 1 })} ${b.temp.unit}`) : ""}</div>`
+          + `<div class="stats">${b.stored_kwh != null ? this._stat(t("sh.stored"), this._kwh(b.stored_kwh, 2)) : ""}${b.hours_left != null && st.state === "discharging" ? this._stat(t("sh.lasts"), this._dur(b.hours_left * 60)) : ""}${b.outlook?.soc_peak_today > (b.soc ?? 100) + 1 ? this._stat(t("sh.todayUpTo"), `${Math.round(b.outlook.soc_peak_today)} %`) : ""}${live && b.temp ? this._stat(t("sh.temp"), `${b.temp.value.toLocaleString(this._lang, { maximumFractionDigits: 1 })} ${b.temp.unit}`) : ""}</div>`
           + (from ? `<h4>${esc(t("sh.chargesFrom"))}</h4>${from}` : "")
-          + (st.state === "discharging" ? this._mix([{ n: t("n.house"), c: "bat", w: s.battery_to_house }, { n: t("n.feedIn"), c: "bat", w: s.battery_to_grid }], true) : "")
+          + (st.state === "discharging" ? this._mix([{ n: t("n.house"), c: "bat", w: st.toHouse }, { n: t("n.feedIn"), c: "bat", w: st.toGrid }], true) : "")
           + (series ? `<h4>${esc(t("sh.socToday"))}</h4>${this._chart(series, st.c, t("hv.soc"))}` : "")
           + (st.bank ? `<h4>${esc(st.bank.title)}</h4>${big(st.bank.na ? null : st.bank.w)}${this._pvFigures(d, st.bank.id, st.bank.na ? null : st.bank.w, st.bank.peak, st.bank.series)}${this._chart(st.bank.series, "pv", st.bank.title, "bank")}` : "");
         if (st.bank) acts.push(`<button type="button" class="btn" data-act="more-info" data-id="${esc(st.bank.id)}">${uiIcon("history", 18)}${esc(st.bank.title)}</button>`);
@@ -1940,7 +1955,7 @@ class EnergyCockpitPanel extends HTMLElement {
           + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, col, st.label)}` : "");
         if (ev) acts.push(`<button type="button" class="btn" data-act="goto" data-tab="auto">${tileIcon("car")}${esc(t("sh.plan"))}</button>`);
       }
-      if (k === "bat") acts.push(`<button type="button" class="btn" data-act="goto" data-tab="planen">${esc(t("sh.batOutlook"))}</button>`);
+      if (k === "bat" || k === "bal") acts.push(`<button type="button" class="btn" data-act="goto" data-tab="planen">${esc(t("sh.batOutlook"))}</button>`);
     }
     if (id) acts.push(`<button type="button" class="btn" data-act="more-info" data-id="${esc(id)}">${uiIcon("history", 18)}${esc(t("sh.history"))}</button>`);
     // The shell is built once per opening, so its slide-in runs once; values update inside it.
@@ -2289,7 +2304,7 @@ class EnergyCockpitPanel extends HTMLElement {
           step("share", `<output>${share} %</output>`, t("x.r.shareN")),
           full != null ? `<span class="xneed" aria-hidden="true"><i class="s" style="width:${share}%"></i><i class="g" style="width:${100 - share}%"></i></span>`
             + `<span class="xneedk"><span><i class="s"></i>${esc(t("x.r.sun"))} <b>${esc(kwT(sunKw))}</b></span><span><i class="g"></i>${esc(t("x.r.grid"))} <b>${esc(kwT(gridKw))}</b></span></span>` : "");
-        if (this._data.sources?.battery) html += row("battery", "b", esc(t("x.r.bat")), esc(t(bat == null ? "x.r.batOff" : "x.r.batOn")), step("bat", `<output>${bat == null ? esc(t("x.r.never")) : `${bat} %`}</output>`, t("x.r.batN")));
+        if (this._data.sources?.battery || this._data.sources?.balcony) html += row("battery", "b", esc(t("x.r.bat")), esc(t(bat == null ? "x.r.batOff" : "x.r.batOn")), step("bat", `<output>${bat == null ? esc(t("x.r.never")) : `${bat} %`}</output>`, t("x.r.batN")));
         html += `<li><span class="ic e">${uiIcon("plug", 18)}</span><p>${esc(t("x.r.plug"))}<small>${esc(t(`x.r.plug.${plug}`))}</small></p>`
           + `<span class="seg xplug" role="group" aria-label="${esc(t("x.r.plug"))}">${["last", "smart", "now", "off"].map((k) => `<button type="button" data-x="plug-${k}" aria-pressed="${plug === k}"${dis}>${esc(t(k === "last" ? "x.plug.last" : `x.st.${k}`))}</button>`).join("")}</span></li>`;
         // Dry run beside another control: the cockpit works everything out, but switches nothing.
@@ -2787,19 +2802,31 @@ class EnergyCockpitPanel extends HTMLElement {
     }
   }
 
+  // The home battery and the balcony storage, each on a card of its own.
   _renderBattery() {
-    const box = this.shadowRoot.getElementById("bat");
-    const b = this._data.sources.battery, s = this._data.snapshot;
-    box.hidden = !b || b.soc == null;
+    const s = this._data.snapshot, { battery, balcony } = this._data.sources, bc = s.bank_charge ?? 0, bd = s.bank_discharge ?? 0;
+    const net = (a, b) => (a - b < 0.5 ? 0 : a - b);
+    this._storageCard("bat", battery, net(s.battery_charge, bc), net(s.battery_discharge, bd), "battery_soc");
+    this._storageCard("bal", balcony, bc, bd, "bank_soc");
+  }
+
+  _storageCard(id, b, charge, discharge, soc) {
+    const box = this.shadowRoot.getElementById(id);
+    // The balcony card also holds the control, so it stays without a charge level.
+    box.hidden = !b || (b.soc == null && !b.bank);
     if (box.hidden) return;
+    if (b.soc == null) {
+      this._put(box, `<div class="chead"><span class="cico" style="--c:var(--mute)">${tileIcon("balcony")}</span><h3>${esc(b.name)}</h3></div>${this._bankHtml(b.bank)}`);
+      return;
+    }
     const pct = (v) => `${Math.round(v)} %`, o = b.outlook, peak = o?.soc_peak_today;
-    const charging = s.battery_charge > 0, c = charging ? "bat-in" : "bat";
-    const badge = charging ? t("bat.charging", { x: this._fmt(s.battery_charge) }) : s.battery_discharge > 0 ? t("bat.discharging", { x: this._fmt(s.battery_discharge) }) : t("pill.rest");
+    const charging = charge > 0, c = charging ? "bat-in" : "bat";
+    const badge = charging ? t("bat.charging", { x: this._fmt(charge) }) : discharge > 0 ? t("bat.discharging", { x: this._fmt(discharge) }) : t("pill.rest");
     const goal = peak != null && peak > b.soc + 1 ? peak : null;
     // Time as the value, the day below it: "19 Uhr" / "heute" fits the small stat box in every language.
     // Already at the reserve: it is reached now, not at the hour the forecast falls below it.
     const reserveAt = b.reserve != null && b.soc <= b.reserve + 0.5 && !charging ? [t("now"), ""] : o?.reserve_at ? [t("hour", { h: o.reserve_at.hour + 1 }), t(`dayl.${o.reserve_at.day === this._hist?.hours[this._hist.now_index]?.day ? "today" : "tomorrow"}`)] : null;
-    this._put(box, `<div class="chead"><span class="cico" style="--c:var(--${c})">${tileIcon("bat")}</span><h3>${esc(b.name)}</h3><span class="badge" style="--c:var(--${charging || s.battery_discharge > 0 ? c : "mute"})">${esc(badge)}</span>`
+    this._put(box, `<div class="chead"><span class="cico" style="--c:var(--${c})">${tileIcon(id === "bal" ? "balcony" : "bat")}</span><h3>${esc(b.name)}</h3><span class="badge" style="--c:var(--${charging || discharge > 0 ? c : "mute"})">${esc(badge)}</span>`
       + (!b.capacity_kwh ? info(t("bat.capHint"), t("bat.capHintLabel")) : "") + "</div>"
       + this._line(c, b.soc, goal, {
         aria: t("bat.aria", { soc: pct(b.soc), goal: goal != null ? pct(goal) : "", res: pct(b.reserve) }),
@@ -2813,10 +2840,10 @@ class EnergyCockpitPanel extends HTMLElement {
       // What is stored stands at the bar; the tiles say what comes. Without an outlook, the stored energy.
       + `<div class="stats">${b.stored_kwh != null && !reserveAt && o?.soc_sunset == null ? this._stat(t("sh.stored"), this._kwh(b.stored_kwh, 2), b.capacity_kwh ? t("bat.of", { x: this._kwh(b.capacity_kwh, 1) }) : "", "",
         { ic: "bat", c: "bat", bar: b.capacity_kwh ? [["bat", b.stored_kwh / b.capacity_kwh]] : null }) : ""}`
-      + (s.battery_discharge > 0 && b.hours_left != null ? this._stat(t("sh.lasts"), this._dur(b.hours_left * 60)) : "")
+      + (discharge > 0 && b.hours_left != null ? this._stat(t("sh.lasts"), this._dur(b.hours_left * 60)) : "")
       + (reserveAt ? this._stat(t("bat.reserveAt"), reserveAt[0], reserveAt[1] || "") : "")
       + (o?.soc_sunset != null ? this._stat(t("bat.sunset"), pct(o.soc_sunset)) : "") + "</div>"
-      + this._socCurve(b, c)
+      + this._socCurve(b, c, soc)
       + this._bankHtml(b.bank));
   }
 
@@ -2862,13 +2889,14 @@ class EnergyCockpitPanel extends HTMLElement {
 
   // Charge level over the last and next 24 hours: measured as a solid line with a soft area,
   // the forecast dashed, the reserve as a faint rule and "now" as a vertical mark.
-  _socCurve(b, c) {
+  _socCurve(b, c, key) {
+    const hv = key === "bank_soc" ? "socb" : "soc";
     const h = this._hist;
     if (!h) return "";
     const ni = h.now_index, from = Math.max(0, ni - 24), to = Math.min(h.hours.length - 1, ni + 24);
     const pts = [];
     for (let i = from; i <= to; i++) {
-      const v = i === ni ? b.soc : h.hours[i].battery_soc;
+      const v = i === ni ? b.soc : h.hours[i][key];
       pts.push(v == null ? null : Math.max(0, Math.min(100, v)));
     }
     if (pts.filter((v) => v != null).length < 3) return "";
@@ -2885,14 +2913,14 @@ class EnergyCockpitPanel extends HTMLElement {
     };
     const past = path(0, ni - from), fc = path(ni - from, n - 1);
     const lab = (i) => { const e = h.hours[i]; return `${t(`dayl.${this._dayKey(e.day)}`)} ${t("hour", { h: e.hour })}`; };
-    this._hv.soc = {
+    this._hv[hv] = {
       n, line: true, c,
       at: (i) => (pts[i] == null ? null : {
         y: Number(y(pts[i])) / H,
         html: this._tipHtml(lab(from + i) + (from + i === ni ? ` · ${t("now")}` : from + i > ni ? ` · ${t("bat.forecast")}` : ""), [[c, t("hv.soc"), `${Math.round(pts[i])} %`]]),
       }),
     };
-    return `<div class="chart soc" style="--c:var(--${c})"><div class="socp"><span class="ymax" aria-hidden="true">100 %</span><span class="ymid" aria-hidden="true">50 %</span><svg data-hv="soc" viewBox="${-W / 2} 0 ${(n - 1) * W + W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(t("bat.curveAria") + ". " + t("soc.sum", { min: Math.round(Math.min(...pts.filter((v) => v != null))) + " %", max: Math.round(Math.max(...pts.filter((v) => v != null))) + " %" }))}">`
+    return `<div class="chart soc" style="--c:var(--${c})"><div class="socp"><span class="ymax" aria-hidden="true">100 %</span><span class="ymid" aria-hidden="true">50 %</span><svg data-hv="${hv}" viewBox="${-W / 2} 0 ${(n - 1) * W + W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(t("bat.curveAria") + ". " + t("soc.sum", { min: Math.round(Math.min(...pts.filter((v) => v != null))) + " %", max: Math.round(Math.max(...pts.filter((v) => v != null))) + " %" }))}">`
       + [100, 50].map((v) => `<line class="gl" x1="${-W / 2}" x2="${(n - 1) * W + W / 2}" y1="${y(v)}" y2="${y(v)}" vector-effect="non-scaling-stroke"/>`).join("")
       + (b.reserve != null ? `<line class="rs" x1="${-W / 2}" x2="${(n - 1) * W + W / 2}" y1="${y(b.reserve)}" y2="${y(b.reserve)}" vector-effect="non-scaling-stroke"/>` : "")
       + `<path class="ln" d="${past}" vector-effect="non-scaling-stroke"/><path class="ln fc" d="${fc}" vector-effect="non-scaling-stroke"/>`
@@ -2943,7 +2971,7 @@ class EnergyCockpitPanel extends HTMLElement {
   // The same tiles in the same order for a day, a month and a year. What the heading already says
   // (savings, own power) is not repeated here.
   _periodTiles(p, { kwh, cost, sun = null, sunBar = null, dyn = null }) {
-    const bat = !!this._data.sources.battery || p.battery_in_kwh > 0 || p.battery_out_kwh > 0;
+    const bat = !!this._data.sources.battery || !!this._data.sources.balcony || p.battery_in_kwh > 0 || p.battery_out_kwh > 0;
     const evCt = p.ev_ct_kwh ?? (p.ev_kwh > 0.5 && p.ev_cost_eur != null ? Math.round(p.ev_cost_eur / p.ev_kwh * 1000) / 10 : null);
     const none = (v) => (v > 0.05 ? kwh(v) : t("bal.none"));
     return this._stat(t("bal.pv"), kwh(p.pv_kwh), sun ?? (p.self_consumption != null ? t("bal.selfUsed", { p: this._pc(p.self_consumption) }) : ""), "",

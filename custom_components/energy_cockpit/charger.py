@@ -33,7 +33,8 @@ PHASE_DOWN_S = 120.0  # too little for three phases this long: down to one, befo
 PHASE_PAUSE_S = 600.0  # at least this long between two switches
 
 
-def available_w(ev_w: float | None, grid_w: float | None, battery_w: float | None, battery_helps: bool = False) -> float | None:
+def available_w(ev_w: float | None, grid_w: float | None, battery_w: float | None, battery_helps: bool = False,
+                bank_w: float | None = None, bank_helps: bool = False) -> float | None:
     """Power the car could take without grid import: what it takes now plus the export.
 
     grid: + import, - export; battery: + discharge, - charge. A home battery that discharges would
@@ -43,8 +44,10 @@ def available_w(ev_w: float | None, grid_w: float | None, battery_w: float | Non
     """
     if grid_w is None:
         return None
-    bat = battery_w or 0.0
-    return (ev_w or 0.0) - grid_w + (-min(0.0, bat) if battery_helps else -max(0.0, bat))
+    out = (ev_w or 0.0) - grid_w
+    for w, helps in ((battery_w or 0.0, battery_helps), (bank_w or 0.0, bank_helps)):
+        out += -min(0.0, w) if helps else -max(0.0, w)
+    return out
 
 
 def max_amps(entity_max: float, phases: int, max_kw: float | None) -> int:

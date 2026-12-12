@@ -20,13 +20,15 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_PV, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_CONSUMER_METERS, CONF_EV_POWER,
+    CONF_BALCONY_CAPACITY, CONF_BALCONY_EFFICIENCY, CONF_BALCONY_INVERT, CONF_BALCONY_MAX_DISCHARGE, CONF_BALCONY_RESERVE, CONF_BALCONY_SOC,
+    CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_CONSUMER_METERS, CONF_EV_POWER,
     CONF_EV_SOC, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE_ENTITY,
-    CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY, CONF_PV_EXTRAS, CONF_PV_POWER, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT, PRICE_UNITS,
+    CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY, CONF_PV_EXTRAS, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT, PRICE_UNITS,
 )
 from .calibrate import tuned
 from .model import Inputs, Snapshot, compute
 from .planner import simulate_battery
+from .roles import all_pv, bank_power, bank_pv, direct_pv
 from .prices import cheapest_window, hourly_prices
 
 _LOGGER = logging.getLogger(__name__)
@@ -47,11 +49,12 @@ def _neg(v: float | None, invert: bool) -> float | None:
 def _inputs_at(conf: dict[str, Any], means: dict[str, Series], t: datetime) -> Inputs:
     """Inputs for one hour from hourly means (powers already in W)."""
     get = lambda eid: means.get(eid, {}).get(t) if eid else None  # noqa: E731
-    bank_pv = conf.get(CONF_BATTERY_PV) if conf.get(CONF_BATTERY_POWER) else None
     return Inputs(
         grid=_neg(get(conf.get(CONF_GRID_POWER)), conf.get(CONF_GRID_INVERT, False)),
-        pv={e: get(e) for e in [*conf.get(CONF_PV_POWER, []), *([bank_pv] if bank_pv else [])]},
-        bank_pv=bank_pv,
+        pv={e: get(e) for e in all_pv(conf)},
+        bank=_neg(get(bank_power(conf)), conf.get(CONF_BALCONY_INVERT, False)),
+        bank_soc=get(conf.get(CONF_BALCONY_SOC)),
+        bank_pv=bank_pv(conf),
         battery=_neg(get(conf.get(CONF_BATTERY_POWER)), conf.get(CONF_BATTERY_INVERT, False)),
         battery_soc=get(conf.get(CONF_BATTERY_SOC)),
         ev=get(conf.get(CONF_EV_POWER)),
@@ -73,6 +76,7 @@ def _hour_entry(t: datetime, tz: tzinfo, kind: str, inp: Inputs | None, snap: Sn
             consumers=list(inp.consumers.values()),
             ev=inp.ev,
             battery_soc=inp.battery_soc,
+            bank_soc=inp.bank_soc,
             ev_soc=inp.ev_soc,
         )
     return entry
@@ -141,18 +145,23 @@ def build_timeline(
     price_at: Callable[[datetime], float | None],
     feed_in: float,
     battery_soc_now: float | None = None,
+    bank_soc_now: float | None = None,
+    bank_fc: Series | None = None,
 ) -> dict[str, Any]:
     """Assemble yesterday, today and tomorrow hour by hour.
 
     With a battery capacity and its current charge level, the forecast also runs the
-    battery: surplus charges it, deficits empty it down to the reserve.
+    battery: surplus charges it, deficits empty it down to the reserve. The balcony storage the
+    same, ahead of the home battery and only from its own modules (``bank_fc``, Wh). Without a
+    forecast of their own, their part comes from what they made so far. ``forecast_wh`` is the sun of
+    all systems, the balcony modules included.
     """
     today = now.astimezone(tz).replace(hour=0, minute=0, second=0, microsecond=0)
     yesterday = (today - timedelta(days=1)).replace(tzinfo=tz)
     day_after = (today + timedelta(days=2)).replace(tzinfo=tz)
     current = now.astimezone(dt_util.UTC).replace(minute=0, second=0, microsecond=0)
 
-    pv_ids = conf.get(CONF_PV_POWER, [])
+    pv_ids = direct_pv(conf)
     cons_ids = conf.get(CONF_CONSUMERS, [])
 
     # Snapshots for every finished hour of the profile window plus the timeline's past.
@@ -195,17 +204,32 @@ def build_timeline(
         cons = {e: (p["cons"][i] / p["n"] if p else 0.0) for i, e in enumerate(cons_ids)}
         future.append((t, load, fc or 0.0, cons))
 
-    capacity = conf.get(CONF_BATTERY_CAPACITY)
     reserve = float(conf.get(CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE))
-    run_battery = bool(conf.get(CONF_BATTERY_POWER) and capacity and battery_soc_now is not None)
+    bank_reserve = float(conf.get(CONF_BALCONY_RESERVE, DEFAULT_BATTERY_RESERVE))
+    run_battery = bool(conf.get(CONF_BATTERY_POWER) and conf.get(CONF_BATTERY_CAPACITY) and battery_soc_now is not None)
+    run_bank = bool(bank_power(conf) and conf.get(CONF_BALCONY_CAPACITY) and bank_soc_now is not None)
+    known = [(t, pv, load) for t, load, pv, _ in future if load is not None]
+    left = [(pv, load) for _, pv, load in known]
+    if run_bank and not bank_fc and (part := _module_part(conf, means)) is not None:
+        bank_fc = {t: pv * part for t, pv, _ in known}
+
+    def run(soc: float, floor: float, capacity: str, limit: str, efficiency: str, most: list[float] | None = None) -> dict[datetime, tuple[float, float]]:
+        """One battery through the forecast; what it takes or gives is gone for the next one."""
+        sim = simulate_battery(soc, float(conf[capacity]), floor, left, max_discharge_w=conf.get(limit),
+                               efficiency=float(conf.get(efficiency, 100)) / 100, max_charge_w=most)
+        left[:] = [(pv + min(0.0, flow), load - max(0.0, flow)) for (pv, load), (_, flow) in zip(left, sim)]
+        return {t: r for (t, _, _), r in zip(known, sim)}
+
     battery: dict[datetime, tuple[float, float]] = {}
-    if run_battery:
-        known = [(t, pv, load) for t, load, pv, _ in future if load is not None]
-        sim = simulate_battery(
-            battery_soc_now, float(capacity), reserve, [(pv, load) for _, pv, load in known],
-            max_discharge_w=conf.get(CONF_BATTERY_MAX_DISCHARGE), efficiency=float(conf.get(CONF_BATTERY_EFFICIENCY, 100)) / 100,
-        )
-        battery = {t: r for (t, _, _), r in zip(known, sim)}
+    bank: dict[datetime, tuple[float, float]] = {}
+    home_args = (battery_soc_now, reserve, CONF_BATTERY_CAPACITY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_EFFICIENCY)
+    if run_battery and not bank_fc:
+        battery = run(*home_args)
+    if run_bank:
+        bank = run(bank_soc_now, bank_reserve, CONF_BALCONY_CAPACITY, CONF_BALCONY_MAX_DISCHARGE, CONF_BALCONY_EFFICIENCY,
+                   [bank_fc.get(t, 0.0) for t, _, _ in known] if bank_fc else None)
+    if run_battery and bank_fc:
+        battery = run(*home_args)
 
     future_by_t = {f[0]: f for f in future}
     hours: list[dict[str, Any]] = []
@@ -221,11 +245,18 @@ def build_timeline(
                 hours.append(_hour_entry(t, tz, "forecast", None, None))
                 continue
             soc_after, flow = battery.get(t, (None, 0.0))
+            bank_soc, bank_flow = bank.get(t, (None, 0.0))
+            # The balcony modules' part of the sun reaches the house through their storage.
+            own = bank_pv(conf)
+            mods = 0.0 if not own else pv_total if not pv_ids else min(pv_total, (bank_fc or {}).get(t, 0.0))
             inp = Inputs(
-                grid=load - pv_total - flow,
-                pv={e: pv_total * pv_share[i] for i, e in enumerate(pv_ids)},
+                grid=round(load - pv_total - flow - bank_flow, 3),
+                pv={**{e: (pv_total - mods) * pv_share[i] for i, e in enumerate(pv_ids)}, **({own: mods} if own else {})},
+                bank_pv=own,
                 battery=flow if run_battery else None,
                 battery_soc=soc_after,
+                bank=bank_flow + mods if own or run_bank else None,
+                bank_soc=bank_soc,
                 ev=0.0,
                 consumers=cons,
             )
@@ -245,6 +276,7 @@ def build_timeline(
     return {
         "anomalies": _anomalies(past, cons_ids, today, current, tz),
         "battery_outlook": _battery_outlook(hours, today, tz, reserve) if run_battery else None,
+        "bank_outlook": _battery_outlook(hours, today, tz, bank_reserve, "bank_soc") if run_bank else None,
         "hours": hours,
         "now_index": next((i for i, h in enumerate(hours) if h["kind"] == "now"), None),
         "totals": {
@@ -326,18 +358,29 @@ def _anomalies(
     return {"base_load": base, "usage": usage, "runs": runs}
 
 
-def _battery_outlook(hours: list[dict[str, Any]], today: datetime, tz: tzinfo, reserve: float) -> dict[str, Any]:
+def _module_part(conf: dict[str, Any], means: dict[str, Series]) -> float | None:
+    """Which part of all the sun the modules behind the balcony storage make; None without data."""
+    own = means.get(bank_pv(conf) or "") or {}
+    others = [means.get(e) or {} for e in direct_pv(conf)]
+    if not others:
+        return 1.0
+    made = sum(max(0.0, w) for t, w in own.items() if any(t in o for o in others))
+    rest = sum(max(0.0, o.get(t, 0.0)) for t in own for o in others)
+    return made / (made + rest) if made > 0 and rest > 0 else None
+
+
+def _battery_outlook(hours: list[dict[str, Any]], today: datetime, tz: tzinfo, reserve: float, key: str = "battery_soc") -> dict[str, Any]:
     """Charge level at the last sunny forecast hour today, and when the reserve is reached."""
     day = today.date().isoformat()
     fc = [h for h in hours if h["kind"] == "forecast" and h.get("snapshot")]
     today_fc = [h for h in fc if h["day"] == day]
     sunny = [h for h in today_fc if h["snapshot"]["pv_total"] > 0]
-    peak = max((h["battery_soc"] for h in today_fc if h["battery_soc"] is not None), default=None)
+    peak = max((h[key] for h in today_fc if h[key] is not None), default=None)
     # When it gets there: the end of the first hour at the peak.
-    peak_at = next((h["hour"] + 1 for h in today_fc if peak is not None and h["battery_soc"] is not None and h["battery_soc"] >= peak - 0.05), None)
-    empty = next((h for h in fc if h["battery_soc"] is not None and h["battery_soc"] <= reserve + 0.5), None)
+    peak_at = next((h["hour"] + 1 for h in today_fc if peak is not None and h[key] is not None and h[key] >= peak - 0.05), None)
+    empty = next((h for h in fc if h[key] is not None and h[key] <= reserve + 0.5), None)
     return {
-        "soc_sunset": round(sunny[-1]["battery_soc"], 1) if sunny else None,
+        "soc_sunset": round(sunny[-1][key], 1) if sunny else None,
         "sunset_hour": sunny[-1]["hour"] + 1 if sunny else None,
         "soc_peak_today": round(peak, 1) if peak is not None else None,
         "peak_hour": peak_at,
@@ -347,8 +390,8 @@ def _battery_outlook(hours: list[dict[str, Any]], today: datetime, tz: tzinfo, r
 
 
 def _power_ids(conf: dict[str, Any]) -> list[str]:
-    ids = [conf.get(CONF_GRID_POWER), conf.get(CONF_BATTERY_POWER), conf.get(CONF_EV_POWER)]
-    ids += conf.get(CONF_PV_POWER, []) + conf.get(CONF_CONSUMERS, []) + [conf.get(CONF_BATTERY_PV)]
+    ids = [conf.get(CONF_GRID_POWER), conf.get(CONF_BATTERY_POWER), bank_power(conf), conf.get(CONF_EV_POWER)]
+    ids += all_pv(conf) + conf.get(CONF_CONSUMERS, [])
     return [i for i in dict.fromkeys(ids) if i]
 
 
@@ -385,7 +428,7 @@ async def async_statistics(
     if power is None:
         power = set(_power_ids(conf)) | {conf.get(CONF_HOUSE_POWER)} - {None}
     if other is None:
-        other = {conf.get(CONF_BATTERY_SOC), conf.get(CONF_EV_SOC), conf.get(CONF_PRICE_ENTITY)} - {None}
+        other = {conf.get(CONF_BATTERY_SOC), conf.get(CONF_BALCONY_SOC), conf.get(CONF_EV_SOC), conf.get(CONF_PRICE_ENTITY)} - {None}
     out: dict[str, Series] = {}
     for ids, units in ((power, {"power": "W"}), (other, None)):
         if not ids:
@@ -643,7 +686,7 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
         return {"available": False, "reason": "recorder"}
     today = dt_util.start_of_local_day(now)
     start = min(today - timedelta(days=PROFILE_DAYS), today - timedelta(days=1))
-    other = {conf.get(CONF_BATTERY_SOC), conf.get(CONF_EV_SOC), conf.get(CONF_PRICE_ENTITY), conf.get(CONF_DYN_PRICE_ENTITY)} - {None}
+    other = {conf.get(CONF_BATTERY_SOC), conf.get(CONF_BALCONY_SOC), conf.get(CONF_EV_SOC), conf.get(CONF_PRICE_ENTITY), conf.get(CONF_DYN_PRICE_ENTITY)} - {None}
     means = await async_statistics(hass, conf, start, now, other=other)
     forecast = await _async_solar_forecast(hass)
     cal = calibrate_forecast(coordinator, conf, means, forecast, now, tz)
@@ -655,8 +698,9 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     listed = hourly_prices(hass.states.get(price_id), now) if price_id else {}
     current = now.astimezone(dt_util.UTC).replace(minute=0, second=0, microsecond=0)
     price_at = price_function(coordinator, means, listed)
-    soc_now = coordinator.inputs.battery_soc if coordinator.inputs else None
-    result = build_timeline(coordinator.battery_conf(), means, forecast, now, tz, price_at, coordinator.feed_in_eur_kwh(), soc_now)
+    soc_now, bank_soc_now = (coordinator.inputs.battery_soc, coordinator.inputs.bank_soc) if coordinator.inputs else (None, None)
+    result = build_timeline(coordinator.settings(), means, forecast, now, tz, price_at, coordinator.feed_in_eur_kwh(), soc_now, bank_soc_now,
+                            await coordinator.async_bank_forecast())
     # Dynamic: the own tariff lists the coming hours. Otherwise "cheapest" has nothing to choose from.
     dynamic = sum(1 for t in listed if t > current) >= 3
     add_price_curve(result, dynamic, spot_function(hass, conf, means, now), coordinator.price_eur_kwh())
@@ -673,7 +717,7 @@ def calibrate_forecast(coordinator: Any, conf: dict[str, Any], means: dict[str, 
                        now: datetime, tz: tzinfo) -> dict[str, Any] | None:
     """Log the raw forecast, put the measured yield next to past hours, and return the learnt factors."""
     log = getattr(coordinator, "forecast_log", None)
-    pv_ids = conf.get(CONF_PV_POWER, [])
+    pv_ids = all_pv(conf)
     if log is None or not forecast or not pv_ids:
         return None
 

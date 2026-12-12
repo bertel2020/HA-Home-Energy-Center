@@ -334,3 +334,43 @@ def test_planned_sun_is_at_risk_only_when_it_cannot_be_made_up():
     assert c["feasible"] and round(c["pv_kwh"], 1) == 10.5 and round(c["grid_kwh"], 1) == 4.5
     # No sun planned: nothing at risk.
     assert sun_at_risk(_sched(_slots(prices), 15.0), 11.0, _slots(prices), 0.7) == 0.0
+
+
+def test_forecast_runs_home_battery_and_balcony_storage():
+    """With a forecast of its modules only they fill the balcony storage; the home battery gets the rest."""
+    conf = {"grid_power": "g", "pv_power": ["pv"], "battery_power": "b", "battery_capacity": 2.0, "battery_reserve": 10,
+            "balcony_pv": "m", "balcony_power": "o", "balcony_capacity": 1.0, "balcony_reserve": 10}
+    now = datetime(2026, 12, 8, 9, 30, tzinfo=TZ)
+    hour = datetime(2026, 12, 8, 10, tzinfo=TZ).astimezone(dt_util.UTC)
+    out = build_timeline(conf, {}, {hour: 1000.0}, now, TZ, lambda t: 0.3, 0.08, 20, 50, {hour: 200.0})
+    h = next(x for x in out["hours"] if x["t"] == hour.isoformat())
+    assert (h["bank_soc"], h["battery_soc"]) == (70.0, 60.0)
+    assert (h["snapshot"]["bank_charge"], h["snapshot"]["battery_charge"], h["snapshot"]["grid_export"]) == (200, 1000, 0)
+    assert out["bank_outlook"] and out["battery_outlook"]
+
+
+def test_forecast_takes_the_modules_part_from_the_past():
+    """Without a forecast of their own the modules make what they made next to the roof so far."""
+    conf = {"grid_power": "g", "pv_power": ["pv"], "battery_power": "b", "battery_capacity": 5.0, "battery_reserve": 10,
+            "balcony_pv": "m", "balcony_power": "o", "balcony_capacity": 1.0, "balcony_reserve": 10}
+    now = datetime(2026, 12, 8, 9, 30, tzinfo=TZ)
+    hour = datetime(2026, 12, 8, 10, tzinfo=TZ).astimezone(dt_util.UTC)
+    past = hour - timedelta(hours=3)
+    means = {"g": {past: 0.0}, "pv": {past: 720.0}, "m": {past: 80.0}, "b": {past: 0.0}, "o": {past: 80.0}}
+    out = build_timeline(conf, means, {hour: 2000.0}, now, TZ, lambda t: 0.3, 0.08, 20, 50)
+    h = next(x for x in out["hours"] if x["t"] == hour.isoformat())
+    assert h["bank_soc"] == 70.0 and h["snapshot"]["bank_charge"] == 200
+    assert h["pv"] == [1800, 200] and h["snapshot"]["bank_dc"] == 200 and h["snapshot"]["pv_total"] == 2000
+
+
+def test_forecast_with_nothing_but_a_balcony_plant():
+    conf = {"grid_power": "g", "balcony_pv": "m", "balcony_power": "o", "balcony_capacity": 1.0, "balcony_reserve": 10}
+    now = datetime(2026, 12, 8, 9, 30, tzinfo=TZ)
+    hour = datetime(2026, 12, 8, 10, tzinfo=TZ).astimezone(dt_util.UTC)
+    past = hour - timedelta(days=1)
+    means = {"g": {past: 100.0}, "m": {past: 0.0}, "o": {past: 0.0}}
+    out = build_timeline(conf, means, {hour: 400.0}, now, TZ, lambda t: 0.3, 0.08, None, 50)
+    h = next(x for x in out["hours"] if x["t"] == hour.isoformat())
+    s = h["snapshot"]
+    assert (s["house"], s["pv_total"], s["bank_charge"], s["grid_import"], s["grid_export"]) == (100, 400, 300, 0, 0)
+    assert h["bank_soc"] == 80.0 and h["pv"] == [400]
