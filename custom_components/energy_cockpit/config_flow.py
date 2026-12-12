@@ -279,6 +279,13 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
         errors.setdefault(CONF_EV_DISABLE, "needs_disable")
     if data.get(CONF_EV_MIN_CURRENT) and data.get(CONF_EV_MAX_CURRENT) and data[CONF_EV_MIN_CURRENT] > data[CONF_EV_MAX_CURRENT]:
         errors[CONF_EV_MAX_CURRENT] = "below_min"
+    wallbox = hass.states.get(data[CONF_EV_CURRENT]) if data.get(CONF_EV_CURRENT) else None
+    if wallbox is not None:
+        least, most = wallbox.attributes.get("min"), wallbox.attributes.get("max")
+        if data.get(CONF_EV_MAX_CURRENT) and least is not None and data[CONF_EV_MAX_CURRENT] < least:
+            errors[CONF_EV_MAX_CURRENT] = "below_wallbox_min"
+        if data.get(CONF_EV_MIN_CURRENT) and most is not None and data[CONF_EV_MIN_CURRENT] > most:
+            errors[CONF_EV_MIN_CURRENT] = "above_wallbox_max"
     if data.get(CONF_HOUSE_POWER) and data.get(CONF_HOUSE_POWER) == data.get(CONF_GRID_POWER):
         errors[CONF_HOUSE_POWER] = "same_as_grid"
     # One sensor in two roles counts its power twice and breaks the balance. The first role keeps

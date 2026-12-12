@@ -126,3 +126,21 @@ def test_a_counter_after_a_gap_is_not_counted_twice() -> None:
     assert meter_series(rows, {t0 + hour * 3: 500.0}) == {t0: 1000.0, t0 + hour: 1000.0}
     # It was gone too, as after a restart: the counter caught up, and that counts.
     assert meter_series(rows, {})[t0 + hour * 4] == 6000.0
+
+
+async def test_balance_estimates_with_the_house_meter(hass: HomeAssistant, hass_ws_client) -> None:
+    _states(hass)
+    entry = MockConfigEntry(domain=DOMAIN, data=MAPPING)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    start = dt_util.start_of_local_day() - timedelta(days=1)
+    async_import_statistics(hass, {
+        "has_mean": True, "has_sum": False, "name": None, "source": "recorder",
+        "statistic_id": "sensor.house", "unit_of_measurement": "W",
+    }, [{"start": start + timedelta(hours=i), "mean": 500, "min": 500, "max": 500} for i in range(3)])
+    await async_wait_recording_done(hass)
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "energy_cockpit/balance"})
+    bal = (await client.receive_json())["result"]
+    assert sum((bal[k] or {}).get("hours", 0) for k in ("month", "last_month")) == 3

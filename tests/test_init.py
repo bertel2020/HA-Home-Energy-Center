@@ -2563,3 +2563,15 @@ async def test_a_failed_return_of_the_bank_is_tried_again(fixed_time, hass: Home
     await coordinator.async_bank_tick()
     bank = coordinator.payload()["sources"]["battery"]["bank"]
     assert not bank["release"] and bank["fail"] is None
+
+
+async def test_a_largest_current_below_the_wallbox_does_not_charge(fixed_time, hass: HomeAssistant) -> None:
+    from custom_components.energy_cockpit.config_flow import validate
+
+    entry = _wallbox(hass, on="on", amps="6", extra={"ev_max_current": 4})
+    assert validate(hass, dict(entry.data))["ev_max_current"] == "below_wallbox_min"
+    coordinator, calls = await _driven(hass, entry, "now")
+    await coordinator.async_drive_charger()
+    assert ("turn_off", "") in calls and ("turn_on", "") not in calls and not any(c[0] == "set_value" for c in calls)
+    charger = coordinator.payload()["ev"]["charger"]
+    assert charger["fail"] == "range" and charger["limits"] == [6, 4]

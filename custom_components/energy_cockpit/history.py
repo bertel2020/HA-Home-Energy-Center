@@ -467,6 +467,10 @@ def price_function(
     fixed = coordinator.price_eur_kwh() if not price_id else None
     factor = coordinator.price_factor() if price_id else None
 
+    def known(t: datetime) -> bool:
+        """Whether price_at has that hour's price, not today's in its place."""
+        return not price_id or (factor is not None and (t in means.get(price_id, {}) or t in (forecast or {})))
+
     def price_at(t: datetime) -> float | None:
         if not price_id:
             return fixed
@@ -477,6 +481,7 @@ def price_function(
             return coordinator.price_eur_kwh()
         return value * factor
 
+    price_at.known = known
     return price_at
 
 

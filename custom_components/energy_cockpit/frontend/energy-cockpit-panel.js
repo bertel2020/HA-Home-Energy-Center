@@ -1288,7 +1288,7 @@ class EnergyCockpitPanel extends HTMLElement {
     const $ = (id) => this.shadowRoot.getElementById(id);
     this._put($("msg"), `<div class="card empty"><span class="cico" style="--c:var(--accent)">${tileIcon("house")}</span><h2>${esc(title)}</h2><p>${text}</p>${action}</div>`);
     $("msg").hidden = false;
-    for (const id of ["ov", "pl", "bi"]) $(id).hidden = true;
+    for (const id of ["ov", "pl", "au", "bi"]) $(id).hidden = true;
   }
 
   // How the live data is: the grid meter gone, or sensors that stopped reporting.
@@ -3300,9 +3300,9 @@ class EnergyCockpitPanel extends HTMLElement {
 
   // The car's charging as a tile that leads to its page.
   _carStat(rows, car) {
-    const kwh = (this._data.ev.schedule.plan.slots || []).reduce((a, x) => a + (x.kwh || 0), 0), [a] = car[0], z = car[car.length - 1][1];
+    const kwh = (this._data.ev.schedule.plan.slots || []).reduce((a, x) => a + (x.kwh || 0), 0), [a, z] = car[0];
     const when = t("ahead.hours", { a: rows[a].e.hour, b: (rows[z - 1].e.hour + 1) % 24 });
-    return `<button type="button" class="stat carw" style="--c:var(--ev)" data-act="goto" data-tab="auto"><small><span class="si">${tileIcon("car")}</span>${esc(t("ahead.car"))}</small><b>${esc(when)}</b><em>${esc(`${t(`dayl.${this._dayKey(rows[a].e.day)}`)}, ${this._kwh(kwh, kwh < 10 ? 1 : 0)}`)}</em></button>`;
+    return `<button type="button" class="stat carw" style="--c:var(--ev)" data-act="goto" data-tab="auto"><small><span class="si">${tileIcon("car")}</span>${esc(t("ahead.car"))}</small><b>${esc(when)}</b><em>${esc(`${t(`dayl.${this._dayKey(rows[a].e.day)}`)}, ${car.length > 1 ? `${t("ahead.more", { n: car.length })}, ` : ""}${this._kwh(kwh, kwh < 10 ? 1 : 0)}`)}</em></button>`;
   }
 
   async _loadBalance() {
@@ -3394,6 +3394,7 @@ class EnergyCockpitPanel extends HTMLElement {
       }
     }
     if (v.since) sub.push(t("bal.since", { x: v.since }));
+    if (p.price_est_hours) sub.push(t("bal.priceEst", { n: p.price_est_hours, of: p.hours }));
     const n = v.items.length;
     const chart = this._bars(v.items, { axis: v.axis, tip: v.tip, key: "bal", bands: v.fut < n ? [{ a: v.fut, z: n, cls: "fut" }] : [] });
     const note = t("bal.note") + (b.dynamic_configured ? t("bal.noteDyn") : "");

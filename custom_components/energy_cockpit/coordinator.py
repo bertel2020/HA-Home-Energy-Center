@@ -47,7 +47,7 @@ from .calibrate import ForecastLog, cautious
 from .carstate import Consumption, Efficiency, Energy, Meter, PlugCounter, Reading, consumption, estimate, newest, should_refresh
 from . import repairs
 from .prices import hourly_co2
-from .charger import CHARGING_W, SETTLE_S, VOLTS, Charger, Watch, available_w, failsafe_args, fallback, max_amps
+from .charger import CHARGING_W, SETTLE_S, VOLTS, Charger, Decision, Watch, available_w, failsafe_args, fallback, max_amps
 from .check import plausibility
 from .events import EventLog
 from .sessions import SessionTracker, rollup, summary
@@ -1757,6 +1757,11 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
     @callback
     def amp_range(self) -> tuple[int, int] | None:
         """Smallest and largest charging current: what the current entity allows, narrowed by the settings."""
+        r = self.amp_limits()
+        return None if r is None else (r[0], max(r))
+
+    def amp_limits(self) -> tuple[int, int] | None:
+        """The same as the settings and the wallbox say it: the first above the second leaves no current."""
         st = self._state(self.conf.get(CONF_EV_CURRENT))
         if st is None:
             return None
@@ -1765,7 +1770,11 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             lo = max(lo, math.ceil(float(self.conf[CONF_EV_MIN_CURRENT])))
         if self.conf.get(CONF_EV_MAX_CURRENT):
             hi = min(hi, math.floor(float(self.conf[CONF_EV_MAX_CURRENT])))
-        return lo, max(lo, hi)
+        return lo, hi
+
+    def no_current_fits(self) -> bool:
+        r = self.amp_limits()
+        return r is not None and r[0] > r[1]
 
     def _kw_limit(self) -> float | None:
         """The old charging power setting, while no largest current replaces it."""
@@ -1901,7 +1910,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
 
     def fallback_now(self) -> str:
         """What the wallbox would be left with if the cockpit stopped driving it now."""
-        return fallback(self.conf.get(CONF_EV_ON_STOP, DEFAULT_EV_ON_STOP), self.mode_now())
+        what = fallback(self.conf.get(CONF_EV_ON_STOP, DEFAULT_EV_ON_STOP), self.mode_now())
+        return "stop" if what == "min" and self.no_current_fits() else what
 
     async def _on_ha_stop(self, _event: Event) -> None:
         await self.async_bank_let_go("ha_stop")
@@ -2118,7 +2128,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             avail, full = self._tune_charger()
             # A full car needs no other phases: it stops anyway.
             # Switching phases stops the charge: not before the plan is known.
-            if c.get(CONF_EV_PHASE_SWITCH) and not no_current and not full and not settling and await self._async_drive_phases(now, mode, avail, is_on, min_a):
+            conflict = self.no_current_fits()  # no start, and a running charge stops
+            if c.get(CONF_EV_PHASE_SWITCH) and not conflict and not no_current and not full and not settling and await self._async_drive_phases(now, mode, avail, is_on, min_a):
                 return
             phases = self.phases_now()
             max_a = self._max_a(min_a, hi, phases)
@@ -2127,7 +2138,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 phases=phases, min_a=min_a, max_a=max_a, is_on=bool(is_on), full=full,
             )
             over = failed = False  # the wallbox would charge with more than it may; setting it failed
-            if d.on and not no_current:
+            if d.on and not no_current and not conflict:
                 amps = self._number(cur_id)
                 if amps is None or abs(amps - d.amps) >= 0.5:
                     over = amps is not None and amps > d.amps + max(float(st.attributes.get("step") or 1), 1.0) - 0.5
@@ -2160,9 +2171,10 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                     self._amps_over, self._amps_failed = False, 0
             # Never start with more current than wanted; a charge that stays above it is paused.
             held = over and (self._amps_over or self._amps_failed >= AMPS_TRIES or (failed and is_on is not True))
+            held = held or (conflict and d.on)
             on = d.on and not held
-            fail = "current" if over and (failed or held) else None
-            if d.on and no_current:
+            fail = "range" if conflict and d.on else "current" if over and (failed or held) else None
+            if d.on and no_current and not conflict:
                 pass  # no start without a current to set; a running charge goes on
             elif not d.on and is_on is not False and settling:
                 pass  # the plan's goal may be higher than the target: wait for it before stopping
@@ -2246,6 +2258,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 ph, logged = want, True
         d = ch.decide(mode=mode, now=now, avail_w=avail, phases=ph, min_a=lo, max_a=self._max_a(lo, hi, ph),
                       is_on=sim["on"], full=full)
+        if self.no_current_fits():
+            d = Decision(False, lo)
         if d.on != sim["on"]:
             self._log("dry_switch", on=d.on, amps=d.amps if d.on else None, real=real["on"])
             logged = True
@@ -2295,7 +2309,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                         "phases": self.phases_now(), "phase_switch": bool(c.get(CONF_EV_PHASE_SWITCH)),
                         "foreign": self.sched.get("foreign"), "stalled": self._stalled, "fail": self._cmd_fail,
                         "fault": self.wallbox_fault(), "status": self.wallbox_status(),
-                        "range": list(self.amp_range() or (6, 16)), "wired": self._wired_phases(),
+                        "range": list(self.amp_range() or (6, 16)), "limits": list(self.amp_limits() or (6, 16)), "wired": self._wired_phases(),
                         "dry": self._dry_payload()} if self.own_control else None,
             "connected": connected, "max_kw": max_kw, "min_pv_kw": min_pv, "plan": plan,
             "schedule": self._schedule(plan, rate, min_pv),

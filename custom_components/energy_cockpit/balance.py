@@ -16,7 +16,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, CONF_PRICE_ENTITY, DEFAULT_DYN_SURCHARGE_CT,
+    CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, CONF_HOUSE_POWER, CONF_PRICE_ENTITY, DEFAULT_DYN_SURCHARGE_CT,
     PRICE_UNITS,
 )
 from .history import Series, _hours, _inputs_at, _power_ids, async_statistics, price_function
@@ -32,13 +32,15 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
     buckets: dict[str, dict[str, float]] = {}
     acc = dict.fromkeys(("house", "imp", "exp", "pv", "own", "ev", "bat_in", "bat_out", "imp_cost", "no_pv_cost",
                          "ev_cost", "fix_cov", "dyn_cov", "dyn_kwh"), 0.0)
-    hours = dyn_hours = 0
+    hours = dyn_hours = est_hours = 0
+    known = getattr(price_at, "known", lambda t: True)
     for t in _hours(start, end):
         snap = compute(_inputs_at(conf, means, t))
         if snap.house is None:
             continue
         hours += 1
-        price = price_at(t) or 0.0
+        price, real = price_at(t) or 0.0, known(t)
+        est_hours += not real
         kwh = lambda w: w / 1000  # noqa: E731 - one hour at w watts
         acc["house"] += kwh(snap.house)
         acc["imp"] += kwh(snap.grid_import)
@@ -59,7 +61,7 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
         grid_share = snap.mix.grid if snap.mix else 1.0
         acc["ev_cost"] += kwh(snap.ev) * grid_share * price
         dyn = dyn_at(t) if dyn_at else None
-        if dyn is not None:
+        if dyn is not None and real:  # a guessed price makes no comparison
             dyn_hours += 1
             acc["dyn_kwh"] += kwh(snap.grid_import)
             acc["fix_cov"] += kwh(snap.grid_import) * price
@@ -71,6 +73,7 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
     r = lambda v, n=1: round(v, n)  # noqa: E731
     out: dict[str, Any] = {
         "hours": hours,
+        "price_est_hours": est_hours,
         "house_kwh": r(acc["house"]),
         "grid_import_kwh": r(acc["imp"]),
         "grid_export_kwh": r(acc["exp"]),
@@ -153,7 +156,7 @@ async def async_get_balance(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     month = dt_util.start_of_local_day(now).replace(day=1)
     start = min(month.replace(month=1), (month - timedelta(days=1)).replace(day=1))
     other = {conf.get(CONF_PRICE_ENTITY), conf.get(CONF_DYN_PRICE_ENTITY)} - {None}
-    means = await async_statistics(hass, conf, start, now, power=set(_power_ids(conf)) - set(conf.get("consumers", [])), other=other)
+    means = await async_statistics(hass, conf, start, now, power=set(_power_ids(conf)) - set(conf.get("consumers", [])) | {conf.get(CONF_HOUSE_POWER)} - {None}, other=other)
     result = build_balance(conf, means, now, tz, price_function(coordinator, means),
                            coordinator.feed_in_eur_kwh(), dynamic_price_function(hass, conf, means))
     result["available"] = True

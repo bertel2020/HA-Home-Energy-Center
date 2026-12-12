@@ -101,3 +101,14 @@ def test_base_load_says_whether_metered_devices_are_left_out():
     tip = lambda payload: next(t for t in recommendations(payload, history, None) if t["id"] == "base_load")  # noqa: E731
     assert tip({"consumers": [{"id": "sensor.heat"}]})["p"]["metered"] is True
     assert tip({})["p"]["metered"] is False
+
+
+def test_a_guessed_price_is_counted_and_left_out_of_the_comparison():
+    now = datetime(2026, 12, 2, 0, 10, tzinfo=TZ)
+    start = datetime(2026, 12, 1, tzinfo=TZ).astimezone(dt_util.UTC)
+    means = _means(start, 24, lambda t: 1000.0, lambda t: 0.0)
+    price_at = lambda t: 0.30  # noqa: E731
+    price_at.known = lambda t: t.astimezone(TZ).hour < 6
+    m = build_balance(CONF, means, now, TZ, price_at, 0.08, lambda t: 0.20)["month"]
+    assert m["price_est_hours"] == 18 and m["import_cost_eur"] == 7.2
+    assert m["dynamic"]["hours"] == 6 and m["dynamic"]["fixed_eur"] == 1.8

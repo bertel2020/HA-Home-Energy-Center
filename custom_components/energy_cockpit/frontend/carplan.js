@@ -366,7 +366,7 @@ function chargerNote(P, m) {
   } else if (ch.stalled) {
     out += `<p class="xauto hand">${uiIcon("info", 16)}<span><b>${esc(t("x.stall.head"))}</b> ${esc(t("x.stall.text"))}${ch.fault ? "" : status}</span></p>`;
   }
-  if (ch.fail && !ch.foreign) out += `<p class="xauto hand">${uiIcon("info", 16)}<span><b>${esc(t(`x.fail.${ch.fail}.head`))}</b> ${esc(t(`x.fail.${ch.fail}.text`))}</span></p>`;
+  if (ch.fail && !ch.foreign) out += `<p class="xauto hand">${uiIcon("info", 16)}<span><b>${esc(t(`x.fail.${ch.fail}.head`))}</b> ${esc(t(`x.fail.${ch.fail}.text`, { lo: ch.limits?.[0], hi: ch.limits?.[1] }))}</span></p>`;
   return out;
 }
 
