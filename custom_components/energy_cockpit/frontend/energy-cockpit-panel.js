@@ -526,6 +526,7 @@ class EnergyCockpitPanel extends HTMLElement {
     if (first) this._render();
     else if (relang) this._rerender();
     if (this._menu) this._menu.hass = hass;
+    if (this._tab === "einstellungen") this._settings?.live();
     this.shadowRoot.querySelectorAll('a[data-tab="einstellungen"]').forEach((a) => a.toggleAttribute("hidden", !hass.user?.is_admin));
     // Subscribe once; failures retry on a timer, never on every hass update.
     if (!this._unsub && !this._subscribing && !this._timer && this.isConnected) this._subscribe();
@@ -554,6 +555,10 @@ class EnergyCockpitPanel extends HTMLElement {
     // which may be a while when nothing changes.
     this._onVis ??= () => { if (!document.hidden && this._data?.loaded && this._data.configured !== false && Date.now() - this._histAt > HISTORY_REFRESH_MS) this._loadHistory(); };
     document.addEventListener("visibilitychange", this._onVis);
+    // Closing or reloading the page with unsaved settings: the browser asks first.
+    this._onLeave ??= (e) => { if (this._settings?.dirty) { e.preventDefault(); e.returnValue = ""; } };
+    window.addEventListener("beforeunload", this._onLeave);
+    this._settings?.back();
     if (this._hvScroll) window.addEventListener("scroll", this._hvScroll, { capture: true, passive: true });
     if (this._hass && !this._unsub && !this._timer) this._subscribe();
     if (this._data) this._update();
@@ -571,6 +576,8 @@ class EnergyCockpitPanel extends HTMLElement {
     clearInterval(this._histTimer);
     this._histTimer = null;
     document.removeEventListener("visibilitychange", this._onVis);
+    window.removeEventListener("beforeunload", this._onLeave);
+    this._settings?.away();
     this._stopPlay();
     if (this._hvScroll) window.removeEventListener("scroll", this._hvScroll, { capture: true });
   }
@@ -618,9 +625,11 @@ class EnergyCockpitPanel extends HTMLElement {
   _setTab(tab) {
     const $ = (id) => this.shadowRoot.getElementById(id);
     if (tab === this._tab && this._tabShown) return;
+    const was = this._tab;
     this._tab = tab;
     if (!$("ov")) return; // _render() shows it once the DOM exists
     this._tabShown = true;
+    if (was === "einstellungen" && tab !== was && this._settings.dirty) { this._settings.leave(); if (this._settings.dirty) this._toast(t("set.kept"), true); }
     const prefix = this._route?.prefix || location.pathname.split("/").slice(0, 2).join("/");
     this.shadowRoot.querySelectorAll("a[data-tab]").forEach((a) => {
       a.href = `${prefix}${a.dataset.tab ? `/${a.dataset.tab}` : ""}`;
@@ -924,6 +933,7 @@ class EnergyCockpitPanel extends HTMLElement {
       look.querySelectorAll("[data-scheme]").forEach((x) => x.setAttribute("aria-pressed", x === b));
       this._applyScheme();
     });
+    this._settings?.away(); // a rebuild (another language) keeps unsaved changes
     this._settings = new SettingsView($("se"), {
       top: look,
       hass: () => this._hass, icon, t, toast: (text, bad) => this._toast(text, bad), signal,

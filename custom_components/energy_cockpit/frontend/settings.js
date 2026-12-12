@@ -3,7 +3,7 @@
 // fitting entities, hides fields that do not apply yet and keeps explanations behind "i" buttons.
 
 // With the same cache-busting query as this file, so an update never pairs it with an old ui.js.
-const { esc, info, uiIcon } = await import(new URL(`./ui.js${new URL(import.meta.url).search}`, import.meta.url));
+const { esc, info, uiIcon, morph } = await import(new URL(`./ui.js${new URL(import.meta.url).search}`, import.meta.url));
 
 // Error codes from the server; texts in i18n.js as set.err.<code>.
 // A number out of range names its range.
@@ -58,6 +58,23 @@ const flatten = (config) => {
   for (const [id, x] of Object.entries(extras || {})) for (const [field, v] of Object.entries(x)) out[pvxField(field, id).k] = structuredClone(v);
   return out;
 };
+// Suggestions put aside on this device, as "field=value": a different find is offered again.
+const HIDE_KEY = "energy-cockpit-sug-hidden";
+const readHidden = () => { try { return new Set(JSON.parse(localStorage.getItem(HIDE_KEY) || "[]")); } catch { return new Set(); } };
+// Changes not saved yet, kept for this browser tab while the panel is gone (another page of Home Assistant, a reload).
+const DRAFT_KEY = "energy-cockpit-draft";
+const takeDraft = () => {
+  try {
+    const x = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || "null");
+    sessionStorage.removeItem(DRAFT_KEY);
+    if (!x?.draft || !x.saved) return null;
+    for (const k of Object.keys(x.draft)) {
+      const [kind, a, b] = k.split("~");
+      if (kind === "cm") cmField(a); else if (kind === "pvx" && PVX[a]) pvxField(a, b);
+    }
+    return x;
+  } catch { return null; }
+};
 const READS = { ev_connected: [plugState, "plug"], ev_car_plugged: [plugState, "plug"], ev_enabled_state: [onOff, "en"] };
 
 // Which entities a picker offers.
@@ -103,6 +120,7 @@ const KINDS = {
 // sign: a sign switch that says live what the power sensor's value means with it; t "name": the own name of the sensor in "of";
 // rename: the chosen sensor gets an own display name; button: only shown while that field holds a button; helper: while it holds a helper or a button; ent: the number may come from an entity of
 // that kind instead, stored as <key>_entity, with the number kept as the fallback.
+// start: without this tile the section is empty, so it asks to be added like a PV system does.
 // Labels and help texts come from i18n.js: set.sec.<id>, set.f.<key>, set.h.<key> (help: true).
 const SECTIONS = [
   { id: "grid", color: "grid", tiles: [
@@ -122,8 +140,8 @@ const SECTIONS = [
     { k: "pv_power", kind: "power", multi: true, help: true },
   ] },
   { id: "battery", color: "bat-in", tiles: [
-    { id: "battery", ui: "battery", keys: ["battery_power", "battery_invert", "battery_fault", "battery_temp"] },
-    { id: "soc", ui: "target", keys: ["battery_soc"] },
+    { id: "battery", ui: "battery", start: true, keys: ["battery_power", "battery_invert", "battery_fault", "battery_temp"] },
+    { id: "soc", ui: "level", keys: ["battery_soc"] },
     { id: "capacity", ui: "sliders", keys: ["battery_capacity", "battery_reserve", "battery_max_discharge", "battery_efficiency"], sub: "battery_reserve" },
     { id: "modules", ui: "sun", keys: ["battery_pv", "battery_forecast", "battery_output", "battery_mode", "battery_max_soc"], opt: true },
   ], fields: [
@@ -144,14 +162,14 @@ const SECTIONS = [
     { k: "battery_max_soc", t: "num", unit: "%", min: 50, max: 100, step: 1, when: "battery_pv", help: true, ent: "pct" },
       ] },
   { id: "car", color: "ev", groups: ["box", "car", "ctl", "more"], tiles: [
-    { id: "power", grp: "box", ui: "bolt", keys: ["ev_power", "ev_energy", "ev_mode_entity", "ev_max_kw", "ev_min_pv_kw"] },
+    { id: "power", grp: "box", ui: "bolt", start: true, keys: ["ev_power", "ev_energy", "ev_mode_entity", "ev_max_kw", "ev_min_pv_kw"] },
     { id: "connected", grp: "box", ui: "plug", keys: ["ev_connected"] },
     { id: "car_soc", grp: "car", ui: "car", keys: ["ev_soc", "ev_soc_more", "ev_car_plugged", "ev_refresh"] },
     { id: "car_batt", grp: "car", ui: "battery", keys: ["ev_capacity", "ev_consumption", "ev_odometer", "ev_weather", "ev_cold_sensor"], sub: "ev_consumption" },
     { id: "limit", grp: "car", ui: "target", keys: ["ev_car_limit", "ev_car_limit_write"] },
     { id: "current", grp: "ctl", ui: "sliders", keys: ["ev_current", "ev_min_current", "ev_max_current"] },
     { id: "startstop", grp: "ctl", ui: "power", keys: ["ev_enable", "ev_disable", "ev_enabled_state", "ev_start_delay", "ev_stop_delay", "ev_on_stop"] },
-    { id: "phases", grp: "ctl", ui: "bolt", keys: ["ev_phase_switch", "ev_phases"], any: true },
+    { id: "phases", grp: "ctl", ui: "phases", keys: ["ev_phase_switch", "ev_phases"], any: true },
     { id: "safety", grp: "ctl", ui: "warn", keys: ["ev_failsafe", "ev_fault", "ev_status"], opt: true, any: true },
     { id: "calendar", grp: "more", ui: "plan", keys: ["ev_calendar"], opt: true },
     { id: "notify", grp: "more", ui: "bell", keys: ["ev_notify"], opt: true },
@@ -253,7 +271,8 @@ export const SETTINGS_STYLE = `
 .st-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 @media(max-width:860px){.st-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:620px){.st-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.set section.st-sec{padding:14px 12px}}
-.st-tile,.st-add{height:132px;min-width:0;border-radius:12px;font:inherit;color:var(--ink);cursor:pointer}
+/* As tall as the content needs; the grid keeps a row at one height. */
+.st-tile,.st-add{min-height:104px;min-width:0;border-radius:12px;font:inherit;color:var(--ink);cursor:pointer}
 .st-tile{display:flex;flex-direction:column;padding:0;overflow:hidden;text-align:left;background:var(--surface);border:1px solid var(--card-line);box-shadow:var(--card-shadow)}
 .st-tile:hover{border-color:var(--rule-strong)}
 .st-tile.bad{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
@@ -268,7 +287,6 @@ export const SETTINGS_STYLE = `
 .st-val small{font-size:12px;font-weight:500;color:var(--faint)}
 .st-meta{font-size:11.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .st-meta.st-two{white-space:normal}
-.st-meta.st-empty{font-style:italic}
 .st-meta.st-gap{color:var(--warnc);font-style:normal;font-weight:500}
 .st-meta.st-err{color:var(--danger);font-style:normal;font-weight:500}
 .st-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:8px;text-align:center;background:none;border:1px dashed var(--rule-strong)}
@@ -381,6 +399,7 @@ dialog.set-dlg::backdrop{background:rgba(0,0,0,.35)}
 .savebar{position:sticky;bottom:12px;z-index:4;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px 10px 18px;border-radius:14px;background:var(--ink);color:var(--page);box-shadow:var(--lift)}
 .savebar span{flex:1;font-size:14px;min-width:12ch}
 .savebar .btn{border-color:transparent}
+@media(max-width:520px){.savebar{padding:12px}.savebar span{flex:1 0 100%}.savebar .btn{flex:1;justify-content:center}}
 .savebar .btn:not(.primary){background:transparent;color:var(--page)}
 .savebar .btn:not(.primary):hover{background:rgba(127,127,127,.25)}
 .set .ro{padding:16px 18px;color:var(--mute)}
@@ -395,8 +414,9 @@ export class SettingsView {
   constructor(host, ctx) {
     this.host = host;
     this.ctx = ctx;
-    this.saved = null;
-    this.draft = null;
+    const kept = takeDraft();
+    this.saved = kept?.saved || null;
+    this.draft = kept?.draft || null;
     this.errors = {};
     this.openKey = null; // picker that is open: field key
     this.q = "";
@@ -422,6 +442,7 @@ export class SettingsView {
       if (this.openKey && !this.dlg && !path.some((n) => n.classList?.contains("ep"))) this._close();
     };
     host.getRootNode().addEventListener("pointerdown", this._outside, { signal: ctx.signal });
+    window.addEventListener("pagehide", () => this._keep(), { signal: ctx.signal });
   }
 
   get hass() { return this.ctx.hass(); }
@@ -481,14 +502,22 @@ export class SettingsView {
   get _sug() { return flatten(this.suggestion || {}); }
 
   get _pending() {
-    if (!this.draft || this.sugHidden) return [];
-    const sug = this._sug;
+    if (!this.draft) return [];
+    const sug = this._sug, put = readHidden(), hidden = (k) => put.has(this._sugSig(k, sug));
     // Counters only for devices that are listed, or are about to be.
-    const devices = this._empty("consumers") ? sug.consumers || [] : this.draft.consumers;
+    const devices = this._empty("consumers") ? (!hidden("consumers") && sug.consumers) || [] : this.draft.consumers;
     const used = new Set(Object.entries(this.draft).filter(([k]) => k.startsWith("cm~")).map(([, v]) => v));
-    return Object.keys(sug).filter((k) => FIELDS[k] && sug[k] != null && (FIELDS[k].dev ? devices.includes(FIELDS[k].dev) && this._empty(k) && !used.has(sug[k])
-      : PAIRED[k] ? this._empty(PAIRED[k]) && sug[PAIRED[k]] : this._empty(k)
+    return Object.keys(sug).filter((k) => FIELDS[k] && sug[k] != null && !hidden(k) && (FIELDS[k].dev ? devices.includes(FIELDS[k].dev) && this._empty(k) && !used.has(sug[k])
+      : PAIRED[k] ? this._empty(PAIRED[k]) && sug[PAIRED[k]] && !hidden(PAIRED[k]) : this._empty(k)
       || (FIELDS[k].t === "num" && this.draft[k] === FIELDS[k].def && this.saved?.[k] == null)));
+  }
+
+  _sugSig(k, sug) { return `${k}=${JSON.stringify(sug[k])}`; }
+
+  _hideSuggestion() {
+    const sug = this._sug;
+    localStorage.setItem(HIDE_KEY, JSON.stringify([...readHidden(), ...this._pending.map((k) => this._sugSig(k, sug))]));
+    this.render();
   }
 
   _suggestCard() {
@@ -528,17 +557,51 @@ export class SettingsView {
     }
   }
 
+  // The line under the title and the jump bar: what is missing, and where.
+  _intro() {
+    const t = this.t, gaps = SECTIONS.map((s) => this._sum(s)).filter(([, gap]) => gap).map(([txt]) => txt);
+    return `<h2>${esc(t("settings"))}</h2><p${gaps.length ? ' class="gap"' : ""}>${esc(gaps.length ? t("set.status.gaps", { list: gaps.join(", ") }) : t("set.status.ok"))}</p>`;
+  }
+
+  _jump() {
+    const t = this.t, jump = [...SECTIONS.map((s) => [s.id, t(`set.sec.${s.id}`), this._sum(s)[1]]), ...(this.ctx.top ? [["look", t("set.jump.look"), false]] : [])];
+    return jump.map(([id, name, gap]) => `<button type="button" data-jump="${id}">${gap ? `<i aria-hidden="true"></i>` : ""}${esc(name)}${gap ? `<span class="sr">, ${esc(t("set.jump.gap"))}</span>` : ""}</button>`).join("");
+  }
+
+  // New readings: the tiles change in place, so focus, clicks and scroll stay.
+  _refresh() {
+    if (!this.draft || this.dlg || this.busy || !this.page.querySelector(".st-sec")) return;
+    morph(this.page.querySelector(".intro"), this._intro());
+    morph(this.page.querySelector(".jump"), this._jump());
+    const box = document.createElement("template");
+    for (const s of SECTIONS) {
+      box.innerHTML = this._section(s);
+      morph(this.page.querySelector(`#sec-${s.id}`), box.content.firstElementChild.innerHTML);
+    }
+  }
+
+  // Called with every state change in Home Assistant: at most once a second, and only for chosen entities.
+  live() {
+    if (this._liveT || !this.draft || this.dlg) return;
+    this._liveT = setTimeout(() => {
+      this._liveT = null;
+      if (this.dlg || !this.draft || !this.host.isConnected) return;
+      const now = Object.values(this.draft).flat().filter((v) => typeof v === "string").map((id) => this.hass.states[id]);
+      if (this._seen?.length === now.length && now.every((st, i) => st === this._seen[i])) return;
+      this._seen = now;
+      this._refresh();
+    }, 1000);
+  }
+
   _renderPage() {
     const h = this.page, t = this.t;
     const note = (text) => { h.innerHTML = `<div class="set"><div class="card ro">${esc(text)}</div></div>`; };
     if (!this.hass?.user?.is_admin) return note(t("set.adminOnly"));
     if (this.loadError) return note(t("set.loadFail", { e: this.loadError }));
     if (!this.draft) return note(t("set.loading"));
-    const gaps = SECTIONS.map((s) => this._sum(s)).filter(([, gap]) => gap).map(([txt]) => txt);
-    const jump = [...SECTIONS.map((s) => [s.id, t(`set.sec.${s.id}`), this._sum(s)[1]]), ...(this.ctx.top ? [["look", t("set.jump.look"), false]] : [])];
     h.innerHTML = `<div class="set">
-      <div class="intro"><h2>${esc(t("settings"))}</h2><p${gaps.length ? ' class="gap"' : ""}>${esc(gaps.length ? t("set.status.gaps", { list: gaps.join(", ") }) : t("set.status.ok"))}</p></div>
-      <nav class="jump" aria-label="${esc(t("set.jump"))}">${jump.map(([id, name, gap]) => `<button type="button" data-jump="${id}">${gap ? `<i aria-hidden="true"></i>` : ""}${esc(name)}${gap ? `<span class="sr">, ${esc(t("set.jump.gap"))}</span>` : ""}</button>`).join("")}</nav>
+      <div class="intro">${this._intro()}</div>
+      <nav class="jump" aria-label="${esc(t("set.jump"))}">${this._jump()}</nav>
       ${this._suggestCard()}
       ${SECTIONS.map((s) => this._section(s)).join("")}
       <div class="lookslot"></div>
@@ -626,8 +689,10 @@ export class SettingsView {
     const main = tile.any || tile.opt ? fields.find((f) => this._stored(f.k)) || fields.find((f) => f.def != null) || fields[0] : fields[0];
     const r = this._reading(main.k);
     const gap = fields.some((f) => this._missing(f)) ? "set.tile.missing" : [...fields.map((f) => f.k), ...extra].some((k) => this._gone(k)) ? "set.tile.gone" : null;
+    // Nothing chosen and nothing needed: an open place, not a finished tile.
+    if (!r && !err && !gap) return tile.start ? this._addTile(key, t(`set.tile.add.${tile.id}`), t("set.tile.pick")) : this._addTile(key, name, t("set.tile.optional"), icon);
     const sub = tile.sub && r && this._visible(FIELDS[tile.sub]) && this._reading(tile.sub);
-    const meta = err ? ["st-err", errText(t, this.errors[err], FIELDS[err])] : gap ? ["st-gap", t(gap)] : r ? sub ? ["st-two", t(`set.tile.sub.${tile.sub}`, { v: sub.val })] : ["", r.meta] : ["st-empty", t("set.tile.none")];
+    const meta = err ? ["st-err", errText(t, this.errors[err], FIELDS[err])] : gap ? ["st-gap", t(gap)] : r ? sub ? ["st-two", t(`set.tile.sub.${tile.sub}`, { v: sub.val })] : ["", r.meta] : ["", ""];
     return `<button type="button" class="st-tile${err ? " bad" : ""}" data-tile="${esc(key)}" aria-haspopup="dialog"><i></i><span class="st-body"><span class="st-head">${icon}<b>${esc(name)}</b></span>`
       + `<span class="st-foot">${r ? `<span class="st-val${r.long ? " st-long" : ""}">${esc(r.val)}</span>` : ""}<span class="st-meta ${meta[0]}"${r?.id ? ` title="${esc(r.id)}"` : ""}>${esc(meta[1])}</span></span></span></button>`;
   }
@@ -657,9 +722,9 @@ export class SettingsView {
     const gone = s.list ? (d[s.list] || []).find((id) => this._deviceGone(id)) : s.fields.find((f) => this._visible(f) && this._gone(f.k))?.k;
     if (gone) return [t("set.sum.gone", { l: s.list ? this._shown(gone) : this._label(gone) }), true];
     if (s.id === "battery" && d.battery_power && d.battery_pv && this._extraKeys(d.battery_pv).some((k) => this._gone(k))) return [t("set.sum.gone", { l: this._shown(d.battery_pv) }), true];
-    if (s.id === "grid") return list(t("set.sum.grid"), d.house_power && t("set.sum.house"));
+    if (s.id === "grid") return list(t("set.sum.grid"), d.house_power && t("set.sum.house"), (d.grid_import_energy || d.grid_export_energy) && t("set.sum.meters"));
     if (s.id === "sun") return list(n("pv_power") && t("set.sum.pv", { n: n("pv_power") }));
-    if (s.id === "battery") return list(d.battery_power && t("set.sum.bat"));
+    if (s.id === "battery") return d.battery_power ? list(this._reading("battery_capacity")?.val, d.battery_pv && t("set.sum.modules"), d.battery_pv && d.battery_output && t("set.sum.ctl")) : list();
     if (s.id === "car") {
       if (!d.ev_power) return list();
       return list(t("set.sum.box"), t("set.sum.car"), d.ev_current && d.ev_enable && t("set.sum.ctl"));
@@ -706,8 +771,22 @@ export class SettingsView {
   // Leaving the settings tab: a modal dialog would lock the page behind the other tab.
   leave() { this._shut(false); }
 
+  // The panel goes away, or this build of it: unsaved changes wait in the browser tab for the next one.
+  away() { this.leave(); this._keep(); }
+
+  // The same panel is shown again and still holds its changes.
+  back() { sessionStorage.removeItem(DRAFT_KEY); }
+
+  _keep() {
+    const draft = this.dlg ? this.snap.draft : this.draft;
+    try {
+      if (this.dirty && draft) sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ draft, saved: this.saved }));
+      else sessionStorage.removeItem(DRAFT_KEY);
+    } catch { /* no storage: the warning on leaving still stands */ }
+  }
+
   // New figures of the device counters: only the tiles change, and never under an open dialog.
-  counted() { if (this.draft && !this.dlg && (this.draft.consumers || []).some((id) => this.draft[cmKey(id)])) this._renderPage(); }
+  counted() { if (this.draft && !this.dlg && (this.draft.consumers || []).some((id) => this.draft[cmKey(id)])) this._refresh(); }
 
   _renderDialog() {
     const d = this.dlg, t = this.t;
@@ -987,7 +1066,7 @@ export class SettingsView {
       return;
     }
     if (d.act === "sug-apply") { this._applySuggestion(); return; }
-    if (d.act === "sug-hide") { this.sugHidden = true; this.render(); return; }
+    if (d.act === "sug-hide") { this._hideSuggestion(); return; }
     if (d.act === "reset") { this.draft = structuredClone(this.saved); this.errors = {}; this._entMode = {}; this.render(); return; }
     if (d.act === "save") this.save();
   }
