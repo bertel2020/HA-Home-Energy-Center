@@ -760,6 +760,15 @@ export class SettingsView {
 
   // ---------- the dialog of a tile ----------
 
+  // What "Remove" clears in a role's dialog: the first tile of a part takes the whole part with it,
+  // the values behind it are kept for when it is added again. Required roles and bare defaults stay.
+  _removal(tile) {
+    if (tile.keys.some((k) => FIELDS[k].req)) return null;
+    const keys = tile.start ? tile.keys.slice(0, 1) : tile.keys;
+    if (!keys.some((k) => (FIELDS[k].def == null && !this._empty(k)) || !this._empty(`${k}_entity`))) return null;
+    return tile.start ? keys : keys.flatMap((k) => (FIELDS[k].ent ? [k, `${k}_entity`] : [k]));
+  }
+
   // What a tile key stands for: a role tile, one listed sensor ("=id") or the choice of a new one ("+").
   _target(key) {
     const bar = key.indexOf("|"), s = SECTIONS.find((x) => x.id === key.slice(0, bar)), rest = key.slice(bar + 1);
@@ -828,9 +837,10 @@ export class SettingsView {
       body = this._fields(d.tile).map((f) => this._field(f)).join("");
     }
     this.modal.setAttribute("aria-label", title);
+    const rm = d.id ? `data-rm="${d.s.list}" data-id="${esc(d.id)}"` : d.tile && this._removal(d.tile) ? 'data-act="rm-tile"' : "";
     this.modal.innerHTML = `<div class="st-dh"><h3>${esc(title)}</h3><button type="button" class="ib" data-dlg="cancel" aria-label="${esc(t("set.dlg.close"))}">${uiIcon("close", 18)}</button></div>`
       + `<div class="set st-indlg">${body}</div>`
-      + `<div class="st-df">${d.id ? `<button type="button" class="btn st-rm" data-rm="${d.s.list}" data-id="${esc(d.id)}">${esc(t("set.dlg.remove"))}</button>` : ""}`
+      + `<div class="st-df">${rm ? `<button type="button" class="btn st-rm" ${rm}>${esc(t(d.tile?.start ? `set.dlg.remove.${d.s.id}` : "set.dlg.remove"))}</button>` : ""}`
       + `<button type="button" class="btn" data-dlg="cancel">${esc(t("set.dlg.cancel"))}</button>`
       + (d.add ? "" : `<button type="button" class="btn primary" data-dlg="apply">${esc(t("set.dlg.apply"))}</button>`) + "</div>";
     this.modal.querySelector(".st-indlg").scrollTop = scroll;
@@ -1105,6 +1115,11 @@ export class SettingsView {
       if (this.draft.names?.[d.id]) { const nm = { ...this.draft.names }; delete nm[d.id]; this._set("names", Object.keys(nm).length ? nm : null); }
       if (d.rm === "consumers") this._set(cmKey(d.id), null);
       if (this.dlg?.id === d.id) this._shut(true); else this.render();
+      return;
+    }
+    if (d.act === "rm-tile") {
+      for (const k of this._removal(this.dlg.tile)) this._set(k, null);
+      this._shut(true);
       return;
     }
     if (d.sw) { this._set(d.sw, !this.draft[d.sw]); if (!this.draft[d.sw]) this.draft[d.sw] = false; this.render(); this.host.querySelector(`[data-sw="${d.sw}"]`)?.focus(); return; }
