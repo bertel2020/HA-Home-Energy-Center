@@ -183,7 +183,7 @@ function planChart(P, m, rows, o = {}) {
   const dep = o.dep ? `<span class="xdep">${esc(t("x.dep", { at: m.hm(o.dep) }))}</span>` : "";
   const anyPv = rows.some((x) => x.pv > 0), anyGrid = rows.some((x) => x.grid > 0);
   const legend = [...(price ? [["prl", t("x.leg.priceLine")]] : []), ...(o.cap != null && price ? [["capl", t("x.ch.cap", { ct: ctShort(o.cap, m.lc) })]] : []),
-    ...(band ? [["chgb", t("x.leg.chg")]] : []), ...(anyGrid ? [["grid", t("x.leg.grid")]] : []), ...(anyPv ? [["pv", t("x.leg.pv")]] : []), ...(sun ? [["sunbg", t("x.leg.sunFc")]] : []), ...(line ? [["socl", t("x.leg.soc")]] : [])];
+    ...(band ? [["chgb", t("x.leg.chg")]] : []), ...(night ? [["night", t("x.leg.night")]] : []), ...(anyGrid ? [["grid", t("x.leg.grid")]] : []), ...(anyPv ? [["pv", t("x.leg.pv")]] : []), ...(sun ? [["sunbg", t("x.leg.sunFc")]] : []), ...(line ? [["socl", t("x.leg.soc")]] : [])];
   const aria = `${t(o.dep ? "x.aria" : "x.aria.free")}. ${anyPv ? `${t("x.leg.pv")} ${P._kwh(rows.reduce((a, x) => a + (x.pv || 0), 0), 1)}. ` : ""}${anyGrid ? `${t("x.leg.grid")} ${P._kwh(rows.reduce((a, x) => a + (x.grid || 0), 0), 1)}.` : ""}`;
   return `<div class="xtl"><div class="xplot${o.dep ? " dep" : ""}" data-hv="xsched" role="img" aria-label="${esc(aria)}">${night}${band}${sun}<div class="xbars">${bars}</div>${price}${line}${labels}${dep}</div><div class="xax">${ax}</div>`
     + `<div class="xleg">${legend.map(([k, l]) => `<span><i class="${k}"></i>${esc(l)}</span>`).join("")}${o.flat && o.flatCt != null ? `<span>${esc(t("x.fixedPrice", { ct: (o.flatCt * 100).toLocaleString(m.lc, { maximumFractionDigits: 1 }) }))}</span>` : ""}</div></div>`;
@@ -243,8 +243,8 @@ function options(P, m) {
     const line = `<span class="ln">${v ? `<span class="v">${esc(v)}</span>` : ""}${sub ? `<small class="${warn ? "warn" : good ? "good" : ""}">${esc(sub)}</small>` : ""}</span>`;
     return `<div class="xmode ${k}${on ? " on" : ""}"><button type="button" class="xmb" data-sched="st-${k}" role="radio" aria-checked="${on}"${dis}>`
       + `<span class="ic">${uiIcon(MODE_ICON[k], 22)}</span><span class="xnm"><b>${esc(t(`x.st.${k}`))}</b>${line}</span>`
-      + `<span class="xrd" aria-hidden="true">${uiIcon("check", 13)}</span></button>${choiceOpts(P, m, k)}</div>`;
-  }).join("") + "</div>" + chargerNote(P, m) + autoNote(P, m);
+      + `<span class="xrd" aria-hidden="true">${uiIcon("check", 13)}</span></button></div>`;
+  }).join("") + "</div>" + choiceOpts(P, m, chosen) + chargerNote(P, m) + autoNote(P, m);
 }
 
 // At the foot of each tile its options, without a label: for smart what it puts first and whether
@@ -289,7 +289,7 @@ function choiceOpts(P, m, k) {
       rows += `<div class="xfine${fresh}"><span>${esc(note || t("x.amt.note"))}</span>${step("kwh", t("x.amt.aria"), P._kwh(kwh, 0), t("x.amt.less"), t("x.amt.more"))}</div>`;
     }
   }
-  return rows ? `<div class="xopts">${rows}</div>` : "";
+  return rows ? `<div class="xopts ${k}">${rows}</div>` : "";
 }
 
 // While the cockpit is in charge: what it does now, until when, and why; with a tone for the dot:
@@ -330,8 +330,8 @@ function statusParts(P, m) {
   if (now.why === "plan" && plan?.cost_eur > 0.005) why.push(t("x.why.cost", { eur: P._money(plan.cost_eur) }));
   const capped = sc.settings?.price_cap != null && price != null && price <= sc.settings.price_cap + 1e-6;
   if (capped && (now.why === "cheap" || (now.why === "plan" && now.mode === "now"))) why.push(t("x.why.cap", { now: ct(price, m.lc), cap: ct(sc.settings.price_cap, m.lc) }));
-  const ph = ev.charger?.phase_switch ? ` · ${t("x.ph", { n: ev.charger.phases })}` : "";
-  const wb = ev.mode ? t("x.wbChip", { m: P._modeName(ev.mode) }) + ph : "";
+  const ph = ev.charger?.phase_switch ? `, ${t("x.ph", { n: ev.charger.phases })}` : "";
+  const wb = ev.mode ? t("x.wbChip", { name: ev.charger_name || t("n.wallbox"), m: P._modeName(ev.mode) }) + ph : "";
   return { head, sub, why, wb, tone };
 }
 // Under the charge bar: what happens right now, with the reasons and the wallbox's own mode.
@@ -451,7 +451,7 @@ function tabBar(P) {
   // Folded, no tab is open: a click on the open tab or on the arrow folds and unfolds.
   const cur = carTab(P), fold = !!P._xFold;
   return `<div class="xtabs${fold ? " fold" : ""}" role="tablist" aria-label="${esc(t("tab.car"))}">` + TABS.map(([k, l, ic]) => `<button type="button" role="tab" class="xtab" id="xt-${k}" data-x="tab-${k}" aria-selected="${!fold && cur === k}" aria-controls="${k === "set" ? "carset" : "xtp"}" tabindex="${cur === k ? 0 : -1}">${uiIcon(ic, 20)}<span>${esc(t(l))}</span></button>`).join("")
-    + `<button type="button" class="xfold" data-x="fold" aria-expanded="${!fold}" aria-controls="xtp carset">${uiIcon("chev", 18)}<span>${esc(t(fold ? "x.tab.open" : "x.tab.close"))}</span></button></div>`;
+    + `<button type="button" class="xfold" data-x="fold" aria-expanded="${!fold}" aria-controls="xtp carset" aria-label="${esc(t(fold ? "x.tab.open" : "x.tab.close"))}" title="${esc(t(fold ? "x.tab.open" : "x.tab.close"))}">${uiIcon("chev", 18)}</button></div>`;
 }
 
 // The next seven days, each with its departure: from the weekly plan, or of its own on that date.
@@ -528,7 +528,8 @@ function departures(P, ev, sc, m) {
     ? t(full !== "off" && sc?.auto ? "x.dep.fullNote" : "x.dep.capNote", { p: pct(lim) }) : "";
   const note = [m.free ? t("x.q.freeNote") : nx ? "" : `${t("sched.noNext")}.`, capNote].filter(Boolean).join(" ");
   const anyOwn = days.some((n) => dayEntry(sc, n.date, n.wd).own);
-  let html = `<div class="xq xdeps xsec">${head}<div class="xdays${m.free ? " rest" : ""}" role="group" aria-labelledby="xdeph">${strip}</div>`
+  if (m.free) return `<div class="xq xdeps xsec">${head}<p class="xrestl">${esc(t("x.dep.rest"))} <button type="button" class="lnk" data-x="free-0"${dis}>${esc(t("x.dep.resume"))}</button></p></div>`;
+  let html = `<div class="xq xdeps xsec">${head}<div class="xdays" role="group" aria-labelledby="xdeph">${strip}</div>`
     + (note || !sel ? `<p class="rest">${esc([note, sel ? "" : t("x.dep.pick")].filter(Boolean).join(" "))}</p>` : "");
   if (sel) {
     const i = days.indexOf(sel), { e, own } = dayEntry(sc, sel.date, sel.wd);
@@ -917,7 +918,7 @@ export const CARX_STYLE = `
 .xleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .xleg i.pv{background:var(--pv)}.xleg i.chgb{background:color-mix(in srgb,var(--ev) 18%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ev) 55%,transparent)}.xleg i.grid{background:var(--grid)}.xleg i.prl{height:2px;width:14px;border-radius:1px;background:var(--ink);vertical-align:3px}
 .xleg i.capl{height:0;width:14px;border-top:2px dashed var(--warnc);border-radius:0;vertical-align:3px}
-.xleg i.sunbg{background:color-mix(in srgb,var(--pv) 30%,transparent)}.xleg i.socl{height:2px;width:14px;border-radius:2px;background:var(--ev);vertical-align:3px}
+.xleg i.night{background:color-mix(in srgb,var(--ink) 9%,transparent)}.xleg i.sunbg{background:color-mix(in srgb,var(--pv) 30%,transparent)}.xleg i.socl{height:2px;width:14px;border-radius:2px;background:var(--ev);vertical-align:3px}
 .xwhy{margin:4px 0 0;font-size:14px;color:var(--mute)}
 .xchipok{display:inline-block;margin-left:4px;padding:1px 9px;border-radius:99px;font-size:13px;font-weight:600;background:color-mix(in srgb,var(--ok) 12%,var(--surface));color:var(--ok);white-space:nowrap}
 .xph{list-style:none;display:grid;grid-template-columns:var(--cols);margin:14px 0 0;padding:0;border:1px solid var(--rule);border-radius:12px;overflow:hidden}
@@ -934,7 +935,7 @@ export const CARX_STYLE = `
 .xdeps .qh{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .xdeps .chip.sm{min-height:30px;padding:0 12px;font-size:13px}
 .xdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:4px}
-.xdays.rest{opacity:.5}.xdays.rest .xday{background:var(--page);border-style:dashed}.xdays.rest .xday b,.xdays.rest .xday em{color:var(--faint,var(--mute))}
+.xrestl{margin:2px 0 0;font-size:14px;color:var(--mute)}
 .calm{display:inline-block;width:6px;height:6px;border-radius:50%;border:1.5px solid var(--accent);box-sizing:border-box;flex:none}
 .xday em.xcal2{display:inline-flex;align-items:center;gap:3px;min-height:0;font:500 11px var(--mono);color:var(--mute)}
 .xlegend span{display:inline-flex;align-items:center;gap:6px}.xlegend{flex-wrap:wrap;column-gap:16px}
@@ -1090,23 +1091,23 @@ export const CARX_STYLE = `
 @keyframes xpulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ev) 45%,transparent)}70%,100%{box-shadow:0 0 0 6px transparent}}
 @keyframes xpulseg{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--grid) 45%,transparent)}70%,100%{box-shadow:0 0 0 6px transparent}}
 @media (prefers-reduced-motion:reduce){.xdot{animation:none}}
-.xopts{display:flex;flex-direction:column;gap:6px;margin-top:auto;padding:0 16px 16px}
-.xsw{display:flex;padding:3px;border-radius:12px;background:color-mix(in srgb,var(--ink) 5%,transparent)}
-.xmode.on .xsw{background:color-mix(in srgb,var(--hue) 12%,var(--surface))}
+.xopts{--hue:var(--ev);display:flex;flex-wrap:wrap;gap:8px 10px;margin:10px 0 0;padding:10px;border-radius:14px;background:color-mix(in srgb,var(--hue) 6%,var(--surface));border:1px solid color-mix(in srgb,var(--hue) 18%,var(--rule))}
+.xopts>.xsw{flex:1 1 240px;background:color-mix(in srgb,var(--hue) 12%,var(--surface))}.xopts>.xfine{flex-basis:100%}
+.xsw{display:flex;padding:3px;border-radius:12px;background:color-mix(in srgb,var(--ink) 8%,var(--surface))}
 .xsw button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:34px;padding:4px 8px;border:0;border-radius:9px;background:none;font:inherit;font-size:13px;line-height:1.25;color:var(--mute);text-align:center;cursor:pointer}
 .xsw button>span{display:inline-flex;align-items:center;gap:5px;max-width:100%;white-space:nowrap}
 .xsw button svg{flex:none}.xsw.n3{gap:2px}.xsw.n3 button{padding:4px 2px}.xsw.n3 button>span{overflow:hidden;text-overflow:ellipsis}.xsw.n3 button>span svg{display:none}.xsw button small{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .xsw button:hover:not(:disabled){color:var(--ink)}
-.xsw button[aria-pressed=true]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 3px color-mix(in srgb,var(--ink) 16%,transparent)}
-.xsw button small{font:500 11.5px var(--mono);color:var(--faint);font-variant-numeric:tabular-nums}
+.xsw button[aria-pressed=true]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 16%,transparent),0 1px 3px color-mix(in srgb,var(--ink) 14%,transparent)}
+.xsw button small{font:500 12px var(--sans);color:var(--mute);font-variant-numeric:tabular-nums}
 .xsw button[aria-pressed=true] small{color:var(--ok)}
 .xsw small .xmore{display:inline-flex;vertical-align:-1px;margin-left:3px;color:var(--faint)}.xsw small .xmore.up svg{transform:rotate(180deg)}
 .xbfine{margin:0 14px 8px}.xbf{display:inline-flex;align-items:center;gap:8px}
 .xohint{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:10px 0 0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--warnc) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--warnc) 35%,var(--rule));font-size:13px;line-height:1.4}
 .xohint>span{flex:1 1 260px}.xohint button{padding:5px 12px;border-radius:9px;border:1px solid var(--rule-strong);background:var(--surface);font:inherit;font-weight:600;color:var(--ink);cursor:pointer}
 .xcold{display:flex;align-items:flex-start;gap:6px}.xcold svg{flex:none;margin-top:2px;color:var(--accent)}
-.xother{margin-left:8px;padding:2px 9px;border:1px solid var(--rule-strong);border-radius:999px;background:none;font-family:inherit;font-size:12px;font-weight:500;line-height:1.5;color:var(--mute);cursor:pointer;vertical-align:3px}
-.xother:hover{color:var(--ink);border-color:var(--ink)}.xother[aria-pressed=true]{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 50%,var(--rule))}
+.xother{margin-left:10px;padding:2px 0;border:0;background:none;font-family:inherit;font-size:13px;font-weight:500;line-height:1.5;color:var(--mute);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--mute) 45%,transparent);text-underline-offset:3px;cursor:pointer;vertical-align:2px}
+.xother:hover{color:var(--ink);text-decoration-color:currentColor}.xother[aria-pressed=true]{color:var(--accent)}.xother:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
 .xfine.fresh{animation:xfine .18s ease-out}@keyframes xfine{from{opacity:0;transform:translateY(-4px)}}@media (prefers-reduced-motion:reduce){.xfine.fresh{animation:none}}
 .xfine{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;padding:5px 6px 5px 10px;border-radius:10px;background:var(--surface);border:1px solid var(--rule)}
 .xfine>span:first-child{font-size:12.5px;color:var(--mute)}
@@ -1124,23 +1125,23 @@ export const CARX_STYLE = `
 .xmode .ic{width:34px;height:34px;border-radius:11px}
 .xmode.on .xmb{border-color:color-mix(in srgb,var(--hue) 70%,var(--surface));background:color-mix(in srgb,var(--hue) 10%,var(--surface));box-shadow:0 0 0 1px color-mix(in srgb,var(--hue) 70%,var(--surface))}
 .xmode.on .v{color:var(--ink)}.xmb:disabled:not(:is(.on *)){opacity:.6}
-.xopts{grid-column:1/-1;grid-row:2;margin:2px 0 0;padding:12px;border-radius:14px;background:color-mix(in srgb,var(--hue) 6%,var(--surface))}.xmode:not(.on) .xopts{display:none}}
+.xopts{margin-top:8px;padding:8px}.xopts>.xsw{flex-basis:100%}}
 .xauto{display:flex;align-items:flex-start;gap:6px;margin:10px 0 0;font-size:13px;color:var(--mute)}.xauto svg{flex:none;margin-top:1px}
 .xauto.hand.dry{background:color-mix(in srgb,var(--accent) 8%,var(--surface));border-color:color-mix(in srgb,var(--accent) 30%,var(--rule))}.xauto.hand.dry svg{color:var(--accent)}
 .xauto.hand{align-items:flex-start;margin:12px 0 0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--warnc) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--warnc) 35%,var(--rule));color:var(--ink);line-height:1.4}.xauto.hand svg{color:var(--warnc)}.xauto.hand b{font-weight:650}
 .xwb{margin:10px 0 0;font-size:13px;color:var(--mute)}
 .xauto .lnk{background:none;border:0;padding:0;font:inherit;color:var(--accent);font-weight:600;cursor:pointer;text-decoration:underline}
 /* Tabs: Control, Settings, Plan, History */
-.xtabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:18px 0 0;border-bottom:1px solid var(--rule)}
+.xtabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;margin:18px 0 0;border-bottom:1px solid var(--rule)}
 .xtab{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px 10px;border:0;border-bottom:3px solid transparent;margin-bottom:-1px;background:none;color:var(--mute);font:inherit;font-size:14px;cursor:pointer;min-width:0}
 .xtab span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .xtab:hover{color:var(--ink)}.xtab[aria-selected=true]{color:var(--ev);border-bottom-color:var(--ev);font-weight:600}
 .xtabs.fold{border-bottom-color:transparent}
-.xfold{justify-self:end;align-self:center;display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:0;border-radius:99px;background:none;color:var(--mute);font:inherit;font-size:13px;cursor:pointer}
+.xfold{justify-self:end;align-self:center;display:grid;place-items:center;width:36px;height:36px;margin-left:8px;padding:0;border:1px solid var(--rule);border-radius:10px;background:var(--surface);color:var(--mute);cursor:pointer}
 .xfold:hover{color:var(--ink);background:var(--surface-alt)}.xfold:focus-visible{outline:2px solid var(--ev);outline-offset:1px}
 .xfold svg{transform:rotate(180deg);transition:transform .2s}.xtabs.fold .xfold svg{transform:none}
 @media (prefers-reduced-motion:reduce){.xfold svg{transition:none}}
-@media (max-width:600px){.xfold{padding:8px}.xfold span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
+
 .xtab:focus-visible{outline:2px solid var(--ev);outline-offset:-2px;border-radius:8px 8px 0 0}
 .xsec{margin-top:16px;padding-top:14px;border-top:1px solid var(--rule)}
 .xtop .xq{padding-bottom:0;border-bottom:0}
@@ -1210,6 +1211,6 @@ export const CARX_STYLE = `
 .xmini{grid-column:2/-1;display:flex;align-items:flex-end;gap:1px;height:26px}
 .xmini i{flex:1;background:color-mix(in srgb,var(--grid) 30%,var(--surface));border-radius:1px}.xmini i.in{background:var(--ev)}
 @media (max-width:960px){.xcols{grid-template-columns:minmax(0,1fr)}.xright{border-left:0;padding-left:0;border-top:1px solid var(--rule)}}
-@media (max-width:600px){.xday .dt{display:none}.xday .dt2{display:inline}.xdays{gap:4px}.xday b{font-size:12px}.xday em{font-size:11px}.xed .xrow,.xed .xgoal{width:100%}.xed{row-gap:10px}.xplot{height:120px}
+@media (max-width:600px){.xday .dt{display:none}.xday .dt2{display:inline}.xday em.xcal2{display:none}.xdays{gap:4px}.xday b{font-size:12px}.xday em{font-size:11px}.xed .xrow,.xed .xgoal{width:100%}.xed{row-gap:10px}.xplot{height:120px}
   .xtab{font-size:12px}.xses>.xsh{grid-template-columns:minmax(0,1fr)}.xses .k{justify-content:flex-start;text-align:left}.xrules>li{grid-template-columns:34px minmax(0,1fr)}.xrules>li>.xstep,.xrules>li>.xcapc,.xrules>li>.ro{grid-column:2;justify-self:start}.xrules>li>.xplug{grid-column:1/-1;display:flex;width:100%}.xrules>li>.xplug button{flex:1 1 0;min-width:0;padding-inline:4px}}
 `;

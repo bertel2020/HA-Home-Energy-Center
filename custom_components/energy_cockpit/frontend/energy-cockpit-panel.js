@@ -130,6 +130,9 @@ h2{font-size:clamp(22px,2.8vw,30px);line-height:1.15;margin:0;font-weight:700;le
 .banner{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-radius:12px;margin:0 0 16px;border:1px solid color-mix(in srgb,var(--warnc) 45%,transparent);background:var(--warn-soft);font-size:14px}
 .banner svg{flex:none;color:var(--warnc);margin-top:1px}
 .flow{padding:12px 16px 14px}
+/* The flow card is a shade darker than the tiles on it, so they stand out (lighter in dark mode). */
+.card.flow{--bg:color-mix(in srgb,var(--surface-alt) 55%,var(--surface))}
+:host([dark]) .card.flow{--bg:color-mix(in srgb,var(--page) 55%,var(--surface))}
 .flow .chead{flex-wrap:wrap}
 /* Today so far and what comes next, side by side under the flow; on narrow screens "next" first. */
 .nowx{margin-top:16px}
@@ -308,19 +311,21 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .chk .badge{margin-left:auto;flex:none}.chk article>div{min-width:0;flex:1}
 .banner .lnk{margin-left:auto;flex:none;background:none;border:0;padding:0 2px;font:inherit;font-weight:600;color:var(--accent);cursor:pointer;text-decoration:underline}
 .sched{margin-top:16px;padding-top:14px;border-top:1px solid var(--rule)}.carh{flex-wrap:wrap;row-gap:12px;align-items:center}.carh .cico{width:44px;height:44px;border-radius:12px}.carh .cico svg{width:24px;height:24px}.carn{flex:1 1 200px;min-width:0}.carn h3{margin:0;font-size:22px;font-weight:650;line-height:1.2}.cst{display:block;margin-top:2px;font-size:14px;color:var(--mute)}.cst.on{color:color-mix(in srgb,var(--ev) 70%,var(--ink));font-weight:600}.csrc{display:block;margin-top:2px;font-size:13px;color:var(--faint)}.autob{flex:0 1 330px;display:flex;flex-direction:column;align-items:stretch;padding:10px 14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--ev) 35%,var(--rule));background:color-mix(in srgb,var(--ev) 8%,var(--surface))}.autob .tgl{margin:0}.autob .tgl b{font-size:15px}.autob.off,.autob.need{border-color:var(--rule);background:var(--surface)}.autob.paused{border-color:color-mix(in srgb,var(--warnc) 45%,var(--rule));background:color-mix(in srgb,var(--warnc) 9%,var(--surface))}.autob.paused .tgl input:checked{background:var(--warnc)}.autob .lnk{align-self:flex-start;margin-top:4px;padding-left:0}.autob .tgl input:disabled{opacity:.5;cursor:not-allowed}.car #carbody>.line{margin:56px 11px 26px}@media (max-width:620px){.autob{flex-basis:100%}}.sched>.chead{margin-bottom:0}.sched .chead h4{margin:0;font-size:15px;font-weight:600;flex:1}
+#au{--mono:var(--sans)}#au *{font-variant-numeric:tabular-nums}
 .evlog .evcur{margin:6px 0 0;color:var(--ev);font-weight:600}.evlog .evq{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:14px 0 20px}.evlog .evlab{font-weight:600}.evlog .stats+.chart{margin-top:24px}
 .evlog .evper{margin-left:auto;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px 12px}.evlog .evstep b{font-size:15px}
 .evlog .evcn{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:600}.evlog .evcn svg,.evlog .evcar .ddb>svg:first-child{color:var(--ev)}
 .evlog .evcar .ddb{background:var(--surface-alt);border-color:transparent}.evlog .evcar .ddb:hover{border-color:var(--rule-strong)}
 .evlog .evcar .ddm{left:0;right:auto;min-width:260px}.evlog .evcar .ddm small{margin-left:auto;padding-left:16px;font-size:13px;font-weight:400;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
-.evlog .evsum{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}.evlog .evsum b{font-family:var(--mono);font-size:36px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.evlog .evsum span{color:var(--mute);font-size:15px}
+.evlog .evsum{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}.evlog .evsum b{font-family:var(--sans);font-size:36px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.evlog .evsum span{color:var(--mute);font-size:15px}
 .evlog .evmix{display:flex;gap:2px;height:10px;margin:14px 0 8px;border-radius:5px;overflow:hidden}.evlog .evmix i{min-width:3px;background:var(--c)}
 .evlog .evmixl{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute)}.evlog .evmixl span{display:flex;align-items:center;gap:6px}.evlog .evmixl i{width:8px;height:8px;border-radius:2px;background:var(--c)}.evlog .evmixl b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
-.evlog .evnums{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 20px;margin-top:20px;padding-top:16px;border-top:1px solid var(--rule)}.evlog .evnums .stat,.evlog .evnums .stat.hl{padding:0;background:none;border:0}.evlog .evnums+.chart{margin-top:32px}
+.evlog .evnums{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:18px}.evlog .evnums+.chart{margin-top:28px}
+@media (max-width:600px){.evlog .evnums{grid-template-columns:repeat(2,minmax(0,1fr))}.evlog .evnums>:last-child:nth-child(odd){grid-column:1/-1}}
 @media (max-width:600px){.evlog .evper{margin-left:0;width:100%}.evlog .evper .evstep{width:100%;justify-content:space-between}.evlog .evper .seg{display:flex;width:100%}.evlog .evper .seg button{flex:1;justify-content:center;padding-inline:4px}}.evlog .evcsv{display:flex;flex-wrap:wrap;gap:8px}.evl li>span:first-child{min-width:0}.evl .evn small{white-space:nowrap}.evlog .evm{margin:12px 0 0;font-weight:600}.evlog .evh{margin:18px 0 8px;font-size:15px;font-weight:600}
 .evp{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.evp th{font-size:12px;font-weight:600;color:var(--mute);text-align:right;padding:4px 6px}.evp th:first-child,.evp td:first-child{text-align:left;padding-left:0}.evp td{text-align:right;padding:8px 6px;border-top:1px solid var(--rule)}.evpw{overflow-x:auto}.xstat .why{display:block;margin-top:2px;font-size:13px;color:var(--mute)}.evcsv{margin:12px 0 0}.evl{list-style:none;margin:0;padding:0}.evl li{display:grid;grid-template-columns:minmax(0,1fr) 64px 6.5em 6.5em;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--rule)}
 .evl b{display:block;font-weight:600;font-size:14px}.evl small{display:block;color:var(--mute);font-size:13px}.evl .evn{text-align:right}
-.evbar{height:8px;border-radius:4px;background:var(--grid);overflow:hidden}.evbar i{display:block;height:100%;background:var(--pv)}
+.evbar{display:flex;height:8px;border-radius:4px;background:var(--surface-alt);overflow:hidden}.evbar i{display:block;height:100%;background:var(--c)}
 @media (max-width:520px){.evl li{grid-template-columns:minmax(0,1fr) 6em 6em}.evl .evbar{grid-column:1/-1;grid-row:2}}
 .evlog .cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}.evlog .cmp label{display:block;font-size:13px;font-weight:600;color:var(--mute);margin:0 0 6px}.evlog .cmp .acts,.evlog .cmp p{grid-column:1/-1;margin:0}
 .evlog .unitin{display:flex;align-items:center;gap:6px}.evlog .unitin input{flex:1;width:0;font:inherit;font-size:14px;min-height:36px;padding:5px 8px;border:1px solid var(--rule-strong);border-radius:10px;background:var(--surface);color:var(--ink)}.evlog .unitin span{font-size:13px;color:var(--mute);white-space:nowrap}
@@ -562,6 +567,8 @@ class EnergyCockpitPanel extends HTMLElement {
     this._subscribing = true;
     const sub = this._hass.connection.subscribeMessage(
       (msg) => {
+        // A car without an own or device name is "Auto"; the wallbox's name stays its own.
+        if (msg?.ev && !msg.ev.name) msg.ev.name = t("n.car");
         this._data = msg;
         this._error = null;
         this._retry = 0;
@@ -742,7 +749,7 @@ class EnergyCockpitPanel extends HTMLElement {
     const num = (v) => (v == null ? "" : (de ? String(Math.round(v * 100) / 100).replace(".", ",") : String(Math.round(v * 100) / 100)));
     const q = (x) => (/[";,\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x);
     const head = ["time", "kind", "house_w", "grid_import_w", "grid_export_w", "pv_w", "battery_charge_w", "battery_discharge_w", "rest_w", "battery_soc", "price_eur_kwh",
-      ...d.sources.pv.map((p) => `${p.name} (W)`), ...d.consumers.map((c) => `${c.name} (W)`), ...(d.ev ? [`${d.ev.name} (W)`] : [])];
+      ...d.sources.pv.map((p) => `${p.name} (W)`), ...d.consumers.map((c) => `${c.name} (W)`), ...(d.ev ? [`${d.ev.charger_name || d.ev.name} (W)`] : [])];
     const lines = rows.map((e) => {
       const s = e.snapshot || {};
       const at = new Date(e.t), p2 = (n) => String(n).padStart(2, "0");
@@ -2881,7 +2888,9 @@ class EnergyCockpitPanel extends HTMLElement {
     const tots = items.map((x) => (x ? x.sun + x.bat + x.grid + (x.exp || 0) : 0)); // null: a gap without data
     const pk = tots.indexOf(Math.max(...tots));
     const sum = t("chart.sum", { total: kwh(tots.reduce((a, b) => a + b, 0)), peak: kwh(tots[pk] || 0), at: tip(Math.max(pk, 0)) });
-    const legend = [["pv", "n.sun"], ["bat", "n.bat"], ["grid", "n.grid"], ...(dn > 0 ? [["ret", "n.feedIn"]] : [])];
+    // Only what the chart holds: a source with nothing in it is left out.
+    const has = (k) => items.some((x) => x?.[k] > 0);
+    const legend = [["pv", "n.sun", "sun"], ["bat", "n.bat", "bat"], ["grid", "n.grid", "grid"]].filter(([, , k]) => has(k)).concat(dn > 0 ? [["ret", "n.feedIn"]] : []);
     const fcl = items.some((x) => x?.fc) ? `<span class="fcl"><i style="--c:var(--grid)"></i>${esc(t("bat.forecast"))}</span>` : "";
     return `<div class="chart"><span class="ymax" aria-hidden="true">${esc(kwh(up))}</span><svg viewBox="0 0 ${n * W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(t("chart.aria") + ". " + sum)}" data-hv="${key}">`
       + `${g}<line x1="0" x2="${n * W}" y1="${base}" y2="${base}" vector-effect="non-scaling-stroke" style="stroke:var(--rule-strong)"/></svg>`
@@ -3032,12 +3041,14 @@ class EnergyCockpitPanel extends HTMLElement {
       const mode = (k) => (k === "hand" ? t("evl.hand") : k ? t(`sched.st.${k}`) : "");
       html += `<h4 class="evh">${esc(t("evl.list"))}</h4><ul class="evl">${list.map((s) => {
         const sh = s.kwh ? Math.max(0, Math.min(1, ((s.pv_kwh || 0) + (s.bat_kwh || 0)) / s.kwh)) : 0;
+        // Where it came from, as the period's bar: sun, home battery, grid.
+        const mix = [["pv", s.pv_kwh], ["bat", s.bat_kwh], ["grid", s.grid_kwh]].filter((x) => x[1] > 0.005), mixT = mix.reduce((a, x) => a + x[1], 0);
         const when = `${date(s.start, { weekday: "short", day: "numeric", month: "numeric" })}, ${hm(s.start)}–${s.cur ? "" : hm(s.end || s.start)}`;
         const sub = [s.soc_from != null && s.soc_to != null ? `${Math.round(s.soc_from)} → ${Math.round(s.soc_to)} %` : "", mode(s.mode),
           s.temp_c != null ? `${s.temp_c.toLocaleString(lc, { maximumFractionDigits: 0 })} °C` : ""].filter(Boolean).join(" · ");
         return `<li><span><b>${esc(when)}${s.cur ? ` <span class="xlive">${esc(t("x.sess.live"))}</span>` : ""}${s.other ? ` <span class="xlive oth">${esc(t("x.other.name"))}</span>` : ""}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>`
-          + `<span class="evbar" role="img" aria-label="${esc(`${t("n.sun")} ${pct(sh)}`)}"><i style="width:${(sh * 100).toFixed(1)}%"></i></span>`
-          + `<span class="evn"><b>${esc(kwh(s.kwh || 0))}</b><small>${esc(pct(sh))} ${esc(t("n.sun"))}</small></span>`
+          + `<span class="evbar" role="img" aria-label="${esc(mix.map(([c, v]) => `${t(c === "pv" ? "n.sun" : `n.${c}`)} ${pct(v / mixT)}`).join(", ") || `${t("evl.ownL")} ${pct(sh)}`)}">${mix.map(([c, v]) => `<i style="flex:${(v / mixT).toFixed(4)};--c:var(--${c})"></i>`).join("")}</span>`
+          + `<span class="evn"><b>${esc(kwh(s.kwh || 0))}</b><small>${esc(pct(sh))} ${esc(t("evl.own"))}</small></span>`
           + `<span class="evn"><b>${s.noprice_kwh ? "≥ " : ""}${esc(this._money(s.cost_eur || 0))}</b><small>${esc(ct(s.ct_kwh))}</small></span></li>`;
       }).join("")}</ul>`
         + (r.sessions.length > 6 && !this._evAll ? `<p class="evcsv"><button type="button" class="btn" data-evl="more">${esc(t("evl.more", { n: r.sessions.length }))}</button></p>` : "");
