@@ -139,9 +139,9 @@ h2{font-size:clamp(22px,2.8vw,30px);line-height:1.15;margin:0;font-weight:700;le
 .today .mixbar{display:flex;gap:2px;height:12px;border-radius:6px;overflow:hidden;background:var(--surface-alt);margin:6px 0 0}.today .mixbar i{height:100%}
 .today .mixl{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:13px;color:var(--mute)}
 .today .mixl span{display:flex;align-items:center;gap:6px}.today .mixl i{width:8px;height:8px;border-radius:2px;background:var(--c)}.today .mixl b{font-weight:600;color:var(--ink)}
-.next ol{list-style:none;margin:4px 0 0;padding:0}
-.next li{position:relative;display:grid;grid-template-columns:10px 5.4em 1fr;gap:12px;align-items:start;padding:6px 0;font-size:14px}
-.next li time{color:var(--mute);font-variant-numeric:tabular-nums}
+.next ol{list-style:none;margin:4px 0 0;padding:0;display:grid;grid-template-columns:10px minmax(5.4em,max-content) minmax(0,1fr);column-gap:12px}
+.next li{position:relative;grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:start;padding:6px 0;font-size:14px}
+.next li time{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
 .next li i{width:10px;height:10px;margin-top:5px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px var(--surface);position:relative;z-index:1}
 .next li:not(:last-child)::after{content:"";position:absolute;top:22px;bottom:-8px;left:4.5px;border-left:1px solid var(--rule)}
 .next .tipx{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding-top:12px;border-top:1px solid var(--rule);font-size:14px}
@@ -195,6 +195,7 @@ ${RIBBON_STYLE}
 .strip svg{display:block;width:100%;height:62px}
 .strip input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .strip:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:3px}
+.ddb .vi{display:none}
 .tlo{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:6px 0 0 50px;font-size:14px;color:var(--mute);min-height:30px}
 .tlo output{color:var(--ink);font-family:var(--mono);font-weight:600;font-variant-numeric:tabular-nums}
 .tlo .btn{min-height:30px;padding:0 10px;font-size:13px}
@@ -412,6 +413,14 @@ ${SETTINGS_STYLE}
   main{padding-top:14px}
   .card{padding:14px 12px;border-radius:12px}.flow{padding:10px 10px 12px}
   .flow .chead .ftitle{flex:1 1 100%}
+  /* Phones: the view menu shrinks to its icon and sits with the info button beside the heading; no full screen. */
+  .flow .fhead{position:relative}.flow .fhead>.dd,.flow .fhead>.info{position:absolute;top:0}
+  .flow .fhead>.dd{right:40px}.flow .fhead>.info{right:0}.flow #fsbtn{display:none}
+  .flow .ftitle>small,.flow .ftitle h2{padding-right:96px}
+  .ddb .vi{display:block}.ddb .vl{display:none}.ddb{padding:0 6px 0 10px;gap:2px}
+  /* The play button joins the read-out row; bars and prices get the full width. */
+  .tl{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px}.tlrow{display:contents}
+  .tl .strip{grid-row:1;grid-column:1/-1}.tl .play{grid-row:2;grid-column:1;align-self:start;margin-top:6px}.tl .tlo{grid-row:2;grid-column:2}
   .tlo{margin-left:0}
   .kpi small{font-size:12px}
   .chart svg{height:120px}
@@ -1123,6 +1132,7 @@ class EnergyCockpitPanel extends HTMLElement {
       const sub = bat.soc != null && bat.capacity_kwh ? t("st.batOf", { a: kwh(bat.soc / 100 * bat.capacity_kwh), b: kwh(bat.capacity_kwh) }) : "";
       const state = charging ? "charging" : v > 0 ? "discharging" : "rest";
       sources.push({ k: "bat", id: bat.id, label: t("n.bat"), sub, state, pill: t(`pill.${state}`), soc: bat.soc, reserve: bat.reserve, value: v, c: charging ? "bat-in" : "bat", icon: "bat", dir: charging ? "out" : "in", lanes,
+        keep: bat.soc != null, // the charge level matters even while the battery rests
         series: this._series((e) => e.battery_soc, { lo: 0, hi: 100, unit: "pct" }) });
     }
 
@@ -1168,9 +1178,11 @@ class EnergyCockpitPanel extends HTMLElement {
       const sc = d.ev.schedule, first = sc?.plan?.first;
       const waits = !(w > 0) && d.ev.connected !== false && sc?.auto && !sc.paused && sc.now?.why === "plan" && sc.now.mode === "off" && first
         ? t("ev.waitsFrom", { at: this._schedWhen(first) }) : "";
-      const pill = w > 0 ? t("pill.charging") : "", caption = d.ev.connected === false && !pill ? t("st.unplugged") : [soc, waits].filter(Boolean).join(" · ");
+      // A plugged-in car stays a tile while it waits, with its charge level.
+      const plugged = d.ev.connected === true && !(w > 0);
+      const pill = w > 0 ? t("pill.charging") : "", caption = d.ev.connected === false && !pill ? t("st.unplugged") : [plugged ? t("st.plugged") : "", soc, waits].filter(Boolean).join(", ");
       const sub = [caption, pill].filter(Boolean).join(", ");
-      consumers.push({ k: "ev", id: d.ev.id, label: d.ev.name, short: t("n.wallbox"), sub, pill, caption, value: w, na: d.ev.w == null, icon: "car", c: "ev", pulse: true, keep: !!waits,
+      consumers.push({ k: "ev", id: d.ev.id, label: d.ev.name, short: t("n.wallbox"), sub, pill, caption, value: w, na: d.ev.w == null, icon: "car", c: "ev", pulse: true, keep: !!waits || plugged,
         series: this._series((e) => e.ev), lanes: origin(d.ev.name, w, d.ev.w == null) });
     }
     if (s.rest != null) consumers.push({ k: "rest", label: t("n.rest"), short: t("n.restShort"), sub: t("st.noMeter"), value: s.rest, icon: "dots", c: "ink",
@@ -1205,7 +1217,7 @@ class EnergyCockpitPanel extends HTMLElement {
       groups: grouped ? { house: t("tiles.grpHouse", { x: fmt(Math.max(0, s.house - evW)) }), sur: t("tiles.grpSur", { x: fmt(sur) }) } : null,
       caption: distributed == null ? t("hub.mixUnknown") : s.estimated ? t("hub.mixEst") : "",
       // Same figure as the headline chip and the balance: share of the house from sun and battery.
-      own: distributed != null && s.mix ? s.mix.sun + s.mix.battery : undefined,
+      own: distributed != null && s.mix ? (this._headShare(s) === Math.round((s.mix.sun + s.mix.battery) * 100) ? null : s.mix.sun + s.mix.battery) : undefined,
     };
     return { sources, consumers, hub };
   }
@@ -1300,7 +1312,8 @@ class EnergyCockpitPanel extends HTMLElement {
     $("fwhen").textContent = `${t("flow.title")} · ${e ? this._hourLabel(e) : t("flow.live")}`;
     $("map").classList.toggle("fc", kind === "forecast");
     this.shadowRoot.querySelectorAll("#views [data-view]").forEach((b) => b.setAttribute("aria-checked", b.dataset.view === this._view));
-    $("viewbtn").innerHTML = `${esc(t(`view.${this._view}`))}${uiIcon("chev", 16)}`;
+    $("viewbtn").innerHTML = `${uiIcon(this._view, 18).replace("<svg", '<svg class="vi"')}<span class="vl">${esc(t(`view.${this._view}`))}</span>${uiIcon("chev", 16)}`;
+    $("viewbtn").setAttribute("aria-label", `${t("view.label")}: ${t(`view.${this._view}`)}`);
     $("viewbtn").setAttribute("aria-label", `${t("view.label")}: ${t(`view.${this._view}`)}`);
     $("map").hidden = !vs || this._view !== "tiles";
     $("ribbons").hidden = !vs || this._view !== "ribbons";
@@ -1370,6 +1383,12 @@ class EnergyCockpitPanel extends HTMLElement {
     return out(t("hl.self", { x: f(s.house) }), "ok");
   }
 
+  // The share the live headline names ("the sun covers 27 %"), in whole percent, or null.
+  _headShare(s) {
+    const m = s.mix;
+    return m && s.grid_import > 0 && !s.estimated && !(s.grid_export > 0) ? Math.round((m.battery > m.sun ? m.battery : m.sun) * 100) : null;
+  }
+
   // Key figures as chips instead of sentences.
   _kpis(d, gridNa, kind) {
     const s = d.snapshot, chips = [];
@@ -1383,11 +1402,10 @@ class EnergyCockpitPanel extends HTMLElement {
     }
     if (gridNa) chip(t("n.grid"), t("offline"), "warn");
     // Skip the chip when the headline already names the same share ("the sun covers 27 %").
-    const m = s.mix, hp = m && s.grid_import > 0 && !s.estimated ? (m.battery > m.sun ? m.battery : m.sun) : null;
-    if (own != null && (hp == null || Math.round(hp * 100) !== own)) chip(t("kpi.ownNow"), `${own} %`, own >= 50 ? "good" : "", "hv.ownNow");
+    if (own != null && this._headShare(s) !== own) chip(t("kpi.ownNow"), `${own} %`, own >= 50 ? "good" : "", "hv.ownNow");
     if (!gridNa && d.cost_rate != null) {
-      if (d.cost_rate < 0) chip(t("kpi.feedEarns"), `${this._money(-d.cost_rate)}/h`, "good", "hv.feedEarns");
-      else chip(t("kpi.costNow"), `${this._money(d.cost_rate)}/h`, "", "hv.costNow");
+      if (d.cost_rate < 0) chip(t("kpi.feedEarns"), t("kpi.perHour", { x: this._money(-d.cost_rate) }), "good", "hv.feedEarns");
+      else chip(t("kpi.costNow"), t("kpi.perHour", { x: this._money(d.cost_rate) }), "", "hv.costNow");
     }
     if (d.surplus_w > 50) chip(t("kpi.surplus"), this._fmt(d.surplus_w), "good", "hv.surplus");
     const today = this._hist?.totals?.today?.self_sufficiency;
@@ -1899,7 +1917,10 @@ class EnergyCockpitPanel extends HTMLElement {
     days.forEach((i, k) => {
       const label = esc(t(`day.${this._dayKey(hours[i].day)}`));
       if (k) out += `<line x1="${i * bw}" x2="${i * bw}" y1="${top}" y2="${base + 16}" style="stroke:var(--rule)"/>`;
-      out += `<text x="${i * bw + 4}" y="${base + 14}" font-size="12" style="fill:var(--mute)">${label}</text>`;
+      // The label moves past the now marker when they would touch.
+      const mx = now != null ? (now + 0.5) * bw : -99, lw = label.length * 6.5;
+      const lx = mx > i * bw - 2 && mx < i * bw + lw + 12 ? mx + 9 : i * bw + 4;
+      out += `<text x="${lx}" y="${base + 14}" font-size="12" style="fill:var(--mute)">${label}</text>`;
     });
     if (pc) out += this._priceRow(hours, pc, bw, 66, H - 3, sel);
     if (now != null) out += `<path d="M${(now + 0.5) * bw - 5},${base + 6} l5,-5 l5,5z" style="fill:var(--ink)"/>`;
@@ -1923,7 +1944,7 @@ class EnergyCockpitPanel extends HTMLElement {
     const label = sel === now ? t("tl.live") : `${this._hourLabel(e)}${e.kind === "forecast" ? t("tl.fc") : ""}`;
     r.setAttribute("aria-valuetext", label);
     const pv = pc ? (sel === now && pc.key === "price" ? this._data.price : e[pc.key]) : null;
-    $("tlo").textContent = pv != null ? `${label} · ${t(pc.key === "spot" ? "tl.spotAt" : "tl.priceAt", { x: this._ct(pv) })}` : label;
+    $("tlo").textContent = pv != null && sel !== now ? `${label} · ${t(pc.key === "spot" ? "tl.spotAt" : "tl.priceAt", { x: this._ct(pv) })}` : label;
     const ch = pc?.cheap, cel = $("tlcheap");
     cel.hidden = !ch;
     if (ch) {

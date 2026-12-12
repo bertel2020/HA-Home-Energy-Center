@@ -78,6 +78,8 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
 .tm>svg.ln{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:-1}
 .tm .col{display:flex;flex-direction:column;gap:9px;min-width:0}
 .tm .src{grid-column:1}.tm .mid{grid-column:2}.tm .dst{grid-column:3}
+/* Both headings on one line: the columns stretch, the tiles stay centred below their heading. */
+.tm:not(.v) .col{align-self:stretch}.tm:not(.v) .col>h4:first-child{margin-bottom:auto}.tm:not(.v) .col>:last-child{margin-bottom:auto}
 .tm .col h4{margin:0 0 0 4px;font:500 13px/1.2 var(--sans);color:var(--faint);font-variant-numeric:tabular-nums}
 .tm .col h4.grp-sur{margin-top:8px;padding-top:12px;border-top:1px dashed color-mix(in srgb,var(--ok) 45%,transparent);color:color-mix(in srgb,var(--ok) 80%,var(--ink))}
 
@@ -215,6 +217,14 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
   .tm.v .src .tile-extra{grid-column:3;grid-row:1}
   .tm.v .src .spw{margin-top:0}
 .tm.v .tile small{white-space:normal}
+/* Phones: sources as compact rows, the curve only in the detail sheet; a smaller hub. */
+@media (max-width:600px){.tm.v .src .tile-extra:not(.socb){display:none}
+  .tm.v .src .tile{grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:center;gap:0 12px;padding:9px 12px}
+  .tm.v .src .tile-body{display:contents}.tm.v .src .jw{grid-column:1;grid-row:1/span 2}
+  .tm.v .src .tile-label{grid-column:2;grid-row:1}.tm.v .src .tile small{grid-column:2;grid-row:2}
+  .tm.v .src .tv{grid-column:3;grid-row:1/span 2}.tm.v .src .tv b{font-size:20px}
+  .tm.v .src .socb{grid-column:2/-1;grid-row:3;margin-top:6px}
+  .tm.v .hub{width:156px}.tm.v .hub b{font-size:26px}.tm.v .hub.long b{font-size:21px}}
 .tm.v .dst .tile small{white-space:nowrap}
 `;
 
