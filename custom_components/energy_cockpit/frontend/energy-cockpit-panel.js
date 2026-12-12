@@ -585,7 +585,7 @@ class EnergyCockpitPanel extends HTMLElement {
         this._error = null;
         this._retry = 0;
         if (msg.loaded && msg.configured !== false && !this._histLoading && !document.hidden && Date.now() - this._histAt > HISTORY_REFRESH_MS) this._loadHistory();
-        if (msg.loaded && this._tab === "bilanz" && Date.now() - (this._balAt || 0) > 3600000) this._loadBalance();
+        if (msg.loaded && this._tab === "bilanz" && this._balDue()) this._loadBalance();
         this._update();
       },
       { type: "energy_cockpit/subscribe" },
@@ -630,7 +630,7 @@ class EnergyCockpitPanel extends HTMLElement {
     });
     this._closeSheet(false);
     if (tab === "einstellungen") this._settings.load();
-    if (tab === "bilanz" && this._data?.loaded && Date.now() - (this._balAt || 0) > 3600000) this._loadBalance();
+    if (tab === "bilanz" && this._data?.loaded && this._balDue()) this._loadBalance();
     this._update();
     if (tab === "") requestAnimationFrame(() => (this._view === "ribbons" ? this._ribbons : this._map)?.draw());
   }
@@ -3305,6 +3305,13 @@ class EnergyCockpitPanel extends HTMLElement {
     const kwh = (this._data.ev.schedule.plan.slots || []).reduce((a, x) => a + (x.kwh || 0), 0), [a, z] = car[0];
     const when = t("ahead.hours", { a: rows[a].e.hour, b: (rows[z - 1].e.hour + 1) % 24 });
     return `<button type="button" class="stat carw" style="--c:var(--ev)" data-act="goto" data-tab="auto"><small><span class="si">${tileIcon("car")}</span>${esc(t("ahead.car"))}</small><b>${esc(when)}</b><em>${esc(`${t(`dayl.${this._dayKey(rows[a].e.day)}`)}, ${car.length > 1 ? `${t("ahead.more", { n: car.length })}, ` : ""}${this._kwh(kwh, kwh < 10 ? 1 : 0)}`)}</em></button>`;
+  }
+
+  // Read again with a new hour (ready ten minutes after it ends) or day, as the server keeps it.
+  // After a failure only the time set for the retry counts.
+  _balDue() {
+    const at = this._balAt || 0, now = Date.now(), hour = (x) => Math.floor((x - 600000) / 3600000);
+    return now - at > 3600000 || (!this._balFail && (hour(at) !== hour(now) || this._haDate(at) !== this._haDate(now)));
   }
 
   async _loadBalance() {

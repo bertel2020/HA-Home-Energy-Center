@@ -1,6 +1,8 @@
 """History websocket against a real recorder with imported hourly statistics."""
 
+import asyncio
 from datetime import timedelta
+import threading
 
 import pytest
 
@@ -144,3 +146,29 @@ async def test_balance_estimates_with_the_house_meter(hass: HomeAssistant, hass_
     await client.send_json_auto_id({"type": "energy_cockpit/balance"})
     bal = (await client.receive_json())["result"]
     assert sum((bal[k] or {}).get("hours", 0) for k in ("month", "last_month")) == 3
+
+
+async def test_balance_is_added_up_once_off_the_loop_and_anew_each_hour(hass: HomeAssistant, freezer, monkeypatch) -> None:
+    from custom_components.energy_cockpit import balance
+
+    freezer.move_to("2026-12-09 18:20:00+00:00")
+    _states(hass)
+    entry = MockConfigEntry(domain=DOMAIN, data=MAPPING)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = entry.runtime_data
+    coordinator._balance = None
+    threads, real = [], balance.build_balance
+
+    def spy(*args):
+        threads.append(threading.current_thread())
+        return real(*args)
+
+    monkeypatch.setattr(balance, "build_balance", spy)
+    first, second = await asyncio.gather(coordinator.async_balance(), coordinator.async_balance())
+    assert first is second and len(threads) == 1 and threads[0] is not threading.current_thread()
+    freezer.move_to("2026-12-09 19:05:00+00:00")  # the hour is not ready yet
+    assert await coordinator.async_balance() is first
+    freezer.move_to("2026-12-09 19:11:00+00:00")
+    assert await coordinator.async_balance() is not first and len(threads) == 2

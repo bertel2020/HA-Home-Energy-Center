@@ -166,7 +166,6 @@ WS_BANK: Final = f"{DOMAIN}/bank"
 WS_BALANCE: Final = f"{DOMAIN}/balance"
 WS_SESSIONS: Final = f"{DOMAIN}/sessions"
 WS_SESSIONS_PERIOD: Final = f"{DOMAIN}/sessions_period"
-BALANCE_TTL_S: Final = 3600
 WS_CONFIG: Final = f"{DOMAIN}/config"
 WS_CONFIG_SET: Final = f"{DOMAIN}/config/set"
 WS_SUGGEST: Final = f"{DOMAIN}/config/suggest"

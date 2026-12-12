@@ -34,7 +34,7 @@ from .const import (
     CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER, CONF_ICONS, CONF_NAMES,
     CONF_EV_SOC, CONF_FEED_IN, CONF_FEED_IN_ENTITY, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE,
     CONF_EV_CAPACITY, CONF_EV_CAPACITY_ENTITY, CONF_PRICE_ENTITY, CONF_PV_EXTRAS, CONF_PV_POWER, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
-    DEFAULT_PRICE_CT, SCHEDULE_LOG_SIZE, DEFAULT_STALE_MINUTES, DOMAIN, BALANCE_TTL_S, HISTORY_TTL_S, PRICE_UNITS, REFRESH_COOLDOWN_S,
+    DEFAULT_PRICE_CT, SCHEDULE_LOG_SIZE, DEFAULT_STALE_MINUTES, DOMAIN, HISTORY_TTL_S, PRICE_UNITS, REFRESH_COOLDOWN_S,
     STALE_CHECK_INTERVAL_S, CONF_EV_ON_STOP, CONF_EV_FAILSAFE, DEFAULT_EV_ON_STOP, DEFAULT_BLIND_KWH, OTHER_HINT_KWH, OTHER_PLUG_DELAY, FAILSAFE_TIMEOUT_S, FAILSAFE_BEAT_S,
     START_GRACE_S, BANK_FORECAST_S, BANK_SHARE, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_FORECAST, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_MAX_SOC,
     CONF_BATTERY_FAULT, CONF_BATTERY_MODE, CONF_BATTERY_OUTPUT, CONF_BATTERY_PV, CONF_BATTERY_TEMP,
@@ -85,6 +85,7 @@ CALL_TIMEOUT_S = 30  # a service call that takes longer is given up
 PHASE_TRIES = 3  # switches of the phases that do not take before giving up for an hour
 PHASE_STOP_S = 180  # a charge that has not stopped after this long: no phase switch for an hour
 AMPS_TRIES = 3  # a current the wallbox does not take is sent this often
+BALANCE_LAG = timedelta(minutes=10)  # after the hour: the balance counts it from then on
 # Once short of time it charges now until the plan would be done this many minutes before departure.
 SPARE_MIN = 30
 
@@ -117,7 +118,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self.closing = False
         self.updated: str | None = None
         self._history: tuple[Any, Any, dict[str, Any]] | None = None
-        self._balance: tuple[Any, dict[str, Any]] | None = None
+        self._balance: tuple[Any, dict[str, Any]] | None = None  # (day and hour it counts up to, result)
+        self._balance_lock = asyncio.Lock()
         # Charging scheduler: what the user asked for (stored) and what it did (memory only).
         self._store: Store[dict[str, Any]] = Store(hass, SCHEDULE_STORE_VERSION, f"{DOMAIN}.ev_schedule")
         # last_set: the mode this scheduler wrote last; restore: what to put back when it lets go.
@@ -724,12 +726,15 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         return result
 
     async def async_balance(self) -> dict[str, Any]:
-        """Month and year balance; a year of hourly values, so cached for an hour."""
-        now = dt_util.utcnow()
-        if self._balance and (now - self._balance[0]).total_seconds() < BALANCE_TTL_S:
-            return self._balance[1]
-        result = await async_get_balance(self.hass, self)
-        self._balance = (now, result)
+        """Month and year balance; a year of hourly values, so kept until there is a new hour or day."""
+        now = dt_util.now()
+        # The recorder has an hour ready a few minutes after it ends; the day turns at midnight.
+        key = (now.date(), (dt_util.utcnow() - BALANCE_LAG).replace(minute=0, second=0, microsecond=0))
+        async with self._balance_lock:  # several panels at once: added up once
+            if self._balance and self._balance[0] == key:
+                return self._balance[1]
+            result = await async_get_balance(self.hass, self)
+            self._balance = (key, result)
         self.async_update_listeners()  # the tariff tip depends on it
         return result
 

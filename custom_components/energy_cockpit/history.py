@@ -466,6 +466,7 @@ def price_function(
     price_id = coordinator.conf.get(CONF_PRICE_ENTITY)
     fixed = coordinator.price_eur_kwh() if not price_id else None
     factor = coordinator.price_factor() if price_id else None
+    current = coordinator.price_eur_kwh() if price_id else None  # read now: price_at also runs off the loop
 
     def known(t: datetime) -> bool:
         """Whether price_at has that hour's price, not today's in its place."""
@@ -478,7 +479,7 @@ def price_function(
         if value is None and forecast:
             value = forecast.get(t)
         if value is None or factor is None:
-            return coordinator.price_eur_kwh()
+            return current
         return value * factor
 
     price_at.known = known
