@@ -112,3 +112,16 @@ def test_a_guessed_price_is_counted_and_left_out_of_the_comparison():
     m = build_balance(CONF, means, now, TZ, price_at, 0.08, lambda t: 0.20)["month"]
     assert m["price_est_hours"] == 18 and m["import_cost_eur"] == 7.2
     assert m["dynamic"]["hours"] == 6 and m["dynamic"]["fixed_eur"] == 1.8
+
+
+def test_a_price_without_history_holds_throughout():
+    from types import SimpleNamespace
+
+    from custom_components.energy_cockpit.history import price_function
+
+    coordinator = SimpleNamespace(conf={"price_entity": "input_number.p"}, price_eur_kwh=lambda: 0.3, price_factor=lambda: 1.0)
+    price = price_function(coordinator, {})
+    t = datetime(2026, 12, 1, tzinfo=dt_util.UTC)
+    assert price.flat and price.known(t) and price(t) == 0.3
+    gaps = price_function(coordinator, {"input_number.p": {t: 0.25}})
+    assert not gaps.flat and not gaps.known(t + timedelta(hours=1))

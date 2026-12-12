@@ -1,5 +1,7 @@
 """Config flow, setup, sensors and websocket against a real (test) Home Assistant."""
 
+import asyncio
+
 import pytest
 from homeassistant import config_entries
 from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT
@@ -2615,3 +2617,98 @@ async def test_a_replaced_bank_is_handed_back_and_not_inherited(fixed_time, hass
     assert res["ok"] and ("select_option", "smartmeter") in calls
     new = entry.runtime_data
     assert new is not coordinator and not new.sched["bank_on"] and new.sched["bank_prior"] is None
+
+
+async def test_a_late_current_report_does_not_stop_and_restart(fixed_time, hass: HomeAssistant) -> None:
+    entry = _wallbox(hass, on="on", amps="16")
+    coordinator, calls = await _driven(hass, entry, "minpv")
+    for _ in range(5):
+        await coordinator.async_drive_charger()
+    assert ("turn_off", "") not in calls  # sent, and the wallbox is slow to say so
+    coordinator._amps_over_since -= 200  # still not after three minutes: pause
+    coordinator._amps_sent = []
+    await coordinator.async_drive_charger()
+    assert ("turn_off", "") in calls
+    hass.states.async_set("switch.wb_charge", "off")
+    hass.states.async_set("number.wb_current", "6", {"min": 6, "max": 16, "step": 1, ATTR_UNIT_OF_MEASUREMENT: "A"})
+    calls.clear()
+    await coordinator.async_drive_charger()
+    assert ("turn_on", "") not in calls  # the contactor rests
+    coordinator._amps_paused -= 301
+    await coordinator.async_drive_charger()
+    assert ("turn_on", "") in calls
+
+
+async def test_unplugging_forgets_the_wait_for_a_phase_switch(fixed_time, hass: HomeAssistant) -> None:
+    hass.states.async_set("select.wb_phases", "3p", {"options": ["1p", "3p"]})
+    entry = _wallbox(hass, on="on", amps="6", extra={"ev_phase_switch": "select.wb_phases"})
+    coordinator, _calls = await _driven(hass, entry, "pv")
+    coordinator._phase_wait = 1.0
+    hass.states.async_set("binary_sensor.plugged", "off")
+    await coordinator.async_refresh()
+    await coordinator.async_drive_charger()
+    assert coordinator._phase_wait is None
+
+
+async def test_letting_go_has_the_last_word_over_a_tick_under_way(fixed_time, hass: HomeAssistant) -> None:
+    entry = _wallbox(hass, on="off", amps="6", extra={"ev_on_stop": "stop"})
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    calls: list = []
+    hanging, gate = asyncio.Event(), asyncio.Event()
+
+    async def record(call):
+        calls.append(call.service)
+        if call.service == "set_value":
+            hanging.set()
+            await gate.wait()
+        else:
+            hass.states.async_set("switch.wb_charge", "on" if call.service == "turn_on" else "off")
+
+    for domain, service in (("switch", "turn_on"), ("switch", "turn_off"), ("number", "set_value")):
+        hass.services.async_register(domain, service, record)
+    coordinator = entry.runtime_data
+    await coordinator.async_refresh()
+    coordinator.sched["prefer"] = "now"
+    tick = hass.async_create_task(coordinator.async_set_own_mode("now"))
+    await hanging.wait()
+    go = hass.async_create_task(coordinator.async_let_go("replaced"))
+    await asyncio.sleep(0)
+    gate.set()
+    await tick
+    assert await go
+    assert calls[-1] == "turn_off" and hass.states.get("switch.wb_charge").state == "off"
+
+
+async def test_without_its_power_sensor_the_wallbox_is_handed_back(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
+    entry = _wallbox(hass, on="on", amps="6", extra={"ev_on_stop": "stop"})
+    coordinator, calls = await _driven(hass, entry, "now")
+    res = await _save(hass, hass_ws_client, entry, ev_power=None)
+    assert res["ok"] and ("turn_off", "") in calls
+
+
+async def test_an_unreachable_stop_button_is_told(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
+    hass.states.async_set("button.wb_start", "unknown")
+    hass.states.async_set("button.wb_stop", "unavailable")
+    hass.states.async_set("number.other_current", "6", {"min": 6, "max": 16, ATTR_UNIT_OF_MEASUREMENT: "A"})
+    entry = _wallbox(hass, on="on", amps="6",
+                     extra={"ev_enable": "button.wb_start", "ev_disable": "button.wb_stop", "ev_on_stop": "stop"})
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    res = await _save(hass, hass_ws_client, entry, ev_current="number.other_current")
+    assert res["not_released"] == ["wallbox"]
+
+
+async def test_the_bank_is_handed_back_though_its_mode_shows_up_late(fixed_time, hass: HomeAssistant) -> None:
+    coordinator, calls = await _driven_bank(hass)
+    await coordinator.async_refresh()
+    await coordinator.async_set_bank({"on": True})
+    assert calls == [("select_option", "manual")]
+    await coordinator.async_set_bank({"on": False})  # it still reports the old mode
+    assert coordinator.sched["bank_release"]
+    hass.states.async_set("select.bank_mode", "manual", {"options": ["manual", "smartmeter"]})
+    await coordinator.async_bank_tick()
+    assert calls[-1] == ("select_option", "smartmeter")
+    hass.states.async_set("select.bank_mode", "smartmeter", {"options": ["manual", "smartmeter"]})
+    await coordinator.async_bank_tick()
+    assert not coordinator.sched["bank_release"]

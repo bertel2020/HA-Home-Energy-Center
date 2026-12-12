@@ -3310,7 +3310,7 @@ class EnergyCockpitPanel extends HTMLElement {
   // Read again with a new hour (ready ten minutes after it ends) or day, as the server keeps it.
   // After a failure only the time set for the retry counts.
   _balDue() {
-    const at = this._balAt || 0, now = Date.now(), hour = (x) => Math.floor((x - 600000) / 3600000);
+    const at = this._balAt || 0, now = Date.now(), hour = (x) => Math.floor((x - 720000) / 3600000); // two minutes for a browser clock that runs ahead
     return now - at > 3600000 || (!this._balFail && (hour(at) !== hour(now) || this._haDate(at) !== this._haDate(now)));
   }
 
@@ -3403,6 +3403,7 @@ class EnergyCockpitPanel extends HTMLElement {
       }
     }
     if (v.since) sub.push(t("bal.since", { x: v.since }));
+    if (b.price_flat) sub.push(t("bal.priceFlat"));
     if (p.price_est_hours) sub.push(t("bal.priceEst", { n: p.price_est_hours, of: p.hours }));
     const n = v.items.length;
     const chart = this._bars(v.items, { axis: v.axis, tip: v.tip, key: "bal", bands: v.fut < n ? [{ a: v.fut, z: n, cls: "fut" }] : [] });

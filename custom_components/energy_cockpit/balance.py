@@ -158,9 +158,11 @@ async def async_get_balance(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     other = {conf.get(CONF_PRICE_ENTITY), conf.get(CONF_DYN_PRICE_ENTITY)} - {None}
     means = await async_statistics(hass, conf, start, now, power=set(_power_ids(conf)) - set(conf.get("consumers", [])) | {conf.get(CONF_HOUSE_POWER)} - {None}, other=other)
     # A year of hours takes a while to add up: not in the event loop. Prices and states are read here.
+    price = price_function(coordinator, means)
     result = await hass.async_add_executor_job(
-        build_balance, conf, means, now, tz, price_function(coordinator, means),
+        build_balance, conf, means, now, tz, price,
         coordinator.feed_in_eur_kwh(), dynamic_price_function(hass, conf, means))
+    result["price_flat"] = price.flat
     result["available"] = True
     result["generated"] = now.isoformat()
     return result

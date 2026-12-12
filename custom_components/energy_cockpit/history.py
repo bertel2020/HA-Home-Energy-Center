@@ -468,9 +468,12 @@ def price_function(
     factor = coordinator.price_factor() if price_id else None
     current = coordinator.price_eur_kwh() if price_id else None  # read now: price_at also runs off the loop
 
+    # An entity without statistics at all (input_number, no state_class): its value holds throughout.
+    flat = bool(price_id) and not means.get(price_id)
+
     def known(t: datetime) -> bool:
         """Whether price_at has that hour's price, not today's in its place."""
-        return not price_id or (factor is not None and (t in means.get(price_id, {}) or t in (forecast or {})))
+        return not price_id or (flat and current is not None) or (factor is not None and (t in means.get(price_id, {}) or t in (forecast or {})))
 
     def price_at(t: datetime) -> float | None:
         if not price_id:
@@ -482,7 +485,7 @@ def price_function(
             return current
         return value * factor
 
-    price_at.known = known
+    price_at.known, price_at.flat = known, flat
     return price_at
 
 

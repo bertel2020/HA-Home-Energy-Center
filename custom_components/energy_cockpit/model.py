@@ -199,11 +199,19 @@ def compute(inputs: Inputs) -> Snapshot:
         bought, sold = inputs.grid_import, inputs.grid_export
         if bought is not None and sold is not None:
             grid_import, grid_export = bought, sold
-        elif bought is not None:
-            # One counter: the mean is import less export, which gives the other direction.
-            grid_import, grid_export = bought, max(0.0, bought - grid)
-        elif sold is not None:
-            grid_import, grid_export = max(0.0, grid + sold), sold
+        elif bought is not None or sold is not None:
+            # One counter: the mean is import less export, which gives the other direction. Not where
+            # that cannot be (more fed in than there was to feed): a coarse counter or the catch-up
+            # after a gap would invent energy, so the sign of the mean stays.
+            spare = (pv_total + discharge) * 1.05 + PLAUSIBLE_ABS_W
+            if bought is not None:
+                grid_import = bought
+                if 0.0 <= bought - grid <= spare:
+                    grid_export = bought - grid
+            else:
+                grid_export = sold
+                if sold <= spare:
+                    grid_import = max(0.0, grid + sold)
 
     # Balance: everything that comes in minus what goes out.
     house = max(0.0, grid_import - grid_export + pv_total + battery)

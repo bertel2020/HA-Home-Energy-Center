@@ -129,3 +129,13 @@ def test_one_grid_counter_gives_the_other_direction() -> None:
     for known in ({"grid_import": 1000.0}, {"grid_export": 1000.0}):
         snap = compute(Inputs(grid=0.0, pv={"a": 1000.0}, **known))
         assert (snap.grid_import, snap.grid_export, snap.house) == (1000.0, 1000.0, 1000.0)
+
+
+def test_one_grid_counter_invents_nothing() -> None:
+    """A coarse counter or the catch-up after a gap cannot have fed in more than there was."""
+    lump = compute(Inputs(grid=300.0, pv={}, grid_import=1000.0))
+    assert (lump.grid_import, lump.grid_export) == (1000.0, 0.0)
+    lump = compute(Inputs(grid=300.0, pv={}, grid_export=1000.0))
+    assert (lump.grid_import, lump.grid_export) == (300.0, 1000.0)
+    none_yet = compute(Inputs(grid=300.0, pv={}, grid_import=0.0))
+    assert none_yet.grid_export == 0.0
