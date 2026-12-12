@@ -146,7 +146,7 @@ const de = {
   "st.ofHouse": ({ p }) => `${p} % des Hauses`, "st.unplugged": "nicht angesteckt", "st.plugged": "angesteckt", "st.noMeter": "ohne eigenen Zähler",
   "pill.on": "liefert", "pill.idle": "ruht", "pill.charging": "lädt", "pill.discharging": "entlädt", "pill.rest": "Ruhe",
   "pill.export": "Einspeisung", "pill.import": "Bezug", "pill.none": "kein Austausch",
-  "hub.mixUnknown": "Herkunft unbekannt", "hub.mixEst": "Herkunft geschätzt", "hub.own": ({ p }) => `${p} % eigener Strom`,
+  "hub.mixUnknown": "Herkunft unbekannt", "hub.mixEst": "Herkunft geschätzt", "hub.own": ({ p }) => `${p} % eigen`, "hub.ownLong": ({ p }) => `${p} % eigener Strom`,
   noValues: "keine Werte",
 
   // ---------- headline and key figures ----------
@@ -634,7 +634,7 @@ const en = {
   "st.ofHouse": ({ p }) => `${p} % of the home`, "st.unplugged": "not plugged in", "st.plugged": "plugged in", "st.noMeter": "no meter of its own",
   "pill.on": "producing", "pill.idle": "idle", "pill.charging": "charging", "pill.discharging": "discharging", "pill.rest": "idle",
   "pill.export": "Exporting", "pill.import": "Importing", "pill.none": "no exchange",
-  "hub.mixUnknown": "Source unknown", "hub.mixEst": "Sources estimated", "hub.own": ({ p }) => `${p} % own power`,
+  "hub.mixUnknown": "Source unknown", "hub.mixEst": "Sources estimated", "hub.own": ({ p }) => `${p} % own`, "hub.ownLong": ({ p }) => `${p} % own power`,
   noValues: "no values",
 
   "hl.past.export": ({ x }) => `Self-powered, ${x} fed in`,

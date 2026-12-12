@@ -255,7 +255,8 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
   .tm.v .src .tile-label{grid-column:2;grid-row:1}.tm.v .src .tile small{grid-column:2;grid-row:2}
   .tm.v .src .tv{grid-column:3;grid-row:1/span 2}.tm.v .src .tv b{font-size:20px}
   .tm.v .src .socb{grid-column:2/-1;grid-row:3;margin-top:6px}
-  .tm.v .hub{width:156px}.tm.v .hub b{font-size:26px}.tm.v .hub.long b{font-size:21px}}
+  .tm.v .hub{width:156px}.tm.v .hub b{font-size:26px}.tm.v .hub.long b{font-size:21px}
+  .tm.v .hub .hub-own+.hub-est{display:none}}
 .tm.v .dst .tile small{white-space:nowrap}
 `;
 
@@ -459,7 +460,7 @@ export class TileMap {
     this.root.style.setProperty("--glow", biggest && biggest.c !== "idle" ? `var(--${biggest.c})` : "var(--mute)");
     const own = h.own !== undefined ? h.own : total > 0 ? h.mix.filter((part) => part.c === "pv" || part.c === "bat").reduce((sum, part) => sum + part.w, 0) / total : null;
     this.hubTotal = h.value;
-    el.setAttribute("aria-label", [h.label, h.valueText, h.caption].filter(Boolean).join(", "));
+    el.setAttribute("aria-label", [h.label, h.valueText, own != null ? this._t("hub.ownLong", { p: Math.round(own * 100) }) : "", h.caption].filter(Boolean).join(", "));
     const [num, unit] = splitUnit(h.valueText);
     el.classList.toggle("long", num.length > 4);
     el.querySelector(".hub-reading").innerHTML = `<b>${esc(num)}${unit ? `<span>${esc(unit)}</span>` : ""}</b>`
