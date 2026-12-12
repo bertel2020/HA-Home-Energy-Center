@@ -2664,8 +2664,8 @@ class EnergyCockpitPanel extends HTMLElement {
         this.shadowRoot.querySelector(`[data-sched="${a}"]`)?.focus();
         return;
       }
-      else if (!b.closest(".xmode")?.classList.contains("on") && /^(pref-|once-|spd-|amt-)/.test(a)) {
-        // An option of a tile not chosen yet chooses that tile with it.
+      else if ((!sc?.auto || sc.paused) && /^(pref-|once-|spd-|amt-)/.test(a)) {
+        // The automation ended since the options were drawn: an option takes over again with its tile.
         if (!sc?.auto && !(await this._ask(t("sched.autoQ"), t("x.autoText")))) return;
         const change = { auto: true, choice: a.startsWith("spd-") || a.startsWith("amt-") ? "now" : a === "once-1" ? "single" : "smart" };
         if (a.startsWith("pref-")) { change.prefer = a.slice(5); if (cur === "single") change.choice = "single"; }

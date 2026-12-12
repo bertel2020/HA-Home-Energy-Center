@@ -253,10 +253,12 @@ function choiceOpts(P, m, k) {
   const alts = m.nx ? m.alts : null, dis = m.admin ? "" : " disabled";
   const sw = (label, items) => `<div class="xsw${items.length > 2 ? " n3" : ""}" role="group" aria-label="${esc(label)}">`
     + items.map(([key, ic, txt, small, on, open]) => `<button type="button" data-sched="${key}" aria-pressed="${on}"${on && open != null ? ` aria-expanded="${open}"` : ""}${dis}><span>${uiIcon(ic, 14)}${esc(txt)}</span>${small ? `<small>${esc(small)}${on && open != null ? `<i class="xmore${open ? " up" : ""}" aria-hidden="true">${uiIcon("chev", 11)}</i>` : ""}</small>` : ""}</button>`).join("") + "</div>";
+  // Each switch keeps its stepper in the same box, so opening one never moves the other switch.
+  const grp = (x, fine = "") => `<div class="xopg">${x}${fine}</div>`;
   let rows = "";
   if (k === "smart") {
-    if (m.prefers.length > 1) rows += sw(t("x.opt.prefer"), m.prefers.map((p) => [`pref-${p}`, PREF_ICON[p] || "spark", t(`x.pref.${p}`), alts?.[p] ? P._money(alts[p].cost_eur) : "", p === m.prefer]));
-    rows += sw(t("x.opt.when"), [["once-0", "inf", t("x.opt.always"), "", m.choice !== "single"], ["once-1", "once", t("x.opt.once"), "", m.choice === "single"]]);
+    if (m.prefers.length > 1) rows += grp(sw(t("x.opt.prefer"), m.prefers.map((p) => [`pref-${p}`, PREF_ICON[p] || "spark", t(`x.pref.${p}`), alts?.[p] ? P._money(alts[p].cost_eur) : "", p === m.prefer])));
+    rows += grp(sw(t("x.opt.when"), [["once-0", "inf", t("x.opt.always"), "", m.choice !== "single"], ["once-1", "once", t("x.opt.once"), "", m.choice === "single"]]));
   } else if (k === "now") {
     const ev = P._data?.ev, set = ev?.schedule?.settings || {}, ch = ev?.charger;
     const kw = (v) => `${v.toLocaleString(m.lc, { maximumFractionDigits: 1 })} kW`;
@@ -273,21 +275,23 @@ function choiceOpts(P, m, k) {
     // option and close again by themselves, the value stays in the option.
     const fine = P._xFine;
     if (m.own) spd.push(["spd-fixed", "sliders", t("x.spd.fixed"), kw(ampKw), m.speed === "fixed", fine === "amp"]);
-    if (spd.length > 1) rows += sw(t("x.opt.speed"), spd);
     // Fading in only right after opening, not on every new drawing.
     const fresh = Date.now() - (P._xFineAt || 0) < 300 ? " fresh" : "";
-    if (m.speed === "fixed" && (fine === "amp" || spd.length < 2)) rows += `<div class="xfine${fresh}"><span>${esc(t("x.amp.lbl", { n: ph }))}</span>${step("amp", t("x.amp.aria"), `${amps} A`, t("x.amp.less"), t("x.amp.more"))}</div>`;
+    const ampRow = m.speed === "fixed" && (fine === "amp" || spd.length < 2) ? `<div class="xfine${fresh}"><span>${esc(t("x.amp.lbl", { n: ph }))}</span>${step("amp", t("x.amp.aria"), `${amps} A`, t("x.amp.less"), t("x.amp.more"))}</div>` : "";
+    if (spd.length > 1 || ampRow) rows += grp(spd.length > 1 ? sw(t("x.opt.speed"), spd) : "", ampRow);
     // How much: up to the goal, or an amount in kWh, after which "now" ends.
     const byAmt = !!set.by_amount, kwh = P._svVal("kwh", set.amount_kwh ?? 10);
     const goal = m.goal ?? ev?.target;
-    rows += sw(t("x.opt.amount"), [["amt-0", "target", t("x.amt.goal"), goal != null ? pct(goal) : "", !byAmt],
+    const amount = sw(t("x.opt.amount"), [["amt-0", "target", t("x.amt.goal"), goal != null ? pct(goal) : "", !byAmt],
       ["amt-1", "battery", t("x.amt.kwh"), P._kwh(kwh, 0), byAmt, fine === "kwh"]]);
+    let kwhRow = "";
     if (byAmt && fine === "kwh") {
       const cons = ev?.consumption, add = cons ? Math.round(kwh * m.eta / cons * 100) : null;
       const to = m.soc != null && m.cap ? Math.min(100, Math.round(m.soc + kwh * m.eta / m.cap * 100)) : null;
       const note = [add ? `≈ +${add.toLocaleString(m.lc)} km` : "", to != null ? t("x.amt.to", { p: pct(to) }) : ""].filter(Boolean).join(" · ");
-      rows += `<div class="xfine${fresh}"><span>${esc(note || t("x.amt.note"))}</span>${step("kwh", t("x.amt.aria"), P._kwh(kwh, 0), t("x.amt.less"), t("x.amt.more"))}</div>`;
+      kwhRow = `<div class="xfine${fresh}"><span>${esc(note || t("x.amt.note"))}</span>${step("kwh", t("x.amt.aria"), P._kwh(kwh, 0), t("x.amt.less"), t("x.amt.more"))}</div>`;
     }
+    rows += grp(amount, kwhRow);
   }
   return rows ? `<div class="xopts ${k}">${rows}</div>` : "";
 }
@@ -1092,8 +1096,9 @@ export const CARX_STYLE = `
 @keyframes xpulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ev) 45%,transparent)}70%,100%{box-shadow:0 0 0 6px transparent}}
 @keyframes xpulseg{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--grid) 45%,transparent)}70%,100%{box-shadow:0 0 0 6px transparent}}
 @media (prefers-reduced-motion:reduce){.xdot{animation:none}}
-.xopts{--hue:var(--ev);display:flex;flex-wrap:wrap;gap:8px 10px;margin:10px 0 0;padding:10px;border-radius:14px;background:color-mix(in srgb,var(--hue) 6%,var(--surface));border:1px solid color-mix(in srgb,var(--hue) 18%,var(--rule))}
-.xopts>.xsw{flex:1 1 240px;background:color-mix(in srgb,var(--hue) 12%,var(--surface))}.xopts>.xfine{flex-basis:100%}
+.xopts{--hue:var(--ev);display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 10px;margin:10px 0 0;padding:10px;border-radius:14px;background:color-mix(in srgb,var(--hue) 6%,var(--surface));border:1px solid color-mix(in srgb,var(--hue) 18%,var(--rule))}
+.xopg{flex:1 1 240px;min-width:0;border-radius:12px;background:color-mix(in srgb,var(--hue) 12%,var(--surface))}.xopg>.xsw{background:none}
+.xopg>.xfine{flex-wrap:nowrap;padding:3px 3px 3px 12px;border:0;background:none}.xopg>.xfine>.xstep{flex:none}
 .xsw{display:flex;padding:3px;border-radius:12px;background:color-mix(in srgb,var(--ink) 8%,var(--surface))}
 .xsw button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:34px;padding:4px 8px;border:0;border-radius:9px;background:none;font:inherit;font-size:13px;line-height:1.25;color:var(--mute);text-align:center;cursor:pointer}
 .xsw button>span{display:inline-flex;align-items:center;gap:5px;max-width:100%;white-space:nowrap}
@@ -1126,7 +1131,7 @@ export const CARX_STYLE = `
 .xmode .ic{width:34px;height:34px;border-radius:11px}
 .xmode.on .xmb{border-color:color-mix(in srgb,var(--hue) 70%,var(--surface));background:color-mix(in srgb,var(--hue) 10%,var(--surface));box-shadow:0 0 0 1px color-mix(in srgb,var(--hue) 70%,var(--surface))}
 .xmode.on .v{color:var(--ink)}.xmb:disabled:not(:is(.on *)){opacity:.6}
-.xopts{margin-top:8px;padding:8px}.xopts>.xsw{flex-basis:100%}}
+.xopts{margin-top:8px;padding:8px}.xopg{flex-basis:100%}}
 .xauto{display:flex;align-items:flex-start;gap:6px;margin:10px 0 0;font-size:13px;color:var(--mute)}.xauto svg{flex:none;margin-top:1px}
 .xauto.hand.dry{background:color-mix(in srgb,var(--accent) 8%,var(--surface));border-color:color-mix(in srgb,var(--accent) 30%,var(--rule))}.xauto.hand.dry svg{color:var(--accent)}
 .xauto.hand{align-items:flex-start;margin:12px 0 0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--warnc) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--warnc) 35%,var(--rule));color:var(--ink);line-height:1.4}.xauto.hand svg{color:var(--warnc)}.xauto.hand b{font-weight:650}
