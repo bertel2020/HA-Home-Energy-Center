@@ -170,8 +170,8 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
 .tm .hub small{font-size:12px;color:var(--mute);line-height:1.25;margin-top:3px}
 .tm .hub .pk-name{margin:0 0 4px;font-weight:600;color:var(--ink);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tm .hub-peek b{font-size:30px}
-.tm .hub .hub-own{display:inline-flex;margin-top:7px;padding:3px 9px;border-radius:99px;background:color-mix(in srgb,var(--ink) 6%,transparent);white-space:nowrap;color:var(--mute);font-size:12px;font-weight:600}
-.tm .hub .hub-own.good{background:color-mix(in srgb,var(--bat) 14%,transparent);color:color-mix(in srgb,var(--bat) 65%,var(--ink))}
+.tm .hub .hub-own{display:inline-flex;margin-top:7px;padding:3px 9px;border-radius:99px;background:var(--surface);box-shadow:0 0 0 1px var(--card-line,var(--rule));white-space:nowrap;color:var(--mute);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.tm .hub .hub-own.good{box-shadow:0 0 0 1px color-mix(in srgb,var(--bat) 35%,var(--card-line,var(--rule)));color:color-mix(in srgb,var(--bat) 65%,var(--ink))}
 .tm .hub .hub-est{font-size:12px;color:var(--faint);margin-top:2px}
 .tm .hub-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;margin:0;padding:0;list-style:none;font:500 12px var(--sans);color:var(--mute);font-variant-numeric:tabular-nums}
 .tm .hub-legend li{display:flex;align-items:center;gap:6px}

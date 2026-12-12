@@ -27,8 +27,8 @@ HV .tm .tile[data-primary]{border:1px solid var(--hair-2);background:var(--tile)
 HV .tm .chip{border-radius:6px}
 HV .tm .hub .halo{display:none}
 HV .tm .hub .disc{background:var(--surface);backdrop-filter:none;border:1px solid var(--hair-2);box-shadow:none}
-HV .tm .hub .hub-own{padding:3px 8px;border-radius:4px;background:none;border:1px solid var(--hair-2);font-weight:500}
-HV .tm .hub .hub-own.good{background:none;border-color:color-mix(in srgb,var(--bat) 50%,transparent)}
+HV .tm .hub .hub-own{padding:3px 8px;border-radius:4px;background:none;box-shadow:none;border:1px solid var(--hair-2);font-weight:500}
+HV .tm .hub .hub-own.good{background:none;box-shadow:none;border-color:color-mix(in srgb,var(--bat) 50%,transparent)}
 HV .ln .hl{display:none}
 HV .ln .cm{filter:none}
 HV .btn{border-radius:6px}
