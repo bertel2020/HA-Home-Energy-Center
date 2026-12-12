@@ -321,8 +321,10 @@ export class TileMap {
     // Three columns need about 760 px (two tile columns, the hub and the gaps for the lines).
     const vertical = width < 760;
     const model = this.opts.build(vertical);
-    const sources = model.sources.filter((s) => s.dir !== "out");
-    const targets = [...model.consumers, ...model.sources.filter((s) => s.dir === "out")];
+    // Every station keeps its side: plant, battery and grid on the left, also while they take power
+    // in (dir "out"); only their lines turn around. Consumers stand on the right.
+    const sources = model.sources;
+    const targets = model.consumers;
     let leader = targets.reduce((best, s) => !s.na && s.value > (best?.value ?? 0) ? s : best, null);
     // The leading tile only changes hands when the newcomer is clearly bigger, so two near-equal
     // loads do not swap places (and rebuild every line) each second.
@@ -495,22 +497,28 @@ export class TileMap {
     const cx = hb.left + hb.width / 2 - box.left, cy = hb.top + hb.height / 2 - box.top, radius = hb.width / 2 - 3;
     const live = new Set();
 
-    for (const [stations, isTarget] of [[sources, false], [targets, true]]) {
-      // Width and strength follow the share of this side's total, so a 3 W load stays a thread.
-      const side = stations.reduce((sum, s) => sum + s.lanes.reduce((a, lane) => a + Math.max(0, lane.w), 0), 0) || 1;
-      const thick = (w) => 1.6 + 10 * Math.sqrt(Math.max(0, w) / side);
+    // Width and strength follow the share of all that flows the same way (into the hub or out of
+    // it), whichever side the tile is on, so a 3 W load stays a thread.
+    const total = { in: 0, out: 0 };
+    for (const [stations, right] of [[sources, false], [targets, true]]) {
+      for (const s of stations) total[right || s.dir === "out" ? "out" : "in"] += s.lanes.reduce((a, lane) => a + Math.max(0, lane.w), 0);
+    }
+
+    for (const [stations, right] of [[sources, false], [targets, true]]) {
       const spread = Math.min(52, 13 * (stations.length - 1)) * Math.PI / 180;
       stations.forEach((s, index) => {
         const bounds = this._node(s.k).getBoundingClientRect();
         const angle = stations.length > 1 ? -spread + 2 * spread * index / (stations.length - 1) : 0;
-        const x = (isTarget ? bounds.left : bounds.right) - box.left;
+        const out = right || s.dir === "out"; // the hub feeds this tile
+        const thick = (w) => 1.6 + 10 * Math.sqrt(Math.max(0, w) / (total[out ? "out" : "in"] || 1));
+        const x = (right ? bounds.left : bounds.right) - box.left;
         const y = (bounds.top + bounds.bottom) / 2 - box.top;
         const lanes = s.lanes.filter((lane) => lane.w > 0);
         // Strands of one station run side by side, so a mixed feed shows every origin.
         const widths = lanes.map((lane) => thick(lane.w)), gapW = 1.5;
         const span = widths.reduce((a, w) => a + w, 0) + gapW * (lanes.length - 1);
         let at = -span / 2;
-        const end = isTarget && s.c !== "ink" ? s.c : null;
+        const end = out && s.c !== "ink" ? s.c : null;
         lanes.forEach((lane, i) => {
           const key = `${s.k}:${lane.c}`;
           live.add(key);
@@ -519,10 +527,10 @@ export class TileMap {
           at += th + gapW;
           const dy = radius * Math.sin(angle) + offset;
           const hy = cy + dy, ty = y + offset;
-          const hx = cx + (isTarget ? 1 : -1) * Math.sqrt(Math.max(0, radius ** 2 - dy ** 2));
+          const hx = cx + (right ? 1 : -1) * Math.sqrt(Math.max(0, radius ** 2 - dy ** 2));
           const mid = (x + hx) / 2;
-          // Paths always run in the direction of the flow: sources to the hub, hub to the targets.
-          const d = isTarget ? `M${f(hx)},${f(hy)}C${f(mid)},${f(hy)} ${f(mid)},${f(ty)} ${f(x)},${f(ty)}`
+          // Paths always run in the direction of the flow: into the hub or out of it.
+          const d = out ? `M${f(hx)},${f(hy)}C${f(mid)},${f(hy)} ${f(mid)},${f(ty)} ${f(x)},${f(ty)}`
             : `M${f(x)},${f(ty)}C${f(mid)},${f(ty)} ${f(mid)},${f(hy)} ${f(hx)},${f(hy)}`;
           let g = this.lines.get(key);
           if (!g) {
@@ -537,8 +545,8 @@ export class TileMap {
           }
           const [grad, halo, line, port, seat, ...comets] = g.children;
           const moving = !lane.na && lane.w > 5;
-          grad.setAttribute("x1", f(isTarget ? hx : x));
-          grad.setAttribute("x2", f(isTarget ? x : hx));
+          grad.setAttribute("x1", f(out ? hx : x));
+          grad.setAttribute("x2", f(out ? x : hx));
           grad.children[0].style.stopColor = `var(--${color})`;
           grad.children[1].style.stopColor = `var(--${to})`;
           halo.setAttribute("d", d);

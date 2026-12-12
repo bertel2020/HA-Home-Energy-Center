@@ -20,7 +20,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER,
+    CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_PV, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_POWER,
     CONF_EV_SOC, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE_ENTITY,
     CONF_PV_EXTRAS, CONF_PV_POWER, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT, PRICE_UNITS,
 )
@@ -47,9 +47,11 @@ def _neg(v: float | None, invert: bool) -> float | None:
 def _inputs_at(conf: dict[str, Any], means: dict[str, Series], t: datetime) -> Inputs:
     """Inputs for one hour from hourly means (powers already in W)."""
     get = lambda eid: means.get(eid, {}).get(t) if eid else None  # noqa: E731
+    bank_pv = conf.get(CONF_BATTERY_PV) if conf.get(CONF_BATTERY_POWER) else None
     return Inputs(
         grid=_neg(get(conf.get(CONF_GRID_POWER)), conf.get(CONF_GRID_INVERT, False)),
-        pv={e: get(e) for e in conf.get(CONF_PV_POWER, [])},
+        pv={e: get(e) for e in [*conf.get(CONF_PV_POWER, []), *([bank_pv] if bank_pv else [])]},
+        bank_pv=bank_pv,
         battery=_neg(get(conf.get(CONF_BATTERY_POWER)), conf.get(CONF_BATTERY_INVERT, False)),
         battery_soc=get(conf.get(CONF_BATTERY_SOC)),
         ev=get(conf.get(CONF_EV_POWER)),
@@ -344,7 +346,7 @@ def _battery_outlook(hours: list[dict[str, Any]], today: datetime, tz: tzinfo, r
 
 def _power_ids(conf: dict[str, Any]) -> list[str]:
     ids = [conf.get(CONF_GRID_POWER), conf.get(CONF_BATTERY_POWER), conf.get(CONF_EV_POWER)]
-    ids += conf.get(CONF_PV_POWER, []) + conf.get(CONF_CONSUMERS, [])
+    ids += conf.get(CONF_PV_POWER, []) + conf.get(CONF_CONSUMERS, []) + [conf.get(CONF_BATTERY_PV)]
     return [i for i in dict.fromkeys(ids) if i]
 
 

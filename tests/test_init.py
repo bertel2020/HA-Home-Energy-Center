@@ -2265,6 +2265,13 @@ async def test_balcony_battery_dry_run(fixed_time, hass: HomeAssistant) -> None:
     assert bank["dry"] and bank["missing"] == [] and bank["plan"] is None
     assert (bank["want_w"], bank["why"]) == (0, "charge")
 
+    # Its modules show as a source of their own, and what they put into it counts as charging.
+    data = coord.payload()
+    own = data["sources"]["pv"][-1]
+    assert (own["id"], own["own"], own["sym"]) == ("sensor.bank_pv", True, "balcony")
+    assert data["snapshot"]["battery_charge"] == data["snapshot"]["bank_dc"] == own["w"] > 0
+    assert data["surplus_w"] == max(0, data["snapshot"]["pv_total"] - own["w"] - data["snapshot"]["house"])
+
     # A sunny forecast with a peak above 800 W: the morning goes to the house, room is kept.
     now = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
     coord._bank_fc = {now + timedelta(hours=i): wh for i, wh in enumerate([500, 900, 950, 900, 700, 600, 500, 300])}

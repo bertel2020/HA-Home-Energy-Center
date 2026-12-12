@@ -1149,8 +1149,10 @@ class EnergyCockpitPanel extends HTMLElement {
     d.sources.pv.forEach((p, i) => {
       const w = p.w ?? 0, series = this._series((e) => e.pv?.[i]);
       const peak = series ? Math.max(0, ...series.v.slice(0, series.fc ?? undefined).filter((x) => x != null)) : 0;
-      sources.push({ k: pvKeys[i], id: p.id, label: p.name, sub: peak > 0 ? t("st.peak", { v: fmt(peak) }) : t("n.sun"), state: w > 0 ? "on" : "idle", pill: t(w > 0 ? "pill.on" : "pill.idle"), value: w, na: p.w == null, c: "pv", icon: ICONS[p.sym] ? p.sym : guessPv(p.name, p.id), dir: "in", peak,
-        series, lanes: [{ c: "pv", w, share: 1, title: `${p.name} → ${t("n.house")}: ${fmt(w)}`, tags: [] }] });
+      // The battery's own modules feed the battery, not the house directly.
+      const label = p.own && !p.named ? t("n.bankPv") : p.name;
+      sources.push({ k: pvKeys[i], id: p.id, label, sub: peak > 0 ? t("st.peak", { v: fmt(peak) }) : t("n.sun"), state: w > 0 ? "on" : "idle", pill: t(w > 0 ? "pill.on" : "pill.idle"), value: w, na: p.w == null, c: "pv", icon: ICONS[p.sym] ? p.sym : guessPv(p.name, p.id), dir: "in", peak,
+        series, lanes: [{ c: "pv", w, share: 1, title: p.own ? `${label}: ${fmt(w)}` : `${p.name} → ${t("n.house")}: ${fmt(w)}`, tags: [] }] });
     });
 
     const bat = d.sources.battery;
@@ -1231,11 +1233,12 @@ class EnergyCockpitPanel extends HTMLElement {
     // Surplus: solar left after the house without the car. It goes to the battery, the car or the grid;
     // those targets form their own group and their solar lines turn green.
     const evW = s.ev ?? d.ev?.w ?? 0;
-    const sur = s.house == null ? 0 : Math.min(s.pv_total, Math.max(0, s.pv_total - (s.house - evW)));
+    const dc = s.bank_dc || 0; // own modules straight into the battery: nothing else can take that
+    const sur = s.house == null ? 0 : Math.min(s.pv_total, Math.max(0, s.pv_total - dc - (s.house - evW)));
     const grouped = sur >= 50;
     if (grouped) {
       for (const st of destinations) {
-        if (!["bat", "grid", "ev"].includes(st.k)) continue;
+        if (!["bat", "grid", "ev"].includes(st.k) || (st.k === "bat" && s.pv_to_battery - dc < 50)) continue;
         st.grp = "sur";
         for (const lane of st.lanes) if (lane.c === "pv") lane.tone = "ok";
       }
@@ -1247,7 +1250,7 @@ class EnergyCockpitPanel extends HTMLElement {
       valueText: fmt(distributed),
       mix: distributed == null ? [] : [{ c: "pv", w: s.pv_total - (grouped ? sur : 0), lw: s.pv_total }, ...(grouped ? [{ c: "ok", w: sur, n: "hub.surplus" }] : []),
         { c: "bat", w: s.battery_discharge }, { c: gridNa ? "idle" : "grid", w: s.grid_import ?? 0 }],
-      groups: grouped ? { house: t("tiles.grpHouse", { x: fmt(Math.max(0, s.house - evW)) }), sur: t("tiles.grpSur", { x: fmt(sur) }) } : null,
+      groups: grouped ? { house: t("tiles.grpHouse", { x: fmt(Math.max(0, s.house - evW)) }), sur: t("tiles.grpSur", { x: fmt(d.ev ? Math.min(sur, evW) : sur) }) } : null,
       caption: distributed == null ? t("hub.mixUnknown") : s.estimated ? t("hub.mixEst") : "",
       // Same figure as the headline chip and the balance: share of the house from sun and battery.
       own: distributed != null && s.mix ? (this._headShare(s) === Math.round((s.mix.sun + s.mix.battery) * 100) ? null : s.mix.sun + s.mix.battery) : undefined,
@@ -1868,7 +1871,7 @@ class EnergyCockpitPanel extends HTMLElement {
         body = big(st.na ? null : st.value, t(st.state === "on" ? "sh.pvOn" : "sh.pvIdle"))
           + (live && p.fault ? `<p class="sub pvfault">${uiIcon("warn", 16)} ${esc(t("sh.pvFault", { s: p.fault.state === "on" ? p.fault.name : p.fault.state }))}</p>` : "")
           + (live && p.status ? `<p class="sub">${esc(t("sh.pvStatus", { s: p.status }))}</p>` : "")
-          + `<div class="stats">${st.peak > 0 ? this._stat(t("sh.peakToday"), this._fmt(st.peak)) : ""}${sofar != null ? this._stat(t("sh.soFar"), this._kwh(sofar)) : ""}${counted ? this._stat(t("sh.month"), this._kwh(counted.month, 0)) : ""}${p.peak_kw && live && st.value != null ? this._stat(t("sh.load"), `${Math.round((st.value / (p.peak_kw * 1000)) * 100)} %`, t("sh.ofPeak", { v: p.peak_kw.toLocaleString(this._lang) })) : ""}${p.peak_kw && sofar != null ? this._stat(t("sh.specific"), `${(sofar / p.peak_kw).toLocaleString(this._lang, { maximumFractionDigits: 2 })} kWh/kWp`) : ""}${fc?.today_pv_kwh != null && d.sources.pv.length === 1 ? this._stat(t("sh.fcToday"), this._kwh(fc.today_pv_kwh)) : ""}</div>`
+          + `<div class="stats">${st.peak > 0 ? this._stat(t("sh.peakToday"), this._fmt(st.peak)) : ""}${sofar != null ? this._stat(t("sh.soFar"), this._kwh(sofar)) : ""}${counted ? this._stat(t("sh.month"), this._kwh(counted.month, 0)) : ""}${p.peak_kw && live && st.value != null ? this._stat(t("sh.load"), `${Math.round((st.value / (p.peak_kw * 1000)) * 100)} %`, t("sh.ofPeak", { v: p.peak_kw.toLocaleString(this._lang) })) : ""}${p.peak_kw && sofar != null ? this._stat(t("sh.specific"), `${(sofar / p.peak_kw).toLocaleString(this._lang, { maximumFractionDigits: 2 })} kWh/kWp`) : ""}${fc?.today_pv_kwh != null && !p.own && d.sources.pv.filter((x) => !x.own).length === 1 ? this._stat(t("sh.fcToday"), this._kwh(fc.today_pv_kwh)) : ""}</div>`
           + (strings.length ? `<h4>${esc(t("sh.strings"))}</h4><div class="stats">${strings.map((x) => this._stat(x.name, this._fmt(x.w), "", "", { c: "pv", bar: [["pv", top > 0 ? Math.max(0, x.w) / top : 0]] })).join("")}</div>` : "")
           + (s.pv_total > 0 ? `<h4>${esc(t("sh.sunGoes"))}</h4>${this._mix([{ n: t("n.house"), c: "pv", w: s.pv_to_house }, { n: t("n.batIn"), c: "pv", w: s.pv_to_battery }, { n: t("n.feedIn"), c: "pv", w: s.pv_to_grid }], true)}` : "")
           + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, "pv", st.label)}` : "");

@@ -107,3 +107,18 @@ def test_on_off_reads_switch_like_states():
     assert [on_off(s) for s in ("on", "True", "1", "1.0", "enabled")] == [True] * 5
     assert [on_off(s) for s in ("off", "false", "0", "disabled", "gesperrt")] == [False] * 5
     assert on_off("maybe") is None and on_off("") is None
+
+
+@pytest.mark.parametrize(("ac", "charge", "discharge", "dc"), [
+    (0, 837, 0, 837),    # the modules only charge
+    (300, 537, 0, 537),  # part goes on to the house
+    (837, 0, 0, 0),      # all of it goes on
+    (1000, 0, 163, 0),   # the cells add to it
+])
+def test_own_modules_of_the_battery(ac, charge, discharge, dc):
+    # An Anker Solarbank: the battery reading is what it gives the house, its modules sit behind it.
+    snap = compute(Inputs(grid=-1753, pv={"roof": 3221, "bank": 837}, bank_pv="bank", battery=ac))
+    assert snap.house == pytest.approx(3221 - 1753 + ac)
+    assert (snap.battery_charge, snap.battery_discharge, snap.bank_dc) == (charge, discharge, dc)
+    assert snap.pv_total == 4058
+    assert snap.pv_to_battery == charge and snap.grid_to_battery == 0

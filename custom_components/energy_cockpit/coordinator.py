@@ -431,9 +431,11 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         ev_w = self._watts(c.get(CONF_EV_POWER))
         self._energy.observe(dt_util.utcnow(), ev_w)
         self._meter.observe(dt_util.utcnow(), self._meter_kwh())
+        bank_pv = c.get(CONF_BATTERY_PV) if c.get(CONF_BATTERY_POWER) else None
         inputs = Inputs(
             grid=grid,
-            pv={eid: self._watts(eid) for eid in c.get(CONF_PV_POWER, [])},
+            pv={eid: self._watts(eid) for eid in [*c.get(CONF_PV_POWER, []), *([bank_pv] if bank_pv else [])]},
+            bank_pv=bank_pv,
             battery=self._watts(c.get(CONF_BATTERY_POWER), c.get(CONF_BATTERY_INVERT, False)),
             battery_soc=self._number(c.get(CONF_BATTERY_SOC)),
             ev=ev_w,
@@ -736,7 +738,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         s = self.data
         if s is None or s.house is None:
             return None
-        return max(0.0, s.pv_total - (s.house - s.ev))
+        # What goes from the battery's own modules straight into it is not there to take.
+        return max(0.0, s.pv_total - s.bank_dc - (s.house - s.ev))
 
     def ev_target(self) -> float | None:
         """Target charge level: the cockpit's own (Auto page, its number), else the value of the setup."""
@@ -2507,7 +2510,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         """Mapped power entities that are missing or have no usable state."""
         c = self.conf
         ids = [c.get(CONF_GRID_POWER), c.get(CONF_HOUSE_POWER), c.get(CONF_BATTERY_POWER), c.get(CONF_EV_POWER)]
-        ids += c.get(CONF_PV_POWER, []) + c.get(CONF_CONSUMERS, [])
+        ids += c.get(CONF_PV_POWER, []) + c.get(CONF_CONSUMERS, []) + [c.get(CONF_BATTERY_PV)]
         out = []
         for eid in dict.fromkeys(i for i in ids if i):
             st = self._state(eid)
@@ -2569,7 +2572,11 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "sources": {
                 "pv": [{"id": e, "name": self.label_of(e), "sym": syms.get(e), "w": inp.pv.get(e) if inp else None,
                         **self._pv_extra(e)}
-                       for e in c.get(CONF_PV_POWER, [])],
+                       for e in c.get(CONF_PV_POWER, [])]
+                # The battery's own modules come last, in the order of the readings.
+                + ([{"id": inp.bank_pv, "name": self.label_of(inp.bank_pv), "sym": syms.get(inp.bank_pv) or "balcony",
+                     "w": inp.pv.get(inp.bank_pv), "own": True, "named": inp.bank_pv in (c.get(CONF_NAMES) or {})}]
+                   if inp and inp.bank_pv else []),
                 "battery": self._battery_payload(),
             },
             "consumers": [{"id": e, "name": self.label_of(e), "icon": self.icon_of(e), "sym": syms.get(e),

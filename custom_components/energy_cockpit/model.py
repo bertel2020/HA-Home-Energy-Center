@@ -103,6 +103,9 @@ class Inputs:
     ev_soc: float | None = None
     consumers: dict[str, float | None] = field(default_factory=dict)
     house_meter: float | None = None
+    # Key in ``pv`` of the battery's own modules (Anker Solarbank): DC, behind the battery.
+    # ``battery`` is then only what the battery and the house network exchange.
+    bank_pv: str | None = None
 
 
 @dataclass(slots=True)
@@ -139,6 +142,7 @@ class Snapshot:
     battery_to_grid: float = 0.0
     battery_to_house: float = 0.0
     grid_to_house: float = 0.0
+    bank_dc: float = 0.0  # from the battery's own modules straight into it, never on the house network
 
     def as_dict(self) -> dict[str, Any]:
         """Return a JSON-serialisable dict."""
@@ -155,7 +159,12 @@ def compute(inputs: Inputs) -> Snapshot:
     pv_total = sum(_clean(v) for v in inputs.pv.values())
     if any(v is None for v in inputs.pv.values()):
         warnings.append("pv_unavailable")
-    battery = inputs.battery or 0.0
+    # Own modules feed the battery first; what it does not pass on to the house stays in it. So the
+    # cells see the AC exchange less the modules, and the house balance comes out the same.
+    own = _clean(inputs.pv.get(inputs.bank_pv)) if inputs.bank_pv else 0.0
+    ac = inputs.battery or 0.0
+    battery = ac - own
+    bank_dc = max(0.0, own - max(0.0, ac))
     charge = max(0.0, -battery)
     discharge = max(0.0, battery)
     ev = _clean(inputs.ev)
@@ -172,7 +181,7 @@ def compute(inputs: Inputs) -> Snapshot:
                 battery_discharge=discharge, house=None, ev=ev,
                 consumers_measured=consumers_measured, rest=None, mix=None,
                 self_sufficiency=None, estimated=True, plausibility_delta=None,
-                warnings=warnings,
+                warnings=warnings, bank_dc=bank_dc,
             )
         # Fallback: estimate the grid from the measured house load.
         grid = inputs.house_meter - pv_total - battery
@@ -219,7 +228,7 @@ def compute(inputs: Inputs) -> Snapshot:
         battery_discharge=discharge, house=house, ev=ev,
         consumers_measured=consumers_measured, rest=rest, mix=mix,
         self_sufficiency=self_sufficiency, estimated=estimated,
-        plausibility_delta=delta, warnings=warnings,
+        plausibility_delta=delta, warnings=warnings, bank_dc=bank_dc,
         pv_to_grid=pv_to_grid, battery_to_grid=battery_to_grid,
         battery_to_house=discharge_to_house, grid_to_house=grid_to_house,
     )
