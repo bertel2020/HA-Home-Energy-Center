@@ -902,17 +902,17 @@ export const CARX_STYLE = `
 .xprice{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 .xprice path{fill:none;stroke:var(--ink);stroke-width:1.6;stroke-linejoin:round;opacity:.72}
 .xprice path.cap{stroke:var(--warnc);stroke-width:1.5;stroke-dasharray:5 4;opacity:1}
-.xpv{position:absolute;transform:translate(-50%,calc(-100% - 4px));font:600 11px/1 var(--mono);white-space:nowrap;pointer-events:none;color:var(--mute);background:color-mix(in srgb,var(--surface) 80%,transparent);padding:1px 2px;border-radius:3px}
+.xpv{position:absolute;transform:translate(-50%,calc(-100% - 4px));font:600 11px/1 var(--sans);white-space:nowrap;pointer-events:none;color:var(--mute);background:color-mix(in srgb,var(--surface) 80%,transparent);padding:1px 2px;border-radius:3px;font-variant-numeric:tabular-nums}
 .xpv.lo{color:var(--ok)}.xpv.cap{color:var(--warnc)}
 .xpv.s{transform:translate(-4px,calc(-100% - 4px))}.xpv.e{transform:translate(calc(-100% + 4px),calc(-100% - 4px))}
 .xsoc{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 .xsoc polyline{fill:none;stroke:var(--ev);stroke-width:2;stroke-linejoin:round}
-.xl{position:absolute;margin-bottom:6px;font:600 11px/1 var(--mono);color:var(--ink);background:var(--surface);border:1px solid var(--rule-strong);padding:2px 4px;border-radius:4px;pointer-events:none;white-space:nowrap}
+.xl{position:absolute;margin-bottom:6px;font:600 11px/1 var(--sans);color:var(--ink);background:var(--surface);border:1px solid var(--rule-strong);padding:2px 4px;border-radius:4px;pointer-events:none;white-space:nowrap;font-variant-numeric:tabular-nums}
 .xl.m{transform:translateX(-50%)}.xl.e{transform:translateX(calc(-100% - 4px));background:var(--ev);border-color:var(--ev);color:#fff}
 .xdep{position:absolute;right:0;top:-2px;transform:translateY(-100%);padding:2px 7px;border-radius:5px;background:var(--ink);color:var(--surface);font-size:12px;font-weight:600;white-space:nowrap}
 .xplot.dep::after{content:"";position:absolute;right:0;top:-4px;bottom:0;border-right:2px dashed var(--ink)}
 .xplot::before{content:"";position:absolute;left:0;top:-4px;bottom:0;width:2px;background:var(--ink);z-index:1}
-.xax{position:relative;height:18px;margin-top:4px;font:12px var(--mono);color:var(--mute)}
+.xax{position:relative;height:18px;margin-top:4px;font:12px var(--sans);color:var(--mute);font-variant-numeric:tabular-nums}
 .xax span{position:absolute;white-space:nowrap}
 .xleg{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:12px;color:var(--mute)}
 .xleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
@@ -924,7 +924,7 @@ export const CARX_STYLE = `
 .xph{list-style:none;display:grid;grid-template-columns:var(--cols);margin:14px 0 0;padding:0;border:1px solid var(--rule);border-radius:12px;overflow:hidden}
 .xph li{position:relative;min-width:0;padding:10px 12px 9px;border-left:1px solid var(--rule)}.xph li:first-child{border-left:0}
 .xph li::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--bar,transparent)}
-.xph small{display:block;font:600 12px var(--mono);color:var(--mute);white-space:nowrap}
+.xph small{display:block;font:600 12px var(--sans);color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
 .xph b{display:block;font-size:14px;font-weight:600;line-height:1.3}
 .xph em{display:block;font-style:normal;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .xph .grid{--bar:var(--grid);background:color-mix(in srgb,var(--grid) 8%,var(--surface))}.xph .grid small{color:color-mix(in srgb,var(--grid) 70%,var(--ink))}
@@ -937,12 +937,12 @@ export const CARX_STYLE = `
 .xdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:4px}
 .xrestl{margin:2px 0 0;font-size:14px;color:var(--mute)}
 .calm{display:inline-block;width:6px;height:6px;border-radius:50%;border:1.5px solid var(--accent);box-sizing:border-box;flex:none}
-.xday em.xcal2{display:inline-flex;align-items:center;gap:3px;min-height:0;font:500 11px var(--mono);color:var(--mute)}
+.xday em.xcal2{display:inline-flex;align-items:center;gap:3px;min-height:0;font:500 11px var(--sans);color:var(--mute);font-variant-numeric:tabular-nums}
 .xlegend span{display:inline-flex;align-items:center;gap:6px}.xlegend{flex-wrap:wrap;column-gap:16px}
 .xday{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;width:100%;min-width:0;padding:7px 2px 6px;border:1px solid var(--card-line,var(--rule));border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
 .xday small{font-size:12px;color:var(--mute);white-space:nowrap;display:inline-flex;align-items:center;gap:3px}
 .xday small span:first-child{font-weight:600;color:var(--ink)}
-.xday b{font:600 14px var(--mono);font-variant-numeric:tabular-nums}
+.xday b{font:600 14px var(--sans);font-variant-numeric:tabular-nums}
 .xday em{font-style:normal;font-size:12px;color:var(--mute);white-space:nowrap;min-height:1.45em}
 .xday em.full{color:var(--ev);font-weight:600}.xday em.full::after{content:"";display:inline-block;width:4px;height:4px;margin-left:2px;vertical-align:middle;border-radius:50%;background:currentColor}
 .xday .dt2{display:none}
@@ -970,15 +970,15 @@ export const CARX_STYLE = `
 .xpicks{display:flex;flex-wrap:wrap;gap:4px;min-width:0}
 .xpick{font:inherit;font-size:14px;min-height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--rule-strong);background:var(--surface);color:var(--ink);cursor:pointer}
 .xed .xpick{font-size:13px;min-height:30px;padding:0 9px;border-radius:8px}
-.xpick.mono{font-family:var(--mono);font-weight:600;font-variant-numeric:tabular-nums}
+.xpick.mono{font-family:var(--sans);font-weight:600;font-variant-numeric:tabular-nums}
 .xpick:not(.mono){color:var(--mute)}
 .xpick[aria-pressed=true]{border:2px solid var(--ev);padding:0 8px;color:var(--ok);font-weight:600}
-.xrow input[type=time]{font:600 13px var(--mono);min-height:30px;padding:0 8px;border-radius:8px;border:1px solid var(--rule-strong);background:var(--surface);color:var(--ink)}
+.xrow input[type=time]{font:600 13px var(--sans);min-height:30px;padding:0 8px;border-radius:8px;border:1px solid var(--rule-strong);background:var(--surface);color:var(--ink);font-variant-numeric:tabular-nums}
 .xgoal label{font-size:13px;font-weight:600;color:var(--mute);min-width:40px}
 .xed .xgoal{align-items:center;flex-wrap:wrap;gap:8px 10px;width:420px;max-width:100%}
 .xgoal output{min-width:8ch}
 .xgoal input{flex:1;min-width:120px;accent-color:var(--ev);height:30px}
-.xgoal output,.xq output{font:600 15px var(--mono);min-width:4.5ch;text-align:right}
+.xgoal output,.xq output{font:600 15px var(--sans);min-width:4.5ch;text-align:right;font-variant-numeric:tabular-nums}
 .xed .acts{margin-top:12px}
 .car.x.vb .xtop{padding-bottom:0}
 .btn.sm{min-height:32px;padding:4px 12px;font-size:14px}
@@ -992,11 +992,11 @@ export const CARX_STYLE = `
 .xhero{display:flex;flex-wrap:wrap;align-items:last baseline;justify-content:space-between;gap:8px 24px;margin:16px 14px 14px}
 .xhero p{margin:0}
 .xhero .hv{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
-.xhero .xn{font:600 34px/1 var(--mono);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.xhero .xn{font:600 34px/1 var(--sans);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .xhero .xn u{text-decoration:none;font-size:20px;margin-left:2px;color:var(--mute)}
 .xhero .xn.goal{color:color-mix(in srgb,var(--ev) 72%,var(--ink))}.xhero .xn.warn{color:var(--warnc)}
 .xhero .xn.draft{text-decoration:underline dotted 2px;text-underline-offset:6px}
-.xhero .apx{font:600 24px/1 var(--mono);color:var(--mute);margin-right:-6px}
+.xhero .apx{font:600 24px/1 var(--sans);color:var(--mute);margin-right:-6px;font-variant-numeric:tabular-nums}
 .xhero .km{font-size:14px;color:var(--mute)}
 .xhero .arr{margin:0 2px;font-size:22px;line-height:1;color:var(--faint);transform:translateY(-3px)}
 .xwhen{display:flex;flex-direction:column;align-items:flex-end;text-align:right}
@@ -1024,7 +1024,7 @@ export const CARX_STYLE = `
 .cbar .lb.l2{top:calc(100% + 28px)}
 .cbar .lb.e{transform:translateX(-100%)}.cbar .lb.s{transform:none}
 .cbar .lb.warn{color:var(--warnc);font-weight:600}
-.cbar .lb.plus{bottom:calc(100% + 7px);font:600 12px var(--mono);color:color-mix(in srgb,var(--ev) 72%,var(--ink))}
+.cbar .lb.plus{bottom:calc(100% + 7px);font:600 12px var(--sans);color:color-mix(in srgb,var(--ev) 72%,var(--ink));font-variant-numeric:tabular-nums}
 .cbar .lb.plus.sun{color:color-mix(in srgb,var(--pv) 65%,var(--ink))}
 .cbar .hd{position:absolute;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;background:var(--surface);border:3px solid var(--ev);box-shadow:0 2px 6px rgba(0,0,0,.2);z-index:2;display:grid;place-items:center}
 .cbar .hd::after{content:"";width:8px;height:10px;background:linear-gradient(90deg,var(--ev) 0 2px,transparent 2px 3px,var(--ev) 3px 5px,transparent 5px 6px,var(--ev) 6px 8px);opacity:.75}
@@ -1034,7 +1034,7 @@ export const CARX_STYLE = `
 .cbar .gh:focus-visible{outline:3px solid color-mix(in srgb,var(--ev) 50%,transparent);outline-offset:2px}
 .cbar .gh.draft{background:var(--ev)}.cbar .gh.draft::after{background:linear-gradient(90deg,#fff 0 2px,transparent 2px 3px,#fff 3px 5px,transparent 5px 6px,#fff 6px 8px)}
 .xf{display:inline-flex;align-items:baseline;gap:5px;padding:3px 11px;border:1px solid var(--rule);border-radius:99px;font-size:13px;color:var(--mute);white-space:nowrap}
-.xf b{font:600 13px var(--mono);font-variant-numeric:tabular-nums;color:var(--ink)}.xf em{font-style:normal;font-size:12px}
+.xf b{font:600 13px var(--sans);font-variant-numeric:tabular-nums;color:var(--ink)}.xf em{font-style:normal;font-size:12px}
 .xf.sun b{color:color-mix(in srgb,var(--pv) 65%,var(--ink))}
 .xfh{display:contents}.xfb{display:none}
 @media (max-width:600px){.xfh{display:none}.xfb{display:flex;flex-wrap:wrap;gap:4px 14px;margin:10px 0 0}.xfb .xf{padding:0;border:0}}
@@ -1075,7 +1075,7 @@ export const CARX_STYLE = `
 .xnm{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;flex:1}
 .xmode b{max-width:100%;font-size:16px;font-weight:650;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .xmode .ln{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;min-width:0;line-height:1.35}
-.xmode .v{font:600 14px var(--mono);font-variant-numeric:tabular-nums}
+.xmode .v{font:600 14px var(--sans);font-variant-numeric:tabular-nums}
 .xmode small{font-size:13px;color:var(--mute)}.xmode small.warn{color:var(--warnc)}.xmode small.good{color:var(--ok);font-weight:600}
 
 .xrd{position:absolute;top:14px;right:14px;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--rule-strong);background:var(--surface);color:transparent;pointer-events:none}
@@ -1115,7 +1115,7 @@ export const CARX_STYLE = `
 .xstep{display:inline-flex;align-items:center;border:1px solid var(--rule-strong);border-radius:9px;overflow:hidden;background:var(--surface)}
 .xstep button{width:32px;height:32px;display:grid;place-items:center;border:0;background:none;font:inherit;font-size:17px;color:var(--mute);cursor:pointer}
 .xstep button:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink)}
-.xstep output{min-width:58px;text-align:center;font:600 14px var(--mono);font-variant-numeric:tabular-nums}
+.xstep output{min-width:58px;text-align:center;font:600 14px var(--sans);font-variant-numeric:tabular-nums}
 .xsw button:disabled{cursor:default}
 .xsw button:focus-visible{outline:2px solid var(--ev);outline-offset:1px}
 @media (pointer:coarse){.xsw button{min-height:40px}}
@@ -1165,13 +1165,13 @@ export const CARX_STYLE = `
 .xses>.xsh,.xses>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:center;padding:12px 14px}
 .xses h4{margin:0;font-size:15px;font-weight:600}.xses .meta{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
 .xses .k{display:flex;gap:18px;justify-content:flex-end;text-align:right}
-.xses .k b{display:block;font:600 15px var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}.xses .k small{font-size:12px;color:var(--mute);white-space:nowrap}
+.xses .k b{display:block;font:600 15px var(--sans);font-variant-numeric:tabular-nums;white-space:nowrap}.xses .k small{font-size:12px;color:var(--mute);white-space:nowrap}
 .xses .mix{grid-column:1/-1;display:flex;height:8px;border-radius:4px;overflow:hidden;margin-top:6px;background:var(--surface-alt)}
 .xses .mix i{display:block}.xses .mix i.s{background:var(--pv)}.xses .mix i.g{background:var(--grid)}
 .xses ol{list-style:none;margin:0;padding:8px 14px 10px;background:var(--surface-alt)}
 .xses ol li{display:grid;grid-template-columns:10px 3.4em minmax(0,1fr);gap:8px;align-items:baseline;padding:3px 0;font-size:14px}
 .xses ol li i{width:8px;height:8px;border-radius:50%;background:var(--c)}
-.xses ol li time{font:500 13px var(--mono);color:var(--mute);font-variant-numeric:tabular-nums}.xses ol li small{color:var(--mute);font-size:13px}
+.xses ol li time{font:500 13px var(--sans);color:var(--mute);font-variant-numeric:tabular-nums}.xses ol li small{color:var(--mute);font-size:13px}
 .xses.cur{border-color:color-mix(in srgb,var(--ev) 45%,var(--rule))}
 .xses.idle>summary{cursor:pointer;list-style:none;padding:10px 14px}.xses.idle>summary::-webkit-details-marker{display:none}
 .xses.idle h4{font-weight:500;color:var(--mute)}.xses.idle>summary svg{color:var(--mute);transition:transform .15s}.xses.idle[open]>summary svg{transform:rotate(180deg)}
@@ -1193,17 +1193,17 @@ export const CARX_STYLE = `
 .xneed{grid-column:2/-1;display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--surface-alt)}
 .xneed i{display:block}.xneed .s,.xneedk i.s{background:var(--pv)}.xneed .g,.xneedk i.g{background:color-mix(in srgb,var(--grid) 55%,var(--surface))}
 .xneedk{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mute)}
-.xneedk b{font:600 12px var(--mono);color:var(--ink);font-variant-numeric:tabular-nums}
+.xneedk b{font:600 12px var(--sans);color:var(--ink);font-variant-numeric:tabular-nums}
 .xneedk i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
 .xrules p{margin:0;font-size:15px}.xrules p small{display:block;font-size:13px;color:var(--mute)}
-.xrules .ro{font:600 15px var(--mono);color:var(--mute);padding-right:12px;font-variant-numeric:tabular-nums}
+.xrules .ro{font:600 15px var(--sans);color:var(--mute);padding-right:12px;font-variant-numeric:tabular-nums}
 .xrules .tg .tgl{grid-column:2/-1;margin:0}.xrules .tg .tgl b{font-size:15px;font-weight:400}
 .xstep{display:inline-flex;align-items:center;border:1px solid var(--rule-strong);border-radius:10px;overflow:hidden;background:var(--surface)}
 .xstep button{appearance:none;border:0;background:none;font:inherit;cursor:pointer;width:36px;height:36px;display:grid;place-items:center;font-size:18px;color:var(--mute)}
 .xstep button:hover:not(:disabled){background:var(--surface-alt);color:var(--ink)}.xstep button:disabled{cursor:default;opacity:.45}
-.xstep output{min-width:72px;text-align:center;font:600 15px var(--mono);font-variant-numeric:tabular-nums}
+.xstep output{min-width:72px;text-align:center;font:600 15px var(--sans);font-variant-numeric:tabular-nums}
 .xstep .pin{display:inline-flex;align-items:baseline;gap:3px;padding:0 2px}
-.xstep .pin input{width:4.5ch;border:0;background:none;padding:0;min-height:0;text-align:right;font:600 15px var(--mono);color:var(--ink);-moz-appearance:textfield}
+.xstep .pin input{width:4.5ch;border:0;background:none;padding:0;min-height:0;text-align:right;font:600 15px var(--sans);color:var(--ink);-moz-appearance:textfield;font-variant-numeric:tabular-nums}
 .xstep .pin input::-webkit-inner-spin-button,.xstep .pin input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .xstep .pin input::placeholder{color:var(--ink);opacity:1;font-weight:600}.xstep .pin input:placeholder-shown{width:6ch;text-align:center}.xstep .pin input:placeholder-shown+span{display:none}
 .xstep .pin span{font-size:13px;color:var(--mute)}

@@ -183,7 +183,7 @@ export const SETTINGS_STYLE = `
 .set .fl .seg button{min-height:24px;padding:0 9px;font-size:12px;border-radius:6px}
 .set .fnote{font-size:13px;color:var(--faint)}
 .set .fnote.fb{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.set .fbi{width:7ch;padding:2px 6px;border:1px solid var(--rule-strong);border-radius:6px;background:var(--surface);color:var(--ink);font:500 13px var(--mono);text-align:right}
+.set .fbi{width:7ch;padding:2px 6px;border:1px solid var(--rule-strong);border-radius:6px;background:var(--surface);color:var(--ink);font:500 13px var(--sans);text-align:right;font-variant-numeric:tabular-nums}
 .set .fbi:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 20%,transparent)}
 /* A switch sits at the end of its label row; the note says what it means. */
 .set .fl .sw{margin:-6px 0 -6px auto;min-height:36px}
@@ -204,7 +204,7 @@ export const SETTINGS_STYLE = `
 .ep-field .tx b{font-weight:500;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ep-field .tx small{font-size:12px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ep-field .ph{flex:1;color:var(--faint)}
-.ep-field .val{font-family:var(--mono);font-size:13px;color:var(--mute);white-space:nowrap}
+.ep-field .val{font-family:var(--sans);font-size:13px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
 .ep-field .chev{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--faint);display:grid;pointer-events:none}
 .ep .clr{position:absolute;right:38px;top:24px;transform:translateY(-50%);width:30px;height:30px}
 .ep.has .ep-field{padding-right:74px}
@@ -217,7 +217,7 @@ export const SETTINGS_STYLE = `
 .ep-pop li .tx{flex:1;min-width:0;display:flex;flex-direction:column}
 .ep-pop li .tx b{font-weight:500;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ep-pop li .tx small{font-size:12px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ep-pop li .val{font-family:var(--mono);font-size:12px;color:var(--mute);white-space:nowrap}
+.ep-pop li .val{font-family:var(--sans);font-size:12px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
 .ep-pop .none{padding:14px;color:var(--faint);font-size:14px}
 .chips{display:flex;flex-direction:column;gap:6px}
 .chip{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--surface-alt)}
@@ -243,7 +243,7 @@ export const SETTINGS_STYLE = `
 .set h4.sgrp:first-child{margin-top:0;padding-top:0;border-top:0}
 .set .shead small.gap{color:var(--warning-color,#b45309);font-weight:500}
 .chip .tx small{font-size:12px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.chip .val{font-family:var(--mono);font-size:13px;color:var(--mute);white-space:nowrap}
+.chip .val{font-family:var(--sans);font-size:13px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
 .ep .chip{min-height:48px;background:var(--surface);border-color:var(--rule-strong)}
 /* Phones: the reading goes below the name, so the entity id gets the full width. */
 @media (max-width:520px){.ep-field,.chip{flex-wrap:wrap;row-gap:0}.ep-field .tx,.chip .tx{flex:1 1 calc(100% - 120px)}
@@ -263,7 +263,7 @@ export const SETTINGS_STYLE = `
 .symauto[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
 .num{display:flex;align-items:center;min-height:48px;border:1px solid var(--rule-strong);border-radius:10px;background:var(--surface);padding:0 12px;gap:8px}
 .num:focus-within{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-.num input{flex:1;min-width:0;align-self:stretch;border:0;outline:0;background:transparent;color:var(--ink);font:500 16px var(--mono);font-variant-numeric:tabular-nums;padding:0}
+.num input{flex:1;min-width:0;align-self:stretch;border:0;outline:0;background:transparent;color:var(--ink);font:500 16px var(--sans);font-variant-numeric:tabular-nums;padding:0}
 .num span{color:var(--faint);font-size:14px;white-space:nowrap}
 .sw{display:flex;align-items:center;gap:12px;min-height:48px;padding:0;border:0;background:transparent;color:var(--ink);font:inherit;font-size:15px;cursor:pointer;text-align:left}
 .sw i{flex:none;position:relative;width:42px;height:24px;border-radius:12px;background:var(--rule-strong);transition:background .2s}
