@@ -230,7 +230,16 @@ ${RIBBON_STYLE}
 button.stat.carw{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;background:color-mix(in srgb,var(--ev) 7%,var(--surface));border-color:color-mix(in srgb,var(--ev) 28%,var(--rule))}
 button.stat.carw:hover{background:color-mix(in srgb,var(--ev) 13%,var(--surface))}button.stat.carw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (max-width:600px){.ahead .stats>:last-child:nth-child(odd){grid-column:1/-1}}
-.pband{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:0;align-items:end;height:22px;margin:6px 0 0}
+.pband{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:0;align-items:end;height:24px;margin:22px 0 0}
+.pband .pbl{position:absolute;left:0;top:-18px;font-size:11px;font-weight:600;color:var(--mute)}
+.pband .pv{position:absolute;margin-bottom:3px;transform:translateX(-50%);font-size:11px;font-weight:600;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
+.pband .pv.lo{color:var(--ok)}.pband .pv.s{transform:none}.pband .pv.e{transform:translateX(-100%)}
+.chart .bdl{position:absolute;top:-4px;transform:translate(-50%,-100%);font-size:11px;font-weight:600;white-space:nowrap;pointer-events:none}
+.chart .bdl.s{transform:translate(-20%,-100%)}.chart .bdl.e{transform:translate(-80%,-100%)}
+.chart .bdl.sun{color:color-mix(in srgb,var(--pv) 70%,var(--ink))}.chart .bdl.cheap{color:var(--ok)}.chart .bdl.car{color:color-mix(in srgb,var(--ev) 70%,var(--ink))}
+.chart .axis.pos{position:relative;display:block;height:16px}.chart .axis.pos span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.chart .axis.pos span.s{transform:none}.chart .axis.pos span.e{transform:translateX(-100%)}
+.phead{margin:0 0 16px}.phead .ph{margin:0;font-size:20px;font-weight:700;line-height:1.3;color:var(--ink)}.phead .ps{margin:3px 0 0;font-size:14px;color:var(--mute)}
 .pband i{display:block;margin:0 1.5px;border-radius:2px 2px 0 0;background:color-mix(in srgb,var(--ink) 20%,transparent)}.pband i.cw{background:var(--ok)}
 .pleg{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 0;font-size:12px;color:var(--mute)}.pleg span{display:inline-flex;align-items:center;gap:5px}.pleg i{width:10px;height:10px;border-radius:2px}
 .carcols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:0 28px;align-items:start}
@@ -260,7 +269,8 @@ button.stat.carw:hover{background:color-mix(in srgb,var(--ev) 13%,var(--surface)
 .big span{color:var(--mute)}
 .sub{margin:2px 0 0;color:var(--mute);font-size:14px}
 .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:12px 0 0}
-#bat .stats{grid-template-columns:repeat(2,minmax(0,1fr))}#bat .stat{padding:10px 12px}#bat .stat b{font-size:20px}
+#bat .stats{grid-template-columns:repeat(2,minmax(0,1fr))}#bat .stats>:last-child:nth-child(odd){grid-column:1/-1}
+@media (min-width:981px){.pgrid{align-items:stretch}.pgrid>#bat{display:flex;flex-direction:column}.pgrid>#bat .chart.soc{flex:1;display:flex;flex-direction:column}.pgrid>#bat .socp{flex:1;display:flex;flex-direction:column;min-height:110px}.pgrid>#bat .chart.soc svg{flex:1;height:auto}}#bat .stat{padding:10px 12px}#bat .stat b{font-size:20px}
 /* Key figures: a white tile with a hairline, an optional coloured symbol, the number large with a quiet unit,
    and a thin bar where the figure has a reference (share of the forecast, of the use, ...). */
 .stat{--c:var(--mute);padding:12px 14px;border-radius:14px;background:var(--tile-bg);border:1px solid var(--card-line,var(--rule));box-shadow:var(--card-shadow);min-width:0}
@@ -276,7 +286,7 @@ button.stat.carw:hover{background:color-mix(in srgb,var(--ev) 13%,var(--surface)
 .line{position:relative;height:14px;margin:52px 11px 46px}
 .line .rail{position:absolute;left:0;right:0;top:50%;height:4px;margin-top:-2px;border-radius:2px;background:var(--rule)}
 .line .fill{position:absolute;left:0;top:0;height:14px;border-radius:7px;background:var(--c)}
-.line .plan{position:absolute;top:0;height:14px;background:repeating-linear-gradient(90deg,var(--c) 0 10px,transparent 10px 16px);opacity:.45;border-radius:7px}
+.line .plan{position:absolute;top:0;height:14px;background:color-mix(in srgb,var(--c) 30%,var(--surface));border-radius:0 7px 7px 0}
 .line .st{position:absolute;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--bg);border:4px solid var(--ink)}
 .line .st.goal{border-color:var(--c)}
 .line .st.end{width:14px;height:14px;margin:-7px 0 0 -7px;border:3px solid var(--rule)}
@@ -406,7 +416,7 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .chart .axis{display:flex;justify-content:space-between;font-size:12px;color:var(--faint);margin-top:4px}
 .chart .mixl{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:12px;color:var(--mute)}
 .chart .mixl span{display:flex;align-items:center;gap:6px}.chart .mixl i{width:8px;height:8px;border-radius:2px;background:var(--c)}.chart .mixl .fcl i{opacity:.38}
-.chart.soc .ymax{top:4px;transform:translateY(-100%)}.chart.soc .ymid{position:absolute;left:0;top:50px;transform:translateY(-100%);font:500 11px var(--sans);color:var(--faint);pointer-events:none;font-variant-numeric:tabular-nums}
+.chart.soc .ymax{top:4px;transform:translateY(-100%)}.chart.soc .socp{position:relative}.chart.soc .ymid{position:absolute;left:0;top:50%;transform:translateY(-100%);font:500 11px var(--sans);color:var(--faint);pointer-events:none;font-variant-numeric:tabular-nums}
 .chart.soc line.gl{stroke:var(--rule);stroke-width:1}
 .chart.soc{margin-top:14px}.chart.soc svg{height:110px;overflow:visible}
 .soc .ln{fill:none;stroke:var(--c);stroke-width:2;stroke-linejoin:round}.soc .ln.fc{stroke-dasharray:4 4;opacity:.7}
@@ -861,7 +871,7 @@ class EnergyCockpitPanel extends HTMLElement {
           </div>
           <div class="grid2 nowx"><section class="card today" id="today" hidden></section><section class="card next" id="next" hidden></section></div>
         </section>
-        <section id="pl" hidden><h2 class="sr">${t("tab.plan")}</h2><div class="stack"><div class="pgrid"><section class="card ahead" id="ahead" hidden></section><section class="card" id="bat" hidden></section></div><section class="card" id="tips" hidden></section></div></section>
+        <section id="pl" hidden><h2 class="sr">${t("tab.plan")}</h2><div class="phead" id="phead" hidden></div><div class="stack"><div class="pgrid"><section class="card ahead" id="ahead" hidden></section><section class="card" id="bat" hidden></section></div><section class="card" id="tips" hidden></section></div></section>
         <section id="au" hidden><h2 class="sr">${t("tab.car")}</h2><div class="stack"><section class="card car x vb" id="car" hidden><div id="carx"></div><div class="carcols" id="carcols"><div class="sched" id="sched" hidden></div><div class="sched carset" id="carset" hidden></div></div></section><section class="card evlog" id="evlog" hidden></section>`
           + `<section class="card empty" id="noev" hidden><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><h2>${esc(t("car.none.title"))}</h2><p>${esc(t("car.none.text"))}</p>${admin ? `<button type="button" class="btn primary" data-act="goto" data-tab="einstellungen">${uiIcon("gear", 18)}${esc(t("settings"))}</button>` : ""}</section></div></section>
         <section id="bi" hidden><h2 class="sr">${t("tab.balance")}</h2><div class="per" id="per"></div><div class="stack"><section class="card" id="day" hidden></section><section class="card" id="balance" hidden></section></div></section>
@@ -1716,10 +1726,10 @@ class EnergyCockpitPanel extends HTMLElement {
   // Key figures the tip's title doesn't already say, as small chips: how much, what it is worth.
   _tipFacts(x) {
     const p = x.p || {}, f = [];
-    if (x.id === "window" && p.peak_w) f.push(t("tip.f.sun", { x: this._fmt(p.peak_w) }));
-    else if (x.id === "ev_wait" && p.need_kwh) f.push(this._kwh(p.need_kwh, p.need_kwh < 10 ? 1 : 0));
+    // The window's peak and the base load's cost per year stand in the text already.
+    if (x.id === "ev_wait" && p.need_kwh) f.push(this._kwh(p.need_kwh, p.need_kwh < 10 ? 1 : 0));
     else if (x.id === "ev_no_sun" && p.min_pv_kw) f.push(t("tip.f.minPv", { x: `${p.min_pv_kw.toLocaleString(this._lang)} kW` }));
-    else if ((x.id === "base_load" || x.id === "base_high") && p.year_eur) f.push(t("tip.f.perYear", { x: Math.round(p.year_eur).toLocaleString(this._lang, { style: "currency", currency: getCurrency(), maximumFractionDigits: 0 }) }));
+    else if (x.id === "base_high" && p.year_eur) f.push(t("tip.f.perYear", { x: Math.round(p.year_eur).toLocaleString(this._lang, { style: "currency", currency: getCurrency(), maximumFractionDigits: 0 }) }));
     return f.filter(Boolean);
   }
 
@@ -2724,12 +2734,14 @@ class EnergyCockpitPanel extends HTMLElement {
       + this._line(c, b.soc, goal, {
         aria: t("bat.aria", { soc: pct(b.soc), goal: goal != null ? pct(goal) : "", res: pct(b.reserve) }),
         marks: [
-          { v: b.soc, html: `<b>${pct(b.soc)}</b>${esc(t("now"))}` },
-          ...(goal != null && goal > b.soc + 6 ? [{ v: goal, html: `<b>${pct(goal)}</b>${esc(t("bat.today"))}` }] : []),
+          // Now with what is stored, the peak with when it is reached: "Voll / um 13 Uhr".
+          { v: b.soc, html: `<b>${pct(b.soc)}</b>${esc(t("now"))}${b.stored_kwh != null ? `, ${esc(this._kwh(b.stored_kwh, 2))}` : ""}` },
+          ...(goal != null && goal > b.soc + 6 ? [{ v: goal, html: `<b>${esc(goal >= 99.5 ? t("bat.full") : pct(goal))}</b>${esc(o?.peak_hour != null ? t("bat.at", { h: o.peak_hour % 24 }) : t("bat.today"))}` }] : []),
           { v: b.reserve, dn: true, html: esc(t("reserve", { p: pct(b.reserve) })) },
         ],
       }, `<span class="res" style="left:${b.reserve}%"></span>`)
-      + `<div class="stats">${b.stored_kwh != null ? this._stat(t("sh.stored"), this._kwh(b.stored_kwh, 2), b.capacity_kwh ? t("bat.of", { x: this._kwh(b.capacity_kwh, 1) }) : "", "",
+      // What is stored stands at the bar; the tiles say what comes. Without an outlook, the stored energy.
+      + `<div class="stats">${b.stored_kwh != null && !reserveAt && o?.soc_sunset == null ? this._stat(t("sh.stored"), this._kwh(b.stored_kwh, 2), b.capacity_kwh ? t("bat.of", { x: this._kwh(b.capacity_kwh, 1) }) : "", "",
         { ic: "bat", c: "bat", bar: b.capacity_kwh ? [["bat", b.stored_kwh / b.capacity_kwh]] : null }) : ""}`
       + (s.battery_discharge > 0 && b.hours_left != null ? this._stat(t("sh.lasts"), this._dur(b.hours_left * 60)) : "")
       + (reserveAt ? this._stat(t("bat.reserveAt"), reserveAt[0], reserveAt[1] || "") : "")
@@ -2761,8 +2773,6 @@ class EnergyCockpitPanel extends HTMLElement {
       return d;
     };
     const past = path(0, ni - from), fc = path(ni - from, n - 1);
-    const firstPast = pts.findIndex((v) => v != null);
-    const area = past && firstPast <= ni - from ? `${past}L${nowX} ${H}L${firstPast * W} ${H}Z` : "";
     const lab = (i) => { const e = h.hours[i]; return `${t(`dayl.${this._dayKey(e.day)}`)} ${t("hour", { h: e.hour })}`; };
     this._hv.soc = {
       n, line: true, c,
@@ -2771,12 +2781,11 @@ class EnergyCockpitPanel extends HTMLElement {
         html: this._tipHtml(lab(from + i) + (from + i === ni ? ` · ${t("now")}` : from + i > ni ? ` · ${t("bat.forecast")}` : ""), [[c, t("hv.soc"), `${Math.round(pts[i])} %`]]),
       }),
     };
-    return `<div class="chart soc" style="--c:var(--${c})"><span class="ymax" aria-hidden="true">100 %</span><span class="ymid" aria-hidden="true">50 %</span><svg data-hv="soc" viewBox="${-W / 2} 0 ${(n - 1) * W + W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(t("bat.curveAria") + ". " + t("soc.sum", { min: Math.round(Math.min(...pts.filter((v) => v != null))) + " %", max: Math.round(Math.max(...pts.filter((v) => v != null))) + " %" }))}">`
+    return `<div class="chart soc" style="--c:var(--${c})"><div class="socp"><span class="ymax" aria-hidden="true">100 %</span><span class="ymid" aria-hidden="true">50 %</span><svg data-hv="soc" viewBox="${-W / 2} 0 ${(n - 1) * W + W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(t("bat.curveAria") + ". " + t("soc.sum", { min: Math.round(Math.min(...pts.filter((v) => v != null))) + " %", max: Math.round(Math.max(...pts.filter((v) => v != null))) + " %" }))}">`
       + [100, 50].map((v) => `<line class="gl" x1="${-W / 2}" x2="${(n - 1) * W + W / 2}" y1="${y(v)}" y2="${y(v)}" vector-effect="non-scaling-stroke"/>`).join("")
       + (b.reserve != null ? `<line class="rs" x1="${-W / 2}" x2="${(n - 1) * W + W / 2}" y1="${y(b.reserve)}" y2="${y(b.reserve)}" vector-effect="non-scaling-stroke"/>` : "")
-      + (area ? `<path class="ar" d="${area}"/>` : "")
       + `<path class="ln" d="${past}" vector-effect="non-scaling-stroke"/><path class="ln fc" d="${fc}" vector-effect="non-scaling-stroke"/>`
-      + `<line class="nw" x1="${nowX}" x2="${nowX}" y1="0" y2="${H}" vector-effect="non-scaling-stroke"/></svg>`
+      + `<line class="nw" x1="${nowX}" x2="${nowX}" y1="0" y2="${H}" vector-effect="non-scaling-stroke"/></svg></div>`
       + `<div class="axis"><span>${esc(lab(from))}</span><span>${esc(t("now"))}</span><span>${esc(lab(to))}</span></div>`
       + `<div class="mixl"><span><i></i>${esc(t("bat.measured"))}</span><span><i class="d"></i>${esc(t("bat.forecast"))}</span>${b.reserve != null ? `<span><i class="r"></i>${esc(t("reserve", { p: `${Math.round(b.reserve)} %` }))}</span>` : ""}</div></div>`;
   }
@@ -2853,7 +2862,7 @@ class EnergyCockpitPanel extends HTMLElement {
   // Stacked bars (sun, battery, grid) above a base line, feed-in below it. Stretches to the card
   // width; labels stay HTML so they are not distorted. `items` may hold null for gaps.
   // bands: hour ranges { a, z, cls } shaded behind the bars; ticks: { i, label } marks between hours.
-  _bars(items, { axis = [], tip = () => "", key = "bars", bands = [], ticks = [] } = {}) {
+  _bars(items, { axis = [], marks = null, tip = () => "", key = "bars", bands = [], ticks = [] } = {}) {
     const n = items.length;
     if (!n || !items.some((x) => x && x.sun + x.bat + x.grid + x.exp > 0)) return "";
     const up = Math.max(0.001, ...items.map((x) => (x ? x.sun + x.bat + x.grid : 0)));
@@ -2895,8 +2904,11 @@ class EnergyCockpitPanel extends HTMLElement {
     const fcl = items.some((x) => x?.fc) ? `<span class="fcl"><i style="--c:var(--grid)"></i>${esc(t("bat.forecast"))}</span>` : "";
     return `<div class="chart"><span class="ymax" aria-hidden="true">${esc(kwh(up))}</span><svg viewBox="0 0 ${n * W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(t("chart.aria") + ". " + sum)}" data-hv="${key}">`
       + `${g}<line x1="0" x2="${n * W}" y1="${base}" y2="${base}" vector-effect="non-scaling-stroke" style="stroke:var(--rule-strong)"/></svg>`
-      + ticks.map((k) => `<span class="tkl" style="left:${(k.i / n * 100).toFixed(2)}%" aria-hidden="true">${esc(k.label)}</span>`).join("")
-      + `<div class="axis">${axis.map((a) => `<span>${esc(a)}</span>`).join("")}</div>`
+      + ticks.filter((k) => k.label).map((k) => `<span class="tkl" style="left:${(k.i / n * 100).toFixed(2)}%" aria-hidden="true">${esc(k.label)}</span>`).join("")
+      // A band can carry its name above the chart, centred on it (at an edge, kept inside).
+      + bands.filter((b) => b.label).map((b) => { const c = (b.a + b.z) / 2 / n; return `<span class="bdl ${b.cls}${c < 0.12 ? " s" : c > 0.88 ? " e" : ""}" style="left:${(c * 100).toFixed(2)}%" aria-hidden="true">${esc(b.label)}</span>`; }).join("")
+      + (marks ? `<div class="axis pos">${marks.map((m) => `<span class="${m.i / n > 0.9 ? "e" : m.i === 0 ? "s" : ""}" style="left:${(m.i / n * 100).toFixed(2)}%">${esc(m.label)}</span>`).join("")}</div>`
+        : `<div class="axis">${axis.map((a) => `<span>${esc(a)}</span>`).join("")}</div>`)
       + `<div class="mixl">${legend.map(([c, k]) => `<span><i style="--c:var(--${c})"></i>${esc(t(k))}</span>`).join("")}${fcl}</div></div>`;
   }
 
@@ -3140,36 +3152,54 @@ class EnergyCockpitPanel extends HTMLElement {
     const bands = [...(sun ? [{ a: sun[0], z: sun[1], cls: "sun" }] : []), ...(cw ? [{ a: cw[0], z: cw[1], cls: "cheap" }] : []), ...car.map(([a, z]) => ({ a, z, cls: "car", top: true }))];
     // Midnight: where tomorrow begins.
     const mid = rows.findIndex((r, i) => i > 0 && r.e.day !== rows[i - 1].e.day);
+    // Hours on the axis every six hours, midnight named as the day it begins.
+    const marks = [{ i: 0, label: t("now") }, ...rows.map(({ e }, i) => (i >= 4 && i <= n - 3 && e.hour % 6 === 0 ? { i, label: e.hour === 0 ? t("dayl.tomorrow") : t("hour", { h: e.hour }) } : null)).filter(Boolean)];
+    const named = new Set();
+    for (const b of bands) if (!named.has(b.cls)) { named.add(b.cls); b.label = t(b.cls === "sun" ? "ahead.sunWin" : b.cls === "cheap" ? "ahead.cheap" : "ahead.car"); }
     const chart = n > 1 ? this._bars(items, {
-      axis: [t("now"), lab(rows[Math.floor(n / 2)].e), lab(rows[n - 1].e)], key: "ahead", bands,
-      ticks: mid > 0 ? [{ i: mid, label: t("dayl.tomorrow") }] : [],
+      marks, key: "ahead", bands,
+      ticks: mid > 0 ? [{ i: mid, label: "" }] : [],
       tip: (i) => lab(rows[i].e) + (prices[i] != null ? `, ${this._ct(prices[i])}` : ""),
     }) : "";
-    // Price per hour as a band under the bars: the cheapest window green.
+    // Price per hour as a row under the bars, named on the left: the cheapest window green, its
+    // cheapest and dearest hour with their price.
     let pband = "";
     if (chart && known.length > 1 && Math.max(...known) - Math.min(...known) > 0.005) {
-      const lo = Math.min(...known), hi = Math.max(...known);
-      pband = `<div class="pband" aria-hidden="true">${prices.map((v, i) => {
-        const k = v == null ? 0 : 0.15 + 0.85 * (v - lo) / (hi - lo);
-        return `<i${cw && i >= cw[0] && i < cw[1] ? ' class="cw"' : ""} style="height:${(k * 100).toFixed(0)}%"></i>`;
-      }).join("")}</div><div class="pleg"><span>${esc(t("ahead.priceRange", { lo: this._ct(lo), hi: this._ct(hi) }))}</span></div>`;
+      const lo = Math.min(...known), hi = Math.max(...known), iLo = prices.indexOf(lo), iHi = prices.indexOf(hi);
+      const k = (v) => (v == null ? 0 : 0.15 + 0.85 * (v - lo) / (hi - lo));
+      const lab = (i, cls) => { const c = (i + 0.5) / n; return `<span class="pv ${cls}${c < 0.1 ? " s" : c > 0.9 ? " e" : ""}" style="left:${(c * 100).toFixed(2)}%;bottom:${(k(prices[i]) * 100).toFixed(0)}%">${esc(this._ct(prices[i]))}</span>`; };
+      pband = `<div class="pband" role="img" aria-label="${esc(t("ahead.priceRange", { lo: this._ct(lo), hi: this._ct(hi) }))}"><span class="pbl">${esc(t("ahead.price"))}</span>${prices.map((v, i) =>
+        `<i${cw && i >= cw[0] && i < cw[1] ? ' class="cw"' : ""} style="height:${(k(v) * 100).toFixed(0)}%"></i>`).join("")}${lab(iHi, "hi")}${lab(iLo, "lo")}</div>`;
     }
-    const leg = [...(sun ? [["sun", "ahead.sunWin"]] : []), ...(cw ? [["cheap", "ahead.cheap"]] : []), ...(car.length ? [["car", "ahead.car"]] : [])];
-    const bleg = leg.length ? `<div class="bleg">${leg.map(([c, k]) => `<span><i class="${c}"></i>${esc(t(k))}</span>`).join("")}</div>` : "";
     // Sun today: what is still to come, once part of the day is measured.
     const done = h.totals?.today?.pv_kwh, left = f.today_pv_kwh != null && done != null ? Math.max(0, f.today_pv_kwh - done) : null;
     const sunToday = f.today_pv_kwh == null ? ""
       : left != null && left >= 0.05 ? this._stat(t("ahead.sunLeft"), this._kwh(left), t("ahead.ofFc", { x: this._kwh(f.today_pv_kwh) }), "",
         { ic: "sun", c: "pv", bar: f.today_pv_kwh > 0 ? [["pv", left / f.today_pv_kwh]] : null })
         : this._stat(t("ahead.sunToday"), this._kwh(done ?? f.today_pv_kwh), done != null ? t("ahead.fcWas", { x: this._kwh(f.today_pv_kwh) }) : t("ahead.fc"), "", { ic: "sun", c: "pv" });
+    this._planHead(rows, f, left, sun, cw, ch, span, dayOf);
     const stats = sunToday
       + (f.tomorrow_pv_kwh != null ? this._stat(t("ahead.sunTomorrow"), this._kwh(f.tomorrow_pv_kwh), t("ahead.fc"), "", { ic: "sun", c: "pv" }) : "")
       + (sun ? this._stat(t("ahead.sunWin"), span(sun[0], sun[1]), `${dayOf(sun[0])}, ${t("ahead.upTo", { x: this._fmt(sun[2]) })}`, "sunw", { ic: "sun", c: "pv" }) : "")
       + (cw ? this._stat(t("ahead.cheap"), span(cw[0], cw[1]), `${dayOf(cw[0])}, Ø ${this._ct(ch.avg)}`, "hl", { ic: "euro", c: "accent" }) : "")
       + (car.length ? this._carStat(rows, car) : "");
     this._put(box, `<div class="chead"><div class="cttl"><h3>${esc(t("ahead.title"))}</h3><p class="csub">${esc(t("ahead.sub"))}</p></div>${info(t("tl.note.fc", { solar: f.has_solar_forecast, days: f.profile_days }) + this._calNote(f), t("ahead.about"))}</div>`
-      + (pband ? chart.replace('<div class="axis">', pband + '<div class="axis">') : chart).replace('<div class="mixl">', bleg + '<div class="mixl">')
+      + (pband ? chart.replace('<div class="axis pos">', pband + '<div class="axis pos">') : chart)
       + (stats ? `<div class="stats">${stats}</div>` : ""));
+  }
+
+  // The page's one sentence: how much sun is coming and when most of it, then the cheapest power.
+  _planHead(rows, f, left, sun, cw, ch, span, dayOf) {
+    const box = this.shadowRoot.getElementById("phead");
+    const today = this._dayKey(rows[0].e.day);
+    const sunDay = sun ? this._dayKey(rows[sun[0]].e.day) : f.tomorrow_pv_kwh != null ? "tomorrow" : left != null ? "today" : null;
+    const kwh = sunDay === "today" ? left : sunDay === "tomorrow" ? f.tomorrow_pv_kwh : null;
+    const pspan = (w) => t("plan.span", { a: rows[w[0]].e.hour, b: (rows[w[1] - 1].e.hour + 1) % 24 });
+    const dayName = sunDay === today || sunDay === "today" ? t("plan.day.today") : t("plan.day.tomorrow");
+    const head = kwh != null && kwh >= 0.05 ? t(sun ? "plan.headWin" : "plan.head", { day: dayName, kwh: this._kwh(kwh), span: sun ? pspan(sun) : "" }) : "";
+    const sub = cw ? t("plan.cheap", { day: dayOf(cw[0]), span: pspan(cw), ct: this._ct(ch.avg) }) : "";
+    box.hidden = !head;
+    this._put(box, head ? `<p class="ph">${esc(head)}</p>${sub ? `<p class="ps">${esc(sub)}</p>` : ""}` : "");
   }
 
   // The three hours with the most spare sun ahead, as [from, to, peak W]; the "window" tip names the same.

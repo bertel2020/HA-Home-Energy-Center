@@ -137,8 +137,8 @@ const de = {
   "kpi.ownToday": "Eigener Strom heute", "kpi.ownTodayAria": ({ p }) => `Eigener Strom heute ${p}, zur Bilanz`,
   "note.all": ({ n }) => `Alle ${n} Empfehlungen`, "note.plan": "Unter Planen",
   "per.day": "Tag", "per.week": "Woche", "per.all": "Gesamt", "per.month": "Monat", "per.year": "Jahr", "per.prev": "Davor", "per.next": "Danach",
-  "ahead.title": "Heute und morgen", "ahead.about": "Über die Vorschau", "ahead.cheap": "Günstigster Strom", "ahead.sunWin": "Meiste Sonne", "ahead.car": "Auto lädt", "ahead.sub": "Verbrauch des Hauses je Stunde, Prognose", "ahead.sunLeft": "Sonne heute noch", "ahead.ofFc": ({ x }) => `von ${x} Prognose`, "ahead.fcWas": ({ x }) => `Prognose war ${x}`, "ahead.fc": "Prognose", "ahead.upTo": ({ x }) => `bis ${x}`, "ahead.hours": ({ a, b }) => `${a}–${b} Uhr`,
-  "ahead.sunToday": "Sonne heute", "ahead.sunTomorrow": "Sonne morgen",
+  "ahead.title": "Heute und morgen", "ahead.price": "Preis", "plan.head": ({ day, kwh }) => `${day} ${kwh} Sonne`, "plan.headWin": ({ day, kwh, span }) => `${day} ${kwh} Sonne, am meisten ${span}`, "plan.day.today": "Heute noch", "plan.day.tomorrow": "Morgen", "plan.cheap": ({ day, span, ct }) => `Günstigster Strom ${day} ${span}, im Mittel ${ct}.`, "plan.span": ({ a, b }) => `von ${a} bis ${b} Uhr`, "ahead.about": "Über die Vorschau", "ahead.cheap": "Günstigste Zeit", "ahead.sunWin": "Sonnigste Zeit", "ahead.car": "Auto lädt", "ahead.sub": "Woher der Strom kommt, je Stunde, Prognose", "ahead.sunLeft": "Heute noch", "ahead.ofFc": ({ x }) => `von ${x} Prognose`, "ahead.fcWas": ({ x }) => `Prognose war ${x}`, "ahead.fc": "Prognose", "ahead.upTo": ({ x }) => `bis ${x}`, "ahead.hours": ({ a, b }) => `${a}–${b} Uhr`,
+  "ahead.sunToday": "Sonne heute", "ahead.sunTomorrow": "Morgen",
   "legend.label": "Farben und Bedienung", "legend.hint": "Der Punkt an einer Kachel zeigt, woher ihr Strom kommt. Tippe auf eine Kachel oder den Verteilwert, um Details zu sehen.",
   "tiles.sources": "Quellen", "tiles.destinations": "Ziele", "tiles.grpHouse": ({ x }) => `Haus · ${x}`, "tiles.grpSur": ({ x }) => `Überschuss · ${x}`, "hub.surplus": "davon Überschuss", "tiles.distribution": "Leistungsverteilung",
   "tiles.distributed": "werden verteilt", "tiles.idle": "Ohne Leistung", "ev.waitsFrom": ({ at }) => `lädt ab ${at}`,
@@ -208,7 +208,7 @@ const de = {
   "tip.usage_high.t": ({ pct }) => `Heute schon ${pct} % mehr verbraucht als sonst`,
   "tip.usage_high.x": ({ kwh, usual }) => `Bis jetzt ${num(kwh)} kWh, an den letzten Tagen um diese Zeit etwa ${num(usual)} kWh. Das Auto ist nicht mitgerechnet.`,
   "tip.base_load.t": ({ w }) => `Nachts läuft eine Grundlast von etwa ${kw(w)}`,
-  "tip.base_load.x": ({ year_eur, metered }) => `So viel braucht das Haus, auch wenn alle schlafen${metered ? ", ohne die Geräte mit eigenem Zähler und ohne das Auto" : ""}${year_eur != null ? `, das sind im Jahr etwa ${eur(year_eur)}` : ""}. Messsteckdosen zeigen, wo sie herkommt.`,
+  "tip.base_load.x": ({ year_eur, metered }) => `So viel braucht das Haus, wenn alle schlafen${metered ? ", ohne die Geräte mit eigenem Zähler und ohne das Auto" : ""}.${year_eur != null ? ` Das sind im Jahr etwa ${eur(year_eur)}.` : ""} Messsteckdosen zeigen, woher sie kommt.`,
   "tip.unmetered.t": ({ share }) => `${share} % des Verbrauchs von gestern hat keinen eigenen Zähler`,
   "tip.unmetered.x": "Mit Zählern an den großen Verbrauchern zeigt der Plan genauer, wohin der Strom geht.",
 
@@ -248,7 +248,7 @@ const de = {
   "bat.charging": ({ x }) => `lädt · ${x}`, "bat.discharging": ({ x }) => `entlädt · ${x}`,
   "bat.capHint": "Mit der nutzbaren Kapazität (Einstellungen › Sonne &amp; Akku) rechnet das Cockpit auch den Füllstand voraus.", "bat.capHintLabel": "Hinweis zur Prognose",
   "bat.aria": ({ soc, goal, res }) => `Akku ${soc}${goal ? `, heute voraussichtlich bis ${goal}` : ""}. Reserve ${res}.`,
-  "bat.today": "heute", "bat.of": ({ x }) => `von ${x}`, "bat.reserveAt": "Reserve erreicht", "bat.sunset": "Bei Sonnenuntergang",
+  "bat.today": "heute", "bat.of": ({ x }) => `von ${x}`, "bat.reserveAt": "Bei Reserve ab", "bat.full": "Voll", "bat.at": ({ h }) => `um ${h} Uhr`, "bat.sunset": "Bei Sonnenuntergang",
 
   // ---------- balance ----------
   "day.title": "Tagesbilanz", "day.headToday": ({ p }) => `Heute bisher ${p} eigener Strom`, "day.headYesterday": ({ p }) => `Gestern ${p} eigener Strom`, "day.about": "Über die Tagesbilanz", "day.none": "Für diesen Tag gibt es keine Werte.",
@@ -592,8 +592,8 @@ const en = {
   "kpi.ownToday": "Own power today", "kpi.ownTodayAria": ({ p }) => `Own power today ${p}, open the balance`,
   "note.all": ({ n }) => `All ${n} tips`, "note.plan": "Under Plan",
   "per.day": "Day", "per.week": "Week", "per.all": "All", "per.month": "Month", "per.year": "Year", "per.prev": "Previous", "per.next": "Next",
-  "ahead.title": "Today and tomorrow", "ahead.about": "About the outlook", "ahead.cheap": "Cheapest power", "ahead.sunWin": "Most sun", "ahead.car": "Car charges", "ahead.sub": "House consumption per hour, forecast", "ahead.sunLeft": "Solar still today", "ahead.ofFc": ({ x }) => `of ${x} forecast`, "ahead.fcWas": ({ x }) => `forecast was ${x}`, "ahead.fc": "forecast", "ahead.upTo": ({ x }) => `up to ${x}`, "ahead.hours": ({ a, b }) => `${a}:00–${b}:00`,
-  "ahead.sunToday": "Solar today", "ahead.sunTomorrow": "Solar tomorrow",
+  "ahead.title": "Today and tomorrow", "ahead.price": "Price", "plan.head": ({ day, kwh }) => `${day} ${kwh} of solar`, "plan.headWin": ({ day, kwh, span }) => `${day} ${kwh} of solar, most ${span}`, "plan.day.today": "Still today", "plan.day.tomorrow": "Tomorrow", "plan.cheap": ({ day, span, ct }) => `Cheapest power ${day} ${span}, ${ct} on average.`, "plan.span": ({ a, b }) => `from ${a} to ${b}`, "ahead.about": "About the outlook", "ahead.cheap": "Cheapest hours", "ahead.sunWin": "Sunniest hours", "ahead.car": "Car charges", "ahead.sub": "Where the power comes from, per hour, forecast", "ahead.sunLeft": "Still today", "ahead.ofFc": ({ x }) => `of ${x} forecast`, "ahead.fcWas": ({ x }) => `forecast was ${x}`, "ahead.fc": "forecast", "ahead.upTo": ({ x }) => `up to ${x}`, "ahead.hours": ({ a, b }) => `${a}:00–${b}:00`,
+  "ahead.sunToday": "Solar today", "ahead.sunTomorrow": "Tomorrow",
   "legend.label": "Colours and controls", "legend.hint": "The dot on a tile shows where its power comes from. Tap a tile or the distribution total for details.",
   "tiles.sources": "Sources", "tiles.destinations": "Destinations", "tiles.grpHouse": ({ x }) => `Home · ${x}`, "tiles.grpSur": ({ x }) => `Surplus · ${x}`, "hub.surplus": "of which surplus", "tiles.distribution": "Power distribution",
   "tiles.distributed": "being distributed", "tiles.idle": "Inactive", "ev.waitsFrom": ({ at }) => `charges from ${at}`,
@@ -660,7 +660,7 @@ const en = {
   "tip.usage_high.t": ({ pct }) => `${pct} % more used today than usual`,
   "tip.usage_high.x": ({ kwh, usual }) => `${num(kwh)} kWh so far, on the last days about ${num(usual)} kWh by this time. The car is not included.`,
   "tip.base_load.t": ({ w }) => `About ${kw(w)} of base load runs at night`,
-  "tip.base_load.x": ({ year_eur, metered }) => `That's what the home uses while everyone sleeps${metered ? ", without the metered devices and the car" : ""}${year_eur != null ? `, about ${eur(year_eur)} a year` : ""}. Smart plugs show where it comes from.`,
+  "tip.base_load.x": ({ year_eur, metered }) => `That's what the home uses while everyone sleeps${metered ? ", without the metered devices and the car" : ""}.${year_eur != null ? ` That is about ${eur(year_eur)} a year.` : ""} Smart plugs show where it comes from.`,
   "tip.unmetered.t": ({ share }) => `${share} % of yesterday's consumption has no meter of its own`,
   "tip.unmetered.x": "With meters on the big consumers, the cockpit shows more precisely where the power goes.",
 
@@ -698,7 +698,7 @@ const en = {
   "bat.charging": ({ x }) => `charging · ${x}`, "bat.discharging": ({ x }) => `discharging · ${x}`,
   "bat.capHint": "With the usable capacity (Settings › Solar &amp; battery), the cockpit also forecasts the charge level.", "bat.capHintLabel": "About the forecast",
   "bat.aria": ({ soc, goal, res }) => `Battery ${soc}${goal ? `, expected to reach ${goal} today` : ""}. Reserve ${res}.`,
-  "bat.today": "today", "bat.of": ({ x }) => `of ${x}`, "bat.reserveAt": "Reserve reached", "bat.sunset": "At sunset",
+  "bat.today": "today", "bat.of": ({ x }) => `of ${x}`, "bat.reserveAt": "At reserve from", "bat.full": "Full", "bat.at": ({ h }) => `at ${h}`, "bat.sunset": "At sunset",
 
   "day.title": "Daily balance", "day.headToday": ({ p }) => `${p} own power so far today`, "day.headYesterday": ({ p }) => `${p} own power yesterday`, "day.about": "About the daily balance", "day.none": "No values for this day.",
   "day.fc": ({ x }) => `Forecast ${x}`, autarky: "Own power",

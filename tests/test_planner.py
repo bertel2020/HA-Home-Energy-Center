@@ -70,6 +70,7 @@ def test_forecast_runs_the_battery():
     assert h[12]["snapshot"]["battery_discharge"] == 300.0
     outlook = out["battery_outlook"]
     assert outlook["sunset_hour"] == 13 and outlook["soc_peak_today"] == 100.0
+    assert outlook["peak_hour"] == 12  # full at the end of the 11 o'clock hour
     assert outlook["reserve_at"]["day"] == "2026-12-08"
 
 

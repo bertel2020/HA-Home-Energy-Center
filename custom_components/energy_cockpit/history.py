@@ -328,12 +328,15 @@ def _battery_outlook(hours: list[dict[str, Any]], today: datetime, tz: tzinfo, r
     fc = [h for h in hours if h["kind"] == "forecast" and h.get("snapshot")]
     today_fc = [h for h in fc if h["day"] == day]
     sunny = [h for h in today_fc if h["snapshot"]["pv_total"] > 0]
-    peak = max((h["battery_soc"] for h in today_fc), default=None)
+    peak = max((h["battery_soc"] for h in today_fc if h["battery_soc"] is not None), default=None)
+    # When it gets there: the end of the first hour at the peak.
+    peak_at = next((h["hour"] + 1 for h in today_fc if peak is not None and h["battery_soc"] is not None and h["battery_soc"] >= peak - 0.05), None)
     empty = next((h for h in fc if h["battery_soc"] is not None and h["battery_soc"] <= reserve + 0.5), None)
     return {
         "soc_sunset": round(sunny[-1]["battery_soc"], 1) if sunny else None,
         "sunset_hour": sunny[-1]["hour"] + 1 if sunny else None,
         "soc_peak_today": round(peak, 1) if peak is not None else None,
+        "peak_hour": peak_at,
         "reserve_at": {"day": empty["day"], "hour": empty["hour"]} if empty else None,
         "reserve": reserve,
     }
