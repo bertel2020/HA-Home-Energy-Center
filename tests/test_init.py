@@ -158,6 +158,48 @@ async def test_pv_extras_are_checked_saved_and_delivered(hass: HomeAssistant, ha
     assert any(c["id"] == "pv_fault" for c in payload["checks"])
 
 
+async def test_battery_fault_temperature_and_its_own_modules(hass: HomeAssistant, hass_ws_client) -> None:
+    _states(hass)
+    watts = {"unit_of_measurement": "W"}
+    hass.states.async_set("sensor.akku", "-300", watts)
+    hass.states.async_set("sensor.module", "500", watts)
+    hass.states.async_set("sensor.pv1", "262", {**watts, "friendly_name": "PV1"})
+    hass.states.async_set("sensor.code", "0", {"friendly_name": "Fehlercode"})
+    hass.states.async_set("sensor.temp", "-3.5", {"unit_of_measurement": "°C"})
+    mapping = {**MAPPING, "battery_power": "sensor.akku", "battery_pv": "sensor.module"}
+    entry = MockConfigEntry(domain=DOMAIN, data=mapping)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    admin = await hass_ws_client(hass)
+
+    async def save(**more):
+        await admin.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {**mapping, **more}})
+        return (await admin.receive_json())["result"]
+
+    assert (await save(battery_temp="sensor.pv1"))["errors"] == {"battery_temp": "invalid_temperature_unit"}
+    # The modules' own sensor is no string of itself.
+    assert (await save(pv_extras={"sensor.module": {"strings": ["sensor.module"]}}))["errors"] == {
+        "pvx~strings~sensor.module": "duplicate"}
+    result = await save(battery_fault="sensor.code", battery_temp="sensor.temp",
+                        pv_extras={"sensor.module": {"strings": ["sensor.pv1"]}})
+    assert result["ok"], result
+    await hass.async_block_till_done()
+
+    payload = entry.runtime_data.payload()
+    battery = payload["sources"]["battery"]
+    assert battery["fault"] is None and battery["temp"] == {"value": -3.5, "unit": "°C"}
+    own = next(p for p in payload["sources"]["pv"] if p.get("own"))
+    assert own["strings"] == [{"id": "sensor.pv1", "name": "PV1", "w": 262.0}]
+    assert not any(c["id"] == "battery_fault" for c in payload["checks"])
+
+    hass.states.async_set("sensor.code", "17", {"friendly_name": "Fehlercode"})
+    await hass.async_block_till_done()
+    payload = entry.runtime_data.payload()
+    assert payload["sources"]["battery"]["fault"]["state"] == "17"
+    assert any(c["id"] == "battery_fault" for c in payload["checks"])
+
+
 async def test_setup_sensors_panel_and_websocket(hass: HomeAssistant, hass_ws_client) -> None:
     _states(hass)
     entry = MockConfigEntry(domain=DOMAIN, data=MAPPING)

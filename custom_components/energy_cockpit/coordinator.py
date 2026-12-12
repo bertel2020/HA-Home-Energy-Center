@@ -37,7 +37,7 @@ from .const import (
     DEFAULT_PRICE_CT, SCHEDULE_LOG_SIZE, DEFAULT_STALE_MINUTES, DOMAIN, BALANCE_TTL_S, HISTORY_TTL_S, PRICE_UNITS, REFRESH_COOLDOWN_S,
     STALE_CHECK_INTERVAL_S, CONF_EV_ON_STOP, CONF_EV_FAILSAFE, DEFAULT_EV_ON_STOP, DEFAULT_BLIND_KWH, OTHER_HINT_KWH, OTHER_PLUG_DELAY, FAILSAFE_TIMEOUT_S, FAILSAFE_BEAT_S,
     START_GRACE_S, BANK_FORECAST_S, BANK_SHARE, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_FORECAST, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_MAX_SOC,
-    CONF_BATTERY_MODE, CONF_BATTERY_OUTPUT, CONF_BATTERY_PV,
+    CONF_BATTERY_FAULT, CONF_BATTERY_MODE, CONF_BATTERY_OUTPUT, CONF_BATTERY_PV, CONF_BATTERY_TEMP,
 )
 from .balance import async_get_balance
 from .bank import (
@@ -248,7 +248,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                c.get(CONF_EV_CAR_LIMIT), c.get(CONF_EV_MODE_ENTITY), c.get(CONF_EV_CONNECTED), c.get(CONF_EV_CAR_PLUGGED),
                c.get(CONF_EV_CURRENT), c.get(CONF_EV_ENABLE), c.get(CONF_EV_ENABLED_STATE), c.get(CONF_EV_FAULT), c.get(CONF_EV_STATUS),
                c.get(CONF_EV_CONSUMPTION_ENTITY), c.get(CONF_EV_PHASE_SWITCH), c.get(CONF_EV_CAPACITY_ENTITY),
-               c.get(CONF_BATTERY_PV), c.get(CONF_BATTERY_OUTPUT), c.get(CONF_BATTERY_MODE)]
+               c.get(CONF_BATTERY_PV), c.get(CONF_BATTERY_OUTPUT), c.get(CONF_BATTERY_MODE),
+               c.get(CONF_BATTERY_FAULT), c.get(CONF_BATTERY_TEMP)]
         ids += c.get(CONF_EV_SOC_MORE) or []
         ids += [c.get(ent) for _, ent, _ in BATTERY_SETTINGS] + [c.get(CONF_FEED_IN_ENTITY)]
         ids += c.get(CONF_PV_POWER, []) + c.get(CONF_CONSUMERS, [])
@@ -1987,6 +1988,13 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 bad = st.state.strip().lower() not in FAULT_OK
         return {"id": st.entity_id, "name": self.name_of(st.entity_id), "state": st.state} if bad else None
 
+    def _temperature(self, entity_id: str | None) -> dict[str, Any] | None:
+        """A temperature with the unit its sensor reports it in."""
+        value = self._number(entity_id)
+        if value is None:
+            return None
+        return {"value": value, "unit": self._state(entity_id).attributes.get(ATTR_UNIT_OF_MEASUREMENT)}
+
     def _pv_extra(self, pv_id: str) -> dict[str, Any]:
         """Status, fault, rated power and strings of one PV system, as far as they are set."""
         extra = (self.conf.get(CONF_PV_EXTRAS) or {}).get(pv_id) or {}
@@ -2253,6 +2261,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "hours_left": hours_until_reserve(soc, capacity, reserve, s.battery_discharge if s else 0.0),
             "outlook": self._history[2].get("battery_outlook") if self._history else None,
             "bank": self._bank if c.get(CONF_BATTERY_PV) else None,
+            "fault": self._fault_of(c.get(CONF_BATTERY_FAULT)),
+            "temp": self._temperature(c.get(CONF_BATTERY_TEMP)),
         }
 
     # ---------------------------------------------------------------- balcony battery
@@ -2537,6 +2547,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             yesterday=(hist.get("totals") or {}).get("yesterday"),
             missing_stats=hist.get("missing"),
             pv_faults=[self.label_of(e) for e in c.get(CONF_PV_POWER, []) if self._pv_extra(e)["fault"]],
+            battery_fault=self.label_of(c[CONF_BATTERY_POWER])
+            if c.get(CONF_BATTERY_POWER) and self._fault_of(c.get(CONF_BATTERY_FAULT)) else None,
         )
 
     @callback
@@ -2575,7 +2587,8 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                        for e in c.get(CONF_PV_POWER, [])]
                 # The battery's own modules come last, in the order of the readings.
                 + ([{"id": inp.bank_pv, "name": self.label_of(inp.bank_pv), "sym": syms.get(inp.bank_pv) or "balcony",
-                     "w": inp.pv.get(inp.bank_pv), "own": True, "named": inp.bank_pv in (c.get(CONF_NAMES) or {})}]
+                     "w": inp.pv.get(inp.bank_pv), "own": True, "named": inp.bank_pv in (c.get(CONF_NAMES) or {}),
+                     **self._pv_extra(inp.bank_pv)}]
                    if inp and inp.bank_pv else []),
                 "battery": self._battery_payload(),
             },

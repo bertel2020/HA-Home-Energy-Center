@@ -45,6 +45,8 @@ const PVX = {
   strings: { kind: "power", multi: true, help: true },
 };
 const pvxKey = (field, id) => `pvx~${field}~${id}`;
+// The battery's own modules are no system of their own: their status and fault are the battery's.
+const BANK_PVX = ["energy", "peak_kw", "strings"];
 const flatten = (config) => {
   const { pv_extras: extras, ...out } = config;
   for (const [id, x] of Object.entries(extras || {})) for (const [field, v] of Object.entries(x)) out[pvxKey(field, id)] = structuredClone(v);
@@ -68,6 +70,7 @@ const KINDS = {
   plug: (id, st) => (id.startsWith("binary_sensor.") && !own(id)) || textSensor(id, st),
   enstate: (id, st) => (/^(binary_sensor|switch)\./.test(id) && !own(id)) || textSensor(id, st),
   fault: (id) => /^(binary_sensor|sensor)\./.test(id) && !own(id),
+  celsius: (id, st) => id.startsWith("sensor.") && !own(id) && ["°C", "°F"].includes(unitOf(st)),
   status: (id) => id.startsWith("sensor.") && !own(id),
   refresh: (id) => /^(button|input_button|script)\./.test(id) && !own(id),
   script: (id) => id.startsWith("script.") && !own(id),
@@ -110,6 +113,8 @@ const SECTIONS = [
     { k: "battery_invert", t: "bool", when: "battery_power", help: true, sign: "battery_power" },
     { k: "battery_max_discharge", t: "num", unit: "W", min: 50, max: 50000, step: 10, when: "battery_power", adv: true, help: true, ent: "w" },
     { k: "battery_efficiency", t: "num", unit: "%", min: 30, max: 100, step: 1, when: "battery_power", adv: true, help: true, ent: "pct" },
+    { k: "battery_fault", kind: "fault", when: "battery_power", adv: true, help: true },
+    { k: "battery_temp", kind: "celsius", when: "battery_power", adv: true, help: true },
     // A balcony battery with its own modules: its solar power, their forecast, and how it is set.
     { k: "battery_pv", kind: "power", when: "battery_power", adv: true, help: true },
     { k: "battery_forecast", kind: "fcast", when: "battery_pv", adv: true, help: true },
@@ -350,18 +355,19 @@ export class SettingsView {
 
   // The field definitions of one PV system's extras, registered when first needed.
   _pvFields(id) {
-    return Object.entries(PVX).map(([field, def]) => {
+    const bank = id === this.draft.battery_pv;
+    return Object.entries(PVX).filter(([field]) => !bank || BANK_PVX.includes(field)).map(([field, def]) => {
       const k = pvxKey(field, id);
       return (FIELDS[k] ??= { ...def, k, tk: `pvx_${field}`, pv: id, section: "sources" });
     });
   }
 
-  // Below a listed PV system: what else its inverter can tell, folded away until wanted.
+  // Below a listed PV system, or the battery's own modules: what else can be told, folded away until wanted.
   _pvMore(id) {
     const fields = this._pvFields(id), t = this.t;
     const set = fields.filter((f) => !this._empty(f.k)).length;
     const open = this._pvOpen?.has(id) || fields.some((f) => this.errors[f.k]);
-    return `<div class="pvx${open ? " open" : ""}"><button type="button" class="pvxh" data-pvo="${esc(id)}" aria-expanded="${open}" aria-label="${esc(t("set.pvx.more", { n: this._shown(id) }))}">${esc(t("set.pvx.title"))}${set ? `<span>${esc(t("set.pvx.n", { n: set }))}</span>` : ""}${uiIcon("chev", 16)}</button>`
+    return `<div class="pvx${open ? " open" : ""}"><button type="button" class="pvxh" data-pvo="${esc(id)}" aria-expanded="${open}" aria-label="${esc(t("set.pvx.more", { n: this._shown(id) }))}">${esc(t(id === this.draft.battery_pv ? "set.pvx.bank" : "set.pvx.title"))}${set ? `<span>${esc(t("set.pvx.n", { n: set }))}</span>` : ""}${uiIcon("chev", 16)}</button>`
       + (open ? `<div class="fields">${fields.map((f) => this._field(f)).join("")}</div>` : "") + "</div>";
   }
 
@@ -545,10 +551,10 @@ export class SettingsView {
       const id = this.draft[f.k], d = this.draft;
       // Battery, wallbox and the car's charge level: once chosen they show as a chip with the name at a pencil.
       const nm = f.carName && d.ev_power ? { id: d.ev_power, ph: this._carPh(), label: t("set.f.ev_name") } : f.rename ? {} : null;
-      ctl = (id && nm ? this._one(f, err, nm) : this._picker(f, f.k, err)) + this._readNote(f);
+      ctl = (id && nm ? this._one(f, err, nm) : this._picker(f, f.k, err)) + this._readNote(f) + (f.k === "battery_pv" && id ? this._pvMore(id) : "");
     }
     if (f.need && !err && !this.draft[f.k] && this.draft[f.k] !== 0 && !this.draft[`${f.k}_entity`]) ctl += `<span class="fnote warn">${esc(t(`set.need.${f.k}`))}</span>`;
-    return `<div class="f${err ? " bad" : ""}${f.multi || f.wide ? " wide" : ""}">${label}${ctl}${err ? `<span class="ferr" id="fe-${f.k}">${esc(errText(t, err))}</span>` : ""}</div>`;
+    return `<div class="f${err ? " bad" : ""}${f.multi || f.wide || (f.k === "battery_pv" && this.draft[f.k]) ? " wide" : ""}">${label}${ctl}${err ? `<span class="ferr" id="fe-${f.k}">${esc(errText(t, err))}</span>` : ""}</div>`;
   }
 
   // The wallbox's current range as the current entity allows it; the old kW limit narrows the top
@@ -661,7 +667,7 @@ export class SettingsView {
     // A sensor already in another power role is not offered again: it would count twice.
     if (f.tk === "pvx_strings") {
       // A string is a part of a system: nothing that already feeds the balance, and in one system only.
-      for (const r of ROLES) [this.draft[r]].flat().filter(Boolean).forEach((id) => taken.add(id));
+      for (const r of [...ROLES, "battery_pv"]) [this.draft[r]].flat().filter(Boolean).forEach((id) => taken.add(id));
       for (const [k, v] of Object.entries(this.draft)) if (k.startsWith("pvx~strings~")) v.forEach((id) => taken.add(id));
     }
     if (ROLES.includes(f.k)) for (const r of ROLES) if (r !== f.k) [this.draft[r]].flat().filter(Boolean).forEach((id) => taken.add(id));
@@ -844,9 +850,10 @@ export class SettingsView {
     // Own symbols, only for sensors still listed.
     const listed = new Set([...(this.draft.pv_power || []), ...(this.draft.consumers || [])]);
     const extras = {}, strings = [];
-    for (const id of this.draft.pv_power || []) {
+    // The battery's own modules count only while the field shows (it goes with the battery).
+    for (const id of [...(this.draft.pv_power || []), shown.battery_pv].filter(Boolean)) {
       const x = {};
-      for (const field of Object.keys(PVX)) if (!this._empty(pvxKey(field, id))) x[field] = this.draft[pvxKey(field, id)];
+      for (const field of id === shown.battery_pv ? BANK_PVX : Object.keys(PVX)) if (!this._empty(pvxKey(field, id))) x[field] = this.draft[pvxKey(field, id)];
       if (Object.keys(x).length) extras[id] = x;
       strings.push(...(x.strings || []));
     }

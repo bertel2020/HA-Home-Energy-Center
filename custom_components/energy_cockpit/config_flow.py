@@ -15,7 +15,7 @@ from .const import (
     BATTERY_SETTINGS, CONF_EV_MAX_CURRENT, CONF_EV_MIN_CURRENT, CONF_EV_START_DELAY, CONF_EV_STOP_DELAY,
     DEFAULT_EV_START_DELAY, DEFAULT_EV_STOP_DELAY, CONF_EV_ON_STOP, CONF_EV_FAILSAFE, DEFAULT_EV_ON_STOP, ON_STOP_CHOICES,
     CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT,
-    CONF_BATTERY_FORECAST, CONF_BATTERY_MAX_SOC, CONF_BATTERY_MODE, CONF_BATTERY_OUTPUT, CONF_BATTERY_PV,
+    CONF_BATTERY_FAULT, CONF_BATTERY_FORECAST, CONF_BATTERY_TEMP, CONF_BATTERY_MAX_SOC, CONF_BATTERY_MODE, CONF_BATTERY_OUTPUT, CONF_BATTERY_PV,
     CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, CONF_EV_CAR_PLUGGED, CONF_EV_CONNECTED, CONF_EV_CONSUMPTION,
     CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_CAR_LIMIT,
     CONF_EV_FAULT, CONF_EV_STATUS, CONF_EV_PHASE_SWITCH, CONF_EV_ENERGY, CONF_EV_CALENDAR, CONF_EV_NOTIFY, CONF_EV_CO2, CONF_EV_CAR_LIMIT_WRITE, CONF_EV_CONSUMPTION_ENTITY, CONF_EV_REFRESH, CONF_EV_SOC_MORE, CONF_EV_WEATHER, CONF_EV_COLD_SENSOR, CONF_EV_ODOMETER,
@@ -102,6 +102,8 @@ def sources_schema(v: dict[str, Any]) -> vol.Schema:
         _opt(CONF_BATTERY_MAX_DISCHARGE, v): WATT,
         _opt(CONF_BATTERY_EFFICIENCY, v): EFFICIENCY,
         **{_opt(ent, v): SETTING_ENTITY for _, ent, _ in BATTERY_SETTINGS},
+        _opt(CONF_BATTERY_FAULT, v): FAULT,
+        _opt(CONF_BATTERY_TEMP, v): SENSOR,
         _opt(CONF_BATTERY_PV, v): POWER,
         _opt(CONF_BATTERY_FORECAST, v): SENSOR,
         _opt(CONF_BATTERY_OUTPUT, v): OUTPUT,
@@ -202,6 +204,14 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
                 CONF_EV_CALENDAR, CONF_EV_NOTIFY, CONF_EV_CO2, CONF_EV_WEATHER, CONF_EV_ODOMETER):
         if data.get(key) and hass.states.get(data[key]) is None:
             errors[key] = "entity_not_found"
+    if data.get(CONF_BATTERY_FAULT) and hass.states.get(data[CONF_BATTERY_FAULT]) is None:
+        errors[CONF_BATTERY_FAULT] = "entity_not_found"
+    if data.get(CONF_BATTERY_TEMP):
+        state = hass.states.get(data[CONF_BATTERY_TEMP])
+        if state is None:
+            errors[CONF_BATTERY_TEMP] = "entity_not_found"
+        elif not state.attributes.get("restored") and state.attributes.get(ATTR_UNIT_OF_MEASUREMENT) not in ("°C", "°F"):
+            errors[CONF_BATTERY_TEMP] = "invalid_temperature_unit"
     # The bank's own modules reach the house through the bank: not a PV system of their own.
     if data.get(CONF_BATTERY_PV):
         check(CONF_BATTERY_PV, data[CONF_BATTERY_PV])
@@ -259,12 +269,12 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
         errors[CONF_HOUSE_POWER] = "same_as_grid"
     # One sensor in two roles counts its power twice and breaks the balance. The first role keeps
     # it; every later one is marked. The house meter is a cross-check, not part of the balance.
-    # Extras of the PV systems. Errors name system and field, so the panel can show them in place.
-    roles = {e for k in (CONF_GRID_POWER, CONF_PV_POWER, CONF_BATTERY_POWER, CONF_EV_POWER, CONF_CONSUMERS)
+    # Extras of the PV systems and of the bank's own modules. Errors name system and field, so the panel can show them in place.
+    roles = {e for k in (CONF_GRID_POWER, CONF_PV_POWER, CONF_BATTERY_PV, CONF_BATTERY_POWER, CONF_EV_POWER, CONF_CONSUMERS)
              for e in (data.get(k) if isinstance(data.get(k), list) else [data.get(k)]) if e}
     strings: set[str] = set()
     for pv_id, extra in (data.get(CONF_PV_EXTRAS) or {}).items():
-        if pv_id not in (data.get(CONF_PV_POWER) or []):
+        if pv_id not in (data.get(CONF_PV_POWER) or []) and pv_id != data.get(CONF_BATTERY_PV):
             errors[CONF_PV_EXTRAS] = "invalid"
             continue
         if meter_id := extra.get("energy"):

@@ -67,6 +67,8 @@ CONF_BATTERY_RESERVE: Final = "battery_reserve"
 CONF_BATTERY_MAX_DISCHARGE: Final = "battery_max_discharge"  # W, e.g. 800 for a balcony battery
 CONF_BATTERY_EFFICIENCY: Final = "battery_efficiency"  # round trip in %
 CONF_BATTERY_MAX_SOC: Final = "battery_max_soc"  # charge limit in %: at it the battery counts as full
+CONF_BATTERY_FAULT: Final = "battery_fault"  # binary_sensor (on: fault) or sensor (a number other than 0: error code)
+CONF_BATTERY_TEMP: Final = "battery_temp"  # temperature of the cells, shown only
 # Each battery value may also come from an entity; the fixed number above is then the fallback.
 CONF_BATTERY_CAPACITY_ENTITY: Final = "battery_capacity_entity"
 CONF_BATTERY_RESERVE_ENTITY: Final = "battery_reserve_entity"
