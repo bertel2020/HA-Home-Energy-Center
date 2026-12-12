@@ -129,9 +129,11 @@ h2{font-size:clamp(22px,2.8vw,30px);line-height:1.15;margin:0;font-weight:700;le
 .banner{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-radius:12px;margin:0 0 16px;border:1px solid color-mix(in srgb,var(--warnc) 45%,transparent);background:var(--warn-soft);font-size:14px}
 .banner svg{flex:none;color:var(--warnc);margin-top:1px}
 .flow{padding:12px 16px 14px}
-/* The flow card is a shade darker than the tiles on it, so they stand out (lighter in dark mode). */
-.card.flow{--bg:color-mix(in srgb,var(--surface-alt) 55%,var(--surface))}
-:host([dark]) .card.flow{--bg:color-mix(in srgb,var(--page) 55%,var(--surface))}
+/* A card that holds tiles (the flow, figure tiles) is a shade darker than the tiles on it, so they
+   stand out; in dark mode the tiles are the lighter ones. */
+:host{--tile-bg:var(--surface)}:host([dark]){--tile-bg:color-mix(in srgb,var(--surface),#fff 5%)}
+.card.flow,.card:has(.stats){--bg:color-mix(in srgb,var(--surface-alt) 55%,var(--surface))}
+:host([dark]) .card.flow,:host([dark]) .card:has(.stats){--bg:color-mix(in srgb,var(--page) 55%,var(--surface))}
 .flow .chead{flex-wrap:wrap}
 /* Today so far and what comes next, side by side under the flow; on narrow screens "next" first. */
 .nowx{margin-top:16px}
@@ -261,7 +263,7 @@ button.stat.carw:hover{background:color-mix(in srgb,var(--ev) 13%,var(--surface)
 #bat .stats{grid-template-columns:repeat(2,minmax(0,1fr))}#bat .stat{padding:10px 12px}#bat .stat b{font-size:20px}
 /* Key figures: a white tile with a hairline, an optional coloured symbol, the number large with a quiet unit,
    and a thin bar where the figure has a reference (share of the forecast, of the use, ...). */
-.stat{--c:var(--mute);padding:12px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--rule);min-width:0}
+.stat{--c:var(--mute);padding:12px 14px;border-radius:14px;background:var(--tile-bg);border:1px solid var(--card-line,var(--rule));box-shadow:var(--card-shadow);min-width:0}
 .stat small{display:flex;align-items:center;gap:7px;min-height:22px;font-size:12.5px;line-height:1.25;color:var(--mute)}
 .stat small i{width:8px;height:8px;border-radius:2px;background:var(--c)}
 .stat .si{flex:none;width:22px;height:22px;border-radius:7px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 15%,var(--surface));color:color-mix(in srgb,var(--c) 72%,var(--ink))}.stat .si svg{width:14px;height:14px}

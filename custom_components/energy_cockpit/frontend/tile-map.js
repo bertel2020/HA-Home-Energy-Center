@@ -152,7 +152,7 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
 .tm .mid{align-self:center;display:grid;justify-items:center;gap:12px;min-width:0}
 .tm .hub{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:1;padding:0;border:0;border-radius:50%;background:none;color:var(--ink);font:inherit;cursor:pointer}
 .tm .hub>span{position:absolute;border-radius:50%;pointer-events:none}
-.tm .hub .halo{inset:-12%;background:conic-gradient(var(--mix,var(--rule) 0% 100%));filter:blur(30px);opacity:var(--glow-a);animation:tmspin 24s linear infinite}
+.tm .hub .halo{inset:-12%;background:conic-gradient(var(--mix,var(--rule) 0% 100%));filter:blur(30px);opacity:var(--glow-a)}
 .tm .hub .ticks{inset:-14px;background:repeating-conic-gradient(from -.4deg,color-mix(in srgb,var(--ink) 30%,transparent) 0 .8deg,transparent .8deg 30deg),repeating-conic-gradient(from -.25deg,color-mix(in srgb,var(--ink) 13%,transparent) 0 .5deg,transparent .5deg 6deg);
   -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 6px));mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 6px))}
 .tm .hub .track{inset:0;border:10px solid color-mix(in srgb,var(--ink) 6%,transparent)}
@@ -177,7 +177,6 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
 .tm .hub-legend li{display:flex;align-items:center;gap:6px}
 .tm .hub-legend i{width:8px;height:8px;border-radius:3px;background:var(--o)}
 @keyframes tmsweep{from{--ec-sweep:0deg}}
-@keyframes tmspin{to{transform:rotate(1turn)}}
 
 /* Lines: tapered by power, a soft glow underneath, comets that travel faster when more flows */
 .ln path{fill:none;stroke-linecap:round;stroke-linejoin:round}
@@ -194,7 +193,7 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
 #map.fc .ln .hl{display:none}
 :host([dark]) #map.fc .ln{opacity:.67}
 #map.fc .ln .cl{stroke-dasharray:3 5}
-@media(prefers-reduced-motion:reduce){.ln .cm{display:none}.tm .hub .halo,.tm .hub .hub-ring{animation:none}.ln .wire,.tm .tile,.tm .hub-reading,.tm .hub-peek{transition:none}}
+@media(prefers-reduced-motion:reduce){.ln .cm{display:none}.tm .hub .hub-ring{animation:none}.ln .wire,.tm .tile,.tm .hub-reading,.tm .hub-peek{transition:none}}
 
 /* Narrow: no lines; sources in two columns, the hub as a smaller dial, targets as rows */
 .tm.v{grid-template-columns:minmax(0,1fr);gap:18px;padding:4px 0 8px}
