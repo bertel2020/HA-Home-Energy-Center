@@ -6,12 +6,16 @@ keeps what was forecast for each hour before it began, puts the measured yield n
 afterwards, and learns a factor per hour of the day from the last three weeks. That also
 follows the seasons: the low winter sun shades other hours than the summer sun.
 
+On top of that comes the day itself: when the last two hours brought less (or more) than
+forecast, the next hours are expected to follow, fading out over the afternoon.
+
 Pure Python, unit-tested; the coordinator stores the log.
 """
 
 from __future__ import annotations
 
 from datetime import datetime, timedelta, tzinfo
+import math
 from typing import Any, Callable
 
 WINDOW = timedelta(days=21)  # hours further back no longer count
@@ -25,6 +29,13 @@ CAUTIOUS = 0.7  # until enough days are known
 CAUTIOUS_DAYS = 7
 CAUTIOUS_MIN_WH = 2000.0  # a day needs this much forecast to count
 CAUTIOUS_LO = 0.3
+# The live correction, checked against a year of real yields: worth it for about three hours.
+LIVE_WINDOW = timedelta(hours=2)  # what was measured this long before now counts
+LIVE_STEP = timedelta(minutes=5)
+LIVE_MIN_STEPS = 18  # of the 24 steps in the window
+LIVE_FADE_H = 3.0  # the deviation fades with this time constant
+LIVE_DAMP = 0.15  # share of the peak added to both sides: little sun says little
+LIVE_HI = 2.0
 
 
 def _key(t: datetime) -> str:
@@ -118,3 +129,38 @@ def tuned(forecast: dict[datetime, float], cal: dict[str, Any], tz: tzinfo) -> d
     if cal.get("overall") is None:
         return forecast
     return {t: wh * cal["hours"].get(t.astimezone(tz).hour, cal["overall"]) for t, wh in forecast.items()}
+
+
+def _power_at(forecast: dict[datetime, float], t: datetime) -> float:
+    """The forecast power at a moment, between the middles of the hours (no steps on the hour)."""
+    mid = t - timedelta(minutes=30)
+    h = mid.replace(minute=0, second=0, microsecond=0)
+    part = (mid - h).total_seconds() / 3600
+    return forecast.get(h, 0.0) * (1 - part) + forecast.get(h + timedelta(hours=1), 0.0) * part
+
+
+def live_factor(forecast: dict[datetime, float], measured: dict[datetime, float], now: datetime, peak: float) -> float | None:
+    """Measured against forecast over the last two hours; None when there is too little to compare.
+
+    ``measured``: mean power (W) per five minutes (UTC starts). ``peak``: the highest hour the
+    system is known for; a share of it on both sides keeps dawn and dusk from swinging the factor.
+    """
+    steps = [(t, w) for t, w in measured.items() if now - LIVE_WINDOW <= t < now]
+    if len(steps) < LIVE_MIN_STEPS or peak <= 0:
+        return None
+    expected = sum(_power_at(forecast, t + LIVE_STEP / 2) for t, _ in steps) / len(steps)
+    if expected <= 0:
+        return None
+    damp = LIVE_DAMP * peak
+    return min(LIVE_HI, (sum(max(0.0, w) for _, w in steps) / len(steps) + damp) / (expected + damp))
+
+
+def follow(forecast: dict[datetime, float], factor: float | None, now: datetime) -> dict[datetime, float]:
+    """The forecast from the running hour on, moved by the live factor; hours further ahead less."""
+    if factor is None:
+        return forecast
+    current = now.replace(minute=0, second=0, microsecond=0)
+    return {
+        t: wh if t < current else wh * (1 + (factor - 1) * math.exp(-(max(0.0, (t - now).total_seconds() / 3600) + 1) / LIVE_FADE_H))
+        for t, wh in forecast.items()
+    }

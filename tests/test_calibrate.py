@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta, timezone
 
-from custom_components.energy_cockpit.calibrate import CAUTIOUS, ForecastLog, cautious, tuned
+from custom_components.energy_cockpit.calibrate import CAUTIOUS, ForecastLog, cautious, follow, live_factor, tuned
 
 UTC = timezone.utc
 
@@ -65,3 +65,43 @@ def test_the_cautious_share_from_poor_days() -> None:
     # Too few days, or days with little forecast: the usual 70 %.
     assert cautious(dict(list(rows.items())[:5]), now, timezone.utc) == (CAUTIOUS, 5)
     assert cautious({k: [1000.0, 300.0] for k in rows}, now, timezone.utc) == (CAUTIOUS, 0)
+
+
+def _steps(now, watts, n=24):
+    return {now - timedelta(minutes=5 * (i + 1)): watts for i in range(n)}
+
+
+def test_the_next_hours_follow_what_comes_right_now() -> None:
+    now = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
+    forecast = {now + timedelta(hours=h): 4000.0 for h in range(-6, 30)}
+    # Half the sun of the last two hours: (2000 + 600) / (4000 + 600).
+    factor = live_factor(forecast, _steps(now, 2000.0), now, 4000.0)
+    assert round(factor, 3) == round(2600 / 4600, 3)
+    out = follow(forecast, factor, now)
+    assert out[now - timedelta(hours=1)] == 4000.0  # what is over stays
+    coming = [out[now + timedelta(hours=h)] for h in range(8)]
+    assert 2000 < coming[0] < 3000 and coming == sorted(coming) and coming[7] > 3800
+    assert out[now + timedelta(hours=24)] > 3999  # tomorrow is not touched
+    # As forecast: nothing moves. More than forecast: up.
+    assert live_factor(forecast, _steps(now, 4000.0), now, 4000.0) == 1.0
+    assert live_factor(forecast, _steps(now, 5000.0), now, 4000.0) > 1
+
+
+def test_the_live_factor_needs_enough_to_compare() -> None:
+    now = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
+    forecast = {now + timedelta(hours=h): 4000.0 for h in range(-6, 6)}
+    assert live_factor(forecast, _steps(now, 2000.0, 10), now, 4000.0) is None  # a gap
+    assert live_factor({}, _steps(now, 0.0), now, 4000.0) is None  # night
+    assert follow(forecast, None, now) == forecast
+    # At dawn a few watts more or less say nothing about the day.
+    dawn = {t: 50.0 for t in forecast}
+    assert 0.9 < live_factor(dawn, _steps(now, 10.0), now, 4000.0) < 1
+
+
+def test_a_clear_morning_on_the_forecast_stays_as_it_is() -> None:
+    # The sun rises steadily; half past the hour must not look like a shortfall.
+    start = datetime(2026, 6, 1, 6, 0, tzinfo=UTC)
+    forecast = {start + timedelta(hours=h): 500.0 + 600 * h for h in range(6)}
+    now = start + timedelta(hours=3, minutes=30)
+    measured = {t: 500 + 600 * ((t + timedelta(minutes=2.5) - start).total_seconds() / 3600 - 0.5) for t in _steps(now, 0.0)}
+    assert abs(live_factor(forecast, measured, now, 4000.0) - 1) < 0.001

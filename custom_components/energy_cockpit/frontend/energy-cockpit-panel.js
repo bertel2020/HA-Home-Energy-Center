@@ -1857,7 +1857,8 @@ class EnergyCockpitPanel extends HTMLElement {
   _calNote(f) {
     if (!f?.has_solar_forecast) return "";
     const c = f.calibration;
-    return c?.factor != null ? esc(t("tl.note.cal", { p: `${Math.round(c.factor * 100)} %`, days: c.days })) : esc(t("tl.note.calSoon"));
+    const now = f.live != null && Math.abs(f.live - 1) >= 0.05 ? esc(t(f.live < 1 ? "tl.note.liveLess" : "tl.note.liveMore", { p: `${Math.round(Math.abs(f.live - 1) * 100)} %` })) : "";
+    return (c?.factor != null ? esc(t("tl.note.cal", { p: `${Math.round(c.factor * 100)} %`, days: c.days })) : esc(t("tl.note.calSoon"))) + now;
   }
 
   // ic: symbol (tile or ui icon), c: colour name, bar: [[colour, share 0..1], ...].
@@ -3287,7 +3288,7 @@ class EnergyCockpitPanel extends HTMLElement {
         `<i${cw && i >= cw[0] && i < cw[1] ? ' class="cw"' : ""} style="height:${(k(v) * 100).toFixed(0)}%"></i>`).join("")}${lab(iHi, "hi")}${lab(iLo, "lo")}</div>`;
     }
     // Sun today: what is still to come, once part of the day is measured.
-    const done = h.totals?.today?.pv_kwh, left = f.today_pv_kwh != null && done != null ? Math.max(0, f.today_pv_kwh - done) : null;
+    const done = h.totals?.today?.pv_kwh, left = f.today_pv_kwh != null && done != null ? f.left_pv_kwh ?? Math.max(0, f.today_pv_kwh - done) : null;
     const sunToday = f.today_pv_kwh == null ? ""
       : left != null && left >= 0.05 ? this._stat(t("ahead.sunLeft"), this._kwh(left), t("ahead.ofFc", { x: this._kwh(f.today_pv_kwh) }), "",
         { ic: "sun", c: "pv", bar: f.today_pv_kwh > 0 ? [["pv", left / f.today_pv_kwh]] : null })

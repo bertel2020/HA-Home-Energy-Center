@@ -1,11 +1,13 @@
 """Timeline from hourly statistics and solar forecast."""
 
 from datetime import datetime, timedelta
+from types import SimpleNamespace
+from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 from homeassistant.util import dt as dt_util
 
-from custom_components.energy_cockpit.history import build_timeline
+from custom_components.energy_cockpit.history import async_live_factor, build_timeline
 
 TZ = ZoneInfo("Europe/Berlin")
 CONF = {"grid_power": "sensor.grid", "pv_power": ["sensor.roof", "sensor.bkw"], "consumers": ["sensor.heat"],
@@ -81,3 +83,42 @@ def test_past_hours_count_the_batterys_own_modules():
     hour = build_timeline(conf, means, {}, now, TZ, lambda t: 0.30, 0.08)["hours"][0]
     assert hour["pv"] == [2000.0, 800.0]  # the modules after the plants, as the panel lists them
     assert (hour["snapshot"]["house"], hour["snapshot"]["battery_charge"]) == (1000.0, 800.0)
+
+
+def test_the_sun_still_to_come_today():
+    now = datetime(2026, 6, 8, 11, 30, tzinfo=TZ)
+    noon = datetime(2026, 6, 8, 12, tzinfo=TZ).astimezone(dt_util.UTC)
+    fc = {noon + timedelta(hours=h): 1000.0 for h in (-3, -1, 0, 1, 24)}
+    out = build_timeline(CONF, {}, fc, now, TZ, lambda t: None, 0.08)
+    # Half of the running hour and the two after it; not the morning, not tomorrow.
+    assert out["forecast"]["left_pv_kwh"] == 2.5 and out["forecast"]["today_pv_kwh"] == 4.0
+
+
+async def test_the_live_factor_leaves_out_modules_behind_a_full_storage(hass):
+    now = datetime(2026, 6, 8, 12, 0, tzinfo=dt_util.UTC)
+    conf = {"pv_power": ["sensor.roof"], "balcony_pv": "sensor.mods", "balcony_power": "sensor.bank", "balcony_soc": "sensor.soc"}
+    fc = {now + timedelta(hours=h): 5000.0 for h in range(-4, 5)}
+    past = {now - timedelta(hours=h): 1.0 for h in range(1, 100)}
+    means = {"sensor.roof": {t: 4000.0 for t in past}, "sensor.mods": {t: 1000.0 for t in past}}
+
+    async def factor(soc, roof, mods, conf=conf):
+        def rows(_hass, _start, _end, ids, period, units, types):
+            assert period == "5minute" and units == {"power": "W"}
+            at = [(now - timedelta(minutes=5 * i)).timestamp() for i in range(1, 25)]
+            return {e: [{"start": t, "mean": v} for t in at] for e, v in
+                    {"sensor.roof": roof, "sensor.mods": mods, "sensor.soc": soc}.items() if e in ids}
+
+        async def job(fn, *args):
+            return fn(*args)
+
+        with patch("homeassistant.components.recorder.get_instance", return_value=SimpleNamespace(async_add_executor_job=job)), \
+             patch("homeassistant.components.recorder.statistics.statistics_during_period", rows):
+            return await async_live_factor(hass, SimpleNamespace(settings=lambda: conf), means, fc, now)
+
+    assert await factor(50.0, 4000.0, 1000.0) == 1.0
+    assert await factor(50.0, 4000.0, 0.0) < 0.9  # clouds over the balcony
+    assert await factor(100.0, 4000.0, 0.0) == 1.0  # full: turned down, not clouded
+    assert await factor(100.0, 2000.0, 0.0) < 0.7  # the roof still tells of clouds
+    assert await factor(79.0, 4000.0, 0.0, {**conf, "balcony_max_soc": 80}) == 1.0  # full at its own limit
+    alone = {k: v for k, v in conf.items() if k != "pv_power"}
+    assert await factor(100.0, 0.0, 0.0, alone) is None

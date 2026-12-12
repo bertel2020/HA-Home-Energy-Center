@@ -20,12 +20,12 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    CONF_BALCONY_CAPACITY, CONF_BALCONY_EFFICIENCY, CONF_BALCONY_INVERT, CONF_BALCONY_MAX_DISCHARGE, CONF_BALCONY_RESERVE, CONF_BALCONY_SOC,
+    CONF_BALCONY_CAPACITY, CONF_BALCONY_EFFICIENCY, CONF_BALCONY_INVERT, CONF_BALCONY_MAX_DISCHARGE, CONF_BALCONY_MAX_SOC, CONF_BALCONY_RESERVE, CONF_BALCONY_SOC,
     CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_CONSUMER_METERS, CONF_EV_POWER,
     CONF_EV_SOC, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE_ENTITY,
     CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY, CONF_PV_EXTRAS, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT, PRICE_UNITS,
 )
-from .calibrate import tuned
+from .calibrate import LIVE_WINDOW, follow, live_factor, tuned
 from .model import Inputs, Snapshot, compute
 from .planner import simulate_battery
 from .roles import all_pv, bank_power, bank_pv, direct_pv
@@ -36,6 +36,7 @@ _LOGGER = logging.getLogger(__name__)
 HOUR = timedelta(hours=1)
 PROFILE_DAYS = 7
 ON_W = 25.0  # a consumer above this hourly mean counts as running
+BANK_FULL = 3.0  # this close (%) to its charge limit the storage turns its modules down
 MIN_DAYS = 3  # comparisons need at least this many earlier days
 
 # hour start (UTC) -> mean value in that hour
@@ -272,6 +273,11 @@ def build_timeline(
         vals = [forecast_wh[t] for t in _hours(day, (day + timedelta(days=1)).replace(tzinfo=tz)) if t in forecast_wh]
         return round(sum(vals) / 1000, 2) if vals else None
 
+    def left_kwh() -> float | None:
+        """The sun still to come today: the rest of the running hour and the hours after it."""
+        ahead = [(t, forecast_wh[t]) for t in _hours(current.astimezone(tz), (today + timedelta(days=1)).replace(tzinfo=tz)) if t in forecast_wh]
+        return round(sum(wh * min(1.0, (t + HOUR - now) / HOUR) for t, wh in ahead) / 1000, 2) if forecast_wh else None
+
     tomorrow = (today + timedelta(days=1)).replace(tzinfo=tz)
     return {
         "anomalies": _anomalies(past, cons_ids, today, current, tz),
@@ -286,6 +292,7 @@ def build_timeline(
         "forecast": {
             "today_pv_kwh": fc_kwh(today),
             "tomorrow_pv_kwh": fc_kwh(tomorrow),
+            "left_pv_kwh": left_kwh(),
             "has_solar_forecast": bool(forecast_wh),
             "profile_days": PROFILE_DAYS,
         },
@@ -692,6 +699,8 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     cal = calibrate_forecast(coordinator, conf, means, forecast, now, tz)
     if cal is not None:
         forecast = tuned(forecast, cal, tz)
+    live = await async_live_factor(hass, coordinator, means, forecast, now)
+    forecast = follow(forecast, live, dt_util.as_utc(now))
 
     # A tariff sensor that lists the coming hours (Tibber, aWATTar, Nord Pool ...) prices the forecast too.
     price_id = conf.get(CONF_PRICE_ENTITY)
@@ -708,9 +717,42 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     result["pv_yield"] = await async_pv_yield(hass, conf, now)
     result["consumer_energy"] = await async_consumer_energy(hass, coordinator, now)
     result["forecast"]["calibration"] = None if cal is None else {"factor": cal["overall"], "days": cal["days"], "n": cal["n"]}
+    result["forecast"]["live"] = None if live is None else round(live, 2)
     result["available"] = True
     result["generated"] = now.isoformat()
     return result
+
+
+async def async_live_factor(hass: HomeAssistant, coordinator: Any, means: dict[str, Series], forecast: Series, now: datetime) -> float | None:
+    """How the last two hours did against the (tuned) forecast, from the five-minute values."""
+    conf = coordinator.settings()
+    ids = all_pv(conf)
+    if not forecast or not ids:
+        return None
+    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+    from homeassistant.components.recorder.statistics import statistics_during_period  # noqa: PLC0415
+
+    own, soc_id = bank_pv(conf), conf.get(CONF_BALCONY_SOC)
+    rows = await get_instance(hass).async_add_executor_job(
+        statistics_during_period, hass, dt_util.as_utc(now) - LIVE_WINDOW, dt_util.as_utc(now),
+        {*ids, *([soc_id] if own and soc_id else [])}, "5minute", {"power": "W"}, {"mean"},
+    )
+    steps = {eid: {dt_util.utc_from_timestamp(r["start"]): r["mean"] for r in items if r.get("mean") is not None}
+             for eid, items in rows.items()}
+    expected = forecast
+    full = float(conf.get(CONF_BALCONY_MAX_SOC) or 100) - BANK_FULL
+    if own and any(v >= full for v in steps.get(soc_id, {}).values()):
+        # A full storage turns its modules down: that is not the weather. The other systems tell.
+        part = _module_part(conf, means)
+        ids = [e for e in ids if e != own]
+        if not ids or part is None:
+            return None
+        expected = {t: wh * (1 - part) for t, wh in forecast.items()}
+    series = [steps.get(e, {}) for e in ids]
+    measured = {t: sum(s[t] for s in series) for t in series[0] if all(t in s for s in series)}
+    log = getattr(coordinator, "forecast_log", None)
+    peak = max([*expected.values(), *(me for _, me in (log.rows.values() if log else []) if me is not None)])
+    return live_factor(expected, measured, dt_util.as_utc(now), peak)
 
 
 def calibrate_forecast(coordinator: Any, conf: dict[str, Any], means: dict[str, Series], forecast: Series,
