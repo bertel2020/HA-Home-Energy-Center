@@ -823,7 +823,7 @@ class EnergyCockpitPanel extends HTMLElement {
           <div id="banner"></div>
           <div class="card flow">
             <div class="chead fhead">
-              <div class="ftitle"><small id="fwhen">${t("flow.title")}</small><h2 id="head"></h2><ul class="kpis" id="kpis"></ul></div>
+              <div class="ftitle"><small id="fwhen" hidden></small><h2 id="head"></h2><ul class="kpis" id="kpis"></ul></div>
               <div class="dd">
                 <button type="button" class="ddb" id="viewbtn" aria-haspopup="menu" aria-expanded="false" aria-controls="views"></button>
                 <div class="ddm" id="views" role="menu" aria-label="${t("view.label")}" hidden>
@@ -1310,7 +1310,9 @@ class EnergyCockpitPanel extends HTMLElement {
         ? `<div class="banner" role="status">${uiIcon("warn", 18)}<span>${esc(t("chk.banner", { n: bad.length }))}</span><button type="button" class="lnk" data-act="notices">${esc(t("chk.open"))}</button></div>`
         : "");
     const vs = v.snapshot;
-    $("fwhen").textContent = `${t("flow.title")} · ${e ? this._hourLabel(e) : t("flow.live")}`;
+    // Live needs no label; a moment from the timeline names its hour.
+    $("fwhen").hidden = !e;
+    $("fwhen").textContent = e ? this._hourLabel(e) : "";
     $("map").classList.toggle("fc", kind === "forecast");
     this.shadowRoot.querySelectorAll("#views [data-view]").forEach((b) => b.setAttribute("aria-checked", b.dataset.view === this._view));
     $("viewbtn").innerHTML = `${uiIcon(this._view, 18).replace("<svg", '<svg class="vi"')}<span class="vl">${esc(t(`view.${this._view}`))}</span>${uiIcon("chev", 16)}`;
