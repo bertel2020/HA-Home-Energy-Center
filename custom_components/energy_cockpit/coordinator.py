@@ -367,14 +367,20 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         return str(st.attributes.get(ATTR_FRIENDLY_NAME, entity_id)) if st else entity_id
 
     def car_name(self) -> str:
-        """The car's name: an own name for it, else its device's (where its charge level comes from), else the wallbox power's."""
+        """The car's name: an own name for it, else its device's (where its charge level comes from).
+
+        Empty without either: the wallbox's name is not the car's, the panel then says "Auto".
+        """
         power, soc = self.conf[CONF_EV_POWER], self.conf.get(CONF_EV_SOC)
-        if not (self.conf.get(CONF_NAMES) or {}).get(power) and soc:
+        own = (self.conf.get(CONF_NAMES) or {}).get(power)
+        if own:
+            return str(own)
+        if soc:
             ent = er.async_get(self.hass).async_get(soc)
             dev = dr.async_get(self.hass).async_get(ent.device_id) if ent and ent.device_id else None
             if dev and (dev.name_by_user or dev.name):
                 return str(dev.name_by_user or dev.name)
-        return self.name_of(power)
+        return ""
 
     def label_of(self, entity_id: str) -> str:
         """The device's name for a power sensor: "Solarbank Leistung" reads as "Solarbank"."""
@@ -2135,7 +2141,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             forecast=self._surplus_forecast(), efficiency=self.eta(),
         )
         return {
-            "id": c[CONF_EV_POWER], "name": self.car_name(), "w": inp.ev if inp else None,
+            "id": c[CONF_EV_POWER], "name": self.car_name(), "charger_name": self.label_of(c[CONF_EV_POWER]), "w": inp.ev if inp else None,
             "soc": inp.ev_soc if inp else None, "soc_info": self._soc_info(), "capacity_kwh": self.ev_capacity(),
             "consumption": self.ev_consumption(),
             "consumption_from": c.get(CONF_EV_CONSUMPTION_ENTITY) if self._consumption_read() is not None else None,

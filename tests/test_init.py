@@ -271,6 +271,18 @@ async def test_the_car_is_named_after_its_device(hass: HomeAssistant) -> None:
     assert entry.runtime_data.payload()["ev"]["name"] == "Familienauto"
 
 
+async def test_a_car_without_device_or_own_name_stays_unnamed(hass: HomeAssistant) -> None:
+    _states(hass)
+    hass.states.async_set("sensor.wallbox_power", "0", {**W, "friendly_name": "Wallbox Leistung"})
+    entry = MockConfigEntry(domain=DOMAIN, data={**MAPPING, "ev_power": "sensor.wallbox_power"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    ev = entry.runtime_data.payload()["ev"]
+    assert ev["name"] == ""
+    assert ev["charger_name"] == "Wallbox"
+
+
 async def test_surplus_sensor_has_hysteresis(hass: HomeAssistant) -> None:
     _states(hass)
     entry = MockConfigEntry(domain=DOMAIN, data={"grid_power": "sensor.grid", "pv_power": ["sensor.roof"]})
