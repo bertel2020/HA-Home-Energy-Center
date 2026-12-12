@@ -94,11 +94,10 @@ const SECTIONS = [
       ] },
   { id: "car", icon: "car", groups: ["box", "car", "ctl"], fields: [
     // The wallbox: what it measures and whether a car is in.
-    { k: "ev_power", kind: "power", grp: "box" },
+    { k: "ev_power", kind: "power", grp: "box" }, // its name is the car's: set at the charge level
     { k: "ev_connected", kind: "plug", when: "ev_power", help: true, grp: "box" },
-    // The car: its name, charge level, battery and limit.
-    { k: "ev_name", t: "name", of: "ev_power", when: "ev_power", grp: "car" },
-    { k: "ev_soc", kind: "soc", when: "ev_power", need: true, grp: "car" },
+    // The car: charge level (with the car's name at its pencil), battery and limit.
+    { k: "ev_soc", kind: "soc", when: "ev_power", need: true, grp: "car", carName: true },
     { k: "ev_capacity", t: "num", unit: "kWh", min: 1, max: 250, step: 0.1, when: "ev_power", ent: "kwh", need: true, grp: "car" },
     { k: "ev_car_limit", kind: "target", when: "ev_power", help: true, grp: "car" },
     { k: "ev_car_limit_write", t: "bool", when: "ev_car_limit", help: true, grp: "car" },
@@ -154,8 +153,16 @@ const FIELDS = Object.fromEntries(SECTIONS.flatMap((s) => s.fields.filter((f) =>
 
 export const SETTINGS_STYLE = `
 .set{max-width:880px;margin:0 auto;display:grid;gap:16px}
-.set .intro{display:flex;align-items:center;gap:10px;margin:0 0 4px}
-.set .intro p{margin:0;font-size:14px;color:var(--mute);max-width:70ch}
+.set .intro{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:0}
+.set .intro h2{margin:0;font-size:22px;font-weight:650}
+.set .intro p{margin:0;font-size:14px;color:var(--mute)}.set .intro p.gap{color:var(--warning-color,#b45309)}
+/* Jump bar: one button per card, sticky under the header; a dot marks a card with a gap. */
+.set .jump{position:sticky;top:var(--header-height,56px);z-index:3;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -4px;padding:8px 4px;background:var(--page)}
+.set .jump::-webkit-scrollbar{display:none}
+.set .jump button{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:99px;border:1px solid var(--rule);background:var(--surface);color:var(--mute);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
+.set .jump button:hover{border-color:var(--rule-strong);color:var(--ink)}
+.set .jump i{width:7px;height:7px;border-radius:50%;background:var(--warning-color,#b45309)}
+.set>section,.set .lookslot,.set>.look{scroll-margin-top:calc(var(--header-height,56px) + 60px)}
 .set .card.sug{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:14px 16px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--rule));background:var(--accent-soft)}
 .set .sug .sic{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--surface);color:var(--accent)}
 .set .sug>div{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:2px}
@@ -175,10 +182,16 @@ export const SETTINGS_STYLE = `
 .set .fl .seg{margin:-5px 0 -5px auto;padding:2px;border-radius:8px}
 .set .fl .seg button{min-height:24px;padding:0 9px;font-size:12px;border-radius:6px}
 .set .fnote{font-size:13px;color:var(--faint)}
+.set .fnote.fb{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.set .fbi{width:7ch;padding:2px 6px;border:1px solid var(--rule-strong);border-radius:6px;background:var(--surface);color:var(--ink);font:500 13px var(--mono);text-align:right}
+.set .fbi:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 20%,transparent)}
+/* A switch sits at the end of its label row; the note says what it means. */
+.set .fl .sw{margin:-6px 0 -6px auto;min-height:36px}
+.set .fl .info+.sw,.set .fl>span+.sw{margin-left:auto}
 .set .fnote.warn{color:var(--warning-color,#b45309)}
 .set .f>.seg{align-self:flex-start}
 @media (max-width:520px){.set .f>.seg{display:grid;grid-template-columns:1fr 1fr;align-self:stretch}.set .f>.seg button{justify-content:center}}
-.set .f.bad .ep-field,.set .f.bad .num{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
+.set .f.bad .ep-field,.set .f.bad .ep .chip,.set .f.bad .num{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
 .set details.adv{grid-column:1/-1;border-top:1px dashed var(--rule)}
 .set details.adv summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:6px;padding:10px 0 0;font-size:14px;font-weight:600;color:var(--accent)}
 .set details.adv summary::-webkit-details-marker{display:none}
@@ -231,6 +244,10 @@ export const SETTINGS_STYLE = `
 .set .shead small.gap{color:var(--warning-color,#b45309);font-weight:500}
 .chip .tx small{font-size:12px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chip .val{font-family:var(--mono);font-size:13px;color:var(--mute);white-space:nowrap}
+.ep .chip{min-height:48px;background:var(--surface);border-color:var(--rule-strong)}
+/* Phones: the reading goes below the name, so the entity id gets the full width. */
+@media (max-width:520px){.ep-field,.chip{flex-wrap:wrap;row-gap:0}.ep-field .tx,.chip .tx{flex:1 1 calc(100% - 120px)}
+  .ep-field .val,.chip .val{order:3;flex-basis:100%;font-size:12px}.chip .val{padding-left:44px}.ep .chip .val{padding-left:0}}
 .add{align-self:flex-start}
 .symw{position:relative;flex:none;display:flex}
 .symb{width:34px;height:34px;display:grid;place-items:center;padding:0;border-radius:8px;border:1px solid var(--rule-strong);background:var(--surface);color:var(--mute);cursor:pointer}
@@ -368,12 +385,15 @@ export class SettingsView {
     }
     if (!this.draft) { h.innerHTML = `<div class="set"><div class="card ro">${esc(t("set.loading"))}</div></div>`; return; }
     const scroll = h.querySelector(".ep-pop ul")?.scrollTop;
+    const gaps = SECTIONS.map((s) => this._sum(s)).filter(([, gap]) => gap).map(([txt]) => txt);
+    const jump = [...SECTIONS.map((s) => [s.id, t(`set.sec.${s.id}`), this._sum(s)[1]]), ...(this.ctx.top ? [["look", t("set.jump.look"), false]] : [])];
     h.innerHTML = `<div class="set">
-      <div class="intro"><h2 class="sr">${esc(t("settings"))}</h2><p>${esc(t("set.intro"))}</p></div>
+      <div class="intro"><h2>${esc(t("settings"))}</h2><p${gaps.length ? ' class="gap"' : ""}>${esc(gaps.length ? t("set.status.gaps", { list: gaps.join(", ") }) : t("set.status.ok"))}</p></div>
+      <nav class="jump" aria-label="${esc(t("set.jump"))}">${jump.map(([id, name, gap]) => `<button type="button" data-jump="${id}">${gap ? `<i aria-hidden="true"></i>` : ""}${esc(name)}${gap ? `<span class="sr">, ${esc(t("set.jump.gap"))}</span>` : ""}</button>`).join("")}</nav>
       ${this._suggestCard()}
       ${SECTIONS.map((s) => this._section(s)).join("")}
       <div class="lookslot"></div>
-      ${this.dirty || this.busy ? `<div class="savebar" role="region" aria-label="${esc(t("set.unsaved"))}"><span>${esc(t(this.busy ? "set.saving" : "set.unsaved"))}</span><button type="button" class="btn" data-act="reset"${this.busy ? " disabled" : ""}>${esc(t("set.discard"))}</button><button type="button" class="btn primary" data-act="save"${this.busy ? " disabled" : ""}>${uiIcon("check", 18)}${esc(t("set.save"))}</button></div>` : ""}
+      ${this.dirty || this.busy ? `<div class="savebar" role="region" aria-label="${esc(t("set.unsaved"))}"><span>${esc(t(this.busy ? "set.saving" : "set.unsaved"))}<small style="display:block;opacity:.75;font-size:12px">${esc(t("set.saveHint"))}</small></span><button type="button" class="btn" data-act="reset"${this.busy ? " disabled" : ""}>${esc(t("set.discard"))}</button><button type="button" class="btn primary" data-act="save"${this.busy ? " disabled" : ""}>${uiIcon("check", 18)}${esc(t("set.save"))}</button></div>` : ""}
     </div>`;
     // How the cockpit looks on this device: not saved with the settings, so it comes last, apart from them.
     // It is one element that survives renders.
@@ -397,7 +417,7 @@ export class SettingsView {
       : main.map((f) => this._field(f)).join("");
     const advErr = adv.some((f) => this.errors[f.k] || (f.ent && this.errors[`${f.k}_entity`]));
     const color = { grid: "grid", sources: "pv", car: "ev", loads: "mute", tariff: "accent" }[s.id];
-    return `<section class="card" aria-labelledby="sh-${s.id}">
+    return `<section class="card" id="sec-${s.id}" aria-labelledby="sh-${s.id}">
       <div class="shead" style="--c:var(--${color})"><span class="sic">${this.ctx.icon(s.icon)}</span><h3 id="sh-${s.id}">${esc(this.t(`set.sec.${s.id}`))}</h3>${this._summary(s)}</div>
       <div class="fields">${body}
       ${adv.length ? `<details class="adv"${advErr || this._advOpen?.[s.id] ? " open" : ""} data-sec="${s.id}"><summary>${esc(this.t("set.more"))} ${uiIcon("chev", 16)}</summary><div class="fields">${adv.map((f) => this._field(f)).join("")}</div></details>` : ""}
@@ -406,22 +426,28 @@ export class SettingsView {
 
   // The head's note: what is set up, or the first gap that keeps something from working.
   _summary(s) {
+    const [txt, gap] = this._sum(s);
+    return `<small${gap ? ' class="gap"' : ""}>${esc(txt)}</small>`;
+  }
+
+  // [text, gap]: what is set up, as a short list, or the first gap that keeps something from working.
+  _sum(s) {
     const d = this.draft, n = (k) => (d[k] || []).length, t = this.t, has = (k) => !!d[k] || d[k] === 0 || !!d[`${k}_entity`];
-    const out = (txt, gap) => `<small${gap ? ' class="gap"' : ""}>${esc(txt)}</small>`;
-    if (s.id === "grid") return d.grid_power ? out(t(d.house_power ? "set.sum.gridHouse" : "set.sum.grid")) : out(t("set.sum.noGrid"), true);
+    const list = (...xs) => [xs.filter(Boolean).join(", ") || t("set.sum.optional"), false];
+    if (s.id === "grid") return d.grid_power ? list(t("set.sum.grid"), d.house_power && t("set.sum.house")) : [t("set.sum.noGrid"), true];
     if (s.id === "sources") {
-      if (d.battery_power && !has("battery_capacity")) return out(t("set.sum.noBatCap"), true);
-      return out([n("pv_power") ? t("set.sum.pv", { n: n("pv_power") }) : "", d.battery_power ? t("set.sum.bat") : ""].filter(Boolean).join(" · ") || t("set.sum.optional"));
+      if (d.battery_power && !has("battery_capacity")) return [t("set.sum.noBatCap"), true];
+      return list(n("pv_power") && t("set.sum.pv", { n: n("pv_power") }), d.battery_power && t("set.sum.bat"));
     }
     if (s.id === "car") {
-      if (!d.ev_power) return out(t("set.sum.optional"));
-      if (!d.ev_soc) return out(t("set.sum.noSoc"), true);
-      if (!has("ev_capacity")) return out(t("set.sum.noCap"), true);
-      return out(t(d.ev_current && d.ev_enable ? "set.sum.steers" : "set.sum.measures"));
+      if (!d.ev_power) return list();
+      if (!d.ev_soc) return [t("set.sum.noSoc"), true];
+      if (!has("ev_capacity")) return [t("set.sum.noCap"), true];
+      return list(t("set.sum.box"), t("set.sum.car"), d.ev_current && d.ev_enable && t("set.sum.ctl"));
     }
-    if (s.id === "loads") return out(n("consumers") ? t("set.sum.devices", { n: n("consumers") }) : t("set.sum.optional"));
+    if (s.id === "loads") return list(n("consumers") && t("set.sum.devices", { n: n("consumers") }));
     const price = d.price_entity ? t("set.sum.priceSensor") : `${Number(d.price ?? 30).toLocaleString(this._locale, { maximumFractionDigits: 2 })} ct/kWh`;
-    return out(d.dynamic_price_entity ? `${price} · ${t("set.sum.dyn")}` : price);
+    return list(price, d.dynamic_price_entity && t("set.sum.dyn"));
   }
 
   _visible(f) {
@@ -438,21 +464,21 @@ export class SettingsView {
     const err = this.errors[f.k] || (f.ent ? this.errors[ek] : null), t = this.t, name = this._label(f.k);
     const src = f.ent ? `<span class="seg" role="group" aria-label="${esc(t("set.src", { l: name }))}">${["num", "ent"].map((v) => `<button type="button" data-src="${f.k}" data-v="${v}" aria-pressed="${byEnt === (v === "ent")}">${esc(t(`set.src.${v}`))}</button>`).join("")}</span>` : "";
     // Help texts may hold simple markup (<strong>), so they are not escaped.
-    const label = `<span class="fl" id="fl-${f.k}">${esc(name)}${f.req ? '<em aria-hidden="true">*</em>' : ""}${f.help ? info(t(`set.h.${f.k}`), t("set.help", { l: name })) : ""}${src}</span>`;
+    const on = !!this.draft[f.k];
+    const sw = f.t === "bool" ? `<button type="button" class="sw" role="switch" aria-checked="${on}" data-sw="${f.k}" aria-labelledby="fn-${f.k}"><i></i></button>` : "";
+    const label = `<span class="fl" id="fl-${f.k}"><span id="fn-${f.k}">${esc(name)}</span>${f.req ? '<em aria-hidden="true">*</em>' : ""}${f.help ? info(t(`set.h.${f.k}`), t("set.help", { l: name })) : ""}${src}${sw}</span>`;
     let ctl;
-    if (f.t === "name") return this._carName(f);
     if (byEnt) {
-      const fb = this.draft[f.k] ?? f.def;
+      // The value that applies while the entity has none, editable right here.
+      const fb = this.draft[f.k] ?? f.def ?? "";
       ctl = this._picker(FIELDS[ek], f.k, err)
-        + (fb != null && fb !== "" ? `<span class="fnote">${esc(t("set.fallback", { v: `${Number(fb).toLocaleString(this._locale, { maximumFractionDigits: 2 })} ${f.unit}` }))}</span>` : "");
+        + `<label class="fnote fb">${esc(t("set.fbPre"))}<input class="fbi" type="number" inputmode="decimal" data-num="${f.k}" min="${f.min}" max="${f.max}" step="${f.step}" value="${esc(fb)}" aria-label="${esc(t("set.fbL", { l: name }))}">${esc(f.unit)}</label>`;
     } else if (f.t === "seg") {
       const raw = this.draft[f.k] ?? f.def, cur = typeof f.opts[0] === "number" ? Number(raw) : raw;
       ctl = `<span class="seg" role="group" aria-labelledby="fl-${f.k}">${f.opts.map((v) => `<button type="button" data-seg="${f.k}" data-v="${v}" aria-pressed="${cur === v}">${esc(t(`set.seg.${f.k}.${v}`))}</button>`).join("")}</span>`
         + (f.k === "ev_phases" && this.draft.ev_phase_switch ? `<span class="fnote">${esc(t("set.ph.switch"))}</span>` : "");
     } else if (f.t === "bool") {
-      const on = !!this.draft[f.k];
-      ctl = `<button type="button" class="sw" role="switch" aria-checked="${on}" data-sw="${f.k}" aria-labelledby="fl-${f.k}"><i></i>${esc(t(on ? "set.on" : "set.off"))}</button>`
-        + (f.sign ? this._signNote(f) : "");
+      ctl = f.sign ? this._signNote(f) : "";
     } else if (f.t === "num") {
       const v = this.draft[f.k] ?? f.def ?? "", amps = f.amps ? this._amps() : null;
       const ph = amps ? ` placeholder="${amps[f.amps]}"` : "";
@@ -463,7 +489,10 @@ export class SettingsView {
       ctl = `<div class="chips" role="list" aria-labelledby="fl-${f.k}">${ids.map((id) => `<div class="chip" role="listitem">${this._sym(f, id)}${this._entName(id)}<button type="button" class="ib" data-rm="${f.k}" data-id="${esc(id)}" aria-label="${esc(t("set.remove", { n: this._shown(id) }))}">${uiIcon("close", 18)}</button></div>`).join("")}</div>`
         + `<div class="ep">${this.openKey === f.k ? this._pop(f) : ""}<button type="button" class="btn add" data-open="${f.k}" aria-expanded="${this.openKey === f.k}">${uiIcon("plus", 18)}${esc(t("set.add"))}</button></div>`;
     } else {
-      ctl = this._picker(f, f.k, err) + this._readNote(f) + (f.rename ? this._rename(f) : "");
+      const id = this.draft[f.k], d = this.draft;
+      // Battery, wallbox and the car's charge level: once chosen they show as a chip with the name at a pencil.
+      const nm = f.carName && d.ev_power ? { id: d.ev_power, ph: this._carPh(), label: t("set.f.ev_name") } : f.rename ? {} : null;
+      ctl = (id && nm ? this._one(f, err, nm) : this._picker(f, f.k, err)) + this._readNote(f);
     }
     if (f.need && !err && !this.draft[f.k] && this.draft[f.k] !== 0 && !this.draft[`${f.k}_entity`]) ctl += `<span class="fnote warn">${esc(t(`set.need.${f.k}`))}</span>`;
     return `<div class="f${err ? " bad" : ""}${f.multi || f.wide ? " wide" : ""}">${label}${ctl}${err ? `<span class="ferr" id="fe-${f.k}">${esc(errText(t, err))}</span>` : ""}</div>`;
@@ -494,13 +523,20 @@ export class SettingsView {
     return `<span class="fnote">${esc(t(`set.sign.${f.k}.${dir}`, { v }))}</span>`;
   }
 
-  // The car's name: the wallbox sensor's own name, as the cockpit names the car after it; empty means
-  // the name of the car's device, which the charge level sensor belongs to.
-  _carName(f) {
-    const id = this.draft[f.of], t = this.t, own = this.draft.names?.[id] || "";
+  // The car is named after the wallbox sensor; without an own name it takes the name of the car's device,
+  // which the charge level sensor belongs to.
+  _carPh() {
     const soc = this.hass.entities?.[this.draft.ev_soc], dev = soc?.device_id && this.hass.devices?.[soc.device_id];
-    const ph = (dev && (dev.name_by_user || dev.name)) || this._name(id), name = t("set.f.ev_name");
-    return `<div class="f"><span class="fl" id="fl-${f.k}">${esc(name)}</span><label class="num nm"><input data-nm="${esc(id)}" value="${esc(own)}" placeholder="${esc(ph)}" maxlength="40" spellcheck="false" autocomplete="off" aria-labelledby="fl-${f.k}"></label></div>`;
+    return (dev && (dev.name_by_user || dev.name)) || this._name(this.draft.ev_power);
+  }
+
+  // A chosen entity as a chip: its name at a pencil, the id and reading, a button to choose another.
+  _one(f, err, nm) {
+    const id = this.draft[f.k], t = this.t, name = this._label(f.k);
+    return `<div class="ep has"><div class="chip">${this._entName(id, nm)}`
+      + (!f.req ? `<button type="button" class="ib" data-clr="${f.k}" aria-label="${esc(t("set.clear", { l: name }))}">${uiIcon("close", 16)}</button>` : "")
+      + `<button type="button" class="ib" data-open="${f.k}" aria-haspopup="listbox" aria-expanded="${this.openKey === f.k}" aria-label="${esc(t("set.change", { l: name }))}"${err ? ` aria-describedby="fe-${f.k}"` : ""}>${uiIcon("chev", 18)}</button>`
+      + `</div>${this.openKey === f.k ? this._pop(f) : ""}</div>`;
   }
 
   // What the cockpit reads from a status entity right now, so a sensor that does not fit shows at once.
@@ -538,18 +574,12 @@ export class SettingsView {
   }
 
   // A listed PV system or device: its name is an inline field; empty means the entity's own name.
-  _entName(id) {
-    const own = this.draft.names?.[id] || "", name = this._name(id);
-    return `<span class="tx"><span class="nmw"><input class="nmi" data-nm="${esc(id)}" value="${esc(own)}" placeholder="${esc(name)}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(this.t("set.nameFor", { n: name }))}" title="${esc(this.t("set.nameHint"))}"><span class="pen" aria-hidden="true">${uiIcon("pen", 14)}</span></span>`
+  // nm.id names another entity (the car is named after the wallbox sensor), nm.ph and nm.label its default and label.
+  _entName(id, nm = {}) {
+    const key = nm.id || id, own = this.draft.names?.[key] || "", name = nm.ph || this._name(id);
+    const aria = nm.label || this.t("set.nameFor", { n: name });
+    return `<span class="tx"><span class="nmw"><input class="nmi" data-nm="${esc(key)}" value="${esc(own)}" placeholder="${esc(name)}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(aria)}" title="${esc(this.t("set.nameHint"))}"><span class="pen" aria-hidden="true">${uiIcon("pen", 14)}</span></span>`
       + `<small>${esc(id)}</small></span><span class="val">${esc(this._val(id))}</span>`;
-  }
-
-  // Battery and wallbox: the display name under the picker, as for PV systems and devices.
-  _rename(f) {
-    const id = this.draft[f.k];
-    if (!id) return "";
-    const own = this.draft.names?.[id] || "", name = this._name(id), t = this.t;
-    return `<label class="nmrow"><span>${esc(t("set.nameLabel"))}</span><input class="nmf" data-nm="${esc(id)}" value="${esc(own)}" placeholder="${esc(name)}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(t("set.nameFor", { n: name }))}" title="${esc(t("set.nameHint"))}"></label>`;
   }
 
   _ent(id) {
@@ -652,6 +682,11 @@ export class SettingsView {
       this.render(); return;
     }
     if (d.sw) { this._set(d.sw, !this.draft[d.sw]); if (!this.draft[d.sw]) this.draft[d.sw] = false; this.render(); this.host.querySelector(`[data-sw="${d.sw}"]`)?.focus(); return; }
+    if (d.jump) {
+      const el = d.jump === "look" ? this.ctx.top : this.host.querySelector(`#sec-${d.jump}`);
+      el?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+      return;
+    }
     if (d.act === "sug-apply") { this._applySuggestion(); return; }
     if (d.act === "sug-hide") { this.sugHidden = true; this.render(); return; }
     if (d.act === "reset") { this.draft = structuredClone(this.saved); this.errors = {}; this._entMode = {}; this.render(); return; }

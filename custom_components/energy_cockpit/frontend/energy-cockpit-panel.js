@@ -171,7 +171,7 @@ button.kpi:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ddm button svg{flex:none;width:18px;height:18px;color:var(--mute)}
 .ddm button[aria-checked=true]{font-weight:600}.ddm button[aria-checked=true]::after{content:"";margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--accent)}
 .ddm hr{border:0;border-top:1px solid var(--rule);margin:6px 4px}
-.per{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 16px}
+.per{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px;margin:0 0 16px}
 .per .step{display:flex;align-items:center;gap:4px}
 .per .step b{min-width:9ch;text-align:center;font-weight:600}
 .evlog .evstep{display:flex;align-items:center;gap:4px}.evlog .evstep b{min-width:13ch;text-align:center}
@@ -181,7 +181,7 @@ button.kpi:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #bi .chead{flex-wrap:wrap;row-gap:10px}#bi .chead .cttl{flex:1 1 220px;min-width:0}#bi .chead .cttl h3{margin:0}#bi .chart{margin-top:22px}
 .chart rect.bd.fut{fill:var(--mute);opacity:.08}#day>.rest{margin:12px 0 0}
 .per .step b .ls{display:none}
-@media (max-width:600px){.per{flex-wrap:nowrap;gap:8px}.per .seg{flex:none}.per .step{margin-left:auto;gap:0}.per .step b{min-width:0}.per .step b .lf{display:none}.per .step b .ls{display:inline}#bi .stats>:last-child:nth-child(odd){grid-column:1/-1}}
+@media (max-width:600px){.per{flex-wrap:nowrap;gap:8px}.per .seg{flex:none}.per .step{gap:0}.per .step b{min-width:0}.per .step b .lf{display:none}.per .step b .ls{display:inline}#bi .stats>:last-child:nth-child(odd){grid-column:1/-1}}
 #map,#ribbons{width:100%}
 ${TILE_STYLE}
 ${RIBBON_STYLE}
@@ -2904,8 +2904,8 @@ class EnergyCockpitPanel extends HTMLElement {
     if (per === "year") canBack = false; // only this year is kept so far
     const step = `<span class="step"><button type="button" class="ib" data-act="step" data-d="-1" aria-label="${esc(t("per.prev"))}"${this._back || !canBack ? " disabled" : ""}>${uiIcon("chev", 18).replace("<svg", '<svg style="transform:rotate(90deg)"')}</button>`
       + `<b aria-live="polite"><span class="lf">${esc(label)}</span><span class="ls" aria-hidden="true">${esc(short)}</span></b><button type="button" class="ib" data-act="step" data-d="1" aria-label="${esc(t("per.next"))}"${this._back ? "" : " disabled"}>${uiIcon("chev", 18).replace("<svg", '<svg style="transform:rotate(-90deg)"')}</button></span>`;
-    this._put(box, `<div class="seg" role="group" aria-label="${esc(t("bal.period"))}">${["day", "month", "year"].map((k) => `<button type="button" data-act="per" data-k="${k}" aria-pressed="${k === per}">${esc(t(`per.${k}`))}</button>`).join("")}</div>`
-      + step);
+    // Right-aligned: the stepper first, the period switch at the outer edge.
+    this._put(box, step + `<div class="seg" role="group" aria-label="${esc(t("bal.period"))}">${["day", "month", "year"].map((k) => `<button type="button" data-act="per" data-k="${k}" aria-pressed="${k === per}">${esc(t(`per.${k}`))}</button>`).join("")}</div>`);
     this.shadowRoot.getElementById("day").hidden = per !== "day" || !this._hist;
     if (per === "day") { this._renderDay(); this.shadowRoot.getElementById("balance").hidden = true; }
     else { this.shadowRoot.getElementById("day").hidden = true; this._renderBalance(); }
