@@ -1,6 +1,7 @@
 """Config flow, setup, sensors and websocket against a real (test) Home Assistant."""
 
 import asyncio
+import time
 
 import pytest
 from homeassistant import config_entries
@@ -2626,7 +2627,6 @@ async def test_a_late_current_report_does_not_stop_and_restart(fixed_time, hass:
         await coordinator.async_drive_charger()
     assert ("turn_off", "") not in calls  # sent, and the wallbox is slow to say so
     coordinator._amps_over_since -= 200  # still not after three minutes: pause
-    coordinator._amps_sent = []
     await coordinator.async_drive_charger()
     assert ("turn_off", "") in calls
     hass.states.async_set("switch.wb_charge", "off")
@@ -2677,7 +2677,7 @@ async def test_letting_go_has_the_last_word_over_a_tick_under_way(fixed_time, ha
     gate.set()
     await tick
     assert await go
-    assert calls[-1] == "turn_off" and hass.states.get("switch.wb_charge").state == "off"
+    assert "turn_on" not in calls and hass.states.get("switch.wb_charge").state == "off"
 
 
 async def test_without_its_power_sensor_the_wallbox_is_handed_back(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
@@ -2712,3 +2712,42 @@ async def test_the_bank_is_handed_back_though_its_mode_shows_up_late(fixed_time,
     hass.states.async_set("select.bank_mode", "smartmeter", {"options": ["manual", "smartmeter"]})
     await coordinator.async_bank_tick()
     assert not coordinator.sched["bank_release"]
+
+
+async def test_a_stuck_current_is_paused_after_three_minutes_though_the_wanted_one_moves(fixed_time, hass: HomeAssistant, monkeypatch) -> None:
+    from custom_components.energy_cockpit import coordinator as module
+
+    entry = _wallbox(hass, on="on", amps="16")
+    coordinator, calls = await _driven(hass, entry, "minpv")
+    clock = [time.monotonic() + 1000]
+    monkeypatch.setattr(module.time, "monotonic", lambda: clock[0])
+    coordinator._forget_amps()
+    coordinator._amps_wanted = [(16, clock[0] - 30)]  # wanted just before: the report could be late
+    calls.clear()
+    for i in range(7):
+        coordinator._amps_tries = (0, 0)  # as with a wanted current that keeps changing
+        await coordinator.async_drive_charger()
+        assert (("turn_off", "") in calls) is (i == 6), i
+        clock[0] += 30
+
+
+async def test_a_wallbox_that_lags_behind_a_falling_current_is_left_alone(fixed_time, hass: HomeAssistant) -> None:
+    entry = _wallbox(hass, on="on", amps="12")
+    coordinator, calls = await _driven(hass, entry, "minpv")
+    coordinator._amps_over_since = time.monotonic() - 400  # reported higher for long
+    coordinator._amps_wanted = [(12, time.monotonic() - 30)]  # but it was wanted a moment ago
+    calls.clear()
+    await coordinator.async_drive_charger()
+    assert ("turn_off", "") not in calls
+
+
+async def test_a_mode_on_its_way_is_still_waited_for_after_a_restart(fixed_time, hass: HomeAssistant) -> None:
+    coordinator, calls = await _driven_bank(hass)
+    await coordinator.async_refresh()
+    await coordinator.async_set_bank({"on": True})
+    await coordinator.async_set_bank({"on": False})
+    entry = coordinator.config_entry
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = entry.runtime_data
+    assert coordinator.sched["bank_release"] and coordinator.sched["bank_mode_sent"]
