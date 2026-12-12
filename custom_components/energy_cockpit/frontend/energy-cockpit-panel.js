@@ -122,7 +122,7 @@ main{padding:20px max(12px,2.5vw) 48px}
 h2{font-size:clamp(22px,2.8vw,30px);line-height:1.15;margin:0;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
 /* Key figures: one-line pills under the title, label then value; the hover read-out explains each. */
 .kpis{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}.kpis:empty{display:none}
-.kpis li{display:flex;min-width:0;background:var(--surface-alt);border-radius:99px}
+.kpis li{display:flex;min-width:0;background:var(--surface);border-radius:99px;box-shadow:0 0 0 1px var(--card-line,var(--rule))}
 .kpi{display:flex;align-items:center;gap:6px;min-width:0;min-height:28px;padding:0 11px;border-radius:99px}
 .kpi small{font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kpi b{display:flex;align-items:center;font:600 13.5px/1 var(--sans);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -152,7 +152,7 @@ h2{font-size:clamp(22px,2.8vw,30px);line-height:1.15;margin:0;font-weight:700;le
 .next .tipx svg{flex:none;margin-top:1px;color:var(--accent)}.next .tipx b{display:block;font-weight:600}.next .tipx p{margin:2px 0 0;color:var(--mute)}
 button.kpi{font:inherit;color:inherit;text-align:left;cursor:pointer;background:none;border:0;padding-right:8px;transition:background-color .15s}
 button.kpi>svg{flex:none;width:16px;height:16px;margin-left:-3px;color:var(--faint);transform:rotate(-90deg);transition:transform .15s,color .15s}
-button.kpi:hover{background:color-mix(in srgb,var(--ink) 8%,var(--surface-alt))}button.kpi:hover>svg{color:var(--accent);transform:rotate(-90deg) translateY(2px)}
+button.kpi:hover{background:color-mix(in srgb,var(--ink) 5%,var(--surface))}button.kpi:hover>svg{color:var(--accent);transform:rotate(-90deg) translateY(2px)}
 button.kpi:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* Hover read-out: one box and one guide for every chart, fixed so re-renders don't move them. */
 .hvt{position:fixed;z-index:20;pointer-events:none;max-width:260px;padding:8px 11px;border-radius:11px;background:var(--surface);color:var(--ink);border:1px solid var(--rule);box-shadow:var(--lift),0 12px 30px -14px rgba(0,0,0,.4);font-size:13px;line-height:1.4}

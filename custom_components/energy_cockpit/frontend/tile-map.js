@@ -186,7 +186,9 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
 .ln .cl{opacity:var(--line-a)}
 .ln .port{stroke:var(--tile);stroke-width:2}
 .ln .seat{stroke:var(--disc);stroke-width:2}
-.ln .cm{filter:drop-shadow(0 0 4px var(--dc))}
+/* Comets: a lighter shade of the line's own colour, so they read as light on the line, not as a gap */
+.ln .cm{fill:color-mix(in srgb,var(--dc),#fff 55%);opacity:.95;filter:drop-shadow(0 0 3px color-mix(in srgb,var(--dc) 70%,transparent))}
+:host([dark]) .ln .cm{fill:color-mix(in srgb,var(--dc),#fff 45%)}
 .ln .wire.dim .cm,.tm.paused .ln .cm,#map.fc .ln .cm{display:none}
 #map.fc .ln{opacity:.83}
 #map.fc .ln .hl{display:none}
@@ -336,7 +338,7 @@ export class TileMap {
         return `<div class="col ${cls}">${home.length ? `<h4 data-g="house"></h4>${home.map(tile).join("")}` : ""}`
           + `<h4 class="grp-sur" data-g="sur"></h4>${sur.map(tile).join("")}${chips(cls, idle)}</div>`;
       };
-      this.root.innerHTML = `<svg class="ln" aria-hidden="true"><defs><linearGradient id="${this.uid}c"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".75" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff"/></linearGradient></defs></svg>`
+      this.root.innerHTML = `<svg class="ln" aria-hidden="true"></svg>`
         + column("src", "tiles.sources", groups[0])
         + '<div class="mid"><button class="hub" data-k="house" type="button" aria-pressed="false" aria-haspopup="dialog"><span class="halo"></span><span class="ticks"></span><span class="track"></span><span class="hub-ring"></span><span class="disc"></span><span class="hub-reading"></span><span class="hub-peek" aria-hidden="true"></span></button><ul class="hub-legend"></ul></div>'
         + column("dst", "tiles.destinations", groups[1]);
@@ -496,7 +498,7 @@ export class TileMap {
             const id = `${this.uid}-${this.lines.size}-${Math.random().toString(36).slice(2, 6)}`;
             g.innerHTML = `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" y1="0" y2="0"><stop offset=".15"/><stop offset="1"/></linearGradient>`
               + `<path class="hl" stroke="url(#${id})"/><path class="cl" stroke="url(#${id})"/><circle class="port"/><circle class="seat"/>`
-              + [0, 1].map(() => `<ellipse class="cm" fill="url(#${this.uid}c)"><animateMotion repeatCount="indefinite" rotate="auto" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines=".4 0 .6 1"/></ellipse>`).join("");
+              + [0, 1].map(() => `<ellipse class="cm"><animateMotion repeatCount="indefinite" rotate="auto" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines=".4 0 .6 1"/></ellipse>`).join("");
             svg.appendChild(g);
             this.lines.set(key, g);
           }

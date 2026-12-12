@@ -939,15 +939,16 @@ export const CARX_STYLE = `
 .calm{display:inline-block;width:6px;height:6px;border-radius:50%;border:1.5px solid var(--accent);box-sizing:border-box;flex:none}
 .xday em.xcal2{display:inline-flex;align-items:center;gap:3px;min-height:0;font:500 11px var(--mono);color:var(--mute)}
 .xlegend span{display:inline-flex;align-items:center;gap:6px}.xlegend{flex-wrap:wrap;column-gap:16px}
-.xday{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;width:100%;min-width:0;padding:7px 2px 6px;border:1px solid var(--rule);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
+.xday{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;width:100%;min-width:0;padding:7px 2px 6px;border:1px solid var(--card-line,var(--rule));border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
 .xday small{font-size:12px;color:var(--mute);white-space:nowrap;display:inline-flex;align-items:center;gap:3px}
 .xday small span:first-child{font-weight:600;color:var(--ink)}
 .xday b{font:600 14px var(--mono);font-variant-numeric:tabular-nums}
 .xday em{font-style:normal;font-size:12px;color:var(--mute);white-space:nowrap;min-height:1.45em}
 .xday em.full{color:var(--ev);font-weight:600}.xday em.full::after{content:"";display:inline-block;width:4px;height:4px;margin-left:2px;vertical-align:middle;border-radius:50%;background:currentColor}
 .xday .dt2{display:none}
-.xday.none{background:var(--page);border-style:dashed}
+.xday.none{background:none;border-style:dashed}
 .xday.none b{font:500 13px var(--sans);color:var(--faint,var(--mute))}
+.xday.none:hover:not(:disabled){border-style:solid;border-color:var(--rule-strong)}
 .xday.past{opacity:.6}
 .xday[data-next]::after{content:attr(data-next);position:absolute;top:-8px;left:50%;transform:translateX(-50%);padding:0 6px;border-radius:99px;background:var(--ev);color:#fff;font-size:10px;font-weight:600;line-height:16px;white-space:nowrap}
 .xday[aria-pressed=true]{border:2px solid var(--ev);background:color-mix(in srgb,var(--ev) 8%,var(--surface));padding:6px 1px 5px}
