@@ -15,8 +15,8 @@ from .const import (
     BATTERY_SETTINGS, CONF_EV_MAX_CURRENT, CONF_EV_MIN_CURRENT, CONF_EV_START_DELAY, CONF_EV_STOP_DELAY,
     DEFAULT_EV_START_DELAY, DEFAULT_EV_STOP_DELAY, CONF_EV_ON_STOP, CONF_EV_FAILSAFE, DEFAULT_EV_ON_STOP, ON_STOP_CHOICES,
     CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT,
-    CONF_BATTERY_FORECAST, CONF_BATTERY_MODE, CONF_BATTERY_OUTPUT, CONF_BATTERY_PV,
-    CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, CONF_EV_CONNECTED, CONF_EV_CONSUMPTION,
+    CONF_BATTERY_FORECAST, CONF_BATTERY_MAX_SOC, CONF_BATTERY_MODE, CONF_BATTERY_OUTPUT, CONF_BATTERY_PV,
+    CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, CONF_EV_CAR_PLUGGED, CONF_EV_CONNECTED, CONF_EV_CONSUMPTION,
     CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_CAR_LIMIT,
     CONF_EV_FAULT, CONF_EV_STATUS, CONF_EV_PHASE_SWITCH, CONF_EV_ENERGY, CONF_EV_CALENDAR, CONF_EV_NOTIFY, CONF_EV_CO2, CONF_EV_CAR_LIMIT_WRITE, CONF_EV_CONSUMPTION_ENTITY, CONF_EV_REFRESH, CONF_EV_SOC_MORE, CONF_EV_WEATHER, CONF_EV_COLD_SENSOR, CONF_EV_ODOMETER,
     CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_ENABLED_STATE, CONF_EV_PHASES, DEFAULT_EV_PHASES, CONF_ICONS, CONF_NAMES,
@@ -42,6 +42,7 @@ KWH = sel.NumberSelector(sel.NumberSelectorConfig(min=1, max=250, step=0.1, unit
 BAT_KWH = sel.NumberSelector(sel.NumberSelectorConfig(min=0.1, max=250, step=0.1, unit_of_measurement="kWh", mode=sel.NumberSelectorMode.BOX))
 EFFICIENCY = sel.NumberSelector(sel.NumberSelectorConfig(min=30, max=100, step=1, unit_of_measurement="%", mode=sel.NumberSelectorMode.BOX))
 WATT = sel.NumberSelector(sel.NumberSelectorConfig(min=50, max=50000, step=10, unit_of_measurement="W", mode=sel.NumberSelectorMode.BOX))
+MAX_SOC = sel.NumberSelector(sel.NumberSelectorConfig(min=50, max=100, step=1, unit_of_measurement="%", mode=sel.NumberSelectorMode.BOX))
 PERCENT = sel.NumberSelector(sel.NumberSelectorConfig(min=0, max=100, step=1, unit_of_measurement="%", mode=sel.NumberSelectorMode.BOX))
 KW = sel.NumberSelector(sel.NumberSelectorConfig(min=0.5, max=50, step=0.1, unit_of_measurement="kW", mode=sel.NumberSelectorMode.BOX))
 CONSUMPTION = sel.NumberSelector(sel.NumberSelectorConfig(min=5, max=50, step=0.5, unit_of_measurement="kWh/100 km", mode=sel.NumberSelectorMode.BOX))
@@ -105,6 +106,7 @@ def sources_schema(v: dict[str, Any]) -> vol.Schema:
         _opt(CONF_BATTERY_FORECAST, v): SENSOR,
         _opt(CONF_BATTERY_OUTPUT, v): OUTPUT,
         _opt(CONF_BATTERY_MODE, v): MODE_ENTITY,
+        _opt(CONF_BATTERY_MAX_SOC, v): MAX_SOC,
     })
 
 
@@ -121,6 +123,7 @@ def car_schema(v: dict[str, Any]) -> vol.Schema:
         vol.Required(CONF_EV_CAR_LIMIT_WRITE, default=v.get(CONF_EV_CAR_LIMIT_WRITE, False)): SWITCH,
         _opt(CONF_EV_MODE_ENTITY, v): MODE_ENTITY,
         _opt(CONF_EV_CONNECTED, v): CONNECTED,
+        _opt(CONF_EV_CAR_PLUGGED, v): CONNECTED,
         _opt(CONF_EV_CURRENT, v): CURRENT,
         _opt(CONF_EV_ENABLE, v): ENABLE,
         _opt(CONF_EV_DISABLE, v): DISABLE,
@@ -194,7 +197,7 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
             errors[key] = "entity_not_found"
         elif unit not in PRICE_UNITS:
             errors[key] = "invalid_price_unit"
-    for key in (CONF_EV_CAR_LIMIT, CONF_EV_MODE_ENTITY, CONF_EV_CONNECTED, CONF_EV_CURRENT, CONF_EV_ENABLE, CONF_EV_DISABLE, CONF_EV_ENABLED_STATE,
+    for key in (CONF_EV_CAR_LIMIT, CONF_EV_MODE_ENTITY, CONF_EV_CONNECTED, CONF_EV_CAR_PLUGGED, CONF_EV_CURRENT, CONF_EV_ENABLE, CONF_EV_DISABLE, CONF_EV_ENABLED_STATE,
                 CONF_EV_FAULT, CONF_EV_STATUS, CONF_EV_REFRESH, CONF_EV_CONSUMPTION_ENTITY, CONF_EV_PHASE_SWITCH, CONF_EV_ENERGY,
                 CONF_EV_CALENDAR, CONF_EV_NOTIFY, CONF_EV_CO2, CONF_EV_WEATHER, CONF_EV_ODOMETER):
         if data.get(key) and hass.states.get(data[key]) is None:

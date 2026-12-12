@@ -132,7 +132,7 @@ class EvSolarShareSensor(CoordinatorEntity[EnergyCockpitCoordinator], SensorEnti
         key = (len(done), done[-1]["end"] if done else None, now.strftime("%Y-%m"))
         if key != self._key:
             cons = c.ev_consumption()
-            self._month = months(done, dt_util.get_default_time_zone(), cons, None, n=1, now=now)[0]
+            self._month = months(done, dt_util.get_default_time_zone(), cons, n=1, now=now)[0]
             self._key = key
         return self._month
 

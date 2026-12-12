@@ -23,6 +23,7 @@ CONF_EV_TARGET: Final = "ev_target"  # fixed target charge level in %
 CONF_EV_CAR_LIMIT: Final = "ev_car_limit"  # the car's own charge limit (read only, %)
 CONF_EV_MODE_ENTITY: Final = "ev_mode_entity"  # e.g. evcc charge mode (select)
 CONF_EV_CONNECTED: Final = "ev_connected"  # binary_sensor (on: plugged in) or the wallbox status (A to F, words)
+CONF_EV_CAR_PLUGGED: Final = "ev_car_plugged"  # the car's own plug sensor: plugged in anywhere, not only here
 # Own wallbox control (replaces evcc): the charging current and a way to start and stop charging.
 CONF_EV_CURRENT: Final = "ev_current"  # number (A), e.g. Keba charging current
 CONF_EV_ENABLE: Final = "ev_enable"  # switch / input_boolean, or a button that starts charging
@@ -63,11 +64,13 @@ CONF_BATTERY_CAPACITY: Final = "battery_capacity"
 CONF_BATTERY_RESERVE: Final = "battery_reserve"
 CONF_BATTERY_MAX_DISCHARGE: Final = "battery_max_discharge"  # W, e.g. 800 for a balcony battery
 CONF_BATTERY_EFFICIENCY: Final = "battery_efficiency"  # round trip in %
+CONF_BATTERY_MAX_SOC: Final = "battery_max_soc"  # charge limit in %: at it the battery counts as full
 # Each battery value may also come from an entity; the fixed number above is then the fallback.
 CONF_BATTERY_CAPACITY_ENTITY: Final = "battery_capacity_entity"
 CONF_BATTERY_RESERVE_ENTITY: Final = "battery_reserve_entity"
 CONF_BATTERY_MAX_DISCHARGE_ENTITY: Final = "battery_max_discharge_entity"
 CONF_BATTERY_EFFICIENCY_ENTITY: Final = "battery_efficiency_entity"
+CONF_BATTERY_MAX_SOC_ENTITY: Final = "battery_max_soc_entity"
 # Balcony battery with its own modules (a "bank", e.g. Anker Solarbank): the battery power is then
 # what it gives the house. Its own solar power, the forecast for its modules (an entity of the
 # forecast integration), the number that sets what it gives the house (W) and its mode select.
@@ -85,6 +88,7 @@ BATTERY_SETTINGS: Final = (
     (CONF_BATTERY_RESERVE, CONF_BATTERY_RESERVE_ENTITY, "pct"),
     (CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_MAX_DISCHARGE_ENTITY, "w"),
     (CONF_BATTERY_EFFICIENCY, CONF_BATTERY_EFFICIENCY_ENTITY, "pct"),
+    (CONF_BATTERY_MAX_SOC, CONF_BATTERY_MAX_SOC_ENTITY, "pct"),
 )
 CONF_CONSUMERS: Final = "consumers"
 CONF_ICONS: Final = "icons"  # {entity_id: symbol key} chosen in the panel for PV systems and devices
@@ -112,6 +116,8 @@ DEFAULT_EV_ON_STOP: Final = "auto"
 DEFAULT_BLIND_KWH: Final = 20.0
 # This much charged since plugging in without the own car's level rising: ask whether it is another car.
 OTHER_HINT_KWH: Final = 3.0
+# The car says it is not plugged in this long after the wallbox saw a plug: another car is on it.
+OTHER_PLUG_DELAY: Final = 10  # minutes; a car's integration may take a while to report the plug
 # The wallbox falls back on its own after this long without a command from the cockpit; while it
 # charges, the cockpit sends its current again at least every FAILSAFE_BEAT_S.
 FAILSAFE_TIMEOUT_S: Final = 120

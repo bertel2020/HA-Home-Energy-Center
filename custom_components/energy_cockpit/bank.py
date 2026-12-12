@@ -30,8 +30,19 @@ from typing import Any
 NO_SUN_W = 20.0
 # An hour with less than this (Wh) counts as an hour without sun at the end of the day.
 SUN_HOUR_WH = 50.0
-# At or above this charge level the battery counts as full.
+# At or above this charge level the battery counts as full (charging up to 100 %).
 FULL_SOC = 99.0
+
+
+def full_level(max_soc: float | None) -> float:
+    """The charge level at which the battery counts as full, for a charge limit (%) set in the bank.
+
+    A bank set to stop at 80 % never reaches 99 %; it is full one point below its limit, as the
+    reported level may stay just under it.
+    """
+    if max_soc is None or max_soc >= 100.0:
+        return FULL_SOC
+    return max(1.0, min(FULL_SOC, float(max_soc) - 1.0))
 
 
 @dataclass(slots=True)
@@ -67,10 +78,11 @@ class Plan:
         return self.charge_wh[0] / max(hours[0].frac, 1 / 60)
 
 
-def room_wh(soc: float, capacity_kwh: float, efficiency: float = 1.0) -> float:
-    """Solar energy (Wh) it takes to fill the battery from ``soc``: charging loses half the round trip."""
+def room_wh(soc: float, capacity_kwh: float, efficiency: float = 1.0, top: float = 100.0) -> float:
+    """Solar energy (Wh) it takes to fill the battery from ``soc`` up to ``top`` (%): charging
+    loses half the round trip."""
     eta = math.sqrt(min(1.0, max(0.05, efficiency)))
-    return max(0.0, (100.0 - soc) / 100.0 * capacity_kwh * 1000.0) / eta
+    return max(0.0, (min(100.0, top) - soc) / 100.0 * capacity_kwh * 1000.0) / eta
 
 
 def _fill(order: list[int], room: float, cap: list[float]) -> tuple[list[float], float]:
@@ -104,7 +116,8 @@ def _full_at(hours: list[BankHour], charge: list[float], rate: list[float], room
 
 
 def plan_day(hours: list[BankHour], *, soc: float, capacity_kwh: float, out_max_w: float,
-             efficiency: float = 1.0, buffer_h: float = 1.0, now: datetime | None = None) -> Plan:
+             efficiency: float = 1.0, buffer_h: float = 1.0, now: datetime | None = None,
+             top: float = 100.0) -> Plan:
     """Charge the peak above ``out_max_w`` first, the rest as late as the cautious forecast allows.
 
     The voluntary part is planned backwards from ``buffer_h`` before the last sunny hour, on
@@ -115,7 +128,7 @@ def plan_day(hours: list[BankHour], *, soc: float, capacity_kwh: float, out_max_
     if not hours or capacity_kwh <= 0:
         return plan
     start = now or hours[0].t
-    room = room_wh(soc, capacity_kwh, efficiency)
+    room = room_wh(soc, capacity_kwh, efficiency, top)
     ahead = [h.wh * h.frac for h in hours]
     low = [min(h.low, h.wh) * h.frac for h in hours]
     over = [max(0.0, a - out_max_w * h.frac) for a, h in zip(ahead, hours)]
@@ -158,8 +171,9 @@ class Setpoint:
 
 def decide(*, pv_w: float | None, output_w: float | None, grid_w: float | None, ev_w: float | None,
            car_counts: bool, soc: float | None, reserve: float, out_max_w: float,
-           charge_w: float | None) -> Setpoint | None:
+           charge_w: float | None, full_soc: float = FULL_SOC) -> Setpoint | None:
     """The output for now. ``charge_w``: the plan's charging power, None without a plan (charge all).
+    ``full_soc``: the charge level at which the battery counts as full (see full_level).
 
     grid: + import, - export. ``output_w`` is what the bank gives now; together with the grid it
     says what the house would take from the grid without the bank.
@@ -174,7 +188,7 @@ def decide(*, pv_w: float | None, output_w: float | None, grid_w: float | None, 
         if not above_reserve or need is None:
             return Setpoint(0.0, "reserve" if not above_reserve else "night")
         return Setpoint(_clamp(need, out_max_w), "night")
-    full = soc >= FULL_SOC
+    full = soc >= full_soc
     charge = 0.0 if full else (pv_w if charge_w is None else min(pv_w, max(0.0, charge_w)))
     give, why = pv_w - charge, "full" if full else "charge" if charge >= pv_w - 1.0 else "hold"
     if need is not None and need > give + 1.0:

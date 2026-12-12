@@ -173,6 +173,10 @@
     "calendar_unreadable": {
       "title": "Kalender für Abfahrten nicht lesbar",
       "description": "{entity} ließ sich mehrmals hintereinander nicht lesen. Abfahrten aus diesem Kalender werden so lange nicht geplant, der Wochenplan schon. Prüfe die Integration des Kalenders."
+    },
+    "bank_foreign": {
+      "title": "Balkonspeicher-Steuerung pausiert",
+      "description": "{entity} wurde außerhalb des Energy Cockpits geändert, deshalb stellt das Cockpit den Balkonspeicher nicht mehr. Soll etwas anderes ihn steuern, beende die Steuerung im Energy Cockpit (Akku-Karte). Sonst schalte ab, was ihn geändert hat, etwa eine Automation oder die App des Speichers, und drücke in der Akku-Karte auf Wieder übernehmen. Dann verschwindet der Hinweis."
     }
   }
 }

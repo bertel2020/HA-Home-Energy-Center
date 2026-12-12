@@ -35,7 +35,7 @@ const onOff = (st) => {
   if (ON.has(s) || OFF.has(s)) return ON.has(s);
   return s !== "" && Number.isFinite(Number(s)) ? Number(s) !== 0 : null;
 };
-const READS = { ev_connected: [plugState, "plug"], ev_enabled_state: [onOff, "en"] };
+const READS = { ev_connected: [plugState, "plug"], ev_car_plugged: [plugState, "plug"], ev_enabled_state: [onOff, "en"] };
 
 // Which entities a picker offers.
 const KINDS = {
@@ -99,6 +99,7 @@ const SECTIONS = [
     { k: "battery_forecast", kind: "fcast", when: "battery_pv", adv: true, help: true },
     { k: "battery_output", kind: "outnum", when: "battery_pv", adv: true, help: true },
     { k: "battery_mode", kind: "mode", when: "battery_output", adv: true, help: true },
+    { k: "battery_max_soc", t: "num", unit: "%", min: 50, max: 100, step: 1, when: "battery_pv", adv: true, help: true, ent: "pct" },
       ] },
   { id: "car", icon: "car", groups: ["box", "car", "ctl"], fields: [
     // The wallbox: what it measures and whether a car is in.
@@ -110,6 +111,7 @@ const SECTIONS = [
     { k: "ev_car_limit", kind: "target", when: "ev_power", help: true, grp: "car" },
     { k: "ev_car_limit_write", t: "bool", when: "ev_car_limit", help: true, grp: "car" },
     { k: "ev_soc_more", kind: "soc", multi: true, when: "ev_soc", help: true, grp: "car" },
+    { k: "ev_car_plugged", kind: "plug", when: "ev_power", help: true, grp: "car" },
     { k: "ev_refresh", kind: "refresh", when: "ev_soc", help: true, grp: "car" },
     // Steering the wallbox: current, start and stop, phases and what happens when the cockpit lets go.
     { k: "ev_current", kind: "current", when: "ev_power", help: true, grp: "ctl" },
@@ -252,7 +254,10 @@ export const SETTINGS_STYLE = `
 .set .shead small.gap{color:var(--warning-color,#b45309);font-weight:500}
 .chip .tx small{font-size:12px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chip .val{font-family:var(--sans);font-size:13px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
-.ep .chip{min-height:48px;background:var(--surface);border-color:var(--rule-strong)}
+.ep .chip{min-height:48px;background:var(--surface);border-color:var(--rule-strong);padding-right:40px}
+/* The clear and choose buttons of a chosen entity sit where the picker has them, so every X lines up. */
+.ep .chip:has(.clr){padding-right:74px}
+.ep .chip .ib[data-open]{position:absolute;right:2px;top:24px;transform:translateY(-50%)}
 /* Phones: the reading goes below the name, so the entity id gets the full width. */
 @media (max-width:520px){.ep-field,.chip{flex-wrap:wrap;row-gap:0}.ep-field .tx,.chip .tx{flex:1 1 calc(100% - 120px)}
   .ep-field .val,.chip .val{order:3;flex-basis:100%;font-size:12px}.chip .val{padding-left:44px}.ep .chip .val{padding-left:0}}
@@ -542,7 +547,7 @@ export class SettingsView {
   _one(f, err, nm) {
     const id = this.draft[f.k], t = this.t, name = this._label(f.k);
     return `<div class="ep has"><div class="chip">${this._entName(id, nm)}`
-      + (!f.req ? `<button type="button" class="ib" data-clr="${f.k}" aria-label="${esc(t("set.clear", { l: name }))}">${uiIcon("close", 16)}</button>` : "")
+      + (!f.req ? `<button type="button" class="ib clr" data-clr="${f.k}" aria-label="${esc(t("set.clear", { l: name }))}">${uiIcon("close", 16)}</button>` : "")
       + `<button type="button" class="ib" data-open="${f.k}" aria-haspopup="listbox" aria-expanded="${this.openKey === f.k}" aria-label="${esc(t("set.change", { l: name }))}"${err ? ` aria-describedby="fe-${f.k}"` : ""}>${uiIcon("chev", 18)}</button>`
       + `</div>${this.openKey === f.k ? this._pop(f) : ""}</div>`;
   }

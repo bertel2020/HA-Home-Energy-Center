@@ -54,17 +54,16 @@ def test_gaps_between_readings_and_tiny_sessions():
     assert tr2.observe(T0 + timedelta(minutes=11), 0, None, 0.3, None, False) is None and tr2.sessions == []
 
 
-def test_monthly_totals_with_cost_per_100_km_and_fuel():
+def test_monthly_totals_with_cost_per_100_km():
     ses = [{"start": "2026-12-02T18:00:00+01:00", "kwh": 30.0, "pv_kwh": 6.0, "bat_kwh": 0.0, "grid_kwh": 24.0, "cost_eur": 6.0},
            {"start": "2026-12-05T12:00:00+01:00", "kwh": 20.0, "pv_kwh": 20.0, "bat_kwh": 0.0, "grid_kwh": 0.0, "cost_eur": 0.0},
            {"start": "2026-11-20T12:00:00+01:00", "kwh": 10.0, "pv_kwh": 0.0, "bat_kwh": 0.0, "grid_kwh": 10.0, "cost_eur": 3.0}]
-    m = months(ses, TZ, 20.0, {"l_100km": 7.0, "eur_l": 1.8}, n=3, now=T0)
+    m = months(ses, TZ, 20.0, n=3, now=T0)
     assert [x["month"] for x in m] == ["2026-12", "2026-11", "2026-10"]
     dec = m[0]
     assert dec["n"] == 2 and dec["kwh"] == 50.0 and dec["pv_share"] == 0.52 and dec["km"] == 250
-    assert dec["eur_100km"] == 2.4 and dec["fuel_eur"] == 31.5
+    assert dec["eur_100km"] == 2.4 and "fuel_eur" not in dec
     assert m[2]["kwh"] == 0 and m[2]["km"] is None and m[2]["eur_100km"] is None
-    assert months(ses, TZ, 20.0, None, n=1, now=T0)[0]["fuel_eur"] is None
 
 
 def test_grid_power_without_a_price_is_counted_apart():
@@ -74,7 +73,7 @@ def test_grid_power_without_a_price_is_counted_apart():
     feed(tr, 60, 120, 11000, (0.0, 0.0, 1.0), None)  # price sensor gone
     done = tr.observe(T0 + timedelta(hours=2), 0, (1, 0, 0), None, 60, False)
     assert done["noprice_kwh"] == 11.0 and done["cost_eur"] == round(11.0 * 0.30, 2)
-    m = months(tr.sessions, TZ, 20.0, None, now=T0)[0]
+    m = months(tr.sessions, TZ, 20.0, now=T0)[0]
     assert m["noprice_kwh"] == 11.0
     # A session with prices throughout has no such key.
     tr2 = SessionTracker()

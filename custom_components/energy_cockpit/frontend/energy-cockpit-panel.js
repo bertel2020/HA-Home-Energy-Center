@@ -6,7 +6,7 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, getCurrency, getLang, getLocale, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, wall, barCtl, dayEntry, unitTxt, unitDefault, CARX_STYLE }] =
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, getCurrency, getLang, getLocale, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, wall, barCtl, dayEntry, unitTxt, unitDefault, CARX_STYLE }] =
   await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js")]);
 
 const PAUSE_KEY = "energy-cockpit-trains-paused";
@@ -338,7 +338,7 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .evl b{display:block;font-weight:600;font-size:14px}.evl small{display:block;color:var(--mute);font-size:13px}.evl .evn{text-align:right}
 .evbar{display:flex;height:8px;border-radius:4px;background:var(--surface-alt);overflow:hidden}.evbar i{display:block;height:100%;background:var(--c)}
 @media (max-width:520px){.evl li{grid-template-columns:minmax(0,1fr) 6em 6em}.evl .evbar{grid-column:1/-1;grid-row:2}}
-.evlog .cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}.evlog .cmp label{display:block;font-size:13px;font-weight:600;color:var(--mute);margin:0 0 6px}.evlog .cmp .acts,.evlog .cmp p{grid-column:1/-1;margin:0}
+
 .evlog .unitin{display:flex;align-items:center;gap:6px}.evlog .unitin input{flex:1;width:0;font:inherit;font-size:14px;min-height:36px;padding:5px 8px;border:1px solid var(--rule-strong);border-radius:10px;background:var(--surface);color:var(--ink)}.evlog .unitin span{font-size:13px;color:var(--mute);white-space:nowrap}
 .car .nxt{margin:4px 0 0;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}.car .nxt b{font-weight:600}.car .nxt span{color:var(--mute);font-size:14px}
 .car .nowm{margin:4px 0 0;font-size:14px}
@@ -923,8 +923,10 @@ class EnergyCockpitPanel extends HTMLElement {
       top: look,
       hass: () => this._hass, icon, t, toast: (text) => this._toast(text), signal,
       // Symbols for PV systems and devices: the guess without an own choice, and what can be picked.
-      sym: (k, id) => (k === "pv_power" ? "sun" : guessIcon(this._hass?.states[id]?.attributes?.icon, this._hass?.states[id]?.attributes?.friendly_name, id)),
-      symKeys: (k) => (k === "pv_power" ? ["sun", "panel", "house", "bat", "plug"] : ["heatpump", "water", "heat", "fan", "washer", "fridge", "cook", "server", "pc", "tv", "light", "pool", "car", "bat", "house", "plug"]),
+      sym: (k, id) => (k === "pv_power" ? guessPv(this._hass?.states[id]?.attributes?.friendly_name, id) : guessIcon(this._hass?.states[id]?.attributes?.icon, this._hass?.states[id]?.attributes?.friendly_name, id)),
+      symKeys: (k) => (k === "pv_power" ? ["sun", "panel", "roof", "balcony", "carport", "garage", "wind", "house", "bat", "plug"]
+        : ["heatpump", "water", "heat", "fan", "sauna", "washer", "dryer", "dish", "fridge", "cook", "coffee", "server", "wifi", "pc", "tv", "light", "pool",
+          "tools", "garage", "car", "bike", "bat", "house", "plug"]),
       // The timeline holds positional arrays per PV/consumer: drop it until it is reloaded.
       onSaved: () => { this._histAt = 0; this._balAt = 0; this._hist = null; this._idx = null; this._bal = null; },
     });
@@ -1146,7 +1148,7 @@ class EnergyCockpitPanel extends HTMLElement {
     d.sources.pv.forEach((p, i) => {
       const w = p.w ?? 0, series = this._series((e) => e.pv?.[i]);
       const peak = series ? Math.max(0, ...series.v.slice(0, series.fc ?? undefined).filter((x) => x != null)) : 0;
-      sources.push({ k: pvKeys[i], id: p.id, label: p.name, sub: peak > 0 ? t("st.peak", { v: fmt(peak) }) : t("n.sun"), state: w > 0 ? "on" : "idle", pill: t(w > 0 ? "pill.on" : "pill.idle"), value: w, na: p.w == null, c: "pv", icon: ICONS[p.sym] ? p.sym : "sun", dir: "in", peak,
+      sources.push({ k: pvKeys[i], id: p.id, label: p.name, sub: peak > 0 ? t("st.peak", { v: fmt(peak) }) : t("n.sun"), state: w > 0 ? "on" : "idle", pill: t(w > 0 ? "pill.on" : "pill.idle"), value: w, na: p.w == null, c: "pv", icon: ICONS[p.sym] ? p.sym : guessPv(p.name, p.id), dir: "in", peak,
         series, lanes: [{ c: "pv", w, share: 1, title: `${p.name} → ${t("n.house")}: ${fmt(w)}`, tags: [] }] });
     });
 
@@ -3008,7 +3010,7 @@ class EnergyCockpitPanel extends HTMLElement {
     const box = this.shadowRoot.getElementById("evlog"), ev = this._data?.ev, ss = ev?.sessions;
     box.hidden = !ss;
     if (!ss) return;
-    const lc = this._lang, admin = !!this._hass?.user?.is_admin, timeZone = this._haTz();
+    const lc = this._lang, timeZone = this._haTz();
     const pct = (v) => (v == null ? "–" : `${Math.round(v * 100)} %`);
     const ct = (v) => (v == null ? "–" : `${(Math.round(v * 10) / 10 || 0).toLocaleString(lc, { maximumFractionDigits: 1 })} ct/kWh`);
     const kwh = (v) => this._kwh(v, v < 10 ? 1 : 0);
@@ -3068,7 +3070,6 @@ class EnergyCockpitPanel extends HTMLElement {
     } else {
       const m = r.total, p = r.prev;
       const vs = p && p.kwh >= 0.05 ? Math.round((m.kwh / p.kwh - 1) * 100) : null;
-      const cp = ss.compare, fuel = cp && m.km ? m.km * cp.l_100km / 100 * cp.eur_l : null, own = m.km ? m.eur_100km * m.km / 100 : null;
       // The period's sum first, then where it came from as one bar, then the money.
       const cmp = vs == null ? "" : vs === 0 ? t(`evl.same.${q.unit}`) : t(vs > 0 ? "evl.up" : "evl.down", { p: Math.abs(vs), than: t(`evl.than.${q.unit}`) });
       html += `<div class="evsum"><b>${esc(kwh(m.kwh))}</b><span>${esc([t("evl.sumCharged"), t("evl.count", { n: m.n }), cmp].filter(Boolean).join(", "))}</span></div>`;
@@ -3082,8 +3083,7 @@ class EnergyCockpitPanel extends HTMLElement {
       html += `<div class="stats evnums">` + this._stat(t("evl.cost"), `${m.noprice_kwh >= 0.05 ? "≥ " : ""}${this._money(m.cost_eur)}`,
           m.noprice_kwh >= 0.05 ? t("evl.noPrice", { kwh: m.noprice_kwh.toLocaleString(lc, { maximumFractionDigits: 1 }) }) : ct(m.ct_kwh))
         + (m.eur_100km != null ? this._stat(t("evl.per100"), this._money(m.eur_100km), t("evl.km", { km: m.km.toLocaleString(lc) })) : "")
-        + (m.saved_eur ? this._stat(t("evl.bySun"), this._money(m.saved_eur), "", "hl") : "")
-        + (fuel != null ? this._stat(t("evl.fuelSaved"), this._money(fuel - own), t("evl.fuel", { x: this._money(fuel) }), fuel > own ? "hl" : "") : "") + "</div>";
+        + (m.saved_eur ? this._stat(t("evl.bySun"), this._money(m.saved_eur), "", "hl") : "") + "</div>";
       // Bars: hours of the day, days of the week or month, months of the year, years.
       const bars = r.bars, n = bars.length;
       const long = { day: (s) => t("hour", { h: Number(new Date(s).toLocaleTimeString("en-GB", { hour: "2-digit", hour12: false, timeZone })) }), week: (s) => date(s, { weekday: "long", day: "numeric", month: "numeric" }),
@@ -3115,13 +3115,6 @@ class EnergyCockpitPanel extends HTMLElement {
     }
     html += `<p class="evcsv">${r?.sessions.some((s) => !s.cur) ? `<button type="button" class="btn" data-evl="csvp">${uiIcon("download", 18)}${esc(t("evl.csvPeriod"))}</button>` : ""}`
       + `<button type="button" class="btn" data-evl="csv">${uiIcon("download", 18)}${esc(t("evl.csv"))}</button></p>`;
-    // Comparison with a combustion car: two numbers, admins only.
-    const cp = ss.compare;
-    html += `<details class="more"${this._cmpOpen ? " open" : ""} id="cmpbox"><summary>${esc(t("evl.cmp"))} ${uiIcon("chev", 16)}</summary><div class="cmp">`
-      + `<div><label for="cmpl">${esc(t("evl.cmpL"))}</label><span class="unitin"><input id="cmpl" type="number" inputmode="decimal" step="0.1" min="1" max="30" value="${cp?.l_100km ?? ""}" placeholder="7,0"${admin ? "" : " disabled"}><span>l/100 km</span></span></div>`
-      + `<div><label for="cmpe">${esc(t("evl.cmpE"))}</label><span class="unitin"><input id="cmpe" type="number" inputmode="decimal" step="0.01" min="0.5" max="5" value="${cp?.eur_l ?? ""}" placeholder="1,75"${admin ? "" : " disabled"}><span>€/l</span></span></div>`
-      + (admin ? `<div class="acts"><button type="button" class="btn primary" data-evl="save">${esc(t("evl.cmpSave"))}</button>${cp ? `<button type="button" class="btn" data-evl="del">${esc(t("sched.delete"))}</button>` : ""}</div>` : `<p class="rest">${esc(t("car.adminOnly"))}</p>`)
-      + `<p class="rest">${esc(t("evl.cmpHint", { c: (ss.consumption ?? 0).toLocaleString(lc) }))}</p><p class="err" id="evlerr" role="alert"></p></div></details>`;
     this._put(box, html);
   }
 
@@ -3145,7 +3138,6 @@ class EnergyCockpitPanel extends HTMLElement {
       else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && i >= 0) { e.preventDefault(); list[(i + (e.key === "ArrowDown" ? 1 : list.length - 1)) % list.length].focus(); }
       else if (e.key === "Tab") this._evCarMenu(false);
     });
-    box.addEventListener("toggle", (e) => { if (e.target.id === "cmpbox") this._cmpOpen = e.target.open; }, true);
     box.addEventListener("click", async (e) => {
       const b = e.target.closest("[data-evl]");
       if (!b) return;
@@ -3162,20 +3154,6 @@ class EnergyCockpitPanel extends HTMLElement {
         this._renderEvLog();
         if (v.startsWith("c:")) box.querySelector(".evcar .ddb")?.focus();
         return;
-      }
-      const err = box.querySelector("#evlerr");
-      if (err) err.textContent = "";
-      let compare = null;
-      if (b.dataset.evl === "save") {
-        const l = Number(box.querySelector("#cmpl").value), p = Number(box.querySelector("#cmpe").value);
-        if (!(l >= 1 && l <= 30 && p >= 0.5 && p <= 5)) { if (err) err.textContent = t("evl.cmpBad"); return; }
-        compare = { l_100km: l, eur_l: p };
-      }
-      try {
-        await this._hass.callWS({ type: "energy_cockpit/ev_schedule", compare });
-        this._toast(t("sched.saved"));
-      } catch (x) {
-        if (err) err.textContent = t("car.failed", { e: x?.message || x });
       }
     });
   }

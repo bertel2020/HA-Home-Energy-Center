@@ -822,7 +822,7 @@ function viewB(P, ev, sc, m) {
   const how = `<div class="xsec xhow"><div class="qh"><h4>${esc(t("x.howQ"))}</h4></div>${options(P, m)}</div>`;
   const st = statusParts(P, m);
   // The own car's level does not rise although the wallbox charges: maybe another car.
-  const ohint = ev.other_hint && m.admin ? `<div class="xohint" role="status"><span>${esc(t("x.other.hint", { name: ev.name, kwh: P._kwh(ev.plug_kwh || 0, 1) }))}</span><button type="button" data-sched="other-1">${esc(t("x.other.yes"))}</button></div>` : "";
+  const ohint = ev.other_hint && m.admin ? `<div class="xohint" role="status"><span>${esc(ev.other_hint === "plug" ? t("x.other.hintPlug", { name: ev.name }) : t("x.other.hint", { name: ev.name, kwh: P._kwh(ev.plug_kwh || 0, 1) }))}</span><button type="button" data-sched="other-1">${esc(t("x.other.yes"))}</button></div>` : "";
   const top = `<div class="xtop">${head(P, ev, sc, m, !!bar)}${bar}${ohint}${st ? statusLine(st) : ""}${nx && !bar ? q2 : ""}${how}${tabBar(P)}</div>`;
   const tab = carTab(P);
 

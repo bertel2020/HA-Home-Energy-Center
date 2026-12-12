@@ -184,8 +184,8 @@ def summary(s: dict[str, Any]) -> dict[str, Any]:
 
 
 def months(sessions: list[dict[str, Any]], tz: Any, consumption: float | None,
-           compare: dict[str, float] | None, n: int = 6, now: datetime | None = None) -> list[dict[str, Any]]:
-    """Totals of the last ``n`` months, newest first, with cost per 100 km and the combustion car's."""
+           n: int = 6, now: datetime | None = None) -> list[dict[str, Any]]:
+    """Totals of the last ``n`` months, newest first, with cost per 100 km."""
     now = (now or datetime.now(tz)).astimezone(tz)
     keys = []
     y, m = now.year, now.month
@@ -210,12 +210,10 @@ def months(sessions: list[dict[str, Any]], tz: Any, consumption: float | None,
         t = tot[k]
         own = t["kwh"] - t["other_kwh"]  # km only for the own car
         km = own / consumption * 100 if consumption and own > 0.05 else None
-        fuel = km / 100 * compare["l_100km"] * compare["eur_l"] if km and compare else None
         out.append({**{x: _r(v, 2) if isinstance(v, float) else v for x, v in t.items()},
                     "pv_share": round(t["pv_kwh"] / t["kwh"], 3) if t["kwh"] else None,
                     "km": None if km is None else round(km),
-                    "eur_100km": round(t["cost_eur"] * own / t["kwh"] / km * 100, 2) if km else None,
-                    "fuel_eur": None if fuel is None else round(fuel, 2)})
+                    "eur_100km": round(t["cost_eur"] * own / t["kwh"] / km * 100, 2) if km else None})
     return out
 
 

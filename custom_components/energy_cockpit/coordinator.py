@@ -23,7 +23,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    BATTERY_SETTINGS, CONF_BATTERY_CAPACITY, CONF_BATTERY_RESERVE, CONF_EV_CONNECTED, CONF_EV_CONSUMPTION,
+    BATTERY_SETTINGS, CONF_BATTERY_CAPACITY, CONF_BATTERY_RESERVE, CONF_EV_CAR_PLUGGED, CONF_EV_CONNECTED, CONF_EV_CONSUMPTION,
     CONF_EV_MAX_CURRENT, CONF_EV_MIN_CURRENT, CONF_EV_START_DELAY, CONF_EV_STOP_DELAY, DEFAULT_EV_START_DELAY, DEFAULT_EV_STOP_DELAY,
     CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_CAR_LIMIT,
     CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_ENABLED_STATE, CONF_EV_FAULT, CONF_EV_PHASES, CONF_EV_STATUS, DEFAULT_EV_PHASES, OWN_MODES,
@@ -35,13 +35,13 @@ from .const import (
     CONF_EV_SOC, CONF_FEED_IN, CONF_FEED_IN_ENTITY, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE,
     CONF_EV_CAPACITY, CONF_EV_CAPACITY_ENTITY, CONF_PRICE_ENTITY, CONF_PV_POWER, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
     DEFAULT_PRICE_CT, SCHEDULE_LOG_SIZE, DEFAULT_STALE_MINUTES, DOMAIN, BALANCE_TTL_S, HISTORY_TTL_S, PRICE_UNITS, REFRESH_COOLDOWN_S,
-    STALE_CHECK_INTERVAL_S, CONF_EV_ON_STOP, CONF_EV_FAILSAFE, DEFAULT_EV_ON_STOP, DEFAULT_BLIND_KWH, OTHER_HINT_KWH, FAILSAFE_TIMEOUT_S, FAILSAFE_BEAT_S,
-    START_GRACE_S, BANK_FORECAST_S, BANK_SHARE, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_FORECAST, CONF_BATTERY_MAX_DISCHARGE,
+    STALE_CHECK_INTERVAL_S, CONF_EV_ON_STOP, CONF_EV_FAILSAFE, DEFAULT_EV_ON_STOP, DEFAULT_BLIND_KWH, OTHER_HINT_KWH, OTHER_PLUG_DELAY, FAILSAFE_TIMEOUT_S, FAILSAFE_BEAT_S,
+    START_GRACE_S, BANK_FORECAST_S, BANK_SHARE, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_FORECAST, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_MAX_SOC,
     CONF_BATTERY_MODE, CONF_BATTERY_OUTPUT, CONF_BATTERY_PV,
 )
 from .balance import async_get_balance
 from .bank import (
-    FULL_SOC as BANK_FULL_SOC, BankHour, Smooth, Stepper, Watch as BankWatch, control_option, decide as bank_decide, let_go_option, plan_day, plan_rows,
+    BankHour, Smooth, Stepper, Watch as BankWatch, control_option, decide as bank_decide, full_level, let_go_option, plan_day, plan_rows,
 )
 from .calibrate import ForecastLog, cautious
 from .carstate import Consumption, Efficiency, Energy, Meter, PlugCounter, Reading, consumption, estimate, newest, should_refresh
@@ -126,7 +126,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             # How to charge: off (hold), smart by "prefer" (once: "single"), or now at a "speed";
             # "back" is the choice before "now", "plugged" whether the car was plugged in since.
             "prefer": "cheap", "speed": "fast", "single": False, "back": None, "plugged": False,
-            "gentle": True, "compare": None, "restore": None, "last_set": None,
+            "gentle": True, "restore": None, "last_set": None,
             "paused_until": None, "log": [], "release_pending": None,
             "mode": "pv",  # the cockpit's own charge mode, when it drives the wallbox itself
             "foreign": None,  # {"what", "at"}: someone else switched the wallbox, the cockpit keeps out
@@ -203,6 +203,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         self._calendar_fails = 0  # reads of the calendar that failed in a row
         self._issues_since = repairs.Since()
         self._issues: dict[str, dict[str, str]] = {}  # the notes in the repairs shown now
+        self._bank_issue: dict[str, dict[str, str]] = {}  # the balcony battery's note, shown now
         self._car_busy = False
         # Departures read from a calendar (memory only, read every 15 minutes).
         self._calendar: list[dict[str, Any]] = []
@@ -244,7 +245,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         c = self.conf
         ids = [c.get(CONF_GRID_POWER), c.get(CONF_HOUSE_POWER), c.get(CONF_BATTERY_POWER),
                c.get(CONF_BATTERY_SOC), c.get(CONF_EV_POWER), c.get(CONF_EV_SOC), c.get(CONF_PRICE_ENTITY),
-               c.get(CONF_EV_CAR_LIMIT), c.get(CONF_EV_MODE_ENTITY), c.get(CONF_EV_CONNECTED),
+               c.get(CONF_EV_CAR_LIMIT), c.get(CONF_EV_MODE_ENTITY), c.get(CONF_EV_CONNECTED), c.get(CONF_EV_CAR_PLUGGED),
                c.get(CONF_EV_CURRENT), c.get(CONF_EV_ENABLE), c.get(CONF_EV_ENABLED_STATE), c.get(CONF_EV_FAULT), c.get(CONF_EV_STATUS),
                c.get(CONF_EV_CONSUMPTION_ENTITY), c.get(CONF_EV_PHASE_SWITCH), c.get(CONF_EV_CAPACITY_ENTITY),
                c.get(CONF_BATTERY_PV), c.get(CONF_BATTERY_OUTPUT), c.get(CONF_BATTERY_MODE)]
@@ -675,7 +676,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             "recent": [summary(s) for s in reversed(self.sessions.sessions[-12:])],
             "current": None if cur is None else {k: (round(v, 2) if isinstance(v, float) else v) for k, v in cur.items()
                                                  if k not in ("slots", "modes", "temp_sum", "temp_kwh")},
-            "compare": self.sched.get("compare"), "consumption": cons,
+            "consumption": cons,
         }
 
     # ------------------------------------------------------------- payload
@@ -743,7 +744,24 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         return float(self.conf.get(CONF_EV_TARGET, DEFAULT_EV_TARGET))
 
     def ev_connected(self) -> bool | None:
+        """Whether a car is plugged in at the wallbox; None: nothing says.
+
+        The wallbox says it. Without it the car's own plug sensor helps: not plugged in means not at
+        the wallbox either; plugged in only counts when no wallbox signal is set up at all, as the
+        car may be plugged in somewhere else.
+        """
         st = self._state(self.conf.get(CONF_EV_CONNECTED))
+        here = None if st is None or st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN) else plug_state(st.state, st.domain)
+        if here is not None:
+            return here
+        car = self.car_plugged()
+        if car is False or (car and not self.conf.get(CONF_EV_CONNECTED)):
+            return car
+        return None
+
+    def car_plugged(self) -> bool | None:
+        """The car's own plug sensor: plugged in anywhere. None without one or without a value."""
+        st = self._state(self.conf.get(CONF_EV_CAR_PLUGGED))
         if st is None or st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
             return None
         return plug_state(st.state, st.domain)
@@ -816,19 +834,29 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
         return {"eta": round(self.eta(), 3), "fixed": self.sched.get("loss_fixed"), "n": len(eff.samples), "by": by,
                 "phases": self.phases_now()}
 
-    def other_hint(self) -> bool:
-        """The own car's level does not rise although the wallbox charged a fair amount: maybe another car.
+    def other_hint(self) -> str | None:
+        """Why another car may be on the wallbox, None when nothing points to one.
 
-        Only with a reading of the own car taken well after plugging in, so a car that is slow to
-        report is not taken for another one.
+        "plug": the wallbox has a plug, but the own car says it is not plugged in, still after
+        OTHER_PLUG_DELAY minutes and in a value reported since. "soc": the own car's level does not
+        rise although the wallbox charged a fair amount; only with a reading taken well after
+        plugging in, so a car that is slow to report is not taken for another one.
         """
-        r, cap, at = self._soc_reading, self.ev_capacity(), self._plugged_at
-        if self.sched.get("other_car") or r is None or not cap or at is None or self._plug_soc is None or self.ev_connected() is not True:
-            return False
+        at = self._plugged_at
+        if self.sched.get("other_car") or at is None or self.ev_connected() is not True:
+            return None
+        st = self._state(self.conf.get(CONF_EV_CAR_PLUGGED))
+        if st is not None and self.car_plugged() is False:
+            seen = max(st.last_updated, getattr(st, "last_reported", st.last_updated))
+            if seen >= at + timedelta(minutes=OTHER_PLUG_DELAY):
+                return "plug"
+        r, cap = self._soc_reading, self.ev_capacity()
+        if r is None or not cap or self._plug_soc is None:
+            return None
         kwh = self.plug_kwh()
         if kwh < OTHER_HINT_KWH or r.at < at + timedelta(minutes=20):
-            return False
-        return r.value - self._plug_soc < 0.3 * kwh * self.eta() / float(cap) * 100
+            return None
+        return "soc" if r.value - self._plug_soc < 0.3 * kwh * self.eta() / float(cap) * 100 else None
 
     def _soc_info(self) -> dict[str, Any] | None:
         r = self._soc_reading
@@ -1460,7 +1488,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             self._log("other_car", on=bool(change["other_car"]))
         if "dry_run" in change and bool(change["dry_run"]) != bool(self.sched.get("dry_run")):
             self._set_dry(bool(change.pop("dry_run")))
-        for k in ("auto", "week", "free", "min_soc", "target", "price_cap", "gentle", "compare", "speed", "pv_share", "bat_help", "on_plug",
+        for k in ("auto", "week", "free", "min_soc", "target", "price_cap", "gentle", "speed", "pv_share", "bat_help", "on_plug",
                   "amps", "by_amount", "amount_kwh", "blind_kwh", "other_car", "blind_unit", "blind_km", "loss_fixed"):
             if k in change:
                 self.sched[k] = change[k]
@@ -2293,6 +2321,7 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                 sc["bank_on"] = False
                 self._bank_reset()
         await self._store.async_save(sc)
+        self._sync_bank_issue()
         await self.async_bank_tick()
 
     def _bank_reset(self) -> None:
@@ -2351,9 +2380,21 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
                     self._bank_step.want(time.monotonic(), sp.w, out_max)
             state.update(sent_w=self._bank_step.last, cmds_today=self._bank_step.sent, **self._bank_ctl())
             self._bank = state
+            self._sync_bank_issue()
         finally:
             self._bank_busy = False
         self.async_update_listeners()
+
+    @callback
+    def _sync_bank_issue(self) -> None:
+        """A note in the repairs while the control waits because someone else set the bank."""
+        sc, want = self.sched, None
+        foreign = sc.get("bank_foreign")
+        if sc.get("bank_on") and foreign and not self.closing:
+            key = CONF_BATTERY_MODE if foreign.get("what") == "mode" else CONF_BATTERY_OUTPUT
+            eid = self.conf.get(key)
+            want = {"entity": self.name_of(eid) if eid else ""}
+        repairs.sync_bank(self.hass, self.config_entry.entry_id, want, self._bank_issue)
 
     def _bank_ctl(self) -> dict[str, Any]:
         """The control's side of the panel state."""
@@ -2418,19 +2459,22 @@ class EnergyCockpitCoordinator(DataUpdateCoordinator[Snapshot]):
             return state, None, None
         hours = self._bank_hours(now)
         eff = float(bc.get(CONF_BATTERY_EFFICIENCY) or 100) / 100
+        top = float(bc.get(CONF_BATTERY_MAX_SOC) or 100)  # the bank's own charge limit
+        full_soc = full_level(top)
+        state["full_soc"] = full_soc
         plan = plan_day(hours, soc=float(inp.battery_soc), capacity_kwh=float(cap), out_max_w=float(out_max),
-                        efficiency=eff, now=now) if hours else None
+                        efficiency=eff, now=now, top=top) if hours else None
         live = self._bank_live()
         # Driving it, the bank gives what was sent: its own reading comes minutes late over the cloud.
         output = self._bank_step.last if live and self._bank_step.last is not None else inp.battery
         grid = self._bank_grid.add(time.monotonic(), inp.grid) if live else inp.grid
-        if hours and inp.battery_soc >= BANK_FULL_SOC and hours[0].t <= now:
+        if hours and inp.battery_soc >= full_soc and hours[0].t <= now:
             # Full, the bank turns its modules down: count what they could make (cautious forecast).
             pv = max(pv, hours[0].low)
         sp = bank_decide(
             pv_w=pv, output_w=output, grid_w=grid, ev_w=inp.ev, car_counts=self.battery_helps(),
             soc=inp.battery_soc, reserve=float(bc.get(CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE)),
-            out_max_w=float(out_max), charge_w=plan.charge_w_now(hours) if plan else None,
+            out_max_w=float(out_max), charge_w=plan.charge_w_now(hours) if plan else None, full_soc=full_soc,
         )
         iso = lambda t: t.isoformat(timespec="minutes") if t else None  # noqa: E731
         state.update(

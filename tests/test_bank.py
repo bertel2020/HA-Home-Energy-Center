@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from custom_components.energy_cockpit.bank import (
-    BankHour, Stepper, decide, plan_day, plan_rows, room_wh,
+    BankHour, Stepper, decide, full_level, plan_day, plan_rows, room_wh,
 )
 
 T0 = datetime(2026, 6, 20, 5, tzinfo=timezone.utc)
@@ -190,3 +190,17 @@ def test_smooth_and_stepper_undo() -> None:
     st.undo(None, 0)
     assert st.last is None and st.sent == 0
     assert st.want(1, 300, 800) == 300
+
+
+def test_charge_limit_below_100() -> None:
+    """A bank set to stop at 80 % is full at 79 %: it then gives all its sun, and the plan fills only up to 80 %."""
+    assert full_level(None) == 99 and full_level(100) == 99 and full_level(80) == 79
+    assert room_wh(50, 2.0, top=80) == pytest.approx(600)
+    assert room_wh(85, 2.0, top=80) == 0
+    sp = decide(pv_w=650, output_w=0, grid_w=-3000, ev_w=0, car_counts=False, soc=79.5, reserve=7, out_max_w=800,
+                charge_w=None, full_soc=full_level(80))
+    assert sp.why == "full" and sp.w == 650
+    sp = decide(pv_w=650, output_w=0, grid_w=-3000, ev_w=0, car_counts=False, soc=79.5, reserve=7, out_max_w=800, charge_w=None)
+    assert sp.why == "charge" and sp.w == 0  # without the limit the bank would wait for 99 % and curtail
+    p = plan_day(day(JUNE), soc=50, capacity_kwh=3.2, out_max_w=800, top=80)
+    assert sum(p.charge_wh) == pytest.approx(room_wh(50, 3.2, top=80), abs=1)

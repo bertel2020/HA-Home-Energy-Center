@@ -2022,13 +2022,31 @@ async def test_a_goal_without_level_in_km_and_a_hint_for_another_car(fixed_time,
     coordinator._plug_soc = 49.0
     coordinator._plug.kwh = 5.0
     coordinator._plugged_at = dt_util.utcnow() - timedelta(minutes=10)
-    assert coordinator.other_hint() is False  # no reading yet 20 minutes after plugging in
+    assert coordinator.other_hint() is None  # no reading yet 20 minutes after plugging in
     coordinator._plugged_at = dt_util.utcnow() - timedelta(hours=1)
     coordinator._soc_reading = coordinator._soc_reading.__class__(49.0, dt_util.utcnow(), "sensor.ev_soc")
-    assert coordinator.other_hint() is True
+    assert coordinator.other_hint() == "soc"
     # The level rose as it should: no hint.
     coordinator._soc_reading = coordinator._soc_reading.__class__(53.0, dt_util.utcnow(), "sensor.ev_soc")
-    assert coordinator.other_hint() is False
+    assert coordinator.other_hint() is None
+
+    # The car's own plug sensor: not plugged in, reported well after the wallbox saw the plug.
+    coordinator.conf["ev_car_plugged"] = "binary_sensor.car_plug"
+    hass.states.async_set("binary_sensor.car_plug", "off")
+    coordinator._plugged_at = dt_util.utcnow() - timedelta(minutes=5)
+    assert coordinator.other_hint() is None  # the car may not have reported the plug yet
+    coordinator._plugged_at = dt_util.utcnow() - timedelta(minutes=30)
+    assert coordinator.other_hint() == "plug"
+    hass.states.async_set("binary_sensor.car_plug", "on")
+    assert coordinator.other_hint() is None
+    # The wallbox is the one that counts; without its value the car stands in only for "not plugged in".
+    hass.states.async_set("binary_sensor.plugged", "unavailable")
+    assert coordinator.ev_connected() is None
+    hass.states.async_set("binary_sensor.car_plug", "off")
+    assert coordinator.ev_connected() is False
+    del coordinator.conf["ev_connected"]
+    hass.states.async_set("binary_sensor.car_plug", "on")
+    assert coordinator.ev_connected() is True
 
 
 def test_a_session_of_another_car_has_no_km_of_the_own() -> None:
@@ -2044,7 +2062,7 @@ def test_a_session_of_another_car_has_no_km_of_the_own() -> None:
     tr.observe(t + timedelta(minutes=12), 0, (0, 0, 1), 0.3, None, True)
     done = tr.observe(t + timedelta(minutes=13), 0, (0, 0, 1), 0.3, None, False)
     assert done["other"] is True and done["kwh"] == 2.0
-    m = months(tr.sessions, tz, 20.0, None, n=1, now=t)[0]
+    m = months(tr.sessions, tz, 20.0, n=1, now=t)[0]
     assert m["kwh"] == 2.0 and m["other_kwh"] == 2.0 and m["km"] is None
 
 
@@ -2295,11 +2313,17 @@ async def test_balcony_battery_control(fixed_time, hass: HomeAssistant) -> None:
     await coord.async_bank_tick()
     assert len(numbers) == sent and len(selects) == 1
     assert any(e["id"] == "bank_foreign" for e in coord.events.items)
+    # ... and leaves a note in the repairs, naming the mode select.
+    from homeassistant.helpers import issue_registry as ir
 
-    # Taken over again: manual once more; switched off: back to smartmeter.
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"{entry.entry_id}_bank_foreign")
+    assert issue is not None and issue.translation_placeholders == {"entity": coord.name_of("select.bank_mode")}
+
+    # Taken over again: manual once more, the note is gone; switched off: back to smartmeter.
     await coord.async_set_bank({"take_over": True})
     await hass.async_block_till_done()
     assert coord.sched["bank_foreign"] is None and selects[-1].data["option"] == "manual"
+    assert ir.async_get(hass).async_get_issue(DOMAIN, f"{entry.entry_id}_bank_foreign") is None
     hass.states.async_set("select.bank_mode", "manual", {"options": ["manual", "smartmeter"]})
     await hass.async_block_till_done()
     await coord.async_set_bank({"on": False})

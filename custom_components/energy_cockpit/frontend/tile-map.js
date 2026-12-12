@@ -30,23 +30,56 @@ export const ICONS = {
   light: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/>',
   fan: '<circle cx="12" cy="12" r="1.5"/><path d="M12 10.5C12 6 14 4 16.5 5S16 10 13.3 11.2M13.5 12c4.5 0 6.5 2 5.5 4.5S14 16 12.8 13.3M12 13.5c0 4.5-2 6.5-4.5 5.5S8 14 10.7 12.8M10.5 12C6 12 4 10 5 7.5S10 8 11.2 10.7"/>',
   pool: '<path d="M2 14c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 19c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M8 10V5a2 2 0 0 1 4 0M16 10V4"/>',
+  dryer: '<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="13" r="4.5"/><path d="M8 6.5h.01M11 6.5h5M9.8 13c.7-.9 1.5.9 2.2 0s1.5.9 2.2 0"/>',
+  dish: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 8h16M8 5.5h.01M11 5.5h5M8.5 12v5.5M12 12v5.5M15.5 12v5.5"/>',
+  coffee: '<path d="M5 9h11v4a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10.5h1.5a2.5 2.5 0 0 1 0 5H15.5M4 21h13M8.5 3.5c0 1.5-1 1.5-1 3M12.5 3.5c0 1.5-1 1.5-1 3"/>',
+  bike: '<circle cx="5.5" cy="16" r="3.5"/><circle cx="18.5" cy="16" r="3.5"/><path d="M5.5 16 9 9h7l2.5 7M9 9l3.5 7L16 9M8 6.5h3M16 9l-1-3h2"/>',
+  tools: '<path d="M14.5 3.5a5 5 0 0 0-4.3 6.8L3.8 16.7a2 2 0 0 0 2.9 2.9l6.4-6.4a5 5 0 0 0 6.8-4.3l-3 1.3-2.5-1-1-2.5z"/>',
+  wifi: '<path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01"/>',
+  sauna: '<path d="M3 20h18M5 20v-4h14v4M7.5 12c0-1.5 1-1.5 1-3s-1-1.5-1-3M12 12c0-1.5 1-1.5 1-3s-1-1.5-1-3M16.5 12c0-1.5 1-1.5 1-3s-1-1.5-1-3"/>',
+  garage: '<path d="M3 21V9l9-5 9 5v12M7 21v-8h10v8M7 16h10"/>',
+  roof: '<path d="M2 10.5 12 3l10 7.5M5.5 12h13l1.5 7.5H4zM4.8 15.8h14.4M10 12l-.5 7.5M14 12l.5 7.5"/>',
+  balcony: '<path d="M6 3h12l1.5 7h-15zM10 3l-.4 7M14 3l.4 7M3 14h18M3 21h18M6 14v7M10 14v7M14 14v7M18 14v7"/>',
+  carport: '<path d="M2 8.5 12 4l10 4.5M5 7.2V21M19 7.2V21M8 18.5v-2.5l1.3-3h5.4l1.3 3v2.5z"/><circle cx="10" cy="19" r=".6"/><circle cx="14" cy="19" r=".6"/>',
+  wind: '<circle cx="12" cy="9" r="1.3"/><path d="M12 10.3V21M9 21h6M12 7.7V2.5M13.1 9.6l4.6 2.7M10.9 9.6l-4.6 2.7"/>',
 };
+
+// A fitting symbol for a PV system, guessed from its name and entity id; the sun without a hint.
+const GUESS_PV = [
+  ["balcony", /balkon|balcony|bkw|steckersolar|plug[-_ ]?in/],
+  ["carport", /carport/],
+  ["garage", /garage/],
+  ["wind", /wind/],
+  ["roof", /dach|roof/],
+];
+export function guessPv(...hints) {
+  const s = hints.filter(Boolean).join(" ").toLowerCase();
+  return GUESS_PV.find(([, re]) => re.test(s))?.[0] || "sun";
+}
 
 // A fitting symbol for a consumer, guessed from its HA icon, name and entity id (German and English).
 // The order matters: "Wärmepumpe" must win over "Pumpe", "Warmwasser" over "Wasser"/"Heizung".
 const GUESS = [
   ["heatpump", /w(ä|ae)rmepumpe|heat[-_ ]?pump|\bwp\b/],
+  ["sauna", /sauna|dampfbad|steam[-_ ]?room/],
   ["water", /warmwasser|boiler|water[-_ ]?heater|hot[-_ ]?water|durchlauf|therme|water-boiler/],
   ["heat", /heiz|fbh|fu(ß|ss)boden|floor|heater|heating|radiator|infrarot/],
   ["fan", /klima|air[-_ ]?con|\bac\b|l(ü|ue)ft|ventil|\bfan\b|hvac|dehumid|entfeucht/],
-  ["washer", /wasch|washer|washing|trockner|dryer|tumble|sp(ü|ue)l|dish/],
+  ["dryer", /trockner|dryer|tumble/],
+  ["dish", /sp(ü|ue)lmaschine|geschirr|dish/],
+  ["washer", /wasch|washer|washing/],
   ["fridge", /k(ü|ue)hl|gefrier|fridge|freezer/],
-  ["cook", /herd|ofen|oven|stove|koch|cook|induktion|k(ü|ue)che|kitchen|kettle|toaster|coffee|kaffee/],
-  ["server", /server|\bnas\b|rack|netzwerk|network|router|switch\b/],
+  ["coffee", /kaffee|coffee|espresso|siebtr(ä|ae)ger/],
+  ["cook", /herd|ofen|oven|stove|koch|cook|induktion|k(ü|ue)che|kitchen|kettle|toaster/],
+  ["wifi", /router|wlan|wi-?fi|fritz|internet|modem/],
+  ["server", /server|\bnas\b|rack|netzwerk|network|switch\b/],
   ["pc", /schreibtisch|desk|\bpc\b|computer|b(ü|ue)ro|office|monitor|laptop|workstation/],
   ["tv", /\btv\b|fernseh|television|beamer|projector|media|multimedia|sonos|speaker/],
   ["light", /licht|light|lamp|leucht|bulb/],
   ["pool", /pool|teich|pond|pumpe|pump/],
+  ["bike", /e[-_ ]?bike|fahrrad|pedelec|\bbike\b|scooter/],
+  ["tools", /werkstatt|workshop|werkzeug|\btools?\b|kompressor|compressor|s(ä|ae)ge|schwei(ß|ss)/],
+  ["garage", /garage/],
   ["car", /wallbox|auto\b|\bcar\b|ev[-_ ]?charger/],
 ];
 export function guessIcon(...hints) {

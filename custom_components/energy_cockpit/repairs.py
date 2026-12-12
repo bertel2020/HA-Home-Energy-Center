@@ -1,4 +1,4 @@
-"""Problems with the car and the wallbox as notes in Home Assistant's repairs.
+"""Problems with the car, the wallbox and the balcony battery as notes in Home Assistant's repairs.
 
 Only what lasts: a value away for a moment is no repair. Each note goes away by itself as soon
 as the problem is gone. Nothing here can be fixed by a click; the note says what to look at.
@@ -78,6 +78,25 @@ def sync(hass: HomeAssistant, entry_id: str, want: dict[str, dict[str, str]], sh
             del shown[key]
 
 
+BANK_FOREIGN = "bank_foreign"
+
+
+def sync_bank(hass: HomeAssistant, entry_id: str, want: dict[str, str] | None, shown: dict[str, dict[str, str]]) -> None:
+    """The note that the balcony battery was set by someone else and the control waits: there
+    while it waits, gone once the user takes over again or switches the control off."""
+    issue_id = f"{entry_id}_{BANK_FOREIGN}"
+    if want is not None:
+        if shown.get(BANK_FOREIGN) != want:
+            ir.async_create_issue(
+                hass, DOMAIN, issue_id, is_fixable=False, is_persistent=False, severity=ir.IssueSeverity.WARNING,
+                translation_key=BANK_FOREIGN, translation_placeholders=want,
+            )
+            shown[BANK_FOREIGN] = want
+    elif BANK_FOREIGN in shown:
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
+        del shown[BANK_FOREIGN]
+
+
 def remove_all(hass: HomeAssistant, entry_id: str) -> None:
-    for key in ISSUES:
+    for key in (*ISSUES, BANK_FOREIGN):
         ir.async_delete_issue(hass, DOMAIN, f"{entry_id}_{key}")
