@@ -283,7 +283,7 @@ export const SETTINGS_STYLE = `
 .st-head b{flex:1;min-width:0;font-size:13px;font-weight:600;line-height:1.3;hyphens:auto;overflow-wrap:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .st-foot{margin-top:auto;display:flex;flex-direction:column;gap:3px;min-width:0}
 .st-val{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.st-val.st-long{font-size:14px}
+.st-val.st-long{font-size:14px;line-height:1.3;white-space:normal;overflow-wrap:break-word}
 .st-val small{font-size:12px;font-weight:500;color:var(--faint)}
 .st-meta{font-size:11.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .st-meta.st-two{white-space:normal}
@@ -649,7 +649,7 @@ export class SettingsView {
     const f = FIELDS[k], d = this.draft, t = this.t;
     if (f.t === "num") {
       const ent = d[`${k}_entity`];
-      if (ent) return { val: this._val(ent), meta: ent };
+      if (ent) return { val: this._val(ent), meta: this._name(ent), id: ent };
       const v = d[k] ?? f.def;
       return v == null ? null : { val: `${Number(v).toLocaleString(this._locale, { maximumFractionDigits: 2 })} ${f.unit}`, meta: t("set.tile.fixed") };
     }
