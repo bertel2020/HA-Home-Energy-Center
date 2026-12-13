@@ -1189,7 +1189,7 @@ export const CARX_STYLE = `
 .xcols .xright{padding-top:14px;align-self:stretch}
 
 #xtp>.nev.slog{margin-top:10px}#xtp>.xsub{margin-top:14px}
-.xhist{container-type:inline-size;padding-top:12px;max-width:1100px;font-variant-numeric:tabular-nums}
+.xhist{container-type:inline-size;padding-top:12px;font-variant-numeric:tabular-nums}
 .xlh{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 16px;margin-bottom:8px;font-size:13px;color:var(--mute)}.xlh p{margin:0}
 .xlh label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}.xlh input{margin:0;accent-color:var(--ev)}
 .xlt{border:1px solid var(--rule);border-radius:12px;overflow:hidden}.xlt>*+*{border-top:1px solid var(--rule)}
@@ -1216,7 +1216,7 @@ export const CARX_STYLE = `
 .xlive{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--ev) 16%,transparent);color:var(--ev);font-size:11px;letter-spacing:.04em}.xlive.oth{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--mute)}
 .car.x .carcols{margin-top:0}
 .car.x .carset .cs{padding:16px 0}
-.xset{container-type:inline-size;max-width:1100px}
+.xset{container-type:inline-size}
 .xsets{columns:2;column-gap:28px;padding-top:14px}
 .xsets>section{break-inside:avoid;margin-bottom:14px}
 .xsets>.w{--hue:var(--warnc)}.xsets>.e{--hue:var(--ev)}.xsets>.g{--hue:var(--grid)}.xsets>.p{--hue:var(--pv)}.xsets>.m{--hue:var(--mute)}

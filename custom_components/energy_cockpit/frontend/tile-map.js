@@ -258,7 +258,7 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
 .tm.v::before,.tm.v>.ln{display:none}
 .tm.v .col{grid-column:1}.tm.v .mid{grid-column:1;gap:12px}
 .tm.v .src{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.tm.v .src h4,.tm.v .src .idle-row,.tm.v .src .tile.wide{grid-column:1/-1}
+.tm.v .src h4,.tm.v .src .tile.wide{grid-column:1/-1}
 .tm.v .hub{width:184px}.tm.v .hub .disc{inset:14px}.tm.v .hub b{font-size:30px}.tm.v .hub.long b{font-size:24px}.tm.v .hub small{font-size:12px}
 .tm.v .hub .hub-own{margin-top:6px;padding:3px 9px}
 .tm.v .src .tile{padding:12px}
@@ -364,10 +364,12 @@ export class TileMap {
     if (grp) ordered.sort((a, b) => (a.grp === "sur") - (b.grp === "sur"));
     const all = [...sources, ...ordered];
     this.byKey = new Map(all.map((s) => [s.k, s]));
-    const groups = [sources, ordered].map((stations) => ({
-      visible: stations.filter((s) => s.value > 0 || s.na || s.keep),
-      idle: stations.filter((s) => !(s.value > 0) && !s.na && !s.keep),
-    }));
+    // Sources always keep their tile, at rest too; only idle consumers shrink to chips.
+    const busy = (s) => s.value > 0 || s.na || s.keep;
+    const groups = [
+      { visible: sources, idle: [] },
+      { visible: ordered.filter(busy), idle: ordered.filter((s) => !busy(s)) },
+    ];
     if (this.sel && this.sel !== "house" && !all.some((s) => s.k === this.sel)) {
       this.sel = null;
       this.opts.onSelect?.(null);

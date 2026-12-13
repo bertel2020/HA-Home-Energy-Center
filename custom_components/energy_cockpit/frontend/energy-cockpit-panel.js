@@ -1238,7 +1238,6 @@ class EnergyCockpitPanel extends HTMLElement {
       sources.push({ k, id: bat.id, label, sub, state, pill: t(`pill.${state}`), soc: bat.soc, reserve: bat.reserve, value: v, c: charging ? "bat-in" : "bat", icon: mods?.icon || "bat", dir: takes ? "out" : "in", lanes,
         sunAc, toHouse: s.battery_to_house * out, toGrid: s.battery_to_grid * out,
         ...(mods ? { bank: mods, flow: Math.abs(ac) } : {}),
-        keep: bat.soc != null || !!mods && (mods.na || mods.w > 0 || ac !== 0), // the charge level matters even while the battery rests
         series: this._series(soc, { lo: 0, hi: 100, unit: "pct" }) });
     };
     const bal = d.sources.balcony, bc = s.bank_charge ?? 0, bd = s.bank_discharge ?? 0;
