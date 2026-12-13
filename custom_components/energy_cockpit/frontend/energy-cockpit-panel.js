@@ -2267,20 +2267,30 @@ class EnergyCockpitPanel extends HTMLElement {
     box.hidden = tab !== "set" || this._xFold;
     if (box.hidden) { this._put(box, ""); return; }
     {
-      // Each setting as a rule that reads as a sentence, its value in a stepper on the right.
+      // Short rows in groups by topic, the value on the right; longer explanations sit behind "i".
       const modes = ev.mode_options || [];
       const tv = this._svVal("goal", this._tgtDraft ?? ev.target ?? 20), ms = this._svVal("min", set.min_soc ?? 0);
       const cap = this._svVal("cap", set.price_cap ?? null), lim = ev.car_limit != null && ev.car_limit > 0 ? ev.car_limit : null;
       const pctTxt = (v) => (v ? `${Math.round(v)} %` : t("sched.none"));
       const step = (k, out, n) => `<span class="xstep"><button type="button" data-x="sv" data-k="${k}" data-d="-1" aria-label="${esc(t("x.r.less", { n }))}"${dis}>−</button>${out}<button type="button" data-x="sv" data-k="${k}" data-d="1" aria-label="${esc(t("x.r.more", { n }))}"${dis}>+</button></span>`;
-      const row = (ic, cls, head, sub, ctl, extra = "") => `<li><span class="ic ${cls}">${uiIcon(ic, 18)}</span><p>${head}<small>${sub}</small></p>${ctl}${extra}</li>`;
-      // An info button in a rule's head: the button stands in the sentence, its popover after it, outside the <p>.
+      const row = (head, sub, ctl, extra = "") => `<li><p>${head}${sub ? `<small>${sub}</small>` : ""}</p>${ctl}${extra}</li>`;
+      // An info button behind a row's name: the button stands beside the name, its popover after the <p>.
       const tip = (text, label) => { const h = info(esc(text), label), i = h.indexOf("<div popover"); return [h.slice(0, i), h.slice(i)]; };
-      html = `<ul class="xrules">`;
-      html += row("bolt", "w", esc(t("x.rule.min")), esc(t("x.r.minSub")), step("min", `<output>${esc(pctTxt(ms))}</output>`, t("sched.min")));
-      html += row("target", "e", esc(t("x.r.goal")), esc(t("x.r.goalSub")), step("goal", `<output>${tv != null ? `${Math.round(tv)} %` : "–"}</output>`, t("x.set.std")));
+      const group = (cls, ic, title, rows) => (rows ? `<section class="${cls}"><h4>${uiIcon(ic, 16)}${esc(t(title))}</h4><ul class="xrules">${rows}</ul></section>` : "");
+      // A switch with its name as the label; the info button stays outside the label.
+      const flip = (id, on, name, sub, how) => {
+        const [b, pop] = tip(how, name);
+        return row(`<label for="${id}">${esc(name)}</label>${b}`, esc(sub), `<span class="tgl"><input type="checkbox" role="switch" id="${id}"${on ? " checked" : ""}${dis}></span>`, pop);
+      };
+      let goals = "", price = "", sun = "", car = "", behave = "";
+      goals += row(esc(t("x.rule.min")), esc(t("x.r.minSub")), step("min", `<output>${esc(pctTxt(ms))}</output>`, t("sched.min")));
+      goals += row(esc(t("x.r.goal")), esc(t("x.r.goalSub")), step("goal", `<output>${tv != null ? `${Math.round(tv)} %` : "–"}</output>`, t("x.set.std")));
       // The car's own limit, read from the car: it explains why "full" may mean less than 100 %.
-      if (lim != null) html += row("lock", "m", esc(t("x.r.lim")), esc(ev.car_limit_raised != null ? t("x.set.carLimitRaised", { p: `${Math.round(ev.car_limit_raised)} %` }) : t(ev.car_limit_writable ? "x.set.carLimitWrite" : "x.set.carLimitHint")), `<span class="ro">${Math.round(lim)} %</span>`);
+      if (lim != null) {
+        const [b, pop] = tip(t(ev.car_limit_writable ? "x.set.carLimitWrite" : "x.set.carLimitHint"), t("x.r.lim"));
+        goals += row(esc(t("x.r.lim")) + b, ev.car_limit_raised != null ? esc(t("x.set.carLimitRaised", { p: `${Math.round(ev.car_limit_raised)} %` })) : "", `<span class="ro">${Math.round(lim)} %</span>`, pop);
+      }
+      goals += flip("gentle", set.gentle, t("sched.gentle"), t("sched.gentleShort"), t("sched.gentleHint"));
       // The price limit with the next 24 hours of prices: the green hours it always charges in.
       const pr = this._dayPrices(), n = cap == null || !pr ? null : pr.filter((p) => p <= cap + 1e-6).length;
       const capIn = `<span class="pin"><input id="pcap" type="number" inputmode="decimal" step="0.5" min="-50" max="100" value="${cap == null ? "" : +(cap * 100).toFixed(1)}" placeholder="${esc(t("sched.none"))}" aria-label="${esc(t("sched.cap"))}"${dis}><span>ct</span></span>`;
@@ -2289,7 +2299,8 @@ class EnergyCockpitPanel extends HTMLElement {
       const hi = pr ? Math.max(...pr, 0.01) : 1;
       const mini = cap != null && pr ? `<span class="xmini" aria-hidden="true">${pr.map((p) => `<i class="${p <= cap + 1e-6 ? "in" : ""}" style="height:${Math.max(4, Math.round(Math.max(0, p) / hi * 100))}%"></i>`).join("")}</span>` : "";
       const clr = cap != null && admin ? `<button type="button" class="xclr" data-x="sv" data-k="cap" data-d="0" aria-label="${esc(t("x.r.capOff"))}">${uiIcon("close", 14)}</button>` : "";
-      html += row("euro", "g", esc(t("x.rule.cap")), esc(capSub), `<span class="xcapc">${step("cap", capIn, t("sched.cap"))}${clr}</span>`, mini);
+      const [pb, pp] = tip(t("x.r.capHow"), t("sched.cap"));
+      price += row(esc(t("sched.cap")) + pb, esc(capSub), `<span class="xcapc">${step("cap", capIn, t("sched.cap"))}${clr}</span>`, mini + pp);
       // Charging losses: learned from the car's readings, or a fixed value.
       if (ev.eff && ev.capacity_kwh) {
         const f = ev.eff, fixed = this._svVal("loss", set.loss_fixed ?? null), loss = fixed ?? Math.round((1 - f.eta) * 100);
@@ -2297,17 +2308,15 @@ class EnergyCockpitPanel extends HTMLElement {
         const sub = fixed != null ? t("x.r.lossFixed") : f.n >= 3 ? t("x.r.lossLearned", { by }) : t("x.r.lossNone", { n: f.n, p: loss });
         const clrL = fixed != null && admin ? `<button type="button" class="xclr" data-x="sv" data-k="loss" data-d="0" aria-label="${esc(t("x.r.lossLearn"))}">${uiIcon("close", 14)}</button>` : "";
         const [lb, lp] = fixed == null && f.n < 3 ? tip(t("x.r.lossHow"), t("x.r.loss")) : ["", ""];
-        html += row("battery", "m", esc(t("x.r.loss")) + lb, esc(sub), `<span class="xcapc">${step("loss", `<output>${loss} %</output>`, t("x.r.loss"))}${clrL}</span>`, lp);
+        car += row(esc(t("x.r.loss")) + lb, esc(sub), `<span class="xcapc">${step("loss", `<output>${loss} %</output>`, t("x.r.loss"))}${clrL}</span>`, lp);
       }
       // Consumption: from the car's sensor, learned from its drives, or the number in the settings.
       if (ev.cons && (ev.cons.odometer || ev.cons.n)) {
         const c = ev.cons, per = (v) => `${v.toLocaleString(lc, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kWh/100 km`;
         const sub = c.from === "sensor" ? t("x.r.consSensor") : c.from === "learned" ? t("x.r.consLearned", { n: c.n }) : t("x.r.consNone", { n: c.n });
         const [cb, cpp] = c.from !== "sensor" && c.from !== "learned" ? tip(t("x.r.consHow"), t("x.r.cons")) : ["", ""];
-        html += row("car", "e", esc(t("x.r.cons")) + cb, esc(sub), `<span class="ro">${esc(per(c.from === "learned" ? c.learned : ev.consumption))}</span>`, cpp);
+        car += row(esc(t("x.r.cons")) + cb, esc(sub), `<span class="ro">${esc(per(c.from === "learned" ? c.learned : ev.consumption))}</span>`, cpp);
       }
-      html += `<li class="tg"><span class="ic e">${uiIcon("leaf", 18)}</span><label class="tgl" for="gentle"><span><b>${esc(t("sched.gentle"))}</b><small>${esc(t("sched.gentleHint"))}</small></span><input type="checkbox" role="switch" id="gentle"${set.gentle ? " checked" : ""}${dis}></label></li>`;
-      html += "</ul>";
       // Solar charging, while the cockpit drives the wallbox itself: how much has to be sun,
       // whether the home battery may help, and what plugging in starts with.
       if (ev.charger) {
@@ -2315,18 +2324,22 @@ class EnergyCockpitPanel extends HTMLElement {
         const full = ev.min_pv_kw ? ev.min_pv_kw / ((set.pv_share ?? 100) / 100) : null;
         const kwT = (v) => `${v.toLocaleString(lc, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kW`;
         const sunKw = full != null ? full * share / 100 : null, gridKw = full != null ? full - sunKw : null;
-        html += `<p class="xgrp">${esc(t("x.grp.sun"))}</p><ul class="xrules">`;
-        html += row("sun", "p", esc(t("x.r.share")), esc(share >= 100 || full == null ? t("x.r.shareAll") : t("x.r.shareSub", { a: kwT(sunKw), b: kwT(gridKw) })),
+        sun += row(esc(t("x.r.share")), esc(share >= 100 || full == null ? t("x.r.shareAll") : `${t("x.r.sun")} ${kwT(sunKw)} · ${t("x.r.grid")} ${kwT(gridKw)}`),
           step("share", `<output>${share} %</output>`, t("x.r.shareN")),
-          full != null ? `<span class="xneed" aria-hidden="true"><i class="s" style="width:${share}%"></i><i class="g" style="width:${100 - share}%"></i></span>`
-            + `<span class="xneedk"><span><i class="s"></i>${esc(t("x.r.sun"))} <b>${esc(kwT(sunKw))}</b></span><span><i class="g"></i>${esc(t("x.r.grid"))} <b>${esc(kwT(gridKw))}</b></span></span>` : "");
-        if (this._data.sources?.battery || this._data.sources?.balcony) html += row("battery", "b", esc(t("x.r.bat")), esc(t(bat == null ? "x.r.batOff" : "x.r.batOn")), step("bat", `<output>${bat == null ? esc(t("x.r.never")) : `${bat} %`}</output>`, t("x.r.batN")));
-        html += `<li><span class="ic e">${uiIcon("plug", 18)}</span><p>${esc(t("x.r.plug"))}<small>${esc(t(`x.r.plug.${plug}`))}</small></p>`
-          + `<span class="seg xplug" role="group" aria-label="${esc(t("x.r.plug"))}">${["last", "smart", "now", "off"].map((k) => `<button type="button" data-x="plug-${k}" aria-pressed="${plug === k}"${dis}>${esc(t(k === "last" ? "x.plug.last" : `x.st.${k}`))}</button>`).join("")}</span></li>`;
+          full != null ? `<span class="xneed" aria-hidden="true"><i class="s" style="width:${share}%"></i><i class="g" style="width:${100 - share}%"></i></span>` : "");
+        if (this._data.sources?.battery || this._data.sources?.balcony) {
+          const [b, pop] = tip(t("x.r.batHow"), t("x.r.bat"));
+          sun += row(esc(t("x.r.bat")) + b, esc(t(bat == null ? "x.r.batOff" : "x.r.batOn")), step("bat", `<output>${bat == null ? esc(t("x.r.never")) : `${bat} %`}</output>`, t("x.r.batN")), pop);
+        }
+        behave += row(esc(t("x.r.plug")), esc(t(`x.r.plug.${plug}`)), `<span class="seg xplug" role="group" aria-label="${esc(t("x.r.plug"))}">`
+          + `${["last", "smart", "now", "off"].map((k) => `<button type="button" data-x="plug-${k}" aria-pressed="${plug === k}"${dis}>${esc(t(k === "last" ? "x.plug.last" : `x.st.${k}`))}</button>`).join("")}</span>`);
         // Dry run beside another control: the cockpit works everything out, but switches nothing.
-        html += `<li class="tg"><span class="ic m">${uiIcon("motion", 18)}</span><label class="tgl" for="dry"><span><b>${esc(t("x.r.dry"))}</b><small>${esc(t("x.r.dryHint"))}</small></span><input type="checkbox" role="switch" id="dry"${set.dry_run ? " checked" : ""}${dis}></label></li>`;
-        html += "</ul>";
+        behave += flip("dry", set.dry_run, t("x.r.dry"), t("x.r.dryShort"), t("x.r.dryHint"));
       }
+      html = `<div class="xset"><div class="xsets">`
+        + group("e", "target", "x.grp.goal", goals) + group("g", "euro", "x.grp.price", price) + group("p", "sun", "x.grp.sun", sun)
+        + group("m", "car", "x.grp.car", car) + group("m", "plug", "x.grp.behave", behave)
+        + `</div></div>`;
       // Switching the wallbox by hand is only offered here when the tiles cannot drive it.
       if (modes.length && !sc?.can_auto && !sc?.auto) html += `<section class="cs"><h4 id="modelbl">${esc(t("x.set.wb"))}</h4><div class="seg full" role="group" aria-labelledby="modelbl">`
         + modes.map((x) => `<button type="button" data-mode="${esc(x)}" aria-pressed="${x === ev.mode}"${dis}>${esc(modeName(x))}</button>`).join("") + `</div><p class="rest">${esc(t("x.set.wbHint"))}</p></section>`;
