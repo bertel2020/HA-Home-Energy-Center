@@ -27,6 +27,7 @@ const EVENT_COLOR = { bat_reserve: "bat", bat_full: "bat-in", bal_reserve: "bat"
 const SCHEMES = ["zeitarchiv", "home_assistant", "modern"];
 const MODE_KEY = "energy-cockpit-mode";
 const FOLD_KEY = "energy-cockpit-car-tabs-folded";
+const IDLE_KEY = "energy-cockpit-log-idle-hidden";
 const MODES_LOOK = ["auto", "light", "dark"];
 // The integration's icon (brand/icon.png) as a vector, so it stays sharp in the menu bar.
 const LOGO = (id) => `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#173839"/><stop offset="1" stop-color="#0B2025"/></linearGradient></defs>`
@@ -339,17 +340,18 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .banner .lnk{margin-left:auto;flex:none;background:none;border:0;padding:0 2px;font:inherit;font-weight:600;color:var(--accent);cursor:pointer;text-decoration:underline}
 .sched{margin-top:16px;padding-top:14px;border-top:1px solid var(--rule)}.carh{flex-wrap:wrap;row-gap:12px;align-items:center}.carh .cico{width:44px;height:44px;border-radius:12px}.carh .cico svg{width:24px;height:24px}.carn{flex:1 1 200px;min-width:0}.carn h3{margin:0;font-size:22px;font-weight:650;line-height:1.2}.cst{display:block;margin-top:2px;font-size:14px;color:var(--mute)}.cst.on{color:color-mix(in srgb,var(--ev) 70%,var(--ink));font-weight:600}.csrc{display:block;margin-top:2px;font-size:13px;color:var(--faint)}.autob{flex:0 1 330px;display:flex;flex-direction:column;align-items:stretch;padding:10px 14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--ev) 35%,var(--rule));background:color-mix(in srgb,var(--ev) 8%,var(--surface))}.autob .tgl{margin:0}.autob .tgl b{font-size:15px}.autob.off,.autob.need{border-color:var(--rule);background:var(--surface)}.autob.paused{border-color:color-mix(in srgb,var(--warnc) 45%,var(--rule));background:color-mix(in srgb,var(--warnc) 9%,var(--surface))}.autob.paused .tgl input:checked{background:var(--warnc)}.autob .lnk{align-self:flex-start;margin-top:4px;padding-left:0}.autob .tgl input:disabled{opacity:.5;cursor:not-allowed}.car #carbody>.line{margin:56px 11px 26px}@media (max-width:620px){.autob{flex-basis:100%}}.sched>.chead{margin-bottom:0}.sched .chead h4{margin:0;font-size:15px;font-weight:600;flex:1}
 #au *{font-variant-numeric:tabular-nums}
-.evlog .evcur{margin:6px 0 0;color:var(--ev);font-weight:600}.evlog .evq{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:14px 0 20px}.evlog .evlab{font-weight:600}.evlog .stats+.chart{margin-top:24px}
-.evlog .evper{margin-left:auto;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px 12px}.evlog .evstep b{font-size:15px}
+.evlog .evcur{margin:-10px 0 16px;color:var(--ev);font-weight:600}.evlog .evhw{container-type:inline-size;position:relative;z-index:3;margin-bottom:18px}.evlog .evhead{display:grid;grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr);align-items:center;gap:10px 14px}.evlog .evhead>.chead{justify-self:start;margin:0}.evlog .evhead>.chead h3{flex:none}.evlog .evhead>.evcar,.evlog .evhead>.evcn{justify-self:center}.evlog .evlab{font-weight:600}.evlog .stats+.chart{margin-top:24px}
+.evlog .evper{justify-self:end;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px 12px}.evlog .evstep b{font-size:15px}
 .evlog .evcn{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:600}.evlog .evcn svg,.evlog .evcar .ddb>svg:first-child{color:var(--ev)}
 .evlog .evcar .ddb{background:var(--surface-alt);border-color:transparent}.evlog .evcar .ddb:hover{border-color:var(--rule-strong)}
 .evlog .evcar .ddm{left:0;right:auto;min-width:260px}.evlog .evcar .ddm small{margin-left:auto;padding-left:16px;font-size:13px;font-weight:400;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
-.evlog .evsum{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}.evlog .evsum b{font-family:var(--sans);font-size:36px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.evlog .evsum span{color:var(--mute);font-size:15px}
+.evlog .evsum{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}.evlog .evsum b{font-family:var(--sans);font-size:29px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.evlog .evsum span{color:var(--mute);font-size:15px}
 .evlog .evmix{display:flex;gap:2px;height:10px;margin:14px 0 8px;border-radius:5px;overflow:hidden}.evlog .evmix i{min-width:3px;background:var(--c)}
 .evlog .evmixl{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute)}.evlog .evmixl span{display:flex;align-items:center;gap:6px}.evlog .evmixl i{width:8px;height:8px;border-radius:2px;background:var(--c)}.evlog .evmixl b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
 .evlog .evnums{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:18px}.evlog .evnums+.chart{margin-top:28px}
-@media (max-width:600px){.evlog .evnums{grid-template-columns:repeat(2,minmax(0,1fr))}.evlog .evnums>:last-child:nth-child(odd){grid-column:1/-1}}
-@media (max-width:600px){.evlog .evper{margin-left:0;width:100%}.evlog .evper .evstep{width:100%;justify-content:space-between}.evlog .evper .seg{display:flex;width:100%}.evlog .evper .seg button{flex:1;justify-content:center;padding-inline:4px}}.evlog .evcsv{display:flex;flex-wrap:wrap;gap:8px}.evl li>span:first-child{min-width:0}.evl .evn small{white-space:nowrap}.evlog .evm{margin:12px 0 0;font-weight:600}.evlog .evh{margin:18px 0 8px;font-size:15px;font-weight:600}
+@media (max-width:600px){.evlog .evsum b{font-size:25px}.evlog .evnums{grid-template-columns:repeat(2,minmax(0,1fr))}.evlog .evnums>:last-child:nth-child(odd){grid-column:1/-1}}
+@container (max-width:960px){.evlog .evhead{grid-template-columns:minmax(0,1fr) auto}.evlog .evhead>.evper{grid-column:1/-1;justify-self:stretch}}@container (max-width:420px){.evlog .evhead>.evcar,.evlog .evhead>.evcn{grid-column:1/-1;justify-self:start}}
+@media (max-width:600px){.evlog .evper{width:100%}.evlog .evper .evstep{width:100%;justify-content:space-between}.evlog .evper .seg{display:flex;width:100%}.evlog .evper .seg button{flex:1;justify-content:center;padding-inline:4px}}.evlog .evcsv{display:flex;flex-wrap:wrap;gap:8px}.evl li>span:first-child{min-width:0}.evl .evn small{white-space:nowrap}.evlog .evm{margin:12px 0 0;font-weight:600}.evlog .evh{margin:18px 0 8px;font-size:15px;font-weight:600}
 .evp{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.evp th{font-size:12px;font-weight:600;color:var(--mute);text-align:right;padding:4px 6px}.evp th:first-child,.evp td:first-child{text-align:left;padding-left:0}.evp td{text-align:right;padding:8px 6px;border-top:1px solid var(--rule)}.evpw{overflow-x:auto}.xstat .why{display:block;margin-top:2px;font-size:13px;color:var(--mute)}.evcsv{margin:12px 0 0}.evl{list-style:none;margin:0;padding:0}.evl li{display:grid;grid-template-columns:minmax(0,1fr) 64px 6.5em 6.5em;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--rule)}
 .evl b{display:block;font-weight:600;font-size:14px}.evl small{display:block;color:var(--mute);font-size:13px}.evl .evn{text-align:right}
 .evbar{display:flex;height:8px;border-radius:4px;background:var(--surface-alt);overflow:hidden}.evbar i{display:block;height:100%;background:var(--c)}
@@ -510,6 +512,7 @@ class EnergyCockpitPanel extends HTMLElement {
     this._xGoal = null; // goal dragged in view B, not applied yet
     this._xTab = "plan"; // the car card's tab: plan, set or sess
     this._xFold = localStorage.getItem(FOLD_KEY) === "1"; // the tabs' content folded away
+    this._hideIdle = localStorage.getItem(IDLE_KEY) === "1"; // the log without the entries outside any charge
     this._hv = {}; // hover read-outs of the charts, by the key in their data-hv attribute
     this._idx = null; // selected hour index, null = live
     this._histAt = 0;
@@ -2198,8 +2201,14 @@ class EnergyCockpitPanel extends HTMLElement {
     box.addEventListener("toggle", (e) => {
       if (e.target.id === "logbox") this._logOpen = e.target.open;
       if (e.target.id === "logold") this._logOldOpen = e.target.open;
-      if (e.target.dataset?.idle) (this._idleOpen ||= {})[e.target.dataset.idle] = e.target.open;
+      if (e.target.dataset?.xopen) (this._xOpen ||= {})[e.target.dataset.xopen] = e.target.open;
     }, true);
+    box.addEventListener("change", (e) => {
+      if (e.target.id !== "idlerows") return;
+      this._hideIdle = !e.target.checked;
+      localStorage.setItem(IDLE_KEY, this._hideIdle ? "1" : "0");
+      this._renderCar();
+    });
     box.addEventListener("click", async (e) => {
       const ev = this._data.ev;
       if (!ev) return;
@@ -3185,10 +3194,10 @@ class EnergyCockpitPanel extends HTMLElement {
     const kwh = (v) => this._kwh(v, v < 10 ? 1 : 0);
     const date = (iso, o) => new Date(iso).toLocaleDateString(lc, { ...o, timeZone });
     const hm = (iso) => new Date(iso).toLocaleTimeString(lc, { hour: "2-digit", minute: "2-digit", timeZone });
-    let html = `<div class="chead"><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><h3>${esc(t("evl.title"))}</h3>${info(`${esc(t("evl.about"))}<br><br>${esc(t("evl.savedHint"))}<br><br>${esc(t("evl.autoHint"))}`, t("evl.title"))}</div>`;
-    if (ss.current) html += `<p class="sub evcur">${esc(t("evl.now", { kwh: this._kwh(ss.current.kwh), pv: pct(ss.current.kwh ? (ss.current.pv_kwh + ss.current.bat_kwh) / ss.current.kwh : null) }))}</p>`;
+    const title = `<div class="chead"><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><h3>${esc(t("evl.title"))}</h3>${info(`${esc(t("evl.about"))}<br><br>${esc(t("evl.savedHint"))}<br><br>${esc(t("evl.autoHint"))}`, t("evl.title"))}</div>`;
+    const running = !ss.current ? "" : `<p class="sub evcur">${esc(t("evl.now", { kwh: this._kwh(ss.current.kwh), pv: pct(ss.current.kwh ? (ss.current.pv_kwh + ss.current.bat_kwh) / ss.current.kwh : null) }))}</p>`;
     if (!ss.recent.length && !ss.current) {
-      this._put(box, html + `<p class="sub">${esc(t("evl.none"))}</p>`);
+      this._put(box, title + `<p class="sub">${esc(t("evl.none"))}</p>`);
       return;
     }
     this._loadEvPeriod();
@@ -3227,11 +3236,11 @@ class EnergyCockpitPanel extends HTMLElement {
     } else {
       car = `<span class="evcn">${uiIcon("car", 16)}${esc(carName)}</span>`;
     }
-    // Right: which period, and the unit to step by.
-    html += `<div class="evq">${car}<div class="evper">`
+    // One row: the title, whose charges in the middle, on the right which period and the unit to step by.
+    let html = `<div class="evhw"><div class="evhead">${title}${car}<div class="evper">`
       + (q.unit === "all" ? `<b class="evlab" aria-live="polite">${esc(label())}</b>`
         : `<span class="evstep">${stepBtn(-1, atFirst, 90, t("per.prev"))}<b aria-live="polite">${esc(label())}</b>${stepBtn(1, q.offset >= 0, -90, t("per.next"))}</span>`)
-      + `${seg(t("bal.period"), ["u:day", "u:week", "u:month", "u:year", "u:all"], q.unit, (k) => t(`per.${k}`))}</div></div>`;
+      + `${seg(t("bal.period"), ["u:day", "u:week", "u:month", "u:year", "u:all"], q.unit, (k) => t(`per.${k}`))}</div></div></div>${running}`;
     if (!r) {
       html += this._evrErr ? `<p class="err" role="alert">${esc(t("evl.failed", { e: this._evrErr }))}</p>` : `<p class="rest">${esc(t("evl.loading"))}</p>`;
     } else if (!r.total.n) {

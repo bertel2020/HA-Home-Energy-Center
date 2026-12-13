@@ -424,30 +424,49 @@ function history(P, ev, sc, m) {
     const src = !s.kwh ? "" : t(sun >= 0.8 ? "x.h.sun" : sun <= 0.2 ? "x.h.grid" : "x.h.mix");
     return esc(t("x.h.when", { rel: d === today ? "today" : d === yday ? "yday" : null, day, part }) + (src ? `, ${src}` : ""));
   };
-  const evRows = (list) => list.length ? `<ol>${list.map((r) => `<li style="--c:var(--${r.color})"><i aria-hidden="true"></i><time datetime="${esc(r.at)}">${esc(hm(r.at))}</time><span>${esc(r.main)}${r.n > 1 ? ` <b class="slogn">${esc(t("slog.times", { n: r.n }))}</b>` : ""}${r.sub ? ` <small>· ${esc(r.sub)}</small>` : ""}</span></li>`).join("")}</ol>` : "";
-  const block = (s, i) => {
-    // Energy, cost and solar share of each charge stand in the card Ladevorgänge; here only what the cockpit did.
-    const kwh = s.kwh || 0, to = s.cur ? m.soc ?? s.soc_to : s.soc_to;
-    const meta = [s.cur ? t("x.h.since", { at: hm(s.start) }) : `${hm(s.start)}–${hm(s.end || s.start)}`,
-      kwh > 0.05 ? P._kwh(kwh, kwh < 10 ? 1 : 0) : "", s.soc_from != null && to != null ? `${Math.round(s.soc_from)} → ${pct(to)}` : "", s.cur && ev.w > 0 ? P._fmt(ev.w) : "",
-      s.loss != null ? t("x.h.loss", { p: s.loss }) : ""].filter(Boolean).join(" · ");
-    return `<section class="xses${s.cur ? " cur" : ""}"><div class="xsh"><div><h4>${title(s)}${s.cur ? ` <span class="xlive">${esc(t("x.sess.live"))}</span>` : ""}${s.other ? ` <span class="xlive oth">${esc(t("x.other.name"))}</span>` : ""}</h4><span class="meta">${esc(meta)}</span></div></div>${evRows(own[i])}</section>`;
+  const evRows = (list) => list.length ? `<ol class="xlev">${list.map((r) => `<li style="--c:var(--${r.color})"><i aria-hidden="true"></i><time datetime="${esc(r.at)}">${esc(hm(r.at))}</time><span>${esc(r.main)}${r.n > 1 ? ` <b class="slogn">${esc(t("slog.times", { n: r.n }))}</b>` : ""}${r.sub ? ` <small>· ${esc(r.sub)}</small>` : ""}</span></li>`).join("")}</ol>` : "";
+  // The log keeps only so many entries: for a charge older than the oldest one, nothing is known.
+  const since = sc.log?.length ? ms(sc.log[sc.log.length - 1].at) : Infinity;
+  // What to say about a charge in one line: a problem first, else what started it.
+  const telling = (rs) => rs.find((r) => ["fail", "foreign", "phases_failed", "phases_nostop"].includes(r.k)) || [...rs].reverse().find((r) => r.k === "mode") || rs[rs.length - 1];
+  const row = (s, i) => {
+    // Energy, cost and solar share of each charge stand in the card Ladevorgänge; here mostly what the cockpit did.
+    const kwh = s.kwh || 0, to = s.cur ? m.soc ?? s.soc_to : s.soc_to, rs = own[i];
+    const share = kwh ? ((s.pv_kwh || 0) + (s.bat_kwh || 0)) / kwh : 0;
+    const src = !kwh ? "" : share >= 0.8 ? "sun" : share <= 0.2 ? "grid" : "mix";
+    const what = rs.length ? esc(telling(rs).main) + (rs.length > 1 ? ` <small>${esc(t("x.h.plus", { n: rs.length - 1 }))}</small>` : "")
+      : ms(s.start) >= since ? `<small>${esc(t("x.h.nothing"))}</small>` : `<small aria-label="${esc(t("x.h.unknown"))}">–</small>`;
+    const soc = s.soc_from != null && to != null ? `${Math.round(s.soc_from)} → ${pct(to)}` : "–";
+    const cells = `<span class="d">${src ? `<i class="xsrc ${src}" aria-hidden="true"></i><span class="sr">${esc(t(`x.h.${src}`))}: </span>` : ""}${title(s)}${s.other ? ` <span class="xlive oth">${esc(t("x.other.name"))}</span>` : ""}</span>`
+      + `<span class="z">${esc(s.cur ? t("x.h.since", { at: hm(s.start) }) : `${hm(s.start)}–${hm(s.end || s.start)}`)}</span>`
+      + `<span class="k">${kwh > 0.05 ? esc(P._kwh(kwh, kwh < 10 ? 1 : 0)) : "–"}</span><span class="s">${esc(soc)}</span>`
+      + `<span class="l">${s.loss != null ? `${s.loss} %` : "–"}</span><span class="w">${what}${s.cur && ev.w > 0 ? ` <small>· ${esc(P._fmt(ev.w))}</small>` : ""}</span>`;
+    const cls = `xlrow${s.cur ? " cur" : ""}`;
+    if (!rs.length) return `<div class="${cls}">${cells}<span></span></div>`;
+    const key = `s:${s.start}`;
+    return `<details data-xopen="${esc(key)}"${P._xOpen?.[key] ?? !!s.cur ? " open" : ""}><summary class="${cls}">${cells}${uiIcon("chev", 16)}</summary>${evRows(rs)}</details>`;
   };
-  // Decisions outside any charge, one block per day, folded until opened.
+  // Decisions outside any charge, one thin line per day, folded until opened.
   const idle = [];
   for (const r of loose) {
     const d = P._haDate(r.at), g = idle[idle.length - 1];
     if (g && g.d === d) g.rows.push(r); else idle.push({ d, rows: [r] });
   }
-  const idleBlock = (g) => {
-    const first = g.rows[g.rows.length - 1].at, last = g.rows[0].at, open = !!P._idleOpen?.[g.d];
+  const idleRow = (g) => {
+    const first = g.rows[g.rows.length - 1].at, last = g.rows[0].at;
     const day = g.d === today ? t("dayl.today") : g.d === yday ? t("dayl.yesterday") : new Date(`${g.d}T12:00:00Z`).toLocaleDateString(lc, { weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC" });
-    return `<details class="xses idle" data-idle="${esc(g.d)}"${open ? " open" : ""}><summary><div><h4>${esc(t("x.h.idle"))}</h4><span class="meta">${esc(`${day} ${hm(first)}${first === last ? "" : `–${hm(last)}`} · ${t("x.h.n", { n: g.rows.reduce((a, r) => a + r.n, 0) })}`)}</span></div>${uiIcon("chev", 16)}</summary>${evRows(g.rows)}</details>`;
+    const count = (rs) => rs.reduce((a, r) => a + r.n, 0), restarts = count(g.rows.filter((r) => r.k === "restart"));
+    const text = [`${day.charAt(0).toUpperCase()}${day.slice(1)} ${hm(first)}${first === last ? "" : `–${hm(last)}`}`, t("x.h.idle"),
+      t("x.h.n", { n: count(g.rows) }), restarts > 1 ? t("x.h.restarts", { n: restarts }) : ""].filter(Boolean).join(" · ");
+    return `<details class="xlidle" data-xopen="${esc(g.d)}"${P._xOpen?.[g.d] ? " open" : ""}><summary><span>${esc(text)}</span>${uiIcon("chev", 16)}</summary>${evRows(g.rows)}</details>`;
   };
-  const blocks = [...list.map((s, i) => ({ at: s.cur ? now : ms(s.end || s.start), html: block(s, i) })), ...idle.map((g) => ({ at: ms(g.rows[0].at), html: idleBlock(g) }))]
+  const hide = !!P._hideIdle;
+  const blocks = [...list.map((s, i) => ({ at: s.cur ? now : ms(s.end || s.start), html: row(s, i) })), ...(hide ? [] : idle.map((g) => ({ at: ms(g.rows[0].at), html: idleRow(g) })))]
     .sort((a, b) => b.at - a.at).map((x) => x.html).join("");
-  if (!blocks) return `<div class="xhist"><p class="xsub">${esc(t("x.sess.none"))}</p></div>`;
-  return `<div class="xhist"><p class="xsub">${esc(t("x.h.intro"))}</p>${blocks}`
+  if (!list.length && !idle.length) return `<div class="xhist"><p class="xsub">${esc(t("x.sess.none"))}</p></div>`;
+  const head = `<div class="xlrow xlth" aria-hidden="true">${["charge", "time", "energy", "soc", "loss", "cockpit"].map((k, i) => `<span class="${"dzkslw"[i]}">${esc(t(`x.h.c.${k}`))}</span>`).join("")}<span></span></div>`;
+  return `<div class="xhist"><div class="xlh"><p>${esc(t("x.h.intro"))}</p>${idle.length ? `<label><input type="checkbox" id="idlerows"${hide ? "" : " checked"}> ${esc(t("x.h.showIdle"))}</label>` : ""}</div>`
+    + (blocks ? `<div class="xlt">${head}${blocks}</div>` : "")
     + `<p class="rest xhmore">${esc(t("x.h.more"))} <button type="button" class="xlink" data-x="to-evlog">${esc(t("x.h.toLog"))}</button></p></div>`;
 }
 
@@ -827,7 +846,7 @@ function viewB(P, ev, sc, m) {
   // The goal slider only when the bar cannot be dragged (charge level unknown).
   // On top: the car and its charge with the goal, how to charge; then the tabs.
   // When it leaves stands in the plan tab. The goal slider only when the bar cannot be dragged.
-  const how = `<div class="xsec xhow"><div class="qh"><h4>${esc(t("x.howQ"))}</h4></div>${options(P, m)}</div>`;
+  const how = `<div class="xsec xhow">${options(P, m)}</div>`;
   const st = statusParts(P, m);
   // The own car's level does not rise although the wallbox charges: maybe another car.
   const ohint = ev.other_hint && m.admin ? `<div class="xohint" role="status"><span>${esc(ev.other_hint === "plug" ? t("x.other.hintPlug", { name: ev.name }) : t("x.other.hint", { name: ev.name, kwh: P._kwh(ev.plug_kwh || 0, 1) }))}</span><button type="button" data-sched="other-1">${esc(t("x.other.yes"))}</button></div>` : "";
@@ -990,23 +1009,23 @@ export const CARX_STYLE = `
 .xed .acts{margin-top:12px}
 .car.x.vb .xtop{padding-bottom:0}
 .btn.sm{min-height:32px;padding:4px 12px;font-size:14px}
-.xbar{padding:6px 0 12px}
+.xbar{padding:0 0 12px}
 .carh .cst.pill{display:inline-flex;align-items:center;gap:7px;width:max-content;max-width:100%;margin-top:4px;padding:3px 11px;border-radius:99px;background:var(--surface-alt);font-size:13px;font-weight:600;color:var(--mute)}
 .carh .cst.pill i{flex:none;width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.7}
 .carn:has(>.cst.pill){display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}.carn:has(>.cst.pill) h3{margin-right:4px}.carn:has(>.cst.pill) h3{flex:0 1 auto}.carn:has(>.cst.pill) .csrc{flex-basis:100%;margin-top:0}.carh .cst.pill{margin-top:0}
 .carh .cst.pill.plug{color:var(--ink)}.carh .cst.pill.plug i{background:var(--ev);opacity:1}
 .carh .cst.pill.on{background:color-mix(in srgb,var(--ev) 14%,var(--surface));color:color-mix(in srgb,var(--ev) 72%,var(--ink))}
 .carh .cst.pill.on i{opacity:1;animation:xpulse 1.6s ease-in-out infinite}
-.xhero{display:flex;flex-wrap:wrap;align-items:last baseline;justify-content:space-between;gap:8px 24px;margin:16px 14px 14px}
+.xhero{display:flex;flex-wrap:wrap;align-items:last baseline;justify-content:space-between;gap:8px 24px;margin:6px 14px 12px}
 .xhero p{margin:0}
 .xhero .hv{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
-.xhero .xn{font:600 34px/1 var(--sans);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-.xhero .xn u{text-decoration:none;font-size:20px;margin-left:2px;color:var(--mute)}
+.xhero .xn{font:600 29px/1 var(--sans);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.xhero .xn u{text-decoration:none;font-size:17px;margin-left:2px;color:var(--mute)}
 .xhero .xn.goal{color:color-mix(in srgb,var(--ev) 72%,var(--ink))}.xhero .xn.warn{color:var(--warnc)}
 .xhero .xn.draft{text-decoration:underline dotted 2px;text-underline-offset:6px}
-.xhero .apx{font:600 24px/1 var(--sans);color:var(--mute);margin-right:-6px;font-variant-numeric:tabular-nums}
+.xhero .apx{font:600 20px/1 var(--sans);color:var(--mute);margin-right:-6px;font-variant-numeric:tabular-nums}
 .xhero .km{font-size:14px;color:var(--mute)}
-.xhero .arr{margin:0 2px;font-size:22px;line-height:1;color:var(--faint);transform:translateY(-3px)}
+.xhero .arr{margin:0 2px;font-size:19px;line-height:1;color:var(--faint);transform:translateY(-3px)}
 .xwhen{display:flex;flex-direction:column;align-items:flex-end;text-align:right}
 .xwhen b{font-size:15px;font-weight:600}.xwhen span{font-size:13px;color:var(--mute)}
 .xwhen .ok{color:var(--ok);font-weight:600}.xwhen .bad{color:var(--warnc);font-weight:600}
@@ -1052,7 +1071,7 @@ export const CARX_STYLE = `
 @keyframes xglow{0%,100%{box-shadow:0 0 0 2px var(--ev),0 0 6px 1px color-mix(in srgb,var(--ev) 40%,transparent)}50%{box-shadow:0 0 0 2px var(--ev),0 0 16px 5px color-mix(in srgb,var(--ev) 62%,transparent)}}
 @keyframes xpulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
 @media (prefers-reduced-motion:reduce){.cbar .pl.mv,.cbar.chg .edge,.carh .cst.pill.on i{animation:none}}
-@media (max-width:600px){.carh{align-items:flex-start}.xhero .xn{font-size:28px}.xhero .xn u{font-size:16px}.xwhen{align-items:flex-start;text-align:left;width:100%}.xbhint{text-align:left}}
+@media (max-width:600px){.carh{align-items:flex-start}.xhero .xn{font-size:25px}.xhero .xn u{font-size:15px}.xwhen{align-items:flex-start;text-align:left;width:100%}.xbhint{text-align:left}}
 .xnote.warn{color:var(--warnc);font-weight:600}
 .car.x.vb .xright .nowm{margin:6px 0 0}
 .xeyeh{display:flex;align-items:center;gap:6px;margin:14px 0 0}.xeyeh .xeyebrow{margin:0}
@@ -1143,12 +1162,13 @@ export const CARX_STYLE = `
 .xwb{margin:10px 0 0;font-size:13px;color:var(--mute)}
 .xauto .lnk{background:none;border:0;padding:0;font:inherit;color:var(--accent);font-weight:600;cursor:pointer;text-decoration:underline}
 /* Tabs: Control, Settings, Plan, History */
-.xtabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;margin:18px 0 0;border-bottom:1px solid var(--rule)}
-.xtab{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px 10px;border:0;border-bottom:3px solid transparent;margin-bottom:-1px;background:none;color:var(--mute);font:inherit;font-size:14px;cursor:pointer;min-width:0}
+.xtabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;margin:10px 0 0;border-bottom:1px solid var(--rule)}
+.xtab{display:flex;justify-content:center;align-items:center;gap:7px;padding:6px 4px 7px;border:0;border-bottom:3px solid transparent;margin-bottom:-1px;background:none;color:var(--mute);font:inherit;font-size:14px;cursor:pointer;min-width:0}
 .xtab span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .xtab:hover{color:var(--ink)}.xtab[aria-selected=true]{color:var(--ev);border-bottom-color:var(--ev);font-weight:600}
-.xtabs.fold{border-bottom-color:transparent}
-.xfold{justify-self:end;align-self:center;display:grid;place-items:center;width:36px;height:36px;margin-left:8px;padding:0;border:1px solid var(--rule);border-radius:10px;background:var(--surface);color:var(--mute);cursor:pointer}
+.xtabs.fold{border-bottom-color:transparent;margin-bottom:-8px}
+.xtab svg{flex:none}
+.xfold{justify-self:end;align-self:center;display:grid;place-items:center;width:30px;height:30px;margin-left:8px;padding:0;border:1px solid var(--rule);border-radius:10px;background:var(--surface);color:var(--mute);cursor:pointer}
 .xfold:hover{color:var(--ink);background:var(--surface-alt)}.xfold:focus-visible{outline:2px solid var(--ev);outline-offset:1px}
 .xfold svg{transform:rotate(180deg);transition:transform .2s}.xtabs.fold .xfold svg{transform:none}
 @media (prefers-reduced-motion:reduce){.xfold svg{transition:none}}
@@ -1158,7 +1178,6 @@ export const CARX_STYLE = `
 .xtop .xq{padding-bottom:0;border-bottom:0}
 .xtop .qh{flex-wrap:wrap}.xtop .qh h4{white-space:nowrap}.qsub{font-size:13px;color:var(--mute)}
 .seg.sm button{min-height:30px;padding:0 12px;font-size:13px}
-.xhow .qh h4{flex:none}
 .xbar:has(+.xstat){padding-bottom:0}.xbar+.xstat{margin-top:2px}
 .xstat{display:flex;gap:8px;align-items:baseline;margin:12px 0 0;padding:10px 12px;border-radius:12px;background:var(--surface-alt);font-size:14px;line-height:1.45}
 .xstat .xdot{transform:translateY(-1px)}
@@ -1170,21 +1189,29 @@ export const CARX_STYLE = `
 .xcols .xright{padding-top:14px;align-self:stretch}
 
 #xtp>.nev.slog{margin-top:10px}#xtp>.xsub{margin-top:14px}
-.xhist{padding-top:14px;max-width:900px}
-.xses{display:block;border:1px solid var(--rule);border-radius:12px;margin:10px 0 0;overflow:hidden;background:var(--surface)}
-.xses>.xsh,.xses>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:center;padding:12px 14px}
-.xses h4{margin:0;font-size:15px;font-weight:600}.xses .meta{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
-.xses .k{display:flex;gap:18px;justify-content:flex-end;text-align:right}
-.xses .k b{display:block;font:600 15px var(--sans);font-variant-numeric:tabular-nums;white-space:nowrap}.xses .k small{font-size:12px;color:var(--mute);white-space:nowrap}
-.xses .mix{grid-column:1/-1;display:flex;height:8px;border-radius:4px;overflow:hidden;margin-top:6px;background:var(--surface-alt)}
-.xses .mix i{display:block}.xses .mix i.s{background:var(--pv)}.xses .mix i.g{background:var(--grid)}
-.xses ol{list-style:none;margin:0;padding:8px 14px 10px;background:var(--surface-alt)}
-.xses ol li{display:grid;grid-template-columns:10px 3.4em minmax(0,1fr);gap:8px;align-items:baseline;padding:3px 0;font-size:14px}
-.xses ol li i{width:8px;height:8px;border-radius:50%;background:var(--c)}
-.xses ol li time{font:500 13px var(--sans);color:var(--mute);font-variant-numeric:tabular-nums}.xses ol li small{color:var(--mute);font-size:13px}
-.xses.cur{border-color:color-mix(in srgb,var(--ev) 45%,var(--rule))}
-.xses.idle>summary{cursor:pointer;list-style:none;padding:10px 14px}.xses.idle>summary::-webkit-details-marker{display:none}
-.xses.idle h4{font-weight:500;color:var(--mute)}.xses.idle>summary svg{color:var(--mute);transition:transform .15s}.xses.idle[open]>summary svg{transform:rotate(180deg)}
+.xhist{container-type:inline-size;padding-top:12px;max-width:1100px;font-variant-numeric:tabular-nums}
+.xlh{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 16px;margin-bottom:8px;font-size:13px;color:var(--mute)}.xlh p{margin:0}
+.xlh label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}.xlh input{margin:0;accent-color:var(--ev)}
+.xlt{border:1px solid var(--rule);border-radius:12px;overflow:hidden}.xlt>*+*{border-top:1px solid var(--rule)}
+.xlrow{display:grid;grid-template-columns:minmax(150px,1.1fr) 108px 72px 92px 52px minmax(0,2fr) 16px;gap:0 12px;align-items:center;padding:8px 12px;font-size:14px}
+.xlrow .k,.xlrow .l{text-align:right;white-space:nowrap}.xlrow .z,.xlrow .s{white-space:nowrap}.xlrow small{font-size:13px;color:var(--mute)}
+.xlth{padding-block:6px;background:var(--surface-alt);color:var(--mute);font-size:12px}
+.xlt summary{cursor:pointer;list-style:none}.xlt summary::-webkit-details-marker{display:none}.xlt summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.xlt summary>svg{color:var(--mute);transition:transform .15s}.xlt details[open]>summary>svg{transform:rotate(180deg)}
+.xlrow.cur{background:color-mix(in srgb,var(--ev) 7%,transparent)}
+.xsrc{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:7px}.xsrc.sun{background:var(--pv)}.xsrc.grid{background:var(--grid)}.xsrc.mix{background:linear-gradient(135deg,var(--pv) 50%,var(--grid) 50%)}
+.xlidle>summary{display:flex;align-items:center;gap:10px;padding:6px 12px;font-size:13px;color:var(--mute);background:color-mix(in srgb,var(--surface-alt) 55%,transparent)}.xlidle>summary>svg{margin-left:auto;flex:none}
+.xlev{list-style:none;margin:0;padding:6px 12px 10px;font-size:13px}
+.xlev li{display:grid;grid-template-columns:10px 3.4em minmax(0,1fr);gap:8px;align-items:baseline;padding:2px 0}
+.xlev li i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.xlev time,.xlev small{color:var(--mute)}
+@container (max-width:680px){
+  .xlth{display:none}
+  .xlrow{grid-template-columns:minmax(0,1fr) auto 16px;gap:2px 10px}
+  .xlrow>.d{grid-area:1/1}.xlrow>.z{grid-area:2/1;color:var(--mute);font-size:13px}
+  .xlrow>.k{grid-area:1/2}.xlrow>.s{grid-area:2/2;text-align:right;color:var(--mute);font-size:13px}
+  .xlrow>.l{display:none}.xlrow>.w{grid-area:3/1/auto/3;font-size:13px}.xlrow>svg{grid-area:1/3}.xlrow>span:last-child:not(.w){display:none}
+}
 .xhmore{margin-top:12px}.xlink{appearance:none;border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--accent);cursor:pointer}.xlink:hover{text-decoration:underline}
 .xlive{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--ev) 16%,transparent);color:var(--ev);font-size:11px;letter-spacing:.04em}.xlive.oth{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--mute)}
 .car.x .carcols{margin-top:0}
@@ -1225,5 +1252,5 @@ export const CARX_STYLE = `
 .xmini i:hover::before{box-shadow:inset 0 0 0 1px var(--ink)}
 @media (max-width:960px){.xcols{grid-template-columns:minmax(0,1fr)}.xright{border-left:0;padding-left:0;border-top:1px solid var(--rule)}}
 @media (max-width:600px){.xday .dt{display:none}.xday .dt2{display:inline}.xday em.xcal2{display:none}.xdays{gap:4px}.xday b{font-size:12px}.xday em{font-size:11px}.xed .xrow,.xed .xgoal{width:100%}.xed{row-gap:10px}.xplot{height:96px}
-  .xtab{font-size:12px}.xses>.xsh{grid-template-columns:minmax(0,1fr)}.xses .k{justify-content:flex-start;text-align:left}}
+  .xtab{font-size:13px}.xtab svg{display:none}}
 `;
