@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 import voluptuous as vol
@@ -17,10 +18,11 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .config_flow import clean, full_schema, validate
 from .const import (
-    WS_LIMIT,
+    LIMIT_SETTINGS, WS_LIMIT,
     CONF_EV_MODE_ENTITY, CONF_PV_EXTRAS, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_BALANCE, WS_CONFIG, WS_TARIFF,
     WS_BANK, WS_CONFIG_SET, WS_HOUSE, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_HISTORY, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST,
 )
+from .coordinator.common import CALL_TIMEOUT_S
 from .model import UNIT_FACTORS
 from .sessions import UNITS
 from .suggest import suggest
@@ -285,9 +287,18 @@ async def ws_limit(
         return
     entity_id = limit["entity"]
     value = min(limit["max"], max(limit["min"], msg["value"]))
+    minimum = msg["which"] == "min"
+    other = coordinator.settings().get(LIMIT_SETTINGS[msg["battery"], "max" if minimum else "min"])
+    if other is not None and (value > float(other) if minimum else value < float(other)):
+        connection.send_error(msg["id"], "conflict", "The minimum charge level cannot be above the maximum")
+        return
     try:
-        await hass.services.async_call(entity_id.split(".", 1)[0], "set_value", {"entity_id": entity_id, "value": value},
-                                       blocking=True, context=connection.context(msg))
+        async with asyncio.timeout(CALL_TIMEOUT_S):
+            await hass.services.async_call(entity_id.split(".", 1)[0], "set_value", {"entity_id": entity_id, "value": value},
+                                           blocking=True, context=connection.context(msg))
+    except TimeoutError:
+        connection.send_error(msg["id"], "failed", f"{entity_id} did not answer within {CALL_TIMEOUT_S} s")
+        return
     except (HomeAssistantError, vol.Invalid) as err:
         connection.send_error(msg["id"], "failed", str(err))
         return

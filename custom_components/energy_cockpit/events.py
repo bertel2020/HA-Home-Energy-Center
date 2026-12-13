@@ -64,7 +64,10 @@ class EventLog:
                            soc <= reserve + RESERVE_MARGIN,
                            soc=round(soc), reserve=round(reserve), **own)
             if soc is not None:
-                self._edge(now, f"{prefix}_full", soc < FULL_REARM, soc >= FULL_SOC, **own)
+                # With a charge limit, the battery is full at that limit.
+                top = bat.get("max_soc")
+                full = min(FULL_SOC, top - 1) if top else FULL_SOC
+                self._edge(now, f"{prefix}_full", soc < full - (FULL_SOC - FULL_REARM), soc >= full, **own)
 
         ev = payload.get("ev") or {}
         sc = ev.get("schedule") or {}

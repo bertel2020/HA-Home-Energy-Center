@@ -2917,7 +2917,7 @@ class EnergyCockpitPanel extends HTMLElement {
     const reserve = lim.min?.v ?? b.reserve, top = lim.max?.v ?? b.max_soc ?? 100;
     const handle = (w) => {
       const l = lim[w], txt = t(w === "min" ? "reserve" : "bat.max", { p: pct(l.v) });
-      return `<span class="lim" role="slider" tabindex="0" data-lim="${w}" data-bat="${id}" data-step="${l.step}" aria-label="${esc(t(w === "min" ? "bat.limMin" : "bat.limMax"))}" aria-valuemin="${l.min}" aria-valuemax="${l.max}" aria-valuenow="${l.v}" aria-valuetext="${esc(txt)}" style="left:${l.v}%"></span>`;
+      return `<span class="lim" role="slider" tabindex="0" data-lim="${w}" data-bat="${id}" data-step="${l.step}" data-other="${lim[w === "min" ? "max" : "min"]?.v ?? (w === "min" ? b.max_soc ?? 100 : b.reserve ?? 0)}" aria-label="${esc(t(w === "min" ? "bat.limMin" : "bat.limMax"))}" aria-valuemin="${l.min}" aria-valuemax="${l.max}" aria-valuenow="${l.v}" aria-valuetext="${esc(txt)}" style="left:${l.v}%"></span>`;
     };
     this._put(box, `<div class="chead"><span class="cico" style="--c:var(--${c})">${tileIcon(id === "bal" ? "balcony" : "bat")}</span><h3>${esc(b.name)}</h3><span class="badge" style="--c:var(--${charging || discharge > 0 ? c : "mute"})">${esc(badge)}</span>`
       + (!b.capacity_kwh ? info(t("bat.capHint"), t("bat.capHintLabel")) : "") + "</div>"
@@ -2946,11 +2946,17 @@ class EnergyCockpitPanel extends HTMLElement {
   // A battery's limit handles: dragged, or moved with the arrow keys; sent when let go.
   _wireLimits(box) {
     const signal = this._ac.signal;
+    const now = (h) => Number(h.getAttribute("aria-valuenow"));
+    // In the entity's own steps, within its range, and never past the other limit.
     const snap = (h, v) => {
       const step = Number(h.dataset.step) || 1;
-      return Math.min(Number(h.getAttribute("aria-valuemax")), Math.max(Number(h.getAttribute("aria-valuemin")), Math.round(v / step) * step));
+      const low = Number(h.getAttribute("aria-valuemin")), high = Number(h.getAttribute("aria-valuemax"));
+      const min = h.dataset.lim === "min", twin = box.querySelector(`.lim[data-lim="${min ? "max" : "min"}"]`);
+      const other = twin ? now(twin) : Number(h.dataset.other);
+      const from = min ? low : Math.max(low, Math.min(high, other)), to = min ? Math.min(high, Math.max(low, other)) : high;
+      const n = Math.max(Math.ceil((from - low) / step - 1e-9), Math.min(Math.floor((to - low) / step + 1e-9), Math.round((v - low) / step)));
+      return Math.round(Math.min(high, low + n * step) * 1000) / 1000;
     };
-    const now = (h) => Number(h.getAttribute("aria-valuenow"));
     const show = (h, v) => {
       const txt = t(h.dataset.lim === "min" ? "reserve" : "bat.max", { p: `${Math.round(v)} %` });
       h.style.left = `${v}%`;
@@ -2959,10 +2965,18 @@ class EnergyCockpitPanel extends HTMLElement {
       const lb = box.querySelector(`.lb[data-lb="${h.dataset.lim}"]`);
       if (lb) { lb.style.left = `${v}%`; lb.textContent = txt; }
     };
-    let drag = null, later = null;
-    const done = () => { this._limDrag = null; box._html = ""; this._renderBattery(); };
+    let drag = null;
+    const waiting = {}; // keyboard changes not sent yet, one timer per handle
+    const keyOf = (h) => `${h.dataset.bat}:${h.dataset.lim}`;
+    const rest = (key) => { const had = key in waiting; clearTimeout(waiting[key]); delete waiting[key]; return had; };
+    // Rendered again once nothing is held or waiting: it would set those handles back.
+    const done = () => {
+      if (drag || Object.keys(waiting).length) return;
+      this._limDrag = null; box._html = ""; this._renderBattery();
+    };
     const send = (h) => {
-      const key = `${h.dataset.bat}:${h.dataset.lim}`, v = now(h);
+      const key = keyOf(h), v = now(h);
+      rest(key);
       (this._limSent ||= {})[key] = { v, until: Date.now() + 60000 };
       this._hass.callWS({ type: "energy_cockpit/limit", battery: h.dataset.bat === "bal" ? "balcony" : "home", which: h.dataset.lim, value: v })
         .catch((err) => { delete this._limSent[key]; this._toast(t("car.failed", { e: err?.message || err }), true); done(); });
@@ -2978,19 +2992,25 @@ class EnergyCockpitPanel extends HTMLElement {
       e.preventDefault();
       h.setPointerCapture(e.pointerId);
       h.focus({ preventScroll: true });
-      drag = { h, from: now(h) };
+      drag = { h, from: now(h), pending: rest(keyOf(h)) };
       this._limDrag = box.id;
     }, { signal });
     box.addEventListener("pointermove", (e) => { if (drag) at(e); }, { signal });
     box.addEventListener("pointerup", (e) => {
       if (!drag) return;
       at(e);
-      const { h, from } = drag;
+      const { h, from, pending } = drag;
       drag = null;
-      if (now(h) !== from) send(h);
+      if (pending || now(h) !== from) send(h);
       else done();
     }, { signal });
-    box.addEventListener("pointercancel", () => { if (drag) { drag = null; done(); } }, { signal });
+    box.addEventListener("pointercancel", () => {
+      if (!drag) return;
+      const { h, pending } = drag;
+      drag = null;
+      if (pending) send(h);
+      else done();
+    }, { signal });
     box.addEventListener("keydown", (e) => {
       const h = e.target.closest?.(".lim");
       const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, Home: -1e4, End: 1e4 }[e.key];
@@ -2999,8 +3019,8 @@ class EnergyCockpitPanel extends HTMLElement {
       show(h, snap(h, now(h) + by * (Number(h.dataset.step) || 1)));
       // Sent once the keys rest, not on every step.
       this._limDrag = box.id;
-      clearTimeout(later);
-      later = setTimeout(() => send(h), 700);
+      rest(keyOf(h));
+      waiting[keyOf(h)] = setTimeout(() => send(h), 700);
     }, { signal });
   }
 

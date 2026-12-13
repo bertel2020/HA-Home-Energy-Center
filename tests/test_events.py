@@ -38,6 +38,13 @@ def test_full_needs_a_dip_below_the_rearm_level():
     assert _ids(log) == ["bat_full"]
 
 
+def test_full_is_reached_at_the_charge_limit():
+    log = EventLog()
+    for hours, soc in enumerate((70, 80)):
+        log.observe(T0 + timedelta(hours=hours), {"sources": {"battery": {"soc": soc, "reserve": 10, "max_soc": 80}}})
+    assert _ids(log) == ["bat_full"]
+
+
 def test_flapping_is_quiet_for_half_an_hour():
     log = EventLog()
     log.observe(T0, _p(soc=90))

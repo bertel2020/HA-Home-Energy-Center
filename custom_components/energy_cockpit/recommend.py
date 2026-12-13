@@ -77,7 +77,7 @@ def recommendations(payload: dict[str, Any], history: dict[str, Any] | None, bal
         if when["day"] == now["day"]:
             tip("bat_empty", "bat", 4, hour=when["hour"] + 1)
     peak = outlook.get("soc_peak_today")
-    if peak is not None and bat.get("soc") is not None and peak < 50 and (now and now["hour"] < 14):
+    if peak is not None and bat.get("soc") is not None and peak < min(50, (bat.get("max_soc") or 100) - 1) and (now and now["hour"] < 14):
         tip("bat_low", "bat", 6, peak=round(peak))
 
     # 4. Dynamic tariff, from the balance.

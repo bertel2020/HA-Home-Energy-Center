@@ -2883,3 +2883,9 @@ async def test_charge_limits_are_delivered_and_set_on_their_number_only(hass: Ho
     await user.send_json_auto_id({"type": "energy_cockpit/limit", "battery": "home", "which": "min", "value": 10})
     assert (await user.receive_json())["error"]["code"] == "unauthorized"
     assert len(calls) == 1
+
+    # Never past the other limit.
+    hass.states.async_set("sensor.soc_limit", "15", {"unit_of_measurement": "%"})
+    await admin.send_json_auto_id({"type": "energy_cockpit/limit", "battery": "home", "which": "min", "value": 18})
+    assert (await admin.receive_json())["error"]["code"] == "conflict"
+    assert len(calls) == 1

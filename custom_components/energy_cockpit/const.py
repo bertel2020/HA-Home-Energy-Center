@@ -131,6 +131,11 @@ LIMIT_ENTITIES: Final = {
     ("home", "min"): CONF_BATTERY_RESERVE_ENTITY, ("home", "max"): CONF_BATTERY_SOC_LIMIT_ENTITY,
     ("balcony", "min"): CONF_BALCONY_RESERVE_ENTITY, ("balcony", "max"): CONF_BALCONY_MAX_SOC_ENTITY,
 }
+# The same limits as settings: a fixed number, or the entity's value.
+LIMIT_SETTINGS: Final = {
+    ("home", "min"): CONF_BATTERY_RESERVE, ("home", "max"): CONF_BATTERY_SOC_LIMIT,
+    ("balcony", "min"): CONF_BALCONY_RESERVE, ("balcony", "max"): CONF_BALCONY_MAX_SOC,
+}
 CONF_CONSUMERS: Final = "consumers"
 # Steering the home battery: a switch (on: discharge locked) or a discharge limit in W (locked: its
 # smallest value), a switch that charges it from the grid, and what planning that needs.
