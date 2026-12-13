@@ -47,7 +47,7 @@ const de = {
   "banner.title": "Netzzähler offline.", "banner.est": "Werte aus dem Hauszähler, Herkunft geschätzt.", "banner.none": "Ohne Hauszähler lässt sich der Verbrauch nicht berechnen.",
 
   // ---------- names ----------
-  "n.sun": "Sonne", "n.bat": "Akku", "n.batOut": "Akku entlädt", "n.bal": "Balkonkraftwerk", "n.bankPv": "Balkonmodule", "bank.mods": "Module", "bank.modsTitle": "Module", "tiles.toHouse": "ans Haus", "tiles.fromHouse": "aus dem Haus", "tiles.noFlow": "nichts", "n.batIn": "Akku lädt", "n.grid": "Netz", "n.gridEst": "Netz, geschätzt",
+  "n.sun": "Photovoltaik", "n.bat": "Akku", "n.batOut": "Akku entlädt", "n.bal": "Balkonkraftwerk", "n.bankPv": "Balkonmodule", "bank.mods": "Module", "bank.modsTitle": "Module", "tiles.toHouse": "ans Haus", "tiles.fromHouse": "aus dem Haus", "tiles.noFlow": "nichts", "n.batIn": "Akku lädt", "n.grid": "Netz", "n.gridEst": "Netz, geschätzt",
   "n.gridIn": "Netzbezug", "n.feedIn": "Einspeisung", "n.car": "Auto", "n.house": "Haus",
   "n.rest": "Nicht erfasst", "n.restShort": "Rest", "n.more": ({ n }) => `Weitere (${n})`, "n.moreShort": "Weitere", "n.wallbox": "Wallbox",
   estimated: "geschätzt", na: "nicht verfügbar", offline: "offline", now: "jetzt", target: "Ziel",
