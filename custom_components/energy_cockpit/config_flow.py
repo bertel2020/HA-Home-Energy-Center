@@ -12,6 +12,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er, selector as sel
 
 from .const import (
+    CONF_BATTERY_SOC_LIMIT,
     CONF_GRID_CURRENT, CONF_GRID_FUSE, CONF_GRID_LIMIT,
     CONF_BASE_FEE, CONF_DYN_BASE_FEE, CONF_DYN_VAT, CONF_OFFER_BASE_FEE, CONF_OFFER_PRICE, CONF_SPOT_ONLINE,
     BALCONY_SETTINGS, BATTERY_SETTINGS, CONF_EV_MAX_CURRENT, CONF_EV_MIN_CURRENT, CONF_EV_START_DELAY, CONF_EV_STOP_DELAY,
@@ -117,6 +118,7 @@ def sources_schema(v: dict[str, Any]) -> vol.Schema:
         vol.Required(CONF_BATTERY_RESERVE, default=v.get(CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE)): PERCENT,
         _opt(CONF_BATTERY_MAX_DISCHARGE, v): WATT,
         _opt(CONF_BATTERY_EFFICIENCY, v): EFFICIENCY,
+        _opt(CONF_BATTERY_SOC_LIMIT, v): MAX_SOC,
         **{_opt(ent, v): SETTING_ENTITY for _, ent, _ in BATTERY_SETTINGS},
         _opt(CONF_BATTERY_FAULT, v): FAULT,
         _opt(CONF_BATTERY_TEMP, v): SENSOR,

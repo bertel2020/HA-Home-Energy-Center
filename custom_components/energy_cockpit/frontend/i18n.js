@@ -237,7 +237,7 @@ const de = {
   "sh.soc": "Ladestand", "sh.target": "Ladeziel", "sh.mode": "Lademodus", "sh.contains": "Enthalten",
   "sh.restExplain": "Alles, was das Haus verbraucht und kein Gerät mit eigenem Zähler erklärt.",
   "sh.plan": "Ladeplan", "sh.history": "Verlauf in Home Assistant",
-  "sh.batAria": ({ p }) => `Akku ${p}`, reserve: ({ p }) => `Reserve ${p}`,
+  "sh.batAria": ({ p }) => `Akku ${p}`, reserve: ({ p }) => `Reserve ${p}`, "bat.max": ({ p }) => `Max. ${p}`, "bat.limMin": "Mindestladestand", "bat.limMax": "Höchstladestand",
 
   // ---------- car and battery ----------
   "car.state.charging": "lädt", "car.state.plugged": "eingesteckt", "car.state.unplugged": "nicht eingesteckt",
@@ -408,6 +408,7 @@ const de = {
   "set.f.battery_power": "Leistung des Akkus", "set.h.battery_power": "Leistung des Akkus. Positiv, solange er das Haus versorgt.",
   "set.f.battery_soc": "Ladestand",
   "set.f.battery_capacity": "Nutzbare Kapazität", "set.h.battery_capacity": "Nötig für den Füllstand in der Prognose.",
+  "set.f.battery_soc_limit": "Ladelimit", "set.h.battery_soc_limit": "Bis zu welchem Ladestand der Akku lädt. Die Prognose rechnet damit. Leer lassen für 100 %.",
   "set.f.battery_reserve": "Reserve", "set.h.battery_reserve": "Unter diesen Füllstand wird der Akku nicht entladen, auch nicht in der Prognose.",
   "set.f.battery_max_discharge": "Maximale Abgabe", "set.h.battery_max_discharge": "Mehr gibt der Akku nicht ans Haus ab. Die Prognose lässt den Rest aus dem Netz kommen. Leer lassen für keine Grenze.",
   "set.f.battery_efficiency": "Wirkungsgrad", "set.h.battery_efficiency": "Laden und Entladen zusammen, bei vielen Heimakkus 80 bis 95 %. Die Prognose rechnet damit den Verlust ein. Leer lassen für verlustfrei.",
@@ -844,7 +845,7 @@ const en = {
   "sh.soc": "Charge level", "sh.target": "Charge target", "sh.mode": "Charging mode", "sh.contains": "Included",
   "sh.restExplain": "Everything the home uses that no device with its own meter accounts for.",
   "sh.plan": "Charging plan", "sh.history": "History in Home Assistant",
-  "sh.batAria": ({ p }) => `Battery ${p}`, reserve: ({ p }) => `Reserve ${p}`,
+  "sh.batAria": ({ p }) => `Battery ${p}`, reserve: ({ p }) => `Reserve ${p}`, "bat.max": ({ p }) => `Max ${p}`, "bat.limMin": "Minimum charge", "bat.limMax": "Maximum charge",
 
   "car.state.charging": "charging", "car.state.plugged": "plugged in", "car.state.unplugged": "not plugged in",
   "car.missing": "Charge level or battery size is missing for the charge line and plan.", "car.add": "Add",
@@ -1011,6 +1012,7 @@ const en = {
   "set.f.battery_power": "Battery power", "set.h.battery_power": "Battery power. Positive while it powers the home.",
   "set.f.battery_soc": "Charge level",
   "set.f.battery_capacity": "Usable capacity", "set.h.battery_capacity": "Needed for the charge level in the forecast.",
+  "set.f.battery_soc_limit": "Charge limit", "set.h.battery_soc_limit": "The charge level the battery charges up to. The forecast accounts for it. Leave empty for 100 %.",
   "set.f.battery_reserve": "Reserve", "set.h.battery_reserve": "The battery is not discharged below this level, in the forecast either.",
   "set.f.battery_max_discharge": "Maximum output", "set.h.battery_max_discharge": "The battery delivers no more than this to the home. The forecast lets the rest come from the grid. Leave empty for no limit.",
   "set.f.battery_efficiency": "Efficiency", "set.h.battery_efficiency": "Charging and discharging combined, 80 to 95 % for many home batteries. The forecast accounts for the loss. Leave empty for lossless.",

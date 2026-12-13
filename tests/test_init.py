@@ -2847,3 +2847,39 @@ async def test_balcony_plant_without_a_storage_is_plain_solar(hass: HomeAssistan
     own = data["sources"]["pv"][-1]
     assert (own["id"], own["own"], own["balcony"], own["sym"]) == ("sensor.bkw", False, True, "balcony")
     assert data["sources"]["balcony"] is None and data["snapshot"]["house"] == 2664
+
+
+async def test_charge_limits_are_delivered_and_set_on_their_number_only(hass: HomeAssistant, hass_ws_client, hass_read_only_access_token) -> None:
+    hass.states.async_set("number.soc_min", "7", {"unit_of_measurement": "%", "min": 5, "max": 20, "step": 1})
+    hass.states.async_set("number.soc_max", "100", {"unit_of_measurement": "%", "min": 80, "max": 100, "step": 1})
+    hass.states.async_set("sensor.soc_limit", "90", {"unit_of_measurement": "%"})
+    from pytest_homeassistant_custom_component.common import async_mock_service
+
+    entry = MockConfigEntry(domain=DOMAIN, data={
+        **MAPPING, "battery_power": "sensor.battery", "battery_reserve_entity": "number.soc_min",
+        "battery_soc_limit_entity": "sensor.soc_limit",
+    })
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = entry.runtime_data
+    calls = async_mock_service(hass, "number", "set_value")  # after the number platform
+
+    # A sensor is read but cannot be set.
+    assert coordinator.limits("home")["max"] is None
+    assert coordinator.limits("home")["min"] == {"entity": "number.soc_min", "value": 7.0, "min": 5.0, "max": 20.0, "step": 1.0}
+    assert coordinator.settings()["battery_soc_limit"] == 90
+
+    admin = await hass_ws_client(hass)
+    await admin.send_json_auto_id({"type": "energy_cockpit/limit", "battery": "home", "which": "min", "value": 50})
+    assert (await admin.receive_json())["success"]
+    assert [c.data for c in calls] == [{"entity_id": "number.soc_min", "value": 20.0}]  # within the number's range
+
+    for which, battery in (("max", "home"), ("min", "balcony")):
+        await admin.send_json_auto_id({"type": "energy_cockpit/limit", "battery": battery, "which": which, "value": 90})
+        assert (await admin.receive_json())["error"]["code"] == "not_settable"
+
+    user = await hass_ws_client(hass, hass_read_only_access_token)
+    await user.send_json_auto_id({"type": "energy_cockpit/limit", "battery": "home", "which": "min", "value": 10})
+    assert (await user.receive_json())["error"]["code"] == "unauthorized"
+    assert len(calls) == 1

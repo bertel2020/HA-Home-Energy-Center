@@ -20,6 +20,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_BATTERY_SOC_LIMIT,
     CONF_BALCONY_CAPACITY, CONF_BALCONY_EFFICIENCY, CONF_BALCONY_INVERT, CONF_BALCONY_MAX_DISCHARGE, CONF_BALCONY_MAX_SOC, CONF_BALCONY_RESERVE, CONF_BALCONY_SOC,
     CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_CONSUMER_METERS, CONF_EV_POWER,
     CONF_EV_SOC, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE_ENTITY,
@@ -225,21 +226,22 @@ def build_timeline(
         free = {t: sum(s for e, s in zip(pv_ids, pv_share) if not (snow and e in snow and t.astimezone(tz).date() in snow[e]["days"])) for t, _, _ in known}
         bank_fc = {t: pv * part / (part + (1 - part) * (free[t] if pv_ids else 1)) if part > 0 else 0.0 for t, pv, _ in known}
 
-    def run(soc: float, floor: float, capacity: str, limit: str, efficiency: str, most: list[float] | None = None) -> dict[datetime, tuple[float, float]]:
+    def run(soc: float, floor: float, capacity: str, limit: str, efficiency: str, top: str, most: list[float] | None = None) -> dict[datetime, tuple[float, float]]:
         """One battery through the forecast; what it takes or gives is gone for the next one."""
         sim = simulate_battery(soc, float(conf[capacity]), floor, left, max_discharge_w=conf.get(limit),
-                               efficiency=float(conf.get(efficiency, 100)) / 100, max_charge_w=most)
+                               efficiency=float(conf.get(efficiency, 100)) / 100, max_charge_w=most,
+                               top=float(conf.get(top) or 100))
         left[:] = [(pv + min(0.0, flow), load - max(0.0, flow)) for (pv, load), (_, flow) in zip(left, sim)]
         return {t: r for (t, _, _), r in zip(known, sim)}
 
     battery: dict[datetime, tuple[float, float]] = {}
     bank: dict[datetime, tuple[float, float]] = {}
-    home_args = (battery_soc_now, reserve, CONF_BATTERY_CAPACITY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_EFFICIENCY)
+    home_args = (battery_soc_now, reserve, CONF_BATTERY_CAPACITY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_SOC_LIMIT)
     if run_battery and not bank_fc:
         battery = run(*home_args)
     if run_bank:
         bank = run(bank_soc_now, bank_reserve, CONF_BALCONY_CAPACITY, CONF_BALCONY_MAX_DISCHARGE, CONF_BALCONY_EFFICIENCY,
-                   [bank_fc.get(t, 0.0) for t, _, _ in known] if bank_fc else None)
+                   CONF_BALCONY_MAX_SOC, [bank_fc.get(t, 0.0) for t, _, _ in known] if bank_fc else None)
     if run_battery and bank_fc:
         battery = run(*home_args)
 

@@ -48,6 +48,7 @@ class BalconyMixin:
             "id": power, "soc_id": c.get(CONF_BALCONY_SOC), "pv_id": c[CONF_BALCONY_PV],
             "name": self.balcony_name(), "named": c[CONF_BALCONY_PV] in (c.get(CONF_NAMES) or {}), "soc": soc, "w": inp.bank if inp else None,
             "capacity_kwh": capacity, "reserve": reserve,
+            "max_soc": c.get(CONF_BALCONY_MAX_SOC), "limits": self.limits("balcony"),
             "stored_kwh": round(soc / 100 * capacity, 2) if soc is not None and capacity else None,
             "hours_left": hours_until_reserve(soc, capacity, reserve, s.bank_discharge if s else 0.0),
             "outlook": self._history[2].get("bank_outlook") if self._history else None,

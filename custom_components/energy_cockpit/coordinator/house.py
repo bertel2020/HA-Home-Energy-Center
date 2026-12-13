@@ -11,6 +11,7 @@ from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.util import dt as dt_util
 
 from ..const import (
+    CONF_BATTERY_SOC_LIMIT,
     CONF_BATTERY_CHARGE_MAX_SOC, CONF_BATTERY_CHARGE_POWER, CONF_BATTERY_GRID_CHARGE, CONF_BATTERY_LOCK, CONF_BATTERY_POWER,
     CONF_BATTERY_RESERVE, CONF_BATTERY_SPREAD, CONF_EV_POWER, CONF_SWITCH_DEVICES, CONF_SWITCHED, DEFAULT_BATTERY_CHARGE_POWER,
     DEFAULT_BATTERY_RESERVE, DEFAULT_BATTERY_SPREAD_CT, DEFAULT_DEVICE_MIN_OFF, DEFAULT_DEVICE_MIN_ON,
@@ -181,7 +182,7 @@ class HouseMixin:
             reserve=float(settings.get(CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE)),
             efficiency=float(settings.get("battery_efficiency") or 90) / 100,
             charge_w=float(c.get(CONF_BATTERY_CHARGE_POWER, DEFAULT_BATTERY_CHARGE_POWER)),
-            max_soc=float(c.get(CONF_BATTERY_CHARGE_MAX_SOC, 100)),
+            max_soc=min(float(c.get(CONF_BATTERY_CHARGE_MAX_SOC, 100)), float(settings.get(CONF_BATTERY_SOC_LIMIT) or 100)),
             spread=float(c.get(CONF_BATTERY_SPREAD, DEFAULT_BATTERY_SPREAD_CT)) / 100,
         )
         plan = [{"t": t, "wh": round(wh), "price": round(h.price, 4)} for t, h, wh in zip(times, ahead, add) if wh > 0]

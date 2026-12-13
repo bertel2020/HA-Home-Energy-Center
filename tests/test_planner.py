@@ -374,3 +374,10 @@ def test_forecast_with_nothing_but_a_balcony_plant():
     s = h["snapshot"]
     assert (s["house"], s["pv_total"], s["bank_charge"], s["grid_import"], s["grid_export"]) == (100, 400, 300, 0, 0)
     assert h["bank_soc"] == 80.0 and h["pv"] == [400]
+
+
+def test_battery_charges_up_to_its_limit_only() -> None:
+    out = simulate_battery(70, 1.0, 10, [(500, 0), (500, 0)], top=80)
+    assert [round(soc) for soc, _ in out] == [80, 80]
+    assert [round(flow) for _, flow in out] == [-100, 0]
+    assert simulate_battery(90, 1.0, 10, [(500, 0)], top=80)[0] == (90, 0)  # already above: nothing goes in

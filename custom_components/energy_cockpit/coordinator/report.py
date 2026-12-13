@@ -10,6 +10,7 @@ from homeassistant.core import callback
 from homeassistant.util import dt as dt_util
 
 from ..const import (
+    CONF_BATTERY_SOC_LIMIT,
     CONF_BATTERY_CAPACITY, CONF_BATTERY_RESERVE, CONF_EV_MODE_ENTITY, CONF_EV_CAR_LIMIT, CONF_EV_CURRENT, CONF_EV_ENABLE,
     CONF_EV_CONSUMPTION_ENTITY, CONF_EV_PHASE_SWITCH, CONF_EV_CALENDAR, DEFAULT_BATTERY_RESERVE, CONF_BATTERY_POWER, CONF_BATTERY_SOC,
     CONF_CONSUMERS, CONF_EV_POWER, CONF_ICONS, CONF_NAMES, CONF_EV_SOC, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PV_POWER,
@@ -97,6 +98,7 @@ class ReportMixin:
             "id": c[CONF_BATTERY_POWER], "soc_id": c.get(CONF_BATTERY_SOC),
             "name": self.label_of(c[CONF_BATTERY_POWER]), "soc": soc,
             "capacity_kwh": capacity, "reserve": reserve,
+            "max_soc": c.get(CONF_BATTERY_SOC_LIMIT), "limits": self.limits("home"),
             "stored_kwh": round(soc / 100 * capacity, 2) if soc is not None and capacity else None,
             "hours_left": hours_until_reserve(soc, capacity, reserve, s.battery_discharge - s.bank_discharge if s else 0.0),
             "outlook": self._history[2].get("battery_outlook") if self._history else None,

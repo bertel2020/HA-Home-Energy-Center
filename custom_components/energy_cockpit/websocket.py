@@ -17,6 +17,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .config_flow import clean, full_schema, validate
 from .const import (
+    WS_LIMIT,
     CONF_EV_MODE_ENTITY, CONF_PV_EXTRAS, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_BALANCE, WS_CONFIG, WS_TARIFF,
     WS_BANK, WS_CONFIG_SET, WS_HOUSE, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_HISTORY, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST,
 )
@@ -34,6 +35,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_ev_schedule)
     websocket_api.async_register_command(hass, ws_bank)
     websocket_api.async_register_command(hass, ws_house)
+    websocket_api.async_register_command(hass, ws_limit)
     websocket_api.async_register_command(hass, ws_balance)
     websocket_api.async_register_command(hass, ws_tariff)
     websocket_api.async_register_command(hass, ws_sessions)
@@ -253,6 +255,42 @@ async def ws_house(
         connection.send_error(msg["id"], "not_loaded", "Energy Cockpit is not loaded")
         return
     await coordinator.async_set_house({k: v for k, v in msg.items() if k in ("battery", "devices")})
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): WS_LIMIT,
+        vol.Required("battery"): vol.In(("home", "balcony")),
+        vol.Required("which"): vol.In(("min", "max")),
+        vol.Required("value"): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_limit(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Set a battery's minimum or maximum charge level. Admins only.
+
+    Only the number entity chosen in the setup for that limit is written, within its own range.
+    """
+    coordinator = _coordinator(hass)
+    if coordinator is None:
+        connection.send_error(msg["id"], "not_loaded", "Energy Cockpit is not loaded")
+        return
+    limit = coordinator.limits(msg["battery"])[msg["which"]]
+    if limit is None:
+        connection.send_error(msg["id"], "not_settable", "No number entity is configured for this limit")
+        return
+    entity_id = limit["entity"]
+    value = min(limit["max"], max(limit["min"], msg["value"]))
+    try:
+        await hass.services.async_call(entity_id.split(".", 1)[0], "set_value", {"entity_id": entity_id, "value": value},
+                                       blocking=True, context=connection.context(msg))
+    except (HomeAssistantError, vol.Invalid) as err:
+        connection.send_error(msg["id"], "failed", str(err))
+        return
     connection.send_result(msg["id"])
 
 

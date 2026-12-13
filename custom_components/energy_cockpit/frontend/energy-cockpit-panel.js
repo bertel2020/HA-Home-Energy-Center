@@ -181,7 +181,7 @@ button.kpi:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .per .step b{min-width:9ch;text-align:center;font-weight:600}
 .evlog .evstep{display:flex;align-items:center;gap:4px}.evlog .evstep b{min-width:13ch;text-align:center}
 .per .sp{flex:1}
-.ahead .stats{margin-top:12px}
+.ahead .stats{margin-top:8px}
 /* Day and period switches drop below a long heading instead of squeezing it. */
 #bi .chead{flex-wrap:wrap;row-gap:10px}#bi .chead .cttl{flex:1 1 220px;min-width:0}#bi .chead .cttl h3{margin:0}#bi .chart{margin-top:22px}
 .chart rect.bd.fut{fill:var(--mute);opacity:.08}#day>.rest{margin:12px 0 0}
@@ -218,7 +218,7 @@ ${RIBBON_STYLE}
 .lrow p{margin:4px 0 0;font-size:13px;color:var(--faint)}
 .rest{margin:0;font-size:13px;color:var(--faint)}
 .pgrid{display:grid;grid-template-columns:minmax(0,2fr) minmax(300px,1fr);gap:16px;align-items:start}
-.pgrid .ahead .chart svg{height:190px}
+.pgrid .ahead .chart svg{height:128px}
 .pgrid:has(>#bat[hidden]):has(>#bal[hidden]){grid-template-columns:minmax(0,1fr)}
 /* Home battery and balcony storage: side by side below the forecast. */
 @media (min-width:981px){.pgrid:has(>#bat:not([hidden])):has(>#bal:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}.pgrid:has(>#bat:not([hidden])):has(>#bal:not([hidden]))>#ahead{grid-column:1/-1}}
@@ -242,13 +242,13 @@ ${RIBBON_STYLE}
 .chart .tkl{position:absolute;top:0;margin-left:4px;font-size:11px;color:var(--faint);pointer-events:none}
 .bleg{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:12px;color:var(--mute)}.bleg span{display:inline-flex;align-items:center;gap:6px}
 .bleg i{width:12px;height:10px;border-radius:2px;opacity:.45}.bleg i.sun{background:var(--pv)}.bleg i.cheap{background:var(--ok)}.bleg i.car{background:var(--ev);height:4px;opacity:1}
-.ahead .chead .cttl{flex:1;min-width:0}.ahead .chead .cttl h3{margin:0}.ahead .chart{margin-top:22px}.csub{margin:2px 0 0;font-size:13px;color:var(--faint)}
+.ahead .chead .cttl{flex:1;min-width:0}.ahead .chead .cttl{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px}.ahead .chead .cttl h3{margin:0;flex:none}.ahead .chead .csub{margin:0}.ahead .chart{margin-top:20px}.ahead .chart .mixl{margin-top:4px}.csub{margin:2px 0 0;font-size:13px;color:var(--faint)}
 .stat.sunw{background:color-mix(in srgb,var(--pv) 8%,var(--surface));border-color:color-mix(in srgb,var(--pv) 30%,var(--rule))}
 button.stat.carw{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;background:color-mix(in srgb,var(--ev) 7%,var(--surface));border-color:color-mix(in srgb,var(--ev) 28%,var(--rule))}
 button.stat.carw:hover{background:color-mix(in srgb,var(--ev) 13%,var(--surface))}button.stat.carw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (max-width:600px){.ahead .stats>:last-child:nth-child(odd){grid-column:1/-1}}
-.pband{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:0;align-items:end;height:24px;margin:22px 0 0}
-.pband .pbl{position:absolute;left:0;top:-18px;font-size:11px;font-weight:600;color:var(--mute)}
+.pband{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:0;align-items:end;height:18px;margin:18px 0 0}
+.pband .pbl{position:absolute;left:0;top:-15px;font-size:11px;font-weight:600;color:var(--mute)}
 .pband .pv{position:absolute;margin-bottom:3px;transform:translateX(-50%);font-size:11px;font-weight:600;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
 .pband .pv.lo{color:var(--ok)}.pband .pv.s{transform:none}.pband .pv.e{transform:translateX(-100%)}
 .chart .bdl{position:absolute;top:-4px;transform:translate(-50%,-100%);font-size:11px;font-weight:600;white-space:nowrap;pointer-events:none}
@@ -308,6 +308,8 @@ button.stat.carw:hover{background:color-mix(in srgb,var(--ev) 13%,var(--surface)
 .line .st.goal{border-color:var(--c)}
 .line .st.end{width:14px;height:14px;margin:-7px 0 0 -7px;border:3px solid var(--rule)}
 .line .res{position:absolute;top:-6px;width:2px;height:26px;margin-left:-1px;background:var(--mute)}
+.line .lim{position:absolute;top:50%;width:8px;height:26px;margin:-13px 0 0 -6px;box-sizing:content-box;border:2px solid var(--surface);border-radius:6px;background:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.25);cursor:ew-resize;touch-action:none;z-index:2}
+.line .lim::before{content:"";position:absolute;inset:-9px -11px}.line .lim:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.line .lim[data-lim=max]~.st.end{display:none}
 .line .lb{position:absolute;transform:translateX(-50%);font-size:13px;line-height:1.3;color:var(--mute);white-space:nowrap;text-align:center}
 .line .lb b{display:block;color:var(--ink);font-family:var(--sans);font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
 .line .lb.up{bottom:calc(100% + 12px)}.line .lb.dn{top:calc(100% + 12px)}
@@ -1029,6 +1031,8 @@ class EnergyCockpitPanel extends HTMLElement {
     this._wireCar($("car"));
     this._wireSched($("car"));
     this._wireEvLog($("evlog"));
+    this._wireLimits($("bat"));
+    this._wireLimits($("bal"));
     const mot = $("motbtn");
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) mot.hidden = true;
     const syncMot = () => {
@@ -2131,9 +2135,9 @@ class EnergyCockpitPanel extends HTMLElement {
   _line(c, soc, goal, labels, extra = "") {
     const pos = (v) => `${Math.max(0, Math.min(100, v))}%`;
     const plan = goal != null && goal > soc ? `<div class="plan" style="left:${pos(soc)};width:${pos(goal - soc)}"></div><span class="st goal" style="left:${pos(goal)}"></span>` : "";
-    return `<div class="line" style="--c:var(--${c})" role="img" aria-label="${esc(labels.aria)}"><div class="rail"></div><div class="fill" style="width:${pos(soc)}"></div>${plan}${extra}`
+    return `<div class="line" style="--c:var(--${c})" role="${labels.group ? "group" : "img"}" aria-label="${esc(labels.aria)}"><div class="rail"></div><div class="fill" style="width:${pos(soc)}"></div>${plan}${extra}`
       + `<span class="st now" style="left:${pos(soc)}"></span><span class="st end" style="left:100%"></span>`
-      + labels.marks.map((m) => `<span class="lb ${m.dn ? "dn" : "up"}${m.v >= 92 ? " e" : m.v <= 8 ? " s" : ""}" style="left:${pos(m.v)}">${m.html}</span>`).join("") + "</div>";
+      + labels.marks.map((m) => `<span class="lb ${m.dn ? "dn" : "up"}${m.v >= 92 ? " e" : m.v <= 8 ? " s" : ""}"${m.k ? ` data-lb="${m.k}"` : ""} style="left:${pos(m.v)}">${m.html}</span>`).join("") + "</div>";
   }
 
   // A moment of the charging plan as "heute 07:00", "morgen 07:00" or "Fr. 07:00" in HA's zone.
@@ -2899,7 +2903,7 @@ class EnergyCockpitPanel extends HTMLElement {
     const box = this.shadowRoot.getElementById(id);
     // The balcony card also holds the control, so it stays without a charge level.
     box.hidden = !b || (b.soc == null && !b.bank);
-    if (box.hidden) return;
+    if (box.hidden || this._limDrag === id) return; // not under the finger
     if (b.soc == null) {
       this._put(box, `<div class="chead"><span class="cico" style="--c:var(--mute)">${tileIcon("balcony")}</span><h3>${esc(b.name)}</h3></div>${this._bankHtml(b.bank)}`);
       return;
@@ -2911,17 +2915,34 @@ class EnergyCockpitPanel extends HTMLElement {
     // Time as the value, the day below it: "19 Uhr" / "heute" fits the small stat box in every language.
     // Already at the reserve: it is reached now, not at the hour the forecast falls below it.
     const reserveAt = b.reserve != null && b.soc <= b.reserve + 0.5 && !charging ? [t("now"), ""] : o?.reserve_at ? [t("hour", { h: o.reserve_at.hour + 1 }), t(`dayl.${o.reserve_at.day === this._hist?.hours[this._hist.now_index]?.day ? "today" : "tomorrow"}`)] : null;
+    // The limits with a number entity are handles on the bar. A value just sent holds until the battery
+    // reports it; a cloud device can take a while.
+    const lim = {};
+    for (const w of ["min", "max"]) {
+      const l = b.limits?.[w], key = `${id}:${w}`, sent = this._limSent?.[key];
+      if (!l || !this._hass?.user?.is_admin) continue;
+      if (sent && (Math.abs(l.value - sent.v) < 0.5 || Date.now() > sent.until)) delete this._limSent[key];
+      lim[w] = { ...l, v: this._limSent?.[key]?.v ?? l.value };
+    }
+    const reserve = lim.min?.v ?? b.reserve, top = lim.max?.v ?? b.max_soc ?? 100;
+    const handle = (w) => {
+      const l = lim[w], txt = t(w === "min" ? "reserve" : "bat.max", { p: pct(l.v) });
+      return `<span class="lim" role="slider" tabindex="0" data-lim="${w}" data-bat="${id}" data-step="${l.step}" aria-label="${esc(t(w === "min" ? "bat.limMin" : "bat.limMax"))}" aria-valuemin="${l.min}" aria-valuemax="${l.max}" aria-valuenow="${l.v}" aria-valuetext="${esc(txt)}" style="left:${l.v}%"></span>`;
+    };
     this._put(box, `<div class="chead"><span class="cico" style="--c:var(--${c})">${tileIcon(id === "bal" ? "balcony" : "bat")}</span><h3>${esc(b.name)}</h3><span class="badge" style="--c:var(--${charging || discharge > 0 ? c : "mute"})">${esc(badge)}</span>`
       + (!b.capacity_kwh ? info(t("bat.capHint"), t("bat.capHintLabel")) : "") + "</div>"
       + this._line(c, b.soc, goal, {
-        aria: t("bat.aria", { soc: pct(b.soc), goal: goal != null ? pct(goal) : "", res: pct(b.reserve) }),
+        group: !!(lim.min || lim.max),
+        aria: t("bat.aria", { soc: pct(b.soc), goal: goal != null ? pct(goal) : "", res: pct(reserve) }),
         marks: [
           // Now with what is stored, the peak with when it is reached: "Voll / um 13 Uhr".
           { v: b.soc, html: `<b>${pct(b.soc)}</b>${esc(t("now"))}${b.stored_kwh != null ? `, ${esc(this._kwh(b.stored_kwh, 2))}` : ""}` },
           ...(goal != null && goal > b.soc + 6 ? [{ v: goal, html: `<b>${esc(goal >= 99.5 ? t("bat.full") : pct(goal))}</b>${esc(o?.peak_hour != null ? t("bat.at", { h: o.peak_hour % 24 }) : t("bat.today"))}` }] : []),
-          { v: b.reserve, dn: true, html: esc(t("reserve", { p: pct(b.reserve) })) },
+          { v: reserve, dn: true, k: "min", html: esc(t("reserve", { p: pct(reserve) })) },
+          ...(lim.max || top < 100 ? [{ v: top, dn: true, k: "max", html: esc(t("bat.max", { p: pct(top) })) }] : []),
         ],
-      }, `<span class="res" style="left:${b.reserve}%"></span>`)
+      }, (lim.min ? handle("min") : `<span class="res" style="left:${reserve}%"></span>`)
+        + (lim.max ? handle("max") : top < 100 ? `<span class="res" style="left:${top}%"></span>` : ""))
       // What is stored stands at the bar; the tiles say what comes. Without an outlook, the stored energy.
       + `<div class="stats">${b.stored_kwh != null && !reserveAt && o?.soc_sunset == null ? this._stat(t("sh.stored"), this._kwh(b.stored_kwh, 2), b.capacity_kwh ? t("bat.of", { x: this._kwh(b.capacity_kwh, 1) }) : "", "",
         { ic: "bat", c: "bat", bar: b.capacity_kwh ? [["bat", b.stored_kwh / b.capacity_kwh]] : null }) : ""}`
@@ -2930,6 +2951,67 @@ class EnergyCockpitPanel extends HTMLElement {
       + (o?.soc_sunset != null ? this._stat(t("bat.sunset"), pct(o.soc_sunset)) : "") + "</div>"
       + this._socCurve(b, c, soc)
       + this._bankHtml(b.bank));
+  }
+
+  // A battery's limit handles: dragged, or moved with the arrow keys; sent when let go.
+  _wireLimits(box) {
+    const signal = this._ac.signal;
+    const snap = (h, v) => {
+      const step = Number(h.dataset.step) || 1;
+      return Math.min(Number(h.getAttribute("aria-valuemax")), Math.max(Number(h.getAttribute("aria-valuemin")), Math.round(v / step) * step));
+    };
+    const now = (h) => Number(h.getAttribute("aria-valuenow"));
+    const show = (h, v) => {
+      const txt = t(h.dataset.lim === "min" ? "reserve" : "bat.max", { p: `${Math.round(v)} %` });
+      h.style.left = `${v}%`;
+      h.setAttribute("aria-valuenow", v);
+      h.setAttribute("aria-valuetext", txt);
+      const lb = box.querySelector(`.lb[data-lb="${h.dataset.lim}"]`);
+      if (lb) { lb.style.left = `${v}%`; lb.textContent = txt; }
+    };
+    let drag = null, later = null;
+    const done = () => { this._limDrag = null; box._html = ""; this._renderBattery(); };
+    const send = (h) => {
+      const key = `${h.dataset.bat}:${h.dataset.lim}`, v = now(h);
+      (this._limSent ||= {})[key] = { v, until: Date.now() + 60000 };
+      this._hass.callWS({ type: "energy_cockpit/limit", battery: h.dataset.bat === "bal" ? "balcony" : "home", which: h.dataset.lim, value: v })
+        .catch((err) => { delete this._limSent[key]; this._toast(t("car.failed", { e: err?.message || err }), true); done(); });
+      done();
+    };
+    const at = (e) => {
+      const r = drag.h.parentElement.getBoundingClientRect();
+      show(drag.h, snap(drag.h, ((e.clientX - r.left) / r.width) * 100));
+    };
+    box.addEventListener("pointerdown", (e) => {
+      const h = e.target.closest(".lim");
+      if (!h || e.button) return;
+      e.preventDefault();
+      h.setPointerCapture(e.pointerId);
+      h.focus({ preventScroll: true });
+      drag = { h, from: now(h) };
+      this._limDrag = box.id;
+    }, { signal });
+    box.addEventListener("pointermove", (e) => { if (drag) at(e); }, { signal });
+    box.addEventListener("pointerup", (e) => {
+      if (!drag) return;
+      at(e);
+      const { h, from } = drag;
+      drag = null;
+      if (now(h) !== from) send(h);
+      else done();
+    }, { signal });
+    box.addEventListener("pointercancel", () => { if (drag) { drag = null; done(); } }, { signal });
+    box.addEventListener("keydown", (e) => {
+      const h = e.target.closest?.(".lim");
+      const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, Home: -1e4, End: 1e4 }[e.key];
+      if (!h || by == null) return;
+      e.preventDefault();
+      show(h, snap(h, now(h) + by * (Number(h.dataset.step) || 1)));
+      // Sent once the keys rest, not on every step.
+      this._limDrag = box.id;
+      clearTimeout(later);
+      later = setTimeout(() => send(h), 700);
+    }, { signal });
   }
 
   _bankWS(change) {

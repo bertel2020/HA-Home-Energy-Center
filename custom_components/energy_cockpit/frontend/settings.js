@@ -164,7 +164,7 @@ const SECTIONS = [
   { id: "battery", color: "bat-in", tiles: [
     { id: "battery", ui: "battery", start: true, keys: ["battery_power", "battery_invert", "battery_fault", "battery_temp"] },
     { id: "soc", ui: "level", keys: ["battery_soc"] },
-    { id: "capacity", ui: "sliders", keys: ["battery_capacity", "battery_reserve", "battery_max_discharge", "battery_efficiency"], sub: "battery_reserve" },
+    { id: "capacity", ui: "sliders", keys: ["battery_capacity", "battery_reserve", "battery_max_discharge", "battery_soc_limit", "battery_efficiency"], sub: "battery_reserve" },
     { id: "control", ui: "power", keys: ["battery_lock", "battery_grid_charge", "battery_charge_power", "battery_charge_max_soc", "battery_spread"], opt: true, any: true },
   ], fields: [
     { k: "battery_power", kind: "power", help: true, rename: true },
@@ -173,6 +173,7 @@ const SECTIONS = [
     { k: "battery_reserve", t: "num", unit: "%", min: 0, max: 100, step: 1, def: 10, when: "battery_power", help: true, ent: "pct" },
     { k: "battery_invert", t: "bool", when: "battery_power", help: true, sign: "battery_power" },
     { k: "battery_max_discharge", t: "num", unit: "W", min: 50, max: 50000, step: 10, when: "battery_power", help: true, ent: "w" },
+    { k: "battery_soc_limit", t: "num", unit: "%", min: 50, max: 100, step: 1, when: "battery_power", help: true, ent: "pct" },
     { k: "battery_efficiency", t: "num", unit: "%", min: 30, max: 100, step: 1, when: "battery_power", help: true, ent: "pct" },
     { k: "battery_fault", kind: "fault", when: "battery_power", help: true },
     { k: "battery_temp", kind: "celsius", when: "battery_power", help: true },

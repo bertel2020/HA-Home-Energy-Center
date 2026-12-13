@@ -12,6 +12,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from ..const import (
+    LIMIT_ENTITIES,
     BALCONY_SETTINGS, BATTERY_SETTINGS, CONF_EV_POWER, CONF_NAMES, CONF_EV_SOC, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_EV_CAPACITY,
     CONF_EV_CAPACITY_ENTITY, SCHEDULE_LOG_SIZE,
 )
@@ -66,6 +67,22 @@ class BaseMixin:
             if value is not None:
                 conf[key] = round(value, 3)
         return conf
+
+    def limit_of(self, entity_id: str | None) -> dict[str, Any] | None:
+        """A charge limit the panel may set: a usable number entity in %, with its own range."""
+        st = self._state(entity_id)
+        if st is None or entity_id.split(".", 1)[0] not in ("number", "input_number"):
+            return None
+        value = setting_value(self._number(entity_id), st.attributes.get(ATTR_UNIT_OF_MEASUREMENT), "pct")
+        if value is None:
+            return None
+        low, high, step = (st.attributes.get(k) for k in ("min", "max", "step"))
+        return {"entity": entity_id, "value": value, "min": float(low if low is not None else 0),
+                "max": float(high if high is not None else 100), "step": float(step or 1)}
+
+    def limits(self, battery: str) -> dict[str, dict[str, Any] | None]:
+        """The settable minimum and maximum charge level of the home battery or the balcony storage."""
+        return {which: self.limit_of(self.conf.get(LIMIT_ENTITIES[battery, which])) for which in ("min", "max")}
 
     def _watts(self, entity_id: str | None, invert: bool = False) -> float | None:
         st = self._state(entity_id)

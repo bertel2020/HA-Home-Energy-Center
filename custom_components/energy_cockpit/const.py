@@ -80,6 +80,9 @@ CONF_BATTERY_CAPACITY_ENTITY: Final = "battery_capacity_entity"
 CONF_BATTERY_RESERVE_ENTITY: Final = "battery_reserve_entity"
 CONF_BATTERY_MAX_DISCHARGE_ENTITY: Final = "battery_max_discharge_entity"
 CONF_BATTERY_EFFICIENCY_ENTITY: Final = "battery_efficiency_entity"
+# Charge limit of the home battery in %. Not "battery_max_soc": that name is from the old balcony mapping.
+CONF_BATTERY_SOC_LIMIT: Final = "battery_soc_limit"
+CONF_BATTERY_SOC_LIMIT_ENTITY: Final = "battery_soc_limit_entity"
 # Balcony power plant, next to the PV systems and the home battery: its modules' solar power makes
 # it one. With a storage of its own (a "bank", e.g. Anker Solarbank) it also has the power it gives
 # the house: solar power passed on and battery together, not the battery's power. The rest is the
@@ -114,6 +117,7 @@ BATTERY_SETTINGS: Final = (
     (CONF_BATTERY_RESERVE, CONF_BATTERY_RESERVE_ENTITY, "pct"),
     (CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_MAX_DISCHARGE_ENTITY, "w"),
     (CONF_BATTERY_EFFICIENCY, CONF_BATTERY_EFFICIENCY_ENTITY, "pct"),
+    (CONF_BATTERY_SOC_LIMIT, CONF_BATTERY_SOC_LIMIT_ENTITY, "pct"),
 )
 BALCONY_SETTINGS: Final = (
     (CONF_BALCONY_CAPACITY, CONF_BALCONY_CAPACITY_ENTITY, "kwh"),
@@ -122,6 +126,11 @@ BALCONY_SETTINGS: Final = (
     (CONF_BALCONY_EFFICIENCY, CONF_BALCONY_EFFICIENCY_ENTITY, "pct"),
     (CONF_BALCONY_MAX_SOC, CONF_BALCONY_MAX_SOC_ENTITY, "pct"),
 )
+# The limits the panel may set: (battery, which) -> the entity configured for it.
+LIMIT_ENTITIES: Final = {
+    ("home", "min"): CONF_BATTERY_RESERVE_ENTITY, ("home", "max"): CONF_BATTERY_SOC_LIMIT_ENTITY,
+    ("balcony", "min"): CONF_BALCONY_RESERVE_ENTITY, ("balcony", "max"): CONF_BALCONY_MAX_SOC_ENTITY,
+}
 CONF_CONSUMERS: Final = "consumers"
 # Steering the home battery: a switch (on: discharge locked) or a discharge limit in W (locked: its
 # smallest value), a switch that charges it from the grid, and what planning that needs.
@@ -214,6 +223,7 @@ WS_EV_SCHEDULE: Final = f"{DOMAIN}/ev_schedule"
 WS_BANK: Final = f"{DOMAIN}/bank"
 WS_TARIFF: Final = f"{DOMAIN}/tariff"
 WS_HOUSE: Final = f"{DOMAIN}/house"
+WS_LIMIT: Final = f"{DOMAIN}/limit"
 WS_BALANCE: Final = f"{DOMAIN}/balance"
 WS_SESSIONS: Final = f"{DOMAIN}/sessions"
 WS_SESSIONS_PERIOD: Final = f"{DOMAIN}/sessions_period"
