@@ -13,7 +13,7 @@ from ..const import (
     CONF_BATTERY_SOC_LIMIT,
     CONF_BATTERY_CAPACITY, CONF_BATTERY_RESERVE, CONF_EV_MODE_ENTITY, CONF_EV_CAR_LIMIT, CONF_EV_CURRENT, CONF_EV_ENABLE,
     CONF_EV_CONSUMPTION_ENTITY, CONF_EV_PHASE_SWITCH, CONF_EV_CALENDAR, DEFAULT_BATTERY_RESERVE, CONF_BATTERY_POWER, CONF_BATTERY_SOC,
-    CONF_CONSUMERS, CONF_EV_POWER, CONF_ICONS, CONF_NAMES, CONF_EV_SOC, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PV_POWER,
+    CONF_CONSUMERS, CONF_EV_POWER, CONF_ICONS, CONF_NAMES, CONF_GROUPS, CONF_GROUP_OF, CONF_EV_SOC, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PV_POWER,
     CONF_BATTERY_FAULT, CONF_BATTERY_TEMP, CONF_BALCONY_FAULT, CONF_BALCONY_POWER, CONF_BALCONY_PV,
 )
 from .. import repairs
@@ -165,6 +165,7 @@ class ReportMixin:
         inp = self.inputs
         c = self.conf
         syms = c.get(CONF_ICONS) or {}  # own symbols chosen in the panel
+        group_of = c.get(CONF_GROUP_OF) or {}
         out: dict[str, Any] = {
             "loaded": True,
             "configured": bool(c.get(CONF_GRID_POWER)),
@@ -182,8 +183,9 @@ class ReportMixin:
                 "balcony": self._balcony_payload(),
             },
             "consumers": [{"id": e, "name": self.label_of(e), "icon": self.icon_of(e), "sym": syms.get(e),
-                           "w": inp.consumers.get(e) if inp else None}
+                           "w": inp.consumers.get(e) if inp else None, "group": group_of.get(e)}
                           for e in c.get(CONF_CONSUMERS, [])],
+            "groups": c.get(CONF_GROUPS, []),
             "ev": self._ev_payload(),
             "house": self._house_payload(),
             "surplus_w": self.surplus_w,

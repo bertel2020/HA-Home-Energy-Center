@@ -69,6 +69,16 @@ const flatten = (config) => {
   for (const [id, x] of Object.entries(extras || {})) for (const [field, v] of Object.entries(x)) out[pvxField(field, id).k] = structuredClone(v);
   return out;
 };
+// A first set of groups, from the devices' symbols: [text key, symbols that belong to it, the group's symbol].
+const GROUP_SUG = [
+  ["heating", ["heatpump", "heat", "water", "sauna"], "heat"],
+  ["appliances", ["washer", "dryer", "dish", "fridge", "cook", "coffee"], "washer"],
+  ["it", ["tv", "pc", "server", "wifi"], "pc"],
+];
+const GROUP_HIDE_KEY = "energy-cockpit-group-sug-hidden";
+const MAX_GROUPS = 20;
+const newId = () => `g${Math.random().toString(36).slice(2, 8)}`;
+const sameName = (a, b) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
 // Suggestions put aside on this device, as "field=value": a different find is offered again.
 const HIDE_KEY = "energy-cockpit-sug-hidden";
 const readHidden = () => { try { return new Set(JSON.parse(localStorage.getItem(HIDE_KEY) || "[]")); } catch { return new Set(); } };
@@ -322,6 +332,37 @@ export const SETTINGS_STYLE = `
 .st-sec>p{margin:4px 0 12px;font-size:13.5px;color:var(--mute)}
 .st-sec h4{margin:16px 0 8px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 .st-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.st-gbtn{min-height:30px;padding:3px 12px;font-size:13px;align-self:center}
+.st-gh{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;margin:16px 0 8px;min-height:32px}
+.st-gh svg{width:17px;height:17px;flex:none;color:var(--c)}
+.set .st-sec .st-gh h4{margin:0}
+.st-gh .n{font-size:12px;color:var(--faint);border:1px solid var(--rule);border-radius:99px;padding:0 7px}
+.st-gh .s{flex:1;text-align:right;font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.st-gh .ib svg{color:var(--mute)}
+.st-gempty{margin:0;font-size:13px;color:var(--faint)}
+.st-gsug{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:0 0 12px;padding:12px 14px;border-radius:12px;background:var(--surface);border:1px solid var(--card-line);font-size:13.5px}
+.st-gsug>span:first-child{flex:1;min-width:220px;display:flex;flex-direction:column;gap:2px;color:var(--mute)}
+.st-gsug b{color:var(--ink)}
+.st-gsug .acts{display:flex;gap:8px}
+.st-chips{display:flex;flex-wrap:wrap;gap:8px}
+.st-chip svg{width:16px;height:16px}
+.st-chip[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:var(--accent-soft)}
+.st-gnew{display:flex;gap:8px;margin-top:8px}
+.st-gnew label{flex:1;min-width:0}
+.st-gl{display:flex;align-items:center;gap:8px;min-height:46px;border-bottom:1px solid var(--rule)}
+.st-gl>svg{width:18px;height:18px;flex:none;color:var(--ret)}
+.st-gl b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.st-gl small{color:var(--faint);font-size:12.5px}
+.st-gl [data-gmove="-1"] svg{transform:rotate(180deg)}
+.st-gl .ib:disabled{opacity:.3;cursor:default}
+.st-checks{display:flex;flex-direction:column}
+.st-check{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 2px;border:0;border-bottom:1px solid var(--rule);background:none;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+.st-check i{flex:none;width:18px;height:18px;border-radius:5px;border:1.5px solid var(--rule-strong);display:grid;place-items:center}
+.st-check[aria-checked="true"] i{background:var(--accent);border-color:var(--accent)}
+.st-check[aria-checked="true"] i::after{content:"";width:9px;height:5px;border:2px solid var(--accent-ink);border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
+.st-check>svg{width:18px;height:18px;flex:none;color:var(--mute)}
+.st-check span{flex:1;min-width:0}
+.st-check small{color:var(--faint);font-size:12.5px}
 @media(max-width:860px){.st-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:620px){.st-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.set section.st-sec{padding:14px 12px}}
 /* As tall as the content needs; the grid keeps a row at one height. */
@@ -536,6 +577,7 @@ export class SettingsView {
       this.loadError = err?.message || String(err);
     }
     this.render();
+    this._openWanted();
     // What the Energy dashboard already knows; offered for the empty fields only.
     try {
       this.suggestion = (await this.hass.callWS({ type: "energy_cockpit/config/suggest" })).config || {};
@@ -676,7 +718,8 @@ export class SettingsView {
   _section(s) {
     const t = this.t, [txt, gap] = this._sum(s);
     let body;
-    if (s.list) {
+    if (s.id === "loads") body = this._loads(s);
+    else if (s.list) {
       body = `<div class="st-grid">${(this.draft[s.list] || []).map((id) => this._deviceTile(s, id)).join("")}${this._addTile(`${s.id}|+`, t(`set.tile.add.${s.list}`), t(s.list === "switched" ? "set.tile.pickSwitch" : "set.tile.pick"))}${(s.tiles || []).map((x) => this._tile(s, x)).join("")}</div>`;
     } else {
       body = (s.groups || [null]).map((g) => {
@@ -685,8 +728,146 @@ export class SettingsView {
       }).join("");
     }
     return `<section class="card st-sec" id="sec-${s.id}" style="--c:var(--${s.color})" aria-labelledby="sh-${s.id}">`
-      + `<div class="st-sech"><h3 id="sh-${s.id}">${esc(t(`set.sec.${s.id}`))}</h3><small${gap ? ' class="gap"' : ""}>${esc(txt)}</small></div>`
+      + `<div class="st-sech"><h3 id="sh-${s.id}">${esc(t(`set.sec.${s.id}`))}</h3><small${gap ? ' class="gap"' : ""}>${esc(txt)}</small>`
+      + (s.id === "loads" && (this.draft.consumers || []).length ? `<button type="button" class="btn st-gbtn" data-tile="loads|*" aria-haspopup="dialog">${esc(t("set.groups"))}</button>` : "")
+      + "</div>"
       + `<p>${esc(t(`set.text.${s.id}`))}</p>${body}</section>`;
+  }
+
+  // ---------- groups of devices ----------
+
+  _groups() { return this.draft.groups || []; }
+
+  // The group a listed device is in, or null.
+  _groupOf(id) {
+    const g = this.draft.group_of?.[id];
+    return this._groups().some((x) => x.id === g) ? g : null;
+  }
+
+  _members(gid) { return (this.draft.consumers || []).filter((id) => this._groupOf(id) === gid); }
+
+  _assign(ids, gid) {
+    const of = { ...(this.draft.group_of || {}) };
+    for (const id of ids) if (gid) of[id] = gid; else delete of[id];
+    this._set("group_of", Object.keys(of).length ? of : null);
+  }
+
+  // A group by this name: the one that already has it, or a new one. Returns its id.
+  _addGroup(name, ids = [], icon = null) {
+    const n = name.trim().slice(0, 40);
+    if (!n) return null;
+    let g = this._groups().find((x) => sameName(x.name, n));
+    if (!g) {
+      if (this._groups().length >= MAX_GROUPS) { this.ctx.toast(this.t("set.g.full", { n: MAX_GROUPS }), true); return null; }
+      g = { id: newId(), name: n, icon: icon || this.ctx.groupIcon(n, ids[0] && this._symOf(ids[0])) };
+      this._set("groups", [...this._groups(), g]);
+    }
+    this._assign(ids, g.id);
+    return g.id;
+  }
+
+  _editGroup(gid, change) { this._set("groups", this._groups().map((g) => (g.id === gid ? { ...g, ...change } : g))); }
+
+  _removeGroup(gid) {
+    this._assign(this._members(gid), null);
+    this._set("groups", this._groups().filter((g) => g.id !== gid));
+  }
+
+  _symOf(id) { return this.draft.icons?.[id] || this.ctx.sym("consumers", id); }
+
+  _suggestedGroups() {
+    return GROUP_SUG.map(([key, syms, icon]) => ({ name: this.t(`set.g.sug.${key}`), icon, ids: (this.draft.consumers || []).filter((id) => syms.includes(this._symOf(id))) }))
+      .filter((g) => g.ids.length > 1);
+  }
+
+  // The device cards, under their groups once there are any.
+  _loads(s) {
+    const t = this.t, ids = this.draft.consumers || [], add = this._addTile(`${s.id}|+`, t(`set.tile.add.${s.list}`), t("set.tile.pick"));
+    const grid = (list, more = "") => `<div class="st-grid">${list.map((id) => this._deviceTile(s, id)).join("")}${more}</div>`;
+    if (!this._groups().length) {
+      const sug = ids.length > 2 && !localStorage.getItem(GROUP_HIDE_KEY) ? this._suggestedGroups() : [];
+      return (sug.length ? `<div class="st-gsug"><span><b>${esc(t("set.g.sugTitle"))}</b>${esc(t("set.g.sugText", { list: sug.map((g) => `${g.name} (${t("set.sum.devices", { n: g.ids.length })})`).join(", ") }))}</span>`
+        + `<span class="acts"><button type="button" class="btn" data-act="g-hide">${esc(t("set.g.sugNo"))}</button><button type="button" class="btn primary" data-act="g-sug">${esc(t("set.g.sugYes"))}</button></span></div>` : "")
+        + grid(ids, add);
+    }
+    const head = (name, list, icon, gid) => `<div class="st-gh">${icon ? this.ctx.icon(icon) : ""}<h4>${esc(name)}</h4><span class="n">${list.length}</span><span class="s">${esc(this._groupSum(list))}</span>`
+      + (gid ? `<button type="button" class="ib" data-tile="loads|g:${esc(gid)}" aria-haspopup="dialog" aria-label="${esc(t("set.g.edit", { n: name }))}">${uiIcon("pen", 16)}</button>` : "") + "</div>";
+    const loose = ids.filter((id) => !this._groupOf(id));
+    return this._groups().map((g) => head(g.name, this._members(g.id), g.icon || "plug", g.id) + (this._members(g.id).length ? grid(this._members(g.id)) : `<p class="st-gempty">${esc(t("set.g.empty"))}</p>`)).join("")
+      + head(t("grp.none"), loose, null, null) + grid(loose, add);
+  }
+
+  // What the devices of a group draw now, and their kWh where every one of them has a counter.
+  _groupSum(ids) {
+    if (!ids.length) return "";
+    const watts = ids.map((id) => {
+      const st = this.hass.states[id], n = Number(st?.state);
+      return st && Number.isFinite(n) ? n * ({ kW: 1000, MW: 1e6 }[unitOf(st)] || 1) : null;
+    }).filter((w) => w != null);
+    const out = watts.length ? [`${Math.round(watts.reduce((a, w) => a + w, 0)).toLocaleString(this._locale)} W`] : [];
+    const kwh = ids.map((id) => (this.draft[cmKey(id)] && this.draft[cmKey(id)] === this.saved?.[cmKey(id)] ? this.ctx.energy(id) : null));
+    if (kwh.every(Boolean)) {
+      const sum = (k) => kwh.reduce((a, x) => a + (x[k] || 0), 0);
+      out.push(this.t("set.cm.today", { v: this.ctx.kwh(sum("today")) }), this.t("set.g.month", { v: this.ctx.kwh(sum("month"), 0) }));
+    }
+    return out.join(" · ");
+  }
+
+  // In a device's dialog: which group it belongs to, or a new one.
+  _groupField(id) {
+    const t = this.t, cur = this._groupOf(id);
+    const chip = (gid, name, icon) => `<button type="button" class="btn st-chip" data-gpick="${esc(gid)}" data-id="${esc(id)}" aria-pressed="${(cur || "") === gid}">${icon ? this.ctx.icon(icon) : ""}${esc(name)}</button>`;
+    return `<div class="f" role="group" aria-label="${esc(t("set.group"))}"><span class="fl">${esc(t("set.group"))}</span>`
+      + `<div class="st-chips">${chip("", t("grp.none"), null)}${this._groups().map((g) => chip(g.id, g.name, g.icon || "plug")).join("")}</div>${this._newGroupRow(id)}</div>`;
+  }
+
+  _newGroupRow(id = "") {
+    const t = this.t;
+    return `<div class="st-gnew"><label class="num nm"><input data-gnew="${esc(id)}" maxlength="40" spellcheck="false" autocomplete="off" placeholder="${esc(t("set.g.newPh"))}" aria-label="${esc(t("set.g.new"))}"></label>`
+      + `<button type="button" class="btn" data-act="g-add">${esc(t("set.g.add"))}</button></div>`;
+  }
+
+  _createGroup() {
+    const input = this.modal.querySelector("[data-gnew]"), id = input?.dataset.gnew;
+    if (!input || !this._addGroup(input.value, id ? [id] : [])) { input?.focus(); return; }
+    this.render();
+    this.modal.querySelector("[data-gnew]")?.focus();
+  }
+
+  // All groups: their order, a way into each, and a new one.
+  _groupList() {
+    const t = this.t, all = this._groups();
+    const move = (g, by, off) => `<button type="button" class="ib" data-gmove="${by}" data-g="${esc(g.id)}"${off ? " disabled" : ""} aria-label="${esc(t(by < 0 ? "set.g.up" : "set.g.down", { n: g.name }))}">${uiIcon("chev", 16)}</button>`;
+    const rows = all.map((g, i) => `<div class="st-gl">${this.ctx.icon(g.icon || "plug")}<b>${esc(g.name)}</b><small>${esc(t("set.sum.devices", { n: this._members(g.id).length }))}</small>`
+      + move(g, -1, i === 0) + move(g, 1, i === all.length - 1)
+      + `<button type="button" class="ib" data-tile="loads|g:${esc(g.id)}" aria-label="${esc(t("set.g.edit", { n: g.name }))}">${uiIcon("pen", 16)}</button></div>`).join("");
+    return `<div class="f">${rows || `<p class="fnote">${esc(t("set.g.nothing"))}</p>`}</div>`
+      + `<div class="f"><span class="fl">${esc(t("set.g.new"))}</span>${this._newGroupRow()}</div>`;
+  }
+
+  // One group: name, symbol and its devices.
+  _groupForm(g) {
+    const t = this.t;
+    const boxes = (this.draft.consumers || []).map((id) => {
+      const of = this._groupOf(id), other = of && of !== g.id ? this._groups().find((x) => x.id === of).name : null;
+      return `<button type="button" class="st-check" role="checkbox" aria-checked="${of === g.id}" data-gdev="${esc(id)}"><i aria-hidden="true"></i>${this.ctx.icon(this._symOf(id))}<span>${esc(this._shown(id))}</span>${other ? `<small>${esc(t("set.g.in", { n: other }))}</small>` : ""}</button>`;
+    }).join("");
+    return `<div class="f"><span class="fl">${esc(t("set.g.name"))}</span><label class="num nm"><input data-gname="${esc(g.id)}" value="${esc(g.name)}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(t("set.g.name"))}"></label></div>`
+      + `<div class="f" role="group" aria-label="${esc(t("set.sym"))}"><span class="fl">${esc(t("set.sym"))}</span><div class="symgrid">${this.ctx.symKeys("consumers").map((x) => `<button type="button" class="symk" data-gsym="${x}" data-g="${esc(g.id)}" aria-pressed="${g.icon === x}" title="${esc(t(`sym.${x}`))}" aria-label="${esc(t(`sym.${x}`))}">${this.ctx.icon(x)}</button>`).join("")}</div></div>`
+      + `<div class="f" role="group" aria-label="${esc(t("set.g.devices"))}"><span class="fl">${esc(t("set.g.devices"))}</span><div class="st-checks">${boxes}</div></div>`;
+  }
+
+  // Opens a group's dialog, asked for from outside the settings; waits for the settings to be there.
+  openGroup(gid) {
+    this._wantGroup = gid;
+    this._openWanted();
+  }
+
+  _openWanted() {
+    const gid = this._wantGroup;
+    if (!gid || !this.draft || this.dlg || !this._groups().some((g) => g.id === gid)) return;
+    this._wantGroup = null;
+    this._show(`loads|g:${gid}`);
   }
 
   // The fields of a tile that apply right now.
@@ -820,6 +1001,8 @@ export class SettingsView {
   _target(key) {
     const bar = key.indexOf("|"), s = SECTIONS.find((x) => x.id === key.slice(0, bar)), rest = key.slice(bar + 1);
     if (rest === "+") return { key, s, add: true };
+    if (rest === "*") return { key, s, groupList: true };
+    if (rest.startsWith("g:")) return { key, s, group: rest.slice(2) };
     if (rest.startsWith("=")) return { key, s, id: rest.slice(1) };
     return { key, s, tile: s.tiles.find((x) => x.id === rest) };
   }
@@ -838,7 +1021,15 @@ export class SettingsView {
   // keep: what was changed stays in the draft; otherwise the draft is as it was when the dialog opened.
   _shut(keep) {
     if (!this.dlg) return;
-    const { key, s } = this.dlg;
+    const { key, s, group } = this.dlg;
+    if (keep && group && this._groups().some((g) => g.id === group)) {
+      const name = this._groups().find((g) => g.id === group).name.trim();
+      if (!name || this._groups().some((g) => g.id !== group && sameName(g.name, name))) {
+        this.ctx.toast(this.t(name ? "set.g.taken" : "set.g.noName"), true);
+        this.modal.querySelector("[data-gname]")?.focus();
+        return;
+      }
+    }
     if (!keep) { this.draft = this.snap.draft; this.errors = this.snap.errors; this._entMode = this.snap.entMode; }
     this.dlg = null;
     this.openKey = null;
@@ -876,6 +1067,14 @@ export class SettingsView {
     if (d.add) {
       title = t(`set.tile.add.${d.s.list}`);
       body = `<div class="ep">${this._pop(FIELDS[d.s.list])}</div>`;
+    } else if (d.groupList) {
+      title = t("set.groups");
+      body = this._groupList();
+    } else if (d.group) {
+      const g = this._groups().find((x) => x.id === d.group);
+      if (!g) { this._shut(true); return; }
+      title = t("set.g.title", { n: g.name });
+      body = this._groupForm(g);
     } else if (d.id) {
       title = this._shown(d.id);
       body = this._deviceFields(d.s, d.id);
@@ -888,10 +1087,10 @@ export class SettingsView {
       if (adv.length) body += `<details class="more adv"${open ? " open" : ""}><summary>${esc(t("set.adv"))} ${uiIcon("chev", 16)}</summary>${adv.map((f) => this._field(f)).join("")}</details>`;
     }
     this.modal.setAttribute("aria-label", title);
-    const rm = d.id ? `data-rm="${d.s.list}" data-id="${esc(d.id)}"` : d.tile && this._removal(d.tile) ? 'data-act="rm-tile"' : "";
+    const rm = d.id ? `data-rm="${d.s.list}" data-id="${esc(d.id)}"` : d.group ? 'data-act="rm-group"' : d.tile && this._removal(d.tile) ? 'data-act="rm-tile"' : "";
     this.modal.innerHTML = `<div class="st-dh"><h3>${esc(title)}</h3><button type="button" class="ib" data-dlg="cancel" aria-label="${esc(t("set.dlg.close"))}">${uiIcon("close", 18)}</button></div>`
       + `<div class="set st-indlg">${body}</div>`
-      + `<div class="st-df">${rm ? `<button type="button" class="btn st-rm" ${rm}>${esc(t(d.tile?.start ? `set.dlg.remove.${d.s.id}` : "set.dlg.remove"))}</button>` : ""}`
+      + `<div class="st-df">${rm ? `<button type="button" class="btn st-rm" ${rm}>${esc(t(d.group ? "set.g.delete" : d.tile?.start ? `set.dlg.remove.${d.s.id}` : "set.dlg.remove"))}</button>` : ""}`
       + `<button type="button" class="btn" data-dlg="cancel">${esc(t("set.dlg.cancel"))}</button>`
       + (d.add ? "" : `<button type="button" class="btn primary" data-dlg="apply">${esc(t("set.dlg.apply"))}</button>`) + "</div>";
     this.modal.querySelector(".st-indlg").scrollTop = scroll;
@@ -907,7 +1106,7 @@ export class SettingsView {
     const own = this.draft.icons?.[id], cur = own || this.ctx.sym(s.list, id);
     return `<div class="f"><span class="fl">${esc(t("set.nameLabel"))}</span><label class="num nm"><input data-nm="${esc(id)}" value="${esc(this.draft.names?.[id] || "")}" placeholder="${esc(this._name(id))}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(t("set.nameFor", { n: this._name(id) }))}"></label></div>`
       + this._field(FIELDS[k], this.errors[s.list])
-      + (s.list === "consumers" ? this._field(cmField(id)) : "")
+      + (s.list === "consumers" ? this._groupField(id) + this._field(cmField(id)) : "")
       + (s.list === "switched" ? Object.keys(SWX).map((field) => this._field(swField(field, id))).join("") : "")
       + `<div class="f" role="group" aria-label="${esc(t("set.symFor", { n: this._shown(id) }))}"><span class="fl">${esc(t("set.sym"))}</span>`
       + `<button type="button" class="btn symauto" data-symset="" data-id="${esc(id)}" aria-pressed="${!own}">${esc(t("set.symAuto"))}</button>`
@@ -1147,6 +1346,33 @@ export class SettingsView {
       this.host.querySelector(`[data-symset="${d.symset}"]`)?.focus();
       return;
     }
+    if ("gpick" in d) {
+      this._assign([d.id], d.gpick || null);
+      this.render();
+      this.modal.querySelector(`[data-gpick="${CSS.escape(d.gpick)}"]`)?.focus();
+      return;
+    }
+    if (d.gsym) { this._editGroup(d.g, { icon: d.gsym }); this.render(); this.modal.querySelector(`[data-gsym="${d.gsym}"]`)?.focus(); return; }
+    if (d.gdev) {
+      const gid = this.dlg.group;
+      this._assign([d.gdev], this._groupOf(d.gdev) === gid ? null : gid);
+      this.render();
+      this.modal.querySelector(`[data-gdev="${CSS.escape(d.gdev)}"]`)?.focus();
+      return;
+    }
+    if (d.gmove) {
+      const list = [...this._groups()], i = list.findIndex((g) => g.id === d.g), j = i + Number(d.gmove);
+      if (i < 0 || j < 0 || j >= list.length) return;
+      [list[i], list[j]] = [list[j], list[i]];
+      this._set("groups", list);
+      this.render();
+      this.modal.querySelector(`[data-gmove="${d.gmove}"][data-g="${d.g}"]:not([disabled])`)?.focus();
+      return;
+    }
+    if (d.act === "g-add") { this._createGroup(); return; }
+    if (d.act === "g-sug") { for (const g of this._suggestedGroups()) this._addGroup(g.name, g.ids, g.icon); this.render(); return; }
+    if (d.act === "g-hide") { try { localStorage.setItem(GROUP_HIDE_KEY, "1"); } catch { /* no storage: offered again */ } this.render(); return; }
+    if (d.act === "rm-group") { this._removeGroup(this.dlg.group); this._shut(true); return; }
     if (d.open) {
       if (this.openKey === d.open) { this._close(); return; }
       this.openKey = d.open; this.q = ""; this.active = 0; this._focusPick = true; this.render(); return;
@@ -1167,7 +1393,7 @@ export class SettingsView {
       this._set(d.rm, (this.draft[d.rm] || []).filter((x) => x !== d.id));
       if (this.draft.icons?.[d.id]) { const ic = { ...this.draft.icons }; delete ic[d.id]; this._set("icons", Object.keys(ic).length ? ic : null); }
       if (this.draft.names?.[d.id]) { const nm = { ...this.draft.names }; delete nm[d.id]; this._set("names", Object.keys(nm).length ? nm : null); }
-      if (d.rm === "consumers") this._set(cmKey(d.id), null);
+      if (d.rm === "consumers") { this._set(cmKey(d.id), null); this._assign([d.id], null); }
       if (d.rm === "switched") for (const field of Object.keys(SWX)) this._set(swKey(field, d.id), null);
       if (this.dlg?.id === d.id) this._shut(true); else this.render();
       return;
@@ -1216,7 +1442,7 @@ export class SettingsView {
   _swap({ list, id }, to) {
     const d = this.draft;
     d[list] = d[list].map((x) => (x === id ? to : x));
-    for (const map of ["names", "icons"]) if (d[map]?.[id] != null) { d[map] = { ...d[map], [to]: d[map][id] }; delete d[map][id]; }
+    for (const map of ["names", "icons", "group_of"]) if (d[map]?.[id] != null) { d[map] = { ...d[map], [to]: d[map][id] }; delete d[map][id]; }
     for (const field of Object.keys(PVX)) if (d[pvxKey(field, id)] != null) { d[pvxKey(field, to)] = d[pvxKey(field, id)]; delete d[pvxKey(field, id)]; }
     if (d[cmKey(id)] != null) { d[cmField(to).k] = d[cmKey(id)]; delete d[cmKey(id)]; }
     for (const field of Object.keys(SWX)) if (d[swKey(field, id)] != null) { d[swField(field, to).k] = d[swKey(field, id)]; delete d[swKey(field, id)]; }
@@ -1240,6 +1466,11 @@ export class SettingsView {
       tmp.innerHTML = this._pop(f);
       pop.lastElementChild.replaceWith(tmp.firstElementChild.lastElementChild);
       t.setAttribute("aria-activedescendant", this._opts.length ? "op-0" : "");
+      return;
+    }
+    if (t.dataset.gname != null) {
+      this._editGroup(t.dataset.gname, { name: t.value });
+      this._syncBar();
       return;
     }
     if (t.dataset.nm != null) {
@@ -1269,6 +1500,7 @@ export class SettingsView {
   }
 
   _key(e) {
+    if (e.key === "Enter" && e.target.dataset.gnew != null) { e.preventDefault(); this._createGroup(); return; }
     if (!this.openKey) return;
     const n = this._opts?.length || 0;
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (this.dlg?.add) this._shut(false); else this._close(); return; }
@@ -1314,6 +1546,10 @@ export class SettingsView {
     if (Object.keys(extras).length) out.pv_extras = extras;
     const meters = Object.fromEntries((this.draft.consumers || []).filter((id) => !this._empty(cmKey(id))).map((id) => [id, this.draft[cmKey(id)]]));
     if (Object.keys(meters).length) out.consumer_meters = meters;
+    const groups = this._groups().map((g) => ({ ...g, name: g.name.trim() })).filter((g) => g.name);
+    if (groups.length) out.groups = groups;
+    const groupOf = Object.fromEntries(Object.entries(this.draft.group_of || {}).filter(([id, g]) => (this.draft.consumers || []).includes(id) && groups.some((x) => x.id === g)));
+    if (Object.keys(groupOf).length) out.group_of = groupOf;
     const named = new Set([...listed, ...strings, this.draft.battery_power, this.draft.balcony_pv, this.draft.ev_power].filter(Boolean));
     const icons = Object.fromEntries(Object.entries(this.draft.icons || {}).filter(([id]) => listed.has(id)));
     if (Object.keys(icons).length) out.icons = icons;
@@ -1337,7 +1573,7 @@ export class SettingsView {
         this.errors = r.errors || {};
         const unseen = Object.keys(this.errors).filter((k) => !FIELDS[k] || !this._visible(FIELDS[k]));
         this.ctx.toast(unseen.length
-          ? this.t("set.notSaved", { list: unseen.map((k) => `${FIELDS[k] ? this._label(k) : { names: this.t("set.nameLabel"), icons: this.t("set.sym") }[k] || k} (${errText(this.t, this.errors[k], FIELDS[k])})`).join(", ") })
+          ? this.t("set.notSaved", { list: unseen.map((k) => `${FIELDS[k] ? this._label(k) : { names: this.t("set.nameLabel"), icons: this.t("set.sym"), groups: this.t("set.groups"), group_of: this.t("set.group") }[k] || k} (${errText(this.t, this.errors[k], FIELDS[k])})`).join(", ") })
           : this.t("set.check"), true);
       }
     } catch (err) {

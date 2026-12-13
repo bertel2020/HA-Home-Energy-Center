@@ -400,7 +400,18 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0}
 .members{list-style:none;margin:0;padding:0}
 .members li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--rule);font-size:14px}
-.members li:last-child{border:0}.members b{font-family:var(--sans);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.members li:last-child{border:0}
+.gmembers{list-style:none;margin:0;padding:0}
+.gmembers li+li{border-top:1px solid var(--rule)}
+.gmembers button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:3px 9px;width:100%;min-height:44px;padding:8px 2px;border:0;background:none;font:inherit;font-size:14px;color:var(--ink);text-align:left;cursor:pointer}
+.gmembers .ic svg{display:block;width:17px;height:17px;color:var(--ret)}
+.gmembers b{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.gmembers .bar{grid-column:2/4;height:4px;border-radius:99px;background:var(--surface-alt);overflow:hidden}
+.gmembers .bar i{display:block;height:100%;background:var(--ret)}
+.gmembers small{grid-column:2/4;font-size:12px;color:var(--faint)}
+.bars h5{display:flex;justify-content:space-between;gap:12px;margin:4px 0 -6px;font-size:13px;font-weight:600}
+.bars h5 b{font-variant-numeric:tabular-nums}
+.members b{font-family:var(--sans);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
 @keyframes slide{from{opacity:0;transform:translateX(24px)}}
 /* Sheet finish, same as the tiles: soft lift, rim light in dark, jewel icon, big sans reading, footer actions */
 .scrim{background:rgba(6,12,18,.28);backdrop-filter:blur(2px)}
@@ -980,6 +991,8 @@ class EnergyCockpitPanel extends HTMLElement {
     this._settings = new SettingsView($("se"), {
       top: look,
       hass: () => this._hass, icon, t, toast: (text, bad) => this._toast(text, bad), signal,
+      // A group's symbol: what its name says, otherwise that of its first device.
+      groupIcon: (name, first) => { const g = guessIcon(name); return g === "plug" ? first || g : g; },
       // Symbols for PV systems and devices: the guess without an own choice, and what can be picked.
       sym: (k, id) => (k === "pv_power" ? guessPv(this._hass?.states[id]?.attributes?.friendly_name, id) : guessIcon(this._hass?.states[id]?.attributes?.icon, this._hass?.states[id]?.attributes?.friendly_name, id)),
       symKeys: (k) => (k === "pv_power" ? ["sun", "panel", "roof", "balcony", "carport", "garage", "wind", "house", "bat", "plug"]
@@ -1053,6 +1066,8 @@ class EnergyCockpitPanel extends HTMLElement {
       if (a === "close") this._closeSheet();
       else if (a === "more-info") this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: b.dataset.id }, bubbles: true, composed: true }));
       else if (a === "goto") this._go(b.dataset.tab);
+      else if (a === "station") { this._sheetK = b.dataset.k; this._renderSheet(); this.shadowRoot.querySelector(".sheet .sbd").scrollTop = 0; this.shadowRoot.querySelector(".sheet [data-act=close]")?.focus({ preventScroll: true }); }
+      else if (a === "editgroup") { this._closeSheet(false); this._go("einstellungen"); this._settings.openGroup(b.dataset.g); }
       else if (a === "notices") { e.stopPropagation(); this._notices(true); }
       else if (a === "per") { this._per = b.dataset.k; this._back = false; this._renderPeriod(); }
       else if (a === "step") { this._back = b.dataset.d === "-1"; this._renderPeriod(); }
@@ -1248,7 +1263,19 @@ class EnergyCockpitPanel extends HTMLElement {
     ].filter((l) => l.s > 0.01).map((l) => ({ c: l.c, w: w * l.s, share: l.s, na: l.na || na, tags: l.tags, title: `${l.n} → ${name}: ${l.na ? t("estimated") : fmt(w * l.s)}` }));
     const ofHouse = (w) => (s.house > 0 && w > 0 ? t("st.ofHouse", { p: Math.round(Math.min(1, w / s.house) * 100) }) : "");
     let consumers = d.consumers.map((c, i) => ({ k: `c${i}`, i, id: c.id, label: c.name, sub: ofHouse(c.w), value: c.w ?? 0, na: c.w == null, icon: ICONS[c.sym] ? c.sym : guessIcon(c.icon, c.name, c.id), c: "ink",
-      series: this._series((e) => e.consumers?.[i]), lanes: origin(c.name, c.w ?? 0, c.w == null) }));
+      series: this._series((e) => e.consumers?.[i]), lanes: origin(c.name, c.w ?? 0, c.w == null), group: c.group, idx: [i] }));
+
+    // A group with two devices or more is one station with their sum; a single device stands for itself.
+    for (const g of d.groups || []) {
+      const members = consumers.filter((c) => c.group === g.id && !c.members);
+      if (members.length < 2) continue;
+      const w = members.reduce((a, c) => a + c.value, 0), idx = members.flatMap((c) => c.idx);
+      const station = { k: `g:${g.id}`, gid: g.id, group: g.id, label: g.name, sub: t("grp.running", { a: members.filter((c) => c.value > 0).length, b: members.length }),
+        value: w, na: members.every((c) => c.na), icon: ICONS[g.icon] ? g.icon : "plug", c: "ret", members, idx, lanes: origin(g.name, w, false),
+        series: this._series((e) => (e.consumers ? idx.reduce((a, j) => a + (e.consumers[j] ?? 0), 0) : null)) };
+      consumers.splice(consumers.indexOf(members[0]), 1, station);
+      consumers = consumers.filter((c) => !members.includes(c));
+    }
 
     // Narrow screens and long lists: the smallest consumers move into one "Weitere" station.
     // The car only appears while it is plugged in (or draws power); without a plug reading it stays.
@@ -1259,7 +1286,7 @@ class EnergyCockpitPanel extends HTMLElement {
       const keep = new Set([...consumers].sort((a, b) => b.value - a.value).slice(0, Math.max(0, cap - 1)).map((c) => c.k));
       const kept = consumers.filter((c) => keep.has(c.k)), rest = consumers.filter((c) => !keep.has(c.k));
       const w = rest.reduce((a, c) => a + c.value, 0);
-      const ids = rest.map((c) => c.i);
+      const ids = rest.flatMap((c) => c.idx);
       kept.push({ k: "more", label: t("n.more", { n: rest.length }), short: t("n.moreShort"), sub: rest.map((c) => c.label).join(", "), value: w, icon: "dots", c: "ink", lanes: origin(t("n.moreShort"), w, false), members: rest,
         series: this._series((e) => (e.consumers ? ids.reduce((a, j) => a + (e.consumers[j] ?? 0), 0) : null)) });
       consumers = kept;
@@ -1825,7 +1852,11 @@ class EnergyCockpitPanel extends HTMLElement {
     const m = this._model;
     if (!m) return null;
     const all = [...m.sources, ...m.consumers];
-    return all.find((s) => s.k === k) || all.flatMap((s) => s.members || []).find((s) => s.k === k) || null;
+    const find = (list) => {
+      for (const s of list) { const hit = s.k === k ? s : s.members && find(s.members); if (hit) return hit; }
+      return null;
+    };
+    return find(all);
   }
 
   _chart(series, c, name = "", key = "sheet") {
@@ -1852,6 +1883,21 @@ class EnergyCockpitPanel extends HTMLElement {
       </svg><b>${esc(this._fmt(p.w))}</b></div>`).join("")}</div>`;
     return `<div class="mixbar" role="img" aria-label="${esc(parts.map((p) => `${p.n} ${this._fmt(p.w)}`).join(", "))}">${parts.map((p) => `<i style="flex-grow:${p.w};background:var(--${p.c})"></i>`).join("")}</div>`
       + `<div class="mixl">${parts.map((p) => `<span><i style="--c:var(--${p.c})"></i>${esc(p.n)} <b>${Math.round(p.w / tot * 100)} %</b></span>`).join("")}</div>`;
+  }
+
+  // A group's kWh (exact once every device has a counter) and its devices, each opening its own sheet.
+  _groupFigures(st, d, kwh) {
+    const counted = st.members.map((m) => (d.hour ? null : this._hist?.consumer_energy?.[m.id])), have = counted.filter(Boolean);
+    const sum = (key) => have.reduce((a, x) => a + (x[key] || 0), 0), all = have.length === st.members.length;
+    const part = all ? "" : t("grp.counted", { a: have.length, b: st.members.length });
+    const stats = (all ? this._stat(t("sh.soFar"), this._kwh(sum("today"), 2), this._money(sum("today_eur"))) : kwh != null ? this._stat(t("sh.soFar"), this._kwh(kwh, 2)) : "")
+      + (have.length ? this._stat(t("sh.month"), this._kwh(sum("month")), part || this._money(sum("month_eur"))) : "");
+    const top = Math.max(1, ...st.members.map((m) => m.value));
+    const rows = st.members.map((m, i) => ({ m, n: counted[i] })).sort((a, b) => b.m.value - a.m.value || (b.n?.month || 0) - (a.n?.month || 0))
+      .map(({ m, n }) => `<li><button type="button" data-act="station" data-k="${esc(m.k)}"><span class="ic">${icon(m.icon)}</span><span class="nm">${esc(m.label)}</span><b>${esc(m.na ? "–" : this._fmt(m.value))}</b>`
+        + `<span class="bar" aria-hidden="true"><i style="width:${(Math.max(0, m.value) / top * 100).toFixed(1)}%"></i></span>`
+        + (n ? `<small>${esc(t("set.cm.today", { v: this._kwh(n.today) }))} · ${esc(t("set.g.month", { v: this._kwh(n.month, 0) }))}</small>` : "") + "</button></li>").join("");
+    return `<div class="stats">${stats}</div><h4>${esc(t("sh.contains"))}</h4><ul class="gmembers">${rows}</ul>`;
   }
 
   // How the solar forecast is tuned to the own system (or that it will be).
@@ -1949,6 +1995,13 @@ class EnergyCockpitPanel extends HTMLElement {
           + this._pvFigures(d, st.id, st.value, st.peak, series)
           + (s.pv_total > 0 ? `<h4>${esc(t("sh.sunGoes"))}</h4>${this._mix([{ n: t("n.house"), c: "pv", w: s.pv_to_house }, { n: t("n.batIn"), c: "pv", w: s.pv_to_battery }, { n: t("n.feedIn"), c: "pv", w: s.pv_to_grid }], true)}` : "")
           + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, "pv", st.label)}` : "");
+      } else if (st.gid) {
+        const share = s.house > 0 && st.value > 0 ? t("st.ofHouse", { p: Math.round(Math.min(1, st.value / s.house) * 100) }) : "";
+        body = big(st.na ? null : st.value, st.na ? t("na") : share || (st.value > 0 ? "" : t("sh.nothing")))
+          + (lanes.length ? `<h4>${esc(t("sh.comesFrom"))}</h4>${this._mix(lanes.map((l) => ({ n: NAMES[l.na ? "idle" : l.c], c: l.na ? "idle" : l.c, w: l.w })), true)}` : "")
+          + this._groupFigures(st, d, kwh)
+          + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, col, st.label)}` : "");
+        if (this._hass?.user?.is_admin) acts.push(`<button type="button" class="btn" data-act="editgroup" data-g="${esc(st.gid)}">${uiIcon("pen", 18)}${esc(t("grp.edit"))}</button>`);
       } else {
         const ev = k === "ev" ? this._data.ev : null, p = ev?.plan;
         const share = s.house > 0 && st.value > 0 ? t("st.ofHouse", { p: Math.round(Math.min(1, st.value / s.house) * 100) }) : "";
@@ -1961,6 +2014,8 @@ class EnergyCockpitPanel extends HTMLElement {
           + (st.members ? `<h4>${esc(t("sh.contains"))}</h4><ul class="members">${st.members.map((m) => `<li><span>${esc(m.label)}</span><b>${esc(m.na ? "–" : this._fmt(m.value))}</b></li>`).join("")}</ul>` : "")
           + (k === "rest" ? `<p class="sub" style="margin-top:14px">${esc(t("sh.restExplain"))}</p>` : "")
           + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, col, st.label)}` : "");
+        const home = st.group && this._station(`g:${st.group}`);
+        if (home) acts.push(`<button type="button" class="btn" data-act="station" data-k="${esc(home.k)}">${tileIcon(home.icon)}${esc(home.label)}</button>`);
         if (ev) acts.push(`<button type="button" class="btn" data-act="goto" data-tab="auto">${tileIcon("car")}${esc(t("sh.plan"))}</button>`);
       }
       if (k === "bat" || k === "bal") acts.push(`<button type="button" class="btn" data-act="goto" data-tab="planen">${esc(t("sh.batOutlook"))}</button>`);
@@ -3732,7 +3787,8 @@ class EnergyCockpitPanel extends HTMLElement {
     if (!m || !s) return "";
     const fmt = (w) => this._fmt(w);
     const NAME = { pv: t("n.sun"), bat: t("n.bat"), grid: t("n.grid"), house: t("n.house"), "bat-in": t("n.bat"), ret: t("n.grid"), idle: t("n.gridEst") };
-    const consumers = m.consumers.flatMap((c) => c.members || [c]).filter((c) => c.value > 0 && !c.na);
+    const leaves = (c) => (c.members ? c.members.flatMap(leaves) : [c]);
+    const every = m.consumers.flatMap(leaves), consumers = every.filter((c) => c.value > 0 && !c.na);
     const sources = [
       [NAME.pv, "pv", [["house", s.pv_to_house], ["bat-in", s.pv_to_battery], ["ret", s.pv_to_grid]]],
       [NAME.bat, "bat", [["house", s.battery_to_house], ["ret", s.battery_to_grid]]],
@@ -3742,10 +3798,19 @@ class EnergyCockpitPanel extends HTMLElement {
     const row = (name, c, w, parts) => `<div class="lrow"><div class="lh"><span><i style="--c:var(--${c})"></i>${esc(name)}</span><b>${esc(fmt(w))}</b></div>`
       + `<div class="lbar"><div style="width:${(w / max * 100).toFixed(1)}%">${parts.map(([pc, pw]) => `<i style="flex-grow:${pw};background:var(--${pc === "house" ? "mute" : pc})"></i>`).join("")}</div></div>`
       + `<p>${parts.map(([pc, pw]) => `${NAME[pc] || pc} ${esc(fmt(pw))}`).join(", ")}</p></div>`;
-    const idle = m.consumers.flatMap((c) => c.members || [c]).filter((c) => !(c.value > 0) || c.na).map((c) => c.label);
+    const line = (c) => row(c.label, c.c === "ink" ? "mute" : c.c, c.value, c.lanes.filter((l) => l.w > 0).map((l) => [l.na ? "idle" : l.c, l.w]));
+    const idleNote = (list) => {
+      const names = list.filter((c) => !(c.value > 0) || c.na).map((c) => c.label);
+      return names.length ? `<p class="rest">${esc(t("who.idle", { list: names.join(", ") }))}</p>` : "";
+    };
+    const groups = ((this._shown || this._data).groups || []).map((g) => ({ name: g.name, list: every.filter((c) => c.group === g.id) })).filter((g) => g.list.length);
+    const loose = every.filter((c) => !groups.some((g) => g.list.includes(c)));
+    const block = (list) => list.filter((c) => c.value > 0 && !c.na).map(line).join("") + idleNote(list);
     return `<div class="bars"><h4>${esc(t("who.consumers"))}</h4>`
-      + (consumers.length ? consumers.map((c) => row(c.label, c.c === "ink" ? "mute" : c.c, c.value, c.lanes.filter((l) => l.w > 0).map((l) => [l.na ? "idle" : l.c, l.w]))).join("") : `<p class="rest">${esc(t("who.none"))}</p>`)
-      + (idle.length ? `<p class="rest">${esc(t("who.idle", { list: idle.join(", ") }))}</p>` : "")
+      + (groups.length
+        ? groups.map((g) => `<h5>${esc(g.name)}<b>${esc(fmt(g.list.reduce((a, c) => a + (c.na ? 0 : c.value), 0)))}</b></h5>${block(g.list)}`).join("")
+          + (loose.length ? `<h5>${esc(t("grp.none"))}</h5>${block(loose)}` : "")
+        : (consumers.length ? consumers.map(line).join("") : `<p class="rest">${esc(t("who.none"))}</p>`) + idleNote(every))
       + `<h4>${esc(t("who.sources"))}</h4>` + sources.map((x) => row(x.n, x.c, x.w, x.parts)).join("") + "</div>";
   }
 

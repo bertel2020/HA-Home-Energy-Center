@@ -2889,3 +2889,37 @@ async def test_charge_limits_are_delivered_and_set_on_their_number_only(hass: Ho
     await admin.send_json_auto_id({"type": "energy_cockpit/limit", "battery": "home", "which": "min", "value": 18})
     assert (await admin.receive_json())["error"]["code"] == "conflict"
     assert len(calls) == 1
+
+
+async def test_consumer_groups(hass: HomeAssistant, hass_ws_client) -> None:
+    _states(hass)
+    entry = MockConfigEntry(domain=DOMAIN, data={})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    admin = await hass_ws_client(hass)
+
+    async def save(**more):
+        await admin.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {**MAPPING, **more}})
+        return (await admin.receive_json())["result"]
+
+    heat = {"id": "g1", "name": " Heizung ", "icon": "heat"}
+    # Only listed devices, only existing groups, ids and names once each.
+    assert (await save(groups=[heat], group_of={"sensor.roof": "g1"}))["errors"] == {"group_of": "invalid"}
+    assert (await save(groups=[heat], group_of={"sensor.heat": "g2"}))["errors"] == {"group_of": "invalid"}
+    assert (await save(groups=[heat, {"id": "g2", "name": "heizung"}]))["errors"] == {"groups": "duplicate"}
+    assert (await save(groups=[heat, {"id": "g1", "name": "Haus"}]))["errors"] == {"groups": "duplicate"}
+    assert (await save(groups=[{"id": "g1", "name": "  "}]))["errors"] == {"groups": "invalid"}
+    assert entry.options == {}
+
+    assert (await save(groups=[heat], group_of={"sensor.heat": "g1"}))["ok"]
+    await hass.async_block_till_done()
+    payload = entry.runtime_data.payload()
+    assert payload["groups"] == [{"id": "g1", "name": "Heizung", "icon": "heat"}]
+    assert payload["consumers"][0]["group"] == "g1"
+
+    # Without groups everything is as before.
+    assert (await save())["ok"]
+    await hass.async_block_till_done()
+    payload = entry.runtime_data.payload()
+    assert payload["groups"] == [] and payload["consumers"][0]["group"] is None

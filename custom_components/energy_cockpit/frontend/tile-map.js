@@ -197,6 +197,8 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
 /* Battery as a target: its charge level as a slim bar in the second line */
 .tm .tile-origin .mb.soc{width:56px;gap:0;background:color-mix(in srgb,var(--ink) 9%,transparent)}
 .tm .tile-origin .mb.soc i{background:var(--c)}
+.tm .tile-origin .mb.shares{width:56px;gap:1px}
+.tm .tile-origin .mb.shares i{background:var(--c)}
 
 /* Idle devices: quiet outlined chips, still reachable */
 .tm .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -447,6 +449,8 @@ export class TileMap {
     const pct = (x) => Math.max(0, Math.min(100, x));
     const socLine = target && STORAGE.has(s.k) && s.soc != null
       ? `<span class="tile-origin"><span class="mb soc" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, s.soc))}%"></i></span>${esc([`${Math.round(s.soc)} %`, s.sub].filter(Boolean).join(" · "))}</span>` : "";
+    const shares = target && s.gid ? s.members.filter((m) => m.value > 0 && !m.na).sort((a, b) => b.value - a.value) : null;
+    const groupLine = shares ? `<span class="tile-origin"><span class="mb shares" aria-hidden="true">${shares.map((m, i) => `<i style="flex:${m.value};opacity:${Math.max(0.3, 1 - i * 0.28)}"></i>`).join("")}</span>${esc(s.sub)}</span>` : "";
     const extra = s.soc != null && STORAGE.has(s.k) && !target
       ? `<span class="tile-extra socb"><span class="soc-track"><i style="width:${pct(s.soc)}%"></i>${s.reserve ? `<u style="left:${pct(s.reserve)}%"></u>` : ""}</span>${Math.round(s.soc)} %</span>`
       : !target && s.series ? `<span class="tile-extra">${spark(s.series, color, false, true, `s:${s.k}`)}</span>` : "";
@@ -459,11 +463,11 @@ export class TileMap {
     el.style.setProperty("--c", `var(--${color})`);
     const bank = !target && s.bank ? this._bank(s.bank) : null;
     el.classList.toggle("combo", !!bank);
-    el.setAttribute("aria-label", [label, text, status, caption, STORAGE.has(s.k) && s.soc != null ? this._t("sh.batAria", { p: `${Math.round(s.soc)} %` }) : "", mixLabel, bank?.label].filter(Boolean).join(", "));
+    el.setAttribute("aria-label", [label, text, status, caption || (s.gid ? s.sub : ""), STORAGE.has(s.k) && s.soc != null ? this._t("sh.batAria", { p: `${Math.round(s.soc)} %` }) : "", mixLabel, bank?.label].filter(Boolean).join(", "));
     el.title = label;
     el.innerHTML = `<span class="jw">${icon(s.icon)}</span><span class="tile-body"><span class="tile-label"><span class="nm">${esc(label)}</span>`
       + (status ? `<span class="tile-status">${esc(status)}</span>` : "") + "</span>"
-      + (inline ? "" : value) + (socLine || (caption ? `<small>${esc(caption)}</small>` : origin)) + "</span>"
+      + (inline ? "" : value) + (groupLine || socLine || (caption ? `<small>${esc(caption)}</small>` : origin)) + "</span>"
       + (inline ? value : "") + extra + (bank?.html || "");
   }
 

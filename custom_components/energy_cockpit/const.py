@@ -155,6 +155,10 @@ DEFAULT_DEVICE_MIN_OFF: Final = 10
 CONF_CONSUMER_METERS: Final = "consumer_meters"  # {power sensor: energy counter in kWh} of listed devices
 CONF_ICONS: Final = "icons"  # {entity_id: symbol key} chosen in the panel for PV systems and devices
 CONF_NAMES: Final = "names"  # {entity_id: display name} set in the panel for PV systems, devices, battery and wallbox
+# Groups of devices with their own meter, in display order: [{id, name, icon}], and {power sensor: group id}.
+CONF_GROUPS: Final = "groups"
+CONF_GROUP_OF: Final = "group_of"
+MAX_GROUPS: Final = 20
 CONF_PRICE_ENTITY: Final = "price_entity"
 CONF_PRICE: Final = "price"
 CONF_FEED_IN: Final = "feed_in"

@@ -24,7 +24,7 @@ from .const import (
     CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, CONF_EV_CAR_PLUGGED, CONF_EV_CONNECTED, CONF_EV_CONSUMPTION,
     CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_CAR_LIMIT,
     CONF_EV_FAULT, CONF_EV_STATUS, CONF_EV_PHASE_SWITCH, CONF_EV_ENERGY, CONF_EV_CALENDAR, CONF_EV_NOTIFY, CONF_EV_CO2, CONF_EV_CAR_LIMIT_WRITE, CONF_EV_CONSUMPTION_ENTITY, CONF_EV_REFRESH, CONF_EV_SOC_MORE, CONF_EV_WEATHER, CONF_EV_COLD_SENSOR, CONF_EV_ODOMETER,
-    CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_ENABLED_STATE, CONF_EV_PHASES, DEFAULT_EV_PHASES, CONF_ICONS, CONF_NAMES,
+    CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_ENABLED_STATE, CONF_EV_PHASES, DEFAULT_EV_PHASES, CONF_ICONS, CONF_NAMES, CONF_GROUPS, CONF_GROUP_OF, MAX_GROUPS,
     DEFAULT_BATTERY_RESERVE, DEFAULT_EV_CONSUMPTION, DEFAULT_EV_MAX_KW, DEFAULT_EV_MIN_PV_KW,
     DEFAULT_EV_TARGET,
     CONF_BATTERY_CHARGE_MAX_SOC, CONF_BATTERY_CHARGE_POWER, CONF_BATTERY_GRID_CHARGE, CONF_BATTERY_LOCK, CONF_BATTERY_SPREAD,
@@ -416,6 +416,14 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
     named = listed | strings | set(data.get(CONF_SWITCHED) or []) | {data.get(CONF_BATTERY_POWER), data.get(CONF_EV_POWER)}
     if any(e not in named for e in data.get(CONF_NAMES) or {}):
         errors[CONF_NAMES] = "invalid"
+    # Every group has its own id and name; only listed devices can be in one, and only in one that exists.
+    groups = data.get(CONF_GROUPS) or []
+    ids = {g["id"] for g in groups}
+    if len(ids) != len(groups) or len({g["name"].casefold() for g in groups}) != len(groups):
+        errors[CONF_GROUPS] = "duplicate"
+    consumers = set(data.get(CONF_CONSUMERS) or [])
+    if any(e not in consumers or g not in ids for e, g in (data.get(CONF_GROUP_OF) or {}).items()):
+        errors[CONF_GROUP_OF] = "invalid"
     seen: set[str] = set()
     for key in (CONF_GRID_POWER, CONF_PV_POWER, CONF_BATTERY_POWER, CONF_BALCONY_PV, CONF_BALCONY_POWER, CONF_EV_POWER, CONF_CONSUMERS):
         value = data.get(key)
@@ -439,6 +447,12 @@ def full_schema() -> vol.Schema:
     # Own display names for the same sensors, trimmed; an empty name means the entity's own.
     fields[vol.Optional(CONF_NAMES)] = vol.Schema({str: vol.All(str, str.strip, vol.Length(min=1, max=40))})
     fields[vol.Optional(CONF_CONSUMER_METERS)] = vol.Schema({str: str})
+    fields[vol.Optional(CONF_GROUPS)] = vol.All([vol.Schema({
+        vol.Required("id"): vol.All(str, vol.Match(r"^g[a-z0-9]{1,16}$")),
+        vol.Required("name"): vol.All(str, str.strip, vol.Length(min=1, max=40)),
+        vol.Optional("icon"): vol.All(str, vol.Match(r"^[a-z]{2,16}$")),
+    })], vol.Length(max=MAX_GROUPS))
+    fields[vol.Optional(CONF_GROUP_OF)] = vol.Schema({str: str})
     fields[vol.Optional(CONF_SWITCH_DEVICES)] = vol.Schema({str: vol.Schema({
         vol.Optional("power"): vol.All(vol.Coerce(float), vol.Range(min=10, max=100000)),
         vol.Optional("before_car"): bool,
