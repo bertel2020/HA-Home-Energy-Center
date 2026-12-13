@@ -110,9 +110,72 @@ function sentence(P, m, text, chips) {
 
 // Hours up to the departure: price (dynamic) or sun (fixed) behind, the charging in front,
 // the car's charge level as a line.
+// The charging windows of the rows, each named with its time and amount. A label that would run
+// into the one before it says less, or nothing (the hover still tells).
+function winLabels(P, m, rows, dt) {
+  const n = rows.length, kwh = (x) => (x.pv || 0) + (x.grid || 0);
+  const width = Math.max(240, (P.shadowRoot?.getElementById("carx")?.clientWidth || P.clientWidth) - 64);
+  let out = "", edge = 0;
+  for (let i = 0; i < n;) {
+    if (kwh(rows[i]) <= 0.005) { i++; continue; }
+    let j = i, sum = 0, grid = 0;
+    while (j < n && kwh(rows[j]) > 0.005) { sum += kwh(rows[j]); grid += rows[j].grid || 0; j++; }
+    const end = new Date(new Date(rows[j - 1].t).getTime() + dt * 3600e3).toISOString();
+    const amount = P._kwh(sum, sum < 10 ? 1 : 0);
+    for (const text of [`${i === 0 ? t("sched.now") : m.tm(rows[i].t)}–${m.hm(end)} · ${amount}`, amount]) {
+      // Placed by the same share of the free room as its window has of the line: never outside.
+      const w = text.length * 6.6, at = (i + j) / 2 / n, left = at * (width - w);
+      if (left < edge) continue;
+      out += `<span class="${grid > sum / 2 ? "grid" : "pv"}" style="left:${(at * 100).toFixed(2)}%;transform:translateX(-${(at * 100).toFixed(2)}%)">${esc(text)}</span>`;
+      edge = left + w + 8;
+      break;
+    }
+    i = j;
+  }
+  return out;
+}
+
+// The hours ahead as one narrow strip: only when the car charges, and from what.
+function planStrip(P, m, rows, o = {}) {
+  const n = rows.length;
+  const pos = (i) => `${(i / n * 100).toFixed(2)}%`;
+  let seg = "";
+  for (let i = 0; i < n;) {
+    const src = (x) => ((x.grid || 0) > 0.005 ? "grid" : (x.pv || 0) > 0.005 ? "pv" : "");
+    const k = src(rows[i]);
+    if (!k) { i++; continue; }
+    let j = i; while (j < n && src(rows[j]) === k) j++;
+    seg += `<i class="${k}" style="left:${pos(i)};width:${pos(j - i)}"></i>`;
+    i = j;
+  }
+  const dep = o.dep ? `<b>${esc(t("x.dep", { at: m.hm(o.dep) }))}</b>` : "";
+  return `<div class="xstrip"><div class="xsbar${o.dep ? " dep" : ""}" data-hv="xsched" role="img" aria-label="${esc(planAria(P, rows, o))}">${seg}</div>`
+    + `<div class="xsax">${(rows[0].pv || 0) + (rows[0].grid || 0) > 0.005 ? "" : `<em>${esc(t("sched.now"))}</em>`}${winLabels(P, m, rows, o.dt || 1)}${dep}</div></div>`;
+}
+
+function planAria(P, rows, o) {
+  const sum = (k) => rows.reduce((a, x) => a + (x[k] || 0), 0);
+  return `${t(o.dep ? "x.aria" : "x.aria.free")}. ${sum("pv") > 0 ? `${t("x.leg.pv")} ${P._kwh(sum("pv"), 1)}. ` : ""}${sum("grid") > 0 ? `${t("x.leg.grid")} ${P._kwh(sum("grid"), 1)}.` : ""}`;
+}
+
+// What the hover says about one hour, in the chart and in the strip.
+function planHover(P, m, rows, o) {
+  P._hv.xsched = {
+    n: rows.length,
+    at: (i) => {
+      const x = rows[i], r = [];
+      if (x.price != null && !o.flat) r.push(["mute", t("x.tip.price"), ctShort(x.price, m.lc)]);
+      if (x.sun > 0) r.push(["pv", t("x.tip.sun"), P._fmt(x.sun)]);
+      if (x.pv > 0) r.push(["pv", t("x.tip.pv"), P._kwh(x.pv, 1)]);
+      if (x.grid > 0) r.push(["grid", t("x.tip.grid"), P._kwh(x.grid, 1)]);
+      return { html: P._tipHtml(i === 0 ? t("sched.now") : m.tm(x.t), r, x.pv > 0 || x.grid > 0 ? "" : t("hv.noCharge")) };
+    },
+  };
+}
+
 // The hours ahead as one chart: the price as a step line on top, the charging hours as columns
-// by source (grid, sun) at the bottom, the forecast sun as a soft area behind them, and the
-// charge level as a thin line. rows: { t, price (€/kWh or null), sun (spare W), pv, grid (kWh) },
+// by source (grid, sun) at the bottom, the forecast sun as a soft area behind them, and each
+// charging window named above. rows: { t, price (€/kWh or null), sun (spare W), pv, grid (kWh) },
 // each o.dt hours long (1, or 0.25 with quarter-hour prices).
 function planChart(P, m, rows, o = {}) {
   const n = rows.length;
@@ -147,7 +210,7 @@ function planChart(P, m, rows, o = {}) {
   const known = pr.filter((v) => v != null);
   if (!o.flat && known.length > 2 && Math.max(...known) - Math.min(...known) >= 0.005) {
     const lo = Math.min(...known, o.cap ?? Infinity), hi = Math.max(...known), span = hi - lo || 1;
-    const y = (v) => (8 + (1 - (v - lo) / span) * 42).toFixed(1);
+    const y = (v) => (20 + (1 - (v - lo) / span) * 34).toFixed(1);
     let d = "", prev = null;
     pr.forEach((v, i) => { if (v == null) { prev = null; return; } d += prev == null ? `M${i},${y(v)} H${i + 1}` : ` V${y(v)} H${i + 1}`; prev = v; });
     const capLine = o.cap != null ? `<path class="cap" d="M0,${y(o.cap)} H${n}" vector-effect="non-scaling-stroke"/>` : "";
@@ -157,52 +220,24 @@ function planChart(P, m, rows, o = {}) {
     price += lab(iHi, "hi") + (iLo !== iHi ? lab(iLo, "lo") : "");
     if (o.cap != null) price += `<span class="xpv cap e" style="left:100%;top:${y(o.cap)}%">${esc(t("x.ch.cap", { ct: ctShort(o.cap, m.lc) }))}</span>`;
   }
-  // Charge level after each hour.
-  let line = "", labels = "";
-  if (o.soc != null && o.cap_kwh) {
-    const pts = [[0, o.soc]];
-    let v = o.soc, endI = 0;
-    rows.forEach((x, i) => { const k = (x.pv || 0) + (x.grid || 0); v = Math.min(100, v + k / o.cap_kwh * 100); pts.push([i + 1, v]); if (k > 0.05) endI = i + 1; });
-    if (endI) {
-      line = `<svg class="xsoc" viewBox="0 0 ${n} 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.map(([x, yy]) => `${x},${(100 - yy).toFixed(1)}`).join(" ")}" vector-effect="non-scaling-stroke"/></svg>`;
-      const lb = (i, val, cls) => `<span class="xl ${cls}" style="left:${pos(i)};bottom:${Math.min(88, val).toFixed(1)}%">${pct(val)}</span>`;
-      labels = lb(0, o.soc, "s") + lb(endI, pts[endI][1], endI > n * 0.8 ? "e" : "m");
-    }
-  }
   const step = Math.max(1, Math.ceil(n / (P.clientWidth < 600 ? 4 : 8)));
   const ax = rows.map((x, i) => (i % step === 0 ? `<span style="left:${pos(i)}">${esc(i === 0 ? t("sched.now") : m.hm(x.t))}</span>` : "")).join("");
-  P._hv.xsched = {
-    n,
-    at: (i) => {
-      const x = rows[i], r = [];
-      if (x.price != null && !o.flat) r.push(["mute", t("x.tip.price"), ctShort(x.price, m.lc)]);
-      if (x.sun > 0) r.push(["pv", t("x.tip.sun"), P._fmt(x.sun)]);
-      if (x.pv > 0) r.push(["pv", t("x.tip.pv"), P._kwh(x.pv, 1)]);
-      if (x.grid > 0) r.push(["grid", t("x.tip.grid"), P._kwh(x.grid, 1)]);
-      return { html: P._tipHtml(i === 0 ? t("sched.now") : m.tm(x.t), r, x.pv > 0 || x.grid > 0 ? "" : t("hv.noCharge")) };
-    },
-  };
   const dep = o.dep ? `<span class="xdep">${esc(t("x.dep", { at: m.hm(o.dep) }))}</span>` : "";
-  const anyPv = rows.some((x) => x.pv > 0), anyGrid = rows.some((x) => x.grid > 0);
-  const legend = [...(price ? [["prl", t("x.leg.priceLine")]] : []), ...(o.cap != null && price ? [["capl", t("x.ch.cap", { ct: ctShort(o.cap, m.lc) })]] : []),
-    ...(band ? [["chgb", t("x.leg.chg")]] : []), ...(night ? [["night", t("x.leg.night")]] : []), ...(anyGrid ? [["grid", t("x.leg.grid")]] : []), ...(anyPv ? [["pv", t("x.leg.pv")]] : []), ...(sun ? [["sunbg", t("x.leg.sunFc")]] : []), ...(line ? [["socl", t("x.leg.soc")]] : [])];
-  const aria = `${t(o.dep ? "x.aria" : "x.aria.free")}. ${anyPv ? `${t("x.leg.pv")} ${P._kwh(rows.reduce((a, x) => a + (x.pv || 0), 0), 1)}. ` : ""}${anyGrid ? `${t("x.leg.grid")} ${P._kwh(rows.reduce((a, x) => a + (x.grid || 0), 0), 1)}.` : ""}`;
-  return `<div class="xtl"><div class="xplot${o.dep ? " dep" : ""}" data-hv="xsched" role="img" aria-label="${esc(aria)}">${night}${band}${sun}<div class="xbars">${bars}</div>${price}${line}${labels}${dep}</div><div class="xax">${ax}</div>`
-    + `<div class="xleg">${legend.map(([k, l]) => `<span><i class="${k}"></i>${esc(l)}</span>`).join("")}${o.flat && o.flatCt != null ? `<span>${esc(t("x.fixedPrice", { ct: (o.flatCt * 100).toLocaleString(m.lc, { maximumFractionDigits: 1 }) }))}</span>` : ""}</div></div>`;
+  return `<div class="xtl"><div class="xwl" aria-hidden="true">${winLabels(P, m, rows, dt)}</div><div class="xplot${o.dep ? " dep" : ""}" data-hv="xsched" role="img" aria-label="${esc(planAria(P, rows, o))}">${night}${band}${sun}<div class="xbars">${bars}</div>${price}${dep}</div><div class="xax">${ax}</div></div>`;
 }
 
-// The plan until the departure, in the chart.
-function timeline(P, m) {
+// The plan until the departure: the hours and how to draw them.
+function planRows(m) {
   const { plan, fixed } = m, s = plan.slots;
-  return planChart(P, m, s.map((x) => ({ t: x.t, price: x.price, sun: x.surplus || 0, pv: x.pv_kwh || 0, grid: x.grid_kwh || 0 })),
-    { flat: fixed, flatCt: s[0]?.price, dt: plan.quarters ? 0.25 : 1, rate: m.p.rate_kw, soc: m.soc, cap_kwh: m.cap, dep: m.nx?.at });
+  return { rows: s.map((x) => ({ t: x.t, price: x.price, sun: x.surplus || 0, pv: x.pv_kwh || 0, grid: x.grid_kwh || 0 })),
+    o: { flat: fixed, dt: plan.quarters ? 0.25 : 1, rate: m.p.rate_kw, dep: m.nx?.at } };
 }
 
 // Without a departure: the coming day from the timeline's forecast, with the hours in which the
 // sun alone is enough for the car, and the price limit for grid power.
-function freeChart(P, m, ev) {
+function freeRows(P, m, ev) {
   const h = P._hist;
-  if (!h?.hours?.length || h.now_index == null) return "";
+  if (!h?.hours?.length || h.now_index == null) return null;
   const pc = h.price_curve, minW = (ev.min_pv_kw || 0) * 1000, maxW = (ev.max_kw || 11) * 1000;
   const rows = h.hours.slice(h.now_index, h.now_index + 30).map((e, i) => {
     const sn = i === 0 ? P._data.snapshot : e.snapshot;
@@ -210,9 +245,9 @@ function freeChart(P, m, ev) {
     const pv = minW > 0 && spare >= minW && m.p.state !== "unplugged" ? Math.min(spare, maxW) / 1000 : 0;
     return { t: e.t, price: pc ? e[pc.key] ?? null : null, sun: spare, pv, grid: 0 };
   });
-  if (rows.length < 6) return "";
+  if (rows.length < 6) return null;
   const capEur = P._data?.ev?.schedule?.settings?.price_cap;
-  return planChart(P, m, rows, { flat: !pc, rate: maxW / 1000, cap: capEur ?? null });
+  return { rows, o: { flat: !pc, rate: maxW / 1000, cap: capEur ?? null } };
 }
 
 // The ways to charge as large tiles, as on the evcc card: off first, then the strategies,
@@ -329,20 +364,12 @@ function statusParts(P, m) {
   if (end && ["slow", "chargeSun", "chargeNow"].includes(k)) sub = t("x.stat.until", { end });
   const head = t(`x.stat.${k}`, arg);
   const why = [];
-  const gridKwh = (plan?.slots || []).reduce((a, s) => a + (s.grid_kwh || 0), 0);
-  const price = P._data?.price, avg = gridKwh > 0.05 ? plan.slots.reduce((a, s) => a + (s.grid_kwh || 0) * s.price, 0) / gridKwh : null;
-  if (now.why === "plan" && now.mode === "off" && !m.fixed && m.prefer === "cheap" && price != null && avg != null && avg < price - 0.005) why.push(t("x.why.priceNow", { now: ct(price, m.lc), plan: ct(avg, m.lc) }));
   if (now.why === "plan" && now.mode === "off" && m.fixed && P._data?.surplus_w != null && ev.min_pv_kw) why.push(t("x.why.sun", { now: P._fmt(P._data.surplus_w), need: P._fmt(ev.min_pv_kw * 1000) }));
-  if (now.why === "plan" && plan?.cost_eur > 0.005) why.push(t("x.why.cost", { eur: P._money(plan.cost_eur) }));
   const capped = sc.settings?.price_cap != null && price != null && price <= sc.settings.price_cap + 1e-6;
   if (capped && (now.why === "cheap" || (now.why === "plan" && now.mode === "now"))) why.push(t("x.why.cap", { now: ct(price, m.lc), cap: ct(sc.settings.price_cap, m.lc) }));
   const ph = ev.charger?.phase_switch ? `, ${t("x.ph", { n: ev.charger.phases })}` : "";
   const wb = ev.mode ? t("x.wbChip", { name: ev.charger_name || t("n.wallbox"), m: P._modeName(ev.mode) }) + ph : "";
   return { head, sub, why, wb, tone };
-}
-// Under the charge bar: what happens right now, with the reasons and the wallbox's own mode.
-function statusLine(st) {
-  return `<p class="xstat" role="status"><i class="xdot ${st.tone}" aria-hidden="true"></i><span><b>${esc(st.head)}</b>${st.sub ? ` ${esc(st.sub)}` : ""}${st.why.length ? `<span class="why">${esc(st.why.join(" "))}</span>` : ""}${st.wb ? `<span class="wb">${esc(st.wb)}</span>` : ""}</span></p>`;
 }
 
 // Under the tiles, when the cockpit drives the wallbox itself: someone else switched it, the car
@@ -810,27 +837,6 @@ function planWhy(P, m) {
   return { head, sub: parts.join(" · "), chip };
 }
 
-// The run of the plan as a band: waiting, each charging window, ready at the departure.
-function phases(P, m) {
-  const { plan, nx, wins, lc } = m;
-  const cells = [];
-  const first = wins[0];
-  if (!first || first.start > 0) cells.push(["wait", first ? t("x.ph.range", { from: t("sched.now"), to: m.tm(first.from) }) : t("sched.now"), t("x.s.wait"),
-    m.fixed ? t("x.s.waitSun") : t("x.s.waitPrice", { ct: ct(plan.slots[0]?.price, lc) })]);
-  for (const w of wins.slice(0, 3)) {
-    cells.push([w.src === "grid" ? "grid" : "sun", t("x.ph.range", { from: w.start === 0 ? t("sched.now") : m.tm(w.from), to: m.hm(w.to) }),
-      t(`x.s.${w.src}`, { kwh: w.kwh.toLocaleString(lc, { maximumFractionDigits: 1 }) }),
-      w.price != null && !m.fixed && w.src !== "pv" ? t("x.s.price", { ct: ct(w.price, lc) }) : w.src !== "grid" ? t("x.s.sunNote") : ""]);
-  }
-  if (wins.length > 3) cells.push(["grid", "…", t("x.ph.more", { n: wins.length - 3 }), ""]);
-  if (plan.feasible && plan.last_end) {
-    const lead = Math.round((Date.parse(nx.at) - Date.parse(plan.last_end)) / 60000);
-    cells.push(["done", m.tm(plan.last_end), t("x.s.done", { goal: pct(m.goal) }), lead >= 5 ? t("x.ph.lead", { d: P._dur(lead), at: m.hm(nx.at) }) : t("x.ph.onTime")]);
-  } else cells.push(["late", m.tm(nx.at), t("x.ph.reach", { p: pct(m.reach(plan) ?? m.soc) }), t("x.s.dep")]);
-  const cols = cells.map(([k]) => (k === "wait" || k === "done" || k === "late" ? "minmax(0,1fr)" : "minmax(0,1.35fr)")).join(" ");
-  return `<ol class="xph" style="--cols:${cols}">${cells.map(([k, at, main, sub]) => `<li class="${k}"><small>${esc(at)}</small><b>${esc(main)}</b>${sub ? `<em>${esc(sub)}</em>` : ""}</li>`).join("")}</ol>`;
-}
-
 function viewB(P, ev, sc, m) {
   const { nx, plan, lc } = m;
   // 1. When: the next seven days, each with its departure.
@@ -850,42 +856,53 @@ function viewB(P, ev, sc, m) {
   const st = statusParts(P, m);
   // The own car's level does not rise although the wallbox charges: maybe another car.
   const ohint = ev.other_hint && m.admin ? `<div class="xohint" role="status"><span>${esc(ev.other_hint === "plug" ? t("x.other.hintPlug", { name: ev.name }) : t("x.other.hint", { name: ev.name, kwh: P._kwh(ev.plug_kwh || 0, 1) }))}</span><button type="button" data-sched="other-1">${esc(t("x.other.yes"))}</button></div>` : "";
-  const top = `<div class="xtop">${head(P, ev, sc, m, !!bar)}${bar}${ohint}${st ? statusLine(st) : ""}${nx && !bar ? q2 : ""}${how}${tabBar(P)}</div>`;
   const tab = carTab(P);
 
-  // The result: why the car charges when it does, the chart, and the run of it as a band.
-  let right = `<div class="xright"><div class="xeyeh"><h3 class="xeyebrow">${esc(t("x.res"))}</h3>${info(esc(t("sched.about")), t("x.res"))}</div>`;
+  // When it charges, right under the charge bar: the result in one line, what happens now, and the
+  // coming hours as a chart or a strip (a choice of this device).
+  let title = "", detail = "", chip = "", notes = "", data = null;
   const p0 = m.p;
   if (!p0.known) {
     // Charge level or battery size unknown: no line and no plan, only the way to fix it.
-    right += `<p class="xsub">${esc(t("car.missing"))}</p>`
-      + (m.admin ? `<div class="acts" style="margin-top:10px"><button type="button" class="btn" data-act="goto" data-tab="einstellungen">${uiIcon("gear", 18)}${esc(t("car.add"))}</button></div>` : "");
+    detail = t("car.missing");
+    if (m.admin) notes += `<div class="acts" style="margin-top:8px"><button type="button" class="btn" data-act="goto" data-tab="einstellungen">${uiIcon("gear", 18)}${esc(t("car.add"))}</button></div>`;
   } else if (plan) {
-    if (ev.connected === false) right += `<p class="xnote">${esc(t("sched.unplugged"))}</p>`;
     const w = planWhy(P, m);
-    right += `<div class="xlead"><h2 class="xans">${esc(w.head)}</h2>${w.sub || w.chip ? `<p class="xwhy">${esc(w.sub)}${w.chip ? ` <span class="xchipok">${esc(w.chip)}</span>` : ""}</p>` : ""}</div>`;
-    right += timeline(P, m) + phases(P, m);
-    if (m.fixed && plan.pv_kwh > 0.05) right += `<p class="rest">${esc(t("x.feedNote"))}</p>`;
+    title = esc(w.head); detail = w.sub || ""; chip = w.chip || ""; data = planRows(m);
+    if (!st && ev.connected === false) notes += `<p class="xnote">${esc(t("sched.unplugged"))}</p>`;
+    if (m.fixed && plan.pv_kwh > 0.05) notes += `<p class="xnote">${esc(t("x.feedNote"))}</p>`;
   } else if (!nx && m.chosen === "smart" && !p0.done && p0.pv_hours) {
-    // No departure: when the sun is enough for the car, and the coming hours as a chart.
+    // No departure: when the sun is enough for the car, and the coming hours.
     const capEur = sc.settings?.price_cap;
-    const head = p0.pv_covers ? t("x.free.sunFull", { when: whenText(p0.pv_first), goal: pct(m.goal ?? 80) }) : t("x.free.sun", { when: whenText(p0.pv_first), kwh: P._kwh(p0.pv_kwh, 1) });
+    title = esc(p0.pv_covers ? t("x.free.sunFull", { when: whenText(p0.pv_first), goal: pct(m.goal ?? 80) }) : t("x.free.sun", { when: whenText(p0.pv_first), kwh: P._kwh(p0.pv_kwh, 1) }));
     const kmSun = m.kmPer && m.cap ? Math.round(Math.min(p0.pv_kwh, p0.need_kwh || p0.pv_kwh) * m.eta / m.cap * 100 * m.kmPer) : null;
-    const sub = [kmSun ? t("x.free.km", { km: kmSun.toLocaleString(lc) }) : "", capEur != null ? t("x.free.cap", { ct: ctShort(capEur, lc) }) : ""].filter(Boolean).join(" ");
-    right += `<div class="xlead"><h2 class="xans">${esc(head)}</h2>${sub ? `<p class="xwhy">${esc(sub)}</p>` : ""}</div>${freeChart(P, m, ev)}`;
+    detail = [kmSun ? t("x.free.km", { km: kmSun.toLocaleString(lc) }) : "", capEur != null ? t("x.free.cap", { ct: ctShort(capEur, lc) }) : ""].filter(Boolean).join(" ");
+    data = freeRows(P, m, ev);
   } else {
     const h = headline(P, m);
-    right += `<div class="xlead"><h2 class="xans">${sentence(P, m, h.text, false)}</h2>${h.sub ? `<p class="xsub">${esc(h.sub)}</p>` : ""}</div>${nx ? "" : freeChart(P, m, ev)}`;
+    title = sentence(P, m, h.text, false); detail = h.sub || ""; data = nx ? null : freeRows(P, m, ev);
   }
   // Enough spare sun for the car right now, while it is not charging.
   const sun = P._data.surplus_w;
   if (p0.known && p0.state !== "charging" && sun != null && ev.min_pv_kw != null && sun >= ev.min_pv_kw * 1000)
-    right += `<p class="xnote sun">${tileIcon("sun").replace("<svg", '<svg width="16" height="16"')}${esc(t("car.sunNow", { x: P._fmt(sun) }))}</p>`;
-  right += "</div>";
+    notes += `<p class="xnote sun">${tileIcon("sun").replace("<svg", '<svg width="16" height="16"')}${esc(t("car.sunNow", { x: P._fmt(sun) }))}</p>`;
+  let view = "", more = "";
+  if (data) {
+    const strip = P._fcStyle === "strip";
+    planHover(P, m, data.rows, data.o);
+    view = strip && !P._fcOpen ? planStrip(P, m, data.rows, data.o) : planChart(P, m, data.rows, data.o);
+    if (strip) more = `<button type="button" class="xmore" data-x="fcmore" aria-expanded="${!!P._fcOpen}">${esc(t(P._fcOpen ? "fc.less" : "fc.more"))}${uiIcon("chev", 16)}</button>`;
+  }
+  const now = [st ? `<span><i class="xdot ${st.tone}" aria-hidden="true"></i><b>${esc(st.head)}</b>${st.sub ? ` ${esc(st.sub)}` : ""}</span>` : "",
+    ...(st?.why || []).map((x) => `<span>${esc(x)}</span>`), detail ? `<span>${esc(detail)}</span>` : "",
+    chip ? `<span class="xchipok">${esc(chip)}</span>` : "", st?.wb ? `<span class="wb">${esc(st.wb)}</span>` : ""].join("");
+  const fc = `<div class="xfc"><div class="xfch">${title ? `<h2 class="xans">${title}</h2>` : ""}${info(esc(t("sched.about")), t("fc.title"))}${more}</div>`
+    + (now ? `<p class="xfcs" role="status">${now}</p>` : "") + view + notes + "</div>";
+  const top = `<div class="xtop">${head(P, ev, sc, m, !!bar)}${bar}${ohint}${fc}${nx && !bar ? q2 : ""}${how}${tabBar(P)}</div>`;
   let body;
-  // The departures of the week belong to the plan, above its result.
+  // The departures of the week are the plan tab.
   if (P._xFold) body = "";
-  else if (tab === "plan") body = `${q1}<div class="xone">${right}</div>`;
+  else if (tab === "plan") body = q1;
   else if (tab === "sess") body = history(P, ev, sc, m);
   else body = "";
   return `<div class="xbgrid">${top}<div id="xtp" role="tabpanel" aria-labelledby="xt-${tab}"${body ? "" : " hidden"}>${body}</div></div>`;
@@ -917,8 +934,24 @@ export const CARX_STYLE = `
   color:color-mix(in srgb,var(--ev) 55%,var(--ink));background:color-mix(in srgb,var(--ev) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--ev) 38%,transparent)}
 .xchip svg{flex:none;opacity:.75}.xchip[aria-expanded=true] svg{transform:rotate(180deg)}
 .xchip:hover{background:color-mix(in srgb,var(--ev) 20%,var(--surface))}
-.xtl{margin-top:16px;padding-top:18px}
-.xplot{position:relative;height:104px;border-bottom:1px solid var(--rule-strong)}
+.xtl{margin-top:6px}
+.xfc{margin-top:12px;padding:10px 14px 6px;border-radius:12px;background:color-mix(in srgb,var(--ev) 6%,var(--surface));border:1px solid color-mix(in srgb,var(--ev) 22%,var(--rule))}
+.xfch{display:flex;align-items:center;gap:8px}.xfch .xans{margin:0;font-size:clamp(16px,1.4vw,18px)}.xfch>.info{margin-block:0}
+.xmore{display:inline-flex;align-items:center;gap:2px;margin-left:auto;padding:2px 0;border:0;background:none;font:600 13px var(--sans);color:var(--accent);cursor:pointer;white-space:nowrap}
+.xmore[aria-expanded=true] svg{transform:rotate(180deg)}
+.xfcs{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;margin:2px 0 0;font-size:13px;line-height:1.5;color:var(--mute)}
+.xfcs b{color:var(--ink);font-weight:600}.xfcs .xdot{display:inline-block;margin-right:6px}
+@media (max-width:600px){.xfch{flex-wrap:wrap}.xfch .xans{flex:1 1 0}.xfch .xmore{order:3;flex-basis:100%;margin:0}}
+.xwl,.xsax{position:relative;height:16px;font:600 11px/16px var(--sans);font-variant-numeric:tabular-nums}
+.xwl span,.xsax span{position:absolute;top:0;white-space:nowrap}
+.xwl .pv,.xsax .pv{color:color-mix(in srgb,var(--pv) 60%,var(--ink))}.xwl .grid,.xsax .grid{color:color-mix(in srgb,var(--grid) 70%,var(--ink))}
+.xstrip{margin-top:8px}
+.xsbar{position:relative;height:14px;border-radius:7px;background:var(--surface-alt);overflow:hidden}
+.xsbar i{position:absolute;top:0;bottom:0}.xsbar i.pv{background:var(--pv)}.xsbar i.grid{background:var(--grid)}
+.xsbar::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--ink);z-index:1}
+.xsbar.dep::after{content:"";position:absolute;right:0;top:0;bottom:0;border-right:2px dashed var(--ink)}
+.xsax{margin-top:2px}.xsax em,.xsax b{position:absolute;top:0;font-style:normal;font-weight:400;color:var(--mute)}.xsax em{left:0}.xsax b{right:0;font-weight:600;color:var(--ink)}
+.xplot{position:relative;height:72px;border-bottom:1px solid var(--rule-strong)}
 .xnight{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--ink) 4%,transparent)}
 .xchgb{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--ev) 13%,transparent);box-shadow:inset 2px 0 0 color-mix(in srgb,var(--ev) 55%,transparent),inset -2px 0 0 color-mix(in srgb,var(--ev) 55%,transparent)}
 .xsunf{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.xsunf path{fill:color-mix(in srgb,var(--pv) 20%,transparent)}
@@ -936,29 +969,13 @@ export const CARX_STYLE = `
 .xsoc polyline{fill:none;stroke:var(--ev);stroke-width:2;stroke-linejoin:round}
 .xl{position:absolute;margin-bottom:6px;font:600 11px/1 var(--sans);color:var(--ink);background:var(--surface);border:1px solid var(--rule-strong);padding:2px 4px;border-radius:4px;pointer-events:none;white-space:nowrap;font-variant-numeric:tabular-nums}
 .xl.m{transform:translateX(-50%)}.xl.e{transform:translateX(calc(-100% - 4px));background:var(--ev);border-color:var(--ev);color:#fff}
-.xdep{position:absolute;right:0;top:-2px;transform:translateY(-100%);padding:2px 7px;border-radius:5px;background:var(--ink);color:var(--surface);font-size:12px;font-weight:600;white-space:nowrap}
+.xdep{position:absolute;right:4px;top:2px;z-index:1;padding:2px 7px;border-radius:5px;background:var(--ink);color:var(--surface);font-size:12px;font-weight:600;white-space:nowrap}
 .xplot.dep::after{content:"";position:absolute;right:0;top:-4px;bottom:0;border-right:2px dashed var(--ink)}
 .xplot::before{content:"";position:absolute;left:0;top:-4px;bottom:0;width:2px;background:var(--ink);z-index:1}
 .xax{position:relative;height:16px;margin-top:2px;font:12px var(--sans);color:var(--mute);font-variant-numeric:tabular-nums}
 .xax span{position:absolute;white-space:nowrap}
-.xleg{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:2px;font-size:12px;color:var(--mute)}
-.xleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-.xleg i.pv{background:var(--pv)}.xleg i.chgb{background:color-mix(in srgb,var(--ev) 18%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ev) 55%,transparent)}.xleg i.grid{background:var(--grid)}.xleg i.prl{height:2px;width:14px;border-radius:1px;background:var(--ink);vertical-align:3px}
-.xleg i.capl{height:0;width:14px;border-top:2px dashed var(--warnc);border-radius:0;vertical-align:3px}
-.xleg i.night{background:color-mix(in srgb,var(--ink) 9%,transparent)}.xleg i.sunbg{background:color-mix(in srgb,var(--pv) 30%,transparent)}.xleg i.socl{height:2px;width:14px;border-radius:2px;background:var(--ev);vertical-align:3px}
 .xwhy{margin:4px 0 0;font-size:14px;color:var(--mute)}
 .xchipok{display:inline-block;margin-left:4px;padding:1px 9px;border-radius:99px;font-size:13px;font-weight:600;background:color-mix(in srgb,var(--ok) 12%,var(--surface));color:var(--ok);white-space:nowrap}
-.xph{list-style:none;display:grid;grid-template-columns:var(--cols);margin:14px 0 0;padding:0;border:1px solid var(--rule);border-radius:12px;overflow:hidden}
-.xph li{position:relative;min-width:0;padding:10px 12px 9px;border-left:1px solid var(--rule)}.xph li:first-child{border-left:0}
-.xph li::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--bar,transparent)}
-.xph small{display:block;font:600 12px var(--sans);color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
-.xph b{display:block;font-size:14px;font-weight:600;line-height:1.3}
-.xph em{display:block;font-style:normal;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.xph .grid{--bar:var(--grid);background:color-mix(in srgb,var(--grid) 8%,var(--surface))}.xph .grid small{color:color-mix(in srgb,var(--grid) 70%,var(--ink))}
-.xph .sun{--bar:var(--pv);background:color-mix(in srgb,var(--pv) 9%,var(--surface))}.xph .sun small{color:color-mix(in srgb,var(--pv) 60%,var(--ink))}
-.xph .done{--bar:var(--ev);background:color-mix(in srgb,var(--ev) 8%,var(--surface))}.xph .done small{color:color-mix(in srgb,var(--ev) 70%,var(--ink))}
-.xph .late{--bar:var(--warnc);background:color-mix(in srgb,var(--warnc) 9%,var(--surface))}.xph .late b{color:var(--warnc)}
-@media (max-width:600px){.xph{grid-template-columns:1fr}.xph li{border-left:0;border-top:1px solid var(--rule)}.xph li:first-child{border-top:0}.xph li::before{right:auto;bottom:0;width:3px;height:auto}}
 .xdeps .qh{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .xdeps .chip.sm{min-height:30px;padding:0 12px;font-size:13px}
 .xdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:4px}
@@ -1073,13 +1090,7 @@ export const CARX_STYLE = `
 @media (prefers-reduced-motion:reduce){.cbar .pl.mv,.cbar.chg .edge,.carh .cst.pill.on i{animation:none}}
 @media (max-width:600px){.carh{align-items:flex-start}.xhero .xn{font-size:25px}.xhero .xn u{font-size:15px}.xwhen{align-items:flex-start;text-align:left;width:100%}.xbhint{text-align:left}}
 .xnote.warn{color:var(--warnc);font-weight:600}
-.car.x.vb .xright .nowm{margin:6px 0 0}
-.xeyeh{display:flex;align-items:center;gap:6px;margin:14px 0 0}.xeyeh .xeyebrow{margin:0}
-.xnote{display:flex;align-items:center;gap:6px;margin:8px 0 0;font-size:13px;color:var(--mute)}.xnote.sun svg{flex:none;color:var(--pv)}.car.x.vb .xright .stats{margin-top:14px}
-.xleft{min-width:0}.xright{min-width:0;border-left:1px solid var(--rule);padding-left:32px}
-.xright .xans{font-size:clamp(17px,1.4vw,19px)}.xright .xtl{margin-top:4px}
-.xlead{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin-top:2px}.xright .xlead>.xans,.xlead>.xwhy,.xlead>.xsub{margin:0}
-.xright .stats{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.xnote{display:flex;align-items:center;gap:6px;margin:8px 0 0;font-size:13px;color:var(--mute)}.xnote.sun svg{flex:none;color:var(--pv)}
 .xq{padding:14px 0;border-bottom:1px solid var(--rule)}.xq:last-child{border-bottom:0}
 .xq .autob{margin:0}
 .qh{display:flex;align-items:center;gap:10px;margin-bottom:10px}.qh h4{flex:1;margin:0;font-size:15px}
@@ -1090,8 +1101,6 @@ export const CARX_STYLE = `
 .xsl{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
 .xq #xq2b{margin-top:10px}
 .xq .lnk{background:none;border:0;padding:0;font:inherit;color:var(--accent);font-weight:600;cursor:pointer;text-decoration:underline}
-.xeyebrow{margin:14px 0 0;font-size:15px;color:var(--ink);font-weight:600}
-.xright .xans{margin-top:4px}
 @media (pointer:coarse){.xpick,.xchip,.xmode,.xtab{min-height:44px}}
 /* Mode tiles: icon in a rounded square, name, what it does (the chosen one: what happens now),
    a check at the top right, the options at the foot on the same height in every tile */
@@ -1178,15 +1187,9 @@ export const CARX_STYLE = `
 .xtop .xq{padding-bottom:0;border-bottom:0}
 .xtop .qh{flex-wrap:wrap}.xtop .qh h4{white-space:nowrap}.qsub{font-size:13px;color:var(--mute)}
 .seg.sm button{min-height:30px;padding:0 12px;font-size:13px}
-.xbar:has(+.xstat){padding-bottom:0}.xbar+.xstat{margin-top:2px}
-.xstat{display:flex;gap:8px;align-items:baseline;margin:12px 0 0;padding:10px 12px;border-radius:12px;background:var(--surface-alt);font-size:14px;line-height:1.45}
-.xstat .xdot{transform:translateY(-1px)}
-.xstat b{font-weight:600}.xstat .why{display:block;color:var(--mute)}.xstat .wb{display:block;font-size:12.5px;color:var(--mute);margin-top:2px}
-.xone .xright{border-left:0;padding-left:0;padding-top:14px}
 
 .xone .slogd{margin:14px 0 2px;font-size:13px;font-weight:600;color:var(--mute)}.slogn{font-weight:600;font-size:12px;color:var(--mute);margin-left:4px}
 .xcols{display:grid;grid-template-columns:minmax(300px,5fr) minmax(0,6fr);gap:0 32px;align-items:start}
-.xcols .xright{padding-top:14px;align-self:stretch}
 
 #xtp>.nev.slog{margin-top:10px}#xtp>.xsub{margin-top:14px}
 .xhist{container-type:inline-size;padding-top:12px;font-variant-numeric:tabular-nums}

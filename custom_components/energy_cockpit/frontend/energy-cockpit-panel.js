@@ -11,6 +11,7 @@ const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, 
 
 const PAUSE_KEY = "energy-cockpit-trains-paused";
 const VIEW_KEY = "energy-cockpit-flow-view";
+const FC_KEY = "energy-cockpit-forecast-style"; // the car's forecast: "chart" or "strip"
 const CAP = { vertical: 6, horizontal: 6 };
 const HISTORY_REFRESH_MS = 5 * 60 * 1000;
 const PLAY = "M7 4.5v15l13-7.5z", PAUSE = "M6.5 5h4v14h-4zM13.5 5h4v14h-4z";
@@ -510,6 +511,7 @@ class EnergyCockpitPanel extends HTMLElement {
     this._dayUnit = null; // unit of the goal chosen there (%, km, kWh)
     this._xGoal = null; // goal dragged in view B, not applied yet
     this._xTab = "plan"; // the car card's tab: plan, set or sess
+    this._fcStyle = localStorage.getItem(FC_KEY) === "strip" ? "strip" : "chart";
     this._xFold = localStorage.getItem(FOLD_KEY) === "1"; // the tabs' content folded away
     this._hideIdle = localStorage.getItem(IDLE_KEY) === "1"; // the log without the entries outside any charge
     this._hv = {}; // hover read-outs of the charts, by the key in their data-hv attribute
@@ -922,6 +924,7 @@ class EnergyCockpitPanel extends HTMLElement {
       // Each choice with its name on the left, as in the settings cards; one note for all three.
       + `<div class="lookb"><span class="ll" id="lookv">${esc(t("flow.title"))}</span><div class="seg" role="group" aria-labelledby="lookv">${["tiles", "ribbons", "list"].map((v) => `<button type="button" data-view="${v}" aria-pressed="${v === this._view}">${esc(t(`view.${v}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"${matchMedia("(prefers-reduced-motion: reduce)").matches ? " hidden" : ""}><span class="ll" id="lookmo">${esc(t("view.motion"))}</span><div class="seg" role="group" aria-labelledby="lookmo">${[["on", !this._paused], ["off", this._paused]].map(([k, is]) => `<button type="button" data-motion="${k}" aria-pressed="${is}">${esc(t(`set.${k}`))}</button>`).join("")}</div></div>`
+      + `<div class="lookb"><span class="ll" id="lookf">${esc(t("fc.title"))}</span><div class="seg" role="group" aria-labelledby="lookf">${["chart", "strip"].map((v) => `<button type="button" data-fc="${v}" aria-pressed="${v === this._fcStyle}">${esc(t(`fc.${v}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"><span class="ll" id="lookc">${esc(t("scheme.colors"))}</span><div class="seg" role="group" aria-labelledby="lookc">${SCHEMES.map((k) => `<button type="button" data-scheme="${k}" aria-pressed="${k === scheme}">${esc(t(`scheme.${k}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"><span class="ll" id="looks">${esc(t("look.title"))}</span><div class="seg" role="group" aria-labelledby="looks">${LOOKS.map((k) => `<button type="button" data-look="${k}" aria-pressed="${k === this._look()}">${esc(t(`look.${k}`))}</button>`).join("")}</div><p>${esc(t("look.note"))}</p></div>`
       + `<div class="lookb"><span class="ll" id="lookm">${esc(t("scheme.mode"))}</span><div class="seg" role="group" aria-labelledby="lookm">${MODES_LOOK.map((k) => `<button type="button" data-mode-look="${k}" aria-pressed="${k === this._mode()}">${esc(t(`scheme.m.${k}`))}</button>`).join("")}</div><p>${esc(t("scheme.note"))}</p></div></details>`;
@@ -932,6 +935,15 @@ class EnergyCockpitPanel extends HTMLElement {
         this._view = v.dataset.view;
         localStorage.setItem(VIEW_KEY, this._view);
         press("data-view", v);
+        this._update();
+        return;
+      }
+      const f = e.target.closest("[data-fc]");
+      if (f) {
+        this._fcStyle = f.dataset.fc;
+        this._fcOpen = false;
+        localStorage.setItem(FC_KEY, this._fcStyle);
+        press("data-fc", f);
         this._update();
         return;
       }
@@ -2647,6 +2659,11 @@ class EnergyCockpitPanel extends HTMLElement {
         const same = (x) => x && x.t === w.t && x.goal === w.goal && x.unit === w.unit;
         const other = [0, 1, 2, 3, 4].some((i) => week[i] && !same(week[i]));
         (async () => { if (!other || await this._ask(t("sched.copyQ"), t("sched.copyText"))) sendWeek([0, 1, 2, 3, 4], w); })();
+        return;
+      } else if (a === "fcmore") {
+        this._fcOpen = !this._fcOpen;
+        this._renderCar();
+        this.shadowRoot.querySelector(".xmore")?.focus();
         return;
       } else if (a.startsWith("tab-") || a === "fold") {
         // The open tab or the arrow folds and unfolds; another tab opens unfolded.

@@ -54,7 +54,7 @@ const de = {
 
   // ---------- energy flow ----------
   "flow.title": "Energiefluss", "flow.live": "jetzt", "view.tiles": "Kacheln", "view.ribbons": "Flussbänder", "hub.ownRest": "eigener Strom", "view.list": "Wer versorgt wen",
-  "view.motion": "Bewegung", "nav.open": "Menü öffnen", "nav.close": "Menü schließen", "notices": "Meldungen",
+  "view.motion": "Bewegung", "fc.title": "Ladeprognose", "fc.chart": "Verlauf", "fc.strip": "Zeitstreifen", "fc.more": "Verlauf zeigen", "fc.less": "Verlauf ausblenden", "nav.open": "Menü öffnen", "nav.close": "Menü schließen", "notices": "Meldungen",
   "ntc.new": "neu", "ntc.anom": "Auffällig heute", "ntc.events": "Letzte 24 Stunden", "ntc.noEvents": "Noch nichts passiert, seit Home Assistant läuft.",
   "ntc.setup": ({ n }) => `Einrichtung und Prüfung (${n})`, "ntc.count": ({ n }) => (n === 1 ? "1 neu" : `${n} neu`),
   "ev.bat_reserve": ({ reserve }) => `Akku hat die Reserve von ${reserve} % erreicht`, "ev.bat_full": "Akku ist voll",
@@ -70,7 +70,7 @@ const de = {
   "evl.gainUp": ({ x }) => `${x} günstiger als sofort`, "evl.gainDown": ({ x }) => `${x} teurer als sofort`, "evl.gainSame": "so teuer wie sofort",
   "evl.autoHint": "Durch die Automatik: Kosten dieser Ladung gegen dieselbe Menge, sofort ab dem Einstecken geladen, mit den Preisen und dem Sonnenüberschuss dieser Stunden. Der Hausakku zählt bei beidem gleich. Es ist eine Modellrechnung, nur für Ladungen nach Strategie (Günstig, Sonne, Grün) und mit Steckersignal.",
   "evl.cost": "Kosten", "evl.per100": "Pro 100 km", "evl.km": ({ km }) => `≈ ${km} km`,
- 
+
   "evl.csv": "Alle Ladungen als CSV", "evl.csvFail": ({ e }) => `CSV ging nicht: ${e}`,
   "ev.sched_short": ({ kwh }) => `Der Ladeplan schafft das Ziel nicht${kwh ? `, es fehlen ${num(kwh)} kWh` : ""}`,
   "ev.price_negative": ({ ct }) => `Der Strompreis ist negativ: ${num(ct)} ct/kWh`,
@@ -110,8 +110,8 @@ const de = {
   "set.err.invalid_percent_unit": "Braucht die Einheit %.",
   "set.src": ({ l }) => `Quelle für ${l}`, "set.src.num": "Wert", "set.src.ent": "Entität",
   "set.fallback": ({ v }) => `Liefert die Entität nichts, gilt ${v}.`,
- 
-  "x.why.priceNow": ({ now, plan }) => `Jetzt kostet Strom ${now}, in den geplanten Stunden im Mittel ${plan}.`, "x.why.sun": ({ now, need }) => `Gerade ${now} Überschuss, laden geht ab ${need}.`, "x.why.cost": ({ eur }) => `Bis zur Abfahrt kostet das etwa ${eur}.`, "x.why.cap": ({ now, cap }) => `Jetzt ${now}, Preisgrenze ${cap}.`,
+
+  "x.why.sun": ({ now, need }) => `Gerade ${now} Überschuss, laden geht ab ${need}.`, "x.why.cap": ({ now, cap }) => `Jetzt ${now}, Preisgrenze ${cap}.`,
   "x.cal.title": "Aus dem Kalender", "x.cal.mark": "aus dem Kalender", "x.cal.inDay": ({ list }) => `Im Kalender: ${list}. Ändern lässt sich das nur im Kalender.`,
   "evl.list": "Ladungen", "evl.more": ({ n }) => `Alle ${n} zeigen`, "evl.csvPeriod": "Zeitraum als CSV", "evl.bySun": "Durch eigenen Strom gespart", "evl.own": "eigen", "evl.dur": ({ d }) => `${d} geladen`, "evl.durSum": ({ d }) => `${d} Ladedauer`, "evl.ownL": "Eigener Strom", "evl.savedHint": "Durch eigenen Strom gespart: was der Sonnen- und Akku-Anteil aus dem Netz gekostet hätte, zum mittleren Netzpreis dieser Ladungen.", "evl.hand": "Von Hand", "evl.loading": "Wird geladen …", "evl.failed": ({ e }) => `Zeitraum ließ sich nicht laden: ${e}`, "evl.week": ({ w, from, to }) => `KW ${w} · ${from} – ${to}`, "evl.since": ({ x }) => `Seit ${x}`, "evl.car": "Auto", "evl.car.otherL": "Andere Autos", "evl.car.allL": "Alle Autos", "evl.car.none": "keine Ladung", "evl.sumCharged": "geladen", "evl.up": ({ p, than }) => `${p} % mehr als ${than}`, "evl.down": ({ p, than }) => `${p} % weniger als ${than}`, "evl.than.day": "am Vortag", "evl.than.week": "in der Vorwoche", "evl.than.month": "im Vormonat", "evl.than.year": "im Vorjahr", "evl.same.day": "so viel wie am Vortag", "evl.same.week": "so viel wie in der Vorwoche", "evl.same.month": "so viel wie im Vormonat", "evl.same.year": "so viel wie im Vorjahr", "evl.empty.day": "An diesem Tag keine Ladung.", "evl.empty.week": "In dieser Woche keine Ladung.", "evl.empty.month": "In diesem Monat keine Ladung.", "evl.empty.year": "In diesem Jahr keine Ladung.", "evl.empty.all": "Noch keine Ladung für dieses Auto.",
   "set.f.ev_calendar": "Abfahrten aus Kalender", "set.h.ev_calendar": "Optional. Jeder Termin mit Uhrzeit in diesem Kalender ist eine Abfahrt, etwa der Ladeplan des Autos oder ein eigener Kalender „Auto“. Steht im Titel oder in der Beschreibung ein Ziel wie „80 %“ oder „250 km“, gilt es für diese Fahrt. Der früheste Termin gewinnt gegen den Wochenplan. Ganztägige Termine zählen nicht.",
@@ -256,7 +256,7 @@ const de = {
   "car.calc": ({ kwh }) => `Gerechnet mit ${kwh} kWh Akku, ohne Ladeverluste.`,
   "car.adminOnly": "Ändern können nur Admins.",
   "car.modeQ": ({ m }) => `Lademodus „${m}“?`, "car.modeText": ({ car, from, to }) => `Stellt ${car} von „${from}“ auf „${to}“ um.`,
-  
+
   "house.on": "Automatik an", "house.off": "Automatik aus", "house.start": "Automatik einschalten", "house.stop": "Automatik ausschalten",
   "house.bat.title": "Hausakku", "house.bat.offText": "Das Cockpit schaltet am Hausakku nichts.", "house.bat.idle": "Gerade gibt es nichts zu schalten.",
   "house.bat.locked": "Entladen gesperrt: Das Auto braucht mehr, als die Sonne übrig hat.", "house.bat.charging": "Lädt jetzt aus dem Netz.",
@@ -442,7 +442,7 @@ const de = {
   "bar.done": "Ziel erreicht", "bar.dep": ({ when }) => `Abfahrt ${when}`, "bar.noDep": "Keine Abfahrt geplant", "bar.ready": ({ at }) => `fertig etwa ${at}`, "bar.buffer": ({ d }) => `${d} Puffer`, "bar.tooLate": "zu knapp", "bar.late": ({ p }) => `erreicht bis dahin nur ${p}`, "bar.wanted": ({ p }) => `gewünscht ${p}`, "bar.since": ({ p, at }) => `+${p} seit ${at}`,
   "bar.s.need": "Fehlt", "bar.s.dur": "Ladedauer", "bar.s.from": "ab", "bar.s.cost": "Kosten", "bar.s.since": ({ at }) => `Geladen seit ${at}`, "bar.s.left": "Restzeit", "bar.pill.from": ({ at }) => `lädt ab ${at}`, "bar.pill.sun": "Lädt mit Sonne",
   "bar.limitLow": ({ car, goal }) => `Das Auto lädt selbst nur bis ${car}. Für ${goal} das Limit im Auto anheben.`,
- 
+
   "bar.applyDep": ({ p }) => `${p} für die Abfahrt übernehmen`, "bar.applyEnt": ({ p }) => `Ladeziel ${p} setzen`,
   "set.f.ev_max_kw": "Maximale Ladeleistung",
   "set.f.ev_min_pv_kw": "Mindestüberschuss", "set.h.ev_min_pv_kw": "Die meisten Wallboxen brauchen mindestens 6 A auf einer Phase, also etwa 1,4 kW.",
@@ -454,7 +454,7 @@ const de = {
   "set.f.dynamic_price_entity": "Börsenpreis zum Vergleich", "set.h.dynamic_price_entity": "Zum Beispiel ein EPEX-Spot-Sensor. Dann zeigt die Bilanz, was ein dynamischer Tarif gekostet hätte.",
   "set.f.dynamic_surcharge": "Aufschlag auf den Börsenpreis", "set.h.dynamic_surcharge": "Netzentgelte, Steuern und Marge pro kWh zusätzlich zum Börsenpreis.",
   "set.err.entity_not_found": "Diese Entität gibt es nicht (mehr).",
-  "set.err.in_pv_list": "Diese Module stehen schon unter Sonne. Dort herausnehmen, sonst zählen sie doppelt.",
+  "set.err.in_pv_list": "Diese Module stehen schon unter Photovoltaik. Dort herausnehmen, sonst zählen sie doppelt.",
   "set.err.no_forecast_entry": "Diese Entität gehört zu keiner Prognose-Integration. Eine Entität von Forecast.Solar, Solcast oder Ähnlichem wählen.",
   "set.f.battery_fault": "Störung des Akkus", "set.h.battery_fault": "Ein Problem-Sensor, der bei einer Störung an ist, oder ein Fehlercode (0 heißt keine). Dann erscheint ein Hinweis.",
   "set.f.battery_temp": "Temperatur des Akkus", "set.h.battery_temp": "Die Temperatur des Speichers. Sie steht im Detailblatt: Bei Kälte lädt ein Speicher langsamer oder gar nicht.",
@@ -528,8 +528,8 @@ const de = {
   "x.sub.now": ({ x }) => `Sofort laden würde ${x} kosten.`,
   "x.tip.sun": "Überschuss", "x.tip.price": "Strompreis", "x.tip.pv": "Laden mit Sonne", "x.tip.grid": "Laden aus dem Netz",
   "x.dep": ({ at }) => `Abfahrt ${at}`, "x.aria": "Plan bis zur Abfahrt",
-  "x.leg.pv": "Laden mit Sonne", "x.leg.grid": "Laden aus dem Netz", "x.leg.chg": "Ladezeit", "x.leg.night": "Nacht", "x.dep.rest": "Der Wochenplan ruht, das Auto lädt ohne feste Abfahrt.", "x.dep.resume": "Wochenplan wieder nutzen", "x.leg.soc": "Ladestand",
-  "x.fixedPrice": ({ ct }) => `Netzstrom immer ${ct} ct/kWh`,
+  "x.leg.pv": "Laden mit Sonne", "x.leg.grid": "Laden aus dem Netz", "x.dep.rest": "Der Wochenplan ruht, das Auto lädt ohne feste Abfahrt.", "x.dep.resume": "Wochenplan wieder nutzen",
+
   "x.how": "Wie laden", "x.st.sunFixed": "Sonne zuerst, Rest aus dem Netz",
   "x.reach": ({ p }) => `bis zur Abfahrt nur ${p}`, "x.readyAt": ({ at }) => `fertig ${at}`, "x.sunShare": ({ p }) => `${p} Sonne`, "x.saves": ({ x }) => `spart ${x}`,
   "x.dep.title": "Wann fährst du?", "x.dep.with": "Mit Abfahrt", "x.dep.full": "voll", "x.dep.fullNote": ({ p }) => `Grün markiert: bis voll, also ${p}, so weit lässt das Auto laden.`, "x.dep.capNote": ({ p }) => `Grün markiert: das Auto lädt nur bis ${p}.`, "x.dep.without": "Keine Abfahrt", "x.stat.unplugged": "Nicht eingesteckt. Der Plan gilt, sobald das Auto angeschlossen ist.", "x.stat.hold": "Lädt nicht, bis du etwas anderes wählst.", "x.stat.min": ({ p }) => `Unter dem Mindeststand von ${p}: lädt sofort, auch aus dem Netz.`, "x.stat.short": "Die Zeit wird knapp: lädt sofort mit voller Leistung.", "x.stat.reach": ({ at, p }) => `Bis ${at} schafft es ${p}.`, "x.stat.done": "Ziel erreicht. Lädt nur noch mit Sonnenüberschuss.", "x.stat.waitCheap": "Wartet auf günstigen Strom.", "x.stat.waitSun": "Wartet auf Sonne.", "x.stat.waitLate": "Zu wenig Sonne: den Rest spät aus dem Netz.", "x.stat.from": ({ at, end }) => `Lädt ab ${at}${end ? `, fertig ${end}` : ""}.`, "x.stat.chargeSun": "Lädt jetzt mit Sonne.", "x.stat.chargeNow": "Lädt jetzt.", "x.stat.until": ({ end }) => `Fertig ${end}.`, "x.stat.now": "Lädt sofort.", "x.stat.cheap": "Strom liegt unter der Preisgrenze: lädt jetzt.", "x.stat.sun": "Lädt nur mit Sonnenüberschuss.", "x.wbChip": ({ name, m }) => `${name} steht auf ${m}`, "x.dep.pick": "Tippe auf einen Tag, um Zeit und Ziel zu ändern.", "x.dep.next": "nächste", "x.ed.at": "Abfahrt", "x.dep.off": "Keine Fahrt", "x.dep.own": "abweichend vom Wochenplan", "x.dep.scope": "Gilt für", "x.dep.differs": ({ usual }) => `Weicht vom Wochenplan ab, sonst ${usual}.`, "x.dep.reset": "Wie im Wochenplan", "x.ed.time": "Andere Uhrzeit", "x.ed.once": "Nur diesmal", "x.ed.week": ({ d }) => `Jeden ${d}`,
@@ -539,20 +539,20 @@ const de = {
   "x.q2": "Wie voll soll er sein?", "x.q2apply": "Für diese Abfahrt übernehmen",
   "x.q3": "Wie soll er laden?", "x.q3fixed": "Woher soll der Strom kommen?",
   "x.why.cautious": ({ p }) => `Abfahrt knapp: rechnet nur mit ${p} der Sonnenprognose, damit es auch bei Wolken reicht`,
-  "x.res": "So wird geladen", "x.res.cost": ({ at, goal, cost }) => `Fertig ${at} bei ${goal}, für ${cost}.`,
+  "x.res.cost": ({ at, goal, cost }) => `Fertig ${at} bei ${goal}, für ${cost}.`,
         "x.feedNote": "Sonnenstrom im Auto bringt keine Einspeisevergütung, das ist in den Kosten schon eingerechnet.",
-  "x.s.wait": "Wartet", "x.s.waitSun": "auf Sonnenüberschuss", "x.s.waitPrice": ({ ct }) => `Strom kostet gerade ${ct}`,
-  "x.s.pv": ({ kwh }) => `Lädt ${kwh} kWh mit Sonne`, "x.s.grid": ({ kwh }) => `Lädt ${kwh} kWh aus dem Netz`, "x.s.mix": ({ kwh }) => `Lädt ${kwh} kWh mit Sonne und Netz`,
-  "x.s.price": ({ ct }) => `Ø ${ct}`, "x.s.sunNote": "folgt dem Überschuss, das Haus geht vor",
-  "x.s.done": ({ goal }) => `${goal} erreicht, stoppt`, "x.s.dep": "Abfahrt",
+
+ 
+
+ 
   "x.why.span": ({ from, to }) => `von ${from} bis ${to}`, "x.why.spanNow": ({ to }) => `ab jetzt bis ${to}`,
   "x.why.cheap1": ({ span }) => `Lädt ${span}, wenn Strom am günstigsten ist.`, "x.why.cheap": ({ end }) => `Lädt in den günstigsten Stunden, fertig ${end}.`,
   "x.why.sun1": ({ span }) => `Lädt ${span} mit Sonne.`, "x.why.sun": ({ end }) => `Lädt nur mit Sonne, fertig ${end}.`,
   "x.why.mix": ({ end }) => `Lädt mit Sonne, den Rest günstig aus dem Netz, fertig ${end}.`,
   "x.why.grid1": ({ span }) => `Lädt ${span} aus dem Netz.`, "x.why.grid": ({ end }) => `Lädt aus dem Netz, fertig ${end}.`, "x.why.now": ({ end }) => `Lädt sofort, fertig ${end}.`,
   "x.why.avgVs": ({ avg, now }) => `Im Mittel ${avg}/kWh statt ${now} jetzt`, "x.why.avg": ({ avg }) => `Im Mittel ${avg}/kWh`, "x.why.sunShare": ({ p }) => `${p} Sonne`, "x.why.saves": ({ x }) => `spart ${x} gegenüber Sofort`,
-  "x.ph.range": ({ from, to }) => `${from} – ${to}`, "x.ph.more": ({ n }) => `und ${n} weitere`, "x.ph.lead": ({ d, at }) => `${d} Puffer bis ${at}`, "x.ph.onTime": "fertig zur Abfahrt", "x.ph.reach": ({ p }) => `nur ${p} bis zur Abfahrt`,
-  "x.leg.priceLine": "Strompreis", "x.leg.sunFc": "Sonnenprognose", "x.ch.cap": ({ ct }) => `Grenze ${ct}`, "x.aria.free": "Strompreis und Sonne der nächsten Stunden",
+
+  "x.ch.cap": ({ ct }) => `Grenze ${ct}`, "x.aria.free": "Strompreis und Sonne der nächsten Stunden",
   "x.free.sun": ({ when, kwh }) => `Lädt ab ${when} mit Sonne, rund ${kwh}.`, "x.free.sunFull": ({ when, goal }) => `Lädt ab ${when} mit Sonne, das reicht bis ${goal}.`,
   "x.free.km": ({ km }) => `Das sind etwa +${km} km.`, "x.free.cap": ({ ct }) => `Aus dem Netz nur, wenn Strom unter ${ct}/kWh kostet.`,
 
@@ -609,7 +609,7 @@ const de = {
   "set.f.balcony_output": "Einstellbare Abgabe", "set.h.balcony_output": "Die Zahl, mit der sich einstellen lässt, wie viel der Speicher ans Haus gibt (bei Anker die System-Lastvorgabe). Das Cockpit stellt sie erst, wenn du auf der Karte des Balkonkraftwerks auf Steuern drückst. Bis dahin zeigt es nur, was es einstellen würde.",
   "set.f.balcony_mode": "Betriebsart", "set.h.balcony_mode": "Die Auswahl der Betriebsart des Speichers. Steuert das Cockpit, stellt es sie auf die Option, in der die Abgabe gilt (bei Anker manuell), und am Ende wieder zurück.",
   "set.f.balcony_forecast": "Prognose der Module", "set.h.balcony_forecast": "Eine Entität der Prognose nur für diese Module, etwa von einem eigenen Forecast.Solar-Eintrag. Damit hält das Cockpit an sonnigen Tagen Platz für die Mittagsspitze frei, statt den Speicher schon vormittags vollzuladen.",
-  "set.sec.sun": "Sonne", "set.sec.battery": "Akku", "set.sec.balcony": "Balkonkraftwerk",
+  "set.sec.sun": "Photovoltaik", "set.sec.battery": "Akku", "set.sec.balcony": "Balkonkraftwerk",
   "set.text.grid": "Die Netzleistung ist die einzige Pflichtangabe. Zählerstände und die Hausleistung machen die Bilanz genauer.",
   "set.text.sun": "Fest installierte Anlagen, beliebig viele, zum Beispiel Dach und Garage.",
   "set.text.battery": "Der Hausakku mit Ladestand. Ein Speicher am Balkonkraftwerk gehört in den nächsten Abschnitt.",
@@ -666,7 +666,7 @@ const en = {
   estimated: "estimated", na: "unavailable", offline: "offline", now: "now", target: "target",
 
   "flow.title": "Energy flow", "flow.live": "now", "view.tiles": "Tiles", "view.ribbons": "Flow ribbons", "hub.ownRest": "own power", "view.list": "Who powers what",
-  "view.motion": "Motion", "nav.open": "Open menu", "nav.close": "Close menu", "notices": "Notices",
+  "view.motion": "Motion", "fc.title": "Charging forecast", "fc.chart": "Chart", "fc.strip": "Time strip", "fc.more": "Show chart", "fc.less": "Hide chart", "nav.open": "Open menu", "nav.close": "Close menu", "notices": "Notices",
   "ntc.new": "new", "ntc.anom": "Unusual today", "ntc.events": "Last 24 hours", "ntc.noEvents": "Nothing has happened since Home Assistant started.",
   "ntc.setup": ({ n }) => `Setup and checks (${n})`, "ntc.count": ({ n }) => `${n} new`,
   "ev.bat_reserve": ({ reserve }) => `Battery reached its ${reserve} % reserve`, "ev.bat_full": "Battery is full",
@@ -682,7 +682,7 @@ const en = {
   "evl.gainUp": ({ x }) => `${x} cheaper than right away`, "evl.gainDown": ({ x }) => `${x} dearer than right away`, "evl.gainSame": "same as right away",
   "evl.autoHint": "By the automation: the cost of this session against the same amount charged right away from plugging in, at the prices and with the solar surplus of those hours. The home battery counts the same in both. It is a model, only for sessions by strategy (price, solar, clean) and with a plug signal.",
   "evl.cost": "Cost", "evl.per100": "Per 100 km", "evl.km": ({ km }) => `≈ ${km} km`,
- 
+
   "evl.csv": "All sessions as CSV", "evl.csvFail": ({ e }) => `CSV failed: ${e}`,
   "ev.sched_short": ({ kwh }) => `The charging plan can't reach the target${kwh ? `, ${num(kwh)} kWh short` : ""}`,
   "ev.price_negative": ({ ct }) => `The power price is negative: ${num(ct)} ct/kWh`,
@@ -722,8 +722,8 @@ const en = {
   "set.err.invalid_percent_unit": "Needs the unit %.",
   "set.src": ({ l }) => `Source for ${l}`, "set.src.num": "Value", "set.src.ent": "Entity",
   "set.fallback": ({ v }) => `If the entity has no value, ${v} applies.`,
- 
-  "x.why.priceNow": ({ now, plan }) => `Power costs ${now} now, ${plan} on average in the planned hours.`, "x.why.sun": ({ now, need }) => `${now} surplus right now, charging starts from ${need}.`, "x.why.cost": ({ eur }) => `Until departure this costs about ${eur}.`, "x.why.cap": ({ now, cap }) => `${now} now, price limit ${cap}.`,
+
+  "x.why.sun": ({ now, need }) => `${now} surplus right now, charging starts from ${need}.`, "x.why.cap": ({ now, cap }) => `${now} now, price limit ${cap}.`,
   "x.cal.title": "From the calendar", "x.cal.mark": "from the calendar", "x.cal.inDay": ({ list }) => `In the calendar: ${list}. It can only be changed there.`,
   "evl.list": "Sessions", "evl.more": ({ n }) => `Show all ${n}`, "evl.csvPeriod": "Period as CSV", "evl.bySun": "Saved by own power", "evl.own": "own", "evl.dur": ({ d }) => `charged for ${d}`, "evl.durSum": ({ d }) => `${d} charging time`, "evl.ownL": "Own power", "evl.savedHint": "Saved by own power: what the solar and battery part would have cost from the grid, at the average grid price of these sessions.", "evl.hand": "By hand", "evl.loading": "Loading …", "evl.failed": ({ e }) => `Could not load the period: ${e}`, "evl.week": ({ w, from, to }) => `Week ${w} · ${from} – ${to}`, "evl.since": ({ x }) => `Since ${x}`, "evl.car": "Car", "evl.car.otherL": "Other cars", "evl.car.allL": "All cars", "evl.car.none": "no session", "evl.sumCharged": "charged", "evl.up": ({ p, than }) => `${p} % more than ${than}`, "evl.down": ({ p, than }) => `${p} % less than ${than}`, "evl.than.day": "the day before", "evl.than.week": "last week", "evl.than.month": "last month", "evl.than.year": "last year", "evl.same.day": "same as the day before", "evl.same.week": "same as last week", "evl.same.month": "same as last month", "evl.same.year": "same as last year", "evl.empty.day": "No charging on this day.", "evl.empty.week": "No charging this week.", "evl.empty.month": "No charging this month.", "evl.empty.year": "No charging this year.", "evl.empty.all": "No charging for this car yet.",
   "set.f.ev_calendar": "Departures from calendar", "set.h.ev_calendar": "Optional. Every event with a time in this calendar is a departure, for example the car's charging plan or a calendar of your own for the car. A goal like “80 %” or “250 km” in the title or description applies to that trip. The earliest event wins over the weekly plan. All-day events do not count.",
@@ -863,7 +863,7 @@ const en = {
   "car.calc": ({ kwh }) => `Based on a ${kwh} kWh battery, without charging losses.`,
   "car.adminOnly": "Only admins can change this.",
   "car.modeQ": ({ m }) => `Charging mode “${m}”?`, "car.modeText": ({ car, from, to }) => `Switches ${car} from “${from}” to “${to}”.`,
-  
+
   "house.on": "Automation on", "house.off": "Automation off", "house.start": "Turn automation on", "house.stop": "Turn automation off",
   "house.bat.title": "Home battery", "house.bat.offText": "The cockpit switches nothing on the home battery.", "house.bat.idle": "Nothing to switch right now.",
   "house.bat.locked": "Discharge locked: the car needs more than the sun has spare.", "house.bat.charging": "Charging from the grid now.",
@@ -1046,7 +1046,7 @@ const en = {
   "bar.done": "Goal reached", "bar.dep": ({ when }) => `Departure ${when}`, "bar.noDep": "No departure planned", "bar.ready": ({ at }) => `ready about ${at}`, "bar.buffer": ({ d }) => `${d} to spare`, "bar.tooLate": "cutting it close", "bar.late": ({ p }) => `only reaches ${p} by then`, "bar.wanted": ({ p }) => `wished ${p}`, "bar.since": ({ p, at }) => `+${p} since ${at}`,
   "bar.s.need": "Missing", "bar.s.dur": "Charging time", "bar.s.from": "from", "bar.s.cost": "Cost", "bar.s.since": ({ at }) => `Charged since ${at}`, "bar.s.left": "Time left", "bar.pill.from": ({ at }) => `charges from ${at}`, "bar.pill.sun": "Charging with solar",
   "bar.limitLow": ({ car, goal }) => `The car itself only charges to ${car}. Raise the limit in the car for ${goal}.`,
- 
+
   "bar.applyDep": ({ p }) => `Use ${p} for the departure`, "bar.applyEnt": ({ p }) => `Set charge target to ${p}`,
   "set.f.ev_max_kw": "Maximum charging power",
   "set.f.ev_min_pv_kw": "Minimum surplus", "set.h.ev_min_pv_kw": "Most wallboxes need at least 6 A on one phase, about 1.4 kW.",
@@ -1132,8 +1132,8 @@ const en = {
   "x.sub.now": ({ x }) => `Charging right away would cost ${x}.`,
   "x.tip.sun": "Surplus", "x.tip.price": "Power price", "x.tip.pv": "Charging with solar", "x.tip.grid": "Charging from the grid",
   "x.dep": ({ at }) => `Departure ${at}`, "x.aria": "Plan until departure",
-  "x.leg.pv": "Charging with solar", "x.leg.grid": "Charging from the grid", "x.leg.chg": "Charging hours", "x.leg.night": "Night", "x.dep.rest": "The weekly plan rests, the car charges without a fixed departure.", "x.dep.resume": "Use the weekly plan again", "x.leg.soc": "Charge level",
-  "x.fixedPrice": ({ ct }) => `Grid power always ${ct} ct/kWh`,
+  "x.leg.pv": "Charging with solar", "x.leg.grid": "Charging from the grid", "x.dep.rest": "The weekly plan rests, the car charges without a fixed departure.", "x.dep.resume": "Use the weekly plan again",
+
   "x.how": "How to charge", "x.st.sunFixed": "Solar first, rest from the grid",
   "x.reach": ({ p }) => `only ${p} by departure`, "x.readyAt": ({ at }) => `done ${at}`, "x.sunShare": ({ p }) => `${p} solar`, "x.saves": ({ x }) => `saves ${x}`,
   "x.dep.title": "When are you leaving?", "x.dep.with": "With departure", "x.dep.full": "full", "x.dep.fullNote": ({ p }) => `Marked green: full, which is ${p}, as far as the car charges.`, "x.dep.capNote": ({ p }) => `Marked green: the car charges only to ${p}.`, "x.dep.without": "No departure", "x.stat.unplugged": "Not plugged in. The plan applies as soon as the car is connected.", "x.stat.hold": "Not charging until you choose something else.", "x.stat.min": ({ p }) => `Below the minimum level of ${p}: charges right away, from the grid too.`, "x.stat.short": "Time is short: charges right away at full power.", "x.stat.reach": ({ at, p }) => `By ${at} it reaches ${p}.`, "x.stat.done": "Goal reached. Charges with solar surplus only.", "x.stat.waitCheap": "Waiting for cheap power.", "x.stat.waitSun": "Waiting for the sun.", "x.stat.waitLate": "Too little sun: the rest late from the grid.", "x.stat.from": ({ at, end }) => `Charges from ${at}${end ? `, done ${end}` : ""}.`, "x.stat.chargeSun": "Charging with solar now.", "x.stat.chargeNow": "Charging now.", "x.stat.until": ({ end }) => `Done ${end}.`, "x.stat.now": "Charges right away.", "x.stat.cheap": "Power is below the price limit: charging now.", "x.stat.sun": "Charges with solar surplus only.", "x.wbChip": ({ name, m }) => `${name} is set to ${m}`, "x.dep.pick": "Tap a day to change its time and goal.", "x.dep.next": "next", "x.ed.at": "Departure", "x.dep.off": "No trip", "x.dep.own": "differs from the weekly plan", "x.dep.scope": "Applies to", "x.dep.differs": ({ usual }) => `Differs from the weekly plan, usually ${usual}.`, "x.dep.reset": "As in the weekly plan", "x.ed.time": "Other time", "x.ed.once": "Just this once", "x.ed.week": ({ d }) => `Every ${d}`,
@@ -1143,20 +1143,20 @@ const en = {
   "x.why.cautious": ({ p }) => `tight departure: counts on only ${p} of the solar forecast, so it is ready under clouds too`,
   "x.q2": "How full should it be?", "x.q2apply": "Use for this departure",
   "x.q3": "How should it charge?", "x.q3fixed": "Where should the power come from?",
-  "x.res": "How it charges", "x.res.cost": ({ at, goal, cost }) => `Done ${at} at ${goal}, for ${cost}.`,
+  "x.res.cost": ({ at, goal, cost }) => `Done ${at} at ${goal}, for ${cost}.`,
         "x.feedNote": "Solar power in the car earns no feed-in tariff; that is already in the cost.",
-  "x.s.wait": "Waits", "x.s.waitSun": "for solar surplus", "x.s.waitPrice": ({ ct }) => `power costs ${ct} right now`,
-  "x.s.pv": ({ kwh }) => `Charges ${kwh} kWh with solar`, "x.s.grid": ({ kwh }) => `Charges ${kwh} kWh from the grid`, "x.s.mix": ({ kwh }) => `Charges ${kwh} kWh with solar and grid`,
-  "x.s.price": ({ ct }) => `avg. ${ct}`, "x.s.sunNote": "follows the surplus, the house comes first",
-  "x.s.done": ({ goal }) => `${goal} reached, stops`, "x.s.dep": "Departure",
+
+ 
+
+ 
   "x.why.span": ({ from, to }) => `from ${from} to ${to}`, "x.why.spanNow": ({ to }) => `from now until ${to}`,
   "x.why.cheap1": ({ span }) => `Charges ${span}, when power is cheapest.`, "x.why.cheap": ({ end }) => `Charges in the cheapest hours, ready ${end}.`,
   "x.why.sun1": ({ span }) => `Charges ${span} with solar.`, "x.why.sun": ({ end }) => `Charges with solar only, ready ${end}.`,
   "x.why.mix": ({ end }) => `Charges with solar, the rest cheaply from the grid, ready ${end}.`,
   "x.why.grid1": ({ span }) => `Charges ${span} from the grid.`, "x.why.grid": ({ end }) => `Charges from the grid, ready ${end}.`, "x.why.now": ({ end }) => `Charges right away, ready ${end}.`,
   "x.why.avgVs": ({ avg, now }) => `On average ${avg}/kWh instead of ${now} now`, "x.why.avg": ({ avg }) => `On average ${avg}/kWh`, "x.why.sunShare": ({ p }) => `${p} solar`, "x.why.saves": ({ x }) => `saves ${x} against Now`,
-  "x.ph.range": ({ from, to }) => `${from} – ${to}`, "x.ph.more": ({ n }) => `and ${n} more`, "x.ph.lead": ({ d, at }) => `${d} to spare until ${at}`, "x.ph.onTime": "ready for departure", "x.ph.reach": ({ p }) => `only ${p} by departure`,
-  "x.leg.priceLine": "Power price", "x.leg.sunFc": "Solar forecast", "x.ch.cap": ({ ct }) => `Limit ${ct}`, "x.aria.free": "Power price and solar in the coming hours",
+
+  "x.ch.cap": ({ ct }) => `Limit ${ct}`, "x.aria.free": "Power price and solar in the coming hours",
   "x.free.sun": ({ when, kwh }) => `Charges from ${when} with solar, about ${kwh}.`, "x.free.sunFull": ({ when, goal }) => `Charges from ${when} with solar, enough for ${goal}.`,
   "x.free.km": ({ km }) => `That is about +${km} km.`, "x.free.cap": ({ ct }) => `From the grid only when power costs less than ${ct}/kWh.`,
 
