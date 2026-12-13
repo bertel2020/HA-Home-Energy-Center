@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import math
 from datetime import datetime, timedelta
 from typing import Any
@@ -145,6 +145,11 @@ class Slot:
     frac: float  # share of the hour that is left, 1.0 for a full hour
     surplus_w: float  # spare solar power, before the car
     price: float  # EUR/kWh from the grid
+    end: datetime | None = None  # end of the hour or quarter hour it stands for
+
+
+# With quarter-hour prices a charge and a pause last at least this many quarters.
+MIN_RUN_QUARTERS = 2
 
 
 def slots_from_hours(
@@ -154,29 +159,33 @@ def slots_from_hours(
 
     The current hour is cut to its remaining part and uses the live surplus. Forecast hours
     without a forecast (no "surplus" key) count as no sun; a missing price falls back to the
-    current one. The hour of the deadline counts up to the deadline.
+    current one. The hour of the deadline counts up to the deadline. An hour with quarter-hour
+    prices gives four slots, and then every hour does, so all slots are equally long.
     """
     out: list[Slot] = []
-    for h in hours:
-        if h.get("kind") not in ("now", "forecast"):
-            continue
-        t = datetime.fromisoformat(h["t"])
-        end = t + timedelta(hours=1)
-        if t >= deadline or end <= now:
-            continue
-        frac = min(1.0, max(0.0, (min(end, deadline) - max(t, now)).total_seconds() / 3600))
-        if h["kind"] == "now":
-            surplus = live_surplus_w or 0.0
-        else:
-            surplus = h.get("surplus") or 0.0
-        price = h.get("price")
-        out.append(Slot(t, h["day"], h["hour"], frac, surplus, fallback_price if price is None else price))
+    ahead = [h for h in hours if h.get("kind") in ("now", "forecast")]
+    parts = 4 if any(h.get("quarters") for h in ahead if datetime.fromisoformat(h["t"]) < deadline) else 1
+    length = timedelta(hours=1) / parts
+    for h in ahead:
+        hour_start = datetime.fromisoformat(h["t"])
+        for i in range(parts):
+            t = hour_start + i * length
+            end = t + length
+            if t >= deadline or end <= now:
+                continue
+            frac = min(1.0 / parts, max(0.0, (min(end, deadline) - max(t, now)).total_seconds() / 3600))
+            if h["kind"] == "now":
+                surplus = live_surplus_w or 0.0
+            else:
+                surplus = h.get("surplus") or 0.0
+            price = h["quarters"][i] if h.get("quarters") else h.get("price")
+            out.append(Slot(t, h["day"], h["hour"], frac, surplus, fallback_price if price is None else price, end))
     return out
 
 
 def cautious_slots(slots: list[Slot], share: float) -> list[Slot]:
     """The slots with only ``share`` of the forecast sun; the hour going on keeps what it measures."""
-    return [sl if i == 0 else Slot(sl.t, sl.day, sl.hour, sl.frac, sl.surplus_w * share, sl.price) for i, sl in enumerate(slots)]
+    return [sl if i == 0 else replace(sl, surplus_w=sl.surplus_w * share) for i, sl in enumerate(slots)]
 
 
 def sun_at_risk(plan: dict[str, Any], max_kw: float, slots: list[Slot], share: float) -> float:
@@ -194,6 +203,77 @@ def sun_at_risk(plan: dict[str, Any], max_kw: float, slots: list[Slot], share: f
     last = used[-1]
     room = sum(max(0.0, max_kw * sl.frac - r["kwh"]) for sl, r in zip(slots[last + 1:], rows[last + 1:]))
     return round(max(0.0, risk - room), 2)
+
+
+def _used(p: dict[str, float]) -> bool:
+    return p["pv"] + p["grid"] > MIN_SLOT_KWH
+
+
+def _fill_runs(
+    order: list[tuple[float, int, str, float]], per: list[dict[str, float]], need: float,
+    value: dict[tuple[int, str], float], rank: dict[tuple[int, str], int],
+) -> tuple[list[dict[str, float]], float]:
+    """Like the plain fill, but a new charge starts with two quarter hours at once.
+
+    Each step takes the best of: more in or right beside a quarter that charges already, or
+    two idle neighbours together at their mean value.
+    """
+    left = need
+    while left > 1e-9:
+        free = [b for b in order if b[3] - per[b[1]][b[2]] > 1e-9]
+        if not free:
+            break
+        best_of: dict[int, tuple[float, int, str, float]] = {}
+        for b in free:
+            best_of.setdefault(b[1], b)
+        on = [_used(p) for p in per]
+        moves: list[tuple[float, float, list[tuple[float, int, str, float]]]] = []
+        for b in free:
+            if any(on[max(0, b[1] - 1):b[1] + 2]):
+                moves.append((value[b[1], b[2]], rank[b[1], b[2]], [b]))
+        for i, a in best_of.items():
+            c = best_of.get(i + 1)
+            if c is not None and not any(on[max(0, i - 1):i + 3]):
+                pair = [a, c]
+                moves.append((sum(value[x[1], x[2]] for x in pair) / 2, sum(rank[x[1], x[2]] for x in pair) / 2, pair))
+        if not moves:  # a single slot with nothing beside it
+            moves = [(value[b[1], b[2]], rank[b[1], b[2]], [b]) for b in free]
+        chosen = min(moves, key=lambda m: (m[0], m[1]))[2]
+        room = [b[3] - per[b[1]][b[2]] for b in chosen]
+        take = min(left, sum(room))
+        if len(chosen) == 2:  # both get a part, also when little is left
+            second = min(room[1], take / 2)
+            first = min(room[0], take - second)
+            parts = [first, take - first]
+        else:
+            parts = [take]
+        for b, kwh in zip(chosen, parts):
+            per[b[1]][b[2]] += kwh
+        left -= take
+    return per, max(0.0, left)
+
+
+def _close_gaps(per: list[dict[str, float]], value: dict[tuple[int, str], float], caps: list[float]) -> None:
+    """A pause of one quarter hour between two charges: shift one of them into it.
+
+    The quarter at the far end of the charge before or after moves into the gap, the worse of the
+    two; only grid energy can move, as the sun comes when it comes.
+    """
+    for gap in range(1, len(per) - 1):
+        on = [_used(p) for p in per]
+        if on[gap] or not (on[gap - 1] and on[gap + 1]):
+            continue
+        ends = []
+        for step in (-1, 1):
+            i = gap + step
+            while 0 <= i + step < len(per) and on[i + step]:
+                i += step
+            if per[i]["pv"] <= MIN_SLOT_KWH and per[i]["grid"] <= caps[gap] + 1e-9:
+                ends.append((value.get((i, "grid"), 0.0), i))
+        if ends:
+            i = max(ends)[1]
+            per[gap]["grid"] += per[i]["grid"]
+            per[i]["grid"] = 0.0
 
 
 STRATEGIES = ("cheap", "sun", "now")
@@ -220,6 +300,7 @@ def charge_schedule(
     - "now": as early as possible, the sun first within an hour.
     - "green": the sun first, then the hours with the cleanest grid power (``co2`` per slot,
       lower is cleaner; an hour without a value counts as the mean of the others).
+    With quarter-hour slots every charge and every pause lasts MIN_RUN_QUARTERS where it can.
     With ``co2_grams`` (g/kWh) the plan says how much CO2 its grid power brings.
     Returns per-slot energy plus the cost against charging right away.
     """
@@ -262,7 +343,19 @@ def charge_schedule(
         order = sorted(blocks, key=lambda b: (b[0], -b[1] if gentle else b[1], b[2] != "pv"))
     first = min(max(0.0, min_kwh), need_kwh)
     per, short_min = fill(early, need=first)
-    per, short = fill(order, per, need_kwh - first + short_min)
+    quarters = bool(slots) and slots[0].end is not None and slots[0].end - slots[0].t < timedelta(hours=1)
+    if quarters and strategy != "now":
+        rank = {(b[1], b[2]): n for n, b in enumerate(order)}
+        if strategy == "cheap":
+            value = {(b[1], b[2]): b[0] for b in blocks}
+        elif strategy == GREEN and dirt:
+            value = {(b[1], b[2]): 0.0 if b[2] == "pv" else dirt[b[1]] + 1.0 for b in blocks}
+        else:
+            value = {k: float(n) for k, n in rank.items()}
+        per, short = _fill_runs(order, per, need_kwh - first + short_min, value, rank)
+        _close_gaps(per, value, [max_kw * sl.frac for sl in slots])
+    else:
+        per, short = fill(order, per, need_kwh - first + short_min)
     # Reference: charge as early as possible, solar first within an hour.
     asap, _ = fill(early)
     out_slots: list[dict[str, Any]] = []
@@ -272,6 +365,7 @@ def charge_schedule(
         out_slots.append({
             "t": sl.t.isoformat(), "day": sl.day, "hour": sl.hour, "kwh": round(kwh, 2), "pv_kwh": round(p["pv"], 2),
             "grid_kwh": round(p["grid"], 2), "price": round(sl.price, 4), "surplus": round(sl.surplus_w), "mode": mode,
+            "end": (sl.end or sl.t + timedelta(hours=1)).isoformat(),
         })
     used = [s for s in out_slots if s["mode"] != "off"]
     cost, cost_asap = cost_of(per), cost_of(asap)
@@ -292,7 +386,8 @@ def charge_schedule(
         "pv_share": round(pv_kwh / (pv_kwh + grid_kwh), 3) if pv_kwh + grid_kwh > 0 else 0.0,
         "co2_kg": round(sum(p["grid"] * v for p, v in zip(per, dirt)) / 1000, 1) if dirt and co2_grams else None,
         "first": used[0]["t"] if used else None,
-        "last_end": (datetime.fromisoformat(used[-1]["t"]) + timedelta(hours=1)).isoformat() if used else None,
+        "last_end": used[-1]["end"] if used else None,
+        "quarters": quarters,
     }
 
 

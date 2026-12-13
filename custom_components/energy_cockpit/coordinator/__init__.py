@@ -27,6 +27,7 @@ from ..const import (
     CONF_PRICE_ENTITY, CONF_PV_EXTRAS, CONF_STALE_MINUTES, DEFAULT_STALE_MINUTES, DOMAIN, REFRESH_COOLDOWN_S, STALE_CHECK_INTERVAL_S,
     DEFAULT_BLIND_KWH, CONF_BATTERY_FAULT, CONF_BATTERY_TEMP, CONF_BALCONY_FAULT, CONF_BALCONY_INVERT, CONF_BALCONY_MODE,
     CONF_BALCONY_OUTPUT, CONF_BALCONY_POWER, CONF_BALCONY_SOC, CONF_BALCONY_TEMP,
+    CONF_BATTERY_GRID_CHARGE, CONF_BATTERY_LOCK, CONF_SWITCHED,
 )
 from ..bank import Smooth, Stepper, Watch as BankWatch
 from ..calibrate import ForecastLog
@@ -42,6 +43,7 @@ from .base import BaseMixin
 from .car import CarMixin
 from .charges import ChargesMixin
 from .common import _LOGGER
+from .house import HouseMixin
 from .plan import PlanMixin
 from .report import ReportMixin
 from .wallbox import PHASE_TRIES, WallboxMixin  # noqa: F401  (tests read PHASE_TRIES here)
@@ -56,6 +58,7 @@ class EnergyCockpitCoordinator(
     PlanMixin,
     WallboxMixin,
     BalconyMixin,
+    HouseMixin,
     ReportMixin,
     DataUpdateCoordinator[Snapshot],
 ):
@@ -121,6 +124,9 @@ class EnergyCockpitCoordinator(
             # Dry run beside another control (evcc): the cockpit works out and logs what it would
             # do, but switches nothing. dry_stats: since when, and how long it agreed with the wallbox.
             "dry_run": False, "dry_stats": None,
+            # Home battery and switched devices: their automations, and what the cockpit switched
+            # and has to switch back ({key: {"entity", "prior", "at"}}).
+            "house_bat_on": False, "house_dev_on": False, "house_set": {},
             "plug": None,  # PlugCounter: energy charged since the car was plugged in
             # Balcony battery: the cockpit drives it (else a dry run), someone else set it
             # ({"what", "at"}: it keeps out), the mode it had before the cockpit took over, and
@@ -219,6 +225,7 @@ class EnergyCockpitCoordinator(
         self._bank_mode_at: float | None = None  # when the cockpit last chose the mode
         self._bank_fail: str | None = None  # "mode" or "output": the last call failed
         self._bank_let_go = False
+        self._house_init()
 
     @property
     def tracked_entities(self) -> list[str]:
@@ -231,7 +238,8 @@ class EnergyCockpitCoordinator(
                c.get(CONF_EV_CONSUMPTION_ENTITY), c.get(CONF_EV_PHASE_SWITCH), c.get(CONF_EV_CAPACITY_ENTITY),
                c.get(CONF_BATTERY_FAULT), c.get(CONF_BATTERY_TEMP),
                c.get(CONF_BALCONY_POWER), c.get(CONF_BALCONY_SOC), c.get(CONF_BALCONY_OUTPUT), c.get(CONF_BALCONY_MODE),
-               c.get(CONF_BALCONY_FAULT), c.get(CONF_BALCONY_TEMP)]
+               c.get(CONF_BALCONY_FAULT), c.get(CONF_BALCONY_TEMP), c.get(CONF_BATTERY_LOCK), c.get(CONF_BATTERY_GRID_CHARGE)]
+        ids += c.get(CONF_SWITCHED) or []
         ids += c.get(CONF_EV_SOC_MORE) or []
         ids += [c.get(ent) for _, ent, _ in (*BATTERY_SETTINGS, *BALCONY_SETTINGS)] + [c.get(CONF_FEED_IN_ENTITY)]
         ids += all_pv(c) + c.get(CONF_CONSUMERS, [])
@@ -317,6 +325,8 @@ class EnergyCockpitCoordinator(
             self.hass.async_create_task(self.async_care_for_car(), eager_start=True)
         if bank_power(self.conf):
             self.hass.async_create_task(self.async_bank_tick(), eager_start=True)
+        if self.house_battery_possible or self.house_devices_possible or self.sched.get("house_set"):
+            self.hass.async_create_task(self.async_house_tick(), eager_start=True)
 
     async def _async_update_data(self) -> Snapshot:
         c = self.conf

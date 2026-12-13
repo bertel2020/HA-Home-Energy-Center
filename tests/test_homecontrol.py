@@ -1,0 +1,127 @@
+"""Home battery and switched devices: the decisions, and the switching against Home Assistant."""
+
+from datetime import timedelta
+
+from homeassistant.core import HomeAssistant, ServiceCall
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.energy_cockpit.const import DOMAIN
+from custom_components.energy_cockpit.homecontrol import Car, Device, HomeHour, allocate, lock_wanted, plan_grid_charge
+
+
+def test_the_battery_is_locked_only_while_the_car_takes_more_than_the_sun_has() -> None:
+    assert not lock_wanted(0.0, 0.0, 50.0, None)
+    assert lock_wanted(11000.0, 2000.0, 50.0, None)
+    assert not lock_wanted(3000.0, 2900.0, 50.0, None)
+    assert not lock_wanted(11000.0, 0.0, 80.0, 60)  # the user lets it help from 60 %
+
+
+def _charge(prices: list[float], load: float = 1000.0, soc: float = 10.0, **kw) -> list[float]:
+    args = {"soc": soc, "capacity_kwh": 10.0, "reserve": 10.0, "efficiency": 0.9, "charge_w": 3000.0, "max_soc": 100.0, "spread": 0.05}
+    return plan_grid_charge([HomeHour(0.0, load, p) for p in prices], **{**args, **kw})
+
+
+def test_it_charges_in_the_cheap_hour_for_the_dear_ones_after() -> None:
+    add = _charge([0.10, 0.40, 0.40])
+    assert add[0] > 1500 and add[1:] == [0.0, 0.0]
+
+
+def test_no_charge_when_it_does_not_pay_or_the_sun_will_do() -> None:
+    assert _charge([0.30, 0.32, 0.33]) == [0.0, 0.0, 0.0]  # less than the losses and the spread
+    hours = [HomeHour(0.0, 500, 0.10), HomeHour(9000.0, 500, 0.20), HomeHour(0.0, 500, 0.40)]
+    add = plan_grid_charge(hours, soc=20.0, capacity_kwh=5.0, reserve=10.0, efficiency=0.9, charge_w=3000.0, max_soc=100.0, spread=0.05)
+    assert add == [0.0, 0.0, 0.0]
+
+
+def test_it_respects_the_charge_limit() -> None:
+    add = _charge([0.05, 0.50, 0.50, 0.50, 0.50], load=3000.0, max_soc=50.0)
+    assert 0 < add[0] <= (5000 - 1000) / 0.9 ** 0.5 + 1
+
+
+def test_devices_get_the_surplus_in_order_and_the_car_between_them() -> None:
+    before = Device("a", 1000, 0, False, True)
+    after = Device("b", 1000, 0, False, False)
+    car = Car(by_sun=True, w=0, wants=True, min_w=1400, max_w=11000)
+    assert allocate(2500, 0, [before, after], car) == {"a": True, "b": False}  # the rest goes to the car
+    assert allocate(2200, 0, [before, after], car) == {"a": True, "b": True}  # too little for the car
+    assert allocate(2500, 0, [after], car) == {"b": False}
+    assert allocate(2500, 0, [after], Car()) == {"b": True}
+    # a running device counts its own draw back in and keeps running
+    assert allocate(0, 0, [Device("b", 1000, 1000, True, False)], Car()) == {"b": True}
+    assert allocate(-400, 0, [Device("b", 1000, 1000, True, False)], Car()) == {"b": False}
+
+
+W = {"unit_of_measurement": "W", "device_class": "power"}
+
+
+async def test_a_device_is_switched_on_by_surplus_and_handed_back(hass: HomeAssistant, freezer) -> None:
+    calls: list[tuple[str, str]] = []
+
+    async def _switch(call: ServiceCall) -> None:
+        calls.append((call.service, call.data["entity_id"]))
+        hass.states.async_set(call.data["entity_id"], "on" if call.service == "turn_on" else "off")
+
+    hass.services.async_register("homeassistant", "turn_on", _switch)
+    hass.services.async_register("homeassistant", "turn_off", _switch)
+    hass.states.async_set("sensor.grid", "-2000", W)
+    hass.states.async_set("switch.rod", "off")
+    hass.states.async_set("switch.lock", "off")
+    hass.states.async_set("sensor.batt", "500", W)
+    hass.states.async_set("sensor.car", "7000", W)
+    entry = MockConfigEntry(domain=DOMAIN, data={
+        "grid_power": "sensor.grid", "battery_power": "sensor.batt", "battery_lock": "switch.lock", "ev_power": "sensor.car",
+        "switched": ["switch.rod"], "switch_devices": {"switch.rod": {"power": 1500}},
+    })
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = entry.runtime_data
+    await coordinator.async_set_house({"battery": True, "devices": True})
+    # The car takes more than the sun: the battery is locked at once; the device waits.
+    assert calls == [("turn_on", "switch.lock")]
+
+    clock = [1000.0]
+    from custom_components.energy_cockpit.coordinator import house
+    original = house.time.monotonic
+    house.time.monotonic = lambda: clock[0]
+    try:
+        coordinator._house_want.clear()
+        await coordinator.async_house_tick()
+        clock[0] += 121
+        await coordinator.async_house_tick()
+        assert ("turn_on", "switch.rod") in calls
+        assert coordinator.payload()["house"] is not None
+        # Someone switches it off: the cockpit lets go and does not switch it again.
+        freezer.tick(timedelta(seconds=61))
+        hass.states.async_set("switch.rod", "off")
+        calls.clear()
+        clock[0] += 600
+        await coordinator.async_house_tick()
+        clock[0] += 600
+        await coordinator.async_house_tick()
+        assert ("turn_on", "switch.rod") not in calls
+    finally:
+        house.time.monotonic = original
+
+    # Off: the lock is taken back; the device stays as the other hand left it.
+    await coordinator.async_set_house({"battery": False, "devices": False})
+    assert hass.states.get("switch.lock").state == "off"
+    assert coordinator.sched["house_set"] == {}
+
+
+async def test_the_settings_of_devices_are_checked(hass: HomeAssistant, hass_ws_client) -> None:
+    hass.states.async_set("sensor.grid", "100", W)
+    hass.states.async_set("switch.rod", "off")
+    entry = MockConfigEntry(domain=DOMAIN, data={})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+
+    async def save(extra: dict) -> dict:
+        await client.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {"grid_power": "sensor.grid", **extra}})
+        return (await client.receive_json())["result"]
+
+    assert (await save({"switched": ["switch.none"]}))["errors"] == {"switched": "entity_not_found"}
+    assert (await save({"switched": ["switch.rod"], "switch_devices": {"switch.other": {"power": 100}}}))["errors"] == {"switch_devices": "invalid"}
+    assert (await save({"switched": ["switch.rod"], "switch_devices": {"switch.rod": {"power": 2000, "before_car": True}}}))["ok"] is True

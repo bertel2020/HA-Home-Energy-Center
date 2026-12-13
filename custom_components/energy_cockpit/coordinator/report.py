@@ -183,6 +183,7 @@ class ReportMixin:
                            "w": inp.consumers.get(e) if inp else None}
                           for e in c.get(CONF_CONSUMERS, [])],
             "ev": self._ev_payload(),
+            "house": self._house_payload(),
             "surplus_w": self.surplus_w,
             "price": self.price_eur_kwh(),
             "feed_in": self.feed_in_eur_kwh(),

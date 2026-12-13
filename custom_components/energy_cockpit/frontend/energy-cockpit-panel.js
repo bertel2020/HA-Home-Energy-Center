@@ -222,6 +222,7 @@ ${RIBBON_STYLE}
 /* Home battery and balcony storage: side by side below the forecast. */
 @media (min-width:981px){.pgrid:has(>#bat:not([hidden])):has(>#bal:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}.pgrid:has(>#bat:not([hidden])):has(>#bal:not([hidden]))>#ahead{grid-column:1/-1}}
 @media (max-width:980px){.pgrid{grid-template-columns:minmax(0,1fr)}}
+#house{display:grid;gap:18px}.hdev{list-style:none;margin:6px 0 10px;padding:0;display:grid;gap:6px}.hdev li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.hdev small{color:var(--mute);margin-left:auto}
 .chart rect.bd{opacity:.16}.chart rect.bd.sun{fill:var(--pv)}.chart rect.bd.cheap{fill:var(--ok)}.chart rect.bd.car{fill:var(--ev);opacity:1}
 .chart line.tk{stroke:var(--rule-strong);stroke-dasharray:3 3}
 .chart .tkl{position:absolute;top:0;margin-left:4px;font-size:11px;color:var(--faint);pointer-events:none}
@@ -887,7 +888,7 @@ class EnergyCockpitPanel extends HTMLElement {
           </div>
           <div class="grid2 nowx"><section class="card today" id="today" hidden></section><section class="card next" id="next" hidden></section></div>
         </section>
-        <section id="pl" hidden><h2 class="sr">${t("tab.plan")}</h2><div class="phead" id="phead" hidden></div><div class="stack"><div class="pgrid"><section class="card ahead" id="ahead" hidden></section><section class="card" id="bat" hidden></section><section class="card" id="bal" hidden></section></div><section class="card" id="tips" hidden></section></div></section>
+        <section id="pl" hidden><h2 class="sr">${t("tab.plan")}</h2><div class="phead" id="phead" hidden></div><div class="stack"><div class="pgrid"><section class="card ahead" id="ahead" hidden></section><section class="card" id="bat" hidden></section><section class="card" id="bal" hidden></section></div><section class="card" id="house" hidden></section><section class="card" id="tips" hidden></section></div></section>
         <section id="au" hidden><h2 class="sr">${t("tab.car")}</h2><div class="stack"><section class="card car x vb" id="car" hidden><div id="carx"></div><div class="carcols" id="carcols"><div class="sched" id="sched" hidden></div><div class="sched carset" id="carset" hidden></div></div></section><section class="card evlog" id="evlog" hidden></section>`
           + `<section class="card empty" id="noev" hidden><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><h2>${esc(t("car.none.title"))}</h2><p>${esc(t("car.none.text"))}</p>${admin ? `<button type="button" class="btn primary" data-act="goto" data-tab="einstellungen">${uiIcon("gear", 18)}${esc(t("settings"))}</button>` : ""}</section></div></section>
         <section id="bi" hidden><h2 class="sr">${t("tab.balance")}</h2><div class="per" id="per"></div><div class="stack"><section class="card" id="day" hidden></section><section class="card" id="balance" hidden></section></div></section>
@@ -1057,6 +1058,7 @@ class EnergyCockpitPanel extends HTMLElement {
       else if (a === "bal-retry") { this._balAt = 0; this._loadBalance(); }
       else if (a === "dryoff") this._hass.callWS({ type: "energy_cockpit/ev_schedule", dry_run: false }).catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
       else if (a === "takeover") this._hass.callWS({ type: "energy_cockpit/ev_schedule", take_over: true }).catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
+      else if (a === "house-battery" || a === "house-devices") this._houseWS({ [a.slice(6)]: b.dataset.on === "1" });
       else if (a === "bank-on" || a === "bank-off" || a === "bank-take") this._bankWS(a === "bank-take" ? { take_over: true } : { on: a === "bank-on", take_over: true });
     }, { signal });
     this.shadowRoot.addEventListener("change", (e) => {
@@ -2809,6 +2811,43 @@ class EnergyCockpitPanel extends HTMLElement {
     const net = (a, b) => (a - b < 0.5 ? 0 : a - b);
     this._storageCard("bat", battery, net(s.battery_charge, bc), net(s.battery_discharge, bd), "battery_soc");
     this._storageCard("bal", balcony, bc, bd, "bank_soc");
+    this._renderHouse();
+  }
+
+  _houseWS(change) {
+    this._hass.callWS({ type: "energy_cockpit/house", ...change }).catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
+  }
+
+  // What the cockpit switches beside the car: the home battery (lock, grid charge) and devices on
+  // solar surplus. Admins turn each automation on and off.
+  _renderHouse() {
+    const el = this.shadowRoot.getElementById("house"), h = this._data.house;
+    el.hidden = !h;
+    if (!h) return;
+    const admin = !!this._hass?.user?.is_admin, timeZone = this._haTz();
+    const hm = (iso) => new Date(iso).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone });
+    const head = (title, on) => `<h4>${esc(t(title))}<span class="badge" style="--c:var(--${on ? "ok" : "mute"})">${esc(t(on ? "house.on" : "house.off"))}</span></h4>`;
+    const button = (part, on) => (admin ? `<div class="bctl"><button type="button" class="btn${on ? "" : " primary"}" data-act="house-${part}" data-on="${on ? "" : "1"}">${esc(t(on ? "house.stop" : "house.start"))}</button></div>` : "");
+    let html = "";
+    const b = h.battery, d = h.devices;
+    if (b) {
+      const state = !b.on ? "house.bat.offText" : b.charging ? "house.bat.charging" : b.locked ? "house.bat.locked" : "house.bat.idle";
+      const plan = (b.plan || []).slice(0, 6).map((p) => t("house.bat.hour", { at: hm(p.t), kwh: this._kwh(p.wh / 1000, 1), ct: this._ct(p.price) })).join(", ");
+      html += `<div class="bank">${head("house.bat.title", b.on)}<p>${esc(t(state))}</p>`
+        + (b.on && plan ? `<p>${esc(t("house.bat.plan", { list: plan }))}</p>` : "")
+        + (b.on && b.no_prices ? `<p class="fine">${esc(t("house.bat.noPrices"))}</p>` : "")
+        + (b.foreign?.length ? `<p class="warn">${esc(t("house.bat.foreign"))}</p>` : "")
+        + button("battery", b.on) + "</div>";
+    }
+    if (d) {
+      const rows = d.items.map((x) => {
+        const state = x.foreign ? "house.dev.foreign" : x.ours ? "house.dev.ours" : x.on ? "house.dev.manual" : "house.dev.idle";
+        const need = x.need_w ? `${this._fmt(x.need_w)}, ${t(x.before_car ? "house.dev.before" : "house.dev.after")}` : t("house.dev.noPower");
+        return `<li><b>${esc(x.name)}</b> <span>${esc(t(state))}</span> <small>${esc(need)}</small></li>`;
+      }).join("");
+      html += `<div class="bank">${head("house.dev.title", d.on)}<ul class="hdev">${rows}</ul>${button("devices", d.on)}</div>`;
+    }
+    el.innerHTML = html;
   }
 
   _storageCard(id, b, charge, discharge, soc) {

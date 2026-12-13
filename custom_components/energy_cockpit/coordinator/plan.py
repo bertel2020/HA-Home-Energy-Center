@@ -25,6 +25,8 @@ PREFERS = ("cheap", "sun", GREEN)  # what "smart" can put first
 
 # Once short of time it charges now until the plan would be done this many minutes before departure.
 SPARE_MIN = 30
+# With quarter-hour prices: at least half an hour between its own switches (less a tick's jitter).
+QUARTER_SWITCH_S = 1740
 
 
 class PlanMixin:
@@ -482,7 +484,8 @@ class PlanMixin:
         """Switch the charge mode to what the plan wants for the current hour.
 
         Rules that keep it harmless: only with the automation on and a mode entity that offers
-        off, pv and now; never while the car is unplugged; one change per hour; and a mode
+        off, pv and now; never while the car is unplugged; one change per hour (with quarter-hour
+        prices one per half hour); and a mode
         changed by hand (or by evcc) pauses it until the plan's deadline.
         """
         if self._sched_busy or self.closing or not self.sched.get("auto"):
@@ -553,10 +556,13 @@ class PlanMixin:
             if want == cur:
                 self.sched["last_set"] = want
                 return
-            if self.sched.get("last_set") is not None and self._sched_hour == hour and sched["now"]["why"] not in ("min", "short"):
+            quarters = bool((sched.get("plan") or {}).get("quarters"))
+            if (self.sched.get("last_set") is not None and self._sched_hour == hour and not quarters
+                    and sched["now"]["why"] not in ("min", "short")):
                 return  # one change per hour: no flapping when the forecast shifts
+            wait = QUARTER_SWITCH_S if quarters else MIN_SWITCH_S
             if (self._sched_hour is not None and self._sched_wrote is not None and sched["now"]["why"] not in ("min", "short")
-                    and time.monotonic() - self._sched_wrote < MIN_SWITCH_S):
+                    and time.monotonic() - self._sched_wrote < wait):
                 return  # not again within minutes of its own switch; a choice of the user acts right away
             if self.sched.get("restore") is None:
                 self.sched["restore"] = cur if cur in self._mode_options() else self._pv_mode()

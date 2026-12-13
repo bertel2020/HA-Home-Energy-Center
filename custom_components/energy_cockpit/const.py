@@ -119,6 +119,21 @@ BALCONY_SETTINGS: Final = (
     (CONF_BALCONY_MAX_SOC, CONF_BALCONY_MAX_SOC_ENTITY, "pct"),
 )
 CONF_CONSUMERS: Final = "consumers"
+# Steering the home battery: a switch (on: discharge locked) or a discharge limit in W (locked: its
+# smallest value), a switch that charges it from the grid, and what planning that needs.
+CONF_BATTERY_LOCK: Final = "battery_lock"
+CONF_BATTERY_GRID_CHARGE: Final = "battery_grid_charge"
+CONF_BATTERY_CHARGE_POWER: Final = "battery_charge_power"  # W from the grid while the switch is on
+CONF_BATTERY_CHARGE_MAX_SOC: Final = "battery_charge_max_soc"  # % up to which the grid charges it
+CONF_BATTERY_SPREAD: Final = "battery_spread"  # ct that a kWh from the grid has to save
+DEFAULT_BATTERY_CHARGE_POWER: Final = 3000
+DEFAULT_BATTERY_SPREAD_CT: Final = 5.0
+# Devices switched on by solar surplus: the switches, and per switch
+# {power (W), before_car, min_on, min_off (min), sensor (its power)}.
+CONF_SWITCHED: Final = "switched"
+CONF_SWITCH_DEVICES: Final = "switch_devices"
+DEFAULT_DEVICE_MIN_ON: Final = 15
+DEFAULT_DEVICE_MIN_OFF: Final = 10
 CONF_CONSUMER_METERS: Final = "consumer_meters"  # {power sensor: energy counter in kWh} of listed devices
 CONF_ICONS: Final = "icons"  # {entity_id: symbol key} chosen in the panel for PV systems and devices
 CONF_NAMES: Final = "names"  # {entity_id: display name} set in the panel for PV systems, devices, battery and wallbox
@@ -185,6 +200,7 @@ HISTORY_TTL_S: Final = 300
 WS_EV_CONTROL: Final = f"{DOMAIN}/ev_control"
 WS_EV_SCHEDULE: Final = f"{DOMAIN}/ev_schedule"
 WS_BANK: Final = f"{DOMAIN}/bank"
+WS_HOUSE: Final = f"{DOMAIN}/house"
 WS_BALANCE: Final = f"{DOMAIN}/balance"
 WS_SESSIONS: Final = f"{DOMAIN}/sessions"
 WS_SESSIONS_PERIOD: Final = f"{DOMAIN}/sessions_period"

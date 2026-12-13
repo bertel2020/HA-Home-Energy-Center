@@ -12,6 +12,12 @@
         "state": {
           "off": "mdi:home-battery-outline"
         }
+      },
+      "battery_automation": {
+        "default": "mdi:home-battery"
+      },
+      "device_automation": {
+        "default": "mdi:power-socket-de"
       }
     },
     "select": {

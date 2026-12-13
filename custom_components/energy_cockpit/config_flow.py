@@ -24,7 +24,8 @@ from .const import (
     CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_ENABLED_STATE, CONF_EV_PHASES, DEFAULT_EV_PHASES, CONF_ICONS, CONF_NAMES,
     DEFAULT_BATTERY_RESERVE, DEFAULT_EV_CONSUMPTION, DEFAULT_EV_MAX_KW, DEFAULT_EV_MIN_PV_KW,
     DEFAULT_EV_TARGET,
-    CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_CAPACITY, CONF_EV_CAPACITY_ENTITY,
+    CONF_BATTERY_CHARGE_MAX_SOC, CONF_BATTERY_CHARGE_POWER, CONF_BATTERY_GRID_CHARGE, CONF_BATTERY_LOCK, CONF_BATTERY_SPREAD,
+    CONF_SWITCH_DEVICES, CONF_SWITCHED, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_CAPACITY, CONF_EV_CAPACITY_ENTITY,
     CONF_EV_POWER, CONF_EV_SOC, CONF_FEED_IN, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER,
     CONF_FEED_IN_ENTITY, CONF_PRICE, CONF_PRICE_ENTITY, CONF_PV_EXTRAS, CONF_PV_POWER, CONF_CONSUMER_METERS, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
     DEFAULT_PRICE_CT, DEFAULT_STALE_MINUTES, DOMAIN, NAME, PRICE_UNITS,
@@ -74,6 +75,9 @@ DELAY = sel.NumberSelector(sel.NumberSelectorConfig(min=0, max=30, step=0.5, uni
 PHASES = vol.All(vol.Coerce(int), vol.In((1, 3)))
 BUTTONS = ("button", "input_button")
 
+ONOFF = sel.EntitySelector(sel.EntitySelectorConfig(domain=["switch", "input_boolean"]))
+ONOFF_MULTI = sel.EntitySelector(sel.EntitySelectorConfig(domain=["switch", "input_boolean"], multiple=True))
+LOCK = sel.EntitySelector(sel.EntitySelectorConfig(domain=["switch", "input_boolean", "number", "input_number"]))
 POWER_KEYS = (CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_BATTERY_POWER, CONF_BALCONY_PV, CONF_BALCONY_POWER, CONF_EV_POWER)
 POWER_LIST_KEYS = (CONF_PV_POWER, CONF_CONSUMERS)
 
@@ -108,6 +112,11 @@ def sources_schema(v: dict[str, Any]) -> vol.Schema:
         **{_opt(ent, v): SETTING_ENTITY for _, ent, _ in BATTERY_SETTINGS},
         _opt(CONF_BATTERY_FAULT, v): FAULT,
         _opt(CONF_BATTERY_TEMP, v): SENSOR,
+        _opt(CONF_BATTERY_LOCK, v): LOCK,
+        _opt(CONF_BATTERY_GRID_CHARGE, v): ONOFF,
+        _opt(CONF_BATTERY_CHARGE_POWER, v): WATT,
+        _opt(CONF_BATTERY_CHARGE_MAX_SOC, v): MAX_SOC,
+        _opt(CONF_BATTERY_SPREAD, v): CENT,
     })
 
 
@@ -176,6 +185,7 @@ def car_schema(v: dict[str, Any]) -> vol.Schema:
 def loads_schema(v: dict[str, Any]) -> vol.Schema:
     return vol.Schema({
         _opt(CONF_CONSUMERS, v): POWER_MULTI,
+        _opt(CONF_SWITCHED, v): ONOFF_MULTI,
     })
 
 
@@ -335,6 +345,26 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
             strings.add(entity_id)
             if found:
                 errors[f"pvx~strings~{pv_id}"] = found["code"]
+    switched = data.get(CONF_SWITCHED) or []
+    for key in (CONF_BATTERY_LOCK, CONF_BATTERY_GRID_CHARGE):
+        if data.get(key) and hass.states.get(data[key]) is None:
+            errors[key] = "entity_not_found"
+    if data.get(CONF_BATTERY_GRID_CHARGE) and data.get(CONF_BATTERY_GRID_CHARGE) == data.get(CONF_BATTERY_LOCK):
+        errors[CONF_BATTERY_GRID_CHARGE] = "duplicate"
+    for entity_id in switched:
+        if hass.states.get(entity_id) is None:
+            errors[CONF_SWITCHED] = "entity_not_found"
+        elif entity_id in (data.get(CONF_BATTERY_LOCK), data.get(CONF_BATTERY_GRID_CHARGE), data.get(CONF_EV_ENABLE)):
+            errors[CONF_SWITCHED] = "duplicate"
+    for entity_id, extra in (data.get(CONF_SWITCH_DEVICES) or {}).items():
+        if entity_id not in switched:
+            errors[CONF_SWITCH_DEVICES] = "invalid"
+        elif sensor := extra.get("sensor"):
+            state = hass.states.get(sensor)
+            if state is None:
+                errors[f"sw~sensor~{entity_id}"] = "entity_not_found"
+            elif not state.attributes.get("restored") and state.attributes.get(ATTR_UNIT_OF_MEASUREMENT) not in UNIT_FACTORS:
+                errors[f"sw~sensor~{entity_id}"] = "invalid_unit"
     used: set[str] = set()
     for device, meter_id in (data.get(CONF_CONSUMER_METERS) or {}).items():
         if device not in (data.get(CONF_CONSUMERS) or []):
@@ -352,9 +382,9 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
         used.add(meter_id)
     # Symbols only for sensors still in the list.
     listed = set(data.get(CONF_PV_POWER) or []) | set(data.get(CONF_CONSUMERS) or []) | {data.get(CONF_BALCONY_PV)} - {None}
-    if any(e not in listed for e in data.get(CONF_ICONS) or {}):
+    if any(e not in listed | set(data.get(CONF_SWITCHED) or []) for e in data.get(CONF_ICONS) or {}):
         errors[CONF_ICONS] = "invalid"
-    named = listed | strings | {data.get(CONF_BATTERY_POWER), data.get(CONF_EV_POWER)}
+    named = listed | strings | set(data.get(CONF_SWITCHED) or []) | {data.get(CONF_BATTERY_POWER), data.get(CONF_EV_POWER)}
     if any(e not in named for e in data.get(CONF_NAMES) or {}):
         errors[CONF_NAMES] = "invalid"
     seen: set[str] = set()
@@ -380,6 +410,13 @@ def full_schema() -> vol.Schema:
     # Own display names for the same sensors, trimmed; an empty name means the entity's own.
     fields[vol.Optional(CONF_NAMES)] = vol.Schema({str: vol.All(str, str.strip, vol.Length(min=1, max=40))})
     fields[vol.Optional(CONF_CONSUMER_METERS)] = vol.Schema({str: str})
+    fields[vol.Optional(CONF_SWITCH_DEVICES)] = vol.Schema({str: vol.Schema({
+        vol.Optional("power"): vol.All(vol.Coerce(float), vol.Range(min=10, max=100000)),
+        vol.Optional("before_car"): bool,
+        vol.Optional("min_on"): vol.All(vol.Coerce(float), vol.Range(min=0, max=1440)),
+        vol.Optional("min_off"): vol.All(vol.Coerce(float), vol.Range(min=0, max=1440)),
+        vol.Optional("sensor"): str,
+    })})
     fields[vol.Optional(CONF_PV_EXTRAS)] = vol.Schema({str: vol.Schema({
         vol.Optional("energy"): str,
         vol.Optional("status"): str,

@@ -25,7 +25,7 @@ function windows(slots) {
     w.grid = w.kwh - w.pv;
     w.src = w.pv > 0.05 && w.grid > 0.05 ? "mix" : w.pv > 0.05 ? "pv" : "grid";
     w.from = w.items[0].t;
-    w.to = new Date(new Date(w.items[w.items.length - 1].t).getTime() + 3600000).toISOString();
+    w.to = w.items[w.items.length - 1].end || new Date(new Date(w.items[w.items.length - 1].t).getTime() + 3600000).toISOString();
     const g = w.items.filter((x) => x.grid_kwh > 0);
     w.price = g.length ? g.reduce((a, x) => a + x.price * x.grid_kwh, 0) / g.reduce((a, x) => a + x.grid_kwh, 0) : null;
   }
@@ -112,12 +112,14 @@ function sentence(P, m, text, chips) {
 // the car's charge level as a line.
 // The hours ahead as one chart: the price as a step line on top, the charging hours as columns
 // by source (grid, sun) at the bottom, the forecast sun as a soft area behind them, and the
-// charge level as a thin line. rows: { t, price (€/kWh or null), sun (spare W), pv, grid (kWh) }.
+// charge level as a thin line. rows: { t, price (€/kWh or null), sun (spare W), pv, grid (kWh) },
+// each o.dt hours long (1, or 0.25 with quarter-hour prices).
 function planChart(P, m, rows, o = {}) {
   const n = rows.length;
   if (!n) return "";
   const pos = (i) => `${(i / n * 100).toFixed(2)}%`;
-  const top = Math.max(0.1, o.rate || 0, ...rows.map((x) => (x.pv || 0) + (x.grid || 0)));
+  const dt = o.dt || 1;
+  const top = Math.max(0.1, o.rate || 0, ...rows.map((x) => ((x.pv || 0) + (x.grid || 0)) / dt));
   const sMax = Math.max(1, top * 1000, ...rows.map((x) => x.sun || 0));
   // Nights a little darker, so "tonight" and "tomorrow" read at a glance.
   const hr = (x) => Number(m.hm(x.t).slice(0, 2));
@@ -135,8 +137,8 @@ function planChart(P, m, rows, o = {}) {
   const sunPts = rows.map((x, i) => `${i + 0.5},${(100 - Math.min(1, (x.sun || 0) / sMax) * 62).toFixed(1)}`);
   const sun = rows.some((x) => x.sun > 0) ? `<svg class="xsunf" viewBox="0 0 ${n} 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0,100 L0.5,${sunPts[0].split(",")[1]} L${sunPts.join(" L")} L${n},100 Z"/></svg>` : "";
   const bars = rows.map((x, i) => {
-    const c = (x.grid > 0 ? `<i style="height:${(x.grid / top * 62).toFixed(1)}%;background:var(--grid)"></i>` : "")
-      + (x.pv > 0 ? `<i style="height:${(x.pv / top * 62).toFixed(1)}%;background:var(--pv)"></i>` : "");
+    const c = (x.grid > 0 ? `<i style="height:${(x.grid / dt / top * 62).toFixed(1)}%;background:var(--grid)"></i>` : "")
+      + (x.pv > 0 ? `<i style="height:${(x.pv / dt / top * 62).toFixed(1)}%;background:var(--pv)"></i>` : "");
     return `<div class="xb">${c ? `<span class="ch">${c}</span>` : ""}</div>`;
   }).join("");
   // The price as a step line in the upper part, with its cheapest and dearest hour.
@@ -193,7 +195,7 @@ function planChart(P, m, rows, o = {}) {
 function timeline(P, m) {
   const { plan, fixed } = m, s = plan.slots;
   return planChart(P, m, s.map((x) => ({ t: x.t, price: x.price, sun: x.surplus || 0, pv: x.pv_kwh || 0, grid: x.grid_kwh || 0 })),
-    { flat: fixed, flatCt: s[0]?.price, rate: m.p.rate_kw, soc: m.soc, cap_kwh: m.cap, dep: m.nx?.at });
+    { flat: fixed, flatCt: s[0]?.price, dt: plan.quarters ? 0.25 : 1, rate: m.p.rate_kw, soc: m.soc, cap_kwh: m.cap, dep: m.nx?.at });
 }
 
 // Without a departure: the coming day from the timeline's forecast, with the hours in which the

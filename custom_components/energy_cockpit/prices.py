@@ -8,7 +8,8 @@ a start time and a price, but every one names them differently:
 - Energi Data Service:  raw_today / raw_tomorrow / forecast: [{hour, price}]
 - others:               prices / forecast: [{startsAt|start|from|time, total|price|value}]
 
-Quarter-hour prices are averaged per hour. The result stays in the entity's unit; a few
+Quarter-hour prices are averaged per hour for the timeline and the balance; the car's plan
+reads them as they are (quarter_prices). The result stays in the entity's unit; a few
 integrations list the prices in another unit than the state (EUR/MWh next to ct/kWh), so the
 list is scaled to match the state at the current hour.
 """
@@ -26,7 +27,8 @@ VALUE_KEYS = ("price_per_kwh", "total", "price", "value", "marketprice", "price_
 SCALES = (1.0, 100.0, 0.01, 1000.0, 0.001, 10.0, 0.1)
 
 
-def _hour(value: Any) -> datetime | None:
+def _start(value: Any, minutes: int = 60) -> datetime | None:
+    """The start of the hour (or of the quarter hour) ``value`` falls in, in UTC."""
     if isinstance(value, datetime):
         t = value
     elif isinstance(value, str):
@@ -37,7 +39,8 @@ def _hour(value: Any) -> datetime | None:
         return None
     if t.tzinfo is None:
         t = t.replace(tzinfo=dt_util.get_default_time_zone())
-    return t.astimezone(dt_util.UTC).replace(minute=0, second=0, microsecond=0)
+    t = t.astimezone(dt_util.UTC)
+    return t.replace(minute=t.minute - t.minute % minutes, second=0, microsecond=0)
 
 
 def _number(value: Any) -> float | None:
@@ -58,10 +61,10 @@ def _items(attrs: dict[str, Any], value_keys: tuple[str, ...] = VALUE_KEYS) -> l
     return out
 
 
-def _hourly(state: Any, value_keys: tuple[str, ...]) -> dict[datetime, float]:
+def _hourly(state: Any, value_keys: tuple[str, ...], minutes: int = 60) -> dict[datetime, float]:
     sums: dict[datetime, list[float]] = {}
     for item in _items(dict(state.attributes), value_keys):
-        t = _hour(next((item[k] for k in TIME_KEYS if k in item), None))
+        t = _start(next((item[k] for k in TIME_KEYS if k in item), None), minutes)
         v = next((n for k in value_keys if k in item and (n := _number(item[k])) is not None), None)
         if t is None or v is None:
             continue
@@ -101,13 +104,35 @@ def hourly_prices(state: Any, now: datetime | None = None) -> dict[datetime, flo
     if not hours:
         return {}
     current = (now or dt_util.utcnow()).astimezone(dt_util.UTC).replace(minute=0, second=0, microsecond=0)
-    listed, live = hours.get(current), _number(state.state)
+    return _scaled(hours, hours.get(current), _number(state.state))
+
+
+def _scaled(prices: dict[datetime, float], listed: float | None, live: float | None) -> dict[datetime, float]:
+    """The list in the unit of the state, judged by what both say about now."""
     if listed and live:
         ratio = live / listed
         scale = min(SCALES, key=lambda s: abs(math.log(abs(ratio) / s)) if ratio else math.inf)
         if abs(math.log(abs(ratio) / scale)) < 0.7 and scale != 1.0:
-            hours = {t: v * scale for t, v in hours.items()}
-    return hours
+            return {t: v * scale for t, v in prices.items()}
+    return prices
+
+
+def quarter_prices(state: Any, now: datetime | None = None) -> dict[datetime, list[float]]:
+    """The four quarter-hour prices of each UTC hour that lists all four and where they differ."""
+    if state is None:
+        return {}
+    quarters = _hourly(state, VALUE_KEYS, 15)
+    current = (now or dt_util.utcnow()).astimezone(dt_util.UTC)
+    current = current.replace(minute=current.minute - current.minute % 15, second=0, microsecond=0)
+    quarters = _scaled(quarters, quarters.get(current), _number(state.state))
+    out: dict[datetime, list[float]] = {}
+    for t in quarters:
+        if t.minute:
+            continue
+        four = [quarters.get(t.replace(minute=m)) for m in (0, 15, 30, 45)]
+        if None not in four and max(four) - min(four) > 1e-9:  # type: ignore[type-var, operator]
+            out[t] = four  # type: ignore[assignment]
+    return out
 
 
 def cheapest_window(values: list[float | None], first: int, length: int = 3) -> dict[str, Any] | None:

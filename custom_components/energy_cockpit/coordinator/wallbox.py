@@ -254,6 +254,7 @@ class WallboxMixin:
         return "stop" if what == "min" and self.no_current_fits() else what
 
     async def _on_ha_stop(self, _event: Event) -> None:
+        await self.async_house_release("ha_stop")
         await self.async_bank_let_go("ha_stop")
         await self.async_let_go("ha_stop")
 

@@ -99,6 +99,12 @@
             "name": "Von außen geändert um"
           }
         }
+      },
+      "battery_automation": {
+        "name": "Hausakku-Automatik"
+      },
+      "device_automation": {
+        "name": "Geräte-Automatik"
       }
     },
     "select": {

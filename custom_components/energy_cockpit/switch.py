@@ -30,6 +30,10 @@ async def async_setup_entry(
         entities.append(ChargingAutomationSwitch(coordinator))
     if bank_power(c) and c.get(CONF_BALCONY_OUTPUT) and c.get(CONF_BALCONY_MODE):
         entities.append(BankControlSwitch(coordinator))
+    if coordinator.house_battery_possible:
+        entities.append(HouseSwitch(coordinator, "battery", "house_bat_on", "battery_automation"))
+    if coordinator.house_devices_possible:
+        entities.append(HouseSwitch(coordinator, "devices", "house_dev_on", "device_automation"))
     async_add_entities(entities)
 
 
@@ -132,3 +136,29 @@ class BankControlSwitch(CoordinatorEntity[EnergyCockpitCoordinator], SwitchEntit
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self.coordinator.async_set_bank({"on": False})
+
+
+class HouseSwitch(CoordinatorEntity[EnergyCockpitCoordinator], SwitchEntity):
+    """The home battery's or the switched devices' automation. Off hands back what it switched."""
+
+    _attr_has_entity_name = True
+
+    def __init__(self, coordinator: EnergyCockpitCoordinator, part: str, stored: str, key: str) -> None:
+        super().__init__(coordinator)
+        entry_id = coordinator.config_entry.entry_id
+        self._part, self._stored = part, stored
+        self._attr_translation_key = key
+        self._attr_unique_id = f"{entry_id}_{key}"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, entry_id)}, name=NAME, entry_type=DeviceEntryType.SERVICE,
+        )
+
+    @property
+    def is_on(self) -> bool:
+        return bool(self.coordinator.sched.get(self._stored))
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self.coordinator.async_set_house({self._part: True})
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self.coordinator.async_set_house({self._part: False})

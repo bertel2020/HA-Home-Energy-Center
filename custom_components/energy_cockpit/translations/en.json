@@ -99,6 +99,12 @@
             "name": "Changed from outside at"
           }
         }
+      },
+      "battery_automation": {
+        "name": "Home battery automation"
+      },
+      "device_automation": {
+        "name": "Device automation"
       }
     },
     "select": {

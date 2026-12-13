@@ -29,7 +29,7 @@ from .calibrate import KEEP, LIVE_WINDOW, follow, live_factor, tuned
 from .model import Inputs, Snapshot, compute
 from .planner import simulate_battery
 from .roles import all_pv, bank_power, bank_pv, direct_pv
-from .prices import cheapest_window, hourly_prices
+from .prices import cheapest_window, hourly_prices, quarter_prices
 from .snow import THAW_C, snowed_in, without
 
 _LOGGER = logging.getLogger(__name__)
@@ -600,6 +600,18 @@ def add_price_curve(
     }
 
 
+def add_quarters(result: dict[str, Any], quarters: dict[datetime, list[float]], factor: float | None) -> None:
+    """Quarter-hour prices (EUR/kWh) on the running and coming hours, for the car's plan."""
+    if factor is None:
+        return
+    for h in result["hours"]:
+        if h["kind"] == "past" or (t := dt_util.parse_datetime(h["t"])) is None:
+            continue
+        four = quarters.get(t.astimezone(dt_util.UTC))
+        if four is not None:
+            h["quarters"] = [round(v * factor, 5) for v in four]
+
+
 async def async_pv_yield(hass: HomeAssistant, conf: dict[str, Any], now: datetime) -> dict[str, dict[str, float]]:
     """Today's and this month's yield in kWh, from each PV system's own yield counter.
 
@@ -728,6 +740,8 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     dynamic = sum(1 for t in listed if t > current) >= 3
     add_price_curve(result, dynamic, spot_function(hass, conf, means, now), coordinator.price_eur_kwh())
     result["tariff_dynamic"] = dynamic
+    if dynamic:
+        add_quarters(result, quarter_prices(hass.states.get(price_id), now), coordinator.price_factor())
     result["pv_yield"] = await async_pv_yield(hass, conf, now)
     result["consumer_energy"] = await async_consumer_energy(hass, coordinator, now)
     result["forecast"]["calibration"] = None if cal is None else {"factor": cal["overall"], "days": cal["days"], "n": cal["n"]}

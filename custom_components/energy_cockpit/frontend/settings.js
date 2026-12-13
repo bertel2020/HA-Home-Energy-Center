@@ -52,8 +52,19 @@ const BANK_PVX = ["energy", "peak_kw", "strings"];
 // A device's own energy counter lives in the draft as cm~sensor; saving folds it into consumer_meters.
 const cmKey = (id) => `cm~${id}`;
 const cmField = (id) => (FIELDS[cmKey(id)] ??= { k: cmKey(id), tk: "cmeter", kind: "meter", help: true, dev: id, section: "loads" });
+// What else a switched device is told; in the draft as sw~field~switch, saved as switch_devices.
+const SWX = {
+  power: { t: "num", unit: "W", min: 10, max: 100000, step: 10, help: true },
+  before_car: { t: "bool", help: true },
+  min_on: { t: "num", unit: "min", min: 0, max: 1440, step: 1, def: 15, help: true },
+  min_off: { t: "num", unit: "min", min: 0, max: 1440, step: 1, def: 10, help: true },
+  sensor: { kind: "power", help: true },
+};
+const swKey = (field, id) => `sw~${field}~${id}`;
+const swField = (field, id) => { const k = swKey(field, id); return (FIELDS[k] ??= { ...SWX[field], k, tk: `swx_${field}`, sw: id, section: "switched" }); };
 const flatten = (config) => {
-  const { pv_extras: extras, consumer_meters: meters, ...out } = config;
+  const { pv_extras: extras, consumer_meters: meters, switch_devices: switches, ...out } = config;
+  for (const [id, x] of Object.entries(switches || {})) for (const [field, v] of Object.entries(x)) out[swField(field, id).k] = v;
   for (const [id, meter] of Object.entries(meters || {})) out[cmField(id).k] = meter;
   for (const [id, x] of Object.entries(extras || {})) for (const [field, v] of Object.entries(x)) out[pvxField(field, id).k] = structuredClone(v);
   return out;
@@ -110,6 +121,8 @@ const KINDS = {
   w: (id, st) => setting(id) && POWER_UNITS.includes(unitOf(st)),
   pct: (id, st) => setting(id) && unitOf(st) === "%",
   // What a storage gives the home, as a number that can be set; a forecast of solar yield.
+  onoff: (id) => /^(switch|input_boolean)\./.test(id) && !own(id),
+  lock: (id, st) => (/^(switch|input_boolean)\./.test(id) || (/^(number|input_number)\./.test(id) && POWER_UNITS.includes(unitOf(st)))) && !own(id),
   outnum: (id, st) => /^(number|input_number)\./.test(id) && POWER_UNITS.includes(unitOf(st)) && !own(id),
   fcast: (id, st) => id.startsWith("sensor.") && !own(id) && ["Wh", "kWh", "W", "kW"].includes(unitOf(st)),
 };
@@ -147,6 +160,7 @@ const SECTIONS = [
     { id: "battery", ui: "battery", start: true, keys: ["battery_power", "battery_invert", "battery_fault", "battery_temp"] },
     { id: "soc", ui: "level", keys: ["battery_soc"] },
     { id: "capacity", ui: "sliders", keys: ["battery_capacity", "battery_reserve", "battery_max_discharge", "battery_efficiency"], sub: "battery_reserve" },
+    { id: "control", ui: "power", keys: ["battery_lock", "battery_grid_charge", "battery_charge_power", "battery_charge_max_soc", "battery_spread"], opt: true, any: true },
   ], fields: [
     { k: "battery_power", kind: "power", help: true, rename: true },
     { k: "battery_soc", kind: "soc", when: "battery_power", need: true },
@@ -157,6 +171,11 @@ const SECTIONS = [
     { k: "battery_efficiency", t: "num", unit: "%", min: 30, max: 100, step: 1, when: "battery_power", help: true, ent: "pct" },
     { k: "battery_fault", kind: "fault", when: "battery_power", help: true },
     { k: "battery_temp", kind: "celsius", when: "battery_power", help: true },
+    { k: "battery_lock", kind: "lock", when: "battery_power", help: true },
+    { k: "battery_grid_charge", kind: "onoff", when: "battery_power", help: true },
+    { k: "battery_charge_power", t: "num", unit: "W", min: 100, max: 50000, step: 100, def: 3000, when: "battery_grid_charge", help: true },
+    { k: "battery_charge_max_soc", t: "num", unit: "%", min: 50, max: 100, step: 1, def: 100, when: "battery_grid_charge", help: true },
+    { k: "battery_spread", t: "num", unit: "ct/kWh", min: 0, max: 200, step: 0.5, def: 5, when: "battery_grid_charge", help: true },
   ] },
   // The modules make it a balcony plant; what its storage gives the home makes it one with a storage.
   { id: "balcony", color: "pv", tiles: [
@@ -236,6 +255,9 @@ const SECTIONS = [
   ] },
   { id: "loads", color: "ret", list: "consumers", fields: [
     { k: "consumers", kind: "power", multi: true, help: true },
+  ] },
+  { id: "switched", color: "ret", list: "switched", fields: [
+    { k: "switched", kind: "onoff", multi: true, help: true },
   ] },
   { id: "tariff", color: "faint", tiles: [
     { id: "price", ui: "euro", keys: ["price"] },
@@ -641,7 +663,7 @@ export class SettingsView {
     const t = this.t, [txt, gap] = this._sum(s);
     let body;
     if (s.list) {
-      body = `<div class="st-grid">${(this.draft[s.list] || []).map((id) => this._deviceTile(s, id)).join("")}${this._addTile(`${s.id}|+`, t(`set.tile.add.${s.list}`), t("set.tile.pick"))}${(s.tiles || []).map((x) => this._tile(s, x)).join("")}</div>`;
+      body = `<div class="st-grid">${(this.draft[s.list] || []).map((id) => this._deviceTile(s, id)).join("")}${this._addTile(`${s.id}|+`, t(`set.tile.add.${s.list}`), t(s.list === "switched" ? "set.tile.pickSwitch" : "set.tile.pick"))}${(s.tiles || []).map((x) => this._tile(s, x)).join("")}</div>`;
     } else {
       body = (s.groups || [null]).map((g) => {
         const tiles = s.tiles.filter((x) => !g || x.grp === g).map((x) => this._tile(s, x)).join("");
@@ -667,7 +689,7 @@ export class SettingsView {
   }
 
   // The keys of what belongs to one listed system or device, or to the balcony modules.
-  _extraKeys(id) { return [...Object.keys(PVX).map((field) => pvxKey(field, id)), cmKey(id)]; }
+  _extraKeys(id) { return [...Object.keys(PVX).map((field) => pvxKey(field, id)), cmKey(id), ...Object.keys(SWX).map((field) => swKey(field, id))]; }
 
   // What a tile says about one field: {val, meta}, or null while there is nothing to say.
   _reading(k) {
@@ -725,7 +747,7 @@ export class SettingsView {
 
   // A listed PV system or device as a tile of its own.
   _deviceTile(s, id) {
-    const t = this.t, bad = this.errors[s.list] || Object.keys(this.errors).find((k) => (k.startsWith("pvx~") && k.endsWith(`~${id}`)) || k === cmKey(id));
+    const t = this.t, bad = this.errors[s.list] || Object.keys(this.errors).find((k) => ((k.startsWith("pvx~") || k.startsWith("sw~")) && k.endsWith(`~${id}`)) || k === cmKey(id));
     const counted = s.list === "consumers" && this.draft[cmKey(id)] && this.draft[cmKey(id)] === this.saved?.[cmKey(id)] ? this.ctx.energy(id) : null;
     const gone = !bad && this._deviceGone(id);
     const msg = bad ? errText(t, this.errors[s.list] || this.errors[bad], FIELDS[bad]) : gone ? t("set.tile.gone") : counted ? t("set.cm.month", { v: this.ctx.kwh(counted.month, 0) }) : id;
@@ -758,6 +780,10 @@ export class SettingsView {
       return list(t("set.sum.box"), t("set.sum.car"), d.ev_current && d.ev_enable && t("set.sum.ctl"));
     }
     if (s.id === "loads") return list(n("consumers") && t("set.sum.devices", { n: n("consumers") }));
+    if (s.id === "switched") {
+      const bare = (d.switched || []).find((id) => this._empty(swKey("power", id)));
+      return bare ? [t("set.sum.miss", { l: this._shown(bare) }), true] : list(n("switched") && t("set.sum.devices", { n: n("switched") }));
+    }
     const price = d.price_entity ? t("set.sum.priceSensor") : `${Number(d.price ?? 30).toLocaleString(this._locale, { maximumFractionDigits: 2 })} ct/kWh`;
     return list(price, d.dynamic_price_entity && t("set.sum.dyn"));
   }
@@ -855,11 +881,13 @@ export class SettingsView {
   // One PV system or device: its name, its sensor, its symbol and, for PV, what else can be told.
   _deviceFields(s, id) {
     const t = this.t, k = `swap~${s.list}~${id}`;
-    FIELDS[k] = { k, tk: "sensor", kind: "power", swap: { list: s.list, id }, req: true, section: s.id };
+    const sw = s.list === "switched";
+    FIELDS[k] = { k, tk: sw ? "swx_switch" : "sensor", kind: sw ? "onoff" : "power", swap: { list: s.list, id }, req: true, section: s.id };
     const own = this.draft.icons?.[id], cur = own || this.ctx.sym(s.list, id);
     return `<div class="f"><span class="fl">${esc(t("set.nameLabel"))}</span><label class="num nm"><input data-nm="${esc(id)}" value="${esc(this.draft.names?.[id] || "")}" placeholder="${esc(this._name(id))}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(t("set.nameFor", { n: this._name(id) }))}"></label></div>`
       + this._field(FIELDS[k], this.errors[s.list])
       + (s.list === "consumers" ? this._field(cmField(id)) : "")
+      + (s.list === "switched" ? Object.keys(SWX).map((field) => this._field(swField(field, id))).join("") : "")
       + `<div class="f" role="group" aria-label="${esc(t("set.symFor", { n: this._shown(id) }))}"><span class="fl">${esc(t("set.sym"))}</span>`
       + `<button type="button" class="btn symauto" data-symset="" data-id="${esc(id)}" aria-pressed="${!own}">${esc(t("set.symAuto"))}</button>`
       + `<div class="symgrid">${this.ctx.symKeys(s.list).map((x) => `<button type="button" class="symk" data-symset="${x}" data-id="${esc(id)}" aria-pressed="${cur === x}" title="${esc(t(`sym.${x}`))}" aria-label="${esc(t(`sym.${x}`))}">${this.ctx.icon(x)}</button>`).join("")}</div></div>`
@@ -1119,6 +1147,7 @@ export class SettingsView {
       if (this.draft.icons?.[d.id]) { const ic = { ...this.draft.icons }; delete ic[d.id]; this._set("icons", Object.keys(ic).length ? ic : null); }
       if (this.draft.names?.[d.id]) { const nm = { ...this.draft.names }; delete nm[d.id]; this._set("names", Object.keys(nm).length ? nm : null); }
       if (d.rm === "consumers") this._set(cmKey(d.id), null);
+      if (d.rm === "switched") for (const field of Object.keys(SWX)) this._set(swKey(field, d.id), null);
       if (this.dlg?.id === d.id) this._shut(true); else this.render();
       return;
     }
@@ -1169,6 +1198,7 @@ export class SettingsView {
     for (const map of ["names", "icons"]) if (d[map]?.[id] != null) { d[map] = { ...d[map], [to]: d[map][id] }; delete d[map][id]; }
     for (const field of Object.keys(PVX)) if (d[pvxKey(field, id)] != null) { d[pvxKey(field, to)] = d[pvxKey(field, id)]; delete d[pvxKey(field, id)]; }
     if (d[cmKey(id)] != null) { d[cmField(to).k] = d[cmKey(id)]; delete d[cmKey(id)]; }
+    for (const field of Object.keys(SWX)) if (d[swKey(field, id)] != null) { d[swField(field, to).k] = d[swKey(field, id)]; delete d[swKey(field, id)]; }
     delete this.errors[cmKey(id)];
     delete this.errors[list];
     this.dlg = this._target(`${this.dlg.s.id}|=${to}`);
@@ -1241,11 +1271,18 @@ export class SettingsView {
     // brings back its capacity and reserve. If only they fail the check (a stale entity nobody
     // can see), save once more without them.
     const shown = {}, hidden = {};
-    for (const [k, v] of Object.entries(this.draft)) if (FIELDS[k] && !FIELDS[k].pv && !FIELDS[k].dev) (this._visible(FIELDS[k]) ? shown : hidden)[k] = v;
-    for (const f of Object.values(FIELDS)) if ((f.t === "num" || f.t === "seg") && shown[f.k] == null && f.def != null && this._visible(f)) shown[f.k] = f.def;
+    for (const [k, v] of Object.entries(this.draft)) if (FIELDS[k] && !FIELDS[k].pv && !FIELDS[k].dev && !FIELDS[k].sw) (this._visible(FIELDS[k]) ? shown : hidden)[k] = v;
+    for (const f of Object.values(FIELDS)) if (!f.sw && (f.t === "num" || f.t === "seg") && shown[f.k] == null && f.def != null && this._visible(f)) shown[f.k] = f.def;
     let out = { ...hidden, ...shown };
     // Own symbols, only for sensors still listed.
-    const listed = new Set([...(this.draft.pv_power || []), ...(this.draft.consumers || [])]);
+    const listed = new Set([...(this.draft.pv_power || []), ...(this.draft.consumers || []), ...(this.draft.switched || [])]);
+    const switches = {};
+    for (const id of this.draft.switched || []) {
+      const x = {};
+      for (const field of Object.keys(SWX)) if (!this._empty(swKey(field, id))) x[field] = this.draft[swKey(field, id)];
+      if (Object.keys(x).length) switches[id] = x;
+    }
+    if (Object.keys(switches).length) out.switch_devices = switches;
     const extras = {}, strings = [];
     for (const id of [...(this.draft.pv_power || []), shown.balcony_pv].filter(Boolean)) {
       const x = {};
