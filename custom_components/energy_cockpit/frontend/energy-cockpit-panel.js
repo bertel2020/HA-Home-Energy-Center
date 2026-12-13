@@ -3236,7 +3236,9 @@ class EnergyCockpitPanel extends HTMLElement {
         // Where it came from, as the period's bar: sun, home battery, grid.
         const mix = [["pv", s.pv_kwh], ["bat", s.bat_kwh], ["grid", s.grid_kwh]].filter((x) => x[1] > 0.005), mixT = mix.reduce((a, x) => a + x[1], 0);
         const when = `${date(s.start, { weekday: "short", day: "numeric", month: "numeric" })}, ${hm(s.start)}–${s.cur ? "" : hm(s.end || s.start)}`;
-        const sub = [s.soc_from != null && s.soc_to != null ? `${Math.round(s.soc_from)} → ${Math.round(s.soc_to)} %` : "", mode(s.mode),
+        // The time it charged, pauses left out, so it can be shorter than start to end.
+        const sub = [s.minutes >= 0.5 ? t("evl.dur", { d: this._dur(Math.round(s.minutes)) }) : "",
+          s.soc_from != null && s.soc_to != null ? `${Math.round(s.soc_from)} → ${Math.round(s.soc_to)} %` : "", mode(s.mode),
           s.temp_c != null ? `${s.temp_c.toLocaleString(lc, { maximumFractionDigits: 0 })} °C` : ""].filter(Boolean).join(" · ");
         return `<li><span><b>${esc(when)}${s.cur ? ` <span class="xlive">${esc(t("x.sess.live"))}</span>` : ""}${s.other ? ` <span class="xlive oth">${esc(t("x.other.name"))}</span>` : ""}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>`
           + `<span class="evbar" role="img" aria-label="${esc(mix.map(([c, v]) => `${t(c === "pv" ? "n.sun" : `n.${c}`)} ${pct(v / mixT)}`).join(", ") || `${t("evl.ownL")} ${pct(sh)}`)}">${mix.map(([c, v]) => `<i style="flex:${(v / mixT).toFixed(4)};--c:var(--${c})"></i>`).join("")}</span>`
@@ -3284,6 +3286,9 @@ class EnergyCockpitPanel extends HTMLElement {
         else if (v.startsWith("c:")) { q.car = v.slice(2); this._evCarOpen = false; }
         else q.offset = Math.min(0, q.offset + Number(v.slice(1)));
         this._evAll = false;
+        // "Loading" and a short period make the card small, and the browser would then pull the
+        // page up under the finger: it keeps reaching the bottom of the window.
+        box.style.minHeight = `${Math.max(0, Math.min(box.offsetHeight, window.innerHeight - box.getBoundingClientRect().top))}px`;
         this._renderEvLog();
         if (v.startsWith("c:")) box.querySelector(".evcar .ddb")?.focus();
         return;
