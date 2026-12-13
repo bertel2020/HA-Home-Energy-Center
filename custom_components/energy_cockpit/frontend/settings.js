@@ -144,6 +144,7 @@ const SECTIONS = [
     { id: "export", ui: "balance", keys: ["grid_export_energy"] },
     { id: "house", icon: "house", keys: ["house_power"], opt: true },
     { id: "limit", ui: "power", keys: ["grid_limit_kw", "grid_current", "grid_fuse_a"], opt: true, any: true },
+    { id: "co2", ui: "leaf", keys: ["ev_co2"], opt: true },
   ], fields: [
     { k: "grid_power", kind: "power", req: true, help: true },
     { k: "grid_invert", t: "bool", help: true, sign: "grid_power" },
@@ -153,6 +154,7 @@ const SECTIONS = [
     { k: "grid_limit_kw", t: "num", unit: "kW", min: 1, max: 200, step: 0.1, help: true },
     { k: "grid_current", kind: "amps", multi: true, help: true },
     { k: "grid_fuse_a", t: "num", unit: "A", min: 1, max: 80, step: 1, help: true },
+    { k: "ev_co2", kind: "sensor", when: "ev_power", help: true }, // how clean the grid power is; only charging the car uses it
     { k: "stale_minutes", t: "num", unit: "min", min: 0, max: 60, step: 1, def: 0, help: true, adv: true },
   ] },
   { id: "sun", color: "pv", list: "pv_power", tiles: [
@@ -218,7 +220,6 @@ const SECTIONS = [
     { id: "phases", grp: "ctl", ui: "phases", keys: ["ev_phase_switch", "ev_phases"], any: true },
     { id: "safety", grp: "ctl", ui: "warn", keys: ["ev_failsafe", "ev_fault", "ev_status"], opt: true, any: true },
     { id: "calendar", grp: "more", ui: "plan", keys: ["ev_calendar"], opt: true },
-    { id: "co2", grp: "more", ui: "leaf", keys: ["ev_co2"], opt: true },
   ], fields: [
     // The wallbox: what it measures and whether a car is in.
     { k: "ev_power", kind: "power" }, // its name is the car's: set at the charge level
@@ -257,7 +258,6 @@ const SECTIONS = [
     { k: "ev_cold_sensor", t: "bool", when: "ev_weather", also: "ev_power", help: true },
     { k: "ev_calendar", kind: "calendar", when: "ev_power", help: true },
     { k: "ev_notify", kind: "notify", when: "ev_power", help: true },
-    { k: "ev_co2", kind: "sensor", when: "ev_power", help: true },
   ] },
   { id: "loads", color: "ret", list: "consumers", fields: [
     { k: "consumers", kind: "power", multi: true, help: true },
