@@ -25,6 +25,10 @@ LOCK_HOLD_S = 180
 DEVICE_ON_S = 120
 DEVICE_OFF_S = 180
 DEVICE_STEP_S = 60
+# Grid charging stopped by the load limit waits this long before it starts again.
+CHARGE_REST_S = 300
+# A device above this takes three phases.
+ONE_PHASE_W = 3700
 # A state may follow a command this late before it counts as changed by someone else.
 SETTLE_HOUSE_S = 60
 
@@ -204,6 +208,18 @@ class HouseMixin:
         if charge_id:
             await self.async_history()
             charge, plan = self._grid_charge_now()
+        limited = False
+        if self.load_limited:
+            room = self.load_room()
+            power = float(c.get(CONF_BATTERY_CHARGE_POWER, DEFAULT_BATTERY_CHARGE_POWER))
+            if "charge" in records:
+                if room is None or room < 0:
+                    self._charge_rest = now + CHARGE_REST_S
+                    limited, charge = charge, False
+                elif now < self._charge_rest:
+                    charge = False
+            elif charge and (room is None or room < power or now < self._charge_rest):
+                limited, charge = True, False
         lock = False
         if lock_id and inp.ev is not None and snap is not None and snap.house is not None:
             sun_left = (snap.pv_total or 0.0) - max(0.0, snap.house - inp.ev)
@@ -221,7 +237,7 @@ class HouseMixin:
                 await self._async_hand_back(key)
         self._house_view = {
             "charging": "charge" in records, "locked": "lock" in records, "plan": plan,
-            "foreign": sorted(self._house_skip & {"lock", "charge"}),
+            "foreign": sorted(self._house_skip & {"lock", "charge"}), "limited": limited,
             "no_prices": bool(charge_id) and not (self._history and self._history[2].get("tariff_dynamic")),
         }
 
@@ -272,6 +288,13 @@ class HouseMixin:
         if not on:
             self._house_want.clear()
             return
+        # Over the load limit: everything the cockpit switched on goes off, minimum run or not.
+        if self.load_limited and ((room := self.load_room()) is None or room < 0):
+            for d in [d for d in devices if d.on]:
+                if await self._async_hand_back(f"dev:{d.key}"):
+                    self._house_switched[d.key] = self._house_stepped = now
+            self._house_want.clear()
+            return
         if snap is None or self.inputs.grid is None:  # no meter: nothing is surplus
             want = {d.key: False for d in devices}
         else:
@@ -294,6 +317,8 @@ class HouseMixin:
             else:
                 off_for = now - last if last is not None else float("inf")
                 if since < DEVICE_ON_S or off_for < 60 * float(x.get("min_off", DEFAULT_DEVICE_MIN_OFF)):
+                    continue
+                if self.load_limited and (self.load_room(1 if d.need_w <= ONE_PHASE_W else 3) or 0) < d.need_w:
                     continue
                 done = await self._async_hold(f"dev:{d.key}", d.key)
             if done:
@@ -331,3 +356,4 @@ class HouseMixin:
         self._house_switched: dict[str, float] = {}
         self._house_stepped = 0.0
         self._house_lock_until = 0.0
+        self._charge_rest = 0.0

@@ -12,6 +12,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er, selector as sel
 
 from .const import (
+    CONF_GRID_CURRENT, CONF_GRID_FUSE, CONF_GRID_LIMIT,
     BALCONY_SETTINGS, BATTERY_SETTINGS, CONF_EV_MAX_CURRENT, CONF_EV_MIN_CURRENT, CONF_EV_START_DELAY, CONF_EV_STOP_DELAY,
     DEFAULT_EV_START_DELAY, DEFAULT_EV_STOP_DELAY, CONF_EV_ON_STOP, CONF_EV_FAILSAFE, DEFAULT_EV_ON_STOP, ON_STOP_CHOICES,
     CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT,
@@ -33,6 +34,8 @@ from .const import (
 from .model import SETTING_UNITS, UNIT_FACTORS
 
 POWER = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="power"))
+CURRENT_SENSORS = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="current", multiple=True))
+GRID_KW = sel.NumberSelector(sel.NumberSelectorConfig(min=1, max=200, step=0.1, unit_of_measurement="kW", mode=sel.NumberSelectorMode.BOX))
 POWER_MULTI = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="power", multiple=True))
 SENSOR = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor"))
 # A fixed tariff is often kept in a helper (input_number) or a number entity: the panel offers them too.
@@ -95,6 +98,9 @@ def grid_schema(v: dict[str, Any]) -> vol.Schema:
         _opt(CONF_GRID_IMPORT_ENERGY, v): ENERGY,
         _opt(CONF_GRID_EXPORT_ENERGY, v): ENERGY,
         _opt(CONF_HOUSE_POWER, v): POWER,
+        _opt(CONF_GRID_LIMIT, v): GRID_KW,
+        _opt(CONF_GRID_CURRENT, v): CURRENT_SENSORS,
+        _opt(CONF_GRID_FUSE, v): AMPS,
         vol.Required(CONF_STALE_MINUTES, default=v.get(CONF_STALE_MINUTES, DEFAULT_STALE_MINUTES)): MINUTES,
     })
 
@@ -219,6 +225,19 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
     for key in POWER_LIST_KEYS:
         for entity_id in data.get(key) or []:
             check(key, entity_id)
+    currents = data.get(CONF_GRID_CURRENT) or []
+    for entity_id in currents:
+        state = hass.states.get(entity_id)
+        if state is None:
+            errors[CONF_GRID_CURRENT] = "entity_not_found"
+        elif not state.attributes.get("restored") and state.attributes.get(ATTR_UNIT_OF_MEASUREMENT) not in ("A", "mA"):
+            errors[CONF_GRID_CURRENT] = "invalid_current_unit"
+    if len(set(currents)) != len(currents) or len(currents) > 3:
+        errors[CONF_GRID_CURRENT] = "invalid"
+    if currents and not data.get(CONF_GRID_FUSE):
+        errors.setdefault(CONF_GRID_FUSE, "needs_fuse")
+    if data.get(CONF_GRID_FUSE) and not currents:
+        errors.setdefault(CONF_GRID_CURRENT, "needs_currents")
     for key in (CONF_GRID_IMPORT_ENERGY, CONF_GRID_EXPORT_ENERGY):
         if not data.get(key):
             continue

@@ -15,9 +15,10 @@ from ..const import (
     CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_CAR_LIMIT, CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_ENABLED_STATE,
     CONF_EV_FAULT, CONF_EV_PHASES, CONF_EV_STATUS, DEFAULT_EV_PHASES, CONF_EV_PHASE_SWITCH, DEFAULT_EV_MAX_KW, DEFAULT_EV_MIN_PV_KW,
     CONF_EV_POWER, CONF_PV_EXTRAS, CONF_EV_ON_STOP, CONF_EV_FAILSAFE, DEFAULT_EV_ON_STOP, FAILSAFE_TIMEOUT_S, FAILSAFE_BEAT_S,
-    START_GRACE_S, CONF_BALCONY_MODE, CONF_BALCONY_OUTPUT,
+    START_GRACE_S, CONF_BALCONY_MODE, CONF_BALCONY_OUTPUT, CONF_GRID_LIMIT,
 )
 from ..charger import CHARGING_W, SETTLE_S, VOLTS, Decision, available_w, failsafe_args, fallback, max_amps
+from ..homecontrol import LoadCap
 from ..roles import bank_power
 from ..model import on_off
 from .common import MIN_SWITCH_S
@@ -121,7 +122,9 @@ class WallboxMixin:
         if r is None:
             return float(self.conf.get(CONF_EV_MAX_KW, DEFAULT_EV_MAX_KW))
         ph = self._wired_phases()
-        return round(max_amps(r[1], ph, self._kw_limit()) * VOLTS * ph / 1000, 2)
+        kw = max_amps(r[1], ph, self._kw_limit()) * VOLTS * ph / 1000
+        # The plan cannot count on more than the house connection allows in total.
+        return round(min(kw, float(self.conf.get(CONF_GRID_LIMIT) or kw)), 2)
 
     def ev_min_pv_kw(self) -> float:
         """Surplus from which solar charging works: the sun's share of the smallest current, on one phase with a switch."""
@@ -468,6 +471,7 @@ class WallboxMixin:
                 self._set_cmd_fail(None)
                 self._forget_amps()
                 self._phase_wait = None
+                self._load_cap, self._load_held = LoadCap(), None
                 if self.sched.get("foreign"):  # unplugged: the next car starts with the cockpit in charge
                     self.sched["foreign"] = None
                     await self._store.async_save(self.sched)
@@ -514,10 +518,12 @@ class WallboxMixin:
                 self._phase_wait = None  # no switch wanted now: a later one waits afresh
             phases = self.phases_now()
             max_a = self._max_a(min_a, hi, phases)
+            cap = self.load_amps(phases, min_a)  # the load limit of the house connection
             d = self._charger.decide(
                 mode=mode, now=now, avail_w=avail,
-                phases=phases, min_a=min_a, max_a=max_a, is_on=bool(is_on), full=full,
+                phases=phases, min_a=min_a, max_a=int(max(min_a, min(max_a, cap))), is_on=bool(is_on), full=full,
             )
+            d = self._hold_to_limit(d, cap, min_a, max_a)
             over = failed = False  # the wallbox would charge with more than it may; setting it failed
             if d.on and not no_current and not conflict:
                 amps = self._number(cur_id)
@@ -606,6 +612,22 @@ class WallboxMixin:
             bank = max(0.0, bank - max(0.0, inp.pv.get(inp.bank_pv) or 0.0))
         return available_w(inp.ev, inp.grid, inp.battery, self.battery_helps(), bank, self.bank_helps()), full
 
+    def _hold_to_limit(self, d: Decision, cap: float, min_a: int, max_a: int) -> Decision:
+        """Stop a charge the load limit leaves no room for, and note what it holds back."""
+        held = None
+        if d.on and cap < min_a:
+            d, held = Decision(False, min_a), {"stopped": True}
+        elif d.on and cap < max_a and d.amps >= int(cap):
+            held = {"stopped": False, "amps": int(cap)}
+        elif not d.on and cap < min_a and self._load_held and self._load_held["stopped"]:
+            held = self._load_held  # still waiting for room
+        if held and held["stopped"] and not (self._load_held or {}).get("stopped"):
+            self._log("load_stop")
+        if held != self._load_held:
+            self._load_held = held
+            self.async_update_listeners()
+        return d
+
     def _max_a(self, min_a: int, hi: int, phases: int) -> int:
         max_a = max(min_a, max_amps(hi, phases, self._kw_limit()))
         if (fixed := self.fixed_amps()) is not None:
@@ -655,8 +677,10 @@ class WallboxMixin:
                 ch.switched(now)
                 self._log("dry_phases", to=want, frm=ph)
                 ph, logged = want, True
-        d = ch.decide(mode=mode, now=now, avail_w=avail, phases=ph, min_a=lo, max_a=self._max_a(lo, hi, ph),
+        max_a, cap = self._max_a(lo, hi, ph), self.load_amps(ph, lo)
+        d = ch.decide(mode=mode, now=now, avail_w=avail, phases=ph, min_a=lo, max_a=int(max(lo, min(max_a, cap))),
                       is_on=sim["on"], full=full)
+        d = self._hold_to_limit(d, cap, lo, max_a)
         if self.no_current_fits():
             d = Decision(False, lo)
         if d.on != sim["on"]:

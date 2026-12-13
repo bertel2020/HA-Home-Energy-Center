@@ -20,6 +20,10 @@ CONF_PV_EXTRAS: Final = "pv_extras"
 CONF_BATTERY_POWER: Final = "battery_power"
 CONF_BATTERY_INVERT: Final = "battery_invert"
 CONF_BATTERY_SOC: Final = "battery_soc"
+# Load limit of the house connection: total power drawn from the grid, and/or current per phase.
+CONF_GRID_LIMIT: Final = "grid_limit_kw"
+CONF_GRID_CURRENT: Final = "grid_current"  # one current sensor (A) per phase
+CONF_GRID_FUSE: Final = "grid_fuse_a"
 CONF_EV_POWER: Final = "ev_power"
 CONF_EV_SOC: Final = "ev_soc"
 CONF_EV_CAPACITY: Final = "ev_capacity"

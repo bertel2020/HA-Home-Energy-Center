@@ -20,6 +20,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from ..const import (
+    CONF_GRID_CURRENT,
     BALCONY_SETTINGS, BATTERY_SETTINGS, CONF_EV_CAR_PLUGGED, CONF_EV_CONNECTED, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_CAR_LIMIT,
     CONF_EV_CURRENT, CONF_EV_ENABLE, CONF_EV_ENABLED_STATE, CONF_EV_FAULT, CONF_EV_STATUS, CONF_EV_CONSUMPTION_ENTITY, CONF_EV_SOC_MORE,
     CONF_EV_PHASE_SWITCH, SCHEDULE_STORE_VERSION, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS,
@@ -37,6 +38,7 @@ from ..charger import Charger, Watch
 from ..events import EventLog
 from ..sessions import SessionTracker
 from ..roles import all_pv, bank_power, bank_pv
+from ..homecontrol import LoadCap
 from ..model import Inputs, Snapshot, compute, cost_rate
 from .balcony import BalconyMixin
 from .base import BaseMixin
@@ -44,11 +46,16 @@ from .car import CarMixin
 from .charges import ChargesMixin
 from .common import _LOGGER
 from .house import HouseMixin
+from .load import LoadMixin
 from .plan import PlanMixin
 from .report import ReportMixin
 from .wallbox import PHASE_TRIES, WallboxMixin  # noqa: F401  (tests read PHASE_TRIES here)
 
 type EnergyCockpitConfigEntry = ConfigEntry[EnergyCockpitCoordinator]
+
+
+# Over the load limit the wallbox and the switches are looked at this often.
+SHED_EVERY_S = 10
 
 
 class EnergyCockpitCoordinator(
@@ -59,6 +66,7 @@ class EnergyCockpitCoordinator(
     WallboxMixin,
     BalconyMixin,
     HouseMixin,
+    LoadMixin,
     ReportMixin,
     DataUpdateCoordinator[Snapshot],
 ):
@@ -226,6 +234,10 @@ class EnergyCockpitCoordinator(
         self._bank_fail: str | None = None  # "mode" or "output": the last call failed
         self._bank_let_go = False
         self._house_init()
+        self._load_cap = LoadCap()
+        self._over_since: float | None = None
+        self._load_held: dict[str, Any] | None = None  # what the load limit holds the car back to
+        self._shed_at = 0.0
 
     @property
     def tracked_entities(self) -> list[str]:
@@ -240,6 +252,7 @@ class EnergyCockpitCoordinator(
                c.get(CONF_BALCONY_POWER), c.get(CONF_BALCONY_SOC), c.get(CONF_BALCONY_OUTPUT), c.get(CONF_BALCONY_MODE),
                c.get(CONF_BALCONY_FAULT), c.get(CONF_BALCONY_TEMP), c.get(CONF_BATTERY_LOCK), c.get(CONF_BATTERY_GRID_CHARGE)]
         ids += c.get(CONF_SWITCHED) or []
+        ids += c.get(CONF_GRID_CURRENT) or []
         ids += c.get(CONF_EV_SOC_MORE) or []
         ids += [c.get(ent) for _, ent, _ in (*BATTERY_SETTINGS, *BALCONY_SETTINGS)] + [c.get(CONF_FEED_IN_ENTITY)]
         ids += all_pv(c) + c.get(CONF_CONSUMERS, [])
@@ -359,6 +372,13 @@ class EnergyCockpitCoordinator(
         self._check_amount()
         if self.sched.get("auto") and self.hass.is_running:
             self.hass.async_create_task(self._async_run_schedule(), eager_start=True)
+        # Over the load limit: act now, not at the next tick.
+        if self.hass.is_running and self.load_overloaded() and time.monotonic() - self._shed_at >= SHED_EVERY_S:
+            self._shed_at = time.monotonic()
+            if self.sched.get("house_set"):
+                self.hass.async_create_task(self.async_house_tick())
+            if self.own_control:
+                self.hass.async_create_task(self.async_drive_charger())
         return snapshot
 
     @callback

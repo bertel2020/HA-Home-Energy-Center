@@ -17,6 +17,10 @@ CAR_CHARGING_W = 100.0
 MIN_CHARGE_WH = 100.0
 # A device that is on stays on while the surplus misses its need by no more than this.
 KEEP_TOL_W = 100.0
+VOLTS = 230.0
+# Load limit: the charging current goes up again after this long, a charge stopped by it after this.
+CAP_UP_S = 60.0
+CAP_RESTART_S = 300.0
 
 
 def lock_wanted(ev_w: float | None, sun_left_w: float | None, soc: float | None, help_from: float | None) -> bool:
@@ -30,6 +34,53 @@ def lock_wanted(ev_w: float | None, sun_left_w: float | None, soc: float | None,
     if help_from is not None and soc is not None and soc >= help_from:
         return False
     return ev_w - max(0.0, sun_left_w or 0.0) > LOCK_SLACK_W
+
+
+def load_room_w(
+    grid_w: float | None, currents: list[float | None], limit_w: float | None, fuse_a: float | None, phases: int = 3,
+) -> float | None:
+    """Power a load on ``phases`` phases may still add under the load limit; negative: that much too much.
+
+    ``limit_w`` caps the total drawn from the grid, ``fuse_a`` the current of every phase
+    (one reading each in ``currents``). None: a reading the limit needs is missing. Without
+    any limit the room is endless. While the house feeds in, the currents say nothing about
+    a load that draws more: it only takes from what goes out.
+    """
+    room = math.inf
+    if limit_w:
+        if grid_w is None:
+            return None
+        room = limit_w - grid_w
+    if fuse_a and currents:
+        if any(a is None for a in currents):
+            return None
+        if grid_w is None or grid_w >= 0:
+            room = min(room, (fuse_a - max(abs(a) for a in currents)) * VOLTS * phases)
+    return room
+
+
+@dataclass(slots=True)
+class LoadCap:
+    """The largest charging current the load limit leaves: down at once, up only after a while."""
+
+    amps: float = math.inf
+    up_since: float | None = None
+    stopped_at: float | None = None  # when it last fell below what the wallbox needs
+
+    def update(self, now: float, amps: float, min_a: int) -> float:
+        """``amps``: what fits now. Returns the cap; below ``min_a`` the car must not charge."""
+        if amps < self.amps:
+            self.amps, self.up_since = amps, None
+        elif amps >= self.amps + 1 or (math.isinf(amps) and not math.isinf(self.amps)):
+            if self.up_since is None:
+                self.up_since = now
+            # After a stop longer, so the contactor does not flap.
+            wait = CAP_RESTART_S if self.amps < min_a else CAP_UP_S
+            if now - self.up_since >= wait:
+                self.amps, self.up_since = amps, None
+        else:
+            self.up_since = None
+        return self.amps
 
 
 @dataclass(slots=True)

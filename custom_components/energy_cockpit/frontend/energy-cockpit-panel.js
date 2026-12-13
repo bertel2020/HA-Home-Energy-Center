@@ -2355,7 +2355,7 @@ class EnergyCockpitPanel extends HTMLElement {
     const until = (iso) => (this._haDate(iso) === today ? hm(iso) : at(iso));
     const q = lc.startsWith("de") ? ["„", "“"] : ["“", "”"], mode = (m) => `${q[0]}${modeName(m)}${q[1]}`;
     const pct = (v) => `${Math.round(v)} %`;
-    const COLOR = { mode: "ev", pause: "warnc", wait: "warnc", resume: "ok", on: "accent", fail: "danger", foreign: "warnc", take_over: "ok", phases: "accent", plug_choice: "ev", phases_failed: "danger", phases_nostop: "danger", let_go: "warnc", restart: "mute", other_car: "ev", dry_on: "accent", dry_off: "ok", dry_switch: "mute", dry_phases: "mute", car_limit: "ev", car_limit_back: "ev", car_limit_user: "warnc" };
+    const COLOR = { mode: "ev", pause: "warnc", wait: "warnc", resume: "ok", on: "accent", fail: "danger", foreign: "warnc", take_over: "ok", phases: "accent", plug_choice: "ev", phases_failed: "danger", phases_nostop: "danger", load_stop: "warnc", let_go: "warnc", restart: "mute", other_car: "ev", dry_on: "accent", dry_off: "ok", dry_switch: "mute", dry_phases: "mute", car_limit: "ev", car_limit_back: "ev", car_limit_user: "warnc" };
     const line = (e) => {
       switch (e.k) {
         case "mode": {
@@ -2374,6 +2374,7 @@ class EnergyCockpitPanel extends HTMLElement {
         case "plug_choice": return [t("slog.plug", { m: t(`x.st.${e.to}`) }), ""];
         case "phases_failed": return [t("slog.phasesFailed", { to: e.to }), ""];
         case "phases_nostop": return [t("slog.phasesNoStop", { to: e.to }), ""];
+        case "load_stop": return [t("slog.loadStop"), ""];
         case "car_limit": return [t("slog.car_limit", { to: pct(e.to), frm: pct(e.frm) }), ""];
         case "car_limit_back": case "car_limit_user": return [t(`slog.${e.k}`, { to: pct(e.to) }), ""];
         case "pause": return [t("slog.pauseMode", { to: mode(e.to), until: until(e.until) }), ""];
@@ -2834,6 +2835,7 @@ class EnergyCockpitPanel extends HTMLElement {
       const state = !b.on ? "house.bat.offText" : b.charging ? "house.bat.charging" : b.locked ? "house.bat.locked" : "house.bat.idle";
       const plan = (b.plan || []).slice(0, 6).map((p) => t("house.bat.hour", { at: hm(p.t), kwh: this._kwh(p.wh / 1000, 1), ct: this._ct(p.price) })).join(", ");
       html += `<div class="bank">${head("house.bat.title", b.on)}<p>${esc(t(state))}</p>`
+        + (b.on && b.limited ? `<p class="fine">${esc(t("house.bat.limited"))}</p>` : "")
         + (b.on && plan ? `<p>${esc(t("house.bat.plan", { list: plan }))}</p>` : "")
         + (b.on && b.no_prices ? `<p class="fine">${esc(t("house.bat.noPrices"))}</p>` : "")
         + (b.foreign?.length ? `<p class="warn">${esc(t("house.bat.foreign"))}</p>` : "")

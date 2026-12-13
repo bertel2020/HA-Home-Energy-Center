@@ -1,12 +1,17 @@
 """Home battery and switched devices: the decisions, and the switching against Home Assistant."""
 
 from datetime import timedelta
+import math
 
 from homeassistant.core import HomeAssistant, ServiceCall
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.energy_cockpit.const import DOMAIN
-from custom_components.energy_cockpit.homecontrol import Car, Device, HomeHour, allocate, lock_wanted, plan_grid_charge
+from custom_components.energy_cockpit.homecontrol import (
+    Car, Device, HomeHour, LoadCap, allocate, load_room_w, lock_wanted, plan_grid_charge,
+)
+
+from .test_init import _own_wallbox
 
 
 def test_the_battery_is_locked_only_while_the_car_takes_more_than_the_sun_has() -> None:
@@ -125,3 +130,91 @@ async def test_the_settings_of_devices_are_checked(hass: HomeAssistant, hass_ws_
     assert (await save({"switched": ["switch.none"]}))["errors"] == {"switched": "entity_not_found"}
     assert (await save({"switched": ["switch.rod"], "switch_devices": {"switch.other": {"power": 100}}}))["errors"] == {"switch_devices": "invalid"}
     assert (await save({"switched": ["switch.rod"], "switch_devices": {"switch.rod": {"power": 2000, "before_car": True}}}))["ok"] is True
+
+
+def test_the_room_left_under_the_load_limit() -> None:
+    assert load_room_w(5000, [], None, None) == math.inf
+    assert load_room_w(5000, [], 11000, None) == 6000
+    assert load_room_w(12000, [], 11000, None) == -1000
+    assert load_room_w(None, [], 11000, None) is None
+    # The busiest phase counts; feeding in, the currents say nothing about drawing more.
+    assert load_room_w(5000, [10.0, 30.0, 5.0], None, 35, 3) == 5 * 230 * 3
+    assert load_room_w(5000, [10.0, 30.0, 5.0], 6000, 35, 1) == 1000
+    assert load_room_w(-4000, [30.0, 30.0, 30.0], 11000, 35) == 15000
+    assert load_room_w(5000, [10.0, None, 5.0], None, 35) is None
+
+
+def test_the_cap_goes_down_at_once_and_up_after_a_while() -> None:
+    cap = LoadCap()
+    assert cap.update(0, 16, 6) == 16
+    assert cap.update(1, 9, 6) == 9
+    assert cap.update(2, 14, 6) == 9 and cap.update(40, 8, 6) == 8  # not held: down again
+    assert cap.update(100, 12, 6) == 8 and cap.update(161, 12, 6) == 12
+    assert cap.update(200, 3, 6) == 3  # no room for the car
+    assert cap.update(210, 10, 6) == 3 and cap.update(400, 10, 6) == 3
+    assert cap.update(511, 10, 6) == 10  # five minutes of room before it starts again
+
+
+async def test_the_load_limit_holds_the_car_back(hass: HomeAssistant, freezer) -> None:
+    freezer.move_to("2026-12-09 18:00:00+00:00")
+    # 11 kW of car in 12 kW from the grid, 1 kW allowed too little for 16 A.
+    entry, calls = await _own_wallbox(hass, grid_limit_kw=10.0)
+    coordinator = entry.runtime_data
+    hass.states.async_set("sensor.grid", "12.0", {"unit_of_measurement": "kW", "device_class": "power"})
+    await coordinator.async_set_own_mode("now")
+    await coordinator.async_refresh()
+    await coordinator.async_drive_charger()
+    await hass.async_block_till_done()
+    assert hass.states.get("number.wb_current").state == "13"  # (11000 - 2000) W on three phases
+    assert coordinator.payload()["ev"]["charger"]["limit"] == {"stopped": False, "amps": 13}
+
+    # The house alone is over the limit: the charge stops and says why.
+    hass.states.async_set("sensor.grid", "22.0", {"unit_of_measurement": "kW", "device_class": "power"})
+    await coordinator.async_refresh()
+    await coordinator.async_drive_charger()
+    await hass.async_block_till_done()
+    assert hass.states.get("switch.wb_charge").state == "off"
+    assert coordinator.payload()["ev"]["charger"]["limit"] == {"stopped": True}
+    assert any(e["k"] == "load_stop" for e in coordinator.sched["log"])
+
+
+async def test_the_settings_of_the_load_limit_are_checked(hass: HomeAssistant, hass_ws_client) -> None:
+    hass.states.async_set("sensor.grid", "100", W)
+    hass.states.async_set("sensor.l1", "5", {"unit_of_measurement": "A", "device_class": "current"})
+    entry = MockConfigEntry(domain=DOMAIN, data={})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+
+    async def save(extra: dict) -> dict:
+        await client.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {"grid_power": "sensor.grid", **extra}})
+        return (await client.receive_json())["result"]
+
+    assert (await save({"grid_current": ["sensor.grid"], "grid_fuse_a": 35}))["errors"] == {"grid_current": "invalid_current_unit"}
+    assert (await save({"grid_current": ["sensor.l1"]}))["errors"] == {"grid_fuse_a": "needs_fuse"}
+    assert (await save({"grid_fuse_a": 35}))["errors"] == {"grid_current": "needs_currents"}
+    assert (await save({"grid_current": ["sensor.l1"], "grid_fuse_a": 35, "grid_limit_kw": 11}))["ok"] is True
+
+
+async def test_over_the_load_limit_a_device_goes_off_at_once(hass: HomeAssistant) -> None:
+    async def _switch(call: ServiceCall) -> None:
+        hass.states.async_set(call.data["entity_id"], "on" if call.service == "turn_on" else "off")
+
+    hass.services.async_register("homeassistant", "turn_on", _switch)
+    hass.services.async_register("homeassistant", "turn_off", _switch)
+    hass.states.async_set("sensor.grid", "-2000", W)
+    hass.states.async_set("switch.rod", "off")
+    entry = MockConfigEntry(domain=DOMAIN, data={
+        "grid_power": "sensor.grid", "grid_limit_kw": 5.0, "switched": ["switch.rod"], "switch_devices": {"switch.rod": {"power": 1500}},
+    })
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = entry.runtime_data
+    assert await coordinator._async_hold("dev:switch.rod", "switch.rod")
+    coordinator.sched["house_dev_on"] = True
+    hass.states.async_set("sensor.grid", "6000", W)
+    await coordinator.async_refresh()
+    await coordinator.async_house_tick()
+    assert hass.states.get("switch.rod").state == "off" and coordinator.sched["house_set"] == {}

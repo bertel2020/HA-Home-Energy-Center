@@ -95,6 +95,7 @@ const KINDS = {
   price: (id, st) => /^(sensor|input_number|number)\./.test(id) && PRICE_UNITS.includes(unitOf(st).replace(/\s/g, "").toLowerCase()),
   target: (id) => /^(number|input_number|sensor)\./.test(id) && !own(id),
   mode: (id) => /^(select|input_select)\./.test(id),
+  amps: (id, st) => id.startsWith("sensor.") && ["A", "mA"].includes(unitOf(st)) && !own(id),
   current: (id, st) => /^(number|input_number)\./.test(id) && unitOf(st) === "A" && !own(id),
   enable: (id) => /^(switch|input_boolean|button|input_button)\./.test(id) && !own(id),
   disable: (id) => /^(button|input_button)\./.test(id) && !own(id),
@@ -142,13 +143,17 @@ const SECTIONS = [
     { id: "import", ui: "balance", keys: ["grid_import_energy"] },
     { id: "export", ui: "balance", keys: ["grid_export_energy"] },
     { id: "house", icon: "house", keys: ["house_power"], opt: true },
+    { id: "limit", ui: "power", keys: ["grid_limit_kw", "grid_current", "grid_fuse_a"], opt: true, any: true },
   ], fields: [
     { k: "grid_power", kind: "power", req: true, help: true },
     { k: "grid_invert", t: "bool", help: true, sign: "grid_power" },
     { k: "grid_import_energy", kind: "meter", when: "grid_power", help: true },
     { k: "grid_export_energy", kind: "meter", when: "grid_power", help: true },
     { k: "house_power", kind: "power", help: true },
-    { k: "stale_minutes", t: "num", unit: "min", min: 0, max: 60, step: 1, def: 0, help: true },
+    { k: "grid_limit_kw", t: "num", unit: "kW", min: 1, max: 200, step: 0.1, help: true },
+    { k: "grid_current", kind: "amps", multi: true, help: true },
+    { k: "grid_fuse_a", t: "num", unit: "A", min: 1, max: 80, step: 1, help: true },
+    { k: "stale_minutes", t: "num", unit: "min", min: 0, max: 60, step: 1, def: 0, help: true, adv: true },
   ] },
   { id: "sun", color: "pv", list: "pv_power", tiles: [
     { id: "weather", ui: "thermo", keys: ["ev_weather"], opt: true },
@@ -467,6 +472,8 @@ export class SettingsView {
     this.modal.className = "set-dlg";
     host.replaceChildren(this.page, this.modal);
     // Esc cancels, like the close button; a browser that closes on its own does the same.
+    // "Advanced" stays as the user left it while the dialog redraws.
+    this.modal.addEventListener("toggle", (e) => { if (this.dlg && e.target.matches?.("details.adv")) this.dlg.advOpen = e.target.open; }, true);
     this.modal.addEventListener("cancel", (e) => { e.preventDefault(); this._shut(false); });
     // The close event comes late: it may belong to the dialog before the one now open.
     this.modal.addEventListener("close", () => { if (this.dlg && !this.modal.open) this._shut(false); });
@@ -864,7 +871,11 @@ export class SettingsView {
       body = this._deviceFields(d.s, d.id);
     } else {
       title = t(`set.tile.${d.s.id}.${d.tile.id}`);
-      body = this._fields(d.tile).map((f) => this._field(f)).join("");
+      const fields = this._fields(d.tile), adv = fields.filter((f) => f.adv);
+      body = fields.filter((f) => !f.adv).map((f) => this._field(f)).join("");
+      // Rarely needed fields are folded away, unless one of them is in use or wrong.
+      const open = d.advOpen ?? adv.some((f) => this.errors[f.k] || Number(this.draft[f.k] ?? f.def) !== f.def);
+      if (adv.length) body += `<details class="more adv"${open ? " open" : ""}><summary>${esc(t("set.adv"))} ${uiIcon("chev", 16)}</summary>${adv.map((f) => this._field(f)).join("")}</details>`;
     }
     this.modal.setAttribute("aria-label", title);
     const rm = d.id ? `data-rm="${d.s.list}" data-id="${esc(d.id)}"` : d.tile && this._removal(d.tile) ? 'data-act="rm-tile"' : "";

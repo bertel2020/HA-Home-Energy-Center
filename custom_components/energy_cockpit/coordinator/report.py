@@ -73,7 +73,7 @@ class ReportMixin:
             "mode_options": self._mode_options(), "own_control": self.own_control,
             "charger": {"on": self._charger_on, "amps": self._number(c.get(CONF_EV_CURRENT)),
                         "phases": self.phases_now(), "phase_switch": bool(c.get(CONF_EV_PHASE_SWITCH)),
-                        "foreign": self.sched.get("foreign"), "stalled": self._stalled, "fail": self._cmd_fail,
+                        "foreign": self.sched.get("foreign"), "stalled": self._stalled, "fail": self._cmd_fail, "limit": self._load_held,
                         "fault": self.wallbox_fault(), "status": self.wallbox_status(),
                         "range": list(self.amp_range() or (6, 16)), "limits": list(self.amp_limits() or (6, 16)), "wired": self._wired_phases(),
                         "dry": self._dry_payload()} if self.own_control else None,
