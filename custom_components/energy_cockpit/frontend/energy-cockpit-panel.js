@@ -1269,7 +1269,9 @@ class EnergyCockpitPanel extends HTMLElement {
       series: this._series((e) => e.consumers?.[i]), lanes: origin(c.name, c.w ?? 0, c.w == null) }));
 
     // Narrow screens and long lists: the smallest consumers move into one "Weitere" station.
-    const fixed = (d.ev ? 1 : 0) + (s.rest != null ? 1 : 0);
+    // The car only appears while it is plugged in (or draws power); without a plug reading it stays.
+    const car = !!d.ev && (d.ev.connected !== false || d.ev.w > 0);
+    const fixed = (car ? 1 : 0) + (s.rest != null ? 1 : 0);
     const cap = (vertical ? CAP.vertical : CAP.horizontal) - fixed;
     if (consumers.length > cap) {
       const keep = new Set([...consumers].sort((a, b) => b.value - a.value).slice(0, Math.max(0, cap - 1)).map((c) => c.k));
@@ -1280,7 +1282,7 @@ class EnergyCockpitPanel extends HTMLElement {
         series: this._series((e) => (e.consumers ? ids.reduce((a, j) => a + (e.consumers[j] ?? 0), 0) : null)) });
       consumers = kept;
     }
-    if (d.ev) {
+    if (car) {
       const w = d.ev.w ?? 0, soc = d.ev.soc != null ? `${Math.round(d.ev.soc)} %` : "";
       // Plugged in and the plan waits for its hours: the tile stays and says from when.
       const sc = d.ev.schedule, first = sc?.plan?.first;
@@ -1288,7 +1290,7 @@ class EnergyCockpitPanel extends HTMLElement {
         ? t("ev.waitsFrom", { at: this._schedWhen(first) }) : "";
       // A plugged-in car stays a tile while it waits, with its charge level.
       const plugged = d.ev.connected === true && !(w > 0);
-      const pill = w > 0 ? t("pill.charging") : "", caption = d.ev.connected === false && !pill ? t("st.unplugged") : [plugged ? t("st.plugged") : "", soc, waits].filter(Boolean).join(", ");
+      const pill = w > 0 ? t("pill.charging") : "", caption = [plugged ? t("st.plugged") : "", soc, waits].filter(Boolean).join(", ");
       const sub = [caption, pill].filter(Boolean).join(", ");
       consumers.push({ k: "ev", id: d.ev.id, label: d.ev.name, short: t("n.wallbox"), sub, pill, caption, value: w, na: d.ev.w == null, icon: "car", c: "ev", pulse: true, keep: !!waits || plugged,
         series: this._series((e) => e.ev), lanes: origin(d.ev.name, w, d.ev.w == null) });
