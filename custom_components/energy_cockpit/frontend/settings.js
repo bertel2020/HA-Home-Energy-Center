@@ -205,9 +205,10 @@ const SECTIONS = [
     { k: "balcony_mode", kind: "mode", when: "balcony_output", help: true },
     { k: "balcony_forecast", kind: "fcast", when: "balcony_power", help: true },
   ] },
-  { id: "car", color: "ev", groups: ["box", "car", "ctl", "more"], tiles: [
+  { id: "car", color: "ev", groups: ["box", "ctl", "car", "more"], tiles: [
     { id: "power", grp: "box", ui: "bolt", start: true, keys: ["ev_power", "ev_energy", "ev_mode_entity", "ev_max_kw", "ev_min_pv_kw"] },
     { id: "connected", grp: "box", ui: "plug", keys: ["ev_connected"] },
+    { id: "notify", grp: "box", ui: "bell", keys: ["ev_notify"], opt: true },
     { id: "car_soc", grp: "car", ui: "car", keys: ["ev_soc", "ev_soc_more", "ev_car_plugged", "ev_refresh"] },
     { id: "car_batt", grp: "car", ui: "battery", keys: ["ev_capacity", "ev_consumption", "ev_odometer", "ev_cold_sensor"], sub: "ev_consumption" },
     { id: "limit", grp: "car", ui: "target", keys: ["ev_car_limit", "ev_car_limit_write"] },
@@ -216,7 +217,6 @@ const SECTIONS = [
     { id: "phases", grp: "ctl", ui: "phases", keys: ["ev_phase_switch", "ev_phases"], any: true },
     { id: "safety", grp: "ctl", ui: "warn", keys: ["ev_failsafe", "ev_fault", "ev_status"], opt: true, any: true },
     { id: "calendar", grp: "more", ui: "plan", keys: ["ev_calendar"], opt: true },
-    { id: "notify", grp: "more", ui: "bell", keys: ["ev_notify"], opt: true },
     { id: "co2", grp: "more", ui: "leaf", keys: ["ev_co2"], opt: true },
   ], fields: [
     // The wallbox: what it measures and whether a car is in.

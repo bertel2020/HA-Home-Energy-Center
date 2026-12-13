@@ -910,6 +910,37 @@ async def test_charging_session_is_recorded_and_reported(fixed_time, hass: HomeA
     assert any(e["id"] == "ev_charged" and e["p"]["kwh"] == 11.0 for e in out["events"])
 
 
+async def test_session_says_what_the_automation_brought(fixed_time, hass: HomeAssistant, freezer) -> None:
+    from datetime import timedelta
+
+    entry, coordinator, calls, ready_by = await _setup_car(hass)
+    coordinator.conf["price_entity"] = "sensor.tibber"
+    coordinator.sched.update(auto=True, strategy="cheap")
+    hass.states.async_set("sensor.tibber", "0.40", {"unit_of_measurement": "EUR/kWh"})
+    hass.states.async_set("sensor.wallbox", "0", W)
+    await coordinator.async_refresh()
+
+    async def hour() -> None:
+        for _ in range(12):
+            freezer.tick(timedelta(minutes=5))
+            coordinator._on_tick(None)
+        await hass.async_block_till_done()
+
+    await hour()  # plugged in, waiting for cheaper power
+    hass.states.async_set("sensor.tibber", "0.20", {"unit_of_measurement": "EUR/kWh"})
+    hass.states.async_set("sensor.wallbox", "11000", W)
+    await coordinator.async_refresh()
+    await hour()
+    hass.states.async_set("binary_sensor.plugged", "off")
+    hass.states.async_set("sensor.wallbox", "0", W)
+    await coordinator.async_refresh()
+    last = coordinator.payload()["ev"]["sessions"]["recent"][0]
+    assert last["kwh"] == 11.0 and last["gain_eur"] > 1.5
+    total = coordinator.session_period("day")["total"]
+    assert total["gain_n"] == 1 and total["gain_eur"] == last["gain_eur"]
+    assert coordinator.plug_log.data is None  # unplugged: the next one starts anew
+
+
 async def test_one_off_without_offset_is_home_assistant_local_time(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
     from homeassistant.util import dt as dt_util
 

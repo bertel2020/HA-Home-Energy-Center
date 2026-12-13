@@ -64,6 +64,11 @@ const de = {
   "evl.title": "Ladevorgänge", "evl.about": "Jede Ladung mit Energie, Herkunft und Kosten. Die Herkunft folgt der Versorgung des Hauses im selben Moment, Sonne zählt den Hausakku mit. Kosten sind der Netzanteil zum jeweiligen Strompreis. Kilometer rechnen über deinen Verbrauch.",
   "evl.now": ({ kwh, pv }) => `Lädt gerade: ${kwh} bisher, ${pv} eigener Strom`, "evl.none": "Noch keine Ladung aufgezeichnet. Die Liste füllt sich ab der nächsten Ladung.",
   "evl.count": ({ n }) => (n === 1 ? "1 Ladung" : `${n} Ladungen`),
+  "evl.byAuto": "Durch die Automatik", "evl.autoN": ({ n }) => `gegenüber Sofortladen, ${n === 1 ? "1 Ladung" : `${n} Ladungen`}`,
+  "evl.autoWorse": ({ n }) => `teurer als Sofortladen, ${n === 1 ? "1 Ladung" : `${n} Ladungen`}`,
+  "evl.goalOk": ({ p }) => `Ziel ${p} % erreicht`, "evl.goalNo": ({ p, got }) => `${got} von ${p} % Ziel`,
+  "evl.gainUp": ({ x }) => `${x} günstiger als sofort`, "evl.gainDown": ({ x }) => `${x} teurer als sofort`, "evl.gainSame": "so teuer wie sofort",
+  "evl.autoHint": "Durch die Automatik: Kosten dieser Ladung gegen dieselbe Menge, sofort ab dem Einstecken geladen, mit den Preisen und dem Sonnenüberschuss dieser Stunden. Der Hausakku zählt bei beidem gleich. Es ist eine Modellrechnung, nur für Ladungen nach Strategie (Günstig, Sonne, Grün) und mit Steckersignal.",
   "evl.cost": "Kosten", "evl.per100": "Pro 100 km", "evl.km": ({ km }) => `≈ ${km} km`,
  
   "evl.csv": "Alle Ladungen als CSV", "evl.csvFail": ({ e }) => `CSV ging nicht: ${e}`,
@@ -671,6 +676,11 @@ const en = {
   "evl.title": "Charging sessions", "evl.about": "Every charging session with energy, source and cost. The source follows the house supply at the same moment; solar includes the home battery. Cost is the grid part at the price of the moment. Kilometres use your consumption.",
   "evl.now": ({ kwh, pv }) => `Charging now: ${kwh} so far, ${pv} own power`, "evl.none": "No charging recorded yet. The list fills from the next session.",
   "evl.count": ({ n }) => (n === 1 ? "1 session" : `${n} sessions`),
+  "evl.byAuto": "By the automation", "evl.autoN": ({ n }) => `against charging right away, ${n === 1 ? "1 session" : `${n} sessions`}`,
+  "evl.autoWorse": ({ n }) => `dearer than charging right away, ${n === 1 ? "1 session" : `${n} sessions`}`,
+  "evl.goalOk": ({ p }) => `Goal of ${p} % reached`, "evl.goalNo": ({ p, got }) => `${got} of ${p} % goal`,
+  "evl.gainUp": ({ x }) => `${x} cheaper than right away`, "evl.gainDown": ({ x }) => `${x} dearer than right away`, "evl.gainSame": "same as right away",
+  "evl.autoHint": "By the automation: the cost of this session against the same amount charged right away from plugging in, at the prices and with the solar surplus of those hours. The home battery counts the same in both. It is a model, only for sessions by strategy (price, solar, clean) and with a plug signal.",
   "evl.cost": "Cost", "evl.per100": "Per 100 km", "evl.km": ({ km }) => `≈ ${km} km`,
  
   "evl.csv": "All sessions as CSV", "evl.csvFail": ({ e }) => `CSV failed: ${e}`,

@@ -15,7 +15,7 @@ from ..const import (
     BALCONY_SETTINGS, BATTERY_SETTINGS, CONF_EV_POWER, CONF_NAMES, CONF_EV_SOC, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_EV_CAPACITY,
     CONF_EV_CAPACITY_ENTITY, SCHEDULE_LOG_SIZE,
 )
-from ..model import setting_value, to_watts
+from ..model import Snapshot, setting_value, to_watts
 from .common import CALL_TIMEOUT_S, _LOGGER
 
 # Words a power sensor's name ends with that say what is measured, not what the device is.
@@ -115,7 +115,9 @@ class BaseMixin:
     @property
     def surplus_w(self) -> float | None:
         """Solar power left after the house (without the car): what a car could take now."""
-        s = self.data
+        return self.surplus_of(self.data)
+
+    def surplus_of(self, s: Snapshot | None) -> float | None:
         if s is None or s.house is None:
             return None
         # What goes from the balcony modules straight into their storage is not there to take.

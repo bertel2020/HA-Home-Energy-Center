@@ -36,6 +36,7 @@ from ..carstate import Consumption, Efficiency, Energy, Meter, PlugCounter, Read
 from .. import repairs
 from ..charger import Charger, Watch
 from ..events import EventLog
+from ..gain import PlugLog
 from ..sessions import SessionTracker
 from ..roles import all_pv, bank_power, bank_pv
 from ..homecontrol import LoadCap
@@ -156,6 +157,7 @@ class EnergyCockpitCoordinator(
         self._tick_hour: int | None = None
         self.events = EventLog()
         self.sessions = SessionTracker()
+        self.plug_log = PlugLog()
         self._sessions_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.ev_sessions")
         # Forecast and measured solar yield per hour, to tune the forecast to the own system.
         self.forecast_log = ForecastLog()
@@ -290,6 +292,7 @@ class EnergyCockpitCoordinator(
         done = await self._sessions_store.async_load()
         if isinstance(done, dict):
             self.sessions = SessionTracker(done.get("sessions"), done.get("current"))
+            self.plug_log = PlugLog(done.get("plug"))
         fc = await self._forecast_store.async_load()
         if isinstance(fc, dict) and isinstance(fc.get("rows"), dict):
             self.forecast_log = ForecastLog(fc["rows"])

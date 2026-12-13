@@ -3164,7 +3164,7 @@ class EnergyCockpitPanel extends HTMLElement {
     const kwh = (v) => this._kwh(v, v < 10 ? 1 : 0);
     const date = (iso, o) => new Date(iso).toLocaleDateString(lc, { ...o, timeZone });
     const hm = (iso) => new Date(iso).toLocaleTimeString(lc, { hour: "2-digit", minute: "2-digit", timeZone });
-    let html = `<div class="chead"><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><h3>${esc(t("evl.title"))}</h3>${info(`${esc(t("evl.about"))}<br><br>${esc(t("evl.savedHint"))}`, t("evl.title"))}</div>`;
+    let html = `<div class="chead"><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><h3>${esc(t("evl.title"))}</h3>${info(`${esc(t("evl.about"))}<br><br>${esc(t("evl.savedHint"))}<br><br>${esc(t("evl.autoHint"))}`, t("evl.title"))}</div>`;
     if (ss.current) html += `<p class="sub evcur">${esc(t("evl.now", { kwh: this._kwh(ss.current.kwh), pv: pct(ss.current.kwh ? (ss.current.pv_kwh + ss.current.bat_kwh) / ss.current.kwh : null) }))}</p>`;
     if (!ss.recent.length && !ss.current) {
       this._put(box, html + `<p class="sub">${esc(t("evl.none"))}</p>`);
@@ -3231,7 +3231,8 @@ class EnergyCockpitPanel extends HTMLElement {
       html += `<div class="stats evnums">` + this._stat(t("evl.cost"), `${m.noprice_kwh >= 0.05 ? "≥ " : ""}${this._money(m.cost_eur)}`,
           m.noprice_kwh >= 0.05 ? t("evl.noPrice", { kwh: m.noprice_kwh.toLocaleString(lc, { maximumFractionDigits: 1 }) }) : ct(m.ct_kwh))
         + (m.eur_100km != null ? this._stat(t("evl.per100"), this._money(m.eur_100km), t("evl.km", { km: m.km.toLocaleString(lc) })) : "")
-        + (m.saved_eur ? this._stat(t("evl.bySun"), this._money(m.saved_eur), "", "hl") : "") + "</div>";
+        + (m.saved_eur ? this._stat(t("evl.bySun"), this._money(m.saved_eur), "", "hl") : "")
+        + (m.gain_n ? this._stat(t("evl.byAuto"), this._money(m.gain_eur), t(m.gain_eur < 0 ? "evl.autoWorse" : "evl.autoN", { n: m.gain_n }), m.gain_eur > 0 ? "hl" : "") : "") + "</div>";
       // Bars: hours of the day, days of the week or month, months of the year, years.
       const bars = r.bars, n = bars.length;
       const long = { day: (s) => t("hour", { h: Number(new Date(s).toLocaleTimeString("en-GB", { hour: "2-digit", hour12: false, timeZone })) }), week: (s) => date(s, { weekday: "long", day: "numeric", month: "numeric" }),
@@ -3255,7 +3256,11 @@ class EnergyCockpitPanel extends HTMLElement {
         const sub = [s.minutes >= 0.5 ? t("evl.dur", { d: this._dur(Math.round(s.minutes)) }) : "",
           s.soc_from != null && s.soc_to != null ? `${Math.round(s.soc_from)} → ${Math.round(s.soc_to)} %` : "", mode(s.mode),
           s.temp_c != null ? `${s.temp_c.toLocaleString(lc, { maximumFractionDigits: 0 })} °C` : ""].filter(Boolean).join(" · ");
-        return `<li><span><b>${esc(when)}${s.cur ? ` <span class="xlive">${esc(t("x.sess.live"))}</span>` : ""}${s.other ? ` <span class="xlive oth">${esc(t("x.other.name"))}</span>` : ""}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>`
+        // What became of the plan: the goal, and against charging right away.
+        const g = s.gain_eur;
+        const auto = [s.goal != null ? t(s.reached ? "evl.goalOk" : "evl.goalNo", { p: s.goal, got: Math.round(s.soc_to) }) : "",
+          g == null ? "" : Math.abs(g) < 0.005 ? t("evl.gainSame") : t(g > 0 ? "evl.gainUp" : "evl.gainDown", { x: this._money(Math.abs(g)) })].filter(Boolean).join(" · ");
+        return `<li><span><b>${esc(when)}${s.cur ? ` <span class="xlive">${esc(t("x.sess.live"))}</span>` : ""}${s.other ? ` <span class="xlive oth">${esc(t("x.other.name"))}</span>` : ""}</b>${sub ? `<small>${esc(sub)}</small>` : ""}${auto ? `<small class="evauto">${esc(auto)}</small>` : ""}</span>`
           + `<span class="evbar" role="img" aria-label="${esc(mix.map(([c, v]) => `${t(c === "pv" ? "n.sun" : `n.${c}`)} ${pct(v / mixT)}`).join(", ") || `${t("evl.ownL")} ${pct(sh)}`)}">${mix.map(([c, v]) => `<i style="flex:${(v / mixT).toFixed(4)};--c:var(--${c})"></i>`).join("")}</span>`
           + `<span class="evn"><b>${esc(kwh(s.kwh || 0))}</b><small>${esc(pct(sh))} ${esc(t("evl.own"))}</small></span>`
           + `<span class="evn"><b>${s.noprice_kwh ? "≥ " : ""}${esc(this._money(s.cost_eur || 0))}</b><small>${esc(ct(s.ct_kwh))}</small></span></li>`;

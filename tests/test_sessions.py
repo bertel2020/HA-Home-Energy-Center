@@ -1,10 +1,11 @@
 """Charging sessions: energy, sources, cost, end of a session, monthly totals."""
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from zoneinfo import ZoneInfo
 
+from custom_components.energy_cockpit.gain import PlugLog, compare
 from custom_components.energy_cockpit.sessions import SessionTracker, months, summary
 
 TZ = ZoneInfo("Europe/Berlin")
@@ -235,3 +236,42 @@ async def test_every_session_for_the_csv(hass, hass_ws_client) -> None:
     await client.send_json_auto_id({"type": "energy_cockpit/sessions"})
     out = (await client.receive_json())["result"]["sessions"]
     assert len(out) == 20 and out[0]["kwh"] == 20.0 and out[1]["ct_kwh"] == 15.0
+
+
+def test_right_away_against_the_automation() -> None:
+    """Plugged in at 18:00 at 40 ct, charged at 02:00 at 20 ct: right away would have cost twice."""
+    t0 = datetime(2026, 12, 1, 18, tzinfo=UTC)
+    log = PlugLog()
+    for q in range(10 * 4):  # every quarter hour until 04:00
+        now = t0 + timedelta(minutes=15 * q)
+        log.observe(now, 0.40 if now.hour >= 18 else 0.20, 0.0, 0.0)
+    assert log.right_away(10, 10_000) == pytest.approx((4.0, 10.0))
+    done = {"kwh": 10.0, "cost_eur": 2.0, "soc_to": 80, "mode": "cheap"}
+    done.update(compare(log, done, 10_000, 80, True))
+    assert done["now_eur"] == 4.0 and done["reached"] is True and done["goal"] == 80
+    assert summary({**done, "pv_kwh": 0.0, "grid_kwh": 10.0})["gain_eur"] == 2.0
+    # The next charge of the same plug-in starts where this one would have ended.
+    assert log.data["used"] == 10.0 and log.right_away(10, 10_000) == pytest.approx((4.0, 10.0))
+
+
+def test_right_away_takes_the_sun_of_its_hours() -> None:
+    t0 = datetime(2026, 6, 1, 12, tzinfo=UTC)
+    log = PlugLog()
+    for q in range(9):
+        log.observe(t0 + timedelta(minutes=15 * q), 0.30, 5_000.0, 0.0)
+    cost, grid = log.right_away(10, 10_000)
+    assert grid == pytest.approx(5.0) and cost == pytest.approx(1.5)
+    assert log.right_away(50, 10_000) is None  # more than the hours seen
+
+
+def test_no_comparison_without_the_hours_or_a_strategy() -> None:
+    t0 = datetime(2026, 12, 1, 18, tzinfo=UTC)
+    log = PlugLog()
+    for q in range(9):
+        log.observe(t0 + timedelta(minutes=15 * q), 0.30, 0.0, 0.0)
+    assert "now_eur" not in compare(log, {"kwh": 5.0, "mode": "now"}, 10_000, None, True)
+    # Still plugged in below the goal: left open, it may get there later.
+    assert compare(log, {"kwh": 1.0, "mode": "hand", "soc_to": 50}, 10_000, 80, False) == {}
+    del log.data["hours"][0]
+    log.data["used"] = 0.0
+    assert log.right_away(1, 10_000) is None

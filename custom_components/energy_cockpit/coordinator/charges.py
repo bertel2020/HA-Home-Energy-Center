@@ -18,6 +18,7 @@ from ..balance import async_get_balance
 from ..tariff_data import async_get_tariff
 from ..carstate import consumption
 from ..charger import VOLTS
+from ..gain import compare
 from ..sessions import SessionTracker, rollup, summary
 from ..history import async_get_history
 from ..planner import cold_factor
@@ -81,21 +82,34 @@ class ChargesMixin:
         had = self.sessions.current is not None
         if self.sched.get("other_car") and self.sessions.current is not None:
             self.sessions.current["other"] = True
-        done = self.sessions.observe(now, self.inputs.ev, shares, self.price_eur_kwh(), self.inputs.ev_soc, self.ev_connected(),
+        connected = self.ev_connected()
+        if connected:  # without a plug signal nothing says when "right away" would have begun
+            self.plug_log.observe(now, self.price_eur_kwh(), self.surplus_of(snap), self.inputs.ev or 0.0)
+        goal = (self.sessions.current or {}).get("goal")
+        done = self.sessions.observe(now, self.inputs.ev, shares, self.price_eur_kwh(), self.inputs.ev_soc, connected,
                                      self._meter_kwh(), self._session_tags())
+        cur = self.sessions.current
+        if cur is not None and (self.inputs.ev or 0.0) > 100 and self.sched.get("auto") and self._goal is not None:
+            cur["goal"] = self._goal  # what it is charging towards, not what comes next
         if done is not None:
+            done.update(compare(self.plug_log, done, self.ev_max_kw() * 1000, goal, connected is False))
             s = summary(done)
             self.events.add(now, "ev_charged", name=self.name_of(self.conf[CONF_EV_POWER]), kwh=s["kwh"],
                             pv=round(s["pv_share"] * 100), eur=s["cost_eur"], soc=s["soc_to"])
+        if connected is False:
+            self.plug_log.reset()
         mono = time.monotonic()
         self._count_plug(now, done is not None)
         if done is not None or had != (self.sessions.current is not None):
-            self._sessions_store.async_delay_save(self.sessions.store, 1)
+            self._sessions_store.async_delay_save(self._session_data, 1)
             self._sessions_saved = mono
-        elif self.sessions.current is not None and mono - self._sessions_saved >= 600:
+        elif (self.sessions.current is not None or self.plug_log.data is not None) and mono - self._sessions_saved >= 600:
             # Delaying again on every reading would push the write out forever.
-            self._sessions_store.async_delay_save(self.sessions.store, 1)
+            self._sessions_store.async_delay_save(self._session_data, 1)
             self._sessions_saved = mono
+
+    def _session_data(self) -> dict[str, Any]:
+        return {**self.sessions.store(), "plug": self.plug_log.data}
 
     def _session_tags(self) -> dict[str, Any]:
         """How the car charges now and the outside temperature, kept with the session for the history.
@@ -188,7 +202,7 @@ class ChargesMixin:
 
     async def async_save_sessions(self) -> None:
         """Write the charging sessions and the forecast log now; on unload, so a reload loses nothing."""
-        await self._sessions_store.async_save(self.sessions.store())
+        await self._sessions_store.async_save(self._session_data())
         await self._forecast_store.async_save({"rows": self.forecast_log.rows})
 
     def all_sessions(self) -> list[dict[str, Any]]:

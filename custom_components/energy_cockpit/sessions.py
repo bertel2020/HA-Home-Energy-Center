@@ -175,12 +175,18 @@ class SessionTracker:
         return {"sessions": self.sessions, "current": self.current}
 
 
+def saved(s: dict[str, Any]) -> float | None:
+    """What the automation saved against charging right away, when that could be worked out."""
+    return None if s.get("now_eur") is None else round(s["now_eur"] - s["cost_eur"], 2)
+
+
 def summary(s: dict[str, Any]) -> dict[str, Any]:
     """A session for the panel: shares and price per kWh added, the hours left out."""
     kwh = s["kwh"] or 0.0
     s = {k: v for k, v in s.items() if k not in ("slots", "modes", "temp_sum", "temp_kwh")}
     return {**s, "pv_share": round((s["pv_kwh"] + s.get("bat_kwh", 0)) / kwh, 3) if kwh else 0.0,
-            "ct_kwh": round(s["cost_eur"] / kwh * 100, 1) if kwh else None}
+            "ct_kwh": round(s["cost_eur"] / kwh * 100, 1) if kwh else None,
+            **({} if s.get("now_eur") is None else {"gain_eur": saved(s)})}
 
 
 def months(sessions: list[dict[str, Any]], tz: Any, consumption: float | None,
@@ -331,7 +337,10 @@ def _sum(sessions: list[dict[str, Any]], bounds: list[datetime], car: str,
     priced = tot["grid_kwh"] - tot["noprice_kwh"]
     grid_price = tot["cost_eur"] / priced if priced >= 0.5 else price_now
     own_cost = tot["cost_eur"] * tot["own_kwh"] / kwh if kwh else 0.0
+    # Only whole charges, in the period they began: a comparison cannot be split by the hour.
+    compared = [s for s in chosen if s.get("now_eur") is not None and a <= datetime.fromisoformat(s["start"]).timestamp() < b]
     out = {**{k: _r(v, 2) if isinstance(v, float) else v for k, v in tot.items()}, "kwh": _r(kwh, 2),
+           "gain_n": len(compared), "gain_eur": _r(sum(saved(s) for s in compared), 2) if compared else None,
            "pv_share": round(sun / kwh, 3) if kwh else None,
            "ct_kwh": round(tot["cost_eur"] / kwh * 100, 1) if kwh else None,
            "saved_eur": None if grid_price is None or not kwh else _r(sun * grid_price, 2),
