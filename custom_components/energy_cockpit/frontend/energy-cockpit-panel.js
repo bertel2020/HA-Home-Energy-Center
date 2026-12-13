@@ -2283,6 +2283,7 @@ class EnergyCockpitPanel extends HTMLElement {
         return row(`<label for="${id}">${esc(name)}</label>${b}`, esc(sub), `<span class="tgl"><input type="checkbox" role="switch" id="${id}"${on ? " checked" : ""}${dis}></span>`, pop);
       };
       let goals = "", price = "", sun = "", car = "", behave = "";
+      const hasBat = !!(this._data.sources?.battery || this._data.sources?.balcony);
       goals += row(esc(t("x.rule.min")), esc(t("x.r.minSub")), step("min", `<output>${esc(pctTxt(ms))}</output>`, t("sched.min")));
       goals += row(esc(t("x.r.goal")), esc(t("x.r.goalSub")), step("goal", `<output>${tv != null ? `${Math.round(tv)} %` : "–"}</output>`, t("x.set.std")));
       // The car's own limit, read from the car: it explains why "full" may mean less than 100 %.
@@ -2297,7 +2298,9 @@ class EnergyCockpitPanel extends HTMLElement {
       const capSub = cap == null ? t("x.r.capOffSub") : n == null ? t("x.r.capSub", { lim: lim != null ? `${Math.round(lim)} %` : "100 %" })
         : n ? t("x.r.capHours", { n, lim: lim != null ? `${Math.round(lim)} %` : "100 %" }) : t("x.r.capNone");
       const hi = pr ? Math.max(...pr, 0.01) : 1;
-      const mini = cap != null && pr ? `<span class="xmini" aria-hidden="true">${pr.map((p) => `<i class="${p <= cap + 1e-6 ? "in" : ""}" style="height:${Math.max(4, Math.round(Math.max(0, p) / hi * 100))}%"></i>`).join("")}</span>` : "";
+      // Each bar says its hour and price on hover.
+      const ctT = (p) => `${(p * 100).toLocaleString(lc, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ct/kWh`;
+      const mini = cap != null && pr ? `<span class="xmini" aria-hidden="true">${this._priceHours().map(({ e, p }) => `<i class="${p <= cap + 1e-6 ? "in" : ""}" style="--h:${Math.max(4, Math.round(Math.max(0, p) / hi * 100))}%" data-tip="${esc(`${this._hourLabel(e)} · ${ctT(p)}`)}"></i>`).join("")}</span>` : "";
       const clr = cap != null && admin ? `<button type="button" class="xclr" data-x="sv" data-k="cap" data-d="0" aria-label="${esc(t("x.r.capOff"))}">${uiIcon("close", 14)}</button>` : "";
       const [pb, pp] = tip(t("x.r.capHow"), t("sched.cap"));
       price += row(esc(t("sched.cap")) + pb, esc(capSub), `<span class="xcapc">${step("cap", capIn, t("sched.cap"))}${clr}</span>`, mini + pp);
@@ -2327,7 +2330,7 @@ class EnergyCockpitPanel extends HTMLElement {
         sun += row(esc(t("x.r.share")), esc(share >= 100 || full == null ? t("x.r.shareAll") : `${t("x.r.sun")} ${kwT(sunKw)} · ${t("x.r.grid")} ${kwT(gridKw)}`),
           step("share", `<output>${share} %</output>`, t("x.r.shareN")),
           full != null ? `<span class="xneed" aria-hidden="true"><i class="s" style="width:${share}%"></i><i class="g" style="width:${100 - share}%"></i></span>` : "");
-        if (this._data.sources?.battery || this._data.sources?.balcony) {
+        if (hasBat) {
           const [b, pop] = tip(t("x.r.batHow"), t("x.r.bat"));
           sun += row(esc(t("x.r.bat")) + b, esc(t(bat == null ? "x.r.batOff" : "x.r.batOn")), step("bat", `<output>${bat == null ? esc(t("x.r.never")) : `${bat} %`}</output>`, t("x.r.batN")), pop);
         }
@@ -2343,8 +2346,8 @@ class EnergyCockpitPanel extends HTMLElement {
       // Switching the wallbox by hand is only offered here when the tiles cannot drive it.
       if (modes.length && !sc?.can_auto && !sc?.auto) html += `<section class="cs"><h4 id="modelbl">${esc(t("x.set.wb"))}</h4><div class="seg full" role="group" aria-labelledby="modelbl">`
         + modes.map((x) => `<button type="button" data-mode="${esc(x)}" aria-pressed="${x === ev.mode}"${dis}>${esc(modeName(x))}</button>`).join("") + `</div><p class="rest">${esc(t("x.set.wbHint"))}</p></section>`;
-      // The battery goes first, unless it may help the car.
-      if (!(ev.charger && set.bat_help != null)) html += `<p class="sub prio">${uiIcon("info", 16)}<span>${esc(t("sched.prio"))}</span></p>`;
+      // The battery goes first. With the cockpit driving the wallbox its row above says so.
+      if (!ev.charger && hasBat) html += `<p class="sub prio">${uiIcon("info", 16)}<span>${esc(t("sched.prio"))}</span></p>`;
     }
     if (!admin) html += `<p class="rest">${esc(t("car.adminOnly"))}</p>`;
     html += `<p class="err" id="carerr" role="alert"></p>`;
@@ -2360,12 +2363,16 @@ class EnergyCockpitPanel extends HTMLElement {
     return d.v;
   }
 
-  // Prices of the next 24 hours from the timeline, in €/kWh, or null.
-  _dayPrices() {
+  // The next 24 hours of the timeline that have a price, as {e: hour, p: €/kWh}, or null.
+  _priceHours() {
     const h = this._hist, key = h?.price_curve?.key || "price";
     if (!h?.hours?.length) return null;
-    const pr = h.hours.slice(h.now_index, h.now_index + 24).map((e) => e[key]).filter((p) => p != null);
-    return pr.length >= 12 ? pr : null;
+    const rows = h.hours.slice(h.now_index, h.now_index + 24).map((e) => ({ e, p: e[key] })).filter((r) => r.p != null);
+    return rows.length >= 12 ? rows : null;
+  }
+
+  _dayPrices() {
+    return this._priceHours()?.map((r) => r.p) ?? null;
   }
 
   // What the automation did and why, newest first; times in Home Assistant's zone.
@@ -2692,7 +2699,8 @@ class EnergyCockpitPanel extends HTMLElement {
         const cur = dr[k] ? dr[k].v : base;
         let v;
         if (k === "min") v = Math.max(0, Math.min(80, (cur || 0) + d * 5));
-        else if (k === "share") v = Math.max(25, Math.min(100, cur + d * 25));
+        // Whole tens: a value in between, like 75, goes to the next ten.
+        else if (k === "share") v = Math.max(30, Math.min(100, (d > 0 ? Math.floor(cur / 10) + 1 : Math.ceil(cur / 10) - 1) * 10));
         // The battery threshold: "never" above 100 %, coming back down from there.
         else if (k === "bat") v = cur == null ? (d < 0 ? 100 : null) : cur + d * 10 > 100 ? null : Math.max(20, cur + d * 10);
         else if (k === "goal") v = Math.max(20, Math.min(100, (cur ?? 20) + d * 5));

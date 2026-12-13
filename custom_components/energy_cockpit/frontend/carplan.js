@@ -844,7 +844,7 @@ function viewB(P, ev, sc, m) {
   } else if (plan) {
     if (ev.connected === false) right += `<p class="xnote">${esc(t("sched.unplugged"))}</p>`;
     const w = planWhy(P, m);
-    right += `<h2 class="xans">${esc(w.head)}</h2>${w.sub || w.chip ? `<p class="xwhy">${esc(w.sub)}${w.chip ? ` <span class="xchipok">${esc(w.chip)}</span>` : ""}</p>` : ""}`;
+    right += `<div class="xlead"><h2 class="xans">${esc(w.head)}</h2>${w.sub || w.chip ? `<p class="xwhy">${esc(w.sub)}${w.chip ? ` <span class="xchipok">${esc(w.chip)}</span>` : ""}</p>` : ""}</div>`;
     right += timeline(P, m) + phases(P, m);
     if (m.fixed && plan.pv_kwh > 0.05) right += `<p class="rest">${esc(t("x.feedNote"))}</p>`;
   } else if (!nx && m.chosen === "smart" && !p0.done && p0.pv_hours) {
@@ -853,10 +853,10 @@ function viewB(P, ev, sc, m) {
     const head = p0.pv_covers ? t("x.free.sunFull", { when: whenText(p0.pv_first), goal: pct(m.goal ?? 80) }) : t("x.free.sun", { when: whenText(p0.pv_first), kwh: P._kwh(p0.pv_kwh, 1) });
     const kmSun = m.kmPer && m.cap ? Math.round(Math.min(p0.pv_kwh, p0.need_kwh || p0.pv_kwh) * m.eta / m.cap * 100 * m.kmPer) : null;
     const sub = [kmSun ? t("x.free.km", { km: kmSun.toLocaleString(lc) }) : "", capEur != null ? t("x.free.cap", { ct: ctShort(capEur, lc) }) : ""].filter(Boolean).join(" ");
-    right += `<h2 class="xans">${esc(head)}</h2>${sub ? `<p class="xwhy">${esc(sub)}</p>` : ""}${freeChart(P, m, ev)}`;
+    right += `<div class="xlead"><h2 class="xans">${esc(head)}</h2>${sub ? `<p class="xwhy">${esc(sub)}</p>` : ""}</div>${freeChart(P, m, ev)}`;
   } else {
     const h = headline(P, m);
-    right += `<h2 class="xans">${sentence(P, m, h.text, false)}</h2>${h.sub ? `<p class="xsub">${esc(h.sub)}</p>` : ""}${nx ? "" : freeChart(P, m, ev)}`;
+    right += `<div class="xlead"><h2 class="xans">${sentence(P, m, h.text, false)}</h2>${h.sub ? `<p class="xsub">${esc(h.sub)}</p>` : ""}</div>${nx ? "" : freeChart(P, m, ev)}`;
   }
   // Enough spare sun for the car right now, while it is not charging.
   const sun = P._data.surplus_w;
@@ -898,8 +898,8 @@ export const CARX_STYLE = `
   color:color-mix(in srgb,var(--ev) 55%,var(--ink));background:color-mix(in srgb,var(--ev) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--ev) 38%,transparent)}
 .xchip svg{flex:none;opacity:.75}.xchip[aria-expanded=true] svg{transform:rotate(180deg)}
 .xchip:hover{background:color-mix(in srgb,var(--ev) 20%,var(--surface))}
-.xtl{margin-top:16px;padding-top:22px}
-.xplot{position:relative;height:150px;border-bottom:1px solid var(--rule-strong)}
+.xtl{margin-top:16px;padding-top:18px}
+.xplot{position:relative;height:104px;border-bottom:1px solid var(--rule-strong)}
 .xnight{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--ink) 4%,transparent)}
 .xchgb{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--ev) 13%,transparent);box-shadow:inset 2px 0 0 color-mix(in srgb,var(--ev) 55%,transparent),inset -2px 0 0 color-mix(in srgb,var(--ev) 55%,transparent)}
 .xsunf{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.xsunf path{fill:color-mix(in srgb,var(--pv) 20%,transparent)}
@@ -920,9 +920,9 @@ export const CARX_STYLE = `
 .xdep{position:absolute;right:0;top:-2px;transform:translateY(-100%);padding:2px 7px;border-radius:5px;background:var(--ink);color:var(--surface);font-size:12px;font-weight:600;white-space:nowrap}
 .xplot.dep::after{content:"";position:absolute;right:0;top:-4px;bottom:0;border-right:2px dashed var(--ink)}
 .xplot::before{content:"";position:absolute;left:0;top:-4px;bottom:0;width:2px;background:var(--ink);z-index:1}
-.xax{position:relative;height:18px;margin-top:4px;font:12px var(--sans);color:var(--mute);font-variant-numeric:tabular-nums}
+.xax{position:relative;height:16px;margin-top:2px;font:12px var(--sans);color:var(--mute);font-variant-numeric:tabular-nums}
 .xax span{position:absolute;white-space:nowrap}
-.xleg{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:12px;color:var(--mute)}
+.xleg{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:2px;font-size:12px;color:var(--mute)}
 .xleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .xleg i.pv{background:var(--pv)}.xleg i.chgb{background:color-mix(in srgb,var(--ev) 18%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ev) 55%,transparent)}.xleg i.grid{background:var(--grid)}.xleg i.prl{height:2px;width:14px;border-radius:1px;background:var(--ink);vertical-align:3px}
 .xleg i.capl{height:0;width:14px;border-top:2px dashed var(--warnc);border-radius:0;vertical-align:3px}
@@ -1058,7 +1058,8 @@ export const CARX_STYLE = `
 .xeyeh{display:flex;align-items:center;gap:6px;margin:14px 0 0}.xeyeh .xeyebrow{margin:0}
 .xnote{display:flex;align-items:center;gap:6px;margin:8px 0 0;font-size:13px;color:var(--mute)}.xnote.sun svg{flex:none;color:var(--pv)}.car.x.vb .xright .stats{margin-top:14px}
 .xleft{min-width:0}.xright{min-width:0;border-left:1px solid var(--rule);padding-left:32px}
-.xright .xans{font-size:clamp(18px,1.7vw,22px)}.xright .xtl{margin-top:10px}
+.xright .xans{font-size:clamp(17px,1.4vw,19px)}.xright .xtl{margin-top:4px}
+.xlead{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin-top:2px}.xright .xlead>.xans,.xlead>.xwhy,.xlead>.xsub{margin:0}
 .xright .stats{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
 .xq{padding:14px 0;border-bottom:1px solid var(--rule)}.xq:last-child{border-bottom:0}
 .xq .autob{margin:0}
@@ -1219,8 +1220,10 @@ export const CARX_STYLE = `
 .xcapc{display:inline-flex;align-items:center;gap:4px}
 .xclr{appearance:none;border:0;background:none;cursor:pointer;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--mute)}.xclr:hover{background:var(--surface-alt);color:var(--ink)}
 .xmini{flex-basis:100%;display:flex;align-items:flex-end;gap:1px;height:26px}
-.xmini i{flex:1;background:color-mix(in srgb,var(--grid) 30%,var(--surface));border-radius:1px}.xmini i.in{background:var(--ev)}
+.xmini i{flex:1;align-self:stretch;position:relative}
+.xmini i::before{content:"";position:absolute;left:0;right:0;bottom:0;height:var(--h);background:color-mix(in srgb,var(--grid) 30%,var(--surface));border-radius:1px}.xmini i.in::before{background:var(--ev)}
+.xmini i:hover::before{box-shadow:inset 0 0 0 1px var(--ink)}
 @media (max-width:960px){.xcols{grid-template-columns:minmax(0,1fr)}.xright{border-left:0;padding-left:0;border-top:1px solid var(--rule)}}
-@media (max-width:600px){.xday .dt{display:none}.xday .dt2{display:inline}.xday em.xcal2{display:none}.xdays{gap:4px}.xday b{font-size:12px}.xday em{font-size:11px}.xed .xrow,.xed .xgoal{width:100%}.xed{row-gap:10px}.xplot{height:120px}
+@media (max-width:600px){.xday .dt{display:none}.xday .dt2{display:inline}.xday em.xcal2{display:none}.xdays{gap:4px}.xday b{font-size:12px}.xday em{font-size:11px}.xed .xrow,.xed .xgoal{width:100%}.xed{row-gap:10px}.xplot{height:96px}
   .xtab{font-size:12px}.xses>.xsh{grid-template-columns:minmax(0,1fr)}.xses .k{justify-content:flex-start;text-align:left}}
 `;
