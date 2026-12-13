@@ -15,6 +15,7 @@ from ..const import (
     DEFAULT_FEED_IN_CT, DEFAULT_PRICE_CT, HISTORY_TTL_S, PRICE_UNITS,
 )
 from ..balance import async_get_balance
+from ..tariff_data import async_get_tariff
 from ..carstate import consumption
 from ..charger import VOLTS
 from ..sessions import SessionTracker, rollup, summary
@@ -260,6 +261,18 @@ class ChargesMixin:
             result = await async_get_balance(self.hass, self)
             self._balance = (key, result)
         self.async_update_listeners()  # the tariff tip depends on it
+        return result
+
+    async def async_tariff(self) -> dict[str, Any]:
+        """Fixed against dynamic over the past year, kept until there is a new hour or day."""
+        now = dt_util.now()
+        key = (now.date(), (dt_util.utcnow() - BALANCE_LAG).replace(minute=0, second=0, microsecond=0))
+        async with self._balance_lock:
+            if self._tariff and self._tariff[0] == key:
+                return self._tariff[1]
+            result = await async_get_tariff(self.hass, self)
+            if result.get("state") != "waiting" and not result.get("fetch_failed"):
+                self._tariff = (key, result)
         return result
 
     def feed_in_eur_kwh(self) -> float:

@@ -16,11 +16,12 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, CONF_HOUSE_POWER, CONF_PRICE_ENTITY, DEFAULT_DYN_SURCHARGE_CT,
-    PRICE_UNITS,
+    CONF_BASE_FEE, CONF_DYN_BASE_FEE, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, CONF_DYN_VAT, CONF_HOUSE_POWER,
+    CONF_PRICE_ENTITY, DEFAULT_DYN_SURCHARGE_CT, DEFAULT_DYN_VAT, PRICE_UNITS,
 )
 from .history import Series, _hours, _inputs_at, _power_ids, async_statistics, price_function
 from .model import compute
+from .tariff import MONTH_H
 
 PriceAt = Callable[[datetime], float | None]
 
@@ -94,6 +95,9 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
         "series": [{"k": k, **{n: r(v, 2) for n, v in b.items()}} for k, b in buckets.items()] if bucket else None,
     }
     if dyn_hours:
+        # The monthly base fees, for the share of the month the hours make up.
+        acc["fix_cov"] += float(conf.get(CONF_BASE_FEE) or 0) * dyn_hours / MONTH_H
+        acc["dyn_cov"] += float(conf.get(CONF_DYN_BASE_FEE) or 0) * dyn_hours / MONTH_H
         out["dynamic"] = {
             "hours": dyn_hours,
             "import_kwh": r(acc["dyn_kwh"]),
@@ -137,6 +141,7 @@ def dynamic_price_function(hass: HomeAssistant, conf: dict[str, Any], means: dic
     if factor is None:
         return None
     surcharge = float(conf.get(CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT)) / 100
+    factor *= 1 + float(conf.get(CONF_DYN_VAT, DEFAULT_DYN_VAT)) / 100
     series = means.get(eid, {})
 
     def dyn_at(t: datetime) -> float | None:

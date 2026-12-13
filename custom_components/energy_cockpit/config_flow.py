@@ -13,6 +13,7 @@ from homeassistant.helpers import entity_registry as er, selector as sel
 
 from .const import (
     CONF_GRID_CURRENT, CONF_GRID_FUSE, CONF_GRID_LIMIT,
+    CONF_BASE_FEE, CONF_DYN_BASE_FEE, CONF_DYN_VAT, CONF_OFFER_BASE_FEE, CONF_OFFER_PRICE, CONF_SPOT_ONLINE,
     BALCONY_SETTINGS, BATTERY_SETTINGS, CONF_EV_MAX_CURRENT, CONF_EV_MIN_CURRENT, CONF_EV_START_DELAY, CONF_EV_STOP_DELAY,
     DEFAULT_EV_START_DELAY, DEFAULT_EV_STOP_DELAY, CONF_EV_ON_STOP, CONF_EV_FAILSAFE, DEFAULT_EV_ON_STOP, ON_STOP_CHOICES,
     CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT,
@@ -34,6 +35,7 @@ from .const import (
 from .model import SETTING_UNITS, UNIT_FACTORS
 
 POWER = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="power"))
+EURO_MONTH = sel.NumberSelector(sel.NumberSelectorConfig(min=0, max=100, step=0.01, unit_of_measurement="€", mode=sel.NumberSelectorMode.BOX))
 CURRENT_SENSORS = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="current", multiple=True))
 GRID_KW = sel.NumberSelector(sel.NumberSelectorConfig(min=1, max=200, step=0.1, unit_of_measurement="kW", mode=sel.NumberSelectorMode.BOX))
 POWER_MULTI = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="power", multiple=True))
@@ -203,6 +205,12 @@ def tariff_schema(v: dict[str, Any]) -> vol.Schema:
         _opt(CONF_FEED_IN_ENTITY, v): PRICE_ENTITY,
         _opt(CONF_DYN_PRICE_ENTITY, v): PRICE_ENTITY,
         vol.Required(CONF_DYN_SURCHARGE, default=v.get(CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT)): CENT,
+        _opt(CONF_DYN_VAT, v): PERCENT,
+        _opt(CONF_DYN_BASE_FEE, v): EURO_MONTH,
+        _opt(CONF_BASE_FEE, v): EURO_MONTH,
+        _opt(CONF_OFFER_PRICE, v): CENT,
+        _opt(CONF_OFFER_BASE_FEE, v): EURO_MONTH,
+        _opt(CONF_SPOT_ONLINE, v): SWITCH,
     })
 
 

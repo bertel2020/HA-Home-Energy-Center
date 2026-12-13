@@ -151,6 +151,14 @@ CONF_DYN_SURCHARGE: Final = "dynamic_surcharge"  # ct/kWh on top: grid fees, tax
 DEFAULT_PRICE_CT: Final = 30.0
 DEFAULT_FEED_IN_CT: Final = 8.0
 DEFAULT_DYN_SURCHARGE_CT: Final = 20.0
+# Tariff comparison: VAT on the spot price, monthly base fees, a fixed offer, fetching past prices.
+CONF_DYN_VAT: Final = "dynamic_vat"
+CONF_BASE_FEE: Final = "base_fee"
+CONF_DYN_BASE_FEE: Final = "dynamic_base_fee"
+CONF_OFFER_PRICE: Final = "offer_price"  # ct/kWh of a fixed offer, for those on a dynamic tariff
+CONF_OFFER_BASE_FEE: Final = "offer_base_fee"
+CONF_SPOT_ONLINE: Final = "spot_online"
+DEFAULT_DYN_VAT: Final = 19.0
 DEFAULT_EV_TARGET: Final = 80
 DEFAULT_EV_MAX_KW: Final = 11.0
 # 6 A on one phase is the smallest current most wallboxes can charge with.
@@ -204,6 +212,7 @@ HISTORY_TTL_S: Final = 300
 WS_EV_CONTROL: Final = f"{DOMAIN}/ev_control"
 WS_EV_SCHEDULE: Final = f"{DOMAIN}/ev_schedule"
 WS_BANK: Final = f"{DOMAIN}/bank"
+WS_TARIFF: Final = f"{DOMAIN}/tariff"
 WS_HOUSE: Final = f"{DOMAIN}/house"
 WS_BALANCE: Final = f"{DOMAIN}/balance"
 WS_SESSIONS: Final = f"{DOMAIN}/sessions"

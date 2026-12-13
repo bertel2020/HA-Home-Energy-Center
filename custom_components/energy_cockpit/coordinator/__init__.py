@@ -39,6 +39,7 @@ from ..events import EventLog
 from ..sessions import SessionTracker
 from ..roles import all_pv, bank_power, bank_pv
 from ..homecontrol import LoadCap
+from ..spot import SpotHistory
 from ..model import Inputs, Snapshot, compute, cost_rate
 from .balcony import BalconyMixin
 from .base import BaseMixin
@@ -97,6 +98,8 @@ class EnergyCockpitCoordinator(
         self._history: tuple[Any, Any, dict[str, Any]] | None = None
         self._balance: tuple[Any, dict[str, Any]] | None = None  # (day and hour it counts up to, result)
         self._balance_lock = asyncio.Lock()
+        self._tariff: tuple[Any, dict[str, Any]] | None = None  # the same for the tariff comparison
+        self.spot_history = SpotHistory(hass)
         # Charging scheduler: what the user asked for (stored) and what it did (memory only).
         self._store: Store[dict[str, Any]] = Store(hass, SCHEDULE_STORE_VERSION, f"{DOMAIN}.ev_schedule")
         # last_set: the mode this scheduler wrote last; restore: what to put back when it lets go.

@@ -265,14 +265,21 @@ const SECTIONS = [
     { k: "switched", kind: "onoff", multi: true, help: true },
   ] },
   { id: "tariff", color: "faint", tiles: [
-    { id: "price", ui: "euro", keys: ["price"] },
+    { id: "price", ui: "euro", keys: ["price", "base_fee"] },
     { id: "feed_in", ui: "euro", keys: ["feed_in"] },
-    { id: "dynamic", ui: "history", keys: ["dynamic_price_entity", "dynamic_surcharge"], opt: true },
+    { id: "dynamic", ui: "history", keys: ["dynamic_price_entity", "dynamic_surcharge", "dynamic_vat", "dynamic_base_fee", "spot_online"], opt: true, any: true },
+    { id: "offer", ui: "euro", keys: ["offer_price", "offer_base_fee"], opt: true, any: true },
   ], fields: [
     { k: "price", t: "num", unit: "ct/kWh", min: 0, max: 200, step: 0.01, def: 30, help: true, ent: "price" },
     { k: "feed_in", t: "num", unit: "ct/kWh", min: 0, max: 200, step: 0.01, def: 8, help: true, ent: "price" },
     { k: "dynamic_price_entity", kind: "price", help: true },
-    { k: "dynamic_surcharge", t: "num", unit: "ct/kWh", min: 0, max: 200, step: 0.01, def: 20, when: "dynamic_price_entity", help: true },
+    { k: "dynamic_surcharge", t: "num", unit: "ct/kWh", min: 0, max: 200, step: 0.01, def: 20, help: true },
+    { k: "base_fee", t: "num", unit: "€", min: 0, max: 100, step: 0.01, help: true },
+    { k: "dynamic_vat", t: "num", unit: "%", min: 0, max: 100, step: 1, def: 19, help: true },
+    { k: "dynamic_base_fee", t: "num", unit: "€", min: 0, max: 100, step: 0.01, help: true },
+    { k: "spot_online", t: "bool", help: true },
+    { k: "offer_price", t: "num", unit: "ct/kWh", min: 0, max: 200, step: 0.01, help: true },
+    { k: "offer_base_fee", t: "num", unit: "€", min: 0, max: 100, step: 0.01, help: true },
   ] },
 ];
 // Power roles that feed the balance: one sensor may hold only one of them.

@@ -1,0 +1,133 @@
+"""Collect the past year for the tariff comparison and run it."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
+
+from .const import (
+    CONF_BASE_FEE, CONF_DYN_BASE_FEE, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, CONF_DYN_VAT, CONF_GRID_INVERT,
+    CONF_GRID_POWER, CONF_OFFER_BASE_FEE, CONF_OFFER_PRICE, CONF_PRICE_ENTITY, CONF_SPOT_ONLINE, DEFAULT_DYN_SURCHARGE_CT,
+    DEFAULT_DYN_VAT, PRICE_UNITS,
+)
+from .history import _hours, _inputs_at, async_statistics, price_function
+from .prices import hourly_prices
+from .spot import spot_zone
+from .tariff import DEFAULT_READY_H, MIN_DAYS, Hour, compare, compare_dynamic, full_days, shift_car
+
+
+def _factor(hass: HomeAssistant, entity_id: str | None) -> float | None:
+    state = hass.states.get(entity_id) if entity_id else None
+    return PRICE_UNITS.get(str((state.attributes if state else {}).get("unit_of_measurement", "")).replace(" ", "").lower())
+
+
+def own_tariff_is_dynamic(hass: HomeAssistant, conf: dict[str, Any]) -> bool:
+    """The own price entity lists the coming hours at more than one price."""
+    state = hass.states.get(conf[CONF_PRICE_ENTITY]) if conf.get(CONF_PRICE_ENTITY) else None
+    return state is not None and len(set(hourly_prices(state, dt_util.now()).values())) > 1
+
+
+async def async_get_tariff(hass: HomeAssistant, coordinator: Any) -> dict[str, Any]:
+    """The comparison, or what is missing for it."""
+    if "recorder" not in hass.config.components:
+        return {"available": False}
+    conf = coordinator.conf
+    tz = dt_util.get_default_time_zone()
+    now = dt_util.now()
+    month = dt_util.start_of_local_day(now).replace(day=1)
+    start = month.replace(year=month.year - (month.month < 12), month=month.month % 12 + 1)  # 11 months back
+    mode = "dynamic" if own_tariff_is_dynamic(hass, conf) else "fixed"
+    zone = spot_zone(hass)
+    online = bool(conf.get(CONF_SPOT_ONLINE)) and zone is not None
+    out: dict[str, Any] = {"available": True, "mode": mode, "online_possible": zone is not None}
+    spot_id = conf.get(CONF_DYN_PRICE_ENTITY)
+    if mode == "fixed" and not online and not spot_id:
+        return {**out, "state": "setup", "need": "spot"}
+    if mode == "dynamic" and not conf.get(CONF_OFFER_PRICE):
+        return {**out, "state": "setup", "need": "offer"}
+
+    other = {conf.get(CONF_PRICE_ENTITY), spot_id} - {None}
+    end = now.astimezone(dt_util.UTC).replace(minute=0, second=0, microsecond=0)
+    means = await async_statistics(hass, conf, start, now, power={conf[CONF_GRID_POWER]}, other=other)
+
+    spot: dict[datetime, float] = {}
+    source = "own"
+    if mode == "fixed":
+        factor = _factor(hass, spot_id)
+        if spot_id and factor is not None:
+            spot = {t: v * factor for t, v in means.get(spot_id, {}).items()}
+            source = "sensor"
+        if online:
+            fetched = await coordinator.spot_history.async_prices(zone, dt_util.as_utc(start))
+            if fetched:
+                spot.update(fetched)
+                source = "online"
+            out["fetch_failed"] = coordinator.spot_history.failed
+
+    price = price_function(coordinator, means)
+    price_id, own_factor = conf.get(CONF_PRICE_ENTITY), _factor(hass, conf.get(CONF_PRICE_ENTITY))
+    offer = float(conf.get(CONF_OFFER_PRICE) or 0) / 100
+    hours: list[Hour] = []
+    for t in _hours(start, end):
+        grid = _inputs_at(conf, means, t).grid
+        if grid is None:
+            continue
+        kwh = max(0.0, grid) / 1000
+        if mode == "fixed":
+            if (s := spot.get(t)) is None or not price.known(t):
+                continue
+            hours.append(Hour(t, kwh, price(t), s))
+        else:
+            value = means.get(price_id, {}).get(t)
+            if value is None or own_factor is None:
+                continue
+            hours.append(Hour(t, kwh, offer, value * own_factor))
+
+    days = full_days(hours, tz)
+    kwh = sum(h.kwh for h in hours)
+    if days < MIN_DAYS or kwh <= 0:
+        return {**out, "state": "waiting", "days": days, "need_days": MIN_DAYS, "source": source}
+
+    seen = {h.t.astimezone(tz).month for h in hours}
+    months = {h.t.astimezone(tz).strftime("%Y-%m") for h in hours}
+    out.update(
+        state="result", source=source, hours=len(hours), total_hours=len(list(_hours(start, end))),
+        days=days, first=hours[0].t.astimezone(tz).strftime("%Y-%m"), last=hours[-1].t.astimezone(tz).strftime("%Y-%m"),
+        preliminary=days < 360, winter_missing=not seen & {12, 1, 2}, month_count=len(months),
+        price_flat=bool(getattr(price, "flat", False)) or not price_id,
+    )
+    sessions = [s for s in coordinator.sessions.sessions if not s.get("other")]
+    if mode == "fixed":
+        week = coordinator.sched.get("week") or []
+
+        def ready_hour(day: date) -> int:
+            entry = week[day.weekday()] if len(week) == 7 else None
+            try:
+                return int(str(entry["t"]).split(":")[0])
+            except (KeyError, TypeError, ValueError):
+                return DEFAULT_READY_H
+
+        surcharge_ct = float(conf.get(CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT))
+        vat = float(conf.get(CONF_DYN_VAT, DEFAULT_DYN_VAT)) / 100
+        max_kw = coordinator.ev_max_kw()
+        moved = await hass.async_add_executor_job(shift_car, sessions, spot.get, max_kw, ready_hour, tz)
+        result = await hass.async_add_executor_job(lambda: compare(
+            hours, surcharge=surcharge_ct / 100, vat=vat, base_fix=float(conf.get(CONF_BASE_FEE) or 0),
+            base_dyn=float(conf.get(CONF_DYN_BASE_FEE) or 0), shift=moved, tz=tz))
+        out.update(surcharge_ct=surcharge_ct, surcharge_guessed=surcharge_ct == DEFAULT_DYN_SURCHARGE_CT,
+                   base_fix=conf.get(CONF_BASE_FEE), base_dyn=conf.get(CONF_DYN_BASE_FEE))
+    else:
+        car: dict[datetime, float] = {}
+        for s in sessions:
+            for row in s.get("slots") or []:
+                t = datetime.fromisoformat(row[0]).astimezone(dt_util.UTC)
+                car[t] = car.get(t, 0.0) + row[3]
+        result = await hass.async_add_executor_job(lambda: compare_dynamic(
+            hours, base_own=float(conf.get(CONF_BASE_FEE) or 0), offer=offer,
+            base_offer=float(conf.get(CONF_OFFER_BASE_FEE) or 0), car=car, tz=tz))
+        out.update(offer_ct=offer * 100, base_offer=conf.get(CONF_OFFER_BASE_FEE), base_own=conf.get(CONF_BASE_FEE))
+    out.update(result or {})
+    return out

@@ -17,7 +17,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .config_flow import clean, full_schema, validate
 from .const import (
-    CONF_EV_MODE_ENTITY, CONF_PV_EXTRAS, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_BALANCE, WS_CONFIG,
+    CONF_EV_MODE_ENTITY, CONF_PV_EXTRAS, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_BALANCE, WS_CONFIG, WS_TARIFF,
     WS_BANK, WS_CONFIG_SET, WS_HOUSE, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_HISTORY, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST,
 )
 from .model import UNIT_FACTORS
@@ -35,6 +35,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_bank)
     websocket_api.async_register_command(hass, ws_house)
     websocket_api.async_register_command(hass, ws_balance)
+    websocket_api.async_register_command(hass, ws_tariff)
     websocket_api.async_register_command(hass, ws_sessions)
     websocket_api.async_register_command(hass, ws_sessions_period)
     websocket_api.async_register_command(hass, ws_config)
@@ -253,6 +254,19 @@ async def ws_house(
         return
     await coordinator.async_set_house({k: v for k, v in msg.items() if k in ("battery", "devices")})
     connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_TARIFF})
+@websocket_api.async_response
+async def ws_tariff(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Fixed against dynamic tariff over the past year."""
+    coordinator = _coordinator(hass)
+    if coordinator is None:
+        connection.send_result(msg["id"], {"available": False})
+        return
+    connection.send_result(msg["id"], await coordinator.async_tariff())
 
 
 @websocket_api.websocket_command({vol.Required("type"): WS_BALANCE})
