@@ -29,7 +29,7 @@ CONF_EV_CAR_LIMIT: Final = "ev_car_limit"  # the car's own charge limit (read on
 CONF_EV_MODE_ENTITY: Final = "ev_mode_entity"  # e.g. evcc charge mode (select)
 CONF_EV_CONNECTED: Final = "ev_connected"  # binary_sensor (on: plugged in) or the wallbox status (A to F, words)
 CONF_EV_CAR_PLUGGED: Final = "ev_car_plugged"  # the car's own plug sensor: plugged in anywhere, not only here
-# Own wallbox control (replaces evcc): the charging current and a way to start and stop charging.
+# Own wallbox control: the charging current and a way to start and stop charging.
 CONF_EV_CURRENT: Final = "ev_current"  # number (A), e.g. Keba charging current
 CONF_EV_ENABLE: Final = "ev_enable"  # switch / input_boolean, or a button that starts charging
 CONF_EV_DISABLE: Final = "ev_disable"  # button that stops charging, with a start button

@@ -92,7 +92,7 @@ class SpeedSelect(_ScheduleSelect):
 
 
 class ChargeModeSelect(CoordinatorEntity[EnergyCockpitCoordinator], SelectEntity):
-    """Off, solar only or now: what the cockpit does with the wallbox. Replaces the evcc mode.
+    """Off, solar only or now: what the cockpit does with the wallbox.
 
     The charging automation switches it by the plan; set by hand, the automation pauses until
     the next appointment, as with any charge mode.

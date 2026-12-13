@@ -31,8 +31,8 @@ Live-Energiefluss deines Hauses als eigene Seite in der Home-Assistant-Seitenlei
 - **Ausfälle sichtbar:** Liefert der Netzzähler keine Werte, springt ein optionaler Hauszähler ein, und die Seite sagt das deutlich.
 - **Deutsch und Englisch:** Das Panel folgt der Sprache von Home Assistant.
 - **Sensoren:** Hausverbrauch, nicht erfasster Verbrauch, Autarkie, PV-Überschuss, Netzkosten pro Stunde, „Genug Sonne fürs Auto“ und „Sonnenanteil beim Laden“ (Anteil Sonne inkl. Hausakku an den Ladungen dieses Monats, die letzte Ladung in den Attributen), nutzbar in Automationen.
-- **Wallbox selbst regeln (statt evcc):** Mit dem Ladestrom der Wallbox (Zahl in A) und einem Schalter oder zwei Tasten für Start und Stopp regelt das Cockpit die Wallbox selbst. Dafür gibt es die Auswahl-Entität **Lademodus**: *Aus*, *Nur Sonne* (Ladestrom folgt dem Überschuss, Start nach einer Minute mit genug Sonne, Stopp nach drei Minuten ohne), *Sonne + Minimum* (immer mit dem kleinsten Strom, mehr mit Überschuss) und *Sofort* (höchster Strom). Am Ladeziel hört es auf. Mit einer Phasenumschaltung lädt es bei wenig Sonne auf einer Phase und schaltet bei genug Sonne wieder auf drei; geschaltet wird nur bei gestoppter Ladung, und greift das Umschalten dreimal nicht, lädt es eine Stunde auf den bisherigen Phasen weiter. Dasselbe gilt, wenn sich die Ladung dafür nicht sicher anhalten lässt: Ohne Leistungswert wird nicht umgeschaltet. Übernimmt die Wallbox den Ladestrom nicht und würde mit mehr laden als vorgesehen, startet das Cockpit nicht oder hält an und zeigt den Grund; ebenso, wenn sich die Ladung nicht starten oder anhalten lässt. Schaltet jemand anderes die Wallbox (App, Taster, eine Automation), erkennt das Cockpit das und hält sich heraus, bis eine Kachel gewählt wird. Fehler und Status der Wallbox zeigt es an, ebenso ein Auto, das trotz Freigabe nichts nimmt. evcc wird dafür nicht mehr gebraucht und darf die Wallbox nicht gleichzeitig steuern.
-- **Probebetrieb:** Unter Auto › Einstellungen lässt sich der Probebetrieb einschalten. Das Cockpit rechnet dann alles wie sonst, schaltet aber weder die Wallbox noch das Ladelimit im Auto. Unter den Kacheln steht, was es jetzt tun würde und was die Wallbox tut, dazu wie oft sich beide einig waren. Im Verlauf steht jeder Start, Stopp und Phasenwechsel, den es ausgelöst hätte. So lässt es sich neben evcc ausprobieren, bevor es die Wallbox übernimmt.
+- **Wallbox selbst regeln:** Mit dem Ladestrom der Wallbox (Zahl in A) und einem Schalter oder zwei Tasten für Start und Stopp regelt das Cockpit die Wallbox selbst. Dafür gibt es die Auswahl-Entität **Lademodus**: *Aus*, *Nur Sonne* (Ladestrom folgt dem Überschuss, Start nach einer Minute mit genug Sonne, Stopp nach drei Minuten ohne), *Sonne + Minimum* (immer mit dem kleinsten Strom, mehr mit Überschuss) und *Sofort* (höchster Strom). Am Ladeziel hört es auf. Mit einer Phasenumschaltung lädt es bei wenig Sonne auf einer Phase und schaltet bei genug Sonne wieder auf drei; geschaltet wird nur bei gestoppter Ladung, und greift das Umschalten dreimal nicht, lädt es eine Stunde auf den bisherigen Phasen weiter. Dasselbe gilt, wenn sich die Ladung dafür nicht sicher anhalten lässt: Ohne Leistungswert wird nicht umgeschaltet. Übernimmt die Wallbox den Ladestrom nicht und würde mit mehr laden als vorgesehen, startet das Cockpit nicht oder hält an und zeigt den Grund; ebenso, wenn sich die Ladung nicht starten oder anhalten lässt. Schaltet jemand anderes die Wallbox (App, Taster, eine Automation), erkennt das Cockpit das und hält sich heraus, bis eine Kachel gewählt wird. Fehler und Status der Wallbox zeigt es an, ebenso ein Auto, das trotz Freigabe nichts nimmt. Eine andere Steuerung wie evcc darf die Wallbox dann nicht gleichzeitig steuern.
+- **Probebetrieb:** Unter Auto › Einstellungen lässt sich der Probebetrieb einschalten. Das Cockpit rechnet dann alles wie sonst, schaltet aber weder die Wallbox noch das Ladelimit im Auto. Unter den Kacheln steht, was es jetzt tun würde und was die Wallbox tut, dazu wie oft sich beide einig waren. Im Verlauf steht jeder Start, Stopp und Phasenwechsel, den es ausgelöst hätte. So lässt es sich neben einer bestehenden Steuerung ausprobieren, bevor es die Wallbox übernimmt.
 - **Wenn das Cockpit aufhört:** Fährt Home Assistant herunter oder wird das Cockpit deaktiviert oder gelöscht, lässt es die Wallbox so zurück, wie in der Kachel *Start und Stopp* eingestellt. *Passend zum Modus* heißt: *Sofort* lädt weiter, *Sonne + Minimum* bleibt beim kleinsten Strom, alles andere hält an, damit nichts ungewollt aus dem Netz lädt. Beim Speichern der Einstellungen läuft eine Ladung ohne Pause weiter. Nur wenn dabei die Steuerentitäten der Wallbox oder der Solarbank wechseln oder wegfallen, gibt das Cockpit das bisherige Gerät vorher so zurück, als würde es aufhören, und sagt es, wenn das nicht ging. Nach einem Neustart hält das Cockpit eine laufende Ladung nicht an, bevor der Plan wieder steht (höchstens zwei Minuten). Gegen ein hängendes Home Assistant hilft nur die Wallbox selbst: Ein optionales Skript *Rückfall der Wallbox* bekommt `timeout` (Sekunden, 0 heißt aus) und `current` (Ampere, 0 heißt anhalten); solange die Wallbox lädt, schickt das Cockpit seinen Ladestrom mindestens jede Minute erneut. Beispiel für eine KEBA mit der Integration, die `keba.set_failsafe` pro Gerät anbietet (die KEBA fällt höchstens auf 6 A, anhalten kann ihr Rückfall nicht):
 
   ```yaml
@@ -54,20 +54,28 @@ Live-Energiefluss deines Hauses als eigene Seite in der Home-Assistant-Seitenlei
 
 ## Installation
 
-### Über HACS (empfohlen)
+### Über den Marketplace (empfohlen)
 
-[![HACS-Repository in My Home Assistant öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=bertel2020&repository=HA-Energy-Cockpit&category=integration)
+[![Repository in My Home Assistant öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=bertel2020&repository=HA-Energy-Cockpit&category=integration)
 [![Energy Cockpit zu My Home Assistant hinzufügen](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=energy_cockpit)
 
-1. Über den ersten Button das Energy-Cockpit-Repository in HACS öffnen.
-2. **Energy Cockpit** herunterladen und Home Assistant neu starten.
-3. Über den zweiten Button die Integration hinzufügen. Alternativ in Home
-   Assistant **Einstellungen → Geräte & Dienste → Integration hinzufügen →
-   Energy Cockpit** öffnen.
+Ab Home Assistant 2026.11 ist der Marketplace (früher HACS) eingebaut.
 
-Falls der erste Button nicht funktioniert, in HACS unter **Integrationen →
-Benutzerdefinierte Repositories** `https://github.com/bertel2020/HA-Energy-Cockpit`
-als Kategorie **Integration** eintragen.
+1. Über den ersten Button das Energy-Cockpit-Repository im Marketplace öffnen.
+2. **Install** wählen. Verlangt Home Assistant unter **Einstellungen →
+   Reparaturen** einen Neustart, neu starten.
+3. Öffnet sich die Einrichtung nicht von selbst, über den zweiten Button die
+   Integration hinzufügen. Alternativ in Home Assistant **Einstellungen →
+   Geräte & Dienste → Integration hinzufügen → Energy Cockpit** öffnen.
+
+Falls der erste Button nicht funktioniert, unter **Einstellungen → Marketplace**
+oben rechts **Add from link** wählen und
+`https://github.com/bertel2020/HA-Energy-Cockpit` eintragen. Dafür fragt Home
+Assistant einmalig nach einer Anmeldung bei GitHub.
+
+Vor Home Assistant 2026.11 geht es über [HACS](https://hacs.xyz): das Repository
+unter **Benutzerdefinierte Repositories** als Kategorie **Integration**
+eintragen, herunterladen und Home Assistant neu starten.
 
 ### Manuell
 
@@ -82,7 +90,7 @@ Beim Hinzufügen der Integration gibt es nur einen Bestätigungsschritt. Danach 
 - **Netz:** Netzleistung (Pflicht, positiv bei Bezug), optional die Zählerstände für Bezug und Einspeisung in kWh (Bilanz und Verlauf rechnen dann damit statt mit dem Leistungssensor; ist nur einer eingetragen, ergibt sich die andere Richtung aus ihm und dem Stundenmittel der Leistung) und ein Zähler für das ganze Haus.
 - **Sonne** und **Akku:** PV-Sensoren (einer pro Anlage), Akkuleistung, Ladestand, nutzbare Kapazität und Reserve. Im Dialog jeder PV-Anlage lassen sich unter **Mehr zum Wechselrichter** Ertragszähler, Status, Störung, Nennleistung und Strings ergänzen: Das Detailblatt zeigt dann den Ertrag von heute und diesem Monat, die Auslastung, kWh je kWp und die Strings, eine Störung erscheint als Hinweis. Beim Akku gibt es Störung und Temperatur.
 - **Balkonkraftwerk:** ein eigener Bereich, auch neben Dachanlage und Hausakku. Ohne Speicher genügt die Solarleistung. Mit Speicher (zum Beispiel einer Anker Solarbank) kommen seine Abgabe ans Haus, Ladestand, Kapazität, Reserve und maximale Abgabe dazu, auf Wunsch die Steuerung und die Prognose der Module. Im Energiefluss ist es eine Kachel mit Solarleistung, Ladestand und Abgabe. Wer seine Solarbank bisher unter *Akku* eingetragen hatte, findet sie nach dem Update hier wieder.
-- **Auto & Wallbox:** Wallbox-Leistung, Ladestand und Akkukapazität, ein Sensor oder der Status der Wallbox für „eingesteckt“ und zum Regeln Ladestrom, Laden starten/stoppen und Phasen (bei einer Keba P30 zum Beispiel `number.…_charging_current`, `button.…_enable` und `button.…_disable`). Wer weiter evcc nutzt, trägt stattdessen in der Kachel *Ladeleistung* den evcc-Lademodus ein. Ebenfalls in den Kacheln, alle optional: weitere Quellen für den Ladestand, „Fahrzeugdaten aktualisieren“, das Ladelimit im Auto (mit „Limit im Auto anheben“), Verbrauch aus einer Entität, Kilometerstand, Phasenumschaltung, Zählerstand der Wallbox, Fehler und Status der Wallbox, Abfahrten aus einem Kalender, Hinweis an ein Display und der CO₂-Sensor für „Grünster Strom“.
+- **Auto & Wallbox:** Wallbox-Leistung, Ladestand und Akkukapazität, ein Sensor oder der Status der Wallbox für „eingesteckt“ und zum Regeln Ladestrom, Laden starten/stoppen und Phasen (bei einer Keba P30 zum Beispiel `number.…_charging_current`, `button.…_enable` und `button.…_disable`). Wer evcc nutzt, trägt stattdessen in der Kachel *Ladeleistung* den evcc-Lademodus ein. Ebenfalls in den Kacheln, alle optional: weitere Quellen für den Ladestand, „Fahrzeugdaten aktualisieren“, das Ladelimit im Auto (mit „Limit im Auto anheben“), Verbrauch aus einer Entität, Kilometerstand, Phasenumschaltung, Zählerstand der Wallbox, Fehler und Status der Wallbox, Abfahrten aus einem Kalender, Hinweis an ein Display und der CO₂-Sensor für „Grünster Strom“.
 - **Verbraucher:** Geräte mit eigenem Zähler. Das Symbol (Wärmepumpe, Heizung, Waschmaschine, Server …) wird aus Icon, Name und Entity-ID erraten. Je Gerät lässt sich zusätzlich ein Energiezähler in kWh eintragen: Die Kachel in den Einstellungen und das Detailblatt zeigen dann den Verbrauch heute und diesen Monat, das Detailblatt auch die Kosten des Netzanteils.
 - **Tarif:** fester Preis und Einspeisevergütung oder ein Preis-Sensor, optional ein Börsenpreis (zum Beispiel EPEX) mit Aufschlag für den Tarifvergleich.
 
