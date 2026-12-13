@@ -155,6 +155,7 @@ def test_a_night_charge_counts_for_both_days_and_old_sessions_are_spread() -> No
     yday = rollup([night], TZ, "day", -1, now=now)
     assert today["total"]["kwh"] == 10.0 and yday["total"]["kwh"] == 10.0
     assert today["total"]["n"] == 1 and today["total"]["cost_eur"] == 2.5
+    assert today["total"]["minutes"] == 120 and yday["total"]["minutes"] == 120  # half the energy, half the time
     assert len(today["bars"]) == 24 and today["bars"][0]["grid"] == 5.0 and today["bars"][2]["grid"] == 0
     assert today["prev"]["kwh"] == 10.0 and today["sessions"][0]["kwh"] == 20
     assert rollup([night], TZ, "week", 0, now=now)["total"]["kwh"] == 20.0

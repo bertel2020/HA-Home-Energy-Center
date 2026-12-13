@@ -3205,7 +3205,7 @@ class EnergyCockpitPanel extends HTMLElement {
       const vs = p && p.kwh >= 0.05 ? Math.round((m.kwh / p.kwh - 1) * 100) : null;
       // The period's sum first, then where it came from as one bar, then the money.
       const cmp = vs == null ? "" : vs === 0 ? t(`evl.same.${q.unit}`) : t(vs > 0 ? "evl.up" : "evl.down", { p: Math.abs(vs), than: t(`evl.than.${q.unit}`) });
-      html += `<div class="evsum"><b>${esc(kwh(m.kwh))}</b><span>${esc([t("evl.sumCharged"), t("evl.count", { n: m.n }), cmp].filter(Boolean).join(", "))}</span></div>`;
+      html += `<div class="evsum"><b>${esc(kwh(m.kwh))}</b><span>${esc([t("evl.sumCharged"), t("evl.count", { n: m.n }), m.minutes >= 0.5 ? t("evl.durSum", { d: this._dur(Math.round(m.minutes)) }) : "", cmp].filter(Boolean).join(", "))}</span></div>`;
       const src = [["pv", "n.sun", m.pv_kwh], ["bat", "n.bat", m.bat_kwh], ["grid", "n.grid", m.grid_kwh]], tot = src.reduce((a, x) => a + (x[2] || 0), 0);
       if (tot > 0) {
         const part = src.filter((x) => x[2] > 0).map(([c, k, v]) => [c, k, v / tot]);

@@ -295,7 +295,7 @@ def _sum(sessions: list[dict[str, Any]], bounds: list[datetime], car: str,
     a, b = edges[0], edges[-1]
     n = len(bounds) - 1
     per = [[0.0, 0.0, 0.0, 0.0] for _ in range(n)]
-    tot = {"n": 0, "pv_kwh": 0.0, "bat_kwh": 0.0, "grid_kwh": 0.0, "cost_eur": 0.0, "noprice_kwh": 0.0, "own_kwh": 0.0}
+    tot = {"n": 0, "pv_kwh": 0.0, "bat_kwh": 0.0, "grid_kwh": 0.0, "cost_eur": 0.0, "noprice_kwh": 0.0, "own_kwh": 0.0, "minutes": 0.0}
     km, chosen = 0.0, []
     for s in sessions:
         if not _of_car(s, car):
@@ -318,8 +318,9 @@ def _sum(sessions: list[dict[str, Any]], bounds: list[datetime], car: str,
         tot["n"] += 1
         for i, k in enumerate(("pv_kwh", "bat_kwh", "grid_kwh", "cost_eur")):
             tot[k] += got[i]
-        if s.get("noprice_kwh") and s.get("kwh"):
-            tot["noprice_kwh"] += s["noprice_kwh"] * kwh / s["kwh"]
+        part = kwh / s["kwh"] if s.get("kwh") else 1.0  # of a session across two periods, its energy's share
+        tot["noprice_kwh"] += s.get("noprice_kwh", 0.0) * part
+        tot["minutes"] += s.get("minutes", 0) * part
         if not s.get("other"):  # km only for the own car, at the consumption of its temperature
             tot["own_kwh"] += kwh
             cons = consumption(s.get("temp_c")) if consumption else None
