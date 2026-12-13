@@ -145,23 +145,22 @@ const SECTIONS = [
     { id: "house", icon: "house", keys: ["house_power"], opt: true },
     { id: "limit", ui: "power", keys: ["grid_limit_kw", "grid_current", "grid_fuse_a"], opt: true, any: true },
     { id: "co2", ui: "leaf", keys: ["ev_co2"], opt: true },
+    { id: "weather", ui: "thermo", keys: ["ev_weather"], opt: true },
   ], fields: [
     { k: "grid_power", kind: "power", req: true, help: true },
     { k: "grid_invert", t: "bool", help: true, sign: "grid_power" },
     { k: "grid_import_energy", kind: "meter", when: "grid_power", help: true },
     { k: "grid_export_energy", kind: "meter", when: "grid_power", help: true },
     { k: "house_power", kind: "power", help: true },
+    { k: "ev_weather", kind: "temp", help: true }, // for the load forecast, snow on the modules and the car in the cold
     { k: "grid_limit_kw", t: "num", unit: "kW", min: 1, max: 200, step: 0.1, help: true },
     { k: "grid_current", kind: "amps", multi: true, help: true },
     { k: "grid_fuse_a", t: "num", unit: "A", min: 1, max: 80, step: 1, help: true },
     { k: "ev_co2", kind: "sensor", when: "ev_power", help: true }, // how clean the grid power is; only charging the car uses it
     { k: "stale_minutes", t: "num", unit: "min", min: 0, max: 60, step: 1, def: 0, help: true, adv: true },
   ] },
-  { id: "sun", color: "pv", list: "pv_power", tiles: [
-    { id: "weather", ui: "thermo", keys: ["ev_weather"], opt: true },
-  ], fields: [
+  { id: "sun", color: "pv", list: "pv_power", fields: [
     { k: "pv_power", kind: "power", multi: true, help: true },
-    { k: "ev_weather", kind: "temp", help: true }, // for snow on the modules and for the car in the cold
   ] },
   { id: "battery", color: "bat-in", tiles: [
     { id: "battery", ui: "battery", start: true, keys: ["battery_power", "battery_invert", "battery_fault", "battery_temp"] },
@@ -728,6 +727,9 @@ export class SettingsView {
   _say(k, id) {
     const st = this.hass.states[id], t = this.t, plain = { val: this._val(id) };
     if (!st || ["unavailable", "unknown"].includes(st.state)) return plain;
+    // A weather entity's state is the sky; what the cockpit reads is its temperature.
+    const temp = k === "ev_weather" && id.startsWith("weather.") ? Number(st.attributes.temperature ?? NaN) : NaN;
+    if (Number.isFinite(temp)) return { val: `${temp.toLocaleString(this._locale, { maximumFractionDigits: 1 })} ${st.attributes.temperature_unit || "°C"}` };
     // With a phase switch the cockpit picks the phases itself; the state of the moment is no setting.
     if (k === "ev_phase_switch") return { val: t("set.tile.ph.both"), long: true };
     const read = { ev_connected: [plugState, "plug"], ev_enable: [onOff, "en"], ev_fault: [onOff, "fault"] }[k], v = read?.[0](st);
