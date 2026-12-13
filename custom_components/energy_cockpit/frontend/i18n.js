@@ -53,7 +53,7 @@ const de = {
   estimated: "geschätzt", na: "nicht verfügbar", offline: "offline", now: "jetzt", target: "Ziel",
 
   // ---------- energy flow ----------
-  "flow.title": "Energiefluss", "flow.live": "jetzt", "view.label": "Darstellung", "view.tiles": "Kacheln", "view.ribbons": "Flussbänder", "hub.ownRest": "eigener Strom", "view.list": "Wer versorgt wen",
+  "flow.title": "Energiefluss", "flow.live": "jetzt", "view.tiles": "Kacheln", "view.ribbons": "Flussbänder", "hub.ownRest": "eigener Strom", "view.list": "Wer versorgt wen",
   "view.motion": "Bewegung", "nav.open": "Menü öffnen", "nav.close": "Menü schließen", "notices": "Meldungen",
   "ntc.new": "neu", "ntc.anom": "Auffällig heute", "ntc.events": "Letzte 24 Stunden", "ntc.noEvents": "Noch nichts passiert, seit Home Assistant läuft.",
   "ntc.setup": ({ n }) => `Einrichtung und Prüfung (${n})`, "ntc.count": ({ n }) => (n === 1 ? "1 neu" : `${n} neu`),
@@ -665,7 +665,7 @@ const en = {
   "n.rest": "Unmetered", "n.restShort": "Rest", "n.more": ({ n }) => `More (${n})`, "n.moreShort": "More", "n.wallbox": "Wallbox",
   estimated: "estimated", na: "unavailable", offline: "offline", now: "now", target: "target",
 
-  "flow.title": "Energy flow", "flow.live": "now", "view.label": "View", "view.tiles": "Tiles", "view.ribbons": "Flow ribbons", "hub.ownRest": "own power", "view.list": "Who powers what",
+  "flow.title": "Energy flow", "flow.live": "now", "view.tiles": "Tiles", "view.ribbons": "Flow ribbons", "hub.ownRest": "own power", "view.list": "Who powers what",
   "view.motion": "Motion", "nav.open": "Open menu", "nav.close": "Close menu", "notices": "Notices",
   "ntc.new": "new", "ntc.anom": "Unusual today", "ntc.events": "Last 24 hours", "ntc.noEvents": "Nothing has happened since Home Assistant started.",
   "ntc.setup": ({ n }) => `Setup and checks (${n})`, "ntc.count": ({ n }) => `${n} new`,

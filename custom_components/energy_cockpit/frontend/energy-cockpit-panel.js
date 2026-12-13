@@ -175,7 +175,6 @@ button.kpi:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ddm button:hover,.ddm button:focus-visible{background:var(--surface-alt)}
 .ddm button svg{flex:none;width:18px;height:18px;color:var(--mute)}
 .ddm button[aria-checked=true]{font-weight:600}.ddm button[aria-checked=true]::after{content:"";margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--accent)}
-.ddm hr{border:0;border-top:1px solid var(--rule);margin:6px 4px}
 .per{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px;margin:0 0 16px}
 .per .step{display:flex;align-items:center;gap:4px}
 .per .step b{min-width:9ch;text-align:center;font-weight:600}
@@ -201,7 +200,6 @@ ${RIBBON_STYLE}
 .strip svg{display:block;width:100%;height:62px}
 .strip input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .strip:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:3px}
-.ddb .vi{display:none}
 .tlo{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:6px 0 0 50px;font-size:14px;color:var(--mute);min-height:30px}
 .tlo output{color:var(--ink);font-family:var(--sans);font-weight:600;font-variant-numeric:tabular-nums}
 .tlo .btn{min-height:30px;padding:0 10px;font-size:13px}
@@ -457,11 +455,10 @@ ${SETTINGS_STYLE}
   main{padding-top:14px}
   .card{padding:14px 12px;border-radius:12px}.flow{padding:10px 10px 12px}
   .flow .chead .ftitle{flex:1 1 100%}
-  /* Phones: the view menu shrinks to its icon and sits with the info button beside the heading; no full screen. */
-  .flow .fhead{position:relative}.flow .fhead>.dd,.flow .fhead>.info{position:absolute;top:0}
-  .flow .fhead>.dd{right:40px}.flow .fhead>.info{right:0}.flow #fsbtn{display:none}
-  .flow .ftitle>small,.flow .ftitle h2{padding-right:96px}
-  .ddb .vi{display:block}.ddb .vl{display:none}.ddb{padding:0 6px 0 10px;gap:2px}
+  /* Phones: the info button sits beside the heading; no full screen. */
+  .flow .fhead{position:relative}.flow .fhead>.info{position:absolute;top:0;right:0}
+  .flow #fsbtn{display:none}
+  .flow .ftitle>small,.flow .ftitle h2{padding-right:52px}
   /* The play button joins the read-out row; bars and prices get the full width. */
   .tl{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px}.tlrow{display:contents}
   .tl .strip{grid-row:1;grid-column:1/-1}.tl .play{grid-row:2;grid-column:1;align-self:start;margin-top:6px}.tl .tlo{grid-row:2;grid-column:2}
@@ -883,13 +880,6 @@ class EnergyCockpitPanel extends HTMLElement {
           <div class="card flow">
             <div class="chead fhead">
               <div class="ftitle"><small id="fwhen" hidden></small><h2 id="head"></h2><ul class="kpis" id="kpis"></ul></div>
-              <div class="dd">
-                <button type="button" class="ddb" id="viewbtn" aria-haspopup="menu" aria-expanded="false" aria-controls="views"></button>
-                <div class="ddm" id="views" role="menu" aria-label="${t("view.label")}" hidden>
-                  ${["tiles", "ribbons", "list"].map((v) => `<button type="button" role="menuitemradio" data-view="${v}" aria-checked="false">${uiIcon(v, 18)}${t(`view.${v}`)}</button>`).join("")}
-                  <hr><button type="button" role="menuitemcheckbox" id="motbtn" aria-checked="true">${uiIcon("motion", 18)}${t("view.motion")}</button>
-                </div>
-              </div>
               <button type="button" class="ib" id="fsbtn"${document.fullscreenEnabled ? "" : " hidden"}></button>
               ${info(`<div class="legend">${[["pv", "n.sun"], ["bat", "n.batOut"], ["bat-in", "n.batIn"], ["grid", "n.gridIn"], ["ret", "n.feedIn"], ["ev", "n.car"]].map(([c, k]) => `<i style="--c:var(--${c})"></i>${esc(t(k))}`).join("")}</div><p style="margin:10px 0 0">${esc(t("legend.hint"))}</p>`, t("legend.label"))}
             </div>
@@ -930,10 +920,30 @@ class EnergyCockpitPanel extends HTMLElement {
     // Built like the settings cards below it: icon head, then the choice.
     look.innerHTML = `<details class="lookd"><summary class="shead" style="--c:var(--accent)"><span class="sic">${uiIcon("palette", 18)}</span><h3 id="lookh">${esc(t("scheme.title"))}</h3>${uiIcon("chev", 18)}</summary>`
       // Each choice with its name on the left, as in the settings cards; one note for all three.
+      + `<div class="lookb"><span class="ll" id="lookv">${esc(t("flow.title"))}</span><div class="seg" role="group" aria-labelledby="lookv">${["tiles", "ribbons", "list"].map((v) => `<button type="button" data-view="${v}" aria-pressed="${v === this._view}">${esc(t(`view.${v}`))}</button>`).join("")}</div></div>`
+      + `<div class="lookb"${matchMedia("(prefers-reduced-motion: reduce)").matches ? " hidden" : ""}><span class="ll" id="lookmo">${esc(t("view.motion"))}</span><div class="seg" role="group" aria-labelledby="lookmo">${[["on", !this._paused], ["off", this._paused]].map(([k, is]) => `<button type="button" data-motion="${k}" aria-pressed="${is}">${esc(t(`set.${k}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"><span class="ll" id="lookc">${esc(t("scheme.colors"))}</span><div class="seg" role="group" aria-labelledby="lookc">${SCHEMES.map((k) => `<button type="button" data-scheme="${k}" aria-pressed="${k === scheme}">${esc(t(`scheme.${k}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"><span class="ll" id="looks">${esc(t("look.title"))}</span><div class="seg" role="group" aria-labelledby="looks">${LOOKS.map((k) => `<button type="button" data-look="${k}" aria-pressed="${k === this._look()}">${esc(t(`look.${k}`))}</button>`).join("")}</div><p>${esc(t("look.note"))}</p></div>`
       + `<div class="lookb"><span class="ll" id="lookm">${esc(t("scheme.mode"))}</span><div class="seg" role="group" aria-labelledby="lookm">${MODES_LOOK.map((k) => `<button type="button" data-mode-look="${k}" aria-pressed="${k === this._mode()}">${esc(t(`scheme.m.${k}`))}</button>`).join("")}</div><p>${esc(t("scheme.note"))}</p></div></details>`;
     look.addEventListener("click", (e) => {
+      const press = (attr, on) => look.querySelectorAll(`[${attr}]`).forEach((x) => x.setAttribute("aria-pressed", x === on));
+      const v = e.target.closest("[data-view]");
+      if (v) {
+        this._view = v.dataset.view;
+        localStorage.setItem(VIEW_KEY, this._view);
+        press("data-view", v);
+        this._update();
+        return;
+      }
+      const mot = e.target.closest("[data-motion]");
+      if (mot) {
+        this._paused = mot.dataset.motion === "off";
+        localStorage.setItem(PAUSE_KEY, this._paused ? "1" : "0");
+        this._map?.setPaused(this._paused);
+        this._ribbons?.setPaused(this._paused);
+        press("data-motion", mot);
+        return;
+      }
       const m = e.target.closest("[data-mode-look]");
       if (m) {
         localStorage.setItem(MODE_KEY, m.dataset.modeLook);
@@ -993,33 +1003,6 @@ class EnergyCockpitPanel extends HTMLElement {
     $("bell").addEventListener("click", () => this._notices(!this._nOpen));
     $("npanel").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); this._notices(false); $("bell").focus(); } });
     this.shadowRoot.addEventListener("click", (e) => { if (this._nOpen && !e.composedPath().some((n) => n.classList?.contains("ntc"))) this._notices(false); }, { signal });
-    const vbtn = $("viewbtn"), vmenu = $("views");
-    const items = () => [...vmenu.querySelectorAll("button")];
-    const viewMenu = (open, focus) => {
-      vmenu.hidden = !open;
-      vbtn.setAttribute("aria-expanded", open);
-      if (open && focus) (vmenu.querySelector("[aria-checked=true]") || items()[0]).focus();
-    };
-    vbtn.addEventListener("click", () => viewMenu(vmenu.hidden, true));
-    vbtn.addEventListener("keydown", (e) => { if (e.key === "ArrowDown") { e.preventDefault(); viewMenu(true, true); } });
-    vmenu.addEventListener("keydown", (e) => {
-      const list = items(), i = list.indexOf(this.shadowRoot.activeElement);
-      if (e.key === "Escape") { e.stopPropagation(); viewMenu(false); vbtn.focus(); }
-      else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); list[(i + (e.key === "ArrowDown" ? 1 : list.length - 1)) % list.length].focus(); }
-      else if (e.key === "Tab") viewMenu(false);
-    });
-    this.shadowRoot.addEventListener("click", (e) => { if (!vmenu.hidden && !e.composedPath().some((n) => n === vmenu || n === vbtn)) viewMenu(false); }, { signal });
-    vmenu.addEventListener("click", (e) => {
-      const b = e.target.closest("[data-view]");
-      if (!b) return;
-      viewMenu(false);
-      vbtn.focus();
-      this._view = b.dataset.view;
-      localStorage.setItem(VIEW_KEY, this._view);
-      this._update();
-      if (this._view === "tiles") requestAnimationFrame(() => this._map?.draw());
-      if (this._view === "ribbons") requestAnimationFrame(() => this._ribbons?.draw());
-    });
     // Menu links fold into the drawer once the bar gets too narrow for them.
     const ro = (fn, el) => { const r = new ResizeObserver(fn); r.observe(el); this._ros.push(r); };
     ro(() => { const c = this.clientWidth < 880; if (c !== this.hasAttribute("compact")) { this.toggleAttribute("compact", c); if (!c) this._drawer(false, false); } }, this);
@@ -1033,19 +1016,6 @@ class EnergyCockpitPanel extends HTMLElement {
     this._wireEvLog($("evlog"));
     this._wireLimits($("bat"));
     this._wireLimits($("bal"));
-    const mot = $("motbtn");
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) mot.hidden = true;
-    const syncMot = () => {
-      mot.setAttribute("aria-checked", !this._paused);
-    };
-    syncMot();
-    mot.addEventListener("click", () => {
-      this._paused = !this._paused;
-      localStorage.setItem(PAUSE_KEY, this._paused ? "1" : "0");
-      this._map?.setPaused(this._paused);
-      this._ribbons?.setPaused(this._paused);
-      syncMot();
-    });
     this.shadowRoot.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
       if (this._nOpen) { this._notices(false); $("bell").focus(); } else if (this._sheetK) this._closeSheet();
@@ -1424,10 +1394,6 @@ class EnergyCockpitPanel extends HTMLElement {
     $("fwhen").hidden = !e;
     $("fwhen").textContent = e ? this._hourLabel(e) : "";
     $("map").classList.toggle("fc", kind === "forecast");
-    this.shadowRoot.querySelectorAll("#views [data-view]").forEach((b) => b.setAttribute("aria-checked", b.dataset.view === this._view));
-    $("viewbtn").innerHTML = `${uiIcon(this._view, 18).replace("<svg", '<svg class="vi"')}<span class="vl">${esc(t(`view.${this._view}`))}</span>${uiIcon("chev", 16)}`;
-    $("viewbtn").setAttribute("aria-label", `${t("view.label")}: ${t(`view.${this._view}`)}`);
-    $("viewbtn").setAttribute("aria-label", `${t("view.label")}: ${t(`view.${this._view}`)}`);
     $("map").hidden = !vs || this._view !== "tiles";
     $("ribbons").hidden = !vs || this._view !== "ribbons";
     $("ribbons").classList.toggle("fc", kind === "forecast");
