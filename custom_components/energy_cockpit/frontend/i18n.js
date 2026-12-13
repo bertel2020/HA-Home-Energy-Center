@@ -134,7 +134,7 @@ const de = {
   "x.r.lossFixed": "Fest eingestellt. Mit × lernt das Cockpit wieder selbst.",
   "x.other.ask": "Anderes Auto?", "x.other.name": "Anderes Auto", "x.other.back": ({ name }) => `Doch ${name}`,
   "bar.cold": ({ temp, cons, pct }) => `Bei ${temp} °C zur Abfahrt braucht das Auto etwa ${cons} kWh/100 km (+${pct} %). Ziele in km rechnen damit.`,
-  "set.f.ev_weather": "Außentemperatur", "set.h.ev_weather": "Optional. Eine Wetter-Entität (mit stündlicher Vorhersage) oder ein Temperatursensor. Mit einer Wetter-Entität erkennt das Cockpit Schnee auf den Solarmodulen und nimmt die Anlage so lange aus der Prognose. Für das Auto: In der Kälte braucht das Auto mehr: bei 0 °C etwa 25 %, bei −10 °C etwa 45 % mehr, ab 15 °C nichts. Ziele in km und die Reichweite rechnen mit der Temperatur zur Abfahrt.",
+  "set.f.ev_weather": "Außentemperatur", "set.h.ev_weather": "Optional. Eine Wetter-Entität (mit stündlicher Vorhersage) oder ein Temperatursensor. Mit einer Wetter-Entität erkennt das Cockpit Schnee auf den Solarmodulen und nimmt die Anlage so lange aus der Prognose. Heizt du mit Strom, rechnet die Verbrauchsprognose außerdem kalte Tage höher an, sobald genug Tage bekannt sind. Für das Auto: In der Kälte braucht das Auto mehr: bei 0 °C etwa 25 %, bei −10 °C etwa 45 % mehr, ab 15 °C nichts. Ziele in km und die Reichweite rechnen mit der Temperatur zur Abfahrt.",
   "set.f.ev_cold_sensor": "Kältezuschlag auch auf den Verbrauch des Autos", "set.h.ev_cold_sensor": "Kommt der Verbrauch aus einem Sensor des Autos, steckt die Kälte meist schon darin. Nur einschalten, wenn er im Winter zu niedrig ist.",
   "bar.blind.done": "Seit dem Einstecken", "bar.blind.goal": "Ziel ohne Ladestand",
   "bar.blind.noSoc": "Ladestand unbekannt: gezählt wird, was seit dem Einstecken geladen wurde.",
@@ -193,7 +193,7 @@ const de = {
   // ---------- timeline ----------
   "tl.play": "Verlauf abspielen", "tl.stop": "Verlauf anhalten", "tl.hour": "Stunde im Verlauf", "tl.about": "Über diese Stunde", "tl.back": "Zurück zu jetzt",
   "tl.live": "Jetzt, live", "tl.fc": ", Prognose",
-  "tl.note.fc": ({ solar, days }) => `<strong>Prognose.</strong> Sonne aus der Solarprognose des Energie-Dashboards${solar ? "" : " (keine eingerichtet, daher ohne Sonne)"}, Verbrauch als Mittel der letzten ${days} Tage zur gleichen Stunde.`,
+  "tl.note.fc": ({ solar, days }) => `<strong>Prognose.</strong> Sonne aus der Solarprognose des Energie-Dashboards${solar ? "" : " (keine eingerichtet, daher ohne Sonne)"}, Verbrauch als Mittel der letzten ${days} Tage zur gleichen Stunde.`, "tl.note.colder": ({ kwh }) => ` Morgen wird es kälter als in diesen Tagen, der Verbrauch ist deshalb um ${num(kwh)} kWh höher angesetzt.`, "tl.note.milder": ({ kwh }) => ` Morgen wird es milder als in diesen Tagen, der Verbrauch ist deshalb um ${num(kwh)} kWh niedriger angesetzt.`,
   "tl.note.past": "<strong>Rückblick.</strong> Stundenmittel aus der Langzeitstatistik. Wechsel innerhalb einer Stunde gleichen sich darin aus.",
   "tl.note.all": "<strong>Zeitleiste.</strong> Gestern, heute und morgen als Stundenbalken nach Herkunft. Ziehe oder tippe, um eine Stunde anzusehen; ▶ spielt den Tag ab.",
 
@@ -746,7 +746,7 @@ const en = {
   "x.r.lossFixed": "Set by hand. With × the cockpit learns again.",
   "x.other.ask": "Another car?", "x.other.name": "Another car", "x.other.back": ({ name }) => `It's the ${name}`,
   "bar.cold": ({ temp, cons, pct }) => `At ${temp} °C at the departure the car needs about ${cons} kWh/100 km (+${pct} %). Goals in km count with it.`,
-  "set.f.ev_weather": "Outside temperature", "set.h.ev_weather": "Optional. A weather entity (with an hourly forecast) or a temperature sensor. With a weather entity the cockpit notices snow on the solar modules and leaves that system out of the forecast meanwhile. For the car: in the cold the car needs more: about 25 % at 0 °C, about 45 % at −10 °C, nothing from 15 °C. Goals in km and the range count with the temperature at the departure.",
+  "set.f.ev_weather": "Outside temperature", "set.h.ev_weather": "Optional. A weather entity (with an hourly forecast) or a temperature sensor. With a weather entity the cockpit notices snow on the solar modules and leaves that system out of the forecast meanwhile. If you heat with electricity, the consumption forecast also counts more on cold days, once enough days are known. For the car: in the cold the car needs more: about 25 % at 0 °C, about 45 % at −10 °C, nothing from 15 °C. Goals in km and the range count with the temperature at the departure.",
   "set.f.ev_cold_sensor": "Cold surcharge on the car's consumption too", "set.h.ev_cold_sensor": "When the consumption comes from a sensor of the car, the cold is mostly in it already. Only switch this on when it is too low in winter.",
   "bar.blind.done": "Since plugging in", "bar.blind.goal": "Goal without charge level",
   "bar.blind.noSoc": "Charge level unknown: counting what was charged since plugging in.",
@@ -803,7 +803,7 @@ const en = {
 
   "tl.play": "Play history", "tl.stop": "Pause history", "tl.hour": "Hour in history", "tl.about": "About this hour", "tl.back": "Back to now",
   "tl.live": "Now, live", "tl.fc": ", forecast",
-  "tl.note.fc": ({ solar, days }) => `<strong>Forecast.</strong> Solar from the Energy dashboard's solar forecast${solar ? "" : " (none set up, so without solar)"}, consumption as the average of the last ${days} days at the same hour.`,
+  "tl.note.fc": ({ solar, days }) => `<strong>Forecast.</strong> Solar from the Energy dashboard's solar forecast${solar ? "" : " (none set up, so without solar)"}, consumption as the average of the last ${days} days at the same hour.`, "tl.note.colder": ({ kwh }) => ` Tomorrow is colder than those days, so consumption is set ${num(kwh)} kWh higher.`, "tl.note.milder": ({ kwh }) => ` Tomorrow is milder than those days, so consumption is set ${num(kwh)} kWh lower.`,
   "tl.note.past": "<strong>Look back.</strong> Hourly means from long-term statistics. Changes within an hour even out.",
   "tl.note.all": "<strong>Timeline.</strong> Yesterday, today and tomorrow as hourly bars by source. Drag or tap to look at an hour; ▶ plays the day.",
 

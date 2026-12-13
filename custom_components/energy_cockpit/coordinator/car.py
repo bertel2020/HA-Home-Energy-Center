@@ -294,6 +294,11 @@ class CarMixin:
                 continue
         self._temps = [x for x in temps if x[0] is not None]
 
+    async def async_forecast_temps(self) -> list[tuple[Any, float]]:
+        """(time, °C) of the weather's hourly forecast; empty for a temperature sensor."""
+        await self._async_read_weather()
+        return list(self._temps)
+
     async def async_day_highs(self, now: Any) -> dict[Any, float]:
         """The highest temperature of today and tomorrow; a day the forecast does not cover is left out."""
         await self._async_read_weather()

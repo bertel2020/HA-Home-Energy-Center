@@ -1862,6 +1862,12 @@ class EnergyCockpitPanel extends HTMLElement {
     return (c?.factor != null ? esc(t("tl.note.cal", { p: `${Math.round(c.factor * 100)} %`, days: c.days })) : esc(t("tl.note.calSoon"))) + (f.snow?.length ? esc(t("tl.note.snow", { n: f.snow.length })) : "") + now;
   }
 
+  // The load forecast moved by tomorrow's temperature, said once it is worth a word.
+  _tempNote(f) {
+    const d = f?.temp?.tomorrow;
+    return d == null || Math.abs(d) < 0.5 ? "" : esc(t(d > 0 ? "tl.note.colder" : "tl.note.milder", { kwh: Math.abs(d) }));
+  }
+
   // ic: symbol (tile or ui icon), c: colour name, bar: [[colour, share 0..1], ...].
   _stat(label, value, extra = "", cls = "", { ic = "", c = "", bar = null } = {}) {
     const v = String(value), m = v.match(/^([≥≈~Ø−+-]?\s?[\d.,]+)\s(\S+)$/);
@@ -2076,7 +2082,7 @@ class EnergyCockpitPanel extends HTMLElement {
     }
     $("tlnow").hidden = sel === now;
     const note = e.kind === "forecast" && sel !== now
-      ? t("tl.note.fc", { solar: h.forecast.has_solar_forecast, days: h.forecast.profile_days }) + this._calNote(h.forecast)
+      ? t("tl.note.fc", { solar: h.forecast.has_solar_forecast, days: h.forecast.profile_days }) + this._tempNote(h.forecast) + this._calNote(h.forecast)
       : t(e.kind === "past" ? "tl.note.past" : "tl.note.all");
     $("tlnote").innerHTML = note + (pc ? `<br><br>${esc(t(pc.key === "spot" ? "tl.note.spot" : "tl.note.tariff"))}` : "");
   }
@@ -3461,7 +3467,7 @@ class EnergyCockpitPanel extends HTMLElement {
       + (sun ? this._stat(t("ahead.sunWin"), span(sun[0], sun[1]), `${dayOf(sun[0])}, ${t("ahead.upTo", { x: this._fmt(sun[2]) })}`, "sunw", { ic: "sun", c: "pv" }) : "")
       + (cw ? this._stat(t("ahead.cheap"), span(cw[0], cw[1]), `${dayOf(cw[0])}, Ø ${this._ct(ch.avg)}`, "hl", { ic: "euro", c: "accent" }) : "")
       + (car.length ? this._carStat(rows, car) : "");
-    this._put(box, `<div class="chead"><div class="cttl"><h3>${esc(t("ahead.title"))}</h3><p class="csub">${esc(t("ahead.sub"))}</p></div>${info(t("tl.note.fc", { solar: f.has_solar_forecast, days: f.profile_days }) + this._calNote(f), t("ahead.about"))}</div>`
+    this._put(box, `<div class="chead"><div class="cttl"><h3>${esc(t("ahead.title"))}</h3><p class="csub">${esc(t("ahead.sub"))}</p></div>${info(t("tl.note.fc", { solar: f.has_solar_forecast, days: f.profile_days }) + this._tempNote(f) + this._calNote(f), t("ahead.about"))}</div>`
       + (pband ? chart.replace('<div class="axis pos">', pband + '<div class="axis pos">') : chart)
       + (stats ? `<div class="stats">${stats}</div>` : ""));
   }

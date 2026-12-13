@@ -37,6 +37,7 @@ from .. import repairs
 from ..charger import Charger, Watch
 from ..events import EventLog
 from ..gain import PlugLog
+from ..heating import LoadLog
 from ..sessions import SessionTracker
 from ..roles import all_pv, bank_power, bank_pv
 from ..homecontrol import LoadCap
@@ -162,6 +163,9 @@ class EnergyCockpitCoordinator(
         # Forecast and measured solar yield per hour, to tune the forecast to the own system.
         self.forecast_log = ForecastLog()
         self._forecast_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.forecast_log")
+        # Temperature and house energy per day, to move the load forecast on colder days.
+        self.load_log = LoadLog()
+        self._load_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.load_log")
         self.stale_after_s = 60 * float(self.conf.get(CONF_STALE_MINUTES, DEFAULT_STALE_MINUTES))
         # Own wallbox control: the solar control's memory and what was sent last (memory only).
         self._charger = Charger()
@@ -296,10 +300,17 @@ class EnergyCockpitCoordinator(
         fc = await self._forecast_store.async_load()
         if isinstance(fc, dict) and isinstance(fc.get("rows"), dict):
             self.forecast_log = ForecastLog(fc["rows"])
+        load = await self._load_store.async_load()
+        if isinstance(load, dict) and isinstance(load.get("rows"), dict):
+            self.load_log = LoadLog(load["rows"])
 
     @callback
     def save_forecast_log(self) -> None:
         self._forecast_store.async_delay_save(lambda: {"rows": self.forecast_log.rows}, 60)
+
+    @callback
+    def save_load_log(self) -> None:
+        self._load_store.async_delay_save(lambda: {"rows": self.load_log.rows}, 60)
 
     @callback
     def async_start(self) -> None:

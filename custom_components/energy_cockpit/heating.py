@@ -1,0 +1,97 @@
+"""The house load forecast, moved by the outside temperature.
+
+The load forecast is the mean of the last days at the same hour. A home that heats with
+electricity uses more on a colder day than on those. The cockpit logs each finished day (mean
+outside temperature, house energy without the car), learns how much a degree costs and shifts
+the forecast days by that. Without a clear link nothing changes, so a home with gas heating
+keeps the plain mean.
+
+Pure Python, unit-tested; the coordinator stores the log.
+"""
+
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta
+from typing import Any
+
+# Only cold below this counts. Above it the temperature says little and a correction does harm.
+BASE_C = 12.0
+WINDOW = timedelta(days=120)  # older days no longer count
+KEEP = timedelta(days=150)
+MIN_DAYS = 14  # days needed before anything is learnt
+MIN_COLD_DAYS = 5  # of them below BASE_C
+MIN_R2 = 0.5  # the temperature must explain half of the difference between the days
+MIN_PROFILE_DAYS = 5  # days of the profile with a known temperature
+LO, HI = 0.4, 2.5  # the forecast day never moves further from the plain mean than this
+
+
+def cold(temp: float) -> float:
+    """Degrees below the base."""
+    return max(0.0, BASE_C - temp)
+
+
+class LoadLog:
+    """One row per finished day: {iso date: [mean temperature in °C, house kWh]}."""
+
+    def __init__(self, rows: dict[str, list[float]] | None = None) -> None:
+        self.rows: dict[str, list[float]] = dict(rows or {})
+        self.gone: set[date] = set()  # days without a temperature; not stored, asked again after a restart
+
+    def add(self, day: date, temp: float, kwh: float) -> None:
+        self.rows[day.isoformat()] = [round(temp, 2), round(kwh, 2)]
+
+    def prune(self, today: date) -> bool:
+        """Drop the days that are too old. True: something changed."""
+        old = [k for k in self.rows if k < (today - KEEP).isoformat()]
+        for k in old:
+            del self.rows[k]
+        return bool(old)
+
+    def per_degree(self, today: date) -> float | None:
+        """kWh a day costs more per degree colder; None without a clear link."""
+        first, last = (today - WINDOW).isoformat(), today.isoformat()
+        rows = [(cold(t), kwh) for k, (t, kwh) in self.rows.items() if first <= k < last]
+        if len(rows) < MIN_DAYS or sum(1 for x, _ in rows if x > 0) < MIN_COLD_DAYS:
+            return None
+        mx = sum(x for x, _ in rows) / len(rows)
+        my = sum(y for _, y in rows) / len(rows)
+        sxx = sum((x - mx) ** 2 for x, _ in rows)
+        syy = sum((y - my) ** 2 for _, y in rows)
+        sxy = sum((x - mx) * (y - my) for x, y in rows)
+        if sxx <= 0 or syy <= 0 or sxy <= 0 or sxy * sxy / (sxx * syy) < MIN_R2:
+            return None
+        return sxy / sxx
+
+    def shifts(self, today: date, profile: list[date], temps: dict[date, float]) -> dict[date, float]:
+        """kWh to add to each forecast day against the mean of the ``profile`` days."""
+        k = self.per_degree(today)
+        known = [cold(self.rows[d.isoformat()][0]) for d in profile if d.isoformat() in self.rows]
+        if k is None or len(known) < MIN_PROFILE_DAYS:
+            return {}
+        usual = sum(known) / len(known)
+        return {day: round(k * (cold(t) - usual), 2) for day, t in temps.items()}
+
+
+def scale(profile_wh: float, shift_kwh: float) -> float:
+    """The factor for each hour of a forecast day."""
+    if profile_wh <= 0:
+        return 1.0
+    return min(HI, max(LO, (profile_wh + shift_kwh * 1000) / profile_wh))
+
+
+def day_mean(points: list[tuple[datetime, float | None]], start: datetime, end: datetime, least: float = 0.8) -> float | None:
+    """Time-weighted mean of the values that held between ``start`` and ``end``.
+
+    ``points``: (when it changed, value), oldest first; None while unknown. Returns None when
+    less than ``least`` of the time is covered.
+    """
+    total = covered = 0.0
+    for i, (at, value) in enumerate(points):
+        until = points[i + 1][0] if i + 1 < len(points) else end
+        seconds = (min(until, end) - max(at, start)).total_seconds()
+        if value is None or seconds <= 0:
+            continue
+        total += value * seconds
+        covered += seconds
+    span = (end - start).total_seconds()
+    return total / covered if span > 0 and covered >= least * span else None

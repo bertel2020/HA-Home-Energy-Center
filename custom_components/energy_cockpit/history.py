@@ -3,7 +3,8 @@
 Past hours come from the recorder's long-term statistics (hourly means, one row per sensor
 and hour instead of thousands of states). Future hours combine the solar forecast that the
 energy dashboard already uses (Forecast.Solar, Solcast, ...) with a load profile: the mean
-of the last seven days at the same hour.
+of the last seven days at the same hour, shifted by the outside temperature where the house
+use follows it (see ``heating``).
 
 The timeline runs from yesterday 0:00 to the end of tomorrow in local time. ``build_timeline``
 is pure and unit-tested; ``async_get_history`` only collects its inputs from Home Assistant.
@@ -12,7 +13,8 @@ is pure and unit-tested; ``async_get_history`` only collects its inputs from Hom
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import datetime, timedelta, tzinfo
+from datetime import date, datetime, timedelta, tzinfo
+from functools import partial
 import logging
 from typing import Any
 
@@ -23,12 +25,13 @@ from .const import (
     CONF_BATTERY_SOC_LIMIT,
     CONF_BALCONY_CAPACITY, CONF_BALCONY_EFFICIENCY, CONF_BALCONY_INVERT, CONF_BALCONY_MAX_DISCHARGE, CONF_BALCONY_MAX_SOC, CONF_BALCONY_RESERVE, CONF_BALCONY_SOC,
     CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_CONSUMER_METERS, CONF_EV_POWER,
-    CONF_EV_SOC, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE_ENTITY,
+    CONF_EV_SOC, CONF_EV_WEATHER, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE_ENTITY,
     CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY, CONF_PV_EXTRAS, CONF_PV_POWER, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT, PRICE_UNITS, CONF_DYN_VAT, DEFAULT_DYN_VAT,
 )
 from .calibrate import KEEP, LIVE_WINDOW, follow, live_factor, tuned
+from .heating import day_mean, scale
 from .model import Inputs, Snapshot, compute
-from .planner import simulate_battery
+from .planner import simulate_battery, to_celsius
 from .roles import all_pv, bank_power, bank_pv, direct_pv
 from .prices import cheapest_window, hourly_prices, quarter_prices
 from .snow import THAW_C, snowed_in, without
@@ -152,6 +155,7 @@ def build_timeline(
     bank_soc_now: float | None = None,
     bank_fc: Series | None = None,
     snow: dict[str, dict[str, Any]] | None = None,
+    load_shift: dict[date, float] | None = None,
 ) -> dict[str, Any]:
     """Assemble yesterday, today and tomorrow hour by hour.
 
@@ -160,7 +164,8 @@ def build_timeline(
     same, ahead of the home battery and only from its own modules (``bank_fc``, Wh). Without a
     forecast of their own, their part comes from what they made so far. ``forecast_wh`` is the sun of
     all systems, the balcony modules included. ``snow``: roofs that bring nothing, see ``snowed_in``;
-    their part is already out of ``forecast_wh``.
+    their part is already out of ``forecast_wh``. ``load_shift``: kWh a forecast day uses more (or
+    less) than the profile, because it is colder (or milder).
     """
     today = now.astimezone(tz).replace(hour=0, minute=0, second=0, microsecond=0)
     yesterday = (today - timedelta(days=1)).replace(tzinfo=tz)
@@ -201,6 +206,9 @@ def build_timeline(
         free = [0.0 if e in (snow or {}) and t.astimezone(tz).date() in snow[e]["days"] else s for e, s in zip(pv_ids, pv_share)]
         return [s / sum(free) for s in free] if sum(free) > 0 else [0.0] * len(free) if snow else pv_share
 
+    profile_wh = sum(p["load"] / p["n"] for p in prof.values())
+    factors = {day: scale(profile_wh, kwh) for day, kwh in (load_shift or {}).items()}
+
     # Forecast hours first as plain numbers, so the battery can run through them in order.
     future: list[tuple[datetime, float, float, dict[str, float]] | tuple[datetime, None, None, None]] = []
     for t in _hours(yesterday, day_after):
@@ -211,7 +219,7 @@ def build_timeline(
         if p is None and fc is None:
             future.append((t, None, None, None))
             continue
-        load = p["load"] / p["n"] if p else 0.0
+        load = p["load"] / p["n"] * factors.get(t.astimezone(tz).date(), 1.0) if p else 0.0
         cons = {e: (p["cons"][i] / p["n"] if p else 0.0) for i, e in enumerate(cons_ids)}
         future.append((t, load, fc or 0.0, cons))
 
@@ -737,8 +745,9 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     current = now.astimezone(dt_util.UTC).replace(minute=0, second=0, microsecond=0)
     price_at = price_function(coordinator, means, listed)
     soc_now, bank_soc_now = (coordinator.inputs.battery_soc, coordinator.inputs.bank_soc) if coordinator.inputs else (None, None)
+    shift = await async_temperature_shift(hass, coordinator, means, now, tz)
     result = build_timeline(coordinator.settings(), means, forecast, now, tz, price_at, coordinator.feed_in_eur_kwh(), soc_now, bank_soc_now,
-                            await coordinator.async_bank_forecast(), snow)
+                            await coordinator.async_bank_forecast(), snow, shift)
     # Dynamic: the own tariff lists the coming hours. Otherwise "cheapest" has nothing to choose from.
     dynamic = sum(1 for t in listed if t > current) >= 3
     add_price_curve(result, dynamic, spot_function(hass, conf, means, now), coordinator.price_eur_kwh())
@@ -749,10 +758,91 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     result["consumer_energy"] = await async_consumer_energy(hass, coordinator, now)
     result["forecast"]["calibration"] = None if cal is None else {"factor": cal["overall"], "days": cal["days"], "n": cal["n"]}
     result["forecast"]["live"] = None if live is None else round(live, 2)
+    result["forecast"]["temp"] = {name: shift.get(now.astimezone(tz).date() + timedelta(days=i)) for i, name in enumerate(("today", "tomorrow"))}
     result["forecast"]["snow"] = [{"id": e, "days": [d.isoformat() for d in s["days"]]} for e, s in snow.items()]
     result["available"] = True
     result["generated"] = now.isoformat()
     return result
+
+
+async def async_temperatures(hass: HomeAssistant, entity_id: str, start: datetime, end: datetime) -> list[tuple[datetime, float | None]]:
+    """The temperatures a weather entity showed (°C), from the recorder's state history."""
+    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+    from homeassistant.components.recorder.history import get_significant_states  # noqa: PLC0415
+
+    states = await get_instance(hass).async_add_executor_job(partial(
+        get_significant_states, hass, dt_util.as_utc(start), dt_util.as_utc(end), [entity_id], significant_changes_only=False))
+    points: list[tuple[datetime, float | None]] = []
+    for st in states.get(entity_id, []):
+        try:
+            value = to_celsius(float(st.attributes.get("temperature")), st.attributes.get("temperature_unit"))
+        except (TypeError, ValueError):
+            value = None
+        points.append((st.last_updated, value))
+    return points
+
+
+async def async_temperature_shift(hass: HomeAssistant, coordinator: Any, means: dict[str, Series], now: datetime,
+                                  tz: tzinfo) -> dict[date, float]:
+    """Log the finished days, and how much more or less the house will use today and tomorrow.
+
+    Needs a weather entity: only it has a forecast for the days ahead.
+    """
+    log, eid = getattr(coordinator, "load_log", None), coordinator.conf.get(CONF_EV_WEATHER)
+    if log is None or not eid or not eid.startswith("weather."):
+        return {}
+    conf = coordinator.settings()
+    now = now.astimezone(tz)
+    today = now.date()
+
+    def midnight(day: date) -> datetime:
+        return datetime(day.year, day.month, day.day, tzinfo=tz)
+
+    def house_kwh(day: date) -> float | None:
+        vals = []
+        for t in _hours(midnight(day), midnight(day + timedelta(days=1))):
+            inp = _inputs_at(conf, means, t)
+            snap = compute(inp)
+            if snap.house is not None:
+                vals.append(max(0.0, snap.house - snap.ev))
+        return sum(vals) / 1000 if len(vals) >= 23 else None
+
+    profile = [today - timedelta(days=k) for k in range(1, PROFILE_DAYS + 1)]
+    new = {d: kwh for d in profile
+           if d.isoformat() not in log.rows and d not in log.gone and (kwh := house_kwh(d)) is not None}
+    try:
+        changed = log.prune(today)
+        if new:
+            points = await async_temperatures(hass, eid, midnight(min(new)), midnight(today))
+            for d, kwh in new.items():
+                temp = day_mean(points, midnight(d), midnight(d + timedelta(days=1)))
+                if temp is None:
+                    log.gone.add(d)  # the recorder no longer has it
+                else:
+                    log.add(d, temp, kwh)
+                    changed = True
+        if changed:
+            coordinator.save_load_log()
+        if log.per_degree(today) is None:
+            return {}
+        ahead = await coordinator.async_forecast_temps()
+        temps: dict[date, float] = {}
+        tomorrow = today + timedelta(days=1)
+        next_day = [c for at, c in ahead if at.astimezone(tz).date() == tomorrow]
+        if len(next_day) >= 20:
+            temps[tomorrow] = sum(next_day) / len(next_day)
+        # Today: what was measured so far and the forecast for the rest.
+        rest = [c for at, c in ahead if at >= now and at.astimezone(tz).date() == today]
+        gone_h = (now - midnight(today)).total_seconds() / 3600
+        seen = day_mean(await async_temperatures(hass, eid, midnight(today), now), midnight(today), now) if gone_h >= 1 else None
+        if seen is None:
+            gone_h = 0.0
+        if gone_h + len(rest) >= 20:
+            temps[today] = ((seen or 0.0) * gone_h + sum(rest)) / (gone_h + len(rest))
+        return log.shifts(today, profile, temps)
+    except Exception:  # noqa: BLE001 - without temperatures the plain profile stands
+        _LOGGER.debug("Could not shift the load forecast by the temperature", exc_info=True)
+        return {}
 
 
 async def async_snow(hass: HomeAssistant, coordinator: Any, now: datetime, tz: tzinfo) -> dict[str, dict[str, Any]]:
