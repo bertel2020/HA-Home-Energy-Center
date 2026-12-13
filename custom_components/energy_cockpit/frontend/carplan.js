@@ -367,9 +367,7 @@ function statusParts(P, m) {
   if (now.why === "plan" && now.mode === "off" && m.fixed && P._data?.surplus_w != null && ev.min_pv_kw) why.push(t("x.why.sun", { now: P._fmt(P._data.surplus_w), need: P._fmt(ev.min_pv_kw * 1000) }));
   const capped = sc.settings?.price_cap != null && price != null && price <= sc.settings.price_cap + 1e-6;
   if (capped && (now.why === "cheap" || (now.why === "plan" && now.mode === "now"))) why.push(t("x.why.cap", { now: ct(price, m.lc), cap: ct(sc.settings.price_cap, m.lc) }));
-  const ph = ev.charger?.phase_switch ? `, ${t("x.ph", { n: ev.charger.phases })}` : "";
-  const wb = ev.mode ? t("x.wbChip", { name: ev.charger_name || t("n.wallbox"), m: P._modeName(ev.mode) }) + ph : "";
-  return { head, sub, why, wb, tone };
+  return { head, sub, why, tone };
 }
 
 // Under the tiles, when the cockpit drives the wallbox itself: someone else switched it, the car
@@ -452,8 +450,8 @@ function history(P, ev, sc, m) {
     return esc(t("x.h.when", { rel: d === today ? "today" : d === yday ? "yday" : null, day, part }) + (src ? `, ${src}` : ""));
   };
   const evRows = (list) => list.length ? `<ol class="xlev">${list.map((r) => `<li style="--c:var(--${r.color})"><i aria-hidden="true"></i><time datetime="${esc(r.at)}">${esc(hm(r.at))}</time><span>${esc(r.main)}${r.n > 1 ? ` <b class="slogn">${esc(t("slog.times", { n: r.n }))}</b>` : ""}${r.sub ? ` <small>· ${esc(r.sub)}</small>` : ""}</span></li>`).join("")}</ol>` : "";
-  // The log keeps only so many entries: for a charge older than the oldest one, nothing is known.
-  const since = sc.log?.length ? ms(sc.log[sc.log.length - 1].at) : Infinity;
+  // The log keeps only so many entries: once it is full, nothing is known about a charge older than the oldest one.
+  const since = sc.log_full && sc.log?.length ? ms(sc.log[sc.log.length - 1].at) : -Infinity;
   // What to say about a charge in one line: a problem first, else what started it.
   const telling = (rs) => rs.find((r) => ["fail", "foreign", "phases_failed", "phases_nostop"].includes(r.k)) || [...rs].reverse().find((r) => r.k === "mode") || rs[rs.length - 1];
   const row = (s, i) => {
@@ -462,12 +460,13 @@ function history(P, ev, sc, m) {
     const share = kwh ? ((s.pv_kwh || 0) + (s.bat_kwh || 0)) / kwh : 0;
     const src = !kwh ? "" : share >= 0.8 ? "sun" : share <= 0.2 ? "grid" : "mix";
     const what = rs.length ? esc(telling(rs).main) + (rs.length > 1 ? ` <small>${esc(t("x.h.plus", { n: rs.length - 1 }))}</small>` : "")
-      : ms(s.start) >= since ? `<small>${esc(t("x.h.nothing"))}</small>` : `<small aria-label="${esc(t("x.h.unknown"))}">–</small>`;
+      : ms(s.start) >= since ? `<small>${esc(t("x.h.nothing"))}</small>` : `<small><span aria-hidden="true">–</span><span class="sr">${esc(t("x.h.unknown"))}</span></small>`;
     const soc = s.soc_from != null && to != null ? `${Math.round(s.soc_from)} → ${pct(to)}` : "–";
+    const col = (k) => `<span class="sr">${esc(t(`x.h.c.${k}`))}: </span>`;
     const cells = `<span class="d">${src ? `<i class="xsrc ${src}" aria-hidden="true"></i><span class="sr">${esc(t(`x.h.${src}`))}: </span>` : ""}${title(s)}${s.other ? ` <span class="xlive oth">${esc(t("x.other.name"))}</span>` : ""}</span>`
-      + `<span class="z">${esc(s.cur ? t("x.h.since", { at: hm(s.start) }) : `${hm(s.start)}–${hm(s.end || s.start)}`)}</span>`
-      + `<span class="k">${kwh > 0.05 ? esc(P._kwh(kwh, kwh < 10 ? 1 : 0)) : "–"}</span><span class="s">${esc(soc)}</span>`
-      + `<span class="l">${s.loss != null ? `${s.loss} %` : "–"}</span><span class="w">${what}${s.cur && ev.w > 0 ? ` <small>· ${esc(P._fmt(ev.w))}</small>` : ""}</span>`;
+      + `<span class="z">${col("time")}${esc(s.cur ? t("x.h.since", { at: hm(s.start) }) : `${hm(s.start)}–${hm(s.end || s.start)}`)}</span>`
+      + `<span class="k">${col("energy")}${kwh > 0.05 ? esc(P._kwh(kwh, kwh < 10 ? 1 : 0)) : "–"}</span><span class="s">${col("soc")}${esc(soc)}</span>`
+      + `<span class="l">${col("loss")}${s.loss != null ? `${s.loss} %` : "–"}</span><span class="w">${col("cockpit")}${what}${s.cur && ev.w > 0 ? ` <small>· ${esc(P._fmt(ev.w))}</small>` : ""}</span>`;
     const cls = `xlrow${s.cur ? " cur" : ""}`;
     if (!rs.length) return `<div class="${cls}">${cells}<span></span></div>`;
     const key = `s:${s.start}`;
@@ -893,11 +892,10 @@ function viewB(P, ev, sc, m) {
     view = strip && !P._fcOpen ? planStrip(P, m, data.rows, data.o) : planChart(P, m, data.rows, data.o);
     if (strip) more = `<button type="button" class="xmore" data-x="fcmore" aria-expanded="${!!P._fcOpen}">${esc(t(P._fcOpen ? "fc.less" : "fc.more"))}${uiIcon("chev", 16)}</button>`;
   }
-  const now = [st ? `<span><i class="xdot ${st.tone}" aria-hidden="true"></i><b>${esc(st.head)}</b>${st.sub ? ` ${esc(st.sub)}` : ""}</span>` : "",
-    ...(st?.why || []).map((x) => `<span>${esc(x)}</span>`), detail ? `<span>${esc(detail)}</span>` : "",
-    chip ? `<span class="xchipok">${esc(chip)}</span>` : "", st?.wb ? `<span class="wb">${esc(st.wb)}</span>` : ""].join("");
-  const fc = `<div class="xfc"><div class="xfch">${title ? `<h2 class="xans">${title}</h2>` : ""}${info(esc(t("sched.about")), t("fc.title"))}${more}</div>`
-    + (now ? `<p class="xfcs" role="status">${now}</p>` : "") + view + notes + "</div>";
+  const now = [st ? `<b>${esc(st.head)}</b>${st.sub ? ` ${esc(st.sub)}` : ""}` : "",
+    ...(st?.why || []).map(esc), detail ? esc(detail) : "", chip ? `<span class="xchipok">${esc(chip)}</span>` : ""].filter(Boolean).join(" ");
+  const fc = `<div class="xfc"><div class="xfch">${title ? `<h2 class="xans">${title}</h2> ` : ""}<span role="status">${now}</span> ${info(esc(t("sched.about")), t("fc.title"))}${more}</div>`
+    + view + notes + "</div>";
   const top = `<div class="xtop">${head(P, ev, sc, m, !!bar)}${bar}${ohint}${fc}${nx && !bar ? q2 : ""}${how}${tabBar(P)}</div>`;
   let body;
   // The departures of the week are the plan tab.
@@ -935,13 +933,12 @@ export const CARX_STYLE = `
 .xchip svg{flex:none;opacity:.75}.xchip[aria-expanded=true] svg{transform:rotate(180deg)}
 .xchip:hover{background:color-mix(in srgb,var(--ev) 20%,var(--surface))}
 .xtl{margin-top:6px}
-.xfc{margin-top:12px;padding:10px 14px 6px;border-radius:12px;background:color-mix(in srgb,var(--ev) 6%,var(--surface));border:1px solid color-mix(in srgb,var(--ev) 22%,var(--rule))}
-.xfch{display:flex;align-items:center;gap:8px}.xfch .xans{margin:0;font-size:clamp(16px,1.4vw,18px)}.xfch>.info{margin-block:0}
-.xmore{display:inline-flex;align-items:center;gap:2px;margin-left:auto;padding:2px 0;border:0;background:none;font:600 13px var(--sans);color:var(--accent);cursor:pointer;white-space:nowrap}
+.xbar:has(+.xfc){padding-bottom:0}
+.xfc{margin-top:8px;padding:7px 14px 6px;border-radius:12px;background:color-mix(in srgb,var(--ev) 6%,var(--surface));border:1px solid color-mix(in srgb,var(--ev) 22%,var(--rule))}
+.xfch{font-size:14px;line-height:1.5;color:var(--mute)}.xfch .xans{display:inline;margin:0;font-size:inherit;color:var(--ink)}.xfch b{color:var(--ink);font-weight:600}
+.xfch>.info{display:inline-block;margin-block:0;vertical-align:middle}
+.xmore{display:inline-flex;align-items:center;gap:2px;float:right;margin-left:12px;padding:2px 0;border:0;background:none;font:600 13px var(--sans);color:var(--accent);cursor:pointer;white-space:nowrap}
 .xmore[aria-expanded=true] svg{transform:rotate(180deg)}
-.xfcs{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;margin:2px 0 0;font-size:13px;line-height:1.5;color:var(--mute)}
-.xfcs b{color:var(--ink);font-weight:600}.xfcs .xdot{display:inline-block;margin-right:6px}
-@media (max-width:600px){.xfch{flex-wrap:wrap}.xfch .xans{flex:1 1 0}.xfch .xmore{order:3;flex-basis:100%;margin:0}}
 .xwl,.xsax{position:relative;height:16px;font:600 11px/16px var(--sans);font-variant-numeric:tabular-nums}
 .xwl span,.xsax span{position:absolute;top:0;white-space:nowrap}
 .xwl .pv,.xsax .pv{color:color-mix(in srgb,var(--pv) 60%,var(--ink))}.xwl .grid,.xsax .grid{color:color-mix(in srgb,var(--grid) 70%,var(--ink))}

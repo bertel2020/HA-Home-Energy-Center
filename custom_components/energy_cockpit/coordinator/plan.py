@@ -12,6 +12,7 @@ from homeassistant.util import dt as dt_util
 from ..const import (
     CONF_EV_MODE_ENTITY, CONF_EV_CAR_LIMIT, CONF_EV_CURRENT, CONF_EV_ENABLE, CONF_EV_PHASES, DEFAULT_EV_PHASES, OWN_MODES,
     CONF_EV_PHASE_SWITCH, CONF_EV_CO2, SCHEDULE_PV_MODES, CONF_EV_POWER, CONF_PRICE, DEFAULT_PRICE_CT, DEFAULT_BLIND_KWH,
+    SCHEDULE_LOG_SIZE,
 )
 from ..calibrate import cautious
 from ..prices import hourly_co2
@@ -157,6 +158,7 @@ class PlanMixin:
             "dynamic": bool(self._history and self._history[2].get("tariff_dynamic")),
             "slow_kw": self.slow_kw(),  # "now, slowly" can be had: the smallest current, more with sun
             "log": list(reversed(sc.get("log") or [])),
+            "log_full": len(sc.get("log") or []) >= SCHEDULE_LOG_SIZE,  # older entries are gone
             "calendar": [{"at": d["at"].isoformat(), "goal": d["goal"], "unit": d["unit"], "title": d["title"]}
                          for d in self._calendar if d["at"] > now][:30],
         }
