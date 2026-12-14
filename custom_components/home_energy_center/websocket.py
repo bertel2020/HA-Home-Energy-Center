@@ -20,7 +20,7 @@ from .archive import archive_state, set_recorded
 from .config_flow import clean, full_schema, validate
 from .const import (
     LIMIT_SETTINGS, WS_LIMIT,
-    CONF_EV_MODE_ENTITY, CONF_PV_EXTRAS, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_ARCHIVE, WS_ARCHIVE_SET, WS_BALANCE, WS_BALANCE_PERIOD, WS_CONFIG, WS_TARIFF,
+    CONF_EV_MODE_ENTITY, CONF_PV_EXTRAS, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_ARCHIVE, WS_ARCHIVE_SET, WS_BALANCE, WS_BALANCE_PERIOD, WS_BALANCE_YEARS, WS_CONFIG, WS_TARIFF,
     WS_BANK, WS_CONFIG_SET, WS_HOUSE, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_HISTORY, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST,
 )
 from .coordinator.common import CALL_TIMEOUT_S
@@ -42,6 +42,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_limit)
     websocket_api.async_register_command(hass, ws_balance)
     websocket_api.async_register_command(hass, ws_balance_period)
+    websocket_api.async_register_command(hass, ws_balance_years)
     websocket_api.async_register_command(hass, ws_tariff)
     websocket_api.async_register_command(hass, ws_sessions)
     websocket_api.async_register_command(hass, ws_sessions_period)
@@ -351,6 +352,19 @@ async def ws_balance_period(
         connection.send_result(msg["id"], {"available": False, "reason": "not_loaded"})
         return
     connection.send_result(msg["id"], await coordinator.async_balance_period(msg["unit"], msg["offset"]))
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_BALANCE_YEARS})
+@websocket_api.async_response
+async def ws_balance_years(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Every year there is data for, the early ones from Zeitarchiv."""
+    coordinator = _coordinator(hass)
+    if coordinator is None:
+        connection.send_result(msg["id"], {"available": False, "reason": "not_loaded"})
+        return
+    connection.send_result(msg["id"], await coordinator.async_balance_years())
 
 
 @websocket_api.websocket_command({vol.Required("type"): WS_SESSIONS})

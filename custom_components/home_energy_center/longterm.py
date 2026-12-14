@@ -1,0 +1,230 @@
+"""Years of the balance, with the months before Home Assistant's statistics taken from Zeitarchiv.
+
+A month comes from one source only. From the month Home Assistant has in full its own statistics
+count; what lies before is read from Zeitarchiv's energy dashboard, through the client of its
+integration. Without Zeitarchiv the years are those of the statistics.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import calendar
+from datetime import date, datetime, timedelta
+import logging
+import time
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
+
+from .archive import ARCHIVE_DOMAIN
+from .const import CONF_GRID_POWER, CONF_HOUSE_POWER
+
+_LOGGER = logging.getLogger(__name__)
+
+SPEC_VERSION = 1  # of Zeitarchiv's answer
+KEEP_S = 6 * 3600  # what was read; earlier months hardly ever change
+RETRY_S = 20
+TIMEOUT_S = 70  # a year of months takes the app a while on a small machine
+MAX_YEARS = 50
+
+SUMS = ("house_kwh", "grid_import_kwh", "grid_export_kwh", "pv_kwh", "battery_in_kwh", "battery_out_kwh")
+MONEY = ("import_cost_eur", "feed_in_eur", "net_cost_eur", "savings_eur")
+
+
+def next_month(month: str) -> str:
+    y, m = int(month[:4]), int(month[5:])
+    return f"{y + m // 12}-{m % 12 + 1:02d}"
+
+
+def month_start(month: str) -> datetime:
+    return datetime(int(month[:4]), int(month[5:]), 1, tzinfo=dt_util.get_default_time_zone())
+
+
+def _num(value: Any) -> float | None:
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def archive_month(row: dict[str, Any], first_day: date | None, with_money: bool) -> dict[str, Any] | None:
+    """One month of Zeitarchiv's answer in the figures of the balance; None when it says nothing about the house."""
+    month, house = row.get("month"), _num(row.get("house"))
+    if not isinstance(month, str) or house is None or house <= 0:
+        return None
+    imp, exp, pv = (max(0.0, _num(row.get(k)) or 0.0) for k in ("import", "export", "pv"))
+    bat_in, bat_out = (max(0.0, _num(row.get(k)) or 0.0) for k in ("battery_in", "battery_out"))
+    cost, avoided, feed = (_num(row.get(k)) if with_money else None for k in ("import_cost", "avoided_cost", "feed_in"))
+    if feed is None and exp < 0.05:
+        feed = 0.0
+    if avoided is None and pv < 0.05:
+        avoided = 0.0
+    own = max(0.0, house - imp)
+    bat = min(bat_out, own)
+    y, m = int(month[:4]), int(month[5:])
+    days = calendar.monthrange(y, m)[1]
+    if first_day and (first_day.year, first_day.month) == (y, m):
+        days -= first_day.day - 1
+    return {
+        "k": month, "hours": days * 24, "own_kwh": own,
+        "house_kwh": house, "grid_import_kwh": imp, "grid_export_kwh": exp, "pv_kwh": pv,
+        "battery_in_kwh": bat_in, "battery_out_kwh": bat_out,
+        "import_cost_eur": cost, "feed_in_eur": feed,
+        "net_cost_eur": None if cost is None or feed is None else cost - feed,
+        "savings_eur": None if avoided is None or feed is None else avoided + feed,
+        "bar": {"k": month, "sun": own - bat, "bat": bat, "grid": min(imp, house), "exp": exp, "pv": pv, "house": house, "imp": imp,
+                "bat_in": bat_in, "bat_out": bat_out, "ev": 0.0},
+    }
+
+
+def merge(own: dict[str, Any] | None, months: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The totals of the own statistics with the months from Zeitarchiv in front.
+
+    An amount one part has no price for is left out: half a sum would pass for the whole one."""
+    if not months:
+        return own
+    parts = [*months, {**own, "own_kwh": own["house_kwh"] * (own["self_sufficiency"] or 0)}] if own else months
+    total = {k: round(sum(p[k] for p in parts), 1) for k in SUMS}
+    money = {k: None if any(p[k] is None for p in parts) else round(sum(p[k] for p in parts), 2) for k in MONEY}
+    house, pv = total["house_kwh"], total["pv_kwh"]
+    return {
+        **total, **money,
+        "hours": sum(p["hours"] for p in parts),
+        "price_est_hours": own["price_est_hours"] if own else 0,
+        "price_flat": own.get("price_flat") if own else None,
+        "self_sufficiency": round(min(1.0, sum(p["own_kwh"] for p in parts) / house), 3) if house > 0 else None,
+        "self_consumption": round(max(0.0, pv - total["grid_export_kwh"]) / pv, 3) if pv > 0 else None,
+        # Zeitarchiv does not tell the car from the house, and a part of the year is no year.
+        "ev_kwh": None, "ev_cost_eur": None, "ev_ct_kwh": None, "dynamic": None,
+        "series": [{k: v if k == "k" else round(v, 2) for k, v in m["bar"].items()} for m in months] + ((own or {}).get("series") or []),
+        "archive": {"from": months[0]["k"], "to": months[-1]["k"], "all": own is None},
+    }
+
+
+class Archive:
+    """The months Zeitarchiv has before a given one, kept for some hours."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+        self.months: dict[str, dict[str, Any]] = {}
+        self.first_day: date | None = None
+        self.state = "none"
+        self.version = 0
+        self._until: str | None = None
+        self._at = 0.0
+        self._lock = asyncio.Lock()
+
+    def _fresh(self, until: str) -> bool:
+        return self._until == until and time.monotonic() - self._at < (KEEP_S if self.state == "ok" else RETRY_S)
+
+    async def async_load(self, until: str) -> None:
+        """Read the months before `until` ("2024-09"), that one included (Home Assistant may have it only in part).
+
+        state: none (no Zeitarchiv), offline (not running or no answer), outdated (cannot be asked yet),
+        setup (its energy dashboard is not set up), ok."""
+        if self._entry_state() == "none":
+            self.months, self.first_day, self.state, self._until = {}, None, "none", None
+            return
+        async with self._lock:
+            if self._fresh(until):
+                return
+            months, first_day, state = await self._async_read(until)
+            if state == "offline" and self.months and self._until == until:
+                state = "ok"  # what was read before still holds
+            else:
+                if months != self.months:
+                    self.version += 1
+                self.months, self.first_day = months, first_day
+            self.state, self._until, self._at = state, until, time.monotonic()
+
+    def _entry_state(self) -> str:
+        entries = [e for e in self.hass.config_entries.async_entries(ARCHIVE_DOMAIN) if not e.disabled_by]
+        return "none" if not entries else "ok" if any(e.state is ConfigEntryState.LOADED for e in entries) else "offline"
+
+    async def _async_read(self, until: str) -> tuple[dict[str, dict[str, Any]], date | None, str]:
+        loaded = self.hass.config_entries.async_loaded_entries(ARCHIVE_DOMAIN)
+        if not loaded:
+            return {}, None, "offline"
+        clients = (getattr(getattr(e, "runtime_data", None), "client", None) for e in loaded)
+        ask = next((f for c in clients if callable(f := getattr(c, "get_energy_months", None))), None)
+        if ask is None:
+            return {}, None, "outdated"
+        months: dict[str, dict[str, Any]] = {}
+        first_day: date | None = None
+        year = int(until[:4])
+        try:
+            while True:
+                async with asyncio.timeout(TIMEOUT_S):
+                    got = await self.hass.async_add_executor_job(ask, year)
+                if got.get("spec_version") != SPEC_VERSION:
+                    return {}, None, "outdated"
+                first_day = dt_util.parse_date(str(got.get("first_day")))
+                money = got.get("currency") in (None, self.hass.config.currency)
+                for row in got.get("months") or []:
+                    if (m := archive_month(row, first_day, money)) and m["k"] <= until:
+                        months[m["k"]] = m
+                if first_day is None or year <= max(first_day.year, int(until[:4]) - MAX_YEARS):
+                    return dict(sorted(months.items())), first_day, "ok"
+                year -= 1
+        except Exception as err:  # noqa: BLE001 - its error classes are its own; the balance has to go on without it
+            _LOGGER.debug("Zeitarchiv gave no months: %s", err)
+            if getattr(err, "status", None) == 409:
+                return {}, None, "setup"
+            return {}, None, "outdated" if getattr(err, "route_missing", False) else "offline"
+
+
+async def async_first_hour(hass: HomeAssistant, conf: dict[str, Any], month: str) -> datetime | None:
+    """The first hour the house can be worked out for, in its first month."""
+    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+    from homeassistant.components.recorder.statistics import statistics_during_period  # noqa: PLC0415
+
+    ids = {conf.get(CONF_GRID_POWER), conf.get(CONF_HOUSE_POWER)} - {None}
+    rows = await get_instance(hass).async_add_executor_job(
+        statistics_during_period, hass, month_start(month), month_start(next_month(month)), ids, "hour", None, {"mean"})
+    starts = [r["start"] for items in rows.values() for r in items if r.get("mean") is not None]
+    return dt_util.as_local(dt_util.utc_from_timestamp(min(starts))) if starts else None
+
+
+class LongTerm:
+    """Where the own statistics begin and what Zeitarchiv has before."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+        self.archive = Archive(hass)
+        self.cut = ""  # the first month that counts from the own statistics
+        self.own_first: date | None = None
+        self._own: tuple[Any, datetime | None] | None = None
+
+    async def async_prepare(self, conf: dict[str, Any], first_month: str | None) -> None:
+        """Ask Zeitarchiv and settle from which month on the own statistics count."""
+        this_month = dt_util.now().strftime("%Y-%m")
+        until = first_month or this_month
+        if not self._own or self._own[0] != first_month:
+            self._own = (first_month, await async_first_hour(self.hass, conf, first_month) if first_month else None)
+        first = self._own[1]
+        self.own_first = first.date() if first else None
+        await self.archive.async_load(until)
+        cut = until
+        if first and first - month_start(until) >= timedelta(days=1) and until < this_month:
+            # Begun in the middle of the month: Zeitarchiv has that month if it began earlier.
+            day = self.archive.first_day
+            if until in self.archive.months and day and day < first.date():
+                cut = next_month(until)
+        elif not first_month and until in self.archive.months:
+            cut = next_month(until)
+        self.cut = cut
+
+    @property
+    def key(self) -> tuple[str, str, int]:
+        """Changes when Zeitarchiv answers differently: what was worked out with the old answer is then void."""
+        return (self.cut, self.archive.state, self.archive.version)
+
+    def months(self, start: datetime, end: datetime) -> list[dict[str, Any]]:
+        """Zeitarchiv's months from start up to end that the own statistics do not have."""
+        a, z = start.strftime("%Y-%m"), min(end.strftime("%Y-%m"), self.cut)
+        return [m for k, m in self.archive.months.items() if a <= k < z]
+
+    @property
+    def first(self) -> date | None:
+        """The first day with data, from either source."""
+        days = [d for d in (self.own_first, self.archive.first_day if self.archive.months else None) if d]
+        return min(days) if days else None

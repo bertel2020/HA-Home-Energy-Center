@@ -121,6 +121,6 @@ async def test_the_panel_asks_for_a_period(hass: HomeAssistant, hass_ws_client) 
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": "home_energy_center/balance_period", "unit": "year", "offset": -1})
     got = (await client.receive_json())["result"]
-    assert got == {"available": True, "unit": "year", "label": str(dt_util.now().year - 1), "period": None, "before": None}
+    assert got == {"available": True, "unit": "year", "label": str(dt_util.now().year - 1), "period": None, "before": None, "first_month": None}
     await client.send_json_auto_id({"type": "home_energy_center/balance_period", "unit": "year", "offset": 1})
     assert (await client.receive_json())["success"] is False

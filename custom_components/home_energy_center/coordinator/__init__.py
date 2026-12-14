@@ -40,6 +40,7 @@ from ..counters import Counters
 from ..events import EventLog
 from ..gain import PlugLog
 from ..heating import LoadLog
+from ..longterm import LongTerm
 from ..rates import Tariffs
 from ..sessions import SessionTracker
 from ..roles import all_pv, bank_power, bank_pv
@@ -104,7 +105,9 @@ class HomeEnergyCenterCoordinator(
         self._history: tuple[Any, Any, dict[str, Any]] | None = None
         self._balance: tuple[Any, dict[str, Any]] | None = None  # (day and hour it counts up to, result)
         self._periods: tuple[Any, dict[tuple[str, int], dict[str, Any]]] = (None, {})  # earlier months and years, the same key
+        self._years: tuple[Any, dict[str, Any]] | None = None  # all years, the same key
         self._balance_lock = asyncio.Lock()
+        self.longterm = LongTerm(hass)
         self._tariff: tuple[Any, dict[str, Any]] | None = None  # the same for the tariff comparison
         self.spot_history = SpotHistory(hass)
         # Charging scheduler: what the user asked for (stored) and what it did (memory only).

@@ -1,0 +1,204 @@
+"""Years of the balance with the early months from Zeitarchiv."""
+
+from datetime import date, datetime, timedelta
+from types import SimpleNamespace
+from zoneinfo import ZoneInfo
+
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
+
+from custom_components.home_energy_center.const import DOMAIN
+from custom_components.home_energy_center.longterm import archive_month, merge, next_month
+
+from .recorder import import_statistics
+
+TZ = ZoneInfo("Europe/Berlin")
+ROW = {"pv": 200.0, "house": 400.0, "import": 250.0, "export": 40.0, "battery_in": 30.0, "battery_out": 25.0,
+       "import_cost": 75.0, "avoided_cost": 48.0, "feed_in": 3.2}
+
+
+@pytest.fixture(autouse=True)
+def auto_enable_custom_integrations(recorder_mock, enable_custom_integrations):
+    """The recorder has to start before hass, so it comes first here."""
+    yield
+
+
+class Failed(Exception):
+    def __init__(self, status: int, route_missing: bool = False) -> None:
+        super().__init__(status)
+        self.status, self.route_missing = status, route_missing
+
+
+class Client:
+    """Zeitarchiv's client: ROW for every month since 21 November 2023."""
+
+    def __init__(self, currency: str = "EUR") -> None:
+        self.asked: list[int] = []
+        self.error: Exception | None = None
+        self.currency = currency
+
+    def get_energy_months(self, year: int) -> dict:
+        self.asked.append(year)
+        if self.error:
+            raise self.error
+        now = dt_util.now()
+        months = [f"{year}-{m:02d}" for m in range(1, 13) if (2023, 11) <= (year, m) <= (now.year, now.month)]
+        return {"spec_version": 1, "currency": self.currency, "first_day": "2023-11-21", "year": year, "months": [{"month": m, **ROW} for m in months]}
+
+
+def zeitarchiv(hass: HomeAssistant, client, state=ConfigEntryState.LOADED) -> MockConfigEntry:
+    other = MockConfigEntry(domain="zeitarchiv", state=state)
+    other.runtime_data = SimpleNamespace(client=client)
+    other.add_to_hass(hass)
+    return other
+
+
+def test_a_month_of_zeitarchiv_in_the_figures_of_the_balance() -> None:
+    m = archive_month({"month": "2023-11", **ROW}, date(2023, 11, 21), True)
+    assert m["hours"] == 10 * 24
+    assert m["net_cost_eur"] == pytest.approx(71.8) and m["savings_eur"] == pytest.approx(51.2)
+    assert {k: m["bar"][k] for k in ("sun", "bat", "grid")} == {"sun": 125.0, "bat": 25.0, "grid": 250.0}
+    # In another currency, or without a price, there are no amounts.
+    assert archive_month({"month": "2023-11", **ROW}, None, False)["savings_eur"] is None
+    assert archive_month({"month": "2023-11", **ROW, "avoided_cost": None}, None, True)["savings_eur"] is None
+    # Nothing fed in needs no price for it.
+    assert archive_month({"month": "2023-11", **ROW, "export": 0, "feed_in": None}, None, True)["savings_eur"] == 48.0
+    for bad in ({"month": "2023-11"}, {"month": 3, "house": 1}, {"month": "2023-11", "house": "x"}):
+        assert archive_month(bad, None, True) is None
+
+
+def test_a_sum_without_one_price_is_no_sum() -> None:
+    a = archive_month({"month": "2023-11", **ROW}, None, True)
+    b = archive_month({"month": "2023-12", **ROW, "import_cost": None}, None, True)
+    both = merge(None, [a, b])
+    assert both["house_kwh"] == 800 and both["self_sufficiency"] == 0.375 and both["savings_eur"] == 102.4
+    assert both["import_cost_eur"] is None and both["net_cost_eur"] is None
+    assert both["archive"] == {"from": "2023-11", "to": "2023-12", "all": True}
+    assert merge(None, []) is None and merge(a, []) is a
+    assert next_month("2024-12") == "2025-01" and next_month("2024-08") == "2024-09"
+
+
+async def _setup(hass: HomeAssistant, freezer, start: datetime | None):
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    await hass.config.async_update(currency="EUR")
+    freezer.move_to("2026-03-10 11:30:00+00:00")
+    for eid, w in (("sensor.grid", "100"), ("sensor.roof", "0")):
+        hass.states.async_set(eid, w, {"unit_of_measurement": "W", "device_class": "power"})
+    entry = MockConfigEntry(domain=DOMAIN, data={"grid_power": "sensor.grid", "pv_power": ["sensor.roof"], "price": 30, "feed_in": 8})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    if start:
+        # 1 kW from the grid and 500 W from the sun, all the time.
+        begin, end = start.astimezone(dt_util.UTC), dt_util.utcnow().replace(minute=0)
+        times = [begin + timedelta(hours=i) for i in range(int((end - begin) / timedelta(hours=1)))]
+        for eid, value in (("sensor.grid", 1000.0), ("sensor.roof", 500.0)):
+            import_statistics(hass, {"has_mean": True, "has_sum": False, "name": None, "source": "recorder",
+                                     "statistic_id": eid, "unit_of_measurement": "W"},
+                              [{"start": t, "mean": value, "min": value, "max": value} for t in times])
+    await async_wait_recording_done(hass)
+    entry.runtime_data._balance = None
+    return entry.runtime_data
+
+
+async def test_early_months_come_from_zeitarchiv(hass: HomeAssistant, freezer) -> None:
+    client = Client()
+    zeitarchiv(hass, client)
+    c = await _setup(hass, freezer, datetime(2024, 9, 1, tzinfo=TZ))
+
+    got = await c.async_balance_years()
+    assert got["archive"] == "ok" and got["first_day"] == "2023-11-21"
+    assert [y["year"] for y in got["years"]] == [2023, 2024, 2025, 2026]
+    y23, y24, y25, y26 = got["years"]
+    assert y23["archive"] == {"from": "2023-11", "to": "2023-12", "all": True} and y23["house_kwh"] == 800
+    # January to August from Zeitarchiv, then 122 days (and the hour of the clock change) at 1.5 kW.
+    assert y24["archive"] == {"from": "2024-01", "to": "2024-08", "all": False}
+    assert y24["house_kwh"] == 8 * 400 + (122 * 24 + 1) * 1.5
+    assert [x["k"] for x in y24["series"]] == [f"2024-{m:02d}" for m in range(1, 13)]
+    assert y25["archive"] is None and y26["archive"] is None and y25["house_kwh"] == 8760 * 1.5
+    assert client.asked == [2024, 2023]  # only what Home Assistant does not have
+
+    year = await c.async_balance_period("year", -2)
+    assert year["period"]["house_kwh"] == y24["house_kwh"] and year["first_month"] == "2023-11"
+    assert year["period"]["ev_kwh"] is None and year["before"] is None  # 2023 is no whole year
+    month = await c.async_balance_period("month", -20)
+    assert month["label"] == "2024-07" and month["period"]["archive"]["all"] and month["period"]["savings_eur"] == 51.2
+    assert (await c.async_balance_period("year", -1))["before"]["label"] == "2024"
+    assert (await c.async_balance_period("year", -4))["period"] is None
+    assert client.asked == [2024, 2023]
+
+
+async def test_a_month_home_assistant_has_in_part_comes_whole(hass: HomeAssistant, freezer) -> None:
+    zeitarchiv(hass, Client())
+    c = await _setup(hass, freezer, datetime(2025, 11, 20, 8, tzinfo=TZ))
+    got = await c.async_balance_years()
+    y25 = got["years"][2]
+    assert y25["archive"]["to"] == "2025-11" and y25["house_kwh"] == 11 * 400 + 744 * 1.5
+    assert (await c.async_balance_period("month", -4))["period"]["house_kwh"] == 400
+
+
+async def test_statistics_begun_this_year(hass: HomeAssistant, freezer) -> None:
+    zeitarchiv(hass, Client())
+    c = await _setup(hass, freezer, datetime(2026, 3, 1, tzinfo=TZ))
+    running = await c.async_balance_period("year", 0)
+    assert running["period"]["archive"] == {"from": "2026-01", "to": "2026-02", "all": False} and running["before"] is None
+    assert running["period"]["house_kwh"] == 800 + (9 * 24 + 12) * 1.5
+    assert (await c.async_balance_period("month", 0))["period"] is None
+
+
+async def test_without_zeitarchiv_the_years_are_the_own_ones(hass: HomeAssistant, freezer) -> None:
+    c = await _setup(hass, freezer, datetime(2025, 2, 1, tzinfo=TZ))
+    got = await c.async_balance_years()
+    assert got["archive"] == "none" and got["first_day"] == "2025-02-01"
+    assert [(y["year"], y["archive"]) for y in got["years"]] == [(2025, None), (2026, None)]
+
+
+@pytest.mark.parametrize(("error", "state"), [
+    (Failed(409), "setup"), (Failed(404, True), "outdated"), (Failed(429), "offline"), (OSError("gone"), "offline")])
+async def test_no_answer_leaves_the_own_years(hass: HomeAssistant, freezer, error, state) -> None:
+    client = Client()
+    client.error = error
+    zeitarchiv(hass, client)
+    c = await _setup(hass, freezer, datetime(2025, 2, 1, tzinfo=TZ))
+    got = await c.async_balance_years()
+    assert got["archive"] == state and [y["year"] for y in got["years"]] == [2025, 2026]
+    # Asked again after a while, and what was worked out without it is void.
+    client.error = None
+    assert (await c.async_balance_years())["archive"] == state
+    c.longterm.archive._at -= 121
+    assert [y["year"] for y in (await c.async_balance_years())["years"]] == [2023, 2024, 2025, 2026]
+    # Once read, a pause in the connection takes nothing away.
+    client.error = OSError("gone")
+    c.longterm.archive._at -= 7 * 3600
+    assert (await c.async_balance_years())["archive"] == "ok"
+
+
+async def test_an_older_or_stopped_zeitarchiv(hass: HomeAssistant, freezer) -> None:
+    other = zeitarchiv(hass, SimpleNamespace())
+    c = await _setup(hass, freezer, None)
+    assert (await c.async_balance_years())["archive"] == "outdated"
+    other.mock_state(hass, ConfigEntryState.SETUP_RETRY)
+    c.longterm.archive._at -= 121
+    assert await c.async_balance_years() == {"available": True, "first_day": None, "years": [], "archive": "offline"}
+
+
+async def test_amounts_in_another_currency_stay_out(hass: HomeAssistant, freezer) -> None:
+    zeitarchiv(hass, Client("CHF"))
+    c = await _setup(hass, freezer, datetime(2025, 1, 1, tzinfo=TZ))
+    years = (await c.async_balance_years())["years"]
+    assert years[0]["savings_eur"] is None and years[0]["house_kwh"] == 800 and years[-1]["savings_eur"] is not None
+
+
+async def test_the_panel_asks_for_the_years(hass: HomeAssistant, hass_ws_client) -> None:
+    hass.states.async_set("sensor.grid", "100", {"unit_of_measurement": "W", "device_class": "power"})
+    entry = MockConfigEntry(domain=DOMAIN, data={"grid_power": "sensor.grid"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "home_energy_center/balance_years"})
+    assert (await client.receive_json())["result"] == {"available": True, "first_day": None, "years": [], "archive": "none"}

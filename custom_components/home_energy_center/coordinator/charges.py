@@ -14,7 +14,7 @@ from ..const import (
     CONF_EV_ENERGY, CONF_EV_COLD_SENSOR, CONF_EV_POWER, CONF_FEED_IN, CONF_FEED_IN_ENTITY, CONF_PRICE, CONF_PRICE_ENTITY,
     DEFAULT_FEED_IN_CT, DEFAULT_PRICE_CT, HISTORY_TTL_S, PRICE_UNITS,
 )
-from ..balance import async_get_balance, async_get_period
+from ..balance import async_get_balance, async_get_period, async_get_years
 from ..tariff_data import async_get_tariff
 from ..carstate import consumption
 from ..charger import VOLTS
@@ -289,14 +289,27 @@ class ChargesMixin:
         balance = await self.async_balance()
         if not balance.get("available"):
             return {"available": False}
+        await self.longterm.async_prepare(self.conf, balance.get("first_month"))  # may take a while: not under the lock
         async with self._balance_lock:
-            key = self._balance[0]
+            key = (self._balance[0], self.longterm.key)
             if self._periods[0] != key:
                 self._periods = (key, {})
             kept = self._periods[1]
             if (unit, offset) not in kept:
                 kept[unit, offset] = await async_get_period(self.hass, self, unit, offset, balance)
             return kept[unit, offset]
+
+    async def async_balance_years(self) -> dict[str, Any]:
+        """Every year there is data for; kept like the balance."""
+        balance = await self.async_balance()
+        if not balance.get("available"):
+            return {"available": False}
+        await self.longterm.async_prepare(self.conf, balance.get("first_month"))
+        async with self._balance_lock:
+            key = (self._balance[0], self.longterm.key)
+            if not self._years or self._years[0] != key:
+                self._years = (key, await async_get_years(self.hass, self, balance))
+            return self._years[1]
 
     async def async_tariff(self) -> dict[str, Any]:
         """Fixed against dynamic over the past year, kept until there is a new hour or day."""
