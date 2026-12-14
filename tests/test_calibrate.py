@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta, timezone
 
-from custom_components.energy_cockpit.calibrate import CAUTIOUS, ForecastLog, cautious, follow, live_factor, tuned
+from custom_components.home_energy_center.calibrate import CAUTIOUS, ForecastLog, cautious, follow, live_factor, tuned
 
 UTC = timezone.utc
 

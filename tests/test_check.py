@@ -1,7 +1,7 @@
 """Plausibility findings."""
 
-from custom_components.energy_cockpit.check import plausibility
-from custom_components.energy_cockpit.model import Inputs, compute
+from custom_components.home_energy_center.check import plausibility
+from custom_components.home_energy_center.model import Inputs, compute
 
 
 def _run(inp: Inputs, readings=None, **kw):

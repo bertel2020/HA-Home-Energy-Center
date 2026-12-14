@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 from homeassistant.util import dt as dt_util
 
-from custom_components.energy_cockpit.history import async_live_factor, build_timeline, held_back
+from custom_components.home_energy_center.history import async_live_factor, build_timeline, held_back
 
 TZ = ZoneInfo("Europe/Berlin")
 CONF = {"grid_power": "sensor.grid", "pv_power": ["sensor.roof", "sensor.bkw"], "consumers": ["sensor.heat"],

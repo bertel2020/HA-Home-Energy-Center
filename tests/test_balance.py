@@ -5,8 +5,8 @@ from zoneinfo import ZoneInfo
 
 from homeassistant.util import dt as dt_util
 
-from custom_components.energy_cockpit.balance import build_balance
-from custom_components.energy_cockpit.recommend import best_window, recommendations
+from custom_components.home_energy_center.balance import build_balance
+from custom_components.home_energy_center.recommend import best_window, recommendations
 
 TZ = ZoneInfo("Europe/Berlin")
 CONF = {"grid_power": "g", "pv_power": ["pv"], "ev_power": "ev"}
@@ -118,7 +118,7 @@ def test_a_guessed_price_is_counted_and_left_out_of_the_comparison():
 def test_a_price_without_history_holds_throughout():
     from types import SimpleNamespace
 
-    from custom_components.energy_cockpit.history import price_function
+    from custom_components.home_energy_center.history import price_function
 
     coordinator = SimpleNamespace(conf={"price_entity": "input_number.p"}, price_eur_kwh=lambda: 0.3, price_factor=lambda: 1.0)
     price = price_function(coordinator, {})

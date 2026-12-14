@@ -5,8 +5,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from zoneinfo import ZoneInfo
 
-from custom_components.energy_cockpit.gain import PlugLog, compare
-from custom_components.energy_cockpit.sessions import SessionTracker, months, summary
+from custom_components.home_energy_center.gain import PlugLog, compare
+from custom_components.home_energy_center.sessions import SessionTracker, months, summary
 
 TZ = ZoneInfo("Europe/Berlin")
 T0 = datetime(2026, 12, 9, 10, 0, tzinfo=TZ)
@@ -101,7 +101,7 @@ def test_the_wallbox_meter_counts_the_kwh() -> None:
 
 
 def test_a_meter_that_hangs_or_starts_again_at_zero_does_not_count() -> None:
-    from custom_components.energy_cockpit.sessions import SessionTracker
+    from custom_components.home_energy_center.sessions import SessionTracker
 
     base = {"kwh": 22.0, "pv_kwh": 2.0, "bat_kwh": 0.0, "grid_kwh": 20.0, "cost_eur": 6.0}
     assert SessionTracker.scaled({**base, "meter_from": 100.0, "meter_to": 100.0}) ["kwh"] == 22.0  # hangs
@@ -147,7 +147,7 @@ def _ses(start, end, pv, bat, grid, cost, **kw):
 
 
 def test_a_night_charge_counts_for_both_days_and_old_sessions_are_spread() -> None:
-    from custom_components.energy_cockpit.sessions import rollup
+    from custom_components.home_energy_center.sessions import rollup
 
     now = datetime(2026, 12, 11, 14, 0, tzinfo=TZ)
     # Old style, no hours: 22:00 to 02:00, 20 kWh from the grid, spread evenly.
@@ -163,7 +163,7 @@ def test_a_night_charge_counts_for_both_days_and_old_sessions_are_spread() -> No
 
 
 def test_periods_week_from_monday_month_year_all_and_clock_change() -> None:
-    from custom_components.energy_cockpit.sessions import rollup, span
+    from custom_components.home_energy_center.sessions import rollup, span
 
     now = datetime(2026, 12, 11, 14, 0, tzinfo=TZ)  # a Friday
     w = span("week", 0, now, TZ)
@@ -185,7 +185,7 @@ def test_periods_week_from_monday_month_year_all_and_clock_change() -> None:
 
 
 def test_the_car_filter_and_kilometres_at_the_temperature() -> None:
-    from custom_components.energy_cockpit.sessions import rollup
+    from custom_components.home_energy_center.sessions import rollup
 
     now = datetime(2026, 12, 11, 14, 0, tzinfo=TZ)
     t = datetime(2026, 12, 9, 10, tzinfo=TZ)
@@ -204,7 +204,7 @@ def test_the_car_filter_and_kilometres_at_the_temperature() -> None:
 
 
 def test_the_charge_going_on_is_counted_and_listed() -> None:
-    from custom_components.energy_cockpit.sessions import rollup
+    from custom_components.home_energy_center.sessions import rollup
 
     now = datetime(2026, 12, 11, 14, 0, tzinfo=TZ)
     tr = SessionTracker()
@@ -217,7 +217,7 @@ def test_the_charge_going_on_is_counted_and_listed() -> None:
 async def test_every_session_for_the_csv(hass, hass_ws_client) -> None:
     from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-    from custom_components.energy_cockpit.const import DOMAIN
+    from custom_components.home_energy_center.const import DOMAIN
 
     from .test_init import MAPPING, W, _states
 
@@ -233,7 +233,7 @@ async def test_every_session_for_the_csv(hass, hass_ws_client) -> None:
         {"start": start, "end": start, "kwh": 20.0, "pv_kwh": 0.0, "bat_kwh": 0.0, "grid_kwh": 20.0, "cost_eur": 6.0, "minutes": 120},
     ] * 10
     client = await hass_ws_client(hass)
-    await client.send_json_auto_id({"type": "energy_cockpit/sessions"})
+    await client.send_json_auto_id({"type": "home_energy_center/sessions"})
     out = (await client.receive_json())["result"]["sessions"]
     assert len(out) == 20 and out[0]["kwh"] == 20.0 and out[1]["ct_kwh"] == 15.0
 

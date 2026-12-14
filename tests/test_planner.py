@@ -5,8 +5,8 @@ from zoneinfo import ZoneInfo
 
 from homeassistant.util import dt as dt_util
 
-from custom_components.energy_cockpit.history import build_timeline
-from custom_components.energy_cockpit.planner import (
+from custom_components.home_energy_center.history import build_timeline
+from custom_components.home_energy_center.planner import (
     SurplusHour, ev_plan, hours_until_reserve, range_km, simulate_battery,
 )
 
@@ -76,7 +76,7 @@ def test_forecast_runs_the_battery():
 
 # ---------------------------------------------------------------- charging schedule
 
-from custom_components.energy_cockpit.planner import Slot, charge_schedule, next_deadline, slots_from_hours  # noqa: E402
+from custom_components.home_energy_center.planner import Slot, charge_schedule, next_deadline, slots_from_hours  # noqa: E402
 
 T0 = datetime(2026, 12, 9, 20, 0, tzinfo=ZoneInfo("UTC"))
 
@@ -188,7 +188,7 @@ def test_battery_efficiency_costs_energy_both_ways():
 
 # ---- strategies, minimum charge level, appointments ----
 
-from custom_components.energy_cockpit.planner import next_appointment, soc_for_km  # noqa: E402
+from custom_components.home_energy_center.planner import next_appointment, soc_for_km  # noqa: E402
 
 
 def test_minimum_goes_in_right_away_even_when_later_is_cheaper():
@@ -249,7 +249,7 @@ def test_next_appointment_from_the_week_and_a_one_off():
 
 
 def test_departures_from_a_calendar() -> None:
-    from custom_components.energy_cockpit.planner import calendar_departures
+    from custom_components.home_energy_center.planner import calendar_departures
 
     tz = ZoneInfo("Europe/Berlin")
     events = [
@@ -272,7 +272,7 @@ def test_departures_from_a_calendar() -> None:
 
 
 def test_goals_in_a_calendar_read_german_numbers() -> None:
-    from custom_components.energy_cockpit.planner import calendar_departures
+    from custom_components.home_energy_center.planner import calendar_departures
 
     tz = ZoneInfo("Europe/Berlin")
 
@@ -301,12 +301,12 @@ def test_greenest_takes_the_sun_then_the_cleanest_hours():
 def test_a_goal_in_kwh_from_the_calendar() -> None:
     from datetime import timezone
 
-    from custom_components.energy_cockpit.planner import calendar_departures
+    from custom_components.home_energy_center.planner import calendar_departures
     out = calendar_departures([{"start": "2026-12-10T07:15:00+01:00", "summary": "Messe", "description": "laden 15 kWh"}], timezone.utc)
     assert out[0]["goal"] == 15 and out[0]["unit"] == "kWh"
 
 
-from custom_components.energy_cockpit.planner import cold_factor, to_celsius  # noqa: E402
+from custom_components.home_energy_center.planner import cold_factor, to_celsius  # noqa: E402
 
 
 def test_more_consumption_in_the_cold() -> None:
@@ -317,7 +317,7 @@ def test_more_consumption_in_the_cold() -> None:
 
 
 def test_planned_sun_is_at_risk_only_when_it_cannot_be_made_up():
-    from custom_components.energy_cockpit.planner import cautious_slots, sun_at_risk
+    from custom_components.home_energy_center.planner import cautious_slots, sun_at_risk
 
     # Sun of 5 kW in hours 2 to 4, cheap at noon; the departure right after the sun: tight.
     prices = [0.30] * 5

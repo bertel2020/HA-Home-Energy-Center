@@ -1,0 +1,188 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Home Energy Center einrichten",
+        "description": "Nach dem Einrichten findest du Home Energy Center in der Seitenleiste. Zähler, Akku, Auto und Tarif ordnest du dort unter Einstellungen zu."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Home Energy Center ist schon eingerichtet."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "house_power": {
+        "name": "Hausverbrauch"
+      },
+      "unmetered_power": {
+        "name": "Nicht erfasster Verbrauch"
+      },
+      "self_sufficiency": {
+        "name": "Autarkie"
+      },
+      "grid_cost_rate": {
+        "name": "Netzkosten pro Stunde"
+      },
+      "pv_surplus": {
+        "name": "PV-Überschuss"
+      },
+      "ev_solar_share": {
+        "name": "Sonnenanteil beim Laden",
+        "state_attributes": {
+          "month_kwh": {
+            "name": "Diesen Monat geladen"
+          },
+          "month_sessions": {
+            "name": "Ladungen diesen Monat"
+          },
+          "month_cost": {
+            "name": "Kosten diesen Monat"
+          },
+          "last_session_share": {
+            "name": "Letzte Ladung aus Sonne"
+          },
+          "last_session_kwh": {
+            "name": "Letzte Ladung Energie"
+          },
+          "last_session_end": {
+            "name": "Letzte Ladung Ende"
+          }
+        }
+      }
+    },
+    "binary_sensor": {
+      "pv_surplus_for_ev": {
+        "name": "Genug Sonne fürs Auto"
+      }
+    },
+    "switch": {
+      "ev_automation": {
+        "name": "Lade-Automatik",
+        "state_attributes": {
+          "strategy": {
+            "name": "Strategie"
+          },
+          "paused_until": {
+            "name": "Pausiert bis"
+          },
+          "last_action": {
+            "name": "Letzte Aktion"
+          },
+          "last_action_at": {
+            "name": "Letzte Aktion um"
+          },
+          "last_reason": {
+            "name": "Letzter Grund"
+          }
+        }
+      },
+      "bank_control": {
+        "name": "Balkonspeicher steuern",
+        "state_attributes": {
+          "setpoint": {
+            "name": "Sollwert"
+          },
+          "reason": {
+            "name": "Grund"
+          },
+          "sent": {
+            "name": "Gesendet"
+          },
+          "changes_today": {
+            "name": "Änderungen heute"
+          },
+          "foreign": {
+            "name": "Von außen geändert"
+          },
+          "foreign_at": {
+            "name": "Von außen geändert um"
+          }
+        }
+      },
+      "battery_automation": {
+        "name": "Hausakku-Automatik"
+      },
+      "device_automation": {
+        "name": "Geräte-Automatik"
+      }
+    },
+    "select": {
+      "ev_strategy": {
+        "name": "Wie laden",
+        "state": {
+          "off": "Aus",
+          "smart": "Intelligent",
+          "single": "Intelligent, einmalig",
+          "now": "Sofort"
+        }
+      },
+      "ev_prefer": {
+        "name": "Vorrang beim intelligenten Laden",
+        "state": {
+          "cheap": "Günstig",
+          "sun": "Sonne",
+          "green": "Grün"
+        }
+      },
+      "ev_speed": {
+        "name": "Sofort-Laden",
+        "state": {
+          "slow": "Dynamisch",
+          "fast": "Schnell"
+        }
+      },
+      "ev_mode": {
+        "name": "Lademodus",
+        "state": {
+          "off": "Aus",
+          "pv": "Nur Sonne",
+          "minpv": "Sonne + Minimum",
+          "now": "Sofort"
+        }
+      }
+    },
+    "number": {
+      "ev_target": {
+        "name": "Ladeziel"
+      },
+      "ev_min_soc": {
+        "name": "Mindest-Ladestand"
+      }
+    }
+  },
+  "exceptions": {
+    "not_controllable": {
+      "message": "Die Automatik braucht entweder die Wallbox (Ladestrom und Start/Stopp) oder einen Lademodus mit off, now und einem Sonnenmodus (pv oder smart)."
+    },
+    "bank_not_controllable": {
+      "message": "Dazu braucht es die Module, eine Abgabe-Vorgabe und eine Betriebsart mit einer manuellen Option."
+    }
+  },
+  "issues": {
+    "wallbox_unavailable": {
+      "title": "Wallbox nicht erreichbar",
+      "description": "Diese Entitäten der Wallbox haben seit über 15 Minuten keinen Wert: {entities}. Das Home Energy Center kann so lange nicht messen und nicht schalten. Prüfe die Wallbox, ihre Netzwerkverbindung und ihre Integration."
+    },
+    "wallbox_fault": {
+      "title": "Wallbox meldet einen Fehler",
+      "description": "{name} meldet: {state}. Laden funktioniert dann womöglich nicht. Sieh an der Wallbox oder in ihrer App nach; der Hinweis verschwindet, sobald der Fehler weg ist."
+    },
+    "car_soc_stale": {
+      "title": "Ladestand des Autos veraltet",
+      "description": "Das Auto ist eingesteckt, aber {name} meldet seit {hours} Stunden keinen neuen Ladestand. Das Home Energy Center rechnet mit dem letzten Wert und der geladenen Energie weiter, Plan und Ziel können daher daneben liegen. Prüfe die Integration des Autos und sein Konto."
+    },
+    "phases_failed": {
+      "title": "Wallbox schaltet die Phasen nicht um",
+      "description": "Das Umschalten zwischen einer und drei Phasen hat dreimal hintereinander nicht gegriffen. Das Home Energy Center lädt auf den bisherigen Phasen weiter und versucht es in einer Stunde erneut. Prüfe die Entität für die Phasenumschaltung und ob die Wallbox das Umschalten erlaubt."
+    },
+    "calendar_unreadable": {
+      "title": "Kalender für Abfahrten nicht lesbar",
+      "description": "{entity} ließ sich mehrmals hintereinander nicht lesen. Abfahrten aus diesem Kalender werden so lange nicht geplant, der Wochenplan schon. Prüfe die Integration des Kalenders."
+    },
+    "bank_foreign": {
+      "title": "Balkonspeicher-Steuerung pausiert",
+      "description": "{entity} wurde außerhalb des Home Energy Centers geändert, deshalb stellt das Energy Center den Balkonspeicher nicht mehr. Soll etwas anderes ihn steuern, beende die Steuerung im Home Energy Center (Karte des Balkonkraftwerks). Sonst schalte ab, was ihn geändert hat, etwa eine Automation oder die App des Speichers, und drücke auf dieser Karte auf Wieder übernehmen. Dann verschwindet der Hinweis."
+    }
+  }
+}

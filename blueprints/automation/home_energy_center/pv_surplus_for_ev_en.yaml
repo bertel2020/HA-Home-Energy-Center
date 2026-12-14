@@ -1,0 +1,65 @@
+blueprint:
+  name: Home Energy Center – Enough sun for the car
+  description: >
+    Notifies your phone as soon as the PV surplus is enough for the wallbox and the car
+    is not plugged in. Uses the "Enough sun for the car" sensor of Home Energy Center.
+  domain: automation
+  source_url: https://github.com/bertel2020/HA-Energy-Cockpit/blob/main/blueprints/automation/home_energy_center/pv_surplus_for_ev_en.yaml
+  input:
+    surplus_sensor:
+      name: Surplus sensor
+      description: The "Enough sun for the car" binary_sensor of Home Energy Center.
+      selector:
+        entity:
+          filter:
+            - integration: home_energy_center
+              domain: binary_sensor
+    connected_sensor:
+      name: Car plugged in (optional)
+      description: No notification if the car is already plugged in.
+      default: []
+      selector:
+        entity:
+          filter:
+            - domain: binary_sensor
+    notify_device:
+      name: Phone
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+    hold_minutes:
+      name: Minimum duration
+      description: How long the surplus has to last, so that a passing cloud does not trigger a notification.
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 60
+          unit_of_measurement: min
+
+mode: single
+max_exceeded: silent
+
+trigger:
+  - trigger: state
+    entity_id: !input surplus_sensor
+    to: "on"
+    for:
+      minutes: !input hold_minutes
+
+variables:
+  connected_sensor: !input connected_sensor
+
+condition:
+  - condition: template
+    value_template: "{{ connected_sensor in [[], '', none] or not is_state(connected_sensor, 'on') }}"
+
+action:
+  - domain: mobile_app
+    type: notify
+    device_id: !input notify_device
+    title: Enough sun for the car
+    message: >
+      {{ state_attr(trigger.entity_id, 'surplus_w') | int(0) }} W to spare right now.
+      Plug in and the car charges on solar power.

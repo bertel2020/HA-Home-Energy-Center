@@ -8,10 +8,10 @@ from homeassistant.core import HomeAssistant, SupportsResponse
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.energy_cockpit.calibrate import ForecastLog
-from custom_components.energy_cockpit.const import DOMAIN
-from custom_components.energy_cockpit.history import async_snow
-from custom_components.energy_cockpit.snow import snowed_in, without
+from custom_components.home_energy_center.calibrate import ForecastLog
+from custom_components.home_energy_center.const import DOMAIN
+from custom_components.home_energy_center.history import async_snow
+from custom_components.home_energy_center.snow import snowed_in, without
 
 from .test_init import MAPPING, _states
 
@@ -101,7 +101,7 @@ async def test_snow_from_the_weather_entity(hass: HomeAssistant, freezer) -> Non
     async def stats(_hass, _conf, start, end, power=None, other=None):
         return made
 
-    with patch("custom_components.energy_cockpit.history.async_statistics", stats):
+    with patch("custom_components.home_energy_center.history.async_statistics", stats):
         coord._temps_read = None
         out = await async_snow(hass, coord, NOW, TZ)
         assert list(out) == ["roof"] and len(out["roof"]["days"]) == 2  # the second system yields

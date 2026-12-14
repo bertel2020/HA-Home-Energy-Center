@@ -1,6 +1,6 @@
 """Own wallbox control: when to charge and with which current."""
 
-from custom_components.energy_cockpit.charger import (
+from custom_components.home_energy_center.charger import (
     PHASE_DOWN_S, PHASE_PAUSE_S, PHASE_UP_S, SETTLE_S, STALL_S, START_DELAY_S, STOP_DELAY_S, Charger, Decision, Watch,
     available_w, max_amps,
 )
@@ -82,7 +82,7 @@ def test_a_current_changed_by_someone_else() -> None:
     # The wallbox has not shown the new value yet: slow, not someone else.
     assert w.foreign(30, amps=6, switch=None, power_w=0) is None
     assert w.foreign(200, amps=6, switch=None, power_w=0) is None
-    # It shows 10 A, then later 13 A without the cockpit sending anything.
+    # It shows 10 A, then later 13 A without the Energy Center sending anything.
     assert w.foreign(210, amps=10, switch=None, power_w=6900) is None
     assert w.foreign(220, amps=13, switch=None, power_w=9000) == "current"
     # Right after a new command the old value is no news.
@@ -121,10 +121,10 @@ def test_allowed_to_charge_but_the_car_takes_nothing() -> None:
     assert not w.stalled(10, on=True, power_w=0)
     assert not w.stalled(10 + STALL_S - 1, on=True, power_w=0)
     assert w.stalled(10 + STALL_S, on=True, power_w=0)
-    # Once it draws, all is well again; stopped by the cockpit is never stalled.
+    # Once it draws, all is well again; stopped by the Energy Center is never stalled.
     assert not w.stalled(10 + STALL_S + 30, on=True, power_w=4000)
     assert not w.stalled(10 + 3 * STALL_S, on=False, power_w=0)
-    # Without a command of the cockpit nothing is known.
+    # Without a command of the Energy Center nothing is known.
     assert not Watch().stalled(STALL_S * 3, on=True, power_w=0)
 
 
@@ -188,7 +188,7 @@ def test_a_helping_battery_gives_the_car_its_charge_and_its_discharge() -> None:
 
 
 def test_fallback_follows_the_mode_unless_chosen():
-    from custom_components.energy_cockpit.charger import failsafe_args, fallback
+    from custom_components.home_energy_center.charger import failsafe_args, fallback
 
     assert fallback("auto", "now") == "keep"
     assert fallback("auto", "minpv") == "min"

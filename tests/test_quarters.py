@@ -5,8 +5,8 @@ import random
 
 from homeassistant.core import State
 
-from custom_components.energy_cockpit.planner import MIN_SLOT_KWH, charge_schedule, slots_from_hours
-from custom_components.energy_cockpit.prices import quarter_prices
+from custom_components.home_energy_center.planner import MIN_SLOT_KWH, charge_schedule, slots_from_hours
+from custom_components.home_energy_center.prices import quarter_prices
 
 NOW = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
 

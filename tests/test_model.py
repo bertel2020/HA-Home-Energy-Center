@@ -2,7 +2,7 @@
 
 import pytest
 
-from custom_components.energy_cockpit.model import Inputs, compute, cost_rate, to_watts
+from custom_components.home_energy_center.model import Inputs, compute, cost_rate, to_watts
 
 
 def test_units_and_sign():
@@ -91,7 +91,7 @@ def test_flow_parts_add_up_for_the_map():
 
 
 def test_plug_state_reads_binary_sensors_iec_letters_and_words():
-    from custom_components.energy_cockpit.model import plug_state
+    from custom_components.home_energy_center.model import plug_state
 
     assert plug_state("on", "binary_sensor") is True and plug_state("off", "binary_sensor") is False
     assert [plug_state(s) for s in ("A", "B", "C", "d", "C2", "E", "F")] == [False, True, True, True, True, None, None]
@@ -102,7 +102,7 @@ def test_plug_state_reads_binary_sensors_iec_letters_and_words():
 
 
 def test_on_off_reads_switch_like_states():
-    from custom_components.energy_cockpit.model import on_off
+    from custom_components.home_energy_center.model import on_off
 
     assert [on_off(s) for s in ("on", "True", "1", "1.0", "enabled")] == [True] * 5
     assert [on_off(s) for s in ("off", "false", "0", "disabled", "gesperrt")] == [False] * 5

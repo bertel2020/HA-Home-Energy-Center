@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta, timezone
 
-from custom_components.energy_cockpit.carstate import (
+from custom_components.home_energy_center.carstate import (
     EFFICIENCY, Consumption, Energy, Meter, PlugCounter, Reading, consumption, estimate, newest, should_refresh,
 )
 
@@ -116,7 +116,7 @@ def test_energy_since_plugging_in_from_power_or_meter() -> None:
     assert again.value() == 0
 
 
-from custom_components.energy_cockpit.carstate import Efficiency  # noqa: E402
+from custom_components.home_energy_center.carstate import Efficiency  # noqa: E402
 
 
 def _charge(energy: Energy, t0: datetime, minutes: int, w: float) -> None:

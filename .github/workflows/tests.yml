@@ -27,6 +27,6 @@ jobs:
         run: pip install -r requirements_test.txt
       - name: Syntax check panel
         run: |
-          for f in custom_components/energy_cockpit/frontend/*.js custom_components/energy_cockpit/frontend/lang/*.js; do node --check "$f"; done
+          for f in custom_components/home_energy_center/frontend/*.js custom_components/home_energy_center/frontend/lang/*.js; do node --check "$f"; done
       - name: pytest
         run: python -m pytest -q

@@ -12,8 +12,8 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
 
-from custom_components.energy_cockpit.const import DOMAIN
-from custom_components.energy_cockpit.history import meter_series
+from custom_components.home_energy_center.const import DOMAIN
+from custom_components.home_energy_center.history import meter_series
 
 from .test_init import MAPPING, _states
 
@@ -40,7 +40,7 @@ async def test_history_from_statistics(hass: HomeAssistant, hass_ws_client) -> N
     await async_wait_recording_done(hass)
 
     client = await hass_ws_client(hass)
-    await client.send_json_auto_id({"type": "energy_cockpit/history"})
+    await client.send_json_auto_id({"type": "home_energy_center/history"})
     msg = await client.receive_json()
     assert msg["success"], msg
     res = msg["result"]
@@ -50,7 +50,7 @@ async def test_history_from_statistics(hass: HomeAssistant, hass_ws_client) -> N
     # kW statistics arrive converted to W; the battery and PV have no statistics.
     assert first["snapshot"]["grid_import"] == 1500.0
     assert "sensor.roof" in res["missing"]
-    await client.send_json_auto_id({"type": "energy_cockpit/balance"})
+    await client.send_json_auto_id({"type": "home_energy_center/balance"})
     msg = await client.receive_json()
     assert msg["success"], msg
     bal = msg["result"]
@@ -80,7 +80,7 @@ async def test_yield_comes_from_the_inverters_counter(hass: HomeAssistant, hass_
     await async_wait_recording_done(hass)
 
     client = await hass_ws_client(hass)
-    await client.send_json_auto_id({"type": "energy_cockpit/history"})
+    await client.send_json_auto_id({"type": "home_energy_center/history"})
     res = (await client.receive_json())["result"]
     got = res["pv_yield"]["sensor.roof"]
     assert got["today"] == 3.0
@@ -98,7 +98,7 @@ async def test_a_devices_counter_gives_its_use_and_grid_costs(hass: HomeAssistan
     client = await hass_ws_client(hass)
 
     async def send(meters):
-        await client.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {**MAPPING, "consumer_meters": meters}})
+        await client.send_json_auto_id({"type": "home_energy_center/config/set", "config": {**MAPPING, "consumer_meters": meters}})
         return (await client.receive_json())["result"]
 
     # Only a rising kWh counter, and only for a listed device.
@@ -117,7 +117,7 @@ async def test_a_devices_counter_gives_its_use_and_grid_costs(hass: HomeAssistan
     }, rows)
     await async_wait_recording_done(hass)
 
-    await client.send_json_auto_id({"type": "energy_cockpit/history"})
+    await client.send_json_auto_id({"type": "home_energy_center/history"})
     got = (await client.receive_json())["result"]["consumer_energy"]["sensor.heat"]
     month = 3.0 if today.day == 1 else 7.0
     assert got["today"] == 3.0 and got["month"] == month
@@ -149,7 +149,7 @@ async def test_grid_counters_beat_the_power_sensor(hass: HomeAssistant, hass_ws_
     await async_wait_recording_done(hass)
 
     client = await hass_ws_client(hass)
-    await client.send_json_auto_id({"type": "energy_cockpit/history"})
+    await client.send_json_auto_id({"type": "home_energy_center/history"})
     res = (await client.receive_json())["result"]
     second = res["hours"][1]["snapshot"]
     assert second["grid_import"] == 2000.0 and second["grid_export"] == 500.0 and second["house"] == 1500.0
@@ -179,13 +179,13 @@ async def test_balance_estimates_with_the_house_meter(hass: HomeAssistant, hass_
     }, [{"start": start + timedelta(hours=i), "mean": 500, "min": 500, "max": 500} for i in range(3)])
     await async_wait_recording_done(hass)
     client = await hass_ws_client(hass)
-    await client.send_json_auto_id({"type": "energy_cockpit/balance"})
+    await client.send_json_auto_id({"type": "home_energy_center/balance"})
     bal = (await client.receive_json())["result"]
     assert sum((bal[k] or {}).get("hours", 0) for k in ("month", "last_month")) == 3
 
 
 async def test_balance_is_added_up_once_off_the_loop_and_anew_each_hour(hass: HomeAssistant, freezer, monkeypatch) -> None:
-    from custom_components.energy_cockpit import balance
+    from custom_components.home_energy_center import balance
 
     freezer.move_to("2026-12-09 18:20:00+00:00")
     _states(hass)

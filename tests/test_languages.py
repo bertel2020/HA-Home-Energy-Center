@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).parent.parent
-COMPONENT = ROOT / "custom_components" / "energy_cockpit"
+COMPONENT = ROOT / "custom_components" / "home_energy_center"
 FRONTEND = COMPONENT / "frontend"
-BLUEPRINTS = ROOT / "blueprints" / "automation" / "energy_cockpit"
+BLUEPRINTS = ROOT / "blueprints" / "automation" / "home_energy_center"
 
 TRANSLATIONS = sorted(p.stem for p in (COMPONENT / "translations").glob("*.json"))
 PANEL = sorted(p.stem for p in (FRONTEND / "lang").glob("*.js"))

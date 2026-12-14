@@ -1,6 +1,6 @@
 """Role mapping proposed from the Energy dashboard."""
 
-from custom_components.energy_cockpit.suggest import suggest
+from custom_components.home_energy_center.suggest import suggest
 
 POWER = {"sensor.grid_w", "sensor.pv_w", "sensor.kostal_w", "sensor.bat_w", "sensor.wp_w", "sensor.dw_w"}
 DEVICE_POWER = {"sensor.kostal_kwh": "sensor.kostal_w", "sensor.bat_out_kwh": "sensor.bat_w", "sensor.wp_kwh": "sensor.wp_w",

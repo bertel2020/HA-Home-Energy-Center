@@ -5,8 +5,8 @@ from zoneinfo import ZoneInfo
 
 from homeassistant.util import dt as dt_util
 
-from custom_components.energy_cockpit.history import build_timeline
-from custom_components.energy_cockpit.recommend import recommendations
+from custom_components.home_energy_center.history import build_timeline
+from custom_components.home_energy_center.recommend import recommendations
 
 TZ = ZoneInfo("Europe/Berlin")
 CONF = {"grid_power": "sensor.grid", "pv_power": ["sensor.roof"], "consumers": ["sensor.heat", "sensor.tv"]}

@@ -1,0 +1,360 @@
+"""The home battery and the switched devices: switching them and handing them back."""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import datetime
+import time
+from typing import Any
+
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.util import dt as dt_util
+
+from ..const import (
+    CONF_BATTERY_SOC_LIMIT,
+    CONF_BATTERY_CHARGE_MAX_SOC, CONF_BATTERY_CHARGE_POWER, CONF_BATTERY_GRID_CHARGE, CONF_BATTERY_LOCK, CONF_BATTERY_POWER,
+    CONF_BATTERY_RESERVE, CONF_BATTERY_SPREAD, CONF_EV_POWER, CONF_SWITCH_DEVICES, CONF_SWITCHED, DEFAULT_BATTERY_CHARGE_POWER,
+    DEFAULT_BATTERY_RESERVE, DEFAULT_BATTERY_SPREAD_CT, DEFAULT_DEVICE_MIN_OFF, DEFAULT_DEVICE_MIN_ON,
+)
+from ..homecontrol import Car, Device, HomeHour, allocate, lock_wanted, plan_grid_charge
+from .common import _LOGGER
+
+# A lock stays this long after the reason for it is gone, so a car that pauses does not flap it.
+LOCK_HOLD_S = 180
+# A device is switched only when it was wanted (or not) this long, and only one per DEVICE_STEP_S,
+# so the meter shows one switch before the next.
+DEVICE_ON_S = 120
+DEVICE_OFF_S = 180
+DEVICE_STEP_S = 60
+# Grid charging stopped by the load limit waits this long before it starts again.
+CHARGE_REST_S = 300
+# A device above this takes three phases.
+ONE_PHASE_W = 3700
+# A state may follow a command this late before it counts as changed by someone else.
+SETTLE_HOUSE_S = 60
+
+
+class HouseMixin:
+    """The home battery and the switched devices: switching them and handing them back."""
+
+    # What the Energy Center switched itself lives in sched["house_set"] and survives a restart:
+    # {key: {"entity", "prior", "at"}}. Only what is in there is ever switched back.
+
+    @property
+    def house_battery_possible(self) -> bool:
+        c = self.conf
+        return bool(c.get(CONF_BATTERY_POWER) and (c.get(CONF_BATTERY_LOCK) or c.get(CONF_BATTERY_GRID_CHARGE)))
+
+    @property
+    def house_devices_possible(self) -> bool:
+        return bool(self.conf.get(CONF_SWITCHED))
+
+    def _house_records(self) -> dict[str, dict[str, Any]]:
+        return self.sched.setdefault("house_set", {})
+
+    async def _async_hold(self, key: str, entity_id: str) -> bool:
+        """Switch a lock, grid charge or device on, unless someone else already has."""
+        state = self._state(entity_id)
+        if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return False
+        domain = entity_id.split(".", 1)[0]
+        records = self._house_records()
+        if domain in ("number", "input_number"):  # a discharge limit: lock is 0 W
+            value = self._number(entity_id)
+            if value is None or value <= 0:
+                return False
+            call = (domain, "set_value", {"entity_id": entity_id, "value": max(0.0, float(state.attributes.get("min", 0)))})
+            prior = state.state
+        else:
+            if state.state == "on":
+                return False
+            call = ("homeassistant", "turn_on", {"entity_id": entity_id})
+            prior = state.state
+        records[key] = {"entity": entity_id, "prior": prior, "at": dt_util.utcnow().isoformat()}
+        await self._store.async_save(self.sched)  # before the command: a crash must not forget it
+        if await self._async_call(*call):
+            return True
+        records.pop(key, None)
+        await self._store.async_save(self.sched)
+        return False
+
+    async def _async_hand_back(self, key: str) -> bool:
+        """Put back what was switched; while the entity is away the record stays for later."""
+        records = self._house_records()
+        rec = records.get(key)
+        if rec is None:
+            return True
+        entity_id = rec["entity"]
+        state = self.hass.states.get(entity_id)
+        if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return False
+        domain = entity_id.split(".", 1)[0]
+        if domain in ("number", "input_number"):
+            ok = await self._async_call(domain, "set_value", {"entity_id": entity_id, "value": float(rec["prior"])})
+        else:
+            ok = await self._async_call("homeassistant", "turn_off", {"entity_id": entity_id})
+        if ok:
+            records.pop(key, None)
+            await self._store.async_save(self.sched)
+        return ok
+
+    def _taken_over(self, key: str) -> bool:
+        """Someone else switched back what the Energy Center holds: it lets go of it."""
+        rec = self._house_records().get(key)
+        if rec is None or (dt_util.utcnow() - datetime.fromisoformat(rec["at"])).total_seconds() < SETTLE_HOUSE_S:
+            return False
+        state = self.hass.states.get(rec["entity"])
+        if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return False
+        if rec["entity"].split(".", 1)[0] in ("number", "input_number"):
+            value = self._number(rec["entity"])
+            return value is not None and value > max(0.0, float(state.attributes.get("min", 0)))
+        return state.state == "off"
+
+    async def async_house_release(self, why: str) -> bool:
+        """Hand everything back (switched off, Home Assistant stops, integration removed)."""
+        async with self._house_lock:
+            done = True
+            for key in list(self._house_records()):
+                done = await self._async_hand_back(key) and done
+            if not done:
+                _LOGGER.warning("Could not hand back everything (%s): %s", why, list(self._house_records()))
+            return done
+
+    async def async_set_house(self, change: dict[str, Any]) -> None:
+        """Turn the battery or device automation on or off."""
+        if "battery" in change:
+            self.sched["house_bat_on"] = bool(change["battery"])
+        if "devices" in change:
+            self.sched["house_dev_on"] = bool(change["devices"])
+        # A choice of the user: what someone else had switched may be switched again.
+        self._house_skip.clear()
+        await self._store.async_save(self.sched)
+        await self.async_house_tick()
+        self.async_update_listeners()
+
+    async def async_house_tick(self) -> None:
+        if self.closing or self._house_lock.locked() or self.inputs is None:
+            return
+        async with self._house_lock:
+            before = (dict(self._house_records()), self._house_view)
+            now = time.monotonic()
+            await self._async_house_battery(now)
+            await self._async_house_devices(now)
+            if before != (self._house_records(), self._house_view):
+                self.async_update_listeners()
+
+    # ------------------------------------------------------------------ battery
+
+    def _grid_charge_now(self) -> tuple[bool, list[dict[str, Any]]]:
+        """Whether to charge from the grid in this hour, and the hours it is planned in."""
+        c = self.conf
+        hist = self._history[2] if self._history else None
+        soc = self.inputs.battery_soc if self.inputs else None
+        cap = self.settings().get("battery_capacity")
+        if not hist or not hist.get("tariff_dynamic") or soc is None or not cap:
+            return False, []
+        now = dt_util.utcnow()
+        share, _ = self.cautious_share()
+        ahead: list[HomeHour] = []
+        times: list[str] = []
+        load = None
+        for h in hist.get("hours") or []:
+            if h.get("kind") not in ("now", "forecast") or h.get("price") is None:
+                continue
+            start = datetime.fromisoformat(h["t"])
+            snap = h.get("snapshot")
+            if h["kind"] == "now":  # measured: the house without the car, the sun as it is
+                i = self.data
+                if i is None or i.house is None:
+                    continue
+                pv, load = i.pv_total or 0.0, max(0.0, i.house - (self.inputs.ev or 0.0))
+            elif snap and snap.get("house") is not None:
+                pv, load = (snap.get("pv_total") or 0.0) * share, snap["house"]
+            else:
+                continue
+            frac = max(0.0, min(1.0, 1 - (now - start).total_seconds() / 3600))
+            ahead.append(HomeHour(pv, load, h["price"], frac))
+            times.append(h["t"])
+        settings = self.settings()
+        add = plan_grid_charge(
+            ahead, soc=soc, capacity_kwh=float(cap),
+            reserve=float(settings.get(CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE)),
+            efficiency=float(settings.get("battery_efficiency") or 90) / 100,
+            charge_w=float(c.get(CONF_BATTERY_CHARGE_POWER, DEFAULT_BATTERY_CHARGE_POWER)),
+            max_soc=min(float(c.get(CONF_BATTERY_CHARGE_MAX_SOC, 100)), float(settings.get(CONF_BATTERY_SOC_LIMIT) or 100)),
+            spread=float(c.get(CONF_BATTERY_SPREAD, DEFAULT_BATTERY_SPREAD_CT)) / 100,
+        )
+        plan = [{"t": t, "wh": round(wh), "price": round(h.price, 4)} for t, h, wh in zip(times, ahead, add) if wh > 0]
+        hour = now.replace(minute=0, second=0, microsecond=0)
+        return any(datetime.fromisoformat(p["t"]) <= hour for p in plan), plan
+
+    async def _async_house_battery(self, now: float) -> None:
+        c = self.conf
+        records = self._house_records()
+        on = bool(self.sched.get("house_bat_on")) and self.house_battery_possible
+        lock_id, charge_id = c.get(CONF_BATTERY_LOCK), c.get(CONF_BATTERY_GRID_CHARGE)
+        for key, entity_id in (("lock", lock_id), ("charge", charge_id)):
+            if self._taken_over(key):
+                records.pop(key)
+                self._house_skip.add(key)
+                await self._store.async_save(self.sched)
+            elif key in records and (not on or records[key]["entity"] != entity_id):
+                await self._async_hand_back(key)
+        if not on:
+            self._house_view = None
+            return
+        inp, snap = self.inputs, self.data
+        charge, plan = False, []
+        if charge_id:
+            await self.async_history()
+            charge, plan = self._grid_charge_now()
+        limited = False
+        if self.load_limited:
+            room = self.load_room()
+            power = float(c.get(CONF_BATTERY_CHARGE_POWER, DEFAULT_BATTERY_CHARGE_POWER))
+            if "charge" in records:
+                if room is None or room < 0:
+                    self._charge_rest = now + CHARGE_REST_S
+                    limited, charge = charge, False
+                elif now < self._charge_rest:
+                    charge = False
+            elif charge and (room is None or room < power or now < self._charge_rest):
+                limited, charge = True, False
+        lock = False
+        if lock_id and inp.ev is not None and snap is not None and snap.house is not None:
+            sun_left = (snap.pv_total or 0.0) - max(0.0, snap.house - inp.ev)
+            lock = lock_wanted(inp.ev, sun_left, inp.battery_soc, self.sched.get("bat_help"))
+        if lock:
+            self._house_lock_until = now + LOCK_HOLD_S
+        elif "lock" in records and inp.ev is not None and now < self._house_lock_until:
+            lock = True
+        for key, entity_id, want in (("charge", charge_id, charge), ("lock", lock_id, lock and not charge)):
+            if not entity_id or key in self._house_skip:
+                continue
+            if want and key not in records:
+                await self._async_hold(key, entity_id)
+            elif not want and key in records:
+                await self._async_hand_back(key)
+        self._house_view = {
+            "charging": "charge" in records, "locked": "lock" in records, "plan": plan,
+            "foreign": sorted(self._house_skip & {"lock", "charge"}), "limited": limited,
+            "no_prices": bool(charge_id) and not (self._history and self._history[2].get("tariff_dynamic")),
+        }
+
+    # ------------------------------------------------------------------ devices
+
+    def _device_conf(self, entity_id: str) -> dict[str, Any]:
+        return (self.conf.get(CONF_SWITCH_DEVICES) or {}).get(entity_id) or {}
+
+    def _device_draw(self, entity_id: str) -> float:
+        """What a device takes: its own sensor, else what it is set to need."""
+        x = self._device_conf(entity_id)
+        watts = self._watts(x.get("sensor"))
+        return watts if watts is not None else float(x.get("power") or 0)
+
+    def _car_for_devices(self) -> Car:
+        inp = self.inputs
+        if not self.conf.get(CONF_EV_POWER) or inp is None:
+            return Car()
+        by_sun = self.mode_now() in ("pv", "minpv", "smart") and self.ev_connected() is not False
+        target = self.ev_target()
+        done = inp.ev_soc is not None and target is not None and inp.ev_soc >= target - 0.5
+        return Car(by_sun=by_sun, w=inp.ev or 0.0, wants=by_sun and not done and self.ev_connected() is not False,
+                   min_w=self.ev_min_pv_kw() * 1000, max_w=self.ev_max_kw() * 1000)
+
+    async def _async_house_devices(self, now: float) -> None:
+        ids: list[str] = self.conf.get(CONF_SWITCHED) or []
+        records = self._house_records()
+        on = bool(self.sched.get("house_dev_on"))
+        for key in [k for k in records if k.startswith("dev:")]:
+            eid = key[4:]
+            if self._taken_over(key):
+                records.pop(key)
+                self._house_skip.add(key)
+                await self._store.async_save(self.sched)
+            elif not on or eid not in ids:
+                await self._async_hand_back(key)
+        if not ids:
+            return
+        devices = [
+            Device(key=e, need_w=float(self._device_conf(e).get("power") or 0), on=f"dev:{e}" in records,
+                   draw_w=self._device_draw(e) if f"dev:{e}" in records else 0.0,
+                   before_car=bool(self._device_conf(e).get("before_car")))
+            for e in ids if self._device_conf(e).get("power") and f"dev:{e}" not in self._house_skip
+            # one that someone else switched on is theirs: already part of the house
+            and (f"dev:{e}" in records or (s := self.hass.states.get(e)) is not None and s.state == "off")
+        ]
+        snap = self.data
+        if not on:
+            self._house_want.clear()
+            return
+        # Over the load limit: everything the Energy Center switched on goes off, minimum run or not.
+        if self.load_limited and ((room := self.load_room()) is None or room < 0):
+            for d in [d for d in devices if d.on]:
+                if await self._async_hand_back(f"dev:{d.key}"):
+                    self._house_switched[d.key] = self._house_stepped = now
+            self._house_want.clear()
+            return
+        if snap is None or self.inputs.grid is None:  # no meter: nothing is surplus
+            want = {d.key: False for d in devices}
+        else:
+            want = allocate(-self.inputs.grid, snap.battery_discharge or 0.0, devices, self._car_for_devices())
+        for eid, wanted in want.items():
+            if self._house_want.get(eid, (None, 0.0))[0] != wanted:
+                self._house_want[eid] = (wanted, now)
+        if now - self._house_stepped < DEVICE_STEP_S:
+            return
+        # Off before on; on by priority, off from the lowest.
+        for d in [d for d in reversed(devices) if d.on and not want[d.key]] + [d for d in devices if not d.on and want[d.key]]:
+            x = self._device_conf(d.key)
+            since = now - self._house_want[d.key][1]
+            last = self._house_switched.get(d.key)
+            if d.on:
+                on_for = now - last if last is not None else float("inf")
+                if since < DEVICE_OFF_S or on_for < 60 * float(x.get("min_on", DEFAULT_DEVICE_MIN_ON)):
+                    continue
+                done = await self._async_hand_back(f"dev:{d.key}")
+            else:
+                off_for = now - last if last is not None else float("inf")
+                if since < DEVICE_ON_S or off_for < 60 * float(x.get("min_off", DEFAULT_DEVICE_MIN_OFF)):
+                    continue
+                if self.load_limited and (self.load_room(1 if d.need_w <= ONE_PHASE_W else 3) or 0) < d.need_w:
+                    continue
+                done = await self._async_hold(f"dev:{d.key}", d.key)
+            if done:
+                self._house_switched[d.key] = self._house_stepped = now
+                return
+
+    def _house_payload(self) -> dict[str, Any] | None:
+        if not (self.house_battery_possible or self.house_devices_possible):
+            return None
+        records = self._house_records()
+        out: dict[str, Any] = {}
+        if self.house_battery_possible:
+            out["battery"] = {
+                "on": bool(self.sched.get("house_bat_on")), "can_lock": bool(self.conf.get(CONF_BATTERY_LOCK)),
+                "can_charge": bool(self.conf.get(CONF_BATTERY_GRID_CHARGE)), **(self._house_view or {}),
+            }
+        if self.house_devices_possible:
+            items = []
+            for e in self.conf.get(CONF_SWITCHED) or []:
+                x, state = self._device_conf(e), self.hass.states.get(e)
+                items.append({
+                    "id": e, "name": self.label_of(e), "need_w": x.get("power"), "before_car": bool(x.get("before_car")),
+                    "on": state is not None and state.state == "on", "ours": f"dev:{e}" in records,
+                    "foreign": f"dev:{e}" in self._house_skip,
+                })
+            out["devices"] = {"on": bool(self.sched.get("house_dev_on")), "items": items}
+        return out
+
+    def _house_init(self) -> None:
+        """Memory only: what is shown, what is waiting, and what someone else took over."""
+        self._house_lock = asyncio.Lock()
+        self._house_view: dict[str, Any] | None = None
+        self._house_skip: set[str] = set()
+        self._house_want: dict[str, tuple[bool, float]] = {}
+        self._house_switched: dict[str, float] = {}
+        self._house_stepped = 0.0
+        self._house_lock_until = 0.0
+        self._charge_rest = 0.0

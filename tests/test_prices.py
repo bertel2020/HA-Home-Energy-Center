@@ -3,8 +3,8 @@
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
-from custom_components.energy_cockpit.history import add_price_curve
-from custom_components.energy_cockpit.prices import cheapest_window, hourly_prices
+from custom_components.home_energy_center.history import add_price_curve
+from custom_components.home_energy_center.prices import cheapest_window, hourly_prices
 
 NOW = datetime(2026, 12, 8, 10, 20, tzinfo=UTC)
 H10 = datetime(2026, 12, 8, 10, tzinfo=UTC)
@@ -72,7 +72,7 @@ def test_flat_price_draws_no_curve():
 def test_co2_from_a_sensor_in_grams_or_a_green_share() -> None:
     from types import SimpleNamespace
 
-    from custom_components.energy_cockpit.prices import hourly_co2
+    from custom_components.home_energy_center.prices import hourly_co2
 
     now = datetime(2026, 12, 10, 12, 20, tzinfo=UTC)
     grams = SimpleNamespace(state="320", attributes={"unit_of_measurement": "gCO2eq/kWh", "forecast": [

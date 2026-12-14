@@ -7,8 +7,8 @@ from zoneinfo import ZoneInfo
 
 from homeassistant.util import dt as dt_util
 
-from custom_components.energy_cockpit.heating import LoadLog, day_mean, scale
-from custom_components.energy_cockpit.history import async_temperature_shift, build_timeline
+from custom_components.home_energy_center.heating import LoadLog, day_mean, scale
+from custom_components.home_energy_center.history import async_temperature_shift, build_timeline
 
 TZ = ZoneInfo("Europe/Berlin")
 TODAY = date(2026, 12, 8)
@@ -89,7 +89,7 @@ async def test_logs_finished_days_and_shifts_tomorrow():
     async def measured(hass, eid, begin, end):
         return [(begin, 4.0)]
 
-    with patch("custom_components.energy_cockpit.history.async_temperatures", measured):
+    with patch("custom_components.home_energy_center.history.async_temperatures", measured):
         shift = await async_temperature_shift(None, coord, means, now, TZ)
 
     assert saved and log.rows["2026-12-07"] == [4.0, 18.0]

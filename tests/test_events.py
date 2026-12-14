@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta, timezone
 
-from custom_components.energy_cockpit.events import EventLog
+from custom_components.home_energy_center.events import EventLog
 
 T0 = datetime(2026, 12, 9, 12, 0, tzinfo=timezone.utc)
 

@@ -1,0 +1,188 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up Home Energy Center",
+        "description": "After setup, Home Energy Center appears in the sidebar. Map your meters, battery, car and tariff there under Settings."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Home Energy Center is already set up."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "house_power": {
+        "name": "House consumption"
+      },
+      "unmetered_power": {
+        "name": "Unmetered consumption"
+      },
+      "self_sufficiency": {
+        "name": "Self-sufficiency"
+      },
+      "grid_cost_rate": {
+        "name": "Grid cost per hour"
+      },
+      "pv_surplus": {
+        "name": "Solar surplus"
+      },
+      "ev_solar_share": {
+        "name": "Car charged from solar",
+        "state_attributes": {
+          "month_kwh": {
+            "name": "Charged this month"
+          },
+          "month_sessions": {
+            "name": "Charging sessions this month"
+          },
+          "month_cost": {
+            "name": "Cost this month"
+          },
+          "last_session_share": {
+            "name": "Last session from solar"
+          },
+          "last_session_kwh": {
+            "name": "Last session energy"
+          },
+          "last_session_end": {
+            "name": "Last session end"
+          }
+        }
+      }
+    },
+    "binary_sensor": {
+      "pv_surplus_for_ev": {
+        "name": "Enough sun for the car"
+      }
+    },
+    "switch": {
+      "ev_automation": {
+        "name": "Charging automation",
+        "state_attributes": {
+          "strategy": {
+            "name": "Strategy"
+          },
+          "paused_until": {
+            "name": "Paused until"
+          },
+          "last_action": {
+            "name": "Last action"
+          },
+          "last_action_at": {
+            "name": "Last action at"
+          },
+          "last_reason": {
+            "name": "Last reason"
+          }
+        }
+      },
+      "bank_control": {
+        "name": "Control balcony battery",
+        "state_attributes": {
+          "setpoint": {
+            "name": "Setpoint"
+          },
+          "reason": {
+            "name": "Reason"
+          },
+          "sent": {
+            "name": "Sent"
+          },
+          "changes_today": {
+            "name": "Changes today"
+          },
+          "foreign": {
+            "name": "Changed from outside"
+          },
+          "foreign_at": {
+            "name": "Changed from outside at"
+          }
+        }
+      },
+      "battery_automation": {
+        "name": "Home battery automation"
+      },
+      "device_automation": {
+        "name": "Device automation"
+      }
+    },
+    "select": {
+      "ev_strategy": {
+        "name": "How to charge",
+        "state": {
+          "off": "Off",
+          "smart": "Smart",
+          "single": "Smart, this once",
+          "now": "Now"
+        }
+      },
+      "ev_prefer": {
+        "name": "Smart charging puts first",
+        "state": {
+          "cheap": "Price",
+          "sun": "Sun",
+          "green": "Clean power"
+        }
+      },
+      "ev_speed": {
+        "name": "Charge now",
+        "state": {
+          "slow": "Dynamic",
+          "fast": "Fast"
+        }
+      },
+      "ev_mode": {
+        "name": "Charging mode",
+        "state": {
+          "off": "Off",
+          "pv": "Solar only",
+          "minpv": "Solar plus minimum",
+          "now": "Now"
+        }
+      }
+    },
+    "number": {
+      "ev_target": {
+        "name": "Charge target"
+      },
+      "ev_min_soc": {
+        "name": "Minimum charge level"
+      }
+    }
+  },
+  "exceptions": {
+    "not_controllable": {
+      "message": "Charging needs either the wallbox (charging current and start/stop) or a charge mode entity that offers off, now and a solar mode (pv or smart)."
+    },
+    "bank_not_controllable": {
+      "message": "Needs the modules, an output setpoint and a mode select with a manual option."
+    }
+  },
+  "issues": {
+    "wallbox_unavailable": {
+      "title": "Wallbox not reachable",
+      "description": "For more than 15 minutes these entities of the wallbox have had no value: {entities}. The Home Energy Center cannot measure or switch charging meanwhile. Check the wallbox, its network connection and its integration."
+    },
+    "wallbox_fault": {
+      "title": "Wallbox reports a fault",
+      "description": "{name} reports: {state}. Charging may not work. Look at the wallbox or its app; the note goes away once the fault is gone."
+    },
+    "car_soc_stale": {
+      "title": "Car charge level out of date",
+      "description": "The car is plugged in, but {name} has not reported a new charge level for {hours} hours. The Home Energy Center carries the last value on with the energy charged, so plans and goals may be off. Check the car's integration and its account."
+    },
+    "phases_failed": {
+      "title": "Wallbox does not switch phases",
+      "description": "Switching between one and three phases did not take three times in a row. The Home Energy Center charges on the phases there are and tries again in an hour. Check the phase switch entity and whether the wallbox allows switching."
+    },
+    "calendar_unreadable": {
+      "title": "Departure calendar cannot be read",
+      "description": "Reading {entity} failed several times in a row. Departures from this calendar are not planned meanwhile; the weekly plan still is. Check the calendar's integration."
+    },
+    "bank_foreign": {
+      "title": "Balcony battery control paused",
+      "description": "{entity} was changed outside the Home Energy Center, so the Energy Center no longer sets the balcony battery. If something else should keep control, switch the control off in the Home Energy Center (balcony card). Otherwise turn off whatever changed it, such as an automation or the battery's app, and press Take over again on that card. The note goes away then."
+    }
+  }
+}

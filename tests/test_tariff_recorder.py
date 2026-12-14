@@ -9,7 +9,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
 
-from custom_components.energy_cockpit.const import DOMAIN
+from custom_components.home_energy_center.const import DOMAIN
 
 
 @pytest.fixture(autouse=True)
@@ -41,7 +41,7 @@ async def test_the_past_year_from_the_statistics(hass: HomeAssistant, hass_ws_cl
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     client = await hass_ws_client(hass)
-    await client.send_json_auto_id({"type": "energy_cockpit/tariff"})
+    await client.send_json_auto_id({"type": "home_energy_center/tariff"})
     r = (await client.receive_json())["result"]
     assert r["state"] == "result" and r["mode"] == "fixed" and r["source"] == "sensor"
     assert r["hours"] == 960 and abs(r["import_kwh"] - 960) < 1e-6

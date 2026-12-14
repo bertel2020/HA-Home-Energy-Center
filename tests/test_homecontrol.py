@@ -6,8 +6,8 @@ import math
 from homeassistant.core import HomeAssistant, ServiceCall
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.energy_cockpit.const import DOMAIN
-from custom_components.energy_cockpit.homecontrol import (
+from custom_components.home_energy_center.const import DOMAIN
+from custom_components.home_energy_center.homecontrol import (
     Car, Device, HomeHour, LoadCap, allocate, load_room_w, lock_wanted, plan_grid_charge,
 )
 
@@ -86,7 +86,7 @@ async def test_a_device_is_switched_on_by_surplus_and_handed_back(hass: HomeAssi
     assert calls == [("turn_on", "switch.lock")]
 
     clock = [1000.0]
-    from custom_components.energy_cockpit.coordinator import house
+    from custom_components.home_energy_center.coordinator import house
     original = house.time.monotonic
     house.time.monotonic = lambda: clock[0]
     try:
@@ -96,7 +96,7 @@ async def test_a_device_is_switched_on_by_surplus_and_handed_back(hass: HomeAssi
         await coordinator.async_house_tick()
         assert ("turn_on", "switch.rod") in calls
         assert coordinator.payload()["house"] is not None
-        # Someone switches it off: the cockpit lets go and does not switch it again.
+        # Someone switches it off: the Energy Center lets go and does not switch it again.
         freezer.tick(timedelta(seconds=61))
         hass.states.async_set("switch.rod", "off")
         calls.clear()
@@ -124,7 +124,7 @@ async def test_the_settings_of_devices_are_checked(hass: HomeAssistant, hass_ws_
     client = await hass_ws_client(hass)
 
     async def save(extra: dict) -> dict:
-        await client.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {"grid_power": "sensor.grid", **extra}})
+        await client.send_json_auto_id({"type": "home_energy_center/config/set", "config": {"grid_power": "sensor.grid", **extra}})
         return (await client.receive_json())["result"]
 
     assert (await save({"switched": ["switch.none"]}))["errors"] == {"switched": "entity_not_found"}
@@ -188,7 +188,7 @@ async def test_the_settings_of_the_load_limit_are_checked(hass: HomeAssistant, h
     client = await hass_ws_client(hass)
 
     async def save(extra: dict) -> dict:
-        await client.send_json_auto_id({"type": "energy_cockpit/config/set", "config": {"grid_power": "sensor.grid", **extra}})
+        await client.send_json_auto_id({"type": "home_energy_center/config/set", "config": {"grid_power": "sensor.grid", **extra}})
         return (await client.receive_json())["result"]
 
     assert (await save({"grid_current": ["sensor.grid"], "grid_fuse_a": 35}))["errors"] == {"grid_current": "invalid_current_unit"}

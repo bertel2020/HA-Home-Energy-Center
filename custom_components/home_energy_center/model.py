@@ -1,0 +1,278 @@
+"""Pure energy model for Home Energy Center.
+
+Everything in here is plain Python without Home Assistant imports, so the
+balance logic can be unit-tested in isolation. All powers are in watts.
+
+Sign conventions after normalisation:
+- grid:    + import from the grid, - export to the grid
+- battery: + discharge into the house, - charge
+- pv, ev, consumers: always >= 0
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+from typing import Any
+
+UNIT_FACTORS: dict[str, float] = {"W": 1.0, "kW": 1000.0, "MW": 1_000_000.0}
+# Battery settings that may come from an entity: accepted units and the factor to the stored unit.
+SETTING_UNITS: dict[str, dict[str, float]] = {
+    "kwh": {"wh": 0.001, "kwh": 1.0, "mwh": 1000.0},
+    "w": {"w": 1.0, "kw": 1000.0, "mw": 1_000_000.0},
+    "pct": {"%": 1.0},
+}
+
+
+def setting_value(value: float | None, unit: str | None, kind: str) -> float | None:
+    """A battery setting read from an entity, in the unit the fixed number uses; None if unusable."""
+    factor = SETTING_UNITS[kind].get(str(unit or "").replace(" ", "").lower())
+    if value is None or factor is None or value < 0:
+        return None
+    return value * factor
+
+
+def _norm(state: str) -> str:
+    return "".join(ch for ch in str(state).strip().lower() if ch not in " _-")
+
+
+# A wallbox's status words. Plugged: IEC 61851 B, C and D, OCPP Preparing to Finishing, and the
+# usual words; not plugged: A, OCPP Available. "ready" and "idle" say nothing about the plug.
+PLUGGED = frozenset({
+    "connected", "plugged", "pluggedin", "charging", "preparing", "suspendedev", "suspendedevse", "finishing",
+    "finished", "complete", "completed", "chargingfinished", "chargingcomplete", "paused", "waitingforcar",
+    "verbunden", "eingesteckt", "angeschlossen", "laden", "lädt", "ladend", "ladenbeendet", "pausiert",
+})
+UNPLUGGED = frozenset({
+    "disconnected", "notconnected", "unplugged", "notplugged", "nocar", "novehicle", "available",
+    "nichtverbunden", "getrennt", "nichteingesteckt", "keinauto", "keinfahrzeug", "frei",
+})
+
+
+def plug_state(state: str, domain: str = "sensor") -> bool | None:
+    """Whether a car is plugged in, from a binary sensor or a wallbox status; None: it does not say."""
+    if domain == "binary_sensor":
+        return {"on": True, "off": False}.get(state)
+    s = _norm(state)
+    # IEC 61851 letters, also with the sub-state digit (B1, C2); E and F are faults.
+    if s and s[0] in "abcdef" and (len(s) == 1 or (len(s) == 2 and s[1].isdigit())):
+        return {"a": False, "b": True, "c": True, "d": True}.get(s[:1])
+    if s in UNPLUGGED:
+        return False
+    return True if s in PLUGGED else None
+
+
+ON_WORDS = frozenset({"on", "true", "1", "yes", "enabled", "enable", "ein", "an", "ja", "aktiv", "freigegeben"})
+OFF_WORDS = frozenset({"off", "false", "0", "no", "disabled", "disable", "aus", "nein", "inaktiv", "gesperrt"})
+
+
+def on_off(state: str) -> bool | None:
+    """On or off from a binary sensor, a switch or a sensor with on/off, true/false, 1/0; None otherwise."""
+    s = _norm(state)
+    if s in ON_WORDS or s in OFF_WORDS:
+        return s in ON_WORDS
+    try:
+        return float(s) != 0
+    except ValueError:
+        return None
+
+# Deviation between calculated and measured house load that still counts as plausible.
+PLAUSIBLE_ABS_W = 50.0
+PLAUSIBLE_REL = 0.05
+
+
+def to_watts(value: float | None, unit: str | None, invert: bool = False) -> float | None:
+    """Convert a raw reading to watts and apply the configured sign."""
+    if value is None:
+        return None
+    factor = UNIT_FACTORS.get(unit or "W")
+    if factor is None:
+        return None
+    watts = value * factor
+    return -watts if invert else watts
+
+
+@dataclass(slots=True)
+class Inputs:
+    """Normalised readings. None means unavailable or stale."""
+
+    grid: float | None
+    pv: dict[str, float | None] = field(default_factory=dict)
+    battery: float | None = None
+    battery_soc: float | None = None
+    ev: float | None = None
+    ev_soc: float | None = None
+    consumers: dict[str, float | None] = field(default_factory=dict)
+    house_meter: float | None = None
+    # Past hours only, from the grid meter's counters: both directions on their own, since one hour
+    # can hold import and export. None: taken from the sign of ``grid``.
+    grid_import: float | None = None
+    grid_export: float | None = None
+    # A balcony plant with a storage (Anker Solarbank): what it and the house network exchange
+    # (+ into the house), and the key in ``pv`` of its modules: DC, behind its battery.
+    bank: float | None = None
+    bank_soc: float | None = None
+    bank_pv: str | None = None
+
+
+@dataclass(slots=True)
+class Mix:
+    """Origin of the house load as shares between 0 and 1."""
+
+    sun: float = 0.0
+    battery: float = 0.0
+    grid: float = 0.0
+
+
+@dataclass(slots=True)
+class Snapshot:
+    """Derived state of the house at one moment."""
+
+    grid_import: float | None
+    grid_export: float | None
+    pv_total: float
+    pv_to_house: float
+    pv_to_battery: float
+    grid_to_battery: float
+    battery_charge: float
+    battery_discharge: float
+    house: float | None
+    ev: float
+    consumers_measured: float
+    rest: float | None
+    mix: Mix | None
+    self_sufficiency: float | None
+    estimated: bool
+    plausibility_delta: float | None
+    warnings: list[str] = field(default_factory=list)
+    pv_to_grid: float = 0.0
+    battery_to_grid: float = 0.0
+    battery_to_house: float = 0.0
+    grid_to_house: float = 0.0
+    # ``battery_*`` above are the home battery and the balcony storage together; of that the latter:
+    bank_charge: float = 0.0
+    bank_discharge: float = 0.0
+    bank_dc: float = 0.0  # from its own modules straight into it, never on the house network
+
+    def as_dict(self) -> dict[str, Any]:
+        """Return a JSON-serialisable dict."""
+        return asdict(self)
+
+
+def _clean(value: float | None) -> float:
+    return max(0.0, value) if value is not None else 0.0
+
+
+def compute(inputs: Inputs) -> Snapshot:
+    """Derive flows, house load and origin mix from normalised readings."""
+    warnings: list[str] = []
+    pv_total = sum(_clean(v) for v in inputs.pv.values())
+    if any(v is None for v in inputs.pv.values()):
+        warnings.append("pv_unavailable")
+    # Own modules feed the battery first; what it does not pass on to the house stays in it. So the
+    # cells see the AC exchange less the modules, and the house balance comes out the same.
+    own = _clean(inputs.pv.get(inputs.bank_pv)) if inputs.bank_pv else 0.0
+    ac = inputs.bank or 0.0
+    home, bank = inputs.battery or 0.0, ac - own
+    bank_dc = max(0.0, own - max(0.0, ac))
+    bank_charge, bank_discharge = max(0.0, -bank), max(0.0, bank)
+    battery = home + bank
+    charge = max(0.0, -home) + bank_charge
+    discharge = max(0.0, home) + bank_discharge
+    ev = _clean(inputs.ev)
+    consumers_measured = sum(_clean(v) for v in inputs.consumers.values())
+
+    estimated = False
+    grid = inputs.grid
+    if grid is None and inputs.grid_import is not None and inputs.grid_export is not None:
+        grid = inputs.grid_import - inputs.grid_export
+    if grid is None:
+        warnings.append("grid_unavailable")
+        if inputs.house_meter is None:
+            return Snapshot(
+                grid_import=None, grid_export=None, pv_total=pv_total, pv_to_house=0.0,
+                pv_to_battery=0.0, grid_to_battery=0.0, battery_charge=charge,
+                battery_discharge=discharge, house=None, ev=ev,
+                consumers_measured=consumers_measured, rest=None, mix=None,
+                self_sufficiency=None, estimated=True, plausibility_delta=None,
+                warnings=warnings, bank_charge=bank_charge, bank_discharge=bank_discharge, bank_dc=bank_dc,
+            )
+        # Fallback: estimate the grid from the measured house load.
+        grid = inputs.house_meter - pv_total - battery
+        estimated = True
+
+    grid_import = max(0.0, grid)
+    grid_export = max(0.0, -grid)
+    if not estimated:
+        bought, sold = inputs.grid_import, inputs.grid_export
+        if bought is not None and sold is not None:
+            grid_import, grid_export = bought, sold
+        elif bought is not None or sold is not None:
+            # One counter: the mean is import less export, which gives the other direction. Not where
+            # that cannot be (more fed in than there was to feed): a coarse counter or the catch-up
+            # after a gap would invent energy, so the sign of the mean stays.
+            spare = (pv_total + discharge) * 1.05 + PLAUSIBLE_ABS_W
+            if bought is not None:
+                grid_import = bought
+                if 0.0 <= bought - grid <= spare:
+                    grid_export = bought - grid
+            else:
+                grid_export = sold
+                if sold <= spare:
+                    grid_import = max(0.0, grid + sold)
+
+    # Balance: everything that comes in minus what goes out.
+    house = max(0.0, grid_import - grid_export + pv_total + battery)
+
+    # Attribution. Export comes from PV first, the rest from the battery. What the balcony modules
+    # put into their own storage never reaches the house network, so it cannot be fed in.
+    pv_to_grid = min(pv_total - bank_dc, grid_export)
+    battery_to_grid = min(discharge, grid_export - pv_to_grid)
+    discharge_to_house = discharge - battery_to_grid
+    pv_available = pv_total - pv_to_grid
+    # Charging comes from PV first, then from the grid (clamped against sensor lag).
+    pv_to_battery = min(charge, pv_available)
+    grid_to_battery = min(grid_import, charge - pv_to_battery)
+    # With two batteries one may charge while the other gives: that part does not reach the house.
+    discharge_to_house -= min(discharge_to_house, charge - pv_to_battery - grid_to_battery)
+    pv_to_house = pv_available - pv_to_battery
+    grid_to_house = grid_import - grid_to_battery
+
+    mix: Mix | None = None
+    self_sufficiency: float | None = None
+    parts = pv_to_house + discharge_to_house + grid_to_house
+    if house > 0 and parts > 0:
+        mix = Mix(sun=pv_to_house / parts, battery=discharge_to_house / parts, grid=grid_to_house / parts)
+        self_sufficiency = mix.sun + mix.battery
+
+    rest = max(0.0, house - consumers_measured - ev)
+    if consumers_measured + ev > house * (1 + PLAUSIBLE_REL) + PLAUSIBLE_ABS_W:
+        warnings.append("consumers_exceed_house")
+
+    delta: float | None = None
+    if inputs.house_meter is not None and not estimated:
+        delta = house - inputs.house_meter
+        if abs(delta) > max(PLAUSIBLE_ABS_W, PLAUSIBLE_REL * max(house, 1.0)):
+            warnings.append("balance_mismatch")
+
+    return Snapshot(
+        grid_import=grid_import, grid_export=grid_export, pv_total=pv_total,
+        pv_to_house=pv_to_house, pv_to_battery=pv_to_battery,
+        grid_to_battery=grid_to_battery, battery_charge=charge,
+        battery_discharge=discharge, house=house, ev=ev,
+        consumers_measured=consumers_measured, rest=rest, mix=mix,
+        self_sufficiency=self_sufficiency, estimated=estimated,
+        plausibility_delta=delta, warnings=warnings,
+        bank_charge=bank_charge, bank_discharge=bank_discharge, bank_dc=bank_dc,
+        pv_to_grid=pv_to_grid, battery_to_grid=battery_to_grid,
+        battery_to_house=discharge_to_house, grid_to_house=grid_to_house,
+    )
+
+
+def cost_rate(snapshot: Snapshot, price_eur_kwh: float | None, feed_in_eur_kwh: float | None) -> float | None:
+    """Current grid cost in EUR per hour (negative = earning from feed-in)."""
+    if snapshot.grid_import is None or price_eur_kwh is None:
+        return None
+    cost = snapshot.grid_import / 1000 * price_eur_kwh
+    if snapshot.grid_export and feed_in_eur_kwh is not None:
+        cost -= snapshot.grid_export / 1000 * feed_in_eur_kwh
+    return cost

@@ -6,8 +6,8 @@ from zoneinfo import ZoneInfo
 
 from homeassistant.core import HomeAssistant
 
-from custom_components.energy_cockpit.spot import SpotHistory, hourly, spot_zone
-from custom_components.energy_cockpit.tariff import Hour, compare, compare_dynamic, full_days, shift_car
+from custom_components.home_energy_center.spot import SpotHistory, hourly, spot_zone
+from custom_components.home_energy_center.tariff import Hour, compare, compare_dynamic, full_days, shift_car
 
 TZ = ZoneInfo("Europe/Berlin")
 START = datetime(2026, 1, 1, tzinfo=TZ).astimezone(UTC)
@@ -86,7 +86,7 @@ async def test_past_prices_are_fetched_once_and_kept(hass: HomeAssistant, aiocli
 async def test_the_card_says_what_is_missing(hass: HomeAssistant, hass_ws_client) -> None:
     from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-    from custom_components.energy_cockpit.const import DOMAIN
+    from custom_components.home_energy_center.const import DOMAIN
 
     hass.states.async_set("sensor.grid", "100", {"unit_of_measurement": "W", "device_class": "power"})
     entry = MockConfigEntry(domain=DOMAIN, data={"grid_power": "sensor.grid"})
@@ -94,5 +94,5 @@ async def test_the_card_says_what_is_missing(hass: HomeAssistant, hass_ws_client
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     client = await hass_ws_client(hass)
-    await client.send_json_auto_id({"type": "energy_cockpit/tariff"})
+    await client.send_json_auto_id({"type": "home_energy_center/tariff"})
     assert (await client.receive_json())["result"] == {"available": False}  # no recorder here

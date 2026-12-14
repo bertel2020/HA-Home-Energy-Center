@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from custom_components.energy_cockpit.bank import (
+from custom_components.home_energy_center.bank import (
     BankHour, Stepper, decide, full_level, plan_day, plan_rows, room_wh,
 )
 
@@ -144,7 +144,7 @@ def test_stepper_waits_for_a_real_change() -> None:
 
 
 def test_control_and_let_go_options() -> None:
-    from custom_components.energy_cockpit.bank import control_option, let_go_option
+    from custom_components.home_energy_center.bank import control_option, let_go_option
 
     assert control_option(["manual", "smartmeter"]) == "manual"
     assert control_option(["Smart", "Benutzerdefiniert"]) == "Benutzerdefiniert"
@@ -158,7 +158,7 @@ def test_control_and_let_go_options() -> None:
 
 
 def test_watch_tells_own_values_from_foreign_ones() -> None:
-    from custom_components.energy_cockpit.bank import Watch
+    from custom_components.home_energy_center.bank import Watch
 
     w = Watch()
     # Nothing sent yet, mode never seen in manual: nothing is foreign.
@@ -169,14 +169,14 @@ def test_watch_tells_own_values_from_foreign_ones() -> None:
     assert w.foreign(120, value=510, mode="manual", control="manual") is None  # within the tolerance
     assert w.foreign(130, value=0, mode="manual", control="manual") == "output"
     assert w.foreign(140, value=500, mode="smartmeter", control="manual") == "mode"
-    w.note_mode_write()  # the cockpit itself chose the mode: until it is seen, no complaint
+    w.note_mode_write()  # the Energy Center itself chose the mode: until it is seen, no complaint
     assert w.foreign(150, value=500, mode="smartmeter", control="manual") is None
     # Values sent long ago no longer count, and without a recent one there is nothing to compare.
     assert w.foreign(5000, value=0, mode="manual", control="manual") is None
 
 
 def test_smooth_and_stepper_undo() -> None:
-    from custom_components.energy_cockpit.bank import Smooth, Stepper
+    from custom_components.home_energy_center.bank import Smooth, Stepper
 
     s = Smooth(window_s=120)
     assert s.add(0, 100) == 100 and s.add(60, 300) == 200
