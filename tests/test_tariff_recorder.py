@@ -48,3 +48,15 @@ async def test_the_past_year_from_the_statistics(hass: HomeAssistant, hass_ws_cl
     assert abs(r["dynamic_ct"] - 31.9) < 1e-6  # 10 ct plus 19 % VAT plus 20 ct
     assert abs(r["difference_eur"] - (960 * 0.019 + 960 / 730 * 5)) < 1e-6
     assert r["preliminary"] is True
+
+    # The price was another one until ten days ago: those days count with it, and so does their base fee.
+    start_day = dt_util.start_of_local_day(dt_util.now() - timedelta(days=10))
+    hass.config_entries.async_update_entry(entry, options={
+        **entry.data, "tariff_from": start_day.date().isoformat(), "tariffs": [{"price": 40.0, "base_fee": 20.0}]})
+    await hass.async_block_till_done()
+    await client.send_json_auto_id({"type": "home_energy_center/tariff"})
+    r = (await client.receive_json())["result"]
+    late = int((end - dt_util.as_utc(start_day)).total_seconds() // 3600)
+    early = 960 - late
+    assert r["hours"] == 960 and r["price_flat"] is False
+    assert abs(r["fixed_eur"] - (early * 0.4 + late * 0.3 + (early * 20 + late * 10) / 730)) < 1e-6

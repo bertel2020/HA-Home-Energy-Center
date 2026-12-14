@@ -162,6 +162,10 @@ MAX_GROUPS: Final = 20
 CONF_PRICE_ENTITY: Final = "price_entity"
 CONF_PRICE: Final = "price"
 CONF_FEED_IN: Final = "feed_in"
+# The tariffs before the one above, and the day it began: see rates.py.
+CONF_TARIFFS: Final = "tariffs"
+CONF_TARIFF_FROM: Final = "tariff_from"
+MAX_TARIFFS: Final = 20
 CONF_STALE_MINUTES: Final = "stale_minutes"
 CONF_DYN_PRICE_ENTITY: Final = "dynamic_price_entity"  # e.g. EPEX spot price
 CONF_DYN_SURCHARGE: Final = "dynamic_surcharge"  # ct/kWh on top: grid fees, taxes, margin

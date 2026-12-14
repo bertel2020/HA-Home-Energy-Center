@@ -21,17 +21,18 @@ from .const import (
 )
 from .history import Series, _hours, _inputs_at, _power_ids, async_statistics, price_function
 from .model import compute
+from .rates import RateAt, Tariffs
 from .tariff import MONTH_H
 
 PriceAt = Callable[[datetime], float | None]
 
 
 def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end: datetime,
-            price_at: PriceAt, feed_in: float, dyn_at: PriceAt | None,
+            price_at: PriceAt, feed_at: RateAt, base_at: RateAt, dyn_at: PriceAt | None,
             bucket: Callable[[datetime], str] | None = None) -> dict[str, Any] | None:
     """Totals of one period; with `bucket`, also per day or month the house load by source and the flows (kWh)."""
     buckets: dict[str, dict[str, float]] = {}
-    acc = dict.fromkeys(("house", "imp", "exp", "pv", "own", "ev", "bat_in", "bat_out", "imp_cost", "no_pv_cost",
+    acc = dict.fromkeys(("house", "imp", "exp", "pv", "own", "ev", "bat_in", "bat_out", "imp_cost", "revenue", "no_pv_cost",
                          "ev_cost", "fix_cov", "dyn_cov", "dyn_kwh"), 0.0)
     hours = dyn_hours = est_hours = 0
     known = getattr(price_at, "known", lambda t: True)
@@ -64,6 +65,7 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
             b["bat_out"] += kwh(snap.battery_discharge)
             b["ev"] += kwh(snap.ev)
         acc["imp_cost"] += kwh(snap.grid_import) * price
+        acc["revenue"] += kwh(snap.grid_export) * feed_at(t)
         acc["no_pv_cost"] += kwh(snap.house) * price
         grid_share = snap.mix.grid if snap.mix else 1.0
         acc["ev_cost"] += kwh(snap.ev) * grid_share * price
@@ -71,11 +73,12 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
         if dyn is not None and real:  # a guessed price makes no comparison
             dyn_hours += 1
             acc["dyn_kwh"] += kwh(snap.grid_import)
-            acc["fix_cov"] += kwh(snap.grid_import) * price
+            # With the monthly base fee, for the hour's share of the month.
+            acc["fix_cov"] += kwh(snap.grid_import) * price + base_at(t) / MONTH_H
             acc["dyn_cov"] += kwh(snap.grid_import) * dyn
     if not hours:
         return None
-    revenue = acc["exp"] * feed_in
+    revenue = acc["revenue"]
     net = acc["imp_cost"] - revenue
     r = lambda v, n=1: round(v, n)  # noqa: E731
     out: dict[str, Any] = {
@@ -101,8 +104,6 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
         "series": [{"k": k, **{n: r(v, 2) for n, v in b.items()}} for k, b in buckets.items()] if bucket else None,
     }
     if dyn_hours:
-        # The monthly base fees, for the share of the month the hours make up.
-        acc["fix_cov"] += float(conf.get(CONF_BASE_FEE) or 0) * dyn_hours / MONTH_H
         acc["dyn_cov"] += float(conf.get(CONF_DYN_BASE_FEE) or 0) * dyn_hours / MONTH_H
         out["dynamic"] = {
             "hours": dyn_hours,
@@ -115,7 +116,7 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
 
 
 def build_balance(conf: dict[str, Any], means: dict[str, Series], now: datetime, tz: tzinfo,
-                  price_at: PriceAt, feed_in: float, dyn_at: PriceAt | None) -> dict[str, Any]:
+                  price_at: PriceAt, feed_at: RateAt, dyn_at: PriceAt | None) -> dict[str, Any]:
     """This month, last month and this year up to the last full hour."""
     local = now.astimezone(tz)
     month = local.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
@@ -123,12 +124,13 @@ def build_balance(conf: dict[str, Any], means: dict[str, Series], now: datetime,
     year = month.replace(month=1)
     end = now.astimezone(dt_util.UTC).replace(minute=0, second=0, microsecond=0)
     args = (conf, means)
+    rates = (price_at, feed_at, Tariffs(conf, tz).at("base_fee", float(conf.get(CONF_BASE_FEE) or 0)), dyn_at)
     by_day = lambda t: t.astimezone(tz).strftime("%Y-%m-%d")  # noqa: E731
     by_month = lambda t: t.astimezone(tz).strftime("%Y-%m")  # noqa: E731
     return {
-        "month": _period(*args, month, end, price_at, feed_in, dyn_at, by_day),
-        "last_month": _period(*args, last_month, month, price_at, feed_in, dyn_at, by_day),
-        "year": _period(*args, year, end, price_at, feed_in, dyn_at, by_month),
+        "month": _period(*args, month, end, *rates, by_day),
+        "last_month": _period(*args, last_month, month, *rates, by_day),
+        "year": _period(*args, year, end, *rates, by_month),
         "month_label": month.strftime("%Y-%m"),
         "last_month_label": last_month.strftime("%Y-%m"),
         "year_label": str(year.year),
@@ -172,7 +174,7 @@ async def async_get_balance(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     price = price_function(coordinator, means)
     result = await hass.async_add_executor_job(
         build_balance, conf, means, now, tz, price,
-        coordinator.feed_in_eur_kwh(), dynamic_price_function(hass, conf, means))
+        coordinator.feed_in_function(), dynamic_price_function(hass, conf, means))
     result["price_flat"] = price.flat
     result["available"] = True
     result["generated"] = now.isoformat()

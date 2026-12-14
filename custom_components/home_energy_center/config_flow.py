@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 import voluptuous as vol
@@ -11,9 +12,11 @@ from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er, selector as sel
 
+from . import rates
 from .const import (
     CONF_BATTERY_SOC_LIMIT,
     CONF_GRID_CURRENT, CONF_GRID_FUSE, CONF_GRID_LIMIT,
+    CONF_TARIFFS, CONF_TARIFF_FROM, MAX_TARIFFS,
     CONF_BASE_FEE, CONF_DYN_BASE_FEE, CONF_DYN_VAT, CONF_OFFER_BASE_FEE, CONF_OFFER_PRICE, CONF_SPOT_ONLINE,
     BALCONY_SETTINGS, BATTERY_SETTINGS, CONF_EV_MAX_CURRENT, CONF_EV_MIN_CURRENT, CONF_EV_START_DELAY, CONF_EV_STOP_DELAY,
     DEFAULT_EV_START_DELAY, DEFAULT_EV_STOP_DELAY, CONF_EV_ON_STOP, CONF_EV_FAILSAFE, DEFAULT_EV_ON_STOP, ON_STOP_CHOICES,
@@ -417,6 +420,8 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
     named = listed | strings | set(data.get(CONF_SWITCHED) or []) | {data.get(CONF_BATTERY_POWER), data.get(CONF_EV_POWER)}
     if any(e not in named for e in data.get(CONF_NAMES) or {}):
         errors[CONF_NAMES] = "invalid"
+    if rates.problem(data):
+        errors[CONF_TARIFFS] = "tariff_dates"
     # Every group has its own id and name; only listed devices can be in one, and only in one that exists.
     groups = data.get(CONF_GROUPS) or []
     ids = {g["id"] for g in groups}
@@ -438,6 +443,14 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
 SCHEMAS = (grid_schema, sources_schema, balcony_schema, car_schema, loads_schema, tariff_schema)
 
 
+def _day(value: Any) -> str:
+    """A date as YYYY-MM-DD, kept as text."""
+    try:
+        return datetime.strptime(value, "%Y-%m-%d").date().isoformat()
+    except (TypeError, ValueError) as err:
+        raise vol.Invalid("not a date") from err
+
+
 def full_schema() -> vol.Schema:
     """Every setting in one schema: the panel sends the complete mapping at once."""
     fields: dict[Any, Any] = {}
@@ -453,6 +466,14 @@ def full_schema() -> vol.Schema:
         vol.Required("name"): vol.All(str, str.strip, vol.Length(min=1, max=40)),
         vol.Optional("icon"): vol.All(str, vol.Match(r"^[a-z]{2,16}$")),
     })], vol.Length(max=MAX_GROUPS))
+    cent = vol.All(vol.Coerce(float), vol.Range(min=0, max=200))
+    fields[vol.Optional(CONF_TARIFF_FROM)] = _day
+    fields[vol.Optional(CONF_TARIFFS)] = vol.All([vol.Schema({
+        vol.Optional("from"): _day,
+        vol.Optional("price"): cent,
+        vol.Optional("feed_in"): cent,
+        vol.Optional("base_fee"): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
+    })], vol.Length(max=MAX_TARIFFS))
     fields[vol.Optional(CONF_GROUP_OF)] = vol.Schema({str: str})
     fields[vol.Optional(CONF_SWITCH_DEVICES)] = vol.Schema({str: vol.Schema({
         vol.Optional("power"): vol.All(vol.Coerce(float), vol.Range(min=10, max=100000)),

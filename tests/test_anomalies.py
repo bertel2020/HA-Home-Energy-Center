@@ -29,7 +29,7 @@ def test_anomalies_against_the_last_days():
         "sensor.heat": _series(lambda t: 600.0 if (4 <= t.hour if today(t) else 8 <= t.hour < 10) else 0.0),
         "sensor.tv": _series(lambda t: 0.0),
     }
-    an = build_timeline(CONF, means, {}, NOW, TZ, lambda t: 0.30, 0.08)["anomalies"]
+    an = build_timeline(CONF, means, {}, NOW, TZ, lambda t: 0.30, lambda t: 0.08)["anomalies"]
     assert an["base_load"] == {"w": 1300, "usual_w": 1000}
     assert an["usage"] == {"kwh": 12.5, "usual_kwh": 11.0, "hours": 11}
     assert an["runs"] == [{"i": 0, "id": "sensor.heat", "hours": 7, "usual_h": 2}]
@@ -38,7 +38,7 @@ def test_anomalies_against_the_last_days():
 def test_too_little_history_compares_nothing():
     start = datetime(2026, 12, 7, 0, tzinfo=TZ).astimezone(dt_util.UTC)
     means = {"sensor.grid": {start + timedelta(hours=i): 1000.0 for i in range(35)}, "sensor.heat": {start + timedelta(hours=i): 600.0 for i in range(35)}}
-    an = build_timeline(CONF, means, {}, NOW, TZ, lambda t: 0.30, 0.08)["anomalies"]
+    an = build_timeline(CONF, means, {}, NOW, TZ, lambda t: 0.30, lambda t: 0.08)["anomalies"]
     assert an == {"base_load": None, "usage": None, "runs": []}
 
 

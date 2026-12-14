@@ -63,7 +63,7 @@ def test_the_timeline_moves_the_load_of_that_day():
     start = datetime(2026, 11, 30, tzinfo=TZ).astimezone(dt_util.UTC)
     means = {"sensor.grid": {start + timedelta(hours=i): 1000.0 for i in range(8 * 24 + 11)}}
     conf = {"grid_power": "sensor.grid"}
-    args = (conf, means, {}, now, TZ, lambda t: 0.3, 0.08)
+    args = (conf, means, {}, now, TZ, lambda t: 0.3, lambda t: 0.08)
 
     def house(out, day):
         return [h["snapshot"]["house"] for h in out["hours"] if h["kind"] == "forecast" and h["day"] == day and "snapshot" in h]

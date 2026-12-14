@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 from homeassistant.util import dt as dt_util
 
 from custom_components.home_energy_center.balance import build_balance
+from custom_components.home_energy_center.rates import Tariffs
 from custom_components.home_energy_center.recommend import best_window, recommendations
 
 TZ = ZoneInfo("Europe/Berlin")
@@ -29,7 +30,7 @@ def test_balance_savings_ev_cost_and_dynamic_tariff():
     means = _means(start, hours, lambda t: -1000.0 if t.hour == 12 else 1000.0, lambda t: 2000.0 if t.hour == 12 else 0.0,
                    ev=lambda t: 500.0 if t.hour == 3 else 0.0)
     cheap_night = lambda t: 0.10 if t.astimezone(TZ).hour < 6 else 0.40  # noqa: E731
-    b = build_balance(CONF, means, now, TZ, lambda t: 0.30, 0.08, cheap_night)
+    b = build_balance(CONF, means, now, TZ, lambda t: 0.30, lambda t: 0.08, cheap_night)
 
     m = b["month"]
     assert m["hours"] == 48
@@ -110,7 +111,7 @@ def test_a_guessed_price_is_counted_and_left_out_of_the_comparison():
     means = _means(start, 24, lambda t: 1000.0, lambda t: 0.0)
     price_at = lambda t: 0.30  # noqa: E731
     price_at.known = lambda t: t.astimezone(TZ).hour < 6
-    m = build_balance(CONF, means, now, TZ, price_at, 0.08, lambda t: 0.20)["month"]
+    m = build_balance(CONF, means, now, TZ, price_at, lambda t: 0.08, lambda t: 0.20)["month"]
     assert m["price_est_hours"] == 18 and m["import_cost_eur"] == 7.2
     assert m["dynamic"]["hours"] == 6 and m["dynamic"]["fixed_eur"] == 1.8
 
@@ -120,7 +121,7 @@ def test_a_price_without_history_holds_throughout():
 
     from custom_components.home_energy_center.history import price_function
 
-    coordinator = SimpleNamespace(conf={"price_entity": "input_number.p"}, price_eur_kwh=lambda: 0.3, price_factor=lambda: 1.0)
+    coordinator = SimpleNamespace(conf={"price_entity": "input_number.p"}, newest_price=lambda: 0.3, price_factor=lambda: 1.0, tariffs=Tariffs({}, TZ))
     price = price_function(coordinator, {})
     t = datetime(2026, 12, 1, tzinfo=dt_util.UTC)
     assert price.flat and price.known(t) and price(t) == 0.3

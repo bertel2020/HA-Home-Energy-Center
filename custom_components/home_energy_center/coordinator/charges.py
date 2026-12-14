@@ -22,6 +22,7 @@ from ..gain import compare
 from ..sessions import SessionTracker, rollup, summary
 from ..history import async_get_history
 from ..planner import cold_factor
+from ..rates import RateAt
 from ..model import Snapshot
 
 BALANCE_LAG = timedelta(minutes=10)  # after the hour: the balance counts it from then on
@@ -235,7 +236,12 @@ class ChargesMixin:
         }
 
     def price_eur_kwh(self) -> float | None:
-        """Current import price; an entity in ct/kWh or EUR/kWh wins, the fixed price is the fallback."""
+        """Current import price: the newest tariff's, or that of an earlier one until the newest begins."""
+        rate = self.tariffs.rate("price", dt_util.utcnow())
+        return self.newest_price() if rate is None else rate
+
+    def newest_price(self) -> float:
+        """The price as set; an entity in ct/kWh or EUR/kWh wins, the fixed price is the fallback."""
         value = self._price_read(CONF_PRICE_ENTITY)
         return value if value is not None else float(self.conf.get(CONF_PRICE, DEFAULT_PRICE_CT)) / 100
 
@@ -291,6 +297,14 @@ class ChargesMixin:
         return result
 
     def feed_in_eur_kwh(self) -> float:
-        """Feed-in tariff: from its entity when that has a value, else the fixed one."""
+        """Current feed-in tariff."""
+        return self.feed_in_function()(dt_util.utcnow())
+
+    def feed_in_function(self) -> RateAt:
+        """Feed-in tariff per hour: earlier tariffs, then the value of now."""
+        return self.tariffs.at("feed_in", self._newest_feed_in())
+
+    def _newest_feed_in(self) -> float:
+        """From its entity when that has a value, else the fixed one."""
         value = self._price_read(CONF_FEED_IN_ENTITY)
         return value if value is not None else float(self.conf.get(CONF_FEED_IN, DEFAULT_FEED_IN_CT)) / 100

@@ -40,6 +40,7 @@ from ..counters import Counters
 from ..events import EventLog
 from ..gain import PlugLog
 from ..heating import LoadLog
+from ..rates import Tariffs
 from ..sessions import SessionTracker
 from ..roles import all_pv, bank_power, bank_pv
 from ..homecontrol import LoadCap
@@ -94,6 +95,7 @@ class HomeEnergyCenterCoordinator(
         self.conf: dict[str, Any] = dict(entry.options or entry.data)
         # The target level lives in the Energy Center only; an outside target entity of older setups is dropped.
         self.conf.pop("ev_target_entity", None)
+        self.tariffs = Tariffs(self.conf, dt_util.get_default_time_zone())
         self.stale: set[str] = set()
         self.inputs: Inputs | None = None
         self.cost: float | None = None

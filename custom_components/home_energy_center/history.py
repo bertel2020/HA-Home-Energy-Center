@@ -34,6 +34,7 @@ from .model import Inputs, Snapshot, compute
 from .planner import simulate_battery, to_celsius
 from .roles import all_pv, bank_power, bank_pv, direct_pv
 from .prices import cheapest_window, hourly_prices, quarter_prices
+from .rates import RateAt
 from .snow import THAW_C, snowed_in, without
 
 _LOGGER = logging.getLogger(__name__)
@@ -98,7 +99,7 @@ def _hours(start: datetime, end: datetime) -> list[datetime]:
     return out
 
 
-def _totals(entries: list[tuple[datetime, Snapshot]], price_at: Callable[[datetime], float | None], feed_in: float, tz: tzinfo) -> dict[str, Any] | None:
+def _totals(entries: list[tuple[datetime, Snapshot]], price_at: Callable[[datetime], float | None], feed_at: RateAt, tz: tzinfo) -> dict[str, Any] | None:
     """Energy and money of a day from hourly means (1 h at P watts = P Wh)."""
     valid = [(t, s) for t, s in entries if s.house is not None]
     if not valid:
@@ -115,6 +116,7 @@ def _totals(entries: list[tuple[datetime, Snapshot]], price_at: Callable[[dateti
     export = kwh(lambda s: s.grid_export)
     # Same reckoning as the month balance: the whole use at the grid price, less what was paid.
     no_pv = ev_cost = 0.0
+    revenue = sum(s.grid_export / 1000 * feed_at(t) for t, s in valid)
     for t, s in valid:
         price = price_at(t)
         if price is not None:
@@ -138,8 +140,8 @@ def _totals(entries: list[tuple[datetime, Snapshot]], price_at: Callable[[dateti
         "self_sufficiency": round(own / house, 3) if house > 0 else None,
         "self_consumption": round(max(0.0, pv - export) / pv, 3) if pv > 0 else None,
         "cost_eur": round(cost, 2),
-        "feed_in_eur": round(export * feed_in, 2),
-        "savings_eur": round(no_pv - cost + export * feed_in, 2),
+        "feed_in_eur": round(revenue, 2),
+        "savings_eur": round(no_pv - cost + revenue, 2),
     }
 
 
@@ -150,7 +152,7 @@ def build_timeline(
     now: datetime,
     tz: tzinfo,
     price_at: Callable[[datetime], float | None],
-    feed_in: float,
+    feed_at: RateAt,
     battery_soc_now: float | None = None,
     bank_soc_now: float | None = None,
     bank_fc: Series | None = None,
@@ -308,8 +310,8 @@ def build_timeline(
         "hours": hours,
         "now_index": next((i for i, h in enumerate(hours) if h["kind"] == "now"), None),
         "totals": {
-            "yesterday": _totals(day_entries(yesterday), price_at, feed_in, tz),
-            "today": _totals(day_entries(today), price_at, feed_in, tz),
+            "yesterday": _totals(day_entries(yesterday), price_at, feed_at, tz),
+            "today": _totals(day_entries(today), price_at, feed_at, tz),
         },
         "forecast": {
             "today_pv_kwh": fc_kwh(today),
@@ -534,20 +536,24 @@ async def async_entry_forecast(hass: HomeAssistant, entry_id: str) -> Series | N
 def price_function(
     coordinator: Any, means: dict[str, Series], forecast: Series | None = None,
 ) -> Callable[[datetime], float | None]:
-    """Import price per hour: the price entity's hourly mean or listed future price, else the current or fixed price."""
+    """Import price per hour: an earlier tariff's where one is entered for that day, else the price
+    entity's hourly mean or listed future price, else the current or fixed price."""
+    earlier = coordinator.tariffs
     price_id = coordinator.conf.get(CONF_PRICE_ENTITY)
-    fixed = coordinator.price_eur_kwh() if not price_id else None
+    fixed = coordinator.newest_price() if not price_id else None
     factor = coordinator.price_factor() if price_id else None
-    current = coordinator.price_eur_kwh() if price_id else None  # read now: price_at also runs off the loop
+    current = coordinator.newest_price() if price_id else None  # read now: price_at also runs off the loop
 
     # An entity without statistics at all (input_number, no state_class): its value holds throughout.
     flat = bool(price_id) and not means.get(price_id)
 
     def known(t: datetime) -> bool:
         """Whether price_at has that hour's price, not today's in its place."""
-        return not price_id or (flat and current is not None) or (factor is not None and (t in means.get(price_id, {}) or t in (forecast or {})))
+        return earlier.rate("price", t) is not None or not price_id or (flat and current is not None) or (factor is not None and (t in means.get(price_id, {}) or t in (forecast or {})))
 
     def price_at(t: datetime) -> float | None:
+        if (rate := earlier.rate("price", t)) is not None:
+            return rate
         if not price_id:
             return fixed
         value = means.get(price_id, {}).get(t)
@@ -557,7 +563,8 @@ def price_function(
             return current
         return value * factor
 
-    price_at.known, price_at.flat = known, flat
+    # flat: today's price stands in for the whole past.
+    price_at.known, price_at.flat = known, flat and not earlier.has("price")
     return price_at
 
 
@@ -746,7 +753,7 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     price_at = price_function(coordinator, means, listed)
     soc_now, bank_soc_now = (coordinator.inputs.battery_soc, coordinator.inputs.bank_soc) if coordinator.inputs else (None, None)
     shift = await async_temperature_shift(hass, coordinator, means, now, tz)
-    result = build_timeline(coordinator.settings(), means, forecast, now, tz, price_at, coordinator.feed_in_eur_kwh(), soc_now, bank_soc_now,
+    result = build_timeline(coordinator.settings(), means, forecast, now, tz, price_at, coordinator.feed_in_function(), soc_now, bank_soc_now,
                             await coordinator.async_bank_forecast(), snow, shift)
     # Dynamic: the own tariff lists the coming hours. Otherwise "cheapest" has nothing to choose from.
     dynamic = sum(1 for t in listed if t > current) >= 3

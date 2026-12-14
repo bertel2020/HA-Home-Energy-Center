@@ -78,6 +78,10 @@ const GROUP_SUG = [
 const GROUP_HIDE_KEY = "home-energy-center-group-sug-hidden";
 const MAX_GROUPS = 20;
 const newId = () => `g${Math.random().toString(36).slice(2, 8)}`;
+// What an earlier tariff can say; the limits are those of the fields of the newest one.
+const RATES = ["price", "feed_in", "base_fee"];
+const MAX_TARIFFS = 20;
+const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const sameName = (a, b) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
 // Suggestions put aside on this device, as "field=value": a different find is offered again.
 const HIDE_KEY = "home-energy-center-sug-hidden";
@@ -277,6 +281,7 @@ const SECTIONS = [
   { id: "tariff", color: "faint", tiles: [
     { id: "price", ui: "euro", keys: ["price", "base_fee"] },
     { id: "feed_in", ui: "euro", keys: ["feed_in"] },
+    { id: "past", ui: "history", keys: ["tariffs"], opt: true },
     { id: "dynamic", ui: "history", keys: ["dynamic_price_entity", "dynamic_surcharge", "dynamic_vat", "dynamic_base_fee", "spot_online"], opt: true, any: true },
     { id: "offer", ui: "euro", keys: ["offer_price", "offer_base_fee"], opt: true, any: true },
   ], fields: [
@@ -285,6 +290,8 @@ const SECTIONS = [
     { k: "dynamic_price_entity", kind: "price", help: true },
     { k: "dynamic_surcharge", t: "num", unit: "ct/kWh", min: 0, max: 200, step: 0.01, def: 20, help: true },
     { k: "base_fee", t: "num", unit: "€", min: 0, max: 100, step: 0.01, help: true },
+    { k: "tariffs", t: "tariffs", help: true },
+    { k: "tariff_from", t: "tariffs" },
     { k: "dynamic_vat", t: "num", unit: "%", min: 0, max: 100, step: 1, def: 19, help: true },
     { k: "dynamic_base_fee", t: "num", unit: "€", min: 0, max: 100, step: 0.01, help: true },
     { k: "spot_online", t: "bool", help: true },
@@ -355,6 +362,17 @@ export const SETTINGS_STYLE = `
 .st-gl small{color:var(--faint);font-size:12.5px}
 .st-gl [data-gmove="-1"] svg{transform:rotate(180deg)}
 .st-gl .ib:disabled{opacity:.3;cursor:default}
+.st-tfh{display:flex;align-items:center;gap:8px;font-size:13.5px}
+.st-tfh>span{flex:1;min-width:0}
+.st-tf .st-tfh>span{white-space:nowrap}
+/* Only the dates can clash, so only they are marked. */
+.set .f.bad .st-tfr .num{border-color:var(--rule-strong);box-shadow:none}
+.set .num.st-day{width:auto;flex:none}
+.set .num.st-day input{width:auto;text-align:left}
+.st-tf{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--rule);border-radius:12px}
+.st-tfr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.st-tfr label{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:12.5px;color:var(--mute)}
+@media(max-width:460px){.st-tfr{grid-template-columns:1fr}.st-tfr label{flex-direction:row;align-items:center}.st-tfr label>span:first-child{flex:1}.st-tfr .num{flex:0 0 150px}}
 .st-checks{display:flex;flex-direction:column}
 .st-check{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 2px;border:0;border-bottom:1px solid var(--rule);background:none;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
 .st-check i{flex:none;width:18px;height:18px;border-radius:5px;border:1.5px solid var(--rule-strong);display:grid;place-items:center}
@@ -834,6 +852,47 @@ export class SettingsView {
     this.modal.querySelector("[data-gnew]")?.focus();
   }
 
+  // ---------- earlier tariffs ----------
+
+  _day(iso) { return new Date(`${iso}T12:00`).toLocaleDateString(this._locale, { day: "numeric", month: "short", year: "numeric" }); }
+
+  // The newest tariff as a row of the list: what applies now, to start from.
+  _newestRates() {
+    const d = this.draft, row = {};
+    for (const k of RATES) {
+      const st = this.hass.states[d[`${k}_entity`]], n = Number(st?.state), unit = unitOf(st).replace(/\s/g, "").toLowerCase();
+      // A price sensor with statistics knows its own past: a number here would cover it up.
+      if (st && k === "price" && st.attributes.state_class) continue;
+      const v = st && Number.isFinite(n) ? Math.round(n * (/^(ct|cent|c)\//.test(unit) ? 1 : unit.endsWith("/mwh") ? 0.1 : 100) * 100) / 100 : d[k] ?? FIELDS[k].def;
+      if (v != null) row[k] = v;
+    }
+    return row;
+  }
+
+  _tariffChange() {
+    const d = this.draft;
+    this._set("tariffs", [{ ...(d.tariff_from ? { from: d.tariff_from } : {}), ...this._newestRates() }, ...(d.tariffs || [])]);
+    d.tariff_from = isoDay(new Date());
+  }
+
+  _tariffOlder() {
+    const all = this.draft.tariffs, { from, ...rest } = all[all.length - 1];
+    this._set("tariffs", [...all, rest]);
+  }
+
+  _tariffList() {
+    const t = this.t, all = this.draft.tariffs || [], full = all.length >= MAX_TARIFFS;
+    const day = (attr, v, name) => `<label class="num st-day"><input type="date" ${attr} value="${esc(v || "")}" aria-label="${esc(name)}"></label>`;
+    const row = (r, i) => `<div class="st-tf" role="group" aria-label="${esc(t("set.tf.row", { n: i + 1 }))}"><div class="st-tfh"><span>${esc(t("set.tf.from"))}</span>${day(`data-tf="${i}" data-tk="from"`, r.from, t("set.tf.from"))}`
+      + `<button type="button" class="ib" data-tfrm="${i}" aria-label="${esc(t("set.tf.remove"))}">${uiIcon("close", 18)}</button></div>`
+      + (r.from || i < all.length - 1 ? "" : `<span class="fnote">${esc(t("set.tf.oldest"))}</span>`)
+      + `<div class="st-tfr">${RATES.map((k) => `<label><span>${esc(t(`set.tf.${k}`))}</span><span class="num"><input type="number" inputmode="decimal" data-tf="${i}" data-tk="${k}" min="0" max="${FIELDS[k].max}" step="0.01" value="${esc(r[k] ?? "")}" placeholder="–"><span>${esc(FIELDS[k].unit)}</span></span></label>`).join("")}</div></div>`;
+    return (all.length ? `<div class="st-tfh"><span>${esc(t("set.tf.newest"))}</span>${day("data-tfnew", this.draft.tariff_from, t("set.tf.newest"))}</div>${all.map(row).join("")}` : `<span class="fnote">${esc(t("set.tf.none"))}</span>`)
+      + `<div class="st-chips"><button type="button" class="btn add" data-act="tf-change"${full ? " disabled" : ""}>${uiIcon("plus", 18)}${esc(t("set.tf.change"))}</button>`
+      + (all.length ? `<button type="button" class="btn add" data-act="tf-older"${full ? " disabled" : ""}>${uiIcon("plus", 18)}${esc(t("set.tf.older"))}</button>` : "") + "</div>"
+      + (all.length ? `<span class="fnote">${esc(t("set.tf.then"))}</span>` : "");
+  }
+
   // All groups: their order, a way into each, and a new one.
   _groupList() {
     const t = this.t, all = this._groups();
@@ -897,6 +956,7 @@ export class SettingsView {
     }
     if (f.t === "seg") return { val: t(`set.seg.${k}.${d[k] ?? f.def}`), meta: t("set.tile.fixed") };
     if (f.t === "bool") return null;
+    if (f.t === "tariffs") return d.tariffs?.length ? { val: t("set.tf.n", { n: d.tariffs.length }), meta: t("set.tf.since", { d: d.tariff_from ? this._day(d.tariff_from) : "–" }) } : null;
     const id = f.multi ? d[k]?.[0] : d[k];
     if (!id) return null;
     // A button, script or calendar has no reading worth showing: its name says more.
@@ -1143,6 +1203,8 @@ export class SettingsView {
       const raw = this.draft[f.k] ?? f.def, cur = typeof f.opts[0] === "number" ? Number(raw) : raw;
       ctl = `<span class="seg" role="group" aria-labelledby="fl-${f.k}">${f.opts.map((v) => `<button type="button" data-seg="${f.k}" data-v="${v}" aria-pressed="${cur === v}">${esc(t(`set.seg.${f.k}.${v}`))}</button>`).join("")}</span>`
         + (f.k === "ev_phases" && this.draft.ev_phase_switch ? `<span class="fnote">${esc(t("set.ph.switch"))}</span>` : "");
+    } else if (f.t === "tariffs") {
+      ctl = this._tariffList();
     } else if (f.t === "bool") {
       ctl = f.sign ? this._note("sign", f.k) : "";
     } else if (f.t === "num") {
@@ -1322,6 +1384,7 @@ export class SettingsView {
     if (v === "" || v == null || (Array.isArray(v) && !v.length)) delete this.draft[k];
     else this.draft[k] = v;
     delete this.errors[k];
+    if (k === "tariffs" && !this.draft.tariffs) delete this.draft.tariff_from;
   }
 
   _close() {
@@ -1367,6 +1430,19 @@ export class SettingsView {
       this._set("groups", list);
       this.render();
       this.modal.querySelector(`[data-gmove="${d.gmove}"][data-g="${d.g}"]:not([disabled])`)?.focus();
+      return;
+    }
+    if (d.act === "tf-change" || d.act === "tf-older") {
+      const change = d.act === "tf-change";
+      if (change) this._tariffChange(); else this._tariffOlder();
+      this.render();
+      this.modal.querySelector(change ? "[data-tfnew]" : `[data-tf="${this.draft.tariffs.length - 2}"][data-tk="from"]`)?.focus();
+      return;
+    }
+    if (d.tfrm) {
+      this._set("tariffs", this.draft.tariffs.filter((_, i) => i !== Number(d.tfrm)));
+      this.render();
+      this.modal.querySelector('[data-act="tf-change"]')?.focus();
       return;
     }
     if (d.act === "g-add") { this._createGroup(); return; }
@@ -1477,6 +1553,19 @@ export class SettingsView {
       const nm = { ...(this.draft.names || {}) }, v = t.value.trim();
       if (v) nm[t.dataset.nm] = v; else delete nm[t.dataset.nm];
       this._set("names", Object.keys(nm).length ? nm : null);
+      this._syncBar();
+      return;
+    }
+    if (t.dataset.tf || t.dataset.tfnew != null) {
+      const k = t.dataset.tk, v = k && k !== "from" ? (t.value === "" ? null : Number(t.value)) : t.value;
+      if (k) this._set("tariffs", this.draft.tariffs.map((r, i) => {
+        if (i !== Number(t.dataset.tf)) return r;
+        const { [k]: _, ...rest } = r;
+        return v == null || v === "" ? rest : { ...rest, [k]: v };
+      }));
+      else { this._set("tariff_from", v); delete this.errors.tariffs; }
+      t.closest(".f").classList.remove("bad");
+      t.closest(".f").querySelector(".ferr")?.remove();
       this._syncBar();
       return;
     }

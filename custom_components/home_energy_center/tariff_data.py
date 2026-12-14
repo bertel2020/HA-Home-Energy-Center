@@ -71,6 +71,7 @@ async def async_get_tariff(hass: HomeAssistant, coordinator: Any) -> dict[str, A
     price_id, own_factor = conf.get(CONF_PRICE_ENTITY), _factor(hass, conf.get(CONF_PRICE_ENTITY))
     offer = float(conf.get(CONF_OFFER_PRICE) or 0) / 100
     hours: list[Hour] = []
+    earlier = coordinator.tariffs
     for t in _hours(start, end):
         grid = _inputs_at(conf, means, t).grid
         if grid is None:
@@ -82,7 +83,8 @@ async def async_get_tariff(hass: HomeAssistant, coordinator: Any) -> dict[str, A
             hours.append(Hour(t, kwh, price(t), s))
         else:
             value = means.get(price_id, {}).get(t)
-            if value is None or own_factor is None:
+            # An hour under an earlier fixed price says nothing about the dynamic tariff.
+            if value is None or own_factor is None or earlier.rate("price", t) is not None:
                 continue
             hours.append(Hour(t, kwh, offer, value * own_factor))
 
@@ -97,8 +99,11 @@ async def async_get_tariff(hass: HomeAssistant, coordinator: Any) -> dict[str, A
         state="result", source=source, hours=len(hours), total_hours=len(list(_hours(start, end))),
         days=days, first=hours[0].t.astimezone(tz).strftime("%Y-%m"), last=hours[-1].t.astimezone(tz).strftime("%Y-%m"),
         preliminary=days < 360, winter_missing=not seen & {12, 1, 2}, month_count=len(months),
-        price_flat=bool(getattr(price, "flat", False)) or not price_id,
+        price_flat=price.flat or (not price_id and not earlier.has("price")),
     )
+    # The own base fee on average: it may have changed on the way.
+    base_at = earlier.at("base_fee", float(conf.get(CONF_BASE_FEE) or 0))
+    base_own = sum(base_at(h.t) for h in hours) / len(hours)
     sessions = [s for s in coordinator.sessions.sessions if not s.get("other")]
     if mode == "fixed":
         week = coordinator.sched.get("week") or []
@@ -115,10 +120,10 @@ async def async_get_tariff(hass: HomeAssistant, coordinator: Any) -> dict[str, A
         max_kw = coordinator.ev_max_kw()
         moved = await hass.async_add_executor_job(shift_car, sessions, spot.get, max_kw, ready_hour, tz)
         result = await hass.async_add_executor_job(lambda: compare(
-            hours, surcharge=surcharge_ct / 100, vat=vat, base_fix=float(conf.get(CONF_BASE_FEE) or 0),
+            hours, surcharge=surcharge_ct / 100, vat=vat, base_fix=base_own,
             base_dyn=float(conf.get(CONF_DYN_BASE_FEE) or 0), shift=moved, tz=tz))
         out.update(surcharge_ct=surcharge_ct, surcharge_guessed=surcharge_ct == DEFAULT_DYN_SURCHARGE_CT,
-                   base_fix=conf.get(CONF_BASE_FEE), base_dyn=conf.get(CONF_DYN_BASE_FEE))
+                   base_fix=base_own or conf.get(CONF_BASE_FEE), base_dyn=conf.get(CONF_DYN_BASE_FEE))
     else:
         car: dict[datetime, float] = {}
         for s in sessions:
@@ -126,8 +131,8 @@ async def async_get_tariff(hass: HomeAssistant, coordinator: Any) -> dict[str, A
                 t = datetime.fromisoformat(row[0]).astimezone(dt_util.UTC)
                 car[t] = car.get(t, 0.0) + row[3]
         result = await hass.async_add_executor_job(lambda: compare_dynamic(
-            hours, base_own=float(conf.get(CONF_BASE_FEE) or 0), offer=offer,
+            hours, base_own=base_own, offer=offer,
             base_offer=float(conf.get(CONF_OFFER_BASE_FEE) or 0), car=car, tz=tz))
-        out.update(offer_ct=offer * 100, base_offer=conf.get(CONF_OFFER_BASE_FEE), base_own=conf.get(CONF_BASE_FEE))
+        out.update(offer_ct=offer * 100, base_offer=conf.get(CONF_OFFER_BASE_FEE), base_own=base_own or conf.get(CONF_BASE_FEE))
     out.update(result or {})
     return out

@@ -29,7 +29,7 @@ def test_timeline_past_now_forecast_and_totals():
         "sensor.heat": _series(start, hours, lambda t: 600.0),
     }
     tomorrow_noon = datetime(2026, 12, 9, 12, tzinfo=TZ).astimezone(dt_util.UTC)
-    out = build_timeline(CONF, means, {tomorrow_noon: 2000.0}, now, TZ, lambda t: 0.30, 0.08)
+    out = build_timeline(CONF, means, {tomorrow_noon: 2000.0}, now, TZ, lambda t: 0.30, lambda t: 0.08)
 
     h = out["hours"]
     assert len(h) == 72
@@ -60,7 +60,7 @@ def test_timeline_past_now_forecast_and_totals():
 
 def test_timeline_without_statistics_has_empty_hours():
     now = datetime(2026, 12, 8, 0, 30, tzinfo=TZ)
-    out = build_timeline(CONF, {}, {}, now, TZ, lambda t: None, 0.08)
+    out = build_timeline(CONF, {}, {}, now, TZ, lambda t: None, lambda t: 0.08)
     assert out["now_index"] == 24
     assert "snapshot" not in out["hours"][0]
     assert out["totals"] == {"yesterday": None, "today": None}
@@ -69,7 +69,7 @@ def test_timeline_without_statistics_has_empty_hours():
 
 def test_dst_day_has_23_hours():
     now = datetime(2026, 3, 30, 9, tzinfo=TZ)  # yesterday was the switch to summer time
-    out = build_timeline(CONF, {}, {}, now, TZ, lambda t: None, 0.08)
+    out = build_timeline(CONF, {}, {}, now, TZ, lambda t: None, lambda t: 0.08)
     assert len(out["hours"]) == 23 + 24 + 24
     assert [x["hour"] for x in out["hours"][:4]] == [0, 1, 3, 4]
 
@@ -80,7 +80,7 @@ def test_past_hours_count_the_batterys_own_modules():
     means = {eid: _series(start, 35, lambda t, w=w: w) for eid, w in
              (("sensor.grid", -1000.0), ("sensor.roof", 2000.0), ("sensor.out", 0.0), ("sensor.bank", 800.0))}
     conf = {"grid_power": "sensor.grid", "pv_power": ["sensor.roof"], "balcony_power": "sensor.out", "balcony_pv": "sensor.bank"}
-    hour = build_timeline(conf, means, {}, now, TZ, lambda t: 0.30, 0.08)["hours"][0]
+    hour = build_timeline(conf, means, {}, now, TZ, lambda t: 0.30, lambda t: 0.08)["hours"][0]
     assert hour["pv"] == [2000.0, 800.0]  # the modules after the plants, as the panel lists them
     assert (hour["snapshot"]["house"], hour["snapshot"]["battery_charge"]) == (1000.0, 800.0)
 
@@ -89,7 +89,7 @@ def test_the_sun_still_to_come_today():
     now = datetime(2026, 6, 8, 11, 30, tzinfo=TZ)
     noon = datetime(2026, 6, 8, 12, tzinfo=TZ).astimezone(dt_util.UTC)
     fc = {noon + timedelta(hours=h): 1000.0 for h in (-3, -1, 0, 1, 24)}
-    out = build_timeline(CONF, {}, fc, now, TZ, lambda t: None, 0.08)
+    out = build_timeline(CONF, {}, fc, now, TZ, lambda t: None, lambda t: 0.08)
     # Half of the running hour and the two after it; not the morning, not tomorrow.
     assert out["forecast"]["left_pv_kwh"] == 2.5 and out["forecast"]["today_pv_kwh"] == 4.0
 
@@ -135,7 +135,7 @@ def test_a_roof_under_snow_leaves_the_forecast_to_the_balcony():
     noon = datetime(2026, 1, 8, 12, tzinfo=TZ).astimezone(dt_util.UTC)
     fc = {noon: 100.0, noon + timedelta(days=1): 1000.0}  # today without the roof's part
     snow = {"sensor.roof": {"share": 0.9, "days": [now.date()]}}
-    out = build_timeline(conf, means, fc, now, TZ, lambda t: None, 0.08, None, 50.0, None, snow)
+    out = build_timeline(conf, means, fc, now, TZ, lambda t: None, lambda t: 0.08, None, 50.0, None, snow)
     today, tomorrow = out["hours"][36], out["hours"][60]
     assert today["pv"] == [0.0, 100.0]
     assert [round(x) for x in tomorrow["pv"]] == [900, 100]
