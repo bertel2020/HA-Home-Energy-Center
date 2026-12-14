@@ -4,6 +4,7 @@
 
 // With the same cache-busting query as this file, so an update never pairs it with an old ui.js.
 const { esc, info, uiIcon, morph } = await import(new URL(`./ui.js${new URL(import.meta.url).search}`, import.meta.url));
+const { ArchiveCard, ARCHIVE_STYLE } = await import(new URL(`./archive.js${new URL(import.meta.url).search}`, import.meta.url));
 
 // Error codes from the server; texts in i18n.js as set.err.<code>.
 // A number out of range names its range.
@@ -513,7 +514,7 @@ dialog.set-dlg::backdrop{background:rgba(0,0,0,.35)}
 .savebar .btn:not(.primary):hover{background:rgba(127,127,127,.25)}
 .set .ro{padding:16px 18px;color:var(--mute)}
 @media(prefers-reduced-motion:reduce){.sw i,.sw i::after,.lookd>summary>svg{transition:none}}
-`;
+${ARCHIVE_STYLE}`;
 
 export class SettingsView {
   /**
@@ -537,6 +538,7 @@ export class SettingsView {
     this.modal = document.createElement("dialog");
     this.modal.className = "set-dlg";
     host.replaceChildren(this.page, this.modal);
+    this.archive = new ArchiveCard(ctx, host);
     // Esc cancels, like the close button; a browser that closes on its own does the same.
     // "Advanced" stays as the user left it while the dialog redraws.
     this.modal.addEventListener("toggle", (e) => { if (this.dlg && e.target.matches?.("details.adv")) this.dlg.advOpen = e.target.open; }, true);
@@ -596,6 +598,7 @@ export class SettingsView {
     }
     this.render();
     this._openWanted();
+    this.archive.load().then(() => this._refresh());
     // What the Energy dashboard already knows; offered for the empty fields only.
     try {
       this.suggestion = (await this.hass.callWS({ type: "home_energy_center/config/suggest" })).config || {};
@@ -676,7 +679,7 @@ export class SettingsView {
   }
 
   _jump() {
-    const t = this.t, jump = [...SECTIONS.map((s) => [s.id, t(`set.sec.${s.id}`), this._sum(s)[1]]), ...(this.ctx.top ? [["look", t("set.jump.look"), false]] : [])];
+    const t = this.t, jump = [...SECTIONS.map((s) => [s.id, t(`set.sec.${s.id}`), this._sum(s)[1]]), ...(this.archive.shown ? [["archive", "Zeitarchiv", false]] : []), ...(this.ctx.top ? [["look", t("set.jump.look"), false]] : [])];
     return jump.map(([id, name, gap]) => `<button type="button" data-jump="${id}">${gap ? `<i aria-hidden="true"></i>` : ""}${esc(name)}${gap ? `<span class="sr">, ${esc(t("set.jump.gap"))}</span>` : ""}</button>`).join("");
   }
 
@@ -725,9 +728,12 @@ export class SettingsView {
       <nav class="jump" aria-label="${esc(t("set.jump"))}">${this._jump()}</nav>
       ${this._suggestCard()}
       ${SECTIONS.map((s) => this._section(s)).join("")}
+      <div class="zaslot"></div>
       <div class="lookslot"></div>
       ${this.dirty || this.busy ? `<div class="savebar" role="region" aria-label="${esc(t("set.unsaved"))}"><span>${esc(t(this.busy ? "set.saving" : "set.unsaved"))}<small style="display:block;opacity:.75;font-size:12px">${esc(t("set.saveHint"))}</small></span><button type="button" class="btn" data-act="reset"${this.busy ? " disabled" : ""}>${esc(t("set.discard"))}</button><button type="button" class="btn primary" data-act="save"${this.busy ? " disabled" : ""}>${uiIcon("check", 18)}${esc(t("set.save"))}</button></div>` : ""}
     </div>`;
+    // Applies at once as well, and survives renders the same way.
+    h.querySelector(".zaslot").replaceWith(this.archive.el);
     // How the Energy Center looks on this device: not saved with the settings, so it comes last, apart from them.
     // It is one element that survives renders.
     if (this.ctx.top) h.querySelector(".lookslot").replaceWith(this.ctx.top);
@@ -1100,7 +1106,7 @@ export class SettingsView {
   }
 
   // Leaving the settings tab: a modal dialog would lock the page behind the other tab.
-  leave() { this._shut(false); }
+  leave() { this._shut(false); this.archive.leave(); }
 
   // The panel goes away, or this build of it: unsaved changes wait in the browser tab for the next one.
   away() { this.leave(); this._keep(); }

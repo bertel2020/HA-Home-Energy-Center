@@ -16,16 +16,18 @@ from homeassistant.const import ATTR_DEVICE_CLASS, ATTR_UNIT_OF_MEASUREMENT
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
+from .archive import archive_state, set_recorded
 from .config_flow import clean, full_schema, validate
 from .const import (
     LIMIT_SETTINGS, WS_LIMIT,
-    CONF_EV_MODE_ENTITY, CONF_PV_EXTRAS, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_BALANCE, WS_BALANCE_PERIOD, WS_CONFIG, WS_TARIFF,
+    CONF_EV_MODE_ENTITY, CONF_PV_EXTRAS, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_ARCHIVE, WS_ARCHIVE_SET, WS_BALANCE, WS_BALANCE_PERIOD, WS_CONFIG, WS_TARIFF,
     WS_BANK, WS_CONFIG_SET, WS_HOUSE, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_HISTORY, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST,
 )
 from .coordinator.common import CALL_TIMEOUT_S
 from .model import UNIT_FACTORS
 from .sessions import UNITS
 from .suggest import suggest
+from .counters import EUR, KWH
 
 
 @callback
@@ -46,6 +48,8 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_config)
     websocket_api.async_register_command(hass, ws_config_set)
     websocket_api.async_register_command(hass, ws_suggest)
+    websocket_api.async_register_command(hass, ws_archive)
+    websocket_api.async_register_command(hass, ws_archive_set)
 
 
 @callback
@@ -439,6 +443,33 @@ async def ws_config_set(
     if entry.state is not ConfigEntryState.LOADED:
         hass.config_entries.async_schedule_reload(entry.entry_id)
     connection.send_result(msg["id"], {"ok": True, "changed": changed, **({"not_released": lost} if lost else {})})
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_ARCHIVE})
+@websocket_api.require_admin
+@callback
+def ws_archive(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Which counters Zeitarchiv records. Admins only."""
+    entry = _entry(hass)
+    connection.send_result(msg["id"], archive_state(hass, entry, KWH + EUR) if entry else {"state": "none"})
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): WS_ARCHIVE_SET, vol.Required("counters"): {vol.In(KWH + EUR): bool},
+})
+@websocket_api.require_admin
+@callback
+def ws_archive_set(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Choose counters for Zeitarchiv by its label; those not named stay as they are."""
+    if (entry := _entry(hass)) is None:
+        connection.send_result(msg["id"], {"state": "none"})
+        return
+    set_recorded(hass, entry, KWH + EUR, msg["counters"])
+    connection.send_result(msg["id"], archive_state(hass, entry, KWH + EUR))
 
 
 # Words that mark the main power or charge sensor of a device among several candidates.
