@@ -89,17 +89,6 @@ Das Verzeichnis `custom_components/home_energy_center` nach
 `/config/custom_components/home_energy_center` kopieren und Home Assistant neu
 starten.
 
-### Umstieg von Energy Cockpit
-
-So hieß die Integration früher. Einstellungen, Ladehistorie und Entitäten lassen sich übernehmen:
-
-1. Vorher ein Backup von Home Assistant anlegen.
-2. Home Energy Center installieren und Home Assistant neu starten. Den alten Eintrag *Energy Cockpit* dabei **nicht löschen**, sonst sind seine Einstellungen weg.
-3. Die Integration *Home Energy Center* hinzufügen und **Von Energy Cockpit übernehmen** wählen.
-4. Prüfen, ob alles da ist. Danach den deaktivierten Eintrag *Energy Cockpit* löschen, den Ordner `custom_components/energy_cockpit` entfernen und neu starten.
-
-Die Entitäts-IDs bleiben (`sensor.energy_cockpit_…`), damit Verlauf, Automationen und Dashboards weiterlaufen. Die Panel-Adresse ist neu: `/home-energy-center`.
-
 ## Einrichtung
 
 Beim Hinzufügen der Integration gibt es nur einen Bestätigungsschritt. Danach erscheint **Home Energy Center** in der Seitenleiste. Die Zuordnung machst du dort unter dem Zahnrad oben rechts (nur für Admins). Das Panel bietet zu jeder Rolle nur passende Entitäten an, mit Suche und aktuellem Wert:

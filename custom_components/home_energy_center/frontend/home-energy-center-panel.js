@@ -9,14 +9,6 @@ const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
 const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, getCurrency, getLang, getLocale, csvFormat, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, wall, barCtl, dayEntry, unitTxt, unitDefault, CARX_STYLE }] =
   await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js")]);
 
-// How the panel looked on this device under its old name, Energy Cockpit: copied once.
-try {
-  for (const old of Object.keys(localStorage).filter((k) => k.startsWith("energy-cockpit-"))) {
-    const key = old.replace("energy-cockpit-", "home-energy-center-");
-    if (localStorage.getItem(key) === null) localStorage.setItem(key, localStorage.getItem(old));
-  }
-} catch { /* no storage: the panel starts with its defaults */ }
-
 const PAUSE_KEY = "home-energy-center-trains-paused";
 const VIEW_KEY = "home-energy-center-flow-view";
 const FC_KEY = "home-energy-center-forecast-style"; // the car's forecast: "chart" or "strip"
