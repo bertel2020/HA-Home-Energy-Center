@@ -14,7 +14,7 @@ from ..const import (
     CONF_EV_ENERGY, CONF_EV_COLD_SENSOR, CONF_EV_POWER, CONF_FEED_IN, CONF_FEED_IN_ENTITY, CONF_PRICE, CONF_PRICE_ENTITY,
     DEFAULT_FEED_IN_CT, DEFAULT_PRICE_CT, HISTORY_TTL_S, PRICE_UNITS,
 )
-from ..balance import async_get_balance
+from ..balance import async_get_balance, async_get_period
 from ..tariff_data import async_get_tariff
 from ..carstate import consumption
 from ..charger import VOLTS
@@ -283,6 +283,20 @@ class ChargesMixin:
             self._balance = (key, result)
         self.async_update_listeners()  # the tariff tip depends on it
         return result
+
+    async def async_balance_period(self, unit: str, offset: int) -> dict[str, Any]:
+        """An earlier month or year and the same one a year before; kept like the balance."""
+        balance = await self.async_balance()
+        if not balance.get("available"):
+            return {"available": False}
+        async with self._balance_lock:
+            key = self._balance[0]
+            if self._periods[0] != key:
+                self._periods = (key, {})
+            kept = self._periods[1]
+            if (unit, offset) not in kept:
+                kept[unit, offset] = await async_get_period(self.hass, self, unit, offset, balance)
+            return kept[unit, offset]
 
     async def async_tariff(self) -> dict[str, Any]:
         """Fixed against dynamic over the past year, kept until there is a new hour or day."""

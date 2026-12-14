@@ -16,7 +16,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    CONF_BASE_FEE, CONF_DYN_BASE_FEE, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, CONF_DYN_VAT, CONF_HOUSE_POWER,
+    CONF_BASE_FEE, CONF_DYN_BASE_FEE, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, CONF_DYN_VAT, CONF_GRID_POWER, CONF_HOUSE_POWER,
     CONF_PRICE_ENTITY, DEFAULT_DYN_SURCHARGE_CT, DEFAULT_DYN_VAT, PRICE_UNITS,
 )
 from .history import Series, _hours, _inputs_at, _power_ids, async_statistics, price_function
@@ -159,6 +159,86 @@ def dynamic_price_function(hass: HomeAssistant, conf: dict[str, Any], means: dic
     return dyn_at
 
 
+def period_span(unit: str, offset: int, now: datetime, tz: tzinfo) -> tuple[datetime, datetime]:
+    """Local start and end of a month or year; offset 0 is the running one, -1 the one before."""
+    local = now.astimezone(tz)
+    at = local.year * 12 + local.month - 1 + offset if unit == "month" else (local.year + offset) * 12
+    first = lambda i: datetime(i // 12, i % 12 + 1, 1, tzinfo=tz)  # noqa: E731
+    return first(at), first(at + (1 if unit == "month" else 12))
+
+
+def year_earlier(t: datetime) -> datetime:
+    """The same local date and time a year earlier; 28 February for the 29th."""
+    try:
+        return t.replace(year=t.year - 1)
+    except ValueError:
+        return t.replace(year=t.year - 1, day=28)
+
+
+# What a period is compared by with the same one a year earlier.
+BEFORE_KEYS = ("hours", "house_kwh", "pv_kwh", "grid_import_kwh", "net_cost_eur", "self_sufficiency")
+SAME_COVER = 0.95  # both have to have about the same hours recorded
+
+
+def before_totals(period: dict[str, Any] | None, earlier: dict[str, Any] | None, label: str) -> dict[str, Any] | None:
+    """The same period a year earlier, if it can be compared: a half recorded one says nothing."""
+    if not period or not earlier:
+        return None
+    a, b = sorted((period["hours"], earlier["hours"]))
+    return {"label": label, **{k: earlier[k] for k in BEFORE_KEYS}} if a >= b * SAME_COVER else None
+
+
+async def _async_span(hass: HomeAssistant, coordinator: Any, start: datetime, end: datetime, unit: str) -> dict[str, Any] | None:
+    """Totals of one span with its days (month) or months (year)."""
+    conf, tz = coordinator.conf, dt_util.get_default_time_zone()
+    means = await _async_means(hass, conf, start, end)
+    price = price_function(coordinator, means)
+    key = "%Y-%m-%d" if unit == "month" else "%Y-%m"
+    base = coordinator.tariffs.at("base_fee", float(conf.get(CONF_BASE_FEE) or 0))
+    result = await hass.async_add_executor_job(
+        _period, conf, means, start, end, price, coordinator.feed_in_function(), base,
+        dynamic_price_function(hass, conf, means), lambda t: t.astimezone(tz).strftime(key))
+    return result and {**result, "price_flat": price.flat}
+
+
+async def async_first_month(hass: HomeAssistant, conf: dict[str, Any]) -> str | None:
+    """The first month the house can be worked out for ("2023-09"); None without any statistics."""
+    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+    from homeassistant.components.recorder.statistics import statistics_during_period  # noqa: PLC0415
+
+    ids = {conf.get(CONF_GRID_POWER), conf.get(CONF_HOUSE_POWER)} - {None}
+    if not ids:
+        return None
+    rows = await get_instance(hass).async_add_executor_job(
+        statistics_during_period, hass, dt_util.utc_from_timestamp(0), None, ids, "month", None, {"mean"})
+    starts = [r["start"] for items in rows.values() for r in items if r.get("mean") is not None]
+    return dt_util.as_local(dt_util.utc_from_timestamp(min(starts))).strftime("%Y-%m") if starts else None
+
+
+async def async_get_period(hass: HomeAssistant, coordinator: Any, unit: str, offset: int, balance: dict[str, Any]) -> dict[str, Any]:
+    """An earlier month or year, and the same one a year before it to compare with.
+
+    For the running one (offset 0) its totals are given, and the year before counts up to the same day."""
+    tz, now = dt_util.get_default_time_zone(), dt_util.now()
+    start, end = period_span(unit, offset, now, tz)
+    first = balance.get("first_month") or "9999"
+    recorded = lambda until: until.strftime("%Y-%m") > first  # noqa: E731 - until is the start of the month after
+    period = balance[unit] if not offset else await _async_span(hass, coordinator, start, end, unit) if recorded(end) else None
+    label = lambda t: t.strftime("%Y-%m" if unit == "month" else "%Y")  # noqa: E731
+    before = None
+    if period and recorded(year_earlier(end)):
+        to = year_earlier(end if offset else now.replace(minute=0, second=0, microsecond=0))
+        before = before_totals(period, await _async_span(hass, coordinator, year_earlier(start), to, unit), label(year_earlier(start)))
+    return {"available": True, "unit": unit, "label": label(start), "period": period if offset else None, "before": before}
+
+
+async def _async_means(hass: HomeAssistant, conf: dict[str, Any], start: datetime, end: datetime) -> dict[str, Series]:
+    """Hourly means of only the entities the balance needs."""
+    other = {conf.get(CONF_PRICE_ENTITY), conf.get(CONF_DYN_PRICE_ENTITY)} - {None}
+    power = set(_power_ids(conf)) - set(conf.get("consumers", [])) | {conf.get(CONF_HOUSE_POWER)} - {None}
+    return await async_statistics(hass, conf, start, end, power=power, other=other)
+
+
 async def async_get_balance(hass: HomeAssistant, coordinator: Any) -> dict[str, Any]:
     """Collect a year of hourly means (only the entities the balance needs)."""
     if "recorder" not in hass.config.components:
@@ -168,14 +248,14 @@ async def async_get_balance(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     now = dt_util.now()
     month = dt_util.start_of_local_day(now).replace(day=1)
     start = min(month.replace(month=1), (month - timedelta(days=1)).replace(day=1))
-    other = {conf.get(CONF_PRICE_ENTITY), conf.get(CONF_DYN_PRICE_ENTITY)} - {None}
-    means = await async_statistics(hass, conf, start, now, power=set(_power_ids(conf)) - set(conf.get("consumers", [])) | {conf.get(CONF_HOUSE_POWER)} - {None}, other=other)
+    means = await _async_means(hass, conf, start, now)
     # A year of hours takes a while to add up: not in the event loop. Prices and states are read here.
     price = price_function(coordinator, means)
     result = await hass.async_add_executor_job(
         build_balance, conf, means, now, tz, price,
         coordinator.feed_in_function(), dynamic_price_function(hass, conf, means))
     result["price_flat"] = price.flat
+    result["first_month"] = await async_first_month(hass, conf)
     result["available"] = True
     result["generated"] = now.isoformat()
     return result
