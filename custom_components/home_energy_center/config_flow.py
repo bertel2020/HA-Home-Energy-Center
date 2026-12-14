@@ -34,6 +34,7 @@ from .const import (
     DEFAULT_PRICE_CT, DEFAULT_STALE_MINUTES, DOMAIN, NAME, PRICE_UNITS,
 )
 from .model import SETTING_UNITS, UNIT_FACTORS
+from .takeover import entry_values, old_entry
 
 POWER = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="power"))
 EURO_MONTH = sel.NumberSelector(sel.NumberSelectorConfig(min=0, max=100, step=0.01, unit_of_measurement="€", mode=sel.NumberSelectorMode.BOX))
@@ -482,6 +483,21 @@ class HomeEnergyCenterConfigFlow(ConfigFlow, domain=DOMAIN):
     MINOR_VERSION = 2
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is None and old_entry(self.hass):
+            return await self.async_step_found()
         if user_input is not None:
             return self.async_create_entry(title=NAME, data={})
         return self.async_show_form(step_id="user", data_schema=vol.Schema({}))
+
+    async def async_step_found(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return self.async_show_menu(step_id="found", menu_options=["takeover", "fresh"])
+
+    async def async_step_takeover(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Settings, data and entities of Energy Cockpit: copied when the entry is set up."""
+        if (old := old_entry(self.hass)) is None:
+            return await self.async_step_fresh()
+        data, options = entry_values(old)
+        return self.async_create_entry(title=NAME, data=data, options=options)
+
+    async def async_step_fresh(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return self.async_create_entry(title=NAME, data={})

@@ -10,6 +10,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN, SIGNAL_UPDATE
 from . import repairs
+from .takeover import CONF_TAKEOVER, async_take_over
 from .roles import migrate_mapping
 from .coordinator import HomeEnergyCenterConfigEntry, HomeEnergyCenterCoordinator
 from .panel import async_register_panel, async_register_static, async_remove_panel
@@ -41,6 +42,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: HomeEnergyCenterConfigEn
     # Panel first: its settings page is how the mapping gets fixed, even if setup fails below.
     await async_register_panel(hass)
     hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)  # the one of the last unload is done with
+    if CONF_TAKEOVER in entry.data:
+        await async_take_over(hass, entry)
     coordinator = HomeEnergyCenterCoordinator(hass, entry)
     await coordinator.async_load_schedule()
     await coordinator.async_config_entry_first_refresh()

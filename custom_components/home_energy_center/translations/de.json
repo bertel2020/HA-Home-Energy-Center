@@ -1,6 +1,14 @@
 {
   "config": {
     "step": {
+      "found": {
+        "title": "Energy Cockpit gefunden",
+        "description": "Energy Cockpit, der frühere Name dieser Integration, ist noch eingerichtet.\n\nDie Übernahme kopiert Einstellungen, Ladehistorie und Entitäten und deaktiviert Energy Cockpit. Entitäts-IDs, Automationen und Dashboards bleiben, wie sie sind.\n\nWenn du neu beginnst, deaktiviere Energy Cockpit selbst: Sonst steuern beide dieselbe Wallbox.",
+        "menu_options": {
+          "takeover": "Von Energy Cockpit übernehmen",
+          "fresh": "Neu beginnen"
+        }
+      },
       "user": {
         "title": "Home Energy Center einrichten",
         "description": "Nach dem Einrichten findest du Home Energy Center in der Seitenleiste. Zähler, Akku, Auto und Tarif ordnest du dort unter Einstellungen zu."

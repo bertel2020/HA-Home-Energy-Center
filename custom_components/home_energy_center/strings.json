@@ -1,6 +1,14 @@
 {
   "config": {
     "step": {
+      "found": {
+        "title": "Energy Cockpit found",
+        "description": "Energy Cockpit, the former name of this integration, is still set up.\n\nTaking over copies its settings, charging history and entities and disables Energy Cockpit. Entity ids, automations and dashboards stay as they are.\n\nIf you start fresh, disable Energy Cockpit yourself: both would drive the same wallbox.",
+        "menu_options": {
+          "takeover": "Take over from Energy Cockpit",
+          "fresh": "Start fresh"
+        }
+      },
       "user": {
         "title": "Set up Home Energy Center",
         "description": "After setup, Home Energy Center appears in the sidebar. Map your meters, battery, car and tariff there under Settings."
