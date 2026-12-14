@@ -39,6 +39,8 @@ class HouseMixin:
 
     # What the Energy Center switched itself lives in sched["house_set"] and survives a restart:
     # {key: {"entity", "prior", "at"}}. Only what is in there is ever switched back.
+    # So do what someone else took over (house_skip: {key: entity}) and when a device went off
+    # (house_switched: {entity: time}), so its minimum off time goes on after a restart.
 
     @property
     def house_battery_possible(self) -> bool:
@@ -51,6 +53,54 @@ class HouseMixin:
 
     def _house_records(self) -> dict[str, dict[str, Any]]:
         return self.sched.setdefault("house_set", {})
+
+    @property
+    def _house_skip(self) -> dict[str, str]:
+        """What someone else took over, with its entity: left alone until the automation is set again."""
+        return self.sched.setdefault("house_skip", {})
+
+    def _house_load(self) -> None:
+        """Pick up after a restart or reload where the last run left off."""
+        c = self.conf
+        mapped = {"lock": c.get(CONF_BATTERY_LOCK), "charge": c.get(CONF_BATTERY_GRID_CHARGE),
+                  **{f"dev:{e}": e for e in c.get(CONF_SWITCHED) or []}}
+        # Something else is mapped now: nobody took that over.
+        self.sched["house_skip"] = {k: e for k, e in (self.sched.get("house_skip") or {}).items() if mapped.get(k) == e}
+        times = {e: at for e, at in (self.sched.get("house_switched") or {}).items() if f"dev:{e}" in mapped}
+        self.sched["house_switched"] = times
+        records = self._house_records()
+        held = {k[4:]: r["at"] for k, r in records.items() if k.startswith("dev:")}
+        now, mono = dt_util.utcnow(), time.monotonic()
+        for eid, at in {**times, **held}.items():
+            # A clock that is behind counts as "just now": rather wait too long than switch too early.
+            self._house_switched[eid] = mono - max(0.0, (now - datetime.fromisoformat(at)).total_seconds())
+        if self._ha_starting:
+            self._house_left = set(records)
+
+    async def _async_let_go_of(self, key: str) -> None:
+        """Drop what is no longer as the Energy Center switched it; a person's doing is left alone from now on."""
+        rec = self._house_records().pop(key)
+        if key not in self._house_left:  # else Home Assistant was down: a power cut switches off as well
+            self._house_skip[key] = rec["entity"]
+        elif key.startswith("dev:"):
+            self._house_went_off(rec["entity"])
+        self._house_left.discard(key)
+        await self._store.async_save(self.sched)
+
+    def _house_went_off(self, entity_id: str) -> None:
+        self._house_switched[entity_id] = time.monotonic()
+        self.sched.setdefault("house_switched", {})[entity_id] = dt_util.utcnow().isoformat()
+
+    def _house_seen(self, key: str) -> None:
+        """Still as it was left before the start: from now on a change is someone's doing."""
+        rec = self._house_records().get(key)
+        if rec is not None:
+            state = self.hass.states.get(rec["entity"])
+            if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+                return
+            if (dt_util.utcnow() - datetime.fromisoformat(rec["at"])).total_seconds() < SETTLE_HOUSE_S:
+                return  # too fresh to tell
+        self._house_left.discard(key)
 
     async def _async_hold(self, key: str, entity_id: str) -> bool:
         """Switch a lock, grid charge or device on, unless someone else already has."""
@@ -73,6 +123,8 @@ class HouseMixin:
         records[key] = {"entity": entity_id, "prior": prior, "at": dt_util.utcnow().isoformat()}
         await self._store.async_save(self.sched)  # before the command: a crash must not forget it
         if await self._async_call(*call):
+            if key.startswith("dev:"):
+                self._house_switched[entity_id] = time.monotonic()
             return True
         records.pop(key, None)
         await self._store.async_save(self.sched)
@@ -95,6 +147,8 @@ class HouseMixin:
             ok = await self._async_call("homeassistant", "turn_off", {"entity_id": entity_id})
         if ok:
             records.pop(key, None)
+            if key.startswith("dev:"):
+                self._house_went_off(entity_id)
             await self._store.async_save(self.sched)
         return ok
 
@@ -141,6 +195,8 @@ class HouseMixin:
             now = time.monotonic()
             await self._async_house_battery(now)
             await self._async_house_devices(now)
+            for key in list(self._house_left):
+                self._house_seen(key)
             if before != (self._house_records(), self._house_view):
                 self.async_update_listeners()
 
@@ -196,9 +252,7 @@ class HouseMixin:
         lock_id, charge_id = c.get(CONF_BATTERY_LOCK), c.get(CONF_BATTERY_GRID_CHARGE)
         for key, entity_id in (("lock", lock_id), ("charge", charge_id)):
             if self._taken_over(key):
-                records.pop(key)
-                self._house_skip.add(key)
-                await self._store.async_save(self.sched)
+                await self._async_let_go_of(key)
             elif key in records and (not on or records[key]["entity"] != entity_id):
                 await self._async_hand_back(key)
         if not on:
@@ -238,7 +292,7 @@ class HouseMixin:
                 await self._async_hand_back(key)
         self._house_view = {
             "charging": "charge" in records, "locked": "lock" in records, "plan": plan,
-            "foreign": sorted(self._house_skip & {"lock", "charge"}), "limited": limited,
+            "foreign": sorted(self._house_skip.keys() & {"lock", "charge"}), "limited": limited,
             "no_prices": bool(charge_id) and not (self._history and self._history[2].get("tariff_dynamic")),
         }
 
@@ -270,9 +324,7 @@ class HouseMixin:
         for key in [k for k in records if k.startswith("dev:")]:
             eid = key[4:]
             if self._taken_over(key):
-                records.pop(key)
-                self._house_skip.add(key)
-                await self._store.async_save(self.sched)
+                await self._async_let_go_of(key)
             elif not on or eid not in ids:
                 await self._async_hand_back(key)
         if not ids:
@@ -293,7 +345,7 @@ class HouseMixin:
         if self.load_limited and ((room := self.load_room()) is None or room < 0):
             for d in [d for d in devices if d.on]:
                 if await self._async_hand_back(f"dev:{d.key}"):
-                    self._house_switched[d.key] = self._house_stepped = now
+                    self._house_stepped = now
             self._house_want.clear()
             return
         if snap is None or self.inputs.grid is None:  # no meter: nothing is surplus
@@ -323,7 +375,7 @@ class HouseMixin:
                     continue
                 done = await self._async_hold(f"dev:{d.key}", d.key)
             if done:
-                self._house_switched[d.key] = self._house_stepped = now
+                self._house_stepped = now
                 return
 
     def _house_payload(self) -> dict[str, Any] | None:
@@ -349,12 +401,12 @@ class HouseMixin:
         return out
 
     def _house_init(self) -> None:
-        """Memory only: what is shown, what is waiting, and what someone else took over."""
+        """Memory only: what is shown and what is waiting."""
         self._house_lock = asyncio.Lock()
         self._house_view: dict[str, Any] | None = None
-        self._house_skip: set[str] = set()
         self._house_want: dict[str, tuple[bool, float]] = {}
-        self._house_switched: dict[str, float] = {}
+        self._house_switched: dict[str, float] = {}  # device -> when it was switched last (monotonic)
+        self._house_left: set[str] = set()  # still held from before Home Assistant started, not looked at yet
         self._house_stepped = 0.0
         self._house_lock_until = 0.0
         self._charge_rest = 0.0

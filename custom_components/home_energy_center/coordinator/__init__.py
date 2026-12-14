@@ -144,6 +144,8 @@ class HomeEnergyCenterCoordinator(
             # Home battery and switched devices: their automations, and what the Energy Center switched
             # and has to switch back ({key: {"entity", "prior", "at"}}).
             "house_bat_on": False, "house_dev_on": False, "house_set": {},
+            # What someone else took over ({key: entity}) and when a device went off ({entity: time}).
+            "house_skip": {}, "house_switched": {},
             "plug": None,  # PlugCounter: energy charged since the car was plugged in
             # Balcony battery: the Energy Center drives it (else a dry run), someone else set it
             # ({"what", "at"}: it keeps out), the mode it had before the Energy Center took over, and
@@ -297,6 +299,7 @@ class HomeEnergyCenterCoordinator(
             self.sched["log"] = [e for e in self.sched.get("log") or [] if not (
                 e.get("k") in ("target", "own_target") or (e.get("k") == "pause" and e.get("what") == "target")
                 or (e.get("k") == "fail" and "target" in e))]
+            self._house_load()
         # The target level lives in the Energy Center (its own number and the Auto page). A level from
         # the setup, where it used to be set, becomes the own one once.
         if self.sched.get("target") is None and self.conf.get(CONF_EV_TARGET) is not None:
