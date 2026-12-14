@@ -70,6 +70,7 @@ nav.links .nl[aria-current=page]::after{content:"";position:absolute;left:0;righ
 .ni{position:relative;display:flex;font-style:normal}
 .cardot{position:absolute;top:-3px;right:-4px;width:8px;height:8px;border-radius:50%;box-sizing:border-box;background:var(--ev)}
 .cardot[hidden]{display:none}
+.burger .cardot{top:8px;right:7px}
 .cardot.run{animation:cardot 1.6s ease-in-out infinite}
 .cardot.wait{background:var(--surface);border:2px solid var(--ev)}
 .cardot.idle{background:var(--faint)}
@@ -891,7 +892,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
         <a class="brand" href="#" data-tab="" aria-label="Home Energy Center">${LOGO("ec-logo-bg")}${wm}</a>
         <nav class="links" aria-label="${t("nav.label")}">${links}</nav>
         <div class="ntc"><button type="button" class="nbtn" id="bell" aria-haspopup="true" aria-expanded="false" aria-controls="npanel">${uiIcon("bell", 19)}<span class="nbadge" id="nbadge" hidden></span></button><div class="npanel" id="npanel" hidden></div></div>
-        <button type="button" class="burger" id="burger" aria-haspopup="dialog" aria-label="${t("nav.open")}">${uiIcon("menu", 20)}</button>
+        <button type="button" class="burger" id="burger" aria-haspopup="dialog" aria-label="${t("nav.open")}">${uiIcon("menu", 20)}<i class="cardot" id="burgerdot" hidden></i></button>
       </header>
       <div class="dback" id="dback" hidden></div>
       <div class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="${t("nav.label")}" inert>
@@ -1385,6 +1386,11 @@ class HomeEnergyCenterPanel extends HTMLElement {
       a.title = tip;
       say.textContent = tip ? `, ${tip}` : "";
     });
+    // With the links in the drawer, the menu button carries the dot: only when something is going on.
+    const dot = this.shadowRoot.getElementById("burgerdot"), on = ["run", "wait", "warn"].includes(k);
+    dot.className = `cardot ${k}`;
+    dot.hidden = !on;
+    this.shadowRoot.getElementById("burger").setAttribute("aria-label", on && tip ? `${t("nav.open")}, ${t("tab.car")}: ${tip}` : t("nav.open"));
   }
 
   _update() {
