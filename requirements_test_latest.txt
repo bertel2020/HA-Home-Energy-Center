@@ -1,0 +1,4 @@
+# The newest Home Assistant the test plugin exists for, also used by CI
+# (python3.14 -m venv .venv-latest && .venv-latest/bin/pip install -r requirements_test_latest.txt)
+pytest-homeassistant-custom-component==0.13.375
+home-assistant-frontend==20260930.5

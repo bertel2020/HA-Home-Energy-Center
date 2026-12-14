@@ -2,7 +2,6 @@
 
 from datetime import timedelta
 
-from homeassistant.components.recorder.statistics import async_import_statistics
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 import pytest
@@ -10,6 +9,8 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
 
 from custom_components.home_energy_center.const import DOMAIN
+
+from .recorder import import_statistics
 
 
 @pytest.fixture(autouse=True)
@@ -26,7 +27,7 @@ async def test_the_past_year_from_the_statistics(hass: HomeAssistant, hass_ws_cl
         meta = {"has_mean": True, "has_sum": False, "name": None, "source": "recorder",
                 "statistic_id": statistic_id, "unit_of_measurement": unit}
         rows = [{"start": start + timedelta(hours=i), "mean": value, "min": value, "max": value} for i in range(40 * 24)]
-        async_import_statistics(hass, meta, rows)
+        import_statistics(hass, meta, rows)
 
     series("sensor.grid", "W", 1000.0)
     series("sensor.spot", "EUR/kWh", 0.10)

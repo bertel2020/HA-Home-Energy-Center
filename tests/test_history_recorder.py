@@ -6,7 +6,6 @@ import threading
 
 import pytest
 
-from homeassistant.components.recorder.statistics import async_import_statistics
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -15,6 +14,7 @@ from pytest_homeassistant_custom_component.components.recorder.common import asy
 from custom_components.home_energy_center.const import DOMAIN
 from custom_components.home_energy_center.history import meter_series
 
+from .recorder import import_statistics
 from .test_init import MAPPING, _states
 
 
@@ -33,7 +33,7 @@ async def test_history_from_statistics(hass: HomeAssistant, hass_ws_client) -> N
 
     start = dt_util.start_of_local_day() - timedelta(days=1)
     rows = [{"start": start + timedelta(hours=i), "mean": 1.5, "min": 1.5, "max": 1.5} for i in range(20)]
-    async_import_statistics(hass, {
+    import_statistics(hass, {
         "has_mean": True, "has_sum": False, "name": None, "source": "recorder",
         "statistic_id": "sensor.grid", "unit_of_measurement": "kW",
     }, rows)
@@ -73,7 +73,7 @@ async def test_yield_comes_from_the_inverters_counter(hass: HomeAssistant, hass_
     # One hour yesterday, one today: the counter rose by 4 and then by 3 kWh.
     rows = [{"start": today - timedelta(hours=24), "state": 110.0, "sum": 4.0},
             {"start": today, "state": 113.0, "sum": 7.0}]
-    async_import_statistics(hass, {
+    import_statistics(hass, {
         "has_mean": False, "has_sum": True, "name": None, "source": "recorder",
         "statistic_id": "sensor.total", "unit_of_measurement": "kWh",
     }, rows)
@@ -111,7 +111,7 @@ async def test_a_devices_counter_gives_its_use_and_grid_costs(hass: HomeAssistan
     # One hour yesterday with 4 kWh, one today with 3 kWh. Without power statistics all of it counts as grid.
     rows = [{"start": today - timedelta(hours=24), "state": 10.0, "sum": 4.0},
             {"start": today, "state": 13.0, "sum": 7.0}]
-    async_import_statistics(hass, {
+    import_statistics(hass, {
         "has_mean": False, "has_sum": True, "name": None, "source": "recorder",
         "statistic_id": "sensor.heat_total", "unit_of_measurement": "kWh",
     }, rows)
@@ -136,13 +136,13 @@ async def test_grid_counters_beat_the_power_sensor(hass: HomeAssistant, hass_ws_
     await hass.async_block_till_done()
 
     start = dt_util.start_of_local_day() - timedelta(days=1)
-    async_import_statistics(hass, {
+    import_statistics(hass, {
         "has_mean": True, "has_sum": False, "name": None, "source": "recorder",
         "statistic_id": "sensor.grid", "unit_of_measurement": "kW",
     }, [{"start": start + timedelta(hours=i), "mean": 1.5, "min": 1.5, "max": 1.5} for i in range(4)])
     # Import and export within the same hour, which the mean power cannot show.
     for eid, step in (("sensor.bought", 2.0), ("sensor.sold", 0.5)):
-        async_import_statistics(hass, {
+        import_statistics(hass, {
             "has_mean": False, "has_sum": True, "name": None, "source": "recorder",
             "statistic_id": eid, "unit_of_measurement": "kWh",
         }, [{"start": start + timedelta(hours=i), "state": 100 + i * step, "sum": i * step} for i in range(4)])
@@ -173,7 +173,7 @@ async def test_balance_estimates_with_the_house_meter(hass: HomeAssistant, hass_
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     start = dt_util.start_of_local_day() - timedelta(days=1)
-    async_import_statistics(hass, {
+    import_statistics(hass, {
         "has_mean": True, "has_sum": False, "name": None, "source": "recorder",
         "statistic_id": "sensor.house", "unit_of_measurement": "W",
     }, [{"start": start + timedelta(hours=i), "mean": 500, "min": 500, "max": 500} for i in range(3)])

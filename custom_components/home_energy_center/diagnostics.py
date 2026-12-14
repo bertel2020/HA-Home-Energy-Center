@@ -5,21 +5,45 @@ from __future__ import annotations
 from dataclasses import asdict
 from typing import Any
 
+from homeassistant.components.diagnostics import REDACTED, async_redact_data
 from homeassistant.core import HomeAssistant
 
+from .const import CONF_EV_CALENDAR
 from .coordinator import HomeEnergyCenterConfigEntry
+
+# The calendar's entity id is often a person's name.
+REDACT_MAPPING = {CONF_EV_CALENDAR}
 
 
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: HomeEnergyCenterConfigEntry
 ) -> dict[str, Any]:
-    """No secrets are stored; entity ids and power values are safe to share."""
-    coordinator = entry.runtime_data
+    """Also without a running coordinator: a setup that fails is when a report is needed most."""
+    coordinator = getattr(entry, "runtime_data", None)
+    conf = coordinator.conf if coordinator else dict(entry.options or entry.data)
+    out: dict[str, Any] = {"state": entry.state.value, "mapping": async_redact_data(conf, REDACT_MAPPING)}
+    if coordinator is None:
+        return out
     return {
-        "mapping": coordinator.conf,
+        **out,
         "inputs": asdict(coordinator.inputs) if coordinator.inputs else None,
         "snapshot": coordinator.data.as_dict() if coordinator.data else None,
         "stale": sorted(coordinator.stale),
         # Charging automation: settings, what it holds and its recent decisions.
-        "schedule": coordinator.sched,
+        "schedule": redact_schedule(coordinator.sched),
     }
+
+
+def redact_schedule(sched: dict[str, Any]) -> dict[str, Any]:
+    """Without when the car leaves and how far it drives; what is set at all stays visible."""
+    out = dict(sched)
+    out["week"] = [REDACTED if day else None for day in sched.get("week") or []] or None
+    out["days"] = [REDACTED] * len(sched.get("days") or {})
+    for key in ("paused_until", "left"):  # until the departure; the odometer when it left
+        out[key] = REDACTED if sched.get(key) else None
+    # A learned drive: its consumption is the point, not when it was and how far it went.
+    out["cons"] = [{k: v for k, v in x.items() if k not in ("at", "km", "drop")} for x in sched.get("cons") or []]
+    out["log"] = [
+        {k: REDACTED if k == "until" or (k == "at" and e.get("k") == "expired") else v for k, v in e.items()}
+        for e in sched.get("log") or []]
+    return out
