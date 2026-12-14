@@ -4,7 +4,7 @@ blueprint:
     Notifies your phone as soon as the PV surplus is enough for the wallbox and the car
     is not plugged in. Uses the "Enough sun for the car" sensor of Home Energy Center.
   domain: automation
-  source_url: https://github.com/bertel2020/HA-Energy-Cockpit/blob/main/blueprints/automation/home_energy_center/pv_surplus_for_ev_en.yaml
+  source_url: https://github.com/bertel2020/HA-Home-Energy-Center/blob/main/blueprints/automation/home_energy_center/pv_surplus_for_ev_en.yaml
   input:
     surplus_sensor:
       name: Surplus sensor

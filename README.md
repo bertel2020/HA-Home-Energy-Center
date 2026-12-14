@@ -61,7 +61,7 @@ Live-Energiefluss deines Hauses als eigene Seite in der Home-Assistant-Seitenlei
 
 ### Über den Marketplace (empfohlen)
 
-[![Repository in My Home Assistant öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=bertel2020&repository=HA-Energy-Cockpit&category=integration)
+[![Repository in My Home Assistant öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=bertel2020&repository=HA-Home-Energy-Center&category=integration)
 [![Home Energy Center zu My Home Assistant hinzufügen](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=home_energy_center)
 
 Ab Home Assistant 2026.11 ist der Marketplace (früher HACS) eingebaut.
@@ -75,7 +75,7 @@ Ab Home Assistant 2026.11 ist der Marketplace (früher HACS) eingebaut.
 
 Falls der erste Button nicht funktioniert, unter **Einstellungen → Marketplace**
 oben rechts **Add from link** wählen und
-`https://github.com/bertel2020/HA-Energy-Cockpit` eintragen. Dafür fragt Home
+`https://github.com/bertel2020/HA-Home-Energy-Center` eintragen. Dafür fragt Home
 Assistant einmalig nach einer Anmeldung bei GitHub.
 
 Vor Home Assistant 2026.11 geht es über [HACS](https://hacs.xyz): das Repository
@@ -141,13 +141,13 @@ Voll laden heißt: das Ziel auf 100 % ziehen oder das Standardziel auf 100 % ste
 
 ### Meldung „Genug Sonne fürs Auto“
 
-[![Blueprint in My Home Assistant importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fbertel2020%2FHA-Energy-Cockpit%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fhome_energy_center%2Fpv_surplus_for_ev.yaml)
+[![Blueprint in My Home Assistant importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fbertel2020%2FHA-Home-Energy-Center%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fhome_energy_center%2Fpv_surplus_for_ev.yaml)
 
 Der Blueprint meldet aufs Handy, sobald der Überschuss für die Wallbox reicht und das Auto nicht eingesteckt ist. Solange das Repository privat ist, funktioniert der Import-Button nicht; dann die Datei `blueprints/automation/home_energy_center/pv_surplus_for_ev.yaml` nach `/config/blueprints/automation/home_energy_center/` kopieren.
 
 Den Blueprint gibt es auch auf Englisch (`pv_surplus_for_ev_en.yaml`):
 
-[![Englischen Blueprint in My Home Assistant importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fbertel2020%2FHA-Energy-Cockpit%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fhome_energy_center%2Fpv_surplus_for_ev_en.yaml)
+[![Englischen Blueprint in My Home Assistant importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fbertel2020%2FHA-Home-Energy-Center%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fhome_energy_center%2Fpv_surplus_for_ev_en.yaml)
 
 ## Entwicklung
 

@@ -4,7 +4,7 @@ blueprint:
     Meldet aufs Handy, sobald der PV-Überschuss für die Wallbox reicht und das Auto
     nicht eingesteckt ist. Nutzt den Sensor „Genug Sonne fürs Auto“ von Home Energy Center.
   domain: automation
-  source_url: https://github.com/bertel2020/HA-Energy-Cockpit/blob/main/blueprints/automation/home_energy_center/pv_surplus_for_ev.yaml
+  source_url: https://github.com/bertel2020/HA-Home-Energy-Center/blob/main/blueprints/automation/home_energy_center/pv_surplus_for_ev.yaml
   input:
     surplus_sensor:
       name: Überschuss-Sensor
