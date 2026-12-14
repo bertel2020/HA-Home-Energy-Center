@@ -6,7 +6,7 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, getCurrency, getLang, getLocale, csvFormat, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, wall, barCtl, dayEntry, unitTxt, unitDefault, CARX_STYLE }] =
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, getCurrency, getLang, getLocale, csvFormat, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, CARX_STYLE }] =
   await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js")]);
 
 const PAUSE_KEY = "home-energy-center-trains-paused";
@@ -67,6 +67,15 @@ nav.links{display:flex;align-items:stretch;gap:22px;height:100%;margin-left:auto
 .nl:hover{color:var(--accent)}
 .nl[aria-current=page]{color:var(--accent);font-weight:600}
 nav.links .nl[aria-current=page]::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--accent);border-radius:2px 2px 0 0}
+.ni{position:relative;display:flex;font-style:normal}
+.cardot{position:absolute;top:-3px;right:-4px;width:8px;height:8px;border-radius:50%;box-sizing:border-box;background:var(--ev)}
+.cardot[hidden]{display:none}
+.cardot.run{animation:cardot 1.6s ease-in-out infinite}
+.cardot.wait{background:var(--surface);border:2px solid var(--ev)}
+.cardot.idle{background:var(--faint)}
+.cardot.warn{background:var(--warnc)}
+@keyframes cardot{50%{opacity:.3}}
+@media(prefers-reduced-motion:reduce){.cardot.run{animation:none}}
 .ntc{position:relative;flex:none}
 .nbtn,.burger{position:relative;display:grid;place-items:center;width:36px;height:36px;border-radius:9px;border:0;background:none;color:var(--mute);cursor:pointer}
 .nbtn:hover,.burger:hover{background:var(--surface-alt);color:var(--ink)}.nbtn[aria-expanded=true]{background:var(--accent-soft);color:var(--accent)}
@@ -874,7 +883,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     this._ros?.forEach((r) => r.disconnect());
     this._ros = [];
     const admin = !!this._hass?.user?.is_admin;
-    const links = [...TABS, ["einstellungen", "settings", "gear"]].map(([k, n, ic]) => `<a class="nl" href="#" data-tab="${k}"${k === "einstellungen" && !admin ? " hidden" : ""}>${uiIcon(ic, 16)}<span>${t(n)}</span></a>`).join("");
+    const links = [...TABS, ["einstellungen", "settings", "gear"]].map(([k, n, ic]) => `<a class="nl" href="#" data-tab="${k}"${k === "einstellungen" && !admin ? " hidden" : ""}>${k === "auto" ? `<i class="ni">${uiIcon(ic, 16)}<i class="cardot" hidden></i></i>` : uiIcon(ic, 16)}<span>${t(n)}</span>${k === "auto" ? `<span class="sr carsay"></span>` : ""}</a>`).join("");
     const wm = `<span class="wm">Home Energy <b>Center</b></span>`;
     this.shadowRoot.innerHTML = `<style>${STYLE}</style>
       <header>
@@ -1366,6 +1375,18 @@ class HomeEnergyCenterPanel extends HTMLElement {
     return this._error ? [{ id: "noconn", level: "error", p: { err: this._error } }] : [];
   }
 
+  // What the car does right now, on its tab in the bar and in the drawer.
+  _renderCarDot() {
+    const { k, tip } = this._error ? { k: "", tip: "" } : carTabState(this);
+    this.shadowRoot.querySelectorAll('a.nl[data-tab="auto"]').forEach((a) => {
+      const dot = a.querySelector(".cardot"), say = a.querySelector(".carsay");
+      dot.className = `cardot ${k}`;
+      dot.hidden = !k;
+      a.title = tip;
+      say.textContent = tip ? `, ${tip}` : "";
+    });
+  }
+
   _update() {
     const $ = (id) => this.shadowRoot.getElementById(id);
     if (!$("msg")) return;
@@ -1375,6 +1396,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     if (!this._hist && !this._histLoading && msg?.loaded && msg.configured !== false && !document.hidden && Date.now() - this._histAt > 30000) this._loadHistory();
     $("se").hidden = tab !== "einstellungen";
     this._renderBell();
+    this._renderCarDot();
     if (tab === "einstellungen") {
       $("msg").hidden = true;
       for (const id of ["ov", "pl", "au", "bi"]) $(id).hidden = true;

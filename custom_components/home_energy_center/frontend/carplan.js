@@ -339,6 +339,7 @@ function statusParts(P, m) {
   const ev = P._data?.ev, sc = ev?.schedule, now = sc?.now;
   // Someone else drives the wallbox: what the plan would do is not what happens.
   if (!sc?.auto || sc.paused || !now || ev.charger?.foreign) return null;
+  const price = P._data?.price;
   const { plan, nx } = m, w0 = m.wins[0], end = plan?.last_end ? m.tm(plan.last_end) : "";
   let k, sub = "", tone = "", arg = {};
   if (ev.connected === false) { k = "unplugged"; tone = "idle"; }
@@ -368,6 +369,23 @@ function statusParts(P, m) {
   const capped = sc.settings?.price_cap != null && price != null && price <= sc.settings.price_cap + 1e-6;
   if (capped && (now.why === "cheap" || (now.why === "plan" && now.mode === "now"))) why.push(t("x.why.cap", { now: ct(price, m.lc), cap: ct(sc.settings.price_cap, m.lc) }));
   return { head, sub, why, tone };
+}
+
+// The dot on the car's tab: a problem, charging, waiting to charge, plugged in, or nothing; with
+// the same words as the card for the tooltip.
+export function carTabState(P) {
+  const ev = P._data?.ev;
+  if (!ev) return { k: "", tip: "" };
+  const sc = ev.schedule, ch = ev.charger, now = sc?.now;
+  const fail = ch && !ch.dry && !ch.foreign ? ch.fail : null, stalled = ch && !ch.dry && !ch.foreign && ch.stalled;
+  if (ch?.fault) return { k: "warn", tip: t("x.fault.head", ch.fault) };
+  if (stalled || fail) return { k: "warn", tip: t(stalled ? "x.stall.head" : `x.fail.${fail}.head`) };
+  const waits = ev.connected !== false && sc?.auto && !sc.paused && !ch?.foreign && now && now.why !== "done"
+    && (now.mode === "pv" || (now.why === "plan" && now.mode === "off"));
+  const k = ev.w > 0 ? "run" : waits ? "wait" : ev.connected === true ? "idle" : "";
+  const st = sc ? statusParts(P, model(P, ev, sc)) : null;
+  const plug = k === "run" ? "tabcar.run" : ev.connected === true ? "tabcar.idle" : ev.connected === false ? "tabcar.away" : "";
+  return { k, tip: st ? [st.head, st.sub].filter(Boolean).join(" ") : plug ? t(plug) : "" };
 }
 
 // Under the tiles, when the Energy Center drives the wallbox itself: someone else switched it, the car
