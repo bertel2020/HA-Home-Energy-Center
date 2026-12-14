@@ -1662,7 +1662,7 @@ class EnergyCockpitPanel extends HTMLElement {
     const stats = this._stat(t("n.sun"), this._kwh(tot.pv_kwh), fc != null && fc > tot.pv_kwh ? t("today.fcOf", { p: pc(tot.pv_kwh / fc), x: this._kwh(fc) }) : "", "",
       { ic: "sun", c: "pv", bar: fc > tot.pv_kwh ? [["pv", tot.pv_kwh / fc]] : null, open: "ah:today" })
       + this._stat(t("today.use"), this._kwh(tot.house_kwh), mixParts.map(([, k, w]) => `${pc(w / all)} ${t(k)}`).join(", "), "",
-        { ic: "house", c: "mute", bar: mixParts.length ? mixParts.map(([k, , w]) => [k, w / all]) : null, open: "td:use" })
+        { ic: "house", c: "mute", bar: mixParts.length ? mixParts.map(([k, , w]) => [k, w / all]) : null, open: "td:house" })
       + this._stat(t("n.gridIn"), this._kwh(tot.grid_import_kwh), [tot.cost_eur != null ? this._money(tot.cost_eur) : "", tot.cost_eur && tot.grid_import_kwh > 0.5 ? `${this._ct(tot.cost_eur / tot.grid_import_kwh)}/kWh` : ""].filter(Boolean).join(", "), "",
         { ic: "grid", c: "grid", bar: tot.house_kwh > 0 ? [["grid", tot.grid_import_kwh / tot.house_kwh]] : null, open: "td:grid" })
       + (tot.grid_export_kwh > 0.05 ? this._stat(t("n.feedIn"), this._kwh(tot.grid_export_kwh), tot.feed_in_eur ? this._money(tot.feed_in_eur) : "", "", { ic: "grid", c: "ret", open: "td:feed" }) : "");
@@ -1849,7 +1849,7 @@ class EnergyCockpitPanel extends HTMLElement {
     this.shadowRoot.getElementById("sheetwrap").innerHTML = "";
     this._map?.setSelected(null);
     this._ribbons?.setSelected(null);
-    if (restore && k) this.shadowRoot.querySelector(`:is(#map,#ribbons,#today,#ahead) [data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true });
+    if (restore && k) this.shadowRoot.querySelector(`:is(#map,#ribbons,#today,#day,#balance,#ahead) [data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true });
   }
 
   _station(k) {
@@ -1918,48 +1918,91 @@ class EnergyCockpitPanel extends HTMLElement {
     return d == null || Math.abs(d) < 0.5 ? "" : esc(t(d > 0 ? "tl.note.colder" : "tl.note.milder", { kwh: Math.abs(d) }));
   }
 
-  // The detail behind a tile of "today so far": the finished hours, the same the tiles count.
-  _todaySheet(kind) {
-    const h = this._hist, tot = h?.totals?.today;
-    if (!tot) return null;
-    const hours = h.hours.filter((e) => e.kind === "past" && this._dayKey(e.day) === "today" && e.snapshot);
-    const stats = (list) => `<div class="stats">${list.filter(Boolean).join("")}</div>`;
-    const chart = (item, opts = {}) => this._bars(hours.map((e) => ({ sun: 0, bat: 0, grid: 0, exp: 0, fc: false, ...item(e.snapshot) })), {
-      axis: hours.length > 2 ? [0, Math.floor(hours.length / 2), hours.length - 1].map((i) => t("hour", { h: hours[i].hour })) : hours.map((e) => t("hour", { h: e.hour })),
-      key: "ahsheet", tip: (i) => t("hour", { h: hours[i].hour }), ...opts,
-    });
-    const peak = (get) => {
-      const best = hours.reduce((a, e) => (!a || (get(e.snapshot) || 0) > (get(a.snapshot) || 0) ? e : a), null);
-      return best && get(best.snapshot) > 0 ? this._stat(t("ahead.peak"), this._kwh(get(best.snapshot) / 1000), t("hour", { h: best.hour })) : "";
-    };
-    const acts = [`<button type="button" class="btn" data-act="goto" data-tab="bilanz">${esc(t("tab.balance"))}</button>`];
-    if (kind === "use") {
-      const sum = (key) => hours.reduce((a, e) => a + (e.snapshot[key] || 0), 0);
-      const parts = [["n.sun", "pv", sum("pv_to_house")], ["n.bat", "bat", sum("battery_to_house")], ["n.grid", "grid", sum("grid_to_house")]];
-      const mix = this._mix(parts.map(([n, c, w]) => ({ n: t(n), c, w: Math.round(w) })));
-      const svg = chart((s) => ({ sun: (s.pv_to_house || 0) / 1000, bat: (s.battery_to_house || 0) / 1000, grid: (s.grid_to_house || 0) / 1000 }));
-      // What each device with a count used today, most first.
-      const leaves = (c) => (c.members ? c.members.flatMap(leaves) : [c]);
-      const used = (this._model?.consumers || []).flatMap(leaves).map((c) => ({ c, n: h.consumer_energy?.[c.id] }))
-        .filter((x) => x.n?.today >= 0.005).sort((a, b) => b.n.today - a.n.today);
-      const top = used[0]?.n.today || 1;
-      const list = used.map(({ c, n }) => `<li><button type="button" data-act="station" data-k="${esc(c.k)}"><span class="ic">${icon(c.icon)}</span><span class="nm">${esc(c.label)}</span><b>${esc(this._kwh(n.today, 2))}</b>`
-        + `<span class="bar" aria-hidden="true"><i style="width:${(n.today / top * 100).toFixed(1)}%"></i></span><small>${esc(this._money(n.today_eur))}</small></button></li>`).join("");
-      return {
-        title: t("td.use"), ic: "house", col: "accent", acts,
-        body: svg + stats([this._stat(t("today.use"), this._kwh(tot.house_kwh)), tot.self_sufficiency != null ? this._stat(t("sh.autarkyToday"), `${Math.round(tot.self_sufficiency * 100)} %`) : "",
-          peak((s) => s.house), hours.length ? this._stat(t("td.perHour"), this._kwh(tot.house_kwh / hours.length, 2)) : ""])
-          + (mix ? `<h4>${esc(t("sh.origin"))}</h4>${mix}` : "") + (list ? `<h4>${esc(t("td.devices"))}</h4><ul class="gmembers">${list}</ul>` : ""),
-      };
+  // What a tile's sheet is about: the finished hours of a day, or the days or months of a period,
+  // each as kWh by flow, with the totals the tiles show.
+  _periodData(scope) {
+    const h = this._hist;
+    if (scope === "td" || this._per === "day") {
+      const day = scope === "td" ? "today" : this._dayK, total = h?.totals?.[day];
+      if (!total) return null;
+      const hours = h.hours.filter((e) => e.kind === "past" && this._dayKey(e.day) === day && e.snapshot);
+      const rows = hours.map(({ snapshot: s }) => Object.fromEntries(Object.entries({
+        sun: "pv_to_house", bat: "battery_to_house", grid: "grid_to_house", exp: "grid_export", pv: "pv_total",
+        house: "house", imp: "grid_import", bat_in: "battery_charge", bat_out: "battery_discharge", ev: "ev",
+      }).map(([k, from]) => [k, (s[from] || 0) / 1000])));
+      const label = (i) => t("hour", { h: hours[i].hour });
+      return { total, rows, label, unit: "Hour", cost: total.cost_eur, devices: day === "today" ? "today" : null,
+        title: t(`day.${day}`), axis: hours.length > 2 ? [0, Math.floor(hours.length / 2), hours.length - 1] : hours.map((_, i) => i) };
     }
-    const feed = kind === "feed", get = (s) => (feed ? s.grid_export : s.grid_import);
-    const kwh = feed ? tot.grid_export_kwh : tot.grid_import_kwh, eur = feed ? tot.feed_in_eur : tot.cost_eur;
-    const svg = chart((s) => ({ sun: (get(s) || 0) / 1000 }), { own: false, single: feed ? ["ret", "n.feedIn"] : ["grid", "n.gridIn"] });
+    const b = this._bal, K = this._balK, total = b?.[K];
+    if (!total) return null;
+    let series = total.series || [], byMonth = K === "year";
+    // A year with only this month so far shows this month's days, as the chart above the tiles does.
+    if (byMonth && series.length <= 1 && b.month?.series) { series = b.month.series; byMonth = false; }
+    const label = (i) => new Date(`${series[i].k}${byMonth ? "-01" : ""}T12:00:00`).toLocaleDateString(this._lang, byMonth ? { month: "long" } : { day: "numeric", month: "short" });
+    const ml = K === "month" ? b.month_label : K === "last_month" ? b.last_month_label : null;
+    return { total, rows: series, label, unit: byMonth ? "Month" : "Day", cost: total.import_cost_eur, devices: K === "month" ? "month" : null,
+      title: ml ? new Date(`${ml}-01T12:00:00`).toLocaleDateString(this._lang, { month: "long" }) : b.year_label,
+      axis: series.length > 2 ? [0, Math.floor((series.length - 1) / 2), series.length - 1] : series.map((_, i) => i) };
+  }
+
+  // The detail behind a tile of "today so far" (td) or of the balance (pt).
+  _periodSheet(scope, kind) {
+    const x = this._periodData(scope);
+    if (!x) return null;
+    const { total: p, rows, label } = x;
+    const [ic, col, name] = {
+      pv: ["sun", "pv", "bal.pv"], bat: ["bat", "bat", "bal.batOut"], grid: ["grid", "grid", "n.gridIn"], feed: ["grid", "ret", "n.feedIn"],
+      house: ["house", "accent", "n.house"], ev: ["car", "ev", "bal.ev"], dyn: ["euro", "accent", "bal.dyn"],
+    }[kind];
+    const stats = (list) => `<div class="stats">${list.filter(Boolean).join("")}</div>`;
+    const kwh = (v) => this._kwh(v, v < 100 ? 1 : 0);
+    const chart = (item, opts = {}) => this._bars(rows.map((r) => ({ sun: 0, bat: 0, grid: 0, exp: 0, fc: false, ...item(r) })),
+      { axis: x.axis.map(label), key: "ahsheet", tip: label, ...opts });
+    // The strongest hour, day or month, and the mean of them.
+    const figures = (key) => {
+      const best = rows.reduce((a, r, i) => ((r[key] || 0) > (a < 0 ? 0 : rows[a][key]) ? i : a), -1);
+      if (best < 0) return [];
+      return [this._stat(t("ahead.peak"), this._kwh(rows[best][key], 1), label(best)),
+        this._stat(t(`pt.per${x.unit}`), this._kwh(rows.reduce((a, r) => a + (r[key] || 0), 0) / rows.length, x.unit === "Hour" ? 2 : 1))];
+    };
+    const one = (key) => chart((r) => ({ sun: r[key] || 0 }), { own: false, single: [col, name] }) || `<p class="sub">${esc(t("pt.none"))}</p>`;
+    let body = "";
+    if (kind === "pv") {
+      body = one("pv") + stats([this._stat(t("bal.pv"), kwh(p.pv_kwh)),
+        p.self_consumption != null && p.pv_kwh > 0 ? this._stat(t("pt.selfUse"), this._pc(p.self_consumption)) : "", ...figures("pv")]);
+    } else if (kind === "bat") {
+      body = one("bat_out") + stats([this._stat(t("bal.batOut"), kwh(p.battery_out_kwh || 0)), this._stat(t("pt.charged"), kwh(p.battery_in_kwh || 0)), ...figures("bat_out")]);
+    } else if (kind === "grid" || kind === "feed") {
+      const feed = kind === "feed", sum = feed ? p.grid_export_kwh : p.grid_import_kwh, eur = feed ? p.feed_in_eur : x.cost;
+      body = one(feed ? "exp" : "imp") + stats([this._stat(t(name), kwh(sum)), eur != null ? this._stat(t(feed ? "pt.earned" : "pt.cost"), this._money(eur)) : "",
+        eur > 0 && sum > 0.5 ? this._stat(t("pt.avg"), this._ct(eur / sum), t("ahead.perKwh")) : "", ...figures(feed ? "exp" : "imp")]);
+    } else if (kind === "ev") {
+      body = one("ev") + stats([this._stat(t("bal.ev"), kwh(p.ev_kwh)), p.ev_cost_eur != null ? this._stat(t("pt.cost"), this._money(p.ev_cost_eur)) : "", ...figures("ev")]);
+    } else if (kind === "dyn") {
+      const d = p.dynamic;
+      if (!d) return null;
+      body = stats([this._stat(t("pt.fixed"), this._money(d.fixed_eur)), this._stat(t("pt.dynamic"), this._money(d.dynamic_eur)),
+        this._stat(t("bal.dyn"), this._money(Math.abs(d.difference_eur)), t(d.difference_eur <= 0 ? "bal.dynCheaper" : "bal.dynDearer"), "hl"),
+        this._stat(t("n.gridIn"), kwh(d.import_kwh))]);
+    } else {
+      const sum = (key) => rows.reduce((a, r) => a + (r[key] || 0), 0);
+      const mix = this._mix([["n.sun", "pv", "sun"], ["n.bat", "bat", "bat"], ["n.grid", "grid", "grid"]].map(([n, c, k]) => ({ n: t(n), c, w: Math.round(sum(k) * 1000) })));
+      // What each device with a count used today or this month, most first.
+      const leaves = (c) => (c.members ? c.members.flatMap(leaves) : [c]);
+      const used = x.devices ? (this._model?.consumers || []).flatMap(leaves).map((c) => ({ c, n: this._hist?.consumer_energy?.[c.id] }))
+        .filter((u) => u.n?.[x.devices] >= 0.005).sort((a, b) => b.n[x.devices] - a.n[x.devices]) : [];
+      const top = used[0]?.n[x.devices] || 1;
+      const list = used.map(({ c, n }) => `<li><button type="button" data-act="station" data-k="${esc(c.k)}"><span class="ic">${icon(c.icon)}</span><span class="nm">${esc(c.label)}</span><b>${esc(this._kwh(n[x.devices], 2))}</b>`
+        + `<span class="bar" aria-hidden="true"><i style="width:${(n[x.devices] / top * 100).toFixed(1)}%"></i></span><small>${esc(this._money(n[`${x.devices}_eur`]))}</small></button></li>`).join("");
+      body = chart((r) => ({ sun: r.sun || 0, bat: r.bat || 0, grid: r.grid || 0 }))
+        + stats([this._stat(t("n.house"), kwh(p.house_kwh)), p.self_sufficiency != null ? this._stat(t("pt.own"), this._pc(p.self_sufficiency)) : "", ...figures("house")])
+        + (mix ? `<h4>${esc(t("sh.origin"))}</h4>${mix}` : "")
+        + (list ? `<h4>${esc(t(x.devices === "today" ? "pt.devToday" : "pt.devMonth"))}</h4><ul class="gmembers">${list}</ul>` : "");
+    }
     return {
-      title: t(feed ? "td.feed" : "td.grid"), ic: "grid", col: feed ? "ret" : "grid", acts,
-      body: (svg || `<p class="sub">${esc(t(feed ? "td.noFeed" : "td.noGrid"))}</p>`)
-        + stats([this._stat(t(feed ? "n.feedIn" : "n.gridIn"), this._kwh(kwh)), eur != null ? this._stat(t(feed ? "td.earned" : "td.cost"), this._money(eur)) : "",
-          eur && kwh > 0.5 ? this._stat(t("td.avg"), this._ct(eur / kwh), t("ahead.perKwh")) : "", peak(get)]),
+      title: `${t(name)}, ${x.title}`, ic, col, body,
+      acts: scope === "td" ? [`<button type="button" class="btn" data-act="goto" data-tab="bilanz">${esc(t("tab.balance"))}</button>`] : [],
     };
   }
 
@@ -2058,12 +2101,14 @@ class EnergyCockpitPanel extends HTMLElement {
     const wrap = this.shadowRoot.getElementById("sheetwrap");
     const k = this._sheetK, d = this._shown || this._data, s = d?.snapshot;
     if (!s) { this._closeSheet(false); return; }
+    // The map builds the model only while it shows; on the other pages the sheet builds its own.
+    if (this._tab && this._shown) this._model = this._stations(this.clientWidth < 640);
     const NAMES = { pv: t("n.sun"), bat: t("n.bat"), grid: t("n.grid"), idle: t("n.gridEst") };
     let title, ic, col, body = "", id = null;
     const acts = [];
     const big = (w, sub) => `<div class="big"><b>${esc(this._fmt(w).split(" ")[0])}</b><span>${esc(this._fmt(w).split(" ")[1] || "")}</span></div>${sub ? `<p class="sub">${esc(sub)}</p>` : ""}`;
-    if (k.startsWith("ah:") || k.startsWith("td:")) {
-      const x = k.startsWith("ah:") ? this._aheadSheet(k.slice(3)) : this._todaySheet(k.slice(3));
+    if (k.startsWith("ah:") || k.startsWith("td:") || k.startsWith("pt:")) {
+      const x = k.startsWith("ah:") ? this._aheadSheet(k.slice(3)) : this._periodSheet(k.slice(0, 2), k.slice(3));
       if (!x) { this._closeSheet(false); return; }
       ({ title, ic, col, body } = x);
       acts.push(...(x.acts || []));
@@ -3330,15 +3375,15 @@ class EnergyCockpitPanel extends HTMLElement {
     const evCt = p.ev_ct_kwh ?? (p.ev_kwh > 0.5 && p.ev_cost_eur != null ? Math.round(p.ev_cost_eur / p.ev_kwh * 1000) / 10 : null);
     const none = (v) => (v > 0.05 ? kwh(v) : t("bal.none"));
     return this._stat(t("bal.pv"), kwh(p.pv_kwh), sun ?? (p.self_consumption != null ? t("bal.selfUsed", { p: this._pc(p.self_consumption) }) : ""), "",
-      { ic: "sun", c: "pv", bar: sun != null ? sunBar : p.self_consumption != null ? [["pv", p.self_consumption]] : null })
-      + (bat ? this._stat(t("bal.batOut"), kwh(p.battery_out_kwh || 0), t("bal.batIn", { x: kwh(p.battery_in_kwh || 0) }), "", { ic: "bat", c: "bat" }) : "")
+      { ic: "sun", c: "pv", bar: sun != null ? sunBar : p.self_consumption != null ? [["pv", p.self_consumption]] : null, open: "pt:pv" })
+      + (bat ? this._stat(t("bal.batOut"), kwh(p.battery_out_kwh || 0), t("bal.batIn", { x: kwh(p.battery_in_kwh || 0) }), "", { ic: "bat", c: "bat", open: "pt:bat" }) : "")
       + this._stat(t("n.gridIn"), kwh(p.grid_import_kwh), cost != null ? this._money(cost) : "", "",
-        { ic: "grid", c: "grid", bar: p.house_kwh > 0 ? [["grid", p.grid_import_kwh / p.house_kwh]] : null })
-      + this._stat(t("n.feedIn"), none(p.grid_export_kwh), p.feed_in_eur > 0 ? this._money(p.feed_in_eur) : "", "", { ic: "grid", c: "ret" })
+        { ic: "grid", c: "grid", bar: p.house_kwh > 0 ? [["grid", p.grid_import_kwh / p.house_kwh]] : null, open: "pt:grid" })
+      + this._stat(t("n.feedIn"), none(p.grid_export_kwh), p.feed_in_eur > 0 ? this._money(p.feed_in_eur) : "", "", { ic: "grid", c: "ret", open: "pt:feed" })
       + this._stat(t("n.house"), kwh(p.house_kwh), p.self_sufficiency != null ? t("bal.own", { p: this._pc(p.self_sufficiency) }) : "", "",
-        { ic: "house", c: "mute", bar: p.self_sufficiency != null ? [["pv", p.self_sufficiency], ["grid", 1 - p.self_sufficiency]] : null })
-      + (p.ev_kwh > 0.05 ? this._stat(t("bal.ev"), kwh(p.ev_kwh), evCt != null ? `${evCt.toLocaleString(this._lang)} ct/kWh, ${this._money(p.ev_cost_eur)}` : "", "", { ic: "car", c: "ev" }) : "")
-      + (dyn ? this._stat(t("bal.dyn"), this._money(Math.abs(dyn.difference_eur)), t(dyn.difference_eur <= 0 ? "bal.dynCheaper" : "bal.dynDearer"), "", { ic: "euro", c: "accent" }) : "");
+        { ic: "house", c: "mute", bar: p.self_sufficiency != null ? [["pv", p.self_sufficiency], ["grid", 1 - p.self_sufficiency]] : null, open: "pt:house" })
+      + (p.ev_kwh > 0.05 ? this._stat(t("bal.ev"), kwh(p.ev_kwh), evCt != null ? `${evCt.toLocaleString(this._lang)} ct/kWh, ${this._money(p.ev_cost_eur)}` : "", "", { ic: "car", c: "ev", open: "pt:ev" }) : "")
+      + (dyn ? this._stat(t("bal.dyn"), this._money(Math.abs(dyn.difference_eur)), t(dyn.difference_eur <= 0 ? "bal.dynCheaper" : "bal.dynDearer"), "", { ic: "euro", c: "accent", open: "pt:dyn" }) : "");
   }
 
   // Hours of one day as chart items (kWh per hour), with the live snapshot for the current hour.

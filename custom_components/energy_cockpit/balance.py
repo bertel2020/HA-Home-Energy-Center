@@ -29,7 +29,7 @@ PriceAt = Callable[[datetime], float | None]
 def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end: datetime,
             price_at: PriceAt, feed_in: float, dyn_at: PriceAt | None,
             bucket: Callable[[datetime], str] | None = None) -> dict[str, Any] | None:
-    """Totals of one period; with `bucket`, also the house load by source per day or month (kWh)."""
+    """Totals of one period; with `bucket`, also per day or month the house load by source and the flows (kWh)."""
     buckets: dict[str, dict[str, float]] = {}
     acc = dict.fromkeys(("house", "imp", "exp", "pv", "own", "ev", "bat_in", "bat_out", "imp_cost", "no_pv_cost",
                          "ev_cost", "fix_cov", "dyn_cov", "dyn_kwh"), 0.0)
@@ -52,11 +52,17 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
         acc["bat_in"] += kwh(snap.battery_charge)
         acc["bat_out"] += kwh(snap.battery_discharge)
         if bucket:
-            b = buckets.setdefault(bucket(t), dict.fromkeys(("sun", "bat", "grid", "exp"), 0.0))
+            b = buckets.setdefault(bucket(t), dict.fromkeys(("sun", "bat", "grid", "exp", "pv", "house", "imp", "bat_in", "bat_out", "ev"), 0.0))
             b["sun"] += kwh(snap.pv_to_house)
             b["bat"] += kwh(snap.battery_to_house)
             b["grid"] += kwh(snap.grid_to_house)
             b["exp"] += kwh(snap.grid_export)
+            b["pv"] += kwh(snap.pv_total)
+            b["house"] += kwh(snap.house)
+            b["imp"] += kwh(snap.grid_import)
+            b["bat_in"] += kwh(snap.battery_charge)
+            b["bat_out"] += kwh(snap.battery_discharge)
+            b["ev"] += kwh(snap.ev)
         acc["imp_cost"] += kwh(snap.grid_import) * price
         acc["no_pv_cost"] += kwh(snap.house) * price
         grid_share = snap.mix.grid if snap.mix else 1.0

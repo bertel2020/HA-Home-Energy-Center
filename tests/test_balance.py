@@ -47,7 +47,8 @@ def test_balance_savings_ev_cost_and_dynamic_tariff():
     assert b["year_label"] == "2026" and b["year"]["hours"] == 32 * 24 - 0
     # Per day for the months, per month for the year: house load by source plus export.
     assert [x["k"] for x in m["series"]] == ["2026-12-01", "2026-12-02"]
-    assert m["series"][0] == {"k": "2026-12-01", "sun": 1.0, "bat": 0.0, "grid": 23.0, "exp": 1.0}
+    assert m["series"][0] == {"k": "2026-12-01", "sun": 1.0, "bat": 0.0, "grid": 23.0, "exp": 1.0,
+                              "pv": 2.0, "house": 24.0, "imp": 23.0, "bat_in": 0.0, "bat_out": 0.0, "ev": 0.5}
     assert len(b["last_month"]["series"]) == 30
     assert [x["k"] for x in b["year"]["series"]] == ["2026-11", "2026-12"]
 
