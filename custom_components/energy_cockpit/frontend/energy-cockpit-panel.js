@@ -6,7 +6,7 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, getCurrency, getLang, getLocale, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, wall, barCtl, dayEntry, unitTxt, unitDefault, CARX_STYLE }] =
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, getCurrency, getLang, getLocale, csvFormat, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, wall, barCtl, dayEntry, unitTxt, unitDefault, CARX_STYLE }] =
   await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js")]);
 
 const PAUSE_KEY = "energy-cockpit-trains-paused";
@@ -794,16 +794,16 @@ class EnergyCockpitPanel extends HTMLElement {
     }
   }
 
-  // Hourly values of the day shown in the daily balance, as a CSV file. German uses ";" and a
-  // decimal comma, so spreadsheet apps open it without an import dialog.
+  // Hourly values of the day shown in the daily balance, as a CSV file. Separator and decimal mark
+  // follow the locale (csvFormat), so spreadsheet apps open it without an import dialog.
   _csv() {
     const h = this._hist, d = this._data;
     if (!h || !d) return;
     const rows = h.hours.map((e, i) => ({ ...e, snapshot: e.snapshot || (i === h.now_index ? d.snapshot : null) }))
       .filter((e) => this._dayKey(e.day) === this._dayK);
     if (!rows.length) return;
-    const de = getLang() === "de", sep = de ? ";" : ",";
-    const num = (v) => (v == null ? "" : (de ? String(Math.round(v * 100) / 100).replace(".", ",") : String(Math.round(v * 100) / 100)));
+    const { sep, decimal } = csvFormat();
+    const num = (v) => (v == null ? "" : decimal(Math.round(v * 100) / 100));
     const q = (x) => (/[";,\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x);
     const timeZone = this._haTz();
     const head = ["time", "utc_offset", "kind", "house_w", "grid_import_w", "grid_export_w", "pv_w", "battery_charge_w", "battery_discharge_w", "rest_w", "battery_soc", ...(d.sources.balcony ? ["balcony_soc"] : []), "price_eur_kwh",
@@ -826,7 +826,7 @@ class EnergyCockpitPanel extends HTMLElement {
   }
 
   // Every charging session as a CSV file, for a company car's bill or the tax return. Times in
-  // Home Assistant's zone; German with ";" and a decimal comma, like the daily values.
+  // Home Assistant's zone; separator and decimal mark like the daily values.
   async _evCsv(rows = null, tag = "") {
     if (!rows) {
       try {
@@ -837,8 +837,8 @@ class EnergyCockpitPanel extends HTMLElement {
       }
     }
     if (!rows.length) return;
-    const de = getLang() === "de", sep = de ? ";" : ",", timeZone = this._haTz();
-    const num = (v, d = 2) => (v == null ? "" : (de ? String(+v.toFixed(d)).replace(".", ",") : String(+v.toFixed(d))));
+    const { sep, decimal } = csvFormat(), timeZone = this._haTz();
+    const num = (v, d = 2) => (v == null ? "" : decimal(+v.toFixed(d)));
     const q = (x) => (/[";,\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x);
     const when = (iso) => (iso ? new Date(iso).toLocaleString("sv-SE", { timeZone, hour12: false }).slice(0, 16) : "");
     const head = ["start", "end", "minutes", "kwh", "solar_kwh", "battery_kwh", "grid_kwh", "solar_share", "cost_eur", "ct_kwh",
@@ -2607,7 +2607,7 @@ class EnergyCockpitPanel extends HTMLElement {
         : `${new Date(iso).toLocaleDateString(lc, { weekday: "short", timeZone })} ${hm(iso)}`;
     };
     const until = (iso) => (this._haDate(iso) === today ? hm(iso) : at(iso));
-    const q = lc.startsWith("de") ? ["„", "“"] : ["“", "”"], mode = (m) => `${q[0]}${modeName(m)}${q[1]}`;
+    const mode = (m) => `${t("quote.open")}${modeName(m)}${t("quote.close")}`;
     const pct = (v) => `${Math.round(v)} %`;
     const COLOR = { mode: "ev", pause: "warnc", wait: "warnc", resume: "ok", on: "accent", fail: "danger", foreign: "warnc", take_over: "ok", phases: "accent", plug_choice: "ev", phases_failed: "danger", phases_nostop: "danger", load_stop: "warnc", let_go: "warnc", restart: "mute", other_car: "ev", dry_on: "accent", dry_off: "ok", dry_switch: "mute", dry_phases: "mute", car_limit: "ev", car_limit_back: "ev", car_limit_user: "warnc" };
     const line = (e) => {

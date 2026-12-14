@@ -134,6 +134,10 @@ Voll laden heißt: das Ziel auf 100 % ziehen oder das Standardziel auf 100 % ste
 
 Der Blueprint meldet aufs Handy, sobald der Überschuss für die Wallbox reicht und das Auto nicht eingesteckt ist. Solange das Repository privat ist, funktioniert der Import-Button nicht; dann die Datei `blueprints/automation/energy_cockpit/pv_surplus_for_ev.yaml` nach `/config/blueprints/automation/energy_cockpit/` kopieren.
 
+Den Blueprint gibt es auch auf Englisch (`pv_surplus_for_ev_en.yaml`):
+
+[![Englischen Blueprint in My Home Assistant importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fbertel2020%2FHA-Energy-Cockpit%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fenergy_cockpit%2Fpv_surplus_for_ev_en.yaml)
+
 ## Entwicklung
 
 ```bash
