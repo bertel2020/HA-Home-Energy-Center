@@ -38,6 +38,48 @@
     "sensor": {
       "ev_solar_share": {
         "default": "mdi:solar-power-variant"
+      },
+      "house_total": {
+        "default": "mdi:home-lightning-bolt"
+      },
+      "house_solar_total": {
+        "default": "mdi:solar-power"
+      },
+      "house_battery_total": {
+        "default": "mdi:home-battery"
+      },
+      "house_grid_total": {
+        "default": "mdi:transmission-tower"
+      },
+      "battery_in_total": {
+        "default": "mdi:battery-arrow-up"
+      },
+      "battery_out_total": {
+        "default": "mdi:battery-arrow-down"
+      },
+      "ev_total": {
+        "default": "mdi:car-electric"
+      },
+      "ev_solar_total": {
+        "default": "mdi:solar-power"
+      },
+      "ev_battery_total": {
+        "default": "mdi:home-battery"
+      },
+      "ev_grid_total": {
+        "default": "mdi:transmission-tower"
+      },
+      "grid_cost_total": {
+        "default": "mdi:cash-minus"
+      },
+      "feed_in_revenue_total": {
+        "default": "mdi:cash-plus"
+      },
+      "savings_total": {
+        "default": "mdi:piggy-bank"
+      },
+      "ev_cost_total": {
+        "default": "mdi:cash"
       }
     }
   }

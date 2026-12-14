@@ -9,15 +9,18 @@ from typing import Any
 from homeassistant.components.sensor import (
     SensorDeviceClass, SensorEntity, SensorEntityDescription, SensorStateClass,
 )
-from homeassistant.const import PERCENTAGE, UnitOfPower
-from homeassistant.core import HomeAssistant
+from homeassistant.const import PERCENTAGE, UnitOfEnergy, UnitOfPower
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_EV_POWER, DOMAIN, NAME
+from .const import CONF_BATTERY_POWER, CONF_EV_POWER, CONF_GRID_POWER, DOMAIN, NAME, SIGNAL_COUNTERS
 from .coordinator import HomeEnergyCenterConfigEntry, HomeEnergyCenterCoordinator
+from .counters import EUR
+from .roles import all_pv, bank_power
 from .sessions import months, summary
 
 
@@ -67,6 +70,30 @@ SENSORS: tuple[EnergyCenterSensorDescription, ...] = (
 )
 
 
+def counter_keys(conf: dict[str, Any]) -> list[str]:
+    """The counters that mean something with this mapping."""
+    if not conf.get(CONF_GRID_POWER):
+        return []
+    pv, car = bool(all_pv(conf)), bool(conf.get(CONF_EV_POWER))
+    battery = bool(conf.get(CONF_BATTERY_POWER) or bank_power(conf))
+    keys = ["house", "grid_cost"]
+    if pv or battery:
+        keys += ["house_grid", "feed_in_revenue", "savings"]
+    if pv:
+        keys.append("house_solar")
+    if battery:
+        keys += ["house_battery", "battery_in", "battery_out"]
+    if car:
+        keys += ["ev", "ev_cost"]
+        if pv or battery:
+            keys.append("ev_grid")
+        if pv:
+            keys.append("ev_solar")
+        if battery:
+            keys.append("ev_battery")
+    return keys
+
+
 async def async_setup_entry(
     hass: HomeAssistant, entry: HomeEnergyCenterConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
@@ -74,6 +101,7 @@ async def async_setup_entry(
     entities: list[SensorEntity] = [EnergyCenterSensor(entry.runtime_data, d) for d in SENSORS]
     if entry.runtime_data.conf.get(CONF_EV_POWER):
         entities.append(EvSolarShareSensor(entry.runtime_data))
+    entities += [CounterSensor(entry.runtime_data, key) for key in counter_keys(entry.runtime_data.conf)]
     async_add_entities(entities)
 
 
@@ -99,6 +127,49 @@ class EnergyCenterSensor(CoordinatorEntity[HomeEnergyCenterCoordinator], SensorE
     @property
     def available(self) -> bool:
         return super().available and self.native_value is not None
+
+
+class CounterSensor(SensorEntity):
+    """kWh or EUR counted since the Energy Center is set up, for the energy dashboard and archives.
+
+    Not a coordinator entity: it follows its own signal once a minute, and keeps its total while
+    the sensors behind it are away.
+    """
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+
+    def __init__(self, coordinator: HomeEnergyCenterCoordinator, key: str) -> None:
+        self._coordinator = coordinator
+        self._key = key
+        entry_id = coordinator.config_entry.entry_id
+        self._attr_translation_key = f"{key}_total"
+        self._attr_unique_id = f"{entry_id}_{key}_total"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, entry_id)}, name=NAME, entry_type=DeviceEntryType.SERVICE,
+        )
+        if key in EUR:  # amounts of money may go down, so Home Assistant only allows "total"
+            self._attr_device_class = SensorDeviceClass.MONETARY
+            self._attr_state_class = SensorStateClass.TOTAL
+            self._attr_native_unit_of_measurement = "EUR"
+            self._attr_suggested_display_precision = 2
+        else:
+            self._attr_device_class = SensorDeviceClass.ENERGY
+            self._attr_state_class = SensorStateClass.TOTAL_INCREASING
+            self._attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+            self._attr_suggested_display_precision = 1
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(async_dispatcher_connect(
+            self.hass, f"{SIGNAL_COUNTERS}_{self._coordinator.config_entry.entry_id}", self._show))
+
+    @callback
+    def _show(self) -> None:
+        self.async_write_ha_state()
+
+    @property
+    def native_value(self) -> float:
+        return round(self._coordinator.counters.totals[self._key], 3)
 
 
 class EvSolarShareSensor(CoordinatorEntity[HomeEnergyCenterCoordinator], SensorEntity):

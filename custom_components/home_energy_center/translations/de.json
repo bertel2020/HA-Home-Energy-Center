@@ -57,6 +57,48 @@
             "name": "Letzte Ladung Ende"
           }
         }
+      },
+      "house_total": {
+        "name": "Energie Haus"
+      },
+      "house_solar_total": {
+        "name": "Energie Haus aus Sonne"
+      },
+      "house_battery_total": {
+        "name": "Energie Haus aus Akku"
+      },
+      "house_grid_total": {
+        "name": "Energie Haus aus Netz"
+      },
+      "battery_in_total": {
+        "name": "Energie in den Akku"
+      },
+      "battery_out_total": {
+        "name": "Energie aus dem Akku"
+      },
+      "ev_total": {
+        "name": "Energie Auto"
+      },
+      "ev_solar_total": {
+        "name": "Energie Auto aus Sonne"
+      },
+      "ev_battery_total": {
+        "name": "Energie Auto aus Akku"
+      },
+      "ev_grid_total": {
+        "name": "Energie Auto aus Netz"
+      },
+      "grid_cost_total": {
+        "name": "Kosten Netzbezug"
+      },
+      "feed_in_revenue_total": {
+        "name": "Erlös Einspeisung"
+      },
+      "savings_total": {
+        "name": "Ersparnis durch eigenen Strom"
+      },
+      "ev_cost_total": {
+        "name": "Kosten Auto laden"
       }
     },
     "binary_sensor": {

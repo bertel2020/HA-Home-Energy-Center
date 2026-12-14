@@ -207,6 +207,10 @@ DEFAULT_BATTERY_RESERVE: Final = 10
 DEFAULT_STALE_MINUTES: Final = 0
 # Re-check staleness even when nothing changes.
 STALE_CHECK_INTERVAL_S: Final = 30
+
+# The kWh and cost counters: how often their entities get a new state and how often they are written.
+COUNTERS_SHOW_S: Final = 55  # every second check
+COUNTERS_SAVE_S: Final = 300
 # Coalesce bursts of state changes into one recalculation.
 REFRESH_COOLDOWN_S: Final = 1.0
 
@@ -240,6 +244,7 @@ WS_CONFIG: Final = f"{DOMAIN}/config"
 WS_CONFIG_SET: Final = f"{DOMAIN}/config/set"
 WS_SUGGEST: Final = f"{DOMAIN}/config/suggest"
 SIGNAL_UPDATE: Final = f"{DOMAIN}_update"
+SIGNAL_COUNTERS: Final = f"{DOMAIN}_counters"  # plus the entry id: the counters have new states
 
 # Price units -> factor to EUR/kWh
 PRICE_UNITS: Final = {

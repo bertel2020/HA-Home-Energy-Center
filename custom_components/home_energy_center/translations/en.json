@@ -57,6 +57,48 @@
             "name": "Last session end"
           }
         }
+      },
+      "house_total": {
+        "name": "House energy"
+      },
+      "house_solar_total": {
+        "name": "House energy from solar"
+      },
+      "house_battery_total": {
+        "name": "House energy from battery"
+      },
+      "house_grid_total": {
+        "name": "House energy from grid"
+      },
+      "battery_in_total": {
+        "name": "Energy into battery"
+      },
+      "battery_out_total": {
+        "name": "Energy out of battery"
+      },
+      "ev_total": {
+        "name": "Car energy"
+      },
+      "ev_solar_total": {
+        "name": "Car energy from solar"
+      },
+      "ev_battery_total": {
+        "name": "Car energy from battery"
+      },
+      "ev_grid_total": {
+        "name": "Car energy from grid"
+      },
+      "grid_cost_total": {
+        "name": "Grid import cost"
+      },
+      "feed_in_revenue_total": {
+        "name": "Feed-in revenue"
+      },
+      "savings_total": {
+        "name": "Savings from own power"
+      },
+      "ev_cost_total": {
+        "name": "Car charging cost"
       }
     },
     "binary_sensor": {

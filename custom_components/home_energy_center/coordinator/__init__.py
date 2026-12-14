@@ -14,6 +14,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.helpers.debounce import Debouncer
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
@@ -28,13 +29,14 @@ from ..const import (
     CONF_PRICE_ENTITY, CONF_PV_EXTRAS, CONF_STALE_MINUTES, DEFAULT_STALE_MINUTES, DOMAIN, REFRESH_COOLDOWN_S, STALE_CHECK_INTERVAL_S,
     DEFAULT_BLIND_KWH, CONF_BATTERY_FAULT, CONF_BATTERY_TEMP, CONF_BALCONY_FAULT, CONF_BALCONY_INVERT, CONF_BALCONY_MODE,
     CONF_BALCONY_OUTPUT, CONF_BALCONY_POWER, CONF_BALCONY_SOC, CONF_BALCONY_TEMP,
-    CONF_BATTERY_GRID_CHARGE, CONF_BATTERY_LOCK, CONF_SWITCHED,
+    CONF_BATTERY_GRID_CHARGE, CONF_BATTERY_LOCK, CONF_SWITCHED, COUNTERS_SAVE_S, COUNTERS_SHOW_S, SIGNAL_COUNTERS,
 )
 from ..bank import Smooth, Stepper, Watch as BankWatch
 from ..calibrate import ForecastLog
 from ..carstate import Consumption, Efficiency, Energy, Meter, PlugCounter, Reading
 from .. import repairs
 from ..charger import Charger, Watch
+from ..counters import Counters
 from ..events import EventLog
 from ..gain import PlugLog
 from ..heating import LoadLog
@@ -166,6 +168,11 @@ class HomeEnergyCenterCoordinator(
         # Temperature and house energy per day, to move the load forecast on colder days.
         self.load_log = LoadLog()
         self._load_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.load_log")
+        # kWh and cost counters, shown as entities.
+        self.counters = Counters()
+        self._counters_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.counters")
+        self._counters_pending = False  # a write is due: asking again would push it out forever
+        self._counters_shown: float | None = None
         self.stale_after_s = 60 * float(self.conf.get(CONF_STALE_MINUTES, DEFAULT_STALE_MINUTES))
         # Own wallbox control: the solar control's memory and what was sent last (memory only).
         self._charger = Charger()
@@ -303,6 +310,26 @@ class HomeEnergyCenterCoordinator(
         load = await self._load_store.async_load()
         if isinstance(load, dict) and isinstance(load.get("rows"), dict):
             self.load_log = LoadLog(load["rows"])
+        self.counters = Counters(await self._counters_store.async_load())
+
+    @callback
+    def _count(self, snap: Snapshot | None) -> None:
+        """Keep the counters going; written every few minutes and when Home Assistant stops."""
+        if self.closing:  # already written: the next coordinator counts on from there
+            return
+        if (self.counters.observe(dt_util.utcnow(), snap, self.price_eur_kwh() or 0.0, self.feed_in_eur_kwh())
+                and not self._counters_pending):
+            self._counters_pending = True
+            self._counters_store.async_delay_save(self._counters_data, COUNTERS_SAVE_S)
+
+    @callback
+    def _counters_data(self) -> dict[str, float]:
+        self._counters_pending = False
+        return dict(self.counters.totals)
+
+    async def async_save_counters(self) -> None:
+        """Write the counters now; on unload, so a reload loses nothing."""
+        await self._counters_store.async_save(self._counters_data())
 
     @callback
     def save_forecast_log(self) -> None:
@@ -338,6 +365,11 @@ class HomeEnergyCenterCoordinator(
             self._meter.observe(dt_util.utcnow(), self._meter_kwh())
             self.inputs.ev_soc = self._ev_soc()
         self._track_session()
+        self._count(self.data)
+        # Once a minute: following every reading would fill the recorder.
+        if self._counters_shown is None or time.monotonic() - self._counters_shown >= COUNTERS_SHOW_S:
+            self._counters_shown = time.monotonic()
+            async_dispatcher_send(self.hass, f"{SIGNAL_COUNTERS}_{self.config_entry.entry_id}")
         self._observe_events()
         self._sync_issues()
         if self.stale_after_s and self._stale_ids() != self.stale:
@@ -384,6 +416,7 @@ class HomeEnergyCenterCoordinator(
         self.cost = cost_rate(snapshot, self.price_eur_kwh(), self.feed_in_eur_kwh())
         self.updated = dt_util.utcnow().isoformat()
         self._track_session(snapshot)
+        self._count(snapshot)
         self._check_plug()
         self._check_this_charge()
         self._check_amount()
