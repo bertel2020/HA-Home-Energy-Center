@@ -43,7 +43,7 @@ export default ({ num, kw, hm, money, eur }) => ({
 
   // ---------- energy flow ----------
   "flow.title": "Energiefluss", "flow.live": "jetzt", "view.tiles": "Kacheln", "view.ribbons": "Flussbänder", "hub.ownRest": "eigener Strom", "view.list": "Wer versorgt wen",
-  "view.motion": "Bewegung", "fc.title": "Ladeprognose", "fc.chart": "Verlauf", "fc.strip": "Zeitstreifen", "fc.more": "Verlauf zeigen", "fc.less": "Verlauf ausblenden", "nav.open": "Menü öffnen", "nav.close": "Menü schließen", "notices": "Meldungen",
+  "view.motion": "Bewegung", "fc.title": "Ladeprognose", "fc.chart": "Verlauf", "fc.strip": "Zeitstreifen", "fc.more": "Verlauf zeigen", "fc.less": "Verlauf ausblenden", "notices": "Meldungen",
   "ntc.new": "neu", "ntc.anom": "Auffällig heute", "ntc.events": "Letzte 24 Stunden", "ntc.noEvents": "Noch nichts passiert, seit Home Assistant läuft.",
   "ntc.setup": ({ n }) => `Einrichtung und Prüfung (${n})`, "ntc.count": ({ n }) => (n === 1 ? "1 neu" : `${n} neu`),
   "ev.bat_reserve": ({ reserve }) => `Akku hat die Reserve von ${reserve} % erreicht`, "ev.bat_full": "Akku ist voll",

@@ -38,7 +38,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   estimated: "estimated", na: "unavailable", offline: "offline", now: "now", target: "target",
 
   "flow.title": "Energy flow", "flow.live": "now", "view.tiles": "Tiles", "view.ribbons": "Flow ribbons", "hub.ownRest": "own power", "view.list": "Who powers what",
-  "view.motion": "Motion", "fc.title": "Charging forecast", "fc.chart": "Chart", "fc.strip": "Time strip", "fc.more": "Show chart", "fc.less": "Hide chart", "nav.open": "Open menu", "nav.close": "Close menu", "notices": "Notices",
+  "view.motion": "Motion", "fc.title": "Charging forecast", "fc.chart": "Chart", "fc.strip": "Time strip", "fc.more": "Show chart", "fc.less": "Hide chart", "notices": "Notices",
   "ntc.new": "new", "ntc.anom": "Unusual today", "ntc.events": "Last 24 hours", "ntc.noEvents": "Nothing has happened since Home Assistant started.",
   "ntc.setup": ({ n }) => `Setup and checks (${n})`, "ntc.count": ({ n }) => `${n} new`,
   "ev.bat_reserve": ({ reserve }) => `Battery reached its ${reserve} % reserve`, "ev.bat_full": "Battery is full",

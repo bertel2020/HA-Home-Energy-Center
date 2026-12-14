@@ -58,7 +58,7 @@ const STYLE = `
 ${BASE_STYLE}
 header{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:22px;height:var(--header-height,56px);padding:0 14px 0 4px;background:var(--surface);border-bottom:1px solid var(--rule)}
 /* Menu bar after the Zeitarchiv app: logo and word mark, links with an underline for the open page,
-   the notices bell, and on narrow screens a drawer from the right. */
+   the notices bell, and on narrow screens the pages in a bar at the bottom. */
 .brand{display:flex;align-items:center;gap:9px;flex:none;padding:0 4px 0 8px;color:var(--ink);text-decoration:none}
 .brand svg{width:30px;height:30px;border-radius:7px;flex:none}
 .wm{font-size:18px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}.wm b{font-weight:700;color:var(--accent)}
@@ -70,7 +70,6 @@ nav.links .nl[aria-current=page]::after{content:"";position:absolute;left:0;righ
 .ni{position:relative;display:flex;font-style:normal}
 .cardot{position:absolute;top:-3px;right:-4px;width:8px;height:8px;border-radius:50%;box-sizing:border-box;background:var(--ev)}
 .cardot[hidden]{display:none}
-.burger .cardot{top:8px;right:7px}
 .cardot.run{animation:cardot 1.6s ease-in-out infinite}
 .cardot.wait{background:var(--surface);border:2px solid var(--ev)}
 .cardot.idle{background:var(--faint)}
@@ -78,8 +77,8 @@ nav.links .nl[aria-current=page]::after{content:"";position:absolute;left:0;righ
 @keyframes cardot{50%{opacity:.3}}
 @media(prefers-reduced-motion:reduce){.cardot.run{animation:none}}
 .ntc{position:relative;flex:none}
-.nbtn,.burger{position:relative;display:grid;place-items:center;width:36px;height:36px;border-radius:9px;border:0;background:none;color:var(--mute);cursor:pointer}
-.nbtn:hover,.burger:hover{background:var(--surface-alt);color:var(--ink)}.nbtn[aria-expanded=true]{background:var(--accent-soft);color:var(--accent)}
+.nbtn,.gearb{position:relative;display:grid;place-items:center;width:36px;height:36px;border-radius:9px;border:0;background:none;color:var(--mute);cursor:pointer}
+.nbtn:hover,.gearb:hover{background:var(--surface-alt);color:var(--ink)}.nbtn[aria-expanded=true]{background:var(--accent-soft);color:var(--accent)}
 .nbadge{position:absolute;top:0;right:0;min-width:18px;height:18px;padding:0 4px;border-radius:99px;background:var(--warnc);color:var(--surface);font:600 12px/1 var(--sans);display:flex;align-items:center;justify-content:center;border:2px solid var(--surface);font-variant-numeric:tabular-nums}
 .nbadge.err{background:var(--danger)}
 .npanel{position:absolute;top:calc(100% + 10px);right:0;width:440px;max-width:calc(100vw - 32px);max-height:min(70vh,560px);overflow:auto;padding:14px;background:var(--surface);border:1px solid var(--rule);border-radius:12px;box-shadow:var(--lift);z-index:20}
@@ -96,30 +95,28 @@ nav.links .nl[aria-current=page]::after{content:"";position:absolute;left:0;righ
 .nmore summary{display:flex;align-items:center;gap:6px;cursor:pointer;list-style:none;font-size:13px;font-weight:600;color:var(--mute)}.nmore summary::-webkit-details-marker{display:none}
 .nmore summary svg{transition:transform .15s}.nmore[open] summary svg{transform:rotate(180deg)}.nmore .chk{margin-top:10px}.nmore .sub{font-size:12px;margin:8px 0 0}
 .nbadge.new{background:var(--accent)}
-.burger{display:none}
-.dback{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.35)}
-.drawer{position:fixed;top:0;right:0;bottom:0;z-index:31;width:min(300px,84vw);overflow-y:auto;background:var(--surface);box-shadow:var(--lift);transform:translateX(100%);visibility:hidden;transition:transform .18s ease,visibility 0s .18s}
-.drawer.open{transform:none;visibility:visible;transition:transform .18s ease,visibility 0s}
-.dhead{display:flex;align-items:center;gap:9px;padding:12px 10px 12px 16px;border-bottom:1px solid var(--rule)}
-.dhead svg{width:26px;height:26px;border-radius:6px}.dhead .wm{flex:1;font-size:16px}
-.drawer nav{display:flex;flex-direction:column;padding:6px}
-.drawer .nl{gap:10px;padding:12px 12px 12px 16px;border-radius:8px;font-size:15px;color:var(--ink)}
-.drawer .nl svg{color:var(--faint)}
-.drawer .nl[aria-current=page]{background:var(--accent-soft);color:var(--accent)}
-.drawer .nl[aria-current=page] svg{color:var(--accent)}
-.drawer .nl[aria-current=page]::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:3px;border-radius:2px;background:var(--accent)}
+.gearb,.bnav{display:none}
 .look .lookb{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:16px 18px}.look .lookb+.lookb{padding-top:0}
 .look .lookb p{flex:1 1 220px;margin:0;font-size:13px;color:var(--mute)}
 .look .lookb .ll{flex:0 0 9em;font-size:14px;font-weight:600}
 .look .lookn{margin:0;padding:0 18px 16px;font-size:13px;color:var(--mute)}
 @media (max-width:600px){.look .lookb .ll{flex-basis:100%}}
 /* compact: set from the panel's own width, which the HA sidebar narrows, not from the window. */
+:host([compact]){--bnav:calc(58px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)));display:flex;flex-direction:column}
+:host([compact]) main{flex:1;width:100%;box-sizing:border-box}
 :host([compact]) nav.links{display:none}
-:host([compact]) .burger{display:grid}
+:host([compact]) .gearb{display:grid;justify-content:center;margin-left:auto;color:var(--mute)}
+:host([compact]) .gearb:not([hidden])+.ntc{margin-left:0}
+:host([compact]) .gearb[aria-current=page]{background:var(--accent-soft);color:var(--accent)}
+:host([compact]) .gearb[hidden]{display:none}
+:host([compact]) .bnav{position:sticky;bottom:0;z-index:6;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,160px);justify-content:center;height:var(--bnav);box-sizing:border-box;padding-bottom:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px));background:var(--surface);border-top:1px solid var(--rule)}
+.bnav .nl{flex-direction:column;justify-content:center;gap:3px;min-width:0;font-size:12px}
+.bnav .nl[aria-current=page]::before{content:"";position:absolute;left:22%;right:22%;top:-1px;height:2px;background:var(--accent);border-radius:0 0 2px 2px}
+:host([compact]) .toast{bottom:calc(var(--bnav) + 16px)}
+:host([compact]) .savebar{bottom:calc(var(--bnav) + 8px)}
 :host([compact]) header{gap:4px}
 :host([compact]) .ntc{margin-left:auto}
 :host([compact]) .npanel{position:fixed;top:62px;left:12px;right:12px;width:auto;max-width:none}
-@media(prefers-reduced-motion:reduce){.drawer,.drawer.open{transition:none}}
 main{padding:20px max(12px,2.5vw) 48px}
 [hidden]{display:none!important}
 /* The overview's statement is the flow card's title: what the house does now, then the key figures as pills. */
@@ -469,7 +466,7 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 ${SETTINGS_STYLE}
 @media(min-width:1001px){.scrim{display:none}}
 :host(:fullscreen){overflow:auto;background:var(--page)}
-:host(.kiosk) nav.links,:host(.kiosk) .burger,:host(.kiosk) .ntc,:host(.kiosk) .nowx{display:none!important}
+:host(.kiosk) nav.links,:host(.kiosk) .gearb,:host(.kiosk) .bnav,:host(.kiosk) .ntc,:host(.kiosk) .nowx{display:none!important}
 @media(max-width:1000px){
   .sheet{top:auto;left:0;right:0;bottom:0;width:auto;max-height:86vh;border-radius:24px 24px 0 0;animation-name:rise}
   .sheet::before{content:"";align-self:center;width:36px;height:4px;border-radius:2px;background:var(--rule-strong);margin:8px 0 -4px}
@@ -498,7 +495,7 @@ ${SETTINGS_STYLE}
 .ib{--hit:-4px}.ib.clr{--hit:-7px}.chead .lnk,.banner .lnk{--hit:-9px -4px}.brand{--hit:-7px 0}.tm .chip{--hit:-8px -2px}
 /* On touch screens the compact controls become real 44 px targets; with a mouse they stay as they are. */
 @media(pointer:coarse){
-  .nbtn,.burger,.ib{min-width:44px;min-height:44px}.nbtn,.burger,.ib{width:44px;height:44px}
+  .nbtn,.gearb,.ib{min-width:44px;min-height:44px}.nbtn,.gearb,.ib{width:44px;height:44px}
   .ddb,.seg button{min-height:44px}
   .info{width:44px;height:44px;margin:-8px}.ep .ib.clr{width:44px;height:44px}
   .info::after,.ib::after{display:none}
@@ -884,21 +881,17 @@ class HomeEnergyCenterPanel extends HTMLElement {
     this._ros?.forEach((r) => r.disconnect());
     this._ros = [];
     const admin = !!this._hass?.user?.is_admin;
-    const links = [...TABS, ["einstellungen", "settings", "gear"]].map(([k, n, ic]) => `<a class="nl" href="#" data-tab="${k}"${k === "einstellungen" && !admin ? " hidden" : ""}>${k === "auto" ? `<i class="ni">${uiIcon(ic, 16)}<i class="cardot" hidden></i></i>` : uiIcon(ic, 16)}<span>${t(n)}</span>${k === "auto" ? `<span class="sr carsay"></span>` : ""}</a>`).join("");
+    const link = ([k, n, ic]) => `<a class="nl" href="#" data-tab="${k}"${k === "einstellungen" && !admin ? " hidden" : ""}>${k === "auto" ? `<i class="ni">${uiIcon(ic, 16)}<i class="cardot" hidden></i></i>` : uiIcon(ic, 16)}<span>${t(n)}</span>${k === "auto" ? `<span class="sr carsay"></span>` : ""}</a>`;
+    const links = [...TABS, ["einstellungen", "settings", "gear"]].map(link).join("");
     const wm = `<span class="wm">Home Energy <b>Center</b></span>`;
     this.shadowRoot.innerHTML = `<style>${STYLE}</style>
       <header>
         <span id="menu"></span>
         <a class="brand" href="#" data-tab="" aria-label="Home Energy Center">${LOGO("ec-logo-bg")}${wm}</a>
         <nav class="links" aria-label="${t("nav.label")}">${links}</nav>
+        <a class="gearb" href="#" data-tab="einstellungen" aria-label="${t("settings")}" title="${t("settings")}"${admin ? "" : " hidden"}>${uiIcon("gear", 19)}</a>
         <div class="ntc"><button type="button" class="nbtn" id="bell" aria-haspopup="true" aria-expanded="false" aria-controls="npanel">${uiIcon("bell", 19)}<span class="nbadge" id="nbadge" hidden></span></button><div class="npanel" id="npanel" hidden></div></div>
-        <button type="button" class="burger" id="burger" aria-haspopup="dialog" aria-label="${t("nav.open")}">${uiIcon("menu", 20)}<i class="cardot" id="burgerdot" hidden></i></button>
       </header>
-      <div class="dback" id="dback" hidden></div>
-      <div class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="${t("nav.label")}" inert>
-        <div class="dhead">${LOGO("ec-logo-bg-d")}${wm}<button type="button" class="ib" id="dclose" aria-label="${t("nav.close")}">${uiIcon("close", 18)}</button></div>
-        <nav>${links}</nav>
-      </div>
       <main>
         <div id="msg"></div>
         <section id="ov" hidden>
@@ -928,6 +921,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
         <section id="bi" hidden><h2 class="sr">${t("tab.balance")}</h2><div class="per" id="per"></div><div class="stack"><section class="card" id="day" hidden></section><section class="card" id="balance" hidden></section><section class="card" id="tariff" hidden></section></div></section>
         <section id="se" hidden></section>
       </main>
+      <nav class="bnav" aria-label="${t("nav.label")}">${TABS.map(link).join("")}</nav>
       <div id="sheetwrap"></div>
       <div class="hvg" id="hvg" aria-hidden="true" hidden><i></i></div><div class="hvt" id="hvt" aria-hidden="true" hidden></div>`;
     // ha-menu-button is provided by the HA frontend; it opens the sidebar on narrow screens.
@@ -1016,34 +1010,20 @@ class HomeEnergyCenterPanel extends HTMLElement {
       onSaved: () => { this._histAt = 0; this._balAt = 0; this._hist = null; this._idx = null; this._bal = null; this._balPer = {}; this._tarAt = 0; this._tar = null; },
     });
     // Links carry real addresses (open in a new tab works); a plain click stays in the panel.
-    for (const el of [$("drawer"), this.shadowRoot.querySelector("header")]) {
+    for (const el of this.shadowRoot.querySelectorAll("header,.bnav")) {
       el.addEventListener("click", (e) => {
         const a = e.target.closest("a[data-tab]");
         if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
         e.preventDefault();
-        this._drawer(false, false);
         this._go(a.dataset.tab);
       });
     }
-    $("burger").addEventListener("click", () => this._drawer(true));
-    $("dclose").addEventListener("click", () => this._drawer(false));
-    $("dback").addEventListener("click", () => this._drawer(false));
-    $("drawer").addEventListener("keydown", (e) => {
-      if (e.key === "Escape") { e.stopPropagation(); this._drawer(false); return; }
-      if (e.key !== "Tab") return;
-      // A modal drawer: Tab runs round inside it.
-      const items = [...$("drawer").querySelectorAll("a[href]:not([hidden]),button")];
-      const edge = e.shiftKey ? items[0] : items[items.length - 1];
-      if (this.shadowRoot.activeElement !== edge) return;
-      e.preventDefault();
-      items[e.shiftKey ? items.length - 1 : 0].focus();
-    });
     $("bell").addEventListener("click", () => this._notices(!this._nOpen));
     $("npanel").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); this._notices(false); $("bell").focus(); } });
     this.shadowRoot.addEventListener("click", (e) => { if (this._nOpen && !e.composedPath().some((n) => n.classList?.contains("ntc"))) this._notices(false); }, { signal });
-    // Menu links fold into the drawer once the bar gets too narrow for them.
+    // Menu links move to the bottom bar once the top one gets too narrow for them.
     const ro = (fn, el) => { const r = new ResizeObserver(fn); r.observe(el); this._ros.push(r); };
-    ro(() => { const c = this.clientWidth < 880; if (c !== this.hasAttribute("compact")) { this.toggleAttribute("compact", c); if (!c) this._drawer(false, false); } }, this);
+    ro(() => { const c = this.clientWidth < 880; this.toggleAttribute("compact", c); }, this);
     // The strip is drawn in pixels, so it follows the panel width.
     ro(() => { if (this._hist && this._data?.snapshot) this._renderTimeline(); }, this.shadowRoot.querySelector(".strip"));
     $("tlr").addEventListener("input", (e) => { this._stopPlay(); this._select(+e.target.value); });
@@ -1131,16 +1111,6 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const v = this._scheme();
     if (v === "zeitarchiv") this.removeAttribute("scheme");
     else this.setAttribute("scheme", v);
-  }
-
-  _drawer(open, restore = true) {
-    const d = this.shadowRoot.getElementById("drawer");
-    if (!d || d.classList.contains("open") === open) return;
-    d.classList.toggle("open", open);
-    d.inert = !open;
-    this.shadowRoot.getElementById("dback").hidden = !open;
-    if (open) requestAnimationFrame(() => this.shadowRoot.getElementById("dclose").focus());
-    else if (restore) this.shadowRoot.getElementById("burger").focus();
   }
 
   _notices(open) {
@@ -1376,7 +1346,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     return this._error ? [{ id: "noconn", level: "error", p: { err: this._error } }] : [];
   }
 
-  // What the car does right now, on its tab in the bar and in the drawer.
+  // What the car does right now, on its tab in the top and the bottom bar.
   _renderCarDot() {
     const { k, tip } = this._error ? { k: "", tip: "" } : carTabState(this);
     this.shadowRoot.querySelectorAll('a.nl[data-tab="auto"]').forEach((a) => {
@@ -1386,11 +1356,6 @@ class HomeEnergyCenterPanel extends HTMLElement {
       a.title = tip;
       say.textContent = tip ? `, ${tip}` : "";
     });
-    // With the links in the drawer, the menu button carries the dot: only when something is going on.
-    const dot = this.shadowRoot.getElementById("burgerdot"), on = ["run", "wait", "warn"].includes(k);
-    dot.className = `cardot ${k}`;
-    dot.hidden = !on;
-    this.shadowRoot.getElementById("burger").setAttribute("aria-label", on && tip ? `${t("nav.open")}, ${t("tab.car")}: ${tip}` : t("nav.open"));
   }
 
   _update() {
