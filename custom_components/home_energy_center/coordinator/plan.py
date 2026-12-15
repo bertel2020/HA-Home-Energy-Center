@@ -549,7 +549,14 @@ class PlanMixin:
             # "Smart once" ends at its goal: from then on the car does not charge.
             soc, limit = self.inputs.ev_soc if self.inputs else None, goal if goal is not None else self.ev_target()
             left = (sched.get("next") or {}).get("left_kwh")
+            # The car stops at its own limit although the Energy Center cannot move it: that is the goal then.
+            car_limit = self._number(self.conf.get(CONF_EV_CAR_LIMIT))
+            if limit is not None and car_limit is not None and not self.car_limit_writable():
+                limit = min(limit, car_limit)
             reached = (soc is not None and limit is not None and soc >= limit - 0.5) or (soc is None and left is not None and left < 0.05)
+            # Without a charge level and without a departure the amount set for this case is the goal.
+            if soc is None and left is None and not sched.get("next") and self.choice() == "single":
+                reached = self.plug_kwh() >= float(self.sched.get("blind_kwh") or DEFAULT_BLIND_KWH)
             if self.choice() == "single" and sched["now"]["why"] not in ("min", "cheap") and reached:
                 self._end_this_charge("single", "goal")
                 await self._store.async_save(self.sched)

@@ -72,7 +72,7 @@ const CHIP = "\u0001", GOAL = "\u0002";
 // that open the editor.
 function headline(P, m) {
   const { nx, plan, fixed, goal } = m;
-  if (!nx) return { text: t(m.free ? "x.head.free" : "x.head.none"), sub: t(`sched.noNextHow.${m.chosen === "now" ? "now" : m.choice === "single" ? "single" : "sun"}`) };
+  if (!nx) return { text: t(m.free ? "x.head.free" : "x.head.none"), sub: t(`sched.noNextHow.${m.chosen === "now" ? "now" : m.choice === "single" ? "single" : (P._data?.ev?.schedule?.settings?.price_cap ?? null) != null ? "sun" : "sunOnly"}`) };
   const args = { when: CHIP, goal: GOAL };
   if (!plan) {
     const st = P._data.ev.schedule.state;
@@ -271,11 +271,14 @@ function options(P, m) {
   const dis = m.admin && m.canOff ? "" : " disabled";
   return `<div class="xmodes" role="radiogroup" aria-label="${esc(t("x.how"))}" style="--n:${opts.length}">` + opts.map((k) => {
     const on = k === chosen;
-    const a = k === "smart" ? alts?.[m.prefer] : k === "now" && !P._data?.ev?.amount ? alts?.[m.speed === "slow" ? "slow" : "now"] : null;
+    const slowOk = alts?.slow?.feasible;  // too little time for the slow plan: it charges fast, as planned
+    const a = k === "smart" ? alts?.[m.prefer] : k === "now" && !P._data?.ev?.amount ? alts?.[m.speed === "slow" && slowOk ? "slow" : "now"] : null;
+    const set = P._data?.ev?.schedule?.settings || {};
     let v = "", sub = "", warn = false, good = false;
-    if (k === "off") sub = t("x.off.hold");
+    if (k === "off") sub = t(["smart", "now", "single"].includes(set.on_plug) ? "x.off.holdPlug" : "x.off.hold");
     else if (a) ({ v, sub, warn, good } = planLine(P, m, a, k));
-    else sub = t(`x.free.${k}`);
+    else if (k === "smart") sub = t(m.choice === "single" ? (P._data?.ev?.mode_options?.includes("minpv") ? "x.free.singleSlow" : "x.free.singleNow") : set.price_cap != null ? "x.free.smart" : "x.free.smartSun");
+    else sub = t(k === "now" && set.by_amount ? "x.free.nowAmt" : `x.free.${k}`);
     // What the way does; what happens right now stands under the charge bar, so the tiles keep their height.
     const line = `<span class="ln">${v ? `<span class="v">${esc(v)}</span>` : ""}${sub ? `<small class="${warn ? "warn" : good ? "good" : ""}">${esc(sub)}</small>` : ""}</span>`;
     return `<div class="xmode ${k}${on ? " on" : ""}"><button type="button" class="xmb" data-sched="st-${k}" role="radio" aria-checked="${on}"${dis}>`
@@ -350,6 +353,12 @@ function statusParts(P, m) {
     if (plan && nx) sub = t("x.stat.reach", { at: m.tm(nx.at), p: pct(m.reach(plan) ?? m.goal) });
   }
   else if (now.why === "done") k = "done";
+  else if (now.why === "single") {
+    k = now.mode === "minpv" ? "single" : "singleFull"; tone = "grid";
+    // Done when the missing energy is in, at the power it charges with now (else the wallbox's most).
+    const need = m.p.need_kwh, kwNow = ev.w > 100 ? ev.w / 1000 : (sc.slow_kw ?? ev.max_kw);
+    if (need > 0.05 && kwNow > 0) sub = t("x.stat.until", { end: m.tm(new Date(Date.now() + need / kwNow * 3600000).toISOString()) });
+  }
   else if (now.mode === "minpv") k = "slow";
   else if (now.why === "plan" && now.mode === "off") {
     // Solar first: the sun when the first window has some, else the grid comes last, before leaving.
@@ -361,12 +370,6 @@ function statusParts(P, m) {
   else if (now.why === "plan") { k = now.mode === "pv" ? "chargeSun" : "chargeNow"; if (now.mode !== "pv") tone = "grid"; }
   else if (now.why === "strategy") { k = "now"; tone = "grid"; }
   else if (now.why === "cheap") { k = "cheap"; tone = "grid"; }
-  else if (now.why === "single") {
-    k = "single"; tone = "grid";
-    // Done when the missing energy is in, at the power it charges with now (else the wallbox's most).
-    const need = m.p.need_kwh, kwNow = ev.w > 100 ? ev.w / 1000 : (sc.slow_kw ?? ev.max_kw);
-    if (need > 0.05 && kwNow > 0) sub = t("x.stat.until", { end: m.tm(new Date(Date.now() + need / kwNow * 3600000).toISOString()) });
-  }
   else k = "sun";
   if (end && ["slow", "chargeSun", "chargeNow"].includes(k)) sub = t("x.stat.until", { end });
   const head = t(`x.stat.${k}`, arg);
@@ -894,7 +897,7 @@ function viewB(P, ev, sc, m) {
     title = esc(w.head); detail = w.sub || ""; chip = w.chip || ""; data = planRows(m);
     if (!st && ev.connected === false) notes += `<p class="xnote">${esc(t("sched.unplugged"))}</p>`;
     if (m.fixed && plan.pv_kwh > 0.05) notes += `<p class="xnote">${esc(t("x.feedNote"))}</p>`;
-  } else if (!nx && m.chosen === "smart" && !p0.done && p0.pv_hours) {
+  } else if (!nx && m.chosen === "smart" && m.choice !== "single" && !p0.done && p0.pv_hours) {
     // No departure: when the sun is enough for the car, and the coming hours.
     const capEur = sc.settings?.price_cap;
     title = esc(p0.pv_covers ? t("x.free.sunFull", { when: whenText(p0.pv_first), goal: pct(m.goal ?? 80) }) : t("x.free.sun", { when: whenText(p0.pv_first), kwh: P._kwh(p0.pv_kwh, 1) }));
@@ -909,15 +912,15 @@ function viewB(P, ev, sc, m) {
   // waiting with the sun against its start threshold. The solar control's waits (before and after) as text.
   const sun = P._data.surplus_w, need = ev.min_pv_kw != null ? ev.min_pv_kw * 1000 : null;
   let live = "";
-  if (p0.known && ev.connected !== false && sun != null && need != null && m.choice !== "off" && !ev.charger?.foreign) {
-    const cur = ev.sessions?.current, w = ev.w || 0, dl = ev.charger?.delays;
+  if (p0.known && ev.connected !== false && sun != null && need != null && m.choice !== "off" && sc.auto && !sc.paused && !ev.charger?.foreign) {
+    const cur = ev.sessions?.current, w = ev.w || 0, dl = ev.charger?.delays, solar = sc.now?.mode === "pv";
     const kw = (v) => `${(v / 1000).toLocaleString(m.lc, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kW`;
     const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
     const minTxt = (sec) => P._dur(Math.round(sec / 60));
     let wait = "";
     if (w > 100 && dl?.post != null) wait = t("car.live.post", { t: mmss(dl.post) });
-    else if (w <= 100 && dl?.pre != null) wait = t("car.live.pre", { t: mmss(dl.pre) });
-    else if (w <= 100 && dl && sun < need) wait = t("car.live.rules", { a: minTxt(dl.start), b: minTxt(dl.stop) });
+    else if (w <= 100 && solar && dl?.pre != null) wait = t("car.live.pre", { t: mmss(dl.pre) });
+    else if (w <= 100 && solar && dl && sun < need) wait = t("car.live.rules", { a: minTxt(dl.start), b: minTxt(dl.stop) });
     const waitP = wait ? `<p class="xlmsg">${esc(wait)}</p>` : "";
     if (w > 100) {
       const src = ev.src, price = P._data.price, since = cur?.start ? m.hm(cur.start) : "";
@@ -925,12 +928,14 @@ function viewB(P, ev, sc, m) {
       const defs = [["pv", "p", "car.live.pv"], ["bat", "b", "car.live.bat"], ["grid", "g", "car.live.grid"]].filter(([k]) => src && src[k] > 0.005);
       const bar = src ? `<div class="xlsrc" role="img" aria-label="${esc(defs.map(([k, , l]) => `${t(l)} ${kw(w * src[k])}`).join(", "))}">${defs.map(([k, c]) => `<i class="${c}" style="width:${(src[k] * 100).toFixed(1)}%"></i>`).join("")}</div>`
         + `<div class="xlleg">${defs.map(([k, c, l]) => `<span><i class="${c}"></i>${esc(t(l))} ${esc(kw(w * src[k]))}</span>`).join("")}</div>` : "";
-      live = `<div class="xlv" role="status"><div class="xlbig"><b>${esc(kw(w))}</b><span>${esc(sub)}</span></div>${bar}${waitP}</div>`;
+      live = `<div class="xlv"><div class="xlbig"><b>${esc(kw(w))}</b><span>${esc(sub)}</span></div>${bar}${waitP}</div>`;
     } else {
       // The mark stands at 60 % of the bar: how far the surplus is from where charging starts.
-      const fill = Math.min(100, sun / (need / 0.6) * 100), enough = sun >= need;
+      const fill = Math.min(100, sun / (need / 0.6) * 100), enough = solar && sun >= need;
       const from = !enough && !wait && p0.pv_first ? `<p class="xlmsg">${esc(t("car.live.from", { when: whenText(p0.pv_first) }))}</p>` : "";
-      live = `<div class="xlv" role="status"><div class="xlbig"><b class="off">${esc(kw(0))}</b><span>${esc(t(enough ? "car.live.starting" : "car.live.idle", { x: kw(sun) }))}</span></div>`
+      // The threshold and the waits are those of "sun only": with another mode they would mislead.
+      live = !solar ? `<div class="xlv"><div class="xlbig"><b class="off">${esc(kw(0))}</b><span>${esc(t("car.live.none"))}</span></div></div>`
+        : `<div class="xlv"><div class="xlbig"><b class="off">${esc(kw(0))}</b><span>${esc(t(enough ? "car.live.starting" : "car.live.idle", { x: kw(sun) }))}</span></div>`
         + `<div class="xlgauge"><i class="${enough ? "ok" : ""}" style="width:${fill.toFixed(1)}%"></i><u style="left:60%"></u></div>`
         + `<div class="xlgl"><span>${esc(t("car.live.sun", { x: kw(sun) }))}</span><span>${esc(t("car.live.start", { need: kw(need) }))}</span></div>${waitP}${from}</div>`;
     }
