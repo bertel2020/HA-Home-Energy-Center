@@ -1,6 +1,6 @@
 """What Noxcast knows beyond the plain hourly forecast.
 
-The energy dashboard gets one sum per forecast integration entry. Noxcast keeps all PV systems in
+Home Assistant gets one sum per forecast integration entry. Noxcast keeps all PV systems in
 one entry and tells more in its entities: the hours of each system, the P10-P90 range, how far off
 it was lately and when something shades the modules. Everything here reads states only, and is empty
 without Noxcast.
@@ -89,7 +89,7 @@ def system_forecast(hass: HomeAssistant, entity_id: str) -> dict[datetime, float
 
 
 def _only_noxcast(hass: HomeAssistant, sources: list[str] | None) -> str | None:
-    """The Noxcast entry, when the energy dashboard's forecast comes from it alone."""
+    """The Noxcast entry, when the forecast comes from it alone."""
     if not sources or len(sources) != 1:
         return None
     entry = hass.config_entries.async_get_entry(sources[0])

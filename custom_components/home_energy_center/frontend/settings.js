@@ -309,6 +309,8 @@ const FIELDS = Object.fromEntries(SECTIONS.flatMap((s) => s.fields.filter((f) =>
   // The entity alternative of a number: its own key, shown inside the number's field.
   ...(f.ent ? [[`${f.k}_entity`, { k: `${f.k}_entity`, kind: f.ent, of: f.k, when: f.when, adv: f.adv, section: s.id }]] : [])])));
 
+// Not an entity but entries of forecast integrations: its tile and dialog are in forecast.js.
+FIELDS.forecast_sources = { k: "forecast_sources", multi: true, section: "sun" };
 
 export const SETTINGS_STYLE = `
 .set{max-width:880px;margin:0 auto;display:grid;gap:16px}
@@ -540,7 +542,7 @@ export class SettingsView {
     this.modal.className = "set-dlg";
     host.replaceChildren(this.page, this.modal);
     this.archive = new ArchiveCard(ctx, host);
-    this.forecast = new ForecastTile(ctx, host, () => (this.draft?.balcony_power ? this.draft.balcony_forecast : null));
+    this.forecast = new ForecastTile(ctx, () => this.draft?.forecast_sources || [], () => (this.draft?.balcony_power ? this.draft.balcony_forecast : null));
     // Esc cancels, like the close button; a browser that closes on its own does the same.
     // "Advanced" stays as the user left it while the dialog redraws.
     this.modal.addEventListener("toggle", (e) => { if (this.dlg && e.target.matches?.("details.adv")) this.dlg.advOpen = e.target.open; }, true);
@@ -1071,6 +1073,7 @@ export class SettingsView {
     const bar = key.indexOf("|"), s = SECTIONS.find((x) => x.id === key.slice(0, bar)), rest = key.slice(bar + 1);
     if (rest === "+") return { key, s, add: true };
     if (rest === "*") return { key, s, groupList: true };
+    if (rest === "fc") return { key, s, forecast: true };
     if (rest.startsWith("g:")) return { key, s, group: rest.slice(2) };
     if (rest.startsWith("=")) return { key, s, id: rest.slice(1) };
     return { key, s, tile: s.tiles.find((x) => x.id === rest) };
@@ -1109,7 +1112,7 @@ export class SettingsView {
   }
 
   // Leaving the settings tab: a modal dialog would lock the page behind the other tab.
-  leave() { this._shut(false); this.archive.leave(); this.forecast.leave(); }
+  leave() { this._shut(false); this.archive.leave(); }
 
   // The panel goes away, or this build of it: unsaved changes wait in the browser tab for the next one.
   away() { this.leave(); this._keep(); }
@@ -1136,6 +1139,9 @@ export class SettingsView {
     if (d.add) {
       title = t(`set.tile.add.${d.s.list}`);
       body = `<div class="ep">${this._pop(FIELDS[d.s.list])}</div>`;
+    } else if (d.forecast) {
+      title = t("fc.title");
+      body = this.forecast.body();
     } else if (d.groupList) {
       title = t("set.groups");
       body = this._groupList();
@@ -1542,6 +1548,12 @@ export class SettingsView {
 
   _input(e) {
     const t = e.target;
+    if (t.dataset.fcs) {
+      this._set("forecast_sources", this.forecast.toggle(t.dataset.fcs, t.checked));
+      this.render();
+      this.modal.querySelector(`[data-fcs="${CSS.escape(t.dataset.fcs)}"]`)?.focus({ preventScroll: true });
+      return;
+    }
     if (t.dataset.q) {
       this.q = t.value;
       this.active = 0;
@@ -1667,6 +1679,7 @@ export class SettingsView {
         if (r.not_released) this.ctx.toast(r.not_released.map((x) => this.t(`set.lost.${x}`)).join(" "), true);
         else this.ctx.toast(this.t(r.changed ? "set.saved" : "set.noChange"));
         this.ctx.onSaved?.();
+        if (r.changed) this.forecast.reload(() => this._refresh());
       } else {
         this.errors = r.errors || {};
         const unseen = Object.keys(this.errors).filter((k) => !FIELDS[k] || !this._visible(FIELDS[k]));

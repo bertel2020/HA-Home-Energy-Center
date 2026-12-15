@@ -2,7 +2,7 @@
 
 Past hours come from the recorder's long-term statistics (hourly means, one row per sensor
 and hour instead of thousands of states). Future hours combine the solar forecast that the
-energy dashboard already uses (Forecast.Solar, Solcast, ...) with a load profile: the mean
+settings name (Forecast.Solar, Solcast, Noxcast ...) with a load profile: the mean
 of the last seven days at the same hour, shifted by the outside temperature where the house
 use follows it (see ``heating``).
 
@@ -25,7 +25,7 @@ from .const import (
     CONF_BATTERY_SOC_LIMIT,
     CONF_BALCONY_CAPACITY, CONF_BALCONY_EFFICIENCY, CONF_BALCONY_INVERT, CONF_BALCONY_MAX_DISCHARGE, CONF_BALCONY_MAX_SOC, CONF_BALCONY_RESERVE, CONF_BALCONY_SOC,
     CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_CONSUMER_METERS, CONF_EV_POWER,
-    CONF_EV_SOC, CONF_EV_WEATHER, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE_ENTITY,
+    CONF_EV_SOC, CONF_EV_WEATHER, CONF_FORECAST_SOURCES, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE_ENTITY,
     CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY, CONF_PV_EXTRAS, CONF_PV_POWER, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT, PRICE_UNITS, CONF_DYN_VAT, DEFAULT_DYN_VAT,
 )
 from . import noxcast
@@ -486,49 +486,73 @@ async def async_statistics(
     return out
 
 
-async def async_forecast_sources(hass: HomeAssistant) -> list[str]:
-    """The forecast entries chosen in the energy dashboard that still exist."""
-    if "energy" not in hass.config.components:
-        return []
+def forecast_sources(hass: HomeAssistant, conf: dict[str, Any]) -> list[str]:
+    """The forecast entries chosen in the settings that still exist."""
+    return sorted({eid for eid in conf.get(CONF_FORECAST_SOURCES) or [] if hass.config_entries.async_get_entry(eid) is not None})
+
+
+async def async_dashboard_sources(hass: HomeAssistant) -> list[str]:
+    """The forecast entries chosen in the energy dashboard: only a first proposal for the own choice."""
     try:
         from homeassistant.components.energy.data import async_get_manager  # noqa: PLC0415
-    except ImportError:
-        return []
-    manager = await async_get_manager(hass)
-    if not manager.data:
+
+        prefs = (await async_get_manager(hass)).data or {}
+    except Exception:  # noqa: BLE001 - energy not set up or changed: nothing to take over
         return []
     return sorted({
         eid
-        for source in manager.data["energy_sources"]
+        for source in prefs.get("energy_sources") or []
         if source["type"] == "solar"
         for eid in source.get("config_entry_solar_forecast") or []
         if hass.config_entries.async_get_entry(eid) is not None
     })
 
 
-async def async_forecast_status(hass: HomeAssistant, coordinator: Any) -> dict[str, Any]:
-    """For the settings: where the solar forecast comes from and what it says for tomorrow."""
+async def async_forecast_status(hass: HomeAssistant, conf: dict[str, Any], coordinator: Any | None) -> dict[str, Any]:
+    """For the settings: every solar forecast there is, with its own sum for tomorrow, and the chosen ones.
+
+    tomorrow_kwh is what the Energy Center plans with: the chosen ones together, fitted to the own
+    systems. ready is False while the Energy Center (re)loads and cannot tell yet.
+    """
     from homeassistant.loader import IntegrationNotFound, async_get_integration  # noqa: PLC0415
 
-    sources = await async_forecast_sources(hass)
-    named = []
-    for entry_id in sources:
-        entry = hass.config_entries.async_get_entry(entry_id)
+    sources = forecast_sources(hass, conf)
+    platforms = await _async_forecast_platforms(hass)
+    day = dt_util.start_of_local_day() + timedelta(days=1, hours=12)
+    start, end = dt_util.start_of_local_day(day), dt_util.start_of_local_day(day + timedelta(days=1))
+    available = []
+    for entry in hass.config_entries.async_entries(include_disabled=False):
+        # A chosen one stays in the list while its integration is down.
+        if entry.domain not in platforms and entry.entry_id not in sources:
+            continue
         try:
             name = (await async_get_integration(hass, entry.domain)).name
         except IntegrationNotFound:
             name = entry.title
-        named.append({"domain": entry.domain, "name": name, "title": entry.title})
-    history = await coordinator.async_history()
-    if history.get("available") and history["forecast"].get("sources") != sources:  # chosen just now
-        history = await coordinator.async_history(fresh=True)
+        hours = [wh for t, wh in (await async_entry_forecast(hass, entry.entry_id) or {}).items() if start <= t < end]
+        available.append({
+            "id": entry.entry_id, "domain": entry.domain, "name": name, "title": entry.title,
+            "tomorrow_kwh": round(sum(hours) / 1000, 1) if hours else None, "noxcast": noxcast.status(hass, [entry.entry_id]),
+        })
+    available.sort(key=lambda x: (x["name"].casefold(), x["title"].casefold()))
+    history = await coordinator.async_history() if coordinator else {}
     forecast = history.get("forecast") or {}
-    return {"sources": named, "tomorrow_kwh": forecast.get("tomorrow_pv_kwh") if forecast.get("has_solar_forecast") else None,
-            "noxcast": noxcast.status(hass, sources)}
+    return {"available": available, "sources": sources, "ready": coordinator is not None,
+            "tomorrow_kwh": forecast.get("tomorrow_pv_kwh") if forecast.get("has_solar_forecast") else None}
+
+
+async def _async_forecast_platforms(hass: HomeAssistant) -> dict[str, Any]:
+    """Integrations that offer a solar forecast, by domain. Home Assistant collects them itself;
+    the energy dashboard need not be set up for it."""
+    try:
+        from homeassistant.components.energy.websocket_api import async_get_energy_platforms  # noqa: PLC0415
+    except ImportError:
+        return {}
+    return await async_get_energy_platforms(hass)
 
 
 async def _async_solar_forecast(hass: HomeAssistant, sources: list[str]) -> Series:
-    """Sum of the solar forecasts configured in the energy dashboard, in Wh per hour."""
+    """Sum of the chosen solar forecasts, in Wh per hour."""
     total: Series = {}
     for entry_id in sources:
         for t, wh in (await async_entry_forecast(hass, entry_id) or {}).items():
@@ -538,12 +562,8 @@ async def _async_solar_forecast(hass: HomeAssistant, sources: list[str]) -> Seri
 
 async def async_entry_forecast(hass: HomeAssistant, entry_id: str) -> Series | None:
     """One forecast integration entry's Wh per hour (UTC hour starts); None when it offers none."""
-    try:
-        from homeassistant.components.energy.websocket_api import async_get_energy_platforms  # noqa: PLC0415
-    except ImportError:
-        return None
     entry = hass.config_entries.async_get_entry(entry_id)
-    platforms = await async_get_energy_platforms(hass)
+    platforms = await _async_forecast_platforms(hass)
     if entry is None or entry.domain not in platforms:
         return None
     try:
@@ -764,7 +784,7 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     start = min(today - timedelta(days=PROFILE_DAYS), today - timedelta(days=1))
     other = {conf.get(CONF_BATTERY_SOC), conf.get(CONF_BALCONY_SOC), conf.get(CONF_EV_SOC), conf.get(CONF_PRICE_ENTITY), conf.get(CONF_DYN_PRICE_ENTITY)} - {None}
     means = await async_statistics(hass, conf, start, now, other=other)
-    sources = await async_forecast_sources(hass)
+    sources = forecast_sources(hass, conf)
     forecast = await _async_solar_forecast(hass, sources)
     cal = calibrate_forecast(coordinator, conf, means, forecast, now, tz, sources)
     if cal is not None:
@@ -795,7 +815,6 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     result["forecast"]["live"] = None if live is None else round(live, 2)
     result["forecast"]["temp"] = {name: shift.get(now.astimezone(tz).date() + timedelta(days=i)) for i, name in enumerate(("today", "tomorrow"))}
     result["forecast"]["snow"] = [{"id": e, "days": [d.isoformat() for d in s["days"]]} for e, s in snow.items()]
-    result["forecast"]["sources"] = sources
     result["forecast"]["noxcast"] = noxcast.details(hass, sources, result["forecast"])
     result["available"] = True
     result["generated"] = now.isoformat()

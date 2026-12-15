@@ -1,32 +1,25 @@
-// Settings tile "Solar forecast": which forecast counts. It is chosen in Home Assistant's energy
-// dashboard, so the tile only tells, warns about a doubled forecast and leads there.
+// Settings tile "Solar forecast": which forecasts count. Any integration that offers Home Assistant a
+// solar forecast can be chosen; several are added up. The choice is part of the settings that wait to
+// be saved (forecast_sources), so settings.js opens the dialog and keeps the draft.
 
 const { esc, uiIcon } = await import(new URL(`./ui.js${new URL(import.meta.url).search}`, import.meta.url));
 
 export const FORECAST_STYLE = `
-.fc-l{margin:0}.fc-l>div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--rule);font-size:14px}
+.fc-l{margin:0}.fc-l>div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-top:1px solid var(--rule);font-size:14px}
 .fc-l dt{color:var(--mute)}.fc-l dd{margin:0;min-width:0;text-align:right;font-weight:600;overflow-wrap:anywhere}
 .fc-l small{display:block;font-size:12.5px;font-weight:400;color:var(--mute)}
+.fc-p .za-ck:first-child{border-top:0}.fc-p .za-ck em{color:var(--ink);font-size:14px;font-variant-numeric:tabular-nums}
 .set.st-indlg>.fc-n{margin:0;font-size:13.5px;color:var(--mute)}.set.st-indlg>.fc-n.gap{color:var(--warnc);font-weight:500}
-.st-df a.btn{display:inline-flex;align-items:center;text-decoration:none}
+.fc-n a{color:var(--accent);font-weight:600}
 `;
 
 export class ForecastTile {
-  constructor(ctx, host, modules) {
+  // chosen: the entry ids in the draft; modules: the entity with the forecast of the balcony modules.
+  constructor(ctx, chosen, modules) {
     this.ctx = ctx;
-    this.host = host;
-    this.modules = modules; // the entity with the forecast of the balcony modules, as chosen right now
+    this.chosen = chosen;
+    this.modules = modules;
     this.data = null;
-    this.modal = document.createElement("dialog");
-    this.modal.className = "set-dlg";
-    this.modal.style.setProperty("--c", "var(--pv)");
-    host.append(this.modal);
-    host.addEventListener("click", (e) => {
-      const a = e.target.closest("[data-fc]")?.dataset.fc;
-      if (a === "open") this._open();
-      else if (a) this.leave();
-    });
-    this.modal.addEventListener("close", () => this.host.querySelector("[data-fc=open]")?.focus({ preventScroll: true }));
   }
 
   async load() {
@@ -34,51 +27,65 @@ export class ForecastTile {
       this.data = await this.ctx.hass().callWS({ type: "home_energy_center/forecast" });
     } catch (err) {
       this.data = null;
-      console.debug("Home Energy Center: forecast source unavailable", err);
+      console.debug("Home Energy Center: solar forecasts unavailable", err);
     }
   }
 
-  leave() { if (this.modal.open) this.modal.close(); }
+  // After saving, the Energy Center reloads: ask until it can tell the new figure.
+  async reload(done) {
+    for (let i = 0; i < 8; i++) {
+      await new Promise((r) => setTimeout(r, 1500));
+      await this.load();
+      done();
+      if (this.data?.ready) return;
+    }
+  }
+
+  get _picked() { const ids = this.chosen(); return this.data.available.filter((s) => ids.includes(s.id)); }
+
+  toggle(id, on) { return this.data.available.map((s) => s.id).filter((x) => (x === id ? on : this.chosen().includes(x))); }
 
   // Several entries of one integration are usual (one per roof side). Two different ones, or two of
   // Noxcast, which holds every system in one entry, most likely describe the same sun.
-  get _doubled() {
-    const d = this.data.sources.map((s) => s.domain);
+  _doubled(picked) {
+    const d = picked.map((s) => s.domain);
     return d.length > 1 && (new Set(d).size > 1 || d.includes("noxcast"));
   }
 
-  // The names, with the entry's title where one integration is there more than once.
-  _names() {
-    const all = this.data.sources, twice = (s) => all.filter((x) => x.domain === s.domain).length > 1;
-    return all.map((s) => (twice(s) && s.title !== s.name ? `${s.name} (${s.title})` : s.name));
+  // What the Energy Center plans with, once the choice is saved; before that, what the forecasts say.
+  _tomorrow(picked) {
+    const ids = picked.map((s) => s.id), saved = this.data.ready && this.data.tomorrow_kwh != null && ids.length === this.data.sources.length && ids.every((id) => this.data.sources.includes(id));
+    const known = picked.filter((s) => s.tomorrow_kwh != null);
+    return { saved, kwh: saved ? this.data.tomorrow_kwh : known.length ? known.reduce((a, s) => a + s.tomorrow_kwh, 0) : null };
   }
 
   tile() {
     if (!this.data) return "";
-    const t = this.ctx.t, n = this.data.sources.length, kwh = this.data.tomorrow_kwh;
+    const t = this.ctx.t, picked = this._picked, n = picked.length, { kwh } = n ? this._tomorrow(picked) : {};
     const val = !n ? esc(t("fc.none")) : `${esc(this.ctx.kwh(kwh))}${kwh != null ? ` <small>${esc(t("fc.tomorrow"))}</small>` : ""}`;
-    const gap = !n || this._doubled, meta = !n ? t("fc.choose") : this._doubled ? t("fc.added", { n }) : n > 1 ? t("fc.many", { n }) : this._names()[0];
-    return `<button type="button" class="st-tile" data-fc="open" aria-haspopup="dialog"><i></i><span class="st-body"><span class="st-head">${uiIcon("sun", 18)}<b>${esc(t("fc.title"))}</b></span>`
-      + `<span class="st-foot"><span class="st-val">${val}</span><span class="st-meta${gap ? " st-gap" : ""}">${esc(meta)}</span></span></span></button>`;
+    const doubled = this._doubled(picked), meta = !n ? t("fc.choose") : doubled ? t("fc.added", { n }) : n > 1 ? t("fc.many", { n }) : picked[0].name;
+    return `<button type="button" class="st-tile" data-tile="sun|fc" aria-haspopup="dialog"><i></i><span class="st-body"><span class="st-head">${uiIcon("sun", 18)}<b>${esc(t("fc.title"))}</b></span>`
+      + `<span class="st-foot"><span class="st-val">${val}</span><span class="st-meta${!n || doubled ? " st-gap" : ""}">${esc(meta)}</span></span></span></button>`;
   }
 
-  _open() {
-    const t = this.ctx.t, d = this.data, x = d.noxcast, n = d.sources.length;
-    const row = (name, value, more = "") => `<div><dt>${esc(name)}</dt><dd>${esc(value)}${more ? `<small>${esc(more)}</small>` : ""}</dd></div>`;
+  body() {
+    if (!this.data) return "";
+    const t = this.ctx.t, all = this.data.available, picked = this._picked, n = picked.length, x = n === 1 ? picked[0].noxcast : null;
+    const more = `<a href="/config/integrations/dashboard">${esc(t("fc.more"))}</a>`;
+    if (!all.length) return `<p class="fc-n">${esc(t("fc.nothing"))} ${more}</p>`;
+    const row = (name, value, sub = "") => `<div><dt>${esc(name)}</dt><dd>${esc(value)}${sub ? `<small>${esc(sub)}</small>` : ""}</dd></div>`;
     const id = this.modules(), mod = id && (this.ctx.hass().states[id]?.attributes.friendly_name || id);
+    const sum = n ? this._tomorrow(picked) : {};
     const rows = [
-      row(t(n > 1 ? "fc.sources" : "fc.source"), n ? this._names().join(", ") : t("fc.none"), n ? t("fc.from") : ""),
-      n ? row(t("fc.tomorrowL"), this.ctx.kwh(d.tomorrow_kwh)) : "",
-      mod ? row(t("fc.modules"), mod) : "",
+      sum.saved ? row(t("fc.fitted"), this.ctx.kwh(sum.kwh), t("fc.fittedSub")) : "",
       x ? row(t("fc.range"), t(x.range ? "fc.there" : "fc.notYet"), x.range ? "" : t("fc.collects")) : "",
       x ? (x.error != null ? row(t("fc.error"), t("fc.off", { p: x.error }), t("fc.days", { n: x.days })) : row(t("fc.error"), t("fc.fromDays", { n: x.need }), t("fc.soFar", { n: x.days }))) : "",
       x ? row(t("fc.shade"), t(x.shade ? "fc.there" : "fc.notYet")) : "",
-    ];
-    const warn = !n ? t("fc.noneNote") : this._doubled ? t("fc.addedNote") : "";
-    this.modal.setAttribute("aria-label", t("fc.title"));
-    this.modal.innerHTML = `<div class="st-dh"><h3>${esc(t("fc.title"))}</h3><button type="button" class="ib" data-fc="close" aria-label="${esc(t("set.dlg.close"))}">${uiIcon("close", 18)}</button></div>`
-      + `<div class="set st-indlg"><dl class="fc-l">${rows.join("")}</dl>${warn ? `<p class="fc-n gap">${esc(warn)}</p>` : ""}<p class="fc-n">${esc(t("fc.note"))}</p></div>`
-      + `<div class="st-df"><a class="btn primary" href="/config/energy" data-fc="go">${esc(t(n ? "fc.change" : "fc.pick"))}</a></div>`;
-    this.modal.showModal();
+      mod ? row(t("fc.modules"), mod, t("fc.modulesSub")) : "",
+    ].join("");
+    const warn = !n ? t("fc.noneNote") : this._doubled(picked) ? t("fc.addedNote") : "";
+    return `<p class="fc-n">${esc(t("fc.lead"))}</p><div class="fc-p" role="group" aria-label="${esc(t("fc.title"))}">${all.map((s) => `<label class="za-ck"><input type="checkbox" data-fcs="${esc(s.id)}"${picked.includes(s) ? " checked" : ""}>`
+      + `<span><b>${esc(s.name)}</b>${s.title && s.title !== s.name ? `<small>${esc(s.title)}</small>` : ""}</span><em>${esc(s.tomorrow_kwh == null ? t("fc.noData") : this.ctx.kwh(s.tomorrow_kwh))}</em></label>`).join("")}</div>`
+      + `${warn ? `<p class="fc-n gap" role="status">${esc(warn)}</p>` : ""}${rows ? `<dl class="fc-l">${rows}</dl>` : ""}<p class="fc-n">${esc(t("fc.note"))} ${more}</p>`;
   }
 }

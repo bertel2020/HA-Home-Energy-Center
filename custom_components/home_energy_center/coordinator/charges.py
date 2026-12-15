@@ -257,13 +257,13 @@ class ChargesMixin:
         value, factor = self._number(self.conf.get(key)), self.price_factor(key)
         return None if value is None or factor is None else value * factor
 
-    async def async_history(self, fresh: bool = False) -> dict[str, Any]:
+    async def async_history(self) -> dict[str, Any]:
         """Timeline data, cached per hour and for a few minutes (several panels share it)."""
         now = dt_util.utcnow()
         hour = now.replace(minute=0, second=0, microsecond=0)
         async with self._history_lock:  # panel and automation may ask at the same time
             cached = self._history
-            if not fresh and cached and cached[0] == hour and (now - cached[1]).total_seconds() < HISTORY_TTL_S:
+            if cached and cached[0] == hour and (now - cached[1]).total_seconds() < HISTORY_TTL_S:
                 return cached[2]
             result = await async_get_history(self.hass, self)
             self._history = (hour, now, result)

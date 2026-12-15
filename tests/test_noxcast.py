@@ -7,13 +7,15 @@ from unittest.mock import patch
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.home_energy_center import noxcast
 from custom_components.home_energy_center.calibrate import CAUTIOUS, ForecastLog
-from custom_components.home_energy_center.config_flow import validate
+from custom_components.home_energy_center.config_flow import full_schema, validate
 from custom_components.home_energy_center.const import DOMAIN
+from custom_components.home_energy_center.history import forecast_sources
 
 KWH = {"unit_of_measurement": "kWh"}
 
@@ -129,48 +131,79 @@ async def test_details_for_the_panel(hass: HomeAssistant, nox) -> None:
     assert noxcast.details(hass, ["other"], forecast) is None
 
 
-async def test_only_forecasts_that_still_exist_are_sources(hass: HomeAssistant, nox) -> None:
+async def _dashboard(hass: HomeAssistant, *ids: str) -> None:
     from homeassistant.components.energy.data import async_get_manager
 
-    from custom_components.home_energy_center.history import async_forecast_sources
-
-    entry, _ = nox
-    assert await async_forecast_sources(hass) == []
-    hass.config.components.add("energy")
-    manager = await async_get_manager(hass)
-    await manager.async_update({"energy_sources": [
-        {"type": "solar", "stat_energy_from": "sensor.roof_kwh", "config_entry_solar_forecast": ["gone", entry.entry_id]},
+    await (await async_get_manager(hass)).async_update({"energy_sources": [
+        {"type": "solar", "stat_energy_from": "sensor.roof_kwh", "config_entry_solar_forecast": list(ids)},
         {"type": "solar", "stat_energy_from": "sensor.bank_kwh", "config_entry_solar_forecast": None},
     ]})
-    assert await async_forecast_sources(hass) == [entry.entry_id]
 
 
-async def test_the_settings_name_the_source(hass: HomeAssistant, nox, hass_ws_client, hass_read_only_access_token) -> None:
-    entry, add = nox
+async def _own(hass: HomeAssistant, minor: int = 3, **conf) -> MockConfigEntry:
     hass.states.async_set("sensor.grid", "100", {"unit_of_measurement": "W"})
-    own = MockConfigEntry(domain=DOMAIN, data={"grid_power": "sensor.grid"})
+    own = MockConfigEntry(domain=DOMAIN, data={}, options={"grid_power": "sensor.grid", **conf}, minor_version=minor)
     own.add_to_hass(hass)
     assert await hass.config_entries.async_setup(own.entry_id)
     await hass.async_block_till_done()
-    coord = own.runtime_data
-    asked = []
+    return own
 
-    async def history(fresh: bool = False):
-        asked.append(fresh)
-        sources = [entry.entry_id] if fresh else []
-        return {"available": True, "forecast": {"sources": sources, "has_solar_forecast": fresh, "tomorrow_pv_kwh": 18.3 if fresh else 0.0}}
+
+async def test_the_dashboards_choice_is_taken_over_once(hass: HomeAssistant, nox, hass_ws_client) -> None:
+    entry, _ = nox
+    await _dashboard(hass, "gone", entry.entry_id)
+    own = await _own(hass, minor=2)
+    assert own.minor_version == 3 and own.options["forecast_sources"] == [entry.entry_id]
+    # From here on the dashboard has no say; it is only offered where nothing is chosen.
+    await _dashboard(hass)
+    assert forecast_sources(hass, own.options) == [entry.entry_id]
+    await _dashboard(hass, entry.entry_id)
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": "home_energy_center/config/suggest"})
+    assert (await ws.receive_json())["result"]["config"] == {"forecast_sources": [entry.entry_id]}
+
+
+async def test_the_own_choice_counts(hass: HomeAssistant, nox) -> None:
+    entry, _ = nox
+    await _dashboard(hass, entry.entry_id)
+    own = await _own(hass)  # set up with this version: nothing is taken over silently
+    assert "forecast_sources" not in own.options and forecast_sources(hass, own.options) == []
+    assert forecast_sources(hass, {"forecast_sources": ["gone", entry.entry_id]}) == [entry.entry_id]
+    conf = {"grid_power": "sensor.grid", "forecast_sources": [entry.entry_id]}
+    assert validate(hass, full_schema()(conf)) == {}
+
+
+async def test_the_settings_list_every_forecast(hass: HomeAssistant, nox, hass_ws_client, hass_read_only_access_token) -> None:
+    entry, add = nox
+    other = MockConfigEntry(domain="forecast_solar", title="Home")
+    other.add_to_hass(hass)
+    MockConfigEntry(domain="plug", title="No forecast").add_to_hass(hass)
+    own = await _own(hass, forecast_sources=[entry.entry_id])
+    noon = dt_util.start_of_local_day() + timedelta(days=1, hours=12)
+
+    async def wh_hours(hass: HomeAssistant, entry_id: str) -> dict:
+        return {"wh_hours": {(noon - timedelta(days=1)).isoformat(): 9000, noon.isoformat(): 1500, (noon + timedelta(hours=1)).isoformat(): 700}}
+
+    async def nothing(hass: HomeAssistant, entry_id: str) -> None:
+        return None
+
+    async def history() -> dict:
+        return {"available": True, "forecast": {"has_solar_forecast": True, "tomorrow_pv_kwh": 1.9}}
 
     add(entry.entry_id, "forecast_error", "unknown", {"days": 2})
     add("roof", "shade_today", "0", {"periods": []})
     admin = await hass_ws_client(hass)
-    with patch.object(coord, "async_history", history), patch(
-            "custom_components.home_energy_center.history.async_forecast_sources", return_value=[entry.entry_id]):
+    with patch.object(own.runtime_data, "async_history", history), patch(
+            "homeassistant.components.energy.websocket_api.async_get_energy_platforms", return_value={"noxcast": wh_hours, "forecast_solar": nothing}):
         await admin.send_json_auto_id({"type": "home_energy_center/forecast"})
         result = (await admin.receive_json())["result"]
-    assert asked == [False, True]  # chosen just now: worked out again
     assert result == {
-        "sources": [{"domain": "noxcast", "name": "Noxcast", "title": "Noxcast"}], "tomorrow_kwh": 18.3,
-        "noxcast": {"range": False, "shade": True, "error": None, "days": 2, "need": 7},
+        "available": [
+            {"id": other.entry_id, "domain": "forecast_solar", "name": "Forecast.Solar", "title": "Home", "tomorrow_kwh": None, "noxcast": None},
+            {"id": entry.entry_id, "domain": "noxcast", "name": "Noxcast", "title": "Noxcast", "tomorrow_kwh": 2.2,
+             "noxcast": {"range": False, "shade": True, "error": None, "days": 2, "need": 7}},
+        ],
+        "sources": [entry.entry_id], "ready": True, "tomorrow_kwh": 1.9,
     }
     user = await hass_ws_client(hass, hass_read_only_access_token)
     await user.send_json_auto_id({"type": "home_energy_center/forecast"})

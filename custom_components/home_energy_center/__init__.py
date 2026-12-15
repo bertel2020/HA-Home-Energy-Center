@@ -8,8 +8,9 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.typing import ConfigType
 
-from .const import DOMAIN, SIGNAL_UPDATE
+from .const import CONF_FORECAST_SOURCES, DOMAIN, SIGNAL_UPDATE
 from . import repairs
+from .history import async_dashboard_sources
 from .roles import migrate_mapping
 from .coordinator import HomeEnergyCenterConfigEntry, HomeEnergyCenterCoordinator
 from .panel import async_register_panel, async_register_static, async_remove_panel
@@ -27,12 +28,19 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: HomeEnergyCenterConfigEntry) -> bool:
-    """1.1 to 1.2: a home battery with its own modules becomes the balcony power plant."""
+    """1.1 to 1.2: a home battery with its own modules becomes the balcony power plant.
+    1.2 to 1.3: the solar forecast is an own setting; the energy dashboard's choice is taken over once."""
     if entry.version > 1:
         return False
     if entry.minor_version < 2:
         hass.config_entries.async_update_entry(
             entry, data=migrate_mapping(dict(entry.data)), options=migrate_mapping(dict(entry.options)), minor_version=2)
+    if entry.minor_version < 3:
+        own = {"options": dict(entry.options)} if entry.options else {"data": dict(entry.data)}
+        conf = next(iter(own.values()))
+        if conf and CONF_FORECAST_SOURCES not in conf and (sources := await async_dashboard_sources(hass)):
+            conf[CONF_FORECAST_SOURCES] = sources
+        hass.config_entries.async_update_entry(entry, **own, minor_version=3)
     return True
 
 

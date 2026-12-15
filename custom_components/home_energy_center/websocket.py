@@ -20,11 +20,11 @@ from .archive import archive_state, set_recorded
 from .config_flow import clean, full_schema, validate
 from .const import (
     LIMIT_SETTINGS, WS_LIMIT,
-    CONF_EV_MODE_ENTITY, CONF_PV_EXTRAS, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_ARCHIVE, WS_ARCHIVE_SET, WS_BALANCE, WS_BALANCE_PERIOD, WS_BALANCE_YEARS, WS_CONFIG, WS_TARIFF,
+    CONF_EV_MODE_ENTITY, CONF_FORECAST_SOURCES, CONF_PV_EXTRAS, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_ARCHIVE, WS_ARCHIVE_SET, WS_BALANCE, WS_BALANCE_PERIOD, WS_BALANCE_YEARS, WS_CONFIG, WS_TARIFF,
     WS_BANK, WS_CONFIG_SET, WS_HOUSE, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_FORECAST, WS_HISTORY, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST,
 )
 from .coordinator.common import CALL_TIMEOUT_S
-from .history import async_forecast_status
+from .history import async_dashboard_sources, async_forecast_status
 from .model import UNIT_FACTORS
 from .sessions import UNITS
 from .suggest import suggest
@@ -98,9 +98,10 @@ def ws_subscribe(
 async def ws_forecast(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Which solar forecast the energy dashboard names, for the settings. Admins only, like the settings."""
-    coordinator = _coordinator(hass)
-    connection.send_result(msg["id"], await async_forecast_status(hass, coordinator) if coordinator else None)
+    """The solar forecasts to choose from, for the settings. Admins only, like the settings."""
+    entry = _entry(hass)
+    conf = dict(entry.options or entry.data) if entry else {}
+    connection.send_result(msg["id"], await async_forecast_status(hass, conf, _coordinator(hass)))
 
 
 @websocket_api.websocket_command({vol.Required("type"): WS_HISTORY})
@@ -565,4 +566,6 @@ async def ws_suggest(
                 and str(attrs(eid).get("state_class", "")).startswith("total"))
 
     config = suggest(prefs, is_power=is_power, power_of=power_of, soc_of=soc_of, is_price=is_price, is_meter=is_meter)
+    if sources := await async_dashboard_sources(hass):
+        config[CONF_FORECAST_SOURCES] = sources
     connection.send_result(msg["id"], {"config": config})

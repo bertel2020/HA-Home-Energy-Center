@@ -2805,7 +2805,7 @@ async def test_old_storage_with_own_modules_becomes_the_balcony_plant(hass: Home
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    assert entry.minor_version == 2 and not any(k.startswith("battery_") for k in entry.options)
+    assert entry.minor_version == 3 and not any(k.startswith("battery_") for k in entry.options)
     assert entry.options["balcony_power"] == "sensor.bank_out" and entry.options["balcony_max_soc"] == 90
     assert entry.options["names"] == {"sensor.bank_pv": "Solarbank"}
     from custom_components.home_energy_center.config_flow import full_schema, validate

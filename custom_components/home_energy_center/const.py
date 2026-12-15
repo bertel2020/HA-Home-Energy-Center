@@ -15,6 +15,7 @@ CONF_HOUSE_POWER: Final = "house_power"
 CONF_GRID_IMPORT_ENERGY: Final = "grid_import_energy"
 CONF_GRID_EXPORT_ENERGY: Final = "grid_export_energy"
 CONF_PV_POWER: Final = "pv_power"
+CONF_FORECAST_SOURCES: Final = "forecast_sources"  # config entries of forecast integrations, added up
 # Optional extras per PV system, keyed by its power sensor: {energy, status, fault, peak_kw, strings}.
 CONF_PV_EXTRAS: Final = "pv_extras"
 CONF_BATTERY_POWER: Final = "battery_power"

@@ -32,7 +32,7 @@ from .const import (
     DEFAULT_EV_TARGET,
     CONF_BATTERY_CHARGE_MAX_SOC, CONF_BATTERY_CHARGE_POWER, CONF_BATTERY_GRID_CHARGE, CONF_BATTERY_LOCK, CONF_BATTERY_SPREAD,
     CONF_SWITCH_DEVICES, CONF_SWITCHED, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_CAPACITY, CONF_EV_CAPACITY_ENTITY,
-    CONF_EV_POWER, CONF_EV_SOC, CONF_FEED_IN, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER,
+    CONF_EV_POWER, CONF_EV_SOC, CONF_FORECAST_SOURCES, CONF_FEED_IN, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER,
     CONF_FEED_IN_ENTITY, CONF_PRICE, CONF_PRICE_ENTITY, CONF_PV_EXTRAS, CONF_PV_POWER, CONF_CONSUMER_METERS, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
     DEFAULT_PRICE_CT, DEFAULT_STALE_MINUTES, DOMAIN, NAME, PRICE_UNITS,
 )
@@ -460,6 +460,7 @@ def full_schema() -> vol.Schema:
     fields[vol.Optional(CONF_ICONS)] = vol.Schema({str: vol.All(str, vol.Match(r"^[a-z]{2,16}$"))})
     # Own display names for the same sensors, trimmed; an empty name means the entity's own.
     fields[vol.Optional(CONF_NAMES)] = vol.Schema({str: vol.All(str, str.strip, vol.Length(min=1, max=40))})
+    fields[vol.Optional(CONF_FORECAST_SOURCES)] = vol.All([str], vol.Length(max=20))
     fields[vol.Optional(CONF_CONSUMER_METERS)] = vol.Schema({str: str})
     fields[vol.Optional(CONF_GROUPS)] = vol.All([vol.Schema({
         vol.Required("id"): vol.All(str, vol.Match(r"^g[a-z0-9]{1,16}$")),
@@ -501,7 +502,7 @@ class HomeEnergyCenterConfigFlow(ConfigFlow, domain=DOMAIN):
     """One confirmation step. The mapping itself is set up in the panel."""
 
     VERSION = 1
-    MINOR_VERSION = 2
+    MINOR_VERSION = 3
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
