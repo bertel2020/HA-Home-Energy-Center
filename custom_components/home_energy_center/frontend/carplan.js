@@ -72,7 +72,7 @@ const CHIP = "\u0001", GOAL = "\u0002";
 // that open the editor.
 function headline(P, m) {
   const { nx, plan, fixed, goal } = m;
-  if (!nx) return { text: t(m.free ? "x.head.free" : "x.head.none"), sub: t(`sched.noNextHow.${m.chosen === "now" ? "now" : "sun"}`) };
+  if (!nx) return { text: t(m.free ? "x.head.free" : "x.head.none"), sub: t(`sched.noNextHow.${m.chosen === "now" ? "now" : m.choice === "single" ? "single" : "sun"}`) };
   const args = { when: CHIP, goal: GOAL };
   if (!plan) {
     const st = P._data.ev.schedule.state;
@@ -361,6 +361,7 @@ function statusParts(P, m) {
   else if (now.why === "plan") { k = now.mode === "pv" ? "chargeSun" : "chargeNow"; if (now.mode !== "pv") tone = "grid"; }
   else if (now.why === "strategy") { k = "now"; tone = "grid"; }
   else if (now.why === "cheap") { k = "cheap"; tone = "grid"; }
+  else if (now.why === "single") { k = "single"; tone = "grid"; }
   else k = "sun";
   if (end && ["slow", "chargeSun", "chargeNow"].includes(k)) sub = t("x.stat.until", { end });
   const head = t(`x.stat.${k}`, arg);
@@ -899,10 +900,14 @@ function viewB(P, ev, sc, m) {
     const h = headline(P, m);
     title = sentence(P, m, h.text, false); detail = h.sub || ""; data = nx ? null : freeRows(P, m, ev);
   }
-  // Enough spare sun for the car right now, while it is not charging.
-  const sun = P._data.surplus_w;
-  if (p0.known && p0.state !== "charging" && sun != null && ev.min_pv_kw != null && sun >= ev.min_pv_kw * 1000)
-    notes += `<p class="xnote sun">${tileIcon("sun").replace("<svg", '<svg width="16" height="16"')}${esc(t("car.sunNow", { x: P._fmt(sun) }))}</p>`;
+  // How the sun stands for the car right now: charging with it, enough for it, or not yet.
+  const sun = P._data.surplus_w, need = ev.min_pv_kw != null ? ev.min_pv_kw * 1000 : null;
+  if (p0.known && ev.connected !== false && sun != null && need != null && m.choice !== "off" && !ev.charger?.foreign) {
+    const charging = (ev.w || 0) > 100;
+    const key = charging ? "car.sun.charging" : sun >= need ? "car.sun.enough" : "car.sun.short";
+    const tone = charging || sun >= need ? "" : " low";
+    notes += `<p class="xnote sun${tone}" role="status">${tileIcon("sun").replace("<svg", '<svg width="16" height="16"')}<span>${esc(t(key, { x: P._fmt(sun), need: P._fmt(need), ev: P._fmt(ev.w || 0), pv: P._fmt(Math.min(ev.w || 0, sun)) }))}</span></p>`;
+  }
   let view = "", more = "";
   if (data) {
     const strip = P._fcStyle === "strip";
@@ -1105,7 +1110,7 @@ export const CARX_STYLE = `
 @media (prefers-reduced-motion:reduce){.cbar .pl.mv,.cbar.chg .edge,.carh .cst.pill.on i{animation:none}}
 @media (max-width:600px){.carh{align-items:flex-start}.xhero .xn{font-size:25px}.xhero .xn u{font-size:15px}.xwhen{align-items:flex-start;text-align:left;width:100%}.xbhint{text-align:left}}
 .xnote.warn{color:var(--warnc);font-weight:600}
-.xnote{display:flex;align-items:center;gap:6px;margin:8px 0 0;font-size:13px;color:var(--mute)}.xnote.sun svg{flex:none;color:var(--pv)}
+.xnote{display:flex;align-items:center;gap:6px;margin:8px 0 0;font-size:13px;color:var(--mute)}.xnote.sun svg{flex:none;color:var(--pv)}.xnote.sun.low svg{opacity:.45}
 .xq{padding:14px 0;border-bottom:1px solid var(--rule)}.xq:last-child{border-bottom:0}
 .xq .autob{margin:0}
 .qh{display:flex;align-items:center;gap:10px;margin-bottom:10px}.qh h4{flex:1;margin:0;font-size:15px}

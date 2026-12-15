@@ -329,6 +329,9 @@ class PlanMixin:
             return {"mode": "pv", "why": "done"}
         if sc.get("strategy") == "now":
             return {"mode": "now", "why": "strategy"}
+        # "Smart once" without a departure to plan for: charge this once, sun or not, up to the goal.
+        if sc.get("single"):
+            return {"mode": "now", "why": "single"}
         return {"mode": "pv", "why": "sun"}
 
     @staticmethod
