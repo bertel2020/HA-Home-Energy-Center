@@ -166,7 +166,7 @@ dialog.ask{border:1px solid var(--rule-strong);border-radius:16px;background:var
 dialog.ask::backdrop{background:rgba(0,0,0,.35)}
 dialog.ask h3{margin:0 0 6px;font-size:18px}dialog.ask p{margin:0 0 4px;color:var(--mute)}
 dialog.ask .row{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:12px;background:var(--ink);color:var(--page);font-size:14px;box-shadow:var(--lift);animation:toast .25s}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);box-sizing:border-box;z-index:20;display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:12px;background:var(--ink);color:var(--page);font-size:14px;box-shadow:var(--lift);animation:toast .25s}
 .toast.bad{background:var(--danger-soft);color:var(--danger);border:1px solid var(--danger)}
 @keyframes toast{from{opacity:0;transform:translate(-50%,8px)}}
 @media(prefers-reduced-motion:reduce){.toast{animation:none}}

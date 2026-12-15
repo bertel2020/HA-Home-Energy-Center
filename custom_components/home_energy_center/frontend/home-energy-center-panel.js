@@ -774,6 +774,9 @@ class HomeEnergyCenterPanel extends HTMLElement {
     el.setAttribute("role", bad ? "alert" : "status");
     el.innerHTML = `${uiIcon(bad ? "warn" : "check", 18)}<span>${esc(text)}</span>`;
     this.shadowRoot.appendChild(el);
+    // With unsaved settings the message goes above the save bar, not over its buttons.
+    const bar = this.shadowRoot.querySelector(".savebar")?.getBoundingClientRect();
+    if (bar?.height) el.style.bottom = `${Math.round(window.innerHeight - bar.top + 8)}px`;
     setTimeout(() => el.remove(), bad ? 7000 : 3500);
   }
 
