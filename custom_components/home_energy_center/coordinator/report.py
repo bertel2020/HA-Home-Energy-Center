@@ -81,11 +81,22 @@ class ReportMixin:
             "connected": connected, "max_kw": max_kw, "min_pv_kw": min_pv, "plan": plan,
             "schedule": self._schedule(plan, rate, min_pv),
             # Charged since plugging in, and "now" for an amount while it runs.
-            "plug_kwh": round(self.plug_kwh(), 2), "other_hint": self.other_hint(), "eff": self.eta_info(), "cons": self.cons_info(),
+            "src": self._ev_sources(), "plug_kwh": round(self.plug_kwh(), 2), "other_hint": self.other_hint(), "eff": self.eta_info(), "cons": self.cons_info(),
             "amount": {"kwh": float(self.sched.get("amount_kwh") or 0), "done": round(done, 2)}
             if (done := self.amount_done()) is not None else None,
             "sessions": self._sessions_payload(),
         }
+
+    def _ev_sources(self) -> dict[str, float] | None:
+        """Where the power the car draws comes from right now: shares of solar, battery and grid."""
+        snap = self.data
+        if snap is None or not (snap.ev or 0) > 100:
+            return None
+        parts = {"pv": snap.pv_to_house, "bat": snap.battery_to_house, "grid": snap.grid_to_house}
+        total = sum(parts.values())
+        if total <= 0:
+            return None
+        return {k: round(v / total, 3) for k, v in parts.items()}
 
     def _battery_payload(self) -> dict[str, Any] | None:
         c, inp, s = self.settings(), self.inputs, self.data

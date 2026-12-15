@@ -900,13 +900,24 @@ function viewB(P, ev, sc, m) {
     const h = headline(P, m);
     title = sentence(P, m, h.text, false); detail = h.sub || ""; data = nx ? null : freeRows(P, m, ev);
   }
-  // How the sun stands for the car right now: charging with it, enough for it, or not yet.
+  // What happens right now: charging with its power and where it comes from, or waiting with the sun against its start threshold.
   const sun = P._data.surplus_w, need = ev.min_pv_kw != null ? ev.min_pv_kw * 1000 : null;
   if (p0.known && ev.connected !== false && sun != null && need != null && m.choice !== "off" && !ev.charger?.foreign) {
-    const charging = (ev.w || 0) > 100;
-    const key = charging ? "car.sun.charging" : sun >= need ? "car.sun.enough" : "car.sun.short";
-    const tone = charging || sun >= need ? "" : " low";
-    notes += `<p class="xnote sun${tone}" role="status">${tileIcon("sun").replace("<svg", '<svg width="16" height="16"')}<span>${esc(t(key, { x: P._fmt(sun), need: P._fmt(need), ev: P._fmt(ev.w || 0), pv: P._fmt(Math.min(ev.w || 0, sun)) }))}</span></p>`;
+    const cur = ev.sessions?.current, w = ev.w || 0;
+    if (w > 100) {
+      const src = ev.src, price = P._data.price, since = cur?.start ? m.hm(cur.start) : "";
+      const sub = [cur?.kwh > 0 ? `${P._kwh(cur.kwh, 1)}${since ? ` ${t("car.live.since", { at: since })}` : ""}` : "", price != null ? ct(price, m.lc) : ""].filter(Boolean).join(" · ");
+      const defs = [["pv", "p", "car.live.pv"], ["bat", "b", "car.live.bat"], ["grid", "g", "car.live.grid"]].filter(([k]) => src && src[k] > 0.005);
+      const bar = src ? `<div class="xlsrc" role="img" aria-label="${esc(defs.map(([k, , l]) => `${t(l)} ${P._fmt(w * src[k])}`).join(", "))}">${defs.map(([k, c]) => `<i class="${c}" style="width:${(src[k] * 100).toFixed(1)}%"></i>`).join("")}</div>`
+        + `<div class="xlleg">${defs.map(([k, c, l]) => `<span><i class="${c}"></i>${esc(t(l))} ${esc(P._fmt(w * src[k]))}</span>`).join("")}</div>` : "";
+      notes += `<div class="xlive run" role="status"><div class="xlbig"><b>${esc(P._fmt(w))}</b><span>${esc(sub)}</span></div>${bar}</div>`;
+    } else {
+      // The mark stands at 60 % of the bar: how far the surplus is from where charging starts.
+      const fill = Math.min(100, sun / (need / 0.6) * 100), enough = sun >= need;
+      const when = !enough && p0.pv_first ? `<p class="xlmsg">${esc(t("car.live.from", { when: whenText(p0.pv_first) }))}</p>` : "";
+      notes += `<div class="xlive" role="status"><div class="xlgauge"><i style="width:${fill.toFixed(1)}%"></i><u style="left:60%"></u></div>`
+        + `<div class="xlgl"><span>${esc(t("car.live.sun", { x: P._fmt(sun) }))}</span><span>${esc(t("car.live.start", { need: P._fmt(need) }))}</span></div>${when}</div>`;
+    }
   }
   let view = "", more = "";
   if (data) {
@@ -1109,6 +1120,16 @@ export const CARX_STYLE = `
 @keyframes xpulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
 @media (prefers-reduced-motion:reduce){.cbar .pl.mv,.cbar.chg .edge,.carh .cst.pill.on i{animation:none}}
 @media (max-width:600px){.carh{align-items:flex-start}.xhero .xn{font-size:25px}.xhero .xn u{font-size:15px}.xwhen{align-items:flex-start;text-align:left;width:100%}.xbhint{text-align:left}}
+.xlive{margin-top:10px;padding-top:8px;border-top:1px solid color-mix(in srgb,var(--ev) 18%,var(--rule))}
+.xlbig{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.xlbig b{font-size:24px;font-variant-numeric:tabular-nums}.xlbig span{font-size:13px;color:var(--mute)}
+.xlsrc{display:flex;height:12px;margin-top:8px;border-radius:6px;overflow:hidden;background:var(--surface-alt)}
+.xlsrc i,.xlleg i{display:block}.xlsrc i.p,.xlleg i.p{background:var(--pv)}.xlsrc i.b,.xlleg i.b{background:var(--ev)}.xlsrc i.g,.xlleg i.g{background:var(--grid)}
+.xlleg{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.xlleg span{display:inline-flex;align-items:center;gap:5px}.xlleg i{width:8px;height:8px;border-radius:2px}
+.xlgauge{position:relative;height:12px;border-radius:6px;background:var(--surface-alt)}.xlgauge i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--pv)}
+.xlgauge u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);text-decoration:none}
+.xlgl{display:flex;justify-content:space-between;gap:10px;margin-top:4px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.xlmsg{margin:6px 0 0;font-size:13px;color:var(--mute)}
 .xnote.warn{color:var(--warnc);font-weight:600}
 .xnote{display:flex;align-items:center;gap:6px;margin:8px 0 0;font-size:13px;color:var(--mute)}.xnote.sun svg{flex:none;color:var(--pv)}.xnote.sun.low svg{opacity:.45}
 .xq{padding:14px 0;border-bottom:1px solid var(--rule)}.xq:last-child{border-bottom:0}
