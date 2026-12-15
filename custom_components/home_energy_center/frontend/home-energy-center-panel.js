@@ -2165,7 +2165,12 @@ class HomeEnergyCenterPanel extends HTMLElement {
       } else if (k.startsWith("pv")) {
         body = big(st.na ? null : st.value, t(st.state === "on" ? "sh.pvOn" : "sh.pvIdle"))
           + this._pvFigures(d, st.id, st.value, st.peak, series)
-          + (s.pv_total > 0 ? `<h4>${esc(t("sh.sunGoes"))}</h4>${this._mix([{ n: t("n.house"), c: "pv", w: s.pv_to_house }, { n: t("n.batIn"), c: "pv", w: s.pv_to_battery }, { n: t("n.feedIn"), c: "pv", w: s.pv_to_grid }], true)}` : "")
+          + (() => { // The balcony modules charge their own storage (shown there), so they are not part of what this array does.
+            const dc = s.bank_dc || 0, rest = (s.pv_total || 0) - dc;
+            if (!(rest > 0 && st.value > 0)) return "";
+            const f = Math.min(1, st.value / rest), onlyBal = !d.sources?.battery && d.sources?.balcony;
+            return `<h4>${esc(t("sh.sunGoes"))}</h4>${this._mix([{ n: t("n.house"), c: "pv", w: s.pv_to_house * f }, { n: onlyBal ? t("n.balIn") : t("n.batIn"), c: "pv", w: Math.max(0, s.pv_to_battery - dc) * f }, { n: t("n.feedIn"), c: "pv", w: s.pv_to_grid * f }], true)}`;
+          })()
           + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, "pv", st.label)}` : "");
       } else if (st.gid) {
         const share = s.house > 0 && st.value > 0 ? t("st.ofHouse", { p: Math.round(Math.min(1, st.value / s.house) * 100) }) : "";
