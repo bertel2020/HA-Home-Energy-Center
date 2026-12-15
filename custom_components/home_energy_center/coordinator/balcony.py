@@ -17,7 +17,7 @@ from ..const import (
     CONF_BALCONY_PV, CONF_BALCONY_RESERVE, CONF_BALCONY_SOC, CONF_BALCONY_TEMP,
 )
 from ..bank import BankHour, control_option, decide as bank_decide, full_level, let_go_option, plan_day, plan_rows
-from .. import repairs
+from .. import noxcast, repairs
 from ..history import async_entry_forecast
 from ..roles import bank_power
 from ..planner import hours_until_reserve
@@ -75,6 +75,13 @@ class BalconyMixin:
             return None
         if self._bank_fc_read is not None and mono - self._bank_fc_read < BANK_FORECAST_S:
             return self._bank_fc
+        if noxcast.is_noxcast(self.hass, eid):
+            # One Noxcast entry holds all systems, its sum would count the roof too: read this system's hours.
+            own = noxcast.system_forecast(self.hass, eid)
+            if own is None:  # not there yet, after a restart: keep what is known and look again next time
+                return self._bank_fc
+            self._bank_fc, self._bank_fc_read = own, mono
+            return own
         self._bank_fc_read = mono
         entry = er.async_get(self.hass).async_get(eid)
         self._bank_fc = await async_entry_forecast(self.hass, entry.config_entry_id) if entry and entry.config_entry_id else None

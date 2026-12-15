@@ -15,6 +15,7 @@ from ..const import (
     SCHEDULE_LOG_SIZE,
 )
 from ..calibrate import cautious
+from .. import noxcast
 from ..prices import hourly_co2
 from ..planner import (
     GREEN, STRATEGIES, SurplusHour, charge_schedule, plan_summary, next_appointment, range_km, slots_from_hours, soc_for_km,
@@ -267,8 +268,13 @@ class PlanMixin:
         return out
 
     def cautious_share(self) -> tuple[float, int]:
-        """How much of the forecast a poor day still brings (learned from the own roof), and from how many days."""
-        return cautious(self.forecast_log.rows, dt_util.utcnow(), dt_util.get_default_time_zone())
+        """How much of the forecast a poor day still brings, and from how many days that is learned.
+
+        Learned from the own roof; Noxcast's range is better, it knows how sure the weather ahead is.
+        """
+        share, days = cautious(self.forecast_log.rows, dt_util.utcnow(), dt_util.get_default_time_zone())
+        ranged = noxcast.poor_day_share(self.hass, self.forecast_log.source)
+        return (share if ranged is None else ranged), days
 
     def strategies(self) -> tuple[str, ...]:
         """The ways to charge on offer: "green" too when a sensor tells how clean grid power is."""

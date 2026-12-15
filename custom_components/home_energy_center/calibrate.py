@@ -45,8 +45,21 @@ def _key(t: datetime) -> str:
 class ForecastLog:
     """Forecast and measured yield per hour (Wh): {iso hour (UTC): [forecast, measured or None]}."""
 
-    def __init__(self, rows: dict[str, list[Any]] | None = None) -> None:
+    def __init__(self, rows: dict[str, list[Any]] | None = None, source: list[str] | None = None) -> None:
         self.rows: dict[str, list[Any]] = dict(rows or {})
+        self.source = source  # the forecast entries the rows come from; None: not known (kept before this was stored)
+
+    def data(self) -> dict[str, Any]:
+        return {"rows": self.rows, "source": self.source}
+
+    def use(self, source: list[str]) -> bool:
+        """Start over when the forecast comes from somewhere else: its errors are not the old one's."""
+        if not source or source == self.source:
+            return False
+        if self.source is not None:
+            self.rows = {}
+        self.source = source
+        return True
 
     def record(self, now: datetime, forecast: dict[datetime, float]) -> bool:
         """Keep the latest forecast of each hour that has not ended yet. True: something changed."""

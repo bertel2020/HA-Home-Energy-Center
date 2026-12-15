@@ -12,7 +12,7 @@ from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er, selector as sel
 
-from . import rates
+from . import noxcast, rates
 from .const import (
     CONF_BATTERY_SOC_LIMIT,
     CONF_GRID_CURRENT, CONF_GRID_FUSE, CONF_GRID_LIMIT,
@@ -296,7 +296,8 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
         entry = er.async_get(hass).async_get(data[CONF_BALCONY_FORECAST])
         if hass.states.get(data[CONF_BALCONY_FORECAST]) is None:
             errors[CONF_BALCONY_FORECAST] = "entity_not_found"
-        elif entry is None or not entry.config_entry_id:
+        elif entry is None or not entry.config_entry_id or (
+                noxcast.is_noxcast(hass, entry.entity_id) and not noxcast.is_forecast(hass, entry.entity_id)):
             errors[CONF_BALCONY_FORECAST] = "no_forecast_entry"
     if data.get(CONF_BALCONY_OUTPUT):
         st = hass.states.get(data[CONF_BALCONY_OUTPUT])

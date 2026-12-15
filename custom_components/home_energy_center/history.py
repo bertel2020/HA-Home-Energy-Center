@@ -28,6 +28,7 @@ from .const import (
     CONF_EV_SOC, CONF_EV_WEATHER, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE_ENTITY,
     CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY, CONF_PV_EXTRAS, CONF_PV_POWER, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT, PRICE_UNITS, CONF_DYN_VAT, DEFAULT_DYN_VAT,
 )
+from . import noxcast
 from .calibrate import KEEP, LIVE_WINDOW, follow, live_factor, tuned
 from .heating import day_mean, scale
 from .model import Inputs, Snapshot, compute
@@ -485,25 +486,30 @@ async def async_statistics(
     return out
 
 
-async def _async_solar_forecast(hass: HomeAssistant) -> Series:
-    """Sum of the solar forecasts configured in the energy dashboard, in Wh per hour."""
+async def async_forecast_sources(hass: HomeAssistant) -> list[str]:
+    """The forecast entries chosen in the energy dashboard that still exist."""
     if "energy" not in hass.config.components:
-        return {}
+        return []
     try:
         from homeassistant.components.energy.data import async_get_manager  # noqa: PLC0415
     except ImportError:
-        return {}
+        return []
     manager = await async_get_manager(hass)
     if not manager.data:
-        return {}
-    entry_ids = {
+        return []
+    return sorted({
         eid
         for source in manager.data["energy_sources"]
         if source["type"] == "solar"
         for eid in source.get("config_entry_solar_forecast") or []
-    }
+        if hass.config_entries.async_get_entry(eid) is not None
+    })
+
+
+async def _async_solar_forecast(hass: HomeAssistant, sources: list[str]) -> Series:
+    """Sum of the solar forecasts configured in the energy dashboard, in Wh per hour."""
     total: Series = {}
-    for entry_id in entry_ids:
+    for entry_id in sources:
         for t, wh in (await async_entry_forecast(hass, entry_id) or {}).items():
             total[t] = total.get(t, 0.0) + wh
     return total
@@ -737,8 +743,9 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     start = min(today - timedelta(days=PROFILE_DAYS), today - timedelta(days=1))
     other = {conf.get(CONF_BATTERY_SOC), conf.get(CONF_BALCONY_SOC), conf.get(CONF_EV_SOC), conf.get(CONF_PRICE_ENTITY), conf.get(CONF_DYN_PRICE_ENTITY)} - {None}
     means = await async_statistics(hass, conf, start, now, other=other)
-    forecast = await _async_solar_forecast(hass)
-    cal = calibrate_forecast(coordinator, conf, means, forecast, now, tz)
+    sources = await async_forecast_sources(hass)
+    forecast = await _async_solar_forecast(hass, sources)
+    cal = calibrate_forecast(coordinator, conf, means, forecast, now, tz, sources)
     if cal is not None:
         forecast = tuned(forecast, cal, tz)
     snow = await async_snow(hass, coordinator, now, tz)
@@ -767,6 +774,7 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     result["forecast"]["live"] = None if live is None else round(live, 2)
     result["forecast"]["temp"] = {name: shift.get(now.astimezone(tz).date() + timedelta(days=i)) for i, name in enumerate(("today", "tomorrow"))}
     result["forecast"]["snow"] = [{"id": e, "days": [d.isoformat() for d in s["days"]]} for e, s in snow.items()]
+    result["forecast"]["noxcast"] = noxcast.details(hass, sources, result["forecast"])
     result["available"] = True
     result["generated"] = now.isoformat()
     return result
@@ -918,7 +926,7 @@ async def async_live_factor(hass: HomeAssistant, coordinator: Any, means: dict[s
 
 
 def calibrate_forecast(coordinator: Any, conf: dict[str, Any], means: dict[str, Series], forecast: Series,
-                       now: datetime, tz: tzinfo) -> dict[str, Any] | None:
+                       now: datetime, tz: tzinfo, sources: list[str]) -> dict[str, Any] | None:
     """Log the raw forecast, put the measured yield next to past hours, and return the learnt factors."""
     log = getattr(coordinator, "forecast_log", None)
     pv_ids = all_pv(conf)
@@ -929,7 +937,8 @@ def calibrate_forecast(coordinator: Any, conf: dict[str, Any], means: dict[str, 
         vals = [means.get(e, {}).get(t) for e in pv_ids]
         return None if any(v is None for v in vals) else sum(max(0.0, v) for v in vals)
 
-    changed = log.record(now.astimezone(dt_util.UTC), forecast)
+    changed = log.use(sources)
+    changed = log.record(now.astimezone(dt_util.UTC), forecast) or changed
     changed = log.settle(now.astimezone(dt_util.UTC), measured) or changed
     if changed:
         coordinator.save_forecast_log()

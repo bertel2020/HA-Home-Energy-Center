@@ -315,7 +315,8 @@ class HomeEnergyCenterCoordinator(
             self.plug_log = PlugLog(done.get("plug"))
         fc = await self._forecast_store.async_load()
         if isinstance(fc, dict) and isinstance(fc.get("rows"), dict):
-            self.forecast_log = ForecastLog(fc["rows"])
+            source = fc.get("source")
+            self.forecast_log = ForecastLog(fc["rows"], source if isinstance(source, list) else None)
         load = await self._load_store.async_load()
         if isinstance(load, dict) and isinstance(load.get("rows"), dict):
             self.load_log = LoadLog(load["rows"])
@@ -342,7 +343,7 @@ class HomeEnergyCenterCoordinator(
 
     @callback
     def save_forecast_log(self) -> None:
-        self._forecast_store.async_delay_save(lambda: {"rows": self.forecast_log.rows}, 60)
+        self._forecast_store.async_delay_save(lambda: self.forecast_log.data(), 60)
 
     @callback
     def save_load_log(self) -> None:

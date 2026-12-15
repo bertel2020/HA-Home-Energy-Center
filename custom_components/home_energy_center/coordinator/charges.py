@@ -204,7 +204,7 @@ class ChargesMixin:
     async def async_save_sessions(self) -> None:
         """Write the charging sessions and the forecast log now; on unload, so a reload loses nothing."""
         await self._sessions_store.async_save(self._session_data())
-        await self._forecast_store.async_save({"rows": self.forecast_log.rows})
+        await self._forecast_store.async_save(self.forecast_log.data())
         await self._load_store.async_save({"rows": self.load_log.rows})
 
     def all_sessions(self) -> list[dict[str, Any]]:

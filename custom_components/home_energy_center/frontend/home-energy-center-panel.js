@@ -2010,6 +2010,18 @@ class HomeEnergyCenterPanel extends HTMLElement {
     };
   }
 
+  // What Noxcast adds to a day: how sure the forecast is, when something shades the modules, how far off it was lately.
+  _noxNote(n, today) {
+    if (!n) return "";
+    const band = today ? n.today : n.tomorrow, kwh = (v) => this._kwh(v);
+    const said = [
+      band && band[1] - band[0] >= 0.1 ? t(today ? "nox.today" : "nox.tomorrow", { a: kwh(band[0]).replace(" kWh", ""), b: kwh(band[1]) }) : "",
+      ...(today ? n.shade || [] : []).map((s) => t("nox.shade", { name: s.name, times: s.times.map(([a, b]) => `${a}–${b}`).join(", ") })),
+      n.error ? t("nox.error", { p: n.error.percent, days: n.error.days }) : "",
+    ].filter(Boolean);
+    return said.map((x) => `<p class="sub">${esc(x)}</p>`).join("");
+  }
+
   // The detail behind a tile of the outlook: a day's sun, the sunniest or the cheapest hours.
   _aheadSheet(kind) {
     const h = this._hist;
@@ -2044,7 +2056,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       return {
         title: t(today ? "ahead.sunToday" : "ahead.sunTom"), ic: "sun", col: "pv",
         body: (chart ? `<p class="sub">${esc(t(today ? "ahead.noteToday" : "ahead.noteTom"))}</p>${chart}` : "")
-          + stats(figures) + (mix ? `<h4>${esc(t("ahead.where"))}</h4>${mix}` : ""),
+          + stats(figures) + this._noxNote(f.noxcast, today) + (mix ? `<h4>${esc(t("ahead.where"))}</h4>${mix}` : ""),
         acts: today ? [`<button type="button" class="btn" data-act="goto" data-tab="bilanz">${esc(t("tab.balance"))}</button>`] : [],
       };
     }
