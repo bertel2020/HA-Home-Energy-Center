@@ -498,7 +498,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "sched.title": "Laden nach Bedarf", "sched.about": "Rechnet aus Sonnenprognose, Strompreisen und Wallbox-Leistung, wann das Auto lädt, damit es zur nächsten Abfahrt das Ziel erreicht. Abfahrten kommen aus dem Wochenplan oder von einem einzelnen Tag mit eigener Zeit. Sonnenstrom kostet dabei die entgangene Einspeisevergütung. Gerechnet ohne Ladeverluste.",
   "sched.saved": "Gespeichert.",
   "sched.next": ({ when }) => `Nächste Abfahrt ${when}`, "sched.src.once": "abweichender Tag", "sched.src.week": "Wochenplan",
-  "sched.noNext": "Keine Abfahrt", "sched.noNextHow.sun": "Das Auto lädt mit Sonne, mit Netzstrom nur unter der Preisgrenze.", "sched.noNextHow.single": "Lädt einmal bis zum Ziel, danach bleibt es aus.", "sched.noNextHow.now": "Das Auto lädt sofort, wenn es eingesteckt ist.",
+  "sched.noNext": "Keine Abfahrt", "sched.noNextHow.sun": "Das Auto lädt mit Sonne, mit Netzstrom nur unter der Preisgrenze.", "sched.noNextHow.single": "Danach bleibt es aus.", "sched.noNextHow.now": "Das Auto lädt sofort, wenn es eingesteckt ist.",
   "sched.nowDoes": ({ m, why }) => `Gerade: ${m}, ${why}`,
   "sched.mode.off": "warten", "sched.mode.pv": "nur Sonne", "sched.mode.now": "sofort laden",
   "sched.why.hold": "Aus gewählt", "sched.why.min": "unter dem Mindeststand", "sched.why.short": "sonst reicht die Zeit nicht", "sched.why.plan": "so steht es im Plan", "sched.why.done": "das Ziel ist erreicht",

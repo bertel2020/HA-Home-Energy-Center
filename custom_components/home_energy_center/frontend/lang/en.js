@@ -485,7 +485,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "sched.title": "Charge when needed", "sched.about": "Works out from the solar forecast, power prices and wallbox power when the car charges so it reaches the goal by the next departure. Departures come from the weekly plan or from a single day with its own time. Solar power costs the feed-in tariff it would have earned. Calculated without charging losses.",
   "sched.saved": "Saved.",
   "sched.next": ({ when }) => `Next departure ${when}`, "sched.src.once": "a day of its own", "sched.src.week": "weekly plan",
-  "sched.noNext": "No departure", "sched.noNextHow.sun": "The car charges with solar, from the grid only below the price limit.", "sched.noNextHow.single": "Charges once up to the goal, then it stays off.", "sched.noNextHow.now": "The car charges right away when plugged in.",
+  "sched.noNext": "No departure", "sched.noNextHow.sun": "The car charges with solar, from the grid only below the price limit.", "sched.noNextHow.single": "Then it stays off.", "sched.noNextHow.now": "The car charges right away when plugged in.",
   "sched.nowDoes": ({ m, why }) => `Right now: ${m}, ${why}`,
   "sched.mode.off": "waiting", "sched.mode.pv": "solar only", "sched.mode.now": "charging now",
   "sched.why.hold": "Off chosen", "sched.why.min": "below the minimum level", "sched.why.short": "otherwise time runs out", "sched.why.plan": "as planned", "sched.why.done": "the goal is reached",
