@@ -1243,12 +1243,9 @@ class HomeEnergyCenterPanel extends HTMLElement {
         : [{ c: "grid", w: s.grid_import ?? 0, share: 1, na: gridNa, title: `${t("n.grid")} → ${t("n.house")}: ${gridNa ? t("estimated") : fmt(s.grid_import)}`, tags: [] }],
     });
 
-    // Consumers carry one lane per origin, in the proportions of the house mix.
-    const origin = (name, w, na) => [
-      { c: "pv", s: mix.sun, tags: pvTags, n: t("n.sun") },
-      { c: "bat", s: mix.battery, tags: batTags, n: t("n.bat") },
-      { c: "grid", s: mix.grid, tags: ["grid"], n: t("n.grid"), na: gridNa },
-    ].filter((l) => l.s > 0.01).map((l) => ({ c: l.c, w: w * l.s, share: l.s, na: l.na || na, tags: l.tags, title: `${l.n} → ${name}: ${l.na ? t("estimated") : fmt(w * l.s)}` }));
+    // A consumer has no measured origin: the house mix is the same for every device, so showing it per device would
+    // only look like a measurement. Its strand is neutral; only the car gets a solar lane, and only when surplus charging says so.
+    const origin = (name, w, na) => [{ c: "mute", neutral: true, w, share: 1, na, tags: [...pvTags, ...batTags, "grid"], title: `${name}: ${na ? t("estimated") : fmt(w)}` }];
     const ofHouse = (w) => (s.house > 0 && w > 0 ? t("st.ofHouse", { p: Math.round(Math.min(1, w / s.house) * 100) }) : "");
     let consumers = d.consumers.map((c, i) => ({ k: `c${i}`, i, id: c.id, label: c.name, sub: ofHouse(c.w), value: c.w ?? 0, na: c.w == null, icon: ICONS[c.sym] ? c.sym : guessIcon(c.icon, c.name, c.id), c: "ink",
       series: this._series((e) => e.consumers?.[i]), lanes: origin(c.name, c.w ?? 0, c.w == null), group: c.group, idx: [i] }));
@@ -1298,7 +1295,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const destinations = [...consumers, ...sources.filter((st) => st.dir === "out")];
     for (const st of sources.filter((source) => source.dir === "in")) {
       for (const lane of st.lanes) lane.tags.push(...destinations
-        .filter((target) => target.lanes.some((part) => part.w > 0 && part.c === lane.c && part.tags.includes(st.k)))
+        .filter((target) => target.lanes.some((part) => part.w > 0 && (part.neutral || part.c === lane.c) && part.tags.includes(st.k)))
         .map((target) => target.k));
     }
 
@@ -1312,6 +1309,14 @@ class HomeEnergyCenterPanel extends HTMLElement {
         if (!["bat", "bal", "grid", "ev"].includes(st.k) || (st.sunAc != null && st.sunAc < 50)) continue;
         st.grp = "sur";
         for (const lane of st.lanes) if (lane.c === "pv") lane.tone = "ok";
+      }
+      // The car is steered by the surplus: what it takes from it is solar by cause, the rest stays neutral.
+      const car = destinations.find((st) => st.k === "ev");
+      const carSun = Math.min(sur, evW);
+      if (car && !car.na && carSun >= 50 && evW > 0) {
+        car.lanes = [{ c: "pv", w: carSun, share: carSun / evW, tone: "ok", tags: pvTags, title: `${t("n.sun")} → ${car.label}: ${fmt(carSun)}` },
+          ...(evW - carSun > 0 ? [{ ...car.lanes[0], w: evW - carSun }] : [])];
+        for (const st of sources) if (st.dir === "in") for (const lane of st.lanes) if (lane.c === "pv" && !lane.tags.includes("ev")) lane.tags.push("ev");
       }
     }
     const hidden = bank ? dc : 0; // one tile with its modules: what stays in it is on no line
@@ -2162,7 +2167,6 @@ class HomeEnergyCenterPanel extends HTMLElement {
       } else if (st.gid) {
         const share = s.house > 0 && st.value > 0 ? t("st.ofHouse", { p: Math.round(Math.min(1, st.value / s.house) * 100) }) : "";
         body = big(st.na ? null : st.value, st.na ? t("na") : share || (st.value > 0 ? "" : t("sh.nothing")))
-          + (lanes.length ? `<h4>${esc(t("sh.comesFrom"))}</h4>${this._mix(lanes.map((l) => ({ n: NAMES[l.na ? "idle" : l.c], c: l.na ? "idle" : l.c, w: l.w })), true)}` : "")
           + this._groupFigures(st, d, kwh)
           + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, col, st.label)}` : "");
         if (this._hass?.user?.is_admin) acts.push(`<button type="button" class="btn" data-act="editgroup" data-g="${esc(st.gid)}">${uiIcon("pen", 18)}${esc(t("grp.edit"))}</button>`);
@@ -2170,7 +2174,6 @@ class HomeEnergyCenterPanel extends HTMLElement {
         const ev = k === "ev" ? this._data.ev : null, p = ev?.plan;
         const share = s.house > 0 && st.value > 0 ? t("st.ofHouse", { p: Math.round(Math.min(1, st.value / s.house) * 100) }) : "";
         body = big(st.na ? null : st.value, st.na ? t("na") : share || (st.value > 0 ? "" : t("sh.nothing")))
-          + (lanes.length ? `<h4>${esc(t("sh.comesFrom"))}</h4>${this._mix(lanes.map((l) => ({ n: NAMES[l.na ? "idle" : l.c], c: l.na ? "idle" : l.c, w: l.w })), true)}` : "")
           + `<div class="stats">${counted ? this._stat(t("sh.soFar"), this._kwh(counted.today, 2), this._money(counted.today_eur)) + this._stat(t("sh.month"), this._kwh(counted.month), this._money(counted.month_eur)) : kwh != null ? this._stat(t("sh.soFar"), this._kwh(kwh, 2)) : ""}`
           + (ev && ev.soc != null ? this._stat(t("sh.soc"), `${Math.round(ev.soc)} %`, p?.km_now != null ? `≈ ${p.km_now.toLocaleString(this._lang)} km` : "") : "")
           + (ev && ev.target != null ? this._stat(t("sh.target"), `${Math.round(ev.target)} %`) : "")
@@ -4058,8 +4061,8 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const max = Math.max(1, ...consumers.map((c) => c.value), ...sources.map((x) => x.w));
     const row = (name, c, w, parts) => `<div class="lrow"><div class="lh"><span><i style="--c:var(--${c})"></i>${esc(name)}</span><b>${esc(fmt(w))}</b></div>`
       + `<div class="lbar"><div style="width:${(w / max * 100).toFixed(1)}%">${parts.map(([pc, pw]) => `<i style="flex-grow:${pw};background:var(--${pc === "house" ? "mute" : pc})"></i>`).join("")}</div></div>`
-      + `<p>${parts.map(([pc, pw]) => `${NAME[pc] || pc} ${esc(fmt(pw))}`).join(", ")}</p></div>`;
-    const line = (c) => row(c.label, c.c === "ink" ? "mute" : c.c, c.value, c.lanes.filter((l) => l.w > 0).map((l) => [l.na ? "idle" : l.c, l.w]));
+      + (parts.every(([pc]) => pc === "house") ? "" : `<p>${parts.map(([pc, pw]) => `${NAME[pc] || pc} ${esc(fmt(pw))}`).join(", ")}</p>`) + "</div>";
+    const line = (c) => row(c.label, c.c === "ink" ? "mute" : c.c, c.value, c.lanes.filter((l) => l.w > 0).map((l) => [l.neutral ? "house" : l.na ? "idle" : l.c, l.w]));
     const idleNote = (list) => {
       const names = list.filter((c) => !(c.value > 0) || c.na).map((c) => c.label);
       return names.length ? `<p class="rest">${esc(t("who.idle", { list: names.join(", ") }))}</p>` : "";

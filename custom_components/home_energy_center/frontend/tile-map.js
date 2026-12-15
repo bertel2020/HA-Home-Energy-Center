@@ -433,16 +433,6 @@ export class TileMap {
     const label = this._label(s, target);
     const status = s.k === "ev" ? s.pill : !target && (s.k === "grid" || STORAGE.has(s.k)) ? s.pill : "";
     const caption = s.k === "ev" ? s.caption : !target || ["bat", "bal", "grid", "rest", "more"].includes(s.k) ? s.sub : "";
-    const parts = target && !s.na ? s.lanes.filter((lane) => lane.w > 0) : [];
-    const origin_ = (lane) => this._t(({ pv: "n.sun", bat: "n.bat", grid: lane.na ? "n.gridEst" : "n.grid" })[lane.c]);
-    const tone = (lane) => lane.na ? "idle" : lane.c;
-    const mixLabel = parts.map((lane) => `${origin_(lane)} ${this.opts.fmt(lane.w)}`).join(", ");
-    const mixTotal = parts.reduce((sum, lane) => sum + lane.w, 0);
-    const own = parts.filter((lane) => lane.c === "pv" || lane.c === "bat").reduce((sum, lane) => sum + lane.w, 0);
-    const est = parts.some((lane) => lane.na);
-    const origin = !parts.length || caption ? "" : `<span class="tile-origin" title="${esc(mixLabel)}"><span class="mb" aria-hidden="true">`
-      + parts.map((lane) => `<i style="--origin:var(--${tone(lane)});flex:${lane.w / mixTotal * 100}"></i>`).join("")
-      + `</span><span class="vh">${esc(this._t("tiles.own", { p: `${est ? "≈ " : ""}${Math.round(own / mixTotal * 100)}` }))}</span></span>`;
     const text = s.na ? this._t("na") : this.opts.fmt(s.value);
     const [num, unit] = s.na ? [this._t("offline"), ""] : splitUnit(text);
     const value = `<span class="tv"><b${s.na ? ' class="na"' : ""}>${esc(num)}</b>${unit ? `<span>${esc(unit)}</span>` : ""}</span>`;
@@ -463,11 +453,11 @@ export class TileMap {
     el.style.setProperty("--c", `var(--${color})`);
     const bank = !target && s.bank ? this._bank(s.bank) : null;
     el.classList.toggle("combo", !!bank);
-    el.setAttribute("aria-label", [label, text, status, caption || (s.gid ? s.sub : ""), STORAGE.has(s.k) && s.soc != null ? this._t("sh.batAria", { p: `${Math.round(s.soc)} %` }) : "", mixLabel, bank?.label].filter(Boolean).join(", "));
+    el.setAttribute("aria-label", [label, text, status, caption || (s.gid ? s.sub : ""), STORAGE.has(s.k) && s.soc != null ? this._t("sh.batAria", { p: `${Math.round(s.soc)} %` }) : "", bank?.label].filter(Boolean).join(", "));
     el.title = label;
     el.innerHTML = `<span class="jw">${icon(s.icon)}</span><span class="tile-body"><span class="tile-label"><span class="nm">${esc(label)}</span>`
       + (status ? `<span class="tile-status">${esc(status)}</span>` : "") + "</span>"
-      + (inline ? "" : value) + (groupLine || socLine || (caption ? `<small>${esc(caption)}</small>` : origin)) + "</span>"
+      + (inline ? "" : value) + (groupLine || socLine || (caption ? `<small>${esc(caption)}</small>` : "")) + "</span>"
       + (inline ? value : "") + extra + (bank?.html || "");
   }
 
