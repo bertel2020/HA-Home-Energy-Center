@@ -245,12 +245,10 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
 .ln .cl{opacity:var(--line-a)}
 .ln .port{stroke:var(--tile);stroke-width:2}
 .ln .seat{stroke:var(--disc);stroke-width:2}
-/* Comets: a lighter shade of the line's own colour, so they read as light on the line, not as a gap */
-.ln .cm{fill:color-mix(in srgb,var(--dc),#fff 55%);opacity:.95;filter:drop-shadow(0 0 3px color-mix(in srgb,var(--dc) 70%,transparent))}
-.ln .wire.neutral .cm{fill:#fff;opacity:.9;filter:none}
+/* Points of light travel along every strand, faster when more flows */
+.ln .cm{fill:#fff;opacity:.9}
 .ln .wire.neutral .hl{opacity:calc(var(--glow-a) * .2)}
-.ln .wire.neutral .port{opacity:.5}
-:host([dark]) .ln .cm{fill:color-mix(in srgb,var(--dc),#fff 45%)}
+.ln .wire.neutral .port,.ln .wire.neutral .seat{opacity:.45}
 .ln .wire.dim .cm,.tm.paused .ln .cm,#map.fc .ln .cm{display:none}
 #map.fc .ln{opacity:.83}
 #map.fc .ln .hl{display:none}
@@ -588,10 +586,10 @@ export class TileMap {
           grad.setAttribute("x2", f(out ? x : hx));
           grad.children[0].style.stopColor = `var(--${color})`;
           grad.children[1].style.stopColor = `var(--${to})`;
-          // A neutral strand fades from the hub towards its device and carries round points of light.
+          // Every strand fades a little in the direction of the flow; a neutral one (no known origin) more.
           g.classList.toggle("neutral", !!lane.neutral);
-          grad.children[0].style.stopOpacity = lane.neutral ? ".75" : "";
-          grad.children[1].style.stopOpacity = lane.neutral ? ".22" : "";
+          grad.children[0].style.stopOpacity = lane.neutral ? ".75" : "1";
+          grad.children[1].style.stopOpacity = lane.neutral ? ".22" : ".7";
           halo.setAttribute("d", d);
           halo.setAttribute("stroke-width", (th + 6).toFixed(1));
           line.setAttribute("d", d);
@@ -607,9 +605,8 @@ export class TileMap {
           const t = dur(lane.w);
           comets.forEach((cm, n) => {
             cm.style.display = moving ? "" : "none";
-            cm.setAttribute("rx", lane.neutral ? Math.max(2.2, th / 3).toFixed(1) : Math.min(14, 6 + th).toFixed(1));
-            cm.setAttribute("ry", lane.neutral ? Math.max(2.2, th / 3).toFixed(1) : Math.min(3.2, th / 2.6 + 1).toFixed(1));
-            cm.style.setProperty("--dc", `var(--${to})`);
+            cm.setAttribute("rx", Math.max(2.2, th / 3).toFixed(1));
+            cm.setAttribute("ry", Math.max(2.2, th / 3).toFixed(1));
             const motion = cm.firstElementChild;
             // Only touch the motion when something really changed, so the comets glide on.
             if (motion.getAttribute("path") !== d) motion.setAttribute("path", d);
