@@ -97,6 +97,7 @@ class Charger:
     up_since: float | None = None
     down_since: float | None = None
     switched_at: float | None = None
+    prev_mode: str | None = None  # the mode of the run before: coming from grid charging, the sun has no wait to bridge
 
     def reset(self) -> None:
         self.enough_since = self.short_since = None  # the phase timers run on: minpv decides afresh every time
@@ -136,6 +137,10 @@ class Charger:
         is_on: bool, full: bool,
     ) -> Decision:
         """Whether to charge and with which current. now: monotonic seconds."""
+        # From "smallest current" or "now" back to sun only: nothing of the sun's charge is there to hold on to
+        # through a cloud, so without enough sun it stops at once instead of running on for the wait.
+        from_grid = self.prev_mode in ("minpv", "now") and mode == "pv"
+        self.prev_mode = mode
         if mode == "off" or full:
             self.reset()
             return Decision(False, min_a)
@@ -157,6 +162,9 @@ class Charger:
             return Decision(True, max(min_a, min(max_a, amps)))
         self.enough_since = None
         if not is_on:
+            return Decision(False, min_a)
+        if from_grid:
+            self.short_since = None
             return Decision(False, min_a)
         if self.short_since is None:
             self.short_since = now

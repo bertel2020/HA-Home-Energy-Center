@@ -198,3 +198,23 @@ def test_fallback_follows_the_mode_unless_chosen():
     assert failsafe_args("stop", 6, 120) == (120, 0)
     assert failsafe_args("min", 6, 120) == (120, 6)
     assert failsafe_args("keep", 6, 120) == (0, 0)
+
+
+def test_back_to_sun_only_from_grid_charging_stops_at_once_without_sun():
+    """Once -> always: the car ran on grid power, so too little sun means no wait before it stops."""
+    c = Charger()
+    assert c.decide(mode="minpv", now=0, avail_w=500, is_on=True, **KW).on is True
+    assert c.decide(mode="pv", now=1, avail_w=500, is_on=True, **KW) == Decision(False, 6)
+
+
+def test_back_to_sun_only_with_enough_sun_keeps_charging():
+    c = Charger()
+    c.decide(mode="now", now=0, avail_w=0, is_on=True, **KW)
+    assert c.decide(mode="pv", now=1, avail_w=20000, is_on=True, **KW).on is True
+
+
+def test_sun_charging_still_bridges_a_cloud_with_the_wait():
+    c = Charger()
+    c.decide(mode="pv", now=0, avail_w=20000, is_on=True, **KW)
+    assert c.decide(mode="pv", now=1, avail_w=500, is_on=True, **KW).on is True
+    assert c.decide(mode="pv", now=STOP_DELAY_S + 2, avail_w=500, is_on=True, **KW).on is False
