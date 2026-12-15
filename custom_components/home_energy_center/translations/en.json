@@ -16,7 +16,7 @@
         "name": "House consumption"
       },
       "unmetered_power": {
-        "name": "Unmetered consumption"
+        "name": "Other consumption"
       },
       "self_sufficiency": {
         "name": "Self-sufficiency"

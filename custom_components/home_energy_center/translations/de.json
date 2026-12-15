@@ -16,7 +16,7 @@
         "name": "Hausverbrauch"
       },
       "unmetered_power": {
-        "name": "Nicht erfasster Verbrauch"
+        "name": "Übriger Verbrauch"
       },
       "self_sufficiency": {
         "name": "Autarkie"

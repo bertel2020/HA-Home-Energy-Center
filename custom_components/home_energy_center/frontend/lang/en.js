@@ -34,7 +34,7 @@ export default ({ num, kw, hm, money, eur }) => ({
 
   "n.sun": "Solar", "n.bat": "Battery", "n.batOut": "Battery discharging", "n.bal": "Balcony solar", "n.bankPv": "Balcony modules", "bank.mods": "modules", "bank.modsTitle": "Modules", "tiles.toHouse": "to the home", "tiles.fromHouse": "from the home", "tiles.noFlow": "nothing", "n.batIn": "Battery charging", "n.grid": "Grid", "n.gridEst": "Grid, estimated",
   "n.gridIn": "Grid import", "n.feedIn": "Feed-in", "n.car": "Car", "n.house": "Home",
-  "n.rest": "Unmetered", "n.restShort": "Rest", "n.more": ({ n }) => `More (${n})`, "n.moreShort": "More", "n.wallbox": "Wallbox",
+  "n.rest": "Other consumption", "n.restShort": "Rest", "n.more": ({ n }) => `More (${n})`, "n.moreShort": "More", "n.wallbox": "Wallbox",
   estimated: "estimated", na: "unavailable", offline: "offline", now: "now", target: "target",
 
   "flow.title": "Energy flow", "flow.live": "now", "view.tiles": "Tiles", "view.ribbons": "Flow ribbons", "hub.ownRest": "own power", "view.list": "Who powers what",
@@ -457,7 +457,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "set.g.month": ({ v }) => `month ${v}`, "set.g.empty": "No device in this group yet.", "set.g.nothing": "No group yet.", "set.g.noName": "The group needs a name.", "set.g.taken": "That group already exists.", "set.g.full": ({ n }) => `No more than ${n} groups.`,
   "set.g.sugTitle": "Sort devices into groups?", "set.g.sugText": ({ list }) => `Suggested from their symbols: ${list}.`, "set.g.sugYes": "Apply", "set.g.sugNo": "Not now",
   "set.g.sug.heating": "Heating", "set.g.sug.appliances": "Appliances", "set.g.sug.it": "Media & IT",
-  "set.f.consumers": "Devices with their own meter", "set.h.consumers": "Each device gets its own tile. Whatever is left shows as “Unmetered”.",
+  "set.f.consumers": "Devices with their own meter", "set.h.consumers": "Each device gets its own tile. Whatever is left shows as “Other consumption”.",
   "set.h.price": "What a kilowatt hour from the grid costs. As an entity, a sensor or helper (input_number, number) in ct/kWh, EUR/kWh or EUR/MWh, for example from Tibber.",
   "set.f.price": "Electricity price", "set.f.feed_in": "Feed-in tariff",
   "set.h.feed_in": "What you get for a kilowatt hour fed in. As an entity, a sensor or helper in ct/kWh, EUR/kWh or EUR/MWh, for example with direct marketing.",

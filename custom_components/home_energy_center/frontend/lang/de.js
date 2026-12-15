@@ -38,7 +38,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   // ---------- names ----------
   "n.sun": "Photovoltaik", "n.bat": "Akku", "n.batOut": "Akku entlädt", "n.bal": "Balkonkraftwerk", "n.bankPv": "Balkonmodule", "bank.mods": "Module", "bank.modsTitle": "Module", "tiles.toHouse": "ans Haus", "tiles.fromHouse": "aus dem Haus", "tiles.noFlow": "nichts", "n.batIn": "Akku lädt", "n.grid": "Netz", "n.gridEst": "Netz, geschätzt",
   "n.gridIn": "Netzbezug", "n.feedIn": "Einspeisung", "n.car": "Auto", "n.house": "Haus",
-  "n.rest": "Nicht erfasst", "n.restShort": "Rest", "n.more": ({ n }) => `Weitere (${n})`, "n.moreShort": "Weitere", "n.wallbox": "Wallbox",
+  "n.rest": "Übriger Verbrauch", "n.restShort": "Rest", "n.more": ({ n }) => `Weitere (${n})`, "n.moreShort": "Weitere", "n.wallbox": "Wallbox",
   estimated: "geschätzt", na: "nicht verfügbar", offline: "offline", now: "jetzt", target: "Ziel",
 
   // ---------- energy flow ----------
@@ -470,7 +470,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "set.g.month": ({ v }) => `Monat ${v}`, "set.g.empty": "Noch kein Gerät in dieser Gruppe.", "set.g.nothing": "Noch keine Gruppe angelegt.", "set.g.noName": "Die Gruppe braucht einen Namen.", "set.g.taken": "Diese Gruppe gibt es schon.", "set.g.full": ({ n }) => `Mehr als ${n} Gruppen gehen nicht.`,
   "set.g.sugTitle": "Geräte in Gruppen zusammenfassen?", "set.g.sugText": ({ list }) => `Vorschlag nach den Symbolen: ${list}.`, "set.g.sugYes": "Übernehmen", "set.g.sugNo": "Nicht jetzt",
   "set.g.sug.heating": "Heizung", "set.g.sug.appliances": "Hausgeräte", "set.g.sug.it": "Medien & IT",
-  "set.f.consumers": "Geräte mit eigenem Zähler", "set.h.consumers": "Jedes Gerät bekommt eine eigene Kachel. Was übrig bleibt, erscheint als „Nicht erfasst“.",
+  "set.f.consumers": "Geräte mit eigenem Zähler", "set.h.consumers": "Jedes Gerät bekommt eine eigene Kachel. Was übrig bleibt, erscheint als „Übriger Verbrauch“.",
   "set.h.price": "Was eine Kilowattstunde aus dem Netz kostet. Als Entität ein Sensor oder Helfer (input_number, number) in ct/kWh, EUR/kWh oder EUR/MWh, etwa von Tibber.",
   "set.f.price": "Strompreis", "set.f.feed_in": "Einspeisevergütung",
   "set.h.feed_in": "Was du für eine eingespeiste Kilowattstunde bekommst. Als Entität ein Sensor oder Helfer in ct/kWh, EUR/kWh oder EUR/MWh, etwa bei Direktvermarktung.",
@@ -609,7 +609,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "chk.balance_ok.x": ({ house, meter, delta }) => `Berechnet ${kw(house)}, gemessen ${kw(meter)}, Abweichung ${Math.abs(delta)} W.`,
   "chk.no_house_meter.t": "Kein Hauszähler zugeordnet",
   "chk.no_house_meter.x": "Mit einem zweiten Zähler für das ganze Haus kann das Energy Center die Bilanz gegenprüfen und bei einem Ausfall des Netzzählers einspringen.",
-  "chk.rest_high.t": ({ share, day }) => `${share} % des Verbrauchs ${day ? "von gestern " : "gerade "}sind nicht erfasst`,
+  "chk.rest_high.t": ({ share, day }) => `${share} % des Verbrauchs ${day ? "von gestern " : "gerade "}haben keinen eigenen Zähler`,
   "chk.rest_high.x": ({ w, kwh, house, day }) => `${day ? `${num(kwh)} von ${num(house)} kWh` : `${kw(w)} von ${kw(house)}`} laufen über keinen zugeordneten Zähler: Standby, Licht und alles ohne eigenen Zähler. Ein Zähler an den großen Verbrauchern zeigt, wo es herkommt.`,
   "chk.no_stats.t": ({ names }) => (names.length === 1 ? "Für 1 Sensor gibt es keinen Verlauf" : `Für ${names.length} Sensoren gibt es keinen Verlauf`),
   "chk.no_stats.x": ({ names }) => `${names.join(", ")}. Ohne state_class speichert Home Assistant keine Stundenwerte, Verlauf und Bilanz lassen sie aus.`,
@@ -637,7 +637,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "set.text.sun": "Fest installierte Anlagen, beliebig viele, zum Beispiel Dach und Garage.",
   "set.text.battery": "Der Hausakku mit Ladestand. Ein Speicher am Balkonkraftwerk gehört in den nächsten Abschnitt.",
   "set.text.car": "Erst messen, dann steuern: Ohne Ladestrom-Entität zeigt das Energy Center nur an.",
-  "set.text.loads": "Jedes Gerät mit eigenem Zähler bekommt eine Kachel. Was übrig bleibt, erscheint als „Nicht erfasst“.",
+  "set.text.loads": "Jedes Gerät mit eigenem Zähler bekommt eine Kachel. Was übrig bleibt, erscheint als „Übriger Verbrauch“.",
   "set.text.tariff": "Feste Werte oder eine Preis-Entität. Ist eine Entität gewählt, hat sie Vorrang.",
   "set.tile.grid.grid": "Netzleistung", "set.tile.grid.import": "Zähler Netzbezug", "set.tile.grid.export": "Zähler Einspeisung", "set.tile.grid.house": "Hausleistung",
   "set.tile.grid.weather": "Wetter", "set.tile.battery.battery": "Leistung", "set.tile.battery.soc": "Ladestand", "set.tile.battery.capacity": "Kapazität und Reserve",
