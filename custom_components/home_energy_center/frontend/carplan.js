@@ -361,7 +361,12 @@ function statusParts(P, m) {
   else if (now.why === "plan") { k = now.mode === "pv" ? "chargeSun" : "chargeNow"; if (now.mode !== "pv") tone = "grid"; }
   else if (now.why === "strategy") { k = "now"; tone = "grid"; }
   else if (now.why === "cheap") { k = "cheap"; tone = "grid"; }
-  else if (now.why === "single") { k = "single"; tone = "grid"; }
+  else if (now.why === "single") {
+    k = "single"; tone = "grid";
+    // Done when the missing energy is in, at the power it charges with now (else the wallbox's most).
+    const need = m.p.need_kwh, kwNow = ev.w > 100 ? ev.w / 1000 : ev.max_kw;
+    if (need > 0.05 && kwNow > 0) sub = t("x.stat.until", { end: m.tm(new Date(Date.now() + need / kwNow * 3600000).toISOString()) });
+  }
   else k = "sun";
   if (end && ["slow", "chargeSun", "chargeNow"].includes(k)) sub = t("x.stat.until", { end });
   const head = t(`x.stat.${k}`, arg);
@@ -900,23 +905,34 @@ function viewB(P, ev, sc, m) {
     const h = headline(P, m);
     title = sentence(P, m, h.text, false); detail = h.sub || ""; data = nx ? null : freeRows(P, m, ev);
   }
-  // What happens right now: charging with its power and where it comes from, or waiting with the sun against its start threshold.
+  // What happens right now, right under the sentence: charging with its power and where it comes from, or
+  // waiting with the sun against its start threshold. The solar control's waits (before and after) as text.
   const sun = P._data.surplus_w, need = ev.min_pv_kw != null ? ev.min_pv_kw * 1000 : null;
+  let live = "";
   if (p0.known && ev.connected !== false && sun != null && need != null && m.choice !== "off" && !ev.charger?.foreign) {
-    const cur = ev.sessions?.current, w = ev.w || 0;
+    const cur = ev.sessions?.current, w = ev.w || 0, dl = ev.charger?.delays;
+    const kw = (v) => `${(v / 1000).toLocaleString(m.lc, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kW`;
+    const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
+    const minTxt = (sec) => P._dur(Math.round(sec / 60));
+    let wait = "";
+    if (w > 100 && dl?.post != null) wait = t("car.live.post", { t: mmss(dl.post) });
+    else if (w <= 100 && dl?.pre != null) wait = t("car.live.pre", { t: mmss(dl.pre) });
+    else if (w <= 100 && dl && sun < need) wait = t("car.live.rules", { a: minTxt(dl.start), b: minTxt(dl.stop) });
+    const waitP = wait ? `<p class="xlmsg">${esc(wait)}</p>` : "";
     if (w > 100) {
       const src = ev.src, price = P._data.price, since = cur?.start ? m.hm(cur.start) : "";
       const sub = [cur?.kwh > 0 ? `${P._kwh(cur.kwh, 1)}${since ? ` ${t("car.live.since", { at: since })}` : ""}` : "", price != null ? ct(price, m.lc) : ""].filter(Boolean).join(" · ");
       const defs = [["pv", "p", "car.live.pv"], ["bat", "b", "car.live.bat"], ["grid", "g", "car.live.grid"]].filter(([k]) => src && src[k] > 0.005);
-      const bar = src ? `<div class="xlsrc" role="img" aria-label="${esc(defs.map(([k, , l]) => `${t(l)} ${P._fmt(w * src[k])}`).join(", "))}">${defs.map(([k, c]) => `<i class="${c}" style="width:${(src[k] * 100).toFixed(1)}%"></i>`).join("")}</div>`
-        + `<div class="xlleg">${defs.map(([k, c, l]) => `<span><i class="${c}"></i>${esc(t(l))} ${esc(P._fmt(w * src[k]))}</span>`).join("")}</div>` : "";
-      notes += `<div class="xlive run" role="status"><div class="xlbig"><b>${esc(P._fmt(w))}</b><span>${esc(sub)}</span></div>${bar}</div>`;
+      const bar = src ? `<div class="xlsrc" role="img" aria-label="${esc(defs.map(([k, , l]) => `${t(l)} ${kw(w * src[k])}`).join(", "))}">${defs.map(([k, c]) => `<i class="${c}" style="width:${(src[k] * 100).toFixed(1)}%"></i>`).join("")}</div>`
+        + `<div class="xlleg">${defs.map(([k, c, l]) => `<span><i class="${c}"></i>${esc(t(l))} ${esc(kw(w * src[k]))}</span>`).join("")}</div>` : "";
+      live = `<div class="xlv" role="status"><div class="xlbig"><b>${esc(kw(w))}</b><span>${esc(sub)}</span></div>${bar}${waitP}</div>`;
     } else {
       // The mark stands at 60 % of the bar: how far the surplus is from where charging starts.
       const fill = Math.min(100, sun / (need / 0.6) * 100), enough = sun >= need;
-      const when = !enough && p0.pv_first ? `<p class="xlmsg">${esc(t("car.live.from", { when: whenText(p0.pv_first) }))}</p>` : "";
-      notes += `<div class="xlive" role="status"><div class="xlgauge"><i style="width:${fill.toFixed(1)}%"></i><u style="left:60%"></u></div>`
-        + `<div class="xlgl"><span>${esc(t("car.live.sun", { x: P._fmt(sun) }))}</span><span>${esc(t("car.live.start", { need: P._fmt(need) }))}</span></div>${when}</div>`;
+      const from = !enough && !wait && p0.pv_first ? `<p class="xlmsg">${esc(t("car.live.from", { when: whenText(p0.pv_first) }))}</p>` : "";
+      live = `<div class="xlv" role="status"><div class="xlbig"><b class="off">${esc(kw(0))}</b><span>${esc(t(enough ? "car.live.starting" : "car.live.idle", { x: kw(sun) }))}</span></div>`
+        + `<div class="xlgauge"><i class="${enough ? "ok" : ""}" style="width:${fill.toFixed(1)}%"></i><u style="left:60%"></u></div>`
+        + `<div class="xlgl"><span>${esc(t("car.live.sun", { x: kw(sun) }))}</span><span>${esc(t("car.live.start", { need: kw(need) }))}</span></div>${waitP}${from}</div>`;
     }
   }
   let view = "", more = "";
@@ -929,7 +945,7 @@ function viewB(P, ev, sc, m) {
   const now = [st ? `<b>${esc(st.head)}</b>${st.sub ? ` ${esc(st.sub)}` : ""}` : "",
     ...(st?.why || []).map(esc), detail ? esc(detail) : "", chip ? `<span class="xchipok">${esc(chip)}</span>` : ""].filter(Boolean).join(" ");
   const fc = `<div class="xfc"><div class="xfch">${title ? `<h2 class="xans">${title}</h2> ` : ""}<span role="status">${now}</span> ${info(esc(t("sched.about")), t("fc.title"))}${more}</div>`
-    + view + notes + "</div>";
+    + live + view + notes + "</div>";
   const top = `<div class="xtop">${head(P, ev, sc, m, !!bar)}${bar}${ohint}${fc}${nx && !bar ? q2 : ""}${how}${tabBar(P)}</div>`;
   let body;
   // The departures of the week are the plan tab.
@@ -1120,13 +1136,13 @@ export const CARX_STYLE = `
 @keyframes xpulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
 @media (prefers-reduced-motion:reduce){.cbar .pl.mv,.cbar.chg .edge,.carh .cst.pill.on i{animation:none}}
 @media (max-width:600px){.carh{align-items:flex-start}.xhero .xn{font-size:25px}.xhero .xn u{font-size:15px}.xwhen{align-items:flex-start;text-align:left;width:100%}.xbhint{text-align:left}}
-.xlive{margin-top:10px;padding-top:8px;border-top:1px solid color-mix(in srgb,var(--ev) 18%,var(--rule))}
-.xlbig{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.xlbig b{font-size:24px;font-variant-numeric:tabular-nums}.xlbig span{font-size:13px;color:var(--mute)}
+.xlv{margin:10px 0 4px}
+.xlbig{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.xlbig b.off{color:var(--mute);font-weight:600}.xlbig b{font-size:24px;font-variant-numeric:tabular-nums}.xlbig span{font-size:13px;color:var(--mute)}
 .xlsrc{display:flex;height:12px;margin-top:8px;border-radius:6px;overflow:hidden;background:var(--surface-alt)}
-.xlsrc i,.xlleg i{display:block}.xlsrc i.p,.xlleg i.p{background:var(--pv)}.xlsrc i.b,.xlleg i.b{background:var(--ev)}.xlsrc i.g,.xlleg i.g{background:var(--grid)}
+.xlsrc i,.xlleg i{display:block}.xlsrc i.p,.xlleg i.p{background:var(--pv)}.xlsrc i.b,.xlleg i.b{background:var(--bat)}.xlsrc i.g,.xlleg i.g{background:var(--grid)}
 .xlleg{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
 .xlleg span{display:inline-flex;align-items:center;gap:5px}.xlleg i{width:8px;height:8px;border-radius:2px}
-.xlgauge{position:relative;height:12px;border-radius:6px;background:var(--surface-alt)}.xlgauge i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--pv)}
+.xlgauge{position:relative;height:12px;border-radius:6px;background:var(--surface-alt)}.xlgauge i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:color-mix(in srgb,var(--mute) 45%,var(--surface-alt))}.xlgauge i.ok{background:var(--ev)}
 .xlgauge u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);text-decoration:none}
 .xlgl{display:flex;justify-content:space-between;gap:10px;margin-top:4px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
 .xlmsg{margin:6px 0 0;font-size:13px;color:var(--mute)}

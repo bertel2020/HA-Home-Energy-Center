@@ -76,7 +76,7 @@ class ReportMixin:
                         "phases": self.phases_now(), "phase_switch": bool(c.get(CONF_EV_PHASE_SWITCH)),
                         "foreign": self.sched.get("foreign"), "stalled": self._stalled, "fail": self._cmd_fail, "limit": self._load_held,
                         "fault": self.wallbox_fault(), "status": self.wallbox_status(),
-                        "range": list(self.amp_range() or (6, 16)), "limits": list(self.amp_limits() or (6, 16)), "wired": self._wired_phases(),
+                        "delays": self._delays(), "range": list(self.amp_range() or (6, 16)), "limits": list(self.amp_limits() or (6, 16)), "wired": self._wired_phases(),
                         "dry": self._dry_payload()} if self.own_control else None,
             "connected": connected, "max_kw": max_kw, "min_pv_kw": min_pv, "plan": plan,
             "schedule": self._schedule(plan, rate, min_pv),
@@ -86,6 +86,13 @@ class ReportMixin:
             if (done := self.amount_done()) is not None else None,
             "sessions": self._sessions_payload(),
         }
+
+    def _delays(self) -> dict[str, float | None]:
+        """The solar control's waits: how long sun must last before it starts, how long it keeps on without; and what is left."""
+        ch, now = self._charger, time.monotonic()
+        return {"start": ch.start_s, "stop": ch.stop_s,
+                "pre": None if ch.enough_since is None else max(0.0, round(ch.start_s - (now - ch.enough_since))),
+                "post": None if ch.short_since is None else max(0.0, round(ch.stop_s - (now - ch.short_since)))}
 
     def _ev_sources(self) -> dict[str, float] | None:
         """Where the power the car draws comes from right now: shares of solar, battery and grid."""
