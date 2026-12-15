@@ -5,6 +5,7 @@
 // With the same cache-busting query as this file, so an update never pairs it with an old ui.js.
 const { esc, info, uiIcon, morph } = await import(new URL(`./ui.js${new URL(import.meta.url).search}`, import.meta.url));
 const { ArchiveCard, ARCHIVE_STYLE } = await import(new URL(`./archive.js${new URL(import.meta.url).search}`, import.meta.url));
+const { ForecastTile, FORECAST_STYLE } = await import(new URL(`./forecast.js${new URL(import.meta.url).search}`, import.meta.url));
 
 // Error codes from the server; texts in i18n.js as set.err.<code>.
 // A number out of range names its range.
@@ -514,7 +515,7 @@ dialog.set-dlg::backdrop{background:rgba(0,0,0,.35)}
 .savebar .btn:not(.primary):hover{background:rgba(127,127,127,.25)}
 .set .ro{padding:16px 18px;color:var(--mute)}
 @media(prefers-reduced-motion:reduce){.sw i,.sw i::after,.lookd>summary>svg{transition:none}}
-${ARCHIVE_STYLE}`;
+${ARCHIVE_STYLE}${FORECAST_STYLE}`;
 
 export class SettingsView {
   /**
@@ -539,6 +540,7 @@ export class SettingsView {
     this.modal.className = "set-dlg";
     host.replaceChildren(this.page, this.modal);
     this.archive = new ArchiveCard(ctx, host);
+    this.forecast = new ForecastTile(ctx, host, () => (this.draft?.balcony_power ? this.draft.balcony_forecast : null));
     // Esc cancels, like the close button; a browser that closes on its own does the same.
     // "Advanced" stays as the user left it while the dialog redraws.
     this.modal.addEventListener("toggle", (e) => { if (this.dlg && e.target.matches?.("details.adv")) this.dlg.advOpen = e.target.open; }, true);
@@ -599,6 +601,7 @@ export class SettingsView {
     this.render();
     this._openWanted();
     this.archive.load().then(() => this._refresh());
+    this.forecast.load().then(() => this._refresh());
     // What the Energy dashboard already knows; offered for the empty fields only.
     try {
       this.suggestion = (await this.hass.callWS({ type: "home_energy_center/config/suggest" })).config || {};
@@ -744,7 +747,7 @@ export class SettingsView {
     let body;
     if (s.id === "loads") body = this._loads(s);
     else if (s.list) {
-      body = `<div class="st-grid">${(this.draft[s.list] || []).map((id) => this._deviceTile(s, id)).join("")}${this._addTile(`${s.id}|+`, t(`set.tile.add.${s.list}`), t(s.list === "switched" ? "set.tile.pickSwitch" : "set.tile.pick"))}${(s.tiles || []).map((x) => this._tile(s, x)).join("")}</div>`;
+      body = `<div class="st-grid">${(this.draft[s.list] || []).map((id) => this._deviceTile(s, id)).join("")}${s.id === "sun" && (this.draft.pv_power?.length || this.draft.balcony_pv) ? this.forecast.tile() : ""}${this._addTile(`${s.id}|+`, t(`set.tile.add.${s.list}`), t(s.list === "switched" ? "set.tile.pickSwitch" : "set.tile.pick"))}${(s.tiles || []).map((x) => this._tile(s, x)).join("")}</div>`;
     } else {
       body = (s.groups || [null]).map((g) => {
         const tiles = s.tiles.filter((x) => !g || x.grp === g).map((x) => this._tile(s, x)).join("");
@@ -1106,7 +1109,7 @@ export class SettingsView {
   }
 
   // Leaving the settings tab: a modal dialog would lock the page behind the other tab.
-  leave() { this._shut(false); this.archive.leave(); }
+  leave() { this._shut(false); this.archive.leave(); this.forecast.leave(); }
 
   // The panel goes away, or this build of it: unsaved changes wait in the browser tab for the next one.
   away() { this.leave(); this._keep(); }

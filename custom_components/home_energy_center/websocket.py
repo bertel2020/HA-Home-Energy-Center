@@ -21,9 +21,10 @@ from .config_flow import clean, full_schema, validate
 from .const import (
     LIMIT_SETTINGS, WS_LIMIT,
     CONF_EV_MODE_ENTITY, CONF_PV_EXTRAS, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_ARCHIVE, WS_ARCHIVE_SET, WS_BALANCE, WS_BALANCE_PERIOD, WS_BALANCE_YEARS, WS_CONFIG, WS_TARIFF,
-    WS_BANK, WS_CONFIG_SET, WS_HOUSE, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_HISTORY, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST,
+    WS_BANK, WS_CONFIG_SET, WS_HOUSE, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_FORECAST, WS_HISTORY, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST,
 )
 from .coordinator.common import CALL_TIMEOUT_S
+from .history import async_forecast_status
 from .model import UNIT_FACTORS
 from .sessions import UNITS
 from .suggest import suggest
@@ -49,6 +50,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_config)
     websocket_api.async_register_command(hass, ws_config_set)
     websocket_api.async_register_command(hass, ws_suggest)
+    websocket_api.async_register_command(hass, ws_forecast)
     websocket_api.async_register_command(hass, ws_archive)
     websocket_api.async_register_command(hass, ws_archive_set)
 
@@ -88,6 +90,17 @@ def ws_subscribe(
     connection.subscriptions[msg["id"]] = async_dispatcher_connect(hass, SIGNAL_UPDATE, forward)
     connection.send_result(msg["id"])
     forward()
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_FORECAST})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_forecast(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Which solar forecast the energy dashboard names, for the settings. Admins only, like the settings."""
+    coordinator = _coordinator(hass)
+    connection.send_result(msg["id"], await async_forecast_status(hass, coordinator) if coordinator else None)
 
 
 @websocket_api.websocket_command({vol.Required("type"): WS_HISTORY})

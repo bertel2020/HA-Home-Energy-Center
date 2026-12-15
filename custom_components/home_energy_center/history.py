@@ -506,6 +506,27 @@ async def async_forecast_sources(hass: HomeAssistant) -> list[str]:
     })
 
 
+async def async_forecast_status(hass: HomeAssistant, coordinator: Any) -> dict[str, Any]:
+    """For the settings: where the solar forecast comes from and what it says for tomorrow."""
+    from homeassistant.loader import IntegrationNotFound, async_get_integration  # noqa: PLC0415
+
+    sources = await async_forecast_sources(hass)
+    named = []
+    for entry_id in sources:
+        entry = hass.config_entries.async_get_entry(entry_id)
+        try:
+            name = (await async_get_integration(hass, entry.domain)).name
+        except IntegrationNotFound:
+            name = entry.title
+        named.append({"domain": entry.domain, "name": name, "title": entry.title})
+    history = await coordinator.async_history()
+    if history.get("available") and history["forecast"].get("sources") != sources:  # chosen just now
+        history = await coordinator.async_history(fresh=True)
+    forecast = history.get("forecast") or {}
+    return {"sources": named, "tomorrow_kwh": forecast.get("tomorrow_pv_kwh") if forecast.get("has_solar_forecast") else None,
+            "noxcast": noxcast.status(hass, sources)}
+
+
 async def _async_solar_forecast(hass: HomeAssistant, sources: list[str]) -> Series:
     """Sum of the solar forecasts configured in the energy dashboard, in Wh per hour."""
     total: Series = {}
@@ -774,6 +795,7 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     result["forecast"]["live"] = None if live is None else round(live, 2)
     result["forecast"]["temp"] = {name: shift.get(now.astimezone(tz).date() + timedelta(days=i)) for i, name in enumerate(("today", "tomorrow"))}
     result["forecast"]["snow"] = [{"id": e, "days": [d.isoformat() for d in s["days"]]} for e, s in snow.items()]
+    result["forecast"]["sources"] = sources
     result["forecast"]["noxcast"] = noxcast.details(hass, sources, result["forecast"])
     result["available"] = True
     result["generated"] = now.isoformat()

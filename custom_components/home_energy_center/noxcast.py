@@ -116,6 +116,21 @@ def poor_day_share(hass: HomeAssistant, sources: list[str] | None) -> float | No
     return round(max(SHARE_LO, 1 - (1 - p10) * POOR_DAY), 2)
 
 
+def status(hass: HomeAssistant, sources: list[str] | None) -> dict[str, Any] | None:
+    """For the settings: what Noxcast tells already, and what still needs more days."""
+    owner = _only_noxcast(hass, sources)
+    if owner is None:
+        return None
+    error = _live(hass, f"{owner}_forecast_error")
+    state = hass.states.get(er.async_get(hass).async_get_entity_id("sensor", PLATFORM, f"{owner}_forecast_error") or "")
+    days = int(_number(state.attributes.get("days")) or 0) if state else 0
+    percent = _number(error.state) if error and days >= MIN_ERROR_DAYS else None
+    shade = any(e.unique_id.endswith("_shade_today") and not e.disabled_by
+                for e in er.async_entries_for_config_entry(er.async_get(hass), owner))
+    return {"range": _band(hass, owner, TOMORROW) is not None, "shade": shade,
+            "error": None if percent is None else round(percent), "days": days, "need": MIN_ERROR_DAYS}
+
+
 def _ranged(kwh: float | None, band: tuple[float, float, float] | None, certain: float = 0.0) -> list[float] | None:
     """The range around the own (tuned) forecast, so both tell the same story."""
     if kwh is None or band is None:
