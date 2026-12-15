@@ -243,12 +243,12 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
 .ln .wire{transition:opacity .3s}.ln .wire.dim{opacity:.12}
 .ln .hl{filter:blur(4px);opacity:calc(var(--glow-a) * .5)}
 .ln .cl{opacity:var(--line-a)}
-.ln .port{stroke:var(--tile);stroke-width:2}
+.ln .port{display:none}
 .ln .seat{stroke:var(--disc);stroke-width:2}
 /* Points of light travel along every strand, faster when more flows */
 .ln .cm{fill:#fff;opacity:.9}
 .ln .wire.neutral .hl{opacity:calc(var(--glow-a) * .2)}
-.ln .wire.neutral .port,.ln .wire.neutral .seat{opacity:.45}
+.ln .wire.neutral .seat{opacity:.45}
 .ln .wire.dim .cm,.tm.paused .ln .cm,#map.fc .ln .cm{display:none}
 #map.fc .ln{opacity:.83}
 #map.fc .ln .hl{display:none}
