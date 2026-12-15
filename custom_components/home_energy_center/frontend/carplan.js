@@ -1254,7 +1254,7 @@ export const CARX_STYLE = `
 .xrules>li>.xcapc{margin-left:auto}
 .xneed{flex-basis:100%;display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--surface-alt)}
 .xneed i{display:block}.xneed .s{background:var(--pv)}.xneed .g{background:color-mix(in srgb,var(--grid) 55%,var(--surface))}
-.xrules .xplug{flex-basis:100%;display:flex}.xrules .xplug button{flex:1 1 auto;min-width:0;padding-inline:6px}
+.xrules .xplug{flex-basis:100%;display:flex}.xrules .xplug button{flex:1 1 auto;min-width:0;padding-inline:6px;justify-content:center;text-align:center}
 @container (max-width:680px){.xsets{columns:1}}
 .xstep{display:inline-flex;align-items:center;border:1px solid var(--rule-strong);border-radius:10px;overflow:hidden;background:var(--surface)}
 .xstep button{appearance:none;border:0;background:none;font:inherit;cursor:pointer;width:36px;height:36px;display:grid;place-items:center;font-size:18px;color:var(--mute)}
