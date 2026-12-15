@@ -226,7 +226,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "car.costGrid": "Cost from the grid", "car.sunTomorrow": "Solar until tomorrow",
   "car.range": "Range", "car.rangeAt": ({ km }) => `at the goal ${km}`, "car.covers": ({ when }) => `enough, from ${when}`, "car.notEnough": ({ when }) => `from ${when}, not enough`,
   "car.sunNow": ({ x }) => `${x} of spare solar right now, enough for the car.`,
-  "x.stat.single": "Charges once up to the goal, sun or not.",
+  "x.stat.single": "Charges once up to the goal: at the smallest current, more with sun.",
   "car.live.pre": ({ t }) => `Enough sun, charging starts in ${t}.`, "car.live.post": ({ t }) => `The sun is short for now, it keeps charging for ${t}.`, "car.live.rules": ({ a, b }) => `Lead ${a}, trail ${b}: the sun must last this long before it starts, and it keeps charging this long when the sun is short.`, "car.live.idle": ({ x }) => `not charging · ${x} spare`, "car.live.starting": ({ x }) => `about to charge · ${x} spare`,
   "car.live.pv": "Solar", "car.live.bat": "Battery", "car.live.grid": "Grid", "car.live.since": ({ at }) => `since ${at}`, "car.live.sun": ({ x }) => `${x} spare`, "car.live.start": ({ need }) => `Starts from ${need}`, "car.live.from": ({ when }) => `Forecast: the sun is enough from ${when}.`,
   "car.plugIn": "Plug in", "car.waiting": "The wallbox is waiting.",

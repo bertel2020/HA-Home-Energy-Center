@@ -364,7 +364,7 @@ function statusParts(P, m) {
   else if (now.why === "single") {
     k = "single"; tone = "grid";
     // Done when the missing energy is in, at the power it charges with now (else the wallbox's most).
-    const need = m.p.need_kwh, kwNow = ev.w > 100 ? ev.w / 1000 : ev.max_kw;
+    const need = m.p.need_kwh, kwNow = ev.w > 100 ? ev.w / 1000 : (sc.slow_kw ?? ev.max_kw);
     if (need > 0.05 && kwNow > 0) sub = t("x.stat.until", { end: m.tm(new Date(Date.now() + need / kwNow * 3600000).toISOString()) });
   }
   else k = "sun";

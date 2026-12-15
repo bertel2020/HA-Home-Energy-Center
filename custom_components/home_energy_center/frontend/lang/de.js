@@ -236,7 +236,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "car.costGrid": "Kosten aus dem Netz", "car.sunTomorrow": "Sonne bis morgen",
   "car.range": "Reichweite", "car.rangeAt": ({ km }) => `am Ziel ${km}`, "car.covers": ({ when }) => `reicht, ab ${when}`, "car.notEnough": ({ when }) => `ab ${when}, reicht nicht`,
   "car.sunNow": ({ x }) => `Gerade ${x} Sonnenstrom übrig, genug fürs Auto.`,
-  "x.stat.single": "Lädt einmalig bis zum Ziel, auch ohne Sonne.",
+  "x.stat.single": "Lädt einmalig bis zum Ziel: mit dem kleinsten Strom, bei Sonne mehr.",
   "car.live.pre": ({ t }) => `Sonne reicht, die Ladung startet in ${t}.`, "car.live.post": ({ t }) => `Die Sonne fehlt gerade, es lädt noch ${t} weiter.`, "car.live.rules": ({ a, b }) => `Vorlauf ${a}, Nachlauf ${b}: So lange muss die Sonne reichen, bevor es startet, und so lange lädt es bei kurzem Mangel weiter.`, "car.live.idle": ({ x }) => `lädt nicht · Überschuss ${x}`, "car.live.starting": ({ x }) => `lädt gleich · Überschuss ${x}`,
   "car.live.pv": "Sonne", "car.live.bat": "Akku", "car.live.grid": "Netz", "car.live.since": ({ at }) => `seit ${at}`, "car.live.sun": ({ x }) => `${x} Überschuss`, "car.live.start": ({ need }) => `Start ab ${need}`, "car.live.from": ({ when }) => `Laut Prognose reicht die Sonne ab ${when}.`,
   "car.plugIn": "Einstecken", "car.waiting": "Die Wallbox wartet.",
