@@ -68,6 +68,39 @@ export class ForecastTile {
       + `<span class="st-foot"><span class="st-val">${val}</span><span class="st-meta${!n || doubled ? " st-gap" : ""}">${esc(meta)}</span></span></span></button>`;
   }
 
+  // The storage's own modules take one forecast, told per system where an integration holds several.
+  // The setting is an entity; for most integrations any entity of the entry stands for the entry.
+  _bankPick() {
+    const id = this.modules(), list = this.data?.bank || [];
+    return { id, hit: id ? list.find((o) => o.entity_id === id || o.also?.includes(id)) : null };
+  }
+
+  bankTile(error) {
+    if (!this.data) return "";
+    const t = this.ctx.t, { id, hit } = this._bankPick();
+    if (!id) return `<button type="button" class="st-add" data-tile="balcony|fc" aria-haspopup="dialog"><span>${uiIcon("sun", 17)}</span><b>${esc(t("fc.title"))}</b><small>${esc(t("set.tile.optional"))}</small></button>`;
+    const name = hit ? [hit.name, hit.title].filter((x, i, a) => x && a.indexOf(x) === i).join(" ") : this.ctx.hass().states[id]?.attributes.friendly_name || id;
+    const val = hit?.tomorrow_kwh != null ? `${esc(this.ctx.kwh(hit.tomorrow_kwh))} <small>${esc(t("fc.tomorrow"))}</small>` : esc(t("fc.noData"));
+    return `<button type="button" class="st-tile${error ? " bad" : ""}" data-tile="balcony|fc" aria-haspopup="dialog"><i></i><span class="st-body"><span class="st-head">${uiIcon("sun", 18)}<b>${esc(t("fc.title"))}</b></span>`
+      + `<span class="st-foot"><span class="st-val">${val}</span><span class="st-meta">${esc(name)}</span></span></span></button>`;
+  }
+
+  bankBody() {
+    if (!this.data) return "";
+    const t = this.ctx.t, list = this.data.bank || [], { id, hit } = this._bankPick();
+    const more = `<a href="/config/integrations/dashboard">${esc(t("fc.more"))}</a>`;
+    if (!list.length) return `<p class="fc-n">${esc(t("fc.nothing"))} ${more}</p>`;
+    const radio = (value, name, sub, right, on) => `<label class="za-ck"><input type="radio" name="fcb" data-fcb="${esc(value)}"${on ? " checked" : ""}>`
+      + `<span><b>${esc(name)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span><em>${esc(right)}</em></label>`;
+    // A choice the list does not know (its integration is gone) stays visible, so it can be left deliberately.
+    const lost = id && !hit ? radio(id, this.ctx.hass().states[id]?.attributes.friendly_name || id, "", t("fc.noData"), true) : "";
+    return `<p class="fc-n">${esc(t("fc.bankLead"))}</p><div class="fc-p" role="radiogroup" aria-label="${esc(t("fc.title"))}">`
+      + radio("", t("fc.none"), "", "", !id)
+      + lost
+      + list.map((o) => radio(o.entity_id, o.name, o.title && o.title !== o.name ? o.title : "", o.tomorrow_kwh == null ? t("fc.noData") : this.ctx.kwh(o.tomorrow_kwh), hit === o)).join("")
+      + `</div><p class="fc-n">${esc(t("fc.bankNote"))} ${more}</p>`;
+  }
+
   body() {
     if (!this.data) return "";
     const t = this.ctx.t, all = this.data.available, picked = this._picked, n = picked.length, x = n === 1 ? picked[0].noxcast : null;

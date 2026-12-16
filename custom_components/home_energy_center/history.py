@@ -19,6 +19,7 @@ import logging
 from typing import Any
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from .const import (
@@ -540,7 +541,35 @@ async def async_forecast_status(hass: HomeAssistant, conf: dict[str, Any], coord
     history = await coordinator.async_history() if coordinator else {}
     forecast = history.get("forecast") or {}
     return {"available": available, "sources": sources, "ready": coordinator is not None,
+            "bank": await _async_bank_choices(hass, available, start, end),
             "tomorrow_kwh": forecast.get("tomorrow_pv_kwh") if forecast.get("has_solar_forecast") else None}
+
+
+def _entry_entities(hass: HomeAssistant, entry_id: str) -> list[str]:
+    """The energy sensors of a forecast entry, the one that stands for it first (tomorrow's yield where there is one)."""
+    registry = er.async_get(hass)
+    sensors = [e for e in er.async_entries_for_config_entry(registry, entry_id)
+               if e.domain == "sensor" and not e.disabled_by and e.original_device_class == "energy"]
+    sensors.sort(key=lambda e: (e.translation_key != "energy_production_tomorrow", e.entity_id))
+    return [e.entity_id for e in sensors]
+
+
+async def _async_bank_choices(hass: HomeAssistant, available: list[dict[str, Any]], start: datetime, end: datetime) -> list[dict[str, Any]]:
+    """The forecasts the storage's own modules can take: one per Noxcast system, one per other entry.
+
+    A choice is an entity, as the setting holds it. Noxcast keeps all systems in one entry, so each
+    one is told apart; any other integration counts as its whole entry.
+    """
+    out: list[dict[str, Any]] = []
+    for item in available:
+        if item["domain"] == "noxcast":
+            for entity_id, name in noxcast.systems(hass, item["id"]):
+                hours = [wh for t, wh in (noxcast.system_forecast(hass, entity_id) or {}).items() if start <= t < end]
+                out.append({"entity_id": entity_id, "name": item["name"], "title": name, "tomorrow_kwh": round(sum(hours) / 1000, 1) if hours else None})
+        elif entities := _entry_entities(hass, item["id"]):
+            # Any entity of the entry counts as the choice: the setting may hold another one than the first.
+            out.append({"entity_id": entities[0], "also": entities[1:], "name": item["name"], "title": item["title"], "tomorrow_kwh": item["tomorrow_kwh"]})
+    return out
 
 
 async def _async_forecast_platforms(hass: HomeAssistant) -> dict[str, Any]:

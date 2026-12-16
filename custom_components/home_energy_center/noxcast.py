@@ -88,6 +88,23 @@ def system_forecast(hass: HomeAssistant, entity_id: str) -> dict[datetime, float
     return out or None
 
 
+def systems(hass: HomeAssistant, entry_id: str) -> list[tuple[str, str]]:
+    """(entity of the system's forecast, the system's name) for each PV system of a Noxcast entry.
+
+    The entry's own sum is left out while there are systems: it counts all of them.
+    """
+    registry, devices = er.async_get(hass), dr.async_get(hass)
+    found: list[tuple[str, str, str]] = []
+    for entry in er.async_entries_for_config_entry(registry, entry_id):
+        if entry.platform != PLATFORM or entry.disabled_by or not entry.unique_id.endswith(f"_{TOMORROW}"):
+            continue
+        device = devices.async_get(entry.device_id) if entry.device_id else None
+        name = ((device.name_by_user or device.name or "") if device else "").removeprefix("Noxcast ").strip()
+        found.append((entry.unique_id[: -len(TOMORROW) - 1], entry.entity_id, name))
+    parts = [f for f in found if f[0] != entry_id]
+    return sorted(((eid, name or eid) for _, eid, name in (parts or found)), key=lambda x: x[1].casefold())
+
+
 def _only_noxcast(hass: HomeAssistant, sources: list[str] | None) -> str | None:
     """The Noxcast entry, when the forecast comes from it alone."""
     if not sources or len(sources) != 1:

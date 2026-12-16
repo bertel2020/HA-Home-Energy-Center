@@ -180,7 +180,8 @@ const SECTIONS = [
   { id: "sun", color: "pv", list: "pv_power", fields: [
     { k: "pv_power", kind: "power", multi: true, help: true },
   ] },
-  { id: "battery", color: "bat-in", tiles: [
+  // into: no card of its own, it is a part of the card of that section ("Photovoltaik & Akku").
+  { id: "battery", color: "bat-in", into: "sun", tiles: [
     { id: "battery", ui: "battery", start: true, keys: ["battery_power", "battery_invert", "battery_fault", "battery_temp"] },
     { id: "soc", ui: "level", keys: ["battery_soc"] },
     { id: "capacity", ui: "sliders", keys: ["battery_capacity", "battery_reserve", "battery_max_discharge", "battery_soc_limit", "battery_efficiency"], sub: "battery_reserve" },
@@ -208,7 +209,7 @@ const SECTIONS = [
     { id: "storage", ui: "battery", keys: ["balcony_power", "balcony_invert", "balcony_fault", "balcony_temp"], opt: true },
     { id: "soc", ui: "level", keys: ["balcony_soc"] },
     { id: "capacity", ui: "sliders", keys: ["balcony_capacity", "balcony_reserve", "balcony_max_discharge", "balcony_max_soc", "balcony_efficiency"], sub: "balcony_reserve" },
-    { id: "control", ui: "power", keys: ["balcony_output", "balcony_mode", "balcony_forecast"], opt: true },
+    { id: "control", ui: "power", keys: ["balcony_output", "balcony_mode"], opt: true },
   ], fields: [
     { k: "balcony_pv", kind: "power", help: true, rename: true },
     { k: "balcony_power", kind: "power", when: "balcony_pv", help: true },
@@ -223,7 +224,6 @@ const SECTIONS = [
     { k: "balcony_efficiency", t: "num", unit: "%", min: 30, max: 100, step: 1, when: "balcony_power", help: true, ent: "pct" },
     { k: "balcony_output", kind: "outnum", when: "balcony_power", help: true },
     { k: "balcony_mode", kind: "mode", when: "balcony_output", help: true },
-    { k: "balcony_forecast", kind: "fcast", when: "balcony_power", help: true },
   ] },
   { id: "car", color: "ev", groups: ["box", "ctl", "car", "more"], tiles: [
     { id: "power", grp: "box", ui: "bolt", start: true, keys: ["ev_power", "ev_energy", "ev_mode_entity", "ev_max_kw", "ev_min_pv_kw"] },
@@ -303,6 +303,8 @@ const SECTIONS = [
     { k: "offer_base_fee", t: "num", unit: "€", min: 0, max: 100, step: 0.01, help: true },
   ] },
 ];
+// The cards of the page; the sections that go into another one share its card.
+const CARDS = SECTIONS.filter((s) => !s.into);
 // Power roles that feed the balance: one sensor may hold only one of them.
 const ROLES = ["grid_power", "house_power", "pv_power", "battery_power", "balcony_pv", "balcony_power", "ev_power", "consumers"];
 // A sign switch only comes along from the Energy dashboard together with its power sensor.
@@ -313,6 +315,8 @@ const FIELDS = Object.fromEntries(SECTIONS.flatMap((s) => s.fields.filter((f) =>
 
 // Not an entity but entries of forecast integrations: its tile and dialog are in forecast.js.
 FIELDS.forecast_sources = { k: "forecast_sources", multi: true, section: "sun" };
+// The forecast of the balcony modules is one entity, picked from the same dialog style (tile "balcony|fc").
+FIELDS.balcony_forecast = { k: "balcony_forecast", kind: "fcast", section: "balcony" };
 
 export const SETTINGS_STYLE = `
 .set{max-width:880px;margin:0 auto;display:grid;gap:16px}
@@ -343,7 +347,7 @@ export const SETTINGS_STYLE = `
 .st-sech small{color:var(--faint);font-size:13px}
 .st-sech small.gap{color:var(--warnc);font-weight:500}
 .st-sec>p{margin:4px 0 12px;font-size:13.5px;color:var(--mute)}
-.st-sec h4{margin:16px 0 8px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.st-sec .st-gp{margin:-4px 0 10px;font-size:13px;color:var(--mute)}.st-sec h4{margin:16px 0 8px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 .st-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .st-gbtn{min-height:30px;padding:3px 12px;font-size:13px;align-self:center}
 .st-gh{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;margin:16px 0 8px;min-height:32px}
@@ -690,7 +694,7 @@ export class SettingsView {
   }
 
   _jump() {
-    const t = this.t, jump = [...SECTIONS.map((s) => [s.id, t(`set.sec.${s.id}`), this._sum(s)[1]]), ...(this.archive.shown ? [["archive", "Zeitarchiv", false]] : []), ...(this.ctx.top ? [["look", t("set.jump.look"), false]] : [])];
+    const t = this.t, jump = [...CARDS.map((s) => [s.id, t(`set.sec.${s.id}`), [s, ...SECTIONS.filter((x) => x.into === s.id)].some((x) => this._sum(x)[1])]), ...(this.archive.shown ? [["archive", "Zeitarchiv", false]] : []), ...(this.ctx.top ? [["look", t("set.jump.look"), false]] : [])];
     return jump.map(([id, name, gap]) => `<button type="button" data-jump="${id}">${gap ? `<i aria-hidden="true"></i>` : ""}${esc(name)}${gap ? `<span class="sr">, ${esc(t("set.jump.gap"))}</span>` : ""}</button>`).join("");
   }
 
@@ -700,7 +704,7 @@ export class SettingsView {
     morph(this.page.querySelector(".intro"), this._intro());
     morph(this.page.querySelector(".jump"), this._jump());
     const box = document.createElement("template");
-    for (const s of SECTIONS) {
+    for (const s of CARDS) {
       box.innerHTML = this._section(s);
       morph(this.page.querySelector(`#sec-${s.id}`), box.content.firstElementChild.innerHTML);
     }
@@ -738,7 +742,7 @@ export class SettingsView {
       <div class="intro">${this._intro()}</div>
       <nav class="jump" aria-label="${esc(t("set.jump"))}">${this._jump()}</nav>
       ${this._suggestCard()}
-      ${SECTIONS.map((s) => this._section(s)).join("")}
+      ${CARDS.map((s) => this._section(s)).join("")}
       <div class="zaslot"></div>
       <div class="lookslot"></div>
       ${this.dirty || this.busy ? `<div class="savebar" role="region" aria-label="${esc(t("set.unsaved"))}"><span>${esc(t(this.busy ? "set.saving" : "set.unsaved"))}<small style="display:block;opacity:.75;font-size:12px">${esc(t("set.saveHint"))}</small></span><button type="button" class="btn" data-act="reset"${this.busy ? " disabled" : ""}>${esc(t("set.discard"))}</button><button type="button" class="btn primary" data-act="save"${this.busy ? " disabled" : ""}>${uiIcon("check", 18)}${esc(t("set.save"))}</button></div>` : ""}
@@ -761,18 +765,24 @@ export class SettingsView {
     (this._jumpRo = new ResizeObserver(mark)).observe(nav);
   }
 
-  _section(s) {
-    const t = this.t, [txt, gap] = this._sum(s);
-    let body;
-    if (s.id === "loads") body = this._loads(s);
-    else if (s.list) {
-      body = `<div class="st-grid">${(this.draft[s.list] || []).map((id) => this._deviceTile(s, id)).join("")}${s.id === "sun" && (this.draft.pv_power?.length || this.draft.balcony_pv) ? this.forecast.tile() : ""}${this._addTile(`${s.id}|+`, t(`set.tile.add.${s.list}`), t(s.list === "switched" ? "set.tile.pickSwitch" : "set.tile.pick"))}${(s.tiles || []).map((x) => this._tile(s, x)).join("")}</div>`;
-    } else {
-      body = (s.groups || [null]).map((g) => {
-        const tiles = s.tiles.filter((x) => !g || x.grp === g).map((x) => this._tile(s, x)).join("");
-        return tiles ? `${g ? `<h4>${esc(t(`set.grp.${g}`))}</h4>` : ""}<div class="st-grid">${tiles}</div>` : "";
-      }).join("");
+  // The tiles of one section.
+  _sectionBody(s) {
+    const t = this.t;
+    if (s.id === "loads") return this._loads(s);
+    if (s.list) {
+      return `<div class="st-grid">${(this.draft[s.list] || []).map((id) => this._deviceTile(s, id)).join("")}${s.id === "sun" && (this.draft.pv_power?.length || this.draft.balcony_pv) ? this.forecast.tile() : ""}${this._addTile(`${s.id}|+`, t(`set.tile.add.${s.list}`), t(s.list === "switched" ? "set.tile.pickSwitch" : "set.tile.pick"))}${(s.tiles || []).map((x) => this._tile(s, x)).join("")}</div>`;
     }
+    return (s.groups || [null]).map((g) => {
+      const tiles = s.tiles.filter((x) => !g || x.grp === g).map((x) => this._tile(s, x)).join("") + (s.id === "balcony" && this.draft.balcony_power ? this.forecast.bankTile(this.errors.balcony_forecast) : "");
+      return tiles ? `${g ? `<h4>${esc(t(`set.grp.${g}`))}</h4>` : ""}<div class="st-grid">${tiles}</div>` : "";
+    }).join("");
+  }
+
+  _section(s) {
+    const t = this.t, parts = SECTIONS.filter((x) => x.into === s.id), sums = [s, ...parts].map((x) => this._sum(x));
+    // Sections that share the card: the gap first, else what is set up; optional ones that are empty stay out of the line.
+    const gap = sums.find(([, g]) => g), txt = (gap || sums[0])[0];
+    const body = this._sectionBody(s) + parts.map((x) => `<h4>${esc(t(`set.grp.${x.id}`))}</h4><p class="st-gp">${esc(t(`set.text.${x.id}`))}</p><div class="st-part" style="--c:var(--${x.color})">${this._sectionBody(x)}</div>`).join("");
     return `<section class="card st-sec" id="sec-${s.id}" style="--c:var(--${s.color})" aria-labelledby="sh-${s.id}">`
       + `<div class="st-sech"><h3 id="sh-${s.id}">${esc(t(`set.sec.${s.id}`))}</h3><small${gap ? ' class="gap"' : ""}>${esc(txt)}</small>`
       + (s.id === "loads" && (this.draft.consumers || []).length ? `<button type="button" class="btn st-gbtn" data-tile="loads|*" aria-haspopup="dialog">${esc(t("set.groups"))}</button>` : "")
@@ -1158,7 +1168,7 @@ export class SettingsView {
       body = `<div class="ep">${this._pop(FIELDS[d.s.list])}</div>`;
     } else if (d.forecast) {
       title = t("fc.title");
-      body = this.forecast.body();
+      body = d.s.id === "balcony" ? this.forecast.bankBody() : this.forecast.body();
     } else if (d.groupList) {
       title = t("set.groups");
       body = this._groupList();
@@ -1565,6 +1575,12 @@ export class SettingsView {
 
   _input(e) {
     const t = e.target;
+    if (t.dataset.fcb != null) {
+      this._set("balcony_forecast", t.dataset.fcb);
+      this.render();
+      this.modal.querySelector(`[data-fcb="${CSS.escape(t.dataset.fcb)}"]`)?.focus({ preventScroll: true });
+      return;
+    }
     if (t.dataset.fcs) {
       this._set("forecast_sources", this.forecast.toggle(t.dataset.fcs, t.checked));
       this.render();

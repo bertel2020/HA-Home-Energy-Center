@@ -192,6 +192,7 @@ async def test_the_settings_list_every_forecast(hass: HomeAssistant, nox, hass_w
 
     add(entry.entry_id, "forecast_error", "unknown", {"days": 2})
     add("roof", "shade_today", "0", {"periods": []})
+    add("roof", "energy_tomorrow", "3", KWH)
     admin = await hass_ws_client(hass)
     with patch.object(own.runtime_data, "async_history", history), patch(
             "homeassistant.components.energy.websocket_api.async_get_energy_platforms", return_value={"noxcast": wh_hours, "forecast_solar": nothing}):
@@ -204,7 +205,25 @@ async def test_the_settings_list_every_forecast(hass: HomeAssistant, nox, hass_w
              "noxcast": {"range": False, "shade": True, "error": None, "days": 2, "need": 7}},
         ],
         "sources": [entry.entry_id], "ready": True, "tomorrow_kwh": 1.9,
+        # The modules choose per system, not per entry; Forecast.Solar has no entity here to stand for it.
+        "bank": [{"entity_id": "sensor.roof_energy_tomorrow", "name": "Noxcast", "title": "sensor.roof_energy_tomorrow", "tomorrow_kwh": None}],
     }
     user = await hass_ws_client(hass, hass_read_only_access_token)
     await user.send_json_auto_id({"type": "home_energy_center/forecast"})
     assert (await user.receive_json())["error"]["code"] == "unauthorized"
+
+
+async def test_each_system_is_a_choice_for_the_modules(hass: HomeAssistant, nox) -> None:
+    entry, add = nox
+    add(entry.entry_id, "energy_tomorrow", "19", {**KWH})  # the sum of all systems is no choice of its own
+    roof = add("roof", "energy_tomorrow", "8", {**KWH})
+    bank = add("bank", "energy_tomorrow", "2", {**KWH})
+    add("bank", "energy_today", "3", {**KWH})  # not the one that names the system
+    assert sorted(noxcast.systems(hass, entry.entry_id)) == sorted([(roof, roof), (bank, bank)])
+    assert noxcast.systems(hass, "unknown") == []
+
+
+async def test_a_lone_sum_stays_a_choice(hass: HomeAssistant, nox) -> None:
+    entry, add = nox
+    total = add(entry.entry_id, "energy_tomorrow", "19", {**KWH})
+    assert [e for e, _ in noxcast.systems(hass, entry.entry_id)] == [total]
