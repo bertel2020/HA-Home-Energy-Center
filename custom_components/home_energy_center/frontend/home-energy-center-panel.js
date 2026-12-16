@@ -2161,15 +2161,17 @@ class HomeEnergyCenterPanel extends HTMLElement {
       const systems = this._data.sources?.pv || [];
       const perSystem = systems.length < 2 ? "" : (() => {
         const rows = systems.map((p, i) => {
-          const vals = day.map(({ e, now, fc: ahead }) => ({ w: now ? p.w : e.pv?.[i], ahead }));
-          const part = (ahead) => vals.filter((v) => v.ahead === ahead && v.w != null).reduce((a, v) => a + Math.max(0, v.w), 0) / 1000;
+          // The running hour counts only for its rest: what it has made so far is not known per system.
+          const rest = 1 - new Date().getMinutes() / 60;
+          const vals = day.map(({ e, now, fc: ahead }) => ({ w: now ? p.w : e.pv?.[i], k: now ? rest : 1, ahead }));
+          const part = (ahead) => vals.filter((v) => v.ahead === ahead && v.w != null).reduce((a, v) => a + Math.max(0, v.w) * v.k, 0) / 1000;
           const known = vals.filter((v) => v.w != null);
           return { p, had: part(false), left: part(true), peak: Math.max(0, ...known.map((v) => v.w)), has: known.length > 0 };
         }).filter((x) => x.has);
         const total = rows.reduce((a, x) => a + x.had + x.left, 0);
         if (rows.length < 2 || !(total > 0)) return "";
         const label = (p) => (p.own ? t("n.bankPv") : p.balcony && !p.named ? t("n.bal") : p.name);
-        const cols = today ? [t("sh.soFar"), t("ahead.still"), t("ahead.fcDay")] : [t("ahead.fc"), t("ahead.share"), t("ahead.peak")];
+        const cols = today ? [t("sh.soFar"), t("ahead.still"), t("ahead.fcDay")] : [t("ahead.fcCol"), t("ahead.share"), t("ahead.peak")];
         const cells = (x) => (today ? [this._kwh(x.had), this._kwh(x.left), this._kwh(x.had + x.left)]
           : [this._kwh(x.left), `${Math.round(((x.had + x.left) / total) * 100)} %`, x.peak > 0 ? this._fmt(x.peak) : "–"]);
         return `<h4>${esc(t("ahead.bySystem"))}</h4><table class="ahtab"><thead><tr><th scope="col">${esc(t("ahead.system"))}</th>${cols.map((c) => `<th scope="col">${esc(c)}</th>`).join("")}</tr></thead><tbody>`

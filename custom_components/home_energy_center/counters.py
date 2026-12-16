@@ -23,8 +23,9 @@ EUR = ("grid_cost", "feed_in_revenue", "savings", "ev_cost")
 def rates(snap: Snapshot, price: float, feed_in: float) -> dict[str, float] | None:
     """Per hour: kWh of each flow and EUR of each amount; only the PV yield and the grid while the house load is unknown."""
     # Counted whether or not the house load is known: they come straight from the meters.
-    base = {"pv": snap.pv_total / 1000, "grid_import": (snap.grid_import or 0.0) / 1000,
-            "grid_export": (snap.grid_export or 0.0) / 1000}
+    # Not counted when the grid was only worked out from the house meter: no guess goes into the dashboard.
+    grid_in, grid_out = (0.0, 0.0) if snap.estimated else (snap.grid_import or 0.0, snap.grid_export or 0.0)
+    base = {"pv": snap.pv_total / 1000, "grid_import": grid_in / 1000, "grid_export": grid_out / 1000}
     if snap.house is None:
         return base
     house, ev = snap.house / 1000, snap.ev / 1000

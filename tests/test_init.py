@@ -3102,3 +3102,50 @@ async def test_consumer_groups(hass: HomeAssistant, hass_ws_client) -> None:
     await hass.async_block_till_done()
     payload = entry.runtime_data.payload()
     assert payload["groups"] == [] and payload["consumers"][0]["group"] is None
+
+
+def _fake(conf: dict, **inputs):
+    from types import SimpleNamespace
+    return SimpleNamespace(settings=lambda: conf, inputs=SimpleNamespace(**inputs))
+
+
+def test_battery_level_is_unknown_while_one_of_two_storages_is_missing() -> None:
+    from custom_components.home_energy_center.sensor import _battery_level
+    conf = {"battery_power": "sensor.b", "battery_soc": "sensor.s", "battery_capacity": 10.0,
+            "balcony_power": "sensor.p", "balcony_pv": "sensor.pv", "balcony_soc": "sensor.bs", "balcony_capacity": 2.0}
+    assert _battery_level(_fake(conf, battery_soc=80, bank_soc=20)) == pytest.approx(70.0)
+    assert _battery_level(_fake(conf, battery_soc=80, bank_soc=None)) is None  # no jump to 80 %
+    only_home = {k: v for k, v in conf.items() if not k.startswith("balcony")}
+    assert _battery_level(_fake(only_home, battery_soc=80, bank_soc=None)) == 80.0
+
+
+def test_the_last_action_counts_every_dry_run_kind() -> None:
+    from custom_components.home_energy_center.sensor import LastActionSensor
+    sensor = object.__new__(LastActionSensor)
+    sensor._last = lambda: {"k": "dry_switch", "why": "x"}
+    assert sensor.extra_state_attributes["dry_run"] is True
+    sensor._last = lambda: {"k": "start", "why": "x"}
+    assert sensor.extra_state_attributes["dry_run"] is False
+
+
+def test_pv_power_is_unknown_when_no_pv_sensor_answers() -> None:
+    from types import SimpleNamespace
+    from custom_components.home_energy_center.sensor import SENSORS
+    desc = next(d for d in SENSORS if d.key == "pv_power")
+    c = SimpleNamespace(data=SimpleNamespace(pv_total=0.0), inputs=SimpleNamespace(pv={"a": None, "b": None}))
+    assert desc.value_fn(c) is None
+    c.inputs.pv = {"a": None, "b": 0.0}
+    assert desc.value_fn(c) == 0.0
+
+
+async def test_price_and_forecast_sensors_use_an_hour_old_timeline(hass: HomeAssistant) -> None:
+    _states(hass)
+    entry = MockConfigEntry(domain=DOMAIN, data=MAPPING)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = entry.runtime_data
+    now = dt_util.utcnow()
+    cached = {"hours": [], "forecast": {}}
+    coordinator._history = (now.replace(minute=0, second=0, microsecond=0), now - timedelta(minutes=10), cached)
+    assert await coordinator.async_history(ttl_s=3600) is cached  # a panel's five minutes would have worked it out again

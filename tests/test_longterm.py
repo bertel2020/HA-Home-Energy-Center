@@ -498,6 +498,7 @@ async def test_the_balance_does_not_wait_for_the_years(hass: HomeAssistant, free
         got = await asyncio.wait_for(c.async_balance(), 60)
         assert got["available"]
         waiting = asyncio.create_task(c.async_balance_years())
-        await asyncio.sleep(0.5)
-        assert not waiting.done()
+        while not c._longterm_lock._waiters:  # the clock is frozen here: look, do not sleep
+            assert not waiting.done()
+            await asyncio.sleep(0)
     assert [y["year"] for y in (await asyncio.wait_for(waiting, 120))["years"]][0] == 2023

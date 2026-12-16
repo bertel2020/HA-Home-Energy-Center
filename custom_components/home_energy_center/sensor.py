@@ -52,6 +52,9 @@ def _battery_level(c: HomeEnergyCenterCoordinator) -> float | None:
     home = inp.battery_soc if conf.get(CONF_BATTERY_POWER) else None
     parts = [(soc, conf.get(cap)) for soc, cap in ((home, CONF_BATTERY_CAPACITY),
                                                     (inp.bank_soc, CONF_BALCONY_CAPACITY)) if soc is not None]
+    wanted = int(bool(conf.get(CONF_BATTERY_POWER) and conf.get(CONF_BATTERY_SOC))) + int(bool(bank_power(conf) and conf.get(CONF_BALCONY_SOC)))
+    if len(parts) < wanted:
+        return None  # one of two storages is unknown for a moment: no jump to the other one's level
     if len(parts) == 1:
         return round(parts[0][0], 1)
     if not parts or any(not cap for _, cap in parts):
@@ -63,10 +66,13 @@ def _has_battery(conf: dict[str, Any]) -> bool:
     return bool(conf.get(CONF_BATTERY_POWER) or bank_power(conf))
 
 
-def _watts(*, key: str, attr: str, needs: Callable[[dict[str, Any]], bool]) -> EnergyCenterSensorDescription:
+def _watts(*, key: str, attr: str, needs: Callable[[dict[str, Any]], bool],
+           known: Callable[[HomeEnergyCenterCoordinator], bool] | None = None) -> EnergyCenterSensorDescription:
+    value = _snap(attr)
     return EnergyCenterSensorDescription(
         key=key, translation_key=key, device_class=SensorDeviceClass.POWER, native_unit_of_measurement=UnitOfPower.WATT,
-        state_class=SensorStateClass.MEASUREMENT, suggested_display_precision=0, value_fn=_snap(attr), needs=needs,
+        state_class=SensorStateClass.MEASUREMENT, suggested_display_precision=0, needs=needs,
+        value_fn=value if known is None else (lambda c: value(c) if known(c) else None),
     )
 
 
@@ -102,7 +108,8 @@ SENSORS: tuple[EnergyCenterSensorDescription, ...] = (
         suggested_display_precision=2,
         value_fn=lambda c: c.cost,
     ),
-    _watts(key="pv_power", attr="pv_total", needs=lambda conf: bool(all_pv(conf))),
+    _watts(key="pv_power", attr="pv_total", needs=lambda conf: bool(all_pv(conf)),
+           known=lambda c: c.inputs is not None and any(v is not None for v in c.inputs.pv.values())),
     _watts(key="grid_import_power", attr="grid_import", needs=lambda conf: bool(conf.get(CONF_GRID_POWER))),
     _watts(key="grid_export_power", attr="grid_export", needs=lambda conf: bool(conf.get(CONF_GRID_POWER))),
     _watts(key="battery_charge_power", attr="battery_charge", needs=_has_battery),
@@ -360,7 +367,7 @@ class LastActionSensor(CoordinatorEntity[HomeEnergyCenterCoordinator], SensorEnt
     def extra_state_attributes(self) -> dict[str, Any]:
         last = self._last()
         return {"action": last.get("k"), "reason": last.get("why"), "to": last.get("to"), "from": last.get("frm"),
-                "dry_run": bool(last.get("dry"))}
+                "dry_run": bool(last.get("dry")) or str(last.get("k", "")).startswith("dry")}
 
 
 class PlanSensor(SensorEntity):
@@ -398,7 +405,8 @@ class PlanSensor(SensorEntity):
 
     async def _async_show(self) -> None:
         try:
-            self._history = await self._coordinator.async_history()
+            # An hour old is fresh enough for a forecast and a price curve: no work every five minutes in the background.
+            self._history = await self._coordinator.async_history(ttl_s=3600)
         except Exception:  # noqa: BLE001 - a broken timeline must not take the entity down
             _LOGGER.debug("The price curve could not be read", exc_info=True)
         self.async_write_ha_state()

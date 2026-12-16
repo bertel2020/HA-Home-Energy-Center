@@ -139,3 +139,12 @@ async def test_entities_count_and_survive_a_reload(hass: HomeAssistant, hass_sto
     hass.states.async_set("sensor.grid", "unavailable", W)
     await hass.async_block_till_done()
     assert float(hass.states.get(house).state) >= round(total, 3)
+
+
+def test_a_grid_worked_out_from_the_house_meter_is_not_counted() -> None:
+    c = Counters()
+    snap = compute(Inputs(grid=None, house_meter=1000, pv={"a": 0}))
+    assert snap.estimated
+    for m in (0, 15, 30):
+        c.observe(T0 + timedelta(minutes=m), snap, 0.3, 0.1)
+    assert c.totals["grid_import"] == 0 and c.totals["grid_export"] == 0
