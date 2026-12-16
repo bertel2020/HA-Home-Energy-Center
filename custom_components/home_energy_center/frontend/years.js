@@ -43,8 +43,8 @@ function zoneNote(zone) {
 }
 
 function missing(state, admin) {
-  if (state === "offline") return `<p class="srcl">${uiIcon("warn", 17)}<span>${esc(t("yrs.offline"))}</span><button type="button" class="btn" data-act="years-retry">${esc(t("retry"))}</button></p>`;
-  return admin && (state === "setup" || state === "outdated") ? `<p class="srcl">${uiIcon("info", 17)}<span>${esc(t(`yrs.${state}`))}</span></p>` : "";
+  if (state === "offline" || state === "busy") return `<p class="srcl">${uiIcon("warn", 17)}<span>${esc(t(`yrs.${state}`))}</span><button type="button" class="btn" data-act="years-retry">${esc(t("retry"))}</button></p>`;
+  return admin && (state === "setup" || state === "outdated" || state === "auth") ? `<p class="srcl">${uiIcon("info", 17)}<span>${esc(t(`yrs.${state}`))}</span></p>` : "";
 }
 
 /** d: the answer of balance_years; measure: pv, house or imp. */

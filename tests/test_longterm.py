@@ -2,6 +2,7 @@
 
 from datetime import date, datetime, timedelta
 from types import SimpleNamespace
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from homeassistant.config_entries import ConfigEntryState
@@ -34,6 +35,10 @@ class Failed(Exception):
         self.status, self.route_missing = status, route_missing
 
 
+class ZeitarchivAuthError(Exception):
+    """Named like its client's, which is how the token turned down is told."""
+
+
 class Client:
     """Zeitarchiv's client: ROW for every month since 21 November 2023."""
 
@@ -43,6 +48,8 @@ class Client:
         self.fail_years: set[int] = set()
         self.odd_rows: list = []
         self.tz: str | None = None
+        self.spec: Any = 1
+        self.rows_as: str | None = None  # a key of the rows under another name
         self.currency = currency
 
     def get_energy_months(self, year: int) -> dict:
@@ -51,7 +58,10 @@ class Client:
             raise self.error or OSError("gone")
         now = dt_util.now()
         months = [f"{year}-{m:02d}" for m in range(1, 13) if (2023, 11) <= (year, m) <= (now.year, now.month)]
-        return {"spec_version": 1, "currency": self.currency, "first_day": "2023-11-21", "year": year, "tz": self.tz, "months": [{"month": m, **ROW} for m in months] + self.odd_rows}
+        rows = [{"month": m, **ROW} for m in months] + self.odd_rows
+        if self.rows_as:
+            rows = [{("verbrauch" if k == "house" else k): v for k, v in r.items()} for r in rows]
+        return {"spec_version": self.spec, "new_field": 1, "currency": self.currency, "first_day": "2023-11-21", "year": year, "tz": self.tz, "months": rows}
 
 
 def zeitarchiv(hass: HomeAssistant, client, state=ConfigEntryState.LOADED) -> MockConfigEntry:
@@ -162,7 +172,8 @@ async def test_without_zeitarchiv_the_years_are_the_own_ones(hass: HomeAssistant
 
 
 @pytest.mark.parametrize(("error", "state"), [
-    (Failed(409), "setup"), (Failed(404, True), "outdated"), (Failed(429), "offline"), (OSError("gone"), "offline")])
+    (Failed(409), "setup"), (Failed(404, True), "outdated"), (Failed(429), "busy"), (ZeitarchivAuthError("token"), "auth"),
+    (OSError("gone"), "offline")])
 async def test_no_answer_leaves_the_own_years(hass: HomeAssistant, freezer, error, state) -> None:
     client = Client()
     client.error = error
@@ -358,3 +369,58 @@ async def test_kept_years_of_another_zeitarchiv_are_not_used(hass: HomeAssistant
     c = await _setup(hass, freezer, datetime(2024, 9, 1, tzinfo=TZ))
     await c.async_balance_years()
     assert client.asked == [2024, 2023] and c.longterm.archive.months["2024-02"]["house_kwh"] == 400
+
+
+async def test_the_pause_after_a_failure_grows(hass: HomeAssistant, freezer) -> None:
+    client = Client()
+    client.error = OSError("gone")
+    zeitarchiv(hass, client)
+    c = await _setup(hass, freezer, datetime(2025, 2, 1, tzinfo=TZ))
+    archive = c.longterm.archive
+    await c.async_balance_years()
+    asked = len(client.asked)
+    archive._at -= 21  # 20 s after the first failure it is asked again
+    await c.async_balance_years()
+    assert len(client.asked) > asked and archive.fails == 2
+    asked = len(client.asked)
+    archive._at -= 21  # after the second one 40 s are waited
+    await c.async_balance_years()
+    assert len(client.asked) == asked
+    archive._at -= 20
+    await c.async_balance_years()
+    assert len(client.asked) > asked and archive.fails == 3
+    client.error = None
+    archive._at -= 81
+    assert (await c.async_balance_years())["archive"] == "ok" and archive.fails == 0
+
+
+@pytest.mark.parametrize("error", [Failed(429), ZeitarchivAuthError("token")])
+async def test_a_busy_or_unwilling_zeitarchiv_takes_nothing_away(hass: HomeAssistant, freezer, error) -> None:
+    client = Client()
+    zeitarchiv(hass, client)
+    c = await _setup(hass, freezer, datetime(2025, 2, 1, tzinfo=TZ))
+    assert (await c.async_balance_years())["archive"] == "ok"
+    client.error = error
+    c.longterm.archive._at -= 7 * 3600
+    got = await c.async_balance_years()
+    assert got["archive"] == "ok" and [y["year"] for y in got["years"]] == [2023, 2024, 2025, 2026]
+
+
+@pytest.mark.parametrize(("spec", "state"), [(1, "ok"), (2, "ok"), (7, "ok"), (0, "outdated"), ("1", "outdated"), (None, "outdated"), (True, "outdated")])
+async def test_a_later_version_that_only_adds_is_read(hass: HomeAssistant, freezer, spec, state) -> None:
+    client = Client()
+    client.spec = spec
+    zeitarchiv(hass, client)
+    c = await _setup(hass, freezer, datetime(2025, 2, 1, tzinfo=TZ))
+    got = await c.async_balance_years()
+    assert got["archive"] == state and [y["year"] for y in got["years"]] == ([2023, 2024, 2025, 2026] if state == "ok" else [2025, 2026])
+
+
+async def test_rows_in_a_form_not_known_are_no_answer(hass: HomeAssistant, freezer) -> None:
+    client = Client()
+    client.spec = 2
+    client.rows_as = "verbrauch"
+    zeitarchiv(hass, client)
+    c = await _setup(hass, freezer, datetime(2025, 2, 1, tzinfo=TZ))
+    got = await c.async_balance_years()
+    assert got["archive"] == "outdated" and [y["year"] for y in got["years"]] == [2025, 2026]

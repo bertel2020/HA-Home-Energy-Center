@@ -28,7 +28,8 @@ _LOGGER = logging.getLogger(__name__)
 
 SPEC_VERSION = 1  # of Zeitarchiv's answer
 KEEP_S = 6 * 3600  # what was read; earlier months hardly ever change
-RETRY_S = 20
+RETRY_S = 20  # after a failure; doubles with every one in a row, up to RETRY_MAX_S
+RETRY_MAX_S = 900
 TIMEOUT_S = 70  # a year of months takes the app a while on a small machine
 MAX_YEARS = 50
 STORE_VERSION = 1
@@ -36,6 +37,7 @@ CLOSED_AFTER = (1, 8)  # a year counts as closed from 8 January on: its last hou
 CLOSED_KEEP_S = 30 * 86400  # a closed year is read anew after this
 MONTH = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
 
+HELD = ("offline", "busy", "auth")  # no answer this time: what was read before still holds
 SUMS = ("house_kwh", "grid_import_kwh", "grid_export_kwh", "pv_kwh", "battery_in_kwh", "battery_out_kwh")
 MONEY = ("import_cost_eur", "feed_in_eur", "net_cost_eur", "savings_eur")
 
@@ -109,6 +111,17 @@ def merge(own: dict[str, Any] | None, months: list[dict[str, Any]]) -> dict[str,
     }
 
 
+def compatible(got: Any) -> bool:
+    """Whether an answer is of a version this can read: that of its own, or a later one that only adds to it."""
+    version = got.get("spec_version") if isinstance(got, dict) else None
+    return isinstance(version, int) and not isinstance(version, bool) and version >= SPEC_VERSION
+
+
+def shaped(row: Any) -> bool:
+    """A row with what a month needs at least."""
+    return isinstance(row, dict) and isinstance(row.get("month"), str) and _num(row.get("house")) is not None
+
+
 def closed(year: int, now: datetime) -> bool:
     """Whether a year is over for good; only then is what Zeitarchiv said about it worth keeping."""
     return now >= datetime(year + 1, *CLOSED_AFTER, tzinfo=now.tzinfo)
@@ -134,6 +147,7 @@ class Archive:
         self.months: dict[str, dict[str, Any]] = {}
         self.first_day: date | None = None
         self.state = "none"
+        self.fails = 0  # in a row, for the pause before asking again
         self.partial = False  # an older year failed: what was read counts, asked again soon
         self.version = 0
         self.zone: str | None = None  # Zeitarchiv's time zone when it differs from ours: then the month limits differ
@@ -146,7 +160,8 @@ class Archive:
         self._lock = asyncio.Lock()
 
     def _fresh(self, until: str) -> bool:
-        return self._until == until and time.monotonic() - self._at < (KEEP_S if self.state == "ok" and not self.partial else RETRY_S)
+        wait = KEEP_S if self.state == "ok" and not self.partial else min(RETRY_S * 2 ** max(0, self.fails - 1), RETRY_MAX_S)
+        return self._until == until and time.monotonic() - self._at < wait
 
     def retry(self) -> None:
         """Ask again at the next load, unless all went well: the person pressed retry."""
@@ -157,8 +172,9 @@ class Archive:
     async def async_load(self, until: str) -> None:
         """Read the months before `until` ("2024-09"), that one included (Home Assistant may have it only in part).
 
-        state: none (no Zeitarchiv), offline (not running or no answer), outdated (cannot be asked yet),
-        setup (its energy dashboard is not set up), ok."""
+        state: none (no Zeitarchiv), offline (not running or no answer), busy (it is working on another
+        request), auth (it turned the token down), outdated (cannot be asked yet or answers in a way
+        not known), setup (its energy dashboard is not set up), ok."""
         if self._entry_state() == "none":
             self.months, self.first_day, self.state, self.partial, self._until = {}, None, "none", False, None
             return
@@ -179,7 +195,8 @@ class Archive:
                 state = "ok"
                 if self._until == until:
                     months = {**self.months, **months}  # what an earlier read had of the older years stays
-            if state == "offline" and self.months and self._until == until:
+            self.fails = 0 if state == "ok" and not partial else self.fails + 1
+            if state in HELD and self.months and self._until == until:
                 state = "ok"  # what was read before still holds
             else:
                 if months != self.months:
@@ -216,7 +233,7 @@ class Archive:
                 else:
                     async with asyncio.timeout(TIMEOUT_S):
                         got = await self.hass.async_add_executor_job(ask, year)
-                    if got.get("spec_version") != SPEC_VERSION:
+                    if not compatible(got):
                         return {}, None, "outdated"
                     if closed(year, now) and got.get("months"):
                         years[str(year)] = {"at": time.time(), "got": got}
@@ -225,7 +242,10 @@ class Archive:
                 self._zone_seen = self._zone_seen or (zone if isinstance(zone, str) else None)
                 first_day = dt_util.parse_date(str(got.get("first_day")))
                 money = got.get("currency") in (None, self.hass.config.currency)
-                for row in got.get("months") or []:
+                rows = got.get("months") or []
+                if rows and not any(shaped(r) for r in rows):
+                    return {}, None, "outdated"  # rows in a form this does not know
+                for row in rows:
                     try:
                         m = archive_month(row, first_day, money)
                     except (ValueError, TypeError, ArithmeticError):  # one odd row is not the whole answer
@@ -237,8 +257,13 @@ class Archive:
                 year -= 1
         except Exception as err:  # noqa: BLE001 - its error classes are its own; the balance has to go on without it
             _LOGGER.debug("Zeitarchiv gave no months: %s", err)
-            if getattr(err, "status", None) == 409:
+            status = getattr(err, "status", None)
+            if status == 409:
                 return {}, None, "setup"
+            if status == 429 and not months:
+                return {}, None, "busy"
+            if "ZeitarchivAuthError" in {c.__name__ for c in type(err).__mro__} and not months:
+                return {}, None, "auth"
             if months and year < int(until[:4]) and not getattr(err, "route_missing", False):
                 return dict(sorted(months.items())), first_day, "partial"  # the newer years were read
             return {}, None, "outdated" if getattr(err, "route_missing", False) else "offline"
