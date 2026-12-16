@@ -466,7 +466,7 @@ def full_schema() -> vol.Schema:
         vol.Required("id"): vol.All(str, vol.Match(r"^g[a-z0-9]{1,16}$")),
         vol.Required("name"): vol.All(str, str.strip, vol.Length(min=1, max=40)),
         vol.Optional("icon"): vol.All(str, vol.Match(r"^[a-z]{2,16}$")),
-        vol.Optional("color"): vol.All(str, vol.Match(r"^#[0-9a-fA-F]{6}$")),
+        vol.Optional("color"): vol.All(str, vol.Match(r"^#[0-9a-fA-F]{6}\Z")),
     })], vol.Length(max=MAX_GROUPS))
     cent = vol.All(vol.Coerce(float), vol.Range(min=0, max=200))
     fields[vol.Optional(CONF_TARIFF_FROM)] = _day

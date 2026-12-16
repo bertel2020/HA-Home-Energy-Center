@@ -82,7 +82,7 @@ const GROUP_SUG = [
 const GROUP_HIDE_KEY = "home-energy-center-group-sug-hidden";
 const MAX_GROUPS = 20;
 // Group colours on offer: key (for the label) and colour. No colour chosen means the consumer colour.
-const GROUP_COLORS = [["coral", "#E2725B"], ["amber", "#C98A2B"], ["olive", "#8A9A3B"], ["mint", "#3FAE8C"], ["sky", "#3B9AD9"], ["indigo", "#5E6AD2"], ["violet", "#9460D6"], ["rose", "#D6578A"], ["slate", "#6B7A8F"], ["sand", "#B59A5B"]];
+const GROUP_COLORS = [["coral", "#E2725B"], ["amber", "#C98A2B"], ["olive", "#8A9A3B"], ["mint", "#2F9A7A"], ["sky", "#3B9AD9"], ["indigo", "#5E6AD2"], ["violet", "#B04FB8"], ["rose", "#D6578A"], ["slate", "#6B7A8F"], ["sand", "#9C8247"]];
 const newId = () => `g${Math.random().toString(36).slice(2, 8)}`;
 // What an earlier tariff can say; the limits are those of the fields of the newest one.
 const RATES = ["price", "feed_in", "base_fee"];
@@ -155,6 +155,7 @@ const KINDS = {
 // sign: a sign switch that says live what the power sensor's value means with it; t "name": the own name of the sensor in "of";
 // rename: the chosen sensor gets an own display name; button: only shown while that field holds a button; helper: while it holds a helper or a button; ent: the number may come from an entity of
 // that kind instead, stored as <key>_entity, with the number kept as the fallback.
+// add: an empty optional tile invites with "add <tile>" (set.tile.add.<id>) instead of its name;
 // start: without this tile the section is empty, so it asks to be added like a PV system does.
 // Labels and help texts come from i18n.js: set.sec.<id>, set.f.<key>, set.h.<key> (help: true).
 const SECTIONS = [
@@ -206,12 +207,13 @@ const SECTIONS = [
     { k: "battery_spread", t: "num", unit: "ct/kWh", min: 0, max: 200, step: 0.5, def: 5, when: "battery_grid_charge", help: true },
   ] },
   // The modules make it a balcony plant; what its storage gives the home makes it one with a storage.
-  { id: "balcony", color: "pv", tiles: [
-    { id: "modules", icon: "balcony", start: true, keys: ["balcony_pv"] },
-    { id: "storage", ui: "battery", keys: ["balcony_power", "balcony_invert", "balcony_fault", "balcony_temp"], opt: true },
-    { id: "soc", ui: "level", keys: ["balcony_soc"] },
-    { id: "capacity", ui: "sliders", keys: ["balcony_capacity", "balcony_reserve", "balcony_max_discharge", "balcony_max_soc", "balcony_efficiency"], sub: "balcony_reserve" },
-    { id: "control", ui: "power", keys: ["balcony_output", "balcony_mode"], opt: true },
+  // The headings only show once both parts have tiles: the modules, and the storage with what belongs to it.
+  { id: "balcony", color: "pv", groups: ["mods", "store"], tiles: [
+    { id: "modules", grp: "mods", icon: "balcony", start: true, keys: ["balcony_pv"] },
+    { id: "storage", grp: "store", ui: "battery", add: true, keys: ["balcony_power", "balcony_invert", "balcony_fault", "balcony_temp"], opt: true },
+    { id: "soc", grp: "store", ui: "level", keys: ["balcony_soc"] },
+    { id: "capacity", grp: "store", ui: "sliders", keys: ["balcony_capacity", "balcony_reserve", "balcony_max_discharge", "balcony_max_soc", "balcony_efficiency"], sub: "balcony_reserve" },
+    { id: "control", grp: "store", ui: "power", keys: ["balcony_output", "balcony_mode"], opt: true },
   ], fields: [
     { k: "balcony_pv", kind: "power", help: true, rename: true },
     { k: "balcony_power", kind: "power", when: "balcony_pv", help: true },
@@ -509,12 +511,13 @@ dialog.set-dlg::backdrop{background:rgba(0,0,0,.35)}
 .symk[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
 .symk svg{width:20px;height:20px}
 .gpal{display:flex;flex-wrap:wrap;align-items:center;gap:9px}
-.gpal .sw{width:30px;height:30px;border-radius:50%;padding:0;border:2px solid transparent;background:var(--c);cursor:pointer;position:relative;overflow:hidden}
-.gpal .sw[aria-pressed=true]{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--c)}
-.gpal .sw.cust{background:conic-gradient(#e2725b,#e8b64a,#6fb04f,#3fae8c,#3b9ad9,#5e6ad2,#9460d6,#d6578a,#e2725b);box-shadow:none}
-.gpal .sw.cust input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
-.gpal .sw.cust:focus-within{outline:2px solid var(--accent);outline-offset:2px}
-.gpal .auto{height:30px;padding:0 12px;border-radius:15px;border:2px dashed var(--rule-strong);background:var(--surface);color:var(--mute);font:600 12.5px var(--sans);cursor:pointer}
+.gpal .gsw{flex:none;width:30px;min-width:0;height:30px;min-height:0;border-radius:50%;padding:0;border:2px solid transparent;background:var(--c);cursor:pointer;position:relative;overflow:hidden}
+.gpal .gsw[aria-pressed=true]{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--c)}
+.gpal .gsw.cust{background:conic-gradient(#e2725b,#e8b64a,#6fb04f,#3fae8c,#3b9ad9,#5e6ad2,#9460d6,#d6578a,#e2725b);box-shadow:none}
+.gpal .gsw.cust.on{background:var(--c);box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--c)}
+.gpal .gsw.cust input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.gpal .gsw.cust:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.gpal .auto{height:30px;min-height:0;padding:0 12px;border-radius:15px;border:2px dashed var(--rule-strong);background:var(--surface);color:var(--mute);font:600 12.5px var(--sans);cursor:pointer}
 .gpal .auto[aria-pressed=true]{border-style:solid;border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 .st-indlg .symgrid+.btn,.st-indlg .symauto{align-self:flex-start}
 .st-indlg .symauto[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
@@ -782,10 +785,13 @@ export class SettingsView {
     if (s.list) {
       return `<div class="st-grid">${(this.draft[s.list] || []).map((id) => this._deviceTile(s, id)).join("")}${s.id === "sun" && (this.draft.pv_power?.length || this.draft.balcony_pv) ? this.forecast.tile() : ""}${this._addTile(`${s.id}|+`, t(`set.tile.add.${s.list}`), t(s.list === "switched" ? "set.tile.pickSwitch" : "set.tile.pick"))}${(s.tiles || []).map((x) => this._tile(s, x)).join("")}</div>`;
     }
-    return (s.groups || [null]).map((g) => {
-      const tiles = s.tiles.filter((x) => !g || x.grp === g).map((x) => this._tile(s, x)).join("") + (s.id === "balcony" && this.draft.balcony_power ? this.forecast.bankTile(this.errors.balcony_forecast) : "");
-      return tiles ? `${g ? `<h4>${esc(t(`set.grp.${g}`))}</h4>` : ""}<div class="st-grid">${tiles}</div>` : "";
-    }).join("");
+    const groups = (s.groups || [null]).map((g) => {
+      // The storage's own forecast belongs to its modules.
+      const bank = g === "mods" && s.id === "balcony" && this.draft.balcony_power ? this.forecast.bankTile(this.errors.balcony_forecast) : "";
+      return [g, s.tiles.filter((x) => !g || x.grp === g).map((x) => this._tile(s, x)).join("") + bank];
+    }).filter(([, tiles]) => tiles);
+    // A single part needs no heading (the balcony without a storage).
+    return groups.map(([g, tiles]) => `${g && (s.id !== "balcony" || groups.length > 1) ? `<h4>${esc(t(`set.grp.${g}`))}</h4>` : ""}<div class="st-grid">${tiles}</div>`).join("");
   }
 
   _section(s) {
@@ -966,8 +972,8 @@ export class SettingsView {
       + `<div class="f" role="group" aria-label="${esc(t("set.sym"))}"><span class="fl">${esc(t("set.sym"))}</span><div class="symgrid">${this.ctx.symKeys("consumers").map((x) => `<button type="button" class="symk" data-gsym="${x}" data-g="${esc(g.id)}" aria-pressed="${g.icon === x}" title="${esc(t(`sym.${x}`))}" aria-label="${esc(t(`sym.${x}`))}">${this.ctx.icon(x)}</button>`).join("")}</div></div>`
       + `<div class="f" role="group" aria-label="${esc(t("set.g.color"))}"><span class="fl">${esc(t("set.g.color"))}</span><div class="gpal">`
       + `<button type="button" class="auto" data-gcol="" data-g="${esc(g.id)}" aria-pressed="${!g.color}">${esc(t("set.g.auto"))}</button>`
-      + GROUP_COLORS.map(([n, c]) => `<button type="button" class="sw" data-gcol="${c}" data-g="${esc(g.id)}" aria-pressed="${(g.color || "").toLowerCase() === c.toLowerCase()}" title="${esc(t(`set.gc.${n}`))}" aria-label="${esc(t(`set.gc.${n}`))}" style="--c:color-mix(in srgb,${c} calc(100% - var(--gl,0%)),#fff)"></button>`).join("")
-      + `<label class="sw cust" title="${esc(t("set.g.custom"))}" style="--c:${/^#[0-9a-f]{6}$/i.test(g.color || "") && !GROUP_COLORS.some((x) => x[1].toLowerCase() === g.color.toLowerCase()) ? g.color : "transparent"}"><input type="color" data-gcolin="${esc(g.id)}" value="${esc(g.color || "#2e9e6b")}" aria-label="${esc(t("set.g.custom"))}"></label></div></div>`
+      + GROUP_COLORS.map(([n, c]) => `<button type="button" class="gsw" data-gcol="${c}" data-g="${esc(g.id)}" aria-pressed="${(g.color || "").toLowerCase() === c.toLowerCase()}" title="${esc(t(`set.gc.${n}`))}" aria-label="${esc(t(`set.gc.${n}`))}" style="--c:color-mix(in srgb,${c} calc(100% - var(--gl,0%)),#fff)"></button>`).join("")
+      + `<label class="gsw cust${/^#[0-9a-f]{6}$/i.test(g.color || "") && !GROUP_COLORS.some((x) => x[1].toLowerCase() === g.color.toLowerCase()) ? " on" : ""}" title="${esc(t("set.g.custom"))}" style="--c:color-mix(in srgb,${esc(g.color || "#2e9e6b")} calc(100% - var(--gl,0%)),#fff)"><input type="color" data-gcolin="${esc(g.id)}" value="${esc(g.color || "#2e9e6b")}" aria-label="${esc(t("set.g.custom"))}"></label></div></div>`
       + `<div class="f" role="group" aria-label="${esc(t("set.g.devices"))}"><span class="fl">${esc(t("set.g.devices"))}</span><div class="st-checks">${boxes}</div></div>`;
   }
 
@@ -1045,7 +1051,7 @@ export class SettingsView {
     if (tile.id === "modules") name = d.names?.[d.balcony_pv] || name;
     if (tile.id === "car_soc" && d.ev_soc) name = d.names?.[d.ev_power] || this._carDevice() || name;
     // A number with a default (the surcharge) alone does not make an optional tile set up.
-    if (tile.opt && !err && !tile.keys.some((k) => FIELDS[k].def == null && this._stored(k))) return this._addTile(key, name, t("set.tile.optional"), icon);
+    if (tile.opt && !err && !tile.keys.some((k) => FIELDS[k].def == null && this._stored(k))) return this._addTile(key, tile.add ? t(`set.tile.add.${tile.id}`) : name, t("set.tile.optional"), icon);
     // The first field speaks for the tile; where any of them may (any), the first one that is set.
     const main = tile.any || tile.opt ? fields.find((f) => this._stored(f.k)) || fields.find((f) => f.def != null) || fields[0] : fields[0];
     const r = this._reading(main.k);
@@ -1616,7 +1622,7 @@ export class SettingsView {
       t.setAttribute("aria-activedescendant", this._opts.length ? "op-0" : "");
       return;
     }
-    if (t.dataset.gcolin != null) { this._editGroup(t.dataset.gcolin, { color: t.value }); t.closest(".gpal")?.querySelectorAll("[aria-pressed]").forEach((b) => b.setAttribute("aria-pressed", "false")); t.parentElement.style.setProperty("--c", t.value); return; }
+    if (t.dataset.gcolin != null) { this._editGroup(t.dataset.gcolin, { color: t.value }); t.closest(".gpal")?.querySelectorAll("[aria-pressed]").forEach((b) => b.setAttribute("aria-pressed", "false")); t.parentElement.classList.add("on"); t.parentElement.style.setProperty("--c", `color-mix(in srgb,${t.value} calc(100% - var(--gl,0%)),#fff)`); return; }
     if (t.dataset.gname != null) {
       this._editGroup(t.dataset.gname, { name: t.value });
       this._syncBar();

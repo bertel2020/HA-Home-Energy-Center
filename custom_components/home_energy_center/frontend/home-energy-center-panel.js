@@ -2016,7 +2016,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       .map(({ m, n }) => `<li><button type="button" data-act="station" data-k="${esc(m.k)}"><span class="ic">${icon(m.icon)}</span><span class="nm">${esc(m.label)}</span><b>${esc(m.na ? "–" : this._fmt(m.value))}</b>`
         + `<span class="bar" aria-hidden="true"><i style="width:${(Math.max(0, m.value) / top * 100).toFixed(1)}%"></i></span>`
         + (n ? `<small>${esc(t("set.cm.today", { v: this._kwh(n.today) }))} · ${esc(t("set.g.month", { v: this._kwh(n.month, 0) }))}</small>` : "") + "</button></li>").join("");
-    return `<div class="stats">${stats}</div><h4>${esc(t("sh.contains"))}</h4><ul class="gmembers">${rows}</ul>`;
+    return `<div class="stats">${stats}</div><h4>${esc(t("sh.contains"))}</h4><ul class="gmembers" style="--c:var(--${st.c})">${rows}</ul>`;
   }
 
   // How the solar forecast is tuned to the own system (or that it will be).
