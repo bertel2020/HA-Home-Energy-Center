@@ -648,7 +648,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "set.tile.tariff.price": "Electricity price", "set.tile.tariff.feed_in": "Feed-in tariff", "set.tile.tariff.dynamic": "Market price",
   "set.tile.add.pv_power": "Add PV system", "set.tile.add.consumers": "Add device", "set.tile.add.battery": "Add battery", "set.tile.add.power": "Add wallbox", "set.tile.pick": "Choose a sensor",
   "set.tile.fixed": "Fixed value", "set.tile.ph.both": "1 or 3 phases", "set.tile.plug.on": "Yes", "set.tile.plug.off": "No", "set.tile.en.on": "Charging enabled", "set.tile.en.off": "Charging blocked", "set.tile.fault.on": "Fault reported", "set.tile.fault.off": "No fault", "set.tile.sub.ev_consumption": ({ v }) => `Consumption ${v}`, "set.tile.sub.battery_reserve": ({ v }) => `Reserve ${v}`, "set.tile.optional": "Optional", "set.tile.missing": "Missing",
-  "set.dlg.apply": "Apply", "set.dlg.cancel": "Cancel", "set.dlg.close": "Close", "set.dlg.remove": "Remove",
+  "set.dlg.discardAsk": "Discard the changes made in this window?", "set.dlg.stay": "Keep editing", "set.dlg.discard": "Discard", "set.dlg.apply": "Apply", "set.dlg.cancel": "Cancel", "set.dlg.close": "Close", "set.dlg.remove": "Remove",
   "set.dlg.remove.battery": "Remove battery", "set.dlg.remove.balcony": "Remove balcony plant", "set.dlg.remove.car": "Remove wallbox",
   "set.f.cmeter": "Energy meter", "set.h.cmeter": "Optional. The device's energy counter in kWh, for example of a metering plug. The Energy Center then shows its use today and this month, and what the power from the grid cost.",
   "set.cm.today": ({ v }) => `${v} today`, "set.cm.month": ({ v }) => `${v} this month`, "set.sug.meters": ({ n }) => `energy meters of devices (${n})`,

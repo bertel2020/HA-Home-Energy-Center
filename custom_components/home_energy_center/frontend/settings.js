@@ -443,6 +443,7 @@ dialog.set-dlg::backdrop{background:rgba(0,0,0,.35)}
 .st-indlg .ep-pop ul{max-height:240px}
 .st-df{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:12px 18px 14px;border-top:1px solid var(--rule)}
 .st-df .st-rm{margin-right:auto}
+.st-df .st-ask{flex:1 1 100%;margin:0 0 2px;font-size:13px;color:var(--ink)}
 .lookd>summary{list-style:none;cursor:pointer;border-bottom:0}
 .lookd>summary::-webkit-details-marker{display:none}
 .lookd[open]>summary{border-bottom:1px solid var(--rule)}
@@ -575,7 +576,7 @@ export class SettingsView {
     // Esc cancels, like the close button; a browser that closes on its own does the same.
     // "Advanced" stays as the user left it while the dialog redraws.
     this.modal.addEventListener("toggle", (e) => { if (this.dlg && e.target.matches?.("details.adv")) this.dlg.advOpen = e.target.open; }, true);
-    this.modal.addEventListener("cancel", (e) => { e.preventDefault(); this._shut(false); });
+    this.modal.addEventListener("cancel", (e) => { e.preventDefault(); this._leaveDlg(); });
     // The close event comes late: it may belong to the dialog before the one now open.
     this.modal.addEventListener("close", () => { if (this.dlg && !this.modal.open) { this._back = null; this._shut(false); } });
     host.addEventListener("click", (e) => this._click(e));
@@ -1155,6 +1156,17 @@ export class SettingsView {
     this.render();
   }
 
+  // Closing without applying: changes made in the dialog are asked about first, so a slip loses nothing.
+  _leaveDlg() {
+    if (!this.dlg) return;
+    const changed = !this.dlg.add && JSON.stringify(norm(this.draft)) !== JSON.stringify(norm(this.snap.draft));
+    if (!changed) { this._shut(false); return; }
+    if (this.dlg.ask) { this.dlg.ask = false; this.render(); return; } // Esc again: back to editing
+    this.dlg.ask = true;
+    this.render();
+    this.modal.querySelector('[data-dlg="stay"]')?.focus();
+  }
+
   // keep: what was changed stays in the draft; otherwise the draft is as it was when the dialog opened.
   _shut(keep) {
     if (!this.dlg) return;
@@ -1239,8 +1251,10 @@ export class SettingsView {
     this.modal.innerHTML = `<div class="st-dh"><h3>${esc(title)}</h3><button type="button" class="ib" data-dlg="cancel" aria-label="${esc(t("set.dlg.cancel"))}">${uiIcon("close", 18)}</button></div>`
       + `<div class="set st-indlg">${body}</div>`
       + `<div class="st-df">${rm ? `<button type="button" class="btn st-rm" ${rm}>${esc(t(d.group ? "set.g.delete" : d.tile?.start ? `set.dlg.remove.${d.s.id}` : "set.dlg.remove"))}</button>` : ""}`
-      + `<button type="button" class="btn" data-dlg="cancel">${esc(t("set.dlg.cancel"))}</button>`
-      + (d.add ? "" : `<button type="button" class="btn primary" data-dlg="apply">${esc(t("set.dlg.apply"))}</button>`) + "</div>";
+      + (d.ask
+        ? `<p class="st-ask" role="alert">${esc(t("set.dlg.discardAsk"))}</p><button type="button" class="btn" data-dlg="stay">${esc(t("set.dlg.stay"))}</button><button type="button" class="btn primary" data-dlg="drop">${esc(t("set.dlg.discard"))}</button>`
+        : `<button type="button" class="btn" data-dlg="cancel">${esc(t("set.dlg.cancel"))}</button>`
+          + (d.add ? "" : `<button type="button" class="btn primary" data-dlg="apply">${esc(t("set.dlg.apply"))}</button>`)) + "</div>";
     this.modal.querySelector(".st-indlg").scrollTop = scroll;
     const ul = this.modal.querySelector(".ep-pop ul");
     if (ul) ul.scrollTop = list;
@@ -1492,6 +1506,8 @@ export class SettingsView {
     if (!t) return;
     const d = t.dataset;
     if (d.tile) { this._show(d.tile); return; }
+    if (d.dlg === "stay") { this.dlg.ask = false; this.render(); this.modal.querySelector(".st-indlg input,.st-indlg button")?.focus(); return; }
+    if (d.dlg === "cancel") { this._leaveDlg(); return; }
     if (d.dlg) { this._shut(d.dlg === "apply"); return; }
     if ("symset" in d) {
       const ic = { ...(this.draft.icons || {}) };
