@@ -4,8 +4,15 @@
 
 // With the same cache-busting query as this file, so an update never pairs it with an old ui.js.
 const { esc, info, uiIcon, morph } = await import(new URL(`./ui.js${new URL(import.meta.url).search}`, import.meta.url));
+const { getCurrency } = await import(new URL(`./i18n.js${new URL(import.meta.url).search}`, import.meta.url));
 const { ArchiveCard, ARCHIVE_STYLE } = await import(new URL(`./archive.js${new URL(import.meta.url).search}`, import.meta.url));
 const { ForecastTile, FORECAST_STYLE } = await import(new URL(`./forecast.js${new URL(import.meta.url).search}`, import.meta.url));
+
+// Fees are in Home Assistant's currency; the price units (ct/kWh) stay as they are.
+const unitText = (f) => {
+  if (f.unit !== "€") return f.unit;
+  try { return new Intl.NumberFormat("en", { style: "currency", currency: getCurrency() }).formatToParts(0).find((x) => x.type === "currency")?.value || "€"; } catch { return "€"; }
+};
 
 // Error codes from the server; texts in i18n.js as set.err.<code>.
 // A number out of range names its range.
@@ -47,7 +54,7 @@ const PVX = {
   status: { kind: "status", help: true },
   fault: { kind: "fault", help: true },
   peak_kw: { t: "num", unit: "kWp", min: 0.1, max: 1000, step: 0.01, help: true },
-  strings: { kind: "power", multi: true, help: true },
+  strings: { kind: "power", multi: true, max: 8, help: true },
 };
 const pvxKey = (field, id) => `pvx~${field}~${id}`;
 const pvxField = (field, id) => { const k = pvxKey(field, id); return (FIELDS[k] ??= { ...PVX[field], k, tk: `pvx_${field}`, pv: id, section: "sun" }); };
@@ -58,12 +65,14 @@ const cmKey = (id) => `cm~${id}`;
 const cmField = (id) => (FIELDS[cmKey(id)] ??= { k: cmKey(id), tk: "cmeter", kind: "meter", help: true, dev: id, section: "loads" });
 // What else a switched device is told; in the draft as sw~field~switch, saved as switch_devices.
 const SWX = {
-  power: { t: "num", unit: "W", min: 10, max: 100000, step: 10, help: true },
+  power: { t: "num", unit: "W", min: 10, max: 100000, step: 10, need: true, help: true },
   before_car: { t: "bool", help: true },
   min_on: { t: "num", unit: "min", min: 0, max: 1440, step: 1, def: 15, help: true },
   min_off: { t: "num", unit: "min", min: 0, max: 1440, step: 1, def: 10, help: true },
   sensor: { kind: "power", help: true },
 };
+// The roles of one switch each: an entity may serve in one of them only.
+const SWITCH_ROLES = ["ev_enable", "battery_lock", "battery_grid_charge"];
 const swKey = (field, id) => `sw~${field}~${id}`;
 const swField = (field, id) => { const k = swKey(field, id); return (FIELDS[k] ??= { ...SWX[field], k, tk: `swx_${field}`, sw: id, section: "switched" }); };
 const flatten = (config) => {
@@ -111,10 +120,10 @@ const READS = { ev_connected: [plugState, "plug"], ev_car_plugged: [plugState, "
 // Which entities a picker offers.
 const KINDS = {
   power: (id, st) => id.startsWith("sensor.") && POWER_UNITS.includes(unitOf(st)) && !own(id),
-  soc: (id, st) => id.startsWith("sensor.") && (unitOf(st) === "%" || st.attributes.device_class === "battery"),
+  soc: (id, st) => id.startsWith("sensor.") && (unitOf(st) === "%" || st.attributes.device_class === "battery") && !own(id),
   price: (id, st) => /^(sensor|input_number|number)\./.test(id) && PRICE_UNITS.includes(unitOf(st).replace(/\s/g, "").toLowerCase()),
   target: (id) => /^(number|input_number|sensor)\./.test(id) && !own(id),
-  mode: (id) => /^(select|input_select)\./.test(id),
+  mode: (id) => /^(select|input_select)\./.test(id) && !own(id),
   amps: (id, st) => id.startsWith("sensor.") && ["A", "mA"].includes(unitOf(st)) && !own(id),
   current: (id, st) => /^(number|input_number)\./.test(id) && unitOf(st) === "A" && !own(id),
   enable: (id) => /^(switch|input_boolean|button|input_button)\./.test(id) && !own(id),
@@ -175,8 +184,8 @@ const SECTIONS = [
     { k: "house_power", kind: "power", help: true },
     { k: "ev_weather", kind: "temp", help: true }, // for the load forecast, snow on the modules and the car in the cold
     { k: "grid_limit_kw", t: "num", unit: "kW", min: 1, max: 200, step: 0.1, help: true },
-    { k: "grid_current", kind: "amps", multi: true, help: true },
-    { k: "grid_fuse_a", t: "num", unit: "A", min: 1, max: 80, step: 1, help: true },
+    { k: "grid_current", kind: "amps", multi: true, max: 3, needs: "grid_fuse_a", help: true },
+    { k: "grid_fuse_a", t: "num", unit: "A", min: 1, max: 80, step: 1, needs: "grid_current", help: true },
     { k: "ev_co2", kind: "sensor", when: "ev_power", help: true }, // how clean the grid power is; only charging the car uses it
     { k: "stale_minutes", t: "num", unit: "min", min: 0, max: 60, step: 1, def: 0, help: true, adv: true },
   ] },
@@ -249,7 +258,7 @@ const SECTIONS = [
     { k: "ev_soc", kind: "soc", when: "ev_power", need: true, carName: true },
     { k: "ev_capacity", t: "num", unit: "kWh", min: 1, max: 250, step: 0.1, when: "ev_power", ent: "kwh", need: true },
     { k: "ev_car_limit", kind: "target", when: "ev_power", help: true },
-    { k: "ev_car_limit_write", t: "bool", when: "ev_car_limit", help: true },
+    { k: "ev_car_limit_write", t: "bool", when: "ev_car_limit", settable: "ev_car_limit", help: true },
     { k: "ev_soc_more", kind: "soc", multi: true, when: "ev_soc", help: true },
     { k: "ev_car_plugged", kind: "plug", when: "ev_power", help: true },
     { k: "ev_refresh", kind: "refresh", when: "ev_soc", help: true },
@@ -320,7 +329,7 @@ const FIELDS = Object.fromEntries(SECTIONS.flatMap((s) => s.fields.filter((f) =>
 // Not an entity but entries of forecast integrations: its tile and dialog are in forecast.js.
 FIELDS.forecast_sources = { k: "forecast_sources", multi: true, section: "sun" };
 // The forecast of the balcony modules is one entity, picked from the same dialog style (tile "balcony|fc").
-FIELDS.balcony_forecast = { k: "balcony_forecast", kind: "fcast", section: "balcony" };
+FIELDS.balcony_forecast = { k: "balcony_forecast", kind: "fcast", section: "balcony", when: "balcony_power" };
 
 export const SETTINGS_STYLE = `
 .set{max-width:880px;margin:0 auto;display:grid;gap:16px}
@@ -568,7 +577,7 @@ export class SettingsView {
     this.modal.addEventListener("toggle", (e) => { if (this.dlg && e.target.matches?.("details.adv")) this.dlg.advOpen = e.target.open; }, true);
     this.modal.addEventListener("cancel", (e) => { e.preventDefault(); this._shut(false); });
     // The close event comes late: it may belong to the dialog before the one now open.
-    this.modal.addEventListener("close", () => { if (this.dlg && !this.modal.open) this._shut(false); });
+    this.modal.addEventListener("close", () => { if (this.dlg && !this.modal.open) { this._back = null; this._shut(false); } });
     host.addEventListener("click", (e) => this._click(e));
     host.addEventListener("input", (e) => this._input(e));
     host.addEventListener("keydown", (e) => this._key(e));
@@ -1015,7 +1024,7 @@ export class SettingsView {
       const ent = d[`${k}_entity`];
       if (ent) return { val: this._val(ent), meta: this._name(ent), id: ent };
       const v = d[k] ?? f.def;
-      return v == null ? null : { val: `${Number(v).toLocaleString(this._locale, { maximumFractionDigits: 2 })} ${f.unit}`, meta: t("set.tile.fixed") };
+      return v == null ? null : { val: `${Number(v).toLocaleString(this._locale, { maximumFractionDigits: 2 })} ${unitText(f)}`, meta: t("set.tile.fixed") };
     }
     if (f.t === "seg") return { val: t(`set.seg.${k}.${d[k] ?? f.def}`), meta: t("set.tile.fixed") };
     if (f.t === "bool") return null;
@@ -1071,9 +1080,11 @@ export class SettingsView {
     const t = this.t, bad = this.errors[s.list] || Object.keys(this.errors).find((k) => ((k.startsWith("pvx~") || k.startsWith("sw~")) && k.endsWith(`~${id}`)) || k === cmKey(id));
     const counted = s.list === "consumers" && this.draft[cmKey(id)] && this.draft[cmKey(id)] === this.saved?.[cmKey(id)] ? this.ctx.energy(id) : null;
     const gone = !bad && this._deviceGone(id);
-    const msg = bad ? errText(t, this.errors[s.list] || this.errors[bad], FIELDS[bad]) : gone ? t("set.tile.gone") : counted ? t("set.cm.month", { v: this.ctx.kwh(counted.month, 0) }) : id;
+    // A switched device without its power need is never switched.
+    const bare = !bad && !gone && s.list === "switched" && this._empty(swKey("power", id));
+    const msg = bad ? errText(t, this.errors[s.list] || this.errors[bad], FIELDS[bad]) : gone ? t("set.tile.gone") : bare ? t("set.tile.needPower") : counted ? t("set.cm.month", { v: this.ctx.kwh(counted.month, 0) }) : id;
     return `<button type="button" class="st-tile${bad ? " bad" : ""}" data-tile="${esc(`${s.id}|=${id}`)}" aria-haspopup="dialog"><i></i><span class="st-body"><span class="st-head">${this.ctx.icon(this.draft.icons?.[id] || this.ctx.sym(s.list, id))}<b>${esc(this._shown(id))}</b></span>`
-      + `<span class="st-foot"><span class="st-val">${esc(this._val(id))}${counted ? ` <small><i>· </i>${esc(t("set.cm.today", { v: this.ctx.kwh(counted.today) }))}</small>` : ""}</span><span class="st-meta${bad ? " st-err" : gone ? " st-gap" : ""}">${esc(msg)}</span></span></span></button>`;
+      + `<span class="st-foot"><span class="st-val">${esc(this._val(id))}${counted ? ` <small><i>· </i>${esc(t("set.cm.today", { v: this.ctx.kwh(counted.today) }))}</small>` : ""}</span><span class="st-meta${bad ? " st-err" : gone || bare ? " st-gap" : ""}">${esc(msg)}</span></span></span></button>`;
   }
 
   _deviceGone(id) { return !this.hass.states[id] || this._extraKeys(id).some((k) => this._gone(k)); }
@@ -1103,7 +1114,7 @@ export class SettingsView {
     if (s.id === "loads") return list(n("consumers") && t("set.sum.devices", { n: n("consumers") }));
     if (s.id === "switched") {
       const bare = (d.switched || []).find((id) => this._empty(swKey("power", id)));
-      return bare ? [t("set.sum.miss", { l: this._shown(bare) }), true] : list(n("switched") && t("set.sum.devices", { n: n("switched") }));
+      return bare ? [t("set.sum.needPower", { l: this._shown(bare) }), true] : list(n("switched") && t("set.sum.devices", { n: n("switched") }));
     }
     const price = d.price_entity ? t("set.sum.priceSensor") : `${Number(d.price ?? 30).toLocaleString(this._locale, { maximumFractionDigits: 2 })} ct/kWh`;
     return list(price, d.dynamic_price_entity && t("set.sum.dyn"));
@@ -1132,6 +1143,8 @@ export class SettingsView {
   }
 
   _show(key) {
+    // Opened from inside a dialog (a group from the list): closing it returns there.
+    this._back = this.dlg ? { dlg: this.dlg, snap: this.snap } : null;
     this.snap = { draft: structuredClone(this.draft), errors: { ...this.errors }, entMode: { ...this._entMode } };
     this.dlg = this._target(key);
     this.openKey = this.dlg.add ? this.dlg.s.list : null;
@@ -1155,6 +1168,14 @@ export class SettingsView {
       }
     }
     if (!keep) { this.draft = this.snap.draft; this.errors = this.snap.errors; this._entMode = this.snap.entMode; }
+    const back = this._back;
+    this._back = null;
+    if (back && this.modal.open) {
+      this.dlg = back.dlg; this.snap = back.snap; this.openKey = null; this.q = "";
+      this.render();
+      this.modal.querySelector(`[data-tile="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+      return;
+    }
     this.dlg = null;
     this.openKey = null;
     this.q = "";
@@ -1164,7 +1185,7 @@ export class SettingsView {
   }
 
   // Leaving the settings tab: a modal dialog would lock the page behind the other tab.
-  leave() { this._shut(false); this.archive.leave(); }
+  leave() { this._back = null; this._shut(false); this.archive.leave(); }
 
   // The panel goes away, or this build of it: unsaved changes wait in the browser tab for the next one.
   away() { this.leave(); this._keep(); }
@@ -1173,7 +1194,7 @@ export class SettingsView {
   back() { sessionStorage.removeItem(DRAFT_KEY); }
 
   _keep() {
-    const draft = this.dlg ? this.snap.draft : this.draft;
+    const draft = this.dlg ? (this._back?.snap || this.snap).draft : this.draft;
     try {
       if (this.dirty && draft) sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ draft, saved: this.saved }));
       else sessionStorage.removeItem(DRAFT_KEY);
@@ -1215,7 +1236,7 @@ export class SettingsView {
     }
     this.modal.setAttribute("aria-label", title);
     const rm = d.id ? `data-rm="${d.s.list}" data-id="${esc(d.id)}"` : d.group ? 'data-act="rm-group"' : d.tile && this._removal(d.tile) ? 'data-act="rm-tile"' : "";
-    this.modal.innerHTML = `<div class="st-dh"><h3>${esc(title)}</h3><button type="button" class="ib" data-dlg="cancel" aria-label="${esc(t("set.dlg.close"))}">${uiIcon("close", 18)}</button></div>`
+    this.modal.innerHTML = `<div class="st-dh"><h3>${esc(title)}</h3><button type="button" class="ib" data-dlg="cancel" aria-label="${esc(t("set.dlg.cancel"))}">${uiIcon("close", 18)}</button></div>`
       + `<div class="set st-indlg">${body}</div>`
       + `<div class="st-df">${rm ? `<button type="button" class="btn st-rm" ${rm}>${esc(t(d.group ? "set.g.delete" : d.tile?.start ? `set.dlg.remove.${d.s.id}` : "set.dlg.remove"))}</button>` : ""}`
       + `<button type="button" class="btn" data-dlg="cancel">${esc(t("set.dlg.cancel"))}</button>`
@@ -1246,6 +1267,8 @@ export class SettingsView {
     // A field goes with its parent, also when that one is hidden itself and only keeps its value.
     if (f.when && (!d[f.when] || !this._visible(FIELDS[f.when]))) return false;
     if (f.also && !d[f.also]) return false;
+    // Writing needs a limit that can be set: a number, not a sensor.
+    if (f.settable && !/^(input_)?number\./.test(d[f.settable] || "")) return false;
     if (f.unless && d[f.unless]) return false;
     if (f.button && !/^(input_)?button\./.test(d[f.button] || "")) return false;
     if (f.helper && !/^(input_boolean|input_button|button)\./.test(d[f.helper] || "")) return false;
@@ -1265,7 +1288,7 @@ export class SettingsView {
       // The value that applies while the entity has none, editable right here.
       const fb = this.draft[f.k] ?? f.def ?? "";
       ctl = this._picker(FIELDS[ek], f.k, err) + (err ? "" : this._note("now", this.draft[ek]))
-        + `<label class="fnote fb">${esc(t("set.fbPre"))}<input class="fbi" type="number" inputmode="decimal" data-num="${f.k}" min="${f.min}" max="${f.max}" step="${f.step}" value="${esc(fb)}" aria-label="${esc(t("set.fbL", { l: name }))}">${esc(f.unit)}</label>`;
+        + `<label class="fnote fb">${esc(t("set.fbPre"))}<input class="fbi" type="number" inputmode="decimal" data-num="${f.k}" min="${f.min}" max="${f.max}" step="${f.step}" value="${esc(fb)}" aria-label="${esc(t("set.fbL", { l: name }))}">${esc(unitText(f))}</label>`;
     } else if (f.t === "seg") {
       const raw = this.draft[f.k] ?? f.def, cur = typeof f.opts[0] === "number" ? Number(raw) : raw;
       ctl = `<span class="seg" role="group" aria-labelledby="fl-${f.k}">${f.opts.map((v) => `<button type="button" data-seg="${f.k}" data-v="${v}" aria-pressed="${cur === v}">${esc(t(`set.seg.${f.k}.${v}`))}</button>`).join("")}</span>`
@@ -1277,11 +1300,11 @@ export class SettingsView {
     } else if (f.t === "num") {
       const v = this.draft[f.k] ?? f.def ?? "", amps = f.amps ? this._amps() : null;
       const ph = amps ? ` placeholder="${amps[f.amps]}"` : "";
-      ctl = `<label class="num"><input type="number" inputmode="decimal" data-num="${f.k}" min="${f.min}" max="${f.max}" step="${f.step}" value="${esc(v)}"${ph} aria-labelledby="fl-${f.k}"${err ? ` aria-invalid="true" aria-describedby="fe-${f.k}"` : ""}><span>${esc(f.unit)}</span></label>`
+      ctl = `<label class="num"><input type="number" inputmode="decimal" data-num="${f.k}" min="${f.min}" max="${f.max}" step="${f.step}" value="${esc(v)}"${ph} aria-labelledby="fn-${f.k}"${err ? ` aria-invalid="true" aria-describedby="fe-${f.k}"` : ""}><span>${esc(unitText(f))}</span></label>`
         + (amps ? `<span class="fnote" data-kw="${f.k}">${esc(this._ampsNote(f, amps))}</span>` : "");
     } else if (f.multi) {
       const ids = this.draft[f.k] || [];
-      ctl = `<div class="chips" role="list" aria-labelledby="fl-${f.k}">${ids.map((id) => `<div role="listitem"><div class="chip">${this._entName(id)}<button type="button" class="ib" data-rm="${f.k}" data-id="${esc(id)}" aria-label="${esc(t("set.remove", { n: this._shown(id) }))}">${uiIcon("close", 18)}</button></div>${this._note("now", id)}</div>`).join("")}</div>`
+      ctl = `<div class="chips" role="list" aria-labelledby="fn-${f.k}">${ids.map((id) => `<div role="listitem"><div class="chip">${this._entName(id)}<button type="button" class="ib" data-rm="${f.k}" data-id="${esc(id)}" aria-label="${esc(t("set.remove", { n: this._shown(id) }))}">${uiIcon("close", 18)}</button></div>${this._note("now", id)}</div>`).join("")}</div>`
         + `<div class="ep">${this.openKey === f.k ? this._pop(f) : ""}<button type="button" class="btn add" data-open="${f.k}" aria-expanded="${this.openKey === f.k}">${uiIcon("plus", 18)}${esc(t("set.add"))}</button></div>`;
     } else {
       const id = this.draft[f.k], d = this.draft;
@@ -1290,7 +1313,7 @@ export class SettingsView {
       ctl = (id && nm ? this._one(f, err, nm) : this._picker(f, f.k, err))
         + (err && !this.hass.states[f.swap?.id || id] ? "" : READS[f.k] ? this._note("read", f.k) : this._note("now", f.swap?.id || id));
     }
-    if (!f.req && !err && this._missing(f)) ctl += `<span class="fnote warn">${esc(t(`set.need.${f.k}`))}</span>`;
+    if (!f.req && !err && this._missing(f)) ctl += `<span class="fnote warn">${esc(t(`set.need.${f.tk || f.k}`))}</span>`;
     return `<div class="f${err ? " bad" : ""}">${label}${ctl}${err ? `<span class="ferr" id="fe-${f.k}">${esc(errText(t, err, f))}</span>` : ""}</div>${f.k === "balcony_pv" && this.draft[f.k] ? this._pvMore(this.draft[f.k]) : ""}`;
   }
 
@@ -1374,7 +1397,7 @@ export class SettingsView {
   // One entity picker; lid names the field whose label and error it uses.
   _picker(f, lid, err) {
     const id = f.swap ? f.swap.id : this.draft[f.k], t = this.t, name = this._label(f.k);
-    return `<div class="ep${id ? " has" : ""}"><button type="button" class="ep-field" data-open="${f.k}" aria-haspopup="listbox" aria-expanded="${this.openKey === f.k}" aria-labelledby="fl-${lid}"${err ? ` aria-describedby="fe-${lid}"` : ""}>`
+    return `<div class="ep${id ? " has" : ""}"><button type="button" class="ep-field" data-open="${f.k}" id="ep-${f.k}" aria-haspopup="listbox" aria-expanded="${this.openKey === f.k}" aria-labelledby="fn-${lid} ep-${f.k}"${err ? ` aria-describedby="fe-${lid}"` : ""}>`
       + (id ? this._ent(id) : `<span class="ph">${esc(t("set.choose"))}</span>`) + `<span class="chev">${uiIcon("chev", 18)}</span></button>`
       + (id && !f.req ? `<button type="button" class="ib clr" data-clr="${f.k}" aria-label="${esc(t("set.clear", { l: name }))}">${uiIcon("close", 16)}</button>` : "")
       + (this.openKey === f.k ? this._pop(f) : "") + "</div>";
@@ -1421,12 +1444,14 @@ export class SettingsView {
     }
     for (const [a, b] of [["grid_import_energy", "grid_export_energy"], ["grid_export_energy", "grid_import_energy"]])
       if (f.k === a && this.draft[b]) taken.add(this.draft[b]);
+    if (f.k === "switched" || SWITCH_ROLES.includes(f.k)) for (const k of ["switched", ...SWITCH_ROLES]) if (k !== f.k && FIELDS[k] && this._visible(FIELDS[k])) [this.draft[k]].flat().filter(Boolean).forEach((id) => taken.add(id));
     if (f.dev) for (const [k, v] of Object.entries(this.draft)) if (k.startsWith("cm~") && k !== f.k) taken.add(v);
     // Another sensor for a listed system or device: nothing already listed there either.
     const role = f.swap?.list || f.k;
     if (f.swap) (this.draft[role] || []).forEach((id) => taken.add(id));
     if (ROLES.includes(role)) for (const r of ROLES) if (r !== role && this._visible(FIELDS[r])) [this.draft[r]].flat().filter(Boolean).forEach((id) => taken.add(id));
     const ok = KINDS[f.kind];
+    if (f.max && (this.draft[f.k] || []).length >= f.max) return [];
     const list = Object.entries(this.hass.states)
       .filter(([id, st]) => ok(id, st) && !taken.has(id))
       .filter(([id, st]) => !q || id.toLowerCase().includes(q) || String(st.attributes.friendly_name || "").toLowerCase().includes(q))
@@ -1442,7 +1467,7 @@ export class SettingsView {
     return `<div class="ep-pop"><div class="sb">${uiIcon("search", 18)}<input type="search" data-q="${f.k}" value="${esc(this.q)}" placeholder="${esc(t("set.search"))}" aria-label="${esc(t("set.searchL", { l: name }))}" role="combobox" aria-expanded="true" aria-controls="lb-${f.k}" aria-activedescendant="${opts.length ? `op-${this.active}` : ""}" autocomplete="off"></div>`
       + (opts.length
         ? `<ul role="listbox" id="lb-${f.k}" aria-label="${esc(name)}">${opts.map((id, i) => `<li role="option" id="op-${i}" data-pick="${esc(id)}" aria-selected="${i === this.active}">${this._ent(id, true)}</li>`).join("")}</ul>`
-        : `<p class="none">${esc(t("set.noMatch", { q: this.q }))}</p>`) + "</div>";
+        : `<p class="none">${esc(f.max && (this.draft[f.k] || []).length >= f.max ? t("set.full", { n: f.max }) : t("set.noMatch", { q: this.q }))}</p>`) + "</div>";
   }
 
   // ---------- interaction ----------
@@ -1725,6 +1750,11 @@ export class SettingsView {
     if (Object.keys(icons).length) out.icons = icons;
     const names = Object.fromEntries(Object.entries(this.draft.names || {}).map(([id, n]) => [id, String(n).trim()]).filter(([id, n]) => n && named.has(id)));
     if (Object.keys(names).length) out.names = names;
+    // Storage without modules is no valid balcony plant: its value stays in the draft, but is not sent.
+    if (!out.balcony_pv) delete out.balcony_power;
+    // A hidden switch (of a removed wallbox or battery) that a visible role uses now would be refused as a double.
+    const used = new Set([...(shown.switched || []), ...SWITCH_ROLES.map((k) => shown[k])].filter(Boolean));
+    for (const k of SWITCH_ROLES) if (k in hidden && used.has(hidden[k])) delete out[k];
     this.busy = true;
     this.render();
     const sent = structuredClone(this.draft);
@@ -1732,7 +1762,8 @@ export class SettingsView {
       const send = () => this.hass.callWS({ type: "home_energy_center/config/set", config: out });
       let r = await send();
       const errs = Object.keys(r.errors || {});
-      if (!r.ok && errs.length && errs.every((k) => k in hidden)) { out = shown; r = await send(); }
+      // The retry drops only the hidden fields: names, symbols, groups, meters and extras stay.
+      if (!r.ok && errs.length && errs.every((k) => k in hidden)) { out = Object.fromEntries(Object.entries(out).filter(([k]) => !(k in hidden))); r = await send(); }
       if (r.ok) {
         this.saved = flatten(out);
         // What was changed while it was being saved stays, as a new change.

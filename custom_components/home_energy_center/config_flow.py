@@ -14,7 +14,7 @@ from homeassistant.helpers import entity_registry as er, selector as sel
 
 from . import noxcast, rates
 from .const import (
-    CONF_BATTERY_SOC_LIMIT,
+    CONF_BATTERY_SOC_LIMIT, CONF_BATTERY_SOC_LIMIT_ENTITY, CONF_BATTERY_RESERVE_ENTITY,
     CONF_GRID_CURRENT, CONF_GRID_FUSE, CONF_GRID_LIMIT,
     CONF_TARIFFS, CONF_TARIFF_FROM, MAX_TARIFFS,
     CONF_BASE_FEE, CONF_DYN_BASE_FEE, CONF_DYN_VAT, CONF_OFFER_BASE_FEE, CONF_OFFER_PRICE, CONF_SPOT_ONLINE,
@@ -338,6 +338,12 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
         errors.setdefault(CONF_EV_DISABLE, "needs_disable")
     if data.get(CONF_EV_MIN_CURRENT) and data.get(CONF_EV_MAX_CURRENT) and data[CONF_EV_MIN_CURRENT] > data[CONF_EV_MAX_CURRENT]:
         errors[CONF_EV_MAX_CURRENT] = "below_min"
+    if not data.get(CONF_EV_CURRENT) and data.get(CONF_EV_MIN_PV_KW) and data.get(CONF_EV_MAX_KW) and data[CONF_EV_MIN_PV_KW] > data[CONF_EV_MAX_KW]:
+        errors[CONF_EV_MIN_PV_KW] = "above_max"
+    reserve, limit = data.get(CONF_BATTERY_RESERVE), data.get(CONF_BATTERY_SOC_LIMIT)
+    fixed = not data.get(CONF_BATTERY_RESERVE_ENTITY) and not data.get(CONF_BATTERY_SOC_LIMIT_ENTITY)
+    if fixed and isinstance(reserve, (int, float)) and isinstance(limit, (int, float)) and reserve >= limit:
+        errors[CONF_BATTERY_SOC_LIMIT] = "below_reserve"
     wallbox = hass.states.get(data[CONF_EV_CURRENT]) if data.get(CONF_EV_CURRENT) else None
     if wallbox is not None:
         least, most = wallbox.attributes.get("min"), wallbox.attributes.get("max")

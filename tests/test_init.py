@@ -1745,6 +1745,20 @@ async def test_price_feed_in_and_target_fall_back_to_fixed_values(hass: HomeAssi
     assert coord.price_eur_kwh() == 0.284 and coord.feed_in_eur_kwh() == 0.1454
 
 
+async def test_settings_cross_checks(hass: HomeAssistant) -> None:
+    """Reserve below the upper limit, wallbox minimum below its maximum (without own current control)."""
+    from custom_components.home_energy_center.config_flow import validate
+
+    _states(hass)
+    hass.states.async_set("sensor.wallbox", "0", W)
+    hass.states.async_set("sensor.batt_soc", "90", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    conf = {**MAPPING, "battery_soc": "sensor.batt_soc", "ev_power": "sensor.wallbox"}
+    assert validate(hass, {**conf, "battery_reserve": 10, "battery_soc_limit": 90}) == {}
+    assert validate(hass, {**conf, "battery_reserve": 60, "battery_soc_limit": 50}) == {"battery_soc_limit": "below_reserve"}
+    assert validate(hass, {**conf, "ev_max_kw": 3, "ev_min_pv_kw": 5}) == {"ev_min_pv_kw": "above_max"}
+    assert validate(hass, {**conf, "ev_max_kw": 11, "ev_min_pv_kw": 1.4}) == {}
+
+
 async def test_current_range_solar_settings_and_plug_choice(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
     """The current range narrows the wallbox, kW follow from it; sun share, battery help and the plug-in choice."""
     from custom_components.home_energy_center.config_flow import validate

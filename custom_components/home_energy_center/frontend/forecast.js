@@ -43,7 +43,11 @@ export class ForecastTile {
 
   get _picked() { const ids = this.chosen(); return this.data.available.filter((s) => ids.includes(s.id)); }
 
-  toggle(id, on) { return this.data.available.map((s) => s.id).filter((x) => (x === id ? on : this.chosen().includes(x))); }
+  // A chosen source that is not listed right now (its integration does not load) is kept: no click here drops it.
+  toggle(id, on) {
+    const known = this.data.available.map((s) => s.id), chosen = this.chosen();
+    return [...chosen.filter((x) => !known.includes(x)), ...known.filter((x) => (x === id ? on : chosen.includes(x)))];
+  }
 
   // Several entries of one integration are usual (one per roof side). Two different ones, or two of
   // Noxcast, which holds every system in one entry, most likely describe the same sun.
