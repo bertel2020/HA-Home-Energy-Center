@@ -635,7 +635,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "set.f.balcony_soc": "Ladestand",
   "set.f.balcony_capacity": "Nutzbare Kapazität", "set.h.balcony_capacity": "Nötig für den Füllstand in der Prognose und für die Steuerung. Mit Erweiterungsakkus alle zusammen.",
   "set.f.balcony_reserve": "Reserve", "set.h.balcony_reserve": "Unter diesen Füllstand wird der Speicher nicht entladen, auch nicht in der Prognose.",
-  "set.f.balcony_max_discharge": "Maximale Abgabe", "set.h.balcony_max_discharge": "Mehr gibt der Speicher nicht ans Haus ab, meist 800 W. Die Prognose lässt den Rest aus dem Netz kommen. Leer lassen für keine Grenze.",
+  "set.f.balcony_max_discharge": "Maximale Abgabe", "set.h.balcony_max_discharge": "Die höchste Leistung, die der Speicher ans Haus gibt, meist 800 W. Die Prognose rechnet damit: Braucht das Haus mehr, kommt der Rest aus dem Netz. Beim Steuern gilt als Obergrenze zuerst das Maximum der einstellbaren Abgabe, hat sie keines, dieser Wert. Leer lassen für keine Grenze.",
   "set.f.balcony_max_soc": "Ladelimit", "set.h.balcony_max_soc": "Bis zu welchem Ladestand der Speicher lädt, wie in seiner App eingestellt. Ab knapp darunter gilt er als voll, und das Energy Center gibt dann die ganze Sonne ans Haus. Leer lassen für 100 %.",
   "set.f.balcony_efficiency": "Wirkungsgrad", "set.h.balcony_efficiency": "Laden und Entladen zusammen. Leer lassen für verlustfrei.",
   "set.f.balcony_fault": "Störung des Speichers", "set.h.balcony_fault": "Ein Problem-Sensor, der bei einer Störung an ist, oder ein Fehlercode (0 heißt keine). Dann erscheint ein Hinweis.",

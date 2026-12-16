@@ -622,7 +622,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "set.f.balcony_soc": "Charge level",
   "set.f.balcony_capacity": "Usable capacity", "set.h.balcony_capacity": "Needed for the charge level in the forecast and for the control. With expansion batteries, all of them together.",
   "set.f.balcony_reserve": "Reserve", "set.h.balcony_reserve": "The storage is not discharged below this level, in the forecast either.",
-  "set.f.balcony_max_discharge": "Maximum output", "set.h.balcony_max_discharge": "The storage gives the home no more than this, usually 800 W. The forecast lets the rest come from the grid. Leave empty for no limit.",
+  "set.f.balcony_max_discharge": "Maximum output", "set.h.balcony_max_discharge": "The most power the storage gives the home, usually 800 W. The forecast works with it: if the home needs more, the rest comes from the grid. When the Energy Center controls the storage, the maximum of the adjustable output is the upper limit first; if it has none, this value is. Leave empty for no limit.",
   "set.f.balcony_max_soc": "Charge limit", "set.h.balcony_max_soc": "The charge level the storage charges up to, as set in its app. Just below it counts as full, and the Energy Center then gives all the sun to the home. Leave empty for 100 %.",
   "set.f.balcony_efficiency": "Efficiency", "set.h.balcony_efficiency": "Charging and discharging combined. Leave empty for lossless.",
   "set.f.balcony_fault": "Storage fault", "set.h.balcony_fault": "A problem sensor that is on during a fault, or an error code (0 means none). A notice then appears.",
