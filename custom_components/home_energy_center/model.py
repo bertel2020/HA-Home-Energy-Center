@@ -78,6 +78,10 @@ def on_off(state: str) -> bool | None:
 # Deviation between calculated and measured house load that still counts as plausible.
 PLAUSIBLE_ABS_W = 50.0
 PLAUSIBLE_REL = 0.05
+# Meters never sample at the same instant and the inverter/meter have their own draw, so the
+# house-meter comparison needs a wider band than the other plausibility checks.
+MISMATCH_ABS_W = 150.0
+MISMATCH_REL = 0.10
 
 
 def to_watts(value: float | None, unit: str | None, invert: bool = False) -> float | None:
@@ -251,7 +255,7 @@ def compute(inputs: Inputs) -> Snapshot:
     delta: float | None = None
     if inputs.house_meter is not None and not estimated:
         delta = house - inputs.house_meter
-        if abs(delta) > max(PLAUSIBLE_ABS_W, PLAUSIBLE_REL * max(house, 1.0)):
+        if abs(delta) > max(MISMATCH_ABS_W, MISMATCH_REL * max(house, 1.0)):
             warnings.append("balance_mismatch")
 
     return Snapshot(

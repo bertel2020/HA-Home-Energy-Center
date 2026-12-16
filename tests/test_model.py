@@ -57,6 +57,11 @@ def test_balance_mismatch_is_flagged():
     assert "balance_mismatch" in snap.warnings
 
 
+def test_small_house_meter_difference_is_not_flagged():
+    snap = compute(Inputs(grid=1000, pv={}, house_meter=1052))
+    assert "balance_mismatch" not in snap.warnings
+
+
 def test_cost_rate():
     snap = compute(Inputs(grid=1950, pv={}))
     assert cost_rate(snap, 0.284, 0.1454) == pytest.approx(0.5538)
