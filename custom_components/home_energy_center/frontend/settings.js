@@ -262,7 +262,7 @@ const SECTIONS = [
     { k: "ev_soc_more", kind: "soc", multi: true, when: "ev_soc", help: true },
     { k: "ev_car_plugged", kind: "plug", when: "ev_power", help: true },
     { k: "ev_refresh", kind: "refresh", when: "ev_soc", help: true },
-    // Steering the wallbox: current, start and stop, phases and what happens when the Energy Center lets go.
+    // Steering the wallbox: current, start and stop, phases and what happens when the Home Energy Center lets go.
     { k: "ev_current", kind: "current", when: "ev_power", needs: "ev_enable", help: true },
     { k: "ev_enable", kind: "enable", when: "ev_power", needs: "ev_current", help: true },
     { k: "ev_disable", kind: "disable", when: "ev_power", button: "ev_enable", need: true, help: true },
@@ -772,7 +772,7 @@ export class SettingsView {
     </div>`;
     // Applies at once as well, and survives renders the same way.
     h.querySelector(".zaslot").replaceWith(this.archive.el);
-    // How the Energy Center looks on this device: not saved with the settings, so it comes last, apart from them.
+    // How the Home Energy Center looks on this device: not saved with the settings, so it comes last, apart from them.
     // It is one element that survives renders.
     if (this.ctx.top) h.querySelector(".lookslot").replaceWith(this.ctx.top);
     this._wireJump();
@@ -1041,10 +1041,10 @@ export class SettingsView {
   _say(k, id) {
     const st = this.hass.states[id], t = this.t, plain = { val: this._val(id) };
     if (!st || ["unavailable", "unknown"].includes(st.state)) return plain;
-    // A weather entity's state is the sky; what the Energy Center reads is its temperature.
+    // A weather entity's state is the sky; what the Home Energy Center reads is its temperature.
     const temp = k === "ev_weather" && id.startsWith("weather.") ? Number(st.attributes.temperature ?? NaN) : NaN;
     if (Number.isFinite(temp)) return { val: `${temp.toLocaleString(this._locale, { maximumFractionDigits: 1 }).replace("-", "−")} ${st.attributes.temperature_unit || "°C"}` };
-    // With a phase switch the Energy Center picks the phases itself; the state of the moment is no setting.
+    // With a phase switch the Home Energy Center picks the phases itself; the state of the moment is no setting.
     if (k === "ev_phase_switch") return { val: t("set.tile.ph.both"), long: true };
     const read = { ev_connected: [plugState, "plug"], ev_enable: [onOff, "en"], ev_fault: [onOff, "fault"] }[k], v = read?.[0](st);
     return v == null ? plain : { val: t(`set.tile.${read[1]}.${v ? "on" : "off"}`), long: read[1] !== "plug" };
@@ -1347,7 +1347,7 @@ export class SettingsView {
     return f.amps === "min" ? this.t("set.kw.min", { a: kw(1), b: kw(3) }) : this.t("set.kw.max", { v: kw(amps.ph), n: amps.ph });
   }
 
-  // A note that follows the entity: what it reads, what the Energy Center makes of it, or which way power flows.
+  // A note that follows the entity: what it reads, what the Home Energy Center makes of it, or which way power flows.
   _note(kind, key) {
     return key ? `<span class="lv" data-note="${kind}" data-nk="${esc(key)}">${this._noteText(kind, key)}</span>` : "";
   }
@@ -1400,7 +1400,7 @@ export class SettingsView {
       + `</div>${this.openKey === f.k ? this._pop(f) : ""}</div>`;
   }
 
-  // What the Energy Center reads from a status entity right now, so a sensor that does not fit shows at once.
+  // What the Home Energy Center reads from a status entity right now, so a sensor that does not fit shows at once.
   _readNote(f) {
     const st = this.hass.states[this.draft[f.k]], r = READS[f.k];
     if (!r || !st || ["unavailable", "unknown"].includes(st.state)) return this._nowNote(this.draft[f.k]);
@@ -1429,7 +1429,7 @@ export class SettingsView {
     return Number.isFinite(n) ? `${n.toLocaleString(this._locale, { maximumFractionDigits: Math.abs(n) >= 100 ? 0 : 2 }).replace("-", "−")}${u ? ` ${u}` : ""}` : this.hass.formatEntityState?.(st) ?? st.state;
   }
 
-  // The name shown in the Energy Center: an own name if one is set, otherwise the entity's.
+  // The name shown in the Home Energy Center: an own name if one is set, otherwise the entity's.
   _shown(id) {
     return this.draft.names?.[id] || this._name(id);
   }

@@ -146,6 +146,15 @@
       },
       "price_cheapest_avg": {
         "name": "Price in the cheapest hours"
+      },
+      "grid_import_total": {
+        "name": "Energy from grid"
+      },
+      "grid_export_total": {
+        "name": "Energy into grid"
+      },
+      "ev_last_action": {
+        "name": "Car: Last action"
       }
     },
     "binary_sensor": {
@@ -280,7 +289,7 @@
     },
     "bank_foreign": {
       "title": "Balcony battery control paused",
-      "description": "{entity} was changed outside the Home Energy Center, so the Energy Center no longer sets the balcony battery. If something else should keep control, switch the control off in the Home Energy Center (balcony card). Otherwise turn off whatever changed it, such as an automation or the battery's app, and press Take over again on that card. The note goes away then."
+      "description": "{entity} was changed outside the Home Energy Center, so the Home Energy Center no longer sets the balcony battery. If something else should keep control, switch the control off in the Home Energy Center (balcony card). Otherwise turn off whatever changed it, such as an automation or the battery's app, and press Take over again on that card. The note goes away then."
     }
   }
 }

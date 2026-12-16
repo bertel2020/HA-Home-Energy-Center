@@ -955,7 +955,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const $ = (id) => this.shadowRoot.getElementById(id);
     wirePopovers(this.shadowRoot, signal);
     this._wireHover();
-    // How the Energy Center looks on this device, shown at the end of the settings page.
+    // How the Home Energy Center looks on this device, shown at the end of the settings page.
     const look = Object.assign(document.createElement("section"), { className: "card look" });
     const scheme = this._scheme();
     // Built like the settings cards below it: icon head, then the choice.
@@ -2306,7 +2306,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
         if (this._hass?.user?.is_admin) acts.push(`<button type="button" class="btn" data-act="editgroup" data-g="${esc(st.gid)}">${uiIcon("pen", 18)}${esc(t("grp.edit"))}</button>`);
       } else {
         const ev = k === "ev" ? this._data.ev : null, p = ev?.plan, sc = ev?.schedule;
-        // Named as on the car page while the Energy Center drives; else the wallbox's own mode.
+        // Named as on the car page while the Home Energy Center drives; else the wallbox's own mode.
         const choice = sc?.auto && !sc.paused ? sc.settings?.choice : null;
         const how = choice ? t(`x.st.${choice === "single" ? "smart" : choice}`) : ev?.mode ? modeName(ev.mode) : "";
         const share = s.house > 0 && st.value > 0 ? t("st.ofHouse", { p: Math.round(Math.min(1, st.value / s.house) * 100) }) : "";
@@ -2567,7 +2567,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       if (m === ev.mode) return;
       const auto = !!ev.schedule?.auto;
       if (!(await this._ask(t("car.modeQ", { m: modeName(m) }), t("car.modeText", { car: ev.name, from: modeName(ev.mode), to: modeName(m) }) + (auto ? ` ${t("x.handText")}` : "")))) return;
-      // By hand means the Energy Center stops switching: it hands back first, then the chosen mode is set.
+      // By hand means the Home Energy Center stops switching: it hands back first, then the chosen mode is set.
       if (auto) {
         try { await this._hass.callWS({ type: "home_energy_center/ev_schedule", auto: false }); } catch (err) { this._toast(t("car.failed", { e: err?.message || err }), true); return; }
       }
@@ -2679,7 +2679,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
         const [cb, cpp] = c.from !== "sensor" && c.from !== "learned" ? tip(t("x.r.consHow"), t("x.r.cons")) : ["", ""];
         car += row(esc(t("x.r.cons")) + cb, esc(sub + cold), `<span class="ro">${esc(per(c.from === "learned" ? c.learned : ev.consumption))}</span>`, cpp);
       }
-      // Solar charging, while the Energy Center drives the wallbox itself: how much has to be sun,
+      // Solar charging, while the Home Energy Center drives the wallbox itself: how much has to be sun,
       // whether the home battery may help, and what plugging in starts with.
       if (ev.charger) {
         const share = this._svVal("share", set.pv_share ?? 100), bat = this._svVal("bat", set.bat_help ?? null), plug = set.on_plug || "last";
@@ -2695,7 +2695,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
         }
         behave += row(esc(t("x.r.plug")), esc(t(`x.r.plug.${plug}`)), `<span class="seg xplug" role="group" aria-label="${esc(t("x.r.plug"))}">`
           + `${["last", "smart", "now", "off"].map((k) => `<button type="button" data-x="plug-${k}" aria-pressed="${plug === k}"${dis}>${esc(t(k === "last" ? "x.plug.last" : `x.st.${k}`))}</button>`).join("")}</span>`);
-        // Dry run beside another control: the Energy Center works everything out, but switches nothing.
+        // Dry run beside another control: the Home Energy Center works everything out, but switches nothing.
         behave += flip("dry", set.dry_run, t("x.r.dry"), t("x.r.dryShort"), t("x.r.dryHint"));
       }
       html = `<div class="xset"><div class="xsets">`
@@ -2705,7 +2705,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       // Switching the wallbox by hand is only offered here when the tiles cannot drive it.
       if (modes.length && !sc?.can_auto && !sc?.auto) html += `<section class="cs"><h4 id="modelbl">${esc(t("x.set.wb"))}</h4><div class="seg full" role="group" aria-labelledby="modelbl">`
         + modes.map((x) => `<button type="button" data-mode="${esc(x)}" aria-pressed="${x === ev.mode}"${dis}>${esc(modeName(x))}</button>`).join("") + `</div><p class="rest">${esc(t("x.set.wbHint"))}</p></section>`;
-      // The battery goes first. With the Energy Center driving the wallbox its row above says so.
+      // The battery goes first. With the Home Energy Center driving the wallbox its row above says so.
       if (!ev.charger && hasBat) html += `<p class="sub prio">${uiIcon("info", 16)}<span>${esc(t("sched.prio"))}</span></p>`;
     }
     if (!admin) html += `<p class="rest">${esc(t("car.adminOnly"))}</p>`;
@@ -3188,7 +3188,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     return ask(this.shadowRoot, title, text, { ok: t("apply"), cancel: t("cancel") });
   }
 
-  // The charge target: the Energy Center's own.
+  // The charge target: the Home Energy Center's own.
   _setTarget(v) {
     this._hass.callWS({ type: "home_energy_center/ev_schedule", target: v })
       .catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
@@ -3219,7 +3219,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     this._hass.callWS({ type: "home_energy_center/house", ...change }).catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
   }
 
-  // What the Energy Center switches beside the car: the home battery (lock, grid charge) and devices on
+  // What the Home Energy Center switches beside the car: the home battery (lock, grid charge) and devices on
   // solar surplus. Admins turn each automation on and off.
   _renderHouse() {
     const el = this.shadowRoot.getElementById("house"), h = this._data.house;

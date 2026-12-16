@@ -1,4 +1,4 @@
-// Settings card "Zeitarchiv": which counters of the Energy Center it records. Only there when the
+// Settings card "Zeitarchiv": which counters of the Home Energy Center it records. Only there when the
 // Zeitarchiv integration is set up. Choices apply at once (a label in Home Assistant), so they are
 // not part of the settings that wait to be saved.
 
@@ -10,7 +10,7 @@ const GROUPS = [
   { id: "house", keys: ["house_solar", "house_battery", "house_grid"], rec: true },
   { id: "own", keys: ["ev_cost", "savings"], rec: true },
   { id: "grid", keys: ["grid_cost", "feed_in_revenue"] },
-  { id: "sums", keys: ["pv", "house", "ev", "battery_in", "battery_out"] },
+  { id: "sums", keys: ["pv", "grid_import", "grid_export", "house", "ev", "battery_in", "battery_out"] },
 ];
 
 export const ARCHIVE_STYLE = `

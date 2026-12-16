@@ -31,7 +31,7 @@ export class ForecastTile {
     }
   }
 
-  // After saving, the Energy Center reloads: ask until it can tell the new figure.
+  // After saving, the Home Energy Center reloads: ask until it can tell the new figure.
   async reload(done) {
     for (let i = 0; i < 8; i++) {
       await new Promise((r) => setTimeout(r, 1500));
@@ -56,7 +56,7 @@ export class ForecastTile {
     return d.length > 1 && (new Set(d).size > 1 || d.includes("noxcast"));
   }
 
-  // What the Energy Center plans with, once the choice is saved; before that, what the forecasts say.
+  // What the Home Energy Center plans with, once the choice is saved; before that, what the forecasts say.
   _tomorrow(picked) {
     const ids = picked.map((s) => s.id), saved = this.data.ready && this.data.tomorrow_kwh != null && ids.length === this.data.sources.length && ids.every((id) => this.data.sources.includes(id));
     const known = picked.filter((s) => s.tomorrow_kwh != null);

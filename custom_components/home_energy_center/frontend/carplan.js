@@ -305,7 +305,7 @@ function choiceOpts(P, m, k) {
     const kw = (v) => `${v.toLocaleString(m.lc, { maximumFractionDigits: 1 })} kW`;
     const step = (key, label, out, less, more) => `<span class="xstep"><button type="button" data-sched="${key}--1" aria-label="${esc(less)}"${dis}>−</button>`
       + `<output aria-live="polite" aria-label="${esc(label)}">${esc(out)}</output><button type="button" data-sched="${key}-1" aria-label="${esc(more)}"${dis}>+</button></span>`;
-    // How fast: dynamic (smallest current, more with sun), fast, or a fixed current of the Energy Center's own drive.
+    // How fast: dynamic (smallest current, more with sun), fast, or a fixed current of the Home Energy Center's own drive.
     const [lo, hi] = ch?.range || [6, 16], ph = ch?.wired || 3;
     const amps = Math.max(lo, Math.min(hi, P._svVal("amps", set.amps ?? hi)));
     const ampKw = amps * 230 * ph / 1000;
@@ -337,7 +337,7 @@ function choiceOpts(P, m, k) {
   return rows ? `<div class="xopts ${k}">${rows}</div>` : "";
 }
 
-// While the Energy Center is in charge: what it does now, until when, and why; with a tone for the dot:
+// While the Home Energy Center is in charge: what it does now, until when, and why; with a tone for the dot:
 // charging with sun, from the grid, waiting, or idle.
 function statusParts(P, m) {
   const ev = P._data?.ev, sc = ev?.schedule, now = sc?.now;
@@ -398,7 +398,7 @@ export function carTabState(P) {
   return { k, tip: st ? [st.head, st.sub].filter(Boolean).join(" ") : plug ? t(plug) : "" };
 }
 
-// Under the tiles, when the Energy Center drives the wallbox itself: someone else switched it, the car
+// Under the tiles, when the Home Energy Center drives the wallbox itself: someone else switched it, the car
 // takes nothing although it may, or the wallbox reports a fault.
 function chargerNote(P, m) {
   const ch = P._data?.ev?.charger;
@@ -407,7 +407,7 @@ function chargerNote(P, m) {
   let out = "";
   if (ch.fault) out += `<p class="xauto hand" role="alert">${uiIcon("warn", 16)}<span><b>${esc(t("x.fault.head", ch.fault))}</b>${status}</span></p>`;
   if (ch.dry) {
-    // Dry run: what the Energy Center would have the wallbox do against what it does, and how often both agreed.
+    // Dry run: what the Home Energy Center would have the wallbox do against what it does, and how often both agreed.
     const d = ch.dry, say = (x, k) => (!x ? "–" : t(`x.dry.${k}${x.on ? "On" : "Off"}`, { a: x.amps != null ? Math.round(x.amps) : "–", ph: x.ph }));
     const tot = d.same_s + d.diff_s, pct = tot >= 600 ? Math.round(d.same_s / tot * 100) : null;
     const agree = pct != null && d.since ? ` ${t("x.dry.agree", { p: pct, since: m.tm(d.since) })}` : "";
@@ -426,7 +426,7 @@ function chargerNote(P, m) {
   return out;
 }
 
-// Under the tiles, when the Energy Center is not in charge: by hand, paused, or not possible yet.
+// Under the tiles, when the Home Energy Center is not in charge: by hand, paused, or not possible yet.
 function autoNote(P, m) {
   const sc = P._data?.ev?.schedule, ev = P._data?.ev;
   if (!sc) return "";
@@ -483,7 +483,7 @@ function history(P, ev, sc, m) {
   // What to say about a charge in one line: a problem first, else what started it.
   const telling = (rs) => rs.find((r) => ["fail", "foreign", "phases_failed", "phases_nostop"].includes(r.k)) || [...rs].reverse().find((r) => r.k === "mode") || rs[rs.length - 1];
   const row = (s, i) => {
-    // Energy, cost and solar share of each charge stand in the card Ladevorgänge; here mostly what the Energy Center did.
+    // Energy, cost and solar share of each charge stand in the card Ladevorgänge; here mostly what the Home Energy Center did.
     const kwh = s.kwh || 0, to = s.cur ? m.soc ?? s.soc_to : s.soc_to, rs = own[i];
     const share = kwh ? ((s.pv_kwh || 0) + (s.bat_kwh || 0)) / kwh : 0;
     const src = !kwh ? "" : share >= 0.8 ? "sun" : share <= 0.2 ? "grid" : "mix";
@@ -576,7 +576,7 @@ function departures(P, ev, sc, m) {
   const dayGoal = (e, date) => {
     if (fullOn(date)) return { txt: pct(lim), full: true };
     if (e?.goal != null && (e.unit === "km" || e.unit === "kWh")) return { txt: goalTxt(e), full: false };
-    // A goal above the car's limit stays, when the Energy Center may raise the limit for it.
+    // A goal above the car's limit stays, when the Home Energy Center may raise the limit for it.
     const g = goalPct(e, m, ev), cap = ev?.car_limit_writable ? 100 : lim;
     return g > cap ? { txt: pct(cap), full: true } : { txt: pct(g), full: false };
   };
@@ -669,7 +669,7 @@ function head(P, ev, sc, m, bar) {
     + `<span class="cst${bar ? " pill" : ""}${on ? " on" : p.state === "plugged" ? " plug" : ""}">${bar ? "<i aria-hidden=\"true\"></i>" : ""}${esc(parts.join(" · "))}</span>${bar && m.chips ? `<span class="xfh">${m.chips}</span>` : !bar && ev.amount ? amtChip(P, ev) : ""}${src ? `<small class="csrc">${esc(src)}</small>` : ""}</div></div>`;
 }
 
-// What the goal handle on the bar changes: the goal of the next departure, else the Energy Center's own target.
+// What the goal handle on the bar changes: the goal of the next departure, else the Home Energy Center's own target.
 export function barCtl(P, ev = P._data?.ev) {
   if (!P._hass?.user?.is_admin || !ev?.plan?.known) return null;
   if (ev.schedule?.next) return { kind: "dep", min: 20, max: 100, step: 5, draft: P._xGoal, cur: ev.schedule.next.soc };
@@ -739,7 +739,7 @@ function carBar(P, ev, m) {
   // What this charge has added, a lighter part of the fill: orange when it was mostly sun.
   const sesSeg = from != null ? `<div class="ses${sun >= 0.5 ? " sun" : ""}" style="left:${pos(from)};width:${pos(soc - from)}"></div>` : "";
   const sesLb = from != null && soc - from >= 2 ? `<span class="lb plus${sun >= 0.5 ? " sun" : ""}" style="left:${pos((from + soc) / 2)}">${esc(t("bar.since", { p: pct(soc - from), at: hm(ss.start) }))}</span>` : "";
-  // Above the car's limit the car takes nothing: hatched, unless the Energy Center may raise the limit.
+  // Above the car's limit the car takes nothing: hatched, unless the Home Energy Center may raise the limit.
   const capped = lim != null && lim < 100 && !ev.car_limit_writable ? `<div class="cap" style="left:${pos(lim)}"></div>` : "";
   const handle = g == null ? "" : ctl
     ? `<span class="hd gh${drafting ? " draft" : ""}${over ? " warn" : ""}" style="left:${pos(g)}" role="slider" tabindex="0" aria-label="${esc(goalName)}" aria-valuemin="${ctl.min}" aria-valuemax="${ctl.max}" aria-valuenow="${Math.round(g)}" aria-valuetext="${esc(pct(g) + (km(g) ? `, ${km(g)}` : ""))}"></span>`

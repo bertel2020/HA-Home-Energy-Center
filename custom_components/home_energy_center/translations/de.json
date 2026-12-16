@@ -146,6 +146,15 @@
       },
       "price_cheapest_avg": {
         "name": "Preis in den günstigsten Stunden"
+      },
+      "grid_import_total": {
+        "name": "Energie Netzbezug"
+      },
+      "grid_export_total": {
+        "name": "Energie Netzeinspeisung"
+      },
+      "ev_last_action": {
+        "name": "Auto: Letzte Aktion"
       }
     },
     "binary_sensor": {
@@ -280,7 +289,7 @@
     },
     "bank_foreign": {
       "title": "Balkonspeicher-Steuerung pausiert",
-      "description": "{entity} wurde außerhalb des Home Energy Centers geändert, deshalb stellt das Energy Center den Balkonspeicher nicht mehr. Soll etwas anderes ihn steuern, beende die Steuerung im Home Energy Center (Karte des Balkonkraftwerks). Sonst schalte ab, was ihn geändert hat, etwa eine Automation oder die App des Speichers, und drücke auf dieser Karte auf Wieder übernehmen. Dann verschwindet der Hinweis."
+      "description": "{entity} wurde außerhalb des Home Energy Centers geändert, deshalb stellt das Home Energy Center den Balkonspeicher nicht mehr. Soll etwas anderes ihn steuern, beende die Steuerung im Home Energy Center (Karte des Balkonkraftwerks). Sonst schalte ab, was ihn geändert hat, etwa eine Automation oder die App des Speichers, und drücke auf dieser Karte auf Wieder übernehmen. Dann verschwindet der Hinweis."
     }
   }
 }
