@@ -466,7 +466,7 @@ export class TileMap {
   // A storage with its own modules: what they bring, and what it exchanges with the house.
   _bank(b) {
     const mods = b.na ? (b.fc ? "–" : this._t("na")) : this.opts.fmt(b.w);
-    const way = this._t(b.ac < 0 ? "tiles.fromHouse" : "tiles.toHouse"), ex = b.ac ? this.opts.fmt(Math.abs(b.ac)) : this._t("tiles.noFlow");
+    const way = this._t(b.ac < 0 ? "tiles.fromHouse" : "tiles.toHouse"), ex = this.opts.fmt(Math.abs(b.ac || 0));
     const row = (ic, c, name, val, mid = "", off = false) => `<span class="part${off ? " off" : ""}" style="--p:var(--${c})">${icon(ic)}<span class="pn">${esc(name)}</span><span class="mini">${mid}</span><b>${esc(val)}</b></span>`;
     return {
       label: `${b.label} ${mods}, ${way} ${ex}`,
@@ -674,7 +674,7 @@ export function spark(sr, c, small, dot = false, hv = "") {
   const mark = sr.sel != null && sr.sel >= 0 && sr.sel < n && !small
     ? `<line x1="${X(sr.sel)}" x2="${X(sr.sel)}" y1="0" y2="${H}" style="stroke:var(--${c})" stroke-opacity=".55" vector-effect="non-scaling-stroke"/>` : "";
   const svg = `<svg class="sp" viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true"${hv ? ` data-hv="${esc(hv)}"` : ""}>`
-    + (small ? "" : defs) + (small ? smallArea : `<line x1="0" x2="100" y1="${zero}" y2="${zero}" stroke="var(--rule)" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>${area}`
+    + (small ? "" : defs) + (small ? `<line x1="0" x2="100" y1="${H - 1}" y2="${H - 1}" stroke="var(--rule)" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>${smallArea}` : `<line x1="0" x2="100" y1="${zero}" y2="${zero}" stroke="var(--rule)" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>${area}`
       + `<path d="${past}" fill="none" style="stroke:var(--${c})" stroke-width="1.6" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`
       + (fut ? `<path d="${fut}" fill="none" style="stroke:var(--${c})" stroke-opacity=".55" stroke-width="1.4" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>` : "") + mark)
     + "</svg>";
