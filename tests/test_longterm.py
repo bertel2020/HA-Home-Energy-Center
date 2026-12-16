@@ -12,7 +12,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
 
 from custom_components.home_energy_center.const import DOMAIN
-from custom_components.home_energy_center.longterm import archive_month, merge, next_month
+from custom_components.home_energy_center.longterm import LongTerm, archive_month, merge, month_start, next_month
 
 from .recorder import import_statistics
 
@@ -39,15 +39,17 @@ class Client:
     def __init__(self, currency: str = "EUR") -> None:
         self.asked: list[int] = []
         self.error: Exception | None = None
+        self.fail_years: set[int] = set()
+        self.odd_rows: list = []
         self.currency = currency
 
     def get_energy_months(self, year: int) -> dict:
         self.asked.append(year)
-        if self.error:
-            raise self.error
+        if self.error or year in self.fail_years:
+            raise self.error or OSError("gone")
         now = dt_util.now()
         months = [f"{year}-{m:02d}" for m in range(1, 13) if (2023, 11) <= (year, m) <= (now.year, now.month)]
-        return {"spec_version": 1, "currency": self.currency, "first_day": "2023-11-21", "year": year, "months": [{"month": m, **ROW} for m in months]}
+        return {"spec_version": 1, "currency": self.currency, "first_day": "2023-11-21", "year": year, "months": [{"month": m, **ROW} for m in months] + self.odd_rows}
 
 
 def zeitarchiv(hass: HomeAssistant, client, state=ConfigEntryState.LOADED) -> MockConfigEntry:
@@ -202,3 +204,93 @@ async def test_the_panel_asks_for_the_years(hass: HomeAssistant, hass_ws_client)
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": "home_energy_center/balance_years"})
     assert (await client.receive_json())["result"] == {"available": True, "first_day": None, "years": [], "archive": "none"}
+
+
+def test_an_odd_row_is_skipped_not_taken_for_an_error() -> None:
+    for bad in ("text", None, {"month": "2026-13", "house": 1}, {"month": "20xx-01", "house": 1}, {"month": "2026-1", "house": 1}):
+        assert archive_month(bad, None, True) is None
+
+
+def test_the_month_an_end_lies_in_counts_unless_it_just_begins() -> None:
+    held = {k: {"k": k} for k in ("2026-10", "2026-11", "2026-12", "2027-01")}
+    lt = SimpleNamespace(cut="2027-01", archive=SimpleNamespace(months=held))
+    start = month_start("2026-10")
+    keys = lambda end: [m["k"] for m in LongTerm.months(lt, start, end)]  # noqa: E731
+    assert keys(month_start("2026-12")) == ["2026-10", "2026-11"]  # a span that ends where December begins
+    assert keys(month_start("2026-12") + timedelta(days=15, hours=12)) == ["2026-10", "2026-11", "2026-12"]
+    lt.cut = "2026-12"
+    assert keys(month_start("2027-01")) == ["2026-10", "2026-11"]  # the own statistics have the rest
+
+
+async def test_without_statistics_the_running_month_comes_from_zeitarchiv(hass: HomeAssistant, freezer) -> None:
+    zeitarchiv(hass, Client())
+    c = await _setup(hass, freezer, None)
+    got = await c.async_balance_years()
+    assert got["archive"] == "ok" and got["years"][-1]["year"] == 2026
+    assert got["years"][-1]["archive"] == {"from": "2026-01", "to": "2026-03", "all": True}
+    assert got["years"][-1]["house_kwh"] == 3 * 400
+    month = await c.async_balance_period("month", 0)
+    assert month["period"]["house_kwh"] == 400 and month["period"]["archive"]["to"] == "2026-03"
+
+
+async def test_statistics_begun_in_the_running_month_leave_no_gap(hass: HomeAssistant, freezer) -> None:
+    zeitarchiv(hass, Client())
+    c = await _setup(hass, freezer, datetime(2026, 3, 5, tzinfo=TZ))
+    year = (await c.async_balance_years())["years"][-1]
+    # The whole of March from Zeitarchiv, since the own statistics lack its first days.
+    assert year["archive"] == {"from": "2026-01", "to": "2026-03", "all": True} and year["house_kwh"] == 3 * 400
+
+
+async def test_one_odd_row_does_not_cost_the_months(hass: HomeAssistant, freezer) -> None:
+    client = Client()
+    client.odd_rows = ["text", {"month": "2026-13", **ROW}, {"month": "20xx-01", **ROW}]
+    zeitarchiv(hass, client)
+    c = await _setup(hass, freezer, datetime(2025, 2, 1, tzinfo=TZ))
+    got = await c.async_balance_years()
+    assert got["archive"] == "ok" and [y["year"] for y in got["years"]] == [2023, 2024, 2025, 2026]
+
+
+async def test_an_older_year_that_fails_keeps_the_newer_ones(hass: HomeAssistant, freezer) -> None:
+    client = Client()
+    client.fail_years = {2023}
+    zeitarchiv(hass, client)
+    c = await _setup(hass, freezer, datetime(2025, 2, 1, tzinfo=TZ))
+    got = await c.async_balance_years()
+    assert got["archive"] == "ok" and [y["year"] for y in got["years"]] == [2024, 2025, 2026]
+    assert c.longterm.archive.partial
+    # Asked again soon, not after hours; then the missing year comes in.
+    client.fail_years = set()
+    c.longterm.archive._at -= 121
+    assert [y["year"] for y in (await c.async_balance_years())["years"]] == [2023, 2024, 2025, 2026]
+    assert not c.longterm.archive.partial
+    # A failing second read takes nothing of what was read.
+    client.error = OSError("gone")
+    c.longterm.archive._at -= 7 * 3600
+    assert [y["year"] for y in (await c.async_balance_years())["years"]] == [2023, 2024, 2025, 2026]
+
+
+async def test_retry_asks_again_at_once(hass: HomeAssistant, freezer) -> None:
+    client = Client()
+    client.error = OSError("gone")
+    zeitarchiv(hass, client)
+    c = await _setup(hass, freezer, datetime(2025, 2, 1, tzinfo=TZ))
+    assert (await c.async_balance_years())["archive"] == "offline"
+    client.error = None
+    assert (await c.async_balance_years())["archive"] == "offline"  # not yet: it just failed
+    got = await c.async_balance_years(retry=True)
+    assert got["archive"] == "ok" and got["years"][0]["year"] == 2023
+    # Nothing to retry once all is well.
+    asked = len(client.asked)
+    await c.async_balance_years(retry=True)
+    assert len(client.asked) == asked
+
+
+async def test_the_panel_can_ask_for_a_retry(hass: HomeAssistant, hass_ws_client) -> None:
+    hass.states.async_set("sensor.grid", "100", {"unit_of_measurement": "W", "device_class": "power"})
+    entry = MockConfigEntry(domain=DOMAIN, data={"grid_power": "sensor.grid"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "home_energy_center/balance_years", "retry": True})
+    assert (await client.receive_json())["result"]["archive"] == "none"
