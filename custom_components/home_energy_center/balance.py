@@ -269,7 +269,7 @@ async def async_get_years(hass: HomeAssistant, coordinator: Any, balance: dict[s
         whole = balance["year"] if year == now.year and not longterm.months(start, end) else await _async_whole(hass, coordinator, start, end, "year")
         if whole:
             years.append({"year": year, **{k: whole.get(k) for k in YEAR_KEYS}, "archive": whole.get("archive")})
-    return {"available": True, "first_day": first.isoformat() if first else None, "years": years, "archive": longterm.archive.state}
+    return {"available": True, "first_day": first.isoformat() if first else None, "years": years, "archive": longterm.archive.state, "archive_tz": longterm.archive.zone}
 
 
 async def _async_means(hass: HomeAssistant, conf: dict[str, Any], start: datetime, end: datetime) -> dict[str, Series]:

@@ -14,13 +14,15 @@ import logging
 import re
 import time
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .archive import ARCHIVE_DOMAIN
-from .const import CONF_GRID_POWER, CONF_HOUSE_POWER
+from .const import CONF_GRID_POWER, CONF_HOUSE_POWER, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -29,6 +31,9 @@ KEEP_S = 6 * 3600  # what was read; earlier months hardly ever change
 RETRY_S = 20
 TIMEOUT_S = 70  # a year of months takes the app a while on a small machine
 MAX_YEARS = 50
+STORE_VERSION = 1
+CLOSED_AFTER = (1, 8)  # a year counts as closed from 8 January on: its last hours have reached Zeitarchiv by then
+CLOSED_KEEP_S = 30 * 86400  # a closed year is read anew after this
 MONTH = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
 
 SUMS = ("house_kwh", "grid_import_kwh", "grid_export_kwh", "pv_kwh", "battery_in_kwh", "battery_out_kwh")
@@ -104,6 +109,23 @@ def merge(own: dict[str, Any] | None, months: list[dict[str, Any]]) -> dict[str,
     }
 
 
+def closed(year: int, now: datetime) -> bool:
+    """Whether a year is over for good; only then is what Zeitarchiv said about it worth keeping."""
+    return now >= datetime(year + 1, *CLOSED_AFTER, tzinfo=now.tzinfo)
+
+
+def same_zone(a: str, b: str, now: datetime) -> bool:
+    """Whether two zones cut the months at the same instants (the last three years), whatever they are called."""
+    if a == b:
+        return True
+    try:
+        za, zb = ZoneInfo(a), ZoneInfo(b)
+    except (ZoneInfoNotFoundError, ValueError):
+        return False
+    starts = (datetime(y, m, 1) for y in range(now.year - 2, now.year + 1) for m in range(1, 13))
+    return all(d.replace(tzinfo=za).utcoffset() == d.replace(tzinfo=zb).utcoffset() for d in starts)
+
+
 class Archive:
     """The months Zeitarchiv has before a given one, kept for some hours."""
 
@@ -114,6 +136,11 @@ class Archive:
         self.state = "none"
         self.partial = False  # an older year failed: what was read counts, asked again soon
         self.version = 0
+        self.zone: str | None = None  # Zeitarchiv's time zone when it differs from ours: then the month limits differ
+        self._zone_seen: str | None = None
+        self._store: Store[dict[str, Any]] = Store(hass, STORE_VERSION, f"{DOMAIN}.zeitarchiv_years")
+        self._saved: dict[str, Any] | None = None  # {"entry": id, "years": {"2024": {"at": ts, "got": answer}}}
+        self._skip_saved = False
         self._until: str | None = None
         self._at = 0.0
         self._lock = asyncio.Lock()
@@ -125,6 +152,7 @@ class Archive:
         """Ask again at the next load, unless all went well: the person pressed retry."""
         if self.state != "ok" or self.partial:
             self._at = float("-inf")
+            self._skip_saved = True  # what was kept may be the reason it went wrong
 
     async def async_load(self, until: str) -> None:
         """Read the months before `until` ("2024-09"), that one included (Home Assistant may have it only in part).
@@ -137,7 +165,15 @@ class Archive:
         async with self._lock:
             if self._fresh(until):
                 return
+            if self._saved is None:
+                self._saved = await self._store.async_load() or {}
             months, first_day, state = await self._async_read(until)
+            self._skip_saved = False
+            zone = self._zone_seen if state in ("ok", "partial") and self._zone_seen else None
+            zone = zone if zone and not same_zone(zone, dt_util.get_default_time_zone().key, dt_util.now()) else None
+            if zone != self.zone:
+                self.zone = zone
+                self.version += 1
             partial = state == "partial"
             if partial:
                 state = "ok"
@@ -159,19 +195,34 @@ class Archive:
         loaded = self.hass.config_entries.async_loaded_entries(ARCHIVE_DOMAIN)
         if not loaded:
             return {}, None, "offline"
-        clients = (getattr(getattr(e, "runtime_data", None), "client", None) for e in loaded)
-        ask = next((f for c in clients if callable(f := getattr(c, "get_energy_months", None))), None)
+        found = ((e, getattr(getattr(e, "runtime_data", None), "client", None)) for e in loaded)
+        entry, ask = next(((e, f) for e, c in found if callable(f := getattr(c, "get_energy_months", None))), (None, None))
         if ask is None:
             return {}, None, "outdated"
+        saved = self._saved if self._saved is not None else {}
+        if saved.get("entry") != entry.entry_id or saved.get("spec") != SPEC_VERSION:
+            saved = self._saved = {"entry": entry.entry_id, "spec": SPEC_VERSION, "years": {}}  # kept answers are another one's
+        years: dict[str, Any] = saved.setdefault("years", {})
+        now = dt_util.now()
+        self._zone_seen = None
         months: dict[str, dict[str, Any]] = {}
         first_day: date | None = None
         year = int(until[:4])
         try:
             while True:
-                async with asyncio.timeout(TIMEOUT_S):
-                    got = await self.hass.async_add_executor_job(ask, year)
-                if got.get("spec_version") != SPEC_VERSION:
-                    return {}, None, "outdated"
+                kept = years.get(str(year))
+                if kept and not self._skip_saved and closed(year, now) and time.time() - kept.get("at", 0) < CLOSED_KEEP_S:
+                    got = kept["got"]
+                else:
+                    async with asyncio.timeout(TIMEOUT_S):
+                        got = await self.hass.async_add_executor_job(ask, year)
+                    if got.get("spec_version") != SPEC_VERSION:
+                        return {}, None, "outdated"
+                    if closed(year, now) and got.get("months"):
+                        years[str(year)] = {"at": time.time(), "got": got}
+                        self._store.async_delay_save(lambda: self._saved, 5)
+                zone = got.get("tz")
+                self._zone_seen = self._zone_seen or (zone if isinstance(zone, str) else None)
                 first_day = dt_util.parse_date(str(got.get("first_day")))
                 money = got.get("currency") in (None, self.hass.config.currency)
                 for row in got.get("months") or []:

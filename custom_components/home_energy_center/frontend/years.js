@@ -38,6 +38,10 @@ export function sourceLine(a, lang) {
 }
 
 // Why earlier years may be missing. What only an administrator can change is said to them alone.
+function zoneNote(zone) {
+  return zone ? `<p class="srcl">${uiIcon("warn", 17)}<span>${esc(t("yrs.zone", { z: zone }))}</span></p>` : "";
+}
+
 function missing(state, admin) {
   if (state === "offline") return `<p class="srcl">${uiIcon("warn", 17)}<span>${esc(t("yrs.offline"))}</span><button type="button" class="btn" data-act="years-retry">${esc(t("retry"))}</button></p>`;
   return admin && (state === "setup" || state === "outdated") ? `<p class="srcl">${uiIcon("info", 17)}<span>${esc(t(`yrs.${state}`))}</span></p>` : "";
@@ -70,7 +74,7 @@ export function yearsHtml(d, { lang, admin, measure, money, pc, stat }) {
   const ranges = ys.map((y) => y.archive).filter(Boolean);
   const src = ranges.length ? sourceLine({ from: ranges[0].from, to: ranges[ranges.length - 1].to, all: ys.every((y) => y.archive?.all) }, lang) : "";
   let html = `<section class="card"><div class="chead"><div class="cttl"><h3>${esc(saved > 0 ? t("yrs.head", { m: since, x: money(saved) }) : t("yrs.headPlain", { m: since }))}</h3>${sub.length ? `<p class="csub">${esc(sub.join(", "))}</p>` : ""}</div>${info(t("bal.note") + (ranges.length ? t("yrs.note") : ""), t("bal.how"))}</div>`
-    + `<p class="csub">${esc(t("yrs.chart"))}</p><div class="yc">${bars}</div><div class="yl">${legend}</div><div class="stats">${tiles}</div>${src}${missing(d.archive, admin)}</section>`;
+    + `<p class="csub">${esc(t("yrs.chart"))}</p><div class="yc">${bars}</div><div class="yl">${legend}</div><div class="stats">${tiles}</div>${src}${zoneNote(d.archive_tz)}${missing(d.archive, admin)}</section>`;
 
   const rows = [...ys].reverse();
   const th = ["bal.pv", "n.house", "n.gridIn", "n.feedIn"].map((k) => `<th scope="col" class="w">${esc(t(k))}</th>`).join("");

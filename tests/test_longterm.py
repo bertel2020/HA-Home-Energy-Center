@@ -8,11 +8,12 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 import pytest
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
 
 from custom_components.home_energy_center.const import DOMAIN
-from custom_components.home_energy_center.longterm import LongTerm, archive_month, merge, month_start, next_month
+from custom_components.home_energy_center.longterm import Archive, LongTerm, archive_month, closed, merge, month_start, next_month, same_zone
 
 from .recorder import import_statistics
 
@@ -41,6 +42,7 @@ class Client:
         self.error: Exception | None = None
         self.fail_years: set[int] = set()
         self.odd_rows: list = []
+        self.tz: str | None = None
         self.currency = currency
 
     def get_energy_months(self, year: int) -> dict:
@@ -49,7 +51,7 @@ class Client:
             raise self.error or OSError("gone")
         now = dt_util.now()
         months = [f"{year}-{m:02d}" for m in range(1, 13) if (2023, 11) <= (year, m) <= (now.year, now.month)]
-        return {"spec_version": 1, "currency": self.currency, "first_day": "2023-11-21", "year": year, "months": [{"month": m, **ROW} for m in months] + self.odd_rows}
+        return {"spec_version": 1, "currency": self.currency, "first_day": "2023-11-21", "year": year, "tz": self.tz, "months": [{"month": m, **ROW} for m in months] + self.odd_rows}
 
 
 def zeitarchiv(hass: HomeAssistant, client, state=ConfigEntryState.LOADED) -> MockConfigEntry:
@@ -185,7 +187,7 @@ async def test_an_older_or_stopped_zeitarchiv(hass: HomeAssistant, freezer) -> N
     assert (await c.async_balance_years())["archive"] == "outdated"
     other.mock_state(hass, ConfigEntryState.SETUP_RETRY)
     c.longterm.archive._at -= 121
-    assert await c.async_balance_years() == {"available": True, "first_day": None, "years": [], "archive": "offline"}
+    assert await c.async_balance_years() == {"available": True, "first_day": None, "years": [], "archive": "offline", "archive_tz": None}
 
 
 async def test_amounts_in_another_currency_stay_out(hass: HomeAssistant, freezer) -> None:
@@ -203,7 +205,7 @@ async def test_the_panel_asks_for_the_years(hass: HomeAssistant, hass_ws_client)
     await hass.async_block_till_done()
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": "home_energy_center/balance_years"})
-    assert (await client.receive_json())["result"] == {"available": True, "first_day": None, "years": [], "archive": "none"}
+    assert (await client.receive_json())["result"] == {"available": True, "first_day": None, "years": [], "archive": "none", "archive_tz": None}
 
 
 def test_an_odd_row_is_skipped_not_taken_for_an_error() -> None:
@@ -294,3 +296,65 @@ async def test_the_panel_can_ask_for_a_retry(hass: HomeAssistant, hass_ws_client
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": "home_energy_center/balance_years", "retry": True})
     assert (await client.receive_json())["result"]["archive"] == "none"
+
+
+def test_a_year_is_closed_only_a_week_into_the_next() -> None:
+    assert not closed(2025, datetime(2026, 1, 7, 23, tzinfo=TZ)) and closed(2025, datetime(2026, 1, 8, tzinfo=TZ))
+    assert not closed(2026, datetime(2026, 12, 31, tzinfo=TZ))
+
+
+def test_zones_that_cut_the_months_alike_are_one() -> None:
+    now = datetime(2026, 3, 10, tzinfo=TZ)
+    assert same_zone("Europe/Berlin", "Europe/Berlin", now) and same_zone("Europe/Berlin", "Europe/Vienna", now)
+    assert not same_zone("Europe/Berlin", "UTC", now) and not same_zone("Europe/Berlin", "America/New_York", now)
+    assert not same_zone("Europe/Berlin", "Nowhere/Land", now)
+
+
+@pytest.mark.parametrize(("zone", "warned"), [(None, None), ("Europe/Berlin", None), ("Europe/Vienna", None), ("America/New_York", "America/New_York")])
+async def test_another_time_zone_is_said(hass: HomeAssistant, freezer, zone, warned) -> None:
+    client = Client()
+    client.tz = zone
+    zeitarchiv(hass, client)
+    c = await _setup(hass, freezer, datetime(2025, 2, 1, tzinfo=TZ))
+    assert (await c.async_balance_years())["archive_tz"] == warned
+
+
+async def test_closed_years_are_kept_and_not_asked_again(hass: HomeAssistant, freezer, hass_storage) -> None:
+    client = Client()
+    zeitarchiv(hass, client)
+    c = await _setup(hass, freezer, datetime(2024, 9, 1, tzinfo=TZ))
+    first = await c.async_balance_years()
+    assert client.asked == [2024, 2023]
+    # Read again after the hours it is kept: all of it is closed, so nothing is asked.
+    c.longterm.archive._at -= 7 * 3600
+    again = await c.async_balance_years()
+    assert client.asked == [2024, 2023] and again["years"] == first["years"]
+    # It survives a restart: a new archive reads from the store.
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=10))
+    await hass.async_block_till_done()
+    assert set(hass_storage["home_energy_center.zeitarchiv_years"]["data"]["years"]) == {"2023", "2024"}
+    fresh = Archive(hass)
+    await fresh.async_load("2024-09")
+    assert client.asked == [2024, 2023] and fresh.state == "ok" and "2024-01" in fresh.months and fresh.first_day == date(2023, 11, 21)
+    # After a month it is read anew, and on retry (after a failure) at once.
+    freezer.tick(timedelta(days=31))
+    c.longterm.archive._at -= 7 * 3600
+    await c.async_balance_years()
+    assert client.asked == [2024, 2023, 2024, 2023]
+    client.error = OSError("gone")
+    c.longterm.archive._at -= 7 * 3600
+    await c.async_balance_years()  # still holds what was read
+    client.error = None
+    c.longterm.archive.state = "offline"
+    await c.async_balance_years(retry=True)
+    assert client.asked[-2:] == [2024, 2023] and len(client.asked) == 6  # the failing read before came from the store
+
+
+async def test_kept_years_of_another_zeitarchiv_are_not_used(hass: HomeAssistant, freezer, hass_storage) -> None:
+    hass_storage["home_energy_center.zeitarchiv_years"] = {"version": 1, "key": "home_energy_center.zeitarchiv_years", "data": {
+        "entry": "someone-else", "spec": 1, "years": {"2024": {"at": dt_util.utcnow().timestamp(), "got": {"spec_version": 1, "first_day": "2023-11-21", "months": [{"month": "2024-02", **ROW, "house": 9999.0}]}}}}}
+    client = Client()
+    zeitarchiv(hass, client)
+    c = await _setup(hass, freezer, datetime(2024, 9, 1, tzinfo=TZ))
+    await c.async_balance_years()
+    assert client.asked == [2024, 2023] and c.longterm.archive.months["2024-02"]["house_kwh"] == 400
