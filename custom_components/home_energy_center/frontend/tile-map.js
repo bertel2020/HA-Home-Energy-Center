@@ -202,10 +202,11 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
 
 /* Idle devices: quiet outlined chips, still reachable */
 .tm .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.tm .idle-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0 0 4px;font-size:12px;color:var(--faint)}
-.tm .chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:28px;padding:3px 10px 3px 7px;border-radius:99px;border:1px dashed var(--hair-2);background:none;color:var(--mute);font:500 12px var(--sans);cursor:pointer}
+.tm .idle-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 0;font-size:12px;color:var(--faint)}
+.tm .idle-row>span{flex:0 0 100%;margin:0 0 0 2px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.tm .chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:28px;padding:3px 10px 3px 7px;border-radius:99px;border:1px solid transparent;background:color-mix(in srgb,var(--mute) 10%,transparent);color:var(--mute);font:500 12px var(--sans);cursor:pointer}
 .tm .chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tm .chip:hover{border-style:solid;color:var(--ink)}
+.tm .chip:hover{border-color:var(--hair-2);color:var(--ink)}
 .tm .chip svg{flex:none;width:14px;height:14px}
 
 /* Hub: halo, dial ticks, origin ring with gaps, frosted disc */
