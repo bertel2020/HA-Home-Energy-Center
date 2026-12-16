@@ -17,6 +17,9 @@ MIN_DOUBLE_W = 100.0
 DOUBLE_ABS_W, DOUBLE_REL = 15.0, 0.015
 # A balance below zero by more than this points at a wrong sign.
 NEGATIVE_BALANCE_W = 100.0
+# A storage that reports a full battery cannot charge: with a swapped sign the discharge reads as charging.
+FULL_SOC = 99.0
+FULL_CHARGE_W = 150.0
 # Plausible upper bounds for a home: beyond them a unit (W vs kW) is probably off.
 PV_MAX_W = 50_000.0
 EV_OVER_MAX = 1.25
@@ -45,6 +48,7 @@ def plausibility(
     missing_stats: list[str] | None = None,
     pv_faults: list[str] | None = None,
     battery_faults: list[str] | None = None,
+    storages: list[tuple[str, float | None, float]] | None = None,
 ) -> list[dict[str, Any]]:
     """All findings for the current state, most severe first.
 
@@ -89,6 +93,11 @@ def plausibility(
 
     if "consumers_exceed_house" in snapshot.warnings:
         add("consumers_exceed", "warn", consumers=round(snapshot.consumers_measured + snapshot.ev), house=round(snapshot.house or 0))
+
+    # (name, state of charge in %, charging watts the balance assumes)
+    for label, soc, charging in storages or []:
+        if soc is not None and soc >= FULL_SOC and charging > FULL_CHARGE_W:
+            add("storage_full_charging", "warn", name=label, w=round(charging), soc=round(soc))
 
     if pv_faults:
         add("pv_fault", "warn", names=pv_faults)

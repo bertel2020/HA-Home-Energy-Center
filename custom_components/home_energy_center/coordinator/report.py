@@ -160,6 +160,10 @@ class ReportMixin:
             yesterday=(hist.get("totals") or {}).get("yesterday"),
             missing_stats=hist.get("missing"),
             pv_faults=[self.balcony_name() if e == c.get(CONF_BALCONY_PV) else self.label_of(e) for e in all_pv(c) if self._pv_extra(e)["fault"]],
+            storages=[
+                *([(self.label_of(c[CONF_BATTERY_POWER]), inp.battery_soc, max(0.0, -(inp.battery or 0.0)))] if c.get(CONF_BATTERY_POWER) else []),
+                *([(self.balcony_name(), inp.bank_soc, self.data.bank_charge)] if bank_power(c) else []),
+            ],
             battery_faults=[
                 *([self.label_of(c[CONF_BATTERY_POWER])] if c.get(CONF_BATTERY_POWER) and self._fault_of(c.get(CONF_BATTERY_FAULT)) else []),
                 *([self.balcony_name()] if bank_power(c) and self._fault_of(c.get(CONF_BALCONY_FAULT)) else []),

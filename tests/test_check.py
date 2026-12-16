@@ -97,3 +97,16 @@ def test_unmetered_rest_and_missing_statistics():
 def test_no_house_meter_hint_only_when_grid_is_there():
     assert "no_house_meter" in _ids(_run(Inputs(grid=100)))
     assert "no_house_meter" not in _ids(_run(Inputs(grid=None)))
+
+
+def test_full_storage_that_charges_points_at_a_swapped_sign():
+    inp = Inputs(grid=2413, pv={"a": 2089, "b": 565}, bank=-565, bank_pv="b", bank_soc=100, house_meter=5044)
+    snap = compute(inp)
+    found = _run(inp, storages=[("Solarbank", 100.0, snap.bank_charge)])
+    f = next(f for f in found if f["id"] == "storage_full_charging")
+    assert f["p"] == {"name": "Solarbank", "w": 1130, "soc": 100}
+
+
+def test_full_storage_at_rest_or_charging_below_full_is_fine():
+    inp = Inputs(grid=500, pv={"a": 1000}, house_meter=None)
+    assert "storage_full_charging" not in _ids(_run(inp, storages=[("Akku", 100.0, 0.0), ("Akku", 60.0, 2000.0), ("Akku", None, 2000.0)]))

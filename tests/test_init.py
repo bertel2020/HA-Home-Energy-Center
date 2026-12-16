@@ -379,6 +379,21 @@ async def test_no_forecast_sensors_without_a_chosen_forecast(hass: HomeAssistant
     assert hass.states.get("sensor.home_energy_center_solar_forecast_today") is None
 
 
+async def test_helpers_without_a_curve_and_levels_without_a_battery_make_no_sensors(hass: HomeAssistant) -> None:
+    _states(hass)
+    hass.states.async_set("input_number.price", "0.3", {ATTR_UNIT_OF_MEASUREMENT: "EUR/kWh"})
+    hass.states.async_set("sensor.soc", "80", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    conf = {**NO_BATTERY, "price_entity": "input_number.price", "battery_soc": "sensor.soc"}
+    entry = MockConfigEntry(domain=DOMAIN, data=conf)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    # A number helper holds one price, a level without a power sensor is no home battery.
+    assert hass.states.get("sensor.home_energy_center_cheapest_hours_start") is None
+    assert hass.states.get("sensor.home_energy_center_battery_level") is None
+    assert hass.states.get("sensor.home_energy_center_electricity_price") is not None
+
+
 async def test_subscription_survives_reload_and_price_units(hass: HomeAssistant, hass_ws_client) -> None:
     _states(hass)
     hass.states.async_set("sensor.epex", "95", {ATTR_UNIT_OF_MEASUREMENT: "EUR/MWh"})

@@ -594,6 +594,8 @@ export default ({ num, kw, hm, money, eur }) => ({
   "chk.double.x": ({ w }) => `Both report ${kw(w)} right now. If they measure the same line (for example an integration set up twice), the power is counted twice. Remove one of them from the mapping.`,
   "chk.negative_house.t": "The balance doesn't add up",
   "chk.negative_house.x": ({ w }) => `Grid, solar and battery add up to ${kw(-w)} below zero. Usually a sign is swapped: import and export of the grid meter, or charging and discharging of the battery.`,
+  "chk.storage_full_charging.t": ({ name }) => `${name} is charging according to the balance, but it is full`,
+  "chk.storage_full_charging.x": ({ name, w, soc }) => `${name} is at ${soc} %, yet the balance assumes ${kw(w)} of charging. That makes the home come out too small. Probably a sign is swapped: switch "Output counts negative" or "Charging counts positive" in the settings.`,
   "chk.consumers_exceed.t": "The consumers count more than the whole home",
   "chk.consumers_exceed.x": ({ consumers, house }) => `The meters add up to ${kw(consumers)}, the home is only ${kw(house)}. A consumer is probably inside another one or mapped twice.`,
   "chk.pv_fault.t": ({ names }) => (names.length === 1 ? `${names[0]} reports a fault` : `${names.length} PV systems report a fault`),

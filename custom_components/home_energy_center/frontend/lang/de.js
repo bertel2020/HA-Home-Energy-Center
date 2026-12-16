@@ -607,6 +607,8 @@ export default ({ num, kw, hm, money, eur }) => ({
   "chk.double.x": ({ w }) => `Beide melden gerade ${kw(w)}. Messen sie dieselbe Leitung (zum Beispiel eine doppelt angelegte Integration), zählt der Strom doppelt. Dann einen der beiden aus der Zuordnung nehmen.`,
   "chk.negative_house.t": "Die Bilanz geht nicht auf",
   "chk.negative_house.x": ({ w }) => `Netz, Sonne und Akku ergeben ${kw(-w)} unter Null. Meist ist ein Vorzeichen vertauscht: Bezug und Einspeisung des Netzzählers oder Laden und Entladen des Akkus.`,
+  "chk.storage_full_charging.t": ({ name }) => `${name} lädt laut Bilanz, ist aber voll`,
+  "chk.storage_full_charging.x": ({ name, w, soc }) => `${name} steht bei ${soc} %, die Bilanz rechnet aber mit ${kw(w)} Laden. Das Haus wird dadurch zu klein berechnet. Wahrscheinlich ist das Vorzeichen vertauscht: in den Einstellungen „Abgabe zählt negativ“ bzw. „Laden zählt positiv“ umschalten.`,
   "chk.consumers_exceed.t": "Die Verbraucher zählen mehr als das ganze Haus",
   "chk.consumers_exceed.x": ({ consumers, house }) => `Die Zähler zeigen zusammen ${kw(consumers)}, das Haus nur ${kw(house)}. Vermutlich steckt ein Verbraucher in einem anderen oder ist doppelt zugeordnet.`,
   "chk.pv_fault.t": ({ names }) => (names.length === 1 ? `${names[0]} meldet eine Störung` : `${names.length} PV-Anlagen melden eine Störung`),

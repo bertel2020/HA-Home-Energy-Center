@@ -48,7 +48,9 @@ def _battery_level(c: HomeEnergyCenterCoordinator) -> float | None:
     conf, inp = c.settings(), c.inputs
     if inp is None:
         return None
-    parts = [(soc, conf.get(cap)) for soc, cap in ((inp.battery_soc, CONF_BATTERY_CAPACITY),
+    # A level entity without a power sensor does not make a home battery: the panel leaves it out too.
+    home = inp.battery_soc if conf.get(CONF_BATTERY_POWER) else None
+    parts = [(soc, conf.get(cap)) for soc, cap in ((home, CONF_BATTERY_CAPACITY),
                                                     (inp.bank_soc, CONF_BALCONY_CAPACITY)) if soc is not None]
     if len(parts) == 1:
         return round(parts[0][0], 1)
@@ -109,7 +111,8 @@ SENSORS: tuple[EnergyCenterSensorDescription, ...] = (
         key="battery_level", translation_key="battery_level", device_class=SensorDeviceClass.BATTERY,
         native_unit_of_measurement=PERCENTAGE, state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=0, value_fn=_battery_level,
-        needs=lambda conf: bool(conf.get(CONF_BATTERY_SOC) or (bank_power(conf) and conf.get(CONF_BALCONY_SOC))),
+        needs=lambda conf: bool((conf.get(CONF_BATTERY_POWER) and conf.get(CONF_BATTERY_SOC))
+                                or (bank_power(conf) and conf.get(CONF_BALCONY_SOC))),
     ),
 )
 
@@ -197,7 +200,9 @@ _has_forecast = lambda conf: bool(conf.get(CONF_FORECAST_SOURCES))  # noqa: E731
 _EUR_KWH = {"native_unit_of_measurement": "EUR/kWh", "state_class": SensorStateClass.MEASUREMENT,
             "suggested_display_precision": 3}
 _has_car = lambda conf: bool(conf.get(CONF_EV_POWER))  # noqa: E731
-_has_prices = lambda conf: bool(conf.get(CONF_PRICE_ENTITY) or conf.get(CONF_DYN_PRICE_ENTITY))  # noqa: E731
+# A price from a number helper holds one value; only a spot price or a tariff sensor lists the hours ahead.
+_has_prices = lambda conf: bool(conf.get(CONF_DYN_PRICE_ENTITY) or (  # noqa: E731
+    conf.get(CONF_PRICE_ENTITY) and str(conf[CONF_PRICE_ENTITY]).split(".", 1)[0] not in ("input_number", "number")))
 
 PLAN_SENSORS: tuple[PlanSensorDescription, ...] = (
     PlanSensorDescription(
