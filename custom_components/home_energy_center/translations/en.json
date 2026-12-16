@@ -90,7 +90,7 @@
         "name": "Savings from own power"
       },
       "ev_cost_total": {
-        "name": "Car charging cost"
+        "name": "Car cost"
       },
       "pv_power": {
         "name": "Solar power"
@@ -193,7 +193,7 @@
         }
       },
       "bank_control": {
-        "name": "Control balcony battery",
+        "name": "Balcony battery automation",
         "state_attributes": {
           "setpoint": {
             "name": "Setpoint"

@@ -2554,7 +2554,7 @@ async def test_balcony_battery_control(fixed_time, hass: HomeAssistant) -> None:
     numbers = async_mock_service(hass, "number", "set_value")
     selects = async_mock_service(hass, "select", "select_option")
     assert coord.bank_can_control() and coord.bank_options() == ("manual", ["manual", "smartmeter"])
-    assert hass.states.get("switch.home_energy_center_control_balcony_battery").state == "off"
+    assert hass.states.get("switch.home_energy_center_balcony_battery_automation").state == "off"
 
     # The house takes 700 W from the grid while the sun gives 500 W: switched on, mode to manual, output set.
     hass.states.async_set("sensor.grid", "0.7", KW)

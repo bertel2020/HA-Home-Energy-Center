@@ -90,7 +90,7 @@
         "name": "Ersparnis durch eigenen Strom"
       },
       "ev_cost_total": {
-        "name": "Kosten Auto laden"
+        "name": "Kosten Auto"
       },
       "pv_power": {
         "name": "PV-Leistung"
@@ -193,7 +193,7 @@
         }
       },
       "bank_control": {
-        "name": "Balkonspeicher steuern",
+        "name": "Balkonspeicher-Automatik",
         "state_attributes": {
           "setpoint": {
             "name": "Sollwert"
