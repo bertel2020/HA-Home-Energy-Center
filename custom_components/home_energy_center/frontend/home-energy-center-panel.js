@@ -1694,11 +1694,11 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const pc = (x) => `${Math.round(x * 100)} %`;
     const stats = this._stat(t("n.sun"), this._kwh(tot.pv_kwh), fc != null && fc > tot.pv_kwh ? t("today.fcOf", { p: pc(tot.pv_kwh / fc), x: this._kwh(fc) }) : "", "",
       { ic: "sun", c: "pv", bar: fc > tot.pv_kwh ? [["pv", tot.pv_kwh / fc]] : null, open: "ah:today" })
-      + this._stat(t("today.use"), this._kwh(tot.house_kwh), mixParts.map(([, k, w]) => `${pc(w / all)} ${t(k)}`).join(", "), "",
-        { ic: "house", c: "mute", bar: mixParts.length ? mixParts.map(([k, , w]) => [k, w / all]) : null, open: "td:house" })
       + this._stat(t("n.gridIn"), this._kwh(tot.grid_import_kwh), [tot.cost_eur != null ? this._money(tot.cost_eur) : "", tot.cost_eur && tot.grid_import_kwh > 0.5 ? `${this._ct(tot.cost_eur / tot.grid_import_kwh)}/kWh` : ""].filter(Boolean).join(", "), "",
         { ic: "grid", c: "grid", bar: tot.house_kwh > 0 ? [["grid", tot.grid_import_kwh / tot.house_kwh]] : null, open: "td:grid" })
-      + (tot.grid_export_kwh > 0.05 ? this._stat(t("n.feedIn"), this._kwh(tot.grid_export_kwh), tot.feed_in_eur ? this._money(tot.feed_in_eur) : "", "", { ic: "grid", c: "ret", open: "td:feed" }) : "");
+      + this._stat(t("today.use"), this._kwh(tot.house_kwh), mixParts.map(([, k, w]) => `${pc(w / all)} ${t(k)}`).join(", "), "",
+        { ic: "house", c: "mute", bar: mixParts.length ? mixParts.map(([k, , w]) => [k, w / all]) : null, open: "td:house" })
+      + this._stat(t("n.feedIn"), this._kwh(tot.grid_export_kwh || 0), tot.feed_in_eur ? this._money(tot.feed_in_eur) : "", "", { ic: "grid", c: "ret", open: "td:feed" });
     this._put(box, `<div class="chead"><h3>${esc(t("today.title"))}</h3>${last != null ? `<span class="upto">${esc(t("today.upTo", { h: t("hour", { h: last + 1 }) }))}</span>` : ""}`
       + `<button type="button" class="lnk" data-act="goto" data-tab="bilanz">${esc(t("tab.balance"))}${uiIcon("chev", 16)}</button></div>`
       + (all > 0 ? "" : `<p class="rest">${esc(t("today.none"))}</p>`) + `<div class="stats">${stats}</div>`);
