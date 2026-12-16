@@ -20,10 +20,12 @@ export const YEARS_STYLE = `
 .yt td{padding:0 8px;height:48px;border-top:1px solid var(--rule);text-align:right;white-space:nowrap}.yt :is(th,td):first-child{text-align:left;padding-left:0}.yt :is(th,td):last-child{padding-right:0}
 .yt button{min-height:44px;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;border-radius:6px}.yt button:hover b{color:var(--accent)}
 .yt b{font-size:15px;font-weight:600}.yt small{display:block;font-size:12px;color:var(--faint)}.yt .m{display:none}
-.mxw{overflow-x:auto}.mxg{display:grid;gap:4px;align-items:center;font-size:13px;font-variant-numeric:tabular-nums}.mxg .h{font-size:12px;color:var(--faint);text-align:center}.mxg b{font-weight:600}
+.mxw{overflow-x:auto;container-type:inline-size}.mxg{display:grid;gap:4px;align-items:center;font-size:13px;font-variant-numeric:tabular-nums}.mxg .h{font-size:12px;color:var(--faint);text-align:center}.mxg b{font-weight:600}
 .mxg .c{display:grid;place-items:center;height:38px;border-radius:7px;background:color-mix(in srgb,var(--c) var(--p),var(--surface))}.mxg .c.no{background:none;border:1px dashed var(--rule-strong);color:var(--faint)}
 .mxg.tall{display:none}
-@media (max-width:600px){.yc{gap:6px}.yc .col{height:160px}.yc .v{font-size:11.5px}.yt .w,.yt thead{display:none}.yt .m{display:block}.yt td{height:56px;padding:6px 0}.yt tr:first-child td{border-top:0}.mxg.wide{display:none}.mxg.tall{display:grid;font-size:12.5px}.srcl{flex-wrap:wrap}}
+@media (max-width:600px){.yc{gap:6px}.yc .col{height:160px}.yc .v{font-size:11.5px}.yt .w,.yt thead{display:none}.yt .m{display:block}.yt td{height:56px;padding:6px 0}.yt tr:first-child td{border-top:0}.srcl{flex-wrap:wrap}}
+/* By the width of the card, not of the window: beside HA's sidebar a tablet is narrow too. 12 months need about 630px. */
+@container (max-width:639px){.mxg.wide{display:none}.mxg.tall{display:grid;font-size:12.5px}}
 `;
 
 const month = (k, lang, o = { month: "long", year: "numeric" }) => new Date(`${k}-01T12:00:00`).toLocaleDateString(lang, o);
