@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+import logging
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -18,13 +19,16 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    CONF_BALCONY_CAPACITY, CONF_BALCONY_SOC, CONF_BATTERY_CAPACITY, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_EV_POWER,
-    CONF_GRID_POWER, DOMAIN, NAME, SIGNAL_COUNTERS,
+    CONF_BALCONY_CAPACITY, CONF_BALCONY_SOC, CONF_BATTERY_CAPACITY, CONF_BATTERY_POWER, CONF_BATTERY_SOC,
+    CONF_DYN_PRICE_ENTITY, CONF_EV_POWER, CONF_GRID_POWER, CONF_PRICE_ENTITY, DOMAIN, NAME, SIGNAL_COUNTERS,
 )
 from .coordinator import HomeEnergyCenterConfigEntry, HomeEnergyCenterCoordinator
 from .counters import EUR
 from .roles import all_pv, bank_power
 from .sessions import months, summary
+
+
+_LOGGER = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -110,6 +114,116 @@ SENSORS: tuple[EnergyCenterSensorDescription, ...] = (
 )
 
 
+@dataclass(frozen=True, kw_only=True)
+class PlanSensorDescription(SensorEntityDescription):
+    """A value of the charging plan or the price curve: worked out once a minute, not on every reading.
+
+    ``history``: from the hourly timeline, which is read (and cached) first.
+    """
+
+    value_fn: Callable[[HomeEnergyCenterCoordinator, dict[str, Any] | None], Any]
+    attrs_fn: Callable[[HomeEnergyCenterCoordinator, dict[str, Any] | None], dict[str, Any]] | None = None
+    needs: Callable[[dict[str, Any]], bool] = lambda conf: True
+    history: bool = False
+
+
+def _plan(c: HomeEnergyCenterCoordinator) -> dict[str, Any]:
+    return ((c.payload() or {}).get("ev") or {}).get("schedule") or {}
+
+
+def _when(text: Any) -> Any:
+    return dt_util.parse_datetime(text) if isinstance(text, str) else None
+
+
+def _plan_need(c: HomeEnergyCenterCoordinator, _h: dict[str, Any] | None) -> float | None:
+    sc = _plan(c)
+    return 0.0 if sc.get("state") == "done" else (sc.get("plan") or {}).get("need_kwh")
+
+
+def _plan_attrs(c: HomeEnergyCenterCoordinator, _h: dict[str, Any] | None) -> dict[str, Any]:
+    sc = _plan(c)
+    plan, nxt = sc.get("plan") or {}, sc.get("next") or {}
+    return {
+        "automation": sc.get("auto"), "goal_percent": nxt.get("soc"), "strategy": plan.get("strategy"),
+        "feasible": plan.get("feasible"), "short_kwh": plan.get("short_kwh"), "solar_share": plan.get("pv_share"),
+        "saving_eur": plan.get("saving_eur"),
+    }
+
+
+def _cheap(h: dict[str, Any] | None) -> tuple[dict[str, Any], list[dict[str, Any]]] | None:
+    cheap = ((h or {}).get("price_curve") or {}).get("cheap")
+    hours = (h or {}).get("hours") or []
+    return (cheap, hours) if cheap and 0 <= cheap["start"] < len(hours) else None
+
+
+def _cheap_start(_c: HomeEnergyCenterCoordinator, h: dict[str, Any] | None) -> Any:
+    found = _cheap(h)
+    return _when(found[1][found[0]["start"]]["t"]) if found else None
+
+
+def _cheap_avg(_c: HomeEnergyCenterCoordinator, h: dict[str, Any] | None) -> float | None:
+    found = _cheap(h)
+    return found[0]["avg"] if found else None
+
+
+def _cheap_attrs(_c: HomeEnergyCenterCoordinator, h: dict[str, Any] | None) -> dict[str, Any]:
+    found = _cheap(h)
+    if not found:
+        return {}
+    (cheap, hours), curve = found, (h or {}).get("price_curve") or {}
+    end = hours[cheap["end"]]["t"] if cheap["end"] < len(hours) else None
+    return {"ends": end, "hours": cheap["end"] - cheap["start"], "lowest": curve.get("lo"), "highest": curve.get("hi"),
+            "based_on": curve.get("key")}
+
+
+_TIME = {"device_class": SensorDeviceClass.TIMESTAMP}
+_EUR_KWH = {"native_unit_of_measurement": "EUR/kWh", "state_class": SensorStateClass.MEASUREMENT,
+            "suggested_display_precision": 3}
+_has_car = lambda conf: bool(conf.get(CONF_EV_POWER))  # noqa: E731
+_has_prices = lambda conf: bool(conf.get(CONF_PRICE_ENTITY) or conf.get(CONF_DYN_PRICE_ENTITY))  # noqa: E731
+
+PLAN_SENSORS: tuple[PlanSensorDescription, ...] = (
+    PlanSensorDescription(
+        key="ev_plan_state", translation_key="ev_plan_state", device_class=SensorDeviceClass.ENUM,
+        options=["ok", "done", "no_forecast", "unknown", "none"], needs=_has_car,
+        value_fn=lambda c, _h: _plan(c).get("state"), attrs_fn=_plan_attrs,
+    ),
+    PlanSensorDescription(
+        key="ev_departure", translation_key="ev_departure", needs=_has_car, **_TIME,
+        value_fn=lambda c, _h: _when((_plan(c).get("next") or {}).get("at")),
+    ),
+    PlanSensorDescription(
+        key="ev_plan_start", translation_key="ev_plan_start", needs=_has_car, **_TIME,
+        value_fn=lambda c, _h: _when((_plan(c).get("plan") or {}).get("first")),
+    ),
+    PlanSensorDescription(
+        key="ev_plan_end", translation_key="ev_plan_end", needs=_has_car, **_TIME,
+        value_fn=lambda c, _h: _when((_plan(c).get("plan") or {}).get("last_end")),
+    ),
+    PlanSensorDescription(
+        key="ev_plan_need", translation_key="ev_plan_need", needs=_has_car, device_class=SensorDeviceClass.ENERGY_STORAGE,
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR, state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=1, value_fn=_plan_need,
+    ),
+    PlanSensorDescription(
+        key="ev_plan_cost", translation_key="ev_plan_cost", needs=_has_car, device_class=SensorDeviceClass.MONETARY,
+        native_unit_of_measurement="EUR", suggested_display_precision=2,
+        value_fn=lambda c, _h: (_plan(c).get("plan") or {}).get("cost_eur"),
+    ),
+    PlanSensorDescription(
+        key="price_now", translation_key="price_now", value_fn=lambda c, _h: c.price_eur_kwh(), **_EUR_KWH,
+    ),
+    PlanSensorDescription(
+        key="price_cheapest_start", translation_key="price_cheapest_start", needs=_has_prices, history=True, **_TIME,
+        value_fn=_cheap_start, attrs_fn=_cheap_attrs,
+    ),
+    PlanSensorDescription(
+        key="price_cheapest_avg", translation_key="price_cheapest_avg", needs=_has_prices, history=True, **_EUR_KWH,
+        value_fn=_cheap_avg,
+    ),
+)
+
+
 def counter_keys(conf: dict[str, Any]) -> list[str]:
     """The counters that mean something with this mapping."""
     if not conf.get(CONF_GRID_POWER):
@@ -145,6 +259,7 @@ async def async_setup_entry(
     if entry.runtime_data.conf.get(CONF_EV_POWER):
         entities.append(EvSolarShareSensor(entry.runtime_data))
     entities += [CounterSensor(entry.runtime_data, key) for key in counter_keys(entry.runtime_data.conf)]
+    entities += [PlanSensor(entry.runtime_data, d) for d in PLAN_SENSORS if d.needs(entry.runtime_data.conf)]
     async_add_entities(entities)
 
 
@@ -170,6 +285,56 @@ class EnergyCenterSensor(CoordinatorEntity[HomeEnergyCenterCoordinator], SensorE
     @property
     def available(self) -> bool:
         return super().available and self.native_value is not None
+
+
+class PlanSensor(SensorEntity):
+    """The charging plan and the price curve for automations, dashboards and notifications.
+
+    Follows the counters' signal once a minute: the plan is worked out for the panel anyway, but
+    not on every reading. Unknown while there is no departure, plan or price curve.
+    """
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    entity_description: PlanSensorDescription
+
+    def __init__(self, coordinator: HomeEnergyCenterCoordinator, description: PlanSensorDescription) -> None:
+        self._coordinator = coordinator
+        self.entity_description = description
+        entry_id = coordinator.config_entry.entry_id
+        self._attr_unique_id = f"{entry_id}_{description.key}"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, entry_id)}, name=NAME, entry_type=DeviceEntryType.SERVICE,
+        )
+        self._history: dict[str, Any] | None = None
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(async_dispatcher_connect(
+            self.hass, f"{SIGNAL_COUNTERS}_{self._coordinator.config_entry.entry_id}", self._show))
+        self._show()
+
+    @callback
+    def _show(self) -> None:
+        if self.entity_description.history:
+            self.hass.async_create_task(self._async_show())
+        else:
+            self.async_write_ha_state()
+
+    async def _async_show(self) -> None:
+        try:
+            self._history = await self._coordinator.async_history()
+        except Exception:  # noqa: BLE001 - a broken timeline must not take the entity down
+            _LOGGER.debug("The price curve could not be read", exc_info=True)
+        self.async_write_ha_state()
+
+    @property
+    def native_value(self) -> Any:
+        return self.entity_description.value_fn(self._coordinator, self._history)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        fn = self.entity_description.attrs_fn
+        return fn(self._coordinator, self._history) if fn else None
 
 
 class CounterSensor(SensorEntity):

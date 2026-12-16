@@ -112,6 +112,40 @@
       },
       "pv_total": {
         "name": "Solar energy produced"
+      },
+      "ev_plan_state": {
+        "name": "Car: Charging plan",
+        "state": {
+          "ok": "Planned",
+          "done": "Goal reached",
+          "no_forecast": "No forecast",
+          "unknown": "Unknown",
+          "none": "No departure"
+        }
+      },
+      "ev_departure": {
+        "name": "Car: Next departure"
+      },
+      "ev_plan_start": {
+        "name": "Car: Charging starts"
+      },
+      "ev_plan_end": {
+        "name": "Car: Charging done"
+      },
+      "ev_plan_need": {
+        "name": "Car: Energy still to charge"
+      },
+      "ev_plan_cost": {
+        "name": "Car: Planned charging cost"
+      },
+      "price_now": {
+        "name": "Electricity price"
+      },
+      "price_cheapest_start": {
+        "name": "Cheapest hours start"
+      },
+      "price_cheapest_avg": {
+        "name": "Price in the cheapest hours"
       }
     },
     "binary_sensor": {

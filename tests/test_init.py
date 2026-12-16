@@ -2,16 +2,19 @@
 
 import asyncio
 import time
+from datetime import timedelta
 
 import pytest
 from homeassistant import config_entries
 from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.util import dt as dt_util
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.home_energy_center.const import DOMAIN, PANEL_URL
+from custom_components.home_energy_center.const import DOMAIN, PANEL_URL, SIGNAL_COUNTERS
 
 
 @pytest.fixture
@@ -289,6 +292,54 @@ async def test_battery_level_weighs_home_battery_and_balcony_storage(hass: HomeA
     hass.config_entries.async_update_entry(entry, options={**conf, "balcony_capacity": 2.0})
     await hass.async_block_till_done()
     assert float(hass.states.get(level).state) == pytest.approx((80 * 10 + 20 * 2) / 12, abs=0.1)
+
+
+async def test_plan_sensors_follow_the_schedule(fixed_time, hass: HomeAssistant) -> None:
+    entry, coordinator, _calls, ready_by = await _setup_car(hass)
+    coordinator.sched["week"] = [{"t": ready_by, "goal": None, "unit": "%"}] * 7
+    coordinator._payload = None
+    async_dispatcher_send(hass, f"{SIGNAL_COUNTERS}_{entry.entry_id}")
+    await hass.async_block_till_done()
+
+    def st(name: str):
+        return hass.states.get(f"sensor.home_energy_center_{name}")
+
+    assert st("car_charging_plan").state == "ok"
+    assert st("car_charging_plan").attributes["strategy"] in ("cheap", "sun", "now", "green")
+    departure = st("car_next_departure").state
+    assert dt_util.parse_datetime(departure) is not None and st("car_charging_starts").state != "unknown"
+    assert dt_util.parse_datetime(st("car_charging_done").state) < dt_util.parse_datetime(departure)
+    assert float(st("car_energy_still_to_charge").state) > 0 and float(st("car_planned_charging_cost").state) >= 0
+    assert float(st("electricity_price").state) == pytest.approx(0.284)
+    assert st("cheapest_hours_start") is None  # no price entity mapped: no curve to read
+
+    # No departure at all: the state says so and the times are unknown, not stale.
+    coordinator.sched["week"], coordinator.sched["free"] = None, True
+    coordinator._payload = None
+    async_dispatcher_send(hass, f"{SIGNAL_COUNTERS}_{entry.entry_id}")
+    await hass.async_block_till_done()
+    assert st("car_charging_plan").state == "none" and st("car_next_departure").state == "unknown"
+
+
+async def test_cheapest_hours_come_from_the_price_curve(hass: HomeAssistant) -> None:
+    _states(hass)
+    hass.states.async_set("sensor.tariff", "0.3", {ATTR_UNIT_OF_MEASUREMENT: "EUR/kWh"})
+    entry = MockConfigEntry(domain=DOMAIN, data={**MAPPING, "price_entity": "sensor.tariff"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = entry.runtime_data
+    t0 = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+    hours = [{"t": (t0 + timedelta(hours=i)).isoformat(), "price": 0.1 if 2 <= i <= 4 else 0.4} for i in range(12)]
+    coordinator._history = (t0, dt_util.utcnow(), {
+        "hours": hours, "price_curve": {"key": "price", "lo": 0.1, "hi": 0.4, "cheap": {"start": 2, "end": 5, "avg": 0.1}}})
+    async_dispatcher_send(hass, f"{SIGNAL_COUNTERS}_{entry.entry_id}")
+    await hass.async_block_till_done()
+    start = hass.states.get("sensor.home_energy_center_cheapest_hours_start")
+    assert dt_util.parse_datetime(start.state) == t0 + timedelta(hours=2)
+    assert start.attributes["hours"] == 3 and dt_util.parse_datetime(start.attributes["ends"]) == t0 + timedelta(hours=5)
+    assert float(hass.states.get("sensor.home_energy_center_price_in_the_cheapest_hours").state) == pytest.approx(0.1)
+    assert hass.states.get("sensor.home_energy_center_car_charging_plan") is None  # no car mapped
 
 
 async def test_subscription_survives_reload_and_price_units(hass: HomeAssistant, hass_ws_client) -> None:

@@ -99,6 +99,33 @@
       },
       "pv_total": {
         "default": "mdi:solar-power-variant"
+      },
+      "ev_plan_state": {
+        "default": "mdi:calendar-clock"
+      },
+      "ev_departure": {
+        "default": "mdi:car-clock"
+      },
+      "ev_plan_start": {
+        "default": "mdi:play-circle-outline"
+      },
+      "ev_plan_end": {
+        "default": "mdi:flag-checkered"
+      },
+      "ev_plan_need": {
+        "default": "mdi:battery-charging-high"
+      },
+      "ev_plan_cost": {
+        "default": "mdi:cash-clock"
+      },
+      "price_now": {
+        "default": "mdi:currency-eur"
+      },
+      "price_cheapest_start": {
+        "default": "mdi:clock-star-four-points"
+      },
+      "price_cheapest_avg": {
+        "default": "mdi:tag-arrow-down"
       }
     }
   }

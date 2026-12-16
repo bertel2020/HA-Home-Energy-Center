@@ -112,6 +112,40 @@
       },
       "pv_total": {
         "name": "Energie PV erzeugt"
+      },
+      "ev_plan_state": {
+        "name": "Auto: Ladeplan",
+        "state": {
+          "ok": "Geplant",
+          "done": "Ziel erreicht",
+          "no_forecast": "Prognose fehlt",
+          "unknown": "Unbekannt",
+          "none": "Keine Abfahrt"
+        }
+      },
+      "ev_departure": {
+        "name": "Auto: Nächste Abfahrt"
+      },
+      "ev_plan_start": {
+        "name": "Auto: Ladung startet"
+      },
+      "ev_plan_end": {
+        "name": "Auto: Ladung fertig"
+      },
+      "ev_plan_need": {
+        "name": "Auto: Noch zu laden"
+      },
+      "ev_plan_cost": {
+        "name": "Auto: Geplante Ladekosten"
+      },
+      "price_now": {
+        "name": "Strompreis"
+      },
+      "price_cheapest_start": {
+        "name": "Günstigste Stunden ab"
+      },
+      "price_cheapest_avg": {
+        "name": "Preis in den günstigsten Stunden"
       }
     },
     "binary_sensor": {
