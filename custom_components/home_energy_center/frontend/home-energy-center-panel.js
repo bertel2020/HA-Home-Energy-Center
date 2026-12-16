@@ -2157,19 +2157,23 @@ class HomeEnergyCenterPanel extends HTMLElement {
       // Into the storage is what the house did not take and did not leave for the grid.
       const mix = this._mix([["n.house", "accent", toHouse], ["n.bat", "bat", Math.max(0, pv - toHouse - toGrid)], ["n.feedIn", "ret", toGrid]]
         .map(([n, c, w]) => ({ n: t(n), c, w: Math.round(w * 1000) })));
-      // With several PV systems (roof, balcony modules, ...) each one's share of the day, measured hours plus forecast.
+      // With several PV systems (roof, balcony modules, ...): each one's measured hours and its forecast.
       const systems = this._data.sources?.pv || [];
       const perSystem = systems.length < 2 ? "" : (() => {
         const rows = systems.map((p, i) => {
-          const vals = day.map(({ e, now }) => (now ? p.w : e.pv?.[i]));
-          const known = vals.filter((v) => v != null);
-          return { p, kwh: known.reduce((a, v) => a + Math.max(0, v), 0) / 1000, peak: Math.max(0, ...known), has: known.length > 0 };
+          const vals = day.map(({ e, now, fc: ahead }) => ({ w: now ? p.w : e.pv?.[i], ahead }));
+          const part = (ahead) => vals.filter((v) => v.ahead === ahead && v.w != null).reduce((a, v) => a + Math.max(0, v.w), 0) / 1000;
+          const known = vals.filter((v) => v.w != null);
+          return { p, had: part(false), left: part(true), peak: Math.max(0, ...known.map((v) => v.w)), has: known.length > 0 };
         }).filter((x) => x.has);
-        const total = rows.reduce((a, x) => a + x.kwh, 0), top = Math.max(0, ...rows.map((x) => x.kwh));
+        const total = rows.reduce((a, x) => a + x.had + x.left, 0);
         if (rows.length < 2 || !(total > 0)) return "";
         const label = (p) => (p.own ? t("n.bankPv") : p.balcony && !p.named ? t("n.bal") : p.name);
-        return `<h4>${esc(t("ahead.bySystem"))}</h4><div class="stats">${rows.map((x) => this._stat(label(x.p), this._kwh(x.kwh),
-          `${Math.round((x.kwh / total) * 100)} %${x.peak > 0 ? ` · ${t("ahead.peak")} ${this._fmt(x.peak)}` : ""}`, "", { c: "pv", bar: [["pv", top > 0 ? x.kwh / top : 0]] })).join("")}</div>`;
+        const cols = today ? [t("sh.soFar"), t("ahead.still"), t("ahead.fcDay")] : [t("ahead.fc"), t("ahead.share"), t("ahead.peak")];
+        const cells = (x) => (today ? [this._kwh(x.had), this._kwh(x.left), this._kwh(x.had + x.left)]
+          : [this._kwh(x.left), `${Math.round(((x.had + x.left) / total) * 100)} %`, x.peak > 0 ? this._fmt(x.peak) : "–"]);
+        return `<h4>${esc(t("ahead.bySystem"))}</h4><table class="ahtab"><thead><tr><th scope="col">${esc(t("ahead.system"))}</th>${cols.map((c) => `<th scope="col">${esc(c)}</th>`).join("")}</tr></thead><tbody>`
+          + rows.map((x) => `<tr><th scope="row">${esc(label(x.p))}</th>${cells(x).map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("") + "</tbody></table>";
       })();
       const figures = [
         today && done != null ? this._stat(t("sh.soFar"), this._kwh(done)) : "",
