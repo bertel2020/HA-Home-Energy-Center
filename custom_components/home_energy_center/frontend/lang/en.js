@@ -612,7 +612,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "chk.no_stats.t": ({ names }) => (names.length === 1 ? "1 sensor has no history" : `${names.length} sensors have no history`),
   "chk.no_stats.x": ({ names }) => `${names.join(", ")}. Without a state_class, Home Assistant stores no hourly values, so history and balance skip them.`,
   "set.text.balcony": "With or without a storage of its own, for example an Anker Solarbank. Without one the solar power is enough.",
-  "set.tile.balcony.modules": "Solar power", "set.tile.balcony.storage": "Output", "set.tile.balcony.soc": "Charge level", "set.tile.balcony.capacity": "Capacity and reserve", "set.tile.balcony.control": "Control",
+  "set.tile.balcony.modules": "Balcony modules", "set.tile.balcony.storage": "Output", "set.tile.balcony.soc": "Charge level", "set.tile.balcony.capacity": "Capacity and reserve", "set.tile.balcony.control": "Control",
   "set.tile.add.modules": "Add balcony system", "set.tile.add.storage": "Add storage", "set.tile.sub.balcony_reserve": ({ v }) => `Reserve ${v}`,
   "set.need.balcony_soc": "Without the charge level the Energy Center can neither show nor control the storage.", "set.need.balcony_capacity": "Without the capacity the Energy Center cannot forecast the charge level.",
   "set.sign.balcony_invert.pos": "Right now that means: the storage powers the home.", "set.sign.balcony_invert.neg": "Right now that means: the storage charges from the home.", "set.sign.balcony_invert.zero": "Right now that means: nothing flows.",

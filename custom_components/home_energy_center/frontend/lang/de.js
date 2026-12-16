@@ -625,7 +625,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "chk.no_stats.t": ({ names }) => (names.length === 1 ? "Für 1 Sensor gibt es keinen Verlauf" : `Für ${names.length} Sensoren gibt es keinen Verlauf`),
   "chk.no_stats.x": ({ names }) => `${names.join(", ")}. Ohne state_class speichert Home Assistant keine Stundenwerte, Verlauf und Bilanz lassen sie aus.`,
   "set.text.balcony": "Mit oder ohne eigenen Speicher, zum Beispiel eine Anker Solarbank. Ohne Speicher genügt die Solarleistung.",
-  "set.tile.balcony.modules": "Solarleistung", "set.tile.balcony.storage": "Abgabe", "set.tile.balcony.soc": "Ladestand", "set.tile.balcony.capacity": "Kapazität und Reserve", "set.tile.balcony.control": "Steuerung",
+  "set.tile.balcony.modules": "Balkonmodule", "set.tile.balcony.storage": "Abgabe", "set.tile.balcony.soc": "Ladestand", "set.tile.balcony.capacity": "Kapazität und Reserve", "set.tile.balcony.control": "Steuerung",
   "set.tile.add.modules": "Balkonkraftwerk hinzufügen", "set.tile.add.storage": "Speicher hinzufügen", "set.tile.sub.balcony_reserve": ({ v }) => `Reserve ${v}`,
   "set.need.balcony_soc": "Ohne Ladestand kann das Energy Center den Speicher weder zeigen noch steuern.", "set.need.balcony_capacity": "Ohne Kapazität kann das Energy Center den Füllstand nicht vorausrechnen.",
   "set.sign.balcony_invert.pos": "Das heißt gerade: Der Speicher versorgt das Haus.", "set.sign.balcony_invert.neg": "Das heißt gerade: Der Speicher lädt aus dem Haus.", "set.sign.balcony_invert.zero": "Das heißt gerade: Es fließt nichts.",
