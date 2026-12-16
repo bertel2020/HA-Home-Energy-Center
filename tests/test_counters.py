@@ -27,7 +27,7 @@ def _run(inputs: Inputs, minutes: int = 60, price: float = 0.3, feed_in: float =
 def test_one_hour_split_by_origin() -> None:
     # 2 kW sun, 1 kW battery and 1 kW grid into a house of 4 kW, 2 kW of it the car.
     t = _run(Inputs(grid=1000, pv={"a": 2000}, battery=1000, ev=2000)).totals
-    assert t["house"] == pytest.approx(4)
+    assert t["house"] == pytest.approx(4) and t["pv"] == pytest.approx(2)
     assert (t["house_solar"], t["house_battery"], t["house_grid"]) == pytest.approx((2, 1, 1))
     assert (t["ev"], t["ev_solar"], t["ev_battery"], t["ev_grid"]) == pytest.approx((2, 1, 0.5, 0.5))
     assert (t["battery_in"], t["battery_out"]) == pytest.approx((0, 1))
@@ -58,10 +58,20 @@ def test_gaps_unknown_load_and_a_clock_set_back() -> None:
     c.observe(T0, snap, 0.3, 0.1)
     assert c.observe(T0 + timedelta(hours=5), None, 0.3, 0.1)
     assert c.totals["house"] == pytest.approx(0.25)  # at most a quarter of an hour
-    assert not c.observe(T0 + timedelta(hours=6), compute(Inputs(grid=None)), 0.3, 0.1)
-    assert not c.observe(T0 + timedelta(hours=6, minutes=5), snap, 0.3, 0.1)
+    c.observe(T0 + timedelta(hours=6), compute(Inputs(grid=None)), 0.3, 0.1)
+    c.observe(T0 + timedelta(hours=6, minutes=5), snap, 0.3, 0.1)
     assert not c.observe(T0, snap, 0.3, 0.1)
-    assert c.totals["house"] == pytest.approx(0.25)
+    assert c.totals["house"] == pytest.approx(0.25)  # nothing of the house while its load was unknown
+
+
+def test_the_solar_yield_counts_without_a_known_house_load() -> None:
+    c = Counters()
+    snap = compute(Inputs(grid=None, pv={"a": 2000}))
+    assert snap.house is None
+    c.observe(T0, snap, 0.3, 0.1)
+    c.observe(T0 + timedelta(minutes=15), snap, 0.3, 0.1)
+    c.observe(T0 + timedelta(minutes=30), snap, 0.3, 0.1)
+    assert c.totals["pv"] == pytest.approx(1) and c.totals["house"] == 0
 
 
 def test_stored_totals_are_checked() -> None:
@@ -73,7 +83,8 @@ def test_stored_totals_are_checked() -> None:
 def test_only_counters_that_fit_the_mapping() -> None:
     assert counter_keys({}) == []
     assert counter_keys({"grid_power": "sensor.grid"}) == ["house", "grid_cost"]
-    assert len(counter_keys(CONF)) == 14
+    assert "pv" in counter_keys(CONF) and "pv" not in counter_keys({**CONF, "pv_power": []})
+    assert len(counter_keys(CONF)) == 15
     assert not any("battery" in k for k in counter_keys({**CONF, "battery_power": None}))
 
 

@@ -10,7 +10,7 @@ const GROUPS = [
   { id: "house", keys: ["house_solar", "house_battery", "house_grid"], rec: true },
   { id: "own", keys: ["ev_cost", "savings"], rec: true },
   { id: "grid", keys: ["grid_cost", "feed_in_revenue"] },
-  { id: "sums", keys: ["house", "ev", "battery_in", "battery_out"] },
+  { id: "sums", keys: ["pv", "house", "ev", "battery_in", "battery_out"] },
 ];
 
 export const ARCHIVE_STYLE = `

@@ -17,7 +17,10 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_BATTERY_POWER, CONF_EV_POWER, CONF_GRID_POWER, DOMAIN, NAME, SIGNAL_COUNTERS
+from .const import (
+    CONF_BALCONY_CAPACITY, CONF_BALCONY_SOC, CONF_BATTERY_CAPACITY, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_EV_POWER,
+    CONF_GRID_POWER, DOMAIN, NAME, SIGNAL_COUNTERS,
+)
 from .coordinator import HomeEnergyCenterConfigEntry, HomeEnergyCenterCoordinator
 from .counters import EUR
 from .roles import all_pv, bank_power
@@ -29,10 +32,36 @@ class EnergyCenterSensorDescription(SensorEntityDescription):
     """Sensor description with a value function."""
 
     value_fn: Callable[[HomeEnergyCenterCoordinator], float | None]
+    needs: Callable[[dict[str, Any]], bool] = lambda conf: True  # made only when the mapping has what it shows
 
 
 def _snap(attr: str) -> Callable[[HomeEnergyCenterCoordinator], float | None]:
     return lambda c: getattr(c.data, attr) if c.data else None
+
+
+def _battery_level(c: HomeEnergyCenterCoordinator) -> float | None:
+    """Charge level of the home battery and the balcony storage together, weighted by their capacity."""
+    conf, inp = c.settings(), c.inputs
+    if inp is None:
+        return None
+    parts = [(soc, conf.get(cap)) for soc, cap in ((inp.battery_soc, CONF_BATTERY_CAPACITY),
+                                                    (inp.bank_soc, CONF_BALCONY_CAPACITY)) if soc is not None]
+    if len(parts) == 1:
+        return round(parts[0][0], 1)
+    if not parts or any(not cap for _, cap in parts):
+        return None  # two storages but no way to tell how much each one counts
+    return round(sum(soc * cap for soc, cap in parts) / sum(cap for _, cap in parts), 1)
+
+
+def _has_battery(conf: dict[str, Any]) -> bool:
+    return bool(conf.get(CONF_BATTERY_POWER) or bank_power(conf))
+
+
+def _watts(*, key: str, attr: str, needs: Callable[[dict[str, Any]], bool]) -> EnergyCenterSensorDescription:
+    return EnergyCenterSensorDescription(
+        key=key, translation_key=key, device_class=SensorDeviceClass.POWER, native_unit_of_measurement=UnitOfPower.WATT,
+        state_class=SensorStateClass.MEASUREMENT, suggested_display_precision=0, value_fn=_snap(attr), needs=needs,
+    )
 
 
 SENSORS: tuple[EnergyCenterSensorDescription, ...] = (
@@ -67,6 +96,17 @@ SENSORS: tuple[EnergyCenterSensorDescription, ...] = (
         suggested_display_precision=2,
         value_fn=lambda c: c.cost,
     ),
+    _watts(key="pv_power", attr="pv_total", needs=lambda conf: bool(all_pv(conf))),
+    _watts(key="grid_import_power", attr="grid_import", needs=lambda conf: bool(conf.get(CONF_GRID_POWER))),
+    _watts(key="grid_export_power", attr="grid_export", needs=lambda conf: bool(conf.get(CONF_GRID_POWER))),
+    _watts(key="battery_charge_power", attr="battery_charge", needs=_has_battery),
+    _watts(key="battery_discharge_power", attr="battery_discharge", needs=_has_battery),
+    EnergyCenterSensorDescription(
+        key="battery_level", translation_key="battery_level", device_class=SensorDeviceClass.BATTERY,
+        native_unit_of_measurement=PERCENTAGE, state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0, value_fn=_battery_level,
+        needs=lambda conf: bool(conf.get(CONF_BATTERY_SOC) or (bank_power(conf) and conf.get(CONF_BALCONY_SOC))),
+    ),
 )
 
 
@@ -77,6 +117,8 @@ def counter_keys(conf: dict[str, Any]) -> list[str]:
     pv, car = bool(all_pv(conf)), bool(conf.get(CONF_EV_POWER))
     battery = bool(conf.get(CONF_BATTERY_POWER) or bank_power(conf))
     keys = ["house", "grid_cost"]
+    if pv:
+        keys.append("pv")
     if pv or battery:
         keys += ["house_grid", "feed_in_revenue", "savings"]
     if pv:
@@ -98,7 +140,8 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: HomeEnergyCenterConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     """Add the derived sensors."""
-    entities: list[SensorEntity] = [EnergyCenterSensor(entry.runtime_data, d) for d in SENSORS]
+    entities: list[SensorEntity] = [
+        EnergyCenterSensor(entry.runtime_data, d) for d in SENSORS if d.needs(entry.runtime_data.conf)]
     if entry.runtime_data.conf.get(CONF_EV_POWER):
         entities.append(EvSolarShareSensor(entry.runtime_data))
     entities += [CounterSensor(entry.runtime_data, key) for key in counter_keys(entry.runtime_data.conf)]

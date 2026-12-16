@@ -15,22 +15,23 @@ from .model import Snapshot
 
 MAX_GAP = timedelta(minutes=15)  # readings further apart: only this much is counted
 
-KWH = ("house", "house_solar", "house_battery", "house_grid", "battery_in", "battery_out",
+KWH = ("pv", "house", "house_solar", "house_battery", "house_grid", "battery_in", "battery_out",
        "ev", "ev_solar", "ev_battery", "ev_grid")
 EUR = ("grid_cost", "feed_in_revenue", "savings", "ev_cost")
 
 
 def rates(snap: Snapshot, price: float, feed_in: float) -> dict[str, float] | None:
-    """Per hour: kWh of each flow and EUR of each amount; None while the house load is unknown."""
+    """Per hour: kWh of each flow and EUR of each amount; only the PV yield while the house load is unknown."""
+    pv = {"pv": snap.pv_total / 1000}  # counted whether or not the house load is known
     if snap.house is None:
-        return None
+        return pv
     house, ev = snap.house / 1000, snap.ev / 1000
     # Without a mix nothing is known to be free: the same as in the balance.
     sun, battery, grid = (snap.mix.sun, snap.mix.battery, snap.mix.grid) if snap.mix else (0.0, 0.0, 1.0)
     cost = (snap.grid_import or 0.0) / 1000 * price
     revenue = (snap.grid_export or 0.0) / 1000 * feed_in
     return {
-        "house": house, "house_solar": house * sun, "house_battery": house * battery, "house_grid": house * grid,
+        **pv, "house": house, "house_solar": house * sun, "house_battery": house * battery, "house_grid": house * grid,
         "battery_in": snap.battery_charge / 1000, "battery_out": snap.battery_discharge / 1000,
         "ev": ev, "ev_solar": ev * sun, "ev_battery": ev * battery, "ev_grid": ev * grid,
         "grid_cost": cost, "feed_in_revenue": revenue, "ev_cost": ev * grid * price,

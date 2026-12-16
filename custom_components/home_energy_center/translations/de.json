@@ -91,6 +91,27 @@
       },
       "ev_cost_total": {
         "name": "Kosten Auto laden"
+      },
+      "pv_power": {
+        "name": "PV-Leistung"
+      },
+      "grid_import_power": {
+        "name": "Netzbezug"
+      },
+      "grid_export_power": {
+        "name": "Netzeinspeisung"
+      },
+      "battery_charge_power": {
+        "name": "Akku lädt"
+      },
+      "battery_discharge_power": {
+        "name": "Akku entlädt"
+      },
+      "battery_level": {
+        "name": "Akku-Ladestand"
+      },
+      "pv_total": {
+        "name": "Energie PV erzeugt"
       }
     },
     "binary_sensor": {

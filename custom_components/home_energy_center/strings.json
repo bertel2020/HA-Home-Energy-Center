@@ -91,6 +91,27 @@
       },
       "ev_cost_total": {
         "name": "Car charging cost"
+      },
+      "pv_power": {
+        "name": "Solar power"
+      },
+      "grid_import_power": {
+        "name": "Grid import"
+      },
+      "grid_export_power": {
+        "name": "Grid export"
+      },
+      "battery_charge_power": {
+        "name": "Battery charging"
+      },
+      "battery_discharge_power": {
+        "name": "Battery discharging"
+      },
+      "battery_level": {
+        "name": "Battery level"
+      },
+      "pv_total": {
+        "name": "Solar energy produced"
       }
     },
     "binary_sensor": {

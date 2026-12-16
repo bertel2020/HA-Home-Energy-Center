@@ -245,6 +245,52 @@ async def test_setup_sensors_panel_and_websocket(hass: HomeAssistant, hass_ws_cl
     assert PANEL_URL not in hass.data["frontend_panels"]
 
 
+async def test_power_and_level_sensors_follow_the_mapping(hass: HomeAssistant) -> None:
+    _states(hass)
+    entry = MockConfigEntry(domain=DOMAIN, data=MAPPING)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    def value(name: str) -> str | None:
+        st = hass.states.get(f"sensor.home_energy_center_{name}")
+        return None if st is None else st.state
+
+    assert float(value("solar_power")) == 783
+    assert float(value("grid_import")) == 1950 and float(value("grid_export")) == 0
+    # The battery sensor is inverted in the mapping: 69 W positive means discharging here.
+    assert float(value("battery_charging")) + float(value("battery_discharging")) == 69
+    assert value("battery_level") is None  # no level entity mapped: no sensor
+    assert hass.states.get("sensor.home_energy_center_solar_energy_produced") is not None
+    assert await hass.config_entries.async_remove(entry.entry_id)
+
+    bare = MockConfigEntry(domain=DOMAIN, data=NO_BATTERY)
+    bare.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(bare.entry_id)
+    await hass.async_block_till_done()
+    assert value("battery_charging") is None and value("battery_discharging") is None
+
+
+async def test_battery_level_weighs_home_battery_and_balcony_storage(hass: HomeAssistant) -> None:
+    _states(hass)
+    hass.states.async_set("sensor.soc", "80", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    hass.states.async_set("sensor.bank_w", "100", W)
+    hass.states.async_set("sensor.bank_soc", "20", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    hass.states.async_set("sensor.bank_pv", "50", W)
+    conf = {**MAPPING, "battery_soc": "sensor.soc", "battery_capacity": 10.0,
+            "balcony_power": "sensor.bank_w", "balcony_soc": "sensor.bank_soc", "balcony_pv": "sensor.bank_pv"}
+    entry = MockConfigEntry(domain=DOMAIN, data=conf)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    level = "sensor.home_energy_center_battery_level"
+    assert hass.states.get(level).state == "unavailable"  # the storage's capacity is not known
+
+    hass.config_entries.async_update_entry(entry, options={**conf, "balcony_capacity": 2.0})
+    await hass.async_block_till_done()
+    assert float(hass.states.get(level).state) == pytest.approx((80 * 10 + 20 * 2) / 12, abs=0.1)
+
+
 async def test_subscription_survives_reload_and_price_units(hass: HomeAssistant, hass_ws_client) -> None:
     _states(hass)
     hass.states.async_set("sensor.epex", "95", {ATTR_UNIT_OF_MEASUREMENT: "EUR/MWh"})
@@ -981,7 +1027,7 @@ async def test_one_date_differs_from_the_week(fixed_time, hass: HomeAssistant, h
 async def test_automation_switch_follows_and_drives_the_schedule(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
     entry, coordinator, calls, ready_by = await _setup_car(hass)
     coordinator.sched["week"] = [{"t": ready_by, "goal": None, "unit": "%"}] * 7
-    eid = "switch.home_energy_center_charging_automation"
+    eid = "switch.home_energy_center_car_charging_automation"
     assert hass.states.get(eid).state == "off"
 
     await hass.services.async_call("switch", "turn_on", {"entity_id": eid}, blocking=True)
@@ -1038,8 +1084,8 @@ async def test_hand_back_waits_for_an_unavailable_mode_entity(fixed_time, hass: 
 
 async def test_strategy_and_minimum_level_entities(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
     entry, coordinator, calls, ready_by = await _setup_car(hass)
-    sel, num = "select.home_energy_center_how_to_charge", "number.home_energy_center_minimum_charge_level"
-    pre, spd = "select.home_energy_center_smart_charging_puts_first", "select.home_energy_center_charge_now"
+    sel, num = "select.home_energy_center_car_how_to_charge", "number.home_energy_center_car_minimum_charge_level"
+    pre, spd = "select.home_energy_center_car_smart_charging_puts_first", "select.home_energy_center_car_charge_now"
     assert hass.states.get(sel).state == "smart" and hass.states.get(num).state == "0.0"
     assert hass.states.get(pre).state == "cheap" and hass.states.get(spd).state == "fast"
 
@@ -1121,9 +1167,9 @@ async def test_own_wallbox_control_replaces_the_evcc_mode(fixed_time, hass: Home
     hass.services.async_register("button", "press", press)
     hass.services.async_register("number", "set_value", set_value)
     coordinator = entry.runtime_data
-    mode = "select.home_energy_center_charging_mode"
+    mode = "select.home_energy_center_car_charging_mode"
     assert hass.states.get(mode).state == "pv"
-    assert hass.states.get("switch.home_energy_center_charging_automation").state == "off"  # can be switched on
+    assert hass.states.get("switch.home_energy_center_car_charging_automation").state == "off"  # can be switched on
     assert coordinator.can_automate()
 
     # Solar only, the grid imports: stop once, then nothing more to say.
@@ -1195,7 +1241,7 @@ async def test_own_target_number(hass: HomeAssistant) -> None:
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    eid = "number.home_energy_center_charge_target"
+    eid = "number.home_energy_center_car_charge_target"
     assert float(hass.states.get(eid).state) == 80
     await hass.services.async_call("number", "set_value", {"entity_id": eid, "value": 65}, blocking=True)
     await hass.async_block_till_done()
