@@ -100,7 +100,7 @@
     },
     "switch": {
       "ev_automation": {
-        "name": "Charging automation",
+        "name": "Car: Charging automation",
         "state_attributes": {
           "strategy": {
             "name": "Strategy"
@@ -176,7 +176,7 @@
         }
       },
       "ev_mode": {
-        "name": "Charging mode",
+        "name": "Car: Charging mode",
         "state": {
           "off": "Off",
           "pv": "Solar only",
@@ -187,10 +187,10 @@
     },
     "number": {
       "ev_target": {
-        "name": "Charge target"
+        "name": "Car: Charge target"
       },
       "ev_min_soc": {
-        "name": "Minimum charge level"
+        "name": "Car: Minimum charge level"
       }
     }
   },

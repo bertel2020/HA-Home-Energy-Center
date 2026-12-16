@@ -100,7 +100,7 @@
     },
     "switch": {
       "ev_automation": {
-        "name": "Lade-Automatik",
+        "name": "Auto: Lade-Automatik",
         "state_attributes": {
           "strategy": {
             "name": "Strategie"
@@ -176,7 +176,7 @@
         }
       },
       "ev_mode": {
-        "name": "Lademodus",
+        "name": "Auto: Lademodus",
         "state": {
           "off": "Aus",
           "pv": "Nur Sonne",
@@ -187,10 +187,10 @@
     },
     "number": {
       "ev_target": {
-        "name": "Ladeziel"
+        "name": "Auto: Ladeziel"
       },
       "ev_min_soc": {
-        "name": "Mindest-Ladestand"
+        "name": "Auto: Mindest-Ladestand"
       }
     }
   },
