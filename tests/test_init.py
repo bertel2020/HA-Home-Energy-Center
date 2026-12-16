@@ -2910,12 +2910,14 @@ async def test_consumer_groups(hass: HomeAssistant, hass_ws_client) -> None:
     assert (await save(groups=[heat, {"id": "g2", "name": "heizung"}]))["errors"] == {"groups": "duplicate"}
     assert (await save(groups=[heat, {"id": "g1", "name": "Haus"}]))["errors"] == {"groups": "duplicate"}
     assert (await save(groups=[{"id": "g1", "name": "  "}]))["errors"] == {"groups": "invalid"}
+    assert (await save(groups=[{**heat, "color": "red"}]))["errors"] == {"groups": "invalid"}
     assert entry.options == {}
 
+    heat["color"] = "#E2725B"
     assert (await save(groups=[heat], group_of={"sensor.heat": "g1"}))["ok"]
     await hass.async_block_till_done()
     payload = entry.runtime_data.payload()
-    assert payload["groups"] == [{"id": "g1", "name": "Heizung", "icon": "heat"}]
+    assert payload["groups"] == [{"id": "g1", "name": "Heizung", "icon": "heat", "color": "#E2725B"}]
     assert payload["consumers"][0]["group"] == "g1"
 
     # Without groups everything is as before.

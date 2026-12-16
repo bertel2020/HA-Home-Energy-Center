@@ -415,10 +415,10 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .gmembers{list-style:none;margin:0;padding:0}
 .gmembers li+li{border-top:1px solid var(--rule)}
 .gmembers button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:3px 9px;width:100%;min-height:44px;padding:8px 2px;border:0;background:none;font:inherit;font-size:14px;color:var(--ink);text-align:left;cursor:pointer}
-.gmembers .ic svg{display:block;width:17px;height:17px;color:var(--ret)}
+.gmembers .ic svg{display:block;width:17px;height:17px;color:var(--c,var(--use))}
 .gmembers b{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
 .gmembers .bar{grid-column:2/4;height:4px;border-radius:99px;background:var(--surface-alt);overflow:hidden}
-.gmembers .bar i{display:block;height:100%;background:var(--ret)}
+.gmembers .bar i{display:block;height:100%;background:var(--c,var(--use))}
 .gmembers small{grid-column:2/4;font-size:12px;color:var(--faint)}
 .bars h5{display:flex;justify-content:space-between;gap:12px;margin:4px 0 -6px;font-size:13px;font-weight:600}
 .bars h5 b{font-variant-numeric:tabular-nums}
@@ -1278,16 +1278,17 @@ class HomeEnergyCenterPanel extends HTMLElement {
     // only look like a measurement. Its strand is neutral; only the car gets a solar lane, and only when surplus charging says so.
     const origin = (name, w, na) => [{ c: "mute", neutral: true, w, share: 1, na, tags: [...pvTags, ...batTags, "grid"], title: `${name}: ${na ? t("estimated") : fmt(w)}` }];
     const ofHouse = (w) => (s.house > 0 && w > 0 ? t("st.ofHouse", { p: Math.round(Math.min(1, w / s.house) * 100) }) : "");
-    let consumers = d.consumers.map((c, i) => ({ k: `c${i}`, i, id: c.id, label: c.name, sub: ofHouse(c.w), value: c.w ?? 0, na: c.w == null, icon: ICONS[c.sym] ? c.sym : guessIcon(c.icon, c.name, c.id), c: "ink",
+    let consumers = d.consumers.map((c, i) => ({ k: `c${i}`, i, id: c.id, label: c.name, sub: ofHouse(c.w), value: c.w ?? 0, na: c.w == null, icon: ICONS[c.sym] ? c.sym : guessIcon(c.icon, c.name, c.id), c: "use",
       series: this._series((e) => e.consumers?.[i]), lanes: origin(c.name, c.w ?? 0, c.w == null), group: c.group, idx: [i] }));
 
     // A group with two devices or more is one station with their sum; a single device stands for itself.
     for (const g of d.groups || []) {
+      const gc = this._groupColor(g);
       const members = consumers.filter((c) => c.group === g.id && !c.members);
       if (members.length < 2) continue;
       const w = members.reduce((a, c) => a + c.value, 0), idx = members.flatMap((c) => c.idx);
       const station = { k: `g:${g.id}`, gid: g.id, group: g.id, label: g.name, sub: t("grp.running", { a: members.filter((c) => c.value > 0).length, b: members.length }),
-        value: w, na: members.every((c) => c.na), icon: ICONS[g.icon] ? g.icon : "plug", c: "ret", members, idx, lanes: origin(g.name, w, false),
+        value: w, na: members.every((c) => c.na), icon: ICONS[g.icon] ? g.icon : "plug", c: gc, members, idx, lanes: origin(g.name, w, false),
         series: this._series((e) => (e.consumers ? idx.reduce((a, j) => a + (e.consumers[j] ?? 0), 0) : null)) };
       consumers.splice(consumers.indexOf(members[0]), 1, station);
       consumers = consumers.filter((c) => !members.includes(c));
@@ -1957,6 +1958,14 @@ class HomeEnergyCenterPanel extends HTMLElement {
   }
 
   get _covers() { return (this._coversMq ??= matchMedia("(max-width:1000px)")); }
+
+  // A group's colour name for `var(--…)`: its own colour, lightened in the dark theme through --gl, or the consumer colour.
+  _groupColor(g) {
+    if (!/^#[0-9a-f]{6}$/i.test(g.color || "")) return "use";
+    const name = `gc-${String(g.id).replace(/[^a-z0-9_-]/gi, "")}`;
+    this.style.setProperty(`--${name}`, `color-mix(in srgb,${g.color} calc(100% - var(--gl,0%)),#fff)`);
+    return name;
+  }
 
   _station(k) {
     const m = this._model;

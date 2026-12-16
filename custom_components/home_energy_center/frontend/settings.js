@@ -81,6 +81,8 @@ const GROUP_SUG = [
 ];
 const GROUP_HIDE_KEY = "home-energy-center-group-sug-hidden";
 const MAX_GROUPS = 20;
+// Group colours on offer: key (for the label) and colour. No colour chosen means the consumer colour.
+const GROUP_COLORS = [["coral", "#E2725B"], ["amber", "#C98A2B"], ["olive", "#8A9A3B"], ["mint", "#3FAE8C"], ["sky", "#3B9AD9"], ["indigo", "#5E6AD2"], ["violet", "#9460D6"], ["rose", "#D6578A"], ["slate", "#6B7A8F"], ["sand", "#B59A5B"]];
 const newId = () => `g${Math.random().toString(36).slice(2, 8)}`;
 // What an earlier tariff can say; the limits are those of the fields of the newest one.
 const RATES = ["price", "feed_in", "base_fee"];
@@ -367,7 +369,7 @@ export const SETTINGS_STYLE = `
 .st-gnew{display:flex;gap:8px;margin-top:8px}
 .st-gnew label{flex:1;min-width:0}
 .st-gl{display:flex;align-items:center;gap:8px;min-height:46px;border-bottom:1px solid var(--rule)}
-.st-gl>svg{width:18px;height:18px;flex:none;color:var(--ret)}
+.st-gl>svg{width:18px;height:18px;flex:none;color:var(--gc,var(--use))}
 .st-gl b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 .st-gl small{color:var(--faint);font-size:12.5px}
 .st-gl [data-gmove="-1"] svg{transform:rotate(180deg)}
@@ -506,6 +508,14 @@ dialog.set-dlg::backdrop{background:rgba(0,0,0,.35)}
 .symk:hover{background:var(--surface-alt)}
 .symk[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
 .symk svg{width:20px;height:20px}
+.gpal{display:flex;flex-wrap:wrap;align-items:center;gap:9px}
+.gpal .sw{width:30px;height:30px;border-radius:50%;padding:0;border:2px solid transparent;background:var(--c);cursor:pointer;position:relative;overflow:hidden}
+.gpal .sw[aria-pressed=true]{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--c)}
+.gpal .sw.cust{background:conic-gradient(#e2725b,#e8b64a,#6fb04f,#3fae8c,#3b9ad9,#5e6ad2,#9460d6,#d6578a,#e2725b);box-shadow:none}
+.gpal .sw.cust input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.gpal .sw.cust:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.gpal .auto{height:30px;padding:0 12px;border-radius:15px;border:2px dashed var(--rule-strong);background:var(--surface);color:var(--mute);font:600 12.5px var(--sans);cursor:pointer}
+.gpal .auto[aria-pressed=true]{border-style:solid;border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 .st-indlg .symgrid+.btn,.st-indlg .symauto{align-self:flex-start}
 .st-indlg .symauto[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
 .num{display:flex;align-items:center;min-height:48px;border:1px solid var(--rule-strong);border-radius:10px;background:var(--surface);padding:0 12px;gap:8px}
@@ -931,11 +941,14 @@ export class SettingsView {
       + (all.length ? `<span class="fnote">${esc(t("set.tf.then"))}</span>` : "");
   }
 
+  // The colour a group shows: its own (lightened in the dark theme like the dashboard does) or the consumer colour.
+  _gcol(g) { return /^#[0-9a-f]{6}$/i.test(g.color || "") ? `color-mix(in srgb,${g.color} calc(100% - var(--gl,0%)),#fff)` : "var(--use)"; }
+
   // All groups: their order, a way into each, and a new one.
   _groupList() {
     const t = this.t, all = this._groups();
     const move = (g, by, off) => `<button type="button" class="ib" data-gmove="${by}" data-g="${esc(g.id)}"${off ? " disabled" : ""} aria-label="${esc(t(by < 0 ? "set.g.up" : "set.g.down", { n: g.name }))}">${uiIcon("chev", 16)}</button>`;
-    const rows = all.map((g, i) => `<div class="st-gl">${this.ctx.icon(g.icon || "plug")}<b>${esc(g.name)}</b><small>${esc(t("set.sum.devices", { n: this._members(g.id).length }))}</small>`
+    const rows = all.map((g, i) => `<div class="st-gl" style="--gc:${this._gcol(g)}">${this.ctx.icon(g.icon || "plug")}<b>${esc(g.name)}</b><small>${esc(t("set.sum.devices", { n: this._members(g.id).length }))}</small>`
       + move(g, -1, i === 0) + move(g, 1, i === all.length - 1)
       + `<button type="button" class="ib" data-tile="loads|g:${esc(g.id)}" aria-label="${esc(t("set.g.edit", { n: g.name }))}">${uiIcon("pen", 16)}</button></div>`).join("");
     return `<div class="f">${rows || `<p class="fnote">${esc(t("set.g.nothing"))}</p>`}</div>`
@@ -951,6 +964,10 @@ export class SettingsView {
     }).join("");
     return `<div class="f"><span class="fl">${esc(t("set.g.name"))}</span><label class="num nm"><input data-gname="${esc(g.id)}" value="${esc(g.name)}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(t("set.g.name"))}"></label></div>`
       + `<div class="f" role="group" aria-label="${esc(t("set.sym"))}"><span class="fl">${esc(t("set.sym"))}</span><div class="symgrid">${this.ctx.symKeys("consumers").map((x) => `<button type="button" class="symk" data-gsym="${x}" data-g="${esc(g.id)}" aria-pressed="${g.icon === x}" title="${esc(t(`sym.${x}`))}" aria-label="${esc(t(`sym.${x}`))}">${this.ctx.icon(x)}</button>`).join("")}</div></div>`
+      + `<div class="f" role="group" aria-label="${esc(t("set.g.color"))}"><span class="fl">${esc(t("set.g.color"))}</span><div class="gpal">`
+      + `<button type="button" class="auto" data-gcol="" data-g="${esc(g.id)}" aria-pressed="${!g.color}">${esc(t("set.g.auto"))}</button>`
+      + GROUP_COLORS.map(([n, c]) => `<button type="button" class="sw" data-gcol="${c}" data-g="${esc(g.id)}" aria-pressed="${(g.color || "").toLowerCase() === c.toLowerCase()}" title="${esc(t(`set.gc.${n}`))}" aria-label="${esc(t(`set.gc.${n}`))}" style="--c:color-mix(in srgb,${c} calc(100% - var(--gl,0%)),#fff)"></button>`).join("")
+      + `<label class="sw cust" title="${esc(t("set.g.custom"))}" style="--c:${/^#[0-9a-f]{6}$/i.test(g.color || "") && !GROUP_COLORS.some((x) => x[1].toLowerCase() === g.color.toLowerCase()) ? g.color : "transparent"}"><input type="color" data-gcolin="${esc(g.id)}" value="${esc(g.color || "#2e9e6b")}" aria-label="${esc(t("set.g.custom"))}"></label></div></div>`
       + `<div class="f" role="group" aria-label="${esc(t("set.g.devices"))}"><span class="fl">${esc(t("set.g.devices"))}</span><div class="st-checks">${boxes}</div></div>`;
   }
 
@@ -1457,6 +1474,7 @@ export class SettingsView {
       this.modal.querySelector(`[data-gpick="${CSS.escape(d.gpick)}"]`)?.focus();
       return;
     }
+    if (d.gcol != null && d.g) { this._editGroup(d.g, { color: d.gcol || undefined }); this.render(); this.modal.querySelector(`[data-gcol="${d.gcol}"]`)?.focus(); return; }
     if (d.gsym) { this._editGroup(d.g, { icon: d.gsym }); this.render(); this.modal.querySelector(`[data-gsym="${d.gsym}"]`)?.focus(); return; }
     if (d.gdev) {
       const gid = this.dlg.group;
@@ -1598,6 +1616,7 @@ export class SettingsView {
       t.setAttribute("aria-activedescendant", this._opts.length ? "op-0" : "");
       return;
     }
+    if (t.dataset.gcolin != null) { this._editGroup(t.dataset.gcolin, { color: t.value }); t.closest(".gpal")?.querySelectorAll("[aria-pressed]").forEach((b) => b.setAttribute("aria-pressed", "false")); t.parentElement.style.setProperty("--c", t.value); return; }
     if (t.dataset.gname != null) {
       this._editGroup(t.dataset.gname, { name: t.value });
       this._syncBar();

@@ -462,6 +462,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "set.f.ev_min_pv_kw": "Minimum surplus", "set.h.ev_min_pv_kw": "Most wallboxes need at least 6 A on one phase, about 1.4 kW.",
   "set.f.ev_consumption": "Car consumption", "set.h.ev_consumption": "For the range in km. As an entity, a sensor with the car's consumption, for example in kWh/100 km, Wh/km or km/kWh.",
   "grp.none": "No group", "grp.running": ({ a, b }) => `${a} of ${b} running`, "grp.edit": "Edit group", "grp.counted": ({ a, b }) => `only ${a} of ${b} devices with a counter`,
+  "set.g.color": "Colour", "set.g.auto": "Automatic", "set.g.custom": "Custom colour", "set.gc.coral": "Coral", "set.gc.amber": "Amber", "set.gc.olive": "Olive", "set.gc.mint": "Mint", "set.gc.sky": "Sky", "set.gc.indigo": "Indigo", "set.gc.violet": "Violet", "set.gc.rose": "Rose", "set.gc.slate": "Slate", "set.gc.sand": "Sand",
   "set.group": "Group", "set.groups": "Groups", "set.g.title": ({ n }) => `Group “${n}”`, "set.g.name": "Name", "set.g.devices": "Devices", "set.g.new": "New group", "set.g.newPh": "e.g. Kitchen", "set.g.add": "Create",
   "set.g.delete": "Delete group", "set.g.edit": ({ n }) => `Edit group ${n}`, "set.g.up": ({ n }) => `Move ${n} up`, "set.g.down": ({ n }) => `Move ${n} down`, "set.g.in": ({ n }) => `in ${n}`,
   "set.g.month": ({ v }) => `month ${v}`, "set.g.empty": "No device in this group yet.", "set.g.nothing": "No group yet.", "set.g.noName": "The group needs a name.", "set.g.taken": "That group already exists.", "set.g.full": ({ n }) => `No more than ${n} groups.`,
