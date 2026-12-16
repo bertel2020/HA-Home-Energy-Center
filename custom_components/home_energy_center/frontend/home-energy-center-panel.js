@@ -1282,6 +1282,8 @@ class HomeEnergyCenterPanel extends HTMLElement {
       series: this._series((e) => e.consumers?.[i]), lanes: origin(c.name, c.w ?? 0, c.w == null), group: c.group, idx: [i] }));
 
     // A group with two devices or more is one station with their sum; a single device stands for itself.
+    // Colours of groups that are gone no longer stay on the host.
+    for (const v of [...this.style].filter((x) => x.startsWith("--gc-"))) if (!(d.groups || []).some((g) => `--gc-${String(g.id).replace(/[^a-z0-9_-]/gi, "")}` === v)) this.style.removeProperty(v);
     for (const g of d.groups || []) {
       const gc = this._groupColor(g);
       const members = consumers.filter((c) => c.group === g.id && !c.members);
@@ -1961,8 +1963,8 @@ class HomeEnergyCenterPanel extends HTMLElement {
 
   // A group's colour name for `var(--…)`: its own colour, lightened in the dark theme through --gl, or the consumer colour.
   _groupColor(g) {
-    if (!/^#[0-9a-f]{6}$/i.test(g.color || "")) return "use";
     const name = `gc-${String(g.id).replace(/[^a-z0-9_-]/gi, "")}`;
+    if (!/^#[0-9a-f]{6}$/i.test(g.color || "")) { this.style.removeProperty(`--${name}`); return "use"; }
     this.style.setProperty(`--${name}`, `color-mix(in srgb,${g.color} calc(100% - var(--gl,0%)),#fff)`);
     return name;
   }
