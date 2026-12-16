@@ -571,7 +571,7 @@ export class SettingsView {
     this.modal.className = "set-dlg";
     host.replaceChildren(this.page, this.modal);
     this.archive = new ArchiveCard(ctx, host);
-    this.forecast = new ForecastTile(ctx, () => this.draft?.forecast_sources || [], () => (this.draft?.balcony_power ? this.draft.balcony_forecast : null));
+    this.forecast = new ForecastTile(ctx, () => this.draft?.forecast_sources || [], () => (this.draft?.balcony_pv && this.draft?.balcony_power ? this.draft.balcony_forecast : null));
     // Esc cancels, like the close button; a browser that closes on its own does the same.
     // "Advanced" stays as the user left it while the dialog redraws.
     this.modal.addEventListener("toggle", (e) => { if (this.dlg && e.target.matches?.("details.adv")) this.dlg.advOpen = e.target.open; }, true);
@@ -796,7 +796,7 @@ export class SettingsView {
     }
     const groups = (s.groups || [null]).map((g) => {
       // The storage's own forecast belongs to its modules.
-      const bank = g === "mods" && s.id === "balcony" && this.draft.balcony_power ? this.forecast.bankTile(this.errors.balcony_forecast) : "";
+      const bank = g === "mods" && s.id === "balcony" && this.draft.balcony_pv && this.draft.balcony_power ? this.forecast.bankTile(this.errors.balcony_forecast) : "";
       return [g, s.tiles.filter((x) => !g || x.grp === g).map((x) => this._tile(s, x)).join("") + bank];
     }).filter(([, tiles]) => tiles);
     // A single part needs no heading (the balcony without a storage).

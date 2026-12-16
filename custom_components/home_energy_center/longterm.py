@@ -11,6 +11,7 @@ import asyncio
 import calendar
 from datetime import date, datetime, timedelta
 import logging
+import re
 import time
 from typing import Any
 
@@ -28,6 +29,7 @@ KEEP_S = 6 * 3600  # what was read; earlier months hardly ever change
 RETRY_S = 20
 TIMEOUT_S = 70  # a year of months takes the app a while on a small machine
 MAX_YEARS = 50
+MONTH = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
 
 SUMS = ("house_kwh", "grid_import_kwh", "grid_export_kwh", "pv_kwh", "battery_in_kwh", "battery_out_kwh")
 MONEY = ("import_cost_eur", "feed_in_eur", "net_cost_eur", "savings_eur")
@@ -48,8 +50,10 @@ def _num(value: Any) -> float | None:
 
 def archive_month(row: dict[str, Any], first_day: date | None, with_money: bool) -> dict[str, Any] | None:
     """One month of Zeitarchiv's answer in the figures of the balance; None when it says nothing about the house."""
+    if not isinstance(row, dict):
+        return None
     month, house = row.get("month"), _num(row.get("house"))
-    if not isinstance(month, str) or house is None or house <= 0:
+    if not isinstance(month, str) or not MONTH.fullmatch(month) or house is None or house <= 0:
         return None
     imp, exp, pv = (max(0.0, _num(row.get(k)) or 0.0) for k in ("import", "export", "pv"))
     bat_in, bat_out = (max(0.0, _num(row.get(k)) or 0.0) for k in ("battery_in", "battery_out"))
@@ -108,13 +112,19 @@ class Archive:
         self.months: dict[str, dict[str, Any]] = {}
         self.first_day: date | None = None
         self.state = "none"
+        self.partial = False  # an older year failed: what was read counts, asked again soon
         self.version = 0
         self._until: str | None = None
         self._at = 0.0
         self._lock = asyncio.Lock()
 
     def _fresh(self, until: str) -> bool:
-        return self._until == until and time.monotonic() - self._at < (KEEP_S if self.state == "ok" else RETRY_S)
+        return self._until == until and time.monotonic() - self._at < (KEEP_S if self.state == "ok" and not self.partial else RETRY_S)
+
+    def retry(self) -> None:
+        """Ask again at the next load, unless all went well: the person pressed retry."""
+        if self.state != "ok" or self.partial:
+            self._at = float("-inf")
 
     async def async_load(self, until: str) -> None:
         """Read the months before `until` ("2024-09"), that one included (Home Assistant may have it only in part).
@@ -122,19 +132,24 @@ class Archive:
         state: none (no Zeitarchiv), offline (not running or no answer), outdated (cannot be asked yet),
         setup (its energy dashboard is not set up), ok."""
         if self._entry_state() == "none":
-            self.months, self.first_day, self.state, self._until = {}, None, "none", None
+            self.months, self.first_day, self.state, self.partial, self._until = {}, None, "none", False, None
             return
         async with self._lock:
             if self._fresh(until):
                 return
             months, first_day, state = await self._async_read(until)
+            partial = state == "partial"
+            if partial:
+                state = "ok"
+                if self._until == until:
+                    months = {**self.months, **months}  # what an earlier read had of the older years stays
             if state == "offline" and self.months and self._until == until:
                 state = "ok"  # what was read before still holds
             else:
                 if months != self.months:
                     self.version += 1
                 self.months, self.first_day = months, first_day
-            self.state, self._until, self._at = state, until, time.monotonic()
+            self.state, self.partial, self._until, self._at = state, partial and state == "ok", until, time.monotonic()
 
     def _entry_state(self) -> str:
         entries = [e for e in self.hass.config_entries.async_entries(ARCHIVE_DOMAIN) if not e.disabled_by]
@@ -160,7 +175,11 @@ class Archive:
                 first_day = dt_util.parse_date(str(got.get("first_day")))
                 money = got.get("currency") in (None, self.hass.config.currency)
                 for row in got.get("months") or []:
-                    if (m := archive_month(row, first_day, money)) and m["k"] <= until:
+                    try:
+                        m = archive_month(row, first_day, money)
+                    except (ValueError, TypeError, ArithmeticError):  # one odd row is not the whole answer
+                        continue
+                    if m and m["k"] <= until:
                         months[m["k"]] = m
                 if first_day is None or year <= max(first_day.year, int(until[:4]) - MAX_YEARS):
                     return dict(sorted(months.items())), first_day, "ok"
@@ -169,6 +188,8 @@ class Archive:
             _LOGGER.debug("Zeitarchiv gave no months: %s", err)
             if getattr(err, "status", None) == 409:
                 return {}, None, "setup"
+            if months and year < int(until[:4]) and not getattr(err, "route_missing", False):
+                return dict(sorted(months.items())), first_day, "partial"  # the newer years were read
             return {}, None, "outdated" if getattr(err, "route_missing", False) else "offline"
 
 
@@ -204,7 +225,7 @@ class LongTerm:
         self.own_first = first.date() if first else None
         await self.archive.async_load(until)
         cut = until
-        if first and first - month_start(until) >= timedelta(days=1) and until < this_month:
+        if first and first - month_start(until) >= timedelta(days=1):
             # Begun in the middle of the month: Zeitarchiv has that month if it began earlier.
             day = self.archive.first_day
             if until in self.archive.months and day and day < first.date():
@@ -220,7 +241,9 @@ class LongTerm:
 
     def months(self, start: datetime, end: datetime) -> list[dict[str, Any]]:
         """Zeitarchiv's months from start up to end that the own statistics do not have."""
-        a, z = start.strftime("%Y-%m"), min(end.strftime("%Y-%m"), self.cut)
+        last = end.strftime("%Y-%m")
+        # An end inside a month takes that month along; one right at its start does not.
+        a, z = start.strftime("%Y-%m"), min(last if end == month_start(last) else next_month(last), self.cut)
         return [m for k, m in self.archive.months.items() if a <= k < z]
 
     @property

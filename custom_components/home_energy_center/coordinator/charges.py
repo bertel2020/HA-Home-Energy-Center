@@ -303,8 +303,10 @@ class ChargesMixin:
                 kept[unit, offset] = await async_get_period(self.hass, self, unit, offset, balance)
             return kept[unit, offset]
 
-    async def async_balance_years(self) -> dict[str, Any]:
-        """Every year there is data for; kept like the balance."""
+    async def async_balance_years(self, retry: bool = False) -> dict[str, Any]:
+        """Every year there is data for; kept like the balance. retry: ask Zeitarchiv again now if it gave no full answer."""
+        if retry:
+            self.longterm.archive.retry()
         balance = await self.async_balance()
         if not balance.get("available"):
             return {"available": False}
