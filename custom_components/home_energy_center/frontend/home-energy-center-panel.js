@@ -1068,6 +1068,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       if (!inside) this._closeSheet(false, false);
     });
     this._global(this._covers, "change", () => this._syncModal());
+    this._swipeSheet(signal);
     this._global(window, "popstate", () => {
       // Back from a dialog on top of the sheet leaves the sheet open.
       if (!this._sheetHist || history.state?.ecSheet) return;
@@ -1897,6 +1898,55 @@ class HomeEnergyCenterPanel extends HTMLElement {
     this._map?.setSelected(null);
     this._ribbons?.setSelected(null);
     if (restore && k) this.shadowRoot.querySelector(`:is(#map,#ribbons,#today,#day,#balance,#ahead) [data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true });
+  }
+
+  // Phone: pull the sheet down to close it. Starts on the header or on the content when that is scrolled to the top.
+  _swipeSheet(signal) {
+    const root = this.shadowRoot;
+    let st = null;
+    const sheetOf = (e) => e.composedPath().find((n) => n.nodeType === 1 && n.classList.contains("sheet"));
+    root.addEventListener("touchstart", (e) => {
+      st = null;
+      if (!this._sheetK || !this._covers.matches || e.touches.length !== 1) return;
+      const sheet = sheetOf(e);
+      if (!sheet) return;
+      const path = e.composedPath();
+      if (path.some((n) => n.nodeType === 1 && (n.tagName === "svg" || n.tagName === "INPUT" || n.tagName === "SELECT" || n.tagName === "TEXTAREA"))) return;
+      const sbd = sheet.querySelector(".sbd");
+      if (path.includes(sbd) && sbd.scrollTop > 0) return;
+      st = { sheet, y: e.touches[0].clientY, x: e.touches[0].clientX, dy: 0, drag: false, t: Date.now() };
+    }, { passive: true, signal });
+    root.addEventListener("touchmove", (e) => {
+      if (!st) return;
+      const dy = e.touches[0].clientY - st.y, dx = e.touches[0].clientX - st.x;
+      if (!st.drag) {
+        if (dy < 0 || Math.abs(dx) > Math.abs(dy)) { if (Math.abs(dx) > 8 || dy < -8) st = null; return; }
+        if (dy < 8) return;
+        st.drag = true;
+        st.sheet.style.animation = "none";
+        st.sheet.style.transition = "none";
+      }
+      e.preventDefault();
+      st.dy = Math.max(0, dy);
+      st.sheet.style.transform = `translateY(${st.dy}px)`;
+    }, { passive: false, signal });
+    const end = () => {
+      if (!st) return;
+      const { sheet, dy, drag, t } = st;
+      st = null;
+      if (!drag) return;
+      const fast = dy / Math.max(1, Date.now() - t) > 0.5;
+      if (dy > sheet.offsetHeight * 0.3 || (fast && dy > 40)) {
+        sheet.style.transition = "transform .18s ease-in";
+        sheet.style.transform = "translateY(110%)";
+        setTimeout(() => { if (sheet.isConnected) this._closeSheet(); }, 170);
+      } else {
+        sheet.style.transition = "transform .2s cubic-bezier(.2,.8,.2,1)";
+        sheet.style.transform = "";
+      }
+    };
+    root.addEventListener("touchend", end, { signal });
+    root.addEventListener("touchcancel", end, { signal });
   }
 
   // While the sheet covers the page, the page behind it is out of reach for keyboard and screen readers.
