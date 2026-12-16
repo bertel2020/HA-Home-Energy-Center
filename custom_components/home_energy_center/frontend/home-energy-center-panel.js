@@ -1722,7 +1722,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       if (i >= ni && i <= end) add(i, "bat", t(`${name}reserve`), i + 1 < H.length ? lab(i + 1) : lab(i), ms(i) + 3600e3);
     }
     if (b?.soc != null && b.soc < 98) {
-      for (let i = ni + 1; i <= end; i++) if (H[i][soc] >= 98) { add(i, "bat-in", t(`${name}full`)); break; }
+      for (let i = ni + 1; i <= end; i++) if (H[i][soc] >= 98) { add(i, "bat-in", t(`${name}full`), i + 1 < H.length ? lab(i + 1) : lab(i), ms(i) + 3600e3); break; }
     }
     }
     // Sun: the next surplus run, sunset and sunrise.
