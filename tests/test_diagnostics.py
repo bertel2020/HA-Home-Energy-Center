@@ -49,6 +49,7 @@ async def test_departures_and_drives_stay_out(hass: HomeAssistant, hass_client) 
         assert private not in text
     assert got["state"] == "loaded" and got["mapping"]["grid_power"] == "sensor.grid"
     assert got["inputs"]["grid"] == 100
+    assert got["longterm"]["archive"]["state"] == "none" and got["longterm"]["archive"]["months"]["count"] == 0
     plan = got["schedule"]
     assert plan["week"] == ["**REDACTED**", *[None] * 6] and len(plan["days"]) == 1
     assert plan["cons"] == [{"base": 18.5, "per100": 20.1}]

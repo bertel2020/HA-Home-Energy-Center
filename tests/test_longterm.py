@@ -424,3 +424,46 @@ async def test_rows_in_a_form_not_known_are_no_answer(hass: HomeAssistant, freez
     c = await _setup(hass, freezer, datetime(2025, 2, 1, tzinfo=TZ))
     got = await c.async_balance_years()
     assert got["archive"] == "outdated" and [y["year"] for y in got["years"]] == [2025, 2026]
+
+
+async def test_where_the_statistics_begin_is_looked_up_again(hass: HomeAssistant, freezer, monkeypatch) -> None:
+    from custom_components.home_energy_center import longterm  # noqa: PLC0415
+
+    c = await _setup(hass, freezer, datetime(2025, 2, 1, tzinfo=TZ))
+    asked = []
+    real = longterm.async_first_hour
+
+    async def counting(hass_, conf, month):
+        asked.append((conf.get("grid_power"), conf.get("house_power"), month))
+        return await real(hass_, conf, month)
+
+    monkeypatch.setattr(longterm, "async_first_hour", counting)
+    lt = c.longterm
+    await lt.async_prepare(c.conf, "2025-02")
+    await lt.async_prepare(c.conf, "2025-02")
+    assert len(asked) == 1  # kept for the next ones
+    await lt.async_prepare({**c.conf, "house_power": "sensor.other"}, "2025-02")
+    assert len(asked) == 2 and asked[-1][1] == "sensor.other"  # another sensor: not the same first hour
+    freezer.tick(timedelta(hours=1, seconds=1))
+    await lt.async_prepare({**c.conf, "house_power": "sensor.other"}, "2025-02")
+    assert len(asked) == 3  # and after an hour in any case
+
+
+async def test_the_report_tells_how_zeitarchiv_went(hass: HomeAssistant, freezer) -> None:
+    client = Client()
+    client.error = Failed(503)
+    zeitarchiv(hass, client)
+    c = await _setup(hass, freezer, datetime(2025, 2, 1, tzinfo=TZ))
+    await c.async_balance_years()
+    info = c.longterm.info()
+    assert info["archive"]["state"] == "offline" and info["archive"]["last_error"] == "Failed 503"
+    assert info["archive"]["failures_in_a_row"] == 1 and info["archive"]["months"]["count"] == 0
+    client.error = None
+    c.longterm.archive._at -= 21
+    await c.async_balance_years()
+    info = c.longterm.info()
+    assert info["archive"]["state"] == "ok" and info["archive"]["last_error"] is None and info["archive"]["failures_in_a_row"] == 0
+    months = info["archive"]["months"]
+    assert months["from"] == "2023-11" and months["count"] == 16 and months["to"] == "2025-02"  # up to the month the statistics begin in
+    assert info["archive"]["first_day"] == "2023-11-21" and info["own_first_day"] == "2025-02-01" and info["cut"]
+    assert "token" not in str(info) and "127.0.0.1" not in str(info)

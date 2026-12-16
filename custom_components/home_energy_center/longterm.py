@@ -34,6 +34,7 @@ TIMEOUT_S = 70  # a year of months takes the app a while on a small machine
 MAX_YEARS = 50
 STORE_VERSION = 1
 CLOSED_AFTER = (1, 8)  # a year counts as closed from 8 January on: its last hours have reached Zeitarchiv by then
+OWN_KEEP_S = 3600  # where the own statistics begin can move when history is imported
 CLOSED_KEEP_S = 30 * 86400  # a closed year is read anew after this
 MONTH = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
 
@@ -148,6 +149,7 @@ class Archive:
         self.first_day: date | None = None
         self.state = "none"
         self.fails = 0  # in a row, for the pause before asking again
+        self.error: str | None = None  # what went wrong at the last read: the kind of error only
         self.partial = False  # an older year failed: what was read counts, asked again soon
         self.version = 0
         self.zone: str | None = None  # Zeitarchiv's time zone when it differs from ours: then the month limits differ
@@ -162,6 +164,18 @@ class Archive:
     def _fresh(self, until: str) -> bool:
         wait = KEEP_S if self.state == "ok" and not self.partial else min(RETRY_S * 2 ** max(0, self.fails - 1), RETRY_MAX_S)
         return self._until == until and time.monotonic() - self._at < wait
+
+    def info(self) -> dict[str, Any]:
+        """For a bug report: how the last read went, and what is held. Nothing of the connection itself."""
+        keys = sorted(self.months)
+        kept = (self._saved or {}).get("years") or {}
+        return {
+            "state": self.state, "partial": self.partial, "failures_in_a_row": self.fails, "last_error": self.error,
+            "asked_until": self._until, "first_day": self.first_day.isoformat() if self.first_day else None,
+            "months": {"count": len(keys), "from": keys[0] if keys else None, "to": keys[-1] if keys else None},
+            "other_time_zone": self.zone, "kept_years": sorted(kept),
+            "read_seconds_ago": round(time.monotonic() - self._at) if self._until and self._at > 0 else None,
+        }
 
     def retry(self) -> None:
         """Ask again at the next load, unless all went well: the person pressed retry."""
@@ -196,6 +210,8 @@ class Archive:
                 if self._until == until:
                     months = {**self.months, **months}  # what an earlier read had of the older years stays
             self.fails = 0 if state == "ok" and not partial else self.fails + 1
+            if state == "ok" and not partial:
+                self.error = None
             if state in HELD and self.months and self._until == until:
                 state = "ok"  # what was read before still holds
             else:
@@ -258,6 +274,7 @@ class Archive:
         except Exception as err:  # noqa: BLE001 - its error classes are its own; the balance has to go on without it
             _LOGGER.debug("Zeitarchiv gave no months: %s", err)
             status = getattr(err, "status", None)
+            self.error = f"{type(err).__name__} {status}" if status else type(err).__name__
             if status == 409:
                 return {}, None, "setup"
             if status == 429 and not months:
@@ -289,15 +306,16 @@ class LongTerm:
         self.archive = Archive(hass)
         self.cut = ""  # the first month that counts from the own statistics
         self.own_first: date | None = None
-        self._own: tuple[Any, datetime | None] | None = None
+        self._own: tuple[Any, float, datetime | None] | None = None  # (first month, when read, first hour)
 
     async def async_prepare(self, conf: dict[str, Any], first_month: str | None) -> None:
         """Ask Zeitarchiv and settle from which month on the own statistics count."""
         this_month = dt_util.now().strftime("%Y-%m")
         until = first_month or this_month
-        if not self._own or self._own[0] != first_month:
-            self._own = (first_month, await async_first_hour(self.hass, conf, first_month) if first_month else None)
-        first = self._own[1]
+        ids = (conf.get(CONF_GRID_POWER), conf.get(CONF_HOUSE_POWER))
+        if not self._own or self._own[0] != (first_month, ids) or time.monotonic() - self._own[1] > OWN_KEEP_S:
+            self._own = ((first_month, ids), time.monotonic(), await async_first_hour(self.hass, conf, first_month) if first_month else None)
+        first = self._own[2]
         self.own_first = first.date() if first else None
         await self.archive.async_load(until)
         cut = until
@@ -309,6 +327,9 @@ class LongTerm:
         elif not first_month and until in self.archive.months:
             cut = next_month(until)
         self.cut = cut
+
+    def info(self) -> dict[str, Any]:
+        return {"cut": self.cut, "own_first_day": self.own_first.isoformat() if self.own_first else None, "archive": self.archive.info()}
 
     @property
     def key(self) -> tuple[str, str, int]:
