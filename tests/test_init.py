@@ -344,6 +344,41 @@ async def test_cheapest_hours_come_from_the_price_curve(hass: HomeAssistant) -> 
     assert hass.states.get("sensor.home_energy_center_car_charging_plan") is None  # no car mapped
 
 
+async def test_solar_forecast_sensors_read_the_timeline(hass: HomeAssistant) -> None:
+    _states(hass)
+    source = MockConfigEntry(domain="forecast_solar", entry_id="fs")
+    source.add_to_hass(hass)
+    entry = MockConfigEntry(domain=DOMAIN, data={**MAPPING, "forecast_sources": ["fs"]})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    t0 = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+    fc = {"today_pv_kwh": 21.5, "left_pv_kwh": 9.25, "tomorrow_pv_kwh": 17.0, "has_solar_forecast": True,
+          "calibration": {"factor": 0.9, "days": 12, "n": 80}}
+    entry.runtime_data._history = (t0, dt_util.utcnow(), {"hours": [], "forecast": fc})
+    async_dispatcher_send(hass, f"{SIGNAL_COUNTERS}_{entry.entry_id}")
+    await hass.async_block_till_done()
+    today = hass.states.get("sensor.home_energy_center_solar_forecast_today")
+    assert float(today.state) == 21.5 and today.attributes["fitted_by"] == 0.9
+    assert float(hass.states.get("sensor.home_energy_center_solar_forecast_rest_of_today").state) == 9.25
+    assert float(hass.states.get("sensor.home_energy_center_solar_forecast_tomorrow").state) == 17.0
+
+    # Without a forecast behind it the figures are unknown, not zero.
+    entry.runtime_data._history = (t0, dt_util.utcnow(), {"hours": [], "forecast": {**fc, "has_solar_forecast": False}})
+    async_dispatcher_send(hass, f"{SIGNAL_COUNTERS}_{entry.entry_id}")
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.home_energy_center_solar_forecast_today").state == "unknown"
+
+
+async def test_no_forecast_sensors_without_a_chosen_forecast(hass: HomeAssistant) -> None:
+    _states(hass)
+    entry = MockConfigEntry(domain=DOMAIN, data=MAPPING)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.home_energy_center_solar_forecast_today") is None
+
+
 async def test_subscription_survives_reload_and_price_units(hass: HomeAssistant, hass_ws_client) -> None:
     _states(hass)
     hass.states.async_set("sensor.epex", "95", {ATTR_UNIT_OF_MEASUREMENT: "EUR/MWh"})

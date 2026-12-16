@@ -155,6 +155,15 @@
       },
       "ev_last_action": {
         "name": "Auto: Letzte Aktion"
+      },
+      "pv_forecast_today": {
+        "name": "PV-Prognose heute"
+      },
+      "pv_forecast_left": {
+        "name": "PV-Prognose Rest von heute"
+      },
+      "pv_forecast_tomorrow": {
+        "name": "PV-Prognose morgen"
       }
     },
     "binary_sensor": {

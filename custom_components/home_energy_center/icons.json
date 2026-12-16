@@ -135,6 +135,15 @@
       },
       "ev_last_action": {
         "default": "mdi:history"
+      },
+      "pv_forecast_today": {
+        "default": "mdi:weather-sunny"
+      },
+      "pv_forecast_left": {
+        "default": "mdi:weather-sunset-down"
+      },
+      "pv_forecast_tomorrow": {
+        "default": "mdi:weather-partly-cloudy"
       }
     }
   }

@@ -20,7 +20,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_BALCONY_CAPACITY, CONF_BALCONY_SOC, CONF_BATTERY_CAPACITY, CONF_BATTERY_POWER, CONF_BATTERY_SOC,
-    CONF_DYN_PRICE_ENTITY, CONF_EV_MODE_ENTITY, CONF_EV_POWER, CONF_GRID_POWER, CONF_PRICE_ENTITY, DOMAIN, NAME, SIGNAL_COUNTERS,
+    CONF_DYN_PRICE_ENTITY, CONF_EV_MODE_ENTITY, CONF_EV_POWER, CONF_FORECAST_SOURCES, CONF_GRID_POWER, CONF_PRICE_ENTITY, DOMAIN, NAME, SIGNAL_COUNTERS,
 )
 from .coordinator import HomeEnergyCenterConfigEntry, HomeEnergyCenterCoordinator
 from .counters import EUR
@@ -176,7 +176,24 @@ def _cheap_attrs(_c: HomeEnergyCenterCoordinator, h: dict[str, Any] | None) -> d
             "based_on": curve.get("key")}
 
 
+def _forecast(key: str) -> Callable[[HomeEnergyCenterCoordinator, dict[str, Any] | None], float | None]:
+    """A figure of the solar forecast as the panel plans with it (fitted to the own system)."""
+    def read(_c: HomeEnergyCenterCoordinator, h: dict[str, Any] | None) -> float | None:
+        fc = (h or {}).get("forecast") or {}
+        return fc.get(key) if fc.get("has_solar_forecast") else None
+    return read
+
+
+def _forecast_attrs(_c: HomeEnergyCenterCoordinator, h: dict[str, Any] | None) -> dict[str, Any]:
+    fc = (h or {}).get("forecast") or {}
+    cal = fc.get("calibration") or {}
+    return {"fitted_by": cal.get("factor"), "fitted_on_days": cal.get("days")}
+
+
 _TIME = {"device_class": SensorDeviceClass.TIMESTAMP}
+_KWH = {"device_class": SensorDeviceClass.ENERGY, "native_unit_of_measurement": UnitOfEnergy.KILO_WATT_HOUR,
+        "suggested_display_precision": 1}
+_has_forecast = lambda conf: bool(conf.get(CONF_FORECAST_SOURCES))  # noqa: E731
 _EUR_KWH = {"native_unit_of_measurement": "EUR/kWh", "state_class": SensorStateClass.MEASUREMENT,
             "suggested_display_precision": 3}
 _has_car = lambda conf: bool(conf.get(CONF_EV_POWER))  # noqa: E731
@@ -209,6 +226,18 @@ PLAN_SENSORS: tuple[PlanSensorDescription, ...] = (
         key="ev_plan_cost", translation_key="ev_plan_cost", needs=_has_car, device_class=SensorDeviceClass.MONETARY,
         native_unit_of_measurement="EUR", suggested_display_precision=2,
         value_fn=lambda c, _h: (_plan(c).get("plan") or {}).get("cost_eur"),
+    ),
+    PlanSensorDescription(
+        key="pv_forecast_today", translation_key="pv_forecast_today", needs=_has_forecast, history=True, **_KWH,
+        value_fn=_forecast("today_pv_kwh"), attrs_fn=_forecast_attrs,
+    ),
+    PlanSensorDescription(
+        key="pv_forecast_left", translation_key="pv_forecast_left", needs=_has_forecast, history=True, **_KWH,
+        value_fn=_forecast("left_pv_kwh"),
+    ),
+    PlanSensorDescription(
+        key="pv_forecast_tomorrow", translation_key="pv_forecast_tomorrow", needs=_has_forecast, history=True, **_KWH,
+        value_fn=_forecast("tomorrow_pv_kwh"), attrs_fn=_forecast_attrs,
     ),
     PlanSensorDescription(
         key="price_now", translation_key="price_now", value_fn=lambda c, _h: c.price_eur_kwh(), **_EUR_KWH,
@@ -330,7 +359,7 @@ class LastActionSensor(CoordinatorEntity[HomeEnergyCenterCoordinator], SensorEnt
 
 
 class PlanSensor(SensorEntity):
-    """The charging plan and the price curve for automations, dashboards and notifications.
+    """The charging plan, the price curve and the solar forecast for automations, dashboards and notifications.
 
     Follows the counters' signal once a minute: the plan is worked out for the panel anyway, but
     not on every reading. Unknown while there is no departure, plan or price curve.
