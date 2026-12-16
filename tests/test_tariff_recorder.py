@@ -9,6 +9,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
 
 from custom_components.home_energy_center.const import DOMAIN
+from custom_components.home_energy_center.tariff_data import async_get_tariff
 
 from .recorder import import_statistics
 
@@ -61,3 +62,32 @@ async def test_the_past_year_from_the_statistics(hass: HomeAssistant, hass_ws_cl
     early = 960 - late
     assert r["hours"] == 960 and r["price_flat"] is False
     assert abs(r["fixed_eur"] - (early * 0.4 + late * 0.3 + (early * 20 + late * 10) / 730)) < 1e-6
+
+
+async def test_the_comparison_counts_what_the_meter_counted(hass: HomeAssistant) -> None:
+    """Import and export in the same hour: their mean is 0 W, the meter still counted 1 kWh of each."""
+    end = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+    start, n = end - timedelta(days=40), 40 * 24
+
+    def means(statistic_id: str, unit: str, value: float) -> None:
+        import_statistics(hass, {"has_mean": True, "has_sum": False, "name": None, "source": "recorder",
+                                 "statistic_id": statistic_id, "unit_of_measurement": unit},
+                          [{"start": start + timedelta(hours=i), "mean": value, "min": value, "max": value} for i in range(n)])
+
+    means("sensor.grid", "W", 0.0)
+    means("sensor.spot", "EUR/kWh", 0.10)
+    for eid in ("sensor.bought", "sensor.sold"):
+        import_statistics(hass, {"has_mean": False, "has_sum": True, "name": None, "source": "recorder",
+                                 "statistic_id": eid, "unit_of_measurement": "kWh"},
+                          [{"start": start + timedelta(hours=i), "state": float(i), "sum": float(i)} for i in range(n)])
+    await async_wait_recording_done(hass)
+    hass.states.async_set("sensor.grid", "0", {"unit_of_measurement": "W", "device_class": "power"})
+    hass.states.async_set("sensor.spot", "0.10", {"unit_of_measurement": "EUR/kWh"})
+    entry = MockConfigEntry(domain=DOMAIN, data={
+        "grid_power": "sensor.grid", "price": 30.0, "dynamic_price_entity": "sensor.spot",
+        "grid_import_energy": "sensor.bought", "grid_export_energy": "sensor.sold"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    r = await async_get_tariff(hass, entry.runtime_data)
+    assert r["state"] == "result" and r["import_kwh"] > 950

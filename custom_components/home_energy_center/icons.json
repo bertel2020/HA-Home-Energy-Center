@@ -24,8 +24,9 @@
       "ev_strategy": {
         "default": "mdi:strategy",
         "state": {
-          "cheap": "mdi:currency-eur",
-          "sun": "mdi:solar-power",
+          "off": "mdi:power-plug-off",
+          "smart": "mdi:auto-mode",
+          "single": "mdi:numeric-1-circle-outline",
           "now": "mdi:flash"
         }
       }

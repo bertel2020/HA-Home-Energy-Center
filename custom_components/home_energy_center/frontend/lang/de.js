@@ -115,7 +115,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "x.r.loss": "Ladeverlust", "x.r.lossLearn": "Wieder selbst lernen",
   "x.r.lossPh": ({ ph, p, n }) => `${ph === 1 ? "1 Phase" : `${ph} Phasen`} ${p} % (${n === 1 ? "1 Ladung" : `${n} Ladungen`})`,
   "x.r.lossLearned": ({ by }) => `Gelernt aus den Ladungen: ${by}. Plan, Dauer und Kosten rechnen damit.`,
-  "x.r.cons": "Verbrauch", "x.r.consSensor": "Vom Auto gemeldet",
+  "x.r.cons": "Verbrauch", "x.r.consSensor": "Vom Auto gemeldet.", "x.r.consCold": "Für die Kälte jetzt hochgerechnet.",
   "x.r.consLearned": ({ n }) => `Gelernt aus ${n} Fahrten, bei mildem Wetter. In der Kälte rechnet das Energy Center mehr.`,
   "x.r.consNone": ({ n }) => `Noch nicht gelernt (${n} von 3 Fahrten), bis dahin der Wert aus den Einstellungen.`, "x.r.consHow": "Gelernt wird aus Ladestand und Kilometerstand zwischen Ausstecken und Einstecken.",
     "set.f.ev_odometer": "Kilometerstand", "set.h.ev_odometer": "Optional. Damit lernt das Energy Center den Verbrauch aus deinen Fahrten: Ladestand beim Ausstecken gegen den beim Wiedereinstecken, über die gefahrenen km. Ab 3 Fahrten ersetzt er den festen Wert, nicht aber einen Verbrauchssensor des Autos.",
@@ -467,7 +467,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "set.f.ev_car_limit": "Ladelimit im Auto", "set.h.ev_car_limit": "Das Limit, das im Auto selbst eingestellt ist, etwa aus der Integration des Herstellers oder aus evcc. Liegt es unter dem Ladeziel, hört das Auto vorher auf, außer das Energy Center darf es anheben.",
   "bar.goalDep": "Ziel für Abfahrt", "bar.goalApp": "Ladeziel", "bar.carLimit": ({ p }) => `Limit ${p}`, "bar.min": ({ p }) => `Min. ${p}`, "bar.letGo": ({ p }) => `Loslassen setzt ${p}`, "bar.set": ({ p }) => `${p} gesetzt`,
   "bar.done": "Ziel erreicht", "bar.dep": ({ when }) => `Abfahrt ${when}`, "bar.noDep": "Keine Abfahrt geplant", "bar.ready": ({ at }) => `fertig etwa ${at}`, "bar.buffer": ({ d }) => `${d} Puffer`, "bar.tooLate": "zu knapp", "bar.late": ({ p }) => `erreicht bis dahin nur ${p}`, "bar.wanted": ({ p }) => `gewünscht ${p}`, "bar.since": ({ p, at }) => `+${p} seit ${at}`,
-  "bar.s.need": "Fehlt", "bar.s.dur": "Ladedauer", "bar.s.from": "ab", "bar.s.cost": "Kosten", "bar.s.since": ({ at }) => `Geladen seit ${at}`, "bar.s.left": "Restzeit", "bar.pill.from": ({ at }) => `lädt ab ${at}`, "bar.pill.sun": "Lädt mit Sonne",
+  "bar.s.need": "Fehlt", "bar.s.dur": "Bei voller Leistung", "bar.s.from": "ab", "bar.s.cost": "Kosten", "bar.s.since": ({ at }) => `Geladen seit ${at}`, "bar.s.left": "Restzeit", "bar.pill.from": ({ at }) => `lädt ab ${at}`, "bar.pill.sun": "Lädt mit Sonne",
   "bar.limitLow": ({ car, goal }) => `Das Auto lädt selbst nur bis ${car}. Für ${goal} das Limit im Auto anheben.`,
 
   "bar.applyDep": ({ p }) => `${p} für die Abfahrt übernehmen`, "bar.applyEnt": ({ p }) => `Ladeziel ${p} setzen`,
@@ -501,7 +501,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "set.sug.done": ({ n }) => `${n} ${n === 1 ? "Feld" : "Felder"} übernommen. Bitte prüfen und speichern.`,
   "set.err.duplicate": "Dieser Sensor ist schon in einer anderen Rolle eingetragen.",
   "set.err.needs_enable": "Zum Ladestrom gehört ein Schalter oder eine Taste zum Starten.", "set.err.needs_current": "Zum Starten gehört der Ladestrom der Wallbox.", "set.err.needs_disable": "Zur Start-Taste gehört eine Taste zum Stoppen.",
-  "chart.own": ({ p }) => `${p} % eigener Strom`, "chart.aria": "Energie nach Herkunft", "chart.sum": ({ total, peak, at }) => `Gesamt ${total}, Höchstwert ${peak} um ${at}`, "sched.sum": ({ total, peak, at }) => `Gesamt ${total}, Höchstwert ${peak} um ${at}`, "soc.sum": ({ min, max }) => `Ladestand zwischen ${min} und ${max}`,
+  "chart.own": ({ p }) => `${p} % eigener Strom`, "chart.aria": "Energie nach Herkunft", "chart.sum": ({ total, peak, at }) => `Gesamt ${total}, Höchstwert ${peak} (${at})`, "sched.sum": ({ total, peak, at }) => `Gesamt ${total}, Höchstwert ${peak} (${at})`, "soc.sum": ({ min, max }) => `Ladestand zwischen ${min} und ${max}`,
   "bal.cmp": ({ d, m }) => (d > 0 ? `${d} Punkte mehr als im ${m}` : `${-d} Punkte weniger als im ${m}`), "bal.own": ({ p }) => `${p} eigener Strom`, "bal.since": ({ x }) => `erfasst seit ${x}`, "bal.batOut": "Aus dem Akku", "bal.batIn": ({ x }) => `${x} geladen`, "bal.none": "keine", "day.saveToday": ({ x }) => `Heute hat die Sonne bisher ${x} gespart`, "day.saveYesterday": ({ x }) => `Gestern hat die Sonne ${x} gespart`,
 
   // ---------- charging plan ----------

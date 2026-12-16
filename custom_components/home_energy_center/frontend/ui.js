@@ -109,7 +109,7 @@ export const BASE_STYLE = `
   background:var(--page);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
 :host([dark]){
   --page:#0E1512;--surface:#171F1B;--surface-alt:#1E2822;--rule:#2A362F;--rule-strong:#3A483E;
-  --ink:#E8ECE4;--mute:#9FAC9B;--faint:#838F85;--accent:#4FC3AE;--accent-ink:#0E1512;--accent-soft:#173430;
+  --ink:#E8ECE4;--mute:#9FAC9B;--faint:#8D998F;--accent:#4FC3AE;--accent-ink:#0E1512;--accent-soft:#173430;
   --warnc:#D4B65E;--warn-soft:#332B14;--ok:#6FCB88;--danger:#E28A85;--danger-soft:#3A1E1C;--ret:var(--energy-grid-return-color,#a280db);
   --ln-dim:.34;--shadow:0 1px 2px rgba(0,0,0,.35);--lift:0 8px 20px -6px rgba(0,0,0,.6),0 2px 6px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.045);
   color-scheme:dark}
@@ -196,6 +196,20 @@ function syncChildren(from, to) {
 function syncAttrs(a, b) {
   // Popovers are placed with inline styles; a <details> keeps the state the user gave it.
   const keep = (n) => (n === "style" && a.hasAttribute("popover")) || (n === "open" && a.tagName === "DETAILS");
+  const form = FORM[a.tagName], was = form && form(a, true), next = form && form(b, true);
   for (const { name } of [...a.attributes]) if (!b.hasAttribute(name) && !keep(name)) a.removeAttribute(name);
   for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value && !keep(name)) a.setAttribute(name, value);
+  // Once a field was used its attributes no longer move it: a new value is set as such, but never
+  // over what is being typed.
+  if (!form || was === next) return;
+  if (a.tagName === "OPTION") { if (next) a.selected = true; return; }
+  const now = form(a), typing = typeof now === "string" && now !== was && a.getRootNode().activeElement === a;
+  if (typing || now === next) return;
+  if (typeof next === "boolean") a.checked = next; else a.value = next;
 }
+
+// The value a field was rendered with (attr), or has now.
+const FORM = {
+  INPUT: (n, attr) => (n.type === "checkbox" || n.type === "radio" ? (attr ? n.defaultChecked : n.checked) : attr ? n.defaultValue : n.value),
+  OPTION: (n, attr) => (attr ? n.defaultSelected : n.selected),
+};

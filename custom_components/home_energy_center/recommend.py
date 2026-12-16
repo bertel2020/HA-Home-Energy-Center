@@ -80,10 +80,10 @@ def recommendations(payload: dict[str, Any], history: dict[str, Any] | None, bal
     if peak is not None and bat.get("soc") is not None and peak < min(50, (bat.get("max_soc") or 100) - 1) and (now and now["hour"] < 14):
         tip("bat_low", "bat", 6, peak=round(peak))
 
-    # 4. Dynamic tariff, from the balance.
+    # 4. Dynamic tariff, from the balance; nothing to say to a house that has one.
     month = (balance or {}).get("month") or {}
     dyn = month.get("dynamic")
-    if dyn and abs(dyn["difference_eur"]) >= DYNAMIC_NOTICE_EUR:
+    if dyn and not (history or {}).get("tariff_dynamic") and abs(dyn["difference_eur"]) >= DYNAMIC_NOTICE_EUR:
         cheaper = dyn["difference_eur"] < 0
         tip("dynamic", "ret" if cheaper else "grid", 7, cheaper=cheaper, eur=round(abs(dyn["difference_eur"]), 2),
             import_kwh=dyn["import_kwh"], hours=dyn["hours"])

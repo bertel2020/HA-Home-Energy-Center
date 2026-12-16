@@ -94,6 +94,8 @@ def _hour_entry(t: datetime, tz: tzinfo, kind: str, inp: Inputs | None, snap: Sn
 def _hours(start: datetime, end: datetime) -> list[datetime]:
     """UTC hour starts between two local midnights; 23 or 25 entries on DST days are fine."""
     out, t, end_utc = [], start.astimezone(dt_util.UTC), end.astimezone(dt_util.UTC)
+    if t.minute or t.second:  # statistics count full UTC hours: where midnight is none, from the next one
+        t = t.replace(minute=0, second=0, microsecond=0) + HOUR
     while t < end_utc:
         out.append(t)
         t += HOUR

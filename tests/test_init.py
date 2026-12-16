@@ -2295,7 +2295,7 @@ async def test_consumption_learned_from_the_own_drives(fixed_time, hass: HomeAss
     coordinator._cons = None
     if coordinator._consumption_read() is None:
         assert coordinator.ev_consumption_base() == 17.0
-        assert coordinator.cons_info() == {"learned": 17.0, "n": 3, "from": "learned", "odometer": True}
+        assert coordinator.cons_info() == {"learned": 17.0, "n": 3, "from": "learned", "odometer": True, "cold": False}
     # Another car this time: nothing is remembered on unplugging.
     coordinator._plug_other = True
     coordinator._car_left()

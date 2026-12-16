@@ -201,6 +201,10 @@ class ChargesMixin:
         unit = str(st.attributes.get(ATTR_UNIT_OF_MEASUREMENT, "kWh")).replace(" ", "").lower()
         return {"wh": value / 1000, "kwh": value, "mwh": value * 1000}.get(unit)
 
+    async def async_save_schedule(self) -> None:
+        """Write the schedule now; on unload, so a delayed write cannot overwrite what the next one saves."""
+        await self._store.async_save(self.sched)
+
     async def async_save_sessions(self) -> None:
         """Write the charging sessions and the forecast log now; on unload, so a reload loses nothing."""
         await self._sessions_store.async_save(self._session_data())

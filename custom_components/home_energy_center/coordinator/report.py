@@ -16,7 +16,7 @@ from ..const import (
     CONF_CONSUMERS, CONF_EV_POWER, CONF_ICONS, CONF_NAMES, CONF_GROUPS, CONF_GROUP_OF, CONF_EV_SOC, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PV_POWER,
     CONF_BATTERY_FAULT, CONF_BATTERY_TEMP, CONF_BALCONY_FAULT, CONF_BALCONY_POWER, CONF_BALCONY_PV,
 )
-from .. import repairs
+from .. import notes
 from ..check import plausibility
 from ..recommend import recommendations
 from ..roles import all_pv, bank_power, bank_pv
@@ -29,7 +29,10 @@ class ReportMixin:
     @callback
     def _sync_issues(self) -> None:
         """Lasting problems with the car and the wallbox as notes in the repairs."""
-        if self.closing or not self.conf.get(CONF_EV_POWER):
+        if self.closing:
+            return
+        if not self.conf.get(CONF_EV_POWER):
+            notes.sync(self.hass, self.config_entry.entry_id, {}, self._issues)
             return
         c = self.conf
         ids = [c.get(CONF_EV_POWER)]
@@ -37,7 +40,7 @@ class ReportMixin:
             ids += [c.get(CONF_EV_ENABLE), c.get(CONF_EV_CURRENT)]
         away = [eid for eid in dict.fromkeys(ids) if eid and ((st := self._state(eid)) is None or st.state == STATE_UNAVAILABLE)]
         r = self._soc_reading
-        want = repairs.wanted(
+        want = notes.wanted(
             now=dt_util.utcnow(), since=self._issues_since, wallbox_away=away,
             fault=self.wallbox_fault() if self.own_control else None, connected=self.ev_connected(),
             soc_configured=bool(c.get(CONF_EV_SOC)), soc_at=r.at if r else None,
@@ -45,7 +48,7 @@ class ReportMixin:
             phases_stuck=self._phase_stuck is not None and time.monotonic() < self._phase_stuck,
             calendar_fails=self._calendar_fails, calendar=c.get(CONF_EV_CALENDAR),
         )
-        repairs.sync(self.hass, self.config_entry.entry_id, want, self._issues)
+        notes.sync(self.hass, self.config_entry.entry_id, want, self._issues)
 
     def _ev_payload(self) -> dict[str, Any] | None:
         c, inp = self.conf, self.inputs

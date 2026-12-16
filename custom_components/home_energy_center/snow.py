@@ -61,6 +61,8 @@ def snowed_in(
         free = [v for d, v in days.items() if d < today and v[0] > peak * MIN_PEAK_H and v[1] >= 0.5 * good * v[0]]
         if len(free) < MIN_FREE_DAYS:
             continue
+        if sum(v[2] for v in free) <= 0:
+            continue  # no system brought anything on any day: nothing to tell a roof's part from
         usual = sum(v[1] for v in free) / sum(v[0] for v in free)
         share = sum(v[1] for v in free) / sum(v[2] for v in free)
         for back in range(LOOK_BACK + 1):

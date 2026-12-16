@@ -218,14 +218,14 @@ class Stepper:
     at: float | None = None
     sent: int = 0  # values sent since the counter was reset
 
-    def want(self, now: float, target: float, out_max_w: float) -> float | None:
-        """The value to send now, or None to keep the last one."""
+    def want(self, now: float, target: float, out_max_w: float, out_min_w: float = 0.0) -> float | None:
+        """The value to send now, or None to keep the last one. The ends of the range always go out."""
         value = round(round(target / self.step) * self.step, 3) if self.step > 0 else target
         value = max(0.0, min(out_max_w, value))
         if self.last is not None:
             if value == self.last:
                 return None
-            edge = value in (0.0, out_max_w)
+            edge = value in (0.0, out_max_w) or value <= out_min_w
             if abs(value - self.last) < self.min_change and not edge:
                 return None
             if self.at is not None and now - self.at < self.gap_s:

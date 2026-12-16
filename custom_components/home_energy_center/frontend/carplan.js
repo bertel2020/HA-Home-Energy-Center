@@ -185,7 +185,8 @@ function planChart(P, m, rows, o = {}) {
   const top = Math.max(0.1, o.rate || 0, ...rows.map((x) => ((x.pv || 0) + (x.grid || 0)) / dt));
   const sMax = Math.max(1, top * 1000, ...rows.map((x) => x.sun || 0));
   // Nights a little darker, so "tonight" and "tomorrow" read at a glance.
-  const hr = (x) => Number(m.hm(x.t).slice(0, 2));
+  const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: P._haTz() });
+  const hr = (x) => Number(clock.format(new Date(x.t)));
   let night = "";
   for (let i = 0; i < n;) {
     const h = hr(rows[i]);
@@ -465,11 +466,11 @@ function history(P, ev, sc, m) {
     });
     (best < 0 ? loose : own[best]).push(r);
   }
-  // A night charge belongs to the morning it ends in: "tonight" for one begun at 23:30.
+  // A night charge belongs to the morning it ends in, also one begun at 23:30; over before midnight, it stays with its day.
   const title = (s) => {
     if (s.cur) return esc(t("x.h.now"));
     const h = hourOf(s.start), night = h >= 22 || h < 5;
-    const d = P._haDate(night && h >= 22 ? new Date(ms(s.start) + 3 * 3600e3).toISOString() : s.start);
+    const d = P._haDate(h >= 22 && P._haDate(s.end || s.start) !== P._haDate(s.start) ? new Date(ms(s.start) + 3 * 3600e3).toISOString() : s.start);
     const part = t(`x.h.p.${night ? "night" : h < 10 ? "morning" : h < 14 ? "midday" : h < 18 ? "afternoon" : "evening"}`);
     const day = new Date(`${d}T12:00:00Z`).toLocaleDateString(lc, { weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC" });
     const sun = s.kwh ? ((s.pv_kwh || 0) + (s.bat_kwh || 0)) / s.kwh : 0;
@@ -1236,7 +1237,7 @@ export const CARX_STYLE = `
 .xtabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;margin:10px 0 0;border-bottom:1px solid var(--rule)}
 .xtab{display:flex;justify-content:center;align-items:center;gap:7px;padding:6px 4px 7px;border:0;border-bottom:3px solid transparent;margin-bottom:-1px;background:none;color:var(--mute);font:inherit;font-size:14px;cursor:pointer;min-width:0}
 .xtab span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.xtab:hover{color:var(--ink)}.xtab[aria-selected=true]{color:var(--ev);border-bottom-color:var(--ev);font-weight:600}
+.xtab:hover{color:var(--ink)}.xtab[aria-selected=true]{color:color-mix(in srgb,var(--ev) 60%,var(--ink));border-bottom-color:var(--ev);font-weight:600}
 .xtabs.fold{border-bottom-color:transparent;margin-bottom:-8px}
 .xtab svg{flex:none}
 .xfold{justify-self:end;align-self:center;display:grid;place-items:center;width:30px;height:30px;margin-left:8px;padding:0;border:1px solid var(--rule);border-radius:10px;background:var(--surface);color:var(--mute);cursor:pointer}
@@ -1285,7 +1286,7 @@ export const CARX_STYLE = `
 .xsets{columns:2;column-gap:28px;padding-top:14px}
 .xsets>section{break-inside:avoid;margin-bottom:14px}
 .xsets>.w{--hue:var(--warnc)}.xsets>.e{--hue:var(--ev)}.xsets>.g{--hue:var(--grid)}.xsets>.p{--hue:var(--pv)}.xsets>.m{--hue:var(--mute)}
-.carset .xsets h4{display:flex;align-items:center;gap:7px;margin:0 0 5px;font-size:13px;color:var(--hue)}
+.carset .xsets h4{display:flex;align-items:center;gap:7px;margin:0 0 5px;font-size:13px;color:color-mix(in srgb,var(--hue) 60%,var(--ink))}
 .xrules{list-style:none;margin:0;padding:0 12px;border:1px solid var(--rule);border-radius:12px}
 .xrules>li{display:flex;flex-wrap:wrap;align-items:center;gap:5px 12px;min-height:50px;padding:8px 0;border-bottom:1px solid var(--rule)}
 .xrules>li:last-child{border-bottom:0}

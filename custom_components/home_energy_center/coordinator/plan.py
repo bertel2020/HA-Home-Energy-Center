@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+import asyncio
+from datetime import datetime, timedelta
 import time
 from typing import Any
 
@@ -21,7 +22,7 @@ from ..planner import (
     GREEN, STRATEGIES, SurplusHour, charge_schedule, plan_summary, next_appointment, range_km, slots_from_hours, soc_for_km,
     cautious_slots, sun_at_risk,
 )
-from .common import MIN_SWITCH_S, _LOGGER
+from .common import CALL_TIMEOUT_S, MIN_SWITCH_S, _LOGGER
 
 PREFERS = ("cheap", "sun", GREEN)  # what "smart" can put first
 
@@ -29,6 +30,14 @@ PREFERS = ("cheap", "sun", GREEN)  # what "smart" can put first
 SPARE_MIN = 30
 # With quarter-hour prices: at least half an hour between its own switches (less a tick's jitter).
 QUARTER_SWITCH_S = 1740
+# These act at once, without waiting for the hour or for the last switch: too low, short of time,
+# the goal reached (else it goes on from the grid past it), and off.
+AT_ONCE = ("min", "short", "done", "hold")
+
+
+def _this_hour() -> datetime:
+    """The hour going on, in UTC: in local time the hour repeated in autumn would count as one."""
+    return dt_util.as_utc(dt_util.now().replace(minute=0, second=0, microsecond=0))
 
 
 class PlanMixin:
@@ -218,7 +227,7 @@ class PlanMixin:
             elif not hist or not hist.get("hours"):
                 out["state"] = "no_forecast"
             else:
-                min_kwh = max(0.0, (min_soc - soc) / 100 * cap / self.eta()) if below_min else 0.0
+                min_kwh = max(0.0, (min_soc - soc) / 100 * cap / self.eta()) if below_min and cap else 0.0
                 price = self.price_eur_kwh()
                 if price is None:  # price sensor unavailable: never plan with free power
                     known = [h["price"] for h in hist["hours"] if h.get("price") is not None]
@@ -432,7 +441,8 @@ class PlanMixin:
             if self.own_control:
                 self.sched["mode"] = mode
             else:
-                await self.hass.services.async_call("select", "select_option", {"entity_id": entity_id, "option": mode}, blocking=True)
+                async with asyncio.timeout(CALL_TIMEOUT_S):  # one that hangs must not stop the scheduler for good
+                    await self.hass.services.async_call("select", "select_option", {"entity_id": entity_id, "option": mode}, blocking=True)
         except Exception as err:  # noqa: BLE001 - a failing wallbox integration must not break the Energy Center
             _LOGGER.warning("Could not switch %s to %s: %s", entity_id, mode, err)
             self._log("fail", to=mode, error=str(err)[:120])
@@ -443,7 +453,7 @@ class PlanMixin:
             self._log("mode", to=mode, frm=before, why=why, user=user or None, soc=None if soc is None else round(soc),
                       price=None if self.price_eur_kwh() is None else round(self.price_eur_kwh() * 100, 1))
         self.sched["last_set"] = mode
-        self._sched_hour = dt_util.now().replace(minute=0, second=0, microsecond=0)
+        self._sched_hour = _this_hour()
         self._sched_wrote = time.monotonic()
         await self._store.async_save(self.sched)
         if self.own_control:
@@ -505,7 +515,7 @@ class PlanMixin:
         self._sched_busy = True
         try:
             await self.async_history()  # the forecast also feeds the plan when no panel is open
-            if self.data is None:
+            if self.data is None or self.closing or not self.sched.get("auto"):  # switched off meanwhile
                 return
             cur = self.mode_now()
             if cur is None or not self.can_automate():
@@ -571,16 +581,16 @@ class PlanMixin:
             want = sched["now"]["mode"]
             if want == "pv":
                 want = self._pv_mode() or want
-            hour = now.replace(minute=0, second=0, microsecond=0)
+            hour = _this_hour()
             if want == cur:
                 self.sched["last_set"] = want
                 return
             quarters = bool((sched.get("plan") or {}).get("quarters"))
             if (self.sched.get("last_set") is not None and self._sched_hour == hour and not quarters
-                    and sched["now"]["why"] not in ("min", "short")):
+                    and sched["now"]["why"] not in AT_ONCE):
                 return  # one change per hour: no flapping when the forecast shifts
             wait = QUARTER_SWITCH_S if quarters else MIN_SWITCH_S
-            if (self._sched_hour is not None and self._sched_wrote is not None and sched["now"]["why"] not in ("min", "short")
+            if (self._sched_hour is not None and self._sched_wrote is not None and sched["now"]["why"] not in AT_ONCE
                     and time.monotonic() - self._sched_wrote < wait):
                 return  # not again within minutes of its own switch; a choice of the user acts right away
             if self.sched.get("restore") is None:

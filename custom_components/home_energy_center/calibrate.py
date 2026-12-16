@@ -133,6 +133,8 @@ def cautious(rows: dict[str, list[Any]], now: datetime, tz: tzinfo) -> tuple[flo
     if len(ratios) < CAUTIOUS_DAYS:
         return CAUTIOUS, len(ratios)
     mean = sum(ratios) / len(ratios)
+    if mean <= 0:  # not one of these days brought anything (snow, an inverter that is off)
+        return CAUTIOUS_LO, len(ratios)
     low = ratios[int(0.2 * (len(ratios) - 1))]
     return round(max(CAUTIOUS_LO, min(1.0, low / mean)), 2), len(ratios)
 

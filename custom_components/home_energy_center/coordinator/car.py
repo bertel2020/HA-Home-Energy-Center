@@ -226,7 +226,8 @@ class CarMixin:
         """For the panel: what was learned from the drives, and where the consumption comes from now."""
         v, n = self.consumption_learn.value()
         src = "sensor" if self._consumption_read() is not None else "learned" if v is not None else "fixed"
-        return {"learned": None if v is None else round(v, 1), "n": n, "from": src, "odometer": bool(self.conf.get(CONF_EV_ODOMETER))}
+        return {"learned": None if v is None else round(v, 1), "n": n, "from": src, "odometer": bool(self.conf.get(CONF_EV_ODOMETER)),
+                "cold": self.ev_consumption() != self.ev_consumption_base()}
 
     def ev_consumption(self, at: Any = None) -> float:
         """kWh/100 km at that time (now without one): more in the cold.

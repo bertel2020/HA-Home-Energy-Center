@@ -150,6 +150,13 @@ class Slot:
     price: float  # EUR/kWh from the grid
     end: datetime | None = None  # end of the hour or quarter hour it stands for
 
+    @property
+    def noise(self) -> float:
+        """What counts as nothing in this slot, in kWh. It shrinks with the time left: in the last
+        seconds of an hour hardly any energy fits in, and that must not read as "off"."""
+        length = (self.end - self.t).total_seconds() / 3600 if self.end is not None else 1.0
+        return MIN_SLOT_KWH * min(1.0, self.frac / length)
+
 
 # With quarter-hour prices a charge and a pause last at least this many quarters.
 MIN_RUN_QUARTERS = 2
@@ -208,13 +215,13 @@ def sun_at_risk(plan: dict[str, Any], max_kw: float, slots: list[Slot], share: f
     return round(max(0.0, risk - room), 2)
 
 
-def _used(p: dict[str, float]) -> bool:
-    return p["pv"] + p["grid"] > MIN_SLOT_KWH
+def _used(p: dict[str, float], noise: float) -> bool:
+    return p["pv"] + p["grid"] > noise
 
 
 def _fill_runs(
     order: list[tuple[float, int, str, float]], per: list[dict[str, float]], need: float,
-    value: dict[tuple[int, str], float], rank: dict[tuple[int, str], int],
+    value: dict[tuple[int, str], float], rank: dict[tuple[int, str], int], noise: list[float],
 ) -> tuple[list[dict[str, float]], float]:
     """Like the plain fill, but a new charge starts with two quarter hours at once.
 
@@ -229,7 +236,7 @@ def _fill_runs(
         best_of: dict[int, tuple[float, int, str, float]] = {}
         for b in free:
             best_of.setdefault(b[1], b)
-        on = [_used(p) for p in per]
+        on = [_used(p, n) for p, n in zip(per, noise)]
         moves: list[tuple[float, float, list[tuple[float, int, str, float]]]] = []
         for b in free:
             if any(on[max(0, b[1] - 1):b[1] + 2]):
@@ -256,14 +263,14 @@ def _fill_runs(
     return per, max(0.0, left)
 
 
-def _close_gaps(per: list[dict[str, float]], value: dict[tuple[int, str], float], caps: list[float]) -> None:
+def _close_gaps(per: list[dict[str, float]], value: dict[tuple[int, str], float], caps: list[float], noise: list[float]) -> None:
     """A pause of one quarter hour between two charges: shift one of them into it.
 
     The quarter at the far end of the charge before or after moves into the gap, the worse of the
     two; only grid energy can move, as the sun comes when it comes.
     """
     for gap in range(1, len(per) - 1):
-        on = [_used(p) for p in per]
+        on = [_used(p, n) for p, n in zip(per, noise)]
         if on[gap] or not (on[gap - 1] and on[gap + 1]):
             continue
         ends = []
@@ -271,7 +278,7 @@ def _close_gaps(per: list[dict[str, float]], value: dict[tuple[int, str], float]
             i = gap + step
             while 0 <= i + step < len(per) and on[i + step]:
                 i += step
-            if per[i]["pv"] <= MIN_SLOT_KWH and per[i]["grid"] <= caps[gap] + 1e-9:
+            if per[i]["pv"] <= noise[i] and per[i]["grid"] <= caps[gap] + 1e-9:
                 ends.append((value.get((i, "grid"), 0.0), i))
         if ends:
             i = max(ends)[1]
@@ -311,9 +318,9 @@ def charge_schedule(
     for i, sl in enumerate(slots):
         cap = max_kw * sl.frac
         pv = min(sl.surplus_w / 1000 * sl.frac, cap) if sl.surplus_w >= min_pv_kw * 1000 else 0.0
-        if pv > MIN_SLOT_KWH:
+        if pv > sl.noise:
             blocks.append((feed_in, i, "pv", pv))
-        if cap - pv > MIN_SLOT_KWH:
+        if cap - pv > sl.noise:
             blocks.append((sl.price, i, "grid", cap - pv))
 
     def fill(order: list[tuple[float, int, str, float]], per: list[dict[str, float]] | None = None,
@@ -355,8 +362,8 @@ def charge_schedule(
             value = {(b[1], b[2]): 0.0 if b[2] == "pv" else dirt[b[1]] + 1.0 for b in blocks}
         else:
             value = {k: float(n) for k, n in rank.items()}
-        per, short = _fill_runs(order, per, need_kwh - first + short_min, value, rank)
-        _close_gaps(per, value, [max_kw * sl.frac for sl in slots])
+        per, short = _fill_runs(order, per, need_kwh - first + short_min, value, rank, [sl.noise for sl in slots])
+        _close_gaps(per, value, [max_kw * sl.frac for sl in slots], [sl.noise for sl in slots])
     else:
         per, short = fill(order, per, need_kwh - first + short_min)
     # Reference: charge as early as possible, solar first within an hour.
@@ -364,7 +371,7 @@ def charge_schedule(
     out_slots: list[dict[str, Any]] = []
     for p, sl in zip(per, slots):
         kwh = p["pv"] + p["grid"]
-        mode = "now" if p["grid"] > MIN_SLOT_KWH else "pv" if p["pv"] > MIN_SLOT_KWH else "off"
+        mode = "now" if p["grid"] > sl.noise else "pv" if p["pv"] > sl.noise else "off"
         out_slots.append({
             "t": sl.t.isoformat(), "day": sl.day, "hour": sl.hour, "kwh": round(kwh, 2), "pv_kwh": round(p["pv"], 2),
             "grid_kwh": round(p["grid"], 2), "price": round(sl.price, 4), "surplus": round(sl.surplus_w), "mode": mode,

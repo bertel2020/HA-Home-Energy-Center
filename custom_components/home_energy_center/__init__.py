@@ -9,7 +9,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.typing import ConfigType
 
 from .const import CONF_FORECAST_SOURCES, DOMAIN, SIGNAL_UPDATE
-from . import repairs
+from . import notes
 from .history import async_dashboard_sources
 from .roles import migrate_mapping
 from .coordinator import HomeEnergyCenterConfigEntry, HomeEnergyCenterCoordinator
@@ -71,7 +71,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: HomeEnergyCenterConfigE
         await coordinator.async_house_release("disabled")
         await coordinator.async_bank_let_go("disabled")
         await coordinator.async_let_go("disabled")
+        notes.remove_all(hass, entry.entry_id)
     coordinator.closing = True
+    await coordinator.async_save_schedule()
     await coordinator.async_save_sessions()
     await coordinator.async_save_counters()
     # Home Assistant drops runtime_data after the unload: kept here in case the entry is removed next.
@@ -81,6 +83,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: HomeEnergyCenterConfigE
         if entry.disabled_by:
             async_remove_panel(hass)
         async_dispatcher_send(hass, SIGNAL_UPDATE)
+    else:
+        coordinator.closing = False  # still loaded: it goes on
     return unloaded
 
 
@@ -94,8 +98,9 @@ async def async_remove_entry(hass: HomeAssistant, entry: HomeEnergyCenterConfigE
         await coordinator.async_house_release("removed")
         await coordinator.async_bank_let_go("removed")
         await coordinator.async_let_go("removed", unloaded=True)
+        await coordinator.async_forget_control()
     async_remove_panel(hass)
-    repairs.remove_all(hass, entry.entry_id)
+    notes.remove_all(hass, entry.entry_id)
 
 
 async def _async_reload(hass: HomeAssistant, entry: HomeEnergyCenterConfigEntry) -> None:

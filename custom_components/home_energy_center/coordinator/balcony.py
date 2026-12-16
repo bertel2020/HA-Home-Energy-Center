@@ -17,7 +17,7 @@ from ..const import (
     CONF_BALCONY_PV, CONF_BALCONY_RESERVE, CONF_BALCONY_SOC, CONF_BALCONY_TEMP,
 )
 from ..bank import BankHour, control_option, decide as bank_decide, full_level, let_go_option, plan_day, plan_rows
-from .. import noxcast, repairs
+from .. import notes, noxcast
 from ..history import async_entry_forecast
 from ..roles import bank_power
 from ..planner import hours_until_reserve
@@ -264,7 +264,7 @@ class BalconyMixin:
             key = CONF_BALCONY_MODE if foreign.get("what") == "mode" else CONF_BALCONY_OUTPUT
             eid = self.conf.get(key)
             want = {"entity": self.name_of(eid) if eid else ""}
-        repairs.sync_bank(self.hass, self.config_entry.entry_id, want, self._bank_issue)
+        notes.sync_bank(self.hass, self.config_entry.entry_id, want, self._bank_issue)
 
     def _bank_ctl(self) -> dict[str, Any]:
         """The control's side of the panel state."""
@@ -305,12 +305,15 @@ class BalconyMixin:
         if self._bank_fail == "mode":
             self._bank_fail = None
         last = self._bank_step.last
-        w = self._bank_step.want(mono, max(lo, target_w), out_max)
+        w = self._bank_step.want(mono, max(lo, target_w), out_max, lo)
         if w is None:
             return
         ok = await self._async_call(c[CONF_BALCONY_OUTPUT].split(".", 1)[0], "set_value",
                                     {"entity_id": c[CONF_BALCONY_OUTPUT], "value": round(w / factor, 3)})
         if ok:
+            if not self._bank_watch.sent:
+                # The entity may come back once with what stood there before: that is nobody else.
+                self._bank_watch.note_sent(mono, value)
             self._bank_watch.note_sent(mono, w)
             self._bank_grid.clear()  # the house sees the new output at once: start the mean anew
             self._bank_fail = None

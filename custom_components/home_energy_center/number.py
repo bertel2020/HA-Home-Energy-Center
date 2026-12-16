@@ -54,7 +54,7 @@ class TargetLevelNumber(CoordinatorEntity[HomeEnergyCenterCoordinator], NumberEn
 
     _attr_has_entity_name = True
     _attr_translation_key = "ev_target"
-    _attr_native_min_value = 0
+    _attr_native_min_value = 10  # as on the Auto page
     _attr_native_max_value = 100
     _attr_native_step = 1
     _attr_native_unit_of_measurement = PERCENTAGE

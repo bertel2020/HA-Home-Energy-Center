@@ -182,15 +182,21 @@ class WallboxMixin:
             return False  # the switch did not take: charge on the phases there are
         cur = self.phases_now()
         want = self._charger.phases(mode=mode, now=now, avail_w=avail, current=cur, min_a=min_a)
-        if want == cur:
-            self._phase_sent, self._phase_tries, self._phase_wait = None, 0, None
-            return False
-        if self._phase_sent is not None and self._phase_sent[0] == want:
-            if now - self._phase_sent[1] < SETTLE_S:
+        # Against what was sent, not against what is wanted: in the pause after a switch the sun
+        # modes want the phases there are, and that is no sign that the switch took.
+        if self._phase_sent is not None:
+            sent, at = self._phase_sent
+            if cur == sent:
+                self._phase_sent, self._phase_tries = None, 0
+            elif now - at >= SETTLE_S:
+                self._phase_sent = None  # sent and not shown: that try failed
+                if self._phase_failed(now, sent, cur):
+                    return False
+            elif want == sent:
                 return True  # sent: the wallbox has not shown it yet
-            self._phase_sent = None  # sent and not shown: that try failed
-            if self._phase_failed(now, want, cur):
-                return False
+        if want == cur:
+            self._phase_wait = None
+            return False
         power = self.inputs.ev if self.inputs is not None else None
         if power is None:
             self._phase_wait = None
@@ -257,6 +263,8 @@ class WallboxMixin:
         return "stop" if what == "min" and self.no_current_fits() else what
 
     async def _on_ha_stop(self, _event: Event) -> None:
+        self._house_done = True  # the tick goes on while Home Assistant stops: it must not take them again
+        await self.async_save_sessions()
         await self.async_house_release("ha_stop")
         await self.async_bank_let_go("ha_stop")
         await self.async_let_go("ha_stop")
@@ -356,6 +364,10 @@ class WallboxMixin:
             self._failsafe, self._failsafe_try = want, None
         else:
             self._failsafe, self._failsafe_try = None, mono
+
+    def _beat_due(self, now: float) -> bool:
+        """The wallbox's failsafe is armed and has not heard from the Energy Center for a while."""
+        return bool(self._failsafe and self._failsafe[0]) and (self._beat is None or now - self._beat >= FAILSAFE_BEAT_S)
 
     def _settling(self, now: float) -> bool:
         """Right after a start: the plan's goal is not known yet, so a running charge must not stop."""
@@ -536,10 +548,13 @@ class WallboxMixin:
                     # A wallbox that keeps a lower current of its own (cable, switch, its app) is told
                     # AMPS_TRIES times, then left alone until the Energy Center wants another current. One
                     # that would charge with more is told every time.
-                    if n < AMPS_TRIES or over:
+                    # Its failsafe still has to hear from the Energy Center, or it falls back on its own.
+                    beat = self._beat_due(now)
+                    if n < AMPS_TRIES or over or beat:
                         if await self._async_call(st.domain, "set_value", {"entity_id": cur_id, "value": d.amps}):
                             self._amps_tries, self._amps_failed = (d.amps, n + 1), 0
-                            self._watch.sent_amps(now, d.amps)
+                            if n < AMPS_TRIES or over:
+                                self._watch.sent_amps(now, d.amps)
                             self._beat = now
                         else:
                             failed = True
@@ -557,7 +572,7 @@ class WallboxMixin:
                     self._amps_tries = (0, 0)
                     if self._watch.amps is None or abs(self._watch.amps - d.amps) >= 0.5:
                         self._watch.sent_amps(now, d.amps)  # already set: what the wallbox should keep
-                    elif self._failsafe and self._failsafe[0] and (self._beat is None or now - self._beat >= FAILSAFE_BEAT_S):
+                    elif self._beat_due(now):
                         # The same current again: the wallbox's failsafe counts the time since the last command.
                         if await self._async_call(st.domain, "set_value", {"entity_id": cur_id, "value": d.amps}):
                             self._beat = now
@@ -574,7 +589,7 @@ class WallboxMixin:
             fail = "range" if conflict and d.on else "current" if over and (failed or held) else None
             if d.on and no_current and not conflict:
                 pass  # no start without a current to set; a running charge goes on
-            elif not d.on and is_on is not False and settling:
+            elif not d.on and is_on is not False and settling and not (self._load_held or {}).get("stopped"):
                 pass  # the plan's goal may be higher than the target: wait for it before stopping
             elif on and self.closing:
                 pass  # being handed back while this tick was under way: no start any more
@@ -610,7 +625,12 @@ class WallboxMixin:
         if bank is not None and bank > 0:
             # Solar power the storage passes on is as good for the car as any other: only its battery counts.
             bank = max(0.0, bank - max(0.0, inp.pv.get(inp.bank_pv) or 0.0))
-        return available_w(inp.ev, inp.grid, inp.battery, self.battery_helps(), bank, self.bank_helps()), full
+        ev = inp.ev
+        if ev is None and self._charger_is_on():
+            # No reading while it charges: what it was told to take. Counted as nothing, the car's own
+            # use would look like missing sun and stop the charge again and again.
+            ev = (self._number(c.get(CONF_EV_CURRENT)) or 0.0) * VOLTS * self.phases_now()
+        return available_w(ev, inp.grid, inp.battery, self.battery_helps(), bank, self.bank_helps()), full
 
     def _hold_to_limit(self, d: Decision, cap: float, min_a: int, max_a: int) -> Decision:
         """Stop a charge the load limit leaves no room for, and note what it holds back."""

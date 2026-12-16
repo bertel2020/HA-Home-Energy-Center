@@ -6,6 +6,7 @@ from __future__ import annotations
 from homeassistant.components.select import SelectEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -57,6 +58,8 @@ class ChargingStrategySelect(_ScheduleSelect):
         return self.coordinator.choice()
 
     async def async_select_option(self, option: str) -> None:
+        if not self.coordinator.can_automate():
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="not_controllable")
         await self.coordinator.async_set_schedule({"auto": True, "choice": option})
 
 
@@ -81,7 +84,11 @@ class SpeedSelect(_ScheduleSelect):
     """How fast "now" charges: the smallest current (more with sun) or full power."""
 
     _attr_translation_key = "ev_speed"
-    _attr_options = ["slow", "fast"]
+
+    @property
+    def options(self) -> list[str]:
+        """A fixed current is set in the panel, where its amps are; here it only shows."""
+        return ["slow", "fast", *(["fixed"] if self.current_option == "fixed" else [])]
 
     @property
     def current_option(self) -> str:

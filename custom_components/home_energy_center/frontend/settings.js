@@ -14,7 +14,9 @@ const errText = (t, code, f) => { if (code === "invalid" && f?.t === "num") retu
 const POWER_UNITS = ["W", "kW", "MW"];
 const PRICE_UNITS = ["eur/kwh", "€/kwh", "ct/kwh", "cent/kwh", "c/kwh", "eur/mwh", "€/mwh"];
 const unitOf = (st) => String(st?.attributes?.unit_of_measurement ?? "");
-const own = (id) => id.includes("home_energy_center");
+// By the entity registry: entity ids can be renamed, or stem from an earlier name of the integration.
+let registry = null;
+const own = (id) => (registry?.[id]?.platform ? registry[id].platform === "home_energy_center" : id.includes("home_energy_center"));
 const setting = (id) => /^(sensor|number|input_number)\./.test(id) && !own(id);
 const textSensor = (id, st) => id.startsWith("sensor.") && !unitOf(st) && !own(id);
 
@@ -319,7 +321,7 @@ export const SETTINGS_STYLE = `
 .set .intro p{margin:0;font-size:14px;color:var(--mute)}.set .intro p.gap{color:var(--warnc)}
 /* Jump bar: one button per card, sticky under the header; a dot marks a card with a gap. */
 .set .jump{position:sticky;top:var(--header-height,56px);z-index:3;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -4px;padding:8px 4px;background:var(--page)}
-.set .jump::-webkit-scrollbar{display:none}
+.set .jump::-webkit-scrollbar{display:none}.set .jump.more{mask-image:linear-gradient(90deg,#000 calc(100% - 44px),transparent)}
 .set .jump button{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:99px;border:1px solid var(--rule);background:var(--surface);color:var(--mute);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
 .set .jump button:hover{border-color:var(--rule-strong);color:var(--ink)}
 .set .jump i{width:7px;height:7px;border-radius:50%;background:var(--warnc)}
@@ -400,7 +402,8 @@ export const SETTINGS_STYLE = `
 .st-foot{margin-top:auto;display:flex;flex-direction:column;gap:3px;min-width:0}
 .st-val{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .st-val.st-long{font-size:14px;line-height:1.3;white-space:normal;overflow-wrap:break-word}
-.st-val small{font-size:12px;font-weight:500;color:var(--faint)}
+.st-val small{font-size:12px;font-weight:500;color:var(--faint)}.st-val small i{font-style:normal}
+@media(max-width:600px){.st-val small{display:block}.st-val small i{display:none}}
 .st-meta{font-size:11.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .st-meta.st-two{white-space:normal}
 .st-meta.st-gap{color:var(--warnc);font-style:normal;font-weight:500}
@@ -559,10 +562,10 @@ export class SettingsView {
       if (this.openKey && !this.dlg && !path.some((n) => n.classList?.contains("ep"))) this._close();
     };
     host.getRootNode().addEventListener("pointerdown", this._outside, { signal: ctx.signal });
-    window.addEventListener("pagehide", () => this._keep(), { signal: ctx.signal });
+    ctx.global(window, "pagehide", () => this._keep());
   }
 
-  get hass() { return this.ctx.hass(); }
+  get hass() { const h = this.ctx.hass(); registry = h?.entities; return h; }
 
   get t() { return this.ctx.t; }
 
@@ -600,7 +603,7 @@ export class SettingsView {
     } catch (err) {
       this.loadError = err?.message || String(err);
     }
-    this.render();
+    this._renderLoaded();
     this._openWanted();
     this.archive.load().then(() => this._refresh());
     this.forecast.load().then(() => this._refresh());
@@ -610,8 +613,11 @@ export class SettingsView {
     } catch {
       this.suggestion = {};
     }
-    this.render();
+    this._renderLoaded();
   }
+
+  // An open dialog is left alone: redrawing it would take the focus out of the field in use.
+  _renderLoaded() { if (this.dlg) this._renderPage(); else this.render(); }
 
   _empty(k) {
     const v = this.draft?.[k];
@@ -742,6 +748,17 @@ export class SettingsView {
     // How the Energy Center looks on this device: not saved with the settings, so it comes last, apart from them.
     // It is one element that survives renders.
     if (this.ctx.top) h.querySelector(".lookslot").replaceWith(this.ctx.top);
+    this._wireJump();
+  }
+
+  // The jump bar fades out at its end while there is more to scroll to.
+  _wireJump() {
+    const nav = this.page.querySelector(".jump");
+    if (!nav) return;
+    const mark = () => nav.classList.toggle("more", nav.scrollWidth - nav.clientWidth - nav.scrollLeft > 4);
+    nav.addEventListener("scroll", mark, { passive: true });
+    this._jumpRo?.disconnect();
+    (this._jumpRo = new ResizeObserver(mark)).observe(nav);
   }
 
   _section(s) {
@@ -981,7 +998,7 @@ export class SettingsView {
     if (!st || ["unavailable", "unknown"].includes(st.state)) return plain;
     // A weather entity's state is the sky; what the Energy Center reads is its temperature.
     const temp = k === "ev_weather" && id.startsWith("weather.") ? Number(st.attributes.temperature ?? NaN) : NaN;
-    if (Number.isFinite(temp)) return { val: `${temp.toLocaleString(this._locale, { maximumFractionDigits: 1 })} ${st.attributes.temperature_unit || "°C"}` };
+    if (Number.isFinite(temp)) return { val: `${temp.toLocaleString(this._locale, { maximumFractionDigits: 1 }).replace("-", "−")} ${st.attributes.temperature_unit || "°C"}` };
     // With a phase switch the Energy Center picks the phases itself; the state of the moment is no setting.
     if (k === "ev_phase_switch") return { val: t("set.tile.ph.both"), long: true };
     const read = { ev_connected: [plugState, "plug"], ev_enable: [onOff, "en"], ev_fault: [onOff, "fault"] }[k], v = read?.[0](st);
@@ -1021,7 +1038,7 @@ export class SettingsView {
     const gone = !bad && this._deviceGone(id);
     const msg = bad ? errText(t, this.errors[s.list] || this.errors[bad], FIELDS[bad]) : gone ? t("set.tile.gone") : counted ? t("set.cm.month", { v: this.ctx.kwh(counted.month, 0) }) : id;
     return `<button type="button" class="st-tile${bad ? " bad" : ""}" data-tile="${esc(`${s.id}|=${id}`)}" aria-haspopup="dialog"><i></i><span class="st-body"><span class="st-head">${this.ctx.icon(this.draft.icons?.[id] || this.ctx.sym(s.list, id))}<b>${esc(this._shown(id))}</b></span>`
-      + `<span class="st-foot"><span class="st-val">${esc(this._val(id))}${counted ? ` <small>· ${esc(t("set.cm.today", { v: this.ctx.kwh(counted.today) }))}</small>` : ""}</span><span class="st-meta${bad ? " st-err" : gone ? " st-gap" : ""}">${esc(msg)}</span></span></span></button>`;
+      + `<span class="st-foot"><span class="st-val">${esc(this._val(id))}${counted ? ` <small><i>· </i>${esc(t("set.cm.today", { v: this.ctx.kwh(counted.today) }))}</small>` : ""}</span><span class="st-meta${bad ? " st-err" : gone ? " st-gap" : ""}">${esc(msg)}</span></span></span></button>`;
   }
 
   _deviceGone(id) { return !this.hass.states[id] || this._extraKeys(id).some((k) => this._gone(k)); }
@@ -1337,7 +1354,7 @@ export class SettingsView {
     if (!st) return this.t("set.gone");
     if (st.state === "unavailable" || st.state === "unknown") return "–";
     const u = unitOf(st), n = Number(st.state);
-    return Number.isFinite(n) ? `${n.toLocaleString(this._locale, { maximumFractionDigits: 2 })}${u ? ` ${u}` : ""}` : this.hass.formatEntityState?.(st) ?? st.state;
+    return Number.isFinite(n) ? `${n.toLocaleString(this._locale, { maximumFractionDigits: Math.abs(n) >= 100 ? 0 : 2 }).replace("-", "−")}${u ? ` ${u}` : ""}` : this.hass.formatEntityState?.(st) ?? st.state;
   }
 
   // The name shown in the Energy Center: an own name if one is set, otherwise the entity's.
@@ -1667,6 +1684,7 @@ export class SettingsView {
     if (Object.keys(names).length) out.names = names;
     this.busy = true;
     this.render();
+    const sent = structuredClone(this.draft);
     try {
       const send = () => this.hass.callWS({ type: "home_energy_center/config/set", config: out });
       let r = await send();
@@ -1674,7 +1692,13 @@ export class SettingsView {
       if (!r.ok && errs.length && errs.every((k) => k in hidden)) { out = shown; r = await send(); }
       if (r.ok) {
         this.saved = flatten(out);
+        // What was changed while it was being saved stays, as a new change.
+        const now = this.draft;
         this.draft = flatten(out);
+        for (const k of new Set([...Object.keys(now), ...Object.keys(sent)])) {
+          if (JSON.stringify(now[k]) === JSON.stringify(sent[k])) continue;
+          if (k in now) this.draft[k] = now[k]; else delete this.draft[k];
+        }
         this.errors = {};
         if (r.not_released) this.ctx.toast(r.not_released.map((x) => this.t(`set.lost.${x}`)).join(" "), true);
         else this.ctx.toast(this.t(r.changed ? "set.saved" : "set.noChange"));

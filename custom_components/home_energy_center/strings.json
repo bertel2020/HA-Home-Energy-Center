@@ -171,7 +171,8 @@
         "name": "Charge now",
         "state": {
           "slow": "Dynamic",
-          "fast": "Fast"
+          "fast": "Fast",
+          "fixed": "Fixed current"
         }
       },
       "ev_mode": {

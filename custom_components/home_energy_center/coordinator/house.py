@@ -13,9 +13,10 @@ from homeassistant.util import dt as dt_util
 from ..const import (
     CONF_BATTERY_SOC_LIMIT,
     CONF_BATTERY_CHARGE_MAX_SOC, CONF_BATTERY_CHARGE_POWER, CONF_BATTERY_GRID_CHARGE, CONF_BATTERY_LOCK, CONF_BATTERY_POWER,
-    CONF_BATTERY_RESERVE, CONF_BATTERY_SPREAD, CONF_EV_POWER, CONF_SWITCH_DEVICES, CONF_SWITCHED, DEFAULT_BATTERY_CHARGE_POWER,
+    CONF_BATTERY_RESERVE, CONF_BATTERY_SPREAD, CONF_EV_CAR_LIMIT, CONF_EV_POWER, CONF_EV_START_DELAY, DEFAULT_EV_START_DELAY, CONF_SWITCH_DEVICES, CONF_SWITCHED, DEFAULT_BATTERY_CHARGE_POWER,
     DEFAULT_BATTERY_RESERVE, DEFAULT_BATTERY_SPREAD_CT, DEFAULT_DEVICE_MIN_OFF, DEFAULT_DEVICE_MIN_ON,
 )
+from ..charger import IDLE_W
 from ..homecontrol import Car, Device, HomeHour, allocate, lock_wanted, plan_grid_charge
 from .common import _LOGGER
 
@@ -28,6 +29,12 @@ DEVICE_OFF_S = 180
 DEVICE_STEP_S = 60
 # Grid charging stopped by the load limit waits this long before it starts again.
 CHARGE_REST_S = 300
+# Grid charging runs, and rests, at least this long: the load of the hour going on swings the plan.
+CHARGE_HOLD_S = 600
+# A car that could have the sun and takes none (asleep, full by its own limit) has this long after
+# the start delay. Then the devices get the sun, and after CAR_AGAIN_S the car is asked again.
+CAR_IDLE_S = 300
+CAR_AGAIN_S = 3600
 # A device above this takes three phases.
 ONE_PHASE_W = 3700
 # A state may follow a command this late before it counts as changed by someone else.
@@ -188,7 +195,7 @@ class HouseMixin:
         self.async_update_listeners()
 
     async def async_house_tick(self) -> None:
-        if self.closing or self._house_lock.locked() or self.inputs is None:
+        if self.closing or self._house_done or self._house_lock.locked() or self.inputs is None:
             return
         async with self._house_lock:
             before = (dict(self._house_records()), self._house_view)
@@ -245,6 +252,23 @@ class HouseMixin:
         hour = now.replace(minute=0, second=0, microsecond=0)
         return any(datetime.fromisoformat(p["t"]) <= hour for p in plan), plan
 
+    def _charge_held(self, now: float, want: bool, on: bool) -> bool:
+        """Grid charging with a minimum run and rest, so a kettle does not switch it every 30 s.
+
+        It ends at once when the battery is full enough or the hour it was started in is over.
+        """
+        hour = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+        if on != self._charge_was:
+            self._charge_was, self._charge_since, self._charge_hour = on, now, hour
+        since = self._charge_since
+        if want == on or since is None or now - since >= CHARGE_HOLD_S:
+            return want
+        if on:
+            soc = self.inputs.battery_soc if self.inputs else None
+            top = min(float(self.conf.get(CONF_BATTERY_CHARGE_MAX_SOC, 100)), float(self.settings().get(CONF_BATTERY_SOC_LIMIT) or 100))
+            return hour == self._charge_hour and soc is not None and soc < top
+        return False
+
     async def _async_house_battery(self, now: float) -> None:
         c = self.conf
         records = self._house_records()
@@ -261,8 +285,13 @@ class HouseMixin:
         inp, snap = self.inputs, self.data
         charge, plan = False, []
         if charge_id:
-            await self.async_history()
-            charge, plan = self._grid_charge_now()
+            try:
+                await self.async_history()
+                charge, plan = self._grid_charge_now()
+            except Exception:  # noqa: BLE001 - no plan: hand back, and go on with the devices
+                _LOGGER.warning("Could not plan grid charging", exc_info=True)
+                charge, plan = False, []
+            charge = self._charge_held(now, charge, "charge" in records)
         limited = False
         if self.load_limited:
             room = self.load_room()
@@ -307,6 +336,27 @@ class HouseMixin:
         watts = self._watts(x.get("sensor"))
         return watts if watts is not None else float(x.get("power") or 0)
 
+    def _car_takes_none(self, now: float, wants: bool) -> bool:
+        """The car had sun enough for a while and took nothing: the devices may have it."""
+        inp = self.inputs
+        if not wants or (inp.ev or 0.0) >= IDLE_W:
+            self._car_idle = self._car_passed = None
+            return False
+        if self._car_passed is not None:
+            if now - self._car_passed < CAR_AGAIN_S:
+                return True
+            self._car_idle = self._car_passed = None
+        if self._car_idle is None:
+            exported = -(inp.grid or 0.0) - max(0.0, inp.battery or 0.0)
+            if max(self.surplus_w or 0.0, exported) >= self.ev_min_pv_kw() * 1000:
+                self._car_idle = now
+            return False
+        delay = 60 * float(self.conf.get(CONF_EV_START_DELAY, DEFAULT_EV_START_DELAY))
+        if now - self._car_idle < delay + CAR_IDLE_S:
+            return False
+        self._car_passed = now
+        return True
+
     def _car_for_devices(self) -> Car:
         inp = self.inputs
         if not self.conf.get(CONF_EV_POWER) or inp is None:
@@ -314,6 +364,9 @@ class HouseMixin:
         by_sun = self.mode_now() in ("pv", "minpv", "smart") and self.ev_connected() is not False
         target = self.ev_target()
         done = inp.ev_soc is not None and target is not None and inp.ev_soc >= target - 0.5
+        limit = self._number(self.conf.get(CONF_EV_CAR_LIMIT))  # the car stops there on its own
+        done = done or (inp.ev_soc is not None and limit is not None and inp.ev_soc >= limit - 1)
+        done = done or self._car_takes_none(time.monotonic(), by_sun and not done)
         return Car(by_sun=by_sun, w=inp.ev or 0.0, wants=by_sun and not done and self.ev_connected() is not False,
                    min_w=self.ev_min_pv_kw() * 1000, max_w=self.ev_max_kw() * 1000)
 
@@ -325,7 +378,7 @@ class HouseMixin:
             eid = key[4:]
             if self._taken_over(key):
                 await self._async_let_go_of(key)
-            elif not on or eid not in ids:
+            elif not on or eid not in ids or not self._device_conf(eid).get("power"):
                 await self._async_hand_back(key)
         if not ids:
             return
@@ -410,3 +463,9 @@ class HouseMixin:
         self._house_stepped = 0.0
         self._house_lock_until = 0.0
         self._charge_rest = 0.0
+        self._charge_was = False  # grid charging ran at the last look, since when and in which hour
+        self._charge_since: float | None = None
+        self._charge_hour: datetime | None = None
+        self._car_idle: float | None = None  # since then the car has sun enough and takes nothing
+        self._car_passed: float | None = None  # since then its sun goes to the devices
+        self._house_done = False  # handed back for good: Home Assistant stops

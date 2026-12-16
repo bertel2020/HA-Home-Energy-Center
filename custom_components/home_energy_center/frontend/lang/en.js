@@ -110,7 +110,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "x.r.loss": "Charging loss", "x.r.lossLearn": "Learn again",
   "x.r.lossPh": ({ ph, p, n }) => `${ph === 1 ? "1 phase" : `${ph} phases`} ${p} % (${n === 1 ? "1 charge" : `${n} charges`})`,
   "x.r.lossLearned": ({ by }) => `Learned from the charges: ${by}. Plan, duration and cost count with it.`,
-  "x.r.cons": "Consumption", "x.r.consSensor": "Reported by the car",
+  "x.r.cons": "Consumption", "x.r.consSensor": "Reported by the car.", "x.r.consCold": "Raised for the cold right now.",
   "x.r.consLearned": ({ n }) => `Learned from ${n} drives, in mild weather. In the cold the Energy Center counts more.`,
   "x.r.consNone": ({ n }) => `Not learned yet (${n} of 3 drives), until then the value from the settings.`, "x.r.consHow": "Learned from the charge level and odometer between unplugging and plugging in.",
     "set.f.ev_odometer": "Odometer", "set.h.ev_odometer": "Optional. With it the Energy Center learns the consumption from your drives: the charge level when unplugged against the one when plugged in again, over the km driven. From 3 drives it replaces the fixed value, but not a consumption sensor of the car.",
@@ -454,7 +454,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "set.f.ev_car_limit": "Charge limit in the car", "set.h.ev_car_limit": "The limit set in the car itself, for example from the maker's integration or from evcc. When it is below the charge target, the car stops earlier, unless the Energy Center may raise it.",
   "bar.goalDep": "goal for departure", "bar.goalApp": "charge target", "bar.carLimit": ({ p }) => `Limit ${p}`, "bar.min": ({ p }) => `Min. ${p}`, "bar.letGo": ({ p }) => `Let go to set ${p}`, "bar.set": ({ p }) => `${p} set`,
   "bar.done": "Goal reached", "bar.dep": ({ when }) => `Departure ${when}`, "bar.noDep": "No departure planned", "bar.ready": ({ at }) => `ready about ${at}`, "bar.buffer": ({ d }) => `${d} to spare`, "bar.tooLate": "cutting it close", "bar.late": ({ p }) => `only reaches ${p} by then`, "bar.wanted": ({ p }) => `wished ${p}`, "bar.since": ({ p, at }) => `+${p} since ${at}`,
-  "bar.s.need": "Missing", "bar.s.dur": "Charging time", "bar.s.from": "from", "bar.s.cost": "Cost", "bar.s.since": ({ at }) => `Charged since ${at}`, "bar.s.left": "Time left", "bar.pill.from": ({ at }) => `charges from ${at}`, "bar.pill.sun": "Charging with solar",
+  "bar.s.need": "Missing", "bar.s.dur": "At full power", "bar.s.from": "from", "bar.s.cost": "Cost", "bar.s.since": ({ at }) => `Charged since ${at}`, "bar.s.left": "Time left", "bar.pill.from": ({ at }) => `charges from ${at}`, "bar.pill.sun": "Charging with solar",
   "bar.limitLow": ({ car, goal }) => `The car itself only charges to ${car}. Raise the limit in the car for ${goal}.`,
 
   "bar.applyDep": ({ p }) => `Use ${p} for the departure`, "bar.applyEnt": ({ p }) => `Set charge target to ${p}`,
@@ -488,7 +488,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "set.sug.done": ({ n }) => `${n} ${n === 1 ? "field" : "fields"} filled in. Please check and save.`,
   "set.err.duplicate": "This sensor is already assigned to another role.",
   "set.err.needs_enable": "The charging current needs a switch or a button to start.", "set.err.needs_current": "Starting needs the wallbox's charging current.", "set.err.needs_disable": "A start button needs a button to stop.",
-  "chart.own": ({ p }) => `${p} % own power`, "chart.aria": "Energy by source", "chart.sum": ({ total, peak, at }) => `Total ${total}, peak ${peak} at ${at}`, "sched.sum": ({ total, peak, at }) => `Total ${total}, peak ${peak} at ${at}`, "soc.sum": ({ min, max }) => `Charge between ${min} and ${max}`,
+  "chart.own": ({ p }) => `${p} % own power`, "chart.aria": "Energy by source", "chart.sum": ({ total, peak, at }) => `Total ${total}, peak ${peak} (${at})`, "sched.sum": ({ total, peak, at }) => `Total ${total}, peak ${peak} (${at})`, "soc.sum": ({ min, max }) => `Charge between ${min} and ${max}`,
   "bal.cmp": ({ d, m }) => (d > 0 ? `${d} points more than in ${m}` : `${-d} points less than in ${m}`), "bal.own": ({ p }) => `${p} own power`, "bal.since": ({ x }) => `recorded since ${x}`, "bal.batOut": "From the battery", "bal.batIn": ({ x }) => `${x} charged`, "bal.none": "none", "day.saveToday": ({ x }) => `Solar has saved ${x} so far today`, "day.saveYesterday": ({ x }) => `Solar saved ${x} yesterday`,
 
   // ---------- charging plan ----------

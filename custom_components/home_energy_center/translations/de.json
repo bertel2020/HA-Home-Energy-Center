@@ -171,7 +171,8 @@
         "name": "Sofort-Laden",
         "state": {
           "slow": "Dynamisch",
-          "fast": "Schnell"
+          "fast": "Schnell",
+          "fixed": "Fester Strom"
         }
       },
       "ev_mode": {

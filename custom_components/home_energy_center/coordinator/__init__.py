@@ -34,7 +34,7 @@ from ..const import (
 from ..bank import Smooth, Stepper, Watch as BankWatch
 from ..calibrate import ForecastLog
 from ..carstate import Consumption, Efficiency, Energy, Meter, PlugCounter, Reading
-from .. import repairs
+from .. import notes
 from ..charger import Charger, Watch
 from ..counters import Counters
 from ..events import EventLog
@@ -220,7 +220,7 @@ class HomeEnergyCenterCoordinator(
         self._soc_seen: dict[str, tuple[float, Any]] = {}  # each source's value and since when
         self._sched_state: str | None = None  # the plan's state as last worked out
         self._calendar_fails = 0  # reads of the calendar that failed in a row
-        self._issues_since = repairs.Since()
+        self._issues_since = notes.Since()
         self._issues: dict[str, dict[str, str]] = {}  # the notes in the repairs shown now
         self._bank_issue: dict[str, dict[str, str]] = {}  # the balcony battery's note, shown now
         self._car_busy = False
@@ -239,6 +239,7 @@ class HomeEnergyCenterCoordinator(
         self._beat: float | None = None  # when the current went to the wallbox last
         self._failsafe: tuple[int, int] | None = None  # (timeout, current) the failsafe script got last
         self._failsafe_try: float | None = None  # when it failed last: tried again after ten minutes
+        self._report_failed = False  # events and notes could not be worked out: logged once
         self._let_go = False  # the wallbox was left as the settings say: the Energy Center is done with it
         # Dry run (memory only): what the Energy Center would have the wallbox do, what it does, and when last.
         self._dry: dict[str, Any] | None = None
@@ -322,6 +323,18 @@ class HomeEnergyCenterCoordinator(
             self.load_log = LoadLog(load["rows"])
         self.counters = Counters(await self._counters_store.async_load())
 
+    async def async_forget_control(self) -> None:
+        """The integration is deleted: set up again, it must not go on switching where this one stopped,
+        and the counters begin at 0. The charging history and what was learned stay."""
+        self.sched.update(
+            auto=False, mode="pv", strategy=self.sched.get("prefer") or "cheap", hold=False, single=False, back=None,
+            restore=None, last_set=None, paused_until=None, release_pending=None, foreign=None, dry_run=False,
+            bank_on=False, bank_foreign=None, bank_prior=None, bank_mode_sent=None, bank_release=False,
+            house_bat_on=False, house_dev_on=False, house_set={}, house_skip={}, house_switched={},
+        )
+        await self._store.async_save(self.sched)
+        await self._counters_store.async_remove()
+
     @callback
     def _count(self, snap: Snapshot | None) -> None:
         """Keep the counters going; written every few minutes and when Home Assistant stops."""
@@ -380,8 +393,7 @@ class HomeEnergyCenterCoordinator(
         if self._counters_shown is None or time.monotonic() - self._counters_shown >= COUNTERS_SHOW_S:
             self._counters_shown = time.monotonic()
             async_dispatcher_send(self.hass, f"{SIGNAL_COUNTERS}_{self.config_entry.entry_id}")
-        self._observe_events()
-        self._sync_issues()
+        self._report()
         if self.stale_after_s and self._stale_ids() != self.stale:
             self.hass.async_create_task(self.async_request_refresh(), eager_start=True)
         # A new hour is a new slot of the charging plan.
@@ -399,6 +411,19 @@ class HomeEnergyCenterCoordinator(
             self.hass.async_create_task(self.async_bank_tick(), eager_start=True)
         if self.house_battery_possible or self.house_devices_possible or self.sched.get("house_set"):
             self.hass.async_create_task(self.async_house_tick(), eager_start=True)
+
+    @callback
+    def _report(self) -> None:
+        """Events and notes. A fault in here must never keep the wallbox, batteries and devices from being driven."""
+        try:
+            self._observe_events()
+            self._sync_issues()
+        except Exception:  # noqa: BLE001
+            if not self._report_failed:  # once, not every 30 s
+                _LOGGER.exception("Could not work out events and notes; the control goes on")
+            self._report_failed = True
+        else:
+            self._report_failed = False
 
     async def _async_update_data(self) -> Snapshot:
         c = self.conf

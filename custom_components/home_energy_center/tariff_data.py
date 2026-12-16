@@ -9,11 +9,12 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    CONF_BASE_FEE, CONF_DYN_BASE_FEE, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, CONF_DYN_VAT, CONF_GRID_INVERT,
+    CONF_BASE_FEE, CONF_DYN_BASE_FEE, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, CONF_DYN_VAT, CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY,
     CONF_GRID_POWER, CONF_OFFER_BASE_FEE, CONF_OFFER_PRICE, CONF_PRICE_ENTITY, CONF_SPOT_ONLINE, DEFAULT_DYN_SURCHARGE_CT,
     DEFAULT_DYN_VAT, PRICE_UNITS,
 )
 from .history import _hours, _inputs_at, async_statistics, price_function
+from .model import compute
 from .prices import hourly_prices
 from .spot import spot_zone
 from .tariff import DEFAULT_READY_H, MIN_DAYS, Hour, compare, compare_dynamic, full_days, shift_car
@@ -51,7 +52,9 @@ async def async_get_tariff(hass: HomeAssistant, coordinator: Any) -> dict[str, A
 
     other = {conf.get(CONF_PRICE_ENTITY), spot_id} - {None}
     end = now.astimezone(dt_util.UTC).replace(minute=0, second=0, microsecond=0)
-    means = await async_statistics(hass, conf, start, now, power={conf[CONF_GRID_POWER]}, other=other)
+    # With the export counter alone the import follows from the whole balance, so all powers are needed.
+    sold_only = conf.get(CONF_GRID_EXPORT_ENERGY) and not conf.get(CONF_GRID_IMPORT_ENERGY)
+    means = await async_statistics(hass, conf, start, now, power=None if sold_only else {conf[CONF_GRID_POWER]}, other=other)
 
     spot: dict[datetime, float] = {}
     source = "own"
@@ -73,10 +76,10 @@ async def async_get_tariff(hass: HomeAssistant, coordinator: Any) -> dict[str, A
     hours: list[Hour] = []
     earlier = coordinator.tariffs
     for t in _hours(start, end):
-        grid = _inputs_at(conf, means, t).grid
-        if grid is None:
+        bought = compute(_inputs_at(conf, means, t)).grid_import  # as in the balance: by the meter's counters if mapped
+        if bought is None:
             continue
-        kwh = max(0.0, grid) / 1000
+        kwh = bought / 1000
         if mode == "fixed":
             if (s := spot.get(t)) is None or not price.known(t):
                 continue

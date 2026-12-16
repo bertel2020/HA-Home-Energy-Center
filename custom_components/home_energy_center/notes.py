@@ -73,9 +73,9 @@ def sync(hass: HomeAssistant, entry_id: str, want: dict[str, dict[str, str]], sh
                     translation_key=key, translation_placeholders=want[key],
                 )
                 shown[key] = want[key]
-        elif key in shown:
+        else:  # also one from before a reload, which ``shown`` knows nothing about
             ir.async_delete_issue(hass, DOMAIN, issue_id)
-            del shown[key]
+            shown.pop(key, None)
 
 
 BANK_FOREIGN = "bank_foreign"
@@ -92,9 +92,9 @@ def sync_bank(hass: HomeAssistant, entry_id: str, want: dict[str, str] | None, s
                 translation_key=BANK_FOREIGN, translation_placeholders=want,
             )
             shown[BANK_FOREIGN] = want
-    elif BANK_FOREIGN in shown:
+    else:
         ir.async_delete_issue(hass, DOMAIN, issue_id)
-        del shown[BANK_FOREIGN]
+        shown.pop(BANK_FOREIGN, None)
 
 
 def remove_all(hass: HomeAssistant, entry_id: str) -> None:

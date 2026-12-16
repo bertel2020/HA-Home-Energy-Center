@@ -6,7 +6,7 @@ from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.home_energy_center.const import DOMAIN
-from custom_components.home_energy_center.repairs import Since, wanted
+from custom_components.home_energy_center.notes import Since, wanted
 
 T0 = datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc)
 

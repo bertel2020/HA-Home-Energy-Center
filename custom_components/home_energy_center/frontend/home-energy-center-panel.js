@@ -263,9 +263,10 @@ button.stat{display:flex;flex-direction:column;align-items:stretch;justify-conte
 .chart .bdl{position:absolute;top:-4px;transform:translate(-50%,-100%);font-size:11px;font-weight:600;white-space:nowrap;pointer-events:none}
 .chart .bdl.s{transform:translate(-20%,-100%)}.chart .bdl.e{transform:translate(-80%,-100%)}
 .chart .bdl.sun{color:color-mix(in srgb,var(--pv) 70%,var(--ink))}.chart .bdl.cheap{color:var(--ok)}.chart .bdl.car{color:color-mix(in srgb,var(--ev) 70%,var(--ink))}
+@media(max-width:600px){.chart:has(.bdl.up){margin-top:38px!important}.chart .bdl.up{top:-20px}}
 .chart .axis.pos{position:relative;display:block;height:16px}.chart .axis.pos span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .chart .axis.pos span.s{transform:none}.chart .axis.pos span.e{transform:translateX(-100%)}
-.phead{margin:0 0 16px}.phead .ph{margin:0;font-size:20px;font-weight:700;line-height:1.3;color:var(--ink)}.phead .ps{margin:3px 0 0;font-size:14px;color:var(--mute)}
+#tips{scroll-margin-top:calc(var(--header-height,56px) + 16px)}#tips:focus{outline:none}.phead{margin:0 0 16px}.phead .ph{margin:0;font-size:20px;font-weight:700;line-height:1.3;color:var(--ink)}.phead .ps{margin:3px 0 0;font-size:14px;color:var(--mute)}
 .pband i{display:block;margin:0 1.5px;border-radius:2px 2px 0 0;background:color-mix(in srgb,var(--ink) 20%,transparent)}.pband i.cw{background:var(--ok)}
 .pleg{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 0;font-size:12px;color:var(--mute)}.pleg span{display:inline-flex;align-items:center;gap:5px}.pleg i{width:10px;height:10px;border-radius:2px}
 .carcols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:0 28px;align-items:start}
@@ -490,9 +491,9 @@ ${SETTINGS_STYLE}
 }
 @media(prefers-reduced-motion:reduce){.lbar div,.lbar i,details.more summary svg{transition:none}.sheet,.scrim{animation:none}}
 /* Small controls keep their look but get a 44 px hit area: an invisible frame around them (--hit sets how far). */
-.info,.ib,.chead .lnk,.banner .lnk,.brand,.tm .chip{position:relative}
-.info::after,.ib::after,.chead .lnk::after,.banner .lnk::after,.brand::after,.tm .chip::after{content:"";position:absolute;inset:var(--hit,-8px)}
-.ib{--hit:-4px}.ib.clr{--hit:-7px}.chead .lnk,.banner .lnk{--hit:-9px -4px}.brand{--hit:-7px 0}.tm .chip{--hit:-8px -2px}
+.info,.ib,.chead .lnk,.banner .lnk,.xauto .lnk,.xq .lnk,.xed .lnk,.xlink,.brand,.tm .chip{position:relative}
+.info::after,.ib::after,.chead .lnk::after,.banner .lnk::after,.xauto .lnk::after,.xq .lnk::after,.xed .lnk::after,.xlink::after,.brand::after,.tm .chip::after{content:"";position:absolute;inset:var(--hit,-8px)}
+.ib{--hit:-4px}.ib.clr{--hit:-7px}.chead .lnk,.banner .lnk,.xauto .lnk,.xq .lnk,.xed .lnk,.xlink{--hit:-9px -4px}.brand{--hit:-7px 0}.tm .chip{--hit:-8px -2px}
 /* On touch screens the compact controls become real 44 px targets; with a mouse they stay as they are. */
 @media(pointer:coarse){
   .nbtn,.gearb,.ib{min-width:44px;min-height:44px}.nbtn,.gearb,.ib{width:44px;height:44px}
@@ -503,6 +504,7 @@ ${SETTINGS_STYLE}
   button.kpi{position:relative}button.kpi::after{content:"";position:absolute;inset:-6px -2px}.play{min-width:44px}
   .sched input[type=time],.sched input[type=number],.sched input[type=datetime-local],.sched select,.evlog .unitin input{min-height:44px}
   .sched .chip{min-height:44px}
+  .set .num input,.set input.fbi{min-height:44px}
 }
 ${CARX_STYLE}
 ${YEARS_STYLE}
@@ -600,13 +602,22 @@ class HomeEnergyCenterPanel extends HTMLElement {
     // Closing or reloading the page with unsaved settings: the browser asks first.
     this._onLeave ??= (e) => { if (this._settings?.dirty) { e.preventDefault(); e.returnValue = ""; } };
     window.addEventListener("beforeunload", this._onLeave);
+    for (const [target, type, fn] of this._globals || []) target.addEventListener(type, fn);
     this._settings?.back();
     if (this._hvScroll) window.addEventListener("scroll", this._hvScroll, { capture: true, passive: true });
     if (this._hass && !this._unsub && !this._timer) this._subscribe();
     if (this._data) this._update();
   }
 
+  // Listeners outside the panel: off while it is not shown, or they would keep it alive for good.
+  _global(target, type, fn) {
+    this._globals.push([target, type, fn]);
+    if (this.isConnected) target.addEventListener(type, fn);
+  }
+
   disconnectedCallback() {
+    for (const [target, type, fn] of this._globals || []) target.removeEventListener(type, fn);
+    this._sheetHist = false;
     if (this._unsub) this._unsub.then((u) => u()).catch(() => {});
     this._unsub = null;
     clearTimeout(this._timer);
@@ -658,7 +669,9 @@ class HomeEnergyCenterPanel extends HTMLElement {
     if (tab === this._tab) return;
     const prefix = this._route?.prefix;
     if (prefix) {
-      history.pushState(null, "", `${prefix}${tab ? `/${tab}` : ""}`);
+      // The sheet's own entry makes way for the new page.
+      history[this._sheetHist ? "replaceState" : "pushState"](null, "", `${prefix}${tab ? `/${tab}` : ""}`);
+      this._sheetHist = false;
       window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
     }
     this._setTab(tab);
@@ -881,6 +894,10 @@ class HomeEnergyCenterPanel extends HTMLElement {
     // Listeners on the shadow root, host and window live as long as this build.
     this._ac?.abort();
     this._ac = new AbortController();
+    for (const [target, type, fn] of this._globals || []) target.removeEventListener(type, fn);
+    this._globals = [];
+    this._barRo?.disconnect();
+    this._barRo = null;
     const signal = this._ac.signal;
     this._ros?.forEach((r) => r.disconnect());
     this._ros = [];
@@ -919,7 +936,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
           </div>
           <div class="grid2 nowx"><section class="card today" id="today" hidden></section><section class="card next" id="next" hidden></section></div>
         </section>
-        <section id="pl" hidden><h2 class="sr">${t("tab.plan")}</h2><div class="phead" id="phead" hidden></div><div class="stack"><div class="pgrid"><section class="card ahead" id="ahead" hidden></section><section class="card" id="bat" hidden></section><section class="card" id="bal" hidden></section></div><section class="card" id="house" hidden></section><section class="card" id="tips" hidden></section></div></section>
+        <section id="pl" hidden><h2 class="sr">${t("tab.plan")}</h2><div class="phead" id="phead" hidden></div><div class="stack"><div class="pgrid"><section class="card ahead" id="ahead" hidden></section><section class="card" id="bat" hidden></section><section class="card" id="bal" hidden></section></div><section class="card" id="house" hidden></section><section class="card" id="tips" tabindex="-1" hidden></section></div></section>
         <section id="au" hidden><h2 class="sr">${t("tab.car")}</h2><div class="stack"><section class="card car x vb" id="car" hidden><div id="carx"></div><div class="carcols" id="carcols"><div class="sched" id="sched" hidden></div><div class="sched carset" id="carset" hidden></div></div></section><section class="card evlog" id="evlog" hidden></section>`
           + `<section class="card empty" id="noev" hidden><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><h2>${esc(t("car.none.title"))}</h2><p>${esc(t("car.none.text"))}</p>${admin ? `<button type="button" class="btn primary" data-act="goto" data-tab="einstellungen">${uiIcon("gear", 18)}${esc(t("settings"))}</button>` : ""}</section></div></section>
         <section id="bi" hidden><h2 class="sr">${t("tab.balance")}</h2><div class="per" id="per"></div><div class="stack"><section class="card" id="day" hidden></section><section class="card" id="balance" hidden></section><div id="years" hidden></div><section class="card" id="tariff" hidden></section></div></section>
@@ -1002,6 +1019,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     this._settings = new SettingsView($("se"), {
       top: look,
       hass: () => this._hass, icon, t, toast: (text, bad) => this._toast(text, bad), signal,
+      global: (...x) => this._global(...x),
       // A group's symbol: what its name says, otherwise that of its first device.
       groupIcon: (name, first) => { const g = guessIcon(name); return g === "plug" ? first || g : g; },
       // Symbols for PV systems and devices: the guess without an own choice, and what can be picked.
@@ -1044,16 +1062,20 @@ class HomeEnergyCenterPanel extends HTMLElement {
     }, { signal });
     // A click anywhere outside the detail sheet closes it. Tiles and ribbons (data-k) switch the sheet
     // themselves, and the info popovers belong to the page, so those clicks are left alone.
-    document.addEventListener("click", (e) => {
+    this._global(document, "click", (e) => {
       if (!this._sheetK) return;
       const inside = e.composedPath().some((n) => n.nodeType === 1 && (n.classList.contains("sheet") || n.hasAttribute("data-k") || n.hasAttribute("popover") || n.hasAttribute("popovertarget")));
-      if (!inside) this._closeSheet(false);
-    }, { signal });
+      if (!inside) this._closeSheet(false, false);
+    });
+    this._global(this._covers, "change", () => this._syncModal());
+    this._global(window, "popstate", () => {
+      // Back from a dialog on top of the sheet leaves the sheet open.
+      if (!this._sheetHist || history.state?.ecSheet) return;
+      this._sheetHist = false;
+      this._closeSheet(true, false);
+    });
     $("fsbtn").addEventListener("click", () => this._toggleFull());
-    if (!this._fsWired) {
-      this._fsWired = true;
-      document.addEventListener("fullscreenchange", () => { this._syncKiosk(); requestAnimationFrame(() => { this._map?.draw(); this._ribbons?.draw(); }); });
-    }
+    this._global(document, "fullscreenchange", () => { this._syncKiosk(); requestAnimationFrame(() => { this._map?.draw(); this._ribbons?.draw(); }); });
     this._syncKiosk();
     // Delegated actions inside cards and the sheet.
     this.shadowRoot.addEventListener("click", (e) => {
@@ -1062,10 +1084,15 @@ class HomeEnergyCenterPanel extends HTMLElement {
       const a = b.dataset.act;
       if (a === "close") this._closeSheet();
       else if (a === "more-info") this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: b.dataset.id }, bubbles: true, composed: true }));
-      else if (a === "goto") this._go(b.dataset.tab);
+      else if (a === "goto") {
+        if (b.dataset.tab === this._tab) this._closeSheet();
+        this._go(b.dataset.tab);
+        const to = b.dataset.to && this.shadowRoot.getElementById(b.dataset.to);
+        if (to) requestAnimationFrame(() => { to.scrollIntoView({ block: "start" }); to.focus({ preventScroll: true }); });
+      }
       else if (a === "ahead") this._openSheet(b.dataset.k);
       else if (a === "station") { this._sheetK = b.dataset.k; this._renderSheet(); this.shadowRoot.querySelector(".sheet .sbd").scrollTop = 0; this.shadowRoot.querySelector(".sheet [data-act=close]")?.focus({ preventScroll: true }); }
-      else if (a === "editgroup") { this._closeSheet(false); this._go("einstellungen"); this._settings.openGroup(b.dataset.g); }
+      else if (a === "editgroup") { this._go("einstellungen"); this._settings.openGroup(b.dataset.g); }
       else if (a === "notices") { e.stopPropagation(); this._notices(true); }
       else if (a === "per") { this._per = b.dataset.k; this._off = 0; this._renderPeriod(); }
       else if (a === "year") { this._per = "year"; this._off = Math.max(0, Number(this._bal.year_label) - Number(b.dataset.y)); this._renderPeriod(); this.shadowRoot.getElementById("bi").scrollIntoView({ block: "start" }); this.shadowRoot.querySelector('#per [data-k="year"]')?.focus({ preventScroll: true }); }
@@ -1431,12 +1458,12 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const s = this._data.snapshot;
     // The data check speaks up here only for real trouble; the grid meter has its own banner.
     const bad = (this._data.checks || []).filter((c) => (c.level === "warn" || c.level === "error") && c.id !== "grid_off");
-    $("banner").innerHTML = (stale && !e
+    this._put($("banner"), (stale && !e
       ? `<div class="banner" role="status">${uiIcon("warn", 18)}<span><strong>${esc(t("banner.title"))}</strong> ${esc(t(s.estimated ? "banner.est" : "banner.none"))}</span></div>`
       : "")
       + (bad.length && !e
         ? `<div class="banner" role="status">${uiIcon("warn", 18)}<span>${esc(t("chk.banner", { n: bad.length }))}</span><button type="button" class="lnk" data-act="notices">${esc(t("chk.open"))}</button></div>`
-        : "");
+        : ""));
     const vs = v.snapshot;
     // Live needs no label; a moment from the timeline names its hour.
     $("fwhen").hidden = !e;
@@ -1448,12 +1475,12 @@ class HomeEnergyCenterPanel extends HTMLElement {
     $("who").hidden = !vs || this._view !== "list";
     if (!vs) {
       $("head").textContent = t("noValues");
-      $("kpis").innerHTML = "";
+      this._put($("kpis"), "");
     } else {
       const hl = this._headline(vs, kind);
       // The figure is wrapped in markers by _headline; everything else is escaped as text.
       $("head").innerHTML = esc(hl.text).replace(/\u0001(.*?)\u0002/g, `<em style="--c:var(--${hl.c})">$1</em>`);
-      $("kpis").innerHTML = this._kpis(v, gridNa && !e, kind);
+      this._put($("kpis"), this._kpis(v, gridNa && !e, kind));
       if (!this._map) {
         this._map = new TileMap($("map"), {
           build: (vertical) => (this._model = this._stations(vertical, true)),
@@ -1728,7 +1755,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const evs = this._nextEvents();
     // "Battery empty at 13:00" is already in the list: show the next recommendation instead.
     const raw = this._tips(), dup = evs.some((x) => x.c === "bat" && x.text === t(this._data.sources.battery ? "next.reserve" : "next.bal.reserve"));
-    const tips = [...raw.filter((x) => !(dup && x.id === "bat_empty")), ...raw.filter((x) => dup && x.id === "bat_empty")].map(tipText);
+    const tips = [...raw.filter((x) => !(dup && x.id === "bat_empty")), ...raw.filter((x) => dup && x.id === "bat_empty")].map(tipText), listed = this._planTips().length;
     box.hidden = !this._hist && !tips.length;
     if (box.hidden) return;
     const list = evs.length
@@ -1736,7 +1763,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       : `<p class="rest">${esc(t("next.none"))}</p>`;
     const tip = tips.length
       ? `<div class="tipx">${uiIcon("tip", 18)}<div><b>${esc(tips[0].title)}</b><p>${esc(tips[0].text)}</p></div></div>` : "";
-    this._put(box, `<div class="chead"><h3>${esc(t("next.title"))}</h3>${tips.length ? `<button type="button" class="lnk" data-act="goto" data-tab="planen">${esc(t(tips.length > 1 ? "note.all" : "note.plan", { n: tips.length }))}${uiIcon("chev", 16)}</button>` : ""}</div>`
+    this._put(box, `<div class="chead"><h3>${esc(t("next.title"))}</h3>${listed ? `<button type="button" class="lnk" data-act="goto" data-tab="planen" data-to="tips">${esc(t(listed > 1 ? "note.all" : "note.plan", { n: listed }))}${uiIcon("chev", 16)}</button>` : ""}</div>`
       + (this._hist ? list : "") + tip);
   }
 
@@ -1752,6 +1779,12 @@ class HomeEnergyCenterPanel extends HTMLElement {
 
   _tips() {
     return (this._data?.tips || []).filter((x) => !ANOMALY.has(x.id));
+  }
+
+  // The tips as the plan page lists them: "Battery empty at 20:00" stands in the battery card there already.
+  _planTips() {
+    const src = this._data?.sources, shown = !!(src?.battery || src?.balcony)?.outlook?.reserve_at;
+    return this._tips().filter((x) => !(shown && x.id === "bat_empty"));
   }
 
   _anoms() {
@@ -1812,9 +1845,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
   }
 
   _renderTips() {
-    // "Battery empty at 20:00" stands in the battery card next to it already.
-    const src = this._data?.sources, shown = !!(src?.battery || src?.balcony)?.outlook?.reserve_at;
-    const box = this.shadowRoot.getElementById("tips"), tips = this._tips().filter((x) => !(shown && x.id === "bat_empty"));
+    const box = this.shadowRoot.getElementById("tips"), tips = this._planTips();
     box.hidden = !tips.length;
     if (box.hidden) return;
     this._put(box, `<div class="chead"><span class="cico" style="--c:var(--accent)">${uiIcon("tip", 18)}</span><h3>${esc(t("tips"))}</h3></div>`
@@ -1840,6 +1871,11 @@ class HomeEnergyCenterPanel extends HTMLElement {
   _openSheet(k) {
     const opener = this.shadowRoot.activeElement;
     this._sheetFrom = opener?.dataset?.k || k;
+    // On a phone the sheet covers the page: going back closes it instead of leaving the page.
+    if (!this._sheetK && !this._sheetHist && this._covers.matches) {
+      history.pushState({ ...history.state, ecSheet: true }, "");
+      this._sheetHist = true;
+    }
     this._sheetK = k;
     this._renderSheet();
     const sbd = this.shadowRoot.querySelector(".sheet .sbd");
@@ -1847,15 +1883,30 @@ class HomeEnergyCenterPanel extends HTMLElement {
     this.shadowRoot.querySelector(".sheet [data-act=close]")?.focus({ preventScroll: true });
   }
 
-  _closeSheet(restore = true) {
+  // back: take the sheet's own history entry away again; not when the page is being left anyway.
+  _closeSheet(restore = true, back = true) {
     if (!this._sheetK) return;
     const k = this._sheetFrom;
     this._sheetK = null;
+    if (this._sheetHist) {
+      this._sheetHist = false;
+      if (back && history.state?.ecSheet) history.back();
+    }
     this.shadowRoot.getElementById("sheetwrap").innerHTML = "";
+    this._syncModal();
     this._map?.setSelected(null);
     this._ribbons?.setSelected(null);
     if (restore && k) this.shadowRoot.querySelector(`:is(#map,#ribbons,#today,#day,#balance,#ahead) [data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true });
   }
+
+  // While the sheet covers the page, the page behind it is out of reach for keyboard and screen readers.
+  _syncModal() {
+    const sheet = this.shadowRoot.querySelector(".sheet"), on = !!sheet && this._covers.matches;
+    this.shadowRoot.querySelectorAll("header,main,.bnav").forEach((el) => el.toggleAttribute("inert", on));
+    if (on) sheet.setAttribute("aria-modal", "true"); else sheet?.removeAttribute("aria-modal");
+  }
+
+  get _covers() { return (this._coversMq ??= matchMedia("(max-width:1000px)")); }
 
   _station(k) {
     const m = this._model;
@@ -1890,7 +1941,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       `<div><span>${esc(p.n)}</span><svg viewBox="0 0 40 12" preserveAspectRatio="none" style="--c:var(--${p.c})" aria-hidden="true">
         <path d="M1 6H38M32 2L38 6L32 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
       </svg><b>${esc(this._fmt(p.w))}</b></div>`).join("")}</div>`;
-    return `<div class="mixbar" role="img" aria-label="${esc(parts.map((p) => `${p.n} ${this._fmt(p.w)}`).join(", "))}">${parts.map((p) => `<i style="flex-grow:${p.w};background:var(--${p.c})"></i>`).join("")}</div>`
+    return `<div class="mixbar" role="img" aria-label="${esc(parts.filter((p) => p.w > 0).map((p) => `${p.n} ${Math.round(p.w / tot * 100)} %`).join(", "))}">${parts.map((p) => `<i style="flex-grow:${p.w};background:var(--${p.c})"></i>`).join("")}</div>`
       + `<div class="mixl">${parts.map((p) => `<span><i style="--c:var(--${p.c})"></i>${esc(p.n)} <b>${Math.round(p.w / tot * 100)} %</b></span>`).join("")}</div>`;
   }
 
@@ -2134,13 +2185,15 @@ class HomeEnergyCenterPanel extends HTMLElement {
       const mix = s.mix || { sun: 0, battery: 0, grid: 0 };
       const series = this._series((e) => e.snapshot?.house);
       const today = this._hist?.totals?.today;
+      // The totals end with the last full hour.
+      const upTo = (this._hist?.hours || []).reduce((a, x) => (x.kind === "past" && this._dayKey(x.day) === "today" && x.snapshot ? x.hour + 1 : a), null);
       body = (hub ? big(hub.value, [hub.label, hub.caption].filter(Boolean).join(" · "))
         + this._mix(hub.mix.map((part) => ({ ...part, n: NAMES[part.c] })), true)
         + `<h4>${esc(t("n.house"))}</h4>` : "")
         + big(s.house, t(s.estimated ? "sh.estHouse" : "sh.useNow"))
         + `<h4>${esc(t("sh.origin"))}</h4>${this._mix([{ n: NAMES.pv, c: "pv", w: mix.sun }, { n: NAMES.bat, c: "bat", w: mix.battery }, { n: NAMES.grid, c: s.estimated ? "idle" : "grid", w: mix.grid }]) || `<p class="rest">${esc(t("sh.originUnknown"))}</p>`}`
         + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, "mute", t("n.house"))}` : "")
-        + `<div class="stats">${today ? this._stat(t("sh.today"), this._kwh(today.house_kwh)) + this._stat(t("sh.autarkyToday"), today.self_sufficiency == null ? "–" : `${Math.round(today.self_sufficiency * 100)} %`) : ""}`
+        + `<div class="stats">${today ? this._stat(t("sh.today"), this._kwh(today.house_kwh), upTo != null ? t("today.upTo", { h: t("hour", { h: upTo }) }) : "") + this._stat(t("sh.autarkyToday"), today.self_sufficiency == null ? "–" : `${Math.round(today.self_sufficiency * 100)} %`) : ""}`
         + (d.cost_rate != null ? this._stat(t(d.cost_rate < 0 ? "kpi.feedEarns" : "sh.gridCosts"), `${this._money(Math.abs(d.cost_rate))}/h`) : "")
         + (s.rest != null ? this._stat(t("n.rest"), this._fmt(s.rest)) : "") + "</div>"
         + this._whoHtml();
@@ -2191,13 +2244,16 @@ class HomeEnergyCenterPanel extends HTMLElement {
           + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, col, st.label)}` : "");
         if (this._hass?.user?.is_admin) acts.push(`<button type="button" class="btn" data-act="editgroup" data-g="${esc(st.gid)}">${uiIcon("pen", 18)}${esc(t("grp.edit"))}</button>`);
       } else {
-        const ev = k === "ev" ? this._data.ev : null, p = ev?.plan;
+        const ev = k === "ev" ? this._data.ev : null, p = ev?.plan, sc = ev?.schedule;
+        // Named as on the car page while the Energy Center drives; else the wallbox's own mode.
+        const choice = sc?.auto && !sc.paused ? sc.settings?.choice : null;
+        const how = choice ? t(`x.st.${choice === "single" ? "smart" : choice}`) : ev?.mode ? modeName(ev.mode) : "";
         const share = s.house > 0 && st.value > 0 ? t("st.ofHouse", { p: Math.round(Math.min(1, st.value / s.house) * 100) }) : "";
         body = big(st.na ? null : st.value, st.na ? t("na") : share || (st.value > 0 ? "" : t("sh.nothing")))
           + `<div class="stats">${counted ? this._stat(t("sh.soFar"), this._kwh(counted.today, 2), this._money(counted.today_eur)) + this._stat(t("sh.month"), this._kwh(counted.month), this._money(counted.month_eur)) : kwh != null ? this._stat(t("sh.soFar"), this._kwh(kwh, 2)) : ""}`
           + (ev && ev.soc != null ? this._stat(t("sh.soc"), `${Math.round(ev.soc)} %`, p?.km_now != null ? `≈ ${p.km_now.toLocaleString(this._lang)} km` : "") : "")
           + (ev && ev.target != null ? this._stat(t("sh.target"), `${Math.round(ev.target)} %`) : "")
-          + (ev?.mode ? this._stat(t("sh.mode"), modeName(ev.mode)) : "") + "</div>"
+          + (how ? this._stat(t("sh.mode"), how) : "") + "</div>"
           + (st.members ? `<h4>${esc(t("sh.contains"))}</h4><ul class="members">${st.members.map((m) => `<li><span>${esc(m.label)}</span><b>${esc(m.na ? "–" : this._fmt(m.value))}</b></li>`).join("")}</ul>` : "")
           + (k === "rest" ? `<p class="sub" style="margin-top:14px">${esc(t("sh.restExplain"))}</p>` : "")
           + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, col, st.label)}` : "");
@@ -2213,6 +2269,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       wrap.innerHTML = `<div class="scrim" data-act="close"></div><aside class="sheet" role="dialog" aria-labelledby="shtitle">`
         + `<div class="shd"><span class="jw"></span><h3 id="shtitle"></h3><button type="button" class="ib" data-act="close" aria-label="${esc(t("close"))}">${uiIcon("close")}</button></div>`
         + `<div class="sbd"></div><div class="sft"></div></aside>`;
+      this._syncModal();
     }
     const ico = wrap.querySelector(".shd .jw");
     ico.style.setProperty("--c", `var(--${col})`);
@@ -2557,8 +2614,9 @@ class HomeEnergyCenterPanel extends HTMLElement {
       if (ev.cons && (ev.cons.odometer || ev.cons.n)) {
         const c = ev.cons, per = (v) => `${v.toLocaleString(lc, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kWh/100 km`;
         const sub = c.from === "sensor" ? t("x.r.consSensor") : c.from === "learned" ? t("x.r.consLearned", { n: c.n }) : t("x.r.consNone", { n: c.n });
+        const cold = c.cold && c.from !== "learned" ? ` ${t("x.r.consCold")}` : "";
         const [cb, cpp] = c.from !== "sensor" && c.from !== "learned" ? tip(t("x.r.consHow"), t("x.r.cons")) : ["", ""];
-        car += row(esc(t("x.r.cons")) + cb, esc(sub), `<span class="ro">${esc(per(c.from === "learned" ? c.learned : ev.consumption))}</span>`, cpp);
+        car += row(esc(t("x.r.cons")) + cb, esc(sub + cold), `<span class="ro">${esc(per(c.from === "learned" ? c.learned : ev.consumption))}</span>`, cpp);
       }
       // Solar charging, while the Energy Center drives the wallbox itself: how much has to be sun,
       // whether the home battery may help, and what plugging in starts with.
@@ -2735,6 +2793,8 @@ class HomeEnergyCenterPanel extends HTMLElement {
           await this._hass.callWS({ type: "home_energy_center/ev_schedule", ...change });
           if (ok) this._toast(t("sched.saved"));
         } catch (e) {
+          // A refused switch goes back to what holds.
+          box.querySelectorAll("input[type=checkbox]").forEach((x) => { x.checked = x.defaultChecked; });
           this._toast(t("car.failed", { e: e?.message || e }), true);
         }
       });
@@ -3128,7 +3188,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       }).join("");
       html += `<div class="bank">${head("house.dev.title", d.on)}<ul class="hdev">${rows}</ul>${button("devices", d.on)}</div>`;
     }
-    el.innerHTML = html;
+    this._put(el, html);
   }
 
   _storageCard(id, b, charge, discharge, soc) {
@@ -3466,7 +3526,9 @@ class HomeEnergyCenterPanel extends HTMLElement {
         return { html: this._tipHtml(tip(i) + (x.fc ? ` · ${t("bat.forecast")}` : ""), rows.length ? rows : [["rule", t("n.house"), kwh(0)]], own && tot > 0 ? t("chart.own", { p: Math.round((x.sun + x.bat) / tot * 100) }) : "") };
       },
     };
-    const tots = items.map((x) => (x ? x.sun + x.bat + x.grid + (x.exp || 0) : 0)); // null: a gap without data
+    // Feed-in hangs below the line and is not part of the use; null: a gap without data.
+    const used = items.some((x) => x && x.sun + x.bat + x.grid > 0);
+    const tots = items.map((x) => (x ? (used ? x.sun + x.bat + x.grid : x.exp || 0) : 0));
     const pk = tots.indexOf(Math.max(...tots));
     const sum = t("chart.sum", { total: kwh(tots.reduce((a, b) => a + b, 0)), peak: kwh(tots[pk] || 0), at: tip(Math.max(pk, 0)) });
     // Only what the chart holds: a source with nothing in it is left out.
@@ -3477,7 +3539,12 @@ class HomeEnergyCenterPanel extends HTMLElement {
       + `${g}<line x1="0" x2="${n * W}" y1="${base}" y2="${base}" vector-effect="non-scaling-stroke" style="stroke:var(--rule-strong)"/></svg>`
       + ticks.filter((k) => k.label).map((k) => `<span class="tkl" style="left:${(k.i / n * 100).toFixed(2)}%" aria-hidden="true">${esc(k.label)}</span>`).join("")
       // A band can carry its name above the chart, centred on it (at an edge, kept inside).
-      + bands.filter((b) => b.label).map((b) => { const c = (b.a + b.z) / 2 / n; return `<span class="bdl ${b.cls}${c < 0.12 ? " s" : c > 0.88 ? " e" : ""}" style="left:${(c * 100).toFixed(2)}%" aria-hidden="true">${esc(b.label)}</span>`; }).join("")
+      // On a phone, names that would run into each other stand in two rows.
+      + bands.filter((b) => b.label).map((b) => ({ b, c: (b.a + b.z) / 2 / n })).sort((x, y) => x.c - y.c).map(({ b, c }, i, all) => {
+        const up = i && c - all[i - 1].c < 0.36 && !all[i - 1].up;
+        all[i].up = up;
+        return `<span class="bdl ${b.cls}${up ? " up" : ""}${c < 0.12 ? " s" : c > 0.88 ? " e" : ""}" style="left:${(c * 100).toFixed(2)}%" aria-hidden="true">${esc(b.label)}</span>`;
+      }).join("")
       + (marks ? `<div class="axis pos">${marks.map((m) => `<span class="${m.i / n > 0.9 ? "e" : m.i === 0 ? "s" : ""}" style="left:${(m.i / n * 100).toFixed(2)}%">${esc(m.label)}</span>`).join("")}</div>`
         : `<div class="axis">${axis.map((a) => `<span>${esc(a)}</span>`).join("")}</div>`)
       + `<div class="mixl">${legend.map(([c, k]) => `<span><i style="--c:var(--${c})"></i>${esc(t(k))}</span>`).join("")}${path ? `<span class="pvll"><i></i>${esc(t("chart.pvPower"))}</span>` : ""}${fcl}</div></div>`;
@@ -3578,6 +3645,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     this._evrBusy = key;
     try {
       const r = await this._hass.callWS({ type: "home_energy_center/sessions_period", ...q });
+      if (r?.available === false) return; // still starting: asked again with the next update
       const q2 = this._evq;
       if (`${q2.unit}|${q2.offset}|${q2.car}` === key) {
         this._evr = r; this._evrKey = key; this._evrAt = Date.now(); this._evrErr = null;
@@ -3779,7 +3847,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     // Midnight: where tomorrow begins.
     const mid = rows.findIndex((r, i) => i > 0 && r.e.day !== rows[i - 1].e.day);
     // Hours on the axis every six hours, midnight named as the day it begins.
-    const marks = [{ i: 0, label: t("now") }, ...rows.map(({ e }, i) => (i >= 4 && i <= n - 3 && e.hour % 6 === 0 ? { i, label: e.hour === 0 ? t("dayl.tomorrow") : t("hour", { h: e.hour }) } : null)).filter(Boolean)];
+    const marks = [{ i: 0, label: t("now") }, ...rows.map(({ e }, i) => (i >= Math.max(4, n * 0.15) && i <= n - 3 && e.hour % 6 === 0 ? { i, label: e.hour === 0 ? t("dayl.tomorrow") : t("hour", { h: e.hour }) } : null)).filter(Boolean)];
     const named = new Set();
     for (const b of bands) if (!named.has(b.cls)) { named.add(b.cls); b.label = t(b.cls === "sun" ? "ahead.sunWin" : b.cls === "cheap" ? "ahead.cheap" : "ahead.car"); }
     const chart = n > 1 ? this._bars(items, {
@@ -4004,7 +4072,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const lm = b.last_month;
     const pp = !year && running && lm?.self_sufficiency != null && p.self_sufficiency != null ? Math.round((p.self_sufficiency - lm.self_sufficiency) * 100) : 0;
     if (pp) sub.push(t("bal.cmp", { d: pp, m: name(b.last_month_label) }));
-    const stats = this._periodTiles(p, { kwh, cost: p.import_cost_eur, dyn: b.dynamic_configured ? p.dynamic : null });
+    const stats = this._periodTiles(p, { kwh, cost: p.import_cost_eur, dyn: b.dynamic_configured && !this._hist?.tariff_dynamic ? p.dynamic : null });
     // Days of the month or months of the year. Days and months still to come are a faint band; a
     // year with only this month so far shows this month's days instead of eleven empty months.
     const has = (x) => x && x.sun + x.bat + x.grid + x.exp > 0;
@@ -4099,7 +4167,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
   }
 
   _renderWho() {
-    this.shadowRoot.getElementById("who").innerHTML = this._whoHtml();
+    this._put(this.shadowRoot.getElementById("who"), this._whoHtml());
   }
 }
 

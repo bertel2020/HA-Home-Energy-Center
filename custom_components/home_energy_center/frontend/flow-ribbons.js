@@ -203,9 +203,17 @@ export class FlowRibbons {
       + (own != null ? `<text class="hs" x="${f(W / 2)}" y="58"><tspan style="fill:var(--ink);font-weight:600">${h.caption ? "≈ " : ""}${Math.round(own * 100)} %</tspan> ${esc(this._t("hub.ownRest"))}</text>` : "");
 
     this.root.classList.toggle("fresh", fresh);
-    this.root.innerHTML = `<svg class="rbs" viewBox="0 0 ${W} ${f(H)}" height="${f(H)}" role="group" aria-label="${esc(this._t("flow.title"))}"><defs>${defs}</defs>${hub}`
-      + `<g>${rib}</g><rect class="bus" data-k="house" tabindex="0" role="button" aria-label="${esc([h.label, h.valueText].filter(Boolean).join(", "))}" x="${f(busX)}" y="${f(busY)}" width="${busW}" height="${f(busH)}" rx="6" fill="url(#rbbus)"/>${nodes}</svg>`;
-    this._fit();
+    const html = `<svg class="rbs" viewBox="0 0 ${W} ${f(H)}" height="${f(H)}" role="group" aria-label="${esc(this._t("flow.title"))}"><defs>${defs}</defs>${hub}`
+      + `<g>${rib}</g><rect class="bus" data-k="house" tabindex="0" role="button" aria-label="${esc([h.label, h.valueText].filter(Boolean).join(", "))}" x="${f(busX)}" y="${f(busY)}" width="${busW}" height="${f(busH)}" rx="6" fill="url(#rbbus)" stroke="transparent" stroke-width="14" pointer-events="all"/>${nodes}</svg>`;
+    // The same picture stays as it is; a new one keeps the keyboard where it was.
+    const pic = html.replaceAll(`animation-delay:${phase}s`, "");
+    if (pic !== this.pic) {
+      const at = this.root.getRootNode().activeElement, k = this.root.contains(at) ? at.dataset.k : null;
+      this.pic = pic;
+      this.root.innerHTML = html;
+      this._fit();
+      if (k) this.root.querySelector(`[tabindex][data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true });
+    }
     this._apply();
   }
 }
