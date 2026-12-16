@@ -293,14 +293,15 @@ class ChargesMixin:
         balance = await self.async_balance()
         if not balance.get("available"):
             return {"available": False}
-        await self.longterm.async_prepare(self.conf, balance.get("first_month"))  # may take a while: not under the lock
-        async with self._balance_lock:
-            key = (self._balance[0], self.longterm.key)
+        bkey = self._balance[0]  # of this balance: no wait between
+        view = await self.longterm.async_prepare(self.conf, balance.get("first_month"))  # may take a while: not under the lock
+        async with self._longterm_lock:  # not the balance's: that stays free while years and months are added up
+            key = (bkey, view.key)
             if self._periods[0] != key:
                 self._periods = (key, {})
             kept = self._periods[1]
             if (unit, offset) not in kept:
-                kept[unit, offset] = await async_get_period(self.hass, self, unit, offset, balance)
+                kept[unit, offset] = await async_get_period(self.hass, self, view, unit, offset, balance)
             return kept[unit, offset]
 
     async def async_balance_years(self, retry: bool = False) -> dict[str, Any]:
@@ -310,11 +311,12 @@ class ChargesMixin:
         balance = await self.async_balance()
         if not balance.get("available"):
             return {"available": False}
-        await self.longterm.async_prepare(self.conf, balance.get("first_month"))
-        async with self._balance_lock:
-            key = (self._balance[0], self.longterm.key)
+        bkey = self._balance[0]
+        view = await self.longterm.async_prepare(self.conf, balance.get("first_month"))
+        async with self._longterm_lock:
+            key = (bkey, view.key)
             if not self._years or self._years[0] != key:
-                self._years = (key, await async_get_years(self.hass, self, balance))
+                self._years = (key, await async_get_years(self.hass, self, view, balance))
             return self._years[1]
 
     async def async_tariff(self) -> dict[str, Any]:

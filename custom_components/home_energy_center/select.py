@@ -51,6 +51,7 @@ class ChargingStrategySelect(_ScheduleSelect):
     """Off, smart (this once only: single) or now: as the tiles on the Auto page."""
 
     _attr_translation_key = "ev_strategy"
+    _attr_entity_category = None  # the main control of the automation: with it, not under "Configuration"
     _attr_options = ["off", "smart", "single", "now"]
 
     @property

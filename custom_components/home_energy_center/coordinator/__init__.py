@@ -107,6 +107,7 @@ class HomeEnergyCenterCoordinator(
         self._periods: tuple[Any, dict[tuple[str, int], dict[str, Any]]] = (None, {})  # earlier months and years, the same key
         self._years: tuple[Any, dict[str, Any]] | None = None  # all years, the same key
         self._balance_lock = asyncio.Lock()
+        self._longterm_lock = asyncio.Lock()  # years and earlier months: long, and the balance does not wait for them
         self.longterm = LongTerm(hass)
         self._tariff: tuple[Any, dict[str, Any]] | None = None  # the same for the tariff comparison
         self.spot_history = SpotHistory(hass)

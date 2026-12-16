@@ -394,6 +394,16 @@ async def test_helpers_without_a_curve_and_levels_without_a_battery_make_no_sens
     assert hass.states.get("sensor.home_energy_center_electricity_price") is not None
 
 
+async def test_only_the_charging_choice_stays_out_of_configuration(fixed_time, hass: HomeAssistant) -> None:
+    await _setup_car(hass)
+    registry = er.async_get(hass)
+    category = lambda eid: registry.async_get(f"{eid}").entity_category  # noqa: E731
+    assert category("select.home_energy_center_car_how_to_charge") is None
+    for eid in ("select.home_energy_center_car_smart_charging_puts_first", "select.home_energy_center_car_charge_now",
+                "number.home_energy_center_car_minimum_charge_level"):
+        assert category(eid) is EntityCategory.CONFIG
+
+
 async def test_subscription_survives_reload_and_price_units(hass: HomeAssistant, hass_ws_client) -> None:
     _states(hass)
     hass.states.async_set("sensor.epex", "95", {ATTR_UNIT_OF_MEASUREMENT: "EUR/MWh"})

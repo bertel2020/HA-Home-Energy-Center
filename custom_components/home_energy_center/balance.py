@@ -20,7 +20,7 @@ from .const import (
     CONF_PRICE_ENTITY, DEFAULT_DYN_SURCHARGE_CT, DEFAULT_DYN_VAT, PRICE_UNITS,
 )
 from .history import Series, _hours, _inputs_at, _power_ids, async_statistics, price_function
-from .longterm import SUMS, merge, month_start
+from .longterm import SUMS, View, merge, month_start
 from .model import compute
 from .rates import RateAt, Tariffs
 from .tariff import MONTH_H
@@ -216,9 +216,9 @@ async def async_first_month(hass: HomeAssistant, conf: dict[str, Any]) -> str | 
     return dt_util.as_local(dt_util.utc_from_timestamp(min(starts))).strftime("%Y-%m") if starts else None
 
 
-async def _async_whole(hass: HomeAssistant, coordinator: Any, start: datetime, end: datetime, unit: str) -> dict[str, Any] | None:
+async def _async_whole(hass: HomeAssistant, coordinator: Any, longterm: View, start: datetime, end: datetime, unit: str) -> dict[str, Any] | None:
     """Totals of one span: the own statistics, and before they begin the months from Zeitarchiv."""
-    longterm, own = coordinator.longterm, None
+    own = None
     begin = month_start(longterm.cut)
     if end > begin:
         own = await _async_span(hass, coordinator, max(start, begin), end, unit)
@@ -227,18 +227,17 @@ async def _async_whole(hass: HomeAssistant, coordinator: Any, start: datetime, e
     return {**whole, "series": []} if whole and unit == "month" and whole.get("archive") else whole
 
 
-async def async_get_period(hass: HomeAssistant, coordinator: Any, unit: str, offset: int, balance: dict[str, Any]) -> dict[str, Any]:
+async def async_get_period(hass: HomeAssistant, coordinator: Any, longterm: View, unit: str, offset: int, balance: dict[str, Any]) -> dict[str, Any]:
     """An earlier month or year, and the same one a year before it to compare with.
 
     For the running one (offset 0) its totals are given, unless Zeitarchiv has months to add, and the
     year before counts up to the same day."""
     tz, now = dt_util.get_default_time_zone(), dt_util.now()
     start, end = period_span(unit, offset, now, tz)
-    longterm = coordinator.longterm  # prepared by the coordinator
     if offset:
-        period = await _async_whole(hass, coordinator, start, end, unit)
+        period = await _async_whole(hass, coordinator, longterm, start, end, unit)
     elif longterm.months(start, end):
-        period = await _async_whole(hass, coordinator, start, now.replace(minute=0, second=0, microsecond=0), unit)
+        period = await _async_whole(hass, coordinator, longterm, start, now.replace(minute=0, second=0, microsecond=0), unit)
     else:
         period = balance[unit]
     label = lambda t: t.strftime("%Y-%m" if unit == "month" else "%Y")  # noqa: E731
@@ -246,7 +245,7 @@ async def async_get_period(hass: HomeAssistant, coordinator: Any, unit: str, off
     # The running one up to the same day: Zeitarchiv's whole months cannot answer that.
     if period and (offset or year_earlier(start) >= month_start(longterm.cut)):
         to = year_earlier(end if offset else now.replace(minute=0, second=0, microsecond=0))
-        before = before_totals(period, await _async_whole(hass, coordinator, year_earlier(start), to, unit), label(year_earlier(start)))
+        before = before_totals(period, await _async_whole(hass, coordinator, longterm, year_earlier(start), to, unit), label(year_earlier(start)))
     first = longterm.first
     return {
         "available": True, "unit": unit, "label": label(start), "period": period if offset or (period and period.get("archive")) else None,
@@ -257,16 +256,15 @@ async def async_get_period(hass: HomeAssistant, coordinator: Any, unit: str, off
 YEAR_KEYS = (*SUMS, "self_sufficiency", "self_consumption", "savings_eur", "series")
 
 
-async def async_get_years(hass: HomeAssistant, coordinator: Any, balance: dict[str, Any]) -> dict[str, Any]:
+async def async_get_years(hass: HomeAssistant, coordinator: Any, longterm: View, balance: dict[str, Any]) -> dict[str, Any]:
     """Every year from the first one with data, oldest first, and how Zeitarchiv answered."""
     tz, now = dt_util.get_default_time_zone(), dt_util.now()
-    longterm = coordinator.longterm  # prepared by the coordinator
     first, years = longterm.first, []
     for year in range(first.year if first else now.year, now.year + 1):
         start, end = period_span("year", year - now.year, now, tz)
         if year == now.year:
             end = now.replace(minute=0, second=0, microsecond=0)
-        whole = balance["year"] if year == now.year and not longterm.months(start, end) else await _async_whole(hass, coordinator, start, end, "year")
+        whole = balance["year"] if year == now.year and not longterm.months(start, end) else await _async_whole(hass, coordinator, longterm, start, end, "year")
         if whole:
             years.append({"year": year, **{k: whole.get(k) for k in YEAR_KEYS}, "archive": whole.get("archive")})
     return {"available": True, "first_day": first.isoformat() if first else None, "years": years, "archive": longterm.archive.state, "archive_tz": longterm.archive.zone}

@@ -13,6 +13,7 @@ from datetime import date, datetime, timedelta
 import logging
 import re
 import time
+from types import SimpleNamespace
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -298,17 +299,49 @@ async def async_first_hour(hass: HomeAssistant, conf: dict[str, Any], month: str
     return dt_util.as_local(dt_util.utc_from_timestamp(min(starts))) if starts else None
 
 
+class View:
+    """What one balance is worked out with: the state when it was prepared, which later reads do not touch.
+
+    The balance awaits the recorder many times over; with the live state a read meanwhile could move the
+    month where the sources part, and the result would be of two states at once."""
+
+    def __init__(self, cut: str, own_first: date | None, months: dict[str, dict[str, Any]], first_day: date | None,
+                 state: str, version: int, zone: str | None) -> None:
+        self.cut = cut  # the first month that counts from the own statistics
+        self.own_first = own_first
+        self.held = months
+        self.archive = SimpleNamespace(state=state, zone=zone, first_day=first_day)
+        self.version = version
+
+    @property
+    def key(self) -> tuple[str, str, int]:
+        """Changes when Zeitarchiv answers differently: what was worked out with the old answer is then void."""
+        return (self.cut, self.archive.state, self.version)
+
+    def months(self, start: datetime, end: datetime) -> list[dict[str, Any]]:
+        """Zeitarchiv's months from start up to end that the own statistics do not have."""
+        last = end.strftime("%Y-%m")
+        # An end inside a month takes that month along; one right at its start does not.
+        a, z = start.strftime("%Y-%m"), min(last if end == month_start(last) else next_month(last), self.cut)
+        return [m for k, m in self.held.items() if a <= k < z]
+
+    @property
+    def first(self) -> date | None:
+        """The first day with data, from either source."""
+        days = [d for d in (self.own_first, self.archive.first_day if self.held else None) if d]
+        return min(days) if days else None
+
+
 class LongTerm:
     """Where the own statistics begin and what Zeitarchiv has before."""
 
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
         self.archive = Archive(hass)
-        self.cut = ""  # the first month that counts from the own statistics
-        self.own_first: date | None = None
+        self.view: View | None = None  # the last one prepared, for the report
         self._own: tuple[Any, float, datetime | None] | None = None  # (first month, when read, first hour)
 
-    async def async_prepare(self, conf: dict[str, Any], first_month: str | None) -> None:
+    async def async_prepare(self, conf: dict[str, Any], first_month: str | None) -> View:
         """Ask Zeitarchiv and settle from which month on the own statistics count."""
         this_month = dt_util.now().strftime("%Y-%m")
         until = first_month or this_month
@@ -316,35 +349,20 @@ class LongTerm:
         if not self._own or self._own[0] != (first_month, ids) or time.monotonic() - self._own[1] > OWN_KEEP_S:
             self._own = ((first_month, ids), time.monotonic(), await async_first_hour(self.hass, conf, first_month) if first_month else None)
         first = self._own[2]
-        self.own_first = first.date() if first else None
         await self.archive.async_load(until)
-        cut = until
+        # From here without a wait: what is read from the archive belongs together.
+        archive, cut = self.archive, until
         if first and first - month_start(until) >= timedelta(days=1):
             # Begun in the middle of the month: Zeitarchiv has that month if it began earlier.
-            day = self.archive.first_day
-            if until in self.archive.months and day and day < first.date():
+            day = archive.first_day
+            if until in archive.months and day and day < first.date():
                 cut = next_month(until)
-        elif not first_month and until in self.archive.months:
+        elif not first_month and until in archive.months:
             cut = next_month(until)
-        self.cut = cut
+        self.view = View(cut, first.date() if first else None, archive.months, archive.first_day, archive.state, archive.version, archive.zone)
+        return self.view
 
     def info(self) -> dict[str, Any]:
-        return {"cut": self.cut, "own_first_day": self.own_first.isoformat() if self.own_first else None, "archive": self.archive.info()}
-
-    @property
-    def key(self) -> tuple[str, str, int]:
-        """Changes when Zeitarchiv answers differently: what was worked out with the old answer is then void."""
-        return (self.cut, self.archive.state, self.archive.version)
-
-    def months(self, start: datetime, end: datetime) -> list[dict[str, Any]]:
-        """Zeitarchiv's months from start up to end that the own statistics do not have."""
-        last = end.strftime("%Y-%m")
-        # An end inside a month takes that month along; one right at its start does not.
-        a, z = start.strftime("%Y-%m"), min(last if end == month_start(last) else next_month(last), self.cut)
-        return [m for k, m in self.archive.months.items() if a <= k < z]
-
-    @property
-    def first(self) -> date | None:
-        """The first day with data, from either source."""
-        days = [d for d in (self.own_first, self.archive.first_day if self.archive.months else None) if d]
-        return min(days) if days else None
+        view = self.view
+        return {"cut": view.cut if view else None, "own_first_day": view.own_first.isoformat() if view and view.own_first else None,
+                "archive": self.archive.info()}

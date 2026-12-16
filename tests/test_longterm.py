@@ -1,5 +1,6 @@
 """Years of the balance with the early months from Zeitarchiv."""
 
+import asyncio
 from datetime import date, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
@@ -14,7 +15,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
 
 from custom_components.home_energy_center.const import DOMAIN
-from custom_components.home_energy_center.longterm import Archive, LongTerm, archive_month, closed, merge, month_start, next_month, same_zone
+from custom_components.home_energy_center.longterm import Archive, View, archive_month, closed, merge, month_start, next_month, same_zone
 
 from .recorder import import_statistics
 
@@ -226,9 +227,9 @@ def test_an_odd_row_is_skipped_not_taken_for_an_error() -> None:
 
 def test_the_month_an_end_lies_in_counts_unless_it_just_begins() -> None:
     held = {k: {"k": k} for k in ("2026-10", "2026-11", "2026-12", "2027-01")}
-    lt = SimpleNamespace(cut="2027-01", archive=SimpleNamespace(months=held))
+    lt = View("2027-01", None, held, None, "ok", 0, None)
     start = month_start("2026-10")
-    keys = lambda end: [m["k"] for m in LongTerm.months(lt, start, end)]  # noqa: E731
+    keys = lambda end: [m["k"] for m in lt.months(start, end)]  # noqa: E731
     assert keys(month_start("2026-12")) == ["2026-10", "2026-11"]  # a span that ends where December begins
     assert keys(month_start("2026-12") + timedelta(days=15, hours=12)) == ["2026-10", "2026-11", "2026-12"]
     lt.cut = "2026-12"
@@ -467,3 +468,36 @@ async def test_the_report_tells_how_zeitarchiv_went(hass: HomeAssistant, freezer
     assert months["from"] == "2023-11" and months["count"] == 16 and months["to"] == "2025-02"  # up to the month the statistics begin in
     assert info["archive"]["first_day"] == "2023-11-21" and info["own_first_day"] == "2025-02-01" and info["cut"]
     assert "token" not in str(info) and "127.0.0.1" not in str(info)
+
+
+async def test_what_a_balance_is_worked_out_with_does_not_change_meanwhile(hass: HomeAssistant, freezer) -> None:
+    zeitarchiv(hass, Client())
+    c = await _setup(hass, freezer, datetime(2024, 9, 1, tzinfo=TZ))
+    view = await c.longterm.async_prepare(c.conf, "2024-09")
+    kept = [m["k"] for m in view.months(month_start("2024-01"), month_start("2024-09"))]
+    assert kept and view.first is not None
+    # The archive is read anew meanwhile, and gives nothing.
+    c.longterm.archive.months, c.longterm.archive.state, c.longterm.archive.first_day = {}, "offline", None
+    assert [m["k"] for m in view.months(month_start("2024-01"), month_start("2024-09"))] == kept
+    assert view.archive.state == "ok" and view.first is not None
+
+
+async def test_two_prepared_at_once_each_have_their_own_cut(hass: HomeAssistant, freezer) -> None:
+    zeitarchiv(hass, Client())
+    c = await _setup(hass, freezer, datetime(2024, 9, 1, tzinfo=TZ))
+    early, late = await asyncio.gather(c.longterm.async_prepare(c.conf, "2024-09"), c.longterm.async_prepare(c.conf, "2025-02"))
+    assert (early.cut, late.cut) == ("2024-09", "2025-02")
+
+
+async def test_the_balance_does_not_wait_for_the_years(hass: HomeAssistant, freezer) -> None:
+    zeitarchiv(hass, Client())
+    c = await _setup(hass, freezer, datetime(2024, 9, 1, tzinfo=TZ))
+    await c.async_balance()
+    async with c._longterm_lock:  # years or earlier months are being added up
+        c._balance = None
+        got = await asyncio.wait_for(c.async_balance(), 60)
+        assert got["available"]
+        waiting = asyncio.create_task(c.async_balance_years())
+        await asyncio.sleep(0.5)
+        assert not waiting.done()
+    assert [y["year"] for y in (await asyncio.wait_for(waiting, 120))["years"]][0] == 2023
