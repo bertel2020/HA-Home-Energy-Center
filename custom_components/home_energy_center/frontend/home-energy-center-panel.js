@@ -2142,7 +2142,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const stats = (list) => `<div class="stats">${list.filter(Boolean).join("")}</div>`;
     const span = (a, b) => t("ahead.hours", { a, b: (b + 1) % 24 });
     if (kind === "today" || kind === "tomorrow") {
-      const day = h.hours.map((e, i) => ({ e, s: i === ni ? live : e.snapshot, fc: i >= ni })).filter(({ e }) => this._dayKey(e.day) === kind);
+      const day = h.hours.map((e, i) => ({ e, s: i === ni ? live : e.snapshot, fc: i >= ni, now: i === ni })).filter(({ e }) => this._dayKey(e.day) === kind);
       if (!day.length) return null;
       const f = h.forecast, today = kind === "today";
       const fc = today ? f.today_pv_kwh : f.tomorrow_pv_kwh;
@@ -2157,6 +2157,20 @@ class HomeEnergyCenterPanel extends HTMLElement {
       // Into the storage is what the house did not take and did not leave for the grid.
       const mix = this._mix([["n.house", "accent", toHouse], ["n.bat", "bat", Math.max(0, pv - toHouse - toGrid)], ["n.feedIn", "ret", toGrid]]
         .map(([n, c, w]) => ({ n: t(n), c, w: Math.round(w * 1000) })));
+      // With several PV systems (roof, balcony modules, ...) each one's share of the day, measured hours plus forecast.
+      const systems = this._data.sources?.pv || [];
+      const perSystem = systems.length < 2 ? "" : (() => {
+        const rows = systems.map((p, i) => {
+          const vals = day.map(({ e, now }) => (now ? p.w : e.pv?.[i]));
+          const known = vals.filter((v) => v != null);
+          return { p, kwh: known.reduce((a, v) => a + Math.max(0, v), 0) / 1000, peak: Math.max(0, ...known), has: known.length > 0 };
+        }).filter((x) => x.has);
+        const total = rows.reduce((a, x) => a + x.kwh, 0), top = Math.max(0, ...rows.map((x) => x.kwh));
+        if (rows.length < 2 || !(total > 0)) return "";
+        const label = (p) => (p.own ? t("n.bankPv") : p.balcony && !p.named ? t("n.bal") : p.name);
+        return `<h4>${esc(t("ahead.bySystem"))}</h4><div class="stats">${rows.map((x) => this._stat(label(x.p), this._kwh(x.kwh),
+          `${Math.round((x.kwh / total) * 100)} %${x.peak > 0 ? ` · ${t("ahead.peak")} ${this._fmt(x.peak)}` : ""}`, "", { c: "pv", bar: [["pv", top > 0 ? x.kwh / top : 0]] })).join("")}</div>`;
+      })();
       const figures = [
         today && done != null ? this._stat(t("sh.soFar"), this._kwh(done)) : "",
         today && left != null ? this._stat(t("ahead.still"), this._kwh(left)) : "",
@@ -2168,7 +2182,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       return {
         title: t(today ? "ahead.sunToday" : "ahead.sunTom"), ic: "sun", col: "pv",
         body: (chart ? `<p class="sub">${esc(t(today ? "ahead.noteToday" : "ahead.noteTom"))}</p>${chart}` : "")
-          + stats(figures) + this._noxNote(f.noxcast, today) + (mix ? `<h4>${esc(t("ahead.where"))}</h4>${mix}` : ""),
+          + stats(figures) + perSystem + this._noxNote(f.noxcast, today) + (mix ? `<h4>${esc(t("ahead.where"))}</h4>${mix}` : ""),
         acts: today ? [`<button type="button" class="btn" data-act="goto" data-tab="bilanz">${esc(t("tab.balance"))}</button>`] : [],
       };
     }
