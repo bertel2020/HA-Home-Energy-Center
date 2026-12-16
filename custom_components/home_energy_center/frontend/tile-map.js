@@ -129,7 +129,7 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
 .tm .tile[aria-pressed=true]{border-color:color-mix(in srgb,var(--c) 70%,transparent)}
 .tm .tile:focus-visible,.tm .hub:focus-visible,.tm .chip:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .tm .tile[data-dim]{opacity:.4}
-.tm .tile.rest{border-style:dashed;border-color:var(--hair-2);background:transparent;box-shadow:none}
+.tm .tile.rest{border-style:dashed;border-color:var(--hair-2)}
 .tm .tile.est{border-style:dashed;border-color:color-mix(in srgb,var(--warnc) 50%,transparent)}
 .tm .tile.est .jw{filter:saturate(.3)}
 .tm .tile.est .tile-status{--c:var(--warnc)}
