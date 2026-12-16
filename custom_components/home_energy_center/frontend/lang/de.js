@@ -37,7 +37,7 @@ export default ({ num, kw, hm, money, eur }) => ({
 
   // ---------- names ----------
   "n.sun": "Photovoltaik", "n.bat": "Akku", "n.batOut": "Akku entlädt", "n.bal": "Balkonkraftwerk", "n.bankPv": "Balkonmodule", "bank.mods": "Module", "bank.modsTitle": "Module", "tiles.toHouse": "ans Haus", "tiles.fromHouse": "aus dem Haus", "n.batIn": "Akku lädt", "n.balIn": "Balkonkraftwerk lädt", "n.grid": "Netz", "n.gridEst": "Netz, geschätzt",
-  "n.gridIn": "Netzbezug", "n.feedIn": "Einspeisung", "n.car": "Auto", "n.house": "Haus",
+  "n.gridIn": "Netzbezug", "n.feedIn": "Einspeisung", "n.car": "Auto", "n.consumers": "Verbraucher", "n.house": "Haus",
   "n.rest": "Übriger Verbrauch", "n.restShort": "Rest", "n.more": ({ n }) => `Weitere (${n})`, "n.moreShort": "Weitere", "n.wallbox": "Wallbox",
   estimated: "geschätzt", na: "nicht verfügbar", offline: "offline", now: "jetzt", target: "Ziel",
 
