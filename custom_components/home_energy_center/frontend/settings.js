@@ -797,8 +797,10 @@ export class SettingsView {
   _section(s) {
     const t = this.t, parts = SECTIONS.filter((x) => x.into === s.id), sums = [s, ...parts].map((x) => this._sum(x));
     // Sections that share the card: the gap first, else what is set up; optional ones that are empty stay out of the line.
-    const gap = sums.find(([, g]) => g), txt = (gap || sums[0])[0];
-    const body = this._sectionBody(s) + parts.map((x) => `<h4>${esc(t(`set.grp.${x.id}`))}</h4><p class="st-gp">${esc(t(`set.text.${x.id}`))}</p><div class="st-part" style="--c:var(--${x.color})">${this._sectionBody(x)}</div>`).join("");
+    const none = t("set.sum.optional"), set = sums.map(([x]) => x).filter((x) => x !== none);
+    const gap = sums.find(([, g]) => g), txt = gap ? gap[0] : set.join(", ") || sums[0][0];
+    // A card with a part of its own names its first part too, as the balcony card does.
+    const body = (parts.length ? `<h4>${esc(t(`set.grp.${s.id}`))}</h4>` : "") + this._sectionBody(s) + parts.map((x) => `<h4>${esc(t(`set.grp.${x.id}`))}</h4><p class="st-gp">${esc(t(`set.text.${x.id}`))}</p><div class="st-part" style="--c:var(--${x.color})">${this._sectionBody(x)}</div>`).join("");
     return `<section class="card st-sec" id="sec-${s.id}" style="--c:var(--${s.color})" aria-labelledby="sh-${s.id}">`
       + `<div class="st-sech"><h3 id="sh-${s.id}">${esc(t(`set.sec.${s.id}`))}</h3><small${gap ? ' class="gap"' : ""}>${esc(txt)}</small>`
       + (s.id === "loads" && (this.draft.consumers || []).length ? `<button type="button" class="btn st-gbtn" data-tile="loads|*" aria-haspopup="dialog">${esc(t("set.groups"))}</button>` : "")
@@ -1092,7 +1094,7 @@ export class SettingsView {
     if (s.id === "balcony" && d.balcony_pv && this._extraKeys(d.balcony_pv).some((k) => this._gone(k))) return [t("set.sum.gone", { l: this._shown(d.balcony_pv) }), true];
     if (s.id === "grid") return list(t("set.sum.grid"), d.house_power && t("set.sum.house"), (d.grid_import_energy || d.grid_export_energy) && t("set.sum.meters"));
     if (s.id === "sun") return list(n("pv_power") && t("set.sum.pv", { n: n("pv_power") }));
-    if (s.id === "battery") return d.battery_power ? list(this._reading("battery_capacity")?.val) : list();
+    if (s.id === "battery") return d.battery_power ? list(t("set.sum.bat", { x: this._reading("battery_capacity")?.val || "" }).trim()) : list();
     if (s.id === "balcony") return d.balcony_pv ? list(t(d.balcony_power ? "set.sum.storage" : "set.sum.noStorage"), d.balcony_power && this._reading("balcony_capacity")?.val, d.balcony_power && d.balcony_output && t("set.sum.ctl")) : list();
     if (s.id === "car") {
       if (!d.ev_power) return list();
