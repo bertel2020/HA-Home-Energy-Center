@@ -6,9 +6,10 @@ from datetime import timedelta
 
 import pytest
 from homeassistant import config_entries
-from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT
+from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT, EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
 from homeassistant.data_entry_flow import FlowResultType
@@ -305,6 +306,7 @@ async def test_plan_sensors_follow_the_schedule(fixed_time, hass: HomeAssistant)
         return hass.states.get(f"sensor.home_energy_center_{name}")
 
     assert st("car_charging_plan").state == "ok"
+    assert st("car_last_action").state == "unknown"  # nothing done yet
     assert st("car_charging_plan").attributes["strategy"] in ("cheap", "sun", "now", "green")
     departure = st("car_next_departure").state
     assert dt_util.parse_datetime(departure) is not None and st("car_charging_starts").state != "unknown"
@@ -1086,6 +1088,10 @@ async def test_automation_switch_follows_and_drives_the_schedule(fixed_time, has
     assert coordinator.sched["auto"] is True and calls == ["off"]
     st = hass.states.get(eid)
     assert st.state == "on" and st.attributes["last_action"] == "mode" and st.attributes["last_reason"] == "plan"
+    last = hass.states.get("sensor.home_energy_center_car_last_action")
+    assert dt_util.parse_datetime(last.state) is not None and last.attributes["action"] == "mode"
+    assert last.attributes["reason"] == "plan" and last.attributes["to"] == "off"
+    assert er.async_get(hass).async_get(last.entity_id).entity_category is EntityCategory.DIAGNOSTIC
 
     # The panel switches it off: the entity follows, and the mode is handed back.
     admin = await hass_ws_client(hass)

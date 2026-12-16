@@ -126,6 +126,15 @@
       },
       "price_cheapest_avg": {
         "default": "mdi:tag-arrow-down"
+      },
+      "grid_import_total": {
+        "default": "mdi:transmission-tower-export"
+      },
+      "grid_export_total": {
+        "default": "mdi:transmission-tower-import"
+      },
+      "ev_last_action": {
+        "default": "mdi:history"
       }
     }
   }

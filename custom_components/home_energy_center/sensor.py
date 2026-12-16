@@ -10,7 +10,7 @@ from typing import Any
 from homeassistant.components.sensor import (
     SensorDeviceClass, SensorEntity, SensorEntityDescription, SensorStateClass,
 )
-from homeassistant.const import PERCENTAGE, UnitOfEnergy, UnitOfPower
+from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfEnergy, UnitOfPower
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
@@ -20,7 +20,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_BALCONY_CAPACITY, CONF_BALCONY_SOC, CONF_BATTERY_CAPACITY, CONF_BATTERY_POWER, CONF_BATTERY_SOC,
-    CONF_DYN_PRICE_ENTITY, CONF_EV_POWER, CONF_GRID_POWER, CONF_PRICE_ENTITY, DOMAIN, NAME, SIGNAL_COUNTERS,
+    CONF_DYN_PRICE_ENTITY, CONF_EV_MODE_ENTITY, CONF_EV_POWER, CONF_GRID_POWER, CONF_PRICE_ENTITY, DOMAIN, NAME, SIGNAL_COUNTERS,
 )
 from .coordinator import HomeEnergyCenterConfigEntry, HomeEnergyCenterCoordinator
 from .counters import EUR
@@ -230,7 +230,7 @@ def counter_keys(conf: dict[str, Any]) -> list[str]:
         return []
     pv, car = bool(all_pv(conf)), bool(conf.get(CONF_EV_POWER))
     battery = bool(conf.get(CONF_BATTERY_POWER) or bank_power(conf))
-    keys = ["house", "grid_cost"]
+    keys = ["grid_import", "grid_export", "house", "grid_cost"]
     if pv:
         keys.append("pv")
     if pv or battery:
@@ -259,6 +259,8 @@ async def async_setup_entry(
     if entry.runtime_data.conf.get(CONF_EV_POWER):
         entities.append(EvSolarShareSensor(entry.runtime_data))
     entities += [CounterSensor(entry.runtime_data, key) for key in counter_keys(entry.runtime_data.conf)]
+    if _has_car_switch(entry.runtime_data):
+        entities.append(LastActionSensor(entry.runtime_data))
     entities += [PlanSensor(entry.runtime_data, d) for d in PLAN_SENSORS if d.needs(entry.runtime_data.conf)]
     async_add_entities(entities)
 
@@ -285,6 +287,46 @@ class EnergyCenterSensor(CoordinatorEntity[HomeEnergyCenterCoordinator], SensorE
     @property
     def available(self) -> bool:
         return super().available and self.native_value is not None
+
+
+def _has_car_switch(c: HomeEnergyCenterCoordinator) -> bool:
+    """The same condition as for the charging automation's switch."""
+    return bool(c.own_control or (c.conf.get(CONF_EV_POWER) and c.conf.get(CONF_EV_MODE_ENTITY)))
+
+
+class LastActionSensor(CoordinatorEntity[HomeEnergyCenterCoordinator], SensorEntity):
+    """When the charging automation last did something, and what and why in the attributes.
+
+    The same entry as "last_action" on the switch, but with a state that changes with each action,
+    so the logbook and history show it. Unknown until the automation has done something.
+    """
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "ev_last_action"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, coordinator: HomeEnergyCenterCoordinator) -> None:
+        super().__init__(coordinator)
+        entry_id = coordinator.config_entry.entry_id
+        self._attr_unique_id = f"{entry_id}_ev_last_action"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, entry_id)}, name=NAME, entry_type=DeviceEntryType.SERVICE,
+        )
+
+    def _last(self) -> dict[str, Any]:
+        return (self.coordinator.sched.get("log") or [None])[-1] or {}
+
+    @property
+    def native_value(self) -> Any:
+        at = self._last().get("at")
+        return dt_util.parse_datetime(at) if isinstance(at, str) else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        last = self._last()
+        return {"action": last.get("k"), "reason": last.get("why"), "to": last.get("to"), "from": last.get("frm"),
+                "dry_run": bool(last.get("dry"))}
 
 
 class PlanSensor(SensorEntity):

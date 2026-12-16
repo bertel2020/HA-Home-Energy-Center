@@ -51,7 +51,7 @@ async def test_its_label_goes_on_and_off(hass: HomeAssistant, entry) -> None:
     assert (state["state"], state["label"]) == ("ok", "Zeitarchiv")
     # No battery here, so no counters for it.
     assert set(state["counters"]) == {
-        "pv", "house", "house_solar", "house_grid", "ev", "ev_solar", "ev_grid", "grid_cost", "feed_in_revenue", "savings", "ev_cost"}
+        "pv", "grid_import", "grid_export", "house", "house_solar", "house_grid", "ev", "ev_solar", "ev_grid", "grid_cost", "feed_in_revenue", "savings", "ev_cost"}
     assert not any(x["on"] or x["fixed"] or x["excluded"] for x in state["counters"].values())
 
     set_recorded(hass, entry, KEYS, {"ev_solar": True, "battery_in": True, "house": False})
