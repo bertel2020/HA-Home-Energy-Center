@@ -151,7 +151,7 @@
     },
     "select": {
       "ev_strategy": {
-        "name": "How to charge",
+        "name": "Car: How to charge",
         "state": {
           "off": "Off",
           "smart": "Smart",
@@ -160,7 +160,7 @@
         }
       },
       "ev_prefer": {
-        "name": "Smart charging puts first",
+        "name": "Car: Smart charging puts first",
         "state": {
           "cheap": "Price",
           "sun": "Sun",
@@ -168,7 +168,7 @@
         }
       },
       "ev_speed": {
-        "name": "Charge now",
+        "name": "Car: Charge now",
         "state": {
           "slow": "Dynamic",
           "fast": "Fast",

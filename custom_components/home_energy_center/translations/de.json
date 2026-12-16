@@ -151,7 +151,7 @@
     },
     "select": {
       "ev_strategy": {
-        "name": "Wie laden",
+        "name": "Auto: Wie laden",
         "state": {
           "off": "Aus",
           "smart": "Intelligent",
@@ -160,7 +160,7 @@
         }
       },
       "ev_prefer": {
-        "name": "Vorrang beim intelligenten Laden",
+        "name": "Auto: Vorrang beim intelligenten Laden",
         "state": {
           "cheap": "Günstig",
           "sun": "Sonne",
@@ -168,7 +168,7 @@
         }
       },
       "ev_speed": {
-        "name": "Sofort-Laden",
+        "name": "Auto: Sofort-Laden",
         "state": {
           "slow": "Dynamisch",
           "fast": "Schnell",
