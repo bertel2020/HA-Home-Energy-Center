@@ -253,7 +253,7 @@ async def async_get_period(hass: HomeAssistant, coordinator: Any, longterm: View
     }
 
 
-YEAR_KEYS = (*SUMS, "self_sufficiency", "self_consumption", "savings_eur", "series")
+YEAR_KEYS = (*SUMS, "self_sufficiency", "self_consumption", "savings_eur", "partial", "series")
 
 
 async def async_get_years(hass: HomeAssistant, coordinator: Any, longterm: View, balance: dict[str, Any]) -> dict[str, Any]:

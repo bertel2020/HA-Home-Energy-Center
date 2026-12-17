@@ -59,12 +59,13 @@ export function yearsHtml(d, { lang, admin, measure, money, pc, stat }) {
   const sum = (k) => ys.reduce((a, y) => a + (y[k] || 0), 0);
   const total = { pv: sum("pv_kwh"), house: sum("house_kwh"), imp: sum("grid_import_kwh"), exp: sum("grid_export_kwh") };
   const own = ys.reduce((a, y) => a + y.house_kwh * (y.self_sufficiency || 0), 0);
-  const unpriced = ys.filter((y) => y.savings_eur == null).map((y) => y.year), saved = sum("savings_eur");
+  const part = (y) => (y.savings_eur == null ? y.partial?.savings_eur : null);
+  const unpriced = ys.filter((y) => y.savings_eur == null && !part(y)).map((y) => y.year), gaps = ys.filter((y) => part(y)).map((y) => y.year), saved = sum("savings_eur") + ys.reduce((a, y) => a + (part(y)?.eur || 0), 0);
   const last = ys[ys.length - 1].year, first = d.first_day || `${ys[0].year}-01-01`;
   const note = (y) => (first.slice(0, 4) === String(y) && first.slice(5) !== "01-01" ? t("yrs.from", { d: new Date(`${first}T12:00:00`).toLocaleDateString(lang, { day: "numeric", month: "short" }) }) : y === last ? t("yrs.today") : "");
   const since = month(first.slice(0, 7), lang);
 
-  const sub = [total.house > 0 ? t("bal.own", { p: pc(own / total.house) }) : "", unpriced.length && saved > 0 ? t("yrs.without", { list: unpriced.join(", ") }) : ""].filter(Boolean);
+  const sub = [total.house > 0 ? t("bal.own", { p: pc(own / total.house) }) : "", unpriced.length && saved > 0 ? t("yrs.without", { list: unpriced.join(", ") }) : "", gaps.length ? t("yrs.withoutMonths", { list: gaps.join(", ") }) : ""].filter(Boolean);
   const top = Math.max(1, ...ys.map((y) => y.house_kwh));
   const parts = (y) => [["pv", "sun"], ["bat", "bat"], ["grid", "grid"]].map(([c, k]) => [c, (y.series || []).reduce((a, m) => a + (m[k] || 0), 0)]).filter((x) => x[1] > 0);
   const used = new Set(ys.flatMap((y) => parts(y).map((x) => x[0])));
@@ -85,7 +86,7 @@ export function yearsHtml(d, { lang, admin, measure, money, pc, stat }) {
   html += `<section class="card"><div class="chead"><h3>${esc(t("yrs.table"))}</h3></div><table class="yt"><thead><tr><th scope="col">${esc(t("per.year"))}</th>${th}<th scope="col" class="w">${esc(t("yrs.own"))}</th><th scope="col">${esc(t("yrs.saved"))}</th></tr></thead><tbody>`
     + rows.map((y) => `<tr><td><button type="button" data-act="year" data-y="${y.year}"><b>${y.year}</b>${note(y.year) ? `<small>${esc(note(y.year))}</small>` : ""}<small class="m">${esc(`${t("n.sun")} ${kwh(y.pv_kwh)}`)}</small></button></td>`
       + ["pv_kwh", "house_kwh", "grid_import_kwh", "grid_export_kwh"].map((k) => `<td class="w">${esc(kwh(y[k]))}</td>`).join("")
-      + `<td class="w">${esc(pc(y.self_sufficiency))}</td><td><b>${esc(eur(y.savings_eur))}</b><small class="m">${esc(t("bal.own", { p: pc(y.self_sufficiency) }))}</small></td></tr>`).join("") + "</tbody></table></section>";
+      + `<td class="w">${esc(pc(y.self_sufficiency))}</td><td><b>${esc(part(y) ? `≥ ${eur(part(y).eur)}` : eur(y.savings_eur))}</b>${part(y) ? `<small>${esc(t("yrs.monthsNoPrice", { n: part(y).months }))}</small>` : `<small class="m">${esc(t("bal.own", { p: pc(y.self_sufficiency) }))}</small>`}</td></tr>`).join("") + "</tbody></table></section>";
 
   // The same months of every year: years down on a wide card, side by side on a phone.
   const of = new Map(ys.flatMap((y) => (y.series || []).map((m) => [m.k, m[measure]]))), max = Math.max(1, ...of.values());

@@ -102,9 +102,15 @@ def merge(own: dict[str, Any] | None, months: list[dict[str, Any]]) -> dict[str,
     parts = [*months, {**own, "own_kwh": own["house_kwh"] * (own["self_sufficiency"] or 0)}] if own else months
     total = {k: round(sum(p[k] for p in parts), 1) for k in SUMS}
     money = {k: None if any(p[k] is None for p in parts) else round(sum(p[k] for p in parts), 2) for k in MONEY}
+    # What the priced parts add up to, and how many months have no price: that may be shown as "at least",
+    # but only while the own statistics, if they are part of it, know their price.
+    partial = {
+        k: {"eur": round(sum(p[k] for p in parts if p[k] is not None), 2), "months": sum(1 for m in months if m[k] is None)}
+        for k in MONEY if money[k] is None and (own is None or own[k] is not None) and any(m[k] is not None for m in months)
+    }
     house, pv = total["house_kwh"], total["pv_kwh"]
     return {
-        **total, **money,
+        **total, **money, "partial": partial,
         "hours": sum(p["hours"] for p in parts),
         "price_est_hours": own["price_est_hours"] if own else 0,
         "price_flat": own.get("price_flat") if own else None,

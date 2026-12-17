@@ -15,7 +15,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
 
 from custom_components.home_energy_center.const import DOMAIN
-from custom_components.home_energy_center.longterm import Archive, View, archive_month, closed, merge, month_start, next_month, same_zone
+from custom_components.home_energy_center.longterm import SUMS, Archive, View, archive_month, closed, merge, month_start, next_month, same_zone
 
 from .recorder import import_statistics
 
@@ -105,6 +105,16 @@ def test_a_sum_without_one_price_is_no_sum() -> None:
     assert both["import_cost_eur"] is None and both["net_cost_eur"] is None
     assert both["archive"] == {"from": "2023-11", "to": "2023-12", "all": True}
     assert merge(None, []) is None and merge(a, []) is a
+    # What is priced still adds up, with the number of months that are not: "at least", not the sum.
+    assert both["partial"] == {"import_cost_eur": {"eur": 75.0, "months": 1}, "net_cost_eur": {"eur": 71.8, "months": 1}}
+    c = archive_month({"month": "2024-01", **ROW, "avoided_cost": None}, None, True)
+    gap = merge(None, [a, c])
+    assert gap["savings_eur"] is None and gap["partial"]["savings_eur"] == {"eur": 51.2, "months": 1}
+    assert merge(None, [a])["partial"] == {}
+    # No month with a price, no "at least" either; and an own part with a gap of its own is no base for one.
+    assert "savings_eur" not in merge(None, [c])["partial"]
+    own = {k: 1.0 for k in SUMS} | {"hours": 24, "self_sufficiency": 0.5, "price_est_hours": 0, "savings_eur": None, "net_cost_eur": 1.0, "import_cost_eur": 1.0, "feed_in_eur": 1.0, "self_consumption": None, "series": []}
+    assert "savings_eur" not in merge(own, [a])["partial"]
     assert next_month("2024-12") == "2025-01" and next_month("2024-08") == "2024-09"
 
 
