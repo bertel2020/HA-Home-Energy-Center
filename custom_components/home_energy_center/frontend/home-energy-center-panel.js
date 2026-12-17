@@ -1089,7 +1089,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       else if (a === "station") { this._sheetK = b.dataset.k; this._renderSheet(); this.shadowRoot.querySelector(".sheet .sbd").scrollTop = 0; this.shadowRoot.querySelector(".sheet [data-act=close]")?.focus({ preventScroll: true }); }
       else if (a === "editgroup") { this._go("einstellungen"); this._settings.openGroup(b.dataset.g); }
       else if (a === "notices") { e.stopPropagation(); this._notices(true); }
-      else if (a === "bview") { this._bview = b.dataset.k; this._renderPeriod(); }
+      else if (a === "bview") { this._bview = b.dataset.k; this._renderPeriod(); this.shadowRoot.getElementById("bi").scrollIntoView({ block: "start" }); }
       else if (a === "tar-tile") { this._tarOpen = this._tarOpen === b.dataset.k ? null : b.dataset.k; this._renderTariff(); this.shadowRoot.querySelector(`#tariff [data-k="${this._tarOpen || b.dataset.k}"]`)?.focus({ preventScroll: true }); }
       else if (a === "tar-month") { this._tarMonth = this._tarMonth === b.dataset.k ? null : b.dataset.k; this._renderTariff(); this.shadowRoot.querySelector(`#tariff [data-act="tar-month"][data-k="${b.dataset.k}"]`)?.focus({ preventScroll: true }); }
       else if (a === "per") { this._per = b.dataset.k; this._off = 0; this._renderPeriod(); }
@@ -2228,14 +2228,14 @@ class HomeEnergyCenterPanel extends HTMLElement {
   }
 
   // ic: symbol (tile or ui icon), c: colour name, bar: [[colour, share 0..1], ...].
-  _stat(label, value, extra = "", cls = "", { ic = "", c = "", bar = null, open = "" } = {}) {
+  _stat(label, value, extra = "", cls = "", { ic = "", c = "", bar = null, open = "", to = "" } = {}) {
     const v = String(value), m = v.match(/^([≥≈~Ø−+-]?\s?[\d.,]+)\s(\S+)$/);
     const num = m ? `${esc(m[1])}<span class="u">${esc(m[2])}</span>` : esc(v);
     const sym = ic ? `<span class="si">${["euro", "bolt", "leaf", "now", "plan"].includes(ic) ? uiIcon(ic, 15) : tileIcon(ic)}</span>` : "";
     const parts = (bar || []).filter(([, x]) => x > 0.002);
     const sb = bar ? `<span class="sb" aria-hidden="true">${parts.map(([k, x]) => `<i style="flex:0 0 ${(Math.min(1, x) * 100).toFixed(1)}%;background:var(--${k})"></i>`).join("")}</span>` : "";
-    const tag = open ? "button" : "div", act = open ? ` type="button" data-act="ahead" data-k="${open}" aria-haspopup="dialog"` : "";
-    return `<${tag} class="stat ${cls}"${act}${c ? ` style="--c:var(--${c})"` : ""}><small>${sym}${esc(label)}${open ? uiIcon("chev", 16) : ""}</small><b>${num}</b>${sb}${extra ? `<em>${esc(extra)}</em>` : ""}</${tag}>`;
+    const tag = open || to ? "button" : "div", act = to ? ` type="button" data-act="bview" data-k="${to}"` : open ? ` type="button" data-act="ahead" data-k="${open}" aria-haspopup="dialog"` : "";
+    return `<${tag} class="stat ${cls}"${act}${c ? ` style="--c:var(--${c})"` : ""}><small>${sym}${esc(label)}${open || to ? uiIcon("chev", 16) : ""}</small><b>${num}</b>${sb}${extra ? `<em>${esc(extra)}</em>` : ""}</${tag}>`;
   }
 
   // What a PV system reports beyond its power: fault, status, yield, load and strings.
@@ -3550,7 +3550,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       + this._stat(t("n.house"), kwh(p.house_kwh), p.self_sufficiency != null ? t("bal.own", { p: this._pc(p.self_sufficiency) }) : "", "",
         { ic: "house", c: "mute", bar: p.self_sufficiency != null ? [["pv", p.self_sufficiency], ["grid", 1 - p.self_sufficiency]] : null, open: go("pt:house") })
       + (p.ev_kwh > 0.05 ? this._stat(t("bal.ev"), kwh(p.ev_kwh), evCt != null ? `${evCt.toLocaleString(this._lang)} ct/kWh, ${this._money(p.ev_cost_eur)}` : "", "", { ic: "car", c: "ev", open: go("pt:ev") }) : "")
-      + (dyn ? this._stat(t("bal.dyn"), this._money(Math.abs(dyn.difference_eur)), t(dyn.difference_eur <= 0 ? "bal.dynCheaper" : "bal.dynDearer"), "", { ic: "euro", c: "accent", open: go("pt:dyn") }) : "");
+      + (dyn ? this._stat(t("bal.dyn"), this._money(Math.abs(dyn.difference_eur)), t(dyn.difference_eur <= 0 ? "bal.dynCheaper" : "bal.dynDearer"), "", { ic: "euro", c: "accent", to: "tariff" }) : "");
   }
 
   // Hours of one day as chart items (kWh per hour), with the live snapshot for the current hour.
