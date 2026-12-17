@@ -1111,6 +1111,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       const s = Number(e.target.value), w = calcWords(this._tar, s, (v) => this._money(v)), $ = (id) => this.shadowRoot.getElementById(id);
       this._tarSur = s;
       $("tarsurv").textContent = `${s.toLocaleString(this._lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ct`;
+      e.target.setAttribute("aria-valuetext", `${$("tarsurv").textContent}: ${w.text}, ${w.words}`);
       $("tarres").textContent = w.text; $("tarres").className = w.cls; $("tarresw").textContent = w.words;
     }, { signal });
     this.shadowRoot.addEventListener("change", (e) => {

@@ -240,10 +240,15 @@ def test_months_that_only_fill_a_gap_leave_the_tariff_comparison_of_the_own_hour
     a = archive_month({"month": "2025-12", **ROW}, None, True)
     b = archive_month({"month": "2024-01", **ROW}, None, True)
     own = {k: 1.0 for k in SUMS} | {"hours": 24, "self_sufficiency": 0.5, "price_est_hours": 0, "savings_eur": 1.0, "net_cost_eur": 1.0, "import_cost_eur": 1.0,
-                                    "feed_in_eur": 1.0, "self_consumption": None, "series": [], "dynamic": {"hours": 24, "difference_eur": -1.0}}
-    assert merge(own, [a], frozenset({"2025-12"}))["dynamic"] == {"hours": 24, "difference_eur": -1.0}
-    assert merge(own, [a, b], frozenset({"2025-12"}))["dynamic"] is None  # a part of the year before Home Assistant is none
-    assert merge(own, [a])["dynamic"] is None
+                                    "feed_in_eur": 1.0, "self_consumption": None, "series": [], "dynamic": {"hours": 24, "difference_eur": -1.0},
+                                    "ev_kwh": 120.0, "ev_cost_eur": 30.0, "ev_ct_kwh": 25.0}
+    kept = merge(own, [a], frozenset({"2025-12"}))
+    assert kept["dynamic"] == {"hours": 24, "difference_eur": -1.0}
+    # The car is at least what the own hours had, and the month it lacks is named.
+    assert (kept["ev_kwh"], kept["ev_cost_eur"], kept["ev_ct_kwh"], kept["ev_without"]) == (120.0, 30.0, 25.0, ["2025-12"])
+    for gone in (merge(own, [a, b], frozenset({"2025-12"})), merge(own, [a]), merge(None, [a], frozenset({"2025-12"}))):
+        # A part of the year before Home Assistant has no car and no comparison; nor has a year without own statistics.
+        assert gone["dynamic"] is None and gone["ev_kwh"] is None and gone["ev_without"] is None
 
 
 async def test_statistics_begun_this_year(hass: HomeAssistant, freezer) -> None:

@@ -120,9 +120,11 @@ def merge(own: dict[str, Any] | None, months: list[dict[str, Any]], fill: frozen
         "price_flat": own.get("price_flat") if own else None,
         "self_sufficiency": round(min(1.0, sum(p["own_kwh"] for p in parts) / house), 3) if house > 0 else None,
         "self_consumption": round(max(0.0, pv - total["grid_export_kwh"]) / pv, 3) if pv > 0 else None,
-        # Zeitarchiv does not tell the car from the house, and a part of the year is no year.
-        # Months that only fill a gap leave the comparison of the tariffs standing: it is of the hours the own statistics have.
-        "ev_kwh": None, "ev_cost_eur": None, "ev_ct_kwh": None, "dynamic": own.get("dynamic") if own and not lead else None,
+        # Zeitarchiv does not tell the car from the house, so a year with months in front has no car. Months that only
+        # fill a gap leave the own figures: the car and the comparison of the tariffs are of the hours the own statistics have,
+        # the car at least that much, and `ev_without` names the months it lacks.
+        **{k: own.get(k) if own and not lead else None for k in ("ev_kwh", "ev_cost_eur", "ev_ct_kwh", "dynamic")},
+        "ev_without": sorted(m["k"] for m in months) if own and not lead else None,
         "series": sorted([{k: v if k == "k" else round(v, 2) for k, v in m["bar"].items()} for m in months] + ((own or {}).get("series") or []), key=lambda s: s["k"]),
         # from/to are the months in front of the own statistics; those that fill a gap are named apart.
         "archive": {"from": (lead or months)[0]["k"], "to": (lead or months)[-1]["k"], "all": own is None, "keys": [m["k"] for m in months],
