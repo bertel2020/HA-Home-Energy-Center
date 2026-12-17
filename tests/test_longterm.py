@@ -58,14 +58,20 @@ class Client:
         self.rows_as: str | None = None  # a key of the rows under another name
         self.currency = currency
 
-    def get_energy_entity(self, entity_id: str, year: int) -> dict:
+    def get_energy(self, entity_ids: list[str], resolution: str, start: str, end: str, tz: str | None = None) -> dict:
+        """The one route for counters: here its month resolution for one year of one meter."""
+        assert resolution == "month" and len(entity_ids) == 1 and end == f"{int(start[:4]) + 1}-01"
+        entity_id, year = entity_ids[0], int(start[:4])
         self.cars.append((entity_id, year))
         if self.car_error:
             raise self.car_error
         if self.car_status != "ok":
-            return {"spec_version": 1, "year": year, "entity_id": entity_id, "status": self.car_status, "months": []}
-        months = [{"month": f"{year}-{m:02d}", "value": self.car.get(f"{year}-{m:02d}", 50.0)} for m in range(1, 13)]
-        return {"spec_version": 1, "year": year, "entity_id": entity_id, "status": "ok", "unit": "kWh", "months": months}
+            return {"spec_version": 1, "tz": "UTC", "unit": "kWh", "resolution": resolution, "buckets": [],
+                    "entities": {entity_id: {"status": self.car_status, "values": [], "complete": []}}}
+        labels = [f"{year}-{m:02d}" for m in range(1, 13)]
+        return {"spec_version": 1, "tz": "UTC", "unit": "kWh", "resolution": resolution, "buckets": labels,
+                "entities": {entity_id: {"status": "ok", "source_unit": "kWh", "values": [self.car.get(m, 50.0) for m in labels],
+                                         "complete": [True] * 12}}}
 
     def get_energy_months(self, year: int) -> dict:
         self.asked.append(year)
@@ -739,7 +745,7 @@ async def test_a_client_without_the_wallbox_route_is_still_a_client(hass: HomeAs
     await hass.config.async_set_time_zone("Europe/Berlin")
     freezer.move_to("2026-03-10 11:30:00+00:00")
     old = Client()
-    old.get_energy_entity = None  # an integration that does not have the method yet
+    old.get_energy = None  # an integration that does not have the method yet
     zeitarchiv(hass, old)
     archive = Archive(hass)
     await archive.async_load("2024-09", None, "sensor.wallbox")

@@ -288,31 +288,34 @@ class Archive:
 
         Whatever goes wrong here costs the car only: the balance goes on with the months it has."""
         kept = (years.get(str(year)) or {}).get("ev")
-        if kept and kept.get("entity") == entity and not self._skip_saved and closed(year, now) and time.time() - kept.get("at", 0) < CLOSED_KEEP_S:
-            got = kept["got"]
-        else:
-            try:
-                async with asyncio.timeout(TIMEOUT_S):
-                    got = await self.hass.async_add_executor_job(ask, entity, year)
-            except Exception as err:  # noqa: BLE001 - its error classes are its own
-                _LOGGER.debug("Zeitarchiv gave no car for %s: %s", year, err)
-                status = getattr(err, "status", None)
-                # Busy, not ready or too slow is for a moment: the next load asks again soon (as with a year that failed).
-                self._ev_retry = self._ev_retry or status in (409, 429) or isinstance(err, TimeoutError)
-                self.ev_error = "unsupported" if getattr(err, "route_missing", False) else f"{type(err).__name__} {status}" if status else type(err).__name__
-                return None
-            if closed(year, now) and year_kept(years, year) and compatible(got) and got.get("status") == "ok":
-                years[str(year)]["ev"] = {"entity": entity, "at": time.time(), "got": got}
-                self._store.async_delay_save(lambda: self._saved, 5)
-        if not compatible(got):
+        if kept and kept.get("entity") == entity and isinstance(kept.get("months"), dict) and not self._skip_saved and closed(year, now) \
+                and time.time() - kept.get("at", 0) < CLOSED_KEEP_S:
+            return kept["months"]
+        try:
+            async with asyncio.timeout(TIMEOUT_S):
+                got = await self.hass.async_add_executor_job(ask, [entity], "month", f"{year}-01", f"{year + 1}-01")
+        except Exception as err:  # noqa: BLE001 - its error classes are its own
+            _LOGGER.debug("Zeitarchiv gave no car for %s: %s", year, err)
+            status = getattr(err, "status", None)
+            # Busy, not ready or too slow is for a moment: the next load asks again soon (as with a year that failed).
+            self._ev_retry = self._ev_retry or status in (409, 429) or isinstance(err, TimeoutError)
+            self.ev_error = "unsupported" if getattr(err, "route_missing", False) else f"{type(err).__name__} {status}" if status else type(err).__name__
+            return None
+        entities = got.get("entities") if isinstance(got, dict) else None
+        one = entities.get(entity) if isinstance(entities, dict) else None
+        if not compatible(got) or not isinstance(one, dict):
             self.ev_error = "outdated"
             return None
-        if got.get("status") != "ok":
-            self.ev_error = f"status {got.get('status')}"  # not archived, not a counter: nothing of it can be said
+        if one.get("status") != "ok":
+            self.ev_error = f"status {one.get('status')}"  # not archived, not a counter: nothing of it can be said
             return None
-        rows = got.get("months") or []
-        return {r["month"]: v for r in rows if isinstance(r, dict) and isinstance(r.get("month"), str) and MONTH.fullmatch(r["month"])
-                and (v := _num(r.get("value"))) is not None}
+        labels, values = got.get("buckets"), one.get("values")
+        months = {label: v for label, value in zip(labels, values) if isinstance(label, str) and MONTH.fullmatch(label)
+                  and (v := _num(value)) is not None} if isinstance(labels, list) and isinstance(values, list) else {}
+        if closed(year, now) and year_kept(years, year):
+            years[str(year)]["ev"] = {"entity": entity, "at": time.time(), "months": months}
+            self._store.async_delay_save(lambda: self._saved, 5)
+        return months
 
     async def _async_read(self, until: str, floor: str | None = None, ev: str | None = None) -> tuple[dict[str, dict[str, Any]], date | None, str]:
         loaded = self.hass.config_entries.async_loaded_entries(ARCHIVE_DOMAIN)
@@ -322,7 +325,7 @@ class Archive:
         entry, ask, client = next(((e, f, c) for e, c in found if callable(f := getattr(c, "get_energy_months", None))), (None, None, None))
         if ask is None:
             return {}, None, "outdated"
-        ask_ev = getattr(client, "get_energy_entity", None) if ev else None
+        ask_ev = getattr(client, "get_energy", None) if ev else None
         self.ev_error = None if not ev or callable(ask_ev) else "unsupported"
         self.ev_months = 0
         self._ev_retry = False
