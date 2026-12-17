@@ -2100,7 +2100,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       body = one(feed ? "exp" : "imp") + stats([this._stat(t(name), kwh(sum)), eur != null ? this._stat(t(feed ? "pt.earned" : "pt.cost"), this._money(eur)) : "",
         eur > 0 && sum > 0.5 ? this._stat(t("pt.avg"), this._ct(eur / sum), t("ahead.perKwh")) : "", ...figures(feed ? "exp" : "imp")]);
     } else if (kind === "ev") {
-      body = one("ev") + stats([this._stat(t("bal.ev"), kwh(p.ev_kwh)), p.ev_cost_eur != null ? this._stat(t("pt.cost"), this._money(p.ev_cost_eur)) : "", ...figures("ev")]);
+      body = one("ev") + stats([this._stat(t("bal.ev"), this._evMin(p) + kwh(p.ev_kwh), this._evWithout(p)), p.ev_cost_eur != null ? this._stat(t("pt.cost"), this._money(p.ev_cost_eur)) : "", ...figures("ev")]);
     } else {
       const sum = (key) => rows.reduce((a, r) => a + (r[key] || 0), 0);
       const mix = this._mix([["n.sun", "pv", "sun"], ["n.bat", "bat", "bat"], ["n.grid", "grid", "grid"]].map(([n, c, k]) => ({ n: t(n), c, w: Math.round(sum(k) * 1000) })));
@@ -3528,6 +3528,14 @@ class HomeEnergyCenterPanel extends HTMLElement {
     return `<div class="cttl"><h3>${esc(head)}</h3>${sub.length ? `<p class="csub">${esc(sub.join(", "))}</p>` : ""}</div>`;
   }
 
+  // Months of Zeitarchiv in a year (they fill gaps) have no car in them: what is shown is at least that much.
+  _evMin(p) { return p.ev_without?.length ? "≥ " : ""; }
+
+  _evWithout(p) {
+    const list = (p.ev_without || []).map((k) => new Date(`${k}-01T12:00:00`).toLocaleDateString(this._lang, { month: "long", year: "numeric" }));
+    return list.length ? t("bal.evWithout", { list: list.join(", ") }) : "";
+  }
+
   // The same tiles in the same order for a day, a month and a year. What the heading already says
   // (savings, own power) is not repeated here.
   _periodTiles(p, { kwh, cost, sun = null, sunBar = null, dyn = null }) {
@@ -3544,7 +3552,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       + this._stat(t("n.feedIn"), none(p.grid_export_kwh), p.feed_in_eur > 0 ? this._money(p.feed_in_eur) : "", "", { ic: "grid", c: "ret", open: go("pt:feed") })
       + this._stat(t("n.house"), kwh(p.house_kwh), p.self_sufficiency != null ? t("bal.own", { p: this._pc(p.self_sufficiency) }) : "", "",
         { ic: "house", c: "mute", bar: p.self_sufficiency != null ? [["pv", p.self_sufficiency], ["grid", 1 - p.self_sufficiency]] : null, open: go("pt:house") })
-      + (p.ev_kwh > 0.05 ? this._stat(t("bal.ev"), kwh(p.ev_kwh), evCt != null ? `${evCt.toLocaleString(this._lang)} ct/kWh, ${this._money(p.ev_cost_eur)}` : "", "", { ic: "car", c: "ev", open: go("pt:ev") }) : "")
+      + (p.ev_kwh > 0.05 ? this._stat(t("bal.ev"), this._evMin(p) + kwh(p.ev_kwh), this._evWithout(p) || (evCt != null ? `${evCt.toLocaleString(this._lang)} ct/kWh, ${this._money(p.ev_cost_eur)}` : ""), "", { ic: "car", c: "ev", open: go("pt:ev") }) : "")
       + (dyn ? this._stat(t("bal.dyn"), this._money(Math.abs(dyn.difference_eur)), t(dyn.difference_eur <= 0 ? "bal.dynCheaper" : "bal.dynDearer"), "", { ic: "euro", c: "accent", to: "tariff" }) : "");
   }
 
@@ -4089,7 +4097,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const failed = x.fetch_failed ? `<p class="warn">${esc(t("tar.fetchFailed"))}</p>` : "";
     if (x.state === "setup") {
       const text = x.need === "offer" ? t("tar.needOffer") : t(x.online_possible ? "tar.needSpot" : "tar.needSensor");
-      this._put(box, head(t("tar.title")) + `<p class="rest">${esc(text)}</p>` + (admin ? `<button type="button" class="btn" data-act="goto" data-tab="einstellungen">${esc(t("tar.setup"))}</button>` : ""));
+      this._put(box, head(t("tar.title")) + `<p class="rest">${esc(text)}</p>` + (admin ? `<button type="button" class="btn" data-act="goto" data-tab="einstellungen">${esc(t("tar.setup"))}</button>` : `<p class="rest">${esc(t("tar.adminOnly"))}</p>`));
       return;
     }
     if (x.state === "waiting") {
