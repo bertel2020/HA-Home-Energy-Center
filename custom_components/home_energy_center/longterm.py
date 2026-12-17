@@ -71,7 +71,11 @@ def archive_month(row: dict[str, Any], first_day: date | None, with_money: bool)
         feed = 0.0
     if avoided is None and pv < 0.05:
         avoided = 0.0
-    own = max(0.0, house - imp)
+    # What the battery took from the grid is not the house's: the figures of a month cannot tell the hours
+    # apart, so this follows the live balance on the sums: PV goes in first, what is left comes from the grid.
+    pv_in = min(bat_in, max(0.0, pv - min(pv, exp)))
+    grid_in = min(imp, bat_in - pv_in)
+    own = max(0.0, house - (imp - grid_in))
     bat = min(bat_out, own)
     y, m = int(month[:4]), int(month[5:])
     days = calendar.monthrange(y, m)[1]
@@ -84,7 +88,7 @@ def archive_month(row: dict[str, Any], first_day: date | None, with_money: bool)
         "import_cost_eur": cost, "feed_in_eur": feed,
         "net_cost_eur": None if cost is None or feed is None else cost - feed,
         "savings_eur": None if avoided is None or feed is None else avoided + feed,
-        "bar": {"k": month, "sun": own - bat, "bat": bat, "grid": min(imp, house), "exp": exp, "pv": pv, "house": house, "imp": imp,
+        "bar": {"k": month, "sun": own - bat, "bat": bat, "grid": min(imp - grid_in, house), "exp": exp, "pv": pv, "house": house, "imp": imp,
                 "bat_in": bat_in, "bat_out": bat_out, "ev": 0.0},
     }
 

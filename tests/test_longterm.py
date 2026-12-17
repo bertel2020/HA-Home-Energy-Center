@@ -86,6 +86,17 @@ def test_a_month_of_zeitarchiv_in_the_figures_of_the_balance() -> None:
         assert archive_month(bad, None, True) is None
 
 
+def test_what_the_battery_took_from_the_grid_is_not_the_houses() -> None:
+    # 30 kWh went into the battery, 10 of them from the sun, so 20 came from the grid and did not run the house.
+    m = archive_month({"month": "2023-11", **ROW, "pv": 10.0, "export": 0.0, "feed_in": None}, None, True)
+    assert m["own_kwh"] == pytest.approx(170.0)
+    assert {k: m["bar"][k] for k in ("sun", "bat", "grid")} == {"sun": 145.0, "bat": 25.0, "grid": 230.0}
+    assert sum(m["bar"][k] for k in ("sun", "bat", "grid")) == m["house_kwh"]
+    # More than the grid gave cannot have come from it, and a sunny month charges from the sun alone.
+    assert archive_month({"month": "2023-11", **ROW, "import": 5.0, "pv": 0.0}, None, True)["own_kwh"] == pytest.approx(400.0)
+    assert archive_month({"month": "2023-11", **ROW}, None, True)["own_kwh"] == pytest.approx(150.0)
+
+
 def test_a_sum_without_one_price_is_no_sum() -> None:
     a = archive_month({"month": "2023-11", **ROW}, None, True)
     b = archive_month({"month": "2023-12", **ROW, "import_cost": None}, None, True)
