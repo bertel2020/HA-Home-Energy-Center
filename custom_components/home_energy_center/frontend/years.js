@@ -22,6 +22,8 @@ export const YEARS_STYLE = `
 .yt b{font-size:15px;font-weight:600}.yt small{display:block;font-size:12px;color:var(--faint)}.yt .m{display:none}
 .mxw{overflow-x:auto;container-type:inline-size}.mxg{display:grid;gap:4px;align-items:center;font-size:13px;font-variant-numeric:tabular-nums}.mxg .h{font-size:12px;color:var(--faint);text-align:center}.mxg b{font-weight:600}
 .mxg .c{display:grid;place-items:center;height:38px;border-radius:7px;background:color-mix(in srgb,var(--c) var(--p),var(--surface))}.mxg .c.no{background:none;border:1px dashed var(--rule-strong);color:var(--faint)}
+.mxg .c.z{position:relative;overflow:hidden}.mxg .c.z::after{content:"";position:absolute;top:0;right:0;border-style:solid;border-width:0 9px 9px 0;border-color:transparent var(--faint) transparent transparent;opacity:.7}
+.mxk{display:flex;gap:6px;align-items:center;margin:10px 0 0;font-size:12px;color:var(--mute)}.mxk i{width:9px;height:9px;background:linear-gradient(45deg,transparent 50%,var(--faint) 50%);opacity:.7}
 .mxg.tall{display:none}
 @media (max-width:600px){.yc{gap:6px}.yc .col{height:160px}.yc .v{font-size:11.5px}.yt .w,.yt thead{display:none}.yt .m{display:block}.yt td{height:56px;padding:6px 0}.yt tr:first-child td{border-top:0}.srcl{flex-wrap:wrap}}
 /* By the width of the card, not of the window: beside HA's sidebar a tablet is narrow too. 12 months need about 630px. */
@@ -89,13 +91,14 @@ export function yearsHtml(d, { lang, admin, measure, money, pc, stat }) {
   const of = new Map(ys.flatMap((y) => (y.series || []).map((m) => [m.k, m[measure]]))), max = Math.max(1, ...of.values());
   const names = Array.from({ length: 12 }, (_, i) => new Date(2024, i, 1, 12).toLocaleDateString(lang, { month: "short" }));
   const color = { pv: "pv", house: "accent", imp: "grid" }[measure];
+  const fromZa = (k) => ys.some((y) => y.archive && k >= y.archive.from && k <= y.archive.to), anyZa = ranges.length > 0;
   const cell = (y, i) => {
-    const v = of.get(`${y}-${String(i + 1).padStart(2, "0")}`), when = `${names[i]} ${y}`;
+    const k = `${y}-${String(i + 1).padStart(2, "0")}`, v = of.get(k), when = `${names[i]} ${y}`, za = v != null && fromZa(k);
     return v == null ? `<span class="c no"><span aria-hidden="true">–</span><span class="sr">${esc(`${when}: ${t("yrs.none")}`)}</span></span>`
-      : `<span class="c" title="${esc(when)}" style="--c:var(--${color});--p:${Math.round(8 + v / max * 46)}%"><span class="sr">${esc(when)}: </span>${esc(num(v))}</span>`;
+      : `<span class="c${za ? " z" : ""}" title="${esc(za ? `${when} · ${t("yrs.za")}` : when)}" style="--c:var(--${color});--p:${Math.round(8 + v / max * 46)}%"><span class="sr">${esc(when)}${za ? ` (${esc(t("yrs.za"))})` : ""}: </span>${esc(num(v))}</span>`;
   };
   const wide = `<div class="mxg wide" style="grid-template-columns:48px repeat(12,minmax(44px,1fr))"><span></span>${names.map((n) => `<span class="h" aria-hidden="true">${esc(n)}</span>`).join("")}${rows.map((y) => `<b>${y.year}</b>${names.map((_, i) => cell(y.year, i)).join("")}`).join("")}</div>`;
   const tall = `<div class="mxg tall" style="grid-template-columns:40px repeat(${ys.length},minmax(48px,1fr))"><span></span>${ys.map((y) => `<span class="h" aria-hidden="true">${y.year}</span>`).join("")}${names.map((n, i) => `<b>${esc(n)}</b>${ys.map((y) => cell(y.year, i)).join("")}`).join("")}</div>`;
   const seg = [["pv", "n.sun"], ["house", "n.house"], ["imp", "n.gridIn"]].map(([k, n]) => `<button type="button" data-act="mx" data-k="${k}" aria-pressed="${k === measure}">${esc(t(n))}</button>`).join("");
-  return html + `<section class="card"><div class="chead"><div class="cttl"><h3>${esc(t("yrs.months"))}</h3><p class="csub">${esc(t("yrs.monthsSub"))}</p></div><div class="seg" role="group" aria-label="${esc(t("yrs.months"))}">${seg}</div></div><div class="mxw">${wide}${tall}</div></section>`;
+  return html + `<section class="card"><div class="chead"><div class="cttl"><h3>${esc(t("yrs.months"))}</h3><p class="csub">${esc(t("yrs.monthsSub"))}</p></div><div class="seg" role="group" aria-label="${esc(t("yrs.months"))}">${seg}</div></div><div class="mxw">${wide}${tall}</div>${anyZa ? `<p class="mxk"><i aria-hidden="true"></i>${esc(t("yrs.zaKey"))}</p>` : ""}</section>`;
 }
