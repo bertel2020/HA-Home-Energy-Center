@@ -81,7 +81,7 @@ export function tariffResult(x, { lang, money, kwh, admin, open, month, sur, col
   const ct = (v) => `${num(v)} ct`;
   const ym = (k, o = { month: "short", year: "numeric" }) => new Date(`${k}-15T12:00:00`).toLocaleDateString(lang, o);
   const dynOwn = x.mode === "dynamic", d = x.difference_eur;
-  const title = dynOwn ? t(d >= 0 ? "tar.dynWon" : "tar.fixWouldWin", { x: eur(Math.abs(d)) }) : t(d >= 0 ? "tar.fixWon" : "tar.dynWouldWin", { x: eur(Math.abs(d)) });
+  const title = Math.abs(d) < 0.005 ? t("tar.even") : dynOwn ? t(d >= 0 ? "tar.dynWon" : "tar.fixWouldWin", { x: eur(Math.abs(d)) }) : t(d >= 0 ? "tar.fixWon" : "tar.dynWouldWin", { x: eur(Math.abs(d)) });
   const about = [t("tar.range", { a: ym(x.first), b: ym(x.last) }), t("tar.kwh", { x: Math.round(x.import_kwh).toLocaleString(lang) }),
     dynOwn ? t("tar.offer", { c: ct(x.offer_ct) }) : t(x.surcharge_guessed ? "tar.spotGuess" : "tar.spot", { c: ct(x.surcharge_ct) })].join(" · ");
   const badge = x.preliminary ? t(x.winter_missing ? "tar.noWinter" : "tar.prelim") : "";

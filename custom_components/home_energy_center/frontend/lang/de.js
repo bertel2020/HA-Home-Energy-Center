@@ -290,7 +290,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "tar.needSpot": "Für den Vergleich fehlen Börsenpreise: den Abruf vergangener Preise erlauben oder einen Spot-Sensor wählen.", "tar.needSensor": "Für den Vergleich fehlt ein Sensor mit dem Börsenpreis.",
   "tar.needOffer": "Du hast einen dynamischen Tarif. Trag den Preis eines Festpreis-Angebots ein, um zu vergleichen.", "tar.fetchFailed": "Die vergangenen Börsenpreise ließen sich nicht laden. Später wird es erneut versucht.",
   "tar.from": ({ d }) => `Tarifvergleich ab ${d}`, "tar.days": ({ n, of }) => `${n} von ${of} vollständigen Tagen`,
-  "tar.fixWon": ({ x }) => `Dein fester Tarif war ${x} günstiger als dynamisch`, "tar.dynWouldWin": ({ x }) => `Dynamisch wäre ${x} günstiger gewesen`,
+  "tar.even": "Fester und dynamischer Tarif liegen gleichauf", "tar.fixWon": ({ x }) => `Dein fester Tarif war ${x} günstiger als dynamisch`, "tar.dynWouldWin": ({ x }) => `Dynamisch wäre ${x} günstiger gewesen`,
   "tar.dynWon": ({ x }) => `Dynamisch war ${x} günstiger als ein Festpreis`, "tar.fixWouldWin": ({ x }) => `Ein Festpreis wäre ${x} günstiger gewesen`,
   "tar.range": ({ a, b }) => (a === b ? a : `${a} bis ${b}`), "tar.kwh": ({ x }) => `${x} kWh aus dem Netz`, "tar.offer": ({ c }) => `Angebot: ${c}/kWh`,
   "tar.spot": ({ c }) => `Angebot: Börse + ${c}`, "tar.spotGuess": ({ c }) => `Angebot: Börse + ${c} (geschätzt)`,

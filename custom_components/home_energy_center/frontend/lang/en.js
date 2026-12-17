@@ -280,7 +280,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "tar.needSpot": "The comparison needs exchange prices: allow fetching past prices or choose a spot sensor.", "tar.needSensor": "The comparison needs a sensor with the spot price.",
   "tar.needOffer": "You are on a dynamic tariff. Enter the price of a fixed offer to compare.", "tar.fetchFailed": "The past exchange prices could not be loaded. It is tried again later.",
   "tar.from": ({ d }) => `Tariff comparison from ${d}`, "tar.days": ({ n, of }) => `${n} of ${of} full days`,
-  "tar.fixWon": ({ x }) => `Your fixed tariff was ${x} cheaper than dynamic`, "tar.dynWouldWin": ({ x }) => `Dynamic would have been ${x} cheaper`,
+  "tar.even": "Fixed and dynamic tariff are level", "tar.fixWon": ({ x }) => `Your fixed tariff was ${x} cheaper than dynamic`, "tar.dynWouldWin": ({ x }) => `Dynamic would have been ${x} cheaper`,
   "tar.dynWon": ({ x }) => `Dynamic was ${x} cheaper than a fixed price`, "tar.fixWouldWin": ({ x }) => `A fixed price would have been ${x} cheaper`,
   "tar.range": ({ a, b }) => (a === b ? a : `${a} to ${b}`), "tar.kwh": ({ x }) => `${x} kWh from the grid`, "tar.offer": ({ c }) => `Offer: ${c}/kWh`,
   "tar.spot": ({ c }) => `Offer: exchange + ${c}`, "tar.spotGuess": ({ c }) => `Offer: exchange + ${c} (estimate)`,
