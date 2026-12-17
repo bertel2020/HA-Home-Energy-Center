@@ -47,11 +47,25 @@ class Client:
         self.asked: list[int] = []
         self.error: Exception | None = None
         self.fail_years: set[int] = set()
+        self.lacks: set[str] = set()  # months it has no row for
+        self.cars: list[tuple[str, int]] = []  # what was asked of the wallbox's meter
+        self.car: dict[str, float | None] = {}  # its month -> kWh; 50 where not named, None where it has nothing
+        self.car_status = "ok"
+        self.car_error: Exception | None = None
         self.odd_rows: list = []
         self.tz: str | None = None
         self.spec: Any = 1
         self.rows_as: str | None = None  # a key of the rows under another name
         self.currency = currency
+
+    def get_energy_entity(self, entity_id: str, year: int) -> dict:
+        self.cars.append((entity_id, year))
+        if self.car_error:
+            raise self.car_error
+        if self.car_status != "ok":
+            return {"spec_version": 1, "year": year, "entity_id": entity_id, "status": self.car_status, "months": []}
+        months = [{"month": f"{year}-{m:02d}", "value": self.car.get(f"{year}-{m:02d}", 50.0)} for m in range(1, 13)]
+        return {"spec_version": 1, "year": year, "entity_id": entity_id, "status": "ok", "unit": "kWh", "months": months}
 
     def get_energy_months(self, year: int) -> dict:
         self.asked.append(year)
@@ -59,7 +73,7 @@ class Client:
             raise self.error or OSError("gone")
         now = dt_util.now()
         months = [f"{year}-{m:02d}" for m in range(1, 13) if (2023, 11) <= (year, m) <= (now.year, now.month)]
-        rows = [{"month": m, **ROW} for m in months] + self.odd_rows
+        rows = [{"month": m, **ROW} for m in months if m not in self.lacks] + self.odd_rows
         if self.rows_as:
             rows = [{("verbrauch" if k == "house" else k): v for k, v in r.items()} for r in rows]
         return {"spec_version": self.spec, "new_field": 1, "currency": self.currency, "first_day": "2023-11-21", "year": year, "tz": self.tz, "months": rows}
@@ -249,6 +263,27 @@ def test_months_that_only_fill_a_gap_leave_the_tariff_comparison_of_the_own_hour
     for gone in (merge(own, [a, b], frozenset({"2025-12"})), merge(own, [a]), merge(None, [a], frozenset({"2025-12"}))):
         # A part of the year before Home Assistant has no car and no comparison; nor has a year without own statistics.
         assert gone["dynamic"] is None and gone["ev_kwh"] is None and gone["ev_without"] is None
+
+
+async def test_a_gap_zeitarchiv_has_no_month_for_stays_the_own_one(hass: HomeAssistant, freezer) -> None:
+    client = Client()
+    client.lacks = {"2025-12"}
+    zeitarchiv(hass, client)
+    c = await _setup(hass, freezer, datetime(2025, 9, 1, tzinfo=TZ), (datetime(2025, 12, 5, tzinfo=TZ), datetime(2026, 1, 1, tzinfo=TZ)))
+    got = await c.async_balance_years()
+    assert c.longterm.info()["filled_months"] == [] and got["years"][2]["archive"]["fill"] == []
+    # What Home Assistant has stays (September to 4 December, with the hour of the clock change), and January to August are Zeitarchiv's.
+    assert got["years"][2]["house_kwh"] == pytest.approx(8 * 400 + (95 * 24 + 1) * 1.5, abs=2)
+
+
+@pytest.mark.parametrize(("missing", "gap"), [(74, False), (75, True)])
+async def test_a_month_is_a_gap_below_nine_tenths_of_its_hours(hass: HomeAssistant, freezer, missing, gap) -> None:
+    zeitarchiv(hass, Client())
+    # January 2026 has 744 hours; 90 % of them are 669.6.
+    c = await _setup(hass, freezer, datetime(2025, 9, 1, tzinfo=TZ),
+                     (datetime(2026, 1, 10, tzinfo=TZ), datetime(2026, 1, 10, tzinfo=TZ) + timedelta(hours=missing)))
+    await c.async_balance_years()
+    assert c.longterm.info()["filled_months"] == (["2026-01"] if gap else [])
 
 
 async def test_statistics_begun_this_year(hass: HomeAssistant, freezer) -> None:
@@ -598,3 +633,100 @@ async def test_the_balance_does_not_wait_for_the_years(hass: HomeAssistant, free
             assert not waiting.done()
             await asyncio.sleep(0)
     assert [y["year"] for y in (await asyncio.wait_for(waiting, 120))["years"]][0] == 2023
+
+
+def test_the_wallbox_is_part_of_the_house_and_never_more() -> None:
+    assert archive_month({"month": "2023-11", **ROW}, None, True)["ev_kwh"] is None
+    m = archive_month({"month": "2023-11", **ROW}, None, True, 60.0)
+    assert m["ev_kwh"] == 60.0 and m["bar"]["ev"] == 60.0 and m["house_kwh"] == 400.0
+    assert archive_month({"month": "2023-11", **ROW}, None, True, 900.0)["ev_kwh"] == 400.0
+    assert archive_month({"month": "2023-11", **ROW}, None, True, -3.0)["ev_kwh"] == 0.0
+
+
+def test_the_car_of_the_months_in_front_adds_to_the_own_one() -> None:
+    a = archive_month({"month": "2023-11", **ROW}, None, True, 60.0)
+    b = archive_month({"month": "2023-12", **ROW}, None, True, 40.0)
+    both = merge(None, [a, b])
+    assert both["ev_kwh"] == 100.0 and both["ev_without"] is None
+    assert both["ev_cost_eur"] is None and both["ev_ct_kwh"] is None
+    own = {k: 1.0 for k in SUMS} | {"hours": 24, "self_sufficiency": 0.5, "price_est_hours": 0, "savings_eur": 1.0, "net_cost_eur": 1.0, "import_cost_eur": 1.0,
+                                    "feed_in_eur": 1.0, "self_consumption": None, "series": [], "ev_kwh": 25.0, "ev_cost_eur": 5.0, "ev_ct_kwh": 20.0, "dynamic": {"x": 1}}
+    plus = merge(own, [a, b])
+    assert plus["ev_kwh"] == 125.0 and plus["ev_cost_eur"] is None and plus["ev_ct_kwh"] is None
+    # A month without a figure makes it "at least", and names the month.
+    c = archive_month({"month": "2024-01", **ROW}, None, True)
+    least = merge(None, [a, c])
+    assert least["ev_kwh"] == 60.0 and least["ev_without"] == ["2024-01"]
+    # No month with a figure: no car, as before.
+    assert merge(None, [c])["ev_kwh"] is None and merge(None, [c])["ev_without"] is None
+
+
+async def test_the_wallbox_months_come_from_zeitarchiv_by_its_entity(hass: HomeAssistant, freezer) -> None:
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    freezer.move_to("2026-03-10 11:30:00+00:00")
+    client = Client()
+    client.car = {"2024-01": 12.5, "2024-02": None}
+    zeitarchiv(hass, client)
+    archive = Archive(hass)
+    await archive.async_load("2024-09", None, "sensor.wallbox")
+    assert archive.state == "ok" and archive.months["2024-01"]["ev_kwh"] == 12.5
+    assert archive.months["2024-02"]["ev_kwh"] is None and archive.months["2024-03"]["ev_kwh"] == 50.0
+    assert client.cars == [("sensor.wallbox", 2024), ("sensor.wallbox", 2023)]
+    assert archive.info()["car"] == {"asked": True, "months": archive.ev_months, "last_error": None}
+    assert "sensor.wallbox" not in str(archive.info())
+    # Without the meter nothing is asked for it.
+    other = Archive(hass)
+    await other.async_load("2024-09")
+    assert client.cars == [("sensor.wallbox", 2024), ("sensor.wallbox", 2023)] and other.months["2024-01"]["ev_kwh"] is None
+
+
+async def test_another_meter_is_read_anew_but_the_closed_years_are_not(hass: HomeAssistant, freezer) -> None:
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    freezer.move_to("2026-03-10 11:30:00+00:00")
+    client = Client()
+    zeitarchiv(hass, client)
+    archive = Archive(hass)
+    await archive.async_load("2024-09", None, "sensor.wallbox")
+    version, asked = archive.version, list(client.asked)
+    # The same meter within the hours it is kept: nothing is asked. Another one: only that, and what was worked out is void.
+    await archive.async_load("2024-09", None, "sensor.wallbox")
+    assert client.asked == asked and len(client.cars) == 2
+    await archive.async_load("2024-09", None, "sensor.charger")
+    assert client.asked == asked and client.cars[2:] == [("sensor.charger", 2024), ("sensor.charger", 2023)]
+    assert archive.version > version
+    # Taking the meter away takes the car away.
+    await archive.async_load("2024-09", None, None)
+    assert archive.months["2024-01"]["ev_kwh"] is None and len(client.cars) == 4
+
+
+async def test_no_car_is_no_reason_to_lose_the_months(hass: HomeAssistant, freezer) -> None:
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    freezer.move_to("2026-03-10 11:30:00+00:00")
+    client = Client()
+    client.car_error = Failed(404, route_missing=True)
+    zeitarchiv(hass, client)
+    archive = Archive(hass)
+    await archive.async_load("2024-09", None, "sensor.wallbox")
+    assert archive.state == "ok" and archive.months["2024-01"]["ev_kwh"] is None
+    assert archive.ev_error == "unsupported" and client.cars == [("sensor.wallbox", 2024)]  # the app lacks the route: not asked for the older years
+    # Busy, a counter it cannot tell, an answer in a version not known: the same.
+    for kind in (Failed(429), OSError("gone"), ValueError("x")):
+        client.car_error = kind
+        again = Archive(hass)
+        await again.async_load("2024-09", None, "sensor.wallbox")
+        assert again.state == "ok" and again.months["2024-01"]["ev_kwh"] is None and again.ev_error
+    client.car_error, client.car_status = None, "not_energy_counter"
+    third = Archive(hass)
+    await third.async_load("2024-09", None, "sensor.wallbox")
+    assert third.state == "ok" and third.months["2024-01"]["ev_kwh"] is None and third.ev_error == "status not_energy_counter"
+
+
+async def test_a_client_without_the_wallbox_route_is_still_a_client(hass: HomeAssistant, freezer) -> None:
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    freezer.move_to("2026-03-10 11:30:00+00:00")
+    old = Client()
+    old.get_energy_entity = None  # an integration that does not have the method yet
+    zeitarchiv(hass, old)
+    archive = Archive(hass)
+    await archive.async_load("2024-09", None, "sensor.wallbox")
+    assert archive.state == "ok" and archive.months["2024-01"]["ev_kwh"] is None and archive.ev_error == "unsupported"
