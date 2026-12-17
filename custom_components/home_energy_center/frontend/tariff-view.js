@@ -102,7 +102,7 @@ export function tariffResult(x, { lang, money, kwh, admin, open, month, sur, col
   const tile = (id, ic, c, label, value, sub, cls = "") => {
     const m = String(value).match(/^([≥≈~Ø−+-]?\s?[\d.,]+)\s(\S+)$/), v = m ? `${esc(m[1])}<span class="u">${esc(m[2])}</span>` : esc(value);
     const body = `<small><span class="si">${uiIcon(ic, 15)}</span>${esc(label)}</small><b>${v}</b>${sub ? `<em>${esc(sub)}</em>` : ""}`;
-    return id ? `<button type="button" class="stat ${cls}" data-act="tar-tile" data-k="${id}" aria-expanded="${open === id}" aria-controls="tardet" style="--c:var(--${c})">${body}${uiIcon("chev", 16).replace("<svg", '<svg class="go"').replace(/<path[^>]*>/, open === id ? '<path d="m18 15-6-6-6 6"/>' : "$&")}</button>`
+    return id ? `<button type="button" class="stat ${cls}" data-act="tar-tile" data-k="${id}" aria-expanded="${open === id}"${open === id ? ' aria-controls="tardet"' : ""} style="--c:var(--${c})">${body}${uiIcon("chev", 16).replace("<svg", '<svg class="go"').replace(/<path[^>]*>/, open === id ? '<path d="m18 15-6-6-6 6"/>' : "$&")}</button>`
       : `<div class="stat ${cls}" style="--c:var(--${c})">${body}</div>`;
   };
   const cheap = x.months.filter((m) => m.delta_eur > 0).length;   // dynOwn: months that dynamic won
@@ -120,7 +120,7 @@ export function tariffResult(x, { lang, money, kwh, admin, open, month, sur, col
   // The working out opens right under the row of its tile: the tiles are counted by row (cols), the
   // open tile's row ends where the detail goes. Static tiles take a place too, empty ones none.
   const shown = tiles.filter(Boolean), at = shown.findIndex((h) => h.includes(`data-k="${open}"`)), rowEnd = at < 0 ? -1 : Math.min(shown.length - 1, (Math.floor(at / cols) + 1) * cols - 1);
-  const grid = shown.map((h, i) => (i === rowEnd ? `${h}<div id="tardet">${detail}</div>` : h)).join("");
+  const grid = shown.map((h, i) => (i === rowEnd ? `${h}<div id="tardet" role="region" aria-label="${esc((detail.match(/<h4>(.*?)<\/h4>/) || [])[1]?.replace(/<[^>]*>/g, "") || "")}">${detail}</div>` : h)).join("");
   return head + failed + bars + `<div class="stats">${grid}</div>${hint}` + monthsChart(x, { dynOwn, signed, ym, num, month, kwh, lang }) + worstWeek(x, { lang, eur })
     + `<details class="tarhow"><summary>${esc(t("tar.how"))}</summary><p>${esc(t(dynOwn ? "tar.howOwn" : "tar.howText"))}</p>${x.price_flat && !dynOwn ? `<p>${esc(t("tar.flat", { c: ct(x.fix_ct) }))}</p>` : ""}<p>${esc(t("tar.cover", { n: x.hours.toLocaleString(lang), of: x.total_hours.toLocaleString(lang) }))}${x.source === "online" ? ` ${esc(t("tar.source"))}` : ""}</p></details>`;
 }
@@ -174,7 +174,7 @@ function details(x, c) {
   } else if (c.open === "below") {
     const max = calcRange(x), s = Math.min(max, c.sur ?? x.surcharge_ct), be = x.threshold_ct, w = calcWords(x, s, eur), pos = (v) => `${Math.min(100, Math.max(0, v / max * 100)).toFixed(1)}%`, near = be >= 0 && be <= max && Math.abs(be - x.surcharge_ct) / max < 0.3;
     h = `<h4>${esc(t("tar.dBelow"))}</h4><div class="tarcols"><div><div class="tarsl"><label for="tarsur">${esc(t("tar.dSlider"))}<b id="tarsurv">${esc(c.ct(s))}</b></label>`
-      + `<input id="tarsur" type="range" min="0" max="${max}" step="0.1" value="${s}" data-act="tar-sur">`
+      + `<input id="tarsur" type="range" min="0" max="${max}" step="0.1" value="${s}" data-act="tar-sur" aria-valuetext="${esc(`${c.ct(s)}: ${w.text}, ${w.words}`)}">`
       + `<div class="tarticks${near ? " two" : ""}"><span style="left:0">0</span>${be >= 0 && be <= max ? `<span${near ? ' class="lo"' : ""} style="left:${pos(be)};color:var(--accent);font-weight:600">${esc(c.num(be))}</span>` : ""}<span style="left:${pos(x.surcharge_ct)}">${esc(t(x.surcharge_guessed ? "tar.dEstimate" : "tar.dYours2", { c: c.num(x.surcharge_ct) }))}</span><span style="left:100%">${max}</span></div></div>`
       + `<div class="tarres"><b id="tarres" class="${w.cls}">${esc(w.text)}</b><span id="tarresw">${esc(w.words)}</span></div></div>`
       + `<div><p>${t("tar.dBelowText", { e: `<b>${esc(eur(x.import_kwh / 100))}</b>`, c: `<b>${esc(c.ct(be))}</b>` })}</p><p>${esc(t("tar.dBelowHint"))}</p></div></div>`;
