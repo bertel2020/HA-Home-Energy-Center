@@ -37,10 +37,11 @@ export const TARIFF_STYLE = `
 .tarhrs{width:100%;height:auto;display:block;overflow:visible}.tarhrs text{font-size:11px;fill:var(--faint)}
 .tarhrs .own{fill:color-mix(in srgb,var(--grid) 75%,var(--surface))}.tarhrs .ln{fill:none;stroke:var(--warnc);stroke-width:2.2;stroke-linejoin:round}.tarhrs .gl{stroke:var(--rule);stroke-width:1}
 .tarleg{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:12px;color:var(--mute)}.tarleg span{display:inline-flex;align-items:center;gap:6px}.tarleg i{width:12px;height:10px;border-radius:2px}
+:host{--tarvat:color-mix(in srgb,var(--grid) 55%,var(--surface))}:host([dark]){--tarvat:color-mix(in srgb,var(--grid) 60%,#fff)}
 .tarstk{display:grid;grid-template-columns:minmax(80px,max-content) 1fr;gap:10px 12px;align-items:center;margin:8px 0 2px}
 .tarstk b{font-size:13px}.tarstk .row{display:flex;height:30px;border-radius:8px;overflow:hidden;background:color-mix(in srgb,var(--mute) 12%,transparent)}
 .tarstk .row i{display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:600;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
-.tarstk .row .m{color:var(--ink)}
+.tarstk .row .m{color:var(--ink)}:host([dark]) .tarstk .row .m{color:#12201a}
 .tarsl{display:grid;gap:6px}.tarsl label{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--mute)}.tarsl label b{color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
 .tarsl input[type=range]{width:100%;accent-color:var(--accent);height:28px;margin:0}
 .tarticks{position:relative;height:16px;font-size:11.5px;color:var(--faint)}.tarticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
@@ -165,8 +166,8 @@ function details(x, c) {
     const w = (v) => `${Math.max(0, v / top * 100).toFixed(2)}%`;
     const atMean = x.import_kwh * ((x.spot_mean_ct * (1 + (x.vat_pct ?? 19) / 100) + sur) / 100);
     h = `<h4>${esc(t("tar.dLevel"))}</h4><div class="tarcols"><div><div class="tarstk"><b>${esc(t("tar.fixed"))}</b><div class="row"><i style="width:${w(x.fix_ct)};background:color-mix(in srgb,var(--mute) 70%,var(--surface))">${esc(c.ct(x.fix_ct))}</i></div>`
-      + `<b>${esc(t("tar.stkDyn"))}</b><div class="row"><i style="width:${w(x.spot_ct)};background:var(--grid)">${esc(c.num(x.spot_ct))}</i><i class="m" style="width:${w(vat)};background:color-mix(in srgb,var(--grid) 55%,var(--surface))">${vat / top >= 0.08 ? esc(c.num(vat)) : ""}</i><i style="width:${w(sur)};background:color-mix(in srgb,var(--warnc) 75%,var(--surface))">${esc(c.num(sur))}</i></div></div>`
-      + `<div class="tarleg"><span><i style="background:var(--grid)"></i>${esc(t("tar.legExchange"))}</span><span><i style="background:color-mix(in srgb,var(--grid) 55%,var(--surface))"></i>${esc(t("tar.legVat"))}</span><span><i style="background:color-mix(in srgb,var(--warnc) 75%,var(--surface))"></i>${esc(t(x.surcharge_guessed ? "tar.legSurGuess" : "tar.legSur"))}</span></div></div>`
+      + `<b>${esc(t("tar.stkDyn"))}</b><div class="row"><i style="width:${w(x.spot_ct)};background:var(--grid)">${esc(c.num(x.spot_ct))}</i><i class="m" style="width:${w(vat)};background:var(--tarvat)">${vat / top >= 0.08 ? esc(c.num(vat)) : ""}</i><i style="width:${w(sur)};background:color-mix(in srgb,var(--warnc) 75%,var(--surface))">${esc(c.num(sur))}</i></div></div>`
+      + `<div class="tarleg"><span><i style="background:var(--grid)"></i>${esc(t("tar.legExchange"))}</span><span><i style="background:var(--tarvat)"></i>${esc(t("tar.legVat"))}</span><span><i style="background:color-mix(in srgb,var(--warnc) 75%,var(--surface))"></i>${esc(t(x.surcharge_guessed ? "tar.legSurGuess" : "tar.legSur"))}</span></div></div>`
       + `<div><p>${esc(t("tar.dLevelText", { a: c.ct(x.dynamic_ct), b: c.ct(x.fix_ct) }))}</p>`
       + facts([[t("tar.dAtMean"), eur(atMean)], [t("tar.fixed"), eur(x.import_kwh * x.fix_ct / 100)], [t("tar.level"), c.signed(x.level_eur), x.level_eur > 0 ? "tarup" : "tardn"]])
       + (c.admin ? `<button type="button" class="btn" data-act="goto" data-tab="einstellungen" style="margin-top:8px;max-width:100%;white-space:normal;height:auto;min-height:40px">${esc(t("tar.editSur"))}</button>` : "") + `</div></div>`;
