@@ -6,8 +6,8 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, getCurrency, getLang, getLocale, csvFormat, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine }] =
-  await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js")]);
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, getCurrency, getLang, getLocale, csvFormat, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine }, { TARIFF_STYLE, tariffResult, calcWords }] =
+  await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js")]);
 
 const PAUSE_KEY = "home-energy-center-trains-paused";
 const VIEW_KEY = "home-energy-center-flow-view";
@@ -188,12 +188,13 @@ button.kpi:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .per .step b{min-width:9ch;text-align:center;font-weight:600}
 .evlog .evstep{display:flex;align-items:center;gap:4px}.evlog .evstep b{min-width:13ch;text-align:center}
 .per .sp{flex:1}
+.per .view{margin-right:auto}.per .pc{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px}
 .ahead .stats{margin-top:8px}
 /* Day and period switches drop below a long heading instead of squeezing it. */
 #bi .chead{flex-wrap:wrap;row-gap:10px}#bi .chead .cttl{flex:1 1 220px;min-width:0}#bi .chead .cttl h3{margin:0}#bi .chart{margin-top:22px}
 .chart rect.bd.fut{fill:var(--mute);opacity:.08}#day>.rest{margin:12px 0 0}
 .per .step b .ls{display:none}
-@media (max-width:600px){.per{flex-wrap:nowrap;gap:8px}.per .seg{flex:none}.per .step{gap:0}.per .step b{min-width:0}.per .step b .lf{display:none}.per .step b .ls{display:inline}#bi .stats>:last-child:nth-child(odd){grid-column:1/-1}}
+@media (max-width:600px){.per{gap:8px}.per .view{flex:1 0 100%}.per .view button{flex:1;justify-content:center}.per .pc{flex:1 0 100%;flex-wrap:nowrap;gap:8px}.per .seg:not(.view){flex:none}.per .step{gap:0}.per .step b{min-width:0}.per .step b .lf{display:none}.per .step b .ls{display:inline}#bi .stats>:last-child:nth-child(odd){grid-column:1/-1}}
 #map,#ribbons{width:100%}
 ${TILE_STYLE}
 ${RIBBON_STYLE}
@@ -230,19 +231,6 @@ ${RIBBON_STYLE}
 @media (min-width:981px){.pgrid:has(>#bat:not([hidden])):has(>#bal:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}.pgrid:has(>#bat:not([hidden])):has(>#bal:not([hidden]))>#ahead{grid-column:1/-1}}
 @media (max-width:980px){.pgrid{grid-template-columns:minmax(0,1fr)}}
 #house{display:grid;gap:18px}.hdev{list-style:none;margin:6px 0 10px;padding:0;display:grid;gap:6px}.hdev li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.hdev small{color:var(--mute);margin-left:auto}
-.tarrows{list-style:none;margin:16px 0;padding:0;display:grid;gap:12px}
-.tarrows li{display:grid;grid-template-columns:minmax(0,190px) minmax(40px,1fr) auto;gap:12px;align-items:center}
-.tarrows small{display:block;font-size:12px;color:var(--faint)}.tarrows .val{text-align:right;min-width:76px}.tarrows .val b{font-variant-numeric:tabular-nums}
-.tarbar{display:block;height:12px;border-radius:6px;background:color-mix(in srgb,var(--mute) 12%,transparent);overflow:hidden}.tarbar i{display:block;height:100%;border-radius:6px}
-.tarbar .mute{background:var(--mute)}.tarbar .grid{background:var(--grid)}.tarbar .soft{opacity:.55}
-.tarbar .hatch,.tarmonths .hatch{background-image:repeating-linear-gradient(135deg,transparent 0 4px,var(--surface) 4px 7px)}
-.tarh{font-size:13px;font-weight:600;color:var(--faint);margin:18px 0 8px}
-.tarmonths{list-style:none;margin:0 0 10px;padding:0;display:flex;gap:4px;align-items:flex-end}
-.tarmonths li{flex:1 1 0;min-width:0;text-align:center}.tarmonths small{font-size:11px;color:var(--faint);white-space:nowrap;overflow:hidden;display:block}
-.tarmonths .col{display:flex;align-items:flex-end;height:80px}.tarmonths .col>i{display:block;width:100%;min-height:2px;border-radius:4px 4px 0 0;position:relative}
-.tarmonths .bad{background:var(--warnc)}.tarmonths .good{background:var(--ok)}.tarmonths .col .hatch{display:block;width:100%;position:absolute;top:0;border-radius:4px 4px 0 0}
-.tarhow{margin-top:10px;font-size:13px;color:var(--faint)}.tarhow summary{cursor:pointer;font-weight:600}
-@media (max-width:520px){.tarrows li{grid-template-columns:1fr auto}.tarrows .tarbar{grid-column:1/-1;grid-row:2}.tarrows .val{grid-column:2;grid-row:1}}
 .chart rect.bd{opacity:.16}.chart rect.bd.sun{fill:var(--pv)}.chart rect.bd.cheap{fill:var(--ok)}.chart rect.bd.car{fill:var(--ev);opacity:1}
 .chart line.tk{stroke:var(--rule-strong);stroke-dasharray:3 3}
 .chart .tkl{position:absolute;top:0;margin-left:4px;font-size:11px;color:var(--faint);pointer-events:none}
@@ -508,6 +496,7 @@ ${SETTINGS_STYLE}
 }
 ${CARX_STYLE}
 ${YEARS_STYLE}
+${TARIFF_STYLE}
 ${FLAT_STYLE}
 `;
 
@@ -546,6 +535,10 @@ class HomeEnergyCenterPanel extends HTMLElement {
     this._sheetK = null; // key of the station shown in the detail sheet
     this._dayK = "today";
     this._per = "day"; // period in the balance tab: day, month or year
+    this._bview = "balance"; // balance tab: the balance itself or the tariff comparison
+    this._tarOpen = null; // tariff tile whose working out is open
+    this._tarMonth = null;
+    this._tarSur = null; // surcharge in the calculator, ct/kWh
     this._off = 0; // how many periods back: yesterday, last month, the year before last
     this._balPer = {}; // earlier months and years, loaded when stepped to
     this.attachShadow({ mode: "open" });
@@ -1096,6 +1089,9 @@ class HomeEnergyCenterPanel extends HTMLElement {
       else if (a === "station") { this._sheetK = b.dataset.k; this._renderSheet(); this.shadowRoot.querySelector(".sheet .sbd").scrollTop = 0; this.shadowRoot.querySelector(".sheet [data-act=close]")?.focus({ preventScroll: true }); }
       else if (a === "editgroup") { this._go("einstellungen"); this._settings.openGroup(b.dataset.g); }
       else if (a === "notices") { e.stopPropagation(); this._notices(true); }
+      else if (a === "bview") { this._bview = b.dataset.k; this._renderPeriod(); }
+      else if (a === "tar-tile") { this._tarOpen = this._tarOpen === b.dataset.k ? null : b.dataset.k; this._renderTariff(); this.shadowRoot.querySelector(`#tariff [data-k="${this._tarOpen || b.dataset.k}"]`)?.focus({ preventScroll: true }); }
+      else if (a === "tar-month") { this._tarMonth = this._tarMonth === b.dataset.k ? null : b.dataset.k; this._renderTariff(); this.shadowRoot.querySelector(`#tariff [data-act="tar-month"][data-k="${b.dataset.k}"]`)?.focus({ preventScroll: true }); }
       else if (a === "per") { this._per = b.dataset.k; this._off = 0; this._renderPeriod(); }
       else if (a === "year") { this._per = "year"; this._off = Math.max(0, Number(this._bal.year_label) - Number(b.dataset.y)); this._renderPeriod(); this.shadowRoot.getElementById("bi").scrollIntoView({ block: "start" }); this.shadowRoot.querySelector('#per [data-k="year"]')?.focus({ preventScroll: true }); }
       else if (a === "mx") { this._mx = b.dataset.k; this._renderYears(); }
@@ -1107,6 +1103,14 @@ class HomeEnergyCenterPanel extends HTMLElement {
       else if (a === "takeover") this._hass.callWS({ type: "home_energy_center/ev_schedule", take_over: true }).catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
       else if (a === "house-battery" || a === "house-devices") this._houseWS({ [a.slice(6)]: b.dataset.on === "1" });
       else if (a === "bank-on" || a === "bank-off" || a === "bank-take") this._bankWS(a === "bank-take" ? { take_over: true } : { on: a === "bank-on", take_over: true });
+    }, { signal });
+    // The calculator of the tariff tab: the figures follow the slider without drawing the card again.
+    this.shadowRoot.addEventListener("input", (e) => {
+      if (e.target.dataset?.act !== "tar-sur" || !this._tar) return;
+      const s = Number(e.target.value), w = calcWords(this._tar, s, (v) => this._money(v)), $ = (id) => this.shadowRoot.getElementById(id);
+      this._tarSur = s;
+      $("tarsurv").textContent = `${s.toLocaleString(this._lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ct`;
+      $("tarres").textContent = w.text; $("tarres").className = w.cls; $("tarresw").textContent = w.words;
     }, { signal });
     this.shadowRoot.addEventListener("change", (e) => {
       const s = e.target.closest?.("select[data-bank-fb]");
@@ -3693,6 +3697,14 @@ class HomeEnergyCenterPanel extends HTMLElement {
   // The balance tab's one time control: day, month or year, and steps back as far as there is data.
   _renderPeriod() {
     const box = this.shadowRoot.getElementById("per"), b = this._bal, per = this._per;
+    const view = `<div class="seg view" role="group" aria-label="${esc(t("bview.label"))}">${["balance", "tariff"].map((k) => `<button type="button" data-act="bview" data-k="${k}" aria-pressed="${k === this._bview}">${esc(t(`bview.${k}`))}</button>`).join("")}</div>`;
+    if (this._bview === "tariff") {
+      this._put(box, view);
+      for (const id of ["day", "years", "balance"]) this.shadowRoot.getElementById(id).hidden = true;
+      this._renderTariff();
+      if (this._data?.loaded && this._tarDue()) this._loadTariff();
+      return;
+    }
     if (per === "day") this._dayK = this._off ? "yesterday" : "today";
     const month = (label, f = "long") => new Date(`${label}-01T12:00:00`).toLocaleDateString(this._lang, { month: f, year: "numeric" });
     let label, short, canBack = false;
@@ -3708,13 +3720,12 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const step = per === "all" ? `<b>${esc(label)}</b>` : `<span class="step"><button type="button" class="ib" data-act="step" data-d="-1" aria-label="${esc(t("per.prev"))}"${canBack ? "" : " disabled"}>${uiIcon("chev", 18).replace("<svg", '<svg style="transform:rotate(90deg)"')}</button>`
       + `<b aria-live="polite"><span class="lf">${esc(label)}</span><span class="ls" aria-hidden="true">${esc(short)}</span></b><button type="button" class="ib" data-act="step" data-d="1" aria-label="${esc(t("per.next"))}"${this._off ? "" : " disabled"}>${uiIcon("chev", 18).replace("<svg", '<svg style="transform:rotate(-90deg)"')}</button></span>`;
     // Right-aligned: the stepper first, the period switch at the outer edge.
-    this._put(box, step + `<div class="seg" role="group" aria-label="${esc(t("bal.period"))}">${["day", "month", "year", "all"].map((k) => `<button type="button" data-act="per" data-k="${k}" aria-pressed="${k === per}">${esc(t(`per.${k}`))}</button>`).join("")}</div>`);
+    this._put(box, view + `<div class="pc">${step}<div class="seg" role="group" aria-label="${esc(t("bal.period"))}">${["day", "month", "year", "all"].map((k) => `<button type="button" data-act="per" data-k="${k}" aria-pressed="${k === per}">${esc(t(`per.${k}`))}</button>`).join("")}</div></div>`);
     this.shadowRoot.getElementById("day").hidden = per !== "day" || !this._hist;
     this.shadowRoot.getElementById("years").hidden = per !== "all" || !b;
     if (per === "day") { this._renderDay(); this.shadowRoot.getElementById("balance").hidden = true; }
     else { this.shadowRoot.getElementById("day").hidden = true; this._renderBalance(); this._loadPart(); if (per === "all" && b) { this._renderYears(); this._loadYears(); } }
     this._renderTariff();
-    if (this._per !== "day" && this._per !== "all" && this._data?.loaded && this._tarDue()) this._loadTariff();
   }
 
   // Charging history: one day, week, month, year or all, stepped back period by period. The server
@@ -4064,13 +4075,13 @@ class HomeEnergyCenterPanel extends HTMLElement {
     } finally {
       this._tarLoading = false;
     }
-    if (this._tab === "bilanz") this._renderTariff();
+    if (this._tab === "bilanz" && this._bview === "tariff") this._renderTariff();
   }
 
   // Fixed against dynamic over the past year: the answer first, then what it is made of.
   _renderTariff() {
     const box = this.shadowRoot.getElementById("tariff"), x = this._tar;
-    if (this._per === "day" || this._per === "all" || (!x && !this._tarLoading) || (x && !x.available)) { box.hidden = true; return; }
+    if (this._bview !== "tariff") { box.hidden = true; return; }
     box.hidden = false;
     const head = (title, sub = "", badge = "") => `<div class="chead"><div class="cttl"><h3>${esc(title)}</h3>${sub ? `<p class="rest">${esc(sub)}</p>` : ""}</div>${badge ? `<span class="badge" style="--c:var(--warnc)">${esc(badge)}</span>` : ""}</div>`;
     const admin = !!this._hass?.user?.is_admin;
@@ -4086,41 +4097,15 @@ class HomeEnergyCenterPanel extends HTMLElement {
       this._put(box, head(t("tar.from", { d: from })) + `<span class="tarbar"><i style="width:${Math.round(x.days / x.need_days * 100)}%;background:var(--accent)"></i></span><p class="rest">${esc(t("tar.days", { n: x.days, of: x.need_days }))}</p>` + failed);
       return;
     }
-    const lang = this._lang, eur = (v) => this._money(v), signed = (v) => `${v > 0 ? "+" : "−"}${this._money(Math.abs(v))}`;
-    const ct = (v) => `${v.toLocaleString(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ct`;
-    const ym = (k, o = { month: "short", year: "numeric" }) => new Date(`${k}-15T12:00:00`).toLocaleDateString(lang, o);
-    const dynOwn = x.mode === "dynamic", d = x.difference_eur;
-    const title = dynOwn ? t(d >= 0 ? "tar.dynWon" : "tar.fixWouldWin", { x: eur(Math.abs(d)) }) : t(d >= 0 ? "tar.fixWon" : "tar.dynWouldWin", { x: eur(Math.abs(d)) });
-    const about = [t("tar.range", { a: ym(x.first), b: ym(x.last) }), t("tar.kwh", { x: Math.round(x.import_kwh).toLocaleString(lang) }),
-      dynOwn ? t("tar.offer", { c: ct(x.offer_ct) }) : t(x.surcharge_guessed ? "tar.spotGuess" : "tar.spot", { c: ct(x.surcharge_ct) })].join(" · ");
-    const badge = x.preliminary ? t(x.winter_missing ? "tar.noWinter" : "tar.prelim") : "";
-    const rows = dynOwn
-      ? [["tar.paid", "grid", x.paid_eur, null, t("tar.avg", { c: ct(x.paid_ct) })],
-        ...(x.shift_gain_eur >= 0.5 ? [["tar.unshifted", "grid soft", x.unshifted_eur, x.unshifted_eur - x.paid_eur, ""]] : []),
-        ["tar.offerRow", "mute", x.offer_eur, x.offer_eur - x.paid_eur, ct(x.offer_ct)]]
-      : [["tar.fixed", "mute", x.fixed_eur, null, ct(x.fix_ct)],
-        ["tar.dynamic", "grid", x.dynamic_eur, x.dynamic_eur - x.fixed_eur, t("tar.avg", { c: ct(x.dynamic_ct) })],
-        ...(x.car_kwh >= 1 ? [["tar.shifted", "grid hatch", x.shifted_eur, x.shifted_eur - x.fixed_eur, t("tar.carKwh", { x: this._kwh(x.car_kwh, 0) })]] : [])];
-    const top = Math.max(...rows.map((r) => r[2]), 0.01);
-    const bars = `<ul class="tarrows">${rows.map(([k, c, v, diff, sub]) => `<li><span><b>${esc(t(k))}</b><small>${esc(sub)}</small></span><span class="tarbar"><i class="${c}" style="width:${Math.max(0, v / top * 100).toFixed(1)}%"></i></span><span class="val"><b>${esc(eur(v))}</b>${diff != null ? `<small>${esc(signed(diff))}</small>` : ""}</span></li>`).join("")}</ul>`;
-    const tiles = dynOwn
-      ? this._stat(t("tar.gain"), eur(x.shift_gain_eur), t("tar.gainSub"), "", { ic: "car", c: "ev" })
-        + this._stat(t("tar.fixBelow"), ct(x.threshold_ct), t("tar.perKwh"), "", { ic: "euro", c: "accent" })
-      : this._stat(t("tar.timing"), signed(x.timing_eur), t("tar.timingSub", { a: ct(x.spot_ct), b: ct(x.spot_mean_ct) }), "", { ic: "plan", c: "warnc" })
-        + this._stat(t("tar.level"), signed(x.level_eur), t("tar.levelSub"), "", { ic: "euro", c: "grid" })
-        + (x.base_dyn != null || x.base_fix != null ? this._stat(t("tar.base"), signed(x.base_eur), "", "", { ic: "house", c: "mute" }) : "")
-        + this._stat(t("tar.below"), ct(x.threshold_ct), x.car_kwh >= 1 ? t("tar.belowCar", { c: ct(x.threshold_shifted_ct) }) : t("tar.belowSub"), "", { ic: "bolt", c: "accent" });
-    // What each month made of the difference: dearer up, cheaper down, the car's part hatched.
-    const good = (v) => (dynOwn ? v >= 0 : v <= 0);
-    const max = Math.max(0.01, ...x.months.map((m) => Math.abs(m.delta_eur)));
-    const cols = x.months.map((m) => {
-      const h = Math.abs(m.delta_eur) / max * 100, car = m.delta_eur > 0 ? Math.min(m.car_eur || 0, m.delta_eur) / max * 100 : 0;
-      return `<li title="${esc(`${ym(m.k)}: ${signed(m.delta_eur)}`)}"><span class="col"><i class="${good(m.delta_eur) ? "good" : "bad"}" style="height:${h.toFixed(1)}%">${car ? `<i class="hatch" style="height:${(car / h * 100).toFixed(1)}%"></i>` : ""}</i></span><small>${esc(ym(m.k, { month: "short" }))}</small><span class="sr">${esc(signed(m.delta_eur))}</span></li>`;
-    }).join("");
-    const months = `<h4 class="tarh">${esc(t(dynOwn ? "tar.monthsOwn" : "tar.months"))}</h4><ul class="tarmonths">${cols}</ul>`;
-    const week = x.worst_week ? `<p class="rest">${esc(t("tar.worst", { d: new Date(`${x.worst_week.from}T12:00:00`).toLocaleDateString(lang, { day: "numeric", month: "long" }), x: eur(x.worst_week.delta_eur) }))}</p>` : "";
-    const how = `<details class="tarhow"><summary>${esc(t("tar.how"))}</summary><p>${esc(t(dynOwn ? "tar.howOwn" : "tar.howText"))}</p>${x.price_flat && !dynOwn ? `<p>${esc(t("tar.flat", { c: ct(x.fix_ct) }))}</p>` : ""}<p>${esc(t("tar.cover", { n: x.hours.toLocaleString(lang), of: x.total_hours.toLocaleString(lang) }))}${x.source === "online" ? ` ${esc(t("tar.source"))}` : ""}</p></details>`;
-    this._put(box, head(title, about, badge) + failed + bars + `<div class="stats">${tiles}</div>` + months + week + how);
+    this._put(box, tariffResult(x, { lang: this._lang, money: (v) => this._money(v), kwh: (v, d) => this._kwh(v, d), admin, open: this._tarOpen, month: this._tarMonth, sur: this._tarSur }));
+    this._tarArrow();
+  }
+
+  // The little arrow of the opened working out points at its tile.
+  _tarArrow() {
+    const box = this.shadowRoot.getElementById("tariff"), tile = this._tarOpen && box.querySelector(`.stat[data-k="${this._tarOpen}"]`), det = box.querySelector(".tardet");
+    if (!tile || !det) return;
+    det.style.setProperty("--ax", `${Math.max(14, tile.getBoundingClientRect().left - det.getBoundingClientRect().left + tile.offsetWidth / 2 - 6)}px`);
   }
 
   _renderBalance() {

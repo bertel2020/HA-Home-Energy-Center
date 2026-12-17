@@ -29,6 +29,17 @@ def test_the_difference_splits_into_base_fee_level_and_timing() -> None:
     assert r["shifted_eur"] == r["dynamic_eur"] and r["car_kwh"] == 0
 
 
+def test_months_and_hours_carry_what_the_tiles_open_up() -> None:
+    hours = _hours(2000)
+    r = compare(hours, surcharge=0.20, vat=0.19, base_fix=10, base_dyn=15, shift={}, tz=TZ)
+    assert abs(sum(m["kwh"] for m in r["months"]) - r["import_kwh"]) < 1e-6
+    assert all(abs(m["fix_ct"] - 30) < 1e-6 for m in r["months"])
+    assert len(r["profile"]) == 24 and abs(sum(p["kwh"] for p in r["profile"]) - r["import_kwh"]) < 1e-6
+    # The calculator's line: the difference at another surcharge is linear in it.
+    other = compare(hours, surcharge=0.12, vat=0.19, base_fix=10, base_dyn=15, shift={}, tz=TZ)
+    assert abs(r["difference_eur"] + (12 - 20) * r["import_kwh"] / 100 - other["difference_eur"]) < 1e-6
+
+
 def test_the_vat_applies_to_the_spot_price() -> None:
     r = compare([Hour(START, 1.0, 0.30, 0.10)], surcharge=0.20, vat=0.19, base_fix=0, base_dyn=0, shift={}, tz=TZ)
     assert round(r["dynamic_eur"], 4) == 0.319 and round(r["difference_eur"], 4) == 0.019

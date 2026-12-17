@@ -125,7 +125,7 @@ async def async_get_tariff(hass: HomeAssistant, coordinator: Any) -> dict[str, A
         result = await hass.async_add_executor_job(lambda: compare(
             hours, surcharge=surcharge_ct / 100, vat=vat, base_fix=base_own,
             base_dyn=float(conf.get(CONF_DYN_BASE_FEE) or 0), shift=moved, tz=tz))
-        out.update(surcharge_ct=surcharge_ct, surcharge_guessed=surcharge_ct == DEFAULT_DYN_SURCHARGE_CT,
+        out.update(surcharge_ct=surcharge_ct, vat_pct=vat * 100, surcharge_guessed=surcharge_ct == DEFAULT_DYN_SURCHARGE_CT,
                    base_fix=base_own or conf.get(CONF_BASE_FEE), base_dyn=conf.get(CONF_DYN_BASE_FEE))
     else:
         car: dict[datetime, float] = {}

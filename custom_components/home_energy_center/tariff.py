@@ -107,14 +107,22 @@ def compare(
     car_kwh = sum(k for t, (k, _) in shifted.items() if t in counted)
     car_eur = sum(eur for t, (_, eur) in shifted.items() if t in counted)
 
-    by_month: dict[str, list[float]] = {}
+    by_month: dict[str, list[float]] = {}  # delta, car, kWh, dynamic work EUR, fixed work EUR
     by_week: dict[date, float] = {}
+    by_hour = [[0.0, 0.0, 0] for _ in range(24)]  # kWh, spot sum, count: by hour of the local day
     for h in hours:
         local = h.t.astimezone(tz)
         delta = h.kwh * (up * h.spot + surcharge - h.fix) + (base_dyn - base_fix) / MONTH_H
-        row = by_month.setdefault(local.strftime("%Y-%m"), [0.0, 0.0])
+        row = by_month.setdefault(local.strftime("%Y-%m"), [0.0, 0.0, 0.0, 0.0, 0.0])
         row[0] += delta
         row[1] += shifted.get(h.t, (0.0, 0.0))[1]
+        row[2] += h.kwh
+        row[3] += h.kwh * (up * h.spot + surcharge)
+        row[4] += h.kwh * h.fix
+        slot = by_hour[local.hour]
+        slot[0] += h.kwh
+        slot[1] += h.spot
+        slot[2] += 1
         week = local.date() - timedelta(days=local.weekday())
         by_week[week] = by_week.get(week, 0.0) + delta
     worst = max(by_week.items(), key=lambda x: x[1])
@@ -135,7 +143,12 @@ def compare(
         "spot_mean_ct": spot_mean * 100,
         "threshold_ct": threshold * 100,
         "threshold_shifted_ct": (threshold + car_eur / kwh) * 100,
-        "months": [{"k": k, "delta_eur": d, "car_eur": c} for k, (d, c) in sorted(by_month.items())],
+        "months": [
+            {"k": k, "delta_eur": d, "car_eur": c, "kwh": w, "dynamic_ct": dw / w * 100 if w > 0 else None, "fix_ct": fw / w * 100 if w > 0 else None}
+            for k, (d, c, w, dw, fw) in sorted(by_month.items())
+        ],
+        # Grid import and mean exchange price (net, ct/kWh) by hour of the local day.
+        "profile": [{"kwh": w, "spot_ct": sp / n * 100 if n else None} for w, sp, n in by_hour],
         "worst_week": {"from": worst[0].isoformat(), "delta_eur": worst[1]} if worst[1] > 0 else None,
     }
 
