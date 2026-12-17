@@ -83,7 +83,7 @@ export class ForecastTile {
     if (!this.data) return "";
     const t = this.ctx.t, { id, hit } = this._bankPick();
     if (!id) return `<button type="button" class="st-tile" data-tile="balcony|fc" aria-haspopup="dialog"><i></i><span class="st-body"><span class="st-head">${uiIcon("sun", 18)}<b>${esc(t("fc.title"))}</b></span>`
-      + `<span class="st-foot"><span class="st-val">${esc(t("fc.none"))}</span><span class="st-meta">${esc(`${t("fc.choose")} · ${t("set.tile.optional")}`)}</span></span></span></button>`;
+      + `<span class="st-foot"><span class="st-val">${esc(t("fc.none"))}</span><span class="st-meta">${esc(t("set.tile.optional"))}</span></span></span></button>`;
     const name = hit ? [hit.name, hit.title].filter((x, i, a) => x && a.indexOf(x) === i).join(" · ") : this.ctx.hass().states[id]?.attributes.friendly_name || id;
     const val = hit?.tomorrow_kwh != null ? `${esc(this.ctx.kwh(hit.tomorrow_kwh))} <small>${esc(t("fc.tomorrow"))}</small>` : esc(t("fc.noData"));
     return `<button type="button" class="st-tile${error ? " bad" : ""}" data-tile="balcony|fc" aria-haspopup="dialog"><i></i><span class="st-body"><span class="st-head">${uiIcon("sun", 18)}<b>${esc(t("fc.title"))}</b></span>`
