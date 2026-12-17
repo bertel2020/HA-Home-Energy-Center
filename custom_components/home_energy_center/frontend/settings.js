@@ -91,7 +91,7 @@ const GROUP_SUG = [
 const GROUP_HIDE_KEY = "home-energy-center-group-sug-hidden";
 const MAX_GROUPS = 20;
 // Group colours on offer: key (for the label) and colour. No colour chosen means the consumer colour.
-const GROUP_COLORS = [["coral", "#E2725B"], ["amber", "#C98A2B"], ["olive", "#8A9A3B"], ["mint", "#2F9A7A"], ["sky", "#3B9AD9"], ["indigo", "#5E6AD2"], ["violet", "#B04FB8"], ["rose", "#D6578A"], ["slate", "#6B7A8F"], ["sand", "#9C8247"]];
+const GROUP_COLORS = [["coral", "#D2604A"], ["amber", "#C98A2B"], ["olive", "#8A9A3B"], ["mint", "#2F9A7A"], ["sky", "#3B9AD9"], ["indigo", "#5E6AD2"], ["violet", "#B04FB8"], ["rose", "#D6578A"], ["slate", "#6B7A8F"], ["sand", "#9C8247"]];
 const newId = () => `g${Math.random().toString(36).slice(2, 8)}`;
 // What an earlier tariff can say; the limits are those of the fields of the newest one.
 const RATES = ["price", "feed_in", "base_fee"];
@@ -528,6 +528,7 @@ dialog.set-dlg::backdrop{background:rgba(0,0,0,.35)}
 .gpal .gsw.cust input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
 .gpal .gsw.cust:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 .gpal .auto{height:30px;min-height:0;padding:0 12px;border-radius:15px;border:2px dashed var(--rule-strong);background:var(--surface);color:var(--mute);font:600 12.5px var(--sans);cursor:pointer}
+@media (pointer:coarse){.gpal .gsw{width:44px;height:44px}.gpal .auto{height:44px;border-radius:22px}}
 .gpal .auto[aria-pressed=true]{border-style:solid;border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 .st-indlg .symgrid+.btn,.st-indlg .symauto{align-self:flex-start}
 .st-indlg .symauto[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
@@ -991,7 +992,7 @@ export class SettingsView {
       + `<div class="f" role="group" aria-label="${esc(t("set.g.color"))}"><span class="fl">${esc(t("set.g.color"))}</span><div class="gpal">`
       + `<button type="button" class="auto" data-gcol="" data-g="${esc(g.id)}" aria-pressed="${!g.color}">${esc(t("set.g.auto"))}</button>`
       + GROUP_COLORS.map(([n, c]) => `<button type="button" class="gsw" data-gcol="${c}" data-g="${esc(g.id)}" aria-pressed="${(g.color || "").toLowerCase() === c.toLowerCase()}" title="${esc(t(`set.gc.${n}`))}" aria-label="${esc(t(`set.gc.${n}`))}" style="--c:color-mix(in srgb,${c} calc(100% - var(--gl,0%)),#fff)"></button>`).join("")
-      + `<label class="gsw cust${/^#[0-9a-f]{6}$/i.test(g.color || "") && !GROUP_COLORS.some((x) => x[1].toLowerCase() === g.color.toLowerCase()) ? " on" : ""}" title="${esc(t("set.g.custom"))}" style="--c:color-mix(in srgb,${esc(g.color || "#2e9e6b")} calc(100% - var(--gl,0%)),#fff)"><input type="color" data-gcolin="${esc(g.id)}" value="${esc(g.color || "#2e9e6b")}" aria-label="${esc(t("set.g.custom"))}"></label></div></div>`
+      + `<label class="gsw cust${/^#[0-9a-f]{6}$/i.test(g.color || "") && !GROUP_COLORS.some((x) => x[1].toLowerCase() === g.color.toLowerCase()) ? " on" : ""}" title="${esc(t("set.g.custom"))}" style="--c:color-mix(in srgb,${esc(g.color || "#2e9e6b")} calc(100% - var(--gl,0%)),#fff)"><input type="color" data-gcolin="${esc(g.id)}" value="${esc(g.color || "#2e9e6b")}" aria-label="${esc(t("set.g.custom"))}${/^#[0-9a-f]{6}$/i.test(g.color || "") && !GROUP_COLORS.some((x) => x[1].toLowerCase() === g.color.toLowerCase()) ? ` ${esc(g.color)}` : ""}"></label></div></div>`
       + `<div class="f" role="group" aria-label="${esc(t("set.g.devices"))}"><span class="fl">${esc(t("set.g.devices"))}</span><div class="st-checks">${boxes}</div></div>`;
   }
 
@@ -1672,7 +1673,7 @@ export class SettingsView {
       t.setAttribute("aria-activedescendant", this._opts.length ? "op-0" : "");
       return;
     }
-    if (t.dataset.gcolin != null) { this._editGroup(t.dataset.gcolin, { color: t.value }); t.closest(".gpal")?.querySelectorAll("[aria-pressed]").forEach((b) => b.setAttribute("aria-pressed", "false")); t.parentElement.classList.add("on"); t.parentElement.style.setProperty("--c", `color-mix(in srgb,${t.value} calc(100% - var(--gl,0%)),#fff)`); return; }
+    if (t.dataset.gcolin != null) { this._editGroup(t.dataset.gcolin, { color: t.value }); t.closest(".gpal")?.querySelectorAll("[aria-pressed]").forEach((b) => b.setAttribute("aria-pressed", "false")); t.parentElement.classList.add("on"); t.setAttribute("aria-label", `${t.getAttribute("aria-label").replace(/ #[0-9a-f]{6}$/i, "")} ${t.value}`); t.parentElement.style.setProperty("--c", `color-mix(in srgb,${t.value} calc(100% - var(--gl,0%)),#fff)`); return; }
     if (t.dataset.gname != null) {
       this._editGroup(t.dataset.gname, { name: t.value });
       this._syncBar();

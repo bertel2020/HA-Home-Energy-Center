@@ -168,6 +168,7 @@ class Archive:
         self._store: Store[dict[str, Any]] = Store(hass, STORE_VERSION, f"{DOMAIN}.zeitarchiv_years")
         self._saved: dict[str, Any] | None = None  # {"entry": id, "years": {"2024": {"at": ts, "got": answer}}}
         self._skip_saved = False
+        self._retry_asked = False  # retry() came in while a read was running
         self._until: str | None = None
         self._at = 0.0
         self._lock = asyncio.Lock()
@@ -193,6 +194,7 @@ class Archive:
         if self.state != "ok" or self.partial:
             self._at = float("-inf")
             self._skip_saved = True  # what was kept may be the reason it went wrong
+            self._retry_asked = True
 
     async def async_load(self, until: str) -> None:
         """Read the months before `until` ("2024-09"), that one included (Home Assistant may have it only in part).
@@ -208,9 +210,13 @@ class Archive:
                 return
             if self._saved is None:
                 self._saved = await self._store.async_load() or {}
+            self._retry_asked = False
             months, first_day, state = await self._async_read(until)
-            self._skip_saved = False
+            # A retry that came in during the read still counts: the next load asks again, and not from what was kept.
+            self._skip_saved = self._retry_asked
             zone = self._zone_seen if state in ("ok", "partial") and self._zone_seen else None
+            if zone:
+                await dt_util.async_get_time_zone(zone)  # reads the zone file off the event loop: ZoneInfo then has it cached
             zone = zone if zone and not same_zone(zone, dt_util.get_default_time_zone().key, dt_util.now()) else None
             if zone != self.zone:
                 self.zone = zone
@@ -230,6 +236,8 @@ class Archive:
                     self.version += 1
                 self.months, self.first_day = months, first_day
             self.state, self.partial, self._until, self._at = state, partial and state == "ok", until, time.monotonic()
+            if self._retry_asked:
+                self._at = float("-inf")
 
     def _entry_state(self) -> str:
         entries = [e for e in self.hass.config_entries.async_entries(ARCHIVE_DOMAIN) if not e.disabled_by]

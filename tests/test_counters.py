@@ -3,8 +3,8 @@
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+from homeassistant.core import HomeAssistant, State
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed, mock_restore_cache
 
 from custom_components.home_energy_center.const import DOMAIN
 from custom_components.home_energy_center.counters import Counters
@@ -76,7 +76,8 @@ def test_the_solar_yield_counts_without_a_known_house_load() -> None:
     assert c.totals["pv"] == pytest.approx(1) and c.totals["house"] == 0
     snap = compute(Inputs(grid=-1000, pv={"a": 2000}))
     c.observe(T0 + timedelta(minutes=45), snap, 0.3, 0.1)
-    c.observe(T0 + timedelta(minutes=60), snap, 0.3, 0.1)  # the meter is there, the house load is not
+    assert snap.house == 1000  # the grid meter is back: the house load follows from it and the sun
+    c.observe(T0 + timedelta(minutes=60), snap, 0.3, 0.1)
     assert c.totals["grid_export"] == pytest.approx(0.25)
 
 
@@ -157,3 +158,17 @@ def test_the_money_counters_do_not_run_ahead_of_the_estimated_grid() -> None:
     for m in (0, 15, 30):
         c.observe(T0 + timedelta(minutes=m), snap, 0.3, 0.1)
     assert c.totals["grid_cost"] == 0 and c.totals["feed_in_revenue"] == 0
+
+
+async def test_a_total_below_the_last_shown_one_after_a_crash_is_lifted(hass: HomeAssistant, freezer) -> None:
+    # The store is written with a delay: after a crash it may be behind the state the recorder has.
+    freezer.move_to(T0)
+    house = "sensor.home_energy_center_house_energy"
+    mock_restore_cache(hass, [State(house, "12.5")])
+    for eid, w in (("grid", 1000), ("roof", 2000), ("batt", 1000), ("wallbox", 2000)):
+        hass.states.async_set(f"sensor.{eid}", str(w), W)
+    entry = MockConfigEntry(domain=DOMAIN, data=CONF)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.counters.totals["house"] == 12.5

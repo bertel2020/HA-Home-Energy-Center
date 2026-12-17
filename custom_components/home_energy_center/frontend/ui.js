@@ -104,7 +104,7 @@ export const BASE_STYLE = `
   --shadow:0 1px 2px rgba(19,28,23,.06),0 1px 1px rgba(19,28,23,.04);--lift:0 6px 16px -6px rgba(19,28,23,.16),0 2px 6px rgba(19,28,23,.05);
   --sans:'IBM Plex Sans',system-ui,sans-serif;
   --pv:var(--energy-solar-color,#ff9800);--grid:var(--energy-grid-consumption-color,#488fc2);--ret:var(--energy-grid-return-color,#8353d1);
-  --use:var(--ec-consumer-color,#E2725B);--gl:0%;--bat-in:var(--energy-battery-in-color,#f06292);--bat:var(--energy-battery-out-color,#4db6ac);--ev:var(--ec-ev-color,#43a047);
+  --use:var(--ec-consumer-color,#D2604A);--gl:0%;--bat-in:var(--energy-battery-in-color,#f06292);--bat:var(--energy-battery-out-color,#4db6ac);--ev:var(--ec-ev-color,#43a047);
   --bg:var(--page);--idle:color-mix(in srgb,var(--mute) 45%,var(--bg));--r:14px;--ln-dim:.2;
   background:var(--page);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
 :host([dark]){

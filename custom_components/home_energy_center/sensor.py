@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 import logging
+import math
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -15,6 +17,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
@@ -390,16 +393,24 @@ class PlanSensor(SensorEntity):
             identifiers={(DOMAIN, entry_id)}, name=NAME, entry_type=DeviceEntryType.SERVICE,
         )
         self._history: dict[str, Any] | None = None
+        self._task: asyncio.Task[None] | None = None
 
     async def async_added_to_hass(self) -> None:
         self.async_on_remove(async_dispatcher_connect(
             self.hass, f"{SIGNAL_COUNTERS}_{self._coordinator.config_entry.entry_id}", self._show))
         self._show()
 
+    async def async_will_remove_from_hass(self) -> None:
+        if self._task is not None:
+            self._task.cancel()
+
     @callback
     def _show(self) -> None:
         if self.entity_description.history:
-            self.hass.async_create_task(self._async_show())
+            # Owned by the entry (stopped with it) and not twice at once: it is signalled every minute.
+            if self._task is None or self._task.done():
+                self._task = self._coordinator.config_entry.async_create_background_task(
+                    self.hass, self._async_show(), f"{DOMAIN} {self.entity_description.key}")
         else:
             self.async_write_ha_state()
 
@@ -421,7 +432,7 @@ class PlanSensor(SensorEntity):
         return fn(self._coordinator, self._history) if fn else None
 
 
-class CounterSensor(SensorEntity):
+class CounterSensor(RestoreEntity, SensorEntity):
     """kWh or EUR counted since the Energy Center is set up, for the energy dashboard and archives.
 
     Not a coordinator entity: it follows its own signal once a minute, and keeps its total while
@@ -454,6 +465,15 @@ class CounterSensor(SensorEntity):
     async def async_added_to_hass(self) -> None:
         self.async_on_remove(async_dispatcher_connect(
             self.hass, f"{SIGNAL_COUNTERS}_{self._coordinator.config_entry.entry_id}", self._show))
+        # The totals are written with a delay: after a crash they may be below what was shown last. A kWh
+        # counter that goes down more than a tenth would count as a new meter and add everything again.
+        last = await self.async_get_last_state()
+        try:
+            shown = float(last.state) if last is not None else None
+        except ValueError:
+            shown = None
+        if shown is not None and math.isfinite(shown) and shown > self._coordinator.counters.totals[self._key]:
+            self._coordinator.counters.totals[self._key] = shown
 
     @callback
     def _show(self) -> None:
