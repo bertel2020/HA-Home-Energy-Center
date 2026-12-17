@@ -453,7 +453,14 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .soc .ar{fill:var(--c);opacity:.12}.soc .rs{stroke:var(--mute);stroke-dasharray:2 3;opacity:.6}.soc .nw{stroke:var(--rule-strong)}
 .soc .mixl i{width:14px;height:2px;border-radius:1px}.soc .mixl i.d{background:repeating-linear-gradient(90deg,var(--c) 0 3px,transparent 3px 5px)}.soc .mixl i.r{background:repeating-linear-gradient(90deg,var(--mute) 0 2px,transparent 2px 4px)}
 ${SETTINGS_STYLE}
-@media(min-width:1001px){.scrim{display:none}}
+@media(min-width:1001px){
+  .scrim{background:rgba(6,12,18,.42)}
+  .sheet{top:50%;left:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);width:min(680px,calc(100vw - 48px));max-height:min(80vh,760px);animation-name:pop}
+  .sheet .stats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+  .sheet .snav{display:grid}
+}
+.sheet .snav{display:none;place-items:center}.sheet .snav svg{transform:rotate(90deg)}.sheet .snav.nx svg{transform:rotate(-90deg)}.sheet .snav[hidden]{display:none}
+@keyframes pop{from{opacity:0;transform:translate(-50%,-48%) scale(.97)}to{opacity:1;transform:translate(-50%,-50%)}}
 :host(:fullscreen){overflow:auto;background:var(--page)}
 :host(.kiosk) nav.links,:host(.kiosk) .gearb,:host(.kiosk) .bnav,:host(.kiosk) .ntc,:host(.kiosk) .nowx{display:none!important}
 @media(max-width:1000px){
@@ -1050,6 +1057,10 @@ class HomeEnergyCenterPanel extends HTMLElement {
     this._wireLimits($("bat"));
     this._wireLimits($("bal"));
     this.shadowRoot.addEventListener("keydown", (e) => {
+      if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && this._sheetK && !this._covers.matches && !e.composedPath().some((n) => n.nodeType === 1 && /^(INPUT|SELECT|TEXTAREA)$/.test(n.tagName) || n.nodeType === 1 && n.hasAttribute?.("data-x"))) {
+        if (this._stepSheet(e.key === "ArrowLeft" ? -1 : 1)) e.preventDefault();
+        return;
+      }
       if (e.key !== "Escape") return;
       if (this._nOpen) { this._notices(false); $("bell").focus(); } else if (this._sheetK) this._closeSheet();
     }, { signal });
@@ -1085,6 +1096,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
         const to = b.dataset.to && this.shadowRoot.getElementById(b.dataset.to);
         if (to) requestAnimationFrame(() => { to.scrollIntoView({ block: "start" }); to.focus({ preventScroll: true }); });
       }
+      else if (a === "nav") { if (this._stepSheet(Number(b.dataset.d))) this.shadowRoot.querySelector(`.sheet .snav[data-d="${b.dataset.d}"]`)?.focus({ preventScroll: true }); }
       else if (a === "ahead") this._openSheet(b.dataset.k);
       else if (a === "station") { this._sheetK = b.dataset.k; this._renderSheet(); this.shadowRoot.querySelector(".sheet .sbd").scrollTop = 0; this.shadowRoot.querySelector(".sheet [data-act=close]")?.focus({ preventScroll: true }); }
       else if (a === "editgroup") { this._go("einstellungen"); this._settings.openGroup(b.dataset.g); }
@@ -1961,7 +1973,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
 
   // While the sheet covers the page, the page behind it is out of reach for keyboard and screen readers.
   _syncModal() {
-    const sheet = this.shadowRoot.querySelector(".sheet"), on = !!sheet && this._covers.matches;
+    const sheet = this.shadowRoot.querySelector(".sheet"), on = !!sheet;
     this.shadowRoot.querySelectorAll("header,main,.bnav").forEach((el) => el.toggleAttribute("inert", on));
     if (on) sheet.setAttribute("aria-modal", "true"); else sheet?.removeAttribute("aria-modal");
   }
@@ -2349,7 +2361,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     // The shell is built once per opening, so its slide-in runs once; values update inside it.
     if (!wrap.querySelector(".sheet")) {
       wrap.innerHTML = `<div class="scrim" data-act="close"></div><aside class="sheet" role="dialog" aria-labelledby="shtitle">`
-        + `<div class="shd"><span class="jw"></span><h3 id="shtitle"></h3><button type="button" class="ib" data-act="close" aria-label="${esc(t("close"))}">${uiIcon("close")}</button></div>`
+        + `<div class="shd"><button type="button" class="ib snav" data-act="nav" data-d="-1" aria-label="${esc(t("sh.prev"))}">${uiIcon("chev")}</button><button type="button" class="ib snav nx" data-act="nav" data-d="1" aria-label="${esc(t("sh.next"))}">${uiIcon("chev")}</button><span class="jw"></span><h3 id="shtitle"></h3><button type="button" class="ib" data-act="close" aria-label="${esc(t("close"))}">${uiIcon("close")}</button></div>`
         + `<div class="sbd"></div><div class="sft"></div></aside>`;
       this._syncModal();
     }
@@ -2360,6 +2372,33 @@ class HomeEnergyCenterPanel extends HTMLElement {
     wrap.querySelector("#shtitle").textContent = title;
     this._put(wrap.querySelector(".sbd"), body);
     this._put(wrap.querySelector(".sft"), acts.join(""));
+    const nb = this._sheetNeighbors();
+    wrap.querySelectorAll(".snav").forEach((b) => { b.hidden = !nb; });
+  }
+
+  // The tiles of the page behind the sheet, in reading order: the arrows in the dialog step through them.
+  _sheetNeighbors() {
+    const root = this.shadowRoot, k = this._sheetK;
+    const keys = [];
+    root.querySelectorAll(":is(#map,#ribbons,#today,#day,#balance,#ahead) [data-k]").forEach((el) => {
+      if (el.closest(".sheet") || (el.dataset.act && el.dataset.act !== "ahead") || !el.offsetParent) return;
+      if (!keys.includes(el.dataset.k)) keys.push(el.dataset.k);
+    });
+    const i = keys.indexOf(k);
+    return i < 0 || keys.length < 2 ? null : { keys, i };
+  }
+
+  _stepSheet(d) {
+    const nb = this._sheetNeighbors();
+    if (!nb) return false;
+    const k = nb.keys[(nb.i + d + nb.keys.length) % nb.keys.length];
+    this._sheetK = this._sheetFrom = k;
+    this._renderSheet();
+    this._map?.setSelected(k);
+    this._ribbons?.setSelected(k);
+    const sbd = this.shadowRoot.querySelector(".sheet .sbd");
+    if (sbd) sbd.scrollTop = 0;
+    return true;
   }
 
   // ---------- timeline ----------
@@ -3547,7 +3586,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const none = (v) => (v > 0.05 ? kwh(v) : t("bal.none"));
     return this._stat(t("bal.pv"), kwh(p.pv_kwh), sun ?? (p.self_consumption != null ? t("bal.selfUsed", { p: this._pc(p.self_consumption) }) : ""), "",
       { ic: "sun", c: "pv", bar: sun != null ? sunBar : p.self_consumption != null ? [["pv", p.self_consumption]] : null, open: go("pt:pv") })
-      + (bat ? this._stat(t("bal.batOut"), kwh(p.battery_out_kwh || 0), t("bal.batIn", { x: kwh(p.battery_in_kwh || 0) }), "", { ic: "bat", c: "bat", open: go("pt:bat") }) : "")
+      + (bat ? this._stat(t("bal.batOut"), kwh(p.battery_out_kwh || 0), (p.battery_sign_suspect ? t("bal.batSign") : t("bal.batIn", { x: kwh(p.battery_in_kwh || 0) })), "", { ic: "bat", c: "bat", open: go("pt:bat") }) : "")
       + this._stat(t("n.gridIn"), kwh(p.grid_import_kwh), cost != null ? this._money(cost) : "", "",
         { ic: "grid", c: "grid", bar: p.house_kwh > 0 ? [["grid", p.grid_import_kwh / p.house_kwh]] : null, open: go("pt:grid") })
       + this._stat(t("n.feedIn"), none(p.grid_export_kwh), p.feed_in_eur > 0 ? this._money(p.feed_in_eur) : "", "", { ic: "grid", c: "ret", open: go("pt:feed") })
