@@ -2074,7 +2074,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const { total: p, rows, label } = x;
     const [ic, col, name] = {
       pv: ["sun", "pv", "bal.pv"], bat: ["bat", "bat", "bal.batOut"], grid: ["grid", "grid", "n.gridIn"], feed: ["grid", "ret", "n.feedIn"],
-      house: ["house", "accent", "n.house"], ev: ["car", "ev", "bal.ev"], dyn: ["euro", "accent", "bal.dyn"],
+      house: ["house", "accent", "n.house"], ev: ["car", "ev", "bal.ev"],
     }[kind];
     const stats = (list) => `<div class="stats">${list.filter(Boolean).join("")}</div>`;
     const kwh = (v) => this._kwh(v, v < 100 ? 1 : 0);
@@ -2100,12 +2100,6 @@ class HomeEnergyCenterPanel extends HTMLElement {
         eur > 0 && sum > 0.5 ? this._stat(t("pt.avg"), this._ct(eur / sum), t("ahead.perKwh")) : "", ...figures(feed ? "exp" : "imp")]);
     } else if (kind === "ev") {
       body = one("ev") + stats([this._stat(t("bal.ev"), kwh(p.ev_kwh)), p.ev_cost_eur != null ? this._stat(t("pt.cost"), this._money(p.ev_cost_eur)) : "", ...figures("ev")]);
-    } else if (kind === "dyn") {
-      const d = p.dynamic;
-      if (!d) return null;
-      body = stats([this._stat(t("pt.fixed"), this._money(d.fixed_eur)), this._stat(t("pt.dynamic"), this._money(d.dynamic_eur)),
-        this._stat(t("bal.dyn"), this._money(Math.abs(d.difference_eur)), t(d.difference_eur <= 0 ? "bal.dynCheaper" : "bal.dynDearer"), "hl"),
-        this._stat(t("n.gridIn"), kwh(d.import_kwh))]);
     } else {
       const sum = (key) => rows.reduce((a, r) => a + (r[key] || 0), 0);
       const mix = this._mix([["n.sun", "pv", "sun"], ["n.bat", "bat", "bat"], ["n.grid", "grid", "grid"]].map(([n, c, k]) => ({ n: t(n), c, w: Math.round(sum(k) * 1000) })));
