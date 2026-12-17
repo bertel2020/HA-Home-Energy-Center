@@ -169,7 +169,7 @@ function details(x, c) {
       + `<div class="tarleg"><span><i style="background:var(--grid)"></i>${esc(t("tar.legExchange"))}</span><span><i style="background:color-mix(in srgb,var(--grid) 55%,var(--surface))"></i>${esc(t("tar.legVat"))}</span><span><i style="background:color-mix(in srgb,var(--warnc) 75%,var(--surface))"></i>${esc(t(x.surcharge_guessed ? "tar.legSurGuess" : "tar.legSur"))}</span></div></div>`
       + `<div><p>${esc(t("tar.dLevelText", { a: c.ct(x.dynamic_ct), b: c.ct(x.fix_ct) }))}</p>`
       + facts([[t("tar.dAtMean"), eur(atMean)], [t("tar.fixed"), eur(x.import_kwh * x.fix_ct / 100)], [t("tar.level"), c.signed(x.level_eur), x.level_eur > 0 ? "tarup" : "tardn"]])
-      + (c.admin ? `<button type="button" class="btn" data-act="goto" data-tab="einstellungen" style="margin-top:8px">${esc(t("tar.editSur"))}</button>` : "") + `</div></div>`;
+      + (c.admin ? `<button type="button" class="btn" data-act="goto" data-tab="einstellungen" style="margin-top:8px;max-width:100%;white-space:normal;height:auto;min-height:40px">${esc(t("tar.editSur"))}</button>` : "") + `</div></div>`;
   } else if (c.open === "below") {
     const max = calcRange(x), s = Math.min(max, c.sur ?? x.surcharge_ct), be = x.threshold_ct, w = calcWords(x, s, eur), pos = (v) => `${Math.min(100, Math.max(0, v / max * 100)).toFixed(1)}%`, near = be >= 0 && be <= max && Math.abs(be - x.surcharge_ct) / max < 0.3;
     h = `<h4>${esc(t("tar.dBelow"))}</h4><div class="tarcols"><div><div class="tarsl"><label for="tarsur">${esc(t("tar.dSlider"))}<b id="tarsurv">${esc(c.ct(s))}</b></label>`
