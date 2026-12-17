@@ -30,7 +30,7 @@ PriceAt = Callable[[datetime], float | None]
 
 def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end: datetime,
             price_at: PriceAt, feed_at: RateAt, base_at: RateAt, dyn_at: PriceAt | None,
-            bucket: Callable[[datetime], str] | None = None) -> dict[str, Any] | None:
+            bucket: Callable[[datetime], str] | None = None, skip: Callable[[datetime], bool] | None = None) -> dict[str, Any] | None:
     """Totals of one period; with `bucket`, also per day or month the house load by source and the flows (kWh)."""
     buckets: dict[str, dict[str, float]] = {}
     acc = dict.fromkeys(("house", "imp", "exp", "pv", "own", "ev", "bat_in", "bat_out", "imp_cost", "revenue", "no_pv_cost",
@@ -38,6 +38,8 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
     hours = dyn_hours = est_hours = 0
     known = getattr(price_at, "known", lambda t: True)
     for t in _hours(start, end):
+        if skip and skip(t):
+            continue
         snap = compute(_inputs_at(conf, means, t))
         if snap.house is None:
             continue
@@ -189,8 +191,8 @@ def before_totals(period: dict[str, Any] | None, earlier: dict[str, Any] | None,
     return {"label": label, **{k: earlier[k] for k in BEFORE_KEYS}} if a >= b * SAME_COVER else None
 
 
-async def _async_span(hass: HomeAssistant, coordinator: Any, start: datetime, end: datetime, unit: str) -> dict[str, Any] | None:
-    """Totals of one span with its days (month) or months (year)."""
+async def _async_span(hass: HomeAssistant, coordinator: Any, start: datetime, end: datetime, unit: str, skip: frozenset[str] = frozenset()) -> dict[str, Any] | None:
+    """Totals of one span with its days (month) or months (year), without the months in `skip` ("2025-12")."""
     conf, tz = coordinator.conf, dt_util.get_default_time_zone()
     means = await _async_means(hass, conf, start, end)
     price = price_function(coordinator, means)
@@ -198,7 +200,8 @@ async def _async_span(hass: HomeAssistant, coordinator: Any, start: datetime, en
     base = coordinator.tariffs.at("base_fee", float(conf.get(CONF_BASE_FEE) or 0))
     result = await hass.async_add_executor_job(
         _period, conf, means, start, end, price, coordinator.feed_in_function(), base,
-        dynamic_price_function(hass, conf, means), lambda t: t.astimezone(tz).strftime(key))
+        dynamic_price_function(hass, conf, means), lambda t: t.astimezone(tz).strftime(key),
+        (lambda t: t.astimezone(tz).strftime("%Y-%m") in skip) if skip else None)
     return result and {**result, "price_flat": price.flat}
 
 
@@ -221,8 +224,8 @@ async def _async_whole(hass: HomeAssistant, coordinator: Any, longterm: View, st
     own = None
     begin = month_start(longterm.cut)
     if end > begin:
-        own = await _async_span(hass, coordinator, max(start, begin), end, unit)
-    whole = merge(own, longterm.months(start, end))
+        own = await _async_span(hass, coordinator, max(start, begin), end, unit, longterm.fill)
+    whole = merge(own, longterm.months(start, end), longterm.fill)
     # Zeitarchiv gives whole months, so a single one has no days to show.
     return {**whole, "series": []} if whole and unit == "month" and whole.get("archive") else whole
 

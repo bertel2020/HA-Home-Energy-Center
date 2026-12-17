@@ -77,7 +77,10 @@ export function yearsHtml(d, { lang, admin, measure, money, pc, stat }) {
     + stat(t("n.house"), kwh(total.house), "", "", { ic: "house", c: "mute" }) + stat(t("n.gridIn"), kwh(total.imp), "", "", { ic: "grid", c: "grid" })
     + stat(t("n.feedIn"), kwh(total.exp), "", "", { ic: "grid", c: "ret" });
   const ranges = ys.map((y) => y.archive).filter(Boolean);
-  const src = ranges.length ? sourceLine({ from: ranges[0].from, to: ranges[ranges.length - 1].to, all: ys.every((y) => y.archive?.all) }, lang) : "";
+  // Months from Zeitarchiv in front of the own ones, and those that fill a gap in them.
+  const keys = ys.flatMap((y) => y.archive?.keys || []), filled = ys.flatMap((y) => y.archive?.fill || []), lead = keys.filter((k) => !filled.includes(k));
+  const src = (lead.length ? sourceLine({ from: lead[0], to: lead[lead.length - 1], all: ys.every((y) => y.archive?.all) }, lang) : ranges.length && !keys.length ? sourceLine({ from: ranges[0].from, to: ranges[ranges.length - 1].to, all: ys.every((y) => y.archive?.all) }, lang) : "")
+    + (filled.length ? `<p class="srcl">${uiIcon("history", 17)}<span>${esc(t("yrs.fill", { list: filled.map((k) => month(k, lang)).join(", ") }))}</span></p>` : "");
   let html = `<section class="card"><div class="chead"><div class="cttl"><h3>${esc(saved > 0 ? t("yrs.head", { m: since, x: money(saved) }) : t("yrs.headPlain", { m: since }))}</h3>${sub.length ? `<p class="csub">${esc(sub.join(", "))}</p>` : ""}</div>${info(t("bal.note") + (ranges.length ? t("yrs.note") : ""), t("bal.how"))}</div>`
     + `<p class="csub">${esc(t("yrs.chart"))}</p><div class="yc">${bars}</div><div class="yl">${legend}</div><div class="stats">${tiles}</div>${src}${zoneNote(d.archive_tz)}${missing(d.archive, admin)}</section>`;
 
@@ -92,7 +95,7 @@ export function yearsHtml(d, { lang, admin, measure, money, pc, stat }) {
   const of = new Map(ys.flatMap((y) => (y.series || []).map((m) => [m.k, m[measure]]))), max = Math.max(1, ...of.values());
   const names = Array.from({ length: 12 }, (_, i) => new Date(2024, i, 1, 12).toLocaleDateString(lang, { month: "short" }));
   const color = { pv: "pv", house: "accent", imp: "grid" }[measure];
-  const fromZa = (k) => ys.some((y) => y.archive && k >= y.archive.from && k <= y.archive.to), anyZa = ranges.length > 0;
+  const fromZa = (k) => (keys.length ? keys.includes(k) : ys.some((y) => y.archive && k >= y.archive.from && k <= y.archive.to)), anyZa = ranges.length > 0;
   const cell = (y, i) => {
     const k = `${y}-${String(i + 1).padStart(2, "0")}`, v = of.get(k), when = `${names[i]} ${y}`, za = v != null && fromZa(k);
     return v == null ? `<span class="c no"><span aria-hidden="true">–</span><span class="sr">${esc(`${when}: ${t("yrs.none")}`)}</span></span>`

@@ -65,6 +65,11 @@ class Client:
         return {"spec_version": self.spec, "new_field": 1, "currency": self.currency, "first_day": "2023-11-21", "year": year, "tz": self.tz, "months": rows}
 
 
+def za(archive: dict) -> dict:
+    """Where the months came from, without the list of every one."""
+    return {k: archive[k] for k in ("from", "to", "all")}
+
+
 def zeitarchiv(hass: HomeAssistant, client, state=ConfigEntryState.LOADED) -> MockConfigEntry:
     other = MockConfigEntry(domain="zeitarchiv", state=state)
     other.runtime_data = SimpleNamespace(client=client)
@@ -103,7 +108,7 @@ def test_a_sum_without_one_price_is_no_sum() -> None:
     both = merge(None, [a, b])
     assert both["house_kwh"] == 800 and both["self_sufficiency"] == 0.375 and both["savings_eur"] == 102.4
     assert both["import_cost_eur"] is None and both["net_cost_eur"] is None
-    assert both["archive"] == {"from": "2023-11", "to": "2023-12", "all": True}
+    assert za(both["archive"]) == {"from": "2023-11", "to": "2023-12", "all": True}
     assert merge(None, []) is None and merge(a, []) is a
     # What is priced still adds up, with the number of months that are not: "at least", not the sum.
     assert both["partial"] == {"import_cost_eur": {"eur": 75.0, "months": 1}, "net_cost_eur": {"eur": 71.8, "months": 1}}
@@ -118,7 +123,7 @@ def test_a_sum_without_one_price_is_no_sum() -> None:
     assert next_month("2024-12") == "2025-01" and next_month("2024-08") == "2024-09"
 
 
-async def _setup(hass: HomeAssistant, freezer, start: datetime | None):
+async def _setup(hass: HomeAssistant, freezer, start: datetime | None, hole: tuple[datetime, datetime] | None = None):
     await hass.config.async_set_time_zone("Europe/Berlin")
     await hass.config.async_update(currency="EUR")
     freezer.move_to("2026-03-10 11:30:00+00:00")
@@ -132,6 +137,7 @@ async def _setup(hass: HomeAssistant, freezer, start: datetime | None):
         # 1 kW from the grid and 500 W from the sun, all the time.
         begin, end = start.astimezone(dt_util.UTC), dt_util.utcnow().replace(minute=0)
         times = [begin + timedelta(hours=i) for i in range(int((end - begin) / timedelta(hours=1)))]
+        times = [t for t in times if not hole or not hole[0] <= t < hole[1]]
         for eid, value in (("sensor.grid", 1000.0), ("sensor.roof", 500.0)):
             import_statistics(hass, {"has_mean": True, "has_sum": False, "name": None, "source": "recorder",
                                      "statistic_id": eid, "unit_of_measurement": "W"},
@@ -150,9 +156,9 @@ async def test_early_months_come_from_zeitarchiv(hass: HomeAssistant, freezer) -
     assert got["archive"] == "ok" and got["first_day"] == "2023-11-21"
     assert [y["year"] for y in got["years"]] == [2023, 2024, 2025, 2026]
     y23, y24, y25, y26 = got["years"]
-    assert y23["archive"] == {"from": "2023-11", "to": "2023-12", "all": True} and y23["house_kwh"] == 800
+    assert za(y23["archive"]) == {"from": "2023-11", "to": "2023-12", "all": True} and y23["house_kwh"] == 800
     # January to August from Zeitarchiv, then 122 days (and the hour of the clock change) at 1.5 kW.
-    assert y24["archive"] == {"from": "2024-01", "to": "2024-08", "all": False}
+    assert za(y24["archive"]) == {"from": "2024-01", "to": "2024-08", "all": False}
     assert y24["house_kwh"] == 8 * 400 + (122 * 24 + 1) * 1.5
     assert [x["k"] for x in y24["series"]] == [f"2024-{m:02d}" for m in range(1, 13)]
     assert y25["archive"] is None and y26["archive"] is None and y25["house_kwh"] == 8760 * 1.5
@@ -177,11 +183,29 @@ async def test_a_month_home_assistant_has_in_part_comes_whole(hass: HomeAssistan
     assert (await c.async_balance_period("month", -4))["period"]["house_kwh"] == 400
 
 
+async def test_a_month_with_a_gap_in_the_statistics_comes_from_zeitarchiv(hass: HomeAssistant, freezer) -> None:
+    client = Client()
+    zeitarchiv(hass, client)
+    # September to the day before yesterday, but of December only the first four days.
+    c = await _setup(hass, freezer, datetime(2025, 9, 1, tzinfo=TZ), (datetime(2025, 12, 5, tzinfo=TZ), datetime(2026, 1, 1, tzinfo=TZ)))
+    got = await c.async_balance_years()
+    y25, y26 = got["years"][2], got["years"][3]
+    assert y25["archive"]["fill"] == ["2025-12"]
+    # September to November and the 4 days are not counted twice: the month comes whole from Zeitarchiv.
+    assert y25["house_kwh"] == pytest.approx(8 * 400 + 400 + (91 * 24 + 1) * 1.5, abs=2)
+    assert y25["archive"]["keys"][-1] == "2025-12" and y25["archive"]["to"] == "2025-12"
+    assert [x["k"] for x in y25["series"]] == [f"2025-{m:02d}" for m in range(1, 13)]
+    assert y26["archive"] is None and c.longterm.info()["filled_months"] == ["2025-12"]
+    month = await c.async_balance_period("month", -3)
+    assert month["label"] == "2025-12" and month["period"]["house_kwh"] == 400 and month["period"]["archive"]["all"]
+    assert (await c.async_balance_period("month", -4))["period"].get("archive") is None  # November is its own
+
+
 async def test_statistics_begun_this_year(hass: HomeAssistant, freezer) -> None:
     zeitarchiv(hass, Client())
     c = await _setup(hass, freezer, datetime(2026, 3, 1, tzinfo=TZ))
     running = await c.async_balance_period("year", 0)
-    assert running["period"]["archive"] == {"from": "2026-01", "to": "2026-02", "all": False} and running["before"] is None
+    assert za(running["period"]["archive"]) == {"from": "2026-01", "to": "2026-02", "all": False} and running["before"] is None
     assert running["period"]["house_kwh"] == 800 + (9 * 24 + 12) * 1.5
     assert (await c.async_balance_period("month", 0))["period"] is None
 
@@ -262,7 +286,7 @@ async def test_without_statistics_the_running_month_comes_from_zeitarchiv(hass: 
     c = await _setup(hass, freezer, None)
     got = await c.async_balance_years()
     assert got["archive"] == "ok" and got["years"][-1]["year"] == 2026
-    assert got["years"][-1]["archive"] == {"from": "2026-01", "to": "2026-03", "all": True}
+    assert za(got["years"][-1]["archive"]) == {"from": "2026-01", "to": "2026-03", "all": True}
     assert got["years"][-1]["house_kwh"] == 3 * 400
     month = await c.async_balance_period("month", 0)
     assert month["period"]["house_kwh"] == 400 and month["period"]["archive"]["to"] == "2026-03"
@@ -273,7 +297,7 @@ async def test_statistics_begun_in_the_running_month_leave_no_gap(hass: HomeAssi
     c = await _setup(hass, freezer, datetime(2026, 3, 5, tzinfo=TZ))
     year = (await c.async_balance_years())["years"][-1]
     # The whole of March from Zeitarchiv, since the own statistics lack its first days.
-    assert year["archive"] == {"from": "2026-01", "to": "2026-03", "all": True} and year["house_kwh"] == 3 * 400
+    assert za(year["archive"]) == {"from": "2026-01", "to": "2026-03", "all": True} and year["house_kwh"] == 3 * 400
 
 
 async def test_one_odd_row_does_not_cost_the_months(hass: HomeAssistant, freezer) -> None:
@@ -373,14 +397,15 @@ async def test_closed_years_are_kept_and_not_asked_again(hass: HomeAssistant, fr
     freezer.tick(timedelta(days=31))
     c.longterm.archive._at -= 7 * 3600
     await c.async_balance_years()
-    assert client.asked == [2024, 2023, 2024, 2023]
+    # (The statistics end in March, so the running April is a gap that Zeitarchiv's later years are read for.)
+    assert client.asked == [2024, 2023, 2026, 2025, 2024, 2023]
     client.error = OSError("gone")
     c.longterm.archive._at -= 7 * 3600
     await c.async_balance_years()  # still holds what was read
     client.error = None
     c.longterm.archive.state = "offline"
     await c.async_balance_years(retry=True)
-    assert client.asked[-2:] == [2024, 2023] and len(client.asked) == 6  # the failing read before came from the store
+    assert client.asked[-2:] == [2024, 2023] and len(client.asked) == 11  # the failing read asked only for 2026
 
 
 async def test_kept_years_of_another_zeitarchiv_are_not_used(hass: HomeAssistant, freezer, hass_storage) -> None:

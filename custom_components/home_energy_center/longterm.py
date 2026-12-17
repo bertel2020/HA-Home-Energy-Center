@@ -41,6 +41,7 @@ MONTH = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
 
 HELD = ("offline", "busy", "auth")  # no answer this time: what was read before still holds
 SUMS = ("house_kwh", "grid_import_kwh", "grid_export_kwh", "pv_kwh", "battery_in_kwh", "battery_out_kwh")
+GAP_SHARE = 0.9  # a month Home Assistant has less of than this (of its days) is filled from Zeitarchiv
 MONEY = ("import_cost_eur", "feed_in_eur", "net_cost_eur", "savings_eur")
 
 
@@ -93,10 +94,11 @@ def archive_month(row: dict[str, Any], first_day: date | None, with_money: bool)
     }
 
 
-def merge(own: dict[str, Any] | None, months: list[dict[str, Any]]) -> dict[str, Any] | None:
+def merge(own: dict[str, Any] | None, months: list[dict[str, Any]], fill: frozenset[str] = frozenset()) -> dict[str, Any] | None:
     """The totals of the own statistics with the months from Zeitarchiv in front.
 
-    An amount one part has no price for is left out: half a sum would pass for the whole one."""
+    An amount one part has no price for is left out: half a sum would pass for the whole one.
+    `fill` are the months among them that fill a gap of the own statistics, not stand in front of them."""
     if not months:
         return own
     parts = [*months, {**own, "own_kwh": own["house_kwh"] * (own["self_sufficiency"] or 0)}] if own else months
@@ -118,8 +120,9 @@ def merge(own: dict[str, Any] | None, months: list[dict[str, Any]]) -> dict[str,
         "self_consumption": round(max(0.0, pv - total["grid_export_kwh"]) / pv, 3) if pv > 0 else None,
         # Zeitarchiv does not tell the car from the house, and a part of the year is no year.
         "ev_kwh": None, "ev_cost_eur": None, "ev_ct_kwh": None, "dynamic": None,
-        "series": [{k: v if k == "k" else round(v, 2) for k, v in m["bar"].items()} for m in months] + ((own or {}).get("series") or []),
-        "archive": {"from": months[0]["k"], "to": months[-1]["k"], "all": own is None},
+        "series": sorted([{k: v if k == "k" else round(v, 2) for k, v in m["bar"].items()} for m in months] + ((own or {}).get("series") or []), key=lambda s: s["k"]),
+        "archive": {"from": months[0]["k"], "to": months[-1]["k"], "all": own is None, "keys": [m["k"] for m in months],
+                    "fill": [m["k"] for m in months if m["k"] in fill]},
     }
 
 
@@ -317,6 +320,29 @@ async def async_first_hour(hass: HomeAssistant, conf: dict[str, Any], month: str
     return dt_util.as_local(dt_util.utc_from_timestamp(min(starts))) if starts else None
 
 
+async def async_gap_months(hass: HomeAssistant, conf: dict[str, Any], first_month: str, first: date | None, this_month: str) -> list[str]:
+    """The months from the first one up to the running one that Home Assistant has too few days of."""
+    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+    from homeassistant.components.recorder.statistics import statistics_during_period  # noqa: PLC0415
+
+    ids = {conf.get(CONF_GRID_POWER), conf.get(CONF_HOUSE_POWER)} - {None}
+    if not ids or first_month >= this_month:
+        return []
+    rows = await get_instance(hass).async_add_executor_job(
+        statistics_during_period, hass, month_start(first_month), month_start(this_month), ids, "day", None, {"mean"})
+    days = {dt_util.as_local(dt_util.utc_from_timestamp(r["start"])).date() for items in rows.values() for r in items if r.get("mean") is not None}
+    gaps, month = [], first_month
+    while month < this_month:
+        y, m = int(month[:4]), int(month[5:])
+        length = calendar.monthrange(y, m)[1]
+        if first and (first.year, first.month) == (y, m):
+            length -= first.day - 1
+        if sum(1 for d in days if (d.year, d.month) == (y, m)) < GAP_SHARE * length:
+            gaps.append(month)
+        month = next_month(month)
+    return gaps
+
+
 class View:
     """What one balance is worked out with: the state when it was prepared, which later reads do not touch.
 
@@ -324,8 +350,9 @@ class View:
     month where the sources part, and the result would be of two states at once."""
 
     def __init__(self, cut: str, own_first: date | None, months: dict[str, dict[str, Any]], first_day: date | None,
-                 state: str, version: int, zone: str | None) -> None:
+                 state: str, version: int, zone: str | None, fill: frozenset[str] = frozenset()) -> None:
         self.cut = cut  # the first month that counts from the own statistics
+        self.fill = fill  # months from it on that Home Assistant has too little of and Zeitarchiv gives
         self.own_first = own_first
         self.held = months
         self.archive = SimpleNamespace(state=state, zone=zone, first_day=first_day)
@@ -334,14 +361,14 @@ class View:
     @property
     def key(self) -> tuple[str, str, int]:
         """Changes when Zeitarchiv answers differently: what was worked out with the old answer is then void."""
-        return (self.cut, self.archive.state, self.version)
+        return (self.cut, self.archive.state, self.version, tuple(sorted(self.fill)))
 
     def months(self, start: datetime, end: datetime) -> list[dict[str, Any]]:
         """Zeitarchiv's months from start up to end that the own statistics do not have."""
         last = end.strftime("%Y-%m")
         # An end inside a month takes that month along; one right at its start does not.
-        a, z = start.strftime("%Y-%m"), min(last if end == month_start(last) else next_month(last), self.cut)
-        return [m for k, m in self.held.items() if a <= k < z]
+        a, z = start.strftime("%Y-%m"), last if end == month_start(last) else next_month(last)
+        return [m for k, m in self.held.items() if a <= k < z and (k < self.cut or k in self.fill)]
 
     @property
     def first(self) -> date | None:
@@ -357,7 +384,7 @@ class LongTerm:
         self.hass = hass
         self.archive = Archive(hass)
         self.view: View | None = None  # the last one prepared, for the report
-        self._own: tuple[Any, float, datetime | None] | None = None  # (first month, when read, first hour)
+        self._own: tuple[Any, float, datetime | None, list[str]] | None = None  # (first month, when read, first hour, months with gaps)
 
     async def async_prepare(self, conf: dict[str, Any], first_month: str | None) -> View:
         """Ask Zeitarchiv and settle from which month on the own statistics count."""
@@ -365,9 +392,11 @@ class LongTerm:
         until = first_month or this_month
         ids = (conf.get(CONF_GRID_POWER), conf.get(CONF_HOUSE_POWER))
         if not self._own or self._own[0] != (first_month, ids) or time.monotonic() - self._own[1] > OWN_KEEP_S:
-            self._own = ((first_month, ids), time.monotonic(), await async_first_hour(self.hass, conf, first_month) if first_month else None)
-        first = self._own[2]
-        await self.archive.async_load(until)
+            hour = await async_first_hour(self.hass, conf, first_month) if first_month else None
+            gaps = await async_gap_months(self.hass, conf, first_month, hour.date() if hour else None, this_month) if first_month else []
+            self._own = ((first_month, ids), time.monotonic(), hour, gaps)
+        first, gaps = self._own[2], self._own[3]
+        await self.archive.async_load(max([until, *gaps]))
         # From here without a wait: what is read from the archive belongs together.
         archive, cut = self.archive, until
         if first and first - month_start(until) >= timedelta(days=1):
@@ -377,10 +406,11 @@ class LongTerm:
                 cut = next_month(until)
         elif not first_month and until in archive.months:
             cut = next_month(until)
-        self.view = View(cut, first.date() if first else None, archive.months, archive.first_day, archive.state, archive.version, archive.zone)
+        fill = frozenset(k for k in gaps if k >= cut and k in archive.months)
+        self.view = View(cut, first.date() if first else None, archive.months, archive.first_day, archive.state, archive.version, archive.zone, fill)
         return self.view
 
     def info(self) -> dict[str, Any]:
         view = self.view
-        return {"cut": view.cut if view else None, "own_first_day": view.own_first.isoformat() if view and view.own_first else None,
+        return {"cut": view.cut if view else None, "filled_months": sorted(view.fill) if view else [], "own_first_day": view.own_first.isoformat() if view and view.own_first else None,
                 "archive": self.archive.info()}
