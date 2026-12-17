@@ -6,7 +6,7 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, getCurrency, getLang, getLocale, csvFormat, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine }, { TARIFF_STYLE, tariffResult, calcWords }] =
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, getCurrency, getLang, getLocale, csvFormat, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }] =
   await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js")]);
 
 const PAUSE_KEY = "home-energy-center-trains-paused";
@@ -3559,8 +3559,12 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const d = this._data;
     const names = new Map([...d.sources.pv, ...d.consumers].map((x) => [x.id, x.name]));
     const missing = (h.missing || []).map((id) => names.get(id) || id);
+    // Counters without statistics are told apart from powers: their hours come from the power, nothing is lost.
+    const meters = (h.meters_missing || []).map((id) => names.get(id) || this._hass?.states[id]?.attributes?.friendly_name || id);
     const note = esc(t("day.note", { upTo: today && now ? t("hour", { h: now.hour }) : "" }))
-      + (missing.length ? `<br><br>${t("day.noteMissing", { list: esc(missing.join(", ")) })}` : "");
+      + (missing.length ? `<br><br>${t("day.noteMissing", { list: esc(missing.join(", ")) })}` : "")
+      + (meters.length ? `<br><br>${t("day.noteMeters", { list: esc(meters.join(", ")) })}` : "")
+      + (tot?.from_power_hours ? `<br><br>${esc(t("bal.fromPower", { n: tot.from_power_hours }))}` : "");
     const own = tot?.self_sufficiency != null ? this._pc(tot.self_sufficiency) : null;
     let head = t("day.title"), sub = [];
     if (tot?.savings_eur > 0) { head = t(today ? "day.saveToday" : "day.saveYesterday", { x: this._money(tot.savings_eur) }); if (own) sub.push(t("bal.own", { p: own })); }
@@ -4247,11 +4251,12 @@ class HomeEnergyCenterPanel extends HTMLElement {
     if (v.since) sub.push(t("bal.since", { x: v.since }));
     if (!p.archive?.all && (p.price_flat ?? b.price_flat)) sub.push(t("bal.priceFlat"));
     if (p.price_est_hours) sub.push(t("bal.priceEst", { n: p.price_est_hours, of: p.hours }));
+    if (p.from_power_hours) sub.push(t("bal.fromPower", { n: p.from_power_hours }));
     const n = v.items.length;
     const chart = this._bars(v.items, { axis: v.axis, tip: v.tip, key: "bal", bands: v.fut < n ? [{ a: v.fut, z: n, cls: "fut" }] : [] });
     const note = t("bal.note") + (b.dynamic_configured ? t("bal.noteDyn") : "");
     this._put(box, `<div class="chead">${this._balTitle(head, sub)}${info(note, t("bal.how"))}</div>`
-      + chart + `<div class="stats" aria-label="${esc(name(label))}">${stats}</div>` + this._beforeHtml(p, before, name) + sourceLine(p.archive, lang));
+      + chart + `<div class="stats" aria-label="${esc(name(label))}">${stats}</div>` + this._beforeHtml(p, before, name) + sourceLine(p.archive, lang) + counterLine(running ? p.source || b.source : p.source, lang));
   }
 
   // The same month or year a year earlier, the running one up to the same day.

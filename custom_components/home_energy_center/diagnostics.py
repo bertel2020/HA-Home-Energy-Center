@@ -31,6 +31,7 @@ async def async_get_config_entry_diagnostics(
         "stale": sorted(coordinator.stale),
         # Where the balance's years come from: its own statistics, and what Zeitarchiv gave before them.
         "longterm": coordinator.longterm.info(),
+        "balance_source": coordinator.source.info(),
         # Charging automation: settings, what it holds and its recent decisions.
         "schedule": redact_schedule(coordinator.sched),
     }

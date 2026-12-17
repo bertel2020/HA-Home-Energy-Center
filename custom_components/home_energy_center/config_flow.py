@@ -19,7 +19,7 @@ from .const import (
     CONF_TARIFFS, CONF_TARIFF_FROM, MAX_TARIFFS,
     CONF_BASE_FEE, CONF_DYN_BASE_FEE, CONF_DYN_VAT, CONF_OFFER_BASE_FEE, CONF_OFFER_PRICE, CONF_SPOT_ONLINE,
     BALCONY_SETTINGS, BATTERY_SETTINGS, CONF_EV_MAX_CURRENT, CONF_EV_MIN_CURRENT, CONF_EV_START_DELAY, CONF_EV_STOP_DELAY,
-    DEFAULT_EV_START_DELAY, DEFAULT_EV_STOP_DELAY, CONF_EV_ON_STOP, CONF_EV_FAILSAFE, DEFAULT_EV_ON_STOP, ON_STOP_CHOICES,
+    DEFAULT_EV_START_DELAY, DEFAULT_EV_STOP_DELAY, CONF_EV_ON_STOP, CONF_EV_FAILSAFE, DEFAULT_EV_ON_STOP, ON_STOP_CHOICES, BALANCE_SOURCES, CONF_BALANCE_SOURCE,
     CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT,
     CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY, CONF_BATTERY_FAULT, CONF_BATTERY_TEMP, METER_KEYS,
     CONF_BATTERY_CHARGE_ENERGY, CONF_BATTERY_DISCHARGE_ENERGY, CONF_BALCONY_CHARGE_ENERGY, CONF_BALCONY_DISCHARGE_ENERGY,
@@ -512,6 +512,8 @@ def full_schema() -> vol.Schema:
         vol.Optional("base_fee"): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
     })], vol.Length(max=MAX_TARIFFS))
     fields[vol.Optional(CONF_GROUP_OF)] = vol.Schema({str: str})
+    # Saved also without Zeitarchiv: then the balance stays with Home Assistant and says why.
+    fields[vol.Optional(CONF_BALANCE_SOURCE)] = vol.In(BALANCE_SOURCES)
     fields[vol.Optional(CONF_SWITCH_DEVICES)] = vol.Schema({str: vol.Schema({
         vol.Optional("power"): vol.All(vol.Coerce(float), vol.Range(min=10, max=100000)),
         vol.Optional("before_car"): bool,

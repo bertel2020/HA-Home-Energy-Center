@@ -201,6 +201,10 @@ DEFAULT_EV_START_DELAY: Final = 1.0
 DEFAULT_EV_STOP_DELAY: Final = 3.0
 ON_STOP_CHOICES: Final = ("auto", "keep", "min", "stop")
 DEFAULT_EV_ON_STOP: Final = "auto"
+# Where the balance takes its counters from: Home Assistant's statistics, or Zeitarchiv where it has them in full.
+CONF_BALANCE_SOURCE: Final = "balance_source"
+BALANCE_SOURCES: Final = ("ha", "zeitarchiv")
+DEFAULT_BALANCE_SOURCE: Final = "ha"
 # Without a charge level (a guest car, the car's cloud away): charge this much from plugging in.
 DEFAULT_BLIND_KWH: Final = 20.0
 # This much charged since plugging in without the own car's level rising: ask whether it is another car.

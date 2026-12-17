@@ -21,9 +21,10 @@ from .const import (
     CONF_BALCONY_CHARGE_ENERGY, CONF_BALCONY_DISCHARGE_ENERGY, CONF_BATTERY_CHARGE_ENERGY, CONF_BATTERY_DISCHARGE_ENERGY, CONF_BATTERY_POWER,
 )
 from .history import METER_ROLES, Series, _hours, _inputs_at, _meter_roles, _pv_at, _power_ids, _sources_at, async_statistics, price_function
-from .longterm import SUMS, View, merge, month_start
+from .longterm import SUMS, View, async_own_starts, has_sources, merge, month_start
 from .model import compute
 from .roles import all_pv, bank_power
+from .source import Source, Supply
 from .rates import RateAt, Tariffs
 from .tariff import MONTH_H
 
@@ -239,7 +240,7 @@ def before_totals(period: dict[str, Any] | None, earlier: dict[str, Any] | None,
 async def _async_span(hass: HomeAssistant, coordinator: Any, start: datetime, end: datetime, unit: str, skip: frozenset[str] = frozenset()) -> dict[str, Any] | None:
     """Totals of one span with its days (month) or months (year), without the months in `skip` ("2025-12")."""
     conf, tz = coordinator.conf, dt_util.get_default_time_zone()
-    means = await _async_means(hass, conf, start, end)
+    means, supply = await _async_means(hass, conf, start, end, getattr(coordinator, "source", None))
     price = price_function(coordinator, means)
     key = "%Y-%m-%d" if unit == "month" else "%Y-%m"
     base = coordinator.tariffs.at("base_fee", float(conf.get(CONF_BASE_FEE) or 0))
@@ -247,20 +248,16 @@ async def _async_span(hass: HomeAssistant, coordinator: Any, start: datetime, en
         _period, conf, means, start, end, price, coordinator.feed_in_function(), base,
         dynamic_price_function(hass, conf, means), lambda t: t.astimezone(tz).strftime(key),
         (lambda t: t.astimezone(tz).strftime("%Y-%m") in skip) if skip else None)
-    return result and {**result, "price_flat": price.flat}
+    return result and {**result, "price_flat": price.flat, **({"source": supply.report} if supply else {})}
 
 
 async def async_first_month(hass: HomeAssistant, conf: dict[str, Any]) -> str | None:
-    """The first month the house can be worked out for ("2023-09"); None without any statistics."""
-    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
-    from homeassistant.components.recorder.statistics import statistics_during_period  # noqa: PLC0415
+    """The first month the house can be worked out for ("2023-09"); None without any statistics.
 
-    ids = {conf.get(CONF_GRID_POWER), conf.get(CONF_HOUSE_POWER)} - {None}
-    if not ids:
+    From the grid's or the house's power, or from both grid counters where they began earlier."""
+    if not has_sources(conf):
         return None
-    rows = await get_instance(hass).async_add_executor_job(
-        statistics_during_period, hass, dt_util.utc_from_timestamp(0), None, ids, "month", None, {"mean"})
-    starts = [r["start"] for items in rows.values() for r in items if r.get("mean") is not None]
+    starts = await async_own_starts(hass, conf, dt_util.utc_from_timestamp(0), None, "month")
     return dt_util.as_local(dt_util.utc_from_timestamp(min(starts))).strftime("%Y-%m") if starts else None
 
 
@@ -316,16 +313,22 @@ async def async_get_years(hass: HomeAssistant, coordinator: Any, longterm: View,
             end = now.replace(minute=0, second=0, microsecond=0)
         whole = balance["year"] if year == now.year and not longterm.months(start, end) else await _async_whole(hass, coordinator, longterm, start, end, "year")
         if whole:
-            years.append({"year": year, **{k: whole.get(k) for k in YEAR_KEYS}, "archive": whole.get("archive")})
+            years.append({"year": year, **{k: whole.get(k) for k in YEAR_KEYS}, "archive": whole.get("archive"),
+                          **({"source": whole["source"]} if "source" in whole else {})})
     return {"available": True, "first_day": first.isoformat() if first else None, "years": years, "archive": longterm.archive.state, "archive_tz": longterm.archive.zone}
 
 
-async def _async_means(hass: HomeAssistant, conf: dict[str, Any], start: datetime, end: datetime) -> dict[str, Series]:
-    """Hourly means of only the entities the balance needs."""
+async def _async_means(hass: HomeAssistant, conf: dict[str, Any], start: datetime, end: datetime,
+                       source: Source | None = None) -> tuple[dict[str, Series], Supply | None]:
+    """Hourly means of only the entities the balance needs, and what Zeitarchiv gave for its counters.
+
+    With the setting "Home Assistant" (or no `source`) Zeitarchiv is not asked: everything is as it was."""
     other = {conf.get(CONF_PRICE_ENTITY), conf.get(CONF_DYN_PRICE_ENTITY)} - {None}
     power = set(_power_ids(conf)) - set(conf.get("consumers", [])) | {conf.get(CONF_HOUSE_POWER)} - {None}
     # The devices' own counters do not change the balance.
-    return await async_statistics(hass, conf, start, end, power=power, other=other, meters=METER_ROLES - {"consumer"})
+    supply = await source.async_supply(conf, start, end) if source is not None else None
+    means = await async_statistics(hass, conf, start, end, power=power, other=other, meters=METER_ROLES - {"consumer"}, supply=supply)
+    return means, supply
 
 
 async def async_get_balance(hass: HomeAssistant, coordinator: Any) -> dict[str, Any]:
@@ -337,13 +340,15 @@ async def async_get_balance(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     now = dt_util.now()
     month = dt_util.start_of_local_day(now).replace(day=1)
     start = min(month.replace(month=1), (month - timedelta(days=1)).replace(day=1))
-    means = await _async_means(hass, conf, start, now)
+    means, supply = await _async_means(hass, conf, start, now, getattr(coordinator, "source", None))
     # A year of hours takes a while to add up: not in the event loop. Prices and states are read here.
     price = price_function(coordinator, means)
     result = await hass.async_add_executor_job(
         build_balance, conf, means, now, tz, price,
         coordinator.feed_in_function(), dynamic_price_function(hass, conf, means))
     result["price_flat"] = price.flat
+    if supply is not None:
+        result["source"] = supply.report  # which months came from Zeitarchiv, and why the others did not
     result["first_month"] = await async_first_month(hass, conf)
     result["available"] = True
     result["generated"] = now.isoformat()

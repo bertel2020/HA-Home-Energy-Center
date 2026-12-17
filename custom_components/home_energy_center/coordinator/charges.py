@@ -279,7 +279,8 @@ class ChargesMixin:
         """Month and year balance; a year of hourly values, so kept until there is a new hour or day."""
         now = dt_util.now()
         # The recorder has an hour ready a few minutes after it ends; the day turns at midnight.
-        key = (now.date(), (dt_util.utcnow() - BALANCE_LAG).replace(minute=0, second=0, microsecond=0))
+        # Where the counters come from belongs to it: another answer of Zeitarchiv is another balance.
+        key = (now.date(), (dt_util.utcnow() - BALANCE_LAG).replace(minute=0, second=0, microsecond=0), self.source.key(self.conf))
         async with self._balance_lock:  # several panels at once: added up once
             if self._balance and self._balance[0] == key:
                 return self._balance[1]
@@ -294,7 +295,7 @@ class ChargesMixin:
         if not balance.get("available"):
             return {"available": False}
         bkey = self._balance[0]  # of this balance: no wait between
-        view = await self.longterm.async_prepare(self.conf, balance.get("first_month"))  # may take a while: not under the lock
+        view = await self.longterm.async_prepare(self.conf, balance.get("first_month"), self.source)  # may take a while: not under the lock
         async with self._longterm_lock:  # not the balance's: that stays free while years and months are added up
             key = (bkey, view.key)
             if self._periods[0] != key:
@@ -308,11 +309,12 @@ class ChargesMixin:
         """Every year there is data for; kept like the balance. retry: ask Zeitarchiv again now if it gave no full answer."""
         if retry:
             self.longterm.archive.retry()
+            self.source.retry()
         balance = await self.async_balance()
         if not balance.get("available"):
             return {"available": False}
         bkey = self._balance[0]
-        view = await self.longterm.async_prepare(self.conf, balance.get("first_month"))
+        view = await self.longterm.async_prepare(self.conf, balance.get("first_month"), self.source)
         async with self._longterm_lock:
             key = (bkey, view.key)
             if not self._years or self._years[0] != key:

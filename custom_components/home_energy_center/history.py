@@ -411,7 +411,8 @@ def build_timeline(
             "has_solar_forecast": bool(forecast_wh),
             "profile_days": PROFILE_DAYS,
         },
-        "missing": sorted(e for e in [*_power_ids(conf), *_grid_meters(conf)] if not means.get(e)),
+        # Powers without any hour; the counters are named apart (meters_missing), so none is told twice.
+        "missing": sorted(e for e in _power_ids(conf) if not means.get(e)),
         # Counters set up that have no hour at all in the range: everything comes from their power.
         **({"meters_missing": sorted(r.meter for r in roles if not means.get(r.meter))} if roles else {}),
     }
@@ -517,10 +518,6 @@ def _power_ids(conf: dict[str, Any]) -> list[str]:
     ids = [conf.get(CONF_GRID_POWER), conf.get(CONF_BATTERY_POWER), bank_power(conf), conf.get(CONF_EV_POWER)]
     ids += all_pv(conf) + conf.get(CONF_CONSUMERS, [])
     return [i for i in dict.fromkeys(ids) if i]
-
-
-def _grid_meters(conf: dict[str, Any]) -> list[str]:
-    return [e for k in (CONF_GRID_IMPORT_ENERGY, CONF_GRID_EXPORT_ENERGY) if (e := conf.get(k))]
 
 
 class Role(NamedTuple):
@@ -700,12 +697,15 @@ def meter_series(rows: list[dict[str, Any]], power: Series, *, start: datetime |
 async def async_statistics(
     hass: HomeAssistant, conf: dict[str, Any], start: datetime, end: datetime,
     power: set[str] | None = None, other: set[str] | None = None, meters: Collection[str] | None = None,
+    supply: Any = None,
 ) -> dict[str, Series]:
     """Hourly means; powers converted to W by the recorder.
 
     Counters (see _meter_roles) as their kWh per hour in W, under their own id. ``meters``: the
     parts (METER_ROLES) to read, None for all, an empty set for none. Whether a catch-up after a
     gap counts goes by the power of the same part in this answer, as the hours are read later.
+    ``supply`` (source.Supply): Zeitarchiv's counters, which take the place of Home Assistant's rows in the
+    months it has in full; each hour comes from one of them. None leaves everything to Home Assistant.
     """
     from homeassistant.components.recorder import get_instance  # noqa: PLC0415
     from homeassistant.components.recorder.statistics import statistics_during_period  # noqa: PLC0415
@@ -738,6 +738,8 @@ async def async_statistics(
         rows = await get_instance(hass).async_add_executor_job(
             statistics_during_period, hass, start - HOUR, end, {r.meter for r in roles}, "hour", {"energy": "kWh"}, {"change", "state"}
         )
+        if supply is not None:
+            rows = supply.combine(rows, out, start, end)
         blocks: dict[str, set[datetime]] = {}
         # The grid's first: the other catch-ups count only where both grid counters have one.
         for grid_first in (True, False):

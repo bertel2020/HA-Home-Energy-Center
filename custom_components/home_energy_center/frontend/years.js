@@ -45,6 +45,30 @@ export function sourceLine(a, lang) {
   return `<p class="srcl">${uiIcon("history", 17)}<span>${esc(text)}</span></p>${fillLine}`;
 }
 
+// Consecutive months as ranges: "Jan–Nov 2025", or the month alone.
+function spans(keys, lang) {
+  const out = [];
+  for (const k of [...keys].sort()) {
+    const last = out[out.length - 1], n = Number(k.slice(0, 4)) * 12 + Number(k.slice(5));
+    if (last && last.n + 1 === n) { last.to = k; last.n = n; } else out.push({ from: k, to: k, n });
+  }
+  return out.map((r) => (r.from === r.to ? month(r.from, lang, { month: "short", year: "numeric" })
+    : `${month(r.from, lang, r.from.slice(0, 4) === r.to.slice(0, 4) ? { month: "short" } : { month: "short", year: "numeric" })}–${month(r.to, lang, { month: "short", year: "numeric" })}`)).join(", ");
+}
+
+/** Where the balance's meters came from, when Zeitarchiv is chosen for them; "" otherwise. src: one report or several. */
+export function counterLine(src, lang) {
+  const all = [src].flat().filter((x) => x && x.chosen === "zeitarchiv");
+  if (!all.length) return "";
+  const months = Object.assign({}, ...all.map((x) => x.months || {}));
+  const za = Object.keys(months).filter((k) => months[k] === "za"), ha = Object.keys(months).filter((k) => months[k] !== "za");
+  const loading = all.some((x) => x.loading), bad = all.map((x) => x.state).find((st) => ["none", "offline", "busy", "auth", "outdated", "setup", "grid"].includes(st));
+  const why = loading ? t("src.why.loading") : bad ? t(`src.why.${bad}`) : ha.some((k) => months[k] === "ha_fallback") ? t("src.why.offline") : t("src.why.part");
+  const text = !za.length ? t("src.none", { why })
+    : ha.length ? t("src.part", { za: spans(za, lang), ha: spans(ha, lang), why }) : t("src.all", { za: spans(za, lang) });
+  return `<p class="srcl">${uiIcon(za.length && !ha.length ? "history" : "info", 17)}<span>${esc(text)}</span></p>`;
+}
+
 // Why earlier years may be missing. What only an administrator can change is said to them alone.
 function zoneNote(zone) {
   return zone ? `<p class="srcl">${uiIcon("warn", 17)}<span>${esc(t("yrs.zone", { z: zone }))}</span></p>` : "";
@@ -84,7 +108,8 @@ export function yearsHtml(d, { lang, admin, measure, money, pc, stat }) {
   // Months from Zeitarchiv in front of the own ones, and those that fill a gap in them.
   const keys = ys.flatMap((y) => y.archive?.keys || []), filled = ys.flatMap((y) => y.archive?.fill || []), lead = keys.filter((k) => !filled.includes(k));
   const src = (lead.length ? sourceLine({ from: lead[0], to: lead[lead.length - 1], all: ys.every((y) => y.archive?.all) }, lang) : ranges.length && !keys.length ? sourceLine({ from: ranges[0].from, to: ranges[ranges.length - 1].to, all: ys.every((y) => y.archive?.all) }, lang) : "")
-    + (filled.length ? `<p class="srcl">${uiIcon("history", 17)}<span>${esc(t("yrs.fill", { list: filled.map((k) => month(k, lang)).join(", ") }))}</span></p>` : "");
+    + (filled.length ? `<p class="srcl">${uiIcon("history", 17)}<span>${esc(t("yrs.fill", { list: filled.map((k) => month(k, lang)).join(", ") }))}</span></p>` : "")
+    + counterLine(ys.map((y) => y.source), lang);
   let html = `<section class="card"><div class="chead"><div class="cttl"><h3>${esc(saved > 0 ? t("yrs.head", { m: since, x: money(saved) }) : t("yrs.headPlain", { m: since }))}</h3>${sub.length ? `<p class="csub">${esc(sub.join(", "))}</p>` : ""}</div>${info(t("bal.note") + (ranges.length ? t("yrs.note") : ""), t("bal.how"))}</div>`
     + `<p class="csub">${esc(t("yrs.chart"))}</p><div class="yc">${bars}</div><div class="yl">${legend}</div><div class="stats">${tiles}</div>${src}${zoneNote(d.archive_tz)}${missing(d.archive, admin)}</section>`;
 

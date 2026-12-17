@@ -23,8 +23,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from . import za_client
 from .archive import ARCHIVE_DOMAIN
-from .const import CONF_EV_ENERGY, CONF_GRID_POWER, CONF_HOUSE_POWER, DOMAIN
+from .const import CONF_EV_ENERGY, CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY, CONF_GRID_POWER, CONF_HOUSE_POWER, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -132,6 +133,9 @@ def merge(own: dict[str, Any] | None, months: list[dict[str, Any]], fill: frozen
         "battery_sign_suspect": bool(own and own.get("battery_sign_suspect")),  # of the own hours, the only ones it can be told of
         "price_est_hours": own["price_est_hours"] if own else 0,
         "price_flat": own.get("price_flat") if own else None,
+        # Hours of the own statistics that took a power where a counter is set up; the months from Zeitarchiv have none.
+        **({"from_power_hours": own["from_power_hours"]} if own and "from_power_hours" in own else {}),
+        **({"source": own["source"]} if own and "source" in own else {}),
         "self_sufficiency": round(min(1.0, sum(p["own_kwh"] for p in parts) / house), 3) if house > 0 else None,
         "self_consumption": round(max(0.0, pv - total["grid_export_kwh"]) / pv, 3) if pv > 0 else None,
         # The car is part of the house. Zeitarchiv tells it only for the meter given to it (`ev_energy`): the months it has no
@@ -283,7 +287,7 @@ class Archive:
         entries = [e for e in self.hass.config_entries.async_entries(ARCHIVE_DOMAIN) if not e.disabled_by]
         return "none" if not entries else "ok" if any(e.state is ConfigEntryState.LOADED for e in entries) else "offline"
 
-    async def _async_ev(self, ask: Any, entity: str, year: int, years: dict[str, Any], now: datetime) -> dict[str, float] | None:
+    async def _async_ev(self, found: za_client.Found, entity: str, year: int, years: dict[str, Any], now: datetime) -> dict[str, float] | None:
         """What the wallbox's meter says of the months of a year; None when Zeitarchiv cannot tell.
 
         Whatever goes wrong here costs the car only: the balance goes on with the months it has."""
@@ -292,8 +296,8 @@ class Archive:
                 and time.time() - kept.get("at", 0) < CLOSED_KEEP_S:
             return kept["months"]
         try:
-            async with asyncio.timeout(TIMEOUT_S):
-                got = await self.hass.async_add_executor_job(ask, [entity], "month", f"{year}-01", f"{year + 1}-01")
+            # Through the client's lock, which the balance's counters share; a busy app is not asked again here.
+            got = await za_client.async_energy(self.hass, found, [entity], "month", f"{year}-01", f"{year + 1}-01", waits=(), timeout=TIMEOUT_S)
         except Exception as err:  # noqa: BLE001 - its error classes are its own
             _LOGGER.debug("Zeitarchiv gave no car for %s: %s", year, err)
             status = getattr(err, "status", None)
@@ -318,18 +322,17 @@ class Archive:
         return months
 
     async def _async_read(self, until: str, floor: str | None = None, ev: str | None = None) -> tuple[dict[str, dict[str, Any]], date | None, str]:
-        loaded = self.hass.config_entries.async_loaded_entries(ARCHIVE_DOMAIN)
-        if not loaded:
+        if not self.hass.config_entries.async_loaded_entries(ARCHIVE_DOMAIN):
             return {}, None, "offline"
-        found = ((e, getattr(getattr(e, "runtime_data", None), "client", None)) for e in loaded)
-        entry, ask, client = next(((e, f, c) for e, c in found if callable(f := getattr(c, "get_energy_months", None))), (None, None, None))
-        if ask is None:
+        found = za_client.find(self.hass, "get_energy_months")
+        if found is None:
             return {}, None, "outdated"
-        ask_ev = getattr(client, "get_energy", None) if ev else None
-        self.ev_error = None if not ev or callable(ask_ev) else "unsupported"
+        entry, ask = found.entry, found.client.get_energy_months
+        ask_ev = found.energy if ev else None
+        self.ev_error = None if not ev or ask_ev else "unsupported"
         self.ev_months = 0
         self._ev_retry = False
-        ev_off = not callable(ask_ev)
+        ev_off = not ask_ev
         saved = self._saved if self._saved is not None else {}
         if saved.get("entry") != entry.entry_id or saved.get("spec") != SPEC_VERSION:
             saved = self._saved = {"entry": entry.entry_id, "spec": SPEC_VERSION, "years": {}}  # kept answers are another one's
@@ -375,7 +378,7 @@ class Archive:
                     return {}, None, "outdated"  # rows in a form this does not know
                 car: dict[str, float] | None = None
                 if not ev_off and rows:
-                    car = await self._async_ev(ask_ev, ev, year, years, now)
+                    car = await self._async_ev(found, ev, year, years, now)
                     ev_off = self.ev_error == "unsupported"  # the app does not know the route: no need to ask for older years
                 for row in rows:
                     try:
@@ -403,31 +406,51 @@ class Archive:
             return {}, None, "outdated" if getattr(err, "route_missing", False) else "offline"
 
 
-async def async_first_hour(hass: HomeAssistant, conf: dict[str, Any], month: str) -> datetime | None:
-    """The first hour the house can be worked out for, in its first month."""
+def _grid_meters(conf: dict[str, Any]) -> tuple[str, ...]:
+    """Both grid counters, or none: one alone cannot tell the house."""
+    pair = (conf.get(CONF_GRID_IMPORT_ENERGY), conf.get(CONF_GRID_EXPORT_ENERGY))
+    return pair if all(pair) else ()  # type: ignore[return-value]
+
+
+async def async_own_starts(hass: HomeAssistant, conf: dict[str, Any], start: datetime, end: datetime | None, period: str) -> set[float]:
+    """The starts of the hours (or months) Home Assistant's statistics can tell the house for.
+
+    One counts when the grid's or the house's power has a mean there, or when both grid counters have a change."""
     from homeassistant.components.recorder import get_instance  # noqa: PLC0415
     from homeassistant.components.recorder.statistics import statistics_during_period  # noqa: PLC0415
 
-    ids = {conf.get(CONF_GRID_POWER), conf.get(CONF_HOUSE_POWER)} - {None}
-    rows = await get_instance(hass).async_add_executor_job(
-        statistics_during_period, hass, month_start(month), month_start(next_month(month)), ids, "hour", None, {"mean"})
-    starts = [r["start"] for items in rows.values() for r in items if r.get("mean") is not None]
+    ids, meters = {conf.get(CONF_GRID_POWER), conf.get(CONF_HOUSE_POWER)} - {None}, _grid_meters(conf)
+    starts: set[float] = set()
+    if ids:
+        rows = await get_instance(hass).async_add_executor_job(statistics_during_period, hass, start, end, ids, period, None, {"mean"})
+        starts = {r["start"] for items in rows.values() for r in items if r.get("mean") is not None}
+    if meters:
+        rows = await get_instance(hass).async_add_executor_job(
+            statistics_during_period, hass, start, end, set(meters), period, {"energy": "kWh"}, {"change"})
+        counted = [{r["start"] for r in rows.get(m, []) if r.get("change") is not None} for m in meters]
+        starts |= set.intersection(*counted)
+    return starts
+
+
+def has_sources(conf: dict[str, Any]) -> bool:
+    """Whether there is anything the house can be told from: a power of the grid or the house, or both grid counters."""
+    return bool({conf.get(CONF_GRID_POWER), conf.get(CONF_HOUSE_POWER)} - {None} or _grid_meters(conf))
+
+
+async def async_first_hour(hass: HomeAssistant, conf: dict[str, Any], month: str) -> datetime | None:
+    """The first hour the house can be worked out for, in its first month."""
+    starts = await async_own_starts(hass, conf, month_start(month), month_start(next_month(month)), "hour")
     return dt_util.as_local(dt_util.utc_from_timestamp(min(starts))) if starts else None
 
 
 async def async_gap_months(hass: HomeAssistant, conf: dict[str, Any], first_month: str, first: date | None, this_month: str) -> list[str]:
     """The months from the first one up to the running one that Home Assistant has too few hours of.
 
-    The hours count, as the balance does: a day with one hour of data is no day. Either source (grid or house) gives an hour."""
-    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
-    from homeassistant.components.recorder.statistics import statistics_during_period  # noqa: PLC0415
-
-    ids = {conf.get(CONF_GRID_POWER), conf.get(CONF_HOUSE_POWER)} - {None}
-    if not ids or first_month >= this_month:
+    The hours count, as the balance does: a day with one hour of data is no day. Either source (grid or house
+    power, or both grid counters) gives an hour."""
+    if not has_sources(conf) or first_month >= this_month:
         return []
-    rows = await get_instance(hass).async_add_executor_job(
-        statistics_during_period, hass, month_start(first_month), month_start(this_month), ids, "hour", None, {"mean"})
-    starts = {r["start"] for items in rows.values() for r in items if r.get("mean") is not None}
+    starts = await async_own_starts(hass, conf, month_start(first_month), month_start(this_month), "hour")
     hours = Counter(dt_util.as_local(dt_util.utc_from_timestamp(t)).strftime("%Y-%m") for t in starts)
     gaps, month = [], first_month
     while month < this_month:
@@ -482,18 +505,32 @@ class LongTerm:
         self.hass = hass
         self.archive = Archive(hass)
         self.view: View | None = None  # the last one prepared, for the report
-        self._own: tuple[Any, float, datetime | None, list[str]] | None = None  # (first month, when read, first hour, months with gaps)
+        self._own: tuple[Any, float, datetime | None, list[str], str | None] | None = None  # (key, when read, first hour, gaps, first month)
 
-    async def async_prepare(self, conf: dict[str, Any], first_month: str | None) -> View:
-        """Ask Zeitarchiv and settle from which month on the own statistics count."""
+    async def async_prepare(self, conf: dict[str, Any], first_month: str | None, source: Any = None) -> View:
+        """Ask Zeitarchiv and settle from which month on the own statistics count.
+
+        With the balance's counters from Zeitarchiv (`source`, see source.Source) and a counter for every part
+        of the house there, the hours begin where Zeitarchiv's counters do, when that is earlier than Home
+        Assistant: the dashboard's months then only stand in front of them, and only months both lack are gaps."""
         this_month = dt_util.now().strftime("%Y-%m")
+        ids = (conf.get(CONF_GRID_POWER), conf.get(CONF_HOUSE_POWER), *_grid_meters(conf))
+        counted = bool(source is not None and source.chosen(conf) and source.whole(conf))
+        key = (first_month, ids, this_month, counted)
+        if not self._own or self._own[0] != key or time.monotonic() - self._own[1] > OWN_KEEP_S:
+            reach = await source.async_reach(conf) if counted else None
+            start = first_month
+            if reach is not None and (start is None or reach.strftime("%Y-%m") < start):
+                start = reach.strftime("%Y-%m")
+            hour = await async_first_hour(self.hass, conf, start) if start and start == first_month else reach
+            gaps = await async_gap_months(self.hass, conf, start, hour.date() if hour else None, this_month) if start else []
+            if start != first_month and gaps:
+                # Before Home Assistant every month is its gap: only those Zeitarchiv's counters lack too.
+                lacking = await source.async_gap_months(conf, start, this_month)
+                gaps = [k for k in gaps if lacking is None or k in lacking]
+            self._own = (key, time.monotonic(), hour, gaps, start)
+        first, gaps, first_month = self._own[2], self._own[3], self._own[4]
         until = first_month or this_month
-        ids = (conf.get(CONF_GRID_POWER), conf.get(CONF_HOUSE_POWER))
-        if not self._own or self._own[0] != (first_month, ids, this_month) or time.monotonic() - self._own[1] > OWN_KEEP_S:
-            hour = await async_first_hour(self.hass, conf, first_month) if first_month else None
-            gaps = await async_gap_months(self.hass, conf, first_month, hour.date() if hour else None, this_month) if first_month else []
-            self._own = ((first_month, ids, this_month), time.monotonic(), hour, gaps)
-        first, gaps = self._own[2], self._own[3]
         await self.archive.async_load(max([until, *gaps]), first_month, conf.get(CONF_EV_ENERGY) or None)
         # From here without a wait: what is read from the archive belongs together.
         archive, cut = self.archive, until

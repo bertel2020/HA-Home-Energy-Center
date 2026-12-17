@@ -173,6 +173,7 @@ const SECTIONS = [
     { id: "import", ui: "balance", keys: ["grid_import_energy"] },
     { id: "export", ui: "balance", keys: ["grid_export_energy"] },
     { id: "house", icon: "house", keys: ["house_power"], opt: true },
+    { id: "source", ui: "history", keys: ["balance_source"] },
     { id: "limit", ui: "power", keys: ["grid_limit_kw", "grid_current", "grid_fuse_a"], opt: true, any: true },
     { id: "co2", ui: "leaf", keys: ["ev_co2"], opt: true },
     { id: "weather", ui: "thermo", keys: ["ev_weather"], opt: true },
@@ -188,6 +189,8 @@ const SECTIONS = [
     { k: "grid_fuse_a", t: "num", unit: "A", min: 1, max: 80, step: 1, needs: "grid_current", help: true },
     { k: "ev_co2", kind: "sensor", when: "ev_power", help: true }, // how clean the grid power is; only charging the car uses it
     { k: "stale_minutes", t: "num", unit: "min", min: 0, max: 60, step: 1, def: 0, help: true, adv: true },
+    // Where the balance takes its counters from; offered once there is a Zeitarchiv (za).
+    { k: "balance_source", t: "seg", opts: ["ha", "zeitarchiv"], def: "ha", help: true, wide: true, za: true },
   ] },
   { id: "sun", color: "pv", list: "pv_power", fields: [
     { k: "pv_power", kind: "power", multi: true, help: true },
@@ -1301,6 +1304,8 @@ export class SettingsView {
     // Writing needs a limit that can be set: a number, not a sensor.
     if (f.settable && !/^(input_)?number\./.test(d[f.settable] || "")) return false;
     if (f.unless && d[f.unless]) return false;
+    // Only with a Zeitarchiv, or where it is chosen already (to be able to go back).
+    if (f.za && !this.archive?.shown && d[f.k] !== "zeitarchiv") return false;
     if (f.button && !/^(input_)?button\./.test(d[f.button] || "")) return false;
     if (f.helper && !/^(input_boolean|input_button|button)\./.test(d[f.helper] || "")) return false;
     return true;

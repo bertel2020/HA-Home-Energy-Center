@@ -1,0 +1,110 @@
+"""The client of the Zeitarchiv integration, as the Energy Center asks it.
+
+Zeitarchiv's app answers one counter request at a time and turns a second one down (429). So every
+counter request of the Energy Center to one client goes through one lock, and a request that was
+turned down anyway is asked again after a short wait, before the caller falls back to Home Assistant.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Awaitable, Callable, Sequence
+import inspect
+import logging
+from typing import Any, NamedTuple
+
+from homeassistant.core import HomeAssistant
+
+from .archive import ARCHIVE_DOMAIN
+from .const import DOMAIN
+
+_LOGGER = logging.getLogger(__name__)
+
+TIMEOUT_S = 70  # a year of months takes the app a while on a small machine
+RETRY_WAITS_S = (2.0, 5.0)  # after a 429: the app was busy with another request
+LOCKS = f"{DOMAIN}_zeitarchiv_locks"
+
+
+class Found(NamedTuple):
+    """A loaded Zeitarchiv entry and what its client can do."""
+
+    entry: Any
+    client: Any
+    energy: bool  # GET /api/energy (counters)
+    months: bool  # GET /api/energy/months (the dashboard's months)
+    gaps_param: bool  # get_energy(..., gaps=False): the answer without the list of gaps
+
+
+def find(hass: HomeAssistant, need: str = "get_energy") -> Found | None:
+    """The first loaded Zeitarchiv entry whose client has `need`; None without one."""
+    for entry in hass.config_entries.async_loaded_entries(ARCHIVE_DOMAIN):
+        client = getattr(getattr(entry, "runtime_data", None), "client", None)
+        if not callable(getattr(client, need, None)):
+            continue
+        energy = getattr(client, "get_energy", None)
+        return Found(entry, client, callable(energy), callable(getattr(client, "get_energy_months", None)), _takes(energy, "gaps"))
+    return None
+
+
+def _takes(fn: Any, name: str) -> bool:
+    try:
+        params = inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return False
+    return name in params or any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
+
+
+def lock(hass: HomeAssistant, client: Any) -> asyncio.Lock:
+    """One lock per client for every counter request of the Energy Center."""
+    locks: dict[int, tuple[Any, asyncio.Lock]] = hass.data.setdefault(LOCKS, {})
+    held = locks.get(id(client))
+    if held is None or held[0] is not client:  # the id of a client that is gone may be taken again
+        held = locks[id(client)] = (client, asyncio.Lock())
+    return held[1]
+
+
+def kind(err: BaseException) -> str:
+    """What went wrong, as the balance tells it: offline, busy, auth, outdated or setup."""
+    status = getattr(err, "status", None)
+    if status == 401 or "ZeitarchivAuthError" in {c.__name__ for c in type(err).__mro__}:
+        return "auth"
+    if status == 429:
+        return "busy"
+    if status == 409:
+        return "setup"
+    if getattr(err, "route_missing", False) or status in (400, 404):
+        return "outdated"
+    return "offline"
+
+
+def error_text(err: BaseException) -> str:
+    """The kind of error only, for a report: nothing of the connection itself."""
+    status = getattr(err, "status", None)
+    return f"{type(err).__name__} {status}" if status else type(err).__name__
+
+
+async def async_energy(hass: HomeAssistant, found: Found, entity_ids: Sequence[str], resolution: str, start: Any, end: Any,
+                       tz: str | None = None, *, gaps: bool = True, waits: Sequence[float] = RETRY_WAITS_S,
+                       sleep: Callable[[float], Awaitable[Any]] = asyncio.sleep, timeout: float = TIMEOUT_S) -> dict[str, Any]:
+    """GET /api/energy through the client, one request at a time; a 429 is asked again after each of `waits`.
+
+    `gaps=False` leaves the list of gaps out where the client knows the parameter. Errors are the client's own."""
+    client = found.client
+    args: tuple[Any, ...] = (list(entity_ids), resolution, start, end) + ((tz,) if tz is not None else ())
+    call: Callable[[], Any]
+    if not gaps and found.gaps_param:
+        call = lambda: client.get_energy(*args, gaps=False)  # noqa: E731
+    else:
+        call = lambda: client.get_energy(*args)  # noqa: E731
+    tries = [*waits, None]
+    for wait in tries:
+        try:
+            async with lock(hass, client):
+                async with asyncio.timeout(timeout):
+                    return await hass.async_add_executor_job(call)
+        except Exception as err:
+            if wait is None or getattr(err, "status", None) != 429:
+                raise
+            _LOGGER.debug("Zeitarchiv is busy, asking again in %s s", wait)
+        await sleep(wait)
+    raise RuntimeError("unreachable")  # pragma: no cover

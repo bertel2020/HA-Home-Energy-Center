@@ -41,6 +41,7 @@ from ..events import EventLog
 from ..gain import PlugLog
 from ..heating import LoadLog
 from ..longterm import LongTerm
+from ..source import Source
 from ..rates import Tariffs
 from ..sessions import SessionTracker
 from ..roles import all_pv, bank_power, bank_pv
@@ -109,6 +110,7 @@ class HomeEnergyCenterCoordinator(
         self._balance_lock = asyncio.Lock()
         self._longterm_lock = asyncio.Lock()  # years and earlier months: long, and the balance does not wait for them
         self.longterm = LongTerm(hass)
+        self.source = Source(hass, self.async_update_listeners)  # the balance's counters from Zeitarchiv, where chosen
         self._tariff: tuple[Any, dict[str, Any]] | None = None  # the same for the tariff comparison
         self.spot_history = SpotHistory(hass)
         # Charging scheduler: what the user asked for (stored) and what it did (memory only).
