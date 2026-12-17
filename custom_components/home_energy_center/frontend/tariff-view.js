@@ -19,8 +19,8 @@ export const TARIFF_STYLE = `
 #tariff button.stat:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #tariff button.stat[aria-expanded=true]{border-color:var(--c);box-shadow:0 0 0 1px var(--c);background:color-mix(in srgb,var(--c) 6%,var(--surface))}
 #tariff button.stat small{padding-right:18px}
-#tariff button.stat .go{position:absolute;right:10px;top:12px;color:var(--faint);transition:transform .2s}
-#tariff button.stat[aria-expanded=true] .go{transform:rotate(180deg);color:var(--c)}
+#tariff button.stat .go{position:absolute;right:10px;top:12px;color:var(--faint)}
+#tariff button.stat[aria-expanded=true] .go{color:var(--c)}
 .tarhint{margin:10px 0 0;font-size:12.5px;color:var(--faint)}
 #tardet{grid-column:1/-1}
 .tardet{--line:color-mix(in srgb,var(--c,var(--mute)) 60%,var(--rule-strong));position:relative;margin-top:6px;padding:16px 18px;border-radius:14px;border:1px solid var(--line);background:color-mix(in srgb,var(--c,var(--mute)) 6%,var(--surface))}
@@ -100,7 +100,7 @@ export function tariffResult(x, { lang, money, kwh, admin, open, month, sur, col
   const tile = (id, ic, c, label, value, sub, cls = "") => {
     const m = String(value).match(/^([≥≈~Ø−+-]?\s?[\d.,]+)\s(\S+)$/), v = m ? `${esc(m[1])}<span class="u">${esc(m[2])}</span>` : esc(value);
     const body = `<small><span class="si">${uiIcon(ic, 15)}</span>${esc(label)}</small><b>${v}</b>${sub ? `<em>${esc(sub)}</em>` : ""}`;
-    return id ? `<button type="button" class="stat ${cls}" data-act="tar-tile" data-k="${id}" aria-expanded="${open === id}" aria-controls="tardet" style="--c:var(--${c})">${body}${uiIcon("chev", 16).replace("<svg", '<svg class="go"')}</button>`
+    return id ? `<button type="button" class="stat ${cls}" data-act="tar-tile" data-k="${id}" aria-expanded="${open === id}" aria-controls="tardet" style="--c:var(--${c})">${body}${uiIcon("chev", 16).replace("<svg", '<svg class="go"').replace(/<path[^>]*>/, open === id ? '<path d="m18 15-6-6-6 6"/>' : "$&")}</button>`
       : `<div class="stat ${cls}" style="--c:var(--${c})">${body}</div>`;
   };
   const cheap = x.months.filter((m) => m.delta_eur > 0).length;   // dynOwn: months that dynamic won
