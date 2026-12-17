@@ -198,15 +198,19 @@ async def test_the_settings_list_every_forecast(hass: HomeAssistant, nox, hass_w
             "homeassistant.components.energy.websocket_api.async_get_energy_platforms", return_value={"noxcast": wh_hours, "forecast_solar": nothing}):
         await admin.send_json_auto_id({"type": "home_energy_center/forecast"})
         result = (await admin.receive_json())["result"]
+    # Today's noon is in the forecast: it still counts before noon and drops out after it, so only its kind is fixed.
+    left = result["available"][1]["today_left_kwh"]
+    assert left is None or left >= 0
+    assert result["available"][0]["today_left_kwh"] is None
     assert result == {
         "available": [
-            {"id": other.entry_id, "domain": "forecast_solar", "name": "Forecast.Solar", "title": "Home", "tomorrow_kwh": None, "noxcast": None},
-            {"id": entry.entry_id, "domain": "noxcast", "name": "Noxcast", "title": "Noxcast", "tomorrow_kwh": 2.2,
+            {"id": other.entry_id, "domain": "forecast_solar", "name": "Forecast.Solar", "title": "Home", "tomorrow_kwh": None, "today_left_kwh": None, "noxcast": None},
+            {"id": entry.entry_id, "domain": "noxcast", "name": "Noxcast", "title": "Noxcast", "tomorrow_kwh": 2.2, "today_left_kwh": left,
              "noxcast": {"range": False, "shade": True, "error": None, "days": 2, "need": 7}},
         ],
         "sources": [entry.entry_id], "ready": True, "tomorrow_kwh": 1.9,
         # The modules choose per system, not per entry; Forecast.Solar has no entity here to stand for it.
-        "bank": [{"entity_id": "sensor.roof_energy_tomorrow", "name": "Noxcast", "title": "sensor.roof_energy_tomorrow", "tomorrow_kwh": None}],
+        "bank": [{"entity_id": "sensor.roof_energy_tomorrow", "name": "Noxcast", "title": "sensor.roof_energy_tomorrow", "domain": "noxcast", "tomorrow_kwh": None, "today_left_kwh": None}],
     }
     user = await hass_ws_client(hass, hass_read_only_access_token)
     await user.send_json_auto_id({"type": "home_energy_center/forecast"})
@@ -227,3 +231,19 @@ async def test_a_lone_sum_stays_a_choice(hass: HomeAssistant, nox) -> None:
     entry, add = nox
     total = add(entry.entry_id, "energy_tomorrow", "19", {**KWH})
     assert [e for e, _ in noxcast.systems(hass, entry.entry_id)] == [total]
+
+
+def test_what_a_forecast_still_expects_today_counts_the_hour_going_on_only_with_its_rest() -> None:
+    """The rest of today: past hours drop out, the hour going on counts with what is left of it, tomorrow is not today."""
+    from custom_components.home_energy_center.history import _left_today_kwh  # noqa: PLC0415
+
+    now = dt_util.utcnow().replace(minute=30, second=0, microsecond=0)
+    hour = now.replace(minute=0)
+    series = {hour - timedelta(hours=1): 5000.0, hour: 1000.0, hour + timedelta(hours=1): 2000.0,
+              dt_util.start_of_local_day() + timedelta(days=1, hours=12): 9000.0}
+    with patch("custom_components.home_energy_center.history.dt_util.utcnow", return_value=now):
+        left = _left_today_kwh(series)
+    end_of_day = dt_util.start_of_local_day() + timedelta(days=1)
+    expected = 500.0 + (2000.0 if hour + timedelta(hours=1) < end_of_day else 0.0)
+    assert left == round(expected / 1000, 1)
+    assert _left_today_kwh({}) is None

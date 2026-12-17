@@ -532,10 +532,12 @@ async def async_forecast_status(hass: HomeAssistant, conf: dict[str, Any], coord
             name = (await async_get_integration(hass, entry.domain)).name
         except IntegrationNotFound:
             name = entry.title
-        hours = [wh for t, wh in (await async_entry_forecast(hass, entry.entry_id) or {}).items() if start <= t < end]
+        series = await async_entry_forecast(hass, entry.entry_id) or {}
+        hours = [wh for t, wh in series.items() if start <= t < end]
         available.append({
             "id": entry.entry_id, "domain": entry.domain, "name": name, "title": entry.title,
-            "tomorrow_kwh": round(sum(hours) / 1000, 1) if hours else None, "noxcast": noxcast.status(hass, [entry.entry_id]),
+            "tomorrow_kwh": round(sum(hours) / 1000, 1) if hours else None, "today_left_kwh": _left_today_kwh(series),
+            "noxcast": noxcast.status(hass, [entry.entry_id]),
         })
     available.sort(key=lambda x: (x["name"].casefold(), x["title"].casefold()))
     history = await coordinator.async_history() if coordinator else {}
@@ -565,11 +567,31 @@ async def _async_bank_choices(hass: HomeAssistant, available: list[dict[str, Any
         if item["domain"] == "noxcast":
             for entity_id, name in noxcast.systems(hass, item["id"]):
                 hours = [wh for t, wh in (noxcast.system_forecast(hass, entity_id) or {}).items() if start <= t < end]
-                out.append({"entity_id": entity_id, "name": item["name"], "title": name, "tomorrow_kwh": round(sum(hours) / 1000, 1) if hours else None})
+                out.append({
+                    "entity_id": entity_id, "name": item["name"], "title": name, "domain": item["domain"],
+                    "tomorrow_kwh": round(sum(hours) / 1000, 1) if hours else None,
+                    "today_left_kwh": _left_today_kwh(noxcast.system_forecast(hass, entity_id) or {}),
+                })
         elif entities := _entry_entities(hass, item["id"]):
             # Any entity of the entry counts as the choice: the setting may hold another one than the first.
-            out.append({"entity_id": entities[0], "also": entities[1:], "name": item["name"], "title": item["title"], "tomorrow_kwh": item["tomorrow_kwh"]})
+            out.append({"entity_id": entities[0], "also": entities[1:], "name": item["name"], "title": item["title"], "domain": item["domain"],
+                    "tomorrow_kwh": item["tomorrow_kwh"], "today_left_kwh": item["today_left_kwh"]})
     return out
+
+
+def _left_today_kwh(series: Series) -> float | None:
+    """What a forecast still expects today (kWh): the hours to come, the one going on cut to what is left of it."""
+    now = dt_util.utcnow()
+    end = dt_util.start_of_local_day() + timedelta(days=1)
+    left = 0.0
+    seen = False
+    for t, wh in series.items():
+        stop = t + timedelta(hours=1)
+        if stop <= now or t >= end:
+            continue
+        seen = True
+        left += wh * min(1.0, (stop - max(t, now)).total_seconds() / 3600)
+    return round(left / 1000, 1) if seen else None
 
 
 async def _async_forecast_platforms(hass: HomeAssistant) -> dict[str, Any]:

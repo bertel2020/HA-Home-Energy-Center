@@ -82,8 +82,9 @@ export class ForecastTile {
   bankTile(error) {
     if (!this.data) return "";
     const t = this.ctx.t, { id, hit } = this._bankPick();
-    if (!id) return `<button type="button" class="st-add" data-tile="balcony|fc" aria-haspopup="dialog"><span>${uiIcon("sun", 17)}</span><b>${esc(t("fc.title"))}</b><small>${esc(t("set.tile.optional"))}</small></button>`;
-    const name = hit ? [hit.name, hit.title].filter((x, i, a) => x && a.indexOf(x) === i).join(" ") : this.ctx.hass().states[id]?.attributes.friendly_name || id;
+    if (!id) return `<button type="button" class="st-tile" data-tile="balcony|fc" aria-haspopup="dialog"><i></i><span class="st-body"><span class="st-head">${uiIcon("sun", 18)}<b>${esc(t("fc.title"))}</b></span>`
+      + `<span class="st-foot"><span class="st-val">${esc(t("fc.none"))}</span><span class="st-meta">${esc(`${t("fc.choose")} · ${t("set.tile.optional")}`)}</span></span></span></button>`;
+    const name = hit ? [hit.name, hit.title].filter((x, i, a) => x && a.indexOf(x) === i).join(" · ") : this.ctx.hass().states[id]?.attributes.friendly_name || id;
     const val = hit?.tomorrow_kwh != null ? `${esc(this.ctx.kwh(hit.tomorrow_kwh))} <small>${esc(t("fc.tomorrow"))}</small>` : esc(t("fc.noData"));
     return `<button type="button" class="st-tile${error ? " bad" : ""}" data-tile="balcony|fc" aria-haspopup="dialog"><i></i><span class="st-body"><span class="st-head">${uiIcon("sun", 18)}<b>${esc(t("fc.title"))}</b></span>`
       + `<span class="st-foot"><span class="st-val">${val}</span><span class="st-meta">${esc(name)}</span></span></span></button>`;
@@ -94,15 +95,22 @@ export class ForecastTile {
     const t = this.ctx.t, list = this.data.bank || [], { id, hit } = this._bankPick();
     const more = `<a href="/config/integrations/dashboard">${esc(t("fc.more"))}</a>`;
     if (!list.length) return `<p class="fc-n">${esc(t("fc.nothing"))} ${more}</p>`;
+    const row = (name, value, sub = "") => `<div><dt>${esc(name)}</dt><dd>${esc(value)}${sub ? `<small>${esc(sub)}</small>` : ""}</dd></div>`;
     const radio = (value, name, sub, right, on) => `<label class="za-ck"><input type="radio" name="fcb" data-fcb="${esc(value)}"${on ? " checked" : ""}>`
       + `<span><b>${esc(name)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span><em>${esc(right)}</em></label>`;
     // A choice the list does not know (its integration is gone) stays visible, so it can be left deliberately.
     const lost = id && !hit ? radio(id, this.ctx.hass().states[id]?.attributes.friendly_name || id, "", t("fc.noData"), true) : "";
-    return `<p class="fc-n">${esc(t("fc.bankLead"))}</p><div class="fc-p" role="radiogroup" aria-label="${esc(t("fc.title"))}">`
+    const rows = hit ? [
+      row(t("fc.rowTomorrow"), hit.tomorrow_kwh == null ? t("fc.noData") : this.ctx.kwh(hit.tomorrow_kwh), t("fc.rowTomorrowSub")),
+      row(t("fc.rowLeft"), hit.today_left_kwh == null ? t("fc.noData") : this.ctx.kwh(hit.today_left_kwh), t("fc.rowLeftSub")),
+      row(t("fc.source"), hit.name, hit.domain === "noxcast" && hit.title ? t("fc.sourceNox", { s: hit.title }) : hit.title && hit.title !== hit.name ? hit.title : ""),
+    ].join("") : "";
+    const lead = t("fc.bankLead") + (list.some((o) => o.domain === "noxcast") ? ` ${t("fc.bankMulti")}` : "");
+    return `<p class="fc-n">${esc(lead)}</p><div class="fc-p" role="radiogroup" aria-label="${esc(t("fc.title"))}">`
       + radio("", t("fc.none"), "", "", !id)
       + lost
       + list.map((o) => radio(o.entity_id, o.name, o.title && o.title !== o.name ? o.title : "", o.tomorrow_kwh == null ? t("fc.noData") : this.ctx.kwh(o.tomorrow_kwh), hit === o)).join("")
-      + `</div><p class="fc-n">${esc(t("fc.bankNote"))} ${more}</p>`;
+      + `</div>${rows ? `<dl class="fc-l">${rows}</dl>` : ""}<p class="fc-n">${esc(t("fc.bankNote"))} ${more}</p>`;
   }
 
   body() {
