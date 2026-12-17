@@ -1095,6 +1095,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       else if (a === "per") { this._per = b.dataset.k; this._off = 0; this._renderPeriod(); }
       else if (a === "year") { this._per = "year"; this._off = Math.max(0, Number(this._bal.year_label) - Number(b.dataset.y)); this._renderPeriod(); this.shadowRoot.getElementById("bi").scrollIntoView({ block: "start" }); this.shadowRoot.querySelector('#per [data-k="year"]')?.focus({ preventScroll: true }); }
       else if (a === "mx") { this._mx = b.dataset.k; this._renderYears(); }
+      else if (a === "tar-retry") { this._tarAt = 0; this._loadTariff(); }
       else if (a === "years-retry") { this._years = null; this._yearsRetry = true; this._renderPeriod(); }
       else if (a === "step") { this._off = Math.max(0, this._off - Number(b.dataset.d)); this._renderPeriod(); }
       else if (a === "csv") this._csv();
@@ -4079,7 +4080,12 @@ class HomeEnergyCenterPanel extends HTMLElement {
     box.hidden = false;
     const head = (title, sub = "", badge = "") => `<div class="chead"><div class="cttl"><h3>${esc(title)}</h3>${sub ? `<p class="rest">${esc(sub)}</p>` : ""}</div>${badge ? `<span class="badge" style="--c:var(--warnc)">${esc(badge)}</span>` : ""}</div>`;
     const admin = !!this._hass?.user?.is_admin;
-    if (!x) { this._put(box, head(t("tar.title")) + `<p class="rest">${esc(t("bal.computing"))}</p>`); return; }
+    if (!x) {
+      this._put(box, head(t("tar.title")) + (this._tarLoading || !this._tarAt ? `<p class="rest">${esc(t("bal.computing"))}</p>`
+        : `<p class="rest">${esc(t("tar.failed"))}</p><button type="button" class="btn" data-act="tar-retry">${esc(t("retry"))}</button>`));
+      return;
+    }
+    if (!x.available) { this._put(box, head(t("tar.title")) + `<p class="rest">${esc(t("tar.unavailable"))}</p>`); return; }
     const failed = x.fetch_failed ? `<p class="warn">${esc(t("tar.fetchFailed"))}</p>` : "";
     if (x.state === "setup") {
       const text = x.need === "offer" ? t("tar.needOffer") : t(x.online_possible ? "tar.needSpot" : "tar.needSensor");

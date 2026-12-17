@@ -276,7 +276,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "set.f.grid_current": "Current per phase", "set.h.grid_current": "Up to three sensors for the current at the grid connection.",
   "set.f.grid_fuse_a": "Highest current per phase", "set.h.grid_fuse_a": "The fuse of the house connection, better a little below.",
   "set.tile.grid.limit": "Load limit", "set.err.needs_fuse": "The current sensors need the highest current per phase.", "set.err.needs_currents": "The highest current needs sensors for the current per phase.", "set.err.invalid_current_unit": "Needs the unit A.",
-  "tar.title": "Tariff comparison", "tar.setup": "Set up",
+  "tar.unavailable": "The comparison needs Home Assistant's long-term statistics (recorder), which is not available here.", "tar.failed": "The comparison could not be calculated.", "tar.title": "Tariff comparison", "tar.setup": "Set up",
   "tar.needSpot": "The comparison needs exchange prices: allow fetching past prices or choose a spot sensor.", "tar.needSensor": "The comparison needs a sensor with the spot price.",
   "tar.needOffer": "You are on a dynamic tariff. Enter the price of a fixed offer to compare.", "tar.fetchFailed": "The past exchange prices could not be loaded. It is tried again later.",
   "tar.from": ({ d }) => `Tariff comparison from ${d}`, "tar.days": ({ n, of }) => `${n} of ${of} full days`,

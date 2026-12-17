@@ -286,7 +286,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "set.f.grid_current": "Strom je Phase", "set.h.grid_current": "Bis zu drei Sensoren für den Strom am Netzanschluss.",
   "set.f.grid_fuse_a": "Höchster Strom je Phase", "set.h.grid_fuse_a": "Die Absicherung des Hausanschlusses, besser etwas darunter.",
   "set.tile.grid.limit": "Lastgrenze", "set.err.needs_fuse": "Zu den Stromsensoren gehört der höchste Strom je Phase.", "set.err.needs_currents": "Zum höchsten Strom gehören Sensoren für den Strom je Phase.", "set.err.invalid_current_unit": "Braucht die Einheit A.",
-  "tar.title": "Tarifvergleich", "tar.setup": "Einrichten",
+  "tar.unavailable": "Der Vergleich braucht die Langzeitstatistik von Home Assistant (Recorder), sie ist hier nicht verfügbar.", "tar.failed": "Der Vergleich ließ sich nicht berechnen.", "tar.title": "Tarifvergleich", "tar.setup": "Einrichten",
   "tar.needSpot": "Für den Vergleich fehlen Börsenpreise: den Abruf vergangener Preise erlauben oder einen Spot-Sensor wählen.", "tar.needSensor": "Für den Vergleich fehlt ein Sensor mit dem Börsenpreis.",
   "tar.needOffer": "Du hast einen dynamischen Tarif. Trag den Preis eines Festpreis-Angebots ein, um zu vergleichen.", "tar.fetchFailed": "Die vergangenen Börsenpreise ließen sich nicht laden. Später wird es erneut versucht.",
   "tar.from": ({ d }) => `Tarifvergleich ab ${d}`, "tar.days": ({ n, of }) => `${n} von ${of} vollständigen Tagen`,
