@@ -20,7 +20,7 @@ from .const import (
     CONF_PRICE_ENTITY, DEFAULT_DYN_SURCHARGE_CT, DEFAULT_DYN_VAT, PRICE_UNITS,
     CONF_BALCONY_CHARGE_ENERGY, CONF_BALCONY_DISCHARGE_ENERGY, CONF_BATTERY_CHARGE_ENERGY, CONF_BATTERY_DISCHARGE_ENERGY, CONF_BATTERY_POWER,
 )
-from .history import Series, _hours, _inputs_at, _pv_at, _power_ids, async_statistics, price_function
+from .history import METER_ROLES, Series, _hours, _inputs_at, _meter_roles, _pv_at, _power_ids, _sources_at, async_statistics, price_function
 from .longterm import SUMS, View, merge, month_start
 from .model import compute
 from .roles import all_pv, bank_power
@@ -55,7 +55,8 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
     buckets: dict[str, dict[str, float]] = {}
     acc = dict.fromkeys(("house", "imp", "exp", "pv", "own", "ev", "bat_in", "bat_out", "imp_cost", "revenue", "no_pv_cost",
                          "ev_cost", "fix_cov", "dyn_cov", "dyn_kwh"), 0.0)
-    hours = dyn_hours = est_hours = 0
+    hours = dyn_hours = est_hours = from_power = 0
+    roles = _meter_roles(conf)
     # The sign check goes by the storages' power only: hours and storages with both counters are left out.
     sign = dict.fromkeys(("hours", "in", "out"), 0.0)
     pvs = all_pv(conf)
@@ -64,11 +65,12 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
     for t in _hours(start, end):
         if skip and skip(t):
             continue
-        inp = _inputs_at(conf, means, t)
+        inp = _inputs_at(conf, means, t, counters=True)
         snap = compute(inp)
         if snap.house is None:
             continue
         hours += 1
+        from_power += bool(roles and _sources_at(roles, means, t))
         home_pair = inp.battery_charge is not None and inp.battery_discharge is not None
         bank_pair = inp.bank_charge is not None and inp.bank_discharge is not None
         if not (home_pair and bank_pair):
@@ -146,6 +148,8 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
         "ev_ct_kwh": r(acc["ev_cost"] / acc["ev"] * 100) if acc["ev"] > 0.5 else None,
         "dynamic": None,
         "series": [{"k": k, **{n: r(v, 2) for n, v in b.items()}} for k, b in buckets.items()] if bucket else None,
+        # Hours whose sums had to take a power where a counter is set up.
+        **({"from_power_hours": from_power} if roles else {}),
     }
     if dyn_hours:
         acc["dyn_cov"] += float(conf.get(CONF_DYN_BASE_FEE) or 0) * dyn_hours / MONTH_H
@@ -320,7 +324,8 @@ async def _async_means(hass: HomeAssistant, conf: dict[str, Any], start: datetim
     """Hourly means of only the entities the balance needs."""
     other = {conf.get(CONF_PRICE_ENTITY), conf.get(CONF_DYN_PRICE_ENTITY)} - {None}
     power = set(_power_ids(conf)) - set(conf.get("consumers", [])) | {conf.get(CONF_HOUSE_POWER)} - {None}
-    return await async_statistics(hass, conf, start, end, power=power, other=other)
+    # The devices' own counters do not change the balance.
+    return await async_statistics(hass, conf, start, end, power=power, other=other, meters=METER_ROLES - {"consumer"})
 
 
 async def async_get_balance(hass: HomeAssistant, coordinator: Any) -> dict[str, Any]:

@@ -277,3 +277,80 @@ async def test_a_power_sensor_with_one_row_a_day_gives_no_hours(hass: HomeAssist
     assert out["sensor.house"] == {}
     assert len(out["sensor.roof"]) == 30
     assert len(out["sensor.soc"]) == 5
+
+
+def _counter(hass: HomeAssistant, eid: str, start, step: float, n: int, unit: str = "kWh") -> None:
+    """A rising counter: one row an hour before ``start`` to count from, then ``n`` hours of ``step`` each."""
+    import_statistics(hass, {
+        "has_mean": False, "has_sum": True, "name": None, "source": "recorder",
+        "statistic_id": eid, "unit_of_measurement": unit,
+    }, [{"start": start + timedelta(hours=i - 1), "state": 100 + i * step, "sum": i * step} for i in range(n + 1)])
+
+
+async def test_storage_counters_reach_the_hours_and_the_balance(hass: HomeAssistant, hass_ws_client) -> None:
+    _states(hass)
+    meter = {"unit_of_measurement": "kWh", "state_class": "total_increasing"}
+    hass.states.async_set("sensor.bat_in", "100", meter)
+    hass.states.async_set("sensor.bat_out", "100", meter)
+    entry = MockConfigEntry(domain=DOMAIN, data={**MAPPING, "battery_charge_energy": "sensor.bat_in",
+                                                 "battery_discharge_energy": "sensor.bat_out"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    start = dt_util.start_of_local_day() - timedelta(days=1)
+    for eid, kw in (("sensor.grid", 1.5), ("sensor.batt", 1.0)):  # the battery charges 1 kW (inverted sign)
+        import_statistics(hass, {
+            "has_mean": True, "has_sum": False, "name": None, "source": "recorder",
+            "statistic_id": eid, "unit_of_measurement": "kW",
+        }, [{"start": start + timedelta(hours=i), "mean": kw, "min": kw, "max": kw} for i in range(4)])
+    # Into the cells 1.2 kWh an hour, out of them 0.2: net the same 1 kW the power says.
+    _counter(hass, "sensor.bat_in", start, 1.2, 4)
+    _counter(hass, "sensor.bat_out", start, 0.2, 4)
+    await async_wait_recording_done(hass)
+
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "home_energy_center/history"})
+    first = (await client.receive_json())["result"]["hours"][0]["snapshot"]
+    assert first["battery_in"] == pytest.approx(1200.0) and first["battery_out"] == pytest.approx(200.0)
+    assert first["house"] == pytest.approx(500.0)  # 1.5 kW from the grid, 1 kW into the battery
+    await client.send_json_auto_id({"type": "home_energy_center/balance"})
+    bal = (await client.receive_json())["result"]
+    assert sum((bal[k] or {}).get("battery_in_kwh", 0) for k in ("month", "last_month")) == pytest.approx(4.8)
+    assert sum((bal[k] or {}).get("battery_out_kwh", 0) for k in ("month", "last_month")) == pytest.approx(0.8)
+
+
+@pytest.mark.parametrize(("unit", "step"), [("Wh", 1200.0), ("kWh", 1.2), ("MWh", 0.0012)])
+async def test_counters_in_any_energy_unit_give_watts(hass: HomeAssistant, unit: str, step: float) -> None:
+    start = dt_util.as_utc(dt_util.start_of_local_day()) - timedelta(days=1)
+    _counter(hass, "sensor.bought", start, step, 3, unit)
+    await async_wait_recording_done(hass)
+    conf = {"grid_power": "sensor.grid", "grid_import_energy": "sensor.bought"}
+    out = await async_statistics(hass, conf, start, start + timedelta(hours=3), power=set(), other=set())
+    assert out["sensor.bought"] == {start + timedelta(hours=i): pytest.approx(1200.0) for i in range(3)}
+    # Asked for none, none are read.
+    assert "sensor.bought" not in await async_statistics(hass, conf, start, start + timedelta(hours=3), power=set(), other=set(), meters=set())
+
+
+async def test_a_yield_counter_needs_statistics_a_wallbox_counter_is_only_reported(hass: HomeAssistant, hass_ws_client) -> None:
+    _states(hass)
+    plain_kwh = {"unit_of_measurement": "kWh"}  # no state class: no statistics, no hours
+    hass.states.async_set("sensor.roof_kwh", "10", plain_kwh)
+    hass.states.async_set("sensor.wb_kwh", "10", plain_kwh)
+    entry = MockConfigEntry(domain=DOMAIN, data=MAPPING)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+
+    async def send(**more):
+        await client.send_json_auto_id({"type": "home_energy_center/config/set", "config": {**MAPPING, **more}})
+        return (await client.receive_json())["result"]
+
+    assert (await send(pv_extras={"sensor.roof": {"energy": "sensor.roof_kwh"}}))["errors"] == {"pvx~energy~sensor.roof": "invalid_energy_meter"}
+    # The wallbox's counter serves the charging sessions live: kept, and named among the counters without hours.
+    assert (await send(ev_energy="sensor.wb_kwh"))["ok"] is True
+    await hass.async_block_till_done()
+    await client.send_json_auto_id({"type": "home_energy_center/history"})
+    res = (await client.receive_json())["result"]
+    assert res["meters_missing"] == ["sensor.wb_kwh"]

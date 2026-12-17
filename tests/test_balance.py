@@ -197,6 +197,8 @@ def test_the_balance_sums_the_storage_counters_gross() -> None:
     assert plain["battery_in_kwh"] == 0.0 and plain["battery_out_kwh"] == round(0.2 * hours, 1)
     assert plain["house_kwh"] == m["house_kwh"]
     unset = _month({**CONF, "battery_power": "bat"}, _with_battery(False)[1])
+    # The counters set up but without values: every hour is marked as taken from the power.
+    assert plain.pop("from_power_hours") == hours and "from_power_hours" not in unset
     assert unset == plain
 
 
@@ -223,14 +225,14 @@ def test_storage_counters_have_no_sign_switch_and_need_their_power_sensor() -> N
     conf = {"grid_power": "g", "battery_power": "bat", "battery_invert": True, **METERS,
             "balcony_pv": "bk_pv", "balcony_power": "bk", "balcony_invert": True,
             "balcony_charge_energy": "bk_in", "balcony_discharge_energy": "bk_out"}
-    inp = _inputs_at(conf, means, t)
+    inp = _inputs_at(conf, means, t, counters=True)
     assert inp.battery == -200.0 and inp.bank == 50.0
     assert (inp.battery_charge, inp.battery_discharge, inp.bank_charge, inp.bank_discharge) == (300.0, 500.0, 100.0, 20.0)
     # Without its power sensor a storage's counters are not read.
-    bare = _inputs_at({k: v for k, v in conf.items() if k not in ("battery_power", "balcony_power")}, means, t)
+    bare = _inputs_at({k: v for k, v in conf.items() if k not in ("battery_power", "balcony_power")}, means, t, counters=True)
     assert (bare.battery_charge, bare.battery_discharge, bare.bank_charge, bare.bank_discharge) == (None,) * 4
     # One counter without a value for the hour: neither is used.
-    half = _inputs_at(conf, {**means, "bat_out": {}}, t)
+    half = _inputs_at(conf, {**means, "bat_out": {}}, t, counters=True)
     assert (half.battery_charge, half.battery_discharge) == (None, None)
 
 

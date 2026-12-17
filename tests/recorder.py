@@ -5,7 +5,7 @@ from typing import Any
 from homeassistant.components.recorder import statistics
 from homeassistant.core import HomeAssistant
 
-UNIT_CLASS = {"W": "power", "kW": "power", "kWh": "energy"}
+UNIT_CLASS = {"W": "power", "kW": "power", "Wh": "energy", "kWh": "energy", "MWh": "energy"}
 
 
 def import_statistics(hass: HomeAssistant, meta: dict[str, Any], rows: list[dict[str, Any]]) -> None:

@@ -12,11 +12,11 @@ is pure and unit-tested; ``async_get_history`` only collects its inputs from Hom
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable
 from datetime import date, datetime, timedelta, tzinfo
 from functools import partial
 import logging
-from typing import Any
+from typing import Any, NamedTuple
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
@@ -26,7 +26,7 @@ from .const import (
     CONF_BATTERY_SOC_LIMIT,
     CONF_BALCONY_CAPACITY, CONF_BALCONY_EFFICIENCY, CONF_BALCONY_INVERT, CONF_BALCONY_MAX_DISCHARGE, CONF_BALCONY_MAX_SOC, CONF_BALCONY_RESERVE, CONF_BALCONY_SOC,
     CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_CONSUMER_METERS, CONF_EV_POWER,
-    CONF_EV_SOC, CONF_EV_WEATHER, CONF_FORECAST_SOURCES, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE_ENTITY,
+    CONF_EV_ENERGY, CONF_EV_SOC, CONF_EV_WEATHER, CONF_FORECAST_SOURCES, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE_ENTITY,
     CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY, CONF_PV_EXTRAS,
     CONF_BALCONY_CHARGE_ENERGY, CONF_BALCONY_DISCHARGE_ENERGY, CONF_BATTERY_CHARGE_ENERGY, CONF_BATTERY_DISCHARGE_ENERGY, CONF_PV_POWER, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT, PRICE_UNITS, CONF_DYN_VAT, DEFAULT_DYN_VAT,
 )
@@ -57,12 +57,25 @@ def _neg(v: float | None, invert: bool) -> float | None:
     return -v if v is not None and invert else v
 
 
-def _pv_at(conf: dict[str, Any], means: dict[str, Series], pv_id: str, t: datetime) -> float | None:
-    """A PV system's hour: its yield counter where that has the hour, else the mean of its power."""
-    meter = ((conf.get(CONF_PV_EXTRAS) or {}).get(pv_id) or {}).get("energy")
-    if meter and (value := means.get(meter, {}).get(t)) is not None:
-        return value
-    return means.get(pv_id, {}).get(t)
+def _either(means: dict[str, Series], meter: str | None, power: str | None, t: datetime, counters: bool) -> float | None:
+    """One hour of a part with a counter and a power: the counter first for sums, the power first for the shape.
+
+    Sums (energy, money) take what the meter counted; the shape (profiles, standby load, anomalies,
+    the forecast's calibration) wants what happened within the hour, which a coarse counter blurs.
+    Either way the other one stands in where the first has no value for the hour."""
+    counted = means.get(meter, {}).get(t) if meter else None
+    measured = means.get(power, {}).get(t) if power else None
+    first, second = (counted, measured) if counters else (measured, counted)
+    return first if first is not None else second
+
+
+def _pv_meter(conf: dict[str, Any], pv_id: str) -> str | None:
+    return ((conf.get(CONF_PV_EXTRAS) or {}).get(pv_id) or {}).get("energy")
+
+
+def _pv_at(conf: dict[str, Any], means: dict[str, Series], pv_id: str, t: datetime, counters: bool = True) -> float | None:
+    """A PV system's hour from its yield counter and the mean of its power (see _either)."""
+    return _either(means, _pv_meter(conf, pv_id), pv_id, t, counters)
 
 
 def _pv_series(conf: dict[str, Any], means: dict[str, Series], pv_id: str) -> Series:
@@ -81,25 +94,41 @@ def _pair_at(conf: dict[str, Any], means: dict[str, Series], power: str | None, 
     return got if None not in got else (None, None)  # type: ignore[return-value]
 
 
-def _inputs_at(conf: dict[str, Any], means: dict[str, Series], t: datetime) -> Inputs:
-    """Inputs for one hour from hourly means (powers already in W, counters as W for the hour)."""
+def _inputs_at(conf: dict[str, Any], means: dict[str, Series], t: datetime, *, counters: bool) -> Inputs:
+    """Inputs for one hour from hourly means (powers already in W, counters as W for the hour).
+
+    ``counters``: for sums the counters come first, for the shape the powers (see _either). The
+    grid's and the storages' counters only stand in for the shape where their power has no value."""
     get = lambda eid: means.get(eid, {}).get(t) if eid else None  # noqa: E731
+    grid = get(conf.get(CONF_GRID_POWER))
     bat_in, bat_out = _pair_at(conf, means, conf.get(CONF_BATTERY_POWER), (CONF_BATTERY_CHARGE_ENERGY, CONF_BATTERY_DISCHARGE_ENERGY), t)
     bank_in, bank_out = _pair_at(conf, means, bank_power(conf), (CONF_BALCONY_CHARGE_ENERGY, CONF_BALCONY_DISCHARGE_ENERGY), t)
+    battery, bank = get(conf.get(CONF_BATTERY_POWER)), get(bank_power(conf))
+    if not counters:
+        if battery is not None:
+            bat_in = bat_out = None
+        if bank is not None:
+            bank_in = bank_out = None
+    counted = counters or grid is None
+    meters = conf.get(CONF_CONSUMER_METERS) or {}
+    pv = {e: _pv_at(conf, means, e, t, counters) for e in all_pv(conf)}
+    # Where the sum took a yield counter, its power is kept as well, in case the counter does not add up.
+    pv_power = {e: w for e in pv if counters and (w := get(e)) is not None and w != pv[e]} or None
     return Inputs(
-        grid=_neg(get(conf.get(CONF_GRID_POWER)), conf.get(CONF_GRID_INVERT, False)),
-        pv={e: _pv_at(conf, means, e, t) for e in all_pv(conf)},
-        bank=_neg(get(bank_power(conf)), conf.get(CONF_BALCONY_INVERT, False)),
+        grid=_neg(grid, conf.get(CONF_GRID_INVERT, False)),
+        pv=pv,
+        pv_power=pv_power,
+        bank=_neg(bank, conf.get(CONF_BALCONY_INVERT, False)),
         bank_soc=get(conf.get(CONF_BALCONY_SOC)),
         bank_pv=bank_pv(conf),
-        battery=_neg(get(conf.get(CONF_BATTERY_POWER)), conf.get(CONF_BATTERY_INVERT, False)),
+        battery=_neg(battery, conf.get(CONF_BATTERY_INVERT, False)),
         battery_soc=get(conf.get(CONF_BATTERY_SOC)),
-        ev=get(conf.get(CONF_EV_POWER)),
+        ev=_either(means, conf.get(CONF_EV_ENERGY), conf.get(CONF_EV_POWER), t, counters),
         ev_soc=get(conf.get(CONF_EV_SOC)),
-        consumers={e: get(e) for e in conf.get(CONF_CONSUMERS, [])},
+        consumers={e: _either(means, meters.get(e), e, t, counters) for e in conf.get(CONF_CONSUMERS, [])},
         house_meter=get(conf.get(CONF_HOUSE_POWER)),
-        grid_import=get(conf.get(CONF_GRID_IMPORT_ENERGY)),
-        grid_export=get(conf.get(CONF_GRID_EXPORT_ENERGY)),
+        grid_import=get(conf.get(CONF_GRID_IMPORT_ENERGY)) if counted else None,
+        grid_export=get(conf.get(CONF_GRID_EXPORT_ENERGY)) if counted else None,
         battery_charge=bat_in,
         battery_discharge=bat_out,
         bank_charge=bank_in,
@@ -135,8 +164,13 @@ def _hours(start: datetime, end: datetime) -> list[datetime]:
 
 
 def _totals(entries: list[tuple[datetime, Snapshot]], price_at: Callable[[datetime], float | None], feed_at: RateAt, tz: tzinfo,
-            pv_by: dict[str, float] | None = None) -> dict[str, Any] | None:
-    """Energy and money of a day from hourly means (1 h at P watts = P Wh)."""
+            pv_by: dict[str, float] | None = None, shape: list[tuple[datetime, Snapshot]] | None = None,
+            from_power: dict[datetime, list[str]] | None = None) -> dict[str, Any] | None:
+    """Energy and money of a day from hourly means (1 h at P watts = P Wh).
+
+    ``shape``: the same hours from the powers first, for the standby load; a coarse counter would put
+    a night's whole use into every second hour. Without it ``entries`` give it as well. ``from_power``: the
+    hours whose sums took a power where a counter is set up (see _sources_at); None without counters."""
     valid = [(t, s) for t, s in entries if s.house is not None]
     if not valid:
         return None
@@ -173,12 +207,14 @@ def _totals(entries: list[tuple[datetime, Snapshot]], price_at: Callable[[dateti
         # Lowest hourly mean between midnight and 5 am: the house's standby load, without the car and
         # without the consumers that have a meter of their own (their share is shown with them).
         "base_load_w": round(min((s.rest if s.rest is not None else max(0.0, s.house - s.ev)
-                                  for t, s in valid if t.astimezone(tz).hour < 5), default=0.0)),
+                                  for t, s in (shape if shape is not None else valid)
+                                  if s.house is not None and t.astimezone(tz).hour < 5), default=0.0)),
         "self_sufficiency": round(own / house, 3) if house > 0 else None,
         "self_consumption": round(max(0.0, pv - export) / pv, 3) if pv > 0 else None,
         "cost_eur": round(cost, 2),
         "feed_in_eur": round(revenue, 2),
         "savings_eur": round(no_pv - cost + revenue, 2),
+        **({"from_power_hours": sum(1 for t, _ in valid if t in from_power)} if from_power is not None else {}),
     }
 
 
@@ -214,19 +250,23 @@ def build_timeline(
     pv_ids = direct_pv(conf)
     cons_ids = conf.get(CONF_CONSUMERS, [])
 
-    # Snapshots for every finished hour of the profile window plus the timeline's past.
+    # Snapshots for every finished hour of the profile window plus the timeline's past: ``past`` for
+    # what is added up (counters first), ``shape`` for profiles, standby load and anomalies (powers first).
     profile_start = today - timedelta(days=PROFILE_DAYS)
     past: dict[datetime, tuple[Inputs, Snapshot]] = {}
+    shape: dict[datetime, tuple[Inputs, Snapshot]] = {}
     for t in _hours(min(profile_start, yesterday), today + timedelta(days=1)):
         if t >= current:
             break
-        inp = _inputs_at(conf, means, t)
+        inp = _inputs_at(conf, means, t, counters=True)
         past[t] = (inp, compute(inp))
+        form = _inputs_at(conf, means, t, counters=False)
+        shape[t] = past[t] if form == inp else (form, compute(form))
 
     # Load profile per local hour: house without the car, each consumer, PV split per array.
     prof: dict[int, dict[str, Any]] = {}
     pv_share = [0.0] * len(pv_ids)
-    for t, (inp, snap) in past.items():
+    for t, (inp, snap) in shape.items():
         if t < profile_start.astimezone(dt_util.UTC) or t >= today.astimezone(dt_util.UTC) or snap.house is None:
             continue
         h = t.astimezone(tz).hour
@@ -293,11 +333,16 @@ def build_timeline(
         battery = run(*home_args)
 
     future_by_t = {f[0]: f for f in future}
+    # Hours whose sums had to take a power where a counter is set up (none without counters).
+    roles = _meter_roles(conf)
+    from_power = {t: got for t in past if (got := _sources_at(roles, means, t))} if roles else None
     hours: list[dict[str, Any]] = []
     for t in _hours(yesterday, day_after):
         if t < current:
             inp, snap = past.get(t, (None, None))
             hours.append(_hour_entry(t, tz, "past", inp, snap if snap and snap.house is not None else None, price_at(t)))
+            if from_power and t in from_power:
+                hours[-1]["from_power"] = from_power[t]
         elif t == current:
             hours.append(_hour_entry(t, tz, "now", None, None))
         else:
@@ -327,8 +372,8 @@ def build_timeline(
             entry["surplus"] = round(max(0.0, pv_total - load), 1)
             hours.append(entry)
 
-    def day_entries(day: datetime) -> list[tuple[datetime, Snapshot]]:
-        return [(t, past[t][1]) for t in _hours(day, (day + timedelta(days=1)).replace(tzinfo=tz)) if t in past]
+    def day_entries(day: datetime, of: dict[datetime, tuple[Inputs, Snapshot]] = past) -> list[tuple[datetime, Snapshot]]:
+        return [(t, of[t][1]) for t in _hours(day, (day + timedelta(days=1)).replace(tzinfo=tz)) if t in of]
 
     def pv_by(day: datetime) -> dict[str, float]:
         """Wh of each PV system over the hours of a day."""
@@ -350,14 +395,14 @@ def build_timeline(
 
     tomorrow = (today + timedelta(days=1)).replace(tzinfo=tz)
     return {
-        "anomalies": _anomalies(past, cons_ids, today, current, tz),
+        "anomalies": _anomalies(shape, cons_ids, today, current, tz),
         "battery_outlook": _battery_outlook(hours, today, tz, reserve) if run_battery else None,
         "bank_outlook": _battery_outlook(hours, today, tz, bank_reserve, "bank_soc") if run_bank else None,
         "hours": hours,
         "now_index": next((i for i, h in enumerate(hours) if h["kind"] == "now"), None),
         "totals": {
-            "yesterday": _totals(day_entries(yesterday), price_at, feed_at, tz, pv_by(yesterday)),
-            "today": _totals(day_entries(today), price_at, feed_at, tz, pv_by(today)),
+            "yesterday": _totals(day_entries(yesterday), price_at, feed_at, tz, pv_by(yesterday), day_entries(yesterday, shape), from_power),
+            "today": _totals(day_entries(today), price_at, feed_at, tz, pv_by(today), day_entries(today, shape), from_power),
         },
         "forecast": {
             "today_pv_kwh": fc_kwh(today),
@@ -367,6 +412,8 @@ def build_timeline(
             "profile_days": PROFILE_DAYS,
         },
         "missing": sorted(e for e in [*_power_ids(conf), *_grid_meters(conf)] if not means.get(e)),
+        # Counters set up that have no hour at all in the range: everything comes from their power.
+        **({"meters_missing": sorted(r.meter for r in roles if not means.get(r.meter))} if roles else {}),
     }
 
 
@@ -476,6 +523,63 @@ def _grid_meters(conf: dict[str, Any]) -> list[str]:
     return [e for k in (CONF_GRID_IMPORT_ENERGY, CONF_GRID_EXPORT_ENERGY) if (e := conf.get(k))]
 
 
+class Role(NamedTuple):
+    """A counter (kWh) in the settings: the power it stands next to, and its part."""
+
+    meter: str
+    power: str | None
+    role: str
+    lumps: bool  # a catch-up after a gap counts on its own (else only with one of both grid counters)
+
+
+GRID_ROLES = frozenset({"grid_import", "grid_export"})
+METER_ROLES = frozenset({*GRID_ROLES, "battery_charge", "battery_discharge", "balcony_charge", "balcony_discharge", "pv", "ev", "consumer"})
+
+
+def _meter_roles(conf: dict[str, Any]) -> list[Role]:
+    """Every counter the hours can be read from, the grid's first; a counter in two places counts in the first."""
+    roles: list[Role] = []
+    grid = conf.get(CONF_GRID_POWER)
+    for key, role in ((CONF_GRID_IMPORT_ENERGY, "grid_import"), (CONF_GRID_EXPORT_ENERGY, "grid_export")):
+        if meter := conf.get(key):
+            roles.append(Role(meter, grid, role, True))
+    # A storage's counters only as a pair and only next to its power sensor, as _pair_at reads them.
+    for power, keys, name in ((conf.get(CONF_BATTERY_POWER), (CONF_BATTERY_CHARGE_ENERGY, CONF_BATTERY_DISCHARGE_ENERGY), "battery"),
+                              (bank_power(conf), (CONF_BALCONY_CHARGE_ENERGY, CONF_BALCONY_DISCHARGE_ENERGY), "balcony")):
+        if power and all(conf.get(k) for k in keys):
+            roles += [Role(conf[keys[0]], power, f"{name}_charge", False), Role(conf[keys[1]], power, f"{name}_discharge", False)]
+    extras = conf.get(CONF_PV_EXTRAS) or {}
+    for pv in all_pv(conf):
+        if meter := (extras.get(pv) or {}).get("energy"):
+            roles.append(Role(meter, pv, "pv", False))
+    if meter := conf.get(CONF_EV_ENERGY):
+        roles.append(Role(meter, conf.get(CONF_EV_POWER), "ev", True))
+    devices = conf.get(CONF_CONSUMER_METERS) or {}
+    for device in conf.get(CONF_CONSUMERS, []):
+        if meter := devices.get(device):
+            roles.append(Role(meter, device, "consumer", True))
+    seen: set[str] = set()
+    return [r for r in roles if not (r.meter in seen or seen.add(r.meter))]
+
+
+def _sources_at(roles: list[Role], means: dict[str, Series], t: datetime) -> list[str]:
+    """The counters whose hour the sums took from the power: no value of theirs, but one of the power.
+
+    A storage's counters count only as a pair: one without a value leaves both to the power."""
+    has = lambda e: t in means.get(e, {})  # noqa: E731
+    pairs: dict[str, list[str]] = {}
+    for r in roles:
+        if r.role.endswith(("_charge", "_discharge")):
+            pairs.setdefault(r.role.rsplit("_", 1)[0], []).append(r.meter)
+    out = []
+    for r in roles:
+        pair = pairs.get(r.role.rsplit("_", 1)[0]) if r.role.endswith(("_charge", "_discharge")) else None
+        counted = all(has(m) for m in pair) if pair else has(r.meter)
+        if not counted and r.power and has(r.power):
+            out.append(r.meter)
+    return out
+
+
 COARSE_GAP = timedelta(hours=23)
 COARSE_MIN_ROWS = 3
 
@@ -505,24 +609,89 @@ def coarse_rows(times: Iterable[datetime]) -> set[datetime]:
     return out
 
 
-def meter_series(rows: list[dict[str, Any]], power: Series) -> Series:
+RESET_SHARE = 0.1  # a counter that falls below this share of its last value has started over
+DEBT_SPAN = timedelta(hours=24)  # how long a small fall is taken off the hours after it
+
+
+def _row_time(row: dict[str, Any]) -> datetime:
+    start = row["start"]
+    return dt_util.as_utc(start) if isinstance(start, datetime) else dt_util.utc_from_timestamp(start)
+
+
+def normalize_changes(rows: Iterable[dict[str, Any]]) -> list[tuple[datetime, float]]:
+    """A counter's kWh per hour (``change``) without the falls a counter cannot have.
+
+    Home Assistant only takes a fall below 90 % for a new cycle of a total_increasing counter;
+    smaller ones (a meter that corrects itself) stay in the sum as a negative hour. Such a fall
+    is taken off the hours after it, for 24 hours at most, so the sum stays what the meter says.
+    A counter of the ``total`` kind without last_reset falls to about zero each day: that is a
+    new start (the state below a tenth of the one before), and that hour counts nothing.
+    Rows need ``start`` and ``change``; ``state`` tells a new start from a correction.
+    """
+    out: list[tuple[datetime, float]] = []
+    prev_state: float | None = None
+    debt, since = 0.0, None
+    for r in sorted(rows, key=_row_time):
+        t, change, state = _row_time(r), r.get("change"), r.get("state")
+        if change is not None:
+            if since is not None and t - since > DEBT_SPAN:
+                debt, since = 0.0, None
+            if change < 0:
+                if not (state is not None and prev_state is not None and state < RESET_SHARE * prev_state):
+                    debt -= change
+                    since = since or t
+                change = 0.0
+            elif debt > 0:
+                take = min(debt, change)
+                change, debt = change - take, debt - take
+                if debt <= 0:
+                    debt, since = 0.0, None
+            out.append((t, change))
+        if state is not None:
+            prev_state = state
+    return out
+
+
+def _meter_hours(rows: list[dict[str, Any]], power: Series, start: datetime | None = None, *, lumps: bool = True,
+                 grid_lumps: Collection[datetime] | None = None) -> tuple[Series, set[datetime]]:
+    """meter_series, and the hours it kept that hold a whole gap."""
+    times = sorted({_row_time(r) for r in rows})
+    coarse = coarse_rows(times)
+    before = dict(zip(times, [None, *times]))
+    first = dt_util.as_utc(start) if start is not None else None
+    out: Series = {}
+    blocks: set[datetime] = set()
+    for t, change in normalize_changes(r for r in rows if _row_time(r) not in coarse):
+        p = before[t]
+        if p is None:
+            # Without a row before it, Home Assistant counts the first one from zero: the whole sum so far.
+            if first is not None:
+                continue
+        elif t - p > HOUR:
+            gap = [p + HOUR * k for k in range(1, int((t - p) / HOUR))]
+            if any(h in power for h in gap) or (not lumps and t not in (grid_lumps or ())):
+                continue
+            blocks.add(t)
+        if first is None or t >= first:
+            out[t] = change * 1000
+    return out, blocks
+
+
+def meter_series(rows: list[dict[str, Any]], power: Series, *, start: datetime | None = None, lumps: bool = True,
+                 grid_lumps: Collection[datetime] | None = None) -> Series:
     """A counter's kWh per hour as the mean power in W that hour.
 
-    After a gap the first hour holds everything counted meanwhile. That is kept only where the
-    power sensor missed the gap too; where it has the hours, they would be counted twice.
+    After a gap the first row holds everything counted since the row before it. That is kept only
+    where the power sensor missed every hour of the gap too; where it has any of them, they would
+    be counted twice and that hour comes from the power. Without ``lumps`` (PV and storages) such a
+    row is kept only where both grid counters hold the same gap (``grid_lumps``): with the grid from
+    its power, a PV or storage catch-up alone would put energy into the house that it never used.
     A counter with one row a day (see coarse_rows) gives no hours at all: its day would sit in
     one hour, and the other 23 are worked out from the house load, which counts the day twice.
+    Falls are evened out (see normalize_changes). With ``start`` (the query began an hour earlier)
+    only hours from ``start`` on are given, and a first row without one before it is dropped.
     """
-    seen = {dt_util.utc_from_timestamp(r["start"]) for r in rows}
-    coarse = coarse_rows(seen)
-    out: Series = {}
-    for r in rows:
-        t = dt_util.utc_from_timestamp(r["start"])
-        if t in coarse:
-            continue
-        if r.get("change") is not None and (t - HOUR in seen or t - HOUR not in power):
-            out[t] = max(0.0, r["change"]) * 1000
-    return out
+    return _meter_hours(rows, power, start, lumps=lumps, grid_lumps=grid_lumps)[0]
 
 
 # ---------------------------------------------------------------- Home Assistant side
@@ -530,9 +699,14 @@ def meter_series(rows: list[dict[str, Any]], power: Series) -> Series:
 
 async def async_statistics(
     hass: HomeAssistant, conf: dict[str, Any], start: datetime, end: datetime,
-    power: set[str] | None = None, other: set[str] | None = None,
+    power: set[str] | None = None, other: set[str] | None = None, meters: Collection[str] | None = None,
 ) -> dict[str, Series]:
-    """Hourly means; powers converted to W by the recorder."""
+    """Hourly means; powers converted to W by the recorder.
+
+    Counters (see _meter_roles) as their kWh per hour in W, under their own id. ``meters``: the
+    parts (METER_ROLES) to read, None for all, an empty set for none. Whether a catch-up after a
+    gap counts goes by the power of the same part in this answer, as the hours are read later.
+    """
     from homeassistant.components.recorder import get_instance  # noqa: PLC0415
     from homeassistant.components.recorder.statistics import statistics_during_period  # noqa: PLC0415
 
@@ -557,15 +731,21 @@ async def async_statistics(
             # Not for the others (charge, price): a daily value of those is still what it says.
             if ids is power and (coarse := coarse_rows(out[eid])):
                 out[eid] = {t: w for t, w in out[eid].items() if t not in coarse}
-    if meters := set(_grid_meters(conf)):
-        # One hour more in front, to tell a gap from the start of the range.
+    roles = [r for r in _meter_roles(conf) if meters is None or r.role in meters]
+    if roles:
+        # One hour more in front, to tell a gap from the start of the range. The state tells a counter
+        # that starts over from one that corrects itself.
         rows = await get_instance(hass).async_add_executor_job(
-            statistics_during_period, hass, start - HOUR, end, meters, "hour", {"energy": "kWh"}, {"change"}
+            statistics_during_period, hass, start - HOUR, end, {r.meter for r in roles}, "hour", {"energy": "kWh"}, {"change", "state"}
         )
-        power_w = out.get(conf.get(CONF_GRID_POWER), {})
-        first = dt_util.as_utc(start)
-        for eid, items in rows.items():
-            out[eid] = {t: w for t, w in meter_series(items, power_w).items() if t >= first}
+        blocks: dict[str, set[datetime]] = {}
+        # The grid's first: the other catch-ups count only where both grid counters have one.
+        for grid_first in (True, False):
+            grid_lumps = set.intersection(*blocks.values()) if len(blocks) == 2 else set()
+            for r in roles:
+                if (r.role in GRID_ROLES) is grid_first and r.meter in rows:
+                    out[r.meter], blocks[r.role] = _meter_hours(rows[r.meter], out.get(r.power or "", {}), start,
+                                                                lumps=r.lumps, grid_lumps=grid_lumps)
     return out
 
 
@@ -831,13 +1011,13 @@ async def async_pv_yield(hass: HomeAssistant, conf: dict[str, Any], now: datetim
         if start >= end:
             continue
         got = await get_instance(hass).async_add_executor_job(
-            statistics_during_period, hass, start, end, ids, period, {"energy": "kWh"}, {"change"}
+            statistics_during_period, hass, start, end, ids, period, {"energy": "kWh"}, {"change", "state"}
         )
         for eid, items in got.items():
             rows[eid] += items
     out: dict[str, dict[str, float]] = {}
     for pv, eid in meters.items():
-        changes = [(r["start"], r["change"]) for r in rows[eid] if r.get("change") is not None]
+        changes = [(t.timestamp(), c) for t, c in normalize_changes(rows[eid])]
         if changes:
             out[pv] = {
                 "today": round(sum(c for t, c in changes if t >= today.timestamp()), 2),
@@ -868,14 +1048,15 @@ async def async_consumer_energy(hass: HomeAssistant, coordinator: Any, now: date
         if start >= end:
             continue
         got = await get_instance(hass).async_add_executor_job(
-            statistics_during_period, hass, start, end, ids, period, {"energy": "kWh"}, {"change"}
+            statistics_during_period, hass, start, end, ids, period, {"energy": "kWh"}, {"change", "state"}
         )
         for eid, items in got.items():
             rows[eid] += items
 
     power = set(_power_ids(conf)) - set(conf.get(CONF_CONSUMERS, []))
     other = {conf.get(CONF_PRICE_ENTITY)} - {None}
-    means = await async_statistics(hass, conf, month, hour, power=power | {conf.get(CONF_HOUSE_POWER)} - {None}, other=other)
+    means = await async_statistics(hass, conf, month, hour, power=power | {conf.get(CONF_HOUSE_POWER)} - {None}, other=other,
+                                   meters=METER_ROLES - {"ev", "consumer"})
     price_at = price_function(coordinator, means)
     live = coordinator.data
     now_share = live.mix.grid if live and live.mix else 1.0
@@ -887,14 +1068,14 @@ async def async_consumer_energy(hass: HomeAssistant, coordinator: Any, now: date
             return now_share * now_price
         t = dt_util.utc_from_timestamp(start - start % 3600)
         if t.timestamp() not in hourly:
-            snap = compute(_inputs_at(conf, means, t))
+            snap = compute(_inputs_at(conf, means, t, counters=True))
             share = snap.mix.grid if snap.house is not None and snap.mix else 1.0
             hourly[t.timestamp()] = share * (price_at(t) or 0.0)
         return hourly[t.timestamp()]
 
     out: dict[str, dict[str, float]] = {}
     for device, eid in meters.items():
-        changes = [(r["start"], max(0.0, r["change"])) for r in rows[eid] if r.get("change") is not None]
+        changes = [(t.timestamp(), c) for t, c in normalize_changes(rows[eid])]
         if changes:
             day = [(t, c) for t, c in changes if t >= today.timestamp()]
             out[device] = {
@@ -990,7 +1171,7 @@ async def async_temperature_shift(hass: HomeAssistant, coordinator: Any, means: 
     def house_kwh(day: date) -> float | None:
         vals = []
         for t in _hours(midnight(day), midnight(day + timedelta(days=1))):
-            inp = _inputs_at(conf, means, t)
+            inp = _inputs_at(conf, means, t, counters=True)
             snap = compute(inp)
             if snap.house is not None:
                 vals.append(max(0.0, snap.house - snap.ev))
@@ -1043,7 +1224,7 @@ async def async_snow(hass: HomeAssistant, coordinator: Any, now: datetime, tz: t
     warmest = await coordinator.async_day_highs(now)
     if warmest.get(now.astimezone(tz).date(), THAW_C) >= THAW_C:
         return {}
-    made = await async_statistics(hass, {}, now - KEEP, now, power=set(all_pv(conf)), other=set())
+    made = await async_statistics(hass, {}, now - KEEP, now, power=set(all_pv(conf)), other=set())  # conf {}: no counters
     if any(e not in made for e in all_pv(conf)):
         return {}
     return snowed_in(log.rows, made, roofs, dt_util.as_utc(now), tz, warmest)
@@ -1108,7 +1289,7 @@ def calibrate_forecast(coordinator: Any, conf: dict[str, Any], means: dict[str, 
         return None
 
     def measured(t: datetime) -> float | None:
-        vals = [_pv_at(conf, means, e, t) for e in pv_ids]
+        vals = [_pv_at(conf, means, e, t, counters=False) for e in pv_ids]  # the shape of the day, not its sum
         return None if any(v is None for v in vals) else sum(max(0.0, v) for v in vals)
 
     changed = log.use(sources)

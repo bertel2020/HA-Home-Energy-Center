@@ -11,7 +11,7 @@ Sign conventions after normalisation:
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
 UNIT_FACTORS: dict[str, float] = {"W": 1.0, "kW": 1000.0, "MW": 1_000_000.0}
@@ -122,6 +122,9 @@ class Inputs:
     battery_discharge: float | None = None
     bank_charge: float | None = None
     bank_discharge: float | None = None
+    # Past hours only: the power of the PV systems whose part in ``pv`` came from their yield counter.
+    # Where the counter puts the house below zero (coarse, or late), that hour takes these instead.
+    pv_power: dict[str, float] | None = None
 
 
 @dataclass(slots=True)
@@ -247,6 +250,19 @@ def _grid_flows(inputs: Inputs, grid: float, estimated: bool, pv_total: float, d
 
 def compute(inputs: Inputs) -> Snapshot:
     """Derive flows, house load and origin mix from normalised readings."""
+    snap, balance = _compute(inputs)
+    if balance is not None and balance < -PLAUSIBLE_ABS_W and inputs.pv_power:
+        # A yield counter that is coarse or lags behind can leave an hour with less sun than was fed in.
+        # Where the PV power adds up, that hour is taken from the power.
+        fixed, again = _compute(replace(inputs, pv={**inputs.pv, **inputs.pv_power}, pv_power=None))
+        if again is not None and again >= -PLAUSIBLE_ABS_W:
+            fixed.warnings.append("pv_meter_mismatch")
+            return fixed
+    return snap
+
+
+def _compute(inputs: Inputs) -> tuple[Snapshot, float | None]:
+    """compute, and the house's balance before it is cut at zero (None without one)."""
     warnings: list[str] = []
     pv_total = sum(_clean(v) for v in inputs.pv.values())
     if any(v is None for v in inputs.pv.values()):
@@ -271,7 +287,7 @@ def compute(inputs: Inputs) -> Snapshot:
                 self_sufficiency=None, estimated=True, plausibility_delta=None,
                 warnings=warnings, bank_charge=st.bank_charge, bank_discharge=st.bank_discharge, bank_dc=st.bank_dc,
                 battery_in=st.gross_in, battery_out=st.gross_out,
-            )
+            ), None
         # Fallback: estimate the grid from the measured house load.
         grid = inputs.house_meter - pv_total - st.battery
         estimated = True
@@ -291,7 +307,8 @@ def compute(inputs: Inputs) -> Snapshot:
     bank_charge, bank_discharge = st.bank_charge, st.bank_discharge
 
     # Balance: everything that comes in minus what goes out.
-    house = max(0.0, grid_import - grid_export + pv_total + battery)
+    balance = grid_import - grid_export + pv_total + battery
+    house = max(0.0, balance)
 
     # Attribution. Export comes from PV first, the rest from the battery. What the balcony modules
     # put into their own storage never reaches the house network, so it cannot be fed in.
@@ -336,7 +353,7 @@ def compute(inputs: Inputs) -> Snapshot:
         pv_to_grid=pv_to_grid, battery_to_grid=battery_to_grid,
         battery_to_house=discharge_to_house, grid_to_house=grid_to_house,
         battery_in=st.gross_in, battery_out=st.gross_out,
-    )
+    ), balance
 
 
 def cost_rate(snapshot: Snapshot, price_eur_kwh: float | None, feed_in_eur_kwh: float | None) -> float | None:

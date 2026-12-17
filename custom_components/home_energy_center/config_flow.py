@@ -395,6 +395,9 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
                 errors[f"pvx~energy~{pv_id}"] = "entity_not_found"
             elif not meter.attributes.get("restored") and str(meter.attributes.get(ATTR_UNIT_OF_MEASUREMENT, "")).lower() not in ("wh", "kwh", "mwh"):
                 errors[f"pvx~energy~{pv_id}"] = "invalid_energy_unit"
+            elif not meter.attributes.get("restored") and not str(meter.attributes.get("state_class", "")).startswith("total"):
+                # The hours and sums come from its statistics, which only a counter with a state class has.
+                errors[f"pvx~energy~{pv_id}"] = "invalid_energy_meter"
         for field in ("status", "fault"):
             if extra.get(field) and hass.states.get(extra[field]) is None:
                 errors[f"pvx~{field}~{pv_id}"] = "entity_not_found"
