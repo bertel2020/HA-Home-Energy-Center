@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import calendar
+from collections import Counter
 from datetime import date, datetime, timedelta
 import logging
 import re
@@ -41,7 +42,7 @@ MONTH = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
 
 HELD = ("offline", "busy", "auth")  # no answer this time: what was read before still holds
 SUMS = ("house_kwh", "grid_import_kwh", "grid_export_kwh", "pv_kwh", "battery_in_kwh", "battery_out_kwh")
-GAP_SHARE = 0.9  # a month Home Assistant has less of than this (of its days) is filled from Zeitarchiv
+GAP_SHARE = 0.9  # a month Home Assistant has less of than this (of its hours) is filled from Zeitarchiv
 MONEY = ("import_cost_eur", "feed_in_eur", "net_cost_eur", "savings_eur")
 
 
@@ -120,7 +121,8 @@ def merge(own: dict[str, Any] | None, months: list[dict[str, Any]], fill: frozen
         "self_sufficiency": round(min(1.0, sum(p["own_kwh"] for p in parts) / house), 3) if house > 0 else None,
         "self_consumption": round(max(0.0, pv - total["grid_export_kwh"]) / pv, 3) if pv > 0 else None,
         # Zeitarchiv does not tell the car from the house, and a part of the year is no year.
-        "ev_kwh": None, "ev_cost_eur": None, "ev_ct_kwh": None, "dynamic": None,
+        # Months that only fill a gap leave the comparison of the tariffs standing: it is of the hours the own statistics have.
+        "ev_kwh": None, "ev_cost_eur": None, "ev_ct_kwh": None, "dynamic": own.get("dynamic") if own and not lead else None,
         "series": sorted([{k: v if k == "k" else round(v, 2) for k, v in m["bar"].items()} for m in months] + ((own or {}).get("series") or []), key=lambda s: s["k"]),
         # from/to are the months in front of the own statistics; those that fill a gap are named apart.
         "archive": {"from": (lead or months)[0]["k"], "to": (lead or months)[-1]["k"], "all": own is None, "keys": [m["k"] for m in months],
@@ -339,7 +341,9 @@ async def async_first_hour(hass: HomeAssistant, conf: dict[str, Any], month: str
 
 
 async def async_gap_months(hass: HomeAssistant, conf: dict[str, Any], first_month: str, first: date | None, this_month: str) -> list[str]:
-    """The months from the first one up to the running one that Home Assistant has too few days of."""
+    """The months from the first one up to the running one that Home Assistant has too few hours of.
+
+    The hours count, as the balance does: a day with one hour of data is no day. Either source (grid or house) gives an hour."""
     from homeassistant.components.recorder import get_instance  # noqa: PLC0415
     from homeassistant.components.recorder.statistics import statistics_during_period  # noqa: PLC0415
 
@@ -347,15 +351,16 @@ async def async_gap_months(hass: HomeAssistant, conf: dict[str, Any], first_mont
     if not ids or first_month >= this_month:
         return []
     rows = await get_instance(hass).async_add_executor_job(
-        statistics_during_period, hass, month_start(first_month), month_start(this_month), ids, "day", None, {"mean"})
-    days = {dt_util.as_local(dt_util.utc_from_timestamp(r["start"])).date() for items in rows.values() for r in items if r.get("mean") is not None}
+        statistics_during_period, hass, month_start(first_month), month_start(this_month), ids, "hour", None, {"mean"})
+    starts = {r["start"] for items in rows.values() for r in items if r.get("mean") is not None}
+    hours = Counter(dt_util.as_local(dt_util.utc_from_timestamp(t)).strftime("%Y-%m") for t in starts)
     gaps, month = [], first_month
     while month < this_month:
         y, m = int(month[:4]), int(month[5:])
         length = calendar.monthrange(y, m)[1]
         if first and (first.year, first.month) == (y, m):
             length -= first.day - 1
-        if sum(1 for d in days if (d.year, d.month) == (y, m)) < GAP_SHARE * length:
+        if hours[month] < GAP_SHARE * length * 24:
             gaps.append(month)
         month = next_month(month)
     return gaps

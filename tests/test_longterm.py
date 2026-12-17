@@ -123,7 +123,7 @@ def test_a_sum_without_one_price_is_no_sum() -> None:
     assert next_month("2024-12") == "2025-01" and next_month("2024-08") == "2024-09"
 
 
-async def _setup(hass: HomeAssistant, freezer, start: datetime | None, hole: tuple[datetime, datetime] | None = None, today: str = "2026-03-10 11:30:00+00:00"):
+async def _setup(hass: HomeAssistant, freezer, start: datetime | None, hole: tuple[datetime, datetime] | None = None, today: str = "2026-03-10 11:30:00+00:00", keep=None):
     await hass.config.async_set_time_zone("Europe/Berlin")
     await hass.config.async_update(currency="EUR")
     freezer.move_to(today)
@@ -137,7 +137,7 @@ async def _setup(hass: HomeAssistant, freezer, start: datetime | None, hole: tup
         # 1 kW from the grid and 500 W from the sun, all the time.
         begin, end = start.astimezone(dt_util.UTC), dt_util.utcnow().replace(minute=0)
         times = [begin + timedelta(hours=i) for i in range(int((end - begin) / timedelta(hours=1)))]
-        times = [t for t in times if not hole or not hole[0] <= t < hole[1]]
+        times = [t for t in times if (not hole or not hole[0] <= t < hole[1]) and (not keep or keep(t))]
         for eid, value in (("sensor.grid", 1000.0), ("sensor.roof", 500.0)):
             import_statistics(hass, {"has_mean": True, "has_sum": False, "name": None, "source": "recorder",
                                      "statistic_id": eid, "unit_of_measurement": "W"},
@@ -225,6 +225,25 @@ async def test_a_gap_year_that_cannot_be_read_does_not_cost_the_early_months(has
     assert [y["year"] for y in got["years"]] == [2023, 2024, 2025, 2026]
     assert za(got["years"][1]["archive"]) == {"from": "2024-01", "to": "2024-08", "all": False}
     assert got["years"][3]["archive"] is None  # February stays the own one
+
+
+async def test_a_month_with_one_hour_a_day_is_a_gap(hass: HomeAssistant, freezer) -> None:
+    zeitarchiv(hass, Client())
+    # December has data every day, but at noon only: a day with one hour is no day.
+    thin = lambda t: not (t.astimezone(TZ).strftime("%Y-%m") == "2025-12" and t.astimezone(TZ).hour != 12)  # noqa: E731
+    c = await _setup(hass, freezer, datetime(2025, 9, 1, tzinfo=TZ), keep=thin)
+    await c.async_balance_years()
+    assert c.longterm.info()["filled_months"] == ["2025-12"]
+
+
+def test_months_that_only_fill_a_gap_leave_the_tariff_comparison_of_the_own_hours() -> None:
+    a = archive_month({"month": "2025-12", **ROW}, None, True)
+    b = archive_month({"month": "2024-01", **ROW}, None, True)
+    own = {k: 1.0 for k in SUMS} | {"hours": 24, "self_sufficiency": 0.5, "price_est_hours": 0, "savings_eur": 1.0, "net_cost_eur": 1.0, "import_cost_eur": 1.0,
+                                    "feed_in_eur": 1.0, "self_consumption": None, "series": [], "dynamic": {"hours": 24, "difference_eur": -1.0}}
+    assert merge(own, [a], frozenset({"2025-12"}))["dynamic"] == {"hours": 24, "difference_eur": -1.0}
+    assert merge(own, [a, b], frozenset({"2025-12"}))["dynamic"] is None  # a part of the year before Home Assistant is none
+    assert merge(own, [a])["dynamic"] is None
 
 
 async def test_statistics_begun_this_year(hass: HomeAssistant, freezer) -> None:
