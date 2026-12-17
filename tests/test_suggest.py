@@ -35,6 +35,7 @@ def test_suggest_uses_power_sensors_and_device_siblings():
         "grid_power": "sensor.grid_w", "grid_invert": True, "grid_import_energy": "sensor.grid_kwh", "price": 30.0, "feed_in": 14.54,
         "pv_power": ["sensor.kostal_w", "sensor.pv_w"],
         "battery_power": "sensor.bat_w", "battery_soc": "sensor.bat_soc",
+        "battery_discharge_energy": "sensor.bat_out_kwh", "battery_charge_energy": "sensor.bat_in_kwh",
         "consumers": ["sensor.wp_w"], "consumer_meters": {"sensor.wp_w": "sensor.wp_kwh"},
     }
 
@@ -48,4 +49,14 @@ def test_suggest_grid_counters_only_with_a_single_register():
     one = {"energy_sources": [{"type": "grid", "stat_energy_from": "sensor.in_kwh", "stat_energy_to": "sensor.out_kwh"}]}
     assert _run(one) == {"grid_import_energy": "sensor.in_kwh", "grid_export_energy": "sensor.out_kwh"}
     two = {"energy_sources": [{"type": "grid", "flow_from": [{"stat_energy_from": "sensor.ht_kwh"}, {"stat_energy_from": "sensor.nt_kwh"}]}]}
+    assert _run(two) == {}
+
+
+def test_suggest_battery_counters_only_for_one_battery_and_real_counters():
+    one = {"energy_sources": [{"type": "battery", "stat_energy_from": "sensor.out_kwh", "stat_energy_to": "sensor.in_kwh"}]}
+    assert _run(one) == {"battery_discharge_energy": "sensor.out_kwh", "battery_charge_energy": "sensor.in_kwh"}
+    no_counter = {"energy_sources": [{"type": "battery", "stat_energy_from": "sensor.out_w", "stat_energy_to": "sensor.in_kwh"}]}
+    assert _run(no_counter) == {"battery_charge_energy": "sensor.in_kwh"}
+    two = {"energy_sources": [{"type": "battery", "stat_energy_from": "sensor.a_kwh", "stat_energy_to": "sensor.b_kwh"},
+                              {"type": "battery", "stat_energy_from": "sensor.c_kwh", "stat_energy_to": "sensor.d_kwh"}]}
     assert _run(two) == {}

@@ -12,7 +12,7 @@ from collections.abc import Callable
 from typing import Any
 
 from .const import (
-    CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_CONSUMER_METERS, CONF_FEED_IN,
+    CONF_BATTERY_CHARGE_ENERGY, CONF_BATTERY_DISCHARGE_ENERGY, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_CONSUMER_METERS, CONF_FEED_IN,
     CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_PRICE, CONF_PRICE_ENTITY, CONF_PV_POWER,
 )
 
@@ -96,6 +96,11 @@ def suggest(
             soc = soc_of(bat) or soc_of(b.get("stat_energy_from") or "")
             if soc:
                 out[CONF_BATTERY_SOC] = soc
+        # The dashboard's "from" is what leaves the battery, "to" what goes in. Only one battery: several would not add up.
+        if len(bats) == 1:
+            for key, field in ((CONF_BATTERY_DISCHARGE_ENERGY, "stat_energy_from"), (CONF_BATTERY_CHARGE_ENERGY, "stat_energy_to")):
+                if (eid := b.get(field)) and is_meter(eid):
+                    out[key] = eid
 
     # Devices measured inside another device (included_in_stat) would be counted twice.
     devices = [d for d in (prefs or {}).get("device_consumption") or [] if not d.get("included_in_stat")]

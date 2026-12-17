@@ -21,7 +21,8 @@ from .const import (
     BALCONY_SETTINGS, BATTERY_SETTINGS, CONF_EV_MAX_CURRENT, CONF_EV_MIN_CURRENT, CONF_EV_START_DELAY, CONF_EV_STOP_DELAY,
     DEFAULT_EV_START_DELAY, DEFAULT_EV_STOP_DELAY, CONF_EV_ON_STOP, CONF_EV_FAILSAFE, DEFAULT_EV_ON_STOP, ON_STOP_CHOICES,
     CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT,
-    CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY, CONF_BATTERY_FAULT, CONF_BATTERY_TEMP,
+    CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY, CONF_BATTERY_FAULT, CONF_BATTERY_TEMP, METER_KEYS,
+    CONF_BATTERY_CHARGE_ENERGY, CONF_BATTERY_DISCHARGE_ENERGY, CONF_BALCONY_PV_ENERGY, CONF_BALCONY_CHARGE_ENERGY, CONF_BALCONY_DISCHARGE_ENERGY,
     CONF_BALCONY_CAPACITY, CONF_BALCONY_EFFICIENCY, CONF_BALCONY_FAULT, CONF_BALCONY_FORECAST, CONF_BALCONY_INVERT, CONF_BALCONY_MAX_DISCHARGE,
     CONF_BALCONY_MAX_SOC, CONF_BALCONY_MODE, CONF_BALCONY_OUTPUT, CONF_BALCONY_POWER, CONF_BALCONY_PV, CONF_BALCONY_RESERVE, CONF_BALCONY_SOC, CONF_BALCONY_TEMP,
     CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, CONF_EV_CAR_PLUGGED, CONF_EV_CONNECTED, CONF_EV_CONSUMPTION,
@@ -116,6 +117,8 @@ def sources_schema(v: dict[str, Any]) -> vol.Schema:
         _opt(CONF_PV_POWER, v): POWER_MULTI,
         _opt(CONF_BATTERY_POWER, v): POWER,
         vol.Required(CONF_BATTERY_INVERT, default=v.get(CONF_BATTERY_INVERT, False)): SWITCH,
+        _opt(CONF_BATTERY_CHARGE_ENERGY, v): ENERGY,
+        _opt(CONF_BATTERY_DISCHARGE_ENERGY, v): ENERGY,
         _opt(CONF_BATTERY_SOC, v): SENSOR,
         _opt(CONF_BATTERY_CAPACITY, v): BAT_KWH,
         vol.Required(CONF_BATTERY_RESERVE, default=v.get(CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE)): PERCENT,
@@ -136,7 +139,10 @@ def sources_schema(v: dict[str, Any]) -> vol.Schema:
 def balcony_schema(v: dict[str, Any]) -> vol.Schema:
     return vol.Schema({
         _opt(CONF_BALCONY_PV, v): POWER,
+        _opt(CONF_BALCONY_PV_ENERGY, v): ENERGY,
         _opt(CONF_BALCONY_POWER, v): POWER,
+        _opt(CONF_BALCONY_CHARGE_ENERGY, v): ENERGY,
+        _opt(CONF_BALCONY_DISCHARGE_ENERGY, v): ENERGY,
         vol.Required(CONF_BALCONY_INVERT, default=v.get(CONF_BALCONY_INVERT, False)): SWITCH,
         _opt(CONF_BALCONY_SOC, v): SENSOR,
         _opt(CONF_BALCONY_CAPACITY, v): BAT_KWH,
@@ -251,7 +257,7 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
         errors.setdefault(CONF_GRID_FUSE, "needs_fuse")
     if data.get(CONF_GRID_FUSE) and not currents:
         errors.setdefault(CONF_GRID_CURRENT, "needs_currents")
-    for key in (CONF_GRID_IMPORT_ENERGY, CONF_GRID_EXPORT_ENERGY):
+    for key in METER_KEYS:
         if not data.get(key):
             continue
         state = hass.states.get(data[key])
@@ -261,8 +267,12 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
                 str(state.attributes.get(ATTR_UNIT_OF_MEASUREMENT, "")).lower() not in ("wh", "kwh", "mwh")
                 or not str(state.attributes.get("state_class", "")).startswith("total")):
             errors[key] = "invalid_energy_meter"
-    if data.get(CONF_GRID_EXPORT_ENERGY) and data.get(CONF_GRID_EXPORT_ENERGY) == data.get(CONF_GRID_IMPORT_ENERGY):
-        errors[CONF_GRID_EXPORT_ENERGY] = "duplicate"
+    # One counter cannot serve two roles: it would be counted twice.
+    taken_meters: set[str] = set()
+    for key in METER_KEYS:
+        if data.get(key) and data[key] in taken_meters:
+            errors[key] = "duplicate"
+        taken_meters.add(data.get(key))
     for key in (CONF_PRICE_ENTITY, CONF_FEED_IN_ENTITY, CONF_DYN_PRICE_ENTITY):
         if not data.get(key):
             continue

@@ -3149,3 +3149,30 @@ async def test_price_and_forecast_sensors_use_an_hour_old_timeline(hass: HomeAss
     cached = {"hours": [], "forecast": {}}
     coordinator._history = (now.replace(minute=0, second=0, microsecond=0), now - timedelta(minutes=10), cached)
     assert await coordinator.async_history(ttl_s=3600) is cached  # a panel's five minutes would have worked it out again
+
+
+async def test_energy_meters_of_storage_and_modules(hass: HomeAssistant, hass_ws_client) -> None:
+    """Counters for the battery and the balcony modules: kWh counters only, one counter for one role."""
+    _states(hass)
+    kwh = {ATTR_UNIT_OF_MEASUREMENT: "kWh", "device_class": "energy", "state_class": "total_increasing"}
+    for eid in ("sensor.bat_in", "sensor.bat_out", "sensor.bkw_yield"):
+        hass.states.async_set(eid, "10", kwh)
+    hass.states.async_set("sensor.bat_power_w", "5", W)
+    entry = MockConfigEntry(domain=DOMAIN, data={})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    admin = await hass_ws_client(hass)
+
+    async def send(extra: dict) -> dict:
+        await admin.send_json_auto_id({"type": "home_energy_center/config/set", "config": {**MAPPING, **extra}})
+        return (await admin.receive_json())["result"]
+
+    meters = {"battery_charge_energy": "sensor.bat_in", "battery_discharge_energy": "sensor.bat_out", "balcony_pv_energy": "sensor.bkw_yield"}
+    assert await send(meters) == {"ok": True, "changed": True}
+    await hass.async_block_till_done()
+    assert {k: entry.options[k] for k in meters} == meters
+    # A power sensor is no counter.
+    assert (await send({"battery_charge_energy": "sensor.bat_power_w"}))["errors"] == {"battery_charge_energy": "invalid_energy_meter"}
+    # The same counter in two roles would be counted twice.
+    assert (await send({"battery_charge_energy": "sensor.bat_in", "battery_discharge_energy": "sensor.bat_in"}))["errors"] == {"battery_discharge_energy": "duplicate"}
