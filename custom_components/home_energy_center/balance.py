@@ -25,6 +25,8 @@ from .model import compute
 from .rates import RateAt, Tariffs
 from .tariff import MONTH_H
 
+SIGN_MIN_HOURS, SIGN_MIN_KWH = 720, 50.0
+
 PriceAt = Callable[[datetime], float | None]
 
 
@@ -94,6 +96,8 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
         "ev_kwh": r(acc["ev"]),
         "battery_in_kwh": r(acc["bat_in"]),
         "battery_out_kwh": r(acc["bat_out"]),
+        # Weeks of charging and not once discharging: the storage's sign switch is most likely the wrong way round.
+        "battery_sign_suspect": hours >= SIGN_MIN_HOURS and acc["bat_out"] < 0.5 and acc["bat_in"] >= SIGN_MIN_KWH,
         "self_sufficiency": r(acc["own"] / acc["house"], 3) if acc["house"] > 0 else None,
         "self_consumption": r(max(0.0, acc["pv"] - acc["exp"]) / acc["pv"], 3) if acc["pv"] > 0 else None,
         "import_cost_eur": r(acc["imp_cost"], 2),

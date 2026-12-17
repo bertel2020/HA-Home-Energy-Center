@@ -220,3 +220,20 @@ async def test_balance_is_added_up_once_off_the_loop_and_anew_each_hour(hass: Ho
     assert await coordinator.async_balance() is first
     freezer.move_to("2026-12-09 19:11:00+00:00")
     assert await coordinator.async_balance() is not first and len(threads) == 2
+
+
+def test_a_counter_with_one_row_a_day_gives_no_hours() -> None:
+    day = timedelta(days=1)
+    t0 = dt_util.as_utc(dt_util.start_of_local_day())
+    rows = [{"start": (t0 + day * i).timestamp(), "change": 50.0} for i in range(5)]
+    assert meter_series(rows, {}) == {}
+    # The same days with real hours in between are untouched.
+    hourly = [{"start": (t0 + timedelta(hours=i)).timestamp(), "change": 1.0} for i in range(5)]
+    assert len(meter_series(hourly, {})) == 5
+
+
+def test_coarse_rows_need_a_run() -> None:
+    from custom_components.home_energy_center.history import coarse_rows
+    t0 = dt_util.as_utc(dt_util.start_of_local_day())
+    assert coarse_rows([t0, t0 + timedelta(days=3)]) == set()
+    assert len(coarse_rows([t0 + timedelta(days=i) for i in range(4)])) == 4

@@ -12,7 +12,7 @@ is pure and unit-tested; ``async_get_history`` only collects its inputs from Hom
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import date, datetime, timedelta, tzinfo
 from functools import partial
 import logging
@@ -434,16 +434,46 @@ def _grid_meters(conf: dict[str, Any]) -> list[str]:
     return [e for k in (CONF_GRID_IMPORT_ENERGY, CONF_GRID_EXPORT_ENERGY) if (e := conf.get(k))]
 
 
+COARSE_GAP = timedelta(hours=23)
+COARSE_MIN_ROWS = 3
+
+
+def coarse_rows(times: Iterable[datetime]) -> set[datetime]:
+    """Rows of a statistic that holds one row a day instead of one an hour (a daily import).
+
+    A run of at least three rows, each a day or more from the next one: such a row is the whole
+    day, not one hour, so it must not be taken for the mean of its hour. A single gap, as after
+    a restart, is not a run and stays what it is.
+    """
+    ordered = sorted(set(times))
+    out: set[datetime] = set()
+    run: list[datetime] = []
+    for t in ordered:
+        if run and t - run[-1] < COARSE_GAP:
+            if len(run) >= COARSE_MIN_ROWS:
+                out.update(run)
+            run = []
+        run.append(t)
+    if len(run) >= COARSE_MIN_ROWS:
+        out.update(run)
+    return out
+
+
 def meter_series(rows: list[dict[str, Any]], power: Series) -> Series:
     """A counter's kWh per hour as the mean power in W that hour.
 
     After a gap the first hour holds everything counted meanwhile. That is kept only where the
     power sensor missed the gap too; where it has the hours, they would be counted twice.
+    A counter with one row a day (see coarse_rows) gives no hours at all: its day would sit in
+    one hour, and the other 23 are worked out from the house load, which counts the day twice.
     """
     seen = {dt_util.utc_from_timestamp(r["start"]) for r in rows}
+    coarse = coarse_rows(seen)
     out: Series = {}
     for r in rows:
         t = dt_util.utc_from_timestamp(r["start"])
+        if t in coarse:
+            continue
         if r.get("change") is not None and (t - HOUR in seen or t - HOUR not in power):
             out[t] = max(0.0, r["change"]) * 1000
     return out
@@ -477,6 +507,9 @@ async def async_statistics(
                 for r in items
                 if r.get("mean") is not None
             }
+    # A grid power sensor with one row a day gives the mean of the day, not of its hour.
+    if (grid_id := conf.get(CONF_GRID_POWER)) in out and (coarse := coarse_rows(out[grid_id])):
+        out[grid_id] = {t: w for t, w in out[grid_id].items() if t not in coarse}
     if meters := set(_grid_meters(conf)):
         # One hour more in front, to tell a gap from the start of the range.
         rows = await get_instance(hass).async_add_executor_job(
