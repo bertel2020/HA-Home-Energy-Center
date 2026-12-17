@@ -61,6 +61,7 @@ export const TARIFF_STYLE = `
 .tarnote{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin-top:12px;padding:10px 14px;border-radius:12px;background:var(--surface-alt);font-size:13.5px;min-height:46px}.tarnote .sp{flex:1}.tarnote b{font-variant-numeric:tabular-nums}
 .tarhow{margin-top:10px;font-size:13px;color:var(--faint)}.tarhow summary{cursor:pointer;font-weight:600}
 @media (max-width:600px){#tariff .stats{grid-template-columns:repeat(2,minmax(0,1fr))}.tarmb{height:120px}.tarmb .pk{display:none}.tarmx{font-size:10.5px}.tardet{padding:14px}}
+@media (max-width:600px){.tarticks.two{height:34px}.tarticks .lo{top:17px}}
 `;
 
 // The difference at another surcharge: the dynamic work is linear in it.
@@ -164,16 +165,16 @@ function details(x, c) {
     const w = (v) => `${Math.max(0, v / top * 100).toFixed(2)}%`;
     const atMean = x.import_kwh * ((x.spot_mean_ct * (1 + (x.vat_pct ?? 19) / 100) + sur) / 100);
     h = `<h4>${esc(t("tar.dLevel"))}</h4><div class="tarcols"><div><div class="tarstk"><b>${esc(t("tar.fixed"))}</b><div class="row"><i style="width:${w(x.fix_ct)};background:color-mix(in srgb,var(--mute) 70%,var(--surface))">${esc(c.ct(x.fix_ct))}</i></div>`
-      + `<b>${esc(t("tar.stkDyn"))}</b><div class="row"><i style="width:${w(x.spot_ct)};background:var(--grid)">${esc(c.num(x.spot_ct))}</i><i class="m" style="width:${w(vat)};background:color-mix(in srgb,var(--grid) 55%,var(--surface))">${esc(c.num(vat))}</i><i style="width:${w(sur)};background:color-mix(in srgb,var(--warnc) 75%,var(--surface))">${esc(c.num(sur))}</i></div></div>`
+      + `<b>${esc(t("tar.stkDyn"))}</b><div class="row"><i style="width:${w(x.spot_ct)};background:var(--grid)">${esc(c.num(x.spot_ct))}</i><i class="m" style="width:${w(vat)};background:color-mix(in srgb,var(--grid) 55%,var(--surface))">${vat / top >= 0.08 ? esc(c.num(vat)) : ""}</i><i style="width:${w(sur)};background:color-mix(in srgb,var(--warnc) 75%,var(--surface))">${esc(c.num(sur))}</i></div></div>`
       + `<div class="tarleg"><span><i style="background:var(--grid)"></i>${esc(t("tar.legExchange"))}</span><span><i style="background:color-mix(in srgb,var(--grid) 55%,var(--surface))"></i>${esc(t("tar.legVat"))}</span><span><i style="background:color-mix(in srgb,var(--warnc) 75%,var(--surface))"></i>${esc(t(x.surcharge_guessed ? "tar.legSurGuess" : "tar.legSur"))}</span></div></div>`
       + `<div><p>${esc(t("tar.dLevelText", { a: c.ct(x.dynamic_ct), b: c.ct(x.fix_ct) }))}</p>`
       + facts([[t("tar.dAtMean"), eur(atMean)], [t("tar.fixed"), eur(x.import_kwh * x.fix_ct / 100)], [t("tar.level"), c.signed(x.level_eur), x.level_eur > 0 ? "tarup" : "tardn"]])
       + (c.admin ? `<button type="button" class="btn" data-act="goto" data-tab="einstellungen" style="margin-top:8px">${esc(t("tar.editSur"))}</button>` : "") + `</div></div>`;
   } else if (c.open === "below") {
-    const max = calcRange(x), s = Math.min(max, c.sur ?? x.surcharge_ct), be = x.threshold_ct, w = calcWords(x, s, eur), pos = (v) => `${Math.min(100, Math.max(0, v / max * 100)).toFixed(1)}%`;
+    const max = calcRange(x), s = Math.min(max, c.sur ?? x.surcharge_ct), be = x.threshold_ct, w = calcWords(x, s, eur), pos = (v) => `${Math.min(100, Math.max(0, v / max * 100)).toFixed(1)}%`, near = be >= 0 && be <= max && Math.abs(be - x.surcharge_ct) / max < 0.3;
     h = `<h4>${esc(t("tar.dBelow"))}</h4><div class="tarcols"><div><div class="tarsl"><label for="tarsur">${esc(t("tar.dSlider"))}<b id="tarsurv">${esc(c.ct(s))}</b></label>`
       + `<input id="tarsur" type="range" min="0" max="${max}" step="0.1" value="${s}" data-act="tar-sur">`
-      + `<div class="tarticks"><span style="left:0">0</span>${be >= 0 && be <= max ? `<span style="left:${pos(be)};color:var(--accent);font-weight:600">${esc(c.num(be))}</span>` : ""}<span style="left:${pos(x.surcharge_ct)}">${esc(t(x.surcharge_guessed ? "tar.dEstimate" : "tar.dYours2", { c: c.num(x.surcharge_ct) }))}</span><span style="left:100%">${max}</span></div></div>`
+      + `<div class="tarticks${near ? " two" : ""}"><span style="left:0">0</span>${be >= 0 && be <= max ? `<span${near ? ' class="lo"' : ""} style="left:${pos(be)};color:var(--accent);font-weight:600">${esc(c.num(be))}</span>` : ""}<span style="left:${pos(x.surcharge_ct)}">${esc(t(x.surcharge_guessed ? "tar.dEstimate" : "tar.dYours2", { c: c.num(x.surcharge_ct) }))}</span><span style="left:100%">${max}</span></div></div>`
       + `<div class="tarres"><b id="tarres" class="${w.cls}">${esc(w.text)}</b><span id="tarresw">${esc(w.words)}</span></div></div>`
       + `<div><p>${t("tar.dBelowText", { e: `<b>${esc(eur(x.import_kwh / 100))}</b>`, c: `<b>${esc(c.ct(be))}</b>` })}</p><p>${esc(t("tar.dBelowHint"))}</p></div></div>`;
   } else if (c.open === "months") {
