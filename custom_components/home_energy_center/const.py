@@ -18,12 +18,11 @@ CONF_GRID_EXPORT_ENERGY: Final = "grid_export_energy"
 # counts the energy from it; only without one it works the energy out of the power sensor.
 CONF_BATTERY_CHARGE_ENERGY: Final = "battery_charge_energy"
 CONF_BATTERY_DISCHARGE_ENERGY: Final = "battery_discharge_energy"
-CONF_BALCONY_PV_ENERGY: Final = "balcony_pv_energy"
 CONF_BALCONY_CHARGE_ENERGY: Final = "balcony_charge_energy"
 CONF_BALCONY_DISCHARGE_ENERGY: Final = "balcony_discharge_energy"
 METER_KEYS: Final = (
     CONF_GRID_IMPORT_ENERGY, CONF_GRID_EXPORT_ENERGY, CONF_BATTERY_CHARGE_ENERGY, CONF_BATTERY_DISCHARGE_ENERGY,
-    CONF_BALCONY_PV_ENERGY, CONF_BALCONY_CHARGE_ENERGY, CONF_BALCONY_DISCHARGE_ENERGY,
+    CONF_BALCONY_CHARGE_ENERGY, CONF_BALCONY_DISCHARGE_ENERGY,
 )
 CONF_PV_POWER: Final = "pv_power"
 CONF_FORECAST_SOURCES: Final = "forecast_sources"  # config entries of forecast integrations, added up

@@ -223,7 +223,6 @@ const SECTIONS = [
   // The headings only show once both parts have tiles: the modules, and the storage with what belongs to it.
   { id: "balcony", color: "pv", groups: ["mods", "store"], tiles: [
     { id: "modules", grp: "mods", icon: "balcony", start: true, keys: ["balcony_pv"] },
-    { id: "yield", grp: "mods", ui: "balance", keys: ["balcony_pv_energy"] },
     { id: "storage", grp: "store", ui: "battery", add: true, keys: ["balcony_power", "balcony_invert", "balcony_fault", "balcony_temp"], opt: true },
     { id: "soc", grp: "store", ui: "level", keys: ["balcony_soc"] },
     { id: "charged", grp: "store", ui: "balance", keys: ["balcony_charge_energy"] },
@@ -232,7 +231,6 @@ const SECTIONS = [
     { id: "control", grp: "store", ui: "power", keys: ["balcony_output", "balcony_mode"], opt: true },
   ], fields: [
     { k: "balcony_pv", kind: "power", help: true, rename: true },
-    { k: "balcony_pv_energy", kind: "meter", when: "balcony_pv", help: true },
     { k: "balcony_power", kind: "power", when: "balcony_pv", help: true },
     { k: "balcony_invert", t: "bool", when: "balcony_power", help: true, sign: "balcony_power" },
     { k: "balcony_fault", kind: "fault", when: "balcony_power", help: true },
@@ -329,7 +327,7 @@ const SECTIONS = [
 // The cards of the page; the sections that go into another one share its card.
 const CARDS = SECTIONS.filter((s) => !s.into);
 // Power roles that feed the balance: one sensor may hold only one of them.
-const METER_KEYS = ["grid_import_energy", "grid_export_energy", "battery_charge_energy", "battery_discharge_energy", "balcony_pv_energy", "balcony_charge_energy", "balcony_discharge_energy"];
+const METER_KEYS = ["grid_import_energy", "grid_export_energy", "battery_charge_energy", "battery_discharge_energy", "balcony_charge_energy", "balcony_discharge_energy"];
 const ROLES = ["grid_power", "house_power", "pv_power", "battery_power", "balcony_pv", "balcony_power", "ev_power", "consumers"];
 // A sign switch only comes along from the Energy dashboard together with its power sensor.
 const PAIRED = { grid_invert: "grid_power", battery_invert: "battery_power", battery_soc: "battery_power" };
@@ -1125,7 +1123,7 @@ export class SettingsView {
     if (s.id === "grid") return list(t("set.sum.grid"), d.house_power && t("set.sum.house"), (d.grid_import_energy || d.grid_export_energy) && t("set.sum.meters"));
     if (s.id === "sun") return list(n("pv_power") && t("set.sum.pv", { n: n("pv_power") }));
     if (s.id === "battery") return d.battery_power ? list(t("set.sum.bat", { x: this._reading("battery_capacity")?.val || "" }).trim(), (d.battery_charge_energy || d.battery_discharge_energy) && t("set.sum.meters")) : list();
-    if (s.id === "balcony") return d.balcony_pv ? list(t(d.balcony_power ? "set.sum.storage" : "set.sum.noStorage"), d.balcony_power && this._reading("balcony_capacity")?.val, d.balcony_power && d.balcony_output && t("set.sum.ctl"), (d.balcony_pv_energy || d.balcony_charge_energy || d.balcony_discharge_energy) && t("set.sum.meters")) : list();
+    if (s.id === "balcony") return d.balcony_pv ? list(t(d.balcony_power ? "set.sum.storage" : "set.sum.noStorage"), d.balcony_power && this._reading("balcony_capacity")?.val, d.balcony_power && d.balcony_output && t("set.sum.ctl"), (d.balcony_charge_energy || d.balcony_discharge_energy) && t("set.sum.meters")) : list();
     if (s.id === "car") {
       if (!d.ev_power) return list();
       return list(t("set.sum.box"), t("set.sum.car"), d.ev_current && d.ev_enable && t("set.sum.ctl"));

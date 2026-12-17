@@ -3168,7 +3168,7 @@ async def test_energy_meters_of_storage_and_modules(hass: HomeAssistant, hass_ws
         await admin.send_json_auto_id({"type": "home_energy_center/config/set", "config": {**MAPPING, **extra}})
         return (await admin.receive_json())["result"]
 
-    meters = {"battery_charge_energy": "sensor.bat_in", "battery_discharge_energy": "sensor.bat_out", "balcony_pv_energy": "sensor.bkw_yield"}
+    meters = {"battery_charge_energy": "sensor.bat_in", "battery_discharge_energy": "sensor.bat_out"}
     assert await send(meters) == {"ok": True, "changed": True}
     await hass.async_block_till_done()
     assert {k: entry.options[k] for k in meters} == meters
