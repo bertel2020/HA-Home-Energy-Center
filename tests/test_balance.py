@@ -127,3 +127,37 @@ def test_a_price_without_history_holds_throughout():
     assert price.flat and price.known(t) and price(t) == 0.3
     gaps = price_function(coordinator, {"input_number.p": {t: 0.25}})
     assert not gaps.flat and not gaps.known(t + timedelta(hours=1))
+
+
+def test_several_pv_systems_are_told_apart_in_the_totals():
+    now = datetime(2026, 12, 3, 0, 10, tzinfo=TZ)
+    start = datetime(2026, 11, 1, tzinfo=TZ).astimezone(dt_util.UTC)
+    means = _means(start, 32 * 24, lambda t: 1000.0, lambda t: 2000.0 if t.hour == 12 else 0.0)
+    means["bk"] = {t: (300.0 if t.astimezone(TZ).hour == 12 else 0.0) for t in means["pv"]}
+    conf = {**CONF, "pv_power": ["pv", "bk"]}
+    m = build_balance(conf, means, now, TZ, lambda t: 0.30, lambda t: 0.08, lambda t: 0.30)["month"]
+    assert m["pv_by"] == {"pv": 4.0, "bk": 0.6} and m["pv_kwh"] == 4.6
+    # One system has nothing to tell apart.
+    assert build_balance(CONF, means, now, TZ, lambda t: 0.30, lambda t: 0.08, lambda t: 0.30)["month"]["pv_by"] is None
+
+
+def _charging_only(conf_extra: dict, watts: float = -100.0) -> dict:
+    now = datetime(2026, 12, 31, 23, 10, tzinfo=TZ)
+    start = datetime(2026, 11, 1, tzinfo=TZ).astimezone(dt_util.UTC)
+    means = _means(start, 61 * 24, lambda t: 1000.0, lambda t: 0.0)
+    means["bat"] = {t: watts for t in means["g"]}
+    conf = {**CONF, "battery_power": "bat", **conf_extra}
+    return build_balance(conf, means, now, TZ, lambda t: 0.30, lambda t: 0.08, lambda t: 0.30)["month"]
+
+
+def test_a_storage_that_never_discharges_gets_the_sign_hint() -> None:
+    m = _charging_only({})
+    assert m["hours"] >= 720 and m["battery_out_kwh"] < 0.5 and m["battery_in_kwh"] >= 50
+    assert m["battery_sign_suspect"] is True
+    # Charged less than three times its capacity over the month (a storage kept full), or less than 50 kWh: no hint.
+    assert _charging_only({"battery_capacity": 30.0})["battery_sign_suspect"] is False
+    assert _charging_only({}, -40.0)["battery_sign_suspect"] is False
+    assert _charging_only({"battery_capacity": 10.0})["battery_sign_suspect"] is True
+    # Without a storage there is nothing to tell.
+    assert build_balance(CONF, _means(datetime(2026, 11, 1, tzinfo=TZ).astimezone(dt_util.UTC), 61 * 24, lambda t: 1000.0, lambda t: 0.0),
+                         datetime(2026, 12, 31, 23, 10, tzinfo=TZ), TZ, lambda t: 0.30, lambda t: 0.08, lambda t: 0.30)["month"]["battery_sign_suspect"] is False

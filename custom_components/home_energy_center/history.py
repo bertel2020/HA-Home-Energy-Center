@@ -103,7 +103,8 @@ def _hours(start: datetime, end: datetime) -> list[datetime]:
     return out
 
 
-def _totals(entries: list[tuple[datetime, Snapshot]], price_at: Callable[[datetime], float | None], feed_at: RateAt, tz: tzinfo) -> dict[str, Any] | None:
+def _totals(entries: list[tuple[datetime, Snapshot]], price_at: Callable[[datetime], float | None], feed_at: RateAt, tz: tzinfo,
+            pv_by: dict[str, float] | None = None) -> dict[str, Any] | None:
     """Energy and money of a day from hourly means (1 h at P watts = P Wh)."""
     valid = [(t, s) for t, s in entries if s.house is not None]
     if not valid:
@@ -132,6 +133,7 @@ def _totals(entries: list[tuple[datetime, Snapshot]], price_at: Callable[[dateti
         "grid_import_kwh": kwh(lambda s: s.grid_import),
         "grid_export_kwh": kwh(lambda s: s.grid_export),
         "pv_kwh": pv,
+        "pv_by": {e: round(w / 1000, 3) for e, w in pv_by.items()} if pv_by and len(pv_by) > 1 else None,
         "ev_kwh": kwh(lambda s: s.ev),
         "ev_cost_eur": round(ev_cost, 2),
         "battery_in_kwh": kwh(lambda s: s.battery_charge),
@@ -297,6 +299,15 @@ def build_timeline(
     def day_entries(day: datetime) -> list[tuple[datetime, Snapshot]]:
         return [(t, past[t][1]) for t in _hours(day, (day + timedelta(days=1)).replace(tzinfo=tz)) if t in past]
 
+    def pv_by(day: datetime) -> dict[str, float]:
+        """Wh of each PV system over the hours of a day."""
+        out: dict[str, float] = {}
+        for t in _hours(day, (day + timedelta(days=1)).replace(tzinfo=tz)):
+            if t in past:
+                for e, w in past[t][0].pv.items():
+                    out[e] = out.get(e, 0.0) + max(0.0, w or 0.0)
+        return out
+
     def fc_kwh(day: datetime) -> float | None:
         vals = [forecast_wh[t] for t in _hours(day, (day + timedelta(days=1)).replace(tzinfo=tz)) if t in forecast_wh]
         return round(sum(vals) / 1000, 2) if vals else None
@@ -314,8 +325,8 @@ def build_timeline(
         "hours": hours,
         "now_index": next((i for i, h in enumerate(hours) if h["kind"] == "now"), None),
         "totals": {
-            "yesterday": _totals(day_entries(yesterday), price_at, feed_at, tz),
-            "today": _totals(day_entries(today), price_at, feed_at, tz),
+            "yesterday": _totals(day_entries(yesterday), price_at, feed_at, tz, pv_by(yesterday)),
+            "today": _totals(day_entries(today), price_at, feed_at, tz, pv_by(today)),
         },
         "forecast": {
             "today_pv_kwh": fc_kwh(today),
@@ -446,14 +457,18 @@ def coarse_rows(times: Iterable[datetime]) -> set[datetime]:
     a restart, is not a run and stays what it is.
     """
     ordered = sorted(set(times))
+    # A row of the daily kind is a day or more from both its neighbours: the first hour after a run of days,
+    # or the last one before it, has an hour on one side and stays what it is.
+    alone = [(i == 0 or t - ordered[i - 1] >= COARSE_GAP) and (i == len(ordered) - 1 or ordered[i + 1] - t >= COARSE_GAP) for i, t in enumerate(ordered)]
     out: set[datetime] = set()
     run: list[datetime] = []
-    for t in ordered:
-        if run and t - run[-1] < COARSE_GAP:
-            if len(run) >= COARSE_MIN_ROWS:
-                out.update(run)
-            run = []
-        run.append(t)
+    for t, solo in zip(ordered, alone):
+        if solo:
+            run.append(t)
+            continue
+        if len(run) >= COARSE_MIN_ROWS:
+            out.update(run)
+        run = []
     if len(run) >= COARSE_MIN_ROWS:
         out.update(run)
     return out

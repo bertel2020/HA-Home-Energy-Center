@@ -250,6 +250,14 @@ async def test_a_month_with_one_hour_a_day_is_a_gap(hass: HomeAssistant, freezer
     assert c.longterm.info()["filled_months"] == ["2025-12"]
 
 
+def test_the_sign_hint_of_the_own_hours_stays_in_a_merged_year() -> None:
+    a = archive_month({"month": "2025-12", **ROW}, None, True)
+    own = {k: 1.0 for k in SUMS} | {"hours": 24, "self_sufficiency": 0.5, "price_est_hours": 0, "savings_eur": 1.0, "net_cost_eur": 1.0, "import_cost_eur": 1.0,
+                                    "feed_in_eur": 1.0, "self_consumption": None, "series": [], "battery_sign_suspect": True}
+    assert merge(own, [a], frozenset({"2025-12"}))["battery_sign_suspect"] is True
+    assert merge({**own, "battery_sign_suspect": False}, [a])["battery_sign_suspect"] is False and merge(None, [a])["battery_sign_suspect"] is False
+
+
 def test_months_that_only_fill_a_gap_leave_the_tariff_comparison_of_the_own_hours() -> None:
     a = archive_month({"month": "2025-12", **ROW}, None, True)
     b = archive_month({"month": "2024-01", **ROW}, None, True)
@@ -715,6 +723,12 @@ async def test_no_car_is_no_reason_to_lose_the_months(hass: HomeAssistant, freez
         again = Archive(hass)
         await again.async_load("2024-09", None, "sensor.wallbox")
         assert again.state == "ok" and again.months["2024-01"]["ev_kwh"] is None and again.ev_error
+    # Busy or too slow is for a moment: asked again soon, as a year that failed. The others are not.
+    for kind, soon in ((Failed(429), True), (Failed(409), True), (TimeoutError(), True), (OSError("gone"), False), (Failed(404, True), False)):
+        client.car_error = kind
+        soonish = Archive(hass)
+        await soonish.async_load("2024-09", None, "sensor.wallbox")
+        assert soonish.state == "ok" and soonish.partial is soon and soonish.fails == int(soon), kind
     client.car_error, client.car_status = None, "not_energy_counter"
     third = Archive(hass)
     await third.async_load("2024-09", None, "sensor.wallbox")

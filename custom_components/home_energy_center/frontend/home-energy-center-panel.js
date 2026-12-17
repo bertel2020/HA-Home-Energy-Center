@@ -402,8 +402,8 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .members li:last-child{border:0}
 .gmembers{list-style:none;margin:0;padding:0}
 .gmembers li+li{border-top:1px solid var(--rule)}
-.gmembers button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:3px 9px;width:100%;min-height:44px;padding:8px 2px;border:0;background:none;font:inherit;font-size:14px;color:var(--ink);text-align:left;cursor:pointer}
-.gmembers .ic svg{display:block;width:17px;height:17px;color:var(--c,var(--use))}
+.gmembers :is(button,.gm){display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:3px 9px;width:100%;min-height:44px;padding:8px 2px;border:0;background:none;font:inherit;font-size:14px;color:var(--ink);text-align:left;cursor:pointer}
+.gmembers .gm{cursor:default}.gmembers .ic svg{display:block;width:17px;height:17px;color:var(--c,var(--use))}
 .gmembers b{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
 .gmembers .bar{grid-column:2/4;height:4px;border-radius:99px;background:var(--surface-alt);overflow:hidden}
 .gmembers .bar i{display:block;height:100%;background:var(--c,var(--use))}
@@ -457,7 +457,7 @@ ${SETTINGS_STYLE}
   .scrim{background:rgba(6,12,18,.42)}
   .sheet{top:50%;left:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);width:min(680px,calc(100vw - 48px));max-height:min(80vh,760px);animation-name:pop}
   .sheet .stats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
-  .sheet .snav{display:grid}
+  .sheet .snav:not([hidden]){display:grid}
 }
 .sheet .snav{display:none;place-items:center}.sheet .snav svg{transform:rotate(90deg)}.sheet .snav.nx svg{transform:rotate(-90deg)}.sheet .snav[hidden]{display:none}
 @keyframes pop{from{opacity:0;transform:translate(-50%,-48%) scale(.97)}to{opacity:1;transform:translate(-50%,-50%)}}
@@ -1072,7 +1072,6 @@ class HomeEnergyCenterPanel extends HTMLElement {
       // A link leaves the page anyway; any other click outside takes the sheet's history entry away again.
       if (!inside) this._closeSheet(false, !e.composedPath().some((n) => n.tagName === "A"));
     });
-    this._global(this._covers, "change", () => this._syncModal());
     this._swipeSheet(signal);
     this._global(window, "popstate", () => {
       // Back from a dialog on top of the sheet leaves the sheet open.
@@ -1971,7 +1970,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     root.addEventListener("touchcancel", end, { signal });
   }
 
-  // While the sheet covers the page, the page behind it is out of reach for keyboard and screen readers.
+  // While the sheet is open (a dialog on the desktop too), the page behind it is out of reach for keyboard and screen readers.
   _syncModal() {
     const sheet = this.shadowRoot.querySelector(".sheet"), on = !!sheet;
     this.shadowRoot.querySelectorAll("header,main,.bnav").forEach((el) => el.toggleAttribute("inert", on));
@@ -2106,8 +2105,17 @@ class HomeEnergyCenterPanel extends HTMLElement {
     if (kind === "pv") {
       body = one("pv") + stats([this._stat(t("bal.pv"), kwh(p.pv_kwh)),
         p.self_consumption != null && p.pv_kwh > 0 ? this._stat(t("pt.selfUse"), this._pc(p.self_consumption)) : "", ...figures("pv")]);
+      // Each PV system's part, most first (the roof, the balcony plant): only when there are several.
+      const sys = this._data?.sources?.pv || [], by = p.pv_by;
+      const parts = by ? sys.map((s) => ({ s, v: by[s.id] || 0 })).filter((u) => u.v >= 0.05).sort((a, b) => b.v - a.v) : [];
+      if (parts.length > 1) {
+        const top = parts[0].v, known = parts.reduce((a, u) => a + u.v, 0);
+        body += `<h4>${esc(t("pt.pvParts"))}</h4><ul class="gmembers">${parts.map(({ s, v }) => `<li><div class="gm"><span class="ic">${icon(ICONS[s.sym] ? s.sym : guessPv(s.name, s.id))}</span><span class="nm">${esc(s.name)}</span><b>${esc(kwh(v))}</b>`
+          + `<span class="bar" aria-hidden="true"><i style="width:${(v / top * 100).toFixed(1)}%;--c:var(--pv)"></i></span><small>${esc(this._pc(v / known))}</small></div></li>`).join("")}</ul>`
+          + (p.pv_kwh - known > Math.max(1, p.pv_kwh * 0.03) ? `<p class="sub">${esc(t("pt.pvPartsGap"))}</p>` : "");
+      }
     } else if (kind === "bat") {
-      body = one("bat_out") + stats([this._stat(t("bal.batOut"), kwh(p.battery_out_kwh || 0)), this._stat(t("pt.charged"), kwh(p.battery_in_kwh || 0)), ...figures("bat_out")]);
+      body = (chart((r) => ({ sun: r.bat_out || 0, exp: r.bat_in || 0 }), { own: false, single: [col, name], down: ["bat-in", "pt.charged"] }) || `<p class="sub">${esc(t("pt.none"))}</p>`) + stats([this._stat(t("bal.batOut"), kwh(p.battery_out_kwh || 0)), this._stat(t("pt.charged"), kwh(p.battery_in_kwh || 0)), ...figures("bat_out")]);
     } else if (kind === "grid" || kind === "feed") {
       const feed = kind === "feed", sum = feed ? p.grid_export_kwh : p.grid_import_kwh, eur = feed ? p.feed_in_eur : x.cost;
       body = one(feed ? "exp" : "imp") + stats([this._stat(t(name), kwh(sum)), eur != null ? this._stat(t(feed ? "pt.earned" : "pt.cost"), this._money(eur)) : "",
@@ -2381,7 +2389,8 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const root = this.shadowRoot, k = this._sheetK;
     const keys = [];
     root.querySelectorAll(":is(#map,#ribbons,#today,#day,#balance,#ahead) [data-k]").forEach((el) => {
-      if (el.closest(".sheet") || (el.dataset.act && el.dataset.act !== "ahead") || !el.offsetParent) return;
+      // SVG nodes (the ribbons' view) have no offsetParent, so what shows is told by its boxes; the ribbons themselves are no tile.
+      if (el.closest(".sheet") || el.classList.contains("rib") || (el.dataset.act && el.dataset.act !== "ahead") || !el.getClientRects().length) return;
       if (!keys.includes(el.dataset.k)) keys.push(el.dataset.k);
     });
     const i = keys.indexOf(k);
@@ -3611,7 +3620,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
   // Stacked bars (sun, battery, grid) above a base line, feed-in below it. Stretches to the card
   // width; labels stay HTML so they are not distorted. `items` may hold null for gaps.
   // bands: hour ranges { a, z, cls } shaded behind the bars; ticks: { i, label } marks between hours.
-  _bars(items, { axis = [], marks = null, tip = () => "", key = "bars", bands = [], ticks = [], line = null, own = true, single = null } = {}) {
+  _bars(items, { axis = [], marks = null, tip = () => "", key = "bars", bands = [], ticks = [], line = null, own = true, single = null, down = null } = {}) {
     const n = items.length;
     if (!n || !items.some((x) => x && x.sun + x.bat + x.grid + x.exp > 0)) return "";
     const up = Math.max(0.001, ...items.map((x) => (x ? x.sun + x.bat + x.grid : 0)), ...(line || []).map((v) => v || 0));
@@ -3630,7 +3639,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
         y -= hh;
         r += `<rect x="${i * W + 1.5}" y="${y.toFixed(2)}" width="${W - 3}" height="${hh.toFixed(2)}" style="fill:var(--${single && c === "pv" ? single[0] : c})"/>`;
       }
-      if (x.exp > 0) r += `<rect x="${i * W + 1.5}" y="${base}" width="${W - 3}" height="${(x.exp * unit).toFixed(2)}" style="fill:var(--ret)"/>`;
+      if (x.exp > 0) r += `<rect x="${i * W + 1.5}" y="${base}" width="${W - 3}" height="${(x.exp * unit).toFixed(2)}" style="fill:var(--${down ? down[0] : "ret"})"/>`;
       g += `<g class="${x.fc ? "fc" : ""}">${r}</g>`;
     });
     // The PV power as a line over the bars. Only around the sunny hours, so it does not lie on the
@@ -3648,7 +3657,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
         const x = items[i];
         if (!x) return null;
         const tot = x.sun + x.bat + x.grid;
-        const rows = (single ? [[single[0], t(single[1]), x.sun]] : [["pv", t("n.sun"), x.sun], ["bat", t("n.bat"), x.bat], ["grid", t("n.grid"), x.grid], ["ret", t("n.feedIn"), x.exp]])
+        const rows = (single ? [[single[0], t(single[1]), x.sun], ...(down ? [[down[0], t(down[1]), x.exp]] : [])] : [["pv", t("n.sun"), x.sun], ["bat", t("n.bat"), x.bat], ["grid", t("n.grid"), x.grid], ["ret", t("n.feedIn"), x.exp]])
           .filter((r) => r[2] > 0.0005).map(([c, l, v]) => [c, l, kwh(v)]);
         // An hour's kWh is its mean kW.
         if (path && line[i] > 0.0005) rows.unshift(["pvl", t("chart.pvPower"), this._fmt(line[i] * 1000)]);
@@ -3662,7 +3671,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const sum = t("chart.sum", { total: kwh(tots.reduce((a, b) => a + b, 0)), peak: kwh(tots[pk] || 0), at: tip(Math.max(pk, 0)) });
     // Only what the chart holds: a source with nothing in it is left out.
     const has = (k) => items.some((x) => x?.[k] > 0);
-    const legend = single ? [single] : [["pv", "n.sun", "sun"], ["bat", "n.bat", "bat"], ["grid", "n.grid", "grid"]].filter(([, , k]) => has(k)).concat(dn > 0 ? [["ret", "n.feedIn"]] : []);
+    const legend = single ? [single, ...(down && dn > 0 ? [down] : [])] : [["pv", "n.sun", "sun"], ["bat", "n.bat", "bat"], ["grid", "n.grid", "grid"]].filter(([, , k]) => has(k)).concat(dn > 0 ? [["ret", "n.feedIn"]] : []);
     const fcl = items.some((x) => x?.fc) ? `<span class="fcl"><i style="--c:var(--${has("grid") ? "grid" : "pv"})"></i>${esc(t("bat.forecast"))}</span>` : "";
     return `<div class="chart"><span class="ymax" aria-hidden="true">${esc(kwh(up))}</span><svg viewBox="0 0 ${n * W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(t("chart.aria") + ". " + sum)}" data-hv="${key}">`
       + `${g}<line x1="0" x2="${n * W}" y1="${base}" y2="${base}" vector-effect="non-scaling-stroke" style="stroke:var(--rule-strong)"/></svg>`

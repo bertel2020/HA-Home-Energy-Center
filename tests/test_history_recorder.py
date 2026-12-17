@@ -12,7 +12,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
 
 from custom_components.home_energy_center.const import DOMAIN
-from custom_components.home_energy_center.history import meter_series
+from custom_components.home_energy_center.history import coarse_rows, meter_series
 
 from .recorder import import_statistics
 from .test_init import MAPPING, _states
@@ -233,7 +233,23 @@ def test_a_counter_with_one_row_a_day_gives_no_hours() -> None:
 
 
 def test_coarse_rows_need_a_run() -> None:
-    from custom_components.home_energy_center.history import coarse_rows
     t0 = dt_util.as_utc(dt_util.start_of_local_day())
     assert coarse_rows([t0, t0 + timedelta(days=3)]) == set()
     assert len(coarse_rows([t0 + timedelta(days=i) for i in range(4)])) == 4
+
+
+def test_coarse_rows_are_told_from_hours_at_the_edges_of_a_run() -> None:
+    t0 = dt_util.as_utc(dt_util.start_of_local_day())
+    day, hour = timedelta(days=1), timedelta(hours=1)
+    days = [t0 + day * i for i in range(4)]
+    # Exactly three days are a run, two are not.
+    assert len(coarse_rows(days[:3])) == 3 and coarse_rows(days[:2]) == set()
+    # Days that turn into hours: the first hour is an hour, not a day. The same the other way round.
+    into_hours = days + [days[-1] + day + hour * i for i in range(5)]
+    assert coarse_rows(into_hours) == set(days)
+    from_hours = [t0 + hour * i for i in range(5)] + [t0 + hour * 4 + day * (i + 1) for i in range(4)]
+    assert coarse_rows(from_hours) == set(from_hours[5:])
+    # A day apart across the clock change (23 hours) still counts as a day.
+    assert len(coarse_rows([t0, t0 + timedelta(hours=23), t0 + timedelta(hours=47)])) == 3
+    # Hourly rows are no run.
+    assert coarse_rows([t0 + hour * i for i in range(30)]) == set()

@@ -16,18 +16,27 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    CONF_BASE_FEE, CONF_DYN_BASE_FEE, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, CONF_DYN_VAT, CONF_GRID_POWER, CONF_HOUSE_POWER,
+    CONF_BASE_FEE, CONF_BATTERY_CAPACITY, CONF_DYN_BASE_FEE, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, CONF_DYN_VAT, CONF_GRID_POWER, CONF_HOUSE_POWER,
     CONF_PRICE_ENTITY, DEFAULT_DYN_SURCHARGE_CT, DEFAULT_DYN_VAT, PRICE_UNITS,
 )
 from .history import Series, _hours, _inputs_at, _power_ids, async_statistics, price_function
 from .longterm import SUMS, View, merge, month_start
 from .model import compute
+from .roles import all_pv
 from .rates import RateAt, Tariffs
 from .tariff import MONTH_H
 
-SIGN_MIN_HOURS, SIGN_MIN_KWH = 720, 50.0
+SIGN_MIN_HOURS, SIGN_MIN_KWH, SIGN_MIN_CYCLES = 720, 50.0, 3
 
 PriceAt = Callable[[datetime], float | None]
+
+
+def _capacity(conf: dict[str, Any]) -> float:
+    """The storage's capacity in kWh, 0 when it is not given."""
+    try:
+        return max(0.0, float(conf.get(CONF_BATTERY_CAPACITY) or 0))
+    except (TypeError, ValueError):
+        return 0.0
 
 
 def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end: datetime,
@@ -38,6 +47,8 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
     acc = dict.fromkeys(("house", "imp", "exp", "pv", "own", "ev", "bat_in", "bat_out", "imp_cost", "revenue", "no_pv_cost",
                          "ev_cost", "fix_cov", "dyn_cov", "dyn_kwh"), 0.0)
     hours = dyn_hours = est_hours = 0
+    pvs = all_pv(conf)
+    by_pv = dict.fromkeys(pvs, 0.0)
     known = getattr(price_at, "known", lambda t: True)
     for t in _hours(start, end):
         if skip and skip(t):
@@ -53,6 +64,8 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
         acc["imp"] += kwh(snap.grid_import)
         acc["exp"] += kwh(snap.grid_export)
         acc["pv"] += kwh(snap.pv_total)
+        for e in pvs:
+            by_pv[e] += kwh(max(0.0, means.get(e, {}).get(t) or 0.0))
         acc["own"] += kwh(snap.pv_to_house + snap.battery_to_house)
         acc["ev"] += kwh(snap.ev)
         acc["bat_in"] += kwh(snap.battery_charge)
@@ -93,11 +106,15 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
         "grid_import_kwh": r(acc["imp"]),
         "grid_export_kwh": r(acc["exp"]),
         "pv_kwh": r(acc["pv"]),
+        # Each PV system's part, when there are several (the roof and the balcony plant, say).
+        "pv_by": {e: r(v) for e, v in by_pv.items()} if len(pvs) > 1 else None,
         "ev_kwh": r(acc["ev"]),
         "battery_in_kwh": r(acc["bat_in"]),
         "battery_out_kwh": r(acc["bat_out"]),
-        # Weeks of charging and not once discharging: the storage's sign switch is most likely the wrong way round.
-        "battery_sign_suspect": hours >= SIGN_MIN_HOURS and acc["bat_out"] < 0.5 and acc["bat_in"] >= SIGN_MIN_KWH,
+        # Weeks of charging and not once discharging: the storage's sign switch is most likely the wrong way round
+        # (or the sensor gives one direction only). Charged at least three times its capacity, when that is known,
+        # so that a storage kept full from the grid over a month of standby does not count.
+        "battery_sign_suspect": hours >= SIGN_MIN_HOURS and acc["bat_out"] < 0.5 and acc["bat_in"] >= max(SIGN_MIN_KWH, SIGN_MIN_CYCLES * _capacity(conf)),
         "self_sufficiency": r(acc["own"] / acc["house"], 3) if acc["house"] > 0 else None,
         "self_consumption": r(max(0.0, acc["pv"] - acc["exp"]) / acc["pv"], 3) if acc["pv"] > 0 else None,
         "import_cost_eur": r(acc["imp_cost"], 2),

@@ -127,6 +127,9 @@ def merge(own: dict[str, Any] | None, months: list[dict[str, Any]], fill: frozen
     return {
         **total, **money, "partial": partial,
         "hours": sum(p["hours"] for p in parts),
+        # Only the own statistics know each PV system apart; the months from Zeitarchiv have the sum.
+        "pv_by": own.get("pv_by") if own else None,
+        "battery_sign_suspect": bool(own and own.get("battery_sign_suspect")),  # of the own hours, the only ones it can be told of
         "price_est_hours": own["price_est_hours"] if own else 0,
         "price_flat": own.get("price_flat") if own else None,
         "self_sufficiency": round(min(1.0, sum(p["own_kwh"] for p in parts) / house), 3) if house > 0 else None,
@@ -198,6 +201,7 @@ class Archive:
         self._until: str | None = None
         self._ev: str | None = None  # the wallbox meter the months were read with
         self.ev_error: str | None = None  # why the car's figures are missing: the kind of error only
+        self._ev_retry = False  # the car's months could not be had for now, which is worth asking again for soon
         self.ev_months = 0
         self._at = 0.0
         self._lock = asyncio.Lock()
@@ -256,7 +260,7 @@ class Archive:
             if zone != self.zone:
                 self.zone = zone
                 self.version += 1
-            partial = state == "partial"
+            partial = state == "partial" or (state == "ok" and self._ev_retry)
             if partial:
                 state = "ok"
                 if self._until == until:
@@ -293,6 +297,8 @@ class Archive:
             except Exception as err:  # noqa: BLE001 - its error classes are its own
                 _LOGGER.debug("Zeitarchiv gave no car for %s: %s", year, err)
                 status = getattr(err, "status", None)
+                # Busy, not ready or too slow is for a moment: the next load asks again soon (as with a year that failed).
+                self._ev_retry = self._ev_retry or status in (409, 429) or isinstance(err, TimeoutError)
                 self.ev_error = "unsupported" if getattr(err, "route_missing", False) else f"{type(err).__name__} {status}" if status else type(err).__name__
                 return None
             if closed(year, now) and year_kept(years, year) and compatible(got) and got.get("status") == "ok":
@@ -319,6 +325,7 @@ class Archive:
         ask_ev = getattr(client, "get_energy_entity", None) if ev else None
         self.ev_error = None if not ev or callable(ask_ev) else "unsupported"
         self.ev_months = 0
+        self._ev_retry = False
         ev_off = not callable(ask_ev)
         saved = self._saved if self._saved is not None else {}
         if saved.get("entry") != entry.entry_id or saved.get("spec") != SPEC_VERSION:

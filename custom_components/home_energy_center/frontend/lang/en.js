@@ -226,7 +226,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "sh.sunGoes": "Where solar goes right now", "sh.nothing": "drawing nothing", "sh.comesFrom": "Power comes from",
   "sh.soc": "Charge level", "sh.target": "Charge target", "sh.mode": "Charging mode", "sh.contains": "Included",
   "sh.restExplain": "Everything the home uses that no device with its own meter accounts for.",
-  "sh.plan": "Charging plan", "sh.history": "History in Home Assistant", "sh.prev": "Previous tile", "sh.next": "Next tile",
+  "sh.plan": "Charging plan", "sh.history": "History in Home Assistant", "pt.pvParts": "By system", "pt.pvPartsGap": "Only your own measurements know the systems apart; months from Zeitarchiv are not included.", "sh.prev": "Previous tile", "sh.next": "Next tile",
   "sh.batAria": ({ p }) => `Battery ${p}`, reserve: ({ p }) => `Reserve ${p}`, "bat.max": ({ p }) => `Max ${p}`, "bat.limMin": "Minimum charge", "bat.limMax": "Maximum charge",
 
   "car.state.charging": "charging", "car.state.plugged": "plugged in", "car.state.unplugged": "not plugged in",
@@ -510,7 +510,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "set.err.duplicate": "This sensor is already assigned to another role.",
   "set.err.needs_enable": "The charging current needs a switch or a button to start.", "set.err.needs_current": "Starting needs the wallbox's charging current.", "set.err.needs_disable": "A start button needs a button to stop.",
   "chart.own": ({ p }) => `${p} % own power`, "chart.aria": "Energy by source", "chart.sum": ({ total, peak, at }) => `Total ${total}, peak ${peak} (${at})`, "sched.sum": ({ total, peak, at }) => `Total ${total}, peak ${peak} (${at})`, "soc.sum": ({ min, max }) => `Charge between ${min} and ${max}`,
-  "bal.cmp": ({ d, m }) => (d > 0 ? `${d} points more than in ${m}` : `${-d} points less than in ${m}`), "bal.own": ({ p }) => `${p} own power`, "bal.since": ({ x }) => `recorded since ${x}`, "bal.batSign": "Never discharges: check the sign", "bal.batSign": "Never discharges: check the sign", "bal.batOut": "From the battery", "bal.batIn": ({ x }) => `${x} charged`, "bal.none": "none", "day.saveToday": ({ x }) => `Solar has saved ${x} so far today`, "day.saveYesterday": ({ x }) => `Solar saved ${x} yesterday`,
+  "bal.cmp": ({ d, m }) => (d > 0 ? `${d} points more than in ${m}` : `${-d} points less than in ${m}`), "bal.own": ({ p }) => `${p} own power`, "bal.since": ({ x }) => `recorded since ${x}`, "bal.batSign": "Never discharges: check the sign", "bal.batOut": "From the battery", "bal.batIn": ({ x }) => `${x} charged`, "bal.none": "none", "day.saveToday": ({ x }) => `Solar has saved ${x} so far today`, "day.saveYesterday": ({ x }) => `Solar saved ${x} yesterday`,
 
   // ---------- charging plan ----------
   "sched.title": "Charge when needed", "sched.about": "Works out from the solar forecast, power prices and wallbox power when the car charges so it reaches the goal by the next departure. Departures come from the weekly plan or from a single day with its own time. Solar power costs the feed-in tariff it would have earned. Calculated without charging losses.",

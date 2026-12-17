@@ -235,7 +235,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "sh.sunGoes": "Die Sonne geht gerade an", "sh.nothing": "zieht gerade nichts", "sh.comesFrom": "Strom kommt von",
   "sh.soc": "Ladestand", "sh.target": "Ladeziel", "sh.mode": "Lademodus", "sh.contains": "Enthalten",
   "sh.restExplain": "Alles, was das Haus verbraucht und kein Gerät mit eigenem Zähler erklärt.",
-  "sh.plan": "Ladeplan", "sh.history": "Verlauf in Home Assistant", "sh.prev": "Vorherige Kachel", "sh.next": "Nächste Kachel",
+  "sh.plan": "Ladeplan", "sh.history": "Verlauf in Home Assistant", "pt.pvParts": "Nach Anlage", "pt.pvPartsGap": "Die Aufteilung kennen nur die eigenen Messwerte; Monate aus dem Zeitarchiv sind nicht enthalten.", "sh.prev": "Vorherige Kachel", "sh.next": "Nächste Kachel",
   "sh.batAria": ({ p }) => `Akku ${p}`, reserve: ({ p }) => `Reserve ${p}`, "bat.max": ({ p }) => `Max. ${p}`, "bat.limMin": "Mindestladestand", "bat.limMax": "Höchstladestand",
 
   // ---------- car and battery ----------
@@ -523,7 +523,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "set.err.duplicate": "Dieser Sensor ist schon in einer anderen Rolle eingetragen.",
   "set.err.needs_enable": "Zum Ladestrom gehört ein Schalter oder eine Taste zum Starten.", "set.err.needs_current": "Zum Starten gehört der Ladestrom der Wallbox.", "set.err.needs_disable": "Zur Start-Taste gehört eine Taste zum Stoppen.",
   "chart.own": ({ p }) => `${p} % eigener Strom`, "chart.aria": "Energie nach Herkunft", "chart.sum": ({ total, peak, at }) => `Gesamt ${total}, Höchstwert ${peak} (${at})`, "sched.sum": ({ total, peak, at }) => `Gesamt ${total}, Höchstwert ${peak} (${at})`, "soc.sum": ({ min, max }) => `Ladestand zwischen ${min} und ${max}`,
-  "bal.cmp": ({ d, m }) => (d > 0 ? `${d} Punkte mehr als im ${m}` : `${-d} Punkte weniger als im ${m}`), "bal.own": ({ p }) => `${p} eigener Strom`, "bal.since": ({ x }) => `erfasst seit ${x}`, "bal.batSign": "Nie entladen: Vorzeichen prüfen", "bal.batSign": "Nie entladen: Vorzeichen prüfen", "bal.batOut": "Aus dem Akku", "bal.batIn": ({ x }) => `${x} geladen`, "bal.none": "keine", "day.saveToday": ({ x }) => `Heute hat die Sonne bisher ${x} gespart`, "day.saveYesterday": ({ x }) => `Gestern hat die Sonne ${x} gespart`,
+  "bal.cmp": ({ d, m }) => (d > 0 ? `${d} Punkte mehr als im ${m}` : `${-d} Punkte weniger als im ${m}`), "bal.own": ({ p }) => `${p} eigener Strom`, "bal.since": ({ x }) => `erfasst seit ${x}`, "bal.batSign": "Nie entladen: Vorzeichen prüfen", "bal.batOut": "Aus dem Akku", "bal.batIn": ({ x }) => `${x} geladen`, "bal.none": "keine", "day.saveToday": ({ x }) => `Heute hat die Sonne bisher ${x} gespart`, "day.saveYesterday": ({ x }) => `Gestern hat die Sonne ${x} gespart`,
 
   // ---------- charging plan ----------
   "sched.title": "Laden nach Bedarf", "sched.about": "Rechnet aus Sonnenprognose, Strompreisen und Wallbox-Leistung, wann das Auto lädt, damit es zur nächsten Abfahrt das Ziel erreicht. Abfahrten kommen aus dem Wochenplan oder von einem einzelnen Tag mit eigener Zeit. Sonnenstrom kostet dabei die entgangene Einspeisevergütung. Gerechnet ohne Ladeverluste.",
