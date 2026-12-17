@@ -61,13 +61,25 @@ async def test_history_from_statistics(hass: HomeAssistant, hass_ws_client) -> N
     assert "tips" in entry.runtime_data.payload()
 
 
-async def test_yield_comes_from_the_inverters_counter(hass: HomeAssistant, hass_ws_client) -> None:
+def _after_the_first_hour(freezer) -> None:
+    """In the first hour of the day today's only hour is still running and has no statistics yet.
+
+    Called after the websocket login: a clock set before it would let the token expire.
+    """
+    now = dt_util.now()
+    if now.hour < 2:
+        freezer.move_to(now.replace(hour=12, minute=30))
+
+
+async def test_yield_comes_from_the_inverters_counter(hass: HomeAssistant, hass_ws_client, freezer) -> None:
     _states(hass)
     hass.states.async_set("sensor.total", "130", {"unit_of_measurement": "kWh", "state_class": "total_increasing"})
     entry = MockConfigEntry(domain=DOMAIN, data={**MAPPING, "pv_extras": {"sensor.roof": {"energy": "sensor.total"}}})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+    _after_the_first_hour(freezer)
 
     today = dt_util.start_of_local_day()
     # One hour yesterday, one today: the counter rose by 4 and then by 3 kWh.
@@ -79,7 +91,6 @@ async def test_yield_comes_from_the_inverters_counter(hass: HomeAssistant, hass_
     }, rows)
     await async_wait_recording_done(hass)
 
-    client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": "home_energy_center/history"})
     res = (await client.receive_json())["result"]
     got = res["pv_yield"]["sensor.roof"]
@@ -88,7 +99,7 @@ async def test_yield_comes_from_the_inverters_counter(hass: HomeAssistant, hass_
     assert got["month"] == (3.0 if today.day == 1 else 7.0)
 
 
-async def test_a_devices_counter_gives_its_use_and_grid_costs(hass: HomeAssistant, hass_ws_client) -> None:
+async def test_a_devices_counter_gives_its_use_and_grid_costs(hass: HomeAssistant, hass_ws_client, freezer) -> None:
     _states(hass)
     hass.states.async_set("sensor.heat_total", "50", {"unit_of_measurement": "kWh", "state_class": "total_increasing"})
     entry = MockConfigEntry(domain=DOMAIN, data=MAPPING)
@@ -96,6 +107,7 @@ async def test_a_devices_counter_gives_its_use_and_grid_costs(hass: HomeAssistan
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     client = await hass_ws_client(hass)
+    _after_the_first_hour(freezer)
 
     async def send(meters):
         await client.send_json_auto_id({"type": "home_energy_center/config/set", "config": {**MAPPING, "consumer_meters": meters}})
