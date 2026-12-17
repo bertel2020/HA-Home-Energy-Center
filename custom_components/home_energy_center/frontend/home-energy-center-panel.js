@@ -4099,7 +4099,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
   _tarArrow() {
     const box = this.shadowRoot.getElementById("tariff"), tile = this._tarOpen && box.querySelector(`.stat[data-k="${this._tarOpen}"]`), det = box.querySelector(".tardet");
     if (!tile || !det) return;
-    det.style.setProperty("--ax", `${Math.max(14, tile.getBoundingClientRect().left - det.getBoundingClientRect().left + tile.offsetWidth / 2 - 6)}px`);
+    det.style.setProperty("--ax", `${Math.max(14, tile.getBoundingClientRect().left - det.getBoundingClientRect().left + tile.offsetWidth / 2 - 8)}px`);
   }
 
   _renderBalance() {

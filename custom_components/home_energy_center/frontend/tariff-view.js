@@ -22,8 +22,8 @@ export const TARIFF_STYLE = `
 #tariff button.stat .go{position:absolute;right:10px;top:12px;color:var(--faint);transition:transform .2s}
 #tariff button.stat[aria-expanded=true] .go{transform:rotate(180deg);color:var(--c)}
 .tarhint{margin:10px 0 0;font-size:12.5px;color:var(--faint)}
-.tardet{position:relative;margin-top:12px;padding:16px 18px;border-radius:14px;border:1px solid var(--rule);background:var(--surface)}
-.tardet::before{content:"";position:absolute;top:-7px;left:var(--ax,40px);width:12px;height:12px;background:var(--surface);border-left:1px solid var(--rule);border-top:1px solid var(--rule);transform:rotate(45deg)}
+.tardet{--line:color-mix(in srgb,var(--c,var(--mute)) 60%,var(--rule-strong));position:relative;margin-top:14px;padding:16px 18px;border-radius:14px;border:1px solid var(--line);background:color-mix(in srgb,var(--c,var(--mute)) 6%,var(--surface))}
+.tardet::before{content:"";position:absolute;top:-9px;left:var(--ax,40px);width:16px;height:16px;background:color-mix(in srgb,var(--c,var(--mute)) 6%,var(--surface));border-left:1px solid var(--line);border-top:1px solid var(--line);border-top-left-radius:3px;transform:rotate(45deg)}
 .tardet h4{margin:0 34px 8px 0;font-size:15px;font-weight:650}
 .tardet p{margin:0 0 10px;font-size:13.5px;color:var(--mute);max-width:760px}.tardet p b{color:var(--ink);font-weight:600}
 .tardet .dx{position:absolute;right:8px;top:8px}
@@ -177,7 +177,8 @@ function details(x, c) {
     h = `<h4>${esc(t("tar.dMonths", { n: cheap.length, of: ms.length }))}</h4><div class="tarcols"><div><p>${cheap.length ? t("tar.dMonthsText", { m: cheap.slice(0, 4).map((m) => `<b>${esc(name(m))}</b> (${esc(c.signed(m.delta_eur))})`).join(", ") }) : esc(t("tar.dMonthsNone"))}</p></div>`
       + facts(dear.filter((m) => m.delta_eur > 0).map((m) => [c.ym(m.k, { month: "long", year: "numeric" }), c.signed(m.delta_eur), "tarup"])) + `</div>`;
   }
-  return `<div class="tardet" role="region">${close}${h}</div>`;
+  const col = { time: "warnc", level: "grid", below: "accent", months: "ok" }[c.open];
+  return `<div class="tardet" role="region" style="--c:var(--${col})">${close}${h}</div>`;
 }
 
 function hoursSvg(prof, c) {
