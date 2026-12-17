@@ -522,9 +522,10 @@ async def async_statistics(
                 for r in items
                 if r.get("mean") is not None
             }
-    # A grid power sensor with one row a day gives the mean of the day, not of its hour.
-    if (grid_id := conf.get(CONF_GRID_POWER)) in out and (coarse := coarse_rows(out[grid_id])):
-        out[grid_id] = {t: w for t, w in out[grid_id].items() if t not in coarse}
+            # A power sensor with one row a day gives the mean of the day, not of its hour.
+            # Not for the others (charge, price): a daily value of those is still what it says.
+            if ids is power and (coarse := coarse_rows(out[eid])):
+                out[eid] = {t: w for t, w in out[eid].items() if t not in coarse}
     if meters := set(_grid_meters(conf)):
         # One hour more in front, to tell a gap from the start of the range.
         rows = await get_instance(hass).async_add_executor_job(

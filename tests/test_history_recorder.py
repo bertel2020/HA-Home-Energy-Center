@@ -12,7 +12,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
 
 from custom_components.home_energy_center.const import DOMAIN
-from custom_components.home_energy_center.history import coarse_rows, meter_series
+from custom_components.home_energy_center.history import async_statistics, coarse_rows, meter_series
 
 from .recorder import import_statistics
 from .test_init import MAPPING, _states
@@ -253,3 +253,27 @@ def test_coarse_rows_are_told_from_hours_at_the_edges_of_a_run() -> None:
     assert len(coarse_rows([t0, t0 + timedelta(hours=23), t0 + timedelta(hours=47)])) == 3
     # Hourly rows are no run.
     assert coarse_rows([t0 + hour * i for i in range(30)]) == set()
+
+
+async def test_a_power_sensor_with_one_row_a_day_gives_no_hours(hass: HomeAssistant) -> None:
+    """Not only the grid: the house and the roof too; a charge with one row a day is kept."""
+    start = dt_util.as_utc(dt_util.start_of_local_day()) - timedelta(days=8)
+
+    def put(eid: str, unit: str, rows: list, mean: bool = True) -> None:
+        import_statistics(hass, {
+            "has_mean": mean, "has_sum": False, "name": None, "source": "recorder",
+            "statistic_id": eid, "unit_of_measurement": unit,
+        }, rows)
+
+    days = [{"start": start + timedelta(days=i), "mean": 2.0, "min": 2.0, "max": 2.0} for i in range(5)]
+    hours = [{"start": start + timedelta(hours=i), "mean": 1.0, "min": 1.0, "max": 1.0} for i in range(30)]
+    put("sensor.house", "kW", days)
+    put("sensor.roof", "kW", hours)
+    put("sensor.soc", "%", [{**r, "mean": 50.0} for r in days])
+    await async_wait_recording_done(hass)
+
+    conf = {**MAPPING, "battery_soc": "sensor.soc"}
+    out = await async_statistics(hass, conf, start, start + timedelta(days=8), {"sensor.house", "sensor.roof"}, {"sensor.soc"})
+    assert out["sensor.house"] == {}
+    assert len(out["sensor.roof"]) == 30
+    assert len(out["sensor.soc"]) == 5
