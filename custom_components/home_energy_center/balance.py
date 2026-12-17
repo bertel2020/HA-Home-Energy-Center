@@ -246,8 +246,10 @@ async def async_get_period(hass: HomeAssistant, coordinator: Any, longterm: View
     label = lambda t: t.strftime("%Y-%m" if unit == "month" else "%Y")  # noqa: E731
     before = None
     # The running one up to the same day: Zeitarchiv's whole months cannot answer that.
-    if period and (offset or year_earlier(start) >= month_start(longterm.cut)):
-        to = year_earlier(end if offset else now.replace(minute=0, second=0, microsecond=0))
+    to = year_earlier(end if offset else now.replace(minute=0, second=0, microsecond=0))
+    # A gap filled from Zeitarchiv is a whole month: it cannot be taken up to the same day either.
+    cut_short = not offset and to.strftime("%Y-%m") in longterm.fill and to != month_start(to.strftime("%Y-%m"))
+    if period and not cut_short and (offset or year_earlier(start) >= month_start(longterm.cut)):
         before = before_totals(period, await _async_whole(hass, coordinator, longterm, year_earlier(start), to, unit), label(year_earlier(start)))
     first = longterm.first
     return {

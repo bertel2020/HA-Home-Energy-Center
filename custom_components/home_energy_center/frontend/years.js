@@ -35,10 +35,14 @@ const month = (k, lang, o = { month: "long", year: "numeric" }) => new Date(`${k
 /** The line that says which months come from Zeitarchiv; "" when none do. */
 export function sourceLine(a, lang) {
   if (!a) return "";
+  // Months that fill a gap are named apart; from/to then speak of the months in front of the own statistics.
+  const fill = a.fill || [], lead = (a.keys || []).filter((k) => !fill.includes(k));
+  const fillLine = fill.length ? `<p class="srcl">${uiIcon("history", 17)}<span>${esc(t("yrs.fill", { list: fill.map((k) => month(k, lang)).join(", ") }))}</span></p>` : "";
+  if (fill.length && !lead.length) return fillLine;
   const one = a.from === a.to;
   const from = month(a.from, lang, a.from.slice(0, 4) === a.to.slice(0, 4) ? { month: "long" } : undefined);
   const text = a.all ? t("yrs.src") : one ? t("yrs.srcOne", { m: month(a.to, lang) }) : t("yrs.srcPart", { from, to: month(a.to, lang) });
-  return `<p class="srcl">${uiIcon("history", 17)}<span>${esc(text)}</span></p>`;
+  return `<p class="srcl">${uiIcon("history", 17)}<span>${esc(text)}</span></p>${fillLine}`;
 }
 
 // Why earlier years may be missing. What only an administrator can change is said to them alone.

@@ -123,10 +123,10 @@ def test_a_sum_without_one_price_is_no_sum() -> None:
     assert next_month("2024-12") == "2025-01" and next_month("2024-08") == "2024-09"
 
 
-async def _setup(hass: HomeAssistant, freezer, start: datetime | None, hole: tuple[datetime, datetime] | None = None):
+async def _setup(hass: HomeAssistant, freezer, start: datetime | None, hole: tuple[datetime, datetime] | None = None, today: str = "2026-03-10 11:30:00+00:00"):
     await hass.config.async_set_time_zone("Europe/Berlin")
     await hass.config.async_update(currency="EUR")
-    freezer.move_to("2026-03-10 11:30:00+00:00")
+    freezer.move_to(today)
     for eid, w in (("sensor.grid", "100"), ("sensor.roof", "0")):
         hass.states.async_set(eid, w, {"unit_of_measurement": "W", "device_class": "power"})
     entry = MockConfigEntry(domain=DOMAIN, data={"grid_power": "sensor.grid", "pv_power": ["sensor.roof"], "price": 30, "feed_in": 8})
@@ -193,12 +193,38 @@ async def test_a_month_with_a_gap_in_the_statistics_comes_from_zeitarchiv(hass: 
     assert y25["archive"]["fill"] == ["2025-12"]
     # September to November and the 4 days are not counted twice: the month comes whole from Zeitarchiv.
     assert y25["house_kwh"] == pytest.approx(8 * 400 + 400 + (91 * 24 + 1) * 1.5, abs=2)
-    assert y25["archive"]["keys"][-1] == "2025-12" and y25["archive"]["to"] == "2025-12"
+    assert y25["archive"]["keys"][-1] == "2025-12" and y25["archive"]["to"] == "2025-08"
     assert [x["k"] for x in y25["series"]] == [f"2025-{m:02d}" for m in range(1, 13)]
     assert y26["archive"] is None and c.longterm.info()["filled_months"] == ["2025-12"]
     month = await c.async_balance_period("month", -3)
     assert month["label"] == "2025-12" and month["period"]["house_kwh"] == 400 and month["period"]["archive"]["all"]
     assert (await c.async_balance_period("month", -4))["period"].get("archive") is None  # November is its own
+
+
+async def test_the_year_before_is_not_compared_with_a_gap_month_taken_whole(hass: HomeAssistant, freezer) -> None:
+    zeitarchiv(hass, Client())
+    # March 2025 is a gap; it is 30 March 2026 now, and 30 days of last March cannot be had from a whole month
+    # (87 days of this year against 90 would pass for the same span).
+    c = await _setup(hass, freezer, datetime(2025, 1, 1, tzinfo=TZ), (datetime(2025, 3, 5, tzinfo=TZ), datetime(2025, 4, 1, tzinfo=TZ)),
+                     "2026-03-30 11:30:00+00:00")
+    assert c.longterm.info()["filled_months"] == []  # not looked at before the balance is
+    running = await c.async_balance_period("year", 0)
+    assert c.longterm.info()["filled_months"] == ["2025-03"]
+    assert running["before"] is None
+    assert (await c.async_balance_period("year", -1))["period"]["archive"]["fill"] == ["2025-03"]
+
+
+async def test_a_gap_year_that_cannot_be_read_does_not_cost_the_early_months(hass: HomeAssistant, freezer) -> None:
+    client = Client()
+    client.fail_years = {2026}
+    zeitarchiv(hass, client)
+    # A gap in February of this year, which Zeitarchiv cannot give now; the months before Home Assistant it can.
+    c = await _setup(hass, freezer, datetime(2024, 9, 1, tzinfo=TZ), (datetime(2026, 2, 5, tzinfo=TZ), datetime(2026, 3, 1, tzinfo=TZ)))
+    got = await c.async_balance_years()
+    assert got["archive"] == "ok" and c.longterm.archive.partial
+    assert [y["year"] for y in got["years"]] == [2023, 2024, 2025, 2026]
+    assert za(got["years"][1]["archive"]) == {"from": "2024-01", "to": "2024-08", "all": False}
+    assert got["years"][3]["archive"] is None  # February stays the own one
 
 
 async def test_statistics_begun_this_year(hass: HomeAssistant, freezer) -> None:
@@ -397,7 +423,7 @@ async def test_closed_years_are_kept_and_not_asked_again(hass: HomeAssistant, fr
     freezer.tick(timedelta(days=31))
     c.longterm.archive._at -= 7 * 3600
     await c.async_balance_years()
-    # (The statistics end in March, so the running April is a gap that Zeitarchiv's later years are read for.)
+    # (The statistics end on 10 March, so March, over by now, is a gap that Zeitarchiv's later years are read for.)
     assert client.asked == [2024, 2023, 2026, 2025, 2024, 2023]
     client.error = OSError("gone")
     c.longterm.archive._at -= 7 * 3600

@@ -101,6 +101,7 @@ def merge(own: dict[str, Any] | None, months: list[dict[str, Any]], fill: frozen
     `fill` are the months among them that fill a gap of the own statistics, not stand in front of them."""
     if not months:
         return own
+    lead = [m for m in months if m["k"] not in fill]
     parts = [*months, {**own, "own_kwh": own["house_kwh"] * (own["self_sufficiency"] or 0)}] if own else months
     total = {k: round(sum(p[k] for p in parts), 1) for k in SUMS}
     money = {k: None if any(p[k] is None for p in parts) else round(sum(p[k] for p in parts), 2) for k in MONEY}
@@ -121,7 +122,8 @@ def merge(own: dict[str, Any] | None, months: list[dict[str, Any]], fill: frozen
         # Zeitarchiv does not tell the car from the house, and a part of the year is no year.
         "ev_kwh": None, "ev_cost_eur": None, "ev_ct_kwh": None, "dynamic": None,
         "series": sorted([{k: v if k == "k" else round(v, 2) for k, v in m["bar"].items()} for m in months] + ((own or {}).get("series") or []), key=lambda s: s["k"]),
-        "archive": {"from": months[0]["k"], "to": months[-1]["k"], "all": own is None, "keys": [m["k"] for m in months],
+        # from/to are the months in front of the own statistics; those that fill a gap are named apart.
+        "archive": {"from": (lead or months)[0]["k"], "to": (lead or months)[-1]["k"], "all": own is None, "keys": [m["k"] for m in months],
                     "fill": [m["k"] for m in months if m["k"] in fill]},
     }
 
@@ -199,12 +201,14 @@ class Archive:
             self._skip_saved = True  # what was kept may be the reason it went wrong
             self._retry_asked = True
 
-    async def async_load(self, until: str) -> None:
+    async def async_load(self, until: str, floor: str | None = None) -> None:
         """Read the months before `until` ("2024-09"), that one included (Home Assistant may have it only in part).
 
         state: none (no Zeitarchiv), offline (not running or no answer), busy (it is working on another
         request), auth (it turned the token down), outdated (cannot be asked yet or answers in a way
-        not known), setup (its energy dashboard is not set up), ok."""
+        not known), setup (its energy dashboard is not set up), ok.
+        `floor` is the first month the own statistics have: years after its year are gaps, and when one of them
+        cannot be read the years up to it are still given (partial)."""
         if self._entry_state() == "none":
             self.months, self.first_day, self.state, self.partial, self._until = {}, None, "none", False, None
             return
@@ -214,7 +218,7 @@ class Archive:
             if self._saved is None:
                 self._saved = await self._store.async_load() or {}
             self._retry_asked = False
-            months, first_day, state = await self._async_read(until)
+            months, first_day, state = await self._async_read(until, floor)
             # A retry that came in during the read still counts: the next load asks again, and not from what was kept.
             self._skip_saved = self._retry_asked
             zone = self._zone_seen if state in ("ok", "partial") and self._zone_seen else None
@@ -246,7 +250,7 @@ class Archive:
         entries = [e for e in self.hass.config_entries.async_entries(ARCHIVE_DOMAIN) if not e.disabled_by]
         return "none" if not entries else "ok" if any(e.state is ConfigEntryState.LOADED for e in entries) else "offline"
 
-    async def _async_read(self, until: str) -> tuple[dict[str, dict[str, Any]], date | None, str]:
+    async def _async_read(self, until: str, floor: str | None = None) -> tuple[dict[str, dict[str, Any]], date | None, str]:
         loaded = self.hass.config_entries.async_loaded_entries(ARCHIVE_DOMAIN)
         if not loaded:
             return {}, None, "offline"
@@ -262,6 +266,7 @@ class Archive:
         self._zone_seen = None
         months: dict[str, dict[str, Any]] = {}
         first_day: date | None = None
+        newer_failed = False
         year = int(until[:4])
         try:
             while True:
@@ -269,8 +274,21 @@ class Archive:
                 if kept and not self._skip_saved and closed(year, now) and time.time() - kept.get("at", 0) < CLOSED_KEEP_S:
                     got = kept["got"]
                 else:
-                    async with asyncio.timeout(TIMEOUT_S):
-                        got = await self.hass.async_add_executor_job(ask, year)
+                    try:
+                        async with asyncio.timeout(TIMEOUT_S):
+                            got = await self.hass.async_add_executor_job(ask, year)
+                    except Exception as err:  # noqa: BLE001
+                        # A year newer than the months before Home Assistant (a gap in it) must not cost these
+                        # months, which may be kept: go on with the older ones and ask for the gap again soon.
+                        status = getattr(err, "status", None)
+                        if not floor or year <= int(floor[:4]) or status in (409, 429) or getattr(err, "route_missing", False) \
+                                or "ZeitarchivAuthError" in {c.__name__ for c in type(err).__mro__}:
+                            raise
+                        _LOGGER.debug("Zeitarchiv gave no gap year %s: %s", year, err)
+                        self.error = f"{type(err).__name__} {status}" if status else type(err).__name__
+                        newer_failed = True
+                        year -= 1
+                        continue
                     if not compatible(got):
                         return {}, None, "outdated"
                     if closed(year, now) and got.get("months"):
@@ -291,7 +309,7 @@ class Archive:
                     if m and m["k"] <= until:
                         months[m["k"]] = m
                 if first_day is None or year <= max(first_day.year, int(until[:4]) - MAX_YEARS):
-                    return dict(sorted(months.items())), first_day, "ok"
+                    return dict(sorted(months.items())), first_day, "partial" if newer_failed else "ok"
                 year -= 1
         except Exception as err:  # noqa: BLE001 - its error classes are its own; the balance has to go on without it
             _LOGGER.debug("Zeitarchiv gave no months: %s", err)
@@ -359,7 +377,7 @@ class View:
         self.version = version
 
     @property
-    def key(self) -> tuple[str, str, int]:
+    def key(self) -> tuple[str, str, int, tuple[str, ...]]:
         """Changes when Zeitarchiv answers differently: what was worked out with the old answer is then void."""
         return (self.cut, self.archive.state, self.version, tuple(sorted(self.fill)))
 
@@ -391,12 +409,12 @@ class LongTerm:
         this_month = dt_util.now().strftime("%Y-%m")
         until = first_month or this_month
         ids = (conf.get(CONF_GRID_POWER), conf.get(CONF_HOUSE_POWER))
-        if not self._own or self._own[0] != (first_month, ids) or time.monotonic() - self._own[1] > OWN_KEEP_S:
+        if not self._own or self._own[0] != (first_month, ids, this_month) or time.monotonic() - self._own[1] > OWN_KEEP_S:
             hour = await async_first_hour(self.hass, conf, first_month) if first_month else None
             gaps = await async_gap_months(self.hass, conf, first_month, hour.date() if hour else None, this_month) if first_month else []
-            self._own = ((first_month, ids), time.monotonic(), hour, gaps)
+            self._own = ((first_month, ids, this_month), time.monotonic(), hour, gaps)
         first, gaps = self._own[2], self._own[3]
-        await self.archive.async_load(max([until, *gaps]))
+        await self.archive.async_load(max([until, *gaps]), first_month)
         # From here without a wait: what is read from the archive belongs together.
         archive, cut = self.archive, until
         if first and first - month_start(until) >= timedelta(days=1):
