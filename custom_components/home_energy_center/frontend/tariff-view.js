@@ -22,7 +22,8 @@ export const TARIFF_STYLE = `
 #tariff button.stat .go{position:absolute;right:10px;top:12px;color:var(--faint);transition:transform .2s}
 #tariff button.stat[aria-expanded=true] .go{transform:rotate(180deg);color:var(--c)}
 .tarhint{margin:10px 0 0;font-size:12.5px;color:var(--faint)}
-.tardet{--line:color-mix(in srgb,var(--c,var(--mute)) 60%,var(--rule-strong));position:relative;margin-top:14px;padding:16px 18px;border-radius:14px;border:1px solid var(--line);background:color-mix(in srgb,var(--c,var(--mute)) 6%,var(--surface))}
+#tardet{grid-column:1/-1}
+.tardet{--line:color-mix(in srgb,var(--c,var(--mute)) 60%,var(--rule-strong));position:relative;margin-top:6px;padding:16px 18px;border-radius:14px;border:1px solid var(--line);background:color-mix(in srgb,var(--c,var(--mute)) 6%,var(--surface))}
 .tardet::before{content:"";position:absolute;top:-9px;left:var(--ax,40px);width:16px;height:16px;background:color-mix(in srgb,var(--c,var(--mute)) 6%,var(--surface));border-left:1px solid var(--line);border-top:1px solid var(--line);border-top-left-radius:3px;transform:rotate(45deg)}
 .tardet h4{margin:0 34px 8px 0;font-size:15px;font-weight:650}
 .tardet p{margin:0 0 10px;font-size:13.5px;color:var(--mute);max-width:760px}.tardet p b{color:var(--ink);font-weight:600}
@@ -72,7 +73,7 @@ export function calcWords(x, ct, money) {
   return { text: `${r > 0 ? "+" : r < 0 ? "−" : ""}${money(Math.abs(r))}`, cls: r > 0 ? "tarup" : r < 0 ? "tardn" : "", words: t(r > 0 ? "tar.calcFix" : r < 0 ? "tar.calcDyn" : "tar.calcEven"), ct };
 }
 
-export function tariffResult(x, { lang, money, kwh, admin, open, month, sur }) {
+export function tariffResult(x, { lang, money, kwh, admin, open, month, sur, cols = 2 }) {
   const eur = money, signed = (v) => `${v > 0 ? "+" : "−"}${money(Math.abs(v))}`;
   const num = (v, d = 1) => v.toLocaleString(lang, { minimumFractionDigits: d, maximumFractionDigits: d });
   const ct = (v) => `${num(v)} ct`;
@@ -105,16 +106,20 @@ export function tariffResult(x, { lang, money, kwh, admin, open, month, sur }) {
   const cheap = x.months.filter((m) => m.delta_eur > 0).length;   // dynOwn: months that dynamic won
   const won = dynOwn ? cheap : x.months.filter((m) => m.delta_eur < 0).length;
   const tiles = dynOwn
-    ? tile(null, "car", "ev", t("tar.gain"), eur(x.shift_gain_eur), t("tar.gainSub")) + tile(null, "euro", "accent", t("tar.fixBelow"), ct(x.threshold_ct), t("tar.perKwh"))
-    : tile("time", "plan", "warnc", t("tar.timing"), signed(x.timing_eur), t("tar.timingSub", { a: ct(x.spot_ct), b: ct(x.spot_mean_ct) }))
-      + tile("level", "euro", "grid", t("tar.level"), signed(x.level_eur), t("tar.levelSub"))
-      + (x.base_dyn != null || x.base_fix != null ? tile(null, "balance", "mute", t("tar.base"), signed(x.base_eur), "") : "")
-      + tile("below", "bolt", "accent", t("tar.below"), ct(x.threshold_ct), x.car_kwh >= 1 ? t("tar.belowCar", { c: ct(x.threshold_shifted_ct) }) : t("tar.belowSub"), "key")
-      + tile("months", "spark", "ok", t("tar.tileMonths"), t("tar.nOf", { n: won, of: x.months.length }), t("tar.tileMonthsSub"));
+    ? [tile(null, "car", "ev", t("tar.gain"), eur(x.shift_gain_eur), t("tar.gainSub")), tile(null, "euro", "accent", t("tar.fixBelow"), ct(x.threshold_ct), t("tar.perKwh"))]
+    : [tile("time", "plan", "warnc", t("tar.timing"), signed(x.timing_eur), t("tar.timingSub", { a: ct(x.spot_ct), b: ct(x.spot_mean_ct) }))
+      , tile("level", "euro", "grid", t("tar.level"), signed(x.level_eur), t("tar.levelSub"))
+      , (x.base_dyn != null || x.base_fix != null ? tile(null, "balance", "mute", t("tar.base"), signed(x.base_eur), "") : "")
+      , tile("below", "bolt", "accent", t("tar.below"), ct(x.threshold_ct), x.car_kwh >= 1 ? t("tar.belowCar", { c: ct(x.threshold_shifted_ct) }) : t("tar.belowSub"), "key")
+      , tile("months", "spark", "ok", t("tar.tileMonths"), t("tar.nOf", { n: won, of: x.months.length }), t("tar.tileMonthsSub"))];
   const hint = dynOwn ? "" : `<p class="tarhint">${esc(t("tar.hint"))}</p>`;
 
   const detail = dynOwn ? "" : details(x, { lang, money, num, ct, signed, ym, admin, open, sur, won });
-  return head + failed + bars + `<div class="stats">${tiles}</div><div id="tardet">${detail}</div>${hint}` + monthsChart(x, { dynOwn, signed, ym, num, month, kwh, lang }) + worstWeek(x, { lang, eur })
+  // The working out opens right under the row of its tile: the tiles are counted by row (cols), the
+  // open tile's row ends where the detail goes. Static tiles take a place too, empty ones none.
+  const shown = tiles.filter(Boolean), at = shown.findIndex((h) => h.includes(`data-k="${open}"`)), rowEnd = at < 0 ? -1 : Math.min(shown.length - 1, (Math.floor(at / cols) + 1) * cols - 1);
+  const grid = shown.map((h, i) => (i === rowEnd ? `${h}<div id="tardet">${detail}</div>` : h)).join("");
+  return head + failed + bars + `<div class="stats">${grid}</div>${hint}` + monthsChart(x, { dynOwn, signed, ym, num, month, kwh, lang }) + worstWeek(x, { lang, eur })
     + `<details class="tarhow"><summary>${esc(t("tar.how"))}</summary><p>${esc(t(dynOwn ? "tar.howOwn" : "tar.howText"))}</p>${x.price_flat && !dynOwn ? `<p>${esc(t("tar.flat", { c: ct(x.fix_ct) }))}</p>` : ""}<p>${esc(t("tar.cover", { n: x.hours.toLocaleString(lang), of: x.total_hours.toLocaleString(lang) }))}${x.source === "online" ? ` ${esc(t("tar.source"))}` : ""}</p></details>`;
 }
 

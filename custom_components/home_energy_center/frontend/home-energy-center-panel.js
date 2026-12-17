@@ -4091,8 +4091,17 @@ class HomeEnergyCenterPanel extends HTMLElement {
       this._put(box, head(t("tar.from", { d: from })) + `<span class="tarbar"><i style="width:${Math.round(x.days / x.need_days * 100)}%;background:var(--accent)"></i></span><p class="rest">${esc(t("tar.days", { n: x.days, of: x.need_days }))}</p>` + failed);
       return;
     }
-    this._put(box, tariffResult(x, { lang: this._lang, money: (v) => this._money(v), kwh: (v, d) => this._kwh(v, d), admin, open: this._tarOpen, month: this._tarMonth, sur: this._tarSur }));
+    const cols = this._tarColsNow();
+    if (!this._tarRO) { this._tarRO = new ResizeObserver(() => { if (this._tarOpen && !box.hidden && this._tarColsNow() !== this._tarCols) this._renderTariff(); }); this._tarRO.observe(box); }
+    this._tarCols = cols;
+    this._put(box, tariffResult(x, { lang: this._lang, money: (v) => this._money(v), kwh: (v, d) => this._kwh(v, d), admin, open: this._tarOpen, month: this._tarMonth, sur: this._tarSur, cols }));
     this._tarArrow();
+  }
+
+  // Tiles per row as the grid lays them out (at least 200px each, two on a phone): the working out goes under the right row.
+  _tarColsNow() {
+    const box = this.shadowRoot.getElementById("tariff"), inner = box.querySelector(".stats")?.clientWidth || box.clientWidth - 36;
+    return window.matchMedia("(max-width:600px)").matches ? 2 : Math.max(1, Math.floor((inner + 8) / 208));
   }
 
   // The little arrow of the opened working out points at its tile.
