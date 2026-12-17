@@ -1307,7 +1307,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       const members = consumers.filter((c) => c.group === g.id && !c.members);
       if (members.length < 2) continue;
       const w = members.reduce((a, c) => a + c.value, 0), idx = members.flatMap((c) => c.idx);
-      const station = { k: `g:${g.id}`, gid: g.id, group: g.id, label: g.name, sub: t("grp.running", { a: members.filter((c) => c.value > 0).length, b: members.length }),
+      const station = { k: `g:${g.id}`, gid: g.id, group: g.id, label: g.name, sub: t("grp.running", { a: members.filter((c) => c.value >= 5).length /* below 5 W is standby, not running */, b: members.length }),
         value: w, na: members.every((c) => c.na), icon: ICONS[g.icon] ? g.icon : "plug", c: gc, members, idx, lanes: origin(g.name, w, false),
         series: this._series((e) => (e.consumers ? idx.reduce((a, j) => a + (e.consumers[j] ?? 0), 0) : null)) };
       consumers.splice(consumers.indexOf(members[0]), 1, station);
