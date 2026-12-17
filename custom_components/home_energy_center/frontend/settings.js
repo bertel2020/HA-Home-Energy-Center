@@ -1465,6 +1465,17 @@ export class SettingsView {
     return `<span class="tx"><b>${esc(this._name(id))}</b><small>${esc(id)}</small></span>${val ? `<span class="val">${esc(this._val(id))}</span>` : ""}`;
   }
 
+  // The counter fields in use, as [draft key, counter]: a hidden one (of a storage without its power sensor) is not used.
+  _meterRoles() {
+    const d = this.draft, out = [];
+    for (const k of [...METER_KEYS, "ev_energy"]) if (d[k] && this._visible(FIELDS[k])) out.push([k, d[k]]);
+    for (const id of [...(d.pv_power || []), d.balcony_pv].filter(Boolean)) if (d[pvxKey("energy", id)]) out.push([pvxKey("energy", id), d[pvxKey("energy", id)]]);
+    for (const id of d.consumers || []) if (d[cmKey(id)]) out.push([cmKey(id), d[cmKey(id)]]);
+    return out;
+  }
+
+  _meterRole(k) { return METER_KEYS.includes(k) || k === "ev_energy" || k.startsWith("pvx~energy~") || k.startsWith("cm~"); }
+
   _options(f) {
     const q = this.q.trim().toLowerCase(), taken = new Set(f.multi ? this.draft[f.k] || [] : []);
     // A sensor already in another power role is not offered again: it would count twice.
@@ -1473,8 +1484,9 @@ export class SettingsView {
       for (const r of ROLES) [this.draft[r]].flat().filter(Boolean).forEach((id) => taken.add(id));
       for (const [k, v] of Object.entries(this.draft)) if (k.startsWith("pvx~strings~")) v.forEach((id) => taken.add(id));
     }
-    // One counter serves one role: a second one would count it twice.
-    if (METER_KEYS.includes(f.k)) for (const k of METER_KEYS) if (k !== f.k && this.draft[k]) taken.add(this.draft[k]);
+    // One counter serves one role: a second one would count it twice. Over every counter role: grid, storages,
+    // the PV systems' yield, the wallbox and the devices.
+    if (this._meterRole(f.k)) for (const [k, v] of this._meterRoles()) if (k !== f.k) taken.add(v);
     if (f.k === "switched" || SWITCH_ROLES.includes(f.k)) for (const k of ["switched", ...SWITCH_ROLES]) if (k !== f.k && FIELDS[k] && this._visible(FIELDS[k])) [this.draft[k]].flat().filter(Boolean).forEach((id) => taken.add(id));
     if (f.dev) for (const [k, v] of Object.entries(this.draft)) if (k.startsWith("cm~") && k !== f.k) taken.add(v);
     // Another sensor for a listed system or device: nothing already listed there either.

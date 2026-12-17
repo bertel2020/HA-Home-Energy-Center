@@ -3173,6 +3173,44 @@ async def test_energy_meters_of_storage_and_modules(hass: HomeAssistant, hass_ws
     await hass.async_block_till_done()
     assert {k: entry.options[k] for k in meters} == meters
     # A power sensor is no counter.
-    assert (await send({"battery_charge_energy": "sensor.bat_power_w"}))["errors"] == {"battery_charge_energy": "invalid_energy_meter"}
+    assert (await send({"battery_charge_energy": "sensor.bat_power_w", "battery_discharge_energy": "sensor.bat_out"}))["errors"] == {"battery_charge_energy": "invalid_energy_meter"}
     # The same counter in two roles would be counted twice.
     assert (await send({"battery_charge_energy": "sensor.bat_in", "battery_discharge_energy": "sensor.bat_in"}))["errors"] == {"battery_discharge_energy": "duplicate"}
+
+
+async def test_storage_counters_come_in_pairs_and_counters_serve_one_role(hass: HomeAssistant, hass_ws_client) -> None:
+    """Charge and discharge counters only together, for a storage with its power sensor; a counter in one role only."""
+    _states(hass)
+    kwh = {ATTR_UNIT_OF_MEASUREMENT: "kWh", "device_class": "energy", "state_class": "total_increasing"}
+    for eid in ("sensor.bat_in", "sensor.bat_out", "sensor.bk_in", "sensor.bk_out", "sensor.roof_kwh", "sensor.heat_kwh", "sensor.wb_kwh"):
+        hass.states.async_set(eid, "10", kwh)
+    for eid in ("sensor.bk_pv", "sensor.bk_w"):
+        hass.states.async_set(eid, "5", W)
+    entry = MockConfigEntry(domain=DOMAIN, data={})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    admin = await hass_ws_client(hass)
+
+    async def errors(extra: dict, base: dict = MAPPING) -> dict:
+        await admin.send_json_auto_id({"type": "home_energy_center/config/set", "config": {**base, **extra}})
+        return (await admin.receive_json())["result"].get("errors") or {}
+
+    # One of the two alone: the other one is missing.
+    assert await errors({"battery_charge_energy": "sensor.bat_in"}) == {"battery_discharge_energy": "needs_pair"}
+    assert await errors({"battery_discharge_energy": "sensor.bat_out"}) == {"battery_charge_energy": "needs_pair"}
+    bank = {"balcony_pv": "sensor.bk_pv", "balcony_power": "sensor.bk_w"}
+    assert await errors({**bank, "balcony_discharge_energy": "sensor.bk_out"}) == {"balcony_charge_energy": "needs_pair"}
+    assert await errors({**bank, "balcony_charge_energy": "sensor.bk_in", "balcony_discharge_energy": "sensor.bk_out"}) == {}
+    # Without its power sensor the storage's counters are hidden and kept: no error, also not as a double.
+    assert await errors({"battery_charge_energy": "sensor.bat_in"}, NO_BATTERY) == {}
+    assert await errors({"battery_charge_energy": "sensor.roof_kwh", "pv_extras": {"sensor.roof": {"energy": "sensor.roof_kwh"}}}, NO_BATTERY) == {}
+    assert await errors({"balcony_pv": "sensor.bk_pv", "balcony_charge_energy": "sensor.bk_in"}) == {}
+    # One counter across all counter roles: the later role is marked.
+    pair = {"battery_charge_energy": "sensor.bat_in", "battery_discharge_energy": "sensor.bat_out"}
+    assert await errors({**pair, "pv_extras": {"sensor.roof": {"energy": "sensor.bat_in"}}}) == {"pvx~energy~sensor.roof": "duplicate"}
+    assert await errors({**pair, "ev_energy": "sensor.bat_out"}) == {"ev_energy": "duplicate"}
+    assert await errors({"pv_extras": {"sensor.roof": {"energy": "sensor.roof_kwh"}}, "consumer_meters": {"sensor.heat": "sensor.roof_kwh"}}) == {"cm~sensor.heat": "duplicate"}
+    assert await errors({"grid_import_energy": "sensor.wb_kwh", "ev_energy": "sensor.wb_kwh"}) == {"ev_energy": "duplicate"}
+    assert await errors({**pair, "pv_extras": {"sensor.roof": {"energy": "sensor.roof_kwh"}}, "consumer_meters": {"sensor.heat": "sensor.heat_kwh"},
+                         "ev_energy": "sensor.wb_kwh"}) == {}

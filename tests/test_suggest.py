@@ -56,7 +56,10 @@ def test_suggest_battery_counters_only_for_one_battery_and_real_counters():
     one = {"energy_sources": [{"type": "battery", "stat_energy_from": "sensor.out_kwh", "stat_energy_to": "sensor.in_kwh"}]}
     assert _run(one) == {"battery_discharge_energy": "sensor.out_kwh", "battery_charge_energy": "sensor.in_kwh"}
     no_counter = {"energy_sources": [{"type": "battery", "stat_energy_from": "sensor.out_w", "stat_energy_to": "sensor.in_kwh"}]}
-    assert _run(no_counter) == {"battery_charge_energy": "sensor.in_kwh"}
+    # Only as a pair: one counter alone is not proposed.
+    assert _run(no_counter) == {}
+    only_in = {"energy_sources": [{"type": "battery", "stat_energy_to": "sensor.in_kwh"}]}
+    assert _run(only_in) == {}
     two = {"energy_sources": [{"type": "battery", "stat_energy_from": "sensor.a_kwh", "stat_energy_to": "sensor.b_kwh"},
                               {"type": "battery", "stat_energy_from": "sensor.c_kwh", "stat_energy_to": "sensor.d_kwh"}]}
     assert _run(two) == {}

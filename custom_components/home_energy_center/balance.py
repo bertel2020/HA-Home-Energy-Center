@@ -18,11 +18,12 @@ from homeassistant.util import dt as dt_util
 from .const import (
     CONF_BASE_FEE, CONF_BATTERY_CAPACITY, CONF_DYN_BASE_FEE, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, CONF_DYN_VAT, CONF_GRID_POWER, CONF_HOUSE_POWER,
     CONF_PRICE_ENTITY, DEFAULT_DYN_SURCHARGE_CT, DEFAULT_DYN_VAT, PRICE_UNITS,
+    CONF_BALCONY_CHARGE_ENERGY, CONF_BALCONY_DISCHARGE_ENERGY, CONF_BATTERY_CHARGE_ENERGY, CONF_BATTERY_DISCHARGE_ENERGY, CONF_BATTERY_POWER,
 )
-from .history import Series, _hours, _inputs_at, _power_ids, async_statistics, price_function
+from .history import Series, _hours, _inputs_at, _pv_at, _power_ids, async_statistics, price_function
 from .longterm import SUMS, View, merge, month_start
 from .model import compute
-from .roles import all_pv
+from .roles import all_pv, bank_power
 from .rates import RateAt, Tariffs
 from .tariff import MONTH_H
 
@@ -39,6 +40,14 @@ def _capacity(conf: dict[str, Any]) -> float:
         return 0.0
 
 
+def _all_counted(conf: dict[str, Any]) -> bool:
+    """Every storage there is has both its counters: their sign cannot be the wrong way round."""
+    storages = [(CONF_BATTERY_CHARGE_ENERGY, CONF_BATTERY_DISCHARGE_ENERGY)] if conf.get(CONF_BATTERY_POWER) else []
+    if bank_power(conf):
+        storages.append((CONF_BALCONY_CHARGE_ENERGY, CONF_BALCONY_DISCHARGE_ENERGY))
+    return bool(storages) and all(conf.get(a) and conf.get(b) for a, b in storages)
+
+
 def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end: datetime,
             price_at: PriceAt, feed_at: RateAt, base_at: RateAt, dyn_at: PriceAt | None,
             bucket: Callable[[datetime], str] | None = None, skip: Callable[[datetime], bool] | None = None) -> dict[str, Any] | None:
@@ -47,16 +56,25 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
     acc = dict.fromkeys(("house", "imp", "exp", "pv", "own", "ev", "bat_in", "bat_out", "imp_cost", "revenue", "no_pv_cost",
                          "ev_cost", "fix_cov", "dyn_cov", "dyn_kwh"), 0.0)
     hours = dyn_hours = est_hours = 0
+    # The sign check goes by the storages' power only: hours and storages with both counters are left out.
+    sign = dict.fromkeys(("hours", "in", "out"), 0.0)
     pvs = all_pv(conf)
     by_pv = dict.fromkeys(pvs, 0.0)
     known = getattr(price_at, "known", lambda t: True)
     for t in _hours(start, end):
         if skip and skip(t):
             continue
-        snap = compute(_inputs_at(conf, means, t))
+        inp = _inputs_at(conf, means, t)
+        snap = compute(inp)
         if snap.house is None:
             continue
         hours += 1
+        home_pair = inp.battery_charge is not None and inp.battery_discharge is not None
+        bank_pair = inp.bank_charge is not None and inp.bank_discharge is not None
+        if not (home_pair and bank_pair):
+            sign["hours"] += 1
+            sign["in"] += (0.0 if home_pair else max(0.0, snap.battery_charge - snap.bank_charge)) + (0.0 if bank_pair else snap.bank_charge)
+            sign["out"] += (0.0 if home_pair else max(0.0, snap.battery_discharge - snap.bank_discharge)) + (0.0 if bank_pair else snap.bank_discharge)
         price, real = price_at(t) or 0.0, known(t)
         est_hours += not real
         kwh = lambda w: w / 1000  # noqa: E731 - one hour at w watts
@@ -65,11 +83,11 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
         acc["exp"] += kwh(snap.grid_export)
         acc["pv"] += kwh(snap.pv_total)
         for e in pvs:
-            by_pv[e] += kwh(max(0.0, means.get(e, {}).get(t) or 0.0))
+            by_pv[e] += kwh(max(0.0, _pv_at(conf, means, e, t) or 0.0))
         acc["own"] += kwh(snap.pv_to_house + snap.battery_to_house)
         acc["ev"] += kwh(snap.ev)
-        acc["bat_in"] += kwh(snap.battery_charge)
-        acc["bat_out"] += kwh(snap.battery_discharge)
+        acc["bat_in"] += kwh(snap.battery_in)
+        acc["bat_out"] += kwh(snap.battery_out)
         if bucket:
             b = buckets.setdefault(bucket(t), dict.fromkeys(("sun", "bat", "grid", "exp", "pv", "house", "imp", "bat_in", "bat_out", "ev"), 0.0))
             b["sun"] += kwh(snap.pv_to_house)
@@ -79,8 +97,8 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
             b["pv"] += kwh(snap.pv_total)
             b["house"] += kwh(snap.house)
             b["imp"] += kwh(snap.grid_import)
-            b["bat_in"] += kwh(snap.battery_charge)
-            b["bat_out"] += kwh(snap.battery_discharge)
+            b["bat_in"] += kwh(snap.battery_in)
+            b["bat_out"] += kwh(snap.battery_out)
             b["ev"] += kwh(snap.ev)
         acc["imp_cost"] += kwh(snap.grid_import) * price
         acc["revenue"] += kwh(snap.grid_export) * feed_at(t)
@@ -114,7 +132,9 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
         # Weeks of charging and not once discharging: the storage's sign switch is most likely the wrong way round
         # (or the sensor gives one direction only). Charged at least three times its capacity, when that is known,
         # so that a storage kept full from the grid over a month of standby does not count.
-        "battery_sign_suspect": hours >= SIGN_MIN_HOURS and acc["bat_out"] < 0.5 and acc["bat_in"] >= max(SIGN_MIN_KWH, SIGN_MIN_CYCLES * _capacity(conf)),
+        # Storages with both counters do not count: a counter has no sign to get wrong.
+        "battery_sign_suspect": (not _all_counted(conf) and sign["hours"] >= SIGN_MIN_HOURS and sign["out"] / 1000 < 0.5
+                                 and sign["in"] / 1000 >= max(SIGN_MIN_KWH, SIGN_MIN_CYCLES * _capacity(conf))),
         "self_sufficiency": r(acc["own"] / acc["house"], 3) if acc["house"] > 0 else None,
         "self_consumption": r(max(0.0, acc["pv"] - acc["exp"]) / acc["pv"], 3) if acc["pv"] > 0 else None,
         "import_cost_eur": r(acc["imp_cost"], 2),

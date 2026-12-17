@@ -27,7 +27,8 @@ from .const import (
     CONF_BALCONY_CAPACITY, CONF_BALCONY_EFFICIENCY, CONF_BALCONY_INVERT, CONF_BALCONY_MAX_DISCHARGE, CONF_BALCONY_MAX_SOC, CONF_BALCONY_RESERVE, CONF_BALCONY_SOC,
     CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_CONSUMER_METERS, CONF_EV_POWER,
     CONF_EV_SOC, CONF_EV_WEATHER, CONF_FORECAST_SOURCES, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE_ENTITY,
-    CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY, CONF_PV_EXTRAS, CONF_PV_POWER, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT, PRICE_UNITS, CONF_DYN_VAT, DEFAULT_DYN_VAT,
+    CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY, CONF_PV_EXTRAS,
+    CONF_BALCONY_CHARGE_ENERGY, CONF_BALCONY_DISCHARGE_ENERGY, CONF_BATTERY_CHARGE_ENERGY, CONF_BATTERY_DISCHARGE_ENERGY, CONF_PV_POWER, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT, PRICE_UNITS, CONF_DYN_VAT, DEFAULT_DYN_VAT,
 )
 from . import noxcast
 from .calibrate import KEEP, LIVE_WINDOW, follow, live_factor, tuned
@@ -56,12 +57,38 @@ def _neg(v: float | None, invert: bool) -> float | None:
     return -v if v is not None and invert else v
 
 
+def _pv_at(conf: dict[str, Any], means: dict[str, Series], pv_id: str, t: datetime) -> float | None:
+    """A PV system's hour: its yield counter where that has the hour, else the mean of its power."""
+    meter = ((conf.get(CONF_PV_EXTRAS) or {}).get(pv_id) or {}).get("energy")
+    if meter and (value := means.get(meter, {}).get(t)) is not None:
+        return value
+    return means.get(pv_id, {}).get(t)
+
+
+def _pv_series(conf: dict[str, Any], means: dict[str, Series], pv_id: str) -> Series:
+    """A PV system's hours as _pv_at gives them."""
+    meter = ((conf.get(CONF_PV_EXTRAS) or {}).get(pv_id) or {}).get("energy")
+    return {**(means.get(pv_id) or {}), **(means.get(meter) or {} if meter else {})}
+
+
+def _pair_at(conf: dict[str, Any], means: dict[str, Series], power: str | None, keys: tuple[str, str], t: datetime) -> tuple[float | None, float | None]:
+    """A storage's two counters for one hour: both or neither, and only for a storage that has its power sensor.
+
+    Counters have no sign of their own: the power's invert switch does not apply to them."""
+    if not power:
+        return None, None
+    got = tuple(means.get(e, {}).get(t) if (e := conf.get(k)) else None for k in keys)
+    return got if None not in got else (None, None)  # type: ignore[return-value]
+
+
 def _inputs_at(conf: dict[str, Any], means: dict[str, Series], t: datetime) -> Inputs:
-    """Inputs for one hour from hourly means (powers already in W)."""
+    """Inputs for one hour from hourly means (powers already in W, counters as W for the hour)."""
     get = lambda eid: means.get(eid, {}).get(t) if eid else None  # noqa: E731
+    bat_in, bat_out = _pair_at(conf, means, conf.get(CONF_BATTERY_POWER), (CONF_BATTERY_CHARGE_ENERGY, CONF_BATTERY_DISCHARGE_ENERGY), t)
+    bank_in, bank_out = _pair_at(conf, means, bank_power(conf), (CONF_BALCONY_CHARGE_ENERGY, CONF_BALCONY_DISCHARGE_ENERGY), t)
     return Inputs(
         grid=_neg(get(conf.get(CONF_GRID_POWER)), conf.get(CONF_GRID_INVERT, False)),
-        pv={e: get(e) for e in all_pv(conf)},
+        pv={e: _pv_at(conf, means, e, t) for e in all_pv(conf)},
         bank=_neg(get(bank_power(conf)), conf.get(CONF_BALCONY_INVERT, False)),
         bank_soc=get(conf.get(CONF_BALCONY_SOC)),
         bank_pv=bank_pv(conf),
@@ -73,6 +100,10 @@ def _inputs_at(conf: dict[str, Any], means: dict[str, Series], t: datetime) -> I
         house_meter=get(conf.get(CONF_HOUSE_POWER)),
         grid_import=get(conf.get(CONF_GRID_IMPORT_ENERGY)),
         grid_export=get(conf.get(CONF_GRID_EXPORT_ENERGY)),
+        battery_charge=bat_in,
+        battery_discharge=bat_out,
+        bank_charge=bank_in,
+        bank_discharge=bank_out,
     )
 
 
@@ -136,8 +167,8 @@ def _totals(entries: list[tuple[datetime, Snapshot]], price_at: Callable[[dateti
         "pv_by": {e: round(w / 1000, 3) for e, w in pv_by.items()} if pv_by and len(pv_by) > 1 else None,
         "ev_kwh": kwh(lambda s: s.ev),
         "ev_cost_eur": round(ev_cost, 2),
-        "battery_in_kwh": kwh(lambda s: s.battery_charge),
-        "battery_out_kwh": kwh(lambda s: s.battery_discharge),
+        "battery_in_kwh": kwh(lambda s: s.battery_in),
+        "battery_out_kwh": kwh(lambda s: s.battery_out),
         "rest_kwh": kwh(lambda s: s.rest or 0.0),
         # Lowest hourly mean between midnight and 5 am: the house's standby load, without the car and
         # without the consumers that have a meter of their own (their share is shown with them).
@@ -406,8 +437,8 @@ def _anomalies(
 
 def _module_part(conf: dict[str, Any], means: dict[str, Series]) -> float | None:
     """Which part of all the sun the modules behind the balcony storage make; None without data."""
-    own = means.get(bank_pv(conf) or "") or {}
-    others = [means.get(e) or {} for e in direct_pv(conf)]
+    own = _pv_series(conf, means, bank_pv(conf) or "")
+    others = [_pv_series(conf, means, e) for e in direct_pv(conf)]
     if not others:
         return 1.0
     made = sum(max(0.0, w) for t, w in own.items() if any(t in o for o in others))
@@ -1077,7 +1108,7 @@ def calibrate_forecast(coordinator: Any, conf: dict[str, Any], means: dict[str, 
         return None
 
     def measured(t: datetime) -> float | None:
-        vals = [means.get(e, {}).get(t) for e in pv_ids]
+        vals = [_pv_at(conf, means, e, t) for e in pv_ids]
         return None if any(v is None for v in vals) else sum(max(0.0, v) for v in vals)
 
     changed = log.use(sources)

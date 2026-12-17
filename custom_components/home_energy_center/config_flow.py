@@ -38,6 +38,7 @@ from .const import (
     DEFAULT_PRICE_CT, DEFAULT_STALE_MINUTES, DOMAIN, NAME, PRICE_UNITS,
 )
 from .model import SETTING_UNITS, UNIT_FACTORS
+from .roles import bank_power
 
 POWER = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="power"))
 EURO_MONTH = sel.NumberSelector(sel.NumberSelectorConfig(min=0, max=100, step=0.01, unit_of_measurement="€", mode=sel.NumberSelectorMode.BOX))
@@ -266,12 +267,28 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
                 str(state.attributes.get(ATTR_UNIT_OF_MEASUREMENT, "")).lower() not in ("wh", "kwh", "mwh")
                 or not str(state.attributes.get("state_class", "")).startswith("total")):
             errors[key] = "invalid_energy_meter"
-    # One counter cannot serve two roles: it would be counted twice.
+    # A storage's counters work as a pair only, and only for a storage that has its power sensor:
+    # without it they are hidden, kept and not used, so they are not checked either.
+    unused: set[str] = set()
+    for power, pair in ((data.get(CONF_BATTERY_POWER), (CONF_BATTERY_CHARGE_ENERGY, CONF_BATTERY_DISCHARGE_ENERGY)),
+                        (bank_power(data), (CONF_BALCONY_CHARGE_ENERGY, CONF_BALCONY_DISCHARGE_ENERGY))):
+        if not power:
+            unused.update(pair)
+        elif bool(data.get(pair[0])) != bool(data.get(pair[1])):
+            errors.setdefault(pair[1] if data.get(pair[0]) else pair[0], "needs_pair")
+    # One counter cannot serve two roles: it would be counted twice. Over every counter role: the
+    # grid's and the storages', the PV systems' yield, the wallbox's and the devices'. The first keeps it.
     taken_meters: set[str] = set()
-    for key in METER_KEYS:
-        if data.get(key) and data[key] in taken_meters:
+    meter_roles = [*((key, data.get(key)) for key in METER_KEYS if key not in unused),
+                   *((f"pvx~energy~{pv_id}", (extra or {}).get("energy")) for pv_id, extra in (data.get(CONF_PV_EXTRAS) or {}).items()),
+                   (CONF_EV_ENERGY, data.get(CONF_EV_ENERGY)),
+                   *((f"cm~{device}", meter_id) for device, meter_id in (data.get(CONF_CONSUMER_METERS) or {}).items())]
+    for key, meter_id in meter_roles:
+        if not meter_id:
+            continue
+        if meter_id in taken_meters:
             errors[key] = "duplicate"
-        taken_meters.add(data.get(key))
+        taken_meters.add(meter_id)
     for key in (CONF_PRICE_ENTITY, CONF_FEED_IN_ENTITY, CONF_DYN_PRICE_ENTITY):
         if not data.get(key):
             continue

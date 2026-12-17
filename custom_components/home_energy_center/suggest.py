@@ -97,10 +97,12 @@ def suggest(
             if soc:
                 out[CONF_BATTERY_SOC] = soc
         # The dashboard's "from" is what leaves the battery, "to" what goes in. Only one battery: several would not add up.
+        # The two work as a pair only: one alone is not proposed.
         if len(bats) == 1:
-            for key, field in ((CONF_BATTERY_DISCHARGE_ENERGY, "stat_energy_from"), (CONF_BATTERY_CHARGE_ENERGY, "stat_energy_to")):
-                if (eid := b.get(field)) and is_meter(eid):
-                    out[key] = eid
+            pair = {key: eid for key, field in ((CONF_BATTERY_DISCHARGE_ENERGY, "stat_energy_from"), (CONF_BATTERY_CHARGE_ENERGY, "stat_energy_to"))
+                    if (eid := b.get(field)) and is_meter(eid)}
+            if len(pair) == 2:
+                out.update(pair)
 
     # Devices measured inside another device (included_in_stat) would be counted twice.
     devices = [d for d in (prefs or {}).get("device_consumption") or [] if not d.get("included_in_stat")]

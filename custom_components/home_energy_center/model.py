@@ -116,6 +116,12 @@ class Inputs:
     bank: float | None = None
     bank_soc: float | None = None
     bank_pv: str | None = None
+    # Past hours only, from the storages' own counters (W for one hour, >= 0), cell side: what went
+    # into the cells and what came out of them. Used only as a pair; None: taken from the power.
+    battery_charge: float | None = None
+    battery_discharge: float | None = None
+    bank_charge: float | None = None
+    bank_discharge: float | None = None
 
 
 @dataclass(slots=True)
@@ -156,6 +162,17 @@ class Snapshot:
     bank_charge: float = 0.0
     bank_discharge: float = 0.0
     bank_dc: float = 0.0  # from its own modules straight into it, never on the house network
+    # Gross energy into and out of both storages together. ``battery_charge``/``battery_discharge``
+    # are net per storage (one hour can hold both directions); with counters these are their sums.
+    # None: the same as the net values.
+    battery_in: float | None = None
+    battery_out: float | None = None
+
+    def __post_init__(self) -> None:
+        if self.battery_in is None:
+            self.battery_in = self.battery_charge
+        if self.battery_out is None:
+            self.battery_out = self.battery_discharge
 
     def as_dict(self) -> dict[str, Any]:
         """Return a JSON-serialisable dict."""
@@ -166,44 +183,46 @@ def _clean(value: float | None) -> float:
     return max(0.0, value) if value is not None else 0.0
 
 
-def compute(inputs: Inputs) -> Snapshot:
-    """Derive flows, house load and origin mix from normalised readings."""
-    warnings: list[str] = []
-    pv_total = sum(_clean(v) for v in inputs.pv.values())
-    if any(v is None for v in inputs.pv.values()):
-        warnings.append("pv_unavailable")
+@dataclass(slots=True)
+class _Storage:
+    """Both storages for one reading: net per storage (for balance and attribution) and gross sums."""
+
+    battery: float  # net of both, + into the house
+    charge: float  # net per storage, summed
+    discharge: float
+    bank_charge: float
+    bank_discharge: float
+    bank_dc: float
+    gross_in: float
+    gross_out: float
+    metered: bool  # a net value came from counters, not from the power
+
+
+def _storage(inputs: Inputs, own: float, counters: bool) -> _Storage:
+    """The storages from their power, or with ``counters`` from their counter pairs where there are any."""
+    home_pair = counters and inputs.battery_charge is not None and inputs.battery_discharge is not None
+    bank_pair = counters and inputs.bank_charge is not None and inputs.bank_discharge is not None
+    # The home battery's net comes from its counters; the balcony storage's stays the AC exchange less
+    # its modules, its counters only stand in when that exchange is unknown.
+    home = inputs.battery_discharge - inputs.battery_charge if home_pair else inputs.battery or 0.0
+    ac_counted = bank_pair and inputs.bank is None
+    ac = inputs.bank_discharge - inputs.bank_charge + own if ac_counted else inputs.bank or 0.0
     # Own modules feed the battery first; what it does not pass on to the house stays in it. So the
     # cells see the AC exchange less the modules, and the house balance comes out the same.
-    own = _clean(inputs.pv.get(inputs.bank_pv)) if inputs.bank_pv else 0.0
-    ac = inputs.bank or 0.0
-    home, bank = inputs.battery or 0.0, ac - own
+    bank = ac - own
     bank_dc = max(0.0, own - max(0.0, ac))
     bank_charge, bank_discharge = max(0.0, -bank), max(0.0, bank)
-    battery = home + bank
-    charge = max(0.0, -home) + bank_charge
-    discharge = max(0.0, home) + bank_discharge
-    ev = _clean(inputs.ev)
-    consumers_measured = sum(_clean(v) for v in inputs.consumers.values())
+    home_in, home_out = (inputs.battery_charge, inputs.battery_discharge) if home_pair else (max(0.0, -home), max(0.0, home))
+    bank_in, bank_out = (inputs.bank_charge, inputs.bank_discharge) if bank_pair else (bank_charge, bank_discharge)
+    return _Storage(
+        battery=home + bank, charge=max(0.0, -home) + bank_charge, discharge=max(0.0, home) + bank_discharge,
+        bank_charge=bank_charge, bank_discharge=bank_discharge, bank_dc=bank_dc,
+        gross_in=home_in + bank_in, gross_out=home_out + bank_out, metered=home_pair or ac_counted,
+    )
 
-    estimated = False
-    grid = inputs.grid
-    if grid is None and inputs.grid_import is not None and inputs.grid_export is not None:
-        grid = inputs.grid_import - inputs.grid_export
-    if grid is None:
-        warnings.append("grid_unavailable")
-        if inputs.house_meter is None:
-            return Snapshot(
-                grid_import=None, grid_export=None, pv_total=pv_total, pv_to_house=0.0,
-                pv_to_battery=0.0, grid_to_battery=0.0, battery_charge=charge,
-                battery_discharge=discharge, house=None, ev=ev,
-                consumers_measured=consumers_measured, rest=None, mix=None,
-                self_sufficiency=None, estimated=True, plausibility_delta=None,
-                warnings=warnings, bank_charge=bank_charge, bank_discharge=bank_discharge, bank_dc=bank_dc,
-            )
-        # Fallback: estimate the grid from the measured house load.
-        grid = inputs.house_meter - pv_total - battery
-        estimated = True
 
+def _grid_flows(inputs: Inputs, grid: float, estimated: bool, pv_total: float, discharge: float) -> tuple[float, float]:
+    """Import and export of the hour: from the grid's counters where there are any, else from the mean."""
     grid_import = max(0.0, grid)
     grid_export = max(0.0, -grid)
     if not estimated:
@@ -223,6 +242,53 @@ def compute(inputs: Inputs) -> Snapshot:
                 grid_export = sold
                 if sold <= spare:
                     grid_import = max(0.0, grid + sold)
+    return grid_import, grid_export
+
+
+def compute(inputs: Inputs) -> Snapshot:
+    """Derive flows, house load and origin mix from normalised readings."""
+    warnings: list[str] = []
+    pv_total = sum(_clean(v) for v in inputs.pv.values())
+    if any(v is None for v in inputs.pv.values()):
+        warnings.append("pv_unavailable")
+    own = _clean(inputs.pv.get(inputs.bank_pv)) if inputs.bank_pv else 0.0
+    st = _storage(inputs, own, counters=True)
+    ev = _clean(inputs.ev)
+    consumers_measured = sum(_clean(v) for v in inputs.consumers.values())
+
+    estimated = False
+    grid = inputs.grid
+    if grid is None and inputs.grid_import is not None and inputs.grid_export is not None:
+        grid = inputs.grid_import - inputs.grid_export
+    if grid is None:
+        warnings.append("grid_unavailable")
+        if inputs.house_meter is None:
+            return Snapshot(
+                grid_import=None, grid_export=None, pv_total=pv_total, pv_to_house=0.0,
+                pv_to_battery=0.0, grid_to_battery=0.0, battery_charge=st.charge,
+                battery_discharge=st.discharge, house=None, ev=ev,
+                consumers_measured=consumers_measured, rest=None, mix=None,
+                self_sufficiency=None, estimated=True, plausibility_delta=None,
+                warnings=warnings, bank_charge=st.bank_charge, bank_discharge=st.bank_discharge, bank_dc=st.bank_dc,
+                battery_in=st.gross_in, battery_out=st.gross_out,
+            )
+        # Fallback: estimate the grid from the measured house load.
+        grid = inputs.house_meter - pv_total - st.battery
+        estimated = True
+
+    grid_import, grid_export = _grid_flows(inputs, grid, estimated, pv_total, st.discharge)
+    if st.metered and grid_import - grid_export + pv_total + st.battery < -PLAUSIBLE_ABS_W:
+        # A coarse counter can put a whole step into one hour, and the house would give energy. Where
+        # the storages' power adds up, that hour is taken from the power, gross sums included.
+        power = _storage(inputs, own, counters=False)
+        if estimated:
+            grid = inputs.house_meter - pv_total - power.battery
+        flows = _grid_flows(inputs, grid, estimated, pv_total, power.discharge)
+        if flows[0] - flows[1] + pv_total + power.battery >= -PLAUSIBLE_ABS_W:
+            st, (grid_import, grid_export) = power, flows
+            warnings.append("storage_meter_mismatch")
+    battery, charge, discharge, bank_dc = st.battery, st.charge, st.discharge, st.bank_dc
+    bank_charge, bank_discharge = st.bank_charge, st.bank_discharge
 
     # Balance: everything that comes in minus what goes out.
     house = max(0.0, grid_import - grid_export + pv_total + battery)
@@ -269,6 +335,7 @@ def compute(inputs: Inputs) -> Snapshot:
         bank_charge=bank_charge, bank_discharge=bank_discharge, bank_dc=bank_dc,
         pv_to_grid=pv_to_grid, battery_to_grid=battery_to_grid,
         battery_to_house=discharge_to_house, grid_to_house=grid_to_house,
+        battery_in=st.gross_in, battery_out=st.gross_out,
     )
 
 

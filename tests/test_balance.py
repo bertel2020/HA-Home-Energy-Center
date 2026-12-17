@@ -161,3 +161,102 @@ def test_a_storage_that_never_discharges_gets_the_sign_hint() -> None:
     # Without a storage there is nothing to tell.
     assert build_balance(CONF, _means(datetime(2026, 11, 1, tzinfo=TZ).astimezone(dt_util.UTC), 61 * 24, lambda t: 1000.0, lambda t: 0.0),
                          datetime(2026, 12, 31, 23, 10, tzinfo=TZ), TZ, lambda t: 0.30, lambda t: 0.08, lambda t: 0.30)["month"]["battery_sign_suspect"] is False
+
+
+# ---------------------------------------------------------------- storage and PV counters (P1)
+
+from custom_components.home_energy_center.history import _inputs_at, _module_part, _pv_at  # noqa: E402
+
+METERS = {"battery_charge_energy": "bat_in", "battery_discharge_energy": "bat_out"}
+
+
+def _with_battery(counters: bool, conf_extra: dict | None = None) -> tuple[dict, dict]:
+    """Two months: every hour the battery takes 300 W and gives 500 W (net 200 W out), per its counters."""
+    start = datetime(2026, 11, 1, tzinfo=TZ).astimezone(dt_util.UTC)
+    means = _means(start, 61 * 24, lambda t: 300.0, lambda t: 0.0)
+    means["bat"] = {t: 200.0 for t in means["g"]}
+    if counters:
+        means["bat_in"] = {t: 300.0 for t in means["g"]}
+        means["bat_out"] = {t: 500.0 for t in means["g"]}
+    conf = {**CONF, "battery_power": "bat", **METERS, **(conf_extra or {})}
+    return conf, means
+
+
+def _month(conf: dict, means: dict) -> dict:
+    return build_balance(conf, means, datetime(2026, 12, 31, 23, 10, tzinfo=TZ), TZ, lambda t: 0.30, lambda t: 0.08, lambda t: 0.30)["month"]
+
+
+def test_the_balance_sums_the_storage_counters_gross() -> None:
+    m = _month(*_with_battery(True))
+    hours = m["hours"]
+    assert m["battery_in_kwh"] == round(0.3 * hours, 1) and m["battery_out_kwh"] == round(0.5 * hours, 1)
+    assert m["house_kwh"] == round(0.5 * hours, 1)  # 300 from the grid and 200 net from the battery
+    assert m["series"][0]["bat_in"] == 7.2 and m["series"][0]["bat_out"] == 12.0
+    # Without counter values (none recorded yet) everything is taken from the power, as before.
+    plain = _month(*_with_battery(False))
+    assert plain["battery_in_kwh"] == 0.0 and plain["battery_out_kwh"] == round(0.2 * hours, 1)
+    assert plain["house_kwh"] == m["house_kwh"]
+    unset = _month({**CONF, "battery_power": "bat"}, _with_battery(False)[1])
+    assert unset == plain
+
+
+def test_storages_with_both_counters_get_no_sign_hint() -> None:
+    # Charging only, per power and per counters: the counters have no sign to get wrong.
+    start = datetime(2026, 11, 1, tzinfo=TZ).astimezone(dt_util.UTC)
+    means = _means(start, 61 * 24, lambda t: 1000.0, lambda t: 0.0)
+    means["bat"] = {t: -100.0 for t in means["g"]}
+    means["bat_in"] = {t: 100.0 for t in means["g"]}
+    means["bat_out"] = {t: 0.0 for t in means["g"]}
+    conf = {**CONF, "battery_power": "bat", **METERS}
+    assert _month(conf, means)["battery_sign_suspect"] is False
+    # The same storage without its counters gets it.
+    assert _month({**CONF, "battery_power": "bat"}, means)["battery_sign_suspect"] is True
+    # Counters set up but no values recorded: the hours go by the power, the setup still has both.
+    del means["bat_in"], means["bat_out"]
+    assert _month(conf, means)["battery_sign_suspect"] is False
+
+
+def test_storage_counters_have_no_sign_switch_and_need_their_power_sensor() -> None:
+    t = datetime(2026, 12, 1, 10, tzinfo=dt_util.UTC)
+    means = {"bat": {t: 200.0}, "bat_in": {t: 300.0}, "bat_out": {t: 500.0}, "bk": {t: -50.0}, "bk_pv": {t: 400.0},
+             "bk_in": {t: 100.0}, "bk_out": {t: 20.0}}
+    conf = {"grid_power": "g", "battery_power": "bat", "battery_invert": True, **METERS,
+            "balcony_pv": "bk_pv", "balcony_power": "bk", "balcony_invert": True,
+            "balcony_charge_energy": "bk_in", "balcony_discharge_energy": "bk_out"}
+    inp = _inputs_at(conf, means, t)
+    assert inp.battery == -200.0 and inp.bank == 50.0
+    assert (inp.battery_charge, inp.battery_discharge, inp.bank_charge, inp.bank_discharge) == (300.0, 500.0, 100.0, 20.0)
+    # Without its power sensor a storage's counters are not read.
+    bare = _inputs_at({k: v for k, v in conf.items() if k not in ("battery_power", "balcony_power")}, means, t)
+    assert (bare.battery_charge, bare.battery_discharge, bare.bank_charge, bare.bank_discharge) == (None,) * 4
+    # One counter without a value for the hour: neither is used.
+    half = _inputs_at(conf, {**means, "bat_out": {}}, t)
+    assert (half.battery_charge, half.battery_discharge) == (None, None)
+
+
+def test_a_pv_yield_counter_takes_the_place_of_the_power() -> None:
+    now = datetime(2026, 12, 3, 0, 10, tzinfo=TZ)
+    start = datetime(2026, 11, 1, tzinfo=TZ).astimezone(dt_util.UTC)
+    means = _means(start, 32 * 24, lambda t: 1000.0, lambda t: 2000.0 if t.hour == 12 else 0.0)
+    means["bk"] = {t: (300.0 if t.astimezone(TZ).hour == 12 else 0.0) for t in means["pv"]}
+    # The roof's counter says 2.5 kWh at noon where its power mean says 2 kW.
+    means["pv_kwh"] = {t: (2500.0 if t.astimezone(TZ).hour == 12 else 0.0) for t in means["pv"]}
+    conf = {**CONF, "pv_power": ["pv", "bk"], "pv_extras": {"pv": {"energy": "pv_kwh"}}}
+    m = build_balance(conf, means, now, TZ, lambda t: 0.30, lambda t: 0.08, lambda t: 0.30)["month"]
+    assert m["pv_by"] == {"pv": 5.0, "bk": 0.6} and m["pv_kwh"] == 5.6
+    t = next(iter(means["pv"]))
+    assert _pv_at(conf, means, "pv", t) == means["pv_kwh"][t]
+    # An hour the counter does not have comes from the power.
+    del means["pv_kwh"][t]
+    assert _pv_at(conf, means, "pv", t) == means["pv"][t]
+    # Without a counter series nothing changes.
+    plain = {**CONF, "pv_power": ["pv", "bk"]}
+    assert _pv_at(plain, means, "pv", t) == means["pv"][t]
+
+
+def test_the_module_part_uses_the_yield_counters() -> None:
+    t = datetime(2026, 12, 1, 10, tzinfo=dt_util.UTC)
+    conf = {"pv_power": ["roof"], "balcony_pv": "bk_pv", "balcony_power": "bk", "pv_extras": {"roof": {"energy": "roof_kwh"}}}
+    means = {"roof": {t: 900.0}, "bk_pv": {t: 100.0}, "roof_kwh": {t: 400.0}}
+    assert _module_part(conf, means) == 0.2
+    assert _module_part({k: v for k, v in conf.items() if k != "pv_extras"}, means) == 0.1
