@@ -148,3 +148,12 @@ def test_a_grid_worked_out_from_the_house_meter_is_not_counted() -> None:
     for m in (0, 15, 30):
         c.observe(T0 + timedelta(minutes=m), snap, 0.3, 0.1)
     assert c.totals["grid_import"] == 0 and c.totals["grid_export"] == 0
+
+
+def test_the_money_counters_do_not_run_ahead_of_the_estimated_grid() -> None:
+    c = Counters()
+    snap = compute(Inputs(grid=None, house_meter=1000, pv={"a": 0}))
+    assert snap.estimated
+    for m in (0, 15, 30):
+        c.observe(T0 + timedelta(minutes=m), snap, 0.3, 0.1)
+    assert c.totals["grid_cost"] == 0 and c.totals["feed_in_revenue"] == 0

@@ -577,6 +577,12 @@ export class SettingsView {
     // "Advanced" stays as the user left it while the dialog redraws.
     this.modal.addEventListener("toggle", (e) => { if (this.dlg && e.target.matches?.("details.adv")) this.dlg.advOpen = e.target.open; }, true);
     this.modal.addEventListener("cancel", (e) => { e.preventDefault(); this._leaveDlg(); });
+    // A browser lets a second Esc through to close the dialog on its own, without the question:
+    // taking the key here means the native cancel never runs. An open picker handles Esc itself.
+    this.modal.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || this.openKey || e.isComposing) return;
+      e.preventDefault(); e.stopPropagation(); this._leaveDlg();
+    });
     // The close event comes late: it may belong to the dialog before the one now open.
     this.modal.addEventListener("close", () => { if (this.dlg && !this.modal.open) { this._back = null; this._shut(false); } });
     host.addEventListener("click", (e) => this._click(e));
@@ -1193,7 +1199,8 @@ export class SettingsView {
     this.q = "";
     if (this.modal.open) this.modal.close();
     this.render();
-    (this.page.querySelector(`[data-tile="${CSS.escape(key)}"]`) || this.page.querySelector(`#sec-${s.id} [data-tile]`))?.focus({ preventScroll: true });
+    // A tile that lives inside another card (the battery in the sun card) has no card of its own.
+    (this.page.querySelector(`[data-tile="${CSS.escape(key)}"]`) || this.page.querySelector(`#sec-${s.into || s.id} [data-tile]`))?.focus({ preventScroll: true });
   }
 
   // Leaving the settings tab: a modal dialog would lock the page behind the other tab.
@@ -1766,7 +1773,7 @@ export class SettingsView {
     if (Object.keys(icons).length) out.icons = icons;
     const names = Object.fromEntries(Object.entries(this.draft.names || {}).map(([id, n]) => [id, String(n).trim()]).filter(([id, n]) => n && named.has(id)));
     if (Object.keys(names).length) out.names = names;
-    // Storage without modules is no valid balcony plant: its value stays in the draft, but is not sent.
+    // Storage without modules is no valid balcony plant: its value is not sent, so it is not kept after saving either.
     if (!out.balcony_pv) delete out.balcony_power;
     // A hidden switch (of a removed wallbox or battery) that a visible role uses now would be refused as a double.
     const used = new Set([...(shown.switched || []), ...SWITCH_ROLES.map((k) => shown[k])].filter(Boolean));

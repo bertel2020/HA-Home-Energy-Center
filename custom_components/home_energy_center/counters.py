@@ -31,8 +31,9 @@ def rates(snap: Snapshot, price: float, feed_in: float) -> dict[str, float] | No
     house, ev = snap.house / 1000, snap.ev / 1000
     # Without a mix nothing is known to be free: the same as in the balance.
     sun, battery, grid = (snap.mix.sun, snap.mix.battery, snap.mix.grid) if snap.mix else (0.0, 0.0, 1.0)
-    cost = (snap.grid_import or 0.0) / 1000 * price
-    revenue = (snap.grid_export or 0.0) / 1000 * feed_in
+    # The same grid values as the kWh counters: the euro counters never run ahead of them.
+    cost = grid_in / 1000 * price
+    revenue = grid_out / 1000 * feed_in
     return {
         **base, "house": house, "house_solar": house * sun, "house_battery": house * battery, "house_grid": house * grid,
         "battery_in": snap.battery_charge / 1000, "battery_out": snap.battery_discharge / 1000,

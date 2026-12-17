@@ -339,17 +339,23 @@ class HouseMixin:
     def _car_takes_none(self, now: float, wants: bool) -> bool:
         """The car had sun enough for a while and took nothing: the devices may have it."""
         inp = self.inputs
-        if not wants or (inp.ev or 0.0) >= IDLE_W:
+        # No reading of the car's power: not known that it takes nothing.
+        if not wants or inp.ev is None or inp.ev >= IDLE_W:
             self._car_idle = self._car_passed = None
             return False
         if self._car_passed is not None:
             if now - self._car_passed < CAR_AGAIN_S:
                 return True
             self._car_idle = self._car_passed = None
+        exported = -(inp.grid or 0.0) - max(0.0, inp.battery or 0.0)
+        sun_enough = max(self.surplus_w or 0.0, exported) >= self.ev_min_pv_kw() * 1000
         if self._car_idle is None:
-            exported = -(inp.grid or 0.0) - max(0.0, inp.battery or 0.0)
-            if max(self.surplus_w or 0.0, exported) >= self.ev_min_pv_kw() * 1000:
+            if sun_enough:
                 self._car_idle = now
+            return False
+        if not sun_enough:
+            # A cloud: the wallbox rightly does not start the car, so that is no sign it takes none.
+            self._car_idle = None
             return False
         delay = 60 * float(self.conf.get(CONF_EV_START_DELAY, DEFAULT_EV_START_DELAY))
         if now - self._car_idle < delay + CAR_IDLE_S:

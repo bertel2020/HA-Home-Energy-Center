@@ -137,6 +137,7 @@ export class FlowRibbons {
     const total = Math.max(inTotal, outTotal);
     if (!(total > 0)) {
       this.sig = "";
+      this.pic = ""; // the next picture is drawn even when it equals the one before the gap
       this.root.innerHTML = `<p class="rest" style="margin:6px 4px">${esc(this._t("band.nothing"))}</p>`;
       return;
     }

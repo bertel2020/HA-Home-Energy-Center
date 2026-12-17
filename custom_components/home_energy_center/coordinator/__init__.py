@@ -188,6 +188,7 @@ class HomeEnergyCenterCoordinator(
         self._charger_on: bool | None = None  # unknown after a start: sent again once
         self._phase_sent: tuple[int, float] | None = None  # phases asked for and when: a wallbox may show it late
         self._phase_tries = 0  # switches that did not take
+        self._phase_try_at: float | None = None  # when the last one did not
         self._phase_stuck: float | None = None  # given up on switching phases until then
         self._amps_tries: tuple[int, int] = (0, 0)  # current sent and how often without the wallbox taking it
         self._amps_failed = 0  # calls in a row that could not set the current

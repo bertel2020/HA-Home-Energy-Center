@@ -35,6 +35,7 @@ def _phase_count(text: str) -> int | None:
         return 3
     return None
 
+PHASE_TRIES_AGE_S = 3600  # failures further apart than this belong to different episodes
 PHASE_TRIES = 3  # switches of the phases that do not take before giving up for an hour
 
 PHASE_STOP_S = 180  # a charge that has not stopped after this long: no phase switch for an hour
@@ -239,6 +240,9 @@ class WallboxMixin:
 
     def _phase_failed(self, now: float, want: int, cur: int) -> bool:
         """One more switch that did not take; after PHASE_TRIES give up for an hour. True: given up."""
+        if self._phase_try_at is not None and now - self._phase_try_at > PHASE_TRIES_AGE_S:
+            self._phase_tries = 0  # single failures of other episodes do not add up
+        self._phase_try_at = now
         self._phase_tries += 1
         if self._phase_tries < PHASE_TRIES:
             return False

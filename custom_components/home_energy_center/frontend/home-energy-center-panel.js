@@ -1065,7 +1065,8 @@ class HomeEnergyCenterPanel extends HTMLElement {
     this._global(document, "click", (e) => {
       if (!this._sheetK) return;
       const inside = e.composedPath().some((n) => n.nodeType === 1 && (n.classList.contains("sheet") || n.hasAttribute("data-k") || n.hasAttribute("popover") || n.hasAttribute("popovertarget")));
-      if (!inside) this._closeSheet(false, false);
+      // A link leaves the page anyway; any other click outside takes the sheet's history entry away again.
+      if (!inside) this._closeSheet(false, !e.composedPath().some((n) => n.tagName === "A"));
     });
     this._global(this._covers, "change", () => this._syncModal());
     this._swipeSheet(signal);

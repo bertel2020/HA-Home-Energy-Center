@@ -181,6 +181,33 @@ async def test_a_phase_switch_that_never_takes_is_given_up_with_the_sun_too(hass
     assert [e["k"] for e in co.sched["log"]].count("phases_failed") == 1
 
 
+async def test_phase_failures_hours_apart_do_not_add_up(hass: HomeAssistant, freezer) -> None:
+    freezer.move_to("2026-06-09 10:00:00+00:00")
+    entry, _ = await _own_wallbox(hass)
+    co = entry.runtime_data
+    for hours in (0, 2, 4):
+        assert co._phase_failed(float(hours * 3600), 1, 3) is False
+    assert co._phase_tries == 1 and co._phase_stuck is None
+    assert [co._phase_failed(1e5 + i * 60, 1, 3) for i in range(3)] == [False, False, True]
+
+
+async def test_a_cloud_is_no_sign_that_the_car_takes_nothing(hass: HomeAssistant, freezer, monkeypatch) -> None:
+    freezer.move_to("2026-06-09 10:00:00+00:00")
+    entry, _ = await _own_wallbox(hass)
+    co = entry.runtime_data
+    sun, left = co.ev_min_pv_kw() * 1000 + 500, [0.0]
+    monkeypatch.setattr(type(co), "surplus_w", property(lambda self: left[0]))
+    co.inputs.ev, co.inputs.grid, co.inputs.battery, left[0] = 0.0, -sun, 0.0, sun
+    assert co._car_takes_none(0.0, True) is False and co._car_idle == 0.0
+    co.inputs.grid, left[0] = 0.0, 0.0  # the cloud: the wallbox rightly does not start
+    assert co._car_takes_none(60.0, True) is False and co._car_idle is None
+    co.inputs.grid, left[0] = -sun, sun  # the sun is back: counted from the start again
+    assert co._car_takes_none(1e4, True) is False and co._car_idle == 1e4
+    assert co._car_takes_none(1e4 + 1e3, True) is True
+    co.inputs.ev = None  # no reading: not known that it takes nothing
+    assert co._car_takes_none(1e4 + 1e3, True) is False and co._car_passed is None
+
+
 # ------------------------------------------------------------------ battery, balcony, devices
 
 def _switches(hass: HomeAssistant) -> list[tuple[str, str]]:
