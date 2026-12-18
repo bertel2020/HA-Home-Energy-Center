@@ -431,7 +431,7 @@ class Source:
             return ("ha",)
         # A fallback lasts as long as the wait before the next try (it grows with each failure in a row), not a fixed 20 s.
         slot = (self._failed_at, self._held_back()) if self.state in FAILED else 0
-        return ("zeitarchiv", self.state, self.version, slot, za_client.find(self.hass) is not None)
+        return ("zeitarchiv", self.state, self.version, slot, (f.entry.entry_id if (f := za_client.find(self.hass, entry_id=za_client.chosen(conf))) else None))
 
     def retry(self) -> None:
         """Ask again at the next balance, not from what was kept."""
@@ -590,7 +590,7 @@ class Source:
 
     async def _async_ask(self, conf: dict[str, Any], meters: list[str], resolution: str, start: Any, end: Any, tz: str | None = None) -> dict[str, Any] | None:
         """One small request beside the months (where the counters begin, which days they have); None if it fails."""
-        found = za_client.find(self.hass)
+        found = za_client.find(self.hass, entry_id=za_client.chosen(conf))
         if found is None or not meters or self._held_back():
             return None
         try:
@@ -654,7 +654,7 @@ class Source:
             return None
         tz = dt_util.get_default_time_zone()
         wanted = self._wanted(conf)
-        found = za_client.find(self.hass)
+        found = za_client.find(self.hass, entry_id=za_client.chosen(conf))
         if found is None:
             entries = [e for e in self.hass.config_entries.async_entries(ARCHIVE_DOMAIN) if not e.disabled_by]
             self.state = "offline" if entries else "none"

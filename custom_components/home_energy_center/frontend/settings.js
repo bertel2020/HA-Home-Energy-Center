@@ -175,7 +175,7 @@ const SECTIONS = [
     { id: "import", ui: "balance", keys: ["grid_import_energy"] },
     { id: "export", ui: "balance", keys: ["grid_export_energy"] },
     { id: "house", icon: "house", keys: ["house_power"], opt: true },
-    { id: "source", ui: "history", keys: ["balance_source"] },
+    { id: "source", ui: "history", keys: ["balance_source", "za_entry"] },
     { id: "limit", ui: "power", keys: ["grid_limit_kw", "grid_current", "grid_fuse_a"], opt: true, any: true },
     { id: "co2", ui: "leaf", keys: ["ev_co2"], opt: true },
     { id: "weather", ui: "thermo", keys: ["ev_weather"], opt: true },
@@ -193,6 +193,8 @@ const SECTIONS = [
     { k: "stale_minutes", t: "num", unit: "min", min: 0, max: 60, step: 1, def: 0, help: true, adv: true },
     // Where the balance takes its counters from; offered once there is a Zeitarchiv (za).
     { k: "balance_source", t: "seg", opts: ["ha", "zeitarchiv"], def: "ha", help: true, wide: true, za: true },
+    // Which Zeitarchiv to read from; only asked where there are several (or one is chosen already, to be able to go back).
+    { k: "za_entry", t: "zaentry", help: true, wide: true, zaPick: true },
   ] },
   { id: "sun", color: "pv", list: "pv_power", fields: [
     { k: "pv_power", kind: "power", multi: true, help: true },
@@ -470,7 +472,7 @@ dialog.set-dlg::backdrop{background:rgba(0,0,0,.35)}
 .set .ferr{font-size:13px;color:var(--danger)}
 .set .fl .seg{margin:-5px 0 -5px auto;padding:2px;border-radius:8px}
 .set .fl .seg button{min-height:24px;padding:0 9px;font-size:12px;border-radius:6px}
-.set .fnote{font-size:13px;color:var(--faint)}
+.set .fnote{font-size:13px;color:var(--faint)}.set .zasel{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--rule-strong);border-radius:10px;min-height:36px;padding:5px 8px;max-width:100%;box-sizing:border-box}
 .set .fnote.fb{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .set .fbi{width:7ch;padding:2px 6px;border:1px solid var(--rule-strong);border-radius:6px;background:var(--surface);color:var(--ink);font:500 13px var(--sans);text-align:right;font-variant-numeric:tabular-nums}
 .set .fbi:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 20%,transparent)}
@@ -1050,7 +1052,7 @@ export class SettingsView {
       return v == null ? null : { val: `${Number(v).toLocaleString(this._locale, { maximumFractionDigits: 2 })} ${unitText(f)}`, meta: t("set.tile.fixed") };
     }
     if (f.t === "seg") return { val: t(`set.seg.${k}.${d[k] ?? f.def}`), meta: t("set.tile.fixed") };
-    if (f.t === "bool") return null;
+    if (f.t === "bool" || f.t === "zaentry") return null;
     if (f.t === "tariffs") return d.tariffs?.length ? { val: t("set.tf.n", { n: d.tariffs.length }), meta: t("set.tf.since", { d: d.tariff_from ? this._day(d.tariff_from) : "–" }) } : null;
     const id = f.multi ? d[k]?.[0] : d[k];
     if (!id) return null;
@@ -1309,6 +1311,7 @@ export class SettingsView {
     if (f.unless && d[f.unless]) return false;
     // Only with a Zeitarchiv, or where it is chosen already (to be able to go back).
     if (f.za && !this.archive?.shown && d[f.k] !== "zeitarchiv") return false;
+    if (f.zaPick && !(d.balance_source === "zeitarchiv" && (this.archive?.data?.entries?.length > 1 || d[f.k]))) return false;
     if (f.button && !/^(input_)?button\./.test(d[f.button] || "")) return false;
     if (f.helper && !/^(input_boolean|input_button|button)\./.test(d[f.helper] || "")) return false;
     return true;
@@ -1332,6 +1335,8 @@ export class SettingsView {
       const raw = this.draft[f.k] ?? f.def, cur = typeof f.opts[0] === "number" ? Number(raw) : raw;
       ctl = `<span class="seg" role="group" aria-labelledby="fl-${f.k}">${f.opts.map((v) => `<button type="button" data-seg="${f.k}" data-v="${v}" aria-pressed="${cur === v}">${esc(t(`set.seg.${f.k}.${v}`))}</button>`).join("")}</span>`
         + (f.k === "ev_phases" && this.draft.ev_phase_switch ? `<span class="fnote">${esc(t("set.ph.switch"))}</span>` : "");
+    } else if (f.t === "zaentry") {
+      ctl = this._zaEntry(f);
     } else if (f.t === "tariffs") {
       ctl = this._tariffList();
     } else if (f.t === "bool") {
@@ -1354,6 +1359,16 @@ export class SettingsView {
     }
     if (!f.req && !err && this._missing(f)) ctl += `<span class="fnote warn">${esc(t(`set.need.${f.tk || f.k}`))}</span>`;
     return `<div class="f${err ? " bad" : ""}">${label}${ctl}${err ? `<span class="ferr" id="fe-${f.k}">${esc(errText(t, err, f))}</span>` : ""}</div>${f.k === "balcony_pv" && this.draft[f.k] ? this._pvMore(this.draft[f.k]) : ""}`;
+  }
+
+  // The Zeitarchiv entries to choose from; "the first one" (nothing saved) is the way it has always been. An entry that is
+  // chosen but gone stays in the list under its id, so the page does not pretend that another one is read.
+  _zaEntry(f) {
+    const t = this.t, list = this.archive?.data?.entries || [], cur = this.draft[f.k] || "";
+    const opts = [["", t("set.za.first")], ...list.map((e) => [e.id, e.loaded ? e.title : t("set.za.off", { n: e.title })])];
+    if (cur && !list.some((e) => e.id === cur)) opts.push([cur, t("set.za.gone")]);
+    return `<select class="zasel" data-zaentry="${f.k}" aria-labelledby="fn-${f.k}">${opts.map(([v, n]) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>`
+      + (cur && !list.some((e) => e.id === cur && e.loaded) ? `<span class="fnote warn">${esc(t("set.za.warn"))}</span>` : "");
   }
 
   // The wallbox's current range as the current entity allows it; the old kW limit narrows the top
@@ -1679,6 +1694,7 @@ export class SettingsView {
 
   _input(e) {
     const t = e.target;
+    if (t.dataset.zaentry) { this._set(t.dataset.zaentry, t.value); this.render(); this.host.querySelector(`[data-zaentry="${t.dataset.zaentry}"]`)?.focus(); return; }
     if (t.dataset.fcb != null) {
       this._set("balcony_forecast", t.dataset.fcb);
       this.render();

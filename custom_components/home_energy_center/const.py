@@ -206,6 +206,7 @@ DEFAULT_EV_ON_STOP: Final = "auto"
 CONF_BALANCE_SOURCE: Final = "balance_source"
 BALANCE_SOURCES: Final = ("ha", "zeitarchiv")
 DEFAULT_BALANCE_SOURCE: Final = "ha"
+CONF_ZA_ENTRY: Final = "za_entry"  # which Zeitarchiv entry the balance reads from; none: the first one that is loaded
 # Without a charge level (a guest car, the car's cloud away): charge this much from plugging in.
 DEFAULT_BLIND_KWH: Final = 20.0
 # This much charged since plugging in without the own car's level rising: ask whether it is another car.

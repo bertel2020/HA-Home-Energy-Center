@@ -552,3 +552,22 @@ async def test_without_a_counter_for_every_part_the_dashboard_months_stay(hass: 
     assert c.longterm.view.cut == "2025-06"
     years = {y["year"]: y for y in got["years"]}
     assert years[2024]["archive"] is not None and years[2024]["house_kwh"] == 12 * 400
+
+
+async def test_the_counters_come_from_the_entry_that_is_chosen(hass: HomeAssistant, freezer) -> None:
+    first, second = Counters(), Counters()
+    await _setup(hass, freezer, {**COUNTERS, "balance_source": "zeitarchiv"}, first)
+    other = MockConfigEntry(domain="zeitarchiv", state=ConfigEntryState.LOADED)
+    other.runtime_data = SimpleNamespace(client=second)
+    other.add_to_hass(hass)
+    first.calls.clear()
+    conf = {**COUNTERS, "balance_source": "zeitarchiv", "za_entry": other.entry_id}
+    source = Source(hass)
+    assert source.key(conf) != source.key({**conf, "za_entry": None})  # another entry is another answer for the caches
+    await source.async_supply(conf, datetime(2026, 1, 1, tzinfo=TZ), dt_util.now())
+    assert second.calls and not first.calls
+
+    # The entry that was chosen is not loaded: no other one takes its place.
+    second.calls.clear()
+    supply = await Source(hass).async_supply({**conf, "za_entry": "gone"}, datetime(2026, 1, 1, tzinfo=TZ), dt_util.now())
+    assert supply.state == "offline" and not first.calls and not second.calls

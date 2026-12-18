@@ -750,3 +750,30 @@ async def test_a_client_without_the_wallbox_route_is_still_a_client(hass: HomeAs
     archive = Archive(hass)
     await archive.async_load("2024-09", None, "sensor.wallbox")
     assert archive.state == "ok" and archive.months["2024-01"]["ev_kwh"] is None and archive.ev_error == "unsupported"
+
+
+async def test_the_months_come_from_the_entry_that_is_chosen(hass: HomeAssistant, freezer) -> None:
+    freezer.move_to("2026-03-10 11:30:00+00:00")
+    one, two = Client(), Client()
+    first, second = zeitarchiv(hass, one), zeitarchiv(hass, two)
+    archive = Archive(hass)
+
+    await archive.async_load("2026-02", za=second.entry_id)
+    assert archive.state == "ok" and two.asked and not one.asked
+
+    # Another entry is another answer: asked again at once, not after the time a read is kept.
+    two.asked.clear()
+    await archive.async_load("2026-02", za=first.entry_id)
+    assert one.asked and not two.asked
+
+    await archive.async_load("2026-02")  # nothing chosen: the first one, as before
+    assert archive.state == "ok"
+
+
+async def test_a_chosen_entry_that_is_gone_is_offline_not_another_one(hass: HomeAssistant, freezer) -> None:
+    freezer.move_to("2026-03-10 11:30:00+00:00")
+    client = Client()
+    zeitarchiv(hass, client)
+    archive = Archive(hass)
+    await archive.async_load("2026-02", za="gone")
+    assert archive.state == "offline" and not archive.months and not client.asked

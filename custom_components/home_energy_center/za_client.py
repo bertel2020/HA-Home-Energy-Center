@@ -19,7 +19,7 @@ from typing import Any, NamedTuple
 from homeassistant.core import HomeAssistant
 
 from .archive import ARCHIVE_DOMAIN
-from .const import DOMAIN
+from .const import CONF_ZA_ENTRY, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -41,9 +41,19 @@ class Found(NamedTuple):
     gaps_param: bool  # get_energy(..., gaps=False): the answer without the list of gaps
 
 
-def find(hass: HomeAssistant, need: str = "get_energy") -> Found | None:
-    """The first loaded Zeitarchiv entry whose client has `need`; None without one."""
+def chosen(conf: dict[str, Any]) -> str | None:
+    """The id of the Zeitarchiv entry the setting names; None: the first one that is loaded."""
+    value = conf.get(CONF_ZA_ENTRY)
+    return value if isinstance(value, str) and value else None
+
+
+def find(hass: HomeAssistant, need: str = "get_energy", entry_id: str | None = None) -> Found | None:
+    """The first loaded Zeitarchiv entry whose client has `need`; None without one.
+
+    With `entry_id` only that entry counts: when it is not loaded there is none (no other one takes its place)."""
     for entry in hass.config_entries.async_loaded_entries(ARCHIVE_DOMAIN):
+        if entry_id is not None and entry.entry_id != entry_id:
+            continue
         client = getattr(getattr(entry, "runtime_data", None), "client", None)
         if not callable(getattr(client, need, None)):
             continue

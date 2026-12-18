@@ -205,15 +205,16 @@ class Archive:
         self._retry_asked = False  # retry() came in while a read was running
         self._until: str | None = None
         self._ev: str | None = None  # the wallbox meter the months were read with
+        self._za: str | None = None  # the Zeitarchiv entry they were read from (None: the first one loaded)
         self.ev_error: str | None = None  # why the car's figures are missing: the kind of error only
         self._ev_retry = False  # the car's months could not be had for now, which is worth asking again for soon
         self.ev_months = 0
         self._at = 0.0
         self._lock = asyncio.Lock()
 
-    def _fresh(self, until: str, ev: str | None) -> bool:
+    def _fresh(self, until: str, ev: str | None, za: str | None) -> bool:
         wait = KEEP_S if self.state == "ok" and not self.partial else min(RETRY_S * 2 ** max(0, self.fails - 1), RETRY_MAX_S)
-        return self._until == until and self._ev == ev and time.monotonic() - self._at < wait
+        return self._until == until and self._ev == ev and self._za == za and time.monotonic() - self._at < wait
 
     def info(self) -> dict[str, Any]:
         """For a bug report: how the last read went, and what is held. Nothing of the connection itself."""
@@ -235,7 +236,7 @@ class Archive:
             self._skip_saved = True  # what was kept may be the reason it went wrong
             self._retry_asked = True
 
-    async def async_load(self, until: str, floor: str | None = None, ev: str | None = None) -> None:
+    async def async_load(self, until: str, floor: str | None = None, ev: str | None = None, za: str | None = None) -> None:
         """Read the months before `until` ("2024-09"), that one included (Home Assistant may have it only in part).
 
         state: none (no Zeitarchiv), offline (not running or no answer), busy (it is working on another
@@ -243,19 +244,20 @@ class Archive:
         not known), setup (its energy dashboard is not set up), ok.
         `floor` is the first month the own statistics have: years after its year are gaps, and when one of them
         cannot be read the years up to it are still given (partial).
-        `ev` is the wallbox's energy meter: its months are asked for too, where Zeitarchiv can tell them."""
-        if self._entry_state() == "none":
+        `ev` is the wallbox's energy meter: its months are asked for too, where Zeitarchiv can tell them.
+        `za` is the id of the Zeitarchiv entry to read from; None takes the first one that is loaded."""
+        if self._entry_state(za) == "none":
             self.months, self.first_day, self.state, self.partial, self._until = {}, None, "none", False, None
             return
         async with self._lock:
-            if self._fresh(until, ev):
+            if self._fresh(until, ev, za):
                 return
             if self._saved is None:
                 self._saved = await self._store.async_load() or {}
             self._retry_asked = False
-            if ev != self._ev:
-                self.version += 1  # what was worked out with the other meter is void
-            months, first_day, state = await self._async_read(until, floor, ev)
+            if ev != self._ev or za != self._za:
+                self.version += 1  # what was worked out with the other meter or the other entry is void
+            months, first_day, state = await self._async_read(until, floor, ev, za)
             # A retry that came in during the read still counts: the next load asks again, and not from what was kept.
             self._skip_saved = self._retry_asked
             zone = self._zone_seen if state in ("ok", "partial") and self._zone_seen else None
@@ -280,13 +282,17 @@ class Archive:
                     self.version += 1
                 self.months, self.first_day = months, first_day
             self.state, self.partial, self._until, self._at = state, partial and state == "ok", until, time.monotonic()
-            self._ev = ev
+            self._ev, self._za = ev, za
             if self._retry_asked:
                 self._at = float("-inf")
 
-    def _entry_state(self) -> str:
+    def _entry_state(self, za: str | None = None) -> str:
         entries = [e for e in self.hass.config_entries.async_entries(ARCHIVE_DOMAIN) if not e.disabled_by]
-        return "none" if not entries else "ok" if any(e.state is ConfigEntryState.LOADED for e in entries) else "offline"
+        if not entries:
+            return "none"
+        if za is not None:
+            entries = [e for e in entries if e.entry_id == za]  # the one chosen may be gone: it is not running then
+        return "ok" if any(e.state is ConfigEntryState.LOADED for e in entries) else "offline"
 
     async def _async_ev(self, found: za_client.Found, entity: str, year: int, years: dict[str, Any], now: datetime) -> dict[str, float] | None:
         """What the wallbox's meter says of the months of a year; None when Zeitarchiv cannot tell.
@@ -322,10 +328,12 @@ class Archive:
             self._store.async_delay_save(lambda: self._saved, 5)
         return months
 
-    async def _async_read(self, until: str, floor: str | None = None, ev: str | None = None) -> tuple[dict[str, dict[str, Any]], date | None, str]:
-        if not self.hass.config_entries.async_loaded_entries(ARCHIVE_DOMAIN):
+    async def _async_read(self, until: str, floor: str | None = None, ev: str | None = None,
+                          za: str | None = None) -> tuple[dict[str, dict[str, Any]], date | None, str]:
+        loaded = self.hass.config_entries.async_loaded_entries(ARCHIVE_DOMAIN)
+        if not loaded or (za is not None and not any(e.entry_id == za for e in loaded)):
             return {}, None, "offline"
-        found = za_client.find(self.hass, "get_energy_months")
+        found = za_client.find(self.hass, "get_energy_months", za)
         if found is None:
             return {}, None, "outdated"
         entry, ask = found.entry, za_client.with_caller(found.client.get_energy_months)
@@ -532,7 +540,7 @@ class LongTerm:
             self._own = (key, time.monotonic(), hour, gaps, start)
         first, gaps, first_month = self._own[2], self._own[3], self._own[4]
         until = first_month or this_month
-        await self.archive.async_load(max([until, *gaps]), first_month, conf.get(CONF_EV_ENERGY) or None)
+        await self.archive.async_load(max([until, *gaps]), first_month, conf.get(CONF_EV_ENERGY) or None, za_client.chosen(conf))
         # From here without a wait: what is read from the archive belongs together.
         archive, cut = self.archive, until
         if first and first - month_start(until) >= timedelta(days=1):

@@ -85,8 +85,10 @@ def archive_state(hass: HomeAssistant, entry: ConfigEntry, keys: Iterable[str]) 
     if not entries:
         return {"state": "none"}
     loaded = [e for e in entries if e.state is ConfigEntryState.LOADED]
+    # Every set-up entry, to choose the one the balance reads from.
+    named = [{"id": e.entry_id, "title": e.title, "loaded": e in loaded} for e in entries]
     if not loaded:
-        return {"state": "offline"}
+        return {"state": "offline", "entries": named}
     label = _label(hass, loaded)
     counters = {}
     for key, entity in _counters(hass, entry, keys).items():
@@ -97,7 +99,7 @@ def archive_state(hass: HomeAssistant, entry: ConfigEntry, keys: Iterable[str]) 
             "fixed": any(included and not excluded for (included, excluded), _ in ways),
             "excluded": all(excluded for (_, excluded), _ in ways),
         }
-    return {"state": "ok" if label else "no_label", "label": label.name if label else None, "counters": counters}
+    return {"state": "ok" if label else "no_label", "label": label.name if label else None, "counters": counters, "entries": named}
 
 
 @callback

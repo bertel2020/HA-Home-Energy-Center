@@ -27,8 +27,8 @@ async def entry(hass: HomeAssistant) -> MockConfigEntry:
     return entry
 
 
-def zeitarchiv(hass: HomeAssistant, state=ConfigEntryState.LOADED, disabled_by=None, **options) -> MockConfigEntry:
-    other = MockConfigEntry(domain="zeitarchiv", options=options, state=state, disabled_by=disabled_by)
+def zeitarchiv(hass: HomeAssistant, state=ConfigEntryState.LOADED, disabled_by=None, title="Zeitarchiv", **options) -> MockConfigEntry:
+    other = MockConfigEntry(domain="zeitarchiv", title=title, options=options, state=state, disabled_by=disabled_by)
     other.add_to_hass(hass)
     return other
 
@@ -37,8 +37,8 @@ async def test_without_zeitarchiv_there_is_nothing(hass: HomeAssistant, entry) -
     assert archive_state(hass, entry, KEYS) == {"state": "none"}
     zeitarchiv(hass, ConfigEntryState.NOT_LOADED, ConfigEntryDisabler.USER)
     assert archive_state(hass, entry, KEYS) == {"state": "none"}
-    zeitarchiv(hass, ConfigEntryState.SETUP_RETRY)
-    assert archive_state(hass, entry, KEYS) == {"state": "offline"}
+    off = zeitarchiv(hass, ConfigEntryState.SETUP_RETRY, title="Ferienwohnung")
+    assert archive_state(hass, entry, KEYS) == {"state": "offline", "entries": [{"id": off.entry_id, "title": "Ferienwohnung", "loaded": False}]}
 
 
 async def test_its_label_goes_on_and_off(hass: HomeAssistant, entry) -> None:
@@ -104,3 +104,11 @@ async def test_the_settings_page_asks_and_sets(hass: HomeAssistant, entry, hass_
     client = await hass_ws_client(hass, hass_read_only_access_token)
     assert (await ask(type="home_energy_center/archive"))["error"]["code"] == "unauthorized"
     assert (await ask(type="home_energy_center/archive/set", counters={"ev_solar": False}))["error"]["code"] == "unauthorized"
+
+
+async def test_every_set_up_entry_is_offered_for_the_balance(hass: HomeAssistant, entry) -> None:
+    home = zeitarchiv(hass, title="Haus")
+    off = zeitarchiv(hass, ConfigEntryState.SETUP_RETRY, title="Ferienwohnung")
+    zeitarchiv(hass, ConfigEntryState.LOADED, ConfigEntryDisabler.USER, title="Alt")
+    assert archive_state(hass, entry, KEYS)["entries"] == [
+        {"id": home.entry_id, "title": "Haus", "loaded": True}, {"id": off.entry_id, "title": "Ferienwohnung", "loaded": False}]
