@@ -2121,8 +2121,11 @@ class HomeEnergyCenterPanel extends HTMLElement {
       body = (chart((r) => ({ sun: r.bat_out || 0, exp: r.bat_in || 0 }), { own: false, single: [col, name], down: ["bat-in", "pt.charged"] }) || `<p class="sub">${esc(t("pt.none"))}</p>`) + stats([this._stat(t("bal.batOut"), kwh(p.battery_out_kwh || 0)), this._stat(t("pt.charged"), kwh(p.battery_in_kwh || 0)), ...figures("bat_out")]);
     } else if (kind === "grid" || kind === "feed") {
       const feed = kind === "feed", sum = feed ? p.grid_export_kwh : p.grid_import_kwh, eur = feed ? p.feed_in_eur : x.cost;
-      body = one(feed ? "exp" : "imp") + stats([this._stat(t(name), kwh(sum)), eur != null ? this._stat(t(feed ? "pt.earned" : "pt.cost"), this._money(eur)) : "",
-        eur > 0 && sum > 0.5 ? this._stat(t("pt.avg"), this._ct(eur / sum), t("ahead.perKwh")) : "", ...figures(feed ? "exp" : "imp")]);
+      // Four tiles: the amount (with its mean per hour, day or month underneath), the money (with the mean price underneath), the peak.
+      const key = feed ? "exp" : "imp", mean = rows.length ? rows.reduce((a, r) => a + (r[key] || 0), 0) / rows.length : 0;
+      const fig = figures(key).slice(0, 1);
+      body = one(key) + stats([this._stat(t(name), kwh(sum), mean > 0 ? `${t(`pt.per${x.unit}`)}: ${this._kwh(mean, x.unit === "Hour" ? 2 : 1)}` : ""),
+        eur != null ? this._stat(t(feed ? "pt.earned" : "pt.cost"), this._money(eur), eur > 0 && sum > 0.5 ? `${this._ct(eur / sum)} ${t("ahead.perKwh")}` : "") : "", ...fig]);
     } else if (kind === "ev") {
       body = one("ev") + stats([this._stat(t("bal.ev"), this._evMin(p) + kwh(p.ev_kwh), this._evWithout(p)), p.ev_cost_eur != null ? this._stat(t("pt.cost"), this._money(p.ev_cost_eur)) : "", ...figures("ev")]);
     } else {
