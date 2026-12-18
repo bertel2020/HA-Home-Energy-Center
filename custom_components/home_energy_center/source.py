@@ -43,6 +43,7 @@ ZERO_KWH = 0.001  # a catch-up below this after null hours: the counter stood st
 GAP_SHARE = 0.9  # of a month's hours the grid counters need in Zeitarchiv
 HA_SLACK_H = 24  # and no more than this fewer than Home Assistant has
 MAX_ENTITIES, MAX_BUCKETS, MAX_CELLS = 16, 9000, 20000  # the app's limits per request
+MIN_REACH = datetime(2013, 1, 1).timestamp()  # Home Assistant's first release: a counter said to begin before is no true date (and a day request over decades would pass the app's limit)
 BUDGET_S = 20.0  # what one balance waits for Zeitarchiv; the rest is read on in the background
 _UNTIL: ContextVar[float | None] = ContextVar("zeitarchiv_wait_until", default=None)
 
@@ -570,6 +571,9 @@ class Source:
         ents = answer["entities"]
         covered = [_num(ents[m].get("covered_from")) if ents[m].get("status") == "ok" else None for m in meters]
         if None in covered:
+            return None
+        if not MIN_REACH <= max(covered) <= dt_util.utcnow().timestamp():  # type: ignore[type-var]
+            _LOGGER.debug("Zeitarchiv's counters are said to begin at %s: not believed", max(covered))
             return None
         return dt_util.as_local(dt_util.utc_from_timestamp(-(-max(covered) // 3600) * 3600))  # type: ignore[type-var]
 

@@ -273,6 +273,24 @@ async def test_a_missing_zeitarchiv_is_not_tried_again_every_few_seconds(hass: H
     assert src.fails == 0 and client.calls  # asked at once, not after the wait
 
 
+async def test_a_beginning_that_cannot_be_true_is_not_believed(hass: HomeAssistant, freezer) -> None:
+    """A counter said to begin in 1970 would have the years view ask for decades: no reach is taken from it."""
+    c = await _setup(hass, freezer, {**COUNTERS, "balance_source": "zeitarchiv"}, Counters())
+    meters = [r.meter for r in c.source._wanted(c.conf) if r.role in ("grid_import", "grid_export")]
+
+    def said(covered: float):
+        async def ask(*_a, **_k):
+            return {"entities": {m: {"status": "ok", "covered_from": covered} for m in meters}, "buckets": []}
+        return ask
+
+    c.source._async_ask = said(0)
+    assert await c.source.async_reach(c.conf) is None
+    c.source._async_ask = said(datetime(2099, 1, 1, tzinfo=TZ).timestamp())
+    assert await c.source.async_reach(c.conf) is None
+    c.source._async_ask = said(COVERED)
+    assert await c.source.async_reach(c.conf) is not None
+
+
 async def test_one_request_at_a_time(hass: HomeAssistant, freezer) -> None:
     """T13: every counter request of the Energy Center to one client goes through one lock."""
     client = Counters()
