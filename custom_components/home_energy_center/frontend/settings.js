@@ -437,7 +437,8 @@ export const SETTINGS_STYLE = `
 .st-val{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .st-val.st-long{font-size:14px;line-height:1.3;white-space:normal;overflow-wrap:break-word}
 .st-val small{font-size:12px;font-weight:500;color:var(--faint)}.st-val small i{font-style:normal}
-@media(max-width:600px){.st-val small{display:block}.st-val small i{display:none}}
+/* A device's amount of the day goes under the power, so it is never cut off. */
+.st-val.st-day small{display:block;line-height:1.3}.st-val.st-day small i{display:none}
 .st-meta{font-size:11.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .st-meta.st-two{white-space:normal}
 .st-meta.st-gap{color:var(--warnc);font-style:normal;font-weight:500}
@@ -1121,7 +1122,7 @@ export class SettingsView {
     const bare = !bad && !gone && s.list === "switched" && this._empty(swKey("power", id));
     const msg = bad ? errText(t, this.errors[s.list] || this.errors[bad], FIELDS[bad]) : gone ? t("set.tile.gone") : bare ? t("set.tile.needPower") : counted ? t("set.cm.month", { v: this.ctx.kwh(counted.month, 0) }) : id;
     return `<button type="button" class="st-tile${bad ? " bad" : ""}" data-tile="${esc(`${s.id}|=${id}`)}" aria-haspopup="dialog"><i></i><span class="st-body"><span class="st-head">${this.ctx.icon(this.draft.icons?.[id] || this.ctx.sym(s.list, id))}<b>${esc(this._shown(id))}</b></span>`
-      + `<span class="st-foot"><span class="st-val">${esc(this._val(id))}${counted ? ` <small><i>· </i>${esc(t("set.cm.today", { v: this.ctx.kwh(counted.today) }))}</small>` : ""}</span><span class="st-meta${bad ? " st-err" : gone || bare ? " st-gap" : ""}">${esc(msg)}</span></span></span></button>`;
+      + `<span class="st-foot"><span class="st-val${counted ? " st-day" : ""}">${esc(this._val(id))}${counted ? ` <small><i>· </i>${esc(t("set.cm.today", { v: this.ctx.kwh(counted.today) }))}</small>` : ""}</span><span class="st-meta${bad ? " st-err" : gone || bare ? " st-gap" : ""}">${esc(msg)}</span></span></span></button>`;
   }
 
   _deviceGone(id) { return !this.hass.states[id] || this._extraKeys(id).some((k) => this._gone(k)); }
