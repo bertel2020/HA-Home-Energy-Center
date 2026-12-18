@@ -658,7 +658,7 @@ export function spark(sr, c, small, dot = false, hv = "") {
   const seg = (from, to) => {
     let d = "", pen = false;
     for (let i = from; i <= to; i++) {
-      if (v[i] == null) { pen = false; continue; }
+      if (v[i] == null) continue; // a gap is bridged: the line runs straight to the next value
       d += `${pen ? "L" : "M"}${X(i)},${Y(v[i])}`;
       pen = true;
     }
@@ -669,8 +669,17 @@ export function spark(sr, c, small, dot = false, hv = "") {
   const first = v.findIndex((x) => x != null);
   const gid = `sg${Math.random().toString(36).slice(2, 8)}`;
   const defs = `<defs><linearGradient id="${gid}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--${c})" stop-opacity=".32"/><stop offset="1" style="stop-color:var(--${c})" stop-opacity="0"/></linearGradient></defs>`;
-  const area = past && last != null && !small ? `<path d="${past}L${X(last)},${zero}L${X(first)},${zero}Z" fill="url(#${gid})" stroke="none"/>` : "";
-  const smallArea = past && last != null && small ? `<path d="${past}L${X(last)},${H}L${X(first)},${H}Z" style="fill:var(--${c})" fill-opacity=".2" stroke="none"/><path d="${past}" fill="none" style="stroke:var(--${c})" stroke-opacity=".7" stroke-width="1.2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>` : "";
+  // One closed shape per run of consecutive hours: a gap in the data must not join the pieces into a wedge.
+  const runs = (base) => {
+    let out = "";
+    for (const r of past.split("M").filter(Boolean)) {
+      const pts = r.split("L");
+      out += `M${r}L${pts[pts.length - 1].split(",")[0]},${base}L${pts[0].split(",")[0]},${base}Z`;
+    }
+    return out;
+  };
+  const area = past && last != null && !small ? `<path d="${runs(zero)}" fill="url(#${gid})" stroke="none"/>` : "";
+  const smallArea = past && last != null && small ? `<path d="${runs(H)}" style="fill:var(--${c})" fill-opacity=".2" stroke="none"/><path d="${past}" fill="none" style="stroke:var(--${c})" stroke-opacity=".7" stroke-width="1.2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>` : "";
   const mark = sr.sel != null && sr.sel >= 0 && sr.sel < n && !small
     ? `<line x1="${X(sr.sel)}" x2="${X(sr.sel)}" y1="0" y2="${H}" style="stroke:var(--${c})" stroke-opacity=".55" vector-effect="non-scaling-stroke"/>` : "";
   const svg = `<svg class="sp" viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true"${hv ? ` data-hv="${esc(hv)}"` : ""}>`
