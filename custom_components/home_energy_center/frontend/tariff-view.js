@@ -21,6 +21,7 @@ export const TARIFF_STYLE = `
 #tariff button.stat small{padding-right:18px}
 #tariff button.stat .go{position:absolute;right:10px;top:12px;color:var(--faint)}
 #tariff button.stat[aria-expanded=true] .go{color:var(--c)}
+.tarper{margin:2px 0 14px;font-size:13.5px;color:var(--mute)}.tarper b{color:var(--ink);font-weight:600}
 .tarhint{margin:10px 0 0;font-size:12.5px;color:var(--faint)}
 #tardet{grid-column:1/-1}
 .tardet{--line:color-mix(in srgb,var(--c,var(--mute)) 60%,var(--rule-strong));position:relative;margin-top:6px;padding:16px 18px;border-radius:14px;border:1px solid var(--line);background:color-mix(in srgb,var(--c,var(--mute)) 6%,var(--surface))}
@@ -82,11 +83,14 @@ export function tariffResult(x, { lang, money, kwh, admin, open, month, sur, col
   const ym = (k, o = { month: "short", year: "numeric" }) => new Date(`${k}-15T12:00:00`).toLocaleDateString(lang, o);
   const dynOwn = x.mode === "dynamic", d = x.difference_eur;
   const title = Math.abs(d) < 0.005 ? t("tar.even") : dynOwn ? t(d >= 0 ? "tar.dynWon" : "tar.fixWouldWin", { x: eur(Math.abs(d)) }) : t(d >= 0 ? "tar.fixWon" : "tar.dynWouldWin", { x: eur(Math.abs(d)) });
-  const about = [t("tar.range", { a: ym(x.first), b: ym(x.last) }), t("tar.kwh", { x: Math.round(x.import_kwh).toLocaleString(lang) }),
+  const about = [t("tar.kwh", { x: Math.round(x.import_kwh).toLocaleString(lang) }),
     dynOwn ? t("tar.offer", { c: ct(x.offer_ct) }) : t(x.surcharge_guessed ? "tar.spotGuess" : "tar.spot", { c: ct(x.surcharge_ct) })].join(" · ");
   const badge = x.preliminary ? t(x.winter_missing ? "tar.noWinter" : "tar.prelim") : "";
   const head = `<div class="chead"><div class="cttl"><h3>${esc(title)}</h3><p class="rest">${esc(about)}</p></div>${badge ? `<span class="badge" style="--c:var(--warnc)">${esc(badge)}</span>` : ""}</div>`;
-  const failed = (x.fetch_failed ? `<p class="warn">${esc(t("tar.fetchFailed"))}</p>` : "") + (x.base_missing ? `<p class="warn">${esc(t(x.base_missing === "own" ? "tar.baseOwn" : "tar.baseOffer"))}</p>` : "");
+  // The period on its own line: the dates, and how much of the year they are.
+  const day = (k) => new Date(`${k}T12:00:00`).toLocaleDateString(lang, { day: "numeric", month: "short", year: "numeric" });
+  const period = `<p class="tarper"><b>${esc(t("tar.period"))}</b> ${esc(t("tar.periodDates", { a: day(x.first_day), b: day(x.last_day) }))}${x.days < x.window_days - 5 ? ` · ${esc(t("tar.periodDays", { n: x.days, of: x.window_days }))}` : ""}</p>`;
+  const failed = period + (x.fetch_failed ? `<p class="warn">${esc(t("tar.fetchFailed"))}</p>` : "") + (x.base_missing ? `<p class="warn">${esc(t(x.base_missing === "own" ? "tar.baseOwn" : "tar.baseOffer"))}</p>` : "");
 
   const rows = dynOwn
     ? [["tar.paid", "grid", x.paid_eur, null, t("tar.avg", { c: ct(x.paid_ct) })],

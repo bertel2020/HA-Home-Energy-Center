@@ -31,9 +31,12 @@ def own_tariff_is_dynamic(hass: HomeAssistant, conf: dict[str, Any]) -> bool:
     return state is not None and len(set(hourly_prices(state, dt_util.now()).values())) > 1
 
 
+WINDOW_DAYS = 365
+
+
 def _start(now: datetime) -> datetime:
     """The past 365 days, from a local midnight."""
-    return dt_util.start_of_local_day(now - timedelta(days=365))
+    return dt_util.start_of_local_day(now - timedelta(days=WINDOW_DAYS))
 
 
 async def async_prefetch_spot(hass: HomeAssistant, coordinator: Any) -> None:
@@ -121,6 +124,7 @@ async def async_get_tariff(hass: HomeAssistant, coordinator: Any) -> dict[str, A
     out.update(
         state="result", source=source, hours=len(hours), total_hours=len(list(_hours(start, end))),
         days=days, first=hours[0].t.astimezone(tz).strftime("%Y-%m"), last=hours[-1].t.astimezone(tz).strftime("%Y-%m"),
+        first_day=hours[0].t.astimezone(tz).date().isoformat(), last_day=hours[-1].t.astimezone(tz).date().isoformat(), window_days=WINDOW_DAYS,
         preliminary=days < 360, winter_missing=not seen & {12, 1, 2}, month_count=len(months),
         price_flat=price.flat or (not price_id and not earlier.has("price")),
     )

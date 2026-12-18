@@ -237,7 +237,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "sh.sunGoes": "Die Sonne geht gerade an", "sh.nothing": "zieht gerade nichts", "sh.comesFrom": "Strom kommt von",
   "sh.soc": "Ladestand", "sh.target": "Ladeziel", "sh.mode": "Lademodus", "sh.contains": "Enthalten",
   "sh.restExplain": "Alles, was das Haus verbraucht und kein Gerät mit eigenem Zähler erklärt.",
-  "sh.plan": "Ladeplan", "sh.history": "Verlauf in Home Assistant", "pt.pvParts": "Nach Anlage", "pt.pvPartsGap": "Die Aufteilung kennen nur die eigenen Messwerte; Monate aus dem Zeitarchiv sind nicht enthalten.", "sh.prev": "Vorherige Kachel", "sh.next": "Nächste Kachel",
+  "sh.plan": "Ladeplan", "sh.backTo": ({ n }) => `Zurück zu ${n}`, "sh.history": "Verlauf in Home Assistant", "pt.pvParts": "Nach Anlage", "pt.pvPartsGap": "Die Aufteilung kennen nur die eigenen Messwerte; Monate aus dem Zeitarchiv sind nicht enthalten.", "sh.prev": "Vorherige Kachel", "sh.next": "Nächste Kachel",
   "sh.batAria": ({ p }) => `Akku ${p}`, reserve: ({ p }) => `Reserve ${p}`, "bat.max": ({ p }) => `Max. ${p}`, "bat.limMin": "Mindestladestand", "bat.limMax": "Höchstladestand",
 
   // ---------- car and battery ----------
@@ -295,7 +295,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "tar.baseOwn": "Dein fester Grundpreis fehlt. Der Vergleich fällt so zulasten des anderen Tarifs aus.", "tar.baseOffer": "Der Grundpreis des anderen Tarifs fehlt. Der Vergleich fällt so zugunsten des anderen Tarifs aus.",
   "tar.even": "Fester und dynamischer Tarif liegen gleichauf", "tar.fixWon": ({ x }) => `Dein fester Tarif war ${x} günstiger als dynamisch`, "tar.dynWouldWin": ({ x }) => `Dynamisch wäre ${x} günstiger gewesen`,
   "tar.dynWon": ({ x }) => `Dynamisch war ${x} günstiger als ein Festpreis`, "tar.fixWouldWin": ({ x }) => `Ein Festpreis wäre ${x} günstiger gewesen`,
-  "tar.range": ({ a, b }) => (a === b ? a : `${a} bis ${b}`), "tar.kwh": ({ x }) => `${x} kWh aus dem Netz`, "tar.offer": ({ c }) => `Angebot: ${c}/kWh`,
+  "tar.kwh": ({ x }) => `${x} kWh aus dem Netz`, "tar.offer": ({ c }) => `Angebot: ${c}/kWh`,
   "tar.spot": ({ c }) => `Angebot: Börse + ${c}`, "tar.spotGuess": ({ c }) => `Angebot: Börse + ${c} (geschätzt)`,
   "tar.prelim": "Vorläufig", "tar.noWinter": "Vorläufig, Winter fehlt",
   "tar.fixed": "Fest", "tar.dynamic": "Dynamisch, ohne Änderung", "tar.shifted": "Dynamisch, Auto nachts günstig", "tar.paid": "Dynamisch, bezahlt", "tar.unshifted": "Dynamisch, ohne Verschieben", "tar.offerRow": "Festpreis-Angebot",
@@ -314,7 +314,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "tar.monthHint": "Monat antippen für Menge, Preis und Unterschied.", "tar.fixedAt": ({ c }) => `fest ${c}`, "tar.dynAt": ({ c }) => `dynamisch Ø ${c}`,
   "tar.dTimeGood": "Dein Zeitpunkt: du kaufst günstiger als der Durchschnitt", "tar.dTimeBad": "Dein Zeitpunkt: du kaufst teurer als der Durchschnitt",
   "tar.dTimeText": ({ h, c }) => `Am meisten Netzstrom ziehst du um ${h} Uhr. Dort kostet die Börse im Schnitt ${c}.`,
-  "tar.legOwn": "dein Netzbezug je Tageszeit", "tar.tipBought": "Netzbezug im Zeitraum", "tar.tipSpot": "Börse im Schnitt, netto", "tar.tipShare": ({ p }) => `${p} % deines Netzbezugs`, "tar.legSpot": "Börsenpreis im Schnitt (netto)",
+  "tar.legOwn": "dein Netzbezug je Tageszeit", "tar.period": "Zeitraum", "tar.periodDates": ({ a, b }) => `${a} bis ${b}`, "tar.periodDays": ({ n, of }) => `${n} von ${of} Tagen (es gibt noch nicht mehr Daten)`, "tar.tipBought": "Netzbezug im Zeitraum", "tar.tipSpot": "Börse im Schnitt, netto", "tar.tipShare": ({ p }) => `${p} % deines Netzbezugs`, "tar.legSpot": "Börsenpreis im Schnitt (netto)",
   "tar.dYours": "Dein Schnitt an der Börse", "tar.dMean": "Börsenschnitt im Zeitraum", "tar.dDiff": "Unterschied, mit Steuer",
   "tar.dLevel": "Preisniveau: Börse und Aufschlag gegen deinen Preis", "tar.dLevelText": ({ a, b }) => `Auch mit deinem Zeitpunkt zahlst du dynamisch im Schnitt ${a} statt ${b}.`,
   "tar.dAtMean": "Dynamisch beim Börsenschnitt", "tar.stkDyn": "Dynamisch", "tar.legExchange": "Börse, was du im Schnitt zahlst", "tar.legVat": "Mehrwertsteuer",

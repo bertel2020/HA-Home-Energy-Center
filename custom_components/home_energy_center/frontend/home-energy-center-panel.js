@@ -463,6 +463,7 @@ ${SETTINGS_STYLE}
   .sheet .stats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
   .sheet .snav:not([hidden]){display:grid}
 }
+.sheet .sback{display:none;place-items:center}.sheet .sback:not([hidden]){display:grid}.sheet .sback svg{transform:rotate(90deg)}
 .sheet .snav{display:none;place-items:center}.sheet .snav svg{transform:rotate(90deg)}.sheet .snav.nx svg{transform:rotate(-90deg)}.sheet .snav[hidden]{display:none}
 @keyframes pop{from{opacity:0;transform:translate(-50%,-48%) scale(.97)}to{opacity:1;transform:translate(-50%,-50%)}}
 :host(:fullscreen){overflow:auto;background:var(--page)}
@@ -1103,7 +1104,8 @@ class HomeEnergyCenterPanel extends HTMLElement {
       else if (a === "nav") { if (this._stepSheet(Number(b.dataset.d))) this.shadowRoot.querySelector(`.sheet .snav[data-d="${b.dataset.d}"]`)?.focus({ preventScroll: true }); }
       else if (a === "ahead") this._openSheet(b.dataset.k);
       else if (a === "nopen") { this._notices(false); this._openSheet(b.dataset.k); }
-      else if (a === "station") { this._sheetK = b.dataset.k; this._renderSheet(); this.shadowRoot.querySelector(".sheet .sbd").scrollTop = 0; this.shadowRoot.querySelector(".sheet [data-act=close]")?.focus({ preventScroll: true }); }
+      else if (a === "sheetback") { this._sheetK = this._sheetTrail.pop(); this._renderSheet(); this.shadowRoot.querySelector(".sheet .sbd").scrollTop = 0; this.shadowRoot.querySelector(`.sheet [data-act=${this._sheetTrail.length ? "sheetback" : "close"}]`)?.focus({ preventScroll: true }); }
+      else if (a === "station") { if (b.closest(".sheet") && this._sheetK) (this._sheetTrail ??= []).push(this._sheetK); this._sheetK = b.dataset.k; this._renderSheet(); this.shadowRoot.querySelector(".sheet .sbd").scrollTop = 0; this.shadowRoot.querySelector(".sheet [data-act=close]")?.focus({ preventScroll: true }); }
       else if (a === "editgroup") { this._go("einstellungen"); this._settings.openGroup(b.dataset.g); }
       else if (a === "notices") { e.stopPropagation(); this._notices(true); }
       else if (a === "bview") { this._bview = b.dataset.k; this._renderPeriod(); this.shadowRoot.getElementById("bi").scrollIntoView({ block: "start" }); }
@@ -1907,6 +1909,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       this._sheetHist = true;
     }
     this._sheetK = k;
+    this._sheetTrail = [];
     this._renderSheet();
     const sbd = this.shadowRoot.querySelector(".sheet .sbd");
     if (sbd) sbd.scrollTop = 0;
@@ -1918,6 +1921,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     if (!this._sheetK) return;
     const k = this._sheetFrom;
     this._sheetK = null;
+    this._sheetTrail = [];
     if (this._sheetHist) {
       this._sheetHist = false;
       if (back && history.state?.ecSheet) history.back();
@@ -2460,7 +2464,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     // The shell is built once per opening, so its slide-in runs once; values update inside it.
     if (!wrap.querySelector(".sheet")) {
       wrap.innerHTML = `<div class="scrim" data-act="close"></div><aside class="sheet" role="dialog" aria-labelledby="shtitle">`
-        + `<div class="shd"><button type="button" class="ib snav" data-act="nav" data-d="-1" aria-label="${esc(t("sh.prev"))}">${uiIcon("chev")}</button><button type="button" class="ib snav nx" data-act="nav" data-d="1" aria-label="${esc(t("sh.next"))}">${uiIcon("chev")}</button><span class="jw"></span><h3 id="shtitle"></h3><button type="button" class="ib" data-act="close" aria-label="${esc(t("close"))}">${uiIcon("close")}</button></div>`
+        + `<div class="shd"><button type="button" class="ib sback" data-act="sheetback" hidden>${uiIcon("chev")}</button><button type="button" class="ib snav" data-act="nav" data-d="-1" aria-label="${esc(t("sh.prev"))}">${uiIcon("chev")}</button><button type="button" class="ib snav nx" data-act="nav" data-d="1" aria-label="${esc(t("sh.next"))}">${uiIcon("chev")}</button><span class="jw"></span><h3 id="shtitle"></h3><button type="button" class="ib" data-act="close" aria-label="${esc(t("close"))}">${uiIcon("close")}</button></div>`
         + `<div class="sbd"></div><div class="sft"></div></aside>`;
       this._syncModal();
     }
@@ -2472,7 +2476,12 @@ class HomeEnergyCenterPanel extends HTMLElement {
     this._put(wrap.querySelector(".sbd"), body);
     this._put(wrap.querySelector(".sft"), acts.join(""));
     const nb = this._sheetNeighbors();
-    wrap.querySelectorAll(".snav").forEach((b) => { b.hidden = !nb; });
+    // Opened from a list in the sheet (a group, "Weitere"): one step back to that list, instead of the arrows.
+    const trail = this._sheetTrail || [], up = trail.length ? this._station(trail[trail.length - 1]) : null;
+    wrap.querySelectorAll(".snav").forEach((b) => { b.hidden = !nb || !!up; });
+    const back = wrap.querySelector(".sback");
+    back.hidden = !up;
+    if (up) back.setAttribute("aria-label", t("sh.backTo", { n: up.label }));
   }
 
   // The tiles of the page behind the sheet, in reading order: the arrows in the dialog step through them.
@@ -2493,6 +2502,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     if (!nb) return false;
     const k = nb.keys[(nb.i + d + nb.keys.length) % nb.keys.length];
     this._sheetK = this._sheetFrom = k;
+    this._sheetTrail = [];
     this._renderSheet();
     this._map?.setSelected(k);
     this._ribbons?.setSelected(k);
