@@ -2099,14 +2099,17 @@ class HomeEnergyCenterPanel extends HTMLElement {
     // The strongest hour, day or month, and the mean of them.
     const figures = (key) => {
       const best = rows.reduce((a, r, i) => ((r[key] || 0) > (a < 0 ? 0 : rows[a][key]) ? i : a), -1);
-      if (best < 0) return [];
-      return [this._stat(t("ahead.peak"), this._kwh(rows[best][key], 1), label(best)),
-        this._stat(t(`pt.per${x.unit}`), this._kwh(rows.reduce((a, r) => a + (r[key] || 0), 0) / rows.length, x.unit === "Hour" ? 2 : 1))];
+      return best < 0 ? [] : [this._stat(t("ahead.peak"), this._kwh(rows[best][key], 1), label(best))];
+    };
+    // The mean per hour, day or month: the line under the first tile.
+    const mean = (key) => {
+      const m = rows.length ? rows.reduce((a, r) => a + (r[key] || 0), 0) / rows.length : 0;
+      return m > 0 ? `${t(`pt.per${x.unit}`)}: ${this._kwh(m, x.unit === "Hour" ? 2 : 1)}` : "";
     };
     const one = (key) => chart((r) => ({ sun: r[key] || 0 }), { own: false, single: [col, name] }) || `<p class="sub">${esc(t("pt.none"))}</p>`;
     let body = "";
     if (kind === "pv") {
-      body = one("pv") + stats([this._stat(t("bal.pv"), kwh(p.pv_kwh)),
+      body = one("pv") + stats([this._stat(t("bal.pv"), kwh(p.pv_kwh), mean("pv")),
         p.self_consumption != null && p.pv_kwh > 0 ? this._stat(t("pt.selfUse"), this._pc(p.self_consumption)) : "", ...figures("pv")]);
       // Each PV system's part, most first (the roof, the balcony plant): only when there are several.
       const sys = this._data?.sources?.pv || [], by = p.pv_by;
@@ -2118,16 +2121,15 @@ class HomeEnergyCenterPanel extends HTMLElement {
           + (p.pv_kwh - known > Math.max(1, p.pv_kwh * 0.03) ? `<p class="sub">${esc(t("pt.pvPartsGap"))}</p>` : "");
       }
     } else if (kind === "bat") {
-      body = (chart((r) => ({ sun: r.bat_out || 0, exp: r.bat_in || 0 }), { own: false, single: [col, name], down: ["bat-in", "pt.charged"] }) || `<p class="sub">${esc(t("pt.none"))}</p>`) + stats([this._stat(t("bal.batOut"), kwh(p.battery_out_kwh || 0)), this._stat(t("pt.charged"), kwh(p.battery_in_kwh || 0)), ...figures("bat_out")]);
+      body = (chart((r) => ({ sun: r.bat_out || 0, exp: r.bat_in || 0 }), { own: false, single: [col, name], down: ["bat-in", "pt.charged"] }) || `<p class="sub">${esc(t("pt.none"))}</p>`) + stats([this._stat(t("bal.batOut"), kwh(p.battery_out_kwh || 0), mean("bat_out")), this._stat(t("pt.charged"), kwh(p.battery_in_kwh || 0)), ...figures("bat_out")]);
     } else if (kind === "grid" || kind === "feed") {
       const feed = kind === "feed", sum = feed ? p.grid_export_kwh : p.grid_import_kwh, eur = feed ? p.feed_in_eur : x.cost;
       // Four tiles: the amount (with its mean per hour, day or month underneath), the money (with the mean price underneath), the peak.
-      const key = feed ? "exp" : "imp", mean = rows.length ? rows.reduce((a, r) => a + (r[key] || 0), 0) / rows.length : 0;
-      const fig = figures(key).slice(0, 1);
-      body = one(key) + stats([this._stat(t(name), kwh(sum), mean > 0 ? `${t(`pt.per${x.unit}`)}: ${this._kwh(mean, x.unit === "Hour" ? 2 : 1)}` : ""),
+      const key = feed ? "exp" : "imp", fig = figures(key);
+      body = one(key) + stats([this._stat(t(name), kwh(sum), mean(key)),
         eur != null ? this._stat(t(feed ? "pt.earned" : "pt.cost"), this._money(eur), eur > 0 && sum > 0.5 ? `${this._ct(eur / sum)} ${t("ahead.perKwh")}` : "") : "", ...fig]);
     } else if (kind === "ev") {
-      body = one("ev") + stats([this._stat(t("bal.ev"), this._evMin(p) + kwh(p.ev_kwh), this._evWithout(p)), p.ev_cost_eur != null ? this._stat(t("pt.cost"), this._money(p.ev_cost_eur)) : "", ...figures("ev")]);
+      body = one("ev") + stats([this._stat(t("bal.ev"), this._evMin(p) + kwh(p.ev_kwh), [this._evWithout(p), mean("ev")].filter(Boolean).join(" · ")), p.ev_cost_eur != null ? this._stat(t("pt.cost"), this._money(p.ev_cost_eur)) : "", ...figures("ev")]);
     } else {
       const sum = (key) => rows.reduce((a, r) => a + (r[key] || 0), 0);
       const mix = this._mix([["n.sun", "pv", "sun"], ["n.bat", "bat", "bat"], ["n.grid", "grid", "grid"]].map(([n, c, k]) => ({ n: t(n), c, w: Math.round(sum(k) * 1000) })));
@@ -2139,7 +2141,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       const list = used.map(({ c, n }) => `<li><button type="button" data-act="station" data-k="${esc(c.k)}"><span class="ic">${icon(c.icon)}</span><span class="nm">${esc(c.label)}</span><b>${esc(this._kwh(n[x.devices], 2))}</b>`
         + `<span class="bar" aria-hidden="true"><i style="width:${(n[x.devices] / top * 100).toFixed(1)}%"></i></span><small>${esc(this._money(n[`${x.devices}_eur`]))}</small></button></li>`).join("");
       body = chart((r) => ({ sun: r.sun || 0, bat: r.bat || 0, grid: r.grid || 0 }))
-        + stats([this._stat(t("n.house"), kwh(p.house_kwh)), p.self_sufficiency != null ? this._stat(t("pt.own"), this._pc(p.self_sufficiency)) : "", ...figures("house")])
+        + stats([this._stat(t("n.house"), kwh(p.house_kwh), mean("house")), p.self_sufficiency != null ? this._stat(t("pt.own"), this._pc(p.self_sufficiency)) : "", ...figures("house")])
         + (mix ? `<h4>${esc(t("sh.origin"))}</h4>${mix}` : "")
         + (list ? `<h4>${esc(t(x.devices === "today" ? "pt.devToday" : "pt.devMonth"))}</h4><ul class="gmembers">${list}</ul>` : "");
     }
