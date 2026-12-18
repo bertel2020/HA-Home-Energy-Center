@@ -75,7 +75,7 @@ export function calcWords(x, ct, money) {
   return { text: `${r > 0 ? "+" : r < 0 ? "−" : ""}${money(Math.abs(r))}`, cls: r > 0 ? "tarup" : r < 0 ? "tardn" : "", words: t(r > 0 ? "tar.calcFix" : r < 0 ? "tar.calcDyn" : "tar.calcEven"), ct };
 }
 
-export function tariffResult(x, { lang, money, kwh, admin, open, month, sur, cols = 2 }) {
+export function tariffResult(x, { lang, money, kwh, admin, open, month, sur, cols = 2, hv = null }) {
   const eur = money, signed = (v) => `${v > 0 ? "+" : "−"}${money(Math.abs(v))}`;
   const num = (v, d = 1) => v.toLocaleString(lang, { minimumFractionDigits: d, maximumFractionDigits: d });
   const ct = (v) => `${num(v)} ct`;
@@ -116,7 +116,7 @@ export function tariffResult(x, { lang, money, kwh, admin, open, month, sur, col
       , tile("months", "spark", "ok", t("tar.tileMonths"), t("tar.nOf", { n: won, of: x.months.length }), t("tar.tileMonthsSub"))];
   const hint = dynOwn ? "" : `<p class="tarhint">${esc(t("tar.hint"))}</p>`;
 
-  const detail = dynOwn ? "" : details(x, { lang, money, num, ct, signed, ym, admin, open, sur, won });
+  const detail = dynOwn ? "" : details(x, { lang, money, kwh, num, ct, signed, ym, admin, open, sur, won, hv });
   // The working out opens right under the row of its tile: the tiles are counted by row (cols), the
   // open tile's row ends where the detail goes. Static tiles take a place too, empty ones none.
   const shown = tiles.filter(Boolean), at = shown.findIndex((h) => h.includes(`data-k="${open}"`)), rowEnd = at < 0 ? -1 : Math.min(shown.length - 1, (Math.floor(at / cols) + 1) * cols - 1);
@@ -199,5 +199,13 @@ function hoursSvg(prof, c) {
   prof.forEach((p, h) => { if (p.spot_ct != null) d += `${d ? "L" : "M"}${(L + h * bw + bw / 2).toFixed(1)},${y2(p.spot_ct).toFixed(1)}`; });
   const xs = [0, 6, 12, 18, 23].map((h) => `<text x="${(L + h * bw + bw / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle">${h}:00</text>`).join("");
   const gl = [lo, (lo + hi) / 2, hi].map((v) => `<line class="gl" x1="${L}" x2="${W - R}" y1="${y2(v).toFixed(1)}" y2="${y2(v).toFixed(1)}"/>`).join("");
-  return `<svg class="tarhrs" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t("tar.legOwn"))}">${gl}${bars}<path class="ln" d="${d}"/>${xs}</svg>`;
+  // The read-out of the panel: one column per hour of the day, over the whole drawing.
+  const total = prof.reduce((s, p) => s + p.kwh, 0);
+  if (c.hv) c.hv.reg("tarhours", {
+    n: 24, c: "warnc",
+    at: (h) => ({ html: c.hv.tip(t("hour", { h }), [["grid", t("tar.tipBought"), c.kwh(prof[h].kwh, 0)], ...(prof[h].spot_ct != null ? [["warnc", t("tar.legSpot"), c.ct(prof[h].spot_ct)]] : [])],
+      total > 0 ? t("tar.tipShare", { p: Math.round(prof[h].kwh / total * 100) }) : "") }),
+  });
+  const hit = c.hv ? `<rect data-hv="tarhours" x="${L}" y="0" width="${iw}" height="${H}" fill="transparent"/>` : "";
+  return `<svg class="tarhrs" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t("tar.legOwn"))}">${gl}${bars}<path class="ln" d="${d}"/>${xs}${hit}</svg>`;
 }

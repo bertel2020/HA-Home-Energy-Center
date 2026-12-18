@@ -314,7 +314,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "tar.monthHint": "Monat antippen für Menge, Preis und Unterschied.", "tar.fixedAt": ({ c }) => `fest ${c}`, "tar.dynAt": ({ c }) => `dynamisch Ø ${c}`,
   "tar.dTimeGood": "Dein Zeitpunkt: du kaufst günstiger als der Durchschnitt", "tar.dTimeBad": "Dein Zeitpunkt: du kaufst teurer als der Durchschnitt",
   "tar.dTimeText": ({ h, c }) => `Am meisten Netzstrom ziehst du um ${h} Uhr. Dort kostet die Börse im Schnitt ${c}.`,
-  "tar.legOwn": "dein Netzbezug je Tageszeit", "tar.legSpot": "Börsenpreis im Schnitt (netto)",
+  "tar.legOwn": "dein Netzbezug je Tageszeit", "tar.tipBought": "Netzbezug im Zeitraum", "tar.tipShare": ({ p }) => `${p} % deines Netzbezugs`, "tar.legSpot": "Börsenpreis im Schnitt (netto)",
   "tar.dYours": "Dein Schnitt an der Börse", "tar.dMean": "Börsenschnitt im Zeitraum", "tar.dDiff": "Unterschied, mit Steuer",
   "tar.dLevel": "Preisniveau: Börse und Aufschlag gegen deinen Preis", "tar.dLevelText": ({ a, b }) => `Auch mit deinem Zeitpunkt zahlst du dynamisch im Schnitt ${a} statt ${b}.`,
   "tar.dAtMean": "Dynamisch beim Börsenschnitt", "tar.stkDyn": "Dynamisch", "tar.legExchange": "Börse, was du im Schnitt zahlst", "tar.legVat": "Mehrwertsteuer",

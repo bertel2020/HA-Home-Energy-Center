@@ -4287,7 +4287,8 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const cols = this._tarColsNow();
     if (!this._tarRO) { this._tarRO = new ResizeObserver(() => { if (this._tarOpen && !box.hidden && this._tarColsNow() !== this._tarCols) this._renderTariff(); }); this._tarRO.observe(box); }
     this._tarCols = cols;
-    this._put(box, tariffResult(x, { lang: this._lang, money: (v) => this._money(v), kwh: (v, d) => this._kwh(v, d), admin, open: this._tarOpen, month: this._tarMonth, sur: this._tarSur, cols }));
+    this._put(box, tariffResult(x, { lang: this._lang, money: (v) => this._money(v), kwh: (v, d) => this._kwh(v, d), admin, open: this._tarOpen, month: this._tarMonth, sur: this._tarSur, cols,
+      hv: { reg: (k, src) => { this._hv[k] = src; }, tip: (title, rows, foot) => this._tipHtml(title, rows, foot) } }));
     this._tarArrow();
   }
 
