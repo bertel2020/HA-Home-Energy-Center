@@ -244,7 +244,7 @@ button.stat.carw{background:color-mix(in srgb,var(--ev) 7%,var(--surface));borde
 button.stat.carw:hover{background:color-mix(in srgb,var(--ev) 13%,var(--surface))}
 button.stat{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}button.stat:hover{border-color:var(--rule-strong)}button.stat:focus-visible{outline:2px solid var(--accent);outline-offset:2px}button.stat small>svg{flex:none;width:16px;height:16px;margin-left:auto;color:var(--faint);transform:rotate(-90deg)}
 .chart path.pvl{fill:none;stroke:color-mix(in srgb,var(--pv) 55%,var(--ink));stroke-width:2;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}.chart .mixl .pvll i{width:14px;height:2px;background:color-mix(in srgb,var(--pv) 55%,var(--ink))}
-.sheet .chart{margin-top:24px}.ahtab{width:100%;margin:16px 0 0;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.ahtab th,.ahtab td{padding:7px 0 7px 10px;border-bottom:1px solid var(--rule);text-align:right;font-weight:400}.ahtab thead th{color:var(--faint);font-size:12px}.ahtab tr>:first-child{padding-left:0;text-align:left}
+.sheet .chart{margin-top:24px}.ahtab{width:100%;margin:16px 0 0;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.ahtab th,.ahtab td{padding:7px 0 7px 10px;border-bottom:1px solid var(--rule);text-align:right;font-weight:400}.ahtab thead th{color:var(--faint);font-size:12px}.ahtab tr>:first-child{padding-left:0;text-align:left}.ahtab .pvdot{display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:2px;background:var(--c)}
 @media (max-width:600px){.ahead .stats>:last-child:nth-child(odd){grid-column:1/-1}}
 .pband{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:0;align-items:end;height:18px;margin:18px 0 0}
 .pband .pbl{position:absolute;left:0;top:-15px;font-size:11px;font-weight:600;color:var(--mute)}
@@ -2066,10 +2066,11 @@ class HomeEnergyCenterPanel extends HTMLElement {
       const day = scope === "td" ? "today" : this._dayK, total = h?.totals?.[day];
       if (!total) return null;
       const hours = h.hours.filter((e) => e.kind === "past" && this._dayKey(e.day) === day && e.snapshot);
-      const rows = hours.map(({ snapshot: s }) => Object.fromEntries(Object.entries({
+      const sys = this._data?.sources?.pv || [];
+      const rows = hours.map(({ snapshot: s, pv }) => ({ ...Object.fromEntries(Object.entries({
         sun: "pv_to_house", bat: "battery_to_house", grid: "grid_to_house", exp: "grid_export", pv: "pv_total",
         house: "house", imp: "grid_import", bat_in: "battery_charge", bat_out: "battery_discharge", ev: "ev",
-      }).map(([k, from]) => [k, (s[from] || 0) / 1000])));
+      }).map(([k, from]) => [k, (s[from] || 0) / 1000])), ...(sys.length > 1 && pv ? { pv_by: Object.fromEntries(sys.map((u, i) => [u.id, Math.max(0, pv[i] || 0) / 1000])) } : {}) }));
       const label = (i) => t("hour", { h: hours[i].hour });
       return { total, rows, label, unit: "Hour", cost: total.cost_eur, devices: day === "today" ? "today" : null,
         title: t(`day.${day}`), axis: hours.length > 2 ? [0, Math.floor(hours.length / 2), hours.length - 1] : hours.map((_, i) => i) };
@@ -2083,6 +2084,36 @@ class HomeEnergyCenterPanel extends HTMLElement {
     return { total, rows: series, label, unit: byMonth ? "Month" : "Day", cost: total.import_cost_eur, devices: this._per === "month" && !this._off ? "month" : null,
       title: pl.length === 4 ? pl : new Date(`${pl}-01T12:00:00`).toLocaleDateString(this._lang, pl.slice(0, 4) === b.year_label ? { month: "long" } : { month: "long", year: "numeric" }),
       axis: series.length > 2 ? [0, Math.floor((series.length - 1) / 2), series.length - 1] : series.map((_, i) => i) };
+  }
+
+  // One PV system's name: the own storage's modules, the balcony plant or what it is called.
+  _pvLabel(p) {
+    return p.own ? t("n.bankPv") : p.balcony && !p.named ? t("n.bal") : p.name;
+  }
+
+  // A PV system's colour: the first three have their own, the rest share a grey.
+  _pvColor(i) {
+    return ["pv", "pv2", "pv3"][i] || "pvx";
+  }
+
+  // The sun of one bar split by PV system: `vals` in the order of the systems (kWh), scaled to `total` so the bar keeps its height.
+  // Null with one system or without a split; what the systems do not account for stands as "not split".
+  _pvParts(systems, vals, total) {
+    if (!systems || systems.length < 2) return null;
+    const raw = systems.map((_, i) => Math.max(0, vals[i] || 0)), sum = raw.reduce((a, b) => a + b, 0);
+    if (!(sum > 0)) return null;
+    const k = total > 0 && sum > total ? total / sum : 1, parts = [];
+    let rest = 0;
+    raw.forEach((v, i) => {
+      const c = this._pvColor(i), v2 = v * k;
+      const last = parts[parts.length - 1];
+      if (c === "pvx" && last?.c === "pvx") { last.v += v2; last.n = (last.n || 1) + 1; return; }
+      parts.push({ c, l: this._pvLabel(systems[i]), v: v2, n: 1 });
+    });
+    parts.forEach((q) => { if (q.n > 1) q.l = t("chart.others", { n: q.n }); });
+    if (total > sum * k + Math.max(0.005, total * 0.03)) rest = total - sum * k;
+    if (rest > 0) parts.push({ c: "pvx", l: t("chart.unsplit"), v: rest });
+    return parts;
   }
 
   // The detail behind a tile of "today so far" (td) or of the balance (pt).
@@ -2111,15 +2142,17 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const one = (key) => chart((r) => ({ sun: r[key] || 0 }), { own: false, single: [col, name] }) || `<p class="sub">${esc(t("pt.none"))}</p>`;
     let body = "";
     if (kind === "pv") {
-      body = one("pv") + stats([this._stat(t("bal.pv"), kwh(p.pv_kwh), mean("pv")),
+      const systems = this._data?.sources?.pv || [];
+      const split = chart((r) => ({ sun: r.pv || 0, parts: this._pvParts(systems, systems.map((u) => r.pv_by?.[u.id]), r.pv) }), { own: false, single: [col, name] });
+      body = (split || one("pv")) + stats([this._stat(t("bal.pv"), kwh(p.pv_kwh), mean("pv")),
         p.self_consumption != null && p.pv_kwh > 0 ? this._stat(t("pt.selfUse"), this._pc(p.self_consumption)) : "", ...figures("pv")]);
       // Each PV system's part, most first (the roof, the balcony plant): only when there are several.
       const sys = this._data?.sources?.pv || [], by = p.pv_by;
       const parts = by ? sys.map((s) => ({ s, v: by[s.id] || 0 })).filter((u) => u.v >= 0.05).sort((a, b) => b.v - a.v) : [];
       if (parts.length > 1) {
         const top = parts[0].v, known = parts.reduce((a, u) => a + u.v, 0);
-        body += `<h4>${esc(t("pt.pvParts"))}</h4><ul class="gmembers">${parts.map(({ s, v }) => `<li><div class="gm"><span class="ic">${icon(ICONS[s.sym] ? s.sym : guessPv(s.name, s.id))}</span><span class="nm">${esc(s.name)}</span><b>${esc(kwh(v))}</b>`
-          + `<span class="bar" aria-hidden="true"><i style="width:${(v / top * 100).toFixed(1)}%;--c:var(--pv)"></i></span><small>${esc(this._pc(v / known))}</small></div></li>`).join("")}</ul>`
+        body += `<h4>${esc(t("pt.pvParts"))}</h4><ul class="gmembers">${parts.map(({ s, v }) => `<li style="--c:var(--${this._pvColor(sys.indexOf(s))})"><div class="gm"><span class="ic">${icon(ICONS[s.sym] ? s.sym : guessPv(s.name, s.id))}</span><span class="nm">${esc(s.name)}</span><b>${esc(kwh(v))}</b>`
+          + `<span class="bar" aria-hidden="true"><i style="width:${(v / top * 100).toFixed(1)}%"></i></span><small>${esc(this._pc(v / known))}</small></div></li>`).join("")}</ul>`
           + (p.pv_kwh - known > Math.max(1, p.pv_kwh * 0.03) ? `<p class="sub">${esc(t("pt.pvPartsGap"))}</p>` : "");
       }
     } else if (kind === "bat") {
@@ -2181,7 +2214,12 @@ class HomeEnergyCenterPanel extends HTMLElement {
       const pv = sum((s) => s.pv_total), house = sum((s) => s.house), toHouse = sum((s) => s.pv_to_house), toGrid = sum((s) => s.pv_to_grid);
       const peak = day.reduce((a, x) => ((x.s?.pv_total || 0) > (a?.s.pv_total || 0) ? x : a), null);
       const done = h.totals?.today?.pv_kwh, left = fc != null && done != null ? f.left_pv_kwh ?? Math.max(0, fc - done) : null;
-      const chart = this._bars(day.map(({ s, fc: ahead }) => (s ? { sun: (s.pv_total || 0) / 1000, bat: 0, grid: 0, exp: 0, fc: ahead } : null)), {
+      // With several PV systems each bar is split by system; the running hour has only the live power of each.
+      const pvSys = this._data.sources?.pv || [];
+      const chart = this._bars(day.map(({ e, s, fc: ahead, now }) => (s ? {
+        sun: (s.pv_total || 0) / 1000, bat: 0, grid: 0, exp: 0, fc: ahead,
+        parts: this._pvParts(pvSys, pvSys.map((p, i) => (now ? p.w : e.pv?.[i]) / 1000), (s.pv_total || 0) / 1000),
+      } : null)), {
         axis: [0, Math.floor(day.length / 2), day.length - 1].map((i) => t("hour", { h: day[i].e.hour })), key: "ahsheet", own: false,
         tip: (i) => t("hour", { h: day[i].e.hour }),
       });
@@ -2201,12 +2239,12 @@ class HomeEnergyCenterPanel extends HTMLElement {
         }).filter((x) => x.has);
         const total = rows.reduce((a, x) => a + x.had + x.left, 0);
         if (rows.length < 2 || !(total > 0)) return "";
-        const label = (p) => (p.own ? t("n.bankPv") : p.balcony && !p.named ? t("n.bal") : p.name);
+        const label = (p) => this._pvLabel(p);
         const cols = today ? [t("sh.soFar"), t("ahead.still"), t("ahead.fcDay")] : [t("ahead.fcCol"), t("ahead.share"), t("ahead.peak")];
         const cells = (x) => (today ? [this._kwh(x.had), this._kwh(x.left), this._kwh(x.had + x.left)]
           : [this._kwh(x.left), `${Math.round(((x.had + x.left) / total) * 100)} %`, x.peak > 0 ? this._fmt(x.peak) : "–"]);
         return `<h4>${esc(t("ahead.bySystem"))}</h4><table class="ahtab"><thead><tr><th scope="col">${esc(t("ahead.system"))}</th>${cols.map((c) => `<th scope="col">${esc(c)}</th>`).join("")}</tr></thead><tbody>`
-          + rows.map((x) => `<tr><th scope="row">${esc(label(x.p))}</th>${cells(x).map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("") + "</tbody></table>";
+          + rows.map((x) => `<tr><th scope="row"><i class="pvdot" style="--c:var(--${this._pvColor(systems.indexOf(x.p))})"></i>${esc(label(x.p))}</th>${cells(x).map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("") + "</tbody></table>";
       })();
       const figures = [
         today && done != null ? this._stat(t("sh.soFar"), this._kwh(done)) : "",
@@ -3641,6 +3679,10 @@ class HomeEnergyCenterPanel extends HTMLElement {
   _bars(items, { axis = [], marks = null, tip = () => "", key = "bars", bands = [], ticks = [], line = null, own = true, single = null, down = null } = {}) {
     const n = items.length;
     if (!n || !items.some((x) => x && x.sun + x.bat + x.grid + x.exp > 0)) return "";
+    // With several PV systems the sun is stacked per system; an hour or month without that split stands as "not split".
+    if (items.some((x) => x?.parts?.length)) {
+      items = items.map((x) => (x && !x.parts?.length && x.sun > 0 ? { ...x, parts: [{ c: "pvx", l: t("chart.unsplit"), v: x.sun }] } : x));
+    }
     const up = Math.max(0.001, ...items.map((x) => (x ? x.sun + x.bat + x.grid : 0)), ...(line || []).map((v) => v || 0));
     const dn = Math.max(0, ...items.map((x) => x?.exp || 0));
     const H = 100, unit = (H - 2) / (up + dn), base = up * unit + 1, W = 10;
@@ -3653,6 +3695,15 @@ class HomeEnergyCenterPanel extends HTMLElement {
       let y = base, r = "";
       for (const [c, v] of [["grid", x.grid], ["bat", x.bat], ["pv", x.sun]]) {
         if (!(v > 0)) continue;
+        if (c === "pv" && x.parts?.length) {
+          for (const q of x.parts) {
+            if (!(q.v > 0)) continue;
+            const qh = q.v * unit;
+            y -= qh;
+            r += `<rect x="${i * W + 1.5}" y="${y.toFixed(2)}" width="${W - 3}" height="${qh.toFixed(2)}" style="fill:var(--${q.c})"/>`;
+          }
+          continue;
+        }
         const hh = v * unit;
         y -= hh;
         r += `<rect x="${i * W + 1.5}" y="${y.toFixed(2)}" width="${W - 3}" height="${hh.toFixed(2)}" style="fill:var(--${single && c === "pv" ? single[0] : c})"/>`;
@@ -3675,8 +3726,12 @@ class HomeEnergyCenterPanel extends HTMLElement {
         const x = items[i];
         if (!x) return null;
         const tot = x.sun + x.bat + x.grid;
-        const rows = (single ? [[single[0], t(single[1]), x.sun], ...(down ? [[down[0], t(down[1]), x.exp]] : [])] : [["pv", t("n.sun"), x.sun], ["bat", t("n.bat"), x.bat], ["grid", t("n.grid"), x.grid], ["ret", t("n.feedIn"), x.exp]])
+        const sunRows = x.parts?.length ? x.parts.map((q) => [q.c, q.l, q.v]) : null;
+        const rows = (single ? [...(sunRows || [[single[0], t(single[1]), x.sun]]), ...(down ? [[down[0], t(down[1]), x.exp]] : [])]
+          : [...(sunRows || [["pv", t("n.sun"), x.sun]]), ["bat", t("n.bat"), x.bat], ["grid", t("n.grid"), x.grid], ["ret", t("n.feedIn"), x.exp]])
           .filter((r) => r[2] > 0.0005).map(([c, l, v]) => [c, l, kwh(v)]);
+        // Several systems add up to the sun's part.
+        if (single && sunRows && sunRows.filter((r) => r[2] > 0.0005).length > 1) rows.splice(sunRows.filter((r) => r[2] > 0.0005).length, 0, ["sum", t("chart.total"), kwh(x.sun)]);
         // An hour's kWh is its mean kW.
         // The sum of what the house used, when it came from more than one source.
         if (!single && rows.filter((r) => r[0] !== "ret").length > 1 && tot > 0.0005) {
@@ -3694,8 +3749,11 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const sum = t("chart.sum", { total: kwh(tots.reduce((a, b) => a + b, 0)), peak: kwh(tots[pk] || 0), at: tip(Math.max(pk, 0)) });
     // Only what the chart holds: a source with nothing in it is left out.
     const has = (k) => items.some((x) => x?.[k] > 0);
-    const legend = single ? [single, ...(down && dn > 0 ? [down] : [])] : [["pv", "n.sun", "sun"], ["bat", "n.bat", "bat"], ["grid", "n.grid", "grid"]].filter(([, , k]) => has(k)).concat(dn > 0 ? [["ret", "n.feedIn"]] : []);
-    const fcl = items.some((x) => x?.fc) ? `<span class="fcl"><i style="--c:var(--${has("grid") ? "grid" : "pv"})"></i>${esc(t("bat.forecast"))}</span>` : "";
+    const split = [];
+    items.forEach((x) => x?.parts?.forEach((q) => { if (q.v > 0 && !split.some((u) => u[0] === q.c)) split.push([q.c, q.l, true]); }));
+    const legend = single ? [...(split.length ? split : [single]), ...(down && dn > 0 ? [down] : [])]
+      : [["pv", "n.sun", "sun"], ["bat", "n.bat", "bat"], ["grid", "n.grid", "grid"]].filter(([, , k]) => has(k)).flatMap((e) => (e[0] === "pv" && split.length ? split : [e])).concat(dn > 0 ? [["ret", "n.feedIn"]] : []);
+    const fcl = items.some((x) => x?.fc) ? `<span class="fcl"><i style="--c:var(--${has("grid") ? "grid" : split.length ? "pvx" : "pv"})"></i>${esc(t("bat.forecast"))}</span>` : "";
     return `<div class="chart"><span class="ymax" aria-hidden="true">${esc(kwh(up))}</span><svg viewBox="0 0 ${n * W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(t("chart.aria") + ". " + sum)}" data-hv="${key}">`
       + `${g}<line x1="0" x2="${n * W}" y1="${base}" y2="${base}" vector-effect="non-scaling-stroke" style="stroke:var(--rule-strong)"/></svg>`
       + ticks.filter((k) => k.label).map((k) => `<span class="tkl" style="left:${(k.i / n * 100).toFixed(2)}%" aria-hidden="true">${esc(k.label)}</span>`).join("")
@@ -3709,7 +3767,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       }).join("")
       + (marks ? `<div class="axis pos">${marks.map((m) => `<span class="${m.i / n > 0.9 ? "e" : m.i === 0 ? "s" : ""}" style="left:${(m.i / n * 100).toFixed(2)}%">${esc(m.label)}</span>`).join("")}</div>`
         : `<div class="axis">${axis.map((a) => `<span>${esc(a)}</span>`).join("")}</div>`)
-      + `<div class="mixl">${legend.map(([c, k]) => `<span><i style="--c:var(--${c})"></i>${esc(t(k))}</span>`).join("")}${path ? `<span class="pvll"><i></i>${esc(t("chart.pvPower"))}</span>` : ""}${fcl}</div></div>`;
+      + `<div class="mixl">${legend.map(([c, k, raw]) => `<span><i style="--c:var(--${c})"></i>${esc(raw ? k : t(k))}</span>`).join("")}${path ? `<span class="pvll"><i></i>${esc(t("chart.pvPower"))}</span>` : ""}${fcl}</div></div>`;
   }
 
   // The month or year shown in the balance: its label, its totals (undefined while they load, null

@@ -137,8 +137,11 @@ def test_several_pv_systems_are_told_apart_in_the_totals():
     conf = {**CONF, "pv_power": ["pv", "bk"]}
     m = build_balance(conf, means, now, TZ, lambda t: 0.30, lambda t: 0.08, lambda t: 0.30)["month"]
     assert m["pv_by"] == {"pv": 4.0, "bk": 0.6} and m["pv_kwh"] == 4.6
+    # Every day says it too, for the chart split by system.
+    assert [d["pv_by"] for d in m["series"]] == [{"pv": 2.0, "bk": 0.3}, {"pv": 2.0, "bk": 0.3}]
     # One system has nothing to tell apart.
     assert build_balance(CONF, means, now, TZ, lambda t: 0.30, lambda t: 0.08, lambda t: 0.30)["month"]["pv_by"] is None
+    assert all("pv_by" not in d for d in build_balance(CONF, means, now, TZ, lambda t: 0.30, lambda t: 0.08, lambda t: 0.30)["month"]["series"])
 
 
 def _charging_only(conf_extra: dict, watts: float = -100.0) -> dict:

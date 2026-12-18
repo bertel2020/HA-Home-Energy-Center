@@ -103,7 +103,7 @@ export const BASE_STYLE = `
   --warnc:#84681D;--warn-soft:#F5EDD3;--ok:#2E7D46;--danger:#A23B36;--danger-soft:#F8E3E1;
   --shadow:0 1px 2px rgba(19,28,23,.06),0 1px 1px rgba(19,28,23,.04);--lift:0 6px 16px -6px rgba(19,28,23,.16),0 2px 6px rgba(19,28,23,.05);
   --sans:'IBM Plex Sans',system-ui,sans-serif;
-  --pv:var(--ec-solar-color,#f2b705);--grid:var(--energy-grid-consumption-color,#488fc2);--ret:var(--ec-return-color,#c2417a);
+  --pv:var(--ec-solar-color,#f2b705);--pv2:#C9702A;--pv3:#7A8F3A;--pvx:#9AA396;--grid:var(--energy-grid-consumption-color,#488fc2);--ret:var(--ec-return-color,#c2417a);
   --use:var(--ec-consumer-color,#D2604A);--gl:0%;--bkw:var(--ec-balcony-color,#f57c00);--bat:var(--ec-battery-color,#1fa89a);--bat-in:var(--bat);--ev:var(--ec-ev-color,#43a047);
   --bg:var(--page);--idle:color-mix(in srgb,var(--mute) 45%,var(--bg));--r:14px;--ln-dim:.2;
   background:var(--page);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}

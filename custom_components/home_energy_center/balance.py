@@ -62,6 +62,7 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
     sign = dict.fromkeys(("hours", "in", "out"), 0.0)
     pvs = all_pv(conf)
     by_pv = dict.fromkeys(pvs, 0.0)
+    bucket_pv: dict[str, dict[str, float]] = {}
     known = getattr(price_at, "known", lambda t: True)
     for t in _hours(start, end):
         if skip and skip(t):
@@ -87,7 +88,10 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
         acc["exp"] += kwh(snap.grid_export)
         acc["pv"] += kwh(snap.pv_total)
         for e in pvs:
-            by_pv[e] += kwh(max(0.0, _pv_at(conf, means, e, t) or 0.0))
+            part = kwh(max(0.0, _pv_at(conf, means, e, t) or 0.0))
+            by_pv[e] += part
+            if bucket and len(pvs) > 1:
+                bucket_pv.setdefault(bucket(t), dict.fromkeys(pvs, 0.0))[e] += part
         acc["own"] += kwh(snap.pv_to_house + snap.battery_to_house)
         acc["ev"] += kwh(snap.ev)
         acc["bat_in"] += kwh(snap.battery_in)
@@ -149,7 +153,9 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
         "ev_cost_eur": r(acc["ev_cost"], 2),
         "ev_ct_kwh": r(acc["ev_cost"] / acc["ev"] * 100) if acc["ev"] > 0.5 else None,
         "dynamic": None,
-        "series": [{"k": k, **{n: r(v, 2) for n, v in b.items()}} for k, b in buckets.items()] if bucket else None,
+        # With several PV systems each day or month also says what every one of them made.
+        "series": [{"k": k, **{n: r(v, 2) for n, v in b.items()}, **({"pv_by": {e: r(v, 2) for e, v in bucket_pv[k].items()}} if k in bucket_pv else {})}
+                   for k, b in buckets.items()] if bucket else None,
         # Hours whose sums had to take a power where a counter is set up.
         **({"from_power_hours": from_power} if roles else {}),
         # Hours where a coarse counter was set aside for the power.
