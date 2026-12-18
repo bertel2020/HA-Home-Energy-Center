@@ -740,16 +740,22 @@ async def async_statistics(
         rows = await get_instance(hass).async_add_executor_job(
             statistics_during_period, hass, start - HOUR, end, {r.meter for r in roles}, "hour", {"energy": "kWh"}, {"change", "state"}
         )
-        if supply is not None:
-            rows = supply.combine(rows, out, start, end)
-        blocks: dict[str, set[datetime]] = {}
-        # The grid's first: the other catch-ups count only where both grid counters have one.
-        for grid_first in (True, False):
-            grid_lumps = set.intersection(*blocks.values()) if len(blocks) == 2 else set()
-            for r in roles:
-                if (r.role in GRID_ROLES) is grid_first and r.meter in rows:
-                    out[r.meter], blocks[r.role] = _meter_hours(rows[r.meter], out.get(r.power or "", {}), start,
-                                                                lumps=r.lumps, grid_lumps=grid_lumps)
+
+        def hours() -> None:
+            """Pure work on rows and series (a year of them is some hundred milliseconds): off the event loop."""
+            nonlocal rows
+            if supply is not None:
+                rows = supply.combine(rows, out, start, end)
+            blocks: dict[str, set[datetime]] = {}
+            # The grid's first: the other catch-ups count only where both grid counters have one.
+            for grid_first in (True, False):
+                grid_lumps = set.intersection(*blocks.values()) if len(blocks) == 2 else set()
+                for r in roles:
+                    if (r.role in GRID_ROLES) is grid_first and r.meter in rows:
+                        out[r.meter], blocks[r.role] = _meter_hours(rows[r.meter], out.get(r.power or "", {}), start,
+                                                                    lumps=r.lumps, grid_lumps=grid_lumps)
+
+        await hass.async_add_executor_job(hours)
     return out
 
 

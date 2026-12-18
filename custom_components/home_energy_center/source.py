@@ -16,6 +16,7 @@ otherwise the hour after them is a catch-up, judged as Home Assistant's (see his
 from __future__ import annotations
 
 import asyncio
+from bisect import bisect_right
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -140,6 +141,7 @@ def parse_answer(answer: Any, meters: Sequence[str], months: Sequence[tuple[str,
     epochs = [_label(x) for x in labels]
     ordered = sorted(months, key=lambda m: m[1])
     out: dict[str, dict[str, Any]] = {k: {} for k, _, _ in ordered}
+    begins, ends = [_epoch(a) for _, a, _ in ordered], [_epoch(b) for _, _, b in ordered]
     for meter in meters:
         one = entities.get(meter)
         if not isinstance(one, dict):
@@ -160,10 +162,9 @@ def parse_answer(answer: Any, meters: Sequence[str], months: Sequence[tuple[str,
             if t < _epoch(first[1]):
                 out[first[0]][meter]["lead"] = kwh
                 continue
-            for k, a, b in ordered:
-                if _epoch(a) <= t < _epoch(b):
-                    out[k][meter]["values"][t] = kwh
-                    break
+            i = bisect_right(begins, t) - 1  # the month it falls in
+            if i >= 0 and t < ends[i]:
+                out[ordered[i][0]][meter]["values"][t] = kwh
     return out
 
 
