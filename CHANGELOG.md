@@ -13,6 +13,7 @@
 - **Datenquelle der Bilanz**: Mit Zeitarchiv lassen sich die Zähler der Bilanz als Stundenwerte aus dem Archiv holen, wo es sie vollständig hat; sonst gilt die Statistik von Home Assistant (Einstellung unter Netz, voreingestellt *Home Assistant*)
   - Ein Monat kommt für Netz, PV, Akku und Balkon aus einer Quelle; im laufenden Monat gilt das Archiv bis zum letzten vollständigen Stundenwert
   - Bei einem Fehler des Archivs gilt Home Assistant, mit Hinweis unter der Bilanz; abgeschlossene Monate werden je Jahr gespeichert
+  - Den laufenden Monat fragt es nach dem ersten Lesen nur ab kurz vor dem letzten vollständigen Stundenwert nach; ganz neu alle 6 Stunden und sobald das Archiv einen Zähler nach einer anderen Regel zählt
   - Braucht ein Zeitarchiv mit der Stunden-Route für Energiezähler
 - **Panel**: Die Bilanz und die Tagesnotiz nennen die Stunden aus der Leistung statt aus dem Zähler, die Stunden mit zu grobem Zählerwert und die Zähler ohne Statistik
 

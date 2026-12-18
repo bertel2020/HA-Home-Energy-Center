@@ -2,7 +2,8 @@
 
 Per hour the balance takes a counter's kWh from one source only. With the setting "zeitarchiv" the
 counters of the house's core (both grid counters, every PV counter, each storage's pair) come from
-Zeitarchiv's ``GET /api/energy`` for a whole month at a time, when every one of them is known to it,
+Zeitarchiv's ``GET /api/energy`` for a whole month at a time (a month not over is then only topped up from
+where its counters were complete), when every one of them is known to it,
 covers the month and has about as many hours as Home Assistant; else the month comes from Home
 Assistant's statistics. The car's counter is decided on its own, the devices' counters stay with
 Home Assistant. The power is never asked of Zeitarchiv: it only stands in where a counter has no hour.
@@ -58,6 +59,11 @@ def within_budget(seconds: float) -> Iterator[None]:
     finally:
         _UNTIL.reset(token)
 RECENT_S = 600  # a month that is not over is read again after this
+# A month that is not over is then asked only from a little before where Zeitarchiv had all its counters (the
+# lowest complete_until), not whole: the hours a late write can still change. Whole again after FULL_S, so that a
+# change further back (an import, a correction) comes in too, and at once when Zeitarchiv counts by another rule.
+TOP_UP_OVERLAP_H = 3
+FULL_S = 6 * 3600
 CLOSED_AFTER = timedelta(days=2)  # a month this long over is kept for good
 CLOSED_KEEP_S = 30 * 86400  # and read anew after this
 RETRY_S, RETRY_MAX_S = 20, 900  # after a failure; doubles with every one in a row
@@ -113,6 +119,11 @@ def plan_chunks(meters: Sequence[str], months: Sequence[tuple[str, datetime, dat
         if run:
             flush()
     return out
+
+
+def plan_top_ups(meters: Sequence[str], months: Sequence[tuple[str, int, int]]) -> list[tuple[list[str], int, int, list[str]]]:
+    """Requests for the months not over that are only topped up: (meters, from, to, [month key]), one month each."""
+    return [(list(meters[i:i + MAX_ENTITIES]), a, b, [k]) for k, a, b in months for i in range(0, len(meters), MAX_ENTITIES)]
 
 
 def _num(v: Any) -> float | None:
@@ -451,6 +462,18 @@ class Source:
             return time.time() - held["at"] < CLOSED_KEEP_S
         return time.time() - held["at"] < RECENT_S
 
+    def _top_up_from(self, key: str, a: datetime, meters: Sequence[str], now: float) -> int | None:
+        """Where a month not over, read whole before, is asked from now; None: read it whole."""
+        held = self._months.get(key)
+        if held is None or held.get("closed") or now - held.get("full", float("-inf")) >= FULL_S:
+            return None
+        metas = [(held["meters"].get(m) or {}).get("meta") or {} for m in meters]
+        ends = [_num(meta.get("complete_until")) if meta.get("status") == "ok" else None for meta in metas]
+        if not ends or None in ends:
+            return None
+        since = int(min(ends)) // 3600 * 3600 - TOP_UP_OVERLAP_H * 3600  # type: ignore[type-var]
+        return since if since > _epoch(a) else None
+
     def _closed(self, b: datetime) -> bool:
         return dt_util.utcnow() >= b + CLOSED_AFTER
 
@@ -495,17 +518,37 @@ class Source:
         bounds = {k: (a, b) for k, a, b in need}
         # The running month first: it tells the rules the kept months are checked against.
         running = [m for m in need if not self._closed(m[2])]
-        chunks = plan_chunks(meters, running) + plan_chunks(meters, [m for m in need if m not in running])
+        hour_end, now = _epoch(_hour(dt_util.utcnow())) + 3600, time.time()
+        tops = [(k, since, min(_epoch(b), hour_end)) for k, a, b in running
+                if (since := self._top_up_from(k, a, meters, now)) is not None and since < min(_epoch(b), hour_end)]
+        topped = {k for k, _, _ in tops}
+        chunks = ([(*c, True) for c in plan_top_ups(meters, tops)]
+                  + [(*c, False) for c in plan_chunks(meters, [m for m in running if m[0] not in topped])]
+                  + [(*c, False) for c in plan_chunks(meters, [m for m in need if m not in running])])
+        redo: set[str] = set()  # topped up, but Zeitarchiv counts by another rule now: read whole
         state, rules_changed = "ok", False
         try:
-            for batch, a, b, keys in chunks:
+            for batch, a, b, keys, top in chunks:  # a redo adds to the list while it is gone through
+                if top and keys[0] in redo:
+                    continue
                 self.requests += 1
                 answer = await za_client.async_energy(self.hass, found, batch, "hour", a, b, gaps=False, waits=self.waits, sleep=self.sleep)
                 got = parse_answer(answer, batch, [(k, *bounds[k]) for k in keys])
                 now = time.time()
                 for k, per in got.items():
                     held = self._months.setdefault(k, {"at": now, "closed": False, "meters": {}})
-                    held["meters"].update(per)
+                    if top:
+                        old = held["meters"]
+                        if any(v["meta"].get("rule") != (old.get(m) or {}).get("meta", {}).get("rule") for m, v in per.items()):
+                            redo.add(k)
+                            chunks += [(*c, False) for c in plan_chunks(meters, [(k, *bounds[k])])]
+                            continue
+                        # New dicts, not changed in place: a Supply handed out before keeps what it was given.
+                        held["meters"] = {**old, **{m: {**old[m], "values": {**old[m]["values"], **v["values"]}, "meta": v["meta"]}
+                                                    for m, v in per.items()}}
+                    else:
+                        held["meters"].update(per)
+                        held["full"] = now
                     held["at"] = now
                     for m, v in per.items():
                         rule = v["meta"].get("rule")

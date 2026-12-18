@@ -92,6 +92,7 @@ class Counters:
         self.calls: list[tuple] = []
         self.errors: list[Exception] = []
         self.rule = "ha_total_increasing"
+        self.bought = 2.0  # kWh an hour of sensor.bought
         self.status: dict[str, str] = {}
         self.running = self.most = 0
         self.hold = 0.0  # seconds each answer takes (in the executor's thread)
@@ -127,7 +128,7 @@ class Counters:
             ents = {}
             for e in entity_ids:
                 status = self.status.get(e, "ok")
-                per = 2.0 if e == "sensor.bought" else 0.0
+                per = self.bought if e == "sensor.bought" else 0.0
                 vals = [None if t < COVERED else 0.0 if t >= now else per for t in buckets]
                 ents[e] = {"status": status, "values": vals if status == "ok" else [], "covered_from": COVERED, "complete_until": now,
                            "gaps_known_since": COVERED, "rule": self.rule, "rollup_current": True, **({"gaps": []} if gaps else {})}
@@ -416,6 +417,42 @@ async def test_closed_months_are_kept_and_read_anew_on_another_rule_or_meter(has
     # The same rule again: nothing more is asked.
     await fourth.async_supply(conf, start, end)
     assert len(client.calls) == n + 5
+
+
+async def test_the_running_month_is_only_topped_up(hass: HomeAssistant, freezer) -> None:
+    """Read whole once; then asked only from 3 hours before where Zeitarchiv was complete up to this hour, and only
+    those hours change. Whole again after 6 hours, and at once on another rule."""
+    client = Counters()
+    conf = {**COUNTERS, "balance_source": "zeitarchiv"}
+    c = await _setup(hass, freezer, conf, client)
+    start, march = datetime(2026, 3, 1, tzinfo=TZ), int(datetime(2026, 3, 1, tzinfo=TZ).timestamp())
+    await c.source.async_supply(conf, start, dt_util.now())
+    assert client.calls[-1][2] == march - 3600  # whole, with the hour before
+    complete = int(dt_util.utcnow().timestamp())  # 11:30, what the client said as complete_until
+
+    client.bought = 3.0
+    freezer.tick(timedelta(minutes=11))
+    n = len(client.calls)
+    supply = await c.source.async_supply(conf, start, dt_util.now())
+    hour = complete // 3600 * 3600
+    assert client.calls[n:] == [(("sensor.bought", "sensor.sold"), "hour", hour - 3 * 3600, hour + 3600, False)]
+    values = supply.months["2026-03"]["sensor.bought"]["values"]
+    assert {t for t, v in values.items() if v == 3.0} == {hour - 3 * 3600 + i * 3600 for i in range(4)}
+    assert values[march] == 2.0 and len(values) == 31 * 24 - 1  # every hour still there (the switch to summer time)
+    assert supply.months["2026-03"]["sensor.bought"]["lead"] is not None
+
+    freezer.tick(timedelta(hours=6))
+    n = len(client.calls)
+    await c.source.async_supply(conf, start, dt_util.now())
+    assert [call[2] for call in client.calls[n:]] == [march - 3600]  # whole again
+
+    hour = int(dt_util.utcnow().timestamp()) // 3600 * 3600  # complete_until of that whole read
+    client.rule = "clip"
+    freezer.tick(timedelta(minutes=11))
+    n = len(client.calls)
+    supply = await c.source.async_supply(conf, start, dt_util.now())
+    assert [call[2] for call in client.calls[n:]] == [hour - 3 * 3600, march - 3600]  # the top-up tells the rule: whole
+    assert all(v["meta"]["rule"] == "clip" for v in supply.months["2026-03"].values())
 
 
 class Whole(Counters):
