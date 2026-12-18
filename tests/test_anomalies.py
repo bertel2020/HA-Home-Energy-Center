@@ -53,7 +53,7 @@ def test_unusual_tips():
           "runs": [{"i": 0, "id": "sensor.heat", "hours": 7, "usual_h": 2}]}
     tips = _tips(an)
     assert [t["id"] for t in tips] == ["long_run", "base_high", "usage_high"]  # base_load folds into base_high
-    assert tips[0]["p"] == {"name": "Wärmepumpe", "icon": None, "hours": 7, "usual": 2}
+    assert tips[0]["p"] == {"id": "sensor.heat", "name": "Wärmepumpe", "icon": None, "hours": 7, "usual": 2}
     assert tips[1]["p"]["year_eur"] == 788.4  # 300 W extra all year at 30 ct
     assert tips[2]["p"] == {"pct": 36, "kwh": 15.0, "usual": 11.0}
 

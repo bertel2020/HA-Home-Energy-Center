@@ -96,7 +96,7 @@ def recommendations(payload: dict[str, Any], history: dict[str, Any] | None, bal
         c = cons.get(run["id"]) or {}
         w = c.get("w")
         if (w is None or w >= 25) and run["hours"] >= RUN_MIN_H and run["hours"] >= run["usual_h"] + RUN_EXTRA_H and run["usual_h"] < 20:
-            tip("long_run", "warnc", 2, name=c.get("name") or run["id"], icon=c.get("icon"), hours=run["hours"], usual=run["usual_h"])
+            tip("long_run", "warnc", 2, id=run["id"], name=c.get("name") or run["id"], icon=c.get("icon"), hours=run["hours"], usual=run["usual_h"])
     bh = an.get("base_load")
     base_high = bool(bh and bh["w"] >= bh["usual_w"] * BASE_HIGH_REL and bh["w"] - bh["usual_w"] >= BASE_HIGH_W)
     if base_high:

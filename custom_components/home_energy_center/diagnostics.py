@@ -32,9 +32,18 @@ async def async_get_config_entry_diagnostics(
         # Where the balance's years come from: its own statistics, and what Zeitarchiv gave before them.
         "longterm": coordinator.longterm.info(),
         "balance_source": coordinator.source.info(),
+        # Tariff comparison: where the exchange prices came from and how many hours they cover.
+        "tariff": tariff_info(coordinator),
         # Charging automation: settings, what it holds and its recent decisions.
         "schedule": redact_schedule(coordinator.sched),
     }
+
+
+def tariff_info(coordinator: Any) -> dict[str, Any]:
+    """The last comparison in short (not computed here) and the stored online prices."""
+    last = (coordinator._tariff or (None, {}))[1] or {}
+    keys = ("state", "mode", "source", "hours", "total_hours", "days", "preliminary", "fetch_failed", "base_missing")
+    return {"last": {k: last[k] for k in keys if k in last}, "online_prices": coordinator.spot_history.info()}
 
 
 def redact_schedule(sched: dict[str, Any]) -> dict[str, Any]:

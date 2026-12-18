@@ -66,6 +66,12 @@ class SpotHistory:
         self._lock = asyncio.Lock()
         self.failed = False
 
+    def info(self) -> dict[str, Any]:
+        """For the diagnostics: what is kept and whether the last fetch failed."""
+        data = self._data or {}
+        return {"zone": data.get("zone"), "hours_kept": len(data.get("prices") or {}), "from": data.get("from"),
+                "last_fetch_failed": self.failed, "next_try_after_s": self._wait}
+
     async def async_prices(self, zone: str, start: datetime) -> dict[datetime, float]:
         """Hourly prices from ``start`` to today, fetching what is missing (at most once an hour)."""
         async with self._lock:

@@ -63,3 +63,11 @@ async def test_an_entry_that_does_not_run_still_tells_its_mapping(hass: HomeAssi
     await hass.async_block_till_done()
     got = await _download(hass_client, entry)
     assert got == {"state": "not_loaded", "mapping": {"grid_power": "sensor.grid", "ev_calendar": "**REDACTED**"}}
+
+
+async def test_the_tariff_section_names_source_and_coverage(hass: HomeAssistant, hass_client) -> None:
+    entry = await _entry(hass)
+    entry.runtime_data._tariff = (None, {"state": "result", "source": "online", "hours": 8700, "total_hours": 8760, "secret": "x"})
+    got = await _download(hass_client, entry)
+    assert got["tariff"]["last"] == {"state": "result", "source": "online", "hours": 8700, "total_hours": 8760}
+    assert got["tariff"]["online_prices"]["hours_kept"] == 0

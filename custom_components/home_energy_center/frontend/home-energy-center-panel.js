@@ -91,6 +91,7 @@ nav.links .nl[aria-current=page]::after{content:"";position:absolute;left:0;righ
 .nev.slog{margin-top:8px}.nev.slog li{grid-template-columns:10px 7.2em 1fr}.nev.slog.g li{grid-template-columns:10px 3.4em 1fr}.nev.slog small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
 .nev i{width:10px;height:10px;margin-top:5px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px var(--surface);position:relative;z-index:1}
 .nev li:not(:last-child)::after{content:"";position:absolute;top:22px;bottom:-8px;left:4.5px;border-left:1px solid var(--rule)}
+.nlk{padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}.nlk:is(:hover,:focus-visible){text-decoration:underline}
 .nmore{margin-top:14px;border-top:1px solid var(--rule);padding-top:10px}
 .nmore summary{display:flex;align-items:center;gap:6px;cursor:pointer;list-style:none;font-size:13px;font-weight:600;color:var(--mute)}.nmore summary::-webkit-details-marker{display:none}
 .nmore summary svg{transition:transform .15s}.nmore[open] summary svg{transform:rotate(180deg)}.nmore .chk{margin-top:10px}.nmore .sub{font-size:12px;margin:8px 0 0}
@@ -1101,6 +1102,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       }
       else if (a === "nav") { if (this._stepSheet(Number(b.dataset.d))) this.shadowRoot.querySelector(`.sheet .snav[data-d="${b.dataset.d}"]`)?.focus({ preventScroll: true }); }
       else if (a === "ahead") this._openSheet(b.dataset.k);
+      else if (a === "nopen") { this._notices(false); this._openSheet(b.dataset.k); }
       else if (a === "station") { this._sheetK = b.dataset.k; this._renderSheet(); this.shadowRoot.querySelector(".sheet .sbd").scrollTop = 0; this.shadowRoot.querySelector(".sheet [data-act=close]")?.focus({ preventScroll: true }); }
       else if (a === "editgroup") { this._go("einstellungen"); this._settings.openGroup(b.dataset.g); }
       else if (a === "notices") { e.stopPropagation(); this._notices(true); }
@@ -1841,7 +1843,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const icon = { error: "warn", warn: "warn", info: "info", ok: "check" };
     const check = (c) => {
       const { title, text } = checkText(c);
-      return `<article style="--c:var(--${color[c.level]})"><span class="tci">${uiIcon(icon[c.level], 18)}</span><div><h4>${esc(title)}</h4><p>${esc(text)}</p></div></article>`;
+      return `<article style="--c:var(--${color[c.level]})"><span class="tci">${uiIcon(icon[c.level], 18)}</span><div><h4>${this._noticeLink(this._noticeKey("check", c), esc(title))}</h4><p>${esc(text)}</p></div></article>`;
     };
     const evs = d.events || [], an = this._anoms();
     let html = `<div class="chead"><h3>${esc(t("notices"))}</h3></div>`;
@@ -1849,11 +1851,11 @@ class HomeEnergyCenterPanel extends HTMLElement {
     if (an.length) {
       html += `<h4 class="nsec">${esc(t("ntc.anom"))}</h4><div class="chk">${an.map((x) => {
         const { title, text } = tipText(x);
-        return `<article style="--c:var(--warnc)"><span class="tci">${tileIcon(x.id === "long_run" ? guessIcon(x.p?.icon, x.p?.name) : TIP_ICON[x.id] || "dots")}</span><div><h4>${esc(title)}${isNew(fresh.an.includes(x))}</h4><p>${esc(text)}</p></div></article>`;
+        return `<article style="--c:var(--warnc)"><span class="tci">${tileIcon(x.id === "long_run" ? guessIcon(x.p?.icon, x.p?.name) : TIP_ICON[x.id] || "dots")}</span><div><h4>${this._noticeLink(this._noticeKey("tip", x), esc(title))}${isNew(fresh.an.includes(x))}</h4><p>${esc(text)}</p></div></article>`;
       }).join("")}</div>`;
     }
     html += `<h4 class="nsec">${esc(t("ntc.events"))}</h4>`
-      + (evs.length ? `<ol class="nev">${evs.map((e) => `<li style="--c:var(--${EVENT_COLOR[e.id] || "mute"})"><i aria-hidden="true"></i><time>${esc(this._evTime(e.at))}</time><span>${esc(t(`ev.${e.id}`, e.p || {}))}${isNew(fresh.evs.includes(e))}</span></li>`).join("")}</ol>`
+      + (evs.length ? `<ol class="nev">${evs.map((e) => `<li style="--c:var(--${EVENT_COLOR[e.id] || "mute"})"><i aria-hidden="true"></i><time>${esc(this._evTime(e.at))}</time><span>${this._noticeLink(this._noticeKey("event", e), esc(t(`ev.${e.id}`, e.p || {})))}${isNew(fresh.evs.includes(e))}</span></li>`).join("")}</ol>`
         : `<p class="rest">${esc(t("ntc.noEvents"))}</p>`);
     if (quiet.length) html += `<details class="nmore"><summary>${esc(t("ntc.setup", { n: quiet.length }))} ${uiIcon("chev", 16)}</summary><div class="chk">${quiet.map(check).join("")}</div><p class="sub">${esc(t("chk.about"))}</p></details>`;
     this._put(box, html);
@@ -1993,15 +1995,32 @@ class HomeEnergyCenterPanel extends HTMLElement {
     return name;
   }
 
-  _station(k) {
+  _station(k) { return this._stationBy((s) => s.k === k); }
+
+  _stationBy(match) {
     const m = this._model;
     if (!m) return null;
-    const all = [...m.sources, ...m.consumers];
     const find = (list) => {
-      for (const s of list) { const hit = s.k === k ? s : s.members && find(s.members); if (hit) return hit; }
+      for (const s of list) { const hit = match(s) ? s : s.members && find(s.members); if (hit) return hit; }
       return null;
     };
-    return find(all);
+    return find([...m.sources, ...m.consumers]);
+  }
+
+  // The sheet a notice is about, when it names one device or storage: the notice's title then opens it.
+  _noticeKey(kind, x) {
+    const p = x.p || {};
+    const own = (k) => (this._station(k) ? k : null);
+    if (kind === "event") return x.id.startsWith("bat_") ? own("bat") : x.id.startsWith("bal_") ? own("bal") : /^(ev_|sched_)/.test(x.id) && x.id !== "ev_foreign" ? own("ev") : null;
+    if (kind === "tip") return x.id === "long_run" ? this._stationBy((s) => s.id && s.id === p.id)?.k || null : x.id === "base_high" || x.id === "usage_high" ? "td:house" : null;
+    if (x.id === "ev_over_max") return own("ev");
+    if (x.id === "pv_huge") return "td:pv";
+    if (x.id === "storage_full_charging" || x.id === "battery_fault") return this._stationBy((s) => s.label === p.name)?.k || null;
+    return null;
+  }
+
+  _noticeLink(k, inner) {
+    return k ? `<button type="button" class="nlk" data-act="nopen" data-k="${esc(k)}">${inner}</button>` : inner;
   }
 
   _chart(series, c, name = "", key = "sheet") {
