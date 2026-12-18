@@ -590,7 +590,7 @@ export class TileMap {
           // Every strand fades a little in the direction of the flow; a neutral one (no known origin) more.
           g.classList.toggle("neutral", !!lane.neutral);
           grad.children[0].style.stopOpacity = lane.neutral ? ".75" : "1";
-          grad.children[1].style.stopOpacity = lane.neutral ? ".22" : ".7";
+          grad.children[1].style.stopOpacity = lane.neutral ? ".22" : to === "ret" ? "1" : ".7"; // the feed-in end keeps its colour in full
           halo.setAttribute("d", d);
           halo.setAttribute("stroke-width", (th + 6).toFixed(1));
           line.setAttribute("d", d);
