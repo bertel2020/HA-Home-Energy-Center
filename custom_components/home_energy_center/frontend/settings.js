@@ -1532,6 +1532,8 @@ export class SettingsView {
     const role = f.swap?.list || f.k;
     if (f.swap) (this.draft[role] || []).forEach((id) => taken.add(id));
     if (ROLES.includes(role)) for (const r of ROLES) if (r !== role && this._visible(FIELDS[r])) [this.draft[r]].flat().filter(Boolean).forEach((id) => taken.add(id));
+    // The strings of a PV system are a part of it: as a system or a device of their own they would count twice.
+    if (ROLES.includes(role)) for (const [k, v] of Object.entries(this.draft)) if (k.startsWith("pvx~strings~")) v.forEach((id) => taken.add(id));
     const ok = KINDS[f.kind];
     if (f.max && (this.draft[f.k] || []).length >= f.max) return [];
     const list = Object.entries(this.hass.states)
