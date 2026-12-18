@@ -324,6 +324,12 @@ async def test_closed_months_are_kept_and_read_anew_on_another_rule_or_meter(has
     again = Source(hass)
     await again.async_supply(conf, start, end)
     assert len(client.calls) == n + 1 and client.calls[-1][2] == int(datetime(2026, 3, 1, tzinfo=TZ).timestamp()) - 3600
+    # "Ask again" reads February anew, but the file keeps January.
+    retried = Source(hass)
+    retried.retry()
+    await retried.async_supply(conf, datetime(2026, 2, 1, tzinfo=TZ), end)
+    assert set(retried._saved["2026"]["months"]) == {"2026-01", "2026-02"}
+    n = len(client.calls) - 1  # the counts below go on from here
     # The same counters in other roles: read anew.
     swapped = {**conf, "grid_import_energy": "sensor.sold", "grid_export_energy": "sensor.bought"}
     third = Source(hass)

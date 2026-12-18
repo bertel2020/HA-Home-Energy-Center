@@ -442,12 +442,14 @@ class Source:
     async def _async_kept(self, months: list[tuple[str, datetime, datetime]]) -> None:
         """Months kept from an earlier read, where they still hold."""
         for k, a, b in months:
-            if self._fresh(k, a, b) or self._skip_saved or not self._closed(b):
+            if self._fresh(k, a, b) or not self._closed(b):
                 continue
             year = k[:4]
-            if year not in self._saved:
+            if year not in self._saved:  # also after "ask again": the file is not trusted then, but the other months in it stay
                 got = await self._store(year).async_load() or {}
                 self._saved[year] = got if got.get("fp") == list(self._fp or ()) else {"fp": list(self._fp or ()), "months": {}}
+            if self._skip_saved:
+                continue
             kept = (self._saved[year].get("months") or {}).get(k)
             if not kept or time.time() - kept.get("at", 0) >= CLOSED_KEEP_S:
                 continue
