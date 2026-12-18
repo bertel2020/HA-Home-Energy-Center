@@ -77,6 +77,8 @@ def on_off(state: str) -> bool | None:
 
 # Deviation between calculated and measured house load that still counts as plausible.
 PLAUSIBLE_ABS_W = 50.0
+# Warnings of an hour where a coarse counter was set aside for the power; the panel counts them.
+GUARD_WARNINGS = frozenset({"storage_meter_mismatch", "pv_meter_mismatch"})
 PLAUSIBLE_REL = 0.05
 # Meters never sample at the same instant and the inverter/meter have their own draw, so the
 # house-meter comparison needs a wider band than the other plausibility checks.

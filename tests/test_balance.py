@@ -262,3 +262,15 @@ def test_the_module_part_uses_the_yield_counters() -> None:
     means = {"roof": {t: 900.0}, "bk_pv": {t: 100.0}, "roof_kwh": {t: 400.0}}
     assert _module_part(conf, means) == 0.2
     assert _module_part({k: v for k, v in conf.items() if k != "pv_extras"}, means) == 0.1
+
+
+def test_hours_where_a_coarse_counter_was_set_aside_are_counted() -> None:
+    conf, means = _with_battery(True)
+    # One hour in which the charging counter jumps by a whole step: the balance would go negative.
+    hour = sorted(means["bat_in"])[40 * 24]  # in December
+    means["bat_in"][hour] = 1400.0
+    m = _month(conf, means)
+    assert m["guard_hours"] == 1
+    # Counted in the day totals as well, and absent where no hour was set aside.
+    assert "guard_hours" not in _month(*_with_battery(True))
+    assert "guard_hours" not in _month(*_with_battery(False))

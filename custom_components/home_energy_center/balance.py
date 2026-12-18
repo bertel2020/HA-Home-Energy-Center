@@ -22,7 +22,7 @@ from .const import (
 )
 from .history import METER_ROLES, Series, _hours, _inputs_at, _meter_roles, _pv_at, _power_ids, _sources_at, async_statistics, price_function
 from .longterm import SUMS, View, async_own_starts, has_sources, merge, month_start
-from .model import compute
+from .model import GUARD_WARNINGS, compute
 from .roles import all_pv, bank_power
 from .source import Source, Supply
 from .rates import RateAt, Tariffs
@@ -56,7 +56,7 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
     buckets: dict[str, dict[str, float]] = {}
     acc = dict.fromkeys(("house", "imp", "exp", "pv", "own", "ev", "bat_in", "bat_out", "imp_cost", "revenue", "no_pv_cost",
                          "ev_cost", "fix_cov", "dyn_cov", "dyn_kwh"), 0.0)
-    hours = dyn_hours = est_hours = from_power = 0
+    hours = dyn_hours = est_hours = from_power = guard = 0
     roles = _meter_roles(conf)
     # The sign check goes by the storages' power only: hours and storages with both counters are left out.
     sign = dict.fromkeys(("hours", "in", "out"), 0.0)
@@ -72,6 +72,7 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
             continue
         hours += 1
         from_power += bool(roles and _sources_at(roles, means, t))
+        guard += bool(GUARD_WARNINGS.intersection(snap.warnings))
         home_pair = inp.battery_charge is not None and inp.battery_discharge is not None
         bank_pair = inp.bank_charge is not None and inp.bank_discharge is not None
         if not (home_pair and bank_pair):
@@ -151,6 +152,8 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
         "series": [{"k": k, **{n: r(v, 2) for n, v in b.items()}} for k, b in buckets.items()] if bucket else None,
         # Hours whose sums had to take a power where a counter is set up.
         **({"from_power_hours": from_power} if roles else {}),
+        # Hours where a coarse counter was set aside for the power.
+        **({"guard_hours": guard} if guard else {}),
     }
     if dyn_hours:
         acc["dyn_cov"] += float(conf.get(CONF_DYN_BASE_FEE) or 0) * dyn_hours / MONTH_H

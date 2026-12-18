@@ -138,6 +138,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "bal.priceFlat": "Preis ohne Verlauf, der aktuelle gilt",
   "bal.priceEst": ({ n, of }) => `Preis in ${n} von ${of} Std. geschätzt`,
   "bal.fromPower": ({ n }) => `${n} Std. aus der Leistung statt aus dem Zähler`,
+  "bal.guard": ({ n }) => `${n} Std. mit zu grobem Zählerwert, dort gilt die Leistung`,
   "ahead.more": ({ n }) => `erstes von ${n} Fenstern`,
   "fc.title": "Solarprognose", "fc.none": "Keine", "fc.tomorrow": "morgen", "fc.choose": "Quelle auswählen", "fc.added": ({ n }) => `${n} Quellen werden addiert`, "fc.many": ({ n }) => `${n} Quellen`,
   "fc.lead": "Welche Prognose soll zählen? Rechts steht, was sie für morgen erwartet. Mehrere Quellen werden addiert.", "fc.noData": "Keine Daten", "fc.more": "Integrationen öffnen", "fc.nothing": "Keine Solarprognose gefunden. Richte zuerst eine Integration dafür ein, zum Beispiel Forecast.Solar, Solcast oder Noxcast.",

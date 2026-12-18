@@ -133,6 +133,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "bal.priceFlat": "price has no history, the current one applies",
   "bal.priceEst": ({ n, of }) => `price estimated in ${n} of ${of} h`,
   "bal.fromPower": ({ n }) => `${n} h from the power instead of the meter`,
+  "bal.guard": ({ n }) => `${n} h with a meter value too coarse, the power counts there`,
   "ahead.more": ({ n }) => `first of ${n} windows`,
   "fc.title": "Solar forecast", "fc.none": "None", "fc.tomorrow": "tomorrow", "fc.choose": "Choose a source", "fc.added": ({ n }) => `${n} sources are added up`, "fc.many": ({ n }) => `${n} sources`,
   "fc.lead": "Which forecast should count? On the right is what it expects for tomorrow. Several sources are added up.", "fc.noData": "No data", "fc.more": "Open integrations", "fc.nothing": "No solar forecast found. Set up an integration for it first, such as Forecast.Solar, Solcast or Noxcast.",

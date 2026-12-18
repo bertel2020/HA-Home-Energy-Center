@@ -33,7 +33,7 @@ from .const import (
 from . import noxcast
 from .calibrate import KEEP, LIVE_WINDOW, follow, live_factor, tuned
 from .heating import day_mean, scale
-from .model import Inputs, Snapshot, compute
+from .model import GUARD_WARNINGS, Inputs, Snapshot, compute
 from .planner import simulate_battery, to_celsius
 from .roles import all_pv, bank_power, bank_pv, direct_pv
 from .prices import cheapest_window, hourly_prices, quarter_prices
@@ -215,6 +215,8 @@ def _totals(entries: list[tuple[datetime, Snapshot]], price_at: Callable[[dateti
         "feed_in_eur": round(revenue, 2),
         "savings_eur": round(no_pv - cost + revenue, 2),
         **({"from_power_hours": sum(1 for t, _ in valid if t in from_power)} if from_power is not None else {}),
+        # Hours where a coarse counter was set aside for the power (see model.GUARD_WARNINGS).
+        **({"guard_hours": n} if (n := sum(1 for _, s in valid if GUARD_WARNINGS.intersection(s.warnings))) else {}),
     }
 
 

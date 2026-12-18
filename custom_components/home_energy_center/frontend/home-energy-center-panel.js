@@ -3564,7 +3564,8 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const note = esc(t("day.note", { upTo: today && now ? t("hour", { h: now.hour }) : "" }))
       + (missing.length ? `<br><br>${t("day.noteMissing", { list: esc(missing.join(", ")) })}` : "")
       + (meters.length ? `<br><br>${t("day.noteMeters", { list: esc(meters.join(", ")) })}` : "")
-      + (tot?.from_power_hours ? `<br><br>${esc(t("bal.fromPower", { n: tot.from_power_hours }))}` : "");
+      + (tot?.from_power_hours ? `<br><br>${esc(t("bal.fromPower", { n: tot.from_power_hours }))}` : "")
+      + (tot?.guard_hours ? `<br><br>${esc(t("bal.guard", { n: tot.guard_hours }))}` : "");
     const own = tot?.self_sufficiency != null ? this._pc(tot.self_sufficiency) : null;
     let head = t("day.title"), sub = [];
     if (tot?.savings_eur > 0) { head = t(today ? "day.saveToday" : "day.saveYesterday", { x: this._money(tot.savings_eur) }); if (own) sub.push(t("bal.own", { p: own })); }
@@ -4252,6 +4253,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     if (!p.archive?.all && (p.price_flat ?? b.price_flat)) sub.push(t("bal.priceFlat"));
     if (p.price_est_hours) sub.push(t("bal.priceEst", { n: p.price_est_hours, of: p.hours }));
     if (p.from_power_hours) sub.push(t("bal.fromPower", { n: p.from_power_hours }));
+    if (p.guard_hours) sub.push(t("bal.guard", { n: p.guard_hours }));
     const n = v.items.length;
     const chart = this._bars(v.items, { axis: v.axis, tip: v.tip, key: "bal", bands: v.fut < n ? [{ a: v.fut, z: n, cls: "fut" }] : [] });
     const note = t("bal.note") + (b.dynamic_configured ? t("bal.noteDyn") : "");

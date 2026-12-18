@@ -135,6 +135,7 @@ def merge(own: dict[str, Any] | None, months: list[dict[str, Any]], fill: frozen
         "price_flat": own.get("price_flat") if own else None,
         # Hours of the own statistics that took a power where a counter is set up; the months from Zeitarchiv have none.
         **({"from_power_hours": own["from_power_hours"]} if own and "from_power_hours" in own else {}),
+        **({"guard_hours": own["guard_hours"]} if own and own.get("guard_hours") else {}),
         **({"source": own["source"]} if own and "source" in own else {}),
         "self_sufficiency": round(min(1.0, sum(p["own_kwh"] for p in parts) / house), 3) if house > 0 else None,
         "self_consumption": round(max(0.0, pv - total["grid_export_kwh"]) / pv, 3) if pv > 0 else None,
