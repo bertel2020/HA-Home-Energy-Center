@@ -25,6 +25,7 @@ export const ARCHIVE_STYLE = `
 .za-ck{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-top:1px solid var(--rule);cursor:pointer}.za-ck:has(:disabled){cursor:default}
 .za-ck input{flex:none;width:20px;height:20px;margin:1px 0 0;accent-color:var(--accent)}.za-ck>span{flex:1;min-width:0}
 .za-ck b{font-size:14.5px;font-weight:600}.za-ck small{display:block;font-size:12.5px;color:var(--mute)}.za-ck em{flex:none;font-style:normal;font-size:12.5px;color:var(--faint)}
+.za-ck small+small{color:var(--faint)}
 .za-ck .rec{margin-left:6px;font-size:12px;font-weight:600;color:var(--ok)}
 .st-indlg>.za-lead{margin:0 0 4px;font-size:14px;color:var(--mute)}
 `;
@@ -98,7 +99,7 @@ export class ArchiveCard {
         // Nothing left to choose: its filter takes these in, or leaves them out, whatever the label says.
         const locked = !g.free.length, note = locked ? t(g.fixed ? "za.fixed" : "za.outNote") : t(`za.n.${g.id}`);
         return `<label class="za-ck"><input type="checkbox" data-g="${g.id}"${(locked ? g.on > 0 : first ? g.rec : g.freeOn === g.free.length) ? " checked" : ""}${locked ? " disabled" : ""}>`
-          + `<span><b>${esc(t(`za.g.${g.id}`))}</b>${g.rec && !locked ? `<span class="rec">${esc(t("za.rec"))}</span>` : ""}<small>${esc(note)}</small></span><em>${esc(t("za.n", { n: g.have.length }))}</em></label>`;
+          + `<span><b>${esc(t(`za.g.${g.id}`))}</b>${g.rec && !locked ? `<span class="rec">${esc(t("za.rec"))}</span>` : ""}<small>${esc(note)}</small><small>${esc(this._what(g))}</small></span></label>`;
       }).join("")}</div></div>`
       + `<div class="st-df"><button type="button" class="btn" data-za="close">${esc(t("set.dlg.cancel"))}</button><button type="button" class="btn primary" data-za="apply"></button></div>`;
     // Recorded only in part: stays as it is unless it is clicked.
