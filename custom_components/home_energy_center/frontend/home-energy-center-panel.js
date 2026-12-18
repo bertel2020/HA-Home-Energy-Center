@@ -2473,11 +2473,12 @@ class HomeEnergyCenterPanel extends HTMLElement {
     ico.classList.toggle("plain", col === "mute");
     this._put(ico, icon(ic));
     wrap.querySelector("#shtitle").textContent = title;
+    (this._sheetTitles ??= {})[this._sheetK] = title; // the way back names the sheet it returns to, tile or not
     this._put(wrap.querySelector(".sbd"), body);
     this._put(wrap.querySelector(".sft"), acts.join(""));
     const nb = this._sheetNeighbors();
     // Opened from a list in the sheet (a group, "Weitere"): one step back to that list, instead of the arrows.
-    const trail = this._sheetTrail || [], up = trail.length ? this._station(trail[trail.length - 1]) : null;
+    const trail = this._sheetTrail || [], upK = trail[trail.length - 1], upName = upK ? this._sheetTitles?.[upK] || this._station(upK)?.label : null, up = upName ? { label: upName } : null;
     wrap.querySelectorAll(".snav").forEach((b) => { b.hidden = !nb || !!up; });
     const back = wrap.querySelector(".sback");
     back.hidden = !up;
