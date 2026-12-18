@@ -354,7 +354,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "bank.why.reserve": () => "An der Reserve: würde nichts abgeben.",
   "bank.missing": ({ x }) => `Für die Rechnung fehlt noch: ${x}.`, "bank.m.soc": "Ladestand", "bank.m.capacity": "Kapazität", "bank.m.out_max": "höchste Abgabe", "bank.m.pv": "Leistung der Module",
   "bank.noFc": "Ohne Prognose der Module hält es keinen Platz für die Mittagsspitze frei.", "bank.fcWait": "Die Prognose der Module ist noch nicht da.",
-  "bank.live": "Steuert", "bank.paused": "Pausiert", "bank.start": "Steuern", "bank.stop": "Steuerung beenden", "bank.take": "Wieder übernehmen",
+  "bank.live": "Steuert", "bank.paused": "Pausiert", "bank.start": "Steuerung starten", "bank.stop": "Steuerung beenden", "bank.take": "Wieder übernehmen",
   "bank.on.set": "Eingestellt", "bank.on.cmdsHint": "so oft gestellt",
   "bank.on.why.charge": () => "Lädt alles, was die Module liefern, in den Akku.",
   "bank.on.why.hold": ({ w }) => `Hält Platz für die Mittagsspitze frei und gibt ${w} ans Haus.`,
@@ -367,7 +367,9 @@ export default ({ num, kw, hm, money, eur }) => ({
   "bank.fail.release": "Der Speicher ist noch nicht zurückgegeben und kann weiter fest abgeben. Das Home Energy Center versucht es, bis er die Betriebsart meldet.",
   "bank.fail.mode": "Die Betriebsart ließ sich nicht setzen, es versucht es in fünf Minuten wieder.", "bank.fail.output": "Die Abgabe ließ sich nicht setzen, es versucht es in einer Minute wieder.",
   "bank.day.label": "Akku auch tagsüber nutzen",
-  "bank.day.hint": "Aus: Tagsüber hat Laden Vorrang, der Akku gibt erst nach Sonnenuntergang ans Haus ab (oder wenn er voll ist).",
+  "bank.day.off": "Aus: Tagsüber lädt der Akku zuerst. Ans Haus gibt er erst nach Sonnenuntergang ab, oder wenn er voll ist.",
+  "bank.day.on": "An: Der Akku hilft auch tagsüber, wenn das Haus Netzstrom zieht.",
+  "bank.set": "Einstellungen", "bank.fb.hint": "Modus, in den die Bank zurückgestellt wird.", "bank.go.dry": "Im Probelauf wird nichts an die Bank gesendet.",
   "bank.fb.label": "Beim Beenden", "bank.fb.prior": ({ x }) => `zurück auf ${x}`, "bank.fb.keep": "so lassen",
   "bank.cannot": "Zum Steuern braucht die Betriebsart eine manuelle Option.",
   "ev.bank_foreign": ({ name, what }) => `${name || "Balkonspeicher"}: ${what === "mode" ? "Betriebsart" : "Abgabe"} von außen geändert. Das Home Energy Center hält sich heraus`,
@@ -538,7 +540,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "set.err.needs_pair": "Laden und Entladen gehören zusammen: es fehlt der andere Zähler.",
   "set.err.needs_enable": "Zum Ladestrom gehört ein Schalter oder eine Taste zum Starten.", "set.err.needs_current": "Zum Starten gehört der Ladestrom der Wallbox.", "set.err.needs_disable": "Zur Start-Taste gehört eine Taste zum Stoppen.",
   "chart.own": ({ p }) => `${p} % eigener Strom`, "chart.aria": "Energie nach Herkunft", "chart.sum": ({ total, peak, at }) => `Gesamt ${total}, Höchstwert ${peak} (${at})`, "sched.sum": ({ total, peak, at }) => `Gesamt ${total}, Höchstwert ${peak} (${at})`, "soc.sum": ({ min, max }) => `Ladestand zwischen ${min} und ${max}`,
-  "bal.cmp": ({ d, m }) => (d > 0 ? `${d} Punkte mehr als im ${m}` : `${-d} Punkte weniger als im ${m}`), "bal.own": ({ p }) => `${p} eigener Strom`, "bal.since": ({ x }) => `erfasst seit ${x}`, "bal.batSign": "Nie entladen: Vorzeichen prüfen", "bal.batOut": "Aus dem Akku", "bal.batIn": ({ x }) => `${x} geladen`, "bal.none": "keine", "day.saveToday": ({ x }) => `Heute hat die Sonne bisher ${x} gespart`, "day.saveYesterday": ({ x }) => `Gestern hat die Sonne ${x} gespart`,
+  "bal.cmp": ({ d, m }) => (d > 0 ? `${d} Punkte mehr als im ${m}` : `${-d} Punkte weniger als im ${m}`), "bal.own": ({ p }) => `${p} Autarkie`, "bal.since": ({ x }) => `erfasst seit ${x}`, "bal.batSign": "Nie entladen: Vorzeichen prüfen", "bal.batOut": "Aus dem Akku", "bal.batIn": ({ x }) => `${x} geladen`, "bal.none": "keine", "day.saveToday": ({ x }) => `Heute hat die Sonne bisher ${x} gespart`, "day.saveYesterday": ({ x }) => `Gestern hat die Sonne ${x} gespart`,
 
   // ---------- charging plan ----------
   "sched.title": "Laden nach Bedarf", "sched.about": "Rechnet aus Sonnenprognose, Strompreisen und Wallbox-Leistung, wann das Auto lädt, damit es zur nächsten Abfahrt das Ziel erreicht. Abfahrten kommen aus dem Wochenplan oder von einem einzelnen Tag mit eigener Zeit. Sonnenstrom kostet dabei die entgangene Einspeisevergütung. Gerechnet ohne Ladeverluste.",

@@ -284,7 +284,7 @@ button.stat{display:flex;flex-direction:column;align-items:stretch;justify-conte
 .big span{color:var(--mute)}
 .sub{margin:2px 0 0;color:var(--mute);font-size:14px}
 .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:12px 0 0}
-:is(#bat,#bal) .stats{grid-template-columns:repeat(2,minmax(0,1fr))}:is(#bat,#bal) .bank{margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)}:is(#bat,#bal) .bank h4{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:14px;font-weight:600}:is(#bat,#bal) .bank p{margin:0 0 10px;color:var(--mute);font-size:13px;line-height:1.45}:is(#bat,#bal) .bank p.fine{margin:10px 0 0;font-size:12px}:is(#bat,#bal) .bank p.warn{color:color-mix(in srgb,var(--warnc) 70%,var(--ink))}:is(#bat,#bal) .bctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:12px}:is(#bat,#bal) .bctl .fb{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)}:is(#bat,#bal) .bctl select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:8px;min-height:32px;padding:0 8px}:is(#bat,#bal) .stats>:last-child:nth-child(odd){grid-column:1/-1}
+:is(#bat,#bal) .stats{grid-template-columns:repeat(2,minmax(0,1fr))}:is(#bat,#bal) .bank{margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)}:is(#bat,#bal) .bank h4{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:14px;font-weight:600}:is(#bat,#bal) .bank p{margin:0 0 10px;color:var(--mute);font-size:13px;line-height:1.45}:is(#bat,#bal) .bank p.fine{margin:10px 0 0;font-size:12px}:is(#bat,#bal) .bank p.warn{color:color-mix(in srgb,var(--warnc) 70%,var(--ink))}:is(#bat,#bal) .bset{margin:14px 0 0;border:1px solid var(--rule);border-radius:12px;background:var(--surface-alt);overflow:hidden}:is(#bat,#bal) .bset h5{margin:0;padding:10px 14px 0;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--faint)}:is(#bat,#bal) .bset .row{display:flex;align-items:center;gap:14px;padding:12px 14px}:is(#bat,#bal) .bset .row+.row{border-top:1px solid var(--rule)}:is(#bat,#bal) .bset .row>div{flex:1;min-width:0}:is(#bat,#bal) .bset .row b{display:block;font-size:14px;font-weight:600}:is(#bat,#bal) .bset .row small{display:block;margin-top:2px;font-size:12.5px;line-height:1.4;color:var(--mute)}:is(#bat,#bal) .bset select{flex:none;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:8px;min-height:32px;padding:0 8px;max-width:45%}:is(#bat,#bal) .sw{position:relative;flex:none;width:52px;height:48px;padding:0;border:0;background:none;cursor:pointer}:is(#bat,#bal) .sw::before{content:"";position:absolute;left:4px;top:11px;width:44px;height:26px;border-radius:99px;background:var(--rule-strong);transition:background .15s}:is(#bat,#bal) .sw::after{content:"";position:absolute;left:7px;top:14px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}:is(#bat,#bal) .sw[aria-checked=true]::before{background:var(--accent)}:is(#bat,#bal) .sw[aria-checked=true]::after{transform:translateX(18px)}:is(#bat,#bal) .sw:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:12px}:is(#bat,#bal) .bgo{display:flex;align-items:center;gap:12px;margin-top:14px}:is(#bat,#bal) .bgo span{font-size:12.5px;line-height:1.35;color:var(--faint)}:is(#bat,#bal) .stats>:last-child:nth-child(odd){grid-column:1/-1}
 @media (min-width:981px){.pgrid{align-items:stretch}.pgrid>:is(#bat,#bal){display:flex;flex-direction:column}.pgrid>:is(#bat,#bal) .chart.soc{flex:1;display:flex;flex-direction:column}.pgrid>:is(#bat,#bal) .socp{flex:1;display:flex;flex-direction:column;min-height:110px}.pgrid>:is(#bat,#bal) .chart.soc svg{flex:1;height:auto}}:is(#bat,#bal) .stat{padding:10px 12px}:is(#bat,#bal) .stat b{font-size:20px}
 /* Key figures: a white tile with a hairline, an optional coloured symbol, the number large with a quiet unit,
    and a thin bar where the figure has a reference (share of the forecast, of the use, ...). */
@@ -1114,6 +1114,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       else if (a === "dryoff") this._hass.callWS({ type: "home_energy_center/ev_schedule", dry_run: false }).catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
       else if (a === "takeover") this._hass.callWS({ type: "home_energy_center/ev_schedule", take_over: true }).catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
       else if (a === "house-battery" || a === "house-devices") this._houseWS({ [a.slice(6)]: b.dataset.on === "1" });
+      else if (a === "bank-day") this._bankWS({ day: b.getAttribute("aria-checked") !== "true" });
       else if (a === "bank-on" || a === "bank-off" || a === "bank-take") this._bankWS(a === "bank-take" ? { take_over: true } : { on: a === "bank-on", take_over: true });
     }, { signal });
     // The calculator of the tariff tab: the figures follow the slider without drawing the card again.
@@ -1128,8 +1129,6 @@ class HomeEnergyCenterPanel extends HTMLElement {
     this.shadowRoot.addEventListener("change", (e) => {
       const s = e.target.closest?.("select[data-bank-fb]");
       if (s) this._bankWS({ fallback: s.value || null });
-      const d = e.target.closest?.("input[data-bank-day]");
-      if (d) this._bankWS({ day: d.checked });
     }, { signal });
     this._applyScheme();
     this._applyLook();
@@ -3488,9 +3487,10 @@ class HomeEnergyCenterPanel extends HTMLElement {
       const prior = k.prior && k.prior !== k.ctl_option ? k.prior : null;
       const opts = [["", prior ? t("bank.fb.prior", { x: prior }) : t("bank.fb.keep")], ...(prior ? [["keep", t("bank.fb.keep")]] : []),
         ...k.options.filter((o) => o !== k.ctl_option && o !== prior).map((o) => [o, o])];
-      const fb = `<label class="fb">${esc(t("bank.fb.label"))}<select data-bank-fb>${opts.map(([v, l]) => `<option value="${esc(v)}"${(k.fallback || "") === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
-      const day = `<label class="fb"><input type="checkbox" data-bank-day${k.day ? " checked" : ""}> ${esc(t("bank.day.label"))}</label><p class="fine">${esc(t("bank.day.hint"))}</p>`;
-      ctl = `<div class="bctl">${btn}${fb}</div>${day}`;
+      const day = `<div class="row"><div><b>${esc(t("bank.day.label"))}</b><small>${esc(t(k.day ? "bank.day.on" : "bank.day.off"))}</small></div>`
+        + `<button type="button" class="sw" role="switch" aria-checked="${k.day ? "true" : "false"}" aria-label="${esc(t("bank.day.label"))}" data-act="bank-day"></button></div>`;
+      const sel = `<label class="row"><div><b>${esc(t("bank.fb.label"))}</b><small>${esc(t("bank.fb.hint"))}</small></div><select data-bank-fb>${opts.map(([v, l]) => `<option value="${esc(v)}"${(k.fallback || "") === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
+      ctl = `<div class="bset"><h5>${esc(t("bank.set"))}</h5>${day}${sel}</div><div class="bgo">${btn}${!k.on && !k.foreign ? `<span>${esc(t("bank.go.dry"))}</span>` : ""}</div>`;
     } else if (!k.can && k.output_id) {
       ctl = `<p class="fine">${esc(t("bank.cannot"))}</p>`;
     }
@@ -3573,6 +3573,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     let head = t("day.title"), sub = [];
     if (tot?.savings_eur > 0) { head = t(today ? "day.saveToday" : "day.saveYesterday", { x: this._money(tot.savings_eur) }); if (own) sub.push(t("bal.own", { p: own })); }
     else if (own) head = t(today ? "day.headToday" : "day.headYesterday", { p: own });
+    if (tot?.self_consumption != null) sub.push(t("bal.selfUsed", { p: this._pc(tot.self_consumption) }));
     const csv = `<button type="button" class="ib" data-act="csv" aria-label="${esc(t("day.csv"))}" title="${esc(t("day.csv"))}">${uiIcon("download", 20)}</button>`;
     this._put(box, `<div class="chead">${this._balTitle(head, sub)}${missing.length ? `<span class="badge" style="--c:var(--warnc)">${esc(t("day.missing", { n: missing.length }))}</span>` : ""}${csv}${info(note, t("day.about"))}</div>`
       + chart + (tot ? `<div class="stats">${stats}</div>` : stats));
@@ -3582,7 +3583,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
 
   // Heading of a balance card with an optional line below it.
   _balTitle(head, sub) {
-    return `<div class="cttl"><h3>${esc(head)}</h3>${sub.length ? `<p class="csub">${esc(sub.join(", "))}</p>` : ""}</div>`;
+    return `<div class="cttl"><h3>${esc(head)}</h3>${sub.length ? `<p class="csub">${esc(sub.join(" · "))}</p>` : ""}</div>`;
   }
 
   // Months of Zeitarchiv in a year (they fill gaps) have no car in them: what is shown is at least that much.
@@ -3601,12 +3602,12 @@ class HomeEnergyCenterPanel extends HTMLElement {
     // A month from Zeitarchiv has no days, so its tiles have nothing more to show.
     const go = (k) => (p.archive && !p.series?.length ? "" : k);
     const none = (v) => (v > 0.05 ? kwh(v) : t("bal.none"));
-    return this._stat(t("bal.pv"), kwh(p.pv_kwh), sun ?? (p.self_consumption != null ? t("bal.selfUsed", { p: this._pc(p.self_consumption) }) : ""), "",
+    return this._stat(t("bal.pv"), kwh(p.pv_kwh), sun ?? "", "",
       { ic: "sun", c: "pv", bar: sun != null ? sunBar : p.self_consumption != null ? [["pv", p.self_consumption]] : null, open: go("pt:pv") })
       + (bat ? this._stat(t("bal.batOut"), kwh(p.battery_out_kwh || 0), (p.battery_sign_suspect ? t("bal.batSign") : t("bal.batIn", { x: kwh(p.battery_in_kwh || 0) })), "", { ic: "bat", c: "bat", open: go("pt:bat") }) : "")
       + this._stat(t("n.gridIn"), kwh(p.grid_import_kwh), cost != null ? this._money(cost) : "", "",
         { ic: "grid", c: "grid", bar: p.house_kwh > 0 ? [["grid", p.grid_import_kwh / p.house_kwh]] : null, open: go("pt:grid") })
-      + this._stat(t("n.feedIn"), none(p.grid_export_kwh), p.feed_in_eur > 0 ? this._money(p.feed_in_eur) : "", "", { ic: "grid", c: "ret", open: go("pt:feed") })
+      + this._stat(t("n.feedIn"), none(p.grid_export_kwh), [p.self_consumption != null ? t("bal.selfUsed", { p: this._pc(p.self_consumption) }) : "", p.feed_in_eur > 0 ? this._money(p.feed_in_eur) : ""].filter(Boolean).join(" · "), "", { ic: "grid", c: "ret", open: go("pt:feed") })
       + this._stat(t("n.house"), kwh(p.house_kwh), p.self_sufficiency != null ? t("bal.own", { p: this._pc(p.self_sufficiency) }) : "", "",
         { ic: "house", c: "mute", bar: p.self_sufficiency != null ? [["pv", p.self_sufficiency], ["grid", 1 - p.self_sufficiency]] : null, open: go("pt:house") })
       + (p.ev_kwh > 0.05 ? this._stat(t("bal.ev"), this._evMin(p) + kwh(p.ev_kwh), this._evWithout(p) || (evCt != null ? `${evCt.toLocaleString(this._lang)} ct/kWh, ${this._money(p.ev_cost_eur)}` : ""), "", { ic: "car", c: "ev", open: go("pt:ev") }) : "")
@@ -4214,6 +4215,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       : t("bal.headOf", { p: name(label) });
     const sub = [];
     if (p.self_sufficiency != null) sub.push(t("bal.own", { p: this._pc(p.self_sufficiency) }));
+    if (p.self_consumption != null) sub.push(t("bal.selfUsed", { p: this._pc(p.self_consumption) }));
     // This month against last month, in percentage points of self-sufficiency.
     const lm = b.last_month;
     const pp = !year && running && lm?.self_sufficiency != null && p.self_sufficiency != null ? Math.round((p.self_sufficiency - lm.self_sufficiency) * 100) : 0;

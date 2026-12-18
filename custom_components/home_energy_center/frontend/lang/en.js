@@ -344,7 +344,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "bank.why.reserve": () => "At the reserve: would give nothing.",
   "bank.missing": ({ x }) => `Still missing for the plan: ${x}.`, "bank.m.soc": "charge level", "bank.m.capacity": "capacity", "bank.m.out_max": "highest output", "bank.m.pv": "power of the modules",
   "bank.noFc": "Without a forecast of the modules it keeps no room for the midday peak.", "bank.fcWait": "The forecast of the modules isn't there yet.",
-  "bank.live": "In control", "bank.paused": "Paused", "bank.start": "Take control", "bank.stop": "Stop control", "bank.take": "Take over again",
+  "bank.live": "In control", "bank.paused": "Paused", "bank.start": "Start control", "bank.stop": "Stop control", "bank.take": "Take over again",
   "bank.on.set": "Set to", "bank.on.cmdsHint": "times it set it",
   "bank.on.why.charge": () => "Charges everything the modules make into the battery.",
   "bank.on.why.hold": ({ w }) => `Keeps room for the midday peak and gives the home ${w}.`,
@@ -357,7 +357,9 @@ export default ({ num, kw, hm, money, eur }) => ({
   "bank.fail.release": "The battery has not been handed back yet and may keep a fixed output. The Home Energy Center keeps trying until it reports the mode.",
   "bank.fail.mode": "Could not set the mode; it tries again in five minutes.", "bank.fail.output": "Could not set the output; it tries again in a minute.",
   "bank.day.label": "Also use the battery by day",
-  "bank.day.hint": "Off: charging has priority by day; the battery only gives to the home after sunset (or when full).",
+  "bank.day.off": "Off: by day the battery charges first. It only gives to the home after sunset, or when full.",
+  "bank.day.on": "On: the battery also helps by day when the home draws from the grid.",
+  "bank.set": "Settings", "bank.fb.hint": "The mode the bank is set back to.", "bank.go.dry": "A dry run sends nothing to the bank.",
   "bank.fb.label": "When stopping", "bank.fb.prior": ({ x }) => `back to ${x}`, "bank.fb.keep": "leave as is",
   "bank.cannot": "To control it, the mode needs a manual option.",
   "ev.bank_foreign": ({ name, what }) => `${name || "Balcony battery"}: ${what === "mode" ? "mode" : "output"} changed from outside. The Home Energy Center keeps out`,
@@ -525,7 +527,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "set.err.needs_pair": "Charge and discharge go together: the other meter is missing.",
   "set.err.needs_enable": "The charging current needs a switch or a button to start.", "set.err.needs_current": "Starting needs the wallbox's charging current.", "set.err.needs_disable": "A start button needs a button to stop.",
   "chart.own": ({ p }) => `${p} % own power`, "chart.aria": "Energy by source", "chart.sum": ({ total, peak, at }) => `Total ${total}, peak ${peak} (${at})`, "sched.sum": ({ total, peak, at }) => `Total ${total}, peak ${peak} (${at})`, "soc.sum": ({ min, max }) => `Charge between ${min} and ${max}`,
-  "bal.cmp": ({ d, m }) => (d > 0 ? `${d} points more than in ${m}` : `${-d} points less than in ${m}`), "bal.own": ({ p }) => `${p} own power`, "bal.since": ({ x }) => `recorded since ${x}`, "bal.batSign": "Never discharges: check the sign", "bal.batOut": "From the battery", "bal.batIn": ({ x }) => `${x} charged`, "bal.none": "none", "day.saveToday": ({ x }) => `Solar has saved ${x} so far today`, "day.saveYesterday": ({ x }) => `Solar saved ${x} yesterday`,
+  "bal.cmp": ({ d, m }) => (d > 0 ? `${d} points more than in ${m}` : `${-d} points less than in ${m}`), "bal.own": ({ p }) => `${p} self-sufficiency`, "bal.since": ({ x }) => `recorded since ${x}`, "bal.batSign": "Never discharges: check the sign", "bal.batOut": "From the battery", "bal.batIn": ({ x }) => `${x} charged`, "bal.none": "none", "day.saveToday": ({ x }) => `Solar has saved ${x} so far today`, "day.saveYesterday": ({ x }) => `Solar saved ${x} yesterday`,
 
   // ---------- charging plan ----------
   "sched.title": "Charge when needed", "sched.about": "Works out from the solar forecast, power prices and wallbox power when the car charges so it reaches the goal by the next departure. Departures come from the weekly plan or from a single day with its own time. Solar power costs the feed-in tariff it would have earned. Calculated without charging losses.",
