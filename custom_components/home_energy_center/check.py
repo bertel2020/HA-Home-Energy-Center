@@ -15,6 +15,9 @@ from .model import Snapshot
 # physical measurement mapped twice. Below MIN_DOUBLE_W coincidences are too likely to say anything.
 MIN_DOUBLE_W = 100.0
 DOUBLE_ABS_W, DOUBLE_REL = 15.0, 0.015
+# A real double keeps agreeing; a steady load next to a rising PV curve only passes the same value once.
+# With `double_since` given, a pair counts only after it agreed this long without a gap longer than DOUBLE_GAP_S.
+DOUBLE_HOLD_S, DOUBLE_GAP_S = 600.0, 300.0
 # A balance below zero by more than this points at a wrong sign.
 NEGATIVE_BALANCE_W = 100.0
 # A storage that reports a full battery cannot charge: with a swapped sign the discharge reads as charging.
@@ -49,6 +52,8 @@ def plausibility(
     pv_faults: list[str] | None = None,
     battery_faults: list[str] | None = None,
     storages: list[tuple[str, float | None, float]] | None = None,
+    double_since: dict[tuple[str, str], list[float]] | None = None,
+    now: float = 0.0,
 ) -> list[dict[str, Any]]:
     """All findings for the current state, most severe first.
 
@@ -77,13 +82,26 @@ def plausibility(
 
     # Double counting: the same measurement mapped under two entities.
     seen: list[tuple[str, str, float]] = []
+    pairs: set[tuple[str, str]] = set()
     for role, eid, w in readings:
         if w is None or w < MIN_DOUBLE_W or role == "battery":
             continue
         for r2, e2, w2 in seen:
             if e2 != eid and _equal(w, w2):
+                key = (e2, eid)
+                pairs.add(key)
+                if double_since is not None:
+                    span = double_since.get(key)
+                    if span is None or now - span[1] > DOUBLE_GAP_S:
+                        span = double_since[key] = [now, now]
+                    span[1] = now
+                    if now - span[0] < DOUBLE_HOLD_S:
+                        continue
                 add("double", "warn", a=name(e2), b=name(eid), w=round(w), roles=[r2, role])
         seen.append((role, eid, w))
+    if double_since is not None:
+        for key in [k for k in double_since if k not in pairs]:
+            del double_since[key]
 
     if snapshot.house is not None and not snapshot.estimated and snapshot.grid_import is not None:
         raw = (snapshot.grid_import - (snapshot.grid_export or 0.0) + snapshot.pv_total

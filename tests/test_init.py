@@ -607,7 +607,8 @@ async def test_suggest_from_energy_dashboard(hass: HomeAssistant, hass_ws_client
     assert (await user.receive_json())["error"]["code"] == "unauthorized"
 
 
-async def test_payload_carries_the_data_check(hass: HomeAssistant) -> None:
+async def test_payload_carries_the_data_check(hass: HomeAssistant, monkeypatch) -> None:
+    monkeypatch.setattr("custom_components.home_energy_center.check.DOUBLE_HOLD_S", 0.0)
     _states(hass)
     entry = MockConfigEntry(domain=DOMAIN, data=MAPPING)
     entry.add_to_hass(hass)

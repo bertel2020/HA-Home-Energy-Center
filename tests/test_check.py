@@ -36,6 +36,20 @@ def test_same_reading_under_two_entities_is_flagged():
     assert d["p"]["a"] == "Kostal" and d["p"]["b"] == "Technik Kostal"
 
 
+def test_double_needs_to_hold_before_it_is_flagged():
+    inp = Inputs(grid=100, pv={"a": 160}, consumers={"b": 170}, house_meter=None)
+    readings = [("pv", "a", 160.0), ("consumer", "b", 170.0)]
+    since: dict = {}
+    assert "double" not in _ids(_run(inp, readings, double_since=since, now=1000.0))
+    assert "double" not in _ids(_run(inp, readings, double_since=since, now=1250.0))
+    assert "double" not in _ids(_run(inp, readings, double_since=since, now=1500.0))
+    assert "double" in _ids(_run(inp, readings, double_since=since, now=1750.0))
+    # The PV curve moves on: the pair is forgotten and starts over.
+    _run(Inputs(grid=100, pv={"a": 300}, consumers={"b": 170}), [("pv", "a", 300.0), ("consumer", "b", 170.0)], double_since=since, now=1800.0)
+    assert since == {}
+    assert "double" not in _ids(_run(inp, readings, double_since=since, now=1900.0))
+
+
 def test_small_or_battery_readings_are_not_doubles():
     inp = Inputs(grid=100, pv={"a": 40, "b": 40}, battery=-500)
     readings = [("pv", "a", 40.0), ("pv", "b", 40.0), ("battery", "bat", -500.0), ("consumer", "c", 500.0)]
