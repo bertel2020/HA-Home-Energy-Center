@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import calendar
 from collections import Counter
+from collections.abc import Callable, Sequence
 from datetime import date, datetime, timedelta
 import logging
 import re
@@ -191,6 +192,8 @@ class Archive:
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
         self.months: dict[str, dict[str, Any]] = {}
+        self.waits: Sequence[float] = za_client.RETRY_WAITS_S  # after a 429, as for the counters
+        self.sleep: Callable[[float], Any] = asyncio.sleep
         self.first_day: date | None = None
         self.state = "none"
         self.fails = 0  # in a row, for the pause before asking again
@@ -359,8 +362,7 @@ class Archive:
                     got = kept["got"]
                 else:
                     try:
-                        async with asyncio.timeout(TIMEOUT_S):
-                            got = await self.hass.async_add_executor_job(ask, year)
+                        got = await za_client.async_call(self.hass, found, ask, year, waits=self.waits, sleep=self.sleep, timeout=TIMEOUT_S)
                     except Exception as err:  # noqa: BLE001
                         # A year newer than the months before Home Assistant (a gap in it) must not cost these
                         # months, which may be kept: go on with the older ones and ask for the gap again soon.

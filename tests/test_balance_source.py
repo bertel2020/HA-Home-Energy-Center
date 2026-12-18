@@ -571,3 +571,18 @@ async def test_the_counters_come_from_the_entry_that_is_chosen(hass: HomeAssista
     second.calls.clear()
     supply = await Source(hass).async_supply({**conf, "za_entry": "gone"}, datetime(2026, 1, 1, tzinfo=TZ), dt_util.now())
     assert supply.state == "offline" and not first.calls and not second.calls
+
+
+async def test_stopping_ends_the_reading_in_the_background(hass: HomeAssistant) -> None:
+    """An entry that unloads must not leave a reading that holds Zeitarchiv's lock against the one that comes next."""
+    src = Source(hass)
+
+    async def forever() -> None:
+        await asyncio.sleep(3600)
+
+    src._task = hass.async_create_background_task(forever(), "test reading")
+    task = src._task
+    src.stop()
+    await asyncio.sleep(0)
+    assert task.cancelled() and src._task is None
+    src.stop()  # nothing to stop: no error

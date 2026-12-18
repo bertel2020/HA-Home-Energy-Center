@@ -421,6 +421,12 @@ class Source:
         self._late = False  # a balance gave up waiting: say when the rest is there
         self.last: dict[str, Any] | None = None  # the newest report, for diagnostics
 
+    def stop(self) -> None:
+        """The entry unloads: the reading in the background ends, else it holds Zeitarchiv's lock against the one that comes next."""
+        if self._task is not None and not self._task.done():
+            self._task.cancel()
+        self._task = None
+
     @staticmethod
     def chosen(conf: dict[str, Any]) -> bool:
         return conf.get(CONF_BALANCE_SOURCE) == "zeitarchiv"

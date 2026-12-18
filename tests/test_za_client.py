@@ -74,3 +74,29 @@ async def test_a_chosen_entry_that_is_not_loaded_is_not_replaced_by_another(hass
 def test_the_setting_names_an_entry_or_none() -> None:
     assert za_client.chosen({"za_entry": "abc"}) == "abc"
     assert za_client.chosen({}) is None and za_client.chosen({"za_entry": ""}) is None and za_client.chosen({"za_entry": 5}) is None
+
+
+async def test_other_calls_wait_for_the_lock_and_are_asked_again_after_a_429(hass: HomeAssistant) -> None:
+    """The months of a year go through the same lock as the counters and meet a busy app with the same patience."""
+    class Busy(Exception):
+        status = 429
+
+    answers = [Busy(), {"months": []}]
+    asked: list[int] = []
+
+    def months(year):
+        asked.append(year)
+        got = answers.pop(0)
+        if isinstance(got, Exception):
+            raise got
+        return got
+
+    found = za_client.Found(None, SimpleNamespace(), True, True, True)
+    slept: list[float] = []
+
+    async def sleep(wait):
+        slept.append(wait)
+
+    got = await za_client.async_call(hass, found, months, 2026, sleep=sleep)
+    assert got == {"months": []} and asked == [2026, 2026] and slept == [2.0]
+    assert not za_client.lock(hass, found.client).locked()

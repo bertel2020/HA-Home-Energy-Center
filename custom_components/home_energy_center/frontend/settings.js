@@ -1311,7 +1311,8 @@ export class SettingsView {
     if (f.unless && d[f.unless]) return false;
     // Only with a Zeitarchiv, or where it is chosen already (to be able to go back).
     if (f.za && !this.archive?.shown && d[f.k] !== "zeitarchiv") return false;
-    if (f.zaPick && !(d.balance_source === "zeitarchiv" && (this.archive?.data?.entries?.length > 1 || d[f.k]))) return false;
+    // The chosen entry also reads the months before Home Assistant, so the field does not depend on the balance's source.
+    if (f.zaPick && !(this.archive?.data?.entries?.length > 1 || d[f.k])) return false;
     if (f.button && !/^(input_)?button\./.test(d[f.button] || "")) return false;
     if (f.helper && !/^(input_boolean|input_button|button)\./.test(d[f.helper] || "")) return false;
     return true;

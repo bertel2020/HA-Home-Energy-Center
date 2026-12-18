@@ -35,10 +35,11 @@ def zeitarchiv(hass: HomeAssistant, state=ConfigEntryState.LOADED, disabled_by=N
 
 async def test_without_zeitarchiv_there_is_nothing(hass: HomeAssistant, entry) -> None:
     assert archive_state(hass, entry, KEYS) == {"state": "none"}
-    zeitarchiv(hass, ConfigEntryState.NOT_LOADED, ConfigEntryDisabler.USER)
+    gone = zeitarchiv(hass, ConfigEntryState.NOT_LOADED, ConfigEntryDisabler.USER)
     assert archive_state(hass, entry, KEYS) == {"state": "none"}
     off = zeitarchiv(hass, ConfigEntryState.SETUP_RETRY, title="Ferienwohnung")
-    assert archive_state(hass, entry, KEYS) == {"state": "offline", "entries": [{"id": off.entry_id, "title": "Ferienwohnung", "loaded": False}]}
+    assert archive_state(hass, entry, KEYS) == {"state": "offline", "entries": [
+        {"id": gone.entry_id, "title": "Zeitarchiv", "loaded": False}, {"id": off.entry_id, "title": "Ferienwohnung", "loaded": False}]}
 
 
 async def test_its_label_goes_on_and_off(hass: HomeAssistant, entry) -> None:
@@ -109,6 +110,8 @@ async def test_the_settings_page_asks_and_sets(hass: HomeAssistant, entry, hass_
 async def test_every_set_up_entry_is_offered_for_the_balance(hass: HomeAssistant, entry) -> None:
     home = zeitarchiv(hass, title="Haus")
     off = zeitarchiv(hass, ConfigEntryState.SETUP_RETRY, title="Ferienwohnung")
-    zeitarchiv(hass, ConfigEntryState.LOADED, ConfigEntryDisabler.USER, title="Alt")
+    old = zeitarchiv(hass, ConfigEntryState.LOADED, ConfigEntryDisabler.USER, title="Alt")
+    # A disabled one is listed too, as not running, so a chosen one is not called "gone".
     assert archive_state(hass, entry, KEYS)["entries"] == [
-        {"id": home.entry_id, "title": "Haus", "loaded": True}, {"id": off.entry_id, "title": "Ferienwohnung", "loaded": False}]
+        {"id": home.entry_id, "title": "Haus", "loaded": True}, {"id": off.entry_id, "title": "Ferienwohnung", "loaded": False},
+        {"id": old.entry_id, "title": "Alt", "loaded": False}]

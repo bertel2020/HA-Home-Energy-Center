@@ -139,10 +139,21 @@ async def async_energy(hass: HomeAssistant, found: Found, entity_ids: Sequence[s
         call = lambda: ask(*args, gaps=False)  # noqa: E731
     else:
         call = lambda: ask(*args)  # noqa: E731
+    return await _retrying(hass, found.client, call, waits, sleep, timeout)
+
+
+async def async_call(hass: HomeAssistant, found: Found, fn: Callable[..., Any], *args: Any, waits: Sequence[float] = RETRY_WAITS_S,
+                     sleep: Callable[[float], Awaitable[Any]] = asyncio.sleep, timeout: float = TIMEOUT_S) -> Any:
+    """Any other call of the client (the months of a year) under the same lock and with the same asking again after a 429."""
+    return await _retrying(hass, found.client, lambda: fn(*args), waits, sleep, timeout)
+
+
+async def _retrying(hass: HomeAssistant, client: Any, call: Callable[[], Any], waits: Sequence[float],
+                    sleep: Callable[[float], Awaitable[Any]], timeout: float) -> Any:
     tries = [*waits, None]
     for wait in tries:
         try:
-            return await _once(hass, found.client, call, timeout)
+            return await _once(hass, client, call, timeout)
         except Exception as err:
             if wait is None or getattr(err, "status", None) != 429:
                 raise

@@ -73,6 +73,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: HomeEnergyCenterConfigE
         await coordinator.async_let_go("disabled")
         notes.remove_all(hass, entry.entry_id)
     coordinator.closing = True
+    coordinator.source.stop()
     await coordinator.async_save_schedule()
     await coordinator.async_save_sessions()
     await coordinator.async_save_counters()

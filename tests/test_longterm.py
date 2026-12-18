@@ -164,6 +164,7 @@ async def _setup(hass: HomeAssistant, freezer, start: datetime | None, hole: tup
                               [{"start": t, "mean": value, "min": value, "max": value} for t in times])
     await async_wait_recording_done(hass)
     entry.runtime_data._balance = None
+    entry.runtime_data.longterm.archive.waits = ()  # a busy app is not waited for: the clock stands still here
     return entry.runtime_data
 
 

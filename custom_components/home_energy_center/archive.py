@@ -85,8 +85,8 @@ def archive_state(hass: HomeAssistant, entry: ConfigEntry, keys: Iterable[str]) 
     if not entries:
         return {"state": "none"}
     loaded = [e for e in entries if e.state is ConfigEntryState.LOADED]
-    # Every set-up entry, to choose the one the balance reads from.
-    named = [{"id": e.entry_id, "title": e.title, "loaded": e in loaded} for e in entries]
+    # Every set-up entry (a disabled one too, as not running), to choose the one the balance reads from.
+    named = [{"id": e.entry_id, "title": e.title, "loaded": e in loaded} for e in hass.config_entries.async_entries(ARCHIVE_DOMAIN)]
     if not loaded:
         return {"state": "offline", "entries": named}
     label = _label(hass, loaded)
