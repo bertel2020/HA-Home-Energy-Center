@@ -134,6 +134,8 @@ const KINDS = {
   plug: (id, st) => (id.startsWith("binary_sensor.") && !own(id)) || textSensor(id, st),
   enstate: (id, st) => (/^(binary_sensor|switch)\./.test(id) && !own(id)) || textSensor(id, st),
   fault: (id) => /^(binary_sensor|sensor)\./.test(id) && !own(id),
+  // Where the sun stands: the sun entity, or an elevation sensor in degrees.
+  sun: (id, st) => id.startsWith("sun.") || (id.startsWith("sensor.") && !own(id) && ["°", "deg"].includes(unitOf(st))),
   celsius: (id, st) => id.startsWith("sensor.") && !own(id) && ["°C", "°F"].includes(unitOf(st)),
   status: (id) => id.startsWith("sensor.") && !own(id),
   refresh: (id) => /^(button|input_button|script)\./.test(id) && !own(id),
@@ -231,7 +233,7 @@ const SECTIONS = [
     { id: "charged", grp: "store", ui: "balance", keys: ["balcony_charge_energy"] },
     { id: "discharged", grp: "store", ui: "balance", keys: ["balcony_discharge_energy"] },
     { id: "capacity", grp: "store", ui: "sliders", keys: ["balcony_capacity", "balcony_reserve", "balcony_max_discharge", "balcony_max_soc", "balcony_efficiency"], sub: "balcony_reserve" },
-    { id: "control", grp: "store", ui: "power", keys: ["balcony_output", "balcony_mode"], opt: true },
+    { id: "control", grp: "store", ui: "power", keys: ["balcony_output", "balcony_mode", "balcony_sun"], opt: true },
   ], fields: [
     { k: "balcony_pv", kind: "power", help: true, rename: true },
     { k: "balcony_power", kind: "power", when: "balcony_pv", help: true },
@@ -248,6 +250,7 @@ const SECTIONS = [
     { k: "balcony_efficiency", t: "num", unit: "%", min: 30, max: 100, step: 1, when: "balcony_power", help: true, ent: "pct" },
     { k: "balcony_output", kind: "outnum", when: "balcony_power", help: true },
     { k: "balcony_mode", kind: "mode", when: "balcony_output", help: true },
+    { k: "balcony_sun", kind: "sun", when: "balcony_output", help: true },
   ] },
   { id: "car", color: "ev", groups: ["box", "ctl", "car", "more"], tiles: [
     { id: "power", grp: "box", ui: "bolt", start: true, keys: ["ev_power", "ev_energy", "ev_mode_entity", "ev_max_kw", "ev_min_pv_kw"] },

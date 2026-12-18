@@ -113,6 +113,7 @@ CONF_BALCONY_TEMP: Final = "balcony_temp"
 CONF_BALCONY_FORECAST: Final = "balcony_forecast"
 CONF_BALCONY_OUTPUT: Final = "balcony_output"
 CONF_BALCONY_MODE: Final = "balcony_mode"
+CONF_BALCONY_SUN: Final = "balcony_sun"  # sun entity (or elevation sensor) that says when the sun is down; empty: sun.sun
 CONF_BALCONY_CAPACITY_ENTITY: Final = "balcony_capacity_entity"
 CONF_BALCONY_RESERVE_ENTITY: Final = "balcony_reserve_entity"
 CONF_BALCONY_MAX_DISCHARGE_ENTITY: Final = "balcony_max_discharge_entity"

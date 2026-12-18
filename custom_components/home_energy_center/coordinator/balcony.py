@@ -14,7 +14,7 @@ from homeassistant.util import dt as dt_util
 from ..const import (
     DEFAULT_BATTERY_RESERVE, CONF_NAMES, BANK_FORECAST_S, BANK_SHARE, CONF_BALCONY_CAPACITY, CONF_BALCONY_EFFICIENCY,
     CONF_BALCONY_FAULT, CONF_BALCONY_FORECAST, CONF_BALCONY_MAX_DISCHARGE, CONF_BALCONY_MAX_SOC, CONF_BALCONY_MODE, CONF_BALCONY_OUTPUT,
-    CONF_BALCONY_PV, CONF_BALCONY_RESERVE, CONF_BALCONY_SOC, CONF_BALCONY_TEMP,
+    CONF_BALCONY_PV, CONF_BALCONY_RESERVE, CONF_BALCONY_SOC, CONF_BALCONY_SUN, CONF_BALCONY_TEMP,
 )
 from ..bank import BankHour, control_option, decide as bank_decide, full_level, let_go_option, plan_day, plan_rows
 from .. import notes, noxcast
@@ -102,9 +102,17 @@ class BalconyMixin:
         return out
 
     def _sun_down(self) -> bool:
-        """The sun is below the horizon (Home Assistant's sun entity); unknown counts as up."""
-        st = self._state("sun.sun")
-        return st is not None and st.state == "below_horizon"
+        """The sun is down: the sun entity says below_horizon, or an elevation sensor reads below 0°.
+        Without a chosen entity it is sun.sun; unknown counts as up."""
+        st = self._state(self.conf.get(CONF_BALCONY_SUN) or "sun.sun")
+        if st is None:
+            return False
+        if st.state == "below_horizon":
+            return True
+        try:
+            return float(st.state) < 0
+        except (TypeError, ValueError):
+            return False
 
     def bank_options(self) -> tuple[str | None, list[str]]:
         """The mode option in which the output setpoint applies, and all options of the mode select."""

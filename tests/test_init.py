@@ -2560,6 +2560,33 @@ async def test_balcony_battery_dry_run(fixed_time, hass: HomeAssistant) -> None:
     assert calls == []  # dry run: nothing goes to the bank
 
 
+async def test_balcony_sun_entity(fixed_time, hass: HomeAssistant) -> None:
+    """The sun is down by sun.sun, or by the chosen sun entity; an elevation sensor counts below 0 degrees."""
+    _states(hass)
+    hass.states.async_set("sensor.bank_out", "0", W)
+    hass.states.async_set("sensor.bank_pv", "500", W)
+    hass.states.async_set("sensor.bank_soc", "30", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    conf = {**NO_BATTERY, "pv_power": ["sensor.roof"], "balcony_power": "sensor.bank_out", "balcony_invert": False,
+            "balcony_soc": "sensor.bank_soc", "balcony_capacity": 3.2, "balcony_pv": "sensor.bank_pv"}
+    entry = MockConfigEntry(domain=DOMAIN, data=conf)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coord = entry.runtime_data
+    assert coord._sun_down() is False  # no sun entity: up
+    hass.states.async_set("sun.sun", "below_horizon")
+    assert coord._sun_down() is True
+    hass.states.async_set("sun.sun", "above_horizon")
+    assert coord._sun_down() is False
+    coord.conf["balcony_sun"] = "sensor.sun_elevation"
+    hass.states.async_set("sensor.sun_elevation", "12.5", {ATTR_UNIT_OF_MEASUREMENT: "\u00b0"})
+    assert coord._sun_down() is False
+    hass.states.async_set("sensor.sun_elevation", "-3.2", {ATTR_UNIT_OF_MEASUREMENT: "\u00b0"})
+    assert coord._sun_down() is True
+    hass.states.async_set("sensor.sun_elevation", "unavailable")
+    assert coord._sun_down() is False
+
+
 async def test_balcony_battery_control(fixed_time, hass: HomeAssistant) -> None:
     """Switched on, the Energy Center sets the mode and the output; a change from outside makes it keep out;
     switched off, it leaves the bank in the mode it had before."""

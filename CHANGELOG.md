@@ -19,7 +19,7 @@
 
 ### Geändert
 
-- **Balkonspeicher**: Tagsüber hat das Laden Vorrang, der Akku gibt erst nach Sonnenuntergang ans Haus ab (oder wenn er voll ist); der Schalter *Akku auch tagsüber nutzen* im Panel stellt das bisherige Verhalten wieder her
+- **Balkonspeicher**: Tagsüber hat das Laden Vorrang, der Akku gibt erst nach Sonnenuntergang ans Haus ab (oder wenn er voll ist); der Schalter *Akku auch tagsüber nutzen* im Panel stellt das bisherige Verhalten wieder her; welche Entität den Sonnenuntergang meldet, wählt man unter Balkonkraftwerk → Steuerung (Sonnenstand: die Sonnen-Entität oder ein Sensor für die Höhe der Sonne in Grad, leer: `sun.sun`)
 - **Netzzähler**: Profil, Anomalien, Grundlast und Prognose-Kalibrierung rechnen mit der Leistung und nehmen den Zähler nur, wo die Leistung fehlt; die Summen rechnen weiter mit dem Zähler. Wer Zähler für das Netz eingetragen hat, sieht dadurch eine andere Grundlast und andere Anomalien
 - **Erstes Datum und Lückenmonate**: Beide Netzzähler zählen jetzt mit; der erste Monat kann früher liegen, und weniger Monate gelten als Lücke
 - **Akku- und Speicherzähler**: Der Vorschlag aus dem Energie-Dashboard übernimmt sie nur noch als Paar
