@@ -586,3 +586,24 @@ async def test_stopping_ends_the_reading_in_the_background(hass: HomeAssistant) 
     await asyncio.sleep(0)
     assert task.cancelled() and src._task is None
     src.stop()  # nothing to stop: no error
+
+
+async def test_a_reading_for_another_entry_ends_when_the_entry_changes(hass: HomeAssistant, freezer) -> None:
+    """Its answer would land among the months of the new entry and be kept under the new one's name."""
+    first, second = Counters(), Counters()
+    await _setup(hass, freezer, {**COUNTERS, "balance_source": "zeitarchiv"}, first)
+    other = MockConfigEntry(domain="zeitarchiv", state=ConfigEntryState.LOADED)
+    other.runtime_data = SimpleNamespace(client=second)
+    other.add_to_hass(hass)
+    conf = {**COUNTERS, "balance_source": "zeitarchiv"}
+    src = Source(hass)
+    src.budget = 0
+
+    async def forever() -> None:
+        await asyncio.sleep(3600)
+
+    await src.async_supply(conf, datetime(2026, 1, 1, tzinfo=TZ), dt_util.now())
+    src._task = old = hass.async_create_background_task(forever(), "test reading")
+    await src.async_supply({**conf, "za_entry": other.entry_id}, datetime(2026, 1, 1, tzinfo=TZ), dt_util.now())
+    await asyncio.sleep(0)
+    assert old.cancelled() and src._task is not old

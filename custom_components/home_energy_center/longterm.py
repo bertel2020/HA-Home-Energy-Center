@@ -192,6 +192,8 @@ class Archive:
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
         self.months: dict[str, dict[str, Any]] = {}
+        self._seen_entry: str | None = None  # the entry the read in progress asked
+        self._read_entry: str | None = None  # the entry the months held were read from
         self.waits: Sequence[float] = za_client.RETRY_WAITS_S  # after a 429, as for the counters
         self.sleep: Callable[[float], Any] = asyncio.sleep
         self.first_day: date | None = None
@@ -260,7 +262,11 @@ class Archive:
             self._retry_asked = False
             if ev != self._ev or za != self._za:
                 self.version += 1  # what was worked out with the other meter or the other entry is void
+            self._seen_entry = None
             months, first_day, state = await self._async_read(until, floor, ev, za)
+            # What an earlier read had holds only for the same meter and the same entry; "the first loaded" may be another one now.
+            same = (self._until == until and ev == self._ev and za == self._za
+                    and (self._seen_entry is None or self._read_entry is None or self._seen_entry == self._read_entry))
             # A retry that came in during the read still counts: the next load asks again, and not from what was kept.
             self._skip_saved = self._retry_asked
             zone = self._zone_seen if state in ("ok", "partial") and self._zone_seen else None
@@ -273,12 +279,12 @@ class Archive:
             partial = state == "partial" or (state == "ok" and self._ev_retry)
             if partial:
                 state = "ok"
-                if self._until == until:
+                if same:
                     months = {**self.months, **months}  # what an earlier read had of the older years stays
             self.fails = 0 if state == "ok" and not partial else self.fails + 1
             if state == "ok" and not partial:
                 self.error = None
-            if state in HELD and self.months and self._until == until:
+            if state in HELD and self.months and same:
                 state = "ok"  # what was read before still holds
             else:
                 if months != self.months:
@@ -286,6 +292,7 @@ class Archive:
                 self.months, self.first_day = months, first_day
             self.state, self.partial, self._until, self._at = state, partial and state == "ok", until, time.monotonic()
             self._ev, self._za = ev, za
+            self._read_entry = self._seen_entry or (self._read_entry if same else None)
             if self._retry_asked:
                 self._at = float("-inf")
 
@@ -340,6 +347,7 @@ class Archive:
         if found is None:
             return {}, None, "outdated"
         entry, ask = found.entry, za_client.with_caller(found.client.get_energy_months)
+        self._seen_entry = entry.entry_id
         ask_ev = found.energy if ev else None
         self.ev_error = None if not ev or ask_ev else "unsupported"
         self.ev_months = 0

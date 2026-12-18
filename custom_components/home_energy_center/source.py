@@ -674,6 +674,7 @@ class Source:
             self.fails, self._failed_at = 0, float("-inf")
         fp = (SPEC_VERSION, found.entry.entry_id, *sorted(f"{r.role}={r.meter}" for r in wanted))
         if fp != self._fp:
+            self.stop()  # a reading under way asks the other entry: its answer must not land among these months
             self._fp, self._months, self._saved, self._rules = fp, {}, {}, {}
             self.version += 1
         meters = self._meters = list(dict.fromkeys(r.meter for r in wanted))

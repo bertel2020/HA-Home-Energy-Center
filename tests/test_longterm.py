@@ -778,3 +778,32 @@ async def test_a_chosen_entry_that_is_gone_is_offline_not_another_one(hass: Home
     archive = Archive(hass)
     await archive.async_load("2026-02", za="gone")
     assert archive.state == "offline" and not archive.months and not client.asked
+
+
+async def test_months_of_one_entry_are_not_held_for_another_that_takes_its_place(hass: HomeAssistant, freezer) -> None:
+    """Nothing chosen means the first loaded entry: when that becomes another one that gives no answer, the first one's months are gone."""
+    freezer.move_to("2026-03-10 11:30:00+00:00")
+    one, two = Client(), Client()
+    first = zeitarchiv(hass, one)
+    archive = Archive(hass)
+    await archive.async_load("2026-02")
+    assert archive.state == "ok" and archive.months
+
+    first.mock_state(hass, ConfigEntryState.SETUP_RETRY)
+    two.error = OSError("gone")
+    zeitarchiv(hass, two)
+    archive._at -= 7 * 3600  # read again
+    await archive.async_load("2026-02")
+    assert archive.state == "offline" and not archive.months
+
+    # The same entry that does not answer for a while keeps what it gave.
+    first.mock_state(hass, ConfigEntryState.LOADED)
+    two_entry = hass.config_entries.async_entries("zeitarchiv")[1]
+    two_entry.mock_state(hass, ConfigEntryState.SETUP_RETRY)
+    archive._at -= 7 * 3600
+    await archive.async_load("2026-02")
+    assert archive.state == "ok" and archive.months
+    one.error = OSError("gone")
+    archive._at -= 7 * 3600
+    await archive.async_load("2026-02")
+    assert archive.state == "ok" and archive.months
