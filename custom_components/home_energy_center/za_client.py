@@ -83,6 +83,28 @@ def error_text(err: BaseException) -> str:
     return f"{type(err).__name__} {status}" if status else type(err).__name__
 
 
+async def _once(hass: HomeAssistant, client: Any, call: Callable[[], Any], timeout: float) -> dict[str, Any]:
+    """One request under the client's lock. After a timeout (or a cancel) the thread still asks the app,
+    so the lock stays taken until it is done; else the next request would meet a busy app."""
+    guard = lock(hass, client)
+    await guard.acquire()
+    future: asyncio.Future[Any] | None = None
+    try:
+        future = hass.async_add_executor_job(call)
+        async with asyncio.timeout(timeout):
+            return await asyncio.shield(future)
+    finally:
+        if future is None or future.done():
+            guard.release()
+        else:
+            def _free(done: asyncio.Future[Any]) -> None:
+                if not done.cancelled():
+                    done.exception()  # nobody waits for it any more; keep the loop's log free of "never retrieved"
+                guard.release()
+
+            future.add_done_callback(_free)
+
+
 async def async_energy(hass: HomeAssistant, found: Found, entity_ids: Sequence[str], resolution: str, start: Any, end: Any,
                        tz: str | None = None, *, gaps: bool = True, waits: Sequence[float] = RETRY_WAITS_S,
                        sleep: Callable[[float], Awaitable[Any]] = asyncio.sleep, timeout: float = TIMEOUT_S) -> dict[str, Any]:
@@ -99,9 +121,7 @@ async def async_energy(hass: HomeAssistant, found: Found, entity_ids: Sequence[s
     tries = [*waits, None]
     for wait in tries:
         try:
-            async with lock(hass, client):
-                async with asyncio.timeout(timeout):
-                    return await hass.async_add_executor_job(call)
+            return await _once(hass, client, call, timeout)
         except Exception as err:
             if wait is None or getattr(err, "status", None) != 429:
                 raise

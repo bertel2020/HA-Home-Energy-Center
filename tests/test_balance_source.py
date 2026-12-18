@@ -263,6 +263,28 @@ async def test_one_request_at_a_time(hass: HomeAssistant, freezer) -> None:
     assert len(client.calls) == 4 and client.most == 1
 
 
+async def test_the_lock_stays_taken_while_a_timed_out_request_still_runs(hass: HomeAssistant) -> None:
+    """After a timeout the thread still asks the app, so the next request waits instead of meeting a busy app."""
+    client = Counters()
+    client.gate = threading.Event()
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    other = MockConfigEntry(domain="zeitarchiv", state=ConfigEntryState.LOADED)
+    other.runtime_data = SimpleNamespace(client=client)
+    other.add_to_hass(hass)
+    found = za_client.find(hass)
+    assert found is not None
+    a = int(datetime(2026, 1, 1, tzinfo=TZ).timestamp())
+    with pytest.raises(TimeoutError):
+        await za_client.async_energy(hass, found, ["sensor.bought"], "hour", a, a + 3600 * 24, timeout=0.05)
+    assert za_client.lock(hass, client).locked()
+    client.gate.set()
+    for _ in range(100):
+        if not za_client.lock(hass, client).locked():
+            break
+        await asyncio.sleep(0.02)
+    assert not za_client.lock(hass, client).locked()
+
+
 async def test_what_is_not_there_in_time_comes_later(hass: HomeAssistant, freezer) -> None:
     """W4: past the time budget the balance takes Home Assistant for now and says so; the rest comes in the background."""
     client = Counters()
