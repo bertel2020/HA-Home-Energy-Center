@@ -2547,8 +2547,12 @@ async def test_balcony_battery_dry_run(fixed_time, hass: HomeAssistant) -> None:
     bank = coord.payload()["sources"]["balcony"]["bank"]
     assert bank["why"] == "hold" and bank["want_w"] > 0
     assert bank["plan"]["held"] and bank["plan"]["clip_kwh"] == 0 and bank["plan"]["naive_clip_kwh"] > 0
-    # The house takes power from the grid: the bank covers it from the sun.
+    # The house takes power from the grid: charging has priority by day, unless the battery may be used then.
     hass.states.async_set("sensor.grid", "0.7", KW)
+    await coord.async_refresh()
+    await coord.async_bank_tick()
+    assert coord.payload()["sources"]["balcony"]["bank"]["why"] == "hold"
+    await coord.async_set_bank({"day": True})
     await coord.async_refresh()  # past the refresh cooldown
     await coord.async_bank_tick()
     assert coord.payload()["sources"]["balcony"]["bank"]["why"] == "direct"
@@ -2585,7 +2589,7 @@ async def test_balcony_battery_control(fixed_time, hass: HomeAssistant) -> None:
     # The house takes 700 W from the grid while the sun gives 500 W: switched on, mode to manual, output set.
     hass.states.async_set("sensor.grid", "0.7", KW)
     await coord.async_refresh()
-    await coord.async_set_bank({"on": True})
+    await coord.async_set_bank({"on": True, "day": True})
     await hass.async_block_till_done()
     assert coord.sched["bank_on"] and coord.sched["bank_prior"] == "smartmeter"
     assert [c.data["option"] for c in selects] == ["manual"]

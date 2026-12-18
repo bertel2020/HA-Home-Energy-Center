@@ -356,6 +356,8 @@ export default ({ num, kw, hm, money, eur }) => ({
   "bank.fw.mode": "Mode changed from outside", "bank.fw.output": "Output changed from outside",
   "bank.fail.release": "The battery has not been handed back yet and may keep a fixed output. The Home Energy Center keeps trying until it reports the mode.",
   "bank.fail.mode": "Could not set the mode; it tries again in five minutes.", "bank.fail.output": "Could not set the output; it tries again in a minute.",
+  "bank.day.label": "Also use the battery by day",
+  "bank.day.hint": "Off: charging has priority by day; the battery only gives to the home after sunset (or when full).",
   "bank.fb.label": "When stopping", "bank.fb.prior": ({ x }) => `back to ${x}`, "bank.fb.keep": "leave as is",
   "bank.cannot": "To control it, the mode needs a manual option.",
   "ev.bank_foreign": ({ name, what }) => `${name || "Balcony battery"}: ${what === "mode" ? "mode" : "output"} changed from outside. The Home Energy Center keeps out`,

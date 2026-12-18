@@ -14,7 +14,9 @@ The output setpoint, by priority:
 1. No sun: what the house needs from the grid, down to the reserve ("night", "reserve").
 2. Sun: at least the solar power the plan does not charge with ("charge", "hold", "full").
 3. Sun, and the house takes power from the grid: that too, as solar power used at once saves
-   more than solar power that goes through the battery ("direct").
+   more than solar power that goes through the battery ("direct"). Only if the battery may be
+   used by day (``day_use``), after sunset (``sun_down``) or once it is full; otherwise charging
+   has priority by day and the battery is kept for the evening.
 
 A charging car does not count towards what the house needs, unless the battery may help it.
 """
@@ -171,9 +173,12 @@ class Setpoint:
 
 def decide(*, pv_w: float | None, output_w: float | None, grid_w: float | None, ev_w: float | None,
            car_counts: bool, soc: float | None, reserve: float, out_max_w: float,
-           charge_w: float | None, full_soc: float = FULL_SOC) -> Setpoint | None:
+           charge_w: float | None, full_soc: float = FULL_SOC, day_use: bool = True,
+           sun_down: bool = False) -> Setpoint | None:
     """The output for now. ``charge_w``: the plan's charging power, None without a plan (charge all).
     ``full_soc``: the charge level at which the battery counts as full (see full_level).
+    ``day_use``: the battery may help the house by day; off, it is charged first and only used
+    once the sun is down (``sun_down``) or the battery is full.
 
     grid: + import, - export. ``output_w`` is what the bank gives now; together with the grid it
     says what the house would take from the grid without the bank.
@@ -191,7 +196,7 @@ def decide(*, pv_w: float | None, output_w: float | None, grid_w: float | None, 
     full = soc >= full_soc
     charge = 0.0 if full else (pv_w if charge_w is None else min(pv_w, max(0.0, charge_w)))
     give, why = pv_w - charge, "full" if full else "charge" if charge >= pv_w - 1.0 else "hold"
-    if need is not None and need > give + 1.0:
+    if need is not None and need > give + 1.0 and (day_use or sun_down or full):
         # The house takes power from the grid: solar power used now first, then the battery.
         cover = need if above_reserve else min(need, pv_w)
         if cover > give + 1.0:

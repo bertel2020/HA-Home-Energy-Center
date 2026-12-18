@@ -1128,6 +1128,8 @@ class HomeEnergyCenterPanel extends HTMLElement {
     this.shadowRoot.addEventListener("change", (e) => {
       const s = e.target.closest?.("select[data-bank-fb]");
       if (s) this._bankWS({ fallback: s.value || null });
+      const d = e.target.closest?.("input[data-bank-day]");
+      if (d) this._bankWS({ day: d.checked });
     }, { signal });
     this._applyScheme();
     this._applyLook();
@@ -3487,7 +3489,8 @@ class HomeEnergyCenterPanel extends HTMLElement {
       const opts = [["", prior ? t("bank.fb.prior", { x: prior }) : t("bank.fb.keep")], ...(prior ? [["keep", t("bank.fb.keep")]] : []),
         ...k.options.filter((o) => o !== k.ctl_option && o !== prior).map((o) => [o, o])];
       const fb = `<label class="fb">${esc(t("bank.fb.label"))}<select data-bank-fb>${opts.map(([v, l]) => `<option value="${esc(v)}"${(k.fallback || "") === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
-      ctl = `<div class="bctl">${btn}${fb}</div>`;
+      const day = `<label class="fb"><input type="checkbox" data-bank-day${k.day ? " checked" : ""}> ${esc(t("bank.day.label"))}</label><p class="fine">${esc(t("bank.day.hint"))}</p>`;
+      ctl = `<div class="bctl">${btn}${fb}</div>${day}`;
     } else if (!k.can && k.output_id) {
       ctl = `<p class="fine">${esc(t("bank.cannot"))}</p>`;
     }

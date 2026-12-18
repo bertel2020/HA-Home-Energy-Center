@@ -366,6 +366,8 @@ export default ({ num, kw, hm, money, eur }) => ({
   "bank.fw.mode": "Betriebsart von außen geändert", "bank.fw.output": "Abgabe von außen geändert",
   "bank.fail.release": "Der Speicher ist noch nicht zurückgegeben und kann weiter fest abgeben. Das Home Energy Center versucht es, bis er die Betriebsart meldet.",
   "bank.fail.mode": "Die Betriebsart ließ sich nicht setzen, es versucht es in fünf Minuten wieder.", "bank.fail.output": "Die Abgabe ließ sich nicht setzen, es versucht es in einer Minute wieder.",
+  "bank.day.label": "Akku auch tagsüber nutzen",
+  "bank.day.hint": "Aus: Tagsüber hat Laden Vorrang, der Akku gibt erst nach Sonnenuntergang ans Haus ab (oder wenn er voll ist).",
   "bank.fb.label": "Beim Beenden", "bank.fb.prior": ({ x }) => `zurück auf ${x}`, "bank.fb.keep": "so lassen",
   "bank.cannot": "Zum Steuern braucht die Betriebsart eine manuelle Option.",
   "ev.bank_foreign": ({ name, what }) => `${name || "Balkonspeicher"}: ${what === "mode" ? "Betriebsart" : "Abgabe"} von außen geändert. Das Home Energy Center hält sich heraus`,

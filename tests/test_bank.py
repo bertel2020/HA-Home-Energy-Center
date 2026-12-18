@@ -124,6 +124,18 @@ def test_direct_use_before_charging() -> None:
     assert (sp.w, sp.why) == (200, "direct")
 
 
+def test_day_use_off_charges_first_until_sunset_or_full() -> None:
+    kw = dict(pv_w=500, output_w=0, grid_w=300, ev_w=0, car_counts=False, reserve=7, out_max_w=800, charge_w=None, day_use=False)
+    sp = decide(soc=30, **kw)
+    assert (sp.w, sp.why) == (0, "charge")
+    sp = decide(soc=30, sun_down=True, **kw)
+    assert (sp.w, sp.why) == (300, "direct")
+    sp = decide(soc=100, **kw)
+    assert (sp.w, sp.why) == (500, "full")
+    sp = decide(soc=100, **{**kw, "grid_w": 900})
+    assert (sp.w, sp.why) == (800, "direct")
+
+
 def test_without_a_charge_level_nothing() -> None:
     assert decide(pv_w=100, output_w=0, grid_w=0, ev_w=0, car_counts=False, soc=None, reserve=7, out_max_w=800, charge_w=None) is None
 

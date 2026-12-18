@@ -246,6 +246,7 @@ async def ws_ev_schedule(
         vol.Optional("on"): bool,
         vol.Optional("take_over"): True,
         vol.Optional("fallback"): vol.Any(None, vol.All(str, vol.Length(min=1, max=64))),
+        vol.Optional("day"): bool,
     }
 )
 @websocket_api.require_admin

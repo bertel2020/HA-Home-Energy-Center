@@ -101,6 +101,11 @@ class BalconyMixin:
             out.append(BankHour(t, float(wh), float(wh) * BANK_SHARE, frac))
         return out
 
+    def _sun_down(self) -> bool:
+        """The sun is below the horizon (Home Assistant's sun entity); unknown counts as up."""
+        st = self._state("sun.sun")
+        return st is not None and st.state == "below_horizon"
+
     def bank_options(self) -> tuple[str | None, list[str]]:
         """The mode option in which the output setpoint applies, and all options of the mode select."""
         st = self._state(self.conf.get(CONF_BALCONY_MODE))
@@ -132,6 +137,8 @@ class BalconyMixin:
         sc = self.sched
         if "fallback" in change:
             sc["bank_fallback"] = change["fallback"]
+        if "day" in change:
+            sc["bank_day"] = bool(change["day"])
         if change.get("take_over") and sc.get("bank_foreign"):
             sc["bank_foreign"] = None
             self._bank_reset()
@@ -273,6 +280,7 @@ class BalconyMixin:
         return {
             "dry": not self._bank_live(), "on": bool(sc.get("bank_on")), "foreign": sc.get("bank_foreign"),
             "can": self.bank_can_control(), "ctl_option": ctl, "options": opts, "fallback": sc.get("bank_fallback"),
+            "day": bool(sc.get("bank_day")),
             "prior": sc.get("bank_prior"), "leave": let_go_option(sc.get("bank_fallback"), sc.get("bank_prior"), ctl, opts),
             "fail": self._bank_fail, "release": bool(sc.get("bank_release")),
         }
@@ -359,6 +367,7 @@ class BalconyMixin:
             pv_w=pv, output_w=output, grid_w=grid, ev_w=inp.ev, car_counts=self.bank_helps(),
             soc=inp.bank_soc, reserve=float(bc.get(CONF_BALCONY_RESERVE, DEFAULT_BATTERY_RESERVE)),
             out_max_w=float(out_max), charge_w=plan.charge_w_now(hours) if plan else None, full_soc=full_soc,
+            day_use=bool(self.sched.get("bank_day")), sun_down=self._sun_down(),
         )
         iso = lambda t: t.isoformat(timespec="minutes") if t else None  # noqa: E731
         state.update(
