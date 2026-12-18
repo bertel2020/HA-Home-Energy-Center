@@ -56,7 +56,7 @@ export const TARIFF_STYLE = `
 .tarmb i{position:absolute;left:18%;right:18%;display:block;min-height:1px}
 .tarmb i.up{bottom:calc(100% - var(--zero));border-radius:4px 4px 0 0}.tarmb i.dn{top:var(--zero);border-radius:0 0 4px 4px}
 .tarmb i.bad{background:var(--warnc)}.tarmb i.good{background:var(--ok)}
-.tarmb i .hatch{display:block;width:100%;position:absolute;top:0;border-radius:4px 4px 0 0;background-image:repeating-linear-gradient(135deg,transparent 0 4px,var(--surface) 4px 7px)}
+.tarmb i .hatch{display:block;left:0;right:0;width:100%;position:absolute;top:0;border-radius:4px 4px 0 0;background-image:repeating-linear-gradient(135deg,transparent 0 4px,var(--surface) 4px 7px)}
 .tarmb .pk{position:absolute;left:0;right:0;text-align:center;font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink)}
 .tarmx{display:grid;grid-template-columns:repeat(var(--n,12),minmax(0,1fr));gap:5px;margin-top:6px;font-size:12px;color:var(--faint);text-align:center}
 .tarnote{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin-top:12px;padding:10px 14px;border-radius:12px;background:var(--surface-alt);font-size:13.5px;min-height:46px}.tarnote .sp{flex:1}.tarnote b{font-variant-numeric:tabular-nums}
@@ -133,7 +133,7 @@ function worstWeek(x, { lang, eur }) {
 function monthsChart(x, { dynOwn, signed, ym, num, month, kwh, lang }) {
   const ms = x.months, good = (v) => (dynOwn ? v >= 0 : v <= 0);
   const hi = Math.max(0, ...ms.map((m) => m.delta_eur)), lo = Math.min(0, ...ms.map((m) => m.delta_eur)), span = Math.max(0.01, hi - lo);
-  const zero = hi / span * 84 + 8, h = (v) => Math.abs(v) / span * 84;
+  const zero = hi / span * 72 + 14, h = (v) => Math.abs(v) / span * 72;
   const topN = new Set(ms.map((m, i) => [Math.abs(m.delta_eur), i]).sort((a, b) => b[0] - a[0]).slice(0, 3).map((a) => a[1]));
   const cols = ms.map((m, i) => {
     const up = m.delta_eur > 0, car = !dynOwn && up ? Math.min(m.car_eur || 0, m.delta_eur) / m.delta_eur * 100 : 0;
