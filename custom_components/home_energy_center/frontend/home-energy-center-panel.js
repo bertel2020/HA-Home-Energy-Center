@@ -2036,12 +2036,17 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const part = all ? "" : t("grp.counted", { a: have.length, b: st.members.length });
     const stats = (all ? this._stat(t("sh.soFar"), this._kwh(sum("today"), 2), this._money(sum("today_eur"))) : kwh != null ? this._stat(t("sh.soFar"), this._kwh(kwh, 2)) : "")
       + (have.length ? this._stat(t("sh.month"), this._kwh(sum("month")), part || this._money(sum("month_eur"))) : "");
+    return `<div class="stats">${stats}</div><h4>${esc(t("sh.contains"))}</h4>${this._memberRows(st, d, counted)}`;
+  }
+
+  // The devices of a group or of "Weitere", each opening its own sheet.
+  _memberRows(st, d, counted = st.members.map((m) => (d.hour ? null : this._hist?.consumer_energy?.[m.id]))) {
     const top = Math.max(1, ...st.members.map((m) => m.value));
     const rows = st.members.map((m, i) => ({ m, n: counted[i] })).sort((a, b) => b.m.value - a.m.value || (b.n?.month || 0) - (a.n?.month || 0))
       .map(({ m, n }) => `<li><button type="button" data-act="station" data-k="${esc(m.k)}"><span class="ic">${icon(m.icon)}</span><span class="nm">${esc(m.label)}</span><b>${esc(m.na ? "–" : this._fmt(m.value))}</b>`
         + `<span class="bar" aria-hidden="true"><i style="width:${(Math.max(0, m.value) / top * 100).toFixed(1)}%"></i></span>`
         + (n ? `<small>${esc(t("set.cm.today", { v: this._kwh(n.today) }))} · ${esc(t("set.g.month", { v: this._kwh(n.month, 0) }))}</small>` : "") + "</button></li>").join("");
-    return `<div class="stats">${stats}</div><h4>${esc(t("sh.contains"))}</h4><ul class="gmembers" style="--c:var(--${st.c})">${rows}</ul>`;
+    return `<ul class="gmembers" style="--c:var(--${st.c})">${rows}</ul>`;
   }
 
   // How the solar forecast is tuned to the own system (or that it will be).
@@ -2404,7 +2409,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
           + (ev && ev.soc != null ? this._stat(t("sh.soc"), `${Math.round(ev.soc)} %`, p?.km_now != null ? `≈ ${p.km_now.toLocaleString(this._lang)} km` : "") : "")
           + (ev && ev.target != null ? this._stat(t("sh.target"), `${Math.round(ev.target)} %`) : "")
           + (how ? this._stat(t("sh.mode"), how) : "") + "</div>"
-          + (st.members ? `<h4>${esc(t("sh.contains"))}</h4><ul class="members">${st.members.map((m) => `<li><span>${esc(m.label)}</span><b>${esc(m.na ? "–" : this._fmt(m.value))}</b></li>`).join("")}</ul>` : "")
+          + (st.members ? `<h4>${esc(t("sh.contains"))}</h4>${this._memberRows(st, d)}` : "")
           + (k === "rest" ? `<p class="sub" style="margin-top:14px">${esc(t("sh.restExplain"))}</p>` : "")
           + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, col, st.label)}` : "");
         const home = st.group && this._station(`g:${st.group}`);
