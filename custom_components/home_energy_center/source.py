@@ -302,10 +302,13 @@ class Supply:
             spans = [(a, z) for _, a, z, choice, _ in decided if choice == "za"]
             if not spans:
                 return
-            # The hour before the range is only the one before the first hour: from Zeitarchiv when that month is.
+            # The hour before the range is only the one before the first hour: from Zeitarchiv when that month is,
+            # and only where Zeitarchiv has it (a month read as part of a longer request has no lead of its own).
             first_lead = spans[0][0] == _epoch(lo)
-            inside = lambda t: any(a <= t < z for a, z in spans) or (first_lead and t == _epoch(lo) - 3600)  # noqa: E731
+            before = _epoch(lo) - 3600
             for r in group:
+                lead = first_lead and any(_t(row) == before for row in made[r.meter])
+                inside = lambda t: any(a <= t < z for a, z in spans) or (lead and t == before)  # noqa: E731
                 kept = [row for row in out.get(r.meter, []) if not inside(_t(row))]
                 out[r.meter] = sorted(kept + [row for row in made[r.meter] if inside(_t(row))], key=_t)
 

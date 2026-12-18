@@ -189,3 +189,19 @@ def test_the_car_is_decided_on_its_own() -> None:
     t0 = start.astimezone(UTC)
     s.combine(ha_rows({"wb_kwh": {_at(i, t0): 0.1 for i in range(720)}}), {}, start, end)
     assert s.report["months"] == {"2025-04": "za"} and s.report["ev"] == {"2025-04": "ha"}
+
+
+def test_a_month_without_a_lead_keeps_home_assistants_hour_before_the_range() -> None:
+    """A month read as part of a longer request has no hour before it: Home Assistant's stays, so the first hour counts."""
+    both = months_of(datetime(2025, 10, 1, tzinfo=TZ), datetime(2025, 12, 1, tzinfo=TZ), TZ)
+    a = int(both[0][1].timestamp()) - H
+    n = int((both[-1][2] - both[0][1]).total_seconds() // H) + 1
+    got = parse_answer(answer({"bought": [0.1] * n, "sold": [0.0] * n}, a), ["bought", "sold"], both)
+    assert "lead" not in got["2025-11"]["bought"]
+    start, end = datetime(2025, 11, 1, tzinfo=TZ), datetime(2025, 12, 1, tzinfo=TZ)
+    lo = int(start.timestamp())
+    ha = {m: [{"start": float(lo - H + i * H), "change": 0.1, "state": None} for i in range(800)] for m in ("bought", "sold")}
+    out = Supply(CONF, TZ, {"2025-11": got["2025-11"]}, "ok").combine(ha, {}, start, end)
+    assert any(int(r["start"]) == lo - H for r in out["bought"])
+    series, _ = _meter_hours(out["bought"], {}, start)
+    assert dt_util.utc_from_timestamp(lo) in series
