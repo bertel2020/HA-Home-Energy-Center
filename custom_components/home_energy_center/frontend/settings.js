@@ -1482,7 +1482,8 @@ export class SettingsView {
     if (!st) return this.t("set.gone");
     if (st.state === "unavailable" || st.state === "unknown") return "–";
     const u = unitOf(st), n = Number(st.state);
-    return Number.isFinite(n) ? `${n.toLocaleString(this._locale, { maximumFractionDigits: Math.abs(n) >= 100 ? 0 : 2 }).replace("-", "−")}${u ? ` ${u}` : ""}` : this.hass.formatEntityState?.(st) ?? st.state;
+    const price = /^(EUR|€)\s*\/\s*kWh$/i.test(u || "");
+    return Number.isFinite(n) ? `${n.toLocaleString(this._locale, price ? { minimumFractionDigits: 3, maximumFractionDigits: 3 } : { maximumFractionDigits: Math.abs(n) >= 100 ? 0 : 2 }).replace("-", "−")}${u ? ` ${u}` : ""}` : this.hass.formatEntityState?.(st) ?? st.state;
   }
 
   // The name shown in the Home Energy Center: an own name if one is set, otherwise the entity's.
