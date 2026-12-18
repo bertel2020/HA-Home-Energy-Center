@@ -9,8 +9,11 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable, Sequence
+from functools import partial
 import inspect
+import json
 import logging
+from pathlib import Path
 from typing import Any, NamedTuple
 
 from homeassistant.core import HomeAssistant
@@ -23,6 +26,9 @@ _LOGGER = logging.getLogger(__name__)
 TIMEOUT_S = 70  # a year of months takes the app a while on a small machine
 RETRY_WAITS_S = (2.0, 5.0)  # after a 429: the app was busy with another request
 LOCKS = f"{DOMAIN}_zeitarchiv_locks"
+# Who asks, as Zeitarchiv's app lists it under Settings -> Connection ("Requests through the integration"). Its client
+# sends it along where it knows the parameter caller; an older one is asked without it.
+CALLER = f"Home Energy Center {json.loads((Path(__file__).parent / 'manifest.json').read_text(encoding='utf-8'))['version']}"
 
 
 class Found(NamedTuple):
@@ -52,6 +58,11 @@ def _takes(fn: Any, name: str) -> bool:
     except (TypeError, ValueError):
         return False
     return name in params or any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
+
+
+def with_caller(fn: Callable[..., Any]) -> Callable[..., Any]:
+    """The client's call, naming the Energy Center where the client knows the parameter caller."""
+    return partial(fn, caller=CALLER) if _takes(fn, "caller") else fn
 
 
 def lock(hass: HomeAssistant, client: Any) -> asyncio.Lock:
@@ -111,17 +122,17 @@ async def async_energy(hass: HomeAssistant, found: Found, entity_ids: Sequence[s
     """GET /api/energy through the client, one request at a time; a 429 is asked again after each of `waits`.
 
     `gaps=False` leaves the list of gaps out where the client knows the parameter. Errors are the client's own."""
-    client = found.client
+    ask = with_caller(found.client.get_energy)
     args: tuple[Any, ...] = (list(entity_ids), resolution, start, end) + ((tz,) if tz is not None else ())
     call: Callable[[], Any]
     if not gaps and found.gaps_param:
-        call = lambda: client.get_energy(*args, gaps=False)  # noqa: E731
+        call = lambda: ask(*args, gaps=False)  # noqa: E731
     else:
-        call = lambda: client.get_energy(*args)  # noqa: E731
+        call = lambda: ask(*args)  # noqa: E731
     tries = [*waits, None]
     for wait in tries:
         try:
-            return await _once(hass, client, call, timeout)
+            return await _once(hass, found.client, call, timeout)
         except Exception as err:
             if wait is None or getattr(err, "status", None) != 429:
                 raise

@@ -328,7 +328,7 @@ class Archive:
         found = za_client.find(self.hass, "get_energy_months")
         if found is None:
             return {}, None, "outdated"
-        entry, ask = found.entry, found.client.get_energy_months
+        entry, ask = found.entry, za_client.with_caller(found.client.get_energy_months)
         ask_ev = found.energy if ev else None
         self.ev_error = None if not ev or ask_ev else "unsupported"
         self.ev_months = 0
