@@ -4260,6 +4260,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       return;
     }
     if (x.state === "waiting") {
+      if (x.no_import) { this._put(box, head(t("tar.title")) + `<p class="rest">${esc(t("tar.noImport"))}</p>` + failed); return; }
       const from = new Date(Date.now() + (x.need_days - x.days) * 864e5).toLocaleDateString(this._lang, { day: "numeric", month: "long" });
       this._put(box, head(t("tar.from", { d: from })) + `<span class="tarbar"><i style="width:${Math.round(x.days / x.need_days * 100)}%;background:var(--accent)"></i></span><p class="rest">${esc(t("tar.days", { n: x.days, of: x.need_days }))}</p>` + failed);
       return;

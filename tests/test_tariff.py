@@ -107,3 +107,17 @@ async def test_the_card_says_what_is_missing(hass: HomeAssistant, hass_ws_client
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": "home_energy_center/tariff"})
     assert (await client.receive_json())["result"] == {"available": False}  # no recorder here
+
+
+async def test_an_empty_answer_counts_as_failed_and_a_429_waits(hass: HomeAssistant, aioclient_mock) -> None:
+    aioclient_mock.get("https://api.energy-charts.info/price", json={"unix_seconds": [], "price": []})
+    history = SpotHistory(hass)
+    start = datetime.now(UTC) - timedelta(days=2)
+    assert await history.async_prices("DE-LU", start) == {}
+    assert history.failed is True
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get("https://api.energy-charts.info/price", status=429, headers={"Retry-After": "7200"})
+    again = SpotHistory(hass)
+    await again.async_prices("DE-LU", start)
+    assert again.failed is True and again._wait == 7200

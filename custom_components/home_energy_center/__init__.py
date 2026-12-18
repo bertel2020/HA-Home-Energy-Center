@@ -12,6 +12,7 @@ from .const import CONF_FORECAST_SOURCES, DOMAIN, SIGNAL_UPDATE
 from . import notes
 from .history import async_dashboard_sources
 from .roles import migrate_mapping
+from .spot import spot_store
 from .coordinator import HomeEnergyCenterConfigEntry, HomeEnergyCenterCoordinator
 from .panel import async_register_panel, async_register_static, async_remove_panel
 from .websocket import async_register_websocket
@@ -100,6 +101,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: HomeEnergyCenterConfigE
         await coordinator.async_bank_let_go("removed")
         await coordinator.async_let_go("removed", unloaded=True)
         await coordinator.async_forget_control()
+    await spot_store(hass).async_remove()
     async_remove_panel(hass)
     notes.remove_all(hass, entry.entry_id)
 

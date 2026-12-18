@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -31,6 +31,20 @@ def own_tariff_is_dynamic(hass: HomeAssistant, conf: dict[str, Any]) -> bool:
     return state is not None and len(set(hourly_prices(state, dt_util.now()).values())) > 1
 
 
+def _start(now: datetime) -> datetime:
+    """The past 365 days, from a local midnight."""
+    return dt_util.start_of_local_day(now - timedelta(days=365))
+
+
+async def async_prefetch_spot(hass: HomeAssistant, coordinator: Any) -> None:
+    """Fetch missing online prices, kept out of the balance lock: the request may take a while."""
+    conf = coordinator.conf
+    zone = spot_zone(hass)
+    if zone is None or not conf.get(CONF_SPOT_ONLINE) or own_tariff_is_dynamic(hass, conf):
+        return
+    await coordinator.spot_history.async_prices(zone, dt_util.as_utc(_start(dt_util.now())))
+
+
 async def async_get_tariff(hass: HomeAssistant, coordinator: Any) -> dict[str, Any]:
     """The comparison, or what is missing for it."""
     if "recorder" not in hass.config.components:
@@ -38,8 +52,7 @@ async def async_get_tariff(hass: HomeAssistant, coordinator: Any) -> dict[str, A
     conf = coordinator.conf
     tz = dt_util.get_default_time_zone()
     now = dt_util.now()
-    month = dt_util.start_of_local_day(now).replace(day=1)
-    start = month.replace(year=month.year - (month.month < 12), month=month.month % 12 + 1)  # 11 months back
+    start = _start(now)
     mode = "dynamic" if own_tariff_is_dynamic(hass, conf) else "fixed"
     zone = spot_zone(hass)
     online = bool(conf.get(CONF_SPOT_ONLINE)) and zone is not None
@@ -59,6 +72,7 @@ async def async_get_tariff(hass: HomeAssistant, coordinator: Any) -> dict[str, A
 
     spot: dict[datetime, float] = {}
     source = "own"
+    vat = float(conf.get(CONF_DYN_VAT, DEFAULT_DYN_VAT)) / 100
     if mode == "fixed":
         factor = _factor(hass, spot_id)
         if spot_id and factor is not None:
@@ -67,7 +81,12 @@ async def async_get_tariff(hass: HomeAssistant, coordinator: Any) -> dict[str, A
         if online:
             fetched = await coordinator.spot_history.async_prices(zone, dt_util.as_utc(start))
             if fetched:
+                # Online prices are always net. The setting is for the own sensor: its hours are
+                # brought to the same rate, so one VAT fits all of them.
+                vat_online = DEFAULT_DYN_VAT / 100
+                spot = {t: v * (1 + vat) / (1 + vat_online) for t, v in spot.items()}
                 spot.update(fetched)
+                vat = vat_online
                 source = "online"
             out["fetch_failed"] = coordinator.spot_history.failed
 
@@ -95,7 +114,7 @@ async def async_get_tariff(hass: HomeAssistant, coordinator: Any) -> dict[str, A
     days = full_days(hours, tz)
     kwh = sum(h.kwh for h in hours)
     if days < MIN_DAYS or kwh <= 0:
-        return {**out, "state": "waiting", "days": days, "need_days": MIN_DAYS, "source": source}
+        return {**out, "state": "waiting", "days": days, "need_days": MIN_DAYS, "source": source, "no_import": days >= MIN_DAYS}
 
     seen = {h.t.astimezone(tz).month for h in hours}
     months = {h.t.astimezone(tz).strftime("%Y-%m") for h in hours}
@@ -120,12 +139,13 @@ async def async_get_tariff(hass: HomeAssistant, coordinator: Any) -> dict[str, A
                 return DEFAULT_READY_H
 
         surcharge_ct = float(conf.get(CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT))
-        vat = float(conf.get(CONF_DYN_VAT, DEFAULT_DYN_VAT)) / 100
         max_kw = coordinator.ev_max_kw()
         moved = await hass.async_add_executor_job(shift_car, sessions, spot.get, max_kw, ready_hour, tz)
         result = await hass.async_add_executor_job(lambda: compare(
             hours, surcharge=surcharge_ct / 100, vat=vat, base_fix=base_own,
             base_dyn=float(conf.get(CONF_DYN_BASE_FEE) or 0), shift=moved, tz=tz))
+        base_dyn = float(conf.get(CONF_DYN_BASE_FEE) or 0)
+        out["base_missing"] = "own" if base_dyn > 0 and base_own <= 0 else "offer" if base_own > 0 and base_dyn <= 0 else None
         out.update(surcharge_ct=surcharge_ct, vat_pct=vat * 100, surcharge_guessed=surcharge_ct == DEFAULT_DYN_SURCHARGE_CT,
                    base_fix=base_own or conf.get(CONF_BASE_FEE), base_dyn=conf.get(CONF_DYN_BASE_FEE))
     else:
@@ -137,6 +157,8 @@ async def async_get_tariff(hass: HomeAssistant, coordinator: Any) -> dict[str, A
         result = await hass.async_add_executor_job(lambda: compare_dynamic(
             hours, base_own=base_own, offer=offer,
             base_offer=float(conf.get(CONF_OFFER_BASE_FEE) or 0), car=car, tz=tz))
+        base_offer = float(conf.get(CONF_OFFER_BASE_FEE) or 0)
+        out["base_missing"] = "own" if base_offer > 0 and base_own <= 0 else "offer" if base_own > 0 and base_offer <= 0 else None
         out.update(offer_ct=offer * 100, base_offer=conf.get(CONF_OFFER_BASE_FEE), base_own=base_own or conf.get(CONF_BASE_FEE))
     out.update(result or {})
     return out

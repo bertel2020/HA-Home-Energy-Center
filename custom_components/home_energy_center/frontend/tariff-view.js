@@ -86,7 +86,7 @@ export function tariffResult(x, { lang, money, kwh, admin, open, month, sur, col
     dynOwn ? t("tar.offer", { c: ct(x.offer_ct) }) : t(x.surcharge_guessed ? "tar.spotGuess" : "tar.spot", { c: ct(x.surcharge_ct) })].join(" · ");
   const badge = x.preliminary ? t(x.winter_missing ? "tar.noWinter" : "tar.prelim") : "";
   const head = `<div class="chead"><div class="cttl"><h3>${esc(title)}</h3><p class="rest">${esc(about)}</p></div>${badge ? `<span class="badge" style="--c:var(--warnc)">${esc(badge)}</span>` : ""}</div>`;
-  const failed = x.fetch_failed ? `<p class="warn">${esc(t("tar.fetchFailed"))}</p>` : "";
+  const failed = (x.fetch_failed ? `<p class="warn">${esc(t("tar.fetchFailed"))}</p>` : "") + (x.base_missing ? `<p class="warn">${esc(t(x.base_missing === "own" ? "tar.baseOwn" : "tar.baseOffer"))}</p>` : "");
 
   const rows = dynOwn
     ? [["tar.paid", "grid", x.paid_eur, null, t("tar.avg", { c: ct(x.paid_ct) })],
@@ -122,7 +122,8 @@ export function tariffResult(x, { lang, money, kwh, admin, open, month, sur, col
   const shown = tiles.filter(Boolean), at = shown.findIndex((h) => h.includes(`data-k="${open}"`)), rowEnd = at < 0 ? -1 : Math.min(shown.length - 1, (Math.floor(at / cols) + 1) * cols - 1);
   const grid = shown.map((h, i) => (i === rowEnd ? `${h}<div id="tardet" role="region" aria-label="${esc((detail.match(/<h4>(.*?)<\/h4>/) || [])[1]?.replace(/<[^>]*>/g, "") || "")}">${detail}</div>` : h)).join("");
   return head + failed + bars + `<div class="stats">${grid}</div>${hint}` + monthsChart(x, { dynOwn, signed, ym, num, month, kwh, lang }) + worstWeek(x, { lang, eur })
-    + `<details class="tarhow"><summary>${esc(t("tar.how"))}</summary><p>${esc(t(dynOwn ? "tar.howOwn" : "tar.howText"))}</p>${x.price_flat && !dynOwn ? `<p>${esc(t("tar.flat", { c: ct(x.fix_ct) }))}</p>` : ""}<p>${esc(t("tar.cover", { n: x.hours.toLocaleString(lang), of: x.total_hours.toLocaleString(lang) }))}${x.source === "online" ? ` ${esc(t("tar.source"))}` : ""}</p></details>`;
+    + `<details class="tarhow"><summary>${esc(t("tar.how"))}</summary><p>${esc(t(dynOwn ? "tar.howOwn" : "tar.howText"))}</p>${x.price_flat && !dynOwn ? `<p>${esc(t("tar.flat", { c: ct(x.fix_ct) }))}</p>` : ""}<p>${esc(t("tar.cover", { n: x.hours.toLocaleString(lang), of: x.total_hours.toLocaleString(lang) }))}</p></details>`
+    + (x.source === "online" ? `<p class="tarhint">${esc(t("tar.source"))}</p>` : "");
 }
 
 function worstWeek(x, { lang, eur }) {

@@ -26,6 +26,7 @@ ZONES = {"DE": "DE-LU", "LU": "DE-LU", "AT": "AT"}
 KEEP = timedelta(days=400)
 TIMEOUT_S = 30
 RETRY_S = 3600
+RETRY_MAX_S = 86400
 
 
 def spot_zone(hass: HomeAssistant) -> str | None:
@@ -45,6 +46,14 @@ def hourly(payload: dict[str, Any]) -> dict[int, float]:
     return {t: round(sum(v) / len(v), 6) for t, v in got.items()}
 
 
+def _retry_after(value: str | None) -> float:
+    """Seconds to wait after a 429: what the server asks for, within an hour and a day."""
+    try:
+        return min(RETRY_MAX_S, max(RETRY_S, float(value or 0)))
+    except ValueError:
+        return RETRY_S
+
+
 class SpotHistory:
     """The fetched prices, kept in storage."""
 
@@ -53,10 +62,16 @@ class SpotHistory:
         self._store = spot_store(hass)
         self._data: dict[str, Any] | None = None
         self._tried: float | None = None
+        self._wait = RETRY_S
+        self._lock = asyncio.Lock()
         self.failed = False
 
     async def async_prices(self, zone: str, start: datetime) -> dict[datetime, float]:
         """Hourly prices from ``start`` to today, fetching what is missing (at most once an hour)."""
+        async with self._lock:
+            return await self._async_prices(zone, start)
+
+    async def _async_prices(self, zone: str, start: datetime) -> dict[datetime, float]:
         if self._data is None:
             stored = await self._store.async_load()
             self._data = stored if isinstance(stored, dict) else {}
@@ -71,10 +86,10 @@ class SpotHistory:
             begin = start
         elif newest < (now - timedelta(hours=12)).timestamp():
             begin = dt_util.utc_from_timestamp(newest)
-        if begin is not None and (self._tried is None or time.monotonic() - self._tried >= RETRY_S):
+        if begin is not None and (self._tried is None or time.monotonic() - self._tried >= self._wait):
             self._tried = time.monotonic()
             got = await self._async_fetch(zone, begin, now)
-            self.failed = got is None
+            self.failed = not got   # an empty answer is as good as none
             if got:
                 prices.update({str(t): p for t, p in got.items()})
                 oldest = (now - KEEP).timestamp()
@@ -90,8 +105,14 @@ class SpotHistory:
         try:
             async with asyncio.timeout(TIMEOUT_S):
                 response = await async_get_clientsession(self.hass).get(URL, params=params)
+                if response.status == 429:
+                    self._wait = _retry_after(response.headers.get("Retry-After"))
                 response.raise_for_status()
-                return hourly(await response.json(content_type=None))
+                payload = await response.json(content_type=None)
+                self._wait = RETRY_S
+                if isinstance(payload, dict) and payload.get("deprecated"):
+                    _LOGGER.warning("The Energy-Charts price endpoint is marked deprecated")
+                return hourly(payload) if isinstance(payload, dict) else None
         except Exception as err:  # noqa: BLE001 - without prices the card says so
             _LOGGER.warning("Could not fetch spot prices: %s", err)
             return None

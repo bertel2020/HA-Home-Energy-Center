@@ -91,3 +91,24 @@ async def test_the_comparison_counts_what_the_meter_counted(hass: HomeAssistant)
     await hass.async_block_till_done()
     r = await async_get_tariff(hass, entry.runtime_data)
     assert r["state"] == "result" and r["import_kwh"] > 950
+
+
+async def test_a_full_year_is_not_preliminary_and_a_missing_base_fee_is_named(hass: HomeAssistant) -> None:
+    end = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+    start, n = end - timedelta(days=370), 370 * 24
+    for eid, unit, value in (("sensor.grid", "W", 500.0), ("sensor.spot", "EUR/kWh", 0.10)):
+        import_statistics(hass, {"has_mean": True, "has_sum": False, "name": None, "source": "recorder",
+                                 "statistic_id": eid, "unit_of_measurement": unit},
+                          [{"start": start + timedelta(hours=i), "mean": value, "min": value, "max": value} for i in range(n)])
+    await async_wait_recording_done(hass)
+    hass.states.async_set("sensor.grid", "100", {"unit_of_measurement": "W", "device_class": "power"})
+    hass.states.async_set("sensor.spot", "0.10", {"unit_of_measurement": "EUR/kWh"})
+    entry = MockConfigEntry(domain=DOMAIN, data={
+        "grid_power": "sensor.grid", "price": 30.0, "dynamic_price_entity": "sensor.spot", "dynamic_base_fee": 15.0})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    r = await async_get_tariff(hass, entry.runtime_data)
+    assert r["state"] == "result" and r["days"] >= 364
+    assert r["preliminary"] is False
+    assert r["base_missing"] == "own"  # only the dynamic base fee is entered

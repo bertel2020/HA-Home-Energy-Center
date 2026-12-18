@@ -15,7 +15,7 @@ from ..const import (
     DEFAULT_FEED_IN_CT, DEFAULT_PRICE_CT, HISTORY_TTL_S, PRICE_UNITS,
 )
 from ..balance import async_get_balance, async_get_period, async_get_years
-from ..tariff_data import async_get_tariff
+from ..tariff_data import async_get_tariff, async_prefetch_spot
 from ..carstate import consumption
 from ..charger import VOLTS
 from ..gain import compare
@@ -333,6 +333,8 @@ class ChargesMixin:
         """Fixed against dynamic over the past year, kept until there is a new hour or day."""
         now = dt_util.now()
         key = (now.date(), (dt_util.utcnow() - BALANCE_LAG).replace(minute=0, second=0, microsecond=0))
+        if not (self._tariff and self._tariff[0] == key):
+            await async_prefetch_spot(self.hass, self)
         async with self._balance_lock:
             if self._tariff and self._tariff[0] == key:
                 return self._tariff[1]
