@@ -1097,7 +1097,12 @@ export class SettingsView {
     if (tile.opt && !err && !tile.keys.some((k) => FIELDS[k].def == null && this._stored(k))) return this._addTile(key, tile.add ? t(`set.tile.add.${tile.id}`) : name, this._opt(s, tile), icon);
     // The first field speaks for the tile; where any of them may (any), the first one that is set.
     const main = tile.any || tile.opt ? fields.find((f) => this._stored(f.k)) || fields.find((f) => f.def != null) || fields[0] : fields[0];
-    const r = this._reading(main.k);
+    let r = this._reading(main.k);
+    // Safeguards: what the wallbox reports now (fault, else status), and which of the three are set up.
+    if (r && key === "car|safety") {
+      const live = ["ev_fault", "ev_status"].find((k) => this._stored(k)), base = live && this._reading(live);
+      r = base ? { ...base, long: true, meta: fields.filter((f) => this._stored(f.k)).map((f) => t(`set.tile.safety.${f.k}`)).join(" · "), id: null } : { val: t("set.tile.safety.only"), long: true, meta: r.val };
+    }
     const gap = fields.some((f) => this._missing(f)) ? (fields.find((f) => this._missing(f)).kind ? "set.tile.pick" : "set.tile.missing") : [...fields.map((f) => f.k), ...extra].some((k) => this._gone(k)) ? "set.tile.gone" : null;
     // Nothing chosen and nothing needed: an open place, not a finished tile.
     if (!r && !err && !gap) return tile.start ? this._addTile(key, t(`set.tile.add.${tile.id}`), t("set.tile.pick")) : this._addTile(key, name, this._opt(s, tile), icon);
