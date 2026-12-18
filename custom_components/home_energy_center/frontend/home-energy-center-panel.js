@@ -24,7 +24,7 @@ const LOOKS = ["soft", "flat"];
 const SEEN_KEY = "home-energy-center-notices-seen";
 // Recommendations that report something unusual: they go to the notices, not to the tips.
 const ANOMALY = new Set(["long_run", "base_high", "usage_high"]);
-const EVENT_COLOR = { bat_reserve: "bat", bat_full: "bat-in", bal_reserve: "bat", bal_full: "bat-in", ev_charged: "ev", ev_plug: "warnc", sched_short: "warnc", price_negative: "ok", ev_foreign: "warnc", bank_foreign: "warnc", ev_stalled: "warnc", ev_fault: "danger" };
+const EVENT_COLOR = { bat_reserve: "bat", bat_full: "bat-in", bal_reserve: "bkw", bal_full: "bkw", ev_charged: "ev", ev_plug: "warnc", sched_short: "warnc", price_negative: "ok", ev_foreign: "warnc", bank_foreign: "warnc", ev_stalled: "warnc", ev_fault: "danger" };
 const SCHEMES = ["zeitarchiv", "home_assistant", "modern"];
 const MODE_KEY = "home-energy-center-mode";
 const FOLD_KEY = "home-energy-center-car-tabs-folded";
@@ -199,6 +199,7 @@ button.kpi:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 ${TILE_STYLE}
 ${RIBBON_STYLE}
 .legend{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;margin:4px 0 0;font-size:13px}
+.legend .bkw{display:none}:host([has-bkw]) .legend .bkw{display:block}
 .legend i{width:20px;height:6px;border-radius:3px;background:var(--c)}
 .tl{margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--rule)}
 .tlrow{display:flex;align-items:center;gap:10px}
@@ -642,6 +643,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
         // A car without an own or device name is "Auto"; the wallbox's name stays its own.
         if (msg?.ev && !msg.ev.name) msg.ev.name = t("n.car");
         this._data = msg;
+        this.toggleAttribute("has-bkw", !!msg?.sources?.balcony);
         this._error = null;
         this._retry = 0;
         if (msg.loaded && msg.configured !== false && !this._histLoading && !document.hidden && Date.now() - this._histAt > HISTORY_REFRESH_MS) this._loadHistory();
@@ -921,7 +923,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
             <div class="chead fhead">
               <div class="ftitle"><small id="fwhen" hidden></small><h2 id="head"></h2><ul class="kpis" id="kpis"></ul></div>
               <button type="button" class="ib" id="fsbtn"${document.fullscreenEnabled ? "" : " hidden"}></button>
-              ${info(`<div class="legend">${[["pv", "n.sun"], ["bat", "n.batOut"], ["bat-in", "n.batIn"], ["grid", "n.gridIn"], ["ret", "n.feedIn"], ["use", "n.consumers"], ["ev", "n.car"]].map(([c, k]) => `<i style="--c:var(--${c})"></i>${esc(t(k))}`).join("")}</div><p style="margin:10px 0 0">${esc(t("legend.hint"))}</p>`, t("legend.label"))}
+              ${info(`<div class="legend">${[["pv", "n.sun"], ["bkw", "n.bal"], ["bat", "n.batOut"], ["bat-in", "n.batIn"], ["grid", "n.gridIn"], ["ret", "n.feedIn"], ["use", "n.consumers"], ["ev", "n.car"]].map(([c, k]) => `<i style="--c:var(--${c})"${c === "bkw" ? " class=\"bkw\"" : ""}></i>${c === "bkw" ? `<span class="bkw">${esc(t(k))}</span>` : esc(t(k))}`).join("")}</div><p style="margin:10px 0 0">${esc(t("legend.hint"))}</p>`, t("legend.label"))}
             </div>
             <div id="map"></div>
             <div id="ribbons" hidden></div>
@@ -1262,7 +1264,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
         ? [{ c: "pv", w: sunIn, share: share(sunIn, all), title: `${t("n.sun")} → ${label}: ${fmt(sunIn)}`, tags: roofKeys },
            { c: "grid", w: gridIn, share: share(gridIn, all), title: `${t("n.grid")} → ${label}: ${fmt(gridIn)}`, tags: ["grid"] }]
         : mods
-          ? [{ c: "pv", w: modOut, share: share(modOut, ac), title: `${mods.label} → ${t("n.house")}: ${fmt(modOut)}`, tags: [] },
+          ? [{ c: "bkw", w: modOut, share: share(modOut, ac), title: `${mods.label} → ${t("n.house")}: ${fmt(modOut)}`, tags: [] },
              { c: "bat", w: Math.max(0, ac - modOut), share: share(ac - modOut, ac), title: `${t("n.bat")} → ${t("n.house")}: ${fmt(ac - modOut)}`, tags: [] }]
           : [{ c: "bat", w: discharge, share: 1, title: `${label} → ${t("n.house")}: ${fmt(discharge)}`, tags: [] }];
       const kwh = (x) => x.toLocaleString(this._lang, { maximumFractionDigits: 1 });
@@ -1270,7 +1272,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       const state = charging ? "charging" : v > 0 ? "discharging" : "rest";
       // Where its discharge goes, in the proportions of both together.
       const out = share(discharge, s.battery_discharge);
-      sources.push({ k, id: bat.id, label, sub, state, pill: t(`pill.${state}`), soc: bat.soc, reserve: bat.reserve, value: v, c: charging ? "bat-in" : "bat", icon: mods?.icon || "bat", dir: takes ? "out" : "in", lanes,
+      sources.push({ k, id: bat.id, label, sub, state, pill: t(`pill.${state}`), soc: bat.soc, reserve: bat.reserve, value: v, c: k === "bal" ? "bkw" : charging ? "bat-in" : "bat", icon: mods?.icon || "bat", dir: takes ? "out" : "in", lanes,
         sunAc, toHouse: s.battery_to_house * out, toGrid: s.battery_to_grid * out,
         ...(mods ? { bank: mods, flow: Math.abs(ac) } : {}),
         series: this._series(soc, { lo: 0, hi: 100, unit: "pct" }) });
@@ -3332,7 +3334,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       return;
     }
     const pct = (v) => `${Math.round(v)} %`, o = b.outlook, peak = o?.soc_peak_today;
-    const charging = charge > 0, c = charging ? "bat-in" : "bat";
+    const charging = charge > 0, c = id === "bal" ? "bkw" : charging ? "bat-in" : "bat";
     const badge = charging ? t("bat.charging", { x: this._fmt(charge) }) : discharge > 0 ? t("bat.discharging", { x: this._fmt(discharge) }) : t("pill.rest");
     const goal = peak != null && peak > b.soc + 1 ? peak : null;
     // Time as the value, the day below it: "19 Uhr" / "heute" fits the small stat box in every language.

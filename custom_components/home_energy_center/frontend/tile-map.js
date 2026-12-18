@@ -470,7 +470,7 @@ export class TileMap {
     const row = (ic, c, name, val, mid = "", off = false) => `<span class="part${off ? " off" : ""}" style="--p:var(--${c})">${icon(ic)}<span class="pn">${esc(name)}</span><span class="mini">${mid}</span><b>${esc(val)}</b></span>`;
     return {
       label: `${b.label} ${mods}, ${way} ${ex}`,
-      html: `<span class="parts">${row(b.icon, "pv", b.label, mods, b.series ? spark(b.series, "pv", true) : "", !(b.w > 0))}`
+      html: `<span class="parts">${row(b.icon, "bkw", b.label, mods, b.series ? spark(b.series, "bkw", true) : "", !(b.w > 0))}`
         + `${row("house", b.ac < 0 ? "bat-in" : "bat", way, ex, "", !b.ac)}</span>`,
     };
   }
@@ -497,7 +497,7 @@ export class TileMap {
     else el.style.removeProperty("--mix");
     const biggest = h.mix.reduce((best, part) => (part.w > (best?.w ?? 0) ? part : best), null);
     this.root.style.setProperty("--glow", biggest && biggest.c !== "idle" ? `var(--${biggest.c})` : "var(--mute)");
-    const own = h.own !== undefined ? h.own : total > 0 ? h.mix.filter((part) => part.c === "pv" || part.c === "bat").reduce((sum, part) => sum + part.w, 0) / total : null;
+    const own = h.own !== undefined ? h.own : total > 0 ? h.mix.filter((part) => part.c === "pv" || part.c === "bat" || part.c === "bkw").reduce((sum, part) => sum + part.w, 0) / total : null;
     this.hubTotal = h.value;
     el.setAttribute("aria-label", [h.label, h.valueText, own != null ? this._t("hub.ownLong", { p: Math.round(own * 100) }) : "", h.caption].filter(Boolean).join(", "));
     const [num, unit] = splitUnit(h.valueText);
