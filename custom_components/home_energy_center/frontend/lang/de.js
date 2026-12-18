@@ -370,7 +370,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "bank.day.label": "Akku auch tagsüber nutzen",
   "bank.day.off": "Aus: Tagsüber lädt der Akku zuerst. Ans Haus gibt er erst nach Sonnenuntergang ab, oder wenn er voll ist.",
   "bank.day.on": "An: Der Akku hilft auch tagsüber, wenn das Haus Netzstrom zieht.",
-  "bank.set": "Einstellungen", "bank.fb.hint": "Modus, in den die Bank zurückgestellt wird.", "bank.go.dry": "Im Probelauf wird nichts an die Bank gesendet.",
+  "bank.set": "Einstellungen", "bank.sum": ({ day, fb }) => `Tagsüber nutzen: ${day ? "an" : "aus"} · Beim Beenden: ${fb}`, "bank.fb.hint": "Modus, in den die Bank zurückgestellt wird.", "bank.go.dry": "Im Probelauf wird nichts an die Bank gesendet.",
   "bank.fb.label": "Beim Beenden", "bank.fb.prior": ({ x }) => `zurück auf ${x}`, "bank.fb.keep": "so lassen",
   "bank.cannot": "Zum Steuern braucht die Betriebsart eine manuelle Option.",
   "ev.bank_foreign": ({ name, what }) => `${name || "Balkonspeicher"}: ${what === "mode" ? "Betriebsart" : "Abgabe"} von außen geändert. Das Home Energy Center hält sich heraus`,

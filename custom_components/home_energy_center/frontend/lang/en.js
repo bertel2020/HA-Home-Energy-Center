@@ -360,7 +360,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "bank.day.label": "Also use the battery by day",
   "bank.day.off": "Off: by day the battery charges first. It only gives to the home after sunset, or when full.",
   "bank.day.on": "On: the battery also helps by day when the home draws from the grid.",
-  "bank.set": "Settings", "bank.fb.hint": "The mode the bank is set back to.", "bank.go.dry": "A dry run sends nothing to the bank.",
+  "bank.sum": ({ day, fb }) => `Use by day: ${day ? "on" : "off"} · When stopping: ${fb}`, "bank.set": "Settings", "bank.fb.hint": "The mode the bank is set back to.", "bank.go.dry": "A dry run sends nothing to the bank.",
   "bank.fb.label": "When stopping", "bank.fb.prior": ({ x }) => `back to ${x}`, "bank.fb.keep": "leave as is",
   "bank.cannot": "To control it, the mode needs a manual option.",
   "ev.bank_foreign": ({ name, what }) => `${name || "Balcony battery"}: ${what === "mode" ? "mode" : "output"} changed from outside. The Home Energy Center keeps out`,

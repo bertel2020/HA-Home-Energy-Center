@@ -287,8 +287,11 @@ button.stat{display:flex;flex-direction:column;align-items:stretch;justify-conte
 .big span{color:var(--mute)}
 .sub{margin:2px 0 0;color:var(--mute);font-size:14px}
 .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:12px 0 0}
-:is(#bat,#bal) .stats{grid-template-columns:repeat(2,minmax(0,1fr))}:is(#bat,#bal) .bank{margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)}:is(#bat,#bal) .bank h4{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:14px;font-weight:600}:is(#bat,#bal) .bank p{margin:0 0 10px;color:var(--mute);font-size:13px;line-height:1.45}:is(#bat,#bal) .bank p.fine{margin:10px 0 0;font-size:12px}:is(#bat,#bal) .bank p.warn{color:color-mix(in srgb,var(--warnc) 70%,var(--ink))}:is(#bat,#bal) .bset{margin:14px 0 0;border:1px solid var(--rule);border-radius:12px;background:var(--surface-alt);overflow:hidden}:is(#bat,#bal) .bset h5{margin:0;padding:10px 14px 0;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--faint)}:is(#bat,#bal) .bset .row{display:flex;align-items:center;gap:14px;padding:12px 14px}:is(#bat,#bal) .bset .row+.row{border-top:1px solid var(--rule)}:is(#bat,#bal) .bset .row>div{flex:1;min-width:0}:is(#bat,#bal) .bset .row b{display:block;font-size:14px;font-weight:600}:is(#bat,#bal) .bset .row small{display:block;margin-top:2px;font-size:12.5px;line-height:1.4;color:var(--mute)}:is(#bat,#bal) .bset select{flex:none;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:8px;min-height:32px;padding:0 8px;max-width:45%}:is(#bat,#bal) .sw{position:relative;flex:none;width:52px;height:48px;padding:0;border:0;background:none;cursor:pointer}:is(#bat,#bal) .sw::before{content:"";position:absolute;left:4px;top:11px;width:44px;height:26px;border-radius:99px;background:var(--rule-strong);transition:background .15s}:is(#bat,#bal) .sw::after{content:"";position:absolute;left:7px;top:14px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}:is(#bat,#bal) .sw[aria-checked=true]::before{background:var(--accent)}:is(#bat,#bal) .sw[aria-checked=true]::after{transform:translateX(18px)}:is(#bat,#bal) .sw:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:12px}:is(#bat,#bal) .bgo{display:flex;align-items:center;gap:12px;margin-top:14px}:is(#bat,#bal) .bgo span{font-size:12.5px;line-height:1.35;color:var(--faint)}:is(#bat,#bal) .stats>:last-child:nth-child(odd){grid-column:1/-1}
-@media (min-width:981px){.pgrid{align-items:stretch}.pgrid>:is(#bat,#bal){display:flex;flex-direction:column}.pgrid>:is(#bat,#bal) .chart.soc{flex:1;display:flex;flex-direction:column}.pgrid>:is(#bat,#bal) .socp{flex:1;display:flex;flex-direction:column;min-height:110px}.pgrid>:is(#bat,#bal) .chart.soc svg{flex:1;height:auto}}:is(#bat,#bal) .stat{padding:10px 12px}:is(#bat,#bal) .stat b{font-size:20px}
+:is(#bat,#bal) .stats{grid-template-columns:repeat(2,minmax(0,1fr))}:is(#bat,#bal) .bank{margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)}:is(#bat,#bal) .bank h4{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:14px;font-weight:600}:is(#bat,#bal) .bank p{margin:0 0 10px;color:var(--mute);font-size:13px;line-height:1.45}:is(#bat,#bal) .bank p.fine{margin:10px 0 0;font-size:12px}:is(#bat,#bal) .bank p.warn{color:color-mix(in srgb,var(--warnc) 70%,var(--ink))}:is(#bat,#bal) .bset{margin:14px 0 0;border:1px solid var(--rule);border-radius:12px;background:var(--surface-alt);overflow:hidden}:is(#bat,#bal) .bset h5{margin:0;padding:10px 14px 0;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--faint)}:is(#bat,#bal) .bset .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:12px 14px}:is(#bat,#bal) .bset .row+.row{border-top:1px solid var(--rule)}:is(#bat,#bal) .bset .row>div{flex:1 1 200px;min-width:0}:is(#bat,#bal) .bset .row b{display:block;font-size:14px;font-weight:600}:is(#bat,#bal) .bset .row small{display:block;margin-top:2px;font-size:12.5px;line-height:1.4;color:var(--mute)}:is(#bat,#bal) .bset select{flex:none;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:8px;min-height:44px;padding:0 8px;max-width:100%}:is(#bat,#bal) .sw{position:relative;flex:none;width:52px;height:48px;padding:0;border:0;background:none;cursor:pointer}:is(#bat,#bal) .sw::before{content:"";position:absolute;left:4px;top:11px;width:44px;height:26px;border-radius:99px;background:var(--rule-strong);transition:background .15s}:is(#bat,#bal) .sw::after{content:"";position:absolute;left:7px;top:14px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}:is(#bat,#bal) .sw[aria-checked=true]::before{background:var(--accent)}:is(#bat,#bal) .sw[aria-checked=true]::after{transform:translateX(18px)}:is(#bat,#bal) .sw:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:12px}:is(#bat,#bal) details.bset>summary{list-style:none;cursor:pointer;padding:10px 14px;min-height:44px;display:flex;flex-direction:column;gap:2px;justify-content:center}:is(#bat,#bal) details.bset>summary::-webkit-details-marker{display:none}:is(#bat,#bal) details.bset>summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:12px}:is(#bat,#bal) details.bset>summary .bsh{display:flex;align-items:center;justify-content:space-between}:is(#bat,#bal) details.bset>summary h5{padding:0}:is(#bat,#bal) details.bset>summary svg{color:var(--faint);transition:transform .15s}:is(#bat,#bal) details.bset[open]>summary svg{transform:rotate(180deg)}:is(#bat,#bal) details.bset>summary small{font-size:12.5px;line-height:1.4;color:var(--mute)}:is(#bat,#bal) details.bset[open]>summary{border-bottom:1px solid var(--rule)}
+:is(#bat,#bal) .stats:empty{display:none}:is(#bat,#bal) ul.facts{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;padding:0;list-style:none}:is(#bat,#bal) ul.facts li{padding:5px 11px;border-radius:99px;border:1px solid var(--rule);background:var(--surface-alt);font-size:13px;color:var(--mute)}:is(#bat,#bal) ul.facts li b{color:var(--ink);font-weight:600}
+:is(#bat,#bal) dl.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px 8px;margin:10px 0 0}:is(#bat,#bal) dl.kv>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;padding:8px 12px;border:1px solid var(--rule);border-radius:12px;background:var(--surface)}:is(#bat,#bal) dl.kv dt{flex-basis:100%;font-size:12.5px;color:var(--mute)}:is(#bat,#bal) dl.kv dd{margin:0;font-size:12.5px;color:var(--mute)}:is(#bat,#bal) dl.kv dd b{font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}
+:is(#bat,#bal) .bgo{display:flex;align-items:center;gap:12px;margin-top:14px}:is(#bat,#bal) .bgo span{font-size:12.5px;line-height:1.35;color:var(--faint)}:is(#bat,#bal) .stats>:last-child:nth-child(odd){grid-column:1/-1}
+:is(#bat,#bal) .stat{padding:10px 12px}:is(#bat,#bal) .stat b{font-size:20px}
 /* Key figures: a white tile with a hairline, an optional coloured symbol, the number large with a quiet unit,
    and a thin bar where the figure has a reference (share of the forecast, of the use, ...). */
 .stat{--c:var(--mute);padding:12px 14px;border-radius:14px;background:var(--tile-bg);border:1px solid var(--card-line,var(--rule));box-shadow:var(--card-shadow);min-width:0}
@@ -457,7 +460,7 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .chart .mixl span{display:flex;align-items:center;gap:6px}.chart .mixl i{width:8px;height:8px;border-radius:2px;background:var(--c)}.chart .mixl .fcl i{opacity:.38}
 .chart.soc .ymax{top:4px;transform:translateY(-100%)}.chart.soc .socp{position:relative}.chart.soc .ymid{position:absolute;left:0;top:50%;transform:translateY(-100%);font:500 11px var(--sans);color:var(--faint);pointer-events:none;font-variant-numeric:tabular-nums}
 .chart.soc line.gl{stroke:var(--rule);stroke-width:1}
-.chart.soc{margin-top:14px}.chart.soc svg{height:110px;overflow:visible}
+.chart.soc{margin-top:14px}.chart.soc svg{height:84px;overflow:visible}
 .soc .ln{fill:none;stroke:var(--c);stroke-width:2;stroke-linejoin:round}.soc .ln.fc{stroke-dasharray:4 4;opacity:.7}
 .soc .ar{fill:var(--c);opacity:.12}.soc .rs{stroke:var(--mute);stroke-dasharray:2 3;opacity:.6}.soc .nw{stroke:var(--rule-strong)}
 .soc .mixl i{width:14px;height:2px;border-radius:1px}.soc .mixl i.d{background:repeating-linear-gradient(90deg,var(--c) 0 3px,transparent 3px 5px)}.soc .mixl i.r{background:repeating-linear-gradient(90deg,var(--mute) 0 2px,transparent 2px 4px)}
@@ -1616,6 +1619,8 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const signal = this._ac.signal;
     root.addEventListener("pointermove", at, { signal });
     root.addEventListener("pointerdown", at, { signal });
+    // The battery settings stay open or shut over the re-draws.
+    root.addEventListener("toggle", (e) => { if (e.target.matches?.("details.bset")) this._bsetOpen = e.target.open; }, { capture: true, signal });
     // Keyboard: a focused element with an explanation shows it like a hover does.
     root.addEventListener("focusin", (e) => {
       const el = e.target.closest?.("[data-tip]");
@@ -2349,6 +2354,10 @@ class HomeEnergyCenterPanel extends HTMLElement {
   }
 
   // ic: symbol (tile or ui icon), c: colour name, bar: [[colour, share 0..1], ...].
+  _kv(label, value, sub = "") {
+    return `<div><dt>${esc(label)}</dt><dd><b>${esc(value)}</b>${sub ? ` ${esc(sub)}` : ""}</dd></div>`;
+  }
+
   _stat(label, value, extra = "", cls = "", { ic = "", c = "", bar = null, open = "", to = "" } = {}) {
     const v = String(value), m = v.match(/^([≥≈~Ø−+-]?\s?[\d.,]+)\s(\S+)$/);
     const num = m ? `${esc(m[1])}<span class="u">${esc(m[2])}</span>` : esc(v);
@@ -3463,6 +3472,8 @@ class HomeEnergyCenterPanel extends HTMLElement {
       const l = lim[w], txt = t(w === "min" ? "reserve" : "bat.max", { p: pct(l.v) });
       return `<span class="lim" role="slider" tabindex="0" data-lim="${w}" data-bat="${id}" data-step="${l.step}" data-other="${lim[w === "min" ? "max" : "min"]?.v ?? (w === "min" ? b.max_soc ?? 100 : b.reserve ?? 0)}" aria-label="${esc(t(w === "min" ? "bat.limMin" : "bat.limMax"))}" aria-valuemin="${l.min}" aria-valuemax="${l.max}" aria-valuenow="${l.v}" aria-valuetext="${esc(txt)}" style="left:${l.v}%"></span>`;
     };
+    const chips = [reserveAt ? [t("bat.reserveAt"), [reserveAt[0], reserveAt[1]].filter(Boolean).join(" ")] : null,
+      o?.soc_sunset != null ? [t("bat.sunset"), pct(o.soc_sunset)] : null].filter(Boolean);
     this._put(box, `<div class="chead"><span class="cico" style="--c:var(--${c})">${tileIcon(id === "bal" ? "balcony" : "bat")}</span><h3>${esc(b.name)}</h3><span class="badge" style="--c:var(--${charging || discharge > 0 ? c : "mute"})">${esc(badge)}</span>`
       + (!b.capacity_kwh ? info(t("bat.capHint"), t("bat.capHintLabel")) : "") + "</div>"
       + this._line(c, b.soc, goal, {
@@ -3481,8 +3492,9 @@ class HomeEnergyCenterPanel extends HTMLElement {
       + `<div class="stats">${b.stored_kwh != null && !reserveAt && o?.soc_sunset == null ? this._stat(t("sh.stored"), this._kwh(b.stored_kwh, 2), b.capacity_kwh ? t("bat.of", { x: this._kwh(b.capacity_kwh, 1) }) : "", "",
         { ic: "bat", c: "bat", bar: b.capacity_kwh ? [["bat", b.stored_kwh / b.capacity_kwh]] : null }) : ""}`
       + (discharge > 0 && b.hours_left != null ? this._stat(t("sh.lasts"), this._dur(b.hours_left * 60)) : "")
-      + (reserveAt ? this._stat(t("bat.reserveAt"), reserveAt[0], reserveAt[1] || "") : "")
-      + (o?.soc_sunset != null ? this._stat(t("bat.sunset"), pct(o.soc_sunset)) : "") + "</div>"
+      + "</div>"
+      // What comes is said in a line of chips, not in tiles that hold one word each.
+      + (chips.length ? `<ul class="facts">${chips.map(([l, v]) => `<li>${esc(l)} <b>${esc(v)}</b></li>`).join("")}</ul>` : "")
       + this._socCurve(b, c, soc)
       + this._bankHtml(b.bank));
   }
@@ -3582,10 +3594,10 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const p = k.plan, saved = p ? Math.max(0, p.naive_clip_kwh - p.clip_kwh) : 0;
     const note = k.missing.length ? t("bank.missing", { x: k.missing.map((m) => t(`bank.m.${m}`)).join(", ") })
       : k.why ? t(`${pre}why.${k.why}`, { w: this._fmt(k.want_w) }) : "";
-    const stats = k.missing.length ? "" : this._stat(t(live ? "bank.on.set" : "bank.would"), this._fmt(k.sent_w ?? k.want_w), t("bank.real", { w: this._fmt(k.real_w) }))
-      + (p?.full_at ? this._stat(t("bank.fullAt"), hm(p.full_at), p.held && p.naive_full_at ? t("bank.naiveAt", { x: hm(p.naive_full_at) }) : "") : "")
-      + (p && p.naive_clip_kwh >= 0.01 ? this._stat(t("bank.saved"), this._kwh(saved, 2), t("bank.clip", { x: this._kwh(p.naive_clip_kwh, 2) })) : "")
-      + this._stat(t("bank.cmds"), String(k.cmds_today ?? 0), t(live ? "bank.on.cmdsHint" : "bank.cmdsHint"));
+    const stats = k.missing.length ? "" : this._kv(t(live ? "bank.on.set" : "bank.would"), this._fmt(k.sent_w ?? k.want_w), t("bank.real", { w: this._fmt(k.real_w) }))
+      + (p?.full_at ? this._kv(t("bank.fullAt"), hm(p.full_at), p.held && p.naive_full_at ? t("bank.naiveAt", { x: hm(p.naive_full_at) }) : "") : "")
+      + (p && p.naive_clip_kwh >= 0.01 ? this._kv(t("bank.saved"), this._kwh(saved, 2), t("bank.clip", { x: this._kwh(p.naive_clip_kwh, 2) })) : "")
+      + this._kv(t("bank.cmds"), String(k.cmds_today ?? 0), t(live ? "bank.on.cmdsHint" : "bank.cmdsHint"));
     const hint = !k.has_forecast ? t("bank.noFc") : !k.forecast ? t("bank.fcWait") : "";
     const badge = k.foreign ? ["bank.paused", "warnc"] : live ? ["bank.live", "ok"] : ["bank.dry", "mute"];
     const foreign = k.foreign ? `<p class="warn">${esc(t("bank.foreign", { what: t(`bank.fw.${k.foreign.what}`) }))}</p>` : "";
@@ -3601,12 +3613,13 @@ class HomeEnergyCenterPanel extends HTMLElement {
       const day = `<div class="row"><div><b>${esc(t("bank.day.label"))}</b><small>${esc(t(k.day ? "bank.day.on" : "bank.day.off"))}</small></div>`
         + `<button type="button" class="sw" role="switch" aria-checked="${k.day ? "true" : "false"}" aria-label="${esc(t("bank.day.label"))}" data-act="bank-day"></button></div>`;
       const sel = `<label class="row"><div><b>${esc(t("bank.fb.label"))}</b><small>${esc(t("bank.fb.hint"))}</small></div><select data-bank-fb>${opts.map(([v, l]) => `<option value="${esc(v)}"${(k.fallback || "") === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
-      ctl = `<div class="bset"><h5>${esc(t("bank.set"))}</h5>${day}${sel}</div><div class="bgo">${btn}${!k.on && !k.foreign ? `<span>${esc(t("bank.go.dry"))}</span>` : ""}</div>`;
+      const fbLabel = (opts.find(([v]) => v === (k.fallback || "")) || opts[0])[1];
+      ctl = `<details class="bset"${this._bsetOpen ? " open" : ""}><summary><span class="bsh"><h5>${esc(t("bank.set"))}</h5>${uiIcon("chev", 16)}</span><small>${esc(t("bank.sum", { day: !!k.day, fb: fbLabel }))}</small></summary>${day}${sel}</details><div class="bgo">${btn}${!k.on && !k.foreign ? `<span>${esc(t("bank.go.dry"))}</span>` : ""}</div>`;
     } else if (!k.can && k.output_id) {
       ctl = `<p class="fine">${esc(t("bank.cannot"))}</p>`;
     }
     return `<div class="bank"><h4>${esc(t("bank.title"))}<span class="badge" style="--c:var(--${badge[1]})">${esc(t(badge[0]))}</span></h4>`
-      + foreign + fail + (note ? `<p>${esc(note)}</p>` : "") + (stats ? `<div class="stats">${stats}</div>` : "")
+      + foreign + fail + (note ? `<p>${esc(note)}</p>` : "") + (stats ? `<dl class="kv">${stats}</dl>` : "")
       + (hint ? `<p class="fine">${esc(hint)}</p>` : "") + ctl + "</div>";
   }
 
