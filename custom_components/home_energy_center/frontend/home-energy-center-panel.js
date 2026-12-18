@@ -244,7 +244,7 @@ button.stat.carw{background:color-mix(in srgb,var(--ev) 7%,var(--surface));borde
 button.stat.carw:hover{background:color-mix(in srgb,var(--ev) 13%,var(--surface))}
 button.stat{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}button.stat:hover{border-color:var(--rule-strong)}button.stat:focus-visible{outline:2px solid var(--accent);outline-offset:2px}button.stat small>svg{flex:none;width:16px;height:16px;margin-left:auto;color:var(--faint);transform:rotate(-90deg)}
 .chart path.pvl{fill:none;stroke:color-mix(in srgb,var(--pv) 55%,var(--ink));stroke-width:2;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}.chart .mixl .pvll i{width:14px;height:2px;background:color-mix(in srgb,var(--pv) 55%,var(--ink))}
-.sheet .chart{margin-top:24px}.ahtab{width:100%;margin:16px 0 0;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.ahtab th,.ahtab td{padding:7px 0 7px 10px;border-bottom:1px solid var(--rule);text-align:right;font-weight:400}.ahtab thead th{color:var(--faint);font-size:12px}.ahtab tr>:first-child{padding-left:0;text-align:left}.ahtab .pvdot{display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:2px;background:var(--c)}
+.sheet .chart{margin-top:24px}.ahtab{width:100%;margin:16px 0 0;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.ahtab th,.ahtab td{padding:7px 0 7px 10px;border-bottom:1px solid var(--rule);text-align:right;font-weight:400}.ahtab thead th{color:var(--faint);font-size:12px}.ahtab tr>:first-child{padding-left:0;text-align:left}.ahtab .lk{display:inline-flex;align-items:center;min-height:32px;padding:0;border:0;background:none;font:inherit;font-weight:inherit;color:inherit;text-align:left;cursor:pointer}.ahtab .lk:hover,.ahtab .lk:focus-visible{text-decoration:underline}.ahtab .pvdot{display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:2px;background:var(--c)}
 @media (max-width:600px){.ahead .stats>:last-child:nth-child(odd){grid-column:1/-1}}
 .pband{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:0;align-items:end;height:18px;margin:18px 0 0}
 .pband .pbl{position:absolute;left:0;top:-15px;font-size:11px;font-weight:600;color:var(--mute)}
@@ -2092,6 +2092,10 @@ class HomeEnergyCenterPanel extends HTMLElement {
   }
 
   // One PV system's name: the own storage's modules, the balcony plant or what it is called.
+  // The tile of a PV system, when the map has one: its name then opens that sheet.
+  _pvStation(i) { return i >= 0 ? this._station(`pv${i}`) : null; }
+  _pvOpen(i, inner) { return this._pvStation(i) ? `<button type="button" class="lk" data-act="station" data-k="pv${i}">${inner}</button>` : inner; }
+
   _pvLabel(p) {
     return p.own ? t("n.bankPv") : p.balcony && !p.named ? t("n.bal") : p.name;
   }
@@ -2156,8 +2160,8 @@ class HomeEnergyCenterPanel extends HTMLElement {
       const parts = by ? sys.map((s) => ({ s, v: by[s.id] || 0 })).filter((u) => u.v >= 0.05).sort((a, b) => b.v - a.v) : [];
       if (parts.length > 1) {
         const top = parts[0].v, known = parts.reduce((a, u) => a + u.v, 0);
-        body += `<h4>${esc(t("pt.pvParts"))}</h4><ul class="gmembers">${parts.map(({ s, v }) => `<li style="--c:var(--${this._pvColor(sys.indexOf(s))})"><div class="gm"><span class="ic">${icon(ICONS[s.sym] ? s.sym : guessPv(s.name, s.id))}</span><span class="nm">${esc(s.name)}</span><b>${esc(kwh(v))}</b>`
-          + `<span class="bar" aria-hidden="true"><i style="width:${(v / top * 100).toFixed(1)}%"></i></span><small>${esc(this._pc(v / known))}</small></div></li>`).join("")}</ul>`
+        body += `<h4>${esc(t("pt.pvParts"))}</h4><ul class="gmembers">${parts.map(({ s, v }) => `<li style="--c:var(--${this._pvColor(sys.indexOf(s))})"><${this._pvStation(sys.indexOf(s)) ? `button type="button" data-act="station" data-k="pv${sys.indexOf(s)}"` : 'div class="gm"'}><span class="ic">${icon(ICONS[s.sym] ? s.sym : guessPv(s.name, s.id))}</span><span class="nm">${esc(s.name)}</span><b>${esc(kwh(v))}</b>`
+          + `<span class="bar" aria-hidden="true"><i style="width:${(v / top * 100).toFixed(1)}%"></i></span><small>${esc(this._pc(v / known))}</small></${this._pvStation(sys.indexOf(s)) ? "button" : "div"}></li>`).join("")}</ul>`
           + (p.pv_kwh - known > Math.max(1, p.pv_kwh * 0.03) ? `<p class="sub">${esc(t("pt.pvPartsGap"))}</p>` : "");
       }
     } else if (kind === "bat") {
@@ -2249,7 +2253,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
         const cells = (x) => (today ? [this._kwh(x.had), this._kwh(x.left), this._kwh(x.had + x.left)]
           : [this._kwh(x.left), `${Math.round(((x.had + x.left) / total) * 100)} %`, x.peak > 0 ? this._fmt(x.peak) : "–"]);
         return `<h4>${esc(t("ahead.bySystem"))}</h4><table class="ahtab"><thead><tr><th scope="col">${esc(t("ahead.system"))}</th>${cols.map((c) => `<th scope="col">${esc(c)}</th>`).join("")}</tr></thead><tbody>`
-          + rows.map((x) => `<tr><th scope="row"><i class="pvdot" style="--c:var(--${this._pvColor(systems.indexOf(x.p))})"></i>${esc(label(x.p))}</th>${cells(x).map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("") + "</tbody></table>";
+          + rows.map((x) => `<tr><th scope="row">${this._pvOpen(systems.indexOf(x.p), `<i class="pvdot" style="--c:var(--${this._pvColor(systems.indexOf(x.p))})"></i>${esc(label(x.p))}`)}</th>${cells(x).map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("") + "</tbody></table>";
       })();
       const figures = [
         today && done != null ? this._stat(t("sh.soFar"), this._kwh(done)) : "",
