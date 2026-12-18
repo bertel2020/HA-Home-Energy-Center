@@ -304,7 +304,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "tar.monthHint": "Tap a month for amount, price and difference.", "tar.fixedAt": ({ c }) => `fixed ${c}`, "tar.dynAt": ({ c }) => `dynamic avg ${c}`,
   "tar.dTimeGood": "Your timing: you buy cheaper than the average", "tar.dTimeBad": "Your timing: you buy dearer than the average",
   "tar.dTimeText": ({ h, c }) => `You draw the most grid power at ${h}. The exchange averages ${c} there.`,
-  "tar.legOwn": "your grid draw by time of day", "tar.tipBought": "Grid import in the period", "tar.tipShare": ({ p }) => `${p} % of your grid import`, "tar.legSpot": "exchange price on average (net)",
+  "tar.legOwn": "your grid draw by time of day", "tar.tipBought": "Grid import in the period", "tar.tipSpot": "Exchange price, net", "tar.tipShare": ({ p }) => `${p} % of your grid import`, "tar.legSpot": "exchange price on average (net)",
   "tar.dYours": "Your average on the exchange", "tar.dMean": "Exchange average over the period", "tar.dDiff": "Difference, with VAT",
   "tar.dLevel": "Price level: exchange and surcharge against your price", "tar.dLevelText": ({ a, b }) => `Even with your timing you pay ${a} on average with dynamic, not ${b}.`,
   "tar.dAtMean": "Dynamic at the exchange average", "tar.stkDyn": "Dynamic", "tar.legExchange": "Exchange, what you pay on average", "tar.legVat": "VAT",

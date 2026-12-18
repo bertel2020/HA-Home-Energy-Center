@@ -203,7 +203,7 @@ function hoursSvg(prof, c) {
   const total = prof.reduce((s, p) => s + p.kwh, 0);
   if (c.hv) c.hv.reg("tarhours", {
     n: 24, c: "warnc",
-    at: (h) => ({ html: c.hv.tip(t("hour", { h }), [["grid", t("tar.tipBought"), c.kwh(prof[h].kwh, 0)], ...(prof[h].spot_ct != null ? [["warnc", t("tar.legSpot"), c.ct(prof[h].spot_ct)]] : [])],
+    at: (h) => ({ html: c.hv.tip(t("hour", { h }), [["grid", t("tar.tipBought"), c.kwh(prof[h].kwh, 0)], ...(prof[h].spot_ct != null ? [["warnc", t("tar.tipSpot"), c.ct(prof[h].spot_ct)]] : [])],
       total > 0 ? t("tar.tipShare", { p: Math.round(prof[h].kwh / total * 100) }) : "") }),
   });
   const hit = c.hv ? `<rect data-hv="tarhours" x="${L}" y="0" width="${iw}" height="${H}" fill="transparent"/>` : "";
