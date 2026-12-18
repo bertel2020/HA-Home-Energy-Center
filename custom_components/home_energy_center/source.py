@@ -402,8 +402,9 @@ class Source:
         """For the caches of the balance: changes when Zeitarchiv's answer does. A fallback is held only briefly."""
         if not self.chosen(conf):
             return ("ha",)
-        slot = int(time.monotonic() // RETRY_S) if self.state in FAILED else 0
-        return ("zeitarchiv", self.state, self.version, slot)
+        # A fallback lasts as long as the wait before the next try (it grows with each failure in a row), not a fixed 20 s.
+        slot = (self._failed_at, self._held_back()) if self.state in FAILED else 0
+        return ("zeitarchiv", self.state, self.version, slot, za_client.find(self.hass) is not None)
 
     def retry(self) -> None:
         """Ask again at the next balance, not from what was kept."""
@@ -595,9 +596,14 @@ class Source:
         if found is None:
             entries = [e for e in self.hass.config_entries.async_entries(ARCHIVE_DOMAIN) if not e.disabled_by]
             self.state = "offline" if entries else "none"
+            if self.state in FAILED and not self._held_back():  # not asking costs nothing, but the fallback is worked out anew: wait longer each time
+                self.fails += 1
+                self._failed_at = time.monotonic()
             return self._made(Supply(conf, tz, {}, self.state))
         if sum(r.role in GRID_ROLES for r in wanted) < 2:
             return self._made(Supply(conf, tz, {}, "grid"))
+        if self.state in FAILED and self.error is None:  # it was only missing: now it is there, ask at once
+            self.fails, self._failed_at = 0, float("-inf")
         fp = (SPEC_VERSION, found.entry.entry_id, *sorted(f"{r.role}={r.meter}" for r in wanted))
         if fp != self._fp:
             self._fp, self._months, self._saved, self._rules = fp, {}, {}, {}

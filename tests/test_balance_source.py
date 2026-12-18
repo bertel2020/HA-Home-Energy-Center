@@ -248,6 +248,31 @@ async def test_without_zeitarchiv_the_setting_falls_back(hass: HomeAssistant, fr
     assert got["month"]["grid_import_kwh"] == got["month"]["hours"] * 1.0
 
 
+async def test_a_missing_zeitarchiv_is_not_tried_again_every_few_seconds(hass: HomeAssistant, freezer) -> None:
+    """The fallback's cache key holds for the wait before the next try, which grows; and a Zeitarchiv that turns up is asked at once."""
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    conf = {**COUNTERS, "balance_source": "zeitarchiv"}
+    src = Source(hass)
+    start, end = datetime(2026, 1, 1, tzinfo=TZ), datetime(2026, 2, 1, tzinfo=TZ)
+    MockConfigEntry(domain="zeitarchiv", state=ConfigEntryState.NOT_LOADED).add_to_hass(hass)  # there, but not running
+    await src.async_supply(conf, start, end)
+    assert src.state == "offline" and src.fails == 1
+    held = src.key(conf)
+    await src.async_supply(conf, start, end)
+    assert src.fails == 1 and src.key(conf) == held  # within the wait: no new try, the same key
+    src._failed_at -= 25  # the wait of 20 s is over
+    assert src.key(conf) != held
+    await src.async_supply(conf, start, end)
+    assert src.fails == 2
+    client = Counters()
+    other = MockConfigEntry(domain="zeitarchiv", state=ConfigEntryState.LOADED)
+    other.runtime_data = SimpleNamespace(client=client)
+    other.add_to_hass(hass)
+    assert src.key(conf)[-1] is True  # it is there now: another balance
+    await src.async_supply(conf, start, end)
+    assert src.fails == 0 and client.calls  # asked at once, not after the wait
+
+
 async def test_one_request_at_a_time(hass: HomeAssistant, freezer) -> None:
     """T13: every counter request of the Energy Center to one client goes through one lock."""
     client = Counters()
