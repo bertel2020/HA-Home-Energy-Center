@@ -1052,7 +1052,7 @@ export class SettingsView {
       const v = d[k] ?? f.def;
       return v == null ? null : { val: `${Number(v).toLocaleString(this._locale, { maximumFractionDigits: 2 })} ${unitText(f)}`, meta: t("set.tile.fixed") };
     }
-    if (f.t === "seg") return { val: t(`set.seg.${k}.${d[k] ?? f.def}`), meta: k === "balance_source" ? t(`set.tile.src.${d[k] ?? f.def}`) : "" };
+    if (f.t === "seg") return { val: t(`set.seg.${k}.${d[k] ?? f.def}`), meta: k === "balance_source" ? t("set.tile.src") : "", long: k === "balance_source" };
     if (f.t === "bool" || f.t === "zaentry") return null;
     if (f.t === "tariffs") return d.tariffs?.length ? { val: t("set.tf.n", { n: d.tariffs.length }), meta: t("set.tf.since", { d: d.tariff_from ? this._day(d.tariff_from) : "–" }) } : null;
     const id = f.multi ? d[k]?.[0] : d[k];
