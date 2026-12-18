@@ -91,7 +91,7 @@ nav.links .nl[aria-current=page]::after{content:"";position:absolute;left:0;righ
 .nev.slog{margin-top:8px}.nev.slog li{grid-template-columns:10px 7.2em 1fr}.nev.slog.g li{grid-template-columns:10px 3.4em 1fr}.nev.slog small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
 .nev i{width:10px;height:10px;margin-top:5px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px var(--surface);position:relative;z-index:1}
 .nev li:not(:last-child)::after{content:"";position:absolute;top:22px;bottom:-8px;left:4.5px;border-left:1px solid var(--rule)}
-.nlk{padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}.nlk:is(:hover,:focus-visible){text-decoration:underline}
+.nlk{display:inline-flex;align-items:center;gap:0;padding:2px 9px 2px 10px;border:1px solid var(--rule);border-radius:99px;background:var(--surface);font:inherit;color:inherit;text-align:left;cursor:pointer}.nlk:is(:hover,:focus-visible){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
 .nmore{margin-top:14px;border-top:1px solid var(--rule);padding-top:10px}
 .nmore summary{display:flex;align-items:center;gap:6px;cursor:pointer;list-style:none;font-size:13px;font-weight:600;color:var(--mute)}.nmore summary::-webkit-details-marker{display:none}
 .nmore summary svg{transition:transform .15s}.nmore[open] summary svg{transform:rotate(180deg)}.nmore .chk{margin-top:10px}.nmore .sub{font-size:12px;margin:8px 0 0}
@@ -245,7 +245,7 @@ button.stat.carw{background:color-mix(in srgb,var(--ev) 7%,var(--surface));borde
 button.stat.carw:hover{background:color-mix(in srgb,var(--ev) 13%,var(--surface))}
 button.stat{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}button.stat:hover{border-color:var(--rule-strong)}button.stat:focus-visible{outline:2px solid var(--accent);outline-offset:2px}button.stat small>svg{flex:none;width:16px;height:16px;margin-left:auto;color:var(--faint);transform:rotate(-90deg)}
 .chart path.pvl{fill:none;stroke:color-mix(in srgb,var(--pv) 55%,var(--ink));stroke-width:2;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}.chart .mixl .pvll i{width:14px;height:2px;background:color-mix(in srgb,var(--pv) 55%,var(--ink))}
-.sheet .chart{margin-top:24px}.ahtab{width:100%;margin:16px 0 0;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.ahtab th,.ahtab td{padding:7px 0 7px 10px;border-bottom:1px solid var(--rule);text-align:right;font-weight:400}.ahtab thead th{color:var(--faint);font-size:12px}.ahtab tr>:first-child{padding-left:0;text-align:left}.ahtab .lk{display:inline-flex;align-items:center;min-height:32px;padding:0;border:0;background:none;font:inherit;font-weight:inherit;color:inherit;text-align:left;cursor:pointer}.ahtab .lk:hover,.ahtab .lk:focus-visible{text-decoration:underline}.ahtab .pvdot{display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:2px;background:var(--c)}
+.sheet .chart{margin-top:24px}.ahtab{width:100%;margin:16px 0 0;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.ahtab th,.ahtab td{padding:7px 0 7px 10px;border-bottom:1px solid var(--rule);text-align:right;font-weight:400}.ahtab thead th{color:var(--faint);font-size:12px}.ahtab tr>:first-child{padding-left:0;text-align:left}.ahtab .lk{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:3px 9px 3px 8px;margin:3px 0;border:1px solid var(--rule);border-radius:99px;background:var(--surface);font:inherit;font-weight:inherit;color:inherit;text-align:left;cursor:pointer}.ahtab .lk .pvdot{margin-right:0}.ahtab .pvdot{display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:2px;background:var(--c)}
 @media (max-width:600px){.ahead .stats>:last-child:nth-child(odd){grid-column:1/-1}}
 .pband{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:0;align-items:end;height:18px;margin:18px 0 0}
 .pband .pbl{position:absolute;left:0;top:-15px;font-size:11px;font-weight:600;color:var(--mute)}
@@ -393,7 +393,12 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .sheet .mixbar{display:flex;gap:2px;height:12px;border-radius:6px;overflow:hidden;background:var(--surface-alt)}
 .sheet .mix-trace{display:grid;gap:8px;margin:6px 0 12px}
 .sheet .mix-trace :is(div,button){display:grid;grid-template-columns:minmax(0,1fr) minmax(32px,.65fr) auto;align-items:center;gap:10px;font-size:14px}
-.sheet .mixl .lk,.sheet .mix-trace .lk{border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:32px}.sheet .mixl .lk{display:flex;align-items:center;gap:6px}.sheet .mix-trace .lk{width:100%}.sheet .mixl .lk:is(:hover,:focus-visible) span,.sheet .mix-trace .lk:is(:hover,:focus-visible)>span,.sheet .mixl .lk:is(:hover,:focus-visible){text-decoration:underline}
+.sheet .mixl .lk,.sheet .mix-trace .lk{font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:32px}.sheet .mixl .lk{display:inline-flex;align-items:center;gap:6px;padding:3px 9px 3px 8px;border:1px solid var(--rule);border-radius:99px;background:var(--surface)}.sheet .mix-trace .lk{width:100%;padding:3px 8px;margin:0 -8px;border:1px solid transparent;border-radius:10px;background:none}
+/* One look for every link of the sheet: a chip (or a row) with a small arrow; border and tint on hover and focus. */
+:is(.ahtab,.sheet .mixl) .lk::after,.sheet .mix-trace .lk>span::after,.nlk::after{content:"";display:inline-block;width:5px;height:5px;margin-left:6px;border:solid var(--faint);border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
+:is(.ahtab,.sheet .mixl) .lk::after{margin-left:0}
+:is(.ahtab,.sheet .mixl) .lk:is(:hover,:focus-visible){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+.sheet .mix-trace .lk:is(:hover,:focus-visible){border-color:var(--rule);background:var(--surface-alt)}
 .sheet .mix-trace svg{width:100%;height:12px;color:var(--c)}
 .sheet .mix-trace b{font:600 14px var(--sans);white-space:nowrap;font-variant-numeric:tabular-nums}
 .sheet .mixbar i{height:100%}
