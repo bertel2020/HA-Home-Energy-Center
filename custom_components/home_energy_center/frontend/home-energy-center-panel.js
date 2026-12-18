@@ -4085,13 +4085,16 @@ class HomeEnergyCenterPanel extends HTMLElement {
   // After a failure only the time set for the retry counts.
   _balDue() {
     const at = this._balAt || 0, now = Date.now(), hour = (x) => Math.floor((x - 720000) / 3600000); // two minutes for a browser clock that runs ahead
-    return now - at > 3600000 || (!this._balFail && (hour(at) !== hour(now) || this._haDate(at) !== this._haDate(now)));
+    // A balance that took Home Assistant's counters for now (Zeitarchiv was slow) is read again as soon as the server says the rest came in.
+    const late = this._bal?.source?.loading && this._data?.balance_version !== this._balVer;
+    return now - at > 3600000 || late || (!this._balFail && (hour(at) !== hour(now) || this._haDate(at) !== this._haDate(now)));
   }
 
   async _loadBalance() {
     if (this._balLoading || !this._hass) return;
     this._balLoading = true;
     this._balAt = Date.now();
+    this._balVer = this._data?.balance_version;
     this._renderBalance();
     try {
       const b = await this._hass.callWS({ type: "home_energy_center/balance" });

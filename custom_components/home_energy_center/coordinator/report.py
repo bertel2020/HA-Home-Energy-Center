@@ -220,6 +220,7 @@ class ReportMixin:
             "stale": sorted(self.stale),
             "checks": self.checks(),
             "updated": self.updated,
+            "balance_version": self.source.version,  # a new one: Zeitarchiv's counters came in late, the balance is worth reading again
         }
         self.events.observe(dt_util.utcnow(), out)
         out["events"] = self.events.recent()

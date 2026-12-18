@@ -296,6 +296,7 @@ async def test_what_is_not_there_in_time_comes_later(hass: HomeAssistant, freeze
     seen: list[int] = []
     c.async_add_listener(lambda: seen.append(1))
     got = await c.async_balance()
+    before = c.payload()["balance_version"]
     assert got["source"]["loading"] and got["source"]["state"] == "loading"
     assert set(got["source"]["months"].values()) == {"ha_fallback"}
     assert got["month"]["grid_import_kwh"] == got["month"]["hours"] * 1.0
@@ -303,6 +304,7 @@ async def test_what_is_not_there_in_time_comes_later(hass: HomeAssistant, freeze
     await c.source._task
     await hass.async_block_till_done()
     assert seen
+    assert c.payload()["balance_version"] > before  # the panel reads the balance again on it
     got = await c.async_balance()  # another key: worked out anew
     assert not got["source"]["loading"] and got["source"]["months"]["2026-03"] == "za"
 
