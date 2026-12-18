@@ -16,7 +16,9 @@ otherwise the hour after them is a catch-up, judged as Home Assistant's (see his
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timedelta, tzinfo
 import logging
 import time
@@ -41,6 +43,18 @@ GAP_SHARE = 0.9  # of a month's hours the grid counters need in Zeitarchiv
 HA_SLACK_H = 24  # and no more than this fewer than Home Assistant has
 MAX_ENTITIES, MAX_BUCKETS, MAX_CELLS = 16, 9000, 20000  # the app's limits per request
 BUDGET_S = 20.0  # what one balance waits for Zeitarchiv; the rest is read on in the background
+_UNTIL: ContextVar[float | None] = ContextVar("zeitarchiv_wait_until", default=None)
+
+
+@contextmanager
+def within_budget(seconds: float) -> Iterator[None]:
+    """One request of the panel (the years, a period and its year before) waits for Zeitarchiv this long in all,
+    not once per month or year: what is not there by then is read on in the background."""
+    token = _UNTIL.set(time.monotonic() + seconds)
+    try:
+        yield
+    finally:
+        _UNTIL.reset(token)
 RECENT_S = 600  # a month that is not over is read again after this
 CLOSED_AFTER = timedelta(days=2)  # a month this long over is kept for good
 CLOSED_KEEP_S = 30 * 86400  # and read anew after this
@@ -619,7 +633,10 @@ class Source:
             if self._task is None or self._task.done():
                 self._task = self.hass.async_create_background_task(self._async_fetch(found, meters, need), f"{DOMAIN} zeitarchiv counters")
             # A budget of 0 does not wait at all (asyncio.wait would still give the loop a turn first).
-            done = {self._task} if self._task.done() else set() if self.budget <= 0 else (await asyncio.wait({self._task}, timeout=self.budget))[0]
+            wait = self.budget
+            if (until := _UNTIL.get()) is not None:
+                wait = max(0.0, min(wait, until - time.monotonic()))
+            done = {self._task} if self._task.done() else set() if wait <= 0 else (await asyncio.wait({self._task}, timeout=wait))[0]
             if not done:
                 loading = {k for k, _, _ in need}
                 self._late = True

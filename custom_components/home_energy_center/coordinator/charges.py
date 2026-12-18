@@ -23,6 +23,7 @@ from ..sessions import SessionTracker, rollup, summary
 from ..history import async_get_history
 from ..planner import cold_factor
 from ..rates import RateAt
+from ..source import within_budget
 from ..model import Snapshot
 
 BALANCE_LAG = timedelta(minutes=10)  # after the hour: the balance counts it from then on
@@ -302,7 +303,8 @@ class ChargesMixin:
                 self._periods = (key, {})
             kept = self._periods[1]
             if (unit, offset) not in kept:
-                kept[unit, offset] = await async_get_period(self.hass, self, view, unit, offset, balance)
+                with within_budget(self.source.budget):
+                    kept[unit, offset] = await async_get_period(self.hass, self, view, unit, offset, balance)
             return kept[unit, offset]
 
     async def async_balance_years(self, retry: bool = False) -> dict[str, Any]:
@@ -318,7 +320,8 @@ class ChargesMixin:
         async with self._longterm_lock:
             key = (bkey, view.key)
             if not self._years or self._years[0] != key:
-                self._years = (key, await async_get_years(self.hass, self, view, balance))
+                with within_budget(self.source.budget):
+                    self._years = (key, await async_get_years(self.hass, self, view, balance))
             return self._years[1]
 
     async def async_tariff(self) -> dict[str, Any]:

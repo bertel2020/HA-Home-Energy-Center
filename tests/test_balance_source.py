@@ -334,6 +334,34 @@ async def test_what_is_not_there_in_time_comes_later(hass: HomeAssistant, freeze
     assert not got["source"]["loading"] and got["source"]["months"]["2026-03"] == "za"
 
 
+async def test_one_request_waits_for_zeitarchiv_once_for_all_its_years(hass: HomeAssistant, freezer) -> None:
+    """The years view asks year after year: it waits for a slow Zeitarchiv within one budget, not once per year."""
+    from unittest.mock import patch
+
+    from custom_components.home_energy_center.source import within_budget
+
+    client = Counters()
+    c = await _setup(hass, freezer, {**COUNTERS, "balance_source": "zeitarchiv"}, client)
+    c.source._months, c.source._saved = {}, {}
+    c.source._skip_saved = True
+    client.gate = threading.Event()
+    c.source.budget = 5
+    waits: list[float] = []
+
+    async def slow(tasks, timeout=None):  # the read does not come in time
+        waits.append(timeout)
+        return set(), set(tasks)
+
+    with patch("custom_components.home_energy_center.source.asyncio.wait", slow), within_budget(0.3):
+        for year in (2025, 2026):
+            got = await c.source.async_supply(c.conf, datetime(year, 1, 1, tzinfo=TZ), datetime(year, 3, 1, tzinfo=TZ))
+            assert got is not None and got.state == "loading"
+            freezer.tick(0.4)  # the first wait used the whole budget
+    assert waits == [pytest.approx(0.3)]  # the second year does not wait again
+    client.gate.set()
+    await c.source._task
+
+
 async def test_closed_months_are_kept_and_read_anew_on_another_rule_or_meter(hass: HomeAssistant, freezer, hass_storage) -> None:
     """T12."""
     client = Counters()
