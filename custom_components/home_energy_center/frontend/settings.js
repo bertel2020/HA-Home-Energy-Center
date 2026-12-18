@@ -172,12 +172,11 @@ const KINDS = {
 const SECTIONS = [
   { id: "grid", color: "grid", tiles: [
     { id: "grid", icon: "grid", keys: ["grid_power", "grid_invert", "stale_minutes"] },
+    { id: "house", icon: "house", keys: ["house_power"], opt: true },
     { id: "import", ui: "balance", keys: ["grid_import_energy"] },
     { id: "export", ui: "balance", keys: ["grid_export_energy"] },
-    { id: "house", icon: "house", keys: ["house_power"], opt: true },
     { id: "source", ui: "history", keys: ["balance_source", "za_entry"] },
     { id: "limit", ui: "power", keys: ["grid_limit_kw", "grid_current", "grid_fuse_a"], opt: true, any: true },
-    { id: "co2", ui: "leaf", keys: ["ev_co2"], opt: true },
     { id: "weather", ui: "thermo", keys: ["ev_weather"], opt: true },
   ], fields: [
     { k: "grid_power", kind: "power", req: true, help: true },
@@ -189,7 +188,6 @@ const SECTIONS = [
     { k: "grid_limit_kw", t: "num", unit: "kW", min: 1, max: 200, step: 0.1, help: true },
     { k: "grid_current", kind: "amps", multi: true, max: 3, needs: "grid_fuse_a", help: true },
     { k: "grid_fuse_a", t: "num", unit: "A", min: 1, max: 80, step: 1, needs: "grid_current", help: true },
-    { k: "ev_co2", kind: "sensor", when: "ev_power", help: true }, // how clean the grid power is; only charging the car uses it
     { k: "stale_minutes", t: "num", unit: "min", min: 0, max: 60, step: 1, def: 0, help: true, adv: true },
     // Where the balance takes its counters from; offered once there is a Zeitarchiv (za).
     { k: "balance_source", t: "seg", opts: ["ha", "zeitarchiv"], def: "ha", help: true, wide: true, za: true },
@@ -215,9 +213,9 @@ const SECTIONS = [
     { k: "battery_capacity", t: "num", unit: "kWh", min: 0.1, max: 250, step: 0.1, when: "battery_power", need: true, help: true, ent: "kwh" },
     { k: "battery_reserve", t: "num", unit: "%", min: 0, max: 100, step: 1, def: 10, when: "battery_power", help: true, ent: "pct" },
     { k: "battery_invert", t: "bool", when: "battery_power", help: true, sign: "battery_power" },
-    { k: "battery_max_discharge", t: "num", unit: "W", min: 50, max: 50000, step: 10, when: "battery_power", help: true, ent: "w" },
-    { k: "battery_soc_limit", t: "num", unit: "%", min: 50, max: 100, step: 1, when: "battery_power", help: true, ent: "pct" },
-    { k: "battery_efficiency", t: "num", unit: "%", min: 30, max: 100, step: 1, when: "battery_power", help: true, ent: "pct" },
+    { k: "battery_max_discharge", t: "num", unit: "W", min: 50, max: 50000, step: 10, when: "battery_power", help: true, ent: "w", adv: true },
+    { k: "battery_soc_limit", t: "num", unit: "%", min: 50, max: 100, step: 1, when: "battery_power", help: true, ent: "pct", adv: true },
+    { k: "battery_efficiency", t: "num", unit: "%", min: 30, max: 100, step: 1, when: "battery_power", help: true, ent: "pct", adv: true },
     { k: "battery_fault", kind: "fault", when: "battery_power", help: true },
     { k: "battery_temp", kind: "celsius", when: "battery_power", help: true },
     { k: "battery_lock", kind: "lock", when: "battery_power", help: true },
@@ -247,17 +245,16 @@ const SECTIONS = [
     { k: "balcony_discharge_energy", kind: "meter", when: "balcony_power", help: true },
     { k: "balcony_capacity", t: "num", unit: "kWh", min: 0.1, max: 250, step: 0.1, when: "balcony_power", need: true, help: true, ent: "kwh" },
     { k: "balcony_reserve", t: "num", unit: "%", min: 0, max: 100, step: 1, def: 10, when: "balcony_power", help: true, ent: "pct" },
-    { k: "balcony_max_discharge", t: "num", unit: "W", min: 50, max: 50000, step: 10, when: "balcony_power", help: true, ent: "w" },
-    { k: "balcony_max_soc", t: "num", unit: "%", min: 50, max: 100, step: 1, when: "balcony_power", help: true, ent: "pct" },
-    { k: "balcony_efficiency", t: "num", unit: "%", min: 30, max: 100, step: 1, when: "balcony_power", help: true, ent: "pct" },
+    { k: "balcony_max_discharge", t: "num", unit: "W", min: 50, max: 50000, step: 10, when: "balcony_power", help: true, ent: "w", adv: true },
+    { k: "balcony_max_soc", t: "num", unit: "%", min: 50, max: 100, step: 1, when: "balcony_power", help: true, ent: "pct", adv: true },
+    { k: "balcony_efficiency", t: "num", unit: "%", min: 30, max: 100, step: 1, when: "balcony_power", help: true, ent: "pct", adv: true },
     { k: "balcony_output", kind: "outnum", when: "balcony_power", help: true },
     { k: "balcony_mode", kind: "mode", when: "balcony_output", help: true },
     { k: "balcony_sun", kind: "sun", when: "balcony_output", help: true },
   ] },
-  { id: "car", color: "ev", groups: ["box", "ctl", "car", "more"], tiles: [
+  { id: "car", color: "ev", groups: ["box", "car", "ctl", "more"], tiles: [
     { id: "power", grp: "box", ui: "bolt", start: true, keys: ["ev_power", "ev_energy", "ev_mode_entity", "ev_max_kw", "ev_min_pv_kw"] },
     { id: "connected", grp: "box", ui: "plug", keys: ["ev_connected"] },
-    { id: "notify", grp: "box", ui: "bell", keys: ["ev_notify"], opt: true },
     { id: "car_soc", grp: "car", ui: "car", keys: ["ev_soc", "ev_soc_more", "ev_car_plugged", "ev_refresh"] },
     { id: "car_batt", grp: "car", ui: "battery", keys: ["ev_capacity", "ev_consumption", "ev_odometer", "ev_cold_sensor"], sub: "ev_consumption" },
     { id: "limit", grp: "car", ui: "target", keys: ["ev_car_limit", "ev_car_limit_write"] },
@@ -266,6 +263,8 @@ const SECTIONS = [
     { id: "phases", grp: "ctl", ui: "phases", keys: ["ev_phase_switch", "ev_phases"], any: true },
     { id: "safety", grp: "ctl", ui: "warn", keys: ["ev_failsafe", "ev_fault", "ev_status"], opt: true, any: true },
     { id: "calendar", grp: "more", ui: "plan", keys: ["ev_calendar"], opt: true },
+    { id: "notify", grp: "more", ui: "bell", keys: ["ev_notify"], opt: true },
+    { id: "co2", grp: "more", ui: "leaf", keys: ["ev_co2"], opt: true },
   ], fields: [
     // The wallbox: what it measures and whether a car is in.
     { k: "ev_power", kind: "power" }, // its name is the car's: set at the charge level
@@ -297,12 +296,13 @@ const SECTIONS = [
     { k: "ev_status", kind: "status", when: "ev_current", help: true },
     { k: "ev_mode_entity", kind: "mode", when: "ev_power", unless: "ev_current", help: true },
     // With own control both follow from the current range and the phases.
-    { k: "ev_max_kw", t: "num", unit: "kW", min: 0.5, max: 50, step: 0.1, def: 11, when: "ev_power", unless: "ev_current" },
+    { k: "ev_max_kw", t: "num", unit: "kW", min: 0.5, max: 50, step: 0.1, def: 11, when: "ev_power", unless: "ev_current", help: true },
     { k: "ev_min_pv_kw", t: "num", unit: "kW", min: 0.5, max: 50, step: 0.1, def: 1.4, when: "ev_power", unless: "ev_current", help: true },
     { k: "ev_consumption", t: "num", unit: "kWh/100 km", min: 5, max: 50, step: 0.5, def: 20, when: "ev_power", help: true, ent: "sensor" },
     { k: "ev_odometer", kind: "odo", when: "ev_power", help: true },
     { k: "ev_cold_sensor", t: "bool", when: "ev_weather", also: "ev_power", help: true },
     { k: "ev_calendar", kind: "calendar", when: "ev_power", help: true },
+    { k: "ev_co2", kind: "sensor", when: "ev_power", help: true }, // how clean the grid power is; only charging the car uses it
     { k: "ev_notify", kind: "notify", when: "ev_power", help: true },
   ] },
   { id: "loads", color: "ret", list: "consumers", fields: [
@@ -311,12 +311,12 @@ const SECTIONS = [
   { id: "switched", color: "ret", list: "switched", fields: [
     { k: "switched", kind: "onoff", multi: true, help: true },
   ] },
-  { id: "tariff", color: "faint", tiles: [
-    { id: "price", ui: "euro", keys: ["price", "base_fee"] },
-    { id: "feed_in", ui: "euro", keys: ["feed_in"] },
-    { id: "past", ui: "history", keys: ["tariffs"], opt: true },
-    { id: "dynamic", ui: "history", keys: ["dynamic_price_entity", "dynamic_surcharge", "dynamic_vat", "dynamic_base_fee", "spot_online"], opt: true, any: true },
-    { id: "offer", ui: "euro", keys: ["offer_price", "offer_base_fee"], opt: true, any: true },
+  { id: "tariff", color: "faint", groups: ["own", "cmp"], tiles: [
+    { id: "price", grp: "own", ui: "euro", keys: ["price", "base_fee"] },
+    { id: "feed_in", grp: "own", ui: "euro", keys: ["feed_in"] },
+    { id: "past", grp: "own", ui: "history", keys: ["tariffs"], opt: true },
+    { id: "dynamic", grp: "cmp", ui: "history", keys: ["dynamic_price_entity", "dynamic_surcharge", "dynamic_vat", "dynamic_base_fee", "spot_online"], opt: true, any: true },
+    { id: "offer", grp: "cmp", ui: "euro", keys: ["offer_price", "offer_base_fee"], opt: true, any: true },
   ], fields: [
     { k: "price", t: "num", unit: "ct/kWh", min: 0, max: 200, step: 0.01, def: 30, help: true, ent: "price" },
     { k: "feed_in", t: "num", unit: "ct/kWh", min: 0, max: 200, step: 0.01, def: 8, help: true, ent: "price" },
@@ -455,6 +455,7 @@ dialog.set-dlg::backdrop{background:rgba(0,0,0,.35)}
 .st-dh{display:flex;align-items:center;gap:10px;padding:12px 12px 4px 18px}
 .st-dh h3{flex:1;min-width:0;margin:0;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .set.st-indlg{display:flex;flex-direction:column;gap:16px;max-width:none;width:100%;margin:0;padding:8px 18px 18px;overflow:auto;min-height:0}
+.st-indlg .st-intro{margin:0;color:var(--mute);font-size:13px}
 .st-indlg h4{margin:4px 0 -4px;padding-top:14px;border-top:1px solid var(--rule);font-size:14px;font-weight:600}
 .st-indlg .ep-pop{position:static;margin-top:4px;box-shadow:none}
 .st-indlg .ep-pop ul{max-height:240px}
@@ -736,8 +737,8 @@ export class SettingsView {
 
   // The line under the title and the jump bar: what is missing, and where.
   _intro() {
-    const t = this.t, gaps = SECTIONS.map((s) => this._sum(s)).filter(([, gap]) => gap).map(([txt]) => txt);
-    return `<h2>${esc(t("settings"))}</h2><p${gaps.length ? ' class="gap"' : ""}>${esc(gaps.length ? t("set.status.gaps", { list: gaps.join(", ") }) : t("set.status.ok"))}</p>`;
+    const t = this.t, gaps = SECTIONS.map((s) => [s, this._sum(s)]).filter(([, [, gap]]) => gap).map(([s, [txt]]) => `${t(`set.sec.${s.id}`)}: ${txt}`);
+    return `<h2>${esc(t("settings"))}</h2><p${gaps.length ? ' class="gap"' : ""}>${esc(gaps.length ? t("set.status.gaps", { list: gaps.join("; ") }) : t("set.status.ok"))}</p>`;
   }
 
   _jump() {
@@ -817,7 +818,7 @@ export class SettingsView {
     const t = this.t;
     if (s.id === "loads") return this._loads(s);
     if (s.list) {
-      return `<div class="st-grid">${(this.draft[s.list] || []).map((id) => this._deviceTile(s, id)).join("")}${s.id === "sun" && (this.draft.pv_power?.length || this.draft.balcony_pv) ? this.forecast.tile() : ""}${this._addTile(`${s.id}|+`, t(`set.tile.add.${s.list}`), t(s.list === "switched" ? "set.tile.pickSwitch" : "set.tile.pick"))}${(s.tiles || []).map((x) => this._tile(s, x)).join("")}</div>`;
+      return `<div class="st-grid">${(this.draft[s.list] || []).map((id) => this._deviceTile(s, id)).join("")}${this._addTile(`${s.id}|+`, t(`set.tile.add.${s.list}`), t(s.list === "switched" ? "set.tile.pickSwitch" : "set.tile.pick"))}${s.id === "sun" && (this.draft.pv_power?.length || this.draft.balcony_pv) ? this.forecast.tile(!this.draft.pv_power?.length) : ""}${(s.tiles || []).map((x) => this._tile(s, x)).join("")}</div>`;
     }
     const groups = (s.groups || [null]).map((g) => {
       // The storage's own forecast belongs to its modules.
@@ -825,7 +826,7 @@ export class SettingsView {
       return [g, s.tiles.filter((x) => !g || x.grp === g).map((x) => this._tile(s, x)).join("") + bank];
     }).filter(([, tiles]) => tiles);
     // A single part needs no heading (the balcony without a storage).
-    return groups.map(([g, tiles]) => `${g && (s.id !== "balcony" || groups.length > 1) ? `<h4>${esc(t(`set.grp.${g}`))}</h4>` : ""}<div class="st-grid">${tiles}</div>`).join("");
+    return groups.map(([g, tiles]) => `${g && (s.id !== "balcony" || groups.length > 1) ? `<h4>${esc(t(`set.grp.${g}`))}</h4>${this._maybe(`set.gtext.${s.id}.${g}`) ? `<p class="st-gp">${esc(t(`set.gtext.${s.id}.${g}`))}</p>` : ""}` : ""}<div class="st-grid">${tiles}</div>`).join("");
   }
 
   _section(s) {
@@ -1051,7 +1052,7 @@ export class SettingsView {
       const v = d[k] ?? f.def;
       return v == null ? null : { val: `${Number(v).toLocaleString(this._locale, { maximumFractionDigits: 2 })} ${unitText(f)}`, meta: t("set.tile.fixed") };
     }
-    if (f.t === "seg") return { val: t(`set.seg.${k}.${d[k] ?? f.def}`), meta: t("set.tile.fixed") };
+    if (f.t === "seg") return { val: t(`set.seg.${k}.${d[k] ?? f.def}`), meta: k === "balance_source" ? t(`set.tile.src.${d[k] ?? f.def}`) : "" };
     if (f.t === "bool" || f.t === "zaentry") return null;
     if (f.t === "tariffs") return d.tariffs?.length ? { val: t("set.tf.n", { n: d.tariffs.length }), meta: t("set.tf.since", { d: d.tariff_from ? this._day(d.tariff_from) : "–" }) } : null;
     const id = f.multi ? d[k]?.[0] : d[k];
@@ -1074,6 +1075,12 @@ export class SettingsView {
     return v == null ? plain : { val: t(`set.tile.${read[1]}.${v ? "on" : "off"}`), long: read[1] !== "plug" };
   }
 
+  // The text of a key, or null where there is none.
+  _maybe(key) { const v = this.t(key); return v === key ? null : v; }
+
+  // What an empty optional tile is good for; "Optional" where nothing more is said.
+  _opt(s, tile) { return this._maybe(`set.opt.${s.id}.${tile.id}`) || this.t("set.tile.optional"); }
+
   _tile(s, tile) {
     const fields = this._fields(tile);
     if (!fields.length) return "";
@@ -1087,13 +1094,13 @@ export class SettingsView {
     if (tile.id === "modules") name = d.names?.[d.balcony_pv] || name;
     if (tile.id === "car_soc" && d.ev_soc) name = d.names?.[d.ev_power] || this._carDevice() || name;
     // A number with a default (the surcharge) alone does not make an optional tile set up.
-    if (tile.opt && !err && !tile.keys.some((k) => FIELDS[k].def == null && this._stored(k))) return this._addTile(key, tile.add ? t(`set.tile.add.${tile.id}`) : name, t("set.tile.optional"), icon);
+    if (tile.opt && !err && !tile.keys.some((k) => FIELDS[k].def == null && this._stored(k))) return this._addTile(key, tile.add ? t(`set.tile.add.${tile.id}`) : name, this._opt(s, tile), icon);
     // The first field speaks for the tile; where any of them may (any), the first one that is set.
     const main = tile.any || tile.opt ? fields.find((f) => this._stored(f.k)) || fields.find((f) => f.def != null) || fields[0] : fields[0];
     const r = this._reading(main.k);
-    const gap = fields.some((f) => this._missing(f)) ? "set.tile.missing" : [...fields.map((f) => f.k), ...extra].some((k) => this._gone(k)) ? "set.tile.gone" : null;
+    const gap = fields.some((f) => this._missing(f)) ? (fields.find((f) => this._missing(f)).kind ? "set.tile.pick" : "set.tile.missing") : [...fields.map((f) => f.k), ...extra].some((k) => this._gone(k)) ? "set.tile.gone" : null;
     // Nothing chosen and nothing needed: an open place, not a finished tile.
-    if (!r && !err && !gap) return tile.start ? this._addTile(key, t(`set.tile.add.${tile.id}`), t("set.tile.pick")) : this._addTile(key, name, t("set.tile.optional"), icon);
+    if (!r && !err && !gap) return tile.start ? this._addTile(key, t(`set.tile.add.${tile.id}`), t("set.tile.pick")) : this._addTile(key, name, this._opt(s, tile), icon);
     const sub = tile.sub && r && this._visible(FIELDS[tile.sub]) && this._reading(tile.sub);
     const meta = err ? ["st-err", errText(t, this.errors[err], FIELDS[err])] : gap ? ["st-gap", t(gap)] : r ? sub ? ["st-two", t(`set.tile.sub.${tile.sub}`, { v: sub.val })] : ["", r.meta] : ["", ""];
     return `<button type="button" class="st-tile${err ? " bad" : ""}" data-tile="${esc(key)}" aria-haspopup="dialog"><i></i><span class="st-body"><span class="st-head">${icon}<b>${esc(name)}</b></span>`
@@ -1250,7 +1257,7 @@ export class SettingsView {
       title = t(`set.tile.add.${d.s.list}`);
       body = `<div class="ep">${this._pop(FIELDS[d.s.list])}</div>`;
     } else if (d.forecast) {
-      title = t("fc.title");
+      title = t(d.s.id === "balcony" ? "set.f.balcony_forecast" : "fc.title");
       body = d.s.id === "balcony" ? this.forecast.bankBody() : this.forecast.body();
     } else if (d.groupList) {
       title = t("set.groups");
@@ -1266,9 +1273,11 @@ export class SettingsView {
     } else {
       title = t(`set.tile.${d.s.id}.${d.tile.id}`);
       const fields = this._fields(d.tile), adv = fields.filter((f) => f.adv);
-      body = fields.filter((f) => !f.adv).map((f) => this._field(f)).join("");
+      // Some dialogs need a sentence first: what the fields have to do with each other.
+      const intro = { "grid.limit": true, "car.power": !this.draft.ev_current }[`${d.s.id}.${d.tile.id}`] && this._maybe(`set.intro.${d.s.id}.${d.tile.id}`);
+      body = (intro ? `<p class="st-intro">${esc(intro)}</p>` : "") + fields.filter((f) => !f.adv).map((f) => this._field(f)).join("");
       // Rarely needed fields are folded away, unless one of them is in use or wrong.
-      const open = d.advOpen ?? adv.some((f) => this.errors[f.k] || Number(this.draft[f.k] ?? f.def) !== f.def);
+      const open = d.advOpen ?? adv.some((f) => this.errors[f.k] || (f.def == null ? this._stored(f.k) : Number(this.draft[f.k] ?? f.def) !== f.def));
       if (adv.length) body += `<details class="more adv"${open ? " open" : ""}><summary>${esc(t("set.adv"))} ${uiIcon("chev", 16)}</summary>${adv.map((f) => this._field(f)).join("")}</details>`;
     }
     this.modal.setAttribute("aria-label", title);

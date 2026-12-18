@@ -63,13 +63,15 @@ export class ForecastTile {
     return { saved, kwh: saved ? this.data.tomorrow_kwh : known.length ? known.reduce((a, s) => a + s.tomorrow_kwh, 0) : null };
   }
 
-  tile() {
+  // balconyOnly: there is no PV system, the forecast is for the balcony modules.
+  tile(balconyOnly = false) {
     if (!this.data) return "";
     const t = this.ctx.t, picked = this._picked, n = picked.length, { kwh } = n ? this._tomorrow(picked) : {};
     const val = !n ? esc(t("fc.none")) : `${esc(this.ctx.kwh(kwh))}${kwh != null ? ` <small>${esc(t("fc.tomorrow"))}</small>` : ""}`;
     const doubled = this._doubled(picked), meta = !n ? t("fc.choose") : doubled ? t("fc.added", { n }) : n > 1 ? t("fc.many", { n }) : picked[0].name;
+    const note = balconyOnly && n ? `${meta} · ${t("fc.forBalcony")}` : meta;
     return `<button type="button" class="st-tile" data-tile="sun|fc" aria-haspopup="dialog"><i></i><span class="st-body"><span class="st-head">${uiIcon("sun", 18)}<b>${esc(t("fc.title"))}</b></span>`
-      + `<span class="st-foot"><span class="st-val">${val}</span><span class="st-meta${!n || doubled ? " st-gap" : ""}">${esc(meta)}</span></span></span></button>`;
+      + `<span class="st-foot"><span class="st-val">${val}</span><span class="st-meta${!n || doubled ? " st-gap" : ""}">${esc(note)}</span></span></span></button>`;
   }
 
   // The storage's own modules take one forecast, told per system where an integration holds several.
@@ -82,11 +84,11 @@ export class ForecastTile {
   bankTile(error) {
     if (!this.data) return "";
     const t = this.ctx.t, { id, hit } = this._bankPick();
-    if (!id) return `<button type="button" class="st-tile" data-tile="balcony|fc" aria-haspopup="dialog"><i></i><span class="st-body"><span class="st-head">${uiIcon("sun", 18)}<b>${esc(t("fc.title"))}</b></span>`
+    if (!id) return `<button type="button" class="st-tile" data-tile="balcony|fc" aria-haspopup="dialog"><i></i><span class="st-body"><span class="st-head">${uiIcon("sun", 18)}<b>${esc(t("set.f.balcony_forecast"))}</b></span>`
       + `<span class="st-foot"><span class="st-val">${esc(t("fc.none"))}</span><span class="st-meta">${esc(t("set.tile.optional"))}</span></span></span></button>`;
     const name = hit ? [hit.name, hit.title].filter((x, i, a) => x && a.indexOf(x) === i).join(" · ") : this.ctx.hass().states[id]?.attributes.friendly_name || id;
     const val = hit?.tomorrow_kwh != null ? `${esc(this.ctx.kwh(hit.tomorrow_kwh))} <small>${esc(t("fc.tomorrow"))}</small>` : esc(t("fc.noData"));
-    return `<button type="button" class="st-tile${error ? " bad" : ""}" data-tile="balcony|fc" aria-haspopup="dialog"><i></i><span class="st-body"><span class="st-head">${uiIcon("sun", 18)}<b>${esc(t("fc.title"))}</b></span>`
+    return `<button type="button" class="st-tile${error ? " bad" : ""}" data-tile="balcony|fc" aria-haspopup="dialog"><i></i><span class="st-body"><span class="st-head">${uiIcon("sun", 18)}<b>${esc(t("set.f.balcony_forecast"))}</b></span>`
       + `<span class="st-foot"><span class="st-val">${val}</span><span class="st-meta">${esc(name)}</span></span></span></button>`;
   }
 
