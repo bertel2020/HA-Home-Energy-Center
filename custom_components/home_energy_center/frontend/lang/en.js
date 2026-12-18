@@ -424,7 +424,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "set.notSaved": ({ list }) => `Not saved: ${list}`, "set.check": "Please check the marked fields.",
   "set.saveFail": ({ e }) => `Saving failed: ${e}`,
   "set.sum.grid": "grid power", "set.sum.gridHouse": "grid and house power", "set.sum.miss": ({ l }) => `${l} missing`, "set.sum.gone": ({ l }) => `entity for “${l}” not found`, "set.tile.gone": "Entity not found", "set.sum.optional": "optional",
-  "set.sum.steers": "steers the wallbox", "set.sum.measures": "measures only", "set.sum.dyn": "market price",
+  "set.sum.steers": "steers the wallbox", "set.sum.measures": "measures only", "set.sum.dyn": "dynamic tariff", "set.sum.past": "earlier tariffs", "set.sum.offer": "fixed offer",
   "set.grp.box": "Wallbox", "set.grp.car": "Car", "set.grp.ctl": "Wallbox control", "set.f.ev_name": "Car name",
   "set.need.ev_soc": "Without the charge level the Home Energy Center plans no charging.", "set.need.ev_capacity": "Without the battery size the Home Energy Center cannot work out charging times.",
   "set.sign.grid_invert.pos": "Right now that means: drawing from the grid.", "set.sign.grid_invert.neg": "Right now that means: feeding into the grid.", "set.sign.grid_invert.zero": "Right now that means: hardly any exchange with the grid.",

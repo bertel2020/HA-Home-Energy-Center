@@ -437,7 +437,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "set.notSaved": ({ list }) => `Nicht gespeichert: ${list}`, "set.check": "Bitte die markierten Felder prüfen.",
   "set.saveFail": ({ e }) => `Speichern fehlgeschlagen: ${e}`,
   "set.sum.grid": "Netzleistung", "set.sum.gridHouse": "Netz- und Hausleistung", "set.sum.miss": ({ l }) => `${l} fehlt`, "set.sum.gone": ({ l }) => `Entität für „${l}“ nicht gefunden`, "set.tile.gone": "Entität nicht gefunden", "set.sum.optional": "optional",
-  "set.sum.steers": "steuert die Wallbox", "set.sum.measures": "misst nur", "set.sum.dyn": "Börsenpreis",
+  "set.sum.steers": "steuert die Wallbox", "set.sum.measures": "misst nur", "set.sum.dyn": "Dynamischer Tarif", "set.sum.past": "Frühere Tarife", "set.sum.offer": "Festpreis-Angebot",
   "set.grp.box": "Wallbox", "set.grp.car": "Auto", "set.grp.ctl": "Wallbox steuern", "set.f.ev_name": "Name des Autos",
   "set.need.ev_soc": "Ohne Ladestand plant das Home Energy Center keine Ladung.", "set.need.ev_capacity": "Ohne Akkukapazität kann das Home Energy Center keine Ladezeit rechnen.",
   "set.sign.grid_invert.pos": "Das heißt gerade: Bezug aus dem Netz.", "set.sign.grid_invert.neg": "Das heißt gerade: Einspeisung ins Netz.", "set.sign.grid_invert.zero": "Das heißt gerade: kaum Austausch mit dem Netz.",

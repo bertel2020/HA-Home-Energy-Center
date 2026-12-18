@@ -1155,7 +1155,7 @@ export class SettingsView {
       return bare ? [t("set.sum.needPower", { l: this._shown(bare) }), true] : list(n("switched") && t("set.sum.devices", { n: n("switched") }));
     }
     const price = d.price_entity ? t("set.sum.priceSensor") : `${Number(d.price ?? 30).toLocaleString(this._locale, { maximumFractionDigits: 2 })} ct/kWh`;
-    return list(price, d.dynamic_price_entity && t("set.sum.dyn"));
+    return list(price, d.tariffs?.length && t("set.sum.past"), d.dynamic_price_entity && t("set.sum.dyn"), d.offer_price != null && t("set.sum.offer"));
   }
 
   // ---------- the dialog of a tile ----------
