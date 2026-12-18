@@ -2131,8 +2131,13 @@ class HomeEnergyCenterPanel extends HTMLElement {
 
   // One PV system's name: the own storage's modules, the balcony plant or what it is called.
   // The tile of a PV system, when the map has one: its name then opens that sheet.
-  _pvStation(i) { return i >= 0 ? this._station(`pv${i}`) : null; }
-  _pvOpen(i, inner) { return this._pvStation(i) ? `<button type="button" class="lk" data-act="station" data-k="pv${i}">${inner}</button>` : inner; }
+  // The balcony modules have no tile of their own: they belong to the storage's tile.
+  _pvKey(i) {
+    if (i < 0) return null;
+    if (this._station(`pv${i}`)) return `pv${i}`;
+    return this._data?.sources?.pv?.[i]?.balcony && this._station("bal") ? "bal" : null;
+  }
+  _pvOpen(i, inner) { const k = this._pvKey(i); return k ? `<button type="button" class="lk" data-act="station" data-k="${k}">${inner}</button>` : inner; }
 
   _pvLabel(p) {
     return p.own ? t("n.bankPv") : p.balcony && !p.named ? t("n.bal") : p.name;
@@ -2198,8 +2203,8 @@ class HomeEnergyCenterPanel extends HTMLElement {
       const parts = by ? sys.map((s) => ({ s, v: by[s.id] || 0 })).filter((u) => u.v >= 0.05).sort((a, b) => b.v - a.v) : [];
       if (parts.length > 1) {
         const top = parts[0].v, known = parts.reduce((a, u) => a + u.v, 0);
-        body += `<h4>${esc(t("pt.pvParts"))}</h4><ul class="gmembers">${parts.map(({ s, v }) => `<li style="--c:var(--${this._pvColor(sys.indexOf(s))})"><${this._pvStation(sys.indexOf(s)) ? `button type="button" data-act="station" data-k="pv${sys.indexOf(s)}"` : 'div class="gm"'}><span class="ic">${icon(ICONS[s.sym] ? s.sym : guessPv(s.name, s.id))}</span><span class="nm">${esc(s.name)}</span><b>${esc(kwh(v))}</b>`
-          + `<span class="bar" aria-hidden="true"><i style="width:${(v / top * 100).toFixed(1)}%"></i></span><small>${esc(this._pc(v / known))}</small></${this._pvStation(sys.indexOf(s)) ? "button" : "div"}></li>`).join("")}</ul>`
+        body += `<h4>${esc(t("pt.pvParts"))}</h4><ul class="gmembers">${parts.map(({ s, v }) => `<li style="--c:var(--${this._pvColor(sys.indexOf(s))})"><${this._pvKey(sys.indexOf(s)) ? `button type="button" data-act="station" data-k="${this._pvKey(sys.indexOf(s))}"` : 'div class="gm"'}><span class="ic">${icon(ICONS[s.sym] ? s.sym : guessPv(s.name, s.id))}</span><span class="nm">${esc(s.name)}</span><b>${esc(kwh(v))}</b>`
+          + `<span class="bar" aria-hidden="true"><i style="width:${(v / top * 100).toFixed(1)}%"></i></span><small>${esc(this._pc(v / known))}</small></${this._pvKey(sys.indexOf(s)) ? "button" : "div"}></li>`).join("")}</ul>`
           + (p.pv_kwh - known > Math.max(1, p.pv_kwh * 0.03) ? `<p class="sub">${esc(t("pt.pvPartsGap"))}</p>` : "");
       }
     } else if (kind === "bat") {
