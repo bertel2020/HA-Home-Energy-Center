@@ -3684,7 +3684,8 @@ class HomeEnergyCenterPanel extends HTMLElement {
       // A band can carry its name above the chart, centred on it (at an edge, kept inside).
       // On a phone, names that would run into each other stand in two rows.
       + bands.filter((b) => b.label).map((b) => ({ b, c: (b.a + b.z) / 2 / n })).sort((x, y) => x.c - y.c).map(({ b, c }, i, all) => {
-        const up = i && c - all[i - 1].c < 0.36 && !all[i - 1].up;
+        // The top-left corner holds the scale maximum, so a name centred in the first third goes up a row too.
+        const up = i ? c - all[i - 1].c < 0.36 && !all[i - 1].up : c < 0.3;
         all[i].up = up;
         return `<span class="bdl ${b.cls}${up ? " up" : ""}${c < 0.12 ? " s" : c > 0.88 ? " e" : ""}" style="left:${(c * 100).toFixed(2)}%" aria-hidden="true">${esc(b.label)}</span>`;
       }).join("")
