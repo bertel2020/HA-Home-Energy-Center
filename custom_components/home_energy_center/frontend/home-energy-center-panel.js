@@ -2213,8 +2213,8 @@ class HomeEnergyCenterPanel extends HTMLElement {
         today && left != null ? this._stat(t("ahead.still"), this._kwh(left)) : "",
         fc != null ? this._stat(t("ahead.fcDay"), this._kwh(fc)) : "",
         peak ? this._stat(t("ahead.peak"), this._fmt(peak.s.pv_total), t("hour", { h: peak.e.hour })) : "",
-        !today && house > 0 ? this._stat(t("ahead.use"), this._kwh(house)) : "",
-        !today && house > 0 ? this._stat(t("n.gridIn"), this._kwh(sum((s) => s.grid_to_house)), t("chart.own", { p: Math.round((sum((s) => s.pv_to_house + s.battery_to_house) / house) * 100) })) : "",
+        !today && house > 0 ? this._stat(t("ahead.use"), this._kwh(house), t("chart.own", { p: Math.round((sum((s) => s.pv_to_house + s.battery_to_house) / house) * 100) })) : "",
+        !today && house > 0 ? this._stat(t("n.gridIn"), this._kwh(sum((s) => s.grid_to_house))) : "",
       ];
       return {
         title: t(today ? "ahead.sunToday" : "ahead.sunTom"), ic: "sun", col: "pv",
