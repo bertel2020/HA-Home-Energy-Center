@@ -33,7 +33,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "banner.title": "Grid meter offline.", "banner.est": "Values from the home meter, sources estimated.", "banner.none": "Without a home meter, consumption can't be calculated.",
 
   "n.sun": "Solar", "n.bat": "Battery", "n.batOut": "Battery discharging", "n.bal": "Balcony solar", "n.bankPv": "Balcony modules", "bank.mods": "modules", "bank.modsTitle": "Modules", "tiles.toHouse": "to the home", "tiles.fromHouse": "from the home", "n.batIn": "Battery charging", "n.balIn": "Balcony storage charging", "n.grid": "Grid", "n.gridEst": "Grid, estimated",
-  "n.gridIn": "Grid import", "n.feedIn": "Feed-in", "n.car": "Car", "n.consumers": "Consumers", "n.house": "Home",
+  "chart.total": "Total", "n.gridIn": "Grid import", "n.feedIn": "Feed-in", "n.car": "Car", "n.consumers": "Consumers", "n.house": "Home",
   "n.rest": "Other consumption", "n.restShort": "Rest", "n.more": ({ n }) => `More (${n})`, "n.moreShort": "More", "n.wallbox": "Wallbox",
   estimated: "estimated", na: "unavailable", offline: "offline", now: "now", target: "target",
 

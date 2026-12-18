@@ -169,6 +169,7 @@ button.kpi:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .hvt b{display:block;font-weight:600;margin-bottom:3px}
 .hvt span{display:flex;align-items:center;gap:7px;color:var(--mute);white-space:nowrap}
 .hvt span i{flex:none;width:8px;height:8px;border-radius:2px;background:var(--c)}
+.hvt span.sum{padding-top:4px;margin-top:2px;border-top:1px solid var(--line,rgba(128,128,128,.25));color:var(--ink);font-weight:600}
 .hvt em{margin-left:auto;padding-left:16px;font-style:normal;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
 .hvt small{display:block;margin-top:4px;padding-top:4px;border-top:1px solid var(--rule);color:var(--mute);font-size:12px}
 .hvg{position:fixed;z-index:19;pointer-events:none}
@@ -1650,7 +1651,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
   }
 
   _tipHtml(title, rows, foot = "") {
-    return `<b>${esc(title)}</b>${rows.map(([c, l, v]) => `<span><i style="--c:var(--${c})"></i>${esc(l)}<em>${esc(v)}</em></span>`).join("")}${foot ? `<small>${esc(foot)}</small>` : ""}`;
+    return `<b>${esc(title)}</b>${rows.map(([c, l, v]) => c === "sum" ? `<span class="sum">${esc(l)}<em>${esc(v)}</em></span>` : `<span><i style="--c:var(--${c})"></i>${esc(l)}<em>${esc(v)}</em></span>`).join("")}${foot ? `<small>${esc(foot)}</small>` : ""}`;
   }
 
   _hover() {
@@ -3677,6 +3678,11 @@ class HomeEnergyCenterPanel extends HTMLElement {
         const rows = (single ? [[single[0], t(single[1]), x.sun], ...(down ? [[down[0], t(down[1]), x.exp]] : [])] : [["pv", t("n.sun"), x.sun], ["bat", t("n.bat"), x.bat], ["grid", t("n.grid"), x.grid], ["ret", t("n.feedIn"), x.exp]])
           .filter((r) => r[2] > 0.0005).map(([c, l, v]) => [c, l, kwh(v)]);
         // An hour's kWh is its mean kW.
+        // The sum of what the house used, when it came from more than one source.
+        if (!single && rows.filter((r) => r[0] !== "ret").length > 1 && tot > 0.0005) {
+          const at = rows.findIndex((r) => r[0] === "ret");
+          rows.splice(at < 0 ? rows.length : at, 0, ["sum", t("chart.total"), kwh(tot)]);
+        }
         if (path && line[i] > 0.0005) rows.unshift(["pvl", t("chart.pvPower"), this._fmt(line[i] * 1000)]);
         return { html: this._tipHtml(tip(i) + (x.fc ? ` · ${t("bat.forecast")}` : ""), rows.length ? rows : [["rule", t("n.house"), kwh(0)]], own && tot > 0 ? t("chart.own", { p: Math.round((x.sun + x.bat) / tot * 100) }) : "") };
       },
