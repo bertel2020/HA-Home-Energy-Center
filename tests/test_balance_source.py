@@ -269,7 +269,7 @@ async def test_a_missing_zeitarchiv_is_not_tried_again_every_few_seconds(hass: H
     other = MockConfigEntry(domain="zeitarchiv", state=ConfigEntryState.LOADED)
     other.runtime_data = SimpleNamespace(client=client)
     other.add_to_hass(hass)
-    assert src.key(conf)[-1] is True  # it is there now: another balance
+    assert src.key(conf)[-1] == other.entry_id  # it is there now: another balance
     await src.async_supply(conf, start, end)
     assert src.fails == 0 and client.calls  # asked at once, not after the wait
 
