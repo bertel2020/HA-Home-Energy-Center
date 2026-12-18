@@ -2022,6 +2022,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
   // Where a part of a mix leads: the sheet of that source or sink ("to" is pv, bat, grid, feed or house); not to the sheet that is open.
   _target(to) {
     if (!to) return null;
+    if (to.includes(":")) return to !== this._sheetK ? to : null; // a full sheet key, e.g. "pt:pv" of the balance
     const own = (k) => (this._station(k) ? k : null);
     const k = { pv: "td:pv", house: "td:house", feed: "td:feed", grid: own("grid") || "td:grid", bat: own("bat") || own("bal") || "td:bat" }[to];
     return k && k !== this._sheetK ? k : null;
@@ -2190,7 +2191,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       body = one("ev") + stats([this._stat(t("bal.ev"), this._evMin(p) + kwh(p.ev_kwh), [this._evWithout(p), mean("ev")].filter(Boolean).join(" · ")), p.ev_cost_eur != null ? this._stat(t("pt.cost"), this._money(p.ev_cost_eur)) : "", ...figures("ev")]);
     } else {
       const sum = (key) => rows.reduce((a, r) => a + (r[key] || 0), 0);
-      const mix = this._mix([["n.sun", "pv", "sun"], ["n.bat", "bat", "bat"], ["n.grid", "grid", "grid"]].map(([n, c, k]) => ({ n: t(n), c, w: Math.round(sum(k) * 1000) })));
+      const mix = this._mix([["n.sun", "pv", "sun"], ["n.bat", "bat", "bat"], ["n.grid", "grid", "grid"]].map(([n, c, k]) => ({ n: t(n), c, w: Math.round(sum(k) * 1000), to: `${scope}:${c}` })));
       // What each device with a count used today or this month, most first.
       const leaves = (c) => (c.members ? c.members.flatMap(leaves) : [c]);
       const used = x.devices ? (this._model?.consumers || []).flatMap(leaves).map((c) => ({ c, n: this._hist?.consumer_energy?.[c.id] }))
