@@ -607,3 +607,18 @@ async def test_a_reading_for_another_entry_ends_when_the_entry_changes(hass: Hom
     await src.async_supply({**conf, "za_entry": other.entry_id}, datetime(2026, 1, 1, tzinfo=TZ), dt_util.now())
     await asyncio.sleep(0)
     assert old.cancelled() and src._task is not old
+
+
+async def test_a_refresh_reads_the_closed_months_anew(hass: HomeAssistant, freezer) -> None:
+    """Kept for good, but the person can ask for all of it again: nothing is taken from memory or from the store then."""
+    client = Counters()
+    c = await _setup(hass, freezer, {**COUNTERS, "balance_source": "zeitarchiv"}, client)
+    await c.async_balance()
+    src = c.source
+    closed = [k for k, m in src._months.items() if m.get("closed")]
+    assert closed and client.calls
+    src.refresh()
+    assert not src._months and src._skip_saved and src._task is None
+    client.calls.clear()
+    await src.async_supply({**COUNTERS, "balance_source": "zeitarchiv"}, datetime(2026, 1, 1, tzinfo=TZ), dt_util.now())
+    assert client.calls  # read again, the closed ones too

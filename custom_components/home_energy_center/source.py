@@ -65,7 +65,7 @@ RECENT_S = 600  # a month that is not over is read again after this
 TOP_UP_OVERLAP_H = 3
 FULL_S = 6 * 3600
 CLOSED_AFTER = timedelta(days=2)  # a month this long over is kept for good
-CLOSED_KEEP_S = 30 * 86400  # and read anew after this
+CLOSED_KEEP_S = float("inf")  # a closed month is kept for good; "read Zeitarchiv anew" in the panel asks for it again
 RETRY_S, RETRY_MAX_S = 20, 900  # after a failure; doubles with every one in a row
 STORE_VERSION = 1
 FAILED = ("offline", "busy", "auth", "outdated", "setup")
@@ -444,6 +444,12 @@ class Source:
         self._failed_at = float("-inf")
         self._skip_saved = True
         self._months = {k: m for k, m in self._months.items() if not m.get("closed")}
+
+    def refresh(self) -> None:
+        """Read everything anew, the closed months too: what Zeitarchiv counts may have changed behind them."""
+        self.stop()
+        self.retry()
+        self._months = {}
 
     def info(self) -> dict[str, Any]:
         """For a bug report: how Zeitarchiv answered, without any entity."""

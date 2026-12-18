@@ -369,7 +369,8 @@ async def ws_balance_period(
     connection.send_result(msg["id"], await coordinator.async_balance_period(msg["unit"], msg["offset"]))
 
 
-@websocket_api.websocket_command({vol.Required("type"): WS_BALANCE_YEARS, vol.Optional("retry", default=False): bool})
+@websocket_api.websocket_command({vol.Required("type"): WS_BALANCE_YEARS, vol.Optional("retry", default=False): bool,
+                                  vol.Optional("refresh", default=False): bool})
 @websocket_api.async_response
 async def ws_balance_years(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
@@ -379,7 +380,8 @@ async def ws_balance_years(
     if coordinator is None:
         connection.send_result(msg["id"], {"available": False, "reason": "not_loaded"})
         return
-    connection.send_result(msg["id"], await coordinator.async_balance_years(msg["retry"]))
+    # Reading everything anew asks Zeitarchiv for all years: for an administrator only.
+    connection.send_result(msg["id"], await coordinator.async_balance_years(msg["retry"], msg["refresh"] and connection.user.is_admin))
 
 
 @websocket_api.websocket_command({vol.Required("type"): WS_SESSIONS})

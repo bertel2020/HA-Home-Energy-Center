@@ -39,7 +39,7 @@ MAX_YEARS = 50
 STORE_VERSION = 1
 CLOSED_AFTER = (1, 8)  # a year counts as closed from 8 January on: its last hours have reached Zeitarchiv by then
 OWN_KEEP_S = 3600  # where the own statistics begin can move when history is imported
-CLOSED_KEEP_S = 30 * 86400  # a closed year is read anew after this
+CLOSED_KEEP_S = float("inf")  # a closed year is kept for good; "read Zeitarchiv anew" in the panel asks for it again
 MONTH = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
 
 HELD = ("offline", "busy", "auth")  # no answer this time: what was read before still holds
@@ -234,9 +234,9 @@ class Archive:
             "read_seconds_ago": round(time.monotonic() - self._at) if self._until and self._at > 0 else None,
         }
 
-    def retry(self) -> None:
-        """Ask again at the next load, unless all went well: the person pressed retry."""
-        if self.state != "ok" or self.partial:
+    def retry(self, force: bool = False) -> None:
+        """Ask again at the next load, unless all went well: the person pressed retry. `force`: also then, and not from what was kept."""
+        if force or self.state != "ok" or self.partial:
             self._at = float("-inf")
             self._skip_saved = True  # what was kept may be the reason it went wrong
             self._retry_asked = True

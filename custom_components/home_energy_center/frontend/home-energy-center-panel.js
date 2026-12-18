@@ -1109,6 +1109,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       else if (a === "year") { this._per = "year"; this._off = Math.max(0, Number(this._bal.year_label) - Number(b.dataset.y)); this._renderPeriod(); this.shadowRoot.getElementById("bi").scrollIntoView({ block: "start" }); this.shadowRoot.querySelector('#per [data-k="year"]')?.focus({ preventScroll: true }); }
       else if (a === "mx") { this._mx = b.dataset.k; this._renderYears(); }
       else if (a === "tar-retry") { this._tarAt = 0; this._loadTariff(); }
+      else if (a === "years-refresh") { this._years = null; this._yearsRefresh = true; this._balPer = {}; this._renderPeriod(); }
       else if (a === "years-retry") { this._years = null; this._yearsRetry = true; this._renderPeriod(); }
       else if (a === "step") { this._off = Math.max(0, this._off - Number(b.dataset.d)); this._renderPeriod(); }
       else if (a === "csv") this._csv();
@@ -3740,7 +3741,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     this._yearsFail = false;
     this._renderYears();
     try {
-      const r = await this._hass.callWS({ type: "home_energy_center/balance_years", retry: this._yearsRetry === true });
+      const r = await this._hass.callWS({ type: "home_energy_center/balance_years", retry: this._yearsRetry === true, refresh: this._yearsRefresh === true });
       if (r.available) this._years = r;
       else this._yearsFail = true;
     } catch (err) {
@@ -3749,6 +3750,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     } finally {
       this._yearsBusy = false;
       this._yearsRetry = false;
+      this._yearsRefresh = false;
     }
     // Loaded anew meanwhile: the balance has newer hours, so the years are read again.
     if (kept !== this._balPer) this._years = null;

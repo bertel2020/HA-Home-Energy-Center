@@ -79,6 +79,11 @@ function missing(state, admin) {
   return admin && (state === "setup" || state === "outdated" || state === "auth") ? `<p class="srcl">${uiIcon("info", 17)}<span>${esc(t(`yrs.${state}`))}</span></p>` : "";
 }
 
+// Closed years are kept for good: an administrator can have them read anew, e.g. after a tariff changed in Zeitarchiv.
+function refreshBtn(state, admin) {
+  return admin && state === "ok" ? `<p class="srcl"><button type="button" class="btn" data-act="years-refresh" title="${esc(t("yrs.refreshTip"))}">${esc(t("yrs.refresh"))}</button></p>` : "";
+}
+
 /** d: the answer of balance_years; measure: pv, house or imp. */
 export function yearsHtml(d, { lang, admin, measure, money, pc, stat }) {
   const ys = d.years, num = (v) => Math.round(v).toLocaleString(lang), kwh = (v) => `${num(v)} kWh`;
@@ -111,7 +116,7 @@ export function yearsHtml(d, { lang, admin, measure, money, pc, stat }) {
     + (filled.length ? `<p class="srcl">${uiIcon("history", 17)}<span>${esc(t("yrs.fill", { list: filled.map((k) => month(k, lang)).join(", ") }))}</span></p>` : "")
     + counterLine(ys.map((y) => y.source), lang);
   let html = `<section class="card"><div class="chead"><div class="cttl"><h3>${esc(saved > 0 ? t("yrs.head", { m: since, x: money(saved) }) : t("yrs.headPlain", { m: since }))}</h3>${sub.length ? `<p class="csub">${esc(sub.join(", "))}</p>` : ""}</div>${info(t("bal.note") + (ranges.length ? t("yrs.note") : ""), t("bal.how"))}</div>`
-    + `<p class="csub">${esc(t("yrs.chart"))}</p><div class="yc">${bars}</div><div class="yl">${legend}</div><div class="stats">${tiles}</div>${src}${zoneNote(d.archive_tz)}${missing(d.archive, admin)}</section>`;
+    + `<p class="csub">${esc(t("yrs.chart"))}</p><div class="yc">${bars}</div><div class="yl">${legend}</div><div class="stats">${tiles}</div>${src}${zoneNote(d.archive_tz)}${missing(d.archive, admin)}${refreshBtn(d.archive, admin)}</section>`;
 
   const rows = [...ys].reverse();
   const th = ["bal.pv", "n.house", "n.gridIn", "n.feedIn"].map((k) => `<th scope="col" class="w">${esc(t(k))}</th>`).join("");

@@ -493,19 +493,37 @@ async def test_closed_years_are_kept_and_not_asked_again(hass: HomeAssistant, fr
     fresh = Archive(hass)
     await fresh.async_load("2024-09")
     assert client.asked == [2024, 2023] and fresh.state == "ok" and "2024-01" in fresh.months and fresh.first_day == date(2023, 11, 21)
-    # After a month it is read anew, and on retry (after a failure) at once.
+    # A month later still nothing: a closed year is kept for good.
     freezer.tick(timedelta(days=31))
     c.longterm.archive._at -= 7 * 3600
     await c.async_balance_years()
     # (The statistics end on 10 March, so March, over by now, is a gap that Zeitarchiv's later years are read for.)
-    assert client.asked == [2024, 2023, 2026, 2025, 2024, 2023]
+    assert client.asked == [2024, 2023, 2026, 2025]
+    # Read anew only when the person asks for it, a retry after a failure included.
     client.error = OSError("gone")
     c.longterm.archive._at -= 7 * 3600
     await c.async_balance_years()  # still holds what was read
     client.error = None
     c.longterm.archive.state = "offline"
     await c.async_balance_years(retry=True)
-    assert client.asked[-2:] == [2024, 2023] and len(client.asked) == 11  # the failing read asked only for 2026
+    assert client.asked[-4:] == [2026, 2025, 2024, 2023]
+
+
+async def test_the_panel_reads_the_closed_years_anew_on_request(hass: HomeAssistant, freezer) -> None:
+    """A tariff changed in Zeitarchiv changes the amounts of years that are kept for good: the person can have them read again."""
+    client = Client()
+    zeitarchiv(hass, client)
+    c = await _setup(hass, freezer, datetime(2024, 9, 1, tzinfo=TZ))
+    await c.async_balance_years()
+    assert client.asked == [2024, 2023]
+    await c.async_balance_years(retry=True)  # all is well: nothing to retry
+    assert client.asked == [2024, 2023]
+    got = await c.async_balance_years(refresh=True)
+    assert client.asked == [2024, 2023, 2024, 2023] and got["archive"] == "ok" and got["years"][0]["year"] == 2023
+    # And once more nothing, until it is asked for again.
+    c.longterm.archive._at -= 7 * 3600
+    await c.async_balance_years()
+    assert client.asked == [2024, 2023, 2024, 2023]
 
 
 async def test_kept_years_of_another_zeitarchiv_are_not_used(hass: HomeAssistant, freezer, hass_storage) -> None:
@@ -807,3 +825,14 @@ async def test_months_of_one_entry_are_not_held_for_another_that_takes_its_place
     archive._at -= 7 * 3600
     await archive.async_load("2026-02")
     assert archive.state == "ok" and archive.months
+
+
+async def test_the_panel_can_ask_for_a_refresh(hass: HomeAssistant, hass_ws_client) -> None:
+    hass.states.async_set("sensor.grid", "100", {"unit_of_measurement": "W", "device_class": "power"})
+    entry = MockConfigEntry(domain=DOMAIN, data={"grid_power": "sensor.grid"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "home_energy_center/balance_years", "refresh": True})
+    assert (await client.receive_json())["result"]["archive"] == "none"
