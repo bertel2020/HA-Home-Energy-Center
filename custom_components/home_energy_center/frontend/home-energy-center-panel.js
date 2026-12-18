@@ -391,7 +391,8 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .sheet h4{font-size:13px;font-weight:600;color:var(--faint);margin:18px 0 8px}
 .sheet .mixbar{display:flex;gap:2px;height:12px;border-radius:6px;overflow:hidden;background:var(--surface-alt)}
 .sheet .mix-trace{display:grid;gap:8px;margin:6px 0 12px}
-.sheet .mix-trace div{display:grid;grid-template-columns:minmax(0,1fr) minmax(32px,.65fr) auto;align-items:center;gap:10px;font-size:14px}
+.sheet .mix-trace :is(div,button){display:grid;grid-template-columns:minmax(0,1fr) minmax(32px,.65fr) auto;align-items:center;gap:10px;font-size:14px}
+.sheet .mixl .lk,.sheet .mix-trace .lk{border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:32px}.sheet .mixl .lk{display:flex;align-items:center;gap:6px}.sheet .mix-trace .lk{width:100%}.sheet .mixl .lk:is(:hover,:focus-visible) span,.sheet .mix-trace .lk:is(:hover,:focus-visible)>span,.sheet .mixl .lk:is(:hover,:focus-visible){text-decoration:underline}
 .sheet .mix-trace svg{width:100%;height:12px;color:var(--c)}
 .sheet .mix-trace b{font:600 14px var(--sans);white-space:nowrap;font-variant-numeric:tabular-nums}
 .sheet .mixbar i{height:100%}
@@ -2018,15 +2019,28 @@ class HomeEnergyCenterPanel extends HTMLElement {
     return series.v.slice(0, series.now).reduce((a, x) => a + (x ?? 0), 0) / 1000;
   }
 
+  // Where a part of a mix leads: the sheet of that source or sink ("to" is pv, bat, grid, feed or house); not to the sheet that is open.
+  _target(to) {
+    if (!to) return null;
+    const own = (k) => (this._station(k) ? k : null);
+    const k = { pv: "td:pv", house: "td:house", feed: "td:feed", grid: own("grid") || "td:grid", bat: own("bat") || own("bal") || "td:bat" }[to];
+    return k && k !== this._sheetK ? k : null;
+  }
+
+  // The parts of a mix (bar and legend, or the arrows); a part with a "to" opens that sheet.
   _mix(parts, trace = false) {
     const tot = parts.reduce((a, p) => a + p.w, 0);
     if (!(tot > 0)) return "";
-    if (trace) return `<div class="mix-trace">${parts.filter((p) => p.w > 0).map((p) =>
-      `<div><span>${esc(p.n)}</span><svg viewBox="0 0 40 12" preserveAspectRatio="none" style="--c:var(--${p.c})" aria-hidden="true">
+    const open = (p, tag, inner, cls = "") => {
+      const k = this._target(p.to);
+      return k ? `<button type="button" class="lk ${cls}" data-act="station" data-k="${esc(k)}">${inner}</button>` : `<${tag}${cls ? ` class="${cls}"` : ""}>${inner}</${tag}>`;
+    };
+    if (trace) return `<div class="mix-trace">${parts.filter((p) => p.w > 0).map((p) => open(p, "div",
+      `<span>${esc(p.n)}</span><svg viewBox="0 0 40 12" preserveAspectRatio="none" style="--c:var(--${p.c})" aria-hidden="true">
         <path d="M1 6H38M32 2L38 6L32 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-      </svg><b>${esc(this._fmt(p.w))}</b></div>`).join("")}</div>`;
+      </svg><b>${esc(this._fmt(p.w))}</b>`, "tr")).join("")}</div>`;
     return `<div class="mixbar" role="img" aria-label="${esc(parts.filter((p) => p.w > 0).map((p) => `${p.n} ${Math.round(p.w / tot * 100)} %`).join(", "))}">${parts.map((p) => `<i style="flex-grow:${p.w};background:var(--${p.c})"></i>`).join("")}</div>`
-      + `<div class="mixl">${parts.map((p) => `<span><i style="--c:var(--${p.c})"></i>${esc(p.n)} <b>${Math.round(p.w / tot * 100)} %</b></span>`).join("")}</div>`;
+      + `<div class="mixl">${parts.map((p) => open(p, "span", `<i style="--c:var(--${p.c})"></i>${esc(p.n)} <b>${Math.round(p.w / tot * 100)} %</b>`)).join("")}</div>`;
   }
 
   // A group's kWh (exact once every device has a counter) and its devices, each opening its own sheet.
@@ -2233,8 +2247,8 @@ class HomeEnergyCenterPanel extends HTMLElement {
         tip: (i) => t("hour", { h: day[i].e.hour }),
       });
       // Into the storage is what the house did not take and did not leave for the grid.
-      const mix = this._mix([["n.house", "accent", toHouse], ["n.bat", "bat", Math.max(0, pv - toHouse - toGrid)], ["n.feedIn", "ret", toGrid]]
-        .map(([n, c, w]) => ({ n: t(n), c, w: Math.round(w * 1000) })));
+      const mix = this._mix([["n.house", "accent", toHouse, "house"], ["n.bat", "bat", Math.max(0, pv - toHouse - toGrid), "bat"], ["n.feedIn", "ret", toGrid, "feed"]]
+        .map(([n, c, w, to]) => ({ n: t(n), c, w: Math.round(w * 1000), to })));
       // With several PV systems (roof, balcony modules, ...): each one's measured hours and its forecast.
       const systems = this._data.sources?.pv || [];
       const perSystem = systems.length < 2 ? "" : (() => {
@@ -2350,7 +2364,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
         + this._mix(hub.mix.map((part) => ({ ...part, n: NAMES[part.c] })), true)
         + `<h4>${esc(t("n.house"))}</h4>` : "")
         + big(s.house, t(s.estimated ? "sh.estHouse" : "sh.useNow"))
-        + `<h4>${esc(t("sh.origin"))}</h4>${this._mix([{ n: NAMES.pv, c: "pv", w: mix.sun }, { n: NAMES.bat, c: "bat", w: mix.battery }, { n: NAMES.grid, c: s.estimated ? "idle" : "grid", w: mix.grid }]) || `<p class="rest">${esc(t("sh.originUnknown"))}</p>`}`
+        + `<h4>${esc(t("sh.origin"))}</h4>${this._mix([{ n: NAMES.pv, c: "pv", w: mix.sun, to: "pv" }, { n: NAMES.bat, c: "bat", w: mix.battery, to: "bat" }, { n: NAMES.grid, c: s.estimated ? "idle" : "grid", w: mix.grid, to: "grid" }]) || `<p class="rest">${esc(t("sh.originUnknown"))}</p>`}`
         + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, "mute", t("n.house"))}` : "")
         + `<div class="stats">${today ? this._stat(t("sh.today"), this._kwh(today.house_kwh), upTo != null ? t("today.upTo", { h: t("hour", { h: upTo }) }) : "") + this._stat(t("sh.autarkyToday"), today.self_sufficiency == null ? "–" : `${Math.round(today.self_sufficiency * 100)} %`) : ""}`
         + (d.cost_rate != null ? this._stat(t(d.cost_rate < 0 ? "kpi.feedEarns" : "sh.gridCosts"), `${this._money(Math.abs(d.cost_rate))}/h`) : "")
@@ -2374,15 +2388,15 @@ class HomeEnergyCenterPanel extends HTMLElement {
           + (b.soc != null ? this._line(st.c, b.soc, null, { aria: t("sh.batAria", { p: `${Math.round(b.soc)} %` }), marks: [{ v: b.soc, html: `<b>${Math.round(b.soc)} %</b>${esc(t("now"))}` }, { v: b.reserve, dn: true, html: esc(t("reserve", { p: `${Math.round(b.reserve)} %` })) }] }, `<span class="res" style="left:${b.reserve}%"></span>`) : "")
           + `<div class="stats">${b.stored_kwh != null ? this._stat(t("sh.stored"), this._kwh(b.stored_kwh, 2)) : ""}${b.hours_left != null && st.state === "discharging" ? this._stat(t("sh.lasts"), this._dur(b.hours_left * 60)) : ""}${b.outlook?.soc_peak_today > (b.soc ?? 100) + 1 ? this._stat(t("sh.todayUpTo"), `${Math.round(b.outlook.soc_peak_today)} %`) : ""}${live && b.temp ? this._stat(t("sh.temp"), `${b.temp.value.toLocaleString(this._lang, { maximumFractionDigits: 1 })} ${b.temp.unit}`) : ""}</div>`
           + (from ? `<h4>${esc(t("sh.chargesFrom"))}</h4>${from}` : "")
-          + (st.state === "discharging" ? this._mix([{ n: t("n.house"), c: "bat", w: st.toHouse }, { n: t("n.feedIn"), c: "bat", w: st.toGrid }], true) : "")
+          + (st.state === "discharging" ? this._mix([{ n: t("n.house"), c: "bat", w: st.toHouse, to: "house" }, { n: t("n.feedIn"), c: "bat", w: st.toGrid, to: "feed" }], true) : "")
           + (series ? `<h4>${esc(t("sh.socToday"))}</h4>${this._chart(series, st.c, t("hv.soc"))}` : "")
           + (st.bank ? `<h4>${esc(st.bank.title)}</h4>${big(st.bank.na ? null : st.bank.w)}${this._pvFigures(d, st.bank.id, st.bank.na ? null : st.bank.w, st.bank.peak, st.bank.series)}${this._chart(st.bank.series, "pv", st.bank.title, "bank")}` : "");
         if (st.bank) acts.push(`<button type="button" class="btn" data-act="more-info" data-id="${esc(st.bank.id)}">${uiIcon("history", 18)}${esc(st.bank.title)}</button>`);
       } else if (k === "grid") {
         const today = this._hist?.totals?.today;
         body = big(st.na ? null : st.value, st.na ? t("st.meterOff") : st.pill)
-          + (st.c === "ret" && lanes.length ? `<h4>${esc(t("sh.feedFrom"))}</h4>${this._mix(lanes.map((l) => ({ n: NAMES[l.c], c: l.c, w: l.w })), true)}` : "")
-          + (!st.na && st.c === "grid" && st.value > 0 ? this._mix([{ n: t("n.house"), c: "grid", w: s.grid_to_house }, { n: t("n.batIn"), c: "grid", w: s.grid_to_battery }], true) : "")
+          + (st.c === "ret" && lanes.length ? `<h4>${esc(t("sh.feedFrom"))}</h4>${this._mix(lanes.map((l) => ({ n: NAMES[l.c], c: l.c, w: l.w, to: { pv: "pv", bat: "bat", grid: "grid" }[l.c] })), true)}` : "")
+          + (!st.na && st.c === "grid" && st.value > 0 ? this._mix([{ n: t("n.house"), c: "grid", w: s.grid_to_house, to: "house" }, { n: t("n.batIn"), c: "grid", w: s.grid_to_battery, to: "bat" }], true) : "")
           + `<div class="stats">${d.price != null ? this._stat(t("sh.price"), `${(d.price * 100).toLocaleString(this._lang, { maximumFractionDigits: 1 })} ct`) : ""}${d.feed_in != null ? this._stat(t("sh.feedRate"), `${(d.feed_in * 100).toLocaleString(this._lang, { maximumFractionDigits: 1 })} ct`) : ""}`
           + (today ? this._stat(t("sh.importToday"), this._kwh(today.grid_import_kwh), this._money(today.cost_eur)) + this._stat(t("sh.exportToday"), this._kwh(today.grid_export_kwh)) : "") + "</div>"
           + (series ? `<h4>${esc(t("sh.today"))} <span style="font-weight:400">${esc(t("sh.gridChart"))}</span></h4>${this._chart(series, "grid")}` : "");
@@ -2393,7 +2407,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
             const dc = s.bank_dc || 0, rest = (s.pv_total || 0) - dc;
             if (!(rest > 0 && st.value > 0)) return "";
             const f = Math.min(1, st.value / rest), onlyBal = !d.sources?.battery && d.sources?.balcony;
-            return `<h4>${esc(t("sh.sunGoes"))}</h4>${this._mix([{ n: t("n.house"), c: "pv", w: s.pv_to_house * f }, { n: onlyBal ? t("n.balIn") : t("n.batIn"), c: "pv", w: Math.max(0, s.pv_to_battery - dc) * f }, { n: t("n.feedIn"), c: "pv", w: s.pv_to_grid * f }], true)}`;
+            return `<h4>${esc(t("sh.sunGoes"))}</h4>${this._mix([{ n: t("n.house"), c: "pv", w: s.pv_to_house * f, to: "house" }, { n: onlyBal ? t("n.balIn") : t("n.batIn"), c: "pv", w: Math.max(0, s.pv_to_battery - dc) * f, to: "bat" }, { n: t("n.feedIn"), c: "pv", w: s.pv_to_grid * f, to: "feed" }], true)}`;
           })()
           + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, "pv", st.label)}` : "");
       } else if (st.gid) {
