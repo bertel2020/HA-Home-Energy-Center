@@ -3816,7 +3816,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const split = [];
     items.forEach((x) => x?.parts?.forEach((q) => { if (q.v > 0 && !split.some((u) => u[0] === q.c)) split.push([q.c, q.l, true]); }));
     const legend = single ? [...(split.length ? split : [single]), ...(down && dn > 0 ? [down] : [])]
-      : [["pv", "n.sun", "sun"], ["bat", "n.bat", "bat"], ["grid", "n.grid", "grid"]].filter(([, , k]) => has(k)).flatMap((e) => (e[0] === "pv" && split.length ? split : [e])).concat(dn > 0 ? [["ret", "n.feedIn"]] : []);
+      : [["pv", "n.sun", "sun"], ["bat", "n.bat", "bat"], ["grid", "n.grid", "grid"]].filter(([, , k]) => has(k)).map(([c, k]) => [c, k]).flatMap((e) => (e[0] === "pv" && split.length ? split : [e])).concat(dn > 0 ? [["ret", "n.feedIn"]] : []);
     const fcl = items.some((x) => x?.fc) ? `<span class="fcl"><i style="--c:var(--${has("grid") ? "grid" : split.length ? "pvx" : "pv"})"></i>${esc(t("bat.forecast"))}</span>` : "";
     return `<div class="chart"><span class="ymax" aria-hidden="true">${esc(kwh(up))}</span><svg viewBox="0 0 ${n * W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(t("chart.aria") + ". " + sum)}" data-hv="${key}">`
       + `${g}<line x1="0" x2="${n * W}" y1="${base}" y2="${base}" vector-effect="non-scaling-stroke" style="stroke:var(--rule-strong)"/></svg>`
