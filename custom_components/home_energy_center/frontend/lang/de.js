@@ -376,7 +376,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "ev.bank_foreign": ({ name, what }) => `${name || "Balkonspeicher"}: ${what === "mode" ? "Betriebsart" : "Abgabe"} von außen geändert. Das Home Energy Center hält sich heraus`,
 
   // ---------- balance ----------
-  "day.headDay": ({ p }) => `${p} eigener Strom`, "day.saveDay": ({ x }) => `Die Sonne hat ${x} gespart`, "cal.pick": "Tag wählen", "cal.prev": "Vorheriger Monat", "cal.next": "Nächster Monat", "day.title": "Tagesbilanz", "day.headToday": ({ p }) => `Heute bisher ${p} eigener Strom`, "day.headYesterday": ({ p }) => `Gestern ${p} eigener Strom`, "day.about": "Über die Tagesbilanz", "day.none": "Für diesen Tag gibt es keine Werte.",
+  "day.headDay": ({ p }) => `${p} eigener Strom`, "day.saveDay": ({ x }) => `Die Sonne hat ${x} gespart`, "cal.pick.day": "Tag wählen", "cal.pick.month": "Monat wählen", "cal.pick.year": "Jahr wählen", "cal.prevYear": "Vorheriges Jahr", "cal.nextYear": "Nächstes Jahr", "cal.pick": "Tag wählen", "cal.prev": "Vorheriger Monat", "cal.next": "Nächster Monat", "day.title": "Tagesbilanz", "day.headToday": ({ p }) => `Heute bisher ${p} eigener Strom`, "day.headYesterday": ({ p }) => `Gestern ${p} eigener Strom`, "day.about": "Über die Tagesbilanz", "day.none": "Für diesen Tag gibt es keine Werte.",
   "day.fc": ({ x }) => `Prognose ${x}`, autarky: "Eigener Strom",
   "day.missing": ({ n }) => `${n} ohne Statistik`,
   "day.note": ({ upTo }) => `Aus Stundenmitteln der Langzeitstatistik${upTo ? `, heute bis ${upTo}` : ""}.`,
