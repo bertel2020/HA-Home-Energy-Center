@@ -1418,8 +1418,8 @@ export const CARX_STYLE = `
 .cmp .xlv{margin:4px 0 2px}.cmp .xlbig{gap:8px}.cmp .xlbig b{font-size:18px}
 .cmp .xlst{margin-left:auto;display:inline-flex;align-items:center;gap:2px;font-size:12px}.cmp .xlst .info{margin-block:-8px}
 .cmp .xlgauge{height:6px;margin-top:4px;border-radius:3px}.cmp .xlgauge i{border-radius:3px}.cmp .xlgauge u{top:-3px;bottom:-3px}
-.cmp .xcrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
-.cmp .xmodes{display:inline-grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));flex:none;gap:2px;margin:0;padding:3px;border-radius:11px;background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.cmp .xcrow{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px 10px}
+.cmp .xmodes{grid-column:2;display:inline-grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));flex:none;gap:2px;margin:0;padding:3px;border-radius:11px;background:color-mix(in srgb,var(--ink) 6%,transparent)}
 .cmp .xmode{border:0;border-radius:8px;background:none;box-shadow:none}
 .cmp .xmode.on{background:var(--surface);box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 13%,transparent),0 1px 2px color-mix(in srgb,var(--ink) 10%,transparent)}
 .cmp .xmode:has(.xmb:hover:not(:disabled)):not(.on){background:color-mix(in srgb,var(--surface) 55%,transparent);box-shadow:none}
@@ -1428,7 +1428,7 @@ export const CARX_STYLE = `
 .cmp .xmode .ic,.cmp .xmode.on .ic{width:auto;height:auto;border-radius:0;background:none;box-shadow:none;color:inherit}.cmp .xmode .ic svg{width:16px;height:16px}
 .cmp .xmode b{font-size:14px;font-weight:600}.cmp .xnm{flex:0 1 auto}
 .cmp .xmode .ln,.cmp .xmode .xrd{display:none}
-.cmp .xddw{position:relative;margin-left:auto}
+.cmp .xddw{grid-column:3;justify-self:end;position:relative}
 .cmp .xdd{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:0 9px 0 11px;border:1px solid var(--rule);border-radius:10px;background:var(--surface);color:var(--ink);font:500 14px var(--sans);white-space:nowrap;cursor:pointer}
 .cmp .xdd .pi{display:inline-flex;color:var(--mute)}.cmp .xdd .pi.sun{color:color-mix(in srgb,var(--pv) 80%,var(--ink))}.cmp .xdd .pi.green,.cmp .xdd .pi.slow{color:var(--ok)}
 .cmp .xdd .cv{display:inline-flex;color:var(--mute);transition:transform .15s}.cmp .xdd[aria-expanded=true] .cv{transform:rotate(180deg)}
@@ -1465,5 +1465,5 @@ export const CARX_STYLE = `
 @media (max-width:600px){.cmp .carn{padding-right:146px}.cmp .xtabs{gap:3px}.cmp .xtab svg{display:block}
 .cmp .xmodes{flex:1 1 100%}.cmp .xmode{display:block;flex:1 1 0;min-width:0}
 .cmp .xmb,.cmp .xmode.on .xmb{flex-direction:row;justify-content:center;gap:5px;min-height:36px;padding:4px 6px;border:0;border-radius:9px;background:none;box-shadow:none}
-.cmp .xmode .xnm{flex:0 1 auto}.cmp .xcrow{position:relative}.cmp .xddw{position:static;margin-left:0;flex:1 1 100%}.cmp .xdd{width:100%}.cmp .xdd .cv{margin-left:auto}.cmp .xpop{left:0;right:0;width:auto;max-width:none}.cmp .xmode b{font-size:13px}.cmp .xopts{padding:0}}
+.cmp .xmode .xnm{flex:0 1 auto}.cmp .xcrow{position:relative;display:flex;flex-wrap:wrap}.cmp .xddw{position:static;margin-left:0;flex:1 1 100%}.cmp .xdd{width:100%}.cmp .xdd .cv{margin-left:auto}.cmp .xpop{left:0;right:0;width:auto;max-width:none}.cmp .xmode b{font-size:13px}.cmp .xopts{padding:0}}
 `;
