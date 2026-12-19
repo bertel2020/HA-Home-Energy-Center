@@ -615,7 +615,7 @@ export default ({ num, kw, hm, money, eur }) => ({
 
   "x.ch.cap": ({ ct }) => `Limit ${ct}`, "x.aria.free": "Power price and solar in the coming hours",
   "x.free.sun": ({ when, kwh }) => `Charges from ${when} with solar, about ${kwh}.`, "x.free.sunFull": ({ when, goal }) => `Charges from ${when} with solar, enough for ${goal}.`,
-  "x.free.km": ({ km }) => `That is about +${km} km.`, "x.free.cap": ({ ct }) => `From the grid only when power costs less than ${ct}/kWh.`,
+  "x.free.km": ({ km }) => `That is about +${km} km.`, "x.free.noSun": ({ h, need, kw, at }) => `In the next ${h} hours the forecast has no surplus above ${need}.${kw ? ` At most ${kw} at ${at}.` : ""}`, "x.free.noSunCap": ({ ct, at }) => `As soon as power drops below ${ct}/kWh${at ? ` (forecast: from ${at})` : ""}, it charges at full power from the grid.`, "x.ch.peak": ({ kw, at }) => `max. ${kw} at ${at}`, "x.free.cap": ({ ct }) => `From the grid only when power costs less than ${ct}/kWh.`,
 
   // ---------- data check ----------
   "chk.title": "Data check", "chk.about": "Checks your mapping against the current readings: sensors counted twice, whether the balance adds up and whether values are believable.", "chk.n": ({ n }) => (n === 1 ? "1 finding" : `${n} findings`), "chk.banner": ({ n }) => (n === 1 ? "The data check found 1 irregularity." : `The data check found ${n} irregularities.`), "chk.open": "Show",

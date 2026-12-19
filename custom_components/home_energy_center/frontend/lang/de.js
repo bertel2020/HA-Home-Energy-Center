@@ -628,7 +628,7 @@ export default ({ num, kw, hm, money, eur }) => ({
 
   "x.ch.cap": ({ ct }) => `Grenze ${ct}`, "x.aria.free": "Strompreis und Sonne der nächsten Stunden",
   "x.free.sun": ({ when, kwh }) => `Lädt ab ${when} mit Sonne, rund ${kwh}.`, "x.free.sunFull": ({ when, goal }) => `Lädt ab ${when} mit Sonne, das reicht bis ${goal}.`,
-  "x.free.km": ({ km }) => `Das sind etwa +${km} km.`, "x.free.cap": ({ ct }) => `Aus dem Netz nur, wenn Strom unter ${ct}/kWh kostet.`,
+  "x.free.km": ({ km }) => `Das sind etwa +${km} km.`, "x.free.noSun": ({ h, need, kw, at }) => `In den nächsten ${h} Stunden kommt laut Prognose kein Überschuss über ${need} zusammen.${kw ? ` Höchstens ${kw} um ${at}.` : ""}`, "x.free.noSunCap": ({ ct, at }) => `Sobald der Strom unter ${ct}/kWh fällt${at ? ` (Prognose: ab ${at})` : ""}, lädt es mit voller Leistung aus dem Netz.`, "x.ch.peak": ({ kw, at }) => `max. ${kw} um ${at}`, "x.free.cap": ({ ct }) => `Aus dem Netz nur, wenn Strom unter ${ct}/kWh kostet.`,
 
   // ---------- data check ----------
   "chk.title": "Datenprüfung", "chk.about": "Prüft die Zuordnung gegen die Werte von jetzt: ob Sensoren doppelt zählen, die Bilanz aufgeht und Werte glaubwürdig sind.", "chk.n": ({ n }) => (n === 1 ? "1 Hinweis" : `${n} Hinweise`), "chk.banner": ({ n }) => (n === 1 ? "Die Datenprüfung hat 1 Auffälligkeit gefunden." : `Die Datenprüfung hat ${n} Auffälligkeiten gefunden.`), "chk.open": "Ansehen",

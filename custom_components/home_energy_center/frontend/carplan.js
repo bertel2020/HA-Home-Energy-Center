@@ -183,23 +183,36 @@ function planChart(P, m, rows, o = {}) {
   const pos = (i) => `${(i / n * 100).toFixed(2)}%`;
   const dt = o.dt || 1;
   const top = Math.max(0.1, o.rate || 0, ...rows.map((x) => ((x.pv || 0) + (x.grid || 0)) / dt));
-  const sMax = Math.max(1, top * 1000, ...rows.map((x) => x.sun || 0));
+  // Nothing charges and there is no departure: the sun against its start threshold is the point, so the
+  // area is scaled to that and not to the wallbox's most.
+  const thr = o.thr || 0, maxSun = Math.max(0, ...rows.map((x) => x.sun || 0));
+  const sunOnly = !!o.free && thr > 0 && !rows.some((x) => (x.pv || 0) + (x.grid || 0) > 0.005);
+  const sMax = sunOnly ? Math.max(1, thr * 1.35, maxSun * 1.15) : Math.max(1, top * 1000, maxSun);
+  const sunH = sunOnly ? (o.flat ? 78 : 40) : 62;  // with the price line above, the sun keeps to the lower part
   // Nights a little darker, so "tonight" and "tomorrow" read at a glance.
   const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: P._haTz() });
   const hr = (x) => Number(clock.format(new Date(x.t)));
   let night = "";
   for (let i = 0; i < n;) {
     const h = hr(rows[i]);
-    if (h >= 21 || h < 6) { let j = i; while (j < n && (hr(rows[j]) >= 21 || hr(rows[j]) < 6)) j++; night += `<i class="xnight" style="left:${pos(i)};width:${pos(j - i)}"></i>`; i = j; } else i++;
+    if (!o.free && (h >= 21 || h < 6)) { let j = i; while (j < n && (hr(rows[j]) >= 21 || hr(rows[j]) < 6)) j++; night += `<i class="xnight" style="left:${pos(i)};width:${pos(j - i)}"></i>`; i = j; } else i++;
   }
   // The hours the car charges, as a band over the full height: when it charges reads at a glance.
   let band = "";
   for (let i = 0; i < n;) {
     if ((rows[i].pv || 0) + (rows[i].grid || 0) > 0.005) { let j = i; while (j < n && (rows[j].pv || 0) + (rows[j].grid || 0) > 0.005) j++; band += `<i class="xchgb" style="left:${pos(i)};width:${pos(j - i)}"></i>`; i = j; } else i++;
   }
+  // Hours under the price limit: where the grid would charge.
+  let cheap = "";
+  if (o.free && o.cap != null) {
+    for (let i = 0; i < n;) {
+      const ok = (x) => x.price != null && x.price <= o.cap + 1e-6;
+      if (ok(rows[i])) { let j = i; while (j < n && ok(rows[j])) j++; cheap += `<i class="xcheap" style="left:${pos(i)};width:${pos(j - i)}"></i>`; i = j; } else i++;
+    }
+  }
   // Sun forecast: an area under the columns.
-  const sunPts = rows.map((x, i) => `${i + 0.5},${(100 - Math.min(1, (x.sun || 0) / sMax) * 62).toFixed(1)}`);
-  const sun = rows.some((x) => x.sun > 0) ? `<svg class="xsunf" viewBox="0 0 ${n} 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0,100 L0.5,${sunPts[0].split(",")[1]} L${sunPts.join(" L")} L${n},100 Z"/></svg>` : "";
+  const sunPts = rows.map((x, i) => `${i + 0.5},${(100 - Math.min(1, (x.sun || 0) / sMax) * sunH).toFixed(1)}`);
+  const sun = rows.some((x) => x.sun > 0) ? `<svg class="xsunf${sunOnly ? " strong" : ""}" viewBox="0 0 ${n} 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0,100 L0.5,${sunPts[0].split(",")[1]} L${sunPts.join(" L")} L${n},100 Z"/></svg>` : "";
   const bars = rows.map((x, i) => {
     const c = (x.grid > 0 ? `<i style="height:${(x.grid / dt / top * 62).toFixed(1)}%;background:var(--grid)"></i>` : "")
       + (x.pv > 0 ? `<i style="height:${(x.pv / dt / top * 62).toFixed(1)}%;background:var(--pv)"></i>` : "");
@@ -221,10 +234,18 @@ function planChart(P, m, rows, o = {}) {
     price += lab(iHi, "hi") + (iLo !== iHi ? lab(iLo, "lo") : "");
     if (o.cap != null) price += `<span class="xpv cap e" style="left:100%;top:${y(o.cap)}%">${esc(t("x.ch.cap", { ct: ctShort(o.cap, m.lc) }))}</span>`;
   }
+  if (sunOnly) {
+    const ty = (100 - Math.min(1, thr / sMax) * sunH).toFixed(1);
+    price += `<div class="xthr" style="top:${ty}%"><em>${esc(P._fmt(thr, 1))}</em></div>`;
+    if (maxSun >= 50) {
+      const iPk = rows.findIndex((x) => x.sun === maxSun);
+      price += `<span class="xpv pk${iPk < n * 0.12 ? " s" : iPk > n * 0.88 ? " e" : ""}" style="left:${pos(iPk + 0.5)};top:${(100 - Math.min(1, maxSun / sMax) * sunH).toFixed(1)}%">${esc(t("x.ch.peak", { kw: P._fmt(maxSun, 1), at: m.tm(rows[iPk].t) }))}</span>`;
+    }
+  }
   const step = Math.max(1, Math.ceil(n / (P.clientWidth < 600 ? 4 : 8)));
   const ax = rows.map((x, i) => (i % step === 0 ? `<span style="left:${pos(i)}">${esc(i === 0 ? t("sched.now") : m.hm(x.t))}</span>` : "")).join("");
   const dep = o.dep ? `<span class="xdep">${esc(t("x.dep", { at: m.hm(o.dep) }))}</span>` : "";
-  return `<div class="xtl"><div class="xwl" aria-hidden="true">${winLabels(P, m, rows, dt)}</div><div class="xplot${o.dep ? " dep" : ""}" data-hv="xsched" role="img" aria-label="${esc(planAria(P, rows, o))}">${night}${band}${sun}<div class="xbars">${bars}</div>${price}${dep}</div><div class="xax">${ax}</div></div>`;
+  return `<div class="xtl"><div class="xwl" aria-hidden="true">${winLabels(P, m, rows, dt)}</div><div class="xplot${o.dep ? " dep" : ""}" data-hv="xsched" role="img" aria-label="${esc(planAria(P, rows, o))}">${night}${cheap}${band}${sun}<div class="xbars">${bars}</div>${price}${dep}</div><div class="xax">${ax}</div></div>`;
 }
 
 // The plan until the departure: the hours and how to draw them.
@@ -239,7 +260,9 @@ function planRows(m) {
 function freeRows(P, m, ev) {
   const h = P._hist;
   if (!h?.hours?.length || h.now_index == null) return null;
-  const pc = h.price_curve, minW = (ev.min_pv_kw || 0) * 1000, maxW = (ev.max_kw || 11) * 1000;
+  // The price only matters with a price limit; the switch for the price curve counts here too.
+  const capEur = P._data?.ev?.schedule?.settings?.price_cap;
+  const pc = P._tlPrice !== false && capEur != null ? h.price_curve : null, minW = (ev.min_pv_kw || 0) * 1000, maxW = (ev.max_kw || 11) * 1000;
   const rows = h.hours.slice(h.now_index, h.now_index + 30).map((e, i) => {
     const sn = i === 0 ? P._data.snapshot : e.snapshot;
     const spare = e.surplus ?? (sn && sn.pv_total != null ? Math.max(0, (sn.pv_total || 0) - (sn.house || 0)) : 0);
@@ -247,8 +270,21 @@ function freeRows(P, m, ev) {
     return { t: e.t, price: pc ? e[pc.key] ?? null : null, sun: spare, pv, grid: 0 };
   });
   if (rows.length < 6) return null;
-  const capEur = P._data?.ev?.schedule?.settings?.price_cap;
-  return { rows, o: { flat: !pc, rate: maxW / 1000, cap: capEur ?? null } };
+  return { rows, o: { flat: !pc, free: true, thr: minW, rate: maxW / 1000, cap: pc ? capEur : null } };
+}
+
+// Without a departure and with no hour of sun enough for the car: why it waits, and when the grid would step in.
+function noSunText(P, m, ev, data) {
+  const rows = data?.rows;
+  if (!rows?.length) return "";
+  const best = rows.reduce((a, x) => ((x.sun || 0) > (a.sun || 0) ? x : a), rows[0]);
+  const out = [t("x.free.noSun", { h: rows.length, need: P._fmt((ev.min_pv_kw || 0) * 1000, 1), kw: best.sun >= 50 ? P._fmt(best.sun, 1) : "", at: m.tm(best.t) })];
+  const cap = P._data?.ev?.schedule?.settings?.price_cap, price = P._data?.price;
+  if (cap != null && !(price != null && price <= cap + 1e-6)) {
+    const i = rows.findIndex((x, k) => k > 0 && x.price != null && x.price <= cap + 1e-6);
+    out.push(t("x.free.noSunCap", { ct: ctShort(cap, m.lc), at: i > 0 ? m.tm(rows[i].t) : "" }));
+  }
+  return out.join(" ");
 }
 
 // The ways to charge as large tiles, as on the evcc card: off first, then the strategies,
@@ -283,7 +319,8 @@ function options(P, m) {
     else sub = t(k === "now" && set.by_amount ? "x.free.nowAmt" : `x.free.${k}`);
     // What the way does; what happens right now stands under the charge bar, so the tiles keep their height.
     const line = `<span class="ln">${v ? `<span class="v">${esc(v)}</span>` : ""}${sub ? `<small class="${warn ? "warn" : good ? "good" : ""}">${esc(sub)}</small>` : ""}</span>`;
-    if (on) hint = line;
+    // The sun-only or price-limit line of "smart" says what the status above says already.
+    if (on) hint = k === "smart" && !a && m.choice !== "single" ? "" : line;
     return `<div class="xmode ${k}${on ? " on" : ""}"><button type="button" class="xmb" data-sched="st-${k}" role="radio" aria-checked="${on}"${dis}>`
       + `<span class="ic">${uiIcon(MODE_ICON[k], 22)}</span><span class="xnm"><b>${esc(t(`x.st.${k}`))}</b>${line}</span>`
       + `<span class="xrd" aria-hidden="true">${uiIcon("check", 13)}</span></button></div>`;
@@ -914,6 +951,7 @@ function viewB(P, ev, sc, m) {
     const h = headline(P, m);
     // Compact: that no departure is planned stands above the bar already, so the box does not repeat it.
     title = P._carCompact && !nx ? "" : sentence(P, m, h.text, false); detail = P._carCompact ? "" : h.sub || ""; data = nx ? null : freeRows(P, m, ev);
+    if (!nx && m.chosen === "smart" && m.choice !== "single" && p0.known && !p0.done && !p0.pv_hours) detail = [detail, noSunText(P, m, ev, data)].filter(Boolean).join(" ");
   }
   // What happens right now, right under the sentence: charging with its power and where it comes from, or
   // waiting with the sun against its start threshold. The solar control's waits (before and after) as text.
@@ -939,13 +977,13 @@ function viewB(P, ev, sc, m) {
         + `<div class="xlleg">${defs.map(([k, c, l]) => `<span><i class="${c}"></i>${esc(t(l))} ${esc(kw(w * src[k]))}</span>`).join("")}</div>` : "";
       live = `<div class="xlv"><div class="xlbig"><b>${esc(kw(w))}</b><span>${esc(sub)}</span></div>${bar}${waitP}</div>`;
     } else {
-      // The mark stands at 60 % of the bar: how far the surplus is from where charging starts.
-      const fill = Math.min(100, sun / (need / 0.6) * 100), enough = solar && sun >= need;
+      // The mark stands at the end of the bar: full means the surplus reaches where charging starts.
+      const fill = Math.min(100, sun / need * 100), enough = solar && sun >= need;
       const from = !enough && !wait && p0.pv_first ? `<p class="xlmsg">${esc(t("car.live.from", { when: whenText(p0.pv_first) }))}</p>` : "";
       // The threshold and the waits are those of "sun only": with another mode they would mislead.
       live = !solar ? `<div class="xlv"><div class="xlbig"><b class="off">${esc(kw(0))}</b><span>${esc(t("car.live.none"))}</span></div></div>`
         : `<div class="xlv"><div class="xlbig"><b class="off">${esc(kw(0))}</b><span>${esc(t(enough ? "car.live.starting" : "car.live.idle", { x: kw(sun) }))}</span>${cmpEnd}</div>`
-        + `<div class="xlgauge"><i class="${enough ? "ok" : ""}" style="width:${fill.toFixed(1)}%"></i><u style="left:60%"></u></div>`
+        + `<div class="xlgauge"><i class="${enough ? "ok" : ""}" style="width:${fill.toFixed(1)}%"></i><u style="left:calc(100% - 2px)"></u></div>`
         + (P._carCompact ? "" : `<div class="xlgl"><span>${esc(t("car.live.sun", { x: kw(sun) }))}</span><span>${esc(t("car.live.start", { need: kw(need) }))}</span></div>`) + `${waitP}${from}</div>`;
     }
   }
@@ -1016,6 +1054,10 @@ export const CARX_STYLE = `
 .xnight{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--ink) 4%,transparent)}
 .xchgb{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--ev) 13%,transparent);box-shadow:inset 2px 0 0 color-mix(in srgb,var(--ev) 55%,transparent),inset -2px 0 0 color-mix(in srgb,var(--ev) 55%,transparent)}
 .xsunf{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.xsunf path{fill:color-mix(in srgb,var(--pv) 20%,transparent)}
+.xsunf.strong path{fill:color-mix(in srgb,var(--pv) 36%,transparent);stroke:var(--pv);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.xcheap{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.xthr{position:absolute;left:0;right:0;border-top:1.5px dashed color-mix(in srgb,var(--ink) 70%,transparent);pointer-events:none}.xthr em{position:absolute;left:4px;bottom:3px;font:600 11px/1 var(--sans);font-style:normal;color:var(--mute)}
+.xpv.pk{color:color-mix(in srgb,var(--pv) 55%,var(--ink))}
 .xbars{position:absolute;inset:0;display:flex;align-items:flex-end;gap:2px}
 .xb{position:relative;flex:1;min-width:0;height:100%}
 .xb .ch{position:absolute;inset:0;display:flex;flex-direction:column-reverse}
@@ -1350,7 +1392,7 @@ export const CARX_STYLE = `
 .cmp .xmode b{font-size:14px;font-weight:600}
 .cmp .xmode .ln,.cmp .xmode .xrd{display:none}
 .cmp .xopts{flex:1 1 260px;margin:0;padding:0;border:0;background:none;gap:6px 8px}
-.cmp .xopg{flex:1 1 200px}.cmp .xsw button{min-height:30px;padding:2px 8px}
+.cmp .xopg{flex:none;background:var(--surface-alt)}.cmp .xsw button{min-height:30px;padding:2px 8px}
 .cmp .xchint{margin:6px 2px 0;font-size:13px;color:var(--mute)}.cmp .xchint .ln{display:inline-flex;flex-wrap:wrap;gap:0 8px}.cmp .xchint .v{font-weight:600;color:var(--ink)}.cmp .xchint small{font-size:13px}.cmp .xchint small.warn{color:var(--warnc)}.cmp .xchint small.good{color:var(--ok);font-weight:600}
 .cmp .xtabs{position:absolute;top:2px;right:0;display:flex;gap:4px;margin:0;border:0}
 .cmp .xtab{width:34px;height:34px;min-height:0;padding:0;margin:0;border:1px solid var(--rule);border-radius:10px;background:var(--surface)}
