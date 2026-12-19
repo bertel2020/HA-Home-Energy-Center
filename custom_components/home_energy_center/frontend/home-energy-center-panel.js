@@ -266,7 +266,7 @@ button.stat{display:flex;flex-direction:column;align-items:stretch;justify-conte
 @media(max-width:600px){.chart:has(.bdl.up){margin-top:38px!important}.chart .bdl.up{top:-20px}}
 .chart .axis.pos{position:relative;display:block;height:16px}.chart .axis.pos span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .chart .axis.pos span.s{transform:none}.chart .axis.pos span.e{transform:translateX(-100%)}
-#tips{scroll-margin-top:calc(var(--header-height,56px) + 16px)}#tips:focus{outline:none}.phead{margin:0 0 16px}.phead .ph{margin:0;font-size:20px;font-weight:700;line-height:1.3;color:var(--ink)}.phead .ps{margin:3px 0 0;font-size:14px;color:var(--mute)}
+#tips{scroll-margin-top:calc(var(--header-height,56px) + 16px)}#tips:focus{outline:none}.phead{margin:0 0 16px}.phead .ph{margin:0;font-size:20px;font-weight:700;line-height:1.3;color:var(--ink)}@media (max-width:600px){.phead .ph{font-size:17px}}.phead .ps{margin:3px 0 0;font-size:14px;color:var(--mute)}
 .pband i{display:block;margin:0 1.5px;border-radius:2px 2px 0 0;background:color-mix(in srgb,var(--ink) 20%,transparent)}.pband i.cw{background:var(--ok)}
 .pleg{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 0;font-size:12px;color:var(--mute)}.pleg span{display:inline-flex;align-items:center;gap:5px}.pleg i{width:10px;height:10px;border-radius:2px}
 .carcols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:0 28px;align-items:start}
@@ -4307,7 +4307,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const winDay = sun ? this._dayKey(rows[sun[0]].e.day) : null;
     const days = [["today", left], ["tomorrow", f.tomorrow_pv_kwh]].filter(([, v]) => v != null && v >= 0.05);
     const head = days.map(([day, v], i) => (i ? t("plan.then", { kwh: this._kwh(v) }) : t("plan.head", { day: t(`plan.day.${day}`), kwh: this._kwh(v) }))
-      + (day === winDay ? t("plan.most", { span: pspan(sun) }) : "")).join(", ");
+      + (day === winDay ? t("plan.most", { span: pspan(sun) }) : "")).join(", ").replace(/ kWh/g, "\u00a0kWh");
     const sub = cw ? t("plan.cheap", { day: dayOf(cw[0]), span: pspan(cw), ct: this._ct(ch.avg) }) : "";
     box.hidden = !head;
     this._put(box, head ? `<p class="ph">${esc(head)}</p>${sub ? `<p class="ps">${esc(sub)}</p>` : ""}` : "");
