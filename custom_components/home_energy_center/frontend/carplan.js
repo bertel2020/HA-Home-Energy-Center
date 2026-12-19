@@ -1141,9 +1141,10 @@ export const CARX_STYLE = `
 @keyframes xglow{0%,100%{box-shadow:0 0 0 2px var(--ev),0 0 6px 1px color-mix(in srgb,var(--ev) 40%,transparent)}50%{box-shadow:0 0 0 2px var(--ev),0 0 16px 5px color-mix(in srgb,var(--ev) 62%,transparent)}}
 @keyframes xpulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
 @media (prefers-reduced-motion:reduce){.cbar .pl.mv,.cbar.chg .edge,.carh .cst.pill.on i{animation:none}}
-@media (max-width:600px){.carh{align-items:flex-start}.xhero .xn{font-size:25px}.xhero .xn u{font-size:15px}.xwhen{align-items:flex-start;text-align:left;width:100%}.xbhint{text-align:left}}
+@media (max-width:600px){.carh{align-items:flex-start}.xhero .xn{font-size:21px}.xhero .xn u{font-size:13px}.xhero .km{font-size:12.5px}.xhero .arr{font-size:16px}.xwhen{align-items:flex-start;text-align:left;width:100%}.xbhint{text-align:left}}
 .xlv{margin:10px 0 4px}
 .xlbig{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.xlbig b.off{color:var(--mute);font-weight:600}.xlbig b{font-size:24px;font-variant-numeric:tabular-nums}.xlbig span{font-size:13px;color:var(--mute)}
+@media (max-width:600px){.xlbig b{font-size:20px}.xlbig span{font-size:12px}}
 .xlsrc{display:flex;height:12px;margin-top:8px;border-radius:6px;overflow:hidden;background:var(--surface-alt)}
 .xlsrc i,.xlleg i{display:block}.xlsrc i.p,.xlleg i.p{background:var(--pv)}.xlsrc i.b,.xlleg i.b{background:var(--bat)}.xlsrc i.g,.xlleg i.g{background:var(--grid)}
 .xlleg{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
@@ -1223,8 +1224,8 @@ export const CARX_STYLE = `
 /* On a phone the three ways stand side by side as compact buttons; only the chosen one's options open below them. */
 @media (max-width:600px){.xmodes{gap:8px}.xmode{display:contents}
 .xmb{flex-direction:column;justify-content:center;gap:6px;min-height:84px;padding:10px 4px;border:1px solid var(--rule);border-radius:14px;background:var(--surface);text-align:center}
-.xnm{align-items:center;flex:none;max-width:100%}.xmode b{font-size:14px}.xmode .ln{justify-content:center}.xmode .ln small,.xrd{display:none}.xmode .v{font-size:12px;color:var(--mute)}
-.xmode .ic{width:34px;height:34px;border-radius:11px}
+.xnm{align-items:center;flex:none;max-width:100%}.xmode b{font-size:13px}.xmode .ln{justify-content:center}.xmode .ln small,.xrd{display:none}.xmode .v{font-size:12px;color:var(--mute)}
+.xmode .ic{width:30px;height:30px;border-radius:10px}.xmode .ic svg{width:18px;height:18px}
 .xmode.on .xmb{border-color:color-mix(in srgb,var(--hue) 70%,var(--surface));background:color-mix(in srgb,var(--hue) 10%,var(--surface));box-shadow:0 0 0 1px color-mix(in srgb,var(--hue) 70%,var(--surface))}
 .xmode.on .v{color:var(--ink)}.xmb:disabled:not(:is(.on *)){opacity:.6}
 .xopts{margin-top:8px;padding:8px}.xopg{flex-basis:100%}}
