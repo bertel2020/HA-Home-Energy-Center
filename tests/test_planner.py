@@ -74,6 +74,41 @@ def test_forecast_runs_the_battery():
     assert outlook["reserve_at"]["day"] == "2026-12-08"
 
 
+def test_forecast_shares_the_sun_between_car_and_battery():
+    """The car's planned sun is not also the battery's: who comes first follows the solar control."""
+    conf = {"grid_power": "g", "pv_power": ["pv"], "battery_power": "b", "battery_capacity": 2.0, "battery_reserve": 10}
+    now = datetime(2026, 12, 8, 9, 30, tzinfo=TZ)
+    start = datetime(2026, 12, 1, tzinfo=TZ).astimezone(dt_util.UTC)
+    means = {"g": {start + timedelta(hours=i): 500.0 for i in range(7 * 24 + 9)}}
+    at = lambda h: datetime(2026, 12, 8, h, tzinfo=TZ).astimezone(dt_util.UTC)  # noqa: E731
+    fc = {at(10): 1500.0, at(11): 1500.0}
+    car = {at(10): 800.0, at(11): 800.0}
+
+    def run(**kw):
+        out = build_timeline(conf, means, fc, now, TZ, lambda t: 0.3, lambda t: 0.08, battery_soc_now=20, car_sun=car, **kw)
+        return {x["hour"]: x for x in out["hours"] if x["day"] == "2026-12-08" and x["kind"] == "forecast"}
+
+    # The car first: it takes 800 W of the 1000 W, the battery the rest; other devices see what is left.
+    h = run()
+    assert h[10]["battery_soc"] == 30.0 and h[10]["snapshot"]["ev"] == 800.0
+    assert h[10]["surplus"] == 1000.0 and h[10]["spare"] == 200.0
+    assert h[10]["snapshot"]["grid_import"] == 0.0 and h[10]["snapshot"]["grid_export"] == 0.0
+    # The battery first up to 50 %: at 20 % it takes everything, the car nothing; from 70 % the car again.
+    h = run(bat_first=50)
+    assert h[10]["battery_soc"] == 70.0 and h[10]["surplus"] == 0.0 and h[10]["snapshot"]["ev"] == 0.0
+    assert h[11]["battery_soc"] == 80.0 and h[11]["surplus"] == 1000.0 and h[11]["snapshot"]["ev"] == 800.0
+    # Always the battery first (no level where it may help): the car gets what the full battery leaves.
+    h = run(bat_first=100)
+    assert h[10]["surplus"] == 0.0 and h[11]["battery_soc"] == 100.0 and h[11]["surplus"] == 400.0
+    assert h[11]["snapshot"]["ev"] == 400.0
+
+    # Without a battery the car simply takes its part of the surplus.
+    plain = {"grid_power": "g", "pv_power": ["pv"]}
+    out = build_timeline(plain, means, fc, now, TZ, lambda t: 0.3, lambda t: 0.08, car_sun=car)
+    h = {x["hour"]: x for x in out["hours"] if x["day"] == "2026-12-08" and x["kind"] == "forecast"}
+    assert h[10]["surplus"] == 1000.0 and h[10]["snapshot"]["ev"] == 800.0 and h[10]["snapshot"]["grid_export"] == 200.0
+
+
 # ---------------------------------------------------------------- charging schedule
 
 from custom_components.home_energy_center.planner import Slot, charge_schedule, next_deadline, slots_from_hours  # noqa: E402
@@ -394,3 +429,18 @@ def test_battery_charges_up_to_its_limit_only() -> None:
     assert [round(soc) for soc, _ in out] == [80, 80]
     assert [round(flow) for _, flow in out] == [-100, 0]
     assert simulate_battery(90, 1.0, 10, [(500, 0)], top=80)[0] == (90, 0)  # already above: nothing goes in
+
+
+def test_the_car_plans_sun_per_hour_for_the_forecast():
+    from custom_components.home_energy_center.coordinator.plan import car_sun_of
+
+    utc = ZoneInfo("UTC")
+    plan = {"slots": [
+        {"t": "2026-12-09T10:00:00+00:00", "pv_kwh": 1.2, "grid_kwh": 0.0},
+        {"t": "2026-12-09T11:00:00+00:00", "pv_kwh": 0.0, "grid_kwh": 2.0},
+        # Quarters add up to the hour's mean power.
+        {"t": "2026-12-09T12:00:00+00:00", "pv_kwh": 0.3, "grid_kwh": 0.0},
+        {"t": "2026-12-09T12:15:00+00:00", "pv_kwh": 0.3, "grid_kwh": 0.0},
+    ]}
+    assert car_sun_of(plan, TZ) == {datetime(2026, 12, 9, 10, tzinfo=utc): 1200.0, datetime(2026, 12, 9, 12, tzinfo=utc): 600.0}
+    assert car_sun_of(None, TZ) == {}

@@ -31,10 +31,12 @@ def best_window(hours: list[dict[str, Any]]) -> dict[str, Any] | None:
             continue
         if any(block[k + 1]["hour"] != block[k]["hour"] + 1 for k in range(len(block) - 1)):
             continue
-        total = sum(h["surplus"] for h in block)
+        # What the devices could take: after the car's plan where the forecast knows it.
+        spare = [h.get("spare", h["surplus"]) for h in block]
+        total = sum(spare)
         if best is None or total > best["total"]:
             best = {"day": block[0]["day"], "from": block[0]["hour"], "to": block[-1]["hour"] + 1,
-                    "total": total, "peak": max(h["surplus"] for h in block)}
+                    "total": total, "peak": max(spare)}
     if best is None or best["peak"] < MIN_WINDOW_SURPLUS_W:
         return None
     return best

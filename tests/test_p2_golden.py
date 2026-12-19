@@ -93,13 +93,13 @@ def _parts(out: dict[str, Any]) -> dict[str, str]:
     }
 
 
-GOLD_A = {"timeline": "92398ae3c7c94fad", "balance": "a2548a35010c5094"}  # the series also carry pv_by per day and month (several PV systems): nothing else changed
+GOLD_A = {"timeline": "c46054aa9ec819e0", "balance": "a2548a35010c5094"}  # the series also carry pv_by per day and month (several PV systems); forecast hours "spare": nothing else changed
 # Frozen before P2, when the shape came from the counters as well: forecast "ca0b10febd5a862d",
 # anomalies "c3092a8a929e0445", standby load 0 W both days. The coarse import counter puts a night's use
 # into every second hour, so the lowest night hour was 0 W and the profile went 0 / double. Since P2 the
 # shape comes from the power (the counters only where the power has no value): the same standby load and
 # anomalies as without counters, and the profile of the night is even. Sums and balance are unchanged.
-GOLD_B = {"past": "822befc8eb4ac740", "totals": "362d9aea19b820e6", "forecast": "01b196cd7f399cbf", "anomalies": "240a02e0fa7a6910",
+GOLD_B = {"past": "822befc8eb4ac740", "totals": "362d9aea19b820e6", "forecast": "f09d02c179d04deb", "anomalies": "240a02e0fa7a6910",
           "balance": "9d60136cf7a5cfb2"}
 
 

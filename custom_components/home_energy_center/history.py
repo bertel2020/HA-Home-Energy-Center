@@ -233,6 +233,8 @@ def build_timeline(
     bank_fc: Series | None = None,
     snow: dict[str, dict[str, Any]] | None = None,
     load_shift: dict[date, float] | None = None,
+    car_sun: dict[datetime, float] | None = None,
+    bat_first: float | None = None,
 ) -> dict[str, Any]:
     """Assemble yesterday, today and tomorrow hour by hour.
 
@@ -242,7 +244,11 @@ def build_timeline(
     forecast of their own, their part comes from what they made so far. ``forecast_wh`` is the sun of
     all systems, the balcony modules included. ``snow``: roofs that bring nothing, see ``snowed_in``;
     their part is already out of ``forecast_wh``. ``load_shift``: kWh a forecast day uses more (or
-    less) than the profile, because it is colder (or milder).
+    less) than the profile, because it is colder (or milder). ``car_sun``: the sun (W) the car's plan
+    takes per hour (start of the hour). Below ``bat_first`` (%) the home battery charges before
+    the car, as the solar control does it; above, the car comes first. What the balcony modules put straight
+    into their storage is never the car's. Each forecast hour says the sun left for the car
+    (``surplus``) and for other devices once the car took its part (``spare``); the car's sun is its use.
     """
     today = now.astimezone(tz).replace(hour=0, minute=0, second=0, microsecond=0)
     yesterday = (today - timedelta(days=1)).replace(tzinfo=tz)
@@ -315,24 +321,48 @@ def build_timeline(
         free = {t: sum(s for e, s in zip(pv_ids, pv_share) if not (snow and e in snow and t.astimezone(tz).date() in snow[e]["days"])) for t, _, _ in known}
         bank_fc = {t: pv * part / (part + (1 - part) * (free[t] if pv_ids else 1)) if part > 0 else 0.0 for t, pv, _ in known}
 
-    def run(soc: float, floor: float, capacity: str, limit: str, efficiency: str, top: str, most: list[float] | None = None) -> dict[datetime, tuple[float, float]]:
+    want = [max(0.0, (car_sun or {}).get(t, 0.0)) for t, _, _ in known]
+    taken = [0.0] * len(known)
+    avail = [0.0] * len(known)
+
+    def run(soc: float, floor: float, capacity: str, limit: str, efficiency: str, top: str, most: list[float] | None = None,
+            with_car: bool = False) -> dict[datetime, tuple[float, float]]:
         """One battery through the forecast; what it takes or gives is gone for the next one."""
+        co: list[float] | None = [] if with_car else None
+        ao: list[float] | None = [] if with_car else None
         sim = simulate_battery(soc, float(conf[capacity]), floor, left, max_discharge_w=conf.get(limit),
                                efficiency=float(conf.get(efficiency, 100)) / 100, max_charge_w=most,
-                               top=float(conf.get(top) or 100))
+                               top=float(conf.get(top) or 100), car_w=want if with_car else None,
+                               first_until=bat_first if with_car else None, car_out=co, avail_out=ao)
         left[:] = [(pv + min(0.0, flow), load - max(0.0, flow)) for (pv, load), (_, flow) in zip(left, sim)]
+        if co is not None and ao is not None:
+            taken[:], avail[:] = co, ao
+            left[:] = [(pv - c, load) for (pv, load), c in zip(left, co)]
         return {t: r for (t, _, _), r in zip(known, sim)}
+
+    def car_alone() -> None:
+        """Without a home battery the car takes its sun from what is left."""
+        avail[:] = [max(0.0, pv - load) for pv, load in left]
+        taken[:] = [min(w, a) for w, a in zip(want, avail)]
+        left[:] = [(pv - c, load) for (pv, load), c in zip(left, taken)]
 
     battery: dict[datetime, tuple[float, float]] = {}
     bank: dict[datetime, tuple[float, float]] = {}
     home_args = (battery_soc_now, reserve, CONF_BATTERY_CAPACITY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_SOC_LIMIT)
-    if run_battery and not bank_fc:
-        battery = run(*home_args)
-    if run_bank:
-        bank = run(bank_soc_now, bank_reserve, CONF_BALCONY_CAPACITY, CONF_BALCONY_MAX_DISCHARGE, CONF_BALCONY_EFFICIENCY,
-                   CONF_BALCONY_MAX_SOC, [bank_fc.get(t, 0.0) for t, _, _ in known] if bank_fc else None)
-    if run_battery and bank_fc:
-        battery = run(*home_args)
+    bank_args = (bank_soc_now, bank_reserve, CONF_BALCONY_CAPACITY, CONF_BALCONY_MAX_DISCHARGE, CONF_BALCONY_EFFICIENCY, CONF_BALCONY_MAX_SOC)
+    # The balcony modules fill their own storage first; then the car and the home battery share
+    # the sun (the battery first below ``bat_first``); a storage charged from the house network comes last.
+    if run_bank and bank_fc:
+        bank = run(*bank_args, [bank_fc.get(t, 0.0) for t, _, _ in known])
+    if run_battery:
+        battery = run(*home_args, with_car=True)
+    elif run_bank and not bank_fc:
+        bank = run(*bank_args, with_car=True)
+    else:
+        car_alone()
+    if run_battery and run_bank and not bank_fc:
+        bank = run(*bank_args)
+    car_at = {t: (c, a) for (t, _, _), c, a in zip(known, taken, avail)}
 
     future_by_t = {f[0]: f for f in future}
     # Hours whose sums had to take a power where a counter is set up (none without counters).
@@ -358,20 +388,24 @@ def build_timeline(
             own = bank_pv(conf)
             parts = shares(t)
             mods = 0.0 if not own else pv_total if not any(parts) else min(pv_total, (bank_fc or {}).get(t, 0.0))
+            # The sun the car's plan takes is used in the house, like a car charging there.
+            car, for_car = car_at.get(t, (0.0, 0.0))
             inp = Inputs(
-                grid=round(load - pv_total - flow - bank_flow, 3),
+                grid=round(load + car - pv_total - flow - bank_flow, 3),
                 pv={**{e: (pv_total - mods) * parts[i] for i, e in enumerate(pv_ids)}, **({own: mods} if own else {})},
                 bank_pv=own,
                 battery=flow if run_battery else None,
                 battery_soc=soc_after,
                 bank=bank_flow + mods if own or run_bank else None,
                 bank_soc=bank_soc,
-                ev=0.0,
+                ev=car,
                 consumers=cons,
             )
             entry = _hour_entry(t, tz, "forecast", inp, compute(inp), price_at(t))
-            # What a car could take: solar minus the house load, before the battery.
-            entry["surplus"] = round(max(0.0, pv_total - load), 1)
+            # What the car could take: solar left after the house and, below its level, the home battery.
+            entry["surplus"] = round(for_car, 1)
+            # What other devices could take: solar left after the house and the car.
+            entry["spare"] = round(max(0.0, pv_total - load - car), 1)
             hours.append(entry)
 
     def day_entries(day: datetime, of: dict[datetime, tuple[Inputs, Snapshot]] = past) -> list[tuple[datetime, Snapshot]]:
@@ -1126,7 +1160,7 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     soc_now, bank_soc_now = (coordinator.inputs.battery_soc, coordinator.inputs.bank_soc) if coordinator.inputs else (None, None)
     shift = await async_temperature_shift(hass, coordinator, means, now, tz)
     result = build_timeline(coordinator.settings(), means, forecast, now, tz, price_at, coordinator.feed_in_function(), soc_now, bank_soc_now,
-                            await coordinator.async_bank_forecast(), snow, shift)
+                            await coordinator.async_bank_forecast(), snow, shift, coordinator.car_sun(), coordinator.bat_first())
     # Dynamic: the own tariff lists the coming hours. Otherwise "cheapest" has nothing to choose from.
     dynamic = sum(1 for t in listed if t > current) >= 3
     add_price_curve(result, dynamic, spot_function(hass, conf, means, now), coordinator.price_eur_kwh())

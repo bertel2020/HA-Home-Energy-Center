@@ -91,7 +91,8 @@ def ev_plan(
 def simulate_battery(
     soc: float, capacity_kwh: float, reserve: float, hours: list[tuple[float, float]],
     max_discharge_w: float | None = None, efficiency: float = 1.0, max_charge_w: list[float] | None = None,
-    top: float = 100.0,
+    top: float = 100.0, car_w: list[float] | None = None, first_until: float | None = None,
+    car_out: list[float] | None = None, avail_out: list[float] | None = None,
 ) -> list[tuple[float, float]]:
     """Hour by hour: surplus charges, deficit discharges down to the reserve.
 
@@ -102,6 +103,11 @@ def simulate_battery(
     (0 to 1), split evenly between charging and discharging. ``max_charge_w``: the most it can
     charge with in each hour, such as a balcony storage that only its own modules fill. ``top``: its
     charge limit in %.
+
+    ``car_w``: the sun the car's plan takes in each hour. The car comes first, unless ``first_until``
+    (a charge level in %): below it the battery charges first and the car gets what it leaves.
+    ``car_out`` receives what the car took per hour, ``avail_out`` the sun left for the car
+    (before it takes any), as the car's plan should see it.
     """
     eta = math.sqrt(min(1.0, max(0.05, efficiency)))
     limit = max_discharge_w if max_discharge_w and max_discharge_w > 0 else math.inf
@@ -112,14 +118,29 @@ def simulate_battery(
     out: list[tuple[float, float]] = []
     for i, (pv, load) in enumerate(hours):
         surplus = pv - load
+        want = car_w[i] if car_w else 0.0
+        car = 0.0
         if surplus > 0:
-            charge = min(surplus, max(0.0, full - energy) / eta, max_charge_w[i] if max_charge_w else math.inf)
+            most = min(max(0.0, full - energy) / eta, max_charge_w[i] if max_charge_w else math.inf)
+            if first_until is not None and energy < first_until / 100 * cap:
+                charge = min(surplus, most)
+                avail = surplus - charge
+                car = min(want, avail)
+            else:
+                avail = surplus
+                car = min(want, surplus)
+                charge = min(surplus - car, most)
             energy += charge * eta
             flow = -charge
         else:
             discharge = min(-surplus, limit, max(0.0, energy - floor) * eta)
             energy -= discharge / eta
             flow = discharge
+            avail = 0.0
+        if car_out is not None:
+            car_out.append(car)
+        if avail_out is not None:
+            avail_out.append(avail)
         out.append((energy / cap * 100, flow))
     return out
 
