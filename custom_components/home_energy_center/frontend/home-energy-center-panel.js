@@ -151,7 +151,6 @@ h2{font-size:clamp(22px,2.8vw,30px);line-height:1.15;margin:0;font-weight:700;le
 .flow .chead{flex-wrap:wrap}
 /* Today so far and what comes next, side by side under the flow; on narrow screens "next" first. */
 .nowx{margin-top:16px}
-:host([compact]) .nowx .next{order:-1}
 .chead .lnk{display:inline-flex;align-items:center;gap:2px;flex:none;background:none;border:0;padding:4px 2px 4px 6px;border-radius:8px;font:inherit;font-size:14px;font-weight:600;color:var(--accent);cursor:pointer}
 .chead .lnk svg{transform:rotate(-90deg);transition:transform .15s}.chead .lnk:hover{text-decoration:underline;text-underline-offset:3px}.chead .lnk:hover svg{transform:rotate(-90deg) translateY(2px)}
 .chead .upto{font-size:13px;color:var(--faint)}
