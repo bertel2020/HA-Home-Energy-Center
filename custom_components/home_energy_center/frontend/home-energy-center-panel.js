@@ -4091,7 +4091,9 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const date = (iso, o) => new Date(iso).toLocaleDateString(lc, { ...o, timeZone });
     const hm = (iso) => new Date(iso).toLocaleTimeString(lc, { hour: "2-digit", minute: "2-digit", timeZone });
     const title = `<div class="chead"><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><h3>${esc(t("evl.title"))}</h3>${info(`${esc(t("evl.about"))}<br><br>${esc(t("evl.savedHint"))}<br><br>${esc(t("evl.autoHint"))}`, t("evl.title"))}</div>`;
-    const running = !ss.current ? "" : `<p class="sub evcur">${esc(t("evl.now", { kwh: this._kwh(ss.current.kwh), pv: pct(ss.current.kwh ? (ss.current.pv_kwh + ss.current.bat_kwh) / ss.current.kwh : null) }))}</p>`;
+    // An open charge stays open for an hour without power (a cloud does not split it): only "charging" while the car draws.
+    const drawing = (ev.w || 0) > 100;
+    const running = !ss.current ? "" : `<p class="sub evcur">${esc(t(drawing ? "evl.now" : "evl.paused", { kwh: this._kwh(ss.current.kwh), pv: pct(ss.current.kwh ? (ss.current.pv_kwh + ss.current.bat_kwh) / ss.current.kwh : null) }))}</p>`;
     if (!ss.recent.length && !ss.current) {
       this._put(box, title + `<p class="sub">${esc(t("evl.none"))}</p>`);
       return;
@@ -4186,7 +4188,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
         const g = s.gain_eur;
         const auto = [s.goal != null ? t(s.reached ? "evl.goalOk" : "evl.goalNo", { p: s.goal, got: Math.round(s.soc_to) }) : "",
           g == null ? "" : Math.abs(g) < 0.005 ? t("evl.gainSame") : t(g > 0 ? "evl.gainUp" : "evl.gainDown", { x: this._money(Math.abs(g)) })].filter(Boolean).join(" · ");
-        return `<li><span><b>${esc(when)}${s.cur ? ` <span class="xlive">${esc(t("x.sess.live"))}</span>` : ""}${s.other ? ` <span class="xlive oth">${esc(t("x.other.name"))}</span>` : ""}</b>${sub ? `<small>${esc(sub)}</small>` : ""}${auto ? `<small class="evauto">${esc(auto)}</small>` : ""}</span>`
+        return `<li><span><b>${esc(when)}${s.cur ? ` <span class="xlive">${esc(t(drawing ? "x.sess.live" : "x.sess.paused"))}</span>` : ""}${s.other ? ` <span class="xlive oth">${esc(t("x.other.name"))}</span>` : ""}</b>${sub ? `<small>${esc(sub)}</small>` : ""}${auto ? `<small class="evauto">${esc(auto)}</small>` : ""}</span>`
           + `<span class="evbar" role="img" aria-label="${esc(mix.map(([c, v]) => `${t(c === "pv" ? "n.sun" : `n.${c}`)} ${pct(v / mixT)}`).join(", ") || `${t("evl.ownL")} ${pct(sh)}`)}">${mix.map(([c, v]) => `<i style="flex:${(v / mixT).toFixed(4)};--c:var(--${c})"></i>`).join("")}</span>`
           + `<span class="evn"><b>${esc(kwh(s.kwh || 0))}</b><small>${esc(pct(sh))} ${esc(t("evl.own"))}</small></span>`
           + `<span class="evn"><b>${s.noprice_kwh ? "≥ " : ""}${esc(this._money(s.cost_eur || 0))}</b><small>${esc(ct(s.ct_kwh))}</small></span></li>`;

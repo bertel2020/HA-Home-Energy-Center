@@ -468,7 +468,7 @@ function history(P, ev, sc, m) {
   }
   // A night charge belongs to the morning it ends in, also one begun at 23:30; over before midnight, it stays with its day.
   const title = (s) => {
-    if (s.cur) return esc(t("x.h.now"));
+    if (s.cur) return esc(t((ev.w || 0) > 100 ? "x.h.now" : "x.h.paused"));
     const h = hourOf(s.start), night = h >= 22 || h < 5;
     const d = P._haDate(h >= 22 && P._haDate(s.end || s.start) !== P._haDate(s.start) ? new Date(ms(s.start) + 3 * 3600e3).toISOString() : s.start);
     const part = t(`x.h.p.${night ? "night" : h < 10 ? "morning" : h < 14 ? "midday" : h < 18 ? "afternoon" : "evening"}`);
