@@ -3466,6 +3466,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const net = (a, b) => (a - b < 0.5 ? 0 : a - b);
     this._storageCard("bat", battery, net(s.battery_charge, bc), net(s.battery_discharge, bd), "battery_soc");
     this._storageCard("bal", balcony, bc, bd, "bank_soc");
+    this._ctlSync();
     this._renderHouse();
   }
 
@@ -3684,9 +3685,20 @@ class HomeEnergyCenterPanel extends HTMLElement {
       ctl = `<p class="fine">${esc(t("bank.cannot"))}</p>`;
     }
     const w = this._fmt(k.sent_w ?? k.want_w);
-    const sum = k.foreign ? t("bank.paused") : k.missing.length ? t("bank.sv.missing") : t(live ? "bank.sv.live" : "bank.sv.dry", { w });
+    const sum = k.foreign ? t(`bank.fw.${k.foreign.what}`) : fail ? t("bank.sv.fail") : k.missing.length ? t("bank.sv.missing") : t(live ? "bank.sv.live" : "bank.sv.dry", { w });
     return this._ctlFold("bank", badge, sum, foreign + fail + (note ? `<p>${esc(note)}</p>` : "") + (stats ? `<dl class="kv">${stats}</dl>` : "")
       + (hint ? `<p class="fine">${esc(hint)}</p>` : "") + ctl, !!(k.foreign || fail || k.missing.length));
+  }
+
+  // The redraw keeps a fold open or shut as it is (the user's choice), so a warning opens it here,
+  // and once the warning is gone it goes back to what this device chose.
+  _ctlSync() {
+    this._ctlForced ||= {};
+    for (const d of this.shadowRoot.querySelectorAll("details.sctl")) {
+      const k = d.dataset.ctl;
+      if (d.dataset.force) { d.open = true; this._ctlForced[k] = true; }
+      else if (this._ctlForced[k]) { d.open = !!this._ctlOpen[k]; delete this._ctlForced[k]; }
+    }
   }
 
   // A storage's control as one fold: shut, a line with its state and what it does; open, all of it.
@@ -3705,7 +3717,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const plan = b.on ? (b.plan || []).slice(0, 6) : [];
     const foreign = !!b.foreign?.length;
     const badge = foreign ? ["house.bat.out", "warnc"] : b.on ? ["house.sOn", "ok"] : ["house.sOff", "mute"];
-    const sum = !b.on ? t("house.bat.sv.off") : b.charging ? t("house.bat.sv.charging") : b.locked ? t("house.bat.sv.locked")
+    const sum = foreign ? t("house.bat.sv.foreign") : !b.on ? t("house.bat.sv.off") : b.charging ? t("house.bat.sv.charging") : b.locked ? t("house.bat.sv.locked")
       : plan.length ? t("house.bat.sv.plan", { at: hm(plan[0].t) }) : t("house.bat.sv.idle");
     const body = (foreign ? `<p class="warn">${esc(t("house.bat.foreign"))}</p>` : "") + `<p>${esc(t(state))}</p>`
       + (b.on && b.limited ? `<p class="fine">${esc(t("house.bat.limited"))}</p>` : "")
