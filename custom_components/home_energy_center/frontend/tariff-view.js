@@ -8,6 +8,8 @@ const [{ esc, uiIcon }, { t }] = await Promise.all(["ui.js", "i18n.js"].map((f) 
 export const TARIFF_STYLE = `
 #tariff .cost{display:grid;grid-template-columns:minmax(0,190px) minmax(40px,1fr) auto;gap:12px;align-items:center;margin:16px 0}
 #tariff .cost .row{display:contents}#tariff .cost small{display:block;font-size:12px;color:var(--faint)}
+#tariff .cost .tarlk{all:unset;cursor:pointer;color:var(--faint);text-decoration:underline dotted;text-underline-offset:3px;border-radius:4px}#tariff .cost .tarlk::after{content:"\\00a0\\203A";}
+#tariff .cost .tarlk:hover{color:var(--accent)}#tariff .cost .tarlk:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #tariff .cost .val{text-align:right;min-width:76px}#tariff .cost .val b{font-variant-numeric:tabular-nums}
 .tarbar{display:block;height:12px;border-radius:6px;background:color-mix(in srgb,var(--mute) 12%,transparent);overflow:hidden}.tarbar i{display:block;height:100%;border-radius:6px}
 .tarbar .mute{background:var(--mute)}.tarbar .grid{background:var(--grid)}.tarbar .soft{opacity:.55}
@@ -98,9 +100,9 @@ export function tariffResult(x, { lang, money, kwh, admin, open, month, sur, col
       ["tar.offerRow", "mute", x.offer_eur, x.offer_eur - x.paid_eur, ct(x.offer_ct)]]
     : [["tar.fixed", "mute", x.fixed_eur, null, ct(x.fix_ct)],
       ["tar.dynamic", "grid", x.dynamic_eur, x.dynamic_eur - x.fixed_eur, t("tar.avg", { c: ct(x.dynamic_ct) })],
-      ...(x.car_kwh >= 1 ? [["tar.shifted", "grid hatch", x.shifted_eur, x.shifted_eur - x.fixed_eur, t("tar.carKwh", { x: kwh(x.car_kwh, 0) })]] : [])];
+      ...(x.car_kwh >= 1 ? [["tar.shifted", "grid hatch", x.shifted_eur, x.shifted_eur - x.fixed_eur, t("tar.carKwh", { x: kwh(x.car_kwh, 0) }), "auto"]] : [])];
   const top = Math.max(...rows.map((r) => r[2]), 0.01);
-  const bars = `<div class="cost">${rows.map(([k, c, v, diff, sub]) => `<div class="row"><span><b>${esc(t(k))}</b><small>${esc(sub)}</small></span><span class="tarbar"><i class="${c}" style="width:${Math.max(0, v / top * 100).toFixed(1)}%"></i></span><span class="val"><b>${esc(eur(v))}</b>${diff != null ? `<small>${esc(signed(diff))}</small>` : ""}</span></div>`).join("")}</div>`;
+  const bars = `<div class="cost">${rows.map(([k, c, v, diff, sub, go]) => `<div class="row"><span><b>${esc(t(k))}</b>${go ? `<small><button type="button" class="tarlk" data-act="goto" data-tab="${go}">${esc(sub)}</button></small>` : `<small>${esc(sub)}</small>`}</span><span class="tarbar"><i class="${c}" style="width:${Math.max(0, v / top * 100).toFixed(1)}%"></i></span><span class="val"><b>${esc(eur(v))}</b>${diff != null ? `<small>${esc(signed(diff))}</small>` : ""}</span></div>`).join("")}</div>`;
 
   // A tile that opens its working out; the plain ones just state a figure.
   const tile = (id, ic, c, label, value, sub, cls = "") => {
