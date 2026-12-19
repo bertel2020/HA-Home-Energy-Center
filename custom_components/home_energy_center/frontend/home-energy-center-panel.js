@@ -33,6 +33,7 @@ const IDLE_KEY = "home-energy-center-log-idle-hidden";
 const CARV_KEY = "home-energy-center-car-view";
 // The price line in the timeline of "Now": shown unless this device turned it off.
 const TLP_KEY = "home-energy-center-timeline-price";
+const CTL_KEY = "home-energy-center-control-open";
 const MODES_LOOK = ["auto", "light", "dark"];
 // The integration's icon (brand/icon.png) as a vector, so it stays sharp in the menu bar.
 const LOGO = (id) => `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#173839"/><stop offset="1" stop-color="#0B2025"/></linearGradient></defs>`
@@ -301,10 +302,10 @@ button.stat{display:flex;flex-direction:column;align-items:stretch;justify-conte
 .sub{margin:2px 0 0;color:var(--mute);font-size:14px}
 .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin:12px 0 0}
 .stats:not(:has(>.tardet,>#tardet)){grid-auto-rows:1fr}
-:is(#bat,#bal) .stats{grid-template-columns:repeat(2,minmax(0,1fr))}:is(#bat,#bal) .bank{margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)}:is(#bat,#bal) .bank h4{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:14px;font-weight:600}:is(#bat,#bal) .bank p{margin:0 0 10px;color:var(--mute);font-size:13px;line-height:1.45}:is(#bat,#bal) .bank p.fine{margin:10px 0 0;font-size:12px}:is(#bat,#bal) .bank p.warn{color:color-mix(in srgb,var(--warnc) 70%,var(--ink))}:is(#bat,#bal) .bset{margin:14px 0 0;border:1px solid var(--rule);border-radius:12px;background:var(--surface-alt);overflow:hidden}:is(#bat,#bal) .bset h5{margin:0;padding:10px 14px 0;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--faint)}:is(#bat,#bal) .bset .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:12px 14px}:is(#bat,#bal) .bset .row+.row{border-top:1px solid var(--rule)}:is(#bat,#bal) .bset .row>div{flex:1 1 200px;min-width:0}:is(#bat,#bal) .bset .row b{display:block;font-size:14px;font-weight:600}:is(#bat,#bal) .bset .row small{display:block;margin-top:2px;font-size:12.5px;line-height:1.4;color:var(--mute)}:is(#bat,#bal) .bset select{flex:none;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:8px;min-height:44px;padding:0 8px;max-width:100%}:is(#bat,#bal) .sw{position:relative;flex:none;width:52px;height:48px;padding:0;border:0;background:none;cursor:pointer}:is(#bat,#bal) .sw::before{content:"";position:absolute;left:4px;top:11px;width:44px;height:26px;border-radius:99px;background:var(--rule-strong);transition:background .15s}:is(#bat,#bal) .sw::after{content:"";position:absolute;left:7px;top:14px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}:is(#bat,#bal) .sw[aria-checked=true]::before{background:var(--accent)}:is(#bat,#bal) .sw[aria-checked=true]::after{transform:translateX(18px)}:is(#bat,#bal) .sw:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:12px}:is(#bat,#bal) details.bset>summary{list-style:none;cursor:pointer;padding:10px 14px;min-height:44px;display:flex;flex-direction:column;gap:2px;justify-content:center}:is(#bat,#bal) details.bset>summary::-webkit-details-marker{display:none}:is(#bat,#bal) details.bset>summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:12px}:is(#bat,#bal) details.bset>summary .bsh{display:flex;align-items:center;justify-content:space-between}:is(#bat,#bal) details.bset>summary h5{padding:0}:is(#bat,#bal) details.bset>summary svg{color:var(--faint);transition:transform .15s}:is(#bat,#bal) details.bset[open]>summary svg{transform:rotate(180deg)}:is(#bat,#bal) details.bset>summary small{font-size:12.5px;line-height:1.4;color:var(--mute)}:is(#bat,#bal) details.bset[open]>summary{border-bottom:1px solid var(--rule)}
+:is(#bat,#bal) .stats{grid-template-columns:repeat(2,minmax(0,1fr))}:is(#bat,#bal) details.sctl{margin-top:14px;border-top:1px solid var(--rule)}:is(#bat,#bal) details.sctl>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:48px;padding:4px 0}:is(#bat,#bal) details.sctl>summary::-webkit-details-marker{display:none}:is(#bat,#bal) details.sctl>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}:is(#bat,#bal) details.sctl>summary h4{margin:0;font-size:14px;font-weight:600}:is(#bat,#bal) details.sctl>summary .sv{flex:1;min-width:0;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}:is(#bat,#bal) details.sctl[open]>summary .sv{visibility:hidden}:is(#bat,#bal) details.sctl>summary svg{flex:none;color:var(--faint);transition:transform .15s}:is(#bat,#bal) details.sctl[open]>summary svg{transform:rotate(180deg)}:is(#bat,#bal) .bank{padding:0 0 2px}:is(#bat,#bal) .bank h5.hpt{margin:0 0 6px;font-size:12px;font-weight:600;color:var(--mute)}:is(#bat,#bal) ul.hplan{list-style:none;margin:0 0 4px;padding:0;display:grid;gap:4px}:is(#bat,#bal) ul.hplan li{display:flex;justify-content:space-between;gap:10px;padding:6px 10px;border-radius:9px;background:var(--surface-alt);font-size:13px;font-variant-numeric:tabular-nums}:is(#bat,#bal) ul.hplan li span{color:var(--mute)}:is(#bat,#bal) .bank p{margin:0 0 10px;color:var(--mute);font-size:13px;line-height:1.45}:is(#bat,#bal) .bank p.fine{margin:10px 0 0;font-size:12px}:is(#bat,#bal) .bank p.warn{color:color-mix(in srgb,var(--warnc) 70%,var(--ink))}:is(#bat,#bal) .bset{margin:10px 0 0}:is(#bat,#bal) .bset h5{margin:0;padding:10px 14px 0;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--faint)}:is(#bat,#bal) .bset .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 0;border-top:1px solid var(--rule)}:is(#bat,#bal) .bset .row>div{flex:1 1 200px;min-width:0}:is(#bat,#bal) .bset .row b{display:block;font-size:14px;font-weight:600}:is(#bat,#bal) .bset .row small{display:block;margin-top:2px;font-size:12.5px;line-height:1.4;color:var(--mute)}:is(#bat,#bal) .bset select{flex:none;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:8px;min-height:44px;padding:0 8px;max-width:100%}:is(#bat,#bal) .sw{position:relative;flex:none;width:52px;height:48px;padding:0;border:0;background:none;cursor:pointer}:is(#bat,#bal) .sw::before{content:"";position:absolute;left:4px;top:11px;width:44px;height:26px;border-radius:99px;background:var(--rule-strong);transition:background .15s}:is(#bat,#bal) .sw::after{content:"";position:absolute;left:7px;top:14px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}:is(#bat,#bal) .sw[aria-checked=true]::before{background:var(--accent)}:is(#bat,#bal) .sw[aria-checked=true]::after{transform:translateX(18px)}:is(#bat,#bal) .sw:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:12px}:is(#bat,#bal) details.bset>summary{list-style:none;cursor:pointer;padding:10px 14px;min-height:44px;display:flex;flex-direction:column;gap:2px;justify-content:center}:is(#bat,#bal) details.bset>summary::-webkit-details-marker{display:none}:is(#bat,#bal) details.bset>summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:12px}:is(#bat,#bal) details.bset>summary .bsh{display:flex;align-items:center;justify-content:space-between}:is(#bat,#bal) details.bset>summary h5{padding:0}:is(#bat,#bal) details.bset>summary svg{color:var(--faint);transition:transform .15s}:is(#bat,#bal) details.bset[open]>summary svg{transform:rotate(180deg)}:is(#bat,#bal) details.bset>summary small{font-size:12.5px;line-height:1.4;color:var(--mute)}:is(#bat,#bal) details.bset[open]>summary{border-bottom:1px solid var(--rule)}
 :is(#bat,#bal) .stats:empty{display:none}:is(#bat,#bal) ul.facts{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;padding:0;list-style:none}:is(#bat,#bal) ul.facts li{padding:5px 11px;border-radius:99px;border:1px solid var(--rule);background:var(--surface-alt);font-size:13px;color:var(--mute)}:is(#bat,#bal) ul.facts li b{color:var(--ink);font-weight:600}
-:is(#bat,#bal) dl.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px 8px;margin:10px 0 0}:is(#bat,#bal) dl.kv>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;padding:8px 12px;border:1px solid var(--rule);border-radius:12px;background:var(--surface)}:is(#bat,#bal) dl.kv dt{flex-basis:100%;font-size:12.5px;color:var(--mute)}:is(#bat,#bal) dl.kv dd{margin:0;font-size:12.5px;color:var(--mute)}:is(#bat,#bal) dl.kv dd b{font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}
-:is(#bat,#bal) .bgo{display:flex;align-items:center;gap:12px;margin-top:14px}:is(#bat,#bal) .bgo span{font-size:12.5px;line-height:1.35;color:var(--faint)}:is(#bat,#bal) .stats>:last-child:nth-child(odd){grid-column:1/-1}
+:is(#bat,#bal) dl.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin:10px 0 0}:is(#bat,#bal) dl.kv>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;padding:9px 12px;border-radius:12px;background:var(--surface-alt)}:is(#bat,#bal) dl.kv dt{flex-basis:100%;font-size:12.5px;color:var(--mute)}:is(#bat,#bal) dl.kv dd{margin:0;font-size:12.5px;color:var(--mute)}:is(#bat,#bal) dl.kv dd b{font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}
+:is(#bat,#bal) .bgo{display:flex;align-items:center;gap:12px;margin-top:2px;padding-top:12px;border-top:1px solid var(--rule)}:is(#bat,#bal) .bgo span{font-size:12.5px;line-height:1.35;color:var(--faint)}:is(#bat,#bal) .stats>:last-child:nth-child(odd){grid-column:1/-1}
 /* Key figures: a white tile with a hairline, an optional coloured symbol, the number large with a quiet unit,
    and a thin bar where the figure has a reference (share of the forecast, of the use, ...). */
 /* Tiles: side facts in a card, flat and slim, and all equally tall (the line for euros, km or a
@@ -566,6 +567,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     this._hideIdle = localStorage.getItem(IDLE_KEY) === "1"; // the log without the entries outside any charge
     this._carCompact = localStorage.getItem(CARV_KEY) === "compact";
     this._tlPrice = localStorage.getItem(TLP_KEY) !== "0";
+    try { this._ctlOpen = JSON.parse(localStorage.getItem(CTL_KEY) || "{}") || {}; } catch { this._ctlOpen = {}; }
     this._hv = {}; // hover read-outs of the charts, by the key in their data-hv attribute
     this._idx = null; // selected hour index, null = live
     this._histAt = 0;
@@ -1667,7 +1669,12 @@ class HomeEnergyCenterPanel extends HTMLElement {
     root.addEventListener("pointermove", at, { signal });
     root.addEventListener("pointerdown", at, { signal });
     // The battery settings stay open or shut over the re-draws.
-    root.addEventListener("toggle", (e) => { if (e.target.matches?.("details.bset")) this._bsetOpen = e.target.open; }, { capture: true, signal });
+    root.addEventListener("toggle", (e) => {
+      const d = e.target;
+      if (!d.matches?.("details.sctl") || d.dataset.force || !!this._ctlOpen[d.dataset.ctl] === d.open) return;
+      this._ctlOpen[d.dataset.ctl] = d.open;
+      localStorage.setItem(CTL_KEY, JSON.stringify(this._ctlOpen));
+    }, { capture: true, signal });
     // Keyboard: a focused element with an explanation shows it like a hover does.
     root.addEventListener("focusin", (e) => {
       const el = e.target.closest?.("[data-tip]");
@@ -3476,7 +3483,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const button = (part, on) => (admin ? `<div class="bctl"><button type="button" class="btn${on ? "" : " primary"}" data-act="house-${part}" data-on="${on ? "" : "1"}">${esc(t(on ? "house.stop" : "house.start"))}</button></div>` : "");
     let html = "";
     const b = h.battery, d = h.devices;
-    if (b) {
+    if (b && this.shadowRoot.getElementById("bat").hidden) {
       const state = !b.on ? "house.bat.offText" : b.charging ? "house.bat.charging" : b.locked ? "house.bat.locked" : "house.bat.idle";
       const plan = (b.plan || []).slice(0, 6).map((p) => t("house.bat.hour", { at: hm(p.t), kwh: this._kwh(p.wh / 1000, 1), ct: this._ct(p.price) })).join(", ");
       html += `<div class="bank">${head("house.bat.title", b.on)}<p>${esc(t(state))}</p>`
@@ -3494,6 +3501,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       }).join("");
       html += `<div class="bank">${head("house.dev.title", d.on)}<ul class="hdev">${rows}</ul>${button("devices", d.on)}</div>`;
     }
+    el.hidden = !html;
     this._put(el, html);
   }
 
@@ -3503,7 +3511,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     box.hidden = !b || (b.soc == null && !b.bank);
     if (box.hidden || this._limDrag === id) return; // not under the finger
     if (b.soc == null) {
-      this._put(box, `<div class="chead"><span class="cico" style="--c:var(--mute)">${tileIcon("balcony")}</span><h3>${esc(b.name)}</h3></div>${this._bankHtml(b.bank)}`);
+      this._put(box, `<div class="chead"><span class="cico" style="--c:var(--mute)">${tileIcon("balcony")}</span><h3>${esc(b.name)}</h3></div>${this._bankHtml(b.bank)}${id === "bat" && this._data.house?.battery ? this._houseBatHtml(this._data.house.battery) : ""}`);
       return;
     }
     const pct = (v) => `${Math.round(v)} %`, o = b.outlook, peak = o?.soc_peak_today;
@@ -3551,7 +3559,8 @@ class HomeEnergyCenterPanel extends HTMLElement {
       // What comes is said in a line of chips, not in tiles that hold one word each.
       + (chips.length ? `<ul class="facts">${chips.map(([l, v]) => `<li>${esc(l)} <b>${esc(v)}</b></li>`).join("")}</ul>` : "")
       + this._socCurve(b, c, soc)
-      + this._bankHtml(b.bank));
+      + this._bankHtml(b.bank)
+      + (id === "bat" && this._data.house?.battery ? this._houseBatHtml(this._data.house.battery) : ""));
   }
 
   // A battery's limit handles: dragged, or moved with the arrow keys; sent when let go.
@@ -3668,14 +3677,40 @@ class HomeEnergyCenterPanel extends HTMLElement {
       const day = `<div class="row"><div><b>${esc(t("bank.day.label"))}</b><small>${esc(t(k.day ? "bank.day.on" : "bank.day.off"))}</small></div>`
         + `<button type="button" class="sw" role="switch" aria-checked="${k.day ? "true" : "false"}" aria-label="${esc(t("bank.day.label"))}" data-act="bank-day"></button></div>`;
       const sel = `<label class="row"><div><b>${esc(t("bank.fb.label"))}</b><small>${esc(t("bank.fb.hint"))}</small></div><select data-bank-fb>${opts.map(([v, l]) => `<option value="${esc(v)}"${(k.fallback || "") === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
-      const fbLabel = (opts.find(([v]) => v === (k.fallback || "")) || opts[0])[1];
-      ctl = `<details class="bset"${this._bsetOpen ? " open" : ""}><summary><span class="bsh"><h5>${esc(t("bank.set"))}</h5>${uiIcon("chev", 16)}</span><small>${esc(t("bank.sum", { day: !!k.day, fb: fbLabel }))}</small></summary>${day}${sel}</details><div class="bgo">${btn}${!k.on && !k.foreign ? `<span>${esc(t("bank.go.dry"))}</span>` : ""}</div>`;
+      ctl = `<div class="bset">${day}${sel}</div><div class="bgo">${btn}${!k.on && !k.foreign ? `<span>${esc(t("bank.go.dry"))}</span>` : ""}</div>`;
     } else if (!k.can && k.output_id) {
       ctl = `<p class="fine">${esc(t("bank.cannot"))}</p>`;
     }
-    return `<div class="bank"><h4>${esc(t("bank.title"))}<span class="badge" style="--c:var(--${badge[1]})">${esc(t(badge[0]))}</span></h4>`
-      + foreign + fail + (note ? `<p>${esc(note)}</p>` : "") + (stats ? `<dl class="kv">${stats}</dl>` : "")
-      + (hint ? `<p class="fine">${esc(hint)}</p>` : "") + ctl + "</div>";
+    const w = this._fmt(k.sent_w ?? k.want_w);
+    const sum = k.foreign ? t("bank.paused") : k.missing.length ? t("bank.sv.missing") : t(live ? "bank.sv.live" : "bank.sv.dry", { w });
+    return this._ctlFold("bank", badge, sum, foreign + fail + (note ? `<p>${esc(note)}</p>` : "") + (stats ? `<dl class="kv">${stats}</dl>` : "")
+      + (hint ? `<p class="fine">${esc(hint)}</p>` : "") + ctl, !!(k.foreign || fail || k.missing.length));
+  }
+
+  // A storage's control as one fold: shut, a line with its state and what it does; open, all of it.
+  // It opens by itself while something needs a look; otherwise this device remembers open or shut.
+  _ctlFold(key, [label, c], sum, body, force) {
+    const open = force || !!this._ctlOpen[key];
+    return `<details class="sctl" data-ctl="${key}"${force ? ' data-force="1"' : ""}${open ? " open" : ""}><summary><h4>${esc(t("bank.title"))}</h4>`
+      + `<span class="badge" style="--c:var(--${c})">${esc(t(label))}</span><span class="sv">${esc(sum)}</span>${uiIcon("chev", 16)}</summary><div class="bank">${body}</div></details>`;
+  }
+
+  // The home battery's automation, in the battery's own card.
+  _houseBatHtml(b) {
+    const admin = !!this._hass?.user?.is_admin, timeZone = this._haTz();
+    const hm = (iso) => new Date(iso).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone });
+    const state = !b.on ? "house.bat.offText" : b.charging ? "house.bat.charging" : b.locked ? "house.bat.locked" : "house.bat.idle";
+    const plan = b.on ? (b.plan || []).slice(0, 6) : [];
+    const foreign = !!b.foreign?.length;
+    const badge = foreign ? ["house.bat.out", "warnc"] : b.on ? ["house.sOn", "ok"] : ["house.sOff", "mute"];
+    const sum = !b.on ? t("house.bat.sv.off") : b.charging ? t("house.bat.sv.charging") : b.locked ? t("house.bat.sv.locked")
+      : plan.length ? t("house.bat.sv.plan", { at: hm(plan[0].t) }) : t("house.bat.sv.idle");
+    const body = (foreign ? `<p class="warn">${esc(t("house.bat.foreign"))}</p>` : "") + `<p>${esc(t(state))}</p>`
+      + (b.on && b.limited ? `<p class="fine">${esc(t("house.bat.limited"))}</p>` : "")
+      + (plan.length ? `<h5 class="hpt">${esc(t("house.bat.planTitle"))}</h5><ul class="hplan">${plan.map((x) => `<li>${esc(hm(x.t))}<span>${esc(`${this._kwh(x.wh / 1000, 1)} · ${this._ct(x.price)}`)}</span></li>`).join("")}</ul>` : "")
+      + (b.on && b.no_prices ? `<p class="warn">${esc(t("house.bat.noPrices"))}</p>` : "")
+      + (admin ? `<div class="bgo"><button type="button" class="btn${b.on ? "" : " primary"}" data-act="house-battery" data-on="${b.on ? "" : "1"}">${esc(t(b.on ? "house.stop" : "house.start"))}</button></div>` : "");
+    return this._ctlFold("house", badge, sum, body, foreign || !!(b.on && b.no_prices));
   }
 
   // Charge level over the last and next 24 hours: measured as a solid line with a soft area,
