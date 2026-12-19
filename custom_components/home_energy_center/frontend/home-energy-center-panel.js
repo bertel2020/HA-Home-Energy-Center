@@ -3371,10 +3371,10 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const popClose = (focus) => {
       if (!this._xPop) return;
       this._xPop = false; this._renderCar();
-      if (focus) this.shadowRoot.querySelector(".cmp .xmode.on .xmb")?.focus();
+      if (focus) this.shadowRoot.querySelector(".cmp .xdd")?.focus();
     };
     this.shadowRoot.addEventListener("pointerdown", (e) => {
-      if (this._xPop && !e.composedPath().some((el) => el.classList?.contains("xpop") || el.matches?.(".xmode.on .xmb"))) popClose(false);
+      if (this._xPop && !e.composedPath().some((el) => el.classList?.contains("xpop") || el.classList?.contains("xdd"))) popClose(false);
     });
     box.addEventListener("keydown", (e) => { if (e.key === "Escape" && this._xPop) { e.stopPropagation(); popClose(true); } });
     box.addEventListener("click", async (e) => {
@@ -3382,16 +3382,18 @@ class HomeEnergyCenterPanel extends HTMLElement {
       if (!b || b.disabled) return;
       const a = b.dataset.sched, sc = this._data?.ev?.schedule;
       const cur = sc?.settings?.choice || "smart";
+      if (a === "pop") {
+        this._xPop = !this._xPop; this._renderCar();
+        this.shadowRoot.querySelector(".cmp .xdd")?.focus();
+        return;
+      }
+      // A choice in the popup closes it; "fixed" and "amount" keep it open for their stepper.
+      if (this._xPop && /^(pref-|once-|spd-(slow|fast)$|amt-0$)/.test(a)) { this._xPop = false; this._renderCar(); }
       if (a.startsWith("st-")) {
         // A tile is the automation: taking over the wallbox the first time asks once.
         const k = a.slice(3);
         // Paused after a change by hand, the same tile takes over again. Smart keeps "this once".
         const same = k === cur || (k === "smart" && cur === "single");
-        if (this._carCompact && same && sc?.auto && !sc.paused && (k === "smart" || k === "now")) {
-          this._xPop = !this._xPop; this._renderCar();
-          this.shadowRoot.querySelector(".cmp .xmode.on .xmb")?.focus();
-          return;
-        }
         this._xPop = false;
         if (!sc?.auto && !(await this._ask(t("sched.autoQ"), t("x.autoText")))) return;
         if (!sc?.auto || sc.paused || !same) send({ auto: true, choice: k === "smart" && cur === "single" ? "single" : k });
@@ -3585,8 +3587,6 @@ class HomeEnergyCenterPanel extends HTMLElement {
       + (id === "bat" && this._data.house?.battery ? this._houseBatHtml(this._data.house.battery) : ""));
   }
 
-  // A battery's limit handles: dragged, or moved with the arrow keys; sent when let go.
-  _wireLimits(box) {
   // The sun the car's plan takes from the home battery, and how full it would get without the car.
   _carChips(car, pct) {
     if (!car) return [];
@@ -3600,6 +3600,8 @@ class HomeEnergyCenterPanel extends HTMLElement {
     return out;
   }
 
+  // A battery's limit handles: dragged, or moved with the arrow keys; sent when let go.
+  _wireLimits(box) {
     const signal = this._ac.signal;
     const now = (h) => Number(h.getAttribute("aria-valuenow"));
     // In the entity's own steps, within its range, and never past the other limit.
@@ -4535,7 +4537,9 @@ class HomeEnergyCenterPanel extends HTMLElement {
     }
     const k = (v) => this._kwh(v, all < 10 ? 1 : 0);
     const parts = [p.pv_kwh > 0.05 ? t("ahead.carSun", { x: k(p.pv_kwh) }) : "", p.grid_kwh > 0.05 ? t("ahead.carGrid", { x: k(p.grid_kwh) }) : "",
-      p.cost_eur != null ? `≈ ${this._money(p.cost_eur)}` : ""].filter(Boolean).join(", ");
+      p.cost_eur != null ? `≈ ${this._money(p.cost_eur)}` : "",
+      // Against charging right away; with a fixed tariff only the sun would make it, as on the Auto page.
+      sc.dynamic && p.saving_eur >= 0.01 ? t("x.saves", { x: this._money(p.saving_eur) }) : ""].filter(Boolean).join(", ");
     return `<button type="button" class="stat carw" style="--c:var(--ev)" data-act="goto" data-tab="auto"><small><span class="si">${tileIcon("car")}</span>${esc(label)}${uiIcon("chev", 16)}</small><b>${esc(this._kwh(all, all < 10 ? 1 : 0))}</b>${parts ? `<em>${esc(parts)}</em>` : ""}</button>`;
   }
 

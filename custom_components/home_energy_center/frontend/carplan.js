@@ -112,10 +112,11 @@ function sentence(P, m, text, chips) {
 // the car's charge level as a line.
 // The charging windows of the rows, each named with its time and amount. A label that would run
 // into the one before it says less, or nothing (the hover still tells).
-function winLabels(P, m, rows, dt, src = false) {
+// lr, rr: room the labels at the ends ("now", the departure) take, in px.
+function winLabels(P, m, rows, dt, src = false, lr = 0, rr = 0) {
   const n = rows.length, kwh = (x) => (x.pv || 0) + (x.grid || 0);
   const width = Math.max(240, (P.shadowRoot?.getElementById("carx")?.clientWidth || P.clientWidth) - 64);
-  let out = "", edge = 0;
+  let out = "", edge = lr;
   for (let i = 0; i < n;) {
     if (kwh(rows[i]) <= 0.005) { i++; continue; }
     let j = i, sum = 0, grid = 0;
@@ -126,7 +127,7 @@ function winLabels(P, m, rows, dt, src = false) {
     for (const text of [...(from ? [span + from] : []), span, amount]) {
       // Placed by the same share of the free room as its window has of the line: never outside.
       const w = text.length * 6.6, at = (i + j) / 2 / n, left = at * (width - w);
-      if (left < edge) continue;
+      if (left < edge || left + w > width - rr) continue;
       out += `<span class="${grid > sum / 2 ? "grid" : "pv"}" style="left:${(at * 100).toFixed(2)}%;transform:translateX(-${(at * 100).toFixed(2)}%)">${esc(text)}</span>`;
       edge = left + w + 8;
       break;
@@ -149,9 +150,10 @@ function planStrip(P, m, rows, o = {}) {
     seg += `<i class="${k}" style="left:${pos(i)};width:${pos(j - i)}"></i>`;
     i = j;
   }
-  const dep = o.dep ? `<b>${esc(t("x.dep", { at: m.hm(o.dep) }))}</b>` : "";
+  const depT = o.dep ? t("x.dep", { at: m.hm(o.dep) }) : "", nowT = (rows[0].pv || 0) + (rows[0].grid || 0) > 0.005 ? "" : t("sched.now");
+  const dep = depT ? `<b>${esc(depT)}</b>` : "";
   return `<div class="xstrip"><div class="xsbar${o.dep ? " dep" : ""}" data-hv="xsched" role="img" aria-label="${esc(planAria(P, rows, o))}">${seg}</div>`
-    + `<div class="xsax">${(rows[0].pv || 0) + (rows[0].grid || 0) > 0.005 ? "" : `<em>${esc(t("sched.now"))}</em>`}${winLabels(P, m, rows, o.dt || 1, true)}${dep}</div></div>`;
+    + `<div class="xsax">${nowT ? `<em>${esc(nowT)}</em>` : ""}${winLabels(P, m, rows, o.dt || 1, true, nowT ? nowT.length * 6.6 + 8 : 0, depT ? depT.length * 6.6 + 8 : 0)}${dep}</div></div>`;
 }
 
 function planAria(P, rows, o) {
@@ -325,17 +327,22 @@ function options(P, m) {
     // The sun-only or price-limit line of "smart" says what the status above says already.
     // Smart with a plan: its cost stands in the options and its saving above the bar, so no line repeats them.
     if (on) hint = k === "smart" && (a ? m.prefers.length > 1 : m.choice !== "single") ? "" : line;
-    // Compact: the chosen tile names its chosen options and opens them in a popup.
-    const pop = P._carCompact && on && (k === "smart" || k === "now");
-    const sel = pop ? `<small class="xsel"><span>${esc(choiceSum(P, m, k))}</span>${uiIcon("chev", 12)}</small>` : "";
-    return `<div class="xmode ${k}${on ? " on" : ""}"><button type="button" class="xmb" data-sched="st-${k}" role="radio" aria-checked="${on}"${pop ? ` aria-haspopup="dialog" aria-expanded="${!!P._xPop}"` : ""}${dis}>`
-      + `<span class="ic">${uiIcon(MODE_ICON[k], 22)}</span><span class="xnm"><b>${esc(t(`x.st.${k}`))}</b>${sel}${line}</span>`
+    return `<div class="xmode ${k}${on ? " on" : ""}"><button type="button" class="xmb" data-sched="st-${k}" role="radio" aria-checked="${on}"${dis}>`
+      + `<span class="ic">${uiIcon(MODE_ICON[k], 22)}</span><span class="xnm"><b>${esc(t(`x.st.${k}`))}</b>${line}</span>`
       + `<span class="xrd" aria-hidden="true">${uiIcon("check", 13)}</span></button></div>`;
   }).join("") + "</div>";
   // Compact: the tiles as one switch, its options beside it, and what the chosen way does once.
   if (P._carCompact) {
-    const pop = P._xPop && (chosen === "smart" || chosen === "now") ? choiceOpts(P, m, chosen, true) : "";
-    return `<div class="xcrow">${tiles}${pop ? `<div class="xpop" role="dialog" aria-label="${esc(t(`x.st.${chosen}`))}">${pop}</div>` : ""}</div>${hint ? `<p class="xchint">${hint}</p>` : ""}` + chargerNote(P, m) + autoNote(P, m);
+    // Beside the switch, what the chosen way is set to; a tap opens its options as a list.
+    let dd = "";
+    if (chosen === "smart" || chosen === "now") {
+      const key = chosen === "smart" ? m.prefer : m.speed || "fast";
+      const ic = chosen === "smart" ? PREF_ICON[m.prefer] || "spark" : { slow: "leaf", fast: "bolt", fixed: "sliders" }[key] || "bolt";
+      const pop = P._xPop ? `<div class="xpop" role="dialog" aria-label="${esc(t(`x.st.${chosen}`))}">${choiceOpts(P, m, chosen, true)}</div>` : "";
+      dd = `<div class="xddw"><button type="button" class="xdd" data-sched="pop" aria-haspopup="dialog" aria-expanded="${!!P._xPop}"${m.admin ? "" : " disabled"}>`
+        + `<span class="pi ${esc(key)}">${uiIcon(ic, 16)}</span><span>${esc(choiceSum(P, m, chosen))}</span><span class="cv">${uiIcon("chev", 14)}</span></button>${pop}</div>`;
+    }
+    return `<div class="xcrow">${tiles}${dd}</div>${hint ? `<p class="xchint">${hint}</p>` : ""}` + chargerNote(P, m) + autoNote(P, m);
   }
   return tiles + choiceOpts(P, m, chosen) + chargerNote(P, m) + autoNote(P, m);
 }
@@ -344,7 +351,10 @@ function options(P, m) {
 // always or this once; for now how fast. Each with a small icon, the label stays for screen readers.
 function choiceOpts(P, m, k, pop = false) {
   const alts = m.nx ? m.alts : null, dis = m.admin ? "" : " disabled";
-  const sw = (label, items) => (pop ? `<span class="xpl">${esc(label)}</span>` : "") + `<div class="xsw${items.length > 2 ? " n3" : ""}" role="group" aria-label="${esc(label)}">`
+  const sw = (label, items) => pop
+    ? `<span class="xpl">${esc(label)}</span><div class="xlist" role="group" aria-label="${esc(label)}">` + items.map(([key, ic, txt, small, on, open, desc]) => `<button type="button" class="xli" data-sched="${key}" aria-pressed="${on}"${on && open != null ? ` aria-expanded="${open}"` : ""}${dis}>`
+      + `<span class="xli-i" aria-hidden="true">${uiIcon(ic || "check", 16)}</span><span class="xli-t"><b>${esc(txt)}</b>${desc ? `<em>${esc(desc)}</em>` : ""}</span>${small ? `<small>${esc(small)}</small>` : ""}</button>`).join("") + "</div>"
+    : `<div class="xsw${items.length > 2 ? " n3" : ""}" role="group" aria-label="${esc(label)}">`
     + items.map(([key, ic, txt, small, on, open]) => `<button type="button" data-sched="${key}" aria-pressed="${on}"${on && open != null ? ` aria-expanded="${open}"` : ""}${dis}><span>${ic ? uiIcon(ic, 14) : ""}${esc(txt)}</span>${small ? `<small>${esc(small)}${on && open != null ? `<i class="xmore${open ? " up" : ""}" aria-hidden="true">${uiIcon("chev", 11)}</i>` : ""}</small>` : ""}</button>`).join("") + "</div>";
   // Each switch keeps its stepper in the same box, so opening one never moves the other switch.
   const grp = (x, fine = "") => `<div class="xopg">${x}${fine}</div>`;
@@ -352,8 +362,12 @@ function choiceOpts(P, m, k, pop = false) {
   if (k === "smart") {
     // "Sun first" without any sun in the plan charges just like "cheapest": it says so instead of the same price.
     const same = (p) => p === "sun" && m.prefers.includes("cheap") && alts?.sun && alts?.cheap && (alts.sun.pv_kwh || 0) <= 0.05 && Math.abs(alts.sun.cost_eur - alts.cheap.cost_eur) < 0.005;
-    if (m.prefers.length > 1) rows += grp(sw(t("x.opt.prefer"), m.prefers.map((p) => [`pref-${p}`, PREF_ICON[p] || "spark", t(`x.pref.${p}`), same(p) ? t("x.pref.sameCheap") : alts?.[p] ? P._money(alts[p].cost_eur) : "", p === m.prefer])));
-    rows += grp(sw(t("x.opt.when"), [["once-0", "", t("x.opt.always"), "", m.choice !== "single"], ["once-1", "", t("x.opt.once"), "", m.choice === "single"]]));
+    const cost = (p) => (alts?.[p] ? P._money(alts[p].cost_eur) : "");
+    if (m.prefers.length > 1) rows += grp(sw(t("x.opt.prefer"), m.prefers.map((p) => [`pref-${p}`, PREF_ICON[p] || "spark", t(`x.pref.${p}`), pop ? cost(p) : same(p) ? t("x.pref.sameCheap") : cost(p), p === m.prefer, null, t(same(p) ? "x.pref.d.sunSame" : `x.pref.d.${p}`)])));
+    // In the popup "this once" is a switch: on, it charges once to the goal and then stays off.
+    const once = m.choice === "single";
+    if (pop) rows += `<div class="xopg"><button type="button" class="xtg" role="switch" aria-checked="${once}" data-sched="once-${once ? 0 : 1}"${dis}><span class="xli-t"><b>${esc(t("x.opt.onceOnly"))}</b><em>${esc(t("x.opt.onceSub"))}</em></span><i class="xtgk" aria-hidden="true"></i></button></div>`;
+    else rows += grp(sw(t("x.opt.when"), [["once-0", "", t("x.opt.always"), "", !once], ["once-1", "", t("x.opt.once"), "", once]]));
   } else if (k === "now") {
     const ev = P._data?.ev, set = ev?.schedule?.settings || {}, ch = ev?.charger;
     const kw = (v) => `${v.toLocaleString(m.lc, { maximumFractionDigits: 1 })} kW`;
@@ -427,9 +441,10 @@ function statusParts(P, m) {
   }
   else if (now.mode === "minpv") k = "slow";
   else if (now.why === "plan" && now.mode === "off") {
-    // Solar first: the sun when the first window has some, else the grid comes last, before leaving.
-    const sunny = m.prefer === "sun" || m.fixed;
-    k = m.prefer === "green" ? "waitGreen" : !sunny ? "waitCheap" : !w0 || w0.src !== "grid" ? "waitSun" : "waitLate";
+    // Solar first: the sun when the first window has some, else the grid comes last, before leaving;
+    // with a dynamic tariff and no sun at all in the plan, the grid goes into the cheapest hours.
+    const sunny = m.prefer === "sun" || m.fixed, noSun = m.prefer === "sun" && !m.fixed && (plan?.pv_kwh || 0) <= 0.05;
+    k = m.prefer === "green" ? "waitGreen" : !sunny ? "waitCheap" : noSun ? "waitNoSun" : !w0 || w0.src !== "grid" ? "waitSun" : "waitLate";
     tone = "wait";
     if (w0) sub = t("x.stat.from", { at: m.tm(w0.from), end });
   }
@@ -1021,8 +1036,8 @@ function viewB(P, ev, sc, m) {
   const now = [st ? `<b>${esc(st.head)}</b>${st.sub ? ` ${esc(st.sub)}` : ""}` : "",
     ...(st?.why || []).map(esc), detail ? esc(detail) : "", chip ? `<span class="xchipok">${esc(chip)}</span>` : ""].filter(Boolean).join(" ");
   const fc = `<div class="xfc"><div class="xfch">${title ? `<h2 class="xans">${title}</h2> ` : ""}<span role="status">${now}</span> ${info(esc(t("sched.about")), t("fc.car"))}${more}</div>`
-    + live + view + notes + "</div>";
-  const top = `<div class="xtop">${head(P, ev, sc, m, !!bar)}${bar}${ohint}${fc}${nx && !bar ? q2 : ""}${how}${tabBar(P)}</div>`;
+    + live + view + notes + (P._carCompact ? how : "") + "</div>";
+  const top = `<div class="xtop">${head(P, ev, sc, m, !!bar)}${bar}${ohint}${fc}${nx && !bar ? q2 : ""}${P._carCompact ? "" : how}${tabBar(P)}</div>`;
   let body;
   // The departures of the week are the plan tab.
   if (P._xFold) body = "";
@@ -1403,26 +1418,41 @@ export const CARX_STYLE = `
 .cmp .xlv{margin:4px 0 2px}.cmp .xlbig{gap:8px}.cmp .xlbig b{font-size:18px}
 .cmp .xlst{margin-left:auto;display:inline-flex;align-items:center;gap:2px;font-size:12px}.cmp .xlst .info{margin-block:-8px}
 .cmp .xlgauge{height:6px;margin-top:4px;border-radius:3px}.cmp .xlgauge i{border-radius:3px}.cmp .xlgauge u{top:-3px;bottom:-3px}
-.cmp .xcrow{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:10px}
-.cmp .xmode.on .xnm{display:flex;flex-direction:column;align-items:flex-start;min-width:0;max-width:100%;line-height:1.15}
-.cmp .xsel{display:inline-flex;align-items:center;gap:3px;max-width:100%;font-size:12px;font-weight:500;white-space:nowrap;opacity:.92}.cmp .xsel span{min-width:0;overflow:hidden;text-overflow:ellipsis}.cmp .xsel svg{flex:none}
-.cmp .xmb[aria-expanded=true] .xsel svg{transform:rotate(180deg)}
-.cmp .xpop{position:absolute;z-index:6;top:calc(100% + 6px);left:0;display:flex;flex-direction:column;gap:10px;width:max-content;max-width:min(440px,calc(100vw - 40px));padding:12px;border:1px solid var(--rule);border-radius:14px;background:var(--surface);box-shadow:0 10px 28px rgba(0,0,0,.16)}
-.cmp .xpop .xopts{flex:none;display:flex;flex-direction:column;gap:10px}
-.cmp .xpop .xopg{background:none}.cmp .xpop .xsw{background:var(--surface-alt)}
-.cmp .xpop .xsw button{flex:1 0 auto;min-height:40px;padding:4px 12px}.cmp .xpop .xsw.n3 button>span{overflow:visible}.cmp .xpop .xsw.n3 button>span svg{display:inline}
-.cmp .xpl{display:block;margin:0 2px 4px;font-size:12px;font-weight:600;color:var(--mute)}
-.cmp .xmodes{display:inline-flex;flex:none;gap:2px;margin:0;padding:3px;border-radius:12px;background:var(--surface-alt)}
-.cmp .xmode{border:0;border-radius:9px;background:none;box-shadow:none}
-.cmp .xmode.on{background:var(--hue);box-shadow:none}
-.cmp .xmode:has(.xmb:hover:not(:disabled)):not(.on){background:var(--surface);box-shadow:none}
-.cmp .xmb{min-height:34px;padding:4px 14px 4px 10px;gap:6px;border-radius:9px;color:var(--mute)}
-.cmp .xmode.on .xmb{color:var(--surface)}
+.cmp .xcrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.cmp .xmodes{display:inline-grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));flex:none;gap:2px;margin:0;padding:3px;border-radius:11px;background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.cmp .xmode{border:0;border-radius:8px;background:none;box-shadow:none}
+.cmp .xmode.on{background:var(--surface);box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 13%,transparent),0 1px 2px color-mix(in srgb,var(--ink) 10%,transparent)}
+.cmp .xmode:has(.xmb:hover:not(:disabled)):not(.on){background:color-mix(in srgb,var(--surface) 55%,transparent);box-shadow:none}
+.cmp .xmb{justify-content:center;min-height:32px;padding:4px 14px;gap:6px;border-radius:8px;color:var(--mute)}
+.cmp .xmode.on .xmb{color:color-mix(in srgb,var(--ev) 72%,var(--ink))}
 .cmp .xmode .ic,.cmp .xmode.on .ic{width:auto;height:auto;border-radius:0;background:none;box-shadow:none;color:inherit}.cmp .xmode .ic svg{width:16px;height:16px}
-.cmp .xmode b{font-size:14px;font-weight:600}
+.cmp .xmode b{font-size:14px;font-weight:600}.cmp .xnm{flex:0 1 auto}
 .cmp .xmode .ln,.cmp .xmode .xrd{display:none}
-.cmp .xopts{flex:1 1 260px;margin:0;padding:0;border:0;background:none;gap:6px 8px}
-.cmp .xopg{flex:none;background:var(--surface-alt)}.cmp .xsw button{min-height:30px;padding:2px 8px}
+.cmp .xddw{position:relative;margin-left:auto}
+.cmp .xdd{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:0 9px 0 11px;border:1px solid var(--rule);border-radius:10px;background:var(--surface);color:var(--ink);font:500 14px var(--sans);white-space:nowrap;cursor:pointer}
+.cmp .xdd .pi{display:inline-flex;color:var(--mute)}.cmp .xdd .pi.sun{color:color-mix(in srgb,var(--pv) 80%,var(--ink))}.cmp .xdd .pi.green,.cmp .xdd .pi.slow{color:var(--ok)}
+.cmp .xdd .cv{display:inline-flex;color:var(--mute);transition:transform .15s}.cmp .xdd[aria-expanded=true] .cv{transform:rotate(180deg)}
+.cmp .xdd:hover:not(:disabled){border-color:color-mix(in srgb,var(--ink) 28%,var(--rule))}.cmp .xdd:disabled{cursor:default;opacity:.6}
+.cmp .xdd:focus-visible{outline:2px solid var(--ev);outline-offset:2px}
+.cmp .xpop{position:absolute;z-index:6;top:calc(100% + 6px);right:0;width:360px;max-width:calc(100vw - 40px);padding:6px;border:1px solid var(--rule);border-radius:14px;background:var(--surface);box-shadow:0 10px 28px rgba(0,0,0,.16)}
+.cmp .xpop .xopts{flex:none;display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:0;margin:0;padding:0;border:0;background:none}
+.cmp .xpop .xopg{flex:none;background:none;border-radius:0}
+.cmp .xpop .xopg+.xopg{margin-top:4px;padding-top:4px;border-top:1px solid var(--rule)}
+.cmp .xpl{display:block;padding:6px 10px 4px;font-size:12px;font-weight:600;color:var(--mute)}
+.cmp .xlist{display:flex;flex-direction:column;gap:2px}
+.cmp .xli,.cmp .xtg{display:flex;align-items:center;gap:10px;width:100%;padding:7px 10px;border:0;border-radius:10px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.cmp .xli:hover:not(:disabled),.cmp .xtg:hover:not(:disabled){background:var(--surface-alt)}
+.cmp .xli[aria-pressed=true]{background:color-mix(in srgb,var(--ev) 12%,var(--surface))}
+.cmp .xli-i{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--surface-alt);color:var(--mute)}
+.cmp .xli[aria-pressed=true] .xli-i{background:var(--surface);color:color-mix(in srgb,var(--ev) 72%,var(--ink))}
+.cmp .xli-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.cmp .xli-t b{font-size:14px;font-weight:600}.cmp .xli-t em{font-style:normal;font-size:12px;line-height:1.3;color:var(--mute)}
+.cmp .xli>small{flex:none;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}.cmp .xli[aria-pressed=true]>small{color:var(--ok);font-weight:600}
+.cmp .xtgk{flex:none;position:relative;width:36px;height:20px;border-radius:10px;background:color-mix(in srgb,var(--ink) 22%,transparent);transition:background-color .15s}
+.cmp .xtgk::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
+.cmp .xtg[aria-checked=true] .xtgk{background:var(--ev)}.cmp .xtg[aria-checked=true] .xtgk::after{transform:translateX(16px)}
+.cmp .xli:focus-visible,.cmp .xtg:focus-visible{outline:2px solid var(--ev);outline-offset:-2px}
+.cmp .xli:disabled,.cmp .xtg:disabled{cursor:default}
+.cmp .xpop .xfine{margin:4px 10px 6px}
 .cmp .xchint{margin:6px 2px 0;font-size:13px;color:var(--mute)}.cmp .xchint .ln{display:inline-flex;flex-wrap:wrap;gap:0 8px}.cmp .xchint .v{font-weight:600;color:var(--ink)}.cmp .xchint small{font-size:13px}.cmp .xchint small.warn{color:var(--warnc)}.cmp .xchint small.good{color:var(--ok);font-weight:600}
 .cmp .xtabs{position:absolute;top:2px;right:0;display:flex;gap:4px;margin:0;border:0}
 .cmp .xtab{width:34px;height:34px;min-height:0;padding:0;margin:0;border:1px solid var(--rule);border-radius:10px;background:var(--surface)}
@@ -1430,10 +1460,10 @@ export const CARX_STYLE = `
 .cmp .xtab span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .cmp .xtab[aria-selected=true]{border-color:color-mix(in srgb,var(--ev) 55%,var(--rule));background:color-mix(in srgb,var(--ev) 12%,var(--surface))}
 .cmp .xfold{width:34px;height:34px;margin-left:0}
-.cmp .xhow{margin-top:10px;padding-top:0;border-top:0}.cmp .xhow .xcrow{margin-top:0}
+.cmp .xfc .xhow{margin:10px 0 4px;padding-top:10px;border-top:1px solid color-mix(in srgb,var(--ev) 22%,transparent)}.cmp .xhow .xcrow{margin-top:0}
 /* Phone: the switch takes the full width; the tile form of the phone does not apply here. */
 @media (max-width:600px){.cmp .carn{padding-right:146px}.cmp .xtabs{gap:3px}.cmp .xtab svg{display:block}
 .cmp .xmodes{flex:1 1 100%}.cmp .xmode{display:block;flex:1 1 0;min-width:0}
 .cmp .xmb,.cmp .xmode.on .xmb{flex-direction:row;justify-content:center;gap:5px;min-height:36px;padding:4px 6px;border:0;border-radius:9px;background:none;box-shadow:none}
-.cmp .xmode .xnm{flex:0 1 auto}.cmp .xmode b{font-size:13px}.cmp .xopts{padding:0}}
+.cmp .xmode .xnm{flex:0 1 auto}.cmp .xcrow{position:relative}.cmp .xddw{position:static;margin-left:0;flex:1 1 100%}.cmp .xdd{width:100%}.cmp .xdd .cv{margin-left:auto}.cmp .xpop{left:0;right:0;width:auto;max-width:none}.cmp .xmode b{font-size:13px}.cmp .xopts{padding:0}}
 `;
