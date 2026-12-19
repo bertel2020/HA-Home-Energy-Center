@@ -439,6 +439,7 @@ export const SETTINGS_STYLE = `
 .st-val small{font-size:12px;font-weight:500;color:var(--faint)}.st-val small i{font-style:normal}
 /* A device's amount of the day goes under the power, so it is never cut off. */
 .st-val.st-day small{display:block;line-height:1.3}.st-val.st-day small i{display:none}
+@media (max-width:600px){.set .intro h2{font-size:18px}.st-val{font-size:16px}.st-val.st-long{font-size:13px}.st-val small{font-size:11.5px}}
 .st-meta{font-size:11.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .st-meta.st-two{white-space:normal}
 .st-meta.st-gap{color:var(--warnc);font-style:normal;font-weight:500}
