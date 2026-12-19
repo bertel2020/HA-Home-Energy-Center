@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import date, timedelta
 import time
 from typing import Any
 
@@ -14,7 +14,7 @@ from ..const import (
     CONF_EV_ENERGY, CONF_EV_COLD_SENSOR, CONF_EV_POWER, CONF_FEED_IN, CONF_FEED_IN_ENTITY, CONF_PRICE, CONF_PRICE_ENTITY,
     DEFAULT_FEED_IN_CT, DEFAULT_PRICE_CT, HISTORY_TTL_S, PRICE_UNITS,
 )
-from ..balance import async_get_balance, async_get_period, async_get_years
+from ..balance import async_get_balance, async_get_day, async_get_period, async_get_years
 from ..tariff_data import async_get_tariff, async_prefetch_spot
 from ..carstate import consumption
 from ..charger import VOLTS
@@ -306,6 +306,18 @@ class ChargesMixin:
                 with within_budget(self.source.budget):
                     kept[unit, offset] = await async_get_period(self.hass, self, view, unit, offset, balance)
             return kept[unit, offset]
+
+    async def async_balance_day(self, day: date) -> dict[str, Any]:
+        """One earlier day; kept like the months and years."""
+        balance = await self.async_balance()
+        if not balance.get("available"):
+            return {"available": False}
+        async with self._longterm_lock:
+            if self._days[0] != self._balance[0]:
+                self._days = (self._balance[0], {})
+            if day not in self._days[1]:
+                self._days[1][day] = await async_get_day(self.hass, self, day, balance)
+            return self._days[1][day]
 
     async def async_balance_years(self, retry: bool = False, refresh: bool = False) -> dict[str, Any]:
         """Every year there is data for; kept like the balance. retry: ask Zeitarchiv again now if it gave no full answer.

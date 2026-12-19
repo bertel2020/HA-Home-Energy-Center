@@ -106,6 +106,7 @@ class HomeEnergyCenterCoordinator(
         self._history: tuple[Any, Any, dict[str, Any]] | None = None
         self._double_since: dict[tuple[str, str], list[float]] = {}
         self._balance: tuple[Any, dict[str, Any]] | None = None  # (day and hour it counts up to, result)
+        self._days: tuple[Any, dict[Any, dict[str, Any]]] = (None, {})  # earlier days, keyed like the balance
         self._periods: tuple[Any, dict[tuple[str, int], dict[str, Any]]] = (None, {})  # earlier months and years, the same key
         self._years: tuple[Any, dict[str, Any]] | None = None  # all years, the same key
         self._balance_lock = asyncio.Lock()

@@ -9,7 +9,7 @@ for hours where both prices are known, and says how many hours that was.
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import datetime, timedelta, tzinfo
+from datetime import date, datetime, timedelta, tzinfo
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -20,7 +20,7 @@ from .const import (
     CONF_PRICE_ENTITY, DEFAULT_DYN_SURCHARGE_CT, DEFAULT_DYN_VAT, PRICE_UNITS,
     CONF_BALCONY_CHARGE_ENERGY, CONF_BALCONY_DISCHARGE_ENERGY, CONF_BATTERY_CHARGE_ENERGY, CONF_BATTERY_DISCHARGE_ENERGY, CONF_BATTERY_POWER,
 )
-from .history import METER_ROLES, Series, _hours, _inputs_at, _meter_roles, _pv_at, _power_ids, _sources_at, async_statistics, price_function
+from .history import METER_ROLES, Series, _hours, _inputs_at, _meter_roles, _pv_at, _power_ids, _sources_at, _totals, async_statistics, price_function
 from .longterm import SUMS, View, async_own_starts, has_sources, merge, month_start
 from .model import GUARD_WARNINGS, compute
 from .roles import all_pv, bank_power
@@ -307,6 +307,35 @@ async def async_get_period(hass: HomeAssistant, coordinator: Any, longterm: View
         "available": True, "unit": unit, "label": label(start), "period": period if offset or (period and period.get("archive")) else None,
         "before": before, "first_month": first.strftime("%Y-%m") if first else balance.get("first_month"),
     }
+
+
+async def async_get_day(hass: HomeAssistant, coordinator: Any, day: date, balance: dict[str, Any]) -> dict[str, Any]:
+    """One finished or running day from the recorder: its totals as the day card shows them, and its hours.
+
+    Zeitarchiv gives whole months, so a single day only comes from Home Assistant's own statistics."""
+    conf, tz, now = coordinator.conf, dt_util.get_default_time_zone(), dt_util.now()
+    start = dt_util.start_of_local_day(datetime(day.year, day.month, day.day, tzinfo=tz))
+    end = min(dt_util.start_of_local_day(start + timedelta(days=1, hours=3)), now.replace(minute=0, second=0, microsecond=0))
+    first = balance.get("first_month")
+    out: dict[str, Any] = {"available": True, "day": day.isoformat(), "first_day": f"{first}-01" if first else None, "total": None, "hours": []}
+    if end <= start:
+        return out
+    means, _ = await _async_means(hass, conf, start, end, None)
+    price = price_function(coordinator, means)
+
+    def work() -> None:
+        entries = []
+        for t in _hours(start, end):
+            snap = compute(_inputs_at(conf, means, t, counters=True))
+            if snap.house is None:
+                continue
+            entries.append((t, snap))
+            out["hours"].append({"hour": t.astimezone(tz).hour, "sun": round(snap.pv_to_house), "bat": round(snap.battery_to_house),
+                                 "grid": round(snap.grid_to_house), "exp": round(snap.grid_export)})
+        out["total"] = _totals(entries, price, coordinator.feed_in_function(), tz)
+
+    await hass.async_add_executor_job(work)
+    return out
 
 
 YEAR_KEYS = (*SUMS, "self_sufficiency", "self_consumption", "savings_eur", "partial", "series")

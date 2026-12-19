@@ -365,7 +365,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "bank.cannot": "To control it, the mode needs a manual option.",
   "ev.bank_foreign": ({ name, what }) => `${name || "Balcony battery"}: ${what === "mode" ? "mode" : "output"} changed from outside. The Home Energy Center keeps out`,
 
-  "day.title": "Daily balance", "day.headToday": ({ p }) => `${p} own power so far today`, "day.headYesterday": ({ p }) => `${p} own power yesterday`, "day.about": "About the daily balance", "day.none": "No values for this day.",
+  "day.headDay": ({ p }) => `${p} own power`, "day.saveDay": ({ x }) => `Solar saved ${x}`, "cal.pick": "Pick a day", "cal.prev": "Previous month", "cal.next": "Next month", "day.title": "Daily balance", "day.headToday": ({ p }) => `${p} own power so far today`, "day.headYesterday": ({ p }) => `${p} own power yesterday`, "day.about": "About the daily balance", "day.none": "No values for this day.",
   "day.fc": ({ x }) => `Forecast ${x}`, autarky: "Own power",
   "day.missing": ({ n }) => `${n} without statistics`,
   "day.note": ({ upTo }) => `From hourly means of the long-term statistics${upTo ? `, today up to ${upTo}` : ""}.`,

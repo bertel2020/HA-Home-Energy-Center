@@ -186,7 +186,16 @@ button.kpi:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ddm button svg{flex:none;width:18px;height:18px;color:var(--mute)}
 .ddm button[aria-checked=true]{font-weight:600}.ddm button[aria-checked=true]::after{content:"";margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--accent)}
 .per{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px;margin:0 0 16px}
-.per .step{display:flex;align-items:center;gap:4px}
+.per .step{display:flex;align-items:center;gap:4px;position:relative}
+.dpick{min-width:9ch;min-height:38px;padding:0 12px;border:0;border-radius:10px;background:none;color:var(--ink);font:inherit;font-weight:600;cursor:pointer;text-align:center}
+.dpick:hover,.dpick[aria-expanded=true]{background:var(--surface-alt)}.dpick:focus-visible{outline:2px solid var(--accent);outline-offset:1px}.dpick .ls{display:none}
+.cal{position:absolute;z-index:6;top:calc(100% + 8px);left:50%;transform:translateX(-50%);width:300px;padding:12px;border-radius:16px;background:var(--surface);border:1px solid var(--rule);box-shadow:var(--lift)}
+.calh{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.calh b{font-weight:600}
+.calw,.calg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}.calw span{font-size:12px;color:var(--faint);padding:4px 0}
+.calg button{height:38px;border:0;border-radius:10px;background:none;color:var(--ink);font:inherit;font-size:14px;font-variant-numeric:tabular-nums;cursor:pointer}
+.calg button:hover:not(:disabled),.calg button:focus-visible{background:var(--surface-alt)}.calg button:disabled{color:var(--faint);opacity:.4;cursor:default}
+.calg button.now{box-shadow:inset 0 0 0 1.5px var(--accent)}.calg button[aria-pressed=true]{background:var(--accent);color:#fff;font-weight:600}
+.cal .calt{width:100%;margin-top:8px;justify-content:center}
 .per .step b{min-width:9ch;text-align:center;font-weight:600}
 .evlog .evstep{display:flex;align-items:center;gap:4px}.evlog .evstep b{min-width:13ch;text-align:center}
 .per .sp{flex:1}
@@ -196,7 +205,7 @@ button.kpi:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #bi .chead{flex-wrap:wrap;row-gap:10px}#bi .chead .cttl{flex:1 1 220px;min-width:0}#bi .chead .cttl h3{margin:0}#bi .chart{margin-top:22px}
 .chart rect.bd.fut{fill:var(--mute);opacity:.08}#day>.rest{margin:12px 0 0}
 .per .step b .ls{display:none}
-@media (max-width:600px){.per{gap:8px}.per .view{flex:1 0 100%}.per .view button{flex:1;justify-content:center}.per .pc{flex:1 0 100%;flex-wrap:nowrap;gap:8px}.per .seg:not(.view){flex:none}.per .step{gap:0}.per .step b{min-width:0}.per .step b .lf{display:none}.per .step b .ls{display:inline}#bi .stats>:last-child:nth-child(odd){grid-column:1/-1}}
+@media (max-width:600px){.dpick{min-width:0}.dpick .lf{display:none}.dpick .ls{display:inline}.cal{left:0;transform:none;width:min(300px,calc(100vw - 48px))}.per{gap:8px}.per .view{flex:1 0 100%}.per .view button{flex:1;justify-content:center}.per .pc{flex:1 0 100%;flex-wrap:nowrap;gap:8px}.per .seg:not(.view){flex:none}.per .step{gap:0}.per .step b{min-width:0}.per .step b .lf{display:none}.per .step b .ls{display:inline}#bi .stats>:last-child:nth-child(odd){grid-column:1/-1}}
 #map,#ribbons{width:100%}
 ${TILE_STYLE}
 ${RIBBON_STYLE}
@@ -1070,6 +1079,8 @@ class HomeEnergyCenterPanel extends HTMLElement {
     this._wireEvLog($("evlog"));
     this._wireLimits($("bat"));
     this._wireLimits($("bal"));
+    this.shadowRoot.addEventListener("click", (e) => { if (this._cal && !e.composedPath().some((n) => n.classList?.contains("step"))) { this._cal = null; this._renderPeriod(); } }, { signal: this._ac.signal });
+    this.shadowRoot.addEventListener("keydown", (e) => { if (e.key === "Escape" && this._cal) { e.stopPropagation(); this._cal = null; this._renderPeriod(); this.shadowRoot.querySelector(".dpick")?.focus(); } });
     this.shadowRoot.addEventListener("keydown", (e) => {
       if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && this._sheetK && !this._covers.matches && !e.composedPath().some((n) => n.nodeType === 1 && /^(INPUT|SELECT|TEXTAREA)$/.test(n.tagName) || n.nodeType === 1 && n.hasAttribute?.("data-x"))) {
         if (this._stepSheet(e.key === "ArrowLeft" ? -1 : 1)) e.preventDefault();
@@ -1125,7 +1136,10 @@ class HomeEnergyCenterPanel extends HTMLElement {
       else if (a === "tar-retry") { this._tarAt = 0; this._loadTariff(); }
       else if (a === "years-refresh") { this._years = null; this._yearsRefresh = true; this._balPer = {}; this._renderPeriod(); }
       else if (a === "years-retry") { this._years = null; this._yearsRetry = true; this._renderPeriod(); }
-      else if (a === "step") { this._off = Math.max(0, this._off - Number(b.dataset.d)); this._renderPeriod(); }
+      else if (a === "step") { this._off = Math.max(0, this._off - Number(b.dataset.d)); this._cal = null; this._renderPeriod(); }
+      else if (a === "cal") { this._cal = this._cal ? null : { ym: this._haNow(-this._off).date.slice(0, 7) }; this._renderPeriod(); this.shadowRoot.querySelector(".cal [aria-pressed=true], .cal .now")?.focus(); }
+      else if (a === "calnav") { const [y, m] = this._cal.ym.split("-").map(Number), at = new Date(Date.UTC(y, m - 1 + Number(b.dataset.d), 1)); this._cal.ym = at.toISOString().slice(0, 7); this._renderPeriod(); this.shadowRoot.querySelector(`.cal [data-act=calnav][data-d="${b.dataset.d}"]`)?.focus(); }
+      else if (a === "calday") { this._off = Math.max(0, Math.round((Date.parse(this._haNow().date) - Date.parse(b.dataset.day)) / 864e5)); this._cal = null; this._renderPeriod(); this.shadowRoot.querySelector(".dpick")?.focus(); }
       else if (a === "csv") this._csv();
       else if (a === "bal-retry") { if (this._bal) { this._balPer = {}; this._renderPeriod(); } else { this._balAt = 0; this._loadBalance(); } }
       else if (a === "dryoff") this._hass.callWS({ type: "home_energy_center/ev_schedule", dry_run: false }).catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
@@ -3669,6 +3683,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
 
   _renderDay() {
     const box = this.shadowRoot.getElementById("day"), h = this._hist;
+    if (this._off >= 2) { this._renderOldDay(box); return; }
     box.hidden = !h;
     if (!h) return;
     const f = h.forecast, now = h.hours[h.now_index], today = this._dayK === "today";
@@ -3701,6 +3716,60 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const csv = `<button type="button" class="ib" data-act="csv" aria-label="${esc(t("day.csv"))}" title="${esc(t("day.csv"))}">${uiIcon("download", 20)}</button>`;
     this._put(box, `<div class="chead">${this._balTitle(head, sub)}${missing.length ? `<span class="badge" style="--c:var(--warnc)">${esc(t("day.missing", { n: missing.length }))}</span>` : ""}${csv}${info(note, t("day.about"))}</div>`
       + chart + (tot ? `<div class="stats">${stats}</div>` : stats));
+  }
+
+  // A day before yesterday: asked from the server, as the timeline holds only yesterday and today.
+  async _loadDay() {
+    const day = this._haNow(-this._off).date, k = `day:${day}`, kept = this._balPer;
+    if (this._per !== "day" || this._off < 2 || kept[k] || !this._hass) return;
+    const x = kept[k] = {};
+    try {
+      const r = await this._hass.callWS({ type: "home_energy_center/balance_day", day });
+      if (r.available) { x.data = r; if (r.first_day) this._balFirst = r.first_day.slice(0, 7); }
+      else x.fail = true;
+    } catch (err) {
+      x.fail = true;
+      console.debug("Home Energy Center: earlier day unavailable", err);
+    }
+    if (this._tab === "bilanz" && kept === this._balPer && this._per === "day" && day === this._haNow(-this._off).date) this._renderPeriod();
+  }
+
+  _renderOldDay(box) {
+    const x = this._balPer[`day:${this._haNow(-this._off).date}`];
+    box.hidden = false;
+    if (!x?.data) {
+      this._put(box, `<div class="chead"><div class="cttl"><h3>${esc(t("day.title"))}</h3></div></div>` + (x?.fail
+        ? `<p class="rest">${esc(t("bal.failedPart"))}</p><button type="button" class="btn" data-act="bal-retry">${esc(t("retry"))}</button>` : `<p class="rest">${esc(t("bal.computing"))}</p>`));
+      return;
+    }
+    const tot = x.data.total, by = new Map(x.data.hours.map((e) => [e.hour, e]));
+    if (!tot) { this._put(box, `<div class="chead"><div class="cttl"><h3>${esc(t("day.title"))}</h3></div></div><p class="rest">${esc(t("day.none"))}</p>`); return; }
+    const items = Array.from({ length: 24 }, (_, hh) => { const e = by.get(hh); return { hour: hh, v: e ? { sun: e.sun / 1000, bat: e.bat / 1000, grid: e.grid / 1000, exp: e.exp / 1000, fc: false } : null }; });
+    const chart = this._bars(items.map((i) => i.v), { axis: [0, 12, 23].map((hh) => t("hour", { h: hh })), tip: (i) => t("hour", { h: items[i].hour }), key: "day" });
+    const own = tot.self_sufficiency != null ? this._pc(tot.self_sufficiency) : null, sub = [];
+    let head = t("day.title");
+    if (tot.savings_eur > 0) { head = t("day.saveDay", { x: this._money(tot.savings_eur) }); if (own) sub.push(t("bal.own", { p: own })); }
+    else if (own) head = t("day.headDay", { p: own });
+    if (tot.self_consumption != null) sub.push(t("bal.selfUsed", { p: this._pc(tot.self_consumption) }));
+    this._put(box, `<div class="chead">${this._balTitle(head, sub)}${info(esc(t("day.note", { upTo: "" })), t("day.about"))}</div>`
+      + chart + `<div class="stats">${this._periodTiles(tot, { kwh: (v) => this._kwh(v), cost: tot.cost_eur })}</div>`);
+  }
+
+  // The calendar under the day's name: any day from the first one with data to today.
+  _calHtml() {
+    const today = this._haNow().date, first = `${this._balFirst || this._bal?.first_month || today.slice(0, 7)}-01`;
+    const sel = this._haNow(-this._off).date, ym = this._cal.ym || sel.slice(0, 7), [y, m] = ym.split("-").map(Number);
+    const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7, n = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const title = new Date(Date.UTC(y, m - 1, 1, 12)).toLocaleDateString(this._lang, { month: "long", year: "numeric", timeZone: "UTC" });
+    const wd = Array.from({ length: 7 }, (_, i) => `<span>${esc(new Date(Date.UTC(2024, 0, 1 + i, 12)).toLocaleDateString(this._lang, { weekday: "short", timeZone: "UTC" }).replace(/\.$/, "").slice(0, 2))}</span>`).join("");
+    const nav = (d, dis, rot, lab) => `<button type="button" class="ib" data-act="calnav" data-d="${d}" aria-label="${esc(lab)}"${dis ? " disabled" : ""}>${uiIcon("chev", 18).replace("<svg", `<svg style="transform:rotate(${rot}deg)"`)}</button>`;
+    let cells = "<i></i>".repeat(lead);
+    for (let d = 1; d <= n; d++) {
+      const iso = `${ym}-${String(d).padStart(2, "0")}`, off = iso > today || iso < first;
+      cells += `<button type="button" data-act="calday" data-day="${iso}"${iso === sel ? ' aria-pressed="true"' : ""}${iso === today ? ' class="now"' : ""}${off ? " disabled" : ""}>${d}</button>`;
+    }
+    return `<div class="cal" role="dialog" aria-label="${esc(t("cal.pick"))}"><div class="calh">${nav(-1, `${ym}-01` <= first.slice(0, 7) + "-01", 90, t("cal.prev"))}<b>${esc(title)}</b>${nav(1, ym >= today.slice(0, 7), -90, t("cal.next"))}</div>`
+      + `<div class="calw" aria-hidden="true">${wd}</div><div class="calg">${cells}</div><button type="button" class="btn calt" data-act="calday" data-day="${today}">${esc(t("day.today"))}</button></div>`;
   }
 
   _pc(v) { return v == null ? "–" : `${Math.round(v * 100)} %`; }
@@ -3918,9 +3987,16 @@ class HomeEnergyCenterPanel extends HTMLElement {
       return;
     }
     if (per === "day") this._dayK = this._off ? "yesterday" : "today";
+    if (per !== "day") this._cal = null;
     const month = (label, f = "long") => new Date(`${label}-01T12:00:00`).toLocaleDateString(this._lang, { month: f, year: "numeric" });
     let label, short, canBack = false;
-    if (per === "day") { label = t(this._off ? "day.yesterday" : "day.today"); canBack = !!this._hist && !this._off; }
+    if (per === "day") {
+      const first = this._balFirst || b?.first_month, at = this._haNow(-this._off).date, y = at.slice(0, 4) === this._haNow().date.slice(0, 4);
+      const fmt = (o) => new Date(`${at}T12:00:00`).toLocaleDateString(this._lang, o);
+      label = this._off < 2 ? t(this._off ? "day.yesterday" : "day.today") : fmt({ weekday: "short", day: "numeric", month: "long", ...(y ? {} : { year: "numeric" }) });
+      short = this._off < 2 ? label : fmt({ day: "numeric", month: "numeric" });
+      canBack = first ? at > `${first}-01` : !!this._hist && !this._off;
+    }
     else if (per === "all") label = this._years?.first_day ? t("yrs.since", { m: month(this._years.first_day.slice(0, 7), "short") }) : "";
     else {
       const l = this._balPart()?.label, first = this._balFirst || b?.first_month;
@@ -3930,12 +4006,14 @@ class HomeEnergyCenterPanel extends HTMLElement {
     }
     short ??= label;
     const step = per === "all" ? `<b>${esc(label)}</b>` : `<span class="step"><button type="button" class="ib" data-act="step" data-d="-1" aria-label="${esc(t("per.prev"))}"${canBack ? "" : " disabled"}>${uiIcon("chev", 18).replace("<svg", '<svg style="transform:rotate(90deg)"')}</button>`
-      + `<b aria-live="polite"><span class="lf">${esc(label)}</span><span class="ls" aria-hidden="true">${esc(short)}</span></b><button type="button" class="ib" data-act="step" data-d="1" aria-label="${esc(t("per.next"))}"${this._off ? "" : " disabled"}>${uiIcon("chev", 18).replace("<svg", '<svg style="transform:rotate(-90deg)"')}</button></span>`;
+      + (per === "day" ? `<button type="button" class="dpick" data-act="cal" aria-haspopup="dialog" aria-expanded="${!!this._cal}" aria-label="${esc(`${t("cal.pick")}: ${label}`)}" aria-live="polite"><span class="lf">${esc(label)}</span><span class="ls" aria-hidden="true">${esc(short)}</span></button>${this._cal ? this._calHtml() : ""}`
+        : `<b aria-live="polite"><span class="lf">${esc(label)}</span><span class="ls" aria-hidden="true">${esc(short)}</span></b>`)
+      + `<button type="button" class="ib" data-act="step" data-d="1" aria-label="${esc(t("per.next"))}"${this._off ? "" : " disabled"}>${uiIcon("chev", 18).replace("<svg", '<svg style="transform:rotate(-90deg)"')}</button></span>`;
     // Right-aligned: the stepper first, the period switch at the outer edge.
     this._put(box, view + `<div class="pc">${step}<div class="seg" role="group" aria-label="${esc(t("bal.period"))}">${["day", "month", "year", "all"].map((k) => `<button type="button" data-act="per" data-k="${k}" aria-pressed="${k === per}">${esc(t(`per.${k}`))}</button>`).join("")}</div></div>`);
-    this.shadowRoot.getElementById("day").hidden = per !== "day" || !this._hist;
+    this.shadowRoot.getElementById("day").hidden = per !== "day" || (this._off < 2 && !this._hist);
     this.shadowRoot.getElementById("years").hidden = per !== "all" || !b;
-    if (per === "day") { this._renderDay(); this.shadowRoot.getElementById("balance").hidden = true; }
+    if (per === "day") { this._renderDay(); this.shadowRoot.getElementById("balance").hidden = true; this._loadDay(); }
     else { this.shadowRoot.getElementById("day").hidden = true; this._renderBalance(); this._loadPart(); if (per === "all" && b) { this._renderYears(); this._loadYears(); } }
     this._renderTariff();
   }
