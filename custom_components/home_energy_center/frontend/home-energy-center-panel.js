@@ -3558,7 +3558,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       return `<span class="lim" role="slider" tabindex="0" data-lim="${w}" data-bat="${id}" data-step="${l.step}" data-other="${lim[w === "min" ? "max" : "min"]?.v ?? (w === "min" ? b.max_soc ?? 100 : b.reserve ?? 0)}" aria-label="${esc(t(w === "min" ? "bat.limMin" : "bat.limMax"))}" aria-valuemin="${l.min}" aria-valuemax="${l.max}" aria-valuenow="${l.v}" aria-valuetext="${esc(txt)}" style="left:${l.v}%"></span>`;
     };
     const chips = [reserveAt ? [t("bat.reserveAt"), [reserveAt[0], reserveAt[1]].filter(Boolean).join(" ")] : null,
-      o?.soc_sunset != null ? [t("bat.sunset"), pct(o.soc_sunset)] : null].filter(Boolean);
+      o?.soc_sunset != null ? [t("bat.sunset"), pct(o.soc_sunset)] : null, ...this._carChips(o?.car, pct)].filter(Boolean);
     this._put(box, `<div class="chead"><span class="cico" style="--c:var(--${c})">${tileIcon(id === "bal" ? "balcony" : "bat")}</span><h3>${esc(b.name)}</h3><span class="badge" style="--c:var(--${charging || discharge > 0 ? c : "mute"})">${esc(badge)}</span>`
       + (!b.capacity_kwh ? info(t("bat.capHint"), t("bat.capHintLabel")) : "") + "</div>"
       + this._line(c, b.soc, goal, {
@@ -3587,6 +3587,19 @@ class HomeEnergyCenterPanel extends HTMLElement {
 
   // A battery's limit handles: dragged, or moved with the arrow keys; sent when let go.
   _wireLimits(box) {
+  // The sun the car's plan takes from the home battery, and how full it would get without the car.
+  _carChips(car, pct) {
+    if (!car) return [];
+    const today = this._hist?.hours[this._hist.now_index]?.day;
+    const day = car.day === today ? "" : t("dayl.tomorrow").toLowerCase();
+    const out = [[t("bat.carTakes", { day }), t("bat.carSun", { x: this._kwh(car.sun_kwh, 1) })]];
+    const w = car.peak_without, h = car.peak_hour_without;
+    // Only where it makes a difference: a few percent, or full later.
+    if (w != null && (w - (car.peak ?? 0) >= 3 || (w >= 99.5 && h != null && car.peak_hour != null && car.peak_hour > h)))
+      out.push([t("bat.noCar"), w >= 99.5 && h != null ? t("bat.fullAt", { h: h % 24 }) : pct(w)]);
+    return out;
+  }
+
     const signal = this._ac.signal;
     const now = (h) => Number(h.getAttribute("aria-valuenow"));
     // In the entity's own steps, within its range, and never past the other limit.

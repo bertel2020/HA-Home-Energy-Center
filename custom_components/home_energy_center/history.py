@@ -360,8 +360,17 @@ def build_timeline(
     # the sun (the battery first below ``bat_first``); a storage charged from the house network comes last.
     if run_bank and bank_fc:
         bank = run(*bank_args, [bank_fc.get(t, 0.0) for t, _, _ in known])
+    alone: dict[datetime, float] = {}
     if run_battery:
+        before = list(left)
         battery = run(*home_args, with_car=True)
+        if any(c > 0.5 for c in taken) or any(need):
+            # The same battery without the car: what its plan changes for it.
+            sim = simulate_battery(battery_soc_now, float(conf[CONF_BATTERY_CAPACITY]), reserve, before,
+                                   max_discharge_w=conf.get(CONF_BATTERY_MAX_DISCHARGE),
+                                   efficiency=float(conf.get(CONF_BATTERY_EFFICIENCY, 100)) / 100,
+                                   top=float(conf.get(CONF_BATTERY_SOC_LIMIT) or 100))
+            alone = {t: r[0] for (t, _, _), r in zip(known, sim)}
     elif run_bank and not bank_fc:
         bank = run(*bank_args, with_car=True)
     else:
@@ -438,9 +447,12 @@ def build_timeline(
         return round(sum(wh * min(1.0, (t + HOUR - now) / HOUR) for t, wh in ahead) / 1000, 2) if forecast_wh else None
 
     tomorrow = (today + timedelta(days=1)).replace(tzinfo=tz)
+    outlook = _battery_outlook(hours, today, tz, reserve) if run_battery else None
+    if outlook is not None:
+        outlook["car"] = _car_note(hours, car_at, alone, tz)
     return {
         "anomalies": _anomalies(shape, cons_ids, today, current, tz),
-        "battery_outlook": _battery_outlook(hours, today, tz, reserve) if run_battery else None,
+        "battery_outlook": outlook,
         "bank_outlook": _battery_outlook(hours, today, tz, bank_reserve, "bank_soc") if run_bank else None,
         "hours": hours,
         "now_index": next((i for i, h in enumerate(hours) if h["kind"] == "now"), None),
@@ -556,6 +568,32 @@ def _battery_outlook(hours: list[dict[str, Any]], today: datetime, tz: tzinfo, r
         "reserve_at": {"day": empty["day"], "hour": empty["hour"]} if empty else None,
         "reserve": reserve,
     }
+
+
+def _car_note(hours: list[dict[str, Any]], car_at: dict[datetime, tuple[float, float]], alone: dict[datetime, float],
+              tz: tzinfo) -> dict[str, Any] | None:
+    """The first forecast day the car's plan takes sun on: how much, and the home battery's highest
+    level that day with the car and without it (and when it gets there)."""
+    fc = [h for h in hours if h["kind"] == "forecast" and h.get("battery_soc") is not None]
+    for day in dict.fromkeys(h["day"] for h in fc):
+        rows = [h for h in fc if h["day"] == day]
+        at = [datetime.fromisoformat(h["t"]) for h in rows]
+        sun = sum(car_at.get(t, (0.0, 0.0))[0] for t in at) / 1000
+        if sun < 0.5:
+            continue
+
+        def top(levels: list[float | None]) -> tuple[float | None, int | None]:
+            known = [(v, h["hour"]) for v, h in zip(levels, rows) if v is not None]
+            if not known:
+                return None, None
+            peak = max(v for v, _ in known)
+            return round(peak, 1), next(hr + 1 for v, hr in known if v >= peak - 0.05)
+
+        peak, hour = top([h["battery_soc"] for h in rows])
+        without, hour_without = top([alone.get(t) for t in at])
+        return {"day": day, "sun_kwh": round(sun, 1), "peak": peak, "peak_hour": hour,
+                "peak_without": without, "peak_hour_without": hour_without}
+    return None
 
 
 def _power_ids(conf: dict[str, Any]) -> list[str]:

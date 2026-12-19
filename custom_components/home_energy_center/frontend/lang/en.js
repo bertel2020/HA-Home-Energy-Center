@@ -333,7 +333,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "bat.charging": ({ x }) => `charging · ${x}`, "bat.discharging": ({ x }) => `discharging · ${x}`,
   "bat.capHint": "With the usable capacity (in the settings), the Home Energy Center also forecasts the charge level.", "bat.capHintLabel": "About the forecast",
   "bat.aria": ({ soc, goal, res }) => `Battery ${soc}${goal ? `, expected to reach ${goal} today` : ""}. Reserve ${res}.`,
-  "bat.today": "today", "bat.of": ({ x }) => `of ${x}`, "bat.reserveAt": "At reserve from", "bat.full": "Full", "bat.at": ({ h }) => `at ${h}`, "bat.sunset": "At sunset",
+  "bat.today": "today", "bat.of": ({ x }) => `of ${x}`, "bat.reserveAt": "At reserve from", "bat.full": "Full", "bat.at": ({ h }) => `at ${h}`, "bat.sunset": "At sunset", "bat.carTakes": ({ day }) => `Car takes${day ? ` ${day}` : ""}`, "bat.carSun": ({ x }) => `${x} of sun`, "bat.noCar": "Without the car", "bat.fullAt": ({ h }) => `full at ${h}`,
   "bank.title": "Control", "bank.dry": "Dry run", "bank.would": "Would set", "bank.real": ({ w }) => `gives ${w} now`,
   "bank.fullAt": "Planned full at", "bank.naiveAt": ({ x }) => `charging at once: ${x}`, "bank.saved": "Saved from curtailment", "bank.clip": ({ x }) => `else ${x} curtailed`,
   "bank.cmds": "Changes today", "bank.cmdsHint": "how often it would set it",

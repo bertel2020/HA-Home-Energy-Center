@@ -343,7 +343,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "bat.charging": ({ x }) => `lädt · ${x}`, "bat.discharging": ({ x }) => `entlädt · ${x}`,
   "bat.capHint": "Mit der nutzbaren Kapazität (in den Einstellungen) rechnet das Home Energy Center auch den Füllstand voraus.", "bat.capHintLabel": "Hinweis zur Prognose",
   "bat.aria": ({ soc, goal, res }) => `Akku ${soc}${goal ? `, heute voraussichtlich bis ${goal}` : ""}. Reserve ${res}.`,
-  "bat.today": "heute", "bat.of": ({ x }) => `von ${x}`, "bat.reserveAt": "Bei Reserve ab", "bat.full": "Voll", "bat.at": ({ h }) => `um ${h} Uhr`, "bat.sunset": "Bei Sonnenuntergang",
+  "bat.today": "heute", "bat.of": ({ x }) => `von ${x}`, "bat.reserveAt": "Bei Reserve ab", "bat.full": "Voll", "bat.at": ({ h }) => `um ${h} Uhr`, "bat.sunset": "Bei Sonnenuntergang", "bat.carTakes": ({ day }) => `Auto nimmt${day ? ` ${day}` : ""}`, "bat.carSun": ({ x }) => `${x} Sonne`, "bat.noCar": "Ohne Auto", "bat.fullAt": ({ h }) => `voll um ${h} Uhr`,
   "bank.title": "Steuerung", "bank.dry": "Probelauf", "bank.would": "Würde einstellen", "bank.real": ({ w }) => `gibt gerade ${w}`,
   "bank.fullAt": "Voll geplant um", "bank.naiveAt": ({ x }) => `sofort laden: ${x}`, "bank.saved": "Vor Kappung bewahrt", "bank.clip": ({ x }) => `sonst ${x} gekappt`,
   "bank.cmds": "Änderungen heute", "bank.cmdsHint": "so oft würde es stellen",

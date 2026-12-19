@@ -102,6 +102,12 @@ def test_forecast_shares_the_sun_between_car_and_battery():
     assert h[10]["surplus"] == 0.0 and h[11]["battery_soc"] == 100.0 and h[11]["surplus"] == 400.0
     assert h[11]["snapshot"]["ev"] == 400.0
 
+    # The outlook says what the car takes that day and what the battery would reach without it.
+    out = build_timeline(conf, means, fc, now, TZ, lambda t: 0.3, lambda t: 0.08, battery_soc_now=20, car_sun=car)
+    assert out["battery_outlook"]["car"] == {"day": "2026-12-08", "sun_kwh": 1.6, "peak": 40.0, "peak_hour": 12,
+                                             "peak_without": 100.0, "peak_hour_without": 12}
+    assert build_timeline(conf, means, fc, now, TZ, lambda t: 0.3, lambda t: 0.08, battery_soc_now=20)["battery_outlook"]["car"] is None
+
     # Without a battery the car simply takes its part of the surplus.
     plain = {"grid_power": "g", "pv_power": ["pv"]}
     out = build_timeline(plain, means, fc, now, TZ, lambda t: 0.3, lambda t: 0.08, car_sun=car)
