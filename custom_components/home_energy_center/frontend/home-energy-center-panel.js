@@ -300,23 +300,26 @@ button.stat{display:flex;flex-direction:column;align-items:stretch;justify-conte
 .big b{font-family:var(--sans);font-size:34px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .big span{color:var(--mute)}
 .sub{margin:2px 0 0;color:var(--mute);font-size:14px}
-.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:12px 0 0}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin:12px 0 0}
+.stats:not(:has(>.tardet,>#tardet)){grid-auto-rows:1fr}
 :is(#bat,#bal) .stats{grid-template-columns:repeat(2,minmax(0,1fr))}:is(#bat,#bal) .bank{margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)}:is(#bat,#bal) .bank h4{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:14px;font-weight:600}:is(#bat,#bal) .bank p{margin:0 0 10px;color:var(--mute);font-size:13px;line-height:1.45}:is(#bat,#bal) .bank p.fine{margin:10px 0 0;font-size:12px}:is(#bat,#bal) .bank p.warn{color:color-mix(in srgb,var(--warnc) 70%,var(--ink))}:is(#bat,#bal) .bset{margin:14px 0 0;border:1px solid var(--rule);border-radius:12px;background:var(--surface-alt);overflow:hidden}:is(#bat,#bal) .bset h5{margin:0;padding:10px 14px 0;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--faint)}:is(#bat,#bal) .bset .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:12px 14px}:is(#bat,#bal) .bset .row+.row{border-top:1px solid var(--rule)}:is(#bat,#bal) .bset .row>div{flex:1 1 200px;min-width:0}:is(#bat,#bal) .bset .row b{display:block;font-size:14px;font-weight:600}:is(#bat,#bal) .bset .row small{display:block;margin-top:2px;font-size:12.5px;line-height:1.4;color:var(--mute)}:is(#bat,#bal) .bset select{flex:none;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:8px;min-height:44px;padding:0 8px;max-width:100%}:is(#bat,#bal) .sw{position:relative;flex:none;width:52px;height:48px;padding:0;border:0;background:none;cursor:pointer}:is(#bat,#bal) .sw::before{content:"";position:absolute;left:4px;top:11px;width:44px;height:26px;border-radius:99px;background:var(--rule-strong);transition:background .15s}:is(#bat,#bal) .sw::after{content:"";position:absolute;left:7px;top:14px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}:is(#bat,#bal) .sw[aria-checked=true]::before{background:var(--accent)}:is(#bat,#bal) .sw[aria-checked=true]::after{transform:translateX(18px)}:is(#bat,#bal) .sw:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:12px}:is(#bat,#bal) details.bset>summary{list-style:none;cursor:pointer;padding:10px 14px;min-height:44px;display:flex;flex-direction:column;gap:2px;justify-content:center}:is(#bat,#bal) details.bset>summary::-webkit-details-marker{display:none}:is(#bat,#bal) details.bset>summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:12px}:is(#bat,#bal) details.bset>summary .bsh{display:flex;align-items:center;justify-content:space-between}:is(#bat,#bal) details.bset>summary h5{padding:0}:is(#bat,#bal) details.bset>summary svg{color:var(--faint);transition:transform .15s}:is(#bat,#bal) details.bset[open]>summary svg{transform:rotate(180deg)}:is(#bat,#bal) details.bset>summary small{font-size:12.5px;line-height:1.4;color:var(--mute)}:is(#bat,#bal) details.bset[open]>summary{border-bottom:1px solid var(--rule)}
 :is(#bat,#bal) .stats:empty{display:none}:is(#bat,#bal) ul.facts{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;padding:0;list-style:none}:is(#bat,#bal) ul.facts li{padding:5px 11px;border-radius:99px;border:1px solid var(--rule);background:var(--surface-alt);font-size:13px;color:var(--mute)}:is(#bat,#bal) ul.facts li b{color:var(--ink);font-weight:600}
 :is(#bat,#bal) dl.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px 8px;margin:10px 0 0}:is(#bat,#bal) dl.kv>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;padding:8px 12px;border:1px solid var(--rule);border-radius:12px;background:var(--surface)}:is(#bat,#bal) dl.kv dt{flex-basis:100%;font-size:12.5px;color:var(--mute)}:is(#bat,#bal) dl.kv dd{margin:0;font-size:12.5px;color:var(--mute)}:is(#bat,#bal) dl.kv dd b{font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}
 :is(#bat,#bal) .bgo{display:flex;align-items:center;gap:12px;margin-top:14px}:is(#bat,#bal) .bgo span{font-size:12.5px;line-height:1.35;color:var(--faint)}:is(#bat,#bal) .stats>:last-child:nth-child(odd){grid-column:1/-1}
-:is(#bat,#bal) .stat{padding:10px 12px}:is(#bat,#bal) .stat b{font-size:20px}
 /* Key figures: a white tile with a hairline, an optional coloured symbol, the number large with a quiet unit,
    and a thin bar where the figure has a reference (share of the forecast, of the use, ...). */
-.stat{--c:var(--mute);container-type:inline-size;padding:12px 14px;border-radius:14px;background:var(--tile-bg);border:1px solid var(--card-line,var(--rule));box-shadow:var(--card-shadow);min-width:0}
-.stat small{display:flex;align-items:center;gap:7px;min-height:22px;font-size:12.5px;line-height:1.25;color:var(--mute)}
+/* Tiles: side facts in a card, flat and slim, and all equally tall (the line for euros, km or a
+   note is kept free when a tile has none). */
+.stat{--c:var(--mute);container-type:inline-size;padding:9px 12px;border-radius:12px;background:var(--surface-alt);border:1px solid transparent;box-shadow:none;min-width:0}
+.stat small{display:flex;align-items:center;gap:7px;font-size:12px;line-height:1.25;color:var(--mute)}
 .stat small i{width:8px;height:8px;border-radius:2px;background:var(--c)}
 .stat .si{flex:none;width:22px;height:22px;border-radius:7px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 15%,var(--surface));color:color-mix(in srgb,var(--c) 72%,var(--ink))}.stat .si svg{width:14px;height:14px}
-.stat b{display:block;margin-top:6px;font-family:var(--sans);font-size:24px;font-weight:600;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.stat b{display:block;margin-top:2px;font-family:var(--sans);font-size:20px;font-weight:600;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 @media (max-width:600px){.stat b{font-size:clamp(17px,15cqi,20px)}.stat b .u{font-size:12px}.stat small{font-size:12px}.stat em{font-size:11.5px}:host .chead h3{font-size:15px;line-height:1.3}:host .csub{font-size:12.5px}:host .sheet .shd h3{font-size:16px;line-height:1.25;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}}
-.stat b .u{display:inline-block;white-space:nowrap;margin-left:3px;font-size:13px;font-weight:500;letter-spacing:0;color:var(--faint)}
-.stat .sb{display:flex;gap:1px;height:5px;margin-top:10px;border-radius:3px;overflow:hidden;background:var(--surface-alt)}.stat .sb i{display:block;min-width:2px}
-.stat em{display:block;font-style:normal;font-size:12px;color:var(--faint);margin-top:5px}
+.stat b .u{display:inline-block;white-space:nowrap;margin-left:3px;font-size:12px;font-weight:500;letter-spacing:0;color:var(--faint)}
+.stat .sb{display:flex;gap:1px;height:5px;margin-top:12px;border-radius:3px;overflow:hidden;background:var(--surface-alt)}.stat .sb i{display:block;min-width:2px}
+.stat em,.stat:not(:has(em,.sb))::after{display:block;font-style:normal;font-size:11.5px;line-height:1.35;color:var(--faint);margin-top:1px}
+.stat:not(:has(em,.sb))::after{content:"\u00a0"}
 .stat.hl{background:color-mix(in srgb,var(--accent) 7%,var(--surface));border-color:color-mix(in srgb,var(--accent) 22%,var(--rule))}.stat.hl b{color:var(--accent)}
 .stat.hl small,.stat.hl em{color:var(--mute)}
 .line{position:relative;height:14px;margin:52px 11px 46px}
@@ -455,15 +458,7 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .sheet .big span{font-size:17px}
 .sheet .sub{margin:8px 0 0}
 .sheet .pvfault{display:flex;align-items:center;gap:6px;color:var(--warnc);font-weight:500}
-.sheet .stats{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:6px;margin:14px 0 0}
-/* In a sheet the tiles are side facts under the big value: flat, slim, and all equally tall (the line
-   for euros or km is kept free when a tile has none). */
-.sheet .stat{padding:9px 12px;border-radius:12px;background:var(--surface-alt);border-color:transparent;box-shadow:none}
-.sheet .stat small{min-height:0;font-size:12px}
-.sheet .stat b{margin-top:2px;font-size:20px}.sheet .stat b .u{font-size:12px}
-.sheet .stat em,.sheet .stat:not(:has(em,.sb))::after{display:block;margin-top:1px;font-size:11.5px;line-height:1.35}
-.sheet .stat:not(:has(em,.sb))::after{content:"\u00a0"}
-.sheet .stat .sb{margin-top:12px}
+.sheet .stats{grid-template-columns:repeat(2,minmax(0,1fr));margin:14px 0 0}
 .sheet .stat b,.sheet .mix-trace b,.sheet .mixl b,.sheet .members b{font-family:var(--sans);letter-spacing:-.01em}
 .sheet .mixbar{height:10px;border-radius:5px}
 .sheet .sp{height:96px}
