@@ -38,7 +38,7 @@ HV .seg button{border-radius:5px}
 HV .seg button[aria-pressed=true],HV .seg button[aria-selected=true]{box-shadow:0 0 0 1px var(--rule-strong)}
 HV dialog.ask{border-radius:10px}
 HV .toast{border-radius:6px}
-HV .nbtn,HV .gearb{border-radius:6px}
+HV .nbtn{border-radius:6px}
 HV .npanel{border-color:var(--rule-strong);border-radius:8px}
 HV .nnew{padding:0 6px;border-radius:4px;background:none;border:1px solid color-mix(in srgb,var(--accent) 50%,transparent);font-weight:500}
 HV .banner{border-radius:6px;border-left:4px solid var(--warnc)}

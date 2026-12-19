@@ -20,7 +20,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "tab.now": "Jetzt", "tab.plan": "Planen", "tab.car": "Auto", "tab.balance": "Bilanz",
   "tabcar.run": "Lädt", "tabcar.idle": "Eingesteckt", "tabcar.away": "Nicht eingesteckt",
   "car.none.title": "Kein Auto eingerichtet", "car.none.text": "Sobald in den Einstellungen unter Auto die Ladeleistung der Wallbox gewählt ist, steht hier der Ladeplan.",
-  "nav.label": "Bereiche", settings: "Einstellungen", close: "Schließen", cancel: "Abbrechen", apply: "Übernehmen",
+  "nav.settingsShort": "Optionen", "nav.label": "Bereiche", settings: "Einstellungen", close: "Schließen", cancel: "Abbrechen", apply: "Übernehmen",
   "mode.off": "Aus", "mode.pv": "Nur Sonne", "mode.minpv": "Min + Sonne", "mode.smart": "Smart", "mode.now": "Sofort",
 
   // ---------- states without data ----------

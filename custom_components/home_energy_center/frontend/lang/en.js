@@ -18,7 +18,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "tab.now": "Now", "tab.plan": "Plan", "tab.car": "Car", "tab.balance": "Balance",
   "tabcar.run": "Charging", "tabcar.idle": "Plugged in", "tabcar.away": "Not plugged in",
   "car.none.title": "No car set up", "car.none.text": "Once the wallbox's charging power is chosen under Car in the settings, the charging plan shows here.",
-  "nav.label": "Sections", settings: "Settings", close: "Close", cancel: "Cancel", apply: "Apply",
+  "nav.settingsShort": "Settings", "nav.label": "Sections", settings: "Settings", close: "Close", cancel: "Cancel", apply: "Apply",
   "mode.off": "Off", "mode.pv": "Solar only", "mode.minpv": "Min + solar", "mode.smart": "Smart", "mode.now": "Now",
 
   "msg.noconn.title": "No connection to the Home Energy Center",

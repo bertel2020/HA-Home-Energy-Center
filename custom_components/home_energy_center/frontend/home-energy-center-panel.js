@@ -77,8 +77,8 @@ nav.links .nl[aria-current=page]::after{content:"";position:absolute;left:0;righ
 @keyframes cardot{50%{opacity:.3}}
 @media(prefers-reduced-motion:reduce){.cardot.run{animation:none}}
 .ntc{position:relative;flex:none}
-.nbtn,.gearb{position:relative;display:grid;place-items:center;width:36px;height:36px;border-radius:9px;border:0;background:none;color:var(--mute);cursor:pointer}
-.nbtn:hover,.gearb:hover{background:var(--surface-alt);color:var(--ink)}.nbtn[aria-expanded=true]{background:var(--accent-soft);color:var(--accent)}
+.nbtn{position:relative;display:grid;place-items:center;width:36px;height:36px;border-radius:9px;border:0;background:none;color:var(--mute);cursor:pointer}
+.nbtn:hover{background:var(--surface-alt);color:var(--ink)}.nbtn[aria-expanded=true]{background:var(--accent-soft);color:var(--accent)}
 .nbadge{position:absolute;top:0;right:0;min-width:18px;height:18px;padding:0 4px;border-radius:99px;background:var(--warnc);color:var(--surface);font:600 12px/1 var(--sans);display:flex;align-items:center;justify-content:center;border:2px solid var(--surface);font-variant-numeric:tabular-nums}
 .nbadge.err{background:var(--danger)}
 .npanel{position:absolute;top:calc(100% + 10px);right:0;width:440px;max-width:calc(100vw - 32px);max-height:min(70vh,560px);overflow:auto;padding:14px;background:var(--surface);border:1px solid var(--rule);border-radius:12px;box-shadow:var(--lift);z-index:20}
@@ -96,7 +96,7 @@ nav.links .nl[aria-current=page]::after{content:"";position:absolute;left:0;righ
 .nmore summary{display:flex;align-items:center;gap:6px;cursor:pointer;list-style:none;font-size:13px;font-weight:600;color:var(--mute)}.nmore summary::-webkit-details-marker{display:none}
 .nmore summary svg{transition:transform .15s}.nmore[open] summary svg{transform:rotate(180deg)}.nmore .chk{margin-top:10px}.nmore .sub{font-size:12px;margin:8px 0 0}
 .nbadge.new{background:var(--accent)}
-.gearb,.bnav{display:none}
+.bnav{display:none}
 .look .lookb{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:16px 18px}.look .lookb+.lookb{padding-top:0}
 .look .lookb p{flex:1 1 220px;margin:0;font-size:13px;color:var(--mute)}
 .look .lookb .ll{flex:0 0 9em;font-size:14px;font-weight:600}
@@ -106,10 +106,6 @@ nav.links .nl[aria-current=page]::after{content:"";position:absolute;left:0;righ
 :host([compact]){--hec-bottom:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px));--bnav:calc(58px + var(--hec-bottom));display:flex;flex-direction:column}
 :host([compact]) main{flex:1;width:100%;box-sizing:border-box}
 :host([compact]) nav.links{display:none}
-:host([compact]) .gearb{display:grid;justify-content:center;margin-left:auto;color:var(--mute)}
-:host([compact]) .gearb:not([hidden])+.ntc{margin-left:0}
-:host([compact]) .gearb[aria-current=page]{background:var(--accent-soft);color:var(--accent)}
-:host([compact]) .gearb[hidden]{display:none}
 :host([compact]) .bnav{position:sticky;bottom:0;z-index:6;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,160px);justify-content:center;height:var(--bnav);box-sizing:border-box;padding-bottom:var(--hec-bottom);background:var(--surface);border-top:1px solid var(--rule)}
 .bnav .nl{flex-direction:column;justify-content:center;gap:3px;min-width:0;font-size:12px}
 .bnav .nl[aria-current=page]::before{content:"";position:absolute;left:22%;right:22%;top:-1px;height:2px;background:var(--accent);border-radius:0 0 2px 2px}
@@ -489,7 +485,7 @@ ${SETTINGS_STYLE}
 .sheet .snav{display:none;place-items:center}.sheet .snav svg{transform:rotate(90deg)}.sheet .snav.nx svg{transform:rotate(-90deg)}.sheet .snav[hidden]{display:none}
 @keyframes pop{from{opacity:0;transform:translate(-50%,-48%) scale(.97)}to{opacity:1;transform:translate(-50%,-50%)}}
 :host(:fullscreen){overflow:auto;background:var(--page)}
-:host(.kiosk) nav.links,:host(.kiosk) .gearb,:host(.kiosk) .bnav,:host(.kiosk) .ntc,:host(.kiosk) .nowx{display:none!important}
+:host(.kiosk) nav.links,:host(.kiosk) .bnav,:host(.kiosk) .ntc,:host(.kiosk) .nowx{display:none!important}
 @media(max-width:1000px){
   .sheet{top:auto;left:0;right:0;bottom:0;width:auto;max-height:86vh;border-radius:24px 24px 0 0;animation-name:rise}
   .sheet::before{content:"";align-self:center;width:36px;height:4px;border-radius:2px;background:var(--rule-strong);margin:8px 0 -4px}
@@ -518,7 +514,7 @@ ${SETTINGS_STYLE}
 .ib{--hit:-4px}.ib.clr{--hit:-7px}.chead .lnk,.banner .lnk,.xauto .lnk,.xq .lnk,.xed .lnk,.xlink{--hit:-9px -4px}.brand{--hit:-7px 0}.tm .chip{--hit:-8px -2px}
 /* On touch screens the compact controls become real 44 px targets; with a mouse they stay as they are. */
 @media(pointer:coarse){
-  .nbtn,.gearb,.ib{min-width:44px;min-height:44px}.nbtn,.gearb,.ib{width:44px;height:44px}
+  .nbtn,.ib{min-width:44px;min-height:44px}.nbtn,.ib{width:44px;height:44px}
   .ddb,.seg button{min-height:44px}
   .info{width:44px;height:44px;margin:-8px}.ep .ib.clr{width:44px;height:44px}
   .info::after,.ib::after{display:none}
@@ -938,7 +934,6 @@ class HomeEnergyCenterPanel extends HTMLElement {
         <span id="menu"></span>
         <a class="brand" href="#" data-tab="" aria-label="Home Energy Center">${LOGO("ec-logo-bg")}${wm}</a>
         <nav class="links" aria-label="${t("nav.label")}">${links}</nav>
-        <a class="gearb" href="#" data-tab="einstellungen" aria-label="${t("settings")}" title="${t("settings")}"${admin ? "" : " hidden"}>${uiIcon("gear", 19)}</a>
         <div class="ntc"><button type="button" class="nbtn" id="bell" aria-haspopup="true" aria-expanded="false" aria-controls="npanel">${uiIcon("bell", 19)}<span class="nbadge" id="nbadge" hidden></span></button><div class="npanel" id="npanel" hidden></div></div>
       </header>
       <main>
@@ -970,7 +965,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
         <section id="bi" hidden><h2 class="sr">${t("tab.balance")}</h2><div class="per" id="per"></div><div class="stack"><section class="card" id="day" hidden></section><section class="card" id="balance" hidden></section><div id="years" hidden></div><section class="card" id="tariff" hidden></section></div></section>
         <section id="se" hidden></section>
       </main>
-      <nav class="bnav" aria-label="${t("nav.label")}">${TABS.map(link).join("")}</nav>
+      <nav class="bnav" aria-label="${t("nav.label")}">${[...TABS, ["einstellungen", "nav.settingsShort", "gear"]].map(link).join("")}</nav>
       <div id="sheetwrap"></div>
       <div class="hvg" id="hvg" aria-hidden="true" hidden><i></i></div><div class="hvt" id="hvt" aria-hidden="true" hidden></div>`;
     // ha-menu-button is provided by the HA frontend; it opens the sidebar on narrow screens.
