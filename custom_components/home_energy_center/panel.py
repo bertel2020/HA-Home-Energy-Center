@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import inspect
 from pathlib import Path
 
 from homeassistant.components import frontend, panel_custom
@@ -36,6 +37,11 @@ async def async_register_panel(hass: HomeAssistant) -> None:
     if PANEL_URL in hass.data.get(frontend.DATA_PANELS, {}):
         return
     version = await hass.async_add_executor_job(_file_hash)
+    # The panel keeps its header and bottom bar clear of the status and navigation bar itself,
+    # so content no longer scrolls up behind the status bar. Older Home Assistant has no such option.
+    extra = {}
+    if "handle_safe_area" in inspect.signature(panel_custom.async_register_panel).parameters:
+        extra["handle_safe_area"] = True
     await panel_custom.async_register_panel(
         hass,
         frontend_url_path=PANEL_URL,
@@ -45,6 +51,7 @@ async def async_register_panel(hass: HomeAssistant) -> None:
         module_url=f"{STATIC_URL}/home-energy-center-panel.js?v={version}",
         require_admin=False,
         config={},
+        **extra,
     )
 
 

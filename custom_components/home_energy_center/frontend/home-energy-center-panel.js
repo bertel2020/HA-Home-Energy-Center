@@ -56,7 +56,8 @@ if (!document.getElementById("home-energy-center-fonts")) {
 
 const STYLE = `
 ${BASE_STYLE}
-header{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:22px;height:var(--header-height,56px);padding:0 14px 0 4px;background:var(--surface);border-bottom:1px solid var(--rule)}
+:host{--hec-top:var(--safe-area-inset-top,0px);--hec-head:calc(var(--header-height,56px) + var(--hec-top));box-sizing:border-box;padding-left:var(--safe-area-content-inset-left,var(--safe-area-inset-left,0px));padding-right:var(--safe-area-content-inset-right,var(--safe-area-inset-right,0px))}:host(:not([compact])){padding-bottom:var(--safe-area-inset-bottom,0px)}:host([hapad]){--hec-top:0px;padding:0}
+header{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:22px;height:var(--hec-head);padding:var(--hec-top) 14px 0 4px;background:var(--surface);border-bottom:1px solid var(--rule)}
 /* Menu bar after the Zeitarchiv app: logo and word mark, links with an underline for the open page,
    the notices bell, and on narrow screens the pages in a bar at the bottom. */
 .brand{display:flex;align-items:center;gap:9px;flex:none;padding:0 4px 0 8px;color:var(--ink);text-decoration:none}
@@ -266,7 +267,7 @@ button.stat{display:flex;flex-direction:column;align-items:stretch;justify-conte
 @media(max-width:600px){.chart:has(.bdl.up){margin-top:38px!important}.chart .bdl.up{top:-20px}}
 .chart .axis.pos{position:relative;display:block;height:16px}.chart .axis.pos span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .chart .axis.pos span.s{transform:none}.chart .axis.pos span.e{transform:translateX(-100%)}
-#tips{scroll-margin-top:calc(var(--header-height,56px) + 16px)}#tips:focus{outline:none}.phead{margin:0 0 16px}.phead .ph{margin:0;font-size:20px;font-weight:700;line-height:1.3;color:var(--ink)}@media (max-width:600px){.phead .ph{font-size:17px}}.phead .ps{margin:3px 0 0;font-size:14px;color:var(--mute)}
+#tips{scroll-margin-top:calc(var(--hec-head) + 16px)}#tips:focus{outline:none}.phead{margin:0 0 16px}.phead .ph{margin:0;font-size:20px;font-weight:700;line-height:1.3;color:var(--ink)}@media (max-width:600px){.phead .ph{font-size:17px}}.phead .ps{margin:3px 0 0;font-size:14px;color:var(--mute)}
 .pband i{display:block;margin:0 1.5px;border-radius:2px 2px 0 0;background:color-mix(in srgb,var(--ink) 20%,transparent)}.pband i.cw{background:var(--ok)}
 .pleg{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 0;font-size:12px;color:var(--mute)}.pleg span{display:inline-flex;align-items:center;gap:5px}.pleg i{width:10px;height:10px;border-radius:2px}
 .carcols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:0 28px;align-items:start}
@@ -396,7 +397,7 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .dot{flex:none;width:10px;height:10px;margin-top:6px;border-radius:50%;background:var(--c)}
 /* Detail sheet: drawer on the right, bottom sheet on phones. */
 .scrim{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.32);animation:fade .2s}
-.sheet{position:fixed;z-index:9;top:calc(var(--header-height,56px) + 12px);right:12px;bottom:12px;width:min(400px,calc(100vw - 24px));display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--rule);border-radius:18px;box-shadow:var(--lift),0 20px 50px -20px rgba(0,0,0,.35);animation:slide .22s ease-out;--bg:var(--surface)}
+.sheet{position:fixed;z-index:9;top:calc(var(--hec-head) + 12px);right:12px;bottom:12px;width:min(400px,calc(100vw - 24px));display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--rule);border-radius:18px;box-shadow:var(--lift),0 20px 50px -20px rgba(0,0,0,.35);animation:slide .22s ease-out;--bg:var(--surface)}
 .sheet .shd{display:flex;align-items:center;gap:10px;padding:14px 12px 10px 16px}
 .sheet .shd h3{flex:1;margin:0;font-size:17px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sheet .sbd{flex:1;overflow:auto;padding:0 16px 16px;overscroll-behavior:contain}
@@ -618,6 +619,9 @@ class HomeEnergyCenterPanel extends HTMLElement {
   }
 
   connectedCallback() {
+    // The panel keeps clear of the status bar itself (handle_safe_area). A Home Assistant that pads
+    // the panel anyway keeps its padding, and the panel adds none of its own on top.
+    this.toggleAttribute("hapad", !!this.parentElement?.style.paddingTop);
     // Coming back to a hidden tab: fetch a stale timeline at once, not with the next live message,
     // which may be a while when nothing changes.
     this._onVis ??= () => { if (!document.hidden && this._data?.loaded && this._data.configured !== false && Date.now() - this._histAt > HISTORY_REFRESH_MS) this._loadHistory(); };

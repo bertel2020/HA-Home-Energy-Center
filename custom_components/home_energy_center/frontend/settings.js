@@ -354,12 +354,12 @@ export const SETTINGS_STYLE = `
 .set .intro h2{margin:0;font-size:22px;font-weight:650}
 .set .intro p{margin:0;font-size:14px;color:var(--mute)}.set .intro p.gap{color:var(--warnc)}
 /* Jump bar: one button per card, sticky under the header; a dot marks a card with a gap. */
-.set .jump{position:sticky;top:var(--header-height,56px);z-index:3;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -4px;padding:8px 4px;background:var(--page)}
+.set .jump{position:sticky;top:var(--hec-head,var(--header-height,56px));z-index:3;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -4px;padding:8px 4px;background:var(--page)}
 .set .jump::-webkit-scrollbar{display:none}.set .jump.more{mask-image:linear-gradient(90deg,#000 calc(100% - 44px),transparent)}
 .set .jump button{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:99px;border:1px solid var(--rule);background:var(--surface);color:var(--mute);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
 .set .jump button:hover{border-color:var(--rule-strong);color:var(--ink)}
 .set .jump i{width:7px;height:7px;border-radius:50%;background:var(--warnc)}
-.set>section,.set .lookslot,.set>.look{scroll-margin-top:calc(var(--header-height,56px) + 60px)}
+.set>section,.set .lookslot,.set>.look{scroll-margin-top:calc(var(--hec-head,var(--header-height,56px)) + 60px)}
 .set .card.sug{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:14px 16px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--rule));background:var(--accent-soft)}
 .set .sug .sic{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--surface);color:var(--accent)}
 .set .sug>div{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:2px}
