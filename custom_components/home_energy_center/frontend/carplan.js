@@ -311,7 +311,6 @@ function options(P, m) {
   const { chosen } = m, alts = m.nx ? m.alts : null;
   const opts = (m.canOff ? ["off"] : []).concat(m.opts);
   const dis = m.admin && m.canOff ? "" : " disabled";
-  let hint = "";
   const tiles = `<div class="xmodes" role="radiogroup" aria-label="${esc(t("x.how"))}" style="--n:${opts.length}">` + opts.map((k) => {
     const on = k === chosen;
     const slowOk = alts?.slow?.feasible;  // too little time for the slow plan: it charges fast, as planned
@@ -324,9 +323,6 @@ function options(P, m) {
     else sub = t(k === "now" && set.by_amount ? "x.free.nowAmt" : `x.free.${k}`);
     // What the way does; what happens right now stands under the charge bar, so the tiles keep their height.
     const line = `<span class="ln">${v ? `<span class="v">${esc(v)}</span>` : ""}${sub ? `<small class="${warn ? "warn" : good ? "good" : ""}">${esc(sub)}</small>` : ""}</span>`;
-    // The sun-only or price-limit line of "smart" says what the status above says already.
-    // Smart with a plan: its cost stands in the options and its saving above the bar, so no line repeats them.
-    if (on) hint = k === "smart" && (a ? m.prefers.length > 1 : m.choice !== "single") ? "" : line;
     return `<div class="xmode ${k}${on ? " on" : ""}"><button type="button" class="xmb" data-sched="st-${k}" role="radio" aria-checked="${on}"${dis}>`
       + `<span class="ic">${uiIcon(MODE_ICON[k], 22)}</span><span class="xnm"><b>${esc(t(`x.st.${k}`))}</b>${line}</span>`
       + `<span class="xrd" aria-hidden="true">${uiIcon("check", 13)}</span></button></div>`;
@@ -342,7 +338,9 @@ function options(P, m) {
       dd = `<div class="xddw"><button type="button" class="xdd" data-sched="pop" aria-haspopup="dialog" aria-expanded="${!!P._xPop}"${m.admin ? "" : " disabled"}>`
         + `<span class="pi ${esc(key)}">${uiIcon(ic, 16)}</span><span>${esc(choiceSum(P, m, chosen))}</span><span class="cv">${uiIcon("chev", 14)}</span></button>${pop}</div>`;
     }
-    return `<div class="xcrow">${tiles}${dd}</div>${hint ? `<p class="xchint">${hint}</p>` : ""}` + chargerNote(P, m) + autoNote(P, m);
+    // No line under the switch: the button beside it names what smart and now are set to, and the
+    // plan box above says what "off" does.
+    return `<div class="xcrow">${tiles}${dd}</div>` + chargerNote(P, m) + autoNote(P, m);
   }
   return tiles + choiceOpts(P, m, chosen) + chargerNote(P, m) + autoNote(P, m);
 }
