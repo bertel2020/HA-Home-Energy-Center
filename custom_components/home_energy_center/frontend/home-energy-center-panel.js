@@ -96,7 +96,7 @@ nav.links .nl[aria-current=page]::after{content:"";position:absolute;left:0;righ
 .nev.slog{margin-top:8px}.nev.slog li{grid-template-columns:10px 7.2em 1fr}.nev.slog.g li{grid-template-columns:10px 3.4em 1fr}.nev.slog small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
 .nev i{width:10px;height:10px;margin-top:5px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px var(--surface);position:relative;z-index:1}
 .nev li:not(:last-child)::after{content:"";position:absolute;top:22px;bottom:-8px;left:4.5px;border-left:1px solid var(--rule)}
-.nlk{display:inline-flex;align-items:center;gap:0;padding:2px 9px 2px 10px;border:1px solid var(--rule);border-radius:99px;background:var(--surface);font:inherit;color:inherit;text-align:left;cursor:pointer}.nlk:is(:hover,:focus-visible){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+.nlk{display:inline-flex;align-items:baseline;gap:0;max-width:100%;margin:-2px 0 -2px -8px;padding:2px 8px;border:1px solid transparent;border-radius:8px;background:none;line-height:1.4;font:inherit;color:inherit;text-align:left;cursor:pointer}.nlk:is(:hover,:focus-visible){border-color:var(--rule);background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
 .nmore{margin-top:14px;border-top:1px solid var(--rule);padding-top:10px}
 .nmore summary{display:flex;align-items:center;gap:6px;cursor:pointer;list-style:none;font-size:13px;font-weight:600;color:var(--mute)}.nmore summary::-webkit-details-marker{display:none}
 .nmore summary svg{transition:transform .15s}.nmore[open] summary svg{transform:rotate(180deg)}.nmore .chk{margin-top:10px}.nmore .sub{font-size:12px;margin:8px 0 0}
@@ -455,8 +455,15 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .sheet .big span{font-size:17px}
 .sheet .sub{margin:8px 0 0}
 .sheet .pvfault{display:flex;align-items:center;gap:6px;color:var(--warnc);font-weight:500}
-.sheet .stats{grid-template-columns:repeat(2,minmax(0,1fr));margin:16px 0 0}
-.sheet .stat{padding:11px 13px;border-radius:14px}
+.sheet .stats{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:6px;margin:14px 0 0}
+/* In a sheet the tiles are side facts under the big value: flat, slim, and all equally tall (the line
+   for euros or km is kept free when a tile has none). */
+.sheet .stat{padding:9px 12px;border-radius:12px;background:var(--surface-alt);border-color:transparent;box-shadow:none}
+.sheet .stat small{min-height:0;font-size:12px}
+.sheet .stat b{margin-top:2px;font-size:20px}.sheet .stat b .u{font-size:12px}
+.sheet .stat em,.sheet .stat:not(:has(em,.sb))::after{display:block;margin-top:1px;font-size:11.5px;line-height:1.35}
+.sheet .stat:not(:has(em,.sb))::after{content:"\u00a0"}
+.sheet .stat .sb{margin-top:12px}
 .sheet .stat b,.sheet .mix-trace b,.sheet .mixl b,.sheet .members b{font-family:var(--sans);letter-spacing:-.01em}
 .sheet .mixbar{height:10px;border-radius:5px}
 .sheet .sp{height:96px}
