@@ -406,7 +406,7 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .scrim{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.32);animation:fade .2s}
 .sheet{position:fixed;z-index:9;top:calc(var(--hec-head) + 12px);right:12px;bottom:12px;width:min(400px,calc(100vw - 24px));display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--rule);border-radius:18px;box-shadow:var(--lift),0 20px 50px -20px rgba(0,0,0,.35);animation:slide .22s ease-out;--bg:var(--surface)}
 .sheet .shd{display:flex;align-items:center;gap:10px;padding:14px 12px 10px 16px}
-.sheet .shd .shsp{flex:1}.sheet .shd .sedit{flex:none;margin-left:-6px;color:var(--mute)}.sheet .shd .sedit:hover{color:var(--ink)}
+.sheet .shd .shsp{flex:1}.sheet .shd .shper{margin-left:4px;font-weight:500;color:var(--mute)}.sheet .shd .sedit{flex:none;margin-left:-6px;color:var(--mute)}.sheet .shd .sedit:hover{color:var(--ink)}
 .sheet .shd h3{flex:0 1 auto;margin:0;font-size:17px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sheet .sbd{flex:1;overflow:auto;padding:0 16px 16px;overscroll-behavior:contain}
 .sheet .sp{height:84px;margin:6px 0 0}
@@ -2290,7 +2290,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
         + (list ? `<h4>${esc(t(x.devices === "today" ? "pt.devToday" : "pt.devMonth"))}</h4><ul class="gmembers">${list}</ul>` : "");
     }
     return {
-      title: `${t(name)}, ${x.title}`, ic, col, body,
+      title: t(name), per: x.title, ic, col, body,
       acts: scope === "td" ? [`<button type="button" class="btn" data-act="goto" data-tab="bilanz">${esc(t("tab.balance"))}</button>`] : [],
     };
   }
@@ -2434,7 +2434,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     // The map builds the model only while it shows; on the other pages the sheet builds its own.
     if (this._tab && this._shown) this._model = this._stations(this.clientWidth < 640);
     const NAMES = { pv: t("n.sun"), bat: t("n.bat"), grid: t("n.grid"), idle: t("n.gridEst") };
-    let title, ic, col, body = "", id = null;
+    let title, ic, col, body = "", id = null, per = ""; // per: the period of a sheet over a time span, after the name
     const acts = [];
     let editG = null; // a group the user may edit: a pen next to its name
     const big = (w, sub) => `<div class="big"><b>${esc(this._fmt(w).split(" ")[0])}</b><span>${esc(this._fmt(w).split(" ")[1] || "")}</span></div>${sub ? `<p class="sub">${esc(sub)}</p>` : ""}`;
@@ -2442,6 +2442,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       const x = k.startsWith("ah:") ? this._aheadSheet(k.slice(3)) : this._periodSheet(k.slice(0, 2), k.slice(3));
       if (!x) { this._closeSheet(false); return; }
       ({ title, ic, col, body } = x);
+      per = x.per || "";
       acts.push(...(x.acts || []));
     } else if (k === "house") {
       title = t("tiles.distribution"); ic = "house"; col = "accent";
@@ -2539,11 +2540,13 @@ class HomeEnergyCenterPanel extends HTMLElement {
     ico.style.setProperty("--c", `var(--${col})`);
     ico.classList.toggle("plain", col === "mute");
     this._put(ico, icon(ic));
-    wrap.querySelector("#shtitle").textContent = title;
+    const h = wrap.querySelector("#shtitle");
+    h.textContent = title;
+    if (per) h.insertAdjacentHTML("beforeend", ` <span class="shper">${esc(per)}</span>`);
     const ed = wrap.querySelector(".sedit");
     ed.hidden = !editG;
     if (editG) { ed.dataset.g = editG; ed.setAttribute("aria-label", t("grp.edit")); ed.title = t("grp.edit"); }
-    (this._sheetTitles ??= {})[this._sheetK] = title; // the way back names the sheet it returns to, tile or not
+    (this._sheetTitles ??= {})[this._sheetK] = per ? `${title} ${per}` : title; // the way back names the sheet it returns to, tile or not
     this._put(wrap.querySelector(".sbd"), body);
     this._put(wrap.querySelector(".sft"), acts.join(""));
     const nb = this._sheetNeighbors();
