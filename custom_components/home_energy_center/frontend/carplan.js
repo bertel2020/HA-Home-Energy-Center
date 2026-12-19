@@ -62,7 +62,9 @@ function model(P, ev, sc) {
   const eta = ev.eff?.eta ?? 0.9;
   const reach = (a) => (soc == null || !cap || !plan ? null : Math.min(100, Math.round(soc + (plan.need_kwh - a.short_kwh) * eta / cap * 100)));
   const kmPer = p.km_now != null && soc ? p.km_now / soc : null;
-  return { lc, hm, tm, p, nx, plan, fixed, free: !!sc.settings?.free, opts, chosen, choice, prefer, prefers, speed, own, slowKw: sc.slow_kw, back: set.back, canOff, auto: !!sc.auto, cap, soc, goal, reach, eta, kmPer, alts: sc.alts, admin: !!P._hass?.user?.is_admin, wins: plan ? windows(plan.slots) : [] };
+  // "Off" charges nothing: the plan the server keeps for the other ways is not shown as the car's.
+  const shown = chosen === "off" ? null : plan;
+  return { lc, hm, tm, p, nx, plan: shown, fixed, free: !!sc.settings?.free, opts, chosen, choice, prefer, prefers, speed, own, slowKw: sc.slow_kw, back: set.back, canOff, auto: !!sc.auto, cap, soc, goal, reach, eta, kmPer, alts: sc.alts, admin: !!P._hass?.user?.is_admin, wins: shown ? windows(shown.slots) : [] };
 }
 
 const pct = (v) => `${Math.round(v)} %`;
@@ -72,11 +74,13 @@ const CHIP = "\u0001", GOAL = "\u0002";
 // that open the editor.
 function headline(P, m) {
   const { nx, plan, fixed, goal } = m;
-  if (!nx) return { text: t(m.free ? "x.head.free" : "x.head.none"), sub: t(`sched.noNextHow.${m.chosen === "now" ? "now" : m.choice === "single" ? "single" : (P._data?.ev?.schedule?.settings?.price_cap ?? null) != null ? "sun" : "sunOnly"}`) };
+  // "Off" charges nothing: no line on how it would charge or on a plan still to come.
+  const off = m.chosen === "off";
+  if (!nx) return { text: t(m.free ? "x.head.free" : "x.head.none"), sub: off ? "" : t(`sched.noNextHow.${m.chosen === "now" ? "now" : m.choice === "single" ? "single" : (P._data?.ev?.schedule?.settings?.price_cap ?? null) != null ? "sun" : "sunOnly"}`) };
   const args = { when: CHIP, goal: GOAL };
   if (!plan) {
     const st = P._data.ev.schedule.state;
-    return { text: t(st === "done" ? "x.head.done" : "x.head.wait", args), sub: st === "done" ? "" : t({ unknown: "sched.unknown", no_forecast: "sched.nofc" }[st] || "sched.nofc") };
+    return { text: t(st === "done" ? "x.head.done" : "x.head.wait", args), sub: st === "done" || off ? "" : t({ unknown: "sched.unknown", no_forecast: "sched.nofc" }[st] || "sched.nofc") };
   }
   let text;
   if (!plan.feasible) text = t("x.head.short", { ...args, reach: pct(m.reach(plan)) });
