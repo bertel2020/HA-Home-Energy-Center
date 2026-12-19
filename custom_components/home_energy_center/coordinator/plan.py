@@ -246,6 +246,7 @@ class PlanMixin:
                     ps = {s: charge_schedule(
                         slots=sl, need_kwh=need, max_kw=max_kw, min_pv_kw=min_pv_kw, feed_in=self.feed_in_eur_kwh(),
                         min_kwh=min_kwh, strategy=s, gentle=bool(sc.get("gentle")) and target is not None and target > 80, co2=co2, co2_grams=grams,
+                        dynamic=bool(out["dynamic"]),
                     ) for s in strategies}
                     if slow_kw is not None:
                         ps["slow"] = charge_schedule(

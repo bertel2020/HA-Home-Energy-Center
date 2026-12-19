@@ -293,7 +293,7 @@ GREEN = "green"  # only with a CO2 sensor
 def charge_schedule(
     *, slots: list[Slot], need_kwh: float, max_kw: float, min_pv_kw: float, feed_in: float,
     min_kwh: float = 0.0, strategy: str = "cheap", gentle: bool = False,
-    co2: list[float | None] | None = None, co2_grams: bool = False,
+    co2: list[float | None] | None = None, co2_grams: bool = False, dynamic: bool = True,
 ) -> dict[str, Any]:
     """The way to get ``need_kwh`` into the car within the slots, by strategy.
 
@@ -306,7 +306,9 @@ def charge_schedule(
       so the car is ready sooner and a changed forecast hurts less, unless ``gentle``: then
       later wins, so a high charge level is reached just before leaving, not hours ahead.
     - "sun": all the sun there is first, the grid only for what is still missing, as late as
-      possible, so a better forecast can still replace it.
+      possible, so a better forecast can still replace it. When no hour has sun the wallbox can
+      use, there is nothing to wait for: the grid goes into the cheapest hours, as with "cheap",
+      with a ``dynamic`` tariff only (a fixed one's hourly means are no prices to chase).
     - "now": as early as possible, the sun first within an hour.
     - "green": the sun first, then the hours with the cleanest grid power (``co2`` per slot,
       lower is cleaner; an hour without a value counts as the mean of the others).
@@ -343,9 +345,11 @@ def charge_schedule(
     early = sorted(blocks, key=lambda b: (b[1], b[2] != "pv"))
     known = [v for v in co2 or [] if v is not None]
     dirt = [sum(known) / len(known) if v is None else v for v in co2] if known and co2 else None
+    # "sun" without any usable sun has nothing to wait for and charges like "cheap".
+    by_price = strategy == "cheap" or (strategy == "sun" and dynamic and not any(b[2] == "pv" for b in blocks))
     if strategy == "now":
         order = early
-    elif strategy == "sun":
+    elif strategy == "sun" and not by_price:
         order = sorted(blocks, key=lambda b: (b[2] != "pv", b[1] if b[2] == "pv" else -b[1]))
     elif strategy == GREEN and dirt:
         order = sorted(blocks, key=lambda b: (0.0 if b[2] == "pv" else dirt[b[1]] + 1.0, -b[1] if gentle else b[1]))
@@ -356,7 +360,7 @@ def charge_schedule(
     quarters = bool(slots) and slots[0].end is not None and slots[0].end - slots[0].t < timedelta(hours=1)
     if quarters and strategy != "now":
         rank = {(b[1], b[2]): n for n, b in enumerate(order)}
-        if strategy == "cheap":
+        if by_price:
             value = {(b[1], b[2]): b[0] for b in blocks}
         elif strategy == GREEN and dirt:
             value = {(b[1], b[2]): 0.0 if b[2] == "pv" else dirt[b[1]] + 1.0 for b in blocks}

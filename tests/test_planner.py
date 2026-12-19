@@ -212,6 +212,19 @@ def test_sun_first_then_the_grid_as_late_as_possible():
     assert cheap["slots"][1]["pv_kwh"] == 5.0 and cheap["slots"][0]["grid_kwh"] == 3.0
 
 
+def test_sun_first_without_usable_sun_takes_the_cheapest_hours():
+    # 830 W of spare sun never starts a wallbox that needs 1.4 kW: nothing to wait for.
+    r = _sched(_slots([0.10, 0.284, 0.30, 0.31], {2: 830}), 8.0, strategy="sun")
+    assert r["slots"][0]["grid_kwh"] == 8.0 and r["slots"][3]["kwh"] == 0
+    assert r["strategy"] == "sun" and r["pv_kwh"] == 0
+    # A fixed tariff's hourly means are no prices to chase: the grid still waits.
+    r = _sched(_slots([0.10, 0.284, 0.30, 0.31], {2: 830}), 8.0, strategy="sun", dynamic=False)
+    assert r["slots"][3]["grid_kwh"] == 8.0 and r["slots"][0]["kwh"] == 0
+    # With sun the wallbox can use, the grid still waits as late as possible.
+    r = _sched(_slots([0.10, 0.284, 0.30, 0.31], {2: 2000}), 8.0, strategy="sun")
+    assert r["slots"][2]["pv_kwh"] == 2.0 and r["slots"][3]["grid_kwh"] == 6.0 and r["slots"][0]["kwh"] == 0
+
+
 def test_now_charges_from_the_first_hour():
     r = _sched(_slots([0.40, 0.10, 0.10]), 11.0, strategy="now")
     assert r["slots"][0]["kwh"] == 11.0 and r["strategy"] == "now"
