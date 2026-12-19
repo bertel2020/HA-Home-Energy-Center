@@ -444,7 +444,8 @@ function statusParts(P, m) {
     const sunny = m.prefer === "sun" || m.fixed, noSun = m.prefer === "sun" && !m.fixed && (plan?.pv_kwh || 0) <= 0.05;
     k = m.prefer === "green" ? "waitGreen" : !sunny ? "waitCheap" : noSun ? "waitNoSun" : !w0 || w0.src !== "grid" ? "waitSun" : "waitLate";
     tone = "wait";
-    if (w0) sub = t("x.stat.from", { at: m.tm(w0.from), end });
+    // When it starts stands in the plan's head already if that names the window.
+    if (w0 && !namesSpan(m)) sub = t("x.stat.from", { at: m.tm(w0.from), end });
   }
   else if (now.why === "plan") { k = now.mode === "pv" ? "chargeSun" : "chargeNow"; if (now.mode !== "pv") tone = "grid"; }
   else if (now.why === "strategy") { k = "now"; tone = "grid"; }
@@ -730,11 +731,10 @@ function head(P, ev, sc, m, bar) {
   const p = m.p;
   const st = ["charging", "plugged", "unplugged"].includes(p.state) ? t(`car.state.${p.state}`) : "";
   const si = ev.soc_info, est = !!si?.estimated;
-  const on = p.state === "charging", w0 = m.wins[0];
+  const on = p.state === "charging";
   let state = st ? st[0].toUpperCase() + st.slice(1) : "";
   if (on && sc?.now?.mode === "pv") state = t("bar.pill.sun");
   if (on) state += ` · ${P._fmt(ev.w)}`;
-  else if (p.state === "plugged" && w0 && w0.start > 0 && m.chosen) state += ` · ${t("bar.pill.from", { at: m.tm(w0.from) })}`;
   const parts = [state, !bar && m.soc != null ? `${est ? "≈ " : ""}${pct(m.soc)}` : "", !bar && p.km_now != null ? `${p.km_now.toLocaleString(m.lc)} km` : "",
     !bar && m.soc == null && ev.amount ? t("x.amt.noSoc") : ""].filter(Boolean);
   // Where the level comes from: estimated since a reading, or a reading over an hour old.
@@ -849,8 +849,6 @@ function carBar(P, ev, m) {
     const rate = p.rate_kw || ev.max_kw;
     if (!amt) stats.push(stat(t("bar.s.need"), P._kwh(need, 1), km(top - soc) ? `+${km(top - soc)}` : ""));
     if (rate) stats.push(stat(t("bar.s.dur"), `≈ ${P._dur(need / rate * 60)}`));
-    const w0 = m.wins[0];
-    if (plan && w0) stats.push(stat(t("bar.s.from"), w0.start === 0 ? t("sched.now") : m.tm(w0.from), t(`x.src.${w0.src}`), w0.src === "pv" ? "sun" : ""));
     if (plan && !draft) {
       const kwh = (plan.pv_kwh || 0) + (plan.grid_kwh || 0);
       stats.push(stat(t("bar.s.cost"), P._money(plan.cost_eur || 0), kwh > 0.05 ? ct((plan.cost_eur || 0) / kwh, lc) : "", plan.cost_eur <= 0.005 ? "sun" : ""));
@@ -913,6 +911,9 @@ function blindBar(P, ev, m) {
   const note = `<p class="xnote">${esc(other ? t("bar.blind.other", { name: ev.name }) : t("bar.blind.noSoc"))}</p>`;
   return `<div class="xbar">${hero}${line}${fine}${note}${coldNote(P, m)}</div>`;
 }
+
+// Whether the plan's head names its one window "from … to …" (planWhy below).
+const namesSpan = (m) => !!m.plan?.feasible && m.wins.length === 1 && m.chosen !== "now" && !(m.plan.pv_kwh > 0.05 && m.plan.grid_kwh > 0.05);
 
 // Why the car charges when it does, in one sentence, with the mean price and the saving.
 function planWhy(P, m) {
@@ -1017,8 +1018,7 @@ function viewB(P, ev, sc, m) {
       const fill = Math.min(100, sun / need * 100), enough = solar && sun >= need;
       const from = !enough && !wait && p0.pv_first ? `<p class="xlmsg">${esc(t("car.live.from", { when: whenText(p0.pv_first) }))}</p>` : "";
       // The threshold and the waits are those of "sun only": with another mode they would mislead.
-      const w0 = plan && m.chosen !== "now" ? m.wins[0] : null, at = w0 && w0.start > 0 ? m.tm(w0.from) : "";
-      live = !solar ? `<div class="xlv"><div class="xlbig"><b class="off">${esc(kw(0))}</b><span>${esc(at ? t("car.live.noneFrom", { at }) : t("car.live.none"))}</span></div></div>`
+      live = !solar ? `<div class="xlv"><div class="xlbig"><b class="off">${esc(kw(0))}</b><span>${esc(t("car.live.none"))}</span></div></div>`
         : `<div class="xlv"><div class="xlbig"><b class="off">${esc(kw(0))}</b><span>${esc(t(enough ? "car.live.starting" : "car.live.idle", { x: kw(sun) }))}</span>${cmpEnd}</div>`
         + `<div class="xlgauge"><i class="${enough ? "ok" : ""}" style="width:${fill.toFixed(1)}%"></i><u style="left:calc(100% - 2px)"></u></div>`
         + (P._carCompact ? "" : `<div class="xlgl"><span>${esc(t("car.live.sun", { x: kw(sun) }))}</span><span>${esc(t("car.live.start", { need: kw(need) }))}</span></div>`) + `${waitP}${from}</div>`;
