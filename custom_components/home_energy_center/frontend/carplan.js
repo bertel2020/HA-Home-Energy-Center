@@ -939,7 +939,8 @@ function planWhy(P, m) {
   const cau = P._data?.ev?.schedule?.cautious;
   if (cau) parts.push(t("x.why.cautious", { p: share(cau.share) }));
   const alt = m.alts?.now;
-  const chip = m.chosen !== "now" && alt && alt.cost_eur - plan.cost_eur >= 0.01 ? t("x.why.saves", { x: P._money(alt.cost_eur - plan.cost_eur) }) : "";
+  // "Off" charges nothing, so there is nothing it saves.
+  const chip = m.chosen !== "now" && m.chosen !== "off" && alt && alt.cost_eur - plan.cost_eur >= 0.01 ? t("x.why.saves", { x: P._money(alt.cost_eur - plan.cost_eur) }) : "";
   return { head, sub: parts.join(" · "), chip };
 }
 
