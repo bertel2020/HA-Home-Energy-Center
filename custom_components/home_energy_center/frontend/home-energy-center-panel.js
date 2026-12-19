@@ -247,6 +247,8 @@ ${RIBBON_STYLE}
 /* Home battery and balcony storage: side by side below the forecast. */
 @media (min-width:981px){.pgrid:has(>#bat:not([hidden])):has(>#bal:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}.pgrid:has(>#bat:not([hidden])):has(>#bal:not([hidden]))>#ahead{grid-column:1/-1}}
 @media (max-width:980px){.pgrid{grid-template-columns:minmax(0,1fr)}}
+/* On the phone the tips follow the outlook they come from, before the storage cards. */
+:host([compact]) #pl .pgrid{display:contents}:host([compact]) #pl #tips{order:1}:host([compact]) #pl #bat{order:2}:host([compact]) #pl #bal{order:3}:host([compact]) #pl #house{order:4}
 #house{display:grid;gap:18px}.hdev{list-style:none;margin:6px 0 10px;padding:0;display:grid;gap:6px}.hdev li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.hdev small{color:var(--mute);margin-left:auto}
 .chart rect.bd{opacity:.16}.chart rect.bd.sun{fill:var(--pv)}.chart rect.bd.cheap{fill:var(--ok)}.chart rect.bd.car{fill:var(--ev);opacity:1}
 .chart line.tk{stroke:var(--rule-strong);stroke-dasharray:3 3}
