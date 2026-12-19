@@ -263,7 +263,10 @@ button.stat{display:flex;flex-direction:column;align-items:stretch;justify-conte
 .chart path.pvl{fill:none;stroke:color-mix(in srgb,var(--pv) 55%,var(--ink));stroke-width:2;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}.chart .mixl .pvll i{width:14px;height:2px;background:color-mix(in srgb,var(--pv) 55%,var(--ink))}
 .sheet .chart{margin-top:24px}.ahtab{width:100%;margin:16px 0 0;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.ahtab th,.ahtab td{padding:7px 0 7px 10px;border-bottom:1px solid var(--rule);text-align:right;font-weight:400}.ahtab thead th{color:var(--faint);font-size:12px}.ahtab tr>:first-child{padding-left:0;text-align:left}.ahtab .lk{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:3px 9px 3px 8px;margin:3px 0;border:1px solid var(--rule);border-radius:99px;background:var(--surface);font:inherit;font-weight:inherit;color:inherit;text-align:left;cursor:pointer}.ahtab .lk .pvdot{margin-right:0}.ahtab .pvdot{display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:2px;background:var(--c)}
 @media (max-width:600px){.ahead .stats>:last-child:nth-child(odd){grid-column:1/-1}}
-.pband{position:relative;height:30px;margin:18px 0 0}.chart .pband svg,.pgrid .ahead .chart .pband svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.pband path{fill:none;stroke:var(--warnc);stroke-width:1.8;stroke-linejoin:round}.pband rect.cw{fill:var(--ok);opacity:.14}
+.pband{position:relative;height:30px;margin:18px 0 0}.cband{position:relative;height:40px;margin:22px 0 0}.cband .pbl{position:absolute;left:0;top:-15px;font-size:11px;font-weight:600;color:var(--mute)}.cband rect.s{fill:var(--pv)}.cband rect.g{fill:var(--grid)}
+.cband .cl{position:absolute;bottom:0;margin-left:5px;font-size:11px;font-weight:600;color:var(--mute);white-space:nowrap}.cband .cl.e{margin:0 5px 0 0}.cband .cl.s{color:color-mix(in srgb,var(--pv) 55%,var(--ink))}.cband .cl.g{color:var(--grid)}
+.cband .cdep{position:absolute;top:-8px;bottom:0;border-left:1.5px solid var(--ev)}.cband .cdep>span{position:absolute;top:0;left:0;display:flex;gap:5px;align-items:center;font-size:11px;font-weight:600;color:var(--ev);white-space:nowrap}.cband .cdep.e>span{left:auto;right:1px;flex-direction:row-reverse}.cband .cdep b{padding:0 4px;border-radius:3px;background:var(--ev);color:#fff;font-weight:600}
+.chart .cband svg,.pgrid .ahead .chart .cband svg,.chart .pband svg,.pgrid .ahead .chart .pband svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.pband path{fill:none;stroke:var(--warnc);stroke-width:1.8;stroke-linejoin:round}.pband rect.cw{fill:var(--ok);opacity:.14}
 .pband .pbl{position:absolute;left:0;top:-15px;font-size:11px;font-weight:600;color:var(--mute)}
 .pband .pv{position:absolute;margin-bottom:3px;transform:translateX(-50%);font-size:11px;font-weight:600;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
 .pband .pv{color:var(--warnc)}.pband .pv.lo{color:var(--ok)}.pband .pv.s{transform:none}.pband .pv.e{transform:translateX(-100%)}
@@ -4348,8 +4351,8 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const pk = h.price_curve?.key || "price", prices = rows.map(({ e }) => e[pk] ?? null), known = prices.filter((v) => v != null);
     // Three windows worth planning around: the cheapest power, the most sun, and when the car charges.
     const ch = h.price_curve?.cheap, cw = ch ? [ch.start - ni, ch.end - ni] : null;
-    const sun = this._sunWindow(rows), car = this._carHours(rows);
-    const bands = [...(sun ? [{ a: sun[0], z: sun[1], cls: "sun" }] : []), ...(cw ? [{ a: cw[0], z: cw[1], cls: "cheap" }] : []), ...car.map(([a, z]) => ({ a, z, cls: "car", top: true }))];
+    const sun = this._sunWindow(rows), car = this._carHours(rows), carRow = this._carRow(rows, car), carKwh = carRow.kwh;
+    const bands = [...(sun ? [{ a: sun[0], z: sun[1], cls: "sun" }] : []), ...(cw ? [{ a: cw[0], z: cw[1], cls: "cheap" }] : []), ];
     // Midnight: where tomorrow begins.
     const mid = rows.findIndex((r, i) => i > 0 && r.e.day !== rows[i - 1].e.day);
     // Hours on the axis every six hours, midnight named as the day it begins.
@@ -4360,7 +4363,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       marks, key: "ahead", bands,
       line: rows.map(({ s }) => (s ? (s.pv_total || 0) / 1000 : null)),
       ticks: mid > 0 ? [{ i: mid, label: "" }] : [],
-      tip: (i) => lab(rows[i].e) + (prices[i] != null ? `, ${this._ct(prices[i])}` : ""),
+      tip: (i) => lab(rows[i].e) + (prices[i] != null ? `, ${this._ct(prices[i])}` : "") + (carKwh[i] > 0.05 ? ` · ${t("ahead.car")} ${this._kwh(carKwh[i], 1)}` : ""),
     }) : "";
     // Price per hour as a row under the bars, named on the left: the cheapest window green, its
     // cheapest and dearest hour with their price.
@@ -4407,7 +4410,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       + (cw && dear ? this._stat(t("ahead.dear"), span(dear[0], dear[1]), `${dayOf(dear[0])}, Ø ${this._ct(dear[2])}`, "", { ic: "euro", c: "warnc" }) : "")
       + (car.length ? this._carStat(rows, car) : "");
     this._put(box, `<div class="chead"><div class="cttl"><h3>${esc(t("ahead.title"))}</h3><p class="csub">${esc(t("ahead.sub"))}</p></div>${info(t("tl.note.fc", { solar: f.has_solar_forecast, days: f.profile_days }) + this._tempNote(f) + this._calNote(f), t("ahead.about"))}</div>`
-      + (pband ? chart.replace('<div class="axis pos">', pband + '<div class="axis pos">') : chart)
+      + (pband || carRow.html ? chart.replace('<div class="axis pos">', carRow.html + pband + '<div class="axis pos">') : chart)
       + (stats ? `<div class="stats">${stats}</div>` : ""));
   }
 
@@ -4451,11 +4454,60 @@ class HomeEnergyCenterPanel extends HTMLElement {
     return out;
   }
 
-  // The car's charging as a tile that leads to its page.
+  // The car's planned charging as a row under the bars: per hour a block as high as what it takes,
+  // the sun's part and the grid's; each window named with its kWh, the departure as a flag.
+  _carRow(rows, car) {
+    const n = rows.length, kwh = new Array(n).fill(0), out = { kwh, html: "" };
+    if (!car.length || n < 2) return out;
+    const hour = (v) => Math.floor(new Date(v).getTime() / 3600000), at = new Map(rows.map(({ e }, i) => [hour(e.t), i]));
+    const pv = new Array(n).fill(0), grid = new Array(n).fill(0);
+    for (const x of this._data.ev.schedule.plan.slots || []) {
+      const i = at.get(hour(x.t));
+      if (i == null || !(x.kwh > 0.05)) continue;
+      pv[i] += x.pv_kwh || 0; grid[i] += x.grid_kwh || 0; kwh[i] += x.kwh;
+    }
+    const top = Math.max(1, ...kwh);
+    let g = "";
+    kwh.forEach((v, i) => {
+      if (!(v > 0.05)) return;
+      const hg = grid[i] / top * 70, hp = pv[i] / top * 70;
+      g += `<rect class="g" x="${i * 10 + 1.5}" y="${(100 - hg).toFixed(1)}" width="7" height="${hg.toFixed(1)}"/><rect class="s" x="${i * 10 + 1.5}" y="${(100 - hg - hp).toFixed(1)}" width="7" height="${hp.toFixed(1)}"/>`;
+    });
+    const labels = car.map(([a, z]) => {
+      let s = 0, gr = 0;
+      for (let i = a; i < z; i++) { s += pv[i]; gr += grid[i]; }
+      const all = s + gr, cls = gr < all * 0.05 ? "s" : s < all * 0.05 ? "g" : "";
+      const txt = t(cls === "s" ? "ahead.carSun" : cls === "g" ? "ahead.carGrid" : "ahead.carKwh", { x: this._kwh(all, all < 10 ? 1 : 0) });
+      return a / n > 0.18 ? `<span class="cl ${cls} e" style="right:${((1 - a / n) * 100).toFixed(2)}%">${esc(txt)}</span>`
+        : `<span class="cl ${cls}" style="left:${(z / n * 100).toFixed(2)}%">${esc(txt)}</span>`;
+    }).join("");
+    const nx = this._data.ev.schedule.next;
+    let flag = "";
+    if (nx?.at) {
+      const d = new Date(nx.at), i = at.get(hour(nx.at));
+      if (i != null) {
+        const x = (i + d.getMinutes() / 60) / n, hm = d.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone: this._haTz() });
+        flag = `<span class="cdep${x > 0.7 ? " e" : ""}" style="left:${(x * 100).toFixed(2)}%"><span><b>${esc(hm)}</b>${esc(nx.soc != null ? t("ahead.depGoal", { p: nx.soc }) : t("ahead.dep"))}</span></span>`;
+      }
+    }
+    out.html = `<div class="cband" role="img" aria-label="${esc(t("ahead.carRow"))}"><span class="pbl">${esc(t("n.car"))}</span><svg viewBox="0 0 ${n * 10} 100" preserveAspectRatio="none" aria-hidden="true">${g}</svg>${labels}${flag}</div>`;
+    return out;
+  }
+
+  // The car's charge up to the departure as a tile that leads to its page.
   _carStat(rows, car) {
-    const kwh = (this._data.ev.schedule.plan.slots || []).reduce((a, x) => a + (x.kwh || 0), 0), [a, z] = car[0];
-    const when = t("ahead.hours", { a: rows[a].e.hour, b: (rows[z - 1].e.hour + 1) % 24 });
-    return `<button type="button" class="stat carw" style="--c:var(--ev)" data-act="goto" data-tab="auto"><small><span class="si">${tileIcon("car")}</span>${esc(t("ahead.car"))}${uiIcon("chev", 16)}</small><b>${esc(when)}</b><em>${esc(`${t(`dayl.${this._dayKey(rows[a].e.day)}`)}, ${car.length > 1 ? `${t("ahead.more", { n: car.length })}, ` : ""}${this._kwh(kwh, kwh < 10 ? 1 : 0)}`)}</em></button>`;
+    const sc = this._data.ev.schedule, p = sc.plan, nx = sc.next;
+    const all = (p.slots || []).reduce((a, x) => a + (x.kwh || 0), 0);
+    let label = t("ahead.car");
+    if (nx?.at) {
+      const d = new Date(nx.at), hm = d.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone: this._haTz() });
+      const day = rows.find(({ e }) => Math.floor(new Date(e.t).getTime() / 3600000) === Math.floor(d.getTime() / 3600000));
+      label = t("ahead.carBy", { when: day ? `${t(`dayl.${this._dayKey(day.e.day)}`)} ${hm}` : hm });
+    }
+    const k = (v) => this._kwh(v, all < 10 ? 1 : 0);
+    const parts = [p.pv_kwh > 0.05 ? t("ahead.carSun", { x: k(p.pv_kwh) }) : "", p.grid_kwh > 0.05 ? t("ahead.carGrid", { x: k(p.grid_kwh) }) : "",
+      p.cost_eur != null ? `≈ ${this._money(p.cost_eur)}` : ""].filter(Boolean).join(", ");
+    return `<button type="button" class="stat carw" style="--c:var(--ev)" data-act="goto" data-tab="auto"><small><span class="si">${tileIcon("car")}</span>${esc(label)}${uiIcon("chev", 16)}</small><b>${esc(this._kwh(all, all < 10 ? 1 : 0))}</b>${parts ? `<em>${esc(parts)}</em>` : ""}</button>`;
   }
 
   // Read again with a new hour (ready ten minutes after it ends) or day, as the server keeps it.
