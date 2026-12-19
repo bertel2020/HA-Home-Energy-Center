@@ -18,6 +18,10 @@ DOUBLE_ABS_W, DOUBLE_REL = 15.0, 0.015
 # A real double keeps agreeing; a steady load next to a rising PV curve only passes the same value once.
 # With `double_since` given, a pair counts only after it agreed this long without a gap longer than DOUBLE_GAP_S.
 DOUBLE_HOLD_S, DOUBLE_GAP_S = 600.0, 300.0
+# Meters are sampled at different moments: when the load jumps (wallbox, oven, battery switching), the
+# calculated house and the house meter differ for a few polls. A balance finding therefore counts only
+# after it held this long without a gap longer than BALANCE_GAP_S (when `sustained` is given).
+BALANCE_HOLD_S, BALANCE_GAP_S = 120.0, 60.0
 # A balance below zero by more than this points at a wrong sign.
 NEGATIVE_BALANCE_W = 100.0
 # A storage that reports a full battery cannot charge: with a swapped sign the discharge reads as charging.
@@ -53,6 +57,7 @@ def plausibility(
     battery_faults: list[str] | None = None,
     storages: list[tuple[str, float | None, float]] | None = None,
     double_since: dict[tuple[str, str], list[float]] | None = None,
+    sustained: dict[str, list[float]] | None = None,
     now: float = 0.0,
 ) -> list[dict[str, Any]]:
     """All findings for the current state, most severe first.
@@ -66,7 +71,28 @@ def plausibility(
     def add(fid: str, level: str, **p: Any) -> None:
         out.append({"id": fid, "level": level, "p": p})
 
+    seen_keys: set[str] = set()
+
+    def holds(key: str, active: bool) -> bool:
+        """True once `active` has held for BALANCE_HOLD_S; always True without a `sustained` store."""
+        if sustained is None:
+            return active
+        if not active:
+            return False
+        seen_keys.add(key)
+        span = sustained.get(key)
+        if span is None or now - span[1] > BALANCE_GAP_S:
+            span = sustained[key] = [now, now]
+        span[1] = now
+        return now - span[0] >= BALANCE_HOLD_S
+
+    def forget() -> None:
+        if sustained is not None:
+            for k in [k for k in sustained if k not in seen_keys]:
+                del sustained[k]
+
     if snapshot is None:
+        forget()
         return out
 
     grid_off = "grid_unavailable" in snapshot.warnings
@@ -106,15 +132,15 @@ def plausibility(
     if snapshot.house is not None and not snapshot.estimated and snapshot.grid_import is not None:
         raw = (snapshot.grid_import - (snapshot.grid_export or 0.0) + snapshot.pv_total
                + snapshot.battery_discharge - snapshot.battery_charge)
-        if raw < -NEGATIVE_BALANCE_W:
+        if holds("negative_house", raw < -NEGATIVE_BALANCE_W):
             add("negative_house", "warn", w=round(raw))
 
-    if "consumers_exceed_house" in snapshot.warnings:
+    if holds("consumers_exceed", "consumers_exceed_house" in snapshot.warnings):
         add("consumers_exceed", "warn", consumers=round(snapshot.consumers_measured + snapshot.ev), house=round(snapshot.house or 0))
 
     # (name, state of charge in %, charging watts the balance assumes)
     for label, soc, charging in storages or []:
-        if soc is not None and soc >= FULL_SOC and charging > FULL_CHARGE_W:
+        if holds(f"full:{label}", soc is not None and soc >= FULL_SOC and charging > FULL_CHARGE_W):
             add("storage_full_charging", "warn", name=label, w=round(charging), soc=round(soc))
 
     if pv_faults:
@@ -122,16 +148,17 @@ def plausibility(
     for fault in battery_faults or []:
         add("battery_fault", "warn", name=fault)
 
-    if snapshot.pv_total > PV_MAX_W:
+    if holds("pv_huge", snapshot.pv_total > PV_MAX_W):
         add("pv_huge", "warn", w=round(snapshot.pv_total))
-    if ev_max_kw and snapshot.ev > ev_max_kw * 1000 * EV_OVER_MAX:
+    if holds("ev_over_max", bool(ev_max_kw and snapshot.ev > ev_max_kw * 1000 * EV_OVER_MAX)):
         add("ev_over_max", "warn", w=round(snapshot.ev), max_kw=ev_max_kw)
 
     if snapshot.plausibility_delta is not None:
         meter = round(snapshot.house - snapshot.plausibility_delta) if snapshot.house is not None else None
-        if "balance_mismatch" in snapshot.warnings:
+        off = "balance_mismatch" in snapshot.warnings
+        if holds("mismatch", off):
             add("mismatch", "warn", delta=round(snapshot.plausibility_delta), house=round(snapshot.house or 0), meter=meter)
-        else:
+        elif not off:
             add("balance_ok", "ok", delta=round(snapshot.plausibility_delta), house=round(snapshot.house or 0), meter=meter)
     elif not house_meter and not grid_off:
         add("no_house_meter", "info")
@@ -149,5 +176,6 @@ def plausibility(
     if missing_stats:
         add("no_stats", "info", names=[name(e) for e in missing_stats])
 
+    forget()
     out.sort(key=lambda f: LEVEL_ORDER[f["level"]])
     return out

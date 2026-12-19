@@ -124,3 +124,22 @@ def test_full_storage_that_charges_points_at_a_swapped_sign():
 def test_full_storage_at_rest_or_charging_below_full_is_fine():
     inp = Inputs(grid=500, pv={"a": 1000}, house_meter=None)
     assert "storage_full_charging" not in _ids(_run(inp, storages=[("Akku", 100.0, 0.0), ("Akku", 60.0, 2000.0), ("Akku", None, 2000.0)]))
+
+
+def test_balance_findings_need_to_hold():
+    inp = Inputs(grid=500, pv={"a": 1000}, house_meter=2500)
+    since: dict = {}
+    for t in range(0, 120, 16):
+        assert "mismatch" not in _ids(_run(inp, sustained=since, now=float(t)))
+    assert "mismatch" in _ids(_run(inp, sustained=since, now=128.0))
+    ok = Inputs(grid=500, pv={"a": 1000}, house_meter=1505)
+    found = _run(ok, sustained=since, now=140.0)
+    assert _ids(found) == ["balance_ok"] and not since
+
+
+def test_short_mismatch_spike_never_shows():
+    bad, ok = Inputs(grid=500, pv={"a": 1000}, house_meter=2500), Inputs(grid=500, pv={"a": 1000}, house_meter=1505)
+    since: dict = {}
+    for i in range(20):
+        found = _run(bad if i % 4 == 0 else ok, sustained=since, now=i * 16.0)
+        assert "mismatch" not in _ids(found)
