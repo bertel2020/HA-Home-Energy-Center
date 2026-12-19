@@ -92,7 +92,7 @@ nav.links .nl[aria-current=page]::after{content:"";position:absolute;left:0;righ
 .nnew{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:99px;font-size:12px;font-weight:600;vertical-align:1px;color:var(--accent);background:var(--accent-soft)}
 .nev{list-style:none;margin:0;padding:0}
 .nev li{position:relative;display:grid;grid-template-columns:10px 5.6em 1fr;gap:12px;align-items:start;padding:6px 0;font-size:14px}
-.nev time{color:var(--mute);font-variant-numeric:tabular-nums}
+.nev li>span{display:flex;align-items:baseline;gap:10px}.nev li>.nnew,.nev li>span>.nnew{flex:none;margin:0}.nev time{color:var(--mute);font-variant-numeric:tabular-nums}
 .nev.slog{margin-top:8px}.nev.slog li{grid-template-columns:10px 7.2em 1fr}.nev.slog.g li{grid-template-columns:10px 3.4em 1fr}.nev.slog small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
 .nev i{width:10px;height:10px;margin-top:5px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px var(--surface);position:relative;z-index:1}
 .nev li:not(:last-child)::after{content:"";position:absolute;top:22px;bottom:-8px;left:4.5px;border-left:1px solid var(--rule)}
@@ -1914,7 +1914,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       }).join("")}</div>`;
     }
     html += `<h4 class="nsec">${esc(t("ntc.events"))}</h4>`
-      + (evs.length ? `<ol class="nev">${evs.map((e) => `<li style="--c:var(--${EVENT_COLOR[e.id] || "mute"})"><i aria-hidden="true"></i><time>${esc(this._evTime(e.at))}</time><span>${this._noticeLink(this._noticeKey("event", e), esc(t(`ev.${e.id}`, e.p || {})))}${isNew(fresh.evs.includes(e))}</span></li>`).join("")}</ol>`
+      + (evs.length ? `<ol class="nev">${evs.map((e) => `<li style="--c:var(--${EVENT_COLOR[e.id] || "mute"})"><i aria-hidden="true"></i><time>${esc(this._evTime(e.at))}</time><span>${isNew(fresh.evs.includes(e))}${this._noticeLink(this._noticeKey("event", e), esc(t(`ev.${e.id}`, e.p || {})))}</span></li>`).join("")}</ol>`
         : `<p class="rest">${esc(t("ntc.noEvents"))}</p>`);
     if (quiet.length) html += `<details class="nmore"><summary>${esc(t("ntc.setup", { n: quiet.length }))} ${uiIcon("chev", 16)}</summary><div class="chk">${quiet.map(check).join("")}</div><p class="sub">${esc(t("chk.about"))}</p></details>`;
     this._put(box, html);
