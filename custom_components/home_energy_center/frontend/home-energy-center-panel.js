@@ -31,6 +31,8 @@ const FOLD_KEY = "home-energy-center-car-tabs-folded";
 const IDLE_KEY = "home-energy-center-log-idle-hidden";
 // The car card in full or compact form, a choice of this device.
 const CARV_KEY = "home-energy-center-car-view";
+// The price line in the timeline of "Now": shown unless this device turned it off.
+const TLP_KEY = "home-energy-center-timeline-price";
 const MODES_LOOK = ["auto", "light", "dark"];
 // The integration's icon (brand/icon.png) as a vector, so it stays sharp in the menu bar.
 const LOGO = (id) => `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#173839"/><stop offset="1" stop-color="#0B2025"/></linearGradient></defs>`
@@ -460,7 +462,7 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .sheet .members li{padding:9px 0;border-color:color-mix(in srgb,var(--ink) 8%,transparent)}
 .sheet .sft{display:flex;flex-wrap:wrap;gap:8px;padding:12px 20px 18px;border-top:1px solid color-mix(in srgb,var(--ink) 8%,transparent)}
 .sheet .sft:empty{display:none}
-.sheet .sft .btn{flex:1 1 auto;min-height:44px;border-radius:12px}.sheet .sft .btn svg{flex:none;width:18px;height:18px}
+.sheet .sft .btn{flex:1 1 160px;min-height:44px;border-radius:12px}.sheet .sft .btn svg{flex:none;width:18px;height:18px}
 .sheet .sft .btn:first-child{background:var(--ink);color:var(--surface);border-color:var(--ink)}
 @keyframes fade{from{opacity:0}}
 
@@ -561,6 +563,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     this._xFold = localStorage.getItem(FOLD_KEY) === "1"; // the tabs' content folded away
     this._hideIdle = localStorage.getItem(IDLE_KEY) === "1"; // the log without the entries outside any charge
     this._carCompact = localStorage.getItem(CARV_KEY) === "compact";
+    this._tlPrice = localStorage.getItem(TLP_KEY) !== "0";
     this._hv = {}; // hover read-outs of the charts, by the key in their data-hv attribute
     this._idx = null; // selected hour index, null = live
     this._histAt = 0;
@@ -994,6 +997,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       + `<div class="lookb"><span class="ll" id="lookv">${esc(t("flow.title"))}</span><div class="seg" role="group" aria-labelledby="lookv">${["tiles", "ribbons", "list"].map((v) => `<button type="button" data-view="${v}" aria-pressed="${v === this._view}">${esc(t(`view.${v}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"${matchMedia("(prefers-reduced-motion: reduce)").matches ? " hidden" : ""}><span class="ll" id="lookmo">${esc(t("view.motion"))}</span><div class="seg" role="group" aria-labelledby="lookmo">${[["on", !this._paused], ["off", this._paused]].map(([k, is]) => `<button type="button" data-motion="${k}" aria-pressed="${is}">${esc(t(`set.${k}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"><span class="ll" id="lookf">${esc(t("fc.car"))}</span><div class="seg" role="group" aria-labelledby="lookf">${["chart", "strip"].map((v) => `<button type="button" data-fc="${v}" aria-pressed="${v === this._fcStyle}">${esc(t(`fc.${v}`))}</button>`).join("")}</div></div>`
+      + `<div class="lookb"><span class="ll" id="looktp">${esc(t("tlp.title"))}</span><div class="seg" role="group" aria-labelledby="looktp">${[["on", this._tlPrice], ["off", !this._tlPrice]].map(([k, is]) => `<button type="button" data-tlp="${k}" aria-pressed="${is}">${esc(t(`set.${k}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"><span class="ll" id="lookcv">${esc(t("carv.title"))}</span><div class="seg" role="group" aria-labelledby="lookcv">${["full", "compact"].map((v) => `<button type="button" data-carv="${v}" aria-pressed="${(v === "compact") === this._carCompact}">${esc(t(`carv.${v}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"><span class="ll" id="lookc">${esc(t("scheme.colors"))}</span><div class="seg" role="group" aria-labelledby="lookc">${SCHEMES.map((k) => `<button type="button" data-scheme="${k}" aria-pressed="${k === scheme}">${esc(t(`scheme.${k}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"><span class="ll" id="looks">${esc(t("look.title"))}</span><div class="seg" role="group" aria-labelledby="looks">${LOOKS.map((k) => `<button type="button" data-look="${k}" aria-pressed="${k === this._look()}">${esc(t(`look.${k}`))}</button>`).join("")}</div><p>${esc(t("look.note"))}</p></div>`
@@ -1015,6 +1019,14 @@ class HomeEnergyCenterPanel extends HTMLElement {
         localStorage.setItem(FC_KEY, this._fcStyle);
         press("data-fc", f);
         this._update();
+        return;
+      }
+      const tp = e.target.closest("[data-tlp]");
+      if (tp) {
+        this._tlPrice = tp.dataset.tlp === "on";
+        localStorage.setItem(TLP_KEY, this._tlPrice ? "1" : "0");
+        press("data-tlp", tp);
+        if (this._data) this._renderTimeline();
         return;
       }
       const cv = e.target.closest("[data-carv]");
@@ -2604,7 +2616,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const live = this._data.snapshot;
     const snap = (i) => (i === now ? live : hours[i].snapshot);
     const max = Math.max(1, ...hours.map((_, i) => snap(i)?.house || 0));
-    const pc = h.price_curve, H = pc ? 98 : 62;
+    const pc = this._tlPrice ? h.price_curve : null, H = pc ? 98 : 62;
     const svg = $("tlsvg"), W = svg.clientWidth || 600, top = 4, base = 44, bw = W / n;
     svg.parentElement.style.height = svg.style.height = `${H}px`;
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
