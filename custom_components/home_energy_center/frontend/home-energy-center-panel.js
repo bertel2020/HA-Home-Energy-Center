@@ -261,6 +261,7 @@ button.stat.carw{background:color-mix(in srgb,var(--ev) 7%,var(--surface));borde
 button.stat.carw:hover{background:color-mix(in srgb,var(--ev) 13%,var(--surface))}
 button.stat{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}button.stat:hover{border-color:var(--rule-strong)}button.stat:focus-visible{outline:2px solid var(--accent);outline-offset:2px}button.stat small>svg{flex:none;width:16px;height:16px;margin-left:auto;color:var(--faint);transform:rotate(-90deg)}
 .chart path.pvl{fill:none;stroke:color-mix(in srgb,var(--pv) 55%,var(--ink));stroke-width:2;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}.chart .mixl .pvll i{width:14px;height:2px;background:color-mix(in srgb,var(--pv) 55%,var(--ink))}
+.chart path.pvlo{fill:none;stroke:color-mix(in srgb,var(--pv) 55%,var(--ink));stroke-width:1.6;stroke-dasharray:4 3;pointer-events:none}.chart .mixl .pvll.lo i{height:0;background:none;border-top:2px dashed color-mix(in srgb,var(--pv) 55%,var(--ink))}
 .sheet .chart{margin-top:24px}.ahtab{width:100%;margin:16px 0 0;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.ahtab th,.ahtab td{padding:7px 0 7px 10px;border-bottom:1px solid var(--rule);text-align:right;font-weight:400}.ahtab thead th{color:var(--faint);font-size:12px}.ahtab tr>:first-child{padding-left:0;text-align:left}.ahtab .lk{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:3px 9px 3px 8px;margin:3px 0;border:1px solid var(--rule);border-radius:99px;background:var(--surface);font:inherit;font-weight:inherit;color:inherit;text-align:left;cursor:pointer}.ahtab .lk .pvdot{margin-right:0}.ahtab .pvdot{display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:2px;background:var(--c)}
 @media (max-width:600px){.ahead .stats>:last-child:nth-child(odd){grid-column:1/-1}}
 .pband{position:relative;height:30px;margin:18px 0 0}.cband{position:relative;height:40px;margin:22px 0 0}.cband .pbl{position:absolute;left:0;top:-15px;font-size:11px;font-weight:600;color:var(--mute)}.cband rect.s{fill:var(--pv)}.cband rect.g{fill:var(--grid)}
@@ -3978,7 +3979,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
   // Stacked bars (sun, battery, grid) above a base line, feed-in below it. Stretches to the card
   // width; labels stay HTML so they are not distorted. `items` may hold null for gaps.
   // bands: hour ranges { a, z, cls } shaded behind the bars; ticks: { i, label } marks between hours.
-  _bars(items, { axis = [], marks = null, tip = () => "", key = "bars", bands = [], ticks = [], line = null, own = true, single = null, down = null } = {}) {
+  _bars(items, { axis = [], marks = null, tip = () => "", key = "bars", bands = [], ticks = [], line = null, low = null, own = true, single = null, down = null } = {}) {
     const n = items.length;
     if (!n || !items.some((x) => x && x.sun + x.bat + x.grid + x.exp > 0)) return "";
     // With several PV systems the sun is stacked per system; an hour or month without that split stands as "not split".
@@ -4022,6 +4023,15 @@ class HomeEnergyCenterPanel extends HTMLElement {
       pen = true;
     });
     if (path) g += `<path class="pvl" d="${path}" vector-effect="non-scaling-stroke"/>`;
+    // A poor day's sun, dashed under the line: where the forecast may well fall short.
+    let lpath = "";
+    pen = false;
+    (low || []).forEach((v, i) => {
+      if (v == null || !(line?.[i] > 0 || line?.[i - 1] > 0 || line?.[i + 1] > 0)) { pen = false; return; }
+      lpath += `${pen ? "L" : "M"}${(i + 0.5) * W} ${(base - v * unit).toFixed(2)}`;
+      pen = true;
+    });
+    if (lpath) g += `<path class="pvlo" d="${lpath}" vector-effect="non-scaling-stroke"/>`;
     this._hv[key] = {
       n,
       at: (i) => {
@@ -4040,6 +4050,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
           const at = rows.findIndex((r) => r[0] === "ret");
           rows.splice(at < 0 ? rows.length : at, 0, ["sum", t("chart.total"), kwh(tot)]);
         }
+        if (lpath && low[i] != null && line[i] > 0.0005) rows.unshift(["pvlo", t("chart.poorDay"), this._fmt(low[i] * 1000)]);
         if (path && line[i] > 0.0005) rows.unshift(["pvl", t("chart.pvPower"), this._fmt(line[i] * 1000)]);
         return { html: this._tipHtml(tip(i) + (x.fc ? ` · ${t("bat.forecast")}` : ""), rows.length ? rows : [["rule", t("n.house"), kwh(0)]], own && tot > 0 ? t("chart.own", { p: Math.round((x.sun + x.bat) / tot * 100) }) : "") };
       },
@@ -4069,7 +4080,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       }).join("")
       + (marks ? `<div class="axis pos">${marks.map((m) => `<span class="${m.i / n > 0.9 ? "e" : m.i === 0 ? "s" : ""}" style="left:${(m.i / n * 100).toFixed(2)}%">${esc(m.label)}</span>`).join("")}</div>`
         : `<div class="axis">${axis.map((a) => `<span>${esc(a)}</span>`).join("")}</div>`)
-      + `<div class="mixl">${legend.map(([c, k, raw]) => `<span><i style="--c:var(--${c})"></i>${esc(raw ? k : t(k))}</span>`).join("")}${path ? `<span class="pvll"><i></i>${esc(t("chart.pvPower"))}</span>` : ""}${fcl}</div></div>`;
+      + `<div class="mixl">${legend.map(([c, k, raw]) => `<span><i style="--c:var(--${c})"></i>${esc(raw ? k : t(k))}</span>`).join("")}${path ? `<span class="pvll"><i></i>${esc(t("chart.pvPower"))}</span>` : ""}${lpath ? `<span class="pvll lo"><i></i>${esc(t("chart.poorDay"))}</span>` : ""}${fcl}</div></div>`;
   }
 
   // The month or year shown in the balance: its label, its totals (undefined while they load, null
@@ -4383,6 +4394,8 @@ class HomeEnergyCenterPanel extends HTMLElement {
     // Three windows worth planning around: the cheapest power, the most sun, and when the car charges.
     const ch = h.price_curve?.cheap, cw = ch ? [ch.start - ni, ch.end - ni] : null;
     const sun = this._sunWindow(rows), car = this._carHours(rows), carRow = this._carRow(rows, car), carKwh = carRow.kwh;
+    // What a poor day brings of the forecast (about one day in five): only where it is clearly less.
+    const poor = f.poor_share != null && f.poor_share < 0.95 ? f.poor_share : null;
     const bands = [...(sun ? [{ a: sun[0], z: sun[1], cls: "sun" }] : []), ...(cw ? [{ a: cw[0], z: cw[1], cls: "cheap" }] : []), ];
     // Midnight: where tomorrow begins.
     const mid = rows.findIndex((r, i) => i > 0 && r.e.day !== rows[i - 1].e.day);
@@ -4393,6 +4406,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const chart = n > 1 ? this._bars(items, {
       marks, key: "ahead", bands,
       line: rows.map(({ s }) => (s ? (s.pv_total || 0) / 1000 : null)),
+      low: poor ? rows.map(({ e, s }) => (s && e.kind === "forecast" ? (s.pv_total || 0) * poor / 1000 : null)) : null,
       ticks: mid > 0 ? [{ i: mid, label: "" }] : [],
       tip: (i) => lab(rows[i].e) + (prices[i] != null ? `, ${this._ct(prices[i])}` : "") + (carKwh[i] > 0.05 ? ` · ${t("ahead.car")} ${this._kwh(carKwh[i], 1)}` : ""),
     }) : "";
@@ -4435,7 +4449,8 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const sunTom = sun && f.tomorrow_pv_kwh != null && this._dayKey(rows[sun[0]].e.day) === "tomorrow";
     const stats = sunToday
       + (f.tomorrow_pv_kwh != null ? this._stat(t("ahead.sunTomorrow"), this._kwh(f.tomorrow_pv_kwh),
-        sunTom ? t("ahead.mostAt", { span: span(sun[0], sun[1]) }) : t("ahead.fc"), "", { ic: "sun", c: "pv", open: sunTom ? "ah:sun" : "ah:tomorrow" }) : "")
+        [poor ? t("ahead.poor", { x: this._kwh(f.tomorrow_pv_kwh * poor) }) : "", sunTom ? t("ahead.mostAt", { span: span(sun[0], sun[1]) }) : poor ? "" : t("ahead.fc")].filter(Boolean).join(", "),
+        "", { ic: "sun", c: "pv", open: sunTom ? "ah:sun" : "ah:tomorrow" }) : "")
       + (sun && !sunTom ? this._stat(t("ahead.sunWin"), span(sun[0], sun[1]), `${dayOf(sun[0])}, ${t("ahead.upTo", { x: this._fmt(sun[2]) })}`, "sunw", { ic: "sun", c: "pv", open: "ah:sun" }) : "")
       + (cw ? this._stat(t("ahead.cheap"), span(cw[0], cw[1]), `${dayOf(cw[0])}, Ø ${this._ct(ch.avg)}`, "hl", { ic: "euro", c: "accent", open: "ah:cheap" }) : "")
       + (cw && dear ? this._stat(t("ahead.dear"), span(dear[0], dear[1]), `${dayOf(dear[0])}, Ø ${this._ct(dear[2])}`, "", { ic: "euro", c: "warnc" }) : "")

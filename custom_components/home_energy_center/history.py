@@ -1218,6 +1218,8 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     result["consumer_energy"] = await async_consumer_energy(hass, coordinator, now)
     result["forecast"]["calibration"] = None if cal is None else {"factor": cal["overall"], "days": cal["days"], "n": cal["n"]}
     result["forecast"]["live"] = None if live is None else round(live, 2)
+    # What a poor day brings of the forecast, as the cautious car plan counts on it.
+    result["forecast"]["poor_share"] = coordinator.cautious_share()[0]
     result["forecast"]["temp"] = {name: shift.get(now.astimezone(tz).date() + timedelta(days=i)) for i, name in enumerate(("today", "tomorrow"))}
     result["forecast"]["snow"] = [{"id": e, "days": [d.isoformat() for d in s["days"]]} for e, s in snow.items()]
     result["forecast"]["noxcast"] = noxcast.details(hass, sources, result["forecast"])
