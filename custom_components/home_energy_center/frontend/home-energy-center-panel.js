@@ -260,10 +260,10 @@ button.stat{display:flex;flex-direction:column;align-items:stretch;justify-conte
 .chart path.pvl{fill:none;stroke:color-mix(in srgb,var(--pv) 55%,var(--ink));stroke-width:2;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}.chart .mixl .pvll i{width:14px;height:2px;background:color-mix(in srgb,var(--pv) 55%,var(--ink))}
 .sheet .chart{margin-top:24px}.ahtab{width:100%;margin:16px 0 0;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.ahtab th,.ahtab td{padding:7px 0 7px 10px;border-bottom:1px solid var(--rule);text-align:right;font-weight:400}.ahtab thead th{color:var(--faint);font-size:12px}.ahtab tr>:first-child{padding-left:0;text-align:left}.ahtab .lk{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:3px 9px 3px 8px;margin:3px 0;border:1px solid var(--rule);border-radius:99px;background:var(--surface);font:inherit;font-weight:inherit;color:inherit;text-align:left;cursor:pointer}.ahtab .lk .pvdot{margin-right:0}.ahtab .pvdot{display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:2px;background:var(--c)}
 @media (max-width:600px){.ahead .stats>:last-child:nth-child(odd){grid-column:1/-1}}
-.pband{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:0;align-items:end;height:18px;margin:18px 0 0}
+.pband{position:relative;height:30px;margin:18px 0 0}.chart .pband svg,.pgrid .ahead .chart .pband svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.pband path{fill:none;stroke:var(--warnc);stroke-width:1.8;stroke-linejoin:round}.pband rect.cw{fill:var(--ok);opacity:.14}
 .pband .pbl{position:absolute;left:0;top:-15px;font-size:11px;font-weight:600;color:var(--mute)}
 .pband .pv{position:absolute;margin-bottom:3px;transform:translateX(-50%);font-size:11px;font-weight:600;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
-.pband .pv.lo{color:var(--ok)}.pband .pv.s{transform:none}.pband .pv.e{transform:translateX(-100%)}
+.pband .pv{color:var(--warnc)}.pband .pv.lo{color:var(--ok)}.pband .pv.s{transform:none}.pband .pv.e{transform:translateX(-100%)}
 .chart .bdl{position:absolute;top:-4px;transform:translate(-50%,-100%);font-size:11px;font-weight:600;white-space:nowrap;pointer-events:none}
 .chart .bdl.s{transform:translate(-20%,-100%)}.chart .bdl.e{transform:translate(-80%,-100%)}
 .chart .bdl.sun{color:color-mix(in srgb,var(--pv) 70%,var(--ink))}.chart .bdl.cheap{color:var(--ok)}.chart .bdl.car{color:color-mix(in srgb,var(--ev) 70%,var(--ink))}
@@ -271,7 +271,7 @@ button.stat{display:flex;flex-direction:column;align-items:stretch;justify-conte
 .chart .axis.pos{position:relative;display:block;height:16px}.chart .axis.pos span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .chart .axis.pos span.s{transform:none}.chart .axis.pos span.e{transform:translateX(-100%)}
 #tips{scroll-margin-top:calc(var(--hec-head) + 16px)}#tips:focus{outline:none}.phead{margin:0 0 16px}.phead .ph{margin:0;font-size:20px;font-weight:700;line-height:1.3;color:var(--ink)}@media (max-width:600px){.phead .ph{font-size:17px}}.phead .ps{margin:3px 0 0;font-size:14px;color:var(--mute)}
-.pband i{display:block;margin:0 1.5px;border-radius:2px 2px 0 0;background:color-mix(in srgb,var(--ink) 20%,transparent)}.pband i.cw{background:var(--ok)}
+
 .pleg{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 0;font-size:12px;color:var(--mute)}.pleg span{display:inline-flex;align-items:center;gap:5px}.pleg i{width:10px;height:10px;border-radius:2px}
 .carcols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:0 28px;align-items:start}
 .carcols:has(>#sched[hidden]){grid-template-columns:minmax(0,1fr)}
@@ -1029,6 +1029,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
         localStorage.setItem(TLP_KEY, this._tlPrice ? "1" : "0");
         press("data-tlp", tp);
         if (this._data) this._renderTimeline();
+        if (this._hist) this._renderAhead();
         return;
       }
       const cv = e.target.closest("[data-carv]");
@@ -4315,24 +4316,46 @@ class HomeEnergyCenterPanel extends HTMLElement {
     // Price per hour as a row under the bars, named on the left: the cheapest window green, its
     // cheapest and dearest hour with their price.
     let pband = "";
-    if (chart && known.length > 1 && Math.max(...known) - Math.min(...known) > 0.005) {
+    const varies = known.length > 1 && Math.max(...known) - Math.min(...known) > 0.005;
+    if (chart && varies && this._tlPrice) {
       const lo = Math.min(...known), hi = Math.max(...known), iLo = prices.indexOf(lo), iHi = prices.indexOf(hi);
-      const k = (v) => (v == null ? 0 : 0.15 + 0.85 * (v - lo) / (hi - lo));
+      const k = (v) => 0.08 + 0.84 * (v - lo) / (hi - lo);
       const lab = (i, cls) => { const c = (i + 0.5) / n; return `<span class="pv ${cls}${c < 0.1 ? " s" : c > 0.9 ? " e" : ""}" style="left:${(c * 100).toFixed(2)}%;bottom:${(k(prices[i]) * 100).toFixed(0)}%">${esc(this._ct(prices[i]))}</span>`; };
-      pband = `<div class="pband" role="img" aria-label="${esc(t("ahead.priceRange", { lo: this._ct(lo), hi: this._ct(hi) }))}"><span class="pbl">${esc(t("ahead.price"))}</span>${prices.map((v, i) =>
-        `<i${cw && i >= cw[0] && i < cw[1] ? ' class="cw"' : ""} style="height:${(k(v) * 100).toFixed(0)}%"></i>`).join("")}${lab(iHi, "hi")}${lab(iLo, "lo")}</div>`;
+      let d = "", pen = false;
+      prices.forEach((v, i) => {
+        if (v == null) { pen = false; return; }
+        const y = (100 - k(v) * 100).toFixed(1);
+        d += `${pen ? "L" : "M"}${i * 10} ${y}H${(i + 1) * 10}`;
+        pen = true;
+      });
+      const shade = cw ? `<rect class="cw" x="${cw[0] * 10}" y="0" width="${(cw[1] - cw[0]) * 10}" height="100"/>` : "";
+      pband = `<div class="pband" role="img" aria-label="${esc(t("ahead.priceRange", { lo: this._ct(lo), hi: this._ct(hi) }))}"><span class="pbl">${esc(t("ahead.price"))}</span>`
+        + `<svg viewBox="0 0 ${n * 10} 100" preserveAspectRatio="none" aria-hidden="true">${shade}<path d="${d}" vector-effect="non-scaling-stroke"/></svg>${lab(iHi, "hi")}${lab(iLo, "lo")}</div>`;
+    }
+    // The dearest three hours in a row, as a counterpart to the cheapest.
+    let dear = null;
+    if (varies) {
+      for (let i = 0; i + 3 <= n; i++) {
+        const w = prices.slice(i, i + 3);
+        if (w.some((v) => v == null)) continue;
+        const avg = (w[0] + w[1] + w[2]) / 3;
+        if (!dear || avg > dear[2]) dear = [i, i + 3, avg];
+      }
     }
     // Sun today: what is still to come, once part of the day is measured.
     const done = h.totals?.today?.pv_kwh, left = f.today_pv_kwh != null && done != null ? f.left_pv_kwh ?? Math.max(0, f.today_pv_kwh - done) : null;
     const sunToday = f.today_pv_kwh == null ? ""
       : left != null && left >= 0.05 ? this._stat(t("ahead.sunLeft"), this._kwh(left), t("ahead.ofFc", { x: this._kwh(f.today_pv_kwh) }), "",
         { ic: "sun", c: "pv", bar: f.today_pv_kwh > 0 ? [["pv", left / f.today_pv_kwh]] : null, open: "ah:today" })
-        : this._stat(t("ahead.sunToday"), this._kwh(done ?? f.today_pv_kwh), done != null ? t("ahead.fcWas", { x: this._kwh(f.today_pv_kwh) }) : t("ahead.fc"), "", { ic: "sun", c: "pv", open: "ah:today" });
+        : done == null ? this._stat(t("ahead.sunToday"), this._kwh(f.today_pv_kwh), t("ahead.fc"), "", { ic: "sun", c: "pv", open: "ah:today" }) : "";
     this._planHead(rows, f, left, sun, cw, ch, span, dayOf);
+    const sunTom = sun && f.tomorrow_pv_kwh != null && this._dayKey(rows[sun[0]].e.day) === "tomorrow";
     const stats = sunToday
-      + (f.tomorrow_pv_kwh != null ? this._stat(t("ahead.sunTomorrow"), this._kwh(f.tomorrow_pv_kwh), t("ahead.fc"), "", { ic: "sun", c: "pv", open: "ah:tomorrow" }) : "")
-      + (sun ? this._stat(t("ahead.sunWin"), span(sun[0], sun[1]), `${dayOf(sun[0])}, ${t("ahead.upTo", { x: this._fmt(sun[2]) })}`, "sunw", { ic: "sun", c: "pv", open: "ah:sun" }) : "")
+      + (f.tomorrow_pv_kwh != null ? this._stat(t("ahead.sunTomorrow"), this._kwh(f.tomorrow_pv_kwh),
+        sunTom ? t("ahead.mostAt", { span: span(sun[0], sun[1]) }) : t("ahead.fc"), "", { ic: "sun", c: "pv", open: sunTom ? "ah:sun" : "ah:tomorrow" }) : "")
+      + (sun && !sunTom ? this._stat(t("ahead.sunWin"), span(sun[0], sun[1]), `${dayOf(sun[0])}, ${t("ahead.upTo", { x: this._fmt(sun[2]) })}`, "sunw", { ic: "sun", c: "pv", open: "ah:sun" }) : "")
       + (cw ? this._stat(t("ahead.cheap"), span(cw[0], cw[1]), `${dayOf(cw[0])}, Ø ${this._ct(ch.avg)}`, "hl", { ic: "euro", c: "accent", open: "ah:cheap" }) : "")
+      + (cw && dear ? this._stat(t("ahead.dear"), span(dear[0], dear[1]), `${dayOf(dear[0])}, Ø ${this._ct(dear[2])}`, "", { ic: "euro", c: "warnc" }) : "")
       + (car.length ? this._carStat(rows, car) : "");
     this._put(box, `<div class="chead"><div class="cttl"><h3>${esc(t("ahead.title"))}</h3><p class="csub">${esc(t("ahead.sub"))}</p></div>${info(t("tl.note.fc", { solar: f.has_solar_forecast, days: f.profile_days }) + this._tempNote(f) + this._calNote(f), t("ahead.about"))}</div>`
       + (pband ? chart.replace('<div class="axis pos">', pband + '<div class="axis pos">') : chart)
