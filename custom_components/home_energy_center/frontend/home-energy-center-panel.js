@@ -206,7 +206,7 @@ button.kpi:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .per .view{margin-right:auto}.per .pc{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px}
 .ahead .stats{margin-top:8px}
 /* Day and period switches drop below a long heading instead of squeezing it. */
-#bi .chead{flex-wrap:wrap;row-gap:10px}#bi .chead .cttl{flex:1 1 220px;min-width:0}#bi .chead .cttl h3{margin:0}#bi .chart{margin-top:22px}
+#bi .chead{flex-wrap:wrap;row-gap:10px}#bi .chead .cttl{flex:1 1 160px;min-width:0}#bi .chead .cttl h3{margin:0}#bi .chart{margin-top:22px}
 .chart rect.bd.fut{fill:var(--mute);opacity:.08}#day>.rest{margin:12px 0 0}
 .per .step b .ls{display:none}
 @media (max-width:600px){.dpick{min-width:0}.dpick .lf{display:none}.dpick .ls{display:inline}.cal{left:0;transform:none;width:min(300px,calc(100vw - 48px))}.per{gap:8px}.per .view{flex:1 0 100%}.per .view button{flex:1;justify-content:center}.per .pc{flex:1 0 100%;flex-wrap:wrap;justify-content:space-between;gap:8px}.per .seg:not(.view){flex:1 1 auto;display:flex}.per .seg:not(.view) button{flex:1;justify-content:center;padding-inline:6px}.per .step{gap:0;flex:none}.per .step b{min-width:0}.per .step b .lf{display:none}.per .step b .ls{display:inline}#bi .stats>:last-child:nth-child(odd){grid-column:1/-1}}
@@ -4526,13 +4526,15 @@ class HomeEnergyCenterPanel extends HTMLElement {
       }
     }
     if (v.since) sub.push(t("bal.since", { x: v.since }));
-    if (!p.archive?.all && (p.price_flat ?? b.price_flat)) sub.push(t("bal.priceFlat"));
-    if (p.price_est_hours) sub.push(t("bal.priceEst", { n: p.price_est_hours, of: p.hours }));
-    if (p.from_power_hours) sub.push(t("bal.fromPower", { n: p.from_power_hours }));
-    if (p.guard_hours) sub.push(t("bal.guard", { n: p.guard_hours }));
+    // How exact the figures are goes behind the "i", as on the day: the heading keeps only the result.
+    const exact = [];
+    if (!p.archive?.all && (p.price_flat ?? b.price_flat)) exact.push(t("bal.priceFlat"));
+    if (p.price_est_hours) exact.push(t("bal.priceEst", { n: p.price_est_hours, of: p.hours }));
+    if (p.from_power_hours) exact.push(t("bal.fromPower", { n: p.from_power_hours }));
+    if (p.guard_hours) exact.push(t("bal.guard", { n: p.guard_hours }));
     const n = v.items.length;
     const chart = this._bars(v.items, { axis: v.axis, tip: v.tip, key: "bal", bands: v.fut < n ? [{ a: v.fut, z: n, cls: "fut" }] : [] });
-    const note = t("bal.note") + (b.dynamic_configured ? t("bal.noteDyn") : "");
+    const note = t("bal.note") + (b.dynamic_configured ? t("bal.noteDyn") : "") + exact.map((x) => `<br><br>${esc(x)}`).join("");
     this._put(box, `<div class="chead">${this._balTitle(head, sub)}${info(note, t("bal.how"))}</div>`
       + chart + `<div class="stats" aria-label="${esc(name(label))}">${stats}</div>` + this._beforeHtml(p, before, name) + sourceLine(p.archive, lang) + counterLine(running ? p.source || b.source : p.source, lang));
   }
