@@ -3367,6 +3367,16 @@ class HomeEnergyCenterPanel extends HTMLElement {
       } else return;
       this._renderCar();
     });
+    // Compact: the options of the chosen tile open as a popup; a tap outside or Escape closes it.
+    const popClose = (focus) => {
+      if (!this._xPop) return;
+      this._xPop = false; this._renderCar();
+      if (focus) this.shadowRoot.querySelector(".cmp .xmode.on .xmb")?.focus();
+    };
+    this.shadowRoot.addEventListener("pointerdown", (e) => {
+      if (this._xPop && !e.composedPath().some((el) => el.classList?.contains("xpop") || el.matches?.(".xmode.on .xmb"))) popClose(false);
+    });
+    box.addEventListener("keydown", (e) => { if (e.key === "Escape" && this._xPop) { e.stopPropagation(); popClose(true); } });
     box.addEventListener("click", async (e) => {
       const b = e.target.closest("[data-sched]");
       if (!b || b.disabled) return;
@@ -3375,9 +3385,15 @@ class HomeEnergyCenterPanel extends HTMLElement {
       if (a.startsWith("st-")) {
         // A tile is the automation: taking over the wallbox the first time asks once.
         const k = a.slice(3);
-        if (!sc?.auto && !(await this._ask(t("sched.autoQ"), t("x.autoText")))) return;
         // Paused after a change by hand, the same tile takes over again. Smart keeps "this once".
         const same = k === cur || (k === "smart" && cur === "single");
+        if (this._carCompact && same && sc?.auto && !sc.paused && (k === "smart" || k === "now")) {
+          this._xPop = !this._xPop; this._renderCar();
+          this.shadowRoot.querySelector(".cmp .xmode.on .xmb")?.focus();
+          return;
+        }
+        this._xPop = false;
+        if (!sc?.auto && !(await this._ask(t("sched.autoQ"), t("x.autoText")))) return;
         if (!sc?.auto || sc.paused || !same) send({ auto: true, choice: k === "smart" && cur === "single" ? "single" : k });
       }
       else if (a === "other-1" || a === "other-0") send({ other_car: a === "other-1" });

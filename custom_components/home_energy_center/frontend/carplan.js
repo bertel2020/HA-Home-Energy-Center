@@ -112,7 +112,7 @@ function sentence(P, m, text, chips) {
 // the car's charge level as a line.
 // The charging windows of the rows, each named with its time and amount. A label that would run
 // into the one before it says less, or nothing (the hover still tells).
-function winLabels(P, m, rows, dt) {
+function winLabels(P, m, rows, dt, src = false) {
   const n = rows.length, kwh = (x) => (x.pv || 0) + (x.grid || 0);
   const width = Math.max(240, (P.shadowRoot?.getElementById("carx")?.clientWidth || P.clientWidth) - 64);
   let out = "", edge = 0;
@@ -121,8 +121,9 @@ function winLabels(P, m, rows, dt) {
     let j = i, sum = 0, grid = 0;
     while (j < n && kwh(rows[j]) > 0.005) { sum += kwh(rows[j]); grid += rows[j].grid || 0; j++; }
     const end = new Date(new Date(rows[j - 1].t).getTime() + dt * 3600e3).toISOString();
-    const amount = P._kwh(sum, sum < 10 ? 1 : 0);
-    for (const text of [`${i === 0 ? t("sched.now") : m.tm(rows[i].t)}–${m.hm(end)} · ${amount}`, amount]) {
+    const amount = P._kwh(sum, sum < 10 ? 1 : 0), span = `${i === 0 ? t("sched.now") : m.tm(rows[i].t)}–${m.hm(end)} · ${amount}`;
+    const from = src ? ` ${t(`x.src.${grid < 0.005 ? "pv" : grid > sum - 0.005 ? "grid" : "mix"}`)}` : "";
+    for (const text of [...(from ? [span + from] : []), span, amount]) {
       // Placed by the same share of the free room as its window has of the line: never outside.
       const w = text.length * 6.6, at = (i + j) / 2 / n, left = at * (width - w);
       if (left < edge) continue;
@@ -150,7 +151,7 @@ function planStrip(P, m, rows, o = {}) {
   }
   const dep = o.dep ? `<b>${esc(t("x.dep", { at: m.hm(o.dep) }))}</b>` : "";
   return `<div class="xstrip"><div class="xsbar${o.dep ? " dep" : ""}" data-hv="xsched" role="img" aria-label="${esc(planAria(P, rows, o))}">${seg}</div>`
-    + `<div class="xsax">${(rows[0].pv || 0) + (rows[0].grid || 0) > 0.005 ? "" : `<em>${esc(t("sched.now"))}</em>`}${winLabels(P, m, rows, o.dt || 1)}${dep}</div></div>`;
+    + `<div class="xsax">${(rows[0].pv || 0) + (rows[0].grid || 0) > 0.005 ? "" : `<em>${esc(t("sched.now"))}</em>`}${winLabels(P, m, rows, o.dt || 1, true)}${dep}</div></div>`;
 }
 
 function planAria(P, rows, o) {
@@ -322,28 +323,37 @@ function options(P, m) {
     // What the way does; what happens right now stands under the charge bar, so the tiles keep their height.
     const line = `<span class="ln">${v ? `<span class="v">${esc(v)}</span>` : ""}${sub ? `<small class="${warn ? "warn" : good ? "good" : ""}">${esc(sub)}</small>` : ""}</span>`;
     // The sun-only or price-limit line of "smart" says what the status above says already.
-    if (on) hint = k === "smart" && !a && m.choice !== "single" ? "" : line;
-    return `<div class="xmode ${k}${on ? " on" : ""}"><button type="button" class="xmb" data-sched="st-${k}" role="radio" aria-checked="${on}"${dis}>`
-      + `<span class="ic">${uiIcon(MODE_ICON[k], 22)}</span><span class="xnm"><b>${esc(t(`x.st.${k}`))}</b>${line}</span>`
+    // Smart with a plan: its cost stands in the options and its saving above the bar, so no line repeats them.
+    if (on) hint = k === "smart" && (a ? m.prefers.length > 1 : m.choice !== "single") ? "" : line;
+    // Compact: the chosen tile names its chosen options and opens them in a popup.
+    const pop = P._carCompact && on && (k === "smart" || k === "now");
+    const sel = pop ? `<small class="xsel"><span>${esc(choiceSum(P, m, k))}</span>${uiIcon("chev", 12)}</small>` : "";
+    return `<div class="xmode ${k}${on ? " on" : ""}"><button type="button" class="xmb" data-sched="st-${k}" role="radio" aria-checked="${on}"${pop ? ` aria-haspopup="dialog" aria-expanded="${!!P._xPop}"` : ""}${dis}>`
+      + `<span class="ic">${uiIcon(MODE_ICON[k], 22)}</span><span class="xnm"><b>${esc(t(`x.st.${k}`))}</b>${sel}${line}</span>`
       + `<span class="xrd" aria-hidden="true">${uiIcon("check", 13)}</span></button></div>`;
   }).join("") + "</div>";
   // Compact: the tiles as one switch, its options beside it, and what the chosen way does once.
-  if (P._carCompact) return `<div class="xcrow">${tiles}${choiceOpts(P, m, chosen)}</div>${hint ? `<p class="xchint">${hint}</p>` : ""}` + chargerNote(P, m) + autoNote(P, m);
+  if (P._carCompact) {
+    const pop = P._xPop && (chosen === "smart" || chosen === "now") ? choiceOpts(P, m, chosen, true) : "";
+    return `<div class="xcrow">${tiles}${pop ? `<div class="xpop" role="dialog" aria-label="${esc(t(`x.st.${chosen}`))}">${pop}</div>` : ""}</div>${hint ? `<p class="xchint">${hint}</p>` : ""}` + chargerNote(P, m) + autoNote(P, m);
+  }
   return tiles + choiceOpts(P, m, chosen) + chargerNote(P, m) + autoNote(P, m);
 }
 
 // At the foot of each tile its options, without a label: for smart what it puts first and whether
 // always or this once; for now how fast. Each with a small icon, the label stays for screen readers.
-function choiceOpts(P, m, k) {
+function choiceOpts(P, m, k, pop = false) {
   const alts = m.nx ? m.alts : null, dis = m.admin ? "" : " disabled";
-  const sw = (label, items) => `<div class="xsw${items.length > 2 ? " n3" : ""}" role="group" aria-label="${esc(label)}">`
-    + items.map(([key, ic, txt, small, on, open]) => `<button type="button" data-sched="${key}" aria-pressed="${on}"${on && open != null ? ` aria-expanded="${open}"` : ""}${dis}><span>${uiIcon(ic, 14)}${esc(txt)}</span>${small ? `<small>${esc(small)}${on && open != null ? `<i class="xmore${open ? " up" : ""}" aria-hidden="true">${uiIcon("chev", 11)}</i>` : ""}</small>` : ""}</button>`).join("") + "</div>";
+  const sw = (label, items) => (pop ? `<span class="xpl">${esc(label)}</span>` : "") + `<div class="xsw${items.length > 2 ? " n3" : ""}" role="group" aria-label="${esc(label)}">`
+    + items.map(([key, ic, txt, small, on, open]) => `<button type="button" data-sched="${key}" aria-pressed="${on}"${on && open != null ? ` aria-expanded="${open}"` : ""}${dis}><span>${ic ? uiIcon(ic, 14) : ""}${esc(txt)}</span>${small ? `<small>${esc(small)}${on && open != null ? `<i class="xmore${open ? " up" : ""}" aria-hidden="true">${uiIcon("chev", 11)}</i>` : ""}</small>` : ""}</button>`).join("") + "</div>";
   // Each switch keeps its stepper in the same box, so opening one never moves the other switch.
   const grp = (x, fine = "") => `<div class="xopg">${x}${fine}</div>`;
   let rows = "";
   if (k === "smart") {
-    if (m.prefers.length > 1) rows += grp(sw(t("x.opt.prefer"), m.prefers.map((p) => [`pref-${p}`, PREF_ICON[p] || "spark", t(`x.pref.${p}`), alts?.[p] ? P._money(alts[p].cost_eur) : "", p === m.prefer])));
-    rows += grp(sw(t("x.opt.when"), [["once-0", "inf", t("x.opt.always"), "", m.choice !== "single"], ["once-1", "once", t("x.opt.once"), "", m.choice === "single"]]));
+    // "Sun first" without any sun in the plan charges just like "cheapest": it says so instead of the same price.
+    const same = (p) => p === "sun" && m.prefers.includes("cheap") && alts?.sun && alts?.cheap && (alts.sun.pv_kwh || 0) <= 0.05 && Math.abs(alts.sun.cost_eur - alts.cheap.cost_eur) < 0.005;
+    if (m.prefers.length > 1) rows += grp(sw(t("x.opt.prefer"), m.prefers.map((p) => [`pref-${p}`, PREF_ICON[p] || "spark", t(`x.pref.${p}`), same(p) ? t("x.pref.sameCheap") : alts?.[p] ? P._money(alts[p].cost_eur) : "", p === m.prefer])));
+    rows += grp(sw(t("x.opt.when"), [["once-0", "", t("x.opt.always"), "", m.choice !== "single"], ["once-1", "", t("x.opt.once"), "", m.choice === "single"]]));
   } else if (k === "now") {
     const ev = P._data?.ev, set = ev?.schedule?.settings || {}, ch = ev?.charger;
     const kw = (v) => `${v.toLocaleString(m.lc, { maximumFractionDigits: 1 })} kW`;
@@ -379,6 +389,17 @@ function choiceOpts(P, m, k) {
     rows += grp(amount, kwhRow);
   }
   return rows ? `<div class="xopts ${k}">${rows}</div>` : "";
+}
+
+// What the chosen tile is set to, in a few words: for smart what it puts first and "once", for now how fast and how much.
+function choiceSum(P, m, k) {
+  const set = P._data?.ev?.schedule?.settings || {};
+  if (k === "smart") {
+    const parts = [m.prefers.length > 1 ? t(`x.pref.${m.prefer}`) : "", m.choice === "single" ? t("x.opt.once") : ""].filter(Boolean);
+    return parts.join(" · ") || t("x.opt.always");
+  }
+  const speed = m.slowKw != null || m.own ? t(`x.spd.${m.speed || "fast"}`) : "";
+  return [speed, set.by_amount ? P._kwh(P._svVal("kwh", set.amount_kwh ?? 10), 0) : t("x.amt.goal")].filter(Boolean).join(" · ");
 }
 
 // While the Home Energy Center is in charge: what it does now, until when, and why; with a tone for the dot:
@@ -983,7 +1004,8 @@ function viewB(P, ev, sc, m) {
       const fill = Math.min(100, sun / need * 100), enough = solar && sun >= need;
       const from = !enough && !wait && p0.pv_first ? `<p class="xlmsg">${esc(t("car.live.from", { when: whenText(p0.pv_first) }))}</p>` : "";
       // The threshold and the waits are those of "sun only": with another mode they would mislead.
-      live = !solar ? `<div class="xlv"><div class="xlbig"><b class="off">${esc(kw(0))}</b><span>${esc(t("car.live.none"))}</span></div></div>`
+      const w0 = plan && m.chosen !== "now" ? m.wins[0] : null, at = w0 && w0.start > 0 ? m.tm(w0.from) : "";
+      live = !solar ? `<div class="xlv"><div class="xlbig"><b class="off">${esc(kw(0))}</b><span>${esc(at ? t("car.live.noneFrom", { at }) : t("car.live.none"))}</span></div></div>`
         : `<div class="xlv"><div class="xlbig"><b class="off">${esc(kw(0))}</b><span>${esc(t(enough ? "car.live.starting" : "car.live.idle", { x: kw(sun) }))}</span>${cmpEnd}</div>`
         + `<div class="xlgauge"><i class="${enough ? "ok" : ""}" style="width:${fill.toFixed(1)}%"></i><u style="left:calc(100% - 2px)"></u></div>`
         + (P._carCompact ? "" : `<div class="xlgl"><span>${esc(t("car.live.sun", { x: kw(sun) }))}</span><span>${esc(t("car.live.start", { need: kw(need) }))}</span></div>`) + `${waitP}${from}</div>`;
@@ -1049,8 +1071,6 @@ export const CARX_STYLE = `
 .xstrip{margin-top:8px}
 .xsbar{position:relative;height:14px;border-radius:7px;background:var(--surface-alt);overflow:hidden}
 .xsbar i{position:absolute;top:0;bottom:0}.xsbar i.pv{background:var(--pv)}.xsbar i.grid{background:var(--grid)}
-.xsbar::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--ink);z-index:1}
-.xsbar.dep::after{content:"";position:absolute;right:0;top:0;bottom:0;border-right:2px dashed var(--ink)}
 .xsax{margin-top:2px}.xsax em,.xsax b{position:absolute;top:0;font-style:normal;font-weight:400;color:var(--mute)}.xsax em{left:0}.xsax b{right:0;font-weight:600;color:var(--ink)}
 .xplot{position:relative;height:72px;border-bottom:1px solid var(--rule-strong)}
 .xnight{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--ink) 4%,transparent)}
@@ -1383,7 +1403,15 @@ export const CARX_STYLE = `
 .cmp .xlv{margin:4px 0 2px}.cmp .xlbig{gap:8px}.cmp .xlbig b{font-size:18px}
 .cmp .xlst{margin-left:auto;display:inline-flex;align-items:center;gap:2px;font-size:12px}.cmp .xlst .info{margin-block:-8px}
 .cmp .xlgauge{height:6px;margin-top:4px;border-radius:3px}.cmp .xlgauge i{border-radius:3px}.cmp .xlgauge u{top:-3px;bottom:-3px}
-.cmp .xcrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:10px}
+.cmp .xcrow{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:10px}
+.cmp .xmode.on .xnm{display:flex;flex-direction:column;align-items:flex-start;min-width:0;max-width:100%;line-height:1.15}
+.cmp .xsel{display:inline-flex;align-items:center;gap:3px;max-width:100%;font-size:12px;font-weight:500;white-space:nowrap;opacity:.92}.cmp .xsel span{min-width:0;overflow:hidden;text-overflow:ellipsis}.cmp .xsel svg{flex:none}
+.cmp .xmb[aria-expanded=true] .xsel svg{transform:rotate(180deg)}
+.cmp .xpop{position:absolute;z-index:6;top:calc(100% + 6px);left:0;display:flex;flex-direction:column;gap:10px;width:max-content;max-width:min(440px,calc(100vw - 40px));padding:12px;border:1px solid var(--rule);border-radius:14px;background:var(--surface);box-shadow:0 10px 28px rgba(0,0,0,.16)}
+.cmp .xpop .xopts{flex:none;display:flex;flex-direction:column;gap:10px}
+.cmp .xpop .xopg{background:none}.cmp .xpop .xsw{background:var(--surface-alt)}
+.cmp .xpop .xsw button{flex:1 0 auto;min-height:40px;padding:4px 12px}.cmp .xpop .xsw.n3 button>span{overflow:visible}.cmp .xpop .xsw.n3 button>span svg{display:inline}
+.cmp .xpl{display:block;margin:0 2px 4px;font-size:12px;font-weight:600;color:var(--mute)}
 .cmp .xmodes{display:inline-flex;flex:none;gap:2px;margin:0;padding:3px;border-radius:12px;background:var(--surface-alt)}
 .cmp .xmode{border:0;border-radius:9px;background:none;box-shadow:none}
 .cmp .xmode.on{background:var(--hue);box-shadow:none}
