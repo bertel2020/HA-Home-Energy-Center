@@ -103,19 +103,22 @@ nav.links .nl[aria-current=page]::after{content:"";position:absolute;left:0;righ
 .look .lookn{margin:0;padding:0 18px 16px;font-size:13px;color:var(--mute)}
 @media (max-width:600px){.look .lookb .ll{flex-basis:100%}}
 /* compact: set from the panel's own width, which the HA sidebar narrows, not from the window. */
-:host([compact]){--bnav:calc(58px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)));display:flex;flex-direction:column}
+:host([compact]){--hec-bottom:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px));--bnav:calc(58px + var(--hec-bottom));display:flex;flex-direction:column}
 :host([compact]) main{flex:1;width:100%;box-sizing:border-box}
 :host([compact]) nav.links{display:none}
 :host([compact]) .gearb{display:grid;justify-content:center;margin-left:auto;color:var(--mute)}
 :host([compact]) .gearb:not([hidden])+.ntc{margin-left:0}
 :host([compact]) .gearb[aria-current=page]{background:var(--accent-soft);color:var(--accent)}
 :host([compact]) .gearb[hidden]{display:none}
-:host([compact]) .bnav{position:sticky;bottom:0;z-index:6;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,160px);justify-content:center;height:var(--bnav);box-sizing:border-box;padding-bottom:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px));background:var(--surface);border-top:1px solid var(--rule)}
+:host([compact]) .bnav{position:sticky;bottom:0;z-index:6;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,160px);justify-content:center;height:var(--bnav);box-sizing:border-box;padding-bottom:var(--hec-bottom);background:var(--surface);border-top:1px solid var(--rule)}
 .bnav .nl{flex-direction:column;justify-content:center;gap:3px;min-width:0;font-size:12px}
 .bnav .nl[aria-current=page]::before{content:"";position:absolute;left:22%;right:22%;top:-1px;height:2px;background:var(--accent);border-radius:0 0 2px 2px}
 :host([compact]) .toast{bottom:calc(var(--bnav) + 16px)}
 :host([compact]) .savebar{bottom:calc(var(--bnav) + 8px)}
-:host([compact]) header{gap:4px}
+:host([compact]) header{gap:4px;padding-right:8px}
+:host([compact]) .brand{flex:0 1 auto;min-width:0;padding-right:0}:host([compact]) .wm{min-width:0;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:420px){:host([compact]) .wm{font-size:15px;letter-spacing:-.02em}:host([compact]) .brand{gap:7px}:host([compact]) .brand svg{width:26px;height:26px}}
+:host([compact]) :is(header,main){max-width:100vw;overflow-x:clip}
 :host([compact]) .ntc{margin-left:auto}
 :host([compact]) .npanel{position:fixed;top:62px;left:12px;right:12px;width:auto;max-width:none}
 main{padding:20px max(12px,2.5vw) 48px}
@@ -206,7 +209,7 @@ button.kpi:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #bi .chead{flex-wrap:wrap;row-gap:10px}#bi .chead .cttl{flex:1 1 220px;min-width:0}#bi .chead .cttl h3{margin:0}#bi .chart{margin-top:22px}
 .chart rect.bd.fut{fill:var(--mute);opacity:.08}#day>.rest{margin:12px 0 0}
 .per .step b .ls{display:none}
-@media (max-width:600px){.dpick{min-width:0}.dpick .lf{display:none}.dpick .ls{display:inline}.cal{left:0;transform:none;width:min(300px,calc(100vw - 48px))}.per{gap:8px}.per .view{flex:1 0 100%}.per .view button{flex:1;justify-content:center}.per .pc{flex:1 0 100%;flex-wrap:nowrap;gap:8px}.per .seg:not(.view){flex:none}.per .step{gap:0}.per .step b{min-width:0}.per .step b .lf{display:none}.per .step b .ls{display:inline}#bi .stats>:last-child:nth-child(odd){grid-column:1/-1}}
+@media (max-width:600px){.dpick{min-width:0}.dpick .lf{display:none}.dpick .ls{display:inline}.cal{left:0;transform:none;width:min(300px,calc(100vw - 48px))}.per{gap:8px}.per .view{flex:1 0 100%}.per .view button{flex:1;justify-content:center}.per .pc{flex:1 0 100%;flex-wrap:wrap;justify-content:space-between;gap:8px}.per .seg:not(.view){flex:1 1 auto;display:flex}.per .seg:not(.view) button{flex:1;justify-content:center;padding-inline:6px}.per .step{gap:0;flex:none}.per .step b{min-width:0}.per .step b .lf{display:none}.per .step b .ls{display:inline}#bi .stats>:last-child:nth-child(odd){grid-column:1/-1}}
 #map,#ribbons{width:100%}
 ${TILE_STYLE}
 ${RIBBON_STYLE}
@@ -304,12 +307,13 @@ button.stat{display:flex;flex-direction:column;align-items:stretch;justify-conte
 :is(#bat,#bal) .stat{padding:10px 12px}:is(#bat,#bal) .stat b{font-size:20px}
 /* Key figures: a white tile with a hairline, an optional coloured symbol, the number large with a quiet unit,
    and a thin bar where the figure has a reference (share of the forecast, of the use, ...). */
-.stat{--c:var(--mute);padding:12px 14px;border-radius:14px;background:var(--tile-bg);border:1px solid var(--card-line,var(--rule));box-shadow:var(--card-shadow);min-width:0}
+.stat{--c:var(--mute);container-type:inline-size;padding:12px 14px;border-radius:14px;background:var(--tile-bg);border:1px solid var(--card-line,var(--rule));box-shadow:var(--card-shadow);min-width:0}
 .stat small{display:flex;align-items:center;gap:7px;min-height:22px;font-size:12.5px;line-height:1.25;color:var(--mute)}
 .stat small i{width:8px;height:8px;border-radius:2px;background:var(--c)}
 .stat .si{flex:none;width:22px;height:22px;border-radius:7px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 15%,var(--surface));color:color-mix(in srgb,var(--c) 72%,var(--ink))}.stat .si svg{width:14px;height:14px}
 .stat b{display:block;margin-top:6px;font-family:var(--sans);font-size:24px;font-weight:600;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.stat b .u{margin-left:3px;font-size:13px;font-weight:500;letter-spacing:0;color:var(--faint)}
+@media (max-width:600px){.stat b{font-size:clamp(17px,15cqi,20px)}.stat b .u{font-size:12px}.stat small{font-size:12px}.stat em{font-size:11.5px}:host .chead h3{font-size:15px;line-height:1.3}:host .csub{font-size:12.5px}:host .sheet .shd h3{font-size:16px;line-height:1.25;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}}
+.stat b .u{display:inline-block;white-space:nowrap;margin-left:3px;font-size:13px;font-weight:500;letter-spacing:0;color:var(--faint)}
 .stat .sb{display:flex;gap:1px;height:5px;margin-top:10px;border-radius:3px;overflow:hidden;background:var(--surface-alt)}.stat .sb i{display:block;min-width:2px}
 .stat em{display:block;font-style:normal;font-size:12px;color:var(--faint);margin-top:5px}
 .stat.hl{background:color-mix(in srgb,var(--accent) 7%,var(--surface));border-color:color-mix(in srgb,var(--accent) 22%,var(--rule))}.stat.hl b{color:var(--accent)}
@@ -1069,7 +1073,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     this.shadowRoot.addEventListener("click", (e) => { if (this._nOpen && !e.composedPath().some((n) => n.classList?.contains("ntc"))) this._notices(false); }, { signal });
     // Menu links move to the bottom bar once the top one gets too narrow for them.
     const ro = (fn, el) => { const r = new ResizeObserver(fn); r.observe(el); this._ros.push(r); };
-    ro(() => { const c = this.clientWidth < 880; this.toggleAttribute("compact", c); }, this);
+    ro(() => { const c = this.clientWidth < 880; this.toggleAttribute("compact", c); if (c) this._navInset(); }, this);
     // The strip is drawn in pixels, so it follows the panel width.
     ro(() => { if (this._hist && this._data?.snapshot) this._renderTimeline(); }, this.shadowRoot.querySelector(".strip"));
     $("tlr").addEventListener("input", (e) => { this._stopPlay(); this._select(+e.target.value); });
@@ -3792,6 +3796,19 @@ class HomeEnergyCenterPanel extends HTMLElement {
       }
     }
     return `<div class="cal wide" role="dialog" aria-label="${esc(t(`cal.pick.${per}`))}">${head}<div class="calg g${per === "year" ? 4 : 3}">${cells}</div></div>`;
+  }
+
+  // The Android app can draw the page under the system navigation bar and still report no inset for
+  // it: then the page fills the whole screen and the bottom bar would sit under the system buttons.
+  _navInset() {
+    const probe = document.createElement("div");
+    probe.style.cssText = "position:fixed;visibility:hidden;height:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px))";
+    this.shadowRoot.appendChild(probe);
+    const inset = probe.offsetHeight;
+    probe.remove();
+    const under = inset < 1 && /Android/.test(navigator.userAgent) && matchMedia("(pointer:coarse)").matches && window.innerHeight >= screen.height - 1;
+    if (under) this.style.setProperty("--hec-bottom", "48px");
+    else this.style.removeProperty("--hec-bottom");
   }
 
   _pc(v) { return v == null ? "–" : `${Math.round(v * 100)} %`; }
