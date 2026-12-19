@@ -403,7 +403,8 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .scrim{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.32);animation:fade .2s}
 .sheet{position:fixed;z-index:9;top:calc(var(--hec-head) + 12px);right:12px;bottom:12px;width:min(400px,calc(100vw - 24px));display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--rule);border-radius:18px;box-shadow:var(--lift),0 20px 50px -20px rgba(0,0,0,.35);animation:slide .22s ease-out;--bg:var(--surface)}
 .sheet .shd{display:flex;align-items:center;gap:10px;padding:14px 12px 10px 16px}
-.sheet .shd h3{flex:1;margin:0;font-size:17px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sheet .shd .shsp{flex:1}.sheet .shd .sedit{flex:none;margin-left:-6px;color:var(--mute)}.sheet .shd .sedit:hover{color:var(--ink)}
+.sheet .shd h3{flex:0 1 auto;margin:0;font-size:17px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sheet .sbd{flex:1;overflow:auto;padding:0 16px 16px;overscroll-behavior:contain}
 .sheet .sp{height:84px;margin:6px 0 0}
 .sheet .axis{display:flex;justify-content:space-between;font-size:12px;color:var(--faint);margin-top:2px}
@@ -2433,6 +2434,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const NAMES = { pv: t("n.sun"), bat: t("n.bat"), grid: t("n.grid"), idle: t("n.gridEst") };
     let title, ic, col, body = "", id = null;
     const acts = [];
+    let editG = null; // a group the user may edit: a pen next to its name
     const big = (w, sub) => `<div class="big"><b>${esc(this._fmt(w).split(" ")[0])}</b><span>${esc(this._fmt(w).split(" ")[1] || "")}</span></div>${sub ? `<p class="sub">${esc(sub)}</p>` : ""}`;
     if (k.startsWith("ah:") || k.startsWith("td:") || k.startsWith("pt:")) {
       const x = k.startsWith("ah:") ? this._aheadSheet(k.slice(3)) : this._periodSheet(k.slice(0, 2), k.slice(3));
@@ -2502,7 +2504,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
         body = big(st.na ? null : st.value, st.na ? t("na") : share || (st.value > 0 ? "" : t("sh.nothing")))
           + this._groupFigures(st, d, kwh)
           + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, col, st.label)}` : "");
-        if (this._hass?.user?.is_admin) acts.push(`<button type="button" class="btn" data-act="editgroup" data-g="${esc(st.gid)}">${uiIcon("pen", 18)}${esc(t("grp.edit"))}</button>`);
+        if (this._hass?.user?.is_admin) editG = st.gid;
       } else {
         const ev = k === "ev" ? this._data.ev : null, p = ev?.plan, sc = ev?.schedule;
         // Named as on the car page while the Home Energy Center drives; else the wallbox's own mode.
@@ -2527,7 +2529,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     // The shell is built once per opening, so its slide-in runs once; values update inside it.
     if (!wrap.querySelector(".sheet")) {
       wrap.innerHTML = `<div class="scrim" data-act="close"></div><aside class="sheet" role="dialog" aria-labelledby="shtitle">`
-        + `<div class="shd"><button type="button" class="ib sback" data-act="sheetback" hidden>${uiIcon("chev")}</button><button type="button" class="ib snav" data-act="nav" data-d="-1" aria-label="${esc(t("sh.prev"))}">${uiIcon("chev")}</button><button type="button" class="ib snav nx" data-act="nav" data-d="1" aria-label="${esc(t("sh.next"))}">${uiIcon("chev")}</button><span class="jw"></span><h3 id="shtitle"></h3><button type="button" class="ib" data-act="close" aria-label="${esc(t("close"))}">${uiIcon("close")}</button></div>`
+        + `<div class="shd"><button type="button" class="ib sback" data-act="sheetback" hidden>${uiIcon("chev")}</button><button type="button" class="ib snav" data-act="nav" data-d="-1" aria-label="${esc(t("sh.prev"))}">${uiIcon("chev")}</button><button type="button" class="ib snav nx" data-act="nav" data-d="1" aria-label="${esc(t("sh.next"))}">${uiIcon("chev")}</button><span class="jw"></span><h3 id="shtitle"></h3><button type="button" class="ib sedit" data-act="editgroup" hidden>${uiIcon("pen", 17)}</button><span class="shsp"></span><button type="button" class="ib" data-act="close" aria-label="${esc(t("close"))}">${uiIcon("close")}</button></div>`
         + `<div class="sbd"></div><div class="sft"></div></aside>`;
       this._syncModal();
     }
@@ -2536,6 +2538,9 @@ class HomeEnergyCenterPanel extends HTMLElement {
     ico.classList.toggle("plain", col === "mute");
     this._put(ico, icon(ic));
     wrap.querySelector("#shtitle").textContent = title;
+    const ed = wrap.querySelector(".sedit");
+    ed.hidden = !editG;
+    if (editG) { ed.dataset.g = editG; ed.setAttribute("aria-label", t("grp.edit")); ed.title = t("grp.edit"); }
     (this._sheetTitles ??= {})[this._sheetK] = title; // the way back names the sheet it returns to, tile or not
     this._put(wrap.querySelector(".sbd"), body);
     this._put(wrap.querySelector(".sft"), acts.join(""));
