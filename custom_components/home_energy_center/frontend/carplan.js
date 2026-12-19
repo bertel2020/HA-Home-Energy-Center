@@ -380,7 +380,7 @@ function statusParts(P, m) {
   if (end && ["slow", "chargeSun", "chargeNow"].includes(k)) sub = t("x.stat.until", { end });
   const head = t(`x.stat.${k}`, arg);
   const why = [];
-  if (now.why === "plan" && now.mode === "off" && m.fixed && P._data?.surplus_w != null && ev.min_pv_kw) why.push(t("x.why.sun", { now: P._fmt(P._data.surplus_w), need: P._fmt(ev.min_pv_kw * 1000) }));
+  if (now.why === "plan" && now.mode === "off" && m.fixed && P._data?.surplus_w != null && ev.min_pv_kw) why.push(t("x.why.sunWait", { now: P._fmt(P._data.surplus_w), need: P._fmt(ev.min_pv_kw * 1000) }));
   const capped = sc.settings?.price_cap != null && price != null && price <= sc.settings.price_cap + 1e-6;
   if (capped && (now.why === "cheap" || (now.why === "plan" && now.mode === "now"))) why.push(t("x.why.cap", { now: ct(price, m.lc), cap: ct(sc.settings.price_cap, m.lc) }));
   return { head, sub, why, tone };
@@ -929,7 +929,7 @@ function viewB(P, ev, sc, m) {
     else if (w <= 100 && solar && dl && sun < need) wait = t("car.live.rules", { a: minTxt(dl.start), b: minTxt(dl.stop) }), isRules = true;
     const rules = isRules && P._carCompact; // compact: the solar waits are explained behind the (i)
     const waitP = wait && !rules ? `<p class="xlmsg">${esc(wait)}</p>` : "";
-    const cmpEnd = P._carCompact ? `<span class="xlst">${esc(t("car.live.start", { need: kw(need) }))}${rules ? info(esc(wait), t("fc.title")) : ""}</span>` : "";
+    const cmpEnd = P._carCompact ? `<span class="xlst">${esc(t("car.live.start", { need: kw(need) }))}${rules ? info(esc(wait), t("fc.car")) : ""}</span>` : "";
     if (w > 100) {
       const src = ev.src, price = P._data.price, since = cur?.start ? m.hm(cur.start) : "";
       const sub = [cur?.kwh > 0 ? `${P._kwh(cur.kwh, 1)}${since ? ` ${t("car.live.since", { at: since })}` : ""}` : "", price != null ? ct(price, m.lc) : ""].filter(Boolean).join(" · ");
@@ -957,7 +957,7 @@ function viewB(P, ev, sc, m) {
   }
   const now = [st ? `<b>${esc(st.head)}</b>${st.sub ? ` ${esc(st.sub)}` : ""}` : "",
     ...(st?.why || []).map(esc), detail ? esc(detail) : "", chip ? `<span class="xchipok">${esc(chip)}</span>` : ""].filter(Boolean).join(" ");
-  const fc = `<div class="xfc"><div class="xfch">${title ? `<h2 class="xans">${title}</h2> ` : ""}<span role="status">${now}</span> ${info(esc(t("sched.about")), t("fc.title"))}${more}</div>`
+  const fc = `<div class="xfc"><div class="xfch">${title ? `<h2 class="xans">${title}</h2> ` : ""}<span role="status">${now}</span> ${info(esc(t("sched.about")), t("fc.car"))}${more}</div>`
     + live + view + notes + "</div>";
   const top = `<div class="xtop">${head(P, ev, sc, m, !!bar)}${bar}${ohint}${fc}${nx && !bar ? q2 : ""}${how}${tabBar(P)}</div>`;
   let body;

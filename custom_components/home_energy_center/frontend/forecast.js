@@ -95,7 +95,7 @@ export class ForecastTile {
   bankBody() {
     if (!this.data) return "";
     const t = this.ctx.t, list = this.data.bank || [], { id, hit } = this._bankPick();
-    const more = `<a href="/config/integrations/dashboard">${esc(t("fc.more"))}</a>`;
+    const more = `<a href="/config/integrations/dashboard">${esc(t("fc.integrations"))}</a>`;
     if (!list.length) return `<p class="fc-n">${esc(t("fc.nothing"))} ${more}</p>`;
     const row = (name, value, sub = "") => `<div><dt>${esc(name)}</dt><dd>${esc(value)}${sub ? `<small>${esc(sub)}</small>` : ""}</dd></div>`;
     const radio = (value, name, sub, right, on) => `<label class="za-ck"><input type="radio" name="fcb" data-fcb="${esc(value)}"${on ? " checked" : ""}>`
@@ -118,7 +118,7 @@ export class ForecastTile {
   body() {
     if (!this.data) return "";
     const t = this.ctx.t, all = this.data.available, picked = this._picked, n = picked.length, x = n === 1 ? picked[0].noxcast : null;
-    const more = `<a href="/config/integrations/dashboard">${esc(t("fc.more"))}</a>`;
+    const more = `<a href="/config/integrations/dashboard">${esc(t("fc.integrations"))}</a>`;
     if (!all.length) return `<p class="fc-n">${esc(t("fc.nothing"))} ${more}</p>`;
     const row = (name, value, sub = "") => `<div><dt>${esc(name)}</dt><dd>${esc(value)}${sub ? `<small>${esc(sub)}</small>` : ""}</dd></div>`;
     const id = this.modules(), mod = id && (this.ctx.hass().states[id]?.attributes.friendly_name || id);
