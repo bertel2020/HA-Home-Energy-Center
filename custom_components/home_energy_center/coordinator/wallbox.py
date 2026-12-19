@@ -381,7 +381,7 @@ class WallboxMixin:
         """Someone else switched the wallbox: note it and keep out until the user hands it back."""
         self.sched["foreign"] = {"what": what, "at": dt_util.utcnow().isoformat(timespec="seconds")}
         self._log("foreign", what=what)
-        self.events.add(dt_util.utcnow(), "ev_foreign", name=self.name_of(self.conf[CONF_EV_POWER]), what=what)
+        self.events.add(dt_util.utcnow(), "ev_foreign", name=self.car_name(), what=what)
         self._charger.reset()
         await self._store.async_save(self.sched)
         self.async_update_listeners()
@@ -392,7 +392,7 @@ class WallboxMixin:
             return
         self._stalled = stalled
         if stalled:
-            self.events.add(dt_util.utcnow(), "ev_stalled", name=self.name_of(self.conf[CONF_EV_POWER]))
+            self.events.add(dt_util.utcnow(), "ev_stalled", name=self.car_name())
         self.async_update_listeners()
 
     @callback
