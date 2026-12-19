@@ -912,7 +912,8 @@ function viewB(P, ev, sc, m) {
     data = freeRows(P, m, ev);
   } else {
     const h = headline(P, m);
-    title = sentence(P, m, h.text, false); detail = P._carCompact ? "" : h.sub || ""; data = nx ? null : freeRows(P, m, ev);
+    // Compact: that no departure is planned stands above the bar already, so the box does not repeat it.
+    title = P._carCompact && !nx ? "" : sentence(P, m, h.text, false); detail = P._carCompact ? "" : h.sub || ""; data = nx ? null : freeRows(P, m, ev);
   }
   // What happens right now, right under the sentence: charging with its power and where it comes from, or
   // waiting with the sun against its start threshold. The solar control's waits (before and after) as text.
