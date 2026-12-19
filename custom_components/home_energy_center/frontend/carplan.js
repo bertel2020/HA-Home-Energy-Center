@@ -277,6 +277,8 @@ function freeRows(P, m, ev) {
 function noSunText(P, m, ev, data) {
   const rows = data?.rows;
   if (!rows?.length) return "";
+  const cap0 = P._data?.ev?.schedule?.settings?.price_cap, price0 = P._data?.price;
+  if (cap0 != null && price0 != null && price0 <= cap0 + 1e-6) return "";  // under the limit it charges now; the status says why
   const best = rows.reduce((a, x) => ((x.sun || 0) > (a.sun || 0) ? x : a), rows[0]);
   const out = [t("x.free.noSun", { h: rows.length, need: P._fmt((ev.min_pv_kw || 0) * 1000, 1), kw: best.sun >= 50 ? P._fmt(best.sun, 1) : "", at: m.tm(best.t) })];
   const cap = P._data?.ev?.schedule?.settings?.price_cap, price = P._data?.price;
