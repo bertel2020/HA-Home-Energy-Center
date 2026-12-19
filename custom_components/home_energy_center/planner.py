@@ -93,6 +93,7 @@ def simulate_battery(
     max_discharge_w: float | None = None, efficiency: float = 1.0, max_charge_w: list[float] | None = None,
     top: float = 100.0, car_w: list[float] | None = None, first_until: float | None = None,
     car_out: list[float] | None = None, avail_out: list[float] | None = None,
+    car_grid_w: list[float] | None = None, car_help_from: float | None = None, car_cover_out: list[float] | None = None,
 ) -> list[tuple[float, float]]:
     """Hour by hour: surplus charges, deficit discharges down to the reserve.
 
@@ -107,7 +108,9 @@ def simulate_battery(
     ``car_w``: the sun the car's plan takes in each hour. The car comes first, unless ``first_until``
     (a charge level in %): below it the battery charges first and the car gets what it leaves.
     ``car_out`` receives what the car took per hour, ``avail_out`` the sun left for the car
-    (before it takes any), as the car's plan should see it.
+    (before it takes any), as the car's plan should see it. ``car_grid_w``: what the car's plan
+    takes from the grid in each hour; the battery gives to it (within its limit) only from
+    ``car_help_from`` (%, None: never), ``car_cover_out`` receives what it gave.
     """
     eta = math.sqrt(min(1.0, max(0.05, efficiency)))
     limit = max_discharge_w if max_discharge_w and max_discharge_w > 0 else math.inf
@@ -119,7 +122,7 @@ def simulate_battery(
     for i, (pv, load) in enumerate(hours):
         surplus = pv - load
         want = car_w[i] if car_w else 0.0
-        car = 0.0
+        car, began = 0.0, energy
         if surplus > 0:
             most = min(max(0.0, full - energy) / eta, max_charge_w[i] if max_charge_w else math.inf)
             if first_until is not None and energy < first_until / 100 * cap:
@@ -137,6 +140,14 @@ def simulate_battery(
             energy -= discharge / eta
             flow = discharge
             avail = 0.0
+        need = car_grid_w[i] if car_grid_w else 0.0
+        cover = 0.0
+        if need > 0 and surplus <= 0 and car_help_from is not None and began >= car_help_from / 100 * cap:
+            cover = min(need, limit - flow, max(0.0, energy - floor) * eta)
+            energy -= cover / eta
+            flow += cover
+        if car_cover_out is not None:
+            car_cover_out.append(cover)
         if car_out is not None:
             car_out.append(car)
         if avail_out is not None:

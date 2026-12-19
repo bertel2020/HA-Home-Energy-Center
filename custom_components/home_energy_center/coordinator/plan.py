@@ -13,7 +13,7 @@ from homeassistant.util import dt as dt_util
 from ..const import (
     CONF_EV_MODE_ENTITY, CONF_EV_CAR_LIMIT, CONF_EV_CURRENT, CONF_EV_ENABLE, CONF_EV_PHASES, DEFAULT_EV_PHASES, OWN_MODES,
     CONF_EV_PHASE_SWITCH, CONF_EV_CO2, SCHEDULE_PV_MODES, CONF_EV_POWER, CONF_PRICE, DEFAULT_PRICE_CT, DEFAULT_BLIND_KWH,
-    SCHEDULE_LOG_SIZE,
+    SCHEDULE_LOG_SIZE, CONF_BATTERY_LOCK,
 )
 from ..calibrate import cautious
 from .. import noxcast
@@ -41,11 +41,12 @@ def _this_hour() -> datetime:
 
 
 
-def car_sun_of(plan: dict[str, Any] | None, tz: Any) -> dict[Any, float]:
-    """The plan's sun per local hour in W (an hour's kWh is its mean power); quarters add up."""
+def car_sun_of(plan: dict[str, Any] | None, tz: Any, key: str = "pv_kwh") -> dict[Any, float]:
+    """The plan's sun (or with ``key`` "grid_kwh" its grid) per local hour in W (an hour's kWh is
+    its mean power); quarters add up."""
     out: dict[Any, float] = {}
     for x in (plan or {}).get("slots") or []:
-        kwh = x.get("pv_kwh") or 0.0
+        kwh = x.get(key) or 0.0
         at = dt_util.parse_datetime(x["t"]) if kwh > 0 else None
         if at is None:
             continue
@@ -173,7 +174,7 @@ class PlanMixin:
         tz = dt_util.get_default_time_zone()
         settings = {k: sc.get(k) for k in ("week", "days", "free", "min_soc", "strategy", "hold", "prefer", "speed", "back", "price_cap", "gentle", "pv_share", "bat_help", "on_plug", "amps", "by_amount", "amount_kwh", "blind_kwh", "other_car", "blind_unit", "blind_km", "loss_fixed", "dry_run")}
         settings["choice"] = self.choice()
-        self._car_sun = {}
+        self._car_plan = None
         out: dict[str, Any] = {
             "auto": bool(sc.get("auto")), "can_auto": self.can_automate(),
             "paused": bool(sc.get("paused_until")), "paused_until": sc.get("paused_until"), "held": sc.get("restore") is not None,
@@ -283,7 +284,7 @@ class PlanMixin:
                     out["cautious"] = {"share": share, "days": days, "risk_kwh": risk}
                 chosen = pick(plans)
                 out["plan"] = plans[chosen]
-                self._car_sun = car_sun_of(out["plan"], tz)
+                self._car_plan = out["plan"]
                 # Every strategy in short, so the page can show what each choice would mean.
                 out["alts"] = {s: plan_summary(p) for s, p in plans.items()}
                 out["state"] = "ok"
@@ -292,9 +293,18 @@ class PlanMixin:
         self._sched_state = out["state"]
         return out
 
-    def car_sun(self) -> dict[Any, float]:
-        """The sun (W) the car's last plan takes per hour, for the storages' forecast."""
-        return dict(getattr(self, "_car_sun", None) or {})
+    def car_sun(self, key: str = "pv_kwh") -> dict[Any, float]:
+        """The sun (W) the car's last plan takes per hour, for the storages' forecast; or its grid."""
+        return car_sun_of(getattr(self, "_car_plan", None), dt_util.get_default_time_zone(), key)
+
+    def car_help(self) -> float | None:
+        """From which charge level the home battery gives to the car's grid charging: with its lock
+        at work from where it may help (None: never), without it always (0)."""
+        locks = bool(self.sched.get("house_bat_on")) and self.house_battery_possible and self.conf.get(CONF_BATTERY_LOCK)
+        if not locks:
+            return 0.0
+        v = self.sched.get("bat_help")
+        return float(v) if v is not None else None
 
     def bat_first(self) -> float:
         """Below this charge level the home battery gets the sun before the car, as the solar control

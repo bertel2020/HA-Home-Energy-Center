@@ -235,6 +235,8 @@ def build_timeline(
     load_shift: dict[date, float] | None = None,
     car_sun: dict[datetime, float] | None = None,
     bat_first: float | None = None,
+    car_grid: dict[datetime, float] | None = None,
+    car_help: float | None = None,
 ) -> dict[str, Any]:
     """Assemble yesterday, today and tomorrow hour by hour.
 
@@ -249,6 +251,8 @@ def build_timeline(
     the car, as the solar control does it; above, the car comes first. What the balcony modules put straight
     into their storage is never the car's. Each forecast hour says the sun left for the car
     (``surplus``) and for other devices once the car took its part (``spare``); the car's sun is its use.
+    ``car_grid``: what the car's plan takes from the grid per hour (W), also its use; the home battery
+    gives to it only from ``car_help`` (%, None: never), as its lock lets it.
     """
     today = now.astimezone(tz).replace(hour=0, minute=0, second=0, microsecond=0)
     yesterday = (today - timedelta(days=1)).replace(tzinfo=tz)
@@ -324,6 +328,7 @@ def build_timeline(
     want = [max(0.0, (car_sun or {}).get(t, 0.0)) for t, _, _ in known]
     taken = [0.0] * len(known)
     avail = [0.0] * len(known)
+    need = [max(0.0, (car_grid or {}).get(t, 0.0)) for t, _, _ in known]
 
     def run(soc: float, floor: float, capacity: str, limit: str, efficiency: str, top: str, most: list[float] | None = None,
             with_car: bool = False) -> dict[datetime, tuple[float, float]]:
@@ -333,7 +338,8 @@ def build_timeline(
         sim = simulate_battery(soc, float(conf[capacity]), floor, left, max_discharge_w=conf.get(limit),
                                efficiency=float(conf.get(efficiency, 100)) / 100, max_charge_w=most,
                                top=float(conf.get(top) or 100), car_w=want if with_car else None,
-                               first_until=bat_first if with_car else None, car_out=co, avail_out=ao)
+                               first_until=bat_first if with_car else None, car_out=co, avail_out=ao,
+                               car_grid_w=need if with_car else None, car_help_from=car_help if with_car else None)
         left[:] = [(pv + min(0.0, flow), load - max(0.0, flow)) for (pv, load), (_, flow) in zip(left, sim)]
         if co is not None and ao is not None:
             taken[:], avail[:] = co, ao
@@ -363,6 +369,7 @@ def build_timeline(
     if run_battery and run_bank and not bank_fc:
         bank = run(*bank_args)
     car_at = {t: (c, a) for (t, _, _), c, a in zip(known, taken, avail)}
+    need_at = {t: n for (t, _, _), n in zip(known, need)}
 
     future_by_t = {f[0]: f for f in future}
     # Hours whose sums had to take a power where a counter is set up (none without counters).
@@ -390,6 +397,7 @@ def build_timeline(
             mods = 0.0 if not own else pv_total if not any(parts) else min(pv_total, (bank_fc or {}).get(t, 0.0))
             # The sun the car's plan takes is used in the house, like a car charging there.
             car, for_car = car_at.get(t, (0.0, 0.0))
+            car += need_at.get(t, 0.0)
             inp = Inputs(
                 grid=round(load + car - pv_total - flow - bank_flow, 3),
                 pv={**{e: (pv_total - mods) * parts[i] for i, e in enumerate(pv_ids)}, **({own: mods} if own else {})},
@@ -405,7 +413,7 @@ def build_timeline(
             # What the car could take: solar left after the house and, below its level, the home battery.
             entry["surplus"] = round(for_car, 1)
             # What other devices could take: solar left after the house and the car.
-            entry["spare"] = round(max(0.0, pv_total - load - car), 1)
+            entry["spare"] = round(max(0.0, pv_total - load - car_at.get(t, (0.0, 0.0))[0]), 1)
             hours.append(entry)
 
     def day_entries(day: datetime, of: dict[datetime, tuple[Inputs, Snapshot]] = past) -> list[tuple[datetime, Snapshot]]:
@@ -1160,7 +1168,8 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     soc_now, bank_soc_now = (coordinator.inputs.battery_soc, coordinator.inputs.bank_soc) if coordinator.inputs else (None, None)
     shift = await async_temperature_shift(hass, coordinator, means, now, tz)
     result = build_timeline(coordinator.settings(), means, forecast, now, tz, price_at, coordinator.feed_in_function(), soc_now, bank_soc_now,
-                            await coordinator.async_bank_forecast(), snow, shift, coordinator.car_sun(), coordinator.bat_first())
+                            await coordinator.async_bank_forecast(), snow, shift, coordinator.car_sun(), coordinator.bat_first(),
+                            coordinator.car_sun("grid_kwh"), coordinator.car_help())
     # Dynamic: the own tariff lists the coming hours. Otherwise "cheapest" has nothing to choose from.
     dynamic = sum(1 for t in listed if t > current) >= 3
     add_price_curve(result, dynamic, spot_function(hass, conf, means, now), coordinator.price_eur_kwh())

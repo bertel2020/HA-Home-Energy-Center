@@ -431,6 +431,32 @@ def test_battery_charges_up_to_its_limit_only() -> None:
     assert simulate_battery(90, 1.0, 10, [(500, 0)], top=80)[0] == (90, 0)  # already above: nothing goes in
 
 
+def test_forecast_counts_the_cars_grid_charging():
+    """Charging from the grid is the car's use too; the home battery gives to it as its lock lets it."""
+    conf = {"grid_power": "g", "pv_power": ["pv"], "battery_power": "b", "battery_capacity": 2.0, "battery_reserve": 10}
+    now = datetime(2026, 12, 8, 19, 30, tzinfo=TZ)
+    start = datetime(2026, 12, 1, tzinfo=TZ).astimezone(dt_util.UTC)
+    means = {"g": {start + timedelta(hours=i): 500.0 for i in range(7 * 24 + 19)}}
+    at = lambda h: datetime(2026, 12, 8, h, tzinfo=TZ).astimezone(dt_util.UTC)  # noqa: E731
+    grid = {at(21): 3000.0}
+
+    def run(soc, **kw):
+        out = build_timeline(conf, means, {}, now, TZ, lambda t: 0.3, lambda t: 0.08, battery_soc_now=soc, car_grid=grid, **kw)
+        return {x["hour"]: x for x in out["hours"] if x["day"] == "2026-12-08" and x["kind"] == "forecast"}[21]
+
+    # Without the lock the battery covers the car like any use, down to its reserve.
+    h = run(80, car_help=0)
+    # 1.6 kWh, 0.5 kWh at 20 o'clock: 1.1 kWh above the 0.2 kWh reserve, 500 W for the house, 400 W for the car.
+    assert h["snapshot"]["ev"] == 3000.0 and h["snapshot"]["battery_discharge"] == 900.0
+    assert h["snapshot"]["grid_import"] == 2600.0 and h["battery_soc"] == 10.0
+    # Locked: the battery gives only to the house, the car's part comes from the grid.
+    h = run(80, car_help=None)
+    assert h["snapshot"]["battery_discharge"] == 500.0 and h["snapshot"]["grid_import"] == 3000.0
+    # Locked below 60 %: from 95 % it is at 70 % by 21 o'clock and may help, from 80 % at 55 % not.
+    assert run(95, car_help=60)["snapshot"]["battery_discharge"] > 500.0
+    assert run(80, car_help=60)["snapshot"]["battery_discharge"] == 500.0
+
+
 def test_the_car_plans_sun_per_hour_for_the_forecast():
     from custom_components.home_energy_center.coordinator.plan import car_sun_of
 
