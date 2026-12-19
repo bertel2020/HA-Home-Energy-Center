@@ -282,9 +282,10 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
   .tm.v .src .tile{grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:center;gap:0 12px;padding:9px 12px}
   .tm.v .src .tile-body{display:contents}.tm.v .src .jw{grid-column:1;grid-row:1/span 2}
   .tm.v .src .tile-label{grid-column:2;grid-row:1}.tm.v .src .tile small{grid-column:2;grid-row:2}
-  .tm.v .src .tv{grid-column:3;grid-row:1/span 2}.tm.v .src .tv b{font-size:20px}
+  .tm.v .src .tv{grid-column:3;grid-row:1/span 2}.tm.v .src .tv b{font-size:18px}.tm.v .tv b{font-size:17px}.tm.v .tv span{font-size:12px}
   .tm.v .src .socb{grid-column:2/-1;grid-row:3;margin-top:6px}
-  .tm.v .hub{width:156px}.tm.v .hub b{font-size:26px}.tm.v .hub.long b{font-size:21px}
+  .tm.v .hub{width:136px}.tm.v .hub .disc{inset:12px}.tm.v .hub .ticks{inset:-11px}.tm.v .hub b{font-size:22px}.tm.v .hub.long b{font-size:18px}.tm.v .hub b span{font-size:13px}.tm.v .hub small{font-size:11px}
+  .tm.v .hub .hub-own{margin-top:4px;padding:2px 8px;font-size:11px}
   .tm.v .hub .hub-own+.hub-est{display:none}}
 .tm.v .dst .tile small{white-space:nowrap}
 `;
