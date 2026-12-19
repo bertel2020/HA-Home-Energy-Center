@@ -270,7 +270,8 @@ function options(P, m) {
   const { chosen } = m, alts = m.nx ? m.alts : null;
   const opts = (m.canOff ? ["off"] : []).concat(m.opts);
   const dis = m.admin && m.canOff ? "" : " disabled";
-  return `<div class="xmodes" role="radiogroup" aria-label="${esc(t("x.how"))}" style="--n:${opts.length}">` + opts.map((k) => {
+  let hint = "";
+  const tiles = `<div class="xmodes" role="radiogroup" aria-label="${esc(t("x.how"))}" style="--n:${opts.length}">` + opts.map((k) => {
     const on = k === chosen;
     const slowOk = alts?.slow?.feasible;  // too little time for the slow plan: it charges fast, as planned
     const a = k === "smart" ? alts?.[m.prefer] : k === "now" && !P._data?.ev?.amount ? alts?.[m.speed === "slow" && slowOk ? "slow" : "now"] : null;
@@ -282,10 +283,14 @@ function options(P, m) {
     else sub = t(k === "now" && set.by_amount ? "x.free.nowAmt" : `x.free.${k}`);
     // What the way does; what happens right now stands under the charge bar, so the tiles keep their height.
     const line = `<span class="ln">${v ? `<span class="v">${esc(v)}</span>` : ""}${sub ? `<small class="${warn ? "warn" : good ? "good" : ""}">${esc(sub)}</small>` : ""}</span>`;
+    if (on) hint = line;
     return `<div class="xmode ${k}${on ? " on" : ""}"><button type="button" class="xmb" data-sched="st-${k}" role="radio" aria-checked="${on}"${dis}>`
       + `<span class="ic">${uiIcon(MODE_ICON[k], 22)}</span><span class="xnm"><b>${esc(t(`x.st.${k}`))}</b>${line}</span>`
       + `<span class="xrd" aria-hidden="true">${uiIcon("check", 13)}</span></button></div>`;
-  }).join("") + "</div>" + choiceOpts(P, m, chosen) + chargerNote(P, m) + autoNote(P, m);
+  }).join("") + "</div>";
+  // Compact: the tiles as one switch, its options beside it, and what the chosen way does once.
+  if (P._carCompact) return `<div class="xcrow">${tiles}${choiceOpts(P, m, chosen)}</div>${hint ? `<p class="xchint">${hint}</p>` : ""}` + chargerNote(P, m) + autoNote(P, m);
+  return tiles + choiceOpts(P, m, chosen) + chargerNote(P, m) + autoNote(P, m);
 }
 
 // At the foot of each tile its options, without a label: for smart what it puts first and whether
@@ -531,7 +536,7 @@ export const carTab = (P) => (P._xTab === "set" || P._xTab === "sess" ? P._xTab 
 function tabBar(P) {
   // Folded, no tab is open: a click on the open tab or on the arrow folds and unfolds.
   const cur = carTab(P), fold = !!P._xFold;
-  return `<div class="xtabs${fold ? " fold" : ""}" role="tablist" aria-label="${esc(t("tab.car"))}">` + TABS.map(([k, l, ic]) => `<button type="button" role="tab" class="xtab" id="xt-${k}" data-x="tab-${k}" aria-selected="${!fold && cur === k}" aria-controls="${k === "set" ? "carset" : "xtp"}" tabindex="${cur === k ? 0 : -1}">${uiIcon(ic, 20)}<span>${esc(t(l))}</span></button>`).join("")
+  return `<div class="xtabs${fold ? " fold" : ""}" role="tablist" aria-label="${esc(t("tab.car"))}">` + TABS.map(([k, l, ic]) => `<button type="button" role="tab" class="xtab" id="xt-${k}" data-x="tab-${k}" aria-selected="${!fold && cur === k}" aria-controls="${k === "set" ? "carset" : "xtp"}" tabindex="${cur === k ? 0 : -1}"${P._carCompact ? ` title="${esc(t(l))}"` : ""}>${uiIcon(ic, 20)}<span>${esc(t(l))}</span></button>`).join("")
     + `<button type="button" class="xfold" data-x="fold" aria-expanded="${!fold}" aria-controls="xtp carset" aria-label="${esc(t(fold ? "x.tab.open" : "x.tab.close"))}" title="${esc(t(fold ? "x.tab.open" : "x.tab.close"))}">${uiIcon("chev", 18)}</button></div>`;
 }
 
@@ -907,7 +912,7 @@ function viewB(P, ev, sc, m) {
     data = freeRows(P, m, ev);
   } else {
     const h = headline(P, m);
-    title = sentence(P, m, h.text, false); detail = h.sub || ""; data = nx ? null : freeRows(P, m, ev);
+    title = sentence(P, m, h.text, false); detail = P._carCompact ? "" : h.sub || ""; data = nx ? null : freeRows(P, m, ev);
   }
   // What happens right now, right under the sentence: charging with its power and where it comes from, or
   // waiting with the sun against its start threshold. The solar control's waits (before and after) as text.
@@ -918,11 +923,13 @@ function viewB(P, ev, sc, m) {
     const kw = (v) => `${(v / 1000).toLocaleString(m.lc, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kW`;
     const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
     const minTxt = (sec) => P._dur(Math.round(sec / 60));
-    let wait = "";
+    let wait = "", isRules = false;
     if (w > 100 && dl?.post != null) wait = t("car.live.post", { t: mmss(dl.post) });
     else if (w <= 100 && solar && dl?.pre != null) wait = t("car.live.pre", { t: mmss(dl.pre) });
-    else if (w <= 100 && solar && dl && sun < need) wait = t("car.live.rules", { a: minTxt(dl.start), b: minTxt(dl.stop) });
-    const waitP = wait ? `<p class="xlmsg">${esc(wait)}</p>` : "";
+    else if (w <= 100 && solar && dl && sun < need) wait = t("car.live.rules", { a: minTxt(dl.start), b: minTxt(dl.stop) }), isRules = true;
+    const rules = isRules && P._carCompact; // compact: the solar waits are explained behind the (i)
+    const waitP = wait && !rules ? `<p class="xlmsg">${esc(wait)}</p>` : "";
+    const cmpEnd = P._carCompact ? `<span class="xlst">${esc(t("car.live.start", { need: kw(need) }))}${rules ? info(esc(wait), t("fc.title")) : ""}</span>` : "";
     if (w > 100) {
       const src = ev.src, price = P._data.price, since = cur?.start ? m.hm(cur.start) : "";
       const sub = [cur?.kwh > 0 ? `${P._kwh(cur.kwh, 1)}${since ? ` ${t("car.live.since", { at: since })}` : ""}` : "", price != null ? ct(price, m.lc) : ""].filter(Boolean).join(" · ");
@@ -936,14 +943,14 @@ function viewB(P, ev, sc, m) {
       const from = !enough && !wait && p0.pv_first ? `<p class="xlmsg">${esc(t("car.live.from", { when: whenText(p0.pv_first) }))}</p>` : "";
       // The threshold and the waits are those of "sun only": with another mode they would mislead.
       live = !solar ? `<div class="xlv"><div class="xlbig"><b class="off">${esc(kw(0))}</b><span>${esc(t("car.live.none"))}</span></div></div>`
-        : `<div class="xlv"><div class="xlbig"><b class="off">${esc(kw(0))}</b><span>${esc(t(enough ? "car.live.starting" : "car.live.idle", { x: kw(sun) }))}</span></div>`
+        : `<div class="xlv"><div class="xlbig"><b class="off">${esc(kw(0))}</b><span>${esc(t(enough ? "car.live.starting" : "car.live.idle", { x: kw(sun) }))}</span>${cmpEnd}</div>`
         + `<div class="xlgauge"><i class="${enough ? "ok" : ""}" style="width:${fill.toFixed(1)}%"></i><u style="left:60%"></u></div>`
-        + `<div class="xlgl"><span>${esc(t("car.live.sun", { x: kw(sun) }))}</span><span>${esc(t("car.live.start", { need: kw(need) }))}</span></div>${waitP}${from}</div>`;
+        + (P._carCompact ? "" : `<div class="xlgl"><span>${esc(t("car.live.sun", { x: kw(sun) }))}</span><span>${esc(t("car.live.start", { need: kw(need) }))}</span></div>`) + `${waitP}${from}</div>`;
     }
   }
   let view = "", more = "";
   if (data) {
-    const strip = P._fcStyle === "strip";
+    const strip = P._fcStyle === "strip" || !!P._carCompact;
     planHover(P, m, data.rows, data.o);
     view = strip && !P._fcOpen ? planStrip(P, m, data.rows, data.o) : planChart(P, m, data.rows, data.o);
     if (strip) more = `<button type="button" class="xmore" data-x="fcmore" aria-expanded="${!!P._fcOpen}">${esc(t(P._fcOpen ? "fc.less" : "fc.more"))}${uiIcon("chev", 16)}</button>`;
@@ -1320,4 +1327,40 @@ export const CARX_STYLE = `
 @media (max-width:960px){.xcols{grid-template-columns:minmax(0,1fr)}.xright{border-left:0;padding-left:0;border-top:1px solid var(--rule)}}
 @media (max-width:600px){.xday .dt{display:none}.xday .dt2{display:inline}.xday em.xcal2{display:none}.xdays{gap:4px}.xday b{font-size:12px}.xday em{font-size:11px}.xed .xrow,.xed .xgoal{width:100%}.xed{row-gap:10px}.xplot{height:96px}
   .xtab{font-size:13px}.xtab svg{display:none}}
+/* Compact car card (a choice of this device): the same content in less height. The tiles become
+   one switch, the tabs icon buttons at the top right, the live line and the chart get slimmer. */
+.cmp .xtop{position:relative}
+.cmp .carh .cico{width:34px;height:34px;border-radius:10px}.cmp .carh .cico svg{width:20px;height:20px}
+.cmp .carn{padding-right:150px}.cmp .carn h3{font-size:19px}
+.cmp .xhero{margin:2px 14px 8px}.cmp .xhero .xn{font-size:23px}.cmp .xhero .xn u{font-size:14px}.cmp .xhero .apx{font-size:16px}.cmp .xhero .km{font-size:13px}.cmp .xwhen b{font-size:14px}
+.cmp .cbar{height:14px;margin-top:6px;margin-bottom:10px}.cmp .cbar.marks{margin-bottom:28px}.cmp .cbar.two{margin-bottom:44px}
+.cmp .xfc{padding:6px 12px 6px}
+.cmp .xlv{margin:4px 0 2px}.cmp .xlbig{gap:8px}.cmp .xlbig b{font-size:18px}
+.cmp .xlst{margin-left:auto;display:inline-flex;align-items:center;gap:2px;font-size:12px}.cmp .xlst .info{margin-block:-8px}
+.cmp .xlgauge{height:6px;margin-top:4px;border-radius:3px}.cmp .xlgauge i{border-radius:3px}.cmp .xlgauge u{top:-3px;bottom:-3px}
+.cmp .xcrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:10px}
+.cmp .xmodes{display:inline-flex;flex:none;gap:2px;margin:0;padding:3px;border-radius:12px;background:var(--surface-alt)}
+.cmp .xmode{border:0;border-radius:9px;background:none;box-shadow:none}
+.cmp .xmode.on{background:var(--hue);box-shadow:none}
+.cmp .xmode:has(.xmb:hover:not(:disabled)):not(.on){background:var(--surface);box-shadow:none}
+.cmp .xmb{min-height:34px;padding:4px 14px 4px 10px;gap:6px;border-radius:9px;color:var(--mute)}
+.cmp .xmode.on .xmb{color:var(--surface)}
+.cmp .xmode .ic,.cmp .xmode.on .ic{width:auto;height:auto;border-radius:0;background:none;box-shadow:none;color:inherit}.cmp .xmode .ic svg{width:16px;height:16px}
+.cmp .xmode b{font-size:14px;font-weight:600}
+.cmp .xmode .ln,.cmp .xmode .xrd{display:none}
+.cmp .xopts{flex:1 1 260px;margin:0;padding:0;border:0;background:none;gap:6px 8px}
+.cmp .xopg{flex:1 1 200px}.cmp .xsw button{min-height:30px;padding:2px 8px}
+.cmp .xchint{margin:6px 2px 0;font-size:13px;color:var(--mute)}.cmp .xchint .ln{display:inline-flex;flex-wrap:wrap;gap:0 8px}.cmp .xchint .v{font-weight:600;color:var(--ink)}.cmp .xchint small{font-size:13px}.cmp .xchint small.warn{color:var(--warnc)}.cmp .xchint small.good{color:var(--ok);font-weight:600}
+.cmp .xtabs{position:absolute;top:2px;right:0;display:flex;gap:4px;margin:0;border:0}
+.cmp .xtab{width:34px;height:34px;min-height:0;padding:0;margin:0;border:1px solid var(--rule);border-radius:10px;background:var(--surface)}
+.cmp .xtab svg{width:18px;height:18px}
+.cmp .xtab span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.cmp .xtab[aria-selected=true]{border-color:color-mix(in srgb,var(--ev) 55%,var(--rule));background:color-mix(in srgb,var(--ev) 12%,var(--surface))}
+.cmp .xfold{width:34px;height:34px;margin-left:0}
+.cmp .xhow{margin-top:10px;padding-top:0;border-top:0}.cmp .xhow .xcrow{margin-top:0}
+/* Phone: the switch takes the full width; the tile form of the phone does not apply here. */
+@media (max-width:600px){.cmp .carn{padding-right:146px}.cmp .xtabs{gap:3px}.cmp .xtab svg{display:block}
+.cmp .xmodes{flex:1 1 100%}.cmp .xmode{display:block;flex:1 1 0;min-width:0}
+.cmp .xmb,.cmp .xmode.on .xmb{flex-direction:row;justify-content:center;gap:5px;min-height:36px;padding:4px 6px;border:0;border-radius:9px;background:none;box-shadow:none}
+.cmp .xmode .xnm{flex:0 1 auto}.cmp .xmode b{font-size:13px}.cmp .xopts{padding:0}}
 `;

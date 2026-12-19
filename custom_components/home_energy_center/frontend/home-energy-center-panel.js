@@ -29,6 +29,8 @@ const SCHEMES = ["zeitarchiv", "home_assistant", "modern"];
 const MODE_KEY = "home-energy-center-mode";
 const FOLD_KEY = "home-energy-center-car-tabs-folded";
 const IDLE_KEY = "home-energy-center-log-idle-hidden";
+// The car card in full or compact form, a choice of this device.
+const CARV_KEY = "home-energy-center-car-view";
 const MODES_LOOK = ["auto", "light", "dark"];
 // The integration's icon (brand/icon.png) as a vector, so it stays sharp in the menu bar.
 const LOGO = (id) => `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#173839"/><stop offset="1" stop-color="#0B2025"/></linearGradient></defs>`
@@ -558,6 +560,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     this._fcStyle = localStorage.getItem(FC_KEY) === "strip" ? "strip" : "chart";
     this._xFold = localStorage.getItem(FOLD_KEY) === "1"; // the tabs' content folded away
     this._hideIdle = localStorage.getItem(IDLE_KEY) === "1"; // the log without the entries outside any charge
+    this._carCompact = localStorage.getItem(CARV_KEY) === "compact";
     this._hv = {}; // hover read-outs of the charts, by the key in their data-hv attribute
     this._idx = null; // selected hour index, null = live
     this._histAt = 0;
@@ -991,6 +994,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       + `<div class="lookb"><span class="ll" id="lookv">${esc(t("flow.title"))}</span><div class="seg" role="group" aria-labelledby="lookv">${["tiles", "ribbons", "list"].map((v) => `<button type="button" data-view="${v}" aria-pressed="${v === this._view}">${esc(t(`view.${v}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"${matchMedia("(prefers-reduced-motion: reduce)").matches ? " hidden" : ""}><span class="ll" id="lookmo">${esc(t("view.motion"))}</span><div class="seg" role="group" aria-labelledby="lookmo">${[["on", !this._paused], ["off", this._paused]].map(([k, is]) => `<button type="button" data-motion="${k}" aria-pressed="${is}">${esc(t(`set.${k}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"><span class="ll" id="lookf">${esc(t("fc.title"))}</span><div class="seg" role="group" aria-labelledby="lookf">${["chart", "strip"].map((v) => `<button type="button" data-fc="${v}" aria-pressed="${v === this._fcStyle}">${esc(t(`fc.${v}`))}</button>`).join("")}</div></div>`
+      + `<div class="lookb"><span class="ll" id="lookcv">${esc(t("carv.title"))}</span><div class="seg" role="group" aria-labelledby="lookcv">${["full", "compact"].map((v) => `<button type="button" data-carv="${v}" aria-pressed="${(v === "compact") === this._carCompact}">${esc(t(`carv.${v}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"><span class="ll" id="lookc">${esc(t("scheme.colors"))}</span><div class="seg" role="group" aria-labelledby="lookc">${SCHEMES.map((k) => `<button type="button" data-scheme="${k}" aria-pressed="${k === scheme}">${esc(t(`scheme.${k}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"><span class="ll" id="looks">${esc(t("look.title"))}</span><div class="seg" role="group" aria-labelledby="looks">${LOOKS.map((k) => `<button type="button" data-look="${k}" aria-pressed="${k === this._look()}">${esc(t(`look.${k}`))}</button>`).join("")}</div><p>${esc(t("look.note"))}</p></div>`
       + `<div class="lookb"><span class="ll" id="lookm">${esc(t("scheme.mode"))}</span><div class="seg" role="group" aria-labelledby="lookm">${MODES_LOOK.map((k) => `<button type="button" data-mode-look="${k}" aria-pressed="${k === this._mode()}">${esc(t(`scheme.m.${k}`))}</button>`).join("")}</div><p>${esc(t("scheme.note"))}</p></div></details>`;
@@ -1011,6 +1015,14 @@ class HomeEnergyCenterPanel extends HTMLElement {
         localStorage.setItem(FC_KEY, this._fcStyle);
         press("data-fc", f);
         this._update();
+        return;
+      }
+      const cv = e.target.closest("[data-carv]");
+      if (cv) {
+        this._carCompact = cv.dataset.carv === "compact";
+        localStorage.setItem(CARV_KEY, cv.dataset.carv);
+        press("data-carv", cv);
+        if (this._data) this._renderCar();
         return;
       }
       const mot = e.target.closest("[data-motion]");
@@ -2735,6 +2747,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
   _renderCar() {
     const ev = this._data.ev, car = this.shadowRoot.getElementById("car");
     car.hidden = !ev?.schedule;
+    car.classList.toggle("cmp", !!this._carCompact);
     if (!ev?.schedule) return;
     const carx = this.shadowRoot.getElementById("carx");
     this._put(carx, renderCarX(this, ev, ev.schedule));
