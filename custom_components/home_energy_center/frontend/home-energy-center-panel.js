@@ -211,6 +211,19 @@ button.kpi:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .chart rect.bd.fut{fill:var(--mute);opacity:.08}#day>.rest{margin:12px 0 0}
 .per .step b .ls{display:none}
 @media (max-width:600px){.dpick{min-width:0}.dpick .lf{display:none}.dpick .ls{display:inline}.cal{left:0;transform:none;width:min(300px,calc(100vw - 48px))}.per{gap:8px}.per .view{flex:1 0 100%}.per .view button{flex:1;justify-content:center}.per .pc{flex:1 0 100%;flex-wrap:wrap;justify-content:space-between;gap:8px}.per .seg:not(.view){flex:1 1 auto;display:flex}.per .seg:not(.view) button{flex:1;justify-content:center;padding-inline:6px}.per .step{gap:0;flex:none}.per .step b{min-width:0}.per .step b .lf{display:none}.per .step b .ls{display:inline}#bi .stats>:last-child:nth-child(odd){grid-column:1/-1}}
+/* Phones: Bilanz/Tarifvergleich as slim tabs, the period as a small switch, then the date on the left with both arrows on the right. */
+@media (max-width:600px){
+  .per{gap:12px}
+  .per .view{display:flex;gap:0;padding:0;background:none;border:0;border-bottom:1px solid var(--rule);border-radius:0;overflow:visible}
+  .per .view button{min-height:42px;margin-bottom:-1px;border-radius:0;border-bottom:2px solid transparent;background:none;box-shadow:none;font-size:15px}
+  .per .view button[aria-pressed=true]{background:none;box-shadow:none;border-bottom-color:var(--ink)}
+  .per .pc{flex-direction:column;align-items:stretch;gap:6px}
+  .per .pc .seg{order:-1;flex:none;align-self:flex-start;display:inline-flex}
+  .per .pc .seg button{flex:none;min-height:36px;padding-inline:12px;font-size:13.5px}
+  .per .step{width:100%}.per .step .dpick{order:-1;margin-right:auto;padding-left:0;text-align:left;font-size:16px}
+  .per .dpick .lf{display:inline}.per .dpick .ls{display:none}
+  .per .pc>b{font-size:16px}
+}
 #map,#ribbons{width:100%}
 ${TILE_STYLE}
 ${RIBBON_STYLE}
