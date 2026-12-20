@@ -1076,7 +1076,9 @@ function viewB(P, ev, sc, m) {
   const lead = title || st;
   const now = [st ? `<b>${esc(st.head)}</b>` : "", rest ? (lead ? `<span class="xdet">${rest}</span>` : rest) : "", chip ? `<span class="xchipok">${esc(chip)}</span>` : ""].filter(Boolean).join(" ");
   const about = (lead && rest ? `<p class="xdetp">${rest}</p>` : "") + esc(t("sched.about"));
-  const fc = `<div class="xfc"><div class="xfch">${title ? `<h2 class="xans">${title}</h2> ` : ""}<span role="status">${now}</span> ${info(about, t("fc.car"))}</div>`
+  // Nothing to say and nothing planned (the wallbox by hand, no departure): a phone leaves the box out, the note above explains.
+  const bare = !now && !live && !notes;
+  const fc = `<div class="xfc${bare ? " bare" : ""}"><div class="xfch">${title ? `<h2 class="xans">${title}</h2> ` : ""}<span role="status">${now}</span> ${info(about, t("fc.car"))}</div>`
     + live + view + notes + more + "</div>";
   const top = `<div class="xtop">${head(P, ev, sc, m, !!bar)}${bar}${ohint}${P._carCompact ? how : ""}${fc}${nx && !bar ? q2 : ""}${P._carCompact ? "" : how}${tabBar(P, m)}</div>`;
   let body;
@@ -1533,7 +1535,7 @@ export const CARX_STYLE = `
   .cmp .xtop>.xhow{margin:14px 0 0}
   .cmp .xmb,.cmp .xmode.on .xmb{padding:4px 3px;gap:4px}
   .cmp .xdet{display:none}.cmp .xdetp{display:block;margin:0 0 8px;color:var(--ink)}
-  .cmp .xstrip.empty,.cmp .xlgauge.zero{display:none}
+  .cmp .xstrip.empty,.cmp .xlgauge.zero{display:none}.cmp .xfc.bare:has(.xstrip.empty),.cmp .xfc.bare:not(:has(.xmore)){display:none}
   .cmp .xfc{margin-top:12px;padding:10px 12px}
 }
 /* Phones: a smaller, solid handle with a white ring, so it stands out on the filled and the empty part of the bar
