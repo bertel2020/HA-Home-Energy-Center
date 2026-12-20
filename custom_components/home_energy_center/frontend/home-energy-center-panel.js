@@ -1191,7 +1191,15 @@ class HomeEnergyCenterPanel extends HTMLElement {
       }
       else if (a === "nav") { if (this._stepSheet(Number(b.dataset.d))) this.shadowRoot.querySelector(`.sheet .snav[data-d="${b.dataset.d}"]`)?.focus({ preventScroll: true }); }
       else if (a === "ahead") this._openSheet(b.dataset.k);
-      else if (a === "nopen") { this._notices(false); this._openSheet(b.dataset.k); }
+      else if (a === "nopen") {
+        this._notices(false);
+        const tab = b.dataset.k.startsWith("tab:") && b.dataset.k.slice(4);
+        if (!tab) this._openSheet(b.dataset.k);
+        else {
+          if (this._sheetK) this._closeSheet();
+          this._go(tab);
+        }
+      }
       else if (a === "sheetback") { this._sheetK = this._sheetTrail.pop(); this._renderSheet(); this.shadowRoot.querySelector(".sheet .sbd").scrollTop = 0; this.shadowRoot.querySelector(`.sheet [data-act=${this._sheetTrail.length ? "sheetback" : "close"}]`)?.focus({ preventScroll: true }); }
       else if (a === "station") { if (b.closest(".sheet") && this._sheetK) (this._sheetTrail ??= []).push(this._sheetK); this._sheetK = b.dataset.k; this._renderSheet(); this.shadowRoot.querySelector(".sheet .sbd").scrollTop = 0; this.shadowRoot.querySelector(".sheet [data-act=close]")?.focus({ preventScroll: true }); }
       else if (a === "editgroup") { this._go("einstellungen"); this._settings.openGroup(b.dataset.g); }
@@ -2133,7 +2141,9 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const own = (k) => (this._station(k) ? k : null);
     if (kind === "event") return x.id.startsWith("bat_") ? own("bat") : x.id.startsWith("bal_") ? own("bal") : /^(ev_|sched_)/.test(x.id) && x.id !== "ev_foreign" ? own("ev") : null;
     if (kind === "tip") return x.id === "long_run" ? this._stationBy((s) => s.id && s.id === p.id)?.k || null : x.id === "base_high" || x.id === "usage_high" ? "td:house" : null;
-    if (x.id === "ev_over_max" || x.id === "soc_old") return own("ev");
+    // The car: its sheet on "Jetzt" when it has one there, else its page ("tab:auto"); an old level always leads to the page.
+    if (x.id === "soc_old") return "tab:auto";
+    if (x.id === "ev_over_max") return own("ev") || "tab:auto";
     if (x.id === "pv_huge") return "td:pv";
     if (x.id === "storage_full_charging" || x.id === "battery_fault") return this._stationBy((s) => s.label === p.name)?.k || null;
     return null;
