@@ -438,8 +438,8 @@ function choiceOpts(P, m, k, pop = false) {
 function choiceSum(P, m, k) {
   const set = P._data?.ev?.schedule?.settings || {};
   if (k === "smart") {
-    const parts = [m.prefers.length > 1 ? t(`x.pref.${m.prefer}`) : "", m.choice === "single" ? t("x.opt.once") : ""].filter(Boolean);
-    return parts.join(" · ") || t("x.opt.always");
+    // What it puts first, even when that is the only way left (no departure, or a flat price: then the sun).
+    return [t(`x.pref.${m.prefer}`), m.choice === "single" ? t("x.opt.once") : ""].filter(Boolean).join(" · ");
   }
   const speed = m.slowKw != null || m.own ? t(`x.spd.${m.speed || "fast"}`) : "";
   return [speed, set.by_amount ? P._kwh(P._svVal("kwh", set.amount_kwh ?? 10), 0) : t("x.amt.goal")].filter(Boolean).join(" · ");
