@@ -2616,7 +2616,16 @@ async def test_balcony_battery_takes_the_mode_while_the_output_reads_unknown(fix
     hass.states.async_set("number.bank_load", "0", {**W, "min": 0, "max": 800, "step": 10})
     await hass.async_block_till_done()
     await coord.async_bank_tick()
-    assert not coord.payload()["sources"]["balcony"]["bank"]["dry"]
+    bank = coord.payload()["sources"]["balcony"]["bank"]
+    assert not bank["dry"]
+    # Handed back to smartmeter while a roof system is mapped: the bank's own meter may read the house, so a warning.
+    assert bank["leave"] == "smartmeter" and bank["leave_meter"]
+    await coord.async_set_bank({"fallback": "keep"})
+    bank = coord.payload()["sources"]["balcony"]["bank"]
+    assert bank["leave"] is None and not bank["leave_meter"]
+    coord.conf["pv_power"] = []
+    await coord.async_set_bank({"fallback": None})
+    assert not coord.payload()["sources"]["balcony"]["bank"]["leave_meter"]
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 

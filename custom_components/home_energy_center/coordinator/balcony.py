@@ -14,7 +14,7 @@ from homeassistant.util import dt as dt_util
 from ..const import (
     DEFAULT_BATTERY_RESERVE, CONF_NAMES, BANK_FORECAST_S, BANK_SHARE, CONF_BALCONY_CAPACITY, CONF_BALCONY_EFFICIENCY,
     CONF_BALCONY_FAULT, CONF_BALCONY_FORECAST, CONF_BALCONY_MAX_DISCHARGE, CONF_BALCONY_MAX_SOC, CONF_BALCONY_MODE, CONF_BALCONY_OUTPUT,
-    CONF_BALCONY_PV, CONF_BALCONY_RESERVE, CONF_BALCONY_SOC, CONF_BALCONY_SUN, CONF_BALCONY_TEMP,
+    CONF_BALCONY_PV, CONF_BALCONY_RESERVE, CONF_EV_POWER, CONF_PV_POWER, CONF_BALCONY_SOC, CONF_BALCONY_SUN, CONF_BALCONY_TEMP,
 )
 from ..bank import BankHour, control_option, decide as bank_decide, full_level, let_go_option, plan_day, plan_rows
 from .. import notes, noxcast
@@ -285,13 +285,22 @@ class BalconyMixin:
         """The control's side of the panel state."""
         sc = self.sched
         ctl, opts = self.bank_options()
+        leave = let_go_option(sc.get("bank_fallback"), sc.get("bank_prior"), ctl, opts)
         return {
             "dry": not self._bank_live(), "on": bool(sc.get("bank_on")), "foreign": sc.get("bank_foreign"),
             "can": self.bank_can_control(), "ctl_option": ctl, "options": opts, "fallback": sc.get("bank_fallback"),
             "day": bool(sc.get("bank_day")),
-            "prior": sc.get("bank_prior"), "leave": let_go_option(sc.get("bank_fallback"), sc.get("bank_prior"), ctl, opts),
+            "prior": sc.get("bank_prior"), "leave": leave, "leave_meter": bool(leave) and self._bank_meter_risk(),
             "fail": self._bank_fail, "release": bool(sc.get("bank_release")),
         }
+
+    def _bank_meter_risk(self) -> bool:
+        """Handed back, the bank goes by its own meter (smartmeter mode on the Anker Solarbank). Where the
+        house also has a roof system or a wallbox, that meter often sits behind them and reads the house's
+        use, not the grid: the bank then discharges by day while the roof exports, and into the car at night."""
+        c = self.conf
+        roof = [e for e in (c.get(CONF_PV_POWER) or []) if e and e != c.get(CONF_BALCONY_PV)]
+        return bool(roof or c.get(CONF_EV_POWER))
 
     async def _async_bank_drive(self, target_w: float, out_max: float) -> None:
         c, mono = self.conf, time.monotonic()

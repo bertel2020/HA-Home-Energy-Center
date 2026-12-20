@@ -3744,7 +3744,8 @@ class HomeEnergyCenterPanel extends HTMLElement {
       const day = `<div class="row"><div><b>${esc(t("bank.day.label"))}</b><small>${esc(t(k.day ? "bank.day.on" : "bank.day.off"))}</small></div>`
         + `<button type="button" class="sw" role="switch" aria-checked="${k.day ? "true" : "false"}" aria-label="${esc(t("bank.day.label"))}" data-act="bank-day"></button></div>`;
       const sel = `<label class="row"><div><b>${esc(t("bank.fb.label"))}</b><small>${esc(t("bank.fb.hint"))}</small></div><select data-bank-fb>${opts.map(([v, l]) => `<option value="${esc(v)}"${(k.fallback || "") === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
-      ctl = `<div class="bset">${day}${sel}</div><div class="bgo">${btn}${!k.on && !k.foreign ? `<span>${esc(t("bank.go.dry"))}</span>` : ""}</div>`;
+      const meter = k.leave_meter ? `<p class="warn">${esc(t("bank.fb.meter", { x: k.leave }))}</p>` : "";
+      ctl = `<div class="bset">${day}${sel}${meter}</div><div class="bgo">${btn}${!k.on && !k.foreign ? `<span>${esc(t("bank.go.dry"))}</span>` : ""}</div>`;
     } else if (!k.can && k.output_id) {
       ctl = `<p class="fine">${esc(t("bank.cannot"))}</p>`;
     }
