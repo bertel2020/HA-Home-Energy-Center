@@ -771,9 +771,8 @@ function head(P, ev, sc, m, bar) {
   if (on) state += ` · ${P._fmt(ev.w)}`;
   const parts = [state, !bar && m.soc != null ? `${est ? "≈ " : ""}${pct(m.soc)}` : "", !bar && p.km_now != null ? `${p.km_now.toLocaleString(m.lc)} km` : "",
     !bar && m.soc == null && ev.amount ? t("x.amt.noSoc") : ""].filter(Boolean);
-  // Where the level comes from: estimated since a reading, or a reading over an hour old.
-  const old = si && Date.now() - new Date(si.at).getTime() > 3600e3;
-  const src = !si ? "" : est ? t("car.socFrom", { p: pct(si.measured), at: m.tm(si.at), name: si.name }) : old ? t("car.socOld", { at: m.tm(si.at), name: si.name }) : "";
+  // Where the level comes from, when it is estimated since a reading. A reading over an hour old is a notice in the bell.
+  const src = est ? t("car.socFrom", { p: pct(si.measured), at: m.tm(si.at), name: si.name }) : "";
   // Another car at the wallbox (a guest's): the own car's level does not count, for this one charge.
   const other = !!sc?.settings?.other_car, plugged = p.state === "plugged" || p.state === "charging";
   const swap = m.admin && (other || (plugged && si)) ? `<button type="button" class="xother" data-sched="other-${other ? 0 : 1}" aria-pressed="${other}">${esc(other ? t("x.other.back", { name: ev.name }) : t("x.other.ask"))}</button>` : "";

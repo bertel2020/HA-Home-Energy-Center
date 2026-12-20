@@ -1508,9 +1508,14 @@ class HomeEnergyCenterPanel extends HTMLElement {
     return { gridNa, stale: (d.stale || []).length > 0 || gridNa };
   }
 
-  // A lost connection, as a finding for the bell next to the data check from the server.
+  // A lost connection, and a car level read over an hour ago, as findings for the bell next to the data check from the server.
   _liveIssues() {
-    return this._error ? [{ id: "noconn", level: "error", p: { err: this._error } }] : [];
+    if (this._error) return [{ id: "noconn", level: "error", p: { err: this._error } }];
+    const si = this._data?.ev?.soc_info;
+    if (!si || si.estimated || Date.now() - new Date(si.at).getTime() <= 3600e3) return [];
+    const timeZone = this._haTz(), d = new Date(si.at), hm = d.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone });
+    const at = this._sameDay(d, new Date()) ? hm : `${d.toLocaleDateString(this._lang, { weekday: "short", timeZone })} ${hm}`;
+    return [{ id: "soc_old", level: "warn", p: { at, name: si.name } }];
   }
 
   // What the car does right now, on its tab in the top and the bottom bar.
@@ -2128,7 +2133,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const own = (k) => (this._station(k) ? k : null);
     if (kind === "event") return x.id.startsWith("bat_") ? own("bat") : x.id.startsWith("bal_") ? own("bal") : /^(ev_|sched_)/.test(x.id) && x.id !== "ev_foreign" ? own("ev") : null;
     if (kind === "tip") return x.id === "long_run" ? this._stationBy((s) => s.id && s.id === p.id)?.k || null : x.id === "base_high" || x.id === "usage_high" ? "td:house" : null;
-    if (x.id === "ev_over_max") return own("ev");
+    if (x.id === "ev_over_max" || x.id === "soc_old") return own("ev");
     if (x.id === "pv_huge") return "td:pv";
     if (x.id === "storage_full_charging" || x.id === "battery_fault") return this._stationBy((s) => s.label === p.name)?.k || null;
     return null;
