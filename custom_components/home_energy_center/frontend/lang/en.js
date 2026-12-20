@@ -173,7 +173,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "hl.import": ({ x }) => `The home draws ${x} from the grid`,
   "hl.self": ({ x }) => `The home powers itself with ${x}`,
   "kpi.houseFc": "Home, expected", "kpi.houseAvg": "Home, average", "kpi.own": "Own power", "kpi.ownNow": "Own power now", "kpi.gridFc": "Grid, expected",
-  "kpi.gridIn": "Grid import", "kpi.feedEarns": "Feed-in income", "kpi.costNow": "Costs now", "kpi.perHour": ({ x }) => `${x} per hour`, "kpi.surplus": "Surplus",
+  "kpi.gridIn": "Grid import", "kpi.feedEarns": "Feed-in income", "kpi.costNow": "Costs now", "kpi.perHour": ({ x }) => `${x} per hour`, "kpi.surplus": "Surplus", "kpi.sNow": "now", "kpi.sToday": "today",
   "hv.costNow": "What the power from the grid costs per hour right now", "hv.feedEarns": "What feeding in earns per hour right now",
   "hv.ownNow": "How much of the home's use solar and the battery cover right now", "hv.surplus": "Solar power the home doesn't need right now",
   "hv.ownToday": "Share of today's use from solar and the battery. Opens the balance.",
