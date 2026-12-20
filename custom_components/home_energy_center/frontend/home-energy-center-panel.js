@@ -539,9 +539,13 @@ ${SETTINGS_STYLE}
   /* Phones: the plan page's sentence stays for screen readers only; the cards below show the same sun and prices. */
   .phead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);margin:0}
   /* Phones: sentence and key figures stay for screen readers only; the house sheet has the same figures.
-     Live, nothing else is left in the row, so it goes (with the legend button); a moment from the timeline keeps its hour. */
+     Live, only the legend button is left in the row: it moves below the tiles, at the right, so the tiles start at the card's top.
+     A moment from the timeline keeps its hour (and the button beside it). */
   .flow #head.hl,.flow .fhead:has(#head.hl) .kpis{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;padding:0}
-  .flow .fhead:has(#head.hl):has(#fwhen[hidden]){margin:0;min-height:0}.flow .fhead:has(#head.hl):has(#fwhen[hidden])>.info{display:none}
+  .flow:has(.fhead #head.hl):has(#fwhen[hidden]){display:flex;flex-direction:column}
+  .flow:has(.fhead #head.hl):has(#fwhen[hidden])>*{order:2}.flow:has(.fhead #head.hl):has(#fwhen[hidden])>#map{order:0}
+  .flow .fhead:has(#head.hl):has(#fwhen[hidden]){order:1;margin:4px 0 0;min-height:0;justify-content:flex-end}
+  .flow .fhead:has(#head.hl):has(#fwhen[hidden])>.info{position:static}
   /* The chips can still take the keyboard focus (one opens the balance): then they show, like a skip link. */
   .flow .fhead:has(#head.hl) .kpis:focus-within{position:static;width:auto;height:auto;overflow:visible;clip:auto;white-space:normal;margin:0 0 10px}
   .chart svg{height:120px}
