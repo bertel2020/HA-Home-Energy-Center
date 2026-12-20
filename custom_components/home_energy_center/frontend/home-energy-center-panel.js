@@ -114,7 +114,12 @@ nav.links .nl[aria-current=page]::after{content:"";position:absolute;left:0;righ
 :host([compact]) nav.links{display:none}
 :host([compact]) .bnav{position:sticky;bottom:0;z-index:6;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,160px);justify-content:center;height:var(--bnav);box-sizing:border-box;padding-bottom:var(--hec-bottom);background:var(--surface);border-top:1px solid var(--rule)}
 .bnav .nl{flex-direction:column;justify-content:center;gap:3px;min-width:0;font-size:12px}
-.bnav .nl[aria-current=page]::before{content:"";position:absolute;left:22%;right:22%;top:-1px;height:2px;background:var(--accent);border-radius:0 0 2px 2px}
+/* The open page: a soft pill behind its icon and a line along the bottom of its cell. */
+.bnav .nl svg{box-sizing:content-box;width:20px;height:20px;padding:4px 16px;border-radius:16px;transition:background-color .15s}
+.bnav .nl[aria-current=page] svg{background:var(--accent-soft)}
+.bnav .nl[aria-current=page]::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--accent);border-radius:2px 2px 0 0}
+.bnav .ni .cardot{top:1px;right:12px}
+@media (prefers-reduced-motion:reduce){.bnav .nl svg{transition:none}}
 :host([compact]) .toast{bottom:calc(var(--bnav) + 16px)}
 :host([compact]) .savebar{bottom:calc(var(--bnav) + 8px)}
 :host([compact]) header{gap:4px;padding-right:8px}
