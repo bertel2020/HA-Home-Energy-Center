@@ -6,7 +6,7 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, setZone, getCurrency, getLang, getLocale, csvFormat, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }] =
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, setZone, getCurrency, getLang, getLocale, csvFormat, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }] =
   await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js")]);
 
 const PAUSE_KEY = "home-energy-center-trains-paused";
@@ -1416,7 +1416,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
       // Plugged in and the plan waits for its hours: the tile stays and says from when.
       const sc = d.ev.schedule, first = sc?.plan?.first;
       const waits = !(w > 0) && d.ev.connected !== false && sc?.auto && !sc.paused && sc.now?.why === "plan" && sc.now.mode === "off" && first
-        ? t("ev.waitsFrom", { at: this._schedWhen(first) }) : "";
+        ? waitText(this, sc) : "";
       // A plugged-in car stays a tile while it waits, with its charge level.
       const plugged = d.ev.connected === true && !(w > 0);
       const pill = w > 0 ? t("pill.charging") : "", caption = [plugged ? t("st.plugged") : "", soc, waits].filter(Boolean).join(", ");

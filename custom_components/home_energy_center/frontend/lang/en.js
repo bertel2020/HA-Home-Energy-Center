@@ -149,7 +149,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "ahead.sunToday": "Solar today", "ahead.sunTomorrow": "Tomorrow", "ahead.dear": "Priciest hours", "ahead.mostAt": ({ span }) => `most ${span}`, "ahead.poor": ({ x }) => `poor day ${x}`,
   "legend.label": "Colours and controls", "legend.hint": "The dot on a tile shows where its power comes from. Tap a tile or the distribution total for details.",
   "tiles.sources": "Solar, battery and grid", "tiles.destinations": "Consumers", "tiles.grpHouse": ({ x }) => `Home · ${x}`, "tiles.grpSur": ({ x }) => `Surplus · ${x}`, "hub.surplus": "of which surplus", "tiles.distribution": "Power distribution",
-  "tiles.distributed": "being distributed", "tiles.idle": "Inactive", "ev.waitsFrom": ({ at }) => `charges from ${at}`,
+  "tiles.distributed": "being distributed", "tiles.idle": "Inactive", "ev.waitsSpan": ({ from, to }) => `charges ${from}–${to}`, "ev.waitsFrom": ({ at }) => `charges from ${at}`,
   "tiles.moreIdle": ({ n, names }) => `${n} more: ${names}`, "tiles.own": ({ p }) => `${p} % own`,
   "hub.peekIn": ({ p }) => `supplies ${p} % of it`, "hub.peekOut": ({ p }) => `gets ${p} % of it`,
   "st.peak": ({ v }) => `Peak ${v}`, "st.batOf": ({ a, b }) => `${a} of ${b} kWh`, "st.meterOff": "Meter offline",

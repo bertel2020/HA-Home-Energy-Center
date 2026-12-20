@@ -32,6 +32,19 @@ function windows(slots) {
   return out;
 }
 
+// When the waiting car charges, for its tile on "Jetzt", in the card's words: the one window it
+// names ("Mo 01:00–05:00"), else where the first one starts.
+export function waitText(P, sc) {
+  const plan = sc?.state === "ok" ? sc.plan : null, wins = plan?.slots ? windows(plan.slots) : [];
+  const lc = P._lang, timeZone = P._haTz(), today = P._haNow().date;
+  const hm = (iso) => new Date(iso).toLocaleTimeString(lc, { hour: "2-digit", minute: "2-digit", timeZone });
+  const tm = (iso) => (P._haDate(iso) === today ? hm(iso) : `${new Date(iso).toLocaleDateString(lc, { weekday: "short", timeZone })} ${hm(iso)}`);
+  const first = wins[0]?.from || plan?.first;
+  if (!first) return "";
+  return plan.feasible && wins.length === 1 && wins[0].src !== "mix"
+    ? t("ev.waitsSpan", { from: tm(wins[0].from), to: hm(wins[0].to) }) : t("ev.waitsFrom", { at: tm(first) });
+}
+
 // Everything both views need, worked out once per render.
 function model(P, ev, sc) {
   const lc = P._lang, timeZone = P._haTz();
