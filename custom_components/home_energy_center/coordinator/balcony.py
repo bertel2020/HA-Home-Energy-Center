@@ -298,7 +298,9 @@ class BalconyMixin:
         ctl = self.bank_options()[0]
         mode = self._state(c[CONF_BALCONY_MODE])
         value, lo, factor = self._bank_output()
-        if mode is None or mode.state in (STATE_UNAVAILABLE, STATE_UNKNOWN) or value is None:
+        # The output may read unknown outside the control mode (the Anker Solarbank in smartmeter mode):
+        # the mode is still set, only the output waits for a reading.
+        if mode is None or mode.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
             return
         what = self._bank_watch.foreign(mono, value=value, mode=mode.state, control=ctl)
         if what:
@@ -314,6 +316,8 @@ class BalconyMixin:
                 if ok:  # wall clock and stored: a restart must not forget what is on its way
                     self.sched["bank_mode_sent"] = dt_util.utcnow().timestamp()
                     await self._store.async_save(self.sched)
+            return
+        if value is None:
             return
         if self.sched.get("bank_mode_sent"):
             self.sched["bank_mode_sent"] = None

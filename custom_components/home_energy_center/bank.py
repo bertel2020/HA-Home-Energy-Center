@@ -11,7 +11,8 @@ power it does not need for that. Without a peak in sight nothing is held back.
 
 The output setpoint, by priority:
 
-1. No sun: what the house needs from the grid, down to the reserve ("night", "reserve").
+1. No sun: what the house needs from the grid, down to the reserve ("night", "reserve"); by day
+   without ``day_use`` nothing ("keep").
 2. Sun: at least the solar power the plan does not charge with ("charge", "hold", "full").
 3. Sun, and the house takes power from the grid: that too, as solar power used at once saves
    more than solar power that goes through the battery ("direct"). Only if the battery may be
@@ -189,11 +190,14 @@ def decide(*, pv_w: float | None, output_w: float | None, grid_w: float | None, 
     if grid_w is not None:
         need = (output_w or 0.0) + grid_w - (0.0 if car_counts else max(0.0, ev_w or 0.0))
     above_reserve = soc > reserve + 0.5
+    full = soc >= full_soc
     if pv_w < NO_SUN_W:
         if not above_reserve or need is None:
             return Setpoint(0.0, "reserve" if not above_reserve else "night")
+        if not (day_use or sun_down or full):
+            # No sun on the modules by day (snow, thick cloud): still kept for the evening.
+            return Setpoint(0.0, "keep")
         return Setpoint(_clamp(need, out_max_w), "night")
-    full = soc >= full_soc
     charge = 0.0 if full else (pv_w if charge_w is None else min(pv_w, max(0.0, charge_w)))
     give, why = pv_w - charge, "full" if full else "charge" if charge >= pv_w - 1.0 else "hold"
     if need is not None and need > give + 1.0 and (day_use or sun_down or full):

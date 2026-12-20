@@ -2587,6 +2587,39 @@ async def test_balcony_sun_entity(fixed_time, hass: HomeAssistant) -> None:
     assert coord._sun_down() is False
 
 
+async def test_balcony_battery_takes_the_mode_while_the_output_reads_unknown(fixed_time, hass: HomeAssistant) -> None:
+    """Outside manual mode the Anker Solarbank reports its output setpoint as unknown: the control still
+    sets the mode (after a restart it was left in smartmeter and must take it back), the output follows."""
+    from pytest_homeassistant_custom_component.common import async_mock_service
+
+    _states(hass)
+    hass.states.async_set("sensor.bank_out", "0", W)
+    hass.states.async_set("sensor.bank_pv", "500", W)
+    hass.states.async_set("sensor.bank_soc", "30", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    hass.states.async_set("number.bank_load", "unknown", {**W, "min": 0, "max": 800, "step": 10})
+    hass.states.async_set("select.bank_mode", "smartmeter", {"options": ["manual", "smartmeter"]})
+    conf = {**NO_BATTERY, "pv_power": ["sensor.roof"], "balcony_power": "sensor.bank_out", "balcony_invert": False,
+            "balcony_soc": "sensor.bank_soc", "balcony_capacity": 3.2, "balcony_reserve": 7,
+            "balcony_pv": "sensor.bank_pv", "balcony_output": "number.bank_load", "balcony_mode": "select.bank_mode"}
+    entry = MockConfigEntry(domain=DOMAIN, data=conf)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coord = entry.runtime_data
+    numbers = async_mock_service(hass, "number", "set_value")
+    selects = async_mock_service(hass, "select", "select_option")
+    await coord.async_set_bank({"on": True})
+    await hass.async_block_till_done()
+    assert [c.data["option"] for c in selects] == ["manual"]
+    assert numbers == [] and not coord.sched.get("bank_foreign")
+    hass.states.async_set("select.bank_mode", "manual", {"options": ["manual", "smartmeter"]})
+    hass.states.async_set("number.bank_load", "0", {**W, "min": 0, "max": 800, "step": 10})
+    await hass.async_block_till_done()
+    await coord.async_bank_tick()
+    assert not coord.payload()["sources"]["balcony"]["bank"]["dry"]
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
 async def test_balcony_battery_control(fixed_time, hass: HomeAssistant) -> None:
     """Switched on, the Energy Center sets the mode and the output; a change from outside makes it keep out;
     switched off, it leaves the bank in the mode it had before."""

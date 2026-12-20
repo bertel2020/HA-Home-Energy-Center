@@ -136,6 +136,18 @@ def test_day_use_off_charges_first_until_sunset_or_full() -> None:
     assert (sp.w, sp.why) == (800, "direct")
 
 
+def test_day_use_off_keeps_the_battery_without_sun_by_day() -> None:
+    kw = dict(pv_w=0, output_w=0, grid_w=300, ev_w=0, car_counts=False, reserve=7, out_max_w=800, charge_w=None, day_use=False)
+    sp = decide(soc=30, **kw)
+    assert (sp.w, sp.why) == (0, "keep")
+    sp = decide(soc=30, sun_down=True, **kw)
+    assert (sp.w, sp.why) == (300, "night")
+    sp = decide(soc=100, **kw)
+    assert (sp.w, sp.why) == (300, "night")
+    sp = decide(soc=30, **{**kw, "day_use": True})
+    assert (sp.w, sp.why) == (300, "night")
+
+
 def test_without_a_charge_level_nothing() -> None:
     assert decide(pv_w=100, output_w=0, grid_w=0, ev_w=0, car_counts=False, soc=None, reserve=7, out_max_w=800, charge_w=None) is None
 
