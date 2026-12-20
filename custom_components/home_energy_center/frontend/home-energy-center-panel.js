@@ -141,7 +141,6 @@ h2{font-size:clamp(22px,2.8vw,30px);line-height:1.15;margin:0;font-weight:700;le
 .kpi small{font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kpi b{display:flex;align-items:center;font:600 13.5px/1 var(--sans);font-variant-numeric:tabular-nums;white-space:nowrap}
 .kpi.good b{color:var(--ok)}.kpi.warn b{color:var(--warnc)}
-.kpi .ki,.kpi .ks{display:none}.kpi .ki svg{display:block;color:var(--mute)}
 .banner{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-radius:12px;margin:0 0 16px;border:1px solid color-mix(in srgb,var(--warnc) 45%,transparent);background:var(--warn-soft);font-size:14px}
 .banner svg{flex:none;color:var(--warnc);margin-top:1px}
 .flow{padding:12px 16px 14px}
@@ -520,11 +519,10 @@ ${SETTINGS_STYLE}
   .tl .strip{grid-row:1;grid-column:1/-1}.tl .play{grid-row:2;grid-column:1;align-self:start;margin-top:6px}.tl .tlo{grid-row:2;grid-column:2}
   .tlo{margin-left:0}
   .kpi small{font-size:12px}
-  /* Phones: the sentence is left to screen readers; the pills share one line beside the info button, icon instead of label. */
-  .flow #head.hl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;padding:0}
-  .flow .fhead:has(#head.hl){margin-bottom:6px}.flow .fhead:has(#head.hl) .kpis{padding-right:40px;min-height:30px;align-content:center}.flow .fhead:has(#head.hl)>.info{top:15px;transform:translateY(-50%)}
-  .kpi.ic{gap:5px;padding-left:9px}.kpi.ic .ki{display:block}.kpi.ic .ks{display:inline;white-space:pre}
-  .kpi.ic small{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  /* Phones: sentence and key figures stay for screen readers only; the house sheet has the same figures.
+     Live, nothing else is left in the row, so it goes (with the legend button); a moment from the timeline keeps its hour. */
+  .flow #head.hl,.flow .fhead:has(#head.hl) .kpis{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;padding:0}
+  .flow .fhead:has(#head.hl):has(#fwhen[hidden]){margin:0;min-height:0}.flow .fhead:has(#head.hl):has(#fwhen[hidden])>.info{display:none}
   .chart svg{height:120px}
 }
 @media(prefers-reduced-motion:reduce){.lbar div,.lbar i,details.more summary svg{transition:none}.sheet,.scrim{animation:none}}
@@ -1653,9 +1651,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
   // Key figures as chips instead of sentences.
   _kpis(d, gridNa, kind) {
     const s = d.snapshot, chips = [];
-    // On phones a chip with an icon shows icon and value; its label stays for screen readers.
-    const short = (ic, sfx) => (ic ? `<span class="ki">${uiIcon(ic, 16)}</span>` : "") + (sfx ? `<span class="ks"> ${esc(t(sfx))}</span>` : "");
-    const chip = (label, value, cls = "", tip = "", ic = "", sfx = "") => chips.push(`<li><div class="kpi${ic ? " ic" : ""} ${cls}"${tip ? ` data-tip="${esc(t(tip))}" tabindex="0"` : ""}>${short(ic)}<small>${esc(label)}</small><b>${esc(value)}${short("", sfx)}</b>${tip ? `<span class="sr">${esc(t(tip))}</span>` : ""}</div></li>`);
+    const chip = (label, value, cls = "", tip = "") => chips.push(`<li><div class="kpi ${cls}"${tip ? ` data-tip="${esc(t(tip))}" tabindex="0"` : ""}><small>${esc(label)}</small><b>${esc(value)}</b>${tip ? `<span class="sr">${esc(t(tip))}</span>` : ""}</div></li>`);
     const own = s.mix && !s.estimated ? Math.round((s.mix.sun + s.mix.battery) * 100) : null;
     if (kind !== "live") {
       chip(t(kind === "forecast" ? "kpi.houseFc" : "kpi.houseAvg"), this._fmt(s.house));
@@ -1665,14 +1661,14 @@ class HomeEnergyCenterPanel extends HTMLElement {
     }
     if (gridNa) chip(t("n.grid"), t("offline"), "warn");
     // Skip the chip when the headline already names the same share ("the sun covers 27 %").
-    if (own != null && this._headShare(s) !== own) chip(t("kpi.ownNow"), `${own} %`, own >= 50 ? "good" : "", "hv.ownNow", "leaf", "kpi.sNow");
+    if (own != null && this._headShare(s) !== own) chip(t("kpi.ownNow"), `${own} %`, own >= 50 ? "good" : "", "hv.ownNow");
     if (!gridNa && d.cost_rate != null) {
-      if (d.cost_rate < 0) chip(t("kpi.feedEarns"), t("kpi.perHour", { x: this._money(-d.cost_rate) }), "good", "hv.feedEarns", "euro");
-      else chip(t("kpi.costNow"), t("kpi.perHour", { x: this._money(d.cost_rate) }), "", "hv.costNow", "euro");
+      if (d.cost_rate < 0) chip(t("kpi.feedEarns"), t("kpi.perHour", { x: this._money(-d.cost_rate) }), "good", "hv.feedEarns");
+      else chip(t("kpi.costNow"), t("kpi.perHour", { x: this._money(d.cost_rate) }), "", "hv.costNow");
     }
     if (d.surplus_w > 50) chip(t("kpi.surplus"), this._fmt(d.surplus_w), "good", "hv.surplus");
     const today = this._hist?.totals?.today?.self_sufficiency;
-    if (today != null) chips.push(`<li><button type="button" class="kpi ic" data-act="goto" data-tab="bilanz" data-tip="${esc(t("hv.ownToday"))}" aria-label="${esc(t("kpi.ownTodayAria", { p: `${Math.round(today * 100)} %` }))}">${short("leaf")}<small>${esc(t("kpi.ownToday"))}</small><b>${Math.round(today * 100)} %${short("", "kpi.sToday")}</b>${uiIcon("chev", 16)}</button></li>`);
+    if (today != null) chips.push(`<li><button type="button" class="kpi" data-act="goto" data-tab="bilanz" data-tip="${esc(t("hv.ownToday"))}" aria-label="${esc(t("kpi.ownTodayAria", { p: `${Math.round(today * 100)} %` }))}"><small>${esc(t("kpi.ownToday"))}</small><b>${Math.round(today * 100)} %</b>${uiIcon("chev", 16)}</button></li>`);
     return chips.join("");
   }
 

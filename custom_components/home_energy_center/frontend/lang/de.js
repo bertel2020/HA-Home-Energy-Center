@@ -179,7 +179,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "hl.import": ({ x }) => `Das Haus zieht ${x} aus dem Netz`,
   "hl.self": ({ x }) => `Das Haus versorgt sich selbst mit ${x}`,
   "kpi.houseFc": "Haus, erwartet", "kpi.houseAvg": "Haus, Mittel", "kpi.own": "Eigener Strom", "kpi.ownNow": "Eigener Strom jetzt", "kpi.gridFc": "Netz, erwartet",
-  "kpi.gridIn": "Netzbezug", "kpi.feedEarns": "Einspeiseerlös", "kpi.costNow": "Kostet gerade", "kpi.perHour": ({ x }) => `${x} pro Stunde`, "kpi.surplus": "Überschuss", "kpi.sNow": "jetzt", "kpi.sToday": "heute",
+  "kpi.gridIn": "Netzbezug", "kpi.feedEarns": "Einspeiseerlös", "kpi.costNow": "Kostet gerade", "kpi.perHour": ({ x }) => `${x} pro Stunde`, "kpi.surplus": "Überschuss",
   "hv.costNow": "Was der Strom aus dem Netz gerade pro Stunde kostet", "hv.feedEarns": "Was die Einspeisung gerade pro Stunde einbringt",
   "hv.ownNow": "So viel vom Hausverbrauch decken Sonne und Akku gerade", "hv.surplus": "Sonnenstrom, den das Haus gerade nicht braucht",
   "hv.ownToday": "Anteil des heutigen Verbrauchs aus Sonne und Akku. Öffnet die Bilanz.",
