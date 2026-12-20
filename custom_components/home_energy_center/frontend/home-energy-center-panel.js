@@ -523,6 +523,8 @@ ${SETTINGS_STYLE}
   .tl .strip{grid-row:1;grid-column:1/-1}.tl .play{grid-row:2;grid-column:1;align-self:start;margin-top:6px}.tl .tlo{grid-row:2;grid-column:2}
   .tlo{margin-left:0}
   .kpi small{font-size:12px}
+  /* Phones: the plan page's sentence stays for screen readers only; the cards below show the same sun and prices. */
+  .phead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);margin:0}
   /* Phones: sentence and key figures stay for screen readers only; the house sheet has the same figures.
      Live, nothing else is left in the row, so it goes (with the legend button); a moment from the timeline keeps its hour. */
   .flow #head.hl,.flow .fhead:has(#head.hl) .kpis{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;padding:0}
