@@ -112,6 +112,16 @@ function sentence(P, m, text, chips) {
     .replace(GOAL, nx ? chip(m.goal != null ? pct(m.goal) : "–", open) : "");
 }
 
+// The width of a label in its own font (11 px, weight 600 unless said), measured, not guessed.
+function textW(P, text, weight = 600) {
+  const c = P._lblCtx || (P._lblCtx = document.createElement("canvas").getContext("2d"));
+  if (!c) return text.length * 6.6;
+  const host = P.shadowRoot?.getElementById("carx");
+  const family = (host && getComputedStyle(host).getPropertyValue("--sans").trim()) || (host && getComputedStyle(host).fontFamily) || "sans-serif";
+  c.font = `${weight} 11px ${family}`;
+  return Math.ceil(c.measureText(text).width);
+}
+
 // Hours up to the departure: price (dynamic) or sun (fixed) behind, the charging in front,
 // the car's charge level as a line.
 // The charging windows of the rows, each named with its time and amount. A label that would run
@@ -119,7 +129,9 @@ function sentence(P, m, text, chips) {
 // lr, rr: room the labels at the ends ("now", the departure) take, in px.
 function winLabels(P, m, rows, dt, src = false, lr = 0, rr = 0) {
   const n = rows.length, kwh = (x) => (x.pv || 0) + (x.grid || 0);
-  const width = Math.max(240, (P.shadowRoot?.getElementById("carx")?.clientWidth || P.clientWidth) - 64);
+  // The line's own width, as the panel measured it after the last render (it draws again when that
+  // was off); before the first one, the card's width less its padding.
+  const width = Math.max(200, P._lblW || (P.shadowRoot?.getElementById("carx")?.clientWidth || P.clientWidth) - 64);
   let out = "", edge = lr;
   for (let i = 0; i < n;) {
     if (kwh(rows[i]) <= 0.005) { i++; continue; }
@@ -131,7 +143,7 @@ function winLabels(P, m, rows, dt, src = false, lr = 0, rr = 0) {
     for (const text of [...(from ? [span + from] : []), span, amount]) {
       // Placed by the same share of the free room as its window has of the line: never outside.
       // One that would run into the departure moves left, to end just before it.
-      const w = text.length * 6.6, at = (i + j) / 2 / n, left = Math.min(at * (width - w), width - rr - w);
+      const w = textW(P, text), at = (i + j) / 2 / n, left = Math.min(at * (width - w), width - rr - w);
       if (left < edge) continue;
       const pos = left < at * (width - w) ? `right:${rr}px` : `left:${(at * 100).toFixed(2)}%;transform:translateX(-${(at * 100).toFixed(2)}%)`;
       out += `<span class="${grid > sum / 2 ? "grid" : "pv"}" style="${pos}">${esc(text)}</span>`;
@@ -159,7 +171,7 @@ function planStrip(P, m, rows, o = {}) {
   const depT = o.dep ? t("x.dep", { at: m.hm(o.dep) }) : "", nowT = (rows[0].pv || 0) + (rows[0].grid || 0) > 0.005 ? "" : t("sched.now");
   const dep = depT ? `<b>${esc(depT)}</b>` : "";
   return `<div class="xstrip"><div class="xsbar${o.dep ? " dep" : ""}" data-hv="xsched" role="img" aria-label="${esc(planAria(P, rows, o))}">${seg}</div>`
-    + `<div class="xsax">${nowT ? `<em>${esc(nowT)}</em>` : ""}${winLabels(P, m, rows, o.dt || 1, true, nowT ? nowT.length * 6.6 + 8 : 0, depT ? depT.length * 6.6 + 8 : 0)}${dep}</div></div>`;
+    + `<div class="xsax">${nowT ? `<em>${esc(nowT)}</em>` : ""}${winLabels(P, m, rows, o.dt || 1, true, nowT ? textW(P, nowT, 400) + 8 : 0, depT ? textW(P, depT) + 8 : 0)}${dep}</div></div>`;
 }
 
 function planAria(P, rows, o) {

@@ -2796,6 +2796,10 @@ class HomeEnergyCenterPanel extends HTMLElement {
     if (!ev?.schedule) return;
     const carx = this.shadowRoot.getElementById("carx");
     this._put(carx, renderCarX(this, ev, ev.schedule));
+    // The window labels are laid out for the width of their line: when it was not known yet or
+    // was off (first render, the strip swapped for the chart), measure it and draw once more.
+    const line = carx.querySelector(".xsax,.xwl")?.clientWidth;
+    if (line && Math.abs(line - (this._lblW || 0)) > 2) { this._lblW = line; this._put(carx, renderCarX(this, ev, ev.schedule)); }
     this._fitBarLabels(carx);
     if (carx.clientWidth) this._carW = carx.clientWidth;
     // The window labels under the bars are picked for the width at render time: a card that got
