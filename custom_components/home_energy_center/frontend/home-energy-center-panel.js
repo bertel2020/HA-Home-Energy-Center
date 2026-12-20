@@ -215,12 +215,12 @@ button.kpi:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (max-width:600px){
   .per{gap:12px}
   .per .view{display:flex;gap:0;padding:0;background:none;border:0;border-bottom:1px solid var(--rule);border-radius:0;overflow:visible}
-  .per .view button{min-height:42px;margin-bottom:-1px;border-radius:0;border-bottom:2px solid transparent;background:none;box-shadow:none;font-size:15px}
+  .per .view button{min-height:44px;margin-bottom:-1px;border-radius:0;border-bottom:2px solid transparent;background:none;box-shadow:none;font-size:15px}
   .per .view button[aria-pressed=true]{background:none;box-shadow:none;border-bottom-color:var(--ink)}
   .per .pc{flex-direction:column;align-items:stretch;gap:6px}
   .per .pc .seg{order:-1;flex:none;align-self:flex-start;display:inline-flex}
-  .per .pc .seg button{flex:none;min-height:36px;padding-inline:12px;font-size:13.5px}
-  .per .step{width:100%}.per .step .dpick{order:-1;margin-right:auto;padding-left:0;text-align:left;font-size:16px}
+  .per .pc .seg button{flex:none;min-height:44px;padding-inline:14px;font-size:14px}
+  .per .step{width:100%}.per .step .dpick{order:-1;margin-right:auto;min-height:44px;padding-left:0;text-align:left;font-size:16px}
   .per .dpick .lf{display:inline}.per .dpick .ls{display:none}
   .per .pc>b{font-size:16px}
 }
