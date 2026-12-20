@@ -542,6 +542,8 @@ ${SETTINGS_STYLE}
      Live, nothing else is left in the row, so it goes (with the legend button); a moment from the timeline keeps its hour. */
   .flow #head.hl,.flow .fhead:has(#head.hl) .kpis{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;padding:0}
   .flow .fhead:has(#head.hl):has(#fwhen[hidden]){margin:0;min-height:0}.flow .fhead:has(#head.hl):has(#fwhen[hidden])>.info{display:none}
+  /* The chips can still take the keyboard focus (one opens the balance): then they show, like a skip link. */
+  .flow .fhead:has(#head.hl) .kpis:focus-within{position:static;width:auto;height:auto;overflow:visible;clip:auto;white-space:normal;margin:0 0 10px}
   .chart svg{height:120px}
 }
 @media(prefers-reduced-motion:reduce){.lbar div,.lbar i,details.more summary svg{transition:none}.sheet,.scrim{animation:none}}
