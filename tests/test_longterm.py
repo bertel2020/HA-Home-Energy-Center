@@ -57,6 +57,7 @@ class Client:
         self.spec: Any = 1
         self.rows_as: str | None = None  # a key of the rows under another name
         self.currency = currency
+        self.first = date(2023, 11, 21)  # the first day it has
 
     def get_energy(self, entity_ids: list[str], resolution: str, start: str, end: str, tz: str | None = None) -> dict:
         """The one route for counters: here its month resolution for one year of one meter."""
@@ -78,11 +79,11 @@ class Client:
         if self.error or year in self.fail_years:
             raise self.error or OSError("gone")
         now = dt_util.now()
-        months = [f"{year}-{m:02d}" for m in range(1, 13) if (2023, 11) <= (year, m) <= (now.year, now.month)]
+        months = [f"{year}-{m:02d}" for m in range(1, 13) if (self.first.year, self.first.month) <= (year, m) <= (now.year, now.month)]
         rows = [{"month": m, **ROW} for m in months if m not in self.lacks] + self.odd_rows
         if self.rows_as:
             rows = [{("verbrauch" if k == "house" else k): v for k, v in r.items()} for r in rows]
-        return {"spec_version": self.spec, "new_field": 1, "currency": self.currency, "first_day": "2023-11-21", "year": year, "tz": self.tz, "months": rows}
+        return {"spec_version": self.spec, "new_field": 1, "currency": self.currency, "first_day": self.first.isoformat(), "year": year, "tz": self.tz, "months": rows}
 
 
 def za(archive: dict) -> dict:
@@ -344,7 +345,7 @@ async def test_an_older_or_stopped_zeitarchiv(hass: HomeAssistant, freezer) -> N
     assert (await c.async_balance_years())["archive"] == "outdated"
     other.mock_state(hass, ConfigEntryState.SETUP_RETRY)
     c.longterm.archive._at -= 121
-    assert await c.async_balance_years() == {"available": True, "first_day": None, "years": [], "archive": "offline", "archive_tz": None}
+    assert await c.async_balance_years() == {"available": True, "first_day": None, "years": [], "archive": "offline", "archive_partial": False, "archive_tz": None}
 
 
 async def test_amounts_in_another_currency_stay_out(hass: HomeAssistant, freezer) -> None:
@@ -362,7 +363,7 @@ async def test_the_panel_asks_for_the_years(hass: HomeAssistant, hass_ws_client)
     await hass.async_block_till_done()
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": "home_energy_center/balance_years"})
-    assert (await client.receive_json())["result"] == {"available": True, "first_day": None, "years": [], "archive": "none", "archive_tz": None}
+    assert (await client.receive_json())["result"] == {"available": True, "first_day": None, "years": [], "archive": "none", "archive_partial": False, "archive_tz": None}
 
 
 def test_an_odd_row_is_skipped_not_taken_for_an_error() -> None:
@@ -416,7 +417,7 @@ async def test_an_older_year_that_fails_keeps_the_newer_ones(hass: HomeAssistant
     c = await _setup(hass, freezer, datetime(2025, 2, 1, tzinfo=TZ))
     got = await c.async_balance_years()
     assert got["archive"] == "ok" and [y["year"] for y in got["years"]] == [2024, 2025, 2026]
-    assert c.longterm.archive.partial
+    assert c.longterm.archive.partial and got["archive_partial"]  # the panel says that years may be missing
     # Asked again soon, not after hours; then the missing year comes in.
     client.fail_years = set()
     c.longterm.archive._at -= 121
@@ -836,3 +837,28 @@ async def test_the_panel_can_ask_for_a_refresh(hass: HomeAssistant, hass_ws_clie
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": "home_energy_center/balance_years", "refresh": True})
     assert (await client.receive_json())["result"]["archive"] == "none"
+
+
+async def test_a_zeitarchiv_loaded_after_a_restart_is_asked_at_once(hass: HomeAssistant, freezer) -> None:
+    """Not loaded yet when the panel first asks: no pause of minutes once it is."""
+    client = Client()
+    other = zeitarchiv(hass, client, state=ConfigEntryState.NOT_LOADED)
+    c = await _setup(hass, freezer, datetime(2025, 2, 1, tzinfo=TZ))
+    assert (await c.async_balance_years())["archive"] == "offline"
+    other.mock_state(hass, ConfigEntryState.LOADED)
+    got = await c.async_balance_years()
+    assert got["archive"] == "ok" and got["years"][0]["year"] == 2023
+
+
+async def test_an_archive_that_now_reaches_further_back_is_read_further(hass: HomeAssistant, freezer) -> None:
+    """Kept years say where the archive began when they were read; a fresh answer that says earlier wins."""
+    client = Client()
+    zeitarchiv(hass, client)
+    c = await _setup(hass, freezer, datetime(2026, 2, 1, tzinfo=TZ))
+    assert [y["year"] for y in (await c.async_balance_years())["years"]] == [2023, 2024, 2025, 2026]
+    assert client.asked == [2026, 2025, 2024, 2023]
+    client.first = date(2022, 5, 1)  # history imported later
+    c.longterm.archive._at -= 7 * 3600
+    got = await c.async_balance_years()
+    assert [y["year"] for y in got["years"]] == [2022, 2023, 2024, 2025, 2026]
+    assert c.longterm.archive.first_day == date(2022, 5, 1) and "2022-05" in c.longterm.archive.months

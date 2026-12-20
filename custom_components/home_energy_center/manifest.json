@@ -3,7 +3,8 @@
   "name": "Home Energy Center",
   "after_dependencies": [
     "energy",
-    "recorder"
+    "recorder",
+    "zeitarchiv"
   ],
   "codeowners": [
     "@bertel2020"

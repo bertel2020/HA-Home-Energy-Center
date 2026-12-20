@@ -74,8 +74,8 @@ function zoneNote(zone) {
   return zone ? `<p class="srcl">${uiIcon("warn", 17)}<span>${esc(t("yrs.zone", { z: zone }))}</span></p>` : "";
 }
 
-function missing(state, admin) {
-  if (state === "offline" || state === "busy") return `<p class="srcl">${uiIcon("warn", 17)}<span>${esc(t(`yrs.${state}`))}</span><button type="button" class="btn" data-act="years-retry">${esc(t("retry"))}</button></p>`;
+function missing(state, admin, partial) {
+  if (state === "offline" || state === "busy" || (state === "ok" && partial)) return `<p class="srcl">${uiIcon("warn", 17)}<span>${esc(t(state === "ok" ? "yrs.partial" : `yrs.${state}`))}</span><button type="button" class="btn" data-act="years-retry">${esc(t("retry"))}</button></p>`;
   return admin && (state === "setup" || state === "outdated" || state === "auth") ? `<p class="srcl">${uiIcon("info", 17)}<span>${esc(t(`yrs.${state}`))}</span></p>` : "";
 }
 
@@ -88,7 +88,7 @@ function refreshBtn(state, admin) {
 export function yearsHtml(d, { lang, admin, measure, money, pc, stat }) {
   const ys = d.years, num = (v) => Math.round(v).toLocaleString(lang), kwh = (v) => `${num(v)} kWh`;
   const eur = (v) => (v == null ? "–" : v.toLocaleString(lang, { style: "currency", currency: getCurrency(), maximumFractionDigits: 0, minimumFractionDigits: 0 }));
-  if (!ys.length) return `<section class="card"><div class="chead"><h3>${esc(t("yrs.title"))}</h3></div><p class="rest">${esc(t("bal.noData"))}</p>${missing(d.archive, admin)}</section>`;
+  if (!ys.length) return `<section class="card"><div class="chead"><h3>${esc(t("yrs.title"))}</h3></div><p class="rest">${esc(t("bal.noData"))}</p>${missing(d.archive, admin, d.archive_partial)}</section>`;
   const sum = (k) => ys.reduce((a, y) => a + (y[k] || 0), 0);
   const total = { pv: sum("pv_kwh"), house: sum("house_kwh"), imp: sum("grid_import_kwh"), exp: sum("grid_export_kwh") };
   const own = ys.reduce((a, y) => a + y.house_kwh * (y.self_sufficiency || 0), 0);
@@ -116,7 +116,7 @@ export function yearsHtml(d, { lang, admin, measure, money, pc, stat }) {
     + (filled.length ? `<p class="srcl">${uiIcon("history", 17)}<span>${esc(t("yrs.fill", { list: filled.map((k) => month(k, lang)).join(", ") }))}</span></p>` : "")
     + counterLine(ys.map((y) => y.source), lang);
   let html = `<section class="card"><div class="chead"><div class="cttl"><h3>${esc(saved > 0 ? t("yrs.head", { m: since, x: money(saved) }) : t("yrs.headPlain", { m: since }))}</h3>${sub.length ? `<p class="csub">${esc(sub.join(", "))}</p>` : ""}</div>${info(t("bal.note") + (ranges.length ? t("yrs.note") : ""), t("bal.how"))}</div>`
-    + `<p class="csub">${esc(t("yrs.chart"))}</p><div class="yc">${bars}</div><div class="yl">${legend}</div><div class="stats">${tiles}</div>${src}${zoneNote(d.archive_tz)}${missing(d.archive, admin)}${refreshBtn(d.archive, admin)}</section>`;
+    + `<p class="csub">${esc(t("yrs.chart"))}</p><div class="yc">${bars}</div><div class="yl">${legend}</div><div class="stats">${tiles}</div>${src}${zoneNote(d.archive_tz)}${missing(d.archive, admin, d.archive_partial)}${refreshBtn(d.archive, admin)}</section>`;
 
   const rows = [...ys].reverse();
   const th = ["bal.pv", "n.house", "n.gridIn", "n.feedIn"].map((k) => `<th scope="col" class="w">${esc(t(k))}</th>`).join("");

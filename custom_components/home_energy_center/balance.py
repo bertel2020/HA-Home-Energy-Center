@@ -306,6 +306,7 @@ async def async_get_period(hass: HomeAssistant, coordinator: Any, longterm: View
     return {
         "available": True, "unit": unit, "label": label(start), "period": period if offset or (period and period.get("archive")) else None,
         "before": before, "first_month": first.strftime("%Y-%m") if first else balance.get("first_month"),
+        "archive": longterm.archive.state,  # offline or busy: the panel asks again soon, Zeitarchiv may add months
     }
 
 
@@ -353,7 +354,8 @@ async def async_get_years(hass: HomeAssistant, coordinator: Any, longterm: View,
         if whole:
             years.append({"year": year, **{k: whole.get(k) for k in YEAR_KEYS}, "archive": whole.get("archive"),
                           **({"source": whole["source"]} if "source" in whole else {})})
-    return {"available": True, "first_day": first.isoformat() if first else None, "years": years, "archive": longterm.archive.state, "archive_tz": longterm.archive.zone}
+    return {"available": True, "first_day": first.isoformat() if first else None, "years": years, "archive": longterm.archive.state, "archive_partial": bool(getattr(longterm.archive, "partial", False)),
+            "archive_tz": longterm.archive.zone}
 
 
 async def _async_means(hass: HomeAssistant, conf: dict[str, Any], start: datetime, end: datetime,

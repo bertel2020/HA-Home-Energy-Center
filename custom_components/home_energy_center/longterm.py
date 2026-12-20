@@ -216,8 +216,11 @@ class Archive:
         self.ev_months = 0
         self._at = 0.0
         self._lock = asyncio.Lock()
+        self._unloaded = False  # the last read found Zeitarchiv not loaded (yet)
 
     def _fresh(self, until: str, ev: str | None, za: str | None) -> bool:
+        if self._unloaded and self._entry_state(za) == "ok":
+            return False  # it was only not loaded yet (a restart): now it is, ask at once, not after the pause
         wait = KEEP_S if self.state == "ok" and not self.partial else min(RETRY_S * 2 ** max(0, self.fails - 1), RETRY_MAX_S)
         return self._until == until and self._ev == ev and self._za == za and time.monotonic() - self._at < wait
 
@@ -341,7 +344,8 @@ class Archive:
     async def _async_read(self, until: str, floor: str | None = None, ev: str | None = None,
                           za: str | None = None) -> tuple[dict[str, dict[str, Any]], date | None, str]:
         loaded = self.hass.config_entries.async_loaded_entries(ARCHIVE_DOMAIN)
-        if not loaded or (za is not None and not any(e.entry_id == za for e in loaded)):
+        self._unloaded = not loaded or (za is not None and not any(e.entry_id == za for e in loaded))
+        if self._unloaded:
             return {}, None, "offline"
         found = za_client.find(self.hass, "get_energy_months", za)
         if found is None:
@@ -362,11 +366,15 @@ class Archive:
         months: dict[str, dict[str, Any]] = {}
         first_day: date | None = None
         newer_failed = False
+        fresh_first: date | None = None  # what a fresh answer says: a kept year may be of a time the archive reached less far back
         year = int(until[:4])
         try:
             while True:
                 kept = years.get(str(year))
-                if kept and not self._skip_saved and closed(year, now) and time.time() - kept.get("at", 0) < CLOSED_KEEP_S:
+                kept_first = dt_util.parse_date(str((kept or {}).get("got", {}).get("first_day"))) if kept else None
+                # The archive now reaches further back than when the year was kept: that year may lack months.
+                older = fresh_first is not None and kept_first is not None and fresh_first < kept_first
+                if kept and not older and not self._skip_saved and closed(year, now) and time.time() - kept.get("at", 0) < CLOSED_KEEP_S:
                     got = kept["got"]
                 else:
                     try:
@@ -385,12 +393,13 @@ class Archive:
                         continue
                     if not compatible(got):
                         return {}, None, "outdated"
+                    fresh_first = fresh_first or dt_util.parse_date(str(got.get("first_day")))
                     if closed(year, now) and got.get("months"):
                         years[str(year)] = {"at": time.time(), "got": got}
                         self._store.async_delay_save(lambda: self._saved, 5)
                 zone = got.get("tz")
                 self._zone_seen = self._zone_seen or (zone if isinstance(zone, str) else None)
-                first_day = dt_util.parse_date(str(got.get("first_day")))
+                first_day = fresh_first or dt_util.parse_date(str(got.get("first_day")))
                 money = got.get("currency") in (None, self.hass.config.currency)
                 rows = got.get("months") or []
                 if rows and not any(shaped(r) for r in rows):
@@ -490,12 +499,12 @@ class View:
     month where the sources part, and the result would be of two states at once."""
 
     def __init__(self, cut: str, own_first: date | None, months: dict[str, dict[str, Any]], first_day: date | None,
-                 state: str, version: int, zone: str | None, fill: frozenset[str] = frozenset()) -> None:
+                 state: str, version: int, zone: str | None, fill: frozenset[str] = frozenset(), partial: bool = False) -> None:
         self.cut = cut  # the first month that counts from the own statistics
         self.fill = fill  # months from it on that Home Assistant has too little of and Zeitarchiv gives
         self.own_first = own_first
         self.held = months
-        self.archive = SimpleNamespace(state=state, zone=zone, first_day=first_day)
+        self.archive = SimpleNamespace(state=state, zone=zone, first_day=first_day, partial=partial)
         self.version = version
 
     @property
@@ -561,7 +570,7 @@ class LongTerm:
         elif not first_month and until in archive.months:
             cut = next_month(until)
         fill = frozenset(k for k in gaps if k >= cut and k in archive.months)
-        self.view = View(cut, first.date() if first else None, archive.months, archive.first_day, archive.state, archive.version, archive.zone, fill)
+        self.view = View(cut, first.date() if first else None, archive.months, archive.first_day, archive.state, archive.version, archive.zone, fill, archive.partial)
         return self.view
 
     def info(self) -> dict[str, Any]:
