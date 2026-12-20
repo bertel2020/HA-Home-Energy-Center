@@ -26,6 +26,7 @@ from ..rates import RateAt
 from ..source import within_budget
 from ..model import Snapshot
 
+MAX_DAYS_KEPT = 400  # earlier days kept per hour of the balance: a year and a bit
 BALANCE_LAG = timedelta(minutes=10)  # after the hour: the balance counts it from then on
 
 
@@ -312,10 +313,16 @@ class ChargesMixin:
         balance = await self.async_balance()
         if not balance.get("available"):
             return {"available": False}
+        first = balance.get("first_month")
+        if day > dt_util.now().date() or (first and day.isoformat() < f"{first}-01"):
+            # Nothing to read there: answered without a query and without a place in the cache.
+            return {"available": True, "day": day.isoformat(), "first_day": f"{first}-01" if first else None, "total": None, "hours": []}
         async with self._longterm_lock:
             if self._days[0] != self._balance[0]:
                 self._days = (self._balance[0], {})
             if day not in self._days[1]:
+                if len(self._days[1]) >= MAX_DAYS_KEPT:
+                    self._days[1].pop(next(iter(self._days[1])))
                 self._days[1][day] = await async_get_day(self.hass, self, day, balance)
             return self._days[1][day]
 

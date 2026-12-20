@@ -150,3 +150,38 @@ async def test_stepping_back_to_any_day(hass: HomeAssistant, freezer) -> None:
     assert len(got["hours"]) == 24 and got["total"]["hours"] == 24 and got["total"]["grid_import_kwh"] == 24.0
     assert await entry.runtime_data.async_balance_day(date(2026, 2, 14)) is got
     assert (await entry.runtime_data.async_balance_day(date(2026, 3, 20)))["total"] is None  # not yet
+
+    # Before the first month and beyond today: answered empty, without a query and without a cache entry.
+    kept = len(entry.runtime_data._days[1])
+    for odd in (date(1, 1, 1), date(2000, 1, 1), date(2026, 1, 31), date(9999, 12, 31)):
+        got = await entry.runtime_data.async_balance_day(odd)
+        assert got["available"] and got["total"] is None and got["hours"] == [] and got["day"] == odd.isoformat()
+    assert len(entry.runtime_data._days[1]) == kept
+
+
+async def test_earlier_days_kept_are_capped(hass: HomeAssistant, freezer, monkeypatch) -> None:
+    from datetime import date
+    from custom_components.home_energy_center.coordinator import charges
+
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    freezer.move_to("2026-03-10 11:30:00+00:00")
+    hass.states.async_set("sensor.grid", "100", {"unit_of_measurement": "W", "device_class": "power"})
+    entry = MockConfigEntry(domain=DOMAIN, data={"grid_power": "sensor.grid"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = entry.runtime_data
+
+    async def fake_balance():
+        coordinator._balance = ("k", {})
+        return {"available": True, "first_month": "2026-01"}
+
+    async def fake_day(hass_, coord, day, balance):
+        return {"day": day.isoformat()}
+
+    monkeypatch.setattr(coordinator, "async_balance", fake_balance)
+    monkeypatch.setattr(charges, "async_get_day", fake_day)
+    monkeypatch.setattr(charges, "MAX_DAYS_KEPT", 3)
+    for d in range(1, 8):
+        await coordinator.async_balance_day(date(2026, 2, d))
+    assert list(coordinator._days[1]) == [date(2026, 2, 5), date(2026, 2, 6), date(2026, 2, 7)]

@@ -157,8 +157,12 @@ async def ws_ev_control(
         connection.send_error(msg["id"], "invalid_mode", "Unknown charge mode")
         return
     try:
-        await hass.services.async_call(state.domain, "select_option", {"entity_id": entity_id, "option": msg["mode"]},
-                                       blocking=True, context=connection.context(msg))
+        async with asyncio.timeout(CALL_TIMEOUT_S):
+            await hass.services.async_call(state.domain, "select_option", {"entity_id": entity_id, "option": msg["mode"]},
+                                           blocking=True, context=connection.context(msg))
+    except TimeoutError:
+        connection.send_error(msg["id"], "failed", f"{entity_id} did not answer within {CALL_TIMEOUT_S} s")
+        return
     except (HomeAssistantError, vol.Invalid) as err:
         connection.send_error(msg["id"], "failed", str(err))
         return
