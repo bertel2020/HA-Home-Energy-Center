@@ -354,3 +354,26 @@ async def test_a_yield_counter_needs_statistics_a_wallbox_counter_is_only_report
     await client.send_json_auto_id({"type": "home_energy_center/history"})
     res = (await client.receive_json())["result"]
     assert res["meters_missing"] == ["sensor.wb_kwh"]
+
+
+async def test_a_poor_day_is_shown_only_once_learned(hass: HomeAssistant, hass_ws_client) -> None:
+    """Before enough days are learned the cautious plan counts on a fixed guess: the panel draws no poor day from it."""
+    _states(hass)
+    entry = MockConfigEntry(domain=DOMAIN, data=MAPPING)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = entry.runtime_data
+    client = await hass_ws_client(hass)
+
+    async def poor():
+        coordinator._history = None
+        await client.send_json_auto_id({"type": "home_energy_center/history"})
+        msg = await client.receive_json()
+        assert msg["success"], msg
+        return msg["result"]["forecast"]["poor_share"]
+
+    coordinator.cautious_share = lambda: (0.7, 3)
+    assert await poor() is None
+    coordinator.cautious_share = lambda: (0.55, 9)
+    assert await poor() == 0.55

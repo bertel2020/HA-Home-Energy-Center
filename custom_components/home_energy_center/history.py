@@ -31,7 +31,7 @@ from .const import (
     CONF_BALCONY_CHARGE_ENERGY, CONF_BALCONY_DISCHARGE_ENERGY, CONF_BATTERY_CHARGE_ENERGY, CONF_BATTERY_DISCHARGE_ENERGY, CONF_PV_POWER, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT, PRICE_UNITS, CONF_DYN_VAT, DEFAULT_DYN_VAT,
 )
 from . import noxcast
-from .calibrate import KEEP, LIVE_WINDOW, follow, live_factor, tuned
+from .calibrate import CAUTIOUS_DAYS, KEEP, LIVE_WINDOW, follow, live_factor, tuned
 from .heating import day_mean, scale
 from .model import GUARD_WARNINGS, Inputs, Snapshot, compute
 from .planner import simulate_battery, to_celsius
@@ -1218,8 +1218,11 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     result["consumer_energy"] = await async_consumer_energy(hass, coordinator, now)
     result["forecast"]["calibration"] = None if cal is None else {"factor": cal["overall"], "days": cal["days"], "n": cal["n"]}
     result["forecast"]["live"] = None if live is None else round(live, 2)
-    # What a poor day brings of the forecast, as the cautious car plan counts on it.
-    result["forecast"]["poor_share"] = coordinator.cautious_share()[0]
+    # What a poor day brings of the forecast, as the cautious car plan counts on it. Not shown before it is
+    # learned (or Noxcast gives a range): the plan's fixed guess until then must not look like a measurement.
+    poor, poor_days = coordinator.cautious_share()
+    learned = poor_days >= CAUTIOUS_DAYS or noxcast.poor_day_share(hass, coordinator.forecast_log.source) is not None
+    result["forecast"]["poor_share"] = poor if learned else None
     result["forecast"]["temp"] = {name: shift.get(now.astimezone(tz).date() + timedelta(days=i)) for i, name in enumerate(("today", "tomorrow"))}
     result["forecast"]["snow"] = [{"id": e, "days": [d.isoformat() for d in s["days"]]} for e, s in snow.items()]
     result["forecast"]["noxcast"] = noxcast.details(hass, sources, result["forecast"])

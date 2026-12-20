@@ -785,7 +785,12 @@ export class SettingsView {
   _renderPage() {
     const h = this.page, t = this.t;
     const note = (text) => { h.innerHTML = `<div class="set"><div class="card ro">${esc(text)}</div></div>`; };
-    if (!this.hass?.user?.is_admin) return note(t("set.adminOnly"));
+    if (!this.hass?.user?.is_admin) {
+      // How it looks on this device is everyone's choice; the rest is for admins.
+      note(t("set.adminOnly"));
+      if (this.ctx.top) h.querySelector(".set").append(this.ctx.top);
+      return;
+    }
     if (this.loadError) return note(t("set.loadFail", { e: this.loadError }));
     if (!this.draft) return note(t("set.loading"));
     h.innerHTML = `<div class="set">

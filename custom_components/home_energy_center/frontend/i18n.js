@@ -12,10 +12,11 @@
 let lang = "de"; // text language, one of CODES
 let locale = "de"; // number and date formatting, as Home Assistant sends it (e.g. "en-GB")
 let currency = "EUR"; // Home Assistant's currency (hass.config.currency)
+let zone; // the time zone clock times are shown in: Home Assistant's, or the browser's when the profile says so
 
 const num = (v, d = 1) => Number(v).toLocaleString(locale, { maximumFractionDigits: d });
 const kw = (w) => (w >= 1000 ? `${num(w / 1000, 1)} kW` : `${Math.round(w)} W`);
-const hm = (iso) => new Date(iso).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+const hm = (iso) => new Date(iso).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", timeZone: zone });
 const money = (v) => (Math.abs(v) < 1 ? `${Math.round(v * 100) || 0} ct` : eur(v));
 const eur = (v) => Number(v).toLocaleString(locale, { style: "currency", currency, maximumFractionDigits: Math.abs(v) >= 10 ? 0 : 2, minimumFractionDigits: Math.abs(v) >= 10 ? 0 : 2 });
 
@@ -23,6 +24,11 @@ const CODES = ["de", "en"];
 const query = new URL(import.meta.url).search; // same cache busting as this file
 const packs = await Promise.all(CODES.map((c) => import(new URL(`./lang/${c}.js${query}`, import.meta.url))));
 export const LANGS = Object.fromEntries(CODES.map((c, i) => [c, packs[i].default({ num, kw, hm, money, eur })]));
+
+/** The time zone for clock times in texts (undefined: the browser's). */
+export function setZone(tz) {
+  zone = tz;
+}
 
 /** Home Assistant's currency for amounts; an unknown code keeps the one before. */
 export function setCurrency(code) {
