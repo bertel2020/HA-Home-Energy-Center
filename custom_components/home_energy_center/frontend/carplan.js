@@ -1534,4 +1534,16 @@ export const CARX_STYLE = `
   .cmp .xstrip.empty,.cmp .xlgauge.zero{display:none}
   .cmp .xfc{margin-top:12px;padding:10px 12px}
 }
+/* Phones: a smaller, solid handle with a white ring, so it stands out on the filled and the empty part of the bar
+   and off the charge mark beside it; an invisible 44 px area keeps it as easy to hit. It grows a little while a new goal is pending. */
+@media (max-width:720px){
+  .cbar .gh{width:22px;height:22px;margin:-11px 0 0 -11px;border:0;background:var(--ev);box-shadow:0 0 0 2px var(--surface),0 0 0 3px var(--ev),0 2px 5px 2px rgba(0,0,0,.18);transition:transform .12s}
+  .cbar .gh::before{content:"";position:absolute;inset:-11px;border-radius:50%}
+  .cbar .gh::after,.cbar .gh.draft::after{width:6px;height:8px;opacity:1;background:linear-gradient(90deg,#fff 0 2px,transparent 2px 4px,#fff 4px 6px)}
+  .cbar .gh.warn{background:var(--warnc);box-shadow:0 0 0 2px var(--surface),0 0 0 3px var(--warnc),0 2px 5px 2px rgba(0,0,0,.18)}
+  .cbar .gh.warn::after{background:linear-gradient(90deg,#fff 0 2px,transparent 2px 4px,#fff 4px 6px)}
+  .cbar .gh.draft{transform:scale(1.15)}
+  .cbar .edge{width:2px;height:20px;margin:-10px 0 0 -1px}
+}
+@media (max-width:720px) and (prefers-reduced-motion:reduce){.cbar .gh{transition:none}}
 `;
