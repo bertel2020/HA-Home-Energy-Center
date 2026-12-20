@@ -183,7 +183,7 @@ function planStrip(P, m, rows, o = {}) {
   }
   const depT = o.dep ? t("x.dep", { at: m.hm(o.dep) }) : "", nowT = (rows[0].pv || 0) + (rows[0].grid || 0) > 0.005 ? "" : t("sched.now");
   const dep = depT ? `<b>${esc(depT)}</b>` : "";
-  return `<div class="xstrip"><div class="xsbar${o.dep ? " dep" : ""}" data-hv="xsched" role="img" aria-label="${esc(planAria(P, rows, o))}">${seg}</div>`
+  return `<div class="xstrip${seg ? "" : " empty"}"><div class="xsbar${o.dep ? " dep" : ""}" data-hv="xsched" role="img" aria-label="${esc(planAria(P, rows, o))}">${seg}</div>`
     + `<div class="xsax">${nowT ? `<em>${esc(nowT)}</em>` : ""}${winLabels(P, m, rows, o.dt || 1, true, nowT ? textW(P, nowT, 400) + 8 : 0, depT ? textW(P, depT) + 8 : 0)}${dep}</div></div>`;
 }
 
@@ -638,10 +638,13 @@ const TABS = [["plan", "x.tab.plan", "plan"], ["set", "x.tab.set", "sliders"], [
 // The tab shown: the plan unless settings or the history were chosen.
 export const carTab = (P) => (P._xTab === "set" || P._xTab === "sess" ? P._xTab : "plan");
 // The tab bar under the tiles; settings and dates come from the panel below the card's own part.
-function tabBar(P) {
+function tabBar(P, m) {
   // Folded, no tab is open: a click on the open tab or on the arrow folds and unfolds.
   const cur = carTab(P), fold = !!P._xFold;
-  return `<div class="xtabs${fold ? " fold" : ""}" role="tablist" aria-label="${esc(t("tab.car"))}">` + TABS.map(([k, l, ic]) => `<button type="button" role="tab" class="xtab" id="xt-${k}" data-x="tab-${k}" aria-selected="${!fold && cur === k}" aria-controls="${k === "set" ? "carset" : "xtp"}" tabindex="${cur === k ? 0 : -1}"${P._carCompact ? ` title="${esc(t(l))}"` : ""}>${uiIcon(ic, 20)}<span>${esc(t(l))}</span></button>`).join("")
+  // Compact on a phone: the tabs and "another car" wait in one menu; a choice there always opens.
+  const menu = P._carCompact ? `<button type="button" class="xmenu" popovertarget="xmenu" aria-label="${esc(t("x.menu"))}" title="${esc(t("x.menu"))}">${uiIcon("more", 20)}</button>`
+    + `<div popover id="xmenu" class="pop xmpop">${TABS.map(([k, l, ic]) => `<button type="button" class="xmi" data-x="mtab-${k}" popovertarget="xmenu" popovertargetaction="hide"${!fold && cur === k ? ' aria-current="true"' : ""}>${uiIcon(ic, 18)}<span>${esc(t(l))}</span></button>`).join("")}${m?.swap ? m.swap.replace('class="xother"', 'class="xmi xother" popovertarget="xmenu" popovertargetaction="hide"') : ""}</div>` : "";
+  return `<div class="xtabs${fold ? " fold" : ""}" role="tablist" aria-label="${esc(t("tab.car"))}">${menu}` + TABS.map(([k, l, ic]) => `<button type="button" role="tab" class="xtab" id="xt-${k}" data-x="tab-${k}" aria-selected="${!fold && cur === k}" aria-controls="${k === "set" ? "carset" : "xtp"}" tabindex="${cur === k ? 0 : -1}"${P._carCompact ? ` title="${esc(t(l))}"` : ""}>${uiIcon(ic, 20)}<span>${esc(t(l))}</span></button>`).join("")
     + `<button type="button" class="xfold" data-x="fold" aria-expanded="${!fold}" aria-controls="xtp carset" aria-label="${esc(t(fold ? "x.tab.open" : "x.tab.close"))}" title="${esc(t(fold ? "x.tab.open" : "x.tab.close"))}">${uiIcon("chev", 18)}</button></div>`;
 }
 
@@ -774,8 +777,11 @@ function head(P, ev, sc, m, bar) {
   // Another car at the wallbox (a guest's): the own car's level does not count, for this one charge.
   const other = !!sc?.settings?.other_car, plugged = p.state === "plugged" || p.state === "charging";
   const swap = m.admin && (other || (plugged && si)) ? `<button type="button" class="xother" data-sched="other-${other ? 0 : 1}" aria-pressed="${other}">${esc(other ? t("x.other.back", { name: ev.name }) : t("x.other.ask"))}</button>` : "";
+  m.swap = swap;
+  // On a phone the departure joins the state (".cdep"); there it leaves the line above the bar.
+  const dep = bar && m.depB ? `<span class="cdep"> · ${esc(m.depB)}</span>` : "";
   return `<div class="chead carh"><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><div class="carn"><h3>${esc(other ? t("x.other.name") : ev.name)}${swap}</h3>`
-    + `<span class="cst${bar ? " pill" : ""}${on ? " on" : p.state === "plugged" ? " plug" : ""}">${bar ? "<i aria-hidden=\"true\"></i>" : ""}${esc(parts.join(" · "))}</span>${bar && m.chips ? `<span class="xfh">${m.chips}</span>` : !bar && ev.amount ? amtChip(P, ev) : ""}${src ? `<small class="csrc">${esc(src)}</small>` : ""}</div></div>`;
+    + `<span class="cst${bar ? " pill" : ""}${on ? " on" : p.state === "plugged" ? " plug" : ""}">${bar ? "<i aria-hidden=\"true\"></i>" : ""}${esc(parts.join(" · "))}${dep}</span>${bar && m.chips ? `<span class="xfh">${m.chips}</span>` : !bar && ev.amount ? amtChip(P, ev) : ""}${src ? `<small class="csrc">${esc(src)}</small>` : ""}</div></div>`;
 }
 
 // What the goal handle on the bar changes: the goal of the next departure, else the Home Energy Center's own target.
@@ -829,6 +835,7 @@ function carBar(P, ev, m) {
   const gCls = (over && draft == null ? " warn" : "") + (drafting ? " draft" : "");
   const hv = `<p class="hv"><span class="sr">${esc(t("now"))}</span>${ev.soc_info?.estimated ? '<span class="apx" aria-hidden="true">≈</span>' : ""}${num(soc, "")}${p.km_now != null ? `<span class="km">${esc(`${p.km_now.toLocaleString(lc)} km`)}</span>` : ""}`
     + (showGoal ? `<span class="arr" aria-hidden="true">→</span><span class="sr">${esc(goalName)}</span>${num(shown, ` goal${gCls}`)}<span class="km">${esc([km(shown), over && draft == null ? t("bar.wanted", { p: pct(g) }) : ""].filter(Boolean).join(" · "))}</span>` : "")
+    + (p.km_now != null ? `<span class="kms" aria-hidden="true">${esc(showGoal && km(shown) ? `${p.km_now.toLocaleString(lc)} → ${km(shown)}` : `${p.km_now.toLocaleString(lc)} km`)}</span>` : "")
     + "</p>";
   let depB = nx ? t("bar.dep", { when: P._schedWhen(nx.at) }) : t("bar.noDep"), depS = "";
   if (g != null && need < 0.05) depS = `<span class="ok">${esc(t("bar.done"))}</span>`;
@@ -837,6 +844,7 @@ function carBar(P, ev, m) {
     const lead = nx ? Math.round((Date.parse(nx.at) - Date.parse(finish)) / 60000) : null;
     depS = esc(t("bar.ready", { at: m.tm(finish) })) + (lead == null ? "" : lead >= 5 ? ` · <span class="ok">${esc(t("bar.buffer", { d: P._dur(lead) }))}</span>` : lead < 0 ? ` · <span class="bad">${esc(t("bar.tooLate"))}</span>` : "");
   }
+  m.depB = depB;
   const heroOf = (f = "") => `<div class="xhero">${hv}<p class="xwhen"><b>${esc(depB)}</b>${depS ? `<span>${depS}</span>` : ""}${f}</p></div>`;
 
   // The bar.
@@ -1052,7 +1060,7 @@ function viewB(P, ev, sc, m) {
       // The threshold and the waits are those of "sun only": with another mode they would mislead.
       live = !solar ? `<div class="xlv"><div class="xlbig"><b class="off">${esc(kw(0))}</b><span>${esc(t("car.live.none"))}</span></div></div>`
         : `<div class="xlv"><div class="xlbig"><b class="off">${esc(kw(0))}</b><span>${esc(t(enough ? "car.live.starting" : "car.live.idle", { x: kw(sun) }))}</span>${cmpEnd}</div>`
-        + `<div class="xlgauge"><i class="${enough ? "ok" : ""}" style="width:${fill.toFixed(1)}%"></i><u style="left:calc(100% - 2px)"></u></div>`
+        + `<div class="xlgauge${fill < 1 ? " zero" : ""}"><i class="${enough ? "ok" : ""}" style="width:${fill.toFixed(1)}%"></i><u style="left:calc(100% - 2px)"></u></div>`
         + (P._carCompact ? "" : `<div class="xlgl"><span>${esc(t("car.live.sun", { x: kw(sun) }))}</span><span>${esc(t("car.live.start", { need: kw(need) }))}</span></div>`) + `${waitP}${from}</div>`;
     }
   }
@@ -1063,11 +1071,14 @@ function viewB(P, ev, sc, m) {
     view = strip && !P._fcOpen ? planStrip(P, m, data.rows, data.o) : planChart(P, m, data.rows, data.o);
     if (strip) more = `<button type="button" class="xmore" data-x="fcmore" aria-expanded="${!!P._fcOpen}">${esc(t(P._fcOpen ? "fc.less" : "fc.more"))}${uiIcon("chev", 16)}</button>`;
   }
-  const now = [st ? `<b>${esc(st.head)}</b>${st.sub ? ` ${esc(st.sub)}` : ""}` : "",
-    ...(st?.why || []).map(esc), detail ? esc(detail) : "", chip ? `<span class="xchipok">${esc(chip)}</span>` : ""].filter(Boolean).join(" ");
-  const fc = `<div class="xfc"><div class="xfch">${title ? `<h2 class="xans">${title}</h2> ` : ""}<span role="status">${now}</span> ${info(esc(t("sched.about")), t("fc.car"))}${more}</div>`
-    + live + view + notes + (P._carCompact ? how : "") + "</div>";
-  const top = `<div class="xtop">${head(P, ev, sc, m, !!bar)}${bar}${ohint}${fc}${nx && !bar ? q2 : ""}${P._carCompact ? "" : how}${tabBar(P)}</div>`;
+  // The status's head stays; what explains it is the detail, which a phone keeps behind the (i).
+  const rest = [st?.sub ? esc(st.sub) : "", ...(st?.why || []).map(esc), detail ? esc(detail) : ""].filter(Boolean).join(" ");
+  const lead = title || st;
+  const now = [st ? `<b>${esc(st.head)}</b>` : "", rest ? (lead ? `<span class="xdet">${rest}</span>` : rest) : "", chip ? `<span class="xchipok">${esc(chip)}</span>` : ""].filter(Boolean).join(" ");
+  const about = (lead && rest ? `<p class="xdetp">${rest}</p>` : "") + esc(t("sched.about"));
+  const fc = `<div class="xfc"><div class="xfch">${title ? `<h2 class="xans">${title}</h2> ` : ""}<span role="status">${now}</span> ${info(about, t("fc.car"))}</div>`
+    + live + view + notes + more + "</div>";
+  const top = `<div class="xtop">${head(P, ev, sc, m, !!bar)}${bar}${ohint}${P._carCompact ? how : ""}${fc}${nx && !bar ? q2 : ""}${P._carCompact ? "" : how}${tabBar(P, m)}</div>`;
   let body;
   // The departures of the week are the plan tab.
   if (P._xFold) body = "";
@@ -1496,4 +1507,31 @@ export const CARX_STYLE = `
 .cmp .xmodes{flex:1 1 100%}.cmp .xmode{display:block;flex:1 1 0;min-width:0}
 .cmp .xmb,.cmp .xmode.on .xmb{flex-direction:row;justify-content:center;gap:5px;min-height:36px;padding:4px 6px;border:0;border-radius:9px;background:none;box-shadow:none}
 .cmp .xmode .xnm{flex:0 1 auto}.cmp .xcrow{position:relative;display:flex;flex-wrap:wrap}.cmp .xddw{position:static;margin-left:0;flex:1 1 100%}.cmp .xdd{width:100%}.cmp .xdd .cv{margin-left:auto}.cmp .xpop{left:0;right:0;width:auto;max-width:none}.cmp .xmode b{font-size:13px}.cmp .xopts{padding:0}}
+/* Phone, compact card: one left edge, one menu instead of the tab buttons, the departure in the state line,
+   the mode before the status box, and the box only names what happens (the detail sits behind the (i)). */
+.xmenu,.cdep,.kms,.xdetp{display:none}
+.xfc>.xmore{float:none;display:flex;width:max-content;margin:4px 0 2px auto}
+.xmpop{padding:6px;min-width:210px}
+.xmi{display:flex;align-items:center;gap:10px;width:100%;margin:0;padding:9px 10px;border:0;border-radius:9px;background:none;color:var(--ink);font:500 14px/1.3 var(--sans);text-align:left;text-decoration:none;cursor:pointer}
+.xmi svg{flex:none;color:var(--mute)}.xmi:hover,.xmi:focus-visible{background:var(--surface-alt);outline:none}
+.xmi[aria-current=true]{color:color-mix(in srgb,var(--ev) 72%,var(--ink));font-weight:600}.xmi[aria-current=true] svg{color:inherit}
+.xmpop .xother{margin:0;padding-left:38px;text-decoration:none;vertical-align:0}
+@media (max-width:600px){
+  .cmp .xtab{display:none}.cmp .xtabs{gap:0;top:0}
+  .cmp .xmenu,.cmp .xfold{display:grid;place-items:center;width:40px;height:40px;padding:0;margin:0;border:0;border-radius:10px;background:none;color:var(--mute);cursor:pointer}
+  .cmp .xmenu:hover,.cmp .xfold:hover{background:var(--surface-alt);color:var(--ink)}.cmp .xmenu:focus-visible{outline:2px solid var(--ev);outline-offset:-2px}
+  .cmp .carn{padding-right:84px}.cmp .carn h3 .xother{display:none}
+  .cmp .carh .cst.pill,.cmp .carh .cst.pill.on{display:block;flex-basis:100%;padding:0;background:none;font-size:13px;font-weight:600;line-height:1.4}
+  .cmp .carh .cst.pill i{display:inline-block;margin-right:6px;vertical-align:1px}
+  .cmp .cdep{display:inline;font-weight:400;color:var(--mute);white-space:normal}
+  .cmp .xwhen b{display:none}.cmp .xwhen:not(:has(span)){display:none}
+  .cmp .xhero{margin:12px 0 6px}.cmp .xhero .hv{flex:1 1 100%}
+  .cmp .xhero .km{display:none}.cmp .kms{display:inline;margin-left:auto;font-size:12.5px;color:var(--mute);white-space:nowrap}
+  .cmp .cbar{margin-left:0;margin-right:0}
+  .cmp .xtop>.xhow{margin:14px 0 0}
+  .cmp .xmb,.cmp .xmode.on .xmb{padding:4px 3px;gap:4px}
+  .cmp .xdet{display:none}.cmp .xdetp{display:block;margin:0 0 8px;color:var(--ink)}
+  .cmp .xstrip.empty,.cmp .xlgauge.zero{display:none}
+  .cmp .xfc{margin-top:12px;padding:10px 12px}
+}
 `;

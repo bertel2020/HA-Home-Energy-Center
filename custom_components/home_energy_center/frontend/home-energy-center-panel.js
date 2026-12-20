@@ -3327,6 +3327,14 @@ class HomeEnergyCenterPanel extends HTMLElement {
         this._renderCar();
         this.shadowRoot.querySelector(".xmore")?.focus();
         return;
+      } else if (a.startsWith("mtab-")) {
+        // From the menu of the compact card: always opens that tab.
+        this._xTab = a.slice(5); this._xFold = false;
+        localStorage.setItem(FOLD_KEY, "0");
+        this._renderCarSet(ev?.schedule);
+        this._renderCar();
+        this.shadowRoot.querySelector(".xmenu")?.focus();
+        return;
       } else if (a.startsWith("tab-") || a === "fold") {
         // The open tab or the arrow folds and unfolds; another tab opens unfolded.
         const k = a === "fold" ? this._xTab || "plan" : a.slice(4);
