@@ -478,7 +478,7 @@ class PlanMixin:
                 self.sched["mode"] = mode
             else:
                 async with asyncio.timeout(CALL_TIMEOUT_S):  # one that hangs must not stop the scheduler for good
-                    await self.hass.services.async_call("select", "select_option", {"entity_id": entity_id, "option": mode}, blocking=True)
+                    await self.hass.services.async_call(entity_id.split(".", 1)[0], "select_option", {"entity_id": entity_id, "option": mode}, blocking=True)
         except Exception as err:  # noqa: BLE001 - a failing wallbox integration must not break the Energy Center
             _LOGGER.warning("Could not switch %s to %s: %s", entity_id, mode, err)
             self._log("fail", to=mode, error=str(err)[:120])

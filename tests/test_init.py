@@ -3246,3 +3246,41 @@ async def test_storage_counters_come_in_pairs_and_counters_serve_one_role(hass: 
     assert await errors({"grid_import_energy": "sensor.wb_kwh", "ev_energy": "sensor.wb_kwh"}) == {"ev_energy": "duplicate"}
     assert await errors({**pair, "pv_extras": {"sensor.roof": {"energy": "sensor.roof_kwh"}}, "consumer_meters": {"sensor.heat": "sensor.heat_kwh"},
                          "ev_energy": "sensor.wb_kwh"}) == {}
+
+
+async def test_modes_as_input_select(fixed_time, hass: HomeAssistant) -> None:
+    """A charge mode or bank mode given as input_select is switched with input_select, not select."""
+    from pytest_homeassistant_custom_component.common import async_mock_service
+
+    _states(hass)
+    hass.states.async_set("sensor.ev", "0", W)
+    hass.states.async_set("sensor.ev_soc", "49", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    hass.states.async_set("input_select.ev_mode", "pv", {"options": ["off", "pv", "now"]})
+    hass.states.async_set("sensor.bank_out", "0", W)
+    hass.states.async_set("sensor.bank_pv", "500", W)
+    hass.states.async_set("sensor.bank_soc", "30", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    hass.states.async_set("number.bank_load", "0", {**W, "min": 0, "max": 800, "step": 10})
+    hass.states.async_set("input_select.bank_mode", "smartmeter", {"options": ["manual", "smartmeter"]})
+    conf = {**NO_BATTERY, "pv_power": ["sensor.roof"], "ev_power": "sensor.ev", "ev_soc": "sensor.ev_soc",
+            "ev_capacity": 94.9, "ev_mode_entity": "input_select.ev_mode",
+            "balcony_power": "sensor.bank_out", "balcony_invert": False,
+            "balcony_soc": "sensor.bank_soc", "balcony_capacity": 3.2, "balcony_reserve": 7,
+            "balcony_pv": "sensor.bank_pv", "balcony_output": "number.bank_load", "balcony_mode": "input_select.bank_mode"}
+    entry = MockConfigEntry(domain=DOMAIN, data=conf)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coord = entry.runtime_data
+    async_mock_service(hass, "number", "set_value")
+    inputs = async_mock_service(hass, "input_select", "select_option")
+    selects = async_mock_service(hass, "select", "select_option")
+
+    assert await coord._async_set_mode("now")
+    assert [c.data for c in inputs] == [{"entity_id": "input_select.ev_mode", "option": "now"}]
+
+    hass.states.async_set("sensor.grid", "0.7", KW)
+    await coord.async_refresh()
+    await coord.async_set_bank({"on": True, "day": True})
+    await hass.async_block_till_done()
+    assert inputs[-1].data == {"entity_id": "input_select.bank_mode", "option": "manual"}
+    assert selects == []

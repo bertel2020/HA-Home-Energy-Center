@@ -184,7 +184,7 @@ class BalconyMixin:
         mode = self._state(c.get(CONF_BALCONY_MODE))
         if not opt or mode is None or mode.state == opt:
             return True
-        ok = await self._async_call("select", "select_option", {"entity_id": c[CONF_BALCONY_MODE], "option": opt})
+        ok = await self._async_call(c[CONF_BALCONY_MODE].split(".", 1)[0], "select_option", {"entity_id": c[CONF_BALCONY_MODE], "option": opt})
         _LOGGER.info("Balcony battery left in %s%s", opt, "" if ok else " (failed)")
         return ok
 
@@ -309,7 +309,7 @@ class BalconyMixin:
             if self._bank_mode_at is None or mono - self._bank_mode_at >= 300:
                 self._bank_mode_at = mono
                 self._bank_watch.note_mode_write()
-                ok = await self._async_call("select", "select_option", {"entity_id": c[CONF_BALCONY_MODE], "option": ctl})
+                ok = await self._async_call(c[CONF_BALCONY_MODE].split(".", 1)[0], "select_option", {"entity_id": c[CONF_BALCONY_MODE], "option": ctl})
                 self._bank_fail = None if ok else "mode"
                 if ok:  # wall clock and stored: a restart must not forget what is on its way
                     self.sched["bank_mode_sent"] = dt_util.utcnow().timestamp()
