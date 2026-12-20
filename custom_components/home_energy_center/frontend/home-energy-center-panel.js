@@ -419,13 +419,16 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .sheet .axis{display:flex;justify-content:space-between;font-size:12px;color:var(--faint);margin-top:2px}
 .sheet h4{font-size:13px;font-weight:600;color:var(--faint);margin:18px 0 8px}
 .sheet .mixbar{display:flex;gap:2px;height:12px;border-radius:6px;overflow:hidden;background:var(--surface-alt)}
-.sheet .mix-trace{display:grid;gap:8px;margin:6px 0 12px}
-.sheet .mix-trace :is(div,button){display:grid;grid-template-columns:minmax(0,1fr) minmax(32px,.65fr) auto;align-items:center;gap:10px;font-size:14px}
+/* One grid for all rows (subgrid), so every arrow starts and ends at the same place, whatever the width of its figure. */
+.sheet .mix-trace{display:grid;grid-template-columns:minmax(0,1fr) minmax(32px,.65fr) auto;gap:8px 10px;margin:6px 0 12px}
+.sheet .mix-trace>:is(div,button){display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;font-size:14px}
+.sheet .mix-trace b{text-align:right}
 .sheet .mixl .lk,.sheet .mix-trace .lk{font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:32px}.sheet .mixl .lk{display:inline-flex;align-items:center;gap:6px;padding:3px 9px 3px 8px;border:1px solid var(--rule);border-radius:99px;background:var(--surface)}.sheet .mix-trace .lk{width:100%;padding:3px 8px;margin:0 -8px;border:1px solid transparent;border-radius:10px;background:none}
 /* One look for every link of the sheet: a chip (or a row) with a small arrow; border and tint on hover and focus. */
 :is(.ahtab,.sheet .mixl) .lk::after,.sheet .mix-trace .lk>span::after,.nlk::after{content:"";display:inline-block;width:5px;height:5px;margin-left:6px;border:solid var(--faint);border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
 :is(.ahtab,.sheet .mixl) .lk::after{margin-left:0}
 :is(.ahtab,.sheet .mixl) .lk:is(:hover,:focus-visible){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+.sheet .mix-trace>.lk{width:auto;margin:0 -9px}
 .sheet .mix-trace .lk:is(:hover,:focus-visible){border-color:var(--rule);background:var(--surface-alt)}
 .sheet .mix-trace svg{width:100%;height:12px;color:var(--c)}
 .sheet .mix-trace b{font:600 14px var(--sans);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -460,8 +463,8 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .sheet .jw.plain{background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--mute);box-shadow:none}
 .sheet .sbd{padding:0 20px 20px}
 .sheet .big{gap:5px;margin:4px 0 0}
-.sheet .big b{font:500 48px/1 var(--sans);letter-spacing:-.04em}
-.sheet .big span{font-size:17px}
+.sheet .big b{font:500 40px/1 var(--sans);letter-spacing:-.035em}
+.sheet .big span{font-size:16px}
 .sheet .sub{margin:8px 0 0}
 .sheet .pvfault{display:flex;align-items:center;gap:6px;color:var(--warnc);font-weight:500}
 .sheet .stats{grid-template-columns:repeat(2,minmax(0,1fr));margin:14px 0 0}
