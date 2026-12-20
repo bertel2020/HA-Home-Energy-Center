@@ -33,6 +33,7 @@ from .const import (
 from . import noxcast
 from .calibrate import CAUTIOUS_DAYS, KEEP, LIVE_WINDOW, follow, live_factor, tuned
 from .heating import day_mean, scale
+from .homecontrol import Car, Device, allocate
 from .model import GUARD_WARNINGS, Inputs, Snapshot, compute
 from .planner import simulate_battery, to_celsius
 from .roles import all_pv, bank_power, bank_pv, direct_pv
@@ -237,6 +238,7 @@ def build_timeline(
     bat_first: float | None = None,
     car_grid: dict[datetime, float] | None = None,
     car_help: float | None = None,
+    devices: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Assemble yesterday, today and tomorrow hour by hour.
 
@@ -253,6 +255,8 @@ def build_timeline(
     (``surplus``) and for other devices once the car took its part (``spare``); the car's sun is its use.
     ``car_grid``: what the car's plan takes from the grid per hour (W), also its use; the home battery
     gives to it only from ``car_help`` (%, None: never), as its lock lets it.
+    ``devices``: the switched devices in their order (id, name, need_w, before_car); the result then
+    says when each would run on what goes to the grid (``device_runs``), as the live control shares it.
     """
     today = now.astimezone(tz).replace(hour=0, minute=0, second=0, microsecond=0)
     yesterday = (today - timedelta(days=1)).replace(tzinfo=tz)
@@ -385,6 +389,7 @@ def build_timeline(
     roles = _meter_roles(conf)
     from_power = {t: got for t in past if (got := _sources_at(roles, means, t))} if roles else None
     hours: list[dict[str, Any]] = []
+    ahead: list[tuple[dict[str, Any], float]] = []  # forecast hours with the car's sun
     for t in _hours(yesterday, day_after):
         if t < current:
             inp, snap = past.get(t, (None, None))
@@ -424,6 +429,7 @@ def build_timeline(
             # What other devices could take: solar left after the house and the car.
             entry["spare"] = round(max(0.0, pv_total - load - car_at.get(t, (0.0, 0.0))[0]), 1)
             hours.append(entry)
+            ahead.append((entry, car_at.get(t, (0.0, 0.0))[0]))
 
     def day_entries(day: datetime, of: dict[datetime, tuple[Inputs, Snapshot]] = past) -> list[tuple[datetime, Snapshot]]:
         return [(t, of[t][1]) for t in _hours(day, (day + timedelta(days=1)).replace(tzinfo=tz)) if t in of]
@@ -450,7 +456,7 @@ def build_timeline(
     outlook = _battery_outlook(hours, today, tz, reserve) if run_battery else None
     if outlook is not None:
         outlook["car"] = _car_note(hours, car_at, alone, tz)
-    return {
+    result = {
         "anomalies": _anomalies(shape, cons_ids, today, current, tz),
         "battery_outlook": outlook,
         "bank_outlook": _battery_outlook(hours, today, tz, bank_reserve, "bank_soc") if run_bank else None,
@@ -472,6 +478,33 @@ def build_timeline(
         # Counters set up that have no hour at all in the range: everything comes from their power.
         **({"meters_missing": sorted(r.meter for r in roles if not means.get(r.meter))} if roles else {}),
     }
+    if devices:
+        result["device_runs"] = device_runs(ahead, devices)
+    return result
+
+
+def device_runs(ahead: list[tuple[dict[str, Any], float]], devices: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """When each switched device would run in the forecast, hour by hour.
+
+    Per hour the devices share what would go to the grid, as the live control does it: the ones
+    before the car also get the car's sun (``ahead``: forecast hour, the car's sun in W). What they
+    take stays out of the hours' sums, because the learned load already holds their usual runs.
+    """
+    runs = [{"id": d["id"], "name": d["name"], "need_w": d["need_w"], "hours": [], "kwh": 0.0} for d in devices]
+    for entry, car_sun in ahead:
+        snap = entry.get("snapshot")
+        if not snap:
+            continue
+        group = [Device(key=d["id"], need_w=d["need_w"], draw_w=0.0, on=False, before_car=d["before_car"]) for d in devices]
+        want = allocate(snap.get("grid_export") or 0.0, snap.get("battery_discharge") or 0.0, group,
+                        Car(by_sun=car_sun > 0, w=car_sun))
+        for run in runs:
+            if want.get(run["id"]):
+                run["hours"].append(entry["t"])
+                run["kwh"] += run["need_w"] / 1000
+    for run in runs:
+        run["kwh"] = round(run["kwh"], 2)
+    return runs
 
 
 def _anomalies(
@@ -1207,7 +1240,7 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     shift = await async_temperature_shift(hass, coordinator, means, now, tz)
     result = build_timeline(coordinator.settings(), means, forecast, now, tz, price_at, coordinator.feed_in_function(), soc_now, bank_soc_now,
                             await coordinator.async_bank_forecast(), snow, shift, coordinator.car_sun(), coordinator.bat_first(),
-                            coordinator.car_sun("grid_kwh"), coordinator.car_help())
+                            coordinator.car_sun("grid_kwh"), coordinator.car_help(), coordinator.plan_devices())
     # Dynamic: the own tariff lists the coming hours. Otherwise "cheapest" has nothing to choose from.
     dynamic = sum(1 for t in listed if t > current) >= 3
     add_price_curve(result, dynamic, spot_function(hass, conf, means, now), coordinator.price_eur_kwh())

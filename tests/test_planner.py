@@ -115,6 +115,30 @@ def test_forecast_shares_the_sun_between_car_and_battery():
     assert h[10]["surplus"] == 1000.0 and h[10]["snapshot"]["ev"] == 800.0 and h[10]["snapshot"]["grid_export"] == 200.0
 
 
+def test_forecast_says_when_the_switched_devices_run():
+    """The devices share what would go to the grid, in their order; the ones before the car also get its sun."""
+    plain = {"grid_power": "g", "pv_power": ["pv"]}
+    now = datetime(2026, 12, 8, 9, 30, tzinfo=TZ)
+    start = datetime(2026, 12, 1, tzinfo=TZ).astimezone(dt_util.UTC)
+    means = {"g": {start + timedelta(hours=i): 500.0 for i in range(7 * 24 + 9)}}
+    at = lambda h: datetime(2026, 12, 8, h, tzinfo=TZ).astimezone(dt_util.UTC)  # noqa: E731
+    fc = {at(10): 3000.0, at(11): 1500.0, at(12): 600.0}
+    devices = [{"id": "pump", "name": "Pumpe", "need_w": 450.0, "before_car": True},
+               {"id": "heater", "name": "Heizstab", "need_w": 2000.0, "before_car": False}]
+    out = build_timeline(plain, means, fc, now, TZ, lambda t: 0.3, lambda t: 0.08, car_sun={at(11): 800.0}, devices=devices)
+    runs = {r["id"]: r for r in out["device_runs"]}
+    # 10 h: 2500 W to the grid, enough for both. 11 h: the car takes 800 W of 1000 W; the pump comes
+    # before it, the heater not. 12 h: 100 W, nothing runs.
+    assert runs["pump"]["hours"] == [at(10).isoformat(), at(11).isoformat()] and runs["pump"]["kwh"] == 0.9
+    assert runs["heater"]["hours"] == [at(10).isoformat()] and runs["heater"]["kwh"] == 2.0
+    assert runs["heater"]["name"] == "Heizstab" and runs["heater"]["need_w"] == 2000.0
+    # The hours themselves stay as they were: the learned load already holds the devices' usual runs.
+    h = {x["hour"]: x for x in out["hours"] if x["day"] == "2026-12-08" and x["kind"] == "forecast"}
+    assert h[10]["snapshot"]["grid_export"] == 2500.0
+    # Without devices there is no such part.
+    assert "device_runs" not in build_timeline(plain, means, fc, now, TZ, lambda t: 0.3, lambda t: 0.08)
+
+
 # ---------------------------------------------------------------- charging schedule
 
 from custom_components.home_energy_center.planner import Slot, charge_schedule, next_deadline, slots_from_hours  # noqa: E402

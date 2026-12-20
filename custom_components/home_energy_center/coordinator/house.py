@@ -437,6 +437,14 @@ class HouseMixin:
                 self._house_stepped = now
                 return
 
+    def plan_devices(self) -> list[dict[str, Any]]:
+        """The switched devices the forecast lets run, in their order; none while the automation is off."""
+        if not self.house_devices_possible or not self.sched.get("house_dev_on"):
+            return []
+        return [{"id": e, "name": self.label_of(e), "need_w": float(x["power"]), "before_car": bool(x.get("before_car"))}
+                for e in self.conf.get(CONF_SWITCHED) or []
+                if (x := self._device_conf(e)).get("power") and f"dev:{e}" not in self._house_skip]
+
     def _house_payload(self) -> dict[str, Any] | None:
         if not (self.house_battery_possible or self.house_devices_possible):
             return None

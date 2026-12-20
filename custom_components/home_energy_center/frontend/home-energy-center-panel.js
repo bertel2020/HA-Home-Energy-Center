@@ -264,7 +264,7 @@ button.stat{display:flex;flex-direction:column;align-items:stretch;justify-conte
 .chart path.pvlo{fill:none;stroke:color-mix(in srgb,var(--pv) 55%,var(--ink));stroke-width:1.6;stroke-dasharray:4 3;pointer-events:none}.chart .mixl .pvll.lo i{height:0;background:none;border-top:2px dashed color-mix(in srgb,var(--pv) 55%,var(--ink))}
 .sheet .chart{margin-top:24px}.ahtab{width:100%;margin:16px 0 0;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.ahtab th,.ahtab td{padding:7px 0 7px 10px;border-bottom:1px solid var(--rule);text-align:right;font-weight:400}.ahtab thead th{color:var(--faint);font-size:12px}.ahtab tr>:first-child{padding-left:0;text-align:left}.ahtab .lk{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:3px 9px 3px 8px;margin:3px 0;border:1px solid var(--rule);border-radius:99px;background:var(--surface);font:inherit;font-weight:inherit;color:inherit;text-align:left;cursor:pointer}.ahtab .lk .pvdot{margin-right:0}.ahtab .pvdot{display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:2px;background:var(--c)}
 @media (max-width:600px){.ahead .stats>:last-child:nth-child(odd){grid-column:1/-1}}
-.pband{position:relative;height:30px;margin:18px 0 0}.cband{position:relative;height:40px;margin:22px 0 0}.cband .pbl{position:absolute;left:0;top:-15px;font-size:11px;font-weight:600;color:var(--mute)}.cband rect.s{fill:var(--pv)}.cband rect.g{fill:var(--grid)}
+.pband{position:relative;height:30px;margin:18px 0 0}.dlanes{margin:4px 0 0}.dband{position:relative;height:12px;margin:18px 0 0;border-bottom:1px solid color-mix(in srgb,var(--rule) 60%,transparent)}.dband .pbl{position:absolute;left:0;top:-15px;font-size:11px;font-weight:600;color:var(--mute)}.dband>i{position:absolute;top:2px;height:8px;border-radius:4px;background:var(--dc)}.dband .cl{position:absolute;top:-3px;margin-left:5px;font-size:11px;font-weight:600;color:var(--dc);white-space:nowrap}.dband .cl.e{margin:0 5px 0 0}.dband .cl.none{right:0;color:var(--faint);font-weight:500}.cband{position:relative;height:40px;margin:22px 0 0}.cband .pbl{position:absolute;left:0;top:-15px;font-size:11px;font-weight:600;color:var(--mute)}.cband rect.s{fill:var(--pv)}.cband rect.g{fill:var(--grid)}
 .cband .cl{position:absolute;bottom:0;margin-left:5px;font-size:11px;font-weight:600;color:var(--mute);white-space:nowrap}.cband .cl.e{margin:0 5px 0 0}.cband .cl.s{color:color-mix(in srgb,var(--pv) 55%,var(--ink))}.cband .cl.g{color:var(--grid)}
 .cband .cdep{position:absolute;top:-8px;bottom:0;border-left:1.5px solid var(--ev)}.cband .cdep>span{position:absolute;top:0;left:0;display:flex;gap:5px;align-items:center;font-size:11px;font-weight:600;color:var(--ev-ink);white-space:nowrap}.cband .cdep.e>span{left:auto;right:1px;flex-direction:row-reverse}.cband .cdep b{padding:0 4px;border-radius:3px;background:var(--ev);color:#fff;font-weight:600}
 .chart .cband svg,.pgrid .ahead .chart .cband svg,.chart .pband svg,.pgrid .ahead .chart .pband svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.pband path{fill:none;stroke:var(--warnc);stroke-width:1.8;stroke-linejoin:round}.pband rect.cw{fill:var(--ok);opacity:.14}
@@ -4430,7 +4430,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const pk = h.price_curve?.key || "price", prices = rows.map(({ e }) => e[pk] ?? null), known = prices.filter((v) => v != null);
     // Three windows worth planning around: the cheapest power, the most sun, and when the car charges.
     const ch = h.price_curve?.cheap, cw = ch ? [ch.start - ni, ch.end - ni] : null;
-    const sun = this._sunWindow(rows), car = this._carHours(rows), carRow = this._carRow(rows, car), carKwh = carRow.kwh;
+    const sun = this._sunWindow(rows), car = this._carHours(rows), carRow = this._carRow(rows, car), carKwh = carRow.kwh, devRow = this._devRow(rows);
     // What a poor day brings of the forecast (about one day in five): only where it is clearly less.
     const poor = f.poor_share != null && f.poor_share < 0.95 ? f.poor_share : null;
     const bands = [...(sun ? [{ a: sun[0], z: sun[1], cls: "sun" }] : []), ...(cw ? [{ a: cw[0], z: cw[1], cls: "cheap" }] : []), ];
@@ -4445,7 +4445,8 @@ class HomeEnergyCenterPanel extends HTMLElement {
       line: rows.map(({ s }) => (s ? (s.pv_total || 0) / 1000 : null)),
       low: poor ? rows.map(({ e, s }) => (s && e.kind === "forecast" ? (s.pv_total || 0) * poor / 1000 : null)) : null,
       ticks: mid > 0 ? [{ i: mid, label: "" }] : [],
-      tip: (i) => lab(rows[i].e) + (prices[i] != null ? `, ${this._ct(prices[i])}` : "") + (carKwh[i] > 0.05 ? ` · ${t("ahead.car")} ${this._kwh(carKwh[i], 1)}` : ""),
+      tip: (i) => lab(rows[i].e) + (prices[i] != null ? `, ${this._ct(prices[i])}` : "") + (carKwh[i] > 0.05 ? ` · ${t("ahead.car")} ${this._kwh(carKwh[i], 1)}` : "")
+        + (devRow.on[i].length ? ` · ${devRow.on[i].join(", ")}` : ""),
     }) : "";
     // Price per hour as a row under the bars, named on the left: the cheapest window green, its
     // cheapest and dearest hour with their price.
@@ -4491,9 +4492,9 @@ class HomeEnergyCenterPanel extends HTMLElement {
       + (sun && !sunTom ? this._stat(t("ahead.sunWin"), span(sun[0], sun[1]), `${dayOf(sun[0])}, ${t("ahead.upTo", { x: this._fmt(sun[2]) })}`, "sunw", { ic: "sun", c: "pv", open: "ah:sun" }) : "")
       + (cw ? this._stat(t("ahead.cheap"), span(cw[0], cw[1]), `${dayOf(cw[0])}, Ø ${this._ct(ch.avg)}`, "hl", { ic: "euro", c: "accent", open: "ah:cheap" }) : "")
       + (cw && dear ? this._stat(t("ahead.dear"), span(dear[0], dear[1]), `${dayOf(dear[0])}, Ø ${this._ct(dear[2])}`, "", { ic: "euro", c: "warnc" }) : "")
-      + (car.length ? this._carStat(rows, car) : "");
+      + (car.length ? this._carStat(rows, car) : "") + devRow.stat;
     this._put(box, `<div class="chead"><div class="cttl"><h3>${esc(t("ahead.title"))}</h3><p class="csub">${esc(t("ahead.sub"))}</p></div>${info(t("tl.note.fc", { solar: f.has_solar_forecast, days: f.profile_days }) + this._tempNote(f) + this._calNote(f), t("ahead.about"))}</div>`
-      + (pband || carRow.html ? chart.replace('<div class="axis pos">', carRow.html + pband + '<div class="axis pos">') : chart)
+      + (pband || carRow.html || devRow.html ? chart.replace('<div class="axis pos">', carRow.html + devRow.html + pband + '<div class="axis pos">') : chart)
       + (stats ? `<div class="stats">${stats}</div>` : ""));
   }
 
@@ -4574,6 +4575,40 @@ class HomeEnergyCenterPanel extends HTMLElement {
       }
     }
     out.html = `<div class="cband" role="img" aria-label="${esc(t("ahead.carRow"))}"><span class="pbl">${esc(t("n.car"))}</span><svg viewBox="0 0 ${n * 10} 100" preserveAspectRatio="none" aria-hidden="true">${g}</svg>${labels}${flag}</div>`;
+    return out;
+  }
+
+  // The switched devices as lanes under the car: when each runs by the forecast, on what would go to
+  // the grid, in the order the live control gives it. Only when one of them runs at all; with it a
+  // tile for tomorrow, else for today.
+  _devRow(rows) {
+    const n = rows.length, on = rows.map(() => []), out = { on, html: "", stat: "" };
+    const runs = (this._hist?.device_runs || []).map((r) => ({ ...r, at: new Set(r.hours) }));
+    const idx = runs.map((r) => rows.map(({ e }, i) => (r.at.has(e.t) ? i : -1)).filter((i) => i >= 0));
+    if (n < 2 || !idx.some((x) => x.length)) return out;
+    const COLORS = ["#c0587e", "#e07b39", "#9a7a2e", "#5b7fa8"];
+    const blocks = (list) => list.reduce((acc, i) => { const w = acc[acc.length - 1]; if (w && w[1] === i) w[1] = i + 1; else acc.push([i, i + 1]); return acc; }, []);
+    const span = ([a, z]) => t("ahead.hours", { a: rows[a].e.hour, b: (rows[z - 1].e.hour + 1) % 24 });
+    const kwhOf = (r, k) => this._kwh(k * r.need_w / 1000, 1);
+    const byDay = {};
+    out.html = runs.map((r, k) => {
+      const c = COLORS[k % COLORS.length], bl = blocks(idx[k]);
+      idx[k].forEach((i) => on[i].push(r.name));
+      for (const [a, z] of bl) {
+        const d = this._dayKey(rows[a].e.day);
+        (byDay[d] ||= { kwh: 0, parts: [] }).kwh += (z - a) * r.need_w / 1000;
+        byDay[d].parts.push(`${r.name} ${span([a, z])}`);
+      }
+      const bars = bl.map(([a, z]) => `<i style="left:${(a / n * 100).toFixed(2)}%;width:${((z - a) / n * 100).toFixed(2)}%"></i>`).join("");
+      const labels = bl.map(([a, z]) => (z / n > 0.6 && a / n > 0.3 ? `<span class="cl e" style="right:${((1 - a / n) * 100).toFixed(2)}%">` : `<span class="cl" style="left:${(z / n * 100).toFixed(2)}%">`)
+        + `${esc(`${span([a, z])}, ${kwhOf(r, z - a)}`)}</span>`).join("");
+      return `<div class="dband" style="--dc:${c}"><span class="pbl">${esc(r.name)}</span>${bars}${labels || `<span class="cl none">${esc(t("ahead.devNot"))}</span>`}</div>`;
+    }).join("");
+    out.html = `<div class="dlanes" role="img" aria-label="${esc(t("ahead.devRow"))}">${out.html}</div>`;
+    // The tile: tomorrow when the devices run then, else today.
+    const day = byDay.tomorrow ? "tomorrow" : byDay.today ? "today" : Object.keys(byDay)[0];
+    const x = byDay[day];
+    if (x) out.stat = this._stat(t("ahead.devs", { day: t(`dayl.${day}`) }), this._kwh(x.kwh, 1), t("ahead.devSun", { list: x.parts.join(", ") }), "devw", { ic: "plug", c: "warnc" });
     return out;
   }
 
