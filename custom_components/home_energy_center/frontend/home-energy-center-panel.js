@@ -6,7 +6,7 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, getCurrency, getLang, getLocale, csvFormat, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }] =
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, setZone, getCurrency, getLang, getLocale, csvFormat, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }] =
   await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js")]);
 
 const PAUSE_KEY = "home-energy-center-trains-paused";
@@ -266,7 +266,7 @@ button.stat{display:flex;flex-direction:column;align-items:stretch;justify-conte
 @media (max-width:600px){.ahead .stats>:last-child:nth-child(odd){grid-column:1/-1}}
 .pband{position:relative;height:30px;margin:18px 0 0}.cband{position:relative;height:40px;margin:22px 0 0}.cband .pbl{position:absolute;left:0;top:-15px;font-size:11px;font-weight:600;color:var(--mute)}.cband rect.s{fill:var(--pv)}.cband rect.g{fill:var(--grid)}
 .cband .cl{position:absolute;bottom:0;margin-left:5px;font-size:11px;font-weight:600;color:var(--mute);white-space:nowrap}.cband .cl.e{margin:0 5px 0 0}.cband .cl.s{color:color-mix(in srgb,var(--pv) 55%,var(--ink))}.cband .cl.g{color:var(--grid)}
-.cband .cdep{position:absolute;top:-8px;bottom:0;border-left:1.5px solid var(--ev)}.cband .cdep>span{position:absolute;top:0;left:0;display:flex;gap:5px;align-items:center;font-size:11px;font-weight:600;color:var(--ev);white-space:nowrap}.cband .cdep.e>span{left:auto;right:1px;flex-direction:row-reverse}.cband .cdep b{padding:0 4px;border-radius:3px;background:var(--ev);color:#fff;font-weight:600}
+.cband .cdep{position:absolute;top:-8px;bottom:0;border-left:1.5px solid var(--ev)}.cband .cdep>span{position:absolute;top:0;left:0;display:flex;gap:5px;align-items:center;font-size:11px;font-weight:600;color:var(--ev-ink);white-space:nowrap}.cband .cdep.e>span{left:auto;right:1px;flex-direction:row-reverse}.cband .cdep b{padding:0 4px;border-radius:3px;background:var(--ev);color:#fff;font-weight:600}
 .chart .cband svg,.pgrid .ahead .chart .cband svg,.chart .pband svg,.pgrid .ahead .chart .pband svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.pband path{fill:none;stroke:var(--warnc);stroke-width:1.8;stroke-linejoin:round}.pband rect.cw{fill:var(--ok);opacity:.14}
 .pband .pbl{position:absolute;left:0;top:-15px;font-size:11px;font-weight:600;color:var(--mute)}
 .pband .pv{position:absolute;margin-bottom:3px;transform:translateX(-50%);font-size:11px;font-weight:600;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -370,7 +370,7 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .banner .lnk{margin-left:auto;flex:none;background:none;border:0;padding:0 2px;font:inherit;font-weight:600;color:var(--accent);cursor:pointer;text-decoration:underline}
 .sched{margin-top:16px;padding-top:14px;border-top:1px solid var(--rule)}.carh{flex-wrap:wrap;row-gap:12px;align-items:center}.carh .cico{width:44px;height:44px;border-radius:12px}.carh .cico svg{width:24px;height:24px}.carn{flex:1 1 200px;min-width:0}.carn h3{margin:0;font-size:22px;font-weight:650;line-height:1.2}.cst{display:block;margin-top:2px;font-size:14px;color:var(--mute)}.cst.on{color:color-mix(in srgb,var(--ev) 70%,var(--ink));font-weight:600}.csrc{display:block;margin-top:2px;font-size:13px;color:var(--faint)}.autob{flex:0 1 330px;display:flex;flex-direction:column;align-items:stretch;padding:10px 14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--ev) 35%,var(--rule));background:color-mix(in srgb,var(--ev) 8%,var(--surface))}.autob .tgl{margin:0}.autob .tgl b{font-size:15px}.autob.off,.autob.need{border-color:var(--rule);background:var(--surface)}.autob.paused{border-color:color-mix(in srgb,var(--warnc) 45%,var(--rule));background:color-mix(in srgb,var(--warnc) 9%,var(--surface))}.autob.paused .tgl input:checked{background:var(--warnc)}.autob .lnk{align-self:flex-start;margin-top:4px;padding-left:0}.autob .tgl input:disabled{opacity:.5;cursor:not-allowed}.car #carbody>.line{margin:56px 11px 26px}@media (max-width:620px){.autob{flex-basis:100%}}.sched>.chead{margin-bottom:0}.sched .chead h4{margin:0;font-size:15px;font-weight:600;flex:1}
 #au *{font-variant-numeric:tabular-nums}
-.evlog .evcur{margin:-10px 0 16px;color:var(--ev);font-weight:600}.evlog .evhw{container-type:inline-size;position:relative;z-index:3;margin-bottom:18px}.evlog .evhead{display:grid;grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr);align-items:center;gap:10px 14px}.evlog .evhead>.chead{justify-self:start;margin:0}.evlog .evhead>.chead h3{flex:none}.evlog .evhead>.evcar,.evlog .evhead>.evcn{justify-self:center}.evlog .evlab{font-weight:600}.evlog .stats+.chart{margin-top:24px}
+.evlog .evcur{margin:-10px 0 16px;color:var(--ev-ink);font-weight:600}.evlog .evhw{container-type:inline-size;position:relative;z-index:3;margin-bottom:18px}.evlog .evhead{display:grid;grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr);align-items:center;gap:10px 14px}.evlog .evhead>.chead{justify-self:start;margin:0}.evlog .evhead>.chead h3{flex:none}.evlog .evhead>.evcar,.evlog .evhead>.evcn{justify-self:center}.evlog .evlab{font-weight:600}.evlog .stats+.chart{margin-top:24px}
 .evlog .evper{justify-self:end;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px 12px}.evlog .evstep b{font-size:15px}
 .evlog .evcn{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:600}.evlog .evcn svg,.evlog .evcar .ddb>svg:first-child{color:var(--ev)}
 .evlog .evcar .ddb{background:var(--surface-alt);border-color:transparent}.evlog .evcar .ddb:hover{border-color:var(--rule-strong)}
@@ -588,6 +588,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     this._tarSur = null; // surcharge in the calculator, ct/kWh
     this._off = 0; // how many periods back: yesterday, last month, the year before last
     this._balPer = {}; // earlier months and years, loaded when stepped to
+    this._partTries = {}; // how often one of them was asked again because Zeitarchiv was not there yet
     this.attachShadow({ mode: "open" });
     // Home Assistant may create the element and assign hass, route ... before this class is defined
     // (the modules above load first). Those values then sit as own properties and hide the setters:
@@ -607,11 +608,11 @@ class HomeEnergyCenterPanel extends HTMLElement {
     this._applyDark();
     const relang = setLang(hass.locale?.language || hass.language);
     setCurrency(hass.config?.currency);
+    setZone(this._haTz());
     if (first) this._render();
     else if (relang) this._rerender();
     if (this._menu) this._menu.hass = hass;
     if (this._tab === "einstellungen") this._settings?.live();
-    this.shadowRoot.querySelectorAll('a[data-tab="einstellungen"]').forEach((a) => a.toggleAttribute("hidden", !hass.user?.is_admin));
     // Subscribe once; failures retry on a timer, never on every hass update.
     if (!this._unsub && !this._subscribing && !this._timer && this.isConnected) this._subscribe();
   }
@@ -946,7 +947,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     this._ros?.forEach((r) => r.disconnect());
     this._ros = [];
     const admin = !!this._hass?.user?.is_admin;
-    const link = ([k, n, ic]) => `<a class="nl" href="#" data-tab="${k}"${k === "einstellungen" && !admin ? " hidden" : ""}>${k === "auto" ? `<i class="ni">${uiIcon(ic, 16)}<i class="cardot" hidden></i></i>` : uiIcon(ic, 16)}<span>${t(n)}</span>${k === "auto" ? `<span class="sr carsay"></span>` : ""}</a>`;
+    const link = ([k, n, ic]) => `<a class="nl" href="#" data-tab="${k}">${k === "auto" ? `<i class="ni">${uiIcon(ic, 16)}<i class="cardot" hidden></i></i>` : uiIcon(ic, 16)}<span>${t(n)}</span>${k === "auto" ? `<span class="sr carsay"></span>` : ""}</a>`;
     const links = [...TABS, ["einstellungen", "settings", "gear"]].map(link).join("");
     const wm = `<span class="wm">Home Energy <b>Center</b></span>`;
     this.shadowRoot.innerHTML = `<style>${STYLE}</style>
@@ -1216,6 +1217,9 @@ class HomeEnergyCenterPanel extends HTMLElement {
   _applyDark() {
     const m = this._mode();
     this.toggleAttribute("dark", m === "auto" ? !!this._hass?.themes?.darkMode : m === "dark");
+    // With the scheme "Home Assistant" the panel takes the colours of the active HA theme, but only while it
+    // follows HA's light or dark: the theme's variables are those of HA's mode, not of a mode forced here.
+    this.toggleAttribute("hamode", m === "auto");
   }
 
   _scheme() {
@@ -1847,7 +1851,7 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const sc = d.ev?.schedule, lastEnd = sc?.ready_by && sc.state === "ok" ? sc.plan?.last_end : null;
     if (lastEnd) {
       const at = new Date(lastEnd), k = at.getTime();
-      if (k > Date.now() && k <= ms(end)) add(0, "ev", t("next.ev"), (at.toDateString() === new Date().toDateString() ? "" : `${t("dayl.tomorrow")} `) + at.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit" }), k);
+      if (k > Date.now() && k <= ms(end)) add(0, "ev", t("next.ev"), (this._sameDay(at, new Date()) ? "" : `${t("dayl.tomorrow")} `) + at.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone: this._haTz() }), k);
     }
     return out.sort((a, z) => a.key - z.key).slice(0, 4);
   }
@@ -1900,8 +1904,14 @@ class HomeEnergyCenterPanel extends HTMLElement {
   }
 
   _evTime(iso) {
-    const d = new Date(iso), hm = d.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit" });
-    return d.toDateString() === new Date().toDateString() ? hm : `${t("dayl.yesterday")} ${hm}`;
+    const timeZone = this._haTz(), d = new Date(iso), hm = d.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone });
+    return this._sameDay(d, new Date()) ? hm : `${t("dayl.yesterday")} ${hm}`;
+  }
+
+  // Whether two moments fall on the same day in the zone the panel shows times in.
+  _sameDay(a, b) {
+    const day = (x) => x.toLocaleDateString("en-CA", { timeZone: this._haTz() });
+    return day(a) === day(b);
   }
 
   // The notices: what happened in the last 24 hours, what is unusual today, the data check.
@@ -2787,7 +2797,14 @@ class HomeEnergyCenterPanel extends HTMLElement {
     const carx = this.shadowRoot.getElementById("carx");
     this._put(carx, renderCarX(this, ev, ev.schedule));
     this._fitBarLabels(carx);
-    if (!this._barRo && window.ResizeObserver) (this._barRo = new ResizeObserver(() => this._fitBarLabels(carx))).observe(carx);
+    if (carx.clientWidth) this._carW = carx.clientWidth;
+    // The window labels under the bars are picked for the width at render time: a card that got
+    // noticeably wider or narrower is drawn again, so they fit the new width.
+    if (!this._barRo && window.ResizeObserver) (this._barRo = new ResizeObserver(() => {
+      this._fitBarLabels(carx);
+      if (!carx.clientWidth || Math.abs(carx.clientWidth - (this._carW || 0)) < 16 || this._carRaf) return;
+      this._carRaf = requestAnimationFrame(() => { this._carRaf = 0; this._renderCar(); });
+    })).observe(carx);
   }
 
   // Labels of the charge bar stay inside the card: one that would stick out is moved back in.
@@ -2838,6 +2855,8 @@ class HomeEnergyCenterPanel extends HTMLElement {
   // Dates of the charging plan are wall-clock times in Home Assistant's time zone, like the
   // weekly plan on the server, also when the browser is somewhere else.
   _haTz() {
+    // The profile can ask for the browser's time zone instead of the server's, as in the rest of HA.
+    if (this._hass?.locale?.time_zone === "local") return undefined;
     const tz = this._hass?.config?.time_zone;
     try { if (tz) new Intl.DateTimeFormat("en", { timeZone: tz }); return tz || undefined; } catch { return undefined; }
   }
@@ -4103,12 +4122,26 @@ class HomeEnergyCenterPanel extends HTMLElement {
       const r = await this._hass.callWS({ type: "home_energy_center/balance_period", unit: this._per, offset: -this._off });
       if (r.available) { x.data = r; this._balFirst = r.first_month; }
       else x.fail = true;
+      // Zeitarchiv was not there yet (a restart) or busy: this answer lacks its months. Asked again a few
+      // times, later each time, instead of being kept until the next hour.
+      if (r.available && (r.archive === "offline" || r.archive === "busy")) this._partAgain(kept, k, x);
     } catch (err) {
       x.fail = true;
       console.debug("Home Energy Center: earlier balance unavailable", err);
     }
     // Stepped on or loaded anew meanwhile: what is shown now has its own answer coming.
     if (this._tab === "bilanz" && kept === this._balPer && k === `${this._per}:${this._off}`) this._renderPeriod();
+  }
+
+  _partAgain(kept, k, x) {
+    const n = (this._partTries[k] || 0) + 1;
+    if (n > 4) return;
+    this._partTries[k] = n;
+    setTimeout(() => {
+      if (this._balPer !== kept || kept[k] !== x) return; // loaded anew meanwhile
+      delete kept[k];
+      if (k === `${this._per}:${this._off}` && this._tab === "bilanz") this._loadPart();
+    }, 15000 * 2 ** (n - 1));
   }
 
   async _loadYears() {

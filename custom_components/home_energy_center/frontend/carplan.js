@@ -130,9 +130,11 @@ function winLabels(P, m, rows, dt, src = false, lr = 0, rr = 0) {
     const from = src ? ` ${t(`x.src.${grid < 0.005 ? "pv" : grid > sum - 0.005 ? "grid" : "mix"}`)}` : "";
     for (const text of [...(from ? [span + from] : []), span, amount]) {
       // Placed by the same share of the free room as its window has of the line: never outside.
-      const w = text.length * 6.6, at = (i + j) / 2 / n, left = at * (width - w);
-      if (left < edge || left + w > width - rr) continue;
-      out += `<span class="${grid > sum / 2 ? "grid" : "pv"}" style="left:${(at * 100).toFixed(2)}%;transform:translateX(-${(at * 100).toFixed(2)}%)">${esc(text)}</span>`;
+      // One that would run into the departure moves left, to end just before it.
+      const w = text.length * 6.6, at = (i + j) / 2 / n, left = Math.min(at * (width - w), width - rr - w);
+      if (left < edge) continue;
+      const pos = left < at * (width - w) ? `right:${rr}px` : `left:${(at * 100).toFixed(2)}%;transform:translateX(-${(at * 100).toFixed(2)}%)`;
+      out += `<span class="${grid > sum / 2 ? "grid" : "pv"}" style="${pos}">${esc(text)}</span>`;
       edge = left + w + 8;
       break;
     }
@@ -1111,7 +1113,7 @@ export const CARX_STYLE = `
 .xsoc{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 .xsoc polyline{fill:none;stroke:var(--ev);stroke-width:2;stroke-linejoin:round}
 .xl{position:absolute;margin-bottom:6px;font:600 11px/1 var(--sans);color:var(--ink);background:var(--surface);border:1px solid var(--rule-strong);padding:2px 4px;border-radius:4px;pointer-events:none;white-space:nowrap;font-variant-numeric:tabular-nums}
-.xl.m{transform:translateX(-50%)}.xl.e{transform:translateX(calc(-100% - 4px));background:var(--ev);border-color:var(--ev);color:#fff}
+.xl.m{transform:translateX(-50%)}.xl.e{transform:translateX(calc(-100% - 4px));background:color-mix(in srgb,var(--ev) 70%,#000);border-color:transparent;color:#fff}
 .xdep{position:absolute;right:4px;top:2px;z-index:1;padding:2px 7px;border-radius:5px;background:var(--ink);color:var(--surface);font-size:12px;font-weight:600;white-space:nowrap}
 .xplot.dep::after{content:"";position:absolute;right:0;top:-4px;bottom:0;border-right:2px dashed var(--ink)}
 .xplot::before{content:"";position:absolute;left:0;top:-4px;bottom:0;width:2px;background:var(--ink);z-index:1}
@@ -1131,7 +1133,7 @@ export const CARX_STYLE = `
 .xday small span:first-child{font-weight:600;color:var(--ink)}
 .xday b{font:600 14px var(--sans);font-variant-numeric:tabular-nums}
 .xday em{font-style:normal;font-size:12px;color:var(--mute);white-space:nowrap;min-height:1.45em}
-.xday em.full{color:var(--ev);font-weight:600}.xday em.full::after{content:"";display:inline-block;width:4px;height:4px;margin-left:2px;vertical-align:middle;border-radius:50%;background:currentColor}
+.xday em.full{color:var(--ev-ink);font-weight:600}.xday em.full::after{content:"";display:inline-block;width:4px;height:4px;margin-left:2px;vertical-align:middle;border-radius:50%;background:currentColor}
 .xday .dt2{display:none}
 .xday.none{background:none;border-style:dashed}
 .xday.none b{font:500 13px var(--sans);color:var(--faint,var(--mute))}
@@ -1370,7 +1372,7 @@ export const CARX_STYLE = `
   .xlrow>.l{display:none}.xlrow>.w{grid-area:3/1/auto/3;font-size:13px}.xlrow>svg{grid-area:1/3}.xlrow>span:last-child:not(.w){display:none}
 }
 .xhmore{margin-top:12px}.xlink{appearance:none;border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--accent);cursor:pointer}.xlink:hover{text-decoration:underline}
-.xlive{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--ev) 16%,transparent);color:var(--ev);font-size:11px;letter-spacing:.04em}.xlive.oth{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--mute)}
+.xlive{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--ev) 16%,transparent);color:var(--ev-ink);font-size:11px;letter-spacing:.04em}.xlive.oth{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--mute)}
 .car.x .carcols{margin-top:0}
 .car.x .carset .cs{padding:16px 0}
 .xset{container-type:inline-size}
