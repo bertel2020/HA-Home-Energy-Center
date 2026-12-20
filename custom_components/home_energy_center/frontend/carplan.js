@@ -715,14 +715,15 @@ function departures(P, ev, sc, m) {
       + `<b>${esc(e ? e.t : t("sched.freeShort"))}</b><em${dg?.full ? ' class="full"' : ""}>${e ? esc(dg.txt) : `<span class="dt2">${esc(dm(n))}</span>`}</em>`
       + `${later.length ? `<em class="xcal2" aria-hidden="true"><i class="calm"></i>${esc(wall(P, later[0].at).slice(11, 16))}${later.length > 1 ? " …" : ""}</em>` : ""}</button>`;
   }).join("");
+  // One switch: fixed times (the day tiles) or none (the weekly plan rests, kept for later).
   const head = `<div class="qh"><h4 id="xdeph">${esc(t("x.dep.title"))}</h4>`
-    + `<div class="seg sm" role="group" aria-label="${esc(t("x.dep.title"))}">${[["0", "x.dep.with"], ["1", "x.dep.without"]].map(([k, l]) => `<button type="button" data-x="free-${k}" aria-pressed="${m.free === (k === "1")}"${dis}>${esc(t(l))}</button>`).join("")}</div></div>`;
+    + `<button type="button" class="xdsw" role="switch" aria-checked="${!m.free}" data-x="free-${m.free ? 0 : 1}"${dis}><span>${esc(t("x.dep.fixed"))}</span><i class="xtgk" aria-hidden="true"></i></button></div>`;
   // When and how full stand above the tiles; here only what is not said there.
   const capNote = !m.free && days.some((n) => { const { e } = dayEntry(sc, n.date, n.wd); return e && dayGoal(e, n.date).full; })
     ? t(full !== "off" && sc?.auto ? "x.dep.fullNote" : "x.dep.capNote", { p: pct(lim) }) : "";
   const note = [m.free ? t("x.q.freeNote") : nx ? "" : `${t("sched.noNext")}.`, capNote].filter(Boolean).join(" ");
   const anyOwn = days.some((n) => dayEntry(sc, n.date, n.wd).own);
-  if (m.free) return `<div class="xq xdeps xsec">${head}<p class="xrestl">${esc(t("x.dep.rest"))} <button type="button" class="lnk" data-x="free-0"${dis}>${esc(t("x.dep.resume"))}</button></p></div>`;
+  if (m.free) return `<div class="xq xdeps xsec">${head}<p class="xrestl">${esc(t("x.dep.rest"))}</p></div>`;
   let html = `<div class="xq xdeps xsec">${head}<div class="xdays" role="group" aria-labelledby="xdeph">${strip}</div>`
     + (note || !sel ? `<p class="rest">${esc([note, sel ? "" : t("x.dep.pick")].filter(Boolean).join(" "))}</p>` : "");
   if (sel) {
@@ -1160,6 +1161,8 @@ export const CARX_STYLE = `
 .xdeps .chip.sm{min-height:30px;padding:0 12px;font-size:13px}
 .xdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:4px}
 .xrestl{margin:2px 0 0;font-size:14px;color:var(--mute)}
+.xdsw{display:inline-flex;align-items:center;gap:10px;min-height:36px;margin:-4px -8px -4px 0;padding:0 8px;border:0;border-radius:10px;background:none;color:var(--mute);font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
+.xdsw:hover:not(:disabled){background:var(--surface-alt);color:var(--ink)}.xdsw:focus-visible{outline:2px solid var(--ev);outline-offset:-2px}.xdsw:disabled{cursor:default;opacity:.6}
 .calm{display:inline-block;width:6px;height:6px;border-radius:50%;border:1.5px solid var(--accent);box-sizing:border-box;flex:none}
 .xday em.xcal2{display:inline-flex;align-items:center;gap:3px;min-height:0;font:500 11px var(--sans);color:var(--mute);font-variant-numeric:tabular-nums}
 .xlegend span{display:inline-flex;align-items:center;gap:6px}.xlegend{flex-wrap:wrap;column-gap:16px}
@@ -1487,9 +1490,9 @@ export const CARX_STYLE = `
 .cmp .xli[aria-pressed=true] .xli-i{background:var(--surface);color:color-mix(in srgb,var(--ev) 72%,var(--ink))}
 .cmp .xli-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.cmp .xli-t b{font-size:14px;font-weight:600}.cmp .xli-t em{font-style:normal;font-size:12px;line-height:1.3;color:var(--mute)}
 .cmp .xli>small{flex:none;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}.cmp .xli[aria-pressed=true]>small{color:var(--ok);font-weight:600}
-.cmp .xtgk{flex:none;position:relative;width:36px;height:20px;border-radius:10px;background:color-mix(in srgb,var(--ink) 22%,transparent);transition:background-color .15s}
-.cmp .xtgk::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
-.cmp .xtg[aria-checked=true] .xtgk{background:var(--ev)}.cmp .xtg[aria-checked=true] .xtgk::after{transform:translateX(16px)}
+.xtgk{flex:none;position:relative;width:36px;height:20px;border-radius:10px;background:color-mix(in srgb,var(--ink) 22%,transparent);transition:background-color .15s}
+.xtgk::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
+[aria-checked=true]>.xtgk{background:var(--ev)}[aria-checked=true]>.xtgk::after{transform:translateX(16px)}
 .cmp .xli:focus-visible,.cmp .xtg:focus-visible{outline:2px solid var(--ev);outline-offset:-2px}
 .cmp .xli:disabled,.cmp .xtg:disabled{cursor:default}
 .cmp .xpop .xfine{margin:4px 10px 6px}
