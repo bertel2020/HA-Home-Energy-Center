@@ -83,3 +83,21 @@ def test_co2_from_a_sensor_in_grams_or_a_green_share() -> None:
         {"start": "2026-12-10T13:00:00+00:00", "gsi": 40}]})
     hours, g = hourly_co2(share, now)
     assert not g and hours[datetime(2026, 12, 10, 12, tzinfo=UTC)] == 30 and hours[datetime(2026, 12, 10, 13, tzinfo=UTC)] == 60
+
+
+def test_quarter_prices_around_zero_keep_their_unit():
+    # EPEX in EUR/kWh with quarters around 0 ct: the mean of the hour (0.00075) against the current
+    # quarter (0.004) once looked like a factor of 10, and the whole list came out ten times too high.
+    q = [{"start_time": (H10 + timedelta(minutes=15 * i)).isoformat(), "price_per_kwh": v}
+         for i, v in enumerate([0.001, -0.002, 0.0, 0.004])]
+    q.append({"start_time": (H10 + timedelta(hours=1)).isoformat(), "price_per_kwh": 0.08})
+    got = hourly_prices(state(0.004, data=q, unit_of_measurement="€/kWh"), H10 + timedelta(minutes=50))
+    assert got[H10 + timedelta(hours=1)] == 0.08 and round(got[H10], 6) == 0.00075
+
+
+def test_price_near_zero_does_not_decide_the_unit():
+    # The list is in ct/kWh like the state, but the current hour is at 0.1 ct while the rest is far higher.
+    data = [{"startsAt": H10.isoformat(), "total": 0.1}, {"startsAt": (H10 + timedelta(hours=1)).isoformat(), "total": 25.0},
+            {"startsAt": (H10 + timedelta(hours=2)).isoformat(), "total": 28.0}]
+    got = hourly_prices(state(0.9, prices=data), NOW)
+    assert got[H10 + timedelta(hours=1)] == 25.0

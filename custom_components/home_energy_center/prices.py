@@ -103,13 +103,23 @@ def hourly_prices(state: Any, now: datetime | None = None) -> dict[datetime, flo
     hours = _hourly(state, VALUE_KEYS)
     if not hours:
         return {}
-    current = (now or dt_util.utcnow()).astimezone(dt_util.UTC).replace(minute=0, second=0, microsecond=0)
-    return _scaled(hours, hours.get(current), _number(state.state))
+    at = (now or dt_util.utcnow()).astimezone(dt_util.UTC)
+    current = at.replace(minute=0, second=0, microsecond=0)
+    # The state is the price of the current quarter hour when the list has quarters: compare with
+    # that one, not with the mean of the hour, or a mix of prices around 0 gives a wrong unit.
+    quarters = _hourly(state, VALUE_KEYS, 15)
+    listed = quarters.get(at.replace(minute=at.minute - at.minute % 15, second=0, microsecond=0), hours.get(current))
+    return _scaled(hours, listed, _number(state.state))
 
 
 def _scaled(prices: dict[datetime, float], listed: float | None, live: float | None) -> dict[datetime, float]:
-    """The list in the unit of the state, judged by what both say about now."""
-    if listed and live:
+    """The list in the unit of the state, judged by what both say about now.
+
+    A price near 0 says nothing about the unit (0.001 against 0.004 looks like a factor of 4 or of
+    10): then the list stays as it is, as when the two agree."""
+    typical = sorted(abs(v) for v in prices.values())
+    typical_v = typical[len(typical) // 2] if typical else 0.0
+    if listed and live and abs(listed) >= 0.25 * typical_v:
         ratio = live / listed
         scale = min(SCALES, key=lambda s: abs(math.log(abs(ratio) / s)) if ratio else math.inf)
         if abs(math.log(abs(ratio) / scale)) < 0.7 and scale != 1.0:
