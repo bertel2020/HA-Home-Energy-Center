@@ -501,7 +501,8 @@ ${SETTINGS_STYLE}
 :host(:fullscreen){overflow:auto;background:var(--page)}
 :host(.kiosk) nav.links,:host(.kiosk) .bnav,:host(.kiosk) .ntc,:host(.kiosk) .nowx{display:none!important}
 @media(max-width:1000px){
-  .sheet{top:auto;left:0;right:0;bottom:0;width:auto;max-height:86vh;border-radius:24px 24px 0 0;animation-name:rise}
+  /* The sheet's surface reaches under the system navigation bar; its content stops above it. */
+  .sheet{top:auto;left:0;right:0;bottom:0;width:auto;max-height:86vh;border-radius:24px 24px 0 0;animation-name:rise;padding-bottom:var(--hec-bottom,var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))}
   .sheet::before{content:"";align-self:center;width:36px;height:4px;border-radius:2px;background:var(--rule-strong);margin:8px 0 -4px}
 }
 @keyframes rise{from{transform:translateY(24px);opacity:0}}
