@@ -13,6 +13,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .const import CONF_FORECAST_SOURCES, DOMAIN, SIGNAL_UPDATE
 from . import notes
+from .entity import remove_gone_boxes
 from .history import async_dashboard_sources
 from .roles import migrate_mapping
 from .spot import spot_store
@@ -104,6 +105,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: HomeEnergyCenterConfigEn
     entry.async_on_unload(coordinator.async_add_listener(lambda: async_dispatcher_send(hass, SIGNAL_UPDATE)))
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    remove_gone_boxes(hass, coordinator)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     async_dispatcher_send(hass, SIGNAL_UPDATE)
     return True

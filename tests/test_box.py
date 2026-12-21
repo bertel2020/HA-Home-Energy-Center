@@ -211,6 +211,9 @@ async def test_a_further_wallbox_from_the_settings(fixed_time, hass: HomeAssista
     await hass.async_block_till_done()
     assert ("turn_off", "switch.wb2_charge") in calls
     assert [b.box_id for b in entry.runtime_data.boxes] == [""]
+    # Its device goes, and its entities with it; the first one's stay.
+    assert dr.async_get(hass).async_get(dev.id) is None and not ents.async_get(second)
+    assert ents.async_get_entity_id("number", DOMAIN, f"{eid}_ev_target")
 
 
 def test_the_past_hours_count_every_wallbox_as_car() -> None:

@@ -2,6 +2,7 @@
 // Values are strings or functions of a parameter object; the number and time helpers come from i18n.js.
 
 export default ({ num, kw, hm, money, eur }) => ({
+  "wb.pick": "Wallbox wählen",
   "quote.open": "„", "quote.close": "“",
   // ---------- times ----------
   "day.yesterday": "Gestern", "day.today": "Heute", "day.tomorrow": "Morgen",
@@ -765,6 +766,10 @@ export default ({ num, kw, hm, money, eur }) => ({
   "set.text.grid": "Die Netzleistung ist die einzige Pflichtangabe. Zählerstände machen die Bilanz genauer.",
   "set.text.sun": "Fest installierte Anlagen, beliebig viele, zum Beispiel Dach und Garage, und der Hausakku dazu.",
   "set.text.battery": "Der Hausakku mit Ladestand. Ein Speicher am Balkonkraftwerk gehört in den nächsten Abschnitt.",
+  "set.wb.add": "Weitere Wallbox hinzufügen", "set.wb.addText": "Mit eigenem Auto, Abfahrtsplan und Ladungen; Sonne, Lastgrenze und §14a teilen sich alle in ihrer Reihenfolge.",
+  "set.wb.default": ({ n }) => `Wallbox ${n}`, "set.wb.name": "Name der Wallbox", "set.wb.up": "Nach vorn", "set.wb.remove": "Wallbox entfernen",
+  "set.wb.removed": "Wallbox entfernt. Erst mit Speichern wirksam; vorher gibt das Home Energy Center sie zurück.",
+  "set.wb.text": "Eine weitere Wallbox mit eigenem Auto. Wetter und CO₂ gelten fürs ganze Haus. Die erste Wallbox bekommt Sonne und Platz unter der Lastgrenze zuerst.",
   "set.text.car": "Erst messen, dann steuern: Ohne einstellbaren Ladestrom zeigt das Home Energy Center nur an.",
   "set.text.loads": "Jedes Gerät mit eigenem Zähler bekommt eine Kachel. Was übrig bleibt, erscheint als „Übriger Verbrauch“.",
   "set.text.tariff": "Feste Werte oder ein Preis aus Home Assistant. Ein gewählter Preis hat Vorrang.",

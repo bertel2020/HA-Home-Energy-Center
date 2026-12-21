@@ -32,6 +32,7 @@ const CARV_KEY = "home-energy-center-car-view";
 // The price line in the timeline of "Now": shown unless this device turned it off.
 const TLP_KEY = "home-energy-center-timeline-price";
 const CTL_KEY = "home-energy-center-control-open";
+const WB_KEY = "home-energy-center-wallbox"; // several wallboxes: the one the Auto tab shows
 const MODES_LOOK = ["auto", "light", "dark"];
 // The integration's icon (brand/icon.png) as a vector, so it stays sharp in the menu bar.
 const LOGO = (id) => `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#173839"/><stop offset="1" stop-color="#0B2025"/></linearGradient></defs>`
@@ -566,6 +567,9 @@ ${SETTINGS_STYLE}
 .info,.ib,.chead .lnk,.banner .lnk,.xauto .lnk,.xq .lnk,.xed .lnk,.xlink,.brand,.tm .chip{position:relative}
 .info::after,.ib::after,.chead .lnk::after,.banner .lnk::after,.xauto .lnk::after,.xq .lnk::after,.xed .lnk::after,.xlink::after,.brand::after,.tm .chip::after{content:"";position:absolute;inset:var(--hit,-8px)}
 .ib{--hit:-4px}.ib.clr{--hit:-7px}.chead .lnk,.banner .lnk,.xauto .lnk,.xq .lnk,.xed .lnk,.xlink{--hit:-9px -4px}.brand{--hit:-7px 0}.tm .chip{--hit:-8px -2px}
+/* Several wallboxes: which one the Auto tab shows; on a phone over the whole width. */
+.wbsel{width:fit-content;max-width:100%;overflow-x:auto}.wbsel button{min-height:40px;font-weight:600}
+@media (max-width:600px){.wbsel{display:flex;width:auto}.wbsel button{flex:1;justify-content:center}}
 /* On touch screens the compact controls become real 44 px targets; with a mouse they stay as they are. */
 @media(pointer:coarse){
   .nbtn,.ib{min-width:44px;min-height:44px}.nbtn,.ib{width:44px;height:44px}
@@ -617,6 +621,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     this._xGoal = null; // goal dragged in view B, not applied yet
     this._xTab = "plan"; // the car card's tab: plan, set or sess
     this._fcStyle = localStorage.getItem(FC_KEY) === "strip" ? "strip" : "chart";
+    this._wb = localStorage.getItem(WB_KEY) || ""; // "": the first wallbox
     this._xFold = localStorage.getItem(FOLD_KEY) === "1"; // the tabs' content folded away
     this._hideIdle = localStorage.getItem(IDLE_KEY) === "1"; // the log without the entries outside any charge
     this._carCompact = localStorage.getItem(CARV_KEY) === "compact";
@@ -733,7 +738,9 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       (msg) => {
         // A car without an own or device name is "Auto"; the wallbox's name stays its own.
         if (msg?.ev && !msg.ev.name) msg.ev.name = t("n.car");
-        this._data = msg;
+        for (const e of msg?.evs || []) if (!e.name) e.name = t("n.car");
+        this._raw = msg;
+        this._data = this._boxView(msg);
         this.toggleAttribute("has-bkw", !!msg?.sources?.balcony);
         this._error = null;
         this._retry = 0;
@@ -754,6 +761,36 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
         this._timer = setTimeout(() => { this._timer = null; if (this.isConnected) this._subscribe(); }, wait);
       })
       .finally(() => { this._subscribing = false; });
+  }
+
+  // Several wallboxes: on the Auto tab "ev" is the chosen one's, everywhere else the first one's.
+  _boxView(msg) {
+    if (!msg?.evs || this._tab !== "auto" || !this._wb) return msg;
+    const e = msg.evs.find((x) => x.box === this._wb);
+    return e ? { ...msg, ev: e } : msg;
+  }
+
+  // The wallbox a car's command is for: only from the Auto tab, and only a further one.
+  _evWs(msg) {
+    const box = this._tab === "auto" && this._data?.ev?.box ? this._data.ev.box : null;
+    return this._hass.callWS(box ? { ...msg, box } : msg);
+  }
+
+  _pickWb(id) {
+    if (id === (this._data?.ev?.box || "")) return;
+    this._wb = id;
+    if (id) localStorage.setItem(WB_KEY, id); else localStorage.removeItem(WB_KEY);
+    this._data = this._boxView(this._raw);
+    this._evr = null; this._evrKey = null; // the charging history is the other car's
+    this._update();
+  }
+
+  _renderWbSel() {
+    const el = this.shadowRoot.getElementById("wbsel"), evs = this._raw?.evs;
+    el.hidden = !evs;
+    if (!evs) return;
+    const cur = this._data?.ev?.box || "";
+    this._put(el, evs.map((e) => `<button type="button" data-wb="${esc(e.box)}" aria-pressed="${e.box === cur}">${esc(e.box_name || e.charger_name || e.name)}</button>`).join(""));
   }
 
   // ---------- navigation ----------
@@ -786,6 +823,10 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       else a.removeAttribute("aria-current");
     });
     this._closeSheet(false);
+    if (this._raw && (was === "auto" || tab === "auto")) {
+      this._data = this._boxView(this._raw);
+      if (this._raw.evs) { this._evr = null; this._evrKey = null; }
+    }
     if (tab === "einstellungen") this._settings.load();
     else this._settings.leave();
     if (tab === "bilanz" && this._data?.loaded && this._balDue()) this._loadBalance();
@@ -916,7 +957,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
   async _evCsv(rows = null, tag = "") {
     if (!rows) {
       try {
-        rows = (await this._hass.callWS({ type: "home_energy_center/sessions" })).sessions || [];
+        rows = (await this._evWs({ type: "home_energy_center/sessions" })).sessions || [];
       } catch (err) {
         this._toast(t("evl.csvFail", { e: err?.message || err }), true);
         return;
@@ -998,7 +1039,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
           <div class="grid2 nowx"><section class="card today" id="today" hidden></section><section class="card next" id="next" hidden></section></div>
         </section>
         <section id="pl" hidden><h2 class="sr">${t("tab.plan")}</h2><div class="phead" id="phead" hidden></div><div class="stack"><section class="card apl" id="apl" hidden></section><div class="pgrid"><section class="card ahead" id="ahead" hidden></section><section class="card" id="bat" hidden></section><section class="card" id="bal" hidden></section></div><section class="card" id="house" hidden></section><section class="card" id="tips" tabindex="-1" hidden></section></div></section>
-        <section id="au" hidden><h2 class="sr">${t("tab.car")}</h2><div class="stack"><section class="card car x vb" id="car" hidden><div id="carx"></div><div class="carcols" id="carcols"><div class="sched" id="sched" hidden></div><div class="sched carset" id="carset" hidden></div></div></section><section class="card evlog" id="evlog" hidden></section>`
+        <section id="au" hidden><h2 class="sr">${t("tab.car")}</h2><div class="stack"><div class="seg wbsel" role="group" id="wbsel" aria-label="${esc(t("wb.pick"))}" hidden></div><section class="card car x vb" id="car" hidden><div id="carx"></div><div class="carcols" id="carcols"><div class="sched" id="sched" hidden></div><div class="sched carset" id="carset" hidden></div></div></section><section class="card evlog" id="evlog" hidden></section>`
           + `<section class="card empty" id="noev" hidden><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><h2>${esc(t("car.none.title"))}</h2><p>${esc(t("car.none.text"))}</p>${admin ? `<button type="button" class="btn primary" data-act="goto" data-tab="einstellungen">${uiIcon("gear", 18)}${esc(t("settings"))}</button>` : ""}</section></div></section>
         <section id="bi" hidden><h2 class="sr">${t("tab.balance")}</h2><div class="per" id="per"></div><div class="stack"><section class="card" id="day" hidden></section><section class="card" id="balance" hidden></section><div id="years" hidden></div><section class="card" id="tariff" hidden></section></div></section>
         <section id="se" hidden></section>
@@ -1168,6 +1209,8 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     this._syncKiosk();
     // Delegated actions inside cards and the sheet.
     this.shadowRoot.addEventListener("click", (e) => {
+      const wb = e.target.closest("[data-wb]");
+      if (wb) { this._pickWb(wb.dataset.wb); return; }
       const b = e.target.closest("[data-act]");
       if (!b || b.closest(".set")) return;
       const a = b.dataset.act;
@@ -1211,8 +1254,8 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       else if (a === "calday") { this._off = Math.max(0, Math.round((Date.parse(this._haNow().date) - Date.parse(b.dataset.day)) / 864e5)); this._cal = null; this._renderPeriod(); this.shadowRoot.querySelector(".dpick")?.focus(); }
       else if (a === "csv") this._csv();
       else if (a === "bal-retry") { if (this._bal) { this._balPer = {}; this._renderPeriod(); } else { this._balAt = 0; this._loadBalance(); } }
-      else if (a === "dryoff") this._hass.callWS({ type: "home_energy_center/ev_schedule", dry_run: false }).catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
-      else if (a === "takeover") this._hass.callWS({ type: "home_energy_center/ev_schedule", take_over: true }).catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
+      else if (a === "dryoff") this._evWs({ type: "home_energy_center/ev_schedule", dry_run: false }).catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
+      else if (a === "takeover") this._evWs({ type: "home_energy_center/ev_schedule", take_over: true }).catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
       else if (a.startsWith("ap-")) this._apAct(a, b.dataset.id);
       else if (a === "house-battery" || a === "house-devices" || a === "house-heat_pump") this._houseWS({ [a.slice(6)]: b.dataset.on === "1" });
       else if (a === "bank-day") this._bankWS({ day: b.getAttribute("aria-checked") !== "true" });
@@ -1579,7 +1622,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
 
     if (tab === "") this._renderOverview(v, e, kind, stale, gridNa);
     else if (tab === "planen") { this._renderAppliances(); this._renderAhead(); this._renderBattery(); this._renderTips(); }
-    else if (tab === "auto") { this._renderCar(); this._renderSched(); this._renderEvLog(); }
+    else if (tab === "auto") { this._renderWbSel(); this._renderCar(); this._renderSched(); this._renderEvLog(); }
     else if (tab === "bilanz") this._renderPeriod();
     if (this._sheetK) this._renderSheet();
     if (this._hvPt) this._hover();
@@ -2763,7 +2806,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       if (!(await this._ask(t("car.modeQ", { m: modeName(m) }), t("car.modeText", { car: ev.name, from: modeName(ev.mode), to: modeName(m) }) + (auto ? ` ${t("x.handText")}` : "")))) return;
       // By hand means the Home Energy Center stops switching: it hands back first, then the chosen mode is set.
       if (auto) {
-        try { await this._hass.callWS({ type: "home_energy_center/ev_schedule", auto: false }); } catch (err) { this._toast(t("car.failed", { e: err?.message || err }), true); return; }
+        try { await this._evWs({ type: "home_energy_center/ev_schedule", auto: false }); } catch (err) { this._toast(t("car.failed", { e: err?.message || err }), true); return; }
       }
       this._evControl({ mode: m });
     });
@@ -3028,7 +3071,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     const send = (change, ok = true) => {
       this._schedQ = (this._schedQ || Promise.resolve()).then(async () => {
         try {
-          await this._hass.callWS({ type: "home_energy_center/ev_schedule", ...change });
+          await this._evWs({ type: "home_energy_center/ev_schedule", ...change });
           if (ok) this._toast(t("sched.saved"));
         } catch (e) {
           // A refused switch goes back to what holds.
@@ -3398,7 +3441,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
 
   // The charge target: the Home Energy Center's own.
   _setTarget(v) {
-    this._hass.callWS({ type: "home_energy_center/ev_schedule", target: v })
+    this._evWs({ type: "home_energy_center/ev_schedule", target: v })
       .catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
   }
 
@@ -3406,7 +3449,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     const err = this.shadowRoot.getElementById("carerr");
     if (err) err.textContent = "";
     try {
-      await this._hass.callWS({ type: "home_energy_center/ev_control", ...change });
+      await this._evWs({ type: "home_energy_center/ev_control", ...change });
       this._toast(t("car.applied"));
     } catch (e) {
       if (err) err.textContent = t("car.failed", { e: e?.message || e });
@@ -4177,7 +4220,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     if (!force && this._evrKey === key && Date.now() - (this._evrAt || 0) < 60e3) return;
     this._evrBusy = key;
     try {
-      const r = await this._hass.callWS({ type: "home_energy_center/sessions_period", ...q });
+      const r = await this._evWs({ type: "home_energy_center/sessions_period", ...q });
       if (r?.available === false) return; // still starting: asked again with the next update
       const q2 = this._evq;
       if (`${q2.unit}|${q2.offset}|${q2.car}` === key) {

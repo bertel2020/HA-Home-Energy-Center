@@ -2,6 +2,7 @@
 // Values are strings or functions of a parameter object; the number and time helpers come from i18n.js.
 
 export default ({ num, kw, hm, money, eur }) => ({
+  "wb.pick": "Choose the wallbox",
   "quote.open": "“", "quote.close": "”",
   "day.yesterday": "Yesterday", "day.today": "Today", "day.tomorrow": "Tomorrow",
   "dayl.yesterday": "yesterday", "dayl.today": "today", "dayl.tomorrow": "tomorrow",
@@ -752,6 +753,10 @@ export default ({ num, kw, hm, money, eur }) => ({
   "set.text.grid": "Grid power is the only required entry. Meter readings make the balance more exact.",
   "set.text.sun": "Permanently installed systems, as many as you like, for example roof and garage, and the home battery.",
   "set.text.battery": "The home battery with its charge level. A storage on a balcony system belongs in the next section.",
+  "set.wb.add": "Add another wallbox", "set.wb.addText": "With its own car, departure plan and charges; all share the sun, the load limit and §14a in their order.",
+  "set.wb.default": ({ n }) => `Wallbox ${n}`, "set.wb.name": "Name of the wallbox", "set.wb.up": "Move ahead", "set.wb.remove": "Remove wallbox",
+  "set.wb.removed": "Wallbox removed. Takes effect when saved; the Home Energy Center hands it back first.",
+  "set.wb.text": "A further wallbox with its own car. Weather and CO₂ apply to the whole house. The first wallbox gets the sun and the room under the load limit first.",
   "set.text.car": "Measure first, then steer: without an adjustable charging current the Home Energy Center only shows.",
   "set.text.loads": "Every device with its own meter gets a tile. What is left shows as “Not metered”.",
   "set.text.tariff": "Fixed values or a price from Home Assistant. A chosen price takes precedence.",

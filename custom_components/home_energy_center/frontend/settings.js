@@ -91,8 +91,16 @@ const apField = (field, id) => {
   const k = apKey(field, id), x = APX[field];
   return (FIELDS[k] ??= { ...x, k, tk: `apx_${field}`, ap: id, section: "appliances", ...(x.onoffOf ? { onoffOf: apKey(x.onoffOf, id) } : {}) });
 };
+// Further wallboxes: in the draft as wb~id~field (the first one keeps the flat ev_* keys) and
+// their order as wb_list; saved as wallboxes. Their errors come back under the same keys.
+const WB_MAX = 3;
+const wbKey = (id, k) => `wb~${id}~${k}`;
+// A wallbox's own fields: every ev_* but the weather and the CO₂, which are the house's.
+const isBoxKey = (k) => typeof k === "string" && k.startsWith("ev_") && k !== "ev_weather" && k !== "ev_co2";
 const flatten = (config) => {
-  const { pv_extras: extras, consumer_meters: meters, switch_devices: switches, appliance_setup: appliances, ...out } = config;
+  const { pv_extras: extras, consumer_meters: meters, switch_devices: switches, appliance_setup: appliances, wallboxes, ...out } = config;
+  if (wallboxes?.length) out.wb_list = wallboxes.map((b) => b.id);
+  for (const { id, ...x } of wallboxes || []) for (const [k, v] of Object.entries(x)) out[wbKey(id, k)] = structuredClone(v);
   for (const [id, x] of Object.entries(switches || {})) for (const [field, v] of Object.entries(x)) out[swField(field, id).k] = v;
   for (const [id, x] of Object.entries(appliances || {})) for (const [field, v] of Object.entries(x)) if (APX[field]) out[apField(field, id).k] = v;
   for (const [id, meter] of Object.entries(meters || {})) out[cmField(id).k] = meter;
@@ -427,6 +435,9 @@ export const SETTINGS_STYLE = `
 .st-sec .st-gp{margin:-4px 0 10px;font-size:13px;color:var(--mute)}.st-sec h4{margin:16px 0 8px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 .st-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .st-gbtn{min-height:30px;padding:3px 12px;font-size:13px;align-self:center}
+.st-wbbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 8px}.st-wbbar .num.nm{flex:1 1 200px;max-width:320px}.st-wbbar .btn{min-height:40px}
+.st-wbbar [data-act="wb-up"] svg{transform:rotate(180deg)}
+.st-wbadd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:-4px 0 4px}.st-wbadd small{color:var(--mute);font-size:13px}
 .st-gh{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;margin:16px 0 8px;min-height:32px}
 .st-gh svg{width:17px;height:17px;flex:none;color:var(--c)}
 .set .st-sec .st-gh h4{margin:0}
@@ -675,6 +686,93 @@ export class SettingsView {
 
   get hass() { const h = this.ctx.hass(); registry = h?.entities; return h; }
 
+  // While a further wallbox's tile or dialog is drawn or edited, draft and errors are seen through
+  // it: its ev_* fields stand for wb~id~ev_*, everything else is the house's as always.
+  get draft() { return this._wbCtx && this._draft ? (this._dv ||= this._boxView(this._draft, this._wbCtx)) : this._draft; }
+  set draft(v) { this._draft = v; this._dv = null; }
+  get errors() { return this._wbCtx ? (this._erv ||= this._boxView(this._errors, this._wbCtx)) : this._errors; }
+  set errors(v) { this._errors = v; this._erv = null; }
+
+  _ctxWb(id) { this._wbCtx = id || null; this._dv = this._erv = null; }
+
+  _as(id, fn) {
+    const prev = this._wbCtx;
+    this._ctxWb(id);
+    try { return fn(); } finally { this._ctxWb(prev); }
+  }
+
+  _boxView(o, id) {
+    const pre = `wb~${id}~`, map = (k) => (isBoxKey(k) ? pre + k : k);
+    return new Proxy(o, {
+      get: (t, k) => t[map(k)],
+      set: (t, k, v) => { t[map(k)] = v; return true; },
+      deleteProperty: (t, k) => { delete t[map(k)]; return true; },
+      has: (t, k) => map(k) in t,
+      ownKeys: (t) => {
+        const keys = Reflect.ownKeys(t);
+        return [...keys.filter((k) => typeof k !== "string" || (!isBoxKey(k) && !k.startsWith("wb~"))),
+          ...keys.filter((k) => typeof k === "string" && k.startsWith(pre) && isBoxKey(k.slice(pre.length))).map((k) => k.slice(pre.length))];
+      },
+      getOwnPropertyDescriptor: (t, k) => { const d = Reflect.getOwnPropertyDescriptor(t, map(k)); return d && { ...d, configurable: true }; },
+    });
+  }
+
+  _wbName(id) {
+    const list = this._draft?.wb_list || [];
+    return this._draft?.[wbKey(id, "name")]?.trim() || this.t("set.wb.default", { n: list.indexOf(id) + 2 });
+  }
+
+  // The further wallboxes' cards, after the first one's, and the way to add one.
+  _boxSections() {
+    const d = this._draft, list = d.wb_list || [], t = this.t;
+    return list.map((id) => this._boxSection(id)).join("")
+      + (d.ev_power && list.length < WB_MAX ? `<div class="st-wbadd"><button type="button" class="btn" data-act="wb-add">${uiIcon("plus", 18)}${esc(t("set.wb.add"))}</button><small>${esc(t("set.wb.addText"))}</small></div>` : "");
+  }
+
+  _boxSection(id) {
+    const t = this.t, car = SECTIONS.find((s) => s.id === "car"), list = this._draft.wb_list || [], i = list.indexOf(id);
+    return this._as(id, () => {
+      const [txt, gap] = this._sum(car);
+      const body = this._sectionBody(car).replaceAll('data-tile="car|', `data-tile="car@${id}|`);
+      return `<section class="card st-sec st-wb" id="sec-car-${id}" style="--c:var(--ev)" aria-labelledby="sh-car-${id}">`
+        + `<div class="st-sech"><h3 id="sh-car-${id}">${esc(this._wbName(id))}</h3><small${gap ? ' class="gap"' : ""}>${esc(txt)}</small></div>`
+        + `<div class="st-wbbar"><label class="num nm"><input data-wbname="${id}" value="${esc(this._draft[wbKey(id, "name")] || "")}" placeholder="${esc(t("set.wb.default", { n: i + 2 }))}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(t("set.wb.name"))}"></label>`
+        + (i > 0 ? `<button type="button" class="btn" data-act="wb-up" data-id="${id}">${uiIcon("chev", 16)}${esc(t("set.wb.up"))}</button>` : "")
+        + `<button type="button" class="btn st-rm" data-act="wb-rm" data-id="${id}">${esc(t("set.wb.remove"))}</button></div>`
+        + `<p>${esc(t("set.wb.text"))}</p>${body}</section>`;
+    });
+  }
+
+  // A new one: the smallest number not in use; its first tile opens.
+  _addBox() {
+    const list = this._draft.wb_list || [];
+    let n = 2;
+    while (list.includes(`wb${n}`)) n++;
+    const id = `wb${n}`;
+    this._draft.wb_list = [...list, id];
+    this.render();
+    this._show(`car@${id}|power`);
+  }
+
+  _moveBox(id) {
+    const list = [...(this._draft.wb_list || [])], i = list.indexOf(id);
+    if (i < 1) return;
+    [list[i - 1], list[i]] = [list[i], list[i - 1]];
+    this._draft.wb_list = list;
+    this.render();
+    this.page.querySelector(`[data-act="wb-up"][data-id="${id}"]`)?.focus({ preventScroll: true });
+  }
+
+  _removeBox(id) {
+    const pre = `wb~${id}~`;
+    this._draft.wb_list = (this._draft.wb_list || []).filter((x) => x !== id);
+    if (!this._draft.wb_list.length) delete this._draft.wb_list;
+    for (const k of Object.keys(this._draft)) if (k.startsWith(pre)) delete this._draft[k];
+    for (const k of Object.keys(this._errors)) if (k.startsWith(pre)) delete this._errors[k];
+    this.render();
+    this.ctx.toast(this.t("set.wb.removed"));
+  }
+
   get t() { return this.ctx.t; }
 
   _label(k) { return this.t(`set.f.${FIELDS[k]?.tk || FIELDS[k]?.of || k}`); }
@@ -733,7 +831,7 @@ export class SettingsView {
   }
 
   // Suggested fields that would fill a gap; a paired switch only with its sensor.
-  get _sug() { return flatten(this.suggestion || {}); }
+  get _sug() { return this._wbCtx ? {} : flatten(this.suggestion || {}); } // the dashboard knows the first wallbox only
 
   get _pending() {
     if (!this.draft) return [];
@@ -774,7 +872,7 @@ export class SettingsView {
   }
 
   get dirty() {
-    return !!this.draft && JSON.stringify(norm(this.draft)) !== JSON.stringify(norm(this.saved || {}));
+    return !!this._draft && JSON.stringify(norm(this._draft)) !== JSON.stringify(norm(this.saved || {}));
   }
 
   // ---------- rendering ----------
@@ -803,7 +901,9 @@ export class SettingsView {
   }
 
   // New readings: the tiles change in place, so focus, clicks and scroll stay.
-  _refresh() {
+  _refresh() { this._as(null, () => this._refresh1()); }
+
+  _refresh1() {
     if (!this.draft || this.dlg || this.busy || !this.page.querySelector(".st-sec")) return;
     morph(this.page.querySelector(".intro"), this._intro());
     morph(this.page.querySelector(".jump"), this._jump());
@@ -811,6 +911,12 @@ export class SettingsView {
     for (const s of CARDS) {
       box.innerHTML = this._section(s);
       morph(this.page.querySelector(`#sec-${s.id}`), box.content.firstElementChild.innerHTML);
+    }
+    for (const id of this.draft.wb_list || []) {
+      const el = this.page.querySelector(`#sec-car-${id}`);
+      if (!el) continue;
+      box.innerHTML = this._boxSection(id);
+      morph(el, box.content.firstElementChild.innerHTML);
     }
   }
 
@@ -836,7 +942,9 @@ export class SettingsView {
     }
   }
 
-  _renderPage() {
+  _renderPage() { this._as(null, () => this._renderPage1()); }
+
+  _renderPage1() {
     const h = this.page, t = this.t;
     const note = (text) => { h.innerHTML = `<div class="set"><div class="card ro">${esc(text)}</div></div>`; };
     if (!this.hass?.user?.is_admin) {
@@ -851,7 +959,7 @@ export class SettingsView {
       <div class="intro">${this._intro()}</div>
       <nav class="jump" aria-label="${esc(t("set.jump"))}">${this._jump()}</nav>
       ${this._suggestCard()}
-      ${CARDS.map((s) => this._section(s)).join("")}
+      ${CARDS.map((s) => this._section(s) + (s.id === "car" ? this._boxSections() : "")).join("")}
       <div class="zaslot"></div>
       <div class="lookslot"></div>
       ${this.dirty || this.busy ? `<div class="savebar" role="region" aria-label="${esc(t("set.unsaved"))}"><span>${esc(t(this.busy ? "set.saving" : "set.unsaved"))}<small style="display:block;opacity:.75;font-size:12px">${esc(t("set.saveHint"))}</small></span><button type="button" class="btn" data-act="reset"${this.busy ? " disabled" : ""}>${esc(t("set.discard"))}</button><button type="button" class="btn primary" data-act="save"${this.busy ? " disabled" : ""}>${uiIcon("check", 18)}${esc(t("set.save"))}</button></div>` : ""}
@@ -1179,6 +1287,7 @@ export class SettingsView {
   _opt(s, tile) { return this._maybe(`set.opt.${s.id}.${tile.id}`) || this.t("set.tile.optional"); }
 
   _tile(s, tile) {
+    if (this._wbCtx && tile.id === "co2") return ""; // the grid's CO₂ is the house's
     const fields = this._fields(tile);
     if (!fields.length) return "";
     const d = this.draft, t = this.t, key = `${s.id}|${tile.id}`;
@@ -1274,20 +1383,23 @@ export class SettingsView {
 
   // What a tile key stands for: a role tile, one listed sensor ("=id") or the choice of a new one ("+").
   _target(key) {
-    const bar = key.indexOf("|"), s = SECTIONS.find((x) => x.id === key.slice(0, bar)), rest = key.slice(bar + 1);
-    if (rest === "+") return { key, s, add: true };
-    if (rest === "*") return { key, s, groupList: true };
-    if (rest === "fc") return { key, s, forecast: true };
-    if (rest.startsWith("g:")) return { key, s, group: rest.slice(2) };
-    if (rest.startsWith("=")) return { key, s, id: rest.slice(1) };
-    return { key, s, tile: s.tiles.find((x) => x.id === rest) };
+    // "car@wb2|power": a tile of a further wallbox.
+    const bar = key.indexOf("|"), [sid, wb] = key.slice(0, bar).split("@"), s = SECTIONS.find((x) => x.id === sid), rest = key.slice(bar + 1);
+    const base = { key, s, wb: wb || null };
+    if (rest === "+") return { ...base, add: true };
+    if (rest === "*") return { ...base, groupList: true };
+    if (rest === "fc") return { ...base, forecast: true };
+    if (rest.startsWith("g:")) return { ...base, group: rest.slice(2) };
+    if (rest.startsWith("=")) return { ...base, id: rest.slice(1) };
+    return { ...base, tile: s.tiles.find((x) => x.id === rest) };
   }
 
   _show(key) {
     // Opened from inside a dialog (a group from the list): closing it returns there.
     this._back = this.dlg ? { dlg: this.dlg, snap: this.snap } : null;
-    this.snap = { draft: structuredClone(this.draft), errors: { ...this.errors }, entMode: { ...this._entMode } };
+    this.snap = { draft: structuredClone(this._draft), errors: { ...this._errors }, entMode: { ...this._entMode } };
     this.dlg = this._target(key);
+    this._ctxWb(this.dlg.wb);
     this.openKey = this.dlg.add ? this.dlg.s.list : null;
     this.q = ""; this.active = 0; this._focusPick = !!this.dlg.add;
     this.modal.style.setProperty("--c", `var(--${this.dlg.s.color})`);
@@ -1299,7 +1411,7 @@ export class SettingsView {
   // Closing without applying: changes made in the dialog are asked about first, so a slip loses nothing.
   _leaveDlg() {
     if (!this.dlg) return;
-    const changed = !this.dlg.add && JSON.stringify(norm(this.draft)) !== JSON.stringify(norm(this.snap.draft));
+    const changed = !this.dlg.add && JSON.stringify(norm(this._draft)) !== JSON.stringify(norm(this.snap.draft));
     if (!changed) { this._shut(false); return; }
     if (this.dlg.ask) { this.dlg.ask = false; this.render(); return; } // Esc again: back to editing
     this.dlg.ask = true;
@@ -1324,11 +1436,13 @@ export class SettingsView {
     this._back = null;
     if (back && this.modal.open) {
       this.dlg = back.dlg; this.snap = back.snap; this.openKey = null; this.q = "";
+      this._ctxWb(back.dlg.wb);
       this.render();
       this.modal.querySelector(`[data-tile="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
       return;
     }
     this.dlg = null;
+    this._ctxWb(null);
     this.openKey = null;
     this.q = "";
     if (this.modal.open) this.modal.close();
@@ -1347,7 +1461,7 @@ export class SettingsView {
   back() { sessionStorage.removeItem(DRAFT_KEY); }
 
   _keep() {
-    const draft = this.dlg ? (this._back?.snap || this.snap).draft : this.draft;
+    const draft = this.dlg ? (this._back?.snap || this.snap).draft : this._draft;
     try {
       if (this.dirty && draft) sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ draft, saved: this.saved }));
       else sessionStorage.removeItem(DRAFT_KEY);
@@ -1389,8 +1503,10 @@ export class SettingsView {
       const open = d.advOpen ?? adv.some((f) => this.errors[f.k] || (f.def == null ? this._stored(f.k) : Number(this.draft[f.k] ?? f.def) !== f.def));
       if (adv.length) body += `<details class="more adv"${open ? " open" : ""}><summary>${esc(t("set.adv"))} ${uiIcon("chev", 16)}</summary>${adv.map((f) => this._field(f)).join("")}</details>`;
     }
+    if (d.wb) title = `${this._wbName(d.wb)}: ${title}`;
     this.modal.setAttribute("aria-label", title);
-    const rm = d.id ? `data-rm="${d.s.list}" data-id="${esc(d.id)}"` : d.group ? 'data-act="rm-group"' : d.tile && this._removal(d.tile) ? 'data-act="rm-tile"' : "";
+    // A further wallbox goes as a whole, with the button on its card.
+    const rm = d.id ? `data-rm="${d.s.list}" data-id="${esc(d.id)}"` : d.group ? 'data-act="rm-group"' : d.tile && !(d.wb && d.tile.start) && this._removal(d.tile) ? 'data-act="rm-tile"' : "";
     this.modal.innerHTML = `<div class="st-dh"><h3>${esc(title)}</h3><button type="button" class="ib" data-dlg="cancel" aria-label="${esc(t("set.dlg.cancel"))}">${uiIcon("close", 18)}</button></div>`
       + `<div class="set st-indlg">${body}</div>`
       + `<div class="st-df">${rm ? `<button type="button" class="btn st-rm" ${rm}>${esc(t(d.group ? "set.g.delete" : d.tile?.start ? `set.dlg.remove.${d.s.id}` : "set.dlg.remove"))}</button>` : ""}`
@@ -1822,6 +1938,9 @@ export class SettingsView {
       el?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
       return;
     }
+    if (d.act === "wb-add") { this._addBox(); return; }
+    if (d.act === "wb-up") { this._moveBox(d.id); return; }
+    if (d.act === "wb-rm") { this._removeBox(d.id); return; }
     if (d.act === "sug-apply") { this._applySuggestion(); return; }
     if (d.act === "sug-hide") { this._hideSuggestion(); return; }
     if (d.act === "reset") { this.draft = structuredClone(this.saved); this.errors = {}; this._entMode = {}; this.render(); return; }
@@ -1870,6 +1989,14 @@ export class SettingsView {
 
   _input(e) {
     const t = e.target;
+    if (t.dataset.wbname) {
+      const id = t.dataset.wbname;
+      this._draft[wbKey(id, "name")] = t.value;
+      const h = this.page.querySelector(`#sh-car-${id}`);
+      if (h) h.textContent = this._wbName(id);
+      this._syncBar();
+      return;
+    }
     if (t.dataset.zaentry) { this._set(t.dataset.zaentry, t.value); this.render(); this.host.querySelector(`[data-zaentry="${t.dataset.zaentry}"]`)?.focus(); return; }
     if (t.dataset.fcb != null) {
       this._set("balcony_forecast", t.dataset.fcb);
@@ -2004,11 +2131,21 @@ export class SettingsView {
     if (Object.keys(extras).length) out.pv_extras = extras;
     const meters = Object.fromEntries((this.draft.consumers || []).filter((id) => !this._empty(cmKey(id))).map((id) => [id, this.draft[cmKey(id)]]));
     if (Object.keys(meters).length) out.consumer_meters = meters;
+    // Further wallboxes: what is set of each, in their order; the server fills in the defaults.
+    const boxes = (this._draft.wb_list || []).map((id) => {
+      const pre = `wb~${id}~`, x = { id };
+      for (const [k, v] of Object.entries(this._draft)) if (k.startsWith(pre) && v !== "" && v != null && !(Array.isArray(v) && !v.length)) x[k.slice(pre.length)] = structuredClone(v);
+      if (typeof x.name === "string") x.name = x.name.trim();
+      if (!x.name) delete x.name;
+      return x;
+    });
+    if (boxes.length) out.wallboxes = boxes;
     const groups = this._groups().map((g) => ({ ...g, name: g.name.trim() })).filter((g) => g.name);
     if (groups.length) out.groups = groups;
     const groupOf = Object.fromEntries(Object.entries(this.draft.group_of || {}).filter(([id, g]) => (this.draft.consumers || []).includes(id) && groups.some((x) => x.id === g)));
     if (Object.keys(groupOf).length) out.group_of = groupOf;
-    const named = new Set([...listed, ...strings, this.draft.battery_power, this.draft.balcony_pv, this.draft.ev_power].filter(Boolean));
+    const named = new Set([...listed, ...strings, this.draft.battery_power, this.draft.balcony_pv, this.draft.ev_power,
+      ...(this.draft.wb_list || []).map((id) => this.draft[wbKey(id, "ev_power")])].filter(Boolean));
     const icons = Object.fromEntries(Object.entries(this.draft.icons || {}).filter(([id]) => listed.has(id)));
     if (Object.keys(icons).length) out.icons = icons;
     const names = Object.fromEntries(Object.entries(this.draft.names || {}).map(([id, n]) => [id, String(n).trim()]).filter(([id, n]) => n && named.has(id)));
@@ -2037,13 +2174,13 @@ export class SettingsView {
           if (k in now) this.draft[k] = now[k]; else delete this.draft[k];
         }
         this.errors = {};
-        if (r.not_released) this.ctx.toast(r.not_released.map((x) => this.t(`set.lost.${x}`)).join(" "), true);
+        if (r.not_released) this.ctx.toast([...new Set(r.not_released.map((x) => x.split("~")[0]))].map((x) => this.t(`set.lost.${x}`)).join(" "), true);
         else this.ctx.toast(this.t(r.changed ? "set.saved" : "set.noChange"));
         this.ctx.onSaved?.();
         if (r.changed) this.forecast.reload(() => this._refresh());
       } else {
         this.errors = r.errors || {};
-        const unseen = Object.keys(this.errors).filter((k) => !FIELDS[k] || !this._visible(FIELDS[k]));
+        const unseen = Object.keys(this.errors).filter((k) => !k.startsWith("wb~") && (!FIELDS[k] || !this._visible(FIELDS[k])));
         this.ctx.toast(unseen.length
           ? this.t("set.notSaved", { list: unseen.map((k) => `${FIELDS[k] ? this._label(k) : { names: this.t("set.nameLabel"), icons: this.t("set.sym"), groups: this.t("set.groups"), group_of: this.t("set.group") }[k] || k} (${errText(this.t, this.errors[k], FIELDS[k])})`).join(", ") })
           : this.t("set.check"), true);
