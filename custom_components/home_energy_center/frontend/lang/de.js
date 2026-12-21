@@ -259,7 +259,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "card.socAria": ({ p, g }) => `Ladestand ${p} %, Ziel ${g} %`, "card.modes": "Lademodus", "card.adminOnly": "Nur Admins können den Lademodus ändern.",
   "card.notSwitched": ({ e }) => `Nicht umgeschaltet: ${e}`, "card.fcOf": ({ x }) => `von ${x} erwartet`,
   "card.ed.view": "Ansicht", "card.ed.title": "Titel (optional)", "card.ed.views": "Reiter", "card.ed.source": "Wert", "card.ed.show": "Anzeigen", "card.ed.showHelp": "Abgewählte Teile blendet die Karte aus.", "card.ed.showHelpCar": "Abgewählte Teile blendet die Karte aus. Ohne Modusknöpfe ist die Auto-Ansicht nur zum Ablesen.",
-  "card.ed.sources": "Quellen bei Energie jetzt", "card.ed.sourcesHelp": "Was es bei dir nicht gibt, erscheint ohnehin nicht. Eine andere Reihenfolge geht im Code-Editor: sources: [grid, pv]",
+  "card.ed.sources": "Quellen bei Energie jetzt", "card.ed.sourcesHelp": "In dieser Reihenfolge; am Griff ziehen zum Umsortieren. Was es bei dir nicht gibt, erscheint ohnehin nicht.", "card.ed.viewsHelp": "In dieser Reihenfolge; am Griff ziehen zum Umsortieren.",
   "card.ed.v.now": "Energie jetzt", "card.ed.v.car": "Auto", "card.ed.v.today": "Heute bisher", "card.ed.v.next": "Als Nächstes", "card.ed.v.tabs": "Mehrere Ansichten als Reiter",
   "card.ed.v.status": "Kurz: Lage jetzt (ein Satz)", "card.ed.v.source": "Einzelner Wert (Kachel)",
   "card.tab.now": "Jetzt", "card.tab.car": "Auto", "card.tab.today": "Heute", "card.tab.next": "Nächstes", "card.views": "Ansichten",

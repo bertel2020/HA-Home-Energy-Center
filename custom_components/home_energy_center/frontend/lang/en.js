@@ -249,7 +249,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "card.socAria": ({ p, g }) => `Charge ${p} %, goal ${g} %`, "card.modes": "Charge mode", "card.adminOnly": "Only admins can change the charge mode.",
   "card.notSwitched": ({ e }) => `Not switched: ${e}`, "card.fcOf": ({ x }) => `of ${x} expected`,
   "card.ed.view": "View", "card.ed.title": "Title (optional)", "card.ed.views": "Tabs", "card.ed.source": "Value", "card.ed.show": "Show", "card.ed.showHelp": "Parts you untick are hidden.", "card.ed.showHelpCar": "Parts you untick are hidden. Without the mode buttons the car view is read-only.",
-  "card.ed.sources": "Sources in Energy now", "card.ed.sourcesHelp": "What you don't have never shows anyway. Another order works in the code editor: sources: [grid, pv]",
+  "card.ed.sources": "Sources in Energy now", "card.ed.sourcesHelp": "In this order; drag the handle to reorder. What you don't have never shows anyway.", "card.ed.viewsHelp": "In this order; drag the handle to reorder.",
   "card.ed.v.now": "Energy now", "card.ed.v.car": "Car", "card.ed.v.today": "Today so far", "card.ed.v.next": "Coming up", "card.ed.v.tabs": "Several views as tabs",
   "card.ed.v.status": "Short: the situation now (one sentence)", "card.ed.v.source": "Single value (tile)",
   "card.tab.now": "Now", "card.tab.car": "Car", "card.tab.today": "Today", "card.tab.next": "Next", "card.views": "Views",

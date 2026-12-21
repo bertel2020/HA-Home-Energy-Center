@@ -115,11 +115,11 @@ Die Integration bringt eine Karte mit und trägt sie selbst als Dashboard-Ressou
 - `car`: Ladestand und Ziel, Abfahrt und was der Ladeplan vorhat, darunter die drei Kacheln *Aus*, *Intelligent* und *Sofort* wie im Reiter Auto (umschalten nur Admins, beim ersten Mal mit Rückfrage)
 - `today`: Photovoltaik, Netzbezug, Verbrauch und Einspeisung von heute bisher
 - `next`: was in den nächsten Stunden ansteht, mit dem wichtigsten Tipp
-- `tabs`: mehrere der vier Ansichten in einer Karte, umgeschaltet über Reiter (`views: [now, car]`)
+- `tabs`: mehrere der vier Ansichten in einer Karte, umgeschaltet über Reiter, in der Reihenfolge von `views: [now, car]`
 - `status`: nur der Satz zur Lage, für eine halbe oder Viertel-Spalte
 - `source`: ein einzelner Wert als Kachel, `source:` ist `pv`, `bank` (Balkonkraftwerk), `battery`, `grid` oder `car`
 
-**Teile ausblenden** (`hide`): `header` (Überschrift), bei `now` `lead`, `split` und `sources`, bei `car` `soc`, `plan` und `controls` (ohne Modusknöpfe nur zum Ablesen), bei `today` `kpis` und `own`, bei `next` `events` und `tip`. **Quellen wählen** (`sources`): welche Zeilen `now` zeigt, in dieser Reihenfolge.
+**Teile ausblenden** (`hide`): `header` (Überschrift), bei `now` `lead`, `split` und `sources`, bei `car` `soc`, `plan` und `controls` (ohne Modusknöpfe nur zum Ablesen), bei `today` `kpis` und `own`, bei `next` `events` und `tip`. **Quellen wählen** (`sources`): welche Zeilen `now` zeigt, in dieser Reihenfolge. Reiter und Quellen sortiert der Editor per Ziehen am Griff.
 
 ```yaml
 type: custom:home-energy-center-card

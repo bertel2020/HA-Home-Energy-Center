@@ -626,11 +626,11 @@ class HomeEnergyCenterCardEditor extends HTMLElement {
     const parts = this._parts(n);
     return [
       { name: "view", required: true, selector: { select: { mode: "dropdown", options: opt(ALL, "card.ed.v.") } } },
-      ...(n.view === "tabs" ? [{ name: "views", selector: { select: { multiple: true, mode: "list", options: VIEWS.map((v) => ({ value: v, label: t(TITLE[v]) })) } } }] : []),
+      ...(n.view === "tabs" ? [{ name: "views", selector: { select: { multiple: true, reorder: true, options: VIEWS.map((v) => ({ value: v, label: t(TITLE[v]) })) } } }] : []),
       ...(n.view === "source" ? [{ name: "source", required: true, selector: { select: { mode: "dropdown", options: opt(ONE, "card.src.") } } }] : []),
       { name: "title", selector: { text: {} } },
       ...(parts.length ? [{ name: "show", selector: { select: { multiple: true, mode: "list", options: opt(parts, "card.p.") } } }] : []),
-      ...(n.views.includes("now") ? [{ name: "sources", selector: { select: { multiple: true, mode: "list", options: opt(SOURCES, "card.src.") } } }] : []),
+      ...(n.views.includes("now") ? [{ name: "sources", selector: { select: { multiple: true, reorder: true, options: opt(SOURCES, "card.src.") } } }] : []),
       { name: "navigation_path", selector: { text: {} } },
     ];
   }
@@ -645,6 +645,7 @@ class HomeEnergyCenterCardEditor extends HTMLElement {
       this._form.computeHelper = (s) => ({
         show: t(this._shown?.includes("controls") ? "card.ed.showHelpCar" : "card.ed.showHelp"),
         sources: t("card.ed.sourcesHelp"),
+        views: t("card.ed.viewsHelp"),
         navigation_path: t("card.ed.pathHelp", { p: `${PANEL}${this._config.view === "source" ? (this._config.source === "car" ? "/auto" : "") : TARGET[this._config.view] ?? ""}` }),
       })[s.name];
       this._form.addEventListener("value-changed", (e) => this._changed(e.detail.value));
@@ -670,13 +671,16 @@ class HomeEnergyCenterCardEditor extends HTMLElement {
     if (!c.type) delete c.type;
     for (const k of ["title", "views", "source", "hide", "sources", "show_sources", "controls", "navigation_path"]) delete c[k];
     if (v.title) c.title = v.title;
-    if (v.view === "tabs") c.views = VIEWS.filter((x) => (v.views?.length ? v.views : ["now", "car"]).includes(x));
+    // The tabs and the sources keep the order they were dragged into.
+    if (v.view === "tabs") c.views = (v.views || []).filter((x, i, a) => VIEWS.includes(x) && a.indexOf(x) === i);
+    if (v.view === "tabs" && !c.views.length) c.views = ["now", "car"];
     if (v.view === "source") c.source = v.source || "pv";
     const n = HomeEnergyCenterCard.normalize(c);
     // A part that was not in the list before (another view was picked) starts shown.
     const hide = this._parts(n).filter((x) => this._shown?.includes(x) && !(v.show || []).includes(x));
     if (hide.length) c.hide = hide;
-    if (n.views.includes("now") && Array.isArray(v.sources) && v.sources.length < SOURCES.length) c.sources = SOURCES.filter((x) => v.sources.includes(x));
+    const src = (Array.isArray(v.sources) ? v.sources : SOURCES).filter((x, i, a) => SOURCES.includes(x) && a.indexOf(x) === i);
+    if (n.views.includes("now") && src.join() !== SOURCES.join()) c.sources = src;
     if (v.navigation_path) c.navigation_path = v.navigation_path;
     this._config = c;
     this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: c }, bubbles: true, composed: true }));
