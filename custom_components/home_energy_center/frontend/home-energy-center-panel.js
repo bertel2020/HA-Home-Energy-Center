@@ -928,10 +928,10 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     const q = (x) => (/[";,\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x);
     const when = (iso) => (iso ? new Date(iso).toLocaleString("sv-SE", { timeZone, hour12: false }).slice(0, 16) : "");
     const head = ["start", "end", "minutes", "kwh", "solar_kwh", "battery_kwh", "grid_kwh", "solar_share", "cost_eur", "ct_kwh",
-      "kwh_without_price", "soc_from", "soc_to", "from_meter", "other_car", "way", "temp_c"];
+      "kwh_without_price", "soc_from", "soc_to", "from_meter", "other_car", "way", "temp_c", "throttled"];
     const lines = rows.map((s) => [when(s.start), when(s.end), num(s.minutes, 0), num(s.kwh), num(s.pv_kwh), num(s.bat_kwh ?? 0), num(s.grid_kwh),
       num(s.pv_share, 3), num(s.cost_eur), num(s.ct_kwh, 1), num(s.noprice_kwh ?? 0), num(s.soc_from, 0), num(s.soc_to, 0), s.metered ? "1" : "0",
-      s.other ? "1" : "0", s.mode || "", num(s.temp_c, 1)].join(sep));
+      s.other ? "1" : "0", s.mode || "", num(s.temp_c, 1), s.throttled ? "1" : "0"].join(sep));
     const blob = new Blob(["\ufeff" + [head.map(q).join(sep), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);

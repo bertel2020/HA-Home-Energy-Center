@@ -122,6 +122,7 @@ def test_a_session_keeps_its_hours_its_way_and_the_temperature() -> None:
     assert done["slots"][0][2] == pytest.approx(5.5 * 0.2, abs=0.01) and done["slots"][0][4] == pytest.approx(5.5 * 0.8 * 0.25, abs=0.01)
     assert done["mode"] == "cheap" and done["temp_c"] == 3.1  # 6 readings at 2 °C, 7 at 4 °C
     assert "slots" not in summary(done)
+    assert summary({**done, "throttled": True})["throttled"] is True  # §14a: the CSV file says so too
 
 
 def test_every_session_is_kept() -> None:
