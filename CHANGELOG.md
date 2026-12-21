@@ -7,7 +7,7 @@
 - **Mehrere Wallboxen**: bis zu drei weitere unter Einstellungen, Auto & Wallbox, jede mit eigenem Auto, Abfahrtsplan, Strategie, Ladezielen, Ladungen und Regelung
   - Sonne, Lastgrenze und §14a-Drosselung teilen sie sich in ihrer Reihenfolge; eine Wallbox, die jemand anderes steuert, zählt als Hausverbrauch. Geschaltete Geräte, Wärmepumpe und Hausakku sehen alle Autos
   - Prognose, Zeitachse, Bilanz und Wochenbericht rechnen mit allen Autos
-  - Panel: Umschalter im Reiter Auto, je Wallbox eine Kachel in Jetzt und eine Spur mit Kachel in Planen; Protokoll und Ladungen je Wallbox
+  - Panel: Umschalter im Reiter Auto, je Wallbox eine Kachel in Jetzt und eine Spur in Planen, deren Name in den Reiter Auto führt; Protokoll und Ladungen je Wallbox
   - Entitäten je weiterer Wallbox auf einem eigenen Gerät; die der ersten behalten ihre IDs. Befehle der WebSocket-API nennen die Wallbox mit `box`
   - Dashboard-Karte: neue Option `wallbox`
   - Hinweise in den Reparaturen (nicht erreichbar, Fehler, Ladestand veraltet, Phasen, Kalender) und die Meldungen im Panel (Ladung beendet, nicht eingesteckt, Ziel nicht zu schaffen, von außen geschaltet, Fehler) je Wallbox, mit ihrem Namen
@@ -58,6 +58,7 @@
 
 ### Geändert
 
+- **Reiter Planen neu geordnet**: oben der Satz zu Sonne und Preis mit der wichtigsten Empfehlung darunter (weitere zum Aufklappen), dann „Heute und morgen“, dann die Geräte, zuletzt Hausakku und Balkonspeicher nebeneinander. In „Heute und morgen“ zeigt eine neue Spur, wann der Hausakku aus dem Netz lädt; die Kacheln der Autos entfallen, ihre Spuren führen mit einem Tipp auf den Namen in den Reiter Auto. Geräte bei Überschuss und Wärmepumpe stehen als Abschnitte in der Karte „Geräte“. Die zugeklappte Steuerung des Hausakkus nennt die Energie des geplanten Netzladens
 - CSV der Ladungen mit der Spalte `throttled` (1: der Netzbetreiber hat die Ladung gedrosselt)
 - **Dialog *Bereit machen***: über den Sonnenbalken je Viertelstunde bis zur Frist liegt jetzt der Strompreis als Linie, mit höchstem und niedrigstem Preis und einer Legende (Sonne, Lauf, Strompreis); bei einem Preis, der sich nicht ändert, bleibt es bei den Balken
 - **Vorschau „Heute und morgen“**: Die Beschriftungen der Spuren für Auto und Geräte weichen einander, dem Spurnamen und der Abfahrt aus (erst auf die andere Seite ihres Blocks, dann dahinter); was auf einem schmalen Bildschirm nirgends Platz hat, bleibt weg statt zu überlappen. Die Abfahrtsmarke in der Auto-Spur war durch eine Regel des Reiters Auto unsichtbar und ist wieder da

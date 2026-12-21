@@ -256,14 +256,11 @@ ${RIBBON_STYLE}
 .lbar i{height:100%;border-radius:2px;transition:flex-grow .5s}
 .lrow p{margin:4px 0 0;font-size:13px;color:var(--faint)}
 .rest{margin:0;font-size:13px;color:var(--faint)}.rest.vs{margin-top:12px;color:var(--mute)}
-.pgrid{display:grid;grid-template-columns:minmax(0,2fr) minmax(300px,1fr);gap:16px;align-items:start}
-.pgrid .ahead .chart svg{height:128px}
-.pgrid:has(>#bat[hidden]):has(>#bal[hidden]){grid-template-columns:minmax(0,1fr)}
-/* Home battery and balcony storage: side by side below the forecast. */
-@media (min-width:981px){.pgrid:has(>#bat:not([hidden])):has(>#bal:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}.pgrid:has(>#bat:not([hidden])):has(>#bal:not([hidden]))>#ahead{grid-column:1/-1}}
+/* Plan page, top to bottom: what is coming, when what runs, the devices, then the storage side by side. */
+.pgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.stack>.ahead .chart svg{height:128px}
+.pgrid:has(>#bat[hidden]),.pgrid:has(>#bal[hidden]){grid-template-columns:minmax(0,1fr)}.pgrid:has(>#bat[hidden]):has(>#bal[hidden]){display:none}
 @media (max-width:980px){.pgrid{grid-template-columns:minmax(0,1fr)}}
-/* On the phone the tips follow the outlook they come from, before the storage cards. */
-:host([compact]) #pl .pgrid{display:contents}:host([compact]) #pl #tips{order:1}:host([compact]) #pl #bat{order:2}:host([compact]) #pl #bal{order:3}:host([compact]) #pl #house{order:4}
 .apl .devs{list-style:none;margin:4px 0 0;padding:0;display:grid}
 .apl .dev{display:grid;grid-template-columns:auto 1fr auto;column-gap:12px;row-gap:2px;align-items:center;padding:12px 0;border-top:1px solid var(--rule)}.apl .dev:first-child{border-top:0;padding-top:4px}
 .apl .ico{grid-row:1/3;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}.apl .ico svg{width:22px;height:22px}.apl .ico.off{color:var(--mute);background:var(--surface-alt)}
@@ -274,7 +271,7 @@ ${RIBBON_STYLE}
 .apl .prog{grid-column:2/4;height:6px;border-radius:3px;background:var(--surface-alt);overflow:hidden;margin-top:6px}.apl .prog i{display:block;height:100%;background:var(--ev);border-radius:3px}
 @container (max-width:460px){.apl .acts{grid-column:2/4;justify-content:flex-start;margin-top:6px;order:5}}
 .apl{container-type:inline-size}
-#house{display:grid;gap:18px}.hdev{list-style:none;margin:6px 0 10px;padding:0;display:grid;gap:6px}.hdev li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.hdev small{color:var(--mute);margin-left:auto}
+#house{display:grid}#house>.bank{padding:14px 0 2px;margin-top:4px;border-top:1px solid var(--rule)}#aplin[hidden]+#house>.bank:first-child{border-top:0;margin-top:0;padding-top:2px}#house h4{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--faint)}#house h4 .badge{text-transform:none;letter-spacing:0}#house p{margin:0 0 8px;font-size:14px;line-height:1.45;color:var(--mute)}#house p.warn{color:color-mix(in srgb,var(--warnc) 70%,var(--ink))}#house .bctl{margin:4px 0 6px}.hdev{list-style:none;margin:6px 0 10px;padding:0;display:grid;gap:6px}.hdev li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.hdev small{color:var(--mute);margin-left:auto}
 .chart rect.bd{opacity:.16}.chart rect.bd.sun{fill:var(--pv)}.chart rect.bd.cheap{fill:var(--ok)}.chart rect.bd.car{fill:var(--ev);opacity:1}
 .chart line.tk{stroke:var(--rule-strong);stroke-dasharray:3 3}
 .chart .tkl{position:absolute;top:0;margin-left:4px;font-size:11px;color:var(--faint);pointer-events:none}
@@ -289,10 +286,10 @@ button.stat{display:flex;flex-direction:column;align-items:stretch;justify-conte
 .chart path.pvlo{fill:none;stroke:color-mix(in srgb,var(--pv) 55%,var(--ink));stroke-width:1.6;stroke-dasharray:4 3;pointer-events:none}.chart .mixl .pvll.lo i{height:0;background:none;border-top:2px dashed color-mix(in srgb,var(--pv) 55%,var(--ink))}
 .sheet .chart{margin-top:24px}.ahtab{width:100%;margin:16px 0 0;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.ahtab th,.ahtab td{padding:7px 0 7px 10px;border-bottom:1px solid var(--rule);text-align:right;font-weight:400}.ahtab thead th{color:var(--faint);font-size:12px}.ahtab tr>:first-child{padding-left:0;text-align:left}.ahtab .lk{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:3px 9px 3px 8px;margin:3px 0;border:1px solid var(--rule);border-radius:99px;background:var(--surface);font:inherit;font-weight:inherit;color:inherit;text-align:left;cursor:pointer}.ahtab .lk .pvdot{margin-right:0}.ahtab .pvdot{display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:2px;background:var(--c)}
 @media (max-width:600px){.ahead .stats>:last-child:nth-child(odd){grid-column:1/-1}}
-.pband{position:relative;height:30px;margin:18px 0 0}.dlanes{margin:4px 0 0}.dband{position:relative;height:12px;margin:18px 0 0;border-bottom:1px solid color-mix(in srgb,var(--rule) 60%,transparent)}.dband .pbl{position:absolute;left:0;top:-15px;font-size:11px;font-weight:600;color:var(--mute)}.dband>i{position:absolute;top:2px;height:8px;border-radius:4px;background:var(--dc)}.dband .cl{position:absolute;top:-3px;margin-left:5px;font-size:11px;font-weight:600;color:var(--dc);white-space:nowrap}.dband .cl.e{margin:0 5px 0 0}.dband .cl.none{right:0;color:var(--faint);font-weight:500}.dband.ap{--dc:var(--dev)}.dband.ap.go>i{background:repeating-linear-gradient(135deg,var(--dev) 0 6px,color-mix(in srgb,var(--dev) 60%,transparent) 6px 12px)}.cband{position:relative;height:40px;margin:22px 0 0}.cband .pbl{position:absolute;left:0;top:-15px;font-size:11px;font-weight:600;color:var(--mute)}.cband rect.s{fill:var(--pv)}.cband rect.g{fill:var(--grid)}
+.pband{position:relative;height:30px;margin:18px 0 0}.dlanes{margin:4px 0 0}.dband{position:relative;height:12px;margin:18px 0 0;border-bottom:1px solid color-mix(in srgb,var(--rule) 60%,transparent)}.dband .pbl{position:absolute;left:0;top:-15px;font-size:11px;font-weight:600;color:var(--mute)}.dband>i{position:absolute;top:2px;height:8px;border-radius:4px;background:var(--dc)}.dband .cl{position:absolute;top:-3px;margin-left:5px;font-size:11px;font-weight:600;color:var(--dc);white-space:nowrap}.dband .cl.e{margin:0 5px 0 0}.dband .cl.none{right:0;color:var(--faint);font-weight:500}.dband.ap{--dc:var(--dev)}.dband.ap.go>i{background:repeating-linear-gradient(135deg,var(--dev) 0 6px,color-mix(in srgb,var(--dev) 60%,transparent) 6px 12px)}.cband{position:relative;height:40px;margin:22px 0 0}.cband .pbl{position:absolute;left:0;top:-15px;font-size:11px;font-weight:600;color:var(--mute)}.cband button.pbl{top:-19px;display:inline-flex;align-items:center;min-height:24px;padding:0 2px 0 0;border:0;background:none;font:inherit;font-size:11px;font-weight:600;color:var(--ev-ink);cursor:pointer;z-index:1}.cband button.pbl:hover{text-decoration:underline}.cband button.pbl:focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-radius:4px}.cband button.pbl>span{margin-left:3px;font-size:13px;line-height:1}.dband.bl{--dc:var(--bat)}.cband rect.s{fill:var(--pv)}.cband rect.g{fill:var(--grid)}
 .cband .cl{position:absolute;bottom:0;margin-left:5px;font-size:11px;font-weight:600;color:var(--mute);white-space:nowrap}.cband .cl.e{margin:0 5px 0 0}.cband .cl.s{color:color-mix(in srgb,var(--pv) 55%,var(--ink))}.cband .cl.g{color:var(--grid)}
 .cband .cdep{position:absolute;top:-8px;bottom:0;border-left:1.5px solid var(--ev)}.cband .cdep>span{position:absolute;top:0;left:0;display:flex;gap:5px;align-items:center;font-size:11px;font-weight:600;color:var(--ev-ink);white-space:nowrap}.cband .cdep.e>span{left:auto;right:1px;flex-direction:row-reverse}.cband .cdep b{padding:0 4px;border-radius:3px;background:var(--ev);color:#fff;font-weight:600}
-.chart .cband svg,.pgrid .ahead .chart .cband svg,.chart .pband svg,.pgrid .ahead .chart .pband svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.pband path{fill:none;stroke:var(--warnc);stroke-width:1.8;stroke-linejoin:round}.pband rect.cw{fill:var(--ok);opacity:.14}
+.chart .cband svg,.stack>.ahead .chart .cband svg,.chart .pband svg,.stack>.ahead .chart .pband svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.pband path{fill:none;stroke:var(--warnc);stroke-width:1.8;stroke-linejoin:round}.pband rect.cw{fill:var(--ok);opacity:.14}
 .pband .pbl{position:absolute;left:0;top:-15px;font-size:11px;font-weight:600;color:var(--mute)}
 .pband .pv{position:absolute;margin-bottom:3px;transform:translateX(-50%);font-size:11px;font-weight:600;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
 .pband .pv{color:var(--warnc)}.pband .pv.lo{color:var(--ok)}.pband .pv.s{transform:none}.pband .pv.e{transform:translateX(-100%)}
@@ -302,7 +299,7 @@ button.stat{display:flex;flex-direction:column;align-items:stretch;justify-conte
 @media(max-width:600px){.chart:has(.bdl.up){margin-top:38px!important}.chart .bdl.up{top:-20px}}
 .chart .axis.pos{position:relative;display:block;height:16px}.chart .axis.pos span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .chart .axis.pos span.s{transform:none}.chart .axis.pos span.e{transform:translateX(-100%)}
-#tips{scroll-margin-top:calc(var(--hec-head) + 16px)}#tips:focus{outline:none}.phead{margin:0 0 16px}.phead .ph{margin:0;font-size:20px;font-weight:700;line-height:1.3;color:var(--ink)}@media (max-width:600px){.phead .ph{font-size:17px}}.phead .ps{margin:3px 0 0;font-size:14px;color:var(--mute)}
+#tips{scroll-margin-top:calc(var(--hec-head) + 16px);margin:0 0 16px}#tips:focus{outline:none}.ptips .tc{background:color-mix(in srgb,var(--c) 6%,var(--card));box-shadow:var(--ha-card-box-shadow,0 1px 3px rgba(20,25,45,.08))}.tmore>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:14px;font-weight:600;color:var(--accent)}.tmore>summary::-webkit-details-marker{display:none}.tmore>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}.tmore>summary svg{transition:transform .15s}.tmore[open]>summary svg{transform:rotate(180deg)}.tmore>.tipcards{margin-bottom:4px}.phead{margin:0 0 16px}.phead .ph{margin:0;font-size:20px;font-weight:700;line-height:1.3;color:var(--ink)}@media (max-width:600px){.phead .ph{font-size:17px}}.phead .ps{margin:3px 0 0;font-size:14px;color:var(--mute)}
 
 .pleg{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 0;font-size:12px;color:var(--mute)}.pleg span{display:inline-flex;align-items:center;gap:5px}.pleg i{width:10px;height:10px;border-radius:2px}
 .carcols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:0 28px;align-items:start}
@@ -1058,7 +1055,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
           </div>
           <div class="grid2 nowx"><section class="card today" id="today" hidden></section><section class="card next" id="next" hidden></section></div>
         </section>
-        <section id="pl" hidden><h2 class="sr">${t("tab.plan")}</h2><div class="phead" id="phead" hidden></div><div class="stack"><section class="card apl" id="apl" hidden></section><div class="pgrid"><section class="card ahead" id="ahead" hidden></section><section class="card" id="bat" hidden></section><section class="card" id="bal" hidden></section></div><section class="card" id="house" hidden></section><section class="card" id="tips" tabindex="-1" hidden></section></div></section>
+        <section id="pl" hidden><h2 class="sr">${t("tab.plan")}</h2><div class="phead" id="phead" hidden></div><section class="ptips" id="tips" tabindex="-1" hidden></section><div class="stack"><section class="card ahead" id="ahead" hidden></section><section class="card apl" id="apl" hidden><div class="chead" id="aplhd"></div><ul class="devs" id="aplin" hidden></ul><div id="house" hidden></div></section><div class="pgrid"><section class="card" id="bat" hidden></section><section class="card" id="bal" hidden></section></div></div></section>
         <section id="au" hidden><h2 class="sr">${t("tab.car")}</h2><div class="stack"><div class="seg wbsel" role="group" id="wbsel" aria-label="${esc(t("wb.pick"))}" hidden></div><section class="card car x vb" id="car" hidden><div id="carx"></div><div class="carcols" id="carcols"><div class="sched" id="sched" hidden></div><div class="sched carset" id="carset" hidden></div></div></section><section class="card evlog" id="evlog" hidden></section>`
           + `<section class="card empty" id="noev" hidden><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><h2>${esc(t("car.none.title"))}</h2><p>${esc(t("car.none.text"))}</p>${admin ? `<button type="button" class="btn primary" data-act="goto" data-tab="einstellungen">${uiIcon("gear", 18)}${esc(t("settings"))}</button>` : ""}</section></div></section>
         <section id="bi" hidden><h2 class="sr">${t("tab.balance")}</h2><div class="per" id="per"></div><div class="stack"><section class="card" id="day" hidden></section><section class="card" id="balance" hidden></section><div id="years" hidden></div><section class="card" id="tariff" hidden></section></div></section>
@@ -1241,6 +1238,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
         this._go(b.dataset.tab);
         if (b.dataset.wb != null) this._pickWb(b.dataset.wb);
         const to = b.dataset.to && this.shadowRoot.getElementById(b.dataset.to);
+        if (b.dataset.to === "tips") { this._tipsOpen = true; to?.querySelector("details.tmore")?.setAttribute("open", ""); }
         if (to) requestAnimationFrame(() => { to.scrollIntoView({ block: "start" }); to.focus({ preventScroll: true }); });
       }
       else if (a === "nav") { if (this._stepSheet(Number(b.dataset.d))) this.shadowRoot.querySelector(`.sheet .snav[data-d="${b.dataset.d}"]`)?.focus({ preventScroll: true }); }
@@ -1764,6 +1762,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     // The battery settings stay open or shut over the re-draws.
     root.addEventListener("toggle", (e) => {
       const d = e.target;
+      if (d.matches?.("details.tmore")) { this._tipsOpen = d.open; return; }
       if (!d.matches?.("details.sctl") || d.dataset.force || !!this._ctlOpen[d.dataset.ctl] === d.open) return;
       this._ctlOpen[d.dataset.ctl] = d.open;
       localStorage.setItem(CTL_KEY, JSON.stringify(this._ctlOpen));
@@ -1973,16 +1972,19 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     if (this._nOpen) this._renderNotices();
   }
 
+  // At the top of the page, under its sentence: the first recommendation, the others one tap away.
   _renderTips() {
     const box = this.shadowRoot.getElementById("tips"), tips = this._planTips();
     box.hidden = !tips.length;
     if (box.hidden) return;
-    this._put(box, `<div class="chead"><span class="cico" style="--c:var(--accent)">${uiIcon("tip", 18)}</span><h3>${esc(t("tips"))}</h3></div>`
-      + `<div class="tipcards">${tips.map((x) => {
-        const { title, text } = tipText(x), f = this._tipFacts(x);
-        return `<article class="tc" style="--c:var(--${x.c === "ink" ? "mute" : x.c})"><span class="tci">${tileIcon(x.id === "long_run" ? guessIcon(x.p?.icon, x.p?.name) : TIP_ICON[x.id] || "dots")}</span><div><h4>${esc(title)}</h4><p>${esc(text)}</p>`
-          + (f.length ? `<div class="tcf">${f.map((v) => `<span>${esc(v)}</span>`).join("")}</div>` : "") + "</div></article>";
-      }).join("")}</div>`);
+    const card = (x) => {
+      const { title, text } = tipText(x), f = this._tipFacts(x);
+      return `<article class="tc" style="--c:var(--${x.c === "ink" ? "mute" : x.c})"><span class="tci">${tileIcon(x.id === "long_run" ? guessIcon(x.p?.icon, x.p?.name) : TIP_ICON[x.id] || "dots")}</span><div><h4>${esc(title)}</h4><p>${esc(text)}</p>`
+        + (f.length ? `<div class="tcf">${f.map((v) => `<span>${esc(v)}</span>`).join("")}</div>` : "") + "</div></article>";
+    };
+    const [first, ...rest] = tips;
+    this._put(box, `<h3 class="sr">${esc(t("tips"))}</h3><div class="tipcards">${card(first)}</div>`
+      + (rest.length ? `<details class="tmore"${this._tipsOpen ? " open" : ""}><summary>${esc(t("tips.more", { n: rest.length }))}${uiIcon("chev", 16)}</summary><div class="tipcards">${rest.map(card).join("")}</div></details>` : ""));
   }
 
   // Key figures the tip's title doesn't already say, as small chips: how much, what it is worth.
@@ -3520,10 +3522,9 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
 
   // One row per appliance: its state in a word, one sentence, at most two buttons.
   _renderAppliances() {
-    const box = this.shadowRoot.getElementById("apl"), list = this._data.appliances;
+    const box = this.shadowRoot.getElementById("aplin"), list = this._data.appliances;
     box.hidden = !list?.length;
-    if (box.hidden) return;
-    const busy = list.filter((x) => x.state !== "off" && x.state !== "done").length;
+    if (box.hidden) { this._aplCard(); return; }
     const rows = list.map((x) => {
       const r = this._apRow(x);
       const acts = r.acts.map(([act, k, main]) => `<button type="button" class="btn${main ? " primary" : ""}" data-act="${act}" data-id="${esc(x.id)}"${act === "ap-ready" ? ' aria-haspopup="dialog"' : ""}>${esc(t(k))}</button>`).join("");
@@ -3533,7 +3534,19 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
         + (r.run != null ? `<div class="prog" role="progressbar" aria-label="${esc(x.name)}" aria-valuenow="${Math.round(r.run * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${r.run * 100}%"></i></div>` : "")
         + "</li>";
     }).join("");
-    this._put(box, `<div class="chead"><span class="cico" style="--c:var(--dev)">${tileIcon("washer")}</span><h3>${esc(t("ap.title"))}</h3>${busy ? `<span class="upto">${esc(t("ap.busy", { n: busy, of: list.length }))}</span>` : ""}</div><ul class="devs">${rows}</ul>`);
+    this._put(box, rows);
+    this._aplCard();
+  }
+
+  // One card for all the devices: the appliances with a start window, then the devices on solar
+  // surplus and the heat pump as sections of their own.
+  _aplCard() {
+    const list = this._data.appliances || [], $ = (id) => this.shadowRoot.getElementById(id);
+    const card = $("apl");
+    card.hidden = $("aplin").hidden && $("house").hidden;
+    if (card.hidden) return;
+    const busy = list.filter((x) => x.state !== "off" && x.state !== "done").length;
+    this._put($("aplhd"), `<span class="cico" style="--c:var(--dev)">${tileIcon("washer")}</span><h3>${esc(t("ap.title"))}</h3>${busy ? `<span class="upto">${esc(t("ap.busy", { n: busy, of: list.length }))}</span>` : ""}`);
   }
 
   _apFail(err) {
@@ -3549,7 +3562,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
   _renderHouse() {
     const el = this.shadowRoot.getElementById("house"), h = this._data.house;
     el.hidden = !h;
-    if (!h) return;
+    if (!h) { this._aplCard(); return; }
     const admin = !!this._hass?.user?.is_admin, timeZone = this._haTz();
     const hm = (iso) => new Date(iso).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone });
     const head = (title, on) => `<h4>${esc(t(title))}<span class="badge" style="--c:var(--${on ? "ok" : "mute"})">${esc(t(on ? "house.on" : "house.off"))}</span></h4>`;
@@ -3588,6 +3601,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     }
     el.hidden = !html;
     this._put(el, html);
+    this._aplCard();
   }
 
   _storageCard(id, b, charge, discharge, soc) {
@@ -3814,7 +3828,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     const foreign = !!b.foreign?.length;
     const badge = foreign ? ["house.bat.out", "warnc"] : b.on ? ["house.sOn", "ok"] : ["house.sOff", "mute"];
     const sum = foreign ? t("house.bat.sv.foreign") : !b.on ? t("house.bat.sv.off") : b.charging ? t("house.bat.sv.charging") : b.locked ? t("house.bat.sv.locked")
-      : plan.length ? t("house.bat.sv.plan", { at: hm(plan[0].t) }) : t("house.bat.sv.idle");
+      : plan.length ? t("house.bat.sv.plan", { at: hm(plan[0].t), kwh: this._kwh(b.plan.reduce((a, x) => a + (x.wh || 0), 0) / 1000, 1) }) : t("house.bat.sv.idle");
     const body = (foreign ? `<p class="warn">${esc(t("house.bat.foreign"))}</p>` : "") + `<p>${esc(t(state, { t: b.held ? hm(b.held) : "" }))}</p>`
       + (b.on && b.limited ? `<p class="fine">${esc(t("house.bat.limited"))}</p>` : "")
       + (b.on && b.throttled ? `<p class="fine">${esc(t("house.bat.throttled"))}</p>` : "")
@@ -4475,7 +4489,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       return { ev, hrs, name, row: this._carRow(rows, hrs, ev, name) };
     }).filter((c) => c.hrs.length);
     const carRow = { html: cars.map((c) => c.row.html).join("") };
-    const sun = this._sunWindow(rows), devRow = this._devRow(rows), apRow = this._apLane(rows);
+    const sun = this._sunWindow(rows), devRow = this._devRow(rows), apRow = this._apLane(rows), batRow = this._batLane(rows);
     const carTip = (i) => cars.filter((c) => c.row.kwh[i] > 0.05).map((c) => ` · ${c.name || t("ahead.car")} ${this._kwh(c.row.kwh[i], 1)}`).join("");
     // What a poor day brings of the forecast (about one day in five): only where it is clearly less.
     const poor = f.poor_share != null && f.poor_share < 0.95 ? f.poor_share : null;
@@ -4492,7 +4506,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       low: poor ? rows.map(({ e, s }) => (s && e.kind === "forecast" ? (s.pv_total || 0) * poor / 1000 : null)) : null,
       ticks: mid > 0 ? [{ i: mid, label: "" }] : [],
       tip: (i) => lab(rows[i].e) + (prices[i] != null ? `, ${this._ct(prices[i])}` : "") + carTip(i)
-        + (devRow.on[i].length ? ` · ${devRow.on[i].join(", ")}` : "") + (apRow.on[i].length ? ` · ${apRow.on[i].join(", ")}` : ""),
+        + (devRow.on[i].length ? ` · ${devRow.on[i].join(", ")}` : "") + (apRow.on[i].length ? ` · ${apRow.on[i].join(", ")}` : "") + (batRow.on[i] ? ` · ${batRow.name} ${this._kwh(batRow.on[i], 1)}` : ""),
     }) : "";
     // Price per hour as a row under the bars, named on the left: the cheapest window green, its
     // cheapest and dearest hour with their price.
@@ -4538,9 +4552,9 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       + (sun && !sunTom ? this._stat(t("ahead.sunWin"), span(sun[0], sun[1]), `${dayOf(sun[0])}, ${t("ahead.upTo", { x: this._fmt(sun[2]) })}`, "sunw", { ic: "sun", c: "pv", open: "ah:sun" }) : "")
       + (cw ? this._stat(t("ahead.cheap"), span(cw[0], cw[1]), `${dayOf(cw[0])}, Ø ${this._ct(ch.avg)}`, "hl", { ic: "euro", c: "accent", open: "ah:cheap" }) : "")
       + (cw && dear ? this._stat(t("ahead.dear"), span(dear[0], dear[1]), `${dayOf(dear[0])}, Ø ${this._ct(dear[2])}`, "", { ic: "euro", c: "warnc" }) : "")
-      + cars.map((c) => this._carStat(rows, c.hrs, c.ev, c.name)).join("") + devRow.stat;
+      + devRow.stat;
     this._put(box, `<div class="chead"><div class="cttl"><h3>${esc(t("ahead.title"))}</h3><p class="csub">${esc(t("ahead.sub"))}</p></div>${info(t("tl.note.fc", { solar: f.has_solar_forecast, days: f.profile_days }) + this._tempNote(f) + this._calNote(f), t("ahead.about"))}</div>`
-      + (pband || carRow.html || devRow.html || apRow.html ? chart.replace('<div class="axis pos">', carRow.html + apRow.html + devRow.html + pband + '<div class="axis pos">') : chart)
+      + (pband || carRow.html || devRow.html || apRow.html || batRow.html ? chart.replace('<div class="axis pos">', carRow.html + batRow.html + apRow.html + devRow.html + pband + '<div class="axis pos">') : chart)
       + (stats ? `<div class="stats">${stats}</div>` : ""));
     this._untangle(box);
   }
@@ -4655,7 +4669,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
         flag = `<span class="cdep${x > 0.7 ? " e" : ""}" style="left:${(x * 100).toFixed(2)}%"><span><b>${esc(hm)}</b>${esc(nx.soc != null ? t("ahead.depGoal", { p: nx.soc }) : t("ahead.dep"))}</span></span>`;
       }
     }
-    out.html = `<div class="cband" role="img" aria-label="${esc(name ? t("ahead.carRowOf", { n: name }) : t("ahead.carRow"))}"><span class="pbl">${esc(name || t("n.car"))}</span><svg viewBox="0 0 ${n * 10} 100" preserveAspectRatio="none" aria-hidden="true">${g}</svg>${labels}${flag}</div>`;
+    out.html = `<div class="cband"><button type="button" class="pbl" data-act="goto" data-tab="auto"${name ? ` data-wb="${esc(ev.box || "")}"` : ""}>${esc(name || t("n.car"))}<span aria-hidden="true">›</span></button><svg viewBox="0 0 ${n * 10} 100" preserveAspectRatio="none" role="img" aria-label="${esc(name ? t("ahead.carRowOf", { n: name }) : t("ahead.carRow"))}">${g}</svg>${labels}${flag}</div>`;
     return out;
   }
 
@@ -4693,6 +4707,27 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     return out;
   }
 
+  // The home battery's grid charging as a lane under the car: the hours its automation charges from
+  // the grid, each run with its time and energy.
+  _batLane(rows) {
+    const n = rows.length, on = new Array(n).fill(0), b = this._data.house?.battery;
+    const out = { on, html: "", name: this._data.sources?.battery?.name || t("n.bat") };
+    if (n < 2 || !b?.on || !b.plan?.length) return out;
+    const hour = (v) => Math.floor(new Date(v).getTime() / 3600000), at = new Map(rows.map(({ e }, i) => [hour(e.t), i]));
+    for (const x of b.plan) { const i = at.get(hour(x.t)); if (i != null && x.wh > 0) on[i] += x.wh / 1000; }
+    const bl = [];
+    on.forEach((v, i) => { if (!v) return; const w = bl[bl.length - 1]; if (w && w[1] === i) w[1] = i + 1; else bl.push([i, i + 1]); });
+    if (!bl.length) return out;
+    const span = ([a, z]) => t("ahead.hours", { a: rows[a].e.hour, b: (rows[z - 1].e.hour + 1) % 24 });
+    const bars = bl.map(([a, z]) => `<i style="left:${(a / n * 100).toFixed(2)}%;width:${((z - a) / n * 100).toFixed(2)}%"></i>`).join("");
+    const labels = bl.map(([a, z]) => {
+      const e = z / n > 0.6 && a / n > 0.3, kwh = on.slice(a, z).reduce((x, y) => x + y, 0);
+      return `<span class="cl${e ? " e" : ""}" ${laneEdges(a / n, z / n, e)}>${esc(`${span([a, z])}, ${this._kwh(kwh, 1)}`)}</span>`;
+    }).join("");
+    out.html = `<div class="dlanes" role="img" aria-label="${esc(t("ahead.batRow"))}"><div class="dband bl"><span class="pbl">${esc(`${out.name} · ${t("ahead.batLane")}`)}</span>${bars}${labels}</div></div>`;
+    return out;
+  }
+
   // The appliances with a start window as lanes under the car: each planned or running run from its
   // start to its end, to the minute, with the time and the energy it takes.
   _apLane(rows) {
@@ -4715,25 +4750,6 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     }).join("");
     if (lanes) out.html = `<div class="dlanes" role="img" aria-label="${esc(t("ahead.apRow"))}">${lanes}</div>`;
     return out;
-  }
-
-  // The car's charge up to the departure as a tile that leads to its page.
-  _carStat(rows, car, ev = this._data.ev, name = null) {
-    const sc = ev.schedule, p = sc.plan, nx = sc.next;
-    const all = (p.slots || []).reduce((a, x) => a + (x.kwh || 0), 0);
-    let label = t("ahead.car");
-    if (nx?.at) {
-      const d = new Date(nx.at), hm = d.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone: this._haTz() });
-      const day = rows.find(({ e }) => Math.floor(new Date(e.t).getTime() / 3600000) === Math.floor(d.getTime() / 3600000));
-      const when = day ? `${t(`dayl.${this._dayKey(day.e.day)}`)} ${hm}` : hm;
-      label = name ? t("ahead.carOf", { n: name, when }) : t("ahead.carBy", { when });
-    } else if (name) label = name;
-    const k = (v) => this._kwh(v, all < 10 ? 1 : 0);
-    const parts = [p.pv_kwh > 0.05 ? t("ahead.carSun", { x: k(p.pv_kwh) }) : "", p.grid_kwh > 0.05 ? t("ahead.carGrid", { x: k(p.grid_kwh) }) : "",
-      p.cost_eur != null ? `≈ ${this._money(p.cost_eur)}` : "",
-      // Against charging right away; with a fixed tariff only the sun would make it, as on the Auto page.
-      sc.dynamic && p.saving_eur >= 0.01 ? t("x.saves", { x: this._money(p.saving_eur) }) : ""].filter(Boolean).join(", ");
-    return `<button type="button" class="stat carw" style="--c:var(--ev)" data-act="goto" data-tab="auto"${name ? ` data-wb="${esc(ev.box || "")}"` : ""}><small><span class="si">${tileIcon("car")}</span>${esc(label)}${uiIcon("chev", 16)}</small><b>${esc(this._kwh(all, all < 10 ? 1 : 0))}</b>${parts ? `<em>${esc(parts)}</em>` : ""}</button>`;
   }
 
   // Read again with a new hour (ready ten minutes after it ends) or day, as the server keeps it.
