@@ -586,6 +586,14 @@ ${FLAT_STYLE}
 
 const TIP_ICON = { window: "washer", no_window: "sun", ev_wait: "car", ev_no_sun: "car", bat_empty: "bat", bat_low: "bat", dynamic: "grid", base_load: "plug", unmetered: "dots", base_high: "house", usage_high: "house" };
 
+// A lane label beside its block (from a to z, shares of the row): after it, or before it with "e".
+const laneEdges = (a, z, before) => `data-e="${before ? 1 : 0}" data-a="${(a * 100).toFixed(2)}" data-z="${(z * 100).toFixed(2)}" style="${before ? `right:${(100 - a * 100).toFixed(2)}%` : `left:${(z * 100).toFixed(2)}%`}"`;
+const lanePut = (el, before) => {
+  el.classList.toggle("e", before);
+  el.style.left = before ? "" : `${el.dataset.z}%`;
+  el.style.right = before ? `${(100 - el.dataset.a).toFixed(2)}%` : "";
+};
+
 class HomeEnergyCenterPanel extends shared(HTMLElement) {
   constructor() {
     super();
@@ -1120,6 +1128,8 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     ro(() => { const c = this.clientWidth < 880; this.toggleAttribute("compact", c); if (c) this._navInset(); }, this);
     // The strip is drawn in pixels, so it follows the panel width.
     ro(() => { if (this._hist && this._data?.snapshot) this._renderTimeline(); }, this.shadowRoot.querySelector(".strip"));
+    // The lane labels under "Today and tomorrow" sort themselves out again at another width.
+    ro(() => this._untangle($("ahead")), $("ahead"));
     $("tlr").addEventListener("input", (e) => { this._stopPlay(); this._select(+e.target.value); });
     $("tlnow").addEventListener("click", () => { this._stopPlay(); this._select(null); });
     $("play").addEventListener("click", () => (this._playTimer ? this._stopPlay() : this._startPlay()));
@@ -4433,6 +4443,42 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     this._put(box, `<div class="chead"><div class="cttl"><h3>${esc(t("ahead.title"))}</h3><p class="csub">${esc(t("ahead.sub"))}</p></div>${info(t("tl.note.fc", { solar: f.has_solar_forecast, days: f.profile_days }) + this._tempNote(f) + this._calNote(f), t("ahead.about"))}</div>`
       + (pband || carRow.html || devRow.html || apRow.html ? chart.replace('<div class="axis pos">', carRow.html + apRow.html + devRow.html + pband + '<div class="axis pos">') : chart)
       + (stats ? `<div class="stats">${stats}</div>` : ""));
+    this._untangle(box);
+  }
+
+  // The lanes under the chart name their blocks in small print beside them; on a narrow screen two
+  // names, or a name and the departure, can land on each other. Each label in turn: where it hits one
+  // placed before, to the other side of its block; still hitting, after the one it hits; else hidden
+  // (the row's own description and the tiles below say the same).
+  _untangle(box) {
+    const hit = (a, b) => a.left < b.right + 4 && b.left < a.right + 4 && a.top < b.bottom - 3 && b.top < a.bottom - 3; // a touch of the line above is no hit
+    for (const band of box.querySelectorAll(".cband,.dband")) {
+      const edge = band.getBoundingClientRect();
+      // the departure's flag first gives way to the lane's name, by moving past it
+      const flag = band.querySelector(":scope>.cdep>span");
+      if (flag) flag.style.transform = "";
+      const placed = [...band.querySelectorAll(":scope>.pbl,:scope>.cdep>span,:scope>i")].map((x) => x.getBoundingClientRect()); // with the blocks themselves
+      const bad = (r) => r.width > 0 && (r.left < edge.left - 1 || r.right > edge.right + 1 || placed.some((p) => hit(r, p)));
+      if (flag && placed.length > 1 && hit(placed[0], placed[1]) && placed[0].right + 6 + placed[1].width <= edge.right) {
+        flag.style.transform = `translateX(${(placed[0].right + 6 - placed[1].left).toFixed(0)}px)`;
+        placed[1] = flag.getBoundingClientRect();
+      }
+      for (const cl of band.querySelectorAll(":scope>.cl[data-a]")) {
+        cl.style.visibility = ""; cl.style.transform = "";
+        lanePut(cl, cl.dataset.e === "1"); // from where it was drawn, also after an earlier pass
+        if (bad(cl.getBoundingClientRect())) {
+          lanePut(cl, !cl.classList.contains("e"));
+          if (bad(cl.getBoundingClientRect())) {
+            lanePut(cl, false);
+            const r = cl.getBoundingClientRect();
+            const dx = Math.max(...placed.filter((p) => hit(r, p) || (p.left >= r.left && hit({ ...r, right: edge.right }, p))).map((p) => p.right + 6)) - r.left;
+            if (dx > 0 && r.right + dx <= edge.right && !placed.some((p) => hit({ left: r.left + dx, right: r.right + dx, top: r.top, bottom: r.bottom }, p))) cl.style.transform = `translateX(${dx.toFixed(0)}px)`;
+            else { cl.style.visibility = "hidden"; continue; }
+          }
+        }
+        placed.push(cl.getBoundingClientRect());
+      }
+    }
   }
 
   // The page's one sentence: how much sun is coming and when most of it, then the cheapest power.
@@ -4499,8 +4545,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       for (let i = a; i < z; i++) { s += pv[i]; gr += grid[i]; }
       const all = s + gr, cls = gr < all * 0.05 ? "s" : s < all * 0.05 ? "g" : "";
       const txt = t(cls === "s" ? "ahead.carSun" : cls === "g" ? "ahead.carGrid" : "ahead.carKwh", { x: this._kwh(all, all < 10 ? 1 : 0) });
-      return a / n > 0.18 ? `<span class="cl ${cls} e" style="right:${((1 - a / n) * 100).toFixed(2)}%">${esc(txt)}</span>`
-        : `<span class="cl ${cls}" style="left:${(z / n * 100).toFixed(2)}%">${esc(txt)}</span>`;
+      return `<span class="cl ${cls}${a / n > 0.18 ? " e" : ""}" ${laneEdges(a / n, z / n, a / n > 0.18)}>${esc(txt)}</span>`;
     }).join("");
     const nx = this._data.ev.schedule.next;
     let flag = "";
@@ -4537,7 +4582,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
         byDay[d].parts.push(`${r.name} ${span([a, z])}`);
       }
       const bars = bl.map(([a, z]) => `<i style="left:${(a / n * 100).toFixed(2)}%;width:${((z - a) / n * 100).toFixed(2)}%"></i>`).join("");
-      const labels = bl.map(([a, z]) => (z / n > 0.6 && a / n > 0.3 ? `<span class="cl e" style="right:${((1 - a / n) * 100).toFixed(2)}%">` : `<span class="cl" style="left:${(z / n * 100).toFixed(2)}%">`)
+      const labels = bl.map(([a, z]) => `<span class="cl${z / n > 0.6 && a / n > 0.3 ? " e" : ""}" ${laneEdges(a / n, z / n, z / n > 0.6 && a / n > 0.3)}>`
         + `${esc(`${span([a, z])}, ${kwhOf(r, z - a)}`)}</span>`).join("");
       return `<div class="dband" style="--dc:${c}"><span class="pbl">${esc(r.name)}</span>${bars}${labels || `<span class="cl none">${esc(t("ahead.devNot"))}</span>`}</div>`;
     }).join("");
@@ -4566,7 +4611,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       if (!(pz > pa)) return "";
       rows.forEach(({ e }, i) => { const h = new Date(e.t).getTime(); if (h < z && h + 3600000 > a) on[i].push(x.name); });
       const txt = going ? t("ahead.apGoing", { b: hm(z) }) : t("ahead.apRun", { a: hm(a), b: hm(z), kwh: this._kwh(x.program?.kwh || 0, 1) });
-      const label = pz > 0.6 && pa > 0.3 ? `<span class="cl e" style="right:${((1 - pa) * 100).toFixed(2)}%">` : `<span class="cl" style="left:${(pz * 100).toFixed(2)}%">`;
+      const label = `<span class="cl${pz > 0.6 && pa > 0.3 ? " e" : ""}" ${laneEdges(pa, pz, pz > 0.6 && pa > 0.3)}>`;
       return `<div class="dband ap${going ? " go" : ""}"><span class="pbl">${esc(x.name)}</span><i style="left:${(pa * 100).toFixed(2)}%;width:${((pz - pa) * 100).toFixed(2)}%"></i>${label}${esc(txt)}</span></div>`;
     }).join("");
     if (lanes) out.html = `<div class="dlanes" role="img" aria-label="${esc(t("ahead.apRow"))}">${lanes}</div>`;

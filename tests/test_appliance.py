@@ -388,6 +388,7 @@ async def test_the_dialog_sees_the_plan_before_it_is_made(hass, freezer, hass_ws
     v = msg["result"]
     assert v["start"].startswith("2026-06-01T11:00") and v["sun"] == 1.0 and v["now_sun"] == 0.25
     assert sum(q["run"] for q in v["quarters"]) == 8 and v["quarters"][6]["run"] and v["quarters"][6]["sun"] == 1.0
+    assert {q["price"] for q in v["quarters"]} == {0.3}  # the price line of the dialog: a fixed tariff here
     assert coordinator.appliance_job("sensor.washer").state == "off"  # nothing planned yet
     await client.send_json_auto_id({"type": f"{HEC}/appliance", "appliance": "sensor.washer", "action": "ready", "within": 600})
     msg = await client.receive_json()
@@ -499,3 +500,16 @@ def test_a_planned_run_takes_the_place_of_the_usual_load_on_its_day():
     assert at(plain, "2026-12-09", 12)["snapshot"]["house"] == 500.0
     assert at(plain, "2026-12-09", 14)["snapshot"]["house"] == 400.0
     assert "appliances_w" not in at(plain, "2026-12-09", 12)
+
+
+async def test_the_dialog_gets_the_price_of_each_quarter(hass, freezer) -> None:
+    _entry, coordinator = await _appliances(hass, freezer)
+    hours = [
+        {"t": "2026-06-01T08:00:00+00:00", "kind": "past", "price": 0.9},
+        {"t": "2026-06-01T09:00:00+00:00", "kind": "now", "price": 0.3, "quarters": [0.3, 0.2, None, 0.4]},
+        {"t": "2026-06-01T10:00:00+00:00", "kind": "forecast", "price": 0.25},
+        {"t": "2026-06-01T11:00:00+00:00", "kind": "forecast", "price": None},
+    ]
+    coordinator._history = (0, None, {"hours": hours})
+    prices = {k.strftime("%H:%M"): v for k, v in coordinator._quarter_prices().items()}
+    assert prices == {"09:00": 0.3, "09:15": 0.2, "09:45": 0.4, "10:00": 0.25, "10:15": 0.25, "10:30": 0.25, "10:45": 0.25}

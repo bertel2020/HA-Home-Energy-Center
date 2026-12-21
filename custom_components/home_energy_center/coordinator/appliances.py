@@ -238,6 +238,21 @@ class ApplianceMixin:
             out.append((start, surplus, weight))
         return out
 
+    def _quarter_prices(self) -> dict[datetime, float]:
+        """The grid price of each coming quarter hour (EUR/kWh, by its start in UTC): the quarter's own
+        where the timeline has it, else the hour's."""
+        hist = self._history[2] if self._history else None
+        out: dict[datetime, float] = {}
+        for h in (hist or {}).get("hours") or []:
+            if h.get("kind") not in ("now", "forecast") or h.get("price") is None:
+                continue
+            start = dt_util.as_utc(datetime.fromisoformat(h["t"]))
+            four = h.get("quarters") or [h["price"]] * 4
+            for q, price in enumerate(four):
+                if price is not None:
+                    out[start + timedelta(minutes=15 * q)] = round(price, 4)
+        return out
+
     def _runs_changed(self) -> None:
         """The house forecast counts the runs set: the next panel asks for a new one (sensors keep theirs)."""
         if self._history and isinstance(self._history[1], datetime):
@@ -336,7 +351,9 @@ class ApplianceMixin:
         # The quarters up to the deadline: how much of each the sun covers, and which the run takes.
         first, slots, index, n = best["first"], best["slots"], best["index"], len(program.profile)
         end = min(len(slots), max(index + n, round((deadline - first).total_seconds() / 900)))
-        quarters = [{"sun": round(min(1.0, max(0.0, (s.surplus_w or 0) / 2000)), 2), "run": index <= k < index + n}
+        prices = self._quarter_prices()
+        quarters = [{"sun": round(min(1.0, max(0.0, (s.surplus_w or 0) / 2000)), 2), "run": index <= k < index + n,
+                     "price": prices.get(first + timedelta(minutes=15 * k))}
                     for k, s in enumerate(slots[:end])]
         return {**out, "start": best["start_at"].isoformat(), **best["plan"], "quarters": quarters}
 

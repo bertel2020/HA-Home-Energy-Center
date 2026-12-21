@@ -810,8 +810,8 @@ function head(P, ev, sc, m, bar) {
   const other = !!sc?.settings?.other_car, plugged = p.state === "plugged" || p.state === "charging";
   const swap = m.admin && (other || (plugged && si)) ? `<button type="button" class="xother" data-sched="other-${other ? 0 : 1}" aria-pressed="${other}">${esc(other ? t("x.other.back", { name: ev.name }) : t("x.other.ask"))}</button>` : "";
   m.swap = swap;
-  // On a phone the departure joins the state (".cdep"); there it leaves the line above the bar.
-  const dep = bar && m.depB ? `<span class="cdep"> · ${esc(m.depB)}</span>` : "";
+  // On a phone the departure joins the state (".xdepl"); there it leaves the line above the bar.
+  const dep = bar && m.depB ? `<span class="xdepl"> · ${esc(m.depB)}</span>` : "";
   return `<div class="chead carh"><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><div class="carn"><h3>${esc(other ? t("x.other.name") : ev.name)}${swap}</h3>`
     + `<span class="cst${bar ? " pill" : ""}${on ? " on" : p.state === "plugged" ? " plug" : ""}">${bar ? "<i aria-hidden=\"true\"></i>" : ""}${esc(parts.join(" · "))}${dep}</span>${bar && m.chips ? `<span class="xfh">${m.chips}</span>` : !bar && ev.amount ? amtChip(P, ev) : ""}${src ? `<small class="csrc">${esc(src)}</small>` : ""}</div></div>`;
 }
@@ -1548,7 +1548,7 @@ export const CARX_STYLE = `
 .cmp .xmode .xnm{flex:0 1 auto}.cmp .xcrow{position:relative;display:flex;flex-wrap:wrap}.cmp .xddw{position:static;margin-left:0;flex:1 1 100%}.cmp .xdd{width:100%}.cmp .xdd .cv{margin-left:auto}.cmp .xpop{left:0;right:0;width:auto;max-width:none}.cmp .xmode b{font-size:13px}.cmp .xopts{padding:0}}
 /* Phone, compact card: one left edge, one menu instead of the tab buttons, the departure in the state line,
    the mode before the status box, and the box only names what happens (the detail sits behind the (i)). */
-.xmenu,.cdep,.kms,.xdetp{display:none}
+.xmenu,.xdepl,.kms,.xdetp{display:none}
 .xfc>.xmore{float:none;display:flex;width:max-content;margin:4px 0 2px auto}
 .xmpop{padding:6px;min-width:210px}
 .xmi{display:flex;align-items:center;gap:10px;width:100%;margin:0;padding:9px 10px;border:0;border-radius:9px;background:none;color:var(--ink);font:500 14px/1.3 var(--sans);text-align:left;text-decoration:none;cursor:pointer}
@@ -1562,7 +1562,7 @@ export const CARX_STYLE = `
   .cmp .carn{padding-right:84px}.cmp .carn h3 .xother{display:none}
   .cmp .carh .cst.pill,.cmp .carh .cst.pill.on{display:block;flex-basis:100%;padding:0;background:none;font-size:13px;font-weight:600;line-height:1.4}
   .cmp .carh .cst.pill i{display:inline-block;margin-right:6px;vertical-align:1px}
-  .cmp .cdep{display:inline;font-weight:400;color:var(--mute);white-space:normal}
+  .cmp .xdepl{display:inline;font-weight:400;color:var(--mute);white-space:normal}
   .cmp .xwhen b{display:none}.cmp .xwhen:not(:has(span)){display:none}
   .cmp .xhero{margin:12px 0 6px}.cmp .xhero .hv{flex:1 1 100%}
   .cmp .xhero .km{display:none}.cmp .kms{display:inline;margin-left:auto;font-size:12.5px;color:var(--mute);white-space:nowrap}

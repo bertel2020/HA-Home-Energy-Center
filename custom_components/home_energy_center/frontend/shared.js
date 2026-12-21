@@ -30,7 +30,13 @@ dialog.apd .apres{margin-top:16px;padding:14px;border-radius:12px;background:var
 dialog.apd .apbig{font-size:22px;font-weight:600;margin-bottom:6px}
 dialog.apd .kv{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:2px 0;color:var(--mute,var(--secondary-text-color))}dialog.apd .kv span:last-child{color:var(--ink,var(--primary-text-color));font-weight:600;font-variant-numeric:tabular-nums}
 dialog.apd .kv .sun{color:color-mix(in srgb,var(--pv,var(--hec-pv)) 55%,var(--ink,var(--primary-text-color)))}
-dialog.apd .apbars{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:1px;height:32px;align-items:end;margin-top:12px}
+dialog.apd .apch2{position:relative;margin-top:12px}dialog.apd .apch2.pr{padding-right:52px}
+dialog.apd .apbars{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:1px;height:32px;align-items:end}dialog.apd .pr .apbars{height:56px}
+dialog.apd .apprice{position:absolute;left:0;top:0;width:calc(100% - 52px);height:56px;overflow:visible}
+dialog.apd .apprice path{fill:none;stroke:var(--ink,var(--primary-text-color));stroke-width:1.6;stroke-linejoin:round;opacity:.72}
+dialog.apd .apct{position:absolute;right:0;font-size:11.5px;line-height:1;color:var(--faint,var(--secondary-text-color));font-variant-numeric:tabular-nums}dialog.apd .apct.hi{top:0}dialog.apd .apct.lo{top:46px}
+dialog.apd .apkey{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mute,var(--secondary-text-color));margin-top:8px}dialog.apd .apkey span{display:inline-flex;align-items:center;gap:6px}
+dialog.apd .apkey i{display:inline-block;width:10px;height:10px;border-radius:2px;background:color-mix(in srgb,var(--pv,var(--hec-pv)) 45%,transparent)}dialog.apd .apkey i.p{background:var(--dev,var(--hec-dev))}dialog.apd .apkey i.l{height:0;width:14px;border-top:2px solid var(--ink,var(--primary-text-color));border-radius:0;background:none;opacity:.72}
 dialog.apd .apbars i{display:block;border-radius:2px 2px 0 0;background:color-mix(in srgb,var(--pv,var(--hec-pv)) 45%,transparent)}dialog.apd .apbars i.p{background:var(--dev,var(--hec-dev))}
 dialog.apd .ax{display:flex;justify-content:space-between;font-size:12px;color:var(--faint,var(--secondary-text-color));margin-top:4px}
 dialog.apd .vs{margin:10px 0 0;font-size:13.5px;color:var(--mute,var(--secondary-text-color))}
@@ -318,12 +324,22 @@ export const shared = (Base) => class extends Base {
       if (!v.start) { res.innerHTML = (`<p class="rest">${esc(t("ap.noFc", { f: this._hm(v.finish) }))}</p>`); return; }
       const nowStart = Date.parse(v.start) - Date.now() < 9e5, pct = (f) => `${Math.round(f * 100)} %`;
       const bars = (v.quarters || []).map((q) => `<i class="${q.run ? "p" : ""}" style="height:${Math.max(6, q.sun * 100)}%"></i>`).join("");
+      // The grid price over the same quarters, as steps, where it changes at all.
+      const qs = v.quarters || [], known = qs.map((q) => q.price).filter((p) => p != null);
+      const lo = Math.min(...known), hi = Math.max(...known), priced = known.length > 1 && hi - lo >= 0.005;
+      const y = (p) => (4 + (1 - (p - lo) / (hi - lo)) * 88).toFixed(1);
+      const steps = priced ? qs.map((q, k) => (q.price == null ? "" : `${k === 0 || qs[k - 1].price == null ? "M" : "L"}${k} ${y(q.price)}H${k + 1}`)).join("") : "";
+      const chart = bars ? `<div class="apch2${priced ? " pr" : ""}"><div class="apbars" style="--n:${qs.length}" aria-hidden="true">${bars}</div>`
+        + (priced ? `<svg class="apprice" viewBox="0 0 ${qs.length} 100" preserveAspectRatio="none" aria-hidden="true"><path d="${steps}" vector-effect="non-scaling-stroke"/></svg>`
+          + `<span class="apct hi">${esc(this._ct(hi))}</span><span class="apct lo">${esc(this._ct(lo))}</span>` : "")
+        + `<div class="ax"><span>${esc(t("now"))}</span><span>${esc(this._hm(v.finish))}</span></div>`
+        + `<div class="apkey"><span><i></i>${esc(t("ap.keySun"))}</span><span><i class="p"></i>${esc(t("ap.keyRun"))}</span>${priced ? `<span><i class="l"></i>${esc(t("ap.keyPrice"))}</span>` : ""}</div></div>` : "";
       const save = v.now_cost - v.cost;
       res.innerHTML = (`<div class="apbig">${esc(nowStart ? t("ap.startsNow") : t("ap.startAt", { at: this._hm(v.start) }))}</div>`
         + `<div class="kv"><span>${esc(t("ap.ends"))}</span><span>${esc(this._hm(v.end))}</span></div>`
         + `<div class="kv"><span>${esc(t(`ap.costLab.${v.prefer}`))}</span><span>${esc(this._apCost(v.prefer, v.cost))}</span></div>`
         + `<div class="kv"><span>${esc(t("ap.fromSun"))}</span><span class="sun">${esc(pct(v.sun))}</span></div>`
-        + (bars ? `<div class="apbars" style="--n:${v.quarters.length}" aria-hidden="true">${bars}</div><div class="ax"><span>${esc(t("now"))}</span><span>${esc(this._hm(v.finish))}</span></div>` : "")
+        + chart
         + (v.late ? `<p class="late">${esc(t("ap.late"))}</p>` : !nowStart ? `<p class="vs">${esc(t("ap.vsNow", { c: this._apCost(v.prefer, v.now_cost), p: pct(v.now_sun) }))}${save > 0.0005 ? " " + esc(t("ap.saves", { c: this._apCost(v.prefer, save) })) : ""}</p>` : ""));
     };
     const pick = (b) => {

@@ -782,6 +782,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "ap.progLearnt": ({ d, x, n }) => `Programme as before: about ${d}, ${x} (from ${n} ${n === 1 ? "run" : "runs"})`, "ap.progHand": ({ d, x }) => `Programme: about ${d}, ${x}`,
   "ap.dlgTitle": ({ n }) => `${n} ready`, "ap.doneBy": "Done by", "ap.morning": ({ h }) => `tomorrow morning (${h})`, "ap.within": ({ d }) => `in ${d}`, "ap.pickTime": "Time …",
   "ap.ends": "done", "ap.fromSun": "from the sun", "ap.costLab.sun": "from the grid", "ap.costLab.cheap": "costs", "ap.costLab.green": "CO₂",
+  "ap.keySun": "Sun", "ap.keyRun": "Run", "ap.keyPrice": "Electricity price",
   "ap.gridKwh": ({ x }) => x, "ap.co2": ({ g }) => `${g} g`,
   "ap.vsNow": ({ c, p }) => `Started now: ${c}, ${p} sun.`, "ap.saves": ({ c }) => `Saved: ${c}.`,
   "ap.hintSwitch": "Starts through the socket. Leave the appliance on with the programme chosen; the socket stays off until the start.",
