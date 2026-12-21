@@ -1043,12 +1043,13 @@ def price_function(
     coordinator: Any, means: dict[str, Series], forecast: Series | None = None,
 ) -> Callable[[datetime], float | None]:
     """Import price per hour: an earlier tariff's where one is entered for that day, else the price
-    entity's hourly mean or listed future price, else the current or fixed price."""
+    entity's hourly mean or listed future price, else the current or fixed price; plus the grid fee
+    by the time of day (module 3), the mean of the hour's quarters."""
     earlier = coordinator.tariffs
     price_id = coordinator.conf.get(CONF_PRICE_ENTITY)
     fixed = coordinator.newest_price() if not price_id else None
     factor = coordinator.price_factor() if price_id else None
-    current = coordinator.newest_price() if price_id else None  # read now: price_at also runs off the loop
+    current = coordinator.newest_price() if price_id else None  # read now: price_at also runs off the loop; without the grid fee
 
     # An entity without statistics at all (input_number, no state_class): its value holds throughout.
     flat = bool(price_id) and not means.get(price_id)
@@ -1057,7 +1058,7 @@ def price_function(
         """Whether price_at has that hour's price, not today's in its place."""
         return earlier.rate("price", t) is not None or not price_id or (flat and current is not None) or (factor is not None and (t in means.get(price_id, {}) or t in (forecast or {})))
 
-    def price_at(t: datetime) -> float | None:
+    def tariff_at(t: datetime) -> float | None:
         if (rate := earlier.rate("price", t)) is not None:
             return rate
         if not price_id:
@@ -1069,8 +1070,16 @@ def price_function(
             return current
         return value * factor
 
+    fee = getattr(coordinator, "grid_fee", None)
+    with_fee = fee is not None and fee.on
+
+    def price_at(t: datetime) -> float | None:
+        """The tariff's price of the hour and, with module 3, the grid fee's difference in it."""
+        value = tariff_at(t)
+        return value + fee.hour_shift(t) if value is not None and with_fee else value
+
     # flat: today's price stands in for the whole past.
-    price_at.known, price_at.flat = known, flat and not earlier.has("price")
+    price_at.known, price_at.flat = known, flat and not earlier.has("price") and not with_fee
     return price_at
 
 
@@ -1124,16 +1133,24 @@ def add_price_curve(
     }
 
 
-def add_quarters(result: dict[str, Any], quarters: dict[datetime, list[float]], factor: float | None) -> None:
-    """Quarter-hour prices (EUR/kWh) on the running and coming hours, for the car's plan."""
-    if factor is None:
-        return
+def add_quarters(result: dict[str, Any], quarters: dict[datetime, list[float]], factor: float | None, fee: Any = None) -> None:
+    """Quarter-hour prices (EUR/kWh) on the running and coming hours, for the car's plan; with the grid
+    fee of each quarter (module 3). Without listed quarters, module 3 alone makes them where it changes
+    within an hour."""
+    on = fee is not None and fee.on
     for h in result["hours"]:
         if h["kind"] == "past" or (t := dt_util.parse_datetime(h["t"])) is None:
             continue
-        four = quarters.get(t.astimezone(dt_util.UTC))
+        t = t.astimezone(dt_util.UTC)
+        shifts = [fee.shift(t + timedelta(minutes=15 * q)) for q in range(4)] if on else [0.0] * 4
+        four = quarters.get(t) if factor is not None else None
         if four is not None:
-            h["quarters"] = [round(v * factor, 5) for v in four]
+            h["quarters"] = [round(v * factor + s, 5) for v, s in zip(four, shifts)]
+        elif on and len(set(shifts)) > 1 and h.get("price") is not None:
+            # The hour's price holds the mean of its quarters: back to each quarter's own.
+            # The running hour has the price of now, with the grid fee of this quarter.
+            held = fee.shift(dt_util.utcnow()) if h["kind"] == "now" else sum(shifts) / 4
+            h["quarters"] = [round(h["price"] - held + s, 5) for s in shifts]
 
 
 async def async_pv_yield(hass: HomeAssistant, conf: dict[str, Any], now: datetime) -> dict[str, dict[str, float]]:
@@ -1277,11 +1294,13 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
                 if key in h and key in plain.get(h["t"], {}):
                     h[key] = plain[h["t"]][key]
     # Dynamic: the own tariff lists the coming hours. Otherwise "cheapest" has nothing to choose from.
-    dynamic = sum(1 for t in listed if t > current) >= 3
+    # Module 3 makes even a fixed price change by the time of day.
+    dynamic = sum(1 for t in listed if t > current) >= 3 or coordinator.grid_fee.varies(current)
     add_price_curve(result, dynamic, spot_function(hass, conf, means, now), coordinator.price_eur_kwh())
     result["tariff_dynamic"] = dynamic
     if dynamic:
-        add_quarters(result, quarter_prices(hass.states.get(price_id), now), coordinator.price_factor())
+        add_quarters(result, quarter_prices(hass.states.get(price_id), now) if price_id else {},
+                     coordinator.price_factor() if price_id else None, coordinator.grid_fee)
     result["pv_yield"] = await async_pv_yield(hass, conf, now)
     result["consumer_energy"] = await async_consumer_energy(hass, coordinator, now)
     result["forecast"]["calibration"] = None if cal is None else {"factor": cal["overall"], "days": cal["days"], "n": cal["n"]}

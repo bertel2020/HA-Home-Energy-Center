@@ -20,6 +20,7 @@ from .const import (
     CONF_PRICE_ENTITY, DEFAULT_DYN_SURCHARGE_CT, DEFAULT_DYN_VAT, PRICE_UNITS,
     CONF_BALCONY_CHARGE_ENERGY, CONF_BALCONY_DISCHARGE_ENERGY, CONF_BATTERY_CHARGE_ENERGY, CONF_BATTERY_DISCHARGE_ENERGY, CONF_BATTERY_POWER,
 )
+from .gridfee import GridFee
 from .history import METER_ROLES, Series, _hours, _inputs_at, _meter_roles, _pv_at, _power_ids, _sources_at, _totals, async_statistics, price_function
 from .longterm import SUMS, View, async_own_starts, has_sources, merge, month_start
 from .model import GUARD_WARNINGS, compute
@@ -209,10 +210,12 @@ def dynamic_price_function(hass: HomeAssistant, conf: dict[str, Any], means: dic
     surcharge = float(conf.get(CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT)) / 100
     factor *= 1 + float(conf.get(CONF_DYN_VAT, DEFAULT_DYN_VAT)) / 100
     series = means.get(eid, {})
+    # Module 3's grid fee is the same whichever supplier: the dynamic tariff pays it too.
+    fee = GridFee(conf, dt_util.get_default_time_zone())
 
     def dyn_at(t: datetime) -> float | None:
         value = series.get(t)
-        return None if value is None else value * factor + surcharge
+        return None if value is None else value * factor + surcharge + fee.hour_shift(t)
 
     return dyn_at
 

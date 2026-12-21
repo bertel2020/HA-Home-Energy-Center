@@ -14,7 +14,7 @@ from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er, selector as sel
 
-from . import noxcast, rates
+from . import gridfee, noxcast, rates
 from .const import (
     CONF_BATTERY_SOC_LIMIT, CONF_BATTERY_SOC_LIMIT_ENTITY, CONF_BATTERY_RESERVE_ENTITY,
     CONF_GRID_CURRENT, CONF_GRID_FUSE, CONF_GRID_LIMIT,
@@ -482,6 +482,8 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
         errors[CONF_NAMES] = "invalid"
     if rates.problem(data):
         errors[CONF_TARIFFS] = "tariff_dates"
+    if fee_error := gridfee.problem(data):
+        errors[gridfee.CONF_GRID_FEE] = fee_error
     # Every group has its own id and name; only listed devices can be in one, and only in one that exists.
     groups = data.get(CONF_GROUPS) or []
     ids = {g["id"] for g in groups}
@@ -536,6 +538,18 @@ def full_schema() -> vol.Schema:
         vol.Optional("feed_in"): cent,
         vol.Optional("base_fee"): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
     })], vol.Length(max=MAX_TARIFFS))
+    # Grid fees by the time of day (§14a module 3), see gridfee.py.
+    clock = vol.All(str, vol.Match(r"^([01]\d|2[0-4]):[0-5]\d$"))
+    fee = vol.All(vol.Coerce(float), vol.Range(min=0, max=100))
+    fields[vol.Optional(gridfee.CONF_GRID_FEE)] = vol.Schema({
+        vol.Optional("from"): _day,
+        vol.Optional("st"): fee, vol.Optional("ht"): fee, vol.Optional("nt"): fee,
+        vol.Optional("vat"): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
+        vol.Optional("quarters"): vol.All([vol.In([1, 2, 3, 4])], vol.Length(min=1, max=4)),
+        vol.Optional("windows"): vol.All([vol.Schema({
+            vol.Required("level"): vol.In(gridfee.LEVELS), vol.Required("from"): clock, vol.Required("to"): clock,
+        })], vol.Length(max=8)),
+    })
     fields[vol.Optional(CONF_GROUP_OF)] = vol.Schema({str: str})
     # Saved also without Zeitarchiv: then the balance stays with Home Assistant and says why.
     fields[vol.Optional(CONF_BALANCE_SOURCE)] = vol.In(BALANCE_SOURCES)

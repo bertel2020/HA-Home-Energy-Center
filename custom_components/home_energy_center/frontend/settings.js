@@ -340,6 +340,7 @@ const SECTIONS = [
     { id: "price", grp: "own", ui: "euro", keys: ["price", "base_fee"] },
     { id: "feed_in", grp: "own", ui: "euro", keys: ["feed_in"] },
     { id: "past", grp: "own", ui: "history", keys: ["tariffs"], opt: true },
+    { id: "gridfee", grp: "own", ui: "clock", keys: ["grid_fee"], opt: true },
     { id: "dynamic", grp: "cmp", ui: "history", keys: ["dynamic_price_entity", "dynamic_surcharge", "dynamic_vat", "dynamic_base_fee", "spot_online"], opt: true, any: true },
     { id: "offer", grp: "cmp", ui: "euro", keys: ["offer_price", "offer_base_fee"], opt: true, any: true },
   ], fields: [
@@ -350,6 +351,7 @@ const SECTIONS = [
     { k: "base_fee", t: "num", unit: "€", min: 0, max: 100, step: 0.01, help: true },
     { k: "tariffs", t: "tariffs", help: true },
     { k: "tariff_from", t: "tariffs" },
+    { k: "grid_fee", t: "gridfee", help: true },
     { k: "dynamic_vat", t: "num", unit: "%", min: 0, max: 100, step: 1, def: 19, help: true },
     { k: "dynamic_base_fee", t: "num", unit: "€", min: 0, max: 100, step: 0.01, help: true },
     { k: "spot_online", t: "bool", help: true },
@@ -435,6 +437,12 @@ export const SETTINGS_STYLE = `
 .set .num.st-day{width:auto;flex:none}
 .set .num.st-day input{width:auto;text-align:left}
 .st-tf{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--rule);border-radius:12px}
+.st-gfs{display:flex;flex-direction:column;gap:8px;margin-top:14px}.st-gfs>b{font-size:13.5px;font-weight:600}
+.st-gfw{display:grid;grid-template-columns:max-content minmax(0,1fr) auto minmax(0,1fr) auto;align-items:center;gap:8px}
+.set .st-gfw .num.st-day{width:auto;min-width:0}.set .st-gfw .num.st-day input{width:100%;min-width:0}
+.set .seg.st-gfq{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.st-gfq button{padding-left:4px;padding-right:4px;white-space:nowrap}
+@media(max-width:460px){.st-gfw{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto}.st-gfw .seg{grid-column:1/-1;justify-self:start}}
+.st-gfm{margin-top:14px}
 .st-tfr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .st-tfr label{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:12.5px;color:var(--mute)}
 @media(max-width:460px){.st-tfr{grid-template-columns:1fr}.st-tfr label{flex-direction:row;align-items:center}.st-tfr label>span:first-child{flex:1}.st-tfr .num{flex:0 0 150px}}
@@ -1017,6 +1025,41 @@ export class SettingsView {
       + (all.length ? `<span class="fnote">${esc(t("set.tf.then"))}</span>` : "");
   }
 
+  // ---------- grid fee by the time of day (§14a module 3) ----------
+
+  _gfNew() { return { st: null, ht: null, nt: null, vat: 19, quarters: [1, 2, 3, 4], windows: [], from: isoDay(new Date()) }; }
+
+  _gfPut(change) {
+    const cur = this.draft.grid_fee || this._gfNew(), next = { ...cur, ...change };
+    for (const k of ["st", "ht", "nt", "vat", "from"]) if (next[k] == null || next[k] === "") delete next[k];
+    this._set("grid_fee", next);
+  }
+
+  _gfReading(x) {
+    const t = this.t, n = (v) => Number(v).toLocaleString(this._locale, { maximumFractionDigits: 2 });
+    // The range of the fees, and the windows by their hours ("NT 0–6, HT 17–20").
+    const fees = ["nt", "st", "ht"].map((k) => x[k]).filter((v) => v != null);
+    const hm = (v) => (v?.endsWith(":00") ? String(Number(v.slice(0, 2))) : v || "?");
+    const span = (w) => `${t(`set.gf.short.${w.level}`)} ${hm(w.from)}–${hm(w.to)}`;
+    return { val: fees.length ? `${n(Math.min(...fees))}–${n(Math.max(...fees))} ct` : t("set.gf.empty"), meta: (x.windows || []).map(span).join(", ") || t("set.gf.noWin") };
+  }
+
+  _gridFee() {
+    const t = this.t, x = this.draft.grid_fee || this._gfNew();
+    const num = (k, max = 100) => `<label><span>${esc(t(`set.gf.${k}`))}</span><span class="num"><input type="number" inputmode="decimal" data-gf="${k}" min="0" max="${max}" step="0.01" value="${esc(x[k] ?? "")}" placeholder="–"><span>${k === "vat" ? "%" : "ct/kWh"}</span></span></label>`;
+    const time = (i, k, v) => `<label class="num st-day"><input type="time" data-gfw="${i}" data-gk="${k}" value="${esc(v || "")}" aria-label="${esc(t(`set.gf.${k}`))}"></label>`;
+    const win = (w, i) => `<div class="st-gfw" role="group" aria-label="${esc(t("set.gf.win", { n: i + 1 }))}">`
+      + `<span class="seg">${["ht", "nt"].map((lv) => `<button type="button" data-gfw="${i}" data-gk="level" data-v="${lv}" aria-pressed="${w.level === lv}">${esc(t(`set.gf.${lv}`))}</button>`).join("")}</span>`
+      + time(i, "from", w.from) + `<span aria-hidden="true">–</span>` + time(i, "to", w.to)
+      + `<button type="button" class="ib" data-gfrm="${i}" aria-label="${esc(t("set.gf.remove"))}">${uiIcon("close", 18)}</button></div>`;
+    const q = new Set(x.quarters || [1, 2, 3, 4]);
+    return `<div class="st-tfr">${num("ht")}${num("st")}${num("nt")}</div><span class="fnote">${esc(t("set.gf.net"))}</span>`
+      + `<div class="st-gfs"><b>${esc(t("set.gf.windows"))}</b>${(x.windows || []).map(win).join("") || `<span class="fnote">${esc(t("set.gf.noWin"))}</span>`}`
+      + `<div class="st-chips"><button type="button" class="btn add" data-act="gf-add"${(x.windows || []).length >= 8 ? " disabled" : ""}>${uiIcon("plus", 18)}${esc(t("set.gf.add"))}</button></div></div>`
+      + `<div class="st-gfs"><b id="gfq">${esc(t("set.gf.quarters"))}</b><span class="seg st-gfq" role="group" aria-labelledby="gfq">${[1, 2, 3, 4].map((k) => `<button type="button" data-gfq="${k}" aria-pressed="${q.has(k)}">${esc(t(`set.gf.q${k}`))}</button>`).join("")}</span><span class="fnote">${esc(t("set.gf.qNote"))}</span></div>`
+      + `<div class="st-tfr st-gfm">${num("vat")}<label><span>${esc(t("set.gf.from"))}</span><span class="num st-day"><input type="date" data-gf="from" value="${esc(x.from || "")}"></span></label></div>`;
+  }
+
   // The colour a group shows: its own (lightened in the dark theme like the dashboard does) or the consumer colour.
   _gcol(g) { return /^#[0-9a-f]{6}$/i.test(g.color || "") ? `color-mix(in srgb,${g.color} calc(100% - var(--gl,0%)),#fff)` : "var(--use)"; }
 
@@ -1087,6 +1130,7 @@ export class SettingsView {
     }
     if (f.t === "seg") return { val: t(`set.seg.${f.tk || k}.${d[k] ?? f.def}`), meta: k === "balance_source" ? t("set.tile.src") : "", long: k === "balance_source" };
     if (f.t === "bool" || f.t === "zaentry") return null;
+    if (f.t === "gridfee") return d.grid_fee ? this._gfReading(d.grid_fee) : null;
     if (f.t === "tariffs") return d.tariffs?.length ? { val: t("set.tf.n", { n: d.tariffs.length }), meta: t("set.tf.since", { d: d.tariff_from ? this._day(d.tariff_from) : "–" }) } : null;
     const id = f.multi ? d[k]?.[0] : d[k];
     if (!id) return null;
@@ -1396,6 +1440,8 @@ export class SettingsView {
       ctl = this._zaEntry(f);
     } else if (f.t === "tariffs") {
       ctl = this._tariffList();
+    } else if (f.t === "gridfee") {
+      ctl = this._gridFee();
     } else if (f.t === "bool") {
       ctl = f.sign ? this._note("sign", f.k) : "";
     } else if (f.t === "num") {
@@ -1679,6 +1725,33 @@ export class SettingsView {
       this.modal.querySelector(change ? "[data-tfnew]" : `[data-tf="${this.draft.tariffs.length - 2}"][data-tk="from"]`)?.focus();
       return;
     }
+    if (d.act === "gf-add") {
+      const w = this.draft.grid_fee?.windows || [];
+      this._gfPut({ windows: [...w, { level: w.some((v) => v.level === "nt") ? "ht" : "nt", from: "", to: "" }] });
+      this.render();
+      this.modal.querySelector(`[data-gfw="${w.length}"][data-gk="from"]`)?.focus();
+      return;
+    }
+    if (d.gfrm != null) {
+      this._gfPut({ windows: this.draft.grid_fee.windows.filter((_, i) => i !== Number(d.gfrm)) });
+      this.render();
+      this.modal.querySelector('[data-act="gf-add"]')?.focus();
+      return;
+    }
+    if (d.gfq) {
+      const q = new Set(this.draft.grid_fee?.quarters || [1, 2, 3, 4]), k = Number(d.gfq);
+      if (q.has(k) && q.size > 1) q.delete(k); else q.add(k);
+      this._gfPut({ quarters: [...q].sort() });
+      this.render();
+      this.modal.querySelector(`[data-gfq="${k}"]`)?.focus();
+      return;
+    }
+    if (d.gfw != null && d.gk === "level") {
+      this._gfPut({ windows: this.draft.grid_fee.windows.map((w, i) => (i === Number(d.gfw) ? { ...w, level: d.v } : w)) });
+      this.render();
+      this.modal.querySelector(`[data-gfw="${d.gfw}"][data-v="${d.v}"]`)?.focus();
+      return;
+    }
     if (d.tfrm) {
       this._set("tariffs", this.draft.tariffs.filter((_, i) => i !== Number(d.tfrm)));
       this.render();
@@ -1809,6 +1882,15 @@ export class SettingsView {
       const nm = { ...(this.draft.names || {}) }, v = t.value.trim();
       if (v) nm[t.dataset.nm] = v; else delete nm[t.dataset.nm];
       this._set("names", Object.keys(nm).length ? nm : null);
+      this._syncBar();
+      return;
+    }
+    if (t.dataset.gf || (t.dataset.gfw != null && t.dataset.gk)) {
+      if (t.dataset.gf) this._gfPut({ [t.dataset.gf]: t.dataset.gf === "from" ? t.value : t.value === "" ? null : Number(t.value) });
+      else this._gfPut({ windows: this.draft.grid_fee.windows.map((w, i) => (i === Number(t.dataset.gfw) ? { ...w, [t.dataset.gk]: t.value } : w)) });
+      delete this.errors.grid_fee;
+      t.closest(".f")?.classList.remove("bad");
+      t.closest(".f")?.querySelector(".ferr")?.remove();
       this._syncBar();
       return;
     }

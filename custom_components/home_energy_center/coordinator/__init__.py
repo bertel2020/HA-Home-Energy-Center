@@ -42,6 +42,7 @@ from ..gain import PlugLog
 from ..heating import LoadLog
 from ..longterm import LongTerm
 from ..source import Source
+from ..gridfee import GridFee
 from ..rates import Tariffs
 from ..sessions import SessionTracker
 from ..roles import all_pv, bank_power, bank_pv
@@ -100,6 +101,7 @@ class HomeEnergyCenterCoordinator(
         # The target level lives in the Energy Center only; an outside target entity of older setups is dropped.
         self.conf.pop("ev_target_entity", None)
         self.tariffs = Tariffs(self.conf, dt_util.get_default_time_zone())
+        self.grid_fee = GridFee(self.conf, dt_util.get_default_time_zone())
         self.stale: set[str] = set()
         self.inputs: Inputs | None = None
         self.cost: float | None = None

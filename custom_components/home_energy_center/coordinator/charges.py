@@ -242,9 +242,11 @@ class ChargesMixin:
         }
 
     def price_eur_kwh(self) -> float | None:
-        """Current import price: the newest tariff's, or that of an earlier one until the newest begins."""
-        rate = self.tariffs.rate("price", dt_util.utcnow())
-        return self.newest_price() if rate is None else rate
+        """Current import price: the newest tariff's, or that of an earlier one until the newest begins,
+        with the grid fee of this quarter hour (module 3)."""
+        now = dt_util.utcnow()
+        rate = self.tariffs.rate("price", now)
+        return (self.newest_price() if rate is None else rate) + self.grid_fee.shift(now)
 
     def newest_price(self) -> float:
         """The price as set; an entity in ct/kWh or EUR/kWh wins, the fixed price is the fallback."""

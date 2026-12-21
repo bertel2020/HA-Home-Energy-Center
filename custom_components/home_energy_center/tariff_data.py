@@ -98,6 +98,8 @@ async def async_get_tariff(hass: HomeAssistant, coordinator: Any) -> dict[str, A
     offer = float(conf.get(CONF_OFFER_PRICE) or 0) / 100
     hours: list[Hour] = []
     earlier = coordinator.tariffs
+    # Module 3's grid fee is the same whichever supplier: the other tariff pays it too.
+    fee = coordinator.grid_fee.hour_shift
     for t in _hours(start, end):
         bought = compute(_inputs_at(conf, means, t, counters=True)).grid_import  # as in the balance: by the meter's counters if mapped
         if bought is None:
@@ -106,13 +108,13 @@ async def async_get_tariff(hass: HomeAssistant, coordinator: Any) -> dict[str, A
         if mode == "fixed":
             if (s := spot.get(t)) is None or not price.known(t):
                 continue
-            hours.append(Hour(t, kwh, price(t), s))
+            hours.append(Hour(t, kwh, price(t), s + fee(t)))
         else:
             value = means.get(price_id, {}).get(t)
             # An hour under an earlier fixed price says nothing about the dynamic tariff.
             if value is None or own_factor is None or earlier.rate("price", t) is not None:
                 continue
-            hours.append(Hour(t, kwh, offer, value * own_factor))
+            hours.append(Hour(t, kwh, offer + fee(t), value * own_factor + fee(t)))
 
     days = full_days(hours, tz)
     kwh = sum(h.kwh for h in hours)
