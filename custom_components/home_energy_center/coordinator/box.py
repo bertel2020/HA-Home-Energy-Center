@@ -219,7 +219,7 @@ HUB = (
     "price_eur_kwh", "newest_price", "price_factor", "_price_read", "async_history", "async_balance", "async_balance_period",
     "async_balance_day", "async_balance_years", "async_tariff", "feed_in_eur_kwh", "feed_in_function", "_newest_feed_in",
     # weather
-    "_temps", "_temps_read", "_day_highs", "temp_at", "_async_read_weather", "async_forecast_temps", "async_day_highs",
+    "_temps", "_temps_read", "_day_highs", "temp_at", "_async_read_weather", "async_forecast_temps", "async_day_highs", "async_workdays", "_workdays", "_workdays_of",
     # the home and the balcony battery, the house's other loads
     "car_help", "bat_first", "cautious_share", "house_battery_possible", "async_house_release", "_house_done",
     "_bank_lock", "_bank_let_go", "async_bank_let_go", "_async_bank_release", "_bank_reset",

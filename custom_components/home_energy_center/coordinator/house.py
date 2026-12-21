@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime
+from datetime import date, datetime
 import time
 from typing import Any
 
@@ -13,12 +13,12 @@ from homeassistant.util import dt as dt_util
 from ..const import (
     CONF_BATTERY_SOC_LIMIT,
     CONF_BATTERY_CHARGE_MAX_SOC, CONF_BATTERY_CHARGE_POWER, CONF_BATTERY_GRID_CHARGE, CONF_BATTERY_LOCK, CONF_BATTERY_POWER,
-    CONF_BATTERY_HOLD, CONF_BATTERY_RESERVE, CONF_BATTERY_SPREAD, CONF_HP_BLOCK, CONF_HP_BOOST, CONF_HP_SUN, CONF_EV_CAR_LIMIT, CONF_EV_POWER, CONF_EV_START_DELAY, DEFAULT_EV_START_DELAY, CONF_SWITCH_DEVICES, CONF_SWITCHED, DEFAULT_BATTERY_CHARGE_POWER,
+    CONF_WORKDAY, CONF_BATTERY_HOLD, CONF_BATTERY_RESERVE, CONF_BATTERY_SPREAD, CONF_HP_BLOCK, CONF_HP_BOOST, CONF_HP_SUN, CONF_EV_CAR_LIMIT, CONF_EV_POWER, CONF_EV_START_DELAY, DEFAULT_EV_START_DELAY, CONF_SWITCH_DEVICES, CONF_SWITCHED, DEFAULT_BATTERY_CHARGE_POWER,
     DEFAULT_BATTERY_RESERVE, DEFAULT_BATTERY_SPREAD_CT, DEFAULT_DEVICE_MIN_OFF, DEFAULT_DEVICE_MIN_ON,
 )
 from ..charger import IDLE_W
 from ..homecontrol import Car, Device, HomeHour, allocate, lock_wanted, plan_grid_charge, plan_hold
-from .common import _LOGGER
+from .common import CALL_TIMEOUT_S, _LOGGER
 
 # A lock stays this long after the reason for it is gone, so a car that pauses does not flap it.
 LOCK_HOLD_S = 180
@@ -272,6 +272,28 @@ class HouseMixin:
         if not (self.sched.get("house_bat_on") and self.house_battery_possible):
             return set(), {}
         return self._bat_ahead
+
+    async def async_workdays(self, days: list[date]) -> dict[date, bool]:
+        """Workday or not, per day: from the Workday sensor in the settings (holidays included), kept
+        per day; else Monday to Friday. A day the sensor cannot tell counts by its weekday."""
+        eid = self.conf.get(CONF_WORKDAY)
+        if self._workdays_of != eid:
+            self._workdays_of, self._workdays = eid, {}
+        st = self.hass.states.get(eid) if eid else None
+        out: dict[date, bool] = {}
+        for day in days:
+            if st is not None and day not in self._workdays:
+                try:
+                    async with asyncio.timeout(CALL_TIMEOUT_S):
+                        resp = await self.hass.services.async_call(
+                            "workday", "check_date", {"check_date": day}, target={"entity_id": eid},
+                            blocking=True, return_response=True)
+                    self._workdays[day] = bool(((resp or {}).get(eid) or {})["workday"])
+                except Exception as err:  # noqa: BLE001 - then the weekday decides
+                    _LOGGER.debug("Could not ask %s about %s: %s", eid, day, err)
+                    st = None
+            out[day] = self._workdays.get(day, day.weekday() < 5)
+        return out
 
     def _charge_held(self, now: float, want: bool, on: bool) -> bool:
         """Grid charging with a minimum run and rest, so a kettle does not switch it every 30 s.
@@ -532,6 +554,8 @@ class HouseMixin:
         self._house_lock_until = 0.0
         self._held: tuple[datetime | None, str | None] = (None, None)  # the hour held, and what for
         self._bat_ahead: tuple[set[datetime], dict[datetime, float]] = (set(), {})
+        self._workdays: dict[date, bool] = {}  # what the Workday sensor said, per day
+        self._workdays_of: str | None = None
         self._charge_rest = 0.0
         self._charge_was = False  # grid charging ran at the last look, since when and in which hour
         self._charge_since: float | None = None

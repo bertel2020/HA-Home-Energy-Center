@@ -157,6 +157,8 @@ const KINDS = {
   apstart: (id) => /^(button|input_button|switch|input_boolean|script)\./.test(id) && !own(id),
   disable: (id) => /^(button|input_button)\./.test(id) && !own(id),
   binary: (id) => id.startsWith("binary_sensor.") && !own(id),
+  // A Workday sensor: it knows the holidays.
+  workday: (id) => id.startsWith("binary_sensor.") && !own(id) && (!registry?.[id]?.platform || registry[id].platform === "workday"),
   // §14a: the grid operator's signal (on: throttled).
   signal: (id) => /^(binary_sensor|input_boolean|switch)\./.test(id) && !own(id),
   meter: (id, st) => id.startsWith("sensor.") && ["Wh", "kWh", "MWh"].includes(unitOf(st)) && String(st.attributes.state_class || "").startsWith("total") && !own(id),
@@ -211,6 +213,7 @@ const SECTIONS = [
     { id: "limit", ui: "power", keys: ["grid_limit_kw", "grid_current", "grid_fuse_a"], opt: true, any: true },
     { id: "throttle", ui: "power", keys: ["grid_throttle", "grid_throttle_kw"], opt: true },
     { id: "weather", ui: "thermo", keys: ["ev_weather"], opt: true },
+    { id: "workday", ui: "clock", keys: ["workday"], opt: true },
     { id: "report", ui: "bell", keys: ["report_notify"], opt: true },
   ], fields: [
     { k: "grid_power", kind: "power", req: true, help: true },
@@ -219,6 +222,7 @@ const SECTIONS = [
     { k: "grid_export_energy", kind: "meter", when: "grid_power", help: true },
     { k: "house_power", kind: "power", help: true },
     { k: "ev_weather", kind: "temp", help: true }, // for the load forecast, snow on the modules and the car in the cold
+    { k: "workday", kind: "workday", help: true }, // holidays count as free days in the load forecast
     { k: "grid_limit_kw", t: "num", unit: "kW", min: 1, max: 200, step: 0.1, help: true },
     { k: "grid_current", kind: "amps", multi: true, max: 3, needs: "grid_fuse_a", help: true },
     { k: "grid_fuse_a", t: "num", unit: "A", min: 1, max: 80, step: 1, needs: "grid_current", help: true },

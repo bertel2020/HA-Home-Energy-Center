@@ -3,8 +3,8 @@
 Past hours come from the recorder's long-term statistics (hourly means, one row per sensor
 and hour instead of thousands of states). Future hours combine the solar forecast that the
 settings name (Forecast.Solar, Solcast, Noxcast ...) with a load profile: the mean
-of the last seven days at the same hour, shifted by the outside temperature where the house
-use follows it (see ``heating``).
+of the last days of the same kind (workdays, or weekends and holidays) at the same hour, shifted
+by the outside temperature where the house use follows it (see ``heating``).
 
 The timeline runs from yesterday 0:00 to the end of tomorrow in local time. ``build_timeline``
 is pure and unit-tested; ``async_get_history`` only collects its inputs from Home Assistant.
@@ -46,6 +46,12 @@ _LOGGER = logging.getLogger(__name__)
 
 HOUR = timedelta(hours=1)
 PROFILE_DAYS = 7
+# The load profile of a forecast day takes the last days of its kind (workday, or weekend and holiday):
+# up to TYPE_DAYS of them from the last TYPE_WINDOW days. With fewer than MIN_TYPE_DAYS it is the plain
+# mean of the last PROFILE_DAYS days.
+TYPE_WINDOW = 28
+TYPE_DAYS = 7
+MIN_TYPE_DAYS = 3
 ON_W = 25.0  # a consumer above this hourly mean counts as running
 BANK_FULL = 3.0  # this close (%) to its charge limit the storage turns its modules down
 IDLE_W = 100.0  # below this a meter or a storage counts as standing still
@@ -254,6 +260,36 @@ def _totals(entries: list[tuple[datetime, Snapshot]], price_at: Callable[[dateti
     }
 
 
+def plain_days(today: date) -> list[date]:
+    """The days of the plain load profile: the last PROFILE_DAYS before today."""
+    return [today - timedelta(days=k) for k in range(1, PROFILE_DAYS + 1)]
+
+
+def days_with_data(series: Series | None, tz: tzinfo) -> set[date]:
+    """The local days with (almost) every hour in a power series."""
+    count: dict[date, int] = {}
+    for t, v in (series or {}).items():
+        if v is not None:
+            d = t.astimezone(tz).date()
+            count[d] = count.get(d, 0) + 1
+    return {d for d, n in count.items() if n >= 20}
+
+
+def profile_days(today: date, workday: dict[date, bool], have: Collection[date]) -> dict[date, list[date]]:
+    """Which earlier days make the load profile of today and of tomorrow.
+
+    ``workday``: True for a workday, False for a weekend day or holiday. A day takes the most recent days
+    of its kind that have data (``have``); with too few of them it takes the plain last days.
+    """
+    out: dict[date, list[date]] = {}
+    for day in (today, today + timedelta(days=1)):
+        kind = workday.get(day)
+        same = [d for k in range(1, TYPE_WINDOW + 1)
+                if (d := today - timedelta(days=k)) in have and kind is not None and workday.get(d) == kind]
+        out[day] = same[:TYPE_DAYS] if len(same) >= MIN_TYPE_DAYS else plain_days(today)
+    return out
+
+
 def build_timeline(
     conf: dict[str, Any],
     means: dict[str, Series],
@@ -276,6 +312,8 @@ def build_timeline(
     add_runs: bool = True,
     bat_hold: set[datetime] | None = None,
     bat_charge: dict[datetime, float] | None = None,
+    profiles: dict[date, list[date]] | None = None,
+    workday: dict[date, bool] | None = None,
 ) -> dict[str, Any]:
     """Assemble yesterday, today and tomorrow hour by hour.
 
@@ -300,7 +338,9 @@ def build_timeline(
     usual load goes, as the planners want the sun before any run.
     ``bat_hold``: the hours the home battery automation keeps the battery's charge for dearer ones
     (its discharge lock); ``bat_charge``: what it charges from the grid per hour (W). The battery
-    gives nothing in either.
+    gives nothing in either. ``profiles``: the earlier days whose mean is the load of each forecast day
+    (see ``profile_days``); without them, and for any other day, the plain last days. ``workday`` only
+    names the kind of day in the result.
     """
     today = now.astimezone(tz).replace(hour=0, minute=0, second=0, microsecond=0)
     yesterday = (today - timedelta(days=1)).replace(tzinfo=tz)
@@ -313,9 +353,13 @@ def build_timeline(
     # Snapshots for every finished hour of the profile window plus the timeline's past: ``past`` for
     # what is added up (counters first), ``shape`` for profiles, standby load and anomalies (powers first).
     profile_start = today - timedelta(days=PROFILE_DAYS)
+    plain = plain_days(today.date())
+    used = {d for days in (profiles or {}).values() for d in days} | set(plain)
+    first = min(used)
+    window_start = min(profile_start, datetime(first.year, first.month, first.day, tzinfo=tz))
     past: dict[datetime, tuple[Inputs, Snapshot]] = {}
     shape: dict[datetime, tuple[Inputs, Snapshot]] = {}
-    for t in _hours(min(profile_start, yesterday), today + timedelta(days=1)):
+    for t in _hours(min(window_start, yesterday), today + timedelta(days=1)):
         if t >= current:
             break
         inp = _inputs_at(conf, means, t, counters=True)
@@ -323,22 +367,44 @@ def build_timeline(
         form = _inputs_at(conf, means, t, counters=False)
         shape[t] = past[t] if form == inp else (form, compute(form))
 
-    # Load profile per local hour: house without the car, each consumer, PV split per array.
-    prof: dict[int, dict[str, Any]] = {}
+    # Load profile per local day and hour: house without the car, each consumer; PV split per array
+    # from the plain last days.
+    daily: dict[date, dict[int, dict[str, Any]]] = {}
     pv_share = [0.0] * len(pv_ids)
     for t, (inp, snap) in shape.items():
-        if t < profile_start.astimezone(dt_util.UTC) or t >= today.astimezone(dt_util.UTC) or snap.house is None:
+        local = t.astimezone(tz)
+        if local.date() not in used or t >= today.astimezone(dt_util.UTC) or snap.house is None:
             continue
-        h = t.astimezone(tz).hour
-        p = prof.setdefault(h, {"n": 0, "load": 0.0, "cons": [0.0] * len(cons_ids), "app": {}})
+        p = daily.setdefault(local.date(), {}).setdefault(local.hour, {"n": 0, "load": 0.0, "cons": [0.0] * len(cons_ids), "app": {}})
         p["n"] += 1
         p["load"] += max(0.0, snap.house - snap.ev)
         for e in appliances or {}:
             p["app"][e] = p["app"].get(e, 0.0) + max(0.0, (means.get(e) or {}).get(t) or 0.0)
         for i, e in enumerate(cons_ids):
             p["cons"][i] += inp.consumers.get(e) or 0.0
-        for i, e in enumerate(pv_ids):
-            pv_share[i] += inp.pv.get(e) or 0.0
+        if local.date() in plain:
+            for i, e in enumerate(pv_ids):
+                pv_share[i] += inp.pv.get(e) or 0.0
+
+    def merged(days: Iterable[date]) -> dict[int, dict[str, Any]]:
+        """The profile per hour over these days."""
+        out: dict[int, dict[str, Any]] = {}
+        for d in days:
+            for h, q in daily.get(d, {}).items():
+                p = out.setdefault(h, {"n": 0, "load": 0.0, "cons": [0.0] * len(cons_ids), "app": {}})
+                p["n"] += q["n"]
+                p["load"] += q["load"]
+                for e, v in q["app"].items():
+                    p["app"][e] = p["app"].get(e, 0.0) + v
+                p["cons"] = [a + b for a, b in zip(p["cons"], q["cons"])]
+        return out
+
+    prof_plain = merged(plain)
+    profs = {day: merged(days) for day, days in (profiles or {}).items()}
+
+    def prof_of(day: date) -> dict[int, dict[str, Any]]:
+        return profs.get(day, prof_plain)
+
     tot_pv = sum(pv_share)
     pv_share = [s / tot_pv for s in pv_share] if tot_pv > 0 else [1 / len(pv_ids)] * len(pv_ids) if pv_ids else []
 
@@ -347,8 +413,7 @@ def build_timeline(
         free = [0.0 if e in (snow or {}) and t.astimezone(tz).date() in snow[e]["days"] else s for e, s in zip(pv_ids, pv_share)]
         return [s / sum(free) for s in free] if sum(free) > 0 else [0.0] * len(free) if snow else pv_share
 
-    profile_wh = sum(p["load"] / p["n"] for p in prof.values())
-    factors = {day: scale(profile_wh, kwh) for day, kwh in (load_shift or {}).items()}
+    factors = {day: scale(sum(p["load"] / p["n"] for p in prof_of(day).values()), kwh) for day, kwh in (load_shift or {}).items()}
 
     # The local days on which each appliance has a run set.
     run_days = {e: {t.astimezone(tz).date() for t, wh in runs.items() if wh > 0} for e, runs in (appliances or {}).items()}
@@ -359,12 +424,12 @@ def build_timeline(
     for t in _hours(yesterday, day_after):
         if t <= current:
             continue
-        p = prof.get(t.astimezone(tz).hour)
+        day = t.astimezone(tz).date()
+        p = prof_of(day).get(t.astimezone(tz).hour)
         fc = forecast_wh.get(t)
         if p is None and fc is None:
             future.append((t, None, None, None))
             continue
-        day = t.astimezone(tz).date()
         planned = [e for e, days in run_days.items() if day in days]
         usual = sum(p["app"].get(e, 0.0) for e in planned) / p["n"] if p else 0.0
         load = max(0.0, p["load"] / p["n"] - usual) * factors.get(day, 1.0) if p else 0.0
@@ -543,6 +608,10 @@ def build_timeline(
             "left_pv_kwh": left_kwh(),
             "has_solar_forecast": bool(forecast_wh),
             "profile_days": PROFILE_DAYS,
+            # Per forecast day: the kind of day and how many earlier days of that kind its load is the mean of
+            # (kind None: the plain last days).
+            "profile": {name: _profile_info(profiles, workday, today.date() + timedelta(days=i), plain)
+                        for i, name in enumerate(("today", "tomorrow"))},
         },
         # Powers without any hour; the counters are named apart (meters_missing), so none is told twice.
         "missing": sorted(e for e in _power_ids(conf) if not means.get(e)),
@@ -552,6 +621,15 @@ def build_timeline(
     if devices:
         result["device_runs"] = device_runs(ahead, devices)
     return result
+
+
+def _profile_info(profiles: dict[date, list[date]] | None, workday: dict[date, bool] | None, day: date,
+                  plain: list[date]) -> dict[str, Any]:
+    days = (profiles or {}).get(day, plain)
+    kind = (workday or {}).get(day)
+    if days == plain or kind is None:
+        return {"kind": None, "days": len(plain)}
+    return {"kind": "work" if kind else "free", "days": len(days)}
 
 
 def device_runs(ahead: list[tuple[dict[str, Any], float]], devices: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -1307,7 +1385,7 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     if "recorder" not in hass.config.components:
         return {"available": False, "reason": "recorder"}
     today = dt_util.start_of_local_day(now)
-    start = min(today - timedelta(days=PROFILE_DAYS), today - timedelta(days=1))
+    start = min(today - timedelta(days=max(PROFILE_DAYS, TYPE_WINDOW)), today - timedelta(days=1))
     other = {conf.get(CONF_BATTERY_SOC), conf.get(CONF_BALCONY_SOC), conf.get(CONF_EV_SOC), conf.get(CONF_PRICE_ENTITY), conf.get(CONF_DYN_PRICE_ENTITY), *ev_socs(conf)} - {None}
     runs = coordinator.appliance_runs()
     power = set(_power_ids(conf)) | {conf.get(CONF_HOUSE_POWER)} - {None}
@@ -1329,16 +1407,21 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     current = now.astimezone(dt_util.UTC).replace(minute=0, second=0, microsecond=0)
     price_at = price_function(coordinator, means, listed)
     soc_now, bank_soc_now = (coordinator.inputs.battery_soc, coordinator.inputs.bank_soc) if coordinator.inputs else (None, None)
-    shift = await async_temperature_shift(hass, coordinator, means, now, tz)
+    # Workdays and weekends make their own load profile, once there are enough of each.
+    day0 = today.astimezone(tz).date()
+    workday = await coordinator.async_workdays([day0 + timedelta(days=k) for k in range(-TYPE_WINDOW, 2)])
+    profiles = profile_days(day0, workday, days_with_data(means.get(conf.get(CONF_GRID_POWER) or ""), tz))
+    shift = await async_temperature_shift(hass, coordinator, means, now, tz, profiles)
     args = (coordinator.settings(), means, forecast, now, tz, price_at, coordinator.feed_in_function(), soc_now, bank_soc_now,
             await coordinator.async_bank_forecast(), snow, shift, coordinator.cars_sun(), coordinator.bat_first(),
             coordinator.cars_sun("grid_kwh"), coordinator.car_help(), coordinator.plan_devices())
     bat_hold, bat_charge = coordinator.bat_plan()
-    result = build_timeline(*args, appliances=runs, bat_hold=bat_hold, bat_charge=bat_charge)
+    result = build_timeline(*args, appliances=runs, bat_hold=bat_hold, bat_charge=bat_charge, profiles=profiles, workday=workday)
     if runs:
         # The sun the car and the appliances plan with stays the sun before any appliance run:
         # the car comes first, and each appliance takes its share of it while it plans.
-        plain = {h["t"]: h for h in build_timeline(*args, appliances=runs, add_runs=False, bat_hold=bat_hold, bat_charge=bat_charge)["hours"]}
+        plain = {h["t"]: h for h in build_timeline(*args, appliances=runs, add_runs=False, bat_hold=bat_hold, bat_charge=bat_charge,
+                                                profiles=profiles)["hours"]}
         for h in result["hours"]:
             for key in ("surplus", "spare"):
                 if key in h and key in plain.get(h["t"], {}):
@@ -1386,10 +1469,11 @@ async def async_temperatures(hass: HomeAssistant, entity_id: str, start: datetim
 
 
 async def async_temperature_shift(hass: HomeAssistant, coordinator: Any, means: dict[str, Series], now: datetime,
-                                  tz: tzinfo) -> dict[date, float]:
+                                  tz: tzinfo, profiles: dict[date, list[date]] | None = None) -> dict[date, float]:
     """Log the finished days, and how much more or less the house will use today and tomorrow.
 
-    Needs a weather entity: only it has a forecast for the days ahead.
+    Needs a weather entity: only it has a forecast for the days ahead. Each day is set against the
+    days its load profile comes from (``profiles``; without them the plain last days).
     """
     log, eid = getattr(coordinator, "load_log", None), coordinator.conf.get(CONF_EV_WEATHER)
     if log is None or not eid or not eid.startswith("weather."):
@@ -1410,8 +1494,9 @@ async def async_temperature_shift(hass: HomeAssistant, coordinator: Any, means: 
                 vals.append(max(0.0, snap.house - snap.ev))
         return sum(vals) / 1000 if len(vals) >= 23 else None
 
-    profile = [today - timedelta(days=k) for k in range(1, PROFILE_DAYS + 1)]
-    new = {d: kwh for d in profile
+    profile = plain_days(today)
+    # Every day a load profile may take, so each can be set against its own days.
+    new = {d: kwh for d in (today - timedelta(days=k) for k in range(1, TYPE_WINDOW + 1))
            if d.isoformat() not in log.rows and d not in log.gone and (kwh := house_kwh(d)) is not None}
     try:
         changed = log.prune(today)
@@ -1442,7 +1527,7 @@ async def async_temperature_shift(hass: HomeAssistant, coordinator: Any, means: 
             gone_h = 0.0
         if gone_h + len(rest) >= 20:
             temps[today] = ((seen or 0.0) * gone_h + sum(rest)) / (gone_h + len(rest))
-        return log.shifts(today, profile, temps)
+        return log.shifts(today, profiles or profile, temps)
     except Exception:  # noqa: BLE001 - without temperatures the plain profile stands
         _LOGGER.debug("Could not shift the load forecast by the temperature", exc_info=True)
         return {}

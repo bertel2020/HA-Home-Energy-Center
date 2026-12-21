@@ -62,14 +62,23 @@ class LoadLog:
             return None
         return sxy / sxx
 
-    def shifts(self, today: date, profile: list[date], temps: dict[date, float]) -> dict[date, float]:
-        """kWh to add to each forecast day against the mean of the ``profile`` days."""
+    def shifts(self, today: date, profile: list[date] | dict[date, list[date]], temps: dict[date, float]) -> dict[date, float]:
+        """kWh to add to each forecast day against the mean of the ``profile`` days.
+
+        ``profile``: the same days for every forecast day, or per day the days its load profile comes from.
+        A day needs MIN_PROFILE_DAYS of them with a temperature (or all of them, if it has fewer).
+        """
         k = self.per_degree(today)
-        known = [cold(self.rows[d.isoformat()][0]) for d in profile if d.isoformat() in self.rows]
-        if k is None or len(known) < MIN_PROFILE_DAYS:
+        if k is None:
             return {}
-        usual = sum(known) / len(known)
-        return {day: round(k * (cold(t) - usual), 2) for day, t in temps.items()}
+        out: dict[date, float] = {}
+        for day, t in temps.items():
+            days = profile.get(day, []) if isinstance(profile, dict) else profile
+            known = [cold(self.rows[d.isoformat()][0]) for d in days if d.isoformat() in self.rows]
+            if not known or len(known) < min(MIN_PROFILE_DAYS, len(days)):
+                continue
+            out[day] = round(k * (cold(t) - sum(known) / len(known)), 2)
+        return out
 
 
 def scale(profile_wh: float, shift_kwh: float) -> float:

@@ -2200,10 +2200,16 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     return (c?.factor != null ? esc(t("tl.note.cal", { p: `${Math.round(c.factor * 100)} %`, days: c.days })) : esc(t("tl.note.calSoon"))) + (f.snow?.length ? esc(t("tl.note.snow", { n: f.snow.length })) : "") + now;
   }
 
-  // The load forecast moved by tomorrow's temperature, said once it is worth a word.
+  // The load forecast by the kind of day, then moved by tomorrow's temperature, each said once it is worth a word.
   _tempNote(f) {
     const d = f?.temp?.tomorrow;
-    return d == null || Math.abs(d) < 0.5 ? "" : esc(t(d > 0 ? "tl.note.colder" : "tl.note.milder", { kwh: Math.abs(d) }));
+    return this._kindNote(f) + (d == null || Math.abs(d) < 0.5 ? "" : esc(t(d > 0 ? "tl.note.colder" : "tl.note.milder", { kwh: Math.abs(d) })));
+  }
+
+  _kindNote(f) {
+    const say = (p) => (p?.kind ? t(`tl.note.${p.kind}`, { n: p.days }) : null);
+    const today = say(f?.profile?.today), tomorrow = say(f?.profile?.tomorrow);
+    return today || tomorrow ? esc(t("tl.note.kind", { today, tomorrow })) : "";
   }
 
   // What a tile's sheet is about: the finished hours of a day, or the days or months of a period,

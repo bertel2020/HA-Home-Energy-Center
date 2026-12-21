@@ -18,7 +18,7 @@ from . import gridfee, noxcast, rates
 from .const import (
     CONF_WALLBOXES, EV_KEYS, MAX_WALLBOXES,
     CONF_BATTERY_SOC_LIMIT, CONF_BATTERY_SOC_LIMIT_ENTITY, CONF_BATTERY_RESERVE_ENTITY,
-    CONF_GRID_CURRENT, CONF_GRID_FUSE, CONF_GRID_LIMIT, CONF_GRID_THROTTLE, CONF_GRID_THROTTLE_KW, CONF_REPORT_NOTIFY,
+    CONF_GRID_CURRENT, CONF_GRID_FUSE, CONF_GRID_LIMIT, CONF_GRID_THROTTLE, CONF_GRID_THROTTLE_KW, CONF_REPORT_NOTIFY, CONF_WORKDAY,
     CONF_HP_BLOCK, CONF_HP_BOOST, CONF_HP_CHEAP_H, CONF_HP_DEAR_H, CONF_HP_FORCE_H, CONF_HP_FORCE_W, CONF_HP_POWER, CONF_HP_SUN, CONF_HP_THROTTLE,
     CONF_TARIFFS, CONF_TARIFF_FROM, MAX_TARIFFS,
     CONF_BASE_FEE, CONF_DYN_BASE_FEE, CONF_DYN_VAT, CONF_OFFER_BASE_FEE, CONF_OFFER_PRICE, CONF_SPOT_ONLINE,
@@ -81,6 +81,7 @@ PHASE_SWITCH = sel.EntitySelector(sel.EntitySelectorConfig(
 ENERGY = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="energy"))
 CALENDAR = sel.EntitySelector(sel.EntitySelectorConfig(domain="calendar"))
 WEATHER = sel.EntitySelector(sel.EntitySelectorConfig(domain=["weather", "sensor"]))
+WORKDAY = sel.EntitySelector(sel.EntitySelectorConfig(domain="binary_sensor", integration="workday"))
 NOTIFY = sel.EntitySelector(sel.EntitySelectorConfig(domain="notify"))
 REFRESH = sel.EntitySelector(sel.EntitySelectorConfig(domain=["button", "input_button", "script"]))
 SCRIPT = sel.EntitySelector(sel.EntitySelectorConfig(domain="script"))
@@ -122,6 +123,7 @@ def grid_schema(v: dict[str, Any]) -> vol.Schema:
         _opt(CONF_GRID_THROTTLE, v): THROTTLE_SIGNAL,
         _opt(CONF_GRID_THROTTLE_KW, v): GRID_KW,
         _opt(CONF_REPORT_NOTIFY, v): str,
+        _opt(CONF_WORKDAY, v): WORKDAY,
         vol.Required(CONF_STALE_MINUTES, default=v.get(CONF_STALE_MINUTES, DEFAULT_STALE_MINUTES)): MINUTES,
     })
 
@@ -329,7 +331,7 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
                 CONF_EV_FAULT, CONF_EV_STATUS, CONF_EV_REFRESH, CONF_EV_CONSUMPTION_ENTITY, CONF_EV_PHASE_SWITCH, CONF_EV_ENERGY,
                 CONF_EV_CALENDAR, CONF_EV_NOTIFY, CONF_EV_CO2, CONF_EV_WEATHER, CONF_EV_ODOMETER,
                 CONF_BATTERY_SOC, CONF_BATTERY_FAULT, CONF_BALCONY_SOC, CONF_BALCONY_FAULT, CONF_BALCONY_OUTPUT, CONF_BALCONY_MODE, CONF_BALCONY_SUN,
-                CONF_EV_SOC, CONF_EV_FAILSAFE, CONF_GRID_THROTTLE):
+                CONF_EV_SOC, CONF_EV_FAILSAFE, CONF_GRID_THROTTLE, CONF_WORKDAY):
         if data.get(key) and hass.states.get(data[key]) is None:
             errors[key] = "entity_not_found"
     for key in (CONF_BATTERY_TEMP, CONF_BALCONY_TEMP):
