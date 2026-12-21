@@ -351,7 +351,7 @@ const SECTIONS = [
   ] },
   // Heat pump with SG-Ready: a part of the card "Geräte schalten".
   { id: "heatpump", color: "ret", into: "switched", tiles: [
-    { id: "heatpump", ui: "thermo", keys: ["hp_boost", "hp_block", "hp_sun", "hp_power", "hp_cheap_h", "hp_dear_h", "hp_throttle"], opt: true, any: true },
+    { id: "heatpump", ui: "thermo", keys: ["hp_boost", "hp_block", "hp_sun", "hp_power", "hp_cheap_h", "hp_dear_h", "hp_throttle", "hp_force_w", "hp_force_h"], opt: true, any: true },
   ], fields: [
     { k: "hp_boost", kind: "onoff", help: true },
     { k: "hp_block", kind: "onoff", help: true },
@@ -360,6 +360,9 @@ const SECTIONS = [
     { k: "hp_cheap_h", t: "num", unit: "h", min: 0, max: 12, step: 1, def: 0, when: "hp_boost", help: true },
     { k: "hp_dear_h", t: "num", unit: "h", min: 0, max: 6, step: 1, def: 0, when: "hp_block", help: true },
     { k: "hp_throttle", t: "bool", when: "hp_block", help: true },
+    // State 4 (both contacts on): only with both contacts.
+    { k: "hp_force_w", t: "num", unit: "W", min: 0, max: 50000, step: 100, def: 0, whenAll: ["hp_block", "hp_boost"], help: true },
+    { k: "hp_force_h", t: "num", unit: "h", min: 0, max: 6, step: 1, def: 0, whenAll: ["hp_block", "hp_boost"], help: true },
   ] },
   { id: "appliances", color: "ret", list: "appliances", fields: [
     { k: "appliances", kind: "power", multi: true, help: true },
@@ -1541,6 +1544,7 @@ export class SettingsView {
     // A field goes with its parent, also when that one is hidden itself and only keeps its value.
     // Several parents: shown with any of them.
     if (f.when && ![f.when].flat().some((w) => d[w] && this._visible(FIELDS[w]))) return false;
+    if (f.whenAll && !f.whenAll.every((w) => d[w] && this._visible(FIELDS[w]))) return false;
     if (f.also && !d[f.also]) return false;
     // Writing needs a limit that can be set: a number, not a sensor.
     if (f.settable && !/^(input_)?number\./.test(d[f.settable] || "")) return false;

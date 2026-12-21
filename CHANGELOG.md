@@ -11,6 +11,9 @@
   - Entitäten je weiterer Wallbox auf einem eigenen Gerät; die der ersten behalten ihre IDs. Befehle der WebSocket-API nennen die Wallbox mit `box`
   - Dashboard-Karte: neue Option `wallbox`
   - Hinweise in den Reparaturen (nicht erreichbar, Fehler, Ladestand veraltet, Phasen, Kalender) und die Meldungen im Panel (Ladung beendet, nicht eingesteckt, Ziel nicht zu schaffen, von außen geschaltet, Fehler) je Wallbox, mit ihrem Namen
+  - Vergangene Stunden mit Leistung und Ladestand jedes Autos; „Als Nächstes“ nennt das Ende jedes Ladeplans
+  - Bilanz je Auto: kWh, Anteil aus eigenem Strom und Kosten, für Tag, Monat und Jahr
+  - Zeitarchiv: die Monate jeder Wallbox mit Energiezähler
 - **Geräte mit Startfenster** (Waschmaschine, Spülmaschine, Trockner): bereit melden, Frist sagen, das Home Energy Center startet zur sonnigsten, günstigsten oder saubersten Zeit davor
   - Bereit melden über den Dialog *Bereit machen* im Reiter Planen (Frist wählen, Start, Ende, Kosten und Sonnenanteil im Vergleich zu jetzt sofort sehen), die Taste je Gerät, eine Startfreigabe oder die Aktion `appliance_ready`; `appliance_start` und `appliance_cancel` starten sofort oder nehmen zurück
   - Start über Fernstart-Taste, Steckdose oder Skript, sonst als Nachricht „jetzt starten“; „läuft“, „fertig“ und „Start fehlgeschlagen“ erkennt es am Leistungssensor, auch über einen Neustart hinweg
@@ -32,8 +35,9 @@
 - **Wärmepumpe mit SG-Ready**: zwei Kontakte (Anheben, Sperren) unter Einstellungen, Geräte schalten, und die neue Wärmepumpen-Automatik (auch als Schalter-Entität)
   - Anheben bei Sonnenüberschuss nach Auto und Geräten und wahlweise in den günstigsten Stunden des Tages
   - Sperren wahlweise in den teuersten Stunden (höchstens 2 am Stück) und während der §14a-Drosselung
-  - Mindestens 10 Minuten je Zustand, beide Kontakte nie zugleich an, bei Drosselung und Lastgrenze sofort
-  - Im Reiter Planen Zustand, Grund und die Stunden von heute
+  - Mindestens 10 Minuten je Zustand, bei Drosselung und Lastgrenze sofort
+  - Zustand 4 (beide Kontakte an) nur auf Wunsch: ab einem Sonnenüberschuss in Watt und/oder in den günstigsten Stunden; auf dem Weg dorthin kommt das Anheben vor der Sperre
+  - Im Reiter Planen Zustand und Grund, dazu eine Spur unter der Vorschau: gesperrt, angehoben (günstig oder Sonne) und eingeschaltet, heute und morgen
 - **Drosselung durch den Netzbetreiber (§14a EnWG)**: Steuersignal und erlaubte Leistung (Standard 4,2 kW) unter Einstellungen, Netz
   - Solange gedrosselt wird, lädt das Auto mit höchstens dieser Leistung aus dem Netz, Sonnenstrom kommt dazu; reicht es nicht für den kleinsten Strom, hält die Ladung an
   - Der Hausakku lädt in der Zeit nicht aus dem Netz

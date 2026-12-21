@@ -19,7 +19,7 @@ from .const import (
     CONF_WALLBOXES, EV_KEYS, MAX_WALLBOXES,
     CONF_BATTERY_SOC_LIMIT, CONF_BATTERY_SOC_LIMIT_ENTITY, CONF_BATTERY_RESERVE_ENTITY,
     CONF_GRID_CURRENT, CONF_GRID_FUSE, CONF_GRID_LIMIT, CONF_GRID_THROTTLE, CONF_GRID_THROTTLE_KW, CONF_REPORT_NOTIFY,
-    CONF_HP_BLOCK, CONF_HP_BOOST, CONF_HP_CHEAP_H, CONF_HP_DEAR_H, CONF_HP_POWER, CONF_HP_SUN, CONF_HP_THROTTLE,
+    CONF_HP_BLOCK, CONF_HP_BOOST, CONF_HP_CHEAP_H, CONF_HP_DEAR_H, CONF_HP_FORCE_H, CONF_HP_FORCE_W, CONF_HP_POWER, CONF_HP_SUN, CONF_HP_THROTTLE,
     CONF_TARIFFS, CONF_TARIFF_FROM, MAX_TARIFFS,
     CONF_BASE_FEE, CONF_DYN_BASE_FEE, CONF_DYN_VAT, CONF_OFFER_BASE_FEE, CONF_OFFER_PRICE, CONF_SPOT_ONLINE,
     BALCONY_SETTINGS, BATTERY_SETTINGS, CONF_EV_MAX_CURRENT, CONF_EV_MIN_CURRENT, CONF_EV_START_DELAY, CONF_EV_STOP_DELAY,
@@ -94,6 +94,7 @@ PHASES = vol.All(vol.Coerce(int), vol.In((1, 3)))
 BUTTONS = ("button", "input_button")
 
 HP_HOURS = sel.NumberSelector(sel.NumberSelectorConfig(min=0, max=12, step=1, unit_of_measurement="h", mode=sel.NumberSelectorMode.BOX))
+HP_FORCE_W = sel.NumberSelector(sel.NumberSelectorConfig(min=0, max=50000, step=100, unit_of_measurement="W", mode=sel.NumberSelectorMode.BOX))
 HP_BLOCK_HOURS = sel.NumberSelector(sel.NumberSelectorConfig(min=0, max=6, step=1, unit_of_measurement="h", mode=sel.NumberSelectorMode.BOX))
 ONOFF = sel.EntitySelector(sel.EntitySelectorConfig(domain=["switch", "input_boolean"]))
 ONOFF_MULTI = sel.EntitySelector(sel.EntitySelectorConfig(domain=["switch", "input_boolean"], multiple=True))
@@ -228,6 +229,9 @@ def loads_schema(v: dict[str, Any]) -> vol.Schema:
         _opt(CONF_HP_CHEAP_H, v): HP_HOURS,
         _opt(CONF_HP_DEAR_H, v): HP_BLOCK_HOURS,
         _opt(CONF_HP_THROTTLE, v): SWITCH,
+        # State 4 (both contacts): for a large surplus, for the very cheapest hours.
+        _opt(CONF_HP_FORCE_W, v): HP_FORCE_W,
+        _opt(CONF_HP_FORCE_H, v): HP_BLOCK_HOURS,
     })
 
 

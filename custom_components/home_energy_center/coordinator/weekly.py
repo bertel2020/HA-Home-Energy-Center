@@ -13,7 +13,7 @@ from typing import Any
 from homeassistant.util import dt as dt_util
 
 from ..const import CONF_REPORT_NOTIFY, DOMAIN
-from ..heatpump import BLOCK, BOOST
+from ..heatpump import BLOCK, BOOST, FORCE
 from .common import _LOGGER
 
 # Sent from this hour on Monday; a Home Assistant that was down then sends it until Tuesday ends.
@@ -72,10 +72,10 @@ class WeeklyMixin:
     def tally_heat_pump(self, state: int, now: float) -> None:
         """The heat pump is in ``state`` at the monotonic time ``now``: the time since the last count goes to it."""
         last, self._hp_counted = self._hp_counted, now
-        if last is None or state not in (BOOST, BLOCK) or not 0 < now - last <= TALLY_GAP_S:
+        if last is None or state not in (BOOST, BLOCK, FORCE) or not 0 < now - last <= TALLY_GAP_S:
             return
         hp = self._tally()["hp"]
-        key = "boost" if state == BOOST else "block"
+        key = "block" if state == BLOCK else "boost"  # state 4 counts as raised
         hp[key] = round(hp[key] + now - last, 1)
         self._store.async_delay_save(lambda: self.sched, 60)
 

@@ -7,7 +7,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.home_energy_center.const import DOMAIN
 from custom_components.home_energy_center.coordinator import heatpump as hpmod
-from custom_components.home_energy_center.heatpump import BLOCK, BOOST, NORMAL, pick_hours, sg_want
+from custom_components.home_energy_center.heatpump import BLOCK, BOOST, FORCE, NORMAL, pick_hours, sg_want
 
 W = {"unit_of_measurement": "W", "device_class": "power"}
 T0 = datetime(2026, 12, 21, 0, tzinfo=UTC)
@@ -140,3 +140,44 @@ async def test_the_forecast_raises_it_on_the_sun_after_the_devices(hass: HomeAss
     co.sched["house_hp_on"] = True
     co._house_skip["hp:boost"] = "switch.sg2"  # someone else switched the raise: theirs
     assert co.plan_devices() == []
+
+
+def test_state_four_after_the_block_before_the_raise() -> None:
+    base = {"sun": True, "cheap": True, "dear": False, "throttled": False, "throttle_block": False, "overloaded": False}
+    assert sg_want(**base, cheapest=True) == (FORCE, "cheap")
+    assert sg_want(**base, much_sun=True) == (FORCE, "sun")
+    assert sg_want(**{**base, "dear": True}, cheapest=True) == (BLOCK, "dear")
+    assert sg_want(**{**base, "overloaded": True}, much_sun=True) == (NORMAL, None)  # at the limit nothing more
+    assert sg_want(**{**base, "throttled": True}, cheapest=True) == (NORMAL, None)
+
+
+async def test_a_large_surplus_turns_it_on_raise_first(hass: HomeAssistant, monkeypatch) -> None:
+    co, calls = await _setup(hass, hp_force_w=2000)
+    assert co.heat_pump_force
+    clock = [10000.0]
+    import custom_components.home_energy_center.coordinator.house as house
+    monkeypatch.setattr(house.time, "monotonic", lambda: clock[0])
+    await co.async_refresh()
+    await co.async_house_tick()
+    clock[0] += 130
+    await co.async_house_tick()
+    # 3 kW left over: both contacts, the raise first so the way there never blocks it.
+    assert calls == [("turn_on", "switch.sg2"), ("turn_on", "switch.sg1")]
+    view = co.payload()["house"]["heat_pump"]
+    assert view["state"] == FORCE and view["why"] == "sun" and view["can_force"]
+    # While on it draws its part itself: 1.6 kW still going out is enough to stay.
+    hass.states.async_set("sensor.grid", "-1600", W)
+    await co.async_refresh()
+    clock[0] += 700
+    await co.async_house_tick()
+    assert len(calls) == 2
+    # Drawing from the grid: back to normal, both contacts off.
+    hass.states.async_set("sensor.grid", "300", W)
+    await co.async_refresh()
+    await co.async_house_tick()
+    clock[0] += 200
+    await co.async_house_tick()
+    assert calls[2:] == [("turn_off", "switch.sg2"), ("turn_off", "switch.sg1")] and co.payload()["house"]["heat_pump"]["state"] == NORMAL
+    # Without the setting it never goes there.
+    co2, _ = await _setup(hass)
+    assert not co2.heat_pump_force

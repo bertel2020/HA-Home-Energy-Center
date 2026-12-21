@@ -3617,6 +3617,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       const state = !p.on ? t("house.hp.offText") : t(`house.hp.s${p.state}`) + (p.why ? ` ${t(`house.hp.why.${p.why}`)}` : "");
       html += `<div class="bank">${head("house.hp.title", p.on)}<p>${esc(state)}</p>`
         + (p.on && today(p.cheap).length ? `<p>${esc(t("house.hp.cheap", { list: hours(today(p.cheap)) }))}</p>` : "")
+        + (p.on && today(p.force).length ? `<p>${esc(t("house.hp.force", { list: hours(today(p.force)) }))}</p>` : "")
         + (p.on && today(p.dear).length ? `<p>${esc(t("house.hp.dear", { list: hours(today(p.dear)) }))}</p>` : "")
         + (p.foreign?.length ? `<p class="warn">${esc(t("house.hp.foreign"))}</p>` : "")
         + button("heat_pump", p.on) + "</div>";
@@ -4735,12 +4736,12 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     const n = rows.length, on = new Array(n).fill(""), out = { on, html: "" }, p = this._data.house?.heat_pump;
     if (n < 2 || !p?.on) return out;
     const hour = (v) => Math.floor(new Date(v).getTime() / 3600000), set = (list) => new Set((list || []).map(hour));
-    const dear = set(p.dear), cheap = set(p.cheap), sun = set((this._hist?.device_runs || []).find((r) => r.id === "heat_pump")?.hours);
-    rows.forEach(({ e }, i) => { const h = hour(e.t); on[i] = dear.has(h) ? "dear" : cheap.has(h) ? "cheap" : sun.has(h) ? "sun" : ""; });
+    const dear = set(p.dear), force = set(p.force), cheap = set(p.cheap), sun = set((this._hist?.device_runs || []).find((r) => r.id === "heat_pump")?.hours);
+    rows.forEach(({ e }, i) => { const h = hour(e.t); on[i] = dear.has(h) ? "dear" : force.has(h) ? "force" : cheap.has(h) ? "cheap" : sun.has(h) ? "sun" : ""; });
     const bl = [];
     on.forEach((k, i) => { if (!k) return; const w = bl[bl.length - 1]; if (w && w[1] === i && w[2] === k) w[1] = i + 1; else bl.push([i, i + 1, k]); });
     if (!bl.length) return out;
-    const col = { dear: "var(--grid)", cheap: "var(--ok)", sun: "var(--pv)" };
+    const col = { dear: "var(--grid)", force: "var(--accent)", cheap: "var(--ok)", sun: "var(--pv)" };
     const span = ([a, z]) => t("ahead.hours", { a: rows[a].e.hour, b: (rows[z - 1].e.hour + 1) % 24 });
     const bars = bl.map(([a, z, k]) => `<i style="left:${(a / n * 100).toFixed(2)}%;width:${((z - a) / n * 100).toFixed(2)}%;background:${col[k]}"></i>`).join("");
     const labels = bl.map(([a, z, k]) => {
