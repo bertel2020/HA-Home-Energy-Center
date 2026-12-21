@@ -25,6 +25,10 @@ from .common import CALL_TIMEOUT_S, _LOGGER
 class CarMixin:
     """The car: charge level, losses, consumption, weather, calendar and its own charge limit."""
 
+    def _box_tag(self) -> dict[str, str]:
+        """What names a further wallbox in an event; the first one's stay as they were."""
+        return {"box": self.box_id, "wb": self.name} if self.box_id else {}
+
     def ev_target(self) -> float | None:
         """Target charge level: the Energy Center's own (Auto page, its number), else the value of the setup."""
         own = (getattr(self, "sched", None) or {}).get("target")

@@ -255,3 +255,39 @@ async def test_the_second_wallbox_plans_with_the_sun_the_first_leaves(fixed_time
     box._car_plan = {"slots": [{"t": hour.isoformat(), "pv_kwh": 1.5, "grid_kwh": 0.5}]}
     assert co.cars_sun() == {hour.astimezone(tz): 4500.0, (hour + dt_util.dt.timedelta(hours=1)).astimezone(tz): 2000.0}
     assert co.cars_sun("grid_kwh") == {hour.astimezone(tz): 500.0}
+
+
+async def test_a_further_wallbox_has_its_own_notes_and_events(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:  # noqa: F811
+    from homeassistant.helpers import issue_registry as ir
+
+    _states(hass)
+    _second(hass)
+    hass.states.async_set("sensor.wallbox", "0", W)
+    hass.states.async_set("sensor.wb2_fault", "E 4")
+    own = {"id": "wb2", **OWN, "ev_fault": "sensor.wb2_fault"}
+    entry = MockConfigEntry(domain=DOMAIN, data={}, options={**MAPPING, "ev_power": "sensor.wallbox", "wallboxes": [own]})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    co, eid, reg = entry.runtime_data, entry.entry_id, ir.async_get(hass)
+    box = co.boxes[1]
+
+    # Its fault is its own note, saying which wallbox; the first one has none.
+    co._report()
+    note = reg.async_get_issue(DOMAIN, f"{eid}_wb2_wallbox_fault")
+    assert note is not None and note.translation_key == "wallbox_fault_box"
+    assert note.translation_placeholders["wallbox"] == "Garage" and note.translation_placeholders["state"] == "E 4"
+    assert reg.async_get_issue(DOMAIN, f"{eid}_wallbox_fault") is None
+
+    # What it reports itself carries the wallbox, apart from the first one's.
+    box._set_stalled(True)
+    co._set_stalled(True)
+    stalled = [e["p"] for e in co.events.recent() if e["id"] == "ev_stalled"]
+    assert {p.get("box") for p in stalled} == {"wb2", None} and next(p for p in stalled if p.get("box"))["wb"] == "Garage"
+
+    # Removed from the settings: its notes go with it.
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "home_energy_center/config/set", "config": {**MAPPING, "ev_power": "sensor.wallbox"}})
+    assert (await client.receive_json())["result"]["ok"] is True
+    await hass.async_block_till_done()
+    assert reg.async_get_issue(DOMAIN, f"{eid}_wb2_wallbox_fault") is None

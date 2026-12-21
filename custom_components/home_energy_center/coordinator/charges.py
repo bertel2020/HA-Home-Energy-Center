@@ -100,7 +100,7 @@ class ChargesMixin:
             done.update(compare(self.plug_log, done, self.ev_max_kw() * 1000, goal, connected is False))
             s = summary(done)
             self.events.add(now, "ev_charged", name=self.car_name(), kwh=s["kwh"],
-                            pv=round(s["pv_share"] * 100), eur=s["cost_eur"], soc=s["soc_to"])
+                            pv=round(s["pv_share"] * 100), eur=s["cost_eur"], soc=s["soc_to"], **self._box_tag())
         if connected is False:
             self.plug_log.reset()
         mono = time.monotonic()

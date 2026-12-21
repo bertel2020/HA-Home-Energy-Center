@@ -32,6 +32,7 @@ from .car import CarMixin
 from .charges import ChargesMixin
 from .house import HouseMixin
 from .load import LoadMixin
+from .. import notes
 from .report import ReportMixin
 from .plan import PlanMixin
 from .wallbox import WallboxMixin
@@ -247,6 +248,7 @@ class Wallbox(BaseMixin, CarMixin, ChargesMixin, PlanMixin, WallboxMixin, LoadMi
     _car_takes_none = HouseMixin._car_takes_none
     # What the panel shows of it: the same as of the first one.
     _ev_payload = ReportMixin._ev_payload
+    _sync_issues = ReportMixin._sync_issues
     _delays = ReportMixin._delays
 
     def _ev_sources(self) -> dict[str, float] | None:
@@ -272,6 +274,8 @@ class Wallbox(BaseMixin, CarMixin, ChargesMixin, PlanMixin, WallboxMixin, LoadMi
         init_car_state(self, hub.hass, f"_{box_id}")
         self._inputs: Inputs | None = None
         self._tick_hour: int | None = None
+        self._issues_since = notes.Since()
+        self._issues: dict[str, dict[str, str]] = {}  # its notes in the repairs shown now
 
     @property
     def inputs(self) -> Inputs | None:

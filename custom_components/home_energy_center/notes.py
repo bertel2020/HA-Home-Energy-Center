@@ -61,16 +61,24 @@ def wanted(*, now: datetime, since: Since, wallbox_away: list[str], fault: dict[
     return out
 
 
-def sync(hass: HomeAssistant, entry_id: str, want: dict[str, dict[str, str]], shown: dict[str, dict[str, str]]) -> None:
-    """Create what is wanted and new or changed, delete what is no longer wanted. ``shown`` is updated."""
+def _issue_id(entry_id: str, key: str, box: str = "") -> str:
+    """The first wallbox's notes keep their ids; a further one's carry its id."""
+    return f"{entry_id}_{box}_{key}" if box else f"{entry_id}_{key}"
+
+
+def sync(hass: HomeAssistant, entry_id: str, want: dict[str, dict[str, str]], shown: dict[str, dict[str, str]],
+         box: str = "", wallbox: str | None = None) -> None:
+    """Create what is wanted and new or changed, delete what is no longer wanted. ``shown`` is updated.
+    A further wallbox's notes have their own ids and say which wallbox it is."""
     for key in ISSUES:
-        issue_id = f"{entry_id}_{key}"
+        issue_id = _issue_id(entry_id, key, box)
         if key in want:
             if shown.get(key) != want[key]:
                 ir.async_create_issue(
                     hass, DOMAIN, issue_id, is_fixable=False, is_persistent=False,
                     severity=ir.IssueSeverity.ERROR if key == "wallbox_fault" else ir.IssueSeverity.WARNING,
-                    translation_key=key, translation_placeholders=want[key],
+                    translation_key=f"{key}_box" if box else key,
+                    translation_placeholders={**want[key], "wallbox": wallbox or box} if box else want[key],
                 )
                 shown[key] = want[key]
         else:  # also one from before a reload, which ``shown`` knows nothing about
@@ -100,3 +108,15 @@ def sync_bank(hass: HomeAssistant, entry_id: str, want: dict[str, str] | None, s
 def remove_all(hass: HomeAssistant, entry_id: str) -> None:
     for key in (*ISSUES, BANK_FOREIGN):
         ir.async_delete_issue(hass, DOMAIN, f"{entry_id}_{key}")
+    remove_boxes(hass, entry_id, set())
+
+
+def remove_boxes(hass: HomeAssistant, entry_id: str, keep: set[str]) -> None:
+    """The notes of further wallboxes not in ``keep``: one removed from the settings takes its own along."""
+    head = f"{entry_id}_"
+    for domain, issue_id in list(ir.async_get(hass).issues):
+        if domain != DOMAIN or not issue_id.startswith(head):
+            continue
+        box, _, key = issue_id[len(head):].partition("_")
+        if key in ISSUES and box.startswith("wb") and box not in keep:
+            ir.async_delete_issue(hass, DOMAIN, issue_id)

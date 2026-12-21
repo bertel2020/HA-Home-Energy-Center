@@ -32,7 +32,7 @@ class ReportMixin:
         if self.closing:
             return
         if not self.conf.get(CONF_EV_POWER):
-            notes.sync(self.hass, self.config_entry.entry_id, {}, self._issues)
+            notes.sync(self.hass, self.config_entry.entry_id, {}, self._issues, self.box_id)
             return
         c = self.conf
         ids = [c.get(CONF_EV_POWER)]
@@ -48,7 +48,7 @@ class ReportMixin:
             phases_stuck=self._phase_stuck is not None and time.monotonic() < self._phase_stuck,
             calendar_fails=self._calendar_fails, calendar=c.get(CONF_EV_CALENDAR),
         )
-        notes.sync(self.hass, self.config_entry.entry_id, want, self._issues)
+        notes.sync(self.hass, self.config_entry.entry_id, want, self._issues, self.box_id, self.name if self.box_id else None)
 
     def _ev_payload(self) -> dict[str, Any] | None:
         c, inp = self.conf, self.inputs
@@ -178,6 +178,7 @@ class ReportMixin:
             return
         self.events.observe(dt_util.utcnow(), {
             "sources": {"battery": self._battery_payload(), "balcony": self._balcony_payload()}, "ev": self._ev_payload(), "price": self.price_eur_kwh(),
+            "evs": [{**p, "box": b.box_id, "box_name": b.name} for b in self.boxes[1:] if (p := b._ev_payload())],
         })
 
     def payload(self) -> dict[str, Any]:

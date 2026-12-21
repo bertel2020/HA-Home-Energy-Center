@@ -344,7 +344,8 @@ class HomeEnergyCenterCoordinator(
         """Events and notes. A fault in here must never keep the wallbox, batteries and devices from being driven."""
         try:
             self._observe_events()
-            self._sync_issues()
+            for box in self.boxes:
+                box._sync_issues()
         except Exception:  # noqa: BLE001
             if not self._report_failed:  # once, not every 30 s
                 _LOGGER.exception("Could not work out events and notes; the control goes on")

@@ -9,6 +9,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 
+from . import notes
 from .const import DOMAIN, NAME
 
 
@@ -35,3 +36,4 @@ def remove_gone_boxes(hass: HomeAssistant, coordinator: Any) -> None:
         ids = {i for d, i in dev.identifiers if d == DOMAIN}
         if ids and all(i.startswith(f"{entry_id}_") for i in ids) and not ids & keep:
             reg.async_remove_device(dev.id)
+    notes.remove_boxes(hass, entry_id, {box.box_id for box in coordinator.boxes if box is not coordinator})

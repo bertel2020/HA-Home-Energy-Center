@@ -10,6 +10,7 @@
   - Panel: Umschalter im Reiter Auto, je Wallbox eine Kachel in Jetzt und eine Spur mit Kachel in Planen; Protokoll und Ladungen je Wallbox
   - Entitäten je weiterer Wallbox auf einem eigenen Gerät; die der ersten behalten ihre IDs. Befehle der WebSocket-API nennen die Wallbox mit `box`
   - Dashboard-Karte: neue Option `wallbox`
+  - Hinweise in den Reparaturen (nicht erreichbar, Fehler, Ladestand veraltet, Phasen, Kalender) und die Meldungen im Panel (Ladung beendet, nicht eingesteckt, Ziel nicht zu schaffen, von außen geschaltet, Fehler) je Wallbox, mit ihrem Namen
 - **Geräte mit Startfenster** (Waschmaschine, Spülmaschine, Trockner): bereit melden, Frist sagen, das Home Energy Center startet zur sonnigsten, günstigsten oder saubersten Zeit davor
   - Bereit melden über den Dialog *Bereit machen* im Reiter Planen (Frist wählen, Start, Ende, Kosten und Sonnenanteil im Vergleich zu jetzt sofort sehen), die Taste je Gerät, eine Startfreigabe oder die Aktion `appliance_ready`; `appliance_start` und `appliance_cancel` starten sofort oder nehmen zurück
   - Start über Fernstart-Taste, Steckdose oder Skript, sonst als Nachricht „jetzt starten“; „läuft“, „fertig“ und „Start fehlgeschlagen“ erkennt es am Leistungssensor, auch über einen Neustart hinweg

@@ -94,3 +94,20 @@ def test_events_older_than_a_day_are_dropped():
     log.observe(T0 + timedelta(minutes=1), _p(soc=100))
     log.observe(T0 + timedelta(hours=25), _p(soc=100))
     assert _ids(log) == []
+
+
+def test_each_wallbox_has_its_own_reminder():
+    log = EventLog()
+    def car(connected, hours_ahead, **box):
+        at = (T0 + timedelta(hours=hours_ahead)).isoformat()
+        return {"name": "Auto", "connected": connected, **box,
+                "schedule": {"next": {"at": at}, "state": "ok", "deadline": at, "plan": {"feasible": True, "need_kwh": 20.0}}}
+    def both(connected, hours_ahead):
+        p = _p(ev=car(connected, hours_ahead))
+        p["evs"] = [{**car(True, hours_ahead), "box": ""}, car(connected, hours_ahead, box="wb2", box_name="Garage")]
+        return p
+    log.observe(T0, both(False, 14))  # armed, each on its own
+    log.observe(T0 + timedelta(minutes=5), both(False, 12))
+    plugs = [e["p"] for e in log.recent() if e["id"] == "ev_plug"]
+    # The first one's and the Garage's, though the same event within half an hour.
+    assert [p.get("wb") for p in plugs] == ["Garage", None]

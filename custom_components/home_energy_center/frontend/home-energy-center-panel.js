@@ -1938,7 +1938,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       }).join("")}</div>`;
     }
     html += `<h4 class="nsec">${esc(t("ntc.events"))}</h4>`
-      + (evs.length ? `<ol class="nev">${evs.map((e) => `<li style="--c:var(--${EVENT_COLOR[e.id] || "mute"})"><i aria-hidden="true"></i><time>${esc(this._evTime(e.at))}</time><span>${isNew(fresh.evs.includes(e))}${this._noticeLink(this._noticeKey("event", e), esc(t(`ev.${e.id}`, e.p || {})))}</span></li>`).join("")}</ol>`
+      + (evs.length ? `<ol class="nev">${evs.map((e) => `<li style="--c:var(--${EVENT_COLOR[e.id] || "mute"})"><i aria-hidden="true"></i><time>${esc(this._evTime(e.at))}</time><span>${isNew(fresh.evs.includes(e))}${this._noticeLink(this._noticeKey("event", e), esc(this._evText(e)))}</span></li>`).join("")}</ol>`
         : `<p class="rest">${esc(t("ntc.noEvents"))}</p>`);
     if (quiet.length) html += `<details class="nmore"><summary>${esc(t("ntc.setup", { n: quiet.length }))} ${uiIcon("chev", 16)}</summary><div class="chk">${quiet.map(check).join("")}</div><p class="sub">${esc(t("chk.about"))}</p></details>`;
     this._put(box, html);
@@ -2096,7 +2096,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
   _noticeKey(kind, x) {
     const p = x.p || {};
     const own = (k) => (this._station(k) ? k : null);
-    if (kind === "event") return x.id.startsWith("bat_") ? own("bat") : x.id.startsWith("bal_") ? own("bal") : /^(ev_|sched_)/.test(x.id) && x.id !== "ev_foreign" ? own("ev") : null;
+    if (kind === "event") return x.id.startsWith("bat_") ? own("bat") : x.id.startsWith("bal_") ? own("bal") : /^(ev_|sched_)/.test(x.id) && x.id !== "ev_foreign" ? own(p.box ? `ev~${p.box}` : "ev") : null;
     if (kind === "tip") return x.id === "long_run" ? this._stationBy((s) => s.id && s.id === p.id)?.k || null : x.id === "base_high" || x.id === "usage_high" ? "td:house" : null;
     // The car: its sheet on "Jetzt" when it has one there, else its page ("tab:auto"); an old level always leads to the page.
     if (x.id === "soc_old") return "tab:auto";
@@ -2104,6 +2104,14 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     if (x.id === "pv_huge") return "td:pv";
     if (x.id === "storage_full_charging" || x.id === "battery_fault") return this._stationBy((s) => s.label === p.name)?.k || null;
     return null;
+  }
+
+  // A further wallbox's event says which one: its car as "Auto · Garage", else the wallbox in front.
+  _evText(e) {
+    const p = e.p || {};
+    if (!p.wb) return t(`ev.${e.id}`, p);
+    if (["ev_charged", "ev_plug", "ev_foreign", "ev_stalled"].includes(e.id)) return t(`ev.${e.id}`, { ...p, name: `${p.name || t("n.car")} · ${p.wb}` });
+    return `${p.wb}: ${t(`ev.${e.id}`, p)}`;
   }
 
   _noticeLink(k, inner) {

@@ -403,6 +403,26 @@
     "bank_foreign": {
       "title": "Balkonspeicher-Steuerung pausiert",
       "description": "{entity} wurde außerhalb des Home Energy Centers geändert, deshalb stellt das Home Energy Center den Balkonspeicher nicht mehr. Soll etwas anderes ihn steuern, beende die Steuerung im Home Energy Center (Karte des Balkonkraftwerks). Sonst schalte ab, was ihn geändert hat, etwa eine Automation oder die App des Speichers, und drücke auf dieser Karte auf Wieder übernehmen. Dann verschwindet der Hinweis."
+    },
+    "wallbox_unavailable_box": {
+      "title": "Wallbox {wallbox} nicht erreichbar",
+      "description": "Wallbox {wallbox}: Diese Entitäten der Wallbox haben seit über 15 Minuten keinen Wert: {entities}. Das Home Energy Center kann so lange nicht messen und nicht schalten. Prüfe die Wallbox, ihre Netzwerkverbindung und ihre Integration."
+    },
+    "wallbox_fault_box": {
+      "title": "Wallbox {wallbox} meldet einen Fehler",
+      "description": "Wallbox {wallbox}: {name} meldet: {state}. Laden funktioniert dann womöglich nicht. Sieh an der Wallbox oder in ihrer App nach; der Hinweis verschwindet, sobald der Fehler weg ist."
+    },
+    "car_soc_stale_box": {
+      "title": "Ladestand des Autos an {wallbox} veraltet",
+      "description": "Wallbox {wallbox}: Das Auto ist eingesteckt, aber {name} meldet seit {hours} Stunden keinen neuen Ladestand. Das Home Energy Center rechnet mit dem letzten Wert und der geladenen Energie weiter, Plan und Ziel können daher daneben liegen. Prüfe die Integration des Autos und sein Konto."
+    },
+    "phases_failed_box": {
+      "title": "Wallbox {wallbox} schaltet die Phasen nicht um",
+      "description": "Wallbox {wallbox}: Das Umschalten zwischen einer und drei Phasen hat dreimal hintereinander nicht gegriffen. Das Home Energy Center lädt auf den bisherigen Phasen weiter und versucht es in einer Stunde erneut. Prüfe die Entität für die Phasenumschaltung und ob die Wallbox das Umschalten erlaubt."
+    },
+    "calendar_unreadable_box": {
+      "title": "Kalender für Abfahrten von {wallbox} nicht lesbar",
+      "description": "Wallbox {wallbox}: {entity} ließ sich mehrmals hintereinander nicht lesen. Abfahrten aus diesem Kalender werden so lange nicht geplant, der Wochenplan schon. Prüfe die Integration des Kalenders."
     }
   },
   "services": {

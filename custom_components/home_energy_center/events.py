@@ -40,17 +40,19 @@ class EventLog:
         self._fire(now, eid, **p)
 
     def _fire(self, now: datetime, eid: str, **p: Any) -> None:
-        last = next((e for e in reversed(self.items) if e["id"] == eid), None)
+        # Several wallboxes: each car's events stand apart ("box" names a further one's).
+        last = next((e for e in reversed(self.items) if e["id"] == eid and e["p"].get("box") == p.get("box")), None)
         if last and now - datetime.fromisoformat(last["at"]) < QUIET:
             return
         self.items.append({"id": eid, "at": now.isoformat(), "p": p})
 
     def _edge(self, now: datetime, eid: str, arm: bool, fire: bool, **p: Any) -> None:
         """Arm while `arm` holds, then fire once when `fire` does."""
+        key = f"{eid}~{p['box']}" if p.get("box") else eid
         if arm:
-            self._armed[eid] = True
-        elif fire and self._armed.get(eid):
-            self._armed[eid] = False
+            self._armed[key] = True
+        elif fire and self._armed.get(key):
+            self._armed[key] = False
             self._fire(now, eid, **p)
 
     def observe(self, now: datetime, payload: dict[str, Any]) -> None:
@@ -69,20 +71,11 @@ class EventLog:
                 full = min(FULL_SOC, top - 1) if top else FULL_SOC
                 self._edge(now, f"{prefix}_full", soc < full - (FULL_SOC - FULL_REARM), soc >= full, **own)
 
-        ev = payload.get("ev") or {}
-        sc = ev.get("schedule") or {}
-        plan = sc.get("plan") if sc.get("state") == "ok" else None
-        if sc.get("next") is None or plan is not None:
-            short = bool(plan and not plan.get("feasible", True))
-            self._edge(now, "sched_short", not short, short,
-                       kwh=(plan or {}).get("short_kwh"), by=sc.get("deadline"))
-        # Unplugged in the evening although tomorrow's date needs energy.
-        nxt = sc.get("next") or {}
-        need = (plan or {}).get("need_kwh") or 0.0
-        soon = bool(nxt.get("at")) and datetime.fromisoformat(nxt["at"]) - now <= PLUG_AHEAD
-        if ev.get("connected") is not None:
-            self._edge(now, "ev_plug", ev["connected"] or not soon, not ev["connected"] and soon and need >= PLUG_MIN_KWH,
-                       name=ev.get("name"), kwh=round(need, 1), by=nxt.get("at"))
+        self._car(now, payload.get("ev") or {})
+        # Further wallboxes: the same for each car, named by its wallbox.
+        for ev in payload.get("evs") or []:
+            if ev.get("box"):
+                self._car(now, ev, box=ev["box"], wb=ev.get("box_name"))
 
         price = payload.get("price")
         if price is not None:
@@ -90,6 +83,22 @@ class EventLog:
 
         cut = now - KEEP
         self.items = [e for e in self.items if datetime.fromisoformat(e["at"]) >= cut][-MAX_EVENTS:]
+
+    def _car(self, now: datetime, ev: dict[str, Any], **own: Any) -> None:
+        """A car's plan that cannot make it, and a car not plugged in although the next date needs energy."""
+        sc = ev.get("schedule") or {}
+        plan = sc.get("plan") if sc.get("state") == "ok" else None
+        if sc.get("next") is None or plan is not None:
+            short = bool(plan and not plan.get("feasible", True))
+            self._edge(now, "sched_short", not short, short,
+                       kwh=(plan or {}).get("short_kwh"), by=sc.get("deadline"), **own)
+        # Unplugged in the evening although tomorrow's date needs energy.
+        nxt = sc.get("next") or {}
+        need = (plan or {}).get("need_kwh") or 0.0
+        soon = bool(nxt.get("at")) and datetime.fromisoformat(nxt["at"]) - now <= PLUG_AHEAD
+        if ev.get("connected") is not None:
+            self._edge(now, "ev_plug", ev["connected"] or not soon, not ev["connected"] and soon and need >= PLUG_MIN_KWH,
+                       name=ev.get("name"), kwh=round(need, 1), by=nxt.get("at"), **own)
 
     def recent(self) -> list[dict[str, Any]]:
         """Newest first."""
