@@ -6,8 +6,8 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, setZone, getCurrency, getLang, getLocale, csvFormat, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }] =
-  await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js")]);
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, setZone, getCurrency, getLang, getLocale, csvFormat, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName }] =
+  await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js")]);
 
 const PAUSE_KEY = "home-energy-center-trains-paused";
 const VIEW_KEY = "home-energy-center-flow-view";
@@ -22,8 +22,6 @@ const LOOK_KEY = "home-energy-center-look";
 const LOOKS = ["soft", "flat"];
 // When the notices were last opened, and the unusual things seen then (for the badge).
 const SEEN_KEY = "home-energy-center-notices-seen";
-// Recommendations that report something unusual: they go to the notices, not to the tips.
-const ANOMALY = new Set(["long_run", "base_high", "usage_high"]);
 const EVENT_COLOR = { bat_reserve: "bat", bat_full: "bat-in", bal_reserve: "bkw", bal_full: "bkw", ev_charged: "ev", ev_plug: "warnc", sched_short: "warnc", price_negative: "ok", ev_foreign: "warnc", bank_foreign: "warnc", ev_stalled: "warnc", ev_fault: "danger" };
 const SCHEMES = ["zeitarchiv", "home_assistant", "modern"];
 const MODE_KEY = "home-energy-center-mode";
@@ -40,8 +38,6 @@ const LOGO = (id) => `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearG
   + `<rect width="64" height="64" rx="15" fill="url(#${id})"/>`
   + `<path d="M15 47.5V29.2c0-1.2.5-2.3 1.4-3l13.2-11a3.8 3.8 0 0 1 4.8 0l13.2 11c.9.7 1.4 1.8 1.4 3v18.3c0 1.4-1.1 2.5-2.5 2.5h-29c-1.4 0-2.5-1.1-2.5-2.5z" fill="none" stroke="#75E4C5" stroke-width="4.6" stroke-linejoin="round"/>`
   + `<path d="M19.5 34.5h6.2c4 0 4.6-9.6 8.6-9.6s4.6 9.6 8.6 9.6h3.4" fill="none" stroke="#FFB641" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const MODES = ["off", "pv", "minpv", "smart", "now"];
-const modeName = (m) => (MODES.includes(m) ? t(`mode.${m}`) : m);
 const icon = (k) => (["gear", "info", "euro", "tip", "history"].includes(k) ? uiIcon(k, 18) : tileIcon(k));
 
 // IBM Plex, bundled like in the Zeitarchiv app, so both share one look and need no CDN.
@@ -580,7 +576,7 @@ ${FLAT_STYLE}
 
 const TIP_ICON = { window: "washer", no_window: "sun", ev_wait: "car", ev_no_sun: "car", bat_empty: "bat", bat_low: "bat", dynamic: "grid", base_load: "plug", unmetered: "dots", base_high: "house", usage_high: "house" };
 
-class HomeEnergyCenterPanel extends HTMLElement {
+class HomeEnergyCenterPanel extends shared(HTMLElement) {
   constructor() {
     super();
     this._data = null;
@@ -824,39 +820,8 @@ class HomeEnergyCenterPanel extends HTMLElement {
     };
   }
 
-  _days() {
-    const h = this._hist.hours, now = h[this._hist.now_index] || h[Math.floor(h.length / 2)];
-    return { yesterday: h[0].day, today: now.day };
-  }
-
-  _dayKey(day) {
-    const d = this._days();
-    return day === d.today ? "today" : day === d.yesterday ? "yesterday" : "tomorrow";
-  }
-
   _hourLabel(e) {
     return t("hourRange", { day: t(`day.${this._dayKey(e.day)}`), h: e.hour });
-  }
-
-  // Locale for numbers and dates, as Home Assistant sends it.
-  get _lang() {
-    return getLocale();
-  }
-
-  _fmt(w, digits) {
-    if (w == null) return "–";
-    if (Math.abs(w) >= 1000) return `${(w / 1000).toLocaleString(this._lang, { minimumFractionDigits: digits ?? 2, maximumFractionDigits: digits ?? 2 })} kW`;
-    return `${Math.round(w).toLocaleString(this._lang)} W`;
-  }
-
-  _kwh(v, d = 1) {
-    return v == null ? "–" : `${v.toLocaleString(this._lang, { minimumFractionDigits: d, maximumFractionDigits: d })} kWh`;
-  }
-
-  _money(eur) {
-    if (eur == null) return "–";
-    if (Math.abs(eur) < 1) return `${(Math.round(eur * 100) || 0).toLocaleString(this._lang)} ct`;
-    return eur.toLocaleString(this._lang, { style: "currency", currency: getCurrency() });
   }
 
   _toast(text, bad = false) {
@@ -1657,40 +1622,6 @@ class HomeEnergyCenterPanel extends HTMLElement {
     this._renderToday(); this._renderNext();
   }
 
-  // The headline sentence plus the flow colour of its one figure; the figure sits between \u0001 and \u0002.
-  _headline(s, kind = "live") {
-    const pct = (v) => Math.round(v * 100);
-    const mark = (x) => `\u0001${x}\u0002`;
-    const f = (w) => mark(this._fmt(w));
-    const mix = s.mix || { sun: 0, battery: 0, grid: 0 };
-    const out = (text, c = "ink") => ({ text, c });
-    if (kind === "past") {
-      if (s.grid_export > 0) return out(t("hl.past.export", { x: f(s.grid_export) }), "ret");
-      if (s.grid_import > 0) return out(t("hl.past.import", { x: f(s.grid_import), sun: mix.sun > 0.005 ? pct(mix.sun) : null }), "grid");
-      return out(t("hl.past.self", { x: f(s.house) }), "ok");
-    }
-    if (kind === "forecast") {
-      if (s.grid_export > 0) return out(t("hl.fc.export", { x: f(s.grid_export) }), "ret");
-      if (mix.sun > 0.005) return out(t("hl.fc.sun", { p: mark(pct(mix.sun)) }), "pv");
-      return out(t("hl.fc.grid", { x: f(s.grid_import) }), "grid");
-    }
-    if (s.house == null) return out(t("hl.na"));
-    if (s.estimated) return out(t("hl.est", { x: f(s.house) }));
-    if (s.grid_export > 0) return out(t("hl.export", { x: f(s.grid_export) }), "ret");
-    if (s.grid_import > 0) {
-      if (mix.battery > mix.sun) return out(t("hl.importBat", { x: f(s.grid_import), p: pct(mix.battery) }), "grid");
-      if (mix.sun > 0) return out(t("hl.importSun", { x: f(s.grid_import), p: pct(mix.sun) }), "grid");
-      return out(t("hl.import", { x: f(s.grid_import) }), "grid");
-    }
-    return out(t("hl.self", { x: f(s.house) }), "ok");
-  }
-
-  // The share the live headline names ("the sun covers 27 %"), in whole percent, or null.
-  _headShare(s) {
-    const m = s.mix;
-    return m && s.grid_import > 0 && !s.estimated && !(s.grid_export > 0) ? Math.round((m.battery > m.sun ? m.battery : m.sun) * 100) : null;
-  }
-
   // Key figures as chips instead of sentences.
   _kpis(d, gridNa, kind) {
     const s = d.snapshot, chips = [];
@@ -1858,59 +1789,9 @@ class HomeEnergyCenterPanel extends HTMLElement {
       + (all > 0 ? "" : `<p class="rest">${esc(t("today.none"))}</p>`) + `<div class="stats">${stats}</div>`);
   }
 
-  // "Als Nächstes": what happens in the next 24 hours, from the timeline and the plans, then the
-  // most important recommendation.
-  _nextEvents() {
-    const h = this._hist, d = this._data;
-    if (!h) return [];
-    const H = h.hours, ni = h.now_index, end = Math.min(H.length - 1, ni + 24), live = d.snapshot;
-    const snap = (i) => (i === ni ? live : H[i].snapshot);
-    const ms = (i) => new Date(H[i].t).getTime();
-    const lab = (i) => (i === ni ? t("now") : `${this._dayKey(H[i].day) === "today" ? "" : `${t(`dayl.${this._dayKey(H[i].day)}`)} `}${t("hour", { h: H[i].hour })}`);
-    const out = [], add = (i, c, text, at = lab(i), key = ms(i)) => out.push({ key, at, c, text });
-    // Battery: reserve reached (shown at the end of that hour, as in the planning tab) or full.
-    for (const [b, soc, gives, name] of [[d.sources.battery, "battery_soc", live.battery_discharge - (live.bank_discharge ?? 0), "next."], [d.sources.balcony, "bank_soc", live.bank_discharge ?? 0, "next.bal."]]) {
-    const o = b?.outlook;
-    if (o?.reserve_at && gives >= 1) {
-      const i = H.findIndex((e) => e.day === o.reserve_at.day && e.hour === o.reserve_at.hour);
-      if (i >= ni && i <= end) add(i, "bat", t(`${name}reserve`), i + 1 < H.length ? lab(i + 1) : lab(i), ms(i) + 3600e3);
-    }
-    if (b?.soc != null && b.soc < 98) {
-      for (let i = ni + 1; i <= end; i++) if (H[i][soc] >= 98) { add(i, "bat-in", t(`${name}full`), i + 1 < H.length ? lab(i + 1) : lab(i), ms(i) + 3600e3); break; }
-    }
-    }
-    // Sun: the next surplus run, sunset and sunrise.
-    const pv = (i) => snap(i)?.pv_total ?? 0, spare = (i) => pv(i) - (snap(i)?.house ?? 0);
-    for (let i = ni; i <= end; i++) {
-      if (spare(i) <= 200) continue;
-      let z = i, top = 0;
-      while (z <= end && spare(z) > 200) { top = Math.max(top, spare(z)); z++; }
-      add(i, "pv", t("next.surplus", { b: t("hour", { h: (H[z - 1].hour + 1) % 24 }), x: this._fmt(top) }));
-      break;
-    }
-    let set = false, rise = false;
-    for (let i = ni + 1; i <= end; i++) {
-      if (!set && pv(i - 1) >= 30 && pv(i) < 30) { add(i, "mute", t("next.sunset")); set = true; }
-      else if (!rise && pv(i - 1) < 30 && pv(i) >= 30) { add(i, "pv", t("next.sunrise")); rise = true; }
-    }
-    // Cheapest hours of a dynamic tariff.
-    const ch = h.price_curve?.cheap;
-    if (ch && ch.end > ni && ch.start <= end) add(Math.max(ch.start, ni), "ok", t("next.cheap", { b: t("hour", { h: (H[ch.end - 1].hour + 1) % 24 }), x: this._ct(ch.avg) }));
-    // Car: end of the charging plan.
-    const sc = d.ev?.schedule, lastEnd = sc?.ready_by && sc.state === "ok" ? sc.plan?.last_end : null;
-    if (lastEnd) {
-      const at = new Date(lastEnd), k = at.getTime();
-      if (k > Date.now() && k <= ms(end)) add(0, "ev", t("next.ev"), (this._sameDay(at, new Date()) ? "" : `${t("dayl.tomorrow")} `) + at.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone: this._haTz() }), k);
-    }
-    return out.sort((a, z) => a.key - z.key).slice(0, 4);
-  }
-
   _renderNext() {
     const box = this.shadowRoot.getElementById("next");
-    const evs = this._nextEvents();
-    // "Battery empty at 13:00" is already in the list: show the next recommendation instead.
-    const raw = this._tips(), dup = evs.some((x) => x.c === "bat" && x.text === t(this._data.sources.battery ? "next.reserve" : "next.bal.reserve"));
-    const tips = [...raw.filter((x) => !(dup && x.id === "bat_empty")), ...raw.filter((x) => dup && x.id === "bat_empty")].map(tipText), listed = this._planTips().length;
+    const evs = this._nextEvents(), tips = this._nextTips(evs).map(tipText), listed = this._planTips().length;
     box.hidden = !this._hist && !tips.length;
     if (box.hidden) return;
     const list = evs.length
@@ -1932,16 +1813,6 @@ class HomeEnergyCenterPanel extends HTMLElement {
     return `${x.id}:${new Date().toDateString()}:${x.p?.name || ""}`;
   }
 
-  _tips() {
-    return (this._data?.tips || []).filter((x) => !ANOMALY.has(x.id));
-  }
-
-  // The tips as the plan page lists them: "Battery empty at 20:00" stands in the battery card there already.
-  _planTips() {
-    const src = this._data?.sources, shown = !!(src?.battery || src?.balcony)?.outlook?.reserve_at;
-    return this._tips().filter((x) => !(shown && x.id === "bat_empty"));
-  }
-
   _anoms() {
     return (this._data?.tips || []).filter((x) => ANOMALY.has(x.id));
   }
@@ -1955,12 +1826,6 @@ class HomeEnergyCenterPanel extends HTMLElement {
   _evTime(iso) {
     const timeZone = this._haTz(), d = new Date(iso), hm = d.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone });
     return this._sameDay(d, new Date()) ? hm : `${t("dayl.yesterday")} ${hm}`;
-  }
-
-  // Whether two moments fall on the same day in the zone the panel shows times in.
-  _sameDay(a, b) {
-    const day = (x) => x.toLocaleDateString("en-CA", { timeZone: this._haTz() });
-    return day(a) === day(b);
   }
 
   // The notices: what happened in the last 24 hours, what is unusual today, the data check.
@@ -2765,10 +2630,6 @@ class HomeEnergyCenterPanel extends HTMLElement {
     $("tlnote").innerHTML = note + (pc ? `<br><br>${esc(t(pc.key === "spot" ? "tl.note.spot" : "tl.note.tariff"))}` : "");
   }
 
-  _ct(eur) {
-    return `${(eur * 100).toLocaleString(this._lang, { maximumFractionDigits: 1, minimumFractionDigits: 1 })} ct`;
-  }
-
   // Price per hour as a step line under the day labels, the cheapest hours from now on in green.
   _priceRow(hours, pc, bw, y0, y1, sel) {
     const span = pc.hi - pc.lo || 1, Y = (v) => (y1 - (v - pc.lo) / span * (y1 - y0)).toFixed(1);
@@ -2790,26 +2651,12 @@ class HomeEnergyCenterPanel extends HTMLElement {
 
   // ---------- car and battery ----------
 
-  _dur(min) {
-    const h = Math.floor(min / 60), m = Math.round(min % 60);
-    return t("dur", { h, m });
-  }
-
   _line(c, soc, goal, labels, extra = "") {
     const pos = (v) => `${Math.max(0, Math.min(100, v))}%`;
     const plan = goal != null && goal > soc ? `<div class="plan" style="left:${pos(soc)};width:${pos(goal - soc)}"></div><span class="st goal" style="left:${pos(goal)}"></span>` : "";
     return `<div class="line" style="--c:var(--${c})" role="${labels.group ? "group" : "img"}" aria-label="${esc(labels.aria)}"><div class="rail"></div><div class="fill" style="width:${pos(soc)}"></div>${plan}${extra}`
       + `<span class="st now" style="left:${pos(soc)}"></span><span class="st end" style="left:100%"></span>`
       + labels.marks.map((m) => `<span class="lb ${m.dn ? "dn" : "up"}${m.v >= 92 ? " e" : m.v <= 8 ? " s" : ""}"${m.k ? ` data-lb="${m.k}"` : ""} style="left:${pos(m.v)}">${m.html}</span>`).join("") + "</div>";
-  }
-
-  // A moment of the charging plan as "heute 07:00", "morgen 07:00" or "Fr. 07:00" in HA's zone.
-  _schedWhen(iso) {
-    const lc = this._lang, timeZone = this._haTz();
-    const hm = new Date(iso).toLocaleTimeString(lc, { hour: "2-digit", minute: "2-digit", timeZone });
-    const d = new Date(iso), dd = Math.round((Date.parse(this._haDate(iso)) - Date.parse(this._haNow().date)) / 864e5);
-    const day = dd === 0 ? t("sched.today") : dd === 1 ? t("sched.tomorrow") : d.toLocaleDateString(lc, { weekday: "short", day: dd > 6 ? "numeric" : undefined, month: dd > 6 ? "numeric" : undefined, timeZone });
-    return `${day} ${hm}`;
   }
 
   _goalTxt(g, u) {
@@ -2834,10 +2681,6 @@ class HomeEnergyCenterPanel extends HTMLElement {
   // What the car does right now, as one line ("Gerade: nur Sonne, kein Termin").
   _carNow(ev, sc) {
     return sc?.now && ev.connected !== false ? `<p class="sub nowm">${esc(t("sched.nowDoes", { m: t(`sched.mode.${sc.now.mode}`), why: t(`sched.why.${sc.now.why}`) }))}</p>` : "";
-  }
-
-  _modeName(m) {
-    return modeName(m);
   }
 
   _renderCar() {
@@ -2906,28 +2749,6 @@ class HomeEnergyCenterPanel extends HTMLElement {
   }
 
   // ---------- charging plan ----------
-
-  // Dates of the charging plan are wall-clock times in Home Assistant's time zone, like the
-  // weekly plan on the server, also when the browser is somewhere else.
-  _haTz() {
-    // The profile can ask for the browser's time zone instead of the server's, as in the rest of HA.
-    if (this._hass?.locale?.time_zone === "local") return undefined;
-    const tz = this._hass?.config?.time_zone;
-    try { if (tz) new Intl.DateTimeFormat("en", { timeZone: tz }); return tz || undefined; } catch { return undefined; }
-  }
-
-  // Now in that zone, `days` ahead: date "YYYY-MM-DD", weekday wd (0 = Monday), hour, wall "YYYY-MM-DDTHH:MM".
-  _haNow(days = 0) {
-    const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: this._haTz(), year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
-      .formatToParts(new Date()).map((x) => [x.type, x.value]));
-    const u = new Date(Date.UTC(+p.year, +p.month - 1, +p.day + days));
-    return { date: u.toISOString().slice(0, 10), wd: (u.getUTCDay() + 6) % 7, h: +p.hour, wall: `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}` };
-  }
-
-  // The calendar day of a moment in that zone, "YYYY-MM-DD".
-  _haDate(iso) {
-    return new Date(iso).toLocaleDateString("en-CA", { timeZone: this._haTz() });
-  }
 
   _renderSched() {
     const box = this.shadowRoot.getElementById("sched"), ev = this._data.ev, sc = ev?.schedule;

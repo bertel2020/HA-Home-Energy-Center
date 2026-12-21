@@ -338,14 +338,19 @@ function planLine(P, m, a, k) {
   return { v: P._money(a.cost_eur), sub, warn, good };
 }
 const PREF_ICON = { cheap: "euro", sun: "sun", green: "leaf" };
+// The plan behind a tile, for its cost: the chosen preference for smart, the chosen speed for now.
+function tileAlt(P, m, k) {
+  const alts = m.nx ? m.alts : null;
+  const slowOk = alts?.slow?.feasible;  // too little time for the slow plan: it charges fast, as planned
+  return k === "smart" ? alts?.[m.prefer] : k === "now" && !P._data?.ev?.amount ? alts?.[m.speed === "slow" && slowOk ? "slow" : "now"] : null;
+}
 function options(P, m) {
-  const { chosen } = m, alts = m.nx ? m.alts : null;
+  const { chosen } = m;
   const opts = (m.canOff ? ["off"] : []).concat(m.opts);
   const dis = m.admin && m.canOff ? "" : " disabled";
   const tiles = `<div class="xmodes" role="radiogroup" aria-label="${esc(t("x.how"))}" style="--n:${opts.length}">` + opts.map((k) => {
     const on = k === chosen;
-    const slowOk = alts?.slow?.feasible;  // too little time for the slow plan: it charges fast, as planned
-    const a = k === "smart" ? alts?.[m.prefer] : k === "now" && !P._data?.ev?.amount ? alts?.[m.speed === "slow" && slowOk ? "slow" : "now"] : null;
+    const a = tileAlt(P, m, k);
     const set = P._data?.ev?.schedule?.settings || {};
     let v = "", sub = "", warn = false, good = false;
     if (k === "off") sub = t(["smart", "now", "single"].includes(set.on_plug) ? "x.off.holdPlug" : "x.off.hold");
@@ -489,6 +494,23 @@ function statusParts(P, m) {
   const capped = sc.settings?.price_cap != null && price != null && price <= sc.settings.price_cap + 1e-6;
   if (capped && (now.why === "cheap" || (now.why === "plan" && now.mode === "now"))) why.push(t("x.why.cap", { now: ct(price, m.lc), cap: ct(sc.settings.price_cap, m.lc) }));
   return { head, sub, why, tone };
+}
+
+// What the dashboard card shows of the car: the same model, status and tiles as the car tab, as data.
+export function carSummary(P) {
+  const ev = P._data?.ev, sc = ev?.schedule;
+  if (!ev || !sc) return null;
+  const m = model(P, ev, sc), ch = ev.charger;
+  const tiles = (m.canOff ? ["off"] : []).concat(m.opts).map((k) => {
+    const a = k === "off" ? null : tileAlt(P, m, k);
+    return { k, on: k === m.chosen, cost: a ? P._money(a.cost_eur) : "" };
+  });
+  const own = ch && !ch.dry && !ch.foreign;
+  const note = ch?.fault ? t("x.fault.head", ch.fault) : own && ch.stalled ? t("x.stall.head") : own && ch.fail ? t(`x.fail.${ch.fail}.head`) : "";
+  // The car tab's sentence on top, with the departure and the goal as plain words.
+  const h = headline(P, m), nx = m.nx;
+  const text = h.text.replace(CHIP, nx ? P._schedWhen(nx.at) : "").replace(GOAL, nx && m.goal != null ? pct(m.goal) : "–");
+  return { m, head: text, st: statusParts(P, m), tiles, note, hand: !sc.auto || sc.paused ? (ev.mode ? P._modeName(ev.mode) : "–") : null };
 }
 
 // The dot on the car's tab: a problem, charging, waiting to charge, plugged in, or nothing; with

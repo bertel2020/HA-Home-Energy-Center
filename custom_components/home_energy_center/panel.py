@@ -14,6 +14,9 @@ from .const import NAME, PANEL_ELEMENT, PANEL_ICON, PANEL_URL, STATIC_URL
 
 FRONTEND_DIR = Path(__file__).parent / "frontend"
 PANEL_FILE = FRONTEND_DIR / "home-energy-center-panel.js"
+# The dashboard card, loaded on every dashboard; the URL it was added with, to take it away again.
+CARD_FILE = "home-energy-center-card.js"
+DATA_CARD_URL = "home_energy_center_card_url"
 
 
 async def async_register_static(hass: HomeAssistant) -> None:
@@ -33,7 +36,7 @@ def _file_hash() -> str:
 
 
 async def async_register_panel(hass: HomeAssistant) -> None:
-    """Add the sidebar entry. A content hash in the URL busts the long browser cache."""
+    """Add the sidebar entry and the dashboard card. A content hash in the URL busts the long browser cache."""
     if PANEL_URL in hass.data.get(frontend.DATA_PANELS, {}):
         return
     version = await hass.async_add_executor_job(_file_hash)
@@ -53,10 +56,16 @@ async def async_register_panel(hass: HomeAssistant) -> None:
         config={},
         **extra,
     )
+    # The card shares the panel's modules and their hash, so both always load the same files.
+    card_url = f"{STATIC_URL}/{CARD_FILE}?v={version}"
+    frontend.add_extra_js_url(hass, card_url)
+    hass.data[DATA_CARD_URL] = card_url
 
 
 @callback
 def async_remove_panel(hass: HomeAssistant) -> None:
-    """Remove the sidebar entry."""
+    """Remove the sidebar entry and the dashboard card."""
     if PANEL_URL in hass.data.get(frontend.DATA_PANELS, {}):
         frontend.async_remove_panel(hass, PANEL_URL)
+    if card_url := hass.data.pop(DATA_CARD_URL, None):
+        frontend.remove_extra_js_url(hass, card_url)

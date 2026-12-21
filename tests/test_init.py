@@ -15,7 +15,10 @@ from homeassistant.util import dt as dt_util
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.home_energy_center.const import DOMAIN, PANEL_URL, SIGNAL_COUNTERS
+from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL
+
+from custom_components.home_energy_center.const import DOMAIN, PANEL_URL, SIGNAL_COUNTERS, STATIC_URL
+from custom_components.home_energy_center.panel import DATA_CARD_URL
 
 
 @pytest.fixture
@@ -228,6 +231,9 @@ async def test_setup_sensors_panel_and_websocket(hass: HomeAssistant, hass_ws_cl
     assert house is not None and float(house.state) == 2664
     assert float(hass.states.get("sensor.home_energy_center_self_sufficiency").state) == 26.8
     assert PANEL_URL in hass.data["frontend_panels"]
+    # The dashboard card is loaded on every dashboard, with the panel's cache-busting hash.
+    card = hass.data[DATA_CARD_URL]
+    assert card.startswith(f"{STATIC_URL}/home-energy-center-card.js?v=") and card in hass.data[DATA_EXTRA_MODULE_URL].urls
 
     client = await hass_ws_client(hass)
     await client.send_json({"id": 1, "type": "home_energy_center/subscribe"})
@@ -245,8 +251,10 @@ async def test_setup_sensors_panel_and_websocket(hass: HomeAssistant, hass_ws_cl
     # A reload (unload + setup) keeps the panel, so an open page is not thrown out.
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert PANEL_URL in hass.data["frontend_panels"]
+    assert card in hass.data[DATA_EXTRA_MODULE_URL].urls
     assert await hass.config_entries.async_remove(entry.entry_id)
     assert PANEL_URL not in hass.data["frontend_panels"]
+    assert card not in hass.data[DATA_EXTRA_MODULE_URL].urls
 
 
 async def test_power_and_level_sensors_follow_the_mapping(hass: HomeAssistant) -> None:

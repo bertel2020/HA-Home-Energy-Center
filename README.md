@@ -105,6 +105,22 @@ Ist das Energie-Dashboard schon eingerichtet, schlägt die Seite die Zuordnung d
 
 Jede Angabe liegt in einer Kachel; ein Tipp öffnet ihre Felder in einem Dialog, *Übernehmen* behält die Änderung, *Abbrechen* verwirft sie, und gespeichert wird erst mit *Speichern* unten. Die Vorzeichen von Netz und Akku stehen im Dialog des jeweiligen Sensors, selten Gebrauchtes dort mit dabei: die Offline-Erkennung beim Netzzähler, maximale Abgabe und Wirkungsgrad von Akku und Balkonspeicher (bei diesem zum Beispiel 800 W und etwa 81 %) bei *Kapazität und Reserve*. Derselbe Zähler darf nur in einer Rolle stehen. Beim Speichern prüft Home Assistant Einheit und Existenz jeder Entität und lehnt einen Sensor ab, der schon in einer anderen Rolle steht, weil er sonst doppelt zählt. Danach lädt das Home Energy Center kurz neu. Werte von ausgeblendeten Feldern bleiben erhalten: Wer den Akku austrägt und später wieder einträgt, muss Kapazität und Reserve nicht neu eingeben.
 
+### Karte fürs Dashboard
+
+Die Integration bringt eine Karte mit, die ohne eigene Ressource auf jedem Dashboard bereitsteht: im Kartenauswahl-Dialog unter **Home Energy Center**. Sie zeigt eine von vier Ansichten, und ein Tipp öffnet die passende Seite im Panel:
+
+- `now`: der Satz aus dem Panel („Das Haus versorgt sich selbst mit 1,8 kW“), die Verteilung und PV, Speicher und Netz
+- `car`: Ladestand und Ziel, Abfahrt und was der Ladeplan vorhat, darunter die drei Kacheln *Aus*, *Intelligent* und *Sofort* wie im Reiter Auto (umschalten nur Admins, beim ersten Mal mit Rückfrage; `controls: false` blendet sie aus)
+- `today`: Photovoltaik, Netzbezug, Verbrauch und Einspeisung von heute bisher
+- `next`: was in den nächsten Stunden ansteht, mit dem wichtigsten Tipp
+
+```yaml
+type: custom:home-energy-center-card
+view: car
+```
+
+`title` ersetzt die Überschrift, `navigation_path` das Ziel beim Antippen. Farben und Schrift kommen aus dem Thema; die Energiefarben sind dieselben wie im Energie-Dashboard. In einer schmalen Spalte (Sections, halbe Breite) zeigt die Karte nur das Nötigste.
+
 **Wandtablet:** `/home-energy-center/fluss` zeigt die Übersicht ohne Reiter und Zahnrad. Der Knopf ⛶ am Energiefluss schaltet auf Vollbild. Die Tagesbilanz lässt sich als CSV mit Stundenwerten herunterladen.
 
 Voraussetzung ist Home Assistant 2025.1 oder neuer. Für den Verlauf brauchen die Sensoren eine `state_class`, sonst speichert Home Assistant keine Stundenwerte; das Panel nennt fehlende Sensoren.
