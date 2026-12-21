@@ -99,11 +99,22 @@ class PlanMixin:
             return []
         hours = self._history[2]["hours"]
         now = next((h for h in hours if h["kind"] == "now"), None)
+        # Several wallboxes: the sun the ones before this one plan with is not this one's.
+        taken: dict[Any, float] = {}
+        for box in self.hub.boxes:
+            if box is self:
+                break
+            for t, w in box.car_sun().items():
+                taken[t] = taken.get(t, 0.0) + w
+        tz = dt_util.get_default_time_zone()
         out = []
         for h in hours:
             if h["kind"] == "forecast" and "surplus" in h:
                 day = "today" if now and h["day"] == now["day"] else "tomorrow"
-                out.append(SurplusHour(h["t"], {"day": day, "hour": h["hour"]}, h["surplus"]))
+                surplus = h["surplus"]
+                if taken and (at := dt_util.parse_datetime(h["t"])) is not None:
+                    surplus = max(0.0, surplus - taken.get(at.astimezone(tz).replace(minute=0, second=0, microsecond=0), 0.0))
+                out.append(SurplusHour(h["t"], {"day": day, "hour": h["hour"]}, surplus))
         return out
 
 
@@ -291,6 +302,14 @@ class PlanMixin:
         out["now"] = self._want(out, below_min)
         self._last_why = out["now"]["why"]
         self._sched_state = out["state"]
+        return out
+
+    def cars_sun(self, key: str = "pv_kwh") -> dict[Any, float]:
+        """car_sun of every wallbox together: what the cars' plans take per hour."""
+        out: dict[Any, float] = {}
+        for box in self.hub.boxes:
+            for t, w in box.car_sun(key).items():
+                out[t] = out.get(t, 0.0) + w
         return out
 
     def car_sun(self, key: str = "pv_kwh") -> dict[Any, float]:

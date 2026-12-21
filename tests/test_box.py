@@ -211,3 +211,44 @@ async def test_a_further_wallbox_from_the_settings(fixed_time, hass: HomeAssista
     await hass.async_block_till_done()
     assert ("turn_off", "switch.wb2_charge") in calls
     assert [b.box_id for b in entry.runtime_data.boxes] == [""]
+
+
+def test_the_past_hours_count_every_wallbox_as_car() -> None:
+    from datetime import datetime, timezone
+
+    from custom_components.home_energy_center.history import _cars_at, _meter_roles, _power_ids, ev_pairs
+
+    conf = {"ev_power": "sensor.wallbox", "ev_energy": "sensor.wallbox_kwh",
+            "wallboxes": [{"id": "wb2", "ev_power": "sensor.wb2"}, {"id": "wb3", "ev_power": "sensor.wb3", "ev_energy": "sensor.wb3_kwh"}]}
+    t = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
+    means = {"sensor.wallbox": {t: 1000.0}, "sensor.wb2": {t: 2000.0}}
+    assert ev_pairs(conf) == [("sensor.wallbox_kwh", "sensor.wallbox"), (None, "sensor.wb2"), ("sensor.wb3_kwh", "sensor.wb3")]
+    assert _cars_at(conf, means, t, False) == 3000.0  # the third one has no value for the hour
+    assert _cars_at(conf, {}, t, False) is None
+    assert {"sensor.wb2", "sensor.wb3"} <= set(_power_ids(conf))
+    assert [(r.meter, r.power) for r in _meter_roles(conf) if r.role == "ev"] == [
+        ("sensor.wallbox_kwh", "sensor.wallbox"), ("sensor.wb3_kwh", "sensor.wb3")]
+
+
+async def test_the_second_wallbox_plans_with_the_sun_the_first_leaves(fixed_time, hass: HomeAssistant) -> None:  # noqa: F811
+    from homeassistant.util import dt as dt_util
+
+    entry, _calls = await _own_wallbox(hass)
+    co = entry.runtime_data
+    box = Wallbox(co, "wb2", OWN)
+    await box.async_load()
+    co.boxes.append(box)
+    tz = dt_util.get_default_time_zone()
+    hour = dt_util.now().replace(minute=0, second=0, microsecond=0) + dt_util.dt.timedelta(hours=2)
+    hours = [{"kind": "now", "day": hour.day, "hour": hour.hour - 2, "t": (hour - dt_util.dt.timedelta(hours=2)).isoformat()},
+             {"kind": "forecast", "day": hour.day, "hour": hour.hour, "t": hour.isoformat(), "surplus": 5000.0},
+             {"kind": "forecast", "day": hour.day, "hour": hour.hour + 1, "t": (hour + dt_util.dt.timedelta(hours=1)).isoformat(), "surplus": 1000.0}]
+    co._history = (None, None, {"hours": hours})
+    # The first one's plan takes 3 kWh of sun in the first hour and 2 kWh in the second.
+    co._car_plan = {"slots": [{"t": hour.isoformat(), "pv_kwh": 3.0},
+                              {"t": (hour + dt_util.dt.timedelta(hours=1)).isoformat(), "pv_kwh": 2.0}]}
+    assert [h.surplus_w for h in co._surplus_forecast()] == [5000.0, 1000.0]  # the first one: all of it
+    assert [h.surplus_w for h in box._surplus_forecast()] == [2000.0, 0.0]  # the second: what is left
+    box._car_plan = {"slots": [{"t": hour.isoformat(), "pv_kwh": 1.5, "grid_kwh": 0.5}]}
+    assert co.cars_sun() == {hour.astimezone(tz): 4500.0, (hour + dt_util.dt.timedelta(hours=1)).astimezone(tz): 2000.0}
+    assert co.cars_sun("grid_kwh") == {hour.astimezone(tz): 500.0}

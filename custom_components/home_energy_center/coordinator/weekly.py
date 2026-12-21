@@ -115,7 +115,7 @@ class WeeklyMixin:
             out["house"] = {k: period.get(k) for k in ("house_kwh", "pv_kwh", "self_sufficiency", "net_cost_eur", "savings_eur")}
         kwh = sun = cost = 0.0
         n = 0
-        for s in self.sessions.sessions:
+        for s in (s for box in self.boxes for s in box.sessions.sessions):  # every wallbox's car
             if start <= dt_util.as_local(datetime.fromisoformat(s["start"])) < end and not s.get("other"):
                 n += 1
                 kwh += s["kwh"]

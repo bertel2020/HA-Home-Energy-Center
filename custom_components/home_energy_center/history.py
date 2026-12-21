@@ -22,6 +22,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
+from .const import CONF_WALLBOXES
 from .const import (
     CONF_BATTERY_SOC_LIMIT,
     CONF_BALCONY_CAPACITY, CONF_BALCONY_EFFICIENCY, CONF_BALCONY_INVERT, CONF_BALCONY_MAX_DISCHARGE, CONF_BALCONY_MAX_SOC, CONF_BALCONY_RESERVE, CONF_BALCONY_SOC,
@@ -68,6 +69,19 @@ def _either(means: dict[str, Series], meter: str | None, power: str | None, t: d
     measured = means.get(power, {}).get(t) if power else None
     first, second = (counted, measured) if counters else (measured, counted)
     return first if first is not None else second
+
+
+def ev_pairs(conf: dict[str, Any]) -> list[tuple[str | None, str | None]]:
+    """(counter, power) of every wallbox, the first one first: the first one also with its counter
+    alone, the further ones with their power sensor (which they need)."""
+    first = [(conf.get(CONF_EV_ENERGY), conf.get(CONF_EV_POWER))] if conf.get(CONF_EV_ENERGY) or conf.get(CONF_EV_POWER) else []
+    return first + [(b.get(CONF_EV_ENERGY), b[CONF_EV_POWER]) for b in conf.get(CONF_WALLBOXES) or [] if b.get(CONF_EV_POWER)]
+
+
+def _cars_at(conf: dict[str, Any], means: dict[str, Series], t: datetime, counters: bool) -> float | None:
+    """What all wallboxes drew in the hour; None when none of them is known."""
+    known = [w for meter, power in ev_pairs(conf) if (w := _either(means, meter, power, t, counters)) is not None]
+    return sum(known) if known else None
 
 
 def _pv_meter(conf: dict[str, Any], pv_id: str) -> str | None:
@@ -124,7 +138,7 @@ def _inputs_at(conf: dict[str, Any], means: dict[str, Series], t: datetime, *, c
         bank_pv=bank_pv(conf),
         battery=_neg(battery, conf.get(CONF_BATTERY_INVERT, False)),
         battery_soc=get(conf.get(CONF_BATTERY_SOC)),
-        ev=_either(means, conf.get(CONF_EV_ENERGY), conf.get(CONF_EV_POWER), t, counters),
+        ev=_cars_at(conf, means, t, counters),
         ev_soc=get(conf.get(CONF_EV_SOC)),
         consumers={e: _either(means, meters.get(e), e, t, counters) for e in conf.get(CONF_CONSUMERS, [])},
         house_meter=get(conf.get(CONF_HOUSE_POWER)),
@@ -653,8 +667,8 @@ def _car_note(hours: list[dict[str, Any]], car_at: dict[datetime, tuple[float, f
 
 
 def _power_ids(conf: dict[str, Any]) -> list[str]:
-    ids = [conf.get(CONF_GRID_POWER), conf.get(CONF_BATTERY_POWER), bank_power(conf), conf.get(CONF_EV_POWER)]
-    ids += all_pv(conf) + conf.get(CONF_CONSUMERS, [])
+    ids = [conf.get(CONF_GRID_POWER), conf.get(CONF_BATTERY_POWER), bank_power(conf)]
+    ids += [power for _, power in ev_pairs(conf) if power] + all_pv(conf) + conf.get(CONF_CONSUMERS, [])
     return [i for i in dict.fromkeys(ids) if i]
 
 
@@ -687,8 +701,9 @@ def _meter_roles(conf: dict[str, Any]) -> list[Role]:
     for pv in all_pv(conf):
         if meter := (extras.get(pv) or {}).get("energy"):
             roles.append(Role(meter, pv, "pv", False))
-    if meter := conf.get(CONF_EV_ENERGY):
-        roles.append(Role(meter, conf.get(CONF_EV_POWER), "ev", True))
+    for meter, power in ev_pairs(conf):
+        if meter:
+            roles.append(Role(meter, power, "ev", True))
     devices = conf.get(CONF_CONSUMER_METERS) or {}
     for device in conf.get(CONF_CONSUMERS, []):
         if meter := devices.get(device):
@@ -1282,8 +1297,8 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     soc_now, bank_soc_now = (coordinator.inputs.battery_soc, coordinator.inputs.bank_soc) if coordinator.inputs else (None, None)
     shift = await async_temperature_shift(hass, coordinator, means, now, tz)
     args = (coordinator.settings(), means, forecast, now, tz, price_at, coordinator.feed_in_function(), soc_now, bank_soc_now,
-            await coordinator.async_bank_forecast(), snow, shift, coordinator.car_sun(), coordinator.bat_first(),
-            coordinator.car_sun("grid_kwh"), coordinator.car_help(), coordinator.plan_devices())
+            await coordinator.async_bank_forecast(), snow, shift, coordinator.cars_sun(), coordinator.bat_first(),
+            coordinator.cars_sun("grid_kwh"), coordinator.car_help(), coordinator.plan_devices())
     result = build_timeline(*args, appliances=runs)
     if runs:
         # The sun the car and the appliances plan with stays the sun before any appliance run:
