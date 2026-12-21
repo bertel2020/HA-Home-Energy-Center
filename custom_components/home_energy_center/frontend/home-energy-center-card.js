@@ -112,6 +112,7 @@ a{color:inherit;text-decoration:none}
 .rest{margin:0;color:var(--secondary-text-color);font-size:13.5px}
 .tip.first{margin-top:0;padding-top:0;border-top:0}
 .ctl.alone{padding:12px 16px}
+.panels{display:grid}.panels>div{grid-area:1/1;min-width:0}.panels>.off{visibility:hidden}
 .tabbar{display:flex;align-items:center;gap:4px;padding:0 4px 0 8px;border-bottom:1px solid var(--divider-color)}
 .tabbar .tt{font-weight:500;font-size:15px;padding:0 8px;white-space:nowrap}
 .tabs{display:flex;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
@@ -255,10 +256,10 @@ class HomeEnergyCenterCard extends shared(HTMLElement) {
 
   // ---------- frame ----------
 
-  // The view on screen: the one of the card, or the open tab.
+  // The view being drawn: the one of the card, or under tabs the panel at hand (else the open tab).
   _cur() {
     const c = this._config;
-    return c.view === "tabs" ? c.views[this._tab] ?? c.views[0] : c.view;
+    return c.view === "tabs" ? this._rv ?? c.views[this._tab] ?? c.views[0] : c.view;
   }
 
   _href() {
@@ -286,6 +287,7 @@ class HomeEnergyCenterCard extends shared(HTMLElement) {
     else if (!d) body = this._empty("info", t("card.error"), esc(this._storeErr));
     else if (d.loaded === false) body = this._empty("house", t("card.starting"), esc(t("card.startingSub")));
     else if (d.configured === false) body = this._empty("info", t("card.notSetUp"), `<a class="l" href="/config/integrations/integration/home_energy_center">${esc(t("card.toIntegrations"))}</a>`);
+    else if (v === "tabs") body = this._config.views.map((x) => { this._rv = x; try { return this._view(x); } finally { this._rv = null; } });
     else body = this._view(this._cur());
     if (v === "tabs") body = this._tabs(body);
     // Keep the focus on a mode button or a tab across the re-render a live message brings. The ha-card
@@ -344,13 +346,18 @@ class HomeEnergyCenterCard extends shared(HTMLElement) {
   }
 
   // Several views in one card: a row of tabs, the open view below; the arrow opens it in the panel.
+  // Every tab's view is drawn, all in the same grid cell with only the open one visible: the card
+  // keeps the height of the tallest, so switching does not move the cards below.
   _tabs(inner) {
     const c = this._config;
-    const tabs = c.views.map((v, i) => `<button type="button" role="tab" id="hect${i}" data-tab="${i}" aria-selected="${i === this._tab}" aria-controls="hecp" tabindex="${i === this._tab ? 0 : -1}">${esc(t(`card.tab.${v}`))}</button>`).join("");
+    const tabs = c.views.map((v, i) => `<button type="button" role="tab" id="hect${i}" data-tab="${i}" aria-selected="${i === this._tab}" aria-controls="hecp${Array.isArray(inner) ? i : ""}" tabindex="${i === this._tab ? 0 : -1}">${esc(t(`card.tab.${v}`))}</button>`).join("");
+    const panels = Array.isArray(inner)
+      ? `<div class="panels">${inner.map((h, i) => `<div role="tabpanel" id="hecp${i}" aria-labelledby="hect${i}"${i === this._tab ? "" : ' class="off" inert'}>${h}</div>`).join("")}</div>`
+      : `<div role="tabpanel" id="hecp" aria-labelledby="hect${this._tab}">${inner}</div>`;
     const title = c.title ? `<span class="tt">${esc(c.title)}</span>` : "";
     return `<div class="tabbar">${title}<div class="tabs" role="tablist" aria-label="${esc(c.title || t("card.views"))}">${tabs}</div>`
       + `<a class="go open" href="${esc(this._href())}" data-nav aria-label="${esc(t("card.openPanel", { v: t(TITLE[this._cur()]) }))}">${uiIcon("chev", 18)}</a></div>`
-      + `<div role="tabpanel" id="hecp" aria-labelledby="hect${this._tab}">${inner}</div>`;
+      + panels;
   }
 
   _link(inner, cls = "", style = "") {
