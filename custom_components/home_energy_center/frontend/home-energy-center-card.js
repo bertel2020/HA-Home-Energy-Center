@@ -95,13 +95,13 @@ a{color:inherit;text-decoration:none}
 .kpi .sub{font-size:11.5px;color:var(--secondary-text-color)}
 .own{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:10px;font-size:13px;color:var(--secondary-text-color)}
 .own .mini{width:auto;flex:1 1 80px;margin:0}.own b{color:var(--primary-text-color);font-weight:500}
-.tl{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.tl li{display:grid;grid-template-columns:12px 72px 1fr;gap:8px;align-items:baseline;font-size:13.5px}
+.tl{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:8px auto 1fr;gap:8px;align-items:baseline;font-size:13.5px}
+.tl li{display:contents}
 .tl li i{width:8px;height:8px;border-radius:50%;align-self:center}
-.tl li time{color:var(--secondary-text-color);font-variant-numeric:tabular-nums}
+.tl li time{color:var(--secondary-text-color);font-variant-numeric:tabular-nums;white-space:nowrap}
 .tip{display:flex;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--divider-color);font-size:13px}
 .tip svg{flex:none;color:color-mix(in srgb,var(--hec-pv) 75%,var(--primary-text-color));margin-top:1px}
-.tip b{font-weight:500}
+.tip b{display:block;font-weight:500}
 .rest{margin:0;color:var(--secondary-text-color);font-size:13.5px}
 .sk{border-radius:6px;background:var(--hec-soft)}
 .empty{display:flex;gap:10px;align-items:flex-start;color:var(--secondary-text-color);font-size:13.5px}
@@ -127,7 +127,7 @@ dialog.ask .btn:focus-visible{outline:2px solid var(--primary-color);outline-off
   .kpis{grid-template-columns:1fr;gap:0}.kpi{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:4px 0;background:none;border-radius:0}
   .kpi b{font-size:15px;margin:0}.own{margin-top:6px}
   .lead{font-size:15px}
-  .tl li{grid-template-columns:10px 1fr;gap:0 8px}.tl li i{grid-row:1}.tl li time,.tl li span{grid-column:2}
+  .tl{grid-template-columns:1fr}.tl li{display:grid;grid-template-columns:10px 1fr;gap:0 8px}.tl li time{white-space:normal}.tl li i{grid-row:1}.tl li time,.tl li span{grid-column:2}
 }`;
 
 class HomeEnergyCenterCard extends shared(HTMLElement) {
