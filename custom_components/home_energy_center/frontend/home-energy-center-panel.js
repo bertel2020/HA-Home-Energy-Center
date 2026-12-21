@@ -3611,11 +3611,13 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     const p = h.heat_pump;
     if (p) {
       // SG-Ready: what state it is in and why, and the hours of today it is raised or blocked in.
+      // Its lists hold tomorrow's hours too (for the plan): here those of today.
+      const today = (list) => (list || []).filter((x) => this._sameDay(new Date(x), new Date()));
       const hours = (list) => list.slice(0, 8).map(hm).join(", ");
       const state = !p.on ? t("house.hp.offText") : t(`house.hp.s${p.state}`) + (p.why ? ` ${t(`house.hp.why.${p.why}`)}` : "");
       html += `<div class="bank">${head("house.hp.title", p.on)}<p>${esc(state)}</p>`
-        + (p.on && p.cheap?.length ? `<p>${esc(t("house.hp.cheap", { list: hours(p.cheap) }))}</p>` : "")
-        + (p.on && p.dear?.length ? `<p>${esc(t("house.hp.dear", { list: hours(p.dear) }))}</p>` : "")
+        + (p.on && today(p.cheap).length ? `<p>${esc(t("house.hp.cheap", { list: hours(today(p.cheap)) }))}</p>` : "")
+        + (p.on && today(p.dear).length ? `<p>${esc(t("house.hp.dear", { list: hours(today(p.dear)) }))}</p>` : "")
         + (p.foreign?.length ? `<p class="warn">${esc(t("house.hp.foreign"))}</p>` : "")
         + button("heat_pump", p.on) + "</div>";
     }
@@ -4509,7 +4511,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       return { ev, hrs, name, row: this._carRow(rows, hrs, ev, name) };
     }).filter((c) => c.hrs.length);
     const carRow = { html: cars.map((c) => c.row.html).join("") };
-    const sun = this._sunWindow(rows), devRow = this._devRow(rows), apRow = this._apLane(rows), batRow = this._batLane(rows);
+    const sun = this._sunWindow(rows), devRow = this._devRow(rows), apRow = this._apLane(rows), batRow = this._batLane(rows), hpRow = this._hpLane(rows);
     const carTip = (i) => cars.filter((c) => c.row.kwh[i] > 0.05).map((c) => ` · ${c.name || t("ahead.car")} ${this._kwh(c.row.kwh[i], 1)}`).join("");
     // What a poor day brings of the forecast (about one day in five): only where it is clearly less.
     const poor = f.poor_share != null && f.poor_share < 0.95 ? f.poor_share : null;
@@ -4526,7 +4528,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       low: poor ? rows.map(({ e, s }) => (s && e.kind === "forecast" ? (s.pv_total || 0) * poor / 1000 : null)) : null,
       ticks: mid > 0 ? [{ i: mid, label: "" }] : [],
       tip: (i) => lab(rows[i].e) + (prices[i] != null ? `, ${this._ct(prices[i])}` : "") + carTip(i)
-        + (devRow.on[i].length ? ` · ${devRow.on[i].join(", ")}` : "") + (apRow.on[i].length ? ` · ${apRow.on[i].join(", ")}` : "") + (batRow.on[i] ? ` · ${batRow.name} ${this._kwh(batRow.on[i], 1)}` : ""),
+        + (devRow.on[i].length ? ` · ${devRow.on[i].join(", ")}` : "") + (apRow.on[i].length ? ` · ${apRow.on[i].join(", ")}` : "") + (batRow.on[i] ? ` · ${batRow.name} ${this._kwh(batRow.on[i], 1)}` : "") + (hpRow.on[i] ? ` · ${t("house.hp.title")} ${t(`ahead.hp.${hpRow.on[i]}`, { s: "" }).trim()}` : ""),
     }) : "";
     // Price per hour as a row under the bars, named on the left: the cheapest window green, its
     // cheapest and dearest hour with their price.
@@ -4574,7 +4576,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       + (cw && dear ? this._stat(t("ahead.dear"), span(dear[0], dear[1]), `${dayOf(dear[0])}, Ø ${this._ct(dear[2])}`, "", { ic: "euro", c: "warnc" }) : "")
       + devRow.stat;
     this._put(box, `<div class="chead"><div class="cttl"><h3>${esc(t("ahead.title"))}</h3><p class="csub">${esc(t("ahead.sub"))}</p></div>${info(t("tl.note.fc", { solar: f.has_solar_forecast, days: f.profile_days }) + this._tempNote(f) + this._calNote(f), t("ahead.about"))}</div>`
-      + (pband || carRow.html || devRow.html || apRow.html || batRow.html ? chart.replace('<div class="axis pos">', carRow.html + batRow.html + apRow.html + devRow.html + pband + '<div class="axis pos">') : chart)
+      + (pband || carRow.html || devRow.html || apRow.html || batRow.html || hpRow.html ? chart.replace('<div class="axis pos">', carRow.html + batRow.html + apRow.html + devRow.html + hpRow.html + pband + '<div class="axis pos">') : chart)
       + (stats ? `<div class="stats">${stats}</div>` : ""));
     this._untangle(box);
   }
@@ -4698,7 +4700,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
   // tile for tomorrow, else for today.
   _devRow(rows) {
     const n = rows.length, on = rows.map(() => []), out = { on, html: "", stat: "" };
-    const runs = (this._hist?.device_runs || []).map((r) => ({ ...r, at: new Set(r.hours) }));
+    const runs = (this._hist?.device_runs || []).filter((r) => r.id !== "heat_pump").map((r) => ({ ...r, at: new Set(r.hours) }));
     const idx = runs.map((r) => rows.map(({ e }, i) => (r.at.has(e.t) ? i : -1)).filter((i) => i >= 0));
     if (n < 2 || !idx.some((x) => x.length)) return out;
     const COLORS = ["#c0587e", "#e07b39", "#9a7a2e", "#5b7fa8"];
@@ -4724,6 +4726,28 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     const day = byDay.tomorrow ? "tomorrow" : byDay.today ? "today" : Object.keys(byDay)[0];
     const x = byDay[day];
     if (x) out.stat = this._stat(t("ahead.devs", { day: t(`dayl.${day}`) }), this._kwh(x.kwh, 1), t("ahead.devSun", { list: x.parts.join(", ") }), "devw", { ic: "plug", c: "warnc" });
+    return out;
+  }
+
+  // The heat pump as a lane under the devices: per hour what its control will do, in its order:
+  // blocked in a dear hour, raised in a cheap one, raised on the sun the forecast leaves after the car and the devices.
+  _hpLane(rows) {
+    const n = rows.length, on = new Array(n).fill(""), out = { on, html: "" }, p = this._data.house?.heat_pump;
+    if (n < 2 || !p?.on) return out;
+    const hour = (v) => Math.floor(new Date(v).getTime() / 3600000), set = (list) => new Set((list || []).map(hour));
+    const dear = set(p.dear), cheap = set(p.cheap), sun = set((this._hist?.device_runs || []).find((r) => r.id === "heat_pump")?.hours);
+    rows.forEach(({ e }, i) => { const h = hour(e.t); on[i] = dear.has(h) ? "dear" : cheap.has(h) ? "cheap" : sun.has(h) ? "sun" : ""; });
+    const bl = [];
+    on.forEach((k, i) => { if (!k) return; const w = bl[bl.length - 1]; if (w && w[1] === i && w[2] === k) w[1] = i + 1; else bl.push([i, i + 1, k]); });
+    if (!bl.length) return out;
+    const col = { dear: "var(--grid)", cheap: "var(--ok)", sun: "var(--pv)" };
+    const span = ([a, z]) => t("ahead.hours", { a: rows[a].e.hour, b: (rows[z - 1].e.hour + 1) % 24 });
+    const bars = bl.map(([a, z, k]) => `<i style="left:${(a / n * 100).toFixed(2)}%;width:${((z - a) / n * 100).toFixed(2)}%;background:${col[k]}"></i>`).join("");
+    const labels = bl.map(([a, z, k]) => {
+      const e = z / n > 0.6 && a / n > 0.3;
+      return `<span class="cl${e ? " e" : ""}" style="color:${col[k]}" ${laneEdges(a / n, z / n, e)}>${esc(t(`ahead.hp.${k}`, { s: span([a, z]) }))}</span>`;
+    }).join("");
+    out.html = `<div class="dlanes" role="img" aria-label="${esc(t("ahead.hpRow"))}"><div class="dband"><span class="pbl">${esc(t("house.hp.title"))}</span>${bars}${labels}</div></div>`;
     return out;
   }
 

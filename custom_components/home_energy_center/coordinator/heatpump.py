@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.util import dt as dt_util
@@ -38,13 +38,13 @@ class HeatPumpMixin:
     def _hp_power(self) -> float:
         return float(self.conf.get(CONF_HP_POWER) or DEFAULT_HP_POWER)
 
-    def _hp_hours(self) -> tuple[set[datetime], set[datetime]]:
-        """Today's cheapest hours to raise in and dearest to block in, by the hourly prices."""
+    def _hp_hours(self, day: str | None = None) -> tuple[set[datetime], set[datetime]]:
+        """A day's cheapest hours to raise in and dearest to block in, by the hourly prices; today without a day."""
         c = self.conf
         hist = self._history[2] if self._history else None
         if not hist or not hist.get("tariff_dynamic"):
             return set(), set()
-        today = dt_util.now().date().isoformat()
+        today = day or dt_util.now().date().isoformat()
         prices = [(datetime.fromisoformat(h["t"]), h["price"]) for h in hist.get("hours") or []
                   if h.get("day") == today and h.get("price") is not None]
         cheap = pick_hours(prices, int(c.get(CONF_HP_CHEAP_H) or 0)) if c.get(CONF_HP_BOOST) else set()
@@ -109,9 +109,11 @@ class HeatPumpMixin:
             self.sched["hp_why"] = why  # still raised, now for another reason
         state = self._hp_state()
         self.tally_heat_pump(state, now)
+        # Tomorrow's hours too, as they will be chosen then (with its whole day of prices, once they are known).
+        cheap2, dear2 = self._hp_hours((dt_util.now() + timedelta(days=1)).date().isoformat())
         self._hp_view = {
             "state": state, "why": self.sched.get("hp_why") if state != NORMAL else None,
-            "cheap": sorted(t.isoformat() for t in cheap if t >= hour), "dear": sorted(t.isoformat() for t in dear if t >= hour),
+            "cheap": sorted(t.isoformat() for t in cheap | cheap2 if t >= hour), "dear": sorted(t.isoformat() for t in dear | dear2 if t >= hour),
         }
 
     def heat_pump_view(self) -> dict[str, Any]:

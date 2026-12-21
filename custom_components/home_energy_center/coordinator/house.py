@@ -13,7 +13,7 @@ from homeassistant.util import dt as dt_util
 from ..const import (
     CONF_BATTERY_SOC_LIMIT,
     CONF_BATTERY_CHARGE_MAX_SOC, CONF_BATTERY_CHARGE_POWER, CONF_BATTERY_GRID_CHARGE, CONF_BATTERY_LOCK, CONF_BATTERY_POWER,
-    CONF_BATTERY_HOLD, CONF_BATTERY_RESERVE, CONF_BATTERY_SPREAD, CONF_HP_BLOCK, CONF_HP_BOOST, CONF_EV_CAR_LIMIT, CONF_EV_POWER, CONF_EV_START_DELAY, DEFAULT_EV_START_DELAY, CONF_SWITCH_DEVICES, CONF_SWITCHED, DEFAULT_BATTERY_CHARGE_POWER,
+    CONF_BATTERY_HOLD, CONF_BATTERY_RESERVE, CONF_BATTERY_SPREAD, CONF_HP_BLOCK, CONF_HP_BOOST, CONF_HP_SUN, CONF_EV_CAR_LIMIT, CONF_EV_POWER, CONF_EV_START_DELAY, DEFAULT_EV_START_DELAY, CONF_SWITCH_DEVICES, CONF_SWITCHED, DEFAULT_BATTERY_CHARGE_POWER,
     DEFAULT_BATTERY_RESERVE, DEFAULT_BATTERY_SPREAD_CT, DEFAULT_DEVICE_MIN_OFF, DEFAULT_DEVICE_MIN_ON,
 )
 from ..charger import IDLE_W
@@ -477,12 +477,16 @@ class HouseMixin:
         ]
 
     def plan_devices(self) -> list[dict[str, Any]]:
-        """The switched devices the forecast lets run, in their order; none while the automation is off."""
-        if not self.house_devices_possible or not self.sched.get("house_dev_on"):
-            return []
-        return [{"id": e, "name": self.label_of(e), "need_w": float(x["power"]), "before_car": bool(x.get("before_car"))}
-                for e in self.conf.get(CONF_SWITCHED) or []
-                if (x := self._device_conf(e)).get("power") and f"dev:{e}" not in self._house_skip]
+        """The switched devices the forecast lets run, in their order; none while the automation is off.
+        Last the heat pump when it may be raised on the sun ("heat_pump"), as the live control lets it."""
+        out = [{"id": e, "name": self.label_of(e), "need_w": float(x["power"]), "before_car": bool(x.get("before_car"))}
+               for e in self.conf.get(CONF_SWITCHED) or []
+               if (x := self._device_conf(e)).get("power") and f"dev:{e}" not in self._house_skip] \
+            if self.house_devices_possible and self.sched.get("house_dev_on") else []
+        c = self.conf
+        if self.sched.get("house_hp_on") and c.get(CONF_HP_BOOST) and c.get(CONF_HP_SUN) and "hp:boost" not in self._house_skip:
+            out.append({"id": "heat_pump", "name": "heat_pump", "need_w": self._hp_power(), "before_car": False})
+        return out
 
     def _house_payload(self) -> dict[str, Any] | None:
         if not (self.house_battery_possible or self.house_devices_possible or self.heat_pump_possible):

@@ -129,3 +129,14 @@ async def test_the_contacts_are_checked(hass: HomeAssistant, hass_ws_client) -> 
     assert (await save({"hp_block": "switch.sg1", "hp_boost": "switch.sg1"}))["errors"] == {"hp_boost": "duplicate"}
     assert (await save({"hp_boost": "switch.nope"}))["errors"] == {"hp_boost": "entity_not_found"}
     assert (await save({"hp_block": "switch.sg1", "hp_dear_h": 2, "hp_throttle": True}))["ok"] is True
+
+
+async def test_the_forecast_raises_it_on_the_sun_after_the_devices(hass: HomeAssistant) -> None:
+    co, _calls = await _setup(hass)
+    # Raised on the sun: the forecast has it last, after the switched devices, with its power.
+    assert co.plan_devices() == [{"id": "heat_pump", "name": "heat_pump", "need_w": 1500.0, "before_car": False}]
+    co.sched["house_hp_on"] = False
+    assert co.plan_devices() == []
+    co.sched["house_hp_on"] = True
+    co._house_skip["hp:boost"] = "switch.sg2"  # someone else switched the raise: theirs
+    assert co.plan_devices() == []
