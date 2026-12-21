@@ -184,7 +184,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "next.bal.reserve": "Balcony storage reaches its reserve", "next.bal.full": "Balcony storage is full",
   "next.reserve": "Battery reaches its reserve, then power comes from the grid", "next.full": "Battery is full",
   "next.surplus": ({ b, x }) => `Solar surplus until ${b}, up to ${x}`, "next.sunset": "Solar stops producing", "next.sunrise": "Solar starts producing again",
-  "next.cheap": ({ b, x }) => `Cheapest power until ${b}, ${x} on average`, "next.ev": "The car is fully charged",
+  "next.cheap": ({ b, x }) => `Cheapest power until ${b}, ${x} on average`, "next.ev": "The car is fully charged", "next.evAt": ({ n }) => `${n} is fully charged`, "next.carAt": ({ b }) => `Car at ${b}`,
 
   "tl.play": "Play history", "tl.stop": "Pause history", "tl.hour": "Hour in history", "tl.about": "About this hour", "tl.back": "Back to now",
   "tl.live": "Now, live", "tl.fc": ", forecast",

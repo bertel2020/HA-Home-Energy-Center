@@ -190,7 +190,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "next.bal.reserve": "Balkonspeicher erreicht die Reserve", "next.bal.full": "Balkonspeicher ist voll",
   "next.reserve": "Akku erreicht die Reserve, danach kommt der Strom aus dem Netz", "next.full": "Akku ist voll",
   "next.surplus": ({ b, x }) => `Sonnenüberschuss bis ${b}, bis zu ${x}`, "next.sunset": "Die Sonne liefert keinen Strom mehr", "next.sunrise": "Die Sonne liefert wieder Strom",
-  "next.cheap": ({ b, x }) => `Günstigster Strom bis ${b}, im Mittel ${x}`, "next.ev": "Das Auto ist fertig geladen",
+  "next.cheap": ({ b, x }) => `Günstigster Strom bis ${b}, im Mittel ${x}`, "next.ev": "Das Auto ist fertig geladen", "next.evAt": ({ n }) => `${n} ist fertig geladen`, "next.carAt": ({ b }) => `Auto an ${b}`,
 
   // ---------- timeline ----------
   "tl.play": "Verlauf abspielen", "tl.stop": "Verlauf anhalten", "tl.hour": "Stunde im Verlauf", "tl.about": "Über diese Stunde", "tl.back": "Zurück zu jetzt",

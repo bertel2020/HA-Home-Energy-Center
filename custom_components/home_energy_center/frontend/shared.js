@@ -149,11 +149,12 @@ export const shared = (Base) => class extends Base {
     // Cheapest hours of a dynamic tariff.
     const ch = h.price_curve?.cheap;
     if (ch && ch.end > ni && ch.start <= end) add(Math.max(ch.start, ni), "ok", t("next.cheap", { b: t("hour", { h: (H[ch.end - 1].hour + 1) % 24 }), x: this._ct(ch.avg) }));
-    // Car: end of the charging plan.
-    const sc = d.ev?.schedule, lastEnd = sc?.ready_by && sc.state === "ok" ? sc.plan?.last_end : null;
-    if (lastEnd) {
-      const at = new Date(lastEnd), k = at.getTime();
-      if (k > Date.now() && k <= ms(end)) add(0, "ev", t("next.ev"), (this._sameDay(at, new Date()) ? "" : `${t("dayl.tomorrow")} `) + at.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone: this._haTz() }), k);
+    // Cars: end of each charging plan; with several wallboxes named by theirs.
+    for (const ev of d.evs || (d.ev ? [d.ev] : [])) {
+      const sc = ev.schedule, lastEnd = sc?.next && sc.state === "ok" ? sc.plan?.last_end : null; // planned towards a departure
+      if (!lastEnd) continue;
+      const at = new Date(lastEnd), k = at.getTime(), text = !d.evs ? t("next.ev") : t("next.evAt", { n: ev.box_name ? t("next.carAt", { b: ev.box_name }) : ev.name || t("n.car") });
+      if (k > Date.now() && k <= ms(end)) add(0, "ev", text, (this._sameDay(at, new Date()) ? "" : `${t("dayl.tomorrow")} `) + at.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone: this._haTz() }), k);
     }
     // Appliances with a start window: planned starts, ones to start by hand, the end of a run.
     const until = ms(end) + 3600e3, clock = (k) => {
