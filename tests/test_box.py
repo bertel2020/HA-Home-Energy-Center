@@ -73,3 +73,35 @@ async def test_a_further_wallbox_keeps_its_own_state_and_shares_the_house(fixed_
     assert box.sched["mode"] == "now" and co.sched["mode"] == mode
     assert ("set_value", "number.wb2_current", 16) in calls and ("turn_on", "switch.wb2_charge", None) in calls
     assert not [c for c in calls if len(c) == 3 and c[1] in ("number.wb_current", "switch.wb_charge")]
+
+
+async def test_the_second_wallbox_gets_what_the_first_leaves(fixed_time, hass: HomeAssistant) -> None:  # noqa: F811
+    entry, _calls = await _own_wallbox(hass, grid_limit=20, grid_throttle="binary_sensor.throttle")
+    co = entry.runtime_data
+    box = Wallbox(co, "wb2", OWN)
+    await box.async_load()
+    hass.states.async_set("sensor.wb2", "0", W)
+    hass.states.async_set("binary_sensor.wb2_plugged", "on")
+    hass.states.async_set("number.wb2_current", "6", AMPS)
+    hass.states.async_set("switch.wb2_charge", "off")
+    await hass.async_block_till_done()
+    box.observe(co.data)
+    alone = (box._tune_charger()[0], box.load_amps(3, 6), co.load_amps(3, 6))
+    assert box._shared() == (0.0, 0.0, 0.0)  # not yet one of the wallboxes: as alone
+
+    co.boxes.append(box)
+    # The first one draws 11 kW and decided on 16 A on three phases (11 kW), 4 kW of it from the grid.
+    co._claim = (11040.0, 4000.0)
+    sun, room, grid = box._shared()
+    assert sun == 11000.0 - 11040.0 and room == 40.0 and grid == 4000.0
+    assert box._tune_charger()[0] == alone[0] + sun
+    assert box.load_amps(3, 6) <= alone[1] and co.load_amps(3, 6) == alone[2]  # the first one as before
+    # The first one's sun: the second wallbox draws nothing, so nothing to add.
+    assert co._shared() == (0.0, 0.0, 0.0)
+
+    # §14a: 4.2 kW for the house, the first one took 4 kW of it from the grid.
+    hass.states.async_set("binary_sensor.throttle", "on")
+    assert co.throttle_amps(3, 0) == 6 and box.throttle_amps(3, 0) == 0
+    # A wallbox someone else drives is house load: it takes nothing of the others' share.
+    co.sched["foreign"] = {"what": "current", "at": "x"}
+    assert box._shared() == (0.0, 0.0, 0.0)

@@ -405,6 +405,11 @@ class HouseMixin:
         return Car(by_sun=by_sun, w=inp.ev or 0.0, wants=by_sun and not done and self.ev_connected() is not False,
                    min_w=self.ev_min_pv_kw() * 1000, max_w=self.ev_max_kw() * 1000)
 
+    def _cars_for_devices(self) -> list[Car]:
+        """Every wallbox's car, in their order; a wallbox the Energy Center does not drive counts as
+        house load like any other."""
+        return [b._car_for_devices() for b in self.boxes]
+
     async def _async_house_devices(self, now: float) -> None:
         ids: list[str] = self.conf.get(CONF_SWITCHED) or []
         records = self._house_records()
@@ -432,7 +437,7 @@ class HouseMixin:
         if snap is None or self.inputs.grid is None:  # no meter: nothing is surplus
             want = {d.key: False for d in devices}
         else:
-            want = allocate(-self.inputs.grid, snap.battery_discharge or 0.0, devices, self._car_for_devices())
+            want = allocate(-self.inputs.grid, snap.battery_discharge or 0.0, devices, self._cars_for_devices())
         for eid, wanted in want.items():
             if self._house_want.get(eid, (None, 0.0))[0] != wanted:
                 self._house_want[eid] = (wanted, now)

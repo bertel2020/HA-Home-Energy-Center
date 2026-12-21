@@ -17,6 +17,7 @@ from ..const import (
     CONF_EV_POWER, CONF_PV_EXTRAS, CONF_EV_ON_STOP, CONF_EV_FAILSAFE, DEFAULT_EV_ON_STOP, FAILSAFE_TIMEOUT_S, FAILSAFE_BEAT_S,
     START_GRACE_S, CONF_BALCONY_MODE, CONF_BALCONY_OUTPUT, CONF_GRID_LIMIT,
 )
+from ..share import Draw, grid_used, room_used, sun_extra
 from ..charger import CHARGING_W, SETTLE_S, VOLTS, Decision, available_w, failsafe_args, fallback, max_amps
 from ..homecontrol import LoadCap
 from ..roles import bank_power
@@ -542,6 +543,9 @@ class WallboxMixin:
                 phases=phases, min_a=min_a, max_a=int(max(min_a, min(max_a, cap))), is_on=bool(is_on), full=full,
             )
             d = self._hold_to_limit(d, cap, min_a, max_a, grid_cap < load_cap)
+            # What it takes, for the wallboxes after it: all of it, and what of that the sun does not give.
+            claim = d.amps * VOLTS * phases if d.on else 0.0
+            self._claim = (claim, max(0.0, claim - max(0.0, avail or 0.0)))
             over = failed = False  # the wallbox would charge with more than it may; setting it failed
             if d.on and not no_current and not conflict:
                 amps = self._number(cur_id)
@@ -636,7 +640,23 @@ class WallboxMixin:
             # No reading while it charges: what it was told to take. Counted as nothing, the car's own
             # use would look like missing sun and stop the charge again and again.
             ev = (self._number(c.get(CONF_EV_CURRENT)) or 0.0) * VOLTS * self.phases_now()
-        return available_w(ev, inp.grid, inp.battery, self.battery_helps(), bank, self.bank_helps()), full
+        avail = available_w(ev, inp.grid, inp.battery, self.battery_helps(), bank, self.bank_helps())
+        return (None if avail is None else avail + self._shared()[0]), full
+
+    def _driven(self) -> bool:
+        """The Energy Center drives this wallbox now: its draw belongs to the sun the wallboxes share."""
+        return bool(self.own_control and not self.dry and not self.sched.get("foreign") and self.ev_connected() is not False)
+
+    def _shared(self) -> tuple[float, float, float]:
+        """What the other wallboxes change for this one: (sun to add, load room taken, §14a allowance
+        taken). Alone, all 0."""
+        boxes = self.hub.boxes
+        if len(boxes) < 2:
+            return 0.0, 0.0, 0.0
+        draws = [Draw(ev_w=(b.inputs.ev if b.inputs is not None else None) or 0.0, claim_w=b._claim[0], grid_w=b._claim[1],
+                      driven=b._driven()) for b in boxes]
+        me = boxes.index(self)
+        return sun_extra(draws, me), room_used(draws, me), grid_used(draws, me)
 
     def _hold_to_limit(self, d: Decision, cap: float, min_a: int, max_a: int, throttle: bool = False) -> Decision:
         """Stop a charge the load limit (or the grid operator, ``throttle``) leaves no room for, and note what it holds back."""

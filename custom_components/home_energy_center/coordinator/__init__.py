@@ -147,7 +147,8 @@ class HomeEnergyCenterCoordinator(
         }
         # The first wallbox's memory: the coordinator is that wallbox (further ones: box.Wallbox).
         init_car_state(self, hass)
-        self.boxes: list[Any] = [self]
+        self.hub = self
+        self.boxes: list[Any] = [self]  # in their order: the first one gets the sun first
         self.box_id = ""
         self._hp_counted: float | None = None  # monotonic time the heat pump was last counted
         self._history_lock = asyncio.Lock()
@@ -313,8 +314,8 @@ class HomeEnergyCenterCoordinator(
             self.hass.async_create_task(self._async_run_schedule(), eager_start=True)
         elif not self.sched.get("auto") and self.sched.get("release_pending"):
             self.hass.async_create_task(self._async_retry_release(), eager_start=True)
-        if self.own_control:
-            self.hass.async_create_task(self.async_drive_charger(), eager_start=True)
+        if self.any_own_control:
+            self.hass.async_create_task(self.async_drive_all(), eager_start=True)
         if self.conf.get(CONF_EV_POWER):
             self.hass.async_create_task(self.async_care_for_car(), eager_start=True)
         if bank_power(self.conf):
@@ -367,12 +368,14 @@ class HomeEnergyCenterCoordinator(
         self._check_plug()
         self._check_this_charge()
         self._check_amount()
+        for box in self.boxes[1:]:  # further wallboxes: their power, car and charges
+            box.observe(snapshot)
         if self.sched.get("auto") and self.hass.is_running:
             self.hass.async_create_task(self._async_run_schedule(), eager_start=True)
         # §14a: the grid operator's signal comes or goes: the wallbox and the battery follow at once.
         if self.hass.is_running and self._check_throttle():
-            if self.own_control:
-                self.hass.async_create_task(self.async_drive_charger())
+            if self.any_own_control:
+                self.hass.async_create_task(self.async_drive_all())
             if self.house_battery_possible or self.heat_pump_possible or self.sched.get("house_set"):
                 self.hass.async_create_task(self.async_house_tick())
         # Over the load limit: act now, not at the next tick.
@@ -380,9 +383,20 @@ class HomeEnergyCenterCoordinator(
             self._shed_at = time.monotonic()
             if self.sched.get("house_set"):
                 self.hass.async_create_task(self.async_house_tick())
-            if self.own_control:
-                self.hass.async_create_task(self.async_drive_charger())
+            if self.any_own_control:
+                self.hass.async_create_task(self.async_drive_all())
         return snapshot
+
+    @property
+    def any_own_control(self) -> bool:
+        return any(b.own_control for b in self.boxes)
+
+    async def async_drive_all(self) -> None:
+        """Every wallbox the Energy Center drives, in their order: each takes its share of the sun,
+        the load limit's room and the §14a allowance after the ones before it."""
+        for box in list(self.boxes):
+            if box.own_control:
+                await box.async_drive_charger()
 
     @callback
     def async_update_listeners(self) -> None:

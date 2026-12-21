@@ -216,14 +216,16 @@ class Car:
     max_w: float = 0.0
 
 
-def allocate(export_w: float, discharge_w: float, devices: list[Device], car: Car) -> dict[str, bool]:
+def allocate(export_w: float, discharge_w: float, devices: list[Device], car: Car | list[Car]) -> dict[str, bool]:
     """Which devices should run: the surplus in order of priority.
 
     The pool is what the house would export with neither the devices of the Energy Center nor a
     sun-following car taking any: export (negative: import), less what the battery gives, plus
-    what those take now. Devices before the car come first, then the car, then the others.
+    what those take now. Devices before the car come first, then the cars (several wallboxes: in
+    their order), then the others.
     """
-    pool = export_w - discharge_w + sum(d.draw_w for d in devices if d.on) + (car.w if car.by_sun else 0.0)
+    cars = car if isinstance(car, list) else [car]
+    pool = export_w - discharge_w + sum(d.draw_w for d in devices if d.on) + sum(c.w for c in cars if c.by_sun)
     want: dict[str, bool] = {}
 
     def take(d: Device) -> None:
@@ -235,11 +237,13 @@ def allocate(export_w: float, discharge_w: float, devices: list[Device], car: Ca
     for d in devices:
         if d.before_car:
             take(d)
-    if car.by_sun:
-        if car.wants:
-            pool -= min(car.max_w, pool) if pool >= car.min_w - KEEP_TOL_W else 0.0
+    for c in cars:
+        if not c.by_sun:
+            continue
+        if c.wants:
+            pool -= min(c.max_w, pool) if pool >= c.min_w - KEEP_TOL_W else 0.0
         else:
-            pool -= car.w
+            pool -= c.w
     for d in devices:
         if not d.before_car:
             take(d)

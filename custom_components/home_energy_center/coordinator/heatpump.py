@@ -59,7 +59,7 @@ class HeatPumpMixin:
         devices = self._switched_devices() if self.sched.get("house_dev_on") else []
         on = self._hp_state() == BOOST and self.sched.get("hp_why") == "sun"
         hp = Device(key="\0hp", need_w=self._hp_power(), draw_w=self._hp_power() if on else 0.0, on=on, before_car=False)
-        return allocate(-self.inputs.grid, self.data.battery_discharge or 0.0, [*devices, hp], self._car_for_devices())["\0hp"]
+        return allocate(-self.inputs.grid, self.data.battery_discharge or 0.0, [*devices, hp], self._cars_for_devices())["\0hp"]
 
     async def _hp_apply(self, want: int) -> bool:
         """Off before on, so both contacts are never on together."""

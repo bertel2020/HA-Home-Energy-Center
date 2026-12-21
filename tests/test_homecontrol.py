@@ -300,3 +300,18 @@ def test_a_planned_grid_charge_is_not_held_and_the_sun_needs_no_hold() -> None:
     assert held[0] is False
     sunny = [HomeHour(3000.0, 1000.0, 0.20), HomeHour(0.0, 1000.0, 0.45)]
     assert plan_hold(sunny, [0.0, 0.0], soc=20.0, capacity_kwh=10.0, reserve=10.0, efficiency=0.9, max_soc=100.0, spread=0.05) == [False, False]
+
+
+def test_several_cars_take_the_sun_in_their_order() -> None:
+    first = Car(by_sun=True, w=0.0, wants=True, min_w=1400, max_w=4000)
+    second = Car(by_sun=True, w=2000.0, wants=True, min_w=1400, max_w=11000)
+    after = Device("b", 1000, 1000, False, False)
+    # 2 kW out plus the second car's 2 kW: the first takes 4 kW of it, nothing is left for the device.
+    assert allocate(2000, 0, [after], [first, second]) == {"b": False}
+    # 6 kW out: 4 kW the first, the second takes the rest, so still nothing for the device.
+    assert allocate(6000, 0, [after], [first, second]) == {"b": False}
+    # Both cars full: the device gets the sun.
+    done = [Car(by_sun=True, w=0.0, wants=False), Car(by_sun=True, w=0.0, wants=False)]
+    assert allocate(2000, 0, [after], done) == {"b": True}
+    # One list of one car is the same as the car.
+    assert allocate(2500, 0, [after], [first]) == allocate(2500, 0, [after], first)

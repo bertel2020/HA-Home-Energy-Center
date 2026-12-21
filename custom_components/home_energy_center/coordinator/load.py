@@ -54,17 +54,21 @@ class LoadMixin:
             self._over_since = now
 
     def load_amps(self, phases: int, min_a: int) -> float:
-        """The largest current the car may charge with now; endless without a limit."""
-        if not self.load_limited:
+        """The largest current this wallbox's car may charge with now; endless without a limit.
+
+        The room is the house's; the wallboxes before this one take theirs first."""
+        hub = self.hub
+        if not hub.load_limited:
             return math.inf
         now = time.monotonic()
-        self._note_overload(now)
-        room = self.load_room(phases)
+        hub._note_overload(now)
+        room = hub.load_room(phases)
         if room is None:
             fits = float(min_a)  # without the meter only the smallest current
         else:
-            if self._over_since is None or now - self._over_since < YIELD_S:
-                room += self._yielding_w()
+            if hub._over_since is None or now - hub._over_since < YIELD_S:
+                room += hub._yielding_w()
+            room -= self._shared()[1]
             car = (self.inputs.ev if self.conf.get(CONF_EV_POWER) and self.inputs else None) or 0.0
             fits = room if math.isinf(room) else max(0, math.floor((car + room) / (VOLTS * phases) + 0.05))
         return self._load_cap.update(now, fits, min_a)
@@ -83,10 +87,12 @@ class LoadMixin:
 
     def throttle_amps(self, phases: int, avail_w: float | None) -> float:
         """The largest current while throttled: the allowed grid power plus the sun the car has now
-        (its own draw less the grid import, as the solar control counts it). Endless when not throttled."""
+        (its own draw less the grid import, as the solar control counts it). Endless when not throttled.
+        The allowance is the house's: the wallboxes before this one take theirs first."""
         if not self.throttled:
             return math.inf
-        return max(0, math.floor((self.throttle_w() + max(0.0, avail_w or 0.0)) / (VOLTS * phases) + 0.05))
+        left = max(0.0, self.throttle_w() - self._shared()[2])
+        return max(0, math.floor((left + max(0.0, avail_w or 0.0)) / (VOLTS * phases) + 0.05))
 
     def _check_throttle(self) -> bool:
         """Note when the throttling begins and ends; True when it changed."""

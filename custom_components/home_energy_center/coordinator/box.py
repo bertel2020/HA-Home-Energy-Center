@@ -30,6 +30,8 @@ from ..sessions import SessionTracker
 from .base import BaseMixin
 from .car import CarMixin
 from .charges import ChargesMixin
+from .house import HouseMixin
+from .load import LoadMixin
 from .plan import PlanMixin
 from .wallbox import WallboxMixin
 
@@ -141,6 +143,8 @@ def init_car_state(unit: Any, hass: Any, suffix: str = "") -> None:
     unit._dry_t = None
     unit._load_cap = LoadCap()
     unit._load_held = None  # what the load limit holds the car back to
+    unit._car_idle = unit._car_passed = None  # the car took nothing with sun enough: the devices may have it
+    unit._claim = (0.0, 0.0)  # W it decided to draw at its last turn, and of that from the grid (several wallboxes)
 
 
 def load_car_sched(unit: Any, stored: dict[str, Any]) -> None:
@@ -213,8 +217,9 @@ HUB = (
     "car_help", "bat_first", "cautious_share", "house_battery_possible", "async_house_release", "_house_done",
     "_bank_lock", "_bank_let_go", "async_bank_let_go", "_async_bank_release", "_bank_reset",
     "surplus_w", "surplus_of", "settings", "limit_of", "limits", "name_of", "label_of", "icon_of", "_state", "_is_stale",
-    # the grid: load limit and §14a (shared out between the wallboxes later)
-    "throttled", "throttle_w", "throttle_amps", "load_amps", "load_room", "load_limited", "_over_since",
+    # the grid: load limit and §14a (each wallbox's share: load_amps and throttle_amps, its own)
+    "throttled", "throttle_w", "load_room", "load_limited", "_over_since", "_note_overload", "_yielding_w",
+    "_check_throttle", "throttle_view", "load_overloaded", "_device_draw",
 )
 
 
@@ -228,8 +233,12 @@ def _forward(name: str) -> property:
     return property(get, put, doc=f"The coordinator's {name}.")
 
 
-class Wallbox(BaseMixin, CarMixin, ChargesMixin, PlanMixin, WallboxMixin):
+class Wallbox(BaseMixin, CarMixin, ChargesMixin, PlanMixin, WallboxMixin, LoadMixin):
     """A further wallbox and its car (the first one is the coordinator itself)."""
+
+    # How the devices see this wallbox's car (the house's allocation asks every wallbox).
+    _car_for_devices = HouseMixin._car_for_devices
+    _car_takes_none = HouseMixin._car_takes_none
 
     def __init__(self, hub: Any, box_id: str, own: Mapping[str, Any]) -> None:
         self.hub = hub
