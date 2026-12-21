@@ -35,6 +35,11 @@ CONF_BATTERY_SOC: Final = "battery_soc"
 CONF_GRID_LIMIT: Final = "grid_limit_kw"
 CONF_GRID_CURRENT: Final = "grid_current"  # one current sensor (A) per phase
 CONF_GRID_FUSE: Final = "grid_fuse_a"
+# §14a EnWG: the grid operator's signal (on: throttled) and what the controllable devices may then
+# draw from the grid; the own sun comes on top.
+CONF_GRID_THROTTLE: Final = "grid_throttle"
+CONF_GRID_THROTTLE_KW: Final = "grid_throttle_kw"
+DEFAULT_GRID_THROTTLE_KW: Final = 4.2
 CONF_EV_POWER: Final = "ev_power"
 CONF_EV_SOC: Final = "ev_soc"
 CONF_EV_CAPACITY: Final = "ev_capacity"

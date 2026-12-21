@@ -92,6 +92,8 @@ class ChargesMixin:
         done = self.sessions.observe(now, self.inputs.ev, shares, self.price_eur_kwh(), self.inputs.ev_soc, connected,
                                      self._meter_kwh(), self._session_tags())
         cur = self.sessions.current
+        if cur is not None and (self.inputs.ev or 0.0) > 100 and self.throttled:
+            cur["throttled"] = True  # §14a: the grid operator held this charge back for a while
         if cur is not None and (self.inputs.ev or 0.0) > 100 and self.sched.get("auto") and self._goal is not None:
             cur["goal"] = self._goal  # what it is charging towards, not what comes next
         if done is not None:

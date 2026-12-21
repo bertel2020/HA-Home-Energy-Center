@@ -21,7 +21,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from ..const import (
-    CONF_GRID_CURRENT,
+    CONF_GRID_CURRENT, CONF_GRID_THROTTLE,
     BALCONY_SETTINGS, BATTERY_SETTINGS, CONF_EV_CAR_PLUGGED, CONF_EV_CONNECTED, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_CAR_LIMIT,
     CONF_EV_CURRENT, CONF_EV_ENABLE, CONF_EV_ENABLED_STATE, CONF_EV_FAULT, CONF_EV_STATUS, CONF_EV_CONSUMPTION_ENTITY, CONF_EV_SOC_MORE,
     CONF_EV_PHASE_SWITCH, SCHEDULE_STORE_VERSION, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS,
@@ -132,6 +132,7 @@ class HomeEnergyCenterCoordinator(
             "prefer": "cheap", "speed": "fast", "single": False, "back": None, "plugged": False,
             "gentle": True, "restore": None, "last_set": None,
             "paused_until": None, "log": [], "release_pending": None,
+            "throttle_since": None,  # §14a: since when the grid operator throttles
             "mode": "pv",  # the Energy Center's own charge mode, when it drives the wallbox itself
             "foreign": None,  # {"what", "at"}: someone else switched the wallbox, the Energy Center keeps out
             "refreshed_at": None,  # last time the Energy Center asked the car for fresh data
@@ -293,6 +294,7 @@ class HomeEnergyCenterCoordinator(
                c.get(CONF_BALCONY_FAULT), c.get(CONF_BALCONY_TEMP), c.get(CONF_BATTERY_LOCK), c.get(CONF_BATTERY_GRID_CHARGE)]
         ids += c.get(CONF_SWITCHED) or []
         ids += c.get(CONF_GRID_CURRENT) or []
+        ids.append(c.get(CONF_GRID_THROTTLE))
         ids += c.get(CONF_EV_SOC_MORE) or []
         ids += [c.get(ent) for _, ent, _ in (*BATTERY_SETTINGS, *BALCONY_SETTINGS)] + [c.get(CONF_FEED_IN_ENTITY)]
         ids += all_pv(c) + c.get(CONF_CONSUMERS, [])
@@ -474,6 +476,12 @@ class HomeEnergyCenterCoordinator(
         self._check_amount()
         if self.sched.get("auto") and self.hass.is_running:
             self.hass.async_create_task(self._async_run_schedule(), eager_start=True)
+        # §14a: the grid operator's signal comes or goes: the wallbox and the battery follow at once.
+        if self.hass.is_running and self._check_throttle():
+            if self.own_control:
+                self.hass.async_create_task(self.async_drive_charger())
+            if self.house_battery_possible or self.sched.get("house_set"):
+                self.hass.async_create_task(self.async_house_tick())
         # Over the load limit: act now, not at the next tick.
         if self.hass.is_running and self.load_overloaded() and time.monotonic() - self._shed_at >= SHED_EVERY_S:
             self._shed_at = time.monotonic()

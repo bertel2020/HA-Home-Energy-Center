@@ -5,8 +5,11 @@ from __future__ import annotations
 import math
 import time
 
+from homeassistant.util import dt as dt_util
+
 from ..const import (
-    CONF_BATTERY_CHARGE_POWER, CONF_EV_POWER, CONF_GRID_CURRENT, CONF_GRID_FUSE, CONF_GRID_LIMIT, DEFAULT_BATTERY_CHARGE_POWER,
+    CONF_BATTERY_CHARGE_POWER, CONF_EV_POWER, CONF_GRID_CURRENT, CONF_GRID_FUSE, CONF_GRID_LIMIT, CONF_GRID_THROTTLE,
+    CONF_GRID_THROTTLE_KW, DEFAULT_BATTERY_CHARGE_POWER, DEFAULT_GRID_THROTTLE_KW,
 )
 from ..homecontrol import VOLTS, load_room_w
 
@@ -65,6 +68,44 @@ class LoadMixin:
             car = (self.inputs.ev if self.conf.get(CONF_EV_POWER) and self.inputs else None) or 0.0
             fits = room if math.isinf(room) else max(0, math.floor((car + room) / (VOLTS * phases) + 0.05))
         return self._load_cap.update(now, fits, min_a)
+
+    # ------------------------------------------------------------------ §14a: the grid operator throttles
+
+    @property
+    def throttled(self) -> bool:
+        """The grid operator's signal is on (§14a EnWG)."""
+        eid = self.conf.get(CONF_GRID_THROTTLE)
+        st = self._state(eid) if eid else None
+        return st is not None and st.state == "on"
+
+    def throttle_w(self) -> float:
+        return float(self.conf.get(CONF_GRID_THROTTLE_KW) or DEFAULT_GRID_THROTTLE_KW) * 1000
+
+    def throttle_amps(self, phases: int, avail_w: float | None) -> float:
+        """The largest current while throttled: the allowed grid power plus the sun the car has now
+        (its own draw less the grid import, as the solar control counts it). Endless when not throttled."""
+        if not self.throttled:
+            return math.inf
+        return max(0, math.floor((self.throttle_w() + max(0.0, avail_w or 0.0)) / (VOLTS * phases) + 0.05))
+
+    def _check_throttle(self) -> bool:
+        """Note when the throttling begins and ends; True when it changed."""
+        on, since = self.throttled, self.sched.get("throttle_since")
+        if on == bool(since):
+            return False
+        if on:
+            self.sched["throttle_since"] = dt_util.utcnow().isoformat(timespec="seconds")
+            self._log("throttle_on", kw=round(self.throttle_w() / 1000, 1))
+        else:
+            self.sched["throttle_since"] = None
+            self._log("throttle_off")
+        self._store.async_delay_save(lambda: self.sched, 2)
+        return True
+
+    def throttle_view(self) -> dict | None:
+        """For the panel: since when and to how much, while it lasts."""
+        since = self.sched.get("throttle_since")
+        return {"since": since, "kw": round(self.throttle_w() / 1000, 1)} if since and self.throttled else None
 
     def load_overloaded(self) -> bool:
         room = self.load_room() if self.load_limited else None

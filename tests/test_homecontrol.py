@@ -218,3 +218,59 @@ async def test_over_the_load_limit_a_device_goes_off_at_once(hass: HomeAssistant
     await coordinator.async_refresh()
     await coordinator.async_house_tick()
     assert hass.states.get("switch.rod").state == "off" and coordinator.sched["house_set"] == {}
+
+
+async def test_the_grid_operator_throttles_the_car_to_its_limit_plus_the_sun(hass: HomeAssistant, freezer) -> None:
+    """§14a: while the signal is on the car takes at most 4.2 kW from the grid; the own sun comes on top."""
+    freezer.move_to("2026-12-09 18:00:00+00:00")
+    hass.states.async_set("binary_sensor.steuerbox", "off")
+    entry, _calls = await _own_wallbox(hass, grid_throttle="binary_sensor.steuerbox")
+    coordinator = entry.runtime_data
+    kw = {"unit_of_measurement": "kW", "device_class": "power"}
+    hass.states.async_set("sensor.grid", "12.0", kw)  # 11 kW of car, all from the grid
+    await coordinator.async_set_own_mode("now")
+
+    async def drive() -> None:
+        await coordinator.async_refresh()
+        await coordinator.async_drive_charger()
+        await hass.async_block_till_done()
+
+    await drive()
+    assert hass.states.get("number.wb_current").state == "16" and coordinator.payload()["throttle"] is None
+
+    hass.states.async_set("binary_sensor.steuerbox", "on")
+    await drive()
+    assert hass.states.get("number.wb_current").state == "6"  # 4200 W on three phases
+    assert coordinator.payload()["throttle"]["kw"] == 4.2
+    assert coordinator.payload()["ev"]["charger"]["limit"] == {"stopped": False, "amps": 6, "by": "throttle"}
+    assert [e["k"] for e in coordinator.sched["log"]].count("throttle_on") == 1
+
+    # 5 kW go to the grid besides the car: the car may take them on top of the 4.2 kW.
+    hass.states.async_set("sensor.grid", "-5.0", kw)
+    await drive()
+    assert hass.states.get("number.wb_current").state == "16"
+
+    hass.states.async_set("sensor.grid", "12.0", kw)
+    hass.states.async_set("binary_sensor.steuerbox", "off")
+    await drive()
+    assert hass.states.get("number.wb_current").state == "16"
+    assert coordinator.payload()["throttle"] is None
+    assert any(e["k"] == "throttle_off" for e in coordinator.sched["log"])
+    assert coordinator.sessions.current.get("throttled") is True
+
+
+async def test_the_throttle_signal_is_checked(hass: HomeAssistant, hass_ws_client) -> None:
+    hass.states.async_set("sensor.grid", "100", W)
+    hass.states.async_set("input_boolean.box", "off")
+    entry = MockConfigEntry(domain=DOMAIN, data={})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+
+    async def save(extra: dict) -> dict:
+        await client.send_json_auto_id({"type": "home_energy_center/config/set", "config": {"grid_power": "sensor.grid", **extra}})
+        return (await client.receive_json())["result"]
+
+    assert (await save({"grid_throttle": "binary_sensor.nope"}))["errors"] == {"grid_throttle": "entity_not_found"}
+    assert (await save({"grid_throttle": "input_boolean.box", "grid_throttle_kw": 4.2}))["ok"] is True

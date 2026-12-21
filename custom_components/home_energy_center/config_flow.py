@@ -17,7 +17,7 @@ from homeassistant.helpers import entity_registry as er, selector as sel
 from . import gridfee, noxcast, rates
 from .const import (
     CONF_BATTERY_SOC_LIMIT, CONF_BATTERY_SOC_LIMIT_ENTITY, CONF_BATTERY_RESERVE_ENTITY,
-    CONF_GRID_CURRENT, CONF_GRID_FUSE, CONF_GRID_LIMIT,
+    CONF_GRID_CURRENT, CONF_GRID_FUSE, CONF_GRID_LIMIT, CONF_GRID_THROTTLE, CONF_GRID_THROTTLE_KW,
     CONF_TARIFFS, CONF_TARIFF_FROM, MAX_TARIFFS,
     CONF_BASE_FEE, CONF_DYN_BASE_FEE, CONF_DYN_VAT, CONF_OFFER_BASE_FEE, CONF_OFFER_PRICE, CONF_SPOT_ONLINE,
     BALCONY_SETTINGS, BATTERY_SETTINGS, CONF_EV_MAX_CURRENT, CONF_EV_MIN_CURRENT, CONF_EV_START_DELAY, CONF_EV_STOP_DELAY,
@@ -45,6 +45,8 @@ from .roles import bank_power
 POWER = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="power"))
 EURO_MONTH = sel.NumberSelector(sel.NumberSelectorConfig(min=0, max=100, step=0.01, unit_of_measurement="€", mode=sel.NumberSelectorMode.BOX))
 CURRENT_SENSORS = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="current", multiple=True))
+# §14a: the grid operator's signal, e.g. the control box's relay through a Shelly.
+THROTTLE_SIGNAL = sel.EntitySelector(sel.EntitySelectorConfig(domain=["binary_sensor", "input_boolean", "switch"]))
 GRID_KW = sel.NumberSelector(sel.NumberSelectorConfig(min=1, max=200, step=0.1, unit_of_measurement="kW", mode=sel.NumberSelectorMode.BOX))
 POWER_MULTI = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="power", multiple=True))
 SENSOR = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor"))
@@ -112,6 +114,8 @@ def grid_schema(v: dict[str, Any]) -> vol.Schema:
         _opt(CONF_GRID_LIMIT, v): GRID_KW,
         _opt(CONF_GRID_CURRENT, v): CURRENT_SENSORS,
         _opt(CONF_GRID_FUSE, v): AMPS,
+        _opt(CONF_GRID_THROTTLE, v): THROTTLE_SIGNAL,
+        _opt(CONF_GRID_THROTTLE_KW, v): GRID_KW,
         vol.Required(CONF_STALE_MINUTES, default=v.get(CONF_STALE_MINUTES, DEFAULT_STALE_MINUTES)): MINUTES,
     })
 
@@ -307,7 +311,7 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
                 CONF_EV_FAULT, CONF_EV_STATUS, CONF_EV_REFRESH, CONF_EV_CONSUMPTION_ENTITY, CONF_EV_PHASE_SWITCH, CONF_EV_ENERGY,
                 CONF_EV_CALENDAR, CONF_EV_NOTIFY, CONF_EV_CO2, CONF_EV_WEATHER, CONF_EV_ODOMETER,
                 CONF_BATTERY_SOC, CONF_BATTERY_FAULT, CONF_BALCONY_SOC, CONF_BALCONY_FAULT, CONF_BALCONY_OUTPUT, CONF_BALCONY_MODE, CONF_BALCONY_SUN,
-                CONF_EV_SOC, CONF_EV_FAILSAFE):
+                CONF_EV_SOC, CONF_EV_FAILSAFE, CONF_GRID_THROTTLE):
         if data.get(key) and hass.states.get(data[key]) is None:
             errors[key] = "entity_not_found"
     for key in (CONF_BATTERY_TEMP, CONF_BALCONY_TEMP):

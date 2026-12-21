@@ -304,6 +304,10 @@ class HouseMixin:
                     charge = False
             elif charge and (room is None or room < power or now < self._charge_rest):
                 limited, charge = True, False
+        # §14a: while the grid operator throttles, the battery takes nothing from the grid.
+        throttled = charge and self.throttled
+        if throttled:
+            charge = False
         lock = False
         if lock_id and inp.ev is not None and snap is not None and snap.house is not None:
             sun_left = (snap.pv_total or 0.0) - max(0.0, snap.house - inp.ev)
@@ -321,7 +325,7 @@ class HouseMixin:
                 await self._async_hand_back(key)
         self._house_view = {
             "charging": "charge" in records, "locked": "lock" in records, "plan": plan,
-            "foreign": sorted(self._house_skip.keys() & {"lock", "charge"}), "limited": limited,
+            "foreign": sorted(self._house_skip.keys() & {"lock", "charge"}), "limited": limited, "throttled": throttled,
             "no_prices": bool(charge_id) and not (self._history and self._history[2].get("tariff_dynamic")),
         }
 

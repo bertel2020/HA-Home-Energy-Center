@@ -416,3 +416,23 @@ def test_no_dynamic_tariff_tip_for_a_house_that_has_one() -> None:
     ids = lambda dynamic: [x["id"] for x in fn({}, {"tariff_dynamic": dynamic}, balance)]  # noqa: E731
     assert "dynamic" in ids(False)
     assert "dynamic" not in ids(True)
+
+
+async def test_grid_charging_pauses_while_the_grid_operator_throttles(hass: HomeAssistant, monkeypatch) -> None:
+    calls = _switches(hass)
+    hass.states.async_set("sensor.grid", "500", W)
+    hass.states.async_set("switch.charge", "off")
+    hass.states.async_set("sensor.batt", "0", W)
+    hass.states.async_set("sensor.batt_soc", "40", PCT)
+    hass.states.async_set("binary_sensor.box", "on")
+    entry = await _setup(hass, battery_power="sensor.batt", battery_soc="sensor.batt_soc", battery_grid_charge="switch.charge",
+                         grid_throttle="binary_sensor.box")
+    co = entry.runtime_data
+    monkeypatch.setattr(co, "_grid_charge_now", lambda: (True, []))
+    co.sched["house_bat_on"] = True
+    await co.async_house_tick()
+    assert calls == [] and co._house_view["throttled"] is True
+    hass.states.async_set("binary_sensor.box", "off")
+    await hass.async_block_till_done()
+    await co.async_house_tick()
+    assert calls == [("turn_on", "switch.charge")]

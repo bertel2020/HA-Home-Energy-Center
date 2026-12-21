@@ -534,12 +534,14 @@ class WallboxMixin:
                 self._phase_wait = None  # no switch wanted now: a later one waits afresh
             phases = self.phases_now()
             max_a = self._max_a(min_a, hi, phases)
-            cap = self.load_amps(phases, min_a)  # the load limit of the house connection
+            # The load limit of the house connection, and the grid operator's throttling (§14a).
+            load_cap, grid_cap = self.load_amps(phases, min_a), self.throttle_amps(phases, avail)
+            cap = min(load_cap, grid_cap)
             d = self._charger.decide(
                 mode=mode, now=now, avail_w=avail,
                 phases=phases, min_a=min_a, max_a=int(max(min_a, min(max_a, cap))), is_on=bool(is_on), full=full,
             )
-            d = self._hold_to_limit(d, cap, min_a, max_a)
+            d = self._hold_to_limit(d, cap, min_a, max_a, grid_cap < load_cap)
             over = failed = False  # the wallbox would charge with more than it may; setting it failed
             if d.on and not no_current and not conflict:
                 amps = self._number(cur_id)
@@ -636,17 +638,18 @@ class WallboxMixin:
             ev = (self._number(c.get(CONF_EV_CURRENT)) or 0.0) * VOLTS * self.phases_now()
         return available_w(ev, inp.grid, inp.battery, self.battery_helps(), bank, self.bank_helps()), full
 
-    def _hold_to_limit(self, d: Decision, cap: float, min_a: int, max_a: int) -> Decision:
-        """Stop a charge the load limit leaves no room for, and note what it holds back."""
+    def _hold_to_limit(self, d: Decision, cap: float, min_a: int, max_a: int, throttle: bool = False) -> Decision:
+        """Stop a charge the load limit (or the grid operator, ``throttle``) leaves no room for, and note what it holds back."""
         held = None
+        by = {"by": "throttle"} if throttle else {}
         if d.on and cap < min_a:
-            d, held = Decision(False, min_a), {"stopped": True}
+            d, held = Decision(False, min_a), {"stopped": True, **by}
         elif d.on and cap < max_a and d.amps >= int(cap):
-            held = {"stopped": False, "amps": int(cap)}
+            held = {"stopped": False, "amps": int(cap), **by}
         elif not d.on and cap < min_a and self._load_held and self._load_held["stopped"]:
             held = self._load_held  # still waiting for room
         if held and held["stopped"] and not (self._load_held or {}).get("stopped"):
-            self._log("load_stop")
+            self._log("throttle_stop" if throttle else "load_stop")
         if held != self._load_held:
             self._load_held = held
             self.async_update_listeners()
@@ -701,10 +704,11 @@ class WallboxMixin:
                 ch.switched(now)
                 self._log("dry_phases", to=want, frm=ph)
                 ph, logged = want, True
-        max_a, cap = self._max_a(lo, hi, ph), self.load_amps(ph, lo)
+        load_cap, grid_cap = self.load_amps(ph, lo), self.throttle_amps(ph, avail)
+        max_a, cap = self._max_a(lo, hi, ph), min(load_cap, grid_cap)
         d = ch.decide(mode=mode, now=now, avail_w=avail, phases=ph, min_a=lo, max_a=int(max(lo, min(max_a, cap))),
                       is_on=sim["on"], full=full)
-        d = self._hold_to_limit(d, cap, lo, max_a)
+        d = self._hold_to_limit(d, cap, lo, max_a, grid_cap < load_cap)
         if self.no_current_fits():
             d = Decision(False, lo)
         if d.on != sim["on"]:

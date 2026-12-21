@@ -149,6 +149,8 @@ const KINDS = {
   apstart: (id) => /^(button|input_button|switch|input_boolean|script)\./.test(id) && !own(id),
   disable: (id) => /^(button|input_button)\./.test(id) && !own(id),
   binary: (id) => id.startsWith("binary_sensor.") && !own(id),
+  // §14a: the grid operator's signal (on: throttled).
+  signal: (id) => /^(binary_sensor|input_boolean|switch)\./.test(id) && !own(id),
   meter: (id, st) => id.startsWith("sensor.") && ["Wh", "kWh", "MWh"].includes(unitOf(st)) && String(st.attributes.state_class || "").startsWith("total") && !own(id),
   // Plugged in: a binary sensor, or the wallbox status as text (A to F, "charging", ...).
   plug: (id, st) => (id.startsWith("binary_sensor.") && !own(id)) || textSensor(id, st),
@@ -199,6 +201,7 @@ const SECTIONS = [
     { id: "export", ui: "balance", keys: ["grid_export_energy"] },
     { id: "source", ui: "history", keys: ["balance_source", "za_entry"] },
     { id: "limit", ui: "power", keys: ["grid_limit_kw", "grid_current", "grid_fuse_a"], opt: true, any: true },
+    { id: "throttle", ui: "power", keys: ["grid_throttle", "grid_throttle_kw"], opt: true },
     { id: "weather", ui: "thermo", keys: ["ev_weather"], opt: true },
   ], fields: [
     { k: "grid_power", kind: "power", req: true, help: true },
@@ -210,6 +213,8 @@ const SECTIONS = [
     { k: "grid_limit_kw", t: "num", unit: "kW", min: 1, max: 200, step: 0.1, help: true },
     { k: "grid_current", kind: "amps", multi: true, max: 3, needs: "grid_fuse_a", help: true },
     { k: "grid_fuse_a", t: "num", unit: "A", min: 1, max: 80, step: 1, needs: "grid_current", help: true },
+    { k: "grid_throttle", kind: "signal", help: true },
+    { k: "grid_throttle_kw", t: "num", unit: "kW", min: 1, max: 200, step: 0.1, def: 4.2, when: "grid_throttle", help: true },
     { k: "stale_minutes", t: "num", unit: "min", min: 0, max: 60, step: 1, def: 0, help: true, adv: true },
     // Where the balance takes its counters from; offered once there is a Zeitarchiv (za).
     { k: "balance_source", t: "seg", opts: ["ha", "zeitarchiv"], def: "ha", help: true, wide: true, za: true },

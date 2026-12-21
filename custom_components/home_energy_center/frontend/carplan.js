@@ -532,11 +532,21 @@ export function carTabState(P) {
 
 // Under the tiles, when the Home Energy Center drives the wallbox itself: someone else switched it, the car
 // takes nothing although it may, or the wallbox reports a fault.
+// §14a: the grid operator throttles. Said whoever drives the wallbox; with its own control the
+// Home Energy Center holds to it, else the wallbox's own control has to.
+function throttleNote(P, m) {
+  const th = P._data?.throttle;
+  if (!th) return "";
+  const kw = th.kw.toLocaleString(P._lang), own = !!P._data?.ev?.charger, held = P._data?.ev?.charger?.limit;
+  const text = own ? t(held?.stopped && held.by === "throttle" ? "x.thr.stopped" : "x.thr.own", { kw, a: held?.amps }) : t("x.thr.other", { kw });
+  return `<p class="xauto hand" role="status">${uiIcon("info", 16)}<span><b>${esc(t("x.thr.head", { at: m.tm(th.since) }))}</b> ${esc(text)}</span></p>`;
+}
+
 function chargerNote(P, m) {
   const ch = P._data?.ev?.charger;
-  if (!ch) return "";
+  if (!ch) return throttleNote(P, m);
   const status = ch.status ? ` · ${esc(t("x.status", ch.status))}` : "";
-  let out = "";
+  let out = throttleNote(P, m);
   if (ch.fault) out += `<p class="xauto hand" role="alert">${uiIcon("warn", 16)}<span><b>${esc(t("x.fault.head", ch.fault))}</b>${status}</span></p>`;
   if (ch.dry) {
     // Dry run: what the Home Energy Center would have the wallbox do against what it does, and how often both agreed.
@@ -553,7 +563,7 @@ function chargerNote(P, m) {
   } else if (ch.stalled) {
     out += `<p class="xauto hand" id="xstall" tabindex="-1">${uiIcon("info", 16)}<span><b>${esc(t("x.stall.head"))}</b> ${esc(t("x.stall.text"))}${ch.fault ? "" : status}</span></p>`;
   }
-  if (ch.limit && !ch.foreign) out += `<p class="xauto hand">${uiIcon("info", 16)}<span><b>${esc(t("x.limit.head"))}</b> ${esc(t(ch.limit.stopped ? "x.limit.stopped" : "x.limit.held", { a: ch.limit.amps }))}</span></p>`;
+  if (ch.limit && !ch.foreign && ch.limit.by !== "throttle") out += `<p class="xauto hand">${uiIcon("info", 16)}<span><b>${esc(t("x.limit.head"))}</b> ${esc(t(ch.limit.stopped ? "x.limit.stopped" : "x.limit.held", { a: ch.limit.amps }))}</span></p>`;
   if (ch.fail && !ch.foreign) out += `<p class="xauto hand">${uiIcon("info", 16)}<span><b>${esc(t(`x.fail.${ch.fail}.head`))}</b> ${esc(t(`x.fail.${ch.fail}.text`, { lo: ch.limits?.[0], hi: ch.limits?.[1] }))}</span></p>`;
   return out;
 }
@@ -623,7 +633,7 @@ function history(P, ev, sc, m) {
       : ms(s.start) >= since ? `<small>${esc(t("x.h.nothing"))}</small>` : `<small><span aria-hidden="true">–</span><span class="sr">${esc(t("x.h.unknown"))}</span></small>`;
     const soc = s.soc_from != null && to != null ? `${Math.round(s.soc_from)} → ${pct(to)}` : "–";
     const col = (k) => `<span class="sr">${esc(t(`x.h.c.${k}`))}: </span>`;
-    const cells = `<span class="d">${src ? `<i class="xsrc ${src}" aria-hidden="true"></i><span class="sr">${esc(t(`x.h.${src}`))}: </span>` : ""}${title(s)}${s.other ? ` <span class="xlive oth">${esc(t("x.other.name"))}</span>` : ""}</span>`
+    const cells = `<span class="d">${src ? `<i class="xsrc ${src}" aria-hidden="true"></i><span class="sr">${esc(t(`x.h.${src}`))}: </span>` : ""}${title(s)}${s.other ? ` <span class="xlive oth">${esc(t("x.other.name"))}</span>` : ""}${s.throttled ? ` <span class="xlive oth" title="${esc(t("x.thr.sessionLong"))}">${esc(t("x.thr.session"))}</span>` : ""}</span>`
       + `<span class="z">${col("time")}${esc(s.cur ? t("x.h.since", { at: hm(s.start) }) : `${hm(s.start)}–${hm(s.end || s.start)}`)}</span>`
       + `<span class="k">${col("energy")}${kwh > 0.05 ? esc(P._kwh(kwh, kwh < 10 ? 1 : 0)) : "–"}</span><span class="s">${col("soc")}${esc(soc)}</span>`
       + `<span class="l">${col("loss")}${s.loss != null ? `${s.loss} %` : "–"}</span><span class="w">${col("control")}${what}${s.cur && ev.w > 0 ? ` <small>· ${esc(P._fmt(ev.w))}</small>` : ""}</span>`;

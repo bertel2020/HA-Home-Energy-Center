@@ -2911,7 +2911,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     const until = (iso) => (this._haDate(iso) === today ? hm(iso) : at(iso));
     const mode = (m) => `${t("quote.open")}${modeName(m)}${t("quote.close")}`;
     const pct = (v) => `${Math.round(v)} %`;
-    const COLOR = { mode: "ev", pause: "warnc", wait: "warnc", resume: "ok", on: "accent", fail: "danger", foreign: "warnc", take_over: "ok", phases: "accent", plug_choice: "ev", phases_failed: "danger", phases_nostop: "danger", load_stop: "warnc", let_go: "warnc", restart: "mute", other_car: "ev", dry_on: "accent", dry_off: "ok", dry_switch: "mute", dry_phases: "mute", car_limit: "ev", car_limit_back: "ev", car_limit_user: "warnc" };
+    const COLOR = { throttle_on: "warnc", throttle_stop: "warnc", throttle_off: "ok", mode: "ev", pause: "warnc", wait: "warnc", resume: "ok", on: "accent", fail: "danger", foreign: "warnc", take_over: "ok", phases: "accent", plug_choice: "ev", phases_failed: "danger", phases_nostop: "danger", load_stop: "warnc", let_go: "warnc", restart: "mute", other_car: "ev", dry_on: "accent", dry_off: "ok", dry_switch: "mute", dry_phases: "mute", car_limit: "ev", car_limit_back: "ev", car_limit_user: "warnc" };
     const line = (e) => {
       switch (e.k) {
         case "mode": {
@@ -2931,6 +2931,9 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
         case "phases_failed": return [t("slog.phasesFailed", { to: e.to }), ""];
         case "phases_nostop": return [t("slog.phasesNoStop", { to: e.to }), ""];
         case "load_stop": return [t("slog.loadStop"), ""];
+        case "throttle_stop": return [t("slog.thrStop"), ""];
+        case "throttle_on": return [t("slog.thrOn", { kw: (e.kw ?? 4.2).toLocaleString(lc) }), ""];
+        case "throttle_off": return [t("slog.thrOff"), ""];
         case "car_limit": return [t("slog.car_limit", { to: pct(e.to), frm: pct(e.frm) }), ""];
         case "car_limit_back": case "car_limit_user": return [t(`slog.${e.k}`, { to: pct(e.to) }), ""];
         case "pause": return [t("slog.pauseMode", { to: mode(e.to), until: until(e.until) }), ""];
@@ -3456,6 +3459,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       const plan = (b.plan || []).slice(0, 6).map((p) => t("house.bat.hour", { at: hm(p.t), kwh: this._kwh(p.wh / 1000, 1), ct: this._ct(p.price) })).join(", ");
       html += `<div class="bank">${head("house.bat.title", b.on)}<p>${esc(t(state))}</p>`
         + (b.on && b.limited ? `<p class="fine">${esc(t("house.bat.limited"))}</p>` : "")
+        + (b.on && b.throttled ? `<p class="fine">${esc(t("house.bat.throttled"))}</p>` : "")
         + (b.on && plan ? `<p>${esc(t("house.bat.plan", { list: plan }))}</p>` : "")
         + (b.on && b.no_prices ? `<p class="fine">${esc(t("house.bat.noPrices"))}</p>` : "")
         + (b.foreign?.length ? `<p class="warn">${esc(t("house.bat.foreign"))}</p>` : "")
@@ -3700,6 +3704,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       : plan.length ? t("house.bat.sv.plan", { at: hm(plan[0].t) }) : t("house.bat.sv.idle");
     const body = (foreign ? `<p class="warn">${esc(t("house.bat.foreign"))}</p>` : "") + `<p>${esc(t(state))}</p>`
       + (b.on && b.limited ? `<p class="fine">${esc(t("house.bat.limited"))}</p>` : "")
+      + (b.on && b.throttled ? `<p class="fine">${esc(t("house.bat.throttled"))}</p>` : "")
       + (plan.length ? `<h5 class="hpt">${esc(t("house.bat.planTitle"))}</h5><ul class="hplan">${plan.map((x) => `<li>${esc(hm(x.t))}<span>${esc(`${this._kwh(x.wh / 1000, 1)} · ${this._ct(x.price)}`)}</span></li>`).join("")}</ul>` : "")
       + (b.on && b.no_prices ? `<p class="warn">${esc(t("house.bat.noPrices"))}</p>` : "")
       + (admin ? `<div class="bgo"><button type="button" class="btn${b.on ? "" : " primary"}" data-act="house-battery" data-on="${b.on ? "" : "1"}">${esc(t(b.on ? "house.stop" : "house.start"))}</button></div>` : "");

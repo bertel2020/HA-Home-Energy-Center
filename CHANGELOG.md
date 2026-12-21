@@ -17,6 +17,11 @@
   - Der Unterschied zum Standard kommt je Viertelstunde auf den Strompreis: Preis von jetzt, Kostenzähler, Bilanz, Verlauf, Vorschau und Tarifvergleich
   - Auch ein fester Tarif ändert sich damit nach der Uhrzeit: Auto, Netzladen des Hausakkus und Geräte planen in den Niedertarif
   - Die Prüfung lehnt überlappende Zeitfenster, Fenster ohne Länge und fehlende Preise ab
+- **Drosselung durch den Netzbetreiber (§14a EnWG)**: Steuersignal und erlaubte Leistung (Standard 4,2 kW) unter Einstellungen, Netz
+  - Solange gedrosselt wird, lädt das Auto mit höchstens dieser Leistung aus dem Netz, Sonnenstrom kommt dazu; reicht es nicht für den kleinsten Strom, hält die Ladung an
+  - Der Hausakku lädt in der Zeit nicht aus dem Netz
+  - Im Reiter Auto der Hinweis „Netzbetreiber drosselt seit …“, im Protokoll Beginn und Ende, an der Ladung der Vermerk *gedrosselt*
+  - Ohne eigene Wallbox-Steuerung zeigt das Panel die Drosselung nur an
 - **Karte fürs Dashboard** (`custom:home-energy-center-card`): Energie jetzt, Auto, Heute bisher oder Als Nächstes, mit denselben Sätzen wie im Panel; ein Tipp öffnet die passende Seite
   - Die Auto-Ansicht hat die Kacheln *Aus*, *Intelligent* und *Sofort* (umschalten nur Admins, beim ersten Mal mit Rückfrage)
   - Baukasten: mehrere Ansichten als Reiter in einer Karte, jedes Teil einzeln ausblendbar, Quellen wählbar, Reiter und Quellen im Editor per Ziehen sortierbar; dazu zwei kleine Ansichten, nur der Satz zur Lage oder ein einzelner Wert (PV, Balkonkraftwerk, Akku, Netz, Auto) als Kachel
