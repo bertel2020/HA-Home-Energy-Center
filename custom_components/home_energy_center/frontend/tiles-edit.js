@@ -1,5 +1,5 @@
 // "Anpassen" for the tile start page (beta): order, size and visibility of the tiles, kept on this
-// device only (localStorage), like the layout choice itself. Tiles stay within their section.
+// device only (localStorage), like the layout choice itself.
 // The builders in tiles.js stay unaware of it: they hand over [id, html] pairs and this module
 // rewrites the outer <article> (size, hidden, controls) on the way out.
 
@@ -7,7 +7,10 @@ const q = new URL(import.meta.url).search;
 const { t } = await import(new URL(`./i18n.js${q}`, import.meta.url));
 const { esc, uiIcon, ask } = await import(new URL(`./ui.js${q}`, import.meta.url));
 
-const KEY = "home-energy-center-tiles"; // {order:{now,control,ahead:[ids]}, size:{id:"s"|"m"|"l"}, hidden:[ids]}
+const KEY = "home-energy-center-tiles"; // {order:{all:[ids]}, size:{id:"s"|"m"|"l"}, hidden:[ids], shown:[ids of OFF]}
+// Tiles that start hidden: what they say stands on another tile or in its details already.
+const OFF = (id) => /^src:(pv\d+|grid)$/.test(id) || ["use", "hp", "surplus", "next", "price", "tariff", "charged"].includes(id);
+const isHidden = (c, id) => (OFF(id) ? !c.shown.includes(id) : c.hidden.includes(id));
 // Sizes a tile may take, by id prefix. Lists and charts need room (M/L); a single figure reads
 // fine small (S) and gains a wider chart or list at M. L spans two rows on wide screens only.
 const SIZES = { flow: "ml", car: "ml", ahead: "ml", src: "sm", use: "sm", hp: "sm", apl: "sm", surplus: "sm", next: "sm", price: "sm", today: "sm", tariff: "sm", charged: "sm" };
@@ -72,31 +75,25 @@ export const tilesEdit = (Base) => class extends Base {
     try { c = JSON.parse(localStorage.getItem(KEY) || "null"); } catch { /* broken entry: start over */ }
     const ok = (x) => (Array.isArray(x) ? x.filter((v) => typeof v === "string") : []);
     c = c && typeof c === "object" ? c : {};
-    return (this._hmC = { order: Object.fromEntries(["now", "control", "ahead"].map((k) => [k, ok(c.order?.[k])])), size: c.size && typeof c.size === "object" ? c.size : {}, hidden: ok(c.hidden) });
+    return (this._hmC = { order: { all: ok(c.order?.all) }, size: c.size && typeof c.size === "object" ? c.size : {}, hidden: ok(c.hidden), shown: ok(c.shown) });
   }
 
   _hmStore() {
     const c = this._hmC;
-    if (!Object.values(c.order).some((x) => x.length) && !Object.keys(c.size).length && !c.hidden.length) localStorage.removeItem(KEY);
+    if (!Object.values(c.order).some((x) => x.length) && !Object.keys(c.size).length && !c.hidden.length && !c.shown.length) localStorage.removeItem(KEY);
     else localStorage.setItem(KEY, JSON.stringify(c));
   }
 
-  // The sections as HTML. secs: [key, title, [[id, html], …]]; empty html means the tile has no data.
-  _hmGrid(secs) {
+  // The tiles as HTML. list: [[id, html], …]; empty html means the tile has no data.
+  _hmGrid(list) {
     const c = this._hmCfg(), ed = !!this._hmEdit;
     this._hmWire();
     this._hmNarrow = (this.shadowRoot.getElementById("hm")?.clientWidth || 0) < NARROW;
-    this._hmIds = {};
-    const out = secs.map(([key, title, list]) => {
-      const have = list.filter(([, h]) => h);
-      const byId = new Map(have.map(([id, h]) => [id, h]));
-      const order = merge(c.order[key].filter((id) => byId.has(id)), have.map(([id]) => id));
-      const shown = ed ? order : order.filter((id) => !c.hidden.includes(id));
-      this._hmIds[key] = shown;
-      if (!shown.length) return "";
-      const tiles = shown.map((id, i) => this._hmTile(id, byId.get(id), i, shown.length, ed, c));
-      return `<h3 class="hmsec">${esc(title)}</h3><div class="hgrid" data-sec="${key}">${tiles.join("")}</div>`;
-    }).join("");
+    const byId = new Map(list.filter(([, h]) => h));
+    const order = merge(c.order.all.filter((id) => byId.has(id)), [...byId.keys()]);
+    const shown = ed ? order : order.filter((id) => !isHidden(c, id));
+    this._hmIds = { all: shown };
+    const out = shown.length ? `<div class="hgrid" data-sec="all">${shown.map((id, i) => this._hmTile(id, byId.get(id), i, shown.length, ed, c)).join("")}</div>` : "";
     const foot = ed
       ? `<div class="hmfoot on"><p><b>${esc(t("home.ed.title"))}</b><span>${esc(t("home.ed.hint"))}</span></p><button type="button" class="btn" data-ed="reset">${esc(t("home.ed.reset"))}</button><button type="button" class="btn primary" data-ed="done">${esc(t("home.ed.done"))}</button></div>`
       : `<div class="hmfoot"><button type="button" class="btn" data-ed="on">${uiIcon("sliders", 18)}${esc(t("home.ed.title"))}</button></div>`;
@@ -105,7 +102,7 @@ export const tilesEdit = (Base) => class extends Base {
 
   _hmTile(id, html, i, n, ed, c) {
     const sizes = sizesOf(id), def = (html.match(/^<article class="ht (s|m|l)/) || [])[1] || "s";
-    const size = sizes.includes(c.size[id]) ? c.size[id] : def, hid = c.hidden.includes(id);
+    const size = sizes.includes(c.size[id]) ? c.size[id] : def, hid = isHidden(c, id);
     // What the controls offer and mark: on a narrow page an L tile shows as M and is offered as M.
     const offer = this._hmNarrow ? sizes.filter((s) => s !== "l") : sizes, cur = this._hmNarrow && size === "l" ? "m" : size;
     let h = html.replace(/^<article class="ht (s|m|l)/, `<article data-tile="${esc(id)}" class="ht ${size}${hid && ed ? " hid" : ""}`);
@@ -117,7 +114,7 @@ export const tilesEdit = (Base) => class extends Base {
       + (hid ? `<span class="hgone" aria-hidden="true">${esc(t("home.ed.hidden"))}</span>` : "")
       + `<button type="button" class="hhd" data-ed="hide" aria-pressed="${hid}" aria-label="${esc(t("home.ed.hide"))}" title="${esc(t(hid ? "home.ed.show" : "home.ed.hide"))}">${hid ? EYE_OFF : EYE}</button></div>`;
     // While arranging, the tile's own buttons (details, quick actions, rows) are out of reach.
-    h = h.replace(/<(button|div)([^>]*?) class="(hto|hq|hseg|htr)"/g, '<$1$2 inert class="$3"');
+    h = h.replace(/<(button|div)([^>]*?) class="(hto|hq|hseg|htr|hfr)"/g, '<$1$2 inert class="$3"');
     const at = h.indexOf(">");
     return h.slice(0, at + 1) + ctl + h.slice(at + 1);
   }
@@ -161,8 +158,8 @@ export const tilesEdit = (Base) => class extends Base {
   }
 
   _hmToggle(id, sel) {
-    const c = this._hmCfg(), name = this._hmName(id), was = c.hidden.includes(id);
-    c.hidden = was ? c.hidden.filter((x) => x !== id) : [...c.hidden, id];
+    const c = this._hmCfg(), name = this._hmName(id), was = isHidden(c, id), k = OFF(id) ? "shown" : "hidden";
+    c[k] = c[k].includes(id) ? c[k].filter((x) => x !== id) : [...c[k], id];
     this._hmStore();
     this._renderHome();
     this._hmFocus(id, sel);
@@ -246,7 +243,7 @@ export const tilesEdit = (Base) => class extends Base {
       this.shadowRoot.querySelector("#hm [data-ed=reset]")?.focus();
       return;
     }
-    this._hmC = { order: { now: [], control: [], ahead: [] }, size: {}, hidden: [] };
+    this._hmC = { order: { all: [] }, size: {}, hidden: [], shown: [] };
     this._hmStore();
     this._renderHome();
     this.shadowRoot.querySelector("#hm [data-ed=done]")?.focus();

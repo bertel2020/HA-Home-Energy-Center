@@ -1714,7 +1714,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
 
     if (tiles && (tab === "" || behind)) this._renderHome();
     if (tab === "") { if (!tiles) this._renderOverview(v, e, kind, stale, gridNa); }
-    else if (tab === "planen") { this._renderAppliances(); this._renderAhead(); this._renderBattery(); this._renderTips(); }
+    else if (tab === "planen") { this._renderAppliances(); this._renderAhead(); this._renderBattery(); this._renderTips(); if (tiles) this._renderNext(); }
     else if (tab === "auto") { this._renderWbSel(); this._renderCar(); this._renderSched(); this._renderEvLog(); }
     else if (tab === "bilanz") this._renderPeriod();
     this._dwSync();
@@ -1781,7 +1781,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   }
 
   // Key figures as chips instead of sentences.
-  _kpis(d, gridNa, kind) {
+  _kpis(d, gridNa, kind, day = true) {
     const s = d.snapshot, chips = [];
     const chip = (label, value, cls = "", tip = "") => chips.push(`<li><div class="kpi ${cls}"${tip ? ` data-tip="${esc(t(tip))}" tabindex="0"` : ""}><small>${esc(label)}</small><b>${esc(value)}</b>${tip ? `<span class="sr">${esc(t(tip))}</span>` : ""}</div></li>`);
     const own = s.mix && !s.estimated ? Math.round((s.mix.sun + s.mix.battery) * 100) : null;
@@ -1800,7 +1800,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     }
     if (d.surplus_w > 50) chip(t("kpi.surplus"), this._fmt(d.surplus_w), "good", "hv.surplus");
     const today = this._hist?.totals?.today?.self_sufficiency;
-    if (today != null) chips.push(`<li><button type="button" class="kpi" data-act="goto" data-tab="bilanz" data-tip="${esc(t("hv.ownToday"))}" aria-label="${esc(t("kpi.ownTodayAria", { p: `${Math.round(today * 100)} %` }))}"><small>${esc(t("kpi.ownToday"))}</small><b>${Math.round(today * 100)} %</b>${uiIcon("chev", 16)}</button></li>`);
+    if (day && today != null) chips.push(`<li><button type="button" class="kpi" data-act="goto" data-tab="bilanz" data-tip="${esc(t("hv.ownToday"))}" aria-label="${esc(t("kpi.ownTodayAria", { p: `${Math.round(today * 100)} %` }))}"><small>${esc(t("kpi.ownToday"))}</small><b>${Math.round(today * 100)} %</b>${uiIcon("chev", 16)}</button></li>`);
     return chips.join("");
   }
 
@@ -1950,7 +1950,8 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
 
   _renderNext() {
     const box = this.shadowRoot.getElementById("next");
-    const evs = this._nextEvents(), tips = this._nextTips(evs).map(tipText), listed = this._planTips().length;
+    // In the detail of the tiles the tips stand right above: only the steps here.
+    const evs = this._nextEvents(), above = this._tiles(), tips = above ? [] : this._nextTips(evs).map(tipText), listed = above ? 0 : this._planTips().length;
     box.hidden = !this._hist && !tips.length;
     if (box.hidden) return;
     const list = evs.length

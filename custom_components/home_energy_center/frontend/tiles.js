@@ -13,16 +13,16 @@ const { tilesEdit, EDIT_STYLE } = await import(new URL(`./tiles-edit.js${q}`, im
 
 export const HOME_STYLE = `
 #hm{max-width:1400px;margin:0 auto;container-type:inline-size}
-.hmhead{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 24px;margin:4px 0 6px}
+.hmhead{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 24px;margin:4px 0 14px}
 .hmhead h2{flex:1 1 340px;margin:0;font-size:clamp(22px,2.6vw,30px);font-weight:600;letter-spacing:-.02em;line-height:1.2}
 .hmhead h2 em{font-style:normal;color:color-mix(in srgb,var(--c) 75%,var(--ink))}
 .hmhead .kpis{margin:0}
-.hmsec{margin:22px 2px 10px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
 .hgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;grid-auto-flow:row dense}
-@container (max-width:1099px){.hgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@container (max-width:719px){.hgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
 .ht{position:relative;display:flex;flex-direction:column;gap:8px;min-width:0;padding:16px;border:1px solid var(--rule);border-radius:calc(var(--r) + 4px);background:var(--surface);box-shadow:var(--shadow);transition:border-color .15s,box-shadow .15s}
 .ht.m,.ht.l{grid-column:span 2}.ht.l{grid-row:span 2}
+/* Middle widths: six narrow columns, so two M tiles or one L and one S fill a row. */
+@container (min-width:720px) and (max-width:1099px){.hgrid{grid-template-columns:repeat(6,minmax(0,1fr))}.ht.s{grid-column:span 2}.ht.m{grid-column:span 3}.ht.l{grid-column:span 4}.ht.m.wide{grid-column:1/-1}}
+@container (max-width:719px){.hgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
 @container (max-width:719px){.ht.l{grid-row:auto}.ht{padding:13px;gap:7px}}
 .hto{position:absolute;inset:0;z-index:1;width:100%;padding:0;border:0;border-radius:inherit;background:none;cursor:pointer}
 .hto:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -43,13 +43,10 @@ export const HOME_STYLE = `
 .ht.na{border-style:dashed;background:var(--surface-alt);box-shadow:none}.ht.na .htv{color:var(--faint)}
 .ht.warn{border-color:color-mix(in srgb,var(--warnc) 40%,var(--rule))}.ht.bad{border-color:color-mix(in srgb,var(--danger) 45%,var(--rule))}
 .htz{min-height:0}.htz svg{display:block;width:100%;height:36px;overflow:visible}
-.htsoc{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.htsoc p{flex:1 1 7em}.htsoc svg{flex:none;width:56px;height:56px}
-.htsoc circle{fill:none;stroke-width:4}.htsoc .bg{stroke:var(--surface-alt)}.htsoc .fg{stroke:var(--c);stroke-linecap:round}
-.htsoc text{font:600 10px var(--sans);fill:var(--ink)}
 .htbar{display:flex;gap:2px;height:8px;overflow:hidden;border-radius:4px;background:var(--surface-alt)}.htbar i{background:var(--c)}
 .htgoal{position:relative;height:9px;border-radius:5px;background:var(--surface-alt)}
-.htgoal i,.htgoal b{position:absolute;top:0;bottom:0}.htgoal i{left:0;border-radius:5px;background:var(--ev)}
-.htgoal b{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--ev) 40%,transparent) 0 4px,transparent 4px 8px)}
+.htgoal u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--mute)}.htgoal i,.htgoal b{position:absolute;top:0;bottom:0}.htgoal i{left:0;border-radius:5px;background:var(--c)}
+.htgoal b{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 40%,transparent) 0 4px,transparent 4px 8px)}
 .htr{position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,10em) minmax(40px,1fr) 5.2em;gap:12px;align-items:center;width:100%;min-height:32px;padding:3px 0;border:0;border-radius:6px;background:none;color:var(--ink);font:inherit;font-size:13px;text-align:left;cursor:pointer}
 .htr:hover .n{color:var(--ink);text-decoration:underline}.htr:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .htr .n{overflow:hidden;color:var(--mute);text-overflow:ellipsis;white-space:nowrap}
@@ -58,19 +55,28 @@ export const HOME_STYLE = `
 .htl{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none;font-size:13px}
 .htl li{display:flex;flex-wrap:wrap;gap:0 10px;min-width:0}.htl b{flex:none;min-width:6.4em;font-weight:600;white-space:nowrap}.htl span{flex:1 1 12em;min-width:0;color:var(--mute)}
 .htl .bad{color:var(--danger)}
-.htnums{display:flex;flex-wrap:wrap;gap:6px 24px}.htnums b{display:block;font-size:24px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.htnums span{font-size:13px;color:var(--mute)}
+.htsay{margin:0;font-size:20px;font-weight:600;letter-spacing:-.01em;line-height:1.25;overflow-wrap:anywhere}.htsay.bad{color:var(--danger)}.htsay.warn{color:var(--warnc)}
+.htd{margin:0;padding:0;list-style:none;font-size:14px}
+.htd li{display:flex;gap:12px;justify-content:space-between;padding:7px 0;border-top:1px solid var(--rule)}.htd li:first-child{border-top:0}
+.htd span{min-width:0;overflow-wrap:anywhere}.htd span:last-child{color:var(--mute);text-align:right}.htd .bad{color:var(--danger)}
+.htlg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute)}.htlg i{display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:3px;background:var(--c)}
+.htax{position:relative;height:17px;font-size:12px;line-height:17px;color:var(--faint);font-variant-numeric:tabular-nums}
+.htax span{position:absolute;transform:translateX(-50%);white-space:nowrap}.htax span.a{transform:none}
+.htpl{display:block;width:100%;height:58px;overflow:visible}
 .hcols{display:flex;align-items:flex-end;gap:2px;height:72px}.hcols div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:1px;height:100%}.hcols i{display:block;border-radius:2px 2px 0 0}
 .hcols .fc{opacity:.45}
-.ht.l .hcols{flex:1;height:auto;min-height:72px;margin-top:auto}
-@container (max-width:719px){.ht.l .hcols{flex:none;height:72px}}
-.hflow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px 16px;align-items:center}
-.hflow ul{display:flex;flex-direction:column;gap:7px;margin:0;padding:0;list-style:none;font-size:13px}
-.hflow li{display:flex;align-items:center;gap:8px;min-width:0}.hflow li i{flex:none;width:9px;height:9px;border-radius:3px;background:var(--c)}
-.hflow li span{flex:1;min-width:0;overflow:hidden;color:var(--mute);text-overflow:ellipsis;white-space:nowrap}.hflow li b{font-weight:600;font-variant-numeric:tabular-nums}
-.hflow li.off{opacity:.55}
-.hhub{display:grid;place-items:center;width:104px;height:104px;border-radius:50%;background:var(--ink);color:var(--surface);text-align:center}
-.hhub b{display:block;font-size:22px;font-weight:600;letter-spacing:-.02em}.hhub small{font-size:11px;opacity:.75}
-@container (max-width:719px){.htv{font-size:23px}.hhub{width:84px;height:84px}.hhub b{font-size:18px}.hflow{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 14px}.hhub{grid-column:1/-1;grid-row:1;justify-self:center}.htsoc svg{width:48px;height:48px}.htr{grid-template-columns:minmax(0,8em) minmax(30px,1fr) 4.8em}}
+.ht.l .hcols{flex:1 1 92px;height:auto;min-height:92px;max-height:190px;margin-top:auto}
+.hflow{display:grid;grid-template-columns:minmax(0,.85fr) auto minmax(0,1.15fr);gap:14px 12px;align-items:center}
+.hflow ul{margin:0;padding:0;list-style:none}.hflow h3{margin:0 0 4px;padding:0 6px;font-size:12px;font-weight:500;color:var(--faint)}
+.hfr{position:relative;z-index:2;display:flex;align-items:center;gap:9px;width:100%;min-height:36px;padding:0 6px;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.hfr:hover{background:var(--surface-alt)}.hfr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.hfr i{flex:none;width:9px;height:9px;border-radius:3px;background:var(--c)}
+.hfr span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hfr b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.off>.hfr{color:var(--faint)}.off>.hfr i{opacity:.4}
+.hhub{display:grid;place-items:center;width:112px;height:112px;border-radius:50%;background:radial-gradient(closest-side,var(--surface) 87%,transparent 88%),var(--mix,var(--rule));text-align:center}
+.hhub b{display:block;font-size:24px;font-weight:600;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}.hhub small{font-size:12px;color:var(--mute)}
+/* On a phone the headline above already names the figure of the ring. */
+@container (max-width:719px){.ht.l .hcols{flex:none;height:72px;min-height:0}.htv{font-size:23px}.hhub{display:none}.hflow{grid-template-columns:minmax(0,1fr);gap:8px}.htr{grid-template-columns:minmax(0,8em) minmax(30px,1fr) 4.8em}}
 .hq{position:relative;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:auto;padding-top:8px;border-top:1px solid var(--rule)}
 .hq+.hq{margin-top:0}
 .hq>span{flex:1 1 6em;min-width:0;font-size:13px;font-weight:500;color:var(--mute)}
@@ -79,8 +85,6 @@ export const HOME_STYLE = `
 .hq .sw::after{content:"";position:absolute;left:7px;top:12px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
 .hq .sw[aria-checked=true]::before{background:var(--accent)}.hq .sw[aria-checked=true]::after{transform:translateX(18px)}
 .hq .sw:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:12px}
-.hq .lnk{flex:none;min-height:36px;padding:0 12px;border:1px solid var(--rule-strong);border-radius:99px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
-.hq .lnk:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .hseg{position:relative;z-index:2;display:flex;gap:4px;margin-top:auto;padding:3px;border-radius:12px;background:var(--surface-alt)}
 .hseg button{flex:1 1 0;min-width:0;min-height:40px;padding:0 8px;border:0;border-radius:9px;background:none;color:var(--mute);font:inherit;font-size:13px;font-weight:600;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hseg button:hover{color:var(--ink)}
@@ -111,17 +115,15 @@ function tile({ size = "s", c = "accent", ic, title, pill = "", tone = "", value
 
 // A quick switch at the foot of a tile, through the panel's own actions (data-act, data-on).
 const qsw = (text, label, on, act, data = "") => `<div class="hq"><span aria-hidden="true">${esc(text)}</span><button type="button" class="sw" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-act="${act}"${data}></button></div>`;
-const qbtn = (text, btn, label, act) => `<div class="hq"><span aria-hidden="true">${esc(text)}</span><button type="button" class="lnk" data-act="${act}" aria-label="${esc(label)}">${esc(btn)}</button></div>`;
 // The automation of the house (battery, devices on surplus, heat pump): on and off, for admins.
 const qhouse = (part, on, title) => qsw(t("home.auto"), `${t("home.auto")}, ${title}`, on, `house-${part}`, ` data-on="${on ? "" : "1"}"`);
 
-const ring = (soc) => {
-  const r = 15, len = 2 * Math.PI * r, v = Math.max(0, Math.min(100, soc));
-  return `<svg viewBox="0 0 36 36" aria-hidden="true"><circle class="bg" cx="18" cy="18" r="${r}"/><circle class="fg" cx="18" cy="18" r="${r}" stroke-dasharray="${(v / 100 * len).toFixed(1)} ${len.toFixed(1)}" transform="rotate(-90 18 18)"/><text x="18" y="21.5" text-anchor="middle">${Math.round(v)}%</text></svg>`;
-};
+// A level as a bar: what is there, hatched up to the goal, a mark at the reserve.
+const level = (v, { goal = null, mark = null } = {}) => { const p = Math.max(0, Math.min(100, v)); return `<div class="htgoal" aria-hidden="true"><i style="width:${p}%"></i>${goal != null && goal > p ? `<b style="left:${p}%;width:${Math.min(100, goal) - p}%"></b>` : ""}${mark != null ? `<u style="left:${mark}%"></u>` : ""}</div>`; };
+const varies = (list) => { const known = list.filter((x) => x != null); return known.length > 3 && Math.max(...known) - Math.min(...known) > 0.005; };
 
 export const tilesHome = (Base) => class extends tilesEdit(Base) {
-  // The whole start page: the sentence on top, then three groups of tiles.
+  // The whole start page: the sentence on top, then the tiles. Each figure stands in one place only.
   _renderHome() {
     // A tile being dragged was moved in the DOM by hand; the render waits for the drop.
     if (this._hmDrag?.on) { this._hmLate = true; return; }
@@ -132,16 +134,19 @@ export const tilesHome = (Base) => class extends tilesEdit(Base) {
     const model = this._model = this._stations(this.clientWidth < 640, true);
     const { gridNa, stale } = this._liveState(d);
     const hl = this._headline(s, "live");
-    const head = `<div class="hmhead"><h2>${esc(hl.text).replace(/\u0001(.*?)\u0002/g, `<em style="--c:var(--${hl.c})">$1</em>`)}</h2><ul class="kpis">${this._kpis(v, gridNa, "live")}</ul></div>`;
+    const head = `<div class="hmhead"><h2>${esc(hl.text).replace(/\u0001(.*?)\u0002/g, `<em style="--c:var(--${hl.c})">$1</em>`)}</h2><ul class="kpis">${this._kpis(v, gridNa, "live", false)}</ul></div>`;
     const bad = (d.checks || []).filter((c) => (c.level === "warn" || c.level === "error") && c.id !== "grid_off");
     const banner = (stale ? `<div class="banner" role="status"><span><strong>${esc(t("banner.title"))}</strong> ${esc(t(s.estimated ? "banner.est" : "banner.none"))}</span></div>` : "")
       + (bad.length ? `<div class="banner" role="status"><span>${esc(t("chk.banner", { n: bad.length }))}</span><button type="button" class="lnk" data-act="notices">${esc(t("chk.open"))}</button></div>` : "");
     if (this._tarDue?.()) this._loadTariff();
     // Each tile with a stable id: the order, size and visibility chosen in "Anpassen" hang on it.
+    // Those from "src:pv0" on start hidden (tiles-edit.js, OFF): another tile or its details say the same.
+    const src = model.sources.map((st) => [`src:${st.k}`, st]), store = ([, st]) => st.k === "bal" || st.k === "bat";
     this._put(box, head + banner + this._hmGrid([
-      ["now", t("tab.now"), [["flow", this._hmFlow(model)], ...model.sources.map((st) => [`src:${st.k}`, this._hmSource(st)]), ["use", this._hmUse(model)]]],
-      ["control", t("home.sec.control"), [...this._hmCars(), ["hp", this._hmHeatPump()], ["apl", this._hmAppliances()], ["surplus", this._hmSurplus()]]],
-      ["ahead", t("home.sec.ahead"), [["ahead", this._hmAhead()], ["next", this._hmNext()], ["price", this._hmPrice()], ["today", this._hmToday()], ["tariff", this._hmTariff()], ["charged", this._hmCharged()]]],
+      ["flow", this._hmFlow(model, s)], ...src.filter(store).map(([id, st]) => [id, this._hmStorage(st)]),
+      ["apl", this._hmDevices()], ...this._hmCars(), ["ahead", this._hmAhead()], ["today", this._hmToday()],
+      ...src.filter((x) => !store(x)).map(([id, st]) => [id, this._hmSource(st)]), ["use", this._hmUse(model)],
+      ["hp", this._hmHeatPump()], ["surplus", this._hmSurplus()], ["next", this._hmNext()], ["price", this._hmPrice()], ["tariff", this._hmTariff()], ["charged", this._hmCharged()],
     ]));
     this._hmFill();
   }
@@ -155,7 +160,7 @@ export const tilesHome = (Base) => class extends tilesEdit(Base) {
     box._fillW = box.clientWidth;
     for (const g of box.querySelectorAll(".hgrid")) {
       const items = [...g.children];
-      items.forEach((el) => { el.style.gridColumn = ""; });
+      items.forEach((el) => { el.style.gridColumn = el.style.gridRow = ""; });
       if (this._hmEdit) continue;
       const gr = g.getBoundingClientRect(), cs = getComputedStyle(g);
       const cols = cs.gridTemplateColumns.split(" ").length, gap = parseFloat(cs.columnGap) || 0;
@@ -164,6 +169,9 @@ export const tilesHome = (Base) => class extends tilesEdit(Base) {
       const rects = items.map((el) => el.getBoundingClientRect());
       items.forEach((el, i) => {
         const r = rects[i];
+        // Beside a tile over two rows with nothing below: as tall as that one.
+        const row = Math.max(...rects.filter((o) => Math.abs(o.top - r.top) < 2).map((o) => o.bottom));
+        if (row - r.bottom > gap + 1 && !rects.some((o) => o.top >= r.bottom - 1 && o.top < row - 1 && o.left < r.right - 1 && o.right > r.left + 1)) el.style.gridRow = "span 2";
         if (gr.right - r.right < cw / 2) return;
         if (rects.some((o, j) => j !== i && o.left >= r.right - 1 && o.top < r.bottom - 1 && o.bottom > r.top + 1)) return;
         el.style.gridColumn = `${Math.round((r.left - gr.left) / (cw + gap)) + 1} / -1`;
@@ -171,40 +179,55 @@ export const tilesHome = (Base) => class extends tilesEdit(Base) {
     }
   }
 
-  // Energy flow: where the power comes from and where it goes, round the house's total.
-  // "More" and "rest" carry the text colour (white in dark mode): their dot takes the neutral grey.
-  _hmFlow(model) {
-    const hub = model.hub, row = (st) => `<li class="${st.value > 0 ? "" : "off"}" style="--c:var(--${st.c === "ink" ? "mute" : st.c})"><i></i><span>${esc(st.short || st.label)}</span><b>${st.na ? "–" : esc(this._fmt(st.value))}</b></li>`;
-    const src = model.sources.filter((st) => st.dir !== "out" || st.value > 0);
-    const use = [...model.consumers].sort((a, b) => b.value - a.value).slice(0, 5);
-    const [n, u] = (hub.valueText || "–").split(" ");
-    const viz = `<div class="hflow"><ul>${src.map(row).join("")}</ul><div class="hhub"><div><b>${esc(n)}</b><small>${esc(u || "")} ${esc(t("n.house"))}</small></div></div><ul>${use.map(row).join("")}</ul></div>`
-      + this._hmDayCols(false);
-    return tile({ size: "l", c: "accent", ic: "house", title: t("flow.title"), pill: t("flow.live"), tone: "on", viz, open: { act: "ahead", k: "house" }, label: hub.valueText });
+  // Energy flow: where the house's power comes from now and where it goes, then today by the hour.
+  // A storage shows only while it takes part. The smaller consumers, the unnamed and the unmetered
+  // ones are one row. "More" and "rest" carry the text colour (white in dark mode): neutral grey.
+  _hmFlow(model, s) {
+    const row = ({ k, c, label, w, na }) => `<li${w > 0 ? "" : ' class="off"'}><button type="button" class="hfr" data-act="ahead" data-k="${esc(k)}" aria-haspopup="dialog" style="--c:var(--${c === "ink" ? "mute" : c})"><i></i><span>${esc(label)}</span><b>${na ? "–" : esc(this._fmt(w))}</b></button></li>`;
+    const list = (title, rows) => `<div><h3>${esc(title)}</h3><ul>${rows.map(row).join("")}</ul></div>`;
+    const of = (st) => ({ k: st.k, c: st.c === "bat-in" ? "bat" : st.c, label: st.k === "grid" && st.dir === "out" ? t("n.feedIn") : st.label, w: st.flow ?? st.value, na: st.na });
+    const src = model.sources.map((st) => ({ ...of(st), out: st.dir === "out", store: st.k === "bat" || st.k === "bal" }));
+    const from = src.filter((x) => !x.out && (!x.store || x.w >= 1)), out = src.filter((x) => x.out && x.w >= 1);
+    const named = model.consumers.filter((c) => c.k !== "more" && c.k !== "rest" && c.value >= 1).sort((a, b) => b.value - a.value);
+    const lump = model.consumers.filter((c) => c.k === "more" || c.k === "rest"), keep = Math.max(2, 4 - out.length);
+    const small = [...named.slice(keep), ...lump], w = small.reduce((a, c) => a + c.value, 0);
+    const n = small.reduce((a, c) => a + (c.k === "rest" ? 0 : c.members?.length || 1), 0);
+    const to = [...out, ...named.slice(0, keep).map(of)].sort((a, b) => b.w - a.w);
+    if (w >= 1) to.push({ k: "house", c: "mute", label: n ? t("home.others", { n }) : t("n.rest"), w });
+    let at = 0;
+    const m = s.mix || {}, mix = [["pv", m.sun], ["bat", m.battery], ["grid", m.grid]].filter(([, x]) => x > 0).map(([c, x]) => `var(--${c}) ${(at * 100).toFixed(1)}% ${((at += x) * 100).toFixed(1)}%`);
+    const total = this._fmt(s.house), [num, unit = ""] = total.split(" ");
+    const viz = `<div class="hflow">${list(t("home.from"), from)}<div class="hhub"${mix.length ? ` style="--mix:conic-gradient(${mix.join(",")})"` : ""}><div><b>${esc(num)}</b><small>${esc(t("home.inHouse", { u: unit }))}</small></div></div>${list(t("home.to"), to)}</div>` + this._hmDayCols();
+    return tile({ size: "l", c: "accent", ic: "house", title: t("flow.title"), viz, open: { act: "ahead", k: "house" }, label: total });
   }
 
-  // A source: a PV system, the balcony storage, the home battery or the grid.
+  // The home battery or the balcony storage: how full it is and, in one sentence, what it does or
+  // does next. Its control is in the details.
+  _hmStorage(st) {
+    if (st.soc == null) return this._hmSource(st);
+    const hb = st.k === "bat" ? this._data.house?.battery : null, bank = this._data.sources?.[st.k === "bat" ? "battery" : "balcony"]?.bank;
+    const w = this._fmt(st.value), plan = hb?.on && (hb.plan || [])[0];
+    let sub = "", subTone = "";
+    if (hb?.foreign?.length) { sub = t("house.bat.foreign"); subTone = "warn"; }
+    else if (bank?.foreign) { sub = t("home.st.paused"); subTone = "warn"; }
+    else if (st.na) { sub = t("offline"); subTone = "warn"; }
+    else if (st.state === "charging") {
+      const h = this._hist, H = h?.hours || [], key = st.k === "bat" ? "battery_soc" : "bank_soc";
+      const full = st.soc < 98 ? H.find((e, i) => i > h.now_index && this._dayKey(e.day) === "today" && e[key] >= 98) : null;
+      sub = t("home.st.charging", { w, full: full ? t("hour", { h: (full.hour + 1) % 24 }) : "" });
+    } else if (st.state === "discharging") sub = t("home.st.gives", { w });
+    else if (plan) sub = t("home.batPlan", { at: this._hm(plan.t) });
+    else if (hb?.on && hb.locked) sub = t(hb.held ? "house.bat.held" : "house.bat.locked", { t: hb.held ? this._hm(hb.held) : "" });
+    else sub = t(st.reserve != null && st.soc <= st.reserve + 0.5 ? "home.st.reserve" : st.soc >= 99.5 ? "home.st.full" : "home.st.rest");
+    return tile({ c: st.c === "bat-in" ? "bat" : st.c, ic: st.icon, title: st.label, value: pct(st.soc), viz: level(st.soc, { mark: st.reserve }), sub, subTone, state: subTone, open: { act: "dw", k: st.k } });
+  }
+
+  // A source on its own: a PV system, the grid or a storage without a charge level.
   _hmSource(st) {
     const [n, u] = st.na ? ["–", ""] : this._fmt(st.value).split(" ");
-    const tone = st.na ? "warn" : st.state === "charging" || st.state === "discharging" || st.state === "on" || (st.k === "grid" && st.value > 0) ? "on" : "";
-    let viz = "", sub = st.sub || "", subTone = "", label = "";
-    if (st.soc != null) label = [pct(st.soc), sub].filter(Boolean).join(", ");
-    if (st.soc != null) viz = `<div class="htsoc">${ring(st.soc)}<p class="hts">${esc([sub, st.reserve != null ? t("home.reserve", { p: pct(st.reserve) }) : ""].filter(Boolean).join(" · "))}</p></div>`, sub = "";
-    else if (st.series) viz = `<div class="htz">${spark(st.series, st.c, true)}</div>`;
-    const hb = st.k === "bat" ? this._data.house?.battery : null;
-    if (hb?.on) {
-      const plan = (hb.plan || [])[0];
-      sub = plan ? t("home.batPlan", { at: this._hm(plan.t) }) : t(hb.charging ? "house.bat.charging" : hb.locked && hb.held ? "house.bat.held" : hb.locked ? "house.bat.locked" : "house.bat.idle", { t: hb.held ? this._hm(hb.held) : "" });
-    }
-    if (hb?.foreign?.length) { sub = t("house.bat.foreign"); subTone = "warn"; }
-    let quick = "";
-    if (this._hass?.user?.is_admin) {
-      const bank = (st.k === "bat" || st.k === "bal") && this._data.sources?.[st.k === "bat" ? "battery" : "balcony"]?.bank;
-      if (bank?.can) quick += bank.foreign ? qbtn(t("bank.paused"), t("bank.take"), `${t("bank.take")}, ${st.label}`, "bank-take")
-        : qsw(t("bank.title"), `${t("bank.title")}, ${st.label}`, !!bank.on, bank.on ? "bank-off" : "bank-on");
-      if (hb) quick += qhouse("battery", !!hb.on, st.label);
-    }
-    return tile({ quick, c: st.c === "bat-in" ? "bat" : st.c, ic: st.icon, title: st.label, pill: st.pill, tone, value: n, unit: u, sub, subTone, viz, label: label || sub, state: st.na ? "na" : "", open: st.k === "bat" || st.k === "bal" ? { act: "dw", k: st.k } : { act: "ahead", k: st.k } });
+    const on = st.state === "charging" || st.state === "discharging" || st.state === "on" || (st.k === "grid" && st.value > 0);
+    return tile({ c: st.c === "bat-in" ? "bat" : st.c, ic: st.icon, title: st.label, pill: st.pill, tone: st.na ? "warn" : on ? "on" : "", value: n, unit: u, sub: st.sub || "",
+      viz: st.series ? `<div class="htz">${spark(st.series, st.c, true)}</div>` : "", state: st.na ? "na" : "", open: st.k === "bat" || st.k === "bal" ? { act: "dw", k: st.k } : { act: "ahead", k: st.k } });
   }
 
   // The biggest consumers now, each opening its own sheet; the cars have tiles of their own.
@@ -226,17 +249,23 @@ export const tilesHome = (Base) => class extends tilesEdit(Base) {
       if (ev.schedule) { this._data = { ...keep, ev }; try { sum = carSummary(this); } finally { this._data = keep; } }
       const m = sum?.m;
       const title = many ? this._boxName(ev) : ev.name || t("n.car");
-      const charging = ev.w > 0, plugged = ev.connected !== false;
-      const pill = sum?.note ? sum.note : sum?.hand ? t("home.carHand", { m: sum.hand }) : charging ? `${t("pill.charging")} ${this._fmt(ev.w)}` : t(plugged ? "st.plugged" : "home.unplugged");
-      const tone = sum?.note ? "bad" : sum?.hand ? "warn" : charging ? "on" : "";
-      const goal = m?.nx && m.goal != null ? m.goal : null;
-      const soc = ev.soc;
-      const viz = soc != null ? `<div class="htgoal" aria-hidden="true"><i style="width:${Math.min(100, soc)}%"></i>${goal != null && goal > soc ? `<b style="left:${soc}%;width:${Math.min(100, goal) - soc}%"></b>` : ""}</div>` : "";
-      // What the automation does now, else the plan's sentence with departure and goal.
-      const sub = sum?.st ? [sum.st.head, sum.st.sub].filter(Boolean).join(" · ") : sum?.head || "";
+      // Only what the figure, the sentence and the switch below do not say: a fault, steered by hand.
+      const pill = sum?.note || (sum?.hand ? t("home.carHand", { m: sum.hand }) : ""), tone = sum?.note ? "bad" : "warn";
+      const goal = m?.nx && m.goal != null ? m.goal : null, soc = ev.soc;
+      const viz = soc != null ? level(soc, { goal }) : "", sub = this._hmCarSays(ev, sum, goal);
       return [`car:${ev.box || ""}`, tile({ size: "m", c: "ev", ic: "car", title, pill, tone, value: soc != null ? pct(soc) : "–", sub, viz, state: sum?.note ? "bad" : "", quick: this._hmCarQuick(ev, m, title),
         open: { act: "dw", k: "car", wb: many ? ev.box || "" : null } })];
     });
+  }
+
+  // One sentence on the car: not here, charging, when it will charge, else what the plan says.
+  _hmCarSays(ev, sum, goal) {
+    if (ev.connected === false) return `${t("home.unplugged")}.`;
+    const m = sum?.m, plan = m?.plan, w0 = m?.wins?.[0];
+    const p = goal == null ? "" : pct(plan && !plan.feasible ? m.reach(plan) ?? goal : goal);
+    if (ev.w > 0) return t("home.carNow", { w: this._fmt(ev.w), p, at: plan?.last_end ? this._hm(plan.last_end) : "" });
+    if (sum?.st?.tone === "wait" && w0 && plan?.last_end) return t("home.carPlan", { from: this._hm(w0.from), at: this._hm(plan.last_end), p });
+    return sum?.hand || !sum?.st ? sum?.head || t("st.plugged") : [sum.st.head, sum.st.sub].filter(Boolean).join(" ");
   }
 
   // How the car charges, as one switch: the plan's ways (off, smart, now), or without the automation
@@ -274,13 +303,27 @@ export const tilesHome = (Base) => class extends tilesEdit(Base) {
       open: { act: "dw", k: "apl" } });
   }
 
-  _hmAppliances() {
-    const list = this._data.appliances || [];
-    if (!list.length) return "";
-    const busy = list.filter((x) => x.state !== "off" && x.state !== "done").length, failed = list.filter((x) => x.state === "failed").length;
-    const rows = list.slice(0, 3).map((x) => `<li><span class="${x.state === "failed" ? "bad" : ""}">${esc(x.name)}${x.state === "off" ? "" : ` · ${esc(t(`ap.st.${x.state}`))}`}</span></li>`).join("");
-    return tile({ c: "dev", ic: guessIcon(list[0].icon, list[0].name), title: t("ap.title"), pill: failed ? t("home.problems", { n: failed }) : "", tone: failed ? "bad" : "",
-      value: t("home.ofOn", { a: busy, b: list.length }), viz: `<ul class="htl">${rows}</ul>`, state: failed ? "bad" : "", open: { act: "dw", k: "apl" }, label: list.map((x) => (x.state === "off" ? x.name : `${x.name} ${t(`ap.st.${x.state}`)}`)).join(", ") });
+  // Everything that is switched in the house: a trouble first, then what each does next. The
+  // switches of the automation are in the details.
+  _hmDevices() {
+    const list = this._data.appliances || [], hp = this._data.house?.heat_pump, dv = this._data.house?.devices;
+    if (!list.length && !hp && !dv?.items?.length) return "";
+    const failed = list.filter((x) => x.state === "failed"), due = list.filter((x) => x.state === "due");
+    const one = failed.length === 1 ? failed[0] : !failed.length && due.length === 1 ? due[0] : null; // named on top, not again below
+    const outside = !!hp?.foreign?.length;
+    const [say, tone] = failed.length ? [failed.length === 1 ? t("home.dev.failed", { name: failed[0].name }) : t("home.problems", { n: failed.length }), "bad"]
+      : due.length ? [due.length === 1 ? t("home.dev.due", { name: due[0].name }) : t("home.dev.dueN", { n: due.length }), "warn"]
+      : outside ? [t("home.dev.outside"), "warn"] : [t("home.dev.ok"), ""];
+    const rank = (x) => ({ failed: 0, due: 1, starting: 2, running: 3, planned: 4 })[x.state] ?? 5;
+    const rows = list.filter((x) => x !== one).sort((a, b) => rank(a) - rank(b)).slice(0, 2)
+      .map((x) => [x.name, x.state === "planned" && x.start_at ? t("home.dev.starts", { at: this._hm(x.start_at) }) : x.state === "off" ? t("home.dev.none") : t(`ap.st.${x.state}`), x.state === "failed"]);
+    if (hp) rows.push([t("house.hp.title"), outside ? t("home.dev.byOther") : hp.on ? t(`house.hp.s${hp.state}`).replace(/\.$/, "") : t("house.off")]);
+    if (dv?.items?.length) {
+      const names = dv.items.map((x) => x.name);
+      rows.push([names.length > 2 ? t("house.dev.title") : names.join(", "), dv.on ? t("home.ofOn", { a: dv.items.filter((x) => x.on).length, b: names.length }) : t("house.off")]);
+    }
+    const viz = `<p class="htsay ${tone}">${esc(say)}</p>` + (rows.length ? `<ul class="htd">${rows.map(([a, b, bad]) => `<li><span>${esc(a)}</span><span${bad ? ' class="bad"' : ""}>${esc(b)}</span></li>`).join("")}</ul>` : "");
+    return tile({ size: "m", c: "dev", ic: list.length ? guessIcon(list[0].icon, list[0].name) : "plug", title: t("ap.title"), viz, state: `wide${tone === "bad" ? " bad" : ""}`, open: { act: "dw", k: "apl" }, label: [say, ...rows.map(([a, b]) => `${a} ${b}`)].join(", ") });
   }
 
   _hmSurplus() {
@@ -292,42 +335,55 @@ export const tilesHome = (Base) => class extends tilesEdit(Base) {
       value: t("home.ofOn", { a: on, b: dv.items.length }), sub: dv.items.map((x) => x.name).join(", "), open: { act: "dw", k: "apl" } });
   }
 
-  // Hours as columns: today's measured mix, or the forecast from now to the end of tomorrow.
-  _hmDayCols(ahead) {
+  // Today's hours as columns by source, measured and then expected.
+  _hmDayCols() {
     const h = this._hist;
     if (!h?.hours) return "";
-    const ni = h.now_index, rows = ahead ? h.hours.slice(ni, ni + 36) : h.hours.filter((e) => this._dayKey(e.day) === "today");
-    const parts = rows.map((e, i) => { const s = !ahead && e === h.hours[ni] ? this._data.snapshot : e.snapshot; return s ? [s.pv_to_house || 0, s.battery_to_house || 0, s.grid_to_house || 0] : [0, 0, 0]; });
+    const now = h.hours[h.now_index], rows = h.hours.filter((e) => this._dayKey(e.day) === "today");
+    const parts = rows.map((e) => { const s = e === now ? this._data.snapshot : e.snapshot; return s ? [s.pv_to_house || 0, s.battery_to_house || 0, s.grid_to_house || 0] : [0, 0, 0]; });
     const max = Math.max(1, ...parts.map((p) => p[0] + p[1] + p[2]));
     const col = (p, fc) => `<div${fc ? ' class="fc"' : ""}>${[["pv", p[0]], ["bat", p[1]], ["grid", p[2]]].filter(([, w]) => w > 0).map(([c, w]) => `<i style="height:${(w / max * 100).toFixed(1)}%;background:var(--${c})"></i>`).join("")}</div>`;
-    return `<div class="hcols" aria-hidden="true">${parts.map((p, i) => col(p, !ahead && rows[i].kind === "forecast")).join("")}</div>`;
+    return `<div class="hcols" aria-hidden="true">${parts.map((p, i) => col(p, rows[i].kind === "forecast")).join("")}</div>${this._hmAxis(rows)}`;
   }
 
+  // The hours under a chart, every six; live: the first one is now.
+  _hmAxis(rows, live = false) {
+    const at = rows.map((e, i) => [e.hour, i]).filter(([h, i]) => h % 6 === 0 && (!live || i > 2) && i < rows.length - 1);
+    const lab = (i, text) => `<span${i ? "" : ' class="a"'} style="left:${(i / rows.length * 100).toFixed(1)}%">${esc(text)}</span>`;
+    return `<div class="htax" aria-hidden="true">${live ? lab(0, t("now")) : ""}${at.map(([h, i]) => lab(i, t("hour", { h }))).join("")}</div>`;
+  }
+
+  // From now to the end of tomorrow: the price with its cheapest hours over the expected sun. With
+  // a fixed price the sun alone, and tomorrow's sum as the figure.
   _hmAhead() {
     const h = this._hist;
-    if (!h) return "";
-    const f = h.forecast || {}, ch = h.price_curve?.cheap, H = h.hours;
-    const cheap = ch && H[ch.start] ? t("plan.cheap", { day: t(`plan.day.${this._dayKey(H[ch.start].day)}`), span: t("plan.span", { a: H[ch.start].hour, b: (H[ch.end - 1].hour + 1) % 24 }), ct: this._ct(ch.avg) }) : "";
-    const value = f.tomorrow_pv_kwh != null ? this._kwh(f.tomorrow_pv_kwh) : "";
-    return tile({ size: "m", c: "pv", ic: "sun", title: t("ahead.title"), pill: value ? t("home.sunTomorrow") : "", value, sub: cheap, viz: this._hmDayCols(true), open: { act: "dw", k: "plan" } });
+    if (!h?.hours) return "";
+    const ni = h.now_index, rows = h.hours.slice(ni, ni + 36), n = rows.length, tom = h.forecast?.tomorrow_pv_kwh;
+    const pk = h.price_curve?.key || "price", vals = rows.map((e) => e[pk] ?? null), dyn = this._data.price != null && varies(vals), ch = dyn ? h.price_curve?.cheap : null;
+    const sun = rows.map((e, i) => (i ? e.snapshot : this._data.snapshot)?.pv_total || 0), top = Math.max(...sun);
+    if (!dyn && !(top > 0) && tom == null) return "";
+    const X = (i) => (i / n * 100).toFixed(2), high = dyn ? 18 : 54;
+    let svg = "";
+    if (ch && ch.end > ni) { const a = Math.max(0, ch.start - ni), b = Math.min(n, ch.end - ni); svg += `<rect x="${X(a)}" y="0" width="${X(b - a)}" height="58" fill="var(--ok)" opacity=".15"/>`; }
+    if (top > 0) svg += sun.map((w, i) => (w > 0 ? `<rect x="${(i / n * 100 + 8 / n).toFixed(2)}" y="${(58 - w / top * high).toFixed(1)}" width="${(84 / n).toFixed(2)}" height="${(w / top * high).toFixed(1)}" fill="var(--pv)" opacity=".75"/>` : "")).join("");
+    if (dyn) {
+      const known = vals.filter((x) => x != null), lo = Math.min(...known), hi = Math.max(...known);
+      // A price holds for its hour: steps, as in the timeline.
+      svg += `<path d="${vals.map((x, i) => (x == null ? "" : `${i && vals[i - 1] != null ? "L" : "M"}${X(i)},${(34 - (x - lo) / (hi - lo) * 31).toFixed(1)}H${X(i + 1)}`)).join("")}" fill="none" stroke="var(--grid)" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+    }
+    const viz = `<svg class="htpl" viewBox="0 0 100 58" preserveAspectRatio="none" aria-hidden="true">${svg}</svg>${this._hmAxis(rows, true)}`;
+    const cheap = ch && h.hours[ch.start] ? t("home.cheapest", { day: t(`dayl.${this._dayKey(h.hours[ch.start].day)}`), span: t("plan.span", { a: h.hours[ch.start].hour, b: (h.hours[ch.end - 1].hour + 1) % 24 }), ct: this._ct(ch.avg) }) : "";
+    const [num, ...unit] = dyn ? this._ct(this._data.price).split(" ") : tom != null ? this._kwh(tom).split(" ") : [""];
+    return tile({ size: "m", c: dyn ? "grid" : "pv", ic: "sun", title: t("ahead.title"), value: num, unit: num && `${unit.join(" ")} ${dyn ? t("now") : t("home.sunTomorrow")}`, viz,
+      sub: [cheap, dyn && tom != null ? t("home.sunTom", { x: this._kwh(tom) }) : ""].filter(Boolean).join(" "), open: { act: "dw", k: "plan" } });
   }
 
   _hmPrice() {
-    const d = this._data, h = this._hist;
+    const d = this._data, ch = this._hist?.price_curve?.cheap, H = this._hist?.hours;
     if (d.price == null) return "";
     const [n, ...u] = this._ct(d.price).split(" ");
-    let viz = "", sub = "";
-    if (h?.hours) {
-      const ni = h.now_index, pk = h.price_curve?.key || "price", vals = h.hours.slice(ni, ni + 36).map((e) => e[pk] ?? null), known = vals.filter((x) => x != null);
-      if (known.length > 3 && Math.max(...known) - Math.min(...known) > 0.005) {
-        const lo = Math.min(...known), hi = Math.max(...known), X = (i) => (i / (vals.length - 1) * 100).toFixed(1), Y = (x) => (32 - (x - lo) / (hi - lo) * 28).toFixed(1);
-        const ch = h.price_curve?.cheap, band = ch && ch.end > ni ? `<rect x="${X(Math.max(0, ch.start - ni))}" y="0" width="${(X(ch.end - ni) - X(Math.max(0, ch.start - ni))).toFixed(1)}" height="36" fill="var(--ok)" opacity=".14"/>` : "";
-        const path = vals.map((x, i) => (x == null ? "" : `${i && vals[i - 1] != null ? "L" : "M"}${X(i)},${Y(x)}`)).join("");
-        viz = `<div class="htz"><svg viewBox="0 0 100 36" preserveAspectRatio="none" aria-hidden="true">${band}<path d="${path}" fill="none" stroke="var(--grid)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></div>`;
-        if (ch && h.hours[ch.start]) sub = t("home.cheapAt", { span: t("plan.span", { a: h.hours[ch.start].hour, b: (h.hours[ch.end - 1].hour + 1) % 24 }), ct: this._ct(ch.avg) });
-      }
-    }
-    return tile({ c: "grid", ic: "euro", title: t("ahead.price"), value: n, unit: u.join(" ") || "ct", sub, viz, open: { act: "dw", k: "plan" } });
+    const sub = ch && H?.[ch.start] ? t("home.cheapAt", { span: t("plan.span", { a: H[ch.start].hour, b: (H[ch.end - 1].hour + 1) % 24 }), ct: this._ct(ch.avg) }) : "";
+    return tile({ c: "grid", ic: "euro", title: t("ahead.price"), value: n, unit: u.join(" ") || "ct", sub, open: { act: "dw", k: "plan" } });
   }
 
   _hmNext() {
@@ -337,23 +393,22 @@ export const tilesHome = (Base) => class extends tilesEdit(Base) {
     return tile({ size: "m", c: "mute", ic: "clock", title: t("next.title"), viz, open: { act: "dw", k: "plan", to: "tips" }, label: evs.map((x) => `${x.at} ${x.text}`).join(", ") });
   }
 
+  // Today so far: what it cost, and where the house's power came from.
   _hmToday() {
     const tot = this._hist?.totals?.today;
     if (!tot) return "";
-    const own = tot.self_sufficiency;
-    const list = [own != null ? [pct(own * 100), t("home.own")] : null, [this._kwh(tot.house_kwh), t("today.use")], [this._kwh(tot.pv_kwh), t("n.sun")], tot.cost_eur != null ? [this._money(tot.cost_eur), t("pt.cost")] : null].filter(Boolean);
-    const nums = list.map(([b, s]) => `<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
-    // The figures sit outside the tile's button: its name carries them for screen readers.
-    return tile({ size: "m", c: "accent", ic: "history", title: t("today.title"), pill: t("tab.balance"), viz: `<div class="htnums">${nums}</div>${this._hmDayMix()}`, open: { act: "dw", k: "bilanz" }, label: list.map(([b, s]) => `${s} ${b}`).join(", ") });
+    const own = tot.self_sufficiency, use = this._kwh(tot.house_kwh), cost = tot.cost_eur != null;
+    const share = own != null ? pct(own * 100) : "";
+    const sub = cost ? t("home.today", { x: use, p: share }) : share ? t("home.todayOwn", { p: share }) : "";
+    return tile({ size: "m", c: "accent", ic: "history", title: t("today.title"), value: cost ? this._money(tot.cost_eur) : use, unit: t(cost ? "pt.cost" : "today.use"), sub, viz: this._hmDayMix(), open: { act: "dw", k: "bilanz" } });
   }
 
-  // Today's house use by source, as one bar.
+  // Today's house use by source, as one bar with its legend.
   _hmDayMix() {
-    const h = this._hist;
     let sun = 0, bat = 0, grid = 0;
-    for (const e of h.hours) if (e.kind === "past" && this._dayKey(e.day) === "today" && e.snapshot) { sun += e.snapshot.pv_to_house || 0; bat += e.snapshot.battery_to_house || 0; grid += e.snapshot.grid_to_house || 0; }
-    const all = sun + bat + grid;
-    return all > 0 ? `<div class="htbar" aria-hidden="true">${[["pv", sun], ["bat", bat], ["grid", grid]].filter(([, w]) => w > 0).map(([c, w]) => `<i style="flex:${w};background:var(--${c})"></i>`).join("")}</div>` : "";
+    for (const e of this._hist.hours) if (e.kind === "past" && this._dayKey(e.day) === "today" && e.snapshot) { sun += e.snapshot.pv_to_house || 0; bat += e.snapshot.battery_to_house || 0; grid += e.snapshot.grid_to_house || 0; }
+    const all = sun + bat + grid, parts = [["pv", "n.sun", sun], ["bat", "n.bat", bat], ["grid", "n.grid", grid]].filter((x) => x[2] > all * 0.005);
+    return all > 0 ? `<div class="htbar" aria-hidden="true">${parts.map(([c, , w]) => `<i style="flex:${w};background:var(--${c})"></i>`).join("")}</div><div class="htlg" aria-hidden="true">${parts.map(([c, k]) => `<span style="--c:var(--${c})"><i></i>${esc(t(k))}</span>`).join("")}</div>` : "";
   }
 
   _hmTariff() {

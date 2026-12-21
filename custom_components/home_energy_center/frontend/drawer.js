@@ -11,7 +11,7 @@ const { esc, uiIcon } = await import(new URL(`./ui.js${q}`, import.meta.url));
 // What a tile opens: the tab, the sections shown of it, and where it is set up.
 const DETAILS = {
   car: { tab: "auto", title: () => t("tab.car"), set: "car" },
-  plan: { tab: "planen", only: ["phead", "tips", "ahead"], title: () => t("ahead.title"), set: "sun" },
+  plan: { tab: "planen", only: ["phead", "tips", "next", "ahead"], title: () => t("ahead.title"), set: "sun" },
   apl: { tab: "planen", only: ["apl"], title: () => t("ap.title"), set: "appliances" },
   bat: { tab: "planen", only: ["bat"], title: () => t("n.bat"), set: "sun" },
   bal: { tab: "planen", only: ["bal"], title: (P) => (P._data?.sources?.balcony?.named ? P._data.sources.balcony.name : t("n.bal")), set: "balcony" },
@@ -26,7 +26,6 @@ const PATH = { car: "auto", plan: "planen", apl: "geraete", bat: "akku", bal: "s
 const BY_PATH = Object.fromEntries(Object.entries(PATH).map(([k, p]) => [p, k]));
 const SECTION = { pl: "planen", au: "auto", bi: "bilanz" };
 const PLAN_KEYS = ["plan", "apl", "bat", "bal"];
-const ALL_PLAN = ["phead", "tips", "ahead", "apl", "bat", "bal"];
 
 // Only the sections of the chosen detail show; the render functions keep switching the rest as before.
 export const DRAWER_STYLE = `
@@ -46,8 +45,9 @@ export const DRAWER_STYLE = `
 .dw :is(#tips,#apl,#bat,#bal,#evlog,#bi){scroll-margin-top:12px}
 /* One part at a time: the home battery and the balcony storage no longer share a row. */
 .dw .pgrid{grid-template-columns:minmax(0,1fr)!important}
-.dw[data-dk=plan] :is(#apl,#bat,#bal),.dw[data-dk=apl] :is(#phead,#tips,#ahead,#bat,#bal),
-.dw[data-dk=bat] :is(#phead,#tips,#ahead,#apl,#bal),.dw[data-dk=bal] :is(#phead,#tips,#ahead,#apl,#bat){display:none!important}
+.dw #next{margin-bottom:16px}
+.dw[data-dk=plan] :is(#apl,#bat,#bal),.dw[data-dk=apl] :is(#phead,#tips,#next,#ahead,#bat,#bal),
+.dw[data-dk=bat] :is(#phead,#tips,#next,#ahead,#apl,#bal),.dw[data-dk=bal] :is(#phead,#tips,#next,#ahead,#apl,#bat){display:none!important}
 @media (max-width:759px){
   .dw{top:auto;left:0;right:0;bottom:0;width:auto;height:calc(100dvh - var(--hec-head) - 6px);border-radius:22px 22px 0 0;border-bottom:0;animation-name:rise;padding-bottom:var(--hec-bottom,env(safe-area-inset-bottom,0px))}
   .dwh{flex-wrap:wrap;padding:6px 8px 8px 16px;touch-action:none}
@@ -135,6 +135,9 @@ export const tilesDrawer = (Base) => class extends Base {
       if (d?.tab === tab && !inside) body.append(sec);
       else if (d?.tab !== tab && inside) $("se").before(sec);
     }
+    // What comes next belongs to the overview of the tabs; here it stands with today and tomorrow.
+    const next = $("next"), here = d?.tab === "planen";
+    if (here !== !!next.closest("#pl")) { if (here) $("tips").after(next); else $("today").after(next); }
     const was = !wrap.hidden;
     wrap.hidden = !key;
     if (!key) {
