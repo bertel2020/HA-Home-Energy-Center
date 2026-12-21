@@ -13,11 +13,11 @@ from homeassistant.util import dt as dt_util
 from ..const import (
     CONF_BATTERY_SOC_LIMIT,
     CONF_BATTERY_CHARGE_MAX_SOC, CONF_BATTERY_CHARGE_POWER, CONF_BATTERY_GRID_CHARGE, CONF_BATTERY_LOCK, CONF_BATTERY_POWER,
-    CONF_BATTERY_RESERVE, CONF_BATTERY_SPREAD, CONF_HP_BLOCK, CONF_HP_BOOST, CONF_EV_CAR_LIMIT, CONF_EV_POWER, CONF_EV_START_DELAY, DEFAULT_EV_START_DELAY, CONF_SWITCH_DEVICES, CONF_SWITCHED, DEFAULT_BATTERY_CHARGE_POWER,
+    CONF_BATTERY_HOLD, CONF_BATTERY_RESERVE, CONF_BATTERY_SPREAD, CONF_HP_BLOCK, CONF_HP_BOOST, CONF_EV_CAR_LIMIT, CONF_EV_POWER, CONF_EV_START_DELAY, DEFAULT_EV_START_DELAY, CONF_SWITCH_DEVICES, CONF_SWITCHED, DEFAULT_BATTERY_CHARGE_POWER,
     DEFAULT_BATTERY_RESERVE, DEFAULT_BATTERY_SPREAD_CT, DEFAULT_DEVICE_MIN_OFF, DEFAULT_DEVICE_MIN_ON,
 )
 from ..charger import IDLE_W
-from ..homecontrol import Car, Device, HomeHour, allocate, lock_wanted, plan_grid_charge
+from ..homecontrol import Car, Device, HomeHour, allocate, lock_wanted, plan_grid_charge, plan_hold
 from .common import _LOGGER
 
 # A lock stays this long after the reason for it is gone, so a car that pauses does not flap it.
@@ -213,14 +213,15 @@ class HouseMixin:
 
     # ------------------------------------------------------------------ battery
 
-    def _grid_charge_now(self) -> tuple[bool, list[dict[str, Any]]]:
-        """Whether to charge from the grid in this hour, and the hours it is planned in."""
+    def _grid_charge_now(self, hold: bool = False) -> tuple[bool, list[dict[str, Any]], str | None]:
+        """Whether to charge from the grid in this hour, the hours it is planned in, and with ``hold``
+        when the battery keeps its charge now: the start of the dearer hours it keeps it for."""
         c = self.conf
         hist = self._history[2] if self._history else None
         soc = self.inputs.battery_soc if self.inputs else None
         cap = self.settings().get("battery_capacity")
         if not hist or not hist.get("tariff_dynamic") or soc is None or not cap:
-            return False, []
+            return False, [], None
         now = dt_util.utcnow()
         share, _ = self.cautious_share()
         ahead: list[HomeHour] = []
@@ -244,17 +245,24 @@ class HouseMixin:
             ahead.append(HomeHour(pv, load, h["price"], frac))
             times.append(h["t"])
         settings = self.settings()
-        add = plan_grid_charge(
-            ahead, soc=soc, capacity_kwh=float(cap),
-            reserve=float(settings.get(CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE)),
-            efficiency=float(settings.get("battery_efficiency") or 90) / 100,
-            charge_w=float(c.get(CONF_BATTERY_CHARGE_POWER, DEFAULT_BATTERY_CHARGE_POWER)),
-            max_soc=min(float(c.get(CONF_BATTERY_CHARGE_MAX_SOC, 100)), float(settings.get(CONF_BATTERY_SOC_LIMIT) or 100)),
-            spread=float(c.get(CONF_BATTERY_SPREAD, DEFAULT_BATTERY_SPREAD_CT)) / 100,
-        )
+        common = {
+            "soc": soc, "capacity_kwh": float(cap),
+            "reserve": float(settings.get(CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE)),
+            "efficiency": float(settings.get("battery_efficiency") or 90) / 100,
+            "max_soc": min(float(c.get(CONF_BATTERY_CHARGE_MAX_SOC, 100)), float(settings.get(CONF_BATTERY_SOC_LIMIT) or 100)),
+            "spread": float(c.get(CONF_BATTERY_SPREAD, DEFAULT_BATTERY_SPREAD_CT)) / 100,
+        }
+        add = [0.0] * len(ahead)
+        if c.get(CONF_BATTERY_GRID_CHARGE):
+            add = plan_grid_charge(ahead, charge_w=float(c.get(CONF_BATTERY_CHARGE_POWER, DEFAULT_BATTERY_CHARGE_POWER)), **common)
         plan = [{"t": t, "wh": round(wh), "price": round(h.price, 4)} for t, h, wh in zip(times, ahead, add) if wh > 0]
         hour = now.replace(minute=0, second=0, microsecond=0)
-        return any(datetime.fromisoformat(p["t"]) <= hour for p in plan), plan
+        held_for = None
+        if hold and ahead and datetime.fromisoformat(times[0]) <= hour:
+            held = plan_hold(ahead, add, **common)
+            if held[0]:
+                held_for = times[held.index(False)] if False in held else None
+        return any(datetime.fromisoformat(p["t"]) <= hour for p in plan), plan, held_for
 
     def _charge_held(self, now: float, want: bool, on: bool) -> bool:
         """Grid charging with a minimum run and rest, so a kettle does not switch it every 30 s.
@@ -287,15 +295,19 @@ class HouseMixin:
             self._house_view = None
             return
         inp, snap = self.inputs, self.data
-        charge, plan = False, []
-        if charge_id:
+        charge, plan, held_for = False, [], None
+        hold = bool(lock_id and c.get(CONF_BATTERY_HOLD))
+        if charge_id or hold:
             try:
                 await self.async_history()
-                charge, plan = self._grid_charge_now()
+                charge, plan, held_for = self._grid_charge_now(hold)
             except Exception:  # noqa: BLE001 - no plan: hand back, and go on with the devices
                 _LOGGER.warning("Could not plan grid charging", exc_info=True)
+                charge, plan, held_for = False, [], None
+            if charge_id:
+                charge = self._charge_held(now, charge, "charge" in records)
+            else:
                 charge, plan = False, []
-            charge = self._charge_held(now, charge, "charge" in records)
         limited = False
         if self.load_limited:
             room = self.load_room()
@@ -316,7 +328,15 @@ class HouseMixin:
         if lock_id and inp.ev is not None and snap is not None and snap.house is not None:
             sun_left = (snap.pv_total or 0.0) - max(0.0, snap.house - inp.ev)
             lock = lock_wanted(inp.ev, sun_left, inp.battery_soc, self.sched.get("bat_help"))
-        if lock:
+        # Kept for the dear hours: once held, for the rest of the hour, so it does not flap within it.
+        hour = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+        if held_for is not None:
+            self._held = (hour, held_for)
+        elif hold and self._held[0] == hour and "lock" in records:
+            held_for = self._held[1]
+        held = held_for is not None and not lock
+        lock = lock or held
+        if lock and not held:
             self._house_lock_until = now + LOCK_HOLD_S
         elif "lock" in records and inp.ev is not None and now < self._house_lock_until:
             lock = True
@@ -330,7 +350,8 @@ class HouseMixin:
         self._house_view = {
             "charging": "charge" in records, "locked": "lock" in records, "plan": plan,
             "foreign": sorted(self._house_skip.keys() & {"lock", "charge"}), "limited": limited, "throttled": throttled,
-            "no_prices": bool(charge_id) and not (self._history and self._history[2].get("tariff_dynamic")),
+            "held": held_for if held and "lock" in self._house_records() else None,
+            "no_prices": bool(charge_id or hold) and not (self._history and self._history[2].get("tariff_dynamic")),
         }
 
     # ------------------------------------------------------------------ devices
@@ -491,6 +512,7 @@ class HouseMixin:
         self._house_left: set[str] = set()  # still held from before Home Assistant started, not looked at yet
         self._house_stepped = 0.0
         self._house_lock_until = 0.0
+        self._held: tuple[datetime | None, str | None] = (None, None)  # the hour held, and what for
         self._charge_rest = 0.0
         self._charge_was = False  # grid charging ran at the last look, since when and in which hour
         self._charge_since: float | None = None

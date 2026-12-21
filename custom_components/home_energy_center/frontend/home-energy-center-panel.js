@@ -3465,9 +3465,9 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     let html = "";
     const b = h.battery, d = h.devices;
     if (b && this.shadowRoot.getElementById("bat").hidden) {
-      const state = !b.on ? "house.bat.offText" : b.charging ? "house.bat.charging" : b.locked ? "house.bat.locked" : "house.bat.idle";
+      const state = !b.on ? "house.bat.offText" : b.charging ? "house.bat.charging" : b.locked && b.held ? "house.bat.held" : b.locked ? "house.bat.locked" : "house.bat.idle";
       const plan = (b.plan || []).slice(0, 6).map((p) => t("house.bat.hour", { at: hm(p.t), kwh: this._kwh(p.wh / 1000, 1), ct: this._ct(p.price) })).join(", ");
-      html += `<div class="bank">${head("house.bat.title", b.on)}<p>${esc(t(state))}</p>`
+      html += `<div class="bank">${head("house.bat.title", b.on)}<p>${esc(t(state, { t: b.held ? hm(b.held) : "" }))}</p>`
         + (b.on && b.limited ? `<p class="fine">${esc(t("house.bat.limited"))}</p>` : "")
         + (b.on && b.throttled ? `<p class="fine">${esc(t("house.bat.throttled"))}</p>` : "")
         + (b.on && plan ? `<p>${esc(t("house.bat.plan", { list: plan }))}</p>` : "")
@@ -3717,13 +3717,13 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
   _houseBatHtml(b) {
     const admin = !!this._hass?.user?.is_admin, timeZone = this._haTz();
     const hm = (iso) => new Date(iso).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone });
-    const state = !b.on ? "house.bat.offText" : b.charging ? "house.bat.charging" : b.locked ? "house.bat.locked" : "house.bat.idle";
+    const state = !b.on ? "house.bat.offText" : b.charging ? "house.bat.charging" : b.locked && b.held ? "house.bat.held" : b.locked ? "house.bat.locked" : "house.bat.idle";
     const plan = b.on ? (b.plan || []).slice(0, 6) : [];
     const foreign = !!b.foreign?.length;
     const badge = foreign ? ["house.bat.out", "warnc"] : b.on ? ["house.sOn", "ok"] : ["house.sOff", "mute"];
     const sum = foreign ? t("house.bat.sv.foreign") : !b.on ? t("house.bat.sv.off") : b.charging ? t("house.bat.sv.charging") : b.locked ? t("house.bat.sv.locked")
       : plan.length ? t("house.bat.sv.plan", { at: hm(plan[0].t) }) : t("house.bat.sv.idle");
-    const body = (foreign ? `<p class="warn">${esc(t("house.bat.foreign"))}</p>` : "") + `<p>${esc(t(state))}</p>`
+    const body = (foreign ? `<p class="warn">${esc(t("house.bat.foreign"))}</p>` : "") + `<p>${esc(t(state, { t: b.held ? hm(b.held) : "" }))}</p>`
       + (b.on && b.limited ? `<p class="fine">${esc(t("house.bat.limited"))}</p>` : "")
       + (b.on && b.throttled ? `<p class="fine">${esc(t("house.bat.throttled"))}</p>` : "")
       + (plan.length ? `<h5 class="hpt">${esc(t("house.bat.planTitle"))}</h5><ul class="hplan">${plan.map((x) => `<li>${esc(hm(x.t))}<span>${esc(`${this._kwh(x.wh / 1000, 1)} · ${this._ct(x.price)}`)}</span></li>`).join("")}</ul>` : "")

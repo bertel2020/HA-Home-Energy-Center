@@ -171,6 +171,7 @@ CONF_BATTERY_GRID_CHARGE: Final = "battery_grid_charge"
 CONF_BATTERY_CHARGE_POWER: Final = "battery_charge_power"  # W from the grid while the switch is on
 CONF_BATTERY_CHARGE_MAX_SOC: Final = "battery_charge_max_soc"  # % up to which the grid charges it
 CONF_BATTERY_SPREAD: Final = "battery_spread"  # ct that a kWh from the grid has to save
+CONF_BATTERY_HOLD: Final = "battery_hold"  # lock it in cheap hours, so it has enough for the dear ones
 DEFAULT_BATTERY_CHARGE_POWER: Final = 3000
 DEFAULT_BATTERY_SPREAD_CT: Final = 5.0
 # Devices switched on by solar surplus: the switches, and per switch

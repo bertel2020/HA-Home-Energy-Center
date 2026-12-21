@@ -93,14 +93,15 @@ class HomeHour:
     frac: float = 1.0  # share of the hour still ahead
 
 
-def _cost(hours: list[HomeHour], add: list[float], energy: float, floor: float, top: float, eta: float) -> tuple[float, list[float]]:
+def _cost(hours: list[HomeHour], add: list[float], energy: float, floor: float, top: float, eta: float,
+          held: list[bool] | None = None) -> tuple[float, list[float]]:
     """What the grid costs over the hours with ``add`` Wh charged from it, and the energy after each hour.
 
-    In an hour it charges from the grid the battery does not discharge.
+    In an hour it charges from the grid the battery does not discharge, nor in a ``held`` one.
     """
     cost = 0.0
     levels: list[float] = []
-    for h, extra in zip(hours, add):
+    for i, (h, extra) in enumerate(zip(hours, add)):
         net = (h.load_wh - h.pv_wh) * h.frac
         if extra > 0:
             energy = min(top, energy + extra * eta)
@@ -109,6 +110,8 @@ def _cost(hours: list[HomeHour], add: list[float], energy: float, floor: float, 
                 energy = min(top, energy - net * eta)
         elif net < 0:
             energy = max(energy, min(top, energy - net * eta))
+        elif held and held[i]:
+            cost += net * h.price
         else:
             used = min(net, max(0.0, energy - floor) * eta)
             energy -= used / eta
@@ -155,6 +158,40 @@ def plan_grid_charge(
         add[best[2]] += best[3]
         cost -= best[1]
     return add
+
+
+def plan_hold(
+    hours: list[HomeHour], add: list[float], *, soc: float, capacity_kwh: float, reserve: float, efficiency: float,
+    max_soc: float, spread: float,
+) -> list[bool]:
+    """The hours in which the battery keeps what it has for dearer ones later.
+
+    From the last hour back, an hour is held when every kWh the battery keeps in it saves at least
+    ``spread`` EUR later on; going backwards, a run of cheap hours before a dear one is held as a
+    whole. ``add``: the grid charge already planned.
+    """
+    held = [False] * len(hours)
+    if not hours or capacity_kwh <= 0:
+        return held
+    eta = math.sqrt(min(1.0, max(0.05, efficiency)))
+    cap = capacity_kwh * 1000
+    energy = max(0.0, min(cap, soc / 100 * cap))
+    floor, top = cap * reserve / 100, cap * min(100.0, max_soc) / 100
+    cost, levels = _cost(hours, add, energy, floor, top, eta)
+    for i in range(len(hours) - 2, -1, -1):
+        if add[i] > 0 or hours[i].load_wh <= hours[i].pv_wh:
+            continue
+        before = energy if i == 0 else levels[i - 1]
+        kept = before - levels[i]  # what the battery gives in this hour
+        if kept * eta < MIN_CHARGE_WH:
+            continue
+        held[i] = True
+        new, new_levels = _cost(hours, add, energy, floor, top, eta, held)
+        if (cost - new) / (kept * eta / 1000) >= spread - 1e-9:
+            cost, levels = new, new_levels
+        else:
+            held[i] = False
+    return held
 
 
 @dataclass(slots=True)

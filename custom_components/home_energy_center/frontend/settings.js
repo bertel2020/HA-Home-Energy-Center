@@ -231,7 +231,7 @@ const SECTIONS = [
     { id: "charged", ui: "balance", keys: ["battery_charge_energy"] },
     { id: "discharged", ui: "balance", keys: ["battery_discharge_energy"] },
     { id: "capacity", ui: "sliders", keys: ["battery_capacity", "battery_reserve", "battery_max_discharge", "battery_soc_limit", "battery_efficiency"], sub: "battery_reserve" },
-    { id: "control", ui: "power", keys: ["battery_lock", "battery_grid_charge", "battery_charge_power", "battery_charge_max_soc", "battery_spread"], opt: true, any: true },
+    { id: "control", ui: "power", keys: ["battery_lock", "battery_hold", "battery_grid_charge", "battery_charge_power", "battery_charge_max_soc", "battery_spread"], opt: true, any: true },
   ], fields: [
     { k: "battery_power", kind: "power", help: true, rename: true },
     { k: "battery_soc", kind: "soc", when: "battery_power", need: true },
@@ -246,10 +246,11 @@ const SECTIONS = [
     { k: "battery_fault", kind: "fault", when: "battery_power", help: true },
     { k: "battery_temp", kind: "celsius", when: "battery_power", help: true },
     { k: "battery_lock", kind: "lock", when: "battery_power", help: true },
+    { k: "battery_hold", t: "bool", when: "battery_lock", help: true },
     { k: "battery_grid_charge", kind: "onoff", when: "battery_power", help: true },
     { k: "battery_charge_power", t: "num", unit: "W", min: 100, max: 50000, step: 100, def: 3000, when: "battery_grid_charge", help: true },
     { k: "battery_charge_max_soc", t: "num", unit: "%", min: 50, max: 100, step: 1, def: 100, when: "battery_grid_charge", help: true },
-    { k: "battery_spread", t: "num", unit: "ct/kWh", min: 0, max: 200, step: 0.5, def: 5, when: "battery_grid_charge", help: true },
+    { k: "battery_spread", t: "num", unit: "ct/kWh", min: 0, max: 200, step: 0.5, def: 5, when: ["battery_grid_charge", "battery_hold"], help: true },
   ] },
   // The modules make it a balcony plant; what its storage gives the home makes it one with a storage.
   // The headings only show once both parts have tiles: the modules, and the storage with what belongs to it.
@@ -1420,7 +1421,8 @@ export class SettingsView {
   _visible(f) {
     const d = this.draft;
     // A field goes with its parent, also when that one is hidden itself and only keeps its value.
-    if (f.when && (!d[f.when] || !this._visible(FIELDS[f.when]))) return false;
+    // Several parents: shown with any of them.
+    if (f.when && ![f.when].flat().some((w) => d[w] && this._visible(FIELDS[w]))) return false;
     if (f.also && !d[f.also]) return false;
     // Writing needs a limit that can be set: a number, not a sensor.
     if (f.settable && !/^(input_)?number\./.test(d[f.settable] || "")) return false;

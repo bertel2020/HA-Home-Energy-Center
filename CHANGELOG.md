@@ -17,6 +17,7 @@
   - Der Unterschied zum Standard kommt je Viertelstunde auf den Strompreis: Preis von jetzt, Kostenzähler, Bilanz, Verlauf, Vorschau und Tarifvergleich
   - Auch ein fester Tarif ändert sich damit nach der Uhrzeit: Auto, Netzladen des Hausakkus und Geräte planen in den Niedertarif
   - Die Prüfung lehnt überlappende Zeitfenster, Fenster ohne Länge und fehlende Preise ab
+- **Hausakku für teure Stunden aufheben**: neue Option unter Einstellungen, Hausakku (braucht „Entladen sperren“). In günstigen Stunden sperrt das Home Energy Center das Entladen, wenn der Akku sonst für die teuren Stunden danach nicht reicht und jede aufgehobene kWh mindestens die Mindestersparnis bringt; geplant mit Sonne und Hausverbrauch der Vorschau und dem geplanten Netzladen, einmal gesperrt für den Rest der Stunde. Das Panel sagt, ab wann der Strom gebraucht wird
 - **Wärmepumpe mit SG-Ready**: zwei Kontakte (Anheben, Sperren) unter Einstellungen, Geräte schalten, und die neue Wärmepumpen-Automatik (auch als Schalter-Entität)
   - Anheben bei Sonnenüberschuss nach Auto und Geräten und wahlweise in den günstigsten Stunden des Tages
   - Sperren wahlweise in den teuersten Stunden (höchstens 2 am Stück) und während der §14a-Drosselung
@@ -46,8 +47,8 @@
 
 ### Geändert
 
-- **Dialog *Bereit machen***: über den Sonnenbalken je Viertelstunde bis zur Frist liegt jetzt der Strompreis als Linie, mit höchstem und niedrigstem Preis und einer Legende (Sonne, Lauf, Strompreis); bei einem Preis, der sich nicht ändert, bleibt es bei den Balken
 - CSV der Ladungen mit der Spalte `throttled` (1: der Netzbetreiber hat die Ladung gedrosselt)
+- **Dialog *Bereit machen***: über den Sonnenbalken je Viertelstunde bis zur Frist liegt jetzt der Strompreis als Linie, mit höchstem und niedrigstem Preis und einer Legende (Sonne, Lauf, Strompreis); bei einem Preis, der sich nicht ändert, bleibt es bei den Balken
 - **Vorschau „Heute und morgen“**: Die Beschriftungen der Spuren für Auto und Geräte weichen einander, dem Spurnamen und der Abfahrt aus (erst auf die andere Seite ihres Blocks, dann dahinter); was auf einem schmalen Bildschirm nirgends Platz hat, bleibt weg statt zu überlappen. Die Abfahrtsmarke in der Auto-Spur war durch eine Regel des Reiters Auto unsichtbar und ist wieder da
 - **Balkonspeicher**: Tagsüber hat das Laden Vorrang, der Akku gibt erst nach Sonnenuntergang ans Haus ab (oder wenn er voll ist); der Schalter *Akku auch tagsüber nutzen* im Panel stellt das bisherige Verhalten wieder her; welche Entität den Sonnenuntergang meldet, wählt man unter Balkonkraftwerk → Steuerung (Sonnenstand: die Sonnen-Entität oder ein Sensor für die Höhe der Sonne in Grad, leer: `sun.sun`)
 - **Netzzähler**: Profil, Anomalien, Grundlast und Prognose-Kalibrierung rechnen mit der Leistung und nehmen den Zähler nur, wo die Leistung fehlt; die Summen rechnen weiter mit dem Zähler. Wer Zähler für das Netz eingetragen hat, sieht dadurch eine andere Grundlast und andere Anomalien

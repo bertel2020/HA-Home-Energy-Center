@@ -8,7 +8,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.home_energy_center.const import DOMAIN
 from custom_components.home_energy_center.homecontrol import (
-    Car, Device, HomeHour, LoadCap, allocate, load_room_w, lock_wanted, plan_grid_charge,
+    Car, Device, HomeHour, LoadCap, allocate, load_room_w, lock_wanted, plan_grid_charge, plan_hold,
 )
 
 from .test_init import _own_wallbox
@@ -274,3 +274,29 @@ async def test_the_throttle_signal_is_checked(hass: HomeAssistant, hass_ws_clien
 
     assert (await save({"grid_throttle": "binary_sensor.nope"}))["errors"] == {"grid_throttle": "entity_not_found"}
     assert (await save({"grid_throttle": "input_boolean.box", "grid_throttle_kw": 4.2}))["ok"] is True
+
+
+def _hold(prices: list[float], soc: float = 40.0, load: float = 1000.0, **kw) -> list[bool]:
+    hours = [HomeHour(0.0, load, p) for p in prices]
+    args = {"soc": soc, "capacity_kwh": 10.0, "reserve": 10.0, "efficiency": 0.9, "max_soc": 100.0, "spread": 0.05}
+    return plan_hold(hours, [0.0] * len(hours), **{**args, **kw})
+
+
+def test_the_battery_keeps_its_charge_for_the_dear_hours() -> None:
+    # 3 kWh to give: spent in the two cheap hours it would leave the dear ones to the grid.
+    assert _hold([0.20, 0.20, 0.45, 0.45, 0.45]) == [True, True, False, False, False]
+
+
+def test_no_hold_when_the_battery_lasts_or_it_does_not_pay() -> None:
+    assert _hold([0.20, 0.45, 0.45], soc=90.0) == [False, False, False]  # enough for all of them
+    assert _hold([0.30, 0.33, 0.33]) == [False, False, False]  # 3 ct is less than the spread
+    assert _hold([0.45, 0.20, 0.20]) == [False, False, False]  # dear first: it gives what it has now
+    assert _hold([0.20, 0.45], soc=10.0) == [False, False]  # nothing above the reserve
+
+
+def test_a_planned_grid_charge_is_not_held_and_the_sun_needs_no_hold() -> None:
+    hours = [HomeHour(0.0, 1000.0, 0.10), HomeHour(0.0, 1000.0, 0.20), HomeHour(0.0, 1000.0, 0.45)]
+    held = plan_hold(hours, [2000.0, 0.0, 0.0], soc=20.0, capacity_kwh=10.0, reserve=10.0, efficiency=0.9, max_soc=100.0, spread=0.05)
+    assert held[0] is False
+    sunny = [HomeHour(3000.0, 1000.0, 0.20), HomeHour(0.0, 1000.0, 0.45)]
+    assert plan_hold(sunny, [0.0, 0.0], soc=20.0, capacity_kwh=10.0, reserve=10.0, efficiency=0.9, max_soc=100.0, spread=0.05) == [False, False]
