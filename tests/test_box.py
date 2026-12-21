@@ -181,6 +181,15 @@ async def test_a_further_wallbox_from_the_settings(fixed_time, hass: HomeAssista
     p = co.payload()
     assert p["ev"]["id"] == "sensor.wallbox" and [e["box"] for e in p["evs"]] == ["", "wb2"]
     assert p["evs"][1]["box_name"] == "Garage" and p["evs"][1]["capacity_kwh"] == 77 and p["evs"][1]["own_control"]
+    # What the further one draws: in its own place, not in the rest; the control's snapshot keeps it there.
+    hass.states.async_set("sensor.wb2", "2000", W)
+    await co.async_refresh()
+    co.async_update_listeners()
+    snap = co.payload()["snapshot"]
+    assert snap["ev_boxes"] == {"wb2": 2000.0} and co.data.rest is not None
+    assert snap["rest"] == max(0.0, co.data.rest - 2000.0) and snap["house"] == co.data.house
+    hass.states.async_set("sensor.wb2", "0", W)
+    await co.async_refresh()
 
     # Commands name it; an unknown one is refused.
     client = await hass_ws_client(hass)

@@ -1371,13 +1371,11 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       snapshot: d.snapshot, pv: d.sources.pv.map((p) => p.w), consumers: d.consumers.map((c) => c.w),
       ev: d.ev?.w ?? null, battery_soc: d.sources.battery?.soc ?? null, bank_soc: d.sources.balcony?.soc ?? null,
     };
-    // Several wallboxes: the hours count all cars in ev and the rest without them; live the snapshot knows only the first.
-    const evs = this._raw?.evs;
-    if (evs) {
-      const others = evs.reduce((a, e) => a + (e.box ? e.w || 0 : 0), 0);
-      live.ev = evs.reduce((a, e) => a + (e.w || 0), 0);
-      live.ev_boxes = Object.fromEntries(evs.filter((e) => e.box).map((e) => [e.box, e.w ?? 0]));
-      if (d.snapshot.rest != null) live.snapshot = { ...d.snapshot, rest: Math.max(0, d.snapshot.rest - others) };
+    // Several wallboxes: the hours count all cars in ev; live the server gives the further ones as ev_boxes (the rest is without them).
+    const boxes = this._raw?.snapshot?.ev_boxes;
+    if (boxes) {
+      live.ev_boxes = boxes;
+      live.ev = (this._raw.ev?.w || 0) + Object.values(boxes).reduce((a, w) => a + (w || 0), 0);
     }
     const v = idx.map((i) => { const e = i === h.now_index ? live : h.hours[i]; return e.snapshot || i === h.now_index ? get(e) ?? null : null; });
     const fc = idx.findIndex((i) => h.hours[i].kind === "forecast");
@@ -1520,9 +1518,6 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       consumers.push({ k: ev.box ? `ev~${ev.box}` : "ev", id: ev.id, label, short: many ? label : t("n.wallbox"), sub, pill, caption, value: w, na: ev.w == null, icon: "car", c: "ev", pulse: true, keep: !!waits || plugged,
         series: this._series(several ? (e) => this._carW(e, ev.box) : (e) => e.ev), lanes: origin(label, w, ev.w == null) });
     }
-    // The snapshot knows the first wallbox as the car; what the others draw is in the rest until here.
-    const others = many && !d.hour ? this._cars().reduce((a, e) => a + (e.box ? e.w || 0 : 0), 0) : 0;
-    if (s.rest != null && others) s = { ...s, rest: Math.max(0, s.rest - others) };
     if (s.rest != null) consumers.push({ k: "rest", label: t("n.rest"), short: t("n.restShort"), sub: t("st.noMeter"), value: s.rest, icon: "dots", c: "ink",
       series: this._series((e) => e.snapshot?.rest), lanes: origin(t("n.rest"), s.rest, false) });
     // Link a source only to destinations it is contributing to at the displayed time.
@@ -1535,7 +1530,8 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
 
     // Surplus: solar left after the house without the car. It goes to the battery, the car or the grid;
     // those targets form their own group and their solar lines turn green.
-    const evW = (s.ev ?? d.ev?.w ?? 0) + others;
+    // Live the further wallboxes come as ev_boxes; an hour of the timeline has all cars in ev already.
+    const evW = (s.ev ?? d.ev?.w ?? 0) + Object.values(s.ev_boxes || {}).reduce((a, w) => a + (w || 0), 0);
     const sur = s.house == null ? 0 : Math.min(s.pv_total, Math.max(0, s.pv_total - dc - (s.house - evW)));
     const grouped = sur >= 50;
     if (grouped) {

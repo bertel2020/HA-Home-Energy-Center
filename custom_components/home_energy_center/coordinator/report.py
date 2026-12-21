@@ -181,6 +181,21 @@ class ReportMixin:
             "evs": [{**p, "box": b.box_id, "box_name": b.name} for b in self.boxes[1:] if (p := b._ev_payload())],
         })
 
+    def _shown_snapshot(self, snap: Any) -> dict[str, Any] | None:
+        """The snapshot as panel and card show it. The control's snapshot knows the first wallbox as the car;
+        with several, what the others draw is taken out of the rest here and every car's power given as ev_boxes,
+        as the past hours have it."""
+        if snap is None:
+            return None
+        out = snap.as_dict()
+        if len(self.boxes) > 1:
+            boxes = {b.box_id: (b.inputs.ev if b.inputs else None) for b in self.boxes[1:]}
+            others = sum(w or 0.0 for w in boxes.values())
+            out["ev_boxes"] = boxes
+            if out.get("rest") is not None:
+                out["rest"] = max(0.0, out["rest"] - others)
+        return out
+
     def payload(self) -> dict[str, Any]:
         """Everything the panel needs, JSON-serialisable; built once per update for all panels."""
         if self._payload is None:
@@ -197,7 +212,7 @@ class ReportMixin:
             "loaded": True,
             "configured": bool(c.get(CONF_GRID_POWER)),
             "grid_id": c.get(CONF_GRID_POWER),
-            "snapshot": snap.as_dict() if snap else None,
+            "snapshot": self._shown_snapshot(snap),
             "sources": {
                 "pv": [{"id": e, "name": self.label_of(e), "sym": syms.get(e), "w": inp.pv.get(e) if inp else None,
                         **self._pv_extra(e)}
