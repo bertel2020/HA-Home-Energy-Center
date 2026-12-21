@@ -9,6 +9,7 @@ const { esc, uiIcon } = await import(new URL(`./ui.js${q}`, import.meta.url));
 const { icon: tileIcon, spark, guessIcon } = await import(new URL(`./tile-map.js${q}`, import.meta.url));
 const { carSummary } = await import(new URL(`./carplan.js${q}`, import.meta.url));
 const { modeName } = await import(new URL(`./shared.js${q}`, import.meta.url));
+const { tilesEdit, EDIT_STYLE } = await import(new URL(`./tiles-edit.js${q}`, import.meta.url));
 
 export const HOME_STYLE = `
 #hm{max-width:1400px;margin:0 auto;container-type:inline-size}
@@ -86,7 +87,7 @@ export const HOME_STYLE = `
 .hseg button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .hseg button:disabled{cursor:default;opacity:.55}
 @media (prefers-reduced-motion:reduce){.ht,.hq .sw::before,.hq .sw::after{transition:none}}
-`;
+${EDIT_STYLE}`;
 
 const pct = (v) => `${Math.round(v)} %`;
 // Kachel icons from the flow tiles, a few more from the UI set.
@@ -118,9 +119,11 @@ const ring = (soc) => {
   return `<svg viewBox="0 0 36 36" aria-hidden="true"><circle class="bg" cx="18" cy="18" r="${r}"/><circle class="fg" cx="18" cy="18" r="${r}" stroke-dasharray="${(v / 100 * len).toFixed(1)} ${len.toFixed(1)}" transform="rotate(-90 18 18)"/><text x="18" y="21.5" text-anchor="middle">${Math.round(v)}%</text></svg>`;
 };
 
-export const tilesHome = (Base) => class extends Base {
+export const tilesHome = (Base) => class extends tilesEdit(Base) {
   // The whole start page: the sentence on top, then three groups of tiles.
   _renderHome() {
+    // A tile being dragged was moved in the DOM by hand; the render waits for the drop.
+    if (this._hmDrag?.on) { this._hmLate = true; return; }
     const box = this.shadowRoot.getElementById("hm"), d = this._data, v = this._shown || d;
     const s = v?.snapshot;
     if (!s) { this._put(box, ""); return; }
@@ -132,12 +135,13 @@ export const tilesHome = (Base) => class extends Base {
     const bad = (d.checks || []).filter((c) => (c.level === "warn" || c.level === "error") && c.id !== "grid_off");
     const banner = (stale ? `<div class="banner" role="status"><span><strong>${esc(t("banner.title"))}</strong> ${esc(t(s.estimated ? "banner.est" : "banner.none"))}</span></div>` : "")
       + (bad.length ? `<div class="banner" role="status"><span>${esc(t("chk.banner", { n: bad.length }))}</span><button type="button" class="lnk" data-act="notices">${esc(t("chk.open"))}</button></div>` : "");
-    const sec = (title, tiles) => (tiles.length ? `<h3 class="hmsec">${esc(title)}</h3><div class="hgrid">${tiles.join("")}</div>` : "");
     if (this._tarDue?.()) this._loadTariff();
-    this._put(box, head + banner
-      + sec(t("tab.now"), [this._hmFlow(model), ...model.sources.map((st) => this._hmSource(st)), this._hmUse(model)].filter(Boolean))
-      + sec(t("home.sec.control"), [...this._hmCars(), this._hmHeatPump(), this._hmAppliances(), this._hmSurplus()].filter(Boolean))
-      + sec(t("home.sec.ahead"), [this._hmAhead(), this._hmNext(), this._hmPrice(), this._hmToday(), this._hmTariff(), this._hmCharged()].filter(Boolean)));
+    // Each tile with a stable id: the order, size and visibility chosen in "Anpassen" hang on it.
+    this._put(box, head + banner + this._hmGrid([
+      ["now", t("tab.now"), [["flow", this._hmFlow(model)], ...model.sources.map((st) => [`src:${st.k}`, this._hmSource(st)]), ["use", this._hmUse(model)]]],
+      ["control", t("home.sec.control"), [...this._hmCars(), ["hp", this._hmHeatPump()], ["apl", this._hmAppliances()], ["surplus", this._hmSurplus()]]],
+      ["ahead", t("home.sec.ahead"), [["ahead", this._hmAhead()], ["next", this._hmNext()], ["price", this._hmPrice()], ["today", this._hmToday()], ["tariff", this._hmTariff()], ["charged", this._hmCharged()]]],
+    ]));
   }
 
   // Energy flow: where the power comes from and where it goes, round the house's total.
@@ -184,7 +188,7 @@ export const tilesHome = (Base) => class extends Base {
     return `<article class="ht m" style="--c:var(--use)"><div class="hth"><span class="hti">${tileIcon("house")}</span><span class="htn">${esc(t("n.consumers"))}</span>${house != null ? `<span class="htp">${esc(this._fmt(house))}</span>` : ""}</div><div>${rows}</div></article>`;
   }
 
-  // Each car with its wallbox: charge level now and at the next departure, what the plan does.
+  // Each car with its wallbox, as [id, html]: charge level now and at the next departure, what the plan does.
   _hmCars() {
     const many = !!this._raw?.evs;
     return this._cars().map((ev) => {
@@ -202,8 +206,8 @@ export const tilesHome = (Base) => class extends Base {
       const viz = soc != null ? `<div class="htgoal" aria-hidden="true"><i style="width:${Math.min(100, soc)}%"></i>${goal != null && goal > soc ? `<b style="left:${soc}%;width:${Math.min(100, goal) - soc}%"></b>` : ""}</div>` : "";
       // What the automation does now, else the plan's sentence with departure and goal.
       const sub = sum?.st ? [sum.st.head, sum.st.sub].filter(Boolean).join(" · ") : sum?.head || "";
-      return tile({ size: "m", c: "ev", ic: "car", title, pill, tone, value: soc != null ? pct(soc) : "–", sub, viz, state: sum?.note ? "bad" : "", quick: this._hmCarQuick(ev, m, title),
-        open: { act: "dw", k: "car", wb: many ? ev.box || "" : null } });
+      return [`car:${ev.box || ""}`, tile({ size: "m", c: "ev", ic: "car", title, pill, tone, value: soc != null ? pct(soc) : "–", sub, viz, state: sum?.note ? "bad" : "", quick: this._hmCarQuick(ev, m, title),
+        open: { act: "dw", k: "car", wb: many ? ev.box || "" : null } })];
     });
   }
 
