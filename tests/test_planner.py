@@ -500,3 +500,34 @@ def test_the_car_plans_sun_per_hour_for_the_forecast():
     ]}
     assert car_sun_of(plan, TZ) == {datetime(2026, 12, 9, 10, tzinfo=utc): 1200.0, datetime(2026, 12, 9, 12, tzinfo=utc): 600.0}
     assert car_sun_of(None, TZ) == {}
+
+
+def test_a_held_battery_gives_nothing_and_a_grid_charge_fills_it():
+    # Held: neither the house nor the car's grid charging get anything; the sun still charges it.
+    out = simulate_battery(50, 2.0, 10, [(0, 1000), (1500, 500), (0, 1000)], held=[True, True, False],
+                           car_grid_w=[2000, 0, 0], car_help_from=0)
+    assert out[0] == (50.0, 0.0) and out[1] == (100.0, -1000.0) and out[2] == (50.0, 1000.0)
+    # From the grid it charges up to its top and gives nothing in that hour.
+    got: list[float] = []
+    out = simulate_battery(50, 2.0, 10, [(0, 500), (0, 500)], grid_w=[1500, 0], grid_out=got)
+    assert out[0] == (100.0, -1000.0) and got == [1000.0, 0.0] and out[1] == (75.0, 500.0)
+
+
+def test_the_forecast_runs_the_battery_as_its_automation_plans_it():
+    conf = {"grid_power": "g", "pv_power": ["pv"], "battery_power": "b", "battery_capacity": 2.0, "battery_reserve": 10}
+    now = datetime(2026, 12, 8, 9, 30, tzinfo=TZ)
+    start = datetime(2026, 12, 1, tzinfo=TZ).astimezone(dt_util.UTC)
+    means = {"g": {start + timedelta(hours=i): 500.0 for i in range(7 * 24 + 9)}}
+    at = lambda h: datetime(2026, 12, 8, h, tzinfo=TZ).astimezone(dt_util.UTC)  # noqa: E731
+    plain = build_timeline(conf, means, {}, now, TZ, lambda t: 0.3, lambda t: 0.08, battery_soc_now=60)
+    out = build_timeline(conf, means, {}, now, TZ, lambda t: 0.3, lambda t: 0.08, battery_soc_now=60,
+                         bat_hold={at(10), at(11)}, bat_charge={at(12): 1000.0})
+    h0 = {x["hour"]: x for x in plain["hours"] if x["day"] == "2026-12-08" and x["kind"] == "forecast"}
+    h = {x["hour"]: x for x in out["hours"] if x["day"] == "2026-12-08" and x["kind"] == "forecast"}
+    assert h0[10]["snapshot"]["battery_discharge"] == 500.0 and h0[10]["battery_soc"] == 35.0
+    # Kept in 10 and 11: the house takes it from the grid, the charge stays.
+    assert h[10]["battery_soc"] == 60.0 and h[10]["snapshot"]["grid_import"] == 500.0
+    assert h[11]["battery_soc"] == 60.0
+    # Charged from the grid in 12: the grid brings the house and the battery.
+    assert h[12]["battery_soc"] == 100.0 and h[12]["snapshot"]["grid_import"] == 1300.0
+    assert h[13]["snapshot"]["battery_discharge"] == 500.0

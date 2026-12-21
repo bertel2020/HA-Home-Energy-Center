@@ -94,6 +94,7 @@ def simulate_battery(
     top: float = 100.0, car_w: list[float] | None = None, first_until: float | None = None,
     car_out: list[float] | None = None, avail_out: list[float] | None = None,
     car_grid_w: list[float] | None = None, car_help_from: float | None = None, car_cover_out: list[float] | None = None,
+    held: list[bool] | None = None, grid_w: list[float] | None = None, grid_out: list[float] | None = None,
 ) -> list[tuple[float, float]]:
     """Hour by hour: surplus charges, deficit discharges down to the reserve.
 
@@ -111,6 +112,10 @@ def simulate_battery(
     (before it takes any), as the car's plan should see it. ``car_grid_w``: what the car's plan
     takes from the grid in each hour; the battery gives to it (within its limit) only from
     ``car_help_from`` (%, None: never), ``car_cover_out`` receives what it gave.
+
+    ``held``: the hours its discharge lock keeps what it has (for dearer hours later); it gives nothing
+    then, to the house nor the car. ``grid_w``: what it charges from the grid in each hour (W, grid
+    side); it does not discharge in such an hour either. ``grid_out`` receives what it took from the grid.
     """
     eta = math.sqrt(min(1.0, max(0.05, efficiency)))
     limit = max_discharge_w if max_discharge_w and max_discharge_w > 0 else math.inf
@@ -123,6 +128,9 @@ def simulate_battery(
         surplus = pv - load
         want = car_w[i] if car_w else 0.0
         car, began = 0.0, energy
+        from_grid = min(grid_w[i], max(0.0, full - energy) / eta) if grid_w and grid_w[i] > 0 else 0.0
+        energy += from_grid * eta
+        kept = from_grid > 0 or bool(held and held[i])
         if surplus > 0:
             most = min(max(0.0, full - energy) / eta, max_charge_w[i] if max_charge_w else math.inf)
             if first_until is not None and energy < first_until / 100 * cap:
@@ -134,20 +142,22 @@ def simulate_battery(
                 car = min(want, surplus)
                 charge = min(surplus - car, most)
             energy += charge * eta
-            flow = -charge
+            flow = -charge - from_grid
         else:
-            discharge = min(-surplus, limit, max(0.0, energy - floor) * eta)
+            discharge = 0.0 if kept else min(-surplus, limit, max(0.0, energy - floor) * eta)
             energy -= discharge / eta
-            flow = discharge
+            flow = discharge - from_grid
             avail = 0.0
         need = car_grid_w[i] if car_grid_w else 0.0
         cover = 0.0
-        if need > 0 and surplus <= 0 and car_help_from is not None and began >= car_help_from / 100 * cap:
+        if need > 0 and surplus <= 0 and not kept and car_help_from is not None and began >= car_help_from / 100 * cap:
             cover = min(need, limit - flow, max(0.0, energy - floor) * eta)
             energy -= cover / eta
             flow += cover
         if car_cover_out is not None:
             car_cover_out.append(cover)
+        if grid_out is not None:
+            grid_out.append(from_grid)
         if car_out is not None:
             car_out.append(car)
         if avail_out is not None:

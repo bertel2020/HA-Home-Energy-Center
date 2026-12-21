@@ -274,6 +274,8 @@ def build_timeline(
     devices: list[dict[str, Any]] | None = None,
     appliances: dict[str, dict[datetime, float]] | None = None,
     add_runs: bool = True,
+    bat_hold: set[datetime] | None = None,
+    bat_charge: dict[datetime, float] | None = None,
 ) -> dict[str, Any]:
     """Assemble yesterday, today and tomorrow hour by hour.
 
@@ -296,6 +298,9 @@ def build_timeline(
     ``appliance.hourly_wh``). On a day with one, the appliance's usual load (its power sensor's profile in
     ``means``) leaves the house's profile and the run takes its place; with ``add_runs`` False only the
     usual load goes, as the planners want the sun before any run.
+    ``bat_hold``: the hours the home battery automation keeps the battery's charge for dearer ones
+    (its discharge lock); ``bat_charge``: what it charges from the grid per hour (W). The battery
+    gives nothing in either.
     """
     today = now.astimezone(tz).replace(hour=0, minute=0, second=0, microsecond=0)
     yesterday = (today - timedelta(days=1)).replace(tzinfo=tz)
@@ -388,17 +393,23 @@ def build_timeline(
     avail = [0.0] * len(known)
     need = [max(0.0, (car_grid or {}).get(t, 0.0)) for t, _, _ in known]
 
+    held = [t in bat_hold for t, _, _ in known] if bat_hold else None
+    charged = [max(0.0, bat_charge.get(t, 0.0)) for t, _, _ in known] if bat_charge else None
+
     def run(soc: float, floor: float, capacity: str, limit: str, efficiency: str, top: str, most: list[float] | None = None,
-            with_car: bool = False) -> dict[datetime, tuple[float, float]]:
+            with_car: bool = False, home: bool = False) -> dict[datetime, tuple[float, float]]:
         """One battery through the forecast; what it takes or gives is gone for the next one."""
         co: list[float] | None = [] if with_car else None
         ao: list[float] | None = [] if with_car else None
+        go: list[float] = []
         sim = simulate_battery(soc, float(conf[capacity]), floor, left, max_discharge_w=conf.get(limit),
                                efficiency=float(conf.get(efficiency, 100)) / 100, max_charge_w=most,
                                top=float(conf.get(top) or 100), car_w=want if with_car else None,
                                first_until=bat_first if with_car else None, car_out=co, avail_out=ao,
-                               car_grid_w=need if with_car else None, car_help_from=car_help if with_car else None)
-        left[:] = [(pv + min(0.0, flow), load - max(0.0, flow)) for (pv, load), (_, flow) in zip(left, sim)]
+                               car_grid_w=need if with_car else None, car_help_from=car_help if with_car else None,
+                               held=held if home else None, grid_w=charged if home else None, grid_out=go)
+        # What it charges from the grid comes from the grid: it takes no sun from the next one.
+        left[:] = [(pv + min(0.0, flow + g), load - max(0.0, flow)) for (pv, load), (_, flow), g in zip(left, sim, go)]
         if co is not None and ao is not None:
             taken[:], avail[:] = co, ao
             left[:] = [(pv - c, load) for (pv, load), c in zip(left, co)]
@@ -421,13 +432,13 @@ def build_timeline(
     alone: dict[datetime, float] = {}
     if run_battery:
         before = list(left)
-        battery = run(*home_args, with_car=True)
+        battery = run(*home_args, with_car=True, home=True)
         if any(c > 0.5 for c in taken) or any(need):
             # The same battery without the car: what its plan changes for it.
             sim = simulate_battery(battery_soc_now, float(conf[CONF_BATTERY_CAPACITY]), reserve, before,
                                    max_discharge_w=conf.get(CONF_BATTERY_MAX_DISCHARGE),
                                    efficiency=float(conf.get(CONF_BATTERY_EFFICIENCY, 100)) / 100,
-                                   top=float(conf.get(CONF_BATTERY_SOC_LIMIT) or 100))
+                                   top=float(conf.get(CONF_BATTERY_SOC_LIMIT) or 100), held=held, grid_w=charged)
             alone = {t: r[0] for (t, _, _), r in zip(known, sim)}
     elif run_bank and not bank_fc:
         bank = run(*bank_args, with_car=True)
@@ -1322,11 +1333,12 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     args = (coordinator.settings(), means, forecast, now, tz, price_at, coordinator.feed_in_function(), soc_now, bank_soc_now,
             await coordinator.async_bank_forecast(), snow, shift, coordinator.cars_sun(), coordinator.bat_first(),
             coordinator.cars_sun("grid_kwh"), coordinator.car_help(), coordinator.plan_devices())
-    result = build_timeline(*args, appliances=runs)
+    bat_hold, bat_charge = coordinator.bat_plan()
+    result = build_timeline(*args, appliances=runs, bat_hold=bat_hold, bat_charge=bat_charge)
     if runs:
         # The sun the car and the appliances plan with stays the sun before any appliance run:
         # the car comes first, and each appliance takes its share of it while it plans.
-        plain = {h["t"]: h for h in build_timeline(*args, appliances=runs, add_runs=False)["hours"]}
+        plain = {h["t"]: h for h in build_timeline(*args, appliances=runs, add_runs=False, bat_hold=bat_hold, bat_charge=bat_charge)["hours"]}
         for h in result["hours"]:
             for key in ("surplus", "spare"):
                 if key in h and key in plain.get(h["t"], {}):

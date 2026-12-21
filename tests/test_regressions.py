@@ -344,6 +344,27 @@ async def test_the_battery_is_held_for_the_dear_hours(hass: HomeAssistant, monke
     assert calls[-1] == ("turn_off", "switch.lock") and co._house_view["held"] is None
 
 
+async def test_the_forecast_gets_the_hours_the_battery_is_held_in(hass: HomeAssistant) -> None:
+    hass.states.async_set("sensor.grid", "500", W)
+    hass.states.async_set("switch.lock", "off")
+    hass.states.async_set("sensor.batt", "0", W)
+    hass.states.async_set("sensor.batt_soc", "40", PCT)
+    entry = await _setup(hass, battery_power="sensor.batt", battery_soc="sensor.batt_soc", battery_lock="switch.lock",
+                         battery_hold=True, battery_capacity=10)
+    co = entry.runtime_data
+    hour = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+    at = [hour + timedelta(hours=i) for i in range(4)]
+    hours = [{"t": t.isoformat(), "kind": "forecast", "price": p, "snapshot": {"house": w, "pv_total": 0.0}}
+             for t, p, w in zip(at, (0.20, 0.50, 0.50, 0.50), (1000.0, 2000.0, 2000.0, 2000.0))]
+    co._history = (0.0, None, {"tariff_dynamic": True, "hours": hours})
+    charge, plan, held_for = co._grid_charge_now(True)
+    assert not charge and plan == [] and held_for == at[1].isoformat()
+    # Only while the automation is on does the forecast run the battery by it.
+    assert co.bat_plan() == (set(), {})
+    co.sched["house_bat_on"] = True
+    assert co.bat_plan() == ({at[0]}, {})
+
+
 async def test_without_the_option_nothing_is_held(hass: HomeAssistant, monkeypatch) -> None:
     calls = _switches(hass)
     hass.states.async_set("sensor.grid", "500", W)

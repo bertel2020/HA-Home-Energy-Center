@@ -62,6 +62,7 @@
 
 ### Geändert
 
+- **Prognose des Hausakkus**: Sie rechnet mit dem, was die Hausakku-Automatik vorhat: In den geplanten Stunden fürs Netzladen lädt der Akku aus dem Netz, und solange *Für teure Stunden aufheben* ihn hält, gibt er nichts ab; Ladestand, Netzbezug und Kosten der Vorschau folgen dem
 - **Reiter Planen neu geordnet**: oben der Satz zu Sonne und Preis mit der wichtigsten Empfehlung darunter (weitere zum Aufklappen), dann „Heute und morgen“, dann die Geräte, zuletzt Hausakku und Balkonspeicher nebeneinander. In „Heute und morgen“ zeigt eine neue Spur, wann der Hausakku aus dem Netz lädt; die Kacheln der Autos entfallen, ihre Spuren führen mit einem Tipp auf den Namen in den Reiter Auto. Geräte bei Überschuss und Wärmepumpe stehen als Abschnitte in der Karte „Geräte“. Die zugeklappte Steuerung des Hausakkus nennt die Energie des geplanten Netzladens
 - CSV der Ladungen mit der Spalte `throttled` (1: der Netzbetreiber hat die Ladung gedrosselt)
 - **Dialog *Bereit machen***: über den Sonnenbalken je Viertelstunde bis zur Frist liegt jetzt der Strompreis als Linie, mit höchstem und niedrigstem Preis und einer Legende (Sonne, Lauf, Strompreis); bei einem Preis, der sich nicht ändert, bleibt es bei den Balken

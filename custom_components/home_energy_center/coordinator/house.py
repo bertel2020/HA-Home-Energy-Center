@@ -258,11 +258,20 @@ class HouseMixin:
         plan = [{"t": t, "wh": round(wh), "price": round(h.price, 4)} for t, h, wh in zip(times, ahead, add) if wh > 0]
         hour = now.replace(minute=0, second=0, microsecond=0)
         held_for = None
-        if hold and ahead and datetime.fromisoformat(times[0]) <= hour:
-            held = plan_hold(ahead, add, **common)
-            if held[0]:
-                held_for = times[held.index(False)] if False in held else None
+        held = plan_hold(ahead, add, **common) if hold and ahead else []
+        if held and datetime.fromisoformat(times[0]) <= hour and held[0]:
+            held_for = times[held.index(False)] if False in held else None
+        # For the forecast: the hours it keeps the charge in, and what it charges from the grid.
+        self._bat_ahead = ({datetime.fromisoformat(t) for t, h in zip(times, held) if h},
+                           {datetime.fromisoformat(p["t"]): float(p["wh"]) for p in plan})
         return any(datetime.fromisoformat(p["t"]) <= hour for p in plan), plan, held_for
+
+    def bat_plan(self) -> tuple[set[datetime], dict[datetime, float]]:
+        """The home battery automation's plan as the forecast runs the battery: the hours it keeps
+        the charge in (its discharge lock) and what it charges from the grid per hour (W)."""
+        if not (self.sched.get("house_bat_on") and self.house_battery_possible):
+            return set(), {}
+        return self._bat_ahead
 
     def _charge_held(self, now: float, want: bool, on: bool) -> bool:
         """Grid charging with a minimum run and rest, so a kettle does not switch it every 30 s.
@@ -522,6 +531,7 @@ class HouseMixin:
         self._house_stepped = 0.0
         self._house_lock_until = 0.0
         self._held: tuple[datetime | None, str | None] = (None, None)  # the hour held, and what for
+        self._bat_ahead: tuple[set[datetime], dict[datetime, float]] = (set(), {})
         self._charge_rest = 0.0
         self._charge_was = False  # grid charging ran at the last look, since when and in which hour
         self._charge_since: float | None = None
