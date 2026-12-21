@@ -751,4 +751,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "ap.hintSwitch": "Starts through the socket. Leave the appliance on with the programme chosen; the socket stays off until the start.",
   "ap.hintNotify": "Nobody starts this appliance for you: at the best time it says so here and in “Coming up”.",
   "next.apStart": ({ n }) => `${n} starts`, "next.apYou": ({ n }) => `Start ${n}`, "next.apEnd": ({ n }) => `${n} done, about`,
+  "card.ed.v.appliances": "Appliances with a start window", "card.tab.appliances": "Appliances", "card.p.buttons": "Buttons (get ready, start, cancel)",
+  "card.noAppliances": "No appliances with a start window set up. You set them up in the Home Energy Center's settings.",
+  "card.ed.appliances": "Appliances (optional)", "card.ed.appliancesHelp": "Power sensors of the appliances with a start window, in this order. Empty: all.",
 });

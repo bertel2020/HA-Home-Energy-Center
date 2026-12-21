@@ -4,6 +4,12 @@
 
 const q = new URL(import.meta.url).search;
 const { t, getCurrency, getLocale } = await import(new URL(`./i18n.js${q}`, import.meta.url));
+const { esc, uiIcon } = await import(new URL(`./ui.js${q}`, import.meta.url));
+
+// Appliances with a start window: the colour of each state, and the "ready" dialog's look. The
+// dialog takes the panel's tokens where it has them, else Home Assistant's (on a dashboard).
+const AP_COLOR = { ready: "mute", planned: "dev", starting: "dev", due: "warnc", failed: "danger", running: "ev", done: "ok" };
+export { AP_COLOR };
 
 // Recommendations that report something unusual: they go to the notices, not to the tips.
 export const ANOMALY = new Set(["long_run", "base_high", "usage_high"]);
@@ -11,6 +17,27 @@ export const ANOMALY = new Set(["long_run", "base_high", "usage_high"]);
 // The wallbox's charge modes, by their name in the language of the page.
 const MODES = ["off", "pv", "minpv", "smart", "now"];
 export const modeName = (m) => (MODES.includes(m) ? t(`mode.${m}`) : m);
+
+export const AP_STYLE = `
+dialog.apd{width:min(440px,calc(100vw - 24px));max-width:none}
+dialog.apd .sub{font-size:14px;margin:0 0 14px}dialog.apd .lab{margin:0 0 8px;font-weight:600;color:var(--ink,var(--primary-text-color));font-size:14px}
+dialog.apd .apch{display:flex;flex-wrap:wrap;gap:8px}
+dialog.apd .apchip{font:inherit;font-size:14px;min-height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--rule-strong,var(--divider-color));background:var(--surface,var(--card-background-color,#fff));color:var(--ink,var(--primary-text-color));cursor:pointer}
+dialog.apd .apchip[aria-checked=true]{background:var(--accent-soft,color-mix(in srgb,var(--primary-color) 14%,transparent));border-color:var(--accent,var(--primary-color));color:var(--accent,var(--primary-color));font-weight:600}
+dialog.apd .apchip:focus-visible,dialog.apd input:focus-visible{outline:2px solid var(--accent,var(--primary-color));outline-offset:2px}
+dialog.apd .time{margin-top:10px}dialog.apd input{font:inherit;padding:6px 10px;border-radius:8px;border:1px solid var(--rule-strong,var(--divider-color));background:var(--surface,var(--card-background-color,#fff));color:var(--ink,var(--primary-text-color))}
+dialog.apd .apres{margin-top:16px;padding:14px;border-radius:12px;background:var(--surface-alt,var(--secondary-background-color,rgba(127,127,127,.12)));min-height:96px}dialog.apd .apres[aria-busy]{opacity:.6}
+dialog.apd .apbig{font-size:22px;font-weight:600;margin-bottom:6px}
+dialog.apd .kv{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:2px 0;color:var(--mute,var(--secondary-text-color))}dialog.apd .kv span:last-child{color:var(--ink,var(--primary-text-color));font-weight:600;font-variant-numeric:tabular-nums}
+dialog.apd .kv .sun{color:color-mix(in srgb,var(--pv,var(--hec-pv)) 55%,var(--ink,var(--primary-text-color)))}
+dialog.apd .apbars{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:1px;height:32px;align-items:end;margin-top:12px}
+dialog.apd .apbars i{display:block;border-radius:2px 2px 0 0;background:color-mix(in srgb,var(--pv,var(--hec-pv)) 45%,transparent)}dialog.apd .apbars i.p{background:var(--dev,var(--hec-dev))}
+dialog.apd .ax{display:flex;justify-content:space-between;font-size:12px;color:var(--faint,var(--secondary-text-color));margin-top:4px}
+dialog.apd .vs{margin:10px 0 0;font-size:13.5px;color:var(--mute,var(--secondary-text-color))}
+dialog.apd .hint{display:flex;gap:8px;align-items:flex-start;margin:12px 0 0;font-size:13.5px;color:var(--mute,var(--secondary-text-color))}dialog.apd .hint svg{flex:none;margin-top:2px}
+dialog.apd .row{flex-wrap:wrap}
+dialog.apd .late{display:block;color:var(--warnc,var(--warning-color));font-size:13px;margin-top:6px}
+`;
 
 export const shared = (Base) => class extends Base {
   _days() {
@@ -202,4 +229,134 @@ export const shared = (Base) => class extends Base {
   _modeName(m) {
     return modeName(m);
   }
+
+  // ---------- appliances with a start window ----------
+
+  _apWS(id, action, extra = {}) {
+    return this._hass.callWS({ type: "home_energy_center/appliance", appliance: id, action, ...extra })
+      .catch((err) => { this._apFail(err); throw err; });
+  }
+
+  _hm(iso) {
+    const d = new Date(iso), hm = d.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone: this._haTz() });
+    if (this._sameDay(d, new Date())) return hm;
+    return this._sameDay(d, new Date(Date.now() + 864e5)) ? `${t("dayl.tomorrow")} ${hm}` : `${d.toLocaleDateString(this._lang, { weekday: "short", timeZone: this._haTz() })} ${hm}`;
+  }
+
+  // What a plan costs, in the unit of what the appliance favours: kWh from the grid, money or CO₂.
+  _apCost(prefer, v) {
+    if (v == null) return "";
+    if (prefer === "cheap") return this._money(v);
+    if (prefer === "green") return t("ap.co2", { g: Math.round(v) });
+    return t("ap.gridKwh", { x: this._kwh(v, v < 1 ? 2 : 1) });
+  }
+
+  // An appliance as a row says: its state in a word (pill colour), one sentence, its buttons, how far a run is.
+  _apRow(x) {
+    const pct = (v) => `${Math.round(v * 100)} %`, p = x.plan || {};
+    const sun = p.sun != null ? `<span class="sun">${esc(t("ap.sun", { p: pct(p.sun) }))}</span>` : "";
+    let what = "", acts = [];
+    switch (x.state) {
+      case "planned":
+      case "ready": {
+        acts = [["ap-start", "ap.startNow"], ["ap-cancel", "ap.cancel"]];
+        if (!x.start_at) { what = esc(t("ap.waitFc", { f: this._hm(x.finish) })); break; }
+        const parts = [esc(t(x.start_how === "notify" ? "ap.startYou" : "ap.startAt", { at: this._hm(x.start_at) })), esc(t("ap.endAt", { at: this._hm(p.end), f: this._hm(x.finish) }))];
+        if (p.cost != null) parts.push(`<b>${esc(this._apCost(p.prefer, p.cost))}</b>`);
+        if (sun) parts.push(sun);
+        what = parts.join(" · ") + (p.late ? `<span class="late">${esc(t("ap.late"))}</span>` : "");
+        break;
+      }
+      case "starting": what = esc(t("ap.starting")); break;
+      case "due": what = esc(t("ap.due", { end: this._hm(p.end || x.finish) })); acts = [["ap-cancel", "ap.cancel"]]; break;
+      case "failed": what = esc(t("ap.failed")); acts = [["ap-cancel", "ap.cancel"]]; break;
+      case "running": {
+        const left = x.since ? Math.round(x.program.minutes - (Date.now() - Date.parse(x.since)) / 6e4) : null;
+        what = [t("ap.since", { at: this._hm(x.since) }), left > 0 ? t("ap.left", { d: this._dur(left) }) : t("ap.soon"), x.kwh ? t("ap.sofar", { x: this._kwh(x.kwh, 1) }) : ""].filter(Boolean).map(esc).join(" · ");
+        break;
+      }
+      case "done": what = esc(t("ap.done", { at: this._hm(x.since), x: this._kwh(x.kwh || 0, 1) })); acts = [["ap-cancel", "ap.emptied"]]; break;
+      default:
+        what = esc(t(x.program.runs ? "ap.progLearnt" : "ap.progHand", { d: this._dur(x.program.minutes), x: this._kwh(x.program.kwh, 1), n: x.program.runs }));
+        acts = [["ap-ready", "ap.ready", true]];
+    }
+    const run = x.state === "running" && x.since ? Math.min(1, Math.max(0, (Date.now() - Date.parse(x.since)) / 6e4 / x.program.minutes)) : null;
+    return { c: AP_COLOR[x.state] || "mute", what, acts, run };
+  }
+
+  _apAct(act, id) {
+    if (act === "ap-ready") this._apDialog(id);
+    else this._apWS(id, act.slice(3)).catch(() => {});
+  }
+
+  // "Ready": pick by when it must be done, see at once when it would start and what that saves.
+  _apDialog(id) {
+    const x = (this._data.appliances || []).find((a) => a.id === id);
+    if (!x) return;
+    const d = document.createElement("dialog"), def = x.default_finish ?? 18;
+    d.className = "ask apd";
+    d.setAttribute("aria-labelledby", "apdt");
+    const hourOpt = (h) => ({ k: `h${h}`, label: t("hour", { h }), finish: `${String(h).padStart(2, "0")}:00` });
+    const opts = [hourOpt(def), ...(def !== 7 ? [{ ...hourOpt(7), label: t("ap.morning", { h: t("hour", { h: 7 }) }) }] : []), { k: "in4", label: t("ap.within", { d: this._dur(240) }), within: 240 }, { k: "t", label: t("ap.pickTime") }];
+    d.innerHTML = `<form method="dialog"><h3 id="apdt">${esc(t("ap.dlgTitle", { n: x.name }))}</h3><p class="sub">${esc(t(x.program.runs ? "ap.progLearnt" : "ap.progHand", { d: this._dur(x.program.minutes), x: this._kwh(x.program.kwh, 1), n: x.program.runs }))}</p>`
+      + `<p class="lab" id="apdl">${esc(t("ap.doneBy"))}</p><div class="apch" role="radiogroup" aria-labelledby="apdl">${opts.map((o, i) => `<button type="button" class="apchip" role="radio" aria-checked="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-k="${o.k}">${esc(o.label)}</button>`).join("")}</div>`
+      + `<div class="time" hidden><input type="time" value="${String((def + 2) % 24).padStart(2, "0")}:00" aria-label="${esc(t("ap.doneBy"))}"></div>`
+      + `<div class="apres" aria-live="polite"></div>`
+      + (x.start_how === "switch" ? `<p class="hint">${uiIcon("info", 16)}<span>${esc(t("ap.hintSwitch"))}</span></p>` : x.start_how === "notify" ? `<p class="hint">${uiIcon("info", 16)}<span>${esc(t("ap.hintNotify"))}</span></p>` : "")
+      + `<div class="row"><button value="no" class="btn">${esc(t("ap.dismiss"))}</button><button type="button" value="now" class="btn" data-now>${esc(t("ap.startNow"))}</button><button value="yes" class="btn primary">${esc(t("ap.plan"))}</button></div></form>`;
+    this.shadowRoot.appendChild(d);
+    const res = d.querySelector(".apres"), time = d.querySelector(".time"), input = time.querySelector("input");
+    let sel = opts[0], seq = 0;
+    const arg = () => (sel.k === "t" ? { finish: input.value } : sel.within ? { within: sel.within } : { finish: sel.finish });
+    const show = async () => {
+      const n = ++seq;
+      res.setAttribute("aria-busy", "true");
+      let v;
+      try { v = await this._apWS(id, "preview", arg()); } catch { return; }
+      if (n !== seq) return;
+      res.removeAttribute("aria-busy");
+      if (!v.start) { res.innerHTML = (`<p class="rest">${esc(t("ap.noFc", { f: this._hm(v.finish) }))}</p>`); return; }
+      const nowStart = Date.parse(v.start) - Date.now() < 9e5, pct = (f) => `${Math.round(f * 100)} %`;
+      const bars = (v.quarters || []).map((q) => `<i class="${q.run ? "p" : ""}" style="height:${Math.max(6, q.sun * 100)}%"></i>`).join("");
+      const save = v.now_cost - v.cost;
+      res.innerHTML = (`<div class="apbig">${esc(nowStart ? t("ap.startsNow") : t("ap.startAt", { at: this._hm(v.start) }))}</div>`
+        + `<div class="kv"><span>${esc(t("ap.ends"))}</span><span>${esc(this._hm(v.end))}</span></div>`
+        + `<div class="kv"><span>${esc(t(`ap.costLab.${v.prefer}`))}</span><span>${esc(this._apCost(v.prefer, v.cost))}</span></div>`
+        + `<div class="kv"><span>${esc(t("ap.fromSun"))}</span><span class="sun">${esc(pct(v.sun))}</span></div>`
+        + (bars ? `<div class="apbars" style="--n:${v.quarters.length}" aria-hidden="true">${bars}</div><div class="ax"><span>${esc(t("now"))}</span><span>${esc(this._hm(v.finish))}</span></div>` : "")
+        + (v.late ? `<p class="late">${esc(t("ap.late"))}</p>` : !nowStart ? `<p class="vs">${esc(t("ap.vsNow", { c: this._apCost(v.prefer, v.now_cost), p: pct(v.now_sun) }))}${save > 0.0005 ? " " + esc(t("ap.saves", { c: this._apCost(v.prefer, save) })) : ""}</p>` : ""));
+    };
+    const pick = (b) => {
+      d.querySelectorAll(".apchip").forEach((c) => { c.setAttribute("aria-checked", String(c === b)); c.tabIndex = c === b ? 0 : -1; });
+      sel = opts.find((o) => o.k === b.dataset.k);
+      time.hidden = sel.k !== "t";
+      if (sel.k === "t") input.focus();
+      show();
+    };
+    d.querySelector(".apch").addEventListener("click", (e) => { const b = e.target.closest(".apchip"); if (b) pick(b); });
+    d.querySelector(".apch").addEventListener("keydown", (e) => {
+      const all = [...d.querySelectorAll(".apchip")], i = all.indexOf(e.target), step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      if (i < 0 || !step) return;
+      e.preventDefault();
+      const b = all[(i + step + all.length) % all.length];
+      b.focus(); pick(b);
+    });
+    input.addEventListener("change", show);
+    let fin = false;
+    const done = (what) => {
+      if (fin) return; fin = true;
+      if (d.open) d.close();
+      d.remove();
+      this.shadowRoot.querySelector(`[data-act="ap-ready"][data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+      if (what === "yes") this._apWS(id, "ready", arg()).catch(() => {});
+      else if (what === "now") this._apWS(id, "start").catch(() => {});
+    };
+    d.querySelector("[data-now]").addEventListener("click", () => done("now"));
+    d.querySelector("form").addEventListener("submit", (e) => { e.preventDefault(); done(e.submitter?.value); });
+    d.addEventListener("cancel", (e) => { e.preventDefault(); done("no"); });
+    d.showModal();
+    d.querySelector(".apchip").focus();
+    show();
+  }
+
 };

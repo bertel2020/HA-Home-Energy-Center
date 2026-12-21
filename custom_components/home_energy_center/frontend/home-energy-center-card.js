@@ -6,29 +6,29 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ esc, uiIcon, ask }, { t, setLang, setCurrency, setZone, tipText }, { icon: tileIcon, guessPv, ICONS }, { shared }, { carSummary }, { storeFor }] =
+const [{ esc, uiIcon, ask }, { t, setLang, setCurrency, setZone, tipText }, { icon: tileIcon, guessPv, guessIcon, ICONS }, { shared, AP_STYLE, AP_COLOR }, { carSummary }, { storeFor }] =
   await Promise.all([mod("ui.js"), mod("i18n.js"), mod("tile-map.js"), mod("shared.js"), mod("carplan.js"), mod("card-store.js")]);
 
 const TAG = "home-energy-center-card";
 // The four views; several of them make tabs. Two small ones fit a narrow column of their own.
-const VIEWS = ["now", "car", "today", "next"];
+const VIEWS = ["now", "car", "today", "next", "appliances"];
 const ALL = [...VIEWS, "tabs", "status", "source"];
 const PANEL = "/home-energy-center";
-const TARGET = { now: "", car: "/auto", today: "/bilanz", next: "/planen", status: "" };
-const TITLE = { now: "card.v.now", car: "card.v.car", today: "today.title", next: "next.title", status: "card.v.now" };
+const TARGET = { now: "", car: "/auto", today: "/bilanz", next: "/planen", status: "", appliances: "/planen" };
+const TITLE = { now: "card.v.now", car: "card.v.car", today: "today.title", next: "next.title", status: "card.v.now", appliances: "ap.title" };
 // What a view is made of; each part can be hidden (hide: [...]). The header is the title row.
-const PARTS = { now: ["header", "lead", "split", "sources"], car: ["header", "soc", "plan", "controls"], today: ["header", "kpis", "own"], next: ["header", "events", "tip"], status: ["split"], source: [] };
+const PARTS = { now: ["header", "lead", "split", "sources"], car: ["header", "soc", "plan", "controls"], today: ["header", "kpis", "own"], next: ["header", "events", "tip"], appliances: ["header", "buttons"], status: ["split"], source: [] };
 // The rows of "Energy now", in this order unless sources: [...] says otherwise; a single value can also be the car.
 const SOURCES = ["pv", "bank", "battery", "grid"];
 const ONE = [...SOURCES, "car"];
 // The colours of "Next up" in the panel, by the names it gives them.
-const EVC = { pv: "pv", bat: "bat", "bat-in": "bat", bkw: "bkw", grid: "grid", ev: "ev", ok: "ev", mute: "mute" };
+const EVC = { pv: "pv", bat: "bat", "bat-in": "bat", bkw: "bkw", grid: "grid", ev: "ev", ok: "ev", mute: "mute", dev: "dev" };
 
 const STYLE = `
 :host{display:block;
   --hec-pv:var(--ec-solar-color,#f2b705);--hec-bkw:var(--ec-balcony-color,#f57c00);--hec-bat:var(--ec-battery-color,#1fa89a);
   --hec-grid:var(--energy-grid-consumption-color,#488fc2);--hec-ret:var(--ec-return-color,#c2417a);--hec-ev:var(--ec-ev-color,#43a047);
-  --hec-mute:var(--secondary-text-color);--hec-soft:var(--secondary-background-color,rgba(127,127,127,.12))}
+  --hec-mute:var(--secondary-text-color);--hec-dev:var(--ec-appliance-color,#7e57c2);--hec-warnc:var(--warning-color,#ffa600);--hec-danger:var(--error-color,#db4437);--hec-ok:var(--hec-ev);--hec-soft:var(--secondary-background-color,rgba(127,127,127,.12))}
 ha-card{overflow:hidden;container-type:inline-size;font-size:14px;line-height:1.4;height:100%;box-sizing:border-box}
 a{color:inherit;text-decoration:none}
 .link{display:block;padding:14px 16px;border-radius:var(--ha-card-border-radius,12px);outline-offset:-3px}
@@ -143,6 +143,20 @@ a{color:inherit;text-decoration:none}
 .empty a.l{color:var(--primary-color);font-weight:500}
 .stale .val,.stale .lead{opacity:.6}
 .stalebar{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--secondary-text-color);margin:-4px 0 10px}
+.aps{list-style:none;margin:0;padding:0 16px 12px;display:grid}
+.aps.top{padding-top:12px}
+.ap{display:grid;grid-template-columns:32px 1fr auto;column-gap:10px;row-gap:2px;align-items:center;padding:8px 0;border-top:1px solid var(--divider-color)}.ap:first-child{border-top:0;padding-top:0}
+.ap .ico{grid-row:1/3;align-self:start;background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--c)}.ap .ico.off{background:var(--hec-soft);color:var(--secondary-text-color)}
+.ap .nm{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;font-weight:500}
+.ap .pill{background:color-mix(in srgb,var(--c) 16%,transparent);color:color-mix(in srgb,var(--c) 70%,var(--primary-text-color))}
+.ap .what{grid-column:2/4;margin:0;color:var(--secondary-text-color);font-size:13px;line-height:1.4}.ap .what b{color:var(--primary-text-color);font-weight:500}
+.ap .sun{color:color-mix(in srgb,var(--hec-pv) 60%,var(--primary-text-color));font-weight:500}.ap .late{display:block;color:var(--hec-warnc)}
+.ap .acts{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.ap .acts button{font:inherit;font-size:13px;font-weight:500;min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--divider-color);background:none;color:var(--primary-color);cursor:pointer;white-space:nowrap}
+.ap .acts button.main{background:var(--primary-color);border-color:var(--primary-color);color:var(--text-primary-color,#fff)}
+.ap .acts button:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}
+.ap .prog{grid-column:2/4;height:4px;border-radius:2px;background:var(--hec-soft);overflow:hidden;margin-top:4px}.ap .prog i{display:block;height:100%;background:var(--hec-ev)}
+@container (max-width:360px){.ap .acts{grid-column:2/4;grid-row:3;justify-content:flex-start;margin-top:6px}.ap .prog{grid-row:4}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 dialog.ask{border:0;border-radius:16px;padding:20px;max-width:min(380px,90vw);background:var(--card-background-color,#fff);color:var(--primary-text-color);box-shadow:0 10px 30px rgba(0,0,0,.3)}
 dialog.ask::backdrop{background:rgba(0,0,0,.35)}
@@ -246,6 +260,7 @@ class HomeEnergyCenterCard extends shared(HTMLElement) {
   }
 
   getCardSize() {
+    if (this._config?.view === "appliances") return 1 + 2 * Math.max(1, this._apList().length);
     return { now: 4, car: 4, today: 3, next: 3, tabs: 5, status: 2, source: 1 }[this._config?.view] ?? 3;
   }
 
@@ -294,12 +309,13 @@ class HomeEnergyCenterCard extends shared(HTMLElement) {
     // stays: a new one has not shown its content yet, and what is not shown cannot take the focus.
     const ds = this.shadowRoot.activeElement?.dataset || {};
     if (!this._card) {
-      this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card></ha-card>`;
+      this.shadowRoot.innerHTML = `<style>${STYLE}${AP_STYLE}</style><ha-card></ha-card>`;
       this._card = this.shadowRoot.querySelector("ha-card");
     }
     this._card.innerHTML = body;
     if (ds.mode) this.shadowRoot.querySelector(`[data-mode="${ds.mode}"]`)?.focus();
     else if (ds.tab) this.shadowRoot.querySelector(`[data-tab="${ds.tab}"]`)?.focus();
+    else if (ds.ap) (this.shadowRoot.querySelector(`[data-ap="${ds.ap}"][data-id="${CSS.escape(ds.id)}"]`) || this.shadowRoot.querySelector(`[data-ap][data-id="${CSS.escape(ds.id)}"]`))?.focus();
     this._wire();
   }
 
@@ -315,6 +331,7 @@ class HomeEnergyCenterCard extends shared(HTMLElement) {
       window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
     }));
     root.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => this._pick(b.dataset.mode)));
+    root.querySelectorAll("[data-ap]").forEach((b) => b.addEventListener("click", () => { this._err = ""; this._apAct(b.dataset.ap, b.dataset.id); }));
     const tabs = [...root.querySelectorAll("[data-tab]")];
     tabs.forEach((b) => {
       b.addEventListener("click", () => this._open(+b.dataset.tab));
@@ -340,6 +357,7 @@ class HomeEnergyCenterCard extends shared(HTMLElement) {
     if (v === "car") return this._car();
     if (v === "today") return this._today();
     if (v === "next") return this._next();
+    if (v === "appliances") return this._appliances();
     if (v === "status") return this._status();
     if (v === "source") return this._source();
     return this._now();
@@ -593,6 +611,38 @@ class HomeEnergyCenterCard extends shared(HTMLElement) {
     return this._link(this._head(upTo) + (body || `<p class="rest">${esc(t("card.nothing"))}</p>`));
   }
 
+  // ---------- appliances with a start window ----------
+
+  // The appliances to show: all, or those named in appliances: [...] in that order.
+  _apList() {
+    const all = this._data?.appliances || [], only = this._config?.appliances;
+    return Array.isArray(only) && only.length ? only.map((id) => all.find((x) => x.id === id)).filter(Boolean) : all;
+  }
+
+  _apFail(err) {
+    this._err = t("car.failed", { e: err?.message || err });
+    this._render();
+  }
+
+  // One row per appliance: its state, one sentence and its buttons; the title row opens the panel.
+  // The buttons sit outside the link: whoever loads the machine presses "Get ready" here.
+  _appliances() {
+    const list = this._apList();
+    const head = this._has("header") ? this._head() : "";
+    if (!list.length) return this._link(head + `<p class="rest">${esc(t("card.noAppliances"))}</p>`);
+    const ctl = this._has("buttons");
+    const rows = list.map((x) => {
+      const r = this._apRow(x), c = `var(--hec-${AP_COLOR[x.state] || "mute"})`;
+      const acts = ctl ? r.acts.map(([act, k, main]) => `<button type="button" data-ap="${act}" data-id="${esc(x.id)}"${main ? ' class="main"' : ""}${act === "ap-ready" ? ' aria-haspopup="dialog"' : ""} aria-label="${esc(`${t(k)}: ${x.name}`)}">${esc(t(k))}</button>`).join("") : "";
+      return `<li class="ap" style="--c:${c}"><span class="ico${x.state === "off" ? " off" : ""}">${tileIcon(guessIcon(x.icon, x.name))}</span>`
+        + `<div class="nm">${esc(x.name)}${x.state !== "off" ? `<span class="pill">${esc(t(`ap.st.${x.state}`))}</span>` : ""}</div>`
+        + `<div class="acts">${acts}</div><p class="what">${r.what}</p>`
+        + (r.run != null ? `<div class="prog" role="progressbar" aria-label="${esc(x.name)}" aria-valuenow="${Math.round(r.run * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${r.run * 100}%"></i></div>` : "")
+        + "</li>";
+    }).join("");
+    return (head ? this._link(head, "", "padding-bottom:4px") : "") + `<ul class="aps${head ? "" : " top"}">${rows}</ul>` + (this._err ? `<p class="err" role="status" style="margin:0 16px 12px">${esc(this._err)}</p>` : "");
+  }
+
   // ---------- next ----------
 
   _next() {
@@ -635,6 +685,7 @@ class HomeEnergyCenterCardEditor extends HTMLElement {
       { name: "view", required: true, selector: { select: { mode: "dropdown", options: opt(ALL, "card.ed.v.") } } },
       ...(n.view === "tabs" ? [{ name: "views", selector: { select: { multiple: true, reorder: true, options: VIEWS.map((v) => ({ value: v, label: t(TITLE[v]) })) } } }] : []),
       ...(n.view === "source" ? [{ name: "source", required: true, selector: { select: { mode: "dropdown", options: opt(ONE, "card.src.") } } }] : []),
+      ...(n.views.includes("appliances") ? [{ name: "appliances", selector: { entity: { multiple: true, domain: "sensor" } } }] : []),
       { name: "title", selector: { text: {} } },
       ...(parts.length ? [{ name: "show", selector: { select: { multiple: true, mode: "list", options: opt(parts, "card.p.") } } }] : []),
       ...(n.views.includes("now") ? [{ name: "sources", selector: { select: { multiple: true, reorder: true, options: opt(SOURCES, "card.src.") } } }] : []),
@@ -653,6 +704,7 @@ class HomeEnergyCenterCardEditor extends HTMLElement {
         show: t(this._shown?.includes("controls") ? "card.ed.showHelpCar" : "card.ed.showHelp"),
         sources: t("card.ed.sourcesHelp"),
         views: t("card.ed.viewsHelp"),
+        appliances: t("card.ed.appliancesHelp"),
         navigation_path: t("card.ed.pathHelp", { p: `${PANEL}${this._config.view === "source" ? (this._config.source === "car" ? "/auto" : "") : TARGET[this._config.view] ?? ""}` }),
       })[s.name];
       this._form.addEventListener("value-changed", (e) => this._changed(e.detail.value));
@@ -666,6 +718,7 @@ class HomeEnergyCenterCardEditor extends HTMLElement {
       view: n.view, title: this._config.title, navigation_path: this._config.navigation_path,
       ...(n.view === "tabs" ? { views: n.views } : {}),
       ...(n.view === "source" ? { source: n.source } : {}),
+      appliances: this._config.appliances || [],
       show: parts.filter((x) => !n.hide.has(x)),
       sources: n.sources || SOURCES,
     };
@@ -676,7 +729,7 @@ class HomeEnergyCenterCardEditor extends HTMLElement {
     // Keys of other editors (layout, visibility) stay; this one's are written anew.
     const c = { type: this._config.type, ...this._config, view: v.view };
     if (!c.type) delete c.type;
-    for (const k of ["title", "views", "source", "hide", "sources", "show_sources", "controls", "navigation_path"]) delete c[k];
+    for (const k of ["title", "views", "source", "appliances", "hide", "sources", "show_sources", "controls", "navigation_path"]) delete c[k];
     if (v.title) c.title = v.title;
     // The tabs and the sources keep the order they were dragged into.
     if (v.view === "tabs") c.views = (v.views || []).filter((x, i, a) => VIEWS.includes(x) && a.indexOf(x) === i);
@@ -689,6 +742,7 @@ class HomeEnergyCenterCardEditor extends HTMLElement {
     const src = (Array.isArray(v.sources) ? v.sources : SOURCES).filter((x, i, a) => SOURCES.includes(x) && a.indexOf(x) === i);
     if (n.views.includes("now") && src.join() !== SOURCES.join()) c.sources = src;
     if (v.navigation_path) c.navigation_path = v.navigation_path;
+    if (n.views.includes("appliances") && v.appliances?.length) c.appliances = v.appliances;
     this._config = c;
     this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: c }, bubbles: true, composed: true }));
   }

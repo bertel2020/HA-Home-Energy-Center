@@ -764,4 +764,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "ap.hintSwitch": "Startet über die Steckdose. Lass das Gerät eingeschaltet und das Programm gewählt; die Steckdose bleibt bis zum Start aus.",
   "ap.hintNotify": "Dieses Gerät startet niemand für dich: Zur besten Zeit steht es hier und in „Als Nächstes“.",
   "next.apStart": ({ n }) => `${n} startet`, "next.apYou": ({ n }) => `${n} starten`, "next.apEnd": ({ n }) => `${n} fertig, etwa`,
+  "card.ed.v.appliances": "Geräte mit Startfenster", "card.tab.appliances": "Geräte", "card.p.buttons": "Knöpfe (Bereit machen, Starten, Abbrechen)",
+  "card.noAppliances": "Keine Geräte mit Startfenster eingerichtet. Du richtest sie in den Einstellungen des Home Energy Center ein.",
+  "card.ed.appliances": "Geräte (optional)", "card.ed.appliancesHelp": "Leistungssensoren der Geräte mit Startfenster, in dieser Reihenfolge. Leer: alle.",
 });

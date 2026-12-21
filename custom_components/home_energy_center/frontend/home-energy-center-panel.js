@@ -6,7 +6,7 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, setZone, getCurrency, getLang, getLocale, csvFormat, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName }] =
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, setZone, getCurrency, getLang, getLocale, csvFormat, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }] =
   await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js")]);
 
 const PAUSE_KEY = "home-energy-center-trains-paused";
@@ -273,23 +273,6 @@ ${RIBBON_STYLE}
 .apl .prog{grid-column:2/4;height:6px;border-radius:3px;background:var(--surface-alt);overflow:hidden;margin-top:6px}.apl .prog i{display:block;height:100%;background:var(--ev);border-radius:3px}
 @container (max-width:460px){.apl .acts{grid-column:2/4;justify-content:flex-start;margin-top:6px;order:5}}
 .apl{container-type:inline-size}
-dialog.apd{width:min(440px,calc(100vw - 24px));max-width:none}
-dialog.apd .sub{font-size:14px;margin:0 0 14px}dialog.apd .lab{margin:0 0 8px;font-weight:600;color:var(--ink);font-size:14px}
-dialog.apd .apch{display:flex;flex-wrap:wrap;gap:8px}
-dialog.apd .apchip{font:inherit;font-size:14px;min-height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--rule-strong);background:var(--surface);color:var(--ink);cursor:pointer}
-dialog.apd .apchip[aria-checked=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
-dialog.apd .apchip:focus-visible,dialog.apd input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-dialog.apd .time{margin-top:10px}dialog.apd input{font:inherit;padding:6px 10px;border-radius:8px;border:1px solid var(--rule-strong);background:var(--surface);color:var(--ink)}
-dialog.apd .apres{margin-top:16px;padding:14px;border-radius:12px;background:var(--surface-alt);min-height:96px}dialog.apd .apres[aria-busy]{opacity:.6}
-dialog.apd .apbig{font-size:22px;font-weight:600;margin-bottom:6px}
-dialog.apd .kv{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:2px 0;color:var(--mute)}dialog.apd .kv span:last-child{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
-dialog.apd .kv .sun{color:color-mix(in srgb,var(--pv) 55%,var(--ink))}
-dialog.apd .apbars{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:1px;height:32px;align-items:end;margin-top:12px}
-dialog.apd .apbars i{display:block;border-radius:2px 2px 0 0;background:color-mix(in srgb,var(--pv) 45%,transparent)}dialog.apd .apbars i.p{background:var(--dev)}
-dialog.apd .ax{display:flex;justify-content:space-between;font-size:12px;color:var(--faint);margin-top:4px}
-dialog.apd .vs{margin:10px 0 0;font-size:13.5px;color:var(--mute)}
-dialog.apd .hint{display:flex;gap:8px;align-items:flex-start;margin:12px 0 0;font-size:13.5px;color:var(--mute)}dialog.apd .hint svg{flex:none;margin-top:2px}
-dialog.apd .row{flex-wrap:wrap}
 #house{display:grid;gap:18px}.hdev{list-style:none;margin:6px 0 10px;padding:0;display:grid;gap:6px}.hdev li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.hdev small{color:var(--mute);margin-left:auto}
 .chart rect.bd{opacity:.16}.chart rect.bd.sun{fill:var(--pv)}.chart rect.bd.cheap{fill:var(--ok)}.chart rect.bd.car{fill:var(--ev);opacity:1}
 .chart line.tk{stroke:var(--rule-strong);stroke-dasharray:3 3}
@@ -976,7 +959,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     const link = ([k, n, ic]) => `<a class="nl" href="#" data-tab="${k}">${k === "auto" ? `<i class="ni">${uiIcon(ic, 16)}<i class="cardot" hidden></i></i>` : uiIcon(ic, 16)}<span>${t(n)}</span>${k === "auto" ? `<span class="sr carsay"></span>` : ""}</a>`;
     const links = [...TABS, ["einstellungen", "settings", "gear"]].map(link).join("");
     const wm = `<span class="wm">Home Energy <b>Center</b></span>`;
-    this.shadowRoot.innerHTML = `<style>${STYLE}</style>
+    this.shadowRoot.innerHTML = `<style>${STYLE}${AP_STYLE}</style>
       <header>
         <span id="menu"></span>
         <a class="brand" href="#" data-tab="" aria-label="Home Energy Center">${LOGO("ec-logo-bg")}${wm}</a>
@@ -1220,8 +1203,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       else if (a === "bal-retry") { if (this._bal) { this._balPer = {}; this._renderPeriod(); } else { this._balAt = 0; this._loadBalance(); } }
       else if (a === "dryoff") this._hass.callWS({ type: "home_energy_center/ev_schedule", dry_run: false }).catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
       else if (a === "takeover") this._hass.callWS({ type: "home_energy_center/ev_schedule", take_over: true }).catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
-      else if (a === "ap-ready") this._apDialog(b.dataset.id);
-      else if (a === "ap-start" || a === "ap-cancel") this._apWS(b.dataset.id, a.slice(3));
+      else if (a.startsWith("ap-")) this._apAct(a, b.dataset.id);
       else if (a === "house-battery" || a === "house-devices") this._houseWS({ [a.slice(6)]: b.dataset.on === "1" });
       else if (a === "bank-day") this._bankWS({ day: b.getAttribute("aria-checked") !== "true" });
       else if (a === "bank-on" || a === "bank-off" || a === "bank-take") this._bankWS(a === "bank-take" ? { take_over: true } : { on: a === "bank-on", take_over: true });
@@ -3431,139 +3413,26 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
 
   // ---------- appliances with a start window ----------
 
-  _apWS(id, action, extra = {}) {
-    return this._hass.callWS({ type: "home_energy_center/appliance", appliance: id, action, ...extra })
-      .catch((err) => { this._toast(t("car.failed", { e: err?.message || err }), true); throw err; });
-  }
-
-  _hm(iso) {
-    const d = new Date(iso), hm = d.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone: this._haTz() });
-    if (this._sameDay(d, new Date())) return hm;
-    return this._sameDay(d, new Date(Date.now() + 864e5)) ? `${t("dayl.tomorrow")} ${hm}` : `${d.toLocaleDateString(this._lang, { weekday: "short", timeZone: this._haTz() })} ${hm}`;
-  }
-
-  // What a plan costs, in the unit of what the appliance favours: kWh from the grid, money or CO₂.
-  _apCost(prefer, v) {
-    if (v == null) return "";
-    if (prefer === "cheap") return this._money(v);
-    if (prefer === "green") return t("ap.co2", { g: Math.round(v) });
-    return t("ap.gridKwh", { x: this._kwh(v, v < 1 ? 2 : 1) });
-  }
-
   // One row per appliance: its state in a word, one sentence, at most two buttons.
   _renderAppliances() {
     const box = this.shadowRoot.getElementById("apl"), list = this._data.appliances;
     box.hidden = !list?.length;
     if (box.hidden) return;
-    const pct = (v) => `${Math.round(v * 100)} %`;
-    const pill = { ready: "mute", planned: "dev", starting: "dev", due: "warnc", failed: "danger", running: "ev", done: "ok" };
-    const btn = (act, id, label, cls = "") => `<button type="button" class="btn${cls}" data-act="${act}" data-id="${esc(id)}"${act === "ap-ready" ? ' aria-haspopup="dialog"' : ""}>${esc(label)}</button>`;
     const busy = list.filter((x) => x.state !== "off" && x.state !== "done").length;
     const rows = list.map((x) => {
-      const p = x.plan || {}, sun = p.sun != null ? `<span class="sun">${esc(t("ap.sun", { p: pct(p.sun) }))}</span>` : "";
-      let what = "", acts = "";
-      switch (x.state) {
-        case "planned":
-        case "ready": {
-          if (!x.start_at) { what = esc(t("ap.waitFc", { f: this._hm(x.finish) })); acts = btn("ap-start", x.id, t("ap.startNow")) + btn("ap-cancel", x.id, t("ap.cancel")); break; }
-          const parts = [esc(t(x.start_how === "notify" ? "ap.startYou" : "ap.startAt", { at: this._hm(x.start_at) })), esc(t("ap.endAt", { at: this._hm(p.end), f: this._hm(x.finish) }))];
-          if (p.cost != null) parts.push(`<b>${esc(this._apCost(p.prefer, p.cost))}</b>`);
-          if (sun) parts.push(sun);
-          what = parts.join(" · ") + (p.late ? `<span class="late">${esc(t("ap.late"))}</span>` : "");
-          acts = btn("ap-start", x.id, t("ap.startNow")) + btn("ap-cancel", x.id, t("ap.cancel"));
-          break;
-        }
-        case "starting": what = esc(t("ap.starting")); break;
-        case "due": what = esc(t("ap.due", { end: this._hm(p.end || x.finish) })); acts = btn("ap-cancel", x.id, t("ap.cancel")); break;
-        case "failed": what = esc(t("ap.failed")); acts = btn("ap-cancel", x.id, t("ap.cancel")); break;
-        case "running": {
-          const left = x.since ? Math.round(x.program.minutes - (Date.now() - Date.parse(x.since)) / 6e4) : null;
-          what = [t("ap.since", { at: this._hm(x.since) }), left > 0 ? t("ap.left", { d: this._dur(left) }) : t("ap.soon"), x.kwh ? t("ap.sofar", { x: this._kwh(x.kwh, 1) }) : ""].filter(Boolean).map(esc).join(" · ");
-          break;
-        }
-        case "done": what = esc(t("ap.done", { at: this._hm(x.since), x: this._kwh(x.kwh || 0, 1) })); acts = btn("ap-cancel", x.id, t("ap.emptied")); break;
-        default:
-          what = esc(t(x.program.runs ? "ap.progLearnt" : "ap.progHand", { d: this._dur(x.program.minutes), x: this._kwh(x.program.kwh, 1), n: x.program.runs }));
-          acts = btn("ap-ready", x.id, t("ap.ready"), " primary");
-      }
-      const run = x.state === "running" && x.since ? Math.min(1, Math.max(0, (Date.now() - Date.parse(x.since)) / 6e4 / x.program.minutes)) : null;
-      return `<li class="dev"><span class="ico${x.state === "off" ? " off" : ""}" style="--c:var(--${pill[x.state] || "mute"})">${tileIcon(guessIcon(x.icon, x.name))}</span>`
-        + `<div class="nm"><b>${esc(x.name)}</b>${x.state !== "off" ? `<span class="badge" style="--c:var(--${pill[x.state]})">${esc(t(`ap.st.${x.state}`))}</span>` : ""}</div>`
-        + `<div class="acts">${acts}</div><p class="what">${what}</p>`
-        + (run != null ? `<div class="prog" role="progressbar" aria-label="${esc(x.name)}" aria-valuenow="${Math.round(run * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${run * 100}%"></i></div>` : "")
+      const r = this._apRow(x);
+      const acts = r.acts.map(([act, k, main]) => `<button type="button" class="btn${main ? " primary" : ""}" data-act="${act}" data-id="${esc(x.id)}"${act === "ap-ready" ? ' aria-haspopup="dialog"' : ""}>${esc(t(k))}</button>`).join("");
+      return `<li class="dev"><span class="ico${x.state === "off" ? " off" : ""}" style="--c:var(--${r.c})">${tileIcon(guessIcon(x.icon, x.name))}</span>`
+        + `<div class="nm"><b>${esc(x.name)}</b>${x.state !== "off" ? `<span class="badge" style="--c:var(--${r.c})">${esc(t(`ap.st.${x.state}`))}</span>` : ""}</div>`
+        + `<div class="acts">${acts}</div><p class="what">${r.what}</p>`
+        + (r.run != null ? `<div class="prog" role="progressbar" aria-label="${esc(x.name)}" aria-valuenow="${Math.round(r.run * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${r.run * 100}%"></i></div>` : "")
         + "</li>";
     }).join("");
     this._put(box, `<div class="chead"><span class="cico" style="--c:var(--dev)">${tileIcon("washer")}</span><h3>${esc(t("ap.title"))}</h3>${busy ? `<span class="upto">${esc(t("ap.busy", { n: busy, of: list.length }))}</span>` : ""}</div><ul class="devs">${rows}</ul>`);
   }
 
-  // "Ready": pick by when it must be done, see at once when it would start and what that saves.
-  _apDialog(id) {
-    const x = (this._data.appliances || []).find((a) => a.id === id);
-    if (!x) return;
-    const d = document.createElement("dialog"), def = x.default_finish ?? 18;
-    d.className = "ask apd";
-    d.setAttribute("aria-labelledby", "apdt");
-    const hourOpt = (h) => ({ k: `h${h}`, label: t("hour", { h }), finish: `${String(h).padStart(2, "0")}:00` });
-    const opts = [hourOpt(def), ...(def !== 7 ? [{ ...hourOpt(7), label: t("ap.morning", { h: t("hour", { h: 7 }) }) }] : []), { k: "in4", label: t("ap.within", { d: this._dur(240) }), within: 240 }, { k: "t", label: t("ap.pickTime") }];
-    d.innerHTML = `<form method="dialog"><h3 id="apdt">${esc(t("ap.dlgTitle", { n: x.name }))}</h3><p class="sub">${esc(t(x.program.runs ? "ap.progLearnt" : "ap.progHand", { d: this._dur(x.program.minutes), x: this._kwh(x.program.kwh, 1), n: x.program.runs }))}</p>`
-      + `<p class="lab" id="apdl">${esc(t("ap.doneBy"))}</p><div class="apch" role="radiogroup" aria-labelledby="apdl">${opts.map((o, i) => `<button type="button" class="apchip" role="radio" aria-checked="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-k="${o.k}">${esc(o.label)}</button>`).join("")}</div>`
-      + `<div class="time" hidden><input type="time" value="${String((def + 2) % 24).padStart(2, "0")}:00" aria-label="${esc(t("ap.doneBy"))}"></div>`
-      + `<div class="apres" aria-live="polite"></div>`
-      + (x.start_how === "switch" ? `<p class="hint">${uiIcon("info", 16)}<span>${esc(t("ap.hintSwitch"))}</span></p>` : x.start_how === "notify" ? `<p class="hint">${uiIcon("info", 16)}<span>${esc(t("ap.hintNotify"))}</span></p>` : "")
-      + `<div class="row"><button value="no" class="btn">${esc(t("ap.dismiss"))}</button><button type="button" value="now" class="btn" data-now>${esc(t("ap.startNow"))}</button><button value="yes" class="btn primary">${esc(t("ap.plan"))}</button></div></form>`;
-    this.shadowRoot.appendChild(d);
-    const res = d.querySelector(".apres"), time = d.querySelector(".time"), input = time.querySelector("input");
-    let sel = opts[0], seq = 0;
-    const arg = () => (sel.k === "t" ? { finish: input.value } : sel.within ? { within: sel.within } : { finish: sel.finish });
-    const show = async () => {
-      const n = ++seq;
-      res.setAttribute("aria-busy", "true");
-      let v;
-      try { v = await this._apWS(id, "preview", arg()); } catch { return; }
-      if (n !== seq) return;
-      res.removeAttribute("aria-busy");
-      if (!v.start) { this._put(res, `<p class="rest">${esc(t("ap.noFc", { f: this._hm(v.finish) }))}</p>`); return; }
-      const nowStart = Date.parse(v.start) - Date.now() < 9e5, pct = (f) => `${Math.round(f * 100)} %`;
-      const bars = (v.quarters || []).map((q) => `<i class="${q.run ? "p" : ""}" style="height:${Math.max(6, q.sun * 100)}%"></i>`).join("");
-      const save = v.now_cost - v.cost;
-      this._put(res, `<div class="apbig">${esc(nowStart ? t("ap.startsNow") : t("ap.startAt", { at: this._hm(v.start) }))}</div>`
-        + `<div class="kv"><span>${esc(t("ap.ends"))}</span><span>${esc(this._hm(v.end))}</span></div>`
-        + `<div class="kv"><span>${esc(t(`ap.costLab.${v.prefer}`))}</span><span>${esc(this._apCost(v.prefer, v.cost))}</span></div>`
-        + `<div class="kv"><span>${esc(t("ap.fromSun"))}</span><span class="sun">${esc(pct(v.sun))}</span></div>`
-        + (bars ? `<div class="apbars" style="--n:${v.quarters.length}" aria-hidden="true">${bars}</div><div class="ax"><span>${esc(t("now"))}</span><span>${esc(this._hm(v.finish))}</span></div>` : "")
-        + (v.late ? `<p class="late">${esc(t("ap.late"))}</p>` : !nowStart ? `<p class="vs">${esc(t("ap.vsNow", { c: this._apCost(v.prefer, v.now_cost), p: pct(v.now_sun) }))}${save > 0.0005 ? " " + esc(t("ap.saves", { c: this._apCost(v.prefer, save) })) : ""}</p>` : ""));
-    };
-    const pick = (b) => {
-      d.querySelectorAll(".apchip").forEach((c) => { c.setAttribute("aria-checked", String(c === b)); c.tabIndex = c === b ? 0 : -1; });
-      sel = opts.find((o) => o.k === b.dataset.k);
-      time.hidden = sel.k !== "t";
-      if (sel.k === "t") input.focus();
-      show();
-    };
-    d.querySelector(".apch").addEventListener("click", (e) => { const b = e.target.closest(".apchip"); if (b) pick(b); });
-    d.querySelector(".apch").addEventListener("keydown", (e) => {
-      const all = [...d.querySelectorAll(".apchip")], i = all.indexOf(e.target), step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-      if (i < 0 || !step) return;
-      e.preventDefault();
-      const b = all[(i + step + all.length) % all.length];
-      b.focus(); pick(b);
-    });
-    input.addEventListener("change", show);
-    let fin = false;
-    const done = (what) => {
-      if (fin) return; fin = true;
-      if (d.open) d.close();
-      d.remove();
-      this.shadowRoot.querySelector(`#apl [data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
-      if (what === "yes") this._apWS(id, "ready", arg()).catch(() => {});
-      else if (what === "now") this._apWS(id, "start").catch(() => {});
-    };
-    d.querySelector("[data-now]").addEventListener("click", () => done("now"));
-    d.querySelector("form").addEventListener("submit", (e) => { e.preventDefault(); done(e.submitter?.value); });
-    d.addEventListener("cancel", (e) => { e.preventDefault(); done("no"); });
-    d.showModal();
-    d.querySelector(".apchip").focus();
-    show();
+  _apFail(err) {
+    this._toast(t("car.failed", { e: err?.message || err }), true);
   }
 
   _houseWS(change) {
