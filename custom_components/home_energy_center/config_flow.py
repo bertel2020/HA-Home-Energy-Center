@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from datetime import datetime
 from typing import Any
 
@@ -32,7 +34,7 @@ from .const import (
     DEFAULT_BATTERY_RESERVE, DEFAULT_EV_CONSUMPTION, DEFAULT_EV_MAX_KW, DEFAULT_EV_MIN_PV_KW,
     DEFAULT_EV_TARGET,
     CONF_BATTERY_CHARGE_MAX_SOC, CONF_BATTERY_CHARGE_POWER, CONF_BATTERY_GRID_CHARGE, CONF_BATTERY_LOCK, CONF_BATTERY_SPREAD,
-    CONF_SWITCH_DEVICES, CONF_SWITCHED, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_CAPACITY, CONF_EV_CAPACITY_ENTITY,
+    CONF_APPLIANCE_SETUP, CONF_APPLIANCES, APPLIANCE_PREFER, CONF_SWITCH_DEVICES, CONF_SWITCHED, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_CAPACITY, CONF_EV_CAPACITY_ENTITY,
     CONF_EV_POWER, CONF_EV_SOC, CONF_FORECAST_SOURCES, CONF_FEED_IN, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER,
     CONF_FEED_IN_ENTITY, CONF_PRICE, CONF_PRICE_ENTITY, CONF_PV_EXTRAS, CONF_PV_POWER, CONF_CONSUMER_METERS, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
     DEFAULT_PRICE_CT, DEFAULT_STALE_MINUTES, DOMAIN, NAME, PRICE_UNITS,
@@ -207,6 +209,7 @@ def loads_schema(v: dict[str, Any]) -> vol.Schema:
     return vol.Schema({
         _opt(CONF_CONSUMERS, v): POWER_MULTI,
         _opt(CONF_SWITCHED, v): ONOFF_MULTI,
+        _opt(CONF_APPLIANCES, v): POWER_MULTI,
     })
 
 
@@ -435,6 +438,26 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
                 errors[f"sw~sensor~{entity_id}"] = "entity_not_found"
             elif not state.attributes.get("restored") and state.attributes.get(ATTR_UNIT_OF_MEASUREMENT) not in UNIT_FACTORS:
                 errors[f"sw~sensor~{entity_id}"] = "invalid_unit"
+    appliances = data.get(CONF_APPLIANCES) or []
+    if len(set(appliances)) != len(appliances):
+        errors[CONF_APPLIANCES] = "duplicate"
+    for entity_id, extra in (data.get(CONF_APPLIANCE_SETUP) or {}).items():
+        if entity_id not in appliances:
+            errors[CONF_APPLIANCE_SETUP] = "invalid"
+            continue
+        for field, pattern in (("start", r"^(button|input_button|switch|input_boolean|script)\."), ("ready", r"^binary_sensor\.")):
+            if not (other := extra.get(field)):
+                continue
+            if not re.match(pattern, other):
+                errors[f"ap~{field}~{entity_id}"] = "invalid"
+            elif hass.states.get(other) is None:
+                errors[f"ap~{field}~{entity_id}"] = "entity_not_found"
+        start = extra.get("start")
+        roles = (data.get(CONF_BATTERY_LOCK), data.get(CONF_BATTERY_GRID_CHARGE), data.get(CONF_EV_ENABLE), data.get(CONF_EV_DISABLE),
+                 data.get(CONF_EV_REFRESH), data.get(CONF_EV_PHASE_SWITCH), data.get(CONF_EV_FAILSAFE))
+        if start and (start in switched or start in roles
+                      or any(start == x.get("start") for e, x in (data.get(CONF_APPLIANCE_SETUP) or {}).items() if e != entity_id)):
+            errors[f"ap~start~{entity_id}"] = "duplicate"
     used: set[str] = set()
     for device, meter_id in (data.get(CONF_CONSUMER_METERS) or {}).items():
         if device not in (data.get(CONF_CONSUMERS) or []):
@@ -452,9 +475,9 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
         used.add(meter_id)
     # Symbols only for sensors still in the list.
     listed = set(data.get(CONF_PV_POWER) or []) | set(data.get(CONF_CONSUMERS) or []) | {data.get(CONF_BALCONY_PV)} - {None}
-    if any(e not in listed | set(data.get(CONF_SWITCHED) or []) for e in data.get(CONF_ICONS) or {}):
+    if any(e not in listed | set(data.get(CONF_SWITCHED) or []) | set(appliances) for e in data.get(CONF_ICONS) or {}):
         errors[CONF_ICONS] = "invalid"
-    named = listed | strings | set(data.get(CONF_SWITCHED) or []) | {data.get(CONF_BATTERY_POWER), data.get(CONF_EV_POWER)}
+    named = listed | strings | set(data.get(CONF_SWITCHED) or []) | set(appliances) | {data.get(CONF_BATTERY_POWER), data.get(CONF_EV_POWER)}
     if any(e not in named for e in data.get(CONF_NAMES) or {}):
         errors[CONF_NAMES] = "invalid"
     if rates.problem(data):
@@ -523,6 +546,15 @@ def full_schema() -> vol.Schema:
         vol.Optional("min_on"): vol.All(vol.Coerce(float), vol.Range(min=0, max=1440)),
         vol.Optional("min_off"): vol.All(vol.Coerce(float), vol.Range(min=0, max=1440)),
         vol.Optional("sensor"): str,
+    })})
+    fields[vol.Optional(CONF_APPLIANCE_SETUP)] = vol.Schema({str: vol.Schema({
+        vol.Optional("start"): str,
+        vol.Optional("ready"): str,
+        vol.Optional("finish"): vol.All(vol.Coerce(int), vol.Range(min=0, max=23)),
+        vol.Optional("minutes"): vol.All(vol.Coerce(float), vol.Range(min=5, max=1440)),
+        vol.Optional("kwh"): vol.All(vol.Coerce(float), vol.Range(min=0.05, max=20)),
+        vol.Optional("prefer"): vol.In(APPLIANCE_PREFER),
+        vol.Optional("off_after"): bool,
     })})
     fields[vol.Optional(CONF_PV_EXTRAS)] = vol.Schema({str: vol.Schema({
         vol.Optional("energy"): str,

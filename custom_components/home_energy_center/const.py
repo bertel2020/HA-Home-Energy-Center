@@ -164,6 +164,15 @@ CONF_SWITCHED: Final = "switched"
 CONF_SWITCH_DEVICES: Final = "switch_devices"
 DEFAULT_DEVICE_MIN_ON: Final = 15
 DEFAULT_DEVICE_MIN_OFF: Final = 10
+# Appliances with a start window (washer, dishwasher, dryer): their power sensors, and per sensor
+# {start (button, switch or script; none: only a notification), ready (binary sensor), finish (hour),
+# minutes, kwh (the programme until one is learnt), prefer (sun, cheap, green), off_after}.
+CONF_APPLIANCES: Final = "appliances"
+CONF_APPLIANCE_SETUP: Final = "appliance_setup"
+APPLIANCE_PREFER: Final = ("sun", "cheap", "green")
+DEFAULT_APPLIANCE_FINISH: Final = 18
+DEFAULT_APPLIANCE_MINUTES: Final = 120
+DEFAULT_APPLIANCE_KWH: Final = 1.0
 CONF_CONSUMER_METERS: Final = "consumer_meters"  # {power sensor: energy counter in kWh} of listed devices
 CONF_ICONS: Final = "icons"  # {entity_id: symbol key} chosen in the panel for PV systems and devices
 CONF_NAMES: Final = "names"  # {entity_id: display name} set in the panel for PV systems, devices, battery and wallbox

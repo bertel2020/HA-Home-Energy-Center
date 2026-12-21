@@ -21,7 +21,7 @@ from .archive import archive_state, set_recorded
 from .config_flow import clean, full_schema, validate
 from .const import (
     LIMIT_SETTINGS, WS_LIMIT,
-    CONF_EV_MODE_ENTITY, CONF_FORECAST_SOURCES, CONF_PV_EXTRAS, CONF_SWITCH_DEVICES, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_ARCHIVE, WS_ARCHIVE_SET, WS_BALANCE, WS_BALANCE_DAY, WS_BALANCE_PERIOD, WS_BALANCE_YEARS, WS_CONFIG, WS_TARIFF,
+    CONF_EV_MODE_ENTITY, CONF_FORECAST_SOURCES, CONF_APPLIANCE_SETUP, CONF_PV_EXTRAS, CONF_SWITCH_DEVICES, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_ARCHIVE, WS_ARCHIVE_SET, WS_BALANCE, WS_BALANCE_DAY, WS_BALANCE_PERIOD, WS_BALANCE_YEARS, WS_CONFIG, WS_TARIFF,
     WS_BANK, WS_CONFIG_SET, WS_HOUSE, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_FORECAST, WS_HISTORY, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST,
 )
 from .coordinator.common import CALL_TIMEOUT_S
@@ -488,6 +488,8 @@ async def ws_config_set(
                 key = f"pvx~{e.path[2]}~{e.path[1]}"
             elif key == CONF_SWITCH_DEVICES and len(e.path) > 2:
                 key = f"sw~{e.path[2]}~{e.path[1]}"
+            elif key == CONF_APPLIANCE_SETUP and len(e.path) > 2:
+                key = f"ap~{e.path[2]}~{e.path[1]}"
             errors[key] = "required" if "required" in str(e.msg) else "invalid"
         connection.send_result(msg["id"], {"ok": False, "errors": errors})
         return

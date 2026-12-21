@@ -117,3 +117,52 @@ def test_a_planned_run_leaves_less_sun_for_the_next() -> None:
     assert slots[1].surplus_w == 2000  # the input is left alone
     assert best_start(prog, rest, latest=4).index == 3
     assert run_cost(prog.profile, rest, 1) == (pytest.approx(0.30), 0.0)
+
+
+async def test_the_settings_of_appliances_are_checked(hass, hass_ws_client) -> None:
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    from custom_components.home_energy_center.const import DOMAIN
+
+    w = {"unit_of_measurement": "W"}
+    hass.states.async_set("sensor.grid", "100", w)
+    hass.states.async_set("sensor.washer", "0", w)
+    hass.states.async_set("sensor.dish", "0", w)
+    hass.states.async_set("button.washer_start", "unknown")
+    hass.states.async_set("switch.dish_plug", "on")
+    hass.states.async_set("binary_sensor.washer_remote", "off")
+    hass.states.async_set("switch.rod", "off")
+    entry = MockConfigEntry(domain=DOMAIN, data={})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+
+    async def save(extra: dict) -> dict:
+        await client.send_json_auto_id({"type": "home_energy_center/config/set", "config": {"grid_power": "sensor.grid", **extra}})
+        return (await client.receive_json())["result"]
+
+    two = {"appliances": ["sensor.washer", "sensor.dish"]}
+    ok = await save({**two, "appliance_setup": {
+        "sensor.washer": {"start": "button.washer_start", "ready": "binary_sensor.washer_remote", "finish": 18, "prefer": "sun"},
+        "sensor.dish": {"start": "switch.dish_plug", "off_after": True, "minutes": 150, "kwh": 1.1},
+    }})
+    assert ok["ok"] is True
+    assert entry.options["appliance_setup"]["sensor.dish"]["off_after"] is True
+    # Only a notification: no start entity at all.
+    assert (await save({**two, "appliance_setup": {"sensor.dish": {"finish": 7}}}))["ok"] is True
+
+    def errors(setup: dict, **more) -> dict:
+        return save({**two, **more, "appliance_setup": setup})
+
+    assert (await errors({"sensor.other": {"finish": 18}}))["errors"] == {"appliance_setup": "invalid"}
+    assert (await errors({"sensor.washer": {"start": "sensor.grid"}}))["errors"] == {"ap~start~sensor.washer": "invalid"}
+    assert (await errors({"sensor.washer": {"start": "button.gone"}}))["errors"] == {"ap~start~sensor.washer": "entity_not_found"}
+    assert (await errors({"sensor.washer": {"ready": "switch.rod"}}))["errors"] == {"ap~ready~sensor.washer": "invalid"}
+    assert (await errors({"sensor.washer": {"finish": 24}}))["errors"] == {"ap~finish~sensor.washer": "invalid"}
+    assert (await errors({"sensor.washer": {"prefer": "fast"}}))["errors"] == {"ap~prefer~sensor.washer": "invalid"}
+    # One socket starts one appliance, and not one the surplus control switches too.
+    same = {"sensor.washer": {"start": "switch.dish_plug"}, "sensor.dish": {"start": "switch.dish_plug"}}
+    assert set((await errors(same))["errors"]) == {"ap~start~sensor.washer", "ap~start~sensor.dish"}
+    assert (await errors({"sensor.washer": {"start": "switch.rod"}}, switched=["switch.rod"]))["errors"] == {"ap~start~sensor.washer": "duplicate"}
+    assert (await save({"appliances": ["sensor.washer", "sensor.washer"]}))["errors"] == {"appliances": "duplicate"}
