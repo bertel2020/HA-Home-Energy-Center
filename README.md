@@ -107,16 +107,32 @@ Jede Angabe liegt in einer Kachel; ein Tipp öffnet ihre Felder in einem Dialog,
 
 ### Karte fürs Dashboard
 
-Die Integration bringt eine Karte mit und trägt sie selbst als Dashboard-Ressource ein (unter *Einstellungen → Dashboards → ⋮ → Ressourcen*, nach jedem Update auf dem neuen Stand). Im Kartenauswahl-Dialog steht sie unter **Home Energy Center**. Sie zeigt eine von vier Ansichten, und ein Tipp öffnet die passende Seite im Panel:
+Die Integration bringt eine Karte mit und trägt sie selbst als Dashboard-Ressource ein (unter *Einstellungen → Dashboards → ⋮ → Ressourcen*, nach jedem Update auf dem neuen Stand). Im Kartenauswahl-Dialog steht sie unter **Home Energy Center**; alles Folgende lässt sich auch im visuellen Editor einstellen. Ein Tipp auf die Karte öffnet die passende Seite im Panel.
 
-- `now`: der Satz aus dem Panel („Das Haus versorgt sich selbst mit 1,8 kW“), die Verteilung und PV, Speicher und Netz
-- `car`: Ladestand und Ziel, Abfahrt und was der Ladeplan vorhat, darunter die drei Kacheln *Aus*, *Intelligent* und *Sofort* wie im Reiter Auto (umschalten nur Admins, beim ersten Mal mit Rückfrage; `controls: false` blendet sie aus)
+**Ansichten** (`view`):
+
+- `now`: der Satz aus dem Panel („Das Haus versorgt sich selbst mit 1,8 kW“), der Balken, woher der Strom kommt, und PV, Speicher und Netz
+- `car`: Ladestand und Ziel, Abfahrt und was der Ladeplan vorhat, darunter die drei Kacheln *Aus*, *Intelligent* und *Sofort* wie im Reiter Auto (umschalten nur Admins, beim ersten Mal mit Rückfrage)
 - `today`: Photovoltaik, Netzbezug, Verbrauch und Einspeisung von heute bisher
 - `next`: was in den nächsten Stunden ansteht, mit dem wichtigsten Tipp
+- `tabs`: mehrere der vier Ansichten in einer Karte, umgeschaltet über Reiter (`views: [now, car]`)
+- `status`: nur der Satz zur Lage, für eine halbe oder Viertel-Spalte
+- `source`: ein einzelner Wert als Kachel, `source:` ist `pv`, `bank` (Balkonkraftwerk), `battery`, `grid` oder `car`
+
+**Teile ausblenden** (`hide`): `header` (Überschrift), bei `now` `lead`, `split` und `sources`, bei `car` `soc`, `plan` und `controls` (ohne Modusknöpfe nur zum Ablesen), bei `today` `kpis` und `own`, bei `next` `events` und `tip`. **Quellen wählen** (`sources`): welche Zeilen `now` zeigt, in dieser Reihenfolge.
 
 ```yaml
 type: custom:home-energy-center-card
-view: car
+view: tabs
+views: [now, car, today]
+hide: [split]
+sources: [grid, pv, battery]
+```
+
+```yaml
+type: custom:home-energy-center-card
+view: source
+source: battery
 ```
 
 `title` ersetzt die Überschrift, `navigation_path` das Ziel beim Antippen. Farben und Schrift kommen aus dem Thema; die Energiefarben sind dieselben wie im Energie-Dashboard. In einer schmalen Spalte (Sections, halbe Breite) zeigt die Karte nur das Nötigste. Sind die Ressourcen im YAML-Modus, lädt die Integration die Karte nur zusammen mit der Seite; wird die Seite kurz nach einem Neustart geöffnet, bevor das Home Energy Center bereit ist, fehlt sie dann bis zum Neuladen.

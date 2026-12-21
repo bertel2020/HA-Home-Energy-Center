@@ -6,6 +6,7 @@
 
 - **Karte fürs Dashboard** (`custom:home-energy-center-card`): Energie jetzt, Auto, Heute bisher oder Als Nächstes, mit denselben Sätzen wie im Panel; ein Tipp öffnet die passende Seite
   - Die Auto-Ansicht hat die Kacheln *Aus*, *Intelligent* und *Sofort* (umschalten nur Admins, beim ersten Mal mit Rückfrage)
+  - Baukasten: mehrere Ansichten als Reiter in einer Karte, jedes Teil einzeln ausblendbar, Quellen und ihre Reihenfolge wählbar; dazu zwei kleine Ansichten, nur der Satz zur Lage oder ein einzelner Wert (PV, Balkonkraftwerk, Akku, Netz, Auto) als Kachel
   - Die Integration trägt die Karte selbst als Dashboard-Ressource ein und hält den Eintrag aktuell, so ist sie auch direkt nach einem Neustart da; Editor im Dashboard, Farben aus dem Thema, schmale Spalten zeigen nur das Nötigste
 - **Zähler in der Bilanz**: Für Hausakku (Laden, Entladen), Balkonspeicher (Laden, Entladen) und die Ertragszähler der PV-Anlagen rechnet die Bilanz mit dem Energiezähler statt mit dem Leistungssensor, wie schon beim Netz; auch Auto und Verbraucher mit Zähler
   - Akku- und Speicherzähler gelten nur als Paar und nur mit gesetzter Leistung, und ein Zähler darf nur in einer Rolle stehen
