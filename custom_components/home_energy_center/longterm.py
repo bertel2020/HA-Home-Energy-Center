@@ -26,7 +26,7 @@ from homeassistant.util import dt as dt_util
 
 from . import za_client
 from .archive import ARCHIVE_DOMAIN
-from .const import CONF_EV_ENERGY, CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY, CONF_GRID_POWER, CONF_HOUSE_POWER, DOMAIN
+from .const import CONF_EV_ENERGY, CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_WALLBOXES, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -61,10 +61,12 @@ def _num(value: Any) -> float | None:
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
 
 
-def archive_month(row: dict[str, Any], first_day: date | None, with_money: bool, ev: float | None = None) -> dict[str, Any] | None:
+def archive_month(row: dict[str, Any], first_day: date | None, with_money: bool, ev: float | None = None,
+                  ev_by: dict[str, float] | None = None) -> dict[str, Any] | None:
     """One month of Zeitarchiv's answer in the figures of the balance; None when it says nothing about the house.
 
-    `ev` is what the wallbox's own meter says of the month: part of the house, never more than it."""
+    `ev` is what the wallboxes' own meters say of the month: part of the house, never more than it.
+    `ev_by` the same per wallbox ("" the first), with several that all have their figure."""
     if not isinstance(row, dict):
         return None
     month, house = row.get("month"), _num(row.get("house"))
@@ -90,7 +92,7 @@ def archive_month(row: dict[str, Any], first_day: date | None, with_money: bool,
         days -= first_day.day - 1
     return {
         "k": month, "hours": days * 24, "own_kwh": own,
-        "ev_kwh": car, "house_kwh": house, "grid_import_kwh": imp, "grid_export_kwh": exp, "pv_kwh": pv,
+        "ev_kwh": car, **({"ev_by": {k: {"kwh": v} for k, v in ev_by.items()}} if ev_by and car is not None else {}), "house_kwh": house, "grid_import_kwh": imp, "grid_export_kwh": exp, "pv_kwh": pv,
         "battery_in_kwh": bat_in, "battery_out_kwh": bat_out,
         "import_cost_eur": cost, "feed_in_eur": feed,
         "net_cost_eur": None if cost is None or feed is None else cost - feed,
@@ -131,7 +133,8 @@ def merge(own: dict[str, Any] | None, months: list[dict[str, Any]], fill: frozen
         "hours": sum(p["hours"] for p in parts),
         # Only the own statistics know each PV system apart; the months from Zeitarchiv have the sum.
         "pv_by": own.get("pv_by") if own else None,
-        # No ev_by: the months from Zeitarchiv know the cars only as their sum.
+        # Each car: only when every month and the own statistics know them apart (Zeitarchiv with a meter per wallbox).
+        **({"ev_by": _cars_merged(parts)} if (own is None or "ev_by" in own) and all("ev_by" in m for m in months) else {}),
         "battery_sign_suspect": bool(own and own.get("battery_sign_suspect")),  # of the own hours, the only ones it can be told of
         "price_est_hours": own["price_est_hours"] if own else 0,
         "price_flat": own.get("price_flat") if own else None,
@@ -152,6 +155,17 @@ def merge(own: dict[str, Any] | None, months: list[dict[str, Any]], fill: frozen
         "archive": {"from": (lead or months)[0]["k"], "to": (lead or months)[-1]["k"], "all": own is None, "keys": [m["k"] for m in months],
                     "fill": [m["k"] for m in months if m["k"] in fill]},
     }
+
+
+def _cars_merged(parts: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """The cars' kWh of all parts; own power and cost only the own statistics have, so they go with their part alone."""
+    out: dict[str, dict[str, Any]] = {}
+    for p in parts:
+        for k, c in (p.get("ev_by") or {}).items():
+            out.setdefault(k, {"kwh": 0.0, "sun": None, "cost_eur": None})["kwh"] += c.get("kwh") or 0.0
+    for c in out.values():
+        c["kwh"] = round(c["kwh"], 1)
+    return out
 
 
 def compatible(got: Any) -> bool:
@@ -308,11 +322,12 @@ class Archive:
             entries = [e for e in entries if e.entry_id == za]  # the one chosen may be gone: it is not running then
         return "ok" if any(e.state is ConfigEntryState.LOADED for e in entries) else "offline"
 
-    async def _async_ev(self, found: za_client.Found, entity: str, year: int, years: dict[str, Any], now: datetime) -> dict[str, float] | None:
+    async def _async_ev(self, found: za_client.Found, entity: str, year: int, years: dict[str, Any], now: datetime,
+                        slot: str = "ev") -> dict[str, float] | None:
         """What the wallbox's meter says of the months of a year; None when Zeitarchiv cannot tell.
 
         Whatever goes wrong here costs the car only: the balance goes on with the months it has."""
-        kept = (years.get(str(year)) or {}).get("ev")
+        kept = (years.get(str(year)) or {}).get(slot)
         if kept and kept.get("entity") == entity and isinstance(kept.get("months"), dict) and not self._skip_saved and closed(year, now) \
                 and time.time() - kept.get("at", 0) < CLOSED_KEEP_S:
             return kept["months"]
@@ -338,11 +353,11 @@ class Archive:
         months = {label: v for label, value in zip(labels, values) if isinstance(label, str) and MONTH.fullmatch(label)
                   and (v := _num(value)) is not None} if isinstance(labels, list) and isinstance(values, list) else {}
         if closed(year, now) and year_kept(years, year):
-            years[str(year)]["ev"] = {"entity": entity, "at": time.time(), "months": months}
+            years[str(year)][slot] = {"entity": entity, "at": time.time(), "months": months}
             self._store.async_delay_save(lambda: self._saved, 5)
         return months
 
-    async def _async_read(self, until: str, floor: str | None = None, ev: str | None = None,
+    async def _async_read(self, until: str, floor: str | None = None, ev: str | tuple[tuple[str, str], ...] | None = None,
                           za: str | None = None) -> tuple[dict[str, dict[str, Any]], date | None, str]:
         loaded = self.hass.config_entries.async_loaded_entries(ARCHIVE_DOMAIN)
         self._unloaded = not loaded or (za is not None and not any(e.entry_id == za for e in loaded))
@@ -353,6 +368,7 @@ class Archive:
             return {}, None, "outdated"
         entry, ask = found.entry, za_client.with_caller(found.client.get_energy_months)
         self._seen_entry = entry.entry_id
+        meters = (("", ev),) if isinstance(ev, str) else tuple(ev or ())  # (wallbox, its meter); a name alone is the first one
         ask_ev = found.energy if ev else None
         self.ev_error = None if not ev or ask_ev else "unsupported"
         self.ev_months = 0
@@ -405,13 +421,20 @@ class Archive:
                 rows = got.get("months") or []
                 if rows and not any(shaped(r) for r in rows):
                     return {}, None, "outdated"  # rows in a form this does not know
-                car: dict[str, float] | None = None
-                if not ev_off and rows:
-                    car = await self._async_ev(found, ev, year, years, now)
+                cars: dict[str, dict[str, float]] = {}  # wallbox -> month -> kWh
+                for box, meter in meters:
+                    if ev_off or not rows:
+                        break
+                    got_car = await self._async_ev(found, meter, year, years, now, f"ev~{box}" if box else "ev")
                     ev_off = self.ev_error == "unsupported"  # the app does not know the route: no need to ask for older years
+                    if got_car is not None:
+                        cars[box] = got_car
                 for row in rows:
+                    k = row.get("month") if isinstance(row, dict) else None
+                    known = {box: v for box, by in cars.items() if (v := by.get(k)) is not None}
                     try:
-                        m = archive_month(row, first_day, money, car.get(row.get("month")) if car is not None and isinstance(row, dict) else None)
+                        m = archive_month(row, first_day, money, sum(known.values()) if known else None,
+                                          known if len(meters) > 1 and len(known) == len(meters) else None)
                     except (ValueError, TypeError, ArithmeticError):  # one odd row is not the whole answer
                         continue
                     if m and m["k"] <= until:
@@ -433,6 +456,16 @@ class Archive:
             if months and year < int(until[:4]) and not getattr(err, "route_missing", False):
                 return dict(sorted(months.items())), first_day, "partial"  # the newer years were read
             return {}, None, "outdated" if getattr(err, "route_missing", False) else "offline"
+
+
+def ev_meters(conf: dict[str, Any]) -> str | tuple[tuple[str, str], ...] | None:
+    """The wallboxes' energy meters to ask Zeitarchiv for: the first one's alone as before,
+    with further ones that have a meter (wallbox, meter) for each."""
+    meters = ((("", conf[CONF_EV_ENERGY]),) if conf.get(CONF_EV_ENERGY) else ()) + tuple(
+        (b["id"], b[CONF_EV_ENERGY]) for b in conf.get(CONF_WALLBOXES) or [] if b.get(CONF_EV_ENERGY))
+    if not meters:
+        return None
+    return meters[0][1] if len(meters) == 1 and not meters[0][0] else meters
 
 
 def _grid_meters(conf: dict[str, Any]) -> tuple[str, ...]:
@@ -560,7 +593,7 @@ class LongTerm:
             self._own = (key, time.monotonic(), hour, gaps, start)
         first, gaps, first_month = self._own[2], self._own[3], self._own[4]
         until = first_month or this_month
-        await self.archive.async_load(max([until, *gaps]), first_month, conf.get(CONF_EV_ENERGY) or None, za_client.chosen(conf))
+        await self.archive.async_load(max([until, *gaps]), first_month, ev_meters(conf), za_client.chosen(conf))
         # From here without a wait: what is read from the archive belongs together.
         archive, cut = self.archive, until
         if first and first - month_start(until) >= timedelta(days=1):

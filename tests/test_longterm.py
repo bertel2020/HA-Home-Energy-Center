@@ -714,6 +714,30 @@ async def test_the_wallbox_months_come_from_zeitarchiv_by_its_entity(hass: HomeA
     assert client.cars == [("sensor.wallbox", 2024), ("sensor.wallbox", 2023)] and other.months["2024-01"]["ev_kwh"] is None
 
 
+async def test_each_wallbox_meter_is_read_and_the_cars_kept_apart(hass: HomeAssistant, freezer) -> None:
+    from custom_components.home_energy_center.longterm import ev_meters
+
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    freezer.move_to("2026-03-10 11:30:00+00:00")
+    assert ev_meters({"ev_energy": "sensor.wallbox"}) == "sensor.wallbox" and ev_meters({}) is None
+    meters = ev_meters({"ev_energy": "sensor.wallbox", "wallboxes": [{"id": "wb2", "ev_energy": "sensor.wb2"}, {"id": "wb3"}]})
+    assert meters == (("", "sensor.wallbox"), ("wb2", "sensor.wb2"))
+    client = Client()
+    client.car = {"2024-01": 12.5}
+    zeitarchiv(hass, client)
+    archive = Archive(hass)
+    await archive.async_load("2024-09", None, meters)
+    # Both meters, each a year at a time; a month is their sum and each car apart.
+    assert sorted(client.cars) == [("sensor.wallbox", 2023), ("sensor.wallbox", 2024), ("sensor.wb2", 2023), ("sensor.wb2", 2024)]
+    jan = archive.months["2024-01"]
+    assert jan["ev_kwh"] == 25.0 and jan["ev_by"] == {"": {"kwh": 12.5}, "wb2": {"kwh": 12.5}}
+    merged = merge(None, [jan, archive.months["2024-02"]])
+    assert merged["ev_by"] == {"": {"kwh": 62.5, "sun": None, "cost_eur": None}, "wb2": {"kwh": 62.5, "sun": None, "cost_eur": None}}
+    # A month without them apart (a meter that has nothing then): no split for the span.
+    feb = {k: v for k, v in archive.months["2024-02"].items() if k != "ev_by"}
+    assert "ev_by" not in merge(None, [jan, feb])
+
+
 async def test_another_meter_is_read_anew_but_the_closed_years_are_not(hass: HomeAssistant, freezer) -> None:
     await hass.config.async_set_time_zone("Europe/Berlin")
     freezer.move_to("2026-03-10 11:30:00+00:00")
