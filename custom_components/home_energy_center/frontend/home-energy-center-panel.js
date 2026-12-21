@@ -363,10 +363,10 @@ button.stat{display:flex;flex-direction:column;align-items:stretch;justify-conte
 .line .res{position:absolute;top:-6px;width:2px;height:26px;margin-left:-1px;background:var(--mute)}
 .line .lim{position:absolute;top:50%;width:8px;height:26px;margin:-13px 0 0 -6px;box-sizing:content-box;border:2px solid var(--surface);border-radius:6px;background:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.25);cursor:ew-resize;touch-action:none;z-index:2}
 .line .lim::before{content:"";position:absolute;inset:-9px -11px}.line .lim:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.line .lim[data-lim=max]~.st.end{display:none}
-.line .lb{position:absolute;transform:translateX(-50%);font-size:13px;line-height:1.3;color:var(--mute);white-space:nowrap;text-align:center}
+.line .lb{position:absolute;transform:translateX(calc(var(--p,50) * -1%));font-size:13px;line-height:1.3;color:var(--mute);white-space:nowrap;text-align:center}
 .line .lb b{display:block;color:var(--ink);font-family:var(--sans);font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
 .line .lb.up{bottom:calc(100% + 12px)}.line .lb.dn{top:calc(100% + 12px)}
-.line .lb.e{transform:translateX(-100%);text-align:right}.line .lb.s{transform:translateX(-11px);text-align:left}
+.line .lb.e{text-align:right}.line .lb.s{text-align:left}
 .ctl{display:grid;gap:14px;margin:16px 0 0;padding:14px 0 0;border-top:1px solid var(--rule)}
 .ctl label,.ctl .cl{display:block;font-size:13px;font-weight:600;color:var(--mute);margin:0 0 6px}
 .seg.full{display:flex;width:100%}.seg.full button{flex:1;justify-content:center}
@@ -2872,7 +2872,9 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const plan = goal != null && goal > soc ? `<div class="plan" style="left:${pos(soc)};width:${pos(goal - soc)}"></div><span class="st goal" style="left:${pos(goal)}"></span>` : "";
     return `<div class="line" style="--c:var(--${c})" role="${labels.group ? "group" : "img"}" aria-label="${esc(labels.aria)}"><div class="rail"></div><div class="fill" style="width:${pos(soc)}"></div>${plan}${extra}`
       + `<span class="st now" style="left:${pos(soc)}"></span><span class="st end" style="left:100%"></span>`
-      + labels.marks.map((m) => `<span class="lb ${m.dn ? "dn" : "up"}${m.v >= 92 ? " e" : m.v <= 8 ? " s" : ""}"${m.k ? ` data-lb="${m.k}"` : ""} style="left:${pos(m.v)}">${m.html}</span>`).join("") + "</div>";
+      // A label slides along its mark (--p): flush with the bar's ends near them, centred in the middle,
+      // its lines aligned to the same side, so a value and the line under it sit one above the other.
+      + labels.marks.map((m) => { const p = Math.max(0, Math.min(100, m.v)); return `<span class="lb ${m.dn ? "dn" : "up"}${p >= 65 ? " e" : p <= 35 ? " s" : ""}"${m.k ? ` data-lb="${m.k}"` : ""} style="left:${pos(p)};--p:${p}">${m.html}</span>`; }).join("") + "</div>";
   }
 
   _goalTxt(g, u) {
@@ -3808,7 +3810,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       h.setAttribute("aria-valuenow", v);
       h.setAttribute("aria-valuetext", txt);
       const lb = box.querySelector(`.lb[data-lb="${h.dataset.lim}"]`);
-      if (lb) { lb.style.left = `${v}%`; lb.textContent = txt; }
+      if (lb) { lb.style.left = `${v}%`; lb.style.setProperty("--p", v); lb.classList.toggle("s", v <= 35); lb.classList.toggle("e", v >= 65); lb.textContent = txt; }
     };
     let drag = null;
     const waiting = {}; // keyboard changes not sent yet, one timer per handle

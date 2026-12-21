@@ -143,11 +143,38 @@ export const tilesHome = (Base) => class extends tilesEdit(Base) {
       ["control", t("home.sec.control"), [...this._hmCars(), ["hp", this._hmHeatPump()], ["apl", this._hmAppliances()], ["surplus", this._hmSurplus()]]],
       ["ahead", t("home.sec.ahead"), [["ahead", this._hmAhead()], ["next", this._hmNext()], ["price", this._hmPrice()], ["today", this._hmToday()], ["tariff", this._hmTariff()], ["charged", this._hmCharged()]]],
     ]));
+    this._hmFill();
+  }
+
+  // A tile with only empty cells to its right in its row (a wide tile did not fit beside it, or a
+  // section ends early) stretches to the grid's edge, so no hole is left. The order stays as chosen.
+  // While arranging the grid stays as it is: dragging and moving work on the real cells.
+  _hmFill() {
+    const box = this.shadowRoot.getElementById("hm");
+    if (!box || box.hidden) return;
+    box._fillW = box.clientWidth;
+    for (const g of box.querySelectorAll(".hgrid")) {
+      const items = [...g.children];
+      items.forEach((el) => { el.style.gridColumn = ""; });
+      if (this._hmEdit) continue;
+      const gr = g.getBoundingClientRect(), cs = getComputedStyle(g);
+      const cols = cs.gridTemplateColumns.split(" ").length, gap = parseFloat(cs.columnGap) || 0;
+      const cw = (gr.width - gap * (cols - 1)) / cols;
+      if (!gr.width || cols < 2) continue;
+      const rects = items.map((el) => el.getBoundingClientRect());
+      items.forEach((el, i) => {
+        const r = rects[i];
+        if (gr.right - r.right < cw / 2) return;
+        if (rects.some((o, j) => j !== i && o.left >= r.right - 1 && o.top < r.bottom - 1 && o.bottom > r.top + 1)) return;
+        el.style.gridColumn = `${Math.round((r.left - gr.left) / (cw + gap)) + 1} / -1`;
+      });
+    }
   }
 
   // Energy flow: where the power comes from and where it goes, round the house's total.
+  // "More" and "rest" carry the text colour (white in dark mode): their dot takes the neutral grey.
   _hmFlow(model) {
-    const hub = model.hub, row = (st) => `<li class="${st.value > 0 ? "" : "off"}" style="--c:var(--${st.c})"><i></i><span>${esc(st.short || st.label)}</span><b>${st.na ? "–" : esc(this._fmt(st.value))}</b></li>`;
+    const hub = model.hub, row = (st) => `<li class="${st.value > 0 ? "" : "off"}" style="--c:var(--${st.c === "ink" ? "mute" : st.c})"><i></i><span>${esc(st.short || st.label)}</span><b>${st.na ? "–" : esc(this._fmt(st.value))}</b></li>`;
     const src = model.sources.filter((st) => st.dir !== "out" || st.value > 0);
     const use = [...model.consumers].sort((a, b) => b.value - a.value).slice(0, 5);
     const [n, u] = (hub.valueText || "–").split(" ");

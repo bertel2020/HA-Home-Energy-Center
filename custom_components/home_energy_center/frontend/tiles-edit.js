@@ -222,9 +222,12 @@ export const tilesEdit = (Base) => class extends Base {
       else if (e.key === " " || e.key === "Spacebar") { e.preventDefault(); this._hmToggle(id); }
     }, { signal });
     box.addEventListener("pointerdown", (e) => this._hmDown(e), { signal });
-    // Crossing the narrow width while arranging changes which sizes are offered.
+    // Crossing the narrow width while arranging changes which sizes are offered; any other width
+    // change refits the grid.
     const ro = new ResizeObserver(() => {
       if (this._hmEdit && !box.hidden && box.clientWidth && (box.clientWidth < NARROW) !== this._hmNarrow) this._renderHome();
+      // Another width can open or close holes in the grid (see _hmFill); a new height alone cannot.
+      else if (box.clientWidth !== box._fillW) this._hmFill?.();
     });
     ro.observe(box);
     signal?.addEventListener("abort", () => ro.disconnect());
