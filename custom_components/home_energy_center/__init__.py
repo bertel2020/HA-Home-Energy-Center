@@ -83,7 +83,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: HomeEnergyCenterConfigE
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
         if entry.disabled_by:
-            async_remove_panel(hass)
+            await async_remove_panel(hass)
         async_dispatcher_send(hass, SIGNAL_UPDATE)
     else:
         coordinator.closing = False  # still loaded: it goes on
@@ -102,7 +102,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: HomeEnergyCenterConfigE
         await coordinator.async_let_go("removed", unloaded=True)
         await coordinator.async_forget_control()
     await spot_store(hass).async_remove()
-    async_remove_panel(hass)
+    await async_remove_panel(hass)
     notes.remove_all(hass, entry.entry_id)
 
 

@@ -8,6 +8,7 @@ import pytest
 from homeassistant import config_entries
 from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT, EntityCategory
 from homeassistant.core import HomeAssistant
+from homeassistant.setup import async_setup_component
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
@@ -234,6 +235,8 @@ async def test_setup_sensors_panel_and_websocket(hass: HomeAssistant, hass_ws_cl
     # The dashboard card is loaded on every dashboard, with the panel's cache-busting hash.
     card = hass.data[DATA_CARD_URL]
     assert card.startswith(f"{STATIC_URL}/home-energy-center-card.js?v=") and card in hass.data[DATA_EXTRA_MODULE_URL].urls
+    # ...and is a dashboard resource too, for pages opened before the integration was set up.
+    assert _card_resources(hass) == [card]
 
     client = await hass_ws_client(hass)
     await client.send_json({"id": 1, "type": "home_energy_center/subscribe"})
@@ -252,9 +255,37 @@ async def test_setup_sensors_panel_and_websocket(hass: HomeAssistant, hass_ws_cl
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert PANEL_URL in hass.data["frontend_panels"]
     assert card in hass.data[DATA_EXTRA_MODULE_URL].urls
+    assert _card_resources(hass) == [card]
     assert await hass.config_entries.async_remove(entry.entry_id)
     assert PANEL_URL not in hass.data["frontend_panels"]
     assert card not in hass.data[DATA_EXTRA_MODULE_URL].urls
+    assert _card_resources(hass) == []
+
+
+def _card_resources(hass: HomeAssistant) -> list[str]:
+    return [i["url"] for i in hass.data["lovelace"]["resources"].async_items() if "home-energy-center-card" in i["url"]]
+
+
+async def test_card_resource_follows_the_version(hass: HomeAssistant) -> None:
+    """An old entry of the card is pointed at the current version, a second one goes; other resources stay."""
+    _states(hass)
+    assert await async_setup_component(hass, "lovelace", {})
+    res = hass.data["lovelace"]["resources"]
+    await res.async_load()
+    res.loaded = True
+    old = f"{STATIC_URL}/home-energy-center-card.js"
+    await res.async_create_item({"res_type": "js", "url": f"{old}?v=0ld"})
+    await res.async_create_item({"res_type": "module", "url": old})
+    await res.async_create_item({"res_type": "module", "url": "/local/other-card.js"})
+    entry = MockConfigEntry(domain=DOMAIN, data=MAPPING)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    items = res.async_items()
+    ours = [i for i in items if "home-energy-center-card" in i["url"]]
+    assert [(i["url"], i["type"]) for i in ours] == [(hass.data[DATA_CARD_URL], "module")]
+    assert any(i["url"] == "/local/other-card.js" for i in items)
 
 
 async def test_power_and_level_sensors_follow_the_mapping(hass: HomeAssistant) -> None:
