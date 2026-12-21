@@ -15,10 +15,10 @@ from typing import Any
 
 from homeassistant.util import dt as dt_util
 
-from ..appliance import FIX_BEFORE, Job, Program, best_start, find_runs, finish_by, last_start, learn, manual_program, slots_from, take
+from ..appliance import FIX_BEFORE, Job, Program, best_start, find_runs, finish_by, hourly_wh, last_start, learn, manual_program, slots_from, take
 from ..const import (
     CONF_APPLIANCE_SETUP, CONF_APPLIANCES, CONF_EV_CO2, DEFAULT_APPLIANCE_FINISH, DEFAULT_APPLIANCE_KWH,
-    DEFAULT_APPLIANCE_MINUTES, DOMAIN,
+    DEFAULT_APPLIANCE_MINUTES, DOMAIN, HISTORY_TTL_S,
 )
 from ..prices import hourly_co2
 from .common import _LOGGER
@@ -176,6 +176,7 @@ class ApplianceMixin:
     async def _async_appliances_changed(self, eid: str, what: str, job: Job) -> None:
         """Store, tell the panel and sensors, fire an event an automation can use, and send the message."""
         await self._store.async_save(self.sched)
+        self._runs_changed()
         if what in TOLD:
             self.hass.async_create_task(self._async_tell(eid, what, job), eager_start=True)
         self.hass.bus.async_fire(EVENT, {"entity_id": eid, "type": what, "state": job.state,
@@ -237,6 +238,24 @@ class ApplianceMixin:
             out.append((start, surplus, weight))
         return out
 
+    def _runs_changed(self) -> None:
+        """The house forecast counts the runs set: the next panel asks for a new one (sensors keep theirs)."""
+        if self._history and isinstance(self._history[1], datetime):
+            hour, at, result = self._history
+            self._history = (hour, at - timedelta(seconds=HISTORY_TTL_S), result)
+
+    def appliance_runs(self) -> dict[str, dict[datetime, float]]:
+        """The runs set for the hours ahead, per appliance: Wh per hour (UTC). For the forecast of the
+        house: on a day with a run, that run takes the place of the appliance's usual load."""
+        out: dict[str, dict[datetime, float]] = {}
+        now = dt_util.utcnow()
+        for eid in self.appliance_ids:
+            job = self.appliance_job(eid)
+            start = job.since if job.state in ("starting", "running") else job.start_at if job.state in ("planned", "due") else None
+            if start is not None:
+                out[eid] = hourly_wh(dt_util.as_utc(start if job.state != "due" else max(start, now)), self.appliance_program(eid))
+        return out
+
     def _placed(self, now: datetime, skip: str | None = None) -> list[tuple[datetime, Program]]:
         """Runs already set (going, or about to start): they take their sun first."""
         out: list[tuple[datetime, Program]] = []
@@ -296,6 +315,7 @@ class ApplianceMixin:
             placed.append((best["start_at"], best["program"]))
         if changed:
             await self._store.async_save(self.sched)
+            self._runs_changed()
             self.async_update_listeners()
 
     async def async_appliance_preview(self, eid: str, finish: Any = None, within: float | None = None) -> dict[str, Any]:

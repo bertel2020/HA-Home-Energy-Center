@@ -458,3 +458,44 @@ async def test_a_notify_action_is_a_valid_target(hass, hass_ws_client) -> None:
     bad = validate(hass, {**base, "appliance_setup": {"sensor.washer": {"notify": "notify.nobody"}}})
     assert bad["ap~notify~sensor.washer"] == "entity_not_found"
     assert validate(hass, {**base, "appliance_setup": {"sensor.washer": {"notify": "switch.x"}}})["ap~notify~sensor.washer"] == "invalid"
+
+
+def test_a_run_is_spread_over_the_hours_it_overlaps():
+    from custom_components.home_energy_center.appliance import hourly_wh
+
+    start = datetime(2026, 12, 9, 11, 30, tzinfo=UTC)
+    assert hourly_wh(start, Program(profile=[200.0] * 4, seconds=3600)) == {
+        datetime(2026, 12, 9, 11, tzinfo=UTC): 400.0, datetime(2026, 12, 9, 12, tzinfo=UTC): 400.0}
+    # A quarter that starts off the quarter hour is split between two hours.
+    split = hourly_wh(datetime(2026, 12, 9, 11, 50, tzinfo=UTC), Program(profile=[300.0], seconds=900))
+    assert split == {datetime(2026, 12, 9, 11, tzinfo=UTC): 200.0, datetime(2026, 12, 9, 12, tzinfo=UTC): 100.0}
+
+
+def test_a_planned_run_takes_the_place_of_the_usual_load_on_its_day():
+    from zoneinfo import ZoneInfo
+
+    from custom_components.home_energy_center.history import build_timeline
+
+    tz = ZoneInfo("Europe/Berlin")
+    conf = {"grid_power": "g", "consumers": ["w"]}
+    now = datetime(2026, 12, 8, 9, 30, tzinfo=tz)
+    start = datetime(2026, 12, 1, tzinfo=tz).astimezone(UTC)
+    hours = [start + timedelta(hours=i) for i in range(7 * 24 + 9)]
+    # The house takes 500 W, of it the washer 100 W at two o'clock every afternoon.
+    means = {"g": {t: 500.0 for t in hours}, "w": {t: 100.0 if t.astimezone(tz).hour == 14 else 0.0 for t in hours}}
+    noon = datetime(2026, 12, 9, 12, tzinfo=tz).astimezone(UTC)
+    runs = {"w": {noon: 1000.0}}
+
+    def at(out, day, hour):
+        return next(x for x in out["hours"] if x["day"] == day and x["hour"] == hour)
+
+    out = build_timeline(conf, means, {}, now, tz, lambda t: 0.3, lambda t: 0.08, appliances=runs)
+    assert at(out, "2026-12-09", 12)["snapshot"]["house"] == 1500.0  # the run
+    assert at(out, "2026-12-09", 12)["appliances_w"] == 1000.0
+    assert at(out, "2026-12-09", 12)["snapshot"]["consumers_measured"] == 1000.0
+    assert at(out, "2026-12-09", 14)["snapshot"]["house"] == 400.0  # not at its usual hour
+    assert at(out, "2026-12-08", 14)["snapshot"]["house"] == 500.0  # today without a run: as usual
+    plain = build_timeline(conf, means, {}, now, tz, lambda t: 0.3, lambda t: 0.08, appliances=runs, add_runs=False)
+    assert at(plain, "2026-12-09", 12)["snapshot"]["house"] == 500.0
+    assert at(plain, "2026-12-09", 14)["snapshot"]["house"] == 400.0
+    assert "appliances_w" not in at(plain, "2026-12-09", 12)

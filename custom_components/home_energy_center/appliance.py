@@ -361,3 +361,18 @@ def slots_from(hours: list[tuple[datetime, float | None, float | None]], now: da
                     return first, []
                 slots.append(Slot(surplus or 0.0, weight))
     return first, slots
+
+
+def hourly_wh(start: datetime, program: Program) -> dict[datetime, float]:
+    """The run's energy per hour (Wh, by the start of the hour, in ``start``'s time zone): each quarter
+    of the programme goes to the hours it overlaps, in proportion."""
+    out: dict[datetime, float] = {}
+    for k, wh in enumerate(program.profile):
+        a = start + timedelta(seconds=k * QUARTER_S)
+        b = a + timedelta(seconds=QUARTER_S)
+        while a < b:
+            hour = a.replace(minute=0, second=0, microsecond=0)
+            cut = min(b, hour + timedelta(hours=1))
+            out[hour] = out.get(hour, 0.0) + wh * (cut - a).total_seconds() / QUARTER_S
+            a = cut
+    return out

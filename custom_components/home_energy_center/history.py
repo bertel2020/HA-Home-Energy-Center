@@ -239,6 +239,8 @@ def build_timeline(
     car_grid: dict[datetime, float] | None = None,
     car_help: float | None = None,
     devices: list[dict[str, Any]] | None = None,
+    appliances: dict[str, dict[datetime, float]] | None = None,
+    add_runs: bool = True,
 ) -> dict[str, Any]:
     """Assemble yesterday, today and tomorrow hour by hour.
 
@@ -257,6 +259,10 @@ def build_timeline(
     gives to it only from ``car_help`` (%, None: never), as its lock lets it.
     ``devices``: the switched devices in their order (id, name, need_w, before_car); the result then
     says when each would run on what goes to the grid (``device_runs``), as the live control shares it.
+    ``appliances``: the runs set for appliances with a start window (Wh per hour, see
+    ``appliance.hourly_wh``). On a day with one, the appliance's usual load (its power sensor's profile in
+    ``means``) leaves the house's profile and the run takes its place; with ``add_runs`` False only the
+    usual load goes, as the planners want the sun before any run.
     """
     today = now.astimezone(tz).replace(hour=0, minute=0, second=0, microsecond=0)
     yesterday = (today - timedelta(days=1)).replace(tzinfo=tz)
@@ -286,9 +292,11 @@ def build_timeline(
         if t < profile_start.astimezone(dt_util.UTC) or t >= today.astimezone(dt_util.UTC) or snap.house is None:
             continue
         h = t.astimezone(tz).hour
-        p = prof.setdefault(h, {"n": 0, "load": 0.0, "cons": [0.0] * len(cons_ids)})
+        p = prof.setdefault(h, {"n": 0, "load": 0.0, "cons": [0.0] * len(cons_ids), "app": {}})
         p["n"] += 1
         p["load"] += max(0.0, snap.house - snap.ev)
+        for e in appliances or {}:
+            p["app"][e] = p["app"].get(e, 0.0) + max(0.0, (means.get(e) or {}).get(t) or 0.0)
         for i, e in enumerate(cons_ids):
             p["cons"][i] += inp.consumers.get(e) or 0.0
         for i, e in enumerate(pv_ids):
@@ -304,6 +312,10 @@ def build_timeline(
     profile_wh = sum(p["load"] / p["n"] for p in prof.values())
     factors = {day: scale(profile_wh, kwh) for day, kwh in (load_shift or {}).items()}
 
+    # The local days on which each appliance has a run set.
+    run_days = {e: {t.astimezone(tz).date() for t, wh in runs.items() if wh > 0} for e, runs in (appliances or {}).items()}
+    extra: dict[datetime, float] = {}
+
     # Forecast hours first as plain numbers, so the battery can run through them in order.
     future: list[tuple[datetime, float, float, dict[str, float]] | tuple[datetime, None, None, None]] = []
     for t in _hours(yesterday, day_after):
@@ -314,8 +326,17 @@ def build_timeline(
         if p is None and fc is None:
             future.append((t, None, None, None))
             continue
-        load = p["load"] / p["n"] * factors.get(t.astimezone(tz).date(), 1.0) if p else 0.0
+        day = t.astimezone(tz).date()
+        planned = [e for e, days in run_days.items() if day in days]
+        usual = sum(p["app"].get(e, 0.0) for e in planned) / p["n"] if p else 0.0
+        load = max(0.0, p["load"] / p["n"] - usual) * factors.get(day, 1.0) if p else 0.0
         cons = {e: (p["cons"][i] / p["n"] if p else 0.0) for i, e in enumerate(cons_ids)}
+        if add_runs and planned:
+            extra[t] = sum((appliances or {})[e].get(t, 0.0) for e in planned)
+            load += extra[t]
+            for e in planned:
+                if e in cons:
+                    cons[e] = (appliances or {})[e].get(t, 0.0)
         future.append((t, load, fc or 0.0, cons))
 
     reserve = float(conf.get(CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE))
@@ -428,6 +449,8 @@ def build_timeline(
             entry["surplus"] = round(for_car, 1)
             # What other devices could take: solar left after the house and the car.
             entry["spare"] = round(max(0.0, pv_total - load - car_at.get(t, (0.0, 0.0))[0]), 1)
+            if t in extra:
+                entry["appliances_w"] = round(extra[t], 1)
             hours.append(entry)
             ahead.append((entry, car_at.get(t, (0.0, 0.0))[0]))
 
@@ -1220,7 +1243,10 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     today = dt_util.start_of_local_day(now)
     start = min(today - timedelta(days=PROFILE_DAYS), today - timedelta(days=1))
     other = {conf.get(CONF_BATTERY_SOC), conf.get(CONF_BALCONY_SOC), conf.get(CONF_EV_SOC), conf.get(CONF_PRICE_ENTITY), conf.get(CONF_DYN_PRICE_ENTITY)} - {None}
-    means = await async_statistics(hass, conf, start, now, other=other)
+    runs = coordinator.appliance_runs()
+    power = set(_power_ids(conf)) | {conf.get(CONF_HOUSE_POWER)} - {None}
+    # The appliances' power sensors too: their usual load is taken out on a day with a run.
+    means = await async_statistics(hass, conf, start, now, power=power | set(coordinator.appliance_ids), other=other)
     sources = forecast_sources(hass, conf)
     forecast = await _async_solar_forecast(hass, sources)
     cal = calibrate_forecast(coordinator, conf, means, forecast, now, tz, sources)
@@ -1238,9 +1264,18 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     price_at = price_function(coordinator, means, listed)
     soc_now, bank_soc_now = (coordinator.inputs.battery_soc, coordinator.inputs.bank_soc) if coordinator.inputs else (None, None)
     shift = await async_temperature_shift(hass, coordinator, means, now, tz)
-    result = build_timeline(coordinator.settings(), means, forecast, now, tz, price_at, coordinator.feed_in_function(), soc_now, bank_soc_now,
-                            await coordinator.async_bank_forecast(), snow, shift, coordinator.car_sun(), coordinator.bat_first(),
-                            coordinator.car_sun("grid_kwh"), coordinator.car_help(), coordinator.plan_devices())
+    args = (coordinator.settings(), means, forecast, now, tz, price_at, coordinator.feed_in_function(), soc_now, bank_soc_now,
+            await coordinator.async_bank_forecast(), snow, shift, coordinator.car_sun(), coordinator.bat_first(),
+            coordinator.car_sun("grid_kwh"), coordinator.car_help(), coordinator.plan_devices())
+    result = build_timeline(*args, appliances=runs)
+    if runs:
+        # The sun the car and the appliances plan with stays the sun before any appliance run:
+        # the car comes first, and each appliance takes its share of it while it plans.
+        plain = {h["t"]: h for h in build_timeline(*args, appliances=runs, add_runs=False)["hours"]}
+        for h in result["hours"]:
+            for key in ("surplus", "spare"):
+                if key in h and key in plain.get(h["t"], {}):
+                    h[key] = plain[h["t"]][key]
     # Dynamic: the own tariff lists the coming hours. Otherwise "cheapest" has nothing to choose from.
     dynamic = sum(1 for t in listed if t > current) >= 3
     add_price_curve(result, dynamic, spot_function(hass, conf, means, now), coordinator.price_eur_kwh())

@@ -288,7 +288,7 @@ button.stat{display:flex;flex-direction:column;align-items:stretch;justify-conte
 .chart path.pvlo{fill:none;stroke:color-mix(in srgb,var(--pv) 55%,var(--ink));stroke-width:1.6;stroke-dasharray:4 3;pointer-events:none}.chart .mixl .pvll.lo i{height:0;background:none;border-top:2px dashed color-mix(in srgb,var(--pv) 55%,var(--ink))}
 .sheet .chart{margin-top:24px}.ahtab{width:100%;margin:16px 0 0;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.ahtab th,.ahtab td{padding:7px 0 7px 10px;border-bottom:1px solid var(--rule);text-align:right;font-weight:400}.ahtab thead th{color:var(--faint);font-size:12px}.ahtab tr>:first-child{padding-left:0;text-align:left}.ahtab .lk{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:3px 9px 3px 8px;margin:3px 0;border:1px solid var(--rule);border-radius:99px;background:var(--surface);font:inherit;font-weight:inherit;color:inherit;text-align:left;cursor:pointer}.ahtab .lk .pvdot{margin-right:0}.ahtab .pvdot{display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:2px;background:var(--c)}
 @media (max-width:600px){.ahead .stats>:last-child:nth-child(odd){grid-column:1/-1}}
-.pband{position:relative;height:30px;margin:18px 0 0}.dlanes{margin:4px 0 0}.dband{position:relative;height:12px;margin:18px 0 0;border-bottom:1px solid color-mix(in srgb,var(--rule) 60%,transparent)}.dband .pbl{position:absolute;left:0;top:-15px;font-size:11px;font-weight:600;color:var(--mute)}.dband>i{position:absolute;top:2px;height:8px;border-radius:4px;background:var(--dc)}.dband .cl{position:absolute;top:-3px;margin-left:5px;font-size:11px;font-weight:600;color:var(--dc);white-space:nowrap}.dband .cl.e{margin:0 5px 0 0}.dband .cl.none{right:0;color:var(--faint);font-weight:500}.cband{position:relative;height:40px;margin:22px 0 0}.cband .pbl{position:absolute;left:0;top:-15px;font-size:11px;font-weight:600;color:var(--mute)}.cband rect.s{fill:var(--pv)}.cband rect.g{fill:var(--grid)}
+.pband{position:relative;height:30px;margin:18px 0 0}.dlanes{margin:4px 0 0}.dband{position:relative;height:12px;margin:18px 0 0;border-bottom:1px solid color-mix(in srgb,var(--rule) 60%,transparent)}.dband .pbl{position:absolute;left:0;top:-15px;font-size:11px;font-weight:600;color:var(--mute)}.dband>i{position:absolute;top:2px;height:8px;border-radius:4px;background:var(--dc)}.dband .cl{position:absolute;top:-3px;margin-left:5px;font-size:11px;font-weight:600;color:var(--dc);white-space:nowrap}.dband .cl.e{margin:0 5px 0 0}.dband .cl.none{right:0;color:var(--faint);font-weight:500}.dband.ap{--dc:var(--dev)}.dband.ap.go>i{background:repeating-linear-gradient(135deg,var(--dev) 0 6px,color-mix(in srgb,var(--dev) 60%,transparent) 6px 12px)}.cband{position:relative;height:40px;margin:22px 0 0}.cband .pbl{position:absolute;left:0;top:-15px;font-size:11px;font-weight:600;color:var(--mute)}.cband rect.s{fill:var(--pv)}.cband rect.g{fill:var(--grid)}
 .cband .cl{position:absolute;bottom:0;margin-left:5px;font-size:11px;font-weight:600;color:var(--mute);white-space:nowrap}.cband .cl.e{margin:0 5px 0 0}.cband .cl.s{color:color-mix(in srgb,var(--pv) 55%,var(--ink))}.cband .cl.g{color:var(--grid)}
 .cband .cdep{position:absolute;top:-8px;bottom:0;border-left:1.5px solid var(--ev)}.cband .cdep>span{position:absolute;top:0;left:0;display:flex;gap:5px;align-items:center;font-size:11px;font-weight:600;color:var(--ev-ink);white-space:nowrap}.cband .cdep.e>span{left:auto;right:1px;flex-direction:row-reverse}.cband .cdep b{padding:0 4px;border-radius:3px;background:var(--ev);color:#fff;font-weight:600}
 .chart .cband svg,.pgrid .ahead .chart .cband svg,.chart .pband svg,.pgrid .ahead .chart .pband svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.pband path{fill:none;stroke:var(--warnc);stroke-width:1.8;stroke-linejoin:round}.pband rect.cw{fill:var(--ok);opacity:.14}
@@ -4351,7 +4351,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     const pk = h.price_curve?.key || "price", prices = rows.map(({ e }) => e[pk] ?? null), known = prices.filter((v) => v != null);
     // Three windows worth planning around: the cheapest power, the most sun, and when the car charges.
     const ch = h.price_curve?.cheap, cw = ch ? [ch.start - ni, ch.end - ni] : null;
-    const sun = this._sunWindow(rows), car = this._carHours(rows), carRow = this._carRow(rows, car), carKwh = carRow.kwh, devRow = this._devRow(rows);
+    const sun = this._sunWindow(rows), car = this._carHours(rows), carRow = this._carRow(rows, car), carKwh = carRow.kwh, devRow = this._devRow(rows), apRow = this._apLane(rows);
     // What a poor day brings of the forecast (about one day in five): only where it is clearly less.
     const poor = f.poor_share != null && f.poor_share < 0.95 ? f.poor_share : null;
     const bands = [...(sun ? [{ a: sun[0], z: sun[1], cls: "sun" }] : []), ...(cw ? [{ a: cw[0], z: cw[1], cls: "cheap" }] : []), ];
@@ -4367,7 +4367,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       low: poor ? rows.map(({ e, s }) => (s && e.kind === "forecast" ? (s.pv_total || 0) * poor / 1000 : null)) : null,
       ticks: mid > 0 ? [{ i: mid, label: "" }] : [],
       tip: (i) => lab(rows[i].e) + (prices[i] != null ? `, ${this._ct(prices[i])}` : "") + (carKwh[i] > 0.05 ? ` · ${t("ahead.car")} ${this._kwh(carKwh[i], 1)}` : "")
-        + (devRow.on[i].length ? ` · ${devRow.on[i].join(", ")}` : ""),
+        + (devRow.on[i].length ? ` · ${devRow.on[i].join(", ")}` : "") + (apRow.on[i].length ? ` · ${apRow.on[i].join(", ")}` : ""),
     }) : "";
     // Price per hour as a row under the bars, named on the left: the cheapest window green, its
     // cheapest and dearest hour with their price.
@@ -4415,7 +4415,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       + (cw && dear ? this._stat(t("ahead.dear"), span(dear[0], dear[1]), `${dayOf(dear[0])}, Ø ${this._ct(dear[2])}`, "", { ic: "euro", c: "warnc" }) : "")
       + (car.length ? this._carStat(rows, car) : "") + devRow.stat;
     this._put(box, `<div class="chead"><div class="cttl"><h3>${esc(t("ahead.title"))}</h3><p class="csub">${esc(t("ahead.sub"))}</p></div>${info(t("tl.note.fc", { solar: f.has_solar_forecast, days: f.profile_days }) + this._tempNote(f) + this._calNote(f), t("ahead.about"))}</div>`
-      + (pband || carRow.html || devRow.html ? chart.replace('<div class="axis pos">', carRow.html + devRow.html + pband + '<div class="axis pos">') : chart)
+      + (pband || carRow.html || devRow.html || apRow.html ? chart.replace('<div class="axis pos">', carRow.html + apRow.html + devRow.html + pband + '<div class="axis pos">') : chart)
       + (stats ? `<div class="stats">${stats}</div>` : ""));
   }
 
@@ -4530,6 +4530,30 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     const day = byDay.tomorrow ? "tomorrow" : byDay.today ? "today" : Object.keys(byDay)[0];
     const x = byDay[day];
     if (x) out.stat = this._stat(t("ahead.devs", { day: t(`dayl.${day}`) }), this._kwh(x.kwh, 1), t("ahead.devSun", { list: x.parts.join(", ") }), "devw", { ic: "plug", c: "warnc" });
+    return out;
+  }
+
+  // The appliances with a start window as lanes under the car: each planned or running run from its
+  // start to its end, to the minute, with the time and the energy it takes.
+  _apLane(rows) {
+    const n = rows.length, on = rows.map(() => []), out = { on, html: "" };
+    if (n < 2) return out;
+    const first = Math.floor(new Date(rows[0].e.t).getTime() / 3600000);
+    const pos = (ms) => (ms / 3600000 - first) / n;
+    const hm = (ms) => new Date(ms).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone: this._haTz() });
+    const lanes = (this._data.appliances || []).map((x) => {
+      const going = x.state === "running" || x.state === "starting";
+      const at = going ? x.since : ["planned", "due"].includes(x.state) ? x.start_at : null;
+      if (!at) return "";
+      const a = new Date(at).getTime(), z = x.plan?.end && !going ? new Date(x.plan.end).getTime() : a + (x.program?.minutes || 0) * 60000;
+      const pa = Math.max(0, pos(a)), pz = Math.min(1, pos(z));
+      if (!(pz > pa)) return "";
+      rows.forEach(({ e }, i) => { const h = new Date(e.t).getTime(); if (h < z && h + 3600000 > a) on[i].push(x.name); });
+      const txt = going ? t("ahead.apGoing", { b: hm(z) }) : t("ahead.apRun", { a: hm(a), b: hm(z), kwh: this._kwh(x.program?.kwh || 0, 1) });
+      const label = pz > 0.6 && pa > 0.3 ? `<span class="cl e" style="right:${((1 - pa) * 100).toFixed(2)}%">` : `<span class="cl" style="left:${(pz * 100).toFixed(2)}%">`;
+      return `<div class="dband ap${going ? " go" : ""}"><span class="pbl">${esc(x.name)}</span><i style="left:${(pa * 100).toFixed(2)}%;width:${((pz - pa) * 100).toFixed(2)}%"></i>${label}${esc(txt)}</span></div>`;
+    }).join("");
+    if (lanes) out.html = `<div class="dlanes" role="img" aria-label="${esc(t("ahead.apRow"))}">${lanes}</div>`;
     return out;
   }
 
