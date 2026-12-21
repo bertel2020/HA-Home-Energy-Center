@@ -776,6 +776,15 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     return this._hass.callWS(box ? { ...msg, box } : msg);
   }
 
+  // Every car with its wallbox, the first one first; with one wallbox just that one.
+  _cars() {
+    return this._raw?.evs || (this._raw?.ev ? [this._raw.ev] : []);
+  }
+
+  _boxName(e) {
+    return e.box_name || e.charger_name || e.name;
+  }
+
   _pickWb(id) {
     if (id === (this._data?.ev?.box || "")) return;
     this._wb = id;
@@ -823,6 +832,8 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       else a.removeAttribute("aria-current");
     });
     this._closeSheet(false);
+    // The card may have picked the wallbox on the way here.
+    if (tab === "auto") this._wb = localStorage.getItem(WB_KEY) || "";
     if (this._raw && (was === "auto" || tab === "auto")) {
       this._data = this._boxView(this._raw);
       if (this._raw.evs) { this._evr = null; this._evrKey = null; }
@@ -1209,7 +1220,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     this._syncKiosk();
     // Delegated actions inside cards and the sheet.
     this.shadowRoot.addEventListener("click", (e) => {
-      const wb = e.target.closest("[data-wb]");
+      const wb = e.target.closest("#wbsel [data-wb]");
       if (wb) { this._pickWb(wb.dataset.wb); return; }
       const b = e.target.closest("[data-act]");
       if (!b || b.closest(".set")) return;
@@ -1219,6 +1230,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       else if (a === "goto") {
         if (b.dataset.tab === this._tab) this._closeSheet();
         this._go(b.dataset.tab);
+        if (b.dataset.wb != null) this._pickWb(b.dataset.wb);
         const to = b.dataset.to && this.shadowRoot.getElementById(b.dataset.to);
         if (to) requestAnimationFrame(() => { to.scrollIntoView({ block: "start" }); to.focus({ preventScroll: true }); });
       }
@@ -1360,7 +1372,8 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
 
   // merge: the tiles show a balcony plant and its storage as one tile (the ribbons keep both apart).
   _stations(vertical, merge = false) {
-    const d = this._shown, s = d.snapshot, fmt = (w) => this._fmt(w);
+    const d = this._shown, fmt = (w) => this._fmt(w);
+    let s = d.snapshot;
     const mix = s.mix || { sun: 0, battery: 0, grid: 0 };
     // Without a grid meter the grid share is only estimated: grey lines, no trains.
     const gridNa = s.estimated || s.grid_import == null;
@@ -1464,8 +1477,11 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
 
     // Narrow screens and long lists: the smallest consumers move into one "Weitere" station.
     // The car only appears while it is plugged in (or draws power); without a plug reading it stays.
-    const car = !!d.ev && (d.ev.connected !== false || d.ev.w > 0);
-    const fixed = (car ? 1 : 0) + (s.rest != null ? 1 : 0);
+    // With several wallboxes each car its own station, named by its wallbox, in their order.
+    // An hour of the timeline has all cars as one sum.
+    const several = !!this._raw?.evs, many = several && !d.hour;
+    const shown = (many ? this._cars() : d.ev ? [d.ev] : []).filter((e) => e.connected !== false || e.w > 0);
+    const fixed = shown.length + (s.rest != null ? 1 : 0);
     const cap = (vertical ? CAP.vertical : CAP.horizontal) - fixed;
     if (consumers.length > cap) {
       const keep = new Set([...consumers].sort((a, b) => b.value - a.value).slice(0, Math.max(0, cap - 1)).map((c) => c.k));
@@ -1476,19 +1492,23 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
         series: this._series((e) => (e.consumers ? ids.reduce((a, j) => a + (e.consumers[j] ?? 0), 0) : null)) });
       consumers = kept;
     }
-    if (car) {
-      const w = d.ev.w ?? 0, soc = d.ev.soc != null ? `${Math.round(d.ev.soc)} %` : "";
+    for (const ev of shown) {
+      const w = ev.w ?? 0, soc = ev.soc != null ? `${Math.round(ev.soc)} %` : "";
       // Plugged in and the plan waits for its hours: the tile stays and says from when.
-      const sc = d.ev.schedule, first = sc?.plan?.first;
-      const waits = !(w > 0) && d.ev.connected !== false && sc?.auto && !sc.paused && sc.now?.why === "plan" && sc.now.mode === "off" && first
+      const sc = ev.schedule, first = sc?.plan?.first;
+      const waits = !(w > 0) && ev.connected !== false && sc?.auto && !sc.paused && sc.now?.why === "plan" && sc.now.mode === "off" && first
         ? waitText(this, sc) : "";
       // A plugged-in car stays a tile while it waits, with its charge level.
-      const plugged = d.ev.connected === true && !(w > 0);
+      const plugged = ev.connected === true && !(w > 0);
       const pill = w > 0 ? t("pill.charging") : "", caption = [plugged ? t("st.plugged") : "", soc, waits].filter(Boolean).join(", ");
-      const sub = [caption, pill].filter(Boolean).join(", ");
-      consumers.push({ k: "ev", id: d.ev.id, label: d.ev.name, short: t("n.wallbox"), sub, pill, caption, value: w, na: d.ev.w == null, icon: "car", c: "ev", pulse: true, keep: !!waits || plugged,
-        series: this._series((e) => e.ev), lanes: origin(d.ev.name, w, d.ev.w == null) });
+      const sub = [caption, pill].filter(Boolean).join(", "), label = many ? this._boxName(ev) : several ? t("n.car") : ev.name;
+      // The hours of the past count all cars together: a curve only while there is one.
+      consumers.push({ k: ev.box ? `ev~${ev.box}` : "ev", id: ev.id, label, short: many ? label : t("n.wallbox"), sub, pill, caption, value: w, na: ev.w == null, icon: "car", c: "ev", pulse: true, keep: !!waits || plugged,
+        series: several ? null : this._series((e) => e.ev), lanes: origin(label, w, ev.w == null) });
     }
+    // The snapshot knows the first wallbox as the car; what the others draw is in the rest until here.
+    const others = many ? this._cars().reduce((a, e) => a + (e.box ? e.w || 0 : 0), 0) : 0;
+    if (s.rest != null && others) s = { ...s, rest: Math.max(0, s.rest - others) };
     if (s.rest != null) consumers.push({ k: "rest", label: t("n.rest"), short: t("n.restShort"), sub: t("st.noMeter"), value: s.rest, icon: "dots", c: "ink",
       series: this._series((e) => e.snapshot?.rest), lanes: origin(t("n.rest"), s.rest, false) });
     // Link a source only to destinations it is contributing to at the displayed time.
@@ -1501,22 +1521,25 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
 
     // Surplus: solar left after the house without the car. It goes to the battery, the car or the grid;
     // those targets form their own group and their solar lines turn green.
-    const evW = s.ev ?? d.ev?.w ?? 0;
+    const evW = (s.ev ?? d.ev?.w ?? 0) + others;
     const sur = s.house == null ? 0 : Math.min(s.pv_total, Math.max(0, s.pv_total - dc - (s.house - evW)));
     const grouped = sur >= 50;
     if (grouped) {
       for (const st of destinations) {
-        if (!["bat", "bal", "grid", "ev"].includes(st.k) || (st.sunAc != null && st.sunAc < 50)) continue;
+        if (!["bat", "bal", "grid", "ev"].includes(st.k) && !st.k.startsWith("ev~") || (st.sunAc != null && st.sunAc < 50)) continue;
         st.grp = "sur";
         for (const lane of st.lanes) if (lane.c === "pv") lane.tone = "ok";
       }
       // The car is steered by the surplus: what it takes from it is solar by cause, the rest stays neutral.
-      const car = destinations.find((st) => st.k === "ev");
-      const carSun = Math.min(sur, evW);
-      if (car && !car.na && carSun >= 50 && evW > 0) {
-        car.lanes = [{ c: "pv", w: carSun, share: carSun / evW, tone: "ok", tags: pvTags, title: `${t("n.sun")} → ${car.label}: ${fmt(carSun)}` },
-          ...(evW - carSun > 0 ? [{ ...car.lanes[0], w: evW - carSun }] : [])];
-        for (const st of sources) if (st.dir === "in") for (const lane of st.lanes) if (lane.c === "pv" && !lane.tags.includes("ev")) lane.tags.push("ev");
+      // Several cars share it in the order of their wallboxes, as the control does.
+      let left = Math.min(sur, evW);
+      for (const car of destinations.filter((st) => st.c === "ev" && (st.k === "ev" || st.k.startsWith("ev~")))) {
+        const cw = car.value, carSun = Math.min(left, cw);
+        left -= carSun;
+        if (car.na || carSun < 50 || !(cw > 0)) continue;
+        car.lanes = [{ c: "pv", w: carSun, share: carSun / cw, tone: "ok", tags: pvTags, title: `${t("n.sun")} → ${car.label}: ${fmt(carSun)}` },
+          ...(cw - carSun > 0 ? [{ ...car.lanes[0], w: cw - carSun }] : [])];
+        for (const st of sources) if (st.dir === "in") for (const lane of st.lanes) if (lane.c === "pv" && !lane.tags.includes(car.k)) lane.tags.push(car.k);
       }
     }
     const hidden = bank ? dc : 0; // one tile with its modules: what stays in it is on no line
@@ -2463,7 +2486,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
         + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, "mute", t("n.house"))}` : "")
         + `<div class="stats">${today ? this._stat(t("sh.today"), this._kwh(today.house_kwh), upTo != null ? t("today.upTo", { h: t("hour", { h: upTo }) }) : "") + this._stat(t("sh.autarkyToday"), today.self_sufficiency == null ? "–" : `${Math.round(today.self_sufficiency * 100)} %`) : ""}`
         + (d.cost_rate != null ? this._stat(t(d.cost_rate < 0 ? "kpi.feedEarns" : "sh.gridCosts"), `${this._money(Math.abs(d.cost_rate))}/h`) : "")
-        + (s.rest != null ? this._stat(t("n.rest"), this._fmt(s.rest)) : "") + "</div>"
+        + (s.rest != null ? this._stat(t("n.rest"), this._fmt(this._station("rest")?.value ?? s.rest)) : "") + "</div>"
         + this._whoHtml();
     } else {
       const st = this._station(k);
@@ -2512,7 +2535,9 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
           + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, col, st.label)}` : "");
         if (this._hass?.user?.is_admin) editG = st.gid;
       } else {
-        const ev = k === "ev" ? this._data.ev : null, p = ev?.plan, sc = ev?.schedule;
+        // A car: its own wallbox's, while live and with several; an hour of the timeline has the sum.
+        const wb = k.startsWith("ev~") ? k.slice(3) : k === "ev" ? "" : null;
+        const ev = wb == null ? null : (this._raw?.evs && !d.hour && this._raw.evs.find((e) => (e.box || "") === wb)) || this._data.ev, p = ev?.plan, sc = ev?.schedule;
         // Named as on the car page while the Home Energy Center drives; else the wallbox's own mode.
         const choice = sc?.auto && !sc.paused ? sc.settings?.choice : null;
         const how = choice ? t(`x.st.${choice === "single" ? "smart" : choice}`) : ev?.mode ? modeName(ev.mode) : "";
@@ -2527,7 +2552,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
           + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, col, st.label)}` : "");
         const home = st.group && this._station(`g:${st.group}`);
         if (home) acts.push(`<button type="button" class="btn" data-act="station" data-k="${esc(home.k)}">${tileIcon(home.icon)}${esc(home.label)}</button>`);
-        if (ev) acts.push(`<button type="button" class="btn" data-act="goto" data-tab="auto">${tileIcon("car")}${esc(t("sh.plan"))}</button>`);
+        if (ev) acts.push(`<button type="button" class="btn" data-act="goto" data-tab="auto"${this._raw?.evs ? ` data-wb="${esc(wb)}"` : ""}>${tileIcon("car")}${esc(t("sh.plan"))}</button>`);
       }
       if (k === "bat" || k === "bal") acts.push(`<button type="button" class="btn" data-act="goto" data-tab="planen">${esc(t("sh.batOutlook"))}</button>`);
     }
@@ -4420,7 +4445,14 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     const pk = h.price_curve?.key || "price", prices = rows.map(({ e }) => e[pk] ?? null), known = prices.filter((v) => v != null);
     // Three windows worth planning around: the cheapest power, the most sun, and when the car charges.
     const ch = h.price_curve?.cheap, cw = ch ? [ch.start - ni, ch.end - ni] : null;
-    const sun = this._sunWindow(rows), car = this._carHours(rows), carRow = this._carRow(rows, car), carKwh = carRow.kwh, devRow = this._devRow(rows), apRow = this._apLane(rows);
+    // Each car its own row and tile; with several named by their wallbox.
+    const many = !!this._raw?.evs, cars = this._cars().map((ev) => {
+      const hrs = this._carHours(rows, ev), name = many ? this._boxName(ev) : null;
+      return { ev, hrs, name, row: this._carRow(rows, hrs, ev, name) };
+    }).filter((c) => c.hrs.length);
+    const carRow = { html: cars.map((c) => c.row.html).join("") };
+    const sun = this._sunWindow(rows), devRow = this._devRow(rows), apRow = this._apLane(rows);
+    const carTip = (i) => cars.filter((c) => c.row.kwh[i] > 0.05).map((c) => ` · ${c.name || t("ahead.car")} ${this._kwh(c.row.kwh[i], 1)}`).join("");
     // What a poor day brings of the forecast (about one day in five): only where it is clearly less.
     const poor = f.poor_share != null && f.poor_share < 0.95 ? f.poor_share : null;
     const bands = [...(sun ? [{ a: sun[0], z: sun[1], cls: "sun" }] : []), ...(cw ? [{ a: cw[0], z: cw[1], cls: "cheap" }] : []), ];
@@ -4435,7 +4467,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       line: rows.map(({ s }) => (s ? (s.pv_total || 0) / 1000 : null)),
       low: poor ? rows.map(({ e, s }) => (s && e.kind === "forecast" ? (s.pv_total || 0) * poor / 1000 : null)) : null,
       ticks: mid > 0 ? [{ i: mid, label: "" }] : [],
-      tip: (i) => lab(rows[i].e) + (prices[i] != null ? `, ${this._ct(prices[i])}` : "") + (carKwh[i] > 0.05 ? ` · ${t("ahead.car")} ${this._kwh(carKwh[i], 1)}` : "")
+      tip: (i) => lab(rows[i].e) + (prices[i] != null ? `, ${this._ct(prices[i])}` : "") + carTip(i)
         + (devRow.on[i].length ? ` · ${devRow.on[i].join(", ")}` : "") + (apRow.on[i].length ? ` · ${apRow.on[i].join(", ")}` : ""),
     }) : "";
     // Price per hour as a row under the bars, named on the left: the cheapest window green, its
@@ -4482,7 +4514,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       + (sun && !sunTom ? this._stat(t("ahead.sunWin"), span(sun[0], sun[1]), `${dayOf(sun[0])}, ${t("ahead.upTo", { x: this._fmt(sun[2]) })}`, "sunw", { ic: "sun", c: "pv", open: "ah:sun" }) : "")
       + (cw ? this._stat(t("ahead.cheap"), span(cw[0], cw[1]), `${dayOf(cw[0])}, Ø ${this._ct(ch.avg)}`, "hl", { ic: "euro", c: "accent", open: "ah:cheap" }) : "")
       + (cw && dear ? this._stat(t("ahead.dear"), span(dear[0], dear[1]), `${dayOf(dear[0])}, Ø ${this._ct(dear[2])}`, "", { ic: "euro", c: "warnc" }) : "")
-      + (car.length ? this._carStat(rows, car) : "") + devRow.stat;
+      + cars.map((c) => this._carStat(rows, c.hrs, c.ev, c.name)).join("") + devRow.stat;
     this._put(box, `<div class="chead"><div class="cttl"><h3>${esc(t("ahead.title"))}</h3><p class="csub">${esc(t("ahead.sub"))}</p></div>${info(t("tl.note.fc", { solar: f.has_solar_forecast, days: f.profile_days }) + this._tempNote(f) + this._calNote(f), t("ahead.about"))}</div>`
       + (pband || carRow.html || devRow.html || apRow.html ? chart.replace('<div class="axis pos">', carRow.html + apRow.html + devRow.html + pband + '<div class="axis pos">') : chart)
       + (stats ? `<div class="stats">${stats}</div>` : ""));
@@ -4552,8 +4584,8 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
   }
 
   // The hours of the car's charging plan, as [from, to] row ranges.
-  _carHours(rows) {
-    const slots = this._data?.ev?.schedule?.plan?.slots || [], hour = (v) => Math.floor(new Date(v).getTime() / 3600000);
+  _carHours(rows, ev = this._data?.ev) {
+    const slots = ev?.schedule?.plan?.slots || [], hour = (v) => Math.floor(new Date(v).getTime() / 3600000);
     const on = new Set(slots.filter((x) => x.kwh > 0.05).map((x) => hour(x.t)));
     const out = [];
     rows.forEach(({ e }, i) => {
@@ -4566,12 +4598,12 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
 
   // The car's planned charging as a row under the bars: per hour a block as high as what it takes,
   // the sun's part and the grid's; each window named with its kWh, the departure as a flag.
-  _carRow(rows, car) {
+  _carRow(rows, car, ev = this._data.ev, name = null) {
     const n = rows.length, kwh = new Array(n).fill(0), out = { kwh, html: "" };
     if (!car.length || n < 2) return out;
     const hour = (v) => Math.floor(new Date(v).getTime() / 3600000), at = new Map(rows.map(({ e }, i) => [hour(e.t), i]));
     const pv = new Array(n).fill(0), grid = new Array(n).fill(0);
-    for (const x of this._data.ev.schedule.plan.slots || []) {
+    for (const x of ev.schedule.plan.slots || []) {
       const i = at.get(hour(x.t));
       if (i == null || !(x.kwh > 0.05)) continue;
       pv[i] += x.pv_kwh || 0; grid[i] += x.grid_kwh || 0; kwh[i] += x.kwh;
@@ -4590,7 +4622,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       const txt = t(cls === "s" ? "ahead.carSun" : cls === "g" ? "ahead.carGrid" : "ahead.carKwh", { x: this._kwh(all, all < 10 ? 1 : 0) });
       return `<span class="cl ${cls}${a / n > 0.18 ? " e" : ""}" ${laneEdges(a / n, z / n, a / n > 0.18)}>${esc(txt)}</span>`;
     }).join("");
-    const nx = this._data.ev.schedule.next;
+    const nx = ev.schedule.next;
     let flag = "";
     if (nx?.at) {
       const d = new Date(nx.at), i = at.get(hour(nx.at));
@@ -4599,7 +4631,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
         flag = `<span class="cdep${x > 0.7 ? " e" : ""}" style="left:${(x * 100).toFixed(2)}%"><span><b>${esc(hm)}</b>${esc(nx.soc != null ? t("ahead.depGoal", { p: nx.soc }) : t("ahead.dep"))}</span></span>`;
       }
     }
-    out.html = `<div class="cband" role="img" aria-label="${esc(t("ahead.carRow"))}"><span class="pbl">${esc(t("n.car"))}</span><svg viewBox="0 0 ${n * 10} 100" preserveAspectRatio="none" aria-hidden="true">${g}</svg>${labels}${flag}</div>`;
+    out.html = `<div class="cband" role="img" aria-label="${esc(name ? t("ahead.carRowOf", { n: name }) : t("ahead.carRow"))}"><span class="pbl">${esc(name || t("n.car"))}</span><svg viewBox="0 0 ${n * 10} 100" preserveAspectRatio="none" aria-hidden="true">${g}</svg>${labels}${flag}</div>`;
     return out;
   }
 
@@ -4662,21 +4694,22 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
   }
 
   // The car's charge up to the departure as a tile that leads to its page.
-  _carStat(rows, car) {
-    const sc = this._data.ev.schedule, p = sc.plan, nx = sc.next;
+  _carStat(rows, car, ev = this._data.ev, name = null) {
+    const sc = ev.schedule, p = sc.plan, nx = sc.next;
     const all = (p.slots || []).reduce((a, x) => a + (x.kwh || 0), 0);
     let label = t("ahead.car");
     if (nx?.at) {
       const d = new Date(nx.at), hm = d.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone: this._haTz() });
       const day = rows.find(({ e }) => Math.floor(new Date(e.t).getTime() / 3600000) === Math.floor(d.getTime() / 3600000));
-      label = t("ahead.carBy", { when: day ? `${t(`dayl.${this._dayKey(day.e.day)}`)} ${hm}` : hm });
-    }
+      const when = day ? `${t(`dayl.${this._dayKey(day.e.day)}`)} ${hm}` : hm;
+      label = name ? t("ahead.carOf", { n: name, when }) : t("ahead.carBy", { when });
+    } else if (name) label = name;
     const k = (v) => this._kwh(v, all < 10 ? 1 : 0);
     const parts = [p.pv_kwh > 0.05 ? t("ahead.carSun", { x: k(p.pv_kwh) }) : "", p.grid_kwh > 0.05 ? t("ahead.carGrid", { x: k(p.grid_kwh) }) : "",
       p.cost_eur != null ? `≈ ${this._money(p.cost_eur)}` : "",
       // Against charging right away; with a fixed tariff only the sun would make it, as on the Auto page.
       sc.dynamic && p.saving_eur >= 0.01 ? t("x.saves", { x: this._money(p.saving_eur) }) : ""].filter(Boolean).join(", ");
-    return `<button type="button" class="stat carw" style="--c:var(--ev)" data-act="goto" data-tab="auto"><small><span class="si">${tileIcon("car")}</span>${esc(label)}${uiIcon("chev", 16)}</small><b>${esc(this._kwh(all, all < 10 ? 1 : 0))}</b>${parts ? `<em>${esc(parts)}</em>` : ""}</button>`;
+    return `<button type="button" class="stat carw" style="--c:var(--ev)" data-act="goto" data-tab="auto"${name ? ` data-wb="${esc(ev.box || "")}"` : ""}><small><span class="si">${tileIcon("car")}</span>${esc(label)}${uiIcon("chev", 16)}</small><b>${esc(this._kwh(all, all < 10 ? 1 : 0))}</b>${parts ? `<em>${esc(parts)}</em>` : ""}</button>`;
   }
 
   // Read again with a new hour (ready ten minutes after it ends) or day, as the server keeps it.

@@ -21,6 +21,7 @@ const PARTS = { now: ["header", "lead", "split", "sources"], car: ["header", "so
 // The rows of "Energy now", in this order unless sources: [...] says otherwise; a single value can also be the car.
 const SOURCES = ["pv", "bank", "battery", "grid"];
 const ONE = [...SOURCES, "car"];
+const WB_KEY = "home-energy-center-wallbox"; // the panel's: which wallbox its Auto tab shows
 // The colours of "Next up" in the panel, by the names it gives them.
 const EVC = { pv: "pv", bat: "bat", "bat-in": "bat", bkw: "bkw", grid: "grid", ev: "ev", ok: "ev", mute: "mute", dev: "dev" };
 
@@ -211,13 +212,14 @@ class HomeEnergyCenterCard extends shared(HTMLElement) {
     this._store = null;
     this._busy = null; // the tile being switched to
     this._err = "";
-    this._onStore = (s) => { this._data = s.data; this._hist = s.hist; this._storeErr = s.error; this._settle(); this._render(); };
+    this._onStore = (s) => { this._raw = s.data; this._data = this._box(s.data); this._hist = s.hist; this._storeErr = s.error; this._settle(); this._render(); };
     this.attachShadow({ mode: "open" });
   }
 
   setConfig(config) {
     const hadHist = this._needsHist();
     this._config = HomeEnergyCenterCard.normalize(config);
+    if (this._raw) this._data = this._box(this._raw);
     if (!(this._tab >= 0 && this._tab < this._config.views.length)) this._tab = 0;
     // Another view may need the timeline: register again.
     if (this._store && hadHist !== this._needsHist()) { this._store.remove(this._onStore); this._store.add(this._onStore, this._needsHist()); }
@@ -319,6 +321,12 @@ class HomeEnergyCenterCard extends shared(HTMLElement) {
     this._wire();
   }
 
+  // wallbox: a further wallbox's car instead of the first one's; unknown, the first one stays.
+  _box(d) {
+    const id = this._config?.wallbox, e = id && d?.evs?.find((x) => x.box === id);
+    return e ? { ...d, ev: e } : d;
+  }
+
   _wire() {
     const root = this.shadowRoot;
     root.querySelectorAll("a[data-nav]").forEach((a) => a.addEventListener("click", (e) => {
@@ -327,6 +335,11 @@ class HomeEnergyCenterCard extends shared(HTMLElement) {
       const href = a.getAttribute("href");
       if (!href.startsWith("/")) return;
       e.preventDefault();
+      // To the car page: the panel shows the car this card shows.
+      if (this._raw?.evs && /\/auto$/.test(href)) {
+        const box = this._data?.ev?.box;
+        try { if (box) localStorage.setItem(WB_KEY, box); else localStorage.removeItem(WB_KEY); } catch { /* no storage: the panel's last choice */ }
+      }
       history.pushState(null, "", href);
       window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
     }));
@@ -511,10 +524,16 @@ class HomeEnergyCenterCard extends shared(HTMLElement) {
     const plugged = ev.connected === true, charging = ev.w > 100;
     const state = charging ? `${t("card.charging")} ${this._fmt(ev.w)}` : t(plugged ? "card.plugged" : ev.connected === false ? "card.unplugged" : "card.unknown");
     const sub = [state, m?.nx ? t("x.dep", { at: this._schedWhen(m.nx.at) }) : ""].filter(Boolean).join(" · ");
-    return { k: "car", ic: "car", c: "ev", label: ev.name || t("n.car"), soc: soc ?? null, goal, sub2: sub, flow: 0, pill: "", pc: "" };
+    return { k: "car", ic: "car", c: "ev", label: this._carName(ev), soc: soc ?? null, goal, sub2: sub, flow: 0, pill: "", pc: "" };
   }
 
   // ---------- car ----------
+
+  // A further wallbox's car also by its wallbox's name: "Auto · Garage".
+  _carName(ev) {
+    const car = ev.name || t("n.car");
+    return ev.box_name ? `${car} · ${ev.box_name}` : car;
+  }
 
   _car() {
     const ev = this._data.ev;
@@ -533,7 +552,7 @@ class HomeEnergyCenterCard extends shared(HTMLElement) {
     const note = sum?.note ? `<div class="warn" role="status">${uiIcon("warn", 15)}<span>${esc(sum.note)}</span></div>` : "";
     // Under tabs the car's name and state stay (they are content), the arrow sits in the tab row.
     const go = this._config.view === "tabs" ? "" : `<span class="go">${uiIcon("chev", 18)}</span>`;
-    const head = this._has("header") ? `<div class="carhd"><span class="ico ev">${tileIcon("car")}</span><div class="t"><div>${esc((this._config.view !== "tabs" && this._config.title) || ev.name || t("n.car"))}</div><small><span class="dot${plugged ? "" : " off"}"></span>${esc(line)}</small></div>${go}</div>` : "";
+    const head = this._has("header") ? `<div class="carhd"><span class="ico ev">${tileIcon("car")}</span><div class="t"><div>${esc((this._config.view !== "tabs" && this._config.title) || this._carName(ev))}</div><small><span class="dot${plugged ? "" : " off"}"></span>${esc(line)}</small></div>${go}</div>` : "";
     const ctl = this._has("controls") && sc && sum;
     const body = head + (this._has("soc") ? socRow : "") + (this._has("plan") ? status + note : "");
     // Only the buttons left: they need no link above them.
@@ -571,7 +590,8 @@ class HomeEnergyCenterCard extends shared(HTMLElement) {
     this._err = "";
     this._render();
     try {
-      await this._hass.callWS({ type: "home_energy_center/ev_schedule", auto: true, choice: k === "smart" && cur === "single" ? "single" : k });
+      const box = this._data?.ev?.box;
+      await this._hass.callWS({ type: "home_energy_center/ev_schedule", auto: true, choice: k === "smart" && cur === "single" ? "single" : k, ...(box ? { box } : {}) });
       // The new state comes with the next live message; until then the button stays busy.
       clearTimeout(this._busyTimer);
       this._busyTimer = setTimeout(() => { this._busy = null; this._render(); }, 15000);
@@ -686,6 +706,9 @@ class HomeEnergyCenterCardEditor extends HTMLElement {
       ...(n.view === "tabs" ? [{ name: "views", selector: { select: { multiple: true, reorder: true, options: VIEWS.map((v) => ({ value: v, label: t(TITLE[v]) })) } } }] : []),
       ...(n.view === "source" ? [{ name: "source", required: true, selector: { select: { mode: "dropdown", options: opt(ONE, "card.src.") } } }] : []),
       ...(n.views.includes("appliances") ? [{ name: "appliances", selector: { entity: { multiple: true, domain: "sensor" } } }] : []),
+      // Several wallboxes: whose car the card shows.
+      ...(this._boxes?.length && (n.views.includes("car") || n.views.includes("now") || n.source === "car")
+        ? [{ name: "wallbox", selector: { select: { mode: "dropdown", options: [{ value: "", label: t("card.ed.wbFirst") }, ...this._boxes.map((b) => ({ value: b.id, label: b.name || b.id }))] } } }] : []),
       { name: "title", selector: { text: {} } },
       ...(parts.length ? [{ name: "show", selector: { select: { multiple: true, mode: "list", options: opt(parts, "card.p.") } } }] : []),
       ...(n.views.includes("now") ? [{ name: "sources", selector: { select: { multiple: true, reorder: true, options: opt(SOURCES, "card.src.") } } }] : []),
@@ -693,8 +716,19 @@ class HomeEnergyCenterCardEditor extends HTMLElement {
     ];
   }
 
+  // The further wallboxes, read once from the settings (administrators only, as the editor is).
+  async _loadBoxes() {
+    if (this._boxesAsked || !this._hass) return;
+    this._boxesAsked = true;
+    try {
+      this._boxes = (await this._hass.callWS({ type: "home_energy_center/config" })).config?.wallboxes || [];
+    } catch { this._boxes = []; }
+    if (this._boxes.length) this._render();
+  }
+
   _render() {
     if (!this._hass || !this._config) return;
+    this._loadBoxes();
     let n;
     try { n = HomeEnergyCenterCard.normalize(this._config); } catch { n = HomeEnergyCenterCard.normalize({}); }
     if (!this._form) {
@@ -705,6 +739,7 @@ class HomeEnergyCenterCardEditor extends HTMLElement {
         sources: t("card.ed.sourcesHelp"),
         views: t("card.ed.viewsHelp"),
         appliances: t("card.ed.appliancesHelp"),
+        wallbox: t("card.ed.wbHelp"),
         navigation_path: t("card.ed.pathHelp", { p: `${PANEL}${this._config.view === "source" ? (this._config.source === "car" ? "/auto" : "") : TARGET[this._config.view] ?? ""}` }),
       })[s.name];
       this._form.addEventListener("value-changed", (e) => this._changed(e.detail.value));
@@ -719,6 +754,7 @@ class HomeEnergyCenterCardEditor extends HTMLElement {
       ...(n.view === "tabs" ? { views: n.views } : {}),
       ...(n.view === "source" ? { source: n.source } : {}),
       appliances: this._config.appliances || [],
+      wallbox: this._config.wallbox || "",
       show: parts.filter((x) => !n.hide.has(x)),
       sources: n.sources || SOURCES,
     };
@@ -729,7 +765,7 @@ class HomeEnergyCenterCardEditor extends HTMLElement {
     // Keys of other editors (layout, visibility) stay; this one's are written anew.
     const c = { type: this._config.type, ...this._config, view: v.view };
     if (!c.type) delete c.type;
-    for (const k of ["title", "views", "source", "appliances", "hide", "sources", "show_sources", "controls", "navigation_path"]) delete c[k];
+    for (const k of ["title", "views", "source", "appliances", "wallbox", "hide", "sources", "show_sources", "controls", "navigation_path"]) delete c[k];
     if (v.title) c.title = v.title;
     // The tabs and the sources keep the order they were dragged into.
     if (v.view === "tabs") c.views = (v.views || []).filter((x, i, a) => VIEWS.includes(x) && a.indexOf(x) === i);
@@ -743,6 +779,7 @@ class HomeEnergyCenterCardEditor extends HTMLElement {
     if (n.views.includes("now") && src.join() !== SOURCES.join()) c.sources = src;
     if (v.navigation_path) c.navigation_path = v.navigation_path;
     if (n.views.includes("appliances") && v.appliances?.length) c.appliances = v.appliances;
+    if (v.wallbox) c.wallbox = v.wallbox;
     this._config = c;
     this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: c }, bubbles: true, composed: true }));
   }

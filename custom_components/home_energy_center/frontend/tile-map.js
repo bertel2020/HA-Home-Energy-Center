@@ -434,8 +434,9 @@ export class TileMap {
     if (!el) return;
     const color = s.c === "ink" ? (primary ? "accent" : "mute") : s.c;
     const label = this._label(s, target);
-    const status = s.k === "ev" ? s.pill : !target && (s.k === "grid" || STORAGE.has(s.k)) ? s.pill : "";
-    const caption = s.k === "ev" ? s.caption : !target || ["bat", "bal", "grid", "rest", "more"].includes(s.k) ? s.sub : "";
+    const isEv = s.k === "ev" || s.k.startsWith("ev~");
+    const status = isEv ? s.pill : !target && (s.k === "grid" || STORAGE.has(s.k)) ? s.pill : "";
+    const caption = isEv ? s.caption : !target || ["bat", "bal", "grid", "rest", "more"].includes(s.k) ? s.sub : "";
     const text = s.na ? this._t("na") : this.opts.fmt(s.value);
     const [num, unit] = s.na ? [this._t("offline"), ""] : splitUnit(text);
     const value = `<span class="tv"><b${s.na ? ' class="na"' : ""}>${esc(num)}</b>${unit ? `<span>${esc(unit)}</span>` : ""}</span>`;
