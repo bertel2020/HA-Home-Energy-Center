@@ -344,7 +344,9 @@ async def test_the_battery_is_held_for_the_dear_hours(hass: HomeAssistant, monke
     assert calls[-1] == ("turn_off", "switch.lock") and co._house_view["held"] is None
 
 
-async def test_the_forecast_gets_the_hours_the_battery_is_held_in(hass: HomeAssistant) -> None:
+async def test_the_forecast_gets_the_hours_the_battery_is_held_in(hass: HomeAssistant, freezer) -> None:
+    # Early in an hour: just before its end the first hour weighs next to nothing, and the plan shifts.
+    freezer.move_to("2026-12-09 10:10:00+00:00")
     hass.states.async_set("sensor.grid", "500", W)
     hass.states.async_set("switch.lock", "off")
     hass.states.async_set("sensor.batt", "0", W)
