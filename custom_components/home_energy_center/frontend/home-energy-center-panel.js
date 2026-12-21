@@ -775,9 +775,10 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     return e ? { ...msg, ev: e } : msg;
   }
 
-  // The wallbox a car's command is for: only from the Auto tab, and only a further one.
-  _evWs(msg) {
-    const box = this._tab === "auto" && this._data?.ev?.box ? this._data.ev.box : null;
+  // The wallbox a car's command is for: only from the Auto tab, and only a further one;
+  // a tile of the start page names its car itself.
+  _evWs(msg, ev) {
+    const box = ev ? ev.box || null : this._tab === "auto" && this._data?.ev?.box ? this._data.ev.box : null;
     return this._hass.callWS(box ? { ...msg, box } : msg);
   }
 
@@ -1268,6 +1269,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         if (to) requestAnimationFrame(() => to.scrollIntoView({ block: "start" }));
       }
       else if (a === "dw-close") this._dwClose();
+      else if (a === "hm-car" || a === "hm-mode") this._hmCarAct(a, b.dataset.k, b.dataset.wb);
       else if (a === "dw-set") { e.preventDefault(); this._go("einstellungen"); this._settings.openSection(b.dataset.k); }
       else if (a === "nopen") {
         this._notices(false);
@@ -2936,17 +2938,30 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       const ev = this._data.ev;
       if (!ev) return;
       const b = e.target.closest("[data-mode]");
-      if (!b) return;
-      const m = b.dataset.mode;
-      if (m === ev.mode) return;
-      const auto = !!ev.schedule?.auto;
-      if (!(await this._ask(t("car.modeQ", { m: modeName(m) }), t("car.modeText", { car: ev.name, from: modeName(ev.mode), to: modeName(m) }) + (auto ? ` ${t("x.handText")}` : "")))) return;
-      // By hand means the Home Energy Center stops switching: it hands back first, then the chosen mode is set.
-      if (auto) {
-        try { await this._evWs({ type: "home_energy_center/ev_schedule", auto: false }); } catch (err) { this._toast(t("car.failed", { e: err?.message || err }), true); return; }
-      }
-      this._evControl({ mode: m });
+      if (b) this._carMode(ev, b.dataset.mode);
     });
+  }
+
+  // The wallbox's own mode, by hand. to: the car a tile of the start page sends to.
+  async _carMode(ev, m, to) {
+    if (!ev || m === ev.mode) return;
+    const auto = !!ev.schedule?.auto;
+    if (!(await this._ask(t("car.modeQ", { m: modeName(m) }), t("car.modeText", { car: ev.name, from: modeName(ev.mode), to: modeName(m) }) + (auto ? ` ${t("x.handText")}` : "")))) return;
+    // By hand means the Home Energy Center stops switching: it hands back first, then the chosen mode is set.
+    if (auto) {
+      try { await this._evWs({ type: "home_energy_center/ev_schedule", auto: false }, to); } catch (err) { this._toast(t("car.failed", { e: err?.message || err }), true); return; }
+    }
+    this._evControl({ mode: m }, to);
+  }
+
+  // A tile of the car's plan (off, smart, now) is the automation: what to send, or null.
+  // Taking over the wallbox the first time asks once; paused after a change by hand, the same tile
+  // takes over again. Smart keeps "this once".
+  async _carChoice(sc, k) {
+    const cur = sc?.settings?.choice || "smart";
+    const same = k === cur || (k === "smart" && cur === "single");
+    if (!sc?.auto && !(await this._ask(t("sched.autoQ"), t("x.autoText")))) return null;
+    return !sc?.auto || sc.paused || !same ? { auto: true, choice: k === "smart" && cur === "single" ? "single" : k } : null;
   }
 
   // ---------- charging plan ----------
@@ -3503,13 +3518,9 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       // A choice in the popup closes it; "fixed" and "amount" keep it open for their stepper.
       if (this._xPop && /^(pref-|once-|spd-(slow|fast)$|amt-0$)/.test(a)) { this._xPop = false; this._renderCar(); }
       if (a.startsWith("st-")) {
-        // A tile is the automation: taking over the wallbox the first time asks once.
-        const k = a.slice(3);
-        // Paused after a change by hand, the same tile takes over again. Smart keeps "this once".
-        const same = k === cur || (k === "smart" && cur === "single");
         this._xPop = false;
-        if (!sc?.auto && !(await this._ask(t("sched.autoQ"), t("x.autoText")))) return;
-        if (!sc?.auto || sc.paused || !same) send({ auto: true, choice: k === "smart" && cur === "single" ? "single" : k });
+        const change = await this._carChoice(sc, a.slice(3));
+        if (change) send(change);
       }
       else if (a === "other-1" || a === "other-0") send({ other_car: a === "other-1" });
       else if (a === "bu-kWh" || a === "bu-km") { if ((sc?.settings?.blind_unit || "kWh") !== a.slice(3)) send({ blind_unit: a.slice(3) }); }
@@ -3582,11 +3593,11 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       .catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
   }
 
-  async _evControl(change) {
-    const err = this.shadowRoot.getElementById("carerr");
+  async _evControl(change, to) {
+    const err = to ? null : this.shadowRoot.getElementById("carerr");
     if (err) err.textContent = "";
     try {
-      await this._evWs({ type: "home_energy_center/ev_control", ...change });
+      await this._evWs({ type: "home_energy_center/ev_control", ...change }, to);
       this._toast(t("car.applied"));
     } catch (e) {
       if (err) err.textContent = t("car.failed", { e: e?.message || e });

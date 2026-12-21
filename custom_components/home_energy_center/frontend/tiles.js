@@ -8,6 +8,7 @@ const { t } = await import(new URL(`./i18n.js${q}`, import.meta.url));
 const { esc, uiIcon } = await import(new URL(`./ui.js${q}`, import.meta.url));
 const { icon: tileIcon, spark, guessIcon } = await import(new URL(`./tile-map.js${q}`, import.meta.url));
 const { carSummary } = await import(new URL(`./carplan.js${q}`, import.meta.url));
+const { modeName } = await import(new URL(`./shared.js${q}`, import.meta.url));
 
 export const HOME_STYLE = `
 #hm{max-width:1400px;margin:0 auto;container-type:inline-size}
@@ -68,7 +69,23 @@ export const HOME_STYLE = `
 .hhub{display:grid;place-items:center;width:104px;height:104px;border-radius:50%;background:var(--ink);color:var(--surface);text-align:center}
 .hhub b{display:block;font-size:22px;font-weight:600;letter-spacing:-.02em}.hhub small{font-size:11px;opacity:.75}
 @container (max-width:719px){.htv{font-size:23px}.hhub{width:84px;height:84px}.hhub b{font-size:18px}.hflow{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 14px}.hhub{grid-column:1/-1;grid-row:1;justify-self:center}.htsoc svg{width:48px;height:48px}.htr{grid-template-columns:minmax(0,8em) minmax(30px,1fr) 4.8em}}
-@media (prefers-reduced-motion:reduce){.ht{transition:none}}
+.hq{position:relative;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:auto;padding-top:8px;border-top:1px solid var(--rule)}
+.hq+.hq{margin-top:0}
+.hq>span{flex:1 1 6em;min-width:0;font-size:13px;font-weight:500;color:var(--mute)}
+.hq .sw{position:relative;flex:none;width:52px;height:44px;margin:-6px -4px -6px 0;padding:0;border:0;background:none;cursor:pointer}
+.hq .sw::before{content:"";position:absolute;left:4px;top:9px;width:44px;height:26px;border-radius:99px;background:var(--rule-strong);transition:background .15s}
+.hq .sw::after{content:"";position:absolute;left:7px;top:12px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
+.hq .sw[aria-checked=true]::before{background:var(--accent)}.hq .sw[aria-checked=true]::after{transform:translateX(18px)}
+.hq .sw:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:12px}
+.hq .lnk{flex:none;min-height:36px;padding:0 12px;border:1px solid var(--rule-strong);border-radius:99px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.hq .lnk:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hseg{position:relative;z-index:2;display:flex;gap:4px;margin-top:auto;padding:3px;border-radius:12px;background:var(--surface-alt)}
+.hseg button{flex:1 1 0;min-width:0;min-height:40px;padding:0 8px;border:0;border-radius:9px;background:none;color:var(--mute);font:inherit;font-size:13px;font-weight:600;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hseg button:hover{color:var(--ink)}
+.hseg button[aria-pressed=true]{background:var(--surface);color:color-mix(in srgb,var(--c) 60%,var(--ink));box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.hseg button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.hseg button:disabled{cursor:default;opacity:.55}
+@media (prefers-reduced-motion:reduce){.ht,.hq .sw::before,.hq .sw::after{transition:none}}
 `;
 
 const pct = (v) => `${Math.round(v)} %`;
@@ -77,7 +94,7 @@ const UI_ICONS = new Set(["clock", "euro", "history", "tip", "leaf", "bolt"]);
 const ico = (k) => (UI_ICONS.has(k) ? uiIcon(k, 17) : tileIcon(k));
 
 // One tile. open: what a click does, as data attributes of the button over the whole tile.
-function tile({ size = "s", c = "accent", ic, title, pill = "", tone = "", value = "", unit = "", sub = "", subTone = "", viz = "", open = null, label = "", state = "" }) {
+function tile({ size = "s", c = "accent", ic, title, pill = "", tone = "", value = "", unit = "", sub = "", subTone = "", viz = "", open = null, label = "", state = "", quick = "" }) {
   const attrs = open ? Object.entries(open).filter(([, v]) => v != null).map(([k, v]) => ` data-${k}="${esc(v)}"`).join("") : "";
   const name = [title, pill, value && `${value}${unit ? ` ${unit}` : ""}`, label || sub].filter(Boolean).join(", ");
   return `<article class="ht ${size}${state ? ` ${state}` : ""}" style="--c:var(--${c})">`
@@ -86,8 +103,15 @@ function tile({ size = "s", c = "accent", ic, title, pill = "", tone = "", value
     + (value !== "" ? `<div class="htv">${esc(value)}${unit ? ` <small>${esc(unit)}</small>` : ""}</div>` : "")
     + viz
     + (sub ? `<p class="hts${subTone ? ` ${subTone}` : ""}">${esc(sub)}</p>` : "")
+    + quick
     + "</article>";
 }
+
+// A quick switch at the foot of a tile, through the panel's own actions (data-act, data-on).
+const qsw = (text, label, on, act, data = "") => `<div class="hq"><span aria-hidden="true">${esc(text)}</span><button type="button" class="sw" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-act="${act}"${data}></button></div>`;
+const qbtn = (text, btn, label, act) => `<div class="hq"><span aria-hidden="true">${esc(text)}</span><button type="button" class="lnk" data-act="${act}" aria-label="${esc(label)}">${esc(btn)}</button></div>`;
+// The automation of the house (battery, devices on surplus, heat pump): on and off, for admins.
+const qhouse = (part, on, title) => qsw(t("home.auto"), `${t("home.auto")}, ${title}`, on, `house-${part}`, ` data-on="${on ? "" : "1"}"`);
 
 const ring = (soc) => {
   const r = 15, len = 2 * Math.PI * r, v = Math.max(0, Math.min(100, soc));
@@ -141,7 +165,14 @@ export const tilesHome = (Base) => class extends Base {
       sub = plan ? t("home.batPlan", { at: this._hm(plan.t) }) : t(hb.charging ? "house.bat.charging" : hb.locked && hb.held ? "house.bat.held" : hb.locked ? "house.bat.locked" : "house.bat.idle", { t: hb.held ? this._hm(hb.held) : "" });
     }
     if (hb?.foreign?.length) { sub = t("house.bat.foreign"); subTone = "warn"; }
-    return tile({ c: st.c === "bat-in" ? "bat" : st.c, ic: st.icon, title: st.label, pill: st.pill, tone, value: n, unit: u, sub, subTone, viz, label: label || sub, state: st.na ? "na" : "", open: st.k === "bat" || st.k === "bal" ? { act: "dw", k: st.k } : { act: "ahead", k: st.k } });
+    let quick = "";
+    if (this._hass?.user?.is_admin) {
+      const bank = (st.k === "bat" || st.k === "bal") && this._data.sources?.[st.k === "bat" ? "battery" : "balcony"]?.bank;
+      if (bank?.can) quick += bank.foreign ? qbtn(t("bank.paused"), t("bank.take"), `${t("bank.take")}, ${st.label}`, "bank-take")
+        : qsw(t("bank.title"), `${t("bank.title")}, ${st.label}`, !!bank.on, bank.on ? "bank-off" : "bank-on");
+      if (hb) quick += qhouse("battery", !!hb.on, st.label);
+    }
+    return tile({ quick, c: st.c === "bat-in" ? "bat" : st.c, ic: st.icon, title: st.label, pill: st.pill, tone, value: n, unit: u, sub, subTone, viz, label: label || sub, state: st.na ? "na" : "", open: st.k === "bat" || st.k === "bal" ? { act: "dw", k: st.k } : { act: "ahead", k: st.k } });
   }
 
   // The biggest consumers now, each opening its own sheet; the cars have tiles of their own.
@@ -171,9 +202,31 @@ export const tilesHome = (Base) => class extends Base {
       const viz = soc != null ? `<div class="htgoal" aria-hidden="true"><i style="width:${Math.min(100, soc)}%"></i>${goal != null && goal > soc ? `<b style="left:${soc}%;width:${Math.min(100, goal) - soc}%"></b>` : ""}</div>` : "";
       // What the automation does now, else the plan's sentence with departure and goal.
       const sub = sum?.st ? [sum.st.head, sum.st.sub].filter(Boolean).join(" · ") : sum?.head || "";
-      return tile({ size: "m", c: "ev", ic: "car", title, pill, tone, value: soc != null ? pct(soc) : "–", sub, viz, state: sum?.note ? "bad" : "",
+      return tile({ size: "m", c: "ev", ic: "car", title, pill, tone, value: soc != null ? pct(soc) : "–", sub, viz, state: sum?.note ? "bad" : "", quick: this._hmCarQuick(ev, m, title),
         open: { act: "dw", k: "car", wb: many ? ev.box || "" : null } });
     });
+  }
+
+  // How the car charges, as one switch: the plan's ways (off, smart, now), or without the automation
+  // the wallbox's own modes. Only for admins; the details explain the rest.
+  _hmCarQuick(ev, m, title) {
+    if (!this._hass?.user?.is_admin) return "";
+    const wb = ` data-wb="${esc(ev.box || "")}"`;
+    const seg = (act, list, on, name) => `<div class="hseg" role="group" aria-label="${esc(`${t("x.how")}, ${title}`)}">`
+      + list.map((k) => `<button type="button" data-act="${act}" data-k="${esc(k)}"${wb} aria-pressed="${k === on}">${esc(name(k))}</button>`).join("") + "</div>";
+    if (m?.canOff) return seg("hm-car", ["off", ...m.opts], m.chosen, (k) => t(`x.st.${k}`));
+    const modes = ev.mode_options || [];
+    return modes.length ? seg("hm-mode", modes, ev.mode, modeName) : "";
+  }
+
+  // A quick action of a car tile: the car is the one of the tile's wallbox, wherever the Auto tab stands.
+  async _hmCarAct(a, k, wb) {
+    const ev = this._cars().find((e) => (e.box || "") === (wb || ""));
+    if (!ev) return;
+    if (a === "hm-mode") { this._carMode(ev, k, ev); return; }
+    const change = await this._carChoice(ev.schedule, k);
+    if (change) this._evWs({ type: "home_energy_center/ev_schedule", ...change }, ev)
+      .then(() => this._toast(t("sched.saved")), (e) => this._toast(t("car.failed", { e: e?.message || e }), true));
   }
 
   _hmHeatPump() {
@@ -184,6 +237,7 @@ export const tilesHome = (Base) => class extends Base {
     const span = (list) => { const h = list.map((x) => new Date(x)).sort((a, b) => a - b); return h.length ? t("ahead.hours", { a: hourOf(h[0]), b: (hourOf(h[h.length - 1]) + 1) % 24 }) : ""; };
     const parts = p.on ? [today(p.cheap).length ? t("home.hpCheap", { s: span(today(p.cheap)) }) : "", today(p.dear).length ? t("home.hpDear", { s: span(today(p.dear)) }) : ""].filter(Boolean) : [];
     return tile({ c: "use", ic: "heatpump", title: t("house.hp.title"), pill: t(p.on ? "house.on" : "house.off"), tone: p.on ? "on" : "",
+      quick: this._hass?.user?.is_admin ? qhouse("heat_pump", !!p.on, t("house.hp.title")) : "",
       sub: p.foreign?.length ? t("house.hp.foreign") : [p.on ? t(`house.hp.s${p.state}`) : t("house.hp.offText"), ...parts].join(" · "), subTone: p.foreign?.length ? "warn" : "",
       open: { act: "dw", k: "apl" } });
   }
@@ -202,6 +256,7 @@ export const tilesHome = (Base) => class extends Base {
     if (!dv?.items?.length) return "";
     const on = dv.items.filter((x) => x.on).length;
     return tile({ c: "dev", ic: "plug", title: t("house.dev.title"), pill: t(dv.on ? "house.on" : "house.off"), tone: dv.on ? "on" : "",
+      quick: this._hass?.user?.is_admin ? qhouse("devices", !!dv.on, t("house.dev.title")) : "",
       value: t("home.ofOn", { a: on, b: dv.items.length }), sub: dv.items.map((x) => x.name).join(", "), open: { act: "dw", k: "apl" } });
   }
 
