@@ -60,6 +60,7 @@ from .house import HouseMixin
 from .load import LoadMixin
 from .plan import PlanMixin
 from .report import ReportMixin
+from .weekly import WeeklyMixin
 from .wallbox import PHASE_TRIES, WallboxMixin  # noqa: F401  (tests read PHASE_TRIES here)
 
 type HomeEnergyCenterConfigEntry = ConfigEntry[HomeEnergyCenterCoordinator]
@@ -81,6 +82,7 @@ class HomeEnergyCenterCoordinator(
     ApplianceMixin,
     LoadMixin,
     ReportMixin,
+    WeeklyMixin,
     DataUpdateCoordinator[Snapshot],
 ):
     """Recalculate on state changes of mapped entities, never by polling."""
@@ -173,7 +175,11 @@ class HomeEnergyCenterCoordinator(
             # Appliances with a start window: each one's run ({power sensor: Job.to_dict()}) and the
             # programme learnt from its runs ({power sensor: {"profile", "seconds", "runs", "at"}}).
             "appliances": {}, "appliance_programs": {},
+            # Weekly report: this week's and last week's count of appliance runs and heat pump hours
+            # ({"from", "ap": {"n", "kwh"}, "hp": {"boost", "block"}}), and the Monday of the last one sent.
+            "tally": None, "tally_prev": None, "report_sent": None,
         }
+        self._hp_counted: float | None = None  # monotonic time the heat pump was last counted
         self._plug_seen: bool | None = None  # connected at the last update (memory only)
         self._sched_hour: Any = None  # hour of that write
         self._sched_wrote: float | None = None  # monotonic time of the last own write: a wallbox may report it late
@@ -414,6 +420,8 @@ class HomeEnergyCenterCoordinator(
             self._counters_shown = time.monotonic()
             async_dispatcher_send(self.hass, f"{SIGNAL_COUNTERS}_{self.config_entry.entry_id}")
         self._report()
+        if self.report_due():
+            self.hass.async_create_task(self.async_report_tick(), eager_start=True)
         if self.stale_after_s and self._stale_ids() != self.stale:
             self.hass.async_create_task(self.async_request_refresh(), eager_start=True)
         # A new hour is a new slot of the charging plan.

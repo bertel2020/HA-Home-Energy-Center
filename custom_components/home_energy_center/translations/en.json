@@ -350,6 +350,33 @@
     },
     "appliance_done": {
       "message": "{appliance} is done ({kwh} kWh)."
+    },
+    "no_report_target": {
+      "message": "No weekly report is set up: choose where it goes under Settings, House & grid."
+    },
+    "report_title": {
+      "message": "Home Energy Center: week {start} to {end}"
+    },
+    "report_house": {
+      "message": "House: {kwh} kWh, {own} % from sun and battery"
+    },
+    "report_pv": {
+      "message": "Sun: {kwh} kWh"
+    },
+    "report_cost": {
+      "message": "Electricity: {cost} €, {saved} € saved"
+    },
+    "report_car": {
+      "message": "Car: {kwh} kWh charged, {sun} % sun, {cost} €"
+    },
+    "report_appliances": {
+      "message": "Appliances: ran {n}×, {kwh} kWh"
+    },
+    "report_heatpump": {
+      "message": "Heat pump: raised {boost} h, blocked {block} h"
+    },
+    "report_empty": {
+      "message": "No data for this week."
     }
   },
   "issues": {
@@ -416,6 +443,10 @@
           "description": "The power sensor of an appliance with a start window."
         }
       }
+    },
+    "send_report": {
+      "name": "Send weekly report",
+      "description": "Sends the report on last week now to where the weekly report goes."
     }
   }
 }

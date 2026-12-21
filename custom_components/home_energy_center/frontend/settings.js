@@ -203,6 +203,7 @@ const SECTIONS = [
     { id: "limit", ui: "power", keys: ["grid_limit_kw", "grid_current", "grid_fuse_a"], opt: true, any: true },
     { id: "throttle", ui: "power", keys: ["grid_throttle", "grid_throttle_kw"], opt: true },
     { id: "weather", ui: "thermo", keys: ["ev_weather"], opt: true },
+    { id: "report", ui: "bell", keys: ["report_notify"], opt: true },
   ], fields: [
     { k: "grid_power", kind: "power", req: true, help: true },
     { k: "grid_invert", t: "bool", help: true, sign: "grid_power" },
@@ -215,6 +216,7 @@ const SECTIONS = [
     { k: "grid_fuse_a", t: "num", unit: "A", min: 1, max: 80, step: 1, needs: "grid_current", help: true },
     { k: "grid_throttle", kind: "signal", help: true },
     { k: "grid_throttle_kw", t: "num", unit: "kW", min: 1, max: 200, step: 0.1, def: 4.2, when: "grid_throttle", help: true },
+    { k: "report_notify", kind: "push", help: true },
     { k: "stale_minutes", t: "num", unit: "min", min: 0, max: 60, step: 1, def: 0, help: true, adv: true },
     // Where the balance takes its counters from; offered once there is a Zeitarchiv (za).
     { k: "balance_source", t: "seg", opts: ["ha", "zeitarchiv"], def: "ha", help: true, wide: true, za: true },

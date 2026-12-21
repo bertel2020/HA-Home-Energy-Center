@@ -350,6 +350,33 @@
     },
     "appliance_done": {
       "message": "{appliance} ist fertig ({kwh} kWh)."
+    },
+    "no_report_target": {
+      "message": "Kein Wochenbericht eingerichtet: Unter Einstellungen, Haus & Netz wählen, wohin er geht."
+    },
+    "report_title": {
+      "message": "Home Energy Center: Woche {start} bis {end}"
+    },
+    "report_house": {
+      "message": "Haus: {kwh} kWh, {own} % aus Sonne und Akku"
+    },
+    "report_pv": {
+      "message": "Sonne: {kwh} kWh"
+    },
+    "report_cost": {
+      "message": "Strom: {cost} €, {saved} € gespart"
+    },
+    "report_car": {
+      "message": "Auto: {kwh} kWh geladen, {sun} % Sonne, {cost} €"
+    },
+    "report_appliances": {
+      "message": "Geräte: {n}× gelaufen, {kwh} kWh"
+    },
+    "report_heatpump": {
+      "message": "Wärmepumpe: {boost} h angehoben, {block} h gesperrt"
+    },
+    "report_empty": {
+      "message": "Keine Daten für diese Woche."
     }
   },
   "issues": {
@@ -416,6 +443,10 @@
           "description": "Der Leistungssensor eines Geräts mit Startfenster."
         }
       }
+    },
+    "send_report": {
+      "name": "Wochenbericht senden",
+      "description": "Schickt den Bericht über die letzte Woche jetzt dorthin, wohin der Wochenbericht geht."
     }
   }
 }

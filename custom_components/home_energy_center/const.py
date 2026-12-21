@@ -39,6 +39,8 @@ CONF_GRID_FUSE: Final = "grid_fuse_a"
 # draw from the grid; the own sun comes on top.
 CONF_GRID_THROTTLE: Final = "grid_throttle"
 CONF_GRID_THROTTLE_KW: Final = "grid_throttle_kw"
+# Where the weekly report goes: a notify entity or a notify action (the phone app's).
+CONF_REPORT_NOTIFY: Final = "report_notify"
 DEFAULT_GRID_THROTTLE_KW: Final = 4.2
 # Heat pump with SG-Ready: contact 1 blocks (state 1), contact 2 raises (state 3), both off is
 # normal (state 2). The power a raise takes from the surplus, and when to raise and block.

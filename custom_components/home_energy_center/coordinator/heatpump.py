@@ -108,6 +108,7 @@ class HeatPumpMixin:
         elif want == cur and why != self.sched.get("hp_why") and cur != NORMAL:
             self.sched["hp_why"] = why  # still raised, now for another reason
         state = self._hp_state()
+        self.tally_heat_pump(state, now)
         self._hp_view = {
             "state": state, "why": self.sched.get("hp_why") if state != NORMAL else None,
             "cheap": sorted(t.isoformat() for t in cheap if t >= hour), "dear": sorted(t.isoformat() for t in dear if t >= hour),

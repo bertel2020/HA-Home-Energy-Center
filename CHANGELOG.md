@@ -17,6 +17,10 @@
   - Der Unterschied zum Standard kommt je Viertelstunde auf den Strompreis: Preis von jetzt, Kostenzähler, Bilanz, Verlauf, Vorschau und Tarifvergleich
   - Auch ein fester Tarif ändert sich damit nach der Uhrzeit: Auto, Netzladen des Hausakkus und Geräte planen in den Niedertarif
   - Die Prüfung lehnt überlappende Zeitfenster, Fenster ohne Länge und fehlende Preise ab
+- **Wochenbericht**: jeden Montag ab 8 Uhr eine Nachricht über die letzte Woche an eine Notify-Entität oder die Home-Assistant-App (Tipp öffnet die Bilanz); einzurichten unter Einstellungen, Haus & Netz
+  - Hausverbrauch und Anteil aus Sonne und Akku, Sonnenstrom, Kosten und Ersparnis, das Laden des eigenen Autos mit Sonnenanteil und Kosten, die Läufe der Geräte mit Startfenster und die Stunden, in denen die Wärmepumpe angehoben oder gesperrt war
+  - War Home Assistant am Montag aus, kommt er bis Dienstagabend nach; der erste Bericht kommt am Montag nach dem Einrichten
+  - Neue Aktion `home_energy_center.send_report` schickt ihn sofort
 - **Hausakku für teure Stunden aufheben**: neue Option unter Einstellungen, Hausakku (braucht „Entladen sperren“). In günstigen Stunden sperrt das Home Energy Center das Entladen, wenn der Akku sonst für die teuren Stunden danach nicht reicht und jede aufgehobene kWh mindestens die Mindestersparnis bringt; geplant mit Sonne und Hausverbrauch der Vorschau und dem geplanten Netzladen, einmal gesperrt für den Rest der Stunde. Das Panel sagt, ab wann der Strom gebraucht wird
 - **Wärmepumpe mit SG-Ready**: zwei Kontakte (Anheben, Sperren) unter Einstellungen, Geräte schalten, und die neue Wärmepumpen-Automatik (auch als Schalter-Entität)
   - Anheben bei Sonnenüberschuss nach Auto und Geräten und wahlweise in den günstigsten Stunden des Tages

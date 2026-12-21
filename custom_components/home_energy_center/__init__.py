@@ -37,7 +37,7 @@ APPLIANCE = vol.Schema({vol.Required("appliance"): cv.entity_id}, extra=vol.ALLO
 
 @callback
 def _async_register_actions(hass: HomeAssistant) -> None:
-    """Actions for the appliances with a start window, for automations, scripts and voice."""
+    """Actions for the appliances with a start window and the weekly report, for automations, scripts and voice."""
 
     def coordinator_for(call: ServiceCall) -> HomeEnergyCenterCoordinator:
         eid = call.data["appliance"]
@@ -61,6 +61,14 @@ def _async_register_actions(hass: HomeAssistant) -> None:
         vol.Exclusive("finish", "deadline"): cv.time,
         vol.Exclusive("within", "deadline"): vol.All(vol.Coerce(float), vol.Range(min=1, max=2880)),
     }))
+    async def send_report(call: ServiceCall) -> None:
+        sent = False
+        for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+            sent = await entry.runtime_data.async_send_report() or sent
+        if not sent:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_report_target")
+
+    hass.services.async_register(DOMAIN, "send_report", send_report)
     hass.services.async_register(DOMAIN, "appliance_start", start, schema=APPLIANCE)
     hass.services.async_register(DOMAIN, "appliance_cancel", cancel, schema=APPLIANCE)
 
