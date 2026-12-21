@@ -183,7 +183,7 @@ function planStrip(P, m, rows, o = {}) {
   }
   const depT = o.dep ? t("x.dep", { at: m.hm(o.dep) }) : "", nowT = (rows[0].pv || 0) + (rows[0].grid || 0) > 0.005 ? "" : t("sched.now");
   const dep = depT ? `<b>${esc(depT)}</b>` : "";
-  return `<div class="xstrip${seg ? "" : " empty"}"><div class="xsbar${o.dep ? " dep" : ""}" data-hv="xsched" role="img" aria-label="${esc(planAria(P, rows, o))}">${seg}</div>`
+  return `<div class="xstrip${seg ? "" : " idle"}"><div class="xsbar${o.dep ? " dep" : ""}" data-hv="xsched" role="img" aria-label="${esc(planAria(P, rows, o))}">${seg}</div>`
     + `<div class="xsax">${nowT ? `<em>${esc(nowT)}</em>` : ""}${winLabels(P, m, rows, o.dt || 1, true, nowT ? textW(P, nowT, 400) + 8 : 0, depT ? textW(P, depT) + 8 : 0)}${dep}</div></div>`;
 }
 
@@ -1535,7 +1535,7 @@ export const CARX_STYLE = `
   .cmp .xtop>.xhow{margin:14px 0 0}
   .cmp .xmb,.cmp .xmode.on .xmb{padding:4px 3px;gap:4px}
   .cmp .xdet{display:none}.cmp .xdetp{display:block;margin:0 0 8px;color:var(--ink)}
-  .cmp .xstrip.empty,.cmp .xlgauge.zero{display:none}.cmp .xfc.bare:has(.xstrip.empty),.cmp .xfc.bare:not(:has(.xmore)){display:none}
+  .cmp .xstrip.idle,.cmp .xlgauge.zero{display:none}.cmp .xfc.bare:has(.xstrip.idle),.cmp .xfc.bare:not(:has(.xmore)){display:none}
   .cmp .xfc{margin-top:12px;padding:10px 12px}
 }
 /* Phones: a smaller, solid handle with a white ring, so it stands out on the filled and the empty part of the bar
