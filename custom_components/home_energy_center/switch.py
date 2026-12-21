@@ -34,6 +34,8 @@ async def async_setup_entry(
         entities.append(HouseSwitch(coordinator, "battery", "house_bat_on", "battery_automation"))
     if coordinator.house_devices_possible:
         entities.append(HouseSwitch(coordinator, "devices", "house_dev_on", "device_automation"))
+    if coordinator.heat_pump_possible:
+        entities.append(HouseSwitch(coordinator, "heat_pump", "house_hp_on", "heat_pump_automation"))
     async_add_entities(entities)
 
 

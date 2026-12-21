@@ -40,6 +40,16 @@ CONF_GRID_FUSE: Final = "grid_fuse_a"
 CONF_GRID_THROTTLE: Final = "grid_throttle"
 CONF_GRID_THROTTLE_KW: Final = "grid_throttle_kw"
 DEFAULT_GRID_THROTTLE_KW: Final = 4.2
+# Heat pump with SG-Ready: contact 1 blocks (state 1), contact 2 raises (state 3), both off is
+# normal (state 2). The power a raise takes from the surplus, and when to raise and block.
+CONF_HP_BLOCK: Final = "hp_block"
+CONF_HP_BOOST: Final = "hp_boost"
+CONF_HP_POWER: Final = "hp_power"
+CONF_HP_SUN: Final = "hp_sun"
+CONF_HP_CHEAP_H: Final = "hp_cheap_h"
+CONF_HP_DEAR_H: Final = "hp_dear_h"
+CONF_HP_THROTTLE: Final = "hp_throttle"
+DEFAULT_HP_POWER: Final = 1000
 CONF_EV_POWER: Final = "ev_power"
 CONF_EV_SOC: Final = "ev_soc"
 CONF_EV_CAPACITY: Final = "ev_capacity"

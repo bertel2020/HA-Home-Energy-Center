@@ -55,6 +55,7 @@ from .base import BaseMixin
 from .car import CarMixin
 from .charges import ChargesMixin
 from .common import _LOGGER
+from .heatpump import HeatPumpMixin
 from .house import HouseMixin
 from .load import LoadMixin
 from .plan import PlanMixin
@@ -75,6 +76,7 @@ class HomeEnergyCenterCoordinator(
     PlanMixin,
     WallboxMixin,
     BalconyMixin,
+    HeatPumpMixin,
     HouseMixin,
     ApplianceMixin,
     LoadMixin,
@@ -158,7 +160,8 @@ class HomeEnergyCenterCoordinator(
             "dry_run": False, "dry_stats": None,
             # Home battery and switched devices: their automations, and what the Energy Center switched
             # and has to switch back ({key: {"entity", "prior", "at"}}).
-            "house_bat_on": False, "house_dev_on": False, "house_set": {},
+            "house_bat_on": False, "house_dev_on": False, "house_hp_on": False, "house_set": {},
+            "hp_why": None,  # why the heat pump is blocked or raised: sun, cheap, dear, throttle
             # What someone else took over ({key: entity}) and when a device went off ({entity: time}).
             "house_skip": {}, "house_switched": {},
             "plug": None,  # PlugCounter: energy charged since the car was plugged in
@@ -426,7 +429,7 @@ class HomeEnergyCenterCoordinator(
             self.hass.async_create_task(self.async_care_for_car(), eager_start=True)
         if bank_power(self.conf):
             self.hass.async_create_task(self.async_bank_tick(), eager_start=True)
-        if self.house_battery_possible or self.house_devices_possible or self.sched.get("house_set"):
+        if self.house_battery_possible or self.house_devices_possible or self.heat_pump_possible or self.sched.get("house_set"):
             self.hass.async_create_task(self.async_house_tick(), eager_start=True)
         if self.appliance_ids:
             self.hass.async_create_task(self.async_appliance_tick(), eager_start=True)
@@ -480,7 +483,7 @@ class HomeEnergyCenterCoordinator(
         if self.hass.is_running and self._check_throttle():
             if self.own_control:
                 self.hass.async_create_task(self.async_drive_charger())
-            if self.house_battery_possible or self.sched.get("house_set"):
+            if self.house_battery_possible or self.heat_pump_possible or self.sched.get("house_set"):
                 self.hass.async_create_task(self.async_house_tick())
         # Over the load limit: act now, not at the next tick.
         if self.hass.is_running and self.load_overloaded() and time.monotonic() - self._shed_at >= SHED_EVERY_S:

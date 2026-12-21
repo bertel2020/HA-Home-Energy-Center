@@ -273,7 +273,7 @@ async def ws_bank(
     connection.send_result(msg["id"])
 
 
-@websocket_api.websocket_command({vol.Required("type"): WS_HOUSE, vol.Optional("battery"): bool, vol.Optional("devices"): bool})
+@websocket_api.websocket_command({vol.Required("type"): WS_HOUSE, vol.Optional("battery"): bool, vol.Optional("devices"): bool, vol.Optional("heat_pump"): bool})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_house(
@@ -284,7 +284,7 @@ async def ws_house(
     if coordinator is None:
         connection.send_error(msg["id"], "not_loaded", "Home Energy Center is not loaded")
         return
-    await coordinator.async_set_house({k: v for k, v in msg.items() if k in ("battery", "devices")})
+    await coordinator.async_set_house({k: v for k, v in msg.items() if k in ("battery", "devices", "heat_pump")})
     connection.send_result(msg["id"])
 
 

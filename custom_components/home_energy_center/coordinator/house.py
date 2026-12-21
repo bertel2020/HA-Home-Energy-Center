@@ -13,7 +13,7 @@ from homeassistant.util import dt as dt_util
 from ..const import (
     CONF_BATTERY_SOC_LIMIT,
     CONF_BATTERY_CHARGE_MAX_SOC, CONF_BATTERY_CHARGE_POWER, CONF_BATTERY_GRID_CHARGE, CONF_BATTERY_LOCK, CONF_BATTERY_POWER,
-    CONF_BATTERY_RESERVE, CONF_BATTERY_SPREAD, CONF_EV_CAR_LIMIT, CONF_EV_POWER, CONF_EV_START_DELAY, DEFAULT_EV_START_DELAY, CONF_SWITCH_DEVICES, CONF_SWITCHED, DEFAULT_BATTERY_CHARGE_POWER,
+    CONF_BATTERY_RESERVE, CONF_BATTERY_SPREAD, CONF_HP_BLOCK, CONF_HP_BOOST, CONF_EV_CAR_LIMIT, CONF_EV_POWER, CONF_EV_START_DELAY, DEFAULT_EV_START_DELAY, CONF_SWITCH_DEVICES, CONF_SWITCHED, DEFAULT_BATTERY_CHARGE_POWER,
     DEFAULT_BATTERY_RESERVE, DEFAULT_BATTERY_SPREAD_CT, DEFAULT_DEVICE_MIN_OFF, DEFAULT_DEVICE_MIN_ON,
 )
 from ..charger import IDLE_W
@@ -70,6 +70,7 @@ class HouseMixin:
         """Pick up after a restart or reload where the last run left off."""
         c = self.conf
         mapped = {"lock": c.get(CONF_BATTERY_LOCK), "charge": c.get(CONF_BATTERY_GRID_CHARGE),
+                  "hp:block": c.get(CONF_HP_BLOCK), "hp:boost": c.get(CONF_HP_BOOST),
                   **{f"dev:{e}": e for e in c.get(CONF_SWITCHED) or []}}
         # Something else is mapped now: nobody took that over.
         self.sched["house_skip"] = {k: e for k, e in (self.sched.get("house_skip") or {}).items() if mapped.get(k) == e}
@@ -188,6 +189,8 @@ class HouseMixin:
             self.sched["house_bat_on"] = bool(change["battery"])
         if "devices" in change:
             self.sched["house_dev_on"] = bool(change["devices"])
+        if "heat_pump" in change:
+            self.sched["house_hp_on"] = bool(change["heat_pump"])
         # A choice of the user: what someone else had switched may be switched again.
         self._house_skip.clear()
         await self._store.async_save(self.sched)
@@ -198,13 +201,14 @@ class HouseMixin:
         if self.closing or self._house_done or self._house_lock.locked() or self.inputs is None:
             return
         async with self._house_lock:
-            before = (dict(self._house_records()), self._house_view)
+            before = (dict(self._house_records()), self._house_view, self._hp_view)
             now = time.monotonic()
             await self._async_house_battery(now)
             await self._async_house_devices(now)
+            await self._async_heat_pump(now)
             for key in list(self._house_left):
                 self._house_seen(key)
-            if before != (self._house_records(), self._house_view):
+            if before != (self._house_records(), self._house_view, self._hp_view):
                 self.async_update_listeners()
 
     # ------------------------------------------------------------------ battery
@@ -392,14 +396,7 @@ class HouseMixin:
                 await self._async_hand_back(key)
         if not ids:
             return
-        devices = [
-            Device(key=e, need_w=float(self._device_conf(e).get("power") or 0), on=f"dev:{e}" in records,
-                   draw_w=self._device_draw(e) if f"dev:{e}" in records else 0.0,
-                   before_car=bool(self._device_conf(e).get("before_car")))
-            for e in ids if self._device_conf(e).get("power") and f"dev:{e}" not in self._house_skip
-            # one that someone else switched on is theirs: already part of the house
-            and (f"dev:{e}" in records or (s := self.hass.states.get(e)) is not None and s.state == "off")
-        ]
+        devices = self._switched_devices()
         snap = self.data
         if not on:
             self._house_want.clear()
@@ -441,6 +438,18 @@ class HouseMixin:
                 self._house_stepped = now
                 return
 
+    def _switched_devices(self) -> list[Device]:
+        """The switched devices the automation may switch, as the allocation sees them."""
+        records = self._house_records()
+        return [
+            Device(key=e, need_w=float(self._device_conf(e).get("power") or 0), on=f"dev:{e}" in records,
+                   draw_w=self._device_draw(e) if f"dev:{e}" in records else 0.0,
+                   before_car=bool(self._device_conf(e).get("before_car")))
+            for e in self.conf.get(CONF_SWITCHED) or [] if self._device_conf(e).get("power") and f"dev:{e}" not in self._house_skip
+            # one that someone else switched on is theirs: already part of the house
+            and (f"dev:{e}" in records or (s := self.hass.states.get(e)) is not None and s.state == "off")
+        ]
+
     def plan_devices(self) -> list[dict[str, Any]]:
         """The switched devices the forecast lets run, in their order; none while the automation is off."""
         if not self.house_devices_possible or not self.sched.get("house_dev_on"):
@@ -450,7 +459,7 @@ class HouseMixin:
                 if (x := self._device_conf(e)).get("power") and f"dev:{e}" not in self._house_skip]
 
     def _house_payload(self) -> dict[str, Any] | None:
-        if not (self.house_battery_possible or self.house_devices_possible):
+        if not (self.house_battery_possible or self.house_devices_possible or self.heat_pump_possible):
             return None
         records = self._house_records()
         out: dict[str, Any] = {}
@@ -469,6 +478,8 @@ class HouseMixin:
                     "foreign": f"dev:{e}" in self._house_skip,
                 })
             out["devices"] = {"on": bool(self.sched.get("house_dev_on")), "items": items}
+        if self.heat_pump_possible:
+            out["heat_pump"] = self.heat_pump_view()
         return out
 
     def _house_init(self) -> None:
@@ -487,3 +498,4 @@ class HouseMixin:
         self._car_idle: float | None = None  # since then the car has sun enough and takes nothing
         self._car_passed: float | None = None  # since then its sun goes to the devices
         self._house_done = False  # handed back for good: Home Assistant stops
+        self._hp_init()

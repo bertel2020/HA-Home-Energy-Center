@@ -18,6 +18,9 @@
       },
       "device_automation": {
         "default": "mdi:power-socket-de"
+      },
+      "heat_pump_automation": {
+        "default": "mdi:heat-pump"
       }
     },
     "select": {

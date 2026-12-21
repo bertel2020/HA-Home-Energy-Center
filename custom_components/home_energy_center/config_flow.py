@@ -18,6 +18,7 @@ from . import gridfee, noxcast, rates
 from .const import (
     CONF_BATTERY_SOC_LIMIT, CONF_BATTERY_SOC_LIMIT_ENTITY, CONF_BATTERY_RESERVE_ENTITY,
     CONF_GRID_CURRENT, CONF_GRID_FUSE, CONF_GRID_LIMIT, CONF_GRID_THROTTLE, CONF_GRID_THROTTLE_KW,
+    CONF_HP_BLOCK, CONF_HP_BOOST, CONF_HP_CHEAP_H, CONF_HP_DEAR_H, CONF_HP_POWER, CONF_HP_SUN, CONF_HP_THROTTLE,
     CONF_TARIFFS, CONF_TARIFF_FROM, MAX_TARIFFS,
     CONF_BASE_FEE, CONF_DYN_BASE_FEE, CONF_DYN_VAT, CONF_OFFER_BASE_FEE, CONF_OFFER_PRICE, CONF_SPOT_ONLINE,
     BALCONY_SETTINGS, BATTERY_SETTINGS, CONF_EV_MAX_CURRENT, CONF_EV_MIN_CURRENT, CONF_EV_START_DELAY, CONF_EV_STOP_DELAY,
@@ -91,6 +92,8 @@ DELAY = sel.NumberSelector(sel.NumberSelectorConfig(min=0, max=30, step=0.5, uni
 PHASES = vol.All(vol.Coerce(int), vol.In((1, 3)))
 BUTTONS = ("button", "input_button")
 
+HP_HOURS = sel.NumberSelector(sel.NumberSelectorConfig(min=0, max=12, step=1, unit_of_measurement="h", mode=sel.NumberSelectorMode.BOX))
+HP_BLOCK_HOURS = sel.NumberSelector(sel.NumberSelectorConfig(min=0, max=6, step=1, unit_of_measurement="h", mode=sel.NumberSelectorMode.BOX))
 ONOFF = sel.EntitySelector(sel.EntitySelectorConfig(domain=["switch", "input_boolean"]))
 ONOFF_MULTI = sel.EntitySelector(sel.EntitySelectorConfig(domain=["switch", "input_boolean"], multiple=True))
 LOCK = sel.EntitySelector(sel.EntitySelectorConfig(domain=["switch", "input_boolean", "number", "input_number"]))
@@ -214,6 +217,14 @@ def loads_schema(v: dict[str, Any]) -> vol.Schema:
         _opt(CONF_CONSUMERS, v): POWER_MULTI,
         _opt(CONF_SWITCHED, v): ONOFF_MULTI,
         _opt(CONF_APPLIANCES, v): POWER_MULTI,
+        # Heat pump with SG-Ready: contact 1 blocks, contact 2 raises.
+        _opt(CONF_HP_BLOCK, v): ONOFF,
+        _opt(CONF_HP_BOOST, v): ONOFF,
+        _opt(CONF_HP_POWER, v): WATT,
+        _opt(CONF_HP_SUN, v): SWITCH,
+        _opt(CONF_HP_CHEAP_H, v): HP_HOURS,
+        _opt(CONF_HP_DEAR_H, v): HP_BLOCK_HOURS,
+        _opt(CONF_HP_THROTTLE, v): SWITCH,
     })
 
 
@@ -423,15 +434,23 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
             if found:
                 errors[f"pvx~strings~{pv_id}"] = found["code"]
     switched = data.get(CONF_SWITCHED) or []
-    for key in (CONF_BATTERY_LOCK, CONF_BATTERY_GRID_CHARGE):
+    for key in (CONF_BATTERY_LOCK, CONF_BATTERY_GRID_CHARGE, CONF_HP_BLOCK, CONF_HP_BOOST):
         if data.get(key) and hass.states.get(data[key]) is None:
             errors[key] = "entity_not_found"
+    # Each switch has one role: two would fight over it.
+    switch_roles: set[str] = set()
+    for key in (CONF_EV_ENABLE, CONF_BATTERY_LOCK, CONF_BATTERY_GRID_CHARGE, CONF_HP_BLOCK, CONF_HP_BOOST):
+        if (eid := data.get(key)) and key in (CONF_HP_BLOCK, CONF_HP_BOOST) and (eid in switch_roles or eid in switched):
+            errors.setdefault(key, "duplicate")
+        if eid:
+            switch_roles.add(eid)
     if data.get(CONF_BATTERY_GRID_CHARGE) and data.get(CONF_BATTERY_GRID_CHARGE) == data.get(CONF_BATTERY_LOCK):
         errors[CONF_BATTERY_GRID_CHARGE] = "duplicate"
     for entity_id in switched:
         if hass.states.get(entity_id) is None:
             errors[CONF_SWITCHED] = "entity_not_found"
-        elif entity_id in (data.get(CONF_BATTERY_LOCK), data.get(CONF_BATTERY_GRID_CHARGE), data.get(CONF_EV_ENABLE)):
+        elif entity_id in (data.get(CONF_BATTERY_LOCK), data.get(CONF_BATTERY_GRID_CHARGE), data.get(CONF_EV_ENABLE),
+                           data.get(CONF_HP_BLOCK), data.get(CONF_HP_BOOST)):
             errors[CONF_SWITCHED] = "duplicate"
     for entity_id, extra in (data.get(CONF_SWITCH_DEVICES) or {}).items():
         if entity_id not in switched:

@@ -271,6 +271,9 @@
       },
       "device_automation": {
         "name": "Device automation"
+      },
+      "heat_pump_automation": {
+        "name": "Heat pump automation"
       }
     },
     "select": {

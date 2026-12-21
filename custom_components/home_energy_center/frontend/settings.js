@@ -338,6 +338,18 @@ const SECTIONS = [
   { id: "switched", color: "ret", list: "switched", fields: [
     { k: "switched", kind: "onoff", multi: true, help: true },
   ] },
+  // Heat pump with SG-Ready: a part of the card "Geräte schalten".
+  { id: "heatpump", color: "ret", into: "switched", tiles: [
+    { id: "heatpump", ui: "thermo", keys: ["hp_boost", "hp_block", "hp_sun", "hp_power", "hp_cheap_h", "hp_dear_h", "hp_throttle"], opt: true, any: true },
+  ], fields: [
+    { k: "hp_boost", kind: "onoff", help: true },
+    { k: "hp_block", kind: "onoff", help: true },
+    { k: "hp_sun", t: "bool", when: "hp_boost", help: true },
+    { k: "hp_power", t: "num", unit: "W", min: 50, max: 50000, step: 50, def: 1000, when: "hp_sun", help: true },
+    { k: "hp_cheap_h", t: "num", unit: "h", min: 0, max: 12, step: 1, def: 0, when: "hp_boost", help: true },
+    { k: "hp_dear_h", t: "num", unit: "h", min: 0, max: 6, step: 1, def: 0, when: "hp_block", help: true },
+    { k: "hp_throttle", t: "bool", when: "hp_block", help: true },
+  ] },
   { id: "appliances", color: "ret", list: "appliances", fields: [
     { k: "appliances", kind: "power", multi: true, help: true },
   ] },
@@ -1237,6 +1249,7 @@ export class SettingsView {
     }
     if (s.id === "loads") return list(n("consumers") && t("set.sum.devices", { n: n("consumers") }));
     if (s.id === "appliances") return list(n("appliances") && t("set.sum.devices", { n: n("appliances") }));
+    if (s.id === "heatpump") return list((d.hp_boost || d.hp_block) && t("set.sum.hp"));
     if (s.id === "switched") {
       const bare = (d.switched || []).find((id) => this._empty(swKey("power", id)));
       return bare ? [t("set.sum.needPower", { l: this._shown(bare) }), true] : list(n("switched") && t("set.sum.devices", { n: n("switched") }));

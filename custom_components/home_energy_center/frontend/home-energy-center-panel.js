@@ -1204,7 +1204,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       else if (a === "dryoff") this._hass.callWS({ type: "home_energy_center/ev_schedule", dry_run: false }).catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
       else if (a === "takeover") this._hass.callWS({ type: "home_energy_center/ev_schedule", take_over: true }).catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
       else if (a.startsWith("ap-")) this._apAct(a, b.dataset.id);
-      else if (a === "house-battery" || a === "house-devices") this._houseWS({ [a.slice(6)]: b.dataset.on === "1" });
+      else if (a === "house-battery" || a === "house-devices" || a === "house-heat_pump") this._houseWS({ [a.slice(6)]: b.dataset.on === "1" });
       else if (a === "bank-day") this._bankWS({ day: b.getAttribute("aria-checked") !== "true" });
       else if (a === "bank-on" || a === "bank-off" || a === "bank-take") this._bankWS(a === "bank-take" ? { take_over: true } : { on: a === "bank-on", take_over: true });
     }, { signal });
@@ -3472,6 +3472,17 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
         return `<li><b>${esc(x.name)}</b> <span>${esc(t(state))}</span> <small>${esc(need)}</small></li>`;
       }).join("");
       html += `<div class="bank">${head("house.dev.title", d.on)}<ul class="hdev">${rows}</ul>${button("devices", d.on)}</div>`;
+    }
+    const p = h.heat_pump;
+    if (p) {
+      // SG-Ready: what state it is in and why, and the hours of today it is raised or blocked in.
+      const hours = (list) => list.slice(0, 8).map(hm).join(", ");
+      const state = !p.on ? t("house.hp.offText") : t(`house.hp.s${p.state}`) + (p.why ? ` ${t(`house.hp.why.${p.why}`)}` : "");
+      html += `<div class="bank">${head("house.hp.title", p.on)}<p>${esc(state)}</p>`
+        + (p.on && p.cheap?.length ? `<p>${esc(t("house.hp.cheap", { list: hours(p.cheap) }))}</p>` : "")
+        + (p.on && p.dear?.length ? `<p>${esc(t("house.hp.dear", { list: hours(p.dear) }))}</p>` : "")
+        + (p.foreign?.length ? `<p class="warn">${esc(t("house.hp.foreign"))}</p>` : "")
+        + button("heat_pump", p.on) + "</div>";
     }
     el.hidden = !html;
     this._put(el, html);

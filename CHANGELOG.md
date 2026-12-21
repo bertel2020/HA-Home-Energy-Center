@@ -17,6 +17,11 @@
   - Der Unterschied zum Standard kommt je Viertelstunde auf den Strompreis: Preis von jetzt, Kostenzähler, Bilanz, Verlauf, Vorschau und Tarifvergleich
   - Auch ein fester Tarif ändert sich damit nach der Uhrzeit: Auto, Netzladen des Hausakkus und Geräte planen in den Niedertarif
   - Die Prüfung lehnt überlappende Zeitfenster, Fenster ohne Länge und fehlende Preise ab
+- **Wärmepumpe mit SG-Ready**: zwei Kontakte (Anheben, Sperren) unter Einstellungen, Geräte schalten, und die neue Wärmepumpen-Automatik (auch als Schalter-Entität)
+  - Anheben bei Sonnenüberschuss nach Auto und Geräten und wahlweise in den günstigsten Stunden des Tages
+  - Sperren wahlweise in den teuersten Stunden (höchstens 2 am Stück) und während der §14a-Drosselung
+  - Mindestens 10 Minuten je Zustand, beide Kontakte nie zugleich an, bei Drosselung und Lastgrenze sofort
+  - Im Reiter Planen Zustand, Grund und die Stunden von heute
 - **Drosselung durch den Netzbetreiber (§14a EnWG)**: Steuersignal und erlaubte Leistung (Standard 4,2 kW) unter Einstellungen, Netz
   - Solange gedrosselt wird, lädt das Auto mit höchstens dieser Leistung aus dem Netz, Sonnenstrom kommt dazu; reicht es nicht für den kleinsten Strom, hält die Ladung an
   - Der Hausakku lädt in der Zeit nicht aus dem Netz
