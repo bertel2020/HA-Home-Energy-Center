@@ -2203,7 +2203,19 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
   // The load forecast by the kind of day, then moved by tomorrow's temperature, each said once it is worth a word.
   _tempNote(f) {
     const d = f?.temp?.tomorrow;
-    return this._kindNote(f) + (d == null || Math.abs(d) < 0.5 ? "" : esc(t(d > 0 ? "tl.note.colder" : "tl.note.milder", { kwh: Math.abs(d) })));
+    return this._kindNote(f) + this._hitNote(f) + (d == null || Math.abs(d) < 0.5 ? "" : esc(t(d > 0 ? "tl.note.colder" : "tl.note.milder", { kwh: Math.abs(d) })));
+  }
+
+  // How close the load forecast came on the last days, by the kind of day and as the plain mean.
+  _hitNote(f) {
+    const h = f?.load_hits;
+    if (!h) return "";
+    const same = Math.round(h.typed_pct) === Math.round(h.plain_pct);
+    return esc(t(same ? "tl.note.hit" : "tl.note.hits", { n: h.days.length, p: Math.round(h.typed_pct), plain: Math.round(h.plain_pct) }));
+  }
+
+  _typed(f) {
+    return Boolean(f?.profile?.today?.kind || f?.profile?.tomorrow?.kind);
   }
 
   _kindNote(f) {
@@ -2766,7 +2778,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     }
     $("tlnow").hidden = sel === now;
     const note = e.kind === "forecast" && sel !== now
-      ? t("tl.note.fc", { solar: h.forecast.has_solar_forecast, days: h.forecast.profile_days }) + this._tempNote(h.forecast) + this._calNote(h.forecast)
+      ? t("tl.note.fc", { solar: h.forecast.has_solar_forecast, days: this._typed(h.forecast) ? null : h.forecast.profile_days }) + this._tempNote(h.forecast) + this._calNote(h.forecast)
       : t(e.kind === "past" ? "tl.note.past" : "tl.note.all");
     $("tlnote").innerHTML = note + (pc ? `<br><br>${esc(t(pc.key === "spot" ? "tl.note.spot" : "tl.note.tariff"))}` : "");
   }
@@ -4582,7 +4594,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       + (cw ? this._stat(t("ahead.cheap"), span(cw[0], cw[1]), `${dayOf(cw[0])}, Ø ${this._ct(ch.avg)}`, "hl", { ic: "euro", c: "accent", open: "ah:cheap" }) : "")
       + (cw && dear ? this._stat(t("ahead.dear"), span(dear[0], dear[1]), `${dayOf(dear[0])}, Ø ${this._ct(dear[2])}`, "", { ic: "euro", c: "warnc" }) : "")
       + devRow.stat;
-    this._put(box, `<div class="chead"><div class="cttl"><h3>${esc(t("ahead.title"))}</h3><p class="csub">${esc(t("ahead.sub"))}</p></div>${info(t("tl.note.fc", { solar: f.has_solar_forecast, days: f.profile_days }) + this._tempNote(f) + this._calNote(f), t("ahead.about"))}</div>`
+    this._put(box, `<div class="chead"><div class="cttl"><h3>${esc(t("ahead.title"))}</h3><p class="csub">${esc(t("ahead.sub"))}</p></div>${info(t("tl.note.fc", { solar: f.has_solar_forecast, days: this._typed(f) ? null : f.profile_days }) + this._tempNote(f) + this._calNote(f), t("ahead.about"))}</div>`
       + (pband || carRow.html || devRow.html || apRow.html || batRow.html || hpRow.html ? chart.replace('<div class="axis pos">', carRow.html + batRow.html + apRow.html + devRow.html + hpRow.html + pband + '<div class="axis pos">') : chart)
       + (stats ? `<div class="stats">${stats}</div>` : ""));
     this._untangle(box);

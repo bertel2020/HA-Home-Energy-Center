@@ -52,6 +52,7 @@ PROFILE_DAYS = 7
 TYPE_WINDOW = 28
 TYPE_DAYS = 7
 MIN_TYPE_DAYS = 3
+HIT_DAYS = 7  # the last days the load forecast is checked against, as it would have been made for them
 ON_W = 25.0  # a consumer above this hourly mean counts as running
 BANK_FULL = 3.0  # this close (%) to its charge limit the storage turns its modules down
 IDLE_W = 100.0  # below this a meter or a storage counts as standing still
@@ -355,6 +356,8 @@ def build_timeline(
     profile_start = today - timedelta(days=PROFILE_DAYS)
     plain = plain_days(today.date())
     used = {d for days in (profiles or {}).values() for d in days} | set(plain)
+    if workday is not None:  # the check of the last days needs the days before them
+        used |= {today.date() - timedelta(days=k) for k in range(1, TYPE_WINDOW + HIT_DAYS + 1)}
     first = min(used)
     window_start = min(profile_start, datetime(first.year, first.month, first.day, tzinfo=tz))
     past: dict[datetime, tuple[Inputs, Snapshot]] = {}
@@ -400,6 +403,8 @@ def build_timeline(
         return out
 
     prof_plain = merged(plain)
+    hits = load_hits({d: {h: q["load"] / q["n"] for h, q in hours.items()} for d, hours in daily.items()},
+                     workday, today.date()) if workday is not None else None
     profs = {day: merged(days) for day, days in (profiles or {}).items()}
 
     def prof_of(day: date) -> dict[int, dict[str, Any]]:
@@ -612,6 +617,7 @@ def build_timeline(
             # (kind None: the plain last days).
             "profile": {name: _profile_info(profiles, workday, today.date() + timedelta(days=i), plain)
                         for i, name in enumerate(("today", "tomorrow"))},
+            "load_hits": hits,
         },
         # Powers without any hour; the counters are named apart (meters_missing), so none is told twice.
         "missing": sorted(e for e in _power_ids(conf) if not means.get(e)),
@@ -621,6 +627,45 @@ def build_timeline(
     if devices:
         result["device_runs"] = device_runs(ahead, devices)
     return result
+
+
+def load_hits(load: dict[date, dict[int, float]], workday: dict[date, bool], today: date) -> dict[str, Any] | None:
+    """How close the load forecast came on the last HIT_DAYS days, made as it would have been made
+    the day before them, by the kind of day and as the plain mean of the last days.
+
+    ``load``: the house without the car per day and local hour (W). Only full days count, without
+    the temperature shift and without planned appliance runs. None without three such days.
+    """
+    full = {d for d, hours in load.items() if len(hours) >= 20}
+
+    def guess(days: list[date]) -> dict[int, float]:
+        out: dict[int, list[float]] = {}
+        for d in days:
+            for h, w in load.get(d, {}).items():
+                out.setdefault(h, []).append(w)
+        return {h: sum(v) / len(v) for h, v in out.items()}
+
+    rows = []
+    for k in range(HIT_DAYS, 0, -1):
+        day = today - timedelta(days=k)
+        if day not in full:
+            continue
+        before = {d for d in full if d < day}
+        typed, plain = guess(profile_days(day, workday, before)[day]), guess([d for d in plain_days(day) if d in before])
+        hours = [h for h in load[day] if h in typed and h in plain]
+        if len(hours) < 20:
+            continue
+        actual = sum(load[day][h] for h in hours) / 1000
+        rows.append({"day": day.isoformat(), "kwh": round(actual, 2), "typed_kwh": round(sum(typed[h] for h in hours) / 1000, 2),
+                     "plain_kwh": round(sum(plain[h] for h in hours) / 1000, 2), "free": not workday.get(day, day.weekday() < 5)})
+    total = sum(r["kwh"] for r in rows)
+    if len(rows) < MIN_TYPE_DAYS or total <= 0:
+        return None
+
+    def off(key: str) -> float:
+        return round(sum(abs(r[key] - r["kwh"]) for r in rows) / total * 100, 1)
+
+    return {"days": rows, "typed_pct": off("typed_kwh"), "plain_pct": off("plain_kwh")}
 
 
 def _profile_info(profiles: dict[date, list[date]] | None, workday: dict[date, bool] | None, day: date,
@@ -1385,7 +1430,7 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     if "recorder" not in hass.config.components:
         return {"available": False, "reason": "recorder"}
     today = dt_util.start_of_local_day(now)
-    start = min(today - timedelta(days=max(PROFILE_DAYS, TYPE_WINDOW)), today - timedelta(days=1))
+    start = min(today - timedelta(days=max(PROFILE_DAYS, TYPE_WINDOW + HIT_DAYS)), today - timedelta(days=1))
     other = {conf.get(CONF_BATTERY_SOC), conf.get(CONF_BALCONY_SOC), conf.get(CONF_EV_SOC), conf.get(CONF_PRICE_ENTITY), conf.get(CONF_DYN_PRICE_ENTITY), *ev_socs(conf)} - {None}
     runs = coordinator.appliance_runs()
     power = set(_power_ids(conf)) | {conf.get(CONF_HOUSE_POWER)} - {None}
@@ -1409,7 +1454,7 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     soc_now, bank_soc_now = (coordinator.inputs.battery_soc, coordinator.inputs.bank_soc) if coordinator.inputs else (None, None)
     # Workdays and weekends make their own load profile, once there are enough of each.
     day0 = today.astimezone(tz).date()
-    workday = await coordinator.async_workdays([day0 + timedelta(days=k) for k in range(-TYPE_WINDOW, 2)])
+    workday = await coordinator.async_workdays([day0 + timedelta(days=k) for k in range(-TYPE_WINDOW - HIT_DAYS, 2)])
     profiles = profile_days(day0, workday, days_with_data(means.get(conf.get(CONF_GRID_POWER) or ""), tz))
     shift = await async_temperature_shift(hass, coordinator, means, now, tz, profiles)
     args = (coordinator.settings(), means, forecast, now, tz, price_at, coordinator.feed_in_function(), soc_now, bank_soc_now,

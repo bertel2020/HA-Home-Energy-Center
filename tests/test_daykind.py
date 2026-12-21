@@ -8,7 +8,7 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.home_energy_center.coordinator.house import HouseMixin
 from custom_components.home_energy_center.heating import LoadLog
-from custom_components.home_energy_center.history import build_timeline, days_with_data, plain_days, profile_days
+from custom_components.home_energy_center.history import build_timeline, days_with_data, load_hits, plain_days, profile_days
 
 TZ = ZoneInfo("Europe/Berlin")
 FRIDAY = date(2026, 12, 11)
@@ -55,9 +55,9 @@ def test_days_with_data_need_most_hours():
 
 
 def _timeline(profiles=None, workday=None):
-    """Four weeks: 500 W on workdays, 2000 W on weekends."""
+    """Five weeks: 500 W on workdays, 2000 W on weekends."""
     now = datetime(2026, 12, 11, 11, 17, tzinfo=TZ)
-    start = datetime(2026, 11, 12, tzinfo=TZ)
+    start = datetime(2026, 11, 5, tzinfo=TZ)
     means = {"sensor.grid": {}}
     t = start.astimezone(dt_util.UTC)
     while t < now.astimezone(dt_util.UTC).replace(minute=0):
@@ -127,3 +127,39 @@ async def test_a_sensor_that_fails_leaves_the_weekday():
     hass = SimpleNamespace(states=SimpleNamespace(get=lambda eid: object()), services=SimpleNamespace(async_call=call))
     me = SimpleNamespace(conf={"workday": "binary_sensor.workday"}, hass=hass, _workdays={}, _workdays_of=None)
     assert await HouseMixin.async_workdays(me, [FRIDAY, FRIDAY + timedelta(days=1)]) == {FRIDAY: True, FRIDAY + timedelta(days=1): False}
+
+
+def _load(days: int, work_w: float, free_w: float) -> dict[date, dict[int, float]]:
+    out = {}
+    for k in range(1, days + 1):
+        d = FRIDAY - timedelta(days=k)
+        out[d] = {h: work_w if d.weekday() < 5 else free_w for h in range(24)}
+    return out
+
+
+def test_the_check_of_the_last_days_shows_what_the_kinds_bring():
+    kinds = _kinds(FRIDAY - timedelta(days=40), FRIDAY + timedelta(days=1))
+    hits = load_hits(_load(35, 500.0, 2000.0), kinds, FRIDAY)
+    assert len(hits["days"]) == 7 and hits["typed_pct"] == 0.0
+    assert hits["plain_pct"] > 30
+    saturday = next(r for r in hits["days"] if r["day"] == "2026-12-05")
+    assert saturday["free"] and saturday["kwh"] == 48.0 and saturday["typed_kwh"] == 48.0 and saturday["plain_kwh"] < 48.0
+
+
+def test_every_day_alike_gives_the_same_for_both():
+    kinds = _kinds(FRIDAY - timedelta(days=40), FRIDAY + timedelta(days=1))
+    hits = load_hits(_load(35, 800.0, 800.0), kinds, FRIDAY)
+    assert hits["typed_pct"] == hits["plain_pct"] == 0.0
+
+
+def test_no_check_without_enough_days():
+    kinds = _kinds(FRIDAY - timedelta(days=40), FRIDAY + timedelta(days=1))
+    assert load_hits(_load(2, 500.0, 500.0), kinds, FRIDAY) is None
+
+
+def test_the_timeline_carries_the_check():
+    kinds = _kinds(FRIDAY - timedelta(days=40), FRIDAY + timedelta(days=1))
+    out = _timeline(profile_days(FRIDAY, kinds, set(kinds) - {FRIDAY}), kinds)
+    hits = out["forecast"]["load_hits"]
+    assert hits["typed_pct"] == 0.0 and hits["plain_pct"] > 0
+    assert _timeline()["forecast"]["load_hits"] is None
