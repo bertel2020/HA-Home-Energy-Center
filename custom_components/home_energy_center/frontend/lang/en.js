@@ -229,7 +229,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "sh.sunGoes": "Where solar goes right now", "sh.nothing": "drawing nothing", "sh.comesFrom": "Power comes from",
   "sh.soc": "Charge level", "sh.target": "Charge target", "sh.mode": "Charging mode", "sh.contains": "Included",
   "sh.restExplain": "Everything the home uses that no device with its own meter accounts for.",
-  "sh.backTo": ({ n }) => `Back to ${n}`, "sh.plan": "Charging plan", "sh.history": "History in Home Assistant", "pt.pvParts": "By system", "pt.pvPartsGap": "Only your own measurements know the systems apart; months from Zeitarchiv are not included.", "sh.prev": "Previous tile", "sh.next": "Next tile",
+  "sh.backTo": ({ n }) => `Back to ${n}`, "sh.plan": "Charging plan", "sh.history": "History in Home Assistant", "pt.pvParts": "By system", "pt.evParts": "By car", "pt.evOwn": ({ p }) => `${p} own power`, "pt.evPartsGap": "Only your own measurements know the cars apart; months from Zeitarchiv count all cars together.", "pt.pvPartsGap": "Only your own measurements know the systems apart; months from Zeitarchiv are not included.", "sh.prev": "Previous tile", "sh.next": "Next tile",
   "sh.batAria": ({ p }) => `Battery ${p}`, reserve: ({ p }) => `Reserve ${p}`, "bat.max": ({ p }) => `Max ${p}`, "bat.limMin": "Minimum charge", "bat.limMax": "Maximum charge",
 
   "car.state.charging": "charging", "car.state.plugged": "plugged in", "car.state.unplugged": "not plugged in",

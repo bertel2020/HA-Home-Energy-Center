@@ -17,11 +17,11 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_BASE_FEE, CONF_BATTERY_CAPACITY, CONF_DYN_BASE_FEE, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, CONF_DYN_VAT, CONF_GRID_POWER, CONF_HOUSE_POWER,
-    CONF_PRICE_ENTITY, DEFAULT_DYN_SURCHARGE_CT, DEFAULT_DYN_VAT, PRICE_UNITS,
+    CONF_PRICE_ENTITY, CONF_WALLBOXES, DEFAULT_DYN_SURCHARGE_CT, DEFAULT_DYN_VAT, PRICE_UNITS,
     CONF_BALCONY_CHARGE_ENERGY, CONF_BALCONY_DISCHARGE_ENERGY, CONF_BATTERY_CHARGE_ENERGY, CONF_BATTERY_DISCHARGE_ENERGY, CONF_BATTERY_POWER,
 )
 from .gridfee import GridFee
-from .history import METER_ROLES, Series, _hours, _inputs_at, _meter_roles, _pv_at, _power_ids, _sources_at, _totals, async_statistics, price_function
+from .history import METER_ROLES, Series, _hours, _inputs_at, _meter_roles, _pv_at, _power_ids, _sources_at, _totals, async_statistics, ev_boxes_at, price_function
 from .longterm import SUMS, View, async_own_starts, has_sources, merge, month_start
 from .model import GUARD_WARNINGS, compute
 from .roles import all_pv, bank_power
@@ -64,6 +64,9 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
     pvs = all_pv(conf)
     by_pv = dict.fromkeys(pvs, 0.0)
     bucket_pv: dict[str, dict[str, float]] = {}
+    # With several wallboxes each car apart: kWh, from the sun (and battery), what its grid part cost; "" is the first one.
+    cars = {"": dict.fromkeys(("kwh", "own", "cost"), 0.0), **{b["id"]: dict.fromkeys(("kwh", "own", "cost"), 0.0)
+            for b in conf.get(CONF_WALLBOXES) or []}} if conf.get(CONF_WALLBOXES) else None
     known = getattr(price_at, "known", lambda t: True)
     for t in _hours(start, end):
         if skip and skip(t):
@@ -114,6 +117,14 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
         acc["no_pv_cost"] += kwh(snap.house) * price
         grid_share = snap.mix.grid if snap.mix else 1.0
         acc["ev_cost"] += kwh(snap.ev) * grid_share * price
+        if cars is not None and snap.ev:
+            boxes = ev_boxes_at(conf, means, t) or {}
+            first = max(0.0, snap.ev - sum(boxes.values()))
+            for box, c in cars.items():
+                w = boxes.get(box, 0.0) if box else first
+                c["kwh"] += kwh(w)
+                c["own"] += kwh(w) * (1 - grid_share)
+                c["cost"] += kwh(w) * grid_share * price
         dyn = dyn_at(t) if dyn_at else None
         if dyn is not None and real:  # a guessed price makes no comparison
             dyn_hours += 1
@@ -153,6 +164,8 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
         "savings_eur": r(acc["no_pv_cost"] - net, 2),
         "ev_cost_eur": r(acc["ev_cost"], 2),
         "ev_ct_kwh": r(acc["ev_cost"] / acc["ev"] * 100) if acc["ev"] > 0.5 else None,
+        **({"ev_by": {k: {"kwh": r(c["kwh"]), "sun": r(c["own"] / c["kwh"], 3) if c["kwh"] > 0.05 else None, "cost_eur": r(c["cost"], 2)}
+                      for k, c in cars.items()}} if cars else {}),
         "dynamic": None,
         # With several PV systems each day or month also says what every one of them made.
         "series": [{"k": k, **{n: r(v, 2) for n, v in b.items()}, **({"pv_by": {e: r(v, 2) for e, v in bucket_pv[k].items()}} if k in bucket_pv else {})}

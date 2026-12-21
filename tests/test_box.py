@@ -295,3 +295,21 @@ async def test_a_further_wallbox_has_its_own_notes_and_events(fixed_time, hass: 
     assert (await client.receive_json())["result"]["ok"] is True
     await hass.async_block_till_done()
     assert reg.async_get_issue(DOMAIN, f"{eid}_wb2_wallbox_fault") is None
+
+
+def test_the_balance_counts_each_car() -> None:
+    from datetime import datetime, timezone
+
+    from custom_components.home_energy_center.balance import _period
+
+    conf = {"grid_power": "sensor.grid", "ev_power": "sensor.wallbox",
+            "wallboxes": [{"id": "wb2", "ev_power": "sensor.wb2"}]}
+    start = datetime(2026, 12, 9, 0, tzinfo=timezone.utc)
+    t = start.replace(hour=10)
+    means = {"sensor.grid": {t: 3500.0}, "sensor.wallbox": {t: 1000.0}, "sensor.wb2": {t: 2000.0}}
+    out = _period(conf, means, start, start.replace(day=10), lambda _t: 0.3, lambda _t: 0.08, lambda _t: 0.0, None)
+    assert out["ev_kwh"] == 3.0
+    # All from the grid: each car pays its own part.
+    assert out["ev_by"] == {"": {"kwh": 1.0, "sun": 0.0, "cost_eur": 0.3}, "wb2": {"kwh": 2.0, "sun": 0.0, "cost_eur": 0.6}}
+    assert "ev_by" not in _period({"grid_power": "sensor.grid", "ev_power": "sensor.wallbox"}, means, start, start.replace(day=10),
+                   lambda _t: 0.3, lambda _t: 0.08, lambda _t: 0.0, None)

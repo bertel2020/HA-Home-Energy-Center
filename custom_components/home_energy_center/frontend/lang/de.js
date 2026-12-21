@@ -238,7 +238,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "sh.sunGoes": "Die Sonne geht gerade an", "sh.nothing": "zieht gerade nichts", "sh.comesFrom": "Strom kommt von",
   "sh.soc": "Ladestand", "sh.target": "Ladeziel", "sh.mode": "Lademodus", "sh.contains": "Enthalten",
   "sh.restExplain": "Alles, was das Haus verbraucht und kein Gerät mit eigenem Zähler erklärt.",
-  "sh.plan": "Ladeplan", "sh.backTo": ({ n }) => `Zurück zu ${n}`, "sh.history": "Verlauf in Home Assistant", "pt.pvParts": "Nach Anlage", "pt.pvPartsGap": "Die Aufteilung kennen nur die eigenen Messwerte; Monate aus dem Zeitarchiv sind nicht enthalten.", "sh.prev": "Vorherige Kachel", "sh.next": "Nächste Kachel",
+  "sh.plan": "Ladeplan", "sh.backTo": ({ n }) => `Zurück zu ${n}`, "sh.history": "Verlauf in Home Assistant", "pt.pvParts": "Nach Anlage", "pt.evParts": "Je Auto", "pt.evOwn": ({ p }) => `${p} eigener Strom`, "pt.evPartsGap": "Die Aufteilung je Auto kennen nur die eigenen Messwerte; Monate aus dem Zeitarchiv zählen alle Autos zusammen.", "pt.pvPartsGap": "Die Aufteilung kennen nur die eigenen Messwerte; Monate aus dem Zeitarchiv sind nicht enthalten.", "sh.prev": "Vorherige Kachel", "sh.next": "Nächste Kachel",
   "sh.batAria": ({ p }) => `Akku ${p}`, reserve: ({ p }) => `Reserve ${p}`, "bat.max": ({ p }) => `Max. ${p}`, "bat.limMin": "Mindestladestand", "bat.limMax": "Höchstladestand",
 
   // ---------- car and battery ----------

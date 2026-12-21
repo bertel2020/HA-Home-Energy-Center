@@ -131,6 +131,7 @@ def merge(own: dict[str, Any] | None, months: list[dict[str, Any]], fill: frozen
         "hours": sum(p["hours"] for p in parts),
         # Only the own statistics know each PV system apart; the months from Zeitarchiv have the sum.
         "pv_by": own.get("pv_by") if own else None,
+        # No ev_by: the months from Zeitarchiv know the cars only as their sum.
         "battery_sign_suspect": bool(own and own.get("battery_sign_suspect")),  # of the own hours, the only ones it can be told of
         "price_est_hours": own["price_est_hours"] if own else 0,
         "price_flat": own.get("price_flat") if own else None,

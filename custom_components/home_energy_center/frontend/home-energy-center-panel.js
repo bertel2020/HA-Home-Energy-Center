@@ -2224,7 +2224,14 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
         house: "house", imp: "grid_import", bat_in: "battery_charge", bat_out: "battery_discharge", ev: "ev",
       }).map(([k, from]) => [k, (s[from] || 0) / 1000])), ...(sys.length > 1 && pv ? { pv_by: Object.fromEntries(sys.map((u, i) => [u.id, Math.max(0, pv[i] || 0) / 1000])) } : {}) }));
       const label = (i) => t("hour", { h: hours[i].hour });
-      return { total, rows, label, unit: "Hour", cost: total.cost_eur, devices: day === "today" ? "today" : null,
+      // With several wallboxes each car of the day from its hours, its own power as the hour's mix gives it.
+      const cars = this._raw?.evs ? this._cars().map((ev) => ev.box || "") : null, by = cars && Object.fromEntries(cars.map((k) => [k, { kwh: 0, own: 0, cost: 0 }]));
+      if (by) for (const e of hours) {
+        const g = e.snapshot.mix?.grid ?? 1;
+        for (const k of cars) { const v = (this._carW(e, k) || 0) / 1000; by[k].kwh += v; by[k].own += v * (1 - g); by[k].cost += v * g * (e.price || 0); }
+      }
+      const evBy = by && Object.fromEntries(cars.map((k) => [k, { kwh: by[k].kwh, sun: by[k].kwh > 0.05 ? by[k].own / by[k].kwh : null, cost_eur: by[k].cost }]));
+      return { total: evBy ? { ...total, ev_by: evBy } : total, rows, label, unit: "Hour", cost: total.cost_eur, devices: day === "today" ? "today" : null,
         title: t(`day.${day}`), axis: hours.length > 2 ? [0, Math.floor(hours.length / 2), hours.length - 1] : hours.map((_, i) => i) };
     }
     const b = this._bal, { p: total, label: pl } = this._balPart() || {};
@@ -2250,6 +2257,22 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
 
   _pvLabel(p) {
     return p.own ? t("n.bankPv") : p.balcony && !p.named ? t("n.bal") : p.name;
+  }
+
+  // Each car of a period with several wallboxes, most first: its kWh, share, own power and the cost of its grid part.
+  // Each row opens the Auto tab with that wallbox.
+  _evParts(p, kwh) {
+    const by = p.ev_by, cars = this._raw?.evs ? this._cars() : [];
+    if (!by || cars.length < 2) return this._raw?.evs && p.ev_kwh > 0.05 ? `<p class="sub">${esc(t("pt.evPartsGap"))}</p>` : "";
+    const parts = cars.map((ev) => ({ ev, c: by[ev.box || ""] })).filter((u) => u.c && u.c.kwh >= 0.05).sort((a, b) => b.c.kwh - a.c.kwh);
+    if (!parts.length) return "";
+    const top = parts[0].c.kwh, all = parts.reduce((a, u) => a + u.c.kwh, 0);
+    return `<h4>${esc(t("pt.evParts"))}</h4><ul class="gmembers">${parts.map(({ ev, c }) => {
+      const name = ev.box ? this._boxName(ev) : ev.name || this._boxName(ev);
+      const note = [parts.length > 1 ? this._pc(c.kwh / all) : "", c.sun != null ? t("pt.evOwn", { p: this._pc(c.sun) }) : "", c.cost_eur > 0.005 ? this._money(c.cost_eur) : ""].filter(Boolean).join(" · ");
+      return `<li style="--c:var(--ev)"><button type="button" data-act="goto" data-tab="auto" data-wb="${esc(ev.box || "")}"><span class="ic">${icon("car")}</span><span class="nm">${esc(name)}</span><b>${esc(kwh(c.kwh))}</b>`
+        + `<span class="bar" aria-hidden="true"><i style="width:${(c.kwh / top * 100).toFixed(1)}%"></i></span><small>${esc(note)}</small></button></li>`;
+    }).join("")}</ul>`;
   }
 
   // A PV system's colour: the first three have their own, the rest share a grey.
@@ -2326,6 +2349,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
         eur != null ? this._stat(t(feed ? "pt.earned" : "pt.cost"), this._money(eur), eur > 0 && sum > 0.5 ? `${this._ct(eur / sum)} ${t("ahead.perKwh")}` : "") : "", ...fig]);
     } else if (kind === "ev") {
       body = one("ev") + stats([this._stat(t("bal.ev"), this._evMin(p) + kwh(p.ev_kwh), [this._evWithout(p), mean("ev")].filter(Boolean).join(" · ")), p.ev_cost_eur != null ? this._stat(t("pt.cost"), this._money(p.ev_cost_eur)) : "", ...figures("ev")]);
+      body += this._evParts(p, kwh);
     } else {
       const sum = (key) => rows.reduce((a, r) => a + (r[key] || 0), 0);
       const mix = this._mix([["n.sun", "pv", "sun"], ["n.bat", "bat", "bat"], ["n.grid", "grid", "grid"]].map(([n, c, k]) => ({ n: t(n), c, w: Math.round(sum(k) * 1000), to: `${scope}:${c}` })));
