@@ -219,7 +219,7 @@ async def test_a_further_wallbox_from_the_settings(fixed_time, hass: HomeAssista
 def test_the_past_hours_count_every_wallbox_as_car() -> None:
     from datetime import datetime, timezone
 
-    from custom_components.home_energy_center.history import _cars_at, _meter_roles, _power_ids, ev_pairs
+    from custom_components.home_energy_center.history import _cars_at, _meter_roles, _power_ids, ev_boxes_at, ev_pairs
 
     conf = {"ev_power": "sensor.wallbox", "ev_energy": "sensor.wallbox_kwh",
             "wallboxes": [{"id": "wb2", "ev_power": "sensor.wb2"}, {"id": "wb3", "ev_power": "sensor.wb3", "ev_energy": "sensor.wb3_kwh"}]}
@@ -228,6 +228,10 @@ def test_the_past_hours_count_every_wallbox_as_car() -> None:
     assert ev_pairs(conf) == [("sensor.wallbox_kwh", "sensor.wallbox"), (None, "sensor.wb2"), ("sensor.wb3_kwh", "sensor.wb3")]
     assert _cars_at(conf, means, t, False) == 3000.0  # the third one has no value for the hour
     assert _cars_at(conf, {}, t, False) is None
+    # Each further wallbox on its own, for the panel to show every car of a past hour; the first is the rest.
+    assert ev_boxes_at(conf, means, t) == {"wb2": 2000.0}
+    assert ev_boxes_at(conf, {"sensor.wb3_kwh": {t: 700.0}, "sensor.wb3": {t: 650.0}}, t) == {"wb3": 700.0}  # counter first, as in the sums
+    assert ev_boxes_at(conf, {}, t) is None and ev_boxes_at({"ev_power": "sensor.wallbox"}, means, t) is None
     assert {"sensor.wb2", "sensor.wb3"} <= set(_power_ids(conf))
     assert [(r.meter, r.power) for r in _meter_roles(conf) if r.role == "ev"] == [
         ("sensor.wallbox_kwh", "sensor.wallbox"), ("sensor.wb3_kwh", "sensor.wb3")]

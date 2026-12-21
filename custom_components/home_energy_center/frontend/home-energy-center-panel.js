@@ -781,6 +781,13 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     return this._raw?.evs || (this._raw?.ev ? [this._raw.ev] : []);
   }
 
+  // What one car drew in an hour of the timeline: further wallboxes by their id, the first one the rest of the sum.
+  _carW(e, box) {
+    const others = e.ev_boxes || {};
+    if (box) return others[box] ?? null;
+    return e.ev == null ? null : Math.max(0, e.ev - Object.values(others).reduce((a, w) => a + w, 0));
+  }
+
   _boxName(e) {
     return e.box_name || e.charger_name || e.name;
   }
@@ -887,6 +894,8 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       sources: { pv: d.sources.pv.map((p, i) => ({ ...p, w: e.pv?.[i] ?? null })), battery: d.sources.battery && { ...d.sources.battery, soc: e.battery_soc }, balcony: d.sources.balcony && { ...d.sources.balcony, soc: e.bank_soc } },
       consumers: d.consumers.map((c, i) => ({ ...c, w: e.consumers?.[i] ?? null })),
       ev: d.ev && { ...d.ev, w: e.ev, soc: e.ev_soc },
+      // With several wallboxes each car with what it drew; the charge level is kept for the first one only.
+      evs: this._raw?.evs && this._raw.evs.map((ev) => ({ ...ev, w: this._carW(e, ev.box), soc: ev.box ? null : e.ev_soc, schedule: null })),
     };
   }
 
@@ -1364,6 +1373,14 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       snapshot: d.snapshot, pv: d.sources.pv.map((p) => p.w), consumers: d.consumers.map((c) => c.w),
       ev: d.ev?.w ?? null, battery_soc: d.sources.battery?.soc ?? null, bank_soc: d.sources.balcony?.soc ?? null,
     };
+    // Several wallboxes: the hours count all cars in ev and the rest without them; live the snapshot knows only the first.
+    const evs = this._raw?.evs;
+    if (evs) {
+      const others = evs.reduce((a, e) => a + (e.box ? e.w || 0 : 0), 0);
+      live.ev = evs.reduce((a, e) => a + (e.w || 0), 0);
+      live.ev_boxes = Object.fromEntries(evs.filter((e) => e.box).map((e) => [e.box, e.w ?? 0]));
+      if (d.snapshot.rest != null) live.snapshot = { ...d.snapshot, rest: Math.max(0, d.snapshot.rest - others) };
+    }
     const v = idx.map((i) => { const e = i === h.now_index ? live : h.hours[i]; return e.snapshot || i === h.now_index ? get(e) ?? null : null; });
     const fc = idx.findIndex((i) => h.hours[i].kind === "forecast");
     const sel = idx.indexOf(this._idx ?? h.now_index);
@@ -1478,9 +1495,9 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     // Narrow screens and long lists: the smallest consumers move into one "Weitere" station.
     // The car only appears while it is plugged in (or draws power); without a plug reading it stays.
     // With several wallboxes each car its own station, named by its wallbox, in their order.
-    // An hour of the timeline has all cars as one sum.
-    const several = !!this._raw?.evs, many = several && !d.hour;
-    const shown = (many ? this._cars() : d.ev ? [d.ev] : []).filter((e) => e.connected !== false || e.w > 0);
+    // An hour of the timeline has each car with what it drew (hours from before that as their sum go to the first).
+    const several = !!this._raw?.evs, many = several && (!d.hour || !!d.evs);
+    const shown = (many ? (d.hour ? d.evs : this._cars()) : d.ev ? [d.ev] : []).filter((e) => e.connected !== false || e.w > 0);
     const fixed = shown.length + (s.rest != null ? 1 : 0);
     const cap = (vertical ? CAP.vertical : CAP.horizontal) - fixed;
     if (consumers.length > cap) {
@@ -1502,12 +1519,11 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       const plugged = ev.connected === true && !(w > 0);
       const pill = w > 0 ? t("pill.charging") : "", caption = [plugged ? t("st.plugged") : "", soc, waits].filter(Boolean).join(", ");
       const sub = [caption, pill].filter(Boolean).join(", "), label = many ? this._boxName(ev) : several ? t("n.car") : ev.name;
-      // The hours of the past count all cars together: a curve only while there is one.
       consumers.push({ k: ev.box ? `ev~${ev.box}` : "ev", id: ev.id, label, short: many ? label : t("n.wallbox"), sub, pill, caption, value: w, na: ev.w == null, icon: "car", c: "ev", pulse: true, keep: !!waits || plugged,
-        series: several ? null : this._series((e) => e.ev), lanes: origin(label, w, ev.w == null) });
+        series: this._series(several ? (e) => this._carW(e, ev.box) : (e) => e.ev), lanes: origin(label, w, ev.w == null) });
     }
     // The snapshot knows the first wallbox as the car; what the others draw is in the rest until here.
-    const others = many ? this._cars().reduce((a, e) => a + (e.box ? e.w || 0 : 0), 0) : 0;
+    const others = many && !d.hour ? this._cars().reduce((a, e) => a + (e.box ? e.w || 0 : 0), 0) : 0;
     if (s.rest != null && others) s = { ...s, rest: Math.max(0, s.rest - others) };
     if (s.rest != null) consumers.push({ k: "rest", label: t("n.rest"), short: t("n.restShort"), sub: t("st.noMeter"), value: s.rest, icon: "dots", c: "ink",
       series: this._series((e) => e.snapshot?.rest), lanes: origin(t("n.rest"), s.rest, false) });

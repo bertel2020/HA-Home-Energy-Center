@@ -78,6 +78,14 @@ def ev_pairs(conf: dict[str, Any]) -> list[tuple[str | None, str | None]]:
     return first + [(b.get(CONF_EV_ENERGY), b[CONF_EV_POWER]) for b in conf.get(CONF_WALLBOXES) or [] if b.get(CONF_EV_POWER)]
 
 
+def ev_boxes_at(conf: dict[str, Any], means: dict[str, Series], t: datetime) -> dict[str, float] | None:
+    """What each further wallbox drew in the hour, by its id (the first one is the rest of ``ev``);
+    None with a single wallbox or when none of them is known."""
+    got = {b["id"]: w for b in conf.get(CONF_WALLBOXES) or [] if b.get(CONF_EV_POWER)
+           and (w := _either(means, b.get(CONF_EV_ENERGY), b[CONF_EV_POWER], t, True)) is not None}
+    return got or None
+
+
 def _cars_at(conf: dict[str, Any], means: dict[str, Series], t: datetime, counters: bool) -> float | None:
     """What all wallboxes drew in the hour; None when none of them is known."""
     known = [w for meter, power in ev_pairs(conf) if (w := _either(means, meter, power, t, counters)) is not None]
@@ -429,6 +437,8 @@ def build_timeline(
         if t < current:
             inp, snap = past.get(t, (None, None))
             hours.append(_hour_entry(t, tz, "past", inp, snap if snap and snap.house is not None else None, price_at(t)))
+            if inp is not None and (boxes := ev_boxes_at(conf, means, t)):
+                hours[-1]["ev_boxes"] = boxes
             if from_power and t in from_power:
                 hours[-1]["from_power"] = from_power[t]
         elif t == current:
