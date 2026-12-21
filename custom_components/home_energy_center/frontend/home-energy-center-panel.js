@@ -302,7 +302,7 @@ button.stat{display:flex;flex-direction:column;align-items:stretch;justify-conte
 @media(max-width:600px){.chart:has(.bdl.up){margin-top:38px!important}.chart .bdl.up{top:-20px}}
 .chart .axis.pos{position:relative;display:block;height:16px}.chart .axis.pos span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .chart .axis.pos span.s{transform:none}.chart .axis.pos span.e{transform:translateX(-100%)}
-#tips{scroll-margin-top:calc(var(--hec-head) + 16px);margin:0 0 16px}#tips:focus{outline:none}.ptips .tc{background:color-mix(in srgb,var(--c) 6%,var(--card));box-shadow:var(--ha-card-box-shadow,0 1px 3px rgba(20,25,45,.08))}.tmore>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:14px;font-weight:600;color:var(--accent)}.tmore>summary::-webkit-details-marker{display:none}.tmore>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}.tmore>summary svg{transition:transform .15s}.tmore[open]>summary svg{transform:rotate(180deg)}.tmore>.tipcards{margin-bottom:4px}.phead{margin:0 0 16px}.phead .ph{margin:0;font-size:20px;font-weight:700;line-height:1.3;color:var(--ink)}@media (max-width:600px){.phead .ph{font-size:17px}}.phead .ps{margin:3px 0 0;font-size:14px;color:var(--mute)}
+#tips{margin:0 0 16px}:is(#tips,#apl,#bat,#bal,#evlog,#bi){scroll-margin-top:calc(var(--hec-head) + 16px)}#tips:focus{outline:none}.ptips .tc{background:color-mix(in srgb,var(--c) 6%,var(--card));box-shadow:var(--ha-card-box-shadow,0 1px 3px rgba(20,25,45,.08))}.tmore>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:14px;font-weight:600;color:var(--accent)}.tmore>summary::-webkit-details-marker{display:none}.tmore>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}.tmore>summary svg{transition:transform .15s}.tmore[open]>summary svg{transform:rotate(180deg)}.tmore>.tipcards{margin-bottom:4px}.phead{margin:0 0 16px}.phead .ph{margin:0;font-size:20px;font-weight:700;line-height:1.3;color:var(--ink)}@media (max-width:600px){.phead .ph{font-size:17px}}.phead .ps{margin:3px 0 0;font-size:14px;color:var(--mute)}
 
 .pleg{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 0;font-size:12px;color:var(--mute)}.pleg span{display:inline-flex;align-items:center;gap:5px}.pleg i{width:10px;height:10px;border-radius:2px}
 .carcols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:0 28px;align-items:start}
@@ -725,6 +725,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   disconnectedCallback() {
     for (const [target, type, fn] of this._globals || []) target.removeEventListener(type, fn);
     this._sheetHist = false;
+    this._hmQuit();
     if (this._unsub) this._unsub.then((u) => u()).catch(() => {});
     this._unsub = null;
     clearTimeout(this._timer);
@@ -1259,7 +1260,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       if (a === "close") this._closeSheet();
       else if (a === "more-info") this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: b.dataset.id }, bubbles: true, composed: true }));
       else if (a === "layout") this._setLayout(b.dataset.k);
-      else if (a === "goto") {
+      else if (a === "goto" && !this._dwFor(b.dataset)) {
         if (b.dataset.tab === this._tab) this._closeSheet();
         this._go(b.dataset.tab);
         if (b.dataset.wb != null) this._pickWb(b.dataset.wb);
@@ -1269,8 +1270,10 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       }
       else if (a === "nav") { if (this._stepSheet(Number(b.dataset.d))) this.shadowRoot.querySelector(`.sheet .snav[data-d="${b.dataset.d}"]`)?.focus({ preventScroll: true }); }
       else if (a === "ahead") this._openSheet(b.dataset.k);
-      else if (a === "dw") {
-        this._dwOpen(b.dataset.k, b);
+      // In the tile view a link to planning, car or balance opens that detail instead of the tab.
+      else if (a === "dw" || a === "goto") {
+        if (a === "goto" && b.dataset.tab === this._tab) this._closeSheet();
+        this._dwOpen(a === "dw" ? b.dataset.k : this._dwFor(b.dataset), b);
         if (b.dataset.wb != null) this._pickWb(b.dataset.wb);
         const to = b.dataset.to && this.shadowRoot.getElementById(b.dataset.to);
         if (b.dataset.to === "tips") { this._tipsOpen = true; to?.querySelector("details.tmore")?.setAttribute("open", ""); }
@@ -1660,6 +1663,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const $ = (id) => this.shadowRoot.getElementById(id);
     if (!$("msg")) return;
     const tab = this._tab;
+    if (tab !== "" || !this._tiles()) this._hmQuit(); // arranging only while the start page shows
     // No timeline yet (the first live message came before the data was ready): try again, at most every 30 s.
     const msg = this._data;
     if (!this._hist && !this._histLoading && msg?.loaded && msg.configured !== false && !document.hidden && Date.now() - this._histAt > 30000) this._loadHistory();
@@ -2677,7 +2681,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         if (home) acts.push(`<button type="button" class="btn" data-act="station" data-k="${esc(home.k)}">${tileIcon(home.icon)}${esc(home.label)}</button>`);
         if (ev) acts.push(`<button type="button" class="btn" data-act="goto" data-tab="auto"${this._raw?.evs ? ` data-wb="${esc(wb)}"` : ""}>${tileIcon("car")}${esc(t("sh.plan"))}</button>`);
       }
-      if (k === "bat" || k === "bal") acts.push(`<button type="button" class="btn" data-act="goto" data-tab="planen">${esc(t("sh.batOutlook"))}</button>`);
+      if (k === "bat" || k === "bal") acts.push(`<button type="button" class="btn" data-act="goto" data-tab="planen" data-dk="${k}">${esc(t("sh.batOutlook"))}</button>`);
     }
     if (id) acts.push(`<button type="button" class="btn" data-act="more-info" data-id="${esc(id)}">${uiIcon("history", 18)}${esc(t("sh.history"))}</button>`);
     // The shell is built once per opening, so its slide-in runs once; values update inside it.

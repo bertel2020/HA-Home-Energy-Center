@@ -12,6 +12,9 @@ const KEY = "home-energy-center-tiles"; // {order:{now,control,ahead:[ids]}, siz
 // fine small (S) and gains a wider chart or list at M. L spans two rows on wide screens only.
 const SIZES = { flow: "ml", car: "ml", ahead: "ml", src: "sm", use: "sm", hp: "sm", apl: "sm", surplus: "sm", next: "sm", price: "sm", today: "sm", tariff: "sm", charged: "sm" };
 const sizesOf = (id) => [...(SIZES[id.split(":")[0]] || "sm")];
+// Below this width of the start page the grid has two columns and L looks the same as M
+// (tiles.js: .hgrid, .ht.l). The choice is kept; the controls offer only what shows a difference.
+const NARROW = 720;
 
 const svg = (d) => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const GRIP = svg('<circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/>');
@@ -82,6 +85,7 @@ export const tilesEdit = (Base) => class extends Base {
   _hmGrid(secs) {
     const c = this._hmCfg(), ed = !!this._hmEdit;
     this._hmWire();
+    this._hmNarrow = (this.shadowRoot.getElementById("hm")?.clientWidth || 0) < NARROW;
     this._hmIds = {};
     const out = secs.map(([key, title, list]) => {
       const have = list.filter(([, h]) => h);
@@ -102,12 +106,14 @@ export const tilesEdit = (Base) => class extends Base {
   _hmTile(id, html, i, n, ed, c) {
     const sizes = sizesOf(id), def = (html.match(/^<article class="ht (s|m|l)/) || [])[1] || "s";
     const size = sizes.includes(c.size[id]) ? c.size[id] : def, hid = c.hidden.includes(id);
+    // What the controls offer and mark: on a narrow page an L tile shows as M and is offered as M.
+    const offer = this._hmNarrow ? sizes.filter((s) => s !== "l") : sizes, cur = this._hmNarrow && size === "l" ? "m" : size;
     let h = html.replace(/^<article class="ht (s|m|l)/, `<article data-tile="${esc(id)}" class="ht ${size}${hid && ed ? " hid" : ""}`);
     if (!ed) return h;
     const name = unesc((html.match(/<span class="htn">([^<]*)<\/span>/) || [])[1] || id);
     const ctl = `<div class="hed" role="group" aria-label="${esc(name)}">`
       + `<button type="button" class="hmv" data-ed="move" aria-label="${esc(t("home.ed.move", { name, i: i + 1, n }))}" aria-describedby="hmhint">${GRIP}</button>`
-      + (sizes.length > 1 ? `<div class="hsz" role="group" aria-label="${esc(t("home.ed.size"))}">${sizes.map((s) => `<button type="button" data-ed="size" data-s="${s}" aria-pressed="${s === size}" aria-label="${esc(`${t("home.ed.size")} ${t(`home.ed.${s}`)}`)}">${s.toUpperCase()}</button>`).join("")}</div>` : "")
+      + (offer.length > 1 ? `<div class="hsz" role="group" aria-label="${esc(t("home.ed.size"))}">${offer.map((s) => `<button type="button" data-ed="size" data-s="${s}" aria-pressed="${s === cur}" aria-label="${esc(`${t("home.ed.size")} ${t(`home.ed.${s}`)}`)}">${s.toUpperCase()}</button>`).join("")}</div>` : "")
       + (hid ? `<span class="hgone" aria-hidden="true">${esc(t("home.ed.hidden"))}</span>` : "")
       + `<button type="button" class="hhd" data-ed="hide" aria-pressed="${hid}" aria-label="${esc(t("home.ed.hide"))}" title="${esc(t(hid ? "home.ed.show" : "home.ed.hide"))}">${hid ? EYE_OFF : EYE}</button></div>`;
     // While arranging, the tile's own buttons (details, quick actions, rows) are out of reach.
@@ -171,6 +177,14 @@ export const tilesEdit = (Base) => class extends Base {
     this._hmSay(on ? `${t("home.ed.title")}. ${t("home.ed.hint")}` : t("home.ed.saved"));
   }
 
+  // Leaving the start page (another tab, the tab layout, the panel closed) ends the mode quietly:
+  // the next visit starts with the tiles as they are, not with the arranging bar.
+  _hmQuit() {
+    if (!this._hmEdit) return;
+    this._hmEdit = false;
+    this._hmDragEnd(true);
+  }
+
   // Listeners on the start page box, once per build of the shadow root (the box is new each time).
   _hmWire() {
     const box = this.shadowRoot.getElementById("hm"), signal = this._ac?.signal;
@@ -208,6 +222,12 @@ export const tilesEdit = (Base) => class extends Base {
       else if (e.key === " " || e.key === "Spacebar") { e.preventDefault(); this._hmToggle(id); }
     }, { signal });
     box.addEventListener("pointerdown", (e) => this._hmDown(e), { signal });
+    // Crossing the narrow width while arranging changes which sizes are offered.
+    const ro = new ResizeObserver(() => {
+      if (this._hmEdit && !box.hidden && box.clientWidth && (box.clientWidth < NARROW) !== this._hmNarrow) this._renderHome();
+    });
+    ro.observe(box);
+    signal?.addEventListener("abort", () => ro.disconnect());
     // Esc leaves the mode; first come an open drawer, sheet, notices or dialog, which close themselves.
     this.shadowRoot.addEventListener("keydown", (e) => {
       if (e.key !== "Escape" || !this._hmEdit) return;

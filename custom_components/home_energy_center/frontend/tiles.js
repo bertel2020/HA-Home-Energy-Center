@@ -30,7 +30,8 @@ export const HOME_STYLE = `
 .hth{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
 .hti{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:10px;color:color-mix(in srgb,var(--c) 80%,var(--ink));background:color-mix(in srgb,var(--c) 15%,var(--surface))}
 .hti svg{width:17px;height:17px}
-.htn{flex:1 1 6.5em;min-width:0;font-size:15px;font-weight:600;line-height:1.25;overflow-wrap:break-word;hyphens:auto;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+/* The title keeps its words whole where it can: the pill moves to a line of its own first. */
+.htn{flex:1 1 auto;min-width:0;font-size:15px;font-weight:600;line-height:1.25;overflow-wrap:break-word;hyphens:auto;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .htp{flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 8px;border-radius:99px;background:var(--surface-alt);color:var(--mute);font-size:12px;font-weight:500}
 .htp.on{background:color-mix(in srgb,var(--c) 16%,var(--surface));color:color-mix(in srgb,var(--c) 55%,var(--ink))}
 .htp.warn{background:var(--warn-soft);color:var(--warnc)}
@@ -312,9 +313,11 @@ export const tilesHome = (Base) => class extends tilesEdit(Base) {
   _hmToday() {
     const tot = this._hist?.totals?.today;
     if (!tot) return "";
-    const own = tot.self_sufficiency, num = (b, s) => `<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`;
-    const nums = [own != null ? num(pct(own * 100), t("home.own")) : "", num(this._kwh(tot.house_kwh), t("today.use")), num(this._kwh(tot.pv_kwh), t("n.sun")), tot.cost_eur != null ? num(this._money(tot.cost_eur), t("pt.cost")) : ""].join("");
-    return tile({ size: "m", c: "accent", ic: "history", title: t("today.title"), pill: t("tab.balance"), viz: `<div class="htnums">${nums}</div>${this._hmDayMix()}`, open: { act: "dw", k: "bilanz" } });
+    const own = tot.self_sufficiency;
+    const list = [own != null ? [pct(own * 100), t("home.own")] : null, [this._kwh(tot.house_kwh), t("today.use")], [this._kwh(tot.pv_kwh), t("n.sun")], tot.cost_eur != null ? [this._money(tot.cost_eur), t("pt.cost")] : null].filter(Boolean);
+    const nums = list.map(([b, s]) => `<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
+    // The figures sit outside the tile's button: its name carries them for screen readers.
+    return tile({ size: "m", c: "accent", ic: "history", title: t("today.title"), pill: t("tab.balance"), viz: `<div class="htnums">${nums}</div>${this._hmDayMix()}`, open: { act: "dw", k: "bilanz" }, label: list.map(([b, s]) => `${s} ${b}`).join(", ") });
   }
 
   // Today's house use by source, as one bar.

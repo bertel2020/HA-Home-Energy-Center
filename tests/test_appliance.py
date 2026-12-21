@@ -428,7 +428,7 @@ async def test_messages_go_to_the_phone_app_and_to_a_notify_entity(hass, freezer
     assert len(phone) == 1
     msg = phone[0].data
     assert msg["message"].startswith("Washer: start it now") and "100 % sun" in msg["message"]
-    assert msg["data"]["url"] == "/home-energy-center/planen" and msg["data"]["tag"].endswith("sensor.washer")
+    assert msg["data"]["url"] == "/home-energy-center/geraete" and msg["data"]["tag"].endswith("sensor.washer")
     # Done: the same tag replaces the message on the phone.
     hass.states.async_set("sensor.washer", "1000", {**WATT, "friendly_name": "Washer"})
     await coordinator.async_appliance_tick()

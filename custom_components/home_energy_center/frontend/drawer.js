@@ -42,6 +42,8 @@ export const DRAWER_STYLE = `
 .dwsub button:hover{border-color:var(--rule-strong);color:var(--ink)}.dwsub button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
 .dwsub button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .dwb{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px}
+/* Jump targets keep clear of the panel head (panel style); in the frame it does not cover them. */
+.dw :is(#tips,#apl,#bat,#bal,#evlog,#bi){scroll-margin-top:12px}
 /* One part at a time: the home battery and the balcony storage no longer share a row. */
 .dw .pgrid{grid-template-columns:minmax(0,1fr)!important}
 .dw[data-dk=plan] :is(#apl,#bat,#bal),.dw[data-dk=apl] :is(#phead,#tips,#ahead,#bat,#bal),
@@ -64,6 +66,13 @@ export const tilesDrawer = (Base) => class extends Base {
     const tab = this._tab;
     if (!this._tiles() || !FIRST[tab] || !this.shadowRoot.getElementById("msg")?.hidden) return null;
     return DETAILS[this._dkey]?.tab === tab ? this._dkey : FIRST[tab];
+  }
+
+  // The detail a link to a tab opens in the tile view (data-tab, data-dk for a part of planning),
+  // or null where the link keeps going to the tab.
+  _dwFor({ tab, dk }) {
+    if (!this._tiles() || !FIRST[tab]) return null;
+    return DETAILS[dk]?.tab === tab ? dk : FIRST[tab];
   }
 
   // The tab behind an address: /akku shows planning, an unknown one nothing of its own.
@@ -129,6 +138,7 @@ export const tilesDrawer = (Base) => class extends Base {
     const was = !wrap.hidden;
     wrap.hidden = !key;
     if (!key) {
+      this._dwSubK = null;
       this._syncModal();
       if (was && this._dwFrom) {
         const { el, k, wb } = this._dwFrom;
@@ -148,6 +158,14 @@ export const tilesDrawer = (Base) => class extends Base {
     const sub = wrap.querySelector(".dwsub");
     sub.hidden = parts.length < 2;
     this._put(sub, parts.length < 2 ? "" : parts.map((k) => `<button type="button" data-act="dw" data-k="${k}" aria-pressed="${k === key}">${esc(DETAILS[k].title(this))}</button>`).join(""));
+    // A phone shows only some of the parts: bring the chosen one into view once, not on every update.
+    // Parts may still come in after the frame opens (the timeline loads later): their list counts too.
+    const on = sub.querySelector("[aria-pressed=true]"), sk = `${key}|${parts}`;
+    const r = on && this._dwSubK !== sk && on.getBoundingClientRect(), b = sub.getBoundingClientRect();
+    if (r && b.width) {
+      this._dwSubK = sk;
+      if (r.left < b.left || r.right > b.right) sub.scrollLeft += r.left - b.left - 16;
+    }
     if (d.tab === "planen" && !parts.includes(key) && parts.length) { this._dkey = parts[0]; dw.dataset.dk = parts[0]; this._dwAddr(PATH[parts[0]]); }
     if (!was) this._dwTop();
     this._syncModal();

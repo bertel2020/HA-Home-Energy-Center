@@ -214,7 +214,7 @@ class ApplianceMixin:
         service = target.split(".", 1)[1]
         data: dict[str, Any] = {"message": message, "title": title}
         if service.startswith("mobile_app_"):
-            data["data"] = {"url": "/home-energy-center/planen", "clickAction": "/home-energy-center/planen", "tag": f"{DOMAIN}_{eid}"}
+            data["data"] = {"url": "/home-energy-center/geraete", "clickAction": "/home-energy-center/geraete", "tag": f"{DOMAIN}_{eid}"}
         await self._async_call("notify", service, data)
 
     # ------------------------------------------------------------------ planning

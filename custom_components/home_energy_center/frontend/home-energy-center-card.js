@@ -14,7 +14,7 @@ const TAG = "home-energy-center-card";
 const VIEWS = ["now", "car", "today", "next", "appliances"];
 const ALL = [...VIEWS, "tabs", "status", "source"];
 const PANEL = "/home-energy-center";
-const TARGET = { now: "", car: "/auto", today: "/bilanz", next: "/planen", status: "", appliances: "/planen" };
+const TARGET = { now: "", car: "/auto", today: "/bilanz", next: "/planen", status: "", appliances: "/geraete" };
 const TITLE = { now: "card.v.now", car: "card.v.car", today: "today.title", next: "next.title", status: "card.v.now", appliances: "ap.title" };
 // What a view is made of; each part can be hidden (hide: [...]). The header is the title row.
 const PARTS = { now: ["header", "lead", "split", "sources"], car: ["header", "soc", "plan", "controls"], today: ["header", "kpis", "own"], next: ["header", "events", "tip"], appliances: ["header", "buttons"], status: ["split"], source: [] };
