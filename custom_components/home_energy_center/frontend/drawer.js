@@ -1,7 +1,8 @@
 // The detail frame of the tile view (beta): a side panel on wide screens, a sheet from below on
 // narrow ones. It holds no content of its own: the sections of the tabs (#pl, #au, #bi) move into it
-// while it is open and back when it closes, so their render functions, handlers and the tab's
-// address (/planen, /auto, /bilanz) stay as they are. Back in the browser closes it.
+// while it is open and back when it closes, so their render functions and handlers stay as they are.
+// Every detail has its own address (PATH), so a reload, Back and Forward come back to it; Back in the
+// browser closes it.
 
 const q = new URL(import.meta.url).search;
 const { t } = await import(new URL(`./i18n.js${q}`, import.meta.url));
@@ -19,6 +20,10 @@ const DETAILS = {
 };
 // A tab's address without a tile chosen (a bookmark, a reload): its first detail.
 const FIRST = { planen: "plan", auto: "car", bilanz: "bilanz" };
+// The address of each detail. /planen, /auto and /bilanz are the tabs' own; the others exist for the
+// tile view only, the tab view shows their tab instead.
+const PATH = { car: "auto", plan: "planen", apl: "geraete", bat: "akku", bal: "solarbank", bilanz: "bilanz", tariff: "tarif" };
+const BY_PATH = Object.fromEntries(Object.entries(PATH).map(([k, p]) => [p, k]));
 const SECTION = { pl: "planen", au: "auto", bi: "bilanz" };
 const PLAN_KEYS = ["plan", "apl", "bat", "bal"];
 const ALL_PLAN = ["phead", "tips", "ahead", "apl", "bat", "bal"];
@@ -61,15 +66,39 @@ export const tilesDrawer = (Base) => class extends Base {
     return DETAILS[this._dkey]?.tab === tab ? this._dkey : FIRST[tab];
   }
 
+  // The tab behind an address: /akku shows planning, an unknown one nothing of its own.
+  _segTab(seg) { return BY_PATH[seg] ? DETAILS[BY_PATH[seg]].tab : seg; }
+
+  // Takes on the detail an address names. The tab view follows only the extra addresses
+  // (/tarif shows the tariff comparison), so its own tabs keep the view chosen there.
+  _dwSeg(seg) {
+    this._seg = seg;
+    const k = BY_PATH[seg];
+    if (!k || (!this._tiles() && FIRST[seg])) return;
+    this._dkey = k;
+    if (DETAILS[k].bview) this._bview = DETAILS[k].bview;
+    if (this._tiles()) return;
+    // Tab view: the tab's own address, scrolled to the part once it is drawn.
+    this._dwScroll = DETAILS[k].only?.[0] || null;
+    this._dwAddr(DETAILS[k].tab);
+  }
+
+  // Swaps the address of the current history entry, so Back still leaves the detail in one step.
+  _dwAddr(seg) {
+    this._seg = seg;
+    const prefix = this._route?.prefix, url = `${prefix}/${seg}`;
+    if (!prefix || location.pathname === url) return;
+    history.replaceState(history.state, "", url);
+    window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: true } }));
+  }
+
   // from: the tile button that opened it; focus goes back there when it closes.
   _dwOpen(key, from = null) {
     const d = DETAILS[key];
     if (!d) return;
     if (!this._dwKey()) this._dwFrom = { el: from, k: key, wb: from?.dataset?.wb };
-    this._dkey = key;
-    if (d.bview) this._bview = d.bview;
-    if (this._tab === d.tab) { this._update(); this._dwTop(); return; }
-    this._go(d.tab);
+    if (this._tab === d.tab) { this._dwSeg(PATH[key]); this._dwAddr(PATH[key]); this._update(); this._dwTop(); return; }
+    this._go(d.tab, PATH[key]);
     // Its own history entry: back closes it again instead of leaving the page.
     history.replaceState({ ...history.state, ecDw: true }, "");
     this._dwTop();
@@ -88,6 +117,10 @@ export const tilesDrawer = (Base) => class extends Base {
     const $ = (id) => this.shadowRoot.getElementById(id), wrap = $("dw");
     if (!wrap) return;
     const key = this._dwKey(), d = DETAILS[key], body = wrap.querySelector(".dwb");
+    const to = this._dwScroll && $(this._dwScroll);
+    if (this._tab !== "planen") this._dwScroll = null;
+    // Once the timeline is in too: the charts above the part would push it down again.
+    else if (to && !to.hidden && to.offsetParent && this._histAt && !this._histLoading) { this._dwScroll = null; requestAnimationFrame(() => to.scrollIntoView({ block: "start" })); }
     for (const [id, tab] of Object.entries(SECTION)) {
       const sec = $(id), inside = sec.parentElement === body;
       if (d?.tab === tab && !inside) body.append(sec);
@@ -115,7 +148,7 @@ export const tilesDrawer = (Base) => class extends Base {
     const sub = wrap.querySelector(".dwsub");
     sub.hidden = parts.length < 2;
     this._put(sub, parts.length < 2 ? "" : parts.map((k) => `<button type="button" data-act="dw" data-k="${k}" aria-pressed="${k === key}">${esc(DETAILS[k].title(this))}</button>`).join(""));
-    if (d.tab === "planen" && !parts.includes(key) && parts.length) { this._dkey = parts[0]; dw.dataset.dk = parts[0]; }
+    if (d.tab === "planen" && !parts.includes(key) && parts.length) { this._dkey = parts[0]; dw.dataset.dk = parts[0]; this._dwAddr(PATH[parts[0]]); }
     if (!was) this._dwTop();
     this._syncModal();
   }

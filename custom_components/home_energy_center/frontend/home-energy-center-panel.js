@@ -685,12 +685,17 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   // HA passes the route below the panel URL, e.g. {prefix: "/home-energy-center", path: "/bilanz"}.
   set route(route) {
     this._route = route;
-    let tab = (route?.path || "").split("/")[1] || "";
+    const seg = (route?.path || "").split("/")[1] || "", tab = this._segTab(seg);
     const known = [...TABS.map((t) => t[0]), "einstellungen"];
     // /home-energy-center/fluss: the overview without navigation, for wall tablets.
-    this._kioskRoute = tab === "fluss";
+    this._kioskRoute = seg === "fluss";
     this._syncKiosk();
-    this._setTab(known.includes(tab) ? tab : "");
+    if (!known.includes(tab)) { this._seg = ""; this._setTab(""); return; }
+    // Only a new address picks the detail (Back, Forward, a link): HA hands the same route on again.
+    const moved = seg !== this._seg, same = tab === this._tab && this._tabShown;
+    if (moved) this._dwSeg(seg);
+    this._setTab(tab);
+    if (moved && same) this._update();
   }
 
   connectedCallback() {
@@ -817,16 +822,19 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
 
   // ---------- navigation ----------
 
-  _go(tab) {
-    if (tab === this._tab) return;
-    const prefix = this._route?.prefix;
+  // seg: the address, when it is a detail's rather than the tab's own (/akku shows planning).
+  _go(tab, seg = tab) {
+    if (tab === this._tab && seg === this._seg) return;
+    const prefix = this._route?.prefix, same = tab === this._tab;
     if (prefix) {
       // The sheet's own entry makes way for the new page.
-      history[this._sheetHist ? "replaceState" : "pushState"](null, "", `${prefix}${tab ? `/${tab}` : ""}`);
+      history[this._sheetHist ? "replaceState" : "pushState"](null, "", `${prefix}${seg ? `/${seg}` : ""}`);
       this._sheetHist = false;
       window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
     }
+    this._dwSeg(seg);
     this._setTab(tab);
+    if (same) this._update();
   }
 
   _setTab(tab) {
@@ -1284,6 +1292,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       else if (a === "station") { if (b.closest(".sheet") && this._sheetK) (this._sheetTrail ??= []).push(this._sheetK); this._sheetK = b.dataset.k; this._renderSheet(); this.shadowRoot.querySelector(".sheet .sbd").scrollTop = 0; this.shadowRoot.querySelector(".sheet [data-act=close]")?.focus({ preventScroll: true }); }
       else if (a === "editgroup") { this._go("einstellungen"); this._settings.openGroup(b.dataset.g); }
       else if (a === "notices") { e.stopPropagation(); this._notices(true); }
+      else if (a === "bview" && this._dwKey()) this._dwOpen(b.dataset.k === "tariff" ? "tariff" : "bilanz");
       else if (a === "bview") { this._bview = b.dataset.k; this._renderPeriod(); this.shadowRoot.getElementById("bi").scrollIntoView({ block: "start" }); }
       else if (a === "tar-tile") { this._tarOpen = this._tarOpen === b.dataset.k ? null : b.dataset.k; this._renderTariff(); this.shadowRoot.querySelector(`#tariff [data-k="${this._tarOpen || b.dataset.k}"]`)?.focus({ preventScroll: true }); }
       else if (a === "tar-month") { this._tarMonth = this._tarMonth === b.dataset.k ? null : b.dataset.k; this._renderTariff(); this.shadowRoot.querySelector(`#tariff [data-act="tar-month"][data-k="${b.dataset.k}"]`)?.focus({ preventScroll: true }); }
