@@ -309,3 +309,10 @@ PRICE_UNITS: Final = {
 
 # Decisions of the charging automation kept for the panel ("why did it switch?").
 SCHEDULE_LOG_SIZE = 60
+
+# The settings that belong to one wallbox and its car: a further wallbox has its own of each
+# (the first one's are the flat keys). The weather and the grid's CO₂ are the house's, shared.
+EV_KEYS: Final = frozenset(
+    v for k, v in dict(globals()).items()
+    if k.startswith("CONF_EV_") and isinstance(v, str) and v not in ("ev_weather", "ev_co2")
+)

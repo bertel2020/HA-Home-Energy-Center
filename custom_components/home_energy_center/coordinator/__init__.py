@@ -27,31 +27,27 @@ from ..const import (
     CONF_EV_PHASE_SWITCH, SCHEDULE_STORE_VERSION, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS,
     CONF_EV_POWER, CONF_EV_SOC, CONF_FEED_IN_ENTITY, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_EV_CAPACITY_ENTITY,
     CONF_PRICE_ENTITY, CONF_PV_EXTRAS, CONF_STALE_MINUTES, DEFAULT_STALE_MINUTES, DOMAIN, REFRESH_COOLDOWN_S, STALE_CHECK_INTERVAL_S,
-    DEFAULT_BLIND_KWH, CONF_BATTERY_FAULT, CONF_BATTERY_TEMP, CONF_BALCONY_FAULT, CONF_BALCONY_INVERT, CONF_BALCONY_MODE,
+    CONF_BATTERY_FAULT, CONF_BATTERY_TEMP, CONF_BALCONY_FAULT, CONF_BALCONY_INVERT, CONF_BALCONY_MODE,
     CONF_BALCONY_OUTPUT, CONF_BALCONY_POWER, CONF_BALCONY_SOC, CONF_BALCONY_TEMP,
     CONF_BATTERY_GRID_CHARGE, CONF_BATTERY_LOCK, CONF_SWITCHED, COUNTERS_SAVE_S, COUNTERS_SHOW_S, SIGNAL_COUNTERS,
 )
 from ..bank import Smooth, Stepper, Watch as BankWatch
 from ..calibrate import ForecastLog
-from ..carstate import Consumption, Efficiency, Energy, Meter, PlugCounter, Reading
 from .. import notes
-from ..charger import Charger, Watch
 from ..counters import Counters
 from ..events import EventLog
-from ..gain import PlugLog
 from ..heating import LoadLog
 from ..longterm import LongTerm
 from ..source import Source
 from ..gridfee import GridFee
 from ..rates import Tariffs
-from ..sessions import SessionTracker
 from ..roles import all_pv, bank_power, bank_pv
-from ..homecontrol import LoadCap
 from ..spot import SpotHistory
 from ..model import Inputs, Snapshot, compute, cost_rate
 from .appliances import ApplianceMixin
 from .balcony import BalconyMixin
 from .base import BaseMixin
+from .box import async_load_car, car_sched, init_car_state, load_car_sched
 from .car import CarMixin
 from .charges import ChargesMixin
 from .common import _LOGGER
@@ -124,49 +120,19 @@ class HomeEnergyCenterCoordinator(
         self.source = Source(hass, self.async_update_listeners)  # the balance's counters from Zeitarchiv, where chosen
         self._tariff: tuple[Any, dict[str, Any]] | None = None  # the same for the tariff comparison
         self.spot_history = SpotHistory(hass)
-        # Charging scheduler: what the user asked for (stored) and what it did (memory only).
-        self._store: Store[dict[str, Any]] = Store(hass, SCHEDULE_STORE_VERSION, f"{DOMAIN}.ev_schedule")
-        # last_set: the mode this scheduler wrote last; restore: what to put back when it lets go.
-        # Settings: weekly plan, one-off date, no departure (free), minimum level, strategy, price limit, gentle; plus
-        # restore/last_set (charge mode) while it is in charge.
+        # Charging scheduler: what the user asked for (stored) and what it did (memory only); the car's
+        # keys (box.CAR_SCHED_DEFAULTS), and the house's, which only the first wallbox's schedule holds.
         self.sched: dict[str, Any] = {
-            "auto": False, "week": None, "days": {}, "free": False, "min_soc": None, "target": None, "strategy": "cheap", "hold": False, "price_cap": None,
-            # How to charge: off (hold), smart by "prefer" (once: "single"), or now at a "speed";
-            # "back" is the choice before "now", "plugged" whether the car was plugged in since.
-            "prefer": "cheap", "speed": "fast", "single": False, "back": None, "plugged": False,
-            "gentle": True, "restore": None, "last_set": None,
-            "paused_until": None, "log": [], "release_pending": None,
+            **car_sched(),
             "throttle_since": None,  # §14a: since when the grid operator throttles
-            "mode": "pv",  # the Energy Center's own charge mode, when it drives the wallbox itself
-            "foreign": None,  # {"what", "at"}: someone else switched the wallbox, the Energy Center keeps out
-            "refreshed_at": None,  # last time the Energy Center asked the car for fresh data
-            "restore_limit": None, "wrote_limit": None, "limit_at": None,  # the car's own limit while the Energy Center raised it
-            # Solar charging: the share of the smallest current that has to come from the sun (%),
-            # from which charge level the home battery may help the car (None: never), and the
-            # choice to start with when the car is plugged in ("last": keep it).
-            "pv_share": 100, "bat_help": None, "on_plug": "last",
-            # "Now" at a fixed current (A, with speed "fixed"), and for an amount instead of up to the
-            # goal: by_amount, amount_kwh, and the plug counter's value when the amount started.
-            "amps": None, "by_amount": False, "amount_kwh": 10.0, "amount_from": None,
-            # Without a charge level a goal in % becomes this amount from plugging in. "other_car":
-            # another car charges this time, the own car's level does not count; ends on unplugging.
-            "blind_kwh": DEFAULT_BLIND_KWH, "other_car": False,
-            "blind_unit": "kWh", "blind_km": 100,  # the goal without a level in km instead
-            # Charging losses: samples learned from the car's readings, or a loss in % set by hand.
-            "eff": [], "loss_fixed": None,
-            # Consumption learned from the own car's drives (at 15 °C), and where it left the last
-            # time it was unplugged: {"soc", "km", "at", "temp"}.
-            "cons": [], "left": None,
-            # Dry run beside another control (evcc): the Energy Center works out and logs what it would
-            # do, but switches nothing. dry_stats: since when, and how long it agreed with the wallbox.
-            "dry_run": False, "dry_stats": None,
+            # From which charge level the home battery may help the car (None: never).
+            "bat_help": None,
             # Home battery and switched devices: their automations, and what the Energy Center switched
             # and has to switch back ({key: {"entity", "prior", "at"}}).
             "house_bat_on": False, "house_dev_on": False, "house_hp_on": False, "house_set": {},
             "hp_why": None,  # why the heat pump is blocked or raised: sun, cheap, dear, throttle
             # What someone else took over ({key: entity}) and when a device went off ({entity: time}).
             "house_skip": {}, "house_switched": {},
-            "plug": None,  # PlugCounter: energy charged since the car was plugged in
             # Balcony battery: the Energy Center drives it (else a dry run), someone else set it
             # ({"what", "at"}: it keeps out), the mode it had before the Energy Center took over, and
             # the mode to leave it in ("keep", an option, None: the one before).
@@ -179,20 +145,15 @@ class HomeEnergyCenterCoordinator(
             # ({"from", "ap": {"n", "kwh"}, "hp": {"boost", "block"}}), and the Monday of the last one sent.
             "tally": None, "tally_prev": None, "report_sent": None,
         }
+        # The first wallbox's memory: the coordinator is that wallbox (further ones: box.Wallbox).
+        init_car_state(self, hass)
+        self.boxes: list[Any] = [self]
+        self.box_id = ""
         self._hp_counted: float | None = None  # monotonic time the heat pump was last counted
-        self._plug_seen: bool | None = None  # connected at the last update (memory only)
-        self._sched_hour: Any = None  # hour of that write
-        self._sched_wrote: float | None = None  # monotonic time of the last own write: a wallbox may report it late
-        self._last_why: str | None = None  # why of the last worked-out mode: "short" holds on until there is time to spare
         self._history_lock = asyncio.Lock()
         self._payload: dict[str, Any] | None = None  # built once per update, shared by all panels
-        self._sessions_saved = 0.0
-        self._sched_busy = False
         self._tick_hour: int | None = None
         self.events = EventLog()
-        self.sessions = SessionTracker()
-        self.plug_log = PlugLog()
-        self._sessions_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.ev_sessions")
         # Forecast and measured solar yield per hour, to tune the forecast to the own system.
         self.forecast_log = ForecastLog()
         self._forecast_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.forecast_log")
@@ -205,70 +166,15 @@ class HomeEnergyCenterCoordinator(
         self._counters_pending = False  # a write is due: asking again would push it out forever
         self._counters_shown: float | None = None
         self.stale_after_s = 60 * float(self.conf.get(CONF_STALE_MINUTES, DEFAULT_STALE_MINUTES))
-        # Own wallbox control: the solar control's memory and what was sent last (memory only).
-        self._charger = Charger()
-        self._charger_on: bool | None = None  # unknown after a start: sent again once
-        self._phase_sent: tuple[int, float] | None = None  # phases asked for and when: a wallbox may show it late
-        self._phase_tries = 0  # switches that did not take
-        self._phase_try_at: float | None = None  # when the last one did not
-        self._phase_stuck: float | None = None  # given up on switching phases until then
-        self._amps_tries: tuple[int, int] = (0, 0)  # current sent and how often without the wallbox taking it
-        self._amps_failed = 0  # calls in a row that could not set the current
-        self._amps_over = False  # the wallbox keeps a higher current than it was told
-        self._amps_over_since: float | None = None
-        self._amps_wanted: list[tuple[int, float]] = []  # wanted lately: a late report shows one of these
-        self._amps_paused: float | None = None  # a charge paused for its current: no new start right away
-        self._drive_lock = asyncio.Lock()  # held by a tick, so letting go waits for it
         self._bank_lock = asyncio.Lock()
-        self._cmd_fail: str | None = None  # "current", "start" or "stop": the wallbox did not take it
-        self._phase_wait: float | None = None  # waiting since then for the charge to stop before a switch
-        self._phase_hold: float | None = None  # it did not stop: no phase switch until then
-        self._watch = Watch()  # what the wallbox does after a command: someone else, or a car that takes nothing
-        self._stalled = False
-        self._fault: str | None = None  # the fault reported last, so a new one becomes an event once
-        self._drive_busy = False
-        self._goal: float | None = None  # the appointment's goal while the plan is in charge
-        # The car's charge level between two readings of its cloud (memory only).
-        self._energy = Energy()
-        self._plug = PlugCounter()
-        self._plug_saved = 0.0
-        self._soc_reading: Reading | None = None
-        self._plugged_at: Any = None  # when the car was plugged in, seen by this Energy Center
-        self._plug_soc: float | None = None  # the own car's last reading at that moment
-        self._eff: Efficiency | None = None  # learned charging losses, from sched["eff"]
-        self._meter = Meter()  # the wallbox's own meter as a record over time, when it has one
-        self._cons: Consumption | None = None  # consumption learned from drives, from sched["cons"]
-        self._plug_other = False  # another car was marked while plugged in this time
-        self._back = False  # plugged in again: the level it came back with is still to be learned
-        self._was_connected: bool | None = None
-        self._soc_seen: dict[str, tuple[float, Any]] = {}  # each source's value and since when
-        self._sched_state: str | None = None  # the plan's state as last worked out
-        self._calendar_fails = 0  # reads of the calendar that failed in a row
         self._issues_since = notes.Since()
         self._issues: dict[str, dict[str, str]] = {}  # the notes in the repairs shown now
         self._bank_issue: dict[str, dict[str, str]] = {}  # the balcony battery's note, shown now
-        self._car_busy = False
-        # Departures read from a calendar (memory only, read every 15 minutes).
-        self._calendar: list[dict[str, Any]] = []
         self._temps: list[tuple[Any, float]] = []  # hourly temperatures of the weather forecast, in °C
         self._temps_read: float | None = None
         self._day_highs: dict[Any, float] = {}  # local day -> highest temperature forecast for it, in °C
-        self._calendar_read: float | None = None
-        self._notified: tuple[str, float] | None = None  # the line sent last and when
-        # After a start: the plan's goal is memory only, so until the scheduler has run once a
-        # running charge is not stopped (memory only).
-        self._started = time.monotonic()
-        self._sched_ran = False
         self._ha_starting = not hass.is_running  # Home Assistant itself starts, not just a reload
-        self._beat: float | None = None  # when the current went to the wallbox last
-        self._failsafe: tuple[int, int] | None = None  # (timeout, current) the failsafe script got last
-        self._failsafe_try: float | None = None  # when it failed last: tried again after ten minutes
         self._report_failed = False  # events and notes could not be worked out: logged once
-        self._let_go = False  # the wallbox was left as the settings say: the Energy Center is done with it
-        # Dry run (memory only): what the Energy Center would have the wallbox do, what it does, and when last.
-        self._dry: dict[str, Any] | None = None
-        self._dry_real: dict[str, Any] | None = None
-        self._dry_t: float | None = None
         # Balcony battery (memory only): its forecast and when it was read, what the Energy Center would
         # set (dry run: nothing is sent) and the state shown in the panel.
         self._bank_fc: dict[Any, float] | None = None
@@ -284,9 +190,7 @@ class HomeEnergyCenterCoordinator(
         self._bank_let_go = False
         self._house_init()
         self._appliance_init()
-        self._load_cap = LoadCap()
         self._over_since: float | None = None
-        self._load_held: dict[str, Any] | None = None  # what the load limit holds the car back to
         self._shed_at = 0.0
 
     @property
@@ -315,31 +219,9 @@ class HomeEnergyCenterCoordinator(
         """Read the scheduler's settings; before the first refresh, so the first payload has them."""
         stored = await self._store.async_load()
         if isinstance(stored, dict):
-            self.sched.update({k: stored[k] for k in self.sched if k in stored})
-            # Version 1 had one time for every day.
-            if stored.get("ready_by") and not stored.get("week"):
-                self.sched["week"] = [{"t": stored["ready_by"], "goal": None, "unit": "%"}] * 7
-            # Up to version 3, one single one-off date; now one entry per date that differs from the week.
-            if isinstance(stored.get("once"), dict) and not stored.get("days"):
-                self._set_once(stored["once"])
-            if not isinstance(self.sched.get("days"), dict):
-                self.sched["days"] = {}
-            self._migrate_choice(stored)
-            self._plug = PlugCounter(self.sched.get("plug"))
-            # Entries about an outside target entity, which no longer exists.
-            self.sched["log"] = [e for e in self.sched.get("log") or [] if not (
-                e.get("k") in ("target", "own_target") or (e.get("k") == "pause" and e.get("what") == "target")
-                or (e.get("k") == "fail" and "target" in e))]
+            load_car_sched(self, stored)
             self._house_load()
-        # The target level lives in the Energy Center (its own number and the Auto page). A level from
-        # the setup, where it used to be set, becomes the own one once.
-        if self.sched.get("target") is None and self.conf.get(CONF_EV_TARGET) is not None:
-            self.sched["target"] = float(self.conf[CONF_EV_TARGET])
-            await self._store.async_save(self.sched)
-        done = await self._sessions_store.async_load()
-        if isinstance(done, dict):
-            self.sessions = SessionTracker(done.get("sessions"), done.get("current"))
-            self.plug_log = PlugLog(done.get("plug"))
+        await async_load_car(self, stored)
         fc = await self._forecast_store.async_load()
         if isinstance(fc, dict) and isinstance(fc.get("rows"), dict):
             source = fc.get("source")
