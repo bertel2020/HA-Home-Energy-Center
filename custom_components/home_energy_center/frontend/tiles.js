@@ -130,17 +130,18 @@ export const tilesHome = (Base) => class extends tilesEdit(Base) {
     const box = this.shadowRoot.getElementById("hm"), d = this._data, v = this._shown || d;
     const s = v?.snapshot;
     if (!s) { this._put(box, ""); return; }
+    if (!this._hmC) { this._pgLoad(); return; } // draws once the stored pages are here
     // The sheets read the station model; the map builds it only while it shows.
     const model = this._model = this._stations(this.clientWidth < 640, true);
     const { gridNa, stale } = this._liveState(d);
-    const hl = this._headline(s, "live");
-    const head = `<div class="hmhead"><h2>${esc(hl.text).replace(/\u0001(.*?)\u0002/g, `<em style="--c:var(--${hl.c})">$1</em>`)}</h2><ul class="kpis">${this._kpis(v, gridNa, "live", false)}</ul></div>`;
+    const hl = this._headline(s, "live"), page = this._pg();
+    const head = page ? `<h2 class="sr">${esc(page.name)}</h2>` : `<div class="hmhead"><h2>${esc(hl.text).replace(/\u0001(.*?)\u0002/g, `<em style="--c:var(--${hl.c})">$1</em>`)}</h2><ul class="kpis">${this._kpis(v, gridNa, "live", false)}</ul></div>`;
     const bad = (d.checks || []).filter((c) => (c.level === "warn" || c.level === "error") && c.id !== "grid_off");
     const banner = (stale ? `<div class="banner" role="status"><span><strong>${esc(t("banner.title"))}</strong> ${esc(t(s.estimated ? "banner.est" : "banner.none"))}</span></div>` : "")
       + (bad.length ? `<div class="banner" role="status"><span>${esc(t("chk.banner", { n: bad.length }))}</span><button type="button" class="lnk" data-act="notices">${esc(t("chk.open"))}</button></div>` : "");
     if (this._tarDue?.()) this._loadTariff();
-    // Each tile with a stable id: the order, size and visibility chosen in "Anpassen" hang on it.
-    // Those from "src:pv0" on start hidden (tiles-edit.js, OFF): another tile or its details say the same.
+    // Each tile with a stable id: the pages, order and size chosen in "Anpassen" hang on it.
+    // Those from "src:pv0" on are not on Start at first (tiles-edit.js, OFF): another tile or its details say the same.
     const src = model.sources.map((st) => [`src:${st.k}`, st]), store = ([, st]) => st.k === "bal" || st.k === "bat";
     this._put(box, head + banner + this._hmGrid([
       ["flow", this._hmFlow(model, s)], ...src.filter(store).map(([id, st]) => [id, this._hmStorage(st)]),

@@ -7,6 +7,7 @@
 const q = new URL(import.meta.url).search;
 const { t } = await import(new URL(`./i18n.js${q}`, import.meta.url));
 const { esc, uiIcon } = await import(new URL(`./ui.js${q}`, import.meta.url));
+const { PAGE_SEG } = await import(new URL(`./tiles-pages.js${q}`, import.meta.url));
 
 // What a tile opens: the tab, the sections shown of it, and where it is set up.
 const DETAILS = {
@@ -76,12 +77,13 @@ export const tilesDrawer = (Base) => class extends Base {
   }
 
   // The tab behind an address: /akku shows planning, an unknown one nothing of its own.
-  _segTab(seg) { return BY_PATH[seg] ? DETAILS[BY_PATH[seg]].tab : seg; }
+  _segTab(seg) { return seg.startsWith(`${PAGE_SEG}/`) ? "" : BY_PATH[seg] ? DETAILS[BY_PATH[seg]].tab : seg; }
 
   // Takes on the detail an address names. The tab view follows only the extra addresses
   // (/tarif shows the tariff comparison), so its own tabs keep the view chosen there.
   _dwSeg(seg) {
     this._seg = seg;
+    this._pgAddr(seg);
     const k = BY_PATH[seg];
     if (!k || (!this._tiles() && FIRST[seg])) return;
     this._dkey = k;
@@ -116,7 +118,7 @@ export const tilesDrawer = (Base) => class extends Base {
 
   _dwClose() {
     if (!this._dwKey()) return;
-    if (history.state?.ecDw) history.back(); else this._go("");
+    if (history.state?.ecDw) history.back(); else this._go("", this._pgSeg());
   }
 
   _dwTop() { const b = this.shadowRoot.querySelector(".dwb"); if (b) b.scrollTop = 0; }

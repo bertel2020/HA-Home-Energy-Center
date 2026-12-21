@@ -685,12 +685,13 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   // HA passes the route below the panel URL, e.g. {prefix: "/home-energy-center", path: "/bilanz"}.
   set route(route) {
     this._route = route;
-    const seg = (route?.path || "").split("/")[1] || "", tab = this._segTab(seg);
+    // Own pages of the tile view have two parts: /seite/<name>.
+    const [, first = "", page = ""] = (route?.path || "").split("/"), seg = first === "seite" && page ? `${first}/${page}` : first, tab = this._segTab(seg);
     const known = [...TABS.map((t) => t[0]), "einstellungen"];
     // /home-energy-center/fluss: the overview without navigation, for wall tablets.
     this._kioskRoute = seg === "fluss";
     this._syncKiosk();
-    if (!known.includes(tab)) { this._seg = ""; this._setTab(""); return; }
+    if (!known.includes(tab)) { this._dwSeg(""); this._setTab(""); return; }
     // Only a new address picks the detail (Back, Forward, a link): HA hands the same route on again.
     const moved = seg !== this._seg, same = tab === this._tab && this._tabShown;
     if (moved) this._dwSeg(seg);
@@ -918,17 +919,19 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     return t("hourRange", { day: t(`day.${this._dayKey(e.day)}`), h: e.hour });
   }
 
-  _toast(text, bad = false) {
+  // act: a button in the message, {label, run}, e.g. to undo.
+  _toast(text, bad = false, act = null) {
     this.shadowRoot.querySelector(".toast")?.remove();
     const el = document.createElement("div");
     el.className = bad ? "toast bad" : "toast";
     el.setAttribute("role", bad ? "alert" : "status");
-    el.innerHTML = `${uiIcon(bad ? "warn" : "check", 18)}<span>${esc(text)}</span>`;
+    el.innerHTML = `${uiIcon(bad ? "warn" : "check", 18)}<span>${esc(text)}</span>${act ? `<button type="button" class="tact">${esc(act.label)}</button>` : ""}`;
+    el.querySelector(".tact")?.addEventListener("click", () => { el.remove(); act.run(); });
     this.shadowRoot.appendChild(el);
-    // With unsaved settings the message goes above the save bar, not over its buttons.
-    const bar = this.shadowRoot.querySelector(".savebar")?.getBoundingClientRect();
+    // The message goes above the save bar of the settings or the bar of "Anpassen", not over their buttons.
+    const bar = this.shadowRoot.querySelector(".savebar,.hmfoot.on")?.getBoundingClientRect();
     if (bar?.height) el.style.bottom = `${Math.round(window.innerHeight - bar.top + 8)}px`;
-    setTimeout(() => el.remove(), bad ? 7000 : 3500);
+    setTimeout(() => el.remove(), bad || act ? 7000 : 3500);
   }
 
   // Kiosk look (route /fluss or full screen): no tabs, no settings, no tip bar.
@@ -1049,6 +1052,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         <span id="menu"></span>
         <a class="brand" href="#" data-tab="" aria-label="Home Energy Center">${LOGO("ec-logo-bg")}${wm}</a>
         <nav class="links" aria-label="${t("nav.label")}">${links}</nav>
+        <nav class="pgs" id="pgs" aria-label="${esc(t("pg.nav"))}" hidden></nav>
         <div class="ntc"><button type="button" class="nbtn" id="bell" aria-haspopup="true" aria-expanded="false" aria-controls="npanel">${uiIcon("bell", 19)}<span class="nbadge" id="nbadge" hidden></span></button><div class="npanel" id="npanel" hidden></div></div>
         <a class="nbtn tgear" href="#" data-tab="einstellungen" aria-label="${esc(t("settings"))}">${uiIcon("gear", 19)}</a>
       </header>
@@ -1203,12 +1207,13 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         this._go(a.dataset.tab);
       });
     }
+    this._pgWire(signal);
     $("bell").addEventListener("click", () => this._notices(!this._nOpen));
     $("npanel").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); this._notices(false); $("bell").focus(); } });
     this.shadowRoot.addEventListener("click", (e) => { if (this._nOpen && !e.composedPath().some((n) => n.classList?.contains("ntc"))) this._notices(false); }, { signal });
     // Menu links move to the bottom bar once the top one gets too narrow for them.
     const ro = (fn, el) => { const r = new ResizeObserver(fn); r.observe(el); this._ros.push(r); };
-    ro(() => { const c = this.clientWidth < 880; this.toggleAttribute("compact", c); if (c) this._navInset(); }, this);
+    ro(() => { const c = this.clientWidth < 880; this.toggleAttribute("compact", c); this._pgPlace(); if (c) this._navInset(); }, this);
     // The strip is drawn in pixels, so it follows the panel width.
     ro(() => { if (this._hist && this._data?.snapshot) this._renderTimeline(); }, this.shadowRoot.querySelector(".strip"));
     // The lane labels under "Today and tomorrow" sort themselves out again at another width.
@@ -1668,6 +1673,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const msg = this._data;
     if (!this._hist && !this._histLoading && msg?.loaded && msg.configured !== false && !document.hidden && Date.now() - this._histAt > 30000) this._loadHistory();
     $("se").hidden = tab !== "einstellungen";
+    this._pgBar();
     this._renderBell();
     this._renderCarDot();
     if (tab === "einstellungen") {
@@ -2143,7 +2149,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   _syncModal() {
     const sheet = this.shadowRoot.querySelector(".sheet"), on = !!sheet, dw = this.shadowRoot.getElementById("dw");
     // The detail frame of the tiles is modal too; a sheet opened from inside it goes on top of it.
-    this.shadowRoot.querySelectorAll("header,main,.bnav").forEach((el) => el.toggleAttribute("inert", on || (dw && !dw.hidden)));
+    this.shadowRoot.querySelectorAll("header,.pgs,main,.bnav").forEach((el) => el.toggleAttribute("inert", on || (dw && !dw.hidden)));
     dw?.toggleAttribute("inert", on);
     if (on) sheet.setAttribute("aria-modal", "true"); else sheet?.removeAttribute("aria-modal");
   }
