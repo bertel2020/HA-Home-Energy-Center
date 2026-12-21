@@ -1,0 +1,31 @@
+appliance_ready:
+  fields:
+    appliance:
+      required: true
+      selector:
+        entity:
+          domain: sensor
+    finish:
+      selector:
+        time:
+    within:
+      selector:
+        number:
+          min: 15
+          max: 2880
+          step: 15
+          unit_of_measurement: min
+appliance_start:
+  fields:
+    appliance:
+      required: true
+      selector:
+        entity:
+          domain: sensor
+appliance_cancel:
+  fields:
+    appliance:
+      required: true
+      selector:
+        entity:
+          domain: sensor

@@ -214,6 +214,7 @@ class ReportMixin:
             "groups": c.get(CONF_GROUPS, []),
             "ev": self._ev_payload(),
             "house": self._house_payload(),
+            "appliances": [self.appliance_view(e) for e in self.appliance_ids] or None,
             "surplus_w": self.surplus_w,
             "price": self.price_eur_kwh(),
             "feed_in": self.feed_in_eur_kwh(),

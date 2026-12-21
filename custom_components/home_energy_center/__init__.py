@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
+import voluptuous as vol
+
+from homeassistant.core import HomeAssistant, ServiceCall, callback
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.typing import ConfigType
@@ -17,15 +20,49 @@ from .coordinator import HomeEnergyCenterConfigEntry, HomeEnergyCenterCoordinato
 from .panel import async_register_panel, async_register_static, async_remove_panel
 from .websocket import async_register_websocket
 
-PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.NUMBER, Platform.SELECT, Platform.SENSOR, Platform.SWITCH]
+PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.NUMBER, Platform.SELECT, Platform.SENSOR, Platform.SWITCH]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Domain-wide setup: websocket commands and static files exist once."""
+    """Domain-wide setup: websocket commands, actions and static files exist once."""
     async_register_websocket(hass)
     await async_register_static(hass)
+    _async_register_actions(hass)
     return True
+
+
+APPLIANCE = vol.Schema({vol.Required("appliance"): cv.entity_id}, extra=vol.ALLOW_EXTRA)
+
+
+@callback
+def _async_register_actions(hass: HomeAssistant) -> None:
+    """Actions for the appliances with a start window, for automations, scripts and voice."""
+
+    def coordinator_for(call: ServiceCall) -> HomeEnergyCenterCoordinator:
+        eid = call.data["appliance"]
+        for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+            if eid in entry.runtime_data.appliance_ids:
+                return entry.runtime_data
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="not_an_appliance",
+                                     translation_placeholders={"entity_id": eid})
+
+    async def ready(call: ServiceCall) -> None:
+        await coordinator_for(call).async_appliance_ready(call.data["appliance"], call.data.get("finish"), call.data.get("within"))
+
+    async def start(call: ServiceCall) -> None:
+        await coordinator_for(call).async_appliance_start(call.data["appliance"])
+
+    async def cancel(call: ServiceCall) -> None:
+        await coordinator_for(call).async_appliance_cancel(call.data["appliance"])
+
+    hass.services.async_register(DOMAIN, "appliance_ready", ready, schema=vol.Schema({
+        vol.Required("appliance"): cv.entity_id,
+        vol.Exclusive("finish", "deadline"): cv.time,
+        vol.Exclusive("within", "deadline"): vol.All(vol.Coerce(float), vol.Range(min=1, max=2880)),
+    }))
+    hass.services.async_register(DOMAIN, "appliance_start", start, schema=APPLIANCE)
+    hass.services.async_register(DOMAIN, "appliance_cancel", cancel, schema=APPLIANCE)
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: HomeEnergyCenterConfigEntry) -> bool:

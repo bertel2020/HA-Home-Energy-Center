@@ -164,6 +164,57 @@
       },
       "pv_forecast_tomorrow": {
         "name": "PV-Prognose morgen"
+      },
+      "appliance_state": {
+        "name": "{appliance}",
+        "state": {
+          "off": "Aus",
+          "ready": "Bereit",
+          "planned": "Geplant",
+          "starting": "Startet",
+          "due": "Jetzt starten",
+          "failed": "Start fehlgeschlagen",
+          "running": "Läuft",
+          "done": "Fertig"
+        },
+        "state_attributes": {
+          "power_sensor": {
+            "name": "Leistungssensor"
+          },
+          "start_by": {
+            "name": "Start über"
+          },
+          "finish": {
+            "name": "Fertig bis"
+          },
+          "start": {
+            "name": "Start"
+          },
+          "end": {
+            "name": "Ende"
+          },
+          "solar_share": {
+            "name": "Sonnenanteil"
+          },
+          "late": {
+            "name": "Zu spät für die Frist"
+          },
+          "energy_kwh": {
+            "name": "Energie"
+          },
+          "programme_minutes": {
+            "name": "Programmdauer"
+          },
+          "programme_kwh": {
+            "name": "Energie des Programms"
+          },
+          "learnt_from_runs": {
+            "name": "Gelernt aus Läufen"
+          }
+        }
+      },
+      "appliance_start": {
+        "name": "{appliance}: Geplanter Start"
       }
     },
     "binary_sensor": {
@@ -265,6 +316,11 @@
       "ev_min_soc": {
         "name": "Auto: Mindest-Ladestand"
       }
+    },
+    "button": {
+      "appliance_ready": {
+        "name": "{appliance}: Bereit machen"
+      }
     }
   },
   "exceptions": {
@@ -273,6 +329,9 @@
     },
     "bank_not_controllable": {
       "message": "Dazu braucht es die Module, eine Abgabe-Vorgabe und eine Betriebsart mit einer manuellen Option."
+    },
+    "not_an_appliance": {
+      "message": "{entity_id} ist kein Gerät mit Startfenster im Home Energy Center."
     }
   },
   "issues": {
@@ -299,6 +358,46 @@
     "bank_foreign": {
       "title": "Balkonspeicher-Steuerung pausiert",
       "description": "{entity} wurde außerhalb des Home Energy Centers geändert, deshalb stellt das Home Energy Center den Balkonspeicher nicht mehr. Soll etwas anderes ihn steuern, beende die Steuerung im Home Energy Center (Karte des Balkonkraftwerks). Sonst schalte ab, was ihn geändert hat, etwa eine Automation oder die App des Speichers, und drücke auf dieser Karte auf Wieder übernehmen. Dann verschwindet der Hinweis."
+    }
+  },
+  "services": {
+    "appliance_ready": {
+      "name": "Gerät bereit",
+      "description": "Das Gerät ist beladen: Das Home Energy Center startet es in der sonnigsten oder günstigsten Zeit, sodass es zur Frist fertig ist.",
+      "fields": {
+        "appliance": {
+          "name": "Gerät",
+          "description": "Der Leistungssensor eines Geräts mit Startfenster."
+        },
+        "finish": {
+          "name": "Fertig bis",
+          "description": "Die Uhrzeit, zu der es fertig sein soll; die nächste, die noch Zeit für einen Lauf lässt. Ohne Angabe die Standardfrist des Geräts."
+        },
+        "within": {
+          "name": "Fertig in",
+          "description": "In wie vielen Minuten es fertig sein soll, statt einer Uhrzeit."
+        }
+      }
+    },
+    "appliance_start": {
+      "name": "Gerät jetzt starten",
+      "description": "Startet das Gerät sofort, egal was der Plan sagt.",
+      "fields": {
+        "appliance": {
+          "name": "Gerät",
+          "description": "Der Leistungssensor eines Geräts mit Startfenster."
+        }
+      }
+    },
+    "appliance_cancel": {
+      "name": "Gerät abbrechen",
+      "description": "Nimmt „bereit“ oder „geplant“ zurück: Das Gerät ist wieder aus.",
+      "fields": {
+        "appliance": {
+          "name": "Gerät",
+          "description": "Der Leistungssensor eines Geräts mit Startfenster."
+        }
+      }
     }
   }
 }

@@ -144,7 +144,35 @@
       },
       "pv_forecast_tomorrow": {
         "default": "mdi:weather-partly-cloudy"
+      },
+      "appliance_state": {
+        "default": "mdi:washing-machine",
+        "state": {
+          "running": "mdi:washing-machine",
+          "off": "mdi:washing-machine-off",
+          "failed": "mdi:washing-machine-alert",
+          "due": "mdi:gesture-tap-button"
+        }
+      },
+      "appliance_start": {
+        "default": "mdi:clock-start"
       }
+    },
+    "button": {
+      "appliance_ready": {
+        "default": "mdi:play-circle-outline"
+      }
+    }
+  },
+  "services": {
+    "appliance_ready": {
+      "service": "mdi:play-circle-outline"
+    },
+    "appliance_start": {
+      "service": "mdi:play"
+    },
+    "appliance_cancel": {
+      "service": "mdi:close-circle-outline"
     }
   }
 }

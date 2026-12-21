@@ -166,3 +166,243 @@ async def test_the_settings_of_appliances_are_checked(hass, hass_ws_client) -> N
     assert set((await errors(same))["errors"]) == {"ap~start~sensor.washer", "ap~start~sensor.dish"}
     assert (await errors({"sensor.washer": {"start": "switch.rod"}}, switched=["switch.rod"]))["errors"] == {"ap~start~sensor.washer": "duplicate"}
     assert (await save({"appliances": ["sensor.washer", "sensor.washer"]}))["errors"] == {"appliances": "duplicate"}
+
+
+# ---------------------------------------------------------------------------------------------- the run
+
+from datetime import UTC, datetime, timedelta
+
+from custom_components.home_energy_center.appliance import Job, finish_by, slots_from
+
+T0 = datetime(2026, 6, 1, 9, 40, tzinfo=UTC)
+
+
+def _at(minutes: float) -> datetime:
+    return T0 + timedelta(minutes=minutes)
+
+
+def test_ready_planned_started_running_done() -> None:
+    job = Job()
+    job.make_ready(T0, _at(480))
+    assert job.state == "ready"
+    assert job.place(T0, _at(90), {"sun": 1.0})
+    assert job.state == "planned" and job.start_at == _at(90)
+    assert job.tick(_at(60), 0.0, can_start=True) == []
+    assert job.tick(_at(90), 0.0, can_start=True) == ["start"] and job.state == "starting"
+    assert job.tick(_at(91), 2000.0, can_start=True) == ["running"]
+    job.tick(_at(121), 2000.0, True)  # half an hour at 2 kW
+    job.tick(_at(151), 3.0, True)  # low from here
+    assert job.wh == pytest.approx(2000.0, abs=1)
+    assert job.tick(_at(155), 3.0, True) == [] and job.state == "running"  # a pause, not the end
+    assert job.tick(_at(162), 3.0, True) == ["done"] and job.state == "done" and job.since == _at(151)
+    job.tick(_at(151 + 12 * 60), 0.0, True)
+    assert job.state == "off"  # forgotten after half a day
+
+
+def test_the_start_moves_with_the_forecast_until_it_is_close() -> None:
+    job = Job()
+    job.make_ready(T0, _at(480))
+    job.place(T0, _at(90), {"sun": 0.8})
+    assert job.place(_at(10), _at(120), {"sun": 0.9}) and job.start_at == _at(120)
+    assert not job.place(_at(110), _at(200), {"sun": 1.0})  # ten minutes before: it stays
+    job.start_now(_at(111))
+    assert job.start_at == _at(111) and job.fixed
+    assert not job.place(_at(111), _at(300), {"sun": 1.0})
+
+
+def test_no_power_after_the_start_and_no_way_to_start() -> None:
+    job = Job()
+    job.make_ready(T0, _at(480))
+    job.place(T0, T0, {})
+    job.tick(T0, 0.0, True)
+    assert job.tick(_at(2), 0.0, True) == [] and job.state == "starting"
+    assert job.tick(_at(3), 0.0, True) == ["failed"] and job.state == "failed"
+    assert job.tick(_at(30), 0.0, True) == [] and job.state == "failed"  # no second try
+    assert job.tick(_at(31), 500.0, True) == ["running"]  # started by hand after all
+    other = Job()
+    other.make_ready(T0, _at(480))
+    other.place(T0, _at(30), {})
+    assert other.tick(_at(30), 0.0, can_start=False) == ["due"] and other.state == "due"
+    assert other.tick(_at(45), 800.0, can_start=False) == ["running"]
+
+
+def test_started_by_hand_while_it_waits() -> None:
+    job = Job()
+    job.make_ready(T0, _at(480))
+    job.place(T0, _at(120), {})
+    assert job.tick(_at(5), 1800.0, True) == ["running"]
+
+
+def test_a_job_survives_a_restart() -> None:
+    job = Job()
+    job.make_ready(T0, _at(480))
+    job.place(T0, _at(90), {"sun": 0.5, "end": _at(250).isoformat()})
+    back = Job.from_dict(job.to_dict())
+    assert back == job
+    assert Job.from_dict({"state": "nonsense", "finish": "no date"}) == Job()
+
+
+def test_the_deadline_leaves_time_for_a_run() -> None:
+    assert finish_by(T0, 18, 3 * 3600) == T0.replace(hour=18, minute=0)
+    assert finish_by(T0, 11, 3 * 3600) == T0.replace(hour=11, minute=0) + timedelta(days=1)
+    assert finish_by(T0, 7, 3600) == T0.replace(hour=7, minute=0) + timedelta(days=1)
+
+
+def test_quarters_from_hours() -> None:
+    h = T0.replace(minute=0)
+    first, slots = slots_from([(h + timedelta(hours=1), 2000.0, 0.3), (h, 100.0, 0.2)], T0)
+    assert first == T0.replace(minute=30)  # 9:40 is in the quarter from 9:30
+    assert [s.surplus_w for s in slots] == [100.0, 100.0, 2000.0, 2000.0, 2000.0, 2000.0]
+    # A gap ends the slots; hours that begin later than now give none.
+    assert len(slots_from([(h, 1.0, 1.0), (h + timedelta(hours=2), 1.0, 1.0)], T0)[1]) == 2
+    assert slots_from([(h + timedelta(hours=1), 1.0, 1.0)], T0)[1] == []
+
+
+# ---------------------------------------------------------------------------------------------- in Home Assistant
+
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_capture_events, async_mock_service
+
+from custom_components.home_energy_center.const import DOMAIN as HEC
+
+WATT = {"unit_of_measurement": "W"}
+
+
+async def _appliances(hass, freezer):
+    freezer.move_to("2026-06-01 09:40:00+00:00")
+    hass.states.async_set("sensor.grid", "100", WATT)
+    hass.states.async_set("sensor.washer", "0", {**WATT, "friendly_name": "Washer"})
+    hass.states.async_set("sensor.dryer", "0", {**WATT, "friendly_name": "Dryer"})
+    hass.states.async_set("button.washer_start", "unknown")
+    hass.states.async_set("switch.dryer_plug", "on")
+    entry = MockConfigEntry(domain=HEC, data={}, options={
+        "grid_power": "sensor.grid", "appliances": ["sensor.washer", "sensor.dryer"],
+        "appliance_setup": {"sensor.washer": {"start": "button.washer_start"},
+                            "sensor.dryer": {"start": "switch.dryer_plug", "off_after": True, "minutes": 60, "kwh": 2.0}},
+    })
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = entry.runtime_data
+    # The forecast: no sun before 11:00 UTC, then 3 kW to spare.
+    hours = [{"t": f"2026-06-01T{h:02d}:00:00+00:00", "kind": "now" if h == 9 else "forecast", "price": 0.3,
+              "spare": 0.0 if h < 11 else 3000.0} for h in range(9, 21)]
+    result = {"hours": hours}
+
+    async def history(*_a, **_k):
+        coordinator._history = (None, None, result)
+        return result
+
+    coordinator.async_history = history
+    coordinator._history = (None, None, result)
+    return entry, coordinator
+
+
+async def test_an_appliance_waits_for_the_sun_starts_runs_and_ends(hass, freezer) -> None:
+    entry, coordinator = await _appliances(hass, freezer)
+    presses = async_mock_service(hass, "button", "press")
+    events = async_capture_events(hass, f"{HEC}_appliance")
+    reg = er.async_get(hass)
+    state_id = reg.async_get_entity_id("sensor", HEC, f"{entry.entry_id}_appliance_state_sensor.washer")
+    assert state_id and reg.async_get_entity_id("button", HEC, f"{entry.entry_id}_appliance_ready_sensor.washer")
+    assert hass.states.get(state_id).state == "off"
+
+    await hass.services.async_call(HEC, "appliance_ready", {"appliance": "sensor.washer", "finish": "18:00"}, blocking=True)
+    job = coordinator.appliance_job("sensor.washer")
+    assert job.state == "planned" and job.start_at.isoformat() == "2026-06-01T11:00:00+00:00"
+    assert job.plan["sun"] == 1.0 and job.plan["now_sun"] == 0.25  # now: 2 of 8 quarters reach the sun
+    await hass.async_block_till_done()
+    assert hass.states.get(state_id).state == "planned"
+
+    freezer.move_to("2026-06-01 11:00:10+00:00")
+    await coordinator.async_appliance_tick()
+    assert len(presses) == 1 and presses[0].data == {"entity_id": "button.washer_start"}
+    assert coordinator.appliance_job("sensor.washer").state == "starting"
+    hass.states.async_set("sensor.washer", "2000", WATT)
+    await coordinator.async_appliance_tick()
+    assert coordinator.appliance_job("sensor.washer").state == "running"
+    freezer.move_to("2026-06-01 12:00:10+00:00")
+    hass.states.async_set("sensor.washer", "2", WATT)
+    await coordinator.async_appliance_tick()
+    freezer.move_to("2026-06-01 12:11:00+00:00")
+    await coordinator.async_appliance_tick()
+    job = coordinator.appliance_job("sensor.washer")
+    assert job.state == "done" and job.wh == pytest.approx(2000, abs=5)
+    assert [e.data["type"] for e in events] == ["ready", "start", "running", "done"]
+    assert events[-1].data["kwh"] == pytest.approx(2.0, abs=0.01)
+
+
+async def test_a_socket_waits_off_fails_without_power_and_is_turned_off_after(hass, freezer) -> None:
+    _entry, coordinator = await _appliances(hass, freezer)
+    offs = async_mock_service(hass, "switch", "turn_off")
+    ons = async_mock_service(hass, "switch", "turn_on")
+    await coordinator.async_appliance_ready("sensor.dryer", within=60)  # too short for the sun: now
+    assert [c.data["entity_id"] for c in offs] == ["switch.dryer_plug"]  # off while it waits
+    job = coordinator.appliance_job("sensor.dryer")
+    assert job.state == "planned" and job.start_at <= datetime.fromisoformat("2026-06-01T09:45:00+00:00")
+    await coordinator.async_appliance_tick()
+    assert len(ons) == 1 and coordinator.appliance_job("sensor.dryer").state == "starting"
+    freezer.move_to("2026-06-01 09:44:00+00:00")
+    await coordinator.async_appliance_tick()
+    assert coordinator.appliance_job("sensor.dryer").state == "failed"
+    # Started by hand after all; when it ends, the socket goes off.
+    hass.states.async_set("sensor.dryer", "1500", WATT)
+    await coordinator.async_appliance_tick()
+    hass.states.async_set("sensor.dryer", "0", WATT)
+    freezer.move_to("2026-06-01 10:30:00+00:00")
+    await coordinator.async_appliance_tick()
+    freezer.move_to("2026-06-01 10:41:00+00:00")
+    await coordinator.async_appliance_tick()
+    assert coordinator.appliance_job("sensor.dryer").state == "done"
+    assert [c.data["entity_id"] for c in offs] == ["switch.dryer_plug"] * 2
+
+
+async def test_two_appliances_share_the_sun_and_the_plan_survives_a_reload(hass, freezer) -> None:
+    entry, coordinator = await _appliances(hass, freezer)
+    async_mock_service(hass, "switch", "turn_off")
+    await coordinator.async_appliance_ready("sensor.washer")  # 2 h at 500 W
+    await coordinator.async_appliance_ready("sensor.dryer")  # 1 h at 2 kW: the rest of the 3 kW does not cover it
+    washer, dryer = coordinator.appliance_job("sensor.washer"), coordinator.appliance_job("sensor.dryer")
+    assert washer.start_at.hour == 11
+    assert dryer.start_at.hour >= 11 and dryer.plan["sun"] == 1.0
+    assert not (washer.start_at <= dryer.start_at < washer.start_at + timedelta(hours=2)) or dryer.plan["sun"] == 1.0
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.appliance_job("sensor.washer") == washer
+    await entry.runtime_data.async_appliance_cancel("sensor.washer")
+    assert entry.runtime_data.appliance_job("sensor.washer").state == "off"
+
+
+async def test_an_unknown_appliance_is_refused(hass, freezer) -> None:
+    await _appliances(hass, freezer)
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(HEC, "appliance_start", {"appliance": "sensor.grid"}, blocking=True)
+
+
+async def test_the_dialog_sees_the_plan_before_it_is_made(hass, freezer, hass_ws_client) -> None:
+    client = await hass_ws_client(hass)  # signed in before the clock goes back to June
+    _entry, coordinator = await _appliances(hass, freezer)
+    await client.send_json_auto_id({"type": f"{HEC}/appliance", "appliance": "sensor.washer", "action": "preview", "finish": "18:00"})
+    msg = await client.receive_json()
+    v = msg["result"]
+    assert v["start"].startswith("2026-06-01T11:00") and v["sun"] == 1.0 and v["now_sun"] == 0.25
+    assert sum(q["run"] for q in v["quarters"]) == 8 and v["quarters"][6]["run"] and v["quarters"][6]["sun"] == 1.0
+    assert coordinator.appliance_job("sensor.washer").state == "off"  # nothing planned yet
+    await client.send_json_auto_id({"type": f"{HEC}/appliance", "appliance": "sensor.washer", "action": "ready", "within": 600})
+    msg = await client.receive_json()
+    assert msg["success"] and msg["result"]["state"] == "planned" and msg["result"]["start_at"].startswith("2026-06-01T11:00")
+    assert coordinator.payload()["appliances"][0]["state"] == "planned"
+    await client.send_json_auto_id({"type": f"{HEC}/appliance", "appliance": "sensor.grid", "action": "start"})
+    assert (await client.receive_json())["error"]["code"] == "not_found"
+
+
+def test_the_tip_for_big_appliances_is_left_out_while_all_are_planned() -> None:
+    from custom_components.home_energy_center.recommend import recommendations
+
+    hours = [{"kind": "now" if h == 9 else "forecast", "day": "2026-06-01", "hour": h, "surplus": 3000.0 if 11 <= h < 16 else 0.0,
+              "spare": 3000.0 if 11 <= h < 16 else 0.0, "t": f"2026-06-01T{h:02d}:00:00+00:00"} for h in range(9, 22)]
+    ids = lambda apps: [x["id"] for x in recommendations({"appliances": apps}, {"hours": hours}, None)]  # noqa: E731
+    assert "window" in ids(None)
+    assert "window" in ids([{"state": "planned"}, {"state": "off"}])
+    assert "window" not in ids([{"state": "planned"}, {"state": "running"}])

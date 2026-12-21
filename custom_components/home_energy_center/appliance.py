@@ -9,9 +9,12 @@ unit-tested.
 
 from __future__ import annotations
 
+import contextlib
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 import math
 from statistics import median
+from typing import Any
 
 QUARTER_S = 900
 # A run is power above this; a pause shorter than ``GAP_S`` (soaking, a heater cycling) belongs to it.
@@ -191,9 +194,170 @@ def best_start(program: Program, slots: list[Slot], latest: int) -> Plan | None:
 
 
 def take(program: Program, slots: list[Slot], index: int) -> list[Slot]:
-    """The slots with the surplus a planned run uses taken out, for the next appliance."""
+    """The slots with the surplus a planned run uses taken out, for the next appliance.
+
+    ``index`` may lie before the slots (a run that began earlier) or reach past them.
+    """
     out = [Slot(s.surplus_w, s.weight) for s in slots]
     for k, wh in enumerate(program.profile):
+        if not 0 <= index + k < len(out):
+            continue
         slot = out[index + k]
         slot.surplus_w = max(0.0, slot.surplus_w - wh * 3600 / QUARTER_S)
     return out
+
+
+# ---------------------------------------------------------------------------------------------- the run
+#
+# off      nothing to do
+# ready    loaded, with a deadline; no plan yet (no forecast)
+# planned  the start is set; in the last FIX_BEFORE before it, it no longer moves
+# starting the start was sent; the power must come within START_WAIT
+# due      no way to start it: the user was told to, and does
+# failed   the start was sent and nothing came; it stays so until the user acts
+# running  power is seen (also when someone started it by hand)
+# done     the power stayed low for GAP_S; back to off after DONE_KEEP
+
+START_WAIT = timedelta(minutes=3)
+FIX_BEFORE = timedelta(minutes=15)
+DONE_KEEP = timedelta(hours=12)
+WAITING = ("ready", "planned", "due", "failed")
+
+
+@dataclass(slots=True)
+class Job:
+    """One appliance's run, as the coordinator keeps it (and stores it across restarts)."""
+
+    state: str = "off"
+    finish: datetime | None = None  # the deadline
+    start_at: datetime | None = None  # the planned start
+    since: datetime | None = None  # when the state began
+    low_since: datetime | None = None  # running: since when the power is low
+    last: datetime | None = None  # running: the last reading counted
+    last_w: float | None = None  # and its power, which holds until the next one
+    wh: float = 0.0  # running and done: energy so far
+    plan: dict[str, Any] | None = None  # cost, sun share and so on of the planned start
+
+    def to_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {"state": self.state, "wh": round(self.wh, 1)}
+        if self.last_w is not None:
+            out["last_w"] = self.last_w
+        for key in ("finish", "start_at", "since", "low_since", "last"):
+            if (value := getattr(self, key)) is not None:
+                out[key] = value.isoformat()
+        if self.plan:
+            out["plan"] = self.plan
+        return out
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any] | None) -> Job:
+        data = data or {}
+        job = cls(state=data.get("state") if data.get("state") in (*WAITING, "off", "starting", "running", "done") else "off",
+                  wh=float(data.get("wh") or 0.0), plan=data.get("plan"),
+                  last_w=float(data["last_w"]) if isinstance(data.get("last_w"), (int, float)) else None)
+        for key in ("finish", "start_at", "since", "low_since", "last"):
+            if isinstance(value := data.get(key), str):
+                with contextlib.suppress(ValueError):
+                    setattr(job, key, datetime.fromisoformat(value))
+        return job
+
+    def _to(self, state: str, now: datetime) -> None:
+        self.state, self.since = state, now
+
+    def make_ready(self, now: datetime, finish: datetime) -> None:
+        """Loaded, to be done by ``finish``."""
+        self._to("ready", now)
+        self.finish, self.start_at, self.plan, self.wh, self.low_since, self.last, self.last_w = finish, None, None, 0.0, None, None, None
+
+    def cancel(self, now: datetime) -> None:
+        self._to("off", now)
+        self.finish = self.start_at = self.plan = self.low_since = self.last = self.last_w = None
+
+    def fail(self, now: datetime) -> None:
+        """The start could not even be sent."""
+        if self.state == "starting":
+            self._to("failed", now)
+
+    def start_now(self, now: datetime) -> None:
+        """The user wants it to start at once: planned for now, and fixed."""
+        if self.state in (*WAITING, "off", "done"):
+            if self.finish is None:
+                self.finish = now
+            self._to("planned", now)
+            self.start_at = now
+            self.plan = {**(self.plan or {}), "fixed": True}
+
+    @property
+    def fixed(self) -> bool:
+        return bool(self.plan and self.plan.get("fixed"))
+
+    def place(self, now: datetime, start_at: datetime, plan: dict[str, Any]) -> bool:
+        """A new plan; None changes once the start is close (or set by the user). Whether it changed."""
+        if self.state not in ("ready", "planned"):
+            return False
+        if self.state == "planned" and self.start_at is not None and (self.fixed or self.start_at - now <= FIX_BEFORE):
+            return False
+        if self.state == "planned" and self.start_at == start_at and self.plan == plan:
+            return False
+        if self.state != "planned":
+            self._to("planned", now)
+        self.start_at, self.plan = start_at, plan
+        return True
+
+    def tick(self, now: datetime, watts: float | None, can_start: bool) -> list[str]:
+        """Move on by what the power says and the clock. Returns what happened, for the coordinator to act on:
+        "start" (send the start), "due" (tell the user to start), "running", "failed", "done"."""
+        on = watts is not None and watts > ON_W
+        out: list[str] = []
+        if self.state in (*WAITING, "starting") and on:
+            self._to("running", now)
+            self.wh, self.low_since, self.last, self.last_w = 0.0, None, now, watts
+            return ["running"]
+        if self.state == "planned" and self.start_at is not None and self.start_at <= now:
+            self._to("starting" if can_start else "due", now)
+            out.append("start" if can_start else "due")
+        elif self.state == "starting" and self.since is not None and now - self.since >= START_WAIT:
+            self._to("failed", now)
+            out.append("failed")
+        elif self.state == "running":
+            if self.last is not None and self.last_w is not None:
+                self.wh += max(0.0, self.last_w) * max(0.0, (now - self.last).total_seconds()) / 3600
+            self.last, self.last_w = now, watts
+            if on:
+                self.low_since = None
+            elif self.low_since is None:
+                self.low_since = now
+            elif (now - self.low_since).total_seconds() >= GAP_S:
+                self._to("done", self.low_since)
+                self.low_since = self.last = self.last_w = None
+                out.append("done")
+        elif self.state == "done" and self.since is not None and now - self.since >= DONE_KEEP:
+            self.cancel(now)
+        return out
+
+
+def finish_by(now: datetime, hour: int, seconds: float) -> datetime:
+    """The next ``hour`` o'clock that leaves time for a run of ``seconds``, in ``now``'s time zone."""
+    at = now.replace(hour=hour, minute=0, second=0, microsecond=0)
+    while at - now < timedelta(seconds=seconds):
+        at += timedelta(days=1)
+    return at
+
+
+def slots_from(hours: list[tuple[datetime, float | None, float | None]], now: datetime) -> tuple[datetime, list[Slot]]:
+    """Quarter-hour slots from hourly values (start, surplus W, weight), from the quarter ``now`` is in.
+
+    Returns the start of the first slot and the slots; an hour without a surplus counts as none.
+    """
+    first = now.replace(minute=now.minute // 15 * 15, second=0, microsecond=0)
+    slots: list[Slot] = []
+    for start, surplus, weight in sorted(hours, key=lambda h: h[0]):
+        for q in range(4):
+            at = start + timedelta(minutes=15 * q)
+            if at >= first:
+                if slots and at != first + timedelta(minutes=15 * len(slots)):
+                    return first, slots  # a gap in the hours: plan only up to it
+                if not slots and at != first:
+                    return first, []
+                slots.append(Slot(surplus or 0.0, weight))
+    return first, slots

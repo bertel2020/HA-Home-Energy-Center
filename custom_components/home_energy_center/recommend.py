@@ -52,9 +52,12 @@ def recommendations(payload: dict[str, Any], history: dict[str, Any] | None, bal
     def tip(tid: str, c: str, prio: int, **p: Any) -> None:
         tips.append({"id": tid, "c": c, "prio": prio, "p": p})
 
-    # 1. When to run the big appliances.
+    # 1. When to run the big appliances; not while every appliance with a start window is planned or running already.
     win = best_window(hours)
-    if win:
+    apps = payload.get("appliances") or []
+    if apps and all(x["state"] not in ("off", "done") for x in apps):
+        pass
+    elif win:
         tip("window", "pv", 2, day=day_key(win["day"]), start=win["from"], end=win["to"], peak_w=round(win["peak"]))
     elif hours:
         tip("no_window", "grid", 5)

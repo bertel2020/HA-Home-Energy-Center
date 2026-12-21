@@ -48,6 +48,7 @@ from ..roles import all_pv, bank_power, bank_pv
 from ..homecontrol import LoadCap
 from ..spot import SpotHistory
 from ..model import Inputs, Snapshot, compute, cost_rate
+from .appliances import ApplianceMixin
 from .balcony import BalconyMixin
 from .base import BaseMixin
 from .car import CarMixin
@@ -74,6 +75,7 @@ class HomeEnergyCenterCoordinator(
     WallboxMixin,
     BalconyMixin,
     HouseMixin,
+    ApplianceMixin,
     LoadMixin,
     ReportMixin,
     DataUpdateCoordinator[Snapshot],
@@ -162,6 +164,9 @@ class HomeEnergyCenterCoordinator(
             # the mode to leave it in ("keep", an option, None: the one before).
             "bank_on": False, "bank_foreign": None, "bank_prior": None, "bank_fallback": None, "bank_mode_sent": None,
             "bank_release": False,  # switched off and not yet handed back
+            # Appliances with a start window: each one's run ({power sensor: Job.to_dict()}) and the
+            # programme learnt from its runs ({power sensor: {"profile", "seconds", "runs", "at"}}).
+            "appliances": {}, "appliance_programs": {},
         }
         self._plug_seen: bool | None = None  # connected at the last update (memory only)
         self._sched_hour: Any = None  # hour of that write
@@ -266,6 +271,7 @@ class HomeEnergyCenterCoordinator(
         self._bank_fail: str | None = None  # "mode" or "output": the last call failed
         self._bank_let_go = False
         self._house_init()
+        self._appliance_init()
         self._load_cap = LoadCap()
         self._over_since: float | None = None
         self._load_held: dict[str, Any] | None = None  # what the load limit holds the car back to
@@ -418,6 +424,8 @@ class HomeEnergyCenterCoordinator(
             self.hass.async_create_task(self.async_bank_tick(), eager_start=True)
         if self.house_battery_possible or self.house_devices_possible or self.sched.get("house_set"):
             self.hass.async_create_task(self.async_house_tick(), eager_start=True)
+        if self.appliance_ids:
+            self.hass.async_create_task(self.async_appliance_tick(), eager_start=True)
 
     @callback
     def _report(self) -> None:

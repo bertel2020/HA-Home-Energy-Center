@@ -306,6 +306,8 @@ async def async_setup_entry(
     if _has_car_switch(entry.runtime_data):
         entities.append(LastActionSensor(entry.runtime_data))
     entities += [PlanSensor(entry.runtime_data, d) for d in PLAN_SENSORS if d.needs(entry.runtime_data.conf)]
+    for eid in entry.runtime_data.appliance_ids:
+        entities += [ApplianceStateSensor(entry.runtime_data, eid), ApplianceStartSensor(entry.runtime_data, eid)]
     async_add_entities(entities)
 
 
@@ -537,3 +539,57 @@ class EvSolarShareSensor(CoordinatorEntity[HomeEnergyCenterCoordinator], SensorE
             "last_session_kwh": None if last is None else last["kwh"],
             "last_session_end": None if last is None else last["end"],
         }
+
+
+APPLIANCE_STATES = ["off", "ready", "planned", "starting", "due", "failed", "running", "done"]
+
+
+class _ApplianceEntity(CoordinatorEntity[HomeEnergyCenterCoordinator]):
+    """One appliance with a start window; named after it."""
+
+    _attr_has_entity_name = True
+
+    def __init__(self, coordinator: HomeEnergyCenterCoordinator, eid: str, key: str) -> None:
+        super().__init__(coordinator)
+        self._eid = eid
+        entry_id = coordinator.config_entry.entry_id
+        self._attr_unique_id = f"{entry_id}_appliance_{key}_{eid}"
+        self._attr_translation_key = f"appliance_{key}"
+        self._attr_translation_placeholders = {"appliance": coordinator.label_of(eid)}
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry_id)}, name=NAME, entry_type=DeviceEntryType.SERVICE)
+
+
+class ApplianceStateSensor(_ApplianceEntity, SensorEntity):
+    """Where the run stands: off, ready, planned, starting, start it yourself, failed, running, done."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = APPLIANCE_STATES
+
+    def __init__(self, coordinator: HomeEnergyCenterCoordinator, eid: str) -> None:
+        super().__init__(coordinator, eid, "state")
+
+    @property
+    def native_value(self) -> str:
+        return self.coordinator.appliance_job(self._eid).state
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        v = self.coordinator.appliance_view(self._eid)
+        plan = v["plan"] or {}
+        return {"power_sensor": self._eid, "start_by": v["start_how"], "finish": v["finish"], "start": v["start_at"],
+                "end": plan.get("end"), "solar_share": plan.get("sun"), "late": plan.get("late"), "energy_kwh": v["kwh"],
+                "programme_minutes": v["program"]["minutes"], "programme_kwh": v["program"]["kwh"], "learnt_from_runs": v["program"]["runs"]}
+
+
+class ApplianceStartSensor(_ApplianceEntity, SensorEntity):
+    """When the appliance is planned to start; unknown while nothing is planned."""
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(self, coordinator: HomeEnergyCenterCoordinator, eid: str) -> None:
+        super().__init__(coordinator, eid, "start")
+
+    @property
+    def native_value(self) -> Any:
+        job = self.coordinator.appliance_job(self._eid)
+        return job.start_at if job.state in ("planned", "starting", "due") else None

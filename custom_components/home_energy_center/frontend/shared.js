@@ -122,6 +122,18 @@ export const shared = (Base) => class extends Base {
       const at = new Date(lastEnd), k = at.getTime();
       if (k > Date.now() && k <= ms(end)) add(0, "ev", t("next.ev"), (this._sameDay(at, new Date()) ? "" : `${t("dayl.tomorrow")} `) + at.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone: this._haTz() }), k);
     }
+    // Appliances with a start window: planned starts, ones to start by hand, the end of a run.
+    const until = ms(end) + 3600e3, clock = (k) => {
+      const at = new Date(k);
+      return (this._sameDay(at, new Date()) ? "" : `${t("dayl.tomorrow")} `) + at.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone: this._haTz() });
+    };
+    for (const x of d.appliances || []) {
+      const at = x.state === "running" && x.since ? Date.parse(x.since) + x.program.minutes * 6e4
+        : (x.state === "planned" || x.state === "due") && x.start_at ? Math.max(Date.now(), Date.parse(x.start_at)) : null;
+      if (at == null || at > until) continue;
+      const key = x.state === "running" ? "next.apEnd" : x.start_how === "notify" || x.state === "due" ? "next.apYou" : "next.apStart";
+      add(0, "dev", t(key, { n: x.name }), at - Date.now() < 6e4 ? t("now") : clock(at), at);
+    }
     return out.sort((a, z) => a.key - z.key).slice(0, 4);
   }
 

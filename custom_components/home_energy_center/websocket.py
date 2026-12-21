@@ -14,7 +14,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.const import ATTR_DEVICE_CLASS, ATTR_UNIT_OF_MEASUREMENT
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import config_validation as cv, entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .archive import archive_state, set_recorded
@@ -22,7 +22,7 @@ from .config_flow import clean, full_schema, validate
 from .const import (
     LIMIT_SETTINGS, WS_LIMIT,
     CONF_EV_MODE_ENTITY, CONF_FORECAST_SOURCES, CONF_APPLIANCE_SETUP, CONF_PV_EXTRAS, CONF_SWITCH_DEVICES, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_ARCHIVE, WS_ARCHIVE_SET, WS_BALANCE, WS_BALANCE_DAY, WS_BALANCE_PERIOD, WS_BALANCE_YEARS, WS_CONFIG, WS_TARIFF,
-    WS_BANK, WS_CONFIG_SET, WS_HOUSE, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_FORECAST, WS_HISTORY, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST,
+    WS_BANK, WS_CONFIG_SET, WS_HOUSE, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_FORECAST, WS_HISTORY, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST, WS_APPLIANCE,
 )
 from .coordinator.common import CALL_TIMEOUT_S
 from .history import async_dashboard_sources, async_forecast_status
@@ -36,6 +36,7 @@ from .counters import EUR, KWH
 def async_register_websocket(hass: HomeAssistant) -> None:
     """Register commands once per Home Assistant start."""
     websocket_api.async_register_command(hass, ws_subscribe)
+    websocket_api.async_register_command(hass, ws_appliance)
     websocket_api.async_register_command(hass, ws_history)
     websocket_api.async_register_command(hass, ws_ev_control)
     websocket_api.async_register_command(hass, ws_ev_schedule)
@@ -603,3 +604,38 @@ async def ws_suggest(
     if sources := await async_dashboard_sources(hass):
         config[CONF_FORECAST_SOURCES] = sources
     connection.send_result(msg["id"], {"config": config})
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): WS_APPLIANCE,
+    vol.Required("appliance"): str,
+    vol.Required("action"): vol.In(("preview", "ready", "start", "cancel")),
+    vol.Exclusive("finish", "deadline"): cv.time,
+    vol.Exclusive("within", "deadline"): vol.All(vol.Coerce(float), vol.Range(min=1, max=2880)),
+})
+@websocket_api.async_response
+async def ws_appliance(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """An appliance with a start window: what "ready" would plan, ready, start now, cancel.
+
+    Open to every user, like the appliance's button entity: whoever loads the machine sets it going.
+    """
+    coordinator = _coordinator(hass)
+    if coordinator is None:
+        connection.send_error(msg["id"], "not_loaded", "Home Energy Center is not loaded")
+        return
+    eid, action = msg["appliance"], msg["action"]
+    if eid not in coordinator.appliance_ids:
+        connection.send_error(msg["id"], "not_found", f"{eid} is not an appliance with a start window")
+        return
+    if action == "preview":
+        connection.send_result(msg["id"], await coordinator.async_appliance_preview(eid, msg.get("finish"), msg.get("within")))
+        return
+    if action == "ready":
+        await coordinator.async_appliance_ready(eid, msg.get("finish"), msg.get("within"))
+    elif action == "start":
+        await coordinator.async_appliance_start(eid)
+    else:
+        await coordinator.async_appliance_cancel(eid)
+    connection.send_result(msg["id"], coordinator.appliance_view(eid))

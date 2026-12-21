@@ -105,7 +105,7 @@ export const BASE_STYLE = `
   --shadow:0 1px 2px rgba(19,28,23,.06),0 1px 1px rgba(19,28,23,.04);--lift:0 6px 16px -6px rgba(19,28,23,.16),0 2px 6px rgba(19,28,23,.05);
   --sans:'IBM Plex Sans',system-ui,sans-serif;
   --pv:var(--ec-solar-color,#f2b705);--pv2:#C9702A;--pv3:#7A8F3A;--pvx:#9AA396;--grid:var(--energy-grid-consumption-color,#488fc2);--ret:var(--ec-return-color,#c2417a);
-  --use:var(--ec-consumer-color,#D2604A);--gl:0%;--bkw:var(--ec-balcony-color,#f57c00);--bat:var(--ec-battery-color,#1fa89a);--bat-in:var(--bat);--ev:var(--ec-ev-color,#43a047);
+  --use:var(--ec-consumer-color,#D2604A);--gl:0%;--bkw:var(--ec-balcony-color,#f57c00);--bat:var(--ec-battery-color,#1fa89a);--bat-in:var(--bat);--ev:var(--ec-ev-color,#43a047);--dev:var(--ec-appliance-color,#7e57c2);
   --ev-ink:color-mix(in srgb,var(--ev) 62%,var(--ink));
   --bg:var(--page);--idle:color-mix(in srgb,var(--mute) 45%,var(--bg));--r:14px;--ln-dim:.2;
   background:var(--page);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
@@ -114,7 +114,7 @@ export const BASE_STYLE = `
   --ink:#E8ECE4;--mute:#9FAC9B;--faint:#8D998F;--accent:#4FC3AE;--accent-ink:#0E1512;--accent-soft:#173430;
   --warnc:#D4B65E;--warn-soft:#332B14;--ok:#6FCB88;--danger:#E28A85;--danger-soft:#3A1E1C;--ret:var(--ec-return-color,#e07aa8);
   --ln-dim:.34;--shadow:0 1px 2px rgba(0,0,0,.35);--lift:0 8px 20px -6px rgba(0,0,0,.6),0 2px 6px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.045);
-  --use:var(--ec-consumer-color,#F08A73);--gl:22%;color-scheme:dark}
+  --use:var(--ec-consumer-color,#F08A73);--gl:22%;--dev:var(--ec-appliance-color,#a68ae0);color-scheme:dark}
 /* The other two colour schemes of the Zeitarchiv app, so both read as one family whichever is picked.
    "home_assistant" follows HA's core tokens, "modern" is cool slate with cobalt. The energy colours stay. */
 :host([scheme=home_assistant]:not([dark])){

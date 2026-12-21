@@ -164,6 +164,57 @@
       },
       "pv_forecast_tomorrow": {
         "name": "Solar forecast tomorrow"
+      },
+      "appliance_state": {
+        "name": "{appliance}",
+        "state": {
+          "off": "Off",
+          "ready": "Ready",
+          "planned": "Planned",
+          "starting": "Starting",
+          "due": "Start it now",
+          "failed": "Start failed",
+          "running": "Running",
+          "done": "Done"
+        },
+        "state_attributes": {
+          "power_sensor": {
+            "name": "Power sensor"
+          },
+          "start_by": {
+            "name": "Started by"
+          },
+          "finish": {
+            "name": "Done by"
+          },
+          "start": {
+            "name": "Start"
+          },
+          "end": {
+            "name": "End"
+          },
+          "solar_share": {
+            "name": "Solar share"
+          },
+          "late": {
+            "name": "Too late for the deadline"
+          },
+          "energy_kwh": {
+            "name": "Energy"
+          },
+          "programme_minutes": {
+            "name": "Programme length"
+          },
+          "programme_kwh": {
+            "name": "Programme energy"
+          },
+          "learnt_from_runs": {
+            "name": "Learnt from runs"
+          }
+        }
+      },
+      "appliance_start": {
+        "name": "{appliance}: Planned start"
       }
     },
     "binary_sensor": {
@@ -265,6 +316,11 @@
       "ev_min_soc": {
         "name": "Car: Minimum charge level"
       }
+    },
+    "button": {
+      "appliance_ready": {
+        "name": "{appliance}: Ready"
+      }
     }
   },
   "exceptions": {
@@ -273,6 +329,9 @@
     },
     "bank_not_controllable": {
       "message": "Needs the modules, an output setpoint and a mode select with a manual option."
+    },
+    "not_an_appliance": {
+      "message": "{entity_id} is not an appliance with a start window in the Home Energy Center."
     }
   },
   "issues": {
@@ -299,6 +358,46 @@
     "bank_foreign": {
       "title": "Balcony battery control paused",
       "description": "{entity} was changed outside the Home Energy Center, so the Home Energy Center no longer sets the balcony battery. If something else should keep control, switch the control off in the Home Energy Center (balcony card). Otherwise turn off whatever changed it, such as an automation or the battery's app, and press Take over again on that card. The note goes away then."
+    }
+  },
+  "services": {
+    "appliance_ready": {
+      "name": "Appliance ready",
+      "description": "The appliance is loaded: the Home Energy Center starts it in the sunniest or cheapest time so that it is done by the deadline.",
+      "fields": {
+        "appliance": {
+          "name": "Appliance",
+          "description": "The power sensor of an appliance with a start window."
+        },
+        "finish": {
+          "name": "Done by",
+          "description": "The time it should be done by; the next such time that leaves room for a run. Without it, the appliance's default."
+        },
+        "within": {
+          "name": "Done within",
+          "description": "Minutes from now it should be done in, instead of a time."
+        }
+      }
+    },
+    "appliance_start": {
+      "name": "Start appliance now",
+      "description": "Starts the appliance at once, whatever the plan says.",
+      "fields": {
+        "appliance": {
+          "name": "Appliance",
+          "description": "The power sensor of an appliance with a start window."
+        }
+      }
+    },
+    "appliance_cancel": {
+      "name": "Cancel appliance",
+      "description": "Takes back ready or planned: the appliance is off again.",
+      "fields": {
+        "appliance": {
+          "name": "Appliance",
+          "description": "The power sensor of an appliance with a start window."
+        }
+      }
     }
   }
 }
