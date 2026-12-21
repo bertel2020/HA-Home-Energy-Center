@@ -4,6 +4,19 @@
 
 ### Neu
 
+- **Geräte mit Startfenster** (Waschmaschine, Spülmaschine, Trockner): bereit melden, Frist sagen, das Home Energy Center startet zur sonnigsten, günstigsten oder saubersten Zeit davor
+  - Bereit melden über den Dialog *Bereit machen* im Reiter Planen (Frist wählen, Start, Ende, Kosten und Sonnenanteil im Vergleich zu jetzt sofort sehen), die Taste je Gerät, eine Startfreigabe oder die Aktion `appliance_ready`; `appliance_start` und `appliance_cancel` starten sofort oder nehmen zurück
+  - Start über Fernstart-Taste, Steckdose oder Skript, sonst als Nachricht „jetzt starten“; „läuft“, „fertig“ und „Start fehlgeschlagen“ erkennt es am Leistungssensor, auch über einen Neustart hinweg
+  - Das Programm lernt es aus den Läufen der letzten 30 Tage, bis dahin gelten Dauer und Energie von Hand; mehrere Geräte teilen sich die Sonne
+  - Je Gerät ein Zustands- und ein Startzeit-Sensor, die Taste *Bereit machen* und das Ereignis `home_energy_center_appliance`
+  - Nachrichten an eine Notify-Entität, die Home-Assistant-App auf dem Handy (mit Sprung in den Reiter Planen) oder die Benachrichtigungen in Home Assistant: jetzt starten, Start fehlgeschlagen, fertig mit kWh
+  - Im Reiter Planen die Karte „Geräte“, geplante Starts in „Als Nächstes“ und je Gerät eine Spur unter der Vorschau „Heute und morgen“; der Tipp für große Geräte entfällt, solange alle geplant sind
+  - An einem Tag mit geplantem Lauf rechnet die Hausprognose mit dem Lauf statt mit dem üblichen Verbrauch des Geräts; Hausakku, Netz und Kosten der Vorschau rechnen damit
+  - Dashboard-Karte: neue Ansicht `appliances` mit denselben Knöpfen und demselben Dialog, auch als Reiter
+- **Netzentgelt nach Uhrzeit (§14a EnWG, Modul 3)**: Arbeitspreise für Hoch-, Standard- und Niedertarif, Zeitfenster, Quartale und „Gilt ab“ unter Einstellungen, Tarif
+  - Der Unterschied zum Standard kommt je Viertelstunde auf den Strompreis: Preis von jetzt, Kostenzähler, Bilanz, Verlauf, Vorschau und Tarifvergleich
+  - Auch ein fester Tarif ändert sich damit nach der Uhrzeit: Auto, Netzladen des Hausakkus und Geräte planen in den Niedertarif
+  - Die Prüfung lehnt überlappende Zeitfenster, Fenster ohne Länge und fehlende Preise ab
 - **Karte fürs Dashboard** (`custom:home-energy-center-card`): Energie jetzt, Auto, Heute bisher oder Als Nächstes, mit denselben Sätzen wie im Panel; ein Tipp öffnet die passende Seite
   - Die Auto-Ansicht hat die Kacheln *Aus*, *Intelligent* und *Sofort* (umschalten nur Admins, beim ersten Mal mit Rückfrage)
   - Baukasten: mehrere Ansichten als Reiter in einer Karte, jedes Teil einzeln ausblendbar, Quellen wählbar, Reiter und Quellen im Editor per Ziehen sortierbar; dazu zwei kleine Ansichten, nur der Satz zur Lage oder ein einzelner Wert (PV, Balkonkraftwerk, Akku, Netz, Auto) als Kachel
