@@ -529,7 +529,7 @@ function chargerNote(P, m) {
     const btn = m.admin ? ` <button type="button" class="lnk" data-act="takeover">${esc(t("x.foreign.btn"))}</button>` : "";
     out += `<p class="xauto hand">${uiIcon("info", 16)}<span><b>${esc(t("x.foreign.head"))}</b> ${esc(t("x.foreign.text", { what: t(`x.what.${ch.foreign.what}`), at: m.tm(ch.foreign.at) }))}${btn}</span></p>`;
   } else if (ch.stalled) {
-    out += `<p class="xauto hand">${uiIcon("info", 16)}<span><b>${esc(t("x.stall.head"))}</b> ${esc(t("x.stall.text"))}${ch.fault ? "" : status}</span></p>`;
+    out += `<p class="xauto hand" id="xstall" tabindex="-1">${uiIcon("info", 16)}<span><b>${esc(t("x.stall.head"))}</b> ${esc(t("x.stall.text"))}${ch.fault ? "" : status}</span></p>`;
   }
   if (ch.limit && !ch.foreign) out += `<p class="xauto hand">${uiIcon("info", 16)}<span><b>${esc(t("x.limit.head"))}</b> ${esc(t(ch.limit.stopped ? "x.limit.stopped" : "x.limit.held", { a: ch.limit.amps }))}</span></p>`;
   if (ch.fail && !ch.foreign) out += `<p class="xauto hand">${uiIcon("info", 16)}<span><b>${esc(t(`x.fail.${ch.fail}.head`))}</b> ${esc(t(`x.fail.${ch.fail}.text`, { lo: ch.limits?.[0], hi: ch.limits?.[1] }))}</span></p>`;
@@ -1057,9 +1057,12 @@ function viewB(P, ev, sc, m) {
       // The mark stands at the end of the bar: full means the surplus reaches where charging starts.
       const fill = Math.min(100, sun / need * 100), enough = solar && sun >= need;
       const from = !enough && !wait && p0.pv_first ? `<p class="xlmsg">${esc(t("car.live.from", { when: whenText(p0.pv_first) }))}</p>` : "";
+      // The wallbox lets it charge, the car takes nothing: said here, where "0 kW" stands, with a jump to the note under the tiles.
+      const ch = ev.charger, stall = ch && !ch.dry && !ch.foreign && ch.stalled
+        ? `<span class="xlwarn">${uiIcon("warn", 14)}<span>${esc(t("car.live.stalled"))}</span><button type="button" class="lnk" data-x="stallwhy" aria-controls="xstall">${esc(t("car.live.why"))}</button></span>` : "";
       // The threshold and the waits are those of "sun only": with another mode they would mislead.
-      live = !solar ? `<div class="xlv"><div class="xlbig"><b class="off">${esc(kw(0))}</b><span>${esc(t("car.live.none"))}</span></div></div>`
-        : `<div class="xlv"><div class="xlbig"><b class="off">${esc(kw(0))}</b><span>${esc(t(enough ? "car.live.starting" : "car.live.idle", { x: kw(sun) }))}</span>${cmpEnd}</div>`
+      live = !solar ? `<div class="xlv"><div class="xlbig"><b class="off">${esc(kw(0))}</b>${stall || `<span>${esc(t("car.live.none"))}</span>`}</div></div>`
+        : `<div class="xlv"><div class="xlbig"><b class="off">${esc(kw(0))}</b>${stall || `<span>${esc(t(enough ? "car.live.starting" : "car.live.idle", { x: kw(sun) }))}</span>`}${cmpEnd}</div>`
         + `<div class="xlgauge${fill < 1 ? " zero" : ""}"><i class="${enough ? "ok" : ""}" style="width:${fill.toFixed(1)}%"></i><u style="left:calc(100% - 2px)"></u></div>`
         + (P._carCompact ? "" : `<div class="xlgl"><span>${esc(t("car.live.sun", { x: kw(sun) }))}</span><span>${esc(t("car.live.start", { need: kw(need) }))}</span></div>`) + `${waitP}${from}</div>`;
     }
@@ -1275,7 +1278,7 @@ export const CARX_STYLE = `
 @media (prefers-reduced-motion:reduce){.cbar .pl.mv,.cbar.chg .edge,.carh .cst.pill.on i{animation:none}}
 @media (max-width:600px){.carh{align-items:flex-start}.xhero .xn{font-size:21px}.xhero .xn u{font-size:13px}.xhero .km{font-size:12.5px}.xhero .arr{font-size:16px}.xwhen{align-items:flex-start;text-align:left;width:100%}.xbhint{text-align:left}}
 .xlv{margin:10px 0 4px}
-.xlbig{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.xlbig b.off{color:var(--mute);font-weight:600}.xlbig b{font-size:24px;font-variant-numeric:tabular-nums}.xlbig span{font-size:13px;color:var(--mute)}
+.xlbig{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.xlbig span.xlwarn{display:inline-flex;align-items:center;gap:4px 6px;font-weight:600;color:var(--ink);white-space:nowrap}.xlbig .xlwarn span{color:inherit;font-size:inherit}.xlwarn svg{color:var(--warnc);flex:none;align-self:center}.xlbig .lnk{background:none;border:0;padding:6px 2px;margin:-6px 0;font:inherit;font-size:13px;font-weight:600;color:var(--accent);cursor:pointer;text-decoration:underline}.xlbig b.off{color:var(--mute);font-weight:600}.xlbig b{font-size:24px;font-variant-numeric:tabular-nums}.xlbig span{font-size:13px;color:var(--mute)}
 @media (max-width:600px){.xlbig b{font-size:20px}.xlbig span{font-size:12px}}
 .xlsrc{display:flex;height:12px;margin-top:8px;border-radius:6px;overflow:hidden;background:var(--surface-alt)}
 .xlsrc i,.xlleg i{display:block}.xlsrc i.p,.xlleg i.p{background:var(--pv)}.xlsrc i.b,.xlleg i.b{background:var(--bat)}.xlsrc i.g,.xlleg i.g{background:var(--grid)}

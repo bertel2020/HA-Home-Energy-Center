@@ -3361,6 +3361,11 @@ class HomeEnergyCenterPanel extends HTMLElement {
         const other = [0, 1, 2, 3, 4].some((i) => week[i] && !same(week[i]));
         (async () => { if (!other || await this._ask(t("sched.copyQ"), t("sched.copyText"))) sendWeek([0, 1, 2, 3, 4], w); })();
         return;
+      } else if (a === "stallwhy") {
+        const n = this.shadowRoot.getElementById("xstall");
+        n?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+        n?.focus({ preventScroll: true });
+        return;
       } else if (a === "fcmore") {
         this._fcOpen = !this._fcOpen;
         this._renderCar();
