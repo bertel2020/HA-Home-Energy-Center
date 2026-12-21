@@ -6,8 +6,8 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, setZone, getCurrency, getLang, getLocale, csvFormat, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }] =
-  await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js")]);
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, setZone, getCurrency, getLang, getLocale, csvFormat, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }] =
+  await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js"), mod("tiles.js"), mod("drawer.js")]);
 
 const PAUSE_KEY = "home-energy-center-trains-paused";
 const VIEW_KEY = "home-energy-center-flow-view";
@@ -33,6 +33,7 @@ const CARV_KEY = "home-energy-center-car-view";
 const TLP_KEY = "home-energy-center-timeline-price";
 const CTL_KEY = "home-energy-center-control-open";
 const WB_KEY = "home-energy-center-wallbox"; // several wallboxes: the one the Auto tab shows
+const LAYOUT_KEY = "home-energy-center-layout"; // the start page on this device: "tabs" or "tiles" (beta)
 const MODES_LOOK = ["auto", "light", "dark"];
 // The integration's icon (brand/icon.png) as a vector, so it stays sharp in the menu bar.
 const LOGO = (id) => `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#173839"/><stop offset="1" stop-color="#0B2025"/></linearGradient></defs>`
@@ -228,6 +229,8 @@ button.kpi:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 }
 #map,#ribbons{width:100%}
 ${TILE_STYLE}
+${HOME_STYLE}
+${DRAWER_STYLE}
 ${RIBBON_STYLE}
 .legend{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;margin:4px 0 0;font-size:13px}
 .legend .bkw{display:none}:host([has-bkw]) .legend .bkw{display:block}
@@ -524,7 +527,11 @@ ${SETTINGS_STYLE}
 .sheet .snav{display:none;place-items:center}.sheet .snav svg{transform:rotate(90deg)}.sheet .snav.nx svg{transform:rotate(-90deg)}.sheet .snav[hidden]{display:none}
 @keyframes pop{from{opacity:0;transform:translate(-50%,-48%) scale(.97)}to{opacity:1;transform:translate(-50%,-50%)}}
 :host(:fullscreen){overflow:auto;background:var(--page)}
-:host(.kiosk) nav.links,:host(.kiosk) .bnav,:host(.kiosk) .ntc,:host(.kiosk) .nowx{display:none!important}
+:host(.kiosk) nav.links,:host(.kiosk) .bnav,:host(.kiosk) .ntc,:host(.kiosk) .nowx,:host(.kiosk) .tgear{display:none!important}
+/* Tiles (beta): one start page instead of the tabs; a gear in the header leads to the settings. */
+.tgear{display:none}:host([layout=tiles]) .tgear{display:grid;margin-left:4px}
+:host([layout=tiles]) nav.links,:host([layout=tiles]) .bnav{display:none!important}:host([layout=tiles]) .ntc{margin-left:auto}
+:host([compact][layout=tiles]){--bnav:var(--hec-bottom)}
 @media(max-width:1000px){
   /* The sheet's surface reaches under the system navigation bar; its content stops above it. */
   .sheet{top:auto;left:0;right:0;bottom:0;width:auto;max-height:86vh;border-radius:24px 24px 0 0;animation-name:rise;padding-bottom:var(--hec-bottom,var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))}
@@ -595,7 +602,7 @@ const lanePut = (el, before) => {
   el.style.right = before ? `${(100 - el.dataset.a).toFixed(2)}%` : "";
 };
 
-class HomeEnergyCenterPanel extends shared(HTMLElement) {
+class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) {
   constructor() {
     super();
     this._data = null;
@@ -623,6 +630,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     this._hideIdle = localStorage.getItem(IDLE_KEY) === "1"; // the log without the entries outside any charge
     this._carCompact = localStorage.getItem(CARV_KEY) === "compact";
     this._tlPrice = localStorage.getItem(TLP_KEY) !== "0";
+    this._layout = localStorage.getItem(LAYOUT_KEY) === "tiles" ? "tiles" : "tabs";
     try { this._ctlOpen = JSON.parse(localStorage.getItem(CTL_KEY) || "{}") || {}; } catch { this._ctlOpen = {}; }
     this._hv = {}; // hover read-outs of the charts, by the key in their data-hv attribute
     this._idx = null; // selected hour index, null = live
@@ -1025,15 +1033,18 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     const link = ([k, n, ic]) => `<a class="nl" href="#" data-tab="${k}">${k === "auto" ? `<i class="ni">${uiIcon(ic, 16)}<i class="cardot" hidden></i></i>` : uiIcon(ic, 16)}<span>${t(n)}</span>${k === "auto" ? `<span class="sr carsay"></span>` : ""}</a>`;
     const links = [...TABS, ["einstellungen", "settings", "gear"]].map(link).join("");
     const wm = `<span class="wm">Home Energy <b>Center</b></span>`;
+    this.setAttribute("layout", this._layout);
     this.shadowRoot.innerHTML = `<style>${STYLE}${AP_STYLE}</style>
       <header>
         <span id="menu"></span>
         <a class="brand" href="#" data-tab="" aria-label="Home Energy Center">${LOGO("ec-logo-bg")}${wm}</a>
         <nav class="links" aria-label="${t("nav.label")}">${links}</nav>
         <div class="ntc"><button type="button" class="nbtn" id="bell" aria-haspopup="true" aria-expanded="false" aria-controls="npanel">${uiIcon("bell", 19)}<span class="nbadge" id="nbadge" hidden></span></button><div class="npanel" id="npanel" hidden></div></div>
+        <a class="nbtn tgear" href="#" data-tab="einstellungen" aria-label="${esc(t("settings"))}">${uiIcon("gear", 19)}</a>
       </header>
       <main>
         <div id="msg"></div>
+        <section id="hm" hidden></section>
         <section id="ov" hidden>
           <div id="banner"></div>
           <div class="card flow">
@@ -1062,6 +1073,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
         <section id="se" hidden></section>
       </main>
       <nav class="bnav" aria-label="${t("nav.label")}">${[...TABS, ["einstellungen", "nav.settingsShort", "gear"]].map(link).join("")}</nav>
+      ${DRAWER_HTML}
       <div id="sheetwrap"></div>
       <div class="hvg" id="hvg" aria-hidden="true" hidden><i></i></div><div class="hvt" id="hvt" aria-hidden="true" hidden></div>`;
     // ha-menu-button is provided by the HA frontend; it opens the sidebar on narrow screens.
@@ -1080,6 +1092,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     // Built like the settings cards below it: icon head, then the choice.
     look.innerHTML = `<details class="lookd"><summary class="shead" style="--c:var(--accent)"><span class="sic">${uiIcon("palette", 18)}</span><h3 id="lookh">${esc(t("scheme.title"))}</h3>${uiIcon("chev", 18)}</summary>`
       // Each choice with its name on the left, as in the settings cards; one note for all three.
+      + `<div class="lookb"><span class="ll" id="lookl">${esc(t("layout.title"))}</span><div class="seg" role="group" aria-labelledby="lookl">${["tabs", "tiles"].map((k) => `<button type="button" data-layout="${k}" aria-pressed="${k === this._layout}">${esc(t(`layout.${k}`))}</button>`).join("")}</div><p>${esc(t("layout.note"))}</p></div>`
       + `<div class="lookb"><span class="ll" id="lookv">${esc(t("flow.title"))}</span><div class="seg" role="group" aria-labelledby="lookv">${["tiles", "ribbons", "list"].map((v) => `<button type="button" data-view="${v}" aria-pressed="${v === this._view}">${esc(t(`view.${v}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"${matchMedia("(prefers-reduced-motion: reduce)").matches ? " hidden" : ""}><span class="ll" id="lookmo">${esc(t("view.motion"))}</span><div class="seg" role="group" aria-labelledby="lookmo">${[["on", !this._paused], ["off", this._paused]].map(([k, is]) => `<button type="button" data-motion="${k}" aria-pressed="${is}">${esc(t(`set.${k}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"><span class="ll" id="lookf">${esc(t("fc.car"))}</span><div class="seg" role="group" aria-labelledby="lookf">${["chart", "strip"].map((v) => `<button type="button" data-fc="${v}" aria-pressed="${v === this._fcStyle}">${esc(t(`fc.${v}`))}</button>`).join("")}</div></div>`
@@ -1090,6 +1103,8 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       + `<div class="lookb"><span class="ll" id="lookm">${esc(t("scheme.mode"))}</span><div class="seg" role="group" aria-labelledby="lookm">${MODES_LOOK.map((k) => `<button type="button" data-mode-look="${k}" aria-pressed="${k === this._mode()}">${esc(t(`scheme.m.${k}`))}</button>`).join("")}</div><p>${esc(t("scheme.note"))}</p></div></details>`;
     look.addEventListener("click", (e) => {
       const press = (attr, on) => look.querySelectorAll(`[${attr}]`).forEach((x) => x.setAttribute("aria-pressed", x === on));
+      const ly = e.target.closest("[data-layout]");
+      if (ly) { this._setLayout(ly.dataset.layout); return; }
       const v = e.target.closest("[data-view]");
       if (v) {
         this._view = v.dataset.view;
@@ -1204,7 +1219,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
         return;
       }
       if (e.key !== "Escape") return;
-      if (this._nOpen) { this._notices(false); $("bell").focus(); } else if (this._sheetK) this._closeSheet();
+      if (this._nOpen) { this._notices(false); $("bell").focus(); } else if (this._sheetK) this._closeSheet(); else if (this._dwKey()) this._dwClose();
     }, { signal });
     // A click anywhere outside the detail sheet closes it. Tiles and ribbons (data-k) switch the sheet
     // themselves, and the info popovers belong to the page, so those clicks are left alone.
@@ -1215,6 +1230,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       if (!inside) this._closeSheet(false, !e.composedPath().some((n) => n.tagName === "A"));
     });
     this._swipeSheet(signal);
+    this._dwSwipe(signal);
     this._global(window, "popstate", () => {
       // Back from a dialog on top of the sheet leaves the sheet open.
       if (!this._sheetHist || history.state?.ecSheet) return;
@@ -1233,6 +1249,7 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       const a = b.dataset.act;
       if (a === "close") this._closeSheet();
       else if (a === "more-info") this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: b.dataset.id }, bubbles: true, composed: true }));
+      else if (a === "layout") this._setLayout(b.dataset.k);
       else if (a === "goto") {
         if (b.dataset.tab === this._tab) this._closeSheet();
         this._go(b.dataset.tab);
@@ -1243,6 +1260,15 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       }
       else if (a === "nav") { if (this._stepSheet(Number(b.dataset.d))) this.shadowRoot.querySelector(`.sheet .snav[data-d="${b.dataset.d}"]`)?.focus({ preventScroll: true }); }
       else if (a === "ahead") this._openSheet(b.dataset.k);
+      else if (a === "dw") {
+        this._dwOpen(b.dataset.k, b);
+        if (b.dataset.wb != null) this._pickWb(b.dataset.wb);
+        const to = b.dataset.to && this.shadowRoot.getElementById(b.dataset.to);
+        if (b.dataset.to === "tips") { this._tipsOpen = true; to?.querySelector("details.tmore")?.setAttribute("open", ""); }
+        if (to) requestAnimationFrame(() => to.scrollIntoView({ block: "start" }));
+      }
+      else if (a === "dw-close") this._dwClose();
+      else if (a === "dw-set") { e.preventDefault(); this._go("einstellungen"); this._settings.openSection(b.dataset.k); }
       else if (a === "nopen") {
         this._notices(false);
         const tab = b.dataset.k.startsWith("tab:") && b.dataset.k.slice(4);
@@ -1570,11 +1596,25 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
 
   // ---------- rendering ----------
 
+  // ---------- tiles (beta) ----------
+
+  // The start page as tiles: chosen on this device, never on the wall-tablet route /fluss.
+  _tiles() { return this._layout === "tiles" && !this._kioskRoute; }
+
+  _setLayout(k) {
+    this._layout = k === "tiles" ? "tiles" : "tabs";
+    localStorage.setItem(LAYOUT_KEY, this._layout);
+    this.setAttribute("layout", this._layout);
+    this.shadowRoot.querySelectorAll("[data-layout]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.layout === this._layout));
+    this._update();
+    if (!this._tiles() && this._tab === "") requestAnimationFrame(() => (this._view === "ribbons" ? this._ribbons : this._map)?.draw());
+  }
+
   _showMsg(title, text, action = "") {
     const $ = (id) => this.shadowRoot.getElementById(id);
     this._put($("msg"), `<div class="card empty"><span class="cico" style="--c:var(--accent)">${tileIcon("house")}</span><h2>${esc(title)}</h2><p>${text}</p>${action}</div>`);
     $("msg").hidden = false;
-    for (const id of ["ov", "pl", "au", "bi"]) $(id).hidden = true;
+    for (const id of ["hm", "ov", "pl", "au", "bi"]) $(id).hidden = true;
   }
 
   // How the live data is: the grid meter gone, or sensors that stopped reporting.
@@ -1617,7 +1657,8 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     this._renderCarDot();
     if (tab === "einstellungen") {
       $("msg").hidden = true;
-      for (const id of ["ov", "pl", "au", "bi"]) $(id).hidden = true;
+      for (const id of ["hm", "ov", "pl", "au", "bi"]) $(id).hidden = true;
+      this._dwSync();
       return;
     }
     if (this._error) {
@@ -1639,13 +1680,16 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     const s = d.snapshot;
     if (!s) return;
     $("msg").hidden = true;
-    $("ov").hidden = tab !== "";
+    const tiles = this._tiles(), behind = tiles && !!this._dwKey(); // the tiles stay behind an open detail
+    $("hm").hidden = !(tiles && (tab === "" || behind));
+    $("ov").hidden = tab !== "" || tiles;
     $("pl").hidden = tab !== "planen";
     $("au").hidden = tab !== "auto";
     // The car tab only once a car is mapped; a bookmark to it without one says how to add it.
     this.shadowRoot.querySelectorAll('a.nl[data-tab="auto"]').forEach((a) => a.toggleAttribute("hidden", !d.ev));
     $("noev").hidden = tab !== "auto" || !!d.ev;
     $("bi").hidden = tab !== "bilanz";
+    this._dwSync(); // into the detail frame before rendering, so widths are measured there
 
     const { gridNa, stale } = this._liveState(d);
 
@@ -1653,10 +1697,12 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     const v = this._viewData(), e = v.hour, kind = e?.kind || "live";
     this._shown = v;
 
-    if (tab === "") this._renderOverview(v, e, kind, stale, gridNa);
+    if (tiles && (tab === "" || behind)) this._renderHome();
+    if (tab === "") { if (!tiles) this._renderOverview(v, e, kind, stale, gridNa); }
     else if (tab === "planen") { this._renderAppliances(); this._renderAhead(); this._renderBattery(); this._renderTips(); }
     else if (tab === "auto") { this._renderWbSel(); this._renderCar(); this._renderSched(); this._renderEvLog(); }
     else if (tab === "bilanz") this._renderPeriod();
+    this._dwSync();
     if (this._sheetK) this._renderSheet();
     if (this._hvPt) this._hover();
   }
@@ -2079,8 +2125,10 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
 
   // While the sheet is open (a dialog on the desktop too), the page behind it is out of reach for keyboard and screen readers.
   _syncModal() {
-    const sheet = this.shadowRoot.querySelector(".sheet"), on = !!sheet;
-    this.shadowRoot.querySelectorAll("header,main,.bnav").forEach((el) => el.toggleAttribute("inert", on));
+    const sheet = this.shadowRoot.querySelector(".sheet"), on = !!sheet, dw = this.shadowRoot.getElementById("dw");
+    // The detail frame of the tiles is modal too; a sheet opened from inside it goes on top of it.
+    this.shadowRoot.querySelectorAll("header,main,.bnav").forEach((el) => el.toggleAttribute("inert", on || (dw && !dw.hidden)));
+    dw?.toggleAttribute("inert", on);
     if (on) sheet.setAttribute("aria-modal", "true"); else sheet?.removeAttribute("aria-modal");
   }
 

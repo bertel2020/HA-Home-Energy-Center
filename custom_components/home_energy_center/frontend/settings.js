@@ -977,6 +977,7 @@ export class SettingsView {
     // It is one element that survives renders.
     if (this.ctx.top) h.querySelector(".lookslot").replaceWith(this.ctx.top);
     this._wireJump();
+    this._openSec();
   }
 
   // The jump bar fades out at its end while there is more to scroll to.
@@ -1226,6 +1227,19 @@ export class SettingsView {
   }
 
   // Opens a group's dialog, asked for from outside the settings; waits for the settings to be there.
+  // The tiles' detail frame: scroll to a section once the page is drawn after loading (going to the
+  // settings always loads them again, and that render would undo an earlier scroll).
+  openSection(id) {
+    this._wantSec = id;
+  }
+
+  _openSec() {
+    const el = this._wantSec && this.host.querySelector(`#sec-${this._wantSec}`);
+    if (!el) return;
+    this._wantSec = null;
+    requestAnimationFrame(() => el.scrollIntoView({ block: "start" }));
+  }
+
   openGroup(gid) {
     this._wantGroup = gid;
     this._openWanted();
