@@ -2848,12 +2848,12 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
     const line = carx.querySelector(".xsax,.xwl")?.clientWidth;
     if (line && Math.abs(line - (this._lblW || 0)) > 2) { this._lblW = line; this._put(carx, renderCarX(this, ev, ev.schedule)); }
     this._fitBarLabels(carx);
-    if (carx.clientWidth) this._carW = carx.clientWidth;
+    if (carx.clientWidth) this._carBoxW = carx.clientWidth; // not _carW: that is the method for a car's power in an hour
     // The window labels under the bars are picked for the width at render time: a card that got
     // noticeably wider or narrower is drawn again, so they fit the new width.
     if (!this._barRo && window.ResizeObserver) (this._barRo = new ResizeObserver(() => {
       this._fitBarLabels(carx);
-      if (!carx.clientWidth || Math.abs(carx.clientWidth - (this._carW || 0)) < 16 || this._carRaf) return;
+      if (!carx.clientWidth || Math.abs(carx.clientWidth - (this._carBoxW || 0)) < 16 || this._carRaf) return;
       this._carRaf = requestAnimationFrame(() => { this._carRaf = 0; this._renderCar(); });
     })).observe(carx);
   }
