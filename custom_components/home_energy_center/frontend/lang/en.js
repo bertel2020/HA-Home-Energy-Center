@@ -754,4 +754,6 @@ export default ({ num, kw, hm, money, eur }) => ({
   "card.ed.v.appliances": "Appliances with a start window", "card.tab.appliances": "Appliances", "card.p.buttons": "Buttons (get ready, start, cancel)",
   "card.noAppliances": "No appliances with a start window set up. You set them up in the Home Energy Center's settings.",
   "card.ed.appliances": "Appliances (optional)", "card.ed.appliancesHelp": "Power sensors of the appliances with a start window, in this order. Empty: all.",
+  "set.f.apx_notify": "Message to", "set.h.apx_notify": "Gets a message when the appliance should be started by hand, did not start or is done. For example the Home Assistant app on the phone.",
+  "set.push.app": ({ n }) => `${n} (app)`, "set.push.ha": "Notifications in Home Assistant",
 });

@@ -767,4 +767,6 @@ export default ({ num, kw, hm, money, eur }) => ({
   "card.ed.v.appliances": "Geräte mit Startfenster", "card.tab.appliances": "Geräte", "card.p.buttons": "Knöpfe (Bereit machen, Starten, Abbrechen)",
   "card.noAppliances": "Keine Geräte mit Startfenster eingerichtet. Du richtest sie in den Einstellungen des Home Energy Center ein.",
   "card.ed.appliances": "Geräte (optional)", "card.ed.appliancesHelp": "Leistungssensoren der Geräte mit Startfenster, in dieser Reihenfolge. Leer: alle.",
+  "set.f.apx_notify": "Nachricht an", "set.h.apx_notify": "Bekommt eine Nachricht, wenn das Gerät von Hand gestartet werden soll, nicht angelaufen ist oder fertig ist. Zum Beispiel die Home-Assistant-App auf dem Handy.",
+  "set.push.app": ({ n }) => `${n} (App)`, "set.push.ha": "Benachrichtigungen in Home Assistant",
 });

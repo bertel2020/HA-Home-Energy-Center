@@ -84,6 +84,7 @@ const APX = {
   minutes: { t: "num", unit: "min", min: 5, max: 1440, step: 5, def: 120, help: true },
   kwh: { t: "num", unit: "kWh", min: 0.05, max: 20, step: 0.05, def: 1, help: true },
   off_after: { t: "bool", help: true, onoffOf: "start" },
+  notify: { kind: "push", help: true },
 };
 const apKey = (field, id) => `ap~${field}~${id}`;
 const apField = (field, id) => {
@@ -161,6 +162,8 @@ const KINDS = {
   script: (id) => id.startsWith("script.") && !own(id),
   calendar: (id) => id.startsWith("calendar.") && !own(id),
   notify: (id) => id.startsWith("notify.") && !own(id),
+  // Where a message reaches someone: a notify entity, or a notify action such as the phone app's (listed as notify.<name>).
+  push: (id) => id.startsWith("notify.") && !own(id),
   phase: (id) => /^(switch|input_boolean|select|input_select|number|input_number)\./.test(id) && !own(id),
   energy: (id, st) => id.startsWith("sensor.") && ["Wh", "kWh", "MWh"].includes(unitOf(st)) && !own(id),
   sensor: (id) => id.startsWith("sensor.") && !own(id),
@@ -1067,7 +1070,7 @@ export class SettingsView {
 
   // A chosen entity that Home Assistant does not know (any more).
   _gone(k) {
-    return [k, `${k}_entity`].some((x) => FIELDS[x]?.kind && [this.draft[x]].flat().some((id) => id && !this.hass.states[id]));
+    return [k, `${k}_entity`].some((x) => FIELDS[x]?.kind && [this.draft[x]].flat().some((id) => id && !this.hass.states[id] && !this._svc(id)));
   }
 
   // The keys of what belongs to one listed system or device, or to the balcony modules.
@@ -1454,7 +1457,7 @@ export class SettingsView {
   _nowNote(id) {
     const st = this.hass.states[id], t = this.t;
     if (!id) return "";
-    if (!st) return `<span class="fnote warn">${esc(t("set.now.gone"))}</span>`;
+    if (!st) return this._svc(id) ? "" : `<span class="fnote warn">${esc(t("set.now.gone"))}</span>`;
     if (/^(script|scene|button|input_button|calendar|notify)\./.test(id)) return "";
     if (["unavailable", "unknown"].includes(st.state)) return `<span class="fnote warn">${esc(t("set.now.none"))}</span>`;
     return `<span class="fnote">${this._withVal("set.now", this._val(id))}</span>`;
@@ -1512,11 +1515,25 @@ export class SettingsView {
   }
 
   _name(id) {
-    return this.hass.states[id]?.attributes?.friendly_name || id;
+    const n = this.hass.states[id]?.attributes?.friendly_name;
+    if (n) return n;
+    // A notify action: the phone app's by the device's name, the others by their own.
+    const m = this._svc(id) && id.slice(7);
+    if (!m) return id;
+    if (m === "persistent_notification") return this.t("set.push.ha");
+    const dev = m.startsWith("mobile_app_") ? m.slice(11) : m;
+    const nice = dev.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+    return m.startsWith("mobile_app_") ? this.t("set.push.app", { n: nice }) : nice;
+  }
+
+  // Whether an id is a notify action rather than an entity.
+  _svc(id) {
+    return !!id?.startsWith("notify.") && !this.hass.states[id] && !!this.hass.services?.notify?.[id.slice(7)];
   }
 
   _val(id) {
     const st = this.hass.states[id];
+    if (id.startsWith("notify.")) return ""; // a notify entity reads when it last sent, which says nothing here
     if (!st) return this.t("set.gone");
     if (st.state === "unavailable" || st.state === "unknown") return "–";
     const u = unitOf(st), n = Number(st.state);
@@ -1578,7 +1595,9 @@ export class SettingsView {
     if (ROLES.includes(role)) for (const [k, v] of Object.entries(this.draft)) if (k.startsWith("pvx~strings~")) v.forEach((id) => taken.add(id));
     const ok = KINDS[f.kind];
     if (f.max && (this.draft[f.k] || []).length >= f.max) return [];
-    const list = Object.entries(this.hass.states)
+    // The notify actions (the phone app's, the legacy ones) are no entities: they join as notify.<name>.
+    const svc = f.kind === "push" ? Object.keys(this.hass.services?.notify || {}).filter((n) => n !== "send_message" && !this.hass.states[`notify.${n}`]).map((n) => [`notify.${n}`, { attributes: { friendly_name: this._name(`notify.${n}`) } }]) : [];
+    const list = [...Object.entries(this.hass.states), ...svc]
       .filter(([id, st]) => ok(id, st) && !taken.has(id))
       .filter(([id, st]) => !q || id.toLowerCase().includes(q) || String(st.attributes.friendly_name || "").toLowerCase().includes(q))
       .map(([id]) => id);

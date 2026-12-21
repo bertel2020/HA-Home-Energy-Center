@@ -27,6 +27,15 @@ from .common import _LOGGER
 LEARN_DAYS = 30
 LEARN_EVERY_S = 86400
 EVENT = f"{DOMAIN}_appliance"
+# What a message is sent for, and its English text should the translations be missing.
+TOLD = ("due", "failed", "done")
+FALLBACK = {
+    "appliance_title": "Home Energy Center",
+    "appliance_due": "{appliance}: start it now, done at about {end}.",
+    "appliance_due_sun": "{appliance}: start it now, done at about {end} with {sun} sun.",
+    "appliance_failed": "{appliance} should have started but draws no power. Is it on with the programme chosen?",
+    "appliance_done": "{appliance} is done ({kwh} kWh).",
+}
 
 
 class ApplianceMixin:
@@ -165,12 +174,45 @@ class ApplianceMixin:
         self._ap_learnt.pop(eid, None)
 
     async def _async_appliances_changed(self, eid: str, what: str, job: Job) -> None:
-        """Store, tell the panel and sensors, and fire an event an automation can use."""
+        """Store, tell the panel and sensors, fire an event an automation can use, and send the message."""
         await self._store.async_save(self.sched)
+        if what in TOLD:
+            self.hass.async_create_task(self._async_tell(eid, what, job), eager_start=True)
         self.hass.bus.async_fire(EVENT, {"entity_id": eid, "type": what, "state": job.state,
                                          **({"start": job.start_at.isoformat()} if job.start_at else {}),
                                          **({"kwh": round(job.wh / 1000, 2)} if what == "done" else {})})
         self.async_update_listeners()
+
+    async def _async_tell(self, eid: str, what: str, job: Job) -> None:
+        """A message to whoever loads the appliance: start it now, it did not start, it is done.
+
+        To a notify entity, or to a notify action such as the phone app's (tapping it opens the
+        planning tab there, and the next message about the same run replaces it).
+        """
+        target = self.appliance_conf(eid).get("notify")
+        if not target:
+            return
+        from homeassistant.helpers.translation import async_get_translations  # noqa: PLC0415
+
+        texts = await async_get_translations(self.hass, self.hass.config.language, "exceptions", [DOMAIN])
+        text = lambda k: texts.get(f"component.{DOMAIN}.exceptions.{k}.message") or FALLBACK[k]  # noqa: E731
+        plan = job.plan or {}
+        end = dt_util.parse_datetime(plan["end"]) if plan.get("end") else None
+        values = {"appliance": self.label_of(eid), "end": dt_util.as_local(end).strftime("%H:%M") if end else "–",
+                  "sun": f"{round((plan.get('sun') or 0) * 100)} %", "kwh": f"{job.wh / 1000:.1f}"}
+        try:
+            message = text(f"appliance_{what}" + ("_sun" if what == "due" and plan.get("sun") else "")).format(**values)
+        except (KeyError, IndexError, ValueError):
+            message = FALLBACK[f"appliance_{what}"].format(**values)
+        title = text("appliance_title")
+        if self.hass.states.get(target) is not None:
+            await self._async_call("notify", "send_message", {"entity_id": target, "message": message, "title": title})
+            return
+        service = target.split(".", 1)[1]
+        data: dict[str, Any] = {"message": message, "title": title}
+        if service.startswith("mobile_app_"):
+            data["data"] = {"url": "/home-energy-center/planen", "clickAction": "/home-energy-center/planen", "tag": f"{DOMAIN}_{eid}"}
+        await self._async_call("notify", service, data)
 
     # ------------------------------------------------------------------ planning
 

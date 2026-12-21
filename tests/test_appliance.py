@@ -406,3 +406,55 @@ def test_the_tip_for_big_appliances_is_left_out_while_all_are_planned() -> None:
     assert "window" in ids(None)
     assert "window" in ids([{"state": "planned"}, {"state": "off"}])
     assert "window" not in ids([{"state": "planned"}, {"state": "running"}])
+
+
+async def test_messages_go_to_the_phone_app_and_to_a_notify_entity(hass, freezer) -> None:
+    _entry, coordinator = await _appliances(hass, freezer)
+    phone = async_mock_service(hass, "notify", "mobile_app_pixel")
+    entity = async_mock_service(hass, "notify", "send_message")
+    hass.states.async_set("notify.display", "unknown")
+    coordinator.config_entry.options["appliance_setup"]["sensor.washer"]["notify"] = "notify.mobile_app_pixel"
+    coordinator.config_entry.options["appliance_setup"]["sensor.dryer"]["notify"] = "notify.display"
+    coordinator.conf["appliance_setup"]["sensor.washer"]["notify"] = "notify.mobile_app_pixel"
+    coordinator.conf["appliance_setup"]["sensor.dryer"]["notify"] = "notify.display"
+    # The washer cannot be started from here: at its time it says so.
+    coordinator.conf["appliance_setup"]["sensor.washer"].pop("start")
+    await coordinator.async_appliance_ready("sensor.washer", finish=None)
+    freezer.move_to("2026-06-01 11:00:10+00:00")
+    await coordinator.async_appliance_tick()
+    await hass.async_block_till_done()
+    assert coordinator.appliance_job("sensor.washer").state == "due"
+    assert len(phone) == 1
+    msg = phone[0].data
+    assert msg["message"].startswith("Washer: start it now") and "100 % sun" in msg["message"]
+    assert msg["data"]["url"] == "/home-energy-center/planen" and msg["data"]["tag"].endswith("sensor.washer")
+    # Done: the same tag replaces the message on the phone.
+    hass.states.async_set("sensor.washer", "1000", {**WATT, "friendly_name": "Washer"})
+    await coordinator.async_appliance_tick()
+    freezer.move_to("2026-06-01 12:00:10+00:00")
+    hass.states.async_set("sensor.washer", "0", {**WATT, "friendly_name": "Washer"})
+    await coordinator.async_appliance_tick()
+    freezer.move_to("2026-06-01 12:11:00+00:00")
+    await coordinator.async_appliance_tick()
+    await hass.async_block_till_done()
+    assert phone[-1].data["message"] == "Washer is done (1.0 kWh)."
+    # A notify entity gets it through notify.send_message; a planned start or a run beginning sends nothing.
+    assert not entity
+    job = coordinator.appliance_job("sensor.dryer")
+    await coordinator._async_tell("sensor.dryer", "failed", job)
+    assert entity[0].data["entity_id"] == "notify.display" and "draws no power" in entity[0].data["message"]
+    assert len(phone) == 2
+
+
+async def test_a_notify_action_is_a_valid_target(hass, hass_ws_client) -> None:
+    hass.states.async_set("sensor.grid", "100", WATT)
+    hass.states.async_set("sensor.washer", "0", WATT)
+    async_mock_service(hass, "notify", "mobile_app_pixel")
+    from custom_components.home_energy_center.config_flow import validate
+
+    base = {"grid_power": "sensor.grid", "appliances": ["sensor.washer"]}
+    ok = validate(hass, {**base, "appliance_setup": {"sensor.washer": {"notify": "notify.mobile_app_pixel"}}})
+    assert "ap~notify~sensor.washer" not in ok
+    bad = validate(hass, {**base, "appliance_setup": {"sensor.washer": {"notify": "notify.nobody"}}})
+    assert bad["ap~notify~sensor.washer"] == "entity_not_found"
+    assert validate(hass, {**base, "appliance_setup": {"sensor.washer": {"notify": "switch.x"}}})["ap~notify~sensor.washer"] == "invalid"

@@ -445,13 +445,13 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
         if entity_id not in appliances:
             errors[CONF_APPLIANCE_SETUP] = "invalid"
             continue
-        for field, pattern in (("start", r"^(button|input_button|switch|input_boolean|script)\."), ("ready", r"^binary_sensor\.")):
+        for field, pattern in (("start", r"^(button|input_button|switch|input_boolean|script)\."), ("ready", r"^binary_sensor\."), ("notify", r"^notify\.")):
             if not (other := extra.get(field)):
                 continue
             if not re.match(pattern, other):
                 errors[f"ap~{field}~{entity_id}"] = "invalid"
-            elif hass.states.get(other) is None:
-                errors[f"ap~{field}~{entity_id}"] = "entity_not_found"
+            elif hass.states.get(other) is None and not (field == "notify" and hass.services.has_service("notify", other.split(".", 1)[1])):
+                errors[f"ap~{field}~{entity_id}"] = "entity_not_found"  # a notify action (the phone app's) is no entity
         start = extra.get("start")
         roles = (data.get(CONF_BATTERY_LOCK), data.get(CONF_BATTERY_GRID_CHARGE), data.get(CONF_EV_ENABLE), data.get(CONF_EV_DISABLE),
                  data.get(CONF_EV_REFRESH), data.get(CONF_EV_PHASE_SWITCH), data.get(CONF_EV_FAILSAFE))
@@ -555,6 +555,7 @@ def full_schema() -> vol.Schema:
         vol.Optional("kwh"): vol.All(vol.Coerce(float), vol.Range(min=0.05, max=20)),
         vol.Optional("prefer"): vol.In(APPLIANCE_PREFER),
         vol.Optional("off_after"): bool,
+        vol.Optional("notify"): str,
     })})
     fields[vol.Optional(CONF_PV_EXTRAS)] = vol.Schema({str: vol.Schema({
         vol.Optional("energy"): str,

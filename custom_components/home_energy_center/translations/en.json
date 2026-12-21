@@ -332,6 +332,21 @@
     },
     "not_an_appliance": {
       "message": "{entity_id} is not an appliance with a start window in the Home Energy Center."
+    },
+    "appliance_title": {
+      "message": "Home Energy Center"
+    },
+    "appliance_due": {
+      "message": "{appliance}: start it now, done at about {end}."
+    },
+    "appliance_due_sun": {
+      "message": "{appliance}: start it now, done at about {end} with {sun} sun."
+    },
+    "appliance_failed": {
+      "message": "{appliance} should have started but draws no power. Is it on with the programme chosen?"
+    },
+    "appliance_done": {
+      "message": "{appliance} is done ({kwh} kWh)."
     }
   },
   "issues": {

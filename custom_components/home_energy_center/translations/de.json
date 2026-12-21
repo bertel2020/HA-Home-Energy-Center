@@ -332,6 +332,21 @@
     },
     "not_an_appliance": {
       "message": "{entity_id} ist kein Gerät mit Startfenster im Home Energy Center."
+    },
+    "appliance_title": {
+      "message": "Home Energy Center"
+    },
+    "appliance_due": {
+      "message": "{appliance}: Jetzt starten, fertig etwa {end}."
+    },
+    "appliance_due_sun": {
+      "message": "{appliance}: Jetzt starten, fertig etwa {end} mit {sun} Sonne."
+    },
+    "appliance_failed": {
+      "message": "{appliance} sollte starten, zieht aber keinen Strom. Ist das Gerät an und das Programm gewählt?"
+    },
+    "appliance_done": {
+      "message": "{appliance} ist fertig ({kwh} kWh)."
     }
   },
   "issues": {
