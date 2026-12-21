@@ -86,6 +86,17 @@ def ev_boxes_at(conf: dict[str, Any], means: dict[str, Series], t: datetime) -> 
     return got or None
 
 
+def ev_socs(conf: dict[str, Any]) -> set[str]:
+    """The charge level sensors of the further wallboxes' cars."""
+    return {b[CONF_EV_SOC] for b in conf.get(CONF_WALLBOXES) or [] if b.get(CONF_EV_SOC)}
+
+
+def ev_socs_at(conf: dict[str, Any], means: dict[str, Series], t: datetime) -> dict[str, float] | None:
+    """Each further wallbox's car charge level in the hour, by its id; None when none is known."""
+    got = {b["id"]: v for b in conf.get(CONF_WALLBOXES) or [] if b.get(CONF_EV_SOC) and (v := means.get(b[CONF_EV_SOC], {}).get(t)) is not None}
+    return got or None
+
+
 def _cars_at(conf: dict[str, Any], means: dict[str, Series], t: datetime, counters: bool) -> float | None:
     """What all wallboxes drew in the hour; None when none of them is known."""
     known = [w for meter, power in ev_pairs(conf) if (w := _either(means, meter, power, t, counters)) is not None]
@@ -439,6 +450,8 @@ def build_timeline(
             hours.append(_hour_entry(t, tz, "past", inp, snap if snap and snap.house is not None else None, price_at(t)))
             if inp is not None and (boxes := ev_boxes_at(conf, means, t)):
                 hours[-1]["ev_boxes"] = boxes
+            if inp is not None and (socs := ev_socs_at(conf, means, t)):
+                hours[-1]["ev_socs"] = socs
             if from_power and t in from_power:
                 hours[-1]["from_power"] = from_power[t]
         elif t == current:
@@ -876,7 +889,7 @@ async def async_statistics(
     if power is None:
         power = set(_power_ids(conf)) | {conf.get(CONF_HOUSE_POWER)} - {None}
     if other is None:
-        other = {conf.get(CONF_BATTERY_SOC), conf.get(CONF_BALCONY_SOC), conf.get(CONF_EV_SOC), conf.get(CONF_PRICE_ENTITY)} - {None}
+        other = {conf.get(CONF_BATTERY_SOC), conf.get(CONF_BALCONY_SOC), conf.get(CONF_EV_SOC), conf.get(CONF_PRICE_ENTITY), *ev_socs(conf)} - {None}
     out: dict[str, Series] = {}
     for ids, units in ((power, {"power": "W"}), (other, None)):
         if not ids:
@@ -1284,7 +1297,7 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
         return {"available": False, "reason": "recorder"}
     today = dt_util.start_of_local_day(now)
     start = min(today - timedelta(days=PROFILE_DAYS), today - timedelta(days=1))
-    other = {conf.get(CONF_BATTERY_SOC), conf.get(CONF_BALCONY_SOC), conf.get(CONF_EV_SOC), conf.get(CONF_PRICE_ENTITY), conf.get(CONF_DYN_PRICE_ENTITY)} - {None}
+    other = {conf.get(CONF_BATTERY_SOC), conf.get(CONF_BALCONY_SOC), conf.get(CONF_EV_SOC), conf.get(CONF_PRICE_ENTITY), conf.get(CONF_DYN_PRICE_ENTITY), *ev_socs(conf)} - {None}
     runs = coordinator.appliance_runs()
     power = set(_power_ids(conf)) | {conf.get(CONF_HOUSE_POWER)} - {None}
     # The appliances' power sensors too: their usual load is taken out on a day with a run.

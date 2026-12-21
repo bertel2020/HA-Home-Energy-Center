@@ -891,8 +891,8 @@ class HomeEnergyCenterPanel extends shared(HTMLElement) {
       sources: { pv: d.sources.pv.map((p, i) => ({ ...p, w: e.pv?.[i] ?? null })), battery: d.sources.battery && { ...d.sources.battery, soc: e.battery_soc }, balcony: d.sources.balcony && { ...d.sources.balcony, soc: e.bank_soc } },
       consumers: d.consumers.map((c, i) => ({ ...c, w: e.consumers?.[i] ?? null })),
       ev: d.ev && { ...d.ev, w: e.ev, soc: e.ev_soc },
-      // With several wallboxes each car with what it drew; the charge level is kept for the first one only.
-      evs: this._raw?.evs && this._raw.evs.map((ev) => ({ ...ev, w: this._carW(e, ev.box), soc: ev.box ? null : e.ev_soc, schedule: null })),
+      // With several wallboxes each car with what it drew and its charge level then.
+      evs: this._raw?.evs && this._raw.evs.map((ev) => ({ ...ev, w: this._carW(e, ev.box), soc: ev.box ? e.ev_socs?.[ev.box] ?? null : e.ev_soc, schedule: null })),
     };
   }
 
