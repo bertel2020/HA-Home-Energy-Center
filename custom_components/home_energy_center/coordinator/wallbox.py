@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import math
 import time
+from collections.abc import Mapping
 from typing import Any
 
 from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, callback
 from homeassistant.util import dt as dt_util
 
+from ..const import CONF_WALLBOXES
 from ..const import (
     CONF_EV_MAX_CURRENT, CONF_EV_MIN_CURRENT, CONF_EV_START_DELAY, CONF_EV_STOP_DELAY, DEFAULT_EV_START_DELAY, DEFAULT_EV_STOP_DELAY,
     CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_CAR_LIMIT, CONF_EV_CURRENT, CONF_EV_DISABLE, CONF_EV_ENABLE, CONF_EV_ENABLED_STATE,
@@ -277,10 +279,40 @@ class WallboxMixin:
     async def async_release_replaced(self, new: dict[str, Any]) -> list[str]:
         """The settings are about to name other control entities: hand the devices mapped so far
         back first, and forget what was kept about them. Returns those that could not be reached:
-        "wallbox", "bank".
+        "wallbox", "wallbox~<id>" (a further one), "bank".
 
         Called before the entry is updated; the reload that follows starts with the new ones.
         """
+        old, sc = self.conf, self.sched
+        lost = await self._async_release_box(new)
+        for box in self.boxes[1:]:  # further wallboxes: by their id, gone when the new list has it no more
+            own = next((b for b in new.get(CONF_WALLBOXES) or [] if b.get("id") == box.box_id), None)
+            lost += [f"wallbox~{box.box_id}" for x in await box.async_release_replaced(own) if x == "wallbox"]
+
+        def changed(*keys: str) -> bool:
+            return any(old.get(k) != new.get(k) for k in keys)
+
+        def gone(entity_id: str | None) -> bool:
+            st = self._state(entity_id)
+            return st is None or st.state == STATE_UNAVAILABLE  # a call on such an entity does nothing
+
+        if old.get(CONF_BALCONY_MODE) and (
+            changed(CONF_BALCONY_OUTPUT, CONF_BALCONY_MODE) or (bank_power(old) and not bank_power(new))
+        ):
+            if (sc.get("bank_on") and not sc.get("bank_foreign")) or sc.get("bank_release"):
+                self._bank_let_go = True  # no tick may take it over again
+                async with self._bank_lock:
+                    # A mode still on its way may arrive after this: say so.
+                    if gone(old.get(CONF_BALCONY_MODE)) or not await self._async_bank_release() or self.sched.get("bank_mode_sent"):
+                        lost.append("bank")
+            sc.update(bank_on=False, bank_foreign=None, bank_release=False, bank_prior=None, bank_fallback=None,
+                      bank_mode_sent=None)
+            self._bank_reset()
+        await self._store.async_save(sc)
+        return lost
+
+    async def _async_release_box(self, new: Mapping[str, Any]) -> list[str]:
+        """This wallbox's part of async_release_replaced: hand it back if its entities change."""
         old, sc, lost = self.conf, self.sched, []
 
         def changed(*keys: str) -> bool:
@@ -302,19 +334,6 @@ class WallboxMixin:
             sc["foreign"] = None
         elif self.own_control and changed(CONF_EV_FAILSAFE):
             await self._async_failsafe((0, 0), force=True)  # the script that is no longer named
-        if old.get(CONF_BALCONY_MODE) and (
-            changed(CONF_BALCONY_OUTPUT, CONF_BALCONY_MODE) or (bank_power(old) and not bank_power(new))
-        ):
-            if (sc.get("bank_on") and not sc.get("bank_foreign")) or sc.get("bank_release"):
-                self._bank_let_go = True  # no tick may take it over again
-                async with self._bank_lock:
-                    # A mode still on its way may arrive after this: say so.
-                    if gone(old.get(CONF_BALCONY_MODE)) or not await self._async_bank_release() or self.sched.get("bank_mode_sent"):
-                        lost.append("bank")
-            sc.update(bank_on=False, bank_foreign=None, bank_release=False, bank_prior=None, bank_fallback=None,
-                      bank_mode_sent=None)
-            self._bank_reset()
-        await self._store.async_save(sc)
         return lost
 
     async def async_let_go(self, why: str, unloaded: bool = False) -> bool:

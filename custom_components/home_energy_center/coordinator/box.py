@@ -22,7 +22,7 @@ from homeassistant.util import dt as dt_util
 
 from ..carstate import Consumption, Efficiency, Energy, Meter, PlugCounter, Reading
 from ..charger import Charger, Watch
-from ..const import CONF_EV_POWER, CONF_EV_TARGET, DEFAULT_BLIND_KWH, DOMAIN, EV_KEYS, SCHEDULE_STORE_VERSION
+from ..const import CONF_EV_POWER, CONF_EV_SOC, CONF_EV_TARGET, DEFAULT_BLIND_KWH, DOMAIN, EV_KEYS, SCHEDULE_STORE_VERSION
 from ..gain import PlugLog
 from ..homecontrol import LoadCap
 from ..model import Inputs
@@ -32,6 +32,7 @@ from .car import CarMixin
 from .charges import ChargesMixin
 from .house import HouseMixin
 from .load import LoadMixin
+from .report import ReportMixin
 from .plan import PlanMixin
 from .wallbox import WallboxMixin
 
@@ -202,6 +203,11 @@ class BoxConf(Mapping[str, Any]):
 
 
 # What a further wallbox takes from the coordinator: the house's once-only state and helpers.
+# A further wallbox's entities whose changes trigger a recalculation.
+BOX_TRACKED = (CONF_EV_POWER, CONF_EV_SOC, "ev_car_limit", "ev_mode_entity", "ev_connected", "ev_car_plugged", "ev_current",
+               "ev_enable", "ev_enabled_state", "ev_fault", "ev_status", "ev_consumption_entity", "ev_phase_switch",
+               "ev_capacity_entity")
+
 HUB = (
     # Home Assistant and the coordinator's plumbing
     "hass", "config_entry", "events", "data", "closing", "_ha_starting", "stale", "stale_after_s",
@@ -239,6 +245,23 @@ class Wallbox(BaseMixin, CarMixin, ChargesMixin, PlanMixin, WallboxMixin, LoadMi
     # How the devices see this wallbox's car (the house's allocation asks every wallbox).
     _car_for_devices = HouseMixin._car_for_devices
     _car_takes_none = HouseMixin._car_takes_none
+    # What the panel shows of it: the same as of the first one.
+    _ev_payload = ReportMixin._ev_payload
+    _delays = ReportMixin._delays
+
+    def _ev_sources(self) -> dict[str, float] | None:
+        """Where its power comes from: the house's shares, while it draws."""
+        if not ((self._inputs.ev if self._inputs else None) or 0) > 100:
+            return None
+        return ReportMixin._ev_sources(self.hub) if self.hub.data is not None and (self.hub.data.ev or 0) > 100 else self._shares()
+
+    def _shares(self) -> dict[str, float] | None:
+        snap = self.hub.data
+        if snap is None:
+            return None
+        parts = {"pv": snap.pv_to_house, "bat": snap.battery_to_house, "grid": snap.grid_to_house}
+        total = sum(parts.values())
+        return {k: round(v / total, 3) for k, v in parts.items()} if total > 0 else None
 
     def __init__(self, hub: Any, box_id: str, own: Mapping[str, Any]) -> None:
         self.hub = hub
@@ -248,6 +271,7 @@ class Wallbox(BaseMixin, CarMixin, ChargesMixin, PlanMixin, WallboxMixin, LoadMi
         self.sched = car_sched()
         init_car_state(self, hub.hass, f"_{box_id}")
         self._inputs: Inputs | None = None
+        self._tick_hour: int | None = None
 
     @property
     def inputs(self) -> Inputs | None:
@@ -269,6 +293,33 @@ class Wallbox(BaseMixin, CarMixin, ChargesMixin, PlanMixin, WallboxMixin, LoadMi
         self._check_plug()
         self._check_this_charge()
         self._check_amount()
+        if self.sched.get("auto") and hub.hass.is_running:
+            hub.hass.async_create_task(self._async_run_schedule(), eager_start=True)
+
+    def tick(self) -> None:
+        """Every 30 seconds, as the coordinator does for the first wallbox; driven with all of them."""
+        hass = self.hub.hass
+        if self._inputs is not None:
+            now = dt_util.utcnow()
+            self._energy.observe(now, self._inputs.ev)
+            self._meter.observe(now, self._meter_kwh())
+            self._inputs.ev_soc = self._ev_soc()
+        self._track_session()
+        hour = dt_util.now().hour
+        if self.sched.get("auto") and hour != self._tick_hour:
+            self._tick_hour = hour
+            hass.async_create_task(self._async_run_schedule(), eager_start=True)
+        elif not self.sched.get("auto") and self.sched.get("release_pending"):
+            hass.async_create_task(self._async_retry_release(), eager_start=True)
+        if self.conf.get(CONF_EV_POWER):
+            hass.async_create_task(self.async_care_for_car(), eager_start=True)
+
+    async def async_release_replaced(self, new: Mapping[str, Any] | None) -> list[str]:
+        """The settings are about to change: a wallbox that goes or gets other entities is handed
+        back first. ``new``: its new settings, None when it is removed."""
+        lost = await self._async_release_box(BoxConf(self.hub.conf, new or {}))
+        await self._store.async_save(self.sched)
+        return lost
 
     async def async_load(self) -> None:
         stored = await self._store.async_load()

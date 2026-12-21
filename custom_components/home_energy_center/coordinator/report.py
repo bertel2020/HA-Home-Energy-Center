@@ -213,6 +213,9 @@ class ReportMixin:
                           for e in c.get(CONF_CONSUMERS, [])],
             "groups": c.get(CONF_GROUPS, []),
             "ev": self._ev_payload(),
+            # Several wallboxes: each one's view in their order, the first one too ("ev" stays the first).
+            "evs": [{"box": b.box_id, "box_name": b.name if b is not self else None, **(b._ev_payload() or {})}
+                    for b in self.boxes] if len(self.boxes) > 1 else None,
             "house": self._house_payload(),
             "appliances": [self.appliance_view(e) for e in self.appliance_ids] or None,
             "throttle": self.throttle_view(),

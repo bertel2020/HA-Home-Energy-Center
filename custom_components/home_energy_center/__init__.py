@@ -117,11 +117,14 @@ async def async_unload_entry(hass: HomeAssistant, entry: HomeEnergyCenterConfigE
         await coordinator.async_house_release("disabled")
         await coordinator.async_bank_let_go("disabled")
         await coordinator.async_let_go("disabled")
+        for box in coordinator.boxes[1:]:
+            await box.async_let_go("disabled")
         notes.remove_all(hass, entry.entry_id)
     coordinator.closing = True
     coordinator.source.stop()
-    await coordinator.async_save_schedule()
-    await coordinator.async_save_sessions()
+    for box in coordinator.boxes:
+        await box.async_save_schedule()
+        await box.async_save_sessions()
     await coordinator.async_save_counters()
     # Home Assistant drops runtime_data after the unload: kept here in case the entry is removed next.
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator

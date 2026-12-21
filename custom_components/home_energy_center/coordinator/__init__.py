@@ -20,6 +20,7 @@ from homeassistant.helpers.event import async_track_state_change_event, async_tr
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
+from ..const import CONF_WALLBOXES
 from ..const import (
     CONF_GRID_CURRENT, CONF_GRID_THROTTLE,
     BALCONY_SETTINGS, BATTERY_SETTINGS, CONF_EV_CAR_PLUGGED, CONF_EV_CONNECTED, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_CAR_LIMIT,
@@ -47,7 +48,7 @@ from ..model import Inputs, Snapshot, compute, cost_rate
 from .appliances import ApplianceMixin
 from .balcony import BalconyMixin
 from .base import BaseMixin
-from .box import async_load_car, car_sched, init_car_state, load_car_sched
+from .box import BOX_TRACKED, Wallbox, async_load_car, car_sched, init_car_state, load_car_sched
 from .car import CarMixin
 from .charges import ChargesMixin
 from .common import _LOGGER
@@ -214,6 +215,8 @@ class HomeEnergyCenterCoordinator(
         ids += all_pv(c) + c.get(CONF_CONSUMERS, [])
         for extra in (c.get(CONF_PV_EXTRAS) or {}).values():
             ids += [extra.get("status"), extra.get("fault"), *(extra.get("strings") or [])]
+        for box in c.get(CONF_WALLBOXES) or []:
+            ids += [box.get(k) for k in BOX_TRACKED] + list(box.get(CONF_EV_SOC_MORE) or [])
         return [i for i in dict.fromkeys(ids) if i]
 
     async def async_load_schedule(self) -> None:
@@ -223,6 +226,10 @@ class HomeEnergyCenterCoordinator(
             load_car_sched(self, stored)
             self._house_load()
         await async_load_car(self, stored)
+        for own in self.conf.get(CONF_WALLBOXES) or []:
+            box = Wallbox(self, own["id"], own)
+            await box.async_load()
+            self.boxes.append(box)
         fc = await self._forecast_store.async_load()
         if isinstance(fc, dict) and isinstance(fc.get("rows"), dict):
             source = fc.get("source")
@@ -242,6 +249,11 @@ class HomeEnergyCenterCoordinator(
             house_bat_on=False, house_dev_on=False, house_set={}, house_skip={}, house_switched={},
         )
         await self._store.async_save(self.sched)
+        for box in self.boxes[1:]:
+            box.sched.update(auto=False, mode="pv", strategy=box.sched.get("prefer") or "cheap", hold=False, single=False,
+                             back=None, restore=None, last_set=None, paused_until=None, release_pending=None, foreign=None,
+                             dry_run=False)
+            await box._store.async_save(box.sched)
         await self._counters_store.async_remove()
 
     @callback
@@ -324,6 +336,8 @@ class HomeEnergyCenterCoordinator(
             self.hass.async_create_task(self.async_house_tick(), eager_start=True)
         if self.appliance_ids:
             self.hass.async_create_task(self.async_appliance_tick(), eager_start=True)
+        for box in self.boxes[1:]:
+            box.tick()
 
     @callback
     def _report(self) -> None:

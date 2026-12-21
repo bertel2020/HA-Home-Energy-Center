@@ -16,6 +16,7 @@ from homeassistant.helpers import entity_registry as er, selector as sel
 
 from . import gridfee, noxcast, rates
 from .const import (
+    CONF_WALLBOXES, EV_KEYS, MAX_WALLBOXES,
     CONF_BATTERY_SOC_LIMIT, CONF_BATTERY_SOC_LIMIT_ENTITY, CONF_BATTERY_RESERVE_ENTITY,
     CONF_GRID_CURRENT, CONF_GRID_FUSE, CONF_GRID_LIMIT, CONF_GRID_THROTTLE, CONF_GRID_THROTTLE_KW, CONF_REPORT_NOTIFY,
     CONF_HP_BLOCK, CONF_HP_BOOST, CONF_HP_CHEAP_H, CONF_HP_DEAR_H, CONF_HP_POWER, CONF_HP_SUN, CONF_HP_THROTTLE,
@@ -530,6 +531,41 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
             if entity_id in seen:
                 errors.setdefault(key, "duplicate")
             seen.add(entity_id)
+    if data.get(CONF_WALLBOXES):
+        errors.update(_validate_boxes(hass, data, seen))
+    return errors
+
+
+# A further wallbox's fields that name an entity only it may use: the same one twice would be
+# counted or driven twice.
+BOX_OWN = (CONF_EV_POWER, CONF_EV_CURRENT, CONF_EV_ENABLE, CONF_EV_DISABLE, CONF_EV_ENERGY, CONF_EV_CONNECTED)
+
+
+def _validate_boxes(hass: HomeAssistant, data: dict[str, Any], roles: set[str]) -> dict[str, str]:
+    """The further wallboxes: each checked like the first one; errors as ``wb~<id>~<field>``."""
+    errors: dict[str, str] = {}
+    boxes = data[CONF_WALLBOXES]
+    if len({b["id"] for b in boxes}) != len(boxes):
+        errors[CONF_WALLBOXES] = "duplicate"
+    # The first wallbox's entities, the house's power sensors and the switches with another role.
+    taken: dict[str, set[str]] = {k: {data[k]} if data.get(k) else set() for k in BOX_OWN}
+    taken[CONF_EV_POWER] |= roles
+    others = {data.get(k) for k in (CONF_BATTERY_LOCK, CONF_BATTERY_GRID_CHARGE, CONF_HP_BLOCK, CONF_HP_BOOST)}
+    others |= set(data.get(CONF_SWITCHED) or [])
+    meters = {data.get(k) for k in METER_KEYS} | {(e or {}).get("energy") for e in (data.get(CONF_PV_EXTRAS) or {}).values()}
+    for box in boxes:
+        own = {k: v for k, v in box.items() if k in EV_KEYS}
+        for key, code in validate(hass, own).items():
+            if key in EV_KEYS:
+                errors[f"wb~{box['id']}~{key}"] = code
+        if not own.get(CONF_EV_POWER):
+            errors[f"wb~{box['id']}~{CONF_EV_POWER}"] = "required"
+        for key in BOX_OWN:
+            if (eid := own.get(key)) and (eid in taken[key] or (key == CONF_EV_ENABLE and eid in others)
+                                          or (key == CONF_EV_ENERGY and eid in meters)):
+                errors.setdefault(f"wb~{box['id']}~{key}", "duplicate")
+            if eid:
+                taken[key].add(eid)
     return errors
 
 
@@ -602,6 +638,13 @@ def full_schema() -> vol.Schema:
         vol.Optional("off_after"): bool,
         vol.Optional("notify"): str,
     })})
+    # Further wallboxes: a car's fields each, without the weather and the CO₂ (the house's).
+    box = {k: v for k, v in car_schema({}).schema.items() if str(k) in EV_KEYS}
+    fields[vol.Optional(CONF_WALLBOXES)] = vol.All([vol.Schema({
+        vol.Required("id"): vol.All(str, vol.Match(r"^wb[0-9]{1,3}$")),
+        vol.Optional("name"): vol.All(str, str.strip, vol.Length(min=1, max=40)),
+        **box,
+    })], vol.Length(max=MAX_WALLBOXES))
     fields[vol.Optional(CONF_PV_EXTRAS)] = vol.Schema({str: vol.Schema({
         vol.Optional("energy"): str,
         vol.Optional("status"): str,
@@ -613,8 +656,11 @@ def full_schema() -> vol.Schema:
 
 
 def clean(data: dict[str, Any]) -> dict[str, Any]:
-    """Drop empty values, so a cleared field counts as not set."""
-    return {k: v for k, v in data.items() if v not in (None, "", [], {})}
+    """Drop empty values, so a cleared field counts as not set; also in each further wallbox."""
+    out = {k: v for k, v in data.items() if v not in (None, "", [], {})}
+    if isinstance(out.get(CONF_WALLBOXES), list):
+        out[CONF_WALLBOXES] = [clean(b) if isinstance(b, dict) else b for b in out[CONF_WALLBOXES]]
+    return out
 
 
 class HomeEnergyCenterConfigFlow(ConfigFlow, domain=DOMAIN):

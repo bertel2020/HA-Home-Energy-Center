@@ -26,6 +26,7 @@ from .const import (
     CONF_DYN_PRICE_ENTITY, CONF_EV_MODE_ENTITY, CONF_EV_POWER, CONF_FORECAST_SOURCES, CONF_GRID_POWER, CONF_PRICE_ENTITY, DOMAIN, NAME, SIGNAL_COUNTERS,
 )
 from .coordinator import HomeEnergyCenterConfigEntry, HomeEnergyCenterCoordinator
+from .entity import device, unique_id
 from .counters import EUR
 from .roles import all_pv, bank_power
 from .sessions import months, summary
@@ -141,7 +142,11 @@ class PlanSensorDescription(SensorEntityDescription):
 
 
 def _plan(c: HomeEnergyCenterCoordinator) -> dict[str, Any]:
-    return ((c.payload() or {}).get("ev") or {}).get("schedule") or {}
+    """The charging plan of this wallbox (a further one: its part of "evs")."""
+    payload = c.payload() or {}
+    box_id = getattr(c, "box_id", "")
+    ev = next((e for e in payload.get("evs") or [] if e.get("box") == box_id), None) if box_id else payload.get("ev")
+    return (ev or {}).get("schedule") or {}
 
 
 def _when(text: Any) -> Any:
@@ -300,12 +305,16 @@ async def async_setup_entry(
     """Add the derived sensors."""
     entities: list[SensorEntity] = [
         EnergyCenterSensor(entry.runtime_data, d) for d in SENSORS if d.needs(entry.runtime_data.conf)]
-    if entry.runtime_data.conf.get(CONF_EV_POWER):
-        entities.append(EvSolarShareSensor(entry.runtime_data))
+    co = entry.runtime_data
+    for box in co.boxes:  # each wallbox's car
+        if box.conf.get(CONF_EV_POWER):
+            entities.append(EvSolarShareSensor(co, box))
+        if _has_car_switch(box):
+            entities.append(LastActionSensor(co, box))
     entities += [CounterSensor(entry.runtime_data, key) for key in counter_keys(entry.runtime_data.conf)]
-    if _has_car_switch(entry.runtime_data):
-        entities.append(LastActionSensor(entry.runtime_data))
-    entities += [PlanSensor(entry.runtime_data, d) for d in PLAN_SENSORS if d.needs(entry.runtime_data.conf)]
+    entities += [PlanSensor(co, d) for d in PLAN_SENSORS if d.needs(co.conf)]
+    entities += [PlanSensor(co, d, box) for box in co.boxes[1:] for d in PLAN_SENSORS
+                 if d.key.startswith("ev_") and d.needs(box.conf)]
     for eid in entry.runtime_data.appliance_ids:
         entities += [ApplianceStateSensor(entry.runtime_data, eid), ApplianceStartSensor(entry.runtime_data, eid)]
     async_add_entities(entities)
@@ -352,16 +361,14 @@ class LastActionSensor(CoordinatorEntity[HomeEnergyCenterCoordinator], SensorEnt
     _attr_device_class = SensorDeviceClass.TIMESTAMP
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
-    def __init__(self, coordinator: HomeEnergyCenterCoordinator) -> None:
+    def __init__(self, coordinator: HomeEnergyCenterCoordinator, box: Any = None) -> None:
         super().__init__(coordinator)
-        entry_id = coordinator.config_entry.entry_id
-        self._attr_unique_id = f"{entry_id}_ev_last_action"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry_id)}, name=NAME, entry_type=DeviceEntryType.SERVICE,
-        )
+        self.box = box or coordinator
+        self._attr_unique_id = unique_id(coordinator, self.box, "ev_last_action")
+        self._attr_device_info = device(coordinator, self.box)
 
     def _last(self) -> dict[str, Any]:
-        return (self.coordinator.sched.get("log") or [None])[-1] or {}
+        return (self.box.sched.get("log") or [None])[-1] or {}
 
     @property
     def native_value(self) -> Any:
@@ -386,14 +393,12 @@ class PlanSensor(SensorEntity):
     _attr_should_poll = False
     entity_description: PlanSensorDescription
 
-    def __init__(self, coordinator: HomeEnergyCenterCoordinator, description: PlanSensorDescription) -> None:
+    def __init__(self, coordinator: HomeEnergyCenterCoordinator, description: PlanSensorDescription, box: Any = None) -> None:
         self._coordinator = coordinator
+        self._box = box or coordinator  # whose car: a further wallbox's plan sensors read its plan
         self.entity_description = description
-        entry_id = coordinator.config_entry.entry_id
-        self._attr_unique_id = f"{entry_id}_{description.key}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry_id)}, name=NAME, entry_type=DeviceEntryType.SERVICE,
-        )
+        self._attr_unique_id = unique_id(coordinator, self._box, description.key)
+        self._attr_device_info = device(coordinator, self._box)
         self._history: dict[str, Any] | None = None
         self._task: asyncio.Task[None] | None = None
 
@@ -426,12 +431,12 @@ class PlanSensor(SensorEntity):
 
     @property
     def native_value(self) -> Any:
-        return self.entity_description.value_fn(self._coordinator, self._history)
+        return self.entity_description.value_fn(self._box, self._history)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
         fn = self.entity_description.attrs_fn
-        return fn(self._coordinator, self._history) if fn else None
+        return fn(self._box, self._history) if fn else None
 
 
 class CounterSensor(RestoreEntity, SensorEntity):
@@ -499,13 +504,11 @@ class EvSolarShareSensor(CoordinatorEntity[HomeEnergyCenterCoordinator], SensorE
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_suggested_display_precision = 0
 
-    def __init__(self, coordinator: HomeEnergyCenterCoordinator) -> None:
+    def __init__(self, coordinator: HomeEnergyCenterCoordinator, box: Any = None) -> None:
         super().__init__(coordinator)
-        entry_id = coordinator.config_entry.entry_id
-        self._attr_unique_id = f"{entry_id}_ev_solar_share"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry_id)}, name=NAME, entry_type=DeviceEntryType.SERVICE,
-        )
+        self.box = box or coordinator
+        self._attr_unique_id = unique_id(coordinator, self.box, "ev_solar_share")
+        self._attr_device_info = device(coordinator, self.box)
         self._key: Any = None
         self._month: dict[str, Any] = {}
 
@@ -529,7 +532,7 @@ class EvSolarShareSensor(CoordinatorEntity[HomeEnergyCenterCoordinator], SensorE
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         m = self._current()
-        done = self.coordinator.sessions.sessions
+        done = self.box.sessions.sessions
         last = summary(done[-1]) if done else None
         return {
             "month_kwh": m.get("kwh"),

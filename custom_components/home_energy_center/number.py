@@ -2,23 +2,26 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.const import PERCENTAGE, EntityCategory
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import CONF_EV_POWER, DOMAIN, NAME
+from .const import CONF_EV_POWER
 from .coordinator import HomeEnergyCenterConfigEntry, HomeEnergyCenterCoordinator
+from .entity import device, unique_id
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: HomeEnergyCenterConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     """Add target and minimum level once a car is mapped (a mapping change reloads)."""
-    if entry.runtime_data.conf.get(CONF_EV_POWER):
-        async_add_entities([TargetLevelNumber(entry.runtime_data), MinimumLevelNumber(entry.runtime_data)])
+    co = entry.runtime_data
+    async_add_entities(e for box in co.boxes if box.conf.get(CONF_EV_POWER)
+                       for e in (TargetLevelNumber(co, box), MinimumLevelNumber(co, box)))
 
 
 class MinimumLevelNumber(CoordinatorEntity[HomeEnergyCenterCoordinator], NumberEntity):
@@ -33,20 +36,18 @@ class MinimumLevelNumber(CoordinatorEntity[HomeEnergyCenterCoordinator], NumberE
     _attr_native_unit_of_measurement = PERCENTAGE
     _attr_mode = NumberMode.SLIDER
 
-    def __init__(self, coordinator: HomeEnergyCenterCoordinator) -> None:
+    def __init__(self, coordinator: HomeEnergyCenterCoordinator, box: Any = None) -> None:
         super().__init__(coordinator)
-        entry_id = coordinator.config_entry.entry_id
-        self._attr_unique_id = f"{entry_id}_ev_min_soc"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry_id)}, name=NAME, entry_type=DeviceEntryType.SERVICE,
-        )
+        self.box = box or coordinator
+        self._attr_unique_id = unique_id(coordinator, self.box, "ev_min_soc")
+        self._attr_device_info = device(coordinator, self.box)
 
     @property
     def native_value(self) -> float:
-        return float(self.coordinator.sched.get("min_soc") or 0)
+        return float(self.box.sched.get("min_soc") or 0)
 
     async def async_set_native_value(self, value: float) -> None:
-        await self.coordinator.async_set_schedule({"min_soc": value or None})
+        await self.box.async_set_schedule({"min_soc": value or None})
 
 
 class TargetLevelNumber(CoordinatorEntity[HomeEnergyCenterCoordinator], NumberEntity):
@@ -60,17 +61,15 @@ class TargetLevelNumber(CoordinatorEntity[HomeEnergyCenterCoordinator], NumberEn
     _attr_native_unit_of_measurement = PERCENTAGE
     _attr_mode = NumberMode.SLIDER
 
-    def __init__(self, coordinator: HomeEnergyCenterCoordinator) -> None:
+    def __init__(self, coordinator: HomeEnergyCenterCoordinator, box: Any = None) -> None:
         super().__init__(coordinator)
-        entry_id = coordinator.config_entry.entry_id
-        self._attr_unique_id = f"{entry_id}_ev_target"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry_id)}, name=NAME, entry_type=DeviceEntryType.SERVICE,
-        )
+        self.box = box or coordinator
+        self._attr_unique_id = unique_id(coordinator, self.box, "ev_target")
+        self._attr_device_info = device(coordinator, self.box)
 
     @property
     def native_value(self) -> float | None:
-        return self.coordinator.ev_target()
+        return self.box.ev_target()
 
     async def async_set_native_value(self, value: float) -> None:
-        await self.coordinator.async_set_target_level(value)
+        await self.box.async_set_target_level(value)

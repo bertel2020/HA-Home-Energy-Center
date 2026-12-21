@@ -20,6 +20,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from .archive import archive_state, set_recorded
 from .config_flow import clean, full_schema, validate
 from .const import (
+    CONF_WALLBOXES,
     LIMIT_SETTINGS, WS_LIMIT,
     CONF_EV_MODE_ENTITY, CONF_FORECAST_SOURCES, CONF_APPLIANCE_SETUP, CONF_PV_EXTRAS, CONF_SWITCH_DEVICES, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_ARCHIVE, WS_ARCHIVE_SET, WS_BALANCE, WS_BALANCE_DAY, WS_BALANCE_PERIOD, WS_BALANCE_YEARS, WS_CONFIG, WS_TARIFF,
     WS_BANK, WS_CONFIG_SET, WS_HOUSE, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_FORECAST, WS_HISTORY, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST, WS_APPLIANCE,
@@ -56,6 +57,20 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_forecast)
     websocket_api.async_register_command(hass, ws_archive)
     websocket_api.async_register_command(hass, ws_archive_set)
+
+
+# Which wallbox a car's command is for: none, the first one; "wb2" and so on, a further one.
+_BOX = {vol.Optional("box"): vol.All(str, vol.Match(r"^wb[0-9]{1,3}$"))}
+
+
+def _box(coordinator: Any, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> Any:
+    """The wallbox a command names; None (and an error sent) when there is no such one."""
+    if not msg.get("box"):
+        return coordinator
+    box = next((b for b in coordinator.boxes[1:] if b.box_id == msg["box"]), None)
+    if box is None:
+        connection.send_error(msg["id"], "unknown_box", "No such wallbox")
+    return box
 
 
 @callback
@@ -127,6 +142,7 @@ async def ws_history(
     {
         vol.Required("type"): WS_EV_CONTROL,
         vol.Required("mode"): str,
+        **_BOX,
     }
 )
 @websocket_api.require_admin
@@ -142,6 +158,8 @@ async def ws_ev_control(
     coordinator = _coordinator(hass)
     if coordinator is None:
         connection.send_error(msg["id"], "not_loaded", "Home Energy Center is not loaded")
+        return
+    if (coordinator := _box(coordinator, connection, msg)) is None:
         return
     conf = coordinator.conf
     if coordinator.own_control:
@@ -223,6 +241,7 @@ def _iso(value: Any) -> str:
         vol.Optional("on_plug"): vol.In(ON_PLUG_CHOICES),
         # Someone else had switched the wallbox: the Energy Center drives it again.
         vol.Optional("take_over"): True,
+        **_BOX,
     }
 )
 @websocket_api.require_admin
@@ -240,10 +259,17 @@ async def ws_ev_schedule(
     if coordinator is None:
         connection.send_error(msg["id"], "not_loaded", "Home Energy Center is not loaded")
         return
+    hub = coordinator
+    if (coordinator := _box(hub, connection, msg)) is None:
+        return
     if msg.get("auto") and not coordinator.can_automate():
         connection.send_error(msg["id"], "not_controllable", "Needs the wallbox, or a charge mode entity with off, now and a solar mode")
         return
-    await coordinator.async_set_schedule({k: v for k, v in msg.items() if k not in ("type", "id")})
+    changes = {k: v for k, v in msg.items() if k not in ("type", "id", "box")}
+    if coordinator is not hub and "bat_help" in changes:  # the home battery is the house's, for every car
+        await hub.async_set_schedule({"bat_help": changes.pop("bat_help")})
+    if changes or coordinator is hub:
+        await coordinator.async_set_schedule(changes)
     connection.send_result(msg["id"])
 
 
@@ -412,7 +438,7 @@ async def ws_balance_years(
     connection.send_result(msg["id"], await coordinator.async_balance_years(msg["retry"], msg["refresh"] and connection.user.is_admin))
 
 
-@websocket_api.websocket_command({vol.Required("type"): WS_SESSIONS})
+@websocket_api.websocket_command({vol.Required("type"): WS_SESSIONS, **_BOX})
 @callback
 def ws_sessions(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
@@ -422,6 +448,8 @@ def ws_sessions(
     if coordinator is None:
         connection.send_result(msg["id"], {"sessions": []})
         return
+    if (coordinator := _box(coordinator, connection, msg)) is None:
+        return
     connection.send_result(msg["id"], {"sessions": coordinator.all_sessions()})
 
 
@@ -430,6 +458,7 @@ def ws_sessions(
     vol.Optional("unit", default="week"): vol.In(UNITS),
     vol.Optional("offset", default=0): vol.All(vol.Coerce(int), vol.Range(min=-1000, max=0)),
     vol.Optional("car", default="own"): vol.In(("own", "other", "all")),
+    **_BOX,
 })
 @callback
 def ws_sessions_period(
@@ -439,6 +468,8 @@ def ws_sessions_period(
     coordinator = _coordinator(hass)
     if coordinator is None:
         connection.send_result(msg["id"], {"available": False})
+        return
+    if (coordinator := _box(coordinator, connection, msg)) is None:
         return
     connection.send_result(msg["id"], coordinator.session_period(msg["unit"], msg["offset"], msg["car"]))
 
@@ -491,6 +522,11 @@ async def ws_config_set(
                 key = f"sw~{e.path[2]}~{e.path[1]}"
             elif key == CONF_APPLIANCE_SETUP and len(e.path) > 2:
                 key = f"ap~{e.path[2]}~{e.path[1]}"
+            elif key == CONF_WALLBOXES and len(e.path) > 2:
+                boxes = msg["config"].get(CONF_WALLBOXES) or []
+                i = e.path[1]
+                box_id = boxes[i].get("id") if isinstance(i, int) and i < len(boxes) and isinstance(boxes[i], dict) else i
+                key = f"wb~{box_id}~{e.path[2]}"
             errors[key] = "required" if "required" in str(e.msg) else "invalid"
         connection.send_result(msg["id"], {"ok": False, "errors": errors})
         return

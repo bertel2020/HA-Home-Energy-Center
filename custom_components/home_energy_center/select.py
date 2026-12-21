@@ -3,16 +3,18 @@ and the own charge mode."""
 
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.components.select import SelectEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import CONF_EV_POWER, DOMAIN, NAME, OWN_MODES
+from .const import CONF_EV_POWER, DOMAIN, OWN_MODES
 from .coordinator import HomeEnergyCenterConfigEntry, HomeEnergyCenterCoordinator
+from .entity import device, unique_id
 
 
 async def async_setup_entry(
@@ -24,12 +26,13 @@ async def async_setup_entry(
     """
     coordinator = entry.runtime_data
     entities: list[SelectEntity] = []
-    if coordinator.conf.get(CONF_EV_POWER):
-        entities += [ChargingStrategySelect(coordinator), PreferSelect(coordinator)]
-        if coordinator.slow_kw() is not None:
-            entities.append(SpeedSelect(coordinator))
-    if coordinator.own_control:
-        entities.append(ChargeModeSelect(coordinator))
+    for box in coordinator.boxes:  # each wallbox's car
+        if box.conf.get(CONF_EV_POWER):
+            entities += [ChargingStrategySelect(coordinator, box), PreferSelect(coordinator, box)]
+            if box.slow_kw() is not None:
+                entities.append(SpeedSelect(coordinator, box))
+        if box.own_control:
+            entities.append(ChargeModeSelect(coordinator, box))
     async_add_entities(entities)
 
 
@@ -38,13 +41,11 @@ class _ScheduleSelect(CoordinatorEntity[HomeEnergyCenterCoordinator], SelectEnti
     _attr_entity_category = EntityCategory.CONFIG
     _key = ""
 
-    def __init__(self, coordinator: HomeEnergyCenterCoordinator) -> None:
+    def __init__(self, coordinator: HomeEnergyCenterCoordinator, box: Any = None) -> None:
         super().__init__(coordinator)
-        entry_id = coordinator.config_entry.entry_id
-        self._attr_unique_id = f"{entry_id}_{self._attr_translation_key}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry_id)}, name=NAME, entry_type=DeviceEntryType.SERVICE,
-        )
+        self.box = box or coordinator
+        self._attr_unique_id = unique_id(coordinator, self.box, self._attr_translation_key)
+        self._attr_device_info = device(coordinator, self.box)
 
 
 class ChargingStrategySelect(_ScheduleSelect):
@@ -56,12 +57,12 @@ class ChargingStrategySelect(_ScheduleSelect):
 
     @property
     def current_option(self) -> str:
-        return self.coordinator.choice()
+        return self.box.choice()
 
     async def async_select_option(self, option: str) -> None:
-        if not self.coordinator.can_automate():
+        if not self.box.can_automate():
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="not_controllable")
-        await self.coordinator.async_set_schedule({"auto": True, "choice": option})
+        await self.box.async_set_schedule({"auto": True, "choice": option})
 
 
 class PreferSelect(_ScheduleSelect):
@@ -69,16 +70,16 @@ class PreferSelect(_ScheduleSelect):
 
     _attr_translation_key = "ev_prefer"
 
-    def __init__(self, coordinator: HomeEnergyCenterCoordinator) -> None:
-        super().__init__(coordinator)
-        self._attr_options = list(coordinator.prefers())
+    def __init__(self, coordinator: HomeEnergyCenterCoordinator, box: Any = None) -> None:
+        super().__init__(coordinator, box)
+        self._attr_options = list(self.box.prefers())
 
     @property
     def current_option(self) -> str:
-        return self.coordinator.sched.get("prefer") or "cheap"
+        return self.box.sched.get("prefer") or "cheap"
 
     async def async_select_option(self, option: str) -> None:
-        await self.coordinator.async_set_schedule({"prefer": option})
+        await self.box.async_set_schedule({"prefer": option})
 
 
 class SpeedSelect(_ScheduleSelect):
@@ -93,10 +94,10 @@ class SpeedSelect(_ScheduleSelect):
 
     @property
     def current_option(self) -> str:
-        return self.coordinator.sched.get("speed") or "fast"
+        return self.box.sched.get("speed") or "fast"
 
     async def async_select_option(self, option: str) -> None:
-        await self.coordinator.async_set_schedule({"speed": option})
+        await self.box.async_set_schedule({"speed": option})
 
 
 class ChargeModeSelect(CoordinatorEntity[HomeEnergyCenterCoordinator], SelectEntity):
@@ -110,17 +111,15 @@ class ChargeModeSelect(CoordinatorEntity[HomeEnergyCenterCoordinator], SelectEnt
     _attr_translation_key = "ev_mode"
     _attr_options = list(OWN_MODES)
 
-    def __init__(self, coordinator: HomeEnergyCenterCoordinator) -> None:
+    def __init__(self, coordinator: HomeEnergyCenterCoordinator, box: Any = None) -> None:
         super().__init__(coordinator)
-        entry_id = coordinator.config_entry.entry_id
-        self._attr_unique_id = f"{entry_id}_ev_mode"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry_id)}, name=NAME, entry_type=DeviceEntryType.SERVICE,
-        )
+        self.box = box or coordinator
+        self._attr_unique_id = unique_id(coordinator, self.box, "ev_mode")
+        self._attr_device_info = device(coordinator, self.box)
 
     @property
     def current_option(self) -> str | None:
-        return self.coordinator.mode_now()
+        return self.box.mode_now()
 
     async def async_select_option(self, option: str) -> None:
-        await self.coordinator.async_set_own_mode(option)
+        await self.box.async_set_own_mode(option)

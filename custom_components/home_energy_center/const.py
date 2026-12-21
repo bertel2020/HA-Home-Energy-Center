@@ -316,3 +316,8 @@ EV_KEYS: Final = frozenset(
     v for k, v in dict(globals()).items()
     if k.startswith("CONF_EV_") and isinstance(v, str) and v not in ("ev_weather", "ev_co2")
 )
+
+# Further wallboxes, each with its own car: [{"id": "wb2", "name", ev_* …}] in their order; the
+# first wallbox stays the flat ev_* keys. Ids are never used again, so a removed one's history stays its own.
+CONF_WALLBOXES: Final = "wallboxes"
+MAX_WALLBOXES: Final = 3

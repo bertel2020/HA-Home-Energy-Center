@@ -4,11 +4,15 @@ from __future__ import annotations
 
 from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr, entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.home_energy_center.const import DOMAIN
 
 from custom_components.home_energy_center.const import EV_KEYS
 from custom_components.home_energy_center.coordinator.box import CAR_SCHED_DEFAULTS, HUB, BoxConf, Wallbox
 
-from .test_init import W, _own_wallbox, fixed_time  # noqa: F401
+from .test_init import MAPPING, W, _own_wallbox, _states, fixed_time  # noqa: F401
 
 AMPS = {"min": 6, "max": 16, "step": 1, ATTR_UNIT_OF_MEASUREMENT: "A"}
 OWN = {"name": "Garage", "ev_power": "sensor.wb2", "ev_connected": "binary_sensor.wb2_plugged", "ev_capacity": 77,
@@ -105,3 +109,105 @@ async def test_the_second_wallbox_gets_what_the_first_leaves(fixed_time, hass: H
     # A wallbox someone else drives is house load: it takes nothing of the others' share.
     co.sched["foreign"] = {"what": "current", "at": "x"}
     assert box._shared() == (0.0, 0.0, 0.0)
+
+
+def _second(hass: HomeAssistant) -> None:
+    hass.states.async_set("sensor.wb2", "0", W)
+    hass.states.async_set("binary_sensor.wb2_plugged", "on")
+    hass.states.async_set("number.wb2_current", "6", AMPS)
+    hass.states.async_set("switch.wb2_charge", "off")
+
+
+async def test_the_settings_check_a_further_wallbox_like_the_first(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:  # noqa: F811
+    _states(hass)
+    _second(hass)
+    entry = MockConfigEntry(domain=DOMAIN, data={**MAPPING, "ev_power": "sensor.wallbox"})
+    hass.states.async_set("sensor.wallbox", "0", W)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+
+    async def save(*boxes: dict) -> dict:
+        await client.send_json_auto_id({"type": "home_energy_center/config/set",
+                                        "config": {**MAPPING, "ev_power": "sensor.wallbox", "wallboxes": list(boxes)}})
+        return (await client.receive_json())["result"]
+
+    assert (await save({"id": "wb2", "ev_power": "sensor.nope"}))["errors"] == {"wb~wb2~ev_power": "entity_not_found"}
+    assert (await save({"id": "wb2", "ev_power": "sensor.wallbox"}))["errors"] == {"wb~wb2~ev_power": "duplicate"}
+    assert (await save({"id": "wb2", "ev_power": "sensor.roof"}))["errors"] == {"wb~wb2~ev_power": "duplicate"}
+    assert (await save({"id": "wb2", "ev_power": "sensor.wb2", "ev_current": "number.wb2_current"}))["errors"] == {
+        "wb~wb2~ev_enable": "needs_enable"}
+    assert (await save({"id": "wb2", "ev_power": "sensor.wb2", "ev_target": 150}))["errors"] == {"wb~wb2~ev_target": "invalid"}
+    assert (await save({"id": "wb2", "name": "Garage"}))["errors"] == {"wb~wb2~ev_power": "required"}
+    assert (await save({"id": "wb2", "ev_power": "sensor.wb2"}, {"id": "wb2", "ev_power": "sensor.wb2"}))["errors"] \
+        == {"wallboxes": "duplicate", "wb~wb2~ev_power": "duplicate"}
+    ok = await save({"id": "wb2", "name": " Garage ", "ev_power": "sensor.wb2", "ev_connected": "binary_sensor.wb2_plugged",
+                     "ev_current": "number.wb2_current", "ev_enable": "switch.wb2_charge", "ev_capacity": 77, "ev_soc": ""})
+    assert ok["ok"] is True
+    box = entry.options["wallboxes"][0]
+    assert box["name"] == "Garage" and "ev_soc" not in box and box["ev_target"] == 80  # cleaned, defaults like the first
+
+
+async def test_a_further_wallbox_from_the_settings(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:  # noqa: F811
+    _states(hass)
+    _second(hass)
+    hass.states.async_set("sensor.wallbox", "0", W)
+    own = {"id": "wb2", "name": "Garage", "ev_power": "sensor.wb2", "ev_connected": "binary_sensor.wb2_plugged",
+           "ev_current": "number.wb2_current", "ev_enable": "switch.wb2_charge", "ev_capacity": 77, "ev_phases": 1}
+    entry = MockConfigEntry(domain=DOMAIN, data={}, options={**MAPPING, "ev_power": "sensor.wallbox", "wallboxes": [own]})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    co = entry.runtime_data
+    assert [b.box_id for b in co.boxes] == ["", "wb2"]
+    box = co.boxes[1]
+    assert box.name == "Garage" and box.ev_capacity() == 77 and box.own_control and not co.own_control
+
+    # Its entities on a device of its own; the first one's ids as always.
+    ents = er.async_get(hass)
+    eid = entry.entry_id
+    assert ents.async_get_entity_id("number", DOMAIN, f"{eid}_ev_target")
+    second = ents.async_get_entity_id("number", DOMAIN, f"{eid}_wb2_ev_target")
+    assert second and ents.async_get_entity_id("select", DOMAIN, f"{eid}_wb2_ev_mode")
+    assert ents.async_get_entity_id("switch", DOMAIN, f"{eid}_wb2_ev_automation")
+    assert ents.async_get_entity_id("sensor", DOMAIN, f"{eid}_wb2_ev_plan_state")
+    assert not ents.async_get_entity_id("select", DOMAIN, f"{eid}_ev_mode")  # the first one is not driven
+    dev = dr.async_get(hass).async_get(ents.async_get(second).device_id)
+    assert dev.name == "Home Energy Center Garage" and dev.via_device_id is not None
+
+    # The panel: "ev" the first, "evs" both.
+    await co.async_refresh()
+    p = co.payload()
+    assert p["ev"]["id"] == "sensor.wallbox" and [e["box"] for e in p["evs"]] == ["", "wb2"]
+    assert p["evs"][1]["box_name"] == "Garage" and p["evs"][1]["capacity_kwh"] == 77 and p["evs"][1]["own_control"]
+
+    # Commands name it; an unknown one is refused.
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "home_energy_center/ev_control", "mode": "now", "box": "wb2"})
+    assert (await client.receive_json())["success"]
+    assert box.sched["mode"] == "now" and co.sched["mode"] != "now"
+    await client.send_json_auto_id({"type": "home_energy_center/ev_schedule", "box": "wb2", "min_soc": 30, "bat_help": 60})
+    assert (await client.receive_json())["success"]
+    assert box.sched["min_soc"] == 30 and not co.sched.get("min_soc") and co.sched["bat_help"] == 60
+    await client.send_json_auto_id({"type": "home_energy_center/ev_control", "mode": "now", "box": "wb9"})
+    assert (await client.receive_json())["error"]["code"] == "unknown_box"
+    await client.send_json_auto_id({"type": "home_energy_center/sessions", "box": "wb2"})
+    assert (await client.receive_json())["result"] == {"sessions": []}
+
+    # Removed from the settings: handed back first, its own store stays.
+    calls = []
+
+    async def record(call):
+        calls.append((call.service, call.data.get("entity_id")))
+
+    for domain, service in (("switch", "turn_on"), ("switch", "turn_off"), ("number", "set_value")):
+        hass.services.async_register(domain, service, record)
+    await box.async_set_own_mode("pv")  # left alone, solar charging stops
+    box._charger_on = True
+    hass.states.async_set("switch.wb2_charge", "on")
+    await client.send_json_auto_id({"type": "home_energy_center/config/set", "config": {**MAPPING, "ev_power": "sensor.wallbox"}})
+    assert (await client.receive_json())["result"]["ok"] is True
+    await hass.async_block_till_done()
+    assert ("turn_off", "switch.wb2_charge") in calls
+    assert [b.box_id for b in entry.runtime_data.boxes] == [""]

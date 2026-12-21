@@ -13,6 +13,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import CONF_BALCONY_MODE, CONF_BALCONY_OUTPUT, CONF_EV_MODE_ENTITY, CONF_EV_POWER, DOMAIN, NAME
 from .coordinator import HomeEnergyCenterConfigEntry, HomeEnergyCenterCoordinator
+from .entity import device, unique_id
 from .roles import bank_power
 
 
@@ -26,8 +27,9 @@ async def async_setup_entry(
     coordinator = entry.runtime_data
     c = coordinator.conf
     entities: list[SwitchEntity] = []
-    if coordinator.own_control or (c.get(CONF_EV_POWER) and c.get(CONF_EV_MODE_ENTITY)):
-        entities.append(ChargingAutomationSwitch(coordinator))
+    for box in coordinator.boxes:
+        if box.own_control or (box.conf.get(CONF_EV_POWER) and box.conf.get(CONF_EV_MODE_ENTITY)):
+            entities.append(ChargingAutomationSwitch(coordinator, box))
     if bank_power(c) and c.get(CONF_BALCONY_OUTPUT) and c.get(CONF_BALCONY_MODE):
         entities.append(BankControlSwitch(coordinator))
     if coordinator.house_battery_possible:
@@ -49,30 +51,28 @@ class ChargingAutomationSwitch(CoordinatorEntity[HomeEnergyCenterCoordinator], S
     _attr_has_entity_name = True
     _attr_translation_key = "ev_automation"
 
-    def __init__(self, coordinator: HomeEnergyCenterCoordinator) -> None:
+    def __init__(self, coordinator: HomeEnergyCenterCoordinator, box: Any = None) -> None:
         super().__init__(coordinator)
-        entry_id = coordinator.config_entry.entry_id
-        self._attr_unique_id = f"{entry_id}_ev_automation"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry_id)}, name=NAME, entry_type=DeviceEntryType.SERVICE,
-        )
+        self.box = box or coordinator
+        self._attr_unique_id = unique_id(coordinator, self.box, "ev_automation")
+        self._attr_device_info = device(coordinator, self.box)
 
     @property
     def is_on(self) -> bool:
-        return bool(self.coordinator.sched.get("auto"))
+        return bool(self.box.sched.get("auto"))
 
     @property
     def available(self) -> bool:
-        return super().available and self.coordinator.can_automate()
+        return super().available and self.box.can_automate()
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        sc = self.coordinator.sched
+        sc = self.box.sched
         last = (sc.get("log") or [None])[-1] or {}
         return {
             "strategy": sc.get("strategy"),
             "hold_off": bool(sc.get("hold")),
-            "choice": self.coordinator.choice(),
+            "choice": self.box.choice(),
             "prefer": sc.get("prefer"),
             "speed": sc.get("speed"),
             "paused_until": sc.get("paused_until"),
@@ -82,14 +82,14 @@ class ChargingAutomationSwitch(CoordinatorEntity[HomeEnergyCenterCoordinator], S
         }
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        if not self.coordinator.can_automate():
+        if not self.box.can_automate():
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="not_controllable",
             )
-        await self.coordinator.async_set_schedule({"auto": True})
+        await self.box.async_set_schedule({"auto": True})
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self.coordinator.async_set_schedule({"auto": False})
+        await self.box.async_set_schedule({"auto": False})
 
 
 class BankControlSwitch(CoordinatorEntity[HomeEnergyCenterCoordinator], SwitchEntity):
