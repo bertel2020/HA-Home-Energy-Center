@@ -449,6 +449,7 @@ export class TileMap {
       ? `<span class="tile-extra socb"><span class="soc-track"><i style="width:${pct(s.soc)}%"></i>${s.reserve ? `<u style="left:${pct(s.reserve)}%"></u>` : ""}</span>${Math.round(s.soc)} %</span>`
       : !target && s.series ? `<span class="tile-extra">${spark(s.series, color, false, true, `s:${s.k}`)}</span>` : "";
     const inline = target;
+    const micro = target && s.series && this.opts.micro?.() ? `<span class="micro">${spark(s.series, color, true, false, `s:${s.k}`)}</span>` : "";
     el.classList.toggle("idle", !(s.value > 0) || !!s.na);
     el.classList.toggle("est", !!s.na && s.k === "grid");
     el.classList.toggle("plain", s.c === "ink" && !primary);
@@ -462,7 +463,7 @@ export class TileMap {
     el.innerHTML = `<span class="jw">${icon(s.icon)}</span><span class="tile-body"><span class="tile-label"><span class="nm">${esc(label)}</span>`
       + (status ? `<span class="tile-status">${esc(status)}</span>` : "") + "</span>"
       + (inline ? "" : value) + (groupLine || socLine || (caption ? `<small>${esc(caption)}</small>` : "")) + "</span>"
-      + (inline ? value : "") + extra + (bank?.html || "");
+      + micro + (inline ? value : "") + extra + (bank?.html || "");
   }
 
   // A storage with its own modules: what they bring, and what it exchanges with the house.

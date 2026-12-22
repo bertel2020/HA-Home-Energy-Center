@@ -2,6 +2,14 @@
 // Values are strings or functions of a parameter object; the number and time helpers come from i18n.js.
 
 export default ({ num, kw, hm, hh, money, eur }) => ({
+  // ---------- design V2 ----------
+  "v2.design": "Design", "v2.d.classic": "Classic", "v2.d.v2": "V2", "v2.note": "V2: a reworked look with key figures, curves and charts you can enlarge.",
+  "v2.origin": "Origin", "v2.overview": "Overview", "v2.travel": "Time travel", "v2.travelNote": ({ h }) => `${h} · Energy flow at the chosen time. Device control and today's totals stay current.`,
+  "v2.house": "House use", "v2.charges": ({ name }) => `${name} charging`, "v2.gives": ({ name }) => `${name} supplying`, "v2.ready": ({ name }) => `${name} idle`,
+  "v2.zoom": "Enlarge", "v2.zoomAria": ({ x }) => `Enlarge ${x}`, "v2.dialog": "Chart on the whole screen", "v2.time": "Time", "v2.prev": "Previous value", "v2.next": "Next value",
+  "v2.showInFlow": "Show in the energy flow", "v2.timeline": "Energy flow · 72 hours", "v2.curve": "Curve", "v2.curveOf": ({ x }) => `${x} · curve`,
+  "v2.yday": ({ h }) => `Yesterday · ${hh(h)}–${hh(h + 1)}`, "v2.ydayPeak": "Yesterday's highest hour", "v2.measured": "Measured",
+  "v2.devOn": "Running", "v2.devOff": "Off",
   "wb.pick": "Choose the wallbox",
   "quote.open": "“", "quote.close": "”",
   "day.yesterday": "Yesterday", "day.today": "Today", "day.tomorrow": "Tomorrow",

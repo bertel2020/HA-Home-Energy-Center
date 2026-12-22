@@ -6,8 +6,8 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, setZone, getCurrency, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }] =
-  await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js"), mod("tiles.js"), mod("drawer.js")]);
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, setZone, getCurrency, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }] =
+  await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js"), mod("tiles.js"), mod("drawer.js"), mod("look-v2.js")]);
 
 const PAUSE_KEY = "home-energy-center-trains-paused";
 const VIEW_KEY = "home-energy-center-flow-view";
@@ -1106,6 +1106,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     // Built like the settings cards below it: icon head, then the choice.
     look.innerHTML = `<details class="lookd"><summary class="shead" style="--c:var(--accent)"><span class="sic">${uiIcon("palette", 18)}</span><h3 id="lookh">${esc(t("scheme.title"))}</h3>${uiIcon("chev", 18)}</summary>`
       // Each choice with its name on the left, as in the settings cards; one note for all three.
+      + `<div class="lookb"><span class="ll" id="lookd">${esc(t("v2.design"))}</span><div class="seg" role="group" aria-labelledby="lookd">${["classic", "v2"].map((k) => `<button type="button" data-design="${k}" aria-pressed="${(k === "v2") === this._v2}">${esc(t(`v2.d.${k}`))}</button>`).join("")}</div><p>${esc(t("v2.note"))}</p></div>`
       + `<div class="lookb"><span class="ll" id="lookl">${esc(t("layout.title"))}</span><div class="seg" role="group" aria-labelledby="lookl">${["tabs", "tiles"].map((k) => `<button type="button" data-layout="${k}" aria-pressed="${k === this._layout}">${esc(t(`layout.${k}`))}</button>`).join("")}</div><p>${esc(t("layout.note"))}</p></div>`
       + `<div class="lookb"><span class="ll" id="lookv">${esc(t("flow.title"))}</span><div class="seg" role="group" aria-labelledby="lookv">${["tiles", "ribbons", "list"].map((v) => `<button type="button" data-view="${v}" aria-pressed="${v === this._view}">${esc(t(`view.${v}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"${matchMedia("(prefers-reduced-motion: reduce)").matches ? " hidden" : ""}><span class="ll" id="lookmo">${esc(t("view.motion"))}</span><div class="seg" role="group" aria-labelledby="lookmo">${[["on", !this._paused], ["off", this._paused]].map(([k, is]) => `<button type="button" data-motion="${k}" aria-pressed="${is}">${esc(t(`set.${k}`))}</button>`).join("")}</div></div>`
@@ -1119,14 +1120,10 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       const press = (attr, on) => look.querySelectorAll(`[${attr}]`).forEach((x) => x.setAttribute("aria-pressed", x === on));
       const ly = e.target.closest("[data-layout]");
       if (ly) { this._setLayout(ly.dataset.layout); return; }
+      const de = e.target.closest("[data-design]");
+      if (de) { this._setDesign(de.dataset.design); return; }
       const v = e.target.closest("[data-view]");
-      if (v) {
-        this._view = v.dataset.view;
-        localStorage.setItem(VIEW_KEY, this._view);
-        press("data-view", v);
-        this._update();
-        return;
-      }
+      if (v) { this._setView(v.dataset.view); return; }
       const f = e.target.closest("[data-fc]");
       if (f) {
         this._fcStyle = f.dataset.fc;
@@ -1620,6 +1617,13 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   // The start page as tiles: chosen on this device, never on the wall-tablet route /fluss.
   _tiles() { return this._layout === "tiles" && !this._kioskRoute; }
 
+  _setView(k) {
+    this._view = k;
+    localStorage.setItem(VIEW_KEY, k);
+    this.shadowRoot.querySelectorAll("[data-view]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.view === k));
+    this._update();
+  }
+
   _setLayout(k) {
     this._layout = k === "tiles" ? "tiles" : "tabs";
     localStorage.setItem(LAYOUT_KEY, this._layout);
@@ -1764,6 +1768,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
           fmt: (w) => this._fmt(w),
           t,
           onSelect: (k) => (k ? this._openSheet(k) : this._closeSheet(false)),
+          micro: () => this._v2,
         });
         this._map.setPaused(this._paused);
       }
@@ -5135,4 +5140,4 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   }
 }
 
-if (!customElements.get("home-energy-center-panel")) customElements.define("home-energy-center-panel", HomeEnergyCenterPanel);
+if (!customElements.get("home-energy-center-panel")) customElements.define("home-energy-center-panel", v2Look(HomeEnergyCenterPanel));

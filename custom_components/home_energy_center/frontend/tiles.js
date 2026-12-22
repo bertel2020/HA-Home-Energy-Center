@@ -134,8 +134,9 @@ export const tilesHome = (Base) => class extends tilesEdit(Base) {
     // The sheets read the station model; the map builds it only while it shows.
     const model = this._model = this._stations(this.clientWidth < 640, true);
     const { gridNa, stale } = this._liveState(d);
-    const hl = this._headline(s, "live"), page = this._pg();
-    const head = page ? `<h2 class="sr">${esc(page.name)}</h2>` : `<div class="hmhead"><h2>${esc(hl.text).replace(/\u0001(.*?)\u0002/g, `<em style="--c:var(--${hl.c})">$1</em>`)}</h2><ul class="kpis">${this._kpis(v, gridNa, "live", false)}</ul></div>`;
+    const kind = (this._v2 && v.hour?.kind) || "live";
+    const hl = this._headline(s, kind), page = this._pg();
+    const head = page ? `<h2 class="sr">${esc(page.name)}</h2>` : `<div class="hmhead"><h2>${esc(hl.text).replace(/\u0001(.*?)\u0002/g, `<em style="--c:var(--${hl.c})">$1</em>`)}</h2><ul class="kpis">${this._kpis(v, gridNa, kind, false)}</ul></div>`;
     const bad = (d.checks || []).filter((c) => (c.level === "warn" || c.level === "error") && c.id !== "grid_off");
     const banner = (stale ? `<div class="banner" role="status"><span><strong>${esc(t("banner.title"))}</strong> ${esc(t(s.estimated ? "banner.est" : "banner.none"))}</span></div>` : "")
       + (bad.length ? `<div class="banner" role="status"><span>${esc(t("chk.banner", { n: bad.length }))}</span><button type="button" class="lnk" data-act="notices">${esc(t("chk.open"))}</button></div>` : "");
@@ -184,7 +185,11 @@ export const tilesHome = (Base) => class extends tilesEdit(Base) {
   // A storage shows only while it takes part. The smaller consumers, the unnamed and the unmetered
   // ones are one row. "More" and "rest" carry the text colour (white in dark mode): neutral grey.
   _hmFlow(model, s) {
-    const row = ({ k, c, label, w, na }) => `<li${w > 0 ? "" : ' class="off"'}><button type="button" class="hfr" data-act="ahead" data-k="${esc(k)}" aria-haspopup="dialog" style="--c:var(--${c === "ink" ? "mute" : c})"><i></i><span>${esc(label)}</span><b>${na ? "–" : esc(this._fmt(w))}</b></button></li>`;
+    const spk = (k, c) => {
+      const series = this._v2 && this._station(k)?.series;
+      return series ? spark(series, c === "ink" ? "mute" : c, true, false, `s:${k}`) : "";
+    };
+    const row = ({ k, c, label, w, na }) => `<li${w > 0 ? "" : ' class="off"'}><button type="button" class="hfr" data-act="ahead" data-k="${esc(k)}" aria-haspopup="dialog" style="--c:var(--${c === "ink" ? "mute" : c})"><i></i><span>${esc(label)}</span>${spk(k, c)}<b>${na ? "–" : esc(this._fmt(w))}</b></button></li>`;
     const list = (title, rows) => `<div><h3>${esc(title)}</h3><ul>${rows.map(row).join("")}</ul></div>`;
     const of = (st) => ({ k: st.k, c: st.c === "bat-in" ? "bat" : st.c, label: st.k === "grid" && st.dir === "out" ? t("n.feedIn") : st.label, w: st.flow ?? st.value, na: st.na });
     const src = model.sources.map((st) => ({ ...of(st), out: st.dir === "out", store: st.k === "bat" || st.k === "bal" }));
@@ -220,7 +225,7 @@ export const tilesHome = (Base) => class extends tilesEdit(Base) {
     else if (plan) sub = t("home.batPlan", { at: this._hm(plan.t) });
     else if (hb?.on && hb.locked) sub = t(hb.held ? "house.bat.held" : "house.bat.locked", { t: hb.held ? this._hm(hb.held) : "" });
     else sub = t(st.reserve != null && st.soc <= st.reserve + 0.5 ? "home.st.reserve" : st.soc >= 99.5 ? "home.st.full" : "home.st.rest");
-    return tile({ c: st.c === "bat-in" ? "bat" : st.c, ic: st.icon, title: st.label, value: pct(st.soc), viz: level(st.soc, { mark: st.reserve }), sub, subTone, state: subTone, open: { act: "dw", k: st.k } });
+    return tile({ c: st.c === "bat-in" ? "bat" : st.c, ic: st.icon, title: st.label, value: pct(st.soc), viz: level(st.soc, { mark: st.reserve }) + (this._v2 && st.series ? `<span class="vsoc">${spark(st.series, "bat", true, false, `s:${st.k}`)}</span>` : ""), sub, subTone, state: subTone, open: { act: "dw", k: st.k } });
   }
 
   // A source on its own: a PV system, the grid or a storage without a charge level.
@@ -321,6 +326,8 @@ export const tilesHome = (Base) => class extends tilesEdit(Base) {
     if (hp) rows.push([t("house.hp.title"), outside ? t("home.dev.byOther") : hp.on ? t(`house.hp.s${hp.state}`).replace(/\.$/, "") : t("house.off")]);
     if (dv?.items?.length) {
       const names = dv.items.map((x) => x.name);
+      // V2 names each device with its state and the power it asks for.
+      if (this._v2 && names.length <= 2 && dv.on) for (const x of dv.items) rows.push([x.name, `${t(x.on ? "v2.devOn" : "v2.devOff")} · ${this._fmt(x.need_w)}`]);
       rows.push([names.length > 2 ? t("house.dev.title") : names.join(", "), dv.on ? t("home.ofOn", { a: dv.items.filter((x) => x.on).length, b: names.length }) : t("house.off")]);
     }
     const viz = `<p class="htsay ${tone}">${esc(say)}</p>` + (rows.length ? `<ul class="htd">${rows.map(([a, b, bad]) => `<li><span>${esc(a)}</span><span${bad ? ' class="bad"' : ""}>${esc(b)}</span></li>`).join("")}</ul>` : "");
