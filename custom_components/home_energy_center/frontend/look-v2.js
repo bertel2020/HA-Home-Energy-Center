@@ -7,6 +7,7 @@ const { t } = await import(new URL(`./i18n.js${q}`, import.meta.url));
 export const DESIGN_KEY = "home-energy-center-design"; // "classic" or "v2"
 
 const V2_STYLE = `
+.hmfoot:not(.on),#se [data-view=list]{display:none}
 :host{--r:18px;--card-shadow:none;--shadow:none;--card-line:var(--rule);--lift:0 6px 20px #06181a10;--header-height:64px;font-variant-numeric:tabular-nums}
 :host(:not([scheme])){--surface:#fff;--surface-alt:#edf4f3;--page:#f1f5f5;--ink:#123036;--rule:#d8e4e4;--rule-strong:#b5cac9;--mute:#435e62;--faint:#526d71;--accent:#006f62;--accent-soft:#daf1eb;--accent-ink:#fff;--grid:#428fd4;--pv:#f1b322;--bat:#1aa58e;--use:#348b81;--ev:#339459}
 :host([dark]:not([scheme])){--page:#0d171c;--surface:#17262d;--surface-alt:#20343b;--ink:#eff7f7;--mute:#bdd0d3;--faint:#a5bcc1;--rule:#30454b;--rule-strong:#4b6067;--accent:#78e3ca;--accent-soft:#1d4744;--accent-ink:#0c292a;--grid:#60a8ef;--pv:#ffbf40;--bat:#42c9b3;--use:#71c5b9;--ev:#7ad897;--ok:#7adb9f;--warnc:#ffd07a;--warn-soft:#493b28}
@@ -157,11 +158,17 @@ const button = (act, label, cls = "vbutton", arg = "") => {
 export const v2Look = (Base) => class extends Base {
   get _v2() { return localStorage.getItem(DESIGN_KEY) === "v2"; }
 
+  // "Wer versorgt wen" is not part of V2: it shows the map instead, and Classic keeps the stored choice.
+  get _view() { return this._v2 && this._flowView === "list" ? "tiles" : this._flowView; }
+
+  set _view(k) { this._flowView = k; }
+
   _setDesign(k) {
     localStorage.setItem(DESIGN_KEY, k === "v2" ? "v2" : "classic");
     this.shadowRoot.querySelectorAll("[data-design]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.design === (this._v2 ? "v2" : "classic")));
     if (this._v2) this._v2Setup();
     else this._v2Teardown();
+    this.shadowRoot.querySelectorAll("[data-view]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.view === this._view));
     this._update();
     requestAnimationFrame(() => { this._map?.draw(); this._ribbons?.draw(); });
   }
@@ -252,7 +259,7 @@ export const v2Look = (Base) => class extends Base {
     if (act === "view") this._setView(arg);
     else if (act === "open") { x.opener = arg; this._openSheet(arg); }
     else if (act === "dw") this._dwOpen(arg, b);
-    else if (act === "edit") this._hmEditMode(!this._hmEdit).then(() => this._v2Queue());
+    else if (act === "edit") this._hmEditMode(true).then(() => this._v2Queue());
     else if (act === "travel") {
       x.time = !x.time;
       if (!x.time) { this._stopPlay(); this._select(null); }
@@ -266,6 +273,14 @@ export const v2Look = (Base) => class extends Base {
     if (!x) return;
     x.opener = null;
     if (opener && args[0] !== false) x.metrics.querySelector(`[data-arg="${CSS.escape(opener)}"]`)?.focus({ preventScroll: true });
+  }
+
+  async _hmEditMode(on) {
+    await super._hmEditMode(on);
+    const x = this._vx;
+    if (!x) return;
+    x.edit.hidden = !!this._hmEdit;
+    if (!this._hmEdit && !x.tm.hidden) x.edit.focus({ preventScroll: true });
   }
 
   _select(i) {
@@ -327,7 +342,7 @@ export const v2Look = (Base) => class extends Base {
     x.car.hidden = !this._data.ev;
     x.travel.hidden = !this._hist;
     x.travel.setAttribute("aria-pressed", x.time);
-    x.edit.textContent = t(this._hmEdit ? "home.ed.done" : "home.ed.title");
+    x.edit.hidden = !!this._hmEdit;
     if (tiles && tl.parentNode !== x.rail) x.rail.append(tl);
     if (!tiles && tl.parentNode !== flow) flow.append(tl);
     if (tiles && atHome && x.time) this._renderTimeline();
