@@ -4,7 +4,7 @@
 
 // With the same cache-busting query as this file, so an update never pairs it with an old ui.js.
 const { esc, info, uiIcon, morph } = await import(new URL(`./ui.js${new URL(import.meta.url).search}`, import.meta.url));
-const { getCurrency } = await import(new URL(`./i18n.js${new URL(import.meta.url).search}`, import.meta.url));
+const { getCurrency, clockText } = await import(new URL(`./i18n.js${new URL(import.meta.url).search}`, import.meta.url));
 const { ArchiveCard, ARCHIVE_STYLE } = await import(new URL(`./archive.js${new URL(import.meta.url).search}`, import.meta.url));
 const { ForecastTile, FORECAST_STYLE } = await import(new URL(`./forecast.js${new URL(import.meta.url).search}`, import.meta.url));
 
@@ -1175,7 +1175,7 @@ export class SettingsView {
     const t = this.t, n = (v) => Number(v).toLocaleString(this._locale, { maximumFractionDigits: 2 });
     // The range of the fees, and the windows by their hours ("NT 0–6, HT 17–20").
     const fees = ["nt", "st", "ht"].map((k) => x[k]).filter((v) => v != null);
-    const hm = (v) => (v?.endsWith(":00") ? String(Number(v.slice(0, 2))) : v || "?");
+    const hm = (v) => (clockText(v) !== v ? clockText(v).replace(":00", "") : v?.endsWith(":00") ? String(Number(v.slice(0, 2))) : v || "?");
     const span = (w) => `${t(`set.gf.short.${w.level}`)} ${hm(w.from)}–${hm(w.to)}`;
     return { val: fees.length ? `${n(Math.min(...fees))}–${n(Math.max(...fees))} ct` : t("set.gf.empty"), meta: (x.windows || []).map(span).join(", ") || t("set.gf.noWin") };
   }

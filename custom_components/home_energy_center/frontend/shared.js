@@ -3,7 +3,7 @@
 // this._data (the live payload), this._hist (home_energy_center/history) and this._hass.
 
 const q = new URL(import.meta.url).search;
-const { t, getCurrency, getLocale } = await import(new URL(`./i18n.js${q}`, import.meta.url));
+const { t, clock, getCurrency, getLocale } = await import(new URL(`./i18n.js${q}`, import.meta.url));
 const { esc, uiIcon } = await import(new URL(`./ui.js${q}`, import.meta.url));
 
 // Appliances with a start window: the colour of each state, and the "ready" dialog's look. The
@@ -154,19 +154,19 @@ export const shared = (Base) => class extends Base {
       const sc = ev.schedule, lastEnd = sc?.next && sc.state === "ok" ? sc.plan?.last_end : null; // planned towards a departure
       if (!lastEnd) continue;
       const at = new Date(lastEnd), k = at.getTime(), text = !d.evs ? t("next.ev") : t("next.evAt", { n: ev.box_name ? t("next.carAt", { b: ev.box_name }) : ev.name || t("n.car") });
-      if (k > Date.now() && k <= ms(end)) add(0, "ev", text, (this._sameDay(at, new Date()) ? "" : `${t("dayl.tomorrow")} `) + at.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone: this._haTz() }), k);
+      if (k > Date.now() && k <= ms(end)) add(0, "ev", text, (this._sameDay(at, new Date()) ? "" : `${t("dayl.tomorrow")} `) + clock(at, this._haTz()), k);
     }
     // Appliances with a start window: planned starts, ones to start by hand, the end of a run.
-    const until = ms(end) + 3600e3, clock = (k) => {
+    const until = ms(end) + 3600e3, whenAt = (k) => {
       const at = new Date(k);
-      return (this._sameDay(at, new Date()) ? "" : `${t("dayl.tomorrow")} `) + at.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone: this._haTz() });
+      return (this._sameDay(at, new Date()) ? "" : `${t("dayl.tomorrow")} `) + clock(at, this._haTz());
     };
     for (const x of d.appliances || []) {
       const at = x.state === "running" && x.since ? Date.parse(x.since) + x.program.minutes * 6e4
         : (x.state === "planned" || x.state === "due") && x.start_at ? Math.max(Date.now(), Date.parse(x.start_at)) : null;
       if (at == null || at > until) continue;
       const key = x.state === "running" ? "next.apEnd" : x.start_how === "notify" || x.state === "due" ? "next.apYou" : "next.apStart";
-      add(0, "dev", t(key, { n: x.name }), at - Date.now() < 6e4 ? t("now") : clock(at), at);
+      add(0, "dev", t(key, { n: x.name }), at - Date.now() < 6e4 ? t("now") : whenAt(at), at);
     }
     return out.sort((a, z) => a.key - z.key).slice(0, 4);
   }
@@ -208,7 +208,7 @@ export const shared = (Base) => class extends Base {
   // A moment of the charging plan as "heute 07:00", "morgen 07:00" or "Fr. 07:00" in HA's zone.
   _schedWhen(iso) {
     const lc = this._lang, timeZone = this._haTz();
-    const hm = new Date(iso).toLocaleTimeString(lc, { hour: "2-digit", minute: "2-digit", timeZone });
+    const hm = clock(iso, timeZone);
     const d = new Date(iso), dd = Math.round((Date.parse(this._haDate(iso)) - Date.parse(this._haNow().date)) / 864e5);
     const day = dd === 0 ? t("sched.today") : dd === 1 ? t("sched.tomorrow") : d.toLocaleDateString(lc, { weekday: "short", day: dd > 6 ? "numeric" : undefined, month: dd > 6 ? "numeric" : undefined, timeZone });
     return `${day} ${hm}`;
@@ -245,7 +245,7 @@ export const shared = (Base) => class extends Base {
   }
 
   _hm(iso) {
-    const d = new Date(iso), hm = d.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone: this._haTz() });
+    const d = new Date(iso), hm = clock(d, this._haTz());
     if (this._sameDay(d, new Date())) return hm;
     return this._sameDay(d, new Date(Date.now() + 864e5)) ? `${t("dayl.tomorrow")} ${hm}` : `${d.toLocaleDateString(this._lang, { weekday: "short", timeZone: this._haTz() })} ${hm}`;
   }

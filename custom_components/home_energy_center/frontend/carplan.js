@@ -4,7 +4,7 @@
 // sun instead of prices.
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ esc, uiIcon, info }, { t, when: whenText }, { icon: tileIcon }] = await Promise.all([mod("ui.js"), mod("i18n.js"), mod("tile-map.js")]);
+const [{ esc, uiIcon, info }, { t, clock, clockText, when: whenText }, { icon: tileIcon }] = await Promise.all([mod("ui.js"), mod("i18n.js"), mod("tile-map.js")]);
 
 const TIMES = ["06:00", "06:30", "07:00", "07:30", "08:00", "12:00", "17:00", "18:00"];
 
@@ -37,7 +37,7 @@ function windows(slots) {
 export function waitText(P, sc) {
   const plan = sc?.state === "ok" ? sc.plan : null, wins = plan?.slots ? windows(plan.slots) : [];
   const lc = P._lang, timeZone = P._haTz(), today = P._haNow().date;
-  const hm = (iso) => new Date(iso).toLocaleTimeString(lc, { hour: "2-digit", minute: "2-digit", timeZone });
+  const hm = (iso) => clock(iso, timeZone);
   const tm = (iso) => (P._haDate(iso) === today ? hm(iso) : `${new Date(iso).toLocaleDateString(lc, { weekday: "short", timeZone })} ${hm(iso)}`);
   const first = wins[0]?.from || plan?.first;
   if (!first) return "";
@@ -48,7 +48,7 @@ export function waitText(P, sc) {
 // Everything both views need, worked out once per render.
 function model(P, ev, sc) {
   const lc = P._lang, timeZone = P._haTz();
-  const hm = (iso) => new Date(iso).toLocaleTimeString(lc, { hour: "2-digit", minute: "2-digit", timeZone });
+  const hm = (iso) => clock(iso, timeZone);
   const today = P._haNow().date;
   // A time, with the weekday when it is not today.
   const tm = (iso) => (P._haDate(iso) === today ? hm(iso) : `${new Date(iso).toLocaleDateString(lc, { weekday: "short", timeZone })} ${hm(iso)}`);
@@ -224,8 +224,8 @@ function planChart(P, m, rows, o = {}) {
   const sMax = sunOnly ? Math.max(1, thr * 1.35, maxSun * 1.15) : Math.max(1, top * 1000, maxSun);
   const sunH = sunOnly ? (o.flat ? 78 : 40) : 62;  // with the price line above, the sun keeps to the lower part
   // Nights a little darker, so "tonight" and "tomorrow" read at a glance.
-  const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: P._haTz() });
-  const hr = (x) => Number(clock.format(new Date(x.t)));
+  const hour24 = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: P._haTz() });
+  const hr = (x) => Number(hour24.format(new Date(x.t)));
   let night = "";
   for (let i = 0; i < n;) {
     const h = hr(rows[i]);
@@ -590,7 +590,7 @@ function autoNote(P, m) {
 function history(P, ev, sc, m) {
   const ss = ev.sessions || {}, lc = m.lc, timeZone = P._haTz();
   const ms = (iso) => new Date(iso).getTime(), now = Date.now();
-  const hm = (iso) => new Date(iso).toLocaleTimeString(lc, { hour: "2-digit", minute: "2-digit", timeZone });
+  const hm = (iso) => clock(iso, timeZone);
   const hourOf = (iso) => Number(new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", hour12: false, timeZone }));
   const today = P._haNow().date, yday = P._haNow(-1).date;
   const list = [...(ss.current ? [{ ...ss.current, cur: true }] : []), ...(ss.recent || [])].slice(0, 5);
@@ -729,7 +729,7 @@ function departures(P, ev, sc, m) {
   const calsOn = (date) => (sc?.calendar || []).filter((d) => wall(P, d.at).slice(0, 10) === date);
   // The goal, unless the title says it already ("Dienstreise 90 %").
   const calGoal = (d) => (d.goal == null || new RegExp(`\\b${d.goal}\\s*(%|km|kWh)`, "i").test(d.title || "") ? "" : ` · ${unitTxt(d.goal, d.unit, lc)}`);
-  const calTxt = (d) => `${wall(P, d.at).slice(11, 16)} ${d.title || ""}${calGoal(d)}`.trim();
+  const calTxt = (d) => `${clock(d.at, P._haTz())} ${d.title || ""}${calGoal(d)}`.trim();
   const strip = days.map((n, i) => {
     let { e, own } = dayEntry(sc, n.date, n.wd), fromCal = false;
     const cals = calsOn(n.date), c = cals[0], ct_ = c ? wall(P, c.at).slice(11, 16) : null;
@@ -740,12 +740,12 @@ function departures(P, ev, sc, m) {
     const past = i === 0 && e && `${n.date}T${e.t}` <= P._haNow().wall;
     const cls = ["xday", i === 0 ? "today" : "", e ? "set" : "none", !m.free && n.date === nxDate ? "next" : "", past ? "past" : ""].filter(Boolean).join(" ");
     const name = `${label(n, i)}${i > 1 ? "" : ` ${wdShort(n.wd)}`}`;
-    const aria = `${name}: ${e ? `${e.t}, ${dg.txt}${dg.full ? ` (${t("x.dep.full")})` : ""}` : t("sched.freeShort")}${own ? `, ${t("x.dep.own")}` : ""}${cals.length ? `, ${t("x.cal.title")}: ${cals.map(calTxt).join(", ")}` : ""}`;
+    const aria = `${name}: ${e ? `${clockText(e.t)}, ${dg.txt}${dg.full ? ` (${t("x.dep.full")})` : ""}` : t("sched.freeShort")}${own ? `, ${t("x.dep.own")}` : ""}${cals.length ? `, ${t("x.cal.title")}: ${cals.map(calTxt).join(", ")}` : ""}`;
     const nextTag = cls.includes(" next") ? ` data-next="${esc(t("x.dep.next"))}"` : "";
     return `<button type="button" class="${cls}" data-x="day-${n.date}" aria-pressed="${sel?.date === n.date}" aria-label="${esc(aria)}"${nextTag}${dis}>`
       + `<small><span>${esc(wdShort(n.wd))}</span> <span class="dt">${esc(dm(n))}</span>${own ? '<i class="owndot" aria-hidden="true"></i>' : ""}${fromCal ? '<i class="calm" aria-hidden="true"></i>' : ""}</small>`
-      + `<b>${esc(e ? e.t : t("sched.freeShort"))}</b><em${dg?.full ? ' class="full"' : ""}>${e ? esc(dg.txt) : `<span class="dt2">${esc(dm(n))}</span>`}</em>`
-      + `${later.length ? `<em class="xcal2" aria-hidden="true"><i class="calm"></i>${esc(wall(P, later[0].at).slice(11, 16))}${later.length > 1 ? " …" : ""}</em>` : ""}</button>`;
+      + `<b>${esc(e ? clockText(e.t) : t("sched.freeShort"))}</b><em${dg?.full ? ' class="full"' : ""}>${e ? esc(dg.txt) : `<span class="dt2">${esc(dm(n))}</span>`}</em>`
+      + `${later.length ? `<em class="xcal2" aria-hidden="true"><i class="calm"></i>${esc(clock(later[0].at, P._haTz()))}${later.length > 1 ? " …" : ""}</em>` : ""}</button>`;
   }).join("");
   // One switch: fixed times (the day tiles) or none (the weekly plan rests, kept for later).
   const head = `<div class="qh"><h4 id="xdeph">${esc(t("x.dep.title"))}</h4>`
@@ -767,10 +767,10 @@ function departures(P, ev, sc, m) {
     const g = P._dayGoal ?? (e?.goal != null && (e.unit || "%") === u ? e.goal : unitDefault(u, goalPct(e, m, ev), m.kmPer));
     const pick = (x, label, on, mono) => `<button type="button" class="xpick${mono ? " mono" : ""}" data-x="${x}" aria-pressed="${on}"${dis}>${esc(label)}</button>`;
     const title = i < 2 ? `${label(sel, i)}, ${wdShort(sel.wd)} ${dm(sel)}` : `${wdLong(sel.wd)}, ${dm(sel)}`;
-    const usual = week ? `${wdShort(sel.wd)} ${week.t}` : t("sched.freeShort");
+    const usual = week ? `${wdShort(sel.wd)} ${clockText(week.t)}` : t("sched.freeShort");
     html += `<div class="xed" role="group" aria-labelledby="xedh" style="--i:${i};--n:${days.length}"><div class="xedh"><h4 id="xedh">${esc(title)}</h4>`
       + `<div class="seg" role="group" aria-label="${esc(t("x.dep.scope"))}">${["once", "week"].map((k) => `<button type="button" data-x="ds-${k}" aria-pressed="${scope === k}"${dis}>${esc(k === "once" ? t("x.ed.once") : t("x.ed.week", { d: wdLong(sel.wd) }))}</button>`).join("")}</div></div>`
-      + `<div class="xrow"><span class="xrl" aria-hidden="true">${esc(t("x.ed.at"))}</span><span class="xpicks">${TIMES.map((x) => pick(`dt-${x}`, x, e?.t === x, true)).join("")}`
+      + `<div class="xrow"><span class="xrl" aria-hidden="true">${esc(t("x.ed.at"))}</span><span class="xpicks">${TIMES.map((x) => pick(`dt-${x}`, clockText(x), e?.t === x, true)).join("")}`
       + `<input type="time" id="xtime" value="${esc(e && !TIMES.includes(e.t) ? e.t : "")}" aria-label="${esc(t("x.ed.time"))}"${dis}>`
       + pick("dt-off", t("x.dep.off"), !e, false) + "</span></div>"
       + `<div class="xrow xgoal"><label class="xrl" for="xedg">${esc(t("sched.goal"))}</label><input type="range" id="xedg" data-u="${u}" min="${ulo}" max="${uhi}" step="${ust}" value="${g}"${e && m.admin ? "" : " disabled"}><output id="xedgo" for="xedg">${esc(unitTxt(g, u, lc))}</output>`

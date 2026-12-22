@@ -1,19 +1,19 @@
 // English texts of the panel. Copy this file to add a language (see ../i18n.js).
 // Values are strings or functions of a parameter object; the number and time helpers come from i18n.js.
 
-export default ({ num, kw, hm, money, eur }) => ({
+export default ({ num, kw, hm, hh, money, eur }) => ({
   "wb.pick": "Choose the wallbox",
   "quote.open": "“", "quote.close": "”",
   "day.yesterday": "Yesterday", "day.today": "Today", "day.tomorrow": "Tomorrow",
   "dayl.yesterday": "yesterday", "dayl.today": "today", "dayl.tomorrow": "tomorrow",
-  hour: ({ h }) => `${h}:00`,
+  hour: ({ h }) => hh(h),
   "tl.priceAt": ({ x }) => `${x}/kWh`, "tl.spotAt": ({ x }) => `spot ${x}/kWh`,
-  "tl.cheap": ({ day, a, b, x }) => `Cheapest ${day} ${a}:00–${b}:00 · avg ${x}`,
+  "tl.cheap": ({ day, a, b, x }) => `Cheapest ${day} ${hh(a)}–${hh(b)} · avg ${x}`,
   "tl.note.spot": "The yellow line is the spot price plus surcharge, as in the tariff comparison. Green marks the three cheapest hours in a row. Your fixed price stays the same.",
   "tl.note.tariff": "The yellow line is your electricity price per hour. Green marks the three cheapest hours in a row.",
   "tip.f.sun": ({ x }) => `up to ${x} solar`, "tip.f.minPv": ({ x }) => `needs ${x} surplus`, "tip.f.perYear": ({ x }) => `≈ ${x} a year`,
-  hourRange: ({ day, h }) => `${day} ${h}:00–${h + 1}:00`,
-  when: ({ day, h }) => `${day} at ${h}:00`,
+  hourRange: ({ day, h }) => `${day} ${hh(h)}–${hh(h + 1)}`,
+  when: ({ day, h }) => `${day} at ${hh(h)}`,
   dur: ({ h, m }) => (h ? `${h} h${m ? ` ${m} min` : ""}` : `${m} min`),
 
   "tab.now": "Now", "tab.plan": "Plan", "tab.car": "Car", "tab.balance": "Balance",
@@ -161,7 +161,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "nox.tomorrow": ({ a, b }) => `Tomorrow will probably bring ${a} to ${b} (on eight of ten days, says Noxcast).`,
   "nox.shade": ({ name, times }) => `Shade on “${name}” today whenever the sun is out: ${times}.`,
   "nox.error": ({ p, days }) => `Noxcast was off by ${p} % on average lately (${days} days compared).`,
-  "ahead.title": "Today and tomorrow", "ahead.price": "Price", "plan.head": ({ day, kwh }) => `${day} ${kwh} of solar`, "plan.then": ({ kwh }) => `tomorrow ${kwh}`, "plan.most": ({ span }) => `, most ${span}`, "chart.pvPower": "PV power", "chart.poorDay": "poor day", "ahead.sunTom": "Solar tomorrow", "ahead.still": "Still expected", "ahead.fcDay": "Forecast for the day", "ahead.peak": "Peak", "ahead.use": "Consumption", "ahead.share": "Share", "ahead.system": "System", "ahead.bySystem": "By PV system", "ahead.where": "Where the solar power goes", "ahead.noteToday": "Production per hour: measured until now, then forecast.", "ahead.noteTom": "Production per hour, forecast.", "ahead.sunNote": "The forecast leaves the most spare sun then. Big appliances run on your own power.", "ahead.gen": "Production", "ahead.spare": "Spare", "ahead.sparePeak": "Spare up to", "ahead.hour": "Hour", "ahead.cheapNote": "Power is cheapest in these hours.", "ahead.avgWin": "Average in the window", "ahead.avgAll": "Average of the outlook", "ahead.save": "Cheaper by", "ahead.perKwh": "per kWh", "plan.day.today": "Still today", "plan.day.tomorrow": "Tomorrow", "plan.cheap": ({ day, span, ct }) => `Cheapest power ${day} ${span}, ${ct} on average.`, "plan.span": ({ a, b }) => `from ${a}:00 to ${b}:00`, "ahead.about": "About the outlook", "ahead.cheap": "Cheapest hours", "ahead.sunWin": "Sunniest hours", "ahead.carSun": ({ x }) => `${x} solar`, "ahead.carGrid": ({ x }) => `${x} grid`, "ahead.carKwh": ({ x }) => x, "ahead.carRowOf": ({ n }) => `Planned charging at ${n} per hour`, "ahead.dep": "Departure", "ahead.depGoal": ({ p }) => `Departure, ${p} %`, "ahead.carRow": "Planned car charging per hour", "ahead.batLane": "grid charge", "ahead.batRow": "When the home battery charges from the grid by its plan", "ahead.devRow": "When the switched devices run by the forecast", "ahead.hpRow": "When the forecast has the heat pump raised or blocked", "ahead.hp.sun": ({ s }) => `sun ${s}`, "ahead.hp.cheap": ({ s }) => `cheap ${s}`, "ahead.hp.force": ({ s }) => `on ${s}`, "ahead.hp.dear": ({ s }) => `blocked ${s}`, "ahead.devNot": "does not run by the forecast", "ahead.apRow": "Planned runs of the appliances with a start window", "ahead.apRun": ({ a, b, kwh }) => `${a}–${b}, ${kwh}`, "ahead.apGoing": ({ b }) => `running, done at about ${b}`, "ahead.devs": ({ day }) => `Devices ${day}`, "ahead.devSun": ({ list }) => `from solar, ${list}`, "ahead.car": "Car charges", "ahead.sub": "Where the power comes from, per hour, forecast", "ahead.sunLeft": "Still today", "ahead.ofFc": ({ x }) => `of ${x} forecast`, "ahead.fcWas": ({ x }) => `forecast was ${x}`, "ahead.fc": "forecast", "ahead.fcCol": "Forecast", "ahead.upTo": ({ x }) => `up to ${x}`, "ahead.hours": ({ a, b }) => `${a}:00–${b}:00`,
+  "ahead.title": "Today and tomorrow", "ahead.price": "Price", "plan.head": ({ day, kwh }) => `${day} ${kwh} of solar`, "plan.then": ({ kwh }) => `tomorrow ${kwh}`, "plan.most": ({ span }) => `, most ${span}`, "chart.pvPower": "PV power", "chart.poorDay": "poor day", "ahead.sunTom": "Solar tomorrow", "ahead.still": "Still expected", "ahead.fcDay": "Forecast for the day", "ahead.peak": "Peak", "ahead.use": "Consumption", "ahead.share": "Share", "ahead.system": "System", "ahead.bySystem": "By PV system", "ahead.where": "Where the solar power goes", "ahead.noteToday": "Production per hour: measured until now, then forecast.", "ahead.noteTom": "Production per hour, forecast.", "ahead.sunNote": "The forecast leaves the most spare sun then. Big appliances run on your own power.", "ahead.gen": "Production", "ahead.spare": "Spare", "ahead.sparePeak": "Spare up to", "ahead.hour": "Hour", "ahead.cheapNote": "Power is cheapest in these hours.", "ahead.avgWin": "Average in the window", "ahead.avgAll": "Average of the outlook", "ahead.save": "Cheaper by", "ahead.perKwh": "per kWh", "plan.day.today": "Still today", "plan.day.tomorrow": "Tomorrow", "plan.cheap": ({ day, span, ct }) => `Cheapest power ${day} ${span}, ${ct} on average.`, "plan.span": ({ a, b }) => `from ${hh(a)} to ${hh(b)}`, "ahead.about": "About the outlook", "ahead.cheap": "Cheapest hours", "ahead.sunWin": "Sunniest hours", "ahead.carSun": ({ x }) => `${x} solar`, "ahead.carGrid": ({ x }) => `${x} grid`, "ahead.carKwh": ({ x }) => x, "ahead.carRowOf": ({ n }) => `Planned charging at ${n} per hour`, "ahead.dep": "Departure", "ahead.depGoal": ({ p }) => `Departure, ${p} %`, "ahead.carRow": "Planned car charging per hour", "ahead.batLane": "grid charge", "ahead.batRow": "When the home battery charges from the grid by its plan", "ahead.devRow": "When the switched devices run by the forecast", "ahead.hpRow": "When the forecast has the heat pump raised or blocked", "ahead.hp.sun": ({ s }) => `sun ${s}`, "ahead.hp.cheap": ({ s }) => `cheap ${s}`, "ahead.hp.force": ({ s }) => `on ${s}`, "ahead.hp.dear": ({ s }) => `blocked ${s}`, "ahead.devNot": "does not run by the forecast", "ahead.apRow": "Planned runs of the appliances with a start window", "ahead.apRun": ({ a, b, kwh }) => `${a}–${b}, ${kwh}`, "ahead.apGoing": ({ b }) => `running, done at about ${b}`, "ahead.devs": ({ day }) => `Devices ${day}`, "ahead.devSun": ({ list }) => `from solar, ${list}`, "ahead.car": "Car charges", "ahead.sub": "Where the power comes from, per hour, forecast", "ahead.sunLeft": "Still today", "ahead.ofFc": ({ x }) => `of ${x} forecast`, "ahead.fcWas": ({ x }) => `forecast was ${x}`, "ahead.fc": "forecast", "ahead.fcCol": "Forecast", "ahead.upTo": ({ x }) => `up to ${x}`, "ahead.hours": ({ a, b }) => `${hh(a)}–${hh(b)}`,
   "ahead.sunToday": "Solar today", "ahead.sunTomorrow": "Tomorrow", "ahead.dear": "Priciest hours", "ahead.mostAt": ({ span }) => `most ${span}`, "ahead.poor": ({ x }) => `poor day ${x}`,
   "legend.label": "Colours and controls", "legend.hint": "The dot on a tile shows where its power comes from. Tap a tile or the distribution total for details.",
   "tiles.sources": "Solar, battery and grid", "tiles.destinations": "Consumers", "tiles.grpHouse": ({ x }) => `Home · ${x}`, "tiles.grpSur": ({ x }) => `Surplus · ${x}`, "hub.surplus": "of which surplus", "tiles.distribution": "Power distribution",
@@ -208,7 +208,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "tl.note.all": "<strong>Timeline.</strong> Yesterday, today and tomorrow as hourly bars by source. Drag or tap to look at an hour; ▶ plays the day.",
 
   "tips.more": ({ n }) => (n === 1 ? "One more tip" : `${n} more tips`), tips: "Tips",
-  "tip.window.t": ({ day, start, end }) => `${day} between ${start}:00 and ${end}:00: run the washer, dryer and dishwasher`,
+  "tip.window.t": ({ day, start, end }) => `${day} between ${hh(start)} and ${hh(end)}: run the washer, dryer and dishwasher`,
   "tip.window.x": ({ peak_w }) => `That's when the forecast shows the most spare solar, up to ${kw(peak_w)}. Big appliances then run on your own power.`,
   "tip.no_window.t": "Hardly any spare solar today or tomorrow",
   "tip.no_window.x": "Big appliances will run on grid power anyway. With a fixed price, the time of day doesn't matter.",
@@ -217,7 +217,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "tip.ev_wait.x": ({ need_kwh, cost_eur, km }) => `Then spare solar covers the missing ${num(need_kwh)} kWh, saving about ${eur(cost_eur)} of grid power.${km}`,
   "tip.ev_no_sun.t": "Don't wait for the sun to charge the car",
   "tip.ev_no_sun.x": ({ min_pv_kw, km }) => `Solar charging needs at least ${num(min_pv_kw)} kW of surplus, and none is expected today or tomorrow.${km}`,
-  "tip.bat_empty.t": ({ hour }) => `The battery runs empty around ${hour}:00`,
+  "tip.bat_empty.t": ({ hour }) => `The battery runs empty around ${hh(hour)}`,
   "tip.bat_empty.x": "After that, power comes from the grid again. Cooking or washing in the evening is better done before then.",
   "tip.bat_low.t": ({ peak }) => `The battery will only reach about ${peak} % today`,
   "tip.bat_low.x": "There isn't enough sun for more. It mainly helps in the early evening.",
@@ -422,7 +422,7 @@ export default ({ num, kw, hm, money, eur }) => ({
   "bat.charging": ({ x }) => `charging · ${x}`, "bat.discharging": ({ x }) => `discharging · ${x}`,
   "bat.capHint": "With the usable capacity (in the settings), the Home Energy Center also forecasts the charge level.", "bat.capHintLabel": "About the forecast",
   "bat.aria": ({ soc, goal, res }) => `Battery ${soc}${goal ? `, expected to reach ${goal} today` : ""}. Reserve ${res}.`,
-  "bat.today": "today", "bat.of": ({ x }) => `of ${x}`, "bat.reserveAt": "At reserve from", "bat.full": "Full", "bat.at": ({ h }) => `at ${h}`, "bat.sunset": "At sunset", "bat.carTakes": ({ day }) => `Car takes${day ? ` ${day}` : ""}`, "bat.carSun": ({ x }) => `${x} of sun`, "bat.noCar": "Without the car", "bat.fullAt": ({ h }) => `full at ${h}`,
+  "bat.today": "today", "bat.of": ({ x }) => `of ${x}`, "bat.reserveAt": "At reserve from", "bat.full": "Full", "bat.at": ({ h }) => `at ${hh(h)}`, "bat.sunset": "At sunset", "bat.carTakes": ({ day }) => `Car takes${day ? ` ${day}` : ""}`, "bat.carSun": ({ x }) => `${x} of sun`, "bat.noCar": "Without the car", "bat.fullAt": ({ h }) => `full at ${hh(h)}`,
   "bank.title": "Control", "bank.dry": "Dry run", "bank.would": "Would set", "bank.real": ({ w }) => `gives ${w} now`,
   "bank.fullAt": "Planned full at", "bank.naiveAt": ({ x }) => `charging at once: ${x}`, "bank.saved": "Saved from curtailment", "bank.clip": ({ x }) => `else ${x} curtailed`,
   "bank.cmds": "Changes today", "bank.cmdsHint": "how often it would set it",

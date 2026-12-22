@@ -229,7 +229,7 @@ class HomeEnergyCenterCard extends shared(HTMLElement) {
   set hass(hass) {
     const first = !this._hass;
     this._hass = hass;
-    const relang = setLang(hass.locale?.language || hass.language);
+    const relang = setLang(hass.locale?.language || hass.language, hass.locale?.time_format);
     setCurrency(hass.config?.currency);
     setZone(this._haTz());
     if (first && this.isConnected) this._attach();
@@ -688,7 +688,7 @@ class HomeEnergyCenterCardEditor extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
-    setLang(hass.locale?.language || hass.language);
+    setLang(hass.locale?.language || hass.language, hass.locale?.time_format);
     this._render();
   }
 

@@ -6,7 +6,7 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, setZone, getCurrency, getLang, getLocale, csvFormat, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }] =
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, setZone, getCurrency, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }] =
   await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js"), mod("tiles.js"), mod("drawer.js")]);
 
 const PAUSE_KEY = "home-energy-center-trains-paused";
@@ -664,7 +664,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const first = !this._hass;
     this._hass = hass;
     this._applyDark();
-    const relang = setLang(hass.locale?.language || hass.language);
+    const relang = setLang(hass.locale?.language || hass.language, hass.locale?.time_format);
     setCurrency(hass.config?.currency);
     setZone(this._haTz());
     if (first) this._render();
@@ -1647,7 +1647,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     if (this._error) return [{ id: "noconn", level: "error", p: { err: this._error } }];
     const si = this._data?.ev?.soc_info;
     if (!si || si.estimated || Date.now() - new Date(si.at).getTime() <= 3600e3) return [];
-    const timeZone = this._haTz(), d = new Date(si.at), hm = d.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone });
+    const timeZone = this._haTz(), d = new Date(si.at), hm = clock(d, timeZone);
     const at = this._sameDay(d, new Date()) ? hm : `${d.toLocaleDateString(this._lang, { weekday: "short", timeZone })} ${hm}`;
     return [{ id: "soc_old", level: "warn", p: { at, name: si.name } }];
   }
@@ -1990,7 +1990,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   }
 
   _evTime(iso) {
-    const timeZone = this._haTz(), d = new Date(iso), hm = d.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone });
+    const timeZone = this._haTz(), d = new Date(iso), hm = clock(d, timeZone);
     return this._sameDay(d, new Date()) ? hm : `${t("dayl.yesterday")} ${hm}`;
   }
 
@@ -2461,7 +2461,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const band = today ? n.today : n.tomorrow, kwh = (v) => this._kwh(v);
     const said = [
       band && band[1] - band[0] >= 0.1 ? t(today ? "nox.today" : "nox.tomorrow", { a: kwh(band[0]).replace(" kWh", ""), b: kwh(band[1]) }) : "",
-      ...(today ? n.shade || [] : []).map((s) => t("nox.shade", { name: s.name, times: s.times.map(([a, b]) => `${a}–${b}`).join(", ") })),
+      ...(today ? n.shade || [] : []).map((s) => t("nox.shade", { name: s.name, times: s.times.map(([a, b]) => `${clockText(a)}–${clockText(b)}`).join(", ") })),
       n.error ? t("nox.error", { p: n.error.percent, days: n.error.days }) : "",
     ].filter(Boolean);
     return said.map((x) => `<p class="sub">${esc(x)}</p>`).join("");
@@ -3129,7 +3129,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   _schedLog(log, flat) {
     if (!log?.length) return "";
     const lc = this._lang, timeZone = this._haTz(), today = this._haNow().date, yday = this._haNow(-1).date;
-    const hm = (iso) => new Date(iso).toLocaleTimeString(lc, { hour: "2-digit", minute: "2-digit", timeZone });
+    const hm = (iso) => clock(iso, timeZone);
     const at = (iso) => {
       const d = this._haDate(iso);
       return d === today ? hm(iso) : d === yday ? `${t("dayl.yesterday")} ${hm(iso)}`
@@ -3683,7 +3683,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     el.hidden = !h;
     if (!h) { this._aplCard(); return; }
     const admin = !!this._hass?.user?.is_admin, timeZone = this._haTz();
-    const hm = (iso) => new Date(iso).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone });
+    const hm = (iso) => clock(iso, timeZone);
     const head = (title, on) => `<h4>${esc(t(title))}<span class="badge" style="--c:var(--${on ? "ok" : "mute"})">${esc(t(on ? "house.on" : "house.off"))}</span></h4>`;
     const button = (part, on) => (admin ? `<div class="bctl"><button type="button" class="btn${on ? "" : " primary"}" data-act="house-${part}" data-on="${on ? "" : "1"}">${esc(t(on ? "house.stop" : "house.start"))}</button></div>` : "");
     let html = "";
@@ -3888,7 +3888,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   _bankHtml(k) {
     if (!k) return "";
     const admin = !!this._hass?.user?.is_admin, live = !k.dry, pre = live ? "bank.on." : "bank.";
-    const timeZone = this._haTz(), hm = (iso) => new Date(iso).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone });
+    const timeZone = this._haTz(), hm = (iso) => clock(iso, timeZone);
     const p = k.plan, saved = p ? Math.max(0, p.naive_clip_kwh - p.clip_kwh) : 0;
     const note = k.missing.length ? t("bank.missing", { x: k.missing.map((m) => t(`bank.m.${m}`)).join(", ") })
       : k.why ? t(`${pre}why.${k.why}`, { w: this._fmt(k.want_w) }) : "";
@@ -3944,7 +3944,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   // The home battery's automation, in the battery's own card.
   _houseBatHtml(b) {
     const admin = !!this._hass?.user?.is_admin, timeZone = this._haTz();
-    const hm = (iso) => new Date(iso).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone });
+    const hm = (iso) => clock(iso, timeZone);
     const state = !b.on ? "house.bat.offText" : b.charging ? "house.bat.charging" : b.locked && b.held ? "house.bat.held" : b.locked ? "house.bat.locked" : "house.bat.idle";
     const plan = b.on ? (b.plan || []).slice(0, 6) : [];
     const foreign = !!b.foreign?.length;
@@ -4430,7 +4430,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const ct = (v) => (v == null ? "–" : `${(Math.round(v * 10) / 10 || 0).toLocaleString(lc, { maximumFractionDigits: 1 })} ct/kWh`);
     const kwh = (v) => this._kwh(v, v < 10 ? 1 : 0);
     const date = (iso, o) => new Date(iso).toLocaleDateString(lc, { ...o, timeZone });
-    const hm = (iso) => new Date(iso).toLocaleTimeString(lc, { hour: "2-digit", minute: "2-digit", timeZone });
+    const hm = (iso) => clock(iso, timeZone);
     const title = `<div class="chead"><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><h3>${esc(t("evl.title"))}</h3>${info(`${esc(t("evl.about"))}<br><br>${esc(t("evl.savedHint"))}<br><br>${esc(t("evl.autoHint"))}`, t("evl.title"))}</div>`;
     // An open charge stays open for an hour without power (a cloud does not split it): only "charging" while the car draws.
     const drawing = (ev.w || 0) > 100;
@@ -4787,7 +4787,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     if (nx?.at) {
       const d = new Date(nx.at), i = at.get(hour(nx.at));
       if (i != null) {
-        const x = (i + d.getMinutes() / 60) / n, hm = d.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone: this._haTz() });
+        const x = (i + d.getMinutes() / 60) / n, hm = clock(d, this._haTz());
         flag = `<span class="cdep${x > 0.7 ? " e" : ""}" style="left:${(x * 100).toFixed(2)}%"><span><b>${esc(hm)}</b>${esc(nx.soc != null ? t("ahead.depGoal", { p: nx.soc }) : t("ahead.dep"))}</span></span>`;
       }
     }
@@ -4879,7 +4879,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     if (n < 2) return out;
     const first = Math.floor(new Date(rows[0].e.t).getTime() / 3600000);
     const pos = (ms) => (ms / 3600000 - first) / n;
-    const hm = (ms) => new Date(ms).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone: this._haTz() });
+    const hm = (ms) => clock(ms, this._haTz());
     const lanes = (this._data.appliances || []).map((x) => {
       const going = x.state === "running" || x.state === "starting";
       const at = going ? x.since : ["planned", "due"].includes(x.state) ? x.start_at : null;

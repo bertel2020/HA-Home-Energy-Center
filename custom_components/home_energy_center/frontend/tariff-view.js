@@ -166,7 +166,7 @@ function details(x, c) {
     const busiest = prof?.reduce((b, p, i) => (p.kwh > prof[b].kwh ? i : b), 0);
     h = `<h4>${esc(t(own ? "tar.dTimeGood" : "tar.dTimeBad"))}</h4><div class="tarcols"><div>${prof ? hoursSvg(prof, c) : ""}`
       + `<div class="tarleg"><span><i style="background:color-mix(in srgb,var(--grid) 75%,var(--surface))"></i>${esc(t("tar.legOwn"))}</span><span><i style="background:var(--warnc)"></i>${esc(t("tar.legSpot"))}</span></div></div>`
-      + `<div>${prof && prof[busiest].spot_ct != null ? `<p>${t("tar.dTimeText", { h: `<b>${busiest}:00</b>`, c: `<b>${esc(c.ct(prof[busiest].spot_ct))}</b>` })}</p>` : ""}`
+      + `<div>${prof && prof[busiest].spot_ct != null ? `<p>${t("tar.dTimeText", { h: `<b>${esc(t("hour", { h: busiest }))}</b>`, c: `<b>${esc(c.ct(prof[busiest].spot_ct))}</b>` })}</p>` : ""}`
       + facts([[t("tar.dYours"), c.ct(x.spot_ct)], [t("tar.dMean"), c.ct(x.spot_mean_ct)], [t("tar.dDiff"), c.signed(x.timing_eur), x.timing_eur <= 0 ? "tardn" : "tarup"]]) + `</div></div>`;
   } else if (c.open === "level") {
     const vat = x.vat_pct != null ? x.spot_ct * x.vat_pct / 100 : x.dynamic_ct - x.spot_ct - x.surcharge_ct, sur = x.surcharge_ct, top = Math.max(x.fix_ct, x.spot_ct + vat + sur) * 1.02;
@@ -203,7 +203,7 @@ function hoursSvg(prof, c) {
   const bars = prof.map((p, h) => `<rect class="own" x="${(L + h * bw + 1.5).toFixed(1)}" y="${y1(p.kwh).toFixed(1)}" width="${(bw - 3).toFixed(1)}" height="${(T + ih - y1(p.kwh)).toFixed(1)}" rx="2"/>`).join("");
   let d = "";
   prof.forEach((p, h) => { if (p.spot_ct != null) d += `${d ? "L" : "M"}${(L + h * bw + bw / 2).toFixed(1)},${y2(p.spot_ct).toFixed(1)}`; });
-  const xs = [0, 6, 12, 18, 23].map((h) => `<text x="${(L + h * bw + bw / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle">${h}:00</text>`).join("");
+  const xs = [0, 6, 12, 18, 23].map((h) => `<text x="${(L + h * bw + bw / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle">${esc(t("hour", { h }))}</text>`).join("");
   const gl = [lo, (lo + hi) / 2, hi].map((v) => `<line class="gl" x1="${L}" x2="${W - R}" y1="${y2(v).toFixed(1)}" y2="${y2(v).toFixed(1)}"/>`).join("");
   // The read-out of the panel: one column per hour of the day, over the whole drawing.
   const total = prof.reduce((s, p) => s + p.kwh, 0);

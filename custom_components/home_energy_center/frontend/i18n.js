@@ -12,18 +12,27 @@
 let lang = "de"; // text language, one of CODES
 let locale = "de"; // number and date formatting, as Home Assistant sends it (e.g. "en-GB")
 let currency = "EUR"; // Home Assistant's currency (hass.config.currency)
+let h12 = false; // clock times with AM and PM, as the time format in the Home Assistant profile says
 let zone; // the time zone clock times are shown in: Home Assistant's, or the browser's when the profile says so
 
 const num = (v, d = 1) => Number(v).toLocaleString(locale, { maximumFractionDigits: d });
 const kw = (w) => (w >= 1000 ? `${num(w / 1000, 1)} kW` : `${Math.round(w)} W`);
-const hm = (iso) => new Date(iso).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", timeZone: zone });
+const hm = (at, timeZone = zone) => new Date(at).toLocaleTimeString(locale, h12 ? { hour: "numeric", minute: "2-digit", hourCycle: "h12", timeZone } : { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone });
+// What a language adds to a clock time in 24 hours only, as " Uhr".
+const h24 = (text) => (h12 ? "" : text);
+// A full hour, 0 to 24: "4 PM", or in 24 hours the way the language writes it.
+const hh = (h, text) => {
+  if (!h12) return text ?? `${String(h).padStart(2, "0")}:00`;
+  const part = new Intl.DateTimeFormat(locale, { hour: "numeric", hourCycle: "h12", timeZone: "UTC" }).formatToParts(Date.UTC(2023, 0, 1, h % 24)).find((x) => x.type === "dayPeriod")?.value;
+  return `${h % 12 || 12} ${part || (h % 24 < 12 ? "AM" : "PM")}`;
+};
 const money = (v) => (Math.abs(v) < 1 ? `${Math.round(v * 100) || 0} ct` : eur(v));
 const eur = (v) => Number(v).toLocaleString(locale, { style: "currency", currency, maximumFractionDigits: Math.abs(v) >= 10 ? 0 : 2, minimumFractionDigits: Math.abs(v) >= 10 ? 0 : 2 });
 
 const CODES = ["de", "en"];
 const query = new URL(import.meta.url).search; // same cache busting as this file
 const packs = await Promise.all(CODES.map((c) => import(new URL(`./lang/${c}.js${query}`, import.meta.url))));
-export const LANGS = Object.fromEntries(CODES.map((c, i) => [c, packs[i].default({ num, kw, hm, money, eur })]));
+export const LANGS = Object.fromEntries(CODES.map((c, i) => [c, packs[i].default({ num, kw, hm, hh, h24, money, eur })]));
 
 /** The time zone for clock times in texts (undefined: the browser's). */
 export function setZone(tz) {
@@ -40,14 +49,27 @@ export function getCurrency() {
   return currency;
 }
 
-/** Follow Home Assistant's language; returns true when the text language changed. */
-export function setLang(hassLang) {
+/** A moment as clock time, in the profile's 12 or 24 hours. */
+export const clock = hm;
+
+/** A stored "HH:MM" as clock time. */
+export const clockText = (v) => (h12 && /^\d\d?:\d\d/.test(v || "") ? hm(`2023-01-01T${v.slice(0, 5).padStart(5, "0")}:00Z`, "UTC") : v);
+
+// 12 or 24 hours by the profile's time format, worked out as Home Assistant does.
+function amPm(format, code) {
+  if (format === "12" || format === "24") return format === "12";
+  return new Date(2023, 0, 1, 22).toLocaleString(format === "system" ? undefined : code).includes("10");
+}
+
+/** Follow Home Assistant's language and time format; returns true when texts have to be built again. */
+export function setLang(hassLang, timeFormat) {
   const code = String(hassLang || "de");
   locale = code;
   const base = code.toLowerCase().split(/[-_]/)[0];
   const next = LANGS[base] ? base : "en";
-  const changed = next !== lang;
+  const ampm = amPm(timeFormat, code), changed = next !== lang || ampm !== h12;
   lang = next;
+  h12 = ampm;
   return changed;
 }
 
