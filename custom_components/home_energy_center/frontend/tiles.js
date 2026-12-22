@@ -300,7 +300,7 @@ export const tilesHome = (Base) => class extends tilesEdit(Base) {
     const parts = p.on ? [today(p.cheap).length ? t("home.hpCheap", { s: span(today(p.cheap)) }) : "", today(p.dear).length ? t("home.hpDear", { s: span(today(p.dear)) }) : ""].filter(Boolean) : [];
     return tile({ c: "use", ic: "heatpump", title: t("house.hp.title"), pill: t(p.on ? "house.on" : "house.off"), tone: p.on ? "on" : "",
       quick: this._hass?.user?.is_admin ? qhouse("heat_pump", !!p.on, t("house.hp.title")) : "",
-      sub: p.foreign?.length ? t("house.hp.foreign") : [p.on ? t(`house.hp.s${p.state}`) : t("house.hp.offText"), ...parts].join(" · "), subTone: p.foreign?.length ? "warn" : "",
+      sub: p.foreign?.length ? t("house.hp.foreign") : [p.on ? t(`house.hp.s${p.state}`) : t("house.hp.offText"), ...parts].join(" · ").replace(". · ", " · "), subTone: p.foreign?.length ? "warn" : "",
       open: { act: "dw", k: "apl" } });
   }
 
@@ -349,7 +349,7 @@ export const tilesHome = (Base) => class extends tilesEdit(Base) {
 
   // The hours under a chart, every six; live: the first one is now.
   _hmAxis(rows, live = false) {
-    const at = rows.map((e, i) => [e.hour, i]).filter(([h, i]) => h % 6 === 0 && (!live || i > 2) && i < rows.length - 1);
+    const at = rows.map((e, i) => [e.hour, i]).filter(([h, i]) => h % 6 === 0 && (!live || i > 4) && i < rows.length - 1);
     const lab = (i, text) => `<span${i ? "" : ' class="a"'} style="left:${(i / rows.length * 100).toFixed(1)}%">${esc(text)}</span>`;
     return `<div class="htax" aria-hidden="true">${live ? lab(0, t("now")) : ""}${at.map(([h, i]) => lab(i, t("hour", { h }))).join("")}</div>`;
   }
