@@ -213,11 +213,22 @@ export const v2Look = (Base) => class extends Base {
 
     // Settings: the section in view is marked in the navigation at the side.
     const nav = () => this._v2Nav();
-    root.addEventListener("click", (e) => { const b = e.target.closest("#se [data-jump]"); if (b) { x.jump = b.dataset.jump; nav(); } }, { signal: x.ac.signal });
-    for (const type of ["wheel", "touchmove", "keydown"]) window.addEventListener(type, () => { x.jump = null; }, { passive: true, signal: x.ac.signal });
+    root.addEventListener("click", (e) => {
+      const b = e.target.closest("#se [data-jump]");
+      if (!b) return;
+      x.jump = b.dataset.jump;
+      x.jumpY = null;
+      // Where the jump has ended; any scroll away from there, by whatever means, lets go of the entry.
+      clearTimeout(x.settle);
+      x.settle = setTimeout(() => { x.jumpY = window.scrollY; }, 900);
+      nav();
+    }, { signal: x.ac.signal });
     x.mo = new MutationObserver(nav);
-    x.mo.observe(q("#se"), { childList: true, subtree: true });
-    window.addEventListener("scroll", nav, { passive: true, signal: x.ac.signal });
+    x.mo.observe(q("#se"), { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+    window.addEventListener("scroll", () => {
+      if (x.jumpY != null && Math.abs(window.scrollY - x.jumpY) > 4) x.jump = x.jumpY = null;
+      nav();
+    }, { passive: true, signal: x.ac.signal });
     window.addEventListener("resize", () => this._v2Queue(), { signal: x.ac.signal });
     this.setAttribute("design", "v2");
     this._v2Queue();
@@ -259,7 +270,10 @@ export const v2Look = (Base) => class extends Base {
     if (act === "view") this._setView(arg);
     else if (act === "open") { x.opener = arg; this._openSheet(arg); }
     else if (act === "dw") this._dwOpen(arg, b);
-    else if (act === "edit") this._hmEditMode(true).then(() => this._v2Queue());
+    else if (act === "edit") {
+      if (this._idx != null) { this._stopPlay(); this._select(null); }
+      this._hmEditMode(true).then(() => this._v2Queue());
+    }
     else if (act === "travel") {
       x.time = !x.time;
       if (!x.time) { this._stopPlay(); this._select(null); }
@@ -339,6 +353,7 @@ export const v2Look = (Base) => class extends Base {
     if (!tiles) x.time = false;
     else if (!atHome) this._stopPlay();
     this._v2Bars();
+    if (this._tab !== "einstellungen") x.jump = x.jumpY = null;
     x.car.hidden = !this._data.ev;
     x.travel.hidden = !this._hist;
     x.travel.setAttribute("aria-pressed", x.time);
