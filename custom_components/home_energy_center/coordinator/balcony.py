@@ -373,8 +373,9 @@ class BalconyMixin:
         top = float(bc.get(CONF_BALCONY_MAX_SOC) or 100)  # the bank's own charge limit
         full_soc = full_level(top)
         state["full_soc"] = full_soc
+        day_use = bool(self.sched.get("bank_day"))
         plan = plan_day(hours, soc=float(inp.bank_soc), capacity_kwh=float(cap), out_max_w=float(out_max),
-                        efficiency=eff, now=now, top=top) if hours else None
+                        efficiency=eff, now=now, top=top, hold=day_use) if hours else None
         live = self._bank_live()
         # Driving it, the bank gives what was sent: its own reading comes minutes late over the cloud.
         output = self._bank_step.last if live and self._bank_step.last is not None else inp.bank
@@ -388,7 +389,7 @@ class BalconyMixin:
             pv_w=pv, output_w=output, grid_w=grid, ev_w=inp.ev, car_counts=self.bank_helps(),
             soc=inp.bank_soc, reserve=float(bc.get(CONF_BALCONY_RESERVE, DEFAULT_BATTERY_RESERVE)),
             out_max_w=float(out_max), charge_w=plan.charge_w_now(hours) if plan else None, full_soc=full_soc,
-            day_use=bool(self.sched.get("bank_day")), sun_down=self._sun_down(),
+            day_use=day_use, sun_down=self._sun_down(),
         )
         iso = lambda t: t.isoformat(timespec="minutes") if t else None  # noqa: E731
         state.update(

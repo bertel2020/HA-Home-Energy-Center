@@ -63,6 +63,36 @@ def test_no_peak_no_holding_back() -> None:
     assert p.clip_wh == 0 and p.naive_clip_wh == 0
 
 
+def test_no_peak_charges_at_once() -> None:
+    """A December noon while the house exports: no hour above 800 W, so nothing is put off until later."""
+    noon = datetime(2026, 12, 22, 11, tzinfo=timezone.utc)
+    now = noon + timedelta(minutes=16)
+    hours = day([676, 572, 381, 79, 1], share=0.8, start=noon)
+    hours[0].frac = 44 / 60
+    p = plan_day(hours, soc=72, capacity_kwh=3.2, out_max_w=800, efficiency=0.80672, now=now)
+    assert not p.held and p.naive_clip_wh == 0
+    assert p.full_at == p.naive_full_at
+    assert p.charge_w_now(hours) is None  # all the sun, also what comes above the forecast
+    for day_use in (False, True):
+        sp = decide(pv_w=754, output_w=0, grid_w=-1045, ev_w=0, car_counts=False, soc=72, reserve=10, out_max_w=800,
+                    charge_w=p.charge_w_now(hours), day_use=day_use)
+        assert (sp.w, sp.why) == (0, "charge")
+
+
+def test_peak_that_fits_anyway_needs_no_holding_back() -> None:
+    # An hour above 800 W, but the battery is far from full by then: charging at once loses nothing.
+    p = plan_day(day([400, 900, 500, 400, 300, 200, 200]), soc=5, capacity_kwh=3.2, out_max_w=800)
+    assert p.naive_clip_wh == 0
+    assert not p.held and p.charge_w_now(day([400])) is None
+
+
+def test_plan_without_holding_charges_at_once_despite_a_peak() -> None:
+    hours = day(JUNE)
+    p = plan_day(hours, soc=5, capacity_kwh=3.2, out_max_w=800, hold=False)
+    assert not p.held and p.charge_w_now(hours) is None
+    assert p.full_at == p.naive_full_at and p.clip_wh == p.naive_clip_wh > 0
+
+
 def test_forecast_too_small_charges_everything_at_once() -> None:
     p = plan_day(day([100, 300, 300]), soc=5, capacity_kwh=3.2, out_max_w=800)
     assert p.short_wh > 0
@@ -81,7 +111,7 @@ def test_full_battery_needs_no_charging() -> None:
 def test_part_of_the_hour_left() -> None:
     hours = day(JUNE)
     hours[0] = BankHour(hours[0].t, 600, 600, frac=0.5)
-    p = plan_day(hours, soc=99.9, capacity_kwh=3.2, out_max_w=800, now=hours[0].t + timedelta(minutes=30))
+    p = plan_day(hours, soc=80, capacity_kwh=3.2, out_max_w=800, now=hours[0].t + timedelta(minutes=30))
     assert p.charge_w_now(hours) is not None
 
 
@@ -111,6 +141,13 @@ def test_hold_gives_what_the_plan_does_not_charge() -> None:
     assert (sp.w, sp.why) == (400, "hold")
     sp = decide(pv_w=500, output_w=0, grid_w=-2000, ev_w=0, car_counts=False, soc=30, reserve=7, out_max_w=800, charge_w=None)
     assert (sp.w, sp.why) == (0, "charge")
+
+
+def test_day_use_off_never_holds_back() -> None:
+    kw = dict(pv_w=500, output_w=0, ev_w=0, car_counts=False, soc=30, reserve=7, out_max_w=800, charge_w=100, day_use=False)
+    for grid in (-2000, 300, None):
+        sp = decide(grid_w=grid, **kw)
+        assert (sp.w, sp.why) == (0, "charge")
 
 
 def test_direct_use_before_charging() -> None:

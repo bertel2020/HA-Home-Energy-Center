@@ -450,7 +450,7 @@ export default ({ num, kw, hm, hh, money, eur }) => ({
   "bank.fail.mode": "Could not set the mode; it tries again in five minutes.", "bank.fail.output": "Could not set the output; it tries again in a minute.",
   "bank.day.label": "Also use the battery by day",
   "bank.day.off": "Off: by day the battery charges first. It only gives to the home after sunset, or when full.",
-  "bank.day.on": "On: the battery also helps by day when the home draws from the grid.",
+  "bank.day.on": "On: the battery also helps by day when the home draws from the grid. If more sun is expected around noon than it can give, it passes some on beforehand to keep room.",
   "bank.sum": ({ day, fb }) => `Use by day: ${day ? "on" : "off"} · When stopping: ${fb}`, "bank.set": "Settings", "bank.fb.hint": "The mode the bank is set back to.", "bank.go.dry": "A dry run sends nothing to the bank.",
   "bank.fb.meter": ({ x }) => `In ${x} mode the bank follows its own meter. If that meter reads the house\u2019s use instead of the grid connection, it discharges by day while the roof system exports, and into the car at night. Then better “leave as is”.`, "bank.fb.label": "When stopping", "bank.fb.prior": ({ x }) => `back to ${x}`, "bank.fb.keep": "leave as is",
   "bank.cannot": "To control it, the mode needs a manual option.",

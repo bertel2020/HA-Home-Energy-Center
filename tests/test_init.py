@@ -2583,6 +2583,11 @@ async def test_balcony_battery_dry_run(fixed_time, hass: HomeAssistant) -> None:
     hass.states.async_set("sensor.bank_soc", "60", {ATTR_UNIT_OF_MEASUREMENT: "%"})
     await hass.async_block_till_done()
     await coord.async_bank_tick()
+    # The battery is not to be used by day: it charges first, peak or not.
+    bank = coord.payload()["sources"]["balcony"]["bank"]
+    assert (bank["want_w"], bank["why"]) == (0, "charge")
+    assert not bank["plan"]["held"] and bank["plan"]["full_at"] == bank["plan"]["naive_full_at"]
+    await coord.async_set_bank({"day": True})
     bank = coord.payload()["sources"]["balcony"]["bank"]
     assert bank["why"] == "hold" and bank["want_w"] > 0
     assert bank["plan"]["held"] and bank["plan"]["clip_kwh"] == 0 and bank["plan"]["naive_clip_kwh"] > 0
@@ -2590,7 +2595,11 @@ async def test_balcony_battery_dry_run(fixed_time, hass: HomeAssistant) -> None:
     hass.states.async_set("sensor.grid", "0.7", KW)
     await coord.async_refresh()
     await coord.async_bank_tick()
-    assert coord.payload()["sources"]["balcony"]["bank"]["why"] == "hold"
+    assert coord.payload()["sources"]["balcony"]["bank"]["why"] == "direct"
+    await coord.async_set_bank({"day": False})
+    await coord.async_refresh()
+    await coord.async_bank_tick()
+    assert coord.payload()["sources"]["balcony"]["bank"]["why"] == "charge"
     await coord.async_set_bank({"day": True})
     await coord.async_refresh()  # past the refresh cooldown
     await coord.async_bank_tick()

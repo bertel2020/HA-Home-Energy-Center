@@ -3896,7 +3896,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       + (p?.full_at ? this._kv(t("bank.fullAt"), hm(p.full_at), p.held && p.naive_full_at ? t("bank.naiveAt", { x: hm(p.naive_full_at) }) : "") : "")
       + (p && p.naive_clip_kwh >= 0.01 ? this._kv(t("bank.saved"), this._kwh(saved, 2), t("bank.clip", { x: this._kwh(p.naive_clip_kwh, 2) })) : "")
       + this._kv(t("bank.cmds"), String(k.cmds_today ?? 0), t(live ? "bank.on.cmdsHint" : "bank.cmdsHint"));
-    const hint = !k.has_forecast ? t("bank.noFc") : !k.forecast ? t("bank.fcWait") : "";
+    const hint = !k.day ? "" : !k.has_forecast ? t("bank.noFc") : !k.forecast ? t("bank.fcWait") : "";
     const badge = k.foreign ? ["bank.paused", "warnc"] : live ? ["bank.live", "ok"] : ["bank.dry", "mute"];
     const foreign = k.foreign ? `<p class="warn">${esc(t("bank.foreign", { what: t(`bank.fw.${k.foreign.what}`) }))}</p>` : "";
     const fail = (live || k.fail === "release") && k.fail ? `<p class="warn">${esc(t(`bank.fail.${k.fail}`))}</p>` : "";

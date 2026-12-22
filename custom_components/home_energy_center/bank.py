@@ -7,13 +7,15 @@ its modules make beyond what it gives goes into its battery; once the battery is
 is lost (the bank turns the modules down). So on a sunny day a battery that is full by noon loses
 the midday peak above ``out_max``. The plan keeps room for that peak: it charges what the forecast
 puts above ``out_max`` first, then the rest as late as it can, and gives the house the solar
-power it does not need for that. Without a peak in sight nothing is held back.
+power it does not need for that. Unless that saves solar power, nothing is held back: it charges
+with all the sun at once. The same goes while the battery is not to be used by day.
 
 The output setpoint, by priority:
 
 1. No sun: what the house needs from the grid, down to the reserve ("night", "reserve"); by day
    without ``day_use`` nothing ("keep").
-2. Sun: at least the solar power the plan does not charge with ("charge", "hold", "full").
+2. Sun: at least the solar power the plan does not charge with ("charge", "hold", "full"). Room is
+   kept ("hold") only with ``day_use``; without it all the sun charges until the battery is full.
 3. Sun, and the house takes power from the grid: that too, as solar power used at once saves
    more than solar power that goes through the battery ("direct"). Only if the battery may be
    used by day (``day_use``), after sunset (``sun_down``) or once it is full; otherwise charging
@@ -33,6 +35,8 @@ from typing import Any
 NO_SUN_W = 20.0
 # An hour with less than this (Wh) counts as an hour without sun at the end of the day.
 SUN_HOUR_WH = 50.0
+# Keeping room for the peak has to save at least this much (Wh), else it charges at once.
+MIN_SAVED_WH = 10.0
 # At or above this charge level the battery counts as full (charging up to 100 %).
 FULL_SOC = 99.0
 
@@ -75,8 +79,12 @@ class Plan:
     held: bool = False  # the plan leaves charging for later: room is kept for the peak
 
     def charge_w_now(self, hours: list[BankHour]) -> float | None:
-        """The planned charging power in the hour going on (W), None without a plan."""
-        if not hours or not self.charge_wh:
+        """The charging power (W) the hour going on is held to, None to charge with all the sun.
+
+        Only a plan that holds back sets a limit: the forecast of an hour is no reason to give
+        away what the modules make beyond it.
+        """
+        if not hours or not self.charge_wh or not self.held:
             return None
         return self.charge_wh[0] / max(hours[0].frac, 1 / 60)
 
@@ -120,12 +128,13 @@ def _full_at(hours: list[BankHour], charge: list[float], rate: list[float], room
 
 def plan_day(hours: list[BankHour], *, soc: float, capacity_kwh: float, out_max_w: float,
              efficiency: float = 1.0, buffer_h: float = 1.0, now: datetime | None = None,
-             top: float = 100.0) -> Plan:
+             top: float = 100.0, hold: bool = True) -> Plan:
     """Charge the peak above ``out_max_w`` first, the rest as late as the cautious forecast allows.
 
     The voluntary part is planned backwards from ``buffer_h`` before the last sunny hour, on
     the cautious yield, so a forecast that was too high still leaves time to fill up. What the
-    cautious forecast cannot fill at all is charged at once (``short_wh``).
+    cautious forecast cannot fill at all is charged at once (``short_wh``). Where that saves
+    nothing worth it, or without ``hold``, the plan is to charge at once.
     """
     plan = Plan()
     if not hours or capacity_kwh <= 0:
@@ -137,7 +146,7 @@ def plan_day(hours: list[BankHour], *, soc: float, capacity_kwh: float, out_max_
     over = [max(0.0, a - out_max_w * h.frac) for a, h in zip(ahead, hours)]
 
     # Charging at once: everything until full, the rest of each hour above out_max is lost.
-    naive, _ = _fill(list(range(len(hours))), room, ahead)
+    naive, naive_short = _fill(list(range(len(hours))), room, ahead)
     plan.naive_full_at = _full_at(hours, naive, ahead, room, start)
     # It charges with all the sun until full, so the hour it gets full loses the peak after that.
     plan.naive_clip_wh = round(sum(o * (1 - n / a) if a > 0 else 0.0 for o, n, a in zip(over, naive, ahead)), 1)
@@ -160,7 +169,11 @@ def plan_day(hours: list[BankHour], *, soc: float, capacity_kwh: float, out_max_
     plan.full_at = _full_at(hours, charge, charge, room, start) if short <= 1e-6 else None
     plan.short_wh = round(short, 1)
     plan.clip_wh = round(sum(max(0.0, o - c) for o, c in zip(over, charge)), 1)
-    plan.held = sum(over) > 1.0 and charge[0] < ahead[0] - 1.0
+    if not hold or plan.naive_clip_wh - plan.clip_wh < MIN_SAVED_WH:
+        plan.charge_wh = [round(n, 1) for n in naive]
+        plan.full_at, plan.clip_wh, plan.short_wh = plan.naive_full_at, plan.naive_clip_wh, round(naive_short, 1)
+        return plan
+    plan.held = charge[0] < ahead[0] - 1.0
     return plan
 
 
@@ -178,8 +191,8 @@ def decide(*, pv_w: float | None, output_w: float | None, grid_w: float | None, 
            sun_down: bool = False) -> Setpoint | None:
     """The output for now. ``charge_w``: the plan's charging power, None without a plan (charge all).
     ``full_soc``: the charge level at which the battery counts as full (see full_level).
-    ``day_use``: the battery may help the house by day; off, it is charged first and only used
-    once the sun is down (``sun_down``) or the battery is full.
+    ``day_use``: the battery may help the house by day; off, it is charged first with all the sun
+    (no room is kept for a peak) and only used once the sun is down (``sun_down``) or it is full.
 
     grid: + import, - export. ``output_w`` is what the bank gives now; together with the grid it
     says what the house would take from the grid without the bank.
@@ -198,6 +211,8 @@ def decide(*, pv_w: float | None, output_w: float | None, grid_w: float | None, 
             # No sun on the modules by day (snow, thick cloud): still kept for the evening.
             return Setpoint(0.0, "keep")
         return Setpoint(_clamp(need, out_max_w), "night")
+    if not day_use:
+        charge_w = None
     charge = 0.0 if full else (pv_w if charge_w is None else min(pv_w, max(0.0, charge_w)))
     give, why = pv_w - charge, "full" if full else "charge" if charge >= pv_w - 1.0 else "hold"
     if need is not None and need > give + 1.0 and (day_use or sun_down or full):
