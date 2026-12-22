@@ -20,7 +20,7 @@ export const modeName = (m) => (MODES.includes(m) ? t(`mode.${m}`) : m);
 
 export const AP_STYLE = `
 dialog.apd{width:min(440px,calc(100vw - 24px));max-width:none}
-dialog.apd .sub{font-size:14px;margin:0 0 14px}dialog.apd .lab{margin:0 0 8px;font-weight:600;color:var(--ink,var(--primary-text-color));font-size:14px}
+dialog.apd .sub{font-size:14px;margin:0 0 10px}dialog.apd .lab{margin:0 0 8px;font-weight:600;color:var(--ink,var(--primary-text-color));font-size:14px}
 dialog.apd .apch{display:flex;flex-wrap:wrap;gap:8px}
 dialog.apd .apchip{font:inherit;font-size:14px;min-height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--rule-strong,var(--divider-color));background:var(--surface,var(--card-background-color,#fff));color:var(--ink,var(--primary-text-color));cursor:pointer}
 dialog.apd .apchip[aria-checked=true]{background:var(--accent-soft,color-mix(in srgb,var(--primary-color) 14%,transparent));border-color:var(--accent,var(--primary-color));color:var(--accent,var(--primary-color));font-weight:600}
@@ -40,7 +40,8 @@ dialog.apd .apkey i{display:inline-block;width:10px;height:10px;border-radius:2p
 dialog.apd .apbars i{display:block;border-radius:2px 2px 0 0;background:color-mix(in srgb,var(--pv,var(--hec-pv)) 45%,transparent)}dialog.apd .apbars i.p{background:var(--dev,var(--hec-dev))}
 dialog.apd .ax{display:flex;justify-content:space-between;font-size:12px;color:var(--faint,var(--secondary-text-color));margin-top:4px}
 dialog.apd .vs{margin:10px 0 0;font-size:13.5px;color:var(--mute,var(--secondary-text-color))}
-dialog.apd .hint{display:flex;gap:8px;align-items:flex-start;margin:12px 0 0;font-size:13.5px;color:var(--mute,var(--secondary-text-color))}dialog.apd .hint svg{flex:none;margin-top:2px}
+dialog.apd .aph{display:flex;align-items:center;gap:4px}dialog.apd .aph h3{min-width:0}dialog.apd .apib{flex:none;display:grid;place-items:center;width:32px;height:32px;margin:-6px 0;padding:0;border:0;border-radius:50%;background:none;color:var(--mute,var(--secondary-text-color));cursor:pointer}dialog.apd .apib[aria-expanded=true]{color:var(--accent,var(--primary-color))}dialog.apd .apib:focus-visible{outline:2px solid var(--accent,var(--primary-color))}
+dialog.apd .hint{margin:0 0 8px;font-size:13.5px;color:var(--mute,var(--secondary-text-color))}
 dialog.apd .row{flex-wrap:wrap}
 dialog.apd .late{display:block;color:var(--warnc,var(--warning-color));font-size:13px;margin-top:6px}
 `;
@@ -305,13 +306,14 @@ export const shared = (Base) => class extends Base {
     d.setAttribute("aria-labelledby", "apdt");
     const hourOpt = (h) => ({ k: `h${h}`, label: t("hour", { h }), finish: `${String(h).padStart(2, "0")}:00` });
     const opts = [hourOpt(def), ...(def !== 7 ? [{ ...hourOpt(7), label: t("ap.morning", { h: t("hour", { h: 7 }) }) }] : []), { k: "in4", label: t("ap.within", { d: this._dur(240) }), within: 240 }, { k: "t", label: t("ap.pickTime") }];
-    d.innerHTML = `<form method="dialog"><h3 id="apdt">${esc(t("ap.dlgTitle", { n: x.name }))}</h3><p class="sub">${esc(t(x.program.runs ? "ap.progLearnt" : "ap.progHand", { d: this._dur(x.program.minutes), x: this._kwh(x.program.kwh, 1), n: x.program.runs }))}</p>`
+    const hint = x.start_how === "switch" ? t("ap.hintSwitch") : x.start_how === "notify" ? t("ap.hintNotify") : "";
+    d.innerHTML = `<form method="dialog"><div class="aph"><h3 id="apdt">${esc(t("ap.dlgTitle", { n: x.name }))}</h3>${hint ? `<button type="button" class="apib" aria-expanded="false" aria-controls="aph" aria-label="${esc(t("sh.info"))}">${uiIcon("info", 17)}</button>` : ""}</div>${hint ? `<p class="hint" id="aph" hidden>${esc(hint)}</p>` : ""}<p class="sub">${esc(t(x.program.runs ? "ap.progLearnt" : "ap.progHand", { d: this._dur(x.program.minutes), x: this._kwh(x.program.kwh, 1), n: x.program.runs }))}</p>`
       + `<p class="lab" id="apdl">${esc(t("ap.doneBy"))}</p><div class="apch" role="radiogroup" aria-labelledby="apdl">${opts.map((o, i) => `<button type="button" class="apchip" role="radio" aria-checked="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-k="${o.k}">${esc(o.label)}</button>`).join("")}</div>`
       + `<div class="time" hidden><input type="time" value="${String((def + 2) % 24).padStart(2, "0")}:00" aria-label="${esc(t("ap.doneBy"))}"></div>`
       + `<div class="apres" aria-live="polite"></div>`
-      + (x.start_how === "switch" ? `<p class="hint">${uiIcon("info", 16)}<span>${esc(t("ap.hintSwitch"))}</span></p>` : x.start_how === "notify" ? `<p class="hint">${uiIcon("info", 16)}<span>${esc(t("ap.hintNotify"))}</span></p>` : "")
       + `<div class="row"><button value="no" class="btn">${esc(t("ap.dismiss"))}</button><button type="button" value="now" class="btn" data-now>${esc(t("ap.startNow"))}</button><button value="yes" class="btn primary">${esc(t("ap.plan"))}</button></div></form>`;
     this.shadowRoot.appendChild(d);
+    d.querySelector(".apib")?.addEventListener("click", (e) => { const p = d.querySelector(".hint"); p.hidden = !p.hidden; e.currentTarget.setAttribute("aria-expanded", String(!p.hidden)); });
     const res = d.querySelector(".apres"), time = d.querySelector(".time"), input = time.querySelector("input");
     let sel = opts[0], seq = 0;
     const arg = () => (sel.k === "t" ? { finish: input.value } : sel.within ? { within: sel.within } : { finish: sel.finish });

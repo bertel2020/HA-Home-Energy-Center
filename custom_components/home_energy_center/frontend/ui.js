@@ -50,6 +50,7 @@ const UI_ICONS = {
   download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   level: '<rect x="7" y="5" width="10" height="16" rx="2"/><path d="M10.5 2h3M10.5 17.5h3M10.5 13.5h3"/>',
   phases: '<path d="M3 6c3-3.5 6-3.5 9 0s6 3.5 9 0M3 12c3-3.5 6-3.5 9 0s6 3.5 9 0M3 18c3-3.5 6-3.5 9 0s6 3.5 9 0"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
   battery: '<rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 11v2M7 10v4M11 10v4"/>',
 };
 export const uiIcon = (k, size = 20) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${UI_ICONS[k] || ""}</svg>`;

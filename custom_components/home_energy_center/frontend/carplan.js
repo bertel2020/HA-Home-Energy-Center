@@ -890,14 +890,14 @@ function carBar(P, ev, m) {
   const sesLb = from != null && soc - from >= 2 ? `<span class="lb plus${sun >= 0.5 ? " sun" : ""}" style="left:${pos((from + soc) / 2)}">${esc(t("bar.since", { p: pct(soc - from), at: hm(ss.start) }))}</span>` : "";
   // Above the car's limit the car takes nothing: hatched, unless the Home Energy Center may raise the limit.
   const capped = lim != null && lim < 100 && !ev.car_limit_writable ? `<div class="cap" style="left:${pos(lim)}"></div>` : "";
+  const side = (v) => (v >= 85 ? " e" : v <= 15 ? " s" : "");
   const handle = g == null ? "" : ctl
-    ? `<span class="hd gh${drafting ? " draft" : ""}${over ? " warn" : ""}" style="left:${pos(g)}" role="slider" tabindex="0" aria-label="${esc(goalName)}" aria-valuemin="${ctl.min}" aria-valuemax="${ctl.max}" aria-valuenow="${Math.round(g)}" aria-valuetext="${esc(pct(g) + (km(g) ? `, ${km(g)}` : ""))}"></span>`
+    ? `<span class="hd gh${drafting ? " draft" : ""}${over ? " warn" : ""}${P._goalHeld ? " held" : ""}" style="left:${pos(g)}" role="slider" tabindex="0" aria-label="${esc(goalName)}" aria-valuemin="${ctl.min}" aria-valuemax="${ctl.max}" aria-valuenow="${Math.round(g)}" aria-valuetext="${esc(pct(g) + (km(g) ? `, ${km(g)}` : ""))}"><span class="bub${side(g)}" aria-hidden="true">${esc([pct(g), km(g)].filter(Boolean).join(" · "))}</span></span>`
     : `<span class="hd ro${over ? " warn" : ""}" style="left:${pos(g)}"></span>`;
   // The minimum level of the automation and the car's limit: fine marks with a label below.
   const mn = sc?.settings?.min_soc || null, low = mn != null && soc < mn;
   // When both labels under the bar come close, the minimum moves to a second row.
   const two = mn != null && lim != null && Math.abs(lim - mn) < 30;
-  const side = (v) => (v >= 85 ? " e" : v <= 15 ? " s" : "");
   const minMark = mn != null ? `<span class="tick min${low ? " warn" : ""}" style="left:${pos(mn)}" aria-hidden="true"></span><span class="lb tk${side(mn)}${two ? " l2" : ""}${low ? " warn" : ""}" style="left:${pos(mn)}">${esc(t("bar.min", { p: pct(mn) }))}</span>` : "";
   const limMark = lim != null ? `<span class="tick${over ? " warn" : ""}" style="left:${pos(lim)}" aria-hidden="true"></span><span class="lb tk${side(lim)}${over ? " warn" : ""}" style="left:${pos(lim)}">${tileIcon("car").replace("<svg", '<svg width="13" height="13"')}${esc(t("bar.carLimit", { p: pct(lim) }))}</span>` : "";
   const line = `<div class="cbar${ctl ? " drag" : ""}${charging ? " chg" : ""}${mn != null || lim != null ? " marks" : ""}${two ? " two" : ""}" data-min="${ctl?.min ?? 0}" data-max="${ctl?.max ?? 100}">`
@@ -1294,6 +1294,9 @@ export const CARX_STYLE = `
 .cbar .hd::after{content:"";width:8px;height:10px;background:linear-gradient(90deg,var(--ev) 0 2px,transparent 2px 3px,var(--ev) 3px 5px,transparent 5px 6px,var(--ev) 6px 8px);opacity:.75}
 .cbar .hd.ro{width:20px;height:20px;margin:-10px 0 0 -10px}.cbar .hd.ro::after{display:none}
 .cbar .hd.warn{border-color:var(--warnc)}.cbar .hd.warn::after{background:linear-gradient(90deg,var(--warnc) 0 2px,transparent 2px 3px,var(--warnc) 3px 5px,transparent 5px 6px,var(--warnc) 6px 8px)}
+.cbar .bub{display:none;position:absolute;bottom:calc(100% + 11px);left:50%;transform:translateX(-50%);padding:4px 9px;border-radius:8px;background:var(--ink);color:var(--surface);font:600 13px/1.3 var(--sans);white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+.cbar .bub.s{left:0;transform:none}.cbar .bub.e{left:auto;right:0;transform:none}
+.cbar .gh.held .bub,.cbar .gh.draft:focus-visible .bub{display:block}
 .cbar .gh{cursor:grab}.cbar .gh:active{cursor:grabbing}
 .cbar .gh:focus-visible{outline:3px solid color-mix(in srgb,var(--ev) 50%,transparent);outline-offset:2px}
 .cbar .gh.draft{background:var(--ev)}.cbar .gh.draft::after{background:linear-gradient(90deg,#fff 0 2px,transparent 2px 3px,#fff 3px 5px,transparent 5px 6px,#fff 6px 8px)}
@@ -1577,6 +1580,7 @@ export const CARX_STYLE = `
    and off the charge mark beside it; an invisible 44 px area keeps it as easy to hit. It grows a little while a new goal is pending. */
 @media (max-width:720px){
   .cbar .gh{width:22px;height:22px;margin:-11px 0 0 -11px;border:0;background:var(--ev);box-shadow:0 0 0 2px var(--surface),0 0 0 3px var(--ev),0 2px 5px 2px rgba(0,0,0,.18);transition:transform .12s}
+  .cbar .bub{bottom:calc(100% + 22px)}
   .cbar .gh::before{content:"";position:absolute;inset:-11px;border-radius:50%}
   .cbar .gh::after,.cbar .gh.draft::after{width:6px;height:8px;opacity:1;background:linear-gradient(90deg,#fff 0 2px,transparent 2px 4px,#fff 4px 6px)}
   .cbar .gh.warn{background:var(--warnc);box-shadow:0 0 0 2px var(--surface),0 0 0 3px var(--warnc),0 2px 5px 2px rgba(0,0,0,.18)}

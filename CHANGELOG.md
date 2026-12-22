@@ -4,6 +4,12 @@
 
 ### Neu
 
+- **Suche** über das ganze Panel (Lupe im Kopf oder Strg/⌘ K): Geräte, Seiten und Aktionen in Gruppen, mit der Tastatur bedienbar
+- **Kopfleiste und Fenster**
+  - „Einstellungen“ ist nur noch das Zahnrad rechts, neben Hinweisen und Suche
+  - In V2 ist die Kopfleiste so hoch wie die von Home Assistant, der Abstand darunter ist kleiner
+  - Detailfenster mit kleineren Abständen; Erklärungen stehen hinter einem (i), auch im Einstellungs-Dialog und bei „Bereit machen“. Esc schließt zuerst die Erklärung
+  - Beim Ziehen des Ladeziels steht der Wert mit Reichweite direkt über dem Griff
 - **Design V2** (wählbar): unter Einstellungen, Darstellung auf diesem Gerät, „Design“; Klassisch bleibt Voreinstellung und unverändert
   - Neue Gestaltung für Reiter und Kacheln, hell und dunkel
   - Reiter: Kennzahlen für Hausverbrauch, Photovoltaik und Speicher und ein Umschalter der Flussansicht über dem Energiefluss, Mini-Verläufe bei den Verbrauchern

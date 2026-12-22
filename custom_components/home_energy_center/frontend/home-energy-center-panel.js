@@ -6,8 +6,8 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE }, { t, setLang, setCurrency, setZone, getCurrency, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }] =
-  await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js"), mod("tiles.js"), mod("drawer.js"), mod("look-v2.js")]);
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SECTION_IDS }, { t, setLang, setCurrency, setZone, getCurrency, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }] =
+  await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js"), mod("tiles.js"), mod("drawer.js"), mod("look-v2.js"), mod("palette.js")]);
 
 const PAUSE_KEY = "home-energy-center-trains-paused";
 const VIEW_KEY = "home-energy-center-flow-view";
@@ -124,9 +124,9 @@ nav.links .nl[aria-current=page]::after{content:"";position:absolute;left:0;righ
 :host([compact]) .brand{flex:0 1 auto;min-width:0;padding-right:0}:host([compact]) .wm{min-width:0;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:420px){:host([compact]) .wm{font-size:15px;letter-spacing:-.02em}:host([compact]) .brand{gap:7px}:host([compact]) .brand svg{width:26px;height:26px}}
 :host([compact]) :is(header,main){max-width:100vw;overflow-x:clip}
-:host([compact]) .ntc{margin-left:auto}
+:host([compact]) .hacts{margin-left:auto}
 :host([compact]) .npanel{position:fixed;top:62px;left:12px;right:12px;width:auto;max-width:none}
-main{padding:20px max(12px,2.5vw) 48px}
+main{padding:12px max(12px,2.5vw) 48px}
 [hidden]{display:none!important}
 /* The overview's statement is the flow card's title: what the house does now, then the key figures as pills. */
 .fhead{align-items:flex-start;margin-bottom:10px}.fhead>.info{margin-block:0}
@@ -287,7 +287,7 @@ button.stat.carw:hover{background:color-mix(in srgb,var(--ev) 13%,var(--surface)
 button.stat{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}button.stat:hover{border-color:var(--rule-strong)}button.stat:focus-visible{outline:2px solid var(--accent);outline-offset:2px}button.stat small>svg{flex:none;width:16px;height:16px;margin-left:auto;color:var(--faint);transform:rotate(-90deg)}
 .chart path.pvl{fill:none;stroke:color-mix(in srgb,var(--pv) 55%,var(--ink));stroke-width:2;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}.chart .mixl .pvll i{width:14px;height:2px;background:color-mix(in srgb,var(--pv) 55%,var(--ink))}
 .chart path.pvlo{fill:none;stroke:color-mix(in srgb,var(--pv) 55%,var(--ink));stroke-width:1.6;stroke-dasharray:4 3;pointer-events:none}.chart .mixl .pvll.lo i{height:0;background:none;border-top:2px dashed color-mix(in srgb,var(--pv) 55%,var(--ink))}
-.sheet .chart{margin-top:24px}.ahtab{width:100%;margin:16px 0 0;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.ahtab th,.ahtab td{padding:7px 0 7px 10px;border-bottom:1px solid var(--rule);text-align:right;font-weight:400}.ahtab thead th{color:var(--faint);font-size:12px}.ahtab tr>:first-child{padding-left:0;text-align:left}.ahtab .lk{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:3px 9px 3px 8px;margin:3px 0;border:1px solid var(--rule);border-radius:99px;background:var(--surface);font:inherit;font-weight:inherit;color:inherit;text-align:left;cursor:pointer}.ahtab .lk .pvdot{margin-right:0}.ahtab .pvdot{display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:2px;background:var(--c)}
+.sheet .chart{margin-top:14px}.sheet .shi{flex:none;margin-left:-8px}.sheet .shi:empty{display:none}.pop p{margin:0}.pop p+p{margin-top:8px}.ahtab{width:100%;margin:16px 0 0;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.ahtab th,.ahtab td{padding:7px 0 7px 10px;border-bottom:1px solid var(--rule);text-align:right;font-weight:400}.ahtab thead th{color:var(--faint);font-size:12px}.ahtab tr>:first-child{padding-left:0;text-align:left}.ahtab .lk{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:3px 9px 3px 8px;margin:3px 0;border:1px solid var(--rule);border-radius:99px;background:var(--surface);font:inherit;font-weight:inherit;color:inherit;text-align:left;cursor:pointer}.ahtab .lk .pvdot{margin-right:0}.ahtab .pvdot{display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:2px;background:var(--c)}
 @media (max-width:600px){.ahead .stats>:last-child:nth-child(odd){grid-column:1/-1}}
 .pband{position:relative;height:30px;margin:18px 0 0}.dlanes{margin:4px 0 0}.dband{position:relative;height:12px;margin:18px 0 0;border-bottom:1px solid color-mix(in srgb,var(--rule) 60%,transparent)}.dband .pbl{position:absolute;left:0;top:-15px;font-size:11px;font-weight:600;color:var(--mute)}.dband>i{position:absolute;top:2px;height:8px;border-radius:4px;background:var(--dc)}.dband .cl{position:absolute;top:-3px;margin-left:5px;font-size:11px;font-weight:600;color:var(--dc);white-space:nowrap}.dband .cl.e{margin:0 5px 0 0}.dband .cl.none{right:0;color:var(--faint);font-weight:500}.dband.ap{--dc:var(--dev)}.dband.ap.go>i{background:repeating-linear-gradient(135deg,var(--dev) 0 6px,color-mix(in srgb,var(--dev) 60%,transparent) 6px 12px)}.cband{position:relative;height:40px;margin:22px 0 0}.cband .pbl{position:absolute;left:0;top:-15px;font-size:11px;font-weight:600;color:var(--mute)}.cband button.pbl{top:-19px;display:inline-flex;align-items:center;min-height:24px;padding:0 2px 0 0;border:0;background:none;font:inherit;font-size:11px;font-weight:600;color:var(--ev-ink);cursor:pointer;z-index:1}.cband button.pbl:hover{text-decoration:underline}.cband button.pbl:focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-radius:4px}.cband button.pbl>span{margin-left:3px;font-size:13px;line-height:1}.dband.bl{--dc:var(--bat)}.cband rect.s{fill:var(--pv)}.cband rect.g{fill:var(--grid)}
 .cband .cl{position:absolute;bottom:0;margin-left:5px;font-size:11px;font-weight:600;color:var(--mute);white-space:nowrap}.cband .cl.e{margin:0 5px 0 0}.cband .cl.s{color:color-mix(in srgb,var(--pv) 55%,var(--ink))}.cband .cl.g{color:var(--grid)}
@@ -442,7 +442,7 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .sheet .sbd{flex:1;overflow:auto;padding:0 16px 16px;overscroll-behavior:contain}
 .sheet .sp{height:84px;margin:6px 0 0}
 .sheet .axis{display:flex;justify-content:space-between;font-size:12px;color:var(--faint);margin-top:2px}
-.sheet h4{font-size:13px;font-weight:600;color:var(--faint);margin:18px 0 8px}
+.sheet h4{font-size:13px;font-weight:600;color:var(--faint);margin:12px 0 6px}
 .sheet .mixbar{display:flex;gap:2px;height:12px;border-radius:6px;overflow:hidden;background:var(--surface-alt)}
 /* One grid for all rows (subgrid), so every arrow starts and ends at the same place, whatever the width of its figure. */
 .sheet .mix-trace{display:grid;grid-template-columns:minmax(0,1fr) minmax(32px,.65fr) auto;gap:8px 10px;margin:6px 0 12px}
@@ -481,23 +481,23 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .scrim{background:rgba(6,12,18,.28);backdrop-filter:blur(2px)}
 .sheet{border-radius:24px;border-color:color-mix(in srgb,var(--ink) 12%,transparent);box-shadow:0 30px 80px -30px rgba(0,0,0,.5);animation-duration:.28s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
 :host([dark]) .sheet{border-color:transparent;background:linear-gradient(var(--surface),var(--surface)) padding-box,linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.04) 45%,rgba(255,255,255,.02)) border-box}
-.sheet .shd{gap:12px;padding:18px 14px 12px 20px}
+.sheet .shd{gap:10px;padding:10px 10px 8px 14px}
 .sheet .jw{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:13px;color:#fff;--c2:color-mix(in srgb,var(--c),#fff 40%);
   background:linear-gradient(160deg,var(--c2) -10%,var(--c) 70%);box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 -6px 12px -6px rgba(0,0,0,.25) inset,0 6px 14px -6px color-mix(in srgb,var(--c) 75%,transparent)}
 .sheet .jw svg{width:20px;height:20px;stroke-width:1.9}
 .sheet .jw.plain{background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--mute);box-shadow:none}
-.sheet .sbd{padding:0 20px 20px}
+.sheet .sbd{padding:0 16px 14px}
 .sheet .big{gap:5px;margin:4px 0 0}
 .sheet .big b{font:500 40px/1 var(--sans);letter-spacing:-.035em}
 .sheet .big span{font-size:16px}
 .sheet .sub{margin:8px 0 0}
 .sheet .pvfault{display:flex;align-items:center;gap:6px;color:var(--warnc);font-weight:500}
-.sheet .stats{grid-template-columns:repeat(2,minmax(0,1fr));margin:14px 0 0}
+.sheet .stats{grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 0 0}
 .sheet .stat b,.sheet .mix-trace b,.sheet .mixl b,.sheet .members b{font-family:var(--sans);letter-spacing:-.01em}
 .sheet .mixbar{height:10px;border-radius:5px}
 .sheet .sp{height:96px}
 .sheet .members li{padding:9px 0;border-color:color-mix(in srgb,var(--ink) 8%,transparent)}
-.sheet .sft{display:flex;flex-wrap:wrap;gap:8px;padding:12px 20px 18px;border-top:1px solid color-mix(in srgb,var(--ink) 8%,transparent)}
+.sheet .sft{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px 12px;border-top:1px solid color-mix(in srgb,var(--ink) 8%,transparent)}
 .sheet .sft:empty{display:none}
 .sheet .sft .btn{flex:1 1 160px;min-height:44px;border-radius:12px}.sheet .sft .btn svg{flex:none;width:18px;height:18px}
 .sheet .sft .btn:first-child{background:var(--ink);color:var(--surface);border-color:var(--ink)}
@@ -527,10 +527,10 @@ ${SETTINGS_STYLE}
 .sheet .snav{display:none;place-items:center}.sheet .snav svg{transform:rotate(90deg)}.sheet .snav.nx svg{transform:rotate(-90deg)}.sheet .snav[hidden]{display:none}
 @keyframes pop{from{opacity:0;transform:translate(-50%,-48%) scale(.97)}to{opacity:1;transform:translate(-50%,-50%)}}
 :host(:fullscreen){overflow:auto;background:var(--page)}
-:host(.kiosk) nav.links,:host(.kiosk) .bnav,:host(.kiosk) .ntc,:host(.kiosk) .nowx,:host(.kiosk) .tgear{display:none!important}
-/* Tiles (beta): one start page instead of the tabs; a gear in the header leads to the settings. */
-.tgear{display:none}:host([layout=tiles]) .tgear{display:grid;margin-left:4px}
-:host([layout=tiles]) nav.links,:host([layout=tiles]) .bnav{display:none!important}:host([layout=tiles]) .ntc{margin-left:auto}
+:host(.kiosk) nav.links,:host(.kiosk) .bnav,:host(.kiosk) .hacts,:host(.kiosk) .nowx{display:none!important}
+/* Notices, search and settings as icons at the right end of the header. */
+.hacts{display:flex;align-items:center;gap:2px;flex:none}.tgear[aria-current=page]{background:var(--accent-soft);color:var(--accent)}
+:host([layout=tiles]) nav.links,:host([layout=tiles]) .bnav{display:none!important}:host([layout=tiles]) .hacts{margin-left:auto}
 :host([compact][layout=tiles]){--bnav:var(--hec-bottom)}
 @media(max-width:1000px){
   /* The sheet's surface reaches under the system navigation bar; its content stops above it. */
@@ -540,7 +540,7 @@ ${SETTINGS_STYLE}
 @keyframes rise{from{transform:translateY(24px);opacity:0}}
 @media(max-width:720px){
   .wm{font-size:16px}
-  main{padding-top:14px}
+  main{padding-top:10px}
   .card{padding:14px 12px;border-radius:12px}.flow{padding:10px 10px 12px}
   .flow .chead .ftitle{flex:1 1 100%}
   /* Phones: the info button sits beside the heading; no full screen. */
@@ -850,7 +850,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const prefix = this._route?.prefix || location.pathname.split("/").slice(0, 2).join("/");
     this.shadowRoot.querySelectorAll("a[data-tab]").forEach((a) => {
       a.href = `${prefix}${a.dataset.tab ? `/${a.dataset.tab}` : ""}`;
-      if (!a.classList.contains("nl")) return;
+      if (!a.classList.contains("nl") && !a.classList.contains("tgear")) return;
       if (a.dataset.tab === tab) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
@@ -1044,17 +1044,18 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     this._ros = [];
     const admin = !!this._hass?.user?.is_admin;
     const link = ([k, n, ic]) => `<a class="nl" href="#" data-tab="${k}">${k === "auto" ? `<i class="ni">${uiIcon(ic, 16)}<i class="cardot" hidden></i></i>` : uiIcon(ic, 16)}<span>${t(n)}</span>${k === "auto" ? `<span class="sr carsay"></span>` : ""}</a>`;
-    const links = [...TABS, ["einstellungen", "settings", "gear"]].map(link).join("");
+    const links = TABS.map(link).join("");
     const wm = `<span class="wm">Home Energy <b>Center</b></span>`;
     this.setAttribute("layout", this._layout);
-    this.shadowRoot.innerHTML = `<style>${STYLE}${AP_STYLE}</style>
+    this.shadowRoot.innerHTML = `<style>${STYLE}${AP_STYLE}${PALETTE_STYLE}</style>
       <header>
         <span id="menu"></span>
         <a class="brand" href="#" data-tab="" aria-label="Home Energy Center">${LOGO("ec-logo-bg")}${wm}</a>
         <nav class="links" aria-label="${t("nav.label")}">${links}</nav>
         <nav class="pgs" id="pgs" aria-label="${esc(t("pg.nav"))}" hidden></nav>
-        <div class="ntc"><button type="button" class="nbtn" id="bell" aria-haspopup="true" aria-expanded="false" aria-controls="npanel">${uiIcon("bell", 19)}<span class="nbadge" id="nbadge" hidden></span></button><div class="npanel" id="npanel" hidden></div></div>
-        <a class="nbtn tgear" href="#" data-tab="einstellungen" aria-label="${esc(t("settings"))}">${uiIcon("gear", 19)}</a>
+        <div class="hacts"><div class="ntc"><button type="button" class="nbtn" id="bell" aria-haspopup="true" aria-expanded="false" aria-controls="npanel">${uiIcon("bell", 19)}<span class="nbadge" id="nbadge" hidden></span></button><div class="npanel" id="npanel" hidden></div></div>
+        <button type="button" class="nbtn" id="palbtn" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" aria-label="${esc(t("pal.title"))}" title="${esc(t("pal.title"))} (${/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"})">${uiIcon("search", 19)}</button>
+        <a class="nbtn tgear" href="#" data-tab="einstellungen" aria-label="${esc(t("settings"))}" title="${esc(t("settings"))}">${uiIcon("gear", 19)}</a></div>
       </header>
       <main>
         <div id="msg"></div>
@@ -1086,7 +1087,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         <section id="bi" hidden><h2 class="sr">${t("tab.balance")}</h2><div class="per" id="per"></div><div class="stack"><section class="card" id="day" hidden></section><section class="card" id="balance" hidden></section><div id="years" hidden></div><section class="card" id="tariff" hidden></section></div></section>
         <section id="se" hidden></section>
       </main>
-      <nav class="bnav" aria-label="${t("nav.label")}">${[...TABS, ["einstellungen", "nav.settingsShort", "gear"]].map(link).join("")}</nav>
+      <nav class="bnav" aria-label="${t("nav.label")}">${links}</nav>
       ${DRAWER_HTML}
       <div id="sheetwrap"></div>
       <div class="hvg" id="hvg" aria-hidden="true" hidden><i></i></div><div class="hvt" id="hvt" aria-hidden="true" hidden></div>`;
@@ -1206,6 +1207,16 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     }
     this._pgWire(signal);
     $("bell").addEventListener("click", () => this._notices(!this._nOpen));
+    $("palbtn").addEventListener("click", () => this._search());
+    // Ctrl/⌘ K from anywhere while the panel shows; kept from Home Assistant's own quick bar.
+    this._global(document, "keydown", (e) => {
+      if (e.key?.toLowerCase() !== "k" || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || !this.getClientRects().length) return;
+      if (this.classList.contains("kiosk") || this.shadowRoot.querySelector("dialog[open]:not(.pal)")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const open = this.shadowRoot.querySelector("dialog.pal");
+      if (open) { open.close(); open.remove(); } else this._search();
+    });
     $("npanel").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); this._notices(false); $("bell").focus(); } });
     this.shadowRoot.addEventListener("click", (e) => { if (this._nOpen && !e.composedPath().some((n) => n.classList?.contains("ntc"))) this._notices(false); }, { signal });
     // Menu links move to the bottom bar once the top one gets too narrow for them.
@@ -1230,14 +1241,15 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         if (this._stepSheet(e.key === "ArrowLeft" ? -1 : 1)) e.preventDefault();
         return;
       }
-      if (e.key !== "Escape") return;
+      // An open explanation takes Esc for itself (the browser closes it).
+      if (e.key !== "Escape" || this.shadowRoot.querySelector(".pop:popover-open")) return;
       if (this._nOpen) { this._notices(false); $("bell").focus(); } else if (this._sheetK) this._closeSheet(); else if (this._dwKey()) this._dwClose();
     }, { signal });
     // A click anywhere outside the detail sheet closes it. Tiles and ribbons (data-k) switch the sheet
     // themselves, and the info popovers belong to the page, so those clicks are left alone.
     this._global(document, "click", (e) => {
       if (!this._sheetK) return;
-      const inside = e.composedPath().some((n) => n.nodeType === 1 && (n.classList.contains("sheet") || n.hasAttribute("data-k") || n.hasAttribute("popover") || n.hasAttribute("popovertarget")));
+      const inside = e.composedPath().some((n) => n.nodeType === 1 && (n.classList.contains("sheet") || n.classList.contains("pal") || n.hasAttribute("data-k") || n.hasAttribute("popover") || n.hasAttribute("popovertarget")));
       // A link leaves the page anyway; any other click outside takes the sheet's history entry away again.
       if (!inside) this._closeSheet(false, !e.composedPath().some((n) => n.tagName === "A"));
     });
@@ -2171,6 +2183,40 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
 
   _station(k) { return this._stationBy((s) => s.k === k); }
 
+  // What the search finds: the devices behind the pages (each opens its sheet), the pages and settings, and actions.
+  _searchEntries() {
+    const d = this._shown || this._data, admin = !!this._hass?.user?.is_admin, out = [];
+    const open = (k) => () => this._openSheet(k);
+    if (d?.snapshot && this._shown) {
+      const m = this._stations(this.clientWidth < 640);
+      this._model ??= m;
+      const walk = (list, group) => list.forEach((s) => {
+        if (s.label && !s.more) out.push({ group: "devices", label: s.label, sub: [group, s.na ? "" : this._fmt(s.value)].filter(Boolean).join(" · "), keys: [s.id], icon: tileIcon(s.icon), searchOnly: true, run: open(s.k) });
+        if (s.members) walk(s.members, s.label);
+      });
+      walk([...m.sources, ...m.consumers], "");
+      out.push({ group: "devices", label: t("n.house"), sub: t("tiles.distribution"), icon: tileIcon("house"), searchOnly: true, run: open("house") });
+    }
+    for (const x of d?.appliances || []) out.push({ group: "devices", label: x.name, sub: t("ap.title"), keys: [x.id], icon: tileIcon("washer"), searchOnly: true, run: () => this._go("planen") });
+    for (const [tab, name, ic] of [...TABS, ["einstellungen", "settings", "gear"]]) {
+      if (tab === "auto" && !d?.ev) continue;
+      out.push({ group: "pages", label: t(name), icon: uiIcon(ic, 17), run: () => this._go(tab) });
+    }
+    if (admin) for (const id of SECTION_IDS) out.push({ group: "pages", label: t(`set.sec.${id}`), sub: t("settings"), icon: uiIcon("gear", 17), searchOnly: true, run: () => { this._settings.openSection(id); this._go("einstellungen"); this._settings._openSec(); } });
+    const act = (key, icon, run, extra = {}) => out.push({ group: "actions", label: t(`pal.a.${key}`), icon: uiIcon(icon, 17), run, ...extra });
+    act("notices", "bell", () => this._notices(true));
+    if (document.fullscreenEnabled) act("full", "expand", () => this._toggleFull());
+    act(this._v2 ? "classic" : "v2", "spark", () => this._setDesign(this._v2 ? "classic" : "v2"), { keys: ["design"] });
+    if (admin) act("integration", "arrow", () => { history.pushState(null, "", "/config/integrations/integration/home_energy_center"); window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } })); }, { keys: ["integration"] });
+    return out;
+  }
+
+  _search() {
+    if (this.shadowRoot.querySelector("dialog.pal")) return;
+    if (this._nOpen) this._notices(false);
+    openPalette(this.shadowRoot, this._searchEntries());
+  }
+
   _stationBy(match) {
     const m = this._model;
     if (!m) return null;
@@ -2352,7 +2398,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   // Each row opens the Auto tab with that wallbox.
   _evParts(p, kwh) {
     const by = p.ev_by, cars = this._raw?.evs ? this._cars() : [];
-    if (!by || cars.length < 2) return this._raw?.evs && p.ev_kwh > 0.05 ? `<p class="sub">${esc(t("pt.evPartsGap"))}</p>` : "";
+    if (!by || cars.length < 2) return "";
     const parts = cars.map((ev) => ({ ev, c: by[ev.box || ""] })).filter((u) => u.c && u.c.kwh >= 0.05).sort((a, b) => b.c.kwh - a.c.kwh);
     if (!parts.length) return "";
     const top = parts[0].c.kwh, all = parts.reduce((a, u) => a + u.c.kwh, 0);
@@ -2414,6 +2460,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     };
     const one = (key) => chart((r) => ({ sun: r[key] || 0 }), { own: false, single: [col, name] }) || `<p class="sub">${esc(t("pt.none"))}</p>`;
     let body = "";
+    const hints = [];
     if (kind === "pv") {
       const systems = this._data?.sources?.pv || [];
       const split = chart((r) => ({ sun: r.pv || 0, parts: this._pvParts(systems, systems.map((u) => r.pv_by?.[u.id]), r.pv) }), { own: false, single: [col, name] });
@@ -2426,7 +2473,8 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         const top = parts[0].v, known = parts.reduce((a, u) => a + u.v, 0);
         body += `<h4>${esc(t("pt.pvParts"))}</h4><ul class="gmembers">${parts.map(({ s, v }) => `<li style="--c:var(--${this._pvColor(sys.indexOf(s))})"><${this._pvKey(sys.indexOf(s)) ? `button type="button" data-act="station" data-k="${this._pvKey(sys.indexOf(s))}"` : 'div class="gm"'}><span class="ic">${icon(ICONS[s.sym] ? s.sym : guessPv(s.name, s.id))}</span><span class="nm">${esc(s.name)}</span><b>${esc(kwh(v))}</b>`
           + `<span class="bar" aria-hidden="true"><i style="width:${(v / top * 100).toFixed(1)}%"></i></span><small>${esc(this._pc(v / known))}</small></${this._pvKey(sys.indexOf(s)) ? "button" : "div"}></li>`).join("")}</ul>`
-          + (p.pv_kwh - known > Math.max(1, p.pv_kwh * 0.03) ? `<p class="sub">${esc(t("pt.pvPartsGap"))}</p>` : "");
+        ;
+        if (p.pv_kwh - known > Math.max(1, p.pv_kwh * 0.03)) hints.push(t("pt.pvPartsGap"));
       }
     } else if (kind === "bat") {
       body = (chart((r) => ({ sun: r.bat_out || 0, exp: r.bat_in || 0 }), { own: false, single: [col, name], down: ["bat-in", "pt.charged"] }) || `<p class="sub">${esc(t("pt.none"))}</p>`) + stats([this._stat(t("bal.batOut"), kwh(p.battery_out_kwh || 0), mean("bat_out")), this._stat(t("pt.charged"), kwh(p.battery_in_kwh || 0)), ...figures("bat_out")]);
@@ -2439,6 +2487,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     } else if (kind === "ev") {
       body = one("ev") + stats([this._stat(t("bal.ev"), this._evMin(p) + kwh(p.ev_kwh), [this._evWithout(p), mean("ev")].filter(Boolean).join(" · ")), p.ev_cost_eur != null ? this._stat(t("pt.cost"), this._money(p.ev_cost_eur)) : "", ...figures("ev")]);
       body += this._evParts(p, kwh);
+      if ((!p.ev_by || this._cars().length < 2) && this._raw?.evs && p.ev_kwh > 0.05) hints.push(t("pt.evPartsGap"));
     } else {
       const sum = (key) => rows.reduce((a, r) => a + (r[key] || 0), 0);
       const mix = this._mix([["n.sun", "pv", "sun"], ["n.bat", "bat", "bat"], ["n.grid", "grid", "grid"]].map(([n, c, k]) => ({ n: t(n), c, w: Math.round(sum(k) * 1000), to: `${scope}:${c}` })));
@@ -2455,21 +2504,21 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         + (list ? `<h4>${esc(t(x.devices === "today" ? "pt.devToday" : "pt.devMonth"))}</h4><ul class="gmembers">${list}</ul>` : "");
     }
     return {
-      title: t(name), per: x.title, ic, col, body,
+      title: t(name), per: x.title, ic, col, body, hints,
       acts: scope === "td" ? [`<button type="button" class="btn" data-act="goto" data-tab="bilanz">${esc(t("tab.balance"))}</button>`] : [],
     };
   }
 
   // What Noxcast adds to a day: how sure the forecast is, when something shades the modules, how far off it was lately.
-  _noxNote(n, today) {
-    if (!n) return "";
+  _noxNotes(n, today) {
+    if (!n) return [];
     const band = today ? n.today : n.tomorrow, kwh = (v) => this._kwh(v);
     const said = [
       band && band[1] - band[0] >= 0.1 ? t(today ? "nox.today" : "nox.tomorrow", { a: kwh(band[0]).replace(" kWh", ""), b: kwh(band[1]) }) : "",
       ...(today ? n.shade || [] : []).map((s) => t("nox.shade", { name: s.name, times: s.times.map(([a, b]) => `${clockText(a)}–${clockText(b)}`).join(", ") })),
       n.error ? t("nox.error", { p: n.error.percent, days: n.error.days }) : "",
     ].filter(Boolean);
-    return said.map((x) => `<p class="sub">${esc(x)}</p>`).join("");
+    return said;
   }
 
   // The detail behind a tile of the outlook: a day's sun, the sunniest or the cheapest hours.
@@ -2530,8 +2579,8 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       ];
       return {
         title: t(today ? "ahead.sunToday" : "ahead.sunTom"), ic: "sun", col: "pv",
-        body: (chart ? `<p class="sub">${esc(t(today ? "ahead.noteToday" : "ahead.noteTom"))}</p>${chart}` : "")
-          + stats(figures) + perSystem + this._noxNote(f.noxcast, today) + (mix ? `<h4>${esc(t("ahead.where"))}</h4>${mix}` : ""),
+        hints: [chart ? t(today ? "ahead.noteToday" : "ahead.noteTom") : "", ...this._noxNotes(f.noxcast, today)],
+        body: (chart || "") + stats(figures) + perSystem + (mix ? `<h4>${esc(t("ahead.where"))}</h4>${mix}` : ""),
         acts: today ? [`<button type="button" class="btn" data-act="goto" data-tab="bilanz">${esc(t("tab.balance"))}</button>`] : [],
       };
     }
@@ -2547,7 +2596,8 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       const sum = (get) => part.reduce((a, { s }) => a + (s ? get(s) || 0 : 0), 0);
       return {
         title: t("ahead.sunWin"), ic: "sun", col: "pv",
-        body: when(part) + `<p class="sub">${esc(t("ahead.sunNote"))}</p>`
+        hints: [t("ahead.sunNote")],
+        body: when(part)
           + stats([this._stat(t("ahead.gen"), kwh(sum((s) => s.pv_total))), this._stat(t("ahead.use"), kwh(sum((s) => s.house))), this._stat(t("ahead.spare"), kwh(sum(spare))), this._stat(t("ahead.sparePeak"), this._fmt(win[2]))])
           + table(part, [[t("ahead.gen"), ({ s }) => kwh(s?.pv_total)], [t("ahead.use"), ({ s }) => kwh(s?.house)], [t("ahead.spare"), ({ s }) => kwh(spare(s))]]),
       };
@@ -2559,7 +2609,8 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const known = rows.map(({ e }) => e[pk]).filter((v) => v != null), mean = known.reduce((a, v) => a + v, 0) / (known.length || 1);
     return {
       title: t("ahead.cheap"), ic: "euro", col: "accent",
-      body: when(part) + `<p class="sub">${esc(t("ahead.cheapNote"))}</p>`
+      hints: [t("ahead.cheapNote")],
+      body: when(part)
         + stats([this._stat(t("ahead.avgWin"), this._ct(ch.avg)), known.length ? this._stat(t("ahead.avgAll"), this._ct(mean)) : "", known.length && mean - ch.avg > 0.0005 ? this._stat(t("ahead.save"), this._ct(mean - ch.avg), t("ahead.perKwh"), "hl") : ""])
         + table(part, [[t("ahead.price"), ({ e }) => (e[pk] == null ? "–" : this._ct(e[pk]))], [t("n.gridIn"), ({ s }) => kwh(s?.grid_to_house)]]),
     };
@@ -2601,6 +2652,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const NAMES = { pv: t("n.sun"), bat: t("n.bat"), grid: t("n.grid"), idle: t("n.gridEst") };
     let title, ic, col, body = "", id = null, per = ""; // per: the period of a sheet over a time span, after the name
     const acts = [];
+    let hints = []; // explanations: behind the (i) next to the title
     let editG = null; // a group the user may edit: a pen next to its name
     const big = (w, sub) => `<div class="big"><b>${esc(this._fmt(w).split(" ")[0])}</b><span>${esc(this._fmt(w).split(" ")[1] || "")}</span></div>${sub ? `<p class="sub">${esc(sub)}</p>` : ""}`;
     if (k.startsWith("ah:") || k.startsWith("td:") || k.startsWith("pt:")) {
@@ -2608,6 +2660,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       if (!x) { this._closeSheet(false); return; }
       ({ title, ic, col, body } = x);
       per = x.per || "";
+      hints = (x.hints || []).filter(Boolean);
       acts.push(...(x.acts || []));
     } else if (k === "house") {
       title = t("tiles.distribution"); ic = "house"; col = "accent";
@@ -2687,8 +2740,8 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
           + (ev && ev.target != null ? this._stat(t("sh.target"), `${Math.round(ev.target)} %`) : "")
           + (how ? this._stat(t("sh.mode"), how) : "") + "</div>"
           + (st.members ? `<h4>${esc(t("sh.contains"))}</h4>${this._memberRows(st, d)}` : "")
-          + (k === "rest" ? `<p class="sub" style="margin-top:14px">${esc(t("sh.restExplain"))}</p>` : "")
           + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, col, st.label)}` : "");
+        if (k === "rest") hints = [t("sh.restExplain")];
         const home = st.group && this._station(`g:${st.group}`);
         if (home) acts.push(`<button type="button" class="btn" data-act="station" data-k="${esc(home.k)}">${tileIcon(home.icon)}${esc(home.label)}</button>`);
         if (ev) acts.push(`<button type="button" class="btn" data-act="goto" data-tab="auto"${this._raw?.evs ? ` data-wb="${esc(wb)}"` : ""}>${tileIcon("car")}${esc(t("sh.plan"))}</button>`);
@@ -2699,7 +2752,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     // The shell is built once per opening, so its slide-in runs once; values update inside it.
     if (!wrap.querySelector(".sheet")) {
       wrap.innerHTML = `<div class="scrim" data-act="close"></div><aside class="sheet" role="dialog" aria-labelledby="shtitle">`
-        + `<div class="shd"><button type="button" class="ib sback" data-act="sheetback" hidden>${uiIcon("chev")}</button><button type="button" class="ib snav" data-act="nav" data-d="-1" aria-label="${esc(t("sh.prev"))}">${uiIcon("chev")}</button><button type="button" class="ib snav nx" data-act="nav" data-d="1" aria-label="${esc(t("sh.next"))}">${uiIcon("chev")}</button><span class="jw"></span><h3 id="shtitle"></h3><button type="button" class="ib sedit" data-act="editgroup" hidden>${uiIcon("pen", 17)}</button><span class="shsp"></span><button type="button" class="ib" data-act="close" aria-label="${esc(t("close"))}">${uiIcon("close")}</button></div>`
+        + `<div class="shd"><button type="button" class="ib sback" data-act="sheetback" hidden>${uiIcon("chev")}</button><button type="button" class="ib snav" data-act="nav" data-d="-1" aria-label="${esc(t("sh.prev"))}">${uiIcon("chev")}</button><button type="button" class="ib snav nx" data-act="nav" data-d="1" aria-label="${esc(t("sh.next"))}">${uiIcon("chev")}</button><span class="jw"></span><h3 id="shtitle"></h3><span class="shi"></span><button type="button" class="ib sedit" data-act="editgroup" hidden>${uiIcon("pen", 17)}</button><span class="shsp"></span><button type="button" class="ib" data-act="close" aria-label="${esc(t("close"))}">${uiIcon("close")}</button></div>`
         + `<div class="sbd"></div><div class="sft"></div></aside>`;
       this._syncModal();
     }
@@ -2710,6 +2763,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const h = wrap.querySelector("#shtitle");
     h.textContent = title;
     if (per) h.insertAdjacentHTML("beforeend", ` <span class="shper">${esc(per)}</span>`);
+    this._put(wrap.querySelector(".shi"), hints.length ? info(hints.map((x) => `<p>${esc(x)}</p>`).join(""), t("sh.info")) : "");
     const ed = wrap.querySelector(".sedit");
     ed.hidden = !editG;
     if (editG) { ed.dataset.g = editG; ed.setAttribute("aria-label", t("grp.edit")); ed.title = t("grp.edit"); }
@@ -3334,12 +3388,16 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       if (e.button || !e.target.closest(".cbar.drag")) return;
       e.preventDefault();
       clearTimeout(this._goalT); this._goalSent = false;
+      this._goalHeld = true;
       setGoal(barAt(e));
+      this.shadowRoot.querySelector(".cbar .gh")?.classList.add("held");
       const move = (ev) => setGoal(barAt(ev));
       const up = (ev) => {
         window.removeEventListener("pointermove", move);
         window.removeEventListener("pointerup", up);
         window.removeEventListener("pointercancel", up);
+        this._goalHeld = false;
+        this.shadowRoot.querySelector(".cbar .gh")?.classList.remove("held");
         if (ev.type === "pointerup") requestAnimationFrame(commitGoal);
         requestAnimationFrame(() => this.shadowRoot.querySelector(".cbar .gh")?.focus({ preventScroll: true }));
       };

@@ -396,6 +396,7 @@ const SECTIONS = [
 ];
 // The cards of the page; the sections that go into another one share its card.
 const CARDS = SECTIONS.filter((s) => !s.into);
+export const SECTION_IDS = CARDS.map((s) => s.id);
 // Power roles that feed the balance: one sensor may hold only one of them.
 const METER_KEYS = ["grid_import_energy", "grid_export_energy", "battery_charge_energy", "battery_discharge_energy", "balcony_charge_energy", "balcony_discharge_energy"];
 const ROLES = ["grid_power", "house_power", "pv_power", "battery_power", "balcony_pv", "balcony_power", "ev_power", "consumers"];
@@ -525,14 +526,14 @@ export const SETTINGS_STYLE = `
 dialog.set-dlg{width:min(480px,calc(100vw - 24px));max-height:min(720px,calc(100dvh - 32px));padding:0;overflow:hidden;border:1px solid var(--rule-strong);border-top:3px solid var(--c);border-radius:14px;background:var(--surface);color:var(--ink);box-shadow:var(--lift)}
 dialog.set-dlg[open]{display:flex;flex-direction:column}
 dialog.set-dlg::backdrop{background:rgba(0,0,0,.35)}
-.st-dh{display:flex;align-items:center;gap:10px;padding:12px 12px 4px 18px}
-.st-dh h3{flex:1;min-width:0;margin:0;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.set.st-indlg{display:flex;flex-direction:column;gap:16px;max-width:none;width:100%;margin:0;padding:8px 18px 18px;overflow:auto;min-height:0}
-.st-indlg .st-intro{margin:0;color:var(--mute);font-size:13px}
-.st-indlg h4{margin:4px 0 -4px;padding-top:14px;border-top:1px solid var(--rule);font-size:14px;font-weight:600}
+.st-dh{display:flex;align-items:center;gap:8px;padding:8px 10px 2px 16px}
+.st-dh .ib{margin-left:auto}
+.st-dh h3{min-width:0;margin:0;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.set.st-indlg{display:flex;flex-direction:column;gap:12px;max-width:none;width:100%;margin:0;padding:6px 16px 12px;overflow:auto;min-height:0}
+.st-indlg h4{margin:0 0 -4px;padding-top:10px;border-top:1px solid var(--rule);font-size:14px;font-weight:600}
 .st-indlg .ep-pop{position:static;margin-top:4px;box-shadow:none}
 .st-indlg .ep-pop ul{max-height:240px}
-.st-df{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:12px 18px 14px;border-top:1px solid var(--rule)}
+.st-df{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:10px 16px;border-top:1px solid var(--rule)}
 .st-df .st-rm{margin-right:auto}
 .st-df .st-ask{flex:1 1 100%;margin:0 0 2px;font-size:13px;color:var(--ink)}
 .lookd>summary{list-style:none;cursor:pointer;border-bottom:0}
@@ -1496,7 +1497,7 @@ export class SettingsView {
     const d = this.dlg, t = this.t;
     if (!d) return;
     const scroll = this.modal.querySelector(".st-indlg")?.scrollTop || 0, list = this.modal.querySelector(".ep-pop ul")?.scrollTop || 0;
-    let title, body;
+    let title, body, intro = "";
     if (d.add) {
       title = t(`set.tile.add.${d.s.list}`);
       body = `<div class="ep">${this._pop(FIELDS[d.s.list])}</div>`;
@@ -1518,8 +1519,8 @@ export class SettingsView {
       title = t(`set.tile.${d.s.id}.${d.tile.id}`);
       const fields = this._fields(d.tile), adv = fields.filter((f) => f.adv);
       // Some dialogs need a sentence first: what the fields have to do with each other.
-      const intro = { "grid.limit": true, "car.power": !this.draft.ev_current }[`${d.s.id}.${d.tile.id}`] && this._maybe(`set.intro.${d.s.id}.${d.tile.id}`);
-      body = (intro ? `<p class="st-intro">${esc(intro)}</p>` : "") + fields.filter((f) => !f.adv).map((f) => this._field(f)).join("");
+      intro = { "grid.limit": true, "car.power": !this.draft.ev_current }[`${d.s.id}.${d.tile.id}`] && this._maybe(`set.intro.${d.s.id}.${d.tile.id}`);
+      body = fields.filter((f) => !f.adv).map((f) => this._field(f)).join("");
       // Rarely needed fields are folded away, unless one of them is in use or wrong.
       const open = d.advOpen ?? adv.some((f) => this.errors[f.k] || (f.def == null ? this._stored(f.k) : Number(this.draft[f.k] ?? f.def) !== f.def));
       if (adv.length) body += `<details class="more adv"${open ? " open" : ""}><summary>${esc(t("set.adv"))} ${uiIcon("chev", 16)}</summary>${adv.map((f) => this._field(f)).join("")}</details>`;
@@ -1528,7 +1529,7 @@ export class SettingsView {
     this.modal.setAttribute("aria-label", title);
     // A further wallbox goes as a whole, with the button on its card.
     const rm = d.id ? `data-rm="${d.s.list}" data-id="${esc(d.id)}"` : d.group ? 'data-act="rm-group"' : d.tile && !(d.wb && d.tile.start) && this._removal(d.tile) ? 'data-act="rm-tile"' : "";
-    this.modal.innerHTML = `<div class="st-dh"><h3>${esc(title)}</h3><button type="button" class="ib" data-dlg="cancel" aria-label="${esc(t("set.dlg.cancel"))}">${uiIcon("close", 18)}</button></div>`
+    this.modal.innerHTML = `<div class="st-dh"><h3>${esc(title)}</h3>${intro ? info(esc(intro), t("set.help", { l: title })) : ""}<button type="button" class="ib" data-dlg="cancel" aria-label="${esc(t("set.dlg.cancel"))}">${uiIcon("close", 18)}</button></div>`
       + `<div class="set st-indlg">${body}</div>`
       + `<div class="st-df">${rm ? `<button type="button" class="btn st-rm" ${rm}>${esc(t(d.group ? "set.g.delete" : d.tile?.start ? `set.dlg.remove.${d.s.id}` : "set.dlg.remove"))}</button>` : ""}`
       + (d.ask

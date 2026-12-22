@@ -41,7 +41,7 @@ const slug = (s) => s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").re
 export const PAGES_STYLE = `
 .pgs{display:none}
 :host([layout=tiles]) .pgs:not([hidden]){display:flex;align-items:stretch;gap:22px;min-width:0;overflow-x:auto;scrollbar-width:none}.pgs::-webkit-scrollbar{display:none}
-:host([layout=tiles]) header .pgs{height:100%;margin-left:auto}:host([layout=tiles]) header .pgs:not([hidden])+.ntc{margin-left:0}
+:host([layout=tiles]) header .pgs{height:100%;margin-left:auto}:host([layout=tiles]) header .pgs:not([hidden])+.hacts{margin-left:0}
 :host([layout=tiles][compact]) .pgs{position:sticky;top:var(--hec-head);z-index:5;flex:none;box-sizing:border-box;height:46px;max-width:100vw;padding:0 16px;background:var(--surface);border-bottom:1px solid var(--rule)}
 :host(.kiosk) .pgs{display:none!important}
 .pgs .nl{flex:none}.pgs .nl svg{width:18px;height:18px}
@@ -136,7 +136,7 @@ export const tilesPages = (Base) => class extends Base {
   _pgPlace() {
     const nav = this.shadowRoot.getElementById("pgs"), head = this.shadowRoot.querySelector("header");
     if (!nav) return;
-    if (this.hasAttribute("compact")) { if (nav.parentElement === head) head.after(nav); } else if (nav.parentElement !== head) head.querySelector(".ntc").before(nav);
+    if (this.hasAttribute("compact")) { if (nav.parentElement === head) head.after(nav); } else if (nav.parentElement !== head) head.querySelector(".hacts").before(nav);
   }
 
   _pgBar() {
