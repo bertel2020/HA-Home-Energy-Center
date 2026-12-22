@@ -16,6 +16,7 @@ from typing import Any
 from homeassistant.util import dt as dt_util
 
 from ..appliance import FIX_BEFORE, Job, Program, best_start, find_runs, finish_by, hourly_wh, last_start, learn, manual_program, slots_from, take
+from ..clocktime import async_twelve_hours, clock
 from ..const import (
     CONF_APPLIANCE_SETUP, CONF_APPLIANCES, CONF_EV_CO2, DEFAULT_APPLIANCE_FINISH, DEFAULT_APPLIANCE_KWH,
     DEFAULT_APPLIANCE_MINUTES, DOMAIN, HISTORY_TTL_S,
@@ -201,7 +202,7 @@ class ApplianceMixin:
         text = lambda k: texts.get(f"component.{DOMAIN}.exceptions.{k}.message") or FALLBACK[k]  # noqa: E731
         plan = job.plan or {}
         end = dt_util.parse_datetime(plan["end"]) if plan.get("end") else None
-        values = {"appliance": self.label_of(eid), "end": dt_util.as_local(end).strftime("%H:%M") if end else "–",
+        values = {"appliance": self.label_of(eid), "end": clock(end, await async_twelve_hours(self.hass, target)) if end else "–",
                   "sun": f"{round((plan.get('sun') or 0) * 100)} %", "kwh": f"{job.wh / 1000:.1f}"}
         try:
             message = text(f"appliance_{what}" + ("_sun" if what == "due" and plan.get("sun") else "")).format(**values)

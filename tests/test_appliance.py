@@ -1,5 +1,7 @@
 """Appliances with a start window: runs, the learnt programme and the best start."""
 
+import re
+
 import pytest
 
 from custom_components.home_energy_center.appliance import (
@@ -428,6 +430,7 @@ async def test_messages_go_to_the_phone_app_and_to_a_notify_entity(hass, freezer
     assert len(phone) == 1
     msg = phone[0].data
     assert msg["message"].startswith("Washer: start it now") and "100 % sun" in msg["message"]
+    assert re.search(r"done at about \d{1,2}:\d\d [AP]M with", msg["message"])  # English without a profile: 12 hours
     assert msg["data"]["url"] == "/home-energy-center/geraete" and msg["data"]["tag"].endswith("sensor.washer")
     # Done: the same tag replaces the message on the phone.
     hass.states.async_set("sensor.washer", "1000", {**WATT, "friendly_name": "Washer"})

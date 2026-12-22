@@ -710,7 +710,7 @@ function departures(P, ev, sc, m) {
   const days = Array.from({ length: 7 }, (_, i) => P._haNow(i));
   const wdShort = (wd) => new Date(2024, 0, 1 + wd).toLocaleDateString(lc, { weekday: "short" });
   const wdLong = (wd) => new Date(2024, 0, 1 + wd).toLocaleDateString(lc, { weekday: "long" });
-  const dm = (n) => `${Number(n.date.slice(8))}.`;
+  const dm = (n) => t("x.dep.date", { d: Number(n.date.slice(8)) });
   const label = (n, i) => (i === 0 ? t("sched.today") : i === 1 ? t("sched.tomorrow") : `${wdShort(n.wd)} ${dm(n)}`);
   const nxDate = nx ? wall(P, nx.at).slice(0, 10) : "";
   const goalTxt = (e) => (e?.goal != null && (e.unit === "km" || e.unit === "kWh") ? unitTxt(e.goal, e.unit, lc) : pct(goalPct(e, m, ev)));
