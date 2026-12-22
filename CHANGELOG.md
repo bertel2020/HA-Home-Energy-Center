@@ -8,7 +8,7 @@
   - Neue Gestaltung für Reiter und Kacheln, hell und dunkel
   - Reiter: Kennzahlen für Hausverbrauch, Photovoltaik und Speicher und ein Umschalter der Flussansicht über dem Energiefluss, Mini-Verläufe bei den Verbrauchern
   - Kacheln: Schnellzugriffe auf Planen, Auto, Bilanz und Anpassen, dazu „Zeitreise“ durch gestern, heute und morgen
-  - Diagramme lassen sich auf den ganzen Bildschirm vergrößern; die Verläufe in den Details zeigen den Vergleich mit gestern
+  - Die Verläufe in den Details zeigen den Vergleich mit gestern
 - **Mehrere Wallboxen**: bis zu drei weitere unter Einstellungen, Auto & Wallbox, jede mit eigenem Auto, Abfahrtsplan, Strategie, Ladezielen, Ladungen und Regelung
   - Sonne, Lastgrenze und §14a-Drosselung teilen sie sich in ihrer Reihenfolge; eine Wallbox, die jemand anderes steuert, zählt als Hausverbrauch. Geschaltete Geräte, Wärmepumpe und Hausakku sehen alle Autos
   - Prognose, Zeitachse, Bilanz und Wochenbericht rechnen mit allen Autos

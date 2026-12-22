@@ -129,7 +129,7 @@ export const tilesHome = (Base) => class extends tilesEdit(Base) {
     if (this._hmDrag?.on) { this._hmLate = true; return; }
     const box = this.shadowRoot.getElementById("hm"), d = this._data, v = this._shown || d;
     const s = v?.snapshot;
-    if (!s) { this._put(box, ""); return; }
+    if (!s) { this._put(box, v?.hour ? `<p class="card">${esc(t("noValues"))}</p>` : ""); return; }
     if (!this._hmC) { this._pgLoad(); return; } // draws once the stored pages are here
     // The sheets read the station model; the map builds it only while it shows.
     const model = this._model = this._stations(this.clientWidth < 640, true);
@@ -327,8 +327,8 @@ export const tilesHome = (Base) => class extends tilesEdit(Base) {
     if (dv?.items?.length) {
       const names = dv.items.map((x) => x.name);
       // V2 names each device with its state and the power it asks for.
-      if (this._v2 && names.length <= 2 && dv.on) for (const x of dv.items) rows.push([x.name, `${t(x.on ? "v2.devOn" : "v2.devOff")} · ${this._fmt(x.need_w)}`]);
-      rows.push([names.length > 2 ? t("house.dev.title") : names.join(", "), dv.on ? t("home.ofOn", { a: dv.items.filter((x) => x.on).length, b: names.length }) : t("house.off")]);
+      if (this._v2 && names.length <= 2 && dv.on) for (const x of dv.items) rows.push([x.name, x.on ? `${t("v2.devOn")} · ${this._fmt(x.need_w)}` : t("v2.devOff")]);
+      if (!(this._v2 && names.length <= 2 && dv.on)) rows.push([names.length > 2 ? t("house.dev.title") : names.join(", "), dv.on ? t("home.ofOn", { a: dv.items.filter((x) => x.on).length, b: names.length }) : t("house.off")]);
     }
     const viz = `<p class="htsay ${tone}">${esc(say)}</p>` + (rows.length ? `<ul class="htd">${rows.map(([a, b, bad]) => `<li><span>${esc(a)}</span><span${bad ? ' class="bad"' : ""}>${esc(b)}</span></li>`).join("")}</ul>` : "");
     return tile({ size: "m", c: "dev", ic: list.length ? guessIcon(list[0].icon, list[0].name) : "plug", title: t("ap.title"), viz, state: `wide${tone === "bad" ? " bad" : ""}`, open: { act: "dw", k: "apl" }, label: [say, ...rows.map(([a, b]) => `${a} ${b}`)].join(", ") });

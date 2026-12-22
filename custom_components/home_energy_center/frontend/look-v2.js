@@ -19,13 +19,13 @@ nav.links{gap:28px}.nl{font-size:15px}.nl svg{width:19px;height:19px}
 .ftitle{justify-content:space-between}.fhead{align-items:center}
 .chead h3,.st-sech h3,.dwh h2,.sheet .shd h3{font-size:19px;letter-spacing:-.02em}
 .kpi,.chip{border-radius:10px}
-.vtoolbar,.vmetrics,.vviews,.vtiles,.vzhead,.vzcontrols,.vzaxis,.vexpand,.vbutton,.vmetric{display:flex;align-items:center}
+.vtoolbar,.vmetrics,.vviews,.vtiles,.vbutton,.vmetric{display:flex;align-items:center}
 .vtoolbar{justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 0 0;margin:14px 0 16px;border-top:1px solid var(--rule)}
 .vtoolbar[hidden],.vrail[hidden],.vtiles[hidden]{display:none}
-.vbutton,.vexpand,.vmetric{background:none;color:var(--mute);font:550 14px var(--sans);border:0;gap:6px;cursor:pointer;min-height:38px;justify-content:center;padding:0 12px;border-radius:9px}
-.vbutton:hover,.vexpand:hover,.vmetric:hover{background:var(--surface-alt);color:var(--accent)}
+.vbutton,.vmetric{background:none;color:var(--mute);font:550 14px var(--sans);border:0;gap:6px;cursor:pointer;min-height:38px;justify-content:center;padding:0 12px;border-radius:9px}
+.vbutton:hover,.vmetric:hover{background:var(--surface-alt);color:var(--accent)}
 .vmetric{flex-direction:column;align-items:flex-start;gap:2px;min-width:122px;padding:3px 14px;font-size:13px;font-weight:450}
-.vmetric b{font-size:20px;font-weight:600;letter-spacing:-.03em;color:var(--ink)}.vmetric:first-child{padding-left:0}
+.vmetric b{font-size:20px;font-weight:600;letter-spacing:-.03em;color:var(--ink)}.vmetric:first-child{margin-left:-14px}.hflow .hfr b{min-width:4.6em;text-align:right}
 .vmetric+.vmetric{border-left:1px solid var(--rule);border-radius:0}
 .vviews,.seg,.hseg{border-radius:12px;background:var(--surface-alt);padding:4px;gap:3px}
 .vbutton[aria-pressed=true],.seg button[aria-pressed=true],.hseg button[aria-pressed=true]{color:var(--accent);background:var(--surface);box-shadow:0 1px 3px #001c2612;border-radius:9px}
@@ -37,8 +37,7 @@ nav.links{gap:28px}.nl{font-size:15px}.nl svg{width:19px;height:19px}
 #hm .htn{font-weight:610;font-size:16px;letter-spacing:-.015em}
 #hm .htv,.sheet .big b,.stat b,.tm .tv b{letter-spacing:-.03em;font-weight:600}
 #hm .htv{font-size:32px}.ht .hts{font-size:14px}.ht .htgoal{height:9px}
-#hm .ht[data-tile=flow]{--surface:#103739;--ink:#f4fffc;--mute:#c7e1dc;--faint:#bad5d2;--surface-alt:#21494a;--rule:#38605f;--accent:#89ead1;--grid:#67b4ff;--pv:#ffc347;--use:#78d6c6;background:var(--surface);color:var(--ink);border-color:#295455}
-#hm .ht[data-tile=flow] :is(.htn,.hfr,.hth){color:var(--ink)}.hflow .hhub{width:108px;height:108px}.hflow .hfr{padding:0 2px;gap:6px;min-height:40px}.hflow .hfr .sp{width:20%;height:22px;margin:0;flex:none}.hflow{grid-template-columns:1fr auto 1.15fr;gap:10px}
+.hflow .hhub{width:108px;height:108px}.hflow .hfr{padding:0 2px;gap:6px;min-height:40px}.hflow .hfr .sp{width:20%;height:22px;margin:0;flex:none}.hflow{grid-template-columns:1fr auto 1.15fr;gap:10px}
 .hflow .hfr span{white-space:normal;overflow-wrap:anywhere;line-height:1.2}.hfr .sp,.micro .sp{pointer-events:all}
 .hflow h3{font-size:13px}.hflow .hhub b{font-size:25px}.ht .hcols{gap:3px}.ht .hcols .fc{opacity:.52}
 .tm:before{display:none}.tm .hub :is(.halo,.ticks){opacity:0}.tm .hub .disc{box-shadow:none;background:var(--surface);border-color:var(--rule)}
@@ -63,36 +62,23 @@ nav.links{gap:28px}.nl{font-size:15px}.nl svg{width:19px;height:19px}
 .sheet .sbd h4{font-size:14px;color:var(--mute);font-weight:540}
 .sheet .sbd>.sp{height:120px;padding:4px 0;background:repeating-linear-gradient(to top,var(--rule) 0 1px,transparent 1px 33.333%);box-sizing:border-box}
 .sheet .sft{padding:12px 18px}.sheet .mix-trace{gap:14px}.sheet .mix-trace b{font-size:15px}
-.sheet .sbd:has(>.vexpand){display:flow-root}.sbd>.vexpand{margin:14px 0 0 auto}
 @media(min-width:1000px){.sheet{width:min(475px,43vw)}}
-#pl .phead{padding:20px 24px;border-radius:18px;background:#103739;color:white}#pl .phead .ps{color:#c1dfdb}#pl .ph{font-size:24px;letter-spacing:-.025em}
+#pl .phead{padding:20px 24px;border-radius:18px;background:var(--surface);color:var(--ink);border:1px solid var(--rule)}#pl .ph{font-size:24px;letter-spacing:-.025em}
 #pl .tc{box-shadow:none;border-radius:14px}
-#au .xtabs,.per .view{background:var(--surface-alt);border:0;border-radius:13px;padding:4px}
-#au .xtab[aria-selected=true],.per .view button[aria-pressed=true]{color:var(--accent);border:0;background:var(--surface);border-radius:10px}
-#au .xtab{border:0}.per .view{border:1px solid var(--rule)}
+#car:not(.cmp) .xtabs,.per .view{background:var(--surface-alt);border:0;border-radius:13px;padding:4px}
+#car:not(.cmp) .xtab[aria-selected=true],.per .view button[aria-pressed=true]{color:var(--accent);border:0;background:var(--surface);border-radius:10px}
+#car:not(.cmp) .xtab{border:0}.per .view{border:1px solid var(--rule)}
 .set .st-grid{gap:12px}.set .st-sec button[data-tile]{box-shadow:none;border-radius:13px;background:var(--surface-alt)}
 .set .st-sec button[data-tile]:hover{border-color:var(--accent)}.set [data-jump]{border-radius:9px}
-.vexpand{font-size:13px;color:var(--accent);gap:7px;min-height:36px;background:var(--accent-soft)}
-.chart>.vexpand,.xtl>.vexpand,.xstrip>.vexpand{margin:10px 0 0 auto}
-.vzoom{box-sizing:border-box;position:fixed;inset:0;border:none;background:var(--page);color:var(--ink);width:100%;height:100%;max-width:none;max-height:none;padding:0;margin:0;font:16px var(--sans);overscroll-behavior:contain}
-.vzoom::backdrop{background:var(--page)}.vzpanel{margin:0 auto;width:min(94%,1220px);padding:26px 0 44px}
-.vzhead,.vzaxis{justify-content:space-between;gap:14px}.vzhead h2{font-size:23px;margin:0;line-height:1.25}.vzhead button,.vzcontrols button{border:1px solid var(--rule);background:var(--surface);min-height:44px}
-.vzoom .vzcanvas{position:relative;margin:32px 0 10px;height:clamp(156px,40vh,470px);background:repeating-linear-gradient(to top,var(--rule) 0 1px,transparent 1px 25%);touch-action:none;cursor:crosshair}
-.vzoom .vzcanvas>:first-child{display:block!important;width:100%!important;height:100%!important;margin:0;pointer-events:none}
-.vzline{position:absolute;top:0;bottom:0;border-left:2px dashed var(--ink);pointer-events:none}
-.vzaxis{color:var(--mute);font-size:13px}.vzaxis span:last-child{text-align:right}
-.vzcontrols{gap:12px;margin:16px 0}.vzcontrols input{width:0;flex:1;accent-color:var(--accent);height:40px}
-.vzread{background:var(--surface);border:1px solid var(--rule);padding:18px 22px;border-radius:16px;margin-bottom:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));gap:10px 28px}
-.vzread b,.vzread small{grid-column:1/-1}.vzread span{display:flex;gap:9px;align-items:center;color:var(--mute)}.vzread em{margin-left:auto;font-style:normal;font-weight:620;color:var(--ink)}.vzread i{width:10px;height:10px;border-radius:3px;background:var(--c)}
-:where(.vbutton,.vexpand,.vmetric):focus-visible{outline:2px solid var(--accent)}
+:where(.vbutton,.vmetric):focus-visible{outline:2px solid var(--accent)}
 @container(max-width:719px){.hflow{grid-template-columns:minmax(0,1fr) auto;gap:8px}.hflow .hhub{display:grid;width:97px;height:97px}.hflow>div:last-child{grid-column:1/-1}.hflow .hfr{min-height:36px}.hflow .hfr .sp{width:22%}}
 @media(max-width:760px){:host{--header-height:54px;--r:15px}header{padding-inline:5px 12px}.brand svg{width:28px;height:28px}.bnav .nl{font-size:12px}.card.flow,.card:not(.flow),.ht{padding:13px}
-.vtoolbar{margin:9px 0;gap:10px}.vviews,.vmetrics{width:100%;justify-content:space-between}.vmetric{flex:1;min-width:0;font-size:12px;padding:1px 6px}.vmetric b{font-size:17px}
+.vtoolbar{margin:9px 0;gap:10px}.vviews,.vmetrics{width:100%;justify-content:space-between}.vmetric{flex:1;min-width:0;font-size:12px;padding:1px 6px}.vmetric:first-child{margin-left:-6px}.vmetric b{font-size:17px}
 .vbutton{padding:0 6px;flex:1;font-size:13px}.vtiles .vbutton{font-size:12px;padding:0 2px}.vtiles{margin:0 0 10px}
 .vtiles .vviews{gap:2px}.vtiles .vbutton:last-child{flex:1.3}
-.tlo{margin-left:0}.tlo .cheap{margin:0;order:4}.tlo .vexpand{margin-left:auto}.tm.v .dst .tile{padding:9px 8px}
+.tlo{margin-left:0}.tlo .cheap{margin:0;order:4}.tm.v .dst .tile{padding:9px 8px}
 .sheet .shd,.dw .dwh{padding:12px}.sheet .shd h3{font-size:17px}.sheet .sbd .big b{font-size:34px}
-.sheet .sbd>.sp{height:98px}.sheet .sbd{padding:14px}.vzhead h2{font-size:18px}.vzread{padding:13px;font-size:14px}.vzaxis{font-size:12px}
+.sheet .sbd>.sp{height:98px}.sheet .sbd{padding:14px}
 #pl .phead{padding:15px}#pl .ph{font-size:19px}
 }
 @media(max-width:600px){
@@ -100,7 +86,6 @@ nav.links{gap:28px}.nl{font-size:15px}.nl svg{width:19px;height:19px}
 .tm.v .src .tile:has(.spw){grid-template-columns:auto minmax(0,1fr) 56px auto;gap:1px 7px;padding:10px 8px}
 .tm.v .src .tile:has(.spw) .tv{grid-column:4}.tm.v .src .tile .nm{white-space:normal}
 .tm.v .src .tile:has(.spw) .tile-label{flex-wrap:wrap;gap:2px 6px}
-.vzcanvas{max-height:34vh}.vzcontrols button{min-width:44px}
 }
 @media(max-width:365px){.tm.v .src .tile:has(.spw){grid-template-columns:auto minmax(0,1fr) auto}.tm.v .src .tile:has(.spw) .tv{grid-column:3}.tm.v .src .tile-extra:not(.socb){grid-row:3;grid-column:2/-1;width:100%}.vtiles .vviews{flex-wrap:wrap}.vviews .vbutton{font-size:12px}.hflow .hfr .sp{width:16%}.vmetric{font-size:11px}}
 
@@ -133,18 +118,18 @@ nav.links{gap:28px}.nl{font-size:15px}.nl svg{width:19px;height:19px}
 .set .st-tile>i{height:0}.set .st-tile .st-body{padding:13px;gap:11px}.set .st-head b{font-size:14px}.set .st-add{background:var(--surface)!important}
 .set .st-tile:not(.bad){border-color:transparent}.set .st-tile:not(.bad):hover{border-color:var(--accent)}.set .st-head svg{color:color-mix(in srgb,var(--c) 74%,var(--ink))}
 .set .st-val{letter-spacing:-.025em;font-size:21px}.set .st-val.st-long{font-size:15px}.set .st-val small{letter-spacing:0}
-#car .xbar{background:#103739;color:white;--surface:#103739;--ink:#f4fffc;--faint:#b7d4d1;--mute:#c2dcd8;--ev:#71ddbc;--rule:#3a605e;--accent:#8aead3;--surface-alt:#264b4b;--ev-ink:#8aeccc;border-radius:16px;padding:18px 15px 15px;margin-top:14px}
 #car .xfc{margin-top:14px;padding:14px 14px 10px;border-color:var(--rule);background:var(--surface-alt);border-radius:14px}
+#car .xfc :is(.xsbar,.xlsrc,.xlgauge){background:color-mix(in srgb,var(--ink) 10%,var(--surface-alt))}#car.cmp .xfc.bare:has(.xstrip.idle){display:none}#car .xplot{--surface:var(--surface-alt)}
 #car .xplot{height:110px}
 #car .xmode{border-radius:14px;box-shadow:none}
-#car .xmode:not([aria-pressed=true]) .ic{background:var(--surface-alt)}
-#car .xtab{min-height:40px}
+#car:not(.cmp) .xmode:not(.on) .ic{background:var(--surface-alt)}
+#car:not(.cmp) .xtab{min-height:40px}
 #car .xtab span{font-size:14px}
 #car .xtabs{gap:3px}
 #car .xauto.hand{line-height:1.55}
 #bi .card>.chead h3{font-size:clamp(18px,2vw,24px)}
 #bi .card .stat{padding:14px}
-@media(max-width:600px){#bi .card .stat{padding:10px}#car .xbar{padding:16px 3px 13px}#car .xtab span{font-size:12px}#car .xfc{padding:10px}.set .st-tile .st-body{padding:10px;gap:7px}.set .st-head b{font-size:13px}}
+@media(max-width:600px){#bi .card .stat{padding:10px}#car .xtab span{font-size:12px}#car .xfc{padding:10px}.set .st-tile .st-body{padding:10px;gap:7px}.set .st-head b{font-size:13px}}
 
 .ycompare,.vkey{display:flex;align-items:center;gap:12px;color:var(--mute);font-size:13px;flex-wrap:wrap;margin-top:12px}
 .ycompare{border-top:1px solid var(--rule);padding-top:12px}.ycompare span{flex:1;min-width:120px}.ycompare b{display:block;color:var(--ink);font-weight:550;font-size:19px;margin-top:5px}
@@ -152,8 +137,6 @@ nav.links{gap:28px}.nl{font-size:15px}.nl svg{width:19px;height:19px}
 @media(min-width:1001px){.sheet{width:min(720px,85vw);max-height:90vh}.sheet .sbd{padding-inline:24px}.sheet .sbd>.sp{height:145px}}
 `;
 
-const ZOOM_ICON = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>`;
-const PLOTS = "main .chart [data-hv],.dwb .chart [data-hv],.xplot[data-hv],.xsbar[data-hv],#tariff rect[data-hv]";
 
 const make = (tag, cls, text) => {
   const el = document.createElement(tag);
@@ -192,13 +175,13 @@ export const v2Look = (Base) => class extends Base {
   _v2Setup() {
     const root = this.shadowRoot, q = (s) => root.querySelector(s), flow = q(".card.flow");
     if (this._vx || !flow) return;
-    const x = this._vx = { time: false, zoom: new WeakMap(), ac: new AbortController() };
+    const x = this._vx = { time: false, ac: new AbortController() };
     const style = make("style", "", V2_STYLE);
     style.id = "v2css";
 
     // "Now": key figures and the three views of the flow above the map.
     const bar = make("div", "vtoolbar"), metrics = x.metrics = make("div", "vmetrics"), views = x.views = make("div", "vviews");
-    for (const [k, label] of [["tiles", t("flow.title")], ["ribbons", t("view.ribbons")], ["list", t("v2.origin")]]) views.append(button("view", label, "vbutton", k));
+    for (const [k, label] of [["tiles", t("flow.title")], ["ribbons", t("view.ribbons")]]) views.append(button("view", label, "vbutton", k));
     bar.append(metrics, views);
     bar.dataset.v2n = "";
     flow.insertBefore(bar, q("#map"));
@@ -218,28 +201,17 @@ export const v2Look = (Base) => class extends Base {
     x.rail.hidden = true;
     q("#hm").before(tm, x.rail);
 
-    const modal = x.modal = make("dialog", "vzoom");
-    modal.setAttribute("aria-label", t("v2.dialog"));
-    modal.dataset.v2n = "";
-    for (const type of ["click", "keydown"]) modal.addEventListener(type, (e) => e.stopPropagation());
-    // Escape closes this layer only; the sheet below stays open.
-    modal.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); modal.close(); } });
-    modal.addEventListener("close", () => {
-      const from = x.from;
-      x.from = null;
-      modal.replaceChildren();
-      if (from?.isConnected) from.focus({ preventScroll: true });
-    });
-    root.append(modal, style);
+    root.append(style);
     root.addEventListener("click", (e) => this._v2Click(e), { signal: x.ac.signal });
 
     // Settings: the section in view is marked in the navigation at the side.
     const nav = () => this._v2Nav();
+    root.addEventListener("click", (e) => { const b = e.target.closest("#se [data-jump]"); if (b) { x.jump = b.dataset.jump; nav(); } }, { signal: x.ac.signal });
+    for (const type of ["wheel", "touchmove", "keydown"]) window.addEventListener(type, () => { x.jump = null; }, { passive: true, signal: x.ac.signal });
     x.mo = new MutationObserver(nav);
     x.mo.observe(q("#se"), { childList: true, subtree: true });
     window.addEventListener("scroll", nav, { passive: true, signal: x.ac.signal });
     window.addEventListener("resize", () => this._v2Queue(), { signal: x.ac.signal });
-    window.addEventListener("popstate", () => this._v2CloseZoom(), { signal: x.ac.signal });
     this.setAttribute("design", "v2");
     this._v2Queue();
   }
@@ -251,11 +223,10 @@ export const v2Look = (Base) => class extends Base {
     const root = this.shadowRoot;
     x.ac.abort();
     x.mo.disconnect();
-    if (x.modal.open) x.modal.close();
     const tl = root.getElementById("tl"), flow = root.querySelector(".card.flow");
     if (tl && flow && tl.parentNode !== flow) flow.append(tl);
     if (x.time) { this._stopPlay(); this._idx = null; }
-    root.querySelectorAll("[data-v2n],#v2css,.vexpand,#map .micro").forEach((el) => el.remove());
+    root.querySelectorAll("[data-v2n],#v2css,#map .micro").forEach((el) => el.remove());
     root.querySelectorAll(".vactive").forEach((el) => el.classList.remove("vactive"));
     root.getElementById("hm")?.removeAttribute("data-hour");
     this.removeAttribute("design");
@@ -272,11 +243,6 @@ export const v2Look = (Base) => class extends Base {
     if (this._v2) this._v2Setup();
   }
 
-  set route(route) {
-    if (route?.path !== this._route?.path) this._v2CloseZoom();
-    super.route = route;
-  }
-
   _v2Click(e) {
     const b = e.target.closest("[data-v2]"), x = this._vx;
     if (!b || !x) return;
@@ -291,24 +257,15 @@ export const v2Look = (Base) => class extends Base {
       x.time = !x.time;
       if (!x.time) { this._stopPlay(); this._select(null); }
       this._v2Queue();
-    } else if (act === "zoom") {
-      e.preventDefault();
-      this._v2Zoom(b);
     }
   }
 
   _closeSheet(...args) {
-    const x = this._vx, opener = this._sheetK && x?.opener;
+    const x = this._vx, opener = this._sheetK && x?.opener === this._sheetK && x.opener;
     super._closeSheet(...args);
     if (!x) return;
     x.opener = null;
-    this._v2CloseZoom();
     if (opener && args[0] !== false) x.metrics.querySelector(`[data-arg="${CSS.escape(opener)}"]`)?.focus({ preventScroll: true });
-  }
-
-  _v2CloseZoom() {
-    const m = this._vx?.modal;
-    if (m?.open) { this._vx.from = null; m.close(); }
   }
 
   _select(i) {
@@ -320,8 +277,6 @@ export const v2Look = (Base) => class extends Base {
   _put(el, html) {
     const x = this._vx;
     if (x && el._html != null && el._html !== html) {
-      const f = this.shadowRoot.activeElement;
-      if (f?.matches(".vexpand") && el.contains(f)) x.refocus = f.getAttribute("aria-label");
       el.querySelectorAll("[data-v2n]").forEach((n) => n.remove());
     }
     return super._put(el, html);
@@ -364,7 +319,7 @@ export const v2Look = (Base) => class extends Base {
 
   _v2Draw() {
     const x = this._vx, root = this.shadowRoot, q = (s) => root.querySelector(s);
-    if (!this._data?.snapshot) return;
+    if (!this._data?.snapshot) return this._v2Bars();
     const tiles = this._tiles(), atHome = this._tab === "", home = q("#hm"), tl = q("#tl"), flow = q(".card.flow");
     if (!tiles) x.time = false;
     else if (!atHome) this._stopPlay();
@@ -413,40 +368,10 @@ export const v2Look = (Base) => class extends Base {
   }
 
   _v2Decorate() {
-    const root = this.shadowRoot, q = (s) => root.querySelector(s);
-    const strip = q(".strip"), tlo = q(".tlo");
-    this._v2Expand(strip, tlo, t("v2.timeline"));
-    const sheet = q(".sbd");
-    if (sheet) {
-      const plot = sheet.querySelector("[data-hv]");
-      if (plot?.dataset.hv === "sheet" && !sheet.querySelector(".ycompare")) this._v2Yesterday(plot);
-      if (plot) this._v2Expand(plot, sheet, t("v2.curveOf", { x: q("#shtitle")?.textContent || "" }));
-    }
-    for (const plot of root.querySelectorAll(PLOTS)) {
-      if (plot.closest(".vzoom,.sbd") || !plot.getBoundingClientRect().width) continue;
-      const box = plot.closest(".chart,.xtl,.xstrip") || plot.ownerSVGElement?.parentElement;
-      this._v2Expand(plot, box, plot.dataset.hv === "xsched" ? t("fc.car") : plot.closest("section")?.querySelector("h3")?.textContent || t("v2.curve"));
-    }
-    const x = this._vx;
-    if (x.refocus) {
-      const b = root.querySelector(`.vexpand[aria-label="${CSS.escape(x.refocus)}"]`);
-      x.refocus = null;
-      b?.focus({ preventScroll: true });
-    }
-  }
-
-  _v2Expand(el, place, title) {
-    if (!el || !place || !this._hvSource(el)?.n) return;
-    let b = place.querySelector(":scope > .vexpand");
-    if (!b) {
-      b = button("zoom", null, "vexpand");
-      b.dataset.v2n = "";
-      b.innerHTML = ZOOM_ICON;
-      b.append(make("span", "", t("v2.zoom")));
-      place.append(b);
-    }
-    b.setAttribute("aria-label", t("v2.zoomAria", { x: title }));
-    this._vx.zoom.set(b, { el, title });
+    const sheet = this.shadowRoot.querySelector(".sbd");
+    if (!sheet) return;
+    const plot = sheet.querySelector("[data-hv]");
+    if (plot?.dataset.hv === "sheet" && !sheet.querySelector(".ycompare")) this._v2Yesterday(plot);
   }
 
   // Under a day's curve: the same hour yesterday and yesterday's highest hour, where measured.
@@ -476,91 +401,11 @@ export const v2Look = (Base) => class extends Base {
     (plot.nextElementSibling?.classList.contains("axis") ? plot.nextElementSibling : plot).after(key, row);
   }
 
-  // A chart on the whole screen: the same data and scale, read by pointer, slider or arrow keys.
-  _v2Zoom(from) {
-    const x = this._vx, root = this.shadowRoot, q = (s) => root.querySelector(s), { el, title } = x.zoom.get(from) || {};
-    const src = el?.isConnected && this._hvSource(el);
-    if (!src?.n) return;
-    const timeline = el === q(".strip");
-    if (timeline) this._stopPlay();
-    this._hvPt = null;
-    this._hover();
-    const graph = timeline ? q("#tlsvg") : el.tagName.toLowerCase() === "rect" ? el.ownerSVGElement : el;
-    const copy = graph.cloneNode(true);
-    const css = getComputedStyle(graph);
-    for (const v of ["--c", "--n", "--p", "--hue"]) if (css.getPropertyValue(v)) copy.style.setProperty(v, css.getPropertyValue(v));
-    for (const a of ["id", "data-hv"]) copy.removeAttribute(a);
-    copy.querySelectorAll("[data-hv]").forEach((n) => n.removeAttribute("data-hv"));
-    // Gradients and clips get their own ids, so the copy does not double the original's.
-    const ids = [...copy.querySelectorAll("[id]")].map((n) => { const old = n.id; n.id = `${old}-zoom`; return old; });
-    if (ids.length) for (const n of [copy, ...copy.querySelectorAll("*")]) for (const a of [...n.attributes]) {
-      let v = a.value;
-      for (const id of ids) v = v.replaceAll(`url(#${id})`, `url(#${id}-zoom)`);
-      if (v !== a.value) a.value = v;
-    }
-    const top = make("div", "vzhead");
-    const close = button("", t("close"));
-    close.onclick = () => x.modal.close();
-    top.append(make("h2", "", title), close);
-    const wrap = make("div", `vzcanvas ${el.closest(".chart") ? "chart " : ""}${el.closest(".soc") ? "soc " : ""}${el.closest(".xtl") ? "xtl" : ""}`);
-    const guide = make("i", "vzline"), value = make("div", "vzread"), controls = make("div", "vzcontrols"), input = make("input"), axis = make("div", "vzaxis");
-    value.setAttribute("aria-live", "polite");
-    Object.assign(input, { type: "range", min: 0, max: src.n - 1 });
-    input.setAttribute("aria-label", t("v2.time"));
-    for (const n of [0, Math.floor(src.n / 2), src.n - 1]) {
-      const tip = make("div");
-      tip.innerHTML = src.at(n)?.html || "";
-      axis.append(make("span", "", (tip.querySelector("b")?.textContent || "").split(" · ")[0]));
-    }
-    const read = (i) => {
-      const n = Math.max(0, Math.min(src.n - 1, Math.round(i)));
-      input.value = n;
-      guide.style.left = `${100 * (src.edge ? n / Math.max(1, src.n - 1) : (n + 0.5) / src.n)}%`;
-      value.innerHTML = src.at(n)?.html || "";
-      if (!value.innerHTML) value.textContent = t("noValues");
-      input.setAttribute("aria-valuetext", value.textContent);
-    };
-    input.oninput = () => read(+input.value);
-    const scrub = (e) => {
-      const r = wrap.getBoundingClientRect(), f = (e.clientX - r.left) / r.width;
-      read(src.edge ? f * (src.n - 1) : Math.floor(f * src.n));
-    };
-    wrap.onpointerdown = (e) => { wrap.setPointerCapture(e.pointerId); scrub(e); };
-    wrap.onpointermove = (e) => { if (e.buttons || e.pointerType === "mouse") scrub(e); };
-    wrap.append(copy, guide);
-    const back = button("", "←"), next = button("", "→");
-    back.onclick = () => read(+input.value - 1);
-    next.onclick = () => read(+input.value + 1);
-    back.setAttribute("aria-label", t("v2.prev"));
-    next.setAttribute("aria-label", t("v2.next"));
-    controls.append(back, input, next);
-    const panel = make("div", "vzpanel");
-    panel.append(top, wrap, axis, controls, value);
-    if (timeline) {
-      copy.setAttribute("preserveAspectRatio", "none");
-      const show = button("", t("v2.showInFlow"), "btn primary");
-      show.onclick = () => {
-        const i = +input.value;
-        x.from = null;
-        x.modal.close();
-        this._select(i);
-        if (!this._tiles()) q(".flow").scrollIntoView({ block: "start" });
-      };
-      panel.append(show);
-    }
-    x.from = from;
-    x.modal.replaceChildren(panel);
-    // Opens at the hour chosen in the timeline, at 11 o'clock in a day's curve.
-    read(timeline ? +q("#tlr").value : src.n === 24 ? 11 : Math.floor(src.n / 2));
-    x.modal.showModal();
-    input.focus({ preventScroll: true });
-  }
-
   _v2Nav() {
     if (!this._vx || this._tab !== "einstellungen") return;
     const root = this.shadowRoot, items = [...root.querySelectorAll("#se [data-jump]")];
     const at = (b) => (root.querySelector(`#sec-${b.dataset.jump}`) || root.querySelector("#se .look, #se .lookslot"))?.getBoundingClientRect().top;
-    const here = items.filter((b) => at(b) < 170).at(-1) || items[0];
+    const here = items.find((b) => b.dataset.jump === this._vx.jump) || items.filter((b) => at(b) < 170).at(-1) || items[0];
     for (const b of items) b.classList.toggle("vactive", b === here);
   }
 };
