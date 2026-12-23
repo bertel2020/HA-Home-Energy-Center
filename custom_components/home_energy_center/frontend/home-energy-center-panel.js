@@ -354,16 +354,12 @@ button.stat{display:flex;flex-direction:column;align-items:stretch;justify-conte
 .stat.hl{background:color-mix(in srgb,var(--accent) 7%,var(--surface));border-color:color-mix(in srgb,var(--accent) 22%,var(--rule))}.stat.hl b{color:var(--accent)}
 .stat.hl small,.stat.hl em{color:var(--mute)}
 .line{position:relative;height:14px;margin:52px 11px 46px}
-.line .rail{position:absolute;left:0;right:0;top:50%;height:4px;margin-top:-2px;border-radius:2px;background:var(--rule)}
+.line .rail{position:absolute;left:0;right:0;top:0;height:14px;border-radius:7px;background:var(--rule)}
 .line .fill{position:absolute;left:0;top:0;height:14px;border-radius:7px;background:var(--c)}
 .line .plan{position:absolute;top:0;height:14px;background:color-mix(in srgb,var(--c) 30%,var(--surface));border-radius:0 7px 7px 0}
-.line .st{position:absolute;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--bg);border:4px solid var(--ink)}
-.line .st.goal{border-color:var(--c)}
-.line .st.end{width:14px;height:14px;margin:-7px 0 0 -7px;border:3px solid var(--rule)}
 .line .res{position:absolute;top:-6px;width:2px;height:26px;margin-left:-1px;background:var(--mute)}
-.line .lim{position:absolute;top:50%;width:8px;height:26px;margin:-13px 0 0 -6px;box-sizing:content-box;border:2px solid var(--surface);border-radius:6px;background:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.25);cursor:ew-resize;touch-action:none;z-index:2}
-.line .lim::before{content:"";position:absolute;inset:-9px -11px}.line .lim:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.line .lim[data-lim=max]~.st.end{display:none}
-.line .lb{position:absolute;transform:translateX(calc(var(--p,50) * -1%));font-size:13px;line-height:1.3;color:var(--mute);white-space:nowrap;text-align:center}
+.line .lim{position:absolute;top:50%;width:4px;height:22px;margin:-13px 0 0 -4px;box-sizing:content-box;border:2px solid var(--surface);border-radius:6px;background:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.25);cursor:ew-resize;touch-action:none;z-index:2}
+.line .lim::before{content:"";position:absolute;inset:-11px -13px}.line .lim:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.line .lb{position:absolute;transform:translateX(calc(var(--p,50) * -1%));font-size:13px;line-height:1.3;color:var(--mute);white-space:nowrap;text-align:center}
 .line .lb b{display:block;color:var(--ink);font-family:var(--sans);font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
 .line .lb.up{bottom:calc(100% + 12px)}.line .lb.dn{top:calc(100% + 12px)}
 .line .lb.e{text-align:right}.line .lb.s{text-align:left}
@@ -2936,9 +2932,8 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
 
   _line(c, soc, goal, labels, extra = "") {
     const pos = (v) => `${Math.max(0, Math.min(100, v))}%`;
-    const plan = goal != null && goal > soc ? `<div class="plan" style="left:${pos(soc)};width:${pos(goal - soc)}"></div><span class="st goal" style="left:${pos(goal)}"></span>` : "";
+    const plan = goal != null && goal > soc ? `<div class="plan" style="left:${pos(soc)};width:${pos(goal - soc)}"></div>` : "";
     return `<div class="line" style="--c:var(--${c})" role="${labels.group ? "group" : "img"}" aria-label="${esc(labels.aria)}"><div class="rail"></div><div class="fill" style="width:${pos(soc)}"></div>${plan}${extra}`
-      + `<span class="st now" style="left:${pos(soc)}"></span><span class="st end" style="left:100%"></span>`
       // A label slides along its mark (--p): flush with the bar's ends near them, centred in the middle,
       // its lines aligned to the same side, so a value and the line under it sit one above the other.
       + labels.marks.map((m) => { const p = Math.max(0, Math.min(100, m.v)); return `<span class="lb ${m.dn ? "dn" : "up"}${p >= 65 ? " e" : p <= 35 ? " s" : ""}"${m.k ? ` data-lb="${m.k}"` : ""} style="left:${pos(p)};--p:${p}">${m.html}</span>`; }).join("") + "</div>";
