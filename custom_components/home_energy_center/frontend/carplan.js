@@ -183,6 +183,8 @@ function planStrip(P, m, rows, o = {}) {
   }
   const depT = o.dep ? t("x.dep", { at: m.hm(o.dep) }) : "", nowT = (rows[0].pv || 0) + (rows[0].grid || 0) > 0.005 ? "" : t("sched.now");
   const dep = depT ? `<b>${esc(depT)}</b>` : "";
+  // Nothing to charge and no departure: an empty bar over a lone "now" says nothing, the chart stays one tap away.
+  if (!seg && !o.dep) return `<div class="xstrip idle none"></div>`;
   return `<div class="xstrip${seg ? "" : " idle"}"><div class="xsbar${o.dep ? " dep" : ""}" data-hv="xsched" role="img" aria-label="${esc(planAria(P, rows, o))}">${seg}</div>`
     + `<div class="xsax">${nowT ? `<em>${esc(nowT)}</em>` : ""}${winLabels(P, m, rows, o.dt || 1, true, nowT ? textW(P, nowT, 400) + 8 : 0, depT ? textW(P, depT) + 8 : 0)}${dep}</div></div>`;
 }
@@ -1093,10 +1095,14 @@ function viewB(P, ev, sc, m) {
       const ch = ev.charger, stall = ch && !ch.dry && !ch.foreign && ch.stalled
         ? `<span class="xlwarn">${uiIcon("warn", 14)}<span>${esc(t("car.live.stalled"))}</span><button type="button" class="lnk" data-x="stallwhy" aria-controls="xstall">${esc(t("car.live.why"))}</button></span>` : "";
       // The threshold and the waits are those of "sun only": with another mode they would mislead.
+      // Without any surplus the gauge would be an empty bar: the threshold then stands in the line itself.
+      // The large "0 kW" only where it carries something: the stall warning next to it.
+      const gauge = fill >= 1, start = esc(t("car.live.start", { need: kw(need) }));
+      const state = stall ? `<b class="off">${esc(kw(0))}</b>${stall}` : gauge ? `<span>${esc(t(enough ? "car.live.starting" : "car.live.idle", { x: kw(sun) }))}</span>` : `<span>${esc(t("car.live.sun", { x: kw(sun) }))} · ${start}${rules ? " " + info(esc(wait), t("fc.car")) : ""}</span>`;
       live = !solar ? `<div class="xlv"><div class="xlbig"><b class="off">${esc(kw(0))}</b>${stall || `<span>${esc(t("car.live.none"))}</span>`}</div></div>`
-        : `<div class="xlv"><div class="xlbig"><b class="off">${esc(kw(0))}</b>${stall || `<span>${esc(t(enough ? "car.live.starting" : "car.live.idle", { x: kw(sun) }))}</span>`}${cmpEnd}</div>`
-        + `<div class="xlgauge${fill < 1 ? " zero" : ""}"><i class="${enough ? "ok" : ""}" style="width:${fill.toFixed(1)}%"></i><u style="left:calc(100% - 2px)"></u></div>`
-        + (P._carCompact ? "" : `<div class="xlgl"><span>${esc(t("car.live.sun", { x: kw(sun) }))}</span><span>${esc(t("car.live.start", { need: kw(need) }))}</span></div>`) + `${waitP}${from}</div>`;
+        : `<div class="xlv"><div class="xlbig">${state}${gauge ? cmpEnd : ""}</div>`
+        + (gauge ? `<div class="xlgauge"><i class="${enough ? "ok" : ""}" style="width:${fill.toFixed(1)}%"></i><u style="left:calc(100% - 2px)"></u></div>`
+          + (P._carCompact ? "" : `<div class="xlgl"><span>${esc(t("car.live.sun", { x: kw(sun) }))}</span><span>${start}</span></div>`) : "") + `${waitP}${from}</div>`;
     }
   }
   let view = "", more = "";
@@ -1161,7 +1167,7 @@ export const CARX_STYLE = `
 .xwl,.xsax{position:relative;height:16px;font:600 11px/16px var(--sans);font-variant-numeric:tabular-nums}
 .xwl span,.xsax span{position:absolute;top:0;white-space:nowrap}
 .xwl .pv,.xsax .pv{color:color-mix(in srgb,var(--pv) 60%,var(--ink))}.xwl .grid,.xsax .grid{color:color-mix(in srgb,var(--grid) 70%,var(--ink))}
-.xstrip{margin-top:8px}
+.xstrip{margin-top:8px}.xstrip.none{display:none}
 .xsbar{position:relative;height:14px;border-radius:7px;background:var(--surface-alt);overflow:hidden}
 .xsbar i{position:absolute;top:0;bottom:0}.xsbar i.pv{background:var(--pv)}.xsbar i.grid{background:var(--grid)}
 .xsax{margin-top:2px}.xsax em,.xsax b{position:absolute;top:0;font-style:normal;font-weight:400;color:var(--mute)}.xsax em{left:0}.xsax b{right:0;font-weight:600;color:var(--ink)}
@@ -1313,7 +1319,7 @@ export const CARX_STYLE = `
 @media (prefers-reduced-motion:reduce){.cbar .pl.mv,.cbar.chg .edge,.carh .cst.pill.on i{animation:none}}
 @media (max-width:600px){.carh{align-items:flex-start}.xhero .xn{font-size:21px}.xhero .xn u{font-size:13px}.xhero .km{font-size:12.5px}.xhero .arr{font-size:16px}.xwhen{align-items:flex-start;text-align:left;width:100%}.xbhint{text-align:left}}
 .xlv{margin:10px 0 4px}
-.xlbig{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.xlbig span.xlwarn{display:inline-flex;align-items:center;gap:4px 6px;font-weight:600;color:var(--ink);white-space:nowrap}.xlbig .xlwarn span{color:inherit;font-size:inherit}.xlwarn svg{color:var(--warnc);flex:none;align-self:center}.xlbig .lnk{background:none;border:0;padding:6px 2px;margin:-6px 0;font:inherit;font-size:13px;font-weight:600;color:var(--accent);cursor:pointer;text-decoration:underline}.xlbig b.off{color:var(--mute);font-weight:600}.xlbig b{font-size:24px;font-variant-numeric:tabular-nums}.xlbig span{font-size:13px;color:var(--mute)}
+.xlbig{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.xlbig span.xlwarn{display:inline-flex;align-items:center;gap:4px 6px;font-weight:600;color:var(--ink);white-space:nowrap}.xlbig .xlwarn span{color:inherit;font-size:inherit}.xlbig span .info{margin-block:-8px;vertical-align:middle}.xlwarn svg{color:var(--warnc);flex:none;align-self:center}.xlbig .lnk{background:none;border:0;padding:6px 2px;margin:-6px 0;font:inherit;font-size:13px;font-weight:600;color:var(--accent);cursor:pointer;text-decoration:underline}.xlbig b.off{color:var(--mute);font-weight:600}.xlbig b{font-size:24px;font-variant-numeric:tabular-nums}.xlbig span{font-size:13px;color:var(--mute)}
 @media (max-width:600px){.xlbig b{font-size:20px}.xlbig span{font-size:12px}}
 .xlsrc{display:flex;height:12px;margin-top:8px;border-radius:6px;overflow:hidden;background:var(--surface-alt)}
 .xlsrc i,.xlleg i{display:block}.xlsrc i.p,.xlleg i.p{background:var(--pv)}.xlsrc i.b,.xlleg i.b{background:var(--bat)}.xlsrc i.g,.xlleg i.g{background:var(--grid)}
@@ -1573,7 +1579,7 @@ export const CARX_STYLE = `
   .cmp .xtop>.xhow{margin:14px 0 0}
   .cmp .xmb,.cmp .xmode.on .xmb{padding:4px 3px;gap:4px}
   .cmp .xdet{display:none}.cmp .xdetp{display:block;margin:0 0 8px;color:var(--ink)}
-  .cmp .xstrip.idle,.cmp .xlgauge.zero{display:none}.cmp .xfc.bare:has(.xstrip.idle),.cmp .xfc.bare:not(:has(.xmore)){display:none}
+  .cmp .xstrip.idle{display:none}.cmp .xfc.bare:has(.xstrip.idle),.cmp .xfc.bare:not(:has(.xmore)){display:none}
   .cmp .xfc{margin-top:12px;padding:10px 12px}
 }
 /* Phones: a smaller, solid handle with a white ring, so it stands out on the filled and the empty part of the bar
