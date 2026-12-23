@@ -105,7 +105,7 @@ nav.links .nl[aria-current=page]::after{content:"";position:absolute;left:0;righ
 .look .lookb p{flex:1 1 220px;margin:0;font-size:13px;color:var(--mute)}
 .look .lookb .ll{flex:0 0 9em;font-size:14px;font-weight:600}
 .look .lookn{margin:0;padding:0 18px 16px;font-size:13px;color:var(--mute)}
-@media (max-width:600px){.look .lookb .ll{flex-basis:100%}}
+@media (max-width:600px){.look .lookview{display:none}.look .lookb .ll{flex-basis:100%}}
 /* compact: set from the panel's own width, which the HA sidebar narrows, not from the window. */
 :host([compact]){--hec-bottom:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px));--bnav:calc(58px + var(--hec-bottom));display:flex;flex-direction:column}
 :host([compact]) main{flex:1;width:100%;box-sizing:border-box}
@@ -214,15 +214,15 @@ button.kpi:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .chart rect.bd.fut{fill:var(--mute);opacity:.08}#day>.rest{margin:12px 0 0}
 .per .step b .ls{display:none}
 @media (max-width:600px){.dpick{min-width:0}.dpick .lf{display:none}.dpick .ls{display:inline}.cal{left:0;transform:none;width:min(300px,calc(100vw - 48px))}.per{gap:8px}.per .view{flex:1 0 100%}.per .view button{flex:1;justify-content:center}.per .pc{flex:1 0 100%;flex-wrap:wrap;justify-content:space-between;gap:8px}.per .seg:not(.view){flex:1 1 auto;display:flex}.per .seg:not(.view) button{flex:1;justify-content:center;padding-inline:6px}.per .step{gap:0;flex:none}.per .step b{min-width:0}.per .step b .lf{display:none}.per .step b .ls{display:inline}#bi .stats>:last-child:nth-child(odd){grid-column:1/-1}}
-/* Phones: Bilanz/Tarifvergleich as slim tabs, the period as a small switch, then the date on the left with both arrows on the right. */
+/* Phones: Bilanz/Tarifvergleich as slim tabs, the period switch over the full width, then the date on the left with both arrows on the right. */
 @media (max-width:600px){
   .per{gap:12px}
   .per .view{display:flex;gap:0;padding:0;background:none;border:0;border-bottom:1px solid var(--rule);border-radius:0;overflow:visible}
   .per .view button{min-height:44px;margin-bottom:-1px;border-radius:0;border-bottom:2px solid transparent;background:none;box-shadow:none;font-size:15px}
   .per .view button[aria-pressed=true]{background:none;box-shadow:none;border-bottom-color:var(--ink)}
   .per .pc{flex-direction:column;align-items:stretch;gap:6px}
-  .per .pc .seg{order:-1;flex:none;align-self:flex-start;display:inline-flex}
-  .per .pc .seg button{flex:none;min-height:44px;padding-inline:14px;font-size:14px}
+  .per .pc .seg{order:-1;flex:none;display:flex}
+  .per .pc .seg button{flex:1;justify-content:center;min-height:44px;padding-inline:6px;font-size:14px}
   .per .step{width:100%}.per .step .dpick{order:-1;margin-right:auto;min-height:44px;padding-left:0;text-align:left;font-size:16px}
   .per .dpick .lf{display:inline}.per .dpick .ls{display:none}
   .per .pc>b{font-size:16px}
@@ -1109,7 +1109,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       // Each choice with its name on the left, as in the settings cards; one note for all three.
       + `<div class="lookb"><span class="ll" id="lookd">${esc(t("v2.design"))}</span><div class="seg" role="group" aria-labelledby="lookd">${["classic", "v2"].map((k) => `<button type="button" data-design="${k}" aria-pressed="${(k === "v2") === this._v2}">${esc(t(`v2.d.${k}`))}</button>`).join("")}</div><p>${esc(t("v2.note"))}</p></div>`
       + `<div class="lookb"><span class="ll" id="lookl">${esc(t("layout.title"))}</span><div class="seg" role="group" aria-labelledby="lookl">${["tabs", "tiles"].map((k) => `<button type="button" data-layout="${k}" aria-pressed="${k === this._layout}">${esc(t(`layout.${k}`))}</button>`).join("")}</div><p>${esc(t("layout.note"))}</p></div>`
-      + `<div class="lookb"><span class="ll" id="lookv">${esc(t("flow.title"))}</span><div class="seg" role="group" aria-labelledby="lookv">${["tiles", "ribbons", "list"].map((v) => `<button type="button" data-view="${v}" aria-pressed="${v === this._view}">${esc(t(`view.${v}`))}</button>`).join("")}</div></div>`
+      + `<div class="lookb lookview"><span class="ll" id="lookv">${esc(t("flow.title"))}</span><div class="seg" role="group" aria-labelledby="lookv">${["tiles", "ribbons", "list"].map((v) => `<button type="button" data-view="${v}" aria-pressed="${v === this._view}">${esc(t(`view.${v}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"${matchMedia("(prefers-reduced-motion: reduce)").matches ? " hidden" : ""}><span class="ll" id="lookmo">${esc(t("view.motion"))}</span><div class="seg" role="group" aria-labelledby="lookmo">${[["on", !this._paused], ["off", this._paused]].map(([k, is]) => `<button type="button" data-motion="${k}" aria-pressed="${is}">${esc(t(`set.${k}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"><span class="ll" id="lookf">${esc(t("fc.car"))}</span><div class="seg" role="group" aria-labelledby="lookf">${["chart", "strip"].map((v) => `<button type="button" data-fc="${v}" aria-pressed="${v === this._fcStyle}">${esc(t(`fc.${v}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"><span class="ll" id="looktp">${esc(t("tlp.title"))}</span><div class="seg" role="group" aria-labelledby="looktp">${[["on", this._tlPrice], ["off", !this._tlPrice]].map(([k, is]) => `<button type="button" data-tlp="${k}" aria-pressed="${is}">${esc(t(`set.${k}`))}</button>`).join("")}</div></div>`

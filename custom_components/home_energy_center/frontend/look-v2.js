@@ -25,7 +25,7 @@ nav.links{gap:28px}.nl{font-size:15px}.nl svg{width:19px;height:19px}
 .vtoolbar[hidden],.vrail[hidden],.vtiles[hidden]{display:none}
 .vbutton,.vmetric{background:none;color:var(--mute);font:550 14px var(--sans);border:0;gap:6px;cursor:pointer;min-height:38px;justify-content:center;padding:0 12px;border-radius:9px}
 .vbutton:hover,.vmetric:hover{background:var(--surface-alt);color:var(--accent)}
-.vmetric{flex-direction:column;align-items:flex-start;gap:2px;min-width:122px;padding:3px 14px;font-size:13px;font-weight:450}
+.vmetrics{align-items:stretch}.vmetric{flex-direction:column;align-items:flex-start;justify-content:space-between;text-align:left;gap:2px;min-width:122px;padding:3px 14px;font-size:13px;font-weight:450}
 .vmetric b{font-size:20px;font-weight:600;letter-spacing:-.03em;color:var(--ink)}.vmetric:first-child{margin-left:-14px}.hflow .hfr b{min-width:4.6em;text-align:right}
 .vmetric+.vmetric{border-left:1px solid var(--rule);border-radius:0}
 .vviews,.seg,.hseg{border-radius:12px;background:var(--surface-alt);padding:4px;gap:3px}
@@ -75,7 +75,7 @@ nav.links{gap:28px}.nl{font-size:15px}.nl svg{width:19px;height:19px}
 @container(max-width:719px){.hflow{grid-template-columns:minmax(0,1fr) auto;gap:8px}.hflow .hhub{display:grid;width:97px;height:97px}.hflow>div:last-child{grid-column:1/-1}.hflow .hfr{min-height:36px}.hflow .hfr .sp{width:22%}}
 @media(max-width:760px){:host{--r:15px}header{padding-inline:5px 12px}.brand svg{width:28px;height:28px}.bnav .nl{font-size:12px}.card.flow,.card:not(.flow),.ht{padding:13px}
 .vtoolbar{margin:9px 0;gap:10px}.vviews,.vmetrics{width:100%;justify-content:space-between}.vmetric{flex:1;min-width:0;font-size:12px;padding:1px 6px}.vmetric:first-child{margin-left:-6px}.vmetric b{font-size:17px}
-.vbutton{padding:0 6px;flex:1;font-size:13px}.vtiles .vbutton{font-size:12px;padding:0 2px}.vtiles{margin:0 0 10px}
+.vswitch{display:none}.vbutton{padding:0 6px;flex:1;font-size:13px}.vtiles .vbutton{font-size:12px;padding:0 2px}.vtiles{margin:0 0 10px}
 .vtiles .vviews{gap:2px}.vtiles .vbutton:last-child{flex:1.3}
 .tlo{margin-left:0}.tlo .cheap{margin:0;order:4}.tm.v .dst .tile{padding:9px 8px}
 .sheet .shd,.dw .dwh{padding:8px 10px}.sheet .shd h3{font-size:17px}.sheet .sbd .big b{font-size:34px}
@@ -158,8 +158,12 @@ const button = (act, label, cls = "vbutton", arg = "") => {
 export const v2Look = (Base) => class extends Base {
   get _v2() { return localStorage.getItem(DESIGN_KEY) === "v2"; }
 
-  // "Wer versorgt wen" is not part of V2: it shows the map instead, and Classic keeps the stored choice.
-  get _view() { return this._v2 && this._flowView === "list" ? "tiles" : this._flowView; }
+  // A phone has no choice of view: always the map. "Wer versorgt wen" is not part of V2, which shows the map
+  // instead. Either way the stored choice stays for wider screens and Classic.
+  get _view() {
+    if (!this._phoneMq) (this._phoneMq = matchMedia("(max-width:600px)")).addEventListener("change", () => { if (this.shadowRoot?.querySelector("#map")) this._update(); });
+    return this._phoneMq.matches || (this._v2 && this._flowView === "list") ? "tiles" : this._flowView;
+  }
 
   set _view(k) { this._flowView = k; }
 
@@ -187,7 +191,7 @@ export const v2Look = (Base) => class extends Base {
     style.id = "v2css";
 
     // "Now": key figures and the three views of the flow above the map.
-    const bar = make("div", "vtoolbar"), metrics = x.metrics = make("div", "vmetrics"), views = x.views = make("div", "vviews");
+    const bar = make("div", "vtoolbar"), metrics = x.metrics = make("div", "vmetrics"), views = x.views = make("div", "vviews vswitch");
     for (const [k, label] of [["tiles", t("flow.title")], ["ribbons", t("view.ribbons")]]) views.append(button("view", label, "vbutton", k));
     bar.append(metrics, views);
     bar.dataset.v2n = "";

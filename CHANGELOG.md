@@ -74,6 +74,10 @@
 
 ### Geändert
 
+- **Bilanz am Handy**: die Wahl Tag, Monat, Jahr und Gesamt nimmt die volle Breite ein
+- **Jetzt am Handy**
+  - Keine Wahl der Flussansicht, es zeigt immer den Energiefluss; breitere Bildschirme behalten die gewählte Ansicht
+  - V2: Umbrechende Namen der Kennzahlen stehen linksbündig, die Werte auf einer Linie
 - **Auto-Karte ohne Überschuss**: statt leerer Balken und einer großen „0,0 kW“ steht dort eine Zeile mit Überschuss und Startschwelle
 - **Verbrauchsprognose nach Werktag und Wochenende**: Ein Werktag rechnet mit dem Mittel der letzten 7 Werktage, ein Wochenendtag mit dem der letzten 7 Wochenend- und Feiertage, aus den letzten 4 Wochen. Solange von einer Art weniger als 3 Tage da sind, bleibt es beim Mittel der letzten 7 Tage. Ein Sensor der Integration Workday unter Einstellungen, Haus & Netz, „Feiertage“ lässt auch Feiertage als frei zählen. Die Temperatur-Korrektur vergleicht mit denselben Tagen. Der Hinweis zur Vorschau nennt, wie weit der Verbrauch der letzten 7 Tage neben der Prognose lag, nachgerechnet aus den Tagen davor, und wie weit ohne die Trennung
 - **Prognose des Hausakkus**: Sie rechnet mit dem, was die Hausakku-Automatik vorhat: In den geplanten Stunden fürs Netzladen lädt der Akku aus dem Netz, und solange *Für teure Stunden aufheben* ihn hält, gibt er nichts ab; Ladestand, Netzbezug und Kosten der Vorschau folgen dem
