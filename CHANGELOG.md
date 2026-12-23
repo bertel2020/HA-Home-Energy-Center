@@ -74,6 +74,7 @@
 
 ### Geändert
 
+- **Einstellungen am Handy**: Das Band der Abschnitte läuft beim Scrollen mit und markiert den Abschnitt, in dem man gerade ist
 - **Ladestandsleiste der Speicher**: eine gleichmäßige Leiste ohne Ringe, nur Reserve und Maximum sind Griffe, schmaler als bisher
 - **Akku im Detailfenster**: „Geladen“ steht heller als „Aus dem Akku“, und wenn nur geladen wurde, nennt die Skala unten den größten Wert statt oben „0,0 kWh“
 - **Bilanz am Handy**: die Wahl Tag, Monat, Jahr und Gesamt nimmt die volle Breite ein

@@ -421,6 +421,7 @@ export const SETTINGS_STYLE = `
 .set .jump::-webkit-scrollbar{display:none}.set .jump.more{mask-image:linear-gradient(90deg,#000 calc(100% - 44px),transparent)}
 .set .jump button{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:99px;border:1px solid var(--rule);background:var(--surface);color:var(--mute);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
 .set .jump button:hover{border-color:var(--rule-strong);color:var(--ink)}
+.set .jump button[aria-current=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .set .jump i{width:7px;height:7px;border-radius:50%;background:var(--warnc)}
 .set>section,.set .lookslot,.set>.look{scroll-margin-top:calc(var(--hec-head,var(--header-height,56px)) + 60px)}
 .set .card.sug{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:14px 16px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--rule));background:var(--accent-soft)}
@@ -915,6 +916,7 @@ export class SettingsView {
     if (!this.draft || this.dlg || this.busy || !this.page.querySelector(".st-sec")) return;
     morph(this.page.querySelector(".intro"), this._intro());
     morph(this.page.querySelector(".jump"), this._jump());
+    this._followJump();
     const box = document.createElement("template");
     for (const s of CARDS) {
       box.innerHTML = this._section(s);
@@ -981,6 +983,27 @@ export class SettingsView {
     this._openSec();
   }
 
+  // Where the jump bar is a strip (not V2's side list), it follows the page: the section under it is
+  // marked and its chip moved into view.
+  _followJump() {
+    const nav = this.page?.querySelector(".jump");
+    if (!nav?.offsetParent || getComputedStyle(nav).flexDirection !== "row") return;
+    // The section counts from a quarter down the view under the bar, where the eye is, not only once it touches it.
+    const under = nav.getBoundingClientRect().bottom, line = under + (window.innerHeight - under) / 4;
+    const chips = [...nav.querySelectorAll("[data-jump]")];
+    const at = (id) => (id === "look" ? this.ctx.top : this.host.querySelector(`#sec-${id}`))?.getBoundingClientRect().top;
+    // At the very end the last sections cannot reach the top any more.
+    const doc = document.documentElement, end = window.scrollY > 0 && window.scrollY + window.innerHeight >= doc.scrollHeight - 2;
+    const here = (end ? chips.at(-1) : chips.filter((b) => at(b.dataset.jump) <= line).at(-1)) || chips[0];
+    if (!here) return;
+    const moved = here.dataset.jump !== this._jumpAt;
+    this._jumpAt = here.dataset.jump;
+    for (const b of chips) if (b === here) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
+    if (!moved) return;
+    const n = nav.getBoundingClientRect(), c = here.getBoundingClientRect();
+    nav.scrollTo({ left: nav.scrollLeft + c.left - n.left - (n.width - c.width) / 2, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }
+
   // The jump bar fades out at its end while there is more to scroll to.
   _wireJump() {
     const nav = this.page.querySelector(".jump");
@@ -989,6 +1012,14 @@ export class SettingsView {
     nav.addEventListener("scroll", mark, { passive: true });
     this._jumpRo?.disconnect();
     (this._jumpRo = new ResizeObserver(mark)).observe(nav);
+    this._jumpAc?.abort();
+    this._jumpAc = new AbortController();
+    this._jumpAt = null;
+    window.addEventListener("scroll", () => {
+      if (!nav.isConnected) this._jumpAc.abort();
+      else this._followJump();
+    }, { passive: true, capture: true, signal: this._jumpAc.signal });
+    this._followJump();
   }
 
   // The tiles of one section.
