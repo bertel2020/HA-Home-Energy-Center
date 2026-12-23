@@ -506,6 +506,7 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .chart{margin:6px 0 4px;position:relative}
 .chart .ymax{position:absolute;left:0;top:-2px;transform:translateY(-100%);font:500 11px var(--sans);color:var(--faint);pointer-events:none;font-variant-numeric:tabular-nums}
 .chart svg{display:block;width:100%;height:150px}
+.chart .ymin{display:block;text-align:right;font:500 11px var(--sans);color:var(--faint);font-variant-numeric:tabular-nums}
 .chart g.fc rect:not(.hit){opacity:.38}
 .chart .axis{display:flex;justify-content:space-between;font-size:12px;color:var(--faint);margin-top:4px}
 .chart .mixl{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:12px;color:var(--mute)}
@@ -2477,7 +2478,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         if (p.pv_kwh - known > Math.max(1, p.pv_kwh * 0.03)) hints.push(t("pt.pvPartsGap"));
       }
     } else if (kind === "bat") {
-      body = (chart((r) => ({ sun: r.bat_out || 0, exp: r.bat_in || 0 }), { own: false, single: [col, name], down: ["bat-in", "pt.charged"] }) || `<p class="sub">${esc(t("pt.none"))}</p>`) + stats([this._stat(t("bal.batOut"), kwh(p.battery_out_kwh || 0), mean("bat_out")), this._stat(t("pt.charged"), kwh(p.battery_in_kwh || 0)), ...figures("bat_out")]);
+      body = (chart((r) => ({ sun: r.bat_out || 0, exp: r.bat_in || 0 }), { own: false, single: [col, name], down: ["bat-load", "pt.charged"] }) || `<p class="sub">${esc(t("pt.none"))}</p>`) + stats([this._stat(t("bal.batOut"), kwh(p.battery_out_kwh || 0), mean("bat_out")), this._stat(t("pt.charged"), kwh(p.battery_in_kwh || 0)), ...figures("bat_out")]);
     } else if (kind === "grid" || kind === "feed") {
       const feed = kind === "feed", sum = feed ? p.grid_export_kwh : p.grid_import_kwh, eur = feed ? p.feed_in_eur : x.cost;
       // Four tiles: the amount (with its mean per hour, day or month underneath), the money (with the mean price underneath), the peak.
@@ -4328,8 +4329,11 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const legend = single ? [...(split.length ? split : [single]), ...(down && dn > 0 ? [down] : [])]
       : [["pv", "n.sun", "sun"], ["bat", "n.bat", "bat"], ["grid", "n.grid", "grid"]].filter(([, , k]) => has(k)).map(([c, k]) => [c, k]).flatMap((e) => (e[0] === "pv" && split.length ? split : [e])).concat(dn > 0 ? [["ret", "n.feedIn"]] : []);
     const fcl = items.some((x) => x?.fc) ? `<span class="fcl"><i style="--c:var(--${has("grid") ? "grid" : split.length ? "pvx" : "pv"})"></i>${esc(t("bat.forecast"))}</span>` : "";
-    return `<div class="chart"><span class="ymax" aria-hidden="true">${esc(kwh(up))}</span><svg viewBox="0 0 ${n * W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(t("chart.aria") + ". " + sum)}" data-hv="${key}">`
+    // Everything hangs below the line (only charged today): the scale is what hangs, not a "0,0" above it.
+    const under = up <= 0.001 && dn > 0;
+    return `<div class="chart">${under ? "" : `<span class="ymax" aria-hidden="true">${esc(kwh(up))}</span>`}<svg viewBox="0 0 ${n * W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(t("chart.aria") + ". " + sum)}" data-hv="${key}">`
       + `${g}<line x1="0" x2="${n * W}" y1="${base}" y2="${base}" vector-effect="non-scaling-stroke" style="stroke:var(--rule-strong)"/></svg>`
+      + (under ? `<span class="ymin" aria-hidden="true">${esc(this._kwh(dn, dn < 0.1 ? 2 : 1))}</span>` : "")
       + ticks.filter((k) => k.label).map((k) => `<span class="tkl" style="left:${(k.i / n * 100).toFixed(2)}%" aria-hidden="true">${esc(k.label)}</span>`).join("")
       // A band can carry its name above the chart, centred on it (at an edge, kept inside).
       // On a phone, names that would run into each other stand in two rows.

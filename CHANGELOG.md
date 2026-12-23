@@ -74,6 +74,7 @@
 
 ### Geändert
 
+- **Akku im Detailfenster**: „Geladen“ steht heller als „Aus dem Akku“, und wenn nur geladen wurde, nennt die Skala unten den größten Wert statt oben „0,0 kWh“
 - **Bilanz am Handy**: die Wahl Tag, Monat, Jahr und Gesamt nimmt die volle Breite ein
 - **Jetzt am Handy**
   - Keine Wahl der Flussansicht, es zeigt immer den Energiefluss; breitere Bildschirme behalten die gewählte Ansicht
