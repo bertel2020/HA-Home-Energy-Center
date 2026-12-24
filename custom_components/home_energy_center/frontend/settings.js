@@ -544,6 +544,7 @@ export const SETTINGS_STYLE = `
 .st-val.st-long{font-size:14px;line-height:1.3;white-space:normal;overflow-wrap:break-word}
 .st-val small{font-size:12px;font-weight:500;color:var(--faint)}.st-val small i{font-style:normal}
 /* A device's amount of the day goes under the power, so it is never cut off. */
+.st-val.st-wrap{white-space:normal}.st-val.st-wrap small{white-space:nowrap}
 .st-val.st-day small{display:block;line-height:1.3}.st-val.st-day small i{display:none}
 @media (max-width:600px){.set .intro h2{font-size:18px}.st-val{font-size:16px}.st-val.st-long{font-size:13px}.st-val small{font-size:11.5px}}
 .st-meta{font-size:11.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -591,6 +592,7 @@ dialog.set-dlg::backdrop{background:rgba(0,0,0,.35)}
 .st-indlg .f>.seg:has(>button:nth-child(3):last-child){grid-template-columns:repeat(3,1fr)}
 .set .f.bad .ep-field,.set .f.bad .ep .chip,.set .f.bad .num{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
 .ep{position:relative}
+.set .f.numbad .ep-field{border-color:var(--rule-strong);box-shadow:none}.set .f.numbad .fbi{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
 .ep-field{position:relative;display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:4px 40px 4px 12px;border:1px solid var(--rule-strong);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .ep-field:hover{border-color:var(--mute)}
 .ep-field .tx{flex:1;min-width:0;display:flex;flex-direction:column}
@@ -1243,7 +1245,7 @@ export class SettingsView {
     const fees = ["nt", "st", "ht"].map((k) => x[k]).filter((v) => v != null);
     const hm = (v) => (clockText(v) !== v ? clockText(v).replace(":00", "") : v?.endsWith(":00") ? String(Number(v.slice(0, 2))) : v || "?");
     const span = (w) => `${t(`set.gf.short.${w.level}`)} ${hm(w.from)}–${hm(w.to)}`;
-    return { val: fees.length ? `${n(Math.min(...fees))}–${n(Math.max(...fees))} ct` : t("set.gf.empty"), meta: (x.windows || []).map(span).join(", ") || t("set.gf.noWin") };
+    return { val: fees.length ? `${n(Math.min(...fees))}–${n(Math.max(...fees))} ct` : t("set.gf.empty"), two: true, meta: (x.windows || []).map(span).join(", ") || t("set.gf.noWin") };
   }
 
   _gridFee() {
@@ -1387,7 +1389,7 @@ export class SettingsView {
     // Nothing chosen and nothing needed: an open place, not a finished tile.
     if (!r && !err && !gap) return tile.start ? this._addTile(key, t(`set.tile.add.${tile.id}`), t("set.tile.pick")) : this._addTile(key, name, this._opt(s, tile), icon);
     const sub = tile.sub && r && this._visible(FIELDS[tile.sub]) && this._reading(tile.sub);
-    const meta = err ? ["st-err", errText(t, this.errors[err], FIELDS[err])] : gap ? ["st-gap", t(gap)] : r ? sub ? ["st-two", t(`set.tile.sub.${tile.sub}`, { v: sub.val })] : ["", r.meta] : ["", ""];
+    const meta = err ? ["st-err", errText(t, this.errors[err], FIELDS[err])] : gap ? ["st-gap", t(gap)] : r ? sub ? ["st-two", t(`set.tile.sub.${tile.sub}`, { v: sub.val })] : [r.two ? "st-two" : "", r.meta] : ["", ""];
     return `<button type="button" class="st-tile${err ? " bad" : ""}" data-tile="${esc(key)}" aria-haspopup="dialog"><i></i><span class="st-body"><span class="st-head">${icon}<b>${esc(name)}</b></span>`
       + `<span class="st-foot">${r ? `<span class="st-val${r.long ? " st-long" : ""}">${esc(r.val)}</span>` : ""}<span class="st-meta ${meta[0]}"${r?.id ? ` title="${esc(r.id)}"` : ""}>${esc(meta[1])}</span></span></span></button>`;
   }
@@ -1634,6 +1636,8 @@ export class SettingsView {
   _field(f, listErr) {
     const ek = `${f.k}_entity`, byEnt = this._fromEntity(f);
     const err = listErr || this.errors[f.k] || (f.ent ? this.errors[ek] : null), t = this.t, name = this._label(f.k);
+    // With an entity chosen, a refused number is the fallback below it, not the entity.
+    const numBad = byEnt && !listErr && !!this.errors[f.k];
     const src = f.ent ? `<span class="seg" role="group" aria-label="${esc(t("set.src", { l: name }))}">${["num", "ent"].map((v) => `<button type="button" data-src="${f.k}" data-v="${v}" aria-pressed="${byEnt === (v === "ent")}">${esc(t(`set.src.${v}`))}</button>`).join("")}</span>` : "";
     // Help texts may hold simple markup (<strong>), so they are not escaped.
     const on = !!this.draft[f.k];
@@ -1643,8 +1647,8 @@ export class SettingsView {
     if (byEnt) {
       // The value that applies while the entity has none, editable right here.
       const fb = this.draft[f.k] ?? f.def ?? "";
-      ctl = this._picker(FIELDS[ek], f.k, err) + (err ? "" : this._note("now", this.draft[ek]))
-        + `<label class="fnote fb">${esc(t("set.fbPre"))}<input class="fbi" type="number" inputmode="decimal" data-num="${f.k}" min="${f.min}" max="${f.max}" step="${f.step}" value="${esc(fb)}" aria-label="${esc(t("set.fbL", { l: name }))}">${esc(unitText(f))}</label>`;
+      ctl = this._picker(FIELDS[ek], f.k, numBad ? null : err) + (err && !numBad ? "" : this._note("now", this.draft[ek]))
+        + `<label class="fnote fb">${esc(t("set.fbPre"))}<input class="fbi" type="number" inputmode="decimal" data-num="${f.k}" min="${f.min}" max="${f.max}" step="${f.step}" value="${esc(fb)}" aria-label="${esc(t("set.fbL", { l: name }))}"${numBad ? ` aria-invalid="true" aria-describedby="fe-${f.k}"` : ""}>${esc(unitText(f))}</label>`;
     } else if (f.t === "seg") {
       const raw = this.draft[f.k] ?? f.def, cur = typeof f.opts[0] === "number" ? Number(raw) : raw;
       ctl = `<span class="seg" role="group" aria-labelledby="fl-${f.k}">${f.opts.map((v) => `<button type="button" data-seg="${f.k}" data-v="${v}" aria-pressed="${cur === v}">${esc(t(`set.seg.${f.tk || f.k}.${v}`))}</button>`).join("")}</span>`
@@ -1674,7 +1678,7 @@ export class SettingsView {
         + (err && !this.hass.states[f.swap?.id || id] ? "" : READS[f.k] ? this._note("read", f.k) : this._note("now", f.swap?.id || id));
     }
     if (!f.req && !err && this._missing(f)) ctl += `<span class="fnote warn">${esc(t(`set.need.${f.tk || f.k}`))}</span>`;
-    return `<div class="f${err ? " bad" : ""}">${label}${ctl}${err ? `<span class="ferr" id="fe-${f.k}">${esc(errText(t, err, f))}</span>` : ""}</div>${f.k === "balcony_pv" && this.draft[f.k] ? this._pvMore(this.draft[f.k]) : ""}`;
+    return `<div class="f${err ? " bad" : ""}${numBad ? " numbad" : ""}">${label}${ctl}${err ? `<span class="ferr" id="fe-${f.k}">${esc(errText(t, err, f))}</span>` : ""}</div>${f.k === "balcony_pv" && this.draft[f.k] ? this._pvMore(this.draft[f.k]) : ""}`;
   }
 
   // The Zeitarchiv entries to choose from; "the first one" (nothing saved) is the way it has always been. An entry that is

@@ -287,7 +287,7 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
   .tm.v .hub{width:136px}.tm.v .hub .disc{inset:12px}.tm.v .hub .ticks{inset:-11px}.tm.v .hub b{font-size:22px}.tm.v .hub.long b{font-size:18px}.tm.v .hub b span{font-size:13px}.tm.v .hub small{font-size:11px}
   .tm.v .hub .hub-own{margin-top:4px;padding:2px 8px;font-size:11px}
   .tm.v .hub .hub-own+.hub-est{display:none}}
-.tm.v .dst .tile small{white-space:nowrap}
+.tm.v .dst .tile small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 `;
 
 export class TileMap {

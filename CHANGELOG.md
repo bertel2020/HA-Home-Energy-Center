@@ -42,6 +42,9 @@
   - Stunden der Wärmepumpe als Spanne („18–20 Uhr“), „1 Punkt weniger“ und „0 °C“ statt „-0 °C“
   - Auf dem Handy erklärt die Legende der Abfahrten nur noch, was dort zu sehen ist
   - V2: Die zweite Zeile der Verbraucher (Gerätegruppen, Autos) nutzt die ganze Kachelbreite und wird nicht mehr abgeschnitten
+  - Auf dem Handy bricht die Ladezeit am Auto um und wird nicht mehr gekürzt; ebenso die Zeile zum Netzladen und die Zeiten des Netzentgelts
+  - Lehnt Speichern einen Ersatzwert ab, ist die Zahl rot umrandet und nicht mehr der Sensor
+  - V2: Auf dem Handy berühren sich die ersten beiden Kennzahlen nicht mehr
 
 ### Neu
 

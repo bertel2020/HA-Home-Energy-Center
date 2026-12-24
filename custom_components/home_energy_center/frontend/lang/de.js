@@ -5,7 +5,7 @@ export default ({ num, kw, hm, hh, h24, money, eur }) => ({
   // ---------- design V2 ----------
   "v2.design": "Design", "v2.d.classic": "Klassisch", "v2.d.v2": "V2", "v2.note": "V2: überarbeitete Gestaltung mit Kennzahlen und Verläufen.",
   "v2.overview": "Übersicht", "v2.travel": "Zeitreise", "v2.travelNote": ({ h }) => `${h} · Energiefluss zum gewählten Zeitpunkt. Gerätesteuerung und Tagesbilanz bleiben aktuell.`,
-  "v2.house": "Hausverbrauch", "v2.charges": ({ name }) => `${name} lädt`, "v2.gives": ({ name }) => `${name} liefert`, "v2.ready": ({ name }) => `${name} bereit`,
+  "v2.house": "Verbrauch", "v2.charges": ({ name }) => `${name} lädt`, "v2.gives": ({ name }) => `${name} liefert`, "v2.ready": ({ name }) => `${name} bereit`,
   "v2.yday": ({ h }) => `Gestern · ${hh(h, h)}–${hh(h + 1, `${h + 1} Uhr`)}`, "v2.ydayPeak": "Höchster Stundenwert gestern", "v2.measured": "Gemessen",
   "v2.devOn": "Läuft", "v2.devOff": "Aus",
   "wb.pick": "Wallbox wählen",

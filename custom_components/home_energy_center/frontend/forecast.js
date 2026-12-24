@@ -71,7 +71,7 @@ export class ForecastTile {
     const doubled = this._doubled(picked), meta = !n ? t("fc.choose") : doubled ? t("fc.added", { n }) : n > 1 ? t("fc.many", { n }) : picked[0].name;
     const note = balconyOnly && n ? `${meta} · ${t("fc.forBalcony")}` : meta;
     return `<button type="button" class="st-tile" data-tile="sun|fc" aria-haspopup="dialog"><i></i><span class="st-body"><span class="st-head">${uiIcon("sun", 18)}<b>${esc(t("fc.title"))}</b></span>`
-      + `<span class="st-foot"><span class="st-val">${val}</span><span class="st-meta${!n || doubled ? " st-gap" : ""}">${esc(note)}</span></span></span></button>`;
+      + `<span class="st-foot"><span class="st-val st-wrap">${val}</span><span class="st-meta${!n || doubled ? " st-gap" : ""}">${esc(note)}</span></span></span></button>`;
   }
 
   // The storage's own modules take one forecast, told per system where an integration holds several.
