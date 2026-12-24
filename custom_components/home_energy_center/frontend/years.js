@@ -107,7 +107,7 @@ export function yearsHtml(d, { lang, admin, measure, money, pc, stat }) {
     + `<span class="n">${y.year}<small>${esc(note(y.year))}</small></span></button>`).join("");
   const legend = [["pv", "n.sun"], ["bat", "n.bat"], ["grid", "n.grid"]].filter(([c]) => used.has(c)).map(([c, k]) => `<span><i style="--c:var(--${c})"></i>${esc(t(k))}</span>`).join("");
   const tiles = stat(t("bal.pv"), kwh(total.pv), total.pv > 0 ? t("bal.selfUsed", { p: pc(Math.max(0, total.pv - total.exp) / total.pv) }) : "", "", { ic: "sun", c: "pv" })
-    + stat(t("n.house"), kwh(total.house), "", "", { ic: "house", c: "mute" }) + stat(t("n.gridIn"), kwh(total.imp), "", "", { ic: "grid", c: "grid" })
+    + stat(t("ahead.use"), kwh(total.house), "", "", { ic: "house", c: "mute" }) + stat(t("n.gridIn"), kwh(total.imp), "", "", { ic: "grid", c: "grid" })
     + stat(t("n.feedIn"), kwh(total.exp), "", "", { ic: "grid", c: "ret" });
   const ranges = ys.map((y) => y.archive).filter(Boolean);
   // Months from Zeitarchiv in front of the own ones, and those that fill a gap in them.
@@ -119,7 +119,7 @@ export function yearsHtml(d, { lang, admin, measure, money, pc, stat }) {
     + `<p class="csub">${esc(t("yrs.chart"))}</p><div class="yc">${bars}</div><div class="yl">${legend}</div><div class="stats">${tiles}</div>${src}${zoneNote(d.archive_tz)}${missing(d.archive, admin, d.archive_partial)}${refreshBtn(d.archive, admin)}</section>`;
 
   const rows = [...ys].reverse();
-  const th = ["bal.pv", "n.house", "n.gridIn", "n.feedIn"].map((k) => `<th scope="col" class="w">${esc(t(k))}</th>`).join("");
+  const th = ["bal.pv", "ahead.use", "n.gridIn", "n.feedIn"].map((k) => `<th scope="col" class="w">${esc(t(k))}</th>`).join("");
   html += `<section class="card"><div class="chead"><h3>${esc(t("yrs.table"))}</h3></div><table class="yt"><thead><tr><th scope="col">${esc(t("per.year"))}</th>${th}<th scope="col" class="w">${esc(t("yrs.own"))}</th><th scope="col">${esc(t("yrs.saved"))}</th></tr></thead><tbody>`
     + rows.map((y) => `<tr><td><button type="button" data-act="year" data-y="${y.year}"><b>${y.year}</b>${note(y.year) ? `<small>${esc(note(y.year))}</small>` : ""}<small class="m">${esc(`${t("n.sun")} ${kwh(y.pv_kwh)}`)}</small></button></td>`
       + ["pv_kwh", "house_kwh", "grid_import_kwh", "grid_export_kwh"].map((k) => `<td class="w">${esc(kwh(y[k]))}</td>`).join("")
@@ -137,6 +137,6 @@ export function yearsHtml(d, { lang, admin, measure, money, pc, stat }) {
   };
   const wide = `<div class="mxg wide" style="grid-template-columns:48px repeat(12,minmax(44px,1fr))"><span></span>${names.map((n) => `<span class="h" aria-hidden="true">${esc(n)}</span>`).join("")}${rows.map((y) => `<b>${y.year}</b>${names.map((_, i) => cell(y.year, i)).join("")}`).join("")}</div>`;
   const tall = `<div class="mxg tall" style="grid-template-columns:40px repeat(${ys.length},minmax(48px,1fr))"><span></span>${ys.map((y) => `<span class="h" aria-hidden="true">${y.year}</span>`).join("")}${names.map((n, i) => `<b>${esc(n)}</b>${ys.map((y) => cell(y.year, i)).join("")}`).join("")}</div>`;
-  const seg = [["pv", "n.sun"], ["house", "n.house"], ["imp", "n.gridIn"]].map(([k, n]) => `<button type="button" data-act="mx" data-k="${k}" aria-pressed="${k === measure}">${esc(t(n))}</button>`).join("");
+  const seg = [["pv", "n.sun"], ["house", "ahead.use"], ["imp", "n.gridIn"]].map(([k, n]) => `<button type="button" data-act="mx" data-k="${k}" aria-pressed="${k === measure}">${esc(t(n))}</button>`).join("");
   return html + `<section class="card"><div class="chead"><div class="cttl"><h3>${esc(t("yrs.months"))}</h3><p class="csub">${esc(t("yrs.monthsSub"))}</p></div><div class="seg" role="group" aria-label="${esc(t("yrs.months"))}">${seg}</div></div><div class="mxw">${wide}${tall}</div>${anyZa ? `<p class="mxk"><i aria-hidden="true"></i>${esc(t("yrs.zaKey"))}</p>` : ""}</section>`;
 }

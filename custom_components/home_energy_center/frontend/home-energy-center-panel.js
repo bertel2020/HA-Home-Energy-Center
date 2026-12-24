@@ -2493,7 +2493,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const { total: p, rows, label } = x;
     const [ic, col, name] = {
       pv: ["sun", "pv", "bal.pv"], bat: ["bat", "bat", "bal.batOut"], grid: ["grid", "grid", "n.gridIn"], feed: ["grid", "ret", "n.feedIn"],
-      house: ["house", "accent", "n.house"], ev: ["car", "ev", "bal.ev"],
+      house: ["house", "accent", "ahead.use"], ev: ["car", "ev", "bal.ev"],
     }[kind];
     const stats = (list) => `<div class="stats">${list.filter(Boolean).join("")}</div>`;
     const kwh = (v) => this._kwh(v, v < 100 ? 1 : 0);
@@ -2550,7 +2550,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       const list = used.map(({ c, n }) => `<li><button type="button" data-act="station" data-k="${esc(c.k)}"><span class="ic">${icon(c.icon)}</span><span class="nm">${esc(c.label)}</span><b>${esc(this._kwh(n[x.devices], 2))}</b>`
         + `<span class="bar" aria-hidden="true"><i style="width:${(n[x.devices] / top * 100).toFixed(1)}%"></i></span><small>${esc(this._money(n[`${x.devices}_eur`]))}</small></button></li>`).join("");
       body = chart((r) => ({ sun: r.sun || 0, bat: r.bat || 0, grid: r.grid || 0 }))
-        + stats([this._stat(t("n.house"), kwh(p.house_kwh), mean("house")), p.self_sufficiency != null ? this._stat(t("pt.own"), this._pc(p.self_sufficiency)) : "", ...figures("house")])
+        + stats([this._stat(t("ahead.use"), kwh(p.house_kwh), mean("house")), p.self_sufficiency != null ? this._stat(t("pt.own"), this._pc(p.self_sufficiency)) : "", ...figures("house")])
         + (mix ? `<h4>${esc(t("sh.origin"))}</h4>${mix}` : "")
         + (list ? `<h4>${esc(t(x.devices === "today" ? "pt.devToday" : "pt.devMonth"))}</h4><ul class="gmembers">${list}</ul>` : "");
     }
@@ -2730,7 +2730,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         + `<h4>${esc(t("n.house"))}</h4>` : "")
         + big(s.house, t(s.estimated ? "sh.estHouse" : "sh.useNow"))
         + `<h4>${esc(t("sh.origin"))}</h4>${this._mix([{ n: NAMES.pv, c: "pv", w: mix.sun, to: "pv" }, { n: NAMES.bat, c: "bat", w: mix.battery, to: "bat" }, { n: NAMES.grid, c: s.estimated ? "idle" : "grid", w: mix.grid, to: "grid" }]) || `<p class="rest">${esc(t("sh.originUnknown"))}</p>`}`
-        + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, "mute", t("n.house"))}` : "")
+        + (series ? `<h4>${esc(t("sh.today"))}</h4>${this._chart(series, "mute", t("ahead.use"))}` : "")
         + `<div class="stats">${today ? this._stat(t("sh.today"), this._kwh(today.house_kwh), upTo != null ? t("today.upTo", { h: t("hour", { h: upTo }) }) : "") + this._stat(t("sh.autarkyToday"), today.self_sufficiency == null ? "–" : `${Math.round(today.self_sufficiency * 100)} %`) : ""}`
         + (d.cost_rate != null ? this._stat(t(d.cost_rate < 0 ? "kpi.feedEarns" : "sh.gridCosts"), `${this._money(Math.abs(d.cost_rate))}/h`) : "")
         + (s.rest != null ? this._stat(t("n.rest"), this._fmt(this._station("rest")?.value ?? s.rest)) : "") + "</div>"
@@ -2939,7 +2939,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       n,
       at: (i) => {
         const e = hours[i], s = snap(i), m = s?.mix;
-        const rows = s && s.house != null ? [["mute", t("n.house"), this._fmt(s.house)],
+        const rows = s && s.house != null ? [["mute", t("ahead.use"), this._fmt(s.house)],
           ...(m && !s.estimated ? [["pv", t("n.sun"), m.sun], ["bat", t("n.bat"), m.battery], ["grid", t("n.grid"), m.grid]].filter((r) => r[2] > 0.005).map(([c, l, sh]) => [c, l, this._fmt(s.house * sh)]) : [])] : [];
         const pv = pc ? (i === now && pc.key === "price" ? this._data.price : e[pc.key]) : null;
         if (pv != null) rows.push(["warnc", t("hv.price"), `${this._ct(pv)}/kWh`]);
@@ -4273,7 +4273,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       + this._stat(t("n.gridIn"), kwh(p.grid_import_kwh), cost != null ? this._money(cost) : "", "",
         { ic: "grid", c: "grid", bar: p.house_kwh > 0 ? [["grid", p.grid_import_kwh / p.house_kwh]] : null, open: go("pt:grid") })
       + this._stat(t("n.feedIn"), none(p.grid_export_kwh), [p.self_consumption != null ? t("bal.selfUsed", { p: this._pc(p.self_consumption) }) : "", p.feed_in_eur > 0 ? this._money(p.feed_in_eur) : ""].filter(Boolean).join(" · "), "", { ic: "grid", c: "ret", open: go("pt:feed") })
-      + this._stat(t("n.house"), kwh(p.house_kwh), p.self_sufficiency != null ? t("bal.own", { p: this._pc(p.self_sufficiency) }) : "", "",
+      + this._stat(t("ahead.use"), kwh(p.house_kwh), p.self_sufficiency != null ? t("bal.own", { p: this._pc(p.self_sufficiency) }) : "", "",
         { ic: "house", c: "mute", bar: p.self_sufficiency != null ? [["pv", p.self_sufficiency], ["grid", 1 - p.self_sufficiency]] : null, open: go("pt:house") })
       + (p.ev_kwh > 0.05 ? this._stat(t("bal.ev"), this._evMin(p) + kwh(p.ev_kwh), this._evWithout(p) || (evCt != null ? `${evCt.toLocaleString(this._lang)} ct/kWh, ${this._money(p.ev_cost_eur)}` : ""), "", { ic: "car", c: "ev", open: go("pt:ev") }) : "")
       + (dyn ? this._stat(t("bal.dyn"), this._money(Math.abs(dyn.difference_eur)), t(dyn.difference_eur <= 0 ? "bal.dynCheaper" : "bal.dynDearer"), "", { ic: "euro", c: "accent", to: "tariff" }) : "");
@@ -4367,7 +4367,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         }
         if (lpath && low[i] != null && line[i] > 0.0005) rows.unshift(["pvlo", t("chart.poorDay"), this._fmt(low[i] * 1000)]);
         if (path && line[i] > 0.0005) rows.unshift(["pvl", t("chart.pvPower"), this._fmt(line[i] * 1000)]);
-        return { html: this._tipHtml(tip(i) + (x.fc ? ` · ${t("bat.forecast")}` : ""), rows.length ? rows : [["rule", t("n.house"), kwh(0)]], own && tot > 0 ? t("chart.own", { p: Math.round((x.sun + x.bat) / tot * 100) }) : "") };
+        return { html: this._tipHtml(tip(i) + (x.fc ? ` · ${t("bat.forecast")}` : ""), rows.length ? rows : [["rule", t("ahead.use"), kwh(0)]], own && tot > 0 ? t("chart.own", { p: Math.round((x.sun + x.bat) / tot * 100) }) : "") };
       },
     };
     // Feed-in hangs below the line and is not part of the use; null: a gap without data.

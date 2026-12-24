@@ -11,6 +11,12 @@
   - „Darstellung“ ist eine eigene Seite und nicht mehr eingeklappt
   - Neu: „Hilfe und Info“ mit Version, Anleitung, Neuerungen und Fehlermeldung, dazu „Integration ↗“
   - Die Suche findet auch „Darstellung“, „Zeitarchiv“ und „Hilfe und Info“
+- **Einheitliche Begriffe**
+  - „Sonnenstrom“ statt „Solarstrom“ und „PV-Erzeugung“, „Solarprognose“ statt „Sonnenprognose“, „Solarleistung“ statt „PV-Leistung“
+  - „Eigener Strom“ statt „Autarkie“, „Ladestand“ statt „Füllstand“
+  - Mengen heißen „Verbrauch“, „Haus“ steht nur noch für den Ort, an den der Strom fließt
+  - Die Glocke, die Suche und die Einstellungen sprechen von „Meldungen“, die Datenprüfung von „Auffälligkeiten“
+  - Die Namen der Entitäten in Home Assistant bleiben unverändert
 - **Planen aufgeräumt**
   - Die Karte mit dem Satz über den Kacheln entfällt; die Zahlen stehen in den Kacheln
   - Der Hinweis „kaum Sonnenüberschuss“ entfällt
@@ -44,7 +50,7 @@
   - Ohne Leistungssensor für Netz, PV, Speicher oder Auto (nur Zähler) bleibt die Stundenkurve
 - **Suche** über das ganze Panel (Lupe im Kopf oder Strg/⌘ K): Geräte, Seiten und Aktionen in Gruppen, mit der Tastatur bedienbar
 - **Kopfleiste und Fenster**
-  - „Einstellungen“ ist nur noch das Zahnrad rechts, neben Hinweisen und Suche
+  - „Einstellungen“ ist nur noch das Zahnrad rechts, neben Meldungen und Suche
   - In V2 ist die Kopfleiste so hoch wie die von Home Assistant, der Abstand darunter ist kleiner
   - Detailfenster mit kleineren Abständen; Erklärungen stehen hinter einem (i), auch im Einstellungs-Dialog und bei „Bereit machen“. Esc schließt zuerst die Erklärung
   - Beim Ziehen des Ladeziels steht der Wert mit Reichweite direkt über dem Griff
