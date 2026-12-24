@@ -24,7 +24,7 @@
   - Monats- und Tagesnamen stehen unter ihren Balken (Bilanz, Ladevorgänge)
   - Stunden der Wärmepumpe als Spanne („18–20 Uhr“), „1 Punkt weniger“ und „0 °C“ statt „-0 °C“
   - Auf dem Handy erklärt die Legende der Abfahrten nur noch, was dort zu sehen ist
-  - V2: Der Text unter einer Gerätegruppe wird nicht mehr abgeschnitten
+  - V2: Die zweite Zeile der Verbraucher (Gerätegruppen, Autos) nutzt die ganze Kachelbreite und wird nicht mehr abgeschnitten
 
 ### Neu
 

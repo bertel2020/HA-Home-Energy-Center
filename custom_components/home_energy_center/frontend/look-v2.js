@@ -16,7 +16,7 @@ nav.links{gap:28px}.nl{font-size:15px}.nl svg{width:19px;height:19px}
 .card,.ht,.set section.st-sec{border:1px solid var(--rule);box-shadow:none;background:var(--surface);border-radius:var(--r)}
 :host([dark]) .card,:host([dark]) .ht{border-color:var(--rule);box-shadow:none}
 .card:not(.flow),.ht{padding:20px}.card.flow{padding:18px 22px 15px}
-.ftitle h2,.hmhead h2{letter-spacing:-.025em;font-size:clamp(20px,2.1vw,28px);font-weight:620}
+.ftitle h2,.hmhead h2{letter-spacing:-.02em;font-size:clamp(17px,1.6vw,21px);font-weight:620}
 .ftitle{justify-content:space-between}.fhead{align-items:center}
 .chead h3,.st-sech h3,.dwh h2,.sheet .shd h3{font-size:19px;letter-spacing:-.02em}
 .kpi,.chip{border-radius:10px}
@@ -46,7 +46,11 @@ nav.links{gap:28px}.nl{font-size:15px}.nl svg{width:19px;height:19px}
 .tm .tile:hover,.tm .tile[aria-pressed=true]{box-shadow:none;border-color:var(--c);background:var(--surface-alt)}
 .tm .tile .jw,.sheet .shd .jw{color:color-mix(in srgb,var(--c) 72%,var(--ink));background:color-mix(in srgb,var(--c) 15%,var(--surface));box-shadow:none}
 .tm .tile-label{font-size:14px;font-weight:560;color:var(--ink)}.tm .tile small{font-size:12px}
-.tm .dst .tile:has(.micro){grid-template-columns:auto minmax(0,1fr) 18% auto;gap:7px}.tm .dst .micro .sp{margin:0;height:24px}.tm .dst .tile:has(.micro) .tile-origin{white-space:normal;line-height:1.25}.tm .dst .tile:has(.micro) .tile-origin .mb.shares{width:28px}
+.tm .dst .tile:has(.micro){grid-template-columns:auto minmax(0,1fr) 18% auto;gap:7px}.tm .dst .micro .sp{margin:0;height:24px}
+/* The second line runs below the name, the curve and the reading, so it has the tile's full width. */
+.tm .dst .tile:has(.micro){row-gap:3px}.tm .dst .tile:has(.micro) .tile-body{display:contents}.tm .dst .tile:has(.micro) .jw{grid-column:1;grid-row:1/span 2}.tm .dst .tile:has(.micro) .tile-label{grid-column:2;grid-row:1}.tm .dst .tile:has(.micro) .micro{grid-column:3;grid-row:1}.tm .dst .tile:has(.micro) .tv{grid-column:4;grid-row:1}
+.tm .dst .tile:has(.micro) .tile-body>:is(small,.tile-origin){grid-column:2/-1;grid-row:2}.tm .dst .tile:has(.micro) .tile-body>small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal}
+.tm .dst .tile:has(.micro):not(:has(small,.tile-origin)) :is(.tile-label,.micro,.tv){grid-row:1/span 2}
 .tm .dst .tile .tv b{font-size:18px}.tm .dst .tv{min-width:58px;justify-content:flex-end}
 .tm .dst .tile .nm{white-space:normal;overflow-wrap:anywhere}.tm .dst .tile{min-height:58px}
 .tm .src .tile .spw .sp{height:24px}
