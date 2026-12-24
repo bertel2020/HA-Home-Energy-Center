@@ -3,7 +3,7 @@
 
 const q = new URL(import.meta.url).search;
 const { t } = await import(new URL(`./i18n.js${q}`, import.meta.url));
-const { uiIcon } = await import(new URL(`./ui.js${q}`, import.meta.url));
+const { esc, uiIcon } = await import(new URL(`./ui.js${q}`, import.meta.url));
 
 export const DESIGN_KEY = "home-energy-center-design"; // "v2" (also when nothing is stored) or "classic"
 
@@ -50,6 +50,19 @@ nav.links{gap:28px}.nl{font-size:15px}.nl svg{width:19px;height:19px}
 .vcsv:hover{background:var(--surface-alt)}.vcsv:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 @media(pointer:coarse){.vcsv{min-height:44px;margin-block:-6px}.vevh .xmi{min-height:44px}}
 .vevh .xmpop{min-width:150px}
+/* The table of charges; in a narrow card each line has two rows and no column heads. */
+.vt{container-type:inline-size;font-size:14px;font-variant-numeric:tabular-nums}.vt ul{list-style:none;margin:0;padding:0}.vt .mu{color:var(--mute)}.vt b{font-weight:600}
+.vr{--cd:246px;--cs:minmax(110px,1fr);--cg:122px;display:grid;grid-template-columns:var(--cd) var(--cs) 64px 72px 72px var(--cg) 16px;align-items:center;gap:0 16px;width:100%;min-height:42px;margin:0;padding:5px 0;border:0;border-top:1px solid var(--rule);background:none;color:inherit;font:inherit;text-align:left}
+.nosoc .vr{--cd:minmax(0,1fr);--cs:}.nogain .vr{--cg:}
+button.vr{cursor:pointer}button.vr:hover{background:color-mix(in srgb,var(--surface-alt) 60%,transparent)}button.vr:focus-visible,.vmore:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:8px}
+.vr>svg{color:var(--mute);transform:rotate(-90deg);transition:transform .15s}.vr[aria-expanded=true]>svg{transform:none}
+.vr.vlab{min-height:26px;padding:0;border:0;font-size:12px;color:var(--mute)}.vn{text-align:right;white-space:nowrap}.vr small{display:none;font-size:12.5px;color:var(--mute)}
+.vt .up,.vt small.up{color:color-mix(in srgb,var(--ok) 72%,var(--ink))}.vt .dn,.vt small.dn{color:color-mix(in srgb,var(--warnc) 72%,var(--ink))}.vown{margin-left:4px;font-size:12px;font-weight:500;white-space:nowrap;color:color-mix(in srgb,var(--ok) 72%,var(--ink))}
+.vlv{display:flex;align-items:center;gap:10px;white-space:nowrap}.vlv>span{min-width:76px}.vlv>i{position:relative;flex:1;max-width:160px;height:6px;border-radius:3px;background:var(--surface-alt)}.vlv>i>i{position:absolute;top:0;bottom:0;border-radius:3px;background:var(--ev)}
+.vdet{display:flex;flex-wrap:wrap;gap:8px 28px;padding:2px 0 12px;font-size:12.5px;color:var(--mute)}.vdet b{display:block;font-size:14px;font-weight:500;color:var(--ink)}.vmix{display:flex!important;flex-wrap:wrap;gap:0 12px}.vmix i{display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:2px;background:var(--c)}
+.vt>ul>li:not(.vmon)+.vmon{margin-top:14px}.vmon>ul{margin:0 0 12px;padding-left:12px;border-left:2px solid var(--rule)}.vmon>ul .vr{--cd:232px}.nosoc .vmon>ul .vr{--cd:minmax(0,1fr)}
+.vmore{width:100%;min-height:42px;padding:0;border:0;border-top:1px solid var(--rule);background:none;color:var(--accent);font:600 13px/1.2 var(--sans);text-align:left;cursor:pointer}
+@container(max-width:760px){.vt .vr{grid-template-columns:minmax(0,1fr) auto 16px;gap:0 12px;min-height:54px}.vt .vw,.vt .vlab{display:none}.vr small{display:block}}
 .vflag{position:absolute;z-index:2;top:46px;padding:1px 8px;border:0;border-radius:7px;background:var(--accent);color:var(--accent-ink);font:600 12px/17px var(--sans);white-space:nowrap;cursor:pointer}
 .vflag:disabled{pointer-events:none}.vflag::after{content:"";position:absolute;inset:-6px -4px}.vflag:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .vviews,.seg,.hseg{border-radius:12px;background:var(--surface-alt);padding:4px;gap:3px}
@@ -211,7 +224,7 @@ export const v2Look = (Base) => class extends Base {
   _v2Setup() {
     const root = this.shadowRoot, q = (s) => root.querySelector(s), flow = q(".card.flow");
     if (this._vx || !flow) return;
-    const x = this._vx = { time: false, ac: new AbortController() };
+    const x = this._vx = { time: false, ev: new Set(), ac: new AbortController() };
     const style = make("style", "", V2_STYLE);
     style.id = "v2css";
 
@@ -287,6 +300,7 @@ export const v2Look = (Base) => class extends Base {
       this.shadowRoot.getElementById("tlr").focus({ preventScroll: true });
     }
     else if (act === "tab") this._go(arg);
+    else if (act === "ev") { if (!x.ev.delete(arg)) x.ev.add(arg); this._renderEvLog(); }
     else if (act === "open") { x.opener = arg; x.openerEl = b; this._openSheet(arg); }
     else if (act === "dw") this._dwOpen(arg, b);
     else if (act === "edit") {
@@ -353,6 +367,60 @@ export const v2Look = (Base) => class extends Base {
   _evListFoot(r) {
     if (!this._vx) return super._evListFoot(r);
     return r?.sessions.length ? "" : `<div class="vevh">${this._v2Csv(r)}</div>`;
+  }
+
+  // The charges as a table: one line each, the rest on a click. Over a year or more the newest month
+  // stands open, the ones before it are lines with their sums that open the same way.
+  _evList(r, f) {
+    if (!this._vx || !r.sessions.length) return super._evList(r, f);
+    const all = r.sessions, open = this._vx.ev, year = this._haNow().date.slice(0, 4), some = (k) => all.some((s) => s[k] != null);
+    const soc = all.some((s) => s.soc_from != null && s.soc_to != null), gain = some("gain_eur");
+    const ct = (v) => f.ct(v).replace("/kWh", "");
+    const cls = (g) => (g == null || Math.abs(g) < 0.005 ? "mu" : g > 0 ? "up" : "dn");
+    const vs = (g) => (g == null ? "–" : Math.abs(g) < 0.005 ? t("v2.evSame") : t(g > 0 ? "v2.evLess" : "v2.evMore", { x: this._money(Math.abs(g)) }));
+    const btn = (key, cells, c = "") => `<button type="button" class="vr${c}" data-v2="ev" data-arg="${esc(key)}" aria-expanded="${open.has(key)}">${cells}${uiIcon("chev", 16)}</button>`;
+    const nums = (kwh, price, cost, g) => `<span class="vn vw">${esc(f.kwh(kwh))}</span><span class="vn vw mu">${esc(ct(price))}</span>`
+      + `<span class="vn"><b>${esc(cost)}</b><small class="${cls(g)}">${esc(g == null ? f.ct(price) : vs(g))}</small></span>${gain ? `<span class="vn vw ${cls(g)}">${esc(vs(g))}</span>` : ""}`;
+    const row = (s) => {
+      const key = `s${s.start}`, has = s.soc_from != null && s.soc_to != null, a = Math.round(s.soc_from), z = Math.round(s.soc_to);
+      const own = s.kwh ? Math.max(0, Math.min(1, ((s.pv_kwh || 0) + (s.bat_kwh || 0)) / s.kwh)) : 0, lvl = has ? `${a} → ${z} %` : "";
+      const cost = `${s.noprice_kwh ? "≥ " : ""}${this._money(s.cost_eur || 0)}`;
+      const head = `<span class="vd"><b>${esc(f.date(s.start, { weekday: "short", day: "numeric", month: "numeric" }))}</b> <span class="mu">${esc(`${f.hm(s.start)}–${s.cur ? "" : f.hm(s.end || s.start)}`)}</span>`
+        + (s.cur ? ` <span class="xlive">${esc(t(f.drawing ? "x.sess.live" : "x.sess.paused"))}</span>` : "") + (s.other ? ` <span class="xlive oth">${esc(t("x.other.name"))}</span>` : "")
+        + (own >= 0.005 ? ` <span class="vown">${esc(`${f.pct(own)} ${t("evl.own")}`)}</span>` : "")
+        + `<small>${esc([f.kwh(s.kwh || 0), lvl].filter(Boolean).join(" · "))}</small></span>`;
+      const bar = soc ? `<span class="vlv vw">${has ? `<span>${esc(lvl)}</span><i aria-hidden="true"><i style="left:${a}%;width:${Math.max(1, z - a)}%"></i></i>` : ""}</span>` : "";
+      let more = "";
+      if (open.has(key)) {
+        const mix = [["pv", "n.sun", s.pv_kwh], ["bat", "n.bat", s.bat_kwh], ["grid", "n.grid", s.grid_kwh]].filter((x) => x[2] >= 0.005 * s.kwh && x[2] > 0.005), sum = mix.reduce((n, x) => n + x[2], 0);
+        const facts = [[t("v2.evDur"), s.minutes >= 0.5 ? this._dur(Math.round(s.minutes)) : ""],
+          [t("v2.evMode"), s.mode === "hand" ? t("evl.hand") : s.mode ? t(`sched.st.${s.mode}`) : ""],
+          [t("sched.goal"), s.goal == null ? "" : t(s.reached ? "v2.evGoalOk" : "v2.evGoalNo", { p: s.goal, got: z })],
+          [t("v2.evPrice"), s.ct_kwh == null ? "" : f.ct(s.ct_kwh)],
+          [t("v2.evTemp"), s.temp_c == null ? "" : `${(Math.round(s.temp_c) || 0).toLocaleString(f.lc)} °C`]].filter((x) => x[1]);
+        more = `<div class="vdet">${facts.map(([k, v]) => `<span>${esc(k)}<b>${esc(v)}</b></span>`).join("")}`
+          + (mix.length ? `<span>${esc(t("v2.evFrom"))}<b class="vmix">${mix.map(([c, k, v]) => `<span><i style="--c:var(--${c})"></i>${esc(`${t(k)} ${f.pct(v / sum)}`)}</span>`).join("")}</b></span>` : "") + "</div>";
+      }
+      return `<li>${btn(key, head + bar + nums(s.kwh || 0, s.ct_kwh, cost, s.gain_eur), s.cur ? " cur" : "")}${more}</li>`;
+    };
+    const groups = new Map(), byMonth = ["year", "all"].includes(this._evq?.unit) && all.length > 10;
+    for (const s of all) { const k = byMonth ? this._haDate(s.start).slice(0, 7) : ""; groups.has(k) ? groups.get(k).push(s) : groups.set(k, [s]); }
+    let out = "", first = true;
+    for (const [k, list] of groups) {
+      if (first) {
+        const cut = list.length > 10 && !this._evAll ? 8 : list.length;
+        out += list.slice(0, cut).map(row).join("");
+        if (cut < list.length) out += `<li><button type="button" class="vmore" data-evl="more">${esc(t("v2.evRest", { n: list.length - cut }))}</button></li>`;
+        first = false;
+        continue;
+      }
+      const add = (n) => list.reduce((x, s) => x + (s[n] || 0), 0), kwh = add("kwh"), cost = add("cost_eur"), isOpen = open.has(`m${k}`);
+      const name = f.date(list[0].start, { month: "long", ...(k.startsWith(year) ? {} : { year: "numeric" }) });
+      out += `<li class="vmon">${btn(`m${k}`, `<span class="vd"><b>${esc(name)}</b> <span class="mu">${esc(t("evl.count", { n: list.length }))}</span><small>${esc(f.kwh(kwh))}</small></span>${soc ? '<span class="vw"></span>' : ""}`
+        + nums(kwh, kwh ? cost / kwh * 100 : null, `${add("noprice_kwh") ? "≥ " : ""}${this._money(cost)}`, list.some((s) => s.gain_eur != null) ? add("gain_eur") : null))}${isOpen ? `<ul>${list.map(row).join("")}</ul>` : ""}</li>`;
+    }
+    const lab = `<div class="vr vlab" aria-hidden="true"><span>${esc(t("v2.evWhen"))}</span>${soc ? `<span>${esc(t("v2.evSoc"))}</span>` : ""}<span class="vn">${esc(t("v2.evKwh"))}</span><span class="vn">${esc(t("v2.evPer"))}</span><span class="vn">${esc(t("evl.cost"))}</span>${gain ? `<span class="vn">${esc(t("v2.evVs"))}</span>` : ""}<span></span></div>`;
+    return `${this._evListHead(r)}<div class="vt${soc ? "" : " nosoc"}${gain ? "" : " nogain"}">${lab}<ul>${out}</ul></div>`;
   }
 
   // Before the detail frame moves the focus back: the quick links have to be there again.

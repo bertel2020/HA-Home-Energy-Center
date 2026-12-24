@@ -21,7 +21,10 @@
   - Netzbezug oder Einspeisung, Kosten und „Autarkie heute“ stehen als gleich breite Kennzahlen in einer Reihe mit Verbrauch, Photovoltaik und Speicher; der Satz und die Chips darüber entfallen
   - Auf dem Handy bleiben es Verbrauch, Photovoltaik und Speicher
   - Die gewählte Stunde („Jetzt, live“) steht als Schild an ihrem Balken; ein Klick darauf führt zurück zu jetzt
-- **V2: CSV-Export der Ladungen** steht als kleiner Knopf „CSV“ in der Zeile „Ladungen“; ein Menü fragt nach „Dieser Zeitraum“ oder „Alle Ladungen“
+- **V2: Ladungen im Reiter Auto übersichtlicher**
+  - Tabelle mit einer Zeile je Ladung: Ladestand, Energie, Preis je kWh, Kosten und der Vergleich mit Sofortladen; ein Klick zeigt Dauer, Strategie, Ziel, Außentemperatur und Herkunft
+  - In „Jahr“ und „Gesamt“ stehen ältere Monate als Zeile mit Summe und lassen sich aufklappen
+  - Der CSV-Export ist ein kleiner Knopf in der Zeile „Ladungen“; ein Menü fragt nach „Dieser Zeitraum“ oder „Alle Ladungen“
 - **Planen aufgeräumt**
   - Empfehlungen stehen in einer Zeile mit kürzerem Text und der wichtigsten Zahl; „+1“ öffnet die übrigen in derselben Karte
   - Die Karte mit dem Satz über den Kacheln entfällt; die Zahlen stehen in den Kacheln

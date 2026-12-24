@@ -4640,32 +4640,36 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         marks: ax.map((i) => ({ i, label: short(bars[i].start), mid: true })), key: "evp",
         tip: (i) => `${long(bars[i].start)}${bars[i].cost ? `, ${this._money(bars[i].cost)}` : ""}`,
       });
-      // The period's charges, newest first; a long list folds after six.
-      const list = this._evAll ? r.sessions : r.sessions.slice(0, 6);
-      const mode = (k) => (k === "hand" ? t("evl.hand") : k ? t(`sched.st.${k}`) : "");
-      html += `${this._evListHead(r)}<ul class="evl">${list.map((s) => {
-        const sh = s.kwh ? Math.max(0, Math.min(1, ((s.pv_kwh || 0) + (s.bat_kwh || 0)) / s.kwh)) : 0;
-        // Where it came from, as the period's bar: sun, home battery, grid.
-        const mix = [["pv", s.pv_kwh], ["bat", s.bat_kwh], ["grid", s.grid_kwh]].filter((x) => x[1] > 0.005), mixT = mix.reduce((a, x) => a + x[1], 0);
-        const when = `${date(s.start, { weekday: "short", day: "numeric", month: "numeric" })}, ${hm(s.start)}–${s.cur ? "" : hm(s.end || s.start)}`;
-        // The time it charged, pauses left out, so it can be shorter than start to end.
-        const sub = [s.minutes >= 0.5 ? t("evl.dur", { d: this._dur(Math.round(s.minutes)) }) : "",
-          s.soc_from != null && s.soc_to != null ? `${Math.round(s.soc_from)} → ${Math.round(s.soc_to)} %` : "", mode(s.mode),
-          s.temp_c != null ? `${(Math.round(s.temp_c) || 0).toLocaleString(lc)} °C` : ""].filter(Boolean).join(" · ");
-        // What became of the plan: the goal, and against charging right away.
-        const g = s.gain_eur;
-        const auto = [s.goal != null ? t(s.reached ? "evl.goalOk" : "evl.goalNo", { p: s.goal, got: Math.round(s.soc_to) }) : "",
-          g == null ? "" : Math.abs(g) < 0.005 ? t("evl.gainSame") : t(g > 0 ? "evl.gainUp" : "evl.gainDown", { x: this._money(Math.abs(g)) })].filter(Boolean).join(" · ");
-        return `<li><span><b>${esc(when)}${s.cur ? ` <span class="xlive">${esc(t(drawing ? "x.sess.live" : "x.sess.paused"))}</span>` : ""}${s.other ? ` <span class="xlive oth">${esc(t("x.other.name"))}</span>` : ""}</b>${sub ? `<small>${esc(sub)}</small>` : ""}${auto ? `<small class="evauto">${esc(auto)}</small>` : ""}</span>`
-          + `<span class="evbar" role="img" aria-label="${esc(mix.map(([c, v]) => `${t(c === "pv" ? "n.sun" : `n.${c}`)} ${pct(v / mixT)}`).join(", ") || `${t("evl.ownL")} ${pct(sh)}`)}">${mix.map(([c, v]) => `<i style="flex:${(v / mixT).toFixed(4)};--c:var(--${c})"></i>`).join("")}</span>`
-          + `<span class="evn"><b>${esc(kwh(s.kwh || 0))}</b><small>${esc(pct(sh))} ${esc(t("evl.own"))}</small></span>`
-          + `<span class="evn"><b>${s.noprice_kwh ? "≥ " : ""}${esc(this._money(s.cost_eur || 0))}</b><small>${esc(ct(s.ct_kwh))}</small></span></li>`;
-      }).join("")}</ul>`
-        + (r.sessions.length > 6 && !this._evAll ? `<p class="evcsv"><button type="button" class="btn" data-evl="more">${esc(t("evl.more", { n: r.sessions.length }))}</button></p>` : "");
+      html += this._evList(r, { lc, pct, ct, kwh, date, hm, drawing });
       if (m.noprice_kwh >= 0.05) html += `<p class="rest">${esc(t("evl.noPriceNote"))}</p>`;
     }
     html += this._evListFoot(r);
     this._put(box, html);
+  }
+
+  // The period's charges, newest first; a long list folds after six. V2 shows them as a table.
+  _evList(r, { lc, pct, ct, kwh, date, hm, drawing }) {
+    const list = this._evAll ? r.sessions : r.sessions.slice(0, 6);
+    const mode = (k) => (k === "hand" ? t("evl.hand") : k ? t(`sched.st.${k}`) : "");
+    return `${this._evListHead(r)}<ul class="evl">${list.map((s) => {
+      const sh = s.kwh ? Math.max(0, Math.min(1, ((s.pv_kwh || 0) + (s.bat_kwh || 0)) / s.kwh)) : 0;
+      // Where it came from, as the period's bar: sun, home battery, grid.
+      const mix = [["pv", s.pv_kwh], ["bat", s.bat_kwh], ["grid", s.grid_kwh]].filter((x) => x[1] > 0.005), mixT = mix.reduce((a, x) => a + x[1], 0);
+      const when = `${date(s.start, { weekday: "short", day: "numeric", month: "numeric" })}, ${hm(s.start)}–${s.cur ? "" : hm(s.end || s.start)}`;
+      // The time it charged, pauses left out, so it can be shorter than start to end.
+      const sub = [s.minutes >= 0.5 ? t("evl.dur", { d: this._dur(Math.round(s.minutes)) }) : "",
+        s.soc_from != null && s.soc_to != null ? `${Math.round(s.soc_from)} → ${Math.round(s.soc_to)} %` : "", mode(s.mode),
+        s.temp_c != null ? `${(Math.round(s.temp_c) || 0).toLocaleString(lc)} °C` : ""].filter(Boolean).join(" · ");
+      // What became of the plan: the goal, and against charging right away.
+      const g = s.gain_eur;
+      const auto = [s.goal != null ? t(s.reached ? "evl.goalOk" : "evl.goalNo", { p: s.goal, got: Math.round(s.soc_to) }) : "",
+        g == null ? "" : Math.abs(g) < 0.005 ? t("evl.gainSame") : t(g > 0 ? "evl.gainUp" : "evl.gainDown", { x: this._money(Math.abs(g)) })].filter(Boolean).join(" · ");
+      return `<li><span><b>${esc(when)}${s.cur ? ` <span class="xlive">${esc(t(drawing ? "x.sess.live" : "x.sess.paused"))}</span>` : ""}${s.other ? ` <span class="xlive oth">${esc(t("x.other.name"))}</span>` : ""}</b>${sub ? `<small>${esc(sub)}</small>` : ""}${auto ? `<small class="evauto">${esc(auto)}</small>` : ""}</span>`
+        + `<span class="evbar" role="img" aria-label="${esc(mix.map(([c, v]) => `${t(c === "pv" ? "n.sun" : `n.${c}`)} ${pct(v / mixT)}`).join(", ") || `${t("evl.ownL")} ${pct(sh)}`)}">${mix.map(([c, v]) => `<i style="flex:${(v / mixT).toFixed(4)};--c:var(--${c})"></i>`).join("")}</span>`
+        + `<span class="evn"><b>${esc(kwh(s.kwh || 0))}</b><small>${esc(pct(sh))} ${esc(t("evl.own"))}</small></span>`
+        + `<span class="evn"><b>${s.noprice_kwh ? "≥ " : ""}${esc(this._money(s.cost_eur || 0))}</b><small>${esc(ct(s.ct_kwh))}</small></span></li>`;
+    }).join("")}</ul>`
+      + (r.sessions.length > 6 && !this._evAll ? `<p class="evcsv"><button type="button" class="btn" data-evl="more">${esc(t("evl.more", { n: r.sessions.length }))}</button></p>` : "");
   }
 
   // Heading above and export below the list of charges; the V2 design puts the export into the heading.
