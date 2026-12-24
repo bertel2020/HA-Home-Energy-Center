@@ -6,7 +6,7 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SECTION_IDS }, { t, setLang, setCurrency, setZone, getCurrency, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }] =
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SETTINGS_SEG, pageSeg, segPage, pageName }, { t, setLang, setCurrency, setZone, getCurrency, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }] =
   await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js"), mod("tiles.js"), mod("drawer.js"), mod("look-v2.js"), mod("palette.js")]);
 
 const PAUSE_KEY = "home-energy-center-trains-paused";
@@ -683,7 +683,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   set route(route) {
     this._route = route;
     // Own pages of the tile view have two parts: /seite/<name>.
-    const [, first = "", page = ""] = (route?.path || "").split("/"), seg = first === "seite" && page ? `${first}/${page}` : first, tab = this._segTab(seg);
+    const [, first = "", page = ""] = (route?.path || "").split("/"), seg = (first === "seite" || first === SETTINGS_SEG) && page ? `${first}/${page}` : first, tab = first === SETTINGS_SEG ? first : this._segTab(seg);
     const known = [...TABS.map((t) => t[0]), "einstellungen"];
     // /home-energy-center/fluss: the overview without navigation, for wall tablets.
     this._kioskRoute = seg === "fluss";
@@ -1100,11 +1100,10 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const $ = (id) => this.shadowRoot.getElementById(id);
     wirePopovers(this.shadowRoot, signal);
     this._wireHover();
-    // How the Home Energy Center looks on this device, shown at the end of the settings page.
+    // How the Home Energy Center looks on this device: its own settings page.
     const look = Object.assign(document.createElement("section"), { className: "card look" });
     const scheme = this._scheme();
-    // Built like the settings cards below it: icon head, then the choice.
-    look.innerHTML = `<details class="lookd"><summary class="shead" style="--c:var(--accent)"><span class="sic">${uiIcon("palette", 18)}</span><h3 id="lookh">${esc(t("scheme.title"))}</h3>${uiIcon("chev", 18)}</summary>`
+    look.innerHTML = `<div class="shead" style="--c:var(--accent)"><span class="sic">${uiIcon("palette", 18)}</span><h3 id="lookh">${esc(t("scheme.title"))}</h3></div>`
       // Each choice with its name on the left, as in the settings cards; one note for all three.
       + `<div class="lookb"><span class="ll" id="lookd">${esc(t("v2.design"))}</span><div class="seg" role="group" aria-labelledby="lookd">${["classic", "v2"].map((k) => `<button type="button" data-design="${k}" aria-pressed="${(k === "v2") === this._v2}">${esc(t(`v2.d.${k}`))}</button>`).join("")}</div><p>${esc(t("v2.note"))}</p></div>`
       + `<div class="lookb"><span class="ll" id="lookl">${esc(t("layout.title"))}</span><div class="seg" role="group" aria-labelledby="lookl">${["tabs", "tiles"].map((k) => `<button type="button" data-layout="${k}" aria-pressed="${k === this._layout}">${esc(t(`layout.${k}`))}</button>`).join("")}</div><p>${esc(t("layout.note"))}</p></div>`
@@ -1115,7 +1114,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       + `<div class="lookb"><span class="ll" id="lookcv">${esc(t("carv.title"))}</span><div class="seg" role="group" aria-labelledby="lookcv">${["full", "compact"].map((v) => `<button type="button" data-carv="${v}" aria-pressed="${(v === "compact") === this._carCompact}">${esc(t(`carv.${v}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"><span class="ll" id="lookc">${esc(t("scheme.colors"))}</span><div class="seg" role="group" aria-labelledby="lookc">${SCHEMES.map((k) => `<button type="button" data-scheme="${k}" aria-pressed="${k === scheme}">${esc(t(`scheme.${k}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"><span class="ll" id="looks">${esc(t("look.title"))}</span><div class="seg" role="group" aria-labelledby="looks">${LOOKS.map((k) => `<button type="button" data-look="${k}" aria-pressed="${k === this._look()}">${esc(t(`look.${k}`))}</button>`).join("")}</div><p>${esc(t("look.note"))}</p></div>`
-      + `<div class="lookb"><span class="ll" id="lookm">${esc(t("scheme.mode"))}</span><div class="seg" role="group" aria-labelledby="lookm">${MODES_LOOK.map((k) => `<button type="button" data-mode-look="${k}" aria-pressed="${k === this._mode()}">${esc(t(`scheme.m.${k}`))}</button>`).join("")}</div><p>${esc(t("scheme.note"))}</p></div></details>`;
+      + `<div class="lookb"><span class="ll" id="lookm">${esc(t("scheme.mode"))}</span><div class="seg" role="group" aria-labelledby="lookm">${MODES_LOOK.map((k) => `<button type="button" data-mode-look="${k}" aria-pressed="${k === this._mode()}">${esc(t(`scheme.m.${k}`))}</button>`).join("")}</div><p>${esc(t("scheme.note"))}</p></div>`;
     look.addEventListener("click", (e) => {
       const press = (attr, on) => look.querySelectorAll(`[${attr}]`).forEach((x) => x.setAttribute("aria-pressed", x === on));
       const ly = e.target.closest("[data-layout]");
@@ -1181,7 +1180,11 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     });
     this._settings?.away(); // a rebuild (another language) keeps unsaved changes
     this._settings = new SettingsView($("se"), {
-      top: look,
+      top: look, logo: LOGO("ec-logo-ab"),
+      // The page in the address, the way to another one, and the panel's own address.
+      page: () => segPage(this._seg || ""), go: (id) => this._go(SETTINGS_SEG, pageSeg(id)),
+      base: () => this._route?.prefix || location.pathname.split("/").slice(0, 2).join("/"),
+      lookSum: () => [t(`v2.d.${this._v2 ? "v2" : "classic"}`), t(`layout.${this._layout}`), t(`scheme.m.${this._mode()}`)].join(", "),
       hass: () => this._hass, icon, t, toast: (text, bad) => this._toast(text, bad), signal,
       global: (...x) => this._global(...x),
       // A group's symbol: what its name says, otherwise that of its first device.
@@ -1294,7 +1297,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       }
       else if (a === "dw-close") this._dwClose();
       else if (a === "hm-car" || a === "hm-mode") this._hmCarAct(a, b.dataset.k, b.dataset.wb);
-      else if (a === "dw-set") { e.preventDefault(); this._go("einstellungen"); this._settings.openSection(b.dataset.k); }
+      else if (a === "dw-set") { e.preventDefault(); this._go(SETTINGS_SEG, pageSeg(b.dataset.k)); }
       else if (a === "nopen") {
         this._notices(false);
         const tab = b.dataset.k.startsWith("tab:") && b.dataset.k.slice(4);
@@ -1306,7 +1309,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       }
       else if (a === "sheetback") { this._sheetK = this._sheetTrail.pop(); this._renderSheet(); this.shadowRoot.querySelector(".sheet .sbd").scrollTop = 0; this.shadowRoot.querySelector(`.sheet [data-act=${this._sheetTrail.length ? "sheetback" : "close"}]`)?.focus({ preventScroll: true }); }
       else if (a === "station") { if (b.closest(".sheet") && this._sheetK) (this._sheetTrail ??= []).push(this._sheetK); this._sheetK = b.dataset.k; this._renderSheet(); this.shadowRoot.querySelector(".sheet .sbd").scrollTop = 0; this.shadowRoot.querySelector(".sheet [data-act=close]")?.focus({ preventScroll: true }); }
-      else if (a === "editgroup") { this._go("einstellungen"); this._settings.openGroup(b.dataset.g); }
+      else if (a === "editgroup") { this._go(SETTINGS_SEG, pageSeg("loads")); this._settings.openGroup(b.dataset.g); }
       else if (a === "notices") { e.stopPropagation(); this._notices(true); }
       else if (a === "bview" && this._dwKey()) this._dwOpen(b.dataset.k === "tariff" ? "tariff" : "bilanz");
       else if (a === "bview") { this._bview = b.dataset.k; this._renderPeriod(); this.shadowRoot.getElementById("bi").scrollIntoView({ block: "start" }); }
@@ -1739,6 +1742,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       $("msg").hidden = true;
       for (const id of ["hm", "ov", "pl", "au", "bi"]) $(id).hidden = true;
       this._dwSync();
+      this._settings.sync();
       return;
     }
     if (this._error) {
@@ -2247,7 +2251,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       if (tab === "auto" && !d?.ev) continue;
       out.push({ group: "pages", label: t(name), icon: uiIcon(ic, 17), run: () => this._go(tab) });
     }
-    if (admin) for (const id of SECTION_IDS) out.push({ group: "pages", label: t(`set.sec.${id}`), sub: t("settings"), icon: uiIcon("gear", 17), searchOnly: true, run: () => { this._settings.openSection(id); this._go("einstellungen"); this._settings._openSec(); } });
+    for (const id of this._settings.pages) out.push({ group: "pages", label: pageName(t, id), sub: t("settings"), icon: uiIcon("gear", 17), searchOnly: true, run: () => this._go(SETTINGS_SEG, pageSeg(id)) });
     const act = (key, icon, run, extra = {}) => out.push({ group: "actions", label: t(`pal.a.${key}`), icon: uiIcon(icon, 17), run, ...extra });
     act("notices", "bell", () => this._notices(true));
     if (document.fullscreenEnabled) act("full", "expand", () => this._toggleFull());

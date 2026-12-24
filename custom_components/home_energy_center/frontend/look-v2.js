@@ -74,7 +74,7 @@ nav.links{gap:28px}.nl{font-size:15px}.nl svg{width:19px;height:19px}
 #car:not(.cmp) .xtab[aria-selected=true],.per .view button[aria-pressed=true]{color:var(--accent);border:0;background:var(--surface);border-radius:10px}
 #car:not(.cmp) .xtab{border:0}.per .view{border:1px solid var(--rule)}
 .set .st-grid{gap:12px}.set .st-sec button[data-tile]{box-shadow:none;border-radius:13px;background:var(--surface-alt)}
-.set .st-sec button[data-tile]:hover{border-color:var(--accent)}.set [data-jump]{border-radius:9px}
+.set .st-sec button[data-tile]:hover{border-color:var(--accent)}
 :where(.vbutton,.vmetric):focus-visible{outline:2px solid var(--accent)}
 @container(max-width:719px){.hflow{grid-template-columns:minmax(0,1fr) auto;gap:8px}.hflow .hhub{display:grid;width:97px;height:97px}.hflow>div:last-child{grid-column:1/-1}.hflow .hfr{min-height:36px}.hflow .hfr .sp{width:22%}}
 @media(max-width:760px){:host{--r:15px}header{padding-inline:5px 12px}.brand svg{width:28px;height:28px}.bnav .nl{font-size:12px}.card.flow,.card:not(.flow),.ht{padding:13px}
@@ -111,13 +111,6 @@ nav.links{gap:28px}.nl{font-size:15px}.nl svg{width:19px;height:19px}
 .vtiles:before{content:attr(data-title);font-weight:620;font-size:19px;letter-spacing:-.02em}
 @media(max-width:760px){.vtiles:before{display:none}}
 @media(min-width:1050px){
-#se .set:not(.st-indlg){max-width:1220px;grid-template-columns:226px minmax(0,1fr);align-items:start;gap:18px}
-#se .set:not(.st-indlg)>*{grid-column:2}
-#se .set:not(.st-indlg)>.intro{grid-column:1/-1}
-#se .set:not(.st-indlg)>.jump{grid-column:1;grid-row:2/span 12;position:sticky;top:calc(var(--hec-head) + 10px);overflow:auto;max-height:calc(100vh - var(--hec-head) - 30px);display:flex;flex-direction:column;mask-image:none;background:var(--surface);padding:10px;border-radius:var(--r);border:1px solid var(--rule);margin:0;gap:3px}
-#se .jump [data-jump]{border:0;min-height:43px;justify-content:flex-start;font-size:14px;font-weight:510;color:var(--mute)}
-#se .jump [data-jump]:hover,#se .jump [data-jump].vactive{background:var(--accent-soft);color:var(--accent)}
-#se .set>section,#se .set .lookslot{scroll-margin-top:calc(var(--hec-head) + 10px)}
 #se .st-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 .set .st-tile>i{height:0}.set .st-tile .st-body{padding:13px;gap:11px}.set .st-head b{font-size:14px}.set .st-add{background:var(--surface)!important}
@@ -219,24 +212,6 @@ export const v2Look = (Base) => class extends Base {
     root.append(style);
     root.addEventListener("click", (e) => this._v2Click(e), { signal: x.ac.signal });
 
-    // Settings: the section in view is marked in the navigation at the side.
-    const nav = () => this._v2Nav();
-    root.addEventListener("click", (e) => {
-      const b = e.target.closest("#se [data-jump]");
-      if (!b) return;
-      x.jump = b.dataset.jump;
-      x.jumpY = null;
-      // Where the jump has ended; any scroll away from there, by whatever means, lets go of the entry.
-      clearTimeout(x.settle);
-      x.settle = setTimeout(() => { x.jumpY = window.scrollY; }, 900);
-      nav();
-    }, { signal: x.ac.signal });
-    x.mo = new MutationObserver(nav);
-    x.mo.observe(q("#se"), { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
-    window.addEventListener("scroll", () => {
-      if (x.jumpY != null && Math.abs(window.scrollY - x.jumpY) > 4) x.jump = x.jumpY = null;
-      nav();
-    }, { passive: true, signal: x.ac.signal });
     window.addEventListener("resize", () => this._v2Queue(), { signal: x.ac.signal });
     this.setAttribute("design", "v2");
     this._v2Queue();
@@ -248,7 +223,6 @@ export const v2Look = (Base) => class extends Base {
     this._vx = null;
     const root = this.shadowRoot;
     x.ac.abort();
-    x.mo.disconnect();
     const tl = root.getElementById("tl"), flow = root.querySelector(".card.flow");
     if (tl && flow && tl.parentNode !== flow) flow.append(tl);
     if (x.time) { this._stopPlay(); this._idx = null; }
@@ -361,7 +335,6 @@ export const v2Look = (Base) => class extends Base {
     if (!tiles) x.time = false;
     else if (!atHome) this._stopPlay();
     this._v2Bars();
-    if (this._tab !== "einstellungen") x.jump = x.jumpY = null;
     x.car.hidden = !this._data.ev;
     x.travel.hidden = !this._hist;
     x.travel.setAttribute("aria-pressed", x.time);
@@ -375,7 +348,6 @@ export const v2Look = (Base) => class extends Base {
     for (const b of x.views.children) b.setAttribute("aria-pressed", String(this._view === b.dataset.arg));
     if (!tiles && atHome) this._v2Metrics();
     this._v2Decorate();
-    this._v2Nav();
   }
 
   _v2Metrics() {
@@ -437,13 +409,5 @@ export const v2Look = (Base) => class extends Base {
     key.append(make("span", "", t("v2.measured")));
     if (series.fc != null) key.append(make("span", "", t("bat.forecast")));
     (plot.nextElementSibling?.classList.contains("axis") ? plot.nextElementSibling : plot).after(key, row);
-  }
-
-  _v2Nav() {
-    if (!this._vx || this._tab !== "einstellungen") return;
-    const root = this.shadowRoot, items = [...root.querySelectorAll("#se [data-jump]")];
-    const at = (b) => (root.querySelector(`#sec-${b.dataset.jump}`) || root.querySelector("#se .look, #se .lookslot"))?.getBoundingClientRect().top;
-    const here = items.find((b) => b.dataset.jump === this._vx.jump) || items.filter((b) => at(b) < 170).at(-1) || items[0];
-    for (const b of items) b.classList.toggle("vactive", b === here);
   }
 };

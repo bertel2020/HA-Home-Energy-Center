@@ -4,6 +4,13 @@
 
 ### Geändert
 
+- **Einstellungen neu gegliedert**
+  - Jeder Bereich ist eine eigene Seite mit eigener Adresse; links steht eine Leiste mit den Gruppen „Energie“, „Geräte“ und „Allgemein“ statt der Chips
+  - Auf dem Handy eine Liste: je Seite steht dabei, was eingerichtet ist, und „Prüfen“, wo etwas fehlt; „‹ Einstellungen“ führt zurück
+  - Ungespeicherte Änderungen bleiben beim Seitenwechsel erhalten; lehnt Speichern einen Wert ab, öffnet sich die Seite mit dem Fehler
+  - „Darstellung“ ist eine eigene Seite und nicht mehr eingeklappt
+  - Neu: „Hilfe und Info“ mit Version, Anleitung, Neuerungen und Fehlermeldung, dazu „Integration ↗“
+  - Die Suche findet auch „Darstellung“, „Zeitarchiv“ und „Hilfe und Info“
 - **Planen aufgeräumt**
   - Die Karte mit dem Satz über den Kacheln entfällt; die Zahlen stehen in den Kacheln
   - Der Hinweis „kaum Sonnenüberschuss“ entfällt

@@ -6,6 +6,7 @@
 const { esc, info, uiIcon, morph } = await import(new URL(`./ui.js${new URL(import.meta.url).search}`, import.meta.url));
 const { getCurrency, clockText } = await import(new URL(`./i18n.js${new URL(import.meta.url).search}`, import.meta.url));
 const { ArchiveCard, ARCHIVE_STYLE } = await import(new URL(`./archive.js${new URL(import.meta.url).search}`, import.meta.url));
+const { ABOUT_STYLE, aboutPage } = await import(new URL(`./about.js${new URL(import.meta.url).search}`, import.meta.url));
 const { ForecastTile, FORECAST_STYLE } = await import(new URL(`./forecast.js${new URL(import.meta.url).search}`, import.meta.url));
 
 // Fees are in Home Assistant's currency; the price units (ct/kWh) stay as they are.
@@ -396,7 +397,20 @@ const SECTIONS = [
 ];
 // The cards of the page; the sections that go into another one share its card.
 const CARDS = SECTIONS.filter((s) => !s.into);
-export const SECTION_IDS = CARDS.map((s) => s.id);
+// The pages behind the gear: address, and the group each stands in. "integration" is only a link.
+const PAGES = [
+  ["energy", [["grid", "haus"], ["sun", "pv"], ["balcony", "balkon"], ["tariff", "tarif"]]],
+  ["devices", [["car", "auto"], ["loads", "verbraucher"], ["switched", "schalten"], ["appliances", "startfenster"]]],
+  ["app", [["look", "darstellung"], ["archive", "zeitarchiv"], ["integration"], ["help", "hilfe"]]],
+];
+export const SETTINGS_SEG = "einstellungen";
+const PATHS = Object.fromEntries(PAGES.flatMap(([, list]) => list).filter(([, path]) => path));
+const PAGE_IDS = Object.keys(PATHS);
+const EVERYONE = ["look", "help"]; // the rest is for admins
+// The address of a page, or of the section inside another one's (the battery is on the sun's).
+export const pageSeg = (id) => { const p = PATHS[SECTIONS.find((s) => s.id === id)?.into || id]; return p ? `${SETTINGS_SEG}/${p}` : SETTINGS_SEG; };
+export const segPage = (seg) => PAGE_IDS.find((id) => pageSeg(id) === seg) || "";
+export const pageName = (t, id) => (id === "archive" ? "Zeitarchiv" : t(CARDS.some((s) => s.id === id) ? `set.sec.${id}` : `set.page.${id}`));
 // Power roles that feed the balance: one sensor may hold only one of them.
 const METER_KEYS = ["grid_import_energy", "grid_export_energy", "battery_charge_energy", "battery_discharge_energy", "balcony_charge_energy", "balcony_discharge_energy"];
 const ROLES = ["grid_power", "house_power", "pv_power", "battery_power", "balcony_pv", "balcony_power", "ev_power", "consumers"];
@@ -416,14 +430,33 @@ export const SETTINGS_STYLE = `
 .set .intro{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:0}
 .set .intro h2{margin:0;font-size:22px;font-weight:650}
 .set .intro p{margin:0;font-size:14px;color:var(--mute)}.set .intro p.gap{color:var(--warnc)}
-/* Jump bar: one button per card, sticky under the header; a dot marks a card with a gap. */
-.set .jump{position:sticky;top:var(--hec-head,var(--header-height,56px));z-index:3;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -4px;padding:8px 4px;background:var(--page)}
-.set .jump::-webkit-scrollbar{display:none}.set .jump.more{mask-image:linear-gradient(90deg,#000 calc(100% - 44px),transparent)}
-.set .jump button{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:99px;border:1px solid var(--rule);background:var(--surface);color:var(--mute);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
-.set .jump button:hover{border-color:var(--rule-strong);color:var(--ink)}
-.set .jump button[aria-current=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.set .jump i{width:7px;height:7px;border-radius:50%;background:var(--warnc)}
-.set>section,.set .lookslot,.set>.look{scroll-margin-top:calc(var(--hec-head,var(--header-height,56px)) + 60px)}
+/* The pages: a grouped list at the side; a dot marks one with a gap. */
+.set:not(.st-indlg){max-width:1160px;grid-template-columns:232px minmax(0,1fr);grid-template-rows:auto 1fr auto;gap:16px 22px}
+.set:not(.st-indlg)>*{grid-column:2}.stn{align-self:start;position:sticky;top:calc(var(--hec-head,var(--header-height,56px)) + 14px);max-height:calc(100vh - var(--hec-head,var(--header-height,56px)) - 28px);overflow-y:auto;display:flex;flex-direction:column;gap:12px}
+.set:not(.st-indlg)>.sthd{grid-column:1/-1;display:grid;gap:16px}
+.set:not(.st-indlg)>.stn{grid-column:1;grid-row:2/span 2}
+.set:not(.st-indlg)>.stc{grid-row:2}.set:not(.st-indlg)>.savebar{grid-row:3}
+.stn section+section{border-top:1px solid var(--rule);padding-top:12px}
+.stn h3{margin:0;padding:4px 12px 6px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink)}
+.stn a{box-sizing:border-box;display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 12px;border-radius:10px;color:var(--mute);font-size:14.5px;text-decoration:none}
+.stn a:hover{background:var(--accent-soft);color:var(--ink)}
+.stn a>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.stn a small,.stn a>svg,.stback,.stn .chp{display:none}
+.stn a>i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--warnc)}
+.stn a[aria-current=page],.stn.index a.first{background:var(--accent);color:var(--accent-ink);font-weight:500}.stn a[aria-current=page]>i,.stn.index a.first>i{background:currentColor}
+.stc{min-width:0;display:grid;gap:16px;align-content:start}.stc h3:focus{outline:none}
+/* Narrow: the list of pages with what each is set to, or one page with the way back. */
+:host([compact]) .set:not(.st-indlg){grid-template-columns:minmax(0,1fr);grid-template-rows:none;gap:16px}
+:host([compact]) .set:not(.st-indlg)>*{grid-column:1;grid-row:auto}
+:host([compact]) .set>.stn.index~.stc,:host([compact]) .set>.stn:not(.index),:host([compact]) .set:has(>.stn:not(.index))>.sthd{display:none}
+:host([compact]) .stn{position:static;max-height:none;overflow:visible;gap:16px}
+:host([compact]) .stn section,:host([compact]) .stn section+section{padding:0;border:1px solid var(--rule);border-radius:14px;background:var(--surface);overflow:hidden}
+:host([compact]) .stn h3{padding:12px 16px 6px}
+:host([compact]) .stn a,:host([compact]) .stn.index a.first{min-height:58px;padding:8px 14px 8px 16px;border-radius:0;border-top:1px solid var(--rule);background:none;color:var(--ink);font-size:15px;font-weight:500}
+:host([compact]) .stn a small{display:block;margin-top:1px;font-size:13px;font-weight:400;color:var(--mute)}
+:host([compact]) .stn a>svg{display:block;flex:none;color:var(--faint);transform:rotate(-90deg)}:host([compact]) .stn a>i{display:none}
+:host([compact]) .stn .chp{display:block;flex:none;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;color:var(--warnc);background:color-mix(in srgb,var(--warnc) 14%,transparent)}
+:host([compact]) .stback{display:inline-flex;align-items:center;justify-self:start;min-height:44px;margin:-8px 0 -8px;color:var(--accent);font-weight:600;font-size:15px;text-decoration:none}
 .set .card.sug{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:14px 16px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--rule));background:var(--accent-soft)}
 .set .sug .sic{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--surface);color:var(--accent)}
 .set .sug>div{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:2px}
@@ -537,10 +570,6 @@ dialog.set-dlg::backdrop{background:rgba(0,0,0,.35)}
 .st-df{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:10px 16px;border-top:1px solid var(--rule)}
 .st-df .st-rm{margin-right:auto}
 .st-df .st-ask{flex:1 1 100%;margin:0 0 2px;font-size:13px;color:var(--ink)}
-.lookd>summary{list-style:none;cursor:pointer;border-bottom:0}
-.lookd>summary::-webkit-details-marker{display:none}
-.lookd[open]>summary{border-bottom:1px solid var(--rule)}
-.lookd>summary>svg{color:var(--faint);transition:transform .2s}.lookd[open]>summary>svg{transform:rotate(180deg)}
 .set .fields{display:grid;gap:14px}
 .set .f{min-width:0;display:flex;flex-direction:column;gap:6px}
 .set .fl{display:flex;align-items:center;gap:2px;font-size:13px;font-weight:600;color:var(--mute);min-height:20px}
@@ -641,8 +670,8 @@ dialog.set-dlg::backdrop{background:rgba(0,0,0,.35)}
 .savebar .btn:not(.primary){background:transparent;color:var(--page)}
 .savebar .btn:not(.primary):hover{background:rgba(127,127,127,.25)}
 .set .ro{padding:16px 18px;color:var(--mute)}
-@media(prefers-reduced-motion:reduce){.sw i,.sw i::after,.lookd>summary>svg{transition:none}}
-${ARCHIVE_STYLE}${FORECAST_STYLE}`;
+@media(prefers-reduced-motion:reduce){.sw i,.sw i::after{transition:none}}
+${ARCHIVE_STYLE}${ABOUT_STYLE}${FORECAST_STYLE}`;
 
 export class SettingsView {
   /**
@@ -803,7 +832,8 @@ export class SettingsView {
   get _locale() { return this.hass?.locale?.language || this.hass?.language || "de"; }
 
   async load() {
-    if (!this.hass?.user?.is_admin) { this.render(); return; }
+    this._loadVersion();
+    if (!this._admin) { this.render(); return; }
     try {
       const r = await this.hass.callWS({ type: "home_energy_center/config" });
       const before = this.saved;
@@ -898,29 +928,84 @@ export class SettingsView {
     }
   }
 
-  // The line under the title and the jump bar: what is missing, and where.
+  // The line under the title: what is missing, and where.
   _intro() {
-    const t = this.t, gaps = SECTIONS.map((s) => [s, this._sum(s)]).filter(([, [, gap]]) => gap).map(([s, [txt]]) => `${t(`set.sec.${s.id}`)}: ${txt}`);
-    return `<h2>${esc(t("settings"))}</h2><p${gaps.length ? ' class="gap"' : ""}>${esc(gaps.length ? t("set.status.gaps", { list: gaps.join("; ") }) : t("set.status.ok"))}</p>`;
+    const t = this.t, title = `<h2>${esc(t("settings"))}</h2>`;
+    if (!this._admin) return `${title}<p>${esc(t("set.adminOnly"))}</p>`;
+    if (!this.draft) return title;
+    const gaps = SECTIONS.map((s) => [s, this._sum(s)]).filter(([, [, gap]]) => gap).map(([s, [txt]]) => `${t(`set.sec.${s.id}`)}: ${txt}`);
+    return `${title}<p${gaps.length ? ' class="gap"' : ""}>${esc(gaps.length ? t("set.status.gaps", { list: gaps.join("; ") }) : t("set.status.ok"))}</p>`;
   }
 
-  _jump() {
-    const t = this.t, jump = [...CARDS.map((s) => [s.id, t(`set.sec.${s.id}`), [s, ...SECTIONS.filter((x) => x.into === s.id)].some((x) => this._sum(x)[1])]), ...(this.archive.shown ? [["archive", "Zeitarchiv", false]] : []), ...(this.ctx.top ? [["look", t("set.jump.look"), false]] : [])];
-    return jump.map(([id, name, gap]) => `<button type="button" data-jump="${id}">${gap ? `<i aria-hidden="true"></i>` : ""}${esc(name)}${gap ? `<span class="sr">, ${esc(t("set.jump.gap"))}</span>` : ""}</button>`).join("");
+  get _admin() { return !!this.hass?.user?.is_admin; }
+
+  // The pages this user gets, in their groups; Zeitarchiv only where it is set up.
+  _groupsOfPages() {
+    return PAGES.map(([g, list]) => [g, list.map(([id]) => id).filter((id) => (this._admin ? id !== "archive" || this.archive.shown : EVERYONE.includes(id)))]).filter(([, list]) => list.length);
   }
+
+  get pages() { return this._groupsOfPages().flatMap(([, list]) => list).filter((id) => PATHS[id]); }
+
+  // The page in the address; "" is the list, beside which a wide window shows the first page.
+  get _at() { const id = this.ctx.page(); return id && (this._admin || EVERYONE.includes(id)) ? id : ""; }
+  get _first() { return this._groupsOfPages()[0][1][0]; }
+  get _open() { return this._at || this._first; }
+
+  // [text, gap] of a page: the sections sharing it, the gap first, else what is set up.
+  _pageSum(s) {
+    const sums = [s, ...SECTIONS.filter((x) => x.into === s.id)].map((x) => this._sum(x)), none = this.t("set.sum.optional");
+    if (s.id === "car") for (const id of this._draft.wb_list || []) sums.push(this._as(id, () => this._sum(s)));
+    const gap = sums.find(([, g]) => g);
+    if (gap) return gap;
+    return [[...new Set(sums.map(([x]) => x).filter((x) => x !== none))].join(", ") || this.t("set.none"), false];
+  }
+
+  _nav() {
+    const t = this.t, base = this.ctx.base(), at = this._at, first = this._first;
+    const row = (id) => {
+      const s = CARDS.find((x) => x.id === id), ext = id === "integration";
+      const [txt, gap] = s ? (this.draft ? this._pageSum(s) : ["", false]) : [ext ? t("set.page.integrationSub") : id === "archive" ? this.archive.summary : id === "look" ? this.ctx.lookSum() : this._version ? t("ab.version", { v: this._version }) : t("ab.help"), false];
+      return `<a href="${ext ? "/config/integrations/integration/home_energy_center" : `${esc(base)}/${pageSeg(id)}`}"${ext ? "" : ` data-page="${id}"`}${id === first ? ' class="first"' : ""}${id === at ? ' aria-current="page"' : ""}><span>${esc(pageName(t, id))}${ext ? " ↗" : ""}<small>${esc(txt)}</small></span>`
+        + `${gap ? `<i aria-hidden="true"></i><b class="chp" aria-hidden="true">${esc(t("set.check1"))}</b><span class="sr">, ${esc(t("set.gap"))}</span>` : ""}${uiIcon("chev", 18)}</a>`;
+    };
+    return this._groupsOfPages().map(([g, list]) => `<section aria-labelledby="sn-${g}"><h3 id="sn-${g}">${esc(t(`set.nav.${g}`))}</h3>${list.map(row).join("")}</section>`).join("");
+  }
+
+  // Called with every update of the panel: another page in the address is drawn and starts at its top.
+  sync() {
+    const was = this._shownPage, at = this._at;
+    if (was == null || was === at || !this.page.querySelector(".stn")) return;
+    const inside = this.page.contains(this.host.getRootNode().activeElement);
+    this._renderPage();
+    window.scrollTo(0, 0);
+    if (!inside) return;
+    // The entry in the side list, or on a phone the page's heading and, back in the list, the row it came from.
+    const link = this.page.querySelector(`[data-page="${at || was}"]`), el = link?.offsetParent ? link : this.page.querySelector(".stc h3");
+    el?.focus({ preventScroll: true });
+    if (!at) el?.scrollIntoView({ block: "nearest" });
+  }
+
+  async _loadVersion() {
+    if (this._version) return;
+    try { this._version = (await this.hass.callWS({ type: "manifest/get", integration: "home_energy_center" })).version; } catch { return; }
+    if (this._open === "help" && !this.dlg) this._renderPage(); else this._drawNav();
+  }
+
+  _drawNav() { const nav = this.page.querySelector(".stn"); if (nav) this._as(null, () => morph(nav, this._nav())); }
 
   // New readings: the tiles change in place, so focus, clicks and scroll stay.
   _refresh() { this._as(null, () => this._refresh1()); }
 
   _refresh1() {
-    if (!this.draft || this.dlg || this.busy || !this.page.querySelector(".st-sec")) return;
+    if (!this.draft || this.dlg || this.busy || !this.page.querySelector(".stn")) return;
     morph(this.page.querySelector(".intro"), this._intro());
-    morph(this.page.querySelector(".jump"), this._jump());
-    this._followJump();
+    morph(this.page.querySelector(".stn"), this._nav());
     const box = document.createElement("template");
     for (const s of CARDS) {
+      const el = this.page.querySelector(`#sec-${s.id}`);
+      if (!el) continue;
       box.innerHTML = this._section(s);
-      morph(this.page.querySelector(`#sec-${s.id}`), box.content.firstElementChild.innerHTML);
+      morph(el, box.content.firstElementChild.innerHTML);
     }
     for (const id of this.draft.wb_list || []) {
       const el = this.page.querySelector(`#sec-car-${id}`);
@@ -955,71 +1040,23 @@ export class SettingsView {
   _renderPage() { this._as(null, () => this._renderPage1()); }
 
   _renderPage1() {
-    const h = this.page, t = this.t;
-    const note = (text) => { h.innerHTML = `<div class="set"><div class="card ro">${esc(text)}</div></div>`; };
-    if (!this.hass?.user?.is_admin) {
-      // How it looks on this device is everyone's choice; the rest is for admins.
-      note(t("set.adminOnly"));
-      if (this.ctx.top) h.querySelector(".set").append(this.ctx.top);
-      return;
-    }
-    if (this.loadError) return note(t("set.loadFail", { e: this.loadError }));
-    if (!this.draft) return note(t("set.loading"));
+    const h = this.page, t = this.t, at = this._at, open = this._open, s = CARDS.find((x) => x.id === open);
+    const note = (text) => `<div class="card ro">${esc(text)}</div>`;
+    let body = "";
+    if (s) body = this.loadError ? note(t("set.loadFail", { e: this.loadError })) : !this.draft ? note(t("set.loading")) : this._section(s) + (s.id === "car" ? this._boxSections() : "");
+    else if (open === "help") body = aboutPage(t, this.ctx.logo, [this._version && t("ab.version", { v: this._version }), this.hass?.config?.version && `Home Assistant ${this.hass.config.version}`]);
+    const bar = this.draft && (this.dirty || this.busy);
     h.innerHTML = `<div class="set">
-      <div class="intro">${this._intro()}</div>
-      <nav class="jump" aria-label="${esc(t("set.jump"))}">${this._jump()}</nav>
-      ${this._suggestCard()}
-      ${CARDS.map((s) => this._section(s) + (s.id === "car" ? this._boxSections() : "")).join("")}
-      <div class="zaslot"></div>
-      <div class="lookslot"></div>
-      ${this.dirty || this.busy ? `<div class="savebar" role="region" aria-label="${esc(t("set.unsaved"))}"><span>${esc(t(this.busy ? "set.saving" : "set.unsaved"))}<small style="display:block;opacity:.75;font-size:12px">${esc(t("set.saveHint"))}</small></span><button type="button" class="btn" data-act="reset"${this.busy ? " disabled" : ""}>${esc(t("set.discard"))}</button><button type="button" class="btn primary" data-act="save"${this.busy ? " disabled" : ""}>${uiIcon("check", 18)}${esc(t("set.save"))}</button></div>` : ""}
+      <div class="sthd"><div class="intro">${this._intro()}</div>${this.draft && (!at || at === this._first) ? this._suggestCard() : ""}</div>
+      <nav class="stn${at ? "" : " index"}" aria-label="${esc(t("settings"))}">${this._nav()}</nav>
+      <div class="stc"><a class="stback" href="${esc(this.ctx.base())}/${SETTINGS_SEG}" data-page="">‹ ${esc(t("settings"))}</a>${body}</div>
+      ${bar ? `<div class="savebar" role="region" aria-label="${esc(t("set.unsaved"))}"><span>${esc(t(this.busy ? "set.saving" : "set.unsaved"))}<small style="display:block;opacity:.75;font-size:12px">${esc(t("set.saveHint"))}</small></span><button type="button" class="btn" data-act="reset"${this.busy ? " disabled" : ""}>${esc(t("set.discard"))}</button><button type="button" class="btn primary" data-act="save"${this.busy ? " disabled" : ""}>${uiIcon("check", 18)}${esc(t("set.save"))}</button></div>` : ""}
     </div>`;
-    // Applies at once as well, and survives renders the same way.
-    h.querySelector(".zaslot").replaceWith(this.archive.el);
-    // How the Home Energy Center looks on this device: not saved with the settings, so it comes last, apart from them.
-    // It is one element that survives renders.
-    if (this.ctx.top) h.querySelector(".lookslot").replaceWith(this.ctx.top);
-    this._wireJump();
-    this._openSec();
-  }
-
-  // Where the jump bar is a strip (not V2's side list), it follows the page: the section under it is
-  // marked and its chip moved into view.
-  _followJump() {
-    const nav = this.page?.querySelector(".jump");
-    if (!nav?.offsetParent || getComputedStyle(nav).flexDirection !== "row") return;
-    // The section counts from a quarter down the view under the bar, where the eye is, not only once it touches it.
-    const under = nav.getBoundingClientRect().bottom, line = under + (window.innerHeight - under) / 4;
-    const chips = [...nav.querySelectorAll("[data-jump]")];
-    const at = (id) => (id === "look" ? this.ctx.top : this.host.querySelector(`#sec-${id}`))?.getBoundingClientRect().top;
-    // At the very end the last sections cannot reach the top any more.
-    const doc = document.documentElement, end = window.scrollY > 0 && window.scrollY + window.innerHeight >= doc.scrollHeight - 2;
-    const here = (end ? chips.at(-1) : chips.filter((b) => at(b.dataset.jump) <= line).at(-1)) || chips[0];
-    if (!here) return;
-    const moved = here.dataset.jump !== this._jumpAt;
-    this._jumpAt = here.dataset.jump;
-    for (const b of chips) if (b === here) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
-    if (!moved) return;
-    const n = nav.getBoundingClientRect(), c = here.getBoundingClientRect();
-    nav.scrollTo({ left: nav.scrollLeft + c.left - n.left - (n.width - c.width) / 2, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  }
-
-  // The jump bar fades out at its end while there is more to scroll to.
-  _wireJump() {
-    const nav = this.page.querySelector(".jump");
-    if (!nav) return;
-    const mark = () => nav.classList.toggle("more", nav.scrollWidth - nav.clientWidth - nav.scrollLeft > 4);
-    nav.addEventListener("scroll", mark, { passive: true });
-    this._jumpRo?.disconnect();
-    (this._jumpRo = new ResizeObserver(mark)).observe(nav);
-    this._jumpAc?.abort();
-    this._jumpAc = new AbortController();
-    this._jumpAt = null;
-    window.addEventListener("scroll", () => {
-      if (!nav.isConnected) this._jumpAc.abort();
-      else this._followJump();
-    }, { passive: true, capture: true, signal: this._jumpAc.signal });
-    this._followJump();
+    // Both apply at once instead of waiting to be saved: elements of their own that survive renders.
+    const own = { look: this.ctx.top, archive: this.archive.el }[open];
+    if (own) h.querySelector(".stc").append(own);
+    h.querySelector(".stc h3")?.setAttribute("tabindex", "-1");
+    this._shownPage = at;
   }
 
   // The tiles of one section.
@@ -1039,10 +1076,7 @@ export class SettingsView {
   }
 
   _section(s) {
-    const t = this.t, parts = SECTIONS.filter((x) => x.into === s.id), sums = [s, ...parts].map((x) => this._sum(x));
-    // Sections that share the card: the gap first, else what is set up; optional ones that are empty stay out of the line.
-    const none = t("set.sum.optional"), set = sums.map(([x]) => x).filter((x) => x !== none);
-    const gap = sums.find(([, g]) => g), txt = gap ? gap[0] : set.join(", ") || sums[0][0];
+    const t = this.t, parts = SECTIONS.filter((x) => x.into === s.id), [txt, gap] = s.id === "car" ? this._sum(s) : this._pageSum(s);
     // A card with a part of its own names its first part too, as the balcony card does.
     const body = (parts.length ? `<h4>${esc(t(`set.grp.${s.id}`))}</h4>` : "") + this._sectionBody(s) + parts.map((x) => `<h4>${esc(t(`set.grp.${x.id}`))}</h4><p class="st-gp">${esc(t(`set.text.${x.id}`))}</p><div class="st-part" style="--c:var(--${x.color})">${this._sectionBody(x)}</div>`).join("");
     return `<section class="card st-sec" id="sec-${s.id}" style="--c:var(--${s.color})" aria-labelledby="sh-${s.id}">`
@@ -1259,19 +1293,6 @@ export class SettingsView {
   }
 
   // Opens a group's dialog, asked for from outside the settings; waits for the settings to be there.
-  // The tiles' detail frame: scroll to a section once the page is drawn after loading (going to the
-  // settings always loads them again, and that render would undo an earlier scroll).
-  openSection(id) {
-    this._wantSec = id;
-  }
-
-  _openSec() {
-    const el = this._wantSec && this.host.querySelector(`#sec-${this._wantSec}`);
-    if (!el) return;
-    this._wantSec = null;
-    requestAnimationFrame(() => el.scrollIntoView({ block: "start" }));
-  }
-
   openGroup(gid) {
     this._wantGroup = gid;
     this._openWanted();
@@ -1871,6 +1892,9 @@ export class SettingsView {
   }
 
   _click(e) {
+    // Links carry real addresses (open in a new tab works); a plain click stays in the panel.
+    const to = e.target.closest("a[data-page]");
+    if (to && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.button) { e.preventDefault(); this.ctx.go(to.dataset.page); return; }
     const t = e.target.closest("button,li");
     if (!t) return;
     const d = t.dataset;
@@ -1986,12 +2010,6 @@ export class SettingsView {
       return;
     }
     if (d.sw) { this._set(d.sw, !this.draft[d.sw]); if (!this.draft[d.sw]) this.draft[d.sw] = false; this.render(); this.host.querySelector(`[data-sw="${d.sw}"]`)?.focus(); return; }
-    if (d.jump) {
-      const el = d.jump === "look" ? this.ctx.top : this.host.querySelector(`#sec-${d.jump}`);
-      if (d.jump === "look") el?.querySelector("details")?.setAttribute("open", "");
-      el?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
-      return;
-    }
     if (d.act === "wb-add") { this._addBox(); return; }
     if (d.act === "wb-up") { this._moveBox(d.id); return; }
     if (d.act === "wb-rm") { this._removeBox(d.id); return; }
@@ -2148,6 +2166,17 @@ export class SettingsView {
     }
   }
 
+  // The first tile with an error, on the open page or else on any other.
+  _firstBad() {
+    const box = document.createElement("template");
+    for (const s of [...CARDS].sort((a, b) => (b.id === this._open) - (a.id === this._open))) {
+      box.innerHTML = this._as(null, () => this._section(s) + (s.id === "car" ? this._boxSections() : ""));
+      const el = box.content.querySelector(".st-tile.bad");
+      if (el) return { page: s.id, tile: el.dataset.tile };
+    }
+    return null;
+  }
+
   async save() {
     // Fill defaults for visible number fields, like the server would.
     // Hidden fields (battery removed, price from a sensor) are kept, so adding the battery again
@@ -2245,8 +2274,8 @@ export class SettingsView {
       this.busy = false;
       this.render();
       // Show the first field the server refused, in its tile's dialog.
-      const bad = this.page.querySelector(".st-tile.bad");
-      if (bad && Object.keys(this.errors).length) { bad.scrollIntoView({ block: "center" }); this._show(bad.dataset.tile); }
+      const bad = Object.keys(this.errors).length && this._firstBad();
+      if (bad) { if (bad.page !== this._open) this.ctx.go(bad.page); this._show(bad.tile); }
     }
   }
 }

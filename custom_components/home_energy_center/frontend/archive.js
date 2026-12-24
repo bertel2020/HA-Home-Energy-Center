@@ -49,6 +49,12 @@ export class ArchiveCard {
 
   get shown() { return !!this.data && this.data.state !== "none"; }
 
+  // One line for the list of settings pages.
+  get summary() {
+    const t = this.ctx.t, groups = this.shown ? this._groups() : [], on = groups.reduce((a, g) => a + g.on, 0);
+    return this.data?.state === "offline" ? t("za.offline") : on ? t("za.sum", { n: on, of: groups.reduce((a, g) => a + g.have.length, 0) }) : t("za.sumNone");
+  }
+
   async load() {
     try {
       this.data = await this.ctx.hass().callWS({ type: "home_energy_center/archive" });
@@ -77,8 +83,7 @@ export class ArchiveCard {
     const t = this.ctx.t, d = this.data;
     this.el.hidden = !this.shown;
     if (!this.shown) { this.leave(); return; }
-    const groups = this._groups(), all = groups.reduce((a, g) => a + g.have.length, 0), on = groups.reduce((a, g) => a + g.on, 0);
-    const sum = d.state === "offline" ? t("za.offline") : on ? t("za.sum", { n: on, of: all }) : t("za.sumNone");
+    const groups = this._groups(), on = groups.some((g) => g.on), sum = this.summary;
     const panel = Object.values(this.ctx.hass().panels || {}).find((p) => /(^|_)zeitarchiv$/.test(p.url_path || ""));
     const open = panel ? `<a href="/${esc(panel.url_path)}">${esc(t("za.open"))}</a>` : "";
     const conf = `<a href="/config/integrations/integration/zeitarchiv">${esc(t("za.conf"))}</a>`;
