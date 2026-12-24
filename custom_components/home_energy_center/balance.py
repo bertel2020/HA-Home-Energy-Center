@@ -249,17 +249,26 @@ def year_earlier(t: datetime) -> datetime:
         return t.replace(year=t.year - 1, day=28)
 
 
-# What a period is compared by with the same one a year earlier.
+# What a period is compared by with an earlier one.
 BEFORE_KEYS = ("hours", "house_kwh", "pv_kwh", "grid_import_kwh", "net_cost_eur", "self_sufficiency")
+# Only where there is something of it: a storage, feed-in, a car.
+BEFORE_MORE = ("grid_export_kwh", "battery_out_kwh", "ev_kwh")
 SAME_COVER = 0.95  # both have to have about the same hours recorded
 
 
-def before_totals(period: dict[str, Any] | None, earlier: dict[str, Any] | None, label: str) -> dict[str, Any] | None:
-    """The same period a year earlier, if it can be compared: a half recorded one says nothing."""
+def before_totals(period: dict[str, Any] | None, earlier: dict[str, Any] | None, label: str, length: float = 1.0) -> dict[str, Any] | None:
+    """An earlier period, if it can be compared: a half recorded one says nothing.
+
+    ``length``: how long the earlier span is against this one; February is no gap beside January."""
     if not period or not earlier:
         return None
-    a, b = sorted((period["hours"], earlier["hours"]))
-    return {"label": label, **{k: earlier[k] for k in BEFORE_KEYS}} if a >= b * SAME_COVER else None
+    a, b = sorted((period["hours"] * length, earlier["hours"]))
+    if a < b * SAME_COVER:
+        return None
+    more = {k: earlier.get(k) for k in BEFORE_MORE}
+    if earlier.get("ev_without"):  # only "at least" that much
+        more["ev_kwh"] = None
+    return {"label": label, **{k: earlier[k] for k in BEFORE_KEYS}, **more}
 
 
 async def _async_span(hass: HomeAssistant, coordinator: Any, start: datetime, end: datetime, unit: str, skip: frozenset[str] = frozenset()) -> dict[str, Any] | None:
@@ -297,11 +306,30 @@ async def _async_whole(hass: HomeAssistant, coordinator: Any, longterm: View, st
     return {**whole, "series": []} if whole and unit == "month" and whole.get("archive") else whole
 
 
+async def _async_month_before(hass: HomeAssistant, coordinator: Any, longterm: View, start: datetime, end: datetime,
+                              period: dict[str, Any] | None, whole: bool) -> dict[str, Any] | None:
+    """The month before the one from ``start``; for the running one (not ``whole``) up to the same day and hour."""
+    if not period:
+        return None
+    begin = (start - timedelta(days=1)).replace(day=1)
+    to = start
+    if not whole:
+        end = end.replace(minute=0, second=0, microsecond=0)
+        to = min(start, begin + (end - start))  # the 31st has no such day in a shorter month: all of it
+        # Zeitarchiv's whole months cannot be taken up to a day.
+        if to < start and (begin < month_start(longterm.cut) or begin.strftime("%Y-%m") in longterm.fill):
+            return None
+    if to <= begin:
+        return None
+    earlier = await _async_whole(hass, coordinator, longterm, begin, to, "month")
+    return before_totals(period, earlier, begin.strftime("%Y-%m"), (to - begin) / (end - start))
+
+
 async def async_get_period(hass: HomeAssistant, coordinator: Any, longterm: View, unit: str, offset: int, balance: dict[str, Any]) -> dict[str, Any]:
-    """An earlier month or year, and the same one a year before it to compare with.
+    """An earlier month or year, and the same one a year before it to compare with; a month also the one before (``prev``).
 
     For the running one (offset 0) its totals are given, unless Zeitarchiv has months to add, and the
-    year before counts up to the same day."""
+    earlier ones count up to the same day."""
     tz, now = dt_util.get_default_time_zone(), dt_util.now()
     start, end = period_span(unit, offset, now, tz)
     if offset:
@@ -318,10 +346,11 @@ async def async_get_period(hass: HomeAssistant, coordinator: Any, longterm: View
     cut_short = not offset and to.strftime("%Y-%m") in longterm.fill and to != month_start(to.strftime("%Y-%m"))
     if period and not cut_short and (offset or year_earlier(start) >= month_start(longterm.cut)):
         before = before_totals(period, await _async_whole(hass, coordinator, longterm, year_earlier(start), to, unit), label(year_earlier(start)))
+    prev = await _async_month_before(hass, coordinator, longterm, start, end if offset else now, period, bool(offset)) if unit == "month" else None
     first = longterm.first
     return {
         "available": True, "unit": unit, "label": label(start), "period": period if offset or (period and period.get("archive")) else None,
-        "before": before, "first_month": first.strftime("%Y-%m") if first else balance.get("first_month"),
+        "before": before, **({"prev": prev} if unit == "month" else {}), "first_month": first.strftime("%Y-%m") if first else balance.get("first_month"),
         "archive": longterm.archive.state,  # offline or busy: the panel asks again soon, Zeitarchiv may add months
     }
 

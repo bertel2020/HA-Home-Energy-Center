@@ -54,6 +54,8 @@ def test_timeline_past_now_forecast_and_totals():
     assert today["battery_in_kwh"] == 0.0 and today["battery_out_kwh"] == 0.0
     assert today["self_consumption"] is None and out["totals"]["yesterday"]["self_consumption"] == 1.0
     assert out["totals"]["yesterday"]["pv_kwh"] == 0.5
+    # Up to 11 o'clock only: the sun of noon is not in it.
+    assert out["yesterday_so_far"]["hours"] == 11 and out["yesterday_so_far"]["pv_kwh"] == 0.0
     assert out["forecast"]["tomorrow_pv_kwh"] == 2.0
     assert out["missing"] == ["sensor.ev"]
 

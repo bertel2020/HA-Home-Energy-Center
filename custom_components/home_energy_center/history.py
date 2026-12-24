@@ -619,6 +619,8 @@ def build_timeline(
             "yesterday": _totals(day_entries(yesterday), price_at, feed_at, tz, pv_by(yesterday), day_entries(yesterday, shape), from_power),
             "today": _totals(day_entries(today), price_at, feed_at, tz, pv_by(today), day_entries(today, shape), from_power),
         },
+        # Yesterday up to the hour today has reached: what today is compared with.
+        "yesterday_so_far": _totals([(t, s) for t, s in day_entries(yesterday) if t.astimezone(tz).hour < now.astimezone(tz).hour], price_at, feed_at, tz),
         "forecast": {
             "today_pv_kwh": fc_kwh(today),
             **({"today_own_pv_kwh": own} if (own := own_fc_kwh(today)) is not None else {}),

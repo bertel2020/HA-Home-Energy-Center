@@ -25,6 +25,11 @@
   - Tabelle mit einer Zeile je Ladung: Ladestand, Energie, Preis je kWh, Kosten und der Vergleich mit Sofortladen; ein Klick zeigt Dauer, Strategie, Ziel, Außentemperatur und Herkunft
   - In „Jahr“ und „Gesamt“ stehen ältere Monate als Zeile mit Summe und lassen sich aufklappen
   - Der CSV-Export ist ein kleiner Knopf in der Zeile „Ladungen“; ein Menü fragt nach „Dieser Zeitraum“ oder „Alle Ladungen“
+- **Bilanz: Vergleich an den Kacheln**
+  - Jede Kachel zeigt, wie viel Prozent mehr oder weniger es ist: gegenüber dem Vortag, dem Vormonat oder dem Vorjahr
+  - Heute zählt gestern nur bis zur gleichen Stunde, im laufenden Monat und Jahr der frühere Zeitraum nur bis zum gleichen Tag
+  - Fehlen in einem der beiden Zeiträume Daten, entfällt der Vergleich; die Zeile darunter nennt, womit verglichen wird und wie sich die Stromkosten unterscheiden
+  - „Punkte mehr als im Vormonat“ vergleicht jetzt ebenfalls nur bis zum gleichen Tag
 - **Planen aufgeräumt**
   - Empfehlungen stehen in einer Zeile mit kürzerem Text und der wichtigsten Zahl; „+1“ öffnet die übrigen in derselben Karte
   - Die Karte mit dem Satz über den Kacheln entfällt; die Zahlen stehen in den Kacheln

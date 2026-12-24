@@ -37,6 +37,11 @@ def test_a_half_recorded_year_is_not_compared() -> None:
     full = {"hours": 8760, "house_kwh": 1, "pv_kwh": 1, "grid_import_kwh": 1, "net_cost_eur": 1, "self_sufficiency": 0.5}
     assert before_totals(full, {**full, "hours": 8700}, "2024")["label"] == "2024"
     assert before_totals(full, {**full, "hours": 2900}, "2024") is None
+    # February beside January: shorter, but nothing is missing.
+    jan, feb = {**full, "hours": 744}, {**full, "hours": 672}
+    assert before_totals(jan, feb, "2026-02") is None and before_totals(jan, feb, "2026-02", 28 / 31)["label"] == "2026-02"
+    # A car figure that lacks months is no figure to compare with.
+    assert before_totals(full, {**full, "ev_kwh": 5, "ev_without": ["2024-02"]}, "2024")["ev_kwh"] is None
     assert before_totals(None, full, "2024") is None and before_totals(full, None, "2024") is None
 
 
@@ -80,7 +85,16 @@ async def test_stepping_back_through_the_years(hass: HomeAssistant, freezer) -> 
     assert month["label"] == "2025-12" and len(month["period"]["series"]) == 31
     assert month["before"]["label"] == "2024-12" and month["before"]["grid_import_kwh"] == 744.0
 
+    # The month before it: December against November, February against the longer January.
+    assert month["prev"]["label"] == "2025-11" and month["prev"]["grid_import_kwh"] == 720.0
+    assert (await ask("month", -1))["prev"]["grid_import_kwh"] == 1488.0
+    # The running month: February up to the same day and hour, 9 days and 12 hours.
+    now = await ask("month")
+    assert now["prev"]["label"] == "2026-02" and now["prev"]["hours"] == 9 * 24 + 12
+    assert (await ask("month", -16))["prev"] is None  # the first month has none before it
+
     running = await ask("year")
+    assert "prev" not in running
     assert running["period"] is None and running["before"]["label"] == "2025"
     # Up to the same hour of the same day: 68 days and 12 hours.
     assert running["before"]["hours"] == 68 * 24 + 12 and running["before"]["grid_import_kwh"] == 1644.0

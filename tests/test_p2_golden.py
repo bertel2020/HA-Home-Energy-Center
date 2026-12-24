@@ -63,6 +63,7 @@ def _timeline(conf: dict, means: dict) -> dict[str, Any]:
     out = build_timeline(conf, means, {datetime(2026, 12, 9, 11, tzinfo=dt_util.UTC): 1500.0}, NOW, TZ,
                          lambda t: 0.30, lambda t: 0.08)
     out.pop("generated", None)
+    out.pop("yesterday_so_far", None)  # since the tiles compare with the day before
     for key in ("profile", "load_hits"):  # since the day kinds: which days the load profile takes, how close it came
         out["forecast"].pop(key, None)
     return out
