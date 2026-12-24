@@ -993,6 +993,23 @@ export class SettingsView {
     if (this._open === "help" && !this.dlg) this._renderPage(); else this._drawNav();
   }
 
+  // A file to attach to a bug report.
+  async _diagnostics(btn) {
+    btn.disabled = true;
+    try {
+      const r = await this.hass.callWS({ type: "home_energy_center/diagnostics" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(r, null, 2)], { type: "application/json" }));
+      a.download = `home-energy-center-${this.t("ab.diagFile")}-${r.created.slice(0, 10)}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    } catch (err) {
+      this.ctx.toast(this.t("ab.diagFail", { e: err?.message || err }), true);
+    }
+    btn.disabled = false;
+    if (btn.isConnected && !this.host.getRootNode().activeElement) btn.focus({ preventScroll: true });
+  }
+
   _drawNav() { const nav = this.page.querySelector(".stn"); if (nav) this._as(null, () => morph(nav, this._nav())); }
 
   // New readings: the tiles change in place, so focus, clicks and scroll stay.
@@ -1046,7 +1063,7 @@ export class SettingsView {
     const note = (text) => `<div class="card ro">${esc(text)}</div>`;
     let body = "";
     if (s) body = this.loadError ? note(t("set.loadFail", { e: this.loadError })) : !this.draft ? note(t("set.loading")) : this._section(s) + (s.id === "car" ? this._boxSections() : "");
-    else if (open === "help") body = aboutPage(t, this.ctx.logo, [this._version && t("ab.version", { v: this._version }), this.hass?.config?.version && `Home Assistant ${this.hass.config.version}`]);
+    else if (open === "help") body = aboutPage(t, this.ctx.logo, [this._version && t("ab.version", { v: this._version }), this.hass?.config?.version && `Home Assistant ${this.hass.config.version}`], this._admin);
     const bar = this.draft && (this.dirty || this.busy);
     h.innerHTML = `<div class="set">
       <div class="sthd"><div class="intro">${this._intro()}</div>${this.draft && (!at || at === this._first) ? this._suggestCard() : ""}</div>
@@ -1938,6 +1955,7 @@ export class SettingsView {
       this.modal.querySelector(`[data-gmove="${d.gmove}"][data-g="${d.g}"]:not([disabled])`)?.focus();
       return;
     }
+    if (d.act === "diag") { this._diagnostics(t); return; }
     if (d.act === "tf-change" || d.act === "tf-older") {
       const change = d.act === "tf-change";
       if (change) this._tariffChange(); else this._tariffOlder();

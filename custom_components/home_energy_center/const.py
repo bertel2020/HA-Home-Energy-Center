@@ -301,6 +301,7 @@ WS_ARCHIVE: Final = f"{DOMAIN}/archive"
 WS_FORECAST: Final = f"{DOMAIN}/forecast"
 WS_ARCHIVE_SET: Final = f"{DOMAIN}/archive/set"
 WS_SUGGEST: Final = f"{DOMAIN}/config/suggest"
+WS_DIAGNOSTICS: Final = f"{DOMAIN}/diagnostics"
 WS_APPLIANCE: Final = f"{DOMAIN}/appliance"
 SIGNAL_UPDATE: Final = f"{DOMAIN}_update"
 SIGNAL_COUNTERS: Final = f"{DOMAIN}_counters"  # plus the entry id: the counters have new states

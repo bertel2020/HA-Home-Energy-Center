@@ -13,9 +13,10 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.util import dt as dt_util
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.const import ATTR_DEVICE_CLASS, ATTR_UNIT_OF_MEASUREMENT
+from homeassistant.const import ATTR_DEVICE_CLASS, ATTR_UNIT_OF_MEASUREMENT, __version__ as HA_VERSION
 from homeassistant.helpers import config_validation as cv, entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.loader import async_get_integration
 
 from .archive import archive_state, set_recorded
 from .config_flow import clean, full_schema, validate
@@ -23,7 +24,7 @@ from .const import (
     CONF_WALLBOXES,
     LIMIT_SETTINGS, WS_LIMIT,
     CONF_EV_MODE_ENTITY, CONF_FORECAST_SOURCES, CONF_APPLIANCE_SETUP, CONF_PV_EXTRAS, CONF_SWITCH_DEVICES, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_ARCHIVE, WS_ARCHIVE_SET, WS_BALANCE, WS_BALANCE_DAY, WS_BALANCE_PERIOD, WS_BALANCE_YEARS, WS_CONFIG, WS_TARIFF,
-    WS_BANK, WS_CONFIG_SET, WS_HOUSE, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_FORECAST, WS_HISTORY, WS_TODAY_FINE, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST, WS_APPLIANCE,
+    WS_BANK, WS_CONFIG_SET, WS_HOUSE, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_FORECAST, WS_HISTORY, WS_TODAY_FINE, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST, WS_APPLIANCE, WS_DIAGNOSTICS,
 )
 from .coordinator.common import CALL_TIMEOUT_S
 from .history import async_dashboard_sources, async_forecast_status, async_today_fine
@@ -31,6 +32,7 @@ from .model import UNIT_FACTORS
 from .sessions import UNITS
 from .suggest import suggest
 from .counters import EUR, KWH
+from .diagnostics import async_get_config_entry_diagnostics
 
 
 @callback
@@ -58,6 +60,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_forecast)
     websocket_api.async_register_command(hass, ws_archive)
     websocket_api.async_register_command(hass, ws_archive_set)
+    websocket_api.async_register_command(hass, ws_diagnostics)
 
 
 # Which wallbox a car's command is for: none, the first one; "wb2" and so on, a further one.
@@ -583,6 +586,23 @@ def ws_archive_set(
         return
     set_recorded(hass, entry, KWH + EUR, msg["counters"])
     connection.send_result(msg["id"], archive_state(hass, entry, KWH + EUR))
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_DIAGNOSTICS})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_diagnostics(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """The same diagnostics as on Home Assistant's integration page, for a file from the panel. Admins only."""
+    if (entry := _entry(hass)) is None:
+        connection.send_error(msg["id"], "not_set_up", "Home Energy Center is not set up")
+        return
+    connection.send_result(msg["id"], {
+        "home_assistant": HA_VERSION, "version": str((await async_get_integration(hass, DOMAIN)).version),
+        "created": dt_util.utcnow().isoformat(timespec="seconds"),
+        "data": await async_get_config_entry_diagnostics(hass, entry),
+    })
 
 
 # Words that mark the main power or charge sensor of a device among several candidates.

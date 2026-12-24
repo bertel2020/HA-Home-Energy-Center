@@ -71,3 +71,26 @@ async def test_the_tariff_section_names_source_and_coverage(hass: HomeAssistant,
     got = await _download(hass_client, entry)
     assert got["tariff"]["last"] == {"state": "result", "source": "online", "hours": 8700, "total_hours": 8760}
     assert got["tariff"]["online_prices"]["hours_kept"] == 0
+
+
+async def test_the_panel_gets_the_same_file(hass: HomeAssistant, hass_ws_client) -> None:
+    entry = await _entry(hass)
+    hass.config_entries.async_update_entry(entry, options={
+        **DATA, "ev_notify": "notify.jane_phone", "report_notify": "notify.jane_phone", "ev_weather": "weather.smallville"})
+    await hass.async_block_till_done()
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": "home_energy_center/diagnostics"})
+    got = await ws.receive_json()
+    assert got["success"], got
+    got = got["result"]
+    assert got["version"] and got["home_assistant"] and got["created"]
+    assert got["data"]["state"] == "loaded" and got["data"]["mapping"]["grid_power"] == "sensor.grid"
+    assert "schedule" in got["data"] and "jane" not in str(got) and "smallville" not in str(got)
+
+
+async def test_the_file_is_for_admins_only(hass: HomeAssistant, hass_ws_client, hass_read_only_access_token) -> None:
+    await _entry(hass)
+    ws = await hass_ws_client(hass, hass_read_only_access_token)
+    await ws.send_json_auto_id({"type": "home_energy_center/diagnostics"})
+    got = await ws.receive_json()
+    assert not got["success"] and got["error"]["code"] == "unauthorized"

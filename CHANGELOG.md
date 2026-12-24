@@ -10,6 +10,7 @@
   - Ungespeicherte Änderungen bleiben beim Seitenwechsel erhalten; lehnt Speichern einen Wert ab, öffnet sich die Seite mit dem Fehler
   - „Darstellung“ ist eine eigene Seite und nicht mehr eingeklappt
   - Neu: „Hilfe und Info“ mit Version, Anleitung, Neuerungen und Fehlermeldung, dazu „Integration ↗“
+  - Dort lässt sich eine Diagnose als Datei herunterladen, für eine Fehlermeldung (nur für Administratoren); sie schwärzt jetzt auch Benachrichtigungen und Wetter
   - Die Suche findet auch „Darstellung“, „Zeitarchiv“ und „Hilfe und Info“
 - **Einheitliche Begriffe**
   - „Sonnenstrom“ statt „Solarstrom“ und „PV-Erzeugung“, „Solarprognose“ statt „Sonnenprognose“, „Solarleistung“ statt „PV-Leistung“
