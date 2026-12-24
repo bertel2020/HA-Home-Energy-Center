@@ -81,6 +81,12 @@ async def test_only_planned_runs_and_automatic_charges(hass: HomeAssistant, free
     assert [r["kwh"] for r in got["runs"]] == [1.1]
     assert len(got["cars"]) == 1 and got["cars"][0]["kwh"] == 20.0 and len(got["cars"][0]["times"]) == 2
     assert got["cars"][0]["gain_eur"] == 2.5  # 3.00 saved, 0.50 dearer
+    assert got["cars"][0]["own_kwh"] == 0.0
+    # Charged in "sun", but where the power came from is told as it was: roof and home battery are one's own.
+    co.sessions.sessions = [charge("2026-12-17T10:00:00+00:00", mode="sun", pv_kwh=3.0, bat_kwh=1.0, grid_kwh=6.0),
+                            charge("2026-12-17T12:00:00+00:00", mode="sun")]
+    assert [(c["mode"], c["kwh"], c["own_kwh"]) for c in co.day_report(DAY)["cars"]] == [("sun", 20.0, 4.0)]
+    co.sessions.sessions = [charge("2026-12-17T23:30:00+00:00")]
     # A charge that could not be compared leaves no half sum.
     assert co.day_report(date(2026, 12, 18))["cars"][0]["gain_eur"] is None
     assert co.day_report(date(2026, 1, 1)) == {"available": True, "day": "2026-01-01", "cars": [], "house": {}, "devices": [], "runs": []}

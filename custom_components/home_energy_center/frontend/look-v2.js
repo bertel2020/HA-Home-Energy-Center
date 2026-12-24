@@ -165,6 +165,7 @@ button.vr{cursor:pointer}button.vr:hover{background:color-mix(in srgb,var(--surf
 #car:not(.cmp) .xtab{min-height:40px}
 #car .xtab span{font-size:14px}
 #car .xtabs{gap:3px}
+#car:not(.cmp) .xtabs{grid-template-columns:repeat(3,minmax(min-content,1fr)) auto}
 #car .xauto.hand{line-height:1.55}
 #bi .card>.chead h3{font-size:clamp(18px,2vw,24px)}
 #bi .card .stat{padding:14px}

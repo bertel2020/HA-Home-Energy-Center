@@ -4276,9 +4276,14 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     // In one go: from when to when. With breaks: how long.
     const when = (x) => ((new Date(x.to) - new Date(x.from)) / 6e4 <= x.minutes * 1.1 + 2 ? t("auto.at", { x: from(x.from, x.to) }) : this._dur(x.minutes));
     const kwh = (v) => this._kwh(v, v < 10 ? 1 : 0), h = r.house, out = [];
+    // "Sun" also charges from the grid when there is none: then the mode and where the power came from.
+    const carWhy = (c) => {
+      const own = c.kwh ? Math.round(c.own_kwh / c.kwh * 100) : 0;
+      return c.mode !== "sun" || own >= 90 ? why(c.mode) : own ? t("auto.sunPart", { p: own }) : t("auto.sunGrid");
+    };
     for (const c of r.cars) {
       const gain = c.gain_eur == null || Math.abs(c.gain_eur) < 0.01 ? "" : t(c.gain_eur > 0 ? "auto.saved" : "auto.dearer", { x: this._money(Math.abs(c.gain_eur)) });
-      out.push(t("auto.car", { name: c.name || t("n.car"), at: t("auto.at", { x: c.times.map(([a, b]) => from(a, b)).join(", ") }), why: why(c.mode), kwh: kwh(c.kwh) }) + gain);
+      out.push(t("auto.car", { name: c.name || t("n.car"), at: t("auto.at", { x: c.times.map(([a, b]) => from(a, b)).join(", ") }), why: carWhy(c), kwh: kwh(c.kwh) }) + gain);
     }
     if (h.charge) out.push(t("auto.charge", { at: when(h.charge), kwh: h.charge.kwh ? kwh(h.charge.kwh) : "" }));
     if (h.hold) out.push(t("auto.hold", { at: when(h.hold) }));

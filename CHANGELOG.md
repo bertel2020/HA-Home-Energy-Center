@@ -60,6 +60,7 @@
   - Planen: Die kleinen farbigen Beschriftungen im Diagramm sind besser lesbar, hell und dunkel; die Farben der Balken bleiben
   - Monats- und Tagesnamen stehen unter ihren Balken (Bilanz, Ladevorgänge)
   - Planen: Der höchste Preis verdeckt das Wort „Preis“ nicht mehr
+  - Auto: „Einstellungen“ ist auf schmalen Handys nicht mehr abgeschnitten
   - Stunden der Wärmepumpe als Spanne („18–20 Uhr“), „1 Punkt weniger“ und „0 °C“ statt „-0 °C“
   - Auf dem Handy erklärt die Legende der Abfahrten nur noch, was dort zu sehen ist
   - V2: Die zweite Zeile der Verbraucher (Gerätegruppen, Autos) nutzt die ganze Kachelbreite und wird nicht mehr abgeschnitten

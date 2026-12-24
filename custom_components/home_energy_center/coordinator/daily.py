@@ -89,9 +89,11 @@ class DailyMixin:
             for s in box.sessions.sessions:
                 if s.get("mode") not in SMART or s.get("other") or dt_util.as_local(datetime.fromisoformat(s["start"])).date() != day:
                     continue
-                x = by_mode.setdefault(s["mode"], {"name": name, "mode": s["mode"], "times": [], "kwh": 0.0, "gain_eur": 0.0})
+                x = by_mode.setdefault(s["mode"], {"name": name, "mode": s["mode"], "times": [], "kwh": 0.0, "own_kwh": 0.0, "gain_eur": 0.0})
                 x["times"].append([s["start"], s.get("end") or s["start"]])
                 x["kwh"] = round(x["kwh"] + s["kwh"], 2)
+                # From the roof or the home battery: without sun, "sun" charges in the cheapest hours.
+                x["own_kwh"] = round(x["own_kwh"] + s.get("pv_kwh", 0.0) + s.get("bat_kwh", 0.0), 2)
                 gain = saved(s)
                 # One charge without a comparison: no sum, which would pass for all of them.
                 x["gain_eur"] = None if gain is None or x["gain_eur"] is None else round(x["gain_eur"] + gain, 2)
