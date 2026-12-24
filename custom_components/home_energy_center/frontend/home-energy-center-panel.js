@@ -2493,7 +2493,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const stats = (list) => `<div class="stats">${list.filter(Boolean).join("")}</div>`;
     const kwh = (v) => this._kwh(v, v < 100 ? 1 : 0);
     const chart = (item, opts = {}) => this._bars(rows.map((r) => ({ sun: 0, bat: 0, grid: 0, exp: 0, fc: false, ...item(r) })),
-      { axis: x.axis.map(label), key: "ahsheet", tip: label, ...opts });
+      { marks: x.axis.map((i) => ({ i, label: label(i), mid: true })), key: "ahsheet", tip: label, ...opts });
     // The strongest hour, day or month, and the mean of them.
     const figures = (key) => {
       const best = rows.reduce((a, r, i) => ((r[key] || 0) > (a < 0 ? 0 : rows[a][key]) ? i : a), -1);
@@ -2682,10 +2682,14 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   _pvFigures(d, id, value, peak, series) {
     const fc = this._hist?.forecast, p = d.sources.pv.find((x) => x.id === id) || {}, live = !d.hour;
     const counted = this._hist?.pv_yield?.[id], sofar = counted?.today ?? this._todayKwh(series);
+    // The forecast is the sum of all systems: this one's part only when the rest is known.
+    const others = d.sources.pv.filter((x) => x.id !== id);
+    const roofFc = fc?.today_pv_kwh == null || p.own || others.some((x) => !x.own) ? null
+      : !others.length ? fc.today_pv_kwh : fc.today_own_pv_kwh != null ? Math.max(0, fc.today_pv_kwh - fc.today_own_pv_kwh) : null;
     const strings = live ? (p.strings || []).filter((x) => x.w != null) : [], top = Math.max(0, ...strings.map((x) => x.w));
     return (live && p.fault ? `<p class="sub pvfault">${uiIcon("warn", 16)} ${esc(t("sh.pvFault", { s: p.fault.state === "on" ? p.fault.name : p.fault.state }))}</p>` : "")
       + (live && p.status ? `<p class="sub">${esc(t("sh.pvStatus", { s: p.status }))}</p>` : "")
-      + `<div class="stats">${peak > 0 ? this._stat(t("sh.peakToday"), this._fmt(peak)) : ""}${sofar != null ? this._stat(t("sh.soFar"), this._kwh(sofar)) : ""}${counted ? this._stat(t("sh.month"), this._kwh(counted.month, 0)) : ""}${p.peak_kw && live && value != null ? this._stat(t("sh.load"), `${Math.round((value / (p.peak_kw * 1000)) * 100)} %`, t("sh.ofPeak", { v: p.peak_kw.toLocaleString(this._lang) })) : ""}${p.peak_kw && sofar != null ? this._stat(t("sh.specific"), `${(sofar / p.peak_kw).toLocaleString(this._lang, { maximumFractionDigits: 2 })} kWh/kWp`) : ""}${fc?.today_pv_kwh != null && !p.own && d.sources.pv.filter((x) => !x.own).length === 1 ? this._stat(t("sh.fcToday"), this._kwh(fc.today_pv_kwh)) : ""}</div>`
+      + `<div class="stats">${peak > 0 ? this._stat(t("sh.peakToday"), this._fmt(peak)) : ""}${sofar != null ? this._stat(t("sh.soFar"), this._kwh(sofar), t("sh.untilNow")) : ""}${counted ? this._stat(t("sh.month"), this._kwh(counted.month, 0)) : ""}${p.peak_kw && live && value != null ? this._stat(t("sh.load"), `${Math.round((value / (p.peak_kw * 1000)) * 100)} %`, t("sh.ofPeak", { v: p.peak_kw.toLocaleString(this._lang) })) : ""}${p.peak_kw && sofar != null ? this._stat(t("sh.specific"), `${(sofar / p.peak_kw).toLocaleString(this._lang, { maximumFractionDigits: 2 })} kWh/kWp`) : ""}${roofFc != null ? this._stat(t("sh.fcToday"), this._kwh(roofFc)) : ""}</div>`
       + (strings.length ? `<h4>${esc(t("sh.strings"))}</h4><div class="stats">${strings.map((x) => this._stat(x.name, this._fmt(x.w), "", "", { c: "pv", bar: [["pv", top > 0 ? Math.max(0, x.w) / top : 0]] })).join("")}</div>` : "");
   }
 
@@ -3820,7 +3824,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       // SG-Ready: what state it is in and why, and the hours of today it is raised or blocked in.
       // Its lists hold tomorrow's hours too (for the plan): here those of today.
       const today = (list) => (list || []).filter((x) => this._sameDay(new Date(x), new Date()));
-      const hours = (list) => list.slice(0, 8).map(hm).join(", ");
+      const hours = (list) => this._hourSpans(list);
       const state = !p.on ? t("house.hp.offText") : t(`house.hp.s${p.state}`) + (p.why ? ` ${t(`house.hp.why.${p.why}`)}` : "");
       html += `<div class="bank">${head("house.hp.title", p.on)}<p>${esc(state)}</p>`
         + (p.on && today(p.cheap).length ? `<p>${esc(t("house.hp.cheap", { list: hours(today(p.cheap)) }))}</p>` : "")
@@ -4388,7 +4392,13 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         // At any width: a name starting in the left corner would cover the scale maximum.
         return `<span class="bdl ${b.cls}${up ? " up" : ""}${!i && c < 0.18 ? " crn" : ""}${c < 0.12 ? " s" : c > 0.88 ? " e" : ""}" style="left:${(c * 100).toFixed(2)}%" aria-hidden="true">${esc(b.label)}</span>`;
       }).join("")
-      + (marks ? `<div class="axis pos">${marks.map((m) => `<span class="${m.i / n > 0.9 ? "e" : m.i === 0 ? "s" : ""}" style="left:${(m.i / n * 100).toFixed(2)}%">${esc(m.label)}</span>`).join("")}</div>`
+      + (marks ? `<div class="axis pos">${marks.map((m) => {
+        // mid: a bar's own label, centred under it. At an edge with narrow bars the text stays inside.
+        const x = m.mid ? (m.i + 0.5) / n : m.i / n, tight = !m.mid || n > 12;
+        const cls = tight && x > 0.9 ? "e" : tight && (m.mid ? x < 0.1 : m.i === 0) ? "s" : "";
+        const at = !m.mid ? x : cls === "e" ? (m.i + 1) / n : cls === "s" ? m.i / n : x;
+        return `<span class="${cls}" style="left:${(at * 100).toFixed(2)}%">${esc(m.label)}</span>`;
+      }).join("")}</div>`
         : `<div class="axis">${axis.map((a) => `<span>${esc(a)}</span>`).join("")}</div>`)
       + `<div class="mixl">${legend.map(([c, k, raw]) => `<span><i style="--c:var(--${c})"></i>${esc(raw ? k : t(k))}</span>`).join("")}${path ? `<span class="pvll"><i></i>${esc(t("chart.pvPower"))}</span>` : ""}${lpath ? `<span class="pvll lo"><i></i>${esc(t("chart.poorDay"))}</span>` : ""}${fcl}</div></div>`;
   }
@@ -4622,7 +4632,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         year: (s) => date(s, { month: "short" }), all: long }[q.unit];
       const ax = n === 1 ? [0] : q.unit === "week" || n <= 3 ? bars.map((_, i) => i) : [0, Math.floor((n - 1) / 2), n - 1];
       html += this._bars(bars.map((b) => ({ sun: b.pv, bat: b.bat, grid: b.grid, exp: 0, fc: false })), {
-        axis: ax.map((i) => short(bars[i].start)), key: "evp",
+        marks: ax.map((i) => ({ i, label: short(bars[i].start), mid: true })), key: "evp",
         tip: (i) => `${long(bars[i].start)}${bars[i].cost ? `, ${this._money(bars[i].cost)}` : ""}`,
       });
       // The period's charges, newest first; a long list folds after six.
@@ -4636,7 +4646,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         // The time it charged, pauses left out, so it can be shorter than start to end.
         const sub = [s.minutes >= 0.5 ? t("evl.dur", { d: this._dur(Math.round(s.minutes)) }) : "",
           s.soc_from != null && s.soc_to != null ? `${Math.round(s.soc_from)} → ${Math.round(s.soc_to)} %` : "", mode(s.mode),
-          s.temp_c != null ? `${s.temp_c.toLocaleString(lc, { maximumFractionDigits: 0 })} °C` : ""].filter(Boolean).join(" · ");
+          s.temp_c != null ? `${(Math.round(s.temp_c) || 0).toLocaleString(lc)} °C` : ""].filter(Boolean).join(" · ");
         // What became of the plan: the goal, and against charging right away.
         const g = s.gain_eur;
         const auto = [s.goal != null ? t(s.reached ? "evl.goalOk" : "evl.goalNo", { p: s.goal, got: Math.round(s.soc_to) }) : "",
@@ -5141,7 +5151,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       const keys = Array.from({ length: days }, (_, i) => `${ml}-${String(i + 1).padStart(2, "0")}`);
       const items = keys.map((k) => byK.get(k) || null), first = items.findIndex(has);
       return {
-        items, axis: [keys[0], keys[Math.floor(days / 2)], keys[days - 1]].map(dayLabel), tip: (i) => dayLabel(keys[i]),
+        items, marks: [0, Math.floor(days / 2), days - 1].map((i) => ({ i, label: dayLabel(keys[i]), mid: true })), tip: (i) => dayLabel(keys[i]),
         fut: ml === ym ? now.getDate() : days, since: first > 0 ? dayLabel(keys[first]) : null,
       };
     };
@@ -5161,7 +5171,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         const mon = (k, f) => new Date(`${k}-01T12:00:00`).toLocaleDateString(lang, { month: f });
         v = {
           items: keys.map((k) => byK.get(k) || null), tip: (i) => mon(keys[i], "long"),
-          axis: (keys.length > 2 ? [keys[0], keys[Math.floor((keys.length - 1) / 2)], keys[keys.length - 1]] : keys).map((k) => mon(k, "short")),
+          marks: (keys.length > 2 ? [0, Math.floor((keys.length - 1) / 2), keys.length - 1] : keys.map((_, i) => i)).map((i) => ({ i, label: mon(keys[i], "short"), mid: true })),
           fut: y === now.getFullYear() ? now.getMonth() + 1 - (m0 - 1) : keys.length,
           since: m0 > 1 ? new Date(`${keys[0]}-01T12:00:00`).toLocaleDateString(lang, { month: "long", year: "numeric" }) : null,
         };
@@ -5175,7 +5185,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     if (p.from_power_hours) exact.push(t("bal.fromPower", { n: p.from_power_hours }));
     if (p.guard_hours) exact.push(t("bal.guard", { n: p.guard_hours }));
     const n = v.items.length;
-    const chart = this._bars(v.items, { axis: v.axis, tip: v.tip, key: "bal", bands: v.fut < n ? [{ a: v.fut, z: n, cls: "fut" }] : [] });
+    const chart = this._bars(v.items, { marks: v.marks, tip: v.tip, key: "bal", bands: v.fut < n ? [{ a: v.fut, z: n, cls: "fut" }] : [] });
     const note = t("bal.note") + (b.dynamic_configured ? t("bal.noteDyn") : "") + exact.map((x) => `<br><br>${esc(x)}`).join("");
     this._put(box, `<div class="chead">${this._balTitle(head, sub)}${info(note, t("bal.how"))}</div>`
       + chart + `<div class="stats" aria-label="${esc(name(label))}">${stats}</div>` + this._beforeHtml(p, before, name) + sourceLine(p.archive, lang) + counterLine(running ? p.source || b.source : p.source, lang));

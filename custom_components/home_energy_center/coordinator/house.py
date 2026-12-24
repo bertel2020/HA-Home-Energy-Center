@@ -17,7 +17,7 @@ from ..const import (
     DEFAULT_BATTERY_RESERVE, DEFAULT_BATTERY_SPREAD_CT, DEFAULT_DEVICE_MIN_OFF, DEFAULT_DEVICE_MIN_ON,
 )
 from ..charger import IDLE_W
-from ..homecontrol import Car, Device, HomeHour, allocate, lock_wanted, plan_grid_charge, plan_hold
+from ..homecontrol import Car, Device, HomeHour, allocate, lock_wanted, plan_charge_and_hold, plan_grid_charge, plan_hold
 from .common import CALL_TIMEOUT_S, _LOGGER
 
 # A lock stays this long after the reason for it is gone, so a car that pauses does not flap it.
@@ -253,12 +253,17 @@ class HouseMixin:
             "spread": float(c.get(CONF_BATTERY_SPREAD, DEFAULT_BATTERY_SPREAD_CT)) / 100,
         }
         add = [0.0] * len(ahead)
-        if c.get(CONF_BATTERY_GRID_CHARGE):
-            add = plan_grid_charge(ahead, charge_w=float(c.get(CONF_BATTERY_CHARGE_POWER, DEFAULT_BATTERY_CHARGE_POWER)), **common)
+        held: list[bool] = []
+        power = float(c.get(CONF_BATTERY_CHARGE_POWER, DEFAULT_BATTERY_CHARGE_POWER))
+        if c.get(CONF_BATTERY_GRID_CHARGE) and hold:
+            add, held = plan_charge_and_hold(ahead, charge_w=power, **common)
+        elif c.get(CONF_BATTERY_GRID_CHARGE):
+            add = plan_grid_charge(ahead, charge_w=power, **common)
+        elif hold:
+            held = plan_hold(ahead, add, **common)
         plan = [{"t": t, "wh": round(wh), "price": round(h.price, 4)} for t, h, wh in zip(times, ahead, add) if wh > 0]
         hour = now.replace(minute=0, second=0, microsecond=0)
         held_for = None
-        held = plan_hold(ahead, add, **common) if hold and ahead else []
         if held and datetime.fromisoformat(times[0]) <= hour and held[0]:
             held_for = times[held.index(False)] if False in held else None
         # For the forecast: the hours it keeps the charge in, and what it charges from the grid.

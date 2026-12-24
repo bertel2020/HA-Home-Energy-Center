@@ -10,6 +10,22 @@
   - Bei festem Preis gibt es keine „günstigste“ und „teuerste Zeit“ mehr (bisher nach Börsenpreis); die Sensoren bleiben unverändert
   - Ein Name links über dem Diagramm verdeckt den Skalenwert nicht mehr
 
+### Behoben
+
+- **Hausakku: Laden und Aufheben werden zusammen geplant**
+  - Darf der Akku seine Ladung aufheben, lädt er in den günstigsten Stunden und nicht erst direkt vor den teuren
+  - Ohne Aufheben (Schalter aus oder keine Sperre eingerichtet) bleibt der Plan wie bisher
+- **„Als Nächstes“**
+  - Nennt auch das Netzladen des Hausakkus und die Sperrstunden der Wärmepumpe
+  - Sonnenüberschuss endet mit seiner letzten Stunde, nicht mehr nach 24 Stunden
+- **Auto:** Ein halbes Prozent unter dem Ziel gilt überall als erreicht; der Satz dazu steht nur noch einmal da
+- **Photovoltaik-Fenster:** „Prognose heute“ zählt die Balkonmodule nicht mehr zum Dach; ist ihr Anteil unbekannt, entfällt der Wert
+- **Darstellung**
+  - Monats- und Tagesnamen stehen unter ihren Balken (Bilanz, Ladevorgänge)
+  - Stunden der Wärmepumpe als Spanne („18–20 Uhr“), „1 Punkt weniger“ und „0 °C“ statt „-0 °C“
+  - Auf dem Handy erklärt die Legende der Abfahrten nur noch, was dort zu sehen ist
+  - V2: Der Text unter einer Gerätegruppe wird nicht mehr abgeschnitten
+
 ### Neu
 
 - **Feinere Kurven im Detailfenster**

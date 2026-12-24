@@ -593,6 +593,13 @@ def build_timeline(
         vals = [forecast_wh[t] for t in _hours(day, (day + timedelta(days=1)).replace(tzinfo=tz)) if t in forecast_wh]
         return round(sum(vals) / 1000, 2) if vals else None
 
+    def own_fc_kwh(day: datetime) -> float | None:
+        """The balcony modules' part of ``fc_kwh``; None when it is not known for the whole day."""
+        sun = [t for t in _hours(day, (day + timedelta(days=1)).replace(tzinfo=tz)) if forecast_wh.get(t, 0.0) > 0]
+        if not bank_fc or not sun or any(t not in bank_fc for t in sun):
+            return None
+        return round(sum(min(forecast_wh[t], bank_fc[t]) for t in sun) / 1000, 2)
+
     def left_kwh() -> float | None:
         """The sun still to come today: the rest of the running hour and the hours after it."""
         ahead = [(t, forecast_wh[t]) for t in _hours(current.astimezone(tz), (today + timedelta(days=1)).replace(tzinfo=tz)) if t in forecast_wh]
@@ -614,6 +621,7 @@ def build_timeline(
         },
         "forecast": {
             "today_pv_kwh": fc_kwh(today),
+            **({"today_own_pv_kwh": own} if (own := own_fc_kwh(today)) is not None else {}),
             "tomorrow_pv_kwh": fc_kwh(tomorrow),
             "left_pv_kwh": left_kwh(),
             "has_solar_forecast": bool(forecast_wh),

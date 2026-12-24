@@ -198,3 +198,8 @@ def test_a_storage_charged_first_takes_its_modules_by_day_and_gives_only_without
     assert out["bank_outlook"]["soc_sunset"] == out["bank_outlook"]["soc_peak_today"]
     # Used by day, it helps the house at once, as before.
     assert levels()[0][9] < 13.0
+    # Its part of the day's forecast stands apart, so the roof can show its own.
+    assert out["forecast"]["today_own_pv_kwh"] == out["forecast"]["today_pv_kwh"]
+    roof = {t: wh + 400.0 for t, wh in fc.items()}
+    both = build_timeline(conf, means, roof, now, TZ, lambda t: None, lambda t: 0.08, bank_soc_now=13.0, bank_fc=fc)
+    assert both["forecast"]["today_pv_kwh"] == 3.9 and both["forecast"]["today_own_pv_kwh"] == 0.7

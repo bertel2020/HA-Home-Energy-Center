@@ -2,13 +2,15 @@
 
 from datetime import timedelta
 import math
+import random
 
 from homeassistant.core import HomeAssistant, ServiceCall
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.home_energy_center.const import DOMAIN
 from custom_components.home_energy_center.homecontrol import (
-    Car, Device, HomeHour, LoadCap, allocate, load_room_w, lock_wanted, plan_grid_charge, plan_hold,
+    Car, Device, HomeHour, LoadCap, _cost, allocate, load_room_w, lock_wanted, plan_charge_and_hold,
+    plan_grid_charge, plan_hold,
 )
 
 from .test_init import _own_wallbox
@@ -300,6 +302,53 @@ def test_a_planned_grid_charge_is_not_held_and_the_sun_needs_no_hold() -> None:
     assert held[0] is False
     sunny = [HomeHour(3000.0, 1000.0, 0.20), HomeHour(0.0, 1000.0, 0.45)]
     assert plan_hold(sunny, [0.0, 0.0], soc=20.0, capacity_kwh=10.0, reserve=10.0, efficiency=0.9, max_soc=100.0, spread=0.05) == [False, False]
+
+
+def _day(prices: list[float], load: float = 1500.0) -> tuple[list[HomeHour], dict]:
+    return [HomeHour(0.0, load, p) for p in prices], {
+        "soc": 10.0, "capacity_kwh": 10.0, "reserve": 10.0, "efficiency": 0.9, "max_soc": 100.0, "spread": 0.05}
+
+
+def _total(hours: list[HomeHour], add: list[float], held: list[bool], args: dict) -> float:
+    return _cost(hours, add, 1000.0, 1000.0, args["max_soc"] * 100, args["efficiency"] ** 0.5, held)[0]
+
+
+def test_with_holding_it_charges_in_the_cheapest_hours_not_right_before_the_dear_ones() -> None:
+    hours, args = _day([0.10, 0.10, 0.25, 0.30, 0.50, 0.50, 0.50])
+    add, held = plan_charge_and_hold(hours, charge_w=3000.0, **args)
+    # A little more at 25 ct is cheaper than an hour held as a whole; nothing right before the dear hours.
+    assert add[0] == add[1] == 3000.0 and add[2] < 1000 and add[3:] == [0.0] * 4
+    plain = plan_grid_charge(hours, charge_w=3000.0, **args)
+    assert _total(hours, add, held, args) < _total(hours, plain, plan_hold(hours, plain, **args), args) - 0.1
+
+
+def test_it_keeps_what_it_charged_through_the_hours_in_between() -> None:
+    hours, args = _day([0.10, 0.42, 0.42, 0.50, 0.50], load=2400.0)
+    assert plan_charge_and_hold(hours, charge_w=3000.0, **args) == ([3000.0, 0.0, 0.0, 0.0, 0.0], [False, True, True, False, False])
+
+
+def test_with_holding_it_still_needs_the_spread_and_respects_the_limits() -> None:
+    hours, args = _day([0.30, 0.32, 0.33])
+    assert plan_charge_and_hold(hours, charge_w=3000.0, **args) == ([0.0] * 3, [False] * 3)
+    hours, args = _day([0.05, 0.05, 0.50, 0.50, 0.50, 0.50], load=3000.0)
+    args["max_soc"] = 50.0
+    add, _ = plan_charge_and_hold(hours, charge_w=3000.0, **args)
+    assert max(add) <= 3000.0 and 0 < sum(add) <= (5000 - 1000) / 0.9 ** 0.5 + 1
+    # Above its limit already: nothing to charge now.
+    assert plan_charge_and_hold(hours, charge_w=3000.0, **{**args, "soc": 60.0})[0][0] == 0.0
+    assert plan_charge_and_hold([], charge_w=3000.0, **args) == ([], [])
+
+
+def test_the_joint_plan_is_never_dearer_than_the_two_steps() -> None:
+    rnd = random.Random(1)
+    for _ in range(25):
+        hours = [HomeHour(max(0.0, rnd.gauss(500, 1500)), rnd.uniform(300, 3000), rnd.uniform(0.05, 0.5)) for _ in range(24)]
+        _, args = _day([])
+        add, held = plan_charge_and_hold(hours, charge_w=3000.0, **args)
+        plain = plan_grid_charge(hours, charge_w=3000.0, **args)
+        old = _total(hours, plain, plan_hold(hours, plain, **args), args) + 0.05 * sum(plain) / 1000
+        assert _total(hours, add, held, args) + 0.05 * sum(add) / 1000 <= old + 1e-9
+        assert all(0.0 <= x <= 3000.001 for x in add) and not any(x > 0 and h for x, h in zip(add, held))
 
 
 def test_several_cars_take_the_sun_in_their_order() -> None:

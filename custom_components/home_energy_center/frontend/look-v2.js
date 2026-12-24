@@ -46,7 +46,7 @@ nav.links{gap:28px}.nl{font-size:15px}.nl svg{width:19px;height:19px}
 .tm .tile:hover,.tm .tile[aria-pressed=true]{box-shadow:none;border-color:var(--c);background:var(--surface-alt)}
 .tm .tile .jw,.sheet .shd .jw{color:color-mix(in srgb,var(--c) 72%,var(--ink));background:color-mix(in srgb,var(--c) 15%,var(--surface));box-shadow:none}
 .tm .tile-label{font-size:14px;font-weight:560;color:var(--ink)}.tm .tile small{font-size:12px}
-.tm .dst .tile:has(.micro){grid-template-columns:auto minmax(0,1fr) 18% auto;gap:7px}.tm .dst .micro .sp{margin:0;height:24px}
+.tm .dst .tile:has(.micro){grid-template-columns:auto minmax(0,1fr) 18% auto;gap:7px}.tm .dst .micro .sp{margin:0;height:24px}.tm .dst .tile:has(.micro) .tile-origin{white-space:normal;line-height:1.25}.tm .dst .tile:has(.micro) .tile-origin .mb.shares{width:28px}
 .tm .dst .tile .tv b{font-size:18px}.tm .dst .tv{min-width:58px;justify-content:flex-end}
 .tm .dst .tile .nm{white-space:normal;overflow-wrap:anywhere}.tm .dst .tile{min-height:58px}
 .tm .src .tile .spw .sp{height:24px}

@@ -66,7 +66,8 @@ def ev_plan(
     if soc is None or target is None or not capacity_kwh:
         plan["known"] = False
         return plan
-    need = max(0.0, (target - soc) / 100 * capacity_kwh / max(0.5, efficiency))
+    # Half a percent below counts as reached, as the schedule sees it (levels come in whole percent).
+    need = max(0.0, (target - soc) / 100 * capacity_kwh / max(0.5, efficiency)) if soc < target - 0.5 else 0.0
     rate_kw = (charging_w or 0.0) / 1000 if charging else max_kw
     plan.update(
         known=True,

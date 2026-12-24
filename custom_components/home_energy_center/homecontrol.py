@@ -15,6 +15,8 @@ LOCK_SLACK_W = 300.0
 CAR_CHARGING_W = 100.0
 # An hour with less than this to add or to win is not worth switching for.
 MIN_CHARGE_WH = 100.0
+# Steps of the battery level when the plan may also keep the charge.
+HOLD_LEVELS = 40
 # A device that is on stays on while the surplus misses its need by no more than this.
 KEEP_TOL_W = 100.0
 VOLTS = 230.0
@@ -158,6 +160,99 @@ def plan_grid_charge(
         add[best[2]] += best[3]
         cost -= best[1]
     return add
+
+
+def plan_charge_and_hold(
+    hours: list[HomeHour], *, soc: float, capacity_kwh: float, reserve: float, efficiency: float,
+    charge_w: float, max_soc: float, spread: float,
+) -> tuple[list[float], list[bool]]:
+    """Grid charge and held hours planned together, for a battery that can do both.
+
+    Charging alone has to happen right before the dear hours, because the battery would give the
+    energy away in between. When it can also keep it, the cheapest hours will do, however early.
+    Each kWh charged, and each kept in an hour, has to save at least ``spread`` EUR. Never worse
+    than planning the charge first and the held hours after it.
+    """
+    common = {"soc": soc, "capacity_kwh": capacity_kwh, "reserve": reserve, "efficiency": efficiency,
+              "max_soc": max_soc, "spread": spread}
+    add = plan_grid_charge(hours, charge_w=charge_w, **common)
+    held = plan_hold(hours, add, **common)
+    if not hours or capacity_kwh <= 0 or charge_w <= 0:
+        return add, held
+    eta = math.sqrt(min(1.0, max(0.05, efficiency)))
+    cap = capacity_kwh * 1000
+    start = max(0.0, min(cap, soc / 100 * cap))
+    floor, top = cap * reserve / 100, cap * min(100.0, max_soc) / 100
+
+    def total(a: list[float], h: list[bool]) -> float:
+        return _cost(hours, a, start, floor, top, eta, h)[0] + spread * sum(a) / 1000
+
+    a2, h2 = _best_run(hours, start, floor, top, eta, charge_w, spread)
+    # The levels are steps, so a small charge may only look worth it: without it, when just running
+    # or keeping the charge in that hour is no dearer.
+    for i, wh in enumerate(a2):
+        if wh > 0:
+            less = [*a2[:i], 0.0, *a2[i + 1:]]
+            for on in (False, True):
+                alt = [*h2[:i], on, *h2[i + 1:]]
+                if total(less, alt) <= total(a2, h2) + 1e-9:
+                    a2, h2 = less, alt
+                    break
+    # A held hour stays one only when every kWh it keeps saves the spread.
+    for i, on in enumerate(h2):
+        if not on:
+            continue
+        free = [*h2[:i], False, *h2[i + 1:]]
+        cost, levels = _cost(hours, a2, start, floor, top, eta, free)
+        kept = ((levels[i - 1] if i else start) - levels[i]) * eta
+        if a2[i] > 0 or kept < MIN_CHARGE_WH or (cost - _cost(hours, a2, start, floor, top, eta, h2)[0]) / (kept / 1000) < spread - 1e-9:
+            h2 = free
+    return (a2, h2) if total(a2, h2) < total(add, held) - 1e-9 else (add, held)
+
+
+def _best_run(
+    hours: list[HomeHour], start: float, floor: float, top: float, eta: float, charge_w: float, spread: float,
+) -> tuple[list[float], list[bool]]:
+    """The cheapest way through the hours, from the last one back.
+
+    For each battery level: what the rest costs at least when the battery runs, keeps its charge, or
+    charges a part or all of the hour's room. A kWh charged counts ``spread`` EUR more.
+    """
+    low, high = min(floor, start), max(top, start)
+    n = len(hours)
+    if high - low < MIN_CHARGE_WH:
+        return [0.0] * n, [False] * n
+    step = (high - low) / HOLD_LEVELS
+
+    def later(values: list[float], energy: float) -> float:
+        x = min(max((energy - low) / step, 0.0), float(HOLD_LEVELS))
+        k = min(int(x), HOLD_LEVELS - 1)
+        return values[k] + (values[k + 1] - values[k]) * (x - k)
+
+    def best(i: int, energy: float, values: list[float]) -> tuple[float, float, bool, float]:
+        """From this level in hour ``i``: the least cost, the Wh charged, whether held, the level after."""
+        h = hours[i]
+        room = min(charge_w * h.frac, (top - energy) / eta)
+        # On equal costs the later hour: a better forecast can still replace it.
+        fee = spread + 1e-6 * (n - i)
+        options = [(0.0, False), (0.0, True), *((room * k / 4, False) for k in (1, 2, 3, 4) if room * k / 4 >= MIN_CHARGE_WH)]
+        out: tuple[float, float, bool, float] | None = None
+        for wh, held in options:
+            cost, levels = _cost([h], [wh], energy, floor, top, eta, [held])
+            total = cost + fee * wh / 1000 + later(values, levels[0])
+            if out is None or total < out[0] - 1e-9:
+                out = (total, wh, held, levels[0])
+        assert out is not None
+        return out
+
+    after = [[0.0] * (HOLD_LEVELS + 1)]
+    for i in range(n - 1, 0, -1):
+        after.append([best(i, low + k * step, after[-1])[0] for k in range(HOLD_LEVELS + 1)])
+    after.reverse()
+    add, held, energy = [0.0] * n, [False] * n, start
+    for i in range(n):
+        _, add[i], held[i], energy = best(i, energy, after[i])
+    return add, held
 
 
 def plan_hold(

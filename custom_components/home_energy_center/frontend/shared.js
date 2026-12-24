@@ -137,8 +137,9 @@ export const shared = (Base) => class extends Base {
     const pv = (i) => snap(i)?.pv_total ?? 0, spare = (i) => pv(i) - (snap(i)?.house ?? 0);
     for (let i = ni; i <= end; i++) {
       if (spare(i) <= 200) continue;
+      // Starts within the 24 hours; its end may lie after them.
       let z = i, top = 0;
-      while (z <= end && spare(z) > 200) { top = Math.max(top, spare(z)); z++; }
+      while (z < H.length && spare(z) > 200) { top = Math.max(top, spare(z)); z++; }
       add(i, "pv", t("next.surplus", { b: t("hour", { h: (H[z - 1].hour + 1) % 24 }), x: this._fmt(top) }));
       break;
     }
@@ -157,6 +158,18 @@ export const shared = (Base) => class extends Base {
       const at = new Date(lastEnd), k = at.getTime(), text = !d.evs ? t("next.ev") : t("next.evAt", { n: ev.box_name ? t("next.carAt", { b: ev.box_name }) : ev.name || t("n.car") });
       if (k > Date.now() && k <= ms(end)) add(0, "ev", text, (this._sameDay(at, new Date()) ? "" : `${t("dayl.tomorrow")} `) + clock(at, this._haTz()), k);
     }
+    // The automations: the home battery's next charge from the grid, and the heat pump's next blocked hours.
+    const auto = (list, c, text) => {
+      const r = this._hourRuns(list).find((x) => x.to > Date.now());
+      if (!r || r.from > ms(end)) return;
+      const h = (k) => Number(clock(new Date(k), this._haTz()).split(":")[0]), from = new Date(r.from);
+      const at = r.from <= Date.now() ? t("now") : `${this._sameDay(from, new Date()) ? "" : `${t("dayl.tomorrow")} `}${t("hour", { h: h(r.from) })}`;
+      add(0, c, text(t("hour", { h: h(r.to) }), r), at, r.from);
+    };
+    const hb = d.house?.battery, hp = d.house?.heat_pump;
+    if (hb?.on) auto((hb.plan || []).filter((x) => x.wh > 0).map((x) => x.t), "bat-in", (b, r) => t("next.batGrid", { b,
+      x: this._kwh(hb.plan.filter((x) => { const k = new Date(x.t).getTime(); return k >= r.from && k < r.to; }).reduce((sum, x) => sum + x.wh, 0) / 1000, 1) }));
+    if (hp?.on) auto(hp.dear, "mute", (b) => t("next.hpBlock", { b }));
     // Appliances with a start window: planned starts, ones to start by hand, the end of a run.
     const until = ms(end) + 3600e3, whenAt = (k) => {
       const at = new Date(k);
@@ -169,7 +182,31 @@ export const shared = (Base) => class extends Base {
       const key = x.state === "running" ? "next.apEnd" : x.start_how === "notify" || x.state === "due" ? "next.apYou" : "next.apStart";
       add(0, "dev", t(key, { n: x.name }), at - Date.now() < 6e4 ? t("now") : whenAt(at), at);
     }
-    return out.sort((a, z) => a.key - z.key).slice(0, 4);
+    // What the automations are about to do comes before what merely happens: sunrise and sunset go first
+    // when there is no room for all.
+    const minor = [t("next.sunset"), t("next.sunrise")];
+    out.sort((a, z) => a.key - z.key);
+    while (out.length > 4) {
+      const i = out.findLastIndex((x) => minor.includes(x.text));
+      out.splice(i < 0 ? out.length - 1 : i, 1);
+    }
+    return out;
+  }
+
+  // Hours (ISO or ms) as runs in a row: [{ from, to }] in ms, `to` the end of the last hour.
+  _hourRuns(list) {
+    const runs = [];
+    for (const ms of [...new Set((list || []).map((x) => Math.floor(new Date(x).getTime() / 3600e3) * 3600e3))].sort((a, z) => a - z)) {
+      const last = runs[runs.length - 1];
+      if (last?.to === ms) last.to = ms + 3600e3; else runs.push({ from: ms, to: ms + 3600e3 });
+    }
+    return runs;
+  }
+
+  // "18–20 Uhr" for each run of hours.
+  _hourSpans(list) {
+    const h = (ms) => Number(clock(new Date(ms), this._haTz()).split(":")[0]);
+    return this._hourRuns(list).map((r) => t("ahead.hours", { a: h(r.from), b: h(r.to) })).join(", ");
   }
 
   _tips() {

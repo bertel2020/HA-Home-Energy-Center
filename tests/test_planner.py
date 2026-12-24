@@ -45,6 +45,12 @@ def test_plan_without_soc_is_marked_unknown_and_done_when_full():
     assert _plan(soc=85)["done"] is True and _plan(soc=85)["need_kwh"] == 0
 
 
+def test_half_a_percent_below_the_goal_counts_as_reached():
+    p = _plan(soc=79.5)
+    assert p["done"] is True and p["need_kwh"] == 0 and p["minutes"] == 0
+    assert _plan(soc=79.0)["done"] is False
+
+
 def test_battery_simulation_respects_reserve_and_capacity():
     out = simulate_battery(50, 2.0, 10, [(1500, 500), (1000, 0), (0, 2000)])
     assert out[0] == (100.0, -1000.0)

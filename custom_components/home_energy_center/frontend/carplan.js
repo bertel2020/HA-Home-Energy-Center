@@ -454,7 +454,7 @@ function choiceSum(P, m, k) {
 
 // While the Home Energy Center is in charge: what it does now, until when, and why; with a tone for the dot:
 // charging with sun, from the grid, waiting, or idle.
-function statusParts(P, m) {
+function statusParts(P, m, brief = false) {
   const ev = P._data?.ev, sc = ev?.schedule, now = sc?.now;
   // Someone else drives the wallbox: what the plan would do is not what happens.
   if (!sc?.auto || sc.paused || !now || ev.charger?.foreign) return null;
@@ -468,7 +468,8 @@ function statusParts(P, m) {
     k = "short"; tone = "grid";
     if (plan && nx) sub = t("x.stat.reach", { at: m.tm(nx.at), p: pct(m.reach(plan) ?? m.goal) });
   }
-  else if (now.why === "done") k = "done";
+  // With a departure the sentence on top already says that the goal is reached.
+  else if (now.why === "done") k = brief && nx && sc.state === "done" ? "doneSun" : "done";
   else if (now.why === "single") {
     k = now.mode === "minpv" ? "single" : "singleFull"; tone = "grid";
     // Done when the missing energy is in, at the power it charges with now (else the wallbox's most).
@@ -512,7 +513,7 @@ export function carSummary(P) {
   // The car tab's sentence on top, with the departure and the goal as plain words.
   const h = headline(P, m), nx = m.nx;
   const text = h.text.replace(CHIP, nx ? P._schedWhen(nx.at) : "").replace(GOAL, nx && m.goal != null ? pct(m.goal) : "–");
-  return { m, head: text, st: statusParts(P, m), tiles, note, hand: !sc.auto || sc.paused ? (ev.mode ? P._modeName(ev.mode) : "–") : null };
+  return { m, head: text, st: statusParts(P, m, true), tiles, note, hand: !sc.auto || sc.paused ? (ev.mode ? P._modeName(ev.mode) : "–") : null };
 }
 
 // The dot on the car's tab: a problem, charging, waiting to charge, plugged in, or nothing; with
@@ -732,11 +733,12 @@ function departures(P, ev, sc, m) {
   // The goal, unless the title says it already ("Dienstreise 90 %").
   const calGoal = (d) => (d.goal == null || new RegExp(`\\b${d.goal}\\s*(%|km|kWh)`, "i").test(d.title || "") ? "" : ` · ${unitTxt(d.goal, d.unit, lc)}`);
   const calTxt = (d) => `${clock(d.at, P._haTz())} ${d.title || ""}${calGoal(d)}`.trim();
+  let calTile = false;
   const strip = days.map((n, i) => {
     let { e, own } = dayEntry(sc, n.date, n.wd), fromCal = false;
     const cals = calsOn(n.date), c = cals[0], ct_ = c ? wall(P, c.at).slice(11, 16) : null;
     const gone = i === 0 && e && `${n.date}T${e.t}` <= P._haNow().wall;
-    if (c && (!e || gone || ct_ < e.t)) { e = { t: ct_, goal: c.goal, unit: c.unit }; fromCal = true; }
+    if (c && (!e || gone || ct_ < e.t)) { e = { t: ct_, goal: c.goal, unit: c.unit }; fromCal = calTile = true; }
     const later = cals.filter((d) => wall(P, d.at).slice(11, 16) !== e?.t);
     const dg = e ? dayGoal(e, n.date) : null;
     const past = i === 0 && e && `${n.date}T${e.t}` <= P._haNow().wall;
@@ -788,7 +790,7 @@ function departures(P, ev, sc, m) {
   }
   // What the marks on the tiles mean; the calendar's entries are named in the tile's label and its editor.
   const anyCal = days.some((n) => calsOn(n.date).length);
-  const legend = [anyOwn ? `<span><i class="owndot" aria-hidden="true"></i>${esc(t("x.dep.own"))}</span>` : "", anyCal ? `<span><i class="calm" aria-hidden="true"></i>${esc(t("x.cal.mark"))}</span>` : ""].filter(Boolean);
+  const legend = [anyOwn ? `<span><i class="owndot" aria-hidden="true"></i>${esc(t("x.dep.own"))}</span>` : "", anyCal ? `<span class="xcl${calTile ? " on" : ""}"><i class="calm" aria-hidden="true"></i>${esc(t("x.cal.mark"))}</span>` : ""].filter(Boolean);
   if (legend.length && !m.free) html += `<p class="xlegend">${legend.join("")}</p>`;
   return html + "</div>";
 }
@@ -853,7 +855,8 @@ function carBar(P, ev, m) {
   // "Now" for an amount ends there, maybe before the goal.
   const amt = ev.amount, amtLeft = amt ? Math.max(0, amt.kwh - amt.done) : null;
   // What the wallbox has to give: the battery's part plus the losses.
-  const need0 = g != null && cap ? Math.max(0, (top - soc) / 100 * cap / m.eta) : 0;
+  // Half a percent below counts as reached, as in the plan.
+  const need0 = g != null && cap && top - soc > 0.5 ? Math.max(0, (top - soc) / 100 * cap / m.eta) : 0;
   const need = amtLeft != null ? Math.min(need0, amtLeft) : need0;
   // When the car is ready: at today's power while it charges, else as planned.
   const finish = need < 0.05 ? null : charging ? new Date(Date.now() + need / (ev.w / 1000) * 3.6e6).toISOString() : plan?.feasible ? plan.last_end : null;
@@ -1033,7 +1036,7 @@ function viewB(P, ev, sc, m) {
   // On top: the car and its charge with the goal, how to charge; then the tabs.
   // When it leaves stands in the plan tab. The goal slider only when the bar cannot be dragged.
   const how = `<div class="xsec xhow">${options(P, m)}</div>`;
-  const st = statusParts(P, m);
+  const st = statusParts(P, m, true);
   // The own car's level does not rise although the wallbox charges: maybe another car.
   const ohint = ev.other_hint && m.admin ? `<div class="xohint" role="status"><span>${esc(ev.other_hint === "plug" ? t("x.other.hintPlug", { name: ev.name }) : t("x.other.hint", { name: ev.name, kwh: P._kwh(ev.plug_kwh || 0, 1) }))}</span><button type="button" data-sched="other-1">${esc(t("x.other.yes"))}</button></div>` : "";
   const tab = carTab(P);
@@ -1494,7 +1497,7 @@ export const CARX_STYLE = `
 .xmini i::before{content:"";position:absolute;left:0;right:0;bottom:0;height:var(--h);background:color-mix(in srgb,var(--grid) 30%,var(--surface));border-radius:1px}.xmini i.in::before{background:var(--ev)}
 .xmini i:hover::before{box-shadow:inset 0 0 0 1px var(--ink)}
 @media (max-width:960px){.xcols{grid-template-columns:minmax(0,1fr)}.xright{border-left:0;padding-left:0;border-top:1px solid var(--rule)}}
-@media (max-width:600px){.xday .dt{display:none}.xday .dt2{display:inline}.xday em.xcal2{display:none}.xdays{gap:4px}.xday b{font-size:12px}.xday em{font-size:11px}.xed .xrow,.xed .xgoal{width:100%}.xed{row-gap:10px}.xplot{height:96px}
+@media (max-width:600px){.xday .dt{display:none}.xday .dt2{display:inline}.xday em.xcal2,.xlegend .xcl:not(.on){display:none}.xdays{gap:4px}.xday b{font-size:12px}.xday em{font-size:11px}.xed .xrow,.xed .xgoal{width:100%}.xed{row-gap:10px}.xplot{height:96px}
   .xtab{font-size:13px}.xtab svg{display:none}}
 /* Compact car card (a choice of this device): the same content in less height. The tiles become
    one switch, the tabs icon buttons at the top right, the live line and the chart get slimmer. */
