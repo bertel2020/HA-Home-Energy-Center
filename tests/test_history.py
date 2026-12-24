@@ -174,3 +174,27 @@ async def test_the_live_factor_waits_while_the_inverter_holds_back(hass):
 
     assert await factor(0.0, 0.0) is None  # battery full, nothing exported
     assert await factor(0.0, 800.0) < 0.5  # clouds: the battery covers the house
+
+
+def test_a_storage_charged_first_takes_its_modules_by_day_and_gives_only_without_sun():
+    now = datetime(2026, 12, 24, 8, 30, tzinfo=TZ)
+    start = datetime(2026, 12, 16, 0, tzinfo=TZ).astimezone(dt_util.UTC)
+    means = {"sensor.grid": _series(start, 8 * 24 + 8, lambda t: 3000.0)}
+    conf = {"grid_power": "sensor.grid", "balcony_pv": "sensor.mods", "balcony_power": "sensor.out",
+            "balcony_capacity": 3.2, "balcony_reserve": 10}
+    # The modules bring far less than the house takes, from 9 to 16 o'clock.
+    fc = {datetime(2026, 12, 24, h, tzinfo=TZ).astimezone(dt_util.UTC): 100.0 for h in range(9, 16)}
+    fc[datetime(2026, 12, 24, 16, tzinfo=TZ).astimezone(dt_util.UTC)] = 5.0  # a last glimmer: still no giving
+
+    def levels(**kwargs):
+        out = build_timeline(conf, means, fc, now, TZ, lambda t: None, lambda t: 0.08,
+                             bank_soc_now=13.0, bank_fc=fc, **kwargs)
+        return {h["hour"]: h["bank_soc"] for h in out["hours"] if h["kind"] == "forecast" and h["day"] == "2026-12-24"}, out
+
+    soc, out = levels(bank_first=True)
+    day = [soc[h] for h in range(9, 16)]
+    assert day == sorted(day) and day[0] > 13.0  # it only fills by day
+    assert soc[16] == max(soc.values()) and soc[17] < soc[16]  # highest at sunset, then into the house
+    assert out["bank_outlook"]["soc_sunset"] == out["bank_outlook"]["soc_peak_today"]
+    # Used by day, it helps the house at once, as before.
+    assert levels()[0][9] < 13.0

@@ -98,3 +98,7 @@
 - **Netzzähler**: Profil, Anomalien, Grundlast und Prognose-Kalibrierung rechnen mit der Leistung und nehmen den Zähler nur, wo die Leistung fehlt; die Summen rechnen weiter mit dem Zähler. Wer Zähler für das Netz eingetragen hat, sieht dadurch eine andere Grundlast und andere Anomalien
 - **Erstes Datum und Lückenmonate**: Beide Netzzähler zählen jetzt mit; der erste Monat kann früher liegen, und weniger Monate gelten als Lücke
 - **Akku- und Speicherzähler**: Der Vorschlag aus dem Energie-Dashboard übernimmt sie nur noch als Paar
+
+### Behoben
+
+- **Prognose des Balkonspeichers**: Ist *Akku auch tagsüber nutzen* aus, lädt er in der Vorschau tagsüber aus seinen Modulen und gibt erst nach der Sonne ans Haus ab, wie es die Regelung tut; vorher fiel er schon mittags auf die Reserve, sobald das Haus mehr brauchte als die Sonne brachte

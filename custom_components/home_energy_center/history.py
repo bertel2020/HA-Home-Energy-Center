@@ -313,6 +313,7 @@ def build_timeline(
     add_runs: bool = True,
     bat_hold: set[datetime] | None = None,
     bat_charge: dict[datetime, float] | None = None,
+    bank_first: bool = False,
     profiles: dict[date, list[date]] | None = None,
     workday: dict[date, bool] | None = None,
 ) -> dict[str, Any]:
@@ -339,8 +340,10 @@ def build_timeline(
     usual load goes, as the planners want the sun before any run.
     ``bat_hold``: the hours the home battery automation keeps the battery's charge for dearer ones
     (its discharge lock); ``bat_charge``: what it charges from the grid per hour (W). The battery
-    gives nothing in either. ``profiles``: the earlier days whose mean is the load of each forecast day
-    (see ``profile_days``); without them, and for any other day, the plain last days. ``workday`` only
+    gives nothing in either. ``bank_first``: the balcony storage is not used by day: while there is sun
+    it takes all its modules make (``bank_fc``) and gives only once the sun is gone. ``profiles``: the
+    earlier days whose mean is the load of each forecast day (see ``profile_days``); without them, and
+    for any other day, the plain last days. ``workday`` only
     names the kind of day in the result.
     """
     today = now.astimezone(tz).replace(hour=0, minute=0, second=0, microsecond=0)
@@ -467,7 +470,8 @@ def build_timeline(
     charged = [max(0.0, bat_charge.get(t, 0.0)) for t, _, _ in known] if bat_charge else None
 
     def run(soc: float, floor: float, capacity: str, limit: str, efficiency: str, top: str, most: list[float] | None = None,
-            with_car: bool = False, home: bool = False) -> dict[datetime, tuple[float, float]]:
+            with_car: bool = False, home: bool = False,
+            charge_only: list[bool] | None = None) -> dict[datetime, tuple[float, float]]:
         """One battery through the forecast; what it takes or gives is gone for the next one."""
         co: list[float] | None = [] if with_car else None
         ao: list[float] | None = [] if with_car else None
@@ -477,7 +481,7 @@ def build_timeline(
                                top=float(conf.get(top) or 100), car_w=want if with_car else None,
                                first_until=bat_first if with_car else None, car_out=co, avail_out=ao,
                                car_grid_w=need if with_car else None, car_help_from=car_help if with_car else None,
-                               held=held if home else None, grid_w=charged if home else None, grid_out=go)
+                               held=held if home else None, grid_w=charged if home else None, grid_out=go, charge_only=charge_only)
         # What it charges from the grid comes from the grid: it takes no sun from the next one.
         left[:] = [(pv + min(0.0, flow + g), load - max(0.0, flow)) for (pv, load), (_, flow), g in zip(left, sim, go)]
         if co is not None and ao is not None:
@@ -498,7 +502,8 @@ def build_timeline(
     # The balcony modules fill their own storage first; then the car and the home battery share
     # the sun (the battery first below ``bat_first``); a storage charged from the house network comes last.
     if run_bank and bank_fc:
-        bank = run(*bank_args, [bank_fc.get(t, 0.0) for t, _, _ in known])
+        bank = run(*bank_args, [bank_fc.get(t, 0.0) for t, _, _ in known],
+                   charge_only=[pv > 0 for _, pv, _ in known] if bank_first else None)
     alone: dict[datetime, float] = {}
     if run_battery:
         before = list(left)
@@ -1494,12 +1499,13 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
             await coordinator.async_bank_forecast(), snow, shift, coordinator.cars_sun(), coordinator.bat_first(),
             coordinator.cars_sun("grid_kwh"), coordinator.car_help(), coordinator.plan_devices())
     bat_hold, bat_charge = coordinator.bat_plan()
-    result = build_timeline(*args, appliances=runs, bat_hold=bat_hold, bat_charge=bat_charge, profiles=profiles, workday=workday)
+    result = build_timeline(*args, appliances=runs, bat_hold=bat_hold, bat_charge=bat_charge,
+                            bank_first=coordinator.bank_first(), profiles=profiles, workday=workday)
     if runs:
         # The sun the car and the appliances plan with stays the sun before any appliance run:
         # the car comes first, and each appliance takes its share of it while it plans.
         plain = {h["t"]: h for h in build_timeline(*args, appliances=runs, add_runs=False, bat_hold=bat_hold, bat_charge=bat_charge,
-                                                profiles=profiles)["hours"]}
+                                                bank_first=coordinator.bank_first(), profiles=profiles)["hours"]}
         for h in result["hours"]:
             for key in ("surplus", "spare"):
                 if key in h and key in plain.get(h["t"], {}):

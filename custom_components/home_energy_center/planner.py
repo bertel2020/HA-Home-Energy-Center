@@ -95,6 +95,7 @@ def simulate_battery(
     car_out: list[float] | None = None, avail_out: list[float] | None = None,
     car_grid_w: list[float] | None = None, car_help_from: float | None = None, car_cover_out: list[float] | None = None,
     held: list[bool] | None = None, grid_w: list[float] | None = None, grid_out: list[float] | None = None,
+    charge_only: list[bool] | None = None,
 ) -> list[tuple[float, float]]:
     """Hour by hour: surplus charges, deficit discharges down to the reserve.
 
@@ -116,6 +117,8 @@ def simulate_battery(
     ``held``: the hours its discharge lock keeps what it has (for dearer hours later); it gives nothing
     then, to the house nor the car. ``grid_w``: what it charges from the grid in each hour (W, grid
     side); it does not discharge in such an hour either. ``grid_out`` receives what it took from the grid.
+    ``charge_only``: the hours a storage with its own modules takes all they make (``max_charge_w``)
+    and gives nothing from what it holds, whatever the house takes.
     """
     eta = math.sqrt(min(1.0, max(0.05, efficiency)))
     limit = max_discharge_w if max_discharge_w and max_discharge_w > 0 else math.inf
@@ -131,7 +134,14 @@ def simulate_battery(
         from_grid = min(grid_w[i], max(0.0, full - energy) / eta) if grid_w and grid_w[i] > 0 else 0.0
         energy += from_grid * eta
         kept = from_grid > 0 or bool(held and held[i])
-        if surplus > 0:
+        if charge_only and charge_only[i]:
+            charge = min(pv, max(0.0, full - energy) / eta, max_charge_w[i] if max_charge_w else math.inf)
+            energy += charge * eta
+            flow = -charge - from_grid
+            avail = max(0.0, surplus - charge)
+            car = min(want, avail)
+            kept = True
+        elif surplus > 0:
             most = min(max(0.0, full - energy) / eta, max_charge_w[i] if max_charge_w else math.inf)
             if first_until is not None and energy < first_until / 100 * cap:
                 charge = min(surplus, most)

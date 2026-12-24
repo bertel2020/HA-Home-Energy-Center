@@ -125,6 +125,10 @@ class BalconyMixin:
         c = self.conf
         return bool(bank_power(c) and c.get(CONF_BALCONY_OUTPUT) and c.get(CONF_BALCONY_MODE)) and self.bank_options()[0] is not None
 
+    def bank_first(self) -> bool:
+        """The storage charges before it helps the house: it can be driven and is not used by day."""
+        return self.bank_can_control() and not self.sched.get("bank_day")
+
     def _bank_live(self) -> bool:
         """The Energy Center drives the bank now: switched on, nobody else in charge, not let go."""
         return bool(self.sched.get("bank_on")) and not self.sched.get("bank_foreign") and not self._bank_let_go and self.bank_can_control()
