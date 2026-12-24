@@ -24,6 +24,7 @@
 - **Auto:** Ein halbes Prozent unter dem Ziel gilt überall als erreicht; der Satz dazu steht nur noch einmal da
 - **Photovoltaik-Fenster:** „Prognose heute“ zählt die Balkonmodule nicht mehr zum Dach; ist ihr Anteil unbekannt, entfällt der Wert
 - **Darstellung**
+  - Planen: Die kleinen farbigen Beschriftungen im Diagramm sind besser lesbar, hell und dunkel; die Farben der Balken bleiben
   - Monats- und Tagesnamen stehen unter ihren Balken (Bilanz, Ladevorgänge)
   - Stunden der Wärmepumpe als Spanne („18–20 Uhr“), „1 Punkt weniger“ und „0 °C“ statt „-0 °C“
   - Auf dem Handy erklärt die Legende der Abfahrten nur noch, was dort zu sehen ist
