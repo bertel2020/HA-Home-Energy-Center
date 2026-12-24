@@ -18,8 +18,8 @@
   - Die Glocke, die Suche und die Einstellungen sprechen von „Meldungen“, die Datenprüfung von „Auffälligkeiten“
   - Die Namen der Entitäten in Home Assistant bleiben unverändert
 - **V2: „Jetzt“ braucht weniger Höhe**
-  - Netzbezug oder Einspeisung, Kosten und „Autarkie heute“ stehen als gleich breite Kennzahlen in einer Reihe mit Verbrauch, Photovoltaik und Speicher; der Satz und die Chips darüber entfallen
-  - Auf dem Handy bleiben es Verbrauch, Photovoltaik und Speicher
+  - Der Satz, die Chips und die Kennzahlen über dem Energiefluss entfallen; Verbrauch, Netz, Photovoltaik und Speicher stehen in den Kacheln
+  - Was der Strom gerade kostet oder die Einspeisung bringt, steht mit dem Anteil eigener Strom von heute unter dem Ring, jetzt auch auf dem Handy
   - Die gewählte Stunde („Jetzt, live“) steht als Schild an ihrem Balken; ein Klick darauf führt zurück zu jetzt
 - **V2: Ladungen im Reiter Auto übersichtlicher**
   - Tabelle mit einer Zeile je Ladung: Ladestand, Energie, Preis je kWh, Kosten und der Vergleich mit Sofortladen; ein Klick zeigt Dauer, Strategie, Ziel, Außentemperatur und Herkunft
@@ -75,7 +75,7 @@
   - Beim Ziehen des Ladeziels steht der Wert mit Reichweite direkt über dem Griff
 - **Design V2** ist die Voreinstellung; „Klassisch“ bleibt unverändert und lässt sich je Gerät wählen: Einstellungen, Darstellung, „Design“
   - Neue Gestaltung für Reiter und Kacheln, hell und dunkel
-  - Reiter: Kennzahlen über dem Energiefluss, Mini-Verläufe bei den Verbrauchern
+  - Reiter: Kosten und Anteil eigener Strom unter dem Ring, Mini-Verläufe bei den Verbrauchern
   - Kacheln: Schnellzugriffe auf Planen, Auto, Bilanz und Anpassen, dazu „Zeitreise“ durch gestern, heute und morgen
   - Die Verläufe in den Details zeigen den Vergleich mit gestern
   - Die Ansichten „Flussbänder“ und „Wer versorgt wen“ gibt es in V2 nicht; Klassisch behält sie

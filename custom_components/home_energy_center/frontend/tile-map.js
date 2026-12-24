@@ -410,6 +410,8 @@ export class TileMap {
         + '<div class="mid"><button class="hub" data-k="house" type="button" aria-pressed="false" aria-haspopup="dialog"><span class="halo"></span><span class="ticks"></span><span class="track"></span><span class="hub-ring"></span><span class="disc"></span><span class="hub-reading"></span><span class="hub-peek" aria-hidden="true"></span></button><ul class="hub-legend"></ul></div>'
         + column("dst", "tiles.destinations", groups[1]);
       this.lines = new Map();
+      // Whoever puts something into the map does it here, before the lines are measured.
+      this.host.dispatchEvent(new Event("tm-build"));
     }
     for (const s of groups[0].visible) this._fill(s, false);
     for (const s of groups[1].visible) this._fill(s, true, s === leader);

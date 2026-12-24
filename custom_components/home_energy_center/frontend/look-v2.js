@@ -21,19 +21,20 @@ nav.links{gap:28px}.nl{font-size:15px}.nl svg{width:19px;height:19px}
 .ftitle{justify-content:space-between}.fhead{align-items:center}
 .chead h3,.st-sech h3,.dwh h2,.sheet .shd h3{font-size:19px;letter-spacing:-.02em}
 .kpi,.chip{border-radius:10px}
-.vtoolbar,.vmetrics,.vviews,.vtiles,.vbutton,.vmetric{display:flex;align-items:center}
+.vtoolbar,.vviews,.vtiles,.vbutton,.vmetric{display:flex;align-items:center}
 .vtoolbar{justify-content:space-between;flex-wrap:wrap;gap:10px;margin:0 0 16px}
 .vtoolbar[hidden],.vrail[hidden],.vtiles[hidden]{display:none}
-.vbutton,.vmetric{background:none;color:var(--mute);font:550 14px var(--sans);border:0;gap:6px;cursor:pointer;min-height:38px;justify-content:center;padding:0 12px;border-radius:9px}
-.vbutton:hover,.vmetric:hover{background:var(--surface-alt);color:var(--accent)}
-/* Equal columns, as wide as the longest figure needs; the overflow hides the line before the first one of each row. */
-.vmetrics{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px 0;flex:0 1 auto;min-width:0;margin-left:-14px;overflow:hidden}.vmetric{flex-direction:column;align-items:flex-start;justify-content:space-between;text-align:left;gap:2px;min-width:0;margin-left:-1px;padding:3px 14px;font-size:13px;font-weight:450}.vmetric span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.vmetric b{white-space:nowrap;font-size:20px;font-weight:600;letter-spacing:-.03em;color:var(--ink)}.hflow .hfr b{min-width:4.6em;text-align:right}
-.vmetric{border-left:1px solid var(--rule);border-radius:0}
-@media(min-width:721px) and (max-width:1000px){.vmetrics{flex:1;grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}}
+.vbutton{background:none;color:var(--mute);font:550 14px var(--sans);border:0;gap:6px;cursor:pointer;min-height:38px;justify-content:center;padding:0 12px;border-radius:9px}
+.vbutton:hover{background:var(--surface-alt);color:var(--accent)}
+/* Under the ring: what the moment costs, and how far the day got on own power. */
+.vmetrics{display:grid;width:100%;padding-top:6px;border-top:1px solid var(--rule)}.vmetrics:empty{display:none}.tm.v .vmetrics{width:min(100%,240px)}
+.vmetric{justify-content:space-between;gap:12px;min-height:26px;margin:0 -8px;padding:0 8px;border:0;border-radius:8px;background:none;color:var(--mute);font:450 13px var(--sans);text-align:left;cursor:pointer}.vmetric:hover{background:var(--surface-alt)}
+.vmetric b{white-space:nowrap;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}.vmetric.up b{color:color-mix(in srgb,var(--ok) 72%,var(--ink))}.hflow .hfr b{min-width:4.6em;text-align:right}
+@media(pointer:coarse){.vmetric{min-height:40px}}
 @media(min-width:721px){
-.card.flow{position:relative}.card.flow:not(.vsay) .vtoolbar:not(.vtiles){padding-right:84px}
+.card.flow{position:relative}
 .card.flow:not(.vsay) .fhead{position:absolute;z-index:2;top:20px;right:14px;margin:0;gap:2px}
+.card.flow.vtight:not(.vsay) .fhead{position:static;justify-content:flex-end;min-height:32px;margin:-6px -8px 4px 0}
 .card.flow:not(.vsay) .ftitle{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 }
 .card.flow .kpis{display:none}
@@ -119,7 +120,7 @@ button.vr{cursor:pointer}button.vr:hover{background:color-mix(in srgb,var(--surf
 :where(.vbutton,.vmetric):focus-visible{outline:2px solid var(--accent)}.vmetric:focus-visible{outline-offset:-2px}
 @container(max-width:719px){.hflow{grid-template-columns:minmax(0,1fr) auto;gap:8px}.hflow .hhub{display:grid;width:97px;height:97px}.hflow>div:last-child{grid-column:1/-1}.hflow .hfr{min-height:36px}.hflow .hfr .sp{width:22%}}
 @media(max-width:760px){:host{--r:15px}header{padding-inline:5px 12px}.brand svg{width:28px;height:28px}.bnav .nl{font-size:12px}.card.flow,.card:not(.flow),.ht{padding:13px}
-.vtoolbar{gap:10px}.vtiles{margin:9px 0}.vviews{width:100%;justify-content:space-between}.vmetric b{font-size:18px}
+.vtoolbar{gap:10px}.vtiles{margin:9px 0}.vviews{width:100%;justify-content:space-between}
 .vbutton{padding:0 6px;flex:1;font-size:13px}.vtiles .vbutton{font-size:12px;padding:0 2px}.vtiles{margin:0 0 10px}
 .vtiles .vviews{gap:2px}.vtiles .vbutton:last-child{flex:1.3}
 .tm.v .dst .tile{padding:9px 8px}
@@ -133,12 +134,10 @@ button.vr{cursor:pointer}button.vr:hover{background:color-mix(in srgb,var(--surf
 .tm.v .src .tile:has(.spw) .tv{grid-column:4}.tm.v .src .tile .nm{white-space:normal}
 .tm.v .src .tile:has(.spw) .tile-label{flex-wrap:wrap;gap:2px 6px}
 }
-@media(max-width:365px){.tm.v .src .tile:has(.spw){grid-template-columns:auto minmax(0,1fr) auto}.tm.v .src .tile:has(.spw) .tv{grid-column:3}.tm.v .src .tile-extra:not(.socb){grid-row:3;grid-column:2/-1;width:100%}.vtiles .vviews{flex-wrap:wrap}.vviews .vbutton{font-size:12px}.hflow .hfr .sp{width:16%}.vmetric{font-size:11px}}
+@media(max-width:365px){.tm.v .src .tile:has(.spw){grid-template-columns:auto minmax(0,1fr) auto}.tm.v .src .tile:has(.spw) .tv{grid-column:3}.tm.v .src .tile-extra:not(.socb){grid-row:3;grid-column:2/-1;width:100%}.vtiles .vviews{flex-wrap:wrap}.vviews .vbutton{font-size:12px}.hflow .hfr .sp{width:16%}}
 
 
 @media(max-width:720px){
-.card.flow .vtoolbar:not(.vtiles){order:-1!important;margin:0 0 12px}
-.vmetrics{flex:1;margin-left:-6px}.vmetric{font-size:12px;padding:1px 4px 1px 6px}.vmetric b{font-size:17px}.vmetric.wide{display:none}.vmetric span{white-space:normal;overflow:visible;line-height:1.25}
 .tl,.tl .tlo{display:block}.tl .tlrow{display:flex}.tl .play{margin:0}
 .flow .fhead:has(#head.hl):has(#fwhen[hidden]){min-height:0;margin:3px 0}
 .flow .fhead:has(#head.hl) .ftitle{flex:1}
@@ -228,11 +227,10 @@ export const v2Look = (Base) => class extends Base {
     const style = make("style", "", V2_STYLE);
     style.id = "v2css";
 
-    // "Now": the key figures above the map, and the flag of the timeline.
-    const bar = make("div", "vtoolbar"), metrics = x.metrics = make("div", "vmetrics");
-    bar.append(metrics);
-    bar.dataset.v2n = "";
-    flow.insertBefore(bar, q("#map"));
+    // "Now": cost and autarky under the ring, and the flag of the timeline.
+    x.metrics = make("div", "vmetrics");
+    x.metrics.dataset.v2n = "";
+    q("#map").addEventListener("tm-build", () => q("#map .mid").append(x.metrics), { signal: x.ac.signal });
     x.flag = button("now", "", "vflag");
     x.flag.dataset.v2n = "";
     q("#tlr").after(x.flag);
@@ -272,7 +270,7 @@ export const v2Look = (Base) => class extends Base {
     root.querySelectorAll("[data-v2n],#v2css,#map .micro").forEach((el) => el.remove());
     root.querySelectorAll(".vactive").forEach((el) => el.classList.remove("vactive"));
     tl?.classList.remove("vlow");
-    flow?.classList.remove("vsay");
+    flow?.classList.remove("vsay", "vtight");
     root.getElementById("hm")?.removeAttribute("data-hour");
     this.removeAttribute("design");
   }
@@ -468,42 +466,41 @@ export const v2Look = (Base) => class extends Base {
     this._v2Decorate();
   }
 
-  // The figures of the moment on one line, all equally wide: first the powers, then what it costs and the day.
-  // On phones only consumption, solar and storage (the class "wide" marks the others).
+  // Under the ring: what the moment costs or earns, and the day's autarky. Everything else stands in the tiles.
   _v2Metrics() {
-    const x = this._vx, d = this._shown, s = d?.snapshot, items = [], flow = this.shadowRoot.querySelector(".card.flow");
-    // The sentence shows only where the figures cannot say it: nothing measured, or estimated.
+    const x = this._vx, d = this._shown, s = d?.snapshot, items = [], root = this.shadowRoot, flow = root.querySelector(".card.flow");
+    // The sentence shows only where the tiles cannot say it: nothing measured, or estimated.
     flow.classList.toggle("vsay", !s || s.house == null || !!s.estimated);
+    // Without room beside the tiles the two buttons of the card get a line of their own.
+    flow.classList.toggle("vtight", root.getElementById("map").clientWidth < 1010);
     if (s) {
-      const val = (w) => (w == null ? "–" : this._fmt(w)), live = !d.hour;
-      items.push({ label: t("v2.house"), value: val(s.house), k: "house" });
-      if (live && this._liveState(this._data).gridNa) items.push({ label: t("n.grid"), value: t("offline"), k: "grid", wide: true });
-      else items.push({ label: t(s.grid_export > 0 ? "n.feedIn" : "n.gridIn"), value: val(s.grid_export > 0 ? s.grid_export : s.grid_import), k: "grid", wide: true });
-      if (this._data.sources?.pv?.length) items.push({ label: t("n.sun"), value: val(s.pv_total), k: "td:pv" });
-      const stores = ["bat", "bal"].map((k) => this._station(k)).filter(Boolean);
-      const way = (charge, out) => (charge ? "v2.charges" : out ? "v2.gives" : "v2.ready");
-      if (stores.length === 1) {
-        const [st] = stores;
-        items.push({ label: t(way(s.battery_charge, s.battery_discharge), { name: st.k === "bat" ? t("n.bat") : st.label }), value: val(s.battery_charge || s.battery_discharge || 0), k: st.k });
-      } else for (const st of stores) items.push({ label: t(way(st.state === "charging", st.state === "discharging"), { name: st.label }), value: st.na ? "–" : val(st.value), k: st.k });
       if (d.cost_rate != null) {
-        const earns = d.cost_rate < 0;
-        items.push({ label: t(earns ? "v2.earns" : live ? "kpi.costNow" : "v2.costs"), value: t("v2.perHour", { x: this._money(Math.abs(d.cost_rate)) }), k: "grid", wide: true, tip: live ? t(earns ? "hv.feedEarns" : "hv.costNow") : "" });
+        const earns = d.cost_rate < 0, live = !d.hour;
+        items.push({ label: t(live ? (earns ? "v2.earnsNow" : "kpi.costNow") : earns ? "v2.earns" : "v2.costs"), value: t("v2.perHour", { x: this._money(Math.abs(d.cost_rate)) }), k: "grid", up: earns, tip: live ? t(earns ? "hv.feedEarns" : "hv.costNow") : "" });
       }
       const own = this._hist?.totals?.today?.self_sufficiency;
       if (own != null) {
         const p = `${Math.round(own * 100)} %`;
-        items.push({ label: t("v2.autarky"), value: p, tab: "bilanz", wide: true, tip: t("hv.ownToday"), aria: t("v2.autarkyAria", { p }) });
+        items.push({ label: t("v2.autarky"), value: p, tab: "bilanz", tip: t("hv.ownToday"), aria: t("v2.autarkyAria", { p }) });
       }
     }
+    // More or fewer lines move the ring, so the map draws its lines again.
+    const mid = root.querySelector("#map .mid"), moved = mid && (x.metrics.parentNode !== mid || x.metrics.children.length !== items.length);
+    if (mid && x.metrics.parentNode !== mid) mid.append(x.metrics);
+    this._v2Figures(items);
+    if (moved) this._map.draw();
+  }
+
+  _v2Figures(items) {
+    const x = this._vx;
     const html = JSON.stringify(items);
     if (x.metrics.dataset.v === html) return;
     x.metrics.dataset.v = html;
     // The buttons stay where they are while their values tick, so focus stays on them.
-    items.forEach(({ label, value, k, tab, wide, tip, aria }, i) => {
+    items.forEach(({ label, value, k, tab, up, tip, aria }, i) => {
       let b = x.metrics.children[i];
       if (!b) { b = button("open", null, "vmetric"); b.append(make("span"), make("b")); x.metrics.append(b); }
-      b.classList.toggle("wide", !!wide);
+      b.classList.toggle("up", !!up);
       b.dataset.v2 = tab ? "tab" : "open";
       b.dataset.arg = tab || k;
       if (tip) b.dataset.tip = tip; else delete b.dataset.tip;
