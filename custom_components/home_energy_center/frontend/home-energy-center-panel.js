@@ -123,6 +123,9 @@ nav.links .nl[aria-current=page]::after{content:"";position:absolute;left:0;righ
 :host([compact]) header{gap:4px;padding-right:8px}
 :host([compact]) .brand{flex:0 1 auto;min-width:0;padding-right:0}:host([compact]) .wm{min-width:0;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:420px){:host([compact]) .wm{font-size:15px;letter-spacing:-.02em}:host([compact]) .brand{gap:7px}:host([compact]) .brand svg{width:26px;height:26px}}
+/* Small phones: the name on two lines instead of cut off. */
+@media (max-width:389px){:host([compact]) .wm{line-height:1.15}:host([compact]) .wm b{display:block}}
+@media (max-width:339px){:host([compact]) .wm{font-size:13px}:host([compact]) .brand{padding-left:2px}}
 :host([compact]) :is(header,main){max-width:100vw;overflow-x:clip}
 :host([compact]) .hacts{margin-left:auto}
 :host([compact]) .npanel{position:fixed;top:62px;left:12px;right:12px;width:auto;max-width:none}

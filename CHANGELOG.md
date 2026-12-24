@@ -46,6 +46,7 @@
   - Auf dem Handy bricht die Ladezeit am Auto um und wird nicht mehr gekürzt; ebenso die Zeile zum Netzladen und die Zeiten des Netzentgelts
   - Lehnt Speichern einen Ersatzwert ab, ist die Zahl rot umrandet und nicht mehr der Sensor
   - V2: Auf dem Handy berühren sich die ersten beiden Kennzahlen nicht mehr
+  - Auf schmalen Handys steht der Name in der Kopfleiste auf zwei Zeilen und wird nicht mehr gekürzt
 
 ### Neu
 
