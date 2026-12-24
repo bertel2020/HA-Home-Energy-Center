@@ -1,10 +1,10 @@
-// The V2 design: a second look for the sidebar panel, chosen per device in the settings. The classic
-// design stays as it is; with V2 this module adds its styles (after all others) and its controls.
+// The V2 design: the standard look of the sidebar panel. The classic design can still be chosen per
+// device in the settings and stays as it is; with V2 this module adds its styles (after all others) and its controls.
 
 const q = new URL(import.meta.url).search;
 const { t } = await import(new URL(`./i18n.js${q}`, import.meta.url));
 
-export const DESIGN_KEY = "home-energy-center-design"; // "classic" or "v2"
+export const DESIGN_KEY = "home-energy-center-design"; // "v2" (also when nothing is stored) or "classic"
 
 const V2_STYLE = `
 .hmfoot:not(.on),#se [data-view=list]{display:none}
@@ -151,9 +151,9 @@ const button = (act, label, cls = "vbutton", arg = "") => {
   return b;
 };
 
-/** The V2 design of the panel: chosen per device in the settings, "classic" leaves the panel as it is. */
+/** The V2 design of the panel, the standard: "classic", chosen per device in the settings, leaves the panel as it is. */
 export const v2Look = (Base) => class extends Base {
-  get _v2() { return localStorage.getItem(DESIGN_KEY) === "v2"; }
+  get _v2() { return localStorage.getItem(DESIGN_KEY) !== "classic"; }
 
   // A phone has no choice of view: always the map. "Wer versorgt wen" is not part of V2, which shows the map
   // instead. Either way the stored choice stays for wider screens and Classic.

@@ -58,7 +58,7 @@
   - In V2 ist die Kopfleiste so hoch wie die von Home Assistant, der Abstand darunter ist kleiner
   - Detailfenster mit kleineren Abständen; Erklärungen stehen hinter einem (i), auch im Einstellungs-Dialog und bei „Bereit machen“. Esc schließt zuerst die Erklärung
   - Beim Ziehen des Ladeziels steht der Wert mit Reichweite direkt über dem Griff
-- **Design V2** (wählbar): unter Einstellungen, Darstellung auf diesem Gerät, „Design“; Klassisch bleibt Voreinstellung und unverändert
+- **Design V2** ist die Voreinstellung; „Klassisch“ bleibt unverändert und lässt sich je Gerät wählen: Einstellungen, Darstellung, „Design“
   - Neue Gestaltung für Reiter und Kacheln, hell und dunkel
   - Reiter: Kennzahlen für Hausverbrauch, Photovoltaik und Speicher und ein Umschalter der Flussansicht über dem Energiefluss, Mini-Verläufe bei den Verbrauchern
   - Kacheln: Schnellzugriffe auf Planen, Auto, Bilanz und Anpassen, dazu „Zeitreise“ durch gestern, heute und morgen
