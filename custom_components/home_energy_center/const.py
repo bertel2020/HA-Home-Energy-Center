@@ -281,6 +281,7 @@ STATIC_URL: Final = "/home_energy_center_static"
 
 WS_SUBSCRIBE: Final = f"{DOMAIN}/subscribe"
 WS_HISTORY: Final = f"{DOMAIN}/history"
+WS_TODAY_FINE: Final = f"{DOMAIN}/today_fine"
 HISTORY_TTL_S: Final = 300
 WS_EV_CONTROL: Final = f"{DOMAIN}/ev_control"
 WS_EV_SCHEDULE: Final = f"{DOMAIN}/ev_schedule"

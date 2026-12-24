@@ -23,10 +23,10 @@ from .const import (
     CONF_WALLBOXES,
     LIMIT_SETTINGS, WS_LIMIT,
     CONF_EV_MODE_ENTITY, CONF_FORECAST_SOURCES, CONF_APPLIANCE_SETUP, CONF_PV_EXTRAS, CONF_SWITCH_DEVICES, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_ARCHIVE, WS_ARCHIVE_SET, WS_BALANCE, WS_BALANCE_DAY, WS_BALANCE_PERIOD, WS_BALANCE_YEARS, WS_CONFIG, WS_TARIFF,
-    WS_BANK, WS_CONFIG_SET, WS_HOUSE, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_FORECAST, WS_HISTORY, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST, WS_APPLIANCE,
+    WS_BANK, WS_CONFIG_SET, WS_HOUSE, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_FORECAST, WS_HISTORY, WS_TODAY_FINE, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST, WS_APPLIANCE,
 )
 from .coordinator.common import CALL_TIMEOUT_S
-from .history import async_dashboard_sources, async_forecast_status
+from .history import async_dashboard_sources, async_forecast_status, async_today_fine
 from .model import UNIT_FACTORS
 from .sessions import UNITS
 from .suggest import suggest
@@ -39,6 +39,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_subscribe)
     websocket_api.async_register_command(hass, ws_appliance)
     websocket_api.async_register_command(hass, ws_history)
+    websocket_api.async_register_command(hass, ws_today_fine)
     websocket_api.async_register_command(hass, ws_ev_control)
     websocket_api.async_register_command(hass, ws_ev_schedule)
     websocket_api.async_register_command(hass, ws_bank)
@@ -136,6 +137,19 @@ async def ws_history(
         connection.send_result(msg["id"], {"available": False, "reason": "not_loaded"})
         return
     connection.send_result(msg["id"], await coordinator.async_history())
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_TODAY_FINE})
+@websocket_api.async_response
+async def ws_today_fine(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Today in five-minute steps. Readable by every logged-in user, like the timeline."""
+    coordinator = _coordinator(hass)
+    if coordinator is None:
+        connection.send_result(msg["id"], {"slots": []})
+        return
+    connection.send_result(msg["id"], await async_today_fine(hass, coordinator.conf, dt_util.now()))
 
 
 @websocket_api.websocket_command(

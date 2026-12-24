@@ -1191,7 +1191,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
           "tools", "garage", "car", "bike", "bat", "house", "plug"]),
       // The timeline holds positional arrays per PV/consumer: drop it until it is reloaded.
       energy: (id) => this._hist?.consumer_energy?.[id], kwh: (v, digits) => this._kwh(v, digits),
-      onSaved: () => { this._histAt = 0; this._balAt = 0; this._hist = null; this._idx = null; this._bal = null; this._balPer = {}; this._tarAt = 0; this._tar = null; },
+      onSaved: () => { this._histAt = 0; this._fineAt = 0; this._fine = null; this._balAt = 0; this._hist = null; this._idx = null; this._bal = null; this._balPer = {}; this._tarAt = 0; this._tar = null; },
     });
     // Links carry real addresses (open in a new tab works); a plain click stays in the panel.
     for (const el of this.shadowRoot.querySelectorAll("header,.bnav")) {
@@ -1431,7 +1431,51 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const v = idx.map((i) => { const e = i === h.now_index ? live : h.hours[i]; return e.snapshot || i === h.now_index ? get(e) ?? null : null; });
     const fc = idx.findIndex((i) => h.hours[i].kind === "forecast");
     const sel = idx.indexOf(this._idx ?? h.now_index);
-    return { v, fc: fc < 0 ? null : fc, sel: sel < 0 ? null : sel, now: idx.indexOf(h.now_index), first: h.hours[idx[0]].hour, ...range };
+    return { v, fc: fc < 0 ? null : fc, sel: sel < 0 ? null : sel, now: idx.indexOf(h.now_index), first: h.hours[idx[0]].hour, get, start: h.hours[idx[0]].t, ...range };
+  }
+
+  // Today's five-minute values, read only while a sheet shows a curve.
+  async _loadFine() {
+    if (this._fineBusy || !this._hass || Date.now() - (this._fineAt || 0) < 240000) return;
+    this._fineBusy = true;
+    this._fineAt = Date.now();
+    try {
+      this._fine = (await this._hass.callWS({ type: "home_energy_center/today_fine" })).slots;
+    } catch (err) {
+      this._fine = null;
+      console.debug("Home Energy Center: five-minute values unavailable", err);
+    } finally {
+      this._fineBusy = false;
+    }
+    if (this._sheetK) this._renderSheet();
+  }
+
+  // An hourly series in five-minute steps: measured up to now, then the forecast hours joined as before.
+  // Null without such values, then the hourly one is drawn. Figures and tile curves stay hourly.
+  _fineSeries(sr) {
+    if (!sr.get || !this._fine?.length || sr.now < 0) return null;
+    const start = Date.parse(sr.start), n = sr.v.length * 12, v = Array(n).fill(null);
+    const now = Math.min(n - 1, Math.max(0, Math.floor((Date.now() - start) / 300000)));
+    let found = false;
+    for (const slot of this._fine) {
+      const i = Math.round((Date.parse(slot.t) - start) / 300000);
+      if (i < 0 || i >= now) continue;
+      v[i] = sr.get({ ...slot, fine: true }) ?? null;
+      found ||= v[i] != null;
+    }
+    if (!found) return null;
+    v[now] = sr.v[sr.now];
+    let at = now;
+    for (let k = sr.now + 1; k < sr.v.length; k++) {
+      const to = k * 12, y = sr.v[k];
+      if (y == null || to <= at) continue;
+      const from = v[at] ?? y;
+      for (let i = at + 1; i <= to; i++) v[i] = from + (y - from) * (i - at) / (to - at);
+      at = to;
+    }
+    if (at > now) v.fill(v[at], at + 1); // the last hour lasts to midnight
+    const sel = sr.sel == null ? null : sr.sel === sr.now ? now : sr.sel * 12;
+    return { ...sr, v, fc: sr.fc == null ? null : now, sel, now, hourly: sr.v, startMs: start };
   }
 
   // merge: the tiles show a balcony plant and its storage as one tile (the ribbons keep both apart).
@@ -1534,7 +1578,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       const w = members.reduce((a, c) => a + c.value, 0), idx = members.flatMap((c) => c.idx);
       const station = { k: `g:${g.id}`, gid: g.id, group: g.id, label: g.name, sub: t("grp.running", { a: members.filter((c) => c.value >= 5).length /* below 5 W is standby, not running */, b: members.length }),
         value: w, na: members.every((c) => c.na), icon: ICONS[g.icon] ? g.icon : "plug", c: gc, members, idx, lanes: origin(g.name, w, false),
-        series: this._series((e) => (e.consumers ? idx.reduce((a, j) => a + (e.consumers[j] ?? 0), 0) : null)) };
+        series: this._series((e) => (e.consumers && !(e.fine && idx.some((j) => e.consumers[j] == null)) ? idx.reduce((a, j) => a + (e.consumers[j] ?? 0), 0) : null)) };
       consumers.splice(consumers.indexOf(members[0]), 1, station);
       consumers = consumers.filter((c) => !members.includes(c));
     }
@@ -1553,7 +1597,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       const w = rest.reduce((a, c) => a + c.value, 0);
       const ids = rest.flatMap((c) => c.idx);
       kept.push({ k: "more", label: t("n.more", { n: rest.length }), short: t("n.moreShort"), sub: rest.map((c) => c.label).join(", "), value: w, icon: "dots", c: "ink", lanes: origin(t("n.moreShort"), w, false), members: rest,
-        series: this._series((e) => (e.consumers ? ids.reduce((a, j) => a + (e.consumers[j] ?? 0), 0) : null)) });
+        series: this._series((e) => (e.consumers && !(e.fine && ids.some((j) => e.consumers[j] == null)) ? ids.reduce((a, j) => a + (e.consumers[j] ?? 0), 0) : null)) });
       consumers = kept;
     }
     for (const ev of shown) {
@@ -1879,10 +1923,12 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       n, edge: true, line: true, c,
       at: (i) => {
         const x = v[i], when = i === sr.now ? t("now") : sr.fc != null && i >= sr.fc ? t("bat.forecast") : "";
-        const title = t("hour", { h: (sr.first ?? 0) + i }) + (when ? ` · ${when}` : "");
+        const time = sr.hourly ? new Date(sr.startMs + i * 300000).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone: this._hass?.config?.time_zone }) : t("hour", { h: (sr.first ?? 0) + i });
+        const title = time + (when ? ` · ${when}` : "");
+        const shown = sr.hourly && i > sr.now ? sr.hourly[Math.floor(i / 12)] ?? x : x; // a forecast is one value per hour
         if (x == null) return { html: this._tipHtml(title, [], t("noValues")) };
         const signed = sr.unit === "signed";
-        const row = [signed && x < 0 ? "ret" : c, signed ? t(x < 0 ? "n.feedIn" : "n.gridIn") : name, sr.unit === "pct" ? `${Math.round(x)} %` : this._fmt(Math.abs(x))];
+        const row = [signed && shown < 0 ? "ret" : c, signed ? t(shown < 0 ? "n.feedIn" : "n.gridIn") : name, sr.unit === "pct" ? `${Math.round(shown)} %` : this._fmt(Math.abs(shown))];
         return { y: (H - 2 - (x - lo) / (hi - lo || 1) * (H - 4)) / H, html: this._tipHtml(title, [row]) };
       },
     };
@@ -2252,10 +2298,12 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
 
   _chart(series, c, name = "", key = "sheet") {
     if (!series) return "";
+    this._loadFine();
+    series = this._fineSeries(series) || series;
     const svg = spark(series, c, false, false, key);
     if (!svg) return "";
     this._hv[key] = this._seriesHv(series, c, name);
-    const n = series.v.length, a = series.first ?? 0;
+    const n = series.hourly?.length ?? series.v.length, a = series.first ?? 0;
     return `${svg}<div class="axis">${[a, a + Math.floor(n / 2), a + n].map((h) => `<span>${esc(t("hour", { h }))}</span>`).join("")}</div>`;
   }
 

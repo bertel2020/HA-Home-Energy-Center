@@ -1007,9 +1007,9 @@ def meter_series(rows: list[dict[str, Any]], power: Series, *, start: datetime |
 async def async_statistics(
     hass: HomeAssistant, conf: dict[str, Any], start: datetime, end: datetime,
     power: set[str] | None = None, other: set[str] | None = None, meters: Collection[str] | None = None,
-    supply: Any = None,
+    supply: Any = None, period: str = "hour",
 ) -> dict[str, Series]:
-    """Hourly means; powers converted to W by the recorder.
+    """Hourly means (``period``: "5minute" for the finer ones, powers only); powers converted to W by the recorder.
 
     Counters (see _meter_roles) as their kWh per hour in W, under their own id. ``meters``: the
     parts (METER_ROLES) to read, None for all, an empty set for none. Whether a catch-up after a
@@ -1029,7 +1029,7 @@ async def async_statistics(
         if not ids:
             continue
         rows = await get_instance(hass).async_add_executor_job(
-            statistics_during_period, hass, start, end, ids, "hour", units, {"mean"}
+            statistics_during_period, hass, start, end, ids, period, units, {"mean"}
         )
         for eid, items in rows.items():
             out[eid] = {
@@ -1039,7 +1039,7 @@ async def async_statistics(
             }
             # A power sensor with one row a day gives the mean of the day, not of its hour.
             # Not for the others (charge, price): a daily value of those is still what it says.
-            if ids is power and (coarse := coarse_rows(out[eid])):
+            if ids is power and period == "hour" and (coarse := coarse_rows(out[eid])):
                 out[eid] = {t: w for t, w in out[eid].items() if t not in coarse}
     roles = [r for r in _meter_roles(conf) if meters is None or r.role in meters]
     if roles:
@@ -1065,6 +1065,39 @@ async def async_statistics(
 
         await hass.async_add_executor_job(hours)
     return out
+
+
+def fine_slots(conf: dict[str, Any], means: dict[str, Series], tz: tzinfo) -> list[dict[str, Any]]:
+    """Five-minute entries like the past hours of the timeline, from the powers alone.
+
+    Counters are too coarse for such steps. So where the grid, a PV system, a storage or a car
+    has no power values there is nothing to give, and the curves stay hourly. A device without
+    them only leaves itself (and the rest, which would contain it) unknown.
+    """
+    if any(r.role != "consumer" and not means.get(r.power or "") for r in _meter_roles(conf)):
+        return []
+    meters = conf.get(CONF_CONSUMER_METERS) or {}
+    unknown = any(meters.get(e) and not means.get(e) for e in conf.get(CONF_CONSUMERS, []))
+    powers = set(_power_ids(conf)) | {conf.get(CONF_HOUSE_POWER)} - {None}
+    out = []
+    for t in sorted({t for e in powers for t in means.get(e, {})}):
+        inp = _inputs_at(conf, means, t, counters=False)
+        entry = _hour_entry(t, tz, "past", inp, compute(inp))
+        entry["minute"] = t.astimezone(tz).minute
+        if boxes := ev_boxes_at(conf, means, t):
+            entry["ev_boxes"] = boxes
+        if unknown:
+            entry["snapshot"]["rest"] = None
+        out.append(entry)
+    return out
+
+
+async def async_today_fine(hass: HomeAssistant, conf: dict[str, Any], now: datetime) -> dict[str, Any]:
+    """Today in five-minute steps, for the curves of the detail sheet (read only when one is open)."""
+    if "recorder" not in hass.config.components:
+        return {"slots": []}
+    means = await async_statistics(hass, conf, dt_util.start_of_local_day(now), now, meters=set(), period="5minute")
+    return {"slots": fine_slots(conf, means, dt_util.get_default_time_zone())}
 
 
 def forecast_sources(hass: HomeAssistant, conf: dict[str, Any]) -> list[str]:

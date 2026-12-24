@@ -4,6 +4,9 @@
 
 ### Neu
 
+- **Feinere Kurven im Detailfenster**
+  - „Heute“ zeigt 5-Minuten-Werte bis jetzt, die Prognose bleibt stündlich
+  - Ohne Leistungssensor für Netz, PV, Speicher oder Auto (nur Zähler) bleibt die Stundenkurve
 - **Suche** über das ganze Panel (Lupe im Kopf oder Strg/⌘ K): Geräte, Seiten und Aktionen in Gruppen, mit der Tastatur bedienbar
 - **Kopfleiste und Fenster**
   - „Einstellungen“ ist nur noch das Zahnrad rechts, neben Hinweisen und Suche
