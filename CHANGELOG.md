@@ -26,6 +26,10 @@
   - Tabelle mit einer Zeile je Ladung: Ladestand, Energie, Preis je kWh, Kosten und der Vergleich mit Sofortladen; ein Klick zeigt Dauer, Strategie, Ziel, Außentemperatur und Herkunft
   - In „Jahr“ und „Gesamt“ stehen ältere Monate als Zeile mit Summe und lassen sich aufklappen
   - Der CSV-Export ist ein kleiner Knopf in der Zeile „Ladungen“; ein Menü fragt nach „Dieser Zeitraum“ oder „Alle Ladungen“
+- **Bilanz: Was die Automatik getan hat**
+  - Beim Tag steht in einer Zeile, was sie wann und warum getan hat: Autos geladen, Hausakku aus dem Netz geladen, seine Ladung aufgehoben oder gesperrt, Wärmepumpe angehoben oder gesperrt, Geräte eingeschaltet
+  - Beim Auto dazu, was es gegenüber sofortigem Laden gespart oder mehr gekostet hat
+  - Ladungen erscheinen auch rückwirkend, alles andere ab diesem Update und für die letzten 62 Tage
 - **Bilanz: Vergleich an den Kacheln**
   - Jede Kachel zeigt, wie viel Prozent mehr oder weniger es ist: gegenüber dem Vortag, dem Vormonat oder dem Vorjahr
   - Heute zählt gestern nur bis zur gleichen Stunde, im laufenden Monat und Jahr der frühere Zeitraum nur bis zum gleichen Tag
@@ -55,6 +59,7 @@
 - **Darstellung**
   - Planen: Die kleinen farbigen Beschriftungen im Diagramm sind besser lesbar, hell und dunkel; die Farben der Balken bleiben
   - Monats- und Tagesnamen stehen unter ihren Balken (Bilanz, Ladevorgänge)
+  - Planen: Der höchste Preis verdeckt das Wort „Preis“ nicht mehr
   - Stunden der Wärmepumpe als Spanne („18–20 Uhr“), „1 Punkt weniger“ und „0 °C“ statt „-0 °C“
   - Auf dem Handy erklärt die Legende der Abfahrten nur noch, was dort zu sehen ist
   - V2: Die zweite Zeile der Verbraucher (Gerätegruppen, Autos) nutzt die ganze Kachelbreite und wird nicht mehr abgeschnitten

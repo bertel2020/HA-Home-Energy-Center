@@ -197,6 +197,7 @@ class ApplianceMixin:
             self.hass.async_create_task(self._async_tell(eid, what, job), eager_start=True)
         if what == "done":
             self.tally_appliance(job.wh)
+            self.count_appliance(eid, job)
         self.hass.bus.async_fire(EVENT, {"entity_id": eid, "type": what, "state": job.state,
                                          **({"start": job.start_at.isoformat()} if job.start_at else {}),
                                          **({"kwh": round(job.wh / 1000, 2)} if what == "done" else {})})

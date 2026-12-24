@@ -24,7 +24,7 @@ from .const import (
     CONF_WALLBOXES,
     LIMIT_SETTINGS, WS_LIMIT,
     CONF_EV_MODE_ENTITY, CONF_FORECAST_SOURCES, CONF_APPLIANCE_SETUP, CONF_PV_EXTRAS, CONF_SWITCH_DEVICES, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_ARCHIVE, WS_ARCHIVE_SET, WS_BALANCE, WS_BALANCE_DAY, WS_BALANCE_PERIOD, WS_BALANCE_YEARS, WS_CONFIG, WS_TARIFF,
-    WS_BANK, WS_CONFIG_SET, WS_HOUSE, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_FORECAST, WS_HISTORY, WS_TODAY_FINE, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST, WS_APPLIANCE, WS_DIAGNOSTICS,
+    WS_AUTO_DAY, WS_BANK, WS_CONFIG_SET, WS_HOUSE, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_FORECAST, WS_HISTORY, WS_TODAY_FINE, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST, WS_APPLIANCE, WS_DIAGNOSTICS,
 )
 from .coordinator.common import CALL_TIMEOUT_S
 from .history import async_dashboard_sources, async_forecast_status, async_today_fine
@@ -50,6 +50,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_balance)
     websocket_api.async_register_command(hass, ws_balance_period)
     websocket_api.async_register_command(hass, ws_balance_day)
+    websocket_api.async_register_command(hass, ws_auto_day)
     websocket_api.async_register_command(hass, ws_balance_years)
     websocket_api.async_register_command(hass, ws_tariff)
     websocket_api.async_register_command(hass, ws_sessions)
@@ -438,6 +439,25 @@ async def ws_balance_day(
         connection.send_error(msg["id"], "invalid_format", "invalid day")
         return
     connection.send_result(msg["id"], await coordinator.async_balance_day(day))
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): WS_AUTO_DAY,
+    vol.Required("day"): vol.All(str, vol.Match(r"^\d{4}-\d{2}-\d{2}$")),
+})
+@callback
+def ws_auto_day(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """What the automation did on a day."""
+    coordinator = _coordinator(hass)
+    if coordinator is None:
+        connection.send_result(msg["id"], {"available": False, "reason": "not_loaded"})
+        return
+    try:
+        day = date.fromisoformat(msg["day"])
+    except ValueError:
+        connection.send_error(msg["id"], "invalid_format", "invalid day")
+        return
+    connection.send_result(msg["id"], coordinator.day_report(day))
 
 
 @websocket_api.websocket_command({vol.Required("type"): WS_BALANCE_YEARS, vol.Optional("retry", default=False): bool,

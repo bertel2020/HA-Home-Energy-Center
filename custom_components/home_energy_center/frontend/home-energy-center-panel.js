@@ -353,6 +353,7 @@ button.stat{display:flex;flex-direction:column;align-items:stretch;justify-conte
 .stat b{display:block;margin-top:2px;font-family:var(--sans);font-size:20px;font-weight:600;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 @media (max-width:600px){.stat b{font-size:clamp(17px,15cqi,20px)}.stat b .u{font-size:12px}.stat small{font-size:12px}.stat em{font-size:11.5px}:host .chead h3{font-size:15px;line-height:1.3}:host .csub{font-size:12.5px}:host .sheet .shd h3{font-size:16px;line-height:1.25;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}}
 .stat b .u{display:inline-block;white-space:nowrap;margin-left:3px;font-size:12px;font-weight:500;letter-spacing:0;color:var(--faint)}
+.autol{margin:10px 0 0;padding:9px 12px;border-radius:10px;background:var(--accent-soft);font-size:13px;line-height:1.45;color:var(--ink)}.autol b{font-weight:600}.autol summary{display:flex;align-items:center;gap:12px;margin:-9px -12px;padding:9px 12px;min-height:44px;box-sizing:border-box;list-style:none;cursor:pointer;border-radius:10px}.autol summary::-webkit-details-marker{display:none}.autol summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.autol .more{display:inline-flex;align-items:center;gap:4px;margin-left:auto;font-weight:600;color:var(--accent);white-space:nowrap}.autol[open] .more svg{transform:rotate(180deg)}.autol ul{list-style:none;margin:9px 0 0;padding:0;display:grid;gap:4px}
 .stat b .dl{display:inline-block;white-space:nowrap;margin-left:8px;font-size:12px;font-weight:500;letter-spacing:0;color:var(--mute)}
 .stat .sb{display:flex;gap:1px;height:5px;margin-top:12px;border-radius:3px;overflow:hidden;background:var(--surface-alt)}.stat .sb i{display:block;min-width:2px}
 .stat em,.stat:not(:has(em,.sb))::after{display:block;font-style:normal;font-size:11.5px;line-height:1.35;color:var(--faint);margin-top:1px}
@@ -4156,13 +4157,14 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     if (tot?.self_consumption != null) sub.push(t("bal.selfUsed", { p: this._pc(tot.self_consumption) }));
     const csv = `<button type="button" class="ib" data-act="csv" aria-label="${esc(t("day.csv"))}" title="${esc(t("day.csv"))}">${uiIcon("download", 20)}</button>`;
     this._put(box, `<div class="chead">${this._balTitle(head, sub)}${missing.length ? `<span class="badge" style="--c:var(--warnc)">${esc(t("day.missing", { n: missing.length }))}</span>` : ""}${csv}${info(note, t("day.about"))}</div>`
-      + chart + (tot ? `<div class="stats">${stats}</div>${this._vsNote(tot, vs, t(today ? "day.vsSoFar" : "day.vs", { h: now ? t("hour", { h: now.hour }) : "" }))}` : stats));
+      + this._autoLine() + chart + (tot ? `<div class="stats">${stats}</div>${this._vsNote(tot, vs, t(today ? "day.vsSoFar" : "day.vs", { h: now ? t("hour", { h: now.hour }) : "" }))}` : stats));
   }
 
   // A day before yesterday, and the one before the day shown to compare with: asked from the server,
   // as the timeline holds only yesterday and today.
   _loadDay() {
     if (this._per !== "day") return;
+    this._loadAuto();
     for (const off of [this._off, this._off + 1]) if (off >= 2 && this._off) this._loadOneDay(off);
   }
 
@@ -4199,7 +4201,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     else if (own) head = t("day.headDay", { p: own });
     if (tot.self_consumption != null) sub.push(t("bal.selfUsed", { p: this._pc(tot.self_consumption) }));
     this._put(box, `<div class="chead">${this._balTitle(head, sub)}${info(esc(t("day.note", { upTo: "" })), t("day.about"))}</div>`
-      + chart + `<div class="stats">${this._periodTiles(tot, { kwh: (v) => this._kwh(v), cost: tot.cost_eur, vs })}</div>${this._vsNote(tot, vs, t("day.vs"))}`);
+      + this._autoLine() + chart + `<div class="stats">${this._periodTiles(tot, { kwh: (v) => this._kwh(v), cost: tot.cost_eur, vs })}</div>${this._vsNote(tot, vs, t("day.vs"))}`);
   }
 
   // The calendar under the day's name: any day from the first one with data to today.
@@ -4264,6 +4266,47 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   _evWithout(p) {
     const list = (p.ev_without || []).map((k) => new Date(`${k}-01T12:00:00`).toLocaleDateString(this._lang, { month: "long", year: "numeric" }));
     return list.length ? t("bal.evWithout", { list: list.join(", ") }) : "";
+  }
+
+  // What the automation did on the day shown, and why: one sentence each; "" where it did nothing.
+  _autoLine() {
+    const r = this._balPer[`auto:${this._haNow(-this._off).date}`]?.data;
+    if (!r) return "";
+    const from = (a, b) => `${clock(new Date(a), this._haTz())}–${clock(new Date(b), this._haTz())}`, why = (w) => t(`auto.why.${w}`);
+    // In one go: from when to when. With breaks: how long.
+    const when = (x) => ((new Date(x.to) - new Date(x.from)) / 6e4 <= x.minutes * 1.1 + 2 ? t("auto.at", { x: from(x.from, x.to) }) : this._dur(x.minutes));
+    const kwh = (v) => this._kwh(v, v < 10 ? 1 : 0), h = r.house, out = [];
+    for (const c of r.cars) {
+      const gain = c.gain_eur == null || Math.abs(c.gain_eur) < 0.01 ? "" : t(c.gain_eur > 0 ? "auto.saved" : "auto.dearer", { x: this._money(Math.abs(c.gain_eur)) });
+      out.push(t("auto.car", { name: c.name || t("n.car"), at: t("auto.at", { x: c.times.map(([a, b]) => from(a, b)).join(", ") }), why: why(c.mode), kwh: kwh(c.kwh) }) + gain);
+    }
+    if (h.charge) out.push(t("auto.charge", { at: when(h.charge), kwh: h.charge.kwh ? kwh(h.charge.kwh) : "" }));
+    if (h.hold) out.push(t("auto.hold", { at: when(h.hold) }));
+    if (h.spare) out.push(t("auto.spare", { at: when(h.spare) }));
+    if (h.hp_boost) out.push(t("auto.boost", { at: when(h.hp_boost), why: why(h.hp_boost.why || "sun") }));
+    if (h.hp_block) out.push(t("auto.block", { at: when(h.hp_block), why: why(h.hp_block.why || "dear") }));
+    for (const d of r.devices) out.push(t("auto.dev", { name: d.name, at: when(d) }));
+    for (const x of r.runs) out.push(t("auto.run", { name: x.name, at: t("auto.at", { x: from(x.from, x.to) }), why: why(x.sun ? "sun" : "plan"), kwh: kwh(x.kwh) }));
+    if (!out.length) return "";
+    const first = `<b>${esc(t("auto.title"))}:</b> ${esc(out[0])}`, rest = out.slice(1);
+    // One more fits below; more than that folds away.
+    if (rest.length < 2) return `<div class="autol">${first}${rest.map((x) => `<br>${esc(x)}`).join("")}</div>`;
+    return `<details class="autol"><summary><span>${first}</span><span class="more">+${rest.length}${uiIcon("chev", 16)}</span></summary><ul>${rest.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>`;
+  }
+
+  // Asked anew with the balance, and today's every five minutes while it is looked at.
+  async _loadAuto() {
+    const day = this._haNow(-this._off).date, k = `auto:${day}`, kept = this._balPer, x = kept[k];
+    if (!this._hass || (x && (this._off || x.busy || Date.now() - x.at < 3e5))) return;
+    const y = kept[k] = { at: Date.now(), busy: true, data: x?.data };
+    try {
+      const r = await this._hass.callWS({ type: "home_energy_center/auto_day", day });
+      if (r.available) y.data = r;
+    } catch (err) {
+      console.debug("Home Energy Center: the automation's day is unavailable", err);
+    }
+    y.busy = false;
+    if (y.data && this._tab === "bilanz" && kept === this._balPer && this._per === "day" && day === this._haNow(-this._off).date) this._renderDay();
   }
 
   // How much more or less than in the period compared with: "+12 %". Nothing where one of them is
@@ -4809,7 +4852,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     if (chart && varies && this._tlPrice) {
       const lo = Math.min(...known), hi = Math.max(...known), iLo = prices.indexOf(lo), iHi = prices.indexOf(hi);
       const k = (v) => 0.08 + 0.84 * (v - lo) / (hi - lo);
-      const lab = (i, cls) => { const c = (i + 0.5) / n; return `<span class="pv ${cls}${c < 0.1 ? " s" : c > 0.9 ? " e" : ""}" style="left:${(c * 100).toFixed(2)}%;bottom:${(k(prices[i]) * 100).toFixed(0)}%">${esc(this._ct(prices[i]))}</span>`; };
+      const lab = (i, cls) => { const c = (i + 0.5) / n; return `<span class="pv ${cls}${c < 0.1 ? " s" : c > 0.9 ? " e" : ""}" style="left:${cls === "hi" ? `max(${(c * 100).toFixed(2)}%,${c < 0.1 ? 40 : 60}px)` : `${(c * 100).toFixed(2)}%`};bottom:${(k(prices[i]) * 100).toFixed(0)}%">${esc(this._ct(prices[i]))}</span>`; }; // the highest one clears the row's name at its left
       let d = "", pen = false;
       prices.forEach((v, i) => {
         if (v == null) { pen = false; return; }

@@ -58,6 +58,7 @@ from .load import LoadMixin
 from .plan import PlanMixin
 from .report import ReportMixin
 from .weekly import WeeklyMixin
+from .daily import DailyMixin
 from .wallbox import PHASE_TRIES, WallboxMixin  # noqa: F401  (tests read PHASE_TRIES here)
 
 type HomeEnergyCenterConfigEntry = ConfigEntry[HomeEnergyCenterCoordinator]
@@ -80,6 +81,7 @@ class HomeEnergyCenterCoordinator(
     LoadMixin,
     ReportMixin,
     WeeklyMixin,
+    DailyMixin,
     DataUpdateCoordinator[Snapshot],
 ):
     """Recalculate on state changes of mapped entities, never by polling."""
@@ -145,6 +147,8 @@ class HomeEnergyCenterCoordinator(
             # Weekly report: this week's and last week's count of appliance runs and heat pump hours
             # ({"from", "ap": {"n", "kwh"}, "hp": {"boost", "block"}}), and the Monday of the last one sent.
             "tally": None, "tally_prev": None, "report_sent": None,
+            # What the automation did per local day ({"2026-12-24": {"charge": {...}, "runs": [...]}}, see daily.py).
+            "days": {},
         }
         # The first wallbox's memory: the coordinator is that wallbox (further ones: box.Wallbox).
         init_car_state(self, hass)
@@ -152,6 +156,7 @@ class HomeEnergyCenterCoordinator(
         self.boxes: list[Any] = [self]  # in their order: the first one gets the sun first
         self.box_id = ""
         self._hp_counted: float | None = None  # monotonic time the heat pump was last counted
+        self._day_counted: float | None = None  # and what the automation holds, for the day
         self._history_lock = asyncio.Lock()
         self._payload: dict[str, Any] | None = None  # built once per update, shared by all panels
         self._tick_hour: int | None = None

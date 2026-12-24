@@ -206,6 +206,7 @@ class HouseMixin:
             await self._async_house_battery(now)
             await self._async_house_devices(now)
             await self._async_heat_pump(now)
+            self.count_day(now)
             for key in list(self._house_left):
                 self._house_seen(key)
             if before != (self._house_records(), self._house_view, self._hp_view):
