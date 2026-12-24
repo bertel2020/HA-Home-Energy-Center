@@ -59,8 +59,6 @@ def recommendations(payload: dict[str, Any], history: dict[str, Any] | None, bal
         pass
     elif win:
         tip("window", "pv", 2, day=day_key(win["day"]), start=win["from"], end=win["to"], peak_w=round(win["peak"]))
-    elif hours:
-        tip("no_window", "grid", 5)
 
     # 2. The car: wait for the sun or not.
     ev = payload.get("ev") or {}

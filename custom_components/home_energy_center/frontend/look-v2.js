@@ -64,7 +64,7 @@ nav.links{gap:28px}.nl{font-size:15px}.nl svg{width:19px;height:19px}
 .sheet .sbd>.sp{height:120px;padding:4px 0;background:repeating-linear-gradient(to top,var(--rule) 0 1px,transparent 1px 33.333%);box-sizing:border-box}
 .sheet .sft{padding:10px 16px}.sheet .mix-trace{gap:14px}.sheet .mix-trace b{font-size:15px}
 @media(min-width:1000px){.sheet{width:min(475px,43vw)}}
-#pl .phead{padding:20px 24px;border-radius:18px;background:var(--surface);color:var(--ink);border:1px solid var(--rule)}#pl .ph{font-size:24px;letter-spacing:-.025em}
+
 #pl .tc{box-shadow:none;border-radius:14px}
 #car:not(.cmp) .xtabs,.per .view{background:var(--surface-alt);border:0;border-radius:13px;padding:4px}
 #car:not(.cmp) .xtab[aria-selected=true],.per .view button[aria-pressed=true]{color:var(--accent);border:0;background:var(--surface);border-radius:10px}
@@ -80,7 +80,7 @@ nav.links{gap:28px}.nl{font-size:15px}.nl svg{width:19px;height:19px}
 .tlo{margin-left:0}.tlo .cheap{margin:0;order:4}.tm.v .dst .tile{padding:9px 8px}
 .sheet .shd,.dw .dwh{padding:8px 10px}.sheet .shd h3{font-size:17px}.sheet .sbd .big b{font-size:34px}
 .sheet .sbd>.sp{height:98px}.sheet .sbd{padding:10px 12px 12px}
-#pl .phead{padding:15px}#pl .ph{font-size:19px}
+
 }
 @media(max-width:600px){
 .tm.v .src .tile-extra:not(.socb){display:block;grid-column:3;grid-row:1/span 2;width:56px}

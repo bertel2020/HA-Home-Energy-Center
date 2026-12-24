@@ -299,6 +299,7 @@ button.stat{display:flex;flex-direction:column;align-items:stretch;justify-conte
 .chart .bdl{position:absolute;top:-4px;transform:translate(-50%,-100%);font-size:11px;font-weight:600;white-space:nowrap;pointer-events:none}
 .chart .bdl.s{transform:translate(-20%,-100%)}.chart .bdl.e{transform:translate(-80%,-100%)}
 .chart .bdl.sun{color:color-mix(in srgb,var(--pv) 70%,var(--ink))}.chart .bdl.cheap{color:var(--ok)}.chart .bdl.car{color:color-mix(in srgb,var(--ev) 70%,var(--ink))}
+.chart:has(.bdl.crn){margin-top:38px!important}.chart .bdl.crn{top:-20px}
 @media(max-width:600px){.chart:has(.bdl.up){margin-top:38px!important}.chart .bdl.up{top:-20px}}
 .chart .axis.pos{position:relative;display:block;height:16px}.chart .axis.pos span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .chart .axis.pos span.s{transform:none}.chart .axis.pos span.e{transform:translateX(-100%)}
@@ -549,8 +550,6 @@ ${SETTINGS_STYLE}
   .tl .strip{grid-row:1;grid-column:1/-1}.tl .play{grid-row:2;grid-column:1;align-self:start;margin-top:6px}.tl .tlo{grid-row:2;grid-column:2}
   .tlo{margin-left:0}
   .kpi small{font-size:12px}
-  /* Phones: the plan page's sentence stays for screen readers only; the cards below show the same sun and prices. */
-  .phead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);margin:0}
   /* Phones: sentence and key figures stay for screen readers only; the house sheet has the same figures.
      Live, only the legend button is left in the row: it moves below the tiles, at the right, so the tiles start at the card's top.
      A moment from the timeline keeps its hour (and the button beside it). */
@@ -589,7 +588,7 @@ ${TARIFF_STYLE}
 ${FLAT_STYLE}
 `;
 
-const TIP_ICON = { window: "washer", no_window: "sun", ev_wait: "car", ev_no_sun: "car", bat_empty: "bat", bat_low: "bat", dynamic: "grid", base_load: "plug", unmetered: "dots", base_high: "house", usage_high: "house" };
+const TIP_ICON = { window: "washer", ev_wait: "car", ev_no_sun: "car", bat_empty: "bat", bat_low: "bat", dynamic: "grid", base_load: "plug", unmetered: "dots", base_high: "house", usage_high: "house" };
 
 // A lane label beside its block (from a to z, shares of the row): after it, or before it with "e".
 const laneEdges = (a, z, before) => `data-e="${before ? 1 : 0}" data-a="${(a * 100).toFixed(2)}" data-z="${(z * 100).toFixed(2)}" style="${before ? `right:${(100 - a * 100).toFixed(2)}%` : `left:${(z * 100).toFixed(2)}%`}"`;
@@ -876,6 +875,8 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       const h = await this._hass.callWS({ type: "home_energy_center/history" });
       // Keep the selected hour across refreshes by its timestamp.
       const selT = this._idx != null ? this._hist?.hours[this._idx]?.t : null;
+      // With a fixed price the curve is the exchange price: no cheapest time to plan around.
+      if (h?.price_curve?.key === "spot") h.price_curve.cheap = null;
       this._hist = h.available ? h : null;
       const i = selT && this._hist ? this._hist.hours.findIndex((x) => x.t === selT) : -1;
       this._idx = i < 0 || i === this._hist?.now_index ? null : i;
@@ -1078,7 +1079,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
           </div>
           <div class="grid2 nowx"><section class="card today" id="today" hidden></section><section class="card next" id="next" hidden></section></div>
         </section>
-        <section id="pl" hidden><h2 class="sr">${t("tab.plan")}</h2><div class="phead" id="phead" hidden></div><section class="ptips" id="tips" tabindex="-1" hidden></section><div class="stack"><section class="card ahead" id="ahead" hidden></section><section class="card apl" id="apl" hidden><div class="chead" id="aplhd"></div><ul class="devs" id="aplin" hidden></ul><div id="house" hidden></div></section><div class="pgrid"><section class="card" id="bat" hidden></section><section class="card" id="bal" hidden></section></div></div></section>
+        <section id="pl" hidden><h2 class="sr">${t("tab.plan")}</h2><section class="ptips" id="tips" tabindex="-1" hidden></section><div class="stack"><section class="card ahead" id="ahead" hidden></section><section class="card apl" id="apl" hidden><div class="chead" id="aplhd"></div><ul class="devs" id="aplin" hidden></ul><div id="house" hidden></div></section><div class="pgrid"><section class="card" id="bat" hidden></section><section class="card" id="bal" hidden></section></div></div></section>
         <section id="au" hidden><h2 class="sr">${t("tab.car")}</h2><div class="stack"><div class="seg wbsel" role="group" id="wbsel" aria-label="${esc(t("wb.pick"))}" hidden></div><section class="card car x vb" id="car" hidden><div id="carx"></div><div class="carcols" id="carcols"><div class="sched" id="sched" hidden></div><div class="sched carset" id="carset" hidden></div></div></section><section class="card evlog" id="evlog" hidden></section>`
           + `<section class="card empty" id="noev" hidden><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><h2>${esc(t("car.none.title"))}</h2><p>${esc(t("car.none.text"))}</p>${admin ? `<button type="button" class="btn primary" data-act="goto" data-tab="einstellungen">${uiIcon("gear", 18)}${esc(t("settings"))}</button>` : ""}</section></div></section>
         <section id="bi" hidden><h2 class="sr">${t("tab.balance")}</h2><div class="per" id="per"></div><div class="stack"><section class="card" id="day" hidden></section><section class="card" id="balance" hidden></section><div id="years" hidden></div><section class="card" id="tariff" hidden></section></div></section>
@@ -4384,7 +4385,8 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         // The top-left corner holds the scale maximum, so a name centred in the first third goes up a row too.
         const up = i ? c - all[i - 1].c < 0.36 && !all[i - 1].up : c < 0.3;
         all[i].up = up;
-        return `<span class="bdl ${b.cls}${up ? " up" : ""}${c < 0.12 ? " s" : c > 0.88 ? " e" : ""}" style="left:${(c * 100).toFixed(2)}%" aria-hidden="true">${esc(b.label)}</span>`;
+        // At any width: a name starting in the left corner would cover the scale maximum.
+        return `<span class="bdl ${b.cls}${up ? " up" : ""}${!i && c < 0.18 ? " crn" : ""}${c < 0.12 ? " s" : c > 0.88 ? " e" : ""}" style="left:${(c * 100).toFixed(2)}%" aria-hidden="true">${esc(b.label)}</span>`;
       }).join("")
       + (marks ? `<div class="axis pos">${marks.map((m) => `<span class="${m.i / n > 0.9 ? "e" : m.i === 0 ? "s" : ""}" style="left:${(m.i / n * 100).toFixed(2)}%">${esc(m.label)}</span>`).join("")}</div>`
         : `<div class="axis">${axis.map((a) => `<span>${esc(a)}</span>`).join("")}</div>`)
@@ -4775,7 +4777,6 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       : left != null && left >= 0.05 ? this._stat(t("ahead.sunLeft"), this._kwh(left), t("ahead.ofFc", { x: this._kwh(f.today_pv_kwh) }), "",
         { ic: "sun", c: "pv", bar: f.today_pv_kwh > 0 ? [["pv", left / f.today_pv_kwh]] : null, open: "ah:today" })
         : done == null ? this._stat(t("ahead.sunToday"), this._kwh(f.today_pv_kwh), t("ahead.fc"), "", { ic: "sun", c: "pv", open: "ah:today" }) : "";
-    this._planHead(rows, f, left, sun, cw, ch, span, dayOf);
     const sunTom = sun && f.tomorrow_pv_kwh != null && this._dayKey(rows[sun[0]].e.day) === "tomorrow";
     const stats = sunToday
       + (f.tomorrow_pv_kwh != null ? this._stat(t("ahead.sunTomorrow"), this._kwh(f.tomorrow_pv_kwh),
@@ -4824,20 +4825,6 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         placed.push(cl.getBoundingClientRect());
       }
     }
-  }
-
-  // The page's one sentence: how much sun is coming and when most of it, then the cheapest power.
-  _planHead(rows, f, left, sun, cw, ch, span, dayOf) {
-    const box = this.shadowRoot.getElementById("phead");
-    const pspan = (w) => t("plan.span", { a: rows[w[0]].e.hour, b: (rows[w[1] - 1].e.hour + 1) % 24 });
-    // Both days with sun worth naming; when the most of it comes follows the day it falls on.
-    const winDay = sun ? this._dayKey(rows[sun[0]].e.day) : null;
-    const days = [["today", left], ["tomorrow", f.tomorrow_pv_kwh]].filter(([, v]) => v != null && v >= 0.05);
-    const head = days.map(([day, v], i) => (i ? t("plan.then", { kwh: this._kwh(v) }) : t("plan.head", { day: t(`plan.day.${day}`), kwh: this._kwh(v) }))
-      + (day === winDay ? t("plan.most", { span: pspan(sun) }) : "")).join(", ").replace(/ kWh/g, "\u00a0kWh");
-    const sub = cw ? t("plan.cheap", { day: dayOf(cw[0]), span: pspan(cw), ct: this._ct(ch.avg) }) : "";
-    box.hidden = !head;
-    this._put(box, head ? `<p class="ph">${esc(head)}</p>${sub ? `<p class="ps">${esc(sub)}</p>` : ""}` : "");
   }
 
   // The three hours with the most spare sun ahead, as [from, to, peak W]; the "window" tip names the same.

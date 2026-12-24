@@ -80,6 +80,8 @@ class Store {
     if (!this._histTimer) this._histTimer = setInterval(() => { if (!document.hidden && this._needsHist()) this._loadHistory(); }, HISTORY_REFRESH_MS);
     try {
       const h = await this.conn.sendMessagePromise({ type: "home_energy_center/history" });
+      // With a fixed price the curve is the exchange price: no cheapest time to plan around.
+      if (h?.price_curve?.key === "spot") h.price_curve.cheap = null;
       this.hist = h?.available ? h : null;
     } catch (err) {
       this.hist = null;

@@ -93,9 +93,9 @@ def test_no_car_tips_while_the_automation_plans_the_car():
     plan = {"known": True, "done": False, "pv_covers": False, "pv_hours": 0, "state": "plugged", "soc": 42, "km_now": 188}
     hours = {"hours": [{"kind": "now", "day": "d1", "hour": 16}]}
     off = recommendations({"ev": {"plan": plan, "schedule": {"auto": False}}}, hours, None)
-    assert [t["id"] for t in off] == ["ev_no_sun", "no_window"]
+    assert [t["id"] for t in off] == ["ev_no_sun"]
     on = recommendations({"ev": {"plan": plan, "schedule": {"auto": True}}}, hours, None)
-    assert [t["id"] for t in on] == ["no_window"]
+    assert [t["id"] for t in on] == []
 
 
 def test_base_load_says_whether_metered_devices_are_left_out():

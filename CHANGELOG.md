@@ -2,6 +2,14 @@
 
 ## Unveröffentlicht
 
+### Geändert
+
+- **Planen aufgeräumt**
+  - Die Karte mit dem Satz über den Kacheln entfällt; die Zahlen stehen in den Kacheln
+  - Der Hinweis „kaum Sonnenüberschuss“ entfällt
+  - Bei festem Preis gibt es keine „günstigste“ und „teuerste Zeit“ mehr (bisher nach Börsenpreis); die Sensoren bleiben unverändert
+  - Ein Name links über dem Diagramm verdeckt den Skalenwert nicht mehr
+
 ### Neu
 
 - **Feinere Kurven im Detailfenster**

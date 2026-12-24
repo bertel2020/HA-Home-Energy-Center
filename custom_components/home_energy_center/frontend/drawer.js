@@ -12,7 +12,7 @@ const { PAGE_SEG } = await import(new URL(`./tiles-pages.js${q}`, import.meta.ur
 // What a tile opens: the tab, the sections shown of it, and where it is set up.
 const DETAILS = {
   car: { tab: "auto", title: () => t("tab.car"), set: "car" },
-  plan: { tab: "planen", only: ["phead", "tips", "next", "ahead"], title: () => t("ahead.title"), set: "sun" },
+  plan: { tab: "planen", only: ["tips", "next", "ahead"], title: () => t("ahead.title"), set: "sun" },
   apl: { tab: "planen", only: ["apl"], title: () => t("ap.title"), set: "appliances" },
   bat: { tab: "planen", only: ["bat"], title: () => t("n.bat"), set: "sun" },
   bal: { tab: "planen", only: ["bal"], title: (P) => (P._data?.sources?.balcony?.named ? P._data.sources.balcony.name : t("n.bal")), set: "balcony" },
@@ -47,8 +47,8 @@ export const DRAWER_STYLE = `
 /* One part at a time: the home battery and the balcony storage no longer share a row. */
 .dw .pgrid{grid-template-columns:minmax(0,1fr)!important}
 .dw #next{margin-bottom:16px}
-.dw[data-dk=plan] :is(#apl,#bat,#bal),.dw[data-dk=apl] :is(#phead,#tips,#next,#ahead,#bat,#bal),
-.dw[data-dk=bat] :is(#phead,#tips,#next,#ahead,#apl,#bal),.dw[data-dk=bal] :is(#phead,#tips,#next,#ahead,#apl,#bat){display:none!important}
+.dw[data-dk=plan] :is(#apl,#bat,#bal),.dw[data-dk=apl] :is(#tips,#next,#ahead,#bat,#bal),
+.dw[data-dk=bat] :is(#tips,#next,#ahead,#apl,#bal),.dw[data-dk=bal] :is(#tips,#next,#ahead,#apl,#bat){display:none!important}
 @media (max-width:759px){
   .dw{top:auto;left:0;right:0;bottom:0;width:auto;height:calc(100dvh - var(--hec-head) - 6px);border-radius:22px 22px 0 0;border-bottom:0;animation-name:rise;padding-bottom:var(--hec-bottom,env(safe-area-inset-bottom,0px))}
   .dwh{flex-wrap:wrap;padding:6px 8px 8px 16px;touch-action:none}
