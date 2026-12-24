@@ -147,8 +147,9 @@ class HomeEnergyCenterCoordinator(
             # Weekly report: this week's and last week's count of appliance runs and heat pump hours
             # ({"from", "ap": {"n", "kwh"}, "hp": {"boost", "block"}}), and the Monday of the last one sent.
             "tally": None, "tally_prev": None, "report_sent": None,
-            # What the automation did per local day ({"2026-12-24": {"charge": {...}, "runs": [...]}}, see daily.py).
-            "days": {},
+            # What the automation did per local day ({"2026-12-24": {"charge": {...}, "runs": [...]}}, see daily.py);
+            # not "days", which holds the car's departures by date.
+            "auto_days": {},
         }
         # The first wallbox's memory: the coordinator is that wallbox (further ones: box.Wallbox).
         init_car_state(self, hass)
@@ -229,6 +230,7 @@ class HomeEnergyCenterCoordinator(
         stored = await self._store.async_load()
         if isinstance(stored, dict):
             load_car_sched(self, stored)
+            self._split_days()
             self._house_load()
         await async_load_car(self, stored)
         for own in self.conf.get(CONF_WALLBOXES) or []:

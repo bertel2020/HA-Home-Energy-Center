@@ -25,16 +25,29 @@ KEEP_DAYS = 62
 GAP_S = 120.0
 # Shorter than this is a switch back and forth, nothing to tell.
 MIN_S = 300.0
+# What a date's departure consists of (planner.next_appointment).
+DEPARTURE = ("t", "goal", "unit", "off")
 
 
 class DailyMixin:
     """Counts the day and tells it."""
 
+    def _split_days(self) -> None:
+        """The counts were first kept in the car's ``days``: they move out, the departures stay."""
+        leaves, counts = {}, dict(self.sched.get("auto_days") or {})
+        for key, entry in (self.sched.get("days") or {}).items():
+            own = {k: v for k, v in entry.items() if k in DEPARTURE}
+            if own:
+                leaves[key] = own
+            if len(own) < len(entry):
+                counts.setdefault(key, {k: v for k, v in entry.items() if k not in DEPARTURE})
+        self.sched["days"], self.sched["auto_days"] = leaves, counts
+
     def _day_counts(self) -> dict[str, Any]:
         """Today's counts; the oldest days go."""
-        days = self.sched.get("days")
+        days = self.sched.get("auto_days")
         if not isinstance(days, dict):
-            days = self.sched["days"] = {}
+            days = self.sched["auto_days"] = {}
         key = dt_util.now().date().isoformat()
         if key not in days:
             days[key] = {}
@@ -98,7 +111,7 @@ class DailyMixin:
                 # One charge without a comparison: no sum, which would pass for all of them.
                 x["gain_eur"] = None if gain is None or x["gain_eur"] is None else round(x["gain_eur"] + gain, 2)
             cars += by_mode.values()
-        days = self.sched.get("days")
+        days = self.sched.get("auto_days")
         counts = (days.get(day.isoformat()) if isinstance(days, dict) else None) or {}
         done = {}
         for key, x in counts.items():

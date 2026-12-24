@@ -8,6 +8,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from custom_components.home_energy_center.appliance import Job
+from custom_components.home_energy_center.coordinator.box import load_car_sched
 from custom_components.home_energy_center.coordinator.daily import KEEP_DAYS
 from custom_components.home_energy_center.heatpump import BLOCK, NORMAL
 
@@ -53,9 +54,34 @@ async def test_the_day_is_counted(hass: HomeAssistant, freezer, monkeypatch) -> 
     _count(co, 6, at + 7200)
     assert co.day_report(date(2026, 12, 18))["house"]["spare"]["minutes"] == 6
     assert co.day_report(DAY)["house"]["hp_block"]["minutes"] == 34
-    co.sched["days"] = {(DAY - timedelta(days=i)).isoformat(): {} for i in range(100)}
+    co.sched["auto_days"] = {(DAY - timedelta(days=i)).isoformat(): {} for i in range(100)}
     co._day_counts()
-    assert len(co.sched["days"]) == KEEP_DAYS and "2026-12-18" in co.sched["days"]
+    assert len(co.sched["auto_days"]) == KEEP_DAYS and "2026-12-18" in co.sched["auto_days"]
+
+
+async def test_the_counts_leave_the_departures_alone(hass: HomeAssistant, freezer, monkeypatch) -> None:
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    freezer.move_to("2026-12-17 05:00:00+01:00")
+    co = await _setup(hass)
+    co._day_counted = None
+    monkeypatch.setattr(co, "_house_records", lambda: {"charge": {}})
+    leaves = {"2026-12-17": {"t": "07:30", "goal": 80, "unit": "%"}}
+    co.sched["days"] = dict(leaves)
+    _count(co, 10)
+    assert co.sched["days"] == leaves
+    assert co.day_report(DAY)["house"]["charge"]["minutes"] == 10
+
+
+async def test_counts_kept_among_the_departures_move_out(hass: HomeAssistant) -> None:
+    co = await _setup(hass)
+    counts = {"charge": {"s": 600.0, "from": "2026-12-17T04:00:00+00:00", "to": "2026-12-17T04:10:00+00:00"}}
+    load_car_sched(co, {"days": {
+        "2026-12-16": {}, "2026-12-17": dict(counts),
+        "2026-12-18": {"t": "07:30", "goal": 80, "unit": "%", **counts},  # a departure that was counted into
+        "2026-12-19": {"off": True}}})  # does not leave that day
+    co._split_days()
+    assert co.sched["days"] == {"2026-12-18": {"t": "07:30", "goal": 80, "unit": "%"}, "2026-12-19": {"off": True}}
+    assert co.sched["auto_days"] == {"2026-12-17": counts, "2026-12-18": counts}
 
 
 async def test_only_planned_runs_and_automatic_charges(hass: HomeAssistant, freezer) -> None:

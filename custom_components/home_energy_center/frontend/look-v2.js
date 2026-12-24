@@ -26,6 +26,10 @@ nav.links{gap:28px}.nl{font-size:15px}.nl svg{width:19px;height:19px}
 .vtoolbar[hidden],.vrail[hidden],.vtiles[hidden]{display:none}
 .vbutton{background:none;color:var(--mute);font:550 14px var(--sans);border:0;gap:6px;cursor:pointer;min-height:38px;justify-content:center;padding:0 12px;border-radius:9px}
 .vbutton:hover{background:var(--surface-alt);color:var(--accent)}
+/* Where the power comes from stands in the tiles, the ring shows it as colours. */
+.card.flow .tm .hub-legend{display:none}
+/* Narrower than the ring and a little below it: the lines to the tiles pass beside. */
+.tm:not(.v) .vmetrics{width:min(100%,170px);margin:20px auto 0}
 /* Under the ring: what the moment costs, and how far the day got on own power. */
 .vmetrics{display:grid;width:100%;padding-top:6px;border-top:1px solid var(--rule)}.vmetrics:empty{display:none}.tm.v .vmetrics{width:min(100%,240px)}
 .vmetric{justify-content:space-between;gap:12px;min-height:26px;margin:0 -8px;padding:0 8px;border:0;border-radius:8px;background:none;color:var(--mute);font:450 13px var(--sans);text-align:left;cursor:pointer}.vmetric:hover{background:var(--surface-alt)}
@@ -165,6 +169,7 @@ button.vr{cursor:pointer}button.vr:hover{background:color-mix(in srgb,var(--surf
 #car:not(.cmp) .xtab{min-height:40px}
 #car .xtab span{font-size:14px}
 #car .xtabs{gap:3px}
+#car .carn .xother:focus-visible{outline-offset:4px}
 #car:not(.cmp) .xtabs{grid-template-columns:repeat(3,minmax(min-content,1fr)) auto}
 #car .xauto.hand{line-height:1.55}
 #bi .card>.chead h3{font-size:clamp(18px,2vw,24px)}
@@ -253,6 +258,8 @@ export const v2Look = (Base) => class extends Base {
 
     root.append(style);
     root.addEventListener("click", (e) => this._v2Click(e), { signal: x.ac.signal });
+    // After a mouse or a finger the link keeps no focus: the next key, of any kind, would draw the ring around it.
+    root.addEventListener("click", (e) => { if (e.detail) e.target.closest(".xother")?.blur(); }, { signal: x.ac.signal });
 
     window.addEventListener("resize", () => this._v2Queue(), { signal: x.ac.signal });
     this.setAttribute("design", "v2");

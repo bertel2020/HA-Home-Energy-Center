@@ -21,6 +21,7 @@
 - **V2: „Jetzt“ braucht weniger Höhe**
   - Der Satz, die Chips und die Kennzahlen über dem Energiefluss entfallen; Verbrauch, Netz, Photovoltaik und Speicher stehen in den Kacheln
   - Was der Strom gerade kostet oder die Einspeisung bringt, steht mit dem Anteil eigener Strom von heute unter dem Ring, jetzt auch auf dem Handy
+  - Die Aufzählung der Quellen unter dem Ring entfällt, ihre Werte stehen in den Kacheln
   - Die gewählte Stunde („Jetzt, live“) steht als Schild an ihrem Balken; ein Klick darauf führt zurück zu jetzt
 - **V2: Ladungen im Reiter Auto übersichtlicher**
   - Tabelle mit einer Zeile je Ladung: Ladestand, Energie, Preis je kWh, Kosten und der Vergleich mit Sofortladen; ein Klick zeigt Dauer, Strategie, Ziel, Außentemperatur und Herkunft
@@ -61,6 +62,7 @@
   - Monats- und Tagesnamen stehen unter ihren Balken (Bilanz, Ladevorgänge)
   - Planen: Der höchste Preis verdeckt das Wort „Preis“ nicht mehr
   - Auto: „Einstellungen“ ist auf schmalen Handys nicht mehr abgeschnitten
+  - V2, Auto: „Anderes Auto?“ behält nach einem Klick keinen Rahmen mehr
   - Stunden der Wärmepumpe als Spanne („18–20 Uhr“), „1 Punkt weniger“ und „0 °C“ statt „-0 °C“
   - Auf dem Handy erklärt die Legende der Abfahrten nur noch, was dort zu sehen ist
   - V2: Die zweite Zeile der Verbraucher (Gerätegruppen, Autos) nutzt die ganze Kachelbreite und wird nicht mehr abgeschnitten
