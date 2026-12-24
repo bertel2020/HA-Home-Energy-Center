@@ -17,7 +17,6 @@ export default ({ num, kw, hm, hh, money, eur }) => ({
   "tl.cheap": ({ day, a, b, x }) => `Cheapest ${day} ${hh(a)}–${hh(b)} · avg ${x}`,
   "tl.note.spot": "The yellow line is the spot price plus surcharge, as in the tariff comparison. Green marks the three cheapest hours in a row. Your fixed price stays the same.",
   "tl.note.tariff": "The yellow line is your electricity price per hour. Green marks the three cheapest hours in a row.",
-  "tip.f.sun": ({ x }) => `up to ${x} solar`, "tip.f.minPv": ({ x }) => `needs ${x} surplus`, "tip.f.perYear": ({ x }) => `≈ ${x} a year`,
   hourRange: ({ day, h }) => `${day} ${hh(h)}–${hh(h + 1)}`,
   when: ({ day, h }) => `${day} at ${hh(h)}`,
   dur: ({ h, m }) => (h ? `${h} h${m ? ` ${m} min` : ""}` : `${m} min`),
@@ -238,6 +237,15 @@ export default ({ num, kw, hm, hh, money, eur }) => ({
   "tip.base_load.x": ({ year_eur, metered }) => `That's what the home uses while everyone sleeps${metered ? ", without the metered devices and the car" : ""}.${year_eur != null ? ` That is about ${eur(year_eur)} a year.` : ""} Smart plugs show where it comes from.`,
   "tip.unmetered.t": ({ share }) => `${share} % of yesterday's consumption has no meter of its own`,
   "tip.unmetered.x": "With meters on the big consumers, the Home Energy Center shows more precisely where the power goes.",
+  // One line each on the plan page: s = title, d = a few words, v = the key figure
+  "tip.window.s": ({ day, start, end }) => `${day} ${hh(start)}–${hh(end)}: run washer, dryer, dishwasher`, "tip.window.d": "Most spare solar", "tip.window.v": ({ peak_w }) => `up to ${kw(peak_w)}`,
+  "tip.ev_wait.s": ({ when }) => `Wait until ${when} to charge`, "tip.ev_wait.d": ({ need_kwh, km }) => `Solar covers the missing ${num(need_kwh)} kWh.${km}`, "tip.ev_wait.v": ({ cost_eur }) => (cost_eur ? `saves about ${eur(cost_eur)}` : ""),
+  "tip.ev_no_sun.s": "Don't wait for the sun to charge the car", "tip.ev_no_sun.d": ({ km }) => `Too little surplus today and tomorrow.${km}`, "tip.ev_no_sun.v": ({ min_pv_kw }) => `needs ${num(min_pv_kw)} kW`,
+  "tip.bat_empty.s": ({ hour }) => `Battery empty around ${hh(hour)}`, "tip.bat_empty.d": "Better cook or wash before then", "tip.bat_empty.v": "",
+  "tip.bat_low.s": "Battery won't fill up today", "tip.bat_low.d": "It mainly helps in the early evening", "tip.bat_low.v": ({ peak }) => `up to about ${peak} %`,
+  "tip.dynamic.s": ({ cheaper }) => (cheaper ? "A dynamic tariff would be cheaper this month" : "Your fixed price beats a dynamic tariff this month"), "tip.dynamic.d": ({ import_kwh }) => `For ${num(import_kwh)} kWh of grid import, with surcharges and base fee`, "tip.dynamic.v": ({ eur: v }) => `about ${eur(v)}`,
+  "tip.base_load.s": ({ w }) => `Check the night base load of about ${kw(w)}`, "tip.base_load.d": ({ metered }) => `Smart plugs show where it comes from${metered ? "; car and metered devices excluded" : ""}`, "tip.base_load.v": ({ year_eur }) => (year_eur != null ? `about ${eur(year_eur)} a year` : ""),
+  "tip.unmetered.s": "Put meters on the big consumers", "tip.unmetered.d": "Shows more precisely where the power goes", "tip.unmetered.v": ({ share }) => `${share} % unmetered`,
 
   "sh.estHouse": "estimated from the home meter", "sh.useNow": "current consumption", "sh.origin": "Sources", "sh.originUnknown": "Source unknown.",
   "sh.today": "Today", "sh.autarkyToday": "Own power today", "sh.gridCosts": "Grid costs",

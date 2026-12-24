@@ -92,13 +92,25 @@ export function t(key, p = {}) {
 /** "heute 11 Uhr" / "today at 11:00" from {day: "today"|"tomorrow", hour}. */
 export const when = (w) => (!w ? "" : typeof w === "string" ? w : t("when", { day: t(`dayl.${w.day}`), h: w.hour }));
 
-/** Title and sentence of a recommendation from its id and numbers. */
-export function tipText(tip) {
+// The numbers of a recommendation, with its moments and the car's range as text.
+function tipParams(tip) {
   const p = { ...(tip.p || {}) };
   if (p.when && typeof p.when === "object") p.when = when(p.when);
   if (p.day) p.day = t(`day.${p.day}`);
   p.km = p.km_now != null && p.soc != null ? t("tip.km", { soc: p.soc, km: p.km_now }) : "";
+  return p;
+}
+
+/** Title and sentence of a recommendation from its id and numbers. */
+export function tipText(tip) {
+  const p = tipParams(tip);
   return { title: t(`tip.${tip.id}.t`, p), text: t(`tip.${tip.id}.x`, p) };
+}
+
+/** The same for one line on the plan page: short title, a few words and the key figure (may be empty). */
+export function tipShort(tip) {
+  const p = tipParams(tip);
+  return { title: t(`tip.${tip.id}.s`, p), text: t(`tip.${tip.id}.d`, p), value: t(`tip.${tip.id}.v`, p) };
 }
 
 /** Title and sentence of a data-check finding from its id and numbers. */

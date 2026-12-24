@@ -18,6 +18,7 @@
   - Die Glocke, die Suche und die Einstellungen sprechen von „Meldungen“, die Datenprüfung von „Auffälligkeiten“
   - Die Namen der Entitäten in Home Assistant bleiben unverändert
 - **Planen aufgeräumt**
+  - Empfehlungen stehen in einer Zeile mit kürzerem Text und der wichtigsten Zahl; „+1“ öffnet die übrigen in derselben Karte
   - Die Karte mit dem Satz über den Kacheln entfällt; die Zahlen stehen in den Kacheln
   - Der Hinweis „kaum Sonnenüberschuss“ entfällt
   - Bei festem Preis gibt es keine „günstigste“ und „teuerste Zeit“ mehr (bisher nach Börsenpreis); die Sensoren bleiben unverändert

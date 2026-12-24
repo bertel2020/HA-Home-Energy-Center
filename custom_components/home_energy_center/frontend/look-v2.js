@@ -69,7 +69,7 @@ nav.links{gap:28px}.nl{font-size:15px}.nl svg{width:19px;height:19px}
 .sheet .sft{padding:10px 16px}.sheet .mix-trace{gap:14px}.sheet .mix-trace b{font-size:15px}
 @media(min-width:1000px){.sheet{width:min(475px,43vw)}}
 
-#pl .tc{box-shadow:none;border-radius:14px}
+#pl .tipb{box-shadow:none}
 #car:not(.cmp) .xtabs,.per .view{background:var(--surface-alt);border:0;border-radius:13px;padding:4px}
 #car:not(.cmp) .xtab[aria-selected=true],.per .view button[aria-pressed=true]{color:var(--accent);border:0;background:var(--surface);border-radius:10px}
 #car:not(.cmp) .xtab{border:0}.per .view{border:1px solid var(--rule)}

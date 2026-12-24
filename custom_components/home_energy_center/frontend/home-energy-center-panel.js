@@ -6,7 +6,7 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SETTINGS_SEG, pageSeg, segPage, pageName }, { t, setLang, setCurrency, setZone, getCurrency, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }] =
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SETTINGS_SEG, pageSeg, segPage, pageName }, { t, setLang, setCurrency, setZone, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, tipShort, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }] =
   await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js"), mod("tiles.js"), mod("drawer.js"), mod("look-v2.js"), mod("palette.js")]);
 
 const PAUSE_KEY = "home-energy-center-trains-paused";
@@ -304,7 +304,7 @@ button.stat{display:flex;flex-direction:column;align-items:stretch;justify-conte
 @media(max-width:600px){.chart:has(.bdl.up){margin-top:38px!important}.chart .bdl.up{top:-20px}}
 .chart .axis.pos{position:relative;display:block;height:16px}.chart .axis.pos span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .chart .axis.pos span.s{transform:none}.chart .axis.pos span.e{transform:translateX(-100%)}
-#tips{margin:0 0 16px}:is(#tips,#apl,#bat,#bal,#evlog,#bi){scroll-margin-top:calc(var(--hec-head) + 16px)}#tips:focus{outline:none}.ptips .tc{background:color-mix(in srgb,var(--c) 6%,var(--card));box-shadow:var(--ha-card-box-shadow,0 1px 3px rgba(20,25,45,.08))}.tmore>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:14px;font-weight:600;color:var(--accent)}.tmore>summary::-webkit-details-marker{display:none}.tmore>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}.tmore>summary svg{transition:transform .15s}.tmore[open]>summary svg{transform:rotate(180deg)}.tmore>.tipcards{margin-bottom:4px}.phead{margin:0 0 16px}.phead .ph{margin:0;font-size:20px;font-weight:700;line-height:1.3;color:var(--ink)}@media (max-width:600px){.phead .ph{font-size:17px}}.phead .ps{margin:3px 0 0;font-size:14px;color:var(--mute)}
+#tips{margin:0 0 16px}:is(#tips,#apl,#bat,#bal,#evlog,#bi){scroll-margin-top:calc(var(--hec-head) + 16px)}#tips:focus{outline:none}.phead{margin:0 0 16px}.phead .ph{margin:0;font-size:20px;font-weight:700;line-height:1.3;color:var(--ink)}@media (max-width:600px){.phead .ph{font-size:17px}}.phead .ps{margin:3px 0 0;font-size:14px;color:var(--mute)}
 
 .pleg{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 0;font-size:12px;color:var(--mute)}.pleg span{display:inline-flex;align-items:center;gap:5px}.pleg i{width:10px;height:10px;border-radius:2px}
 .carcols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:0 28px;align-items:start}
@@ -425,11 +425,16 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .sbars .sb i{display:block;border-radius:3px 3px 0 0}.sbars .sb.now{box-shadow:inset 0 -3px 0 var(--ink)}
 .sax{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:4px;font-variant-numeric:tabular-nums}
 .sched .win{margin:12px 0 0}.sched .win li{padding-bottom:12px}
-.tipcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px}
-.tc{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--rule);border-radius:12px;background:color-mix(in srgb,var(--c) 5%,var(--surface))}
+/* Recommendations: one card, one line each; the first one opens the others. */
+.ptips{container-type:inline-size}.tipb{overflow:hidden;border:1px solid var(--rule);border-radius:14px;background:var(--surface);box-shadow:var(--ha-card-box-shadow,0 1px 3px rgba(20,25,45,.08))}
+.tip1{display:flex;gap:12px;align-items:center;min-height:46px;padding:8px 14px;box-sizing:border-box}.tipb article.tip1{border-top:1px solid var(--rule)}.tipb>article.tip1:first-child{border-top:0}
+.tip1 .tci{width:28px;height:28px;border-radius:8px;color:color-mix(in srgb,var(--c) 72%,var(--ink))}.tip1 .tci svg{width:17px;height:17px}
+.tipt{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline}.tipt h4{margin:0;font-size:14px;line-height:1.35;font-weight:600}.tipt p{margin:0;font-size:13px;line-height:1.45;color:var(--mute)}
+.tipv{flex:none;font-size:13px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}.tipt p .tipv{display:none}
+.tipn{flex:none;display:inline-flex;align-items:center;gap:4px;padding-left:12px;border-left:1px solid var(--rule);font-size:13px;font-weight:600;color:var(--accent)}.tipn svg{transition:transform .15s}.tmore[open] .tipn svg{transform:rotate(180deg)}
+.tmore>summary{list-style:none;cursor:pointer}.tmore>summary::-webkit-details-marker{display:none}.tmore>summary:focus-visible{outline:2px solid var(--accent);outline-offset:-3px;border-radius:13px}
+@container (max-width:560px){.tip1{align-items:flex-start;padding:10px 12px}.tipt{display:block}.tipt p{margin-top:1px}.tip1>.tipv{display:none}.tipt p .tipv{display:inline;color:var(--ink)}.tipn{line-height:19px}}
 .tci{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:9px;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}.tci svg{width:18px;height:18px}
-.tc>div{min-width:0}.tc h4{margin:2px 0 4px;font-size:14px;line-height:1.35;font-weight:600}.tc p{margin:0;color:var(--mute);font-size:13px;line-height:1.45}
-.tcf{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.tcf span{font-size:12px;font-weight:600;padding:3px 8px;border-radius:99px;color:color-mix(in srgb,var(--c) 70%,var(--ink));background:color-mix(in srgb,var(--c) 12%,transparent);font-variant-numeric:tabular-nums}
 .dot{flex:none;width:10px;height:10px;margin-top:6px;border-radius:50%;background:var(--c)}
 /* Detail sheet: drawer on the right, bottom sheet on phones. */
 .scrim{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.32);animation:fade .2s}
@@ -2102,29 +2107,21 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     if (this._nOpen) this._renderNotices();
   }
 
-  // At the top of the page, under its sentence: the first recommendation, the others one tap away.
+  // At the top of the page, under its sentence: the first recommendation on one line, the others one tap away.
   _renderTips() {
     const box = this.shadowRoot.getElementById("tips"), tips = this._planTips();
     box.hidden = !tips.length;
     if (box.hidden) return;
-    const card = (x) => {
-      const { title, text } = tipText(x), f = this._tipFacts(x);
-      return `<article class="tc" style="--c:var(--${x.c === "ink" ? "mute" : x.c})"><span class="tci">${tileIcon(x.id === "long_run" ? guessIcon(x.p?.icon, x.p?.name) : TIP_ICON[x.id] || "dots")}</span><div><h4>${esc(title)}</h4><p>${esc(text)}</p>`
-        + (f.length ? `<div class="tcf">${f.map((v) => `<span>${esc(v)}</span>`).join("")}</div>` : "") + "</div></article>";
+    // On narrow screens the figure stands before the sentence instead of at the right end.
+    const line = (x) => {
+      const { title, text, value } = tipShort(x), v = value ? `<span class="tipv">${esc(value)}</span>` : "";
+      return `<span class="tci">${tileIcon(TIP_ICON[x.id] || "dots")}</span><div class="tipt"><h4>${esc(title)}</h4><p>${v}${v && text ? '<span class="tipv">, </span>' : ""}${esc(text)}</p></div>${v}`;
     };
-    const [first, ...rest] = tips;
-    this._put(box, `<h3 class="sr">${esc(t("tips"))}</h3><div class="tipcards">${card(first)}</div>`
-      + (rest.length ? `<details class="tmore"${this._tipsOpen ? " open" : ""}><summary>${esc(t("tips.more", { n: rest.length }))}${uiIcon("chev", 16)}</summary><div class="tipcards">${rest.map(card).join("")}</div></details>` : ""));
-  }
-
-  // Key figures the tip's title doesn't already say, as small chips: how much, what it is worth.
-  _tipFacts(x) {
-    const p = x.p || {}, f = [];
-    // The window's peak and the base load's cost per year stand in the text already.
-    if (x.id === "ev_wait" && p.need_kwh) f.push(this._kwh(p.need_kwh, p.need_kwh < 10 ? 1 : 0));
-    else if (x.id === "ev_no_sun" && p.min_pv_kw) f.push(t("tip.f.minPv", { x: `${p.min_pv_kw.toLocaleString(this._lang)} kW` }));
-    else if (x.id === "base_high" && p.year_eur) f.push(t("tip.f.perYear", { x: Math.round(p.year_eur).toLocaleString(this._lang, { style: "currency", currency: getCurrency(), maximumFractionDigits: 0 }) }));
-    return f.filter(Boolean);
+    const color = (x) => `style="--c:var(--${x.c === "ink" ? "mute" : x.c})"`, row = (x) => `<article class="tip1" ${color(x)}>${line(x)}</article>`;
+    const [first, ...rest] = tips, n = rest.length;
+    this._put(box, `<h3 class="sr">${esc(t("tips"))}</h3><div class="tipb">${n
+      ? `<details class="tmore"${this._tipsOpen ? " open" : ""}><summary class="tip1" ${color(first)}>${line(first)}<span class="tipn"><span aria-hidden="true">+${n}</span><span class="sr">${esc(t("tips.more", { n }))}</span>${uiIcon("chev", 16)}</span></summary>${rest.map(row).join("")}</details>`
+      : row(first)}</div>`);
   }
 
   // ---------- detail sheet ----------

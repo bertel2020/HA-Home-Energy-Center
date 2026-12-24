@@ -18,7 +18,6 @@ export default ({ num, kw, hm, hh, h24, money, eur }) => ({
   "tl.cheap": ({ day, a, b, x }) => `Am günstigsten ${day} ${hh(a, a)}–${hh(b, `${b} Uhr`)} · Ø ${x}`,
   "tl.note.spot": "Die gelbe Linie zeigt den Börsenpreis mit Aufschlag, wie beim Tarifvergleich. Grün sind die drei günstigsten Stunden am Stück. Dein fester Preis bleibt gleich.",
   "tl.note.tariff": "Die gelbe Linie zeigt deinen Strompreis je Stunde. Grün sind die drei günstigsten Stunden am Stück.",
-  "tip.f.sun": ({ x }) => `bis ${x} Sonne`, "tip.f.minPv": ({ x }) => `ab ${x} Überschuss`, "tip.f.perYear": ({ x }) => `≈ ${x} im Jahr`,
   hourRange: ({ day, h }) => `${day} ${hh(h, h)}–${hh(h + 1, `${h + 1} Uhr`)}`,
   when: ({ day, h }) => `${day} ${hh(h, `${h} Uhr`)}`,
   dur: ({ h, m }) => (h ? `${h} h${m ? ` ${m} min` : ""}` : `${m} min`),
@@ -246,6 +245,15 @@ export default ({ num, kw, hm, hh, h24, money, eur }) => ({
   "tip.base_load.x": ({ year_eur, metered }) => `So viel braucht das Haus, wenn alle schlafen${metered ? ", ohne die Geräte mit eigenem Zähler und ohne das Auto" : ""}.${year_eur != null ? ` Das sind im Jahr etwa ${eur(year_eur)}.` : ""} Messsteckdosen zeigen, woher sie kommt.`,
   "tip.unmetered.t": ({ share }) => `${share} % des Verbrauchs von gestern hat keinen eigenen Zähler`,
   "tip.unmetered.x": "Mit Zählern an den großen Verbrauchern zeigt der Plan genauer, wohin der Strom geht.",
+  // One line each on the plan page: s = title, d = a few words, v = the key figure
+  "tip.window.s": ({ day, start, end }) => `${day} ${hh(start, start)}–${hh(end, `${end} Uhr`)} waschen, trocknen, spülen`, "tip.window.d": "Meiste Sonne übrig", "tip.window.v": ({ peak_w }) => `bis ${kw(peak_w)}`,
+  "tip.ev_wait.s": ({ when }) => `Mit dem Laden bis ${when} warten`, "tip.ev_wait.d": ({ need_kwh, km }) => `Sonne reicht für die fehlenden ${num(need_kwh)} kWh.${km}`, "tip.ev_wait.v": ({ cost_eur }) => (cost_eur ? `spart etwa ${eur(cost_eur)}` : ""),
+  "tip.ev_no_sun.s": "Das Auto nicht auf Sonne warten lassen", "tip.ev_no_sun.d": ({ km }) => `Heute und morgen zu wenig Überschuss.${km}`, "tip.ev_no_sun.v": ({ min_pv_kw }) => `nötig ab ${num(min_pv_kw)} kW`,
+  "tip.bat_empty.s": ({ hour }) => `Akku gegen ${hh(hour, `${hour} Uhr`)} leer`, "tip.bat_empty.d": "Kochen oder waschen besser vorher", "tip.bat_empty.v": "",
+  "tip.bat_low.s": "Akku wird heute nicht voll", "tip.bat_low.d": "Er entlastet vor allem den frühen Abend", "tip.bat_low.v": ({ peak }) => `bis etwa ${peak} %`,
+  "tip.dynamic.s": ({ cheaper }) => (cheaper ? "Dynamischer Tarif wäre diesen Monat günstiger" : "Dein fester Preis ist diesen Monat günstiger als ein dynamischer Tarif"), "tip.dynamic.d": ({ import_kwh }) => `Für ${num(import_kwh)} kWh Netzbezug, mit Aufschlägen und Grundpreis`, "tip.dynamic.v": ({ eur: v }) => `etwa ${eur(v)}`,
+  "tip.base_load.s": ({ w }) => `Grundlast von etwa ${kw(w)} in der Nacht prüfen`, "tip.base_load.d": ({ metered }) => `Messsteckdosen zeigen, woher sie kommt${metered ? "; ohne Auto und Geräte mit Zähler" : ""}`, "tip.base_load.v": ({ year_eur }) => (year_eur != null ? `etwa ${eur(year_eur)} im Jahr` : ""),
+  "tip.unmetered.s": "Große Verbraucher mit Zähler ausstatten", "tip.unmetered.d": "Dann siehst du genauer, wohin der Strom geht", "tip.unmetered.v": ({ share }) => `${share} % ungemessen`,
 
   // ---------- detail sheet ----------
   "sh.estHouse": "geschätzt aus dem Hauszähler", "sh.useNow": "Verbrauch gerade", "sh.origin": "Herkunft", "sh.originUnknown": "Herkunft unbekannt.",

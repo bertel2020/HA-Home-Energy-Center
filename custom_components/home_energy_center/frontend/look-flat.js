@@ -50,9 +50,9 @@ HV .ddm button{border-radius:5px}
 HV .cico{width:30px;height:30px;border-radius:6px;background:none;border:1.5px solid var(--c)}
 HV .badge{padding:2px 8px;border-radius:4px;background:none;border:1px solid color-mix(in srgb,var(--c,var(--mute)) 45%,transparent);font-weight:500}
 HV .stat{border-radius:6px}
-HV .chk article,HV .tc{border-radius:6px;border-left:3px solid var(--c);background:var(--surface)}
+HV .chk article{border-radius:6px;border-left:3px solid var(--c);background:var(--surface)}
 HV .tci{width:28px;height:28px;border-radius:0;background:none}
-HV .tcf span{padding:2px 8px;border-radius:4px;background:none;border:1px solid color-mix(in srgb,var(--c) 40%,transparent);font-weight:500}
+HV .tipb{border-radius:6px}HV .tip1 .tci{border-radius:0}
 HV .tlo .cheap{padding:2px 8px;border-radius:4px;background:none;border:1px solid color-mix(in srgb,var(--ok) 45%,transparent);font-weight:500}
 HV .wkd{border-radius:6px}
 HV .wke{border-radius:6px}
