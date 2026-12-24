@@ -17,9 +17,15 @@
   - Mengen heißen „Verbrauch“, „Haus“ steht nur noch für den Ort, an den der Strom fließt
   - Die Glocke, die Suche und die Einstellungen sprechen von „Meldungen“, die Datenprüfung von „Auffälligkeiten“
   - Die Namen der Entitäten in Home Assistant bleiben unverändert
+- **V2: „Jetzt“ braucht weniger Höhe**
+  - Netzbezug oder Einspeisung, Kosten und „Autarkie heute“ stehen als gleich breite Kennzahlen in einer Reihe mit Verbrauch, Photovoltaik und Speicher; der Satz und die Chips darüber entfallen
+  - Auf dem Handy bleiben es Verbrauch, Photovoltaik und Speicher
+  - Die gewählte Stunde („Jetzt, live“) steht als Schild an ihrem Balken; ein Klick darauf führt zurück zu jetzt
+- **V2: CSV-Export der Ladungen** steht als kleiner Knopf „CSV“ in der Zeile „Ladungen“; ein Menü fragt nach „Dieser Zeitraum“ oder „Alle Ladungen“
 - **Planen aufgeräumt**
   - Empfehlungen stehen in einer Zeile mit kürzerem Text und der wichtigsten Zahl; „+1“ öffnet die übrigen in derselben Karte
   - Die Karte mit dem Satz über den Kacheln entfällt; die Zahlen stehen in den Kacheln
+  - V2: Die Kacheln unter „Heute und morgen“ sind einheitlich: „Günstigste Zeit“ bricht nicht mehr um und ist nicht mehr eigens umrandet
   - Der Hinweis „kaum Sonnenüberschuss“ entfällt
   - Bei festem Preis gibt es keine „günstigste“ und „teuerste Zeit“ mehr (bisher nach Börsenpreis); die Sensoren bleiben unverändert
   - Ein Name links über dem Diagramm verdeckt den Skalenwert nicht mehr
@@ -61,10 +67,10 @@
   - Beim Ziehen des Ladeziels steht der Wert mit Reichweite direkt über dem Griff
 - **Design V2** ist die Voreinstellung; „Klassisch“ bleibt unverändert und lässt sich je Gerät wählen: Einstellungen, Darstellung, „Design“
   - Neue Gestaltung für Reiter und Kacheln, hell und dunkel
-  - Reiter: Kennzahlen für Hausverbrauch, Photovoltaik und Speicher und ein Umschalter der Flussansicht über dem Energiefluss, Mini-Verläufe bei den Verbrauchern
+  - Reiter: Kennzahlen über dem Energiefluss, Mini-Verläufe bei den Verbrauchern
   - Kacheln: Schnellzugriffe auf Planen, Auto, Bilanz und Anpassen, dazu „Zeitreise“ durch gestern, heute und morgen
   - Die Verläufe in den Details zeigen den Vergleich mit gestern
-  - Die Ansicht „Wer versorgt wen“ gibt es in V2 nicht; Klassisch behält sie
+  - Die Ansichten „Flussbänder“ und „Wer versorgt wen“ gibt es in V2 nicht; Klassisch behält sie
 - **Mehrere Wallboxen**: bis zu drei weitere unter Einstellungen, Auto & Wallbox, jede mit eigenem Auto, Abfahrtsplan, Strategie, Ladezielen, Ladungen und Regelung
   - Sonne, Lastgrenze und §14a-Drosselung teilen sie sich in ihrer Reihenfolge; eine Wallbox, die jemand anderes steuert, zählt als Hausverbrauch. Geschaltete Geräte, Wärmepumpe und Hausakku sehen alle Autos
   - Prognose, Zeitachse, Bilanz und Wochenbericht rechnen mit allen Autos

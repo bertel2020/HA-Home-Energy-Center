@@ -3,11 +3,12 @@
 
 const q = new URL(import.meta.url).search;
 const { t } = await import(new URL(`./i18n.js${q}`, import.meta.url));
+const { uiIcon } = await import(new URL(`./ui.js${q}`, import.meta.url));
 
 export const DESIGN_KEY = "home-energy-center-design"; // "v2" (also when nothing is stored) or "classic"
 
 const V2_STYLE = `
-.hmfoot:not(.on),#se [data-view=list]{display:none}
+.hmfoot:not(.on),#se .lookview{display:none}
 :host{--r:18px;--card-shadow:none;--shadow:none;--card-line:var(--rule);--lift:0 6px 20px #06181a10;font-variant-numeric:tabular-nums}
 :host(:not([scheme])){--surface:#fff;--surface-alt:#edf4f3;--page:#f1f5f5;--ink:#123036;--rule:#d8e4e4;--rule-strong:#b5cac9;--mute:#435e62;--faint:#526d71;--accent:#006f62;--accent-soft:#daf1eb;--accent-ink:#fff;--grid:#428fd4;--pv:#f1b322;--bat:#1aa58e;--use:#348b81;--ev:#339459}
 :host([dark]:not([scheme])){--page:#0d171c;--surface:#17262d;--surface-alt:#20343b;--ink:#eff7f7;--mute:#bdd0d3;--faint:#a5bcc1;--rule:#30454b;--rule-strong:#4b6067;--accent:#78e3ca;--accent-soft:#1d4744;--accent-ink:#0c292a;--grid:#60a8ef;--pv:#ffbf40;--bat:#42c9b3;--use:#71c5b9;--ev:#7ad897;--ok:#7adb9f;--warnc:#ffd07a;--warn-soft:#493b28}
@@ -21,13 +22,36 @@ nav.links{gap:28px}.nl{font-size:15px}.nl svg{width:19px;height:19px}
 .chead h3,.st-sech h3,.dwh h2,.sheet .shd h3{font-size:19px;letter-spacing:-.02em}
 .kpi,.chip{border-radius:10px}
 .vtoolbar,.vmetrics,.vviews,.vtiles,.vbutton,.vmetric{display:flex;align-items:center}
-.vtoolbar{justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 0 0;margin:14px 0 16px;border-top:1px solid var(--rule)}
+.vtoolbar{justify-content:space-between;flex-wrap:wrap;gap:10px;margin:0 0 16px}
 .vtoolbar[hidden],.vrail[hidden],.vtiles[hidden]{display:none}
 .vbutton,.vmetric{background:none;color:var(--mute);font:550 14px var(--sans);border:0;gap:6px;cursor:pointer;min-height:38px;justify-content:center;padding:0 12px;border-radius:9px}
 .vbutton:hover,.vmetric:hover{background:var(--surface-alt);color:var(--accent)}
-.vmetrics{align-items:stretch}.vmetric{flex-direction:column;align-items:flex-start;justify-content:space-between;text-align:left;gap:2px;min-width:122px;padding:3px 14px;font-size:13px;font-weight:450}
-.vmetric b{font-size:20px;font-weight:600;letter-spacing:-.03em;color:var(--ink)}.vmetric:first-child{margin-left:-14px}.hflow .hfr b{min-width:4.6em;text-align:right}
-.vmetric+.vmetric{border-left:1px solid var(--rule);border-radius:0}
+/* Equal columns, as wide as the longest figure needs; the overflow hides the line before the first one of each row. */
+.vmetrics{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px 0;flex:0 1 auto;min-width:0;margin-left:-14px;overflow:hidden}.vmetric{flex-direction:column;align-items:flex-start;justify-content:space-between;text-align:left;gap:2px;min-width:0;margin-left:-1px;padding:3px 14px;font-size:13px;font-weight:450}.vmetric span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vmetric b{white-space:nowrap;font-size:20px;font-weight:600;letter-spacing:-.03em;color:var(--ink)}.hflow .hfr b{min-width:4.6em;text-align:right}
+.vmetric{border-left:1px solid var(--rule);border-radius:0}
+@media(min-width:721px) and (max-width:1000px){.vmetrics{flex:1;grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}}
+@media(min-width:721px){
+.card.flow{position:relative}.card.flow:not(.vsay) .vtoolbar:not(.vtiles){padding-right:84px}
+.card.flow:not(.vsay) .fhead{position:absolute;z-index:2;top:20px;right:14px;margin:0;gap:2px}
+.card.flow:not(.vsay) .ftitle{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+}
+.card.flow .kpis{display:none}
+/* The timeline without a line of its own below: the moment is a flag at its bar, the (i) stands under the play button. */
+.tl{position:relative}.tl .tlrow{align-items:flex-start}
+.tl .tlo{display:block;min-height:0;margin:0}.tl #tlo{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.tl #tlnow{display:none}
+.tl #tlinfo{position:absolute;left:0;bottom:0;width:40px;display:grid;justify-items:center}.tl #tlinfo .info{margin:0;--hit:0 -8px -8px}
+.tl .tlo .cheap{display:block;width:fit-content;margin:6px 0 0 auto}.tl .tlo .cheap[hidden]{display:none}
+/* Without the price line the strip is lower: a smaller play button leaves the (i) its distance. */
+.tl.vlow .play{width:36px;height:36px}.tl.vlow #tlinfo{bottom:-6px;width:36px}
+@media(pointer:coarse){.tl #tlinfo .info{height:32px}.tl.vlow .play{width:44px;height:44px}.tl.vlow #tlinfo{width:44px}.tl.vlow .tlrow{min-height:72px}}
+.vevh{display:flex;align-items:center;gap:12px;margin:18px 0 4px}.evlog .vevh .evh{margin:0}
+.vcsv{display:inline-flex;align-items:center;gap:6px;min-height:32px;margin:0 -10px 0 auto;padding:0 10px;border:0;border-radius:9px;background:none;color:var(--accent);font:600 13px/1.2 var(--sans);cursor:pointer}
+.vcsv:hover{background:var(--surface-alt)}.vcsv:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@media(pointer:coarse){.vcsv{min-height:44px;margin-block:-6px}.vevh .xmi{min-height:44px}}
+.vevh .xmpop{min-width:150px}
+.vflag{position:absolute;z-index:2;top:46px;padding:1px 8px;border:0;border-radius:7px;background:var(--accent);color:var(--accent-ink);font:600 12px/17px var(--sans);white-space:nowrap;cursor:pointer}
+.vflag:disabled{pointer-events:none}.vflag::after{content:"";position:absolute;inset:-6px -4px}.vflag:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .vviews,.seg,.hseg{border-radius:12px;background:var(--surface-alt);padding:4px;gap:3px}
 .vbutton[aria-pressed=true],.seg button[aria-pressed=true],.hseg button[aria-pressed=true]{color:var(--accent);background:var(--surface);box-shadow:0 1px 3px #001c2612;border-radius:9px}
 .vtiles{padding:0;margin:0 0 12px;border:0;justify-content:flex-end}
@@ -56,6 +80,10 @@ nav.links{gap:28px}.nl{font-size:15px}.nl svg{width:19px;height:19px}
 .tm .src .tile .spw .sp{height:24px}
 .tlo .cheap{border-radius:8px;padding:6px 10px}.tl{border-color:var(--rule);padding-top:16px}.tlo{align-items:center}.tl .play{color:var(--accent);background:var(--accent-soft)}
 .card .stat,.sheet .stat{background:var(--surface-alt);border-radius:13px;box-shadow:none}.card .stat b{font-weight:600}
+/* The outlook's tiles look alike: names on one line, the cheapest hours without a frame of their own. */
+.ahead .stats{grid-template-columns:repeat(auto-fill,minmax(174px,1fr))}.ahead .stat small{gap:5px}
+.card.ahead .stat.hl,#ahead .stat.hl{background:var(--surface-alt);border-color:transparent}#ahead .stat.hl b{color:inherit}#ahead button.stat.hl:hover{border-color:var(--rule-strong)}
+@media(max-width:600px){.ahead .stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .chart>svg[data-hv]{height:185px}.chart.soc .socp svg{height:118px}
 :is(.btn,.seg button,.hseg button,.dwsub button){border-radius:10px}
 .seg button,.hseg button,.dwsub button{min-height:38px}
@@ -75,13 +103,13 @@ nav.links{gap:28px}.nl{font-size:15px}.nl svg{width:19px;height:19px}
 #car:not(.cmp) .xtab{border:0}.per .view{border:1px solid var(--rule)}
 .set .st-grid{gap:12px}.set .st-sec button[data-tile]{box-shadow:none;border-radius:13px;background:var(--surface-alt)}
 .set .st-sec button[data-tile]:hover{border-color:var(--accent)}
-:where(.vbutton,.vmetric):focus-visible{outline:2px solid var(--accent)}
+:where(.vbutton,.vmetric):focus-visible{outline:2px solid var(--accent)}.vmetric:focus-visible{outline-offset:-2px}
 @container(max-width:719px){.hflow{grid-template-columns:minmax(0,1fr) auto;gap:8px}.hflow .hhub{display:grid;width:97px;height:97px}.hflow>div:last-child{grid-column:1/-1}.hflow .hfr{min-height:36px}.hflow .hfr .sp{width:22%}}
 @media(max-width:760px){:host{--r:15px}header{padding-inline:5px 12px}.brand svg{width:28px;height:28px}.bnav .nl{font-size:12px}.card.flow,.card:not(.flow),.ht{padding:13px}
-.vtoolbar{margin:9px 0;gap:10px}.vviews,.vmetrics{width:100%;justify-content:space-between}.vmetric{flex:1;min-width:0;font-size:12px;padding:1px 6px}.vmetric:first-child{margin-left:-6px}.vmetric b{font-size:17px}
-.vswitch{display:none}.vbutton{padding:0 6px;flex:1;font-size:13px}.vtiles .vbutton{font-size:12px;padding:0 2px}.vtiles{margin:0 0 10px}
+.vtoolbar{gap:10px}.vtiles{margin:9px 0}.vviews{width:100%;justify-content:space-between}.vmetric b{font-size:18px}
+.vbutton{padding:0 6px;flex:1;font-size:13px}.vtiles .vbutton{font-size:12px;padding:0 2px}.vtiles{margin:0 0 10px}
 .vtiles .vviews{gap:2px}.vtiles .vbutton:last-child{flex:1.3}
-.tlo{margin-left:0}.tlo .cheap{margin:0;order:4}.tm.v .dst .tile{padding:9px 8px}
+.tm.v .dst .tile{padding:9px 8px}
 .sheet .shd,.dw .dwh{padding:8px 10px}.sheet .shd h3{font-size:17px}.sheet .sbd .big b{font-size:34px}
 .sheet .sbd>.sp{height:98px}.sheet .sbd{padding:10px 12px 12px}
 
@@ -96,9 +124,10 @@ nav.links{gap:28px}.nl{font-size:15px}.nl svg{width:19px;height:19px}
 
 
 @media(max-width:720px){
-.card.flow .vtoolbar:not(.vtiles){order:-1!important;margin:0 0 12px;border:0;padding:0}
+.card.flow .vtoolbar:not(.vtiles){order:-1!important;margin:0 0 12px}
+.vmetrics{flex:1;margin-left:-6px}.vmetric{font-size:12px;padding:1px 4px 1px 6px}.vmetric b{font-size:17px}.vmetric.wide{display:none}.vmetric span{white-space:normal;overflow:visible;line-height:1.25}
+.tl,.tl .tlo{display:block}.tl .tlrow{display:flex}.tl .play{margin:0}
 .flow .fhead:has(#head.hl):has(#fwhen[hidden]){min-height:0;margin:3px 0}
-.flow .fhead:has(#head.hl) .kpis{position:static;width:auto;height:auto;clip:auto;white-space:normal;overflow:visible}
 .flow .fhead:has(#head.hl) .ftitle{flex:1}
 }
 .hflow .hfr{gap:5px}.hflow .hfr span{hyphens:auto}
@@ -155,11 +184,10 @@ const button = (act, label, cls = "vbutton", arg = "") => {
 export const v2Look = (Base) => class extends Base {
   get _v2() { return localStorage.getItem(DESIGN_KEY) !== "classic"; }
 
-  // A phone has no choice of view: always the map. "Wer versorgt wen" is not part of V2, which shows the map
-  // instead. Either way the stored choice stays for wider screens and Classic.
+  // V2 and phones have no choice of view: always the map. The stored choice stays for Classic on wider screens.
   get _view() {
     if (!this._phoneMq) (this._phoneMq = matchMedia("(max-width:600px)")).addEventListener("change", () => { if (this.shadowRoot?.querySelector("#map")) this._update(); });
-    return this._phoneMq.matches || (this._v2 && this._flowView === "list") ? "tiles" : this._flowView;
+    return this._phoneMq.matches || this._v2 ? "tiles" : this._flowView;
   }
 
   set _view(k) { this._flowView = k; }
@@ -187,12 +215,14 @@ export const v2Look = (Base) => class extends Base {
     const style = make("style", "", V2_STYLE);
     style.id = "v2css";
 
-    // "Now": key figures and the three views of the flow above the map.
-    const bar = make("div", "vtoolbar"), metrics = x.metrics = make("div", "vmetrics"), views = x.views = make("div", "vviews vswitch");
-    for (const [k, label] of [["tiles", t("flow.title")], ["ribbons", t("view.ribbons")]]) views.append(button("view", label, "vbutton", k));
-    bar.append(metrics, views);
+    // "Now": the key figures above the map, and the flag of the timeline.
+    const bar = make("div", "vtoolbar"), metrics = x.metrics = make("div", "vmetrics");
+    bar.append(metrics);
     bar.dataset.v2n = "";
     flow.insertBefore(bar, q("#map"));
+    x.flag = button("now", "", "vflag");
+    x.flag.dataset.v2n = "";
+    q("#tlr").after(x.flag);
 
     // Tile view: the quick links, and the timeline for going back and forth in time.
     const tm = x.tm = make("div", "vtoolbar vtiles"), links = make("div", "vviews");
@@ -228,6 +258,8 @@ export const v2Look = (Base) => class extends Base {
     if (x.time) { this._stopPlay(); this._idx = null; }
     root.querySelectorAll("[data-v2n],#v2css,#map .micro").forEach((el) => el.remove());
     root.querySelectorAll(".vactive").forEach((el) => el.classList.remove("vactive"));
+    tl?.classList.remove("vlow");
+    flow?.classList.remove("vsay");
     root.getElementById("hm")?.removeAttribute("data-hour");
     this.removeAttribute("design");
   }
@@ -249,8 +281,13 @@ export const v2Look = (Base) => class extends Base {
     const act = b.dataset.v2, arg = b.dataset.arg;
     // Not a click "outside the sheet": the figure that opens it would close it again.
     e.stopPropagation();
-    if (act === "view") this._setView(arg);
-    else if (act === "open") { x.opener = arg; this._openSheet(arg); }
+    if (act === "now") {
+      this._stopPlay();
+      this._select(null);
+      this.shadowRoot.getElementById("tlr").focus({ preventScroll: true });
+    }
+    else if (act === "tab") this._go(arg);
+    else if (act === "open") { x.opener = arg; x.openerEl = b; this._openSheet(arg); }
     else if (act === "dw") this._dwOpen(arg, b);
     else if (act === "edit") {
       if (this._idx != null) { this._stopPlay(); this._select(null); }
@@ -268,7 +305,7 @@ export const v2Look = (Base) => class extends Base {
     super._closeSheet(...args);
     if (!x) return;
     x.opener = null;
-    if (opener && args[0] !== false) x.metrics.querySelector(`[data-arg="${CSS.escape(opener)}"]`)?.focus({ preventScroll: true });
+    if (opener && args[0] !== false) x.openerEl?.focus({ preventScroll: true });
   }
 
   async _hmEditMode(on) {
@@ -303,6 +340,20 @@ export const v2Look = (Base) => class extends Base {
   _renderAhead(...a) { super._renderAhead(...a); this._v2Queue(); }
   _renderTariff(...a) { super._renderTariff(...a); this._v2Queue(); }
   _renderEvLog(...a) { super._renderEvLog(...a); this._v2Queue(); }
+
+  // The export of the charges: a quiet button beside the list's heading. With finished charges in
+  // the period it asks which ones; without, only all charges are left and it says so itself.
+  _v2Csv(r) {
+    if (!r?.sessions.some((s) => !s.cur)) return `<button type="button" class="vcsv" data-evl="csv">${uiIcon("download", 16)}${t("evl.csv")}</button>`;
+    const item = (k, label) => `<button type="button" class="xmi" data-evl="${k}" popovertarget="vcsvm" popovertargetaction="hide">${t(label)}</button>`;
+    return `<button type="button" class="vcsv" popovertarget="vcsvm" aria-label="${t("v2.csv")}" title="${t("v2.csv")}">${uiIcon("download", 16)}CSV</button>`
+      + `<div popover id="vcsvm" class="pop xmpop">${item("csvp", "v2.csvPeriod")}${item("csv", "v2.csvAll")}</div>`;
+  }
+  _evListHead(r) { return this._vx && r.sessions.length ? `<div class="vevh">${super._evListHead(r)}${this._v2Csv(r)}</div>` : super._evListHead(r); }
+  _evListFoot(r) {
+    if (!this._vx) return super._evListFoot(r);
+    return r?.sessions.length ? "" : `<div class="vevh">${this._v2Csv(r)}</div>`;
+  }
 
   // Before the detail frame moves the focus back: the quick links have to be there again.
   _dwSync() {
@@ -345,36 +396,76 @@ export const v2Look = (Base) => class extends Base {
     const hour = tiles && atHome && this._idx != null ? this._hour() : null;
     if (hour) home.setAttribute("data-hour", t("v2.travelNote", { h: this._hourLabel(hour) }));
     else home.removeAttribute("data-hour");
-    for (const b of x.views.children) b.setAttribute("aria-pressed", String(this._view === b.dataset.arg));
     if (!tiles && atHome) this._v2Metrics();
     this._v2Decorate();
   }
 
+  // The figures of the moment on one line, all equally wide: first the powers, then what it costs and the day.
+  // On phones only consumption, solar and storage (the class "wide" marks the others).
   _v2Metrics() {
-    const x = this._vx, s = this._shown?.snapshot, items = [];
+    const x = this._vx, d = this._shown, s = d?.snapshot, items = [], flow = this.shadowRoot.querySelector(".card.flow");
+    // The sentence shows only where the figures cannot say it: nothing measured, or estimated.
+    flow.classList.toggle("vsay", !s || s.house == null || !!s.estimated);
     if (s) {
-      const val = (w) => (w == null ? "–" : this._fmt(w));
-      items.push([t("v2.house"), val(s.house), "house"]);
-      if (this._data.sources?.pv?.length) items.push([t("n.sun"), val(s.pv_total), "td:pv"]);
+      const val = (w) => (w == null ? "–" : this._fmt(w)), live = !d.hour;
+      items.push({ label: t("v2.house"), value: val(s.house), k: "house" });
+      if (live && this._liveState(this._data).gridNa) items.push({ label: t("n.grid"), value: t("offline"), k: "grid", wide: true });
+      else items.push({ label: t(s.grid_export > 0 ? "n.feedIn" : "n.gridIn"), value: val(s.grid_export > 0 ? s.grid_export : s.grid_import), k: "grid", wide: true });
+      if (this._data.sources?.pv?.length) items.push({ label: t("n.sun"), value: val(s.pv_total), k: "td:pv" });
       const stores = ["bat", "bal"].map((k) => this._station(k)).filter(Boolean);
       const way = (charge, out) => (charge ? "v2.charges" : out ? "v2.gives" : "v2.ready");
       if (stores.length === 1) {
         const [st] = stores;
-        items.push([t(way(s.battery_charge, s.battery_discharge), { name: st.k === "bat" ? t("n.bat") : st.label }), val(s.battery_charge || s.battery_discharge || 0), st.k]);
-      } else for (const st of stores) items.push([t(way(st.state === "charging", st.state === "discharging"), { name: st.label }), st.na ? "–" : val(st.value), st.k]);
+        items.push({ label: t(way(s.battery_charge, s.battery_discharge), { name: st.k === "bat" ? t("n.bat") : st.label }), value: val(s.battery_charge || s.battery_discharge || 0), k: st.k });
+      } else for (const st of stores) items.push({ label: t(way(st.state === "charging", st.state === "discharging"), { name: st.label }), value: st.na ? "–" : val(st.value), k: st.k });
+      if (d.cost_rate != null) {
+        const earns = d.cost_rate < 0;
+        items.push({ label: t(earns ? "v2.earns" : live ? "kpi.costNow" : "v2.costs"), value: t("v2.perHour", { x: this._money(Math.abs(d.cost_rate)) }), k: "grid", wide: true, tip: live ? t(earns ? "hv.feedEarns" : "hv.costNow") : "" });
+      }
+      const own = this._hist?.totals?.today?.self_sufficiency;
+      if (own != null) {
+        const p = `${Math.round(own * 100)} %`;
+        items.push({ label: t("v2.autarky"), value: p, tab: "bilanz", wide: true, tip: t("hv.ownToday"), aria: t("v2.autarkyAria", { p }) });
+      }
     }
     const html = JSON.stringify(items);
     if (x.metrics.dataset.v === html) return;
     x.metrics.dataset.v = html;
     // The buttons stay where they are while their values tick, so focus stays on them.
-    items.forEach(([label, value, k], i) => {
+    items.forEach(({ label, value, k, tab, wide, tip, aria }, i) => {
       let b = x.metrics.children[i];
       if (!b) { b = button("open", null, "vmetric"); b.append(make("span"), make("b")); x.metrics.append(b); }
-      b.dataset.arg = k;
+      b.classList.toggle("wide", !!wide);
+      b.dataset.v2 = tab ? "tab" : "open";
+      b.dataset.arg = tab || k;
+      if (tip) b.dataset.tip = tip; else delete b.dataset.tip;
+      if (aria) b.setAttribute("aria-label", aria); else b.removeAttribute("aria-label");
       b.firstChild.textContent = label;
       b.lastChild.textContent = value;
     });
     while (x.metrics.children.length > items.length) x.metrics.lastChild.remove();
+  }
+
+  // The moment the page shows, as a flag at its bar; at another hour than now it leads back.
+  _renderTimeline(...a) {
+    super._renderTimeline(...a);
+    const x = this._vx, strip = x?.flag.parentNode, h = this._hist;
+    if (!strip || !h) return;
+    const f = x.flag, live = this._idx == null || this._idx === h.now_index, w = strip.clientWidth;
+    const all = this.shadowRoot.getElementById("tlo").textContent, label = w < 600 ? all.split(" · ")[0] : all; // no price where it is narrow
+    strip.closest(".tl").classList.toggle("vlow", strip.offsetHeight < 90);
+    f.disabled = live;
+    f.textContent = live ? label : `${label} ✕`;
+    if (live) f.removeAttribute("aria-label");
+    else f.setAttribute("aria-label", `${all}, ${t("tl.back")}`);
+    const at = ((this._idx ?? h.now_index) + 0.5) / h.hours.length * w;
+    const left = Math.max(0, Math.min(w - f.offsetWidth, at - f.offsetWidth / 2));
+    f.style.left = `${left}px`;
+    // A day's name the flag would cut goes.
+    for (const n of strip.querySelectorAll("#tlsvg text")) {
+      const b = n.getBBox();
+      if (b.x < left + f.offsetWidth + 3 && b.x + b.width > left - 3) n.remove();
+    }
   }
 
   _v2Decorate() {

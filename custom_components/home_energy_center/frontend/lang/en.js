@@ -5,7 +5,7 @@ export default ({ num, kw, hm, hh, money, eur }) => ({
   // ---------- design V2 ----------
   "v2.design": "Design", "v2.d.classic": "Classic", "v2.d.v2": "V2", "v2.note": "V2: a reworked look with key figures and curves.",
   "v2.overview": "Overview", "v2.travel": "Time travel", "v2.travelNote": ({ h }) => `${h} · Energy flow at the chosen time. Device control and today's totals stay current.`,
-  "v2.house": "Consumption", "v2.charges": ({ name }) => `${name} charging`, "v2.gives": ({ name }) => `${name} supplying`, "v2.ready": ({ name }) => `${name} idle`,
+  "v2.house": "Consumption", "v2.costs": "Costs", "v2.earns": "Earnings", "v2.perHour": ({ x }) => `${x}/h`, "v2.autarky": "Autarky today", "v2.csv": "Download sessions as CSV", "v2.csvPeriod": "This period", "v2.csvAll": "All sessions", "v2.autarkyAria": ({ p }) => `Autarky so far today ${p}, open the balance`, "v2.charges": ({ name }) => `${name} charging`, "v2.gives": ({ name }) => `${name} supplying`, "v2.ready": ({ name }) => `${name} idle`,
   "v2.yday": ({ h }) => `Yesterday · ${hh(h)}–${hh(h + 1)}`, "v2.ydayPeak": "Yesterday's highest hour", "v2.measured": "Measured",
   "v2.devOn": "Running", "v2.devOff": "Off",
   "wb.pick": "Choose the wallbox",

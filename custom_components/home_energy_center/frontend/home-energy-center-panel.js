@@ -4643,7 +4643,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       // The period's charges, newest first; a long list folds after six.
       const list = this._evAll ? r.sessions : r.sessions.slice(0, 6);
       const mode = (k) => (k === "hand" ? t("evl.hand") : k ? t(`sched.st.${k}`) : "");
-      html += `<h4 class="evh">${esc(t("evl.list"))}</h4><ul class="evl">${list.map((s) => {
+      html += `${this._evListHead(r)}<ul class="evl">${list.map((s) => {
         const sh = s.kwh ? Math.max(0, Math.min(1, ((s.pv_kwh || 0) + (s.bat_kwh || 0)) / s.kwh)) : 0;
         // Where it came from, as the period's bar: sun, home battery, grid.
         const mix = [["pv", s.pv_kwh], ["bat", s.bat_kwh], ["grid", s.grid_kwh]].filter((x) => x[1] > 0.005), mixT = mix.reduce((a, x) => a + x[1], 0);
@@ -4664,9 +4664,15 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         + (r.sessions.length > 6 && !this._evAll ? `<p class="evcsv"><button type="button" class="btn" data-evl="more">${esc(t("evl.more", { n: r.sessions.length }))}</button></p>` : "");
       if (m.noprice_kwh >= 0.05) html += `<p class="rest">${esc(t("evl.noPriceNote"))}</p>`;
     }
-    html += `<p class="evcsv">${r?.sessions.some((s) => !s.cur) ? `<button type="button" class="btn" data-evl="csvp">${uiIcon("download", 18)}${esc(t("evl.csvPeriod"))}</button>` : ""}`
-      + `<button type="button" class="btn" data-evl="csv">${uiIcon("download", 18)}${esc(t("evl.csv"))}</button></p>`;
+    html += this._evListFoot(r);
     this._put(box, html);
+  }
+
+  // Heading above and export below the list of charges; the V2 design puts the export into the heading.
+  _evListHead() { return `<h4 class="evh">${esc(t("evl.list"))}</h4>`; }
+  _evListFoot(r) {
+    return `<p class="evcsv">${r?.sessions.some((s) => !s.cur) ? `<button type="button" class="btn" data-evl="csvp">${uiIcon("download", 18)}${esc(t("evl.csvPeriod"))}</button>` : ""}`
+      + `<button type="button" class="btn" data-evl="csv">${uiIcon("download", 18)}${esc(t("evl.csv"))}</button></p>`;
   }
 
   // The car menu: opens on its button or the down arrow, closes on a choice, Escape, Tab or a click elsewhere.
