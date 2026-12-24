@@ -18,6 +18,9 @@
 - **„Als Nächstes“**
   - Nennt auch das Netzladen des Hausakkus und die Sperrstunden der Wärmepumpe
   - Sonnenüberschuss endet mit seiner letzten Stunde, nicht mehr nach 24 Stunden
+- **Geräte mit Startfenster: Tipp und „Bereit machen“ passen zusammen**
+  - Der Dialog bietet die sonnigsten Stunden aus dem Tipp als Wahl an („mit Sonne (morgen 10–13 Uhr)“) und plant dann genau dort
+  - Bringt die gewählte Frist wenig Sonne, steht dabei, wann es mehr gibt
 - **Auto:** Ein halbes Prozent unter dem Ziel gilt überall als erreicht; der Satz dazu steht nur noch einmal da
 - **Photovoltaik-Fenster:** „Prognose heute“ zählt die Balkonmodule nicht mehr zum Dach; ist ihr Anteil unbekannt, entfällt der Wert
 - **Darstellung**

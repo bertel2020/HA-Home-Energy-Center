@@ -662,6 +662,7 @@ async def ws_suggest(
     vol.Required("action"): vol.In(("preview", "ready", "start", "cancel")),
     vol.Exclusive("finish", "deadline"): cv.time,
     vol.Exclusive("within", "deadline"): vol.All(vol.Coerce(float), vol.Range(min=1, max=2880)),
+    vol.Exclusive("sun", "deadline"): bool,  # in the sunniest hours, those the tip names
 })
 @websocket_api.async_response
 async def ws_appliance(
@@ -680,10 +681,11 @@ async def ws_appliance(
         connection.send_error(msg["id"], "not_found", f"{eid} is not an appliance with a start window")
         return
     if action == "preview":
-        connection.send_result(msg["id"], await coordinator.async_appliance_preview(eid, msg.get("finish"), msg.get("within")))
+        connection.send_result(msg["id"], await coordinator.async_appliance_preview(
+            eid, msg.get("finish"), msg.get("within"), msg.get("sun", False)))
         return
     if action == "ready":
-        await coordinator.async_appliance_ready(eid, msg.get("finish"), msg.get("within"))
+        await coordinator.async_appliance_ready(eid, msg.get("finish"), msg.get("within"), msg.get("sun", False))
     elif action == "start":
         await coordinator.async_appliance_start(eid)
     else:

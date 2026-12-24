@@ -22,6 +22,7 @@ from ..const import (
     DEFAULT_APPLIANCE_MINUTES, DOMAIN, HISTORY_TTL_S,
 )
 from ..prices import hourly_co2
+from ..recommend import best_window
 from .common import _LOGGER
 
 # The programme is learnt from this much history, and again after each run and once a day.
@@ -87,16 +88,30 @@ class ApplianceMixin:
             return at
         return finish_by(now, int(self.appliance_conf(eid)["finish"]), seconds)
 
+    def _sun_window(self, eid: str) -> tuple[datetime, datetime] | None:
+        """The hours the tip for big appliances names, as (not before, done by) for this one.
+
+        A programme longer than the window begins with it and ends later.
+        """
+        hours = ((self._history[2] if self._history else None) or {}).get("hours") or []
+        if (win := best_window(hours)) is None:
+            return None
+        start = next(dt_util.as_utc(datetime.fromisoformat(h["t"])) for h in hours if h.get("day") == win["day"] and h.get("hour") == win["from"])
+        run = timedelta(minutes=15 * len(self.appliance_program(eid).profile))
+        return start, start + max(run, timedelta(hours=win["to"] - win["from"]))
+
     # ------------------------------------------------------------------ what the user does
 
-    async def async_appliance_ready(self, eid: str, finish: Any = None, within: float | None = None) -> None:
-        """Loaded: plan it to be done by the deadline."""
+    async def async_appliance_ready(self, eid: str, finish: Any = None, within: float | None = None, sun: bool = False) -> None:
+        """Loaded: plan it to be done by the deadline; ``sun``: in the hours the tip names instead."""
         self._check_appliance(eid)
         async with self._ap_lock:
             job = self.appliance_job(eid)
             if job.state in ("starting", "running"):
                 return  # already on its way
-            job.make_ready(dt_util.utcnow(), dt_util.as_utc(self.appliance_deadline(eid, finish, within)))
+            window = self._sun_window(eid) if sun else None
+            after, deadline = window or (None, dt_util.as_utc(self.appliance_deadline(eid, finish, within)))
+            job.make_ready(dt_util.utcnow(), deadline, after)
             self._put_job(eid, job)
             # A socket must be off while it waits, or the appliance starts the moment it is set going.
             start = self.appliance_conf(eid).get("start")
@@ -287,12 +302,14 @@ class ApplianceMixin:
                 out.append((job.start_at, self.appliance_program(eid)))
         return out
 
-    def _best_for(self, eid: str, finish: datetime, now: datetime, placed: list[tuple[datetime, Program]]) -> dict[str, Any] | None:
+    def _best_for(self, eid: str, finish: datetime, now: datetime, placed: list[tuple[datetime, Program]],
+                  after: datetime | None = None) -> dict[str, Any] | None:
         """The best start for one appliance to be done by ``finish``, with what it costs and what now would.
 
         None when there is no forecast to plan with; ``late`` when not even now leaves time enough.
+        ``after``: not before this, and for the sun, whatever the appliance prefers.
         """
-        prefer = self.appliance_conf(eid)["prefer"]
+        prefer = "sun" if after else self.appliance_conf(eid)["prefer"]
         program = self.appliance_program(eid)
         first, slots = slots_from(self._appliance_hours(prefer), now)
         if not slots:
@@ -300,7 +317,7 @@ class ApplianceMixin:
         for at, other in placed:
             slots = take(other, slots, round((at - first).total_seconds() / 900))
         latest = last_start(first.timestamp(), finish.timestamp(), program)
-        plan = best_start(program, slots, latest)
+        plan = best_start(program, slots, latest, round((after - first).total_seconds() / 900) if after else 0)
         if plan is None:
             return None
         start_at = max(now, first + timedelta(minutes=15 * plan.index))
@@ -322,7 +339,7 @@ class ApplianceMixin:
         for eid, job in waiting:
             if job.state == "planned" and job.start_at and (job.fixed or job.start_at - now <= FIX_BEFORE):
                 continue
-            best = self._best_for(eid, job.finish, now, placed)
+            best = self._best_for(eid, job.finish, now, placed, job.after)
             if best is None:
                 if job.state == "ready" and job.finish - now <= timedelta(seconds=self.appliance_program(eid).seconds):
                     changed |= job.place(now, now, {"late": True})  # no forecast and no time left: now
@@ -336,7 +353,7 @@ class ApplianceMixin:
             self._runs_changed()
             self.async_update_listeners()
 
-    async def async_appliance_preview(self, eid: str, finish: Any = None, within: float | None = None) -> dict[str, Any]:
+    async def async_appliance_preview(self, eid: str, finish: Any = None, within: float | None = None, sun: bool = False) -> dict[str, Any]:
         """What "ready" would plan, without planning it: for the dialog before the user decides."""
         self._check_appliance(eid)
         try:
@@ -344,8 +361,9 @@ class ApplianceMixin:
         except Exception:  # noqa: BLE001
             _LOGGER.debug("No timeline for the preview", exc_info=True)
         now = dt_util.utcnow()
-        deadline = dt_util.as_utc(self.appliance_deadline(eid, finish, within))
-        best = self._best_for(eid, deadline, now, self._placed(now, skip=eid))
+        window = self._sun_window(eid) if sun else None
+        after, deadline = window or (None, dt_util.as_utc(self.appliance_deadline(eid, finish, within)))
+        best = self._best_for(eid, deadline, now, self._placed(now, skip=eid), after)
         program = self.appliance_program(eid)
         out: dict[str, Any] = {"finish": deadline.isoformat(), "program": {
             "minutes": round(program.seconds / 60), "kwh": round(program.wh / 1000, 2), "runs": program.runs}}

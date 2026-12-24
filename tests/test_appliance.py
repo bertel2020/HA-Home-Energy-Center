@@ -400,6 +400,41 @@ async def test_the_dialog_sees_the_plan_before_it_is_made(hass, freezer, hass_ws
     assert (await client.receive_json())["error"]["code"] == "not_found"
 
 
+async def test_the_dialog_can_take_the_hours_the_tip_names(hass, freezer) -> None:
+    from custom_components.home_energy_center.recommend import recommendations
+
+    _entry, coordinator = await _appliances(hass, freezer)
+    # Cheap in the evening, the sun tomorrow from 11:00 to 14:00; the washer runs on the price.
+    result = {"hours": [
+        {"t": f"2026-06-0{1 + n // 24}T{n % 24:02d}:00:00+00:00", "day": f"2026-06-0{1 + n // 24}", "hour": n % 24,
+         "kind": "now" if n == 9 else "forecast", "price": 0.05 if n == 20 else 0.3,
+         "surplus": 3000.0 if n - 24 in (11, 12, 13) else 200.0, "spare": 3000.0 if n - 24 in (11, 12, 13) else 200.0}
+        for n in range(9, 48)]}
+
+    async def history(*_a, **_k):
+        return result
+
+    coordinator.async_history, coordinator._history = history, (None, None, result)
+    coordinator.conf["appliance_setup"]["sensor.washer"]["prefer"] = "cheap"
+    tip = next(x for x in recommendations({}, result, None) if x["id"] == "window")["p"]
+    assert (tip["day"], tip["start"], tip["end"]) == ("tomorrow", 11, 14)
+    v = await coordinator.async_appliance_preview("sensor.washer", sun=True)
+    assert v["start"].startswith("2026-06-02T11:00") and v["finish"].startswith("2026-06-02T14:00")
+    assert v["sun"] == 1.0 and v["prefer"] == "sun"
+    # Planned so, it stays in these hours when it is planned again, and over a restart.
+    await coordinator.async_appliance_ready("sensor.washer", sun=True)
+    await coordinator.async_appliance_tick()
+    job = coordinator.appliance_job("sensor.washer")
+    assert job.state == "planned" and job.start_at.isoformat().startswith("2026-06-02T11:00") and job.after is not None
+    # A programme longer than the window begins with it.
+    coordinator.sched["appliance_programs"] = {"sensor.dryer": {"profile": [200.0] * 16, "seconds": 14400, "runs": 3}}
+    v = await coordinator.async_appliance_preview("sensor.dryer", sun=True)
+    assert v["start"].startswith("2026-06-02T11:00") and v["finish"].startswith("2026-06-02T15:00") and not v["late"]
+    # Without such hours it is the usual deadline.
+    result["hours"] = [{**h, "surplus": 0.0, "spare": 0.0} for h in result["hours"]]
+    assert (await coordinator.async_appliance_preview("sensor.washer", sun=True))["prefer"] == "cheap"
+
+
 def test_the_tip_for_big_appliances_is_left_out_while_all_are_planned() -> None:
     from custom_components.home_energy_center.recommend import recommendations
 

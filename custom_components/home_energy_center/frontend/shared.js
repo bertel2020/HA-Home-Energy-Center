@@ -342,7 +342,10 @@ export const shared = (Base) => class extends Base {
     d.className = "ask apd";
     d.setAttribute("aria-labelledby", "apdt");
     const hourOpt = (h) => ({ k: `h${h}`, label: t("hour", { h }), finish: `${String(h).padStart(2, "0")}:00` });
-    const opts = [hourOpt(def), ...(def !== 7 ? [{ ...hourOpt(7), label: t("ap.morning", { h: t("hour", { h: 7 }) }) }] : []), { k: "in4", label: t("ap.within", { d: this._dur(240) }), within: 240 }, { k: "t", label: t("ap.pickTime") }];
+    // The hours the tip for big appliances names: the same ones can be chosen here.
+    const tip = (this._data.tips || []).find((y) => y.id === "window")?.p;
+    const sunny = tip ? `${t(`dayl.${tip.day}`)} ${t("ahead.hours", { a: tip.start, b: tip.end })}` : "";
+    const opts = [hourOpt(def), ...(tip ? [{ k: "sun", label: t("ap.inSun", { s: sunny }), sun: true }] : []), ...(def !== 7 ? [{ ...hourOpt(7), label: t("ap.morning", { h: t("hour", { h: 7 }) }) }] : []), { k: "in4", label: t("ap.within", { d: this._dur(240) }), within: 240 }, { k: "t", label: t("ap.pickTime") }];
     const hint = x.start_how === "switch" ? t("ap.hintSwitch") : x.start_how === "notify" ? t("ap.hintNotify") : "";
     d.innerHTML = `<form method="dialog"><div class="aph"><h3 id="apdt">${esc(t("ap.dlgTitle", { n: x.name }))}</h3>${hint ? `<button type="button" class="apib" aria-expanded="false" aria-controls="aph" aria-label="${esc(t("sh.info"))}">${uiIcon("info", 17)}</button>` : ""}</div>${hint ? `<p class="hint" id="aph" hidden>${esc(hint)}</p>` : ""}<p class="sub">${esc(t(x.program.runs ? "ap.progLearnt" : "ap.progHand", { d: this._dur(x.program.minutes), x: this._kwh(x.program.kwh, 1), n: x.program.runs }))}</p>`
       + `<p class="lab" id="apdl">${esc(t("ap.doneBy"))}</p><div class="apch" role="radiogroup" aria-labelledby="apdl">${opts.map((o, i) => `<button type="button" class="apchip" role="radio" aria-checked="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-k="${o.k}">${esc(o.label)}</button>`).join("")}</div>`
@@ -353,7 +356,7 @@ export const shared = (Base) => class extends Base {
     d.querySelector(".apib")?.addEventListener("click", (e) => { const p = d.querySelector(".hint"); p.hidden = !p.hidden; e.currentTarget.setAttribute("aria-expanded", String(!p.hidden)); });
     const res = d.querySelector(".apres"), time = d.querySelector(".time"), input = time.querySelector("input");
     let sel = opts[0], seq = 0;
-    const arg = () => (sel.k === "t" ? { finish: input.value } : sel.within ? { within: sel.within } : { finish: sel.finish });
+    const arg = () => (sel.sun ? { sun: true } : sel.k === "t" ? { finish: input.value } : sel.within ? { within: sel.within } : { finish: sel.finish });
     const show = async () => {
       const n = ++seq;
       res.setAttribute("aria-busy", "true");
@@ -379,6 +382,8 @@ export const shared = (Base) => class extends Base {
         + `<div class="kv"><span>${esc(t("ap.ends"))}</span><span>${esc(this._hm(v.end))}</span></div>`
         + `<div class="kv"><span>${esc(t(`ap.costLab.${v.prefer}`))}</span><span>${esc(this._apCost(v.prefer, v.cost))}</span></div>`
         + `<div class="kv"><span>${esc(t("ap.fromSun"))}</span><span class="sun">${esc(pct(v.sun))}</span></div>`
+        // Little sun by this deadline: say when there is more, in the words of the tip.
+        + (sunny && !sel.sun && v.sun < 0.5 ? `<p class="vs">${esc(t("ap.moreSun", { s: sunny }))}</p>` : "")
         + chart
         + (v.late ? `<p class="late">${esc(t("ap.late"))}</p>` : !nowStart ? `<p class="vs">${esc(t("ap.vsNow", { c: this._apCost(v.prefer, v.now_cost), p: pct(v.now_sun) }))}${save > 0.0005 ? " " + esc(t("ap.saves", { c: this._apCost(v.prefer, save) })) : ""}</p>` : ""));
     };

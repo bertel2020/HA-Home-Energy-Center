@@ -169,8 +169,8 @@ def last_start(slots_start: float, deadline: float, program: Program) -> int:
     return math.floor((deadline - slots_start) / QUARTER_S + EPS) - len(program.profile)
 
 
-def best_start(program: Program, slots: list[Slot], latest: int) -> Plan | None:
-    """The start that takes the least from the grid, no later than slot ``latest``.
+def best_start(program: Program, slots: list[Slot], latest: int, earliest: int = 0) -> Plan | None:
+    """The start that takes the least from the grid, from slot ``earliest`` to slot ``latest``.
 
     On equal cost the one with more sun wins, then the earlier start: done sooner, and on a
     surer forecast. Beyond the slots
@@ -183,8 +183,10 @@ def best_start(program: Program, slots: list[Slot], latest: int) -> Plan | None:
     total = sum(profile) or 1.0
     now_cost, now_sun = run_cost(profile, slots, 0)
     late = latest < 0
-    best, best_cost, best_sun = 0, now_cost, now_sun
-    for i in range(1, min(max(0, latest), fits) + 1):
+    last = min(max(0, latest), fits)
+    best = min(max(0, earliest), last)
+    best_cost, best_sun = run_cost(profile, slots, best)
+    for i in range(best + 1, last + 1):
         cost, sun = run_cost(profile, slots, i)
         # Equal cost (no prices, or all covered): more sun wins, then the earlier start.
         if cost < best_cost - EPS or (cost <= best_cost + EPS and sun > best_sun + EPS):
@@ -230,6 +232,7 @@ class Job:
 
     state: str = "off"
     finish: datetime | None = None  # the deadline
+    after: datetime | None = None  # set for the sunniest hours: not before this, and for the sun
     start_at: datetime | None = None  # the planned start
     since: datetime | None = None  # when the state began
     low_since: datetime | None = None  # running: since when the power is low
@@ -242,7 +245,7 @@ class Job:
         out: dict[str, Any] = {"state": self.state, "wh": round(self.wh, 1)}
         if self.last_w is not None:
             out["last_w"] = self.last_w
-        for key in ("finish", "start_at", "since", "low_since", "last"):
+        for key in ("finish", "after", "start_at", "since", "low_since", "last"):
             if (value := getattr(self, key)) is not None:
                 out[key] = value.isoformat()
         if self.plan:
@@ -255,7 +258,7 @@ class Job:
         job = cls(state=data.get("state") if data.get("state") in (*WAITING, "off", "starting", "running", "done") else "off",
                   wh=float(data.get("wh") or 0.0), plan=data.get("plan"),
                   last_w=float(data["last_w"]) if isinstance(data.get("last_w"), (int, float)) else None)
-        for key in ("finish", "start_at", "since", "low_since", "last"):
+        for key in ("finish", "after", "start_at", "since", "low_since", "last"):
             if isinstance(value := data.get(key), str):
                 with contextlib.suppress(ValueError):
                     setattr(job, key, datetime.fromisoformat(value))
@@ -264,14 +267,15 @@ class Job:
     def _to(self, state: str, now: datetime) -> None:
         self.state, self.since = state, now
 
-    def make_ready(self, now: datetime, finish: datetime) -> None:
-        """Loaded, to be done by ``finish``."""
+    def make_ready(self, now: datetime, finish: datetime, after: datetime | None = None) -> None:
+        """Loaded, to be done by ``finish``; ``after``: not before this, for the sun."""
         self._to("ready", now)
+        self.after = after
         self.finish, self.start_at, self.plan, self.wh, self.low_since, self.last, self.last_w = finish, None, None, 0.0, None, None, None
 
     def cancel(self, now: datetime) -> None:
         self._to("off", now)
-        self.finish = self.start_at = self.plan = self.low_since = self.last = self.last_w = None
+        self.finish = self.after = self.start_at = self.plan = self.low_since = self.last = self.last_w = None
 
     def fail(self, now: datetime) -> None:
         """The start could not even be sent."""

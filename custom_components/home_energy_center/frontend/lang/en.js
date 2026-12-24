@@ -811,6 +811,7 @@ export default ({ num, kw, hm, hh, money, eur }) => ({
   "ap.done": ({ at, x }) => `Done since ${at}, ${x}`,
   "ap.progLearnt": ({ d, x, n }) => `Programme as before: about ${d}, ${x} (from ${n} ${n === 1 ? "run" : "runs"})`, "ap.progHand": ({ d, x }) => `Programme: about ${d}, ${x}`,
   "ap.dlgTitle": ({ n }) => `${n} ready`, "ap.doneBy": "Done by", "ap.morning": ({ h }) => `tomorrow morning (${h})`, "ap.within": ({ d }) => `in ${d}`, "ap.pickTime": "Time …",
+  "ap.inSun": ({ s }) => `with sun (${s})`, "ap.moreSun": ({ s }) => `Most sun is left ${s}.`,
   "ap.keySun": "Sun", "ap.keyRun": "Run", "ap.keyPrice": "Electricity price",
   "ap.ends": "done", "ap.fromSun": "from the sun", "ap.costLab.sun": "from the grid", "ap.costLab.cheap": "costs", "ap.costLab.green": "CO₂",
   "ap.gridKwh": ({ x }) => x, "ap.co2": ({ g }) => `${g} g`,
