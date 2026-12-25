@@ -18,6 +18,7 @@
   - Neu: „Reihenfolge bei Überschuss“ zeigt und ändert, wer den Sonnenstrom zuerst bekommt; sie ersetzt „Vorrang vor dem Auto“
   - Die Schalter der Automatiken für Hausakku, Speicher, Geräte und Wärmepumpe stehen auch in den Einstellungen
   - Hausakku, Balkonkraftwerk und Wallboxen sind gleich aufgebaut: erst messen, dann steuern
+  - „Haus & Netz“ ist in „Messen“, „Grenzen“ und „Benachrichtigung“ gegliedert; die „Datenquelle der Bilanz“ steht jetzt auf der Seite „Zeitarchiv“
   - Balkonkraftwerk: Der Anzeigename steht als eigenes Feld oben auf der Seite statt im Sensorfeld der Module
 - **Einheitliche Begriffe**
   - „Sonnenstrom“ statt „Solarstrom“ und „PV-Erzeugung“, „Solarprognose“ statt „Sonnenprognose“, „Solarleistung“ statt „PV-Leistung“
@@ -154,7 +155,7 @@
   - Ein Zähler, der in einer Stunde nicht zur übrigen Bilanz passt, wird für diese Stunde durch die Leistung ersetzt; das Panel nennt die Stunden
   - Nach einer Lücke in der Statistik zählt ein Nachholwert nur noch, wenn die Leistung in der Lücke nichts hatte; kleine Rückgänge eines Zählers verrechnet die Bilanz wie Home Assistant
   - Ein Ertragszähler ohne `state_class` wird beim Speichern abgelehnt
-- **Datenquelle der Bilanz**: Mit Zeitarchiv lassen sich die Zähler der Bilanz als Stundenwerte aus dem Archiv holen, wo es sie vollständig hat; sonst gilt die Statistik von Home Assistant (Einstellung unter Netz, voreingestellt *Home Assistant*)
+- **Datenquelle der Bilanz**: Mit Zeitarchiv lassen sich die Zähler der Bilanz als Stundenwerte aus dem Archiv holen, wo es sie vollständig hat; sonst gilt die Statistik von Home Assistant (Einstellung auf der Seite „Zeitarchiv“, voreingestellt *Home Assistant*)
   - Ein Monat kommt für Netz, PV, Akku und Balkon aus einer Quelle; im laufenden Monat gilt das Archiv bis zum letzten vollständigen Stundenwert
   - Bei einem Fehler des Archivs gilt Home Assistant, mit Hinweis unter der Bilanz; abgeschlossene Monate werden je Jahr gespeichert
   - Den laufenden Monat fragt es nach dem ersten Lesen nur ab kurz vor dem letzten vollständigen Stundenwert nach; ganz neu alle 6 Stunden und sobald das Archiv einen Zähler nach einer anderen Regel zählt

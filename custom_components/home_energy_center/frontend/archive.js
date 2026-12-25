@@ -52,7 +52,7 @@ export class ArchiveCard {
   // One line for the list of settings pages.
   get summary() {
     const t = this.ctx.t, groups = this.shown ? this._groups() : [], on = groups.reduce((a, g) => a + g.on, 0);
-    return this.data?.state === "offline" ? t("za.offline") : on ? t("za.sum", { n: on, of: groups.reduce((a, g) => a + g.have.length, 0) }) : t("za.sumNone");
+    return !this.shown || this.data.state === "offline" ? t("za.offline") : on ? t("za.sum", { n: on, of: groups.reduce((a, g) => a + g.have.length, 0) }) : t("za.sumNone");
   }
 
   async load() {

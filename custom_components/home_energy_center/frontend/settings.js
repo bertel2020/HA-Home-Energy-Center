@@ -208,15 +208,14 @@ const KINDS = {
 // start: without this tile the section is empty, so it asks to be added like a PV system does.
 // Labels and help texts come from i18n.js: set.sec.<id>, set.f.<key>, set.h.<key> (help: true).
 const SECTIONS = [
-  { id: "grid", color: "grid", tiles: [
-    { id: "grid", icon: "grid", keys: ["grid_power", "grid_invert", "stale_minutes"] },
-    { id: "house", icon: "house", keys: ["house_power"], opt: true },
-    { id: "import", ui: "balance", keys: ["grid_import_energy"] },
-    { id: "export", ui: "balance", keys: ["grid_export_energy"] },
-    { id: "source", ui: "history", keys: ["balance_source", "za_entry"] },
-    { id: "limit", ui: "power", keys: ["grid_limit_kw", "grid_current", "grid_fuse_a"], opt: true, any: true },
-    { id: "throttle", ui: "power", keys: ["grid_throttle", "grid_throttle_kw"], opt: true },
-    { id: "report", ui: "bell", keys: ["report_notify"], opt: true },
+  { id: "grid", color: "grid", groups: ["meas", "limits", "notes"], tiles: [
+    { id: "grid", grp: "meas", icon: "grid", keys: ["grid_power", "grid_invert", "stale_minutes"] },
+    { id: "house", grp: "meas", icon: "house", keys: ["house_power"], opt: true },
+    { id: "import", grp: "meas", ui: "balance", keys: ["grid_import_energy"] },
+    { id: "export", grp: "meas", ui: "balance", keys: ["grid_export_energy"] },
+    { id: "limit", grp: "limits", ui: "gauge", keys: ["grid_limit_kw", "grid_current", "grid_fuse_a"], opt: true, any: true },
+    { id: "throttle", grp: "limits", ui: "power", keys: ["grid_throttle", "grid_throttle_kw"], opt: true },
+    { id: "report", grp: "notes", ui: "bell", keys: ["report_notify"], opt: true },
   ], fields: [
     { k: "grid_power", kind: "power", req: true, help: true },
     { k: "grid_invert", t: "bool", help: true, sign: "grid_power" },
@@ -230,10 +229,6 @@ const SECTIONS = [
     { k: "grid_throttle_kw", t: "num", unit: "kW", min: 1, max: 200, step: 0.1, def: 4.2, when: "grid_throttle", help: true },
     { k: "report_notify", kind: "push", help: true },
     { k: "stale_minutes", t: "num", unit: "min", min: 0, max: 60, step: 1, def: 0, help: true, adv: true },
-    // Where the balance takes its counters from; offered once there is a Zeitarchiv (za).
-    { k: "balance_source", t: "seg", opts: ["ha", "zeitarchiv"], def: "ha", help: true, wide: true, za: true },
-    // Which Zeitarchiv to read from; only asked where there are several (or one is chosen already, to be able to go back).
-    { k: "za_entry", t: "zaentry", help: true, wide: true, zaPick: true },
   ] },
   { id: "sun", color: "pv", list: "pv_power", fields: [
     { k: "pv_power", kind: "power", multi: true, help: true },
@@ -401,6 +396,15 @@ const SECTIONS = [
     { k: "spot_online", t: "bool", help: true },
     { k: "offer_price", t: "num", unit: "ct/kWh", min: 0, max: 200, step: 0.01, help: true },
     { k: "offer_base_fee", t: "num", unit: "€", min: 0, max: 100, step: 0.01, help: true },
+  ] },
+  // Stands on the Zeitarchiv page, below what is recorded there.
+  { id: "source", color: "accent", into: "archive", tiles: [
+    { id: "source", ui: "history", keys: ["balance_source", "za_entry"] },
+  ], fields: [
+    // Where the balance takes its counters from; offered once there is a Zeitarchiv (za).
+    { k: "balance_source", t: "seg", opts: ["ha", "zeitarchiv"], def: "ha", help: true, wide: true, za: true },
+    // Which Zeitarchiv to read from; only asked where there are several (or one is chosen already, to be able to go back).
+    { k: "za_entry", t: "zaentry", help: true, wide: true, zaPick: true },
   ] },
 ];
 // The sections with a page; the others stand on the page of the one they go into.
@@ -777,6 +781,12 @@ export class SettingsView {
     return this._draft?.[wbKey(id, "name")]?.trim() || this.t("set.wb.default", { n: list.indexOf(id) + 2 });
   }
 
+  // What the settings add to the Zeitarchiv page; nothing without a Zeitarchiv.
+  _sourceCard() {
+    const s = SECTIONS.find((x) => x.id === "source");
+    return s.fields.some((f) => this._visible(f)) ? this._section(s) : "";
+  }
+
   // The cards of a page.
   _cards(s) {
     const own = s.id === "loads" ? (this.devices.orderShown() || this._autos("devices", "heat_pump") ? this._orderCard() : "") : s.id === "car" ? this._boxSections() : SECTIONS.filter((x) => x.into === s.id).map((x) => this._section(x)).join("");
@@ -977,9 +987,12 @@ export class SettingsView {
 
   get _admin() { return !!this.hass?.user?.is_admin; }
 
+  // Set up, or still chosen as the source of the balance (to be able to go back).
+  get _archivePage() { return this.archive.shown || !!this._draft && !!this._sourceCard(); }
+
   // The pages this user gets, in their groups; Zeitarchiv only where it is set up.
   _groupsOfPages() {
-    return PAGES.map(([g, list]) => [g, list.map(([id]) => id).filter((id) => (this._admin ? id !== "archive" || this.archive.shown : EVERYONE.includes(id)))]).filter(([, list]) => list.length);
+    return PAGES.map(([g, list]) => [g, list.map(([id]) => id).filter((id) => (this._admin ? id !== "archive" || this._archivePage : EVERYONE.includes(id)))]).filter(([, list]) => list.length);
   }
 
   get pages() { return this._groupsOfPages().flatMap(([, list]) => list).filter((id) => PATHS[id]); }
@@ -1059,9 +1072,11 @@ export class SettingsView {
     morph(this.page.querySelector(".intro"), this._intro());
     morph(this.page.querySelector(".stn"), this._nav());
     const s = CARDS.find((x) => x.id === this._open);
-    if (!s) return;
+    if (!s && this._open !== "archive") return;
     const box = document.createElement("template");
-    box.innerHTML = this._cards(s);
+    box.innerHTML = s ? this._cards(s) : this._sourceCard();
+    // The Zeitarchiv answers after the page is drawn: its card comes or goes.
+    if (!s && !!box.content.firstChild !== !!this.page.querySelector("#sec-source")) { this._renderPage(); return; }
     for (const card of box.content.children) {
       const el = card.id && this.page.querySelector(`#${card.id}`);
       if (el) morph(el, card.innerHTML);
@@ -1097,6 +1112,7 @@ export class SettingsView {
     const note = (text) => `<div class="card ro">${esc(text)}</div>`;
     let body = "";
     if (s) body = this.loadError ? note(t("set.loadFail", { e: this.loadError })) : !this.draft ? note(t("set.loading")) : this._cards(s);
+    else if (open === "archive") body = this.loadError ? note(t("set.loadFail", { e: this.loadError })) : this.draft ? this._sourceCard() : "";
     else if (open === "help") body = aboutPage(t, this.ctx.logo, [this._version && t("ab.version", { v: this._version }), this.hass?.config?.version && `Home Assistant ${this.hass.config.version}`], this._admin);
     const bar = this.draft && (this.dirty || this.busy);
     h.innerHTML = `<div class="set">
@@ -1107,7 +1123,7 @@ export class SettingsView {
     </div>`;
     // Both apply at once instead of waiting to be saved: elements of their own that survive renders.
     const own = { look: this.ctx.top, archive: this.archive.el }[open];
-    if (own) h.querySelector(".stc").append(own);
+    if (own) h.querySelector(".stc").insertBefore(own, h.querySelector("#sec-source"));
     h.querySelector(".stc h3")?.setAttribute("tabindex", "-1");
     this._shownPage = at;
   }
@@ -1487,6 +1503,7 @@ export class SettingsView {
     if (dev || gone) return [t("set.sum.gone", { l: dev ? this._shown(dev) : this._label(gone) }), true];
     if (s.id === "balcony" && d.balcony_pv && this._extraKeys(d.balcony_pv).some((k) => this._gone(k))) return [t("set.sum.gone", { l: this._shown(d.balcony_pv) }), true];
     if (s.id === "grid") return list(t("set.sum.grid"), d.house_power && t("set.sum.house"), (d.grid_import_energy || d.grid_export_energy) && t("set.sum.meters"));
+    if (s.id === "source") return list(this._reading("balance_source").val);
     if (s.id === "sun") return list(n("pv_power") && t("set.sum.pv", { n: n("pv_power") }));
     if (s.id === "battery") return d.battery_power ? list(t("set.sum.bat", { x: this._reading("battery_capacity")?.val || "" }).trim(), (d.battery_charge_energy || d.battery_discharge_energy) && t("set.sum.meters")) : list();
     if (s.id === "balcony") return d.balcony_pv ? list(t(d.balcony_power ? "set.sum.storage" : "set.sum.noStorage"), d.balcony_power && this._reading("balcony_capacity")?.val, d.balcony_power && d.balcony_output && t("set.sum.ctl"), (d.balcony_charge_energy || d.balcony_discharge_energy) && t("set.sum.meters")) : list();
@@ -2268,8 +2285,8 @@ export class SettingsView {
   // The first tile with an error, on the open page or else on any other.
   _firstBad() {
     const box = document.createElement("template");
-    for (const s of [...CARDS].sort((a, b) => (b.id === this._open) - (a.id === this._open))) {
-      box.innerHTML = this._as(null, () => this._cards(s));
+    for (const s of [...CARDS, { id: "archive" }].sort((a, b) => (b.id === this._open) - (a.id === this._open))) {
+      box.innerHTML = this._as(null, () => (s.id === "archive" ? this._sourceCard() : this._cards(s)));
       const el = box.content.querySelector(".bad[data-tile]");
       if (el) return { page: s.id, tile: el.dataset.tile };
     }
