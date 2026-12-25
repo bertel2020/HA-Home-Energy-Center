@@ -56,11 +56,20 @@ class EventLog:
             self._fire(now, eid, **p)
 
     def observe(self, now: datetime, payload: dict[str, Any]) -> None:
-        # The balcony storage's events carry its name: the home battery is "the battery".
-        for key, prefix in (("battery", "bat"), ("balcony", "bal")):
-            bat = (payload.get("sources") or {}).get(key) or {}
+        # The balcony storage's events carry its name: the home battery is "the battery". With several of
+        # a kind each one's stand apart ("box" names a further one's), and all of them carry their name.
+        sources = payload.get("sources") or {}
+        stores = [("bat", {"name": b["name"]} if len(sources["batteries"]) > 1 else {}, b) for b in sources["batteries"]] \
+            if sources.get("batteries") else [("bat", {}, sources.get("battery") or {})]
+        stores += [("bal", {"name": b.get("name")}, b) for b in sources.get("balconies") or [sources.get("balcony") or {}]]
+        for prefix, own, bat in stores:
+            if bat.get("store"):
+                own["box"] = bat["store"]
+            elif prefix == "bat" and own:
+                own["box"] = "battery"  # apart from the balcony storage
+            if prefix == "bat" and own.get("name"):
+                prefix = "bal"  # worded with the name
             soc, reserve = bat.get("soc"), bat.get("reserve")
-            own = {"name": bat.get("name")} if key == "balcony" else {}
             if soc is not None and reserve is not None:
                 self._edge(now, f"{prefix}_reserve", soc > reserve + RESERVE_REARM,
                            soc <= reserve + RESERVE_MARGIN,

@@ -21,7 +21,7 @@ from homeassistant.loader import async_get_integration
 from .archive import archive_state, set_recorded
 from .config_flow import clean, full_schema, validate
 from .const import (
-    CONF_WALLBOXES,
+    CONF_BALCONIES, CONF_BATTERIES, CONF_WALLBOXES,
     LIMIT_SETTINGS, WS_LIMIT,
     CONF_EV_MODE_ENTITY, CONF_FORECAST_SOURCES, CONF_APPLIANCE_SETUP, CONF_PV_EXTRAS, CONF_SWITCH_DEVICES, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_ARCHIVE, WS_ARCHIVE_SET, WS_BALANCE, WS_BALANCE_DAY, WS_BALANCE_PERIOD, WS_BALANCE_YEARS, WS_CONFIG, WS_TARIFF,
     WS_AUTO_DAY, WS_BANK, WS_CONFIG_SET, WS_HOUSE, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_FORECAST, WS_HISTORY, WS_TODAY_FINE, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST, WS_APPLIANCE, WS_DIAGNOSTICS,
@@ -298,6 +298,7 @@ async def ws_ev_schedule(
         vol.Optional("take_over"): True,
         vol.Optional("fallback"): vol.Any(None, vol.All(str, vol.Length(min=1, max=64))),
         vol.Optional("day"): bool,
+        vol.Optional("store"): vol.All(str, vol.Length(max=16)),  # a further plant's id
     }
 )
 @websocket_api.require_admin
@@ -310,14 +311,17 @@ async def ws_bank(
     if coordinator is None:
         connection.send_error(msg["id"], "not_loaded", "Home Energy Center is not loaded")
         return
-    if msg.get("on") and not coordinator.bank_can_control():
+    if (plant := next((p for p in coordinator.plants if p.store_id == msg.get("store", "")), None)) is None:
+        connection.send_error(msg["id"], "not_found", "There is no such balcony plant")
+        return
+    if msg.get("on") and not plant.bank_can_control():
         connection.send_error(msg["id"], "not_controllable", "Needs the modules, an output number and a mode select with a manual option")
         return
-    await coordinator.async_set_bank({k: v for k, v in msg.items() if k not in ("type", "id")})
+    await plant.async_set_bank({k: v for k, v in msg.items() if k not in ("type", "id", "store")})
     connection.send_result(msg["id"])
 
 
-@websocket_api.websocket_command({vol.Required("type"): WS_HOUSE, vol.Optional("battery"): bool, vol.Optional("devices"): bool, vol.Optional("heat_pump"): bool})
+@websocket_api.websocket_command({vol.Required("type"): WS_HOUSE, vol.Optional("battery"): bool, vol.Optional("bat"): vol.All(str, vol.Length(max=16)), vol.Optional("devices"): bool, vol.Optional("heat_pump"): bool})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_house(
@@ -328,7 +332,7 @@ async def ws_house(
     if coordinator is None:
         connection.send_error(msg["id"], "not_loaded", "Home Energy Center is not loaded")
         return
-    await coordinator.async_set_house({k: v for k, v in msg.items() if k in ("battery", "devices", "heat_pump")})
+    await coordinator.async_set_house({k: v for k, v in msg.items() if k in ("battery", "bat", "devices", "heat_pump")})
     connection.send_result(msg["id"])
 
 
@@ -336,6 +340,7 @@ async def ws_house(
     {
         vol.Required("type"): WS_LIMIT,
         vol.Required("battery"): vol.In(("home", "balcony")),
+        vol.Optional("store"): vol.All(str, vol.Length(max=16)),  # a further storage's id
         vol.Required("which"): vol.In(("min", "max")),
         vol.Required("value"): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
     }
@@ -353,14 +358,18 @@ async def ws_limit(
     if coordinator is None:
         connection.send_error(msg["id"], "not_loaded", "Home Energy Center is not loaded")
         return
-    limit = coordinator.limits(msg["battery"])[msg["which"]]
+    units = coordinator.batteries if msg["battery"] == "home" else coordinator.plants
+    if (unit := next((u for u in units if u.store_id == msg.get("store", "")), None)) is None:
+        connection.send_error(msg["id"], "not_found", "There is no such storage")
+        return
+    limit = unit.limits(msg["battery"])[msg["which"]]
     if limit is None:
         connection.send_error(msg["id"], "not_settable", "No number entity is configured for this limit")
         return
     entity_id = limit["entity"]
     value = min(limit["max"], max(limit["min"], msg["value"]))
     minimum = msg["which"] == "min"
-    other = coordinator.settings().get(LIMIT_SETTINGS[msg["battery"], "max" if minimum else "min"])
+    other = unit.settings().get(LIMIT_SETTINGS[msg["battery"], "max" if minimum else "min"])
     if other is not None and (value > float(other) if minimum else value < float(other)):
         connection.send_error(msg["id"], "conflict", "The minimum charge level cannot be above the maximum")
         return
@@ -559,11 +568,11 @@ async def ws_config_set(
                 key = f"sw~{e.path[2]}~{e.path[1]}"
             elif key == CONF_APPLIANCE_SETUP and len(e.path) > 2:
                 key = f"ap~{e.path[2]}~{e.path[1]}"
-            elif key == CONF_WALLBOXES and len(e.path) > 2:
-                boxes = msg["config"].get(CONF_WALLBOXES) or []
+            elif (prefix := {CONF_WALLBOXES: "wb", CONF_BATTERIES: "bat", CONF_BALCONIES: "bk"}.get(key)) and len(e.path) > 2:
+                boxes = msg["config"].get(key) or []
                 i = e.path[1]
                 box_id = boxes[i].get("id") if isinstance(i, int) and i < len(boxes) and isinstance(boxes[i], dict) else i
-                key = f"wb~{box_id}~{e.path[2]}"
+                key = f"{prefix}~{box_id}~{e.path[2]}"
             errors[key] = "required" if "required" in str(e.msg) else "invalid"
         connection.send_result(msg["id"], {"ok": False, "errors": errors})
         return

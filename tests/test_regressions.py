@@ -304,7 +304,7 @@ async def test_grid_charging_does_not_follow_every_kettle(hass: HomeAssistant, m
     hour = dt_util.utcnow().replace(minute=5, second=0, microsecond=0)
     monkeypatch.setattr(house.time, "monotonic", lambda: clock[0])
     monkeypatch.setattr(house.dt_util, "utcnow", lambda: hour)
-    monkeypatch.setattr(co, "_grid_charge_now", lambda hold=False: (want[0], [], None))
+    monkeypatch.setattr(co, "_grid_charge_now", lambda hold=False, bat=None: (want[0], [], None))
     co.sched["house_bat_on"] = True
     for n in range(20):  # ten minutes, the plan changes its mind every 30 s
         want[0] = n % 2 == 0
@@ -329,7 +329,7 @@ async def test_the_battery_is_held_for_the_dear_hours(hass: HomeAssistant, monke
     entry = await _setup(hass, battery_power="sensor.batt", battery_soc="sensor.batt_soc", battery_lock="switch.lock", battery_hold=True)
     co, dear = entry.runtime_data, "2026-12-21T17:00:00+00:00"
     held = [dear]
-    monkeypatch.setattr(co, "_grid_charge_now", lambda hold=False: (False, [], held[0] if hold else None))
+    monkeypatch.setattr(co, "_grid_charge_now", lambda hold=False, bat=None: (False, [], held[0] if hold else None))
     co.sched["house_bat_on"] = True
     await co.async_house_tick()
     assert calls == [("turn_on", "switch.lock")]
@@ -375,7 +375,7 @@ async def test_without_the_option_nothing_is_held(hass: HomeAssistant, monkeypat
     hass.states.async_set("sensor.batt_soc", "40", PCT)
     entry = await _setup(hass, battery_power="sensor.batt", battery_soc="sensor.batt_soc", battery_lock="switch.lock")
     co, asked = entry.runtime_data, []
-    monkeypatch.setattr(co, "_grid_charge_now", lambda hold=False: asked.append(hold) or (False, [], "2026-12-21T17:00:00+00:00"))
+    monkeypatch.setattr(co, "_grid_charge_now", lambda hold=False, bat=None: asked.append(hold) or (False, [], "2026-12-21T17:00:00+00:00"))
     co.sched["house_bat_on"] = True
     await co.async_house_tick()
     assert calls == [] and asked == []
@@ -489,7 +489,7 @@ async def test_grid_charging_pauses_while_the_grid_operator_throttles(hass: Home
     entry = await _setup(hass, battery_power="sensor.batt", battery_soc="sensor.batt_soc", battery_grid_charge="switch.charge",
                          grid_throttle="binary_sensor.box")
     co = entry.runtime_data
-    monkeypatch.setattr(co, "_grid_charge_now", lambda hold=False: (True, [], None))
+    monkeypatch.setattr(co, "_grid_charge_now", lambda hold=False, bat=None: (True, [], None))
     co.sched["house_bat_on"] = True
     await co.async_house_tick()
     assert calls == [] and co._house_view["throttled"] is True

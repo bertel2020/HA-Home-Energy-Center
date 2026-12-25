@@ -28,7 +28,7 @@ from .const import (
 from .coordinator import HomeEnergyCenterConfigEntry, HomeEnergyCenterCoordinator
 from .entity import device, unique_id
 from .counters import EUR
-from .roles import all_pv, bank_power
+from .roles import all_pv, bank_power, homes, plants, store_powers
 from .sessions import months, summary
 
 
@@ -48,26 +48,25 @@ def _snap(attr: str) -> Callable[[HomeEnergyCenterCoordinator], float | None]:
 
 
 def _battery_level(c: HomeEnergyCenterCoordinator) -> float | None:
-    """Charge level of the home battery and the balcony storage together, weighted by their capacity."""
-    conf, inp = c.settings(), c.inputs
-    if inp is None:
+    """Charge level of all home batteries and balcony storages together, weighted by their capacity."""
+    if c.inputs is None:
         return None
     # A level entity without a power sensor does not make a home battery: the panel leaves it out too.
-    home = inp.battery_soc if conf.get(CONF_BATTERY_POWER) else None
-    parts = [(soc, conf.get(cap)) for soc, cap in ((home, CONF_BATTERY_CAPACITY),
-                                                    (inp.bank_soc, CONF_BALCONY_CAPACITY)) if soc is not None]
-    wanted = int(bool(conf.get(CONF_BATTERY_POWER) and conf.get(CONF_BATTERY_SOC))) + int(bool(bank_power(conf) and conf.get(CONF_BALCONY_SOC)))
+    stores = [(b.bat_reading()[1], b.settings().get(CONF_BATTERY_CAPACITY), b.conf.get(CONF_BATTERY_SOC)) for b in c.batteries if b.conf.get(CONF_BATTERY_POWER)]
+    stores += [(p.inputs.bank_soc, p.settings().get(CONF_BALCONY_CAPACITY), p.conf.get(CONF_BALCONY_SOC)) for p in c.plants if bank_power(p.conf)]
+    parts = [(soc, cap) for soc, cap, _ in stores if soc is not None]
+    wanted = sum(1 for _, _, level in stores if level)
     if len(parts) < wanted:
-        return None  # one of two storages is unknown for a moment: no jump to the other one's level
+        return None  # one of several storages is unknown for a moment: no jump to the others' level
     if len(parts) == 1:
         return round(parts[0][0], 1)
     if not parts or any(not cap for _, cap in parts):
-        return None  # two storages but no way to tell how much each one counts
+        return None  # several storages but no way to tell how much each one counts
     return round(sum(soc * cap for soc, cap in parts) / sum(cap for _, cap in parts), 1)
 
 
 def _has_battery(conf: dict[str, Any]) -> bool:
-    return bool(conf.get(CONF_BATTERY_POWER) or bank_power(conf))
+    return bool(store_powers(conf))
 
 
 def _watts(*, key: str, attr: str, needs: Callable[[dict[str, Any]], bool],
@@ -122,8 +121,8 @@ SENSORS: tuple[EnergyCenterSensorDescription, ...] = (
         key="battery_level", translation_key="battery_level", device_class=SensorDeviceClass.BATTERY,
         native_unit_of_measurement=PERCENTAGE, state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=0, value_fn=_battery_level,
-        needs=lambda conf: bool((conf.get(CONF_BATTERY_POWER) and conf.get(CONF_BATTERY_SOC))
-                                or (bank_power(conf) and conf.get(CONF_BALCONY_SOC))),
+        needs=lambda conf: any(x.get(CONF_BATTERY_POWER) and x.get(CONF_BATTERY_SOC) for x in homes(conf))
+        or any(bank_power(x) and x.get(CONF_BALCONY_SOC) for x in plants(conf)),
     ),
 )
 
@@ -278,7 +277,7 @@ def counter_keys(conf: dict[str, Any]) -> list[str]:
     if not conf.get(CONF_GRID_POWER):
         return []
     pv, car = bool(all_pv(conf)), bool(conf.get(CONF_EV_POWER))
-    battery = bool(conf.get(CONF_BATTERY_POWER) or bank_power(conf))
+    battery = bool(store_powers(conf))
     keys = ["grid_import", "grid_export", "house", "grid_cost"]
     if pv:
         keys.append("pv")

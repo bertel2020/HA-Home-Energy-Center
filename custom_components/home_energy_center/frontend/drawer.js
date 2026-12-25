@@ -14,8 +14,8 @@ const DETAILS = {
   car: { tab: "auto", title: () => t("tab.car"), set: "car" },
   plan: { tab: "planen", only: ["tips", "next", "ahead"], title: () => t("ahead.title"), set: "forecast" },
   apl: { tab: "planen", only: ["apl"], title: () => t("ap.title"), set: "appliances" },
-  bat: { tab: "planen", only: ["bat"], title: () => t("n.bat"), set: "sun" },
-  bal: { tab: "planen", only: ["bal"], title: (P) => (P._data?.sources?.balcony?.named ? P._data.sources.balcony.name : t("n.bal")), set: "balcony" },
+  bat: { tab: "planen", only: ["bat"], title: (P) => P._storeName("bat"), set: "sun" },
+  bal: { tab: "planen", only: ["bal"], title: (P) => P._storeName("bal"), set: "balcony" },
   bilanz: { tab: "bilanz", bview: "balance", title: () => t("tab.balance"), set: "grid" },
   tariff: { tab: "bilanz", bview: "tariff", title: () => t("tar.title"), set: "tariff" },
 };
@@ -24,9 +24,13 @@ const FIRST = { planen: "plan", auto: "car", bilanz: "bilanz" };
 // The address of each detail. /planen, /auto and /bilanz are the tabs' own; the others exist for the
 // tile view only, the tab view shows their tab instead.
 const PATH = { car: "auto", plan: "planen", apl: "geraete", bat: "akku", bal: "solarbank", bilanz: "bilanz", tariff: "tarif" };
+// A further storage has a detail of its own, "bal~bk2" at /solarbank-bk2, named after it.
+const detail = (key) => DETAILS[key] || (/^ba[tl]~/.test(key || "") ? { ...DETAILS[key.slice(0, 3)], only: [key], title: (P) => P._storeName(key) } : undefined);
+const pathOf = (key) => PATH[key] || `${PATH[key.slice(0, 3)]}-${key.slice(4)}`;
+const keyOf = (seg) => { const m = /^(akku|solarbank)-((?:bat|bk)\d+)$/.exec(seg || ""); return m ? `${m[1] === "akku" ? "bat" : "bal"}~${m[2]}` : BY_PATH[seg]; };
 const BY_PATH = Object.fromEntries(Object.entries(PATH).map(([k, p]) => [p, k]));
 const SECTION = { pl: "planen", au: "auto", bi: "bilanz" };
-const PLAN_KEYS = ["plan", "apl", "bat", "bal"];
+const planKeys = (P) => ["plan", "apl", ...[...P.shadowRoot.querySelectorAll("#bat,#bal,.xst")].map((el) => el.id)];
 
 // Only the sections of the chosen detail show; the render functions keep switching the rest as before.
 export const DRAWER_STYLE = `
@@ -43,12 +47,12 @@ export const DRAWER_STYLE = `
 .dwsub button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .dwb{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px}
 /* Jump targets keep clear of the panel head (panel style); in the frame it does not cover them. */
-.dw :is(#tips,#apl,#bat,#bal,#evlog,#bi){scroll-margin-top:12px}
+.dw :is(#tips,#apl,#bat,#bal,.xst,#evlog,#bi){scroll-margin-top:12px}
 /* One part at a time: the home battery and the balcony storage no longer share a row. */
 .dw .pgrid{grid-template-columns:minmax(0,1fr)!important}
 .dw #next{margin-bottom:16px}
-.dw[data-dk=plan] :is(#apl,#bat,#bal),.dw[data-dk=apl] :is(#tips,#next,#ahead,#bat,#bal),
-.dw[data-dk=bat] :is(#tips,#next,#ahead,#apl,#bal),.dw[data-dk=bal] :is(#tips,#next,#ahead,#apl,#bat){display:none!important}
+.dw[data-dk=plan]  #apl,.dw[data-dk=apl] :is(#tips,#next,#ahead),.dw:is([data-dk^=bat],[data-dk^=bal]) :is(#tips,#next,#ahead,#apl),
+.dw .dwoff{display:none!important}
 @media (max-width:759px){
   .dw{top:auto;left:0;right:0;bottom:0;width:auto;height:calc(100dvh - var(--hec-head) - 6px);border-radius:22px 22px 0 0;border-bottom:0;animation-name:rise;padding-bottom:var(--hec-bottom,env(safe-area-inset-bottom,0px))}
   .dwh{flex-wrap:wrap;padding:6px 8px 8px 16px;touch-action:none}
@@ -66,32 +70,32 @@ export const tilesDrawer = (Base) => class extends Base {
   _dwKey() {
     const tab = this._tab;
     if (!this._tiles() || !FIRST[tab] || !this.shadowRoot.getElementById("msg")?.hidden) return null;
-    return DETAILS[this._dkey]?.tab === tab ? this._dkey : FIRST[tab];
+    return detail(this._dkey)?.tab === tab ? this._dkey : FIRST[tab];
   }
 
   // The detail a link to a tab opens in the tile view (data-tab, data-dk for a part of planning),
   // or null where the link keeps going to the tab.
   _dwFor({ tab, dk }) {
     if (!this._tiles() || !FIRST[tab]) return null;
-    return DETAILS[dk]?.tab === tab ? dk : FIRST[tab];
+    return detail(dk)?.tab === tab ? dk : FIRST[tab];
   }
 
   // The tab behind an address: /akku shows planning, an unknown one nothing of its own.
-  _segTab(seg) { return seg.startsWith(`${PAGE_SEG}/`) ? "" : BY_PATH[seg] ? DETAILS[BY_PATH[seg]].tab : seg; }
+  _segTab(seg) { return seg.startsWith(`${PAGE_SEG}/`) ? "" : keyOf(seg) ? detail(keyOf(seg)).tab : seg; }
 
   // Takes on the detail an address names. The tab view follows only the extra addresses
   // (/tarif shows the tariff comparison), so its own tabs keep the view chosen there.
   _dwSeg(seg) {
     this._seg = seg;
     this._pgAddr(seg);
-    const k = BY_PATH[seg];
+    const k = keyOf(seg);
     if (!k || (!this._tiles() && FIRST[seg])) return;
     this._dkey = k;
-    if (DETAILS[k].bview) this._bview = DETAILS[k].bview;
+    if (detail(k).bview) this._bview = detail(k).bview;
     if (this._tiles()) return;
     // Tab view: the tab's own address, scrolled to the part once it is drawn.
-    this._dwScroll = DETAILS[k].only?.[0] || null;
-    this._dwAddr(DETAILS[k].tab);
+    this._dwScroll = detail(k).only?.[0] || null;
+    this._dwAddr(detail(k).tab);
   }
 
   // Swaps the address of the current history entry, so Back still leaves the detail in one step.
@@ -105,11 +109,11 @@ export const tilesDrawer = (Base) => class extends Base {
 
   // from: the tile button that opened it; focus goes back there when it closes.
   _dwOpen(key, from = null) {
-    const d = DETAILS[key];
+    const d = detail(key);
     if (!d) return;
     if (!this._dwKey()) this._dwFrom = { el: from, k: key, wb: from?.dataset?.wb };
-    if (this._tab === d.tab) { this._dwSeg(PATH[key]); this._dwAddr(PATH[key]); this._update(); this._dwTop(); return; }
-    this._go(d.tab, PATH[key]);
+    if (this._tab === d.tab) { this._dwSeg(pathOf(key)); this._dwAddr(pathOf(key)); this._update(); this._dwTop(); return; }
+    this._go(d.tab, pathOf(key));
     // Its own history entry: back closes it again instead of leaving the page.
     history.replaceState({ ...history.state, ecDw: true }, "");
     this._dwTop();
@@ -127,7 +131,7 @@ export const tilesDrawer = (Base) => class extends Base {
   _dwSync() {
     const $ = (id) => this.shadowRoot.getElementById(id), wrap = $("dw");
     if (!wrap) return;
-    const key = this._dwKey(), d = DETAILS[key], body = wrap.querySelector(".dwb");
+    const key = this._dwKey(), d = detail(key), body = wrap.querySelector(".dwb");
     const to = this._dwScroll && $(this._dwScroll);
     if (this._tab !== "planen") this._dwScroll = null;
     // Once the timeline is in too: the charts above the part would push it down again.
@@ -155,14 +159,17 @@ export const tilesDrawer = (Base) => class extends Base {
     }
     const dw = wrap.querySelector(".dw");
     dw.dataset.dk = key;
+    // One storage at a time; outside the frame the class means nothing.
+    const only = (k) => { for (const el of this.shadowRoot.querySelectorAll("#bat,#bal,.xst")) el.classList.toggle("dwoff", el.id !== k); };
+    only(key);
     const admin = !!this._hass?.user?.is_admin;
     const set = admin ? `<a class="dwset" href="#" data-act="dw-set" data-k="${d.set}">${uiIcon("gear", 17)}<span>${esc(t("dw.setup"))}</span></a>` : "";
     this._put(wrap.querySelector(".dwh"), `<h2 id="dwt">${esc(d.title(this))}</h2>${set}<button type="button" class="nbtn" data-act="dw-close" aria-label="${esc(t("close"))}">${uiIcon("close", 20)}</button>`);
     // Planning holds four parts; only those with something to show get a button.
-    const parts = d.tab === "planen" ? PLAN_KEYS.filter((k) => DETAILS[k].only.some((id) => $(id) && !$(id).hidden)) : [];
+    const parts = d.tab === "planen" ? planKeys(this).filter((k) => detail(k).only.some((id) => $(id) && !$(id).hidden)) : [];
     const sub = wrap.querySelector(".dwsub");
     sub.hidden = parts.length < 2;
-    this._put(sub, parts.length < 2 ? "" : parts.map((k) => `<button type="button" data-act="dw" data-k="${k}" aria-pressed="${k === key}">${esc(DETAILS[k].title(this))}</button>`).join(""));
+    this._put(sub, parts.length < 2 ? "" : parts.map((k) => `<button type="button" data-act="dw" data-k="${k}" aria-pressed="${k === key}">${esc(detail(k).title(this))}</button>`).join(""));
     // A phone shows only some of the parts: bring the chosen one into view once, not on every update.
     // Parts may still come in after the frame opens (the timeline loads later): their list counts too.
     const on = sub.querySelector("[aria-pressed=true]"), sk = `${key}|${parts}`;
@@ -171,7 +178,7 @@ export const tilesDrawer = (Base) => class extends Base {
       this._dwSubK = sk;
       if (r.left < b.left || r.right > b.right) sub.scrollLeft += r.left - b.left - 16;
     }
-    if (d.tab === "planen" && !parts.includes(key) && parts.length) { this._dkey = parts[0]; dw.dataset.dk = parts[0]; this._dwAddr(PATH[parts[0]]); }
+    if (d.tab === "planen" && !parts.includes(key) && parts.length) { this._dkey = parts[0]; dw.dataset.dk = parts[0]; only(parts[0]); this._dwAddr(pathOf(parts[0])); }
     if (!was) this._dwTop();
     this._syncModal();
   }

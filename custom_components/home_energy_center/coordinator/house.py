@@ -41,6 +41,11 @@ ONE_PHASE_W = 3700
 SETTLE_HOUSE_S = 60
 
 
+def _key(what: str, bat: Any) -> str:
+    """The key of a home battery's "lock" or "charge" in the records; a further one's carries its id."""
+    return f"{what}:{bat.store_id}" if bat.store_id else what
+
+
 class HouseMixin:
     """The home battery and the switched devices: switching them and handing them back."""
 
@@ -53,6 +58,23 @@ class HouseMixin:
     def house_battery_possible(self) -> bool:
         c = self.conf
         return bool(c.get(CONF_BATTERY_POWER) and (c.get(CONF_BATTERY_LOCK) or c.get(CONF_BATTERY_GRID_CHARGE)))
+
+    @property
+    def any_house_battery(self) -> bool:
+        return any(b.house_battery_possible for b in self.batteries)
+
+    @property
+    def bat_on(self) -> bool:
+        """The first home battery's automation is on; the further ones': stores.HomeBattery."""
+        return bool(self.sched.get("house_bat_on"))
+
+    @bat_on.setter
+    def bat_on(self, on: bool) -> None:
+        self.sched["house_bat_on"] = on
+
+    def bat_reading(self) -> tuple[float | None, float | None]:
+        """(power, charge level) of the first home battery."""
+        return (self.inputs.battery, self.inputs.battery_soc) if self.inputs else (None, None)
 
     @property
     def house_devices_possible(self) -> bool:
@@ -69,7 +91,8 @@ class HouseMixin:
     def _house_load(self) -> None:
         """Pick up after a restart or reload where the last run left off."""
         c = self.conf
-        mapped = {"lock": c.get(CONF_BATTERY_LOCK), "charge": c.get(CONF_BATTERY_GRID_CHARGE),
+        mapped = {**{_key("lock", b): b.conf.get(CONF_BATTERY_LOCK) for b in self.batteries},
+                  **{_key("charge", b): b.conf.get(CONF_BATTERY_GRID_CHARGE) for b in self.batteries},
                   "hp:block": c.get(CONF_HP_BLOCK), "hp:boost": c.get(CONF_HP_BOOST),
                   **{f"dev:{e}": e for e in c.get(CONF_SWITCHED) or []}}
         # Something else is mapped now: nobody took that over.
@@ -186,7 +209,9 @@ class HouseMixin:
     async def async_set_house(self, change: dict[str, Any]) -> None:
         """Turn the battery or device automation on or off."""
         if "battery" in change:
-            self.sched["house_bat_on"] = bool(change["battery"])
+            for bat in self.batteries:
+                if bat.store_id == change.get("bat", ""):
+                    bat.bat_on = bool(change["battery"])
         if "devices" in change:
             self.sched["house_dev_on"] = bool(change["devices"])
         if "heat_pump" in change:
@@ -201,26 +226,36 @@ class HouseMixin:
         if self.closing or self._house_done or self._house_lock.locked() or self.inputs is None:
             return
         async with self._house_lock:
-            before = (dict(self._house_records()), self._house_view, self._hp_view)
+            views = lambda: [b._house_view for b in self.batteries]  # noqa: E731
+            before = (dict(self._house_records()), views(), self._hp_view)
             now = time.monotonic()
-            await self._async_house_battery(now)
+            await self._async_house_batteries(now)
             await self._async_house_devices(now)
             await self._async_heat_pump(now)
             self.count_day(now)
             for key in list(self._house_left):
                 self._house_seen(key)
-            if before != (self._house_records(), self._house_view, self._hp_view):
+            if before != (self._house_records(), views(), self._hp_view):
                 self.async_update_listeners()
 
     # ------------------------------------------------------------------ battery
 
-    def _grid_charge_now(self, hold: bool = False) -> tuple[bool, list[dict[str, Any]], str | None]:
+    def _bat_part(self, bat: Any) -> float:
+        """This home battery's part of all of them, by capacity: they share the sun and the house's need."""
+        if len(self.batteries) < 2:
+            return 1.0
+        caps = {b.store_id: float(b.settings().get("battery_capacity") or 0) for b in self.batteries if b.conf.get(CONF_BATTERY_POWER)}
+        total = sum(caps.values())
+        return caps.get(bat.store_id, 0.0) / total if total > 0 else 1.0
+
+    def _grid_charge_now(self, hold: bool = False, bat: Any = None) -> tuple[bool, list[dict[str, Any]], str | None]:
         """Whether to charge from the grid in this hour, the hours it is planned in, and with ``hold``
         when the battery keeps its charge now: the start of the dearer hours it keeps it for."""
-        c = self.conf
+        bat = bat or self
+        c, settings, part = bat.conf, bat.settings(), self._bat_part(bat)
         hist = self._history[2] if self._history else None
-        soc = self.inputs.battery_soc if self.inputs else None
-        cap = self.settings().get("battery_capacity")
+        soc = bat.bat_reading()[1]
+        cap = settings.get("battery_capacity")
         if not hist or not hist.get("tariff_dynamic") or soc is None or not cap:
             return False, [], None
         now = dt_util.utcnow()
@@ -243,9 +278,8 @@ class HouseMixin:
             else:
                 continue
             frac = max(0.0, min(1.0, 1 - (now - start).total_seconds() / 3600))
-            ahead.append(HomeHour(pv, load, h["price"], frac))
+            ahead.append(HomeHour(pv * part, load * part, h["price"], frac))
             times.append(h["t"])
-        settings = self.settings()
         common = {
             "soc": soc, "capacity_kwh": float(cap),
             "reserve": float(settings.get(CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE)),
@@ -268,16 +302,28 @@ class HouseMixin:
         if held and datetime.fromisoformat(times[0]) <= hour and held[0]:
             held_for = times[held.index(False)] if False in held else None
         # For the forecast: the hours it keeps the charge in, and what it charges from the grid.
-        self._bat_ahead = ({datetime.fromisoformat(t) for t, h in zip(times, held) if h},
+        bat._bat_ahead = ({datetime.fromisoformat(t) for t, h in zip(times, held) if h},
                            {datetime.fromisoformat(p["t"]): float(p["wh"]) for p in plan})
         return any(datetime.fromisoformat(p["t"]) <= hour for p in plan), plan, held_for
 
     def bat_plan(self) -> tuple[set[datetime], dict[datetime, float]]:
         """The home battery automation's plan as the forecast runs the battery: the hours it keeps
         the charge in (its discharge lock) and what it charges from the grid per hour (W)."""
-        if not (self.sched.get("house_bat_on") and self.house_battery_possible):
-            return set(), {}
-        return self._bat_ahead
+        return self._bat_plan_of(self)
+
+    def _bat_plan_of(self, bat: Any) -> tuple[set[datetime], dict[datetime, float]]:
+        return bat._bat_ahead if bat.bat_on and bat.house_battery_possible else (set(), {})
+
+    def stores_ahead(self) -> dict[str, dict[str, Any]]:
+        """What the forecast has to know of the further storages, by their id (see history.build_timeline)."""
+        out: dict[str, dict[str, Any]] = {}
+        for bat in self.batteries[1:]:
+            hold, charge = self._bat_plan_of(bat)
+            out[bat.store_id] = {"soc": bat.bat_reading()[1], "hold": hold, "charge": charge}
+        for plant in self.plants[1:]:
+            cell = plant.cell()
+            out[plant.store_id] = {"soc": cell.soc if cell else None, "fc": plant._bank_fc, "first": plant.bank_first()}
+        return out
 
     async def async_workdays(self, days: list[date]) -> dict[date, bool]:
         """Workday or not, per day: from the Workday sensor in the settings (holidays included), kept
@@ -301,61 +347,72 @@ class HouseMixin:
             out[day] = self._workdays.get(day, day.weekday() < 5)
         return out
 
-    def _charge_held(self, now: float, want: bool, on: bool) -> bool:
+    def _charge_held(self, now: float, want: bool, on: bool, bat: Any) -> bool:
         """Grid charging with a minimum run and rest, so a kettle does not switch it every 30 s.
 
         It ends at once when the battery is full enough or the hour it was started in is over.
         """
         hour = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
-        if on != self._charge_was:
-            self._charge_was, self._charge_since, self._charge_hour = on, now, hour
-        since = self._charge_since
+        if on != bat._charge_was:
+            bat._charge_was, bat._charge_since, bat._charge_hour = on, now, hour
+        since = bat._charge_since
         if want == on or since is None or now - since >= CHARGE_HOLD_S:
             return want
         if on:
-            soc = self.inputs.battery_soc if self.inputs else None
-            top = min(float(self.conf.get(CONF_BATTERY_CHARGE_MAX_SOC, 100)), float(self.settings().get(CONF_BATTERY_SOC_LIMIT) or 100))
-            return hour == self._charge_hour and soc is not None and soc < top
+            soc = bat.bat_reading()[1]
+            top = min(float(bat.conf.get(CONF_BATTERY_CHARGE_MAX_SOC, 100)), float(bat.settings().get(CONF_BATTERY_SOC_LIMIT) or 100))
+            return hour == bat._charge_hour and soc is not None and soc < top
         return False
 
-    async def _async_house_battery(self, now: float) -> None:
-        c = self.conf
+    async def _async_house_batteries(self, now: float) -> None:
+        """Every home battery in turn; what one starts to charge with is gone from the load limit's room for the next."""
+        known = {_key(what, b) for b in self.batteries for what in ("lock", "charge")}
+        for key in [k for k in self._house_records() if k.split(":", 1)[0] in ("lock", "charge") and k not in known]:
+            await self._async_hand_back(key)  # of a battery that is no longer in the settings
+        started = 0.0
+        for bat in self.batteries:
+            started += await self._async_house_battery(now, bat, started)
+
+    async def _async_house_battery(self, now: float, bat: Any, started: float) -> float:
+        """One home battery; returns the W it starts to charge with from the grid."""
+        c = bat.conf
         records = self._house_records()
-        on = bool(self.sched.get("house_bat_on")) and self.house_battery_possible
+        on = bat.bat_on and bat.house_battery_possible
+        k_lock, k_charge = _key("lock", bat), _key("charge", bat)
         lock_id, charge_id = c.get(CONF_BATTERY_LOCK), c.get(CONF_BATTERY_GRID_CHARGE)
-        for key, entity_id in (("lock", lock_id), ("charge", charge_id)):
+        for key, entity_id in ((k_lock, lock_id), (k_charge, charge_id)):
             if self._taken_over(key):
                 await self._async_let_go_of(key)
             elif key in records and (not on or records[key]["entity"] != entity_id):
                 await self._async_hand_back(key)
         if not on:
-            self._house_view = None
-            return
+            bat._house_view = None
+            return 0.0
         inp, snap = self.inputs, self.data
         charge, plan, held_for = False, [], None
         hold = bool(lock_id and c.get(CONF_BATTERY_HOLD))
         if charge_id or hold:
             try:
                 await self.async_history()
-                charge, plan, held_for = self._grid_charge_now(hold)
+                charge, plan, held_for = self._grid_charge_now(hold, bat)
             except Exception:  # noqa: BLE001 - no plan: hand back, and go on with the devices
                 _LOGGER.warning("Could not plan grid charging", exc_info=True)
                 charge, plan, held_for = False, [], None
             if charge_id:
-                charge = self._charge_held(now, charge, "charge" in records)
+                charge = self._charge_held(now, charge, k_charge in records, bat)
             else:
                 charge, plan = False, []
         limited = False
         if self.load_limited:
             room = self.load_room()
             power = float(c.get(CONF_BATTERY_CHARGE_POWER, DEFAULT_BATTERY_CHARGE_POWER))
-            if "charge" in records:
+            if k_charge in records:
                 if room is None or room < 0:
-                    self._charge_rest = now + CHARGE_REST_S
+                    bat._charge_rest = now + CHARGE_REST_S
                     limited, charge = charge, False
-                elif now < self._charge_rest:
+                elif now < bat._charge_rest:
                     charge = False
-            elif charge and (room is None or room < power or now < self._charge_rest):
+            elif charge and (room is None or room - started < power or now < bat._charge_rest):
                 limited, charge = True, False
         # §14a: while the grid operator throttles, the battery takes nothing from the grid.
         throttled = charge and self.throttled
@@ -364,32 +421,35 @@ class HouseMixin:
         lock = False
         if lock_id and inp.ev is not None and snap is not None and snap.house is not None:
             sun_left = (snap.pv_total or 0.0) - max(0.0, snap.house - inp.ev)
-            lock = lock_wanted(inp.ev, sun_left, inp.battery_soc, self.sched.get("bat_help"))
+            lock = lock_wanted(inp.ev, sun_left, bat.bat_reading()[1], self.sched.get("bat_help"))
         # Kept for the dear hours: once held, for the rest of the hour, so it does not flap within it.
         hour = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
         if held_for is not None:
-            self._held = (hour, held_for)
-        elif hold and self._held[0] == hour and "lock" in records:
-            held_for = self._held[1]
+            bat._held = (hour, held_for)
+        elif hold and bat._held[0] == hour and k_lock in records:
+            held_for = bat._held[1]
         held = held_for is not None and not lock
         lock = lock or held
         if lock and not held:
-            self._house_lock_until = now + LOCK_HOLD_S
-        elif "lock" in records and inp.ev is not None and now < self._house_lock_until:
+            bat._house_lock_until = now + LOCK_HOLD_S
+        elif k_lock in records and inp.ev is not None and now < bat._house_lock_until:
             lock = True
-        for key, entity_id, want in (("charge", charge_id, charge), ("lock", lock_id, lock and not charge)):
+        drew = 0.0
+        for key, entity_id, want in ((k_charge, charge_id, charge), (k_lock, lock_id, lock and not charge)):
             if not entity_id or key in self._house_skip:
                 continue
             if want and key not in records:
-                await self._async_hold(key, entity_id)
+                if await self._async_hold(key, entity_id) and key == k_charge:
+                    drew = float(c.get(CONF_BATTERY_CHARGE_POWER, DEFAULT_BATTERY_CHARGE_POWER))
             elif not want and key in records:
                 await self._async_hand_back(key)
-        self._house_view = {
-            "charging": "charge" in records, "locked": "lock" in records, "plan": plan,
-            "foreign": sorted(self._house_skip.keys() & {"lock", "charge"}), "limited": limited, "throttled": throttled,
-            "held": held_for if held and "lock" in self._house_records() else None,
+        bat._house_view = {
+            "charging": k_charge in records, "locked": k_lock in records, "plan": plan,
+            "foreign": sorted(what for what in ("charge", "lock") if _key(what, bat) in self._house_skip), "limited": limited, "throttled": throttled,
+            "held": held_for if held and k_lock in self._house_records() else None,
             "no_prices": bool(charge_id or hold) and not (self._history and self._history[2].get("tariff_dynamic")),
         }
+        return drew
 
     # ------------------------------------------------------------------ devices
 
@@ -413,7 +473,7 @@ class HouseMixin:
             if now - self._car_passed < CAR_AGAIN_S:
                 return True
             self._car_idle = self._car_passed = None
-        exported = -(inp.grid or 0.0) - max(0.0, inp.battery or 0.0)
+        exported = -(inp.grid or 0.0) - sum(max(0.0, w or 0.0) for w, _ in inp.homes())
         sun_enough = max(self.surplus_w or 0.0, exported) >= self.ev_min_pv_kw() * 1000
         if self._car_idle is None:
             if sun_enough:
@@ -526,15 +586,16 @@ class HouseMixin:
         return out
 
     def _house_payload(self) -> dict[str, Any] | None:
-        if not (self.house_battery_possible or self.house_devices_possible or self.heat_pump_possible):
+        if not (self.any_house_battery or self.house_devices_possible or self.heat_pump_possible):
             return None
         records = self._house_records()
         out: dict[str, Any] = {}
+        view = lambda b: {"on": b.bat_on, "can_lock": bool(b.conf.get(CONF_BATTERY_LOCK)),  # noqa: E731
+                          "can_charge": bool(b.conf.get(CONF_BATTERY_GRID_CHARGE)), **(b._house_view or {})}
         if self.house_battery_possible:
-            out["battery"] = {
-                "on": bool(self.sched.get("house_bat_on")), "can_lock": bool(self.conf.get(CONF_BATTERY_LOCK)),
-                "can_charge": bool(self.conf.get(CONF_BATTERY_GRID_CHARGE)), **(self._house_view or {}),
-            }
+            out["battery"] = view(self)
+        if more := {b.store_id: view(b) for b in self.batteries[1:] if b.house_battery_possible}:
+            out["batteries"] = more  # the further ones by their id
         if self.house_devices_possible:
             items = []
             for e in self.conf.get(CONF_SWITCHED) or []:

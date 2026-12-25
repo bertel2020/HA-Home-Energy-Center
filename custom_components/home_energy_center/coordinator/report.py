@@ -19,8 +19,9 @@ from ..const import (
 from .. import notes
 from ..check import plausibility
 from ..recommend import recommendations
-from ..roles import all_pv, bank_power, bank_pv
+from ..roles import all_pv, bank_power, bank_pv, store_powers
 from ..planner import ev_plan, hours_until_reserve
+from .balcony import BalconyMixin
 
 
 class ReportMixin:
@@ -108,29 +109,42 @@ class ReportMixin:
             return None
         return {k: round(v / total, 3) for k, v in parts.items()}
 
-    def _battery_payload(self) -> dict[str, Any] | None:
-        c, inp, s = self.settings(), self.inputs, self.data
+    def _battery_payload(self, bat: Any = None) -> dict[str, Any] | None:
+        """A home battery, the first one without ``bat``."""
+        bat = bat or self
+        c, s = bat.settings(), self.data
         if not c.get(CONF_BATTERY_POWER):
             return None
         reserve = float(c.get(CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE))
         capacity = c.get(CONF_BATTERY_CAPACITY)
-        soc = inp.battery_soc if inp else None
+        w, soc = bat.bat_reading()
         return {
             "id": c[CONF_BATTERY_POWER], "soc_id": c.get(CONF_BATTERY_SOC),
             "name": self.label_of(c[CONF_BATTERY_POWER]), "soc": soc,
             "capacity_kwh": capacity, "reserve": reserve,
-            "max_soc": c.get(CONF_BATTERY_SOC_LIMIT), "limits": self.limits("home"),
+            "max_soc": c.get(CONF_BATTERY_SOC_LIMIT), "limits": bat.limits("home"),
             "stored_kwh": round(soc / 100 * capacity, 2) if soc is not None and capacity else None,
-            "hours_left": hours_until_reserve(soc, capacity, reserve, s.battery_discharge - s.bank_discharge if s else 0.0),
-            "outlook": self._history[2].get("battery_outlook") if self._history else None,
+            "hours_left": hours_until_reserve(soc, capacity, reserve, s.flow_of(bat.store_id or "battery").discharge if s else 0.0),
+            "outlook": BalconyMixin._outlook(bat, "battery_outlook"),
             "fault": self._fault_of(c.get(CONF_BATTERY_FAULT)),
             "temp": self._temperature(c.get(CONF_BATTERY_TEMP)),
+            **({"store": bat.store_id, "w": w} if len(self.batteries) > 1 else {}),
         }
+
+    def _stores_payload(self) -> dict[str, Any]:
+        """Several home batteries or balcony storages: each one's view in their order, the first one too
+        ("battery" and "balcony" stay the first)."""
+        out: dict[str, Any] = {}
+        if len(self.batteries) > 1:
+            out["batteries"] = [p for b in self.batteries if (p := self._battery_payload(b))]
+        if len(self.plants) > 1:
+            out["balconies"] = [{"store": b.store_id, **p} for b in self.plants if (p := b._balcony_payload())]
+        return out
 
     def _unavailable(self) -> list[str]:
         """Mapped power entities that are missing or have no usable state."""
         c = self.conf
-        ids = [c.get(CONF_GRID_POWER), c.get(CONF_HOUSE_POWER), c.get(CONF_BATTERY_POWER), bank_power(c), c.get(CONF_EV_POWER)]
+        ids = [c.get(CONF_GRID_POWER), c.get(CONF_HOUSE_POWER), *store_powers(c), c.get(CONF_EV_POWER)]
         ids += all_pv(c) + c.get(CONF_CONSUMERS, [])
         out = []
         for eid in dict.fromkeys(i for i in ids if i):
@@ -147,10 +161,11 @@ class ReportMixin:
         readings = [("pv", e, w) for e, w in inp.pv.items()] + [("consumer", e, w) for e, w in inp.consumers.items()]
         if c.get(CONF_EV_POWER):
             readings.append(("ev", c[CONF_EV_POWER], inp.ev))
-        if c.get(CONF_BATTERY_POWER):
-            readings.append(("battery", c[CONF_BATTERY_POWER], inp.battery))
-        if bank_power(c):
-            readings.append(("battery", c[CONF_BALCONY_POWER], inp.bank))
+        bats = [b for b in self.batteries if b.conf.get(CONF_BATTERY_POWER)]
+        banks = [p for p in self.plants if bank_power(p.conf)]
+        readings += [("battery", b.conf[CONF_BATTERY_POWER], b.bat_reading()[0]) for b in bats]
+        readings += [("battery", p.conf[CONF_BALCONY_POWER], p.inputs.bank) for p in banks]
+        plant_of = {p.conf.get(CONF_BALCONY_PV): p for p in self.plants}
         hist = self._history[2] if self._history else {}
         ids = [i for _, i, _ in readings] + [c.get(CONF_GRID_POWER), c.get(CONF_HOUSE_POWER)]
         return plausibility(
@@ -159,15 +174,15 @@ class ReportMixin:
             ev_max_kw=self.ev_max_kw() if c.get(CONF_EV_POWER) else None,
             yesterday=(hist.get("totals") or {}).get("yesterday"),
             missing_stats=hist.get("missing"),
-            pv_faults=[self.balcony_name() if e == c.get(CONF_BALCONY_PV) else self.label_of(e) for e in all_pv(c) if self._pv_extra(e)["fault"]],
+            pv_faults=[plant_of[e].balcony_name() if e in plant_of else self.label_of(e) for e in all_pv(c) if self._pv_extra(e)["fault"]],
             double_since=self._double_since, sustained=self._sustained, now=time.monotonic(),
             storages=[
-                *([(self.label_of(c[CONF_BATTERY_POWER]), inp.battery_soc, max(0.0, -(inp.battery or 0.0)))] if c.get(CONF_BATTERY_POWER) else []),
-                *([(self.balcony_name(), inp.bank_soc, self.data.bank_charge)] if bank_power(c) else []),
+                *((self.label_of(b.conf[CONF_BATTERY_POWER]), b.bat_reading()[1], max(0.0, -(b.bat_reading()[0] or 0.0))) for b in bats),
+                *((p.balcony_name(), p.inputs.bank_soc, self.data.flow_of(p.store_id or "balcony").charge) for p in banks),
             ],
             battery_faults=[
-                *([self.label_of(c[CONF_BATTERY_POWER])] if c.get(CONF_BATTERY_POWER) and self._fault_of(c.get(CONF_BATTERY_FAULT)) else []),
-                *([self.balcony_name()] if bank_power(c) and self._fault_of(c.get(CONF_BALCONY_FAULT)) else []),
+                *(self.label_of(b.conf[CONF_BATTERY_POWER]) for b in bats if self._fault_of(b.conf.get(CONF_BATTERY_FAULT))),
+                *(p.balcony_name() for p in banks if self._fault_of(p.conf.get(CONF_BALCONY_FAULT))),
             ],
         )
 
@@ -177,7 +192,7 @@ class ReportMixin:
         if self.data is None or self.inputs is None:
             return
         self.events.observe(dt_util.utcnow(), {
-            "sources": {"battery": self._battery_payload(), "balcony": self._balcony_payload()}, "ev": self._ev_payload(), "price": self.price_eur_kwh(),
+            "sources": {"battery": self._battery_payload(), "balcony": self._balcony_payload(), **self._stores_payload()}, "ev": self._ev_payload(), "price": self.price_eur_kwh(),
             "evs": [{**p, "box": b.box_id, "box_name": b.name} for b in self.boxes[1:] if (p := b._ev_payload())],
         })
 
@@ -217,12 +232,14 @@ class ReportMixin:
                 "pv": [{"id": e, "name": self.label_of(e), "sym": syms.get(e), "w": inp.pv.get(e) if inp else None,
                         **self._pv_extra(e)}
                        for e in c.get(CONF_PV_POWER, [])]
-                # The balcony plant comes last, in the order of the readings. "own": behind its storage.
-                + ([{"id": own, "name": self.balcony_name(), "sym": syms.get(own) or "balcony",
-                     "w": inp.pv.get(own) if inp else None, "own": bool(bank_pv(c)), "balcony": True, "named": own in (c.get(CONF_NAMES) or {}), **self._pv_extra(own)}]
-                   if (own := c.get(CONF_BALCONY_PV)) else []),
+                # The balcony plants come last, in the order of the readings. "own": behind its storage.
+                + [{"id": own, "name": p.balcony_name(), "sym": syms.get(own) or "balcony",
+                    "w": inp.pv.get(own) if inp else None, "own": bool(bank_pv(p.conf)), "balcony": True, "named": own in (c.get(CONF_NAMES) or {}),
+                    **({"store": p.store_id} if len(self.plants) > 1 else {}), **self._pv_extra(own)}
+                   for p in self.plants if (own := p.conf.get(CONF_BALCONY_PV))],
                 "battery": self._battery_payload(),
                 "balcony": self._balcony_payload(),
+                **self._stores_payload(),
             },
             "consumers": [{"id": e, "name": self.label_of(e), "icon": self.icon_of(e), "sym": syms.get(e),
                            "w": inp.consumers.get(e) if inp else None, "group": group_of.get(e)}

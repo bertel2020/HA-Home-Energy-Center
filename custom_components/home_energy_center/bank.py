@@ -31,6 +31,8 @@ from datetime import datetime, timedelta
 import math
 from typing import Any
 
+from .planner import split
+
 # Below this the modules give nothing worth planning with.
 NO_SUN_W = 20.0
 # An hour with less than this (Wh) counts as an hour without sun at the end of the day.
@@ -188,20 +190,23 @@ class Setpoint:
 def decide(*, pv_w: float | None, output_w: float | None, grid_w: float | None, ev_w: float | None,
            car_counts: bool, soc: float | None, reserve: float, out_max_w: float,
            charge_w: float | None, full_soc: float = FULL_SOC, day_use: bool = True,
-           sun_down: bool = False) -> Setpoint | None:
+           sun_down: bool = False, need_w: float | None = None, capacity_kwh: float | None = None) -> Setpoint | None:
     """The output for now. ``charge_w``: the plan's charging power, None without a plan (charge all).
     ``full_soc``: the charge level at which the battery counts as full (see full_level).
     ``day_use``: the battery may help the house by day; off, it is charged first with all the sun
     (no room is kept for a peak) and only used once the sun is down (``sun_down``) or it is full.
 
     grid: + import, - export. ``output_w`` is what the bank gives now; together with the grid it
-    says what the house would take from the grid without the bank.
+    says what the house would take from the grid without the bank. ``need_w``: this bank's share of
+    that instead, where several share it (see share_need).
     """
     if soc is None or pv_w is None:
         return None
     need = None
     if grid_w is not None:
         need = (output_w or 0.0) + grid_w - (0.0 if car_counts else max(0.0, ev_w or 0.0))
+    if need_w is not None:
+        need = need_w
     above_reserve = soc > reserve + 0.5
     full = soc >= full_soc
     if pv_w < NO_SUN_W:
@@ -221,6 +226,38 @@ def decide(*, pv_w: float | None, output_w: float | None, grid_w: float | None, 
         if cover > give + 1.0:
             give, why = cover, "direct"
     return Setpoint(_clamp(give, out_max_w), why)
+
+
+@dataclass(slots=True)
+class Offer:
+    """What one of several banks can do for the house now."""
+
+    base_w: float  # it gives this anyway: solar power its plan does not charge with
+    cap_w: float  # the most it may give
+    stock_wh: float  # what it holds above its reserve
+    car: bool = False  # it may give to the car as well
+
+
+def offer(*, base_w: float, pv_w: float, soc: float, reserve: float, capacity_kwh: float, out_max_w: float,
+          full_soc: float, day_use: bool, sun_down: bool, car: bool) -> Offer:
+    """The offer by the rules of decide: kept for the evening it gives only its base, at its reserve no
+    more than its modules make."""
+    above = soc > reserve + 0.5
+    free = day_use or sun_down or soc >= full_soc
+    cap = base_w if not free else out_max_w if above else min(out_max_w, pv_w) if pv_w >= NO_SUN_W else 0.0
+    return Offer(base_w, max(base_w, cap), max(0.0, soc - reserve) / 100 * capacity_kwh * 1000 if above else 0.0, car)
+
+
+def share_need(offers: list[Offer], house_w: float, car_w: float = 0.0) -> list[float]:
+    """What each of several banks covers of the house's need, and of the car's where it may help.
+
+    What they give anyway counts first. The rest goes by what each holds above its reserve, nobody
+    above its cap; so they empty side by side instead of one after the other."""
+    got = [o.base_w for o in offers]
+    for need, who in ((house_w, [True] * len(offers)), (house_w + max(0.0, car_w), [o.car for o in offers])):
+        more = split(need - sum(got), [o.stock_wh for o in offers], [max(0.0, o.cap_w - g) if w else 0.0 for o, g, w in zip(offers, got, who)])
+        got = [g + m for g, m in zip(got, more)]
+    return got
 
 
 def _clamp(w: float, out_max_w: float) -> float:

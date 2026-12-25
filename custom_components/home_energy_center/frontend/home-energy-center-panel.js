@@ -6,7 +6,7 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SETTINGS_SEG, pageSeg, segPage, pageName }, { t, setLang, setCurrency, setZone, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, tipShort, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }] =
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, isStore, storesOf, firstStores, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SETTINGS_SEG, pageSeg, segPage, pageName }, { t, setLang, setCurrency, setZone, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, tipShort, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }] =
   await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js"), mod("tiles.js"), mod("drawer.js"), mod("look-v2.js"), mod("palette.js")]);
 
 const PAUSE_KEY = "home-energy-center-trains-paused";
@@ -265,7 +265,8 @@ ${RIBBON_STYLE}
 /* Plan page, top to bottom: what is coming, when what runs, the devices, then the storage side by side. */
 .pgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
 .stack>.ahead .chart svg{height:128px}
-.pgrid:has(>#bat[hidden]),.pgrid:has(>#bal[hidden]){grid-template-columns:minmax(0,1fr)}.pgrid:has(>#bat[hidden]):has(>#bal[hidden]){display:none}
+.pgrid:has(>#bat[hidden]),.pgrid:has(>#bal[hidden]){grid-template-columns:minmax(0,1fr)}.pgrid:has(>#bat[hidden]):has(>#bal[hidden]):not(:has(>.xst:not([hidden]))){display:none}@media(min-width:1001px){#pl .pgrid:has(>section:not([hidden])~section:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}}
+.bshare{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:var(--surface-alt);font-size:13.5px}.bshare>b{display:block;margin-bottom:8px;font-weight:600}.bshare .sb{display:flex;gap:2px;height:8px}.bshare .sb i{min-width:3px;border-radius:99px;background:var(--bkw);opacity:.45}.bshare .sb i.me{opacity:1}.bshare ul{display:flex;flex-wrap:wrap;gap:2px 16px;margin:7px 0 0;padding:0;list-style:none}.bshare small{display:block;margin-top:5px;color:var(--mute);font-size:12.5px}
 @media (max-width:980px){.pgrid{grid-template-columns:minmax(0,1fr)}}
 .apl .devs{list-style:none;margin:4px 0 0;padding:0;display:grid}
 .apl .dev{display:grid;grid-template-columns:auto 1fr auto;column-gap:12px;row-gap:2px;align-items:center;padding:12px 0;border-top:1px solid var(--rule)}.apl .dev:first-child{border-top:0;padding-top:4px}
@@ -307,7 +308,7 @@ button.stat{display:flex;flex-direction:column;align-items:stretch;justify-conte
 @media(max-width:600px){.chart:has(.bdl.up){margin-top:38px!important}.chart .bdl.up{top:-20px}}
 .chart .axis.pos{position:relative;display:block;height:16px}.chart .axis.pos span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .chart .axis.pos span.s{transform:none}.chart .axis.pos span.e{transform:translateX(-100%)}
-#tips{margin:0 0 16px}:is(#tips,#apl,#bat,#bal,#evlog,#bi){scroll-margin-top:calc(var(--hec-head) + 16px)}#tips:focus{outline:none}.phead{margin:0 0 16px}.phead .ph{margin:0;font-size:20px;font-weight:700;line-height:1.3;color:var(--ink)}@media (max-width:600px){.phead .ph{font-size:17px}}.phead .ps{margin:3px 0 0;font-size:14px;color:var(--mute)}
+#tips{margin:0 0 16px}:is(#tips,#apl,#bat,#bal,.xst,#evlog,#bi){scroll-margin-top:calc(var(--hec-head) + 16px)}#tips:focus{outline:none}.phead{margin:0 0 16px}.phead .ph{margin:0;font-size:20px;font-weight:700;line-height:1.3;color:var(--ink)}@media (max-width:600px){.phead .ph{font-size:17px}}.phead .ps{margin:3px 0 0;font-size:14px;color:var(--mute)}
 
 .pleg{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 0;font-size:12px;color:var(--mute)}.pleg span{display:inline-flex;align-items:center;gap:5px}.pleg i{width:10px;height:10px;border-radius:2px}
 .carcols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:0 28px;align-items:start}
@@ -338,10 +339,10 @@ button.stat{display:flex;flex-direction:column;align-items:stretch;justify-conte
 .sub{margin:2px 0 0;color:var(--mute);font-size:14px}
 .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin:12px 0 0}
 .stats:not(:has(>.tardet,>#tardet)){grid-auto-rows:1fr}
-:is(#bat,#bal) .stats{grid-template-columns:repeat(2,minmax(0,1fr))}:is(#bat,#bal) details.sctl{margin-top:14px;border-top:1px solid var(--rule)}:is(#bat,#bal) details.sctl>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:48px;padding:4px 0}:is(#bat,#bal) details.sctl>summary::-webkit-details-marker{display:none}:is(#bat,#bal) details.sctl>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}:is(#bat,#bal) details.sctl>summary h4{margin:0;font-size:14px;font-weight:600}:is(#bat,#bal) details.sctl>summary .sv{flex:1;min-width:0;font-size:13px;line-height:1.3;color:var(--mute)}:is(#bat,#bal) details.sctl[open]>summary .sv{visibility:hidden}:is(#bat,#bal) details.sctl>summary svg{flex:none;color:var(--faint);transition:transform .15s}:is(#bat,#bal) details.sctl[open]>summary svg{transform:rotate(180deg)}:is(#bat,#bal) .bank{padding:0 0 2px}:is(#bat,#bal) .bank h5.hpt{margin:0 0 6px;font-size:12px;font-weight:600;color:var(--mute)}:is(#bat,#bal) ul.hplan{list-style:none;margin:0 0 4px;padding:0;display:grid;gap:4px}:is(#bat,#bal) ul.hplan li{display:flex;justify-content:space-between;gap:10px;padding:6px 10px;border-radius:9px;background:var(--surface-alt);font-size:13px;font-variant-numeric:tabular-nums}:is(#bat,#bal) ul.hplan li span{color:var(--mute)}:is(#bat,#bal) .bank p{margin:0 0 10px;color:var(--mute);font-size:13px;line-height:1.45}:is(#bat,#bal) .bank p.fine{margin:10px 0 0;font-size:12px}:is(#bat,#bal) .bank p.warn{color:color-mix(in srgb,var(--warnc) 70%,var(--ink))}:is(#bat,#bal) .bset{margin:10px 0 0}:is(#bat,#bal) .bset h5{margin:0;padding:10px 14px 0;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--faint)}:is(#bat,#bal) .bset .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 0;border-top:1px solid var(--rule)}:is(#bat,#bal) .bset .row>div{flex:1 1 200px;min-width:0}:is(#bat,#bal) .bset .row b{display:block;font-size:14px;font-weight:600}:is(#bat,#bal) .bset .row small{display:block;margin-top:2px;font-size:12.5px;line-height:1.4;color:var(--mute)}:is(#bat,#bal) .bset select{flex:none;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:8px;min-height:44px;padding:0 8px;max-width:100%}:is(#bat,#bal) .sw{position:relative;flex:none;width:52px;height:48px;padding:0;border:0;background:none;cursor:pointer}:is(#bat,#bal) .sw::before{content:"";position:absolute;left:4px;top:11px;width:44px;height:26px;border-radius:99px;background:var(--rule-strong);transition:background .15s}:is(#bat,#bal) .sw::after{content:"";position:absolute;left:7px;top:14px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}:is(#bat,#bal) .sw[aria-checked=true]::before{background:var(--accent)}:is(#bat,#bal) .sw[aria-checked=true]::after{transform:translateX(18px)}:is(#bat,#bal) .sw:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:12px}:is(#bat,#bal) details.bset>summary{list-style:none;cursor:pointer;padding:10px 14px;min-height:44px;display:flex;flex-direction:column;gap:2px;justify-content:center}:is(#bat,#bal) details.bset>summary::-webkit-details-marker{display:none}:is(#bat,#bal) details.bset>summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:12px}:is(#bat,#bal) details.bset>summary .bsh{display:flex;align-items:center;justify-content:space-between}:is(#bat,#bal) details.bset>summary h5{padding:0}:is(#bat,#bal) details.bset>summary svg{color:var(--faint);transition:transform .15s}:is(#bat,#bal) details.bset[open]>summary svg{transform:rotate(180deg)}:is(#bat,#bal) details.bset>summary small{font-size:12.5px;line-height:1.4;color:var(--mute)}:is(#bat,#bal) details.bset[open]>summary{border-bottom:1px solid var(--rule)}
-:is(#bat,#bal) .stats:empty{display:none}:is(#bat,#bal) ul.facts{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;padding:0;list-style:none}:is(#bat,#bal) ul.facts li{padding:5px 11px;border-radius:99px;border:1px solid var(--rule);background:var(--surface-alt);font-size:13px;color:var(--mute)}:is(#bat,#bal) ul.facts li b{color:var(--ink);font-weight:600}
-:is(#bat,#bal) dl.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin:10px 0 0}:is(#bat,#bal) dl.kv>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;padding:9px 12px;border-radius:12px;background:var(--surface-alt)}:is(#bat,#bal) dl.kv dt{flex-basis:100%;font-size:12.5px;color:var(--mute)}:is(#bat,#bal) dl.kv dd{margin:0;font-size:12.5px;color:var(--mute)}:is(#bat,#bal) dl.kv dd b{font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}
-:is(#bat,#bal) .bgo{display:flex;align-items:center;gap:12px;margin-top:2px;padding-top:12px;border-top:1px solid var(--rule)}:is(#bat,#bal) .bgo span{font-size:12.5px;line-height:1.35;color:var(--faint)}:is(#bat,#bal) .stats>:last-child:nth-child(odd){grid-column:1/-1}
+:is(#bat,#bal,.xst) .stats{grid-template-columns:repeat(2,minmax(0,1fr))}:is(#bat,#bal,.xst) details.sctl{margin-top:14px;border-top:1px solid var(--rule)}:is(#bat,#bal,.xst) details.sctl>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:48px;padding:4px 0}:is(#bat,#bal,.xst) details.sctl>summary::-webkit-details-marker{display:none}:is(#bat,#bal,.xst) details.sctl>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}:is(#bat,#bal,.xst) details.sctl>summary h4{margin:0;font-size:14px;font-weight:600}:is(#bat,#bal,.xst) details.sctl>summary .sv{flex:1;min-width:0;font-size:13px;line-height:1.3;color:var(--mute)}:is(#bat,#bal,.xst) details.sctl[open]>summary .sv{visibility:hidden}:is(#bat,#bal,.xst) details.sctl>summary svg{flex:none;color:var(--faint);transition:transform .15s}:is(#bat,#bal,.xst) details.sctl[open]>summary svg{transform:rotate(180deg)}:is(#bat,#bal,.xst) .bank{padding:0 0 2px}:is(#bat,#bal,.xst) .bank h5.hpt{margin:0 0 6px;font-size:12px;font-weight:600;color:var(--mute)}:is(#bat,#bal,.xst) ul.hplan{list-style:none;margin:0 0 4px;padding:0;display:grid;gap:4px}:is(#bat,#bal,.xst) ul.hplan li{display:flex;justify-content:space-between;gap:10px;padding:6px 10px;border-radius:9px;background:var(--surface-alt);font-size:13px;font-variant-numeric:tabular-nums}:is(#bat,#bal,.xst) ul.hplan li span{color:var(--mute)}:is(#bat,#bal,.xst) .bank p{margin:0 0 10px;color:var(--mute);font-size:13px;line-height:1.45}:is(#bat,#bal,.xst) .bank p.fine{margin:10px 0 0;font-size:12px}:is(#bat,#bal,.xst) .bank p.warn{color:color-mix(in srgb,var(--warnc) 70%,var(--ink))}:is(#bat,#bal,.xst) .bset{margin:10px 0 0}:is(#bat,#bal,.xst) .bset h5{margin:0;padding:10px 14px 0;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--faint)}:is(#bat,#bal,.xst) .bset .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 0;border-top:1px solid var(--rule)}:is(#bat,#bal,.xst) .bset .row>div{flex:1 1 200px;min-width:0}:is(#bat,#bal,.xst) .bset .row b{display:block;font-size:14px;font-weight:600}:is(#bat,#bal,.xst) .bset .row small{display:block;margin-top:2px;font-size:12.5px;line-height:1.4;color:var(--mute)}:is(#bat,#bal,.xst) .bset select{flex:none;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:8px;min-height:44px;padding:0 8px;max-width:100%}:is(#bat,#bal,.xst) .sw{position:relative;flex:none;width:52px;height:48px;padding:0;border:0;background:none;cursor:pointer}:is(#bat,#bal,.xst) .sw::before{content:"";position:absolute;left:4px;top:11px;width:44px;height:26px;border-radius:99px;background:var(--rule-strong);transition:background .15s}:is(#bat,#bal,.xst) .sw::after{content:"";position:absolute;left:7px;top:14px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}:is(#bat,#bal,.xst) .sw[aria-checked=true]::before{background:var(--accent)}:is(#bat,#bal,.xst) .sw[aria-checked=true]::after{transform:translateX(18px)}:is(#bat,#bal,.xst) .sw:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:12px}:is(#bat,#bal,.xst) details.bset>summary{list-style:none;cursor:pointer;padding:10px 14px;min-height:44px;display:flex;flex-direction:column;gap:2px;justify-content:center}:is(#bat,#bal,.xst) details.bset>summary::-webkit-details-marker{display:none}:is(#bat,#bal,.xst) details.bset>summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:12px}:is(#bat,#bal,.xst) details.bset>summary .bsh{display:flex;align-items:center;justify-content:space-between}:is(#bat,#bal,.xst) details.bset>summary h5{padding:0}:is(#bat,#bal,.xst) details.bset>summary svg{color:var(--faint);transition:transform .15s}:is(#bat,#bal,.xst) details.bset[open]>summary svg{transform:rotate(180deg)}:is(#bat,#bal,.xst) details.bset>summary small{font-size:12.5px;line-height:1.4;color:var(--mute)}:is(#bat,#bal,.xst) details.bset[open]>summary{border-bottom:1px solid var(--rule)}
+:is(#bat,#bal,.xst) .stats:empty{display:none}:is(#bat,#bal,.xst) ul.facts{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;padding:0;list-style:none}:is(#bat,#bal,.xst) ul.facts li{padding:5px 11px;border-radius:99px;border:1px solid var(--rule);background:var(--surface-alt);font-size:13px;color:var(--mute)}:is(#bat,#bal,.xst) ul.facts li b{color:var(--ink);font-weight:600}
+:is(#bat,#bal,.xst) dl.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin:10px 0 0}:is(#bat,#bal,.xst) dl.kv>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;padding:9px 12px;border-radius:12px;background:var(--surface-alt)}:is(#bat,#bal,.xst) dl.kv dt{flex-basis:100%;font-size:12.5px;color:var(--mute)}:is(#bat,#bal,.xst) dl.kv dd{margin:0;font-size:12.5px;color:var(--mute)}:is(#bat,#bal,.xst) dl.kv dd b{font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}
+:is(#bat,#bal,.xst) .bgo{display:flex;align-items:center;gap:12px;margin-top:2px;padding-top:12px;border-top:1px solid var(--rule)}:is(#bat,#bal,.xst) .bgo span{font-size:12.5px;line-height:1.35;color:var(--faint)}:is(#bat,#bal,.xst) .stats>:last-child:nth-child(odd){grid-column:1/-1}
 /* Key figures: a white tile with a hairline, an optional coloured symbol, the number large with a quiet unit,
    and a thin bar where the figure has a reference (share of the forecast, of the use, ...). */
 /* Tiles: side facts in a card, flat and slim, and all equally tall (the line for euros, km or a
@@ -768,6 +769,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         // A car without an own or device name is "Auto"; the wallbox's name stays its own.
         if (msg?.ev && !msg.ev.name) msg.ev.name = t("n.car");
         for (const e of msg?.evs || []) if (!e.name) e.name = t("n.car");
+        firstStores(msg);
         this._raw = msg;
         this._data = this._boxView(msg);
         this.toggleAttribute("has-bkw", !!msg?.sources?.balcony);
@@ -926,7 +928,8 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     return {
       ...d, hour: e, snapshot: e.snapshot, stale: [], price: e.price,
       cost_rate: e.price == null ? null : (e.snapshot.grid_import / 1000) * e.price,
-      sources: { pv: d.sources.pv.map((p, i) => ({ ...p, w: e.pv?.[i] ?? null })), battery: d.sources.battery && { ...d.sources.battery, soc: e.battery_soc }, balcony: d.sources.balcony && { ...d.sources.balcony, soc: e.bank_soc } },
+      sources: { pv: d.sources.pv.map((p, i) => ({ ...p, w: e.pv?.[i] ?? null })), battery: d.sources.battery && { ...d.sources.battery, soc: e.battery_soc }, balcony: d.sources.balcony && { ...d.sources.balcony, soc: e.bank_soc },
+        ...Object.fromEntries(["balconies", "batteries"].filter((k) => d.sources[k]).map((k) => [k, d.sources[k].map((b) => ({ ...b, soc: b.store ? e.store_socs?.[b.store] ?? null : k === "balconies" ? e.bank_soc : e.battery_soc }))])) },
       consumers: d.consumers.map((c, i) => ({ ...c, w: e.consumers?.[i] ?? null })),
       ev: d.ev && { ...d.ev, w: e.ev, soc: e.ev_soc },
       // With several wallboxes each car with what it drew and its charge level then.
@@ -990,8 +993,9 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const num = (v) => (v == null ? "" : decimal(Math.round(v * 100) / 100));
     const q = (x) => (/[";,\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x);
     const timeZone = this._haTz();
+    const more = storesOf(d).filter((x) => x.id); // further storages: a column for each one's level
     const head = ["time", "utc_offset", "kind", "house_w", "grid_import_w", "grid_export_w", "pv_w", "battery_charge_w", "battery_discharge_w", "rest_w", "battery_soc", ...(d.sources.balcony ? ["balcony_soc"] : []), "price_eur_kwh",
-      ...d.sources.pv.map((p) => `${p.name} (W)`), ...d.consumers.map((c) => `${c.name} (W)`), ...(d.ev ? [`${d.ev.charger_name || d.ev.name} (W)`] : [])];
+      ...more.map((x) => `${x.b.name} (%)`), ...d.sources.pv.map((p) => `${p.name} (W)`), ...d.consumers.map((c) => `${c.name} (W)`), ...(d.ev ? [`${d.ev.charger_name || d.ev.name} (W)`] : [])];
     const lines = rows.map((e) => {
       const s = e.snapshot || {};
       // Home Assistant's clock, with its offset: the autumn's two 2 o'clock hours stay apart.
@@ -999,7 +1003,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       const local = at.toLocaleString("sv-SE", { timeZone, hour12: false }).slice(0, 16);
       const offset = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset" }).formatToParts(at).find((x) => x.type === "timeZoneName").value.slice(3) || "+00:00";
       return [local, offset, e.kind, ...[s.house, s.grid_import, s.grid_export, s.pv_total, s.battery_charge, s.battery_discharge, s.rest, e.battery_soc, ...(d.sources.balcony ? [e.bank_soc] : []), e.price].map(num),
-        ...d.sources.pv.map((_, i) => num(e.pv?.[i])), ...d.consumers.map((_, i) => num(e.consumers?.[i])), ...(d.ev ? [num(e.ev)] : [])].join(sep);
+        ...more.map((x) => num(x.soc(e))), ...d.sources.pv.map((_, i) => num(e.pv?.[i])), ...d.consumers.map((_, i) => num(e.consumers?.[i])), ...(d.ev ? [num(e.ev)] : [])].join(sep);
     });
     const blob = new Blob(["\ufeff" + [head.map(q).join(sep), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
@@ -1208,8 +1212,12 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       hass: () => this._hass, icon, t, toast: (text, bad) => this._toast(text, bad), signal,
       global: (...x) => this._global(...x),
       // The automations there are, on or off (null: not set up), and their switches.
-      autos: () => { const h = this._data?.house, b = this._data?.sources?.balcony?.bank; return { battery: h?.battery?.on, devices: h?.devices?.on, heat_pump: h?.heat_pump?.on, bank: b?.on }; },
-      setAuto: (k, on) => (k === "bank" ? this._bankWS({ on, take_over: true }) : this._houseWS({ [k]: on })),
+      // id: a further storage's, then only what is its own.
+      autos: (id) => {
+        const h = this._data?.house, bank = storesOf(this._data).find((x) => x.kind === "bal" && x.id === (id || ""))?.b.bank;
+        return { battery: this._houseBat(id)?.on, bank: bank?.on, ...(id ? {} : { devices: h?.devices?.on, heat_pump: h?.heat_pump?.on }) };
+      },
+      setAuto: (k, on, id) => (k === "bank" ? this._bankWS({ on, take_over: true }, id) : this._houseWS({ [k]: on, ...(id ? { bat: id } : {}) })),
       // A group's symbol: what its name says, otherwise that of its first device.
       groupIcon: (name, first) => { const g = guessIcon(name); return g === "plug" ? first || g : g; },
       // Symbols for PV systems and devices: the guess without an own choice, and what can be picked.
@@ -1356,9 +1364,9 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       else if (a === "dryoff") this._evWs({ type: "home_energy_center/ev_schedule", dry_run: false }).catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
       else if (a === "takeover") this._evWs({ type: "home_energy_center/ev_schedule", take_over: true }).catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
       else if (a.startsWith("ap-")) this._apAct(a, b.dataset.id);
-      else if (a === "house-battery" || a === "house-devices" || a === "house-heat_pump") this._houseWS({ [a.slice(6)]: b.dataset.on === "1" });
-      else if (a === "bank-day") this._bankWS({ day: b.getAttribute("aria-checked") !== "true" });
-      else if (a === "bank-on" || a === "bank-off" || a === "bank-take") this._bankWS(a === "bank-take" ? { take_over: true } : { on: a === "bank-on", take_over: true });
+      else if (a === "house-battery" || a === "house-devices" || a === "house-heat_pump") this._houseWS({ [a.slice(6)]: b.dataset.on === "1", ...(b.dataset.store ? { bat: b.dataset.store } : {}) });
+      else if (a === "bank-day") this._bankWS({ day: b.getAttribute("aria-checked") !== "true" }, b.dataset.store);
+      else if (a === "bank-on" || a === "bank-off" || a === "bank-take") this._bankWS(a === "bank-take" ? { take_over: true } : { on: a === "bank-on", take_over: true }, b.dataset.store);
     }, { signal });
     // The calculator of the tariff tab: the figures follow the slider without drawing the card again.
     this.shadowRoot.addEventListener("input", (e) => {
@@ -1371,7 +1379,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     }, { signal });
     this.shadowRoot.addEventListener("change", (e) => {
       const s = e.target.closest?.("select[data-bank-fb]");
-      if (s) this._bankWS({ fallback: s.value || null });
+      if (s) this._bankWS({ fallback: s.value || null }, s.dataset.store);
     }, { signal });
     this._applyScheme();
     this._applyLook();
@@ -1450,6 +1458,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const live = {
       snapshot: d.snapshot, pv: d.sources.pv.map((p) => p.w), consumers: d.consumers.map((c) => c.w),
       ev: d.ev?.w ?? null, battery_soc: d.sources.battery?.soc ?? null, bank_soc: d.sources.balcony?.soc ?? null,
+      store_socs: Object.fromEntries(storesOf(d).filter((x) => x.id).map((x) => [x.id, x.b.soc])),
     };
     // Several wallboxes: the hours count all cars in ev; live the server gives the further ones as ev_boxes (the rest is without them).
     const boxes = this._raw?.snapshot?.ev_boxes;
@@ -1517,26 +1526,28 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const pvKeys = d.sources.pv.map((_, i) => `pv${i}`);
     const share = (part, total) => (total > 0 ? part / total : 0);
     const sources = [];
+    const stores = storesOf(d);
     // The balcony modules sit behind their storage: only its AC exchange with the house is a line.
     // ac > 0: it gives to the house, ac < 0: it takes from the house.
-    const own = merge && d.sources.balcony ? d.sources.pv.findIndex((p) => p.own) : -1;
-    const modW = own < 0 ? 0 : Math.max(0, d.sources.pv[own].w ?? 0);
-    const flow = (s.bank_discharge ?? 0) - (s.bank_charge ?? 0) + modW;
-    const ac = own < 0 || Math.abs(flow) < 1 ? 0 : flow;
-    const modOut = Math.max(0, Math.min(modW, ac)); // module power that goes on into the house
-    const roofKeys = pvKeys.filter((_, i) => i !== own);
-    const pvTags = modOut > 0 ? [...roofKeys, "bal"] : roofKeys;
-    const batTags = [...(d.sources.battery ? ["bat"] : []), ...(d.sources.balcony ? ["bal"] : [])];
-    let bank = null;
+    const behind = new Map(); // by the index of the modules
+    if (merge) for (const x of stores) {
+      const i = x.kind === "bal" ? d.sources.pv.findIndex((p) => p.own && (p.store || "") === x.id) : -1;
+      if (i < 0) continue;
+      const modW = Math.max(0, d.sources.pv[i].w ?? 0), flow = x.discharge - x.charge + modW, ac = Math.abs(flow) < 1 ? 0 : flow;
+      behind.set(i, { k: x.k, dc: x.dc, modW, ac, modOut: Math.max(0, Math.min(modW, ac)) }); // modOut: module power that goes on into the house
+    }
+    const roofKeys = pvKeys.filter((_, i) => !behind.has(i));
+    const pvTags = [...roofKeys, ...[...behind.values()].filter((x) => x.modOut > 0).map((x) => x.k)];
+    const batTags = [...stores.filter((x) => x.kind === "bat"), ...stores.filter((x) => x.kind === "bal")].map((x) => x.k);
 
     d.sources.pv.forEach((p, i) => {
       const w = p.w ?? 0, series = this._series((e) => e.pv?.[i]);
       const peak = series ? Math.max(0, ...series.v.slice(0, series.fc ?? undefined).filter((x) => x != null)) : 0;
       // Behind a storage the modules feed that, not the house directly. Without an own name the plant is called what it is.
-      const label = p.own ? t("n.bankPv") : p.balcony && !p.named ? t("n.bal") : p.name;
-      if (i === own) {
+      const label = this._pvLabel(p), own = behind.get(i);
+      if (own) {
         // Forecast hours carry no value for the modules: a dash, not "unavailable".
-        bank = { id: p.id, label: t("bank.mods"), title: t("bank.modsTitle"), w: modW, na: p.w == null, fc: d.hour?.kind === "forecast", peak, series, icon: ICONS[p.sym] ? p.sym : guessPv(p.name, p.id), ac };
+        own.bank = { id: p.id, label: t("bank.mods"), title: t("bank.modsTitle"), w: own.modW, na: p.w == null, fc: d.hour?.kind === "forecast", peak, series, icon: ICONS[p.sym] ? p.sym : guessPv(p.name, p.id), ac: own.ac };
         return;
       }
       sources.push({ k: pvKeys[i], id: p.id, label, sub: peak > 0 ? t("st.peak", { v: fmt(peak) }) : t("n.sun"), state: w > 0 ? "on" : "idle", pill: t(w > 0 ? "pill.on" : "pill.idle"), value: w, na: p.w == null, c: "pv", icon: ICONS[p.sym] ? p.sym : guessPv(p.name, p.id), dir: "in", peak,
@@ -1546,9 +1557,9 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     // The home battery and the balcony storage, each with its own part of what charges and gives.
     const dc = s.bank_dc || 0; // balcony modules straight into their storage: nothing else can take that
     const acCharge = Math.max(0, (s.battery_charge ?? 0) - dc);
-    const net = (a, b) => (a - b < 0.5 ? 0 : a - b); // both together minus one: no leftovers of rounding
-    const storage = (k, bat, label, charge, discharge, soc) => {
-      const mods = k === "bal" ? bank : null, inner = k === "bal" ? dc : 0;
+    const storage = ({ k, kind, b: bat, charge, discharge, dc: inner, soc, many }) => {
+      const own = [...behind.values()].find((x) => x.k === k), mods = own?.bank, { ac = 0, modOut = 0 } = own || {};
+      const label = kind === "bal" ? (bat.named || many ? bat.name : t("n.bal")) : many ? bat.name : t("n.bat");
       const charging = charge > 0, v = charging ? charge : discharge;
       // What it takes from the house network, split like everything that charges now.
       const part = acCharge > 0 ? Math.max(0, charge - inner) / acCharge : 0;
@@ -1567,14 +1578,12 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       const state = charging ? "charging" : v > 0 ? "discharging" : "rest";
       // Where its discharge goes, in the proportions of both together.
       const out = share(discharge, s.battery_discharge);
-      sources.push({ k, id: bat.id, label, sub, state, pill: t(`pill.${state}`), soc: bat.soc, reserve: bat.reserve, value: v, c: k === "bal" ? "bkw" : charging ? "bat-in" : "bat", icon: mods?.icon || "bat", dir: takes ? "out" : "in", lanes,
+      sources.push({ k, id: bat.id, label, many, sub, state, pill: t(`pill.${state}`), soc: bat.soc, reserve: bat.reserve, value: v, c: kind === "bal" ? "bkw" : charging ? "bat-in" : "bat", icon: mods?.icon || "bat", dir: takes ? "out" : "in", lanes,
         sunAc, toHouse: s.battery_to_house * out, toGrid: s.battery_to_grid * out,
         ...(mods ? { bank: mods, flow: Math.abs(ac) } : {}),
         series: this._series(soc, { lo: 0, hi: 100, unit: "pct" }) });
     };
-    const bal = d.sources.balcony, bc = s.bank_charge ?? 0, bd = s.bank_discharge ?? 0;
-    if (bal) storage("bal", bal, bal.named ? bal.name : t("n.bal"), bc, bd, (e) => e.bank_soc);
-    if (d.sources.battery) storage("bat", d.sources.battery, t("n.bat"), net(s.battery_charge ?? 0, bc), net(s.battery_discharge ?? 0, bd), (e) => e.battery_soc);
+    stores.forEach(storage);
 
     const exp = s.grid_export > 0;
     const price = (eur) => (eur == null ? "" : `${(Math.round(eur * 1000) / 10 || 0).toLocaleString(this._lang, { maximumFractionDigits: 1 })} ct/kWh`);
@@ -1660,7 +1669,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const grouped = sur >= 50;
     if (grouped) {
       for (const st of destinations) {
-        if (!["bat", "bal", "grid", "ev"].includes(st.k) && !st.k.startsWith("ev~") || (st.sunAc != null && st.sunAc < 50)) continue;
+        if (!isStore(st.k) && !["grid", "ev"].includes(st.k) && !st.k.startsWith("ev~") || (st.sunAc != null && st.sunAc < 50)) continue;
         st.grp = "sur";
         for (const lane of st.lanes) if (lane.c === "pv") lane.tone = "ok";
       }
@@ -1676,7 +1685,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         for (const st of sources) if (st.dir === "in") for (const lane of st.lanes) if (lane.c === "pv" && !lane.tags.includes(car.k)) lane.tags.push(car.k);
       }
     }
-    const hidden = bank ? dc : 0; // one tile with its modules: what stays in it is on no line
+    const hidden = [...behind.values()].reduce((a, x) => a + x.dc, 0); // one tile with its modules: what stays in it is on no line
     const distributed = s.house == null ? null : s.house + s.battery_charge - hidden + (s.grid_export ?? 0);
     const hub = {
       label: t("tiles.distributed"),
@@ -2107,7 +2116,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       }).join("")}</div>`;
     }
     html += `<h4 class="nsec">${esc(t("ntc.events"))}</h4>`
-      + (evs.length ? `<ol class="nev">${evs.map((e) => `<li style="--c:var(--${EVENT_COLOR[e.id] || "mute"})"><i aria-hidden="true"></i><time>${esc(this._evTime(e.at))}</time><span>${isNew(fresh.evs.includes(e))}${this._noticeLink(this._noticeKey("event", e), esc(this._evText(e)))}</span></li>`).join("")}</ol>`
+      + (evs.length ? `<ol class="nev">${evs.map((e) => `<li style="--c:var(--${(/^ba[tl]_/.test(e.id) && this._evStore(e).startsWith("bat") ? EVENT_COLOR[e.id.replace("bal_", "bat_")] : EVENT_COLOR[e.id]) || "mute"})"><i aria-hidden="true"></i><time>${esc(this._evTime(e.at))}</time><span>${isNew(fresh.evs.includes(e))}${this._noticeLink(this._noticeKey("event", e), esc(this._evText(e)))}</span></li>`).join("")}</ol>`
         : `<p class="rest">${esc(t("ntc.noEvents"))}</p>`);
     if (quiet.length) html += `<details class="nmore"><summary>${esc(t("ntc.setup", { n: quiet.length }))} ${uiIcon("chev", 16)}</summary><div class="chk">${quiet.map(check).join("")}</div><p class="sub">${esc(t("chk.about"))}</p></details>`;
     this._put(box, html);
@@ -2248,6 +2257,12 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
 
   _station(k) { return this._stationBy((s) => s.k === k); }
 
+  // One storage by its key ("bat", "bal~bk2"), as it is now.
+  _store(k) { return storesOf(this._data).find((x) => x.k === k); }
+  _storeName(k) { const x = this._store(k), kind = k.slice(0, 3); return x && (x.many || (kind === "bal" && x.b.named)) ? x.b.name : t(`n.${kind}`); }
+  // The automation of a home battery.
+  _houseBat(id) { const h = this._data?.house; return id ? h?.batteries?.[id] : h?.battery; }
+
   // What the search finds: the devices behind the pages (each opens its sheet), the pages and settings, and actions.
   _searchEntries() {
     const d = this._shown || this._data, admin = !!this._hass?.user?.is_admin, out = [];
@@ -2296,7 +2311,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   _noticeKey(kind, x) {
     const p = x.p || {};
     const own = (k) => (this._station(k) ? k : null);
-    if (kind === "event") return x.id.startsWith("bat_") ? own("bat") : x.id.startsWith("bal_") ? own("bal") : /^(ev_|sched_)/.test(x.id) && x.id !== "ev_foreign" ? own(p.box ? `ev~${p.box}` : "ev") : null;
+    if (kind === "event") return /^ba[tl]_/.test(x.id) ? own(this._evStore(x)) : /^(ev_|sched_)/.test(x.id) && x.id !== "ev_foreign" ? own(p.box ? `ev~${p.box}` : "ev") : null;
     if (kind === "tip") return x.id === "long_run" ? this._stationBy((s) => s.id && s.id === p.id)?.k || null : x.id === "base_high" || x.id === "usage_high" ? "td:house" : null;
     // The car: its sheet on "Jetzt" when it has one there, else its page ("tab:auto"); an old level always leads to the page.
     if (x.id === "soc_old") return "tab:auto";
@@ -2304,6 +2319,12 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     if (x.id === "pv_huge") return "td:pv";
     if (x.id === "storage_full_charging" || x.id === "battery_fault") return this._stationBy((s) => s.label === p.name)?.k || null;
     return null;
+  }
+
+  // The storage an event is about. "box": which one of several; home batteries with a name report like the balcony's.
+  _evStore(e) {
+    const id = e.p?.box || "";
+    return id === "battery" ? "bat" : /^bat\d/.test(id) ? `bat~${id}` : `${e.id.slice(0, 3)}${id ? `~${id}` : ""}`;
   }
 
   // A further wallbox's event says which one: its car as "Auto · Garage", else the wallbox in front.
@@ -2340,7 +2361,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     if (!to) return null;
     if (to.includes(":")) return to !== this._sheetK ? to : null; // a full sheet key, e.g. "pt:pv" of the balance
     const own = (k) => (this._station(k) ? k : null);
-    const k = { pv: "td:pv", house: "td:house", feed: "td:feed", grid: own("grid") || "td:grid", bat: own("bat") || own("bal") || "td:bat" }[to];
+    const k = { pv: "td:pv", house: "td:house", feed: "td:feed", grid: own("grid") || "td:grid", bat: own("bat") || own("bal") || this._stationBy((s) => isStore(s.k))?.k || "td:bat" }[to];
     return k && k !== this._sheetK ? k : null;
   }
 
@@ -2453,11 +2474,13 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   _pvKey(i) {
     if (i < 0) return null;
     if (this._station(`pv${i}`)) return `pv${i}`;
-    return this._data?.sources?.pv?.[i]?.balcony && this._station("bal") ? "bal" : null;
+    const p = this._data?.sources?.pv?.[i], k = p?.store ? `bal~${p.store}` : "bal";
+    return p?.balcony && this._station(k) ? k : null;
   }
   _pvOpen(i, inner) { const k = this._pvKey(i); return k ? `<button type="button" class="lk" data-act="station" data-k="${k}">${inner}</button>` : inner; }
 
   _pvLabel(p) {
+    if (p.store != null) return p.own ? t("n.modsOf", { n: p.name }) : p.name; // one of several balcony plants
     return p.own ? t("n.bankPv") : p.balcony && !p.named ? t("n.bal") : p.name;
   }
 
@@ -2759,10 +2782,10 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       const lanes = (st.lanes || []).filter((l) => l.w > 0);
       // A device with its own counter: exact kWh instead of the sum of the hourly means.
       const counted = k.startsWith("c") && !d.hour ? this._hist?.consumer_energy?.[id] : null;
-      if (k === "bat" || k === "bal") {
-        const b = this._data.sources[k === "bat" ? "battery" : "balcony"], live = !d.hour; // fault and temperature have no past hours
+      if (isStore(k)) {
+        const b = this._store(k)?.b || {}, own = storesOf(d).find((x) => x.k === k), live = !d.hour; // fault and temperature have no past hours
         const from = st.state !== "charging" ? "" : this._mix([
-          ...(st.bank ? [{ n: st.bank.title, c: "pv", w: s.bank_dc || 0 }] : []),
+          ...(st.bank ? [{ n: st.bank.title, c: "pv", w: own?.dc || 0 }] : []),
           ...(st.dir === "out" ? lanes.map((l) => ({ n: NAMES[l.na ? "idle" : l.c], c: l.na ? "idle" : l.c, w: l.w })) : [])], true);
         body = big(st.value, t(st.state === "charging" ? "sh.batCharging" : st.state === "discharging" ? "sh.batDischarging" : "sh.batIdle"))
           + (live && b.fault ? `<p class="sub pvfault">${uiIcon("warn", 16)} ${esc(t("sh.pvFault", { s: b.fault.state === "on" ? b.fault.name : b.fault.state }))}</p>` : "")
@@ -2817,7 +2840,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         if (home) acts.push(`<button type="button" class="btn" data-act="station" data-k="${esc(home.k)}">${tileIcon(home.icon)}${esc(home.label)}</button>`);
         if (ev) acts.push(`<button type="button" class="btn" data-act="goto" data-tab="auto"${this._raw?.evs ? ` data-wb="${esc(wb)}"` : ""}>${tileIcon("car")}${esc(t("sh.plan"))}</button>`);
       }
-      if (k === "bat" || k === "bal") acts.push(`<button type="button" class="btn" data-act="goto" data-tab="planen" data-dk="${k}">${esc(t("sh.batOutlook"))}</button>`);
+      if (isStore(k)) acts.push(`<button type="button" class="btn" data-act="goto" data-tab="planen" data-dk="${k}">${esc(t("sh.batOutlook"))}</button>`);
     }
     if (id) acts.push(`<button type="button" class="btn" data-act="more-info" data-id="${esc(id)}">${uiIcon("history", 18)}${esc(t("sh.history"))}</button>`);
     // The shell is built once per opening, so its slide-in runs once; values update inside it.
@@ -3779,14 +3802,35 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     }
   }
 
-  // The home battery and the balcony storage, each on a card of its own.
+  // The home batteries and the balcony storages, each on a card of its own.
   _renderBattery() {
-    const s = this._data.snapshot, { battery, balcony } = this._data.sources, bc = s.bank_charge ?? 0, bd = s.bank_discharge ?? 0;
-    const net = (a, b) => (a - b < 0.5 ? 0 : a - b);
-    this._storageCard("bat", battery, net(s.battery_charge, bc), net(s.battery_discharge, bd), "battery_soc");
-    this._storageCard("bal", balcony, bc, bd, "bank_soc");
+    const $ = (id) => this.shadowRoot.getElementById(id), stores = storesOf(this._data);
+    for (const el of this.shadowRoot.querySelectorAll(".xst")) if (!stores.some((x) => x.k === el.id)) el.remove();
+    for (const x of stores) if (x.id && !$(x.k)) {
+      const el = document.createElement("section");
+      el.className = "card xst";
+      el.id = x.k;
+      el.hidden = true;
+      if (x.kind === "bat") $("bal").before(el); else $("bal").parentElement.append(el);
+      this._wireLimits(el);
+      const ro = new ResizeObserver(() => this._fitLine(el));
+      ro.observe(el);
+      this._ros.push(ro);
+    }
+    for (const k of ["bat", "bal"]) if (!stores.some((x) => x.k === k)) $(k).hidden = true;
+    for (const x of stores) this._storageCard(x, x.kind === "bal" ? this._bankShare(x, stores) : "");
     this._ctlSync();
     this._renderHouse();
+  }
+
+  // Several balcony storages at work: what they cover together and each one's part.
+  _bankShare(x, stores) {
+    const on = stores.filter((y) => y.kind === "bal" && y.b.bank && !y.b.bank.dry && !y.b.bank.foreign && !y.b.bank.missing?.length), k = x.b.bank;
+    if (!k || !on.length || (on.length < 2 && on.includes(x)) || k.missing?.length) return "";
+    if (!on.includes(x)) return `<p class="fine">${esc(t("bank.share.own"))}</p>`;
+    const w = (y) => y.b.bank.sent_w ?? y.b.bank.want_w ?? 0, sum = on.reduce((a, y) => a + w(y), 0);
+    return `<div class="bshare"><b>${esc(t("bank.share.sum", { w: this._fmt(sum) }))}</b><div class="sb" aria-hidden="true">${on.map((y) => `<i${y === x ? ' class="me"' : ""} style="flex:${Math.max(1, w(y))}"></i>`).join("")}</div>`
+      + `<ul>${on.map((y) => `<li>${esc(y.b.name)} <b>${esc(this._fmt(w(y)))}</b></li>`).join("")}</ul><small>${esc(t("bank.share.how", { w: k.out_max_w ? this._fmt(k.out_max_w) : "" }))}</small></div>`;
   }
 
   // ---------- appliances with a start window ----------
@@ -3801,7 +3845,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       const acts = r.acts.map(([act, k, main]) => `<button type="button" class="btn${main ? " primary" : ""}" data-act="${act}" data-id="${esc(x.id)}"${act === "ap-ready" ? ' aria-haspopup="dialog"' : ""}>${esc(t(k))}</button>`).join("");
       return `<li class="dev"><span class="ico${x.state === "off" ? " off" : ""}" style="--c:var(--${r.c})">${tileIcon(guessIcon(x.icon, x.name))}</span>`
         + `<div class="nm"><b>${esc(x.name)}</b>${x.state !== "off" ? `<span class="badge" style="--c:var(--${r.c})">${esc(t(`ap.st.${x.state}`))}</span>` : ""}</div>`
-        + `<div class="acts">${acts}</div><p class="what">${r.what}</p>`
+        + `<div class="acts">${acts}</div><p class="what">${what}</p>`
         + (r.run != null ? `<div class="prog" role="progressbar" aria-label="${esc(x.name)}" aria-valuenow="${Math.round(r.run * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${r.run * 100}%"></i></div>` : "")
         + "</li>";
     }).join("");
@@ -3836,20 +3880,20 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     if (!h) { this._aplCard(); return; }
     const admin = !!this._hass?.user?.is_admin, timeZone = this._haTz();
     const hm = (iso) => clock(iso, timeZone);
-    const head = (title, on) => `<h4>${esc(t(title))}<span class="badge" style="--c:var(--${on ? "ok" : "mute"})">${esc(t(on ? "house.on" : "house.off"))}</span></h4>`;
-    const button = (part, on) => (admin ? `<div class="bctl"><button type="button" class="btn${on ? "" : " primary"}" data-act="house-${part}" data-on="${on ? "" : "1"}">${esc(t(on ? "house.stop" : "house.start"))}</button></div>` : "");
+    const head = (title, on, name = "") => `<h4>${esc(name ? `${name}: ${t(title)}` : t(title))}<span class="badge" style="--c:var(--${on ? "ok" : "mute"})">${esc(t(on ? "house.on" : "house.off"))}</span></h4>`;
+    const button = (part, on, id = "") => (admin ? `<div class="bctl"><button type="button" class="btn${on ? "" : " primary"}" data-act="house-${part}"${id ? ` data-store="${esc(id)}"` : ""} data-on="${on ? "" : "1"}">${esc(t(on ? "house.stop" : "house.start"))}</button></div>` : "");
     let html = "";
-    const b = h.battery, d = h.devices;
-    if (b && this.shadowRoot.getElementById("bat").hidden) {
+    const d = h.devices, bats = [["", h.battery], ...Object.entries(h.batteries || {})];
+    for (const [id, b] of bats) if (b && (this.shadowRoot.getElementById(id ? `bat~${id}` : "bat")?.hidden ?? true)) {
       const state = !b.on ? "house.bat.offText" : b.charging ? "house.bat.charging" : b.locked && b.held ? "house.bat.held" : b.locked ? "house.bat.locked" : "house.bat.idle";
       const plan = (b.plan || []).slice(0, 6).map((p) => t("house.bat.hour", { at: hm(p.t), kwh: this._kwh(p.wh / 1000, 1), ct: this._ct(p.price) })).join(", ");
-      html += `<div class="bank">${head("house.bat.title", b.on)}<p>${esc(t(state, { t: b.held ? hm(b.held) : "" }))}</p>`
+      html += `<div class="bank">${head("house.bat.title", b.on, bats.length > 1 ? this._storeName(id ? `bat~${id}` : "bat") : "")}<p>${esc(t(state, { t: b.held ? hm(b.held) : "" }))}</p>`
         + (b.on && b.limited ? `<p class="fine">${esc(t("house.bat.limited"))}</p>` : "")
         + (b.on && b.throttled ? `<p class="fine">${esc(t("house.bat.throttled"))}</p>` : "")
         + (b.on && plan ? `<p>${esc(t("house.bat.plan", { list: plan }))}</p>` : "")
         + (b.on && b.no_prices ? `<p class="fine">${esc(t("house.bat.noPrices"))}</p>` : "")
         + (b.foreign?.length ? `<p class="warn">${esc(t("house.bat.foreign"))}</p>` : "")
-        + button("battery", b.on) + "</div>";
+        + button("battery", b.on, id) + "</div>";
     }
     if (d) {
       const rows = d.items.map((x) => {
@@ -3878,17 +3922,19 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     this._aplCard();
   }
 
-  _storageCard(id, b, charge, discharge, soc) {
+  // share: how the need is split, above its control.
+  _storageCard({ k: id, kind, id: store, b, charge, discharge, soc }, share) {
+    const auto = kind === "bat" && this._houseBat(store), ctl = this._bankHtml(b?.bank, store, share) + (auto ? this._houseBatHtml(auto, store) : "");
     const box = this.shadowRoot.getElementById(id);
     // The balcony card also holds the control, so it stays without a charge level.
     box.hidden = !b || (b.soc == null && !b.bank);
     if (box.hidden || this._limDrag === id) return; // not under the finger
     if (b.soc == null) {
-      this._put(box, `<div class="chead"><span class="cico" style="--c:var(--mute)">${tileIcon("balcony")}</span><h3>${esc(b.name)}</h3></div>${this._bankHtml(b.bank)}${id === "bat" && this._data.house?.battery ? this._houseBatHtml(this._data.house.battery) : ""}`);
+      this._put(box, `<div class="chead"><span class="cico" style="--c:var(--mute)">${tileIcon("balcony")}</span><h3>${esc(b.name)}</h3></div>${ctl}`);
       return;
     }
     const pct = (v) => `${Math.round(v)} %`, o = b.outlook, peak = o?.soc_peak_today;
-    const charging = charge > 0, c = id === "bal" ? "bkw" : charging ? "bat-in" : "bat";
+    const charging = charge > 0, c = kind === "bal" ? "bkw" : charging ? "bat-in" : "bat";
     const badge = charging ? t("bat.charging", { x: this._fmt(charge) }) : discharge > 0 ? t("bat.discharging", { x: this._fmt(discharge) }) : t("pill.rest");
     const goal = peak != null && peak > b.soc + 1 ? peak : null;
     // Time as the value, the day below it: "19 Uhr" / "heute" fits the small stat box in every language.
@@ -3910,7 +3956,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     };
     const chips = [reserveAt ? [t("bat.reserveAt"), [reserveAt[0], reserveAt[1]].filter(Boolean).join(" ")] : null,
       o?.soc_sunset != null ? [t("bat.sunset"), pct(o.soc_sunset)] : null, ...this._carChips(o?.car, pct)].filter(Boolean);
-    this._put(box, `<div class="chead"><span class="cico" style="--c:var(--${c})">${tileIcon(id === "bal" ? "balcony" : "bat")}</span><h3>${esc(b.name)}</h3><span class="badge" style="--c:var(--${charging || discharge > 0 ? c : "mute"})">${esc(badge)}</span>`
+    this._put(box, `<div class="chead"><span class="cico" style="--c:var(--${c})">${tileIcon(kind === "bal" ? "balcony" : "bat")}</span><h3>${esc(b.name)}</h3><span class="badge" style="--c:var(--${charging || discharge > 0 ? c : "mute"})">${esc(badge)}</span>`
       + (!b.capacity_kwh ? info(t("bat.capHint"), t("bat.capHintLabel")) : "") + "</div>"
       + this._line(c, b.soc, goal, {
         group: !!(lim.min || lim.max),
@@ -3931,9 +3977,8 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       + "</div>"
       // What comes is said in a line of chips, not in tiles that hold one word each.
       + (chips.length ? `<ul class="facts">${chips.map(([l, v]) => `<li>${esc(l)} <b>${esc(v)}</b></li>`).join("")}</ul>` : "")
-      + this._socCurve(b, c, soc)
-      + this._bankHtml(b.bank)
-      + (id === "bat" && this._data.house?.battery ? this._houseBatHtml(this._data.house.battery) : ""));
+      + this._socCurve(b, c, soc, `soc:${id}`)
+      + ctl);
     this._fitLine(box);
   }
 
@@ -3985,7 +4030,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       const key = keyOf(h), v = now(h);
       rest(key);
       (this._limSent ||= {})[key] = { v, until: Date.now() + 60000 };
-      this._hass.callWS({ type: "home_energy_center/limit", battery: h.dataset.bat === "bal" ? "balcony" : "home", which: h.dataset.lim, value: v })
+      this._hass.callWS({ type: "home_energy_center/limit", battery: h.dataset.bat.startsWith("bal") ? "balcony" : "home", ...(h.dataset.bat.includes("~") ? { store: h.dataset.bat.split("~")[1] } : {}), which: h.dataset.lim, value: v })
         .catch((err) => { delete this._limSent[key]; this._toast(t("car.failed", { e: err?.message || err }), true); done(); });
       done();
     };
@@ -4031,15 +4076,17 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     }, { signal });
   }
 
-  _bankWS(change) {
-    this._hass.callWS({ type: "home_energy_center/bank", ...change }).catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
+  // store: a further plant's id.
+  _bankWS(change, store) {
+    this._hass.callWS({ type: "home_energy_center/bank", ...(store ? { store } : {}), ...change }).catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
   }
 
   // The balcony battery's control: what it sets (or would set, in the dry run) now, and what the
   // plan changes against charging at once (when it is full, what the peak above its limit loses).
   // Admins switch it on and off, take over after a change from outside, and pick the mode it is left in.
-  _bankHtml(k) {
+  _bankHtml(k, store = "", share = "") {
     if (!k) return "";
+    const at = store ? ` data-store="${esc(store)}"` : "";
     const admin = !!this._hass?.user?.is_admin, live = !k.dry, pre = live ? "bank.on." : "bank.";
     const timeZone = this._haTz(), hm = (iso) => clock(iso, timeZone);
     const p = k.plan, saved = p ? Math.max(0, p.naive_clip_kwh - p.clip_kwh) : 0;
@@ -4055,15 +4102,15 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const fail = (live || k.fail === "release") && k.fail ? `<p class="warn">${esc(t(`bank.fail.${k.fail}`))}</p>` : "";
     let ctl = "";
     if (admin && k.can) {
-      const btn = k.foreign ? `<button type="button" class="btn primary" data-act="bank-take">${esc(t("bank.take"))}</button>`
-        : k.on ? `<button type="button" class="btn" data-act="bank-off">${esc(t("bank.stop"))}</button>`
-        : `<button type="button" class="btn primary" data-act="bank-on">${esc(t("bank.start"))}</button>`;
+      const btn = k.foreign ? `<button type="button" class="btn primary" data-act="bank-take"${at}>${esc(t("bank.take"))}</button>`
+        : k.on ? `<button type="button" class="btn" data-act="bank-off"${at}>${esc(t("bank.stop"))}</button>`
+        : `<button type="button" class="btn primary" data-act="bank-on"${at}>${esc(t("bank.start"))}</button>`;
       const prior = k.prior && k.prior !== k.ctl_option ? k.prior : null;
       const opts = [["", prior ? t("bank.fb.prior", { x: prior }) : t("bank.fb.keep")], ...(prior ? [["keep", t("bank.fb.keep")]] : []),
         ...k.options.filter((o) => o !== k.ctl_option && o !== prior).map((o) => [o, o])];
       const day = `<div class="row"><div><b>${esc(t("bank.day.label"))}</b><small>${esc(t(k.day ? "bank.day.on" : "bank.day.off"))}</small></div>`
-        + `<button type="button" class="sw" role="switch" aria-checked="${k.day ? "true" : "false"}" aria-label="${esc(t("bank.day.label"))}" data-act="bank-day"></button></div>`;
-      const sel = `<label class="row"><div><b>${esc(t("bank.fb.label"))}</b><small>${esc(t("bank.fb.hint"))}</small></div><select data-bank-fb>${opts.map(([v, l]) => `<option value="${esc(v)}"${(k.fallback || "") === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
+        + `<button type="button" class="sw" role="switch" aria-checked="${k.day ? "true" : "false"}" aria-label="${esc(t("bank.day.label"))}" data-act="bank-day"${at}></button></div>`;
+      const sel = `<label class="row"><div><b>${esc(t("bank.fb.label"))}</b><small>${esc(t("bank.fb.hint"))}</small></div><select data-bank-fb${at}>${opts.map(([v, l]) => `<option value="${esc(v)}"${(k.fallback || "") === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
       const meter = k.leave_meter ? `<p class="warn">${esc(t("bank.fb.meter", { x: k.leave }))}</p>` : "";
       ctl = `<div class="bset">${day}${sel}${meter}</div><div class="bgo">${btn}${!k.on && !k.foreign ? `<span>${esc(t("bank.go.dry"))}</span>` : ""}</div>`;
     } else if (!k.can && k.output_id) {
@@ -4071,7 +4118,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     }
     const w = this._fmt(k.sent_w ?? k.want_w);
     const sum = k.foreign ? t(`bank.fw.${k.foreign.what}`) : fail ? t("bank.sv.fail") : k.missing.length ? t("bank.sv.missing") : t(live ? "bank.sv.live" : "bank.sv.dry", { w });
-    return this._ctlFold("bank", badge, sum, foreign + fail + (note ? `<p>${esc(note)}</p>` : "") + (stats ? `<dl class="kv">${stats}</dl>` : "")
+    return this._ctlFold(store ? `bank~${store}` : "bank", badge, sum, foreign + fail + share + (note ? `<p>${esc(note)}</p>` : "") + (stats ? `<dl class="kv">${stats}</dl>` : "")
       + (hint ? `<p class="fine">${esc(hint)}</p>` : "") + ctl, !!(k.foreign || fail || k.missing.length));
   }
 
@@ -4095,7 +4142,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   }
 
   // The home battery's automation, in the battery's own card.
-  _houseBatHtml(b) {
+  _houseBatHtml(b, store = "") {
     const admin = !!this._hass?.user?.is_admin, timeZone = this._haTz();
     const hm = (iso) => clock(iso, timeZone);
     const state = !b.on ? "house.bat.offText" : b.charging ? "house.bat.charging" : b.locked && b.held ? "house.bat.held" : b.locked ? "house.bat.locked" : "house.bat.idle";
@@ -4109,20 +4156,19 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       + (b.on && b.throttled ? `<p class="fine">${esc(t("house.bat.throttled"))}</p>` : "")
       + (plan.length ? `<h5 class="hpt">${esc(t("house.bat.planTitle"))}</h5><ul class="hplan">${plan.map((x) => `<li>${esc(hm(x.t))}<span>${esc(`${this._kwh(x.wh / 1000, 1)} · ${this._ct(x.price)}`)}</span></li>`).join("")}</ul>` : "")
       + (b.on && b.no_prices ? `<p class="warn">${esc(t("house.bat.noPrices"))}</p>` : "")
-      + (admin ? `<div class="bgo"><button type="button" class="btn${b.on ? "" : " primary"}" data-act="house-battery" data-on="${b.on ? "" : "1"}">${esc(t(b.on ? "house.stop" : "house.start"))}</button></div>` : "");
-    return this._ctlFold("house", badge, sum, body, foreign || !!(b.on && b.no_prices));
+      + (admin ? `<div class="bgo"><button type="button" class="btn${b.on ? "" : " primary"}" data-act="house-battery"${store ? ` data-store="${esc(store)}"` : ""} data-on="${b.on ? "" : "1"}">${esc(t(b.on ? "house.stop" : "house.start"))}</button></div>` : "");
+    return this._ctlFold(store ? `house~${store}` : "house", badge, sum, body, foreign || !!(b.on && b.no_prices));
   }
 
   // Charge level over the last and next 24 hours: measured as a solid line with a soft area,
   // the forecast dashed, the reserve as a faint rule and "now" as a vertical mark.
-  _socCurve(b, c, key) {
-    const hv = key === "bank_soc" ? "socb" : "soc";
+  _socCurve(b, c, soc, hv) {
     const h = this._hist;
     if (!h) return "";
     const ni = h.now_index, from = Math.max(0, ni - 24), to = Math.min(h.hours.length - 1, ni + 24);
     const pts = [];
     for (let i = from; i <= to; i++) {
-      const v = i === ni ? b.soc : h.hours[i][key];
+      const v = i === ni ? b.soc : soc(h.hours[i]);
       pts.push(v == null ? null : Math.max(0, Math.min(100, v)));
     }
     if (pts.filter((v) => v != null).length < 3) return "";
@@ -5097,8 +5143,14 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   // The home battery's grid charging as a lane under the car: the hours its automation charges from
   // the grid, each run with its time and energy.
   _batLane(rows) {
-    const n = rows.length, on = new Array(n).fill(0), b = this._data.house?.battery;
-    const out = { on, html: "", name: this._data.sources?.battery?.name || t("n.bat") };
+    const all = storesOf(this._data).filter((x) => x.kind === "bat").map((x) => this._batLane1(rows, this._houseBat(x.id), x.b.name));
+    if (all.length < 2) return all[0] || this._batLane1(rows, this._houseBat(""), "");
+    return { on: rows.map((_, i) => all.reduce((a, x) => a + x.on[i], 0)), html: all.map((x) => x.html).join(""), name: all.filter((x) => x.html).map((x) => x.name).join(", ") || t("n.bat") };
+  }
+
+  _batLane1(rows, b, name) {
+    const n = rows.length, on = new Array(n).fill(0);
+    const out = { on, html: "", name: name || t("n.bat") };
     if (n < 2 || !b?.on || !b.plan?.length) return out;
     const hour = (v) => Math.floor(new Date(v).getTime() / 3600000), at = new Map(rows.map(({ e }, i) => [hour(e.t), i]));
     for (const x of b.plan) { const i = at.get(hour(x.t)); if (i != null && x.wh > 0) on[i] += x.wh / 1000; }

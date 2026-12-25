@@ -5,7 +5,7 @@
 
 const q = new URL(import.meta.url).search;
 const { t } = await import(new URL(`./i18n.js${q}`, import.meta.url));
-const { esc, uiIcon } = await import(new URL(`./ui.js${q}`, import.meta.url));
+const { esc, uiIcon, isStore } = await import(new URL(`./ui.js${q}`, import.meta.url));
 const { icon: tileIcon, spark, guessIcon } = await import(new URL(`./tile-map.js${q}`, import.meta.url));
 const { carSummary } = await import(new URL(`./carplan.js${q}`, import.meta.url));
 const { modeName } = await import(new URL(`./shared.js${q}`, import.meta.url));
@@ -143,7 +143,7 @@ export const tilesHome = (Base) => class extends tilesEdit(Base) {
     if (this._tarDue?.()) this._loadTariff();
     // Each tile with a stable id: the pages, order and size chosen in "Anpassen" hang on it.
     // Those from "src:pv0" on are not on Start at first (tiles-edit.js, OFF): another tile or its details say the same.
-    const src = model.sources.map((st) => [`src:${st.k}`, st]), store = ([, st]) => st.k === "bal" || st.k === "bat";
+    const src = model.sources.map((st) => [`src:${st.k}`, st]), store = ([, st]) => isStore(st.k);
     this._put(box, head + banner + this._hmGrid([
       ["flow", this._hmFlow(model, s)], ...src.filter(store).map(([id, st]) => [id, this._hmStorage(st)]),
       ["apl", this._hmDevices()], ...this._hmCars(), ["ahead", this._hmAhead()], ["today", this._hmToday()],
@@ -192,7 +192,7 @@ export const tilesHome = (Base) => class extends tilesEdit(Base) {
     const row = ({ k, c, label, w, na }) => `<li${w > 0 ? "" : ' class="off"'}><button type="button" class="hfr" data-act="ahead" data-k="${esc(k)}" aria-haspopup="dialog" style="--c:var(--${c === "ink" ? "mute" : c})"><i></i><span>${esc(label)}</span>${spk(k, c)}<b>${na ? "–" : esc(this._fmt(w))}</b></button></li>`;
     const list = (title, rows) => `<div><h3>${esc(title)}</h3><ul>${rows.map(row).join("")}</ul></div>`;
     const of = (st) => ({ k: st.k, c: st.c === "bat-in" ? "bat" : st.c, label: st.k === "grid" && st.dir === "out" ? t("n.feedIn") : st.label, w: st.flow ?? st.value, na: st.na });
-    const src = model.sources.map((st) => ({ ...of(st), out: st.dir === "out", store: st.k === "bat" || st.k === "bal" }));
+    const src = model.sources.map((st) => ({ ...of(st), out: st.dir === "out", store: isStore(st.k) }));
     const from = src.filter((x) => !x.out && (!x.store || x.w >= 1)), out = src.filter((x) => x.out && x.w >= 1);
     const named = model.consumers.filter((c) => c.k !== "more" && c.k !== "rest" && c.value >= 1).sort((a, b) => b.value - a.value);
     const lump = model.consumers.filter((c) => c.k === "more" || c.k === "rest"), keep = Math.max(2, 4 - out.length);
@@ -211,15 +211,15 @@ export const tilesHome = (Base) => class extends tilesEdit(Base) {
   // does next. Its control is in the details.
   _hmStorage(st) {
     if (st.soc == null) return this._hmSource(st);
-    const hb = st.k === "bat" ? this._data.house?.battery : null, bank = this._data.sources?.[st.k === "bat" ? "battery" : "balcony"]?.bank;
+    const own = this._store(st.k), hb = own?.kind === "bat" ? this._houseBat(own.id) : null, bank = own?.b.bank;
     const w = this._fmt(st.value), plan = hb?.on && (hb.plan || [])[0];
     let sub = "", subTone = "";
     if (hb?.foreign?.length) { sub = t("house.bat.foreign"); subTone = "warn"; }
     else if (bank?.foreign) { sub = t("home.st.paused"); subTone = "warn"; }
     else if (st.na) { sub = t("offline"); subTone = "warn"; }
     else if (st.state === "charging") {
-      const h = this._hist, H = h?.hours || [], key = st.k === "bat" ? "battery_soc" : "bank_soc";
-      const full = st.soc < 98 ? H.find((e, i) => i > h.now_index && this._dayKey(e.day) === "today" && e[key] >= 98) : null;
+      const h = this._hist, H = h?.hours || [];
+      const full = st.soc < 98 ? H.find((e, i) => i > h.now_index && this._dayKey(e.day) === "today" && own?.soc(e) >= 98) : null;
       sub = t("home.st.charging", { w, full: full ? t("hour", { h: (full.hour + 1) % 24 }) : "" });
     } else if (st.state === "discharging") sub = t("home.st.gives", { w });
     else if (plan) sub = t("home.batPlan", { at: this._hm(plan.t) });
@@ -233,7 +233,7 @@ export const tilesHome = (Base) => class extends tilesEdit(Base) {
     const [n, u] = st.na ? ["–", ""] : this._fmt(st.value).split(" ");
     const on = st.state === "charging" || st.state === "discharging" || st.state === "on" || (st.k === "grid" && st.value > 0);
     return tile({ c: st.c === "bat-in" ? "bat" : st.c, ic: st.icon, title: st.label, pill: st.pill, tone: st.na ? "warn" : on ? "on" : "", value: n, unit: u, sub: st.sub || "",
-      viz: st.series ? `<div class="htz">${spark(st.series, st.c, true)}</div>` : "", state: st.na ? "na" : "", open: st.k === "bat" || st.k === "bal" ? { act: "dw", k: st.k } : { act: "ahead", k: st.k } });
+      viz: st.series ? `<div class="htz">${spark(st.series, st.c, true)}</div>` : "", state: st.na ? "na" : "", open: isStore(st.k) ? { act: "dw", k: st.k } : { act: "ahead", k: st.k } });
   }
 
   // The biggest consumers now, each opening its own sheet; the cars have tiles of their own.

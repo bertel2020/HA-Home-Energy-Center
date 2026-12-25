@@ -39,7 +39,9 @@ export class ForecastTile {
     }
   }
 
-  get d() { return this.S._draft || {}; }
+  get d() { return this.S.draft || {}; } // seen through a further balcony plant while that one is in view
+  // Every balcony plant in turn (null: the first one), each with fn seeing its settings.
+  _plants(fn) { return [null, ...this.S._units("bk")].filter((id) => this.S._as(id, () => this.d.balcony_pv)).map((id) => this.S._as(id, () => fn(id))); }
   get _ids() { return this.d.forecast_sources || []; }
   get _picked() { return (this.data?.available || []).filter((s) => this._ids.includes(s.id)); }
   _kwh(v) { return v == null ? this.ctx.t("fc.noData") : this.ctx.kwh(v); }
@@ -85,7 +87,8 @@ export class ForecastTile {
     const { id, hit } = this._bankPick();
     if (!id) return "";
     if (hit && this._ids.includes(hit.entry)) return "in";
-    if (!this._ids.length) return this.d.pv_power?.length ? "" : "own";
+    // Without a roof the plants' own forecasts are the whole, as long as none of them is missing one.
+    if (!this._ids.length) return this.d.pv_power?.length || this._plants(() => this.d.balcony_forecast).some((x) => !x) ? "" : "own";
     return this.d.balcony_forecast_in || "ask";
   }
 
@@ -98,9 +101,10 @@ export class ForecastTile {
 
   // {kwh: the sources together, plan: what the Home Energy Center plans with, once the choice is saved}.
   sum() {
-    const known = this._picked.filter((s) => s.tomorrow_kwh != null).map((s) => s.tomorrow_kwh), { hit } = this._bankPick();
-    if (this.bankIn() === "own" && hit?.tomorrow_kwh != null) known.push(hit.tomorrow_kwh);
-    const saved = this.S.saved || {}, same = ["forecast_sources", "balcony_forecast", "balcony_forecast_in"].every((k) => JSON.stringify(this.d[k] ?? null) === JSON.stringify(saved[k] ?? null));
+    const known = this._picked.filter((s) => s.tomorrow_kwh != null).map((s) => s.tomorrow_kwh);
+    known.push(...this._plants(() => (this.bankIn() === "own" ? this._bankPick().hit?.tomorrow_kwh : null)).filter((x) => x != null));
+    const saved = this.S.saved || {}, now = this.S._draft || {}, of = (k) => k === "forecast_sources" || k === "bk_list" || /balcony_(pv|forecast(_in)?)$/.test(k);
+    const same = [...new Set([...Object.keys(now), ...Object.keys(saved)])].filter(of).every((k) => JSON.stringify(now[k] ?? null) === JSON.stringify(saved[k] ?? null));
     return { kwh: known.length ? known.reduce((a, x) => a + x, 0) : null, plan: same && this.data?.ready ? this.data.tomorrow_kwh : null };
   }
 
@@ -119,12 +123,13 @@ export class ForecastTile {
     let html = all.map((id) => src(id, S._shown(id), this.ctx.icon(d.icons?.[id] || this.ctx.sym("pv_power", id)))).join("");
     // A balcony plant without a roof beside it: sources chosen for the whole house stay in sight.
     if (!all.length && this._ids.length) html += src("", t("fc.all"), uiIcon("sun", 18));
-    if (d.balcony_pv) {
+    html += this._plants((unit) => {
+      const d = this.d;
       const { id, hit } = this._bankPick(), how = this.bankIn(), err = S.errors.balcony_forecast || S.errors.balcony_forecast_in;
       const name = hit ? [hit.name, hit.title].filter((x, i, a) => x && a.indexOf(x) === i).join(" · ") : id && S._name(id);
       const text = err ? S._err(S.errors.balcony_forecast ? "balcony_forecast" : "balcony_forecast_in") : id && !hit ? t("set.tile.gone") : how ? t(`fc.in.${how}`) : id ? "" : t(all.length || this._ids.length ? "fc.bankNone" : "fc.choose");
-      html += row("forecast|bank", this.ctx.icon("balcony"), S._shown(d.balcony_pv), t("set.sec.balcony"), `${tag(name || t("fc.none"), !id)}<small>${esc(text)}</small>`, err ? "err" : how === "ask" || (id && !hit) ? "gap" : "", hit?.tomorrow_kwh, !!err);
-    }
+      return row(unit ? `forecast@${unit}|bank` : "forecast|bank", this.ctx.icon("balcony"), S._shown(d.balcony_pv), t("set.sec.balcony"), `${tag(name || t("fc.none"), !id)}<small>${esc(text)}</small>`, err ? "err" : how === "ask" || (id && !hit) ? "gap" : "", hit?.tomorrow_kwh, !!err);
+    }).join("");
     if (!html) return `<p class="st-gempty">${esc(t("fc.noPlant"))}</p>`;
     const s = this.sum();
     return `<div class="st-rows">${html}<div class="st-row sum">${uiIcon("sun", 18)}<span class="n"><b>${esc(t("fc.sum"))}</b><small>${esc(t("fc.sumSub"))}</small></span><span class="m">${s.plan != null ? esc(t("fc.plan", { v: this.ctx.kwh(s.plan) })) : ""}</span><span class="v">${s.kwh == null ? "–" : `${esc(this.ctx.kwh(s.kwh))}<small>${esc(t("fc.tomorrow"))}</small>`}</span><span></span></div></div>`;
@@ -135,7 +140,9 @@ export class ForecastTile {
 
   bankBody() {
     if (!this.data) return "";
-    const t = this.ctx.t, list = this.data.bank || [], { id, hit } = this._bankPick(), how = this.bankIn();
+    const t = this.ctx.t, { id, hit } = this._bankPick(), how = this.bankIn(), taken = this.S._elsewhere("balcony_forecast");
+    // A forecast stands for one plant only.
+    const list = (this.data.bank || []).filter((o) => o === hit || !taken.some((x) => o.entity_id === x || o.also?.includes(x)));
     if (!list.length && !id) return `<p class="fc-n">${esc(t("fc.nothing"))} ${this._more()}</p>`;
     const radio = (value, name, sub, right, on) => `<label class="za-ck"><input type="radio" name="fcb" data-fcb="${esc(value)}"${on ? " checked" : ""}>`
       + `<span><b>${esc(name)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span><em>${esc(right)}</em></label>`;
@@ -155,9 +162,9 @@ export class ForecastTile {
     if (!this.data) return "";
     const t = this.ctx.t, S = this.S, all = this.data.available, picked = this.of(pv), x = picked.length === 1 ? picked[0].noxcast : null;
     if (!all.length) return `<p class="fc-n">${esc(t("fc.nothing"))} ${this._more()}</p>`;
-    const { hit } = this._bankPick();
+    const used = this._plants(() => [this._bankPick().hit?.entry, this.d.balcony_pv]);
     const sub = (s) => [s.title && s.title !== s.name ? s.title : "", this._ids.includes(s.id) && pv && this.covers(s.id).some((p) => p !== pv) ? t("fc.shared", { n: this.covers(s.id).filter((p) => p !== pv).map((p) => S._shown(p)).join(", ") }) : "",
-      hit?.entry === s.id && s.domain !== "noxcast" ? t("fc.usedBy", { n: S._shown(this.d.balcony_pv) }) : ""].filter(Boolean).join(" · ");
+      s.domain !== "noxcast" && used.some(([e]) => e === s.id) ? t("fc.usedBy", { n: used.filter(([e]) => e === s.id).map(([, pv]) => S._shown(pv)).join(", ") }) : ""].filter(Boolean).join(" · ");
     const facts = x ? [
       this._li(t("fc.range"), t(x.range ? "fc.there" : "fc.notYet"), x.range ? "" : t("fc.collects")),
       x.error != null ? this._li(t("fc.error"), t("fc.off", { p: x.error }), t("fc.days", { n: x.days })) : this._li(t("fc.error"), t("fc.fromDays", { n: x.need }), t("fc.soFar", { n: x.days })),

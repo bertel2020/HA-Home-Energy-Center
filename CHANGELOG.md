@@ -40,7 +40,7 @@
   - Die Umschalter über der Bilanz sind flacher und stehen enger, die erste Karte beginnt weiter oben
 - **V2: „Jetzt“ auf dem Handy**
   - Der äußere Rahmen um die Kacheln entfällt; sie sind breiter und stehen enger
-  - Der Info-Knopf steht neben den Geräten „Ohne Leistung“ statt in einer eigenen Zeile darunter
+  - Der Info-Knopf der Zeitleiste erklärt jetzt auch die Farben; der zweite Knopf unter den Kacheln entfällt samt seiner Zeile
 - **Auto auf dem Handy**
   - Kompakte Karte: „Aus“, „Intelligent“ und „Sofort“ sehen aus wie die übrigen Umschalter, die Beschriftung sitzt mittig
   - Ladevorgänge: Das Auto steht rechts neben der Überschrift statt in einer eigenen Zeile
@@ -64,6 +64,7 @@
 
 ### Behoben
 
+- „Akku auch tagsüber nutzen“ beim Balkonspeicher bleibt nach einem Neustart eingeschaltet
 - **Prognose und Schalter in den Einstellungen**
   - Eine eigene Prognose der Balkonmodule fehlte in der Summe für morgen; jetzt lässt sie sich dazuzählen, auch bei einem Balkonkraftwerk ohne Speicher
   - Die Schalter der Wärmepumpe und weiterer Wallboxen werden nicht mehr für andere Aufgaben angeboten
@@ -112,6 +113,12 @@
   - Kacheln: Schnellzugriffe auf Planen, Auto, Bilanz und Anpassen, dazu „Zeitreise“ durch gestern, heute und morgen
   - Die Verläufe in den Details zeigen den Vergleich mit gestern
   - Die Ansichten „Flussbänder“ und „Wer versorgt wen“ gibt es in V2 nicht; Klassisch behält sie
+- **Mehrere Balkonkraftwerke**
+  - Bis zu drei weitere unter Einstellungen, Balkonkraftwerk, mit oder ohne Speicher; jedes hat seine eigene Karte mit Namen, Sensoren und Automatik
+  - Mehrere Speicher teilen sich, was im Haus fehlt: Wer mehr über seiner Reserve hat, gibt mehr, keiner mehr als seine höchste Abgabe
+  - Speicher mit ausgeschalteter Automatik regeln selbst; was sie liefern, zählt für die anderen als gegeben
+  - Prognose: eigene Quelle je Anlage, die Summe zählt jede einmal; Ladeplan und Aussicht rechnen je Speicher
+  - „Jetzt“ zeigt jede Anlage als eigene Kachel, „Planen“ jeden Speicher mit eigener Kurve und Steuerung, dazu Meldungen, Suche und CSV-Export
 - **Mehrere Wallboxen**: bis zu drei weitere unter Einstellungen, Auto & Wallbox, jede mit eigenem Auto, Abfahrtsplan, Strategie, Ladezielen, Ladungen und Regelung
   - Sonne, Lastgrenze und §14a-Drosselung teilen sie sich in ihrer Reihenfolge; eine Wallbox, die jemand anderes steuert, zählt als Hausverbrauch. Geschaltete Geräte, Wärmepumpe und Hausakku sehen alle Autos
   - Prognose, Zeitachse, Bilanz und Wochenbericht rechnen mit allen Autos

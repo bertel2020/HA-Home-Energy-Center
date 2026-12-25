@@ -7,7 +7,22 @@ from __future__ import annotations
 
 from typing import Any
 
-from .const import CONF_BALCONY_POWER, CONF_BALCONY_PV, CONF_NAMES, CONF_PV_POWER
+from .const import CONF_BALCONIES, CONF_BALCONY_POWER, CONF_BALCONY_PV, CONF_BATTERIES, CONF_BATTERY_POWER, CONF_NAMES, CONF_PV_POWER
+
+
+def plants(conf: dict[str, Any]) -> list[dict[str, Any]]:
+    """The settings of every balcony plant: the first one's are the flat keys, then the further ones."""
+    return [conf, *(conf.get(CONF_BALCONIES) or [])]
+
+
+def homes(conf: dict[str, Any]) -> list[dict[str, Any]]:
+    """The settings of every home battery, in the same way."""
+    return [conf, *(conf.get(CONF_BATTERIES) or [])]
+
+
+def store_powers(conf: dict[str, Any]) -> list[str]:
+    """The power sensors of all storages: the home batteries, then the balcony plants'."""
+    return [p for p in (*(h.get(CONF_BATTERY_POWER) for h in homes(conf)), *(bank_power(x) for x in plants(conf))) if p]
 
 
 def bank_pv(conf: dict[str, Any]) -> str | None:
@@ -22,14 +37,12 @@ def bank_power(conf: dict[str, Any]) -> str | None:
 
 def direct_pv(conf: dict[str, Any]) -> list[str]:
     """Every PV system that feeds the house directly: also a balcony plant without a storage."""
-    own = conf.get(CONF_BALCONY_PV)
-    return [*(conf.get(CONF_PV_POWER) or []), *([own] if own and not bank_pv(conf) else [])]
+    return [*(conf.get(CONF_PV_POWER) or []), *(x[CONF_BALCONY_PV] for x in plants(conf) if x.get(CONF_BALCONY_PV) and not bank_pv(x))]
 
 
 def all_pv(conf: dict[str, Any]) -> list[str]:
-    """Every PV system, the balcony plant last."""
-    own = conf.get(CONF_BALCONY_PV)
-    return [*(conf.get(CONF_PV_POWER) or []), *([own] if own else [])]
+    """Every PV system, the balcony plants last."""
+    return [*(conf.get(CONF_PV_POWER) or []), *(x[CONF_BALCONY_PV] for x in plants(conf) if x.get(CONF_BALCONY_PV))]
 
 
 # What only a battery with its own modules had, in the mapping before the balcony plant was a type.

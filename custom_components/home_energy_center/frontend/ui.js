@@ -238,3 +238,32 @@ const FORM = {
   INPUT: (n, attr) => (n.type === "checkbox" || n.type === "radio" ? (attr ? n.defaultChecked : n.checked) : attr ? n.defaultValue : n.value),
   OPTION: (n, attr) => (attr ? n.defaultSelected : n.selected),
 };
+
+// The home batteries ("bat") and balcony storages ("bal"), the first one of each under that key, a further
+// one with its id behind it: "bal~bk2".
+export const isStore = (k) => /^ba[tl](~|$)/.test(k || "");
+
+// Every storage of a payload (or of an hour of the timeline in its shape): {k, kind, id, b: its source,
+// charge, discharge, dc: from its own modules, soc: its level in an hour, many: one of several of its kind}.
+export function storesOf(d) {
+  const s = d?.snapshot || {}, src = d?.sources || {}, out = [];
+  const net = (a, b) => (a - b < 0.5 ? 0 : a - b); // both together minus one: no leftovers of rounding
+  const bc = s.bank_charge ?? 0, bd = s.bank_discharge ?? 0;
+  for (const [kind, list, one, key, flow] of [
+    ["bal", src.balconies, src.balcony, "bank_soc", { charge: bc, discharge: bd, dc: s.bank_dc || 0 }],
+    ["bat", src.batteries, src.battery, "battery_soc", { charge: net(s.battery_charge ?? 0, bc), discharge: net(s.battery_discharge ?? 0, bd), dc: 0 }],
+  ]) {
+    const all = list || (one ? [one] : []);
+    for (const b of all) {
+      const id = b.store || "", f = s.flows ? s.flows[id || (kind === "bal" ? "balcony" : "battery")] || { charge: 0, discharge: 0, dc: 0 } : id ? { charge: 0, discharge: 0, dc: 0 } : flow;
+      out.push({ k: id ? `${kind}~${id}` : kind, kind, id, b, ...f, soc: id ? (e) => e.store_socs?.[id] ?? null : (e) => e[key], many: all.length > 1 });
+    }
+  }
+  return out;
+}
+
+// Where only further ones are left, they stand in for the first: whether there is any is asked of these.
+export function firstStores(msg) {
+  const src = msg?.sources;
+  if (src) { src.balcony ||= src.balconies?.[0] ?? null; src.battery ||= src.batteries?.[0] ?? null; }
+}

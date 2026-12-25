@@ -34,7 +34,7 @@ from . import za_client
 from .archive import ARCHIVE_DOMAIN
 from .const import CONF_BALANCE_SOURCE, CONF_BATTERY_POWER, CONF_HOUSE_POWER, CONF_GRID_POWER, CONF_PV_EXTRAS, DOMAIN
 from .history import GRID_ROLES, HOUR, Role, _meter_roles
-from .roles import all_pv, bank_power
+from .roles import all_pv, store_powers
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -215,9 +215,8 @@ def parts_metered(conf: dict[str, Any]) -> bool:
     pv_meters = (conf.get(CONF_PV_EXTRAS) or {})
     if any(not (pv_meters.get(pv) or {}).get("energy") for pv in all_pv(conf)):
         return False
-    if conf.get(CONF_BATTERY_POWER) and not {"battery_charge", "battery_discharge"} <= set(roles):
-        return False
-    return not (bank_power(conf) and not {"balcony_charge", "balcony_discharge"} <= set(roles))
+    # Every storage counts both ways.
+    return set(store_powers(conf)) <= {r.power for r in _meter_roles(conf) if r.role.endswith("_discharge")}
 
 
 def _t(row: dict[str, Any]) -> int:
@@ -678,7 +677,7 @@ class Source:
             return self._made(Supply(conf, tz, {}, "grid"))
         if self.state in FAILED and self.error is None:  # it was only missing: now it is there, ask at once
             self.fails, self._failed_at = 0, float("-inf")
-        fp = (SPEC_VERSION, found.entry.entry_id, *sorted(f"{r.role}={r.meter}" for r in wanted))
+        fp = (SPEC_VERSION, found.entry.entry_id, *sorted(f"{r.role}{r.unit}={r.meter}" for r in wanted))
         if fp != self._fp:
             self.stop()  # a reading under way asks the other entry: its answer must not land among these months
             self._fp, self._months, self._saved, self._rules = fp, {}, {}, {}

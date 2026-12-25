@@ -43,7 +43,8 @@ class LoadMixin:
     def _yielding_w(self) -> float:
         """What gives way to the car: grid charging and devices the Energy Center has on."""
         records = self.sched.get("house_set") or {}
-        total = float(self.conf.get(CONF_BATTERY_CHARGE_POWER, DEFAULT_BATTERY_CHARGE_POWER)) if "charge" in records else 0.0
+        total = sum(float(b.conf.get(CONF_BATTERY_CHARGE_POWER, DEFAULT_BATTERY_CHARGE_POWER)) for b in self.batteries
+                    if (f"charge:{b.store_id}" if b.store_id else "charge") in records)
         return total + sum(self._device_draw(k[4:]) for k in records if k.startswith("dev:"))
 
     def _note_overload(self, now: float) -> None:

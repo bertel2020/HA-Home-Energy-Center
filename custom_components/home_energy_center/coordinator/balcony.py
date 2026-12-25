@@ -16,7 +16,7 @@ from ..const import (
     CONF_BALCONY_FAULT, CONF_BALCONY_FORECAST, CONF_BALCONY_MAX_DISCHARGE, CONF_BALCONY_MAX_SOC, CONF_BALCONY_MODE, CONF_BALCONY_OUTPUT,
     CONF_BALCONY_PV, CONF_BALCONY_RESERVE, CONF_EV_POWER, CONF_PV_POWER, CONF_BALCONY_SOC, CONF_BALCONY_SUN, CONF_BALCONY_TEMP,
 )
-from ..bank import BankHour, control_option, decide as bank_decide, full_level, let_go_option, plan_day, plan_rows
+from ..bank import BankHour, control_option, decide as bank_decide, full_level, let_go_option, offer, plan_day, plan_rows, share_need
 from .. import notes, noxcast
 from ..history import async_entry_forecast
 from ..roles import bank_power
@@ -50,12 +50,18 @@ class BalconyMixin:
             "capacity_kwh": capacity, "reserve": reserve,
             "max_soc": c.get(CONF_BALCONY_MAX_SOC), "limits": self.limits("balcony"),
             "stored_kwh": round(soc / 100 * capacity, 2) if soc is not None and capacity else None,
-            "hours_left": hours_until_reserve(soc, capacity, reserve, s.bank_discharge if s else 0.0),
-            "outlook": self._history[2].get("bank_outlook") if self._history else None,
+            "hours_left": hours_until_reserve(soc, capacity, reserve, s.flow_of(self.store_id or "balcony").discharge if s else 0.0),
+            "outlook": self._outlook("bank_outlook"),
             "bank": self._bank,
             "fault": self._fault_of(c.get(CONF_BALCONY_FAULT)),
             "temp": self._temperature(c.get(CONF_BALCONY_TEMP)),
         }
+
+    def _outlook(self, first: str) -> dict[str, Any] | None:
+        """This storage's day ahead from the timeline; ``first``: where the first one's is."""
+        if not self._history:
+            return None
+        return (self._history[2].get("outlooks") or {}).get(self.store_id) if self.store_id else self._history[2].get(first)
 
     def bank_out_max(self) -> float | None:
         """What the bank may give the house at most (W): the output number's maximum, else the setting."""
@@ -240,12 +246,75 @@ class BalconyMixin:
         self._bank_reset()
         await self._store.async_save(self.sched)
 
+    async def async_banks_let_go(self, why: str) -> None:
+        """Every balcony storage, see async_bank_let_go."""
+        for plant in self.hub.plants:
+            await plant.async_bank_let_go(why)
+
+    async def async_release_bank(self, new: Any) -> bool:
+        """The settings are about to name other control entities (``new``: this plant's, empty when it is
+        removed): hand the bank back first. False when it could not be reached."""
+        old, sc, ok = self.conf, self.sched, True
+        if not old.get(CONF_BALCONY_MODE) or not (
+                any(old.get(k) != new.get(k) for k in (CONF_BALCONY_OUTPUT, CONF_BALCONY_MODE)) or (bank_power(old) and not bank_power(new))):
+            return True
+        if (sc.get("bank_on") and not sc.get("bank_foreign")) or sc.get("bank_release"):
+            self._bank_let_go = True  # no tick may take it over again
+            async with self._bank_lock:
+                st = self._state(old.get(CONF_BALCONY_MODE))
+                # A call on an entity that is gone does nothing, and a mode still on its way may arrive after this: say so.
+                if st is None or st.state == STATE_UNAVAILABLE or not await self._async_bank_release() or sc.get("bank_mode_sent"):
+                    ok = False
+        sc.update(bank_on=False, bank_foreign=None, bank_release=False, bank_prior=None, bank_fallback=None, bank_mode_sent=None)
+        self._bank_reset()
+        await self._store.async_save(sc)
+        return ok
+
     async def async_bank_tick(self) -> None:
-        """Work out what the balcony battery should give the house, and set it (every 30 s).
+        """Every balcony storage (every 30 s): what the house needs is shared among those the Energy
+        Center drives, worked out once, before any of them is told something new."""
+        hub = self.hub
+        shares: dict[str, float] = {}
+        if len(hub.plants) > 1 and hub.inputs is not None and not hub.closing:
+            for plant in hub.plants:
+                await plant.async_bank_forecast()
+            shares = hub.bank_shares()
+        for plant in hub.plants:
+            if bank_power(plant.conf):
+                await plant._async_bank_step(shares.get(plant.store_id))
+
+    def bank_shares(self) -> dict[str, float]:
+        """W each driven balcony storage is to cover of the house's need; nothing with fewer than two.
+
+        One that is not driven runs on its own: what it gives is in the grid's reading already."""
+        live = [(p, f) for p in self.plants if p._bank_live() and (f := p._bank_facts()[1]) is not None]
+        inp = self.inputs
+        if len(live) < 2:
+            self._banks_grid.clear()
+            return {}
+        # What the home batteries, or a storage left to itself, charge with is no need of the house.
+        driven = {p.store_id for p, _ in live}
+        charging = sum(min(0.0, w or 0.0) for w, _ in inp.homes())
+        charging += sum(min(0.0, p.inputs.bank or 0.0) for p in self.plants if p.store_id not in driven)
+        grid = self._banks_grid.add(time.monotonic(), None if inp.grid is None else inp.grid + charging)
+        if grid is None:
+            return {}
+        offers = []
+        for _, f in live:
+            base = bank_decide(**{**f, "grid_w": None})
+            offers.append(offer(base_w=base.w if base else 0.0, pv_w=f["pv_w"], soc=f["soc"], reserve=f["reserve"], capacity_kwh=f["capacity_kwh"],
+                                out_max_w=f["out_max_w"], full_soc=f["full_soc"], day_use=f["day_use"], sun_down=f["sun_down"], car=f["car_counts"]))
+        car = max(0.0, inp.ev or 0.0)
+        house = sum(f["output_w"] or 0.0 for _, f in live) + grid - car
+        return {p.store_id: w for (p, _), w in zip(live, share_need(offers, house, car))}
+
+    async def _async_bank_step(self, share: float | None = None) -> None:
+        """Work out what the balcony battery should give the house, and set it.
 
         Switched off: a dry run, nothing is sent; what would go out under the same limits
         (bank.Stepper) is counted. Switched on: the mode goes to the control option, the setpoint
         goes out under those limits. A value or mode the Energy Center did not set: it keeps out.
+        ``share``: this one's part of the need, with several.
         """
         if self._bank_busy or self.closing or self.inputs is None:
             return
@@ -260,7 +329,7 @@ class BalconyMixin:
                 return
             await self.async_bank_forecast()
             await self._async_bank_return()
-            state, sp, out_max = self._bank_state()
+            state, sp, out_max = self._bank_state(share)
             if sp is not None and out_max:
                 if self._bank_live():
                     await self._async_bank_drive(sp.w, out_max)
@@ -283,7 +352,7 @@ class BalconyMixin:
             key = CONF_BALCONY_MODE if foreign.get("what") == "mode" else CONF_BALCONY_OUTPUT
             eid = self.conf.get(key)
             want = {"entity": self.name_of(eid) if eid else ""}
-        notes.sync_bank(self.hass, self.config_entry.entry_id, want, self._bank_issue)
+        notes.sync_bank(self.hass, self.config_entry.entry_id, want, self._bank_issue, self.store_id)
 
     def _bank_ctl(self) -> dict[str, Any]:
         """The control's side of the panel state."""
@@ -348,13 +417,17 @@ class BalconyMixin:
                 # The entity may come back once with what stood there before: that is nobody else.
                 self._bank_watch.note_sent(mono, value)
             self._bank_watch.note_sent(mono, w)
-            self._bank_grid.clear()  # the house sees the new output at once: start the mean anew
+            for plant in self.hub.plants:  # the house sees the new output at once: start the mean anew
+                plant._bank_grid.clear()
+            self.hub._banks_grid.clear()
             self._bank_fail = None
         else:
             self._bank_step.undo(last, mono)  # tried again after the gap
             self._bank_fail = "output"
 
-    def _bank_state(self) -> tuple[dict[str, Any], Any, float | None]:
+    def _bank_facts(self) -> tuple[dict[str, Any], dict[str, Any] | None, Any, list[BankHour]]:
+        """(the panel's state so far, what decide needs without the smoothed grid, the day's plan, its hours);
+        without the facts while something is missing."""
         c, inp, bc = self.conf, self.inputs, self.settings()
         now = dt_util.utcnow()
         today = dt_util.now().date()
@@ -371,7 +444,7 @@ class BalconyMixin:
             "mode": mode.state if mode is not None else None, "output_id": c.get(CONF_BALCONY_OUTPUT),
         }
         if missing:
-            return state, None, None
+            return state, None, None, []
         hours = self._bank_hours(now)
         eff = float(bc.get(CONF_BALCONY_EFFICIENCY) or 100) / 100
         top = float(bc.get(CONF_BALCONY_MAX_SOC) or 100)  # the bank's own charge limit
@@ -383,18 +456,27 @@ class BalconyMixin:
         live = self._bank_live()
         # Driving it, the bank gives what was sent: its own reading comes minutes late over the cloud.
         output = self._bank_step.last if live and self._bank_step.last is not None else inp.bank
-        # What the home battery charges with is no need of the house: the storage must not empty into it.
-        grid = None if inp.grid is None else inp.grid + min(0.0, inp.battery or 0.0)
-        grid = self._bank_grid.add(time.monotonic(), grid) if live else grid
+        # What the home batteries charge with is no need of the house: the storage must not empty into them.
+        grid = None if inp.grid is None else inp.grid + sum(min(0.0, w or 0.0) for w, _ in inp.homes())
         if hours and inp.bank_soc >= full_soc and hours[0].t <= now:
             # Full, the bank turns its modules down: count what they could make (cautious forecast).
             pv = max(pv, hours[0].low)
-        sp = bank_decide(
-            pv_w=pv, output_w=output, grid_w=grid, ev_w=inp.ev, car_counts=self.bank_helps(),
-            soc=inp.bank_soc, reserve=float(bc.get(CONF_BALCONY_RESERVE, DEFAULT_BATTERY_RESERVE)),
-            out_max_w=float(out_max), charge_w=plan.charge_w_now(hours) if plan else None, full_soc=full_soc,
-            day_use=day_use, sun_down=self._sun_down(),
-        )
+        facts = {
+            "pv_w": pv, "output_w": output, "grid_w": grid, "ev_w": inp.ev, "car_counts": self.bank_helps(),
+            "soc": inp.bank_soc, "reserve": float(bc.get(CONF_BALCONY_RESERVE, DEFAULT_BATTERY_RESERVE)),
+            "out_max_w": float(out_max), "charge_w": plan.charge_w_now(hours) if plan else None, "full_soc": full_soc,
+            "day_use": day_use, "sun_down": self._sun_down(), "capacity_kwh": float(cap),
+        }
+        return state, facts, plan, hours
+
+    def _bank_state(self, share: float | None = None) -> tuple[dict[str, Any], Any, float | None]:
+        state, facts, plan, hours = self._bank_facts()
+        if facts is None:
+            return state, None, None
+        if self._bank_live():
+            facts["grid_w"] = self._bank_grid.add(time.monotonic(), facts["grid_w"])
+        sp = bank_decide(**facts, need_w=share)
+        out_max = facts["out_max_w"]
         iso = lambda t: t.isoformat(timespec="minutes") if t else None  # noqa: E731
         state.update(
             want_w=round(sp.w) if sp else None, why=sp.why if sp else None,
@@ -404,4 +486,4 @@ class BalconyMixin:
                 "short_kwh": round(plan.short_wh / 1000, 2), "rows": plan_rows(hours, plan),
             } if plan else None,
         )
-        return state, sp, float(out_max)
+        return state, sp, out_max

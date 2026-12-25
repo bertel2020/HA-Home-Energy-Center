@@ -117,13 +117,15 @@ async def async_unload_entry(hass: HomeAssistant, entry: HomeEnergyCenterConfigE
     coordinator = entry.runtime_data
     if entry.disabled_by:  # off for good: leave the wallbox as the settings say; a reload leaves it alone
         await coordinator.async_house_release("disabled")
-        await coordinator.async_bank_let_go("disabled")
+        await coordinator.async_banks_let_go("disabled")
         await coordinator.async_let_go("disabled")
         for box in coordinator.boxes[1:]:
             await box.async_let_go("disabled")
         notes.remove_all(hass, entry.entry_id)
     coordinator.closing = True
     coordinator.source.stop()
+    for plant in coordinator.plants[1:]:
+        await plant._store.async_save(plant.sched)
     for box in coordinator.boxes:
         await box.async_save_schedule()
         await box.async_save_sessions()
@@ -148,7 +150,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: HomeEnergyCenterConfigE
     coordinator = hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
     if isinstance(coordinator, HomeEnergyCenterCoordinator):
         await coordinator.async_house_release("removed")
-        await coordinator.async_bank_let_go("removed")
+        await coordinator.async_banks_let_go("removed")
         await coordinator.async_let_go("removed", unloaded=True)
         await coordinator.async_forget_control()
     await spot_store(hass).async_remove()

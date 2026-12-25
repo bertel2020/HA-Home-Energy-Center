@@ -6,7 +6,7 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ esc, uiIcon, ask }, { t, setLang, setCurrency, setZone, tipText }, { icon: tileIcon, guessPv, guessIcon, ICONS }, { shared, AP_STYLE, AP_COLOR }, { carSummary }, { storeFor }] =
+const [{ esc, uiIcon, ask, storesOf, firstStores }, { t, setLang, setCurrency, setZone, tipText }, { icon: tileIcon, guessPv, guessIcon, ICONS }, { shared, AP_STYLE, AP_COLOR }, { carSummary }, { storeFor }] =
   await Promise.all([mod("ui.js"), mod("i18n.js"), mod("tile-map.js"), mod("shared.js"), mod("carplan.js"), mod("card-store.js")]);
 
 const TAG = "home-energy-center-card";
@@ -212,7 +212,7 @@ class HomeEnergyCenterCard extends shared(HTMLElement) {
     this._store = null;
     this._busy = null; // the tile being switched to
     this._err = "";
-    this._onStore = (s) => { this._raw = s.data; this._data = this._box(s.data); this._hist = s.hist; this._storeErr = s.error; this._settle(); this._render(); };
+    this._onStore = (s) => { firstStores(s.data); this._raw = s.data; this._data = this._box(s.data); this._hist = s.hist; this._storeErr = s.error; this._settle(); this._render(); };
     this.attachShadow({ mode: "open" });
   }
 
@@ -426,19 +426,16 @@ class HomeEnergyCenterCard extends shared(HTMLElement) {
     (src.pv || []).forEach((p) => {
       // The balcony modules stand with their storage, as in the panel.
       if (p.own && src.balcony) return;
-      const label = p.balcony && !p.named ? t("n.bal") : p.name, w = p.w ?? 0;
+      const label = p.balcony && !p.named && p.store == null ? t("n.bal") : p.name, w = p.w ?? 0;
       out.push({ k: "pv", ic: ICONS[p.sym] ? p.sym : guessPv(p.name, p.id), c: "pv", label, sub: p.peak_kw ? t("st.peak", { v: this._fmt(p.peak_kw * 1000) }) : "", pill: t(w > 0 ? "pill.on" : "pill.idle"), pc: w > 0 ? "on" : "", w: p.w, peak: p.peak_kw });
     });
-    const net = (a, b) => (a - b < 0.5 ? 0 : a - b);
-    const storage = (k, key, bat, label, charge, discharge) => {
+    for (const { kind, b: bat, charge, discharge, many } of storesOf(d)) {
+      const label = kind === "bal" ? (bat.named || many ? bat.name : t("n.bal")) : many ? bat.name : t("n.bat");
       const st = charge > 0 ? "charging" : discharge > 0 ? "discharging" : "rest";
       const sub = bat.soc != null && bat.capacity_kwh ? t("st.batOf", { a: kwh(bat.soc / 100 * bat.capacity_kwh), b: kwh(bat.capacity_kwh) }) : "";
       const w = charge > 0 ? charge : discharge;
-      out.push({ k: key, ic: key === "bank" ? "balcony" : "bat", c: k, label, sub: [w > 0 ? this._fmt(w) : "", sub].filter(Boolean).join(" · "), pill: t(`pill.${st}`), pc: st === "rest" ? "" : "on", soc: bat.soc, flow: w, sub2: sub });
-    };
-    const bc = s.bank_charge ?? 0, bd = s.bank_discharge ?? 0;
-    if (src.balcony) storage("bkw", "bank", src.balcony, src.balcony.named ? src.balcony.name : t("n.bal"), bc, bd);
-    if (src.battery) storage("bat", "battery", src.battery, t("n.bat"), net(s.battery_charge ?? 0, bc), net(s.battery_discharge ?? 0, bd));
+      out.push({ k: kind === "bal" ? "bank" : "battery", ic: kind === "bal" ? "balcony" : "bat", c: kind === "bal" ? "bkw" : "bat", label, sub: [w > 0 ? this._fmt(w) : "", sub].filter(Boolean).join(" · "), pill: t(`pill.${st}`), pc: st === "rest" ? "" : "on", soc: bat.soc, flow: w, sub2: sub });
+    }
     const na = s.estimated || s.grid_import == null, exp = s.grid_export > 0;
     const price = exp ? d.feed_in : d.price;
     const sub = na ? t("st.meterOff") : price != null ? `${(Math.round(price * 1000) / 10).toLocaleString(this._lang, { maximumFractionDigits: 1 })} ct/kWh` : "";

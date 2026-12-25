@@ -182,22 +182,23 @@ async def async_load_car(unit: Any, stored: Any) -> None:
 
 
 class BoxConf(Mapping[str, Any]):
-    """The settings as one further wallbox sees them: its own ``ev_*`` keys over the shared rest.
+    """The settings as one further wallbox sees them: its own ``ev_*`` keys over the shared rest; or a
+    further storage with the ``keys`` of its kind.
 
-    A wallbox key it does not have is missing, never the first wallbox's.
+    A key of those it does not have is missing, never the first one's.
     """
 
-    def __init__(self, shared: Mapping[str, Any], own: Mapping[str, Any]) -> None:
-        self._shared, self._own = shared, own
+    def __init__(self, shared: Mapping[str, Any], own: Mapping[str, Any], keys: frozenset[str] = EV_KEYS) -> None:
+        self._shared, self._own, self._keys = shared, own, keys
 
     def __getitem__(self, key: str) -> Any:
-        if key in EV_KEYS:
+        if key in self._keys:
             return self._own[key]
         return self._shared[key]
 
     def __iter__(self) -> Iterator[str]:
-        yield from (k for k in self._shared if k not in EV_KEYS)
-        yield from (k for k in self._own if k in EV_KEYS)
+        yield from (k for k in self._shared if k not in self._keys)
+        yield from (k for k in self._own if k in self._keys)
 
     def __len__(self) -> int:
         return sum(1 for _ in self)
@@ -221,8 +222,8 @@ HUB = (
     # weather
     "_temps", "_temps_read", "_day_highs", "temp_at", "_async_read_weather", "async_forecast_temps", "async_day_highs", "async_workdays", "_workdays", "_workdays_of",
     # the home and the balcony battery, the house's other loads
-    "car_help", "bat_first", "cautious_share", "house_battery_possible", "async_house_release", "_house_done",
-    "_bank_lock", "_bank_let_go", "async_bank_let_go", "_async_bank_release", "_bank_reset",
+    "car_help", "bat_first", "cautious_share", "house_battery_possible", "async_house_release", "_house_done", "plants", "batteries",
+    "async_banks_let_go",
     "surplus_w", "surplus_of", "settings", "limit_of", "limits", "name_of", "label_of", "icon_of", "_state", "_is_stale",
     # the grid: load limit and §14a (each wallbox's share: load_amps and throttle_amps, its own)
     "throttled", "throttle_w", "load_room", "load_limited", "_over_since", "_note_overload", "_yielding_w",

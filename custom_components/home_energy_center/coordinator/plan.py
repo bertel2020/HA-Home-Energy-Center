@@ -13,7 +13,7 @@ from homeassistant.util import dt as dt_util
 from ..const import (
     CONF_EV_MODE_ENTITY, CONF_EV_CAR_LIMIT, CONF_EV_CURRENT, CONF_EV_ENABLE, CONF_EV_PHASES, DEFAULT_EV_PHASES, OWN_MODES,
     CONF_EV_PHASE_SWITCH, CONF_EV_CO2, SCHEDULE_PV_MODES, CONF_EV_POWER, CONF_PRICE, DEFAULT_PRICE_CT, DEFAULT_BLIND_KWH,
-    SCHEDULE_LOG_SIZE, CONF_BATTERY_LOCK,
+    SCHEDULE_LOG_SIZE, CONF_BATTERY_LOCK, CONF_BATTERY_POWER,
 )
 from ..calibrate import cautious
 from .. import noxcast
@@ -318,8 +318,9 @@ class PlanMixin:
 
     def car_help(self) -> float | None:
         """From which charge level the home battery gives to the car's grid charging: with its lock
-        at work from where it may help (None: never), without it always (0)."""
-        locks = bool(self.sched.get("house_bat_on")) and self.house_battery_possible and self.conf.get(CONF_BATTERY_LOCK)
+        at work from where it may help (None: never), without it always (0). Of several, one without is enough."""
+        locks = all(b.bat_on and b.house_battery_possible and b.conf.get(CONF_BATTERY_LOCK)
+                    for b in self.batteries if not b.store_id or b.conf.get(CONF_BATTERY_POWER))
         if not locks:
             return 0.0
         v = self.sched.get("bat_help")

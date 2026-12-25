@@ -63,10 +63,10 @@ class DailyMixin:
             return
         dt, records = now - last, self._house_records()
         doing: list[tuple[str, str | None, float]] = []  # what, why, W
-        if "charge" in records:
+        if any(k.split(":", 1)[0] == "charge" for k in records):
             doing.append(("charge", None, (self.data.grid_to_battery or 0.0) if self.data else 0.0))
-        if "lock" in records:
-            doing.append(("hold" if (self._house_view or {}).get("held") else "spare", None, 0.0))
+        if any(k.split(":", 1)[0] == "lock" for k in records):
+            doing.append(("hold" if any((b._house_view or {}).get("held") for b in self.batteries) else "spare", None, 0.0))
         state = self._hp_state()
         if state in (BOOST, BLOCK, FORCE):  # state 4 counts as raised
             doing.append(("hp_block" if state == BLOCK else "hp_boost", self.sched.get("hp_why"), 0.0))

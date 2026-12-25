@@ -3228,7 +3228,10 @@ async def test_consumer_groups(hass: HomeAssistant, hass_ws_client) -> None:
 
 def _fake(conf: dict, **inputs):
     from types import SimpleNamespace
-    return SimpleNamespace(settings=lambda: conf, inputs=SimpleNamespace(**inputs))
+    inp = SimpleNamespace(**inputs)
+    co = SimpleNamespace(conf=conf, settings=lambda: conf, inputs=inp, bat_reading=lambda: (0.0, inp.battery_soc))
+    co.batteries, co.plants = [co], [co]
+    return co
 
 
 def test_battery_level_is_unknown_while_one_of_two_storages_is_missing() -> None:

@@ -4,7 +4,7 @@
 
 const q = new URL(import.meta.url).search;
 const { t, clock, getCurrency, getLocale } = await import(new URL(`./i18n.js${q}`, import.meta.url));
-const { esc, uiIcon } = await import(new URL(`./ui.js${q}`, import.meta.url));
+const { esc, uiIcon, storesOf } = await import(new URL(`./ui.js${q}`, import.meta.url));
 
 // Appliances with a start window: the colour of each state, and the "ready" dialog's look. The
 // dialog takes the panel's tokens where it has them, else Home Assistant's (on a dashboard).
@@ -123,14 +123,15 @@ export const shared = (Base) => class extends Base {
     const lab = (i) => (i === ni ? t("now") : `${this._dayKey(H[i].day) === "today" ? "" : `${t(`dayl.${this._dayKey(H[i].day)}`)} `}${t("hour", { h: H[i].hour })}`);
     const out = [], add = (i, c, text, at = lab(i), key = ms(i)) => out.push({ key, at, c, text });
     // Battery: reserve reached (shown at the end of that hour, as in the planning tab) or full.
-    for (const [b, soc, gives, name] of [[d.sources.battery, "battery_soc", live.battery_discharge - (live.bank_discharge ?? 0), "next."], [d.sources.balcony, "bank_soc", live.bank_discharge ?? 0, "next.bal."]]) {
-    const o = b?.outlook;
+    const stores = storesOf(d).sort((a, b) => (b.kind === "bat") - (a.kind === "bat"));
+    for (const { b, soc, discharge: gives, kind, many } of stores) {
+    const o = b?.outlook, say = (what) => (many ? t(`next.at.${what}`, { n: b.name }) : t(`${kind === "bat" ? "next." : "next.bal."}${what}`));
     if (o?.reserve_at && gives >= 1) {
       const i = H.findIndex((e) => e.day === o.reserve_at.day && e.hour === o.reserve_at.hour);
-      if (i >= ni && i <= end) add(i, "bat", t(`${name}reserve`), i + 1 < H.length ? lab(i + 1) : lab(i), ms(i) + 3600e3);
+      if (i >= ni && i <= end) { add(i, "bat", say("reserve"), i + 1 < H.length ? lab(i + 1) : lab(i), ms(i) + 3600e3); if (b === stores[0].b) out[out.length - 1].empty = true; }
     }
     if (b?.soc != null && b.soc < 98) {
-      for (let i = ni + 1; i <= end; i++) if (H[i][soc] >= 98) { add(i, "bat-in", t(`${name}full`), i + 1 < H.length ? lab(i + 1) : lab(i), ms(i) + 3600e3); break; }
+      for (let i = ni + 1; i <= end; i++) if (soc(H[i]) >= 98) { add(i, "bat-in", say("full"), i + 1 < H.length ? lab(i + 1) : lab(i), ms(i) + 3600e3); break; }
     }
     }
     // Sun: the next surplus run, sunset and sunrise.
@@ -166,8 +167,8 @@ export const shared = (Base) => class extends Base {
       const at = r.from <= Date.now() ? t("now") : `${this._sameDay(from, new Date()) ? "" : `${t("dayl.tomorrow")} `}${t("hour", { h: h(r.from) })}`;
       add(0, c, text(t("hour", { h: h(r.to) }), r), at, r.from);
     };
-    const hb = d.house?.battery, hp = d.house?.heat_pump;
-    if (hb?.on) auto((hb.plan || []).filter((x) => x.wh > 0).map((x) => x.t), "bat-in", (b, r) => t("next.batGrid", { b,
+    const hp = d.house?.heat_pump;
+    for (const hb of [d.house?.battery, ...Object.values(d.house?.batteries || {})]) if (hb?.on) auto((hb.plan || []).filter((x) => x.wh > 0).map((x) => x.t), "bat-in", (b, r) => t("next.batGrid", { b,
       x: this._kwh(hb.plan.filter((x) => { const k = new Date(x.t).getTime(); return k >= r.from && k < r.to; }).reduce((sum, x) => sum + x.wh, 0) / 1000, 1) }));
     if (hp?.on) auto(hp.dear, "mute", (b) => t("next.hpBlock", { b }));
     // Appliances with a start window: planned starts, ones to start by hand, the end of a run.
@@ -267,7 +268,7 @@ export const shared = (Base) => class extends Base {
 
   // The tips under "Next up": "Battery empty at 13:00" is already in the list, so the next one comes first then.
   _nextTips(evs) {
-    const raw = this._tips(), dup = evs.some((x) => x.c === "bat" && x.text === t(this._data.sources.battery ? "next.reserve" : "next.bal.reserve"));
+    const raw = this._tips(), dup = evs.some((x) => x.empty);
     return [...raw.filter((x) => !(dup && x.id === "bat_empty")), ...raw.filter((x) => dup && x.id === "bat_empty")];
   }
 

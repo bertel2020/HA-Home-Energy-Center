@@ -25,15 +25,16 @@ async def async_setup_entry(
     A mapping change reloads the entry.
     """
     coordinator = entry.runtime_data
-    c = coordinator.conf
     entities: list[SwitchEntity] = []
     for box in coordinator.boxes:
         if box.own_control or (box.conf.get(CONF_EV_POWER) and box.conf.get(CONF_EV_MODE_ENTITY)):
             entities.append(ChargingAutomationSwitch(coordinator, box))
-    if bank_power(c) and c.get(CONF_BALCONY_OUTPUT) and c.get(CONF_BALCONY_MODE):
-        entities.append(BankControlSwitch(coordinator))
+    for plant in coordinator.plants:
+        if bank_power(plant.conf) and plant.conf.get(CONF_BALCONY_OUTPUT) and plant.conf.get(CONF_BALCONY_MODE):
+            entities.append(BankControlSwitch(coordinator, plant))
     if coordinator.house_battery_possible:
         entities.append(HouseSwitch(coordinator, "battery", "house_bat_on", "battery_automation"))
+    entities += [BatterySwitch(coordinator, bat) for bat in coordinator.batteries[1:] if bat.house_battery_possible]
     if coordinator.house_devices_possible:
         entities.append(HouseSwitch(coordinator, "devices", "house_dev_on", "device_automation"))
     if coordinator.heat_pump_possible:
@@ -102,26 +103,24 @@ class BankControlSwitch(CoordinatorEntity[HomeEnergyCenterCoordinator], SwitchEn
     _attr_has_entity_name = True
     _attr_translation_key = "bank_control"
 
-    def __init__(self, coordinator: HomeEnergyCenterCoordinator) -> None:
+    def __init__(self, coordinator: HomeEnergyCenterCoordinator, plant: Any = None) -> None:
         super().__init__(coordinator)
-        entry_id = coordinator.config_entry.entry_id
-        self._attr_unique_id = f"{entry_id}_bank_control"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry_id)}, name=NAME, entry_type=DeviceEntryType.SERVICE,
-        )
+        self.plant = plant or coordinator
+        self._attr_unique_id = unique_id(coordinator, self.plant, "bank_control")
+        self._attr_device_info = device(coordinator, self.plant)
 
     @property
     def is_on(self) -> bool:
-        return bool(self.coordinator.sched.get("bank_on"))
+        return bool(self.plant.sched.get("bank_on"))
 
     @property
     def available(self) -> bool:
-        return super().available and self.coordinator.bank_can_control()
+        return super().available and self.plant.bank_can_control()
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        k = self.coordinator._bank or {}
-        foreign = self.coordinator.sched.get("bank_foreign") or {}
+        k = self.plant._bank or {}
+        foreign = self.plant.sched.get("bank_foreign") or {}
         return {
             "setpoint": k.get("want_w"),
             "reason": k.get("why"),
@@ -132,12 +131,12 @@ class BankControlSwitch(CoordinatorEntity[HomeEnergyCenterCoordinator], SwitchEn
         }
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        if not self.coordinator.bank_can_control():
+        if not self.plant.bank_can_control():
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="bank_not_controllable")
-        await self.coordinator.async_set_bank({"on": True, "take_over": True})
+        await self.plant.async_set_bank({"on": True, "take_over": True})
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self.coordinator.async_set_bank({"on": False})
+        await self.plant.async_set_bank({"on": False})
 
 
 class HouseSwitch(CoordinatorEntity[HomeEnergyCenterCoordinator], SwitchEntity):
@@ -164,3 +163,23 @@ class HouseSwitch(CoordinatorEntity[HomeEnergyCenterCoordinator], SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self.coordinator.async_set_house({self._part: False})
+
+
+class BatterySwitch(HouseSwitch):
+    """A further home battery's automation, on that battery's own device."""
+
+    def __init__(self, coordinator: HomeEnergyCenterCoordinator, bat: Any) -> None:
+        super().__init__(coordinator, "battery", "", "battery_automation")
+        self.bat = bat
+        self._attr_unique_id = unique_id(coordinator, bat, "battery_automation")
+        self._attr_device_info = device(coordinator, bat)
+
+    @property
+    def is_on(self) -> bool:
+        return self.bat.bat_on
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self.coordinator.async_set_house({"battery": True, "bat": self.bat.store_id})
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self.coordinator.async_set_house({"battery": False, "bat": self.bat.store_id})

@@ -16,7 +16,7 @@ from homeassistant.helpers import entity_registry as er, selector as sel
 
 from . import gridfee, noxcast, rates
 from .const import (
-    CONF_WALLBOXES, EV_KEYS, MAX_WALLBOXES,
+    CONF_BALCONIES, CONF_BATTERIES, CONF_WALLBOXES, BALCONY_KEYS, BATTERY_KEYS, EV_KEYS, MAX_BALCONIES, MAX_BATTERIES, MAX_WALLBOXES,
     CONF_BATTERY_SOC_LIMIT, CONF_BATTERY_SOC_LIMIT_ENTITY, CONF_BATTERY_RESERVE_ENTITY,
     CONF_GRID_CURRENT, CONF_GRID_FUSE, CONF_GRID_LIMIT, CONF_GRID_THROTTLE, CONF_GRID_THROTTLE_KW, CONF_REPORT_NOTIFY, CONF_WORKDAY,
     CONF_HP_BLOCK, CONF_HP_BOOST, CONF_HP_CHEAP_H, CONF_HP_DEAR_H, CONF_HP_DEVICE, CONF_HP_FORCE_H, CONF_HP_FORCE_W, CONF_HP_POWER, CONF_HP_SUN, CONF_HP_THROTTLE,
@@ -42,7 +42,7 @@ from .const import (
     DEFAULT_PRICE_CT, DEFAULT_STALE_MINUTES, DOMAIN, NAME, PRICE_UNITS,
 )
 from .model import SETTING_UNITS, UNIT_FACTORS
-from .roles import bank_power
+from .roles import all_pv, bank_power, homes, plants, store_powers
 
 POWER = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="power"))
 EURO_MONTH = sel.NumberSelector(sel.NumberSelectorConfig(min=0, max=100, step=0.01, unit_of_measurement="€", mode=sel.NumberSelectorMode.BOX))
@@ -412,10 +412,10 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
     # it; every later one is marked. The house meter is a cross-check, not part of the balance.
     # Extras of the PV systems and of the balcony plant. Errors name system and field, so the panel can show them in place.
     roles = {e for k in (CONF_GRID_POWER, CONF_PV_POWER, CONF_BATTERY_POWER, CONF_BALCONY_PV, CONF_BALCONY_POWER, CONF_EV_POWER, CONF_CONSUMERS)
-             for e in (data.get(k) if isinstance(data.get(k), list) else [data.get(k)]) if e}
+             for e in (data.get(k) if isinstance(data.get(k), list) else [data.get(k)]) if e} | set(all_pv(data)) | set(store_powers(data))
     strings: set[str] = set()
     for pv_id, extra in (data.get(CONF_PV_EXTRAS) or {}).items():
-        if pv_id not in (data.get(CONF_PV_POWER) or []) and pv_id != data.get(CONF_BALCONY_PV):
+        if pv_id not in all_pv(data):
             errors[CONF_PV_EXTRAS] = "invalid"
             continue
         if meter_id := extra.get("energy"):
@@ -493,7 +493,7 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
             elif hass.states.get(other) is None and not (field == "notify" and hass.services.has_service("notify", other.split(".", 1)[1])):
                 errors[f"ap~{field}~{entity_id}"] = "entity_not_found"  # a notify action (the phone app's) is no entity
         start = extra.get("start")
-        roles = (data.get(CONF_BATTERY_LOCK), data.get(CONF_BATTERY_GRID_CHARGE), data.get(CONF_EV_ENABLE), data.get(CONF_EV_DISABLE),
+        roles = (*(h.get(k) for h in homes(data) for k in (CONF_BATTERY_LOCK, CONF_BATTERY_GRID_CHARGE)), data.get(CONF_EV_ENABLE), data.get(CONF_EV_DISABLE),
                  data.get(CONF_EV_REFRESH), data.get(CONF_EV_PHASE_SWITCH), data.get(CONF_EV_FAILSAFE),
                  data.get(CONF_HP_BLOCK), data.get(CONF_HP_BOOST),
                  *(box.get(k) for box in data.get(CONF_WALLBOXES) or [] for k in (CONF_EV_ENABLE, CONF_EV_DISABLE)))
@@ -516,10 +516,10 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
             errors[f"cm~{device}"] = "duplicate"
         used.add(meter_id)
     # Symbols only for sensors still in the list.
-    listed = set(data.get(CONF_PV_POWER) or []) | set(data.get(CONF_CONSUMERS) or []) | {data.get(CONF_BALCONY_PV)} - {None}
+    listed = set(all_pv(data)) | set(data.get(CONF_CONSUMERS) or [])
     if any(e not in listed | set(data.get(CONF_SWITCHED) or []) | set(appliances) for e in data.get(CONF_ICONS) or {}):
         errors[CONF_ICONS] = "invalid"
-    named = listed | strings | set(data.get(CONF_SWITCHED) or []) | set(appliances) | {data.get(CONF_BATTERY_POWER), data.get(CONF_EV_POWER)}
+    named = listed | strings | set(data.get(CONF_SWITCHED) or []) | set(appliances) | {data.get(CONF_EV_POWER), *(h.get(CONF_BATTERY_POWER) for h in homes(data))}
     if any(e not in named for e in data.get(CONF_NAMES) or {}):
         errors[CONF_NAMES] = "invalid"
     if rates.problem(data):
@@ -541,8 +541,45 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
             if entity_id in seen:
                 errors.setdefault(key, "duplicate")
             seen.add(entity_id)
+    errors.update(_validate_stores(hass, data, seen))
     if data.get(CONF_WALLBOXES):
         errors.update(_validate_boxes(hass, data, seen))
+    return errors
+
+
+# Fields of a storage that name something only it may use: twice it would be counted or driven twice,
+# or one forecast would stand for two plants.
+STORE_OWN = (
+    CONF_BATTERY_POWER, CONF_BATTERY_CHARGE_ENERGY, CONF_BATTERY_DISCHARGE_ENERGY, CONF_BATTERY_LOCK, CONF_BATTERY_GRID_CHARGE,
+    CONF_BALCONY_PV, CONF_BALCONY_POWER, CONF_BALCONY_CHARGE_ENERGY, CONF_BALCONY_DISCHARGE_ENERGY, CONF_BALCONY_FORECAST,
+    CONF_BALCONY_OUTPUT, CONF_BALCONY_MODE,
+)
+
+
+def _validate_stores(hass: HomeAssistant, data: dict[str, Any], roles: set[str]) -> dict[str, str]:
+    """The further home batteries and balcony plants: each checked like the first one; errors as
+    ``bat~<id>~<field>`` and ``bk~<id>~<field>``. ``roles`` takes in their power sensors."""
+    errors: dict[str, str] = {}
+    taken = {data.get(k) for k in (*STORE_OWN, *METER_KEYS, CONF_HP_BLOCK, CONF_HP_BOOST, CONF_EV_ENABLE, CONF_EV_ENERGY)} | roles
+    taken |= set(data.get(CONF_SWITCHED) or []) | set((data.get(CONF_CONSUMER_METERS) or {}).values())
+    taken |= {(e or {}).get("energy") for e in (data.get(CONF_PV_EXTRAS) or {}).values()}
+    for conf_key, prefix, keys, needs in ((CONF_BATTERIES, "bat", BATTERY_KEYS, CONF_BATTERY_POWER), (CONF_BALCONIES, "bk", BALCONY_KEYS, CONF_BALCONY_PV)):
+        stores = data.get(conf_key) or []
+        if len({x["id"] for x in stores}) != len(stores):
+            errors[conf_key] = "duplicate"
+        for x in stores:
+            own = {k: v for k, v in x.items() if k in keys}
+            for key, code in validate(hass, own).items():
+                if key in keys:
+                    errors[f"{prefix}~{x['id']}~{key}"] = code
+            if not own.get(needs):
+                errors[f"{prefix}~{x['id']}~{needs}"] = "required"
+            for key in STORE_OWN:
+                if eid := own.get(key):
+                    if eid in taken:
+                        errors.setdefault(f"{prefix}~{x['id']}~{key}", "duplicate")
+                    taken.add(eid)
+            roles |= {own[k] for k in (CONF_BATTERY_POWER, CONF_BALCONY_PV, CONF_BALCONY_POWER) if own.get(k)}
     return errors
 
 
@@ -561,8 +598,8 @@ def _validate_boxes(hass: HomeAssistant, data: dict[str, Any], roles: set[str]) 
     taken: dict[str, set[str]] = {k: {data[k]} if data.get(k) else set() for k in BOX_OWN}
     taken[CONF_EV_POWER] |= roles
     others = {data.get(k) for k in (CONF_BATTERY_LOCK, CONF_BATTERY_GRID_CHARGE, CONF_HP_BLOCK, CONF_HP_BOOST)}
-    others |= set(data.get(CONF_SWITCHED) or [])
-    meters = {data.get(k) for k in METER_KEYS} | {(e or {}).get("energy") for e in (data.get(CONF_PV_EXTRAS) or {}).values()}
+    others |= set(data.get(CONF_SWITCHED) or []) | {h.get(k) for h in homes(data) for k in (CONF_BATTERY_LOCK, CONF_BATTERY_GRID_CHARGE)}
+    meters = {x.get(k) for x in (data, *homes(data)[1:], *plants(data)[1:]) for k in METER_KEYS} | {(e or {}).get("energy") for e in (data.get(CONF_PV_EXTRAS) or {}).values()}
     for box in boxes:
         own = {k: v for k, v in box.items() if k in EV_KEYS}
         for key, code in validate(hass, own).items():
@@ -658,6 +695,16 @@ def full_schema() -> vol.Schema:
         vol.Optional("name"): vol.All(str, str.strip, vol.Length(min=1, max=40)),
         **box,
     })], vol.Length(max=MAX_WALLBOXES))
+    # Further home batteries and balcony plants: the fields of the first one each.
+    forecast_in = {vol.Optional(CONF_BALCONY_FORECAST_IN): vol.In(("own", "total"))}
+    for conf_key, prefix, own, keys, most in (
+        (CONF_BATTERIES, "bat", sources_schema({}).schema, BATTERY_KEYS, MAX_BATTERIES),
+        (CONF_BALCONIES, "bk", {**balcony_schema({}).schema, **forecast_in}, BALCONY_KEYS, MAX_BALCONIES),
+    ):
+        fields[vol.Optional(conf_key)] = vol.All([vol.Schema({
+            vol.Required("id"): vol.All(str, vol.Match(rf"^{prefix}[0-9]{{1,3}}\Z")),
+            **{k: v for k, v in own.items() if str(k) in keys},
+        })], vol.Length(max=most))
     fields[vol.Optional(CONF_PV_EXTRAS)] = vol.Schema({str: vol.Schema({
         vol.Optional("energy"): str,
         vol.Optional("status"): str,
@@ -669,10 +716,16 @@ def full_schema() -> vol.Schema:
 
 
 def clean(data: dict[str, Any]) -> dict[str, Any]:
-    """Drop empty values, so a cleared field counts as not set; also in each further wallbox."""
+    """Drop empty values, so a cleared field counts as not set; also in each further wallbox and storage."""
     out = {k: v for k, v in data.items() if v not in (None, "", [], {})}
-    if isinstance(out.get(CONF_WALLBOXES), list):
-        out[CONF_WALLBOXES] = [clean(b) if isinstance(b, dict) else b for b in out[CONF_WALLBOXES]]
+    for key in (CONF_WALLBOXES, CONF_BATTERIES, CONF_BALCONIES):
+        if isinstance(out.get(key), list):
+            out[key] = [clean(b) if isinstance(b, dict) else b for b in out[key]]
+    for key in (CONF_BATTERIES, CONF_BALCONIES):  # one that was added but left empty is none
+        if isinstance(out.get(key), list):
+            out[key] = [b for b in out[key] if not isinstance(b, dict) or set(b) - {"id"}]
+            if not out[key]:
+                del out[key]
     return out
 
 

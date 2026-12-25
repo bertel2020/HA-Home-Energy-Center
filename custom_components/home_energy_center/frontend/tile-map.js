@@ -53,7 +53,7 @@ const GUESS_PV = [
   ["roof", /dach|roof/],
 ];
 // Stations with a charge level: the home battery and the balcony storage.
-const STORAGE = new Set(["bat", "bal"]);
+const STORAGE = { has: (k) => /^ba[tl](~|$)/.test(k) }; // "bal~bk2": a further one
 
 export function guessPv(...hints) {
   const s = hints.filter(Boolean).join(" ").toLowerCase();
@@ -428,7 +428,7 @@ export class TileMap {
   }
 
   _label(s, target) {
-    return target && STORAGE.has(s.k) ? this._t("n.batIn") : target && s.k === "grid" ? this._t("n.feedIn") : s.label;
+    return target && STORAGE.has(s.k) ? (s.many ? this._t("n.storeIn", { n: s.label }) : this._t("n.batIn")) : target && s.k === "grid" ? this._t("n.feedIn") : s.label;
   }
 
   _fill(s, target, primary = false) {
@@ -438,7 +438,7 @@ export class TileMap {
     const label = this._label(s, target);
     const isEv = s.k === "ev" || s.k.startsWith("ev~");
     const status = isEv ? s.pill : !target && (s.k === "grid" || STORAGE.has(s.k)) ? s.pill : "";
-    const caption = isEv ? s.caption : !target || ["bat", "bal", "grid", "rest", "more"].includes(s.k) ? s.sub : "";
+    const caption = isEv ? s.caption : !target || STORAGE.has(s.k) || ["grid", "rest", "more"].includes(s.k) ? s.sub : "";
     const text = s.na ? this._t("na") : this.opts.fmt(s.value);
     const [num, unit] = s.na ? [this._t("offline"), ""] : splitUnit(text);
     const value = `<span class="tv"><b${s.na ? ' class="na"' : ""}>${esc(num)}</b>${unit ? `<span>${esc(unit)}</span>` : ""}</span>`;

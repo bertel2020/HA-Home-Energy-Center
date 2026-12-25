@@ -3,7 +3,7 @@
 
 const q = new URL(import.meta.url).search;
 const { t } = await import(new URL(`./i18n.js${q}`, import.meta.url));
-const { esc, uiIcon } = await import(new URL(`./ui.js${q}`, import.meta.url));
+const { esc, uiIcon, isStore } = await import(new URL(`./ui.js${q}`, import.meta.url));
 
 export const DESIGN_KEY = "home-energy-center-design"; // "v2" (also when nothing is stored) or "classic"
 
@@ -551,14 +551,15 @@ export const v2Look = (Base) => class extends Base {
       if (/^pv\d+$/.test(k)) return e.pv?.[+k.slice(2)];
       if (/^c\d+$/.test(k)) return e.consumers?.[+k.slice(1)];
       if (k === "grid") return e.snapshot.grid_import - e.snapshot.grid_export;
-      return { bat: e.battery_soc, bal: e.bank_soc, house: e.snapshot.house, rest: e.snapshot.rest, ev: e.ev }[k];
+      if (isStore(k)) return this._store(k)?.soc(e);
+      return { house: e.snapshot.house, rest: e.snapshot.rest, ev: e.ev }[k];
     };
     const series = k === "house" ? this._series(get) : this._station(k)?.series;
     const hr = this._hour()?.hour ?? h.hours[h.now_index]?.hour;
     const prev = h.hours.filter((e) => this._dayKey(e.day) === "yesterday");
     const then = get(prev.find((e) => e.hour === hr));
     if (!series || then == null) return;
-    const pct = k === "bat" || k === "bal";
+    const pct = isStore(k);
     const fmt = (v) => (pct ? `${Math.round(v)} %` : (v < 0 ? "−" : "") + this._fmt(Math.abs(v)));
     const cell = (label, v) => { const s = make("span", "", label); s.append(make("b", "", fmt(v))); return s; };
     const row = make("div", "ycompare"), key = make("div", "vkey");

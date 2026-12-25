@@ -177,6 +177,119 @@ def simulate_battery(
     return out
 
 
+@dataclass(slots=True)
+class Store:
+    """One storage of several in the forecast; the fields as the arguments of ``simulate_battery``."""
+
+    soc: float
+    capacity_kwh: float
+    reserve: float
+    max_discharge_w: float | None = None
+    efficiency: float = 1.0
+    max_charge_w: list[float] | None = None
+    top: float = 100.0
+    held: list[bool] | None = None
+    grid_w: list[float] | None = None
+    charge_only: list[bool] | None = None
+
+
+def split(total: float, weights: list[float], caps: list[float]) -> list[float]:
+    """``total`` shared out in proportion to ``weights``, nobody above its cap; what a full one leaves
+    goes to the others. Those without weight get something only once the rest is at its caps."""
+    out = [0.0] * len(caps)
+    left = max(0.0, total)
+    for rank in (True, False):
+        open_ = [i for i, c in enumerate(caps) if c > 0 and (weights[i] > 0) is rank]
+        while left > 1e-9 and open_:
+            parts = {i: weights[i] if rank else 1.0 for i in open_}
+            whole = sum(parts.values())
+            over = [i for i in open_ if left * parts[i] / whole >= caps[i]]
+            if not over:
+                for i in open_:
+                    out[i] = left * parts[i] / whole
+                return out
+            for i in over:
+                out[i] = caps[i]
+            left -= sum(caps[i] for i in over)
+            open_ = [i for i in open_ if i not in over]
+    return out
+
+
+def simulate_pool(
+    stores: list[Store], hours: list[tuple[float, float]], *,
+    car_w: list[float] | None = None, first_until: float | None = None,
+    car_out: list[float] | None = None, avail_out: list[float] | None = None,
+    car_grid_w: list[float] | None = None, car_help_from: float | None = None,
+    grid_out: list[list[float]] | None = None,
+) -> list[list[tuple[float, float]]]:
+    """``simulate_battery`` for several storages side by side: the surplus goes to them by the room
+    each has left, a deficit comes from them by what each holds above its reserve. Per storage the same
+    list as there; ``grid_out`` receives one list per storage. With one storage both say the same."""
+    etas = [math.sqrt(min(1.0, max(0.05, s.efficiency))) for s in stores]
+    limits = [s.max_discharge_w if s.max_discharge_w and s.max_discharge_w > 0 else math.inf for s in stores]
+    caps = [s.capacity_kwh * 1000 for s in stores]
+    level = lambda i, pct: max(0.0, min(caps[i], pct / 100 * caps[i]))  # noqa: E731
+    energy = [level(i, s.soc) for i, s in enumerate(stores)]
+    floor = [level(i, s.reserve) for i, s in enumerate(stores)]
+    full = [level(i, s.top) for i, s in enumerate(stores)]
+    n = range(len(stores))
+    out: list[list[tuple[float, float]]] = [[] for _ in n]
+    if grid_out is not None:
+        grid_out[:] = [[] for _ in n]
+    for h, (pv, load) in enumerate(hours):
+        began = list(energy)
+        flow = [0.0] * len(stores)
+        kept = [bool(s.held and s.held[h]) for s in stores]
+        surplus, own_left = pv - load, pv
+        for i, s in enumerate(stores):
+            bought = min(s.grid_w[h], max(0.0, full[i] - energy[i]) / etas[i]) if s.grid_w and s.grid_w[h] > 0 else 0.0
+            energy[i] += bought * etas[i]
+            flow[i] -= bought
+            kept[i] = kept[i] or bought > 0
+            if grid_out is not None:
+                grid_out[i].append(bought)
+        most = [min(max(0.0, full[i] - energy[i]) / etas[i], s.max_charge_w[h] if s.max_charge_w else math.inf) for i, s in enumerate(stores)]
+        only = [bool(s.charge_only and s.charge_only[h]) for s in stores]
+        for i in n:
+            if only[i]:
+                charge = min(own_left, most[i])
+                own_left -= charge
+                surplus -= charge
+                energy[i] += charge * etas[i]
+                flow[i] -= charge
+                kept[i], most[i] = True, 0.0
+        want = car_w[h] if car_w else 0.0
+        car = avail = 0.0
+        if surplus > 0:
+            room = [max(0.0, full[i] - energy[i]) for i in n]
+            early = [first_until is not None and energy[i] < first_until / 100 * caps[i] for i in n]
+            got = split(surplus, room, [m if e else 0.0 for m, e in zip(most, early)])
+            avail = max(0.0, surplus - sum(got))
+            car = min(want, avail)
+            rest = split(avail - car, room, [0.0 if e else m for m, e in zip(most, early)])
+            for i in n:
+                energy[i] += (got[i] + rest[i]) * etas[i]
+                flow[i] -= got[i] + rest[i]
+        elif surplus < 0:
+            stock = [0.0 if kept[i] else max(0.0, energy[i] - floor[i]) for i in n]
+            for i, w in enumerate(split(-surplus, stock, [min(limits[i], stock[i] * etas[i]) for i in n])):
+                energy[i] -= w / etas[i]
+                flow[i] += w
+        need = car_grid_w[h] if car_grid_w else 0.0
+        if need > 0 and surplus <= 0 and car_help_from is not None:
+            stock = [max(0.0, energy[i] - floor[i]) if not kept[i] and began[i] >= car_help_from / 100 * caps[i] else 0.0 for i in n]
+            for i, w in enumerate(split(need, stock, [min(limits[i] - flow[i], stock[i] * etas[i]) for i in n])):
+                energy[i] -= w / etas[i]
+                flow[i] += w
+        if car_out is not None:
+            car_out.append(car)
+        if avail_out is not None:
+            avail_out.append(avail)
+        for i in n:
+            out[i].append((energy[i] / caps[i] * 100, flow[i]))
+    return out
+
+
 def hours_until_reserve(soc: float | None, capacity_kwh: float | None, reserve: float, discharge_w: float) -> float | None:
     """At the current discharge rate, how long until the reserve is reached."""
     if soc is None or not capacity_kwh or discharge_w <= CHARGING_THRESHOLD_W:

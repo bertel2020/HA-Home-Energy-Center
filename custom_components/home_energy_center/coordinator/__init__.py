@@ -20,7 +20,7 @@ from homeassistant.helpers.event import async_track_state_change_event, async_tr
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
-from ..const import CONF_WALLBOXES
+from ..const import CONF_BALCONIES, CONF_BATTERIES, CONF_WALLBOXES
 from ..const import (
     CONF_GRID_CURRENT, CONF_GRID_THROTTLE,
     BALCONY_SETTINGS, BATTERY_SETTINGS, CONF_EV_CAR_PLUGGED, CONF_EV_CONNECTED, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_CAR_LIMIT,
@@ -32,7 +32,7 @@ from ..const import (
     CONF_BALCONY_OUTPUT, CONF_BALCONY_POWER, CONF_BALCONY_SOC, CONF_BALCONY_TEMP,
     CONF_BATTERY_GRID_CHARGE, CONF_BATTERY_LOCK, CONF_SWITCHED, COUNTERS_SAVE_S, COUNTERS_SHOW_S, SIGNAL_COUNTERS,
 )
-from ..bank import Smooth, Stepper, Watch as BankWatch
+from ..bank import Smooth
 from ..calibrate import ForecastLog
 from .. import notes
 from ..counters import Counters
@@ -42,9 +42,9 @@ from ..longterm import LongTerm
 from ..source import Source
 from ..gridfee import GridFee
 from ..rates import Tariffs
-from ..roles import all_pv, bank_power, bank_pv
+from ..roles import all_pv, bank_power, bank_pv, homes, plants
 from ..spot import SpotHistory
-from ..model import Inputs, Snapshot, compute, cost_rate
+from ..model import Cell, Inputs, Snapshot, compute, cost_rate
 from .appliances import ApplianceMixin
 from .balcony import BalconyMixin
 from .base import BaseMixin
@@ -56,6 +56,7 @@ from .heatpump import HeatPumpMixin
 from .house import HouseMixin
 from .load import LoadMixin
 from .plan import PlanMixin
+from .stores import BANK_SCHED_DEFAULTS, HomeBattery, Plant, init_bank_state
 from .report import ReportMixin
 from .weekly import WeeklyMixin
 from .daily import DailyMixin
@@ -136,11 +137,8 @@ class HomeEnergyCenterCoordinator(
             "hp_why": None,  # why the heat pump is blocked or raised: sun, cheap, dear, throttle
             # What someone else took over ({key: entity}) and when a device went off ({entity: time}).
             "house_skip": {}, "house_switched": {},
-            # Balcony battery: the Energy Center drives it (else a dry run), someone else set it
-            # ({"what", "at"}: it keeps out), the mode it had before the Energy Center took over, and
-            # the mode to leave it in ("keep", an option, None: the one before).
-            "bank_on": False, "bank_foreign": None, "bank_prior": None, "bank_fallback": None, "bank_mode_sent": None,
-            "bank_release": False,  # switched off and not yet handed back
+            "bats_on": {},  # the further home batteries' automations ({id: on})
+            **BANK_SCHED_DEFAULTS,  # the first balcony storage's control
             # Appliances with a start window: each one's run ({power sensor: Job.to_dict()}) and the
             # programme learnt from its runs ({power sensor: {"profile", "seconds", "runs", "at"}}).
             "appliances": {}, "appliance_programs": {},
@@ -156,6 +154,11 @@ class HomeEnergyCenterCoordinator(
         self.hub = self
         self.boxes: list[Any] = [self]  # in their order: the first one gets the sun first
         self.box_id = ""
+        # Balcony plants and home batteries: the first one of each is the coordinator too (further ones: stores.py).
+        self.store_id = ""
+        self.plants: list[Any] = [self, *(Plant(self, own) for own in self.conf.get(CONF_BALCONIES) or [])]
+        self.batteries: list[Any] = [self, *(HomeBattery(self, own) for own in self.conf.get(CONF_BATTERIES) or [])]
+        self._banks_grid = Smooth()  # the grid while several balcony storages are driven together
         self._hp_counted: float | None = None  # monotonic time the heat pump was last counted
         self._day_counted: float | None = None  # and what the automation holds, for the day
         self._history_lock = asyncio.Lock()
@@ -174,28 +177,14 @@ class HomeEnergyCenterCoordinator(
         self._counters_pending = False  # a write is due: asking again would push it out forever
         self._counters_shown: float | None = None
         self.stale_after_s = 60 * float(self.conf.get(CONF_STALE_MINUTES, DEFAULT_STALE_MINUTES))
-        self._bank_lock = asyncio.Lock()
         self._issues_since = notes.Since()
         self._issues: dict[str, dict[str, str]] = {}  # the notes in the repairs shown now
-        self._bank_issue: dict[str, dict[str, str]] = {}  # the balcony battery's note, shown now
         self._temps: list[tuple[Any, float]] = []  # hourly temperatures of the weather forecast, in °C
         self._temps_read: float | None = None
         self._day_highs: dict[Any, float] = {}  # local day -> highest temperature forecast for it, in °C
         self._ha_starting = not hass.is_running  # Home Assistant itself starts, not just a reload
         self._report_failed = False  # events and notes could not be worked out: logged once
-        # Balcony battery (memory only): its forecast and when it was read, what the Energy Center would
-        # set (dry run: nothing is sent) and the state shown in the panel.
-        self._bank_fc: dict[Any, float] | None = None
-        self._bank_fc_read: float | None = None
-        self._bank_step = Stepper()
-        self._bank_day: Any = None
-        self._bank: dict[str, Any] | None = None
-        self._bank_busy = False
-        self._bank_watch = BankWatch()
-        self._bank_grid = Smooth()  # the grid at night, over two minutes: the bank answers late
-        self._bank_mode_at: float | None = None  # when the Energy Center last chose the mode
-        self._bank_fail: str | None = None  # "mode" or "output": the last call failed
-        self._bank_let_go = False
+        init_bank_state(self)
         self._house_init()
         self._appliance_init()
         self._over_since: float | None = None
@@ -221,6 +210,12 @@ class HomeEnergyCenterCoordinator(
         ids += all_pv(c) + c.get(CONF_CONSUMERS, [])
         for extra in (c.get(CONF_PV_EXTRAS) or {}).values():
             ids += [extra.get("status"), extra.get("fault"), *(extra.get("strings") or [])]
+        for x in c.get(CONF_BATTERIES) or []:
+            ids += [x.get(k) for k in (CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_BATTERY_FAULT, CONF_BATTERY_TEMP, CONF_BATTERY_LOCK,
+                                       CONF_BATTERY_GRID_CHARGE, *(ent for _, ent, _ in BATTERY_SETTINGS))]
+        for x in c.get(CONF_BALCONIES) or []:
+            ids += [x.get(k) for k in (CONF_BALCONY_POWER, CONF_BALCONY_SOC, CONF_BALCONY_OUTPUT, CONF_BALCONY_MODE, CONF_BALCONY_FAULT,
+                                       CONF_BALCONY_TEMP, *(ent for _, ent, _ in BALCONY_SETTINGS))]
         for box in c.get(CONF_WALLBOXES) or []:
             ids += [box.get(k) for k in BOX_TRACKED] + list(box.get(CONF_EV_SOC_MORE) or [])
         return [i for i in dict.fromkeys(ids) if i]
@@ -237,6 +232,8 @@ class HomeEnergyCenterCoordinator(
             box = Wallbox(self, own["id"], own)
             await box.async_load()
             self.boxes.append(box)
+        for plant in self.plants[1:]:
+            await plant.async_load()
         fc = await self._forecast_store.async_load()
         if isinstance(fc, dict) and isinstance(fc.get("rows"), dict):
             source = fc.get("source")
@@ -253,7 +250,7 @@ class HomeEnergyCenterCoordinator(
             auto=False, mode="pv", strategy=self.sched.get("prefer") or "cheap", hold=False, single=False, back=None,
             restore=None, last_set=None, paused_until=None, release_pending=None, foreign=None, dry_run=False,
             bank_on=False, bank_foreign=None, bank_prior=None, bank_mode_sent=None, bank_release=False,
-            house_bat_on=False, house_dev_on=False, house_set={}, house_skip={}, house_switched={},
+            house_bat_on=False, bats_on={}, house_dev_on=False, house_set={}, house_skip={}, house_switched={},
         )
         await self._store.async_save(self.sched)
         for box in self.boxes[1:]:
@@ -261,6 +258,9 @@ class HomeEnergyCenterCoordinator(
                              back=None, restore=None, last_set=None, paused_until=None, release_pending=None, foreign=None,
                              dry_run=False)
             await box._store.async_save(box.sched)
+        for plant in self.plants[1:]:
+            plant.sched.update(bank_on=False, bank_foreign=None, bank_prior=None, bank_mode_sent=None, bank_release=False)
+            await plant._store.async_save(plant.sched)
         await self._counters_store.async_remove()
 
     @callback
@@ -337,9 +337,9 @@ class HomeEnergyCenterCoordinator(
             self.hass.async_create_task(self.async_drive_all(), eager_start=True)
         if self.conf.get(CONF_EV_POWER):
             self.hass.async_create_task(self.async_care_for_car(), eager_start=True)
-        if bank_power(self.conf):
+        if any(bank_power(x) for x in plants(self.conf)):
             self.hass.async_create_task(self.async_bank_tick(), eager_start=True)
-        if self.house_battery_possible or self.house_devices_possible or self.heat_pump_possible or self.sched.get("house_set"):
+        if self.any_house_battery or self.house_devices_possible or self.heat_pump_possible or self.sched.get("house_set"):
             self.hass.async_create_task(self.async_house_tick(), eager_start=True)
         if self.appliance_ids:
             self.hass.async_create_task(self.async_appliance_tick(), eager_start=True)
@@ -380,6 +380,12 @@ class HomeEnergyCenterCoordinator(
             ev_soc=self._ev_soc(),
             consumers={eid: self._watts(eid) for eid in c.get(CONF_CONSUMERS, [])},
             house_meter=None if c.get(CONF_HOUSE_POWER) in self.stale else self._watts(c.get(CONF_HOUSE_POWER)),
+            more=[
+                *(Cell(id=x["id"], w=self._watts(x[CONF_BATTERY_POWER], x.get(CONF_BATTERY_INVERT, False)), soc=self._number(x.get(CONF_BATTERY_SOC)))
+                  for x in homes(c)[1:] if x.get(CONF_BATTERY_POWER)),
+                *(Cell(id=x["id"], w=self._watts(bank_power(x), x.get(CONF_BALCONY_INVERT, False)), soc=self._number(x.get(CONF_BALCONY_SOC)),
+                       balcony=True, pv=bank_pv(x)) for x in plants(c)[1:] if bank_power(x)),
+            ],
         )
         self.inputs = inputs
         snapshot = compute(inputs)
@@ -398,7 +404,7 @@ class HomeEnergyCenterCoordinator(
         if self.hass.is_running and self._check_throttle():
             if self.any_own_control:
                 self.hass.async_create_task(self.async_drive_all())
-            if self.house_battery_possible or self.heat_pump_possible or self.sched.get("house_set"):
+            if self.any_house_battery or self.heat_pump_possible or self.sched.get("house_set"):
                 self.hass.async_create_task(self.async_house_tick())
         # Over the load limit: act now, not at the next tick.
         if self.hass.is_running and self.load_overloaded() and time.monotonic() - self._shed_at >= SHED_EVERY_S:

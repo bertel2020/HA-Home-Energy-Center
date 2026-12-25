@@ -331,3 +331,13 @@ EV_KEYS: Final = frozenset(
 # first wallbox stays the flat ev_* keys. Ids are never used again, so a removed one's history stays its own.
 CONF_WALLBOXES: Final = "wallboxes"
 MAX_WALLBOXES: Final = 3
+
+# The settings of one balcony plant, and of one home battery: each further one has its own of each.
+BALCONY_KEYS: Final = frozenset(v for k, v in dict(globals()).items() if k.startswith("CONF_BALCONY_") and isinstance(v, str))
+BATTERY_KEYS: Final = frozenset(v for k, v in dict(globals()).items() if k.startswith("CONF_BATTERY_") and isinstance(v, str))
+# Further balcony plants [{"id": "bk2", balcony_* …}] and home batteries [{"id": "bat2", battery_* …}]; the
+# first one of each stays the flat keys. As with the wallboxes, an id is never used again.
+CONF_BALCONIES: Final = "balconies"
+CONF_BATTERIES: Final = "batteries"
+MAX_BALCONIES: Final = 3
+MAX_BATTERIES: Final = 3

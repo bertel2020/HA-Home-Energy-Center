@@ -89,10 +89,10 @@ def sync(hass: HomeAssistant, entry_id: str, want: dict[str, dict[str, str]], sh
 BANK_FOREIGN = "bank_foreign"
 
 
-def sync_bank(hass: HomeAssistant, entry_id: str, want: dict[str, str] | None, shown: dict[str, dict[str, str]]) -> None:
+def sync_bank(hass: HomeAssistant, entry_id: str, want: dict[str, str] | None, shown: dict[str, dict[str, str]], plant: str = "") -> None:
     """The note that the balcony battery was set by someone else and the control waits: there
     while it waits, gone once the user takes over again or switches the control off."""
-    issue_id = f"{entry_id}_{BANK_FOREIGN}"
+    issue_id = _issue_id(entry_id, BANK_FOREIGN, plant)
     if want is not None:
         if shown.get(BANK_FOREIGN) != want:
             ir.async_create_issue(
@@ -112,11 +112,11 @@ def remove_all(hass: HomeAssistant, entry_id: str) -> None:
 
 
 def remove_boxes(hass: HomeAssistant, entry_id: str, keep: set[str]) -> None:
-    """The notes of further wallboxes not in ``keep``: one removed from the settings takes its own along."""
+    """The notes of further wallboxes and balcony plants not in ``keep``: one removed from the settings takes its own along."""
     head = f"{entry_id}_"
     for domain, issue_id in list(ir.async_get(hass).issues):
         if domain != DOMAIN or not issue_id.startswith(head):
             continue
         box, _, key = issue_id[len(head):].partition("_")
-        if key in ISSUES and box.startswith("wb") and box not in keep:
+        if ((key in ISSUES and box.startswith("wb")) or (key == BANK_FOREIGN and box.startswith("bk"))) and box not in keep:
             ir.async_delete_issue(hass, DOMAIN, issue_id)

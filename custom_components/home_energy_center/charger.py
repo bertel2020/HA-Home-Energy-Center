@@ -34,18 +34,19 @@ PHASE_PAUSE_S = 600.0  # at least this long between two switches
 
 
 def available_w(ev_w: float | None, grid_w: float | None, battery_w: float | None, battery_helps: bool = False,
-                bank_w: float | None = None, bank_helps: bool = False) -> float | None:
+                bank_w: float | None = None, bank_helps: bool = False,
+                more: list[tuple[float, bool]] | None = None) -> float | None:
     """Power the car could take without grid import: what it takes now plus the export.
 
     grid: + import, - export; battery: + discharge, - charge. A home battery that discharges would
     only move its charge into the car, so that counts against the car. When the battery may help
     (full enough), its discharge no longer counts against the car and what it charges with counts
-    for the car: the car goes first.
+    for the car: the car goes first. ``more``: (power, may help) of every further storage.
     """
     if grid_w is None:
         return None
     out = (ev_w or 0.0) - grid_w
-    for w, helps in ((battery_w or 0.0, battery_helps), (bank_w or 0.0, bank_helps)):
+    for w, helps in ((battery_w or 0.0, battery_helps), (bank_w or 0.0, bank_helps), *(more or [])):
         out += -min(0.0, w) if helps else -max(0.0, w)
     return out
 

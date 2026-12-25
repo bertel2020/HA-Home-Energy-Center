@@ -98,6 +98,19 @@ def to_watts(value: float | None, unit: str | None, invert: bool = False) -> flo
 
 
 @dataclass(slots=True)
+class Cell:
+    """A storage beside the first home battery and the first balcony storage."""
+
+    id: str
+    w: float | None  # as ``Inputs.battery``, or for a balcony storage as ``Inputs.bank``
+    soc: float | None = None
+    balcony: bool = False
+    pv: str | None = None  # a balcony storage's modules, the key in ``Inputs.pv``
+    charge: float | None = None  # its counters, as ``Inputs.battery_charge`` and so on
+    discharge: float | None = None
+
+
+@dataclass(slots=True)
 class Inputs:
     """Normalised readings. None means unavailable or stale."""
 
@@ -127,6 +140,26 @@ class Inputs:
     # Past hours only: the power of the PV systems whose part in ``pv`` came from their yield counter.
     # Where the counter puts the house below zero (coarse, or late), that hour takes these instead.
     pv_power: dict[str, float] | None = None
+    # Further home batteries and balcony storages.
+    more: list[Cell] = field(default_factory=list)
+
+    def homes(self) -> list[tuple[float | None, float | None]]:
+        """(power, charge level) of every home battery."""
+        return [(self.battery, self.battery_soc), *((c.w, c.soc) for c in self.more if not c.balcony)]
+
+    def banks(self) -> list[tuple[float | None, float | None, str | None]]:
+        """(power, charge level, modules) of every balcony storage."""
+        return [(self.bank, self.bank_soc, self.bank_pv), *((c.w, c.soc, c.pv) for c in self.more if c.balcony)]
+
+
+@dataclass(slots=True)
+class Flow:
+    """One storage's net flow (W): what goes into its cells, what comes out, and of the first what
+    comes straight from its own modules."""
+
+    charge: float
+    discharge: float
+    dc: float = 0.0
 
 
 @dataclass(slots=True)
@@ -172,6 +205,8 @@ class Snapshot:
     # None: the same as the net values.
     battery_in: float | None = None
     battery_out: float | None = None
+    # With further storages each one's own flow: "battery" and "balcony" the first ones, else by id.
+    flows: dict[str, Flow] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if self.battery_in is None:
@@ -181,7 +216,20 @@ class Snapshot:
 
     def as_dict(self) -> dict[str, Any]:
         """Return a JSON-serialisable dict."""
-        return asdict(self)
+        out = asdict(self)
+        if not self.flows:
+            del out["flows"]
+        return out
+
+    def flow_of(self, key: str) -> Flow:
+        """One storage's flow; alone, the home battery is what the balcony storage is not."""
+        if key in self.flows:
+            return self.flows[key]
+        if key == "balcony":
+            return Flow(self.bank_charge, self.bank_discharge, self.bank_dc)
+        if key == "battery":
+            return Flow(self.battery_charge - self.bank_charge, self.battery_discharge - self.bank_discharge)
+        return Flow(0.0, 0.0)
 
 
 def _clean(value: float | None) -> float:
@@ -201,6 +249,7 @@ class _Storage:
     gross_in: float
     gross_out: float
     metered: bool  # a net value came from counters, not from the power
+    flows: dict[str, Flow] = field(default_factory=dict)  # each one's, with further storages
 
 
 def _storage(inputs: Inputs, own: float, counters: bool) -> _Storage:
@@ -219,11 +268,41 @@ def _storage(inputs: Inputs, own: float, counters: bool) -> _Storage:
     bank_charge, bank_discharge = max(0.0, -bank), max(0.0, bank)
     home_in, home_out = (inputs.battery_charge, inputs.battery_discharge) if home_pair else (max(0.0, -home), max(0.0, home))
     bank_in, bank_out = (inputs.bank_charge, inputs.bank_discharge) if bank_pair else (bank_charge, bank_discharge)
-    return _Storage(
+    out = _Storage(
         battery=home + bank, charge=max(0.0, -home) + bank_charge, discharge=max(0.0, home) + bank_discharge,
         bank_charge=bank_charge, bank_discharge=bank_discharge, bank_dc=bank_dc,
         gross_in=home_in + bank_in, gross_out=home_out + bank_out, metered=home_pair or ac_counted,
     )
+    if inputs.more:
+        out.flows = {"battery": Flow(max(0.0, -home), max(0.0, home)), "balcony": Flow(bank_charge, bank_discharge, bank_dc)}
+    for cell in inputs.more:
+        _add_cell(out, inputs, cell, counters)
+    return out
+
+
+def _add_cell(out: _Storage, inputs: Inputs, cell: Cell, counters: bool) -> None:
+    """A further storage, reckoned as the first one of its kind, on top of the sums."""
+    pair = counters and cell.charge is not None and cell.discharge is not None
+    if cell.balcony:
+        own = _clean(inputs.pv.get(cell.pv)) if cell.pv else 0.0
+        counted = pair and cell.w is None
+        ac = cell.discharge - cell.charge + own if counted else cell.w or 0.0
+        net, dc = ac - own, max(0.0, own - max(0.0, ac))
+    else:
+        counted, dc = pair, 0.0
+        net = cell.discharge - cell.charge if pair else cell.w or 0.0
+    charge, discharge = max(0.0, -net), max(0.0, net)
+    out.flows[cell.id] = Flow(charge, discharge, dc)
+    out.battery += net
+    out.charge += charge
+    out.discharge += discharge
+    if cell.balcony:
+        out.bank_charge += charge
+        out.bank_discharge += discharge
+        out.bank_dc += dc
+    out.gross_in += cell.charge if pair else charge
+    out.gross_out += cell.discharge if pair else discharge
+    out.metered = out.metered or counted
 
 
 def _grid_flows(inputs: Inputs, grid: float, estimated: bool, pv_total: float, discharge: float) -> tuple[float, float]:
@@ -288,7 +367,7 @@ def _compute(inputs: Inputs) -> tuple[Snapshot, float | None]:
                 consumers_measured=consumers_measured, rest=None, mix=None,
                 self_sufficiency=None, estimated=True, plausibility_delta=None,
                 warnings=warnings, bank_charge=st.bank_charge, bank_discharge=st.bank_discharge, bank_dc=st.bank_dc,
-                battery_in=st.gross_in, battery_out=st.gross_out,
+                battery_in=st.gross_in, battery_out=st.gross_out, flows=st.flows,
             ), None
         # Fallback: estimate the grid from the measured house load.
         grid = inputs.house_meter - pv_total - st.battery
@@ -354,7 +433,7 @@ def _compute(inputs: Inputs) -> tuple[Snapshot, float | None]:
         bank_charge=bank_charge, bank_discharge=bank_discharge, bank_dc=bank_dc,
         pv_to_grid=pv_to_grid, battery_to_grid=battery_to_grid,
         battery_to_house=discharge_to_house, grid_to_house=grid_to_house,
-        battery_in=st.gross_in, battery_out=st.gross_out,
+        battery_in=st.gross_in, battery_out=st.gross_out, flows=st.flows,
     ), balance
 
 

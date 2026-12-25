@@ -24,7 +24,7 @@ from .gridfee import GridFee
 from .history import METER_ROLES, Series, _hours, _inputs_at, _meter_roles, _pv_at, _power_ids, _sources_at, _totals, async_statistics, ev_boxes_at, price_function
 from .longterm import SUMS, View, async_own_starts, has_sources, merge, month_start
 from .model import GUARD_WARNINGS, compute
-from .roles import all_pv, bank_power
+from .roles import all_pv, bank_power, homes, plants
 from .source import Source, Supply
 from .rates import RateAt, Tariffs
 from .tariff import MONTH_H
@@ -35,19 +35,18 @@ PriceAt = Callable[[datetime], float | None]
 
 
 def _capacity(conf: dict[str, Any]) -> float:
-    """The storage's capacity in kWh, 0 when it is not given."""
+    """The home batteries' capacity in kWh, 0 when it is not given."""
     try:
-        return max(0.0, float(conf.get(CONF_BATTERY_CAPACITY) or 0))
+        return sum(max(0.0, float(x.get(CONF_BATTERY_CAPACITY) or 0)) for x in homes(conf))
     except (TypeError, ValueError):
         return 0.0
 
 
 def _all_counted(conf: dict[str, Any]) -> bool:
     """Every storage there is has both its counters: their sign cannot be the wrong way round."""
-    storages = [(CONF_BATTERY_CHARGE_ENERGY, CONF_BATTERY_DISCHARGE_ENERGY)] if conf.get(CONF_BATTERY_POWER) else []
-    if bank_power(conf):
-        storages.append((CONF_BALCONY_CHARGE_ENERGY, CONF_BALCONY_DISCHARGE_ENERGY))
-    return bool(storages) and all(conf.get(a) and conf.get(b) for a, b in storages)
+    storages = [(x, CONF_BATTERY_CHARGE_ENERGY, CONF_BATTERY_DISCHARGE_ENERGY) for x in homes(conf) if x.get(CONF_BATTERY_POWER)]
+    storages += [(x, CONF_BALCONY_CHARGE_ENERGY, CONF_BALCONY_DISCHARGE_ENERGY) for x in plants(conf) if bank_power(x)]
+    return bool(storages) and all(x.get(a) and x.get(b) for x, a, b in storages)
 
 
 def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end: datetime,
@@ -78,12 +77,14 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
         hours += 1
         from_power += bool(roles and _sources_at(roles, means, t))
         guard += bool(GUARD_WARNINGS.intersection(snap.warnings))
-        home_pair = inp.battery_charge is not None and inp.battery_discharge is not None
-        bank_pair = inp.bank_charge is not None and inp.bank_discharge is not None
-        if not (home_pair and bank_pair):
+        counted = {"battery": inp.battery_charge is not None and inp.battery_discharge is not None,
+                   "balcony": inp.bank_charge is not None and inp.bank_discharge is not None,
+                   **{c.id: c.charge is not None and c.discharge is not None for c in inp.more}}
+        if not all(counted.values()):
             sign["hours"] += 1
-            sign["in"] += (0.0 if home_pair else max(0.0, snap.battery_charge - snap.bank_charge)) + (0.0 if bank_pair else snap.bank_charge)
-            sign["out"] += (0.0 if home_pair else max(0.0, snap.battery_discharge - snap.bank_discharge)) + (0.0 if bank_pair else snap.bank_discharge)
+            flows = [snap.flow_of(k) for k, pair in counted.items() if not pair]
+            sign["in"] += sum(max(0.0, f.charge) for f in flows)
+            sign["out"] += sum(max(0.0, f.discharge) for f in flows)
         price, real = price_at(t) or 0.0, known(t)
         est_hours += not real
         kwh = lambda w: w / 1000  # noqa: E731 - one hour at w watts
