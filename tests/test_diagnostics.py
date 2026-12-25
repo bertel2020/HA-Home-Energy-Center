@@ -76,7 +76,8 @@ async def test_the_tariff_section_names_source_and_coverage(hass: HomeAssistant,
 async def test_the_panel_gets_the_same_file(hass: HomeAssistant, hass_ws_client) -> None:
     entry = await _entry(hass)
     hass.config_entries.async_update_entry(entry, options={
-        **DATA, "ev_notify": "notify.jane_phone", "report_notify": "notify.jane_phone", "ev_weather": "weather.smallville"})
+        **DATA, "ev_notify": "notify.jane_phone", "report_notify": "notify.jane_phone", "ev_weather": "weather.smallville",
+        "appliances": ["sensor.washer"], "appliance_setup": {"sensor.washer": {"notify": "notify.jane_phone"}}})
     await hass.async_block_till_done()
     ws = await hass_ws_client(hass)
     await ws.send_json_auto_id({"type": "home_energy_center/diagnostics"})
@@ -85,6 +86,7 @@ async def test_the_panel_gets_the_same_file(hass: HomeAssistant, hass_ws_client)
     got = got["result"]
     assert got["version"] and got["home_assistant"] and got["created"]
     assert got["data"]["state"] == "loaded" and got["data"]["mapping"]["grid_power"] == "sensor.grid"
+    assert got["data"]["mapping"]["appliance_setup"] == {"sensor.washer": {"notify": "**REDACTED**"}}
     assert "schedule" in got["data"] and "jane" not in str(got) and "smallville" not in str(got)
 
 
