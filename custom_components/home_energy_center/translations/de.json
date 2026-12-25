@@ -267,7 +267,7 @@
         }
       },
       "battery_automation": {
-        "name": "Hausakku-Automatik"
+        "name": "Stromspeicher-Automatik"
       },
       "device_automation": {
         "name": "Geräte-Automatik"

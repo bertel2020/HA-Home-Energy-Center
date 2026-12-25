@@ -168,8 +168,11 @@ export const shared = (Base) => class extends Base {
       add(0, c, text(t("hour", { h: h(r.to) }), r), at, r.from);
     };
     const hp = d.house?.heat_pump;
-    for (const hb of [d.house?.battery, ...Object.values(d.house?.batteries || {})]) if (hb?.on) auto((hb.plan || []).filter((x) => x.wh > 0).map((x) => x.t), "bat-in", (b, r) => t("next.batGrid", { b,
+    for (const x of stores.filter((y) => y.kind === "bat")) {
+      const hb = x.id ? d.house?.batteries?.[x.id] : d.house?.battery, n = x.many ? x.b.name : "";
+      if (hb?.on) auto((hb.plan || []).filter((x) => x.wh > 0).map((x) => x.t), "bat-in", (b, r) => t("next.batGrid", { b, n,
       x: this._kwh(hb.plan.filter((x) => { const k = new Date(x.t).getTime(); return k >= r.from && k < r.to; }).reduce((sum, x) => sum + x.wh, 0) / 1000, 1) }));
+    }
     if (hp?.on) auto(hp.dear, "mute", (b) => t("next.hpBlock", { b }));
     // Appliances with a start window: planned starts, ones to start by hand, the end of a run.
     const until = ms(end) + 3600e3, whenAt = (k) => {

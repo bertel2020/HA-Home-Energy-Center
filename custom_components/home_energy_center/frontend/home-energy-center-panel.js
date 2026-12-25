@@ -2288,7 +2288,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       if (tab === "auto" && !d?.ev) continue;
       out.push({ group: "pages", label: t(name), icon: uiIcon(ic, 17), run: () => this._go(tab) });
     }
-    for (const id of this._settings.pages) out.push({ group: "pages", label: pageName(t, id), keys: ["loads", "forecast", "archive"].includes(id) ? [t(`set.find.${id}`)] : [], sub: t("settings"), icon: uiIcon("gear", 17), searchOnly: true, run: () => this._go(SETTINGS_SEG, pageSeg(id)) });
+    for (const id of this._settings.pages) out.push({ group: "pages", label: pageName(t, id), keys: ["sun", "loads", "forecast", "archive"].includes(id) ? [t(`set.find.${id}`)] : [], sub: t("settings"), icon: uiIcon("gear", 17), searchOnly: true, run: () => this._go(SETTINGS_SEG, pageSeg(id)) });
     const act = (key, icon, run, extra = {}) => out.push({ group: "actions", label: t(`pal.a.${key}`), icon: uiIcon(icon, 17), run, ...extra });
     act("notices", "bell", () => this._notices(true));
     if (document.fullscreenEnabled) act("full", "expand", () => this._toggleFull());

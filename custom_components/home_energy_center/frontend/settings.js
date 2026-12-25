@@ -103,6 +103,7 @@ const isBoxKey = (k) => typeof k === "string" && k.startsWith("ev_") && k !== "e
 // are theirs, main: the first one's sensor, which its name hangs on (in names, as the first one's).
 const STORES = {
   bk: { conf: "balconies", sid: "balcony", main: "balcony_pv", own: (k) => typeof k === "string" && k.startsWith("balcony_"), max: 3 },
+  bat: { conf: "batteries", sid: "battery", main: "battery_power", own: (k) => typeof k === "string" && k.startsWith("battery_"), max: 3 },
 };
 const STORE_OF = Object.fromEntries(Object.entries(STORES).map(([kind, x]) => [x.sid, kind]));
 const UNIT_KEYS = { wb: isBoxKey, ...Object.fromEntries(Object.entries(STORES).map(([kind, x]) => [kind, x.own])) };
@@ -110,7 +111,7 @@ const unitKind = (id) => id.replace(/\d+$/, "");
 const unitKey = (id, k) => `${unitKind(id)}~${id}~${k}`;
 const UNIT_ERR = /^(wb|bk|bat)~/;
 // Roles of a storage only one of them may hold.
-const STORE_ONCE = ["balcony_output", "balcony_mode", "balcony_forecast"];
+const STORE_ONCE = ["balcony_output", "balcony_mode", "balcony_forecast", "battery_lock", "battery_grid_charge"];
 const flatten = (config) => {
   const { pv_extras: extras, consumer_meters: meters, switch_devices: switches, appliance_setup: appliances, wallboxes, ...out } = config;
   for (const [kind, x] of Object.entries(STORES)) {
@@ -264,7 +265,7 @@ const SECTIONS = [
     { id: "lock", grp: "ctl", ui: "power", keys: ["battery_lock", "battery_hold", "battery_spread"], shared: "battery_spread", opt: true },
     { id: "gridcharge", grp: "ctl", ui: "bolt", keys: ["battery_grid_charge", "battery_charge_power", "battery_charge_max_soc", "battery_spread"], shared: "battery_spread", opt: true },
   ], fields: [
-    { k: "battery_power", kind: "power", help: true, rename: true },
+    { k: "battery_power", kind: "power", help: true },
     { k: "battery_soc", kind: "soc", when: "battery_power", need: true },
     { k: "battery_charge_energy", kind: "meter", when: "battery_power", help: true },
     { k: "battery_discharge_energy", kind: "meter", when: "battery_power", help: true },
@@ -1299,7 +1300,7 @@ export class SettingsView {
     if (kind && this._units(kind).length) {
       return `<section class="card st-sec st-wb" id="sec-${s.id}" style="--c:var(--${s.color})" aria-labelledby="sh-${s.id}">${this._storeHead(s, s.id, txt, gap)}${this._foldBody(s.id, this._storeBody(s, s.id))}</section>`;
     }
-    const plant = s.id === "balcony" ? this._nameField(s, d.balcony_pv) : "";
+    const plant = kind ? this._nameField(s, d[STORES[kind].main]) : "";
     const help = t(`set.text.${s.id}`), body = `${bar}${plant}${this._sectionBody(s)}`;
     return `<section class="card st-sec" id="sec-${s.id}" style="--c:var(--${s.color})" aria-labelledby="sh-${s.id}">`
       + (many ? this._foldHead("car", title, txt, gap, help) : `<div class="st-sech">${this._headInfo(`<h3 id="sh-${s.id}">${title}</h3>`, help, t(s.id === "sun" ? "set.grp.sun" : `set.sec.${s.id}`))}<small${gap ? ' class="gap"' : ""}>${esc(txt)}</small></div>`)
@@ -1602,8 +1603,7 @@ export class SettingsView {
     const extra = tile.keys.includes("balcony_pv") && d.balcony_pv ? this._extraKeys(d.balcony_pv) : [];
     const err = [...fields.flatMap((f) => [f.k, `${f.k}_entity`]), ...extra].find((k) => this.errors[k]);
     let name = t(`set.tile.${s.id}.${tile.id}`);
-    // The battery and the car go by their own names once they have one.
-    if (tile.id === "battery") name = d.names?.[d.battery_power] || name;
+    // The car goes by its own name once it has one.
     if (tile.id === "car_soc" && d.ev_soc) name = d.names?.[d.ev_power] || this._carDevice() || name;
     // A number with a default (the surcharge) alone does not make an optional tile set up.
     if (tile.opt && !err && !tile.keys.some((k) => k !== tile.shared && FIELDS[k].def == null && FIELDS[k].t !== "bool" && this._stored(k))) return this._addTile(key, tile.add ? t(`set.tile.add.${tile.id}`) : name, this._opt(s, tile), icon);

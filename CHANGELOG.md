@@ -16,8 +16,8 @@
   - Die Prognose der Balkonmodule kommt auf Wunsch zur Summe dazu; ohne Angabe wird wie bisher nichts addiert, und die Seite fragt nach
   - „Verbraucher“, „Geräte schalten“ und „Startfenster“ sind eine Seite „Geräte“: jedes Gerät steht einmal da, mit seiner Aufgabe; alte Adressen und Einstellungen gelten weiter
   - Neu: „Reihenfolge bei Überschuss“ zeigt und ändert, wer den Sonnenstrom zuerst bekommt; sie ersetzt „Vorrang vor dem Auto“
-  - Die Schalter der Automatiken für Hausakku, Speicher, Geräte und Wärmepumpe stehen auch in den Einstellungen
-  - Hausakku, Balkonkraftwerk und Wallboxen sind gleich aufgebaut: erst messen, dann steuern
+  - Die Schalter der Automatiken für Stromspeicher, Balkonspeicher, Geräte und Wärmepumpe stehen auch in den Einstellungen
+  - Stromspeicher, Balkonkraftwerk und Wallboxen sind gleich aufgebaut: erst messen, dann steuern
   - „Auto & Wallbox“: Jede Wallbox lässt sich auf ihre Kopfzeile einklappen; dieser Browser merkt sich das
   - „Haus & Netz“ ist in „Messen“, „Grenzen“ und „Benachrichtigung“ gegliedert; die „Datenquelle der Bilanz“ steht jetzt auf der Seite „Zeitarchiv“
   - Balkonkraftwerk: Der Anzeigename steht als eigenes Feld oben auf der Seite statt im Sensorfeld der Module
@@ -26,14 +26,15 @@
 - **Einstellungen ruhiger**
   - Die Erklärtexte der Karten, Gruppen und „Hinzufügen“-Knöpfe stehen hinter einem Info-Knopf statt offen auf der Seite
 - **Karte „Geräte“ kompakter**
-  - Die Automatiken für Geräte bei Überschuss, Wärmepumpe und Hausakku haben einen Schalter neben der Überschrift statt Schild und Knopf
+  - Die Automatiken für Geräte bei Überschuss, Wärmepumpe und Stromspeicher haben einen Schalter neben der Überschrift statt Schild und Knopf
   - Auf dem Handy steht „Bereit machen“ neben dem Gerät, mit Dauer und Verbrauch in einer Zeile; woher die Angaben kommen, steht im Dialog
 - **Einheitliche Begriffe**
+  - „Stromspeicher“ statt „Hausakku“, auch beim Schalter der Automatik; seine Entitäts-ID bleibt gleich
   - „Sonnenstrom“ statt „Solarstrom“ und „PV-Erzeugung“, „Solarprognose“ statt „Sonnenprognose“, „Solarleistung“ statt „PV-Leistung“
   - „Eigener Strom“ statt „Autarkie“, „Ladestand“ statt „Füllstand“
   - Mengen heißen „Verbrauch“, „Haus“ steht nur noch für den Ort, an den der Strom fließt
   - Die Glocke, die Suche und die Einstellungen sprechen von „Meldungen“, die Datenprüfung von „Auffälligkeiten“
-  - Die Namen der Entitäten in Home Assistant bleiben unverändert
+  - Die übrigen Namen der Entitäten in Home Assistant bleiben unverändert
 - **V2: „Jetzt“ braucht weniger Höhe**
   - Der Satz, die Chips und die Kennzahlen über dem Energiefluss entfallen; Verbrauch, Netz, Photovoltaik und Speicher stehen in den Kacheln
   - Was der Strom gerade kostet oder die Einspeisung bringt, steht mit dem Anteil eigener Strom von heute unter dem Ring, jetzt auch auf dem Handy
@@ -53,7 +54,7 @@
   - Ladevorgänge: Das Auto steht rechts neben der Überschrift statt in einer eigenen Zeile
   - Der CSV-Export ist auch im klassischen Design ein kleiner Knopf neben „Ladungen“
 - **Bilanz: Was die Automatik getan hat**
-  - Beim Tag steht in einer Zeile, was sie wann und warum getan hat: Autos geladen, Hausakku aus dem Netz geladen, seine Ladung aufgehoben oder gesperrt, Wärmepumpe angehoben oder gesperrt, Geräte eingeschaltet
+  - Beim Tag steht in einer Zeile, was sie wann und warum getan hat: Autos geladen, Stromspeicher aus dem Netz geladen, seine Ladung aufgehoben oder gesperrt, Wärmepumpe angehoben oder gesperrt, Geräte eingeschaltet
   - Beim Auto dazu, was es gegenüber sofortigem Laden gespart oder mehr gekostet hat
   - Ladungen erscheinen auch rückwirkend, alles andere ab diesem Update und für die letzten 62 Tage
 - **Bilanz: Vergleich an den Kacheln**
@@ -76,11 +77,11 @@
   - Eine eigene Prognose der Balkonmodule fehlte in der Summe für morgen; jetzt lässt sie sich dazuzählen, auch bei einem Balkonkraftwerk ohne Speicher
   - Die Schalter der Wärmepumpe und weiterer Wallboxen werden nicht mehr für andere Aufgaben angeboten
   - „Grün“ bei Geräten braucht den CO₂-Sensor: Fehlt er, steht es jetzt dabei; einrichten lässt er sich auch ohne Wallbox
-- **Hausakku: Laden und Aufheben werden zusammen geplant**
+- **Stromspeicher: Laden und Aufheben werden zusammen geplant**
   - Darf der Akku seine Ladung aufheben, lädt er in den günstigsten Stunden und nicht erst direkt vor den teuren
   - Ohne Aufheben (Schalter aus oder keine Sperre eingerichtet) bleibt der Plan wie bisher
 - **„Als Nächstes“**
-  - Nennt auch das Netzladen des Hausakkus und die Sperrstunden der Wärmepumpe
+  - Nennt auch das Netzladen des Stromspeichers und die Sperrstunden der Wärmepumpe
   - Sonnenüberschuss endet mit seiner letzten Stunde, nicht mehr nach 24 Stunden
 - **Geräte mit Startfenster: Tipp und „Bereit machen“ passen zusammen**
   - Der Dialog bietet die sonnigsten Stunden aus dem Tipp als Wahl an („mit Sonne (morgen 10–13 Uhr)“) und plant dann genau dort
@@ -126,8 +127,12 @@
   - Speicher mit ausgeschalteter Automatik regeln selbst; was sie liefern, zählt für die anderen als gegeben
   - Prognose: eigene Quelle je Anlage, die Summe zählt jede einmal; Ladeplan und Aussicht rechnen je Speicher
   - „Jetzt“ zeigt jede Anlage als eigene Kachel, „Planen“ jeden Speicher mit eigener Kurve und Steuerung, dazu Meldungen, Suche und CSV-Export
+- **Mehrere Stromspeicher**
+  - Bis zu drei weitere unter Einstellungen, Photovoltaik & Stromspeicher; jeder hat seine eigene Karte mit Namen, Sensoren und Automatik
+  - Sperren und Netzladen plant das Home Energy Center je Speicher; Prognose und Bilanz rechnen mit allen
+  - „Jetzt“ und „Planen“ zeigen jeden Speicher einzeln, dazu Meldungen, Suche und CSV-Export
 - **Mehrere Wallboxen**: bis zu drei weitere unter Einstellungen, Auto & Wallbox, jede mit eigenem Auto, Abfahrtsplan, Strategie, Ladezielen, Ladungen und Regelung
-  - Sonne, Lastgrenze und §14a-Drosselung teilen sie sich in ihrer Reihenfolge; eine Wallbox, die jemand anderes steuert, zählt als Hausverbrauch. Geschaltete Geräte, Wärmepumpe und Hausakku sehen alle Autos
+  - Sonne, Lastgrenze und §14a-Drosselung teilen sie sich in ihrer Reihenfolge; eine Wallbox, die jemand anderes steuert, zählt als Hausverbrauch. Geschaltete Geräte, Wärmepumpe und Stromspeicher sehen alle Autos
   - Prognose, Zeitachse, Bilanz und Wochenbericht rechnen mit allen Autos
   - Panel: Umschalter im Reiter Auto, je Wallbox eine Kachel in Jetzt und eine Spur in Planen, deren Name in den Reiter Auto führt; Protokoll und Ladungen je Wallbox
   - Entitäten je weiterer Wallbox auf einem eigenen Gerät; die der ersten behalten ihre IDs. Befehle der WebSocket-API nennen die Wallbox mit `box`
@@ -143,17 +148,17 @@
   - Je Gerät ein Zustands- und ein Startzeit-Sensor, die Taste *Bereit machen* und das Ereignis `home_energy_center_appliance`
   - Nachrichten an eine Notify-Entität, die Home-Assistant-App auf dem Handy (mit Sprung in den Reiter Planen) oder die Benachrichtigungen in Home Assistant: jetzt starten, Start fehlgeschlagen, fertig mit kWh
   - Im Reiter Planen die Karte „Geräte“, geplante Starts in „Als Nächstes“ und je Gerät eine Spur unter der Vorschau „Heute und morgen“; der Tipp für große Geräte entfällt, solange alle geplant sind
-  - An einem Tag mit geplantem Lauf rechnet die Hausprognose mit dem Lauf statt mit dem üblichen Verbrauch des Geräts; Hausakku, Netz und Kosten der Vorschau rechnen damit
+  - An einem Tag mit geplantem Lauf rechnet die Hausprognose mit dem Lauf statt mit dem üblichen Verbrauch des Geräts; Stromspeicher, Netz und Kosten der Vorschau rechnen damit
   - Dashboard-Karte: neue Ansicht `appliances` mit denselben Knöpfen und demselben Dialog, auch als Reiter
 - **Netzentgelt nach Uhrzeit (§14a EnWG, Modul 3)**: Arbeitspreise für Hoch-, Standard- und Niedertarif, Zeitfenster, Quartale und „Gilt ab“ unter Einstellungen, Tarif
   - Der Unterschied zum Standard kommt je Viertelstunde auf den Strompreis: Preis von jetzt, Kostenzähler, Bilanz, Verlauf, Vorschau und Tarifvergleich
-  - Auch ein fester Tarif ändert sich damit nach der Uhrzeit: Auto, Netzladen des Hausakkus und Geräte planen in den Niedertarif
+  - Auch ein fester Tarif ändert sich damit nach der Uhrzeit: Auto, Netzladen des Stromspeichers und Geräte planen in den Niedertarif
   - Die Prüfung lehnt überlappende Zeitfenster, Fenster ohne Länge und fehlende Preise ab
 - **Wochenbericht**: jeden Montag ab 8 Uhr eine Nachricht über die letzte Woche an eine Notify-Entität oder die Home-Assistant-App (Tipp öffnet die Bilanz); einzurichten unter Einstellungen, Haus & Netz
   - Hausverbrauch und Anteil aus Sonne und Akku, Sonnenstrom, Kosten und Ersparnis, das Laden des eigenen Autos mit Sonnenanteil und Kosten, die Läufe der Geräte mit Startfenster und die Stunden, in denen die Wärmepumpe angehoben oder gesperrt war
   - War Home Assistant am Montag aus, kommt er bis Dienstagabend nach; der erste Bericht kommt am Montag nach dem Einrichten
   - Neue Aktion `home_energy_center.send_report` schickt ihn sofort
-- **Hausakku für teure Stunden aufheben**: neue Option unter Einstellungen, Hausakku (braucht „Entladen sperren“). In günstigen Stunden sperrt das Home Energy Center das Entladen, wenn der Akku sonst für die teuren Stunden danach nicht reicht und jede aufgehobene kWh mindestens die Mindestersparnis bringt; geplant mit Sonne und Hausverbrauch der Vorschau und dem geplanten Netzladen, einmal gesperrt für den Rest der Stunde. Das Panel sagt, ab wann der Strom gebraucht wird
+- **Stromspeicher für teure Stunden aufheben**: neue Option unter Einstellungen, Stromspeicher (braucht „Entladen sperren“). In günstigen Stunden sperrt das Home Energy Center das Entladen, wenn der Akku sonst für die teuren Stunden danach nicht reicht und jede aufgehobene kWh mindestens die Mindestersparnis bringt; geplant mit Sonne und Hausverbrauch der Vorschau und dem geplanten Netzladen, einmal gesperrt für den Rest der Stunde. Das Panel sagt, ab wann der Strom gebraucht wird
 - **Wärmepumpe mit SG-Ready**: zwei Kontakte (Anheben, Sperren) unter Einstellungen, Geräte schalten, und die neue Wärmepumpen-Automatik (auch als Schalter-Entität)
   - Anheben bei Sonnenüberschuss nach Auto und Geräten und wahlweise in den günstigsten Stunden des Tages
   - Sperren wahlweise in den teuersten Stunden (höchstens 2 am Stück) und während der §14a-Drosselung
@@ -162,14 +167,14 @@
   - Im Reiter Planen Zustand und Grund, dazu eine Spur unter der Vorschau: gesperrt, angehoben (günstig oder Sonne) und eingeschaltet, heute und morgen
 - **Drosselung durch den Netzbetreiber (§14a EnWG)**: Steuersignal und erlaubte Leistung (Standard 4,2 kW) unter Einstellungen, Netz
   - Solange gedrosselt wird, lädt das Auto mit höchstens dieser Leistung aus dem Netz, Sonnenstrom kommt dazu; reicht es nicht für den kleinsten Strom, hält die Ladung an
-  - Der Hausakku lädt in der Zeit nicht aus dem Netz
+  - Der Stromspeicher lädt in der Zeit nicht aus dem Netz
   - Im Reiter Auto der Hinweis „Netzbetreiber drosselt seit …“, im Protokoll Beginn und Ende, an der Ladung der Vermerk *gedrosselt*
   - Ohne eigene Wallbox-Steuerung zeigt das Panel die Drosselung nur an
 - **Karte fürs Dashboard** (`custom:home-energy-center-card`): Energie jetzt, Auto, Heute bisher oder Als Nächstes, mit denselben Sätzen wie im Panel; ein Tipp öffnet die passende Seite
   - Die Auto-Ansicht hat die Kacheln *Aus*, *Intelligent* und *Sofort* (umschalten nur Admins, beim ersten Mal mit Rückfrage)
   - Baukasten: mehrere Ansichten als Reiter in einer Karte, jedes Teil einzeln ausblendbar, Quellen wählbar, Reiter und Quellen im Editor per Ziehen sortierbar; dazu zwei kleine Ansichten, nur der Satz zur Lage oder ein einzelner Wert (PV, Balkonkraftwerk, Akku, Netz, Auto) als Kachel
   - Die Integration trägt die Karte selbst als Dashboard-Ressource ein und hält den Eintrag aktuell, so ist sie auch direkt nach einem Neustart da; Editor im Dashboard, Farben aus dem Thema, schmale Spalten zeigen nur das Nötigste
-- **Zähler in der Bilanz**: Für Hausakku (Laden, Entladen), Balkonspeicher (Laden, Entladen) und die Ertragszähler der PV-Anlagen rechnet die Bilanz mit dem Energiezähler statt mit dem Leistungssensor, wie schon beim Netz; auch Auto und Verbraucher mit Zähler
+- **Zähler in der Bilanz**: Für Stromspeicher (Laden, Entladen), Balkonspeicher (Laden, Entladen) und die Ertragszähler der PV-Anlagen rechnet die Bilanz mit dem Energiezähler statt mit dem Leistungssensor, wie schon beim Netz; auch Auto und Verbraucher mit Zähler
   - Akku- und Speicherzähler gelten nur als Paar und nur mit gesetzter Leistung, und ein Zähler darf nur in einer Rolle stehen
   - Laden und Entladen in derselben Stunde zählen getrennt, die Zuordnung von Sonne, Akku und Netz bleibt je Speicher netto
   - Ein Zähler, der in einer Stunde nicht zur übrigen Bilanz passt, wird für diese Stunde durch die Leistung ersetzt; das Panel nennt die Stunden
@@ -193,8 +198,8 @@
   - V2: Umbrechende Namen der Kennzahlen stehen linksbündig, die Werte auf einer Linie
 - **Auto-Karte ohne Überschuss**: statt leerer Balken und einer großen „0,0 kW“ steht dort eine Zeile mit Überschuss und Startschwelle
 - **Verbrauchsprognose nach Werktag und Wochenende**: Ein Werktag rechnet mit dem Mittel der letzten 7 Werktage, ein Wochenendtag mit dem der letzten 7 Wochenend- und Feiertage, aus den letzten 4 Wochen. Solange von einer Art weniger als 3 Tage da sind, bleibt es beim Mittel der letzten 7 Tage. Ein Sensor der Integration Workday unter Einstellungen, Haus & Netz, „Feiertage“ lässt auch Feiertage als frei zählen. Die Temperatur-Korrektur vergleicht mit denselben Tagen. Der Hinweis zur Vorschau nennt, wie weit der Verbrauch der letzten 7 Tage neben der Prognose lag, nachgerechnet aus den Tagen davor, und wie weit ohne die Trennung
-- **Prognose des Hausakkus**: Sie rechnet mit dem, was die Hausakku-Automatik vorhat: In den geplanten Stunden fürs Netzladen lädt der Akku aus dem Netz, und solange *Für teure Stunden aufheben* ihn hält, gibt er nichts ab; Ladestand, Netzbezug und Kosten der Vorschau folgen dem
-- **Reiter Planen neu geordnet**: oben der Satz zu Sonne und Preis mit der wichtigsten Empfehlung darunter (weitere zum Aufklappen), dann „Heute und morgen“, dann die Geräte, zuletzt Hausakku und Balkonspeicher nebeneinander. In „Heute und morgen“ zeigt eine neue Spur, wann der Hausakku aus dem Netz lädt; die Kacheln der Autos entfallen, ihre Spuren führen mit einem Tipp auf den Namen in den Reiter Auto. Geräte bei Überschuss und Wärmepumpe stehen als Abschnitte in der Karte „Geräte“. Die zugeklappte Steuerung des Hausakkus nennt die Energie des geplanten Netzladens
+- **Prognose des Stromspeichers**: Sie rechnet mit dem, was die Stromspeicher-Automatik vorhat: In den geplanten Stunden fürs Netzladen lädt der Akku aus dem Netz, und solange *Für teure Stunden aufheben* ihn hält, gibt er nichts ab; Ladestand, Netzbezug und Kosten der Vorschau folgen dem
+- **Reiter Planen neu geordnet**: oben der Satz zu Sonne und Preis mit der wichtigsten Empfehlung darunter (weitere zum Aufklappen), dann „Heute und morgen“, dann die Geräte, zuletzt Stromspeicher und Balkonspeicher nebeneinander. In „Heute und morgen“ zeigt eine neue Spur, wann der Stromspeicher aus dem Netz lädt; die Kacheln der Autos entfallen, ihre Spuren führen mit einem Tipp auf den Namen in den Reiter Auto. Geräte bei Überschuss und Wärmepumpe stehen als Abschnitte in der Karte „Geräte“. Die zugeklappte Steuerung des Stromspeichers nennt die Energie des geplanten Netzladens
 - CSV der Ladungen mit der Spalte `throttled` (1: der Netzbetreiber hat die Ladung gedrosselt)
 - **Dialog *Bereit machen***: über den Sonnenbalken je Viertelstunde bis zur Frist liegt jetzt der Strompreis als Linie, mit höchstem und niedrigstem Preis und einer Legende (Sonne, Lauf, Strompreis); bei einem Preis, der sich nicht ändert, bleibt es bei den Balken
 - **Vorschau „Heute und morgen“**: Die Beschriftungen der Spuren für Auto und Geräte weichen einander, dem Spurnamen und der Abfahrt aus (erst auf die andere Seite ihres Blocks, dann dahinter); was auf einem schmalen Bildschirm nirgends Platz hat, bleibt weg statt zu überlappen. Die Abfahrtsmarke in der Auto-Spur war durch eine Regel des Reiters Auto unsichtbar und ist wieder da
