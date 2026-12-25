@@ -119,8 +119,8 @@ button.vr{cursor:pointer}button.vr:hover{background:color-mix(in srgb,var(--surf
 #car:not(.cmp) .xtabs,.per .view{background:var(--surface-alt);border:0;border-radius:13px;padding:4px}
 #car:not(.cmp) .xtab[aria-selected=true],.per .view button[aria-pressed=true]{color:var(--accent);border:0;background:var(--surface);border-radius:10px}
 #car:not(.cmp) .xtab{border:0}.per .view{border:1px solid var(--rule)}
-.set .st-grid{gap:12px}.set .st-sec button[data-tile]{box-shadow:none;border-radius:13px;background:var(--surface-alt)}
-.set .st-sec button[data-tile]:hover{border-color:var(--accent)}
+.set .st-grid{gap:12px}.set .st-sec button[data-tile]:not(.st-row,.btn){box-shadow:none;border-radius:13px;background:var(--surface-alt)}
+.set .st-sec button[data-tile]:not(.st-row,.btn):hover{border-color:var(--accent)}
 :where(.vbutton,.vmetric):focus-visible{outline:2px solid var(--accent)}.vmetric:focus-visible{outline-offset:-2px}
 @container(max-width:719px){.hflow{grid-template-columns:minmax(0,1fr) auto;gap:8px}.hflow .hhub{display:grid;width:97px;height:97px}.hflow>div:last-child{grid-column:1/-1}.hflow .hfr{min-height:36px}.hflow .hfr .sp{width:22%}}
 @media(max-width:760px){:host{--r:15px}header{padding-inline:5px 12px}.brand svg{width:28px;height:28px}.bnav .nl{font-size:12px}.card.flow,.card:not(.flow),.ht{padding:13px}

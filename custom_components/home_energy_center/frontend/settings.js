@@ -7,6 +7,7 @@ const { esc, info, uiIcon, morph } = await import(new URL(`./ui.js${new URL(impo
 const { getCurrency, clockText } = await import(new URL(`./i18n.js${new URL(import.meta.url).search}`, import.meta.url));
 const { ArchiveCard, ARCHIVE_STYLE } = await import(new URL(`./archive.js${new URL(import.meta.url).search}`, import.meta.url));
 const { ABOUT_STYLE, aboutPage } = await import(new URL(`./about.js${new URL(import.meta.url).search}`, import.meta.url));
+const { DevicesPage, DEVICES_STYLE } = await import(new URL(`./devices.js${new URL(import.meta.url).search}`, import.meta.url));
 const { ForecastTile, FORECAST_STYLE } = await import(new URL(`./forecast.js${new URL(import.meta.url).search}`, import.meta.url));
 
 // Fees are in Home Assistant's currency; the price units (ct/kWh) stay as they are.
@@ -73,7 +74,7 @@ const SWX = {
   sensor: { kind: "power", help: true },
 };
 // The roles of one switch each: an entity may serve in one of them only.
-const SWITCH_ROLES = ["ev_enable", "battery_lock", "battery_grid_charge"];
+const SWITCH_ROLES = ["ev_enable", "battery_lock", "battery_grid_charge", "hp_block", "hp_boost"];
 const swKey = (field, id) => `sw~${field}~${id}`;
 const swField = (field, id) => { const k = swKey(field, id); return (FIELDS[k] ??= { ...SWX[field], k, tk: `swx_${field}`, sw: id, section: "switched" }); };
 // An appliance with a start window, by its power sensor; in the draft as ap~field~sensor, saved as appliance_setup.
@@ -188,6 +189,8 @@ const KINDS = {
   w: (id, st) => setting(id) && POWER_UNITS.includes(unitOf(st)),
   pct: (id, st) => setting(id) && unitOf(st) === "%",
   // What a storage gives the home, as a number that can be set; a forecast of solar yield.
+  // A listed device that has no other task: the one that measures the heat pump.
+  hpdev: () => true,
   onoff: (id) => /^(switch|input_boolean)\./.test(id) && !own(id),
   lock: (id, st) => (/^(switch|input_boolean)\./.test(id) || (/^(number|input_number)\./.test(id) && POWER_UNITS.includes(unitOf(st)))) && !own(id),
   outnum: (id, st) => /^(number|input_number)\./.test(id) && POWER_UNITS.includes(unitOf(st)) && !own(id),
@@ -213,8 +216,6 @@ const SECTIONS = [
     { id: "source", ui: "history", keys: ["balance_source", "za_entry"] },
     { id: "limit", ui: "power", keys: ["grid_limit_kw", "grid_current", "grid_fuse_a"], opt: true, any: true },
     { id: "throttle", ui: "power", keys: ["grid_throttle", "grid_throttle_kw"], opt: true },
-    { id: "weather", ui: "thermo", keys: ["ev_weather"], opt: true },
-    { id: "workday", ui: "clock", keys: ["workday"], opt: true },
     { id: "report", ui: "bell", keys: ["report_notify"], opt: true },
   ], fields: [
     { k: "grid_power", kind: "power", req: true, help: true },
@@ -222,8 +223,6 @@ const SECTIONS = [
     { k: "grid_import_energy", kind: "meter", when: "grid_power", help: true },
     { k: "grid_export_energy", kind: "meter", when: "grid_power", help: true },
     { k: "house_power", kind: "power", help: true },
-    { k: "ev_weather", kind: "temp", help: true }, // for the load forecast, snow on the modules and the car in the cold
-    { k: "workday", kind: "workday", help: true }, // holidays count as free days in the load forecast
     { k: "grid_limit_kw", t: "num", unit: "kW", min: 1, max: 200, step: 0.1, help: true },
     { k: "grid_current", kind: "amps", multi: true, max: 3, needs: "grid_fuse_a", help: true },
     { k: "grid_fuse_a", t: "num", unit: "A", min: 1, max: 80, step: 1, needs: "grid_current", help: true },
@@ -239,14 +238,15 @@ const SECTIONS = [
   { id: "sun", color: "pv", list: "pv_power", fields: [
     { k: "pv_power", kind: "power", multi: true, help: true },
   ] },
-  // into: no card of its own, it is a part of the card of that section ("Photovoltaik & Akku").
-  { id: "battery", color: "bat-in", into: "sun", tiles: [
-    { id: "battery", ui: "battery", start: true, keys: ["battery_power", "battery_invert", "battery_fault", "battery_temp"] },
-    { id: "soc", ui: "level", keys: ["battery_soc"] },
-    { id: "charged", ui: "balance", keys: ["battery_charge_energy"] },
-    { id: "discharged", ui: "balance", keys: ["battery_discharge_energy"] },
-    { id: "capacity", ui: "sliders", keys: ["battery_capacity", "battery_reserve", "battery_max_discharge", "battery_soc_limit", "battery_efficiency"], sub: "battery_reserve" },
-    { id: "control", ui: "power", keys: ["battery_lock", "battery_hold", "battery_grid_charge", "battery_charge_power", "battery_charge_max_soc", "battery_spread"], opt: true, any: true },
+  // into: no page of its own, its card stands on the page of that section.
+  { id: "battery", color: "bat-in", into: "sun", groups: ["meas", "spec", "ctl"], tiles: [
+    { id: "battery", grp: "meas", ui: "battery", start: true, keys: ["battery_power", "battery_invert", "battery_fault", "battery_temp"] },
+    { id: "soc", grp: "meas", ui: "level", keys: ["battery_soc"] },
+    { id: "meters", grp: "meas", ui: "balance", keys: ["battery_charge_energy", "battery_discharge_energy"], any: true },
+    { id: "capacity", grp: "spec", ui: "sliders", keys: ["battery_capacity", "battery_reserve", "battery_max_discharge", "battery_soc_limit", "battery_efficiency"], sub: "battery_reserve" },
+    // shared: the saving asked for belongs to both; it is no reason to be set up and stays when one is removed.
+    { id: "lock", grp: "ctl", ui: "power", keys: ["battery_lock", "battery_hold", "battery_spread"], shared: "battery_spread", opt: true },
+    { id: "gridcharge", grp: "ctl", ui: "bolt", keys: ["battery_grid_charge", "battery_charge_power", "battery_charge_max_soc", "battery_spread"], shared: "battery_spread", opt: true },
   ], fields: [
     { k: "battery_power", kind: "power", help: true, rename: true },
     { k: "battery_soc", kind: "soc", when: "battery_power", need: true },
@@ -268,15 +268,14 @@ const SECTIONS = [
     { k: "battery_spread", t: "num", unit: "ct/kWh", min: 0, max: 200, step: 0.5, def: 5, when: ["battery_grid_charge", "battery_hold"], help: true },
   ] },
   // The modules make it a balcony plant; what its storage gives the home makes it one with a storage.
-  // The headings only show once both parts have tiles: the modules, and the storage with what belongs to it.
-  { id: "balcony", color: "pv", groups: ["mods", "store"], tiles: [
+  // The headings only show once there is more than the modules.
+  { id: "balcony", color: "pv", groups: ["mods", "bmeas", "spec", "ctl"], tiles: [
     { id: "modules", grp: "mods", icon: "balcony", start: true, keys: ["balcony_pv"] },
-    { id: "storage", grp: "store", ui: "battery", add: true, keys: ["balcony_power", "balcony_invert", "balcony_fault", "balcony_temp"], opt: true },
-    { id: "soc", grp: "store", ui: "level", keys: ["balcony_soc"] },
-    { id: "charged", grp: "store", ui: "balance", keys: ["balcony_charge_energy"] },
-    { id: "discharged", grp: "store", ui: "balance", keys: ["balcony_discharge_energy"] },
-    { id: "capacity", grp: "store", ui: "sliders", keys: ["balcony_capacity", "balcony_reserve", "balcony_max_discharge", "balcony_max_soc", "balcony_efficiency"], sub: "balcony_reserve" },
-    { id: "control", grp: "store", ui: "power", keys: ["balcony_output", "balcony_mode", "balcony_sun"], opt: true },
+    { id: "storage", grp: "bmeas", ui: "battery", add: true, keys: ["balcony_power", "balcony_invert", "balcony_fault", "balcony_temp"], opt: true },
+    { id: "soc", grp: "bmeas", ui: "level", keys: ["balcony_soc"] },
+    { id: "meters", grp: "bmeas", ui: "balance", keys: ["balcony_charge_energy", "balcony_discharge_energy"], any: true },
+    { id: "capacity", grp: "spec", ui: "sliders", keys: ["balcony_capacity", "balcony_reserve", "balcony_max_discharge", "balcony_max_soc", "balcony_efficiency"], sub: "balcony_reserve" },
+    { id: "control", grp: "ctl", ui: "power", keys: ["balcony_output", "balcony_mode", "balcony_sun"], opt: true },
   ], fields: [
     { k: "balcony_pv", kind: "power", help: true, rename: true },
     { k: "balcony_power", kind: "power", when: "balcony_pv", help: true },
@@ -293,21 +292,31 @@ const SECTIONS = [
     { k: "balcony_efficiency", t: "num", unit: "%", min: 30, max: 100, step: 1, when: "balcony_power", help: true, ent: "pct", adv: true },
     { k: "balcony_output", kind: "outnum", when: "balcony_power", help: true },
     { k: "balcony_mode", kind: "mode", when: "balcony_output", help: true },
-    { k: "balcony_sun", kind: "sun", when: "balcony_output", help: true },
+    { k: "balcony_sun", kind: "sun", when: "balcony_output", help: true, adv: true },
   ] },
-  { id: "car", color: "ev", groups: ["box", "car", "ctl", "more"], tiles: [
+  // What the forecast is made of: the sun per system (forecast.js) and what else is known ahead.
+  { id: "forecast", color: "pv", groups: ["fcsun", "fcload", "fcgrid"], tiles: [
+    { id: "weather", grp: "fcload", ui: "thermo", keys: ["ev_weather"], opt: true },
+    { id: "workday", grp: "fcload", ui: "plan", keys: ["workday"], opt: true },
+    { id: "co2", grp: "fcgrid", ui: "leaf", keys: ["ev_co2"], opt: true },
+  ], fields: [
+    { k: "ev_weather", kind: "temp", help: true }, // for the load forecast, snow on the modules and the car in the cold
+    { k: "workday", kind: "workday", help: true }, // holidays count as free days in the load forecast
+    { k: "ev_co2", kind: "sensor", help: true }, // how clean the grid power is: for the car and the appliances
+  ] },
+  { id: "car", color: "ev", groups: ["box", "car", "ctl", "fail", "more"], tiles: [
     { id: "power", grp: "box", ui: "bolt", start: true, keys: ["ev_power", "ev_energy", "ev_mode_entity", "ev_max_kw", "ev_min_pv_kw"] },
     { id: "connected", grp: "box", ui: "plug", keys: ["ev_connected"] },
     { id: "car_soc", grp: "car", ui: "car", keys: ["ev_soc", "ev_soc_more", "ev_car_plugged", "ev_refresh"] },
     { id: "car_batt", grp: "car", ui: "battery", keys: ["ev_capacity", "ev_consumption", "ev_odometer", "ev_cold_sensor"], sub: "ev_consumption" },
     { id: "limit", grp: "car", ui: "target", keys: ["ev_car_limit", "ev_car_limit_write"] },
     { id: "current", grp: "ctl", ui: "sliders", keys: ["ev_current", "ev_min_current", "ev_max_current"] },
-    { id: "startstop", grp: "ctl", ui: "power", keys: ["ev_enable", "ev_disable", "ev_enabled_state", "ev_start_delay", "ev_stop_delay", "ev_on_stop"] },
+    { id: "startstop", grp: "ctl", ui: "power", keys: ["ev_enable", "ev_disable", "ev_enabled_state", "ev_start_delay", "ev_stop_delay"] },
     { id: "phases", grp: "ctl", ui: "phases", keys: ["ev_phase_switch", "ev_phases"], any: true },
-    { id: "safety", grp: "ctl", ui: "warn", keys: ["ev_failsafe", "ev_fault", "ev_status"], opt: true, any: true },
+    { id: "faults", grp: "fail", ui: "warn", keys: ["ev_fault", "ev_status"], opt: true, any: true },
+    { id: "fallback", grp: "fail", ui: "pause", keys: ["ev_on_stop", "ev_failsafe"] },
     { id: "calendar", grp: "more", ui: "plan", keys: ["ev_calendar"], opt: true },
     { id: "notify", grp: "more", ui: "bell", keys: ["ev_notify"], opt: true },
-    { id: "co2", grp: "more", ui: "leaf", keys: ["ev_co2"], opt: true },
   ], fields: [
     // The wallbox: what it measures and whether a car is in.
     { k: "ev_power", kind: "power" }, // its name is the car's: set at the charge level
@@ -345,19 +354,18 @@ const SECTIONS = [
     { k: "ev_odometer", kind: "odo", when: "ev_power", help: true },
     { k: "ev_cold_sensor", t: "bool", when: "ev_weather", also: "ev_power", help: true },
     { k: "ev_calendar", kind: "calendar", when: "ev_power", help: true },
-    { k: "ev_co2", kind: "sensor", when: "ev_power", help: true }, // how clean the grid power is; only charging the car uses it
     { k: "ev_notify", kind: "notify", when: "ev_power", help: true },
   ] },
   { id: "loads", color: "ret", list: "consumers", fields: [
     { k: "consumers", kind: "power", multi: true, help: true },
   ] },
-  { id: "switched", color: "ret", list: "switched", fields: [
+  // What is done with a device: one page with the measured ones, see devices.js.
+  { id: "switched", color: "ret", into: "loads", list: "switched", fields: [
     { k: "switched", kind: "onoff", multi: true, help: true },
   ] },
-  // Heat pump with SG-Ready: a part of the card "Geräte schalten".
-  { id: "heatpump", color: "ret", into: "switched", tiles: [
-    { id: "heatpump", ui: "thermo", keys: ["hp_boost", "hp_block", "hp_sun", "hp_power", "hp_cheap_h", "hp_dear_h", "hp_throttle", "hp_force_w", "hp_force_h"], opt: true, any: true },
-  ], fields: [
+  // Heat pump with SG-Ready.
+  { id: "heatpump", color: "ret", into: "loads", fields: [
+    { k: "hp_device", kind: "hpdev", help: true },
     { k: "hp_boost", kind: "onoff", help: true },
     { k: "hp_block", kind: "onoff", help: true },
     { k: "hp_sun", t: "bool", when: "hp_boost", help: true },
@@ -369,7 +377,7 @@ const SECTIONS = [
     { k: "hp_force_w", t: "num", unit: "W", min: 0, max: 50000, step: 100, def: 0, whenAll: ["hp_block", "hp_boost"], help: true },
     { k: "hp_force_h", t: "num", unit: "h", min: 0, max: 6, step: 1, def: 0, whenAll: ["hp_block", "hp_boost"], help: true },
   ] },
-  { id: "appliances", color: "ret", list: "appliances", fields: [
+  { id: "appliances", color: "ret", into: "loads", list: "appliances", fields: [
     { k: "appliances", kind: "power", multi: true, help: true },
   ] },
   { id: "tariff", color: "faint", groups: ["own", "cmp"], tiles: [
@@ -395,12 +403,12 @@ const SECTIONS = [
     { k: "offer_base_fee", t: "num", unit: "€", min: 0, max: 100, step: 0.01, help: true },
   ] },
 ];
-// The cards of the page; the sections that go into another one share its card.
+// The sections with a page; the others stand on the page of the one they go into.
 const CARDS = SECTIONS.filter((s) => !s.into);
 // The pages behind the gear: address, and the group each stands in. "integration" is only a link.
 const PAGES = [
-  ["energy", [["grid", "haus"], ["sun", "pv"], ["balcony", "balkon"], ["tariff", "tarif"]]],
-  ["devices", [["car", "auto"], ["loads", "verbraucher"], ["switched", "schalten"], ["appliances", "startfenster"]]],
+  ["energy", [["grid", "haus"], ["sun", "pv"], ["balcony", "balkon"], ["forecast", "prognose"], ["tariff", "tarif"]]],
+  ["devices", [["car", "auto"], ["loads", "geraete"]]],
   ["app", [["look", "darstellung"], ["archive", "zeitarchiv"], ["integration"], ["help", "hilfe"]]],
 ];
 export const SETTINGS_SEG = "einstellungen";
@@ -409,7 +417,9 @@ const PAGE_IDS = Object.keys(PATHS);
 const EVERYONE = ["look", "help"]; // the rest is for admins
 // The address of a page, or of the section inside another one's (the battery is on the sun's).
 export const pageSeg = (id) => { const p = PATHS[SECTIONS.find((s) => s.id === id)?.into || id]; return p ? `${SETTINGS_SEG}/${p}` : SETTINGS_SEG; };
-export const segPage = (seg) => PAGE_IDS.find((id) => pageSeg(id) === seg) || "";
+// Addresses from before the devices shared a page, in bookmarks and dashboards.
+const MOVED = { verbraucher: "loads", schalten: "loads", startfenster: "loads" };
+export const segPage = (seg) => PAGE_IDS.find((id) => pageSeg(id) === seg) || (seg.startsWith(`${SETTINGS_SEG}/`) && MOVED[seg.slice(SETTINGS_SEG.length + 1)]) || "";
 export const pageName = (t, id) => (id === "archive" ? "Zeitarchiv" : t(CARDS.some((s) => s.id === id) ? `set.sec.${id}` : `set.page.${id}`));
 // Power roles that feed the balance: one sensor may hold only one of them.
 const METER_KEYS = ["grid_import_energy", "grid_export_energy", "battery_charge_energy", "battery_discharge_energy", "balcony_charge_energy", "balcony_discharge_energy"];
@@ -421,9 +431,12 @@ const FIELDS = Object.fromEntries(SECTIONS.flatMap((s) => s.fields.filter((f) =>
   ...(f.ent ? [[`${f.k}_entity`, { k: `${f.k}_entity`, kind: f.ent, of: f.k, when: f.when, adv: f.adv, section: s.id }]] : [])])));
 
 // Not an entity but entries of forecast integrations: its tile and dialog are in forecast.js.
-FIELDS.forecast_sources = { k: "forecast_sources", multi: true, section: "sun" };
-// The forecast of the balcony modules is one entity, picked from the same dialog style (tile "balcony|fc").
-FIELDS.balcony_forecast = { k: "balcony_forecast", kind: "fcast", section: "balcony", when: "balcony_power" };
+FIELDS.forecast_sources = { k: "forecast_sources", multi: true, section: "forecast" };
+// The forecast of the balcony modules is one entity, picked in the same style (tile "forecast|bank").
+FIELDS.balcony_forecast = { k: "balcony_forecast", kind: "fcast", section: "forecast", when: "balcony_pv" };
+FIELDS.balcony_forecast_in = { k: "balcony_forecast_in", t: "seg", opts: ["own", "total"], section: "forecast", when: "balcony_forecast" };
+// The switch a device gets for its task (devices.js): picked here, kept in switched.
+FIELDS.dv_switch = { k: "dv_switch", tk: "swx_switch", kind: "onoff", section: "loads" };
 
 export const SETTINGS_STYLE = `
 .set{max-width:880px;margin:0 auto;display:grid;gap:16px}
@@ -673,7 +686,7 @@ dialog.set-dlg::backdrop{background:rgba(0,0,0,.35)}
 .savebar .btn:not(.primary):hover{background:rgba(127,127,127,.25)}
 .set .ro{padding:16px 18px;color:var(--mute)}
 @media(prefers-reduced-motion:reduce){.sw i,.sw i::after{transition:none}}
-${ARCHIVE_STYLE}${ABOUT_STYLE}${FORECAST_STYLE}`;
+${ARCHIVE_STYLE}${ABOUT_STYLE}${FORECAST_STYLE}${DEVICES_STYLE}`;
 
 export class SettingsView {
   /**
@@ -698,7 +711,8 @@ export class SettingsView {
     this.modal.className = "set-dlg";
     host.replaceChildren(this.page, this.modal);
     this.archive = new ArchiveCard(ctx, host);
-    this.forecast = new ForecastTile(ctx, () => this.draft?.forecast_sources || [], () => (this.draft?.balcony_pv && this.draft?.balcony_power ? this.draft.balcony_forecast : null));
+    this.forecast = new ForecastTile(ctx, this);
+    this.devices = new DevicesPage(this, { SWX, APX, FIELDS, sw: swField, ap: apField, cm: cmField });
     // Esc cancels, like the close button; a browser that closes on its own does the same.
     // "Advanced" stays as the user left it while the dialog redraws.
     this.modal.addEventListener("toggle", (e) => { if (this.dlg && e.target.matches?.("details.adv")) this.dlg.advOpen = e.target.open; }, true);
@@ -762,6 +776,27 @@ export class SettingsView {
     return this._draft?.[wbKey(id, "name")]?.trim() || this.t("set.wb.default", { n: list.indexOf(id) + 2 });
   }
 
+  // The cards of a page.
+  _cards(s) {
+    const own = s.id === "loads" ? (this.devices.orderShown() || this._autos("devices", "heat_pump") ? this._orderCard() : "") : s.id === "car" ? this._boxSections() : SECTIONS.filter((x) => x.into === s.id).map((x) => this._section(x)).join("");
+    return this._section(s) + own;
+  }
+
+  _orderCard() {
+    const t = this.t;
+    return `<section class="card st-sec" id="sec-order" style="--c:var(--ret)" aria-labelledby="sh-order"><div class="st-sech"><h3 id="sh-order">${esc(t("set.dv.order"))}</h3></div>`
+      + (this.devices.orderShown() ? `<p>${esc(t("set.dv.orderText"))}</p>${this.devices.orderBody()}` : "") + `${this._autos("devices", "heat_pump")}</section>`;
+  }
+
+  // The automations' switches: they take effect at once, also in the panel, and wait for no saving.
+  _autos(...keys) {
+    const t = this.t, on = this.ctx.autos();
+    return keys.filter((k) => on[k] != null).map((k) => `<div class="st-auto"><span id="au-${k}">${esc(t(`set.auto.${k}`))}<small>${esc(t(`set.auto.${k}.${on[k] ? "on" : "off"}`))}</small></span><button type="button" class="sw" role="switch" aria-checked="${!!on[k]}" data-auto="${k}" aria-labelledby="au-${k}"><i></i></button></div>`).join("");
+  }
+
+  // The error of a field in words.
+  _err(k) { return errText(this.t, this.errors[k], FIELDS[k]); }
+
   // The further wallboxes' cards, after the first one's, and the way to add one.
   _boxSections() {
     const d = this._draft, list = d.wb_list || [], t = this.t;
@@ -775,7 +810,7 @@ export class SettingsView {
       const [txt, gap] = this._sum(car);
       const body = this._sectionBody(car).replaceAll('data-tile="car|', `data-tile="car@${id}|`);
       return `<section class="card st-sec st-wb" id="sec-car-${id}" style="--c:var(--ev)" aria-labelledby="sh-car-${id}">`
-        + `<div class="st-sech"><h3 id="sh-car-${id}">${esc(this._wbName(id))}</h3><small${gap ? ' class="gap"' : ""}>${esc(txt)}</small></div>`
+        + `<div class="st-sech"><h3 id="sh-car-${id}">${i + 2}. <span>${esc(this._wbName(id))}</span></h3><small${gap ? ' class="gap"' : ""}>${esc(txt)}</small></div>`
         + `<div class="st-wbbar"><label class="num nm"><input data-wbname="${id}" value="${esc(this._draft[wbKey(id, "name")] || "")}" placeholder="${esc(t("set.wb.default", { n: i + 2 }))}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(t("set.wb.name"))}"></label>`
         + (i > 0 ? `<button type="button" class="btn" data-act="wb-up" data-id="${id}">${uiIcon("chev", 16)}${esc(t("set.wb.up"))}</button>` : "")
         + `<button type="button" class="btn st-rm" data-act="wb-rm" data-id="${id}">${esc(t("set.wb.remove"))}</button></div>`
@@ -935,7 +970,7 @@ export class SettingsView {
     const t = this.t, title = `<h2>${esc(t("settings"))}</h2>`;
     if (!this._admin) return `${title}<p>${esc(t("set.adminOnly"))}</p>`;
     if (!this.draft) return title;
-    const gaps = SECTIONS.map((s) => [s, this._sum(s)]).filter(([, [, gap]]) => gap).map(([s, [txt]]) => `${t(`set.sec.${s.id}`)}: ${txt}`);
+    const gaps = SECTIONS.map((s) => [s, this._sum(s)]).filter(([, [, gap]]) => gap).map(([s, [txt]]) => `${t(`set.sec.${["sun", "loads"].includes(s.into) && s.id !== "battery" ? s.into : s.id}`)}: ${txt}`);
     return `${title}<p${gaps.length ? ' class="gap"' : ""}>${esc(gaps.length ? t("set.status.gaps", { list: gaps.join("; ") }) : t("set.status.ok"))}</p>`;
   }
 
@@ -956,6 +991,7 @@ export class SettingsView {
   // [text, gap] of a page: the sections sharing it, the gap first, else what is set up.
   _pageSum(s) {
     const sums = [s, ...SECTIONS.filter((x) => x.into === s.id)].map((x) => this._sum(x)), none = this.t("set.sum.optional");
+    if (s.id === "loads") return sums.find(([, g]) => g) || [this.devices.sum() || this.t("set.none"), false];
     if (s.id === "car") for (const id of this._draft.wb_list || []) sums.push(this._as(id, () => this._sum(s)));
     const gap = sums.find(([, g]) => g);
     if (gap) return gap;
@@ -975,6 +1011,8 @@ export class SettingsView {
 
   // Called with every update of the panel: another page in the address is drawn and starts at its top.
   sync() {
+    const autos = JSON.stringify(this.ctx.autos());
+    if (this._autoSeen !== autos) { this._autoSeen = autos; this._refresh(); }
     const was = this._shownPage, at = this._at;
     if (was == null || was === at || !this.page.querySelector(".stn")) return;
     const inside = this.page.contains(this.host.getRootNode().activeElement);
@@ -1019,18 +1057,13 @@ export class SettingsView {
     if (!this.draft || this.dlg || this.busy || !this.page.querySelector(".stn")) return;
     morph(this.page.querySelector(".intro"), this._intro());
     morph(this.page.querySelector(".stn"), this._nav());
+    const s = CARDS.find((x) => x.id === this._open);
+    if (!s) return;
     const box = document.createElement("template");
-    for (const s of CARDS) {
-      const el = this.page.querySelector(`#sec-${s.id}`);
-      if (!el) continue;
-      box.innerHTML = this._section(s);
-      morph(el, box.content.firstElementChild.innerHTML);
-    }
-    for (const id of this.draft.wb_list || []) {
-      const el = this.page.querySelector(`#sec-car-${id}`);
-      if (!el) continue;
-      box.innerHTML = this._boxSection(id);
-      morph(el, box.content.firstElementChild.innerHTML);
+    box.innerHTML = this._cards(s);
+    for (const card of box.content.children) {
+      const el = card.id && this.page.querySelector(`#${card.id}`);
+      if (el) morph(el, card.innerHTML);
     }
   }
 
@@ -1062,7 +1095,7 @@ export class SettingsView {
     const h = this.page, t = this.t, at = this._at, open = this._open, s = CARDS.find((x) => x.id === open);
     const note = (text) => `<div class="card ro">${esc(text)}</div>`;
     let body = "";
-    if (s) body = this.loadError ? note(t("set.loadFail", { e: this.loadError })) : !this.draft ? note(t("set.loading")) : this._section(s) + (s.id === "car" ? this._boxSections() : "");
+    if (s) body = this.loadError ? note(t("set.loadFail", { e: this.loadError })) : !this.draft ? note(t("set.loading")) : this._cards(s);
     else if (open === "help") body = aboutPage(t, this.ctx.logo, [this._version && t("ab.version", { v: this._version }), this.hass?.config?.version && `Home Assistant ${this.hass.config.version}`], this._admin);
     const bar = this.draft && (this.dirty || this.busy);
     h.innerHTML = `<div class="set">
@@ -1081,28 +1114,28 @@ export class SettingsView {
   // The tiles of one section.
   _sectionBody(s) {
     const t = this.t;
-    if (s.id === "loads") return this._loads(s);
+    if (s.id === "loads") return this.devices.body();
     if (s.list) {
-      return `<div class="st-grid">${(this.draft[s.list] || []).map((id) => this._deviceTile(s, id)).join("")}${this._addTile(`${s.id}|+`, t(`set.tile.add.${s.list}`), t(s.list === "switched" ? "set.tile.pickSwitch" : "set.tile.pick"))}${s.id === "sun" && (this.draft.pv_power?.length || this.draft.balcony_pv) ? this.forecast.tile(!this.draft.pv_power?.length) : ""}${(s.tiles || []).map((x) => this._tile(s, x)).join("")}</div>`;
+      return `<div class="st-grid">${(this.draft[s.list] || []).map((id) => this._deviceTile(s, id)).join("")}${this._addTile(`${s.id}|+`, t(`set.tile.add.${s.list}`), t("set.tile.pick"))}</div>`;
     }
-    const groups = (s.groups || [null]).map((g) => {
-      // The storage's own forecast belongs to its modules.
-      const bank = g === "mods" && s.id === "balcony" && this.draft.balcony_pv && this.draft.balcony_power ? this.forecast.bankTile(this.errors.balcony_forecast) : "";
-      return [g, s.tiles.filter((x) => !g || x.grp === g).map((x) => this._tile(s, x)).join("") + bank];
-    }).filter(([, tiles]) => tiles);
+    if (!s.groups) return `<div class="st-grid">${s.tiles.map((x) => this._tile(s, x)).join("")}</div>`;
+    const groups = s.groups.map((g) => {
+      const tiles = s.tiles.filter((x) => x.grp === g).map((x) => this._tile(s, x)).join("");
+      return [g, g === "fcsun" ? this.forecast.rows() : tiles && `<div class="st-grid">${tiles}</div>`];
+    }).filter(([, html]) => html);
+    const auto = s.id === "battery" ? this._autos("battery") : s.id === "balcony" ? this._autos("bank") : "";
     // A single part needs no heading (the balcony without a storage).
-    return groups.map(([g, tiles]) => `${g && (s.id !== "balcony" || groups.length > 1) ? `<h4>${esc(t(`set.grp.${g}`))}</h4>${this._maybe(`set.gtext.${s.id}.${g}`) ? `<p class="st-gp">${esc(t(`set.gtext.${s.id}.${g}`))}</p>` : ""}` : ""}<div class="st-grid">${tiles}</div>`).join("");
+    return groups.map(([g, html]) => `${groups.length > 1 ? `<h4>${esc(t(`set.grp.${g}`))}</h4>${this._maybe(`set.gtext.${s.id}.${g}`) ? `<p class="st-gp">${esc(t(`set.gtext.${s.id}.${g}`))}</p>` : ""}` : ""}${html}`).join("") + auto;
   }
 
   _section(s) {
-    const t = this.t, parts = SECTIONS.filter((x) => x.into === s.id), [txt, gap] = s.id === "car" ? this._sum(s) : this._pageSum(s);
-    // A card with a part of its own names its first part too, as the balcony card does.
-    const body = (parts.length ? `<h4>${esc(t(`set.grp.${s.id}`))}</h4>` : "") + this._sectionBody(s) + parts.map((x) => `<h4>${esc(t(`set.grp.${x.id}`))}</h4><p class="st-gp">${esc(t(`set.text.${x.id}`))}</p><div class="st-part" style="--c:var(--${x.color})">${this._sectionBody(x)}</div>`).join("");
+    const t = this.t, d = this.draft, [txt, gap] = s.id === "loads" ? this._pageSum(s) : this._sum(s), many = s.id === "car" && !!d.ev_power;
+    const title = many ? `1. <span>${esc(d.names?.[d.ev_power] || this._carPh())}</span>` : esc(t(s.id === "sun" ? "set.grp.sun" : `set.sec.${s.id}`));
+    // The first wallbox has the head of the others; its name is the car's, as everywhere in the panel.
+    const bar = many ? `<div class="st-wbbar"><label class="num nm"><input data-nm="${esc(d.ev_power)}" value="${esc(d.names?.[d.ev_power] || "")}" placeholder="${esc(this._carPh())}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(t("set.f.ev_name"))}"></label></div>` : "";
     return `<section class="card st-sec" id="sec-${s.id}" style="--c:var(--${s.color})" aria-labelledby="sh-${s.id}">`
-      + `<div class="st-sech"><h3 id="sh-${s.id}">${esc(t(`set.sec.${s.id}`))}</h3><small${gap ? ' class="gap"' : ""}>${esc(txt)}</small>`
-      + (s.id === "loads" && (this.draft.consumers || []).length ? `<button type="button" class="btn st-gbtn" data-tile="loads|*" aria-haspopup="dialog">${esc(t("set.groups"))}</button>` : "")
-      + "</div>"
-      + `<p>${esc(t(`set.text.${s.id}`))}</p>${body}</section>`;
+      + `<div class="st-sech"><h3 id="sh-${s.id}">${title}</h3><small${gap ? ' class="gap"' : ""}>${esc(txt)}</small></div>`
+      + `${bar}<p>${esc(t(`set.text.${s.id}`))}</p>${this._sectionBody(s)}</section>`;
   }
 
   // ---------- groups of devices ----------
@@ -1151,21 +1184,17 @@ export class SettingsView {
       .filter((g) => g.ids.length > 1);
   }
 
-  // The device cards, under their groups once there are any.
-  _loads(s) {
-    const t = this.t, ids = this.draft.consumers || [], add = this._addTile(`${s.id}|+`, t(`set.tile.add.${s.list}`), t("set.tile.pick"));
-    const grid = (list, more = "") => `<div class="st-grid">${list.map((id) => this._deviceTile(s, id)).join("")}${more}</div>`;
-    if (!this._groups().length) {
-      const sug = ids.length > 2 && !localStorage.getItem(GROUP_HIDE_KEY) ? this._suggestedGroups() : [];
-      return (sug.length ? `<div class="st-gsug"><span><b>${esc(t("set.g.sugTitle"))}</b>${esc(t("set.g.sugText", { list: sug.map((g) => `${g.name} (${t("set.sum.devices", { n: g.ids.length })})`).join(", ") }))}</span>`
-        + `<span class="acts"><button type="button" class="btn" data-act="g-hide">${esc(t("set.g.sugNo"))}</button><button type="button" class="btn primary" data-act="g-sug">${esc(t("set.g.sugYes"))}</button></span></div>` : "")
-        + grid(ids, add);
-    }
-    const head = (name, list, icon, gid) => `<div class="st-gh">${icon ? this.ctx.icon(icon) : ""}<h4>${esc(name)}</h4><span class="n">${list.length}</span><span class="s">${esc(this._groupSum(list))}</span>`
-      + (gid ? `<button type="button" class="ib" data-tile="loads|g:${esc(gid)}" aria-haspopup="dialog" aria-label="${esc(t("set.g.edit", { n: name }))}">${uiIcon("pen", 16)}</button>` : "") + "</div>";
-    const loose = ids.filter((id) => !this._groupOf(id));
-    return this._groups().map((g) => head(g.name, this._members(g.id), g.icon || "plug", g.id) + (this._members(g.id).length ? grid(this._members(g.id)) : `<p class="st-gempty">${esc(t("set.g.empty"))}</p>`)).join("")
-      + head(t("grp.none"), loose, null, null) + grid(loose, add);
+  // While there are no groups yet: the ones the symbols suggest.
+  _groupHint(ids) {
+    const t = this.t, sug = ids.length > 2 && !localStorage.getItem(GROUP_HIDE_KEY) ? this._suggestedGroups() : [];
+    return sug.length ? `<div class="st-gsug"><span><b>${esc(t("set.g.sugTitle"))}</b>${esc(t("set.g.sugText", { list: sug.map((g) => `${g.name} (${t("set.sum.devices", { n: g.ids.length })})`).join(", ") }))}</span>`
+      + `<span class="acts"><button type="button" class="btn" data-act="g-hide">${esc(t("set.g.sugNo"))}</button><button type="button" class="btn primary" data-act="g-sug">${esc(t("set.g.sugYes"))}</button></span></div>` : "";
+  }
+
+  // The heading of a group in the list, with what it draws.
+  _groupHead(name, list, icon, gid, n = list.length) {
+    return `<div class="st-gh">${icon ? this.ctx.icon(icon) : ""}<h4>${esc(name)}</h4><span class="n">${n}</span><span class="s">${esc(this._groupSum(list))}</span>`
+      + (gid ? `<button type="button" class="ib" data-tile="loads|g:${esc(gid)}" aria-haspopup="dialog" aria-label="${esc(this.t("set.g.edit", { n: name }))}">${uiIcon("pen", 16)}</button>` : "") + "</div>";
   }
 
   // What the devices of a group draw now, and their kWh where every one of them has a counter.
@@ -1325,7 +1354,25 @@ export class SettingsView {
   }
 
   // The fields of a tile that apply right now.
-  _fields(tile) { return tile.keys.map((k) => FIELDS[k]).filter((f) => this._visible(f)); }
+  _fields(tile) { return tile.keys.filter((k) => !(tile.id === "lock" && k === tile.shared && !this.draft.battery_hold)).map((k) => FIELDS[k]).filter((f) => this._visible(f)); }
+
+  // What a tile with several fields says as a whole, instead of the reading of its first one.
+  _says(key) {
+    const d = this.draft, t = this.t, val = (k) => this._reading(k)?.val, [sid, id] = key.split("|");
+    if (id === "meters") {
+      const kwh = ["charge", "discharge"].map((x) => {
+        const st = this.hass.states[d[`${sid}_${x}_energy`]], n = Number(st?.state), f = { Wh: 0.001, kWh: 1, MWh: 1000 }[unitOf(st)];
+        return st && f && Number.isFinite(n) && st.state !== "" ? Math.round(n * f).toLocaleString(this._locale) : "–";
+      });
+      return { val: `${kwh.join(" / ")} kWh`, meta: t("set.tile.inout") };
+    }
+    if (key === "battery|lock") return { val: t("set.tile.ready"), long: true, two: true, meta: t(d.battery_hold ? "set.tile.lockHold" : "set.tile.lockCar") };
+    if (key === "battery|gridcharge") return { val: t("set.tile.gridTo", { w: val("battery_charge_power"), p: val("battery_charge_max_soc") }), long: true, two: true, meta: t("set.tile.gridFrom", { v: val("battery_spread") }) };
+    if (key === "balcony|control") return { val: t("set.tile.ready"), long: true, two: true, meta: t(d.balcony_mode ? "set.tile.outMode" : "set.tile.outOnly") };
+    if (key === "car|startstop") return { val: t("set.tile.ready"), long: true, two: true, meta: t("set.tile.delays", { a: d.ev_start_delay ?? 1, b: d.ev_stop_delay ?? 3 }) };
+    if (key === "car|fallback") return { ...this._reading("ev_on_stop"), long: true, two: true, meta: t(d.ev_failsafe ? "set.tile.failYes" : "set.tile.failNo") };
+    return null;
+  }
 
   _stored(k) { return !this._empty(k) || !this._empty(`${k}_entity`); }
 
@@ -1380,7 +1427,6 @@ export class SettingsView {
   _opt(s, tile) { return this._maybe(`set.opt.${s.id}.${tile.id}`) || this.t("set.tile.optional"); }
 
   _tile(s, tile) {
-    if (this._wbCtx && tile.id === "co2") return ""; // the grid's CO₂ is the house's
     const fields = this._fields(tile);
     if (!fields.length) return "";
     const d = this.draft, t = this.t, key = `${s.id}|${tile.id}`;
@@ -1393,15 +1439,11 @@ export class SettingsView {
     if (tile.id === "modules") name = d.names?.[d.balcony_pv] || name;
     if (tile.id === "car_soc" && d.ev_soc) name = d.names?.[d.ev_power] || this._carDevice() || name;
     // A number with a default (the surcharge) alone does not make an optional tile set up.
-    if (tile.opt && !err && !tile.keys.some((k) => FIELDS[k].def == null && this._stored(k))) return this._addTile(key, tile.add ? t(`set.tile.add.${tile.id}`) : name, this._opt(s, tile), icon);
+    if (tile.opt && !err && !tile.keys.some((k) => k !== tile.shared && FIELDS[k].def == null && FIELDS[k].t !== "bool" && this._stored(k))) return this._addTile(key, tile.add ? t(`set.tile.add.${tile.id}`) : name, this._opt(s, tile), icon);
     // The first field speaks for the tile; where any of them may (any), the first one that is set.
     const main = tile.any || tile.opt ? fields.find((f) => this._stored(f.k)) || fields.find((f) => f.def != null) || fields[0] : fields[0];
     let r = this._reading(main.k);
-    // Safeguards: what the wallbox reports now (fault, else status), and which of the three are set up.
-    if (r && key === "car|safety") {
-      const live = ["ev_fault", "ev_status"].find((k) => this._stored(k)), base = live && this._reading(live);
-      r = base ? { ...base, long: true, meta: fields.filter((f) => this._stored(f.k)).map((f) => t(`set.tile.safety.${f.k}`)).join(" · "), id: null } : { val: t("set.tile.safety.only"), long: true, meta: r.val };
-    }
+    if (r) r = this._says(key) || r;
     const gap = fields.some((f) => this._missing(f)) ? (fields.find((f) => this._missing(f)).kind ? "set.tile.pick" : "set.tile.missing") : [...fields.map((f) => f.k), ...extra].some((k) => this._gone(k)) ? "set.tile.gone" : null;
     // Nothing chosen and nothing needed: an open place, not a finished tile.
     if (!r && !err && !gap) return tile.start ? this._addTile(key, t(`set.tile.add.${tile.id}`), t("set.tile.pick")) : this._addTile(key, name, this._opt(s, tile), icon);
@@ -1414,18 +1456,16 @@ export class SettingsView {
   // A listed PV system or device as a tile of its own.
   _deviceTile(s, id) {
     // Only this list's own extras: the same sensor may be a consumer and an appliance.
-    const own = { pv_power: "pvx~", switched: "sw~", appliances: "ap~" }[s.list];
+    const own = "pvx~";
     const t = this.t, bad = this.errors[s.list] || Object.keys(this.errors).find((k) => (own && k.startsWith(own) && k.endsWith(`~${id}`)) || (s.list === "consumers" && k === cmKey(id)));
     const counted = s.list === "consumers" && this.draft[cmKey(id)] && this.draft[cmKey(id)] === this.saved?.[cmKey(id)] ? this.ctx.energy(id) : null;
     const gone = !bad && this._deviceGone(id);
-    // A switched device without its power need is never switched.
-    const bare = !bad && !gone && s.list === "switched" && this._empty(swKey("power", id));
-    // An appliance says how it is started: by its button, socket or script, or only by a note.
-    const start = s.list === "appliances" ? this.draft[apKey("start", id)] : null;
-    const how = s.list === "appliances" ? (start ? t("set.ap.startBy", { n: this._name(start) }) : t("set.ap.notify")) : id;
-    const msg = bad ? errText(t, this.errors[s.list] || this.errors[bad], FIELDS[bad]) : gone ? t("set.tile.gone") : bare ? t("set.tile.needPower") : counted ? t("set.cm.month", { v: this.ctx.kwh(counted.month, 0) }) : how;
+    // A PV system says how large it is and where its forecast comes from.
+    const peak = this.draft[pvxKey("peak_kw", id)], fc = this.forecast.data ? this.forecast.names(id) : "";
+    const how = [peak && `${Number(peak).toLocaleString(this._locale)} kWp`, fc && t("set.tile.fc", { n: fc })].filter(Boolean).join(" · ") || id;
+    const msg = bad ? errText(t, this.errors[s.list] || this.errors[bad], FIELDS[bad]) : gone ? t("set.tile.gone") : counted ? t("set.cm.month", { v: this.ctx.kwh(counted.month, 0) }) : how;
     return `<button type="button" class="st-tile${bad ? " bad" : ""}" data-tile="${esc(`${s.id}|=${id}`)}" aria-haspopup="dialog"><i></i><span class="st-body"><span class="st-head">${this.ctx.icon(this.draft.icons?.[id] || this.ctx.sym(s.list, id))}<b>${esc(this._shown(id))}</b></span>`
-      + `<span class="st-foot"><span class="st-val${counted ? " st-day" : ""}">${esc(this._val(id))}${counted ? ` <small><i>· </i>${esc(t("set.cm.today", { v: this.ctx.kwh(counted.today) }))}</small>` : ""}</span><span class="st-meta${bad ? " st-err" : gone || bare ? " st-gap" : ""}">${esc(msg)}</span></span></span></button>`;
+      + `<span class="st-foot"><span class="st-val${counted ? " st-day" : ""}">${esc(this._val(id))}${counted ? ` <small><i>· </i>${esc(t("set.cm.today", { v: this.ctx.kwh(counted.today) }))}</small>` : ""}</span><span class="st-meta${bad ? " st-err" : gone ? " st-gap" : ""}">${esc(msg)}</span></span></span></button>`;
   }
 
   _deviceGone(id) { return !this.hass.states[id] || this._extraKeys(id).some((k) => this._gone(k)); }
@@ -1448,6 +1488,10 @@ export class SettingsView {
     if (s.id === "sun") return list(n("pv_power") && t("set.sum.pv", { n: n("pv_power") }));
     if (s.id === "battery") return d.battery_power ? list(t("set.sum.bat", { x: this._reading("battery_capacity")?.val || "" }).trim(), (d.battery_charge_energy || d.battery_discharge_energy) && t("set.sum.meters")) : list();
     if (s.id === "balcony") return d.balcony_pv ? list(t(d.balcony_power ? "set.sum.storage" : "set.sum.noStorage"), d.balcony_power && this._reading("balcony_capacity")?.val, d.balcony_power && d.balcony_output && t("set.sum.ctl"), (d.balcony_charge_energy || d.balcony_discharge_energy) && t("set.sum.meters")) : list();
+    if (s.id === "forecast") {
+      if (this.forecast.data && this.forecast.bankIn() === "ask") return [t("fc.ask"), true];
+      return list((d.forecast_sources?.length || d.balcony_forecast) && t("fc.sun"), d.ev_weather && t("set.tile.forecast.weather"), d.workday && t("set.tile.forecast.workday"), d.ev_co2 && "CO₂");
+    }
     if (s.id === "car") {
       if (!d.ev_power) return list();
       return list(t("set.sum.box"), t("set.sum.car"), d.ev_current && d.ev_enable && t("set.sum.ctl"));
@@ -1469,7 +1513,7 @@ export class SettingsView {
   // the values behind it are kept for when it is added again. Required roles and bare defaults stay.
   _removal(tile) {
     if (tile.keys.some((k) => FIELDS[k].req)) return null;
-    const keys = tile.start ? tile.keys.slice(0, 1) : tile.keys;
+    const keys = tile.start ? tile.keys.slice(0, 1) : tile.keys.filter((k) => k !== tile.shared);
     if (!keys.some((k) => (FIELDS[k].def == null && !this._empty(k)) || !this._empty(`${k}_entity`))) return null;
     return tile.start ? keys : keys.flatMap((k) => (FIELDS[k].ent ? [k, `${k}_entity`] : [k]));
   }
@@ -1481,7 +1525,10 @@ export class SettingsView {
     const base = { key, s, wb: wb || null };
     if (rest === "+") return { ...base, add: true };
     if (rest === "*") return { ...base, groupList: true };
-    if (rest === "fc") return { ...base, forecast: true };
+    if (rest === "bank") return { ...base, forecast: true, bank: true };
+    if (rest.startsWith("src:")) return { ...base, forecast: true, pv: rest.slice(4) };
+    if (rest === "hp") return { ...base, device: true, id: "" };
+    if (rest.startsWith("=") && ["loads", "switched", "appliances"].includes(sid)) return { ...base, device: true, id: rest.slice(1) };
     if (rest.startsWith("g:")) return { ...base, group: rest.slice(2) };
     if (rest.startsWith("=")) return { ...base, id: rest.slice(1) };
     return { ...base, tile: s.tiles.find((x) => x.id === rest) };
@@ -1516,6 +1563,12 @@ export class SettingsView {
   _shut(keep) {
     if (!this.dlg) return;
     const { key, s, group } = this.dlg;
+    if (keep && this.dlg.device && this.devices.incomplete(this.dlg)) {
+      this.dlg.miss = true;
+      this.render();
+      this.modal.querySelector(".st-sub [data-open],[data-open]")?.focus();
+      return;
+    }
     if (keep && group && this._groups().some((g) => g.id === group)) {
       const name = this._groups().find((g) => g.id === group).name.trim();
       if (!name || this._groups().some((g) => g.id !== group && sameName(g.name, name))) {
@@ -1540,8 +1593,7 @@ export class SettingsView {
     this.q = "";
     if (this.modal.open) this.modal.close();
     this.render();
-    // A tile that lives inside another card (the battery in the sun card) has no card of its own.
-    (this.page.querySelector(`[data-tile="${CSS.escape(key)}"]`) || this.page.querySelector(`#sec-${s.into || s.id} [data-tile]`))?.focus({ preventScroll: true });
+    (this.page.querySelector(`[data-tile="${CSS.escape(key)}"]`) || this.page.querySelector(`#sec-${s.id} [data-tile]`) || this.page.querySelector(".stc [data-tile]"))?.focus({ preventScroll: true });
   }
 
   // Leaving the settings tab: a modal dialog would lock the page behind the other tab.
@@ -1573,8 +1625,11 @@ export class SettingsView {
       title = t(`set.tile.add.${d.s.list}`);
       body = `<div class="ep">${this._pop(FIELDS[d.s.list])}</div>`;
     } else if (d.forecast) {
-      title = t(d.s.id === "balcony" ? "set.f.balcony_forecast" : "fc.title");
-      body = d.s.id === "balcony" ? this.forecast.bankBody() : this.forecast.body();
+      title = t("fc.for", { n: d.bank ? this._shown(this.draft.balcony_pv) : d.pv ? this._shown(d.pv) : t("fc.all") });
+      body = d.bank ? this.forecast.bankBody() : this.forecast.body(d.pv);
+    } else if (d.device) {
+      title = this.devices.name(this.devices.find(d.id));
+      body = this.devices.dialog(d);
     } else if (d.groupList) {
       title = t("set.groups");
       body = this._groupList();
@@ -1599,7 +1654,7 @@ export class SettingsView {
     if (d.wb) title = `${this._wbName(d.wb)}: ${title}`;
     this.modal.setAttribute("aria-label", title);
     // A further wallbox goes as a whole, with the button on its card.
-    const rm = d.id ? `data-rm="${d.s.list}" data-id="${esc(d.id)}"` : d.group ? 'data-act="rm-group"' : d.tile && !(d.wb && d.tile.start) && this._removal(d.tile) ? 'data-act="rm-tile"' : "";
+    const rm = d.device ? (d.id || this.devices.hasHp ? 'data-act="dv-rm"' : "") : d.id ? `data-rm="${d.s.list}" data-id="${esc(d.id)}"` : d.group ? 'data-act="rm-group"' : d.tile && !(d.wb && d.tile.start) && this._removal(d.tile) ? 'data-act="rm-tile"' : "";
     this.modal.innerHTML = `<div class="st-dh"><h3>${esc(title)}</h3>${intro ? info(esc(intro), t("set.help", { l: title })) : ""}<button type="button" class="ib" data-dlg="cancel" aria-label="${esc(t("set.dlg.cancel"))}">${uiIcon("close", 18)}</button></div>`
       + `<div class="set st-indlg">${body}</div>`
       + `<div class="st-df">${rm ? `<button type="button" class="btn st-rm" ${rm}>${esc(t(d.group ? "set.g.delete" : d.tile?.start ? `set.dlg.remove.${d.s.id}` : "set.dlg.remove"))}</button>` : ""}`
@@ -1612,21 +1667,19 @@ export class SettingsView {
     if (ul) ul.scrollTop = list;
   }
 
-  // One PV system or device: its name, its sensor, its symbol and, for PV, what else can be told.
+  // One PV system: its name, its sensor, its symbol and what else can be told.
   _deviceFields(s, id) {
     const t = this.t, k = `swap~${s.list}~${id}`;
-    const sw = s.list === "switched";
-    FIELDS[k] = { k, tk: sw ? "swx_switch" : "sensor", kind: sw ? "onoff" : "power", swap: { list: s.list, id }, req: true, section: s.id };
-    const own = this.draft.icons?.[id], cur = own || this.ctx.sym(s.list, id);
+    FIELDS[k] = { k, tk: "sensor", kind: "power", swap: { list: s.list, id }, req: true, section: s.id };
     return `<div class="f"><span class="fl">${esc(t("set.nameLabel"))}</span><label class="num nm"><input data-nm="${esc(id)}" value="${esc(this.draft.names?.[id] || "")}" placeholder="${esc(this._name(id))}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(t("set.nameFor", { n: this._name(id) }))}"></label></div>`
-      + this._field(FIELDS[k], this.errors[s.list])
-      + (s.list === "consumers" ? this._groupField(id) + this._field(cmField(id)) : "")
-      + (s.list === "switched" ? Object.keys(SWX).map((field) => this._field(swField(field, id))).join("") : "")
-      + (s.list === "appliances" ? Object.keys(APX).filter((field) => this._visible(apField(field, id))).map((field) => this._field(apField(field, id))).join("") : "")
-      + `<div class="f" role="group" aria-label="${esc(t("set.symFor", { n: this._shown(id) }))}"><span class="fl">${esc(t("set.sym"))}</span>`
+      + this._field(FIELDS[k], this.errors[s.list]) + this._symField(id, s.list) + this._pvMore(id);
+  }
+
+  _symField(id, list) {
+    const t = this.t, own = this.draft.icons?.[id], cur = own || this.ctx.sym(list, id);
+    return `<div class="f" role="group" aria-label="${esc(t("set.symFor", { n: this._shown(id) }))}"><span class="fl">${esc(t("set.sym"))}</span>`
       + `<button type="button" class="btn symauto" data-symset="" data-id="${esc(id)}" aria-pressed="${!own}">${esc(t("set.symAuto"))}</button>`
-      + `<div class="symgrid">${this.ctx.symKeys(s.list).map((x) => `<button type="button" class="symk" data-symset="${x}" data-id="${esc(id)}" aria-pressed="${cur === x}" title="${esc(t(`sym.${x}`))}" aria-label="${esc(t(`sym.${x}`))}">${this.ctx.icon(x)}</button>`).join("")}</div></div>`
-      + (s.list === "pv_power" ? this._pvMore(id) : "");
+      + `<div class="symgrid">${this.ctx.symKeys(list).map((x) => `<button type="button" class="symk" data-symset="${x}" data-id="${esc(id)}" aria-pressed="${cur === x}" title="${esc(t(`sym.${x}`))}" aria-label="${esc(t(`sym.${x}`))}">${this.ctx.icon(x)}</button>`).join("")}</div></div>`;
   }
 
   _visible(f) {
@@ -1864,7 +1917,11 @@ export class SettingsView {
     if (this._meterRole(f.k)) for (const [k, v] of this._meterRoles()) if (k !== f.k) taken.add(v);
     // A switch does one job: a role, a device on surplus, or starting one appliance.
     const starts = () => Object.entries(this.draft).filter(([k, v]) => k.startsWith("ap~start~") && k !== f.k && v).forEach(([, v]) => taken.add(v));
-    if (f.k === "switched" || SWITCH_ROLES.includes(f.k)) { for (const k of ["switched", ...SWITCH_ROLES]) if (k !== f.k && FIELDS[k] && this._visible(FIELDS[k])) [this.draft[k]].flat().filter(Boolean).forEach((id) => taken.add(id)); starts(); }
+    const onoff = f.k === "switched" || f.k === "dv_switch" || f.swap?.list === "switched" || SWITCH_ROLES.includes(f.k);
+    if (onoff) { for (const k of ["switched", ...SWITCH_ROLES]) if (k !== f.k && FIELDS[k] && this._visible(FIELDS[k])) [this.draft[k]].flat().filter(Boolean).forEach((id) => taken.add(id)); starts(); }
+    // The other wallboxes start and stop with switches and buttons of their own.
+    if (onoff || f.kind === "apstart") for (const id of [null, ...(this._draft.wb_list || [])]) for (const k of ["ev_enable", "ev_disable"]) if (id !== (this._wbCtx || null) || k !== f.k) taken.add(this._draft[id ? wbKey(id, k) : k]);
+    if (f.kind === "hpdev") return this.devices.entries().filter((e) => e.meter && !e.ap && !e.sw && (this.draft.consumers || []).includes(e.meter)).map((e) => e.meter).filter((id) => !q || id.toLowerCase().includes(q) || this._shown(id).toLowerCase().includes(q));
     if (f.kind === "apstart") { for (const k of ["switched", ...SWITCH_ROLES, "ev_disable", "ev_refresh", "ev_phase_switch", "ev_failsafe"]) if (FIELDS[k] && this._visible(FIELDS[k])) [this.draft[k]].flat().filter(Boolean).forEach((id) => taken.add(id)); starts(); }
     if (f.dev) for (const [k, v] of Object.entries(this.draft)) if (k.startsWith("cm~") && k !== f.k) taken.add(v);
     // Another sensor for a listed system or device: nothing already listed there either.
@@ -1920,6 +1977,16 @@ export class SettingsView {
     if (!t) return;
     const d = t.dataset;
     if (d.tile) { this._show(d.tile); return; }
+    if (d.auto) { this.ctx.setAuto(d.auto, t.getAttribute("aria-checked") !== "true"); return; }
+    if (d.omove) {
+      this.devices.move(d.id, Number(d.omove));
+      this.render();
+      (this.page.querySelector(`[data-omove="${d.omove}"][data-id="${CSS.escape(d.id)}"]:not([disabled])`) || this.page.querySelector(`[data-omove][data-id="${CSS.escape(d.id)}"]:not([disabled])`))?.focus({ preventScroll: true });
+      return;
+    }
+    if (d.job) { this.devices.setTask(this.dlg, d.job); this.openKey = null; this.render(); this.modal.querySelector(`[data-job="${d.job}"]`)?.focus({ preventScroll: true }); return; }
+    if (d.act === "dv-flow") { this.devices.toggleFlow(this.dlg); this.render(); this.modal.querySelector('[data-act="dv-flow"]')?.focus({ preventScroll: true }); return; }
+    if (d.act === "dv-rm") { this.devices.remove(this.dlg); this.dlg.want = null; this.dlg.device = false; this._shut(true); return; }
     if (d.dlg === "stay") { this.dlg.ask = false; this.render(); this.modal.querySelector(".st-indlg input,.st-indlg button")?.focus(); return; }
     if (d.dlg === "cancel") { this._leaveDlg(); return; }
     if (d.dlg) { this._shut(d.dlg === "apply"); return; }
@@ -2045,6 +2112,7 @@ export class SettingsView {
     const f = FIELDS[this.openKey];
     if (!f) return;
     if (f.swap) { this._swap(f.swap, id); return; }
+    if (f.k === "dv_switch") { this.devices.pickSwitch(this.dlg, id); this.openKey = null; this.q = ""; this.render(); this.modal.querySelector(".st-sub input")?.focus(); return; }
     if (this.dlg?.add) {
       // A new system or device: on to its dialog, where Cancel still takes it back.
       this._set(f.k, [...(this.draft[f.k] || []), id]);
@@ -2066,15 +2134,20 @@ export class SettingsView {
   // Another sensor for a listed system or device: its place, name, symbol and extras move along.
   _swap({ list, id }, to) {
     const d = this.draft;
-    d[list] = d[list].map((x) => (x === id ? to : x));
+    // A measured device may be an appliance too, and stand for a switch or the heat pump: all of it moves along.
+    const lists = ["consumers", "appliances"].includes(list) ? ["consumers", "appliances"].filter((l) => d[l]?.includes(id)) : [list];
+    for (const l of lists) d[l] = d[l].map((x) => (x === id ? to : x));
+    if (d.hp_device === id && lists.includes("consumers")) d.hp_device = to;
+    for (const sw of d.switched || []) if (d[swKey("sensor", sw)] === id && lists.includes("consumers")) d[swKey("sensor", sw)] = to;
+    if (list === "pv_power" && d.forecast_of) d.forecast_of = Object.fromEntries(Object.entries(d.forecast_of).map(([e, pv]) => [e, pv.map((x) => (x === id ? to : x))]));
     for (const map of ["names", "icons", "group_of"]) if (d[map]?.[id] != null) { d[map] = { ...d[map], [to]: d[map][id] }; delete d[map][id]; }
     for (const field of Object.keys(PVX)) if (d[pvxKey(field, id)] != null) { d[pvxKey(field, to)] = d[pvxKey(field, id)]; delete d[pvxKey(field, id)]; }
     if (d[cmKey(id)] != null) { d[cmField(to).k] = d[cmKey(id)]; delete d[cmKey(id)]; }
     for (const field of Object.keys(SWX)) if (d[swKey(field, id)] != null) { d[swField(field, to).k] = d[swKey(field, id)]; delete d[swKey(field, id)]; }
-    if (list === "appliances") for (const field of Object.keys(APX)) if (d[apKey(field, id)] != null) { d[apField(field, to).k] = d[apKey(field, id)]; delete d[apKey(field, id)]; }
+    if (lists.includes("appliances")) for (const field of Object.keys(APX)) if (d[apKey(field, id)] != null) { d[apField(field, to).k] = d[apKey(field, id)]; delete d[apKey(field, id)]; }
     delete this.errors[cmKey(id)];
     delete this.errors[list];
-    this.dlg = this._target(`${this.dlg.s.id}|=${to}`);
+    this.dlg = { ...this._target(`${this.dlg.s.id}|=${this.dlg.id === id || !this.dlg.device ? to : this.dlg.id}`), was: this.dlg.was };
     this.openKey = null;
     this.q = "";
     this.render();
@@ -2086,20 +2159,20 @@ export class SettingsView {
     if (t.dataset.wbname) {
       const id = t.dataset.wbname;
       this._draft[wbKey(id, "name")] = t.value;
-      const h = this.page.querySelector(`#sh-car-${id}`);
+      const h = this.page.querySelector(`#sh-car-${id} span`);
       if (h) h.textContent = this._wbName(id);
       this._syncBar();
       return;
     }
     if (t.dataset.zaentry) { this._set(t.dataset.zaentry, t.value); this.render(); this.host.querySelector(`[data-zaentry="${t.dataset.zaentry}"]`)?.focus(); return; }
     if (t.dataset.fcb != null) {
-      this._set("balcony_forecast", t.dataset.fcb);
+      this.forecast.pickBank(t.dataset.fcb);
       this.render();
       this.modal.querySelector(`[data-fcb="${CSS.escape(t.dataset.fcb)}"]`)?.focus({ preventScroll: true });
       return;
     }
     if (t.dataset.fcs) {
-      this._set("forecast_sources", this.forecast.toggle(t.dataset.fcs, t.checked));
+      this.forecast.toggle(t.dataset.fcs, t.checked, this.dlg.pv);
       this.render();
       this.modal.querySelector(`[data-fcs="${CSS.escape(t.dataset.fcs)}"]`)?.focus({ preventScroll: true });
       return;
@@ -2125,6 +2198,8 @@ export class SettingsView {
       const nm = { ...(this.draft.names || {}) }, v = t.value.trim();
       if (v) nm[t.dataset.nm] = v; else delete nm[t.dataset.nm];
       this._set("names", Object.keys(nm).length ? nm : null);
+      const h = !this.dlg && t.dataset.nm === this.draft.ev_power && this.page.querySelector("#sh-car span");
+      if (h) h.textContent = v || this._carPh();
       this._syncBar();
       return;
     }
@@ -2192,8 +2267,8 @@ export class SettingsView {
   _firstBad() {
     const box = document.createElement("template");
     for (const s of [...CARDS].sort((a, b) => (b.id === this._open) - (a.id === this._open))) {
-      box.innerHTML = this._as(null, () => this._section(s) + (s.id === "car" ? this._boxSections() : ""));
-      const el = box.content.querySelector(".st-tile.bad");
+      box.innerHTML = this._as(null, () => this._cards(s));
+      const el = box.content.querySelector(".bad[data-tile]");
       if (el) return { page: s.id, tile: el.dataset.tile };
     }
     return null;
@@ -2226,6 +2301,13 @@ export class SettingsView {
       if (Object.keys(x).length) setup[id] = x;
     }
     if (Object.keys(setup).length) out.appliance_setup = setup;
+    // Which systems a forecast covers: only where it is not simply all of them.
+    const pvs = this.draft.pv_power || [];
+    const covers = Object.fromEntries(Object.entries(this.draft.forecast_of || {}).filter(([id]) => (this.draft.forecast_sources || []).includes(id))
+      .map(([id, pv]) => [id, pv.filter((x) => pvs.includes(x))]).filter(([, pv]) => pv.length && pv.length < pvs.length));
+    if (Object.keys(covers).length) out.forecast_of = covers;
+    if (!(this.draft.consumers || []).includes(out.hp_device) || !(out.hp_boost || out.hp_block)) delete out.hp_device;
+    if (!out.balcony_forecast) delete out.balcony_forecast_in;
     const extras = {}, strings = [];
     for (const id of [...(this.draft.pv_power || []), shown.balcony_pv].filter(Boolean)) {
       const x = {};

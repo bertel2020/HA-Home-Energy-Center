@@ -129,6 +129,10 @@ async def test_the_contacts_are_checked(hass: HomeAssistant, hass_ws_client) -> 
     assert (await save({"hp_block": "switch.sg1", "hp_boost": "switch.sg1"}))["errors"] == {"hp_boost": "duplicate"}
     assert (await save({"hp_boost": "switch.nope"}))["errors"] == {"hp_boost": "entity_not_found"}
     assert (await save({"hp_block": "switch.sg1", "hp_dear_h": 2, "hp_throttle": True}))["ok"] is True
+    # The device that measures it: one of the listed ones.
+    hass.states.async_set("sensor.hp", "900", W)
+    assert (await save({"hp_boost": "switch.sg1", "hp_device": "sensor.hp"}))["errors"] == {"hp_device": "invalid"}
+    assert (await save({"hp_boost": "switch.sg1", "hp_device": "sensor.hp", "consumers": ["sensor.hp"]}))["ok"] is True
 
 
 async def test_the_forecast_raises_it_on_the_sun_after_the_devices(hass: HomeAssistant) -> None:

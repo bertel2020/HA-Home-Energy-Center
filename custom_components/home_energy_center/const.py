@@ -26,6 +26,7 @@ METER_KEYS: Final = (
 )
 CONF_PV_POWER: Final = "pv_power"
 CONF_FORECAST_SOURCES: Final = "forecast_sources"  # config entries of forecast integrations, added up
+CONF_FORECAST_OF: Final = "forecast_of"  # {config entry: [pv_power sensors it covers]}; not listed: all of them. Only for the settings
 # Optional extras per PV system, keyed by its power sensor: {energy, status, fault, peak_kw, strings}.
 CONF_PV_EXTRAS: Final = "pv_extras"
 CONF_BATTERY_POWER: Final = "battery_power"
@@ -52,6 +53,7 @@ CONF_HP_CHEAP_H: Final = "hp_cheap_h"
 CONF_HP_DEAR_H: Final = "hp_dear_h"
 CONF_HP_THROTTLE: Final = "hp_throttle"
 CONF_HP_FORCE_W: Final = "hp_force_w"  # SG-Ready state 4 when this much sun is left after the car and the devices (0: never)
+CONF_HP_DEVICE: Final = "hp_device"  # the consumer that measures the heat pump: one device in the settings
 CONF_HP_FORCE_H: Final = "hp_force_h"  # SG-Ready state 4 in this many of the day's cheapest hours (0: never)
 DEFAULT_HP_POWER: Final = 1000
 CONF_EV_POWER: Final = "ev_power"
@@ -131,6 +133,8 @@ CONF_BALCONY_MAX_SOC: Final = "balcony_max_soc"  # charge limit in %: at it the 
 CONF_BALCONY_FAULT: Final = "balcony_fault"
 CONF_BALCONY_TEMP: Final = "balcony_temp"
 CONF_BALCONY_FORECAST: Final = "balcony_forecast"
+# "own": comes on top of forecast_sources; "total": is part of them; not set: not said yet, taken as part of them.
+CONF_BALCONY_FORECAST_IN: Final = "balcony_forecast_in"
 CONF_BALCONY_OUTPUT: Final = "balcony_output"
 CONF_BALCONY_MODE: Final = "balcony_mode"
 CONF_BALCONY_SUN: Final = "balcony_sun"  # sun entity (or elevation sensor) that says when the sun is down; empty: sun.sun

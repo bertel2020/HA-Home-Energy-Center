@@ -167,6 +167,11 @@ async def test_the_settings_of_appliances_are_checked(hass, hass_ws_client) -> N
     same = {"sensor.washer": {"start": "switch.dish_plug"}, "sensor.dish": {"start": "switch.dish_plug"}}
     assert set((await errors(same))["errors"]) == {"ap~start~sensor.washer", "ap~start~sensor.dish"}
     assert (await errors({"sensor.washer": {"start": "switch.rod"}}, switched=["switch.rod"]))["errors"] == {"ap~start~sensor.washer": "duplicate"}
+    # Nor a contact of the heat pump, nor what starts a further wallbox.
+    for contact in ("hp_block", "hp_boost"):
+        assert "ap~start~sensor.washer" in (await errors({"sensor.washer": {"start": "switch.rod"}}, **{contact: "switch.rod"}))["errors"]
+    box = {"id": "wb2", "ev_power": "sensor.grid", "ev_enable": "switch.rod"}
+    assert (await errors({"sensor.washer": {"start": "switch.rod"}}, wallboxes=[box]))["errors"]["ap~start~sensor.washer"] == "duplicate"
     assert (await save({"appliances": ["sensor.washer", "sensor.washer"]}))["errors"] == {"appliances": "duplicate"}
 
 

@@ -19,7 +19,7 @@ from .const import (
     CONF_WALLBOXES, EV_KEYS, MAX_WALLBOXES,
     CONF_BATTERY_SOC_LIMIT, CONF_BATTERY_SOC_LIMIT_ENTITY, CONF_BATTERY_RESERVE_ENTITY,
     CONF_GRID_CURRENT, CONF_GRID_FUSE, CONF_GRID_LIMIT, CONF_GRID_THROTTLE, CONF_GRID_THROTTLE_KW, CONF_REPORT_NOTIFY, CONF_WORKDAY,
-    CONF_HP_BLOCK, CONF_HP_BOOST, CONF_HP_CHEAP_H, CONF_HP_DEAR_H, CONF_HP_FORCE_H, CONF_HP_FORCE_W, CONF_HP_POWER, CONF_HP_SUN, CONF_HP_THROTTLE,
+    CONF_HP_BLOCK, CONF_HP_BOOST, CONF_HP_CHEAP_H, CONF_HP_DEAR_H, CONF_HP_DEVICE, CONF_HP_FORCE_H, CONF_HP_FORCE_W, CONF_HP_POWER, CONF_HP_SUN, CONF_HP_THROTTLE,
     CONF_TARIFFS, CONF_TARIFF_FROM, MAX_TARIFFS,
     CONF_BASE_FEE, CONF_DYN_BASE_FEE, CONF_DYN_VAT, CONF_OFFER_BASE_FEE, CONF_OFFER_PRICE, CONF_SPOT_ONLINE,
     BALCONY_SETTINGS, BATTERY_SETTINGS, CONF_EV_MAX_CURRENT, CONF_EV_MIN_CURRENT, CONF_EV_START_DELAY, CONF_EV_STOP_DELAY,
@@ -27,7 +27,7 @@ from .const import (
     CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT,
     CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY, CONF_BATTERY_FAULT, CONF_BATTERY_TEMP, METER_KEYS,
     CONF_BATTERY_CHARGE_ENERGY, CONF_BATTERY_DISCHARGE_ENERGY, CONF_BALCONY_CHARGE_ENERGY, CONF_BALCONY_DISCHARGE_ENERGY,
-    CONF_BALCONY_CAPACITY, CONF_BALCONY_EFFICIENCY, CONF_BALCONY_FAULT, CONF_BALCONY_FORECAST, CONF_BALCONY_INVERT, CONF_BALCONY_MAX_DISCHARGE,
+    CONF_BALCONY_CAPACITY, CONF_BALCONY_EFFICIENCY, CONF_BALCONY_FAULT, CONF_BALCONY_FORECAST, CONF_BALCONY_FORECAST_IN, CONF_BALCONY_INVERT, CONF_BALCONY_MAX_DISCHARGE,
     CONF_BALCONY_MAX_SOC, CONF_BALCONY_MODE, CONF_BALCONY_OUTPUT, CONF_BALCONY_POWER, CONF_BALCONY_PV, CONF_BALCONY_RESERVE, CONF_BALCONY_SOC, CONF_BALCONY_SUN, CONF_BALCONY_TEMP,
     CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, CONF_EV_CAR_PLUGGED, CONF_EV_CONNECTED, CONF_EV_CONSUMPTION,
     CONF_EV_MAX_KW, CONF_EV_MIN_PV_KW, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_CAR_LIMIT,
@@ -37,7 +37,7 @@ from .const import (
     DEFAULT_EV_TARGET,
     CONF_BATTERY_CHARGE_MAX_SOC, CONF_BATTERY_CHARGE_POWER, CONF_BATTERY_GRID_CHARGE, CONF_BATTERY_HOLD, CONF_BATTERY_LOCK, CONF_BATTERY_SPREAD,
     CONF_APPLIANCE_SETUP, CONF_APPLIANCES, APPLIANCE_PREFER, CONF_SWITCH_DEVICES, CONF_SWITCHED, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_EV_CAPACITY, CONF_EV_CAPACITY_ENTITY,
-    CONF_EV_POWER, CONF_EV_SOC, CONF_FORECAST_SOURCES, CONF_FEED_IN, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER,
+    CONF_EV_POWER, CONF_EV_SOC, CONF_FORECAST_OF, CONF_FORECAST_SOURCES, CONF_FEED_IN, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER,
     CONF_FEED_IN_ENTITY, CONF_PRICE, CONF_PRICE_ENTITY, CONF_PV_EXTRAS, CONF_PV_POWER, CONF_CONSUMER_METERS, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
     DEFAULT_PRICE_CT, DEFAULT_STALE_MINUTES, DOMAIN, NAME, PRICE_UNITS,
 )
@@ -470,6 +470,8 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
                 errors[f"sw~sensor~{entity_id}"] = "entity_not_found"
             elif not state.attributes.get("restored") and state.attributes.get(ATTR_UNIT_OF_MEASUREMENT) not in UNIT_FACTORS:
                 errors[f"sw~sensor~{entity_id}"] = "invalid_unit"
+    if data.get(CONF_HP_DEVICE) and data[CONF_HP_DEVICE] not in (data.get(CONF_CONSUMERS) or []):
+        errors[CONF_HP_DEVICE] = "invalid"
     # The weekly report: a notify entity, or a notify action such as the phone app's (no entity).
     if report := data.get(CONF_REPORT_NOTIFY):
         if not re.match(r"^notify\.", report):
@@ -492,7 +494,9 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
                 errors[f"ap~{field}~{entity_id}"] = "entity_not_found"  # a notify action (the phone app's) is no entity
         start = extra.get("start")
         roles = (data.get(CONF_BATTERY_LOCK), data.get(CONF_BATTERY_GRID_CHARGE), data.get(CONF_EV_ENABLE), data.get(CONF_EV_DISABLE),
-                 data.get(CONF_EV_REFRESH), data.get(CONF_EV_PHASE_SWITCH), data.get(CONF_EV_FAILSAFE))
+                 data.get(CONF_EV_REFRESH), data.get(CONF_EV_PHASE_SWITCH), data.get(CONF_EV_FAILSAFE),
+                 data.get(CONF_HP_BLOCK), data.get(CONF_HP_BOOST),
+                 *(box.get(k) for box in data.get(CONF_WALLBOXES) or [] for k in (CONF_EV_ENABLE, CONF_EV_DISABLE)))
         if start and (start in switched or start in roles
                       or any(start == x.get("start") for e, x in (data.get(CONF_APPLIANCE_SETUP) or {}).items() if e != entity_id)):
             errors[f"ap~start~{entity_id}"] = "duplicate"
@@ -596,6 +600,9 @@ def full_schema() -> vol.Schema:
     # Own display names for the same sensors, trimmed; an empty name means the entity's own.
     fields[vol.Optional(CONF_NAMES)] = vol.Schema({str: vol.All(str, str.strip, vol.Length(min=1, max=40))})
     fields[vol.Optional(CONF_FORECAST_SOURCES)] = vol.All([str], vol.Length(max=20))
+    fields[vol.Optional(CONF_FORECAST_OF)] = vol.Schema({str: [str]})
+    fields[vol.Optional(CONF_BALCONY_FORECAST_IN)] = vol.In(("own", "total"))
+    fields[vol.Optional(CONF_HP_DEVICE)] = str
     fields[vol.Optional(CONF_CONSUMER_METERS)] = vol.Schema({str: str})
     fields[vol.Optional(CONF_GROUPS)] = vol.All([vol.Schema({
         vol.Required("id"): vol.All(str, vol.Match(r"^g[a-z0-9]{1,16}$")),

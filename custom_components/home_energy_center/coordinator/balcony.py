@@ -67,10 +67,10 @@ class BalconyMixin:
         return float(value) if value else None
 
     async def async_bank_forecast(self) -> dict[Any, float] | None:
-        """The forecast of the storage's own modules (Wh per hour), read again once it is older than BANK_FORECAST_S."""
+        """The forecast of the balcony modules (Wh per hour), read again once it is older than BANK_FORECAST_S."""
         eid = self.conf.get(CONF_BALCONY_FORECAST)
         mono = time.monotonic()
-        if not eid or not bank_power(self.conf):
+        if not eid or not self.conf.get(CONF_BALCONY_PV):
             self._bank_fc = None
             return None
         if self._bank_fc_read is not None and mono - self._bank_fc_read < BANK_FORECAST_S:

@@ -12,7 +12,7 @@ const { PAGE_SEG } = await import(new URL(`./tiles-pages.js${q}`, import.meta.ur
 // What a tile opens: the tab, the sections shown of it, and where it is set up.
 const DETAILS = {
   car: { tab: "auto", title: () => t("tab.car"), set: "car" },
-  plan: { tab: "planen", only: ["tips", "next", "ahead"], title: () => t("ahead.title"), set: "sun" },
+  plan: { tab: "planen", only: ["tips", "next", "ahead"], title: () => t("ahead.title"), set: "forecast" },
   apl: { tab: "planen", only: ["apl"], title: () => t("ap.title"), set: "appliances" },
   bat: { tab: "planen", only: ["bat"], title: () => t("n.bat"), set: "sun" },
   bal: { tab: "planen", only: ["bal"], title: (P) => (P._data?.sources?.balcony?.named ? P._data.sources.balcony.name : t("n.bal")), set: "balcony" },

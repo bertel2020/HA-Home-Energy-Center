@@ -1197,6 +1197,9 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       lookSum: () => [t(`v2.d.${this._v2 ? "v2" : "classic"}`), t(`layout.${this._layout}`), t(`scheme.m.${this._mode()}`)].join(", "),
       hass: () => this._hass, icon, t, toast: (text, bad) => this._toast(text, bad), signal,
       global: (...x) => this._global(...x),
+      // The automations there are, on or off (null: not set up), and their switches.
+      autos: () => { const h = this._data?.house, b = this._data?.sources?.balcony?.bank; return { battery: h?.battery?.on, devices: h?.devices?.on, heat_pump: h?.heat_pump?.on, bank: b?.on }; },
+      setAuto: (k, on) => (k === "bank" ? this._bankWS({ on, take_over: true }) : this._houseWS({ [k]: on })),
       // A group's symbol: what its name says, otherwise that of its first device.
       groupIcon: (name, first) => { const g = guessIcon(name); return g === "plug" ? first || g : g; },
       // Symbols for PV systems and devices: the guess without an own choice, and what can be picked.
@@ -2253,7 +2256,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       if (tab === "auto" && !d?.ev) continue;
       out.push({ group: "pages", label: t(name), icon: uiIcon(ic, 17), run: () => this._go(tab) });
     }
-    for (const id of this._settings.pages) out.push({ group: "pages", label: pageName(t, id), sub: t("settings"), icon: uiIcon("gear", 17), searchOnly: true, run: () => this._go(SETTINGS_SEG, pageSeg(id)) });
+    for (const id of this._settings.pages) out.push({ group: "pages", label: pageName(t, id), keys: ["loads", "forecast"].includes(id) ? [t(`set.find.${id}`)] : [], sub: t("settings"), icon: uiIcon("gear", 17), searchOnly: true, run: () => this._go(SETTINGS_SEG, pageSeg(id)) });
     const act = (key, icon, run, extra = {}) => out.push({ group: "actions", label: t(`pal.a.${key}`), icon: uiIcon(icon, 17), run, ...extra });
     act("notices", "bell", () => this._notices(true));
     if (document.fullscreenEnabled) act("full", "expand", () => this._toggleFull());

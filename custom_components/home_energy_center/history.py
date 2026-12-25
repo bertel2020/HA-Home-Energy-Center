@@ -25,7 +25,7 @@ from homeassistant.util import dt as dt_util
 from .const import CONF_WALLBOXES
 from .const import (
     CONF_BATTERY_SOC_LIMIT,
-    CONF_BALCONY_CAPACITY, CONF_BALCONY_EFFICIENCY, CONF_BALCONY_INVERT, CONF_BALCONY_MAX_DISCHARGE, CONF_BALCONY_MAX_SOC, CONF_BALCONY_RESERVE, CONF_BALCONY_SOC,
+    CONF_BALCONY_CAPACITY, CONF_BALCONY_EFFICIENCY, CONF_BALCONY_FORECAST, CONF_BALCONY_FORECAST_IN, CONF_BALCONY_INVERT, CONF_BALCONY_MAX_DISCHARGE, CONF_BALCONY_MAX_SOC, CONF_BALCONY_PV, CONF_BALCONY_RESERVE, CONF_BALCONY_SOC,
     CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_CONSUMER_METERS, CONF_EV_POWER,
     CONF_EV_ENERGY, CONF_EV_SOC, CONF_EV_WEATHER, CONF_FORECAST_SOURCES, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE_ENTITY,
     CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY, CONF_PV_EXTRAS,
@@ -1194,13 +1194,13 @@ async def _async_bank_choices(hass: HomeAssistant, available: list[dict[str, Any
             for entity_id, name in noxcast.systems(hass, item["id"]):
                 hours = [wh for t, wh in (noxcast.system_forecast(hass, entity_id) or {}).items() if start <= t < end]
                 out.append({
-                    "entity_id": entity_id, "name": item["name"], "title": name, "domain": item["domain"],
+                    "entity_id": entity_id, "entry": item["id"], "name": item["name"], "title": name, "domain": item["domain"],
                     "tomorrow_kwh": round(sum(hours) / 1000, 1) if hours else None,
                     "today_left_kwh": _left_today_kwh(noxcast.system_forecast(hass, entity_id) or {}),
                 })
         elif entities := _entry_entities(hass, item["id"]):
             # Any entity of the entry counts as the choice: the setting may hold another one than the first.
-            out.append({"entity_id": entities[0], "also": entities[1:], "name": item["name"], "title": item["title"], "domain": item["domain"],
+            out.append({"entity_id": entities[0], "entry": item["id"], "also": entities[1:], "name": item["name"], "title": item["title"], "domain": item["domain"],
                     "tomorrow_kwh": item["tomorrow_kwh"], "today_left_kwh": item["today_left_kwh"]})
     return out
 
@@ -1237,6 +1237,33 @@ async def _async_solar_forecast(hass: HomeAssistant, sources: list[str]) -> Seri
         for t, wh in (await async_entry_forecast(hass, entry_id) or {}).items():
             total[t] = total.get(t, 0.0) + wh
     return total
+
+
+def bank_forecast_added(hass: HomeAssistant, conf: dict[str, Any], sources: list[str]) -> bool:
+    """Whether the balcony modules' forecast comes on top of the chosen sources.
+
+    An entry that is a source counts already. Beside other sources it takes a word from the user
+    (many forecasts are set up for the whole house). Without any it is the forecast of a house that
+    has no other modules; with a roof it would pass a part for the whole.
+    """
+    eid = conf.get(CONF_BALCONY_FORECAST)
+    entry = er.async_get(hass).async_get(eid) if eid and conf.get(CONF_BALCONY_PV) else None
+    if entry is None or not entry.config_entry_id or entry.config_entry_id in sources:
+        return False
+    return conf.get(CONF_BALCONY_FORECAST_IN) == "own" if sources else not conf.get(CONF_PV_POWER)
+
+
+async def async_planned_forecast(hass: HomeAssistant, coordinator: Any) -> tuple[Series, Series | None, list[str]]:
+    """(the sun of all systems in Wh per hour, the balcony modules' part of it, what it was added up from)."""
+    conf = coordinator.conf
+    sources = forecast_sources(hass, conf)
+    total = await _async_solar_forecast(hass, sources)
+    bank = await coordinator.async_bank_forecast()
+    if bank_forecast_added(hass, conf, sources):
+        for t, wh in (bank or {}).items():
+            total[t] = total.get(t, 0.0) + wh
+        sources = [*sources, conf[CONF_BALCONY_FORECAST]]
+    return total, bank, sources
 
 
 async def async_entry_forecast(hass: HomeAssistant, entry_id: str) -> Series | None:
@@ -1484,8 +1511,7 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     power = set(_power_ids(conf)) | {conf.get(CONF_HOUSE_POWER)} - {None}
     # The appliances' power sensors too: their usual load is taken out on a day with a run.
     means = await async_statistics(hass, conf, start, now, power=power | set(coordinator.appliance_ids), other=other)
-    sources = forecast_sources(hass, conf)
-    forecast = await _async_solar_forecast(hass, sources)
+    forecast, bank_fc, sources = await async_planned_forecast(hass, coordinator)
     cal = calibrate_forecast(coordinator, conf, means, forecast, now, tz, sources)
     if cal is not None:
         forecast = tuned(forecast, cal, tz)
@@ -1506,7 +1532,7 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     profiles = profile_days(day0, workday, days_with_data(means.get(conf.get(CONF_GRID_POWER) or ""), tz))
     shift = await async_temperature_shift(hass, coordinator, means, now, tz, profiles)
     args = (coordinator.settings(), means, forecast, now, tz, price_at, coordinator.feed_in_function(), soc_now, bank_soc_now,
-            await coordinator.async_bank_forecast(), snow, shift, coordinator.cars_sun(), coordinator.bat_first(),
+            bank_fc, snow, shift, coordinator.cars_sun(), coordinator.bat_first(),
             coordinator.cars_sun("grid_kwh"), coordinator.car_help(), coordinator.plan_devices())
     bat_hold, bat_charge = coordinator.bat_plan()
     result = build_timeline(*args, appliances=runs, bat_hold=bat_hold, bat_charge=bat_charge,

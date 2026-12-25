@@ -210,7 +210,7 @@ async def test_the_settings_list_every_forecast(hass: HomeAssistant, nox, hass_w
         ],
         "sources": [entry.entry_id], "ready": True, "tomorrow_kwh": 1.9,
         # The modules choose per system, not per entry; Forecast.Solar has no entity here to stand for it.
-        "bank": [{"entity_id": "sensor.roof_energy_tomorrow", "name": "Noxcast", "title": "sensor.roof_energy_tomorrow", "domain": "noxcast", "tomorrow_kwh": None, "today_left_kwh": None}],
+        "bank": [{"entity_id": "sensor.roof_energy_tomorrow", "entry": entry.entry_id, "name": "Noxcast", "title": "sensor.roof_energy_tomorrow", "domain": "noxcast", "tomorrow_kwh": None, "today_left_kwh": None}],
     }
     user = await hass_ws_client(hass, hass_read_only_access_token)
     await user.send_json_auto_id({"type": "home_energy_center/forecast"})

@@ -1,6 +1,7 @@
-// Settings tile "Solar forecast": which forecasts count. Any integration that offers Home Assistant a
-// solar forecast can be chosen; several are added up. The choice is part of the settings that wait to
-// be saved (forecast_sources), so settings.js opens the dialog and keeps the draft.
+// Settings page "Forecast": which solar forecast belongs to which system, and their sum. Any integration that
+// offers Home Assistant a solar forecast can be chosen. The sum counts every source once (forecast_sources);
+// forecast_of only says which systems one covers (not listed: all on the roof). The balcony modules have
+// a forecast of their own (balcony_forecast), which is in that sum already or comes on top of it.
 
 const { esc, uiIcon } = await import(new URL(`./ui.js${new URL(import.meta.url).search}`, import.meta.url));
 
@@ -10,17 +11,14 @@ export const FORECAST_STYLE = `
 .fc-l small{display:block;font-size:12.5px;font-weight:400;color:var(--mute)}
 .fc-p .za-ck:first-child{border-top:0}.fc-p .za-ck em{color:var(--ink);font-size:14px;font-variant-numeric:tabular-nums}
 .set.st-indlg>.fc-n{margin:0;font-size:13.5px;color:var(--mute)}.set.st-indlg>.fc-n.gap{color:var(--warnc);font-weight:500}
+/* The day under the figure of a row. */
+.st-row .v small{display:block;font-weight:400}
 .fc-n a{color:var(--accent);font-weight:600}
 `;
 
 export class ForecastTile {
-  // chosen: the entry ids in the draft; modules: the entity with the forecast of the balcony modules.
-  constructor(ctx, chosen, modules) {
-    this.ctx = ctx;
-    this.chosen = chosen;
-    this.modules = modules;
-    this.data = null;
-  }
+  // S: the settings view with the draft.
+  constructor(ctx, S) { this.ctx = ctx; this.S = S; this.data = null; }
 
   async load() {
     try {
@@ -41,12 +39,31 @@ export class ForecastTile {
     }
   }
 
-  get _picked() { const ids = this.chosen(); return this.data.available.filter((s) => ids.includes(s.id)); }
+  get d() { return this.S._draft || {}; }
+  get _ids() { return this.d.forecast_sources || []; }
+  get _picked() { return (this.data?.available || []).filter((s) => this._ids.includes(s.id)); }
+  _kwh(v) { return v == null ? this.ctx.t("fc.noData") : this.ctx.kwh(v); }
 
-  // A chosen source that is not listed right now (its integration does not load) is kept: no click here drops it.
-  toggle(id, on) {
-    const known = this.data.available.map((s) => s.id), chosen = this.chosen();
-    return [...chosen.filter((x) => !known.includes(x)), ...known.filter((x) => (x === id ? on : chosen.includes(x)))];
+  // The systems on the roof a source covers.
+  covers(id) {
+    const all = this.d.pv_power || [], some = (this.d.forecast_of?.[id] || []).filter((p) => all.includes(p));
+    return some.length ? some : all;
+  }
+
+  of(pv) { return this._picked.filter((s) => !pv || this.covers(s.id).includes(pv)); }
+
+  // What a system's tile says about its forecast.
+  names(pv) { return this.of(pv).map((s) => s.name).filter((x, i, a) => a.indexOf(x) === i).join(", "); }
+
+  // One system takes or leaves a source; one that covers nothing any more is no source. A chosen one that is
+  // not listed right now (its integration does not load) is kept: no click here drops it.
+  toggle(id, on, pv) {
+    const all = this.d.pv_power || [], S = this.S, was = this._ids.includes(id) ? this.covers(id) : [];
+    const now = !pv ? (on ? all : []) : on ? all.filter((p) => p === pv || was.includes(p)) : was.filter((p) => p !== pv);
+    const used = pv ? now.length > 0 : on, map = { ...(this.d.forecast_of || {}) };
+    if (used && now.length < all.length) map[id] = now; else delete map[id];
+    S._set("forecast_of", Object.keys(map).length ? map : null);
+    S._set("forecast_sources", used ? [...new Set([...this._ids, id])] : this._ids.filter((x) => x !== id));
   }
 
   // Several entries of one integration are usual (one per roof side). Two different ones, or two of
@@ -56,83 +73,99 @@ export class ForecastTile {
     return d.length > 1 && (new Set(d).size > 1 || d.includes("noxcast"));
   }
 
-  // What the Home Energy Center plans with, once the choice is saved; before that, what the forecasts say.
-  _tomorrow(picked) {
-    const ids = picked.map((s) => s.id), saved = this.data.ready && this.data.tomorrow_kwh != null && ids.length === this.data.sources.length && ids.every((id) => this.data.sources.includes(id));
-    const known = picked.filter((s) => s.tomorrow_kwh != null);
-    return { saved, kwh: saved ? this.data.tomorrow_kwh : known.length ? known.reduce((a, s) => a + s.tomorrow_kwh, 0) : null };
-  }
-
-  // balconyOnly: there is no PV system, the forecast is for the balcony modules.
-  tile(balconyOnly = false) {
-    if (!this.data) return "";
-    const t = this.ctx.t, picked = this._picked, n = picked.length, { kwh } = n ? this._tomorrow(picked) : {};
-    const val = !n ? esc(t("fc.none")) : `${esc(this.ctx.kwh(kwh))}${kwh != null ? ` <small>${esc(t("fc.tomorrow"))}</small>` : ""}`;
-    const doubled = this._doubled(picked), meta = !n ? t("fc.choose") : doubled ? t("fc.added", { n }) : n > 1 ? t("fc.many", { n }) : picked[0].name;
-    const note = balconyOnly && n ? `${meta} · ${t("fc.forBalcony")}` : meta;
-    return `<button type="button" class="st-tile" data-tile="sun|fc" aria-haspopup="dialog"><i></i><span class="st-body"><span class="st-head">${uiIcon("sun", 18)}<b>${esc(t("fc.title"))}</b></span>`
-      + `<span class="st-foot"><span class="st-val st-wrap">${val}</span><span class="st-meta${!n || doubled ? " st-gap" : ""}">${esc(note)}</span></span></span></button>`;
-  }
-
-  // The storage's own modules take one forecast, told per system where an integration holds several.
   // The setting is an entity; for most integrations any entity of the entry stands for the entry.
   _bankPick() {
-    const id = this.modules(), list = this.data?.bank || [];
+    const id = this.d.balcony_pv ? this.d.balcony_forecast : null, list = this.data?.bank || [];
     return { id, hit: id ? list.find((o) => o.entity_id === id || o.also?.includes(id)) : null };
   }
 
-  bankTile(error) {
-    if (!this.data) return "";
-    const t = this.ctx.t, { id, hit } = this._bankPick();
-    if (!id) return `<button type="button" class="st-tile" data-tile="balcony|fc" aria-haspopup="dialog"><i></i><span class="st-body"><span class="st-head">${uiIcon("sun", 18)}<b>${esc(t("set.f.balcony_forecast"))}</b></span>`
-      + `<span class="st-foot"><span class="st-val">${esc(t("fc.none"))}</span><span class="st-meta">${esc(t("set.tile.optional"))}</span></span></span></button>`;
-    const name = hit ? [hit.name, hit.title].filter((x, i, a) => x && a.indexOf(x) === i).join(" · ") : this.ctx.hass().states[id]?.attributes.friendly_name || id;
-    const val = hit?.tomorrow_kwh != null ? `${esc(this.ctx.kwh(hit.tomorrow_kwh))} <small>${esc(t("fc.tomorrow"))}</small>` : esc(t("fc.noData"));
-    return `<button type="button" class="st-tile${error ? " bad" : ""}" data-tile="balcony|fc" aria-haspopup="dialog"><i></i><span class="st-body"><span class="st-head">${uiIcon("sun", 18)}<b>${esc(t("set.f.balcony_forecast"))}</b></span>`
-      + `<span class="st-foot"><span class="st-val">${val}</span><span class="st-meta">${esc(name)}</span></span></span></button>`;
+  // How the modules' forecast stands to the sum: "in" (its source counts already), "own" (comes on top),
+  // "total" (said to be part of it), "ask" (nobody said yet), "" (none, or nothing it could be part of).
+  bankIn() {
+    const { id, hit } = this._bankPick();
+    if (!id) return "";
+    if (hit && this._ids.includes(hit.entry)) return "in";
+    if (!this._ids.length) return this.d.pv_power?.length ? "" : "own";
+    return this.d.balcony_forecast_in || "ask";
   }
+
+  // Another forecast for the modules: one from an entry of its own comes on top, as long as nobody says otherwise.
+  pickBank(id) {
+    this.S._set("balcony_forecast", id);
+    this.S._set("balcony_forecast_in", null);
+    if (id && this.bankIn() === "ask") this.S._set("balcony_forecast_in", "own");
+  }
+
+  // {kwh: the sources together, plan: what the Home Energy Center plans with, once the choice is saved}.
+  sum() {
+    const known = this._picked.filter((s) => s.tomorrow_kwh != null).map((s) => s.tomorrow_kwh), { hit } = this._bankPick();
+    if (this.bankIn() === "own" && hit?.tomorrow_kwh != null) known.push(hit.tomorrow_kwh);
+    const saved = this.S.saved || {}, same = ["forecast_sources", "balcony_forecast", "balcony_forecast_in"].every((k) => JSON.stringify(this.d[k] ?? null) === JSON.stringify(saved[k] ?? null));
+    return { kwh: known.length ? known.reduce((a, x) => a + x, 0) : null, plan: same && this.data?.ready ? this.data.tomorrow_kwh : null };
+  }
+
+  rows() {
+    const t = this.ctx.t, S = this.S, d = this.d, all = d.pv_power || [];
+    if (!this.data) return `<p class="st-gempty">${esc(t("set.loading"))}</p>`;
+    const row = (key, icon, name, sub, how, kind, val, bad) => `<button type="button" class="st-row${bad ? " bad" : ""}" data-tile="${esc(key)}" aria-haspopup="dialog">${icon}<span class="n"><b>${esc(name)}</b><small>${esc(sub)}</small></span><span class="m ${kind}">${how}</span><span class="v">${val == null ? "–" : `${esc(this.ctx.kwh(val))}<small>${esc(t("fc.tomorrow"))}</small>`}</span>${uiIcon("chev", 18)}</button>`;
+    const tag = (x, no) => `<span class="st-tag${no ? " no" : ""}">${esc(x)}</span>`;
+    const src = (pv, name, icon) => {
+      const list = this.of(pv), known = list.filter((s) => s.tomorrow_kwh != null), shared = pv && list.some((s) => this.covers(s.id).length > 1);
+      const others = shared ? [...new Set(list.flatMap((s) => this.covers(s.id)))].filter((p) => p !== pv).map((p) => S._shown(p)).join(", ") : "";
+      const lost = !list.length && this._ids.some((id) => !this.data.available.some((s) => s.id === id));
+      const how = list.length ? list.map((s) => tag(s.title && s.title !== s.name ? `${s.name} · ${s.title}` : s.name)).join("") + (shared ? `<small>${esc(t("fc.shared", { n: others }))}</small>` : "") : `${tag(t("fc.none"), true)}<small>${esc(t(lost ? "set.tile.gone" : "fc.choose"))}</small>`;
+      return row(`forecast|src:${pv}`, icon, name, t(pv ? "set.grp.sun" : "fc.allSub"), how, !list.length || (this._doubled(list) && !shared) ? "gap" : "", known.length ? known.reduce((a, s) => a + s.tomorrow_kwh, 0) : null);
+    };
+    let html = all.map((id) => src(id, S._shown(id), this.ctx.icon(d.icons?.[id] || this.ctx.sym("pv_power", id)))).join("");
+    // A balcony plant without a roof beside it: sources chosen for the whole house stay in sight.
+    if (!all.length && this._ids.length) html += src("", t("fc.all"), uiIcon("sun", 18));
+    if (d.balcony_pv) {
+      const { id, hit } = this._bankPick(), how = this.bankIn(), err = S.errors.balcony_forecast || S.errors.balcony_forecast_in;
+      const name = hit ? [hit.name, hit.title].filter((x, i, a) => x && a.indexOf(x) === i).join(" · ") : id && S._name(id);
+      const text = err ? S._err(S.errors.balcony_forecast ? "balcony_forecast" : "balcony_forecast_in") : id && !hit ? t("set.tile.gone") : how ? t(`fc.in.${how}`) : id ? "" : t(all.length || this._ids.length ? "fc.bankNone" : "fc.choose");
+      html += row("forecast|bank", this.ctx.icon("balcony"), S._shown(d.balcony_pv), t("set.sec.balcony"), `${tag(name || t("fc.none"), !id)}<small>${esc(text)}</small>`, err ? "err" : how === "ask" || (id && !hit) ? "gap" : "", hit?.tomorrow_kwh, !!err);
+    }
+    if (!html) return `<p class="st-gempty">${esc(t("fc.noPlant"))}</p>`;
+    const s = this.sum();
+    return `<div class="st-rows">${html}<div class="st-row sum">${uiIcon("sun", 18)}<span class="n"><b>${esc(t("fc.sum"))}</b><small>${esc(t("fc.sumSub"))}</small></span><span class="m">${s.plan != null ? esc(t("fc.plan", { v: this.ctx.kwh(s.plan) })) : ""}</span><span class="v">${s.kwh == null ? "–" : `${esc(this.ctx.kwh(s.kwh))}<small>${esc(t("fc.tomorrow"))}</small>`}</span><span></span></div></div>`;
+  }
+
+  _more() { return `<a href="/config/integrations/dashboard">${esc(this.ctx.t("fc.integrations"))}</a>`; }
+  _li(name, value, sub = "") { return `<div><dt>${esc(name)}</dt><dd>${esc(value)}${sub ? `<small>${esc(sub)}</small>` : ""}</dd></div>`; }
 
   bankBody() {
     if (!this.data) return "";
-    const t = this.ctx.t, list = this.data.bank || [], { id, hit } = this._bankPick();
-    const more = `<a href="/config/integrations/dashboard">${esc(t("fc.integrations"))}</a>`;
-    if (!list.length) return `<p class="fc-n">${esc(t("fc.nothing"))} ${more}</p>`;
-    const row = (name, value, sub = "") => `<div><dt>${esc(name)}</dt><dd>${esc(value)}${sub ? `<small>${esc(sub)}</small>` : ""}</dd></div>`;
+    const t = this.ctx.t, list = this.data.bank || [], { id, hit } = this._bankPick(), how = this.bankIn();
+    if (!list.length && !id) return `<p class="fc-n">${esc(t("fc.nothing"))} ${this._more()}</p>`;
     const radio = (value, name, sub, right, on) => `<label class="za-ck"><input type="radio" name="fcb" data-fcb="${esc(value)}"${on ? " checked" : ""}>`
       + `<span><b>${esc(name)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span><em>${esc(right)}</em></label>`;
     // A choice the list does not know (its integration is gone) stays visible, so it can be left deliberately.
-    const lost = id && !hit ? radio(id, this.ctx.hass().states[id]?.attributes.friendly_name || id, "", t("fc.noData"), true) : "";
-    const rows = hit ? [
-      row(t("fc.rowTomorrow"), hit.tomorrow_kwh == null ? t("fc.noData") : this.ctx.kwh(hit.tomorrow_kwh), t("fc.rowTomorrowSub")),
-      row(t("fc.rowLeft"), hit.today_left_kwh == null ? t("fc.noData") : this.ctx.kwh(hit.today_left_kwh), t("fc.rowLeftSub")),
-      row(t("fc.source"), hit.name, hit.domain === "noxcast" && hit.title ? t("fc.sourceNox", { s: hit.title }) : hit.title && hit.title !== hit.name ? hit.title : ""),
-    ].join("") : "";
+    const lost = id && !hit ? radio(id, this.S._name(id), "", t("fc.noData"), true) : "";
     const lead = t("fc.bankLead") + (list.some((o) => o.domain === "noxcast") ? ` ${t("fc.bankMulti")}` : "");
-    return `<p class="fc-n">${esc(lead)}</p><div class="fc-p" role="radiogroup" aria-label="${esc(t("fc.title"))}">`
-      + radio("", t("fc.none"), "", "", !id)
-      + lost
-      + list.map((o) => radio(o.entity_id, o.name, o.title && o.title !== o.name ? o.title : "", o.tomorrow_kwh == null ? t("fc.noData") : this.ctx.kwh(o.tomorrow_kwh), hit === o)).join("")
-      + `</div>${rows ? `<dl class="fc-l">${rows}</dl>` : ""}<p class="fc-n">${esc(t("fc.bankNote"))} ${more}</p>`;
+    const ask = ["own", "total", "ask"].includes(how) && this._ids.length
+      ? `<div class="f"><span class="fl" id="fl-fcin">${esc(t("fc.inTitle"))}</span><span class="seg" role="group" aria-labelledby="fl-fcin">${["own", "total"].map((v) => `<button type="button" data-seg="balcony_forecast_in" data-v="${v}" aria-pressed="${how === v}">${esc(t(`fc.inPick.${v}`))}</button>`).join("")}</span><span class="fnote${how === "ask" ? " warn" : ""}">${esc(t(`fc.inHelp.${how}`))}</span></div>`
+      : how === "in" ? `<p class="fc-n">${esc(t("fc.inHelp.in"))}</p>` : "";
+    return `<p class="fc-n">${esc(lead)}</p><div class="fc-p" role="radiogroup" aria-label="${esc(t("fc.title"))}">${radio("", t("fc.none"), "", "", !id)}${lost}`
+      + list.map((o) => radio(o.entity_id, o.name, o.title && o.title !== o.name ? o.title : "", this._kwh(o.tomorrow_kwh), hit === o)).join("")
+      + `</div>${ask}${hit?.today_left_kwh != null ? `<dl class="fc-l">${this._li(t("fc.rowLeft"), this.ctx.kwh(hit.today_left_kwh), t("fc.rowLeftSub"))}</dl>` : ""}<p class="fc-n">${esc(t("fc.bankNote"))} ${this._more()}</p>`;
   }
 
-  body() {
+  // The sources of one system on the roof ("": of all of them together).
+  body(pv) {
     if (!this.data) return "";
-    const t = this.ctx.t, all = this.data.available, picked = this._picked, n = picked.length, x = n === 1 ? picked[0].noxcast : null;
-    const more = `<a href="/config/integrations/dashboard">${esc(t("fc.integrations"))}</a>`;
-    if (!all.length) return `<p class="fc-n">${esc(t("fc.nothing"))} ${more}</p>`;
-    const row = (name, value, sub = "") => `<div><dt>${esc(name)}</dt><dd>${esc(value)}${sub ? `<small>${esc(sub)}</small>` : ""}</dd></div>`;
-    const id = this.modules(), mod = id && (this.ctx.hass().states[id]?.attributes.friendly_name || id);
-    const sum = n ? this._tomorrow(picked) : {};
-    const rows = [
-      sum.saved ? row(t("fc.fitted"), this.ctx.kwh(sum.kwh), t("fc.fittedSub")) : "",
-      x ? row(t("fc.range"), t(x.range ? "fc.there" : "fc.notYet"), x.range ? "" : t("fc.collects")) : "",
-      x ? (x.error != null ? row(t("fc.error"), t("fc.off", { p: x.error }), t("fc.days", { n: x.days })) : row(t("fc.error"), t("fc.fromDays", { n: x.need }), t("fc.soFar", { n: x.days }))) : "",
-      x ? row(t("fc.shade"), t(x.shade ? "fc.there" : "fc.notYet")) : "",
-      mod ? row(t("fc.modules"), mod, t("fc.modulesSub")) : "",
-    ].join("");
-    const warn = !n ? t("fc.noneNote") : this._doubled(picked) ? t("fc.addedNote") : "";
-    return `<p class="fc-n">${esc(t("fc.lead"))}</p><div class="fc-p" role="group" aria-label="${esc(t("fc.title"))}">${all.map((s) => `<label class="za-ck"><input type="checkbox" data-fcs="${esc(s.id)}"${picked.includes(s) ? " checked" : ""}>`
-      + `<span><b>${esc(s.name)}</b>${s.title && s.title !== s.name ? `<small>${esc(s.title)}</small>` : ""}</span><em>${esc(s.tomorrow_kwh == null ? t("fc.noData") : this.ctx.kwh(s.tomorrow_kwh))}</em></label>`).join("")}</div>`
-      + `${warn ? `<p class="fc-n gap" role="status">${esc(warn)}</p>` : ""}${rows ? `<dl class="fc-l">${rows}</dl>` : ""}<p class="fc-n">${esc(t("fc.note"))} ${more}</p>`;
+    const t = this.ctx.t, S = this.S, all = this.data.available, picked = this.of(pv), x = picked.length === 1 ? picked[0].noxcast : null;
+    if (!all.length) return `<p class="fc-n">${esc(t("fc.nothing"))} ${this._more()}</p>`;
+    const { hit } = this._bankPick();
+    const sub = (s) => [s.title && s.title !== s.name ? s.title : "", this._ids.includes(s.id) && pv && this.covers(s.id).some((p) => p !== pv) ? t("fc.shared", { n: this.covers(s.id).filter((p) => p !== pv).map((p) => S._shown(p)).join(", ") }) : "",
+      hit?.entry === s.id && s.domain !== "noxcast" ? t("fc.usedBy", { n: S._shown(this.d.balcony_pv) }) : ""].filter(Boolean).join(" · ");
+    const facts = x ? [
+      this._li(t("fc.range"), t(x.range ? "fc.there" : "fc.notYet"), x.range ? "" : t("fc.collects")),
+      x.error != null ? this._li(t("fc.error"), t("fc.off", { p: x.error }), t("fc.days", { n: x.days })) : this._li(t("fc.error"), t("fc.fromDays", { n: x.need }), t("fc.soFar", { n: x.days })),
+      this._li(t("fc.shade"), t(x.shade ? "fc.there" : "fc.notYet")),
+    ].join("") : "";
+    const warn = !picked.length ? t("fc.noneNote") : this._doubled(picked) ? t("fc.addedNote") : "";
+    return `<p class="fc-n">${esc(t("fc.lead"))}</p><div class="fc-p" role="group" aria-label="${esc(t("fc.title"))}">${all.map((s) => { const m = sub(s); return `<label class="za-ck"><input type="checkbox" data-fcs="${esc(s.id)}"${picked.includes(s) ? " checked" : ""}>`
+      + `<span><b>${esc(s.name)}</b>${m ? `<small>${esc(m)}</small>` : ""}</span><em>${esc(this._kwh(s.tomorrow_kwh))}</em></label>`; }).join("")}</div>`
+      + `${warn ? `<p class="fc-n gap" role="status">${esc(warn)}</p>` : ""}${facts ? `<dl class="fc-l">${facts}</dl>` : ""}<p class="fc-n">${esc(t("fc.note"))} ${this._more()}</p>`;
   }
 }

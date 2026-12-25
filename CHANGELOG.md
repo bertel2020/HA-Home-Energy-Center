@@ -12,6 +12,12 @@
   - Neu: „Hilfe und Info“ mit Version, Anleitung, Neuerungen und Fehlermeldung, dazu „Integration ↗“
   - Dort lässt sich eine Diagnose als Datei herunterladen, für eine Fehlermeldung (nur für Administratoren); sie schwärzt jetzt auch Benachrichtigungen und Wetter
   - Die Suche findet auch „Darstellung“, „Zeitarchiv“ und „Hilfe und Info“
+  - Neue Seite „Prognose“: welche Solarprognose zu welcher Anlage gehört und was sie zusammen für morgen erwarten, dazu Wetter, Feiertage und CO₂
+  - Die Prognose der Balkonmodule kommt auf Wunsch zur Summe dazu; ohne Angabe wird wie bisher nichts addiert, und die Seite fragt nach
+  - „Verbraucher“, „Geräte schalten“ und „Startfenster“ sind eine Seite „Geräte“: jedes Gerät steht einmal da, mit seiner Aufgabe; alte Adressen und Einstellungen gelten weiter
+  - Neu: „Reihenfolge bei Überschuss“ zeigt und ändert, wer den Sonnenstrom zuerst bekommt; sie ersetzt „Vorrang vor dem Auto“
+  - Die Schalter der Automatiken für Hausakku, Speicher, Geräte und Wärmepumpe stehen auch in den Einstellungen
+  - Hausakku, Balkonkraftwerk und Wallboxen sind gleich aufgebaut: erst messen, dann steuern
 - **Einheitliche Begriffe**
   - „Sonnenstrom“ statt „Solarstrom“ und „PV-Erzeugung“, „Solarprognose“ statt „Sonnenprognose“, „Solarleistung“ statt „PV-Leistung“
   - „Eigener Strom“ statt „Autarkie“, „Ladestand“ statt „Füllstand“
@@ -46,6 +52,10 @@
 
 ### Behoben
 
+- **Prognose und Schalter in den Einstellungen**
+  - Eine eigene Prognose der Balkonmodule fehlte in der Summe für morgen; jetzt lässt sie sich dazuzählen, auch bei einem Balkonkraftwerk ohne Speicher
+  - Die Schalter der Wärmepumpe und weiterer Wallboxen werden nicht mehr für andere Aufgaben angeboten
+  - „Grün“ bei Geräten braucht den CO₂-Sensor: Fehlt er, steht es jetzt dabei; einrichten lässt er sich auch ohne Wallbox
 - **Hausakku: Laden und Aufheben werden zusammen geplant**
   - Darf der Akku seine Ladung aufheben, lädt er in den günstigsten Stunden und nicht erst direkt vor den teuren
   - Ohne Aufheben (Schalter aus oder keine Sperre eingerichtet) bleibt der Plan wie bisher
