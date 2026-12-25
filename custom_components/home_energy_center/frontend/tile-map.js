@@ -202,6 +202,9 @@ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,
 
 /* Idle devices: quiet outlined chips, still reachable */
 .tm .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.tm .dst-sum{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 2px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--faint)}
+.tm .dst-sum b{font-size:15px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--ink);font-variant-numeric:tabular-nums}
+.tm.v .dst-sum{grid-column:1/-1}
 .tm .idle-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 0;font-size:12px;color:var(--faint)}
 .tm .idle-row>span{flex:0 0 100%;margin:0 0 0 2px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
 .tm .chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:28px;padding:3px 10px 3px 7px;border-radius:99px;border:1px solid transparent;background:color-mix(in srgb,var(--mute) 10%,transparent);color:var(--mute);font:500 12px var(--sans);cursor:pointer}
@@ -380,7 +383,7 @@ export class TileMap {
       this.opts.onSelect?.(null);
     }
 
-    const sig = JSON.stringify([vertical, !!grp, ordered.filter((s) => s.grp).map((s) => s.k), [...this.allIdle], ...groups.map(({ visible, idle }) => [visible.map((s) => s.k), idle.map((s) => [s.k, s.label])])]);
+    const sig = JSON.stringify([vertical, !!grp, !!model.hub.houseText, ordered.filter((s) => s.grp).map((s) => s.k), [...this.allIdle], ...groups.map(({ visible, idle }) => [visible.map((s) => s.k), idle.map((s) => [s.k, s.label])])]);
     let focusKey = null;
     if (sig !== this.sig) {
       this.sig = sig;
@@ -400,9 +403,11 @@ export class TileMap {
           + "</div>";
       };
       const column = (cls, key, { visible, idle }) => {
+        // What all consumers draw together. The hub cannot say it: its total includes charging and feed-in.
+        const sum = cls === "dst" && model.hub.houseText ? `<div class="dst-sum"><span>${esc(this._t(key))}</span><b></b></div>` : "";
         const home = visible.filter((s) => s.grp !== "sur"), sur = visible.filter((s) => s.grp === "sur");
-        if (cls !== "dst" || !grp || !sur.length) return `<div class="col ${cls}" role="group" aria-label="${esc(this._t(key))}">${visible.map(tile).join("")}${chips(cls, idle)}</div>`;
-        return `<div class="col ${cls}">${home.length ? `<h4 data-g="house"></h4>${home.map(tile).join("")}` : ""}`
+        if (cls !== "dst" || !grp || !sur.length) return `<div class="col ${cls}" role="group" aria-label="${esc(this._t(key))}">${sum}${visible.map(tile).join("")}${chips(cls, idle)}</div>`;
+        return `<div class="col ${cls}">${sum}${home.length ? `<h4 data-g="house"></h4>${home.map(tile).join("")}` : ""}`
           + `<h4 class="grp-sur" data-g="sur"></h4>${sur.map(tile).join("")}${chips(cls, idle)}</div>`;
       };
       this.root.innerHTML = `<svg class="ln" aria-hidden="true"></svg>`
@@ -417,6 +422,8 @@ export class TileMap {
     for (const s of groups[1].visible) this._fill(s, true, s === leader);
     this._hub(model.hub);
     for (const h of this.root.querySelectorAll("h4[data-g]")) h.textContent = grp?.[h.dataset.g] ?? "";
+    const sumEl = this.root.querySelector(".dst-sum b");
+    if (sumEl) sumEl.textContent = model.hub.houseText;
     if (!vertical) this._lines(...groups.map(({ visible }) => visible.filter((s) => !s.na && s.lanes.some((lane) => lane.w > 0))));
     this._applySel();
     this._peek();

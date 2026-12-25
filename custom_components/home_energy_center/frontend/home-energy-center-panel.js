@@ -1697,6 +1697,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       label: t("tiles.distributed"),
       value: distributed,
       valueText: fmt(distributed),
+      houseText: s.house == null ? "" : fmt(s.house), // all consumers, cars included
       mix: distributed == null ? [] : [{ c: "pv", w: s.pv_total - hidden - (grouped ? sur : 0), lw: s.pv_total - hidden }, ...(grouped ? [{ c: "ok", w: sur, n: "hub.surplus" }] : []),
         { c: "bat", w: s.battery_discharge }, { c: gridNa ? "idle" : "grid", w: s.grid_import ?? 0 }],
       groups: grouped ? { house: t("tiles.grpHouse", { x: fmt(Math.max(0, s.house - evW)) }), sur: t("tiles.grpSur", { x: fmt(d.ev ? Math.min(sur, evW) : sur) }) } : null,
