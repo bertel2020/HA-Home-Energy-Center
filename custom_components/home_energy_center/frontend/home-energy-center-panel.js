@@ -6,8 +6,8 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, isStore, storesOf, firstStores, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SETTINGS_SEG, pageSeg, segPage, pageName }, { t, setLang, setCurrency, setZone, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, tipShort, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }] =
-  await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js"), mod("tiles.js"), mod("drawer.js"), mod("look-v2.js"), mod("palette.js")]);
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, isStore, storesOf, firstStores, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SETTINGS_SEG, pageSeg, segPage, pageName }, { t, setLang, setCurrency, setZone, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, tipShort, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, model: carModel, history: carHistory, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }, { renderCarV2, CARV2_STYLE }] =
+  await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js"), mod("tiles.js"), mod("drawer.js"), mod("look-v2.js"), mod("palette.js"), mod("car-v2.js")]);
 
 const PAUSE_KEY = "home-energy-center-trains-paused";
 const VIEW_KEY = "home-energy-center-flow-view";
@@ -607,6 +607,7 @@ ${SETTINGS_STYLE}
   .set .num input,.set input.fbi{min-height:44px}
 }
 ${CARX_STYLE}
+${CARV2_STYLE}
 ${YEARS_STYLE}
 ${TARIFF_STYLE}
 ${FLAT_STYLE}
@@ -1135,9 +1136,9 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       + `<div class="lookb"><span class="ll" id="lookl">${esc(t("layout.title"))}</span><div class="seg" role="group" aria-labelledby="lookl">${["tabs", "tiles"].map((k) => `<button type="button" data-layout="${k}" aria-pressed="${k === this._layout}">${esc(t(`layout.${k}`))}</button>`).join("")}</div><p>${esc(t("layout.note"))}</p></div>`
       + `<div class="lookb lookview"><span class="ll" id="lookv">${esc(t("flow.title"))}</span><div class="seg" role="group" aria-labelledby="lookv">${["tiles", "ribbons", "list"].map((v) => `<button type="button" data-view="${v}" aria-pressed="${v === this._view}">${esc(t(`view.${v}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"${matchMedia("(prefers-reduced-motion: reduce)").matches ? " hidden" : ""}><span class="ll" id="lookmo">${esc(t("view.motion"))}</span><div class="seg" role="group" aria-labelledby="lookmo">${[["on", !this._paused], ["off", this._paused]].map(([k, is]) => `<button type="button" data-motion="${k}" aria-pressed="${is}">${esc(t(`set.${k}`))}</button>`).join("")}</div></div>`
-      + `<div class="lookb"><span class="ll" id="lookf">${esc(t("fc.car"))}</span><div class="seg" role="group" aria-labelledby="lookf">${["chart", "strip"].map((v) => `<button type="button" data-fc="${v}" aria-pressed="${v === this._fcStyle}">${esc(t(`fc.${v}`))}</button>`).join("")}</div></div>`
+      + `<div class="lookb lookcar"><span class="ll" id="lookf">${esc(t("fc.car"))}</span><div class="seg" role="group" aria-labelledby="lookf">${["chart", "strip"].map((v) => `<button type="button" data-fc="${v}" aria-pressed="${v === this._fcStyle}">${esc(t(`fc.${v}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"><span class="ll" id="looktp">${esc(t("tlp.title"))}</span><div class="seg" role="group" aria-labelledby="looktp">${[["on", this._tlPrice], ["off", !this._tlPrice]].map(([k, is]) => `<button type="button" data-tlp="${k}" aria-pressed="${is}">${esc(t(`set.${k}`))}</button>`).join("")}</div></div>`
-      + `<div class="lookb"><span class="ll" id="lookcv">${esc(t("carv.title"))}</span><div class="seg" role="group" aria-labelledby="lookcv">${["full", "compact"].map((v) => `<button type="button" data-carv="${v}" aria-pressed="${(v === "compact") === this._carCompact}">${esc(t(`carv.${v}`))}</button>`).join("")}</div></div>`
+      + `<div class="lookb lookcar"><span class="ll" id="lookcv">${esc(t("carv.title"))}</span><div class="seg" role="group" aria-labelledby="lookcv">${["full", "compact"].map((v) => `<button type="button" data-carv="${v}" aria-pressed="${(v === "compact") === this._carCompact}">${esc(t(`carv.${v}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"><span class="ll" id="lookc">${esc(t("scheme.colors"))}</span><div class="seg" role="group" aria-labelledby="lookc">${SCHEMES.map((k) => `<button type="button" data-scheme="${k}" aria-pressed="${k === scheme}">${esc(t(`scheme.${k}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"><span class="ll" id="looks">${esc(t("look.title"))}</span><div class="seg" role="group" aria-labelledby="looks">${LOOKS.map((k) => `<button type="button" data-look="${k}" aria-pressed="${k === this._look()}">${esc(t(`look.${k}`))}</button>`).join("")}</div><p>${esc(t("look.note"))}</p></div>`
       + `<div class="lookb"><span class="ll" id="lookm">${esc(t("scheme.mode"))}</span><div class="seg" role="group" aria-labelledby="lookm">${MODES_LOOK.map((k) => `<button type="button" data-mode-look="${k}" aria-pressed="${k === this._mode()}">${esc(t(`scheme.m.${k}`))}</button>`).join("")}</div><p>${esc(t("scheme.note"))}</p></div>`;
@@ -1267,6 +1268,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     this._wireCar($("car"));
     this._wireSched($("car"));
     this._wireEvLog($("evlog"));
+    this._wireLog($("evlog"));
     this._wireLimits($("bat"));
     this._wireLimits($("bal"));
     for (const id of ["bat", "bal"]) ro(() => this._fitLine($(id)), $(id));
@@ -3090,14 +3092,17 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   _renderCar() {
     const ev = this._data.ev, car = this.shadowRoot.getElementById("car");
     car.hidden = !ev?.schedule;
-    car.classList.toggle("cmp", !!this._carCompact);
+    const v2 = this._v2, draw = v2 ? renderCarV2 : renderCarX;
+    car.classList.toggle("cmp", v2 || !!this._carCompact);
+    car.classList.toggle("v", v2);
+    car.classList.toggle("vset", v2 && this._xTab === "set");
     if (!ev?.schedule) return;
     const carx = this.shadowRoot.getElementById("carx");
-    this._put(carx, renderCarX(this, ev, ev.schedule));
+    this._put(carx, draw(this, ev, ev.schedule));
     // The window labels are laid out for the width of their line: when it was not known yet or
     // was off (first render, the strip swapped for the chart), measure it and draw once more.
     const line = carx.querySelector(".xsax,.xwl")?.clientWidth;
-    if (line && Math.abs(line - (this._lblW || 0)) > 2) { this._lblW = line; this._put(carx, renderCarX(this, ev, ev.schedule)); }
+    if (line && Math.abs(line - (this._lblW || 0)) > 2) { this._lblW = line; this._put(carx, draw(this, ev, ev.schedule)); }
     this._fitBarLabels(carx);
     if (carx.clientWidth) this._carBoxW = carx.clientWidth; // not _carW: that is the method for a car's power in an hour
     // The window labels under the bars are picked for the width at render time: a card that got
@@ -3124,6 +3129,17 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
 
   // Listeners of the car card, attached once; they read the current payload when used.
   _wireCar(box) {
+    this._wireLog(box);
+    box.addEventListener("click", async (e) => {
+      const ev = this._data.ev;
+      if (!ev) return;
+      const b = e.target.closest("[data-mode]");
+      if (b) this._carMode(ev, b.dataset.mode);
+    });
+  }
+
+  // What the automation did: which entries are open, and whether those without a charge show.
+  _wireLog(box) {
     box.addEventListener("toggle", (e) => {
       if (e.target.id === "logbox") this._logOpen = e.target.open;
       if (e.target.id === "logold") this._logOldOpen = e.target.open;
@@ -3134,13 +3150,15 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       this._hideIdle = !e.target.checked;
       localStorage.setItem(IDLE_KEY, this._hideIdle ? "1" : "0");
       this._renderCar();
+      this._renderEvLog();
     });
-    box.addEventListener("click", async (e) => {
-      const ev = this._data.ev;
-      if (!ev) return;
-      const b = e.target.closest("[data-mode]");
-      if (b) this._carMode(ev, b.dataset.mode);
-    });
+  }
+
+  // In V2 the log stands folded below the charges it belongs to.
+  _carLog() {
+    const ev = this._data?.ev, sc = ev?.schedule;
+    if (!this._v2 || !sc) return "";
+    return `<details class="vlog" data-xopen="carlog"${this._xOpen?.carlog ? " open" : ""}><summary>${esc(t("x.tab.log"))}${uiIcon("chev", 18)}</summary>${carHistory(this, ev, sc, carModel(this, ev, sc), true)}</details>`;
   }
 
   // The wallbox's own mode, by hand. to: the car a tile of the start page sends to.
@@ -3192,7 +3210,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const set = sc.settings || {};
     const tab = this._xTab || "plan";
     let html;
-    box.hidden = tab !== "set" || this._xFold;
+    box.hidden = tab !== "set" || (this._xFold && !this._v2);
     if (box.hidden) { this._put(box, ""); return; }
     {
       // Short rows in groups by topic, the value on the right; longer explanations sit behind "i".
@@ -3611,6 +3629,16 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         n?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
         n?.focus({ preventScroll: true });
         return;
+      } else if (a === "vdep" || a === "vmore") {
+        const k = a === "vdep" ? "_depOpen" : "_moreOpen";
+        this[k] = !this[k];
+      } else if (a === "vset-0" || a === "vset-1") {
+        // V2: the car's settings in place of its cards, and back.
+        this._xTab = a === "vset-1" ? "set" : "plan";
+        this._renderCarSet(ev?.schedule);
+        this._renderCar();
+        this.shadowRoot.querySelector(a === "vset-1" ? ".vback" : ".vib")?.focus();
+        return;
       } else if (a === "fcmore") {
         this._fcOpen = !this._fcOpen;
         this._renderCar();
@@ -3704,10 +3732,11 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const popClose = (focus) => {
       if (!this._xPop) return;
       this._xPop = false; this._renderCar();
-      if (focus) this.shadowRoot.querySelector(".cmp .xdd")?.focus();
+      if (focus) this.shadowRoot.querySelector("#car .xdd")?.focus();
     };
     this.shadowRoot.addEventListener("pointerdown", (e) => {
-      if (this._xPop && !e.composedPath().some((el) => el.classList?.contains("xpop") || el.classList?.contains("xdd"))) popClose(false);
+      // V2 opens them in the card: closing on a tap elsewhere would move what is being tapped.
+      if (this._xPop && !this._v2 && !e.composedPath().some((el) => el.classList?.contains("xpop") || el.classList?.contains("xdd"))) popClose(false);
     });
     box.addEventListener("keydown", (e) => { if (e.key === "Escape" && this._xPop) { e.stopPropagation(); popClose(true); } });
     box.addEventListener("click", async (e) => {
@@ -3717,7 +3746,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       const cur = sc?.settings?.choice || "smart";
       if (a === "pop") {
         this._xPop = !this._xPop; this._renderCar();
-        this.shadowRoot.querySelector(".cmp .xdd")?.focus();
+        this.shadowRoot.querySelector("#car .xdd")?.focus();
         return;
       }
       // A choice in the popup closes it; "fixed" and "amount" keep it open for their stepper.
@@ -4741,7 +4770,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const drawing = (ev.w || 0) > 100;
     const running = !ss.current ? "" : `<p class="sub evcur">${esc(t(drawing ? "evl.now" : "evl.paused", { kwh: this._kwh(ss.current.kwh), pv: pct(ss.current.kwh ? (ss.current.pv_kwh + ss.current.bat_kwh) / ss.current.kwh : null) }))}</p>`;
     if (!ss.recent.length && !ss.current) {
-      this._put(box, title + `<p class="sub">${esc(t("evl.none"))}</p>`);
+      this._put(box, title + `<p class="sub">${esc(t("evl.none"))}</p>` + this._carLog());
       return;
     }
     this._loadEvPeriod();
@@ -4821,7 +4850,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       html += this._evList(r, { lc, pct, ct, kwh, date, hm, drawing });
       if (m.noprice_kwh >= 0.05) html += `<p class="rest">${esc(t("evl.noPriceNote"))}</p>`;
     }
-    html += this._evListFoot(r);
+    html += this._evListFoot(r) + this._carLog();
     this._put(box, html);
   }
 

@@ -35,6 +35,14 @@
   - Mengen heißen „Verbrauch“, „Haus“ steht nur noch für den Ort, an den der Strom fließt
   - Die Glocke, die Suche und die Einstellungen sprechen von „Meldungen“, die Datenprüfung von „Auffälligkeiten“
   - Die übrigen Namen der Entitäten in Home Assistant bleiben unverändert
+- **V2: Seite „Auto“ neu geordnet**
+  - Zwei Karten statt einer: oben, ob das Auto rechtzeitig bereit ist, mit Ladestand, Ziel und Abfahrt; darunter, wie und wann es lädt und was es kostet. Auf breiten Bildschirmen stehen sie nebeneinander
+  - Ein Satz sagt das Wichtigste, etwa „Morgen um 06:00 mit 80 % bereit“, wie viel bis zum Ziel fehlt oder ab wann die Sonne reicht
+  - „Vorrang“ und „Tempo“ stehen direkt unter „Aus“, „Intelligent“ und „Sofort“ und sagen, was daraus geworden ist, etwa „Keine erwartet, daher günstigste Stunden“
+  - Das Diagramm zeigt den Strompreis je Stunde und farbig die Stunden, in denen das Auto lädt; bei festem Preis den Überschuss
+  - Die Abfahrten der Woche klappen auf dem Handy in der Karte auf, „Details“ zeigt Bedarf, Dauer, Strompreis und Verbrauch bei Kälte
+  - Die Einstellungen des Autos öffnet das Regler-Symbol, das Protokoll steht unter „Ladevorgänge“
+  - „Ladeprognose“ und „Auto-Karte“ entfallen dort in der „Darstellung“
 - **„Jetzt“: Gesamtverbrauch**
   - Über den Verbrauchern steht, was sie zusammen gerade verbrauchen, auch ladende Autos; das Laden der Speicher und die Einspeisung zählen nicht mit
 - **V2: „Jetzt“ braucht weniger Höhe**

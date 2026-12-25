@@ -46,7 +46,7 @@ export function waitText(P, sc) {
 }
 
 // Everything both views need, worked out once per render.
-function model(P, ev, sc) {
+export function model(P, ev, sc) {
   const lc = P._lang, timeZone = P._haTz();
   const hm = (iso) => clock(iso, timeZone);
   const today = P._haNow().date;
@@ -80,7 +80,7 @@ function model(P, ev, sc) {
   return { lc, hm, tm, p, nx, plan: shown, fixed, free: !!sc.settings?.free, opts, chosen, choice, prefer, prefers, speed, own, slowKw: sc.slow_kw, back: set.back, canOff, auto: !!sc.auto, cap, soc, goal, reach, eta, kmPer, alts: sc.alts, admin: !!P._hass?.user?.is_admin, wins: shown ? windows(shown.slots) : [] };
 }
 
-const pct = (v) => `${Math.round(v)} %`;
+export const pct = (v) => `${Math.round(v)} %`;
 const CHIP = "\u0001", GOAL = "\u0002";
 
 // The sentence on top: what happens until the next departure. Departure and goal are chips
@@ -111,7 +111,7 @@ function headline(P, m) {
   return { text, sub: parts.join(" ") };
 }
 
-const share = (s) => `${Math.round(s * 100)} %`;
+export const share = (s) => `${Math.round(s * 100)} %`;
 
 // Sentence with the two chips in place of their markers.
 function sentence(P, m, text, chips) {
@@ -189,13 +189,13 @@ function planStrip(P, m, rows, o = {}) {
     + `<div class="xsax">${nowT ? `<em>${esc(nowT)}</em>` : ""}${winLabels(P, m, rows, o.dt || 1, true, nowT ? textW(P, nowT, 400) + 8 : 0, depT ? textW(P, depT) + 8 : 0)}${dep}</div></div>`;
 }
 
-function planAria(P, rows, o) {
+export function planAria(P, rows, o) {
   const sum = (k) => rows.reduce((a, x) => a + (x[k] || 0), 0);
   return `${t(o.dep ? "x.aria" : "x.aria.free")}. ${sum("pv") > 0 ? `${t("x.leg.pv")} ${P._kwh(sum("pv"), 1)}. ` : ""}${sum("grid") > 0 ? `${t("x.leg.grid")} ${P._kwh(sum("grid"), 1)}.` : ""}`;
 }
 
 // What the hover says about one hour, in the chart and in the strip.
-function planHover(P, m, rows, o) {
+export function planHover(P, m, rows, o) {
   P._hv.xsched = {
     n: rows.length,
     at: (i) => {
@@ -285,7 +285,7 @@ function planChart(P, m, rows, o = {}) {
 }
 
 // The plan until the departure: the hours and how to draw them.
-function planRows(m) {
+export function planRows(m) {
   const { plan, fixed } = m, s = plan.slots;
   return { rows: s.map((x) => ({ t: x.t, price: x.price, sun: x.surplus || 0, pv: x.pv_kwh || 0, grid: x.grid_kwh || 0 })),
     o: { flat: fixed, dt: plan.quarters ? 0.25 : 1, rate: m.p.rate_kw, dep: m.nx?.at } };
@@ -293,7 +293,7 @@ function planRows(m) {
 
 // Without a departure: the coming day from the timeline's forecast, with the hours in which the
 // sun alone is enough for the car, and the price limit for grid power.
-function freeRows(P, m, ev) {
+export function freeRows(P, m, ev) {
   const h = P._hist;
   if (!h?.hours?.length || h.now_index == null) return null;
   // The price only matters with a price limit; the switch for the price curve counts here too.
@@ -310,7 +310,7 @@ function freeRows(P, m, ev) {
 }
 
 // Without a departure and with no hour of sun enough for the car: why it waits, and when the grid would step in.
-function noSunText(P, m, ev, data) {
+export function noSunText(P, m, ev, data) {
   const rows = data?.rows;
   if (!rows?.length) return "";
   const cap0 = P._data?.ev?.schedule?.settings?.price_cap, price0 = P._data?.price;
@@ -327,7 +327,7 @@ function noSunText(P, m, ev, data) {
 
 // The ways to charge as large tiles, as on the evcc card: off first, then the strategies,
 // each with what it would mean for the next departure.
-const MODE_ICON = { off: "power", smart: "spark", now: "bolt" };
+export const MODE_ICON = { off: "power", smart: "spark", now: "bolt" };
 // What a plan means, in short: cost, and when ready, or how far it gets; for "smart" the saving.
 function planLine(P, m, a, k) {
   let sub = "", warn = false, good = false;
@@ -385,7 +385,7 @@ function options(P, m) {
 
 // At the foot of each tile its options, without a label: for smart what it puts first and whether
 // always or this once; for now how fast. Each with a small icon, the label stays for screen readers.
-function choiceOpts(P, m, k, pop = false) {
+export function choiceOpts(P, m, k, pop = false) {
   const alts = m.nx ? m.alts : null, dis = m.admin ? "" : " disabled";
   const sw = (label, items) => pop
     ? `<span class="xpl">${esc(label)}</span><div class="xlist" role="group" aria-label="${esc(label)}">` + items.map(([key, ic, txt, small, on, open, desc]) => `<button type="button" class="xli" data-sched="${key}" aria-pressed="${on}"${on && open != null ? ` aria-expanded="${open}"` : ""}${dis}>`
@@ -454,7 +454,7 @@ function choiceSum(P, m, k) {
 
 // While the Home Energy Center is in charge: what it does now, until when, and why; with a tone for the dot:
 // charging with sun, from the grid, waiting, or idle.
-function statusParts(P, m, brief = false) {
+export function statusParts(P, m, brief = false) {
   const ev = P._data?.ev, sc = ev?.schedule, now = sc?.now;
   // Someone else drives the wallbox: what the plan would do is not what happens.
   if (!sc?.auto || sc.paused || !now || ev.charger?.foreign) return null;
@@ -545,7 +545,7 @@ function throttleNote(P, m) {
   return `<p class="xauto hand" role="status">${uiIcon("info", 16)}<span><b>${esc(t("x.thr.head", { at: m.tm(th.since) }))}</b> ${esc(text)}</span></p>`;
 }
 
-function chargerNote(P, m) {
+export function chargerNote(P, m) {
   const ch = P._data?.ev?.charger;
   if (!ch) return throttleNote(P, m);
   const status = ch.status ? ` · ${esc(t("x.status", ch.status))}` : "";
@@ -572,7 +572,7 @@ function chargerNote(P, m) {
 }
 
 // Under the tiles, when the Home Energy Center is not in charge: by hand, paused, or not possible yet.
-function autoNote(P, m) {
+export function autoNote(P, m) {
   const sc = P._data?.ev?.schedule, ev = P._data?.ev;
   if (!sc) return "";
   let txt = "", link = "";
@@ -590,7 +590,7 @@ function autoNote(P, m) {
 
 // The charge going on, or else the last one, as on the evcc card's session tab.
 // The history tab: the latest charges, each with what the automation decided around it.
-function history(P, ev, sc, m) {
+export function history(P, ev, sc, m, v2 = false) {
   const ss = ev.sessions || {}, lc = m.lc, timeZone = P._haTz();
   const ms = (iso) => new Date(iso).getTime(), now = Date.now();
   const hm = (iso) => clock(iso, timeZone);
@@ -666,7 +666,7 @@ function history(P, ev, sc, m) {
   const head = `<div class="xlrow xlth" aria-hidden="true">${["charge", "time", "energy", "soc", "loss", "control"].map((k, i) => `<span class="${"dzkslw"[i]}">${esc(t(`x.h.c.${k}`))}</span>`).join("")}<span></span></div>`;
   return `<div class="xhist"><div class="xlh"><p>${esc(t("x.h.intro"))}</p>${idle.length ? `<label><input type="checkbox" id="idlerows"${hide ? "" : " checked"}> ${esc(t("x.h.showIdle"))}</label>` : ""}</div>`
     + (blocks ? `<div class="xlt">${head}${blocks}</div>` : "")
-    + `<p class="rest xhmore">${esc(t("x.h.more"))} <button type="button" class="xlink" data-x="to-evlog">${esc(t("x.h.toLog"))}</button></p></div>`;
+    + (v2 ? "" : `<p class="rest xhmore">${esc(t("x.h.more"))} <button type="button" class="xlink" data-x="to-evlog">${esc(t("x.h.toLog"))}</button></p>`) + "</div>";
 }
 
 const TABS = [["plan", "x.tab.plan", "plan"], ["set", "x.tab.set", "sliders"], ["sess", "x.tab.log", "history"]];
@@ -708,7 +708,8 @@ const goalPct = (e, m, ev) => {
   return Math.round(ev?.target ?? 80);
 };
 
-function departures(P, ev, sc, m) {
+// v2: the switch for fixed times stands below the days.
+export function departures(P, ev, sc, m, v2 = false) {
   const { lc, nx } = m, dis = m.admin ? "" : " disabled";
   const days = Array.from({ length: 7 }, (_, i) => P._haNow(i));
   const wdShort = (wd) => new Date(2024, 0, 1 + wd).toLocaleDateString(lc, { weekday: "short" });
@@ -760,7 +761,7 @@ function departures(P, ev, sc, m) {
   const note = [m.free ? t("x.q.freeNote") : nx ? "" : `${t("sched.noNext")}.`, capNote].filter(Boolean).join(" ");
   const anyOwn = days.some((n) => dayEntry(sc, n.date, n.wd).own);
   if (m.free) return `<div class="xq xdeps xsec">${head}<p class="xrestl">${esc(t("x.dep.rest"))}</p></div>`;
-  let html = `<div class="xq xdeps xsec">${head}<div class="xdays" role="group" aria-labelledby="xdeph">${strip}</div>`
+  let html = `<div class="xq xdeps xsec">${v2 ? "" : head}<div class="xdays" role="group" aria-labelledby="xdeph">${strip}</div>`
     + (note || !sel ? `<p class="rest">${esc([note, sel ? "" : t("x.dep.pick")].filter(Boolean).join(" "))}</p>` : "");
   if (sel) {
     const i = days.indexOf(sel), { e, own } = dayEntry(sc, sel.date, sel.wd);
@@ -792,7 +793,7 @@ function departures(P, ev, sc, m) {
   const anyCal = days.some((n) => calsOn(n.date).length);
   const legend = [anyOwn ? `<span><i class="owndot" aria-hidden="true"></i>${esc(t("x.dep.own"))}</span>` : "", anyCal ? `<span class="xcl${calTile ? " on" : ""}"><i class="calm" aria-hidden="true"></i>${esc(t("x.cal.mark"))}</span>` : ""].filter(Boolean);
   if (legend.length && !m.free) html += `<p class="xlegend">${legend.join("")}</p>`;
-  return html + "</div>";
+  return `${html}${v2 ? head : ""}</div>`;
 }
 
 // Weekly plan, limits and the log, folded: the details live in the classic settings column.
@@ -836,7 +837,7 @@ function amtChip(P, ev) {
 
 // The car's charge from now to the goal: the two levels in big numbers with the departure and
 // when the car is ready, a bar that moves while it charges, and the figures that matter now.
-function carBar(P, ev, m) {
+export function carBar(P, ev, m) {
   const p = m.p, soc = m.soc, lc = m.lc, cap = m.cap;
   if (!p.known || soc == null) return "";
   const ctl = barCtl(P, ev), draft = ctl?.draft ?? null, drafting = draft != null && !P._goalSent;
@@ -939,6 +940,8 @@ function carBar(P, ev, m) {
     : above && ev.car_limit_raised == null ? `<p class="xnote">${esc(t("bar.limitRaise", { car: pct(lim), goal: pct(g) }))}</p>` : "";
   // On a phone the figures leave the head and stand as one quiet line under the bar.
   const figs = m.chips ? `<p class="xfb">${m.chips}</p>` : "";
+  // The same, in parts, for the V2 card.
+  m.bar = { line, hint, warn, shown, top, over, need, charging, draft: drafting };
   return `<div class="xbar">${heroOf("")}${line}${figs}${hint}${warn}${coldNote(P, m)}</div>`;
 }
 
@@ -952,7 +955,7 @@ function coldNote(P, m) {
 
 // Without a charge level (another car, or the car's cloud away): the goal as an amount from
 // plugging in, what went in so far, and when it is done.
-function blindBar(P, ev, m) {
+export function blindBar(P, ev, m) {
   if (m.soc != null) return "";
   const nx = m.nx, set = ev.schedule?.settings || {}, other = !!set.other_car;
   // A goal in % stands for the amount set for this case: that one can be changed right here.
@@ -1020,6 +1023,53 @@ function planWhy(P, m) {
   return { head, sub: parts.join(" · "), chip };
 }
 
+// The charging right now. cmp: the short form; quiet: nothing where it only would say that it does not charge.
+export function liveNow(P, ev, sc, m, cmp, quiet = false) {
+  const p0 = m.p;
+  // What happens right now, right under the sentence: charging with its power and where it comes from, or
+  // waiting with the sun against its start threshold. The solar control's waits (before and after) as text.
+  const sun = P._data.surplus_w, need = ev.min_pv_kw != null ? ev.min_pv_kw * 1000 : null;
+  let live = "";
+  if (p0.known && ev.connected !== false && sun != null && need != null && m.choice !== "off" && sc.auto && !sc.paused && !ev.charger?.foreign) {
+    const cur = ev.sessions?.current, w = ev.w || 0, dl = ev.charger?.delays, solar = sc.now?.mode === "pv";
+    const kw = (v) => `${(v / 1000).toLocaleString(m.lc, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kW`;
+    const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
+    const minTxt = (sec) => P._dur(Math.round(sec / 60));
+    let wait = "", isRules = false;
+    if (w > 100 && dl?.post != null) wait = t("car.live.post", { t: mmss(dl.post) });
+    else if (w <= 100 && solar && dl?.pre != null) wait = t("car.live.pre", { t: mmss(dl.pre) });
+    else if (w <= 100 && solar && dl && sun < need) wait = t("car.live.rules", { a: minTxt(dl.start), b: minTxt(dl.stop) }), isRules = true;
+    const rules = isRules && cmp; // compact: the solar waits are explained behind the (i)
+    const waitP = wait && !rules ? `<p class="xlmsg">${esc(wait)}</p>` : "";
+    const cmpEnd = cmp ? `<span class="xlst">${esc(t("car.live.start", { need: kw(need) }))}${rules ? info(esc(wait), t("fc.car")) : ""}</span>` : "";
+    if (w > 100) {
+      const src = ev.src, price = P._data.price, since = cur?.start ? m.hm(cur.start) : "";
+      const sub = [cur?.kwh > 0 ? `${P._kwh(cur.kwh, 1)}${since ? ` ${t("car.live.since", { at: since })}` : ""}` : "", price != null ? ct(price, m.lc) : ""].filter(Boolean).join(" · ");
+      const defs = [["pv", "p", "car.live.pv"], ["bat", "b", "car.live.bat"], ["grid", "g", "car.live.grid"]].filter(([k]) => src && src[k] > 0.005);
+      const bar = src ? `<div class="xlsrc" role="img" aria-label="${esc(defs.map(([k, , l]) => `${t(l)} ${kw(w * src[k])}`).join(", "))}">${defs.map(([k, c]) => `<i class="${c}" style="width:${(src[k] * 100).toFixed(1)}%"></i>`).join("")}</div>`
+        + `<div class="xlleg">${defs.map(([k, c, l]) => `<span><i class="${c}"></i>${esc(t(l))} ${esc(kw(w * src[k]))}</span>`).join("")}</div>` : "";
+      live = `<div class="xlv"><div class="xlbig"><b>${esc(kw(w))}</b><span>${esc(sub)}</span></div>${bar}${waitP}</div>`;
+    } else {
+      // The mark stands at the end of the bar: full means the surplus reaches where charging starts.
+      const fill = Math.min(100, sun / need * 100), enough = solar && sun >= need;
+      const from = !quiet && !enough && !wait && p0.pv_first ? `<p class="xlmsg">${esc(t("car.live.from", { when: whenText(p0.pv_first) }))}</p>` : "";
+      // The wallbox lets it charge, the car takes nothing: said here, where "0 kW" stands, with a jump to the note under the tiles.
+      const ch = ev.charger, stall = ch && !ch.dry && !ch.foreign && ch.stalled
+        ? `<span class="xlwarn">${uiIcon("warn", 14)}<span>${esc(t("car.live.stalled"))}</span><button type="button" class="lnk" data-x="stallwhy" aria-controls="xstall">${esc(t("car.live.why"))}</button></span>` : "";
+      // The threshold and the waits are those of "sun only": with another mode they would mislead.
+      // Without any surplus the gauge would be an empty bar: the threshold then stands in the line itself.
+      // The large "0 kW" only where it carries something: the stall warning next to it.
+      const gauge = fill >= 1, start = esc(t("car.live.start", { need: kw(need) }));
+      const state = stall ? `<b class="off">${esc(kw(0))}</b>${stall}` : gauge ? `<span>${esc(t(enough ? "car.live.starting" : "car.live.idle", { x: kw(sun) }))}</span>` : `<span>${esc(t("car.live.sun", { x: kw(sun) }))} · ${start}${rules ? " " + info(esc(wait), t("fc.car")) : ""}</span>`;
+      live = !solar ? quiet && !stall ? "" : `<div class="xlv"><div class="xlbig"><b class="off">${esc(kw(0))}</b>${stall || `<span>${esc(t("car.live.none"))}</span>`}</div></div>`
+        : `<div class="xlv"><div class="xlbig">${state}${gauge ? cmpEnd : ""}</div>`
+        + (gauge ? `<div class="xlgauge"><i class="${enough ? "ok" : ""}" style="width:${fill.toFixed(1)}%"></i><u style="left:calc(100% - 2px)"></u></div>`
+          + (cmp ? "" : `<div class="xlgl"><span>${esc(t("car.live.sun", { x: kw(sun) }))}</span><span>${start}</span></div>`) : "") + `${waitP}${from}</div>`;
+    }
+  }
+  return live;
+}
+
 function viewB(P, ev, sc, m) {
   const { nx, plan, lc } = m;
   // 1. When: the next seven days, each with its departure.
@@ -1067,47 +1117,7 @@ function viewB(P, ev, sc, m) {
     title = P._carCompact && !nx ? "" : sentence(P, m, h.text, false); detail = P._carCompact ? "" : h.sub || ""; data = nx ? null : freeRows(P, m, ev);
     if (!nx && m.chosen === "smart" && m.choice !== "single" && p0.known && !p0.done && !p0.pv_hours) detail = [detail, noSunText(P, m, ev, data)].filter(Boolean).join(" ");
   }
-  // What happens right now, right under the sentence: charging with its power and where it comes from, or
-  // waiting with the sun against its start threshold. The solar control's waits (before and after) as text.
-  const sun = P._data.surplus_w, need = ev.min_pv_kw != null ? ev.min_pv_kw * 1000 : null;
-  let live = "";
-  if (p0.known && ev.connected !== false && sun != null && need != null && m.choice !== "off" && sc.auto && !sc.paused && !ev.charger?.foreign) {
-    const cur = ev.sessions?.current, w = ev.w || 0, dl = ev.charger?.delays, solar = sc.now?.mode === "pv";
-    const kw = (v) => `${(v / 1000).toLocaleString(m.lc, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kW`;
-    const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
-    const minTxt = (sec) => P._dur(Math.round(sec / 60));
-    let wait = "", isRules = false;
-    if (w > 100 && dl?.post != null) wait = t("car.live.post", { t: mmss(dl.post) });
-    else if (w <= 100 && solar && dl?.pre != null) wait = t("car.live.pre", { t: mmss(dl.pre) });
-    else if (w <= 100 && solar && dl && sun < need) wait = t("car.live.rules", { a: minTxt(dl.start), b: minTxt(dl.stop) }), isRules = true;
-    const rules = isRules && P._carCompact; // compact: the solar waits are explained behind the (i)
-    const waitP = wait && !rules ? `<p class="xlmsg">${esc(wait)}</p>` : "";
-    const cmpEnd = P._carCompact ? `<span class="xlst">${esc(t("car.live.start", { need: kw(need) }))}${rules ? info(esc(wait), t("fc.car")) : ""}</span>` : "";
-    if (w > 100) {
-      const src = ev.src, price = P._data.price, since = cur?.start ? m.hm(cur.start) : "";
-      const sub = [cur?.kwh > 0 ? `${P._kwh(cur.kwh, 1)}${since ? ` ${t("car.live.since", { at: since })}` : ""}` : "", price != null ? ct(price, m.lc) : ""].filter(Boolean).join(" · ");
-      const defs = [["pv", "p", "car.live.pv"], ["bat", "b", "car.live.bat"], ["grid", "g", "car.live.grid"]].filter(([k]) => src && src[k] > 0.005);
-      const bar = src ? `<div class="xlsrc" role="img" aria-label="${esc(defs.map(([k, , l]) => `${t(l)} ${kw(w * src[k])}`).join(", "))}">${defs.map(([k, c]) => `<i class="${c}" style="width:${(src[k] * 100).toFixed(1)}%"></i>`).join("")}</div>`
-        + `<div class="xlleg">${defs.map(([k, c, l]) => `<span><i class="${c}"></i>${esc(t(l))} ${esc(kw(w * src[k]))}</span>`).join("")}</div>` : "";
-      live = `<div class="xlv"><div class="xlbig"><b>${esc(kw(w))}</b><span>${esc(sub)}</span></div>${bar}${waitP}</div>`;
-    } else {
-      // The mark stands at the end of the bar: full means the surplus reaches where charging starts.
-      const fill = Math.min(100, sun / need * 100), enough = solar && sun >= need;
-      const from = !enough && !wait && p0.pv_first ? `<p class="xlmsg">${esc(t("car.live.from", { when: whenText(p0.pv_first) }))}</p>` : "";
-      // The wallbox lets it charge, the car takes nothing: said here, where "0 kW" stands, with a jump to the note under the tiles.
-      const ch = ev.charger, stall = ch && !ch.dry && !ch.foreign && ch.stalled
-        ? `<span class="xlwarn">${uiIcon("warn", 14)}<span>${esc(t("car.live.stalled"))}</span><button type="button" class="lnk" data-x="stallwhy" aria-controls="xstall">${esc(t("car.live.why"))}</button></span>` : "";
-      // The threshold and the waits are those of "sun only": with another mode they would mislead.
-      // Without any surplus the gauge would be an empty bar: the threshold then stands in the line itself.
-      // The large "0 kW" only where it carries something: the stall warning next to it.
-      const gauge = fill >= 1, start = esc(t("car.live.start", { need: kw(need) }));
-      const state = stall ? `<b class="off">${esc(kw(0))}</b>${stall}` : gauge ? `<span>${esc(t(enough ? "car.live.starting" : "car.live.idle", { x: kw(sun) }))}</span>` : `<span>${esc(t("car.live.sun", { x: kw(sun) }))} · ${start}${rules ? " " + info(esc(wait), t("fc.car")) : ""}</span>`;
-      live = !solar ? `<div class="xlv"><div class="xlbig"><b class="off">${esc(kw(0))}</b>${stall || `<span>${esc(t("car.live.none"))}</span>`}</div></div>`
-        : `<div class="xlv"><div class="xlbig">${state}${gauge ? cmpEnd : ""}</div>`
-        + (gauge ? `<div class="xlgauge"><i class="${enough ? "ok" : ""}" style="width:${fill.toFixed(1)}%"></i><u style="left:calc(100% - 2px)"></u></div>`
-          + (P._carCompact ? "" : `<div class="xlgl"><span>${esc(t("car.live.sun", { x: kw(sun) }))}</span><span>${start}</span></div>`) : "") + `${waitP}${from}</div>`;
-    }
-  }
+  const live = liveNow(P, ev, sc, m, !!P._carCompact);
   let view = "", more = "";
   if (data) {
     const strip = P._fcStyle === "strip" || !!P._carCompact;
@@ -1134,8 +1144,8 @@ function viewB(P, ev, sc, m) {
   return `<div class="xbgrid">${top}<div id="xtp" role="tabpanel" aria-labelledby="xt-${tab}"${body ? "" : " hidden"}>${body}</div></div>`;
 }
 
-const ctShort = (eur, lc) => `${((eur ?? 0) * 100).toLocaleString(lc, { maximumFractionDigits: 1 })} ct`;
-const ct = (eur, lc) => `${((eur ?? 0) * 100).toLocaleString(lc, { maximumFractionDigits: 1 })} ct/kWh`;
+export const ctShort = (eur, lc) => `${((eur ?? 0) * 100).toLocaleString(lc, { maximumFractionDigits: 1 })} ct`;
+export const ct = (eur, lc) => `${((eur ?? 0) * 100).toLocaleString(lc, { maximumFractionDigits: 1 })} ct/kWh`;
 
 // Wall-clock time of a moment in Home Assistant's zone, "YYYY-MM-DDTHH:MM".
 export function wall(P, iso) {
