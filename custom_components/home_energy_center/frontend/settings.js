@@ -127,6 +127,9 @@ const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2,
 const sameName = (a, b) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
 // Suggestions put aside on this device, as "field=value": a different find is offered again.
 const HIDE_KEY = "home-energy-center-sug-hidden";
+// The wallboxes folded up on the settings page ("car": the first one), kept in this browser.
+const FOLD_KEY = "home-energy-center-wb-folded";
+const readFolded = () => { try { return new Set(JSON.parse(localStorage.getItem(FOLD_KEY) || "[]")); } catch { return new Set(); } };
 const readHidden = () => { try { return new Set(JSON.parse(localStorage.getItem(HIDE_KEY) || "[]")); } catch { return new Set(); } };
 // Changes not saved yet, kept for this browser tab while the panel is gone (another page of Home Assistant, a reload).
 const DRAFT_KEY = "home-energy-center-draft";
@@ -495,6 +498,9 @@ export const SETTINGS_STYLE = `
 .st-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .st-gbtn{min-height:30px;padding:3px 12px;font-size:13px;align-self:center}
 .set .f.st-name{max-width:420px;margin:12px 0 16px}
+.st-fold{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin:-10px 0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.st-fold svg{flex:none;color:var(--mute)}.st-fold[aria-expanded=false] svg{transform:rotate(-90deg)}
+.st-wbb{margin-top:8px}.st-wbb>p{margin:4px 0 12px;font-size:13.5px;color:var(--mute)}
 .st-wbbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 8px}.st-wbbar .num.nm{flex:1 1 200px;max-width:320px}.st-wbbar .btn{min-height:40px}
 .st-wbbar [data-act="wb-up"] svg{transform:rotate(180deg)}
 .st-wbadd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:-4px 0 4px}.st-wbadd small{color:var(--mute);font-size:13px}
@@ -815,17 +821,33 @@ export class SettingsView {
       + (d.ev_power && list.length < WB_MAX ? `<div class="st-wbadd"><button type="button" class="btn" data-act="wb-add">${uiIcon("plus", 18)}${esc(t("set.wb.add"))}</button><small>${esc(t("set.wb.addText"))}</small></div>` : "");
   }
 
+  // A wallbox folds up to its head: name and what is set up, or what is missing. The rest stays in
+  // the page, only hidden, so a field the server refused is still found.
+  _foldHead(id, title, txt, gap) {
+    return `<div class="st-sech"><h3 id="sh-${id === "car" ? id : `car-${id}`}"><button type="button" class="st-fold" data-act="wb-fold" data-id="${id}" aria-expanded="${!this._folded.has(id)}" aria-controls="sb-${id}">${uiIcon("chev", 18)}<span>${title}</span></button></h3><small${gap ? ' class="gap"' : ""}>${esc(txt)}</small></div>`;
+  }
+
+  _foldBody(id, html) { return `<div class="st-wbb" id="sb-${id}"${this._folded.has(id) ? " hidden" : ""}>${html}</div>`; }
+
+  get _folded() { return (this._foldSet ||= readFolded()); }
+
+  _fold(id, shut) {
+    if (this._folded.has(id) === shut) return;
+    if (shut) this._folded.add(id); else this._folded.delete(id);
+    try { localStorage.setItem(FOLD_KEY, JSON.stringify([...this._folded])); } catch { /* no storage: until the page is left */ }
+  }
+
   _boxSection(id) {
     const t = this.t, car = SECTIONS.find((s) => s.id === "car"), list = this._draft.wb_list || [], i = list.indexOf(id);
     return this._as(id, () => {
       const [txt, gap] = this._sum(car);
       const body = this._sectionBody(car).replaceAll('data-tile="car|', `data-tile="car@${id}|`);
       return `<section class="card st-sec st-wb" id="sec-car-${id}" style="--c:var(--ev)" aria-labelledby="sh-car-${id}">`
-        + `<div class="st-sech"><h3 id="sh-car-${id}">${i + 2}. <span>${esc(this._wbName(id))}</span></h3><small${gap ? ' class="gap"' : ""}>${esc(txt)}</small></div>`
-        + `<div class="st-wbbar"><label class="num nm"><input data-wbname="${id}" value="${esc(this._draft[wbKey(id, "name")] || "")}" placeholder="${esc(t("set.wb.default", { n: i + 2 }))}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(t("set.wb.name"))}"></label>`
+        + this._foldHead(id, `${i + 2}. <span>${esc(this._wbName(id))}</span>`, txt, gap)
+        + this._foldBody(id, `<div class="st-wbbar"><label class="num nm"><input data-wbname="${id}" value="${esc(this._draft[wbKey(id, "name")] || "")}" placeholder="${esc(t("set.wb.default", { n: i + 2 }))}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(t("set.wb.name"))}"></label>`
         + (i > 0 ? `<button type="button" class="btn" data-act="wb-up" data-id="${id}">${uiIcon("chev", 16)}${esc(t("set.wb.up"))}</button>` : "")
         + `<button type="button" class="btn st-rm" data-act="wb-rm" data-id="${id}">${esc(t("set.wb.remove"))}</button></div>`
-        + `<p>${esc(t("set.wb.text"))}</p>${body}</section>`;
+        + `<p>${esc(t("set.wb.text"))}</p>${body}`) + "</section>";
     });
   }
 
@@ -836,6 +858,7 @@ export class SettingsView {
     while (list.includes(`wb${n}`)) n++;
     const id = `wb${n}`;
     this._draft.wb_list = [...list, id];
+    this._fold(id, false);
     this.render();
     this._show(`car@${id}|power`);
   }
@@ -851,6 +874,7 @@ export class SettingsView {
 
   _removeBox(id) {
     const pre = `wb~${id}~`;
+    this._fold(id, false); // its number may be used again
     this._draft.wb_list = (this._draft.wb_list || []).filter((x) => x !== id);
     if (!this._draft.wb_list.length) delete this._draft.wb_list;
     for (const k of Object.keys(this._draft)) if (k.startsWith(pre)) delete this._draft[k];
@@ -1152,9 +1176,10 @@ export class SettingsView {
     const bar = many ? `<div class="st-wbbar"><label class="num nm"><input data-nm="${esc(d.ev_power)}" value="${esc(d.names?.[d.ev_power] || "")}" placeholder="${esc(this._carPh())}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(t("set.f.ev_name"))}"></label></div>` : "";
     // The balcony plant's one name (modules and storage), kept with its modules.
     const plant = s.id === "balcony" && d.balcony_pv ? `<div class="f st-name"><span class="fl">${esc(t("set.nameLabel"))}</span><label class="num nm"><input data-nm="${esc(d.balcony_pv)}" value="${esc(d.names?.[d.balcony_pv] || "")}" placeholder="${esc(this._name(d.balcony_power || d.balcony_pv))}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(t("set.nameFor", { n: t("set.sec.balcony") }))}"></label></div>` : "";
+    const body = `${bar}<p>${esc(t(`set.text.${s.id}`))}</p>${plant}${this._sectionBody(s)}`;
     return `<section class="card st-sec" id="sec-${s.id}" style="--c:var(--${s.color})" aria-labelledby="sh-${s.id}">`
-      + `<div class="st-sech"><h3 id="sh-${s.id}">${title}</h3><small${gap ? ' class="gap"' : ""}>${esc(txt)}</small></div>`
-      + `${bar}<p>${esc(t(`set.text.${s.id}`))}</p>${plant}${this._sectionBody(s)}</section>`;
+      + (many ? this._foldHead("car", title, txt, gap) : `<div class="st-sech"><h3 id="sh-${s.id}">${title}</h3><small${gap ? ' class="gap"' : ""}>${esc(txt)}</small></div>`)
+      + (many ? this._foldBody("car", body) : body) + "</section>";
   }
 
   // ---------- groups of devices ----------
@@ -2118,6 +2143,12 @@ export class SettingsView {
       return;
     }
     if (d.sw) { this._set(d.sw, !this.draft[d.sw]); if (!this.draft[d.sw]) this.draft[d.sw] = false; this.render(); this.host.querySelector(`[data-sw="${d.sw}"]`)?.focus(); return; }
+    if (d.act === "wb-fold") {
+      this._fold(d.id, !this._folded.has(d.id));
+      this._renderPage();
+      this.page.querySelector(`[data-act="wb-fold"][data-id="${d.id}"]`)?.focus({ preventScroll: true });
+      return;
+    }
     if (d.act === "wb-add") { this._addBox(); return; }
     if (d.act === "wb-up") { this._moveBox(d.id); return; }
     if (d.act === "wb-rm") { this._removeBox(d.id); return; }
@@ -2398,7 +2429,7 @@ export class SettingsView {
       this.render();
       // Show the first field the server refused, in its tile's dialog.
       const bad = Object.keys(this.errors).length && this._firstBad();
-      if (bad) { if (bad.page !== this._open) this.ctx.go(bad.page); this._show(bad.tile); }
+      if (bad) { if (bad.page !== this._open) this.ctx.go(bad.page); if (bad.page === "car") { this._fold(this._target(bad.tile).wb || "car", false); this._renderPage(); } this._show(bad.tile); }
     }
   }
 }

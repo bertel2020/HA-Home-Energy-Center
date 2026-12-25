@@ -575,6 +575,10 @@ ${SETTINGS_STYLE}
   .flow:has(.fhead #head.hl):has(#fwhen[hidden])>*{order:2}.flow:has(.fhead #head.hl):has(#fwhen[hidden])>#map{order:0}
   .flow .fhead:has(#head.hl):has(#fwhen[hidden]){order:1;margin:4px 0 0;min-height:0;justify-content:flex-end}
   .flow .fhead:has(#head.hl):has(#fwhen[hidden])>.info{position:static}
+  /* The idle devices close the map: the info button stands beside their chips instead of on a line of its own. */
+  .flow:has(>#map:not([hidden]) .col.dst>.idle-row:last-child) .fhead:has(#head.hl):has(#fwhen[hidden]){margin-top:-52px;pointer-events:none}
+  .flow:has(>#map:not([hidden]) .col.dst>.idle-row:last-child) .fhead:has(#head.hl):has(#fwhen[hidden])>.info{pointer-events:auto}
+  .flow:has(.fhead #head.hl):has(#fwhen[hidden]) .col.dst>.idle-row:last-child{padding-right:44px}
   /* The chips can still take the keyboard focus (one opens the balance): then they show, like a skip link. */
   .flow .fhead:has(#head.hl) .kpis:focus-within{position:static;width:auto;height:auto;overflow:visible;clip:auto;white-space:normal;margin:0 0 10px}
   .chart svg{height:120px}

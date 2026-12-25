@@ -18,6 +18,7 @@
   - Neu: „Reihenfolge bei Überschuss“ zeigt und ändert, wer den Sonnenstrom zuerst bekommt; sie ersetzt „Vorrang vor dem Auto“
   - Die Schalter der Automatiken für Hausakku, Speicher, Geräte und Wärmepumpe stehen auch in den Einstellungen
   - Hausakku, Balkonkraftwerk und Wallboxen sind gleich aufgebaut: erst messen, dann steuern
+  - „Auto & Wallbox“: Jede Wallbox lässt sich auf ihre Kopfzeile einklappen; dieser Browser merkt sich das
   - „Haus & Netz“ ist in „Messen“, „Grenzen“ und „Benachrichtigung“ gegliedert; die „Datenquelle der Bilanz“ steht jetzt auf der Seite „Zeitarchiv“
   - Balkonkraftwerk: Der Anzeigename steht als eigenes Feld oben auf der Seite statt im Sensorfeld der Module
 - **Einheitliche Begriffe**
@@ -35,6 +36,11 @@
   - Tabelle mit einer Zeile je Ladung: Ladestand, Energie, Preis je kWh, Kosten und der Vergleich mit Sofortladen; ein Klick zeigt Dauer, Strategie, Ziel, Außentemperatur und Herkunft
   - In „Jahr“ und „Gesamt“ stehen ältere Monate als Zeile mit Summe und lassen sich aufklappen
   - Der CSV-Export ist ein kleiner Knopf in der Zeile „Ladungen“; ein Menü fragt nach „Dieser Zeitraum“ oder „Alle Ladungen“
+- **V2: Bilanz auf dem Handy**
+  - Die Umschalter über der Bilanz sind flacher und stehen enger, die erste Karte beginnt weiter oben
+- **V2: „Jetzt“ auf dem Handy**
+  - Der äußere Rahmen um die Kacheln entfällt; sie sind breiter und stehen enger
+  - Der Info-Knopf steht neben den Geräten „Ohne Leistung“ statt in einer eigenen Zeile darunter
 - **Auto auf dem Handy**
   - Kompakte Karte: „Aus“, „Intelligent“ und „Sofort“ sehen aus wie die übrigen Umschalter, die Beschriftung sitzt mittig
   - Ladevorgänge: Das Auto steht rechts neben der Überschrift statt in einer eigenen Zeile

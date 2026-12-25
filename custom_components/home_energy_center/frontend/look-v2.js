@@ -118,6 +118,9 @@ button.vr{cursor:pointer}button.vr:hover{background:color-mix(in srgb,var(--surf
 .set .st-sec button[data-tile]:not(.st-row,.btn):hover{border-color:var(--accent)}
 :where(.vbutton,.vmetric):focus-visible{outline:2px solid var(--accent)}.vmetric:focus-visible{outline-offset:-2px}
 @container(max-width:719px){.hflow{grid-template-columns:minmax(0,1fr) auto;gap:8px}.hflow .hhub{display:grid;width:97px;height:97px}.hflow>div:last-child{grid-column:1/-1}.hflow .hfr{min-height:36px}.hflow .hfr .sp{width:22%}}
+/* Bilanz on phones: flat switches, close together; what can be tapped stays 44 px high. */
+@media(max-width:600px){.per{gap:8px;margin-bottom:6px}.per .pc{gap:2px}.per .view button,.per .pc .seg button{position:relative;min-height:34px;font-size:14px}
+.per .view button::after,.per .pc .seg button::after{content:"";position:absolute;inset:-5px 0}}
 @media(max-width:760px){:host{--r:15px}header{padding-inline:5px 12px}.brand svg{width:28px;height:28px}.bnav .nl{font-size:12px}.card.flow,.card:not(.flow),.ht{padding:13px}
 .vtoolbar{gap:10px}.vtiles{margin:9px 0}.vviews{width:100%;justify-content:space-between}
 .vbutton{padding:0 6px;flex:1;font-size:13px}.vtiles .vbutton{font-size:12px;padding:0 2px}.vtiles{margin:0 0 10px}
@@ -132,6 +135,13 @@ button.vr{cursor:pointer}button.vr:hover{background:color-mix(in srgb,var(--surf
 .tm.v .src .tile:has(.spw){grid-template-columns:auto minmax(0,1fr) 56px auto;gap:1px 7px;padding:10px 8px}
 .tm.v .src .tile:has(.spw) .tv{grid-column:4}.tm.v .src .tile .nm{white-space:normal}
 .tm.v .src .tile:has(.spw) .tile-label{flex-wrap:wrap;gap:2px 6px}
+}
+/* The tiles are the cards on a phone: no frame around them, so they line up with everything else on the page. */
+@media(max-width:600px){
+.card.flow:has(>#map:not([hidden])){--bg:var(--page);padding:0;border:0;background:none;box-shadow:none}
+.card.flow:has(>#map:not([hidden])) .tm.v{gap:14px;padding-top:0}
+.card.flow:has(>#map:not([hidden])) .tm.v .col{gap:8px}
+.card.flow:has(>#map:not([hidden])) .tm.v .col .tile{padding:9px 12px;column-gap:10px}
 }
 @media(max-width:365px){.tm.v .src .tile:has(.spw){grid-template-columns:auto minmax(0,1fr) auto}.tm.v .src .tile:has(.spw) .tv{grid-column:3}.tm.v .src .tile-extra:not(.socb){grid-row:3;grid-column:2/-1;width:100%}.vtiles .vviews{flex-wrap:wrap}.vviews .vbutton{font-size:12px}.hflow .hfr .sp{width:16%}}
 
