@@ -21,6 +21,13 @@
   - „Auto & Wallbox“: Jede Wallbox lässt sich auf ihre Kopfzeile einklappen; dieser Browser merkt sich das
   - „Haus & Netz“ ist in „Messen“, „Grenzen“ und „Benachrichtigung“ gegliedert; die „Datenquelle der Bilanz“ steht jetzt auf der Seite „Zeitarchiv“
   - Balkonkraftwerk: Der Anzeigename steht als eigenes Feld oben auf der Seite statt im Sensorfeld der Module
+- **„Teuerste Zeit“ anklickbar**
+  - Die Kachel öffnet wie „Günstigste Zeit“ eine Ansicht mit Preis und Netzbezug je Stunde und dem Aufschlag zum Durchschnitt
+- **Einstellungen ruhiger**
+  - Die Erklärtexte der Karten, Gruppen und „Hinzufügen“-Knöpfe stehen hinter einem Info-Knopf statt offen auf der Seite
+- **Karte „Geräte“ kompakter**
+  - Die Automatiken für Geräte bei Überschuss, Wärmepumpe und Hausakku haben einen Schalter neben der Überschrift statt Schild und Knopf
+  - Auf dem Handy steht „Bereit machen“ neben dem Gerät, mit Dauer und Verbrauch in einer Zeile; woher die Angaben kommen, steht im Dialog
 - **Einheitliche Begriffe**
   - „Sonnenstrom“ statt „Solarstrom“ und „PV-Erzeugung“, „Solarprognose“ statt „Sonnenprognose“, „Solarleistung“ statt „PV-Leistung“
   - „Eigener Strom“ statt „Autarkie“, „Ladestand“ statt „Füllstand“

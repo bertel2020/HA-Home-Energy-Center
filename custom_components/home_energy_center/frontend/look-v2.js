@@ -142,6 +142,10 @@ button.vr{cursor:pointer}button.vr:hover{background:color-mix(in srgb,var(--surf
 .card.flow:has(>#map:not([hidden])) .tm.v{gap:14px;padding-top:0}
 .card.flow:has(>#map:not([hidden])) .tm.v .col{gap:8px}
 .card.flow:has(>#map:not([hidden])) .tm.v .col .tile{padding:9px 12px;column-gap:10px}
+/* The timeline's info button explains the colours too: no second one on a line of its own. */
+.card.flow:has(>#map:not([hidden])):has(>#tl:not([hidden])) .fhead>.info{display:none}
+.card.flow:has(>#map:not([hidden])):has(>#tl:not([hidden])) .fhead:has(#head.hl):has(#fwhen[hidden]){margin:0;min-height:0}
+.card.flow:has(>#map:not([hidden])) .legend.intl{display:grid;margin-top:12px}
 }
 @media(max-width:365px){.tm.v .src .tile:has(.spw){grid-template-columns:auto minmax(0,1fr) auto}.tm.v .src .tile:has(.spw) .tv{grid-column:3}.tm.v .src .tile-extra:not(.socb){grid-row:3;grid-column:2/-1;width:100%}.vtiles .vviews{flex-wrap:wrap}.vviews .vbutton{font-size:12px}.hflow .hfr .sp{width:16%}}
 

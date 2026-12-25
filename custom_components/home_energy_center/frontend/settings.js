@@ -509,10 +509,13 @@ export const SETTINGS_STYLE = `
 .set section.st-sec{padding:18px;background:radial-gradient(140% 120% at 0% 0%,color-mix(in srgb,var(--c) 17%,transparent),color-mix(in srgb,var(--c) 5%,transparent) 70%),var(--surface);border:1px solid color-mix(in srgb,var(--c) 32%,var(--rule))}
 .st-sech{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px}
 .st-sech h3{flex:1;margin:0;font-size:17px}
+.st-sech:not(:last-child){margin-bottom:12px}
+.st-ht{flex:1;display:flex;align-items:center;gap:4px;min-width:0}.st-ht h3{flex:0 1 auto;min-width:0}.st-ht h3:has(.st-fold){flex:1}.st-ht .info,.st-wbadd .info,.st-hx .info{flex:none;--hit:-8px}
+.st-sec .st-hx{display:flex;align-items:center;gap:4px;margin:16px 0 8px}.st-sec .st-hx h4{margin:0}
 .st-sech small{color:var(--faint);font-size:13px}
 .st-sech small.gap{color:var(--warnc);font-weight:500}
 .st-sec>p{margin:4px 0 12px;font-size:13.5px;color:var(--mute)}
-.st-sec .st-gp{margin:-4px 0 10px;font-size:13px;color:var(--mute)}.st-sec h4{margin:16px 0 8px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.st-sec h4{margin:16px 0 8px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 .st-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .st-gbtn{min-height:30px;padding:3px 12px;font-size:13px;align-self:center}
 .set .f.st-name{max-width:420px;margin:12px 0 16px}
@@ -841,8 +844,8 @@ export class SettingsView {
 
   _orderCard() {
     const t = this.t;
-    return `<section class="card st-sec" id="sec-order" style="--c:var(--ret)" aria-labelledby="sh-order"><div class="st-sech"><h3 id="sh-order">${esc(t("set.dv.order"))}</h3></div>`
-      + (this.devices.orderShown() ? `<p>${esc(t("set.dv.orderText"))}</p>${this.devices.orderBody()}` : "") + `${this._autos("devices", "heat_pump")}</section>`;
+    return `<section class="card st-sec" id="sec-order" style="--c:var(--ret)" aria-labelledby="sh-order"><div class="st-sech">${this._headInfo(`<h3 id="sh-order">${esc(t("set.dv.order"))}</h3>`, this.devices.orderShown() ? t("set.dv.orderText") : "", t("set.dv.order"))}</div>`
+      + (this.devices.orderShown() ? this.devices.orderBody() : "") + `${this._autos("devices", "heat_pump")}</section>`;
   }
 
   // The automations' switches: they take effect at once, also in the panel, and wait for no saving.
@@ -860,7 +863,7 @@ export class SettingsView {
     const kind = STORE_OF[s.id], list = kind ? this._units(kind) : [], t = this.t, x = STORES[kind];
     if (!kind || (!list.length && !this._draft[x.main])) return this._section(s);
     return (!list.length || this._draft[x.main] ? this._section(s) : "") + list.map((id) => this._storeSection(s, id)).join("")
-      + (list.length < x.max ? `<div class="st-wbadd"><button type="button" class="btn" data-act="un-add" data-id="${kind}">${uiIcon("plus", 18)}${esc(t(`set.${kind}.add`))}</button><small>${esc(t(`set.${kind}.addText`))}</small></div>` : "");
+      + (list.length < x.max ? `<div class="st-wbadd"><button type="button" class="btn" data-act="un-add" data-id="${kind}">${uiIcon("plus", 18)}${esc(t(`set.${kind}.add`))}</button>${info(esc(t(`set.${kind}.addText`)), t("set.help", { l: t(`set.${kind}.add`) }))}</div>` : "");
   }
 
   _storeSection(s, id) {
@@ -927,13 +930,19 @@ export class SettingsView {
   _boxSections() {
     const d = this._draft, list = d.wb_list || [], t = this.t;
     return list.map((id) => this._boxSection(id)).join("")
-      + (d.ev_power && list.length < WB_MAX ? `<div class="st-wbadd"><button type="button" class="btn" data-act="wb-add">${uiIcon("plus", 18)}${esc(t("set.wb.add"))}</button><small>${esc(t("set.wb.addText"))}</small></div>` : "");
+      + (d.ev_power && list.length < WB_MAX ? `<div class="st-wbadd"><button type="button" class="btn" data-act="wb-add">${uiIcon("plus", 18)}${esc(t("set.wb.add"))}</button>${info(esc(t("set.wb.addText")), t("set.help", { l: t("set.wb.add") }))}</div>` : "");
   }
 
   // A wallbox folds up to its head: name and what is set up, or what is missing. The rest stays in
   // the page, only hidden, so a field the server refused is still found.
-  _foldHead(id, title, txt, gap) {
-    return `<div class="st-sech"><h3 id="sh-${id === "car" ? id : `car-${id}`}"><button type="button" class="st-fold" data-act="wb-fold" data-id="${id}" aria-expanded="${!this._folded.has(id)}" aria-controls="sb-${id}">${uiIcon("chev", 18)}<span>${title}</span></button></h3><small${gap ? ' class="gap"' : ""}>${esc(txt)}</small></div>`;
+  // A heading with its explanation behind an "i" instead of a line of its own.
+  _headInfo(head, text, name) {
+    return text ? `<div class="st-ht">${head}${info(esc(text), this.t("set.help", { l: name }))}</div>` : head;
+  }
+
+  _foldHead(id, title, txt, gap, help) {
+    const head = `<h3 id="sh-${id === "car" ? id : `car-${id}`}"><button type="button" class="st-fold" data-act="wb-fold" data-id="${id}" aria-expanded="${!this._folded.has(id)}" aria-controls="sb-${id}">${uiIcon("chev", 18)}<span>${title}</span></button></h3>`;
+    return `<div class="st-sech">${this._headInfo(head, help, id === "car" ? this.draft.names?.[this.draft.ev_power] || this._carPh() : this._wbName(id))}<small${gap ? ' class="gap"' : ""}>${esc(txt)}</small></div>`;
   }
 
   _foldBody(id, html) { return `<div class="st-wbb" id="sb-${id}"${this._folded.has(id) ? " hidden" : ""}>${html}</div>`; }
@@ -952,11 +961,11 @@ export class SettingsView {
       const [txt, gap] = this._sum(car);
       const body = this._sectionBody(car).replaceAll('data-tile="car|', `data-tile="car@${id}|`);
       return `<section class="card st-sec st-wb" id="sec-car-${id}" style="--c:var(--ev)" aria-labelledby="sh-car-${id}">`
-        + this._foldHead(id, `${i + 2}. <span>${esc(this._wbName(id))}</span>`, txt, gap)
+        + this._foldHead(id, `${i + 2}. <span>${esc(this._wbName(id))}</span>`, txt, gap, t("set.wb.text"))
         + this._foldBody(id, `<div class="st-wbbar"><label class="num nm"><input data-wbname="${id}" value="${esc(this._draft[wbKey(id, "name")] || "")}" placeholder="${esc(t("set.wb.default", { n: i + 2 }))}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(t("set.wb.name"))}"></label>`
         + (i > 0 ? `<button type="button" class="btn" data-act="wb-up" data-id="${id}">${uiIcon("chev", 16)}${esc(t("set.wb.up"))}</button>` : "")
         + `<button type="button" class="btn st-rm" data-act="wb-rm" data-id="${id}">${esc(t("set.wb.remove"))}</button></div>`
-        + `<p>${esc(t("set.wb.text"))}</p>${body}`) + "</section>";
+        + body) + "</section>";
     });
   }
 
@@ -1278,7 +1287,7 @@ export class SettingsView {
     }).filter(([, html]) => html);
     const auto = s.id === "battery" ? this._autos("battery") : s.id === "balcony" ? this._autos("bank") : "";
     // A single part needs no heading (the balcony without a storage).
-    return groups.map(([g, html]) => `${groups.length > 1 ? `<h4>${esc(t(`set.grp.${g}`))}</h4>${this._maybe(`set.gtext.${s.id}.${g}`) ? `<p class="st-gp">${esc(t(`set.gtext.${s.id}.${g}`))}</p>` : ""}` : ""}${html}`).join("") + auto;
+    return groups.map(([g, html]) => `${groups.length > 1 ? this._maybe(`set.gtext.${s.id}.${g}`) ? `<div class="st-hx"><h4>${esc(t(`set.grp.${g}`))}</h4>${info(esc(t(`set.gtext.${s.id}.${g}`)), t("set.help", { l: t(`set.grp.${g}`) }))}</div>` : `<h4>${esc(t(`set.grp.${g}`))}</h4>` : ""}${html}`).join("") + auto;
   }
 
   _section(s) {
@@ -1291,9 +1300,9 @@ export class SettingsView {
       return `<section class="card st-sec st-wb" id="sec-${s.id}" style="--c:var(--${s.color})" aria-labelledby="sh-${s.id}">${this._storeHead(s, s.id, txt, gap)}${this._foldBody(s.id, this._storeBody(s, s.id))}</section>`;
     }
     const plant = s.id === "balcony" ? this._nameField(s, d.balcony_pv) : "";
-    const body = `${bar}<p>${esc(t(`set.text.${s.id}`))}</p>${plant}${this._sectionBody(s)}`;
+    const help = t(`set.text.${s.id}`), body = `${bar}${plant}${this._sectionBody(s)}`;
     return `<section class="card st-sec" id="sec-${s.id}" style="--c:var(--${s.color})" aria-labelledby="sh-${s.id}">`
-      + (many ? this._foldHead("car", title, txt, gap) : `<div class="st-sech"><h3 id="sh-${s.id}">${title}</h3><small${gap ? ' class="gap"' : ""}>${esc(txt)}</small></div>`)
+      + (many ? this._foldHead("car", title, txt, gap, help) : `<div class="st-sech">${this._headInfo(`<h3 id="sh-${s.id}">${title}</h3>`, help, t(s.id === "sun" ? "set.grp.sun" : `set.sec.${s.id}`))}<small${gap ? ' class="gap"' : ""}>${esc(txt)}</small></div>`)
       + (many ? this._foldBody("car", body) : body) + "</section>";
   }
 

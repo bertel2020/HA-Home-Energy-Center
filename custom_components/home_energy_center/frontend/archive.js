@@ -2,7 +2,7 @@
 // Zeitarchiv integration is set up. Choices apply at once (a label in Home Assistant), so they are
 // not part of the settings that wait to be saved.
 
-const { esc, uiIcon } = await import(new URL(`./ui.js${new URL(import.meta.url).search}`, import.meta.url));
+const { esc, info, uiIcon } = await import(new URL(`./ui.js${new URL(import.meta.url).search}`, import.meta.url));
 
 // rec: suggested, because nothing else measures it.
 const GROUPS = [
@@ -89,7 +89,7 @@ export class ArchiveCard {
     const conf = `<a href="/config/integrations/integration/zeitarchiv">${esc(t("za.conf"))}</a>`;
     const state = (g) => (g.on ? t("za.of", { n: g.on, of: g.have.length }) : t(g.out === g.have.length ? "za.out" : "za.off"));
     const list = groups.length ? `<ul class="za">${groups.map((g) => `<li><i class="${g.on === g.have.length ? "on" : g.on ? "part" : ""}" aria-hidden="true"></i><span><b>${esc(t(`za.g.${g.id}`))}</b><small>${esc(this._what(g))}</small></span><em>${esc(state(g))}</em></li>`).join("")}</ul>` : "";
-    this.el.innerHTML = `<div class="st-sech"><h3 id="sh-archive">Zeitarchiv</h3><small>${esc(sum)}</small></div><p>${esc(t("za.text"))}</p>`
+    this.el.innerHTML = `<div class="st-sech"><div class="st-ht"><h3 id="sh-archive">Zeitarchiv</h3>${info(esc(t("za.text")), t("set.help", { l: "Zeitarchiv" }))}</div><small>${esc(sum)}</small></div>`
       + (d.state === "offline" ? `<p class="za-note">${esc(t("za.offlineNote"))}</p><div class="za-acts">${conf}</div>`
         : !groups.length ? `<p class="za-note">${esc(t("za.none"))}</p>`
           : d.state === "no_label" ? `${list}<p class="za-note" style="margin-top:12px">${esc(t("za.noLabel"))}</p><div class="za-acts">${conf}${open}</div>`
