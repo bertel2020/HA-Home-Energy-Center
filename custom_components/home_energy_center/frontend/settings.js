@@ -277,7 +277,7 @@ const SECTIONS = [
     { id: "capacity", grp: "spec", ui: "sliders", keys: ["balcony_capacity", "balcony_reserve", "balcony_max_discharge", "balcony_max_soc", "balcony_efficiency"], sub: "balcony_reserve" },
     { id: "control", grp: "ctl", ui: "power", keys: ["balcony_output", "balcony_mode", "balcony_sun"], opt: true },
   ], fields: [
-    { k: "balcony_pv", kind: "power", help: true, rename: true },
+    { k: "balcony_pv", kind: "power", help: true },
     { k: "balcony_power", kind: "power", when: "balcony_pv", help: true },
     { k: "balcony_invert", t: "bool", when: "balcony_power", help: true, sign: "balcony_power" },
     { k: "balcony_fault", kind: "fault", when: "balcony_power", help: true },
@@ -490,6 +490,7 @@ export const SETTINGS_STYLE = `
 .st-sec .st-gp{margin:-4px 0 10px;font-size:13px;color:var(--mute)}.st-sec h4{margin:16px 0 8px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 .st-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .st-gbtn{min-height:30px;padding:3px 12px;font-size:13px;align-self:center}
+.set .f.st-name{max-width:420px;margin:12px 0 16px}
 .st-wbbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 8px}.st-wbbar .num.nm{flex:1 1 200px;max-width:320px}.st-wbbar .btn{min-height:40px}
 .st-wbbar [data-act="wb-up"] svg{transform:rotate(180deg)}
 .st-wbadd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:-4px 0 4px}.st-wbadd small{color:var(--mute);font-size:13px}
@@ -1133,9 +1134,11 @@ export class SettingsView {
     const title = many ? `1. <span>${esc(d.names?.[d.ev_power] || this._carPh())}</span>` : esc(t(s.id === "sun" ? "set.grp.sun" : `set.sec.${s.id}`));
     // The first wallbox has the head of the others; its name is the car's, as everywhere in the panel.
     const bar = many ? `<div class="st-wbbar"><label class="num nm"><input data-nm="${esc(d.ev_power)}" value="${esc(d.names?.[d.ev_power] || "")}" placeholder="${esc(this._carPh())}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(t("set.f.ev_name"))}"></label></div>` : "";
+    // The balcony plant's one name (modules and storage), kept with its modules.
+    const plant = s.id === "balcony" && d.balcony_pv ? `<div class="f st-name"><span class="fl">${esc(t("set.nameLabel"))}</span><label class="num nm"><input data-nm="${esc(d.balcony_pv)}" value="${esc(d.names?.[d.balcony_pv] || "")}" placeholder="${esc(this._name(d.balcony_power || d.balcony_pv))}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(t("set.nameFor", { n: t("set.sec.balcony") }))}"></label></div>` : "";
     return `<section class="card st-sec" id="sec-${s.id}" style="--c:var(--${s.color})" aria-labelledby="sh-${s.id}">`
       + `<div class="st-sech"><h3 id="sh-${s.id}">${title}</h3><small${gap ? ' class="gap"' : ""}>${esc(txt)}</small></div>`
-      + `${bar}<p>${esc(t(`set.text.${s.id}`))}</p>${this._sectionBody(s)}</section>`;
+      + `${bar}<p>${esc(t(`set.text.${s.id}`))}</p>${plant}${this._sectionBody(s)}</section>`;
   }
 
   // ---------- groups of devices ----------
@@ -1436,7 +1439,6 @@ export class SettingsView {
     let name = t(`set.tile.${s.id}.${tile.id}`);
     // The battery and the car go by their own names once they have one.
     if (tile.id === "battery") name = d.names?.[d.battery_power] || name;
-    if (tile.id === "modules") name = d.names?.[d.balcony_pv] || name;
     if (tile.id === "car_soc" && d.ev_soc) name = d.names?.[d.ev_power] || this._carDevice() || name;
     // A number with a default (the surcharge) alone does not make an optional tile set up.
     if (tile.opt && !err && !tile.keys.some((k) => k !== tile.shared && FIELDS[k].def == null && FIELDS[k].t !== "bool" && this._stored(k))) return this._addTile(key, tile.add ? t(`set.tile.add.${tile.id}`) : name, this._opt(s, tile), icon);

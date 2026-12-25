@@ -18,6 +18,7 @@
   - Neu: „Reihenfolge bei Überschuss“ zeigt und ändert, wer den Sonnenstrom zuerst bekommt; sie ersetzt „Vorrang vor dem Auto“
   - Die Schalter der Automatiken für Hausakku, Speicher, Geräte und Wärmepumpe stehen auch in den Einstellungen
   - Hausakku, Balkonkraftwerk und Wallboxen sind gleich aufgebaut: erst messen, dann steuern
+  - Balkonkraftwerk: Der Anzeigename steht als eigenes Feld oben auf der Seite statt im Sensorfeld der Module
 - **Einheitliche Begriffe**
   - „Sonnenstrom“ statt „Solarstrom“ und „PV-Erzeugung“, „Solarprognose“ statt „Sonnenprognose“, „Solarleistung“ statt „PV-Leistung“
   - „Eigener Strom“ statt „Autarkie“, „Ladestand“ statt „Füllstand“
@@ -33,6 +34,10 @@
   - Tabelle mit einer Zeile je Ladung: Ladestand, Energie, Preis je kWh, Kosten und der Vergleich mit Sofortladen; ein Klick zeigt Dauer, Strategie, Ziel, Außentemperatur und Herkunft
   - In „Jahr“ und „Gesamt“ stehen ältere Monate als Zeile mit Summe und lassen sich aufklappen
   - Der CSV-Export ist ein kleiner Knopf in der Zeile „Ladungen“; ein Menü fragt nach „Dieser Zeitraum“ oder „Alle Ladungen“
+- **Auto auf dem Handy**
+  - Kompakte Karte: „Aus“, „Intelligent“ und „Sofort“ sehen aus wie die übrigen Umschalter, die Beschriftung sitzt mittig
+  - Ladevorgänge: Das Auto steht rechts neben der Überschrift statt in einer eigenen Zeile
+  - Der CSV-Export ist auch im klassischen Design ein kleiner Knopf neben „Ladungen“
 - **Bilanz: Was die Automatik getan hat**
   - Beim Tag steht in einer Zeile, was sie wann und warum getan hat: Autos geladen, Hausakku aus dem Netz geladen, seine Ladung aufgehoben oder gesperrt, Wärmepumpe angehoben oder gesperrt, Geräte eingeschaltet
   - Beim Auto dazu, was es gegenüber sofortigem Laden gespart oder mehr gekostet hat
@@ -68,6 +73,8 @@
 - **Auto:** Ein halbes Prozent unter dem Ziel gilt überall als erreicht; der Satz dazu steht nur noch einmal da
 - **Photovoltaik-Fenster:** „Prognose heute“ zählt die Balkonmodule nicht mehr zum Dach; ist ihr Anteil unbekannt, entfällt der Wert
 - **Darstellung**
+  - Planen: „jetzt“ und der erwartete Höchststand über dem Akkubalken überdecken sich auf schmalen Handys nicht mehr
+  - V2: Die Seite „Darstellung“ und andere Karten der Einstellungen haben keinen doppelten Rand mehr
   - Planen: Die kleinen farbigen Beschriftungen im Diagramm sind besser lesbar, hell und dunkel; die Farben der Balken bleiben
   - Monats- und Tagesnamen stehen unter ihren Balken (Bilanz, Ladevorgänge)
   - Planen: Der höchste Preis verdeckt das Wort „Preis“ nicht mehr

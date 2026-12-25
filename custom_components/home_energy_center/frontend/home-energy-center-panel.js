@@ -401,15 +401,21 @@ details.more summary svg{transition:transform .2s}details.more[open] summary svg
 .evlog .evcur{margin:-10px 0 16px;color:var(--ev-ink);font-weight:600}.evlog .evhw{container-type:inline-size;position:relative;z-index:3;margin-bottom:18px}.evlog .evhead{display:grid;grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr);align-items:center;gap:10px 14px}.evlog .evhead>.chead{justify-self:start;margin:0}.evlog .evhead>.chead h3{flex:none}.evlog .evhead>.evcar,.evlog .evhead>.evcn{justify-self:center}.evlog .evlab{font-weight:600}.evlog .stats+.chart{margin-top:24px}
 .evlog .evper{justify-self:end;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px 12px}.evlog .evstep b{font-size:15px}
 .evlog .evcn{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:600}.evlog .evcn svg,.evlog .evcar .ddb>svg:first-child{color:var(--ev)}
-.evlog .evcar .ddb{background:var(--surface-alt);border-color:transparent}.evlog .evcar .ddb:hover{border-color:var(--rule-strong)}
 .evlog .evcar .ddm{left:0;right:auto;min-width:260px}.evlog .evcar .ddm small{margin-left:auto;padding-left:16px;font-size:13px;font-weight:400;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
 .evlog .evsum{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}.evlog .evsum b{font-family:var(--sans);font-size:29px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.evlog .evsum span{color:var(--mute);font-size:15px}
 .evlog .evmix{display:flex;gap:2px;height:10px;margin:14px 0 8px;border-radius:5px;overflow:hidden}.evlog .evmix i{min-width:3px;background:var(--c)}
 .evlog .evmixl{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute)}.evlog .evmixl span{display:flex;align-items:center;gap:6px}.evlog .evmixl i{width:8px;height:8px;border-radius:2px;background:var(--c)}.evlog .evmixl b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
 .evlog .evnums{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:18px}.evlog .evnums+.chart{margin-top:28px}
 @media (max-width:600px){.evlog .evsum b{font-size:21px}.evlog .evsum span{font-size:13px}.evlog .evnums{grid-template-columns:repeat(2,minmax(0,1fr))}.evlog .evnums>:last-child:nth-child(odd){grid-column:1/-1}}
-@container (max-width:960px){.evlog .evhead{grid-template-columns:minmax(0,1fr) auto}.evlog .evhead>.evper{grid-column:1/-1;justify-self:stretch}}@container (max-width:420px){.evlog .evhead>.evcar,.evlog .evhead>.evcn{grid-column:1/-1;justify-self:start}}
+@container (max-width:960px){.evlog .evhead{grid-template-columns:minmax(0,1fr) auto}.evlog .evhead>.evper{grid-column:1/-1;justify-self:stretch}}
+/* In a narrow card the car stands at the right end of the title's row; the title has the car icon already. */
+@container (max-width:420px){.evlog .evhead{grid-template-columns:auto minmax(0,1fr)}.evlog .evhead>.evcar,.evlog .evhead>.evcn{justify-self:end;min-width:0;max-width:100%}.evlog .evcn{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;color:var(--mute)}.evlog .evcn svg,.evlog .evcar .ddb>svg:first-child{display:none}.evlog .evcar .ddb{max-width:100%}.evlog .evcar .ddb>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.evlog .evcar .ddb>svg{flex:none}.evlog .evcar .ddm{left:auto;right:0}}
 @media (max-width:600px){.evlog .evper{width:100%}.evlog .evper .evstep{width:100%;justify-content:space-between}.evlog .evper .seg{display:flex;width:100%}.evlog .evper .seg button{flex:1;justify-content:center;padding-inline:4px}}.evlog .evcsv{display:flex;flex-wrap:wrap;gap:8px}.evl li>span:first-child{min-width:0}.evl .evn small{white-space:nowrap}.evlog .evm{margin:12px 0 0;font-weight:600}.evlog .evh{margin:18px 0 8px;font-size:15px;font-weight:600}
+.vevh{display:flex;align-items:center;gap:12px;margin:18px 0 4px}.evlog .vevh .evh{margin:0}
+.vcsv{display:inline-flex;align-items:center;gap:6px;min-height:32px;margin:0 -10px 0 auto;padding:0 10px;border:0;border-radius:9px;background:none;color:var(--accent);font:600 13px/1.2 var(--sans);cursor:pointer}
+.vcsv:hover{background:var(--surface-alt)}.vcsv:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@media(pointer:coarse){.vcsv{min-height:44px;margin-block:-6px}.vevh .xmi{min-height:44px}}
+.vevh .xmpop{min-width:150px}
 .evp{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.evp th{font-size:12px;font-weight:600;color:var(--mute);text-align:right;padding:4px 6px}.evp th:first-child,.evp td:first-child{text-align:left;padding-left:0}.evp td{text-align:right;padding:8px 6px;border-top:1px solid var(--rule)}.evpw{overflow-x:auto}.xstat .why{display:block;margin-top:2px;font-size:13px;color:var(--mute)}.evcsv{margin:12px 0 0}.evl{list-style:none;margin:0;padding:0}.evl li{display:grid;grid-template-columns:minmax(0,1fr) 64px 6.5em 6.5em;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--rule)}
 .evl b{display:block;font-weight:600;font-size:14px}.evl small{display:block;color:var(--mute);font-size:13px}.evl .evn{text-align:right}
 .evbar{display:flex;height:8px;border-radius:4px;background:var(--surface-alt);overflow:hidden}.evbar i{display:block;height:100%;background:var(--c)}
@@ -1249,6 +1255,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     this._wireEvLog($("evlog"));
     this._wireLimits($("bat"));
     this._wireLimits($("bal"));
+    for (const id of ["bat", "bal"]) ro(() => this._fitLine($(id)), $(id));
     this.shadowRoot.addEventListener("click", (e) => { if (this._cal && !e.composedPath().some((n) => n.classList?.contains("step"))) { this._cal = null; this._renderPeriod(); } }, { signal: this._ac.signal });
     this.shadowRoot.addEventListener("keydown", (e) => { if (e.key === "Escape" && this._cal) { e.stopPropagation(); this._cal = null; this._renderPeriod(); this.shadowRoot.querySelector(".dpick")?.focus(); } });
     this.shadowRoot.addEventListener("keydown", (e) => {
@@ -3002,6 +3009,25 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       + labels.marks.map((m) => { const p = Math.max(0, Math.min(100, m.v)); return `<span class="lb ${m.dn ? "dn" : "up"}${p >= 65 ? " e" : p <= 35 ? " s" : ""}"${m.k ? ` data-lb="${m.k}"` : ""} style="left:${pos(p)};--p:${p}">${m.html}</span>`; }).join("") + "</div>";
   }
 
+  // Two labels on the same side of a bar that would run into each other are moved apart, within the bar.
+  // Measured, not guessed from the values: it depends on the card's width and the language.
+  _fitLine(box) {
+    const line = box.querySelector(".line");
+    if (!line?.clientWidth) return; // not shown: the observer calls again
+    const { left, right } = line.getBoundingClientRect(), gap = 12;
+    for (const side of ["up", "dn"]) {
+      const lbs = [...line.querySelectorAll(`.lb.${side}`)];
+      for (const el of lbs) el.style.translate = "";
+      if (lbs.length !== 2) continue;
+      const [a, b] = lbs.map((el) => ({ el, r: el.getBoundingClientRect() })).sort((x, y) => x.r.left + x.r.right - y.r.left - y.r.right);
+      const need = a.r.right + gap - b.r.left;
+      if (need <= 0) continue;
+      const db = Math.min(need, Math.max(0, right - b.r.right)), da = Math.min(need - db, Math.max(0, a.r.left - left));
+      if (db) b.el.style.translate = `${db}px 0`;
+      if (da) a.el.style.translate = `${-da}px 0`;
+    }
+  }
+
   _goalTxt(g, u) {
     return g == null ? "" : unitTxt(g, u || "%", this._lang);
   }
@@ -3904,6 +3930,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       + this._socCurve(b, c, soc)
       + this._bankHtml(b.bank)
       + (id === "bat" && this._data.house?.battery ? this._houseBatHtml(this._data.house.battery) : ""));
+    this._fitLine(box);
   }
 
   // The sun the car's plan takes from the home battery, and how full it would get without the car.
@@ -3939,7 +3966,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       h.setAttribute("aria-valuenow", v);
       h.setAttribute("aria-valuetext", txt);
       const lb = box.querySelector(`.lb[data-lb="${h.dataset.lim}"]`);
-      if (lb) { lb.style.left = `${v}%`; lb.style.setProperty("--p", v); lb.classList.toggle("s", v <= 35); lb.classList.toggle("e", v >= 65); lb.textContent = txt; }
+      if (lb) { lb.style.left = `${v}%`; lb.style.setProperty("--p", v); lb.classList.toggle("s", v <= 35); lb.classList.toggle("e", v >= 65); lb.textContent = txt; this._fitLine(box); }
     };
     let drag = null;
     const waiting = {}; // keyboard changes not sent yet, one timer per handle
@@ -4758,12 +4785,16 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       + (r.sessions.length > 6 && !this._evAll ? `<p class="evcsv"><button type="button" class="btn" data-evl="more">${esc(t("evl.more", { n: r.sessions.length }))}</button></p>` : "");
   }
 
-  // Heading above and export below the list of charges; the V2 design puts the export into the heading.
-  _evListHead() { return `<h4 class="evh">${esc(t("evl.list"))}</h4>`; }
-  _evListFoot(r) {
-    return `<p class="evcsv">${r?.sessions.some((s) => !s.cur) ? `<button type="button" class="btn" data-evl="csvp">${uiIcon("download", 18)}${esc(t("evl.csvPeriod"))}</button>` : ""}`
-      + `<button type="button" class="btn" data-evl="csv">${uiIcon("download", 18)}${esc(t("evl.csv"))}</button></p>`;
+  // The export of the charges: a quiet button beside the list's heading. With finished charges in
+  // the period it asks which ones; without, only all charges are left and it says so itself.
+  _evCsvBtn(r) {
+    if (!r?.sessions.some((s) => !s.cur)) return `<button type="button" class="vcsv" data-evl="csv">${uiIcon("download", 16)}${esc(t("evl.csv"))}</button>`;
+    const item = (k, label) => `<button type="button" class="xmi" data-evl="${k}" popovertarget="vcsvm" popovertargetaction="hide">${esc(t(label))}</button>`;
+    return `<button type="button" class="vcsv" popovertarget="vcsvm" aria-label="${esc(t("v2.csv"))}" title="${esc(t("v2.csv"))}">${uiIcon("download", 16)}CSV</button>`
+      + `<div popover id="vcsvm" class="pop xmpop">${item("csvp", "v2.csvPeriod")}${item("csv", "v2.csvAll")}</div>`;
   }
+  _evListHead(r) { return `<div class="vevh"><h4 class="evh">${esc(t("evl.list"))}</h4>${r.sessions.length ? this._evCsvBtn(r) : ""}</div>`; }
+  _evListFoot(r) { return r?.sessions.length ? "" : `<div class="vevh">${this._evCsvBtn(r)}</div>`; }
 
   // The car menu: opens on its button or the down arrow, closes on a choice, Escape, Tab or a click elsewhere.
   _evCarMenu(open, focus) {

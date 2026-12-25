@@ -1511,11 +1511,11 @@ export const CARX_STYLE = `
 .cmp .xlst{margin-left:auto;display:inline-flex;align-items:center;gap:2px;font-size:12px}.cmp .xlst .info{margin-block:-8px}
 .cmp .xlgauge{height:6px;margin-top:4px;border-radius:3px}.cmp .xlgauge i{border-radius:3px}.cmp .xlgauge u{top:-3px;bottom:-3px}
 .cmp .xcrow{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px 10px}
-.cmp .xmodes{grid-column:2;display:inline-grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));flex:none;gap:2px;margin:0;padding:3px;border-radius:11px;background:color-mix(in srgb,var(--ink) 6%,transparent)}
-.cmp .xmode{border:0;border-radius:8px;background:none;box-shadow:none}
-.cmp .xmode.on{background:var(--surface);box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 13%,transparent),0 1px 2px color-mix(in srgb,var(--ink) 10%,transparent)}
+.cmp .xmodes{grid-column:2;display:inline-grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));flex:none;gap:3px;margin:0;padding:3px;border:1px solid var(--rule);border-radius:12px;background:var(--surface-alt)}
+.cmp .xmode{border:0;border-radius:9px;background:none;box-shadow:none}
+.cmp .xmode.on{background:var(--surface);box-shadow:0 1px 3px color-mix(in srgb,var(--ink) 12%,transparent)}
 .cmp .xmode:has(.xmb:hover:not(:disabled)):not(.on){background:color-mix(in srgb,var(--surface) 55%,transparent);box-shadow:none}
-.cmp .xmb{justify-content:center;min-height:32px;padding:4px 14px;gap:6px;border-radius:8px;color:var(--mute)}
+.cmp .xmb{flex:1;justify-content:center;min-height:32px;padding:4px 14px;gap:6px;border-radius:8px;color:var(--mute)}
 .cmp .xmode.on .xmb{color:color-mix(in srgb,var(--ev) 72%,var(--ink))}
 .cmp .xmode .ic,.cmp .xmode.on .ic{width:auto;height:auto;border-radius:0;background:none;box-shadow:none;color:inherit}.cmp .xmode .ic svg{width:16px;height:16px}
 .cmp .xmode b{font-size:14px;font-weight:600}.cmp .xnm{flex:0 1 auto}
@@ -1555,7 +1555,7 @@ export const CARX_STYLE = `
 .cmp .xfc .xhow{margin:10px 0 4px;padding-top:10px;border-top:1px solid color-mix(in srgb,var(--ev) 22%,transparent)}.cmp .xhow .xcrow{margin-top:0}
 /* Phone: the switch takes the full width; the tile form of the phone does not apply here. */
 @media (max-width:600px){.cmp .carn{padding-right:146px}.cmp .xtabs{gap:3px}.cmp .xtab svg{display:block}
-.cmp .xmodes{flex:1 1 100%}.cmp .xmode{display:block;flex:1 1 0;min-width:0}
+.cmp .xmodes{flex:1 1 100%}.cmp .xmode{display:flex}
 .cmp .xmb,.cmp .xmode.on .xmb{flex-direction:row;justify-content:center;gap:5px;min-height:36px;padding:4px 6px;border:0;border-radius:9px;background:none;box-shadow:none}
 .cmp .xmode .xnm{flex:0 1 auto}.cmp .xcrow{position:relative;display:flex;flex-wrap:wrap}.cmp .xddw{position:static;margin-left:0;flex:1 1 100%}.cmp .xdd{width:100%}.cmp .xdd .cv{margin-left:auto}.cmp .xpop{left:0;right:0;width:auto;max-width:none}.cmp .xmode b{font-size:13px}.cmp .xopts{padding:0}}
 /* Phone, compact card: one left edge, one menu instead of the tab buttons, the departure in the state line,

@@ -50,11 +50,6 @@ nav.links{gap:28px}.nl{font-size:15px}.nl svg{width:19px;height:19px}
 /* Without the price line the strip is lower: a smaller play button leaves the (i) its distance. */
 .tl.vlow .play{width:36px;height:36px}.tl.vlow #tlinfo{bottom:-6px;width:36px}
 @media(pointer:coarse){.tl #tlinfo .info{height:32px}.tl.vlow .play{width:44px;height:44px}.tl.vlow #tlinfo{width:44px}.tl.vlow .tlrow{min-height:72px}}
-.vevh{display:flex;align-items:center;gap:12px;margin:18px 0 4px}.evlog .vevh .evh{margin:0}
-.vcsv{display:inline-flex;align-items:center;gap:6px;min-height:32px;margin:0 -10px 0 auto;padding:0 10px;border:0;border-radius:9px;background:none;color:var(--accent);font:600 13px/1.2 var(--sans);cursor:pointer}
-.vcsv:hover{background:var(--surface-alt)}.vcsv:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-@media(pointer:coarse){.vcsv{min-height:44px;margin-block:-6px}.vevh .xmi{min-height:44px}}
-.vevh .xmpop{min-width:150px}
 /* The table of charges; in a narrow card each line has two rows and no column heads. */
 .vt{container-type:inline-size;font-size:14px;font-variant-numeric:tabular-nums}.vt ul{list-style:none;margin:0;padding:0}.vt .mu{color:var(--mute)}.vt b{font-weight:600}
 .vr{--cd:246px;--cs:minmax(110px,1fr);--cg:122px;display:grid;grid-template-columns:var(--cd) var(--cs) 64px 72px 72px var(--cg) 16px;align-items:center;gap:0 16px;width:100%;min-height:42px;margin:0;padding:5px 0;border:0;border-top:1px solid var(--rule);background:none;color:inherit;font:inherit;text-align:left}
@@ -180,6 +175,9 @@ button.vr{cursor:pointer}button.vr:hover{background:color-mix(in srgb,var(--surf
 .ycompare{border-top:1px solid var(--rule);padding-top:12px}.ycompare span{flex:1;min-width:120px}.ycompare b{display:block;color:var(--ink);font-weight:550;font-size:19px;margin-top:5px}
 .vkey span:before{content:'';display:inline-block;width:17px;border-top:2px solid currentColor;vertical-align:middle;margin-right:6px}.vkey span+span:before{border-top-style:dashed}
 @media(min-width:1001px){.sheet{width:min(720px,85vw);max-height:90vh}.sheet .sbd{padding-inline:18px}.sheet .sbd>.sp{height:145px}}
+/* Cards of the settings: their heads and rows bring their own distance, the cards none (as in settings.js). */
+.set .card{padding:0}.set .card.ro{padding:14px 16px}
+@media(max-width:760px){.set .shead{padding:11px 13px}.look .lookb{padding:13px;gap:8px 14px}}
 `;
 
 
@@ -360,20 +358,6 @@ export const v2Look = (Base) => class extends Base {
   _renderAhead(...a) { super._renderAhead(...a); this._v2Queue(); }
   _renderTariff(...a) { super._renderTariff(...a); this._v2Queue(); }
   _renderEvLog(...a) { super._renderEvLog(...a); this._v2Queue(); }
-
-  // The export of the charges: a quiet button beside the list's heading. With finished charges in
-  // the period it asks which ones; without, only all charges are left and it says so itself.
-  _v2Csv(r) {
-    if (!r?.sessions.some((s) => !s.cur)) return `<button type="button" class="vcsv" data-evl="csv">${uiIcon("download", 16)}${t("evl.csv")}</button>`;
-    const item = (k, label) => `<button type="button" class="xmi" data-evl="${k}" popovertarget="vcsvm" popovertargetaction="hide">${t(label)}</button>`;
-    return `<button type="button" class="vcsv" popovertarget="vcsvm" aria-label="${t("v2.csv")}" title="${t("v2.csv")}">${uiIcon("download", 16)}CSV</button>`
-      + `<div popover id="vcsvm" class="pop xmpop">${item("csvp", "v2.csvPeriod")}${item("csv", "v2.csvAll")}</div>`;
-  }
-  _evListHead(r) { return this._vx && r.sessions.length ? `<div class="vevh">${super._evListHead(r)}${this._v2Csv(r)}</div>` : super._evListHead(r); }
-  _evListFoot(r) {
-    if (!this._vx) return super._evListFoot(r);
-    return r?.sessions.length ? "" : `<div class="vevh">${this._v2Csv(r)}</div>`;
-  }
 
   // The charges as a table: one line each, the rest on a click. Over a year or more the newest month
   // stands open, the ones before it are lines with their sums that open the same way.
