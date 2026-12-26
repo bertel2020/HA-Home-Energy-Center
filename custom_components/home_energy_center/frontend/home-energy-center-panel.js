@@ -2421,7 +2421,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   // The load forecast by the kind of day, then moved by tomorrow's temperature, each said once it is worth a word.
   _tempNote(f) {
     const d = f?.temp?.tomorrow;
-    return this._kindNote(f) + this._hitNote(f) + (d == null || Math.abs(d) < 0.5 ? "" : esc(t(d > 0 ? "tl.note.colder" : "tl.note.milder", { kwh: Math.abs(d) })));
+    return this._kindNote(f) + this._hitNote(f) + this._coldNote(f) + (d == null || Math.abs(d) < 0.5 ? "" : esc(t(d > 0 ? "tl.note.colder" : "tl.note.milder", { kwh: Math.abs(d) })));
   }
 
   // How close the load forecast came on the last days, by the kind of day and as the plain mean.
@@ -2429,7 +2429,15 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const h = f?.load_hits;
     if (!h) return "";
     const same = Math.round(h.typed_pct) === Math.round(h.plain_pct);
-    return esc(t(same ? "tl.note.hit" : "tl.note.hits", { n: h.days.length, p: Math.round(h.typed_pct), plain: Math.round(h.plain_pct) }));
+    return esc(t(same ? "tl.note.hit" : "tl.note.hits", { n: h.days.length, p: Math.round(h.typed_pct), plain: Math.round(h.plain_pct) }))
+      + (h.typed_hour_pct == null ? "" : esc(t("tl.note.hitHour", { p: Math.round(h.typed_hour_pct) })));
+  }
+
+  // Whether the outside temperature moves the load forecast, or what it lacks.
+  _coldNote(f) {
+    const i = f?.temp_info;
+    if (!i) return "";
+    return esc(t(`tl.note.temp.${i.state}`, { days: i.days, need: i.need, kwh: i.per_degree }));
   }
 
   _typed(f) {

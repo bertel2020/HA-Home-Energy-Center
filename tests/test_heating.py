@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 from homeassistant.util import dt as dt_util
 
 from custom_components.home_energy_center.heating import LoadLog, day_mean, scale
-from custom_components.home_energy_center.history import async_temperature_shift, build_timeline
+from custom_components.home_energy_center.history import async_temperature_shift, build_timeline, temperature_info
 
 TZ = ZoneInfo("Europe/Berlin")
 TODAY = date(2026, 12, 8)
@@ -97,6 +97,74 @@ async def test_logs_finished_days_and_shifts_tomorrow():
     assert 0 < shift[TODAY] < shift[date(2026, 12, 9)]
 
 
-async def test_a_temperature_sensor_has_no_forecast():
-    coord = SimpleNamespace(load_log=LoadLog(), conf={"ev_weather": "sensor.outside"})
-    assert await async_temperature_shift(None, coord, {}, datetime(2026, 12, 8, tzinfo=TZ), TZ) == {}
+def _hass(states=None):
+    async def job(fn, *args):
+        return fn(*args)
+
+    return SimpleNamespace(async_add_executor_job=job)
+
+
+async def test_a_sensor_learns_from_the_statistics_of_the_last_months():
+    """The measured temperature comes from the sensor, what is ahead from the weather service."""
+    now = datetime(2026, 12, 8, 11, 0, tzinfo=TZ)
+    first = datetime(2026, 9, 1, tzinfo=TZ).astimezone(dt_util.UTC)
+    now_utc = now.astimezone(dt_util.UTC)
+    recent = datetime(2026, 11, 3, tzinfo=TZ).astimezone(dt_util.UTC)
+
+    def temp(day):
+        return float(day.toordinal() % 9)
+
+    def watts(t):  # 2 kWh a day more per degree colder
+        return (10 + 2 * (12 - temp(t.astimezone(TZ).date()))) * 1000 / 24
+
+    hours, t = [], first
+    while t < now_utc:
+        hours.append(t)
+        t += timedelta(hours=1)
+    asked = []
+
+    async def stats(hass, conf, start, end, power=None, other=None, **kw):
+        asked.append(start)
+        return {"sensor.grid": {t: watts(t) for t in hours if start <= t < end}}
+
+    async def measured(hass, eid, begin, end):
+        assert eid == "sensor.outside"
+        return {t.astimezone(TZ).date(): temp(t.astimezone(TZ).date()) for t in hours if begin <= t < end}
+
+    async def shown(hass, eid, begin, end):
+        assert eid == "sensor.outside"
+        return [(begin, 4.0)]
+
+    coord = SimpleNamespace(
+        load_log=LoadLog(), conf={"ev_weather": "weather.home", "outdoor_temp": "sensor.outside"},
+        settings=lambda: {"grid_power": "sensor.grid"}, save_load_log=lambda: None,
+        async_forecast_temps=AsyncMock(return_value=[(now + timedelta(hours=i), -4.0) for i in range(48)]),
+    )
+    means = {"sensor.grid": {t: watts(t) for t in hours if t >= recent}}
+    module = "custom_components.home_energy_center.history."
+    with patch(module + "async_statistics", stats), patch(module + "async_day_temperatures", measured), patch(module + "async_temperatures", shown):
+        shift = await async_temperature_shift(_hass(), coord, means, now, TZ)
+        assert len(coord.load_log.rows) == 98  # every day since September
+        assert round(coord.load_log.per_degree(TODAY), 2) == 2.0
+        assert shift[date(2026, 12, 9)] > 0
+        assert len(asked) == 1
+        await async_temperature_shift(_hass(), coord, means, now, TZ)
+    assert len(asked) == 1  # the days before the first row are not asked for again
+
+
+def _info(conf, log=None, shift=None):
+    return temperature_info(SimpleNamespace(load_log=log or LoadLog(), conf=conf), TODAY, shift or {})
+
+
+def test_says_what_the_temperature_correction_lacks():
+    tomorrow = TODAY + timedelta(days=1)
+    both = {"ev_weather": "weather.home", "outdoor_temp": "sensor.outside"}
+    clear = _log([i % 8 for i in range(20)], lambda i, t: 10 + 1.5 * (12 - t))
+    assert _info({}) is None
+    assert _info({"ev_weather": "sensor.outside"}, clear)["state"] == "no_forecast"
+    assert _info({"outdoor_temp": "sensor.outside"}, clear)["state"] == "no_forecast"
+    assert _info(both, _log([1.0] * 5, lambda i, t: 20)) == {"state": "learning", "days": 5, "need": 14}
+    assert _info(both, _log([15.0] * 20, lambda i, t: 20))["state"] == "warm"
+    assert _info(both, _log([i % 8 for i in range(20)], lambda i, t: 10 + (i * 7) % 5))["state"] == "no_link"
+    assert _info(both, clear, {TODAY: 1.0})["state"] == "short"  # the forecast ends before tomorrow does
+    assert _info(both, clear, {tomorrow: 1.0}) == {"state": "on", "per_degree": 1.5}

@@ -8,12 +8,12 @@ from typing import Any
 from homeassistant.components.diagnostics import REDACTED, async_redact_data
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_EV_CALENDAR, CONF_EV_NOTIFY, CONF_EV_WEATHER, CONF_REPORT_NOTIFY
+from .const import CONF_EV_CALENDAR, CONF_EV_NOTIFY, CONF_EV_WEATHER, CONF_OUTDOOR_TEMP, CONF_REPORT_NOTIFY
 from .coordinator import HomeEnergyCenterConfigEntry
 
 # The ids of a calendar and of a phone are often a person's name, that of the weather often the town.
 # "notify" is the one of an appliance (CONF_APPLIANCE_SETUP).
-REDACT_MAPPING = {CONF_EV_CALENDAR, CONF_EV_NOTIFY, CONF_EV_WEATHER, CONF_REPORT_NOTIFY, "notify"}
+REDACT_MAPPING = {CONF_EV_CALENDAR, CONF_EV_NOTIFY, CONF_EV_WEATHER, CONF_OUTDOOR_TEMP, CONF_REPORT_NOTIFY, "notify"}
 
 
 async def async_get_config_entry_diagnostics(

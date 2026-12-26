@@ -76,6 +76,9 @@ CONF_EV_PHASE_SWITCH: Final = "ev_phase_switch"  # switch (on: 3), select (an op
 CONF_EV_ENERGY: Final = "ev_energy"  # the wallbox's energy meter (kWh, rising): exact kWh for charging sessions
 CONF_EV_CALENDAR: Final = "ev_calendar"  # calendar whose timed events are departures; a goal in the text ("80 %", "250 km")
 CONF_EV_WEATHER: Final = "ev_weather"  # weather entity (hourly forecast) or a temperature sensor: consumption in the cold, snow on the roof
+# A temperature sensor outside, measured at the house: the load forecast learns the cold from its long-term
+# statistics; without one, from what the weather entity showed.
+CONF_OUTDOOR_TEMP: Final = "outdoor_temp"
 CONF_WORKDAY: Final = "workday"  # a Workday binary sensor: holidays count as free days in the load forecast
 CONF_EV_COLD_SENSOR: Final = "ev_cold_sensor"  # the cold surcharge also on the car's own consumption sensor
 CONF_EV_ODOMETER: Final = "ev_odometer"  # the car's odometer: consumption learned from its own drives

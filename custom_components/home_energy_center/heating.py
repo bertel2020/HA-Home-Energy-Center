@@ -62,6 +62,16 @@ class LoadLog:
             return None
         return sxy / sxx
 
+    def state(self, today: date) -> dict[str, Any]:
+        """How far the learning is: "learning" (too few days), "warm" (too few cold ones), "no_link" or "on"."""
+        if (k := self.per_degree(today)) is not None:
+            return {"state": "on", "per_degree": round(k, 2)}
+        first, last = (today - WINDOW).isoformat(), today.isoformat()
+        temps = [row[0] for day, row in self.rows.items() if first <= day < last]
+        if len(temps) < MIN_DAYS:
+            return {"state": "learning", "days": len(temps), "need": MIN_DAYS}
+        return {"state": "warm" if sum(1 for t in temps if cold(t) > 0) < MIN_COLD_DAYS else "no_link"}
+
     def shifts(self, today: date, profile: list[date] | dict[date, list[date]], temps: dict[date, float]) -> dict[date, float]:
         """kWh to add to each forecast day against the mean of the ``profile`` days.
 

@@ -377,3 +377,20 @@ async def test_a_poor_day_is_shown_only_once_learned(hass: HomeAssistant, hass_w
     assert await poor() is None
     coordinator.cautious_share = lambda: (0.55, 9)
     assert await poor() == 0.55
+
+
+async def test_the_days_temperatures_come_from_the_long_term_statistics(hass: HomeAssistant) -> None:
+    from custom_components.home_energy_center.history import async_day_temperatures
+
+    today = dt_util.start_of_local_day()
+    start = today - timedelta(days=60)
+    first = dt_util.as_utc(start)
+    n = int((dt_util.as_utc(today) - first).total_seconds() // 3600)
+    import_statistics(hass, {"has_mean": True, "has_sum": False, "name": None, "source": "recorder",
+                             "statistic_id": "sensor.outside", "unit_of_measurement": "°F"},
+                      [{"start": first + timedelta(hours=i), "mean": 41.0, "min": 41.0, "max": 41.0} for i in range(n) if not 24 * 3 <= i < 24 * 3 + 10])
+    await async_wait_recording_done(hass)
+    days = await async_day_temperatures(hass, "sensor.outside", start, today)
+    assert len(days) == 59 and set(days.values()) == {5.0}
+    assert (start + timedelta(days=3)).date() not in days  # ten hours are missing
+    assert await async_day_temperatures(hass, "sensor.without", start, today) == {}

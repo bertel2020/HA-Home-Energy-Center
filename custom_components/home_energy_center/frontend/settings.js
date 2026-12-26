@@ -313,11 +313,12 @@ const SECTIONS = [
   ] },
   // What the forecast is made of: the sun per system (forecast.js) and what else is known ahead.
   { id: "forecast", color: "pv", groups: ["fcsun", "fcload", "fcgrid"], tiles: [
-    { id: "weather", grp: "fcload", ui: "thermo", keys: ["ev_weather"], opt: true },
+    { id: "weather", grp: "fcload", ui: "thermo", keys: ["ev_weather", "outdoor_temp"], opt: true },
     { id: "workday", grp: "fcload", ui: "plan", keys: ["workday"], opt: true },
     { id: "co2", grp: "fcgrid", ui: "leaf", keys: ["ev_co2"], opt: true },
   ], fields: [
     { k: "ev_weather", kind: "temp", help: true }, // for the load forecast, snow on the modules and the car in the cold
+    { k: "outdoor_temp", kind: "celsius", help: true }, // what it measures: the load forecast learns the cold from it
     { k: "workday", kind: "workday", help: true }, // holidays count as free days in the load forecast
     { k: "ev_co2", kind: "sensor", help: true }, // how clean the grid power is: for the car and the appliances
   ] },

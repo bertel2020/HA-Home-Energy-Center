@@ -194,6 +194,7 @@ async def test_battery_fault_temperature_and_balcony_strings(hass: HomeAssistant
         return (await admin.receive_json())["result"]
 
     assert (await save(battery_temp="sensor.pv1"))["errors"] == {"battery_temp": "invalid_temperature_unit"}
+    assert (await save(outdoor_temp="sensor.pv1"))["errors"] == {"outdoor_temp": "invalid_temperature_unit"}
     # The modules' sensor holds no other role, and a chosen charge level has to exist.
     for taken in ("sensor.grid", "sensor.akku", "sensor.heat"):
         assert (await save(balcony_pv=taken))["errors"] == {"balcony_pv" if taken != "sensor.heat" else "consumers": "duplicate"}
@@ -2320,6 +2321,15 @@ async def test_a_cold_departure_needs_more_per_km(fixed_time, hass: HomeAssistan
 
     hass.services.async_register("weather", "get_forecasts", forecasts, supports_response=SupportsResponse.ONLY)
     await coordinator._async_read_weather()
+    # A sensor of the house's own says what it is now, the weather still what is ahead.
+    hass.states.async_set("sensor.outside", "50", {ATTR_UNIT_OF_MEASUREMENT: "°F"})
+    coordinator.conf["outdoor_temp"] = "sensor.outside"
+    assert coordinator.temp_at() == 10.0 and coordinator.temp_at(t0 + timedelta(hours=12)) == -10.0
+    hass.states.async_set("sensor.outside", "41", {ATTR_UNIT_OF_MEASUREMENT: "°F"})
+    assert coordinator.temp_at() == 5.0
+    hass.states.async_set("sensor.outside", "unavailable")
+    assert coordinator.temp_at() == 10.0
+    del coordinator.conf["outdoor_temp"]
     # Now it is 10 °C (from the forecast too, it is the nearest hour), at the departure -10 °C.
     assert coordinator.cold_info(t0 + timedelta(hours=12)) == {"temp": -10.0, "base": base, "cons": round(base * 1.45, 1), "pct": 45}
     hass.states.async_set("sensor.ev_soc", "49", {ATTR_UNIT_OF_MEASUREMENT: "%"})

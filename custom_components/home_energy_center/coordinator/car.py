@@ -13,7 +13,7 @@ from homeassistant.util import dt as dt_util
 
 from ..const import (
     CONF_EV_CAR_PLUGGED, CONF_EV_CONNECTED, CONF_EV_CONSUMPTION, CONF_EV_TARGET, CONF_EV_CAR_LIMIT, CONF_EV_CAR_LIMIT_WRITE,
-    CONF_EV_CONSUMPTION_ENTITY, CONF_EV_REFRESH, CONF_EV_SOC_MORE, CONF_EV_ENERGY, CONF_EV_CALENDAR, CONF_EV_NOTIFY, CONF_EV_WEATHER,
+    CONF_EV_CONSUMPTION_ENTITY, CONF_EV_REFRESH, CONF_EV_SOC_MORE, CONF_EV_ENERGY, CONF_EV_CALENDAR, CONF_EV_NOTIFY, CONF_EV_WEATHER, CONF_OUTDOOR_TEMP,
     CONF_EV_COLD_SENSOR, CONF_EV_ODOMETER, DEFAULT_EV_CONSUMPTION, DEFAULT_EV_TARGET, CONF_EV_SOC, OTHER_HINT_KWH, OTHER_PLUG_DELAY,
 )
 from ..carstate import Consumption, Efficiency, Energy, Reading, consumption, estimate, newest, should_refresh
@@ -253,15 +253,21 @@ class CarMixin:
         return {"temp": round(temp, 1), "base": base, "cons": cons, "pct": round((cons / base - 1) * 100) if base else 0}
 
     def temp_at(self, at: Any = None) -> float | None:
-        """Outside temperature in °C at that time: the weather's hourly forecast near it, else what it is now."""
-        eid = self.conf.get(CONF_EV_WEATHER)
-        st = self._state(eid)
-        if st is None or st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
-            return None
-        if at is not None and self._temps:
+        """Outside temperature in °C at that time: the weather's hourly forecast near it, else what it is now.
+
+        What it is now comes from the sensor at the house first, then from the weather."""
+        if at is not None and self._temps and self._temp_now(self.conf.get(CONF_EV_WEATHER)) is not None:
             near = min(self._temps, key=lambda x: abs((x[0] - at).total_seconds()))
             if abs((near[0] - at).total_seconds()) <= 2 * 3600:
                 return near[1]
+        now = self._temp_now(self.conf.get(CONF_OUTDOOR_TEMP))
+        return self._temp_now(self.conf.get(CONF_EV_WEATHER)) if now is None else now
+
+    def _temp_now(self, eid: str | None) -> float | None:
+        """What a weather entity or a temperature sensor says now, in °C."""
+        st = self._state(eid) if eid else None
+        if st is None or st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return None
         if st.domain == "weather":
             value, unit = st.attributes.get("temperature"), st.attributes.get("temperature_unit")
         else:

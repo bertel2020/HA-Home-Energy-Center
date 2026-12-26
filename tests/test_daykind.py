@@ -146,6 +146,17 @@ def test_the_check_of_the_last_days_shows_what_the_kinds_bring():
     assert saturday["free"] and saturday["kwh"] == 48.0 and saturday["typed_kwh"] == 48.0 and saturday["plain_kwh"] < 48.0
 
 
+def test_the_check_sees_a_wrong_hour_the_day_sum_hides():
+    kinds = _kinds(FRIDAY - timedelta(days=40), FRIDAY + timedelta(days=1))
+    load = _load(35, 500.0, 500.0)
+    # Yesterday the same energy, but 500 W moved from hour 3 to hour 19.
+    load[FRIDAY - timedelta(days=1)] |= {3: 0.0, 19: 1000.0}
+    hits = load_hits(load, kinds, FRIDAY)
+    assert hits["typed_pct"] == hits["plain_pct"] == 0.0
+    # 1 kWh off in seven days of 12 kWh.
+    assert hits["typed_hour_pct"] == hits["plain_hour_pct"] == 1.2
+
+
 def test_every_day_alike_gives_the_same_for_both():
     kinds = _kinds(FRIDAY - timedelta(days=40), FRIDAY + timedelta(days=1))
     hits = load_hits(_load(35, 800.0, 800.0), kinds, FRIDAY)

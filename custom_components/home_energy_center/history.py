@@ -18,6 +18,7 @@ from functools import partial
 import logging
 from typing import Any, NamedTuple
 
+from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
@@ -27,13 +28,13 @@ from .const import (
     CONF_BATTERY_SOC_LIMIT,
     CONF_BALCONY_CAPACITY, CONF_BALCONY_EFFICIENCY, CONF_BALCONY_FORECAST, CONF_BALCONY_FORECAST_IN, CONF_BALCONY_INVERT, CONF_BALCONY_MAX_DISCHARGE, CONF_BALCONY_MAX_SOC, CONF_BALCONY_PV, CONF_BALCONY_RESERVE, CONF_BALCONY_SOC,
     CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_CONSUMER_METERS, CONF_EV_POWER,
-    CONF_EV_ENERGY, CONF_EV_SOC, CONF_EV_WEATHER, CONF_FORECAST_SOURCES, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE_ENTITY,
+    CONF_EV_ENERGY, CONF_EV_SOC, CONF_EV_WEATHER, CONF_OUTDOOR_TEMP, CONF_FORECAST_SOURCES, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE_ENTITY,
     CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY, CONF_PV_EXTRAS,
     CONF_BALCONY_CHARGE_ENERGY, CONF_BALCONY_DISCHARGE_ENERGY, CONF_BATTERY_CHARGE_ENERGY, CONF_BATTERY_DISCHARGE_ENERGY, CONF_PV_POWER, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT, PRICE_UNITS, CONF_DYN_VAT, DEFAULT_DYN_VAT,
 )
 from . import noxcast
 from .calibrate import CAUTIOUS_DAYS, KEEP, LIVE_WINDOW, follow, live_factor, tuned
-from .heating import day_mean, scale
+from .heating import WINDOW as LEARN_WINDOW, day_mean, scale
 from .homecontrol import Car, Device, allocate
 from .model import GUARD_WARNINGS, Cell, Inputs, Snapshot, compute
 from .planner import Store, simulate_battery, simulate_pool, to_celsius
@@ -714,6 +715,8 @@ def load_hits(load: dict[date, dict[int, float]], workday: dict[date, bool], tod
 
     ``load``: the house without the car per day and local hour (W). Only full days count, without
     the temperature shift and without planned appliance runs. None without three such days.
+    ``*_pct`` compares the days' sums, ``*_hour_pct`` every hour: a sum can fit although the
+    load came at another time, and battery and car are planned by the hour.
     """
     full = {d for d, hours in load.items() if len(hours) >= 20}
 
@@ -725,6 +728,7 @@ def load_hits(load: dict[date, dict[int, float]], workday: dict[date, bool], tod
         return {h: sum(v) / len(v) for h, v in out.items()}
 
     rows = []
+    hour_off = {"typed": 0.0, "plain": 0.0}  # kWh beside the forecast, hour by hour
     for k in range(HIT_DAYS, 0, -1):
         day = today - timedelta(days=k)
         if day not in full:
@@ -735,6 +739,8 @@ def load_hits(load: dict[date, dict[int, float]], workday: dict[date, bool], tod
         if len(hours) < 20:
             continue
         actual = sum(load[day][h] for h in hours) / 1000
+        for key, guessed in (("typed", typed), ("plain", plain)):
+            hour_off[key] += sum(abs(guessed[h] - load[day][h]) for h in hours) / 1000
         rows.append({"day": day.isoformat(), "kwh": round(actual, 2), "typed_kwh": round(sum(typed[h] for h in hours) / 1000, 2),
                      "plain_kwh": round(sum(plain[h] for h in hours) / 1000, 2), "free": not workday.get(day, day.weekday() < 5)})
     total = sum(r["kwh"] for r in rows)
@@ -744,7 +750,8 @@ def load_hits(load: dict[date, dict[int, float]], workday: dict[date, bool], tod
     def off(key: str) -> float:
         return round(sum(abs(r[key] - r["kwh"]) for r in rows) / total * 100, 1)
 
-    return {"days": rows, "typed_pct": off("typed_kwh"), "plain_pct": off("plain_kwh")}
+    return {"days": rows, "typed_pct": off("typed_kwh"), "plain_pct": off("plain_kwh"),
+            **{f"{key}_hour_pct": round(kwh / total * 100, 1) for key, kwh in hour_off.items()}}
 
 
 def _profile_info(profiles: dict[date, list[date]] | None, workday: dict[date, bool] | None, day: date,
@@ -1658,6 +1665,7 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     learned = poor_days >= CAUTIOUS_DAYS or noxcast.poor_day_share(hass, coordinator.forecast_log.source) is not None
     result["forecast"]["poor_share"] = poor if learned else None
     result["forecast"]["temp"] = {name: shift.get(now.astimezone(tz).date() + timedelta(days=i)) for i, name in enumerate(("today", "tomorrow"))}
+    result["forecast"]["temp_info"] = temperature_info(coordinator, now.astimezone(tz).date(), shift)
     result["forecast"]["snow"] = [{"id": e, "days": [d.isoformat() for d in s["days"]]} for e, s in snow.items()]
     result["forecast"]["noxcast"] = noxcast.details(hass, sources, result["forecast"])
     result["available"] = True
@@ -1666,7 +1674,7 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
 
 
 async def async_temperatures(hass: HomeAssistant, entity_id: str, start: datetime, end: datetime) -> list[tuple[datetime, float | None]]:
-    """The temperatures a weather entity showed (°C), from the recorder's state history."""
+    """The temperatures a weather entity or a sensor showed (°C), from the recorder's state history."""
     from homeassistant.components.recorder import get_instance  # noqa: PLC0415
     from homeassistant.components.recorder.history import get_significant_states  # noqa: PLC0415
 
@@ -1674,32 +1682,69 @@ async def async_temperatures(hass: HomeAssistant, entity_id: str, start: datetim
         get_significant_states, hass, dt_util.as_utc(start), dt_util.as_utc(end), [entity_id], significant_changes_only=False))
     points: list[tuple[datetime, float | None]] = []
     for st in states.get(entity_id, []):
+        shown = ((st.attributes.get("temperature"), st.attributes.get("temperature_unit")) if entity_id.startswith("weather.")
+                 else (st.state, st.attributes.get(ATTR_UNIT_OF_MEASUREMENT)))
         try:
-            value = to_celsius(float(st.attributes.get("temperature")), st.attributes.get("temperature_unit"))
+            value = to_celsius(float(shown[0]), shown[1])
         except (TypeError, ValueError):
             value = None
         points.append((st.last_updated, value))
     return points
 
 
+async def async_day_temperatures(hass: HomeAssistant, entity_id: str, start: datetime, end: datetime) -> dict[date, float]:
+    """The mean temperature (°C) of each local day, from a sensor's long-term statistics; days with gaps are left out."""
+    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+    from homeassistant.components.recorder.statistics import statistics_during_period  # noqa: PLC0415
+
+    rows = await get_instance(hass).async_add_executor_job(
+        statistics_during_period, hass, dt_util.as_utc(start), dt_util.as_utc(end), {entity_id}, "hour", {"temperature": "°C"}, {"mean"})
+    days: dict[date, list[float]] = {}
+    for r in rows.get(entity_id, []):
+        if r.get("mean") is not None:
+            days.setdefault(dt_util.utc_from_timestamp(r["start"]).astimezone(start.tzinfo).date(), []).append(r["mean"])
+    return {d: sum(v) / len(v) for d, v in days.items() if len(v) >= 20}
+
+
+def _temperature_source(conf: dict[str, Any]) -> str | None:
+    """What measures the temperature the load forecast learns from: the sensor at the house, else the weather."""
+    return conf.get(CONF_OUTDOOR_TEMP) or conf.get(CONF_EV_WEATHER)
+
+
+def temperature_info(coordinator: Any, today: date, shift: dict[date, float]) -> dict[str, Any] | None:
+    """Whether the outside temperature moves the load forecast, or what it lacks; None without any temperature set."""
+    log, conf = getattr(coordinator, "load_log", None), coordinator.conf
+    if log is None or not _temperature_source(conf):
+        return None
+    if not str(conf.get(CONF_EV_WEATHER) or "").startswith("weather."):
+        return {"state": "no_forecast"}  # a sensor says nothing about tomorrow
+    info = log.state(today)
+    if info["state"] == "on" and today + timedelta(days=1) not in shift:
+        return {"state": "short"}
+    return info
+
+
 async def async_temperature_shift(hass: HomeAssistant, coordinator: Any, means: dict[str, Series], now: datetime,
                                   tz: tzinfo, profiles: dict[date, list[date]] | None = None) -> dict[date, float]:
     """Log the finished days, and how much more or less the house will use today and tomorrow.
 
-    Needs a weather entity: only it has a forecast for the days ahead. Each day is set against the
-    days its load profile comes from (``profiles``; without them the plain last days).
+    What was measured comes from the sensor at the house or else from the weather entity; only the weather
+    has a forecast for the days ahead. A sensor's long-term statistics reach back further than the
+    recorder's states, so with one the days of the last months are learnt from at once. Each day is set
+    against the days its load profile comes from (``profiles``; without them the plain last days).
     """
-    log, eid = getattr(coordinator, "load_log", None), coordinator.conf.get(CONF_EV_WEATHER)
-    if log is None or not eid or not eid.startswith("weather."):
+    log, eid = getattr(coordinator, "load_log", None), _temperature_source(coordinator.conf)
+    if log is None or not eid:
         return {}
     conf = coordinator.settings()
     now = now.astimezone(tz)
     today = now.date()
+    sensor = not eid.startswith("weather.")
 
     def midnight(day: date) -> datetime:
         return datetime(day.year, day.month, day.day, tzinfo=tz)
 
-    def house_kwh(day: date) -> float | None:
+    def house_kwh(day: date, means: dict[str, Series]) -> float | None:
         vals = []
         for t in _hours(midnight(day), midnight(day + timedelta(days=1))):
             inp = _inputs_at(conf, means, t, counters=True)
@@ -1708,18 +1753,28 @@ async def async_temperature_shift(hass: HomeAssistant, coordinator: Any, means: 
                 vals.append(max(0.0, snap.house - snap.ev))
         return sum(vals) / 1000 if len(vals) >= 23 else None
 
+    def unknown(first: int, last: int) -> list[date]:
+        return [d for d in (today - timedelta(days=k) for k in range(first, last + 1)) if d.isoformat() not in log.rows and d not in log.gone]
+
     profile = plain_days(today)
-    # Every day a load profile may take, so each can be set against its own days.
-    new = {d: kwh for d in (today - timedelta(days=k) for k in range(1, TYPE_WINDOW + 1))
-           if d.isoformat() not in log.rows and d not in log.gone and (kwh := house_kwh(d)) is not None}
     try:
         changed = log.prune(today)
+        # Every day a load profile may take, so each can be set against its own days.
+        new = {d: kwh for d in unknown(1, TYPE_WINDOW) if (kwh := house_kwh(d, means)) is not None}
+        if sensor and (old := unknown(TYPE_WINDOW + 1, LEARN_WINDOW.days)):
+            past = await async_statistics(hass, conf, midnight(min(old)), midnight(max(old) + timedelta(days=1)), other=set())
+            # Months of hours to compute: off the event loop.
+            kwhs = await hass.async_add_executor_job(lambda: {d: house_kwh(d, past) for d in old})
+            new.update({d: kwh for d, kwh in kwhs.items() if kwh is not None})
+            log.gone.update(d for d, kwh in kwhs.items() if kwh is None)
         if new:
-            points = await async_temperatures(hass, eid, midnight(min(new)), midnight(today))
+            means_of = await async_day_temperatures(hass, eid, midnight(min(new)), midnight(today)) if sensor else {}
+            # The weather entity, and a sensor without statistics: what the recorder still has of the states.
+            points = await async_temperatures(hass, eid, midnight(min(new)), midnight(today)) if not means_of else []
             for d, kwh in new.items():
-                temp = day_mean(points, midnight(d), midnight(d + timedelta(days=1)))
+                temp = means_of.get(d) if means_of else day_mean(points, midnight(d), midnight(d + timedelta(days=1)))
                 if temp is None:
-                    log.gone.add(d)  # the recorder no longer has it
+                    log.gone.add(d)  # nothing is known of it any more
                 else:
                     log.add(d, temp, kwh)
                     changed = True
@@ -1728,6 +1783,8 @@ async def async_temperature_shift(hass: HomeAssistant, coordinator: Any, means: 
         if log.per_degree(today) is None:
             return {}
         ahead = await coordinator.async_forecast_temps()
+        if not ahead:
+            return {}
         temps: dict[date, float] = {}
         tomorrow = today + timedelta(days=1)
         next_day = [c for at, c in ahead if at.astimezone(tz).date() == tomorrow]
