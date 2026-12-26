@@ -14,20 +14,27 @@ TZ = ZoneInfo("Europe/Berlin")
 TODAY = date(2026, 12, 8)
 
 
+def _felt(temps, i):
+    """What the house feels ``i`` days ago (1: yesterday): 30 % of it is the day before."""
+    return 0.7 * temps[i - 1] + 0.3 * temps[i] if i < len(temps) else temps[i - 1]
+
+
 def _log(temps, kwh):
+    """The last days, yesterday first; ``kwh`` gets the temperature the house feels."""
     log = LoadLog()
     for i, t in enumerate(temps, 1):
-        log.add(TODAY - timedelta(days=i), t, kwh(i, t))
+        log.add(TODAY - timedelta(days=i), t, kwh(i, _felt(temps, i)))
     return log
 
 
 def test_learns_the_cold_and_shifts_against_the_profile_days():
     temps = [i % 8 for i in range(20)]  # all below 12 degrees
     log = _log(temps, lambda i, t: 10 + 1.5 * (12 - t))
-    assert log.per_degree(TODAY) == 1.5
+    assert round(log.per_degree(TODAY), 3) == 1.5
     profile = [TODAY - timedelta(days=k) for k in range(1, 8)]
-    usual = sum(12 - t for t in temps[:7]) / 7
-    assert log.shifts(TODAY, profile, {TODAY: -2.0}) == {TODAY: round(1.5 * (14 - usual), 2)}
+    usual = sum(12 - _felt(temps, i) for i in range(1, 8)) / 7
+    now = 0.7 * -2.0 + 0.3 * temps[0]
+    assert abs(log.shifts(TODAY, profile, {TODAY: -2.0})[TODAY] - 1.5 * (12 - now - usual)) < 0.02
 
 
 def test_nothing_without_a_clear_link_or_enough_days():
@@ -115,7 +122,8 @@ async def test_a_sensor_learns_from_the_statistics_of_the_last_months():
         return float(day.toordinal() % 9)
 
     def watts(t):  # 2 kWh a day more per degree colder
-        return (10 + 2 * (12 - temp(t.astimezone(TZ).date()))) * 1000 / 24
+        day = t.astimezone(TZ).date()
+        return (10 + 2 * (12 - 0.7 * temp(day) - 0.3 * temp(day - timedelta(days=1)))) * 1000 / 24
 
     hours, t = [], first
     while t < now_utc:
@@ -145,7 +153,7 @@ async def test_a_sensor_learns_from_the_statistics_of_the_last_months():
     with patch(module + "async_statistics", stats), patch(module + "async_day_temperatures", measured), patch(module + "async_temperatures", shown):
         shift = await async_temperature_shift(_hass(), coord, means, now, TZ)
         assert len(coord.load_log.rows) == 98  # every day since September
-        assert round(coord.load_log.per_degree(TODAY), 2) == 2.0
+        assert abs(coord.load_log.per_degree(TODAY) - 2.0) < 0.01  # of the first day the one before is unknown
         assert shift[date(2026, 12, 9)] > 0
         assert len(asked) == 1
         await async_temperature_shift(_hass(), coord, means, now, TZ)
@@ -168,3 +176,25 @@ def test_says_what_the_temperature_correction_lacks():
     assert _info(both, _log([i % 8 for i in range(20)], lambda i, t: 10 + (i * 7) % 5))["state"] == "no_link"
     assert _info(both, clear, {TODAY: 1.0})["state"] == "short"  # the forecast ends before tomorrow does
     assert _info(both, clear, {tomorrow: 1.0}) == {"state": "on", "per_degree": 1.5}
+
+
+def test_the_day_before_counts_too():
+    """The house keeps the cold: a mild day after a cold one still needs more."""
+    log = LoadLog()
+    temps = {TODAY - timedelta(days=k): float((k * 5) % 9) for k in range(1, 41)}
+    for d, t in temps.items():
+        felt = 0.7 * t + 0.3 * temps.get(d - timedelta(days=1), t)
+        log.add(d, t, 10 + 2 * (12 - felt))
+    assert round(log.per_degree(TODAY), 3) == 2.0
+    profile = [TODAY - timedelta(days=k) for k in range(1, 8)]
+    tomorrow = TODAY + timedelta(days=1)
+    after_cold = log.shifts(TODAY, profile, {TODAY: -5.0, tomorrow: 5.0})[tomorrow]
+    after_mild = log.shifts(TODAY, profile, {TODAY: 5.0, tomorrow: 5.0})[tomorrow]
+    assert round(after_cold - after_mild, 2) == 6.0  # 2 kWh x 30 % of 10 degrees
+
+
+def test_an_unknown_day_before_leaves_the_day_alone():
+    log = LoadLog({"2026-12-01": [4.0, 20.0], "2026-12-02": [0.0, 20.0]})
+    assert log.felt(date(2026, 12, 1), 4.0) == 4.0
+    assert round(log.felt(date(2026, 12, 2), 0.0), 2) == 1.2
+    assert round(log.felt(date(2026, 12, 3), 10.0, {date(2026, 12, 2): 5.0}), 2) == 8.5  # what is ahead goes first

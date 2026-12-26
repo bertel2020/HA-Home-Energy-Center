@@ -69,13 +69,14 @@ def test_days_before_the_record_are_worked_out_with_the_temperature():
     log, course = LoadLog(), LoadCourse()
     for k in range(1, 61):
         temp = float((k * 5) % 9)
-        kwh = 10 + 2 * (12 - temp)
+        before = float(((k + 1) * 5) % 9) if k < 60 else temp
+        kwh = 10 + 2 * (12 - 0.7 * temp - 0.3 * before)  # the day before counts for a part
         log.add(_ago(k), temp, kwh)
         course.measure(_ago(k), kwh)
     course.use("weather.home")
     view = _view(course, log)
     last = view["days"][-1]
-    assert last["live"] is False and last["temp"] == 5.0
+    assert last["live"] is False and last["temp"] == 5.0 and last["felt"] == 3.8
     assert abs(last["fc"] - last["kwh"]) < 0.05 and abs(last["plain"] - last["kwh"]) > 0.05
     assert view["pct"] < 1 < view["plain_pct"]
     # Known from the 15th day on: only then were there enough to learn from.

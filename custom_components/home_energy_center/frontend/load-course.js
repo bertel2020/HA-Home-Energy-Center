@@ -121,15 +121,15 @@ export function courseSheet(x) {
   const how = `<h4>${esc(t("lc.how"))}</h4><p class="sub">${esc(t("lc.howSub"))}</p><ol class="lcs">${steps.map(([a, b, v]) => `<li><b>${esc(a)}</b><p>${esc(b)}</p><em>${esc(v)}</em></li>`).join("")}</ol>`;
 
   const more = (title, inner) => `<details class="more"><summary>${uiIcon("chev", 18)}${esc(title)}</summary>${inner}</details>`;
-  const pts = c.days.filter((d) => d.temp != null);
+  const pts = c.days.filter((d) => d.felt != null);
   let dots = "";
   if (c.cold && pts.length > 4) {
-    const temps = pts.map((d) => d.temp), lo = Math.floor(Math.min(...temps) / 5) * 5, hi = Math.max(15, Math.ceil(Math.max(...temps) / 5) * 5), px = (v) => ((v - lo) / (hi - lo)) * 100;
+    const temps = pts.map((d) => d.felt), lo = Math.floor(Math.min(...temps) / 5) * 5, hi = Math.max(15, Math.ceil(Math.max(...temps) / 5) * 5), px = (v) => ((v - lo) / (hi - lo)) * 100;
     const fit = (v) => c.cold.base_kwh + c.cold.per_degree * Math.max(0, 12 - v), s = scaleOf(Math.max(fit(lo), ...pts.map((d) => d.kwh)));
     const step = hi - lo > 25 ? 10 : 5;
     dots = more(t("lc.learnt"), `<p class="sub">${esc(t("lc.learntSub"))}</p>` + plot({ ...s, lang, aria: t("lc.learntAria", { kwh: c.cold.per_degree }),
       ticks: Array.from({ length: Math.floor((hi - lo) / step) + 1 }, (_, i) => lo + i * step).map((v) => [px(v), t("lc.deg", { v })]),
-      draw: (y) => `<path class="dt" d="${pts.map((d) => `M${px(d.temp).toFixed(2)} ${y(d.kwh).toFixed(2)}h0`).join("")}" vector-effect="non-scaling-stroke"/>` + line("fc", [lo, 12, hi].map((v) => [px(v), y(Math.max(0, fit(v)))])) }));
+      draw: (y) => `<path class="dt" d="${pts.map((d) => `M${px(d.felt).toFixed(2)} ${y(d.kwh).toFixed(2)}h0`).join("")}" vector-effect="non-scaling-stroke"/>` + line("fc", [lo, 12, hi].map((v) => [px(v), y(Math.max(0, fit(v)))])) }));
   }
   const table = c.days.length ? more(t("lc.table"), `<div class="lctab" tabindex="0"><table class="ahtab"><thead><tr>${["lc.day", "lc.expected", "lc.used", "lc.offBy"].map((k) => `<th scope="col">${esc(t(k))}</th>`).join("")}</tr></thead><tbody>`
     + [...c.days].reverse().map((d) => `<tr><th scope="row">${esc(date(d.day, lang))}</th><td>${esc(kwh(d.fc))}</td><td>${esc(kwh(d.kwh))}</td><td>${d.kwh > 0 ? esc(pc(Math.abs(d.fc - d.kwh) / d.kwh * 100)) : "–"}</td></tr>`).join("") + "</tbody></table></div>") : "";

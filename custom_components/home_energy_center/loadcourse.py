@@ -128,7 +128,7 @@ class LoadCourse:
                 continue
             temp = log.rows.get(key) if log else None
             days.append({"day": key, "kwh": self.kwh[key], "fc": guess[0], "plain": guess[1], "live": key in self.said,
-                         **({"temp": round(temp[0], 1)} if temp else {})})
+                         **({"temp": round(temp[0], 1), "felt": round(log.felt(date.fromisoformat(key), temp[0]), 1)} if log and temp else {})})
         last, before = days[-NEED:], days[-2 * NEED:-NEED]
         pct = _off(last, "fc") if len(last) == NEED else None
         spans = [days[i - NEED + 1:i + 1] for i in range(NEED - 1, len(days))]

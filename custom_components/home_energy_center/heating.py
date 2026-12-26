@@ -3,7 +3,8 @@
 The load forecast is the mean of the last days at the same hour. A home that heats with
 electricity uses more on a colder day than on those. The Energy Center logs each finished day (mean
 outside temperature, house energy without the car), learns how much a degree costs and shifts
-the forecast days by that. Without a clear link nothing changes, so a home with gas heating
+the forecast days by that. A house cools down slowly, so the day before counts for a part.
+Without a clear link nothing changes, so a home with gas heating
 keeps the plain mean.
 
 Pure Python, unit-tested; the coordinator stores the log.
@@ -22,6 +23,7 @@ MIN_DAYS = 14  # days needed before anything is learnt
 MIN_COLD_DAYS = 5  # of them below BASE_C
 MIN_R2 = 0.5  # the temperature must explain half of the difference between the days
 MIN_PROFILE_DAYS = 5  # days of the profile with a known temperature
+DAY_BEFORE = 0.3  # share of the day before in the temperature the house feels: its walls keep the cold
 LO, HI = 0.4, 2.5  # the forecast day never moves further from the plain mean than this
 
 
@@ -47,11 +49,23 @@ class LoadLog:
             del self.rows[k]
         return bool(old)
 
+    def felt(self, day: date, temp: float, ahead: dict[date, float] | None = None) -> float:
+        """The temperature the house feels that day: its own and a part of the day before's, from ``ahead``
+        (forecast days) or the log. With the day before unknown, its own alone."""
+        before = day - timedelta(days=1)
+        row = self.rows.get(before.isoformat())
+        last = (ahead or {}).get(before, row[0] if row else temp)
+        return (1 - DAY_BEFORE) * temp + DAY_BEFORE * last
+
+    def _felt_rows(self, today: date) -> list[tuple[float, float]]:
+        """(temperature felt, house kWh) of the days that count."""
+        first, last = (today - WINDOW).isoformat(), today.isoformat()
+        return [(self.felt(date.fromisoformat(k), t), kwh) for k, (t, kwh) in self.rows.items() if first <= k < last]
+
     def line(self, today: date) -> tuple[float, float, int] | None:
         """kWh a day costs more per degree colder, the kWh of a day without cold, and the days behind both;
         None without a clear link."""
-        first, last = (today - WINDOW).isoformat(), today.isoformat()
-        rows = [(cold(t), kwh) for k, (t, kwh) in self.rows.items() if first <= k < last]
+        rows = [(cold(t), kwh) for t, kwh in self._felt_rows(today)]
         if len(rows) < MIN_DAYS or sum(1 for x, _ in rows if x > 0) < MIN_COLD_DAYS:
             return None
         mx = sum(x for x, _ in rows) / len(rows)
@@ -72,8 +86,7 @@ class LoadLog:
         """How far the learning is: "learning" (too few days), "warm" (too few cold ones), "no_link" or "on"."""
         if (k := self.per_degree(today)) is not None:
             return {"state": "on", "per_degree": round(k, 2)}
-        first, last = (today - WINDOW).isoformat(), today.isoformat()
-        temps = [row[0] for day, row in self.rows.items() if first <= day < last]
+        temps = [t for t, _ in self._felt_rows(today)]
         if len(temps) < MIN_DAYS:
             return {"state": "learning", "days": len(temps), "need": MIN_DAYS}
         return {"state": "warm" if sum(1 for t in temps if cold(t) > 0) < MIN_COLD_DAYS else "no_link"}
@@ -90,10 +103,10 @@ class LoadLog:
         out: dict[date, float] = {}
         for day, t in temps.items():
             days = profile.get(day, []) if isinstance(profile, dict) else profile
-            known = [cold(self.rows[d.isoformat()][0]) for d in days if d.isoformat() in self.rows]
+            known = [cold(self.felt(d, self.rows[d.isoformat()][0])) for d in days if d.isoformat() in self.rows]
             if not known or len(known) < min(MIN_PROFILE_DAYS, len(days)):
                 continue
-            out[day] = round(k * (cold(t) - sum(known) / len(known)), 2)
+            out[day] = round(k * (cold(self.felt(day, t, temps)) - sum(known) / len(known)), 2)
         return out
 
 

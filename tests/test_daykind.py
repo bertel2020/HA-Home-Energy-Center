@@ -180,10 +180,14 @@ def test_the_check_counts_the_temperature_as_it_was_known_then():
     """2 kWh a day more per degree: the kinds alone miss a cold snap, with the temperature it fits."""
     kinds = _kinds(FRIDAY - timedelta(days=40), FRIDAY + timedelta(days=1))
     log, load = LoadLog(), {}
+
+    def temp_of(k):
+        return -4.0 if k <= 2 else float(4 + k % 5)
+
     for k in range(1, 36):
         d = FRIDAY - timedelta(days=k)
-        temp = -4.0 if k <= 2 else float(4 + k % 5)
-        kwh = 10 + 2 * (12 - temp)
+        temp = temp_of(k)
+        kwh = 10 + 2 * (12 - 0.7 * temp - 0.3 * temp_of(k + 1))  # the day before counts for a part
         log.add(d, temp, kwh)
         load[d] = {h: kwh * 1000 / 24 for h in range(24)}
     hits = load_hits(load, kinds, FRIDAY, log)

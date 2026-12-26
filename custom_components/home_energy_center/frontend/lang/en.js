@@ -889,8 +889,8 @@ export default ({ num, kw, hm, hh, money, eur }) => ({
   "lc.better": "Is it getting better?", "lc.betterSub": ({ n }) => `Error in percent, mean of ${n} days each`, "lc.range": "Period", "lc.r.30": "30 days", "lc.r.all": "Since the start", "lc.until": ({ n, d }) => `${n} days to ${d}`, "lc.fc": "Forecast",
   "lc.since": ({ d }) => `${d}: cold learned`, "lc.curveNote": "Where the curve rises, your consumption changed faster than the forecast could learn.",
   "lc.how": "How it works", "lc.howSub": "With the figures for tomorrow", "lc.s.kind": "Similar days", "lc.s.kindText": "Mean at the same hour, workdays and days off apart", "lc.k.work": ({ n }) => `${n} workdays`, "lc.k.free": ({ n }) => `${n} days off`, "lc.k.plain": ({ n }) => `last ${n} days`,
-  "lc.s.cold": "Cold", "lc.coldOn": ({ n }) => `Extra use per degree below 12 °C, learned from ${n} days.`, "lc.perDeg": ({ kwh }) => `+${num(kwh)} kWh`, "lc.coldNone": "This needs a weather service with an hourly forecast.", "lc.off": "off",
+  "lc.s.cold": "Cold", "lc.coldOn": ({ n }) => `Extra use per degree below 12 °C, learned from ${n} days. The day before counts too, as the house cools down slowly.`, "lc.perDeg": ({ kwh }) => `+${num(kwh)} kWh`, "lc.coldNone": "This needs a weather service with an hourly forecast.", "lc.off": "off",
   "lc.s.runs": "Planned appliances", "lc.s.runsText": "A planned run replaces the appliance's usual use", "lc.runs": ({ n }) => (n === 1 ? "1 run" : `${n} runs`), "lc.none": "none",
-  "lc.learnt": "What it learned about the cold", "lc.learntSub": "kWh a day by outside temperature, each dot is a day", "lc.learntAria": ({ kwh }) => `Use by outside temperature: about ${num(kwh)} kWh more a day per degree below 12 °C`,
+  "lc.learnt": "What it learned about the cold", "lc.learntSub": "kWh a day by outside temperature, each dot is a day. The day before counts for 30 %.", "lc.learntAria": ({ kwh }) => `Use by outside temperature: about ${num(kwh)} kWh more a day per degree below 12 °C`,
   "lc.table": "Values as a table", "lc.day": "Day", "lc.offBy": "Off by", "lc.setup": "Set up weather",
 });

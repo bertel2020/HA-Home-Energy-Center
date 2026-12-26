@@ -209,6 +209,7 @@
 - **Auto-Karte ohne Überschuss**: statt leerer Balken und einer großen „0,0 kW“ steht dort eine Zeile mit Überschuss und Startschwelle
 - **Verbrauchsprognose nach Werktag und Wochenende**: Ein Werktag rechnet mit dem Mittel der letzten 7 Werktage, ein Wochenendtag mit dem der letzten 7 Wochenend- und Feiertage, aus den letzten 4 Wochen. Solange von einer Art weniger als 3 Tage da sind, bleibt es beim Mittel der letzten 7 Tage. Ein Sensor der Integration Workday unter Einstellungen, Haus & Netz, „Feiertage“ lässt auch Feiertage als frei zählen. Die Temperatur-Korrektur vergleicht mit denselben Tagen.
   - Neue Einstellung „Außentemperatur“: Ein eigener Sensor am Haus misst, der Wetterdienst sagt voraus. Aus der Langzeitstatistik des Sensors lernt die Prognose sofort aus bis zu 120 Tagen, wie viel mehr Strom kalte Tage brauchen
+  - Die Temperatur des Vortags zählt zu 30 % mit, weil ein Haus nur langsam auskühlt
   - Neue Ansicht „Verbrauchsprognose“, zu öffnen über die Zeile unter „Heute und morgen“ oder die Suche: ein Urteil („Gut“, „Mittel“, „Ungenau“) aus den letzten 14 Tagen, Erwartet und Verbraucht der letzten 30 Tage und der Verlauf der Abweichung, mit und ohne Temperatur
   - Dort steht auch, wie die Prognose rechnet, was sie über Kälte gelernt hat und wie weit sie Stunde für Stunde danebenlag; der Hinweis zur Vorschau ist dafür kürzer
   - Jede Prognose wird ab jetzt am Vorabend festgehalten. Bis zu 120 Tage davor sind aus der Langzeitstatistik nachgerechnet und so gekennzeichnet

@@ -914,8 +914,8 @@ export default ({ num, kw, hm, hh, h24, money, eur }) => ({
   "lc.better": "Wird sie besser?", "lc.betterSub": ({ n }) => `Abweichung in Prozent, Mittel über je ${n} Tage`, "lc.range": "Zeitraum", "lc.r.30": "30 Tage", "lc.r.all": "Seit Beginn", "lc.until": ({ n, d }) => `${n} Tage bis ${d}`, "lc.fc": "Prognose",
   "lc.since": ({ d }) => `${d}: Kälte gelernt`, "lc.curveNote": "Steigt die Kurve, hat sich dein Verbrauch schneller geändert, als die Prognose lernen konnte.",
   "lc.how": "So rechnet sie", "lc.howSub": "Mit den Werten für morgen", "lc.s.kind": "Ähnliche Tage", "lc.s.kindText": "Mittel zur gleichen Stunde, Werktage und freie Tage getrennt", "lc.k.work": ({ n }) => `${n} Werktage`, "lc.k.free": ({ n }) => `${n} freie Tage`, "lc.k.plain": ({ n }) => `letzte ${n} Tage`,
-  "lc.s.cold": "Kälte", "lc.coldOn": ({ n }) => `Mehrverbrauch je Grad unter 12 °C, gelernt aus ${n} Tagen.`, "lc.perDeg": ({ kwh }) => `+${num(kwh)} kWh`, "lc.coldNone": "Dafür fehlt ein Wetterdienst mit stündlicher Vorhersage.", "lc.off": "aus",
+  "lc.s.cold": "Kälte", "lc.coldOn": ({ n }) => `Mehrverbrauch je Grad unter 12 °C, gelernt aus ${n} Tagen. Der Vortag zählt mit, weil das Haus nur langsam auskühlt.`, "lc.perDeg": ({ kwh }) => `+${num(kwh)} kWh`, "lc.coldNone": "Dafür fehlt ein Wetterdienst mit stündlicher Vorhersage.", "lc.off": "aus",
   "lc.s.runs": "Geplante Geräte", "lc.s.runsText": "Ein geplanter Lauf ersetzt den üblichen Verbrauch des Geräts", "lc.runs": ({ n }) => (n === 1 ? "1 Lauf" : `${n} Läufe`), "lc.none": "keine",
-  "lc.learnt": "Was sie über Kälte gelernt hat", "lc.learntSub": "kWh am Tag je Außentemperatur, jeder Punkt ist ein Tag", "lc.learntAria": ({ kwh }) => `Verbrauch je Außentemperatur: je Grad unter 12 °C rund ${num(kwh)} kWh mehr am Tag`,
+  "lc.learnt": "Was sie über Kälte gelernt hat", "lc.learntSub": "kWh am Tag je Außentemperatur, jeder Punkt ist ein Tag. Der Vortag zählt zu 30 % mit.", "lc.learntAria": ({ kwh }) => `Verbrauch je Außentemperatur: je Grad unter 12 °C rund ${num(kwh)} kWh mehr am Tag`,
   "lc.table": "Werte als Tabelle", "lc.day": "Tag", "lc.offBy": "Daneben", "lc.setup": "Wetter einrichten",
 });
