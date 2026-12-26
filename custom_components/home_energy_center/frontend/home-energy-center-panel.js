@@ -6,7 +6,7 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, isStore, storesOf, firstStores, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SETTINGS_SEG, pageSeg, segPage, pageName }, { t, setLang, setCurrency, setZone, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, tipShort, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, model: carModel, history: carHistory, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }, { renderCarV2, renderCarSheet, carWide, carSub, CARV2_STYLE }, { courseRow, courseSheet, COURSE_KEY, COURSE_STYLE }] =
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, isStore, storesOf, firstStores, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SETTINGS_SEG, pageSeg, segPage, pageName }, { t, setLang, setCurrency, setZone, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, tipShort, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, tripTime, unitTxt, unitDefault, carTabState, model: carModel, history: carHistory, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }, { renderCarV2, renderCarSheet, carWide, carSub, CARV2_STYLE }, { courseRow, courseSheet, COURSE_KEY, COURSE_STYLE }] =
   await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js"), mod("tiles.js"), mod("drawer.js"), mod("look-v2.js"), mod("palette.js"), mod("car-v2.js"), mod("load-course.js")]);
 
 const PAUSE_KEY = "home-energy-center-trains-paused";
@@ -3647,14 +3647,16 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       e.preventDefault();
     });
     // The departures strip: every change applies right away, to that date or to its weekday.
+    // t0: a time, "off" (time and goal are kept), "on" (with what was kept), or undefined for a new goal.
     const daySet = (t0) => {
       const date = this._daySel, sc = this._data?.ev?.schedule;
       if (!date || !sc) return;
       const n = this._haNow((Date.parse(`${date}T12:00:00Z`) - Date.parse(`${this._haNow().date}T12:00:00Z`)) / 86400000);
-      const { e } = dayEntry(sc, date, n.wd);
-      let entry = null;
-      if (t0 !== null) {
-        const tm = t0 ?? e?.t;
+      const { e: e0, mem } = dayEntry(sc, date, n.wd), e = e0 || mem, once = this._dayScope !== "week", now = this._haNow();
+      let entry;
+      if (t0 === "off") entry = e?.t ? { t: e.t, goal: e.goal ?? null, unit: e.unit || "%", off: true } : { off: true };
+      else {
+        const tm = t0 === "on" ? tripTime(mem, once && date === now.date ? now.wall.slice(11, 16) : null) : t0 ?? e0?.t;
         if (!tm) return;
         const u = this._dayUnit || e?.unit || "%", g = this._dayGoal, keep = g == null && e?.goal != null && (e.unit || "%") === u;
         const ev = this._data.ev, p = ev.plan || {}, kmPer = p.km_now != null && p.soc ? p.km_now / p.soc : null;
@@ -3662,15 +3664,15 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       }
       this._dayGoal = null;
       const week = [...(sc.settings?.week || Array(7).fill(null))];
-      if (this._dayScope === "week") {
-        week[n.wd] = entry;
+      if (!once) {
+        week[n.wd] = entry.t ? entry : null;
         // The date shows the weekly plan again, with the change.
         send({ week: week.some(Boolean) ? week : null, ...(sc.settings?.days?.[date] ? { day: { date, entry: null } } : {}) });
         return;
       }
-      if (entry && `${date}T${entry.t}` <= this._haNow().wall) { this._toast(t("sched.onceBad"), true); this._renderCar(); return; }
-      const w = week[n.wd], same = entry ? w && w.t === entry.t && (w.goal ?? null) === entry.goal && (w.unit || "%") === entry.unit : !w;
-      send({ day: { date, entry: same ? null : entry ?? { off: true } } });
+      if (!entry.off && `${date}T${entry.t}` <= now.wall) { this._toast(t("sched.onceBad"), true); this._renderCar(); return; }
+      const w = week[n.wd], same = w ? w.t === entry.t && (w.goal ?? null) === entry.goal && (w.unit || "%") === entry.unit && !w.off === !entry.off : !entry.t;
+      send({ day: { date, entry: same ? null : entry } });
     };
     box.addEventListener("change", (e) => {
       if (e.target.id === "xtime" && this._daySel && /^\d\d:\d\d$/.test(e.target.value)) daySet(e.target.value);
@@ -3697,16 +3699,17 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         const own = d && sc?.settings?.days?.[d];
         if (k === "week" && own) {
           const wd = (new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7, week = [...(sc.settings?.week || Array(7).fill(null))];
-          week[wd] = own.off ? null : own;
+          week[wd] = own.t ? own : week[wd] && { ...week[wd], off: true };
           send({ week: week.some(Boolean) ? week : null, day: { date: d, entry: null } });
         }
-      } else if (a.startsWith("dt-")) { daySet(a === "dt-off" ? null : a.slice(3)); return; }
+      } else if (a.startsWith("dt-")) { daySet(a.slice(3)); return; }
+      else if (a === "trip") { daySet(b.getAttribute("aria-checked") === "true" ? "off" : "on"); return; }
       else if (a === "dreset" && this._daySel) { send({ day: { date: this._daySel, entry: null } }); return; }
       else if (a === "dcopy" && this._daySel) {
         const week = ev?.schedule?.settings?.week || [], w = week[(new Date(`${this._daySel}T12:00:00Z`).getUTCDay() + 6) % 7];
         if (!w) return;
         const same = (x) => x && x.t === w.t && x.goal === w.goal && x.unit === w.unit;
-        const other = [0, 1, 2, 3, 4].some((i) => week[i] && !same(week[i]));
+        const other = [0, 1, 2, 3, 4].some((i) => week[i] && !week[i].off && !same(week[i]));
         (async () => { if (!other || await this._ask(t("sched.copyQ"), t("sched.copyText"))) sendWeek([0, 1, 2, 3, 4], w); })();
         return;
       } else if (a === "stallwhy") {

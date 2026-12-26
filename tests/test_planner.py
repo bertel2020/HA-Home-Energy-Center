@@ -327,6 +327,10 @@ def test_next_appointment_from_the_week_and_a_one_off():
     days = {"2026-12-11": {"off": True}, "2026-12-13": {"t": "10:00", "goal": None, "unit": "%"}}
     a = next_appointment(datetime(2026, 12, 10, 8, 0, tzinfo=TZ), week, days, TZ)
     assert a["at"] == datetime(2026, 12, 13, 10, 0, tzinfo=TZ) and a["source"] == "once"
+    # Switched off, a departure keeps its time and goal but does not count, on a date or in the week.
+    kept = {"t": "07:00", "goal": 80, "unit": "%", "off": True}
+    assert next_appointment(wed_evening, week, {"2026-12-10": kept}, TZ)["at"] == datetime(2026, 12, 11, 7, 0, tzinfo=TZ)
+    assert next_appointment(wed_evening, [kept] * 7, None, TZ) is None
     # A date beyond the week still counts when nothing comes before it.
     a = next_appointment(wed_evening, None, {"2026-12-30": {"t": "09:00"}}, TZ)
     assert a["at"] == datetime(2026, 12, 30, 9, 0, tzinfo=TZ)

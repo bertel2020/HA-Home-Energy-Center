@@ -687,10 +687,20 @@ function tabBar(P, m) {
 }
 
 // The next seven days, each with its departure: from the weekly plan, or of its own on that date.
+// e: the departure, null when there is none; mem: the time and goal kept while it is switched off.
 export function dayEntry(sc, date, wd) {
-  const own = sc?.settings?.days?.[date];
-  if (own) return { e: own.off ? null : own, own: true };
-  return { e: sc?.settings?.week?.[wd] || null, own: false };
+  const own = sc?.settings?.days?.[date], w = sc?.settings?.week?.[wd] || null, x = own || w;
+  const mem = own?.t ? own : w;
+  // Switched off on that date and in the week alike: that does not differ.
+  return { e: x && !x.off ? x : null, own: !!own && !(own.off && (!w || w.off)), mem };
+}
+// The time a departure gets when it is switched on: the kept one. now ("HH:MM") is given for today
+// only: a time already past gives way to the next usual one, late in the evening to one in an hour.
+export function tripTime(mem, now = null) {
+  const tm = mem?.t || "07:00";
+  if (!now || tm > now) return tm;
+  const h = Number(now.slice(0, 2)) + 1;
+  return TIMES.find((x) => x > now) || (h < 24 ? `${String(h).padStart(2, "0")}${now.slice(2)}` : "23:59");
 }
 
 // The goal's slider per unit: from, to, step.
@@ -773,8 +783,8 @@ export function departures(P, ev, sc, m, v2 = false, { list = false, edit = true
   const hint = note || !sel ? `<p class="rest">${esc([note, sel ? "" : t("x.dep.pick")].filter(Boolean).join(" "))}</p>` : "";
   let html = "";
   if (sel && edit) {
-    const i = days.indexOf(sel), { e, own } = dayEntry(sc, sel.date, sel.wd);
-    const scope = P._dayScope || "once", week = sc?.settings?.week?.[sel.wd] || null;
+    const i = days.indexOf(sel), { e, own, mem } = dayEntry(sc, sel.date, sel.wd);
+    const scope = P._dayScope || "once", w0 = sc?.settings?.week?.[sel.wd], week = w0 && !w0.off ? w0 : null;
     // The goal in %, km or kWh (an amount on top of what is in the car).
     const units = ["%"].concat(m.kmPer || (ev?.consumption && m.cap) ? ["km"] : [], ["kWh"]);
     const u0 = P._dayUnit || e?.unit || "%", u = units.includes(u0) ? u0 : "%", [ulo, uhi, ust] = GOAL_UNITS[u];
@@ -783,12 +793,14 @@ export function departures(P, ev, sc, m, v2 = false, { list = false, edit = true
     const title = i < 2 ? `${label(sel, i)}, ${wdShort(sel.wd)} ${dm(sel)}` : `${wdLong(sel.wd)}, ${dm(sel)}`;
     const usual = week ? `${wdShort(sel.wd)} ${clockText(week.t)}` : t("sched.freeShort");
     html += `<div class="xed" role="group" aria-labelledby="xedh" style="--i:${i};--n:${days.length}"><div class="xedh"><h4 id="xedh">${esc(title)}</h4>`
-      + `<div class="seg" role="group" aria-label="${esc(t("x.dep.scope"))}">${["once", "week"].map((k) => `<button type="button" data-x="ds-${k}" aria-pressed="${scope === k}"${dis}>${esc(k === "once" ? t("x.ed.once") : t("x.ed.week", { d: wdLong(sel.wd) }))}</button>`).join("")}</div></div>`
-      + `<div class="xrow"><span class="xrl" aria-hidden="true">${esc(t("x.ed.at"))}</span><span class="xpicks">${TIMES.map((x) => pick(`dt-${x}`, clockText(x), e?.t === x, true)).join("")}`
-      + `<input type="time" id="xtime" value="${esc(e && !TIMES.includes(e.t) ? e.t : "")}" aria-label="${esc(t("x.ed.time"))}"${dis}>`
-      + pick("dt-off", t("x.dep.off"), !e, false) + "</span></div>"
-      + `<div class="xrow xgoal"><label class="xrl" for="xedg">${esc(t("sched.goal"))}</label><input type="range" id="xedg" data-u="${u}" min="${ulo}" max="${uhi}" step="${ust}" value="${g}"${e && m.admin ? "" : " disabled"}><output id="xedgo" for="xedg">${esc(unitTxt(g, u, lc))}</output>`
-      + `<span class="seg sm" role="group" aria-label="${esc(t("x.ed.unit"))}">${units.map((x) => `<button type="button" data-x="du-${x}" aria-pressed="${x === u}"${e && m.admin ? "" : " disabled"}>${esc(x)}</button>`).join("")}</span></div>`
+      + `<button type="button" class="xtrip" role="switch" aria-checked="${!!e}" aria-describedby="xedh" data-x="trip"${dis}><span>${esc(t("x.ed.trip"))}</span><i class="xtgk" aria-hidden="true"></i></button>`
+      + `<div class="seg" role="group" aria-label="${esc(t("x.dep.scope"))}">${["once", "week"].map((k) => `<button type="button" data-x="ds-${k}" aria-pressed="${scope === k}"${dis}>${esc(k === "once" ? t("x.ed.once") : t("x.ed.week", { d: wdLong(sel.wd) }))}</button>`).join("")}</div></div>`;
+    // Switched off, only what is kept stands here.
+    if (!e) html += `<p class="xmem">${esc(t("x.dep.off"))}.${mem ? ` ${esc(t("x.ed.kept"))} <b>${esc(`${clockText(mem.t)} · ${goalTxt(mem)}`)}</b>` : ""}</p>`;
+    else html += `<div class="xrow"><span class="xrl" aria-hidden="true">${esc(t("x.ed.at"))}</span><span class="xpicks">${TIMES.map((x) => pick(`dt-${x}`, clockText(x), e.t === x, true)).join("")}`
+      + `<input type="time" id="xtime" value="${esc(!TIMES.includes(e.t) ? e.t : "")}" aria-label="${esc(t("x.ed.time"))}"${dis}></span></div>`
+      + `<div class="xrow xgoal"><label class="xrl" for="xedg">${esc(t("sched.goal"))}</label><input type="range" id="xedg" data-u="${u}" min="${ulo}" max="${uhi}" step="${ust}" value="${g}"${dis}><output id="xedgo" for="xedg">${esc(unitTxt(g, u, lc))}</output>`
+      + `<span class="seg sm" role="group" aria-label="${esc(t("x.ed.unit"))}">${units.map((x) => `<button type="button" data-x="du-${x}" aria-pressed="${x === u}"${dis}>${esc(x)}</button>`).join("")}</span></div>`
       + (u === "kWh" ? `<p class="xedf">${esc(t("x.ed.kwhHint"))}</p>` : "")
     const acts = own && scope === "once" ? [] : [esc(scope === "once" ? t("sched.onceHint") : t("x.ed.weekHint"))];
     if (own && scope === "once") acts.push(`<span class="owndot" aria-hidden="true"></span>${esc(t("x.dep.differs", { usual }))} <button type="button" class="lnk" data-x="dreset"${dis}>${esc(t("x.dep.reset"))}</button>`);
@@ -1255,7 +1267,10 @@ export const CARX_STYLE = `
 .xlegend{display:flex;align-items:center;gap:6px;margin:8px 0 0;font-size:12px;color:var(--mute)}
 .xq .xed .xedh h4{display:block;margin:0;font-size:15px}
 .xedh{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;margin-bottom:10px}
-.xedh .seg{margin:0}
+.xedh .seg{margin:0 0 0 auto}
+.xtrip{display:inline-flex;align-items:center;gap:9px;min-height:36px;padding:0 6px;margin-left:6px;border:0;border-radius:8px;background:none;color:var(--ink);font:600 14px var(--sans);cursor:pointer}.xtrip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.xtrip:disabled{cursor:default;opacity:.6}
+.xmem{flex-basis:100%;margin:0;font-size:14px;color:var(--mute)}.xmem b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+@media (max-width:600px){.xedh .xtrip{margin-left:auto;min-height:44px}.xedh .seg{display:flex;width:100%;margin:0}.xedh .seg button{flex:1;justify-content:center}}
 .xedf{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0 0;padding-top:10px;border-top:1px solid var(--tline);font-size:13px;color:var(--mute)}
 .xed .lnk{background:none;border:0;padding:0;font:inherit;color:var(--accent);font-weight:600;cursor:pointer;text-decoration:underline}
 .xed{--tint:color-mix(in srgb,var(--ev) 8%,var(--surface));--tline:color-mix(in srgb,var(--ev) 28%,var(--rule));position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:10px 28px;margin-top:12px;padding:12px 14px;border-radius:12px;border:1px solid var(--tline);background:var(--tint)}

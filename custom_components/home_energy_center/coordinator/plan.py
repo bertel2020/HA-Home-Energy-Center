@@ -475,7 +475,8 @@ class PlanMixin:
         if choice is not None:
             self._apply_choice(choice)
         # Choosing a departure ends "no departure".
-        if "free" not in change and (change.get("once") or change.get("week") or ((change.get("day") or {}).get("entry") or {}).get("t")):
+        chosen = [*(change.get("week") or []), (change.get("day") or {}).get("entry")]
+        if "free" not in change and (change.get("once") or any(e and e.get("t") and not e.get("off") for e in chosen)):
             self.sched["free"] = False
         if self.sched.get("strategy") not in self.strategies():
             self.sched["strategy"] = "cheap"
@@ -590,7 +591,7 @@ class PlanMixin:
             gone = sorted(k for k in days if k < today)
             if gone:
                 for k in gone:
-                    if days[k].get("t"):
+                    if days[k].get("t") and not days[k].get("off"):
                         self._log("expired", at=f"{k}T{days[k]['t']}")
                 self.sched["days"] = {k: v for k, v in days.items() if k >= today}
                 await self._store.async_save(self.sched)

@@ -1173,6 +1173,13 @@ async def test_one_date_differs_from_the_week(fixed_time, hass: HomeAssistant, h
     await admin.send_json_auto_id({"type": "home_energy_center/ev_schedule", "day": {"date": tomorrow, "entry": None}})
     assert (await admin.receive_json())["success"]
     assert list(coordinator.sched["days"]) == [after]
+    # Switched off, a departure keeps its time and goal: on one date and in the week. It does not end "no departure".
+    kept = {"t": "06:30", "goal": 85.0, "unit": "%", "off": True}
+    coordinator.sched["free"] = True
+    await admin.send_json_auto_id({"type": "home_energy_center/ev_schedule", "week": [kept] * 7, "day": {"date": tomorrow, "entry": kept}})
+    assert (await admin.receive_json())["success"]
+    assert coordinator.sched["days"][tomorrow] == kept and coordinator.sched["week"] == [kept] * 7
+    assert coordinator.sched["free"] is True
     # A wrong date is refused.
     await admin.send_json_auto_id({"type": "home_energy_center/ev_schedule", "day": {"date": "morgen", "entry": None}})
     assert not (await admin.receive_json())["success"]

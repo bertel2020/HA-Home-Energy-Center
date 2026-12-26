@@ -628,8 +628,8 @@ def next_appointment(now: datetime, week: list[Any] | None, days: dict[str, Any]
     """The next time the car has to be ready, from the weekly plan and the dates that differ from it.
 
     ``week`` holds one entry per weekday (Monday first), each None or {"t": "HH:MM", "goal", "unit"}.
-    ``days`` maps a date ("YYYY-MM-DD", local) to an entry like the week's, or to {"off": True} for no
-    departure that day; such a date replaces the weekly entry of its day.
+    ``days`` maps a date ("YYYY-MM-DD", local) to an entry like the week's; such a date replaces the weekly
+    entry of its day. An entry with "off" is no departure: a time and goal in it are only kept for later.
     ``calendar`` holds departures read from a calendar: {"at": datetime, "goal", "unit", "title"}; the
     earliest of all wins.
     Returns {"at": datetime, "goal", "unit", "source"} with source "week", "once" or "calendar", or None.
@@ -642,13 +642,13 @@ def next_appointment(now: datetime, week: list[Any] | None, days: dict[str, Any]
     while day <= last:
         own = days.get(day.isoformat())
         if own is not None:
-            entry, source = (None if own.get("off") else own), "once"
+            entry, source = own, "once"
         else:
             entry = week[day.weekday()] if week and len(week) == WEEKDAYS and day <= local.date() + timedelta(days=WEEKDAYS) else None
             source = "week"
         day_ = day
         day += timedelta(days=1)
-        if not entry or not entry.get("t"):
+        if not entry or entry.get("off") or not entry.get("t"):
             continue
         try:
             hh, mm = (int(x) for x in entry["t"].split(":"))

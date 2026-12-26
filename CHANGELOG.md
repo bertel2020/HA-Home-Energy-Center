@@ -51,6 +51,7 @@
   - „Details“ zeigt Bedarf, Dauer, Strompreis und Verbrauch bei Kälte
   - Wurde die Wallbox von Hand umgestellt, gibt ein Knopf sie an die Automatik zurück
   - „Nur dieses Mal“ ohne Abfahrt sagt jetzt, dass sofort geladen wird, statt „Nur mit Sonnenüberschuss“
+  - Jeder Tag hat einen Schalter „Fahrt“ statt des Knopfs „Keine Fahrt“: Ausgeschaltet bleiben Uhrzeit und Ziel gemerkt, beim Einschalten gelten sie wieder
   - Die Einstellungen des Autos öffnet das Regler-Symbol
   - „Ladeprognose“ und „Auto-Karte“ entfallen dort in der „Darstellung“
 - **„Jetzt“: Gesamtverbrauch**

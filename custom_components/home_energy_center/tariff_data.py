@@ -139,6 +139,8 @@ async def async_get_tariff(hass: HomeAssistant, coordinator: Any) -> dict[str, A
 
         def ready_hour(day: date) -> int:
             entry = week[day.weekday()] if len(week) == 7 else None
+            if entry and entry.get("off"):
+                return DEFAULT_READY_H
             try:
                 return int(str(entry["t"]).split(":")[0])
             except (KeyError, TypeError, ValueError):

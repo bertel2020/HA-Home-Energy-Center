@@ -209,7 +209,8 @@ async def ws_ev_control(
 _TIME = vol.All(str, vol.Match(r"^([01]\d|2[0-3]):[0-5]\d$"))
 _GOAL = {vol.Optional("goal", default=None): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=1, max=2000))),
          vol.Optional("unit", default="%"): vol.In(("%", "km", "kWh"))}
-_DAY = vol.Any(None, vol.Schema({vol.Required("t"): _TIME, **_GOAL}))
+# "off": no departure, the time and goal are kept for when it is switched on again.
+_DAY = vol.Any(None, vol.Schema({vol.Required("t"): _TIME, **_GOAL, vol.Optional("off"): True}))
 
 
 def _iso(value: Any) -> str:
@@ -231,7 +232,7 @@ def _iso(value: Any) -> str:
         # One date that differs from the weekly plan: a time and goal, no departure ({"off": true}), or None for the week again.
         vol.Optional("day"): vol.Schema({
             vol.Required("date"): vol.All(str, vol.Match(r"^\d{4}-\d\d-\d\d$")),
-            vol.Required("entry"): vol.Any(None, vol.Schema({vol.Required("off"): True}), vol.Schema({vol.Required("t"): _TIME, **_GOAL})),
+            vol.Required("entry"): vol.Any(None, vol.Schema({vol.Required("off"): True}), _DAY),
         }),
         vol.Optional("free"): bool,
         vol.Optional("min_soc"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=100))),
