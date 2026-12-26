@@ -439,7 +439,7 @@ async def test_only_the_charging_choice_stays_out_of_configuration(fixed_time, h
     registry = er.async_get(hass)
     category = lambda eid: registry.async_get(f"{eid}").entity_category  # noqa: E731
     assert category("select.home_energy_center_car_how_to_charge") is None
-    for eid in ("select.home_energy_center_car_smart_charging_puts_first", "select.home_energy_center_car_charge_now",
+    for eid in ("select.home_energy_center_car_intelligent_charging_puts_first", "select.home_energy_center_car_charge_now",
                 "number.home_energy_center_car_minimum_charge_level"):
         assert category(eid) is EntityCategory.CONFIG
 
@@ -1243,7 +1243,7 @@ async def test_hand_back_waits_for_an_unavailable_mode_entity(fixed_time, hass: 
 async def test_strategy_and_minimum_level_entities(fixed_time, hass: HomeAssistant, hass_ws_client) -> None:
     entry, coordinator, calls, ready_by = await _setup_car(hass)
     sel, num = "select.home_energy_center_car_how_to_charge", "number.home_energy_center_car_minimum_charge_level"
-    pre, spd = "select.home_energy_center_car_smart_charging_puts_first", "select.home_energy_center_car_charge_now"
+    pre, spd = "select.home_energy_center_car_intelligent_charging_puts_first", "select.home_energy_center_car_charge_now"
     assert hass.states.get(sel).state == "smart" and hass.states.get(num).state == "0.0"
     assert hass.states.get(pre).state == "cheap" and hass.states.get(spd).state == "fast"
 

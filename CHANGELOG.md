@@ -39,6 +39,7 @@
   - „Eigener Strom“ statt „Autarkie“, „Ladestand“ statt „Füllstand“
   - Mengen heißen „Verbrauch“, „Haus“ steht nur noch für den Ort, an den der Strom fließt
   - Die Glocke, die Suche und die Einstellungen sprechen von „Meldungen“, die Datenprüfung von „Auffälligkeiten“
+  - Englisch: Der Lademodus heißt „Intelligent“ statt „Smart“, auch bei den Auswahl-Entitäten des Autos; ihre Zustände und bestehenden Entitäts-IDs bleiben gleich
   - Die übrigen Namen der Entitäten in Home Assistant bleiben unverändert
 - **V2: Seite „Auto“ neu geordnet**
   - Zwei Karten statt einer: Die erste zeigt groß den Ladestand mit Ziel, einen Satz dazu, ob das Auto rechtzeitig bereit ist, und wie es lädt; die zweite den Plan. Auf breiten Bildschirmen stehen sie nebeneinander

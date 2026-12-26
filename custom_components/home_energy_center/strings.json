@@ -281,13 +281,13 @@
         "name": "Car: How to charge",
         "state": {
           "off": "Off",
-          "smart": "Smart",
-          "single": "Smart, this once",
+          "smart": "Intelligent",
+          "single": "Intelligent, this once",
           "now": "Now"
         }
       },
       "ev_prefer": {
-        "name": "Car: Smart charging puts first",
+        "name": "Car: Intelligent charging puts first",
         "state": {
           "cheap": "Price",
           "sun": "Sun",
