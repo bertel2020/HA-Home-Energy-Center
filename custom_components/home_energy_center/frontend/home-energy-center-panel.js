@@ -6,8 +6,8 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, isStore, storesOf, firstStores, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SETTINGS_SEG, pageSeg, segPage, pageName }, { t, setLang, setCurrency, setZone, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, tipShort, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, tripTime, unitTxt, unitDefault, carTabState, model: carModel, history: carHistory, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }, { renderCarV2, renderCarSheet, carWide, carSub, CARV2_STYLE }, { courseRow, courseSheet, COURSE_KEY, COURSE_STYLE }, { planPlace, planFit, planResize, planAnswer, planCard, sheetTabs, storageV2, appliancesV2, devicesV2, tipsV2 }] =
-  await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js"), mod("tiles.js"), mod("drawer.js"), mod("look-v2.js"), mod("palette.js"), mod("car-v2.js"), mod("load-course.js"), mod("plan-v2.js")]);
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, isStore, storesOf, firstStores, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SETTINGS_SEG, pageSeg, segPage, pageName }, { t, setLang, setCurrency, setZone, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, tipShort, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, tripTime, unitTxt, unitDefault, carTabState, model: carModel, history: carHistory, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }, { renderCarV2, renderCarSheet, carWide, carSub, CARV2_STYLE }, { courseRow, courseSheet, COURSE_KEY, COURSE_STYLE }, { planPlace, planFit, planResize, planAnswer, planCard, sheetTabs, storageV2, appliancesV2, devicesV2, tipsV2 }, { balanceBox, balancePlain, balanceCards, balanceRows, balanceBack, mixOf }] =
+  await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js"), mod("tiles.js"), mod("drawer.js"), mod("look-v2.js"), mod("palette.js"), mod("car-v2.js"), mod("load-course.js"), mod("plan-v2.js"), mod("balance-v2.js")]);
 
 const PAUSE_KEY = "home-energy-center-trains-paused";
 const VIEW_KEY = "home-energy-center-flow-view";
@@ -1360,7 +1360,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       else if (a === "editgroup") { this._go(SETTINGS_SEG, pageSeg("loads")); this._settings.openGroup(b.dataset.g); }
       else if (a === "notices") { e.stopPropagation(); this._notices(true); }
       else if (a === "bview" && this._dwKey()) this._dwOpen(b.dataset.k === "tariff" ? "tariff" : "bilanz");
-      else if (a === "bview") { this._bview = b.dataset.k; this._renderPeriod(); this.shadowRoot.getElementById("bi").scrollIntoView({ block: "start" }); }
+      else if (a === "bview") { this._bview = b.dataset.k; this._renderPeriod(); this.shadowRoot.getElementById("bi").scrollIntoView({ block: "start" }); if (this._v2) this.shadowRoot.querySelector(`#bi [data-act=bview]${this._bview === "tariff" ? "" : "[data-k=tariff]"}`)?.focus({ preventScroll: true }); }
       else if (a === "tar-tile") { this._tarOpen = this._tarOpen === b.dataset.k ? null : b.dataset.k; this._renderTariff(); this.shadowRoot.querySelector(`#tariff [data-k="${this._tarOpen || b.dataset.k}"]`)?.focus({ preventScroll: true }); }
       else if (a === "tar-month") { this._tarMonth = this._tarMonth === b.dataset.k ? null : b.dataset.k; this._renderTariff(); this.shadowRoot.querySelector(`#tariff [data-act="tar-month"][data-k="${b.dataset.k}"]`)?.focus({ preventScroll: true }); }
       else if (a === "per") { this._per = b.dataset.k; this._off = 0; this._cal = null; this._renderPeriod(); }
@@ -4391,7 +4391,14 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     else if (own) head = t(today ? "day.headToday" : "day.headYesterday", { p: own });
     if (tot?.self_consumption != null) sub.push(t("bal.selfUsed", { p: this._pc(tot.self_consumption) }));
     const csv = `<button type="button" class="ib" data-act="csv" aria-label="${esc(t("day.csv"))}" title="${esc(t("day.csv"))}">${uiIcon("download", 20)}</button>`;
-    this._put(box, `<div class="chead">${this._balTitle(head, sub)}${missing.length ? `<span class="badge" style="--c:var(--warnc)">${esc(t("day.missing", { n: missing.length }))}</span>` : ""}${csv}${info(note, t("day.about"))}</div>`
+    if (this._v2) {
+      const badge = missing.length ? `<span class="badge" style="--c:var(--warnc)">${esc(t("day.missing", { n: missing.length }))}</span>` : "", tools = badge + csv + info(note, t("day.about"));
+      if (!tot) { balanceBox(this, box, `<div class="chead">${this._balTitle(t("day.title"), [])}${tools}</div>${stats}${chart}`, true); return; }
+      balanceBox(this, box, this._dayCards({ title: tot.savings_eur > 0 ? head : t("day.title"), tools, tot, vs, items, chart, fc: today ? f.today_pv_kwh : null,
+        note: t(today ? "day.vsSoFar" : "day.vs", { h: now ? t("hour", { h: now.hour }) : "" }) }));
+      return;
+    }
+    balanceBox(this, box, `<div class="chead">${this._balTitle(head, sub)}${missing.length ? `<span class="badge" style="--c:var(--warnc)">${esc(t("day.missing", { n: missing.length }))}</span>` : ""}${csv}${info(note, t("day.about"))}</div>`
       + this._autoLine() + chart + (tot ? `<div class="stats">${stats}</div>${this._vsNote(tot, vs, t(today ? "day.vsSoFar" : "day.vs", { h: now ? t("hour", { h: now.hour }) : "" }))}` : stats));
   }
 
@@ -4418,16 +4425,22 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     if (this._tab === "bilanz" && kept === this._balPer && this._per === "day" && [this._off, this._off + 1].some((o) => day === this._haNow(-o).date)) this._renderPeriod();
   }
 
+  _dayCards({ title, tools, tot, vs, items, chart, note, fc = null }) {
+    const kwh = (v) => this._kwh(v);
+    return balanceCards(this, { title, tools, own: tot.self_sufficiency, mix: mixOf(items.map((x) => x.v)), auto: this._autoLine(), unit: "hour", chart,
+      rows: balanceRows(this, tot, { kwh, cost: tot.cost_eur, fc, vs }), note: this._vsNote(tot, vs, note) });
+  }
+
   _renderOldDay(box) {
     const x = this._balPer[`day:${this._haNow(-this._off).date}`];
     box.hidden = false;
     if (!x?.data) {
-      this._put(box, `<div class="chead"><div class="cttl"><h3>${esc(t("day.title"))}</h3></div></div>` + (x?.fail
-        ? `<p class="rest">${esc(t("bal.failedPart"))}</p><button type="button" class="btn" data-act="bal-retry">${esc(t("retry"))}</button>` : `<p class="rest">${esc(t("bal.computing"))}</p>`));
+      balanceBox(this, box, `<div class="chead"><div class="cttl"><h3>${esc(t("day.title"))}</h3></div></div>` + (x?.fail
+        ? `<p class="rest">${esc(t("bal.failedPart"))}</p><button type="button" class="btn" data-act="bal-retry">${esc(t("retry"))}</button>` : `<p class="rest">${esc(t("bal.computing"))}</p>`), true);
       return;
     }
     const tot = x.data.total, vs = this._dayBefore(tot), by = new Map(x.data.hours.map((e) => [e.hour, e]));
-    if (!tot) { this._put(box, `<div class="chead"><div class="cttl"><h3>${esc(t("day.title"))}</h3></div></div><p class="rest">${esc(t("day.none"))}</p>`); return; }
+    if (!tot) { balanceBox(this, box, `<div class="chead"><div class="cttl"><h3>${esc(t("day.title"))}</h3></div></div><p class="rest">${esc(t("day.none"))}</p>`, true); return; }
     const items = Array.from({ length: 24 }, (_, hh) => { const e = by.get(hh); return { hour: hh, v: e ? { sun: e.sun / 1000, bat: e.bat / 1000, grid: e.grid / 1000, exp: e.exp / 1000, fc: false } : null }; });
     const chart = this._bars(items.map((i) => i.v), { axis: [0, 12, 23].map((hh) => t("hour", { h: hh })), tip: (i) => t("hour", { h: items[i].hour }), key: "day" });
     const own = tot.self_sufficiency != null ? this._pc(tot.self_sufficiency) : null, sub = [];
@@ -4435,7 +4448,11 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     if (tot.savings_eur > 0) { head = t("day.saveDay", { x: this._money(tot.savings_eur) }); if (own) sub.push(t("bal.own", { p: own })); }
     else if (own) head = t("day.headDay", { p: own });
     if (tot.self_consumption != null) sub.push(t("bal.selfUsed", { p: this._pc(tot.self_consumption) }));
-    this._put(box, `<div class="chead">${this._balTitle(head, sub)}${info(esc(t("day.note", { upTo: "" })), t("day.about"))}</div>`
+    if (this._v2) {
+      balanceBox(this, box, this._dayCards({ title: tot.savings_eur > 0 ? head : t("day.title"), tools: info(esc(t("day.note", { upTo: "" })), t("day.about")), tot, vs, items, chart, note: t("day.vs") }));
+      return;
+    }
+    balanceBox(this, box, `<div class="chead">${this._balTitle(head, sub)}${info(esc(t("day.note", { upTo: "" })), t("day.about"))}</div>`
       + this._autoLine() + chart + `<div class="stats">${this._periodTiles(tot, { kwh: (v) => this._kwh(v), cost: tot.cost_eur, vs })}</div>${this._vsNote(tot, vs, t("day.vs"))}`);
   }
 
@@ -4794,9 +4811,12 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
 
   _renderYears() {
     const box = this.shadowRoot.getElementById("years"), d = this._years;
-    this._put(box, d ? yearsHtml(d, { lang: this._lang, admin: !!this._hass?.user?.is_admin, measure: this._mx || "pv", money: (v) => this._money(v), pc: (v) => this._pc(v), stat: (...a) => this._stat(...a) })
-      : `<section class="card"><div class="chead"><h3>${esc(t("yrs.title"))}</h3></div>${this._yearsFail && !this._yearsBusy
-        ? `<p class="rest">${esc(t("bal.failedPart"))}</p><button type="button" class="btn" data-act="years-retry">${esc(t("retry"))}</button>` : `<p class="rest">${esc(t("bal.computing"))}</p>`}</section>`);
+    const wait = `${this._yearsFail && !this._yearsBusy
+        ? `<p class="rest">${esc(t("bal.failedPart"))}</p><button type="button" class="btn" data-act="years-retry">${esc(t("retry"))}</button>` : `<p class="rest">${esc(t("bal.computing"))}</p>`}`;
+    this._put(box, d ? yearsHtml(d, { lang: this._lang, admin: !!this._hass?.user?.is_admin, measure: this._mx || "pv", money: (v) => this._money(v), pc: (v) => this._pc(v), stat: (...a) => this._stat(...a),
+      v2: this._v2 ? ({ total: s, ...x }) => balanceCards(this, { ...x, unit: "year", rows: balanceRows(this, { pv_kwh: s.pv, house_kwh: s.house, grid_import_kwh: s.imp, grid_export_kwh: s.exp, self_consumption: s.pv > 0 ? Math.max(0, s.pv - s.exp) / s.pv : null },
+        { kwh: (v) => `${Math.round(v).toLocaleString(this._lang)} kWh`, link: false, bat: false }) }) : null })
+      : this._v2 ? balancePlain(this, `<div class="chead"><h3>${esc(t("yrs.title"))}</h3></div>${wait}`) : `<section class="card"><div class="chead"><h3>${esc(t("yrs.title"))}</h3></div>${wait}</section>`);
   }
 
   // The balance tab's one time control: day, month or year, and steps back as far as there is data.
@@ -4804,7 +4824,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const box = this.shadowRoot.getElementById("per"), b = this._bal, per = this._per;
     const view = `<div class="seg view" role="group" aria-label="${esc(t("bview.label"))}">${["balance", "tariff"].map((k) => `<button type="button" data-act="bview" data-k="${k}" aria-pressed="${k === this._bview}">${esc(t(`bview.${k}`))}</button>`).join("")}</div>`;
     if (this._bview === "tariff") {
-      this._put(box, view);
+      this._put(box, this._v2 ? balanceBack() : view);
       for (const id of ["day", "years", "balance"]) this.shadowRoot.getElementById(id).hidden = true;
       this._renderTariff();
       if (this._data?.loaded && this._tarDue()) this._loadTariff();
@@ -4832,12 +4852,19 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       + `<button type="button" class="dpick" data-act="cal" aria-haspopup="dialog" aria-expanded="${!!this._cal}" aria-label="${esc(`${t(`cal.pick.${per}`)}: ${label}`)}" aria-live="polite"><span class="lf">${esc(label)}</span><span class="ls" aria-hidden="true">${esc(short)}</span></button>${this._cal ? this._calHtml() : ""}`
       + `<button type="button" class="ib" data-act="step" data-d="1" aria-label="${esc(t("per.next"))}"${this._off ? "" : " disabled"}>${uiIcon("chev", 18).replace("<svg", '<svg style="transform:rotate(-90deg)"')}</button></span>`;
     // Right-aligned: the stepper first, the period switch at the outer edge.
-    this._put(box, view + `<div class="pc">${step}<div class="seg" role="group" aria-label="${esc(t("bal.period"))}">${["day", "month", "year", "all"].map((k) => `<button type="button" data-act="per" data-k="${k}" aria-pressed="${k === per}">${esc(t(`per.${k}`))}</button>`).join("")}</div></div>`);
+    this._put(box, (this._v2 ? "" : view) + `<div class="pc">${step}<div class="seg" role="group" aria-label="${esc(t("bal.period"))}">${["day", "month", "year", "all"].map((k) => `<button type="button" data-act="per" data-k="${k}" aria-pressed="${k === per}">${esc(t(`per.${k}`))}</button>`).join("")}</div></div>`);
     this.shadowRoot.getElementById("day").hidden = per !== "day" || (this._off < 2 && !this._hist);
     this.shadowRoot.getElementById("years").hidden = per !== "all" || !b;
     if (per === "day") { this._renderDay(); this.shadowRoot.getElementById("balance").hidden = true; this._loadDay(); }
     else { this.shadowRoot.getElementById("day").hidden = true; this._renderBalance(); this._loadPart(); if (per === "all" && b) { this._renderYears(); this._loadYears(); } }
     this._renderTariff();
+    // The row at the end names the comparison's result. Read after the balance, which must not wait for it.
+    if (this._v2 && b && !this._balLoading && this._data?.loaded && this._tarDue()) this._loadTariff();
+  }
+
+  // The month's or year's own comparison with a dynamic tariff; null without one.
+  _balDyn() {
+    return this._bal?.dynamic_configured && !this._hist?.tariff_dynamic ? this._balPart()?.p?.dynamic || null : null;
   }
 
   // Charging history: one day, week, month, year or all, stepped back period by period. The server
@@ -5425,6 +5452,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       this._tarLoading = false;
     }
     if (this._tab === "bilanz" && this._bview === "tariff") this._renderTariff();
+    else if (this._tab === "bilanz" && this._v2) this._renderPeriod();
   }
 
   // Fixed against dynamic over the past year: the answer first, then what it is made of.
@@ -5479,9 +5507,9 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     if (!b) {
       const fail = this._balFail && !this._balLoading;
       box.hidden = !this._balLoading && !fail;
-      this._put(box, `<div class="chead"><h3>${esc(t("bal.title"))}</h3></div>`
+      balanceBox(this, box, `<div class="chead"><h3>${esc(t("bal.title"))}</h3></div>`
         + (fail ? `<p class="rest">${esc(t("bal.failed"))}</p><button type="button" class="btn" data-act="bal-retry">${esc(t("retry"))}</button>`
-          : `<p class="rest">${esc(t("bal.computing"))}</p>`));
+          : `<p class="rest">${esc(t("bal.computing"))}</p>`), true);
       return;
     }
     const { p, label, before, prev, fail } = this._balPart(), year = this._per === "year", running = !this._off, lang = this._lang;
@@ -5489,9 +5517,9 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const name = (l) => (l.length === 4 ? l : new Date(`${l}-01T12:00:00`).toLocaleDateString(lang, l.slice(0, 4) === b.year_label ? { month: "long" } : { month: "long", year: "numeric" }));
     box.hidden = false;
     if (!p) {
-      this._put(box, `<div class="chead"><h3>${esc(t("bal.headOf", { p: name(label) }))}</h3></div>`
+      balanceBox(this, box, `<div class="chead"><h3>${esc(t("bal.headOf", { p: name(label) }))}</h3></div>`
         + (fail ? `<p class="rest">${esc(t("bal.failedPart"))}</p><button type="button" class="btn" data-act="bal-retry">${esc(t("retry"))}</button>`
-          : `<p class="rest">${esc(t(p === null ? "bal.noData" : "bal.computing"))}</p>`));
+          : `<p class="rest">${esc(t(p === null ? "bal.noData" : "bal.computing"))}</p>`), true);
       return;
     }
     const kwh = (v) => `${Math.round(v).toLocaleString(lang)} kWh`;
@@ -5499,14 +5527,14 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const head = p.savings_eur > 0
       ? (year ? t(running ? "bal.headYear" : "bal.headYearPast", { y: label, x }) : t(running ? "bal.head" : "bal.headPast", { month: name(label), x }))
       : t("bal.headOf", { p: name(label) });
-    const sub = [];
-    if (p.self_sufficiency != null) sub.push(t("bal.own", { p: this._pc(p.self_sufficiency) }));
-    if (p.self_consumption != null) sub.push(t("bal.selfUsed", { p: this._pc(p.self_consumption) }));
+    const sub = [], v2 = this._v2; // with V2 the bar and the rows say how much was own power
+    if (!v2 && p.self_sufficiency != null) sub.push(t("bal.own", { p: this._pc(p.self_sufficiency) }));
+    if (!v2 && p.self_consumption != null) sub.push(t("bal.selfUsed", { p: this._pc(p.self_consumption) }));
     // This month against last month up to the same day, in percentage points of self-sufficiency.
     const lm = prev;
     const pp = !year && running && lm?.self_sufficiency != null && p.self_sufficiency != null ? Math.round((p.self_sufficiency - lm.self_sufficiency) * 100) : 0;
     if (pp) sub.push(t("bal.cmp", { d: pp, m: name(lm.label) }));
-    const stats = this._periodTiles(p, { kwh, cost: p.import_cost_eur, dyn: b.dynamic_configured && !this._hist?.tariff_dynamic ? p.dynamic : null, vs: year ? before : prev });
+    const stats = this._periodTiles(p, { kwh, cost: p.import_cost_eur, dyn: this._balDyn(), vs: year ? before : prev });
     // Days of the month or months of the year. Days and months still to come are a faint band; a
     // year with only this month so far shows this month's days instead of eleven empty months.
     const has = (x) => x && x.sun + x.bat + x.grid + x.exp > 0;
@@ -5518,7 +5546,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       const keys = Array.from({ length: days }, (_, i) => `${ml}-${String(i + 1).padStart(2, "0")}`);
       const items = keys.map((k) => byK.get(k) || null), first = items.findIndex(has);
       return {
-        items, marks: [0, Math.floor(days / 2), days - 1].map((i) => ({ i, label: dayLabel(keys[i]), mid: true })), tip: (i) => dayLabel(keys[i]),
+        unit: "day", items, marks: [0, Math.floor(days / 2), days - 1].map((i) => ({ i, label: dayLabel(keys[i]), mid: true })), tip: (i) => dayLabel(keys[i]),
         fut: ml === ym ? now.getDate() : days, since: first > 0 ? dayLabel(keys[first]) : null,
       };
     };
@@ -5537,7 +5565,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         const keys = Array.from({ length: 13 - m0 }, (_, i) => `${y}-${String(m0 + i).padStart(2, "0")}`);
         const mon = (k, f) => new Date(`${k}-01T12:00:00`).toLocaleDateString(lang, { month: f });
         v = {
-          items: keys.map((k) => byK.get(k) || null), tip: (i) => mon(keys[i], "long"),
+          unit: "month", items: keys.map((k) => byK.get(k) || null), tip: (i) => mon(keys[i], "long"),
           marks: (keys.length > 2 ? [0, Math.floor((keys.length - 1) / 2), keys.length - 1] : keys.map((_, i) => i)).map((i) => ({ i, label: mon(keys[i], "short"), mid: true })),
           fut: y === now.getFullYear() ? now.getMonth() + 1 - (m0 - 1) : keys.length,
           since: m0 > 1 ? new Date(`${keys[0]}-01T12:00:00`).toLocaleDateString(lang, { month: "long", year: "numeric" }) : null,
@@ -5554,8 +5582,16 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const n = v.items.length;
     const chart = this._bars(v.items, { marks: v.marks, tip: v.tip, key: "bal", bands: v.fut < n ? [{ a: v.fut, z: n, cls: "fut" }] : [] });
     const note = t("bal.note") + (b.dynamic_configured ? t("bal.noteDyn") : "") + exact.map((x) => `<br><br>${esc(x)}`).join("");
-    this._put(box, `<div class="chead">${this._balTitle(head, sub)}${info(note, t("bal.how"))}</div>`
-      + chart + `<div class="stats" aria-label="${esc(name(label))}">${stats}</div>` + this._beforeHtml(p, before, prev, name) + sourceLine(p.archive, lang) + counterLine(running ? p.source || b.source : p.source, lang));
+    const src = sourceLine(p.archive, lang) + counterLine(running ? p.source || b.source : p.source, lang);
+    if (v2) {
+      // Against the same month a year ago; the month before only where that one is missing.
+      const some = (x) => !!x && ["pv_kwh", "house_kwh", "grid_import_kwh"].some((k) => this._delta(p, x, k)), vs = year || some(before) ? before : prev;
+      balanceBox(this, box, balanceCards(this, { title: head, sub, tools: info(note, t("bal.how")), own: p.self_sufficiency, mix: mixOf(v.items), unit: v.unit, chart, label: name(label),
+        rows: balanceRows(this, p, { kwh, cost: p.import_cost_eur, vs }), note: this._beforeHtml(p, year ? vs : null, vs, name), foot: src }));
+      return;
+    }
+    balanceBox(this, box, `<div class="chead">${this._balTitle(head, sub)}${info(note, t("bal.how"))}</div>`
+      + chart + `<div class="stats" aria-label="${esc(name(label))}">${stats}</div>` + this._beforeHtml(p, before, prev, name) + src);
   }
 
   // What the tiles compare with (the month or year before), and for a month the same one a year earlier;

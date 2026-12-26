@@ -85,7 +85,7 @@ function refreshBtn(state, admin) {
 }
 
 /** d: the answer of balance_years; measure: pv, house or imp. */
-export function yearsHtml(d, { lang, admin, measure, money, pc, stat }) {
+export function yearsHtml(d, { lang, admin, measure, money, pc, stat, v2 = null }) {
   const ys = d.years, num = (v) => Math.round(v).toLocaleString(lang), kwh = (v) => `${num(v)} kWh`;
   const eur = (v) => (v == null ? "–" : v.toLocaleString(lang, { style: "currency", currency: getCurrency(), maximumFractionDigits: 0, minimumFractionDigits: 0 }));
   if (!ys.length) return `<section class="card"><div class="chead"><h3>${esc(t("yrs.title"))}</h3></div><p class="rest">${esc(t("bal.noData"))}</p>${missing(d.archive, admin, d.archive_partial)}</section>`;
@@ -115,7 +115,11 @@ export function yearsHtml(d, { lang, admin, measure, money, pc, stat }) {
   const src = (lead.length ? sourceLine({ from: lead[0], to: lead[lead.length - 1], all: ys.every((y) => y.archive?.all) }, lang) : ranges.length && !keys.length ? sourceLine({ from: ranges[0].from, to: ranges[ranges.length - 1].to, all: ys.every((y) => y.archive?.all) }, lang) : "")
     + (filled.length ? `<p class="srcl">${uiIcon("history", 17)}<span>${esc(t("yrs.fill", { list: filled.map((k) => month(k, lang)).join(", ") }))}</span></p>` : "")
     + counterLine(ys.map((y) => y.source), lang);
-  let html = `<section class="card"><div class="chead"><div class="cttl"><h3>${esc(saved > 0 ? t("yrs.head", { m: since, x: money(saved) }) : t("yrs.headPlain", { m: since }))}</h3>${sub.length ? `<p class="csub">${esc(sub.join(", "))}</p>` : ""}</div>${info(t("bal.note") + (ranges.length ? t("yrs.note") : ""), t("bal.how"))}</div>`
+  const about = info(t("bal.note") + (ranges.length ? t("yrs.note") : ""), t("bal.how"));
+  let html = v2 ? v2({ title: saved > 0 ? t("yrs.head", { m: since, x: money(saved) }) : t("yrs.headPlain", { m: since }), sub: sub.slice(total.house > 0 ? 1 : 0), tools: about, own: total.house > 0 ? own / total.house : null,
+    mix: Object.fromEntries(["sun", "bat"].map((k) => [k, ys.reduce((a, y) => a + (y.series || []).reduce((b, m) => b + (m[k] || 0), 0), 0)])), chart: `<div class="yc">${bars}</div><div class="yl">${legend}</div>`, total,
+    foot: src + zoneNote(d.archive_tz) + missing(d.archive, admin, d.archive_partial) + refreshBtn(d.archive, admin) })
+    : `<section class="card"><div class="chead"><div class="cttl"><h3>${esc(saved > 0 ? t("yrs.head", { m: since, x: money(saved) }) : t("yrs.headPlain", { m: since }))}</h3>${sub.length ? `<p class="csub">${esc(sub.join(", "))}</p>` : ""}</div>${about}</div>`
     + `<p class="csub">${esc(t("yrs.chart"))}</p><div class="yc">${bars}</div><div class="yl">${legend}</div><div class="stats">${tiles}</div>${src}${zoneNote(d.archive_tz)}${missing(d.archive, admin, d.archive_partial)}${refreshBtn(d.archive, admin)}</section>`;
 
   const rows = [...ys].reverse();

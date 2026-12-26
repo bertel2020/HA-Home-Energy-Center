@@ -477,6 +477,7 @@ export default ({ num, kw, hm, hh, money, eur }) => ({
   "day.vs": "Percentages compared with the day before", "day.vsSoFar": ({ h }) => `Percentages compared with yesterday up to ${h}`,
   "bal.vs": ({ p, list }) => `Compared with ${p}: ${list}`, "bal.vsSoFar": ({ p, list }) => `Compared with ${p} up to the same day: ${list}`,
   "bal.vsSun": "solar", "bal.vsHouse": "consumption", "bal.vsGrid": "grid import", "bal.failedPart": "This period could not be calculated.", "bal.vsMore": ({ x }) => `electricity cost ${x} higher`, "bal.vsLess": ({ x }) => `electricity cost ${x} lower`,
+  "bal.per.hour": "Consumption per hour", "bal.per.day": "Consumption per day", "bal.per.month": "Consumption per month", "bal.noneIn": "none", "bal.allUsed": "all used yourself", "bal.dynShortCheaper": "cheaper", "bal.dynShortDearer": "dearer", "bal.tarSetup": "Not set up yet",
   "bal.pv": "Solar produced", "bal.selfUsed": ({ p }) => `${p} used yourself`, "bal.evWithout": ({ list }) => `without ${list}`, "bal.ev": "Car charged",
   "bal.dyn": "Dynamic tariff", "bal.dynCheaper": "would have been cheaper", "bal.dynDearer": "would have been more expensive",
   "bal.note": "From hourly means of the long-term statistics. <strong>Savings:</strong> what the same consumption would have cost entirely from the grid, minus grid import, plus feed-in pay. Car charging costs count only the share from the grid.",

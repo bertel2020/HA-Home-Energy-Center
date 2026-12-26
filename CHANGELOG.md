@@ -64,6 +64,12 @@
   - Hat jemand den Speicher von außen umgeschaltet, steht das oben auf der Karte, mit dem Knopf „Automatik fortsetzen“
   - Jedes Gerät hat eine Zeile mit einem Satz: wann es startet oder worauf es wartet; Frist, Kosten und „Abbrechen“ stehen hinter den drei Punkten
   - Die Empfehlungen stehen in einer eigenen Karte am Ende der Seite
+- **V2: Seite „Bilanz“ neu geordnet**
+  - Unter dem Satz zur Ersparnis zeigt ein Balken, wie viel des Verbrauchs eigener Strom war
+  - Verbrauch, Sonnenstrom, Akku, Netzbezug, Einspeisung und Auto haben je eine Zeile statt einer Kachel; auf breiten Bildschirmen stehen sie neben dem Diagramm
+  - Der Vergleich steht in jeder Zeile, beim Monat jetzt mit demselben Monat des Vorjahres; fehlt der, gilt der Vormonat
+  - Darüber steht nur noch ein Umschalter für Tag, Monat, Jahr und Gesamt; auf dem Handy beginnt die erste Karte weiter oben
+  - „Tarifvergleich“ ist die letzte Zeile der Seite und nennt gleich das Ergebnis; „‹ Bilanz“ führt zurück
 - **„Jetzt“: Gesamtverbrauch**
   - Über den Verbrauchern steht, was sie zusammen gerade verbrauchen, auch ladende Autos; das Laden der Speicher und die Einspeisung zählen nicht mit
 - **V2: „Jetzt“ braucht weniger Höhe**
@@ -75,8 +81,6 @@
   - Tabelle mit einer Zeile je Ladung: Ladestand, Energie, Preis je kWh, Kosten und der Vergleich mit Sofortladen; ein Klick zeigt Dauer, Strategie, Ziel, Außentemperatur und Herkunft
   - In „Jahr“ und „Gesamt“ stehen ältere Monate als Zeile mit Summe und lassen sich aufklappen
   - Der CSV-Export ist ein kleiner Knopf in der Zeile „Ladungen“; ein Menü fragt nach „Dieser Zeitraum“ oder „Alle Ladungen“
-- **V2: Bilanz auf dem Handy**
-  - Die Umschalter über der Bilanz sind flacher und stehen enger, die erste Karte beginnt weiter oben
 - **V2: „Jetzt“ auf dem Handy**
   - Der äußere Rahmen um die Kacheln entfällt; sie sind breiter und stehen enger
   - Der Info-Knopf der Zeitleiste erklärt jetzt auch die Farben; der zweite Knopf unter den Kacheln entfällt samt seiner Zeile

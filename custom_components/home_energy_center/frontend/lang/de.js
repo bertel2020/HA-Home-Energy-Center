@@ -498,6 +498,7 @@ export default ({ num, kw, hm, hh, h24, money, eur }) => ({
   "day.vs": "Prozente im Vergleich zum Vortag", "day.vsSoFar": ({ h }) => `Prozente im Vergleich zu gestern bis ${h}`,
   "bal.vs": ({ p, list }) => `Gegenüber ${p}: ${list}`, "bal.vsSoFar": ({ p, list }) => `Gegenüber ${p} bis zum gleichen Tag: ${list}`,
   "bal.vsSun": "Sonne", "bal.vsHouse": "Verbrauch", "bal.vsGrid": "Netzbezug", "bal.failedPart": "Dieser Zeitraum ließ sich nicht berechnen.", "bal.vsMore": ({ x }) => `Stromkosten ${x} höher`, "bal.vsLess": ({ x }) => `Stromkosten ${x} niedriger`,
+  "bal.per.hour": "Verbrauch je Stunde", "bal.per.day": "Verbrauch je Tag", "bal.per.month": "Verbrauch je Monat", "bal.noneIn": "keiner", "bal.allUsed": "alles selbst genutzt", "bal.dynShortCheaper": "günstiger", "bal.dynShortDearer": "teurer", "bal.tarSetup": "Noch nicht eingerichtet",
   "bal.pv": "Sonnenstrom", "bal.selfUsed": ({ p }) => `${p} selbst genutzt`, "bal.evWithout": ({ list }) => `ohne ${list}`, "bal.ev": "Auto geladen",
   "bal.dyn": "Dynamischer Tarif", "bal.dynCheaper": "wäre günstiger gewesen", "bal.dynDearer": "wäre teurer gewesen",
   "bal.note": "Aus Stundenmitteln der Langzeitstatistik. <strong>Ersparnis:</strong> was derselbe Verbrauch komplett aus dem Netz gekostet hätte, abzüglich Netzbezug und plus Einspeisevergütung. Ladekosten fürs Auto zählen nur den Anteil aus dem Netz.",

@@ -73,6 +73,12 @@ export const diffAt = (x, ct) => x.difference_eur + (ct - x.surcharge_ct) * x.im
 export const calcRange = (x) => Math.max(30, Math.ceil(Math.max(x.surcharge_ct, x.threshold_ct) * 1.5 / 5) * 5);
 
 // What the calculator says for a surcharge: the figure, its class and its words.
+/** The answer in one sentence. */
+export function tariffTitle(x, money) {
+  const d = x.difference_eur, v = { x: money(Math.abs(d)) };
+  return Math.abs(d) < 0.005 ? t("tar.even") : x.mode === "dynamic" ? t(d >= 0 ? "tar.dynWon" : "tar.fixWouldWin", v) : t(d >= 0 ? "tar.fixWon" : "tar.dynWouldWin", v);
+}
+
 export function calcWords(x, ct, money) {
   const v = diffAt(x, ct), r = Math.round(v * 100) / 100;
   return { text: `${r > 0 ? "+" : r < 0 ? "−" : ""}${money(Math.abs(r))}`, cls: r > 0 ? "tarup" : r < 0 ? "tardn" : "", words: t(r > 0 ? "tar.calcFix" : r < 0 ? "tar.calcDyn" : "tar.calcEven"), ct };
@@ -84,7 +90,7 @@ export function tariffResult(x, { lang, money, kwh, admin, open, month, sur, col
   const ct = (v) => `${num(v)} ct`;
   const ym = (k, o = { month: "short", year: "numeric" }) => new Date(`${k}-15T12:00:00`).toLocaleDateString(lang, o);
   const dynOwn = x.mode === "dynamic", d = x.difference_eur;
-  const title = Math.abs(d) < 0.005 ? t("tar.even") : dynOwn ? t(d >= 0 ? "tar.dynWon" : "tar.fixWouldWin", { x: eur(Math.abs(d)) }) : t(d >= 0 ? "tar.fixWon" : "tar.dynWouldWin", { x: eur(Math.abs(d)) });
+  const title = tariffTitle(x, eur);
   const about = [t("tar.kwh", { x: Math.round(x.import_kwh).toLocaleString(lang) }),
     dynOwn ? t("tar.offer", { c: ct(x.offer_ct) }) : t(x.surcharge_guessed ? "tar.spotGuess" : "tar.spot", { c: ct(x.surcharge_ct) })].join(" · ");
   const badge = x.preliminary ? t(x.winter_missing ? "tar.noWinter" : "tar.prelim") : "";
