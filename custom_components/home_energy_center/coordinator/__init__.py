@@ -38,6 +38,7 @@ from .. import notes
 from ..counters import Counters
 from ..events import EventLog
 from ..heating import LoadLog
+from ..loadcourse import LoadCourse
 from ..longterm import LongTerm
 from ..source import Source
 from ..gridfee import GridFee
@@ -171,6 +172,9 @@ class HomeEnergyCenterCoordinator(
         # Temperature and house energy per day, to move the load forecast on colder days.
         self.load_log = LoadLog()
         self._load_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.load_log")
+        # What the load forecast said and what the house used per day, to rate the forecast.
+        self.load_course = LoadCourse()
+        self._course_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.load_course")
         # kWh and cost counters, shown as entities.
         self.counters = Counters()
         self._counters_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.counters")
@@ -241,6 +245,9 @@ class HomeEnergyCenterCoordinator(
         load = await self._load_store.async_load()
         if isinstance(load, dict) and isinstance(load.get("rows"), dict):
             self.load_log = LoadLog(load["rows"])
+        course = await self._course_store.async_load()
+        if isinstance(course, dict):
+            self.load_course = LoadCourse(course)
         self.counters = Counters(await self._counters_store.async_load())
 
     async def async_forget_control(self) -> None:
@@ -289,6 +296,10 @@ class HomeEnergyCenterCoordinator(
     @callback
     def save_load_log(self) -> None:
         self._load_store.async_delay_save(lambda: {"rows": self.load_log.rows}, 60)
+
+    @callback
+    def save_load_course(self) -> None:
+        self._course_store.async_delay_save(self.load_course.data, 60)
 
     @callback
     def async_start(self) -> None:

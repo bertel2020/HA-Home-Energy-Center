@@ -6,8 +6,8 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, isStore, storesOf, firstStores, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SETTINGS_SEG, pageSeg, segPage, pageName }, { t, setLang, setCurrency, setZone, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, tipShort, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, model: carModel, history: carHistory, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }, { renderCarV2, CARV2_STYLE }] =
-  await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js"), mod("tiles.js"), mod("drawer.js"), mod("look-v2.js"), mod("palette.js"), mod("car-v2.js")]);
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, isStore, storesOf, firstStores, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SETTINGS_SEG, pageSeg, segPage, pageName }, { t, setLang, setCurrency, setZone, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, tipShort, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, model: carModel, history: carHistory, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }, { renderCarV2, CARV2_STYLE }, { courseRow, courseSheet, COURSE_KEY, COURSE_STYLE }] =
+  await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js"), mod("tiles.js"), mod("drawer.js"), mod("look-v2.js"), mod("palette.js"), mod("car-v2.js"), mod("load-course.js")]);
 
 const PAUSE_KEY = "home-energy-center-trains-paused";
 const VIEW_KEY = "home-energy-center-flow-view";
@@ -609,6 +609,7 @@ ${SETTINGS_STYLE}
 ${CARX_STYLE}
 ${CARV2_STYLE}
 ${YEARS_STYLE}
+${COURSE_STYLE}
 ${TARIFF_STYLE}
 ${FLAT_STYLE}
 `;
@@ -1326,6 +1327,8 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       }
       else if (a === "nav") { if (this._stepSheet(Number(b.dataset.d))) this.shadowRoot.querySelector(`.sheet .snav[data-d="${b.dataset.d}"]`)?.focus({ preventScroll: true }); }
       else if (a === "ahead") this._openSheet(b.dataset.k);
+      else if (a === "lcrange") { this._lcRange = b.dataset.k; this._renderSheet(); }
+      else if (a === "lcset") { this._closeSheet(false); this._go(SETTINGS_SEG, pageSeg("forecast")); }
       // In the tile view a link to planning, car or balance opens that detail instead of the tab.
       else if (a === "dw" || a === "goto") {
         if (a === "goto" && b.dataset.tab === this._tab) this._closeSheet();
@@ -2292,6 +2295,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       out.push({ group: "pages", label: t(name), icon: uiIcon(ic, 17), run: () => this._go(tab) });
     }
     for (const id of this._settings.pages) out.push({ group: "pages", label: pageName(t, id), keys: ["sun", "loads", "forecast", "archive"].includes(id) ? [t(`set.find.${id}`)] : [], sub: t("settings"), icon: uiIcon("gear", 17), searchOnly: true, run: () => this._go(SETTINGS_SEG, pageSeg(id)) });
+    if (this._hist?.forecast?.load_course) out.push({ group: "pages", label: t("lc.title"), sub: t("tab.plan"), keys: [t("lc.row")], icon: uiIcon("gauge", 17), searchOnly: true, run: open(COURSE_KEY) });
     const act = (key, icon, run, extra = {}) => out.push({ group: "actions", label: t(`pal.a.${key}`), icon: uiIcon(icon, 17), run, ...extra });
     act("notices", "bell", () => this._notices(true));
     if (document.fullscreenEnabled) act("full", "expand", () => this._toggleFull());
@@ -2421,28 +2425,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   // The load forecast by the kind of day, then moved by tomorrow's temperature, each said once it is worth a word.
   _tempNote(f) {
     const d = f?.temp?.tomorrow;
-    return this._kindNote(f) + this._hitNote(f) + this._coldNote(f) + (d == null || Math.abs(d) < 0.5 ? "" : esc(t(d > 0 ? "tl.note.colder" : "tl.note.milder", { kwh: Math.abs(d) })));
-  }
-
-  // How close the load forecast came on the last days, by the kind of day and as the plain mean.
-  _hitNote(f) {
-    const h = f?.load_hits;
-    if (!h) return "";
-    // Where the temperature moves the forecast, what it brings is worth more than the kinds of day.
-    if (h.temp_pct != null && ["on", "short"].includes(f.temp_info?.state)) {
-      const p = Math.round(h.temp_pct), without = Math.round(h.typed_pct);
-      return esc(t(p === without ? "tl.note.hit" : "tl.note.hitTemp", { n: h.days.length, p, without }) + t("tl.note.hitHour", { p: Math.round(h.temp_hour_pct) }));
-    }
-    const same = Math.round(h.typed_pct) === Math.round(h.plain_pct);
-    return esc(t(same ? "tl.note.hit" : "tl.note.hits", { n: h.days.length, p: Math.round(h.typed_pct), plain: Math.round(h.plain_pct) }))
-      + (h.typed_hour_pct == null ? "" : esc(t("tl.note.hitHour", { p: Math.round(h.typed_hour_pct) })));
-  }
-
-  // Whether the outside temperature moves the load forecast, or what it lacks.
-  _coldNote(f) {
-    const i = f?.temp_info;
-    if (!i) return "";
-    return esc(t(`tl.note.temp.${i.state}`, { days: i.days, need: i.need, kwh: i.per_degree }));
+    return this._kindNote(f) + (d == null || Math.abs(d) < 0.5 ? "" : esc(t(d > 0 ? "tl.note.colder" : "tl.note.milder", { kwh: Math.abs(d) })));
   }
 
   _typed(f) {
@@ -2634,6 +2617,15 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   }
 
   // The detail behind a tile of the outlook: a day's sun, the sunniest or the cheapest hours.
+  _courseSheet() {
+    return courseSheet({
+      f: this._hist?.forecast, range: this._lcRange || "all", lang: this._lang, admin: !!this._hass?.user?.is_admin,
+      runs: (this._data.appliances || []).filter((a) => ["planned", "due", "starting", "running"].includes(a.state)).length,
+      kwh: (v) => this._kwh(v), stat: (...a) => this._stat(...a),
+      hv: (k, src) => { this._hv[k] = src; }, tip: (title, rows, foot) => this._tipHtml(title, rows, foot),
+    });
+  }
+
   _aheadSheet(kind) {
     const h = this._hist;
     if (!h || h.now_index == null) return null;
@@ -2772,8 +2764,8 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     let hints = []; // explanations: behind the (i) next to the title
     let editG = null; // a group the user may edit: a pen next to its name
     const big = (w, sub) => `<div class="big"><b>${esc(this._fmt(w).split(" ")[0])}</b><span>${esc(this._fmt(w).split(" ")[1] || "")}</span></div>${sub ? `<p class="sub">${esc(sub)}</p>` : ""}`;
-    if (k.startsWith("ah:") || k.startsWith("td:") || k.startsWith("pt:")) {
-      const x = k.startsWith("ah:") ? this._aheadSheet(k.slice(3)) : this._periodSheet(k.slice(0, 2), k.slice(3));
+    if (k === COURSE_KEY || k.startsWith("ah:") || k.startsWith("td:") || k.startsWith("pt:")) {
+      const x = k === COURSE_KEY ? this._courseSheet() : k.startsWith("ah:") ? this._aheadSheet(k.slice(3)) : this._periodSheet(k.slice(0, 2), k.slice(3));
       if (!x) { this._closeSheet(false); return; }
       ({ title, ic, col, body } = x);
       per = x.per || "";
@@ -5040,7 +5032,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       + devRow.stat;
     this._put(box, `<div class="chead"><div class="cttl"><h3>${esc(t("ahead.title"))}</h3><p class="csub">${esc(t("ahead.sub"))}</p></div>${info(t("tl.note.fc", { solar: f.has_solar_forecast, days: this._typed(f) ? null : f.profile_days }) + this._tempNote(f) + this._calNote(f), t("ahead.about"))}</div>`
       + (pband || carRow.html || devRow.html || apRow.html || batRow.html || hpRow.html ? chart.replace('<div class="axis pos">', carRow.html + batRow.html + apRow.html + devRow.html + hpRow.html + pband + '<div class="axis pos">') : chart)
-      + (stats ? `<div class="stats">${stats}</div>` : ""));
+      + (stats ? `<div class="stats">${stats}</div>` : "") + courseRow(f.load_course));
     this._untangle(box);
   }
 

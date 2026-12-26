@@ -214,6 +214,7 @@ class ChargesMixin:
         await self._sessions_store.async_save(self._session_data())
         await self._forecast_store.async_save(self.forecast_log.data())
         await self._load_store.async_save({"rows": self.load_log.rows})
+        await self._course_store.async_save(self.load_course.data())
 
     def all_sessions(self) -> list[dict[str, Any]]:
         """Every finished session, newest first, with its shares and price per kWh."""

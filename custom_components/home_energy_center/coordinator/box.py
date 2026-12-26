@@ -215,7 +215,7 @@ HUB = (
     "hass", "config_entry", "events", "data", "closing", "_ha_starting", "stale", "stale_after_s",
     "async_update_listeners", "async_refresh", "async_request_refresh", "payload",
     # prices, history, balance and tariff comparison
-    "tariffs", "grid_fee", "source", "longterm", "spot_history", "forecast_log", "_forecast_store", "load_log", "_load_store",
+    "tariffs", "grid_fee", "source", "longterm", "spot_history", "forecast_log", "_forecast_store", "load_log", "_load_store", "load_course", "_course_store",
     "_history", "_history_lock", "_balance", "_balance_lock", "_days", "_periods", "_years", "_longterm_lock", "_tariff",
     "price_eur_kwh", "newest_price", "price_factor", "_price_read", "async_history", "async_balance", "async_balance_period",
     "async_balance_day", "async_balance_years", "async_tariff", "feed_in_eur_kwh", "feed_in_function", "_newest_feed_in",

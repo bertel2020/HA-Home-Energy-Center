@@ -47,8 +47,9 @@ class LoadLog:
             del self.rows[k]
         return bool(old)
 
-    def per_degree(self, today: date) -> float | None:
-        """kWh a day costs more per degree colder; None without a clear link."""
+    def line(self, today: date) -> tuple[float, float, int] | None:
+        """kWh a day costs more per degree colder, the kWh of a day without cold, and the days behind both;
+        None without a clear link."""
         first, last = (today - WINDOW).isoformat(), today.isoformat()
         rows = [(cold(t), kwh) for k, (t, kwh) in self.rows.items() if first <= k < last]
         if len(rows) < MIN_DAYS or sum(1 for x, _ in rows if x > 0) < MIN_COLD_DAYS:
@@ -60,7 +61,12 @@ class LoadLog:
         sxy = sum((x - mx) * (y - my) for x, y in rows)
         if sxx <= 0 or syy <= 0 or sxy <= 0 or sxy * sxy / (sxx * syy) < MIN_R2:
             return None
-        return sxy / sxx
+        return sxy / sxx, my - sxy / sxx * mx, len(rows)
+
+    def per_degree(self, today: date) -> float | None:
+        """kWh a day costs more per degree colder; None without a clear link."""
+        line = self.line(today)
+        return line[0] if line else None
 
     def state(self, today: date) -> dict[str, Any]:
         """How far the learning is: "learning" (too few days), "warm" (too few cold ones), "no_link" or "on"."""

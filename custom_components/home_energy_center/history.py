@@ -36,6 +36,7 @@ from . import noxcast
 from .calibrate import CAUTIOUS_DAYS, KEEP, LIVE_WINDOW, follow, live_factor, tuned
 from .heating import WINDOW as LEARN_WINDOW, LoadLog, day_mean, scale
 from .homecontrol import Car, Device, allocate
+from .loadcourse import MIN_TYPE_DAYS, PROFILE_DAYS, TYPE_WINDOW, LoadCourse, plain_days, profile_days
 from .model import GUARD_WARNINGS, Cell, Inputs, Snapshot, compute
 from .planner import Store, simulate_battery, simulate_pool, to_celsius
 from .roles import all_pv, bank_power, bank_pv, direct_pv, homes, plants, store_powers
@@ -46,13 +47,6 @@ from .snow import THAW_C, snowed_in, without
 _LOGGER = logging.getLogger(__name__)
 
 HOUR = timedelta(hours=1)
-PROFILE_DAYS = 7
-# The load profile of a forecast day takes the last days of its kind (workday, or weekend and holiday):
-# up to TYPE_DAYS of them from the last TYPE_WINDOW days. With fewer than MIN_TYPE_DAYS it is the plain
-# mean of the last PROFILE_DAYS days.
-TYPE_WINDOW = 28
-TYPE_DAYS = 7
-MIN_TYPE_DAYS = 3
 HIT_DAYS = 7  # the last days the load forecast is checked against, as it would have been made for them
 ON_W = 25.0  # a consumer above this hourly mean counts as running
 BANK_FULL = 3.0  # this close (%) to its charge limit the storage turns its modules down
@@ -290,11 +284,6 @@ def _totals(entries: list[tuple[datetime, Snapshot]], price_at: Callable[[dateti
     }
 
 
-def plain_days(today: date) -> list[date]:
-    """The days of the plain load profile: the last PROFILE_DAYS before today."""
-    return [today - timedelta(days=k) for k in range(1, PROFILE_DAYS + 1)]
-
-
 def days_with_data(series: Series | None, tz: tzinfo) -> set[date]:
     """The local days with (almost) every hour in a power series."""
     count: dict[date, int] = {}
@@ -303,21 +292,6 @@ def days_with_data(series: Series | None, tz: tzinfo) -> set[date]:
             d = t.astimezone(tz).date()
             count[d] = count.get(d, 0) + 1
     return {d for d, n in count.items() if n >= 20}
-
-
-def profile_days(today: date, workday: dict[date, bool], have: Collection[date]) -> dict[date, list[date]]:
-    """Which earlier days make the load profile of today and of tomorrow.
-
-    ``workday``: True for a workday, False for a weekend day or holiday. A day takes the most recent days
-    of its kind that have data (``have``); with too few of them it takes the plain last days.
-    """
-    out: dict[date, list[date]] = {}
-    for day in (today, today + timedelta(days=1)):
-        kind = workday.get(day)
-        same = [d for k in range(1, TYPE_WINDOW + 1)
-                if (d := today - timedelta(days=k)) in have and kind is not None and workday.get(d) == kind]
-        out[day] = same[:TYPE_DAYS] if len(same) >= MIN_TYPE_DAYS else plain_days(today)
-    return out
 
 
 def build_timeline(
@@ -462,6 +436,7 @@ def build_timeline(
 
     # Forecast hours first as plain numbers, so the battery can run through them in order.
     future: list[tuple[datetime, float, float, dict[str, float]] | tuple[datetime, None, None, None]] = []
+    said: list[tuple[float, float]] = []  # tomorrow's load per hour: as forecast, and without the temperature
     for t in _hours(yesterday, day_after):
         if t <= current:
             continue
@@ -481,6 +456,8 @@ def build_timeline(
             for e in planned:
                 if e in cons:
                     cons[e] = (appliances or {})[e].get(t, 0.0)
+        if p and day == today.date() + timedelta(days=1):
+            said.append((load, max(0.0, p["load"] / p["n"] - usual) + extra.get(t, 0.0)))
         future.append((t, load, fc or 0.0, cons))
 
     reserve = float(conf.get(CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE))
@@ -699,6 +676,9 @@ def build_timeline(
             "profile": {name: _profile_info(profiles, workday, today.date() + timedelta(days=i), plain)
                         for i, name in enumerate(("today", "tomorrow"))},
             "load_hits": hits,
+            # Tomorrow's load without the car; None while an hour of it is unknown.
+            "load_tomorrow": {"kwh": round(sum(x for x, _ in said) / 1000, 2), "plain_kwh": round(sum(x for _, x in said) / 1000, 2)}
+            if said and len(said) == len(_hours(today + timedelta(days=1), day_after)) else None,
         },
         # Powers without any hour; the counters are named apart (meters_missing), so none is told twice.
         "missing": sorted(e for e in _power_ids(conf) if not means.get(e)),
@@ -1680,6 +1660,7 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     result["forecast"]["poor_share"] = poor if learned else None
     result["forecast"]["temp"] = {name: shift.get(now.astimezone(tz).date() + timedelta(days=i)) for i, name in enumerate(("today", "tomorrow"))}
     result["forecast"]["temp_info"] = temperature_info(coordinator, now.astimezone(tz).date(), shift)
+    result["forecast"]["load_course"] = await async_load_course(hass, coordinator, means, now, tz, result["forecast"]["load_tomorrow"])
     result["forecast"]["snow"] = [{"id": e, "days": [d.isoformat() for d in s["days"]]} for e, s in snow.items()]
     result["forecast"]["noxcast"] = noxcast.details(hass, sources, result["forecast"])
     result["available"] = True
@@ -1738,6 +1719,73 @@ def temperature_info(coordinator: Any, today: date, shift: dict[date, float]) ->
     return info
 
 
+def _midnight(day: date, tz: tzinfo) -> datetime:
+    return datetime(day.year, day.month, day.day, tzinfo=tz)
+
+
+def _house_kwh(conf: dict[str, Any], means: dict[str, Series], day: date, tz: tzinfo) -> float | None:
+    """What the house used that day without the car; None with gaps."""
+    vals = []
+    for t in _hours(_midnight(day, tz), _midnight(day + timedelta(days=1), tz)):
+        snap = compute(_inputs_at(conf, means, t, counters=True))
+        if snap.house is not None:
+            vals.append(max(0.0, snap.house - snap.ev))
+    return sum(vals) / 1000 if len(vals) >= 23 else None
+
+
+async def async_load_course(hass: HomeAssistant, coordinator: Any, means: dict[str, Series], now: datetime, tz: tzinfo,
+                            tomorrow: dict[str, float] | None) -> dict[str, Any] | None:
+    """Note what the load forecast says of ``tomorrow`` and what the finished days used, and rate it.
+
+    The days of the last months are read once from the long-term statistics, so the course does not
+    begin empty. None if that fails: the timeline does without.
+    """
+    course: LoadCourse | None = getattr(coordinator, "load_course", None)
+    if course is None:
+        return None
+    today = now.astimezone(tz).date()
+    try:
+        conf, log = coordinator.settings(), getattr(coordinator, "load_log", None)
+        known = {} if log is None else log.rows
+        # Without an hourly weather forecast the temperature moves nothing, so it must not here either.
+        weather = str(coordinator.conf.get(CONF_EV_WEATHER) or "").startswith("weather.")
+        changed = course.use(_temperature_source(coordinator.conf) if weather else None)
+        changed = course.prune(today) or changed
+        recent = today - timedelta(days=TYPE_WINDOW + HIT_DAYS)  # from here on in ``means``
+        found: dict[date, float | None] = {}
+        old: list[date] = []
+        for day in (today - timedelta(days=k) for k in range(1, LEARN_WINDOW.days + 1)):
+            if (key := day.isoformat()) in course.kwh or day in course.gone:
+                continue
+            if key in known:
+                found[day] = known[key][1]
+            elif day >= recent:
+                found[day] = _house_kwh(conf, means, day, tz)
+            else:
+                old.append(day)
+        if old:
+            past = await async_statistics(hass, conf, _midnight(min(old), tz), _midnight(max(old) + timedelta(days=1), tz), other=set())
+            # Months of hours to compute: off the event loop.
+            found.update(await hass.async_add_executor_job(lambda: {d: _house_kwh(conf, past, d, tz) for d in old}))
+            course.gone.update(d for d in old if found[d] is None)
+        for day, kwh in found.items():
+            if kwh is not None:
+                course.measure(day, kwh)
+                changed = True
+        if tomorrow:
+            changed = course.expect(today + timedelta(days=1), tomorrow["kwh"], tomorrow["plain_kwh"], today) or changed
+        todo, kept = course.open_days(today), len(course.calc)
+        first = (todo[0] if todo else today) - timedelta(days=TYPE_WINDOW)
+        workday = await coordinator.async_workdays([first + timedelta(days=k) for k in range((today - first).days)]) if todo else {}
+        view = course.view(today, workday, log)
+        if changed or len(course.calc) != kept:
+            coordinator.save_load_course()
+        return view
+    except Exception:  # noqa: BLE001 - the timeline does without the rating
+        _LOGGER.debug("Could not rate the load forecast", exc_info=True)
+        return None
+
+
 async def async_temperature_shift(hass: HomeAssistant, coordinator: Any, means: dict[str, Series], now: datetime,
                                   tz: tzinfo, profiles: dict[date, list[date]] | None = None) -> dict[date, float]:
     """Log the finished days, and how much more or less the house will use today and tomorrow.
@@ -1756,16 +1804,10 @@ async def async_temperature_shift(hass: HomeAssistant, coordinator: Any, means: 
     sensor = not eid.startswith("weather.")
 
     def midnight(day: date) -> datetime:
-        return datetime(day.year, day.month, day.day, tzinfo=tz)
+        return _midnight(day, tz)
 
     def house_kwh(day: date, means: dict[str, Series]) -> float | None:
-        vals = []
-        for t in _hours(midnight(day), midnight(day + timedelta(days=1))):
-            inp = _inputs_at(conf, means, t, counters=True)
-            snap = compute(inp)
-            if snap.house is not None:
-                vals.append(max(0.0, snap.house - snap.ev))
-        return sum(vals) / 1000 if len(vals) >= 23 else None
+        return _house_kwh(conf, means, day, tz)
 
     def unknown(first: int, last: int) -> list[date]:
         return [d for d in (today - timedelta(days=k) for k in range(first, last + 1)) if d.isoformat() not in log.rows and d not in log.gone]
