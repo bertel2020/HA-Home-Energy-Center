@@ -385,7 +385,8 @@ function options(P, m) {
 
 // At the foot of each tile its options, without a label: for smart what it puts first and whether
 // always or this once; for now how fast. Each with a small icon, the label stays for screen readers.
-export function choiceOpts(P, m, k, pop = false) {
+// part: only that group ("speed" or "amount" of now), as in the sheets of the V2 page, its stepper always open.
+export function choiceOpts(P, m, k, pop = false, part = "") {
   const alts = m.nx ? m.alts : null, dis = m.admin ? "" : " disabled";
   const sw = (label, items) => pop
     ? `<span class="xpl">${esc(label)}</span><div class="xlist" role="group" aria-label="${esc(label)}">` + items.map(([key, ic, txt, small, on, open, desc]) => `<button type="button" class="xli" data-sched="${key}" aria-pressed="${on}"${on && open != null ? ` aria-expanded="${open}"` : ""}${dis}>`
@@ -402,7 +403,7 @@ export function choiceOpts(P, m, k, pop = false) {
     if (m.prefers.length > 1) rows += grp(sw(t("x.opt.prefer"), m.prefers.map((p) => [`pref-${p}`, PREF_ICON[p] || "spark", t(`x.pref.${p}`), pop ? cost(p) : same(p) ? t("x.pref.sameCheap") : cost(p), p === m.prefer, null, t(same(p) ? "x.pref.d.sunSame" : `x.pref.d.${p}`)])));
     // In the popup "this once" is a switch: on, it charges once to the goal and then stays off.
     const once = m.choice === "single";
-    if (pop) rows += `<div class="xopg"><button type="button" class="xtg" role="switch" aria-checked="${once}" data-sched="once-${once ? 0 : 1}"${dis}><span class="xli-t"><b>${esc(t("x.opt.onceOnly"))}</b><em>${esc(t("x.opt.onceSub"))}</em></span><i class="xtgk" aria-hidden="true"></i></button></div>`;
+    if (pop) rows += `<div class="xopg"><button type="button" class="xtg" role="switch" aria-checked="${once}" data-sched="once-${once ? 0 : 1}"${dis}><span class="xli-t"><b>${esc(t("x.opt.onceOnly"))}</b><em>${esc(t(m.nx || !part ? "x.opt.onceSub" : P._data?.ev?.mode_options?.includes("minpv") ? "cv.onceFree" : "cv.onceFull"))}</em></span><i class="xtgk" aria-hidden="true"></i></button></div>`;
     else rows += grp(sw(t("x.opt.when"), [["once-0", "", t("x.opt.always"), "", !once], ["once-1", "", t("x.opt.once"), "", once]]));
   } else if (k === "now") {
     const ev = P._data?.ev, set = ev?.schedule?.settings || {}, ch = ev?.charger;
@@ -422,21 +423,21 @@ export function choiceOpts(P, m, k, pop = false) {
     if (m.own) spd.push(["spd-fixed", "sliders", t("x.spd.fixed"), kw(ampKw), m.speed === "fixed", fine === "amp"]);
     // Fading in only right after opening, not on every new drawing.
     const fresh = Date.now() - (P._xFineAt || 0) < 300 ? " fresh" : "";
-    const ampRow = m.speed === "fixed" && (fine === "amp" || spd.length < 2) ? `<div class="xfine${fresh}"><span>${esc(t("x.amp.lbl", { n: ph }))}</span>${step("amp", t("x.amp.aria"), `${amps} A`, t("x.amp.less"), t("x.amp.more"))}</div>` : "";
-    if (spd.length > 1 || ampRow) rows += grp(spd.length > 1 ? sw(t("x.opt.speed"), spd) : "", ampRow);
+    const ampRow = m.speed === "fixed" && (part || fine === "amp" || spd.length < 2) ? `<div class="xfine${fresh}"><span>${esc(t("x.amp.lbl", { n: ph }))}</span>${step("amp", t("x.amp.aria"), `${amps} A`, t("x.amp.less"), t("x.amp.more"))}</div>` : "";
+    if (part !== "amount" && (spd.length > 1 || ampRow)) rows += grp(spd.length > 1 ? sw(t("x.opt.speed"), spd) : "", ampRow);
     // How much: up to the goal, or an amount in kWh, after which "now" ends.
     const byAmt = !!set.by_amount, kwh = P._svVal("kwh", set.amount_kwh ?? 10);
     const goal = m.goal ?? ev?.target;
     const amount = sw(t("x.opt.amount"), [["amt-0", "target", t("x.amt.goal"), goal != null ? pct(goal) : "", !byAmt],
       ["amt-1", "battery", t("x.amt.kwh"), P._kwh(kwh, 0), byAmt, fine === "kwh"]]);
     let kwhRow = "";
-    if (byAmt && fine === "kwh") {
+    if (byAmt && (part || fine === "kwh")) {
       const cons = ev?.consumption, add = cons ? Math.round(kwh * m.eta / cons * 100) : null;
       const to = m.soc != null && m.cap ? Math.min(100, Math.round(m.soc + kwh * m.eta / m.cap * 100)) : null;
       const note = [add ? `≈ +${add.toLocaleString(m.lc)} km` : "", to != null ? t("x.amt.to", { p: pct(to) }) : ""].filter(Boolean).join(" · ");
       kwhRow = `<div class="xfine${fresh}"><span>${esc(note || t("x.amt.note"))}</span>${step("kwh", t("x.amt.aria"), P._kwh(kwh, 0), t("x.amt.less"), t("x.amt.more"))}</div>`;
     }
-    rows += grp(amount, kwhRow);
+    if (part !== "speed") rows += grp(amount, kwhRow);
   }
   return rows ? `<div class="xopts ${k}">${rows}</div>` : "";
 }
@@ -561,7 +562,7 @@ export function chargerNote(P, m) {
     return out;
   }
   if (ch.foreign) {
-    const btn = m.admin ? ` <button type="button" class="lnk" data-act="takeover">${esc(t("x.foreign.btn"))}</button>` : "";
+    const btn = m.admin ? `${P._v2 ? "<br>" : " "}<button type="button" class="${P._v2 ? "btn" : "lnk"}" data-act="takeover">${esc(t("x.foreign.btn"))}</button>` : "";
     out += `<p class="xauto hand">${uiIcon("info", 16)}<span><b>${esc(t("x.foreign.head"))}</b> ${esc(t("x.foreign.text", { what: t(`x.what.${ch.foreign.what}`), at: m.tm(ch.foreign.at) }))}${btn}</span></p>`;
   } else if (ch.stalled) {
     out += `<p class="xauto hand" id="xstall" tabindex="-1">${uiIcon("info", 16)}<span><b>${esc(t("x.stall.head"))}</b> ${esc(t("x.stall.text"))}${ch.fault ? "" : status}</span></p>`;
@@ -583,7 +584,9 @@ export function autoNote(P, m) {
   } else if (!sc.auto || sc.paused) {
     // Switched by hand, here before or in the wallbox's own app: what it does now and how to hand back.
     const until = sc.paused && sc.paused_until ? t("x.handUntil", { at: m.tm(sc.paused_until) }) : "";
-    return `<p class="xauto hand">${uiIcon("info", 16)}<span><b>${esc(t("x.handNow", { m: mode || "–" }))}</b> ${esc(t("x.handKeep", { until }))}</span></p>`;
+    const cur = sc.settings?.choice || "smart";
+    const btn = P._v2 && m.admin && m.canOff ? `<br><button type="button" class="btn" data-sched="st-${cur === "single" ? "smart" : cur}">${esc(t(sc.auto ? "x.foreign.btn" : "cv.take"))}</button>` : "";
+    return `<p class="xauto hand">${uiIcon("info", 16)}<span><b>${esc(t("x.handNow", { m: mode || "–" }))}</b> ${esc(t(P._v2 ? "cv.handKeep" : "x.handKeep", { until }))}${btn}</span></p>`;
   }
   return txt ? `<p class="xauto">${uiIcon("info", 16)}<span>${esc(txt)} ${link}</span></p>` : "";
 }
@@ -708,8 +711,9 @@ const goalPct = (e, m, ev) => {
   return Math.round(ev?.target ?? 80);
 };
 
-// v2: the switch for fixed times stands below the days.
-export function departures(P, ev, sc, m, v2 = false) {
+// v2: the switch for fixed times stands below the days. list: the days as rows, the editor under the
+// chosen one. edit: whether the editor is drawn here (it is only once on the page).
+export function departures(P, ev, sc, m, v2 = false, { list = false, edit = true } = {}) {
   const { lc, nx } = m, dis = m.admin ? "" : " disabled";
   const days = Array.from({ length: 7 }, (_, i) => P._haNow(i));
   const wdShort = (wd) => new Date(2024, 0, 1 + wd).toLocaleDateString(lc, { weekday: "short" });
@@ -735,7 +739,7 @@ export function departures(P, ev, sc, m, v2 = false) {
   const calGoal = (d) => (d.goal == null || new RegExp(`\\b${d.goal}\\s*(%|km|kWh)`, "i").test(d.title || "") ? "" : ` · ${unitTxt(d.goal, d.unit, lc)}`);
   const calTxt = (d) => `${clock(d.at, P._haTz())} ${d.title || ""}${calGoal(d)}`.trim();
   let calTile = false;
-  const strip = days.map((n, i) => {
+  const dayRow = (n, i) => {
     let { e, own } = dayEntry(sc, n.date, n.wd), fromCal = false;
     const cals = calsOn(n.date), c = cals[0], ct_ = c ? wall(P, c.at).slice(11, 16) : null;
     const gone = i === 0 && e && `${n.date}T${e.t}` <= P._haNow().wall;
@@ -746,12 +750,17 @@ export function departures(P, ev, sc, m, v2 = false) {
     const cls = ["xday", i === 0 ? "today" : "", e ? "set" : "none", !m.free && n.date === nxDate ? "next" : "", past ? "past" : ""].filter(Boolean).join(" ");
     const name = `${label(n, i)}${i > 1 ? "" : ` ${wdShort(n.wd)}`}`;
     const aria = `${name}: ${e ? `${clockText(e.t)}, ${dg.txt}${dg.full ? ` (${t("x.dep.full")})` : ""}` : t("sched.freeShort")}${own ? `, ${t("x.dep.own")}` : ""}${cals.length ? `, ${t("x.cal.title")}: ${cals.map(calTxt).join(", ")}` : ""}`;
+    if (list) {
+      const mark = own ? '<i class="owndot" aria-hidden="true"></i>' : fromCal ? '<i class="calm" aria-hidden="true"></i>' : "";
+      return `<button type="button" class="${cls.replace("xday", "xdl").replace(" set", "")}" data-x="day-${n.date}" aria-expanded="${sel?.date === n.date}" aria-label="${esc(aria)}"${dis}><b>${esc(i < 2 ? label(n, i) : `${wdShort(n.wd)} ${dm(n)}`)}</b>`
+        + `<span>${esc(e ? clockText(e.t) : t("sched.freeShort"))}${later.length ? `<small><i class="calm" aria-hidden="true"></i>${esc(clock(later[0].at, P._haTz()))}</small>` : ""}</span>${mark}<em${dg?.full ? ' class="full"' : ""}>${e ? esc(dg.txt) : ""}</em>${uiIcon("chev", 16)}</button>`;
+    }
     const nextTag = cls.includes(" next") ? ` data-next="${esc(t("x.dep.next"))}"` : "";
     return `<button type="button" class="${cls}" data-x="day-${n.date}" aria-pressed="${sel?.date === n.date}" aria-label="${esc(aria)}"${nextTag}${dis}>`
       + `<small><span>${esc(wdShort(n.wd))}</span> <span class="dt">${esc(dm(n))}</span>${own ? '<i class="owndot" aria-hidden="true"></i>' : ""}${fromCal ? '<i class="calm" aria-hidden="true"></i>' : ""}</small>`
       + `<b>${esc(e ? clockText(e.t) : t("sched.freeShort"))}</b><em${dg?.full ? ' class="full"' : ""}>${e ? esc(dg.txt) : `<span class="dt2">${esc(dm(n))}</span>`}</em>`
       + `${later.length ? `<em class="xcal2" aria-hidden="true"><i class="calm"></i>${esc(clock(later[0].at, P._haTz()))}${later.length > 1 ? " …" : ""}</em>` : ""}</button>`;
-  }).join("");
+  };
   // One switch: fixed times (the day tiles) or none (the weekly plan rests, kept for later).
   const head = `<div class="qh"><h4 id="xdeph">${esc(t("x.dep.title"))}</h4>`
     + `<button type="button" class="xdsw" role="switch" aria-checked="${!m.free}" data-x="free-${m.free ? 0 : 1}"${dis}><span>${esc(t("x.dep.fixed"))}</span><i class="xtgk" aria-hidden="true"></i></button></div>`;
@@ -761,9 +770,9 @@ export function departures(P, ev, sc, m, v2 = false) {
   const note = [m.free ? t("x.q.freeNote") : nx ? "" : `${t("sched.noNext")}.`, capNote].filter(Boolean).join(" ");
   const anyOwn = days.some((n) => dayEntry(sc, n.date, n.wd).own);
   if (m.free) return `<div class="xq xdeps xsec">${head}<p class="xrestl">${esc(t("x.dep.rest"))}</p></div>`;
-  let html = `<div class="xq xdeps xsec">${v2 ? "" : head}<div class="xdays" role="group" aria-labelledby="xdeph">${strip}</div>`
-    + (note || !sel ? `<p class="rest">${esc([note, sel ? "" : t("x.dep.pick")].filter(Boolean).join(" "))}</p>` : "");
-  if (sel) {
+  const hint = note || !sel ? `<p class="rest">${esc([note, sel ? "" : t("x.dep.pick")].filter(Boolean).join(" "))}</p>` : "";
+  let html = "";
+  if (sel && edit) {
     const i = days.indexOf(sel), { e, own } = dayEntry(sc, sel.date, sel.wd);
     const scope = P._dayScope || "once", week = sc?.settings?.week?.[sel.wd] || null;
     // The goal in %, km or kWh (an amount on top of what is in the car).
@@ -789,6 +798,9 @@ export function departures(P, ev, sc, m, v2 = false) {
     if (selCals.length) html += `<p class="xedf"><i class="calm" aria-hidden="true"></i> ${esc(t("x.cal.inDay", { list: selCals.map(calTxt).join(", ") }))}</p>`;
     html += "</div>";
   }
+  const rows = days.map(dayRow), strip = `role="group" aria-label="${esc(t("x.dep.title"))}"`;
+  html = `<div class="xq xdeps xsec">${v2 ? "" : head}` + (list ? `<div class="xdlist" ${strip}>${rows.map((x, i) => x + (days[i] === sel ? html : "")).join("")}</div>${hint}`
+    : `<div class="xdays" ${strip}>${rows.join("")}</div>${hint}${html}`);
   // What the marks on the tiles mean; the calendar's entries are named in the tile's label and its editor.
   const anyCal = days.some((n) => calsOn(n.date).length);
   const legend = [anyOwn ? `<span><i class="owndot" aria-hidden="true"></i>${esc(t("x.dep.own"))}</span>` : "", anyCal ? `<span class="xcl${calTile ? " on" : ""}"><i class="calm" aria-hidden="true"></i>${esc(t("x.cal.mark"))}</span>` : ""].filter(Boolean);
@@ -889,6 +901,9 @@ export function carBar(P, ev, m) {
   let seg = "";
   if (g != null && g > soc) {
     seg += `<div class="pl${charging ? " mv" : ""}" style="left:${pos(soc)};width:${pos(top - soc)}"></div>`;
+    // V2: what the plan does not reach by the departure is hatched.
+    const reach = P._v2 && nx && plan && !plan.feasible && !amt ? m.reach(plan) : null;
+    if (reach != null && reach < top) seg += `<div class="pl over" style="left:${pos(Math.max(soc, reach))};width:${pos(top - Math.max(soc, reach))}"></div>`;
     if (over && g > top) seg += `<div class="pl over" style="left:${pos(top)};width:${pos(g - top)}"></div>`;
   }
   // What this charge has added, a lighter part of the fill: orange when it was mostly sun.
@@ -898,8 +913,8 @@ export function carBar(P, ev, m) {
   const capped = lim != null && lim < 100 && !ev.car_limit_writable ? `<div class="cap" style="left:${pos(lim)}"></div>` : "";
   const side = (v) => (v >= 85 ? " e" : v <= 15 ? " s" : "");
   const handle = g == null ? "" : ctl
-    ? `<span class="hd gh${drafting ? " draft" : ""}${over ? " warn" : ""}${P._goalHeld ? " held" : ""}" style="left:${pos(g)}" role="slider" tabindex="0" aria-label="${esc(goalName)}" aria-valuemin="${ctl.min}" aria-valuemax="${ctl.max}" aria-valuenow="${Math.round(g)}" aria-valuetext="${esc(pct(g) + (km(g) ? `, ${km(g)}` : ""))}"><span class="bub${side(g)}" aria-hidden="true">${esc([pct(g), km(g)].filter(Boolean).join(" · "))}</span></span>`
-    : `<span class="hd ro${over ? " warn" : ""}" style="left:${pos(g)}"></span>`;
+    ? `<span class="hd gh${drafting ? " draft" : ""}${over ? " warn" : ""}${P._goalHeld ? " held" : ""}" style="left:${pos(g)};--g:${Math.round(g)}" role="slider" tabindex="0" aria-label="${esc(goalName)}" aria-valuemin="${ctl.min}" aria-valuemax="${ctl.max}" aria-valuenow="${Math.round(g)}" aria-valuetext="${esc(pct(g) + (km(g) ? `, ${km(g)}` : ""))}"><span class="bub${side(g)}" aria-hidden="true">${esc([pct(g), km(g)].filter(Boolean).join(" · "))}</span></span>`
+    : `<span class="hd ro${over ? " warn" : ""}" style="left:${pos(g)};--g:${Math.round(g)}"></span>`;
   // The minimum level of the automation and the car's limit: fine marks with a label below.
   const mn = sc?.settings?.min_soc || null, low = mn != null && soc < mn;
   // When both labels under the bar come close, the minimum moves to a second row.

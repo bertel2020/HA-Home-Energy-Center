@@ -6,7 +6,7 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, isStore, storesOf, firstStores, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SETTINGS_SEG, pageSeg, segPage, pageName }, { t, setLang, setCurrency, setZone, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, tipShort, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, model: carModel, history: carHistory, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }, { renderCarV2, CARV2_STYLE }, { courseRow, courseSheet, COURSE_KEY, COURSE_STYLE }] =
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, isStore, storesOf, firstStores, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SETTINGS_SEG, pageSeg, segPage, pageName }, { t, setLang, setCurrency, setZone, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, tipShort, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, unitTxt, unitDefault, carTabState, model: carModel, history: carHistory, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }, { renderCarV2, renderCarSheet, carWide, carSub, CARV2_STYLE }, { courseRow, courseSheet, COURSE_KEY, COURSE_STYLE }] =
   await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js"), mod("tiles.js"), mod("drawer.js"), mod("look-v2.js"), mod("palette.js"), mod("car-v2.js"), mod("load-course.js")]);
 
 const PAUSE_KEY = "home-energy-center-trains-paused";
@@ -878,6 +878,8 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       else a.removeAttribute("aria-current");
     });
     this._closeSheet(false);
+    this._cvsClose(false);
+    if (["evl", "log"].includes(this._xTab)) this._xTab = "plan";
     // The card may have picked the wallbox on the way here.
     if (tab === "auto") this._wb = localStorage.getItem(WB_KEY) || "";
     if (this._raw && (was === "auto" || tab === "auto")) {
@@ -1109,7 +1111,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
           <div class="grid2 nowx"><section class="card today" id="today" hidden></section><section class="card next" id="next" hidden></section></div>
         </section>
         <section id="pl" hidden><h2 class="sr">${t("tab.plan")}</h2><section class="ptips" id="tips" tabindex="-1" hidden></section><div class="stack"><section class="card ahead" id="ahead" hidden></section><section class="card apl" id="apl" hidden><div class="chead" id="aplhd"></div><ul class="devs" id="aplin" hidden></ul><div id="house" hidden></div></section><div class="pgrid"><section class="card" id="bat" hidden></section><section class="card" id="bal" hidden></section></div></div></section>
-        <section id="au" hidden><h2 class="sr">${t("tab.car")}</h2><div class="stack"><div class="seg wbsel" role="group" id="wbsel" aria-label="${esc(t("wb.pick"))}" hidden></div><section class="card car x vb" id="car" hidden><div id="carx"></div><div class="carcols" id="carcols"><div class="sched" id="sched" hidden></div><div class="sched carset" id="carset" hidden></div></div></section><section class="card evlog" id="evlog" hidden></section>`
+        <section id="au" hidden><h2 class="sr">${t("tab.car")}</h2><div class="stack"><div class="seg wbsel" role="group" id="wbsel" aria-label="${esc(t("wb.pick"))}" hidden></div><section class="card car x vb" id="car" hidden><div id="carx"></div><dialog class="cvs" id="cvs" aria-labelledby="cvst"></dialog><div class="carcols" id="carcols"><div class="sched" id="sched" hidden></div><div class="sched carset" id="carset" hidden></div></div></section><section class="card evlog" id="evlog" hidden></section>`
           + `<section class="card empty" id="noev" hidden><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><h2>${esc(t("car.none.title"))}</h2><p>${esc(t("car.none.text"))}</p>${admin ? `<button type="button" class="btn primary" data-act="goto" data-tab="einstellungen">${uiIcon("gear", 18)}${esc(t("settings"))}</button>` : ""}</section></div></section>
         <section id="bi" hidden><h2 class="sr">${t("tab.balance")}</h2><div class="per" id="per"></div><div class="stack"><section class="card" id="day" hidden></section><section class="card" id="balance" hidden></section><div id="years" hidden></div><section class="card" id="tariff" hidden></section></div></section>
         <section id="se" hidden></section>
@@ -1295,6 +1297,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     this._swipeSheet(signal);
     this._dwSwipe(signal);
     this._global(window, "popstate", () => {
+      if (this._cvsHist && !history.state?.ecCvs) { this._cvsHist = false; this._cvsClose(false); }
       // Back from a dialog on top of the sheet leaves the sheet open.
       if (!this._sheetHist || history.state?.ecSheet) return;
       this._sheetHist = false;
@@ -1336,7 +1339,8 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         if (b.dataset.wb != null) this._pickWb(b.dataset.wb);
         const to = b.dataset.to && this.shadowRoot.getElementById(b.dataset.to);
         if (b.dataset.to === "tips") { this._tipsOpen = true; to?.querySelector("details.tmore")?.setAttribute("open", ""); }
-        if (to) requestAnimationFrame(() => to.scrollIntoView({ block: "start" }));
+        // On a phone the charges are a page within the car's page.
+        if (to) requestAnimationFrame(() => (to.id === "evlog" && this._v2 && !carWide(this) ? this._carPage("evl") : to.scrollIntoView({ block: "start" })));
       }
       else if (a === "dw-close") this._dwClose();
       else if (a === "hm-car" || a === "hm-mode") this._hmCarAct(a, b.dataset.k, b.dataset.wb);
@@ -3101,9 +3105,11 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     car.classList.toggle("cmp", v2 || !!this._carCompact);
     car.classList.toggle("v", v2);
     car.classList.toggle("vset", v2 && this._xTab === "set");
-    if (!ev?.schedule) return;
+    this._carSubSync(!!ev?.schedule);
+    if (!ev?.schedule) { this._cvsClose(); return; }
     const carx = this.shadowRoot.getElementById("carx");
     this._put(carx, draw(this, ev, ev.schedule));
+    this._cvsDraw();
     // The window labels are laid out for the width of their line: when it was not known yet or
     // was off (first render, the strip swapped for the chart), measure it and draw once more.
     const line = carx.querySelector(".xsax,.xwl")?.clientWidth;
@@ -3114,9 +3120,64 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     // noticeably wider or narrower is drawn again, so they fit the new width.
     if (!this._barRo && window.ResizeObserver) (this._barRo = new ResizeObserver(() => {
       this._fitBarLabels(carx);
+      if (this._data?.ev) this._carSubSync(!!this._data.ev.schedule);
       if (!carx.clientWidth || Math.abs(carx.clientWidth - (this._carBoxW || 0)) < 16 || this._carRaf) return;
       this._carRaf = requestAnimationFrame(() => { this._carRaf = 0; this._renderCar(); });
     })).observe(carx);
+  }
+
+  // On a phone the charges are a page of their own, opened from the car's page (V2).
+  _carSubSync(plan) {
+    const log = this.shadowRoot.getElementById("evlog"), narrow = this._v2 && plan && !carWide(this);
+    log.classList.toggle("vnarrow", narrow);
+    log.classList.toggle("vhide", narrow && carSub(this) !== "evl");
+  }
+
+  // Opens a page within the car's page ("set", "evl", "log") or goes back to it ("plan").
+  _carPage(k) {
+    const was = this._xTab;
+    this._xTab = k;
+    this._renderCarSet(this._data?.ev?.schedule);
+    this._renderCar();
+    const root = this.shadowRoot, to = k !== "plan" ? ".vback" : was === "set" ? ".vib" : `[data-x="vsub-${was}"]`;
+    root.querySelector(`#car ${to}`)?.focus({ preventScroll: true });
+    if (k !== "plan") root.getElementById("au").scrollIntoView({ block: "start" });
+    else if (was !== "set") root.querySelector(`#car ${to}`)?.scrollIntoView({ block: "center" });
+  }
+
+  // One setting of the car in its sheet (V2): goal, departures, preference, speed or amount.
+  _cvsOpen(k) {
+    const d = this.shadowRoot.getElementById("cvs");
+    this._cvs = k;
+    this._renderCar();
+    if (!this._cvs) return;
+    d.querySelector(".sbd").scrollTop = 0;
+    if (d.open) return;
+    // On a phone going back closes the sheet instead of leaving the page.
+    if (this._covers.matches) { history.pushState({ ...history.state, ecCvs: true }, ""); this._cvsHist = true; }
+    d.showModal();
+  }
+
+  // back: take the sheet's own history entry away again.
+  _cvsClose(back = true) {
+    const k = this._cvs;
+    if (!k) return;
+    this._cvs = null;
+    if (k === "dep") { this._daySel = null; this._dayGoal = null; this._dayUnit = null; }
+    if (this._cvsHist) { this._cvsHist = false; if (back && history.state?.ecCvs) history.back(); }
+    const d = this.shadowRoot.getElementById("cvs");
+    if (d?.open) d.close();
+    if (d) { d.innerHTML = ""; d._html = null; } // the day's editor stands on the page too, once at a time
+    if (this._data?.ev?.schedule) this._renderCar();
+    // Its opener may have been drawn anew meanwhile.
+    this.shadowRoot.querySelector(`#carx [data-x="cvs-${k}"]`)?.focus({ preventScroll: true });
+  }
+
+  _cvsDraw() {
+    const ev = this._data?.ev;
+    if (!this._cvs) return;
+    const html = this._v2 && ev?.schedule ? renderCarSheet(this, ev, ev.schedule, this._cvs) : "";
+    if (html) this._put(this.shadowRoot.getElementById("cvs"), html); else this._cvsClose();
   }
 
   // Labels of the charge bar stay inside the card: one that would stick out is moved back in.
@@ -3487,7 +3548,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         // The charge bar on top follows the slider and carries the apply button.
         if (bar && !this._barRaf) this._barRaf = requestAnimationFrame(() => { this._barRaf = 0; this._renderCar(); });
       } else return;
-      box.querySelector("#carx")._html = ""; // the DOM no longer matches the last render
+      box.querySelector("#carx")._html = box.querySelector("#cvs")._html = ""; // the DOM no longer matches the last render
     });
     // The goal handle on the charge bar: drag it, tap the bar, or use the arrow keys. It changes a
     // draft (the departure's goal or the target entity's value) until applied under the bar.
@@ -3523,6 +3584,25 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       }, 4000);
       this._renderCar();
     };
+    // The goal in its sheet: the slider moves the draft, letting go sets it (a moment after the last key).
+    box.addEventListener("input", (e) => {
+      if (e.target.id !== "cvg") return;
+      clearTimeout(this._goalT); clearTimeout(this._goalKeyT); this._goalSent = false;
+      setGoal(Number(e.target.value));
+      box.querySelector("#cvs")._html = ""; // the DOM no longer matches the last render
+    });
+    box.addEventListener("change", (e) => {
+      if (e.target.id !== "cvg") return;
+      clearTimeout(this._goalKeyT);
+      this._goalKeyT = setTimeout(commitGoal, 400);
+    });
+    const cvs = box.querySelector("#cvs");
+    cvs.addEventListener("cancel", (e) => { if (e.target !== cvs) return; e.preventDefault(); this._cvsClose(); });
+    cvs.addEventListener("close", (e) => { if (e.target === cvs) this._cvsClose(); });
+    // Esc closes the sheet alone, not the frame around the page too.
+    cvs.addEventListener("keydown", (e) => { if (e.key === "Escape") e.stopPropagation(); });
+    // A tap beside it: the dialog itself is only hit there, its content fills it.
+    cvs.addEventListener("click", (e) => { if (e.target === cvs) this._cvsClose(); });
     const barAt = (e) => {
       const r = this.shadowRoot.querySelector(".cbar")?.getBoundingClientRect();
       return r?.width ? (e.clientX - r.left) / r.width * 100 : NaN;
@@ -3634,15 +3714,19 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         n?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
         n?.focus({ preventScroll: true });
         return;
-      } else if (a === "vdep" || a === "vmore") {
-        const k = a === "vdep" ? "_depOpen" : "_moreOpen";
-        this[k] = !this[k];
-      } else if (a === "vset-0" || a === "vset-1") {
-        // V2: the car's settings in place of its cards, and back.
-        this._xTab = a === "vset-1" ? "set" : "plan";
-        this._renderCarSet(ev?.schedule);
-        this._renderCar();
-        this.shadowRoot.querySelector(a === "vset-1" ? ".vback" : ".vib")?.focus();
+      } else if (a === "vmore") {
+        this._moreOpen = !this._moreOpen;
+      } else if (a === "vset-0" || a === "vset-1" || a.startsWith("vsub-")) {
+        // V2: the car's settings, the charges or the log in place of its cards, and back.
+        this._carPage(a === "vset-0" ? "plan" : a === "vset-1" ? "set" : a.slice(5));
+        return;
+      } else if (a.startsWith("cvs-")) {
+        if (a === "cvs-close") this._cvsClose(); else this._cvsOpen(a.slice(4));
+        return;
+      } else if (a.startsWith("cvg-")) {
+        clearTimeout(this._goalT); this._goalSent = false;
+        setGoal(Number(a.slice(4)));
+        commitGoal();
         return;
       } else if (a === "fcmore") {
         this._fcOpen = !this._fcOpen;
@@ -3710,7 +3794,8 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         };
         if ((k === "cap" || k === "loss") && d === 0 || (k === "cap" && cur == null)) go(); else tm[k] = setTimeout(go, 700);
         this._renderCarSet(ev?.schedule);
-        this.shadowRoot.querySelector(`[data-x="sv"][data-k="${k}"][data-d="${d}"]`)?.focus();
+        if (this._cvs) this._renderCar();
+        this.shadowRoot.querySelector(`${this._cvs ? "#cvs" : "#carset"} [data-x="sv"][data-k="${k}"][data-d="${d}"]`)?.focus();
         return;
       }
       else if (a === "to-evlog") {
@@ -3718,6 +3803,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         this._evq = { unit: "week", offset: 0, car: this._evq?.car || "own" };
         this._evAll = false;
         this._renderEvLog();
+        if (this._v2 && !carWide(this)) { this._carPage("evl"); return; }
         this.shadowRoot.getElementById("evlog")?.scrollIntoView({ behavior: "smooth", block: "start" });
         return;
       }
