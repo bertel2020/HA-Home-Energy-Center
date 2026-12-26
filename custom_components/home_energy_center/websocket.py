@@ -596,24 +596,25 @@ async def ws_config_set(
 def ws_archive(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Which counters Zeitarchiv records. Admins only."""
+    """Which counters and mapped entities Zeitarchiv records. Admins only."""
     entry = _entry(hass)
     connection.send_result(msg["id"], archive_state(hass, entry, KWH + EUR) if entry else {"state": "none"})
 
 
 @websocket_api.websocket_command({
     vol.Required("type"): WS_ARCHIVE_SET, vol.Required("counters"): {vol.In(KWH + EUR): bool},
+    vol.Optional("sources", default={}): {str: bool},
 })
 @websocket_api.require_admin
 @callback
 def ws_archive_set(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Choose counters for Zeitarchiv by its label; those not named stay as they are."""
+    """Choose counters and mapped entities for Zeitarchiv by its label; those not named stay as they are."""
     if (entry := _entry(hass)) is None:
         connection.send_result(msg["id"], {"state": "none"})
         return
-    set_recorded(hass, entry, KWH + EUR, msg["counters"])
+    set_recorded(hass, entry, KWH + EUR, msg["counters"], msg["sources"])
     connection.send_result(msg["id"], archive_state(hass, entry, KWH + EUR))
 
 

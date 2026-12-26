@@ -21,6 +21,11 @@
   - „Auto & Wallbox“: Jede Wallbox lässt sich auf ihre Kopfzeile einklappen; dieser Browser merkt sich das
   - „Haus & Netz“ ist in „Messen“, „Grenzen“ und „Benachrichtigung“ gegliedert; die „Datenquelle der Bilanz“ steht jetzt auf der Seite „Zeitarchiv“
   - Balkonkraftwerk: Der Anzeigename steht als eigenes Feld oben auf der Seite statt im Sensorfeld der Module
+- **Zeitarchiv: mehr Werte zur Auswahl**
+  - Neben den eigenen Zählern stehen jetzt auch zugeordnete Entitäten zur Wahl: Zähler der Bilanz und der Geräte, Strompreis, Kilometerstand und Ladestand des Autos, Ladestand der Speicher, Außentemperatur und CO₂, Leistungen, dazu die Solarprognose
+  - Empfohlen sind die Zähler der Bilanz und der Geräte, der Strompreis und die Werte des Autos
+  - Ist eine Gruppe nur zum Teil aufgezeichnet, steht dabei, was fehlt
+  - Entitäten ohne eindeutige ID lassen sich nur im Archivfilter des Zeitarchivs wählen; die Seite nennt sie
 - **„Teuerste Zeit“ anklickbar**
   - Die Kachel öffnet wie „Günstigste Zeit“ eine Ansicht mit Preis und Netzbezug je Stunde und dem Aufschlag zum Durchschnitt
 - **Einstellungen ruhiger**
