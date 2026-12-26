@@ -123,7 +123,7 @@ export class ForecastTile {
   rows() {
     const t = this.ctx.t, S = this.S, d = this.d, all = d.pv_power || [];
     if (!this.data) return `<p class="st-gempty">${esc(t("set.loading"))}</p>`;
-    const row = (key, icon, name, sub, how, kind, val, bad) => `<button type="button" class="st-row${bad ? " bad" : ""}" data-tile="${esc(key)}" aria-haspopup="dialog">${icon}<span class="n"><b>${esc(name)}</b><small>${esc(sub)}</small></span><span class="m ${kind}">${how}</span><span class="v">${val == null ? "–" : `${esc(this.ctx.kwh(val))}<small>${esc(t("fc.tomorrow"))}</small>`}</span>${uiIcon("chev", 18)}</button>`;
+    const row = (key, icon, name, sub, how, kind, val, bad) => `<button type="button" class="st-row${bad ? " bad" : ""}" data-tile="${esc(key)}" aria-haspopup="dialog">${icon}<span class="n"><b>${esc(name)}</b>${S.v2 ? "" : `<small>${esc(sub)}</small>`}</span><span class="m ${kind}">${how}</span><span class="v">${val == null ? "–" : `${esc(this.ctx.kwh(val))}<small>${esc(t("fc.tomorrow"))}</small>`}</span>${uiIcon("chev", 18)}</button>`;
     const tag = (x, no) => `<span class="st-tag${no ? " no" : ""}">${esc(x)}</span>`;
     const src = (pv, name, icon) => {
       const list = this.of(pv), known = list.filter((s) => s.tomorrow_kwh != null), shared = pv && list.some((s) => this.covers(s.id).length > 1);
@@ -145,7 +145,7 @@ export class ForecastTile {
     }).join("");
     if (!html) return `<p class="st-gempty">${esc(t("fc.noPlant"))}</p>`;
     const s = this.sum();
-    return `<div class="st-rows">${html}<div class="st-row sum">${uiIcon("sun", 18)}<span class="n"><b>${esc(t("fc.sum"))}</b><small>${esc(t("fc.sumSub"))}</small></span><span class="m">${s.plan != null ? esc(t("fc.plan", { v: this.ctx.kwh(s.plan) })) : ""}</span><span class="v">${s.kwh == null ? "–" : `${esc(this.ctx.kwh(s.kwh))}<small>${esc(t("fc.tomorrow"))}</small>`}</span><span></span></div></div>`;
+    return `<div class="st-rows">${html}<div class="st-row sum">${uiIcon("sun", 18)}<span class="n"><b>${esc(t("fc.sum"))}</b>${S.v2 ? "" : `<small>${esc(t("fc.sumSub"))}</small>`}</span><span class="m">${esc([S.v2 && t("fc.sumSub"), s.plan != null && t("fc.plan", { v: this.ctx.kwh(s.plan) })].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase()))}</span><span class="v">${s.kwh == null ? "–" : `${esc(this.ctx.kwh(s.kwh))}<small>${esc(t("fc.tomorrow"))}</small>`}</span><span></span></div></div>`;
   }
 
   _more() { return `<a href="/config/integrations/dashboard">${esc(this.ctx.t("fc.integrations"))}</a>`; }

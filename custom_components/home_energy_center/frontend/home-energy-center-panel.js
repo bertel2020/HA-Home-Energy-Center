@@ -6,8 +6,8 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, isStore, storesOf, firstStores, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SETTINGS_SEG, pageSeg, segPage, pageName }, { t, setLang, setCurrency, setZone, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, tipShort, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, tripTime, unitTxt, unitDefault, carTabState, model: carModel, history: carHistory, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }, { renderCarV2, renderCarSheet, carWide, carSub, CARV2_STYLE }, { courseRow, courseSheet, COURSE_KEY, COURSE_STYLE }, { planPlace, planFit, planResize, planAnswer, planCard, sheetTabs, storageV2, appliancesV2, devicesV2, tipsV2 }, { balanceBox, balancePlain, balanceCards, balanceRows, balanceBack, mixOf }] =
-  await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js"), mod("tiles.js"), mod("drawer.js"), mod("look-v2.js"), mod("palette.js"), mod("car-v2.js"), mod("load-course.js"), mod("plan-v2.js"), mod("balance-v2.js")]);
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, isStore, storesOf, firstStores, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SETTINGS_SEG, pageSeg, segPage, pageName }, { t, setLang, setCurrency, setZone, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, tipShort, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, tripTime, unitTxt, unitDefault, carTabState, model: carModel, history: carHistory, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }, { renderCarV2, renderCarSheet, carWide, carSub, CARV2_STYLE }, { courseRow, courseSheet, COURSE_KEY, COURSE_STYLE }, { planPlace, planFit, planResize, planAnswer, planCard, sheetTabs, storageV2, appliancesV2, devicesV2, tipsV2 }, { balanceBox, balancePlain, balanceCards, balanceRows, balanceBack, mixOf }, { allSheet }, { v2Settings, arrangeLook, archiveCards }] =
+  await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js"), mod("tiles.js"), mod("drawer.js"), mod("look-v2.js"), mod("palette.js"), mod("car-v2.js"), mod("load-course.js"), mod("plan-v2.js"), mod("balance-v2.js"), mod("now-v2.js"), mod("settings-v2.js")]);
 
 const PAUSE_KEY = "home-energy-center-trains-paused";
 const VIEW_KEY = "home-energy-center-flow-view";
@@ -104,6 +104,7 @@ nav.links .nl[aria-current=page]::after{content:"";position:absolute;left:0;righ
 .look .lookb{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:16px 18px}.look .lookb+.lookb{padding-top:0}
 .look .lookb p{flex:1 1 220px;margin:0;font-size:13px;color:var(--mute)}
 .look .lookb .ll{flex:0 0 9em;font-size:14px;font-weight:600}
+.look:not(.s2) .s2h{display:none}
 .look .lookn{margin:0;padding:0 18px 16px;font-size:13px;color:var(--mute)}
 @media (max-width:600px){.look .lookview{display:none}.look .lookb .ll{flex-basis:100%}}
 /* compact: set from the panel's own width, which the HA sidebar narrows, not from the window. */
@@ -1135,16 +1136,16 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const scheme = this._scheme();
     look.innerHTML = `<div class="shead" style="--c:var(--accent)"><span class="sic">${uiIcon("palette", 18)}</span><h3 id="lookh">${esc(t("scheme.title"))}</h3></div>`
       // Each choice with its name on the left, as in the settings cards; one note for all three.
-      + `<div class="lookb"><span class="ll" id="lookd">${esc(t("v2.design"))}</span><div class="seg" role="group" aria-labelledby="lookd">${["v2", "classic"].map((k) => `<button type="button" data-design="${k}" aria-pressed="${(k === "v2") === this._v2}">${esc(t(`v2.d.${k}`))}</button>`).join("")}</div><p>${esc(t("v2.note"))}</p></div>`
-      + `<div class="lookb"><span class="ll" id="lookl">${esc(t("layout.title"))}</span><div class="seg" role="group" aria-labelledby="lookl">${["tabs", "tiles"].map((k) => `<button type="button" data-layout="${k}" aria-pressed="${k === this._layout}">${esc(t(`layout.${k}`))}</button>`).join("")}</div><p>${esc(t("layout.note"))}</p></div>`
+      + `<div class="lookb"><span class="ll" id="lookd">${esc(t("v2.design"))}<span class="s2h">${info(esc(t("v2.note")), t("set.help", { l: t("v2.design") }))}</span></span><div class="seg" role="group" aria-labelledby="lookd">${["v2", "classic"].map((k) => `<button type="button" data-design="${k}" aria-pressed="${(k === "v2") === this._v2}">${esc(t(`v2.d.${k}`))}</button>`).join("")}</div><p>${esc(t("v2.note"))}</p></div>`
+      + `<div class="lookb"><span class="ll" id="lookl">${esc(t("layout.title"))}<span class="s2h">${info(esc(t("layout.note")), t("set.help", { l: t("layout.title") }))}</span></span><div class="seg" role="group" aria-labelledby="lookl">${["tabs", "tiles"].map((k) => `<button type="button" data-layout="${k}" aria-pressed="${k === this._layout}">${esc(t(`layout.${k}`))}</button>`).join("")}</div><p>${esc(t("layout.note"))}</p></div>`
       + `<div class="lookb lookview"><span class="ll" id="lookv">${esc(t("flow.title"))}</span><div class="seg" role="group" aria-labelledby="lookv">${["tiles", "ribbons", "list"].map((v) => `<button type="button" data-view="${v}" aria-pressed="${v === this._view}">${esc(t(`view.${v}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"${matchMedia("(prefers-reduced-motion: reduce)").matches ? " hidden" : ""}><span class="ll" id="lookmo">${esc(t("view.motion"))}</span><div class="seg" role="group" aria-labelledby="lookmo">${[["on", !this._paused], ["off", this._paused]].map(([k, is]) => `<button type="button" data-motion="${k}" aria-pressed="${is}">${esc(t(`set.${k}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb lookcar"><span class="ll" id="lookf">${esc(t("fc.car"))}</span><div class="seg" role="group" aria-labelledby="lookf">${["chart", "strip"].map((v) => `<button type="button" data-fc="${v}" aria-pressed="${v === this._fcStyle}">${esc(t(`fc.${v}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"><span class="ll" id="looktp">${esc(t("tlp.title"))}</span><div class="seg" role="group" aria-labelledby="looktp">${[["on", this._tlPrice], ["off", !this._tlPrice]].map(([k, is]) => `<button type="button" data-tlp="${k}" aria-pressed="${is}">${esc(t(`set.${k}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb lookcar"><span class="ll" id="lookcv">${esc(t("carv.title"))}</span><div class="seg" role="group" aria-labelledby="lookcv">${["full", "compact"].map((v) => `<button type="button" data-carv="${v}" aria-pressed="${(v === "compact") === this._carCompact}">${esc(t(`carv.${v}`))}</button>`).join("")}</div></div>`
       + `<div class="lookb"><span class="ll" id="lookc">${esc(t("scheme.colors"))}</span><div class="seg" role="group" aria-labelledby="lookc">${SCHEMES.map((k) => `<button type="button" data-scheme="${k}" aria-pressed="${k === scheme}">${esc(t(`scheme.${k}`))}</button>`).join("")}</div></div>`
-      + `<div class="lookb"><span class="ll" id="looks">${esc(t("look.title"))}</span><div class="seg" role="group" aria-labelledby="looks">${LOOKS.map((k) => `<button type="button" data-look="${k}" aria-pressed="${k === this._look()}">${esc(t(`look.${k}`))}</button>`).join("")}</div><p>${esc(t("look.note"))}</p></div>`
-      + `<div class="lookb"><span class="ll" id="lookm">${esc(t("scheme.mode"))}</span><div class="seg" role="group" aria-labelledby="lookm">${MODES_LOOK.map((k) => `<button type="button" data-mode-look="${k}" aria-pressed="${k === this._mode()}">${esc(t(`scheme.m.${k}`))}</button>`).join("")}</div><p>${esc(t("scheme.note"))}</p></div>`;
+      + `<div class="lookb"><span class="ll" id="looks">${esc(t("look.title"))}<span class="s2h">${info(esc(t("look.note")), t("set.help", { l: t("look.title") }))}</span></span><div class="seg" role="group" aria-labelledby="looks">${LOOKS.map((k) => `<button type="button" data-look="${k}" aria-pressed="${k === this._look()}">${esc(t(`look.${k}`))}</button>`).join("")}</div><p>${esc(t("look.note"))}</p></div>`
+      + `<div class="lookb"><span class="ll" id="lookm">${esc(t("scheme.mode"))}<span class="s2h">${info(esc(t("scheme.note")), t("set.help", { l: t("scheme.mode") }))}</span></span><div class="seg" role="group" aria-labelledby="lookm">${MODES_LOOK.map((k) => `<button type="button" data-mode-look="${k}" aria-pressed="${k === this._mode()}">${esc(t(`scheme.m.${k}`))}</button>`).join("")}</div><p>${esc(t("scheme.note"))}</p></div>`;
     look.addEventListener("click", (e) => {
       const press = (attr, on) => look.querySelectorAll(`[${attr}]`).forEach((x) => x.setAttribute("aria-pressed", x === on));
       const ly = e.target.closest("[data-layout]");
@@ -1209,7 +1210,9 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       this._applyScheme();
     });
     this._settings?.away(); // a rebuild (another language) keeps unsaved changes
-    this._settings = new SettingsView($("se"), {
+    arrangeLook(look, this._v2, t);
+    this._settings = new (v2Settings(SettingsView))($("se"), {
+      v2: () => this._v2, v2Archive: (a) => this._v2 && archiveCards(a),
       top: look, logo: LOGO("ec-logo-ab"),
       // The page in the address, the way to another one, and the panel's own address.
       page: () => segPage(this._seg || ""), go: (id) => this._go(SETTINGS_SEG, pageSeg(id)),
@@ -1595,7 +1598,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       const state = charging ? "charging" : v > 0 ? "discharging" : "rest";
       // Where its discharge goes, in the proportions of both together.
       const out = share(discharge, s.battery_discharge);
-      sources.push({ k, id: bat.id, label, many, sub, state, pill: t(`pill.${state}`), soc: bat.soc, reserve: bat.reserve, value: v, c: kind === "bal" ? "bkw" : charging ? "bat-in" : "bat", icon: mods?.icon || "bat", dir: takes ? "out" : "in", lanes,
+      sources.push({ k, id: bat.id, label, many, sub, state, pill: t(`pill.${state}`), soc: bat.soc, cap: bat.capacity_kwh, reserve: bat.reserve, value: v, c: kind === "bal" ? "bkw" : charging ? "bat-in" : "bat", icon: mods?.icon || "bat", dir: takes ? "out" : "in", lanes,
         sunAc, toHouse: s.battery_to_house * out, toGrid: s.battery_to_grid * out,
         ...(mods ? { bank: mods, flow: Math.abs(ac) } : {}),
         series: this._series(soc, { lo: 0, hi: 100, unit: "pct" }) });
@@ -1732,6 +1735,9 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     this.shadowRoot.querySelectorAll("[data-view]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.view === k));
     this._update();
   }
+
+  // The design was switched: the settings, where that is done, follow at once.
+  _styleSettings() { arrangeLook(this._settings.ctx.top, this._v2, t); this._settings.restyle(); }
 
   _setLayout(k) {
     this._layout = k === "tiles" ? "tiles" : "tabs";
@@ -2203,7 +2209,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     this._syncModal();
     this._map?.setSelected(null);
     this._ribbons?.setSelected(null);
-    if (restore && k) this.shadowRoot.querySelector(`:is(#map,#ribbons,#today,#day,#balance,#ahead) [data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true });
+    if (restore && k) this.shadowRoot.querySelector(`:is(#map,#nwf,#nwu,#ribbons,#today,#day,#balance,#ahead) [data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true });
   }
 
   // Phone: pull the sheet down to close it. Starts on the header or on the content when that is scrolled to the top.
@@ -2771,8 +2777,8 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     let hints = []; // explanations: behind the (i) next to the title
     let editG = null; // a group the user may edit: a pen next to its name
     const big = (w, sub) => `<div class="big"><b>${esc(this._fmt(w).split(" ")[0])}</b><span>${esc(this._fmt(w).split(" ")[1] || "")}</span></div>${sub ? `<p class="sub">${esc(sub)}</p>` : ""}`;
-    if (k === COURSE_KEY || k.startsWith("ah:") || k.startsWith("td:") || k.startsWith("pt:")) {
-      const x = k === COURSE_KEY ? this._courseSheet() : k.startsWith("ah:") ? this._aheadSheet(k.slice(3)) : this._periodSheet(k.slice(0, 2), k.slice(3));
+    if (k === COURSE_KEY || k.startsWith("all:") || k.startsWith("ah:") || k.startsWith("td:") || k.startsWith("pt:")) {
+      const x = k === COURSE_KEY ? this._courseSheet() : k.startsWith("all:") ? allSheet(this, k.slice(4)) : k.startsWith("ah:") ? this._aheadSheet(k.slice(3)) : this._periodSheet(k.slice(0, 2), k.slice(3));
       if (!x) { this._closeSheet(false); return; }
       ({ title, ic, col, body } = x);
       body = sheetTabs(this, k) + body;
@@ -2900,7 +2906,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   _sheetNeighbors() {
     const root = this.shadowRoot, k = this._sheetK;
     const keys = [];
-    root.querySelectorAll(":is(#map,#ribbons,#today,#day,#balance,#ahead) [data-k]").forEach((el) => {
+    root.querySelectorAll(":is(#map,#nwf,#nwu,#ribbons,#today,#day,#balance,#ahead) [data-k]").forEach((el) => {
       // SVG nodes (the ribbons' view) have no offsetParent, so what shows is told by its boxes; the ribbons themselves are no tile.
       if (el.closest(".sheet") || el.classList.contains("rib") || (el.dataset.act && el.dataset.act !== "ahead") || !el.getClientRects().length) return;
       if (!keys.includes(el.dataset.k)) keys.push(el.dataset.k);

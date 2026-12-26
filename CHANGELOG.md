@@ -4,6 +4,14 @@
 
 ### Geändert
 
+- **V2: Einstellungen als Zeilen statt Kacheln**
+  - Name, Quelle und Wert stehen in einer Zeile; was du noch ergänzen kannst, steht in einer eigenen Karte „Noch möglich“
+  - Der Schalter der Automatik ist die erste Zeile seiner Karte
+  - Der Name wird über „Umbenennen“ geändert, das Eingabefeld auf der Seite entfällt
+  - „Darstellung“: Schalter in voller Breite in den Karten „Aussehen“ und „Aufbau“, Erklärungen hinter einem Info-Knopf
+  - „Zeitarchiv“: erst, wo etwas fehlt, dann was aufgezeichnet wird; der Rest ist zugeklappt
+  - Vorgeschlagene Gruppen stehen im Dialog „Gruppen“
+  - Auf dem Handy hat jede Seite in der Liste ein Symbol
 - **Einstellungen neu gegliedert**
   - Jeder Bereich ist eine eigene Seite mit eigener Adresse; links steht eine Leiste mit den Gruppen „Energie“, „Geräte“ und „Allgemein“ statt der Chips
   - Auf dem Handy eine Liste: je Seite steht dabei, was eingerichtet ist, und „Prüfen“, wo etwas fehlt; „‹ Einstellungen“ führt zurück
@@ -43,6 +51,17 @@
   - Die Glocke, die Suche und die Einstellungen sprechen von „Meldungen“, die Datenprüfung von „Auffälligkeiten“
   - Englisch: Der Lademodus heißt „Intelligent“ statt „Smart“, auch bei den Auswahl-Entitäten des Autos; ihre Zustände und bestehenden Entitäts-IDs bleiben gleich
   - Die übrigen Namen der Entitäten in Home Assistant bleiben unverändert
+- **V2: Seite „Jetzt“ neu geordnet**
+  - Oben sagt ein Satz, woher der Strom gerade kommt, etwa „Die Sonne deckt gerade 27 %“, und darunter, was er kostet oder was die Einspeisung bringt; lädt das Auto, steht es dort mit Tempo, Preis und Ende
+  - Der Satz gilt auch für vergangene und kommende Stunden der Zeitleiste
+  - Auf dem Handy zeigt ein Bild den Energiefluss: Sonne, Netz und Akku stehen um das Haus, Linien zeigen Richtung und Stärke, ein ladendes Auto kommt dazu. Ein Tipp öffnet die Details
+  - Mehrere Solaranlagen, Speicher oder ladende Autos haben dort ein gemeinsames Symbol; das neue Fenster, etwa „Sonne“, zeigt die Summe und führt zu jeder einzelnen Anlage
+  - Die Verbraucher stehen auf dem Handy in einer Karte, der größte zuerst, mit einem Balken zum Vergleich
+  - Die Zeitleiste steht auf dem Handy direkt unter dem Bild, ohne Preislinie; die Strompreise zeigt „Planen“
+  - Zwei Zeilen „Heute bisher“ und „Als Nächstes“ ersetzen die beiden Karten und führen zur Bilanz und zu „Planen“; Empfehlungen stehen nur noch dort
+  - Unter dem Ring steht nur noch „Autarkie heute“; die Chips und die Aufzählung der Quellen entfallen, ihre Werte stehen in den Kacheln
+  - Die gewählte Stunde („Jetzt, live“) steht als Schild an ihrem Balken; ein Klick darauf führt zurück zu jetzt
+  - Der Info-Knopf der Zeitleiste erklärt auf dem Handy auch die Farben
 - **V2: Seite „Auto“ neu geordnet**
   - Zwei Karten statt einer: Die erste zeigt groß den Ladestand mit Ziel, einen Satz dazu, ob das Auto rechtzeitig bereit ist, und wie es lädt; die zweite den Plan. Auf breiten Bildschirmen stehen sie nebeneinander
   - Der Satz sagt das Wichtigste, etwa „Morgen um 06:00 mit 80 % bereit“, wie viel bis zum Ziel fehlt oder ab wann die Sonne reicht; reicht die Zeit nicht, stehen „Abfahrt ändern“ und „Ziel ändern“ darunter
@@ -72,18 +91,10 @@
   - „Tarifvergleich“ ist die letzte Zeile der Seite und nennt gleich das Ergebnis; „‹ Bilanz“ führt zurück
 - **„Jetzt“: Gesamtverbrauch**
   - Über den Verbrauchern steht, was sie zusammen gerade verbrauchen, auch ladende Autos; das Laden der Speicher und die Einspeisung zählen nicht mit
-- **V2: „Jetzt“ braucht weniger Höhe**
-  - Der Satz, die Chips und die Kennzahlen über dem Energiefluss entfallen; Verbrauch, Netz, Photovoltaik und Speicher stehen in den Kacheln
-  - Was der Strom gerade kostet oder die Einspeisung bringt, steht mit dem Anteil eigener Strom von heute unter dem Ring, jetzt auch auf dem Handy
-  - Die Aufzählung der Quellen unter dem Ring entfällt, ihre Werte stehen in den Kacheln
-  - Die gewählte Stunde („Jetzt, live“) steht als Schild an ihrem Balken; ein Klick darauf führt zurück zu jetzt
 - **V2: Ladungen im Reiter Auto übersichtlicher**
   - Tabelle mit einer Zeile je Ladung: Ladestand, Energie, Preis je kWh, Kosten und der Vergleich mit Sofortladen; ein Klick zeigt Dauer, Strategie, Ziel, Außentemperatur und Herkunft
   - In „Jahr“ und „Gesamt“ stehen ältere Monate als Zeile mit Summe und lassen sich aufklappen
   - Der CSV-Export ist ein kleiner Knopf in der Zeile „Ladungen“; ein Menü fragt nach „Dieser Zeitraum“ oder „Alle Ladungen“
-- **V2: „Jetzt“ auf dem Handy**
-  - Der äußere Rahmen um die Kacheln entfällt; sie sind breiter und stehen enger
-  - Der Info-Knopf der Zeitleiste erklärt jetzt auch die Farben; der zweite Knopf unter den Kacheln entfällt samt seiner Zeile
 - **Auto auf dem Handy**
   - Kompakte Karte: „Aus“, „Intelligent“ und „Sofort“ sehen aus wie die übrigen Umschalter, die Beschriftung sitzt mittig
   - Ladevorgänge: Das Auto steht rechts neben der Überschrift statt in einer eigenen Zeile

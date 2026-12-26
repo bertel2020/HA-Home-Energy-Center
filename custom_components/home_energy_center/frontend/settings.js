@@ -96,16 +96,16 @@ const apField = (field, id) => {
 // Further wallboxes: in the draft as wb~id~field (the first one keeps the flat ev_* keys) and
 // their order as wb_list; saved as wallboxes. Their errors come back under the same keys.
 const WB_MAX = 3;
-const wbKey = (id, k) => `wb~${id}~${k}`;
+export const wbKey = (id, k) => `wb~${id}~${k}`;
 // A wallbox's own fields: every ev_* but the weather and the CO₂, which are the house's.
 const isBoxKey = (k) => typeof k === "string" && k.startsWith("ev_") && k !== "ev_weather" && k !== "ev_co2";
 // Further storages the same way: bk~id~field with bk_list. conf: where they are saved, own: which fields
 // are theirs, main: the first one's sensor, which its name hangs on (in names, as the first one's).
-const STORES = {
+export const STORES = {
   bk: { conf: "balconies", sid: "balcony", main: "balcony_pv", own: (k) => typeof k === "string" && k.startsWith("balcony_"), max: 3 },
   bat: { conf: "batteries", sid: "battery", main: "battery_power", own: (k) => typeof k === "string" && k.startsWith("battery_"), max: 3 },
 };
-const STORE_OF = Object.fromEntries(Object.entries(STORES).map(([kind, x]) => [x.sid, kind]));
+export const STORE_OF = Object.fromEntries(Object.entries(STORES).map(([kind, x]) => [x.sid, kind]));
 const UNIT_KEYS = { wb: isBoxKey, ...Object.fromEntries(Object.entries(STORES).map(([kind, x]) => [kind, x.own])) };
 const unitKind = (id) => id.replace(/\d+$/, "");
 const unitKey = (id, k) => `${unitKind(id)}~${id}~${k}`;
@@ -231,7 +231,7 @@ const KINDS = {
 // add: an empty optional tile invites with "add <tile>" (set.tile.add.<id>) instead of its name;
 // start: without this tile the section is empty, so it asks to be added like a PV system does.
 // Labels and help texts come from i18n.js: set.sec.<id>, set.f.<key>, set.h.<key> (help: true).
-const SECTIONS = [
+export const SECTIONS = [
   { id: "grid", color: "grid", groups: ["meas", "limits", "notes"], tiles: [
     { id: "grid", grp: "meas", icon: "grid", keys: ["grid_power", "grid_invert", "stale_minutes"] },
     { id: "house", grp: "meas", icon: "house", keys: ["house_power"], opt: true },
@@ -482,7 +482,7 @@ export const SETTINGS_STYLE = `
 .stn h3{margin:0;padding:4px 12px 6px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink)}
 .stn a{box-sizing:border-box;display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 12px;border-radius:10px;color:var(--mute);font-size:14.5px;text-decoration:none}
 .stn a:hover{background:var(--accent-soft);color:var(--ink)}
-.stn a>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.stn a>span:not(.sr){flex:1;min-width:0;overflow-wrap:anywhere}
 .stn a small,.stn a>svg,.stback,.stn .chp{display:none}
 .stn a>i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--warnc)}
 .stn a[aria-current=page],.stn.index a.first{background:var(--accent);color:var(--accent-ink);font-weight:500}.stn a[aria-current=page]>i,.stn.index a.first>i{background:currentColor}
@@ -966,12 +966,15 @@ export class SettingsView {
       const body = this._sectionBody(car).replaceAll('data-tile="car|', `data-tile="car@${id}|`);
       return `<section class="card st-sec st-wb" id="sec-car-${id}" style="--c:var(--ev)" aria-labelledby="sh-car-${id}">`
         + this._foldHead(id, `${i + 2}. <span>${esc(this._wbName(id))}</span>`, txt, gap, t("set.wb.text"))
-        + this._foldBody(id, `<div class="st-wbbar"><label class="num nm"><input data-wbname="${id}" value="${esc(this._draft[wbKey(id, "name")] || "")}" placeholder="${esc(t("set.wb.default", { n: i + 2 }))}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(t("set.wb.name"))}"></label>`
+        + this._foldBody(id, `<div class="st-wbbar">${this._nameInput(`car@${id}`, `<label class="num nm"><input data-wbname="${id}" value="${esc(this._draft[wbKey(id, "name")] || "")}" placeholder="${esc(t("set.wb.default", { n: i + 2 }))}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(t("set.wb.name"))}"></label>`)}`
         + (i > 0 ? `<button type="button" class="btn" data-act="wb-up" data-id="${id}">${uiIcon("chev", 16)}${esc(t("set.wb.up"))}</button>` : "")
         + `<button type="button" class="btn st-rm" data-act="wb-rm" data-id="${id}">${esc(t("set.wb.remove"))}</button></div>`
         + body) + "</section>";
     });
   }
+
+  // The field for a name; the V2 design asks for it in a dialog.
+  _nameInput(key, html) { return html; }
 
   // A new one: the smallest number not in use; its first tile opens.
   _addBox() {
@@ -1161,12 +1164,15 @@ export class SettingsView {
     return [[...new Set(sums.map(([x]) => x).filter((x) => x !== none))].join(", ") || this.t("set.none"), false];
   }
 
+  // The V2 design gives every page a symbol.
+  _pageIcon() { return ""; }
+
   _nav() {
     const t = this.t, base = this.ctx.base(), at = this._at, first = this._first;
     const row = (id) => {
       const s = CARDS.find((x) => x.id === id), ext = id === "integration";
       const [txt, gap] = s ? (this.draft ? this._pageSum(s) : ["", false]) : [ext ? t("set.page.integrationSub") : id === "archive" ? this.archive.summary : id === "look" ? this.ctx.lookSum() : this._version ? t("ab.version", { v: this._version }) : t("ab.help"), false];
-      return `<a href="${ext ? "/config/integrations/integration/home_energy_center" : `${esc(base)}/${pageSeg(id)}`}"${ext ? "" : ` data-page="${id}"`}${id === first ? ' class="first"' : ""}${id === at ? ' aria-current="page"' : ""}><span>${esc(id === "balcony" && this._units("bk").length ? t("set.bk.many") : pageName(t, id))}${ext ? " ↗" : ""}<small>${esc(txt)}</small></span>`
+      return `<a href="${ext ? "/config/integrations/integration/home_energy_center" : `${esc(base)}/${pageSeg(id)}`}"${ext ? "" : ` data-page="${id}"`}${id === first ? ' class="first"' : ""}${id === at ? ' aria-current="page"' : ""}>${this._pageIcon(id)}<span>${esc(id === "balcony" && this._units("bk").length ? t("set.bk.many") : pageName(t, id))}${ext ? " ↗" : ""}<small>${esc(txt)}</small></span>`
         + `${gap ? `<i aria-hidden="true"></i><b class="chp" aria-hidden="true">${esc(t("set.check1"))}</b><span class="sr">, ${esc(t("set.gap"))}</span>` : ""}${uiIcon("chev", 18)}</a>`;
     };
     return this._groupsOfPages().map(([g, list]) => `<section aria-labelledby="sn-${g}"><h3 id="sn-${g}">${esc(t(`set.nav.${g}`))}</h3>${list.map(row).join("")}</section>`).join("");
@@ -1298,7 +1304,7 @@ export class SettingsView {
     const t = this.t, d = this.draft, [txt, gap] = s.id === "loads" ? this._pageSum(s) : this._sum(s), many = s.id === "car" && !!d.ev_power;
     const title = many ? `1. <span>${esc(d.names?.[d.ev_power] || this._carPh())}</span>` : esc(t(s.id === "sun" ? "set.grp.sun" : `set.sec.${s.id}`));
     // The first wallbox has the head of the others; its name is the car's, as everywhere in the panel.
-    const bar = many ? `<div class="st-wbbar"><label class="num nm"><input data-nm="${esc(d.ev_power)}" value="${esc(d.names?.[d.ev_power] || "")}" placeholder="${esc(this._carPh())}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(t("set.f.ev_name"))}"></label></div>` : "";
+    const bar = many ? `<div class="st-wbbar">${this._nameInput("car", `<label class="num nm"><input data-nm="${esc(d.ev_power)}" value="${esc(d.names?.[d.ev_power] || "")}" placeholder="${esc(this._carPh())}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(t("set.f.ev_name"))}"></label>`)}</div>` : "";
     const kind = STORE_OF[s.id];
     if (kind && this._units(kind).length) {
       return `<section class="card st-sec st-wb" id="sec-${s.id}" style="--c:var(--${s.color})" aria-labelledby="sh-${s.id}">${this._storeHead(s, s.id, txt, gap)}${this._foldBody(s.id, this._storeBody(s, s.id))}</section>`;
@@ -1619,6 +1625,10 @@ export class SettingsView {
     if (!r && !err && !gap) return tile.start ? this._addTile(key, t(`set.tile.add.${tile.id}`), t("set.tile.pick")) : this._addTile(key, name, this._opt(s, tile), icon);
     const sub = tile.sub && r && this._visible(FIELDS[tile.sub]) && this._reading(tile.sub);
     const meta = err ? ["st-err", errText(t, this.errors[err], FIELDS[err])] : gap ? ["st-gap", t(gap)] : r ? sub ? ["st-two", t(`set.tile.sub.${tile.sub}`, { v: sub.val })] : [r.two ? "st-two" : "", r.meta] : ["", ""];
+    return this._tileHtml({ key, icon, name, r, err, meta });
+  }
+
+  _tileHtml({ key, icon, name, r, err, meta }) {
     return `<button type="button" class="st-tile${err ? " bad" : ""}" data-tile="${esc(key)}" aria-haspopup="dialog"><i></i><span class="st-body"><span class="st-head">${icon}<b>${esc(name)}</b></span>`
       + `<span class="st-foot">${r ? `<span class="st-val${r.long ? " st-long" : ""}">${esc(r.val)}</span>` : ""}<span class="st-meta ${meta[0]}"${r?.id ? ` title="${esc(r.id)}"` : ""}>${esc(meta[1])}</span></span></span></button>`;
   }
@@ -1634,8 +1644,13 @@ export class SettingsView {
     const peak = this.draft[pvxKey("peak_kw", id)], fc = this.forecast.data ? this.forecast.names(id) : "";
     const how = [peak && `${Number(peak).toLocaleString(this._locale)} kWp`, fc && t("set.tile.fc", { n: fc })].filter(Boolean).join(" · ") || id;
     const msg = bad ? errText(t, this.errors[s.list] || this.errors[bad], FIELDS[bad]) : gone ? t("set.tile.gone") : counted ? t("set.cm.month", { v: this.ctx.kwh(counted.month, 0) }) : how;
-    return `<button type="button" class="st-tile${bad ? " bad" : ""}" data-tile="${esc(`${s.id}|=${id}`)}" aria-haspopup="dialog"><i></i><span class="st-body"><span class="st-head">${this.ctx.icon(this.draft.icons?.[id] || this.ctx.sym(s.list, id))}<b>${esc(this._shown(id))}</b></span>`
-      + `<span class="st-foot"><span class="st-val${counted ? " st-day" : ""}">${esc(this._val(id))}${counted ? ` <small><i>· </i>${esc(t("set.cm.today", { v: this.ctx.kwh(counted.today) }))}</small>` : ""}</span><span class="st-meta${bad ? " st-err" : gone ? " st-gap" : ""}">${esc(msg)}</span></span></span></button>`;
+    return this._deviceHtml({ key: `${s.id}|=${id}`, id, icon: this.ctx.icon(this.draft.icons?.[id] || this.ctx.sym(s.list, id)), name: this._shown(id), val: this._val(id), bad, gone, counted, msg });
+  }
+
+  _deviceHtml({ key, icon, name, val, bad, gone, counted, msg }) {
+    const t = this.t;
+    return `<button type="button" class="st-tile${bad ? " bad" : ""}" data-tile="${esc(key)}" aria-haspopup="dialog"><i></i><span class="st-body"><span class="st-head">${icon}<b>${esc(name)}</b></span>`
+      + `<span class="st-foot"><span class="st-val${counted ? " st-day" : ""}">${esc(val)}${counted ? ` <small><i>· </i>${esc(t("set.cm.today", { v: this.ctx.kwh(counted.today) }))}</small>` : ""}</span><span class="st-meta${bad ? " st-err" : gone ? " st-gap" : ""}">${esc(msg)}</span></span></span></button>`;
   }
 
   _deviceGone(id) { return !this.hass.states[id] || this._extraKeys(id).some((k) => this._gone(k)); }
@@ -1798,6 +1813,9 @@ export class SettingsView {
     } else if (d.forecast) {
       title = t("fc.for", { n: d.bank ? this._shown(this.draft.balcony_pv) : d.pv ? this._shown(d.pv) : t("fc.all") });
       body = d.bank ? this.forecast.bankBody() : this.forecast.body(d.pv);
+    } else if (d.rename) {
+      title = t("s2.rename");
+      body = this._renameBody(d);
     } else if (d.device) {
       title = this.devices.name(this.devices.find(d.id));
       body = this.devices.dialog(d);

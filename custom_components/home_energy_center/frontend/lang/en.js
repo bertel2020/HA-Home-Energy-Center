@@ -919,4 +919,24 @@ export default ({ num, kw, hm, hh, money, eur }) => ({
   "pl.b.dear": ({ time, day }) => `Covers the dear hours from ${day ? `${day} ` : ""}${time}`, "pl.b.left": ({ d }) => `${d} left at the current use`,
   "pl.ap.at": ({ at }) => `Starts at ${at}`.replace("at tomorrow ", "tomorrow at "), "pl.ap.done": ({ at }) => `done ${at}`, "pl.ap.by": ({ at }) => `Deadline ${at}`, "pl.ap.prog": ({ d, x }) => `${d}, ${x}`, "pl.ap.more": ({ n }) => `More about ${n}`,
   "pl.batLane": ({ n }) => `${n} charges from the grid`, "pl.dev.title": "On spare sun", "pl.dev.off": "Off, the automation is off", "pl.dev.wait": ({ w }) => `Waits for ${w} of spare sun`, "pl.dev.at": ({ time, day }) => `Starts ${day ? `${day} ` : ""}at about ${time}`, "pl.dev.ours": "Runs on spare sun",
+  // now-v2.js
+  "nw.say": ({ who, all, p, k }) => { const n = { sun: "The sun", bat: "The battery", both: "Sun and battery" }[who], b = who === "both";
+    if (who === "grid") return { now: "Power comes from the grid right now", past: "Power came from the grid", fc: "Power will come from the grid" }[k];
+    if (!all) return `${n} ${k === "past" ? "covered" : k === "fc" ? "will cover" : b ? "cover" : "covers"} ${p} %${k === "now" ? " right now" : ""}`;
+    return `${n} ${k === "past" ? "powered" : k === "fc" ? "will power" : b ? "power" : "powers"} the whole house`; },
+  "nw.car": ({ n, x, k }) => `${n > 1 ? `${n} cars ${{ now: "are charging", past: "charged", fc: "will charge" }[k]} at a total of` : `The car ${{ now: "is charging", past: "charged", fc: "will charge" }[k]} at`} ${x}`,
+  "nw.hour": ({ fc, dir, w, cost }) => `${fc ? "Forecast" : "Measured"}: ${dir === "out" ? `${w} to the grid` : dir === "in" ? `${w} from the grid${cost ? `, ${cost}` : ""}` : "no power from the grid"}.`,
+  "nw.rest": ({ x }) => `The rest comes from the grid${x ? `, for ${x} an hour` : ""}.`, "nw.cost": ({ x }) => (x ? `That costs ${x} an hour.` : ""),
+  "nw.feed": ({ w, x }) => `${w} go to the grid${x ? ` and earn ${x} an hour` : ""}.`, "nw.batSun": ({ w }) => `The battery charges at ${w} meanwhile.`, "nw.batGrid": ({ x }) => `The battery charges from the grid too${x ? `, for ${x} an hour in total` : ""}.`,
+  "nw.lasts": ({ d }) => `At the current use the battery lasts about another ${d}.`, "nw.noGrid": "Nothing comes from the grid right now.",
+  "nw.carSun": "With your own solar power.", "nw.carGrid": ({ x, cheap }) => `From the grid${cheap ? ", at the cheapest time," : ""} for ${x} per kWh.`, "nw.carFrom": ({ list }) => `With power from ${list}.`, "nw.src.sun": "sun", "nw.src.bat": "battery", "nw.src.grid": "grid", "nw.done": ({ time, day }) => `Done ${day ? `${day} ` : ""}at ${time}.`,
+  "nw.sun": "Sun", "nw.stores": "Storage", "nw.cars": "Cars", "nw.toGrid": "to the grid", "nw.bat.in": ({ x }) => `takes ${x}`, "nw.bat.out": ({ x }) => `gives ${x}`, "nw.bat.idle": "idle",
+  "nw.used": ({ x }) => `${x} used`, "nw.sunKwh": ({ x }) => `${x} sun`, "nw.running": "Running now", "nw.today": ({ x }) => `${x} today`,
+  "nw.allSun": "delivered together right now", "nw.allIn": "charging together right now", "nw.allOut": "delivered together right now", "nw.allIdle": "idle", "nw.allCars": "charging together right now",
+  // Settings in the V2 design.
+  "s2.more": "Could be added", "s2.empty": "Not set up yet.", "s2.rename": "Rename", "s2.renameOf": ({ n }) => `Rename ${n}`, "s2.renameHint": "Leave empty for the name from Home Assistant.",
+  "s2.morePv": "Another PV system", "s2.batSub": "With its own automation", "s2.bkSub": "With or without storage", "s2.wbAdd": "Another wallbox", "s2.wbSub": "With its own car and plan",
+  "s2.devSub": "With its own power sensor", "s2.swSub": "Such as a pump or heating rod", "s2.hpSub": "Heat more or block", "s2.grpSub": "Combine devices", "s2.grpSug": ({ l }) => `Suggestion: ${l}`,
+  "s2.looks": "Look", "s2.start": "Start page", "s2.device": "Everything on this page applies to this device only.",
+  "s2.zaPart": "Something is missing here", "s2.zaOn": "Being recorded", "s2.zaOff": "Not recorded", "s2.andMore": ({ l, n }) => `${l} and ${n} more`,
 });

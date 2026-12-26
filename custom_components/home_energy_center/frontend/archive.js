@@ -111,6 +111,9 @@ export class ArchiveCard {
     const t = this.ctx.t, d = this.data;
     this.el.hidden = !this.shown;
     if (!this.shown) { this.leave(); return; }
+    const v2 = this.ctx.v2Archive?.(this);
+    this.el.className = v2 ? "s2za" : "card st-sec";
+    if (v2) { this.el.innerHTML = v2; return; }
     const groups = this._groups(), on = groups.some((g) => g.on), sum = this.summary;
     const panel = Object.values(this.ctx.hass().panels || {}).find((p) => /(^|_)zeitarchiv$/.test(p.url_path || ""));
     const open = panel ? `<a href="/${esc(panel.url_path)}">${esc(t("za.open"))}</a>` : "";
@@ -124,7 +127,8 @@ export class ArchiveCard {
             : `${list}<div class="za-acts"><button type="button" class="btn${on ? "" : " primary"}" data-za="choose" aria-haspopup="dialog">${esc(t(on ? "za.change" : "za.choose"))}</button>${open}</div>`);
   }
 
-  _dialog() {
+  // at: the group asked for, which is brought into view.
+  _dialog(at) {
     const t = this.ctx.t, groups = this._groups(), first = !groups.some((g) => !g.src && g.on);
     // As long as nothing of its own is recorded, the suggested groups come ticked. All others show what is.
     const pre = (g) => first && g.rec;
@@ -141,6 +145,7 @@ export class ArchiveCard {
     for (const g of groups) if (!pre(g) && g.freeOn && g.freeOn < g.free.length) this._box(g.id).indeterminate = true;
     this._count();
     this.modal.showModal();
+    if (at) this._box(at)?.focus();
   }
 
   _box(id) { return this.modal.querySelector(`[data-g="${id}"]`); }
@@ -174,7 +179,7 @@ export class ArchiveCard {
     const a = e.target.closest("[data-za]")?.dataset.za;
     if (!a) return;
     e.stopPropagation();
-    if (a === "choose") this._dialog();
+    if (a === "choose") this._dialog(e.target.closest("[data-za]").dataset.at);
     else if (a === "close") this.leave();
     else this._apply(e.target.closest("[data-za]"));
   }

@@ -93,7 +93,7 @@ function runs(P, rows, cars) {
 }
 
 // "13 Uhr" on the full hour, else "13:20"; `day`: "morgen" when it is not today.
-function moment(P, ms) {
+export function moment(P, ms) {
   const iso = new Date(ms).toISOString(), d = new Date(ms);
   const days = Math.round((Date.parse(P._haDate(iso)) - Date.parse(P._haNow().date)) / 864e5);
   const hm = clock(iso, P._haTz());
@@ -143,7 +143,7 @@ export function planAnswer(P, rows, { cars, cw, prices, left, tomorrow }) {
     sub = price() || (group.every((x) => x.sun) ? t("pl.bySun") : rest.length ? t("pl.then", { what: starts(P, rest.filter((x) => x.a - rest[0].a < 0.75 * HOUR)) }) : sunLine);
   } else { head = t("pl.none"); sub = sunLine; }
   if (stop.length) sub = t("pl.paused", { list: names(stop), n: stop.length });
-  return { head: up(head), sub };
+  return { head: up(head), sub, live: live.length > 0 };
 }
 
 // ---------- the first card ----------

@@ -5,6 +5,8 @@ const q = new URL(import.meta.url).search;
 const { t } = await import(new URL(`./i18n.js${q}`, import.meta.url));
 const { PLANV2_STYLE } = await import(new URL(`./plan-v2.js${q}`, import.meta.url));
 const { BALANCEV2_STYLE } = await import(new URL(`./balance-v2.js${q}`, import.meta.url));
+const { NOWV2_STYLE, nowSetup, nowTeardown, nowBefore, nowDraw, nowShare } = await import(new URL(`./now-v2.js${q}`, import.meta.url));
+const { SETTINGSV2_STYLE } = await import(new URL(`./settings-v2.js${q}`, import.meta.url));
 const { esc, uiIcon, isStore } = await import(new URL(`./ui.js${q}`, import.meta.url));
 
 export const DESIGN_KEY = "home-energy-center-design"; // "v2" (also when nothing is stored) or "classic"
@@ -37,13 +39,6 @@ nav.links{gap:28px}.nl{font-size:15px}.nl svg{width:19px;height:19px}
 .vmetric{justify-content:space-between;gap:12px;min-height:26px;margin:0 -8px;padding:0 8px;border:0;border-radius:8px;background:none;color:var(--mute);font:450 13px var(--sans);text-align:left;cursor:pointer}.vmetric:hover{background:var(--surface-alt)}
 .vmetric b{white-space:nowrap;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}.vmetric.up b{color:color-mix(in srgb,var(--ok) 72%,var(--ink))}.hflow .hfr b{min-width:4.6em;text-align:right}
 @media(pointer:coarse){.vmetric{min-height:40px}}
-@media(min-width:721px){
-.card.flow{position:relative}
-.card.flow:not(.vsay) .fhead{position:absolute;z-index:2;top:20px;right:14px;margin:0;gap:2px}
-.card.flow.vtight:not(.vsay) .fhead{position:static;justify-content:flex-end;min-height:32px;margin:-6px -8px 4px 0}
-.card.flow:not(.vsay) .ftitle{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-}
-.card.flow .kpis{display:none}
 /* The timeline without a line of its own below: the moment is a flag at its bar, the (i) stands under the play button. */
 .tl{position:relative}.tl .tlrow{align-items:flex-start}
 .tl .tlo{display:block;min-height:0;margin:0}.tl #tlo{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.tl #tlnow{display:none}
@@ -116,8 +111,8 @@ button.vr{cursor:pointer}button.vr:hover{background:color-mix(in srgb,var(--surf
 #car:not(.cmp) .xtabs,.per .view{background:var(--surface-alt);border:0;border-radius:13px;padding:4px}
 #car:not(.cmp) .xtab[aria-selected=true],.per .view button[aria-pressed=true]{color:var(--accent);border:0;background:var(--surface);border-radius:10px}
 #car:not(.cmp) .xtab{border:0}.per .view{border:1px solid var(--rule)}
-.set .st-grid{gap:12px}.set .st-sec button[data-tile]:not(.st-row,.btn){box-shadow:none;border-radius:13px;background:var(--surface-alt)}
-.set .st-sec button[data-tile]:not(.st-row,.btn):hover{border-color:var(--accent)}
+.set .st-grid{gap:12px}.set .st-sec button[data-tile]:not(.st-row,.btn,.s2ed){box-shadow:none;border-radius:13px;background:var(--surface-alt)}
+.set .st-sec button[data-tile]:not(.st-row,.btn,.s2ed):hover{border-color:var(--accent)}
 :where(.vbutton,.vmetric):focus-visible{outline:2px solid var(--accent)}.vmetric:focus-visible{outline-offset:-2px}
 @container(max-width:719px){.hflow{grid-template-columns:minmax(0,1fr) auto;gap:8px}.hflow .hhub{display:grid;width:97px;height:97px}.hflow>div:last-child{grid-column:1/-1}.hflow .hfr{min-height:36px}.hflow .hfr .sp{width:22%}}
 /* Bilanz on phones: flat switches, close together; what can be tapped stays 44 px high. */
@@ -138,23 +133,12 @@ button.vr{cursor:pointer}button.vr:hover{background:color-mix(in srgb,var(--surf
 .tm.v .src .tile:has(.spw) .tv{grid-column:4}.tm.v .src .tile .nm{white-space:normal}
 .tm.v .src .tile:has(.spw) .tile-label{flex-wrap:wrap;gap:2px 6px}
 }
-/* The tiles are the cards on a phone: no frame around them, so they line up with everything else on the page. */
-@media(max-width:600px){
-.card.flow:has(>#map:not([hidden])){--bg:var(--page);padding:0;border:0;background:none;box-shadow:none}
-.card.flow:has(>#map:not([hidden])) .tm.v{gap:14px;padding-top:0}
-.card.flow:has(>#map:not([hidden])) .tm.v .col{gap:8px}
-.card.flow:has(>#map:not([hidden])) .tm.v .col .tile{padding:9px 12px;column-gap:10px}
-/* The timeline's info button explains the colours too: no second one on a line of its own. */
-.card.flow:has(>#map:not([hidden])):has(>#tl:not([hidden])) .fhead>.info{display:none}
-.card.flow:has(>#map:not([hidden])):has(>#tl:not([hidden])) .fhead:has(#head.hl):has(#fwhen[hidden]){margin:0;min-height:0}
-.card.flow:has(>#map:not([hidden])) .legend.intl{display:grid;margin-top:12px}
-}
 @media(max-width:365px){.tm.v .src .tile:has(.spw){grid-template-columns:auto minmax(0,1fr) auto}.tm.v .src .tile:has(.spw) .tv{grid-column:3}.tm.v .src .tile-extra:not(.socb){grid-row:3;grid-column:2/-1;width:100%}.vtiles .vviews{flex-wrap:wrap}.vviews .vbutton{font-size:12px}.hflow .hfr .sp{width:16%}}
 
 
 @media(max-width:720px){
 .tl,.tl .tlo{display:block}.tl .tlrow{display:flex}.tl .play{margin:0}
-.flow .fhead:has(#head.hl):has(#fwhen[hidden]){min-height:0;margin:3px 0}
+}
 .flow .fhead:has(#head.hl) .ftitle{flex:1}
 }
 .hflow .hfr{gap:5px}.hflow .hfr span{hyphens:auto}
@@ -229,6 +213,8 @@ export const v2Look = (Base) => class extends Base {
     this.shadowRoot.querySelectorAll("[data-design]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.design === (this._v2 ? "v2" : "classic")));
     if (this._v2) this._v2Setup();
     else this._v2Teardown();
+    this._styleSettings();
+    this.shadowRoot.querySelector(`#se [data-design="${this._v2 ? "v2" : "classic"}"]`)?.focus({ preventScroll: true }); // the page was drawn anew
     this.shadowRoot.querySelectorAll("[data-view]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.view === this._view));
     this._update();
     requestAnimationFrame(() => { this._map?.draw(); this._ribbons?.draw(); });
@@ -244,16 +230,17 @@ export const v2Look = (Base) => class extends Base {
     const root = this.shadowRoot, q = (s) => root.querySelector(s), flow = q(".card.flow");
     if (this._vx || !flow) return;
     const x = this._vx = { time: false, ev: new Set(), ac: new AbortController() };
-    const style = make("style", "", V2_STYLE + PLANV2_STYLE + BALANCEV2_STYLE);
+    const style = make("style", "", V2_STYLE + PLANV2_STYLE + BALANCEV2_STYLE + NOWV2_STYLE + SETTINGSV2_STYLE);
     style.id = "v2css";
 
-    // "Now": cost and autarky under the ring, and the flag of the timeline.
+    // "Now": the autarky under the ring, and the flag of the timeline.
     x.metrics = make("div", "vmetrics");
     x.metrics.dataset.v2n = "";
     q("#map").addEventListener("tm-build", () => q("#map .mid").append(x.metrics), { signal: x.ac.signal });
     x.flag = button("now", "", "vflag");
     x.flag.dataset.v2n = "";
     q("#tlr").after(x.flag);
+    nowSetup(this, x);
 
     // Tile view: the quick links, and the timeline for going back and forth in time.
     const tm = x.tm = make("div", "vtoolbar vtiles"), links = make("div", "vviews");
@@ -286,13 +273,13 @@ export const v2Look = (Base) => class extends Base {
     this._vx = null;
     const root = this.shadowRoot;
     x.ac.abort();
+    nowTeardown(this, x);
     const tl = root.getElementById("tl"), flow = root.querySelector(".card.flow");
     if (tl && flow && tl.parentNode !== flow) flow.append(tl);
     if (x.time) { this._stopPlay(); this._idx = null; }
     root.querySelectorAll("[data-v2n],#v2css,#map .micro").forEach((el) => el.remove());
     root.querySelectorAll(".vactive").forEach((el) => el.classList.remove("vactive"));
     tl?.classList.remove("vlow");
-    flow?.classList.remove("vsay", "vtight");
     root.getElementById("hm")?.removeAttribute("data-hour");
     this.removeAttribute("design");
   }
@@ -474,18 +461,10 @@ export const v2Look = (Base) => class extends Base {
     this._v2Decorate();
   }
 
-  // Under the ring: what the moment costs or earns, and the day's autarky. Everything else stands in the tiles.
+  // Under the ring: the day's autarky. What the moment costs or earns is in the sentence, the rest in the tiles.
   _v2Metrics() {
-    const x = this._vx, d = this._shown, s = d?.snapshot, items = [], root = this.shadowRoot, flow = root.querySelector(".card.flow");
-    // The sentence shows only where the tiles cannot say it: nothing measured, or estimated.
-    flow.classList.toggle("vsay", !s || s.house == null || !!s.estimated);
-    // Without room beside the tiles the two buttons of the card get a line of their own.
-    flow.classList.toggle("vtight", root.getElementById("map").clientWidth < 1010);
+    const x = this._vx, d = this._shown, s = d?.snapshot, items = [], root = this.shadowRoot;
     if (s) {
-      if (d.cost_rate != null) {
-        const earns = d.cost_rate < 0, live = !d.hour;
-        items.push({ label: t(live ? (earns ? "v2.earnsNow" : "kpi.costNow") : earns ? "v2.earns" : "v2.costs"), value: t("v2.perHour", { x: this._money(Math.abs(d.cost_rate)) }), k: "grid", up: earns, tip: live ? t(earns ? "hv.feedEarns" : "hv.costNow") : "" });
-      }
       const own = this._hist?.totals?.today?.self_sufficiency;
       if (own != null) {
         const p = `${Math.round(own * 100)} %`;
@@ -519,9 +498,26 @@ export const v2Look = (Base) => class extends Base {
     while (x.metrics.children.length > items.length) x.metrics.lastChild.remove();
   }
 
+  _renderOverview(v, e, kind, ...a) {
+    if (!this._vx) return super._renderOverview(v, e, kind, ...a);
+    nowBefore(this, this._vx);
+    super._renderOverview(v, e, kind, ...a);
+    nowDraw(this, this._vx, v, kind);
+  }
+
+  // Two rows say what these cards said; in the detail of the tiles the steps still have their card.
+  _renderToday() { if (!this._vx) super._renderToday(); }
+  _renderNext() { if (!this._vx || this._tiles()) super._renderNext(); }
+
+  _headShare(s) { return this._vx ? nowShare(this, s) : super._headShare(s); }
+
   // The moment the page shows, as a flag at its bar; at another hour than now it leads back.
   _renderTimeline(...a) {
+    // On a phone the strip stands right under the picture; the price curve is on the page "Plan".
+    const price = this._tlPrice;
+    if (this._v2 && this._vx?.narrow && !this._tiles()) this._tlPrice = false;
     super._renderTimeline(...a);
+    this._tlPrice = price;
     const x = this._vx, strip = x?.flag.parentNode, h = this._hist;
     if (!strip || !h) return;
     const f = x.flag, live = this._idx == null || this._idx === h.now_index, w = strip.clientWidth;

@@ -944,4 +944,24 @@ export default ({ num, kw, hm, hh, h24, money, eur }) => ({
   "pl.b.dear": ({ time, day }) => `Deckt die teuren Stunden ab ${day ? `${day} ` : ""}${time}`, "pl.b.left": ({ d }) => `Beim jetzigen Verbrauch noch ${d}`,
   "pl.ap.at": ({ at }) => `Startet um ${at}`.replace("um morgen ", "morgen um "), "pl.ap.done": ({ at }) => `fertig ${at}`, "pl.ap.by": ({ at }) => `Frist ${at}`, "pl.ap.prog": ({ d, x }) => `${d}, ${x}`, "pl.ap.more": ({ n }) => `Mehr zu ${n}`,
   "pl.batLane": ({ n }) => `${n} lädt aus dem Netz`, "pl.dev.title": "Bei Sonnenüberschuss", "pl.dev.off": "Aus, die Automatik ist aus", "pl.dev.wait": ({ w }) => `Wartet auf ${w} Überschuss`, "pl.dev.at": ({ time, day }) => `Startet etwa ${day ? `${day} ` : ""}um ${time}`, "pl.dev.ours": "Läuft mit Sonnenüberschuss",
+  // now-v2.js
+  "nw.say": ({ who, all, p, k }) => { const n = { sun: "Die Sonne", bat: "Der Akku", both: "Sonne und Akku" }[who], b = who === "both", then = k === "fc" ? "dann " : "";
+    if (who === "grid") return { now: "Der Strom kommt gerade aus dem Netz", past: "Der Strom kam aus dem Netz", fc: "Der Strom kommt dann aus dem Netz" }[k];
+    if (!all) return `${n} ${k === "past" ? (b ? "deckten" : "deckte") : b ? "decken" : "deckt"} ${k === "now" ? "gerade " : then}${p} %`;
+    return who === "bat" ? `Der Akku ${k === "past" ? "trug" : "trägt"} ${then}das Haus` : `${n} ${k === "past" ? (b ? "versorgten" : "versorgte") : b ? "versorgen" : "versorgt"} ${then}das ganze Haus`; },
+  "nw.car": ({ n, x, k }) => `${n > 1 ? `${n} Autos ${{ now: "laden", past: "luden", fc: "laden dann" }[k]} mit zusammen` : `Das Auto ${{ now: "lädt", past: "lud", fc: "lädt dann" }[k]} mit`} ${x}`,
+  "nw.hour": ({ fc, dir, w, cost }) => `${fc ? "Prognose" : "Gemessen"}: ${dir === "out" ? `${w} ins Netz` : dir === "in" ? `${w} aus dem Netz${cost ? `, ${cost}` : ""}` : "kein Strom aus dem Netz"}.`,
+  "nw.rest": ({ x }) => `Der Rest kommt aus dem Netz${x ? `, für ${x} in der Stunde` : ""}.`, "nw.cost": ({ x }) => (x ? `Das kostet ${x} in der Stunde.` : ""),
+  "nw.feed": ({ w, x }) => `${w} gehen ins Netz${x ? ` und bringen ${x} in der Stunde` : ""}.`, "nw.batSun": ({ w }) => `Der Akku lädt dabei mit ${w}.`, "nw.batGrid": ({ x }) => `Auch der Akku lädt aus dem Netz${x ? `, zusammen für ${x} in der Stunde` : ""}.`,
+  "nw.lasts": ({ d }) => `Beim jetzigen Verbrauch reicht der Akku noch etwa ${d}.`, "nw.noGrid": "Aus dem Netz kommt gerade nichts.",
+  "nw.carSun": "Mit eigenem Sonnenstrom.", "nw.carGrid": ({ x, cheap }) => `Aus dem Netz${cheap ? ", zur günstigsten Zeit" : ""} für ${x} je kWh.`, "nw.carFrom": ({ list }) => `Mit Strom aus ${list}.`, "nw.src.sun": "Sonne", "nw.src.bat": "Akku", "nw.src.grid": "Netz", "nw.done": ({ time, day }) => `Fertig ${day ? `${day} ` : ""}um ${time}.`,
+  "nw.sun": "Sonne", "nw.stores": "Speicher", "nw.cars": "Autos", "nw.toGrid": "ins Netz", "nw.bat.in": ({ x }) => `lädt ${x}`, "nw.bat.out": ({ x }) => `gibt ${x}`, "nw.bat.idle": "ruht",
+  "nw.used": ({ x }) => `${x} verbraucht`, "nw.sunKwh": ({ x }) => `${x} Sonne`, "nw.running": "Läuft gerade", "nw.today": ({ x }) => `heute ${x}`,
+  "nw.allSun": "liefern zusammen gerade", "nw.allIn": "laden sie zusammen gerade", "nw.allOut": "geben sie zusammen gerade ab", "nw.allIdle": "in Ruhe", "nw.allCars": "laden sie zusammen gerade",
+  // Settings in the V2 design.
+  "s2.more": "Noch möglich", "s2.empty": "Noch nicht eingerichtet.", "s2.rename": "Umbenennen", "s2.renameOf": ({ n }) => `${n} umbenennen`, "s2.renameHint": "Leer lassen für den Namen aus Home Assistant.",
+  "s2.morePv": "Weitere PV-Anlage", "s2.batSub": "Mit eigener Automatik", "s2.bkSub": "Mit oder ohne Speicher", "s2.wbAdd": "Weitere Wallbox", "s2.wbSub": "Mit eigenem Auto und Plan",
+  "s2.devSub": "Mit eigenem Leistungssensor", "s2.swSub": "Etwa Pumpe oder Heizstab", "s2.hpSub": "Mehr heizen oder sperren", "s2.grpSub": "Geräte zusammenfassen", "s2.grpSug": ({ l }) => `Vorschlag: ${l}`,
+  "s2.looks": "Aussehen", "s2.start": "Startseite", "s2.device": "Alles auf dieser Seite gilt nur auf diesem Gerät.",
+  "s2.zaPart": "Hier fehlt etwas", "s2.zaOn": "Wird aufgezeichnet", "s2.zaOff": "Nicht aufgezeichnet", "s2.andMore": ({ l, n }) => `${l} und ${n} weitere`,
 });
