@@ -25,6 +25,8 @@ MIN_TYPE_DAYS = 3
 KEEP = timedelta(days=400)
 NEED = 14  # compared days one rating takes
 GOOD, FAIR = 10, 20  # up to this many percent beside the forecast; above, it is poor
+BAND_DAYS = 21  # days the band of the forecast is learnt from
+BAND_OUT = 0.1  # share of them left out on each side: about 8 of 10 days lie within
 HIT_PCT = 10  # a day this close counts as a hit
 
 
@@ -53,6 +55,21 @@ def _off(rows: list[dict[str, Any]], key: str) -> float | None:
     """The mean error in percent of what was used; None without any use."""
     total = sum(r["kwh"] for r in rows)
     return round(sum(abs(r[key] - r["kwh"]) for r in rows) / total * 100, 1) if total > 0 else None
+
+
+def _band(rows: list[dict[str, Any]]) -> list[float] | None:
+    """Between how many times the forecast the use lay on the last BAND_DAYS days, without the outer days; None with
+    too few of them."""
+    ratios = sorted(r["kwh"] / r["fc"] for r in rows[-BAND_DAYS:] if r["fc"] > 0)
+    if len(ratios) < BAND_DAYS:
+        return None
+
+    def at(share: float) -> float:
+        i, part = divmod(share * (len(ratios) - 1), 1)
+        low, high = ratios[int(i)], ratios[min(int(i) + 1, len(ratios) - 1)]
+        return round(low + (high - low) * part, 3)
+
+    return [at(BAND_OUT), at(1 - BAND_OUT)]
 
 
 class LoadCourse:
@@ -184,6 +201,8 @@ class LoadCourse:
                 off_kwh=round(sum(abs(r["fc"] - r["kwh"]) for r in last) / NEED, 1),
                 bias_pct=round(sum(r["fc"] - r["kwh"] for r in last) / sum(r["kwh"] for r in last) * 100, 1),
                 hits=sum(1 for r in last if abs(r["fc"] - r["kwh"]) <= r["kwh"] * HIT_PCT / 100))
+        if (band := _band(days)) is not None:
+            out["band"] = band
         if (since := next((r["day"] for r in days if r["fc"] != r["plain"]), None)) is not None:
             out["cold_since"] = since
         if log and (line := log.line(today)) is not None:

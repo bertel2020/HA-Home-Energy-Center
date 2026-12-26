@@ -885,7 +885,7 @@ export default ({ num, kw, hm, hh, money, eur }) => ({
   "lc.title": "Consumption forecast", "lc.row": "How good is the consumption forecast?", "lc.row.off": ({ p }) => `Lately off by ${p} on average`, "lc.row.learning": ({ n, need }) => `${n} of ${need} days compared`,
   "lc.w.good": "Good", "lc.w.fair": "Fair", "lc.w.poor": "Inaccurate", "lc.w.learning": "Still learning",
   "lc.verdict": ({ w, p, kwh }) => `${w}: off by ${p} on average, that is ${kwh} a day.`, "lc.span": ({ n }) => `Last ${n} days.`, "lc.before": ({ n, p }) => `In the ${n} days before it was ${p}.`,
-  "lc.learning": ({ n, need }) => `Still learning: ${n} of ${need} days compared.`, "lc.learningSub": "There is a rating once enough days are compared.",
+  "lc.band": ({ a, b }) => `Tomorrow: ${a} to ${b} kWh. On about 8 of 10 days your use lies within this range.`, "lc.learning": ({ n, need }) => `Still learning: ${n} of ${need} days compared.`, "lc.learningSub": "There is a rating once enough days are compared.",
   "lc.plain": "Without temperature", "lc.plainSub": "it would be off", "lc.bias": "Direction", "lc.even": "Balanced", "lc.low": ({ p }) => `${p} too low`, "lc.high": ({ p }) => `${p} too high`, "lc.biasSub": "expected on average",
   "lc.hits": "Hits", "lc.of": ({ n, all }) => `${n} of ${all}`, "lc.hitsSub": "off by 10 % at most",
   "lc.days": "Expected and used", "lc.daysSub": ({ n }) => `kWh a day, home without the car, last ${n} days`, "lc.used": "Used", "lc.expected": "Expected", "lc.calc": "worked out later", "lc.deg": ({ v }) => `${num(v)} °C`,

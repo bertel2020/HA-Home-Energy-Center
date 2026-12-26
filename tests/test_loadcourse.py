@@ -9,7 +9,7 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.home_energy_center.heating import LoadLog
 from custom_components.home_energy_center.history import async_load_course, build_timeline
-from custom_components.home_energy_center.loadcourse import NEED, LoadCourse
+from custom_components.home_energy_center.loadcourse import BAND_DAYS, NEED, LoadCourse
 
 TZ = ZoneInfo("Europe/Berlin")
 TODAY = date(2026, 12, 11)  # a Friday
@@ -151,6 +151,29 @@ def test_days_worked_out_later_take_the_pick_of_the_evening_before():
     last = _view(course)["days"][-1]
     # Yesterday from the seven days before it, not from seven workdays.
     assert last["day"] == _ago(1).isoformat() and last["fc"] == round(sum(60.0 - 0.6 * k for k in range(2, 9)) / 7, 2)
+
+
+def _said(days, off):
+    """Days of 10 kWh each, forecast so that the use was ``off(k)`` times what was expected."""
+    course = _course(days)
+    for k in range(1, days + 1):
+        course.expect(_ago(k), 10 / off(k), 10.0, now=_ago(k + 1))
+    return course
+
+
+def test_the_band_leaves_out_the_outer_tenths_of_the_last_days():
+    # Used 0.90 to 1.10 times what was expected, in steps of 0.01: a tenth on each side stays outside.
+    band = _view(_said(BAND_DAYS, lambda k: 0.89 + k / 100))["band"]
+    assert abs(band[0] - 0.92) < 0.002 and abs(band[1] - 1.08) < 0.002
+
+
+def test_the_band_takes_only_the_last_days():
+    band = _view(_said(60, lambda k: 1.0 if k <= BAND_DAYS else 3.0))["band"]
+    assert band == [1.0, 1.0]
+
+
+def test_no_band_without_enough_days():
+    assert "band" not in _view(_said(BAND_DAYS - 1, lambda k: 1.0))
 
 
 def test_old_days_are_dropped():

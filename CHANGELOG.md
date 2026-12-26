@@ -217,6 +217,7 @@
   - Neue Einstellung „Außentemperatur“: Ein eigener Sensor am Haus misst, der Wetterdienst sagt voraus. Aus der Langzeitstatistik des Sensors lernt die Prognose sofort aus bis zu 120 Tagen, wie viel mehr Strom kalte Tage brauchen
   - Die Temperatur des Vortags zählt zu 30 % mit, weil ein Haus nur langsam auskühlt
   - Neue Ansicht „Verbrauchsprognose“, zu öffnen über die Zeile unter „Heute und morgen“ oder die Suche: ein Urteil („Gut“, „Mittel“, „Ungenau“) aus den letzten 14 Tagen, Erwartet und Verbraucht der letzten 30 Tage und der Verlauf der Abweichung, mit und ohne Temperatur
+  - Für morgen nennt sie eine Spanne, in der der Verbrauch an etwa 8 von 10 Tagen liegt, gelernt aus den Abweichungen der letzten 21 Tage
   - Dort steht auch, wie die Prognose rechnet, was sie über Kälte gelernt hat und wie weit sie Stunde für Stunde danebenlag; der Hinweis zur Vorschau ist dafür kürzer
   - Jede Prognose wird ab jetzt am Vorabend festgehalten. Bis zu 120 Tage davor sind aus der Langzeitstatistik nachgerechnet und so gekennzeichnet
 - **Prognose des Stromspeichers**: Sie rechnet mit dem, was die Stromspeicher-Automatik vorhat: In den geplanten Stunden fürs Netzladen lädt der Akku aus dem Netz, und solange *Für teure Stunden aufheben* ihn hält, gibt er nichts ab; Ladestand, Netzbezug und Kosten der Vorschau folgen dem

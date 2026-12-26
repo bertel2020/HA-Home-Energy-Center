@@ -72,6 +72,10 @@ export function courseSheet(x) {
   const learning = c.state === "learning", days = c.days.slice(-DAYS), moved = c.cold_since != null;
   const head = `<p class="lcv">${esc(learning ? t("lc.learning", { n: c.n, need: c.need }) : t("lc.verdict", { w: t(`lc.w.${c.state}`), p: pc(c.pct), kwh: kwh(c.off_kwh) }))}</p>`
     + `<p class="sub">${esc(learning ? t("lc.learningSub") : t("lc.span", { n: c.need }) + (c.before_pct == null ? "" : ` ${t("lc.before", { n: c.need, p: pc(c.before_pct) })}`))}</p>`;
+  // Tomorrow as a range: whole kWh, with a decimal in a home that uses little. Nothing if both ends read the same.
+  const ends = c.band && f.load_tomorrow ? c.band.map((x) => x * f.load_tomorrow.kwh) : null;
+  const [lo, hi] = ends ? ends.map((v) => v.toLocaleString(lang, { maximumFractionDigits: ends[1] < 10 ? 1 : 0 })) : [];
+  const band = ends && lo !== hi ? `<p class="lcn">${esc(t("lc.band", { a: lo, b: hi }))}</p>` : "";
   const bias = Math.round(c.bias_pct || 0);
   const figures = learning ? "" : `<div class="stats">${moved ? stat(t("lc.plain"), pc(c.plain_pct), t("lc.plainSub")) : ""}`
     + stat(t("lc.bias"), Math.abs(bias) < 3 ? t("lc.even") : t(bias < 0 ? "lc.low" : "lc.high", { p: pc(Math.abs(bias)) }), t("lc.biasSub"))
@@ -140,7 +144,7 @@ export function courseSheet(x) {
     + [...c.days].reverse().map((d) => `<tr><th scope="row">${esc(date(d.day, lang))}</th><td>${esc(kwh(d.fc))}</td><td>${esc(kwh(d.kwh))}</td><td>${d.kwh > 0 ? esc(pc(Math.abs(d.fc - d.kwh) / d.kwh * 100)) : "–"}</td></tr>`).join("") + "</tbody></table></div>") : "";
   return {
     title: t("lc.title"), ic: "house", col: "accent",
-    body: `<div class="lc">${head}${figures}${first}${second}${how}${dots}${table}</div>`,
+    body: `<div class="lc">${head}${band}${figures}${first}${second}${how}${dots}${table}</div>`,
     acts: x.admin && (!temp || temp.state === "no_forecast") ? [`<button type="button" class="btn" data-act="lcset">${uiIcon("thermo", 18)}${esc(t("lc.setup"))}</button>`] : [],
   };
 }

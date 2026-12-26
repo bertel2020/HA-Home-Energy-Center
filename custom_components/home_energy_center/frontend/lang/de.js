@@ -910,7 +910,7 @@ export default ({ num, kw, hm, hh, h24, money, eur }) => ({
   "lc.title": "Verbrauchsprognose", "lc.row": "Wie gut ist die Verbrauchsprognose?", "lc.row.off": ({ p }) => `Zuletzt im Schnitt ${p} daneben`, "lc.row.learning": ({ n, need }) => `${n} von ${need} Tagen verglichen`,
   "lc.w.good": "Gut", "lc.w.fair": "Mittel", "lc.w.poor": "Ungenau", "lc.w.learning": "Lernt noch",
   "lc.verdict": ({ w, p, kwh }) => `${w}: im Schnitt ${p} daneben, das sind ${kwh} am Tag.`, "lc.span": ({ n }) => `Letzte ${n} Tage.`, "lc.before": ({ n, p }) => `In den ${n} Tagen davor waren es ${p}.`,
-  "lc.learning": ({ n, need }) => `Lernt noch: ${n} von ${need} Tagen verglichen.`, "lc.learningSub": "Eine Bewertung gibt es, sobald genug Tage verglichen sind.",
+  "lc.band": ({ a, b }) => `Morgen: ${a} bis ${b} kWh. An etwa 8 von 10 Tagen liegt der Verbrauch in dieser Spanne.`, "lc.learning": ({ n, need }) => `Lernt noch: ${n} von ${need} Tagen verglichen.`, "lc.learningSub": "Eine Bewertung gibt es, sobald genug Tage verglichen sind.",
   "lc.plain": "Ohne Temperatur", "lc.plainSub": "wäre sie daneben", "lc.bias": "Richtung", "lc.even": "Ausgewogen", "lc.low": ({ p }) => `${p} zu niedrig`, "lc.high": ({ p }) => `${p} zu hoch`, "lc.biasSub": "im Mittel erwartet",
   "lc.hits": "Treffer", "lc.of": ({ n, all }) => `${n} von ${all}`, "lc.hitsSub": "höchstens 10 % daneben",
   "lc.days": "Erwartet und verbraucht", "lc.daysSub": ({ n }) => `kWh am Tag, Haus ohne Auto, letzte ${n} Tage`, "lc.used": "Verbraucht", "lc.expected": "Erwartet", "lc.calc": "nachgerechnet", "lc.deg": ({ v }) => `${num(v)} °C`,
