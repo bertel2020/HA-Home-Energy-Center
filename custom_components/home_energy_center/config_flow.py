@@ -12,7 +12,7 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import entity_registry as er, selector as sel
+from homeassistant.helpers import config_validation as cv, entity_registry as er, selector as sel
 
 from . import gridfee, noxcast, rates
 from .const import (
@@ -42,7 +42,7 @@ from .const import (
     DEFAULT_PRICE_CT, DEFAULT_STALE_MINUTES, DOMAIN, NAME, PRICE_UNITS,
 )
 from .model import SETTING_UNITS, UNIT_FACTORS
-from .roles import all_pv, bank_power, homes, plants, store_powers
+from .roles import all_pv, bank_forecasts, bank_power, homes, plants, store_powers
 
 POWER = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="power"))
 EURO_MONTH = sel.NumberSelector(sel.NumberSelectorConfig(min=0, max=100, step=0.01, unit_of_measurement="€", mode=sel.NumberSelectorMode.BOX))
@@ -76,6 +76,8 @@ ENABLE = sel.EntitySelector(sel.EntitySelectorConfig(domain=["switch", "input_bo
 DISABLE = sel.EntitySelector(sel.EntitySelectorConfig(domain=["button", "input_button"]))
 FAULT = sel.EntitySelector(sel.EntitySelectorConfig(domain=["binary_sensor", "sensor"]))
 SENSOR_MULTI = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", multiple=True))
+# One alone was kept as text before.
+FORECASTS = vol.All(cv.ensure_list, SENSOR_MULTI)
 PHASE_SWITCH = sel.EntitySelector(sel.EntitySelectorConfig(
     domain=["switch", "input_boolean", "select", "input_select", "number", "input_number"]))
 ENERGY = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="energy"))
@@ -169,7 +171,7 @@ def balcony_schema(v: dict[str, Any]) -> vol.Schema:
         **{_opt(ent, v): SETTING_ENTITY for _, ent, _ in BALCONY_SETTINGS},
         _opt(CONF_BALCONY_FAULT, v): FAULT,
         _opt(CONF_BALCONY_TEMP, v): SENSOR,
-        _opt(CONF_BALCONY_FORECAST, v): SENSOR,
+        _opt(CONF_BALCONY_FORECAST, v): FORECASTS,
         _opt(CONF_BALCONY_OUTPUT, v): OUTPUT,
         _opt(CONF_BALCONY_MODE, v): MODE_ENTITY,
         _opt(CONF_BALCONY_SUN, v): SUN_ENTITY,
@@ -348,13 +350,20 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
         errors[CONF_BALCONY_PV] = "required"
     elif data.get(CONF_BALCONY_PV) and data[CONF_BALCONY_PV] in (data.get(CONF_PV_POWER) or []):
         errors[CONF_BALCONY_PV] = "in_pv_list"
-    if data.get(CONF_BALCONY_FORECAST):
-        entry = er.async_get(hass).async_get(data[CONF_BALCONY_FORECAST])
-        if hass.states.get(data[CONF_BALCONY_FORECAST]) is None:
+    told: set[str] = set()
+    for eid in bank_forecasts(data):
+        entry = er.async_get(hass).async_get(eid)
+        if hass.states.get(eid) is None:
             errors[CONF_BALCONY_FORECAST] = "entity_not_found"
         elif entry is None or not entry.config_entry_id or (
                 noxcast.is_noxcast(hass, entry.entity_id) and not noxcast.is_forecast(hass, entry.entity_id)):
             errors[CONF_BALCONY_FORECAST] = "no_forecast_entry"
+        else:
+            # Two sensors of one entry (with Noxcast: of one system) are the same forecast.
+            same = noxcast.system_of(hass, eid) or entry.config_entry_id
+            if same in told:
+                errors.setdefault(CONF_BALCONY_FORECAST, "duplicate")
+            told.add(same)
     if data.get(CONF_BALCONY_OUTPUT):
         st = hass.states.get(data[CONF_BALCONY_OUTPUT])
         if st is not None and not st.attributes.get("restored") and st.attributes.get(ATTR_UNIT_OF_MEASUREMENT) not in UNIT_FACTORS:
@@ -557,11 +566,16 @@ STORE_OWN = (
 )
 
 
+def _held(store: dict[str, Any], key: str) -> list[str]:
+    """What a storage holds in one of these fields."""
+    return bank_forecasts(store) if key == CONF_BALCONY_FORECAST else [store[key]] if store.get(key) else []
+
+
 def _validate_stores(hass: HomeAssistant, data: dict[str, Any], roles: set[str]) -> dict[str, str]:
     """The further home batteries and balcony plants: each checked like the first one; errors as
     ``bat~<id>~<field>`` and ``bk~<id>~<field>``. ``roles`` takes in their power sensors."""
     errors: dict[str, str] = {}
-    taken = {data.get(k) for k in (*STORE_OWN, *METER_KEYS, CONF_HP_BLOCK, CONF_HP_BOOST, CONF_EV_ENABLE, CONF_EV_ENERGY)} | roles
+    taken = {eid for k in STORE_OWN for eid in _held(data, k)} | {data.get(k) for k in (*METER_KEYS, CONF_HP_BLOCK, CONF_HP_BOOST, CONF_EV_ENABLE, CONF_EV_ENERGY)} | roles
     taken |= set(data.get(CONF_SWITCHED) or []) | set((data.get(CONF_CONSUMER_METERS) or {}).values())
     taken |= {(e or {}).get("energy") for e in (data.get(CONF_PV_EXTRAS) or {}).values()}
     for conf_key, prefix, keys, needs in ((CONF_BATTERIES, "bat", BATTERY_KEYS, CONF_BATTERY_POWER), (CONF_BALCONIES, "bk", BALCONY_KEYS, CONF_BALCONY_PV)):
@@ -576,7 +590,7 @@ def _validate_stores(hass: HomeAssistant, data: dict[str, Any], roles: set[str])
             if not own.get(needs):
                 errors[f"{prefix}~{x['id']}~{needs}"] = "required"
             for key in STORE_OWN:
-                if eid := own.get(key):
+                for eid in _held(own, key):
                     if eid in taken:
                         errors.setdefault(f"{prefix}~{x['id']}~{key}", "duplicate")
                     taken.add(eid)

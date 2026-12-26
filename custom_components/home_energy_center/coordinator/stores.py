@@ -40,6 +40,7 @@ def init_bank_state(unit: Any) -> None:
     unit._bank_lock = asyncio.Lock()
     unit._bank_issue = {}  # its note in the repairs, shown now
     unit._bank_fc = None
+    unit._bank_parts = {}  # the same by the forecast it comes from
     unit._bank_fc_read = None
     unit._bank_step = Stepper()
     unit._bank_day = None

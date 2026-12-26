@@ -26,7 +26,7 @@ from homeassistant.util import dt as dt_util
 from .const import CONF_BALCONIES, CONF_BATTERIES, CONF_WALLBOXES
 from .const import (
     CONF_BATTERY_SOC_LIMIT,
-    CONF_BALCONY_CAPACITY, CONF_BALCONY_EFFICIENCY, CONF_BALCONY_FORECAST, CONF_BALCONY_FORECAST_IN, CONF_BALCONY_INVERT, CONF_BALCONY_MAX_DISCHARGE, CONF_BALCONY_MAX_SOC, CONF_BALCONY_PV, CONF_BALCONY_RESERVE, CONF_BALCONY_SOC,
+    CONF_BALCONY_CAPACITY, CONF_BALCONY_EFFICIENCY, CONF_BALCONY_FORECAST_IN, CONF_BALCONY_INVERT, CONF_BALCONY_MAX_DISCHARGE, CONF_BALCONY_MAX_SOC, CONF_BALCONY_PV, CONF_BALCONY_RESERVE, CONF_BALCONY_SOC,
     CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_CONSUMER_METERS, CONF_EV_POWER,
     CONF_EV_ENERGY, CONF_EV_SOC, CONF_EV_WEATHER, CONF_OUTDOOR_TEMP, CONF_FORECAST_SOURCES, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE_ENTITY,
     CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY, CONF_PV_EXTRAS,
@@ -39,7 +39,7 @@ from .homecontrol import Car, Device, allocate
 from .loadcourse import MIN_TYPE_DAYS, PROFILE_DAYS, TYPE_WINDOW, LoadCourse, plain_days, profile_days
 from .model import GUARD_WARNINGS, Cell, Inputs, Snapshot, compute
 from .planner import Store, simulate_battery, simulate_pool, to_celsius
-from .roles import all_pv, bank_power, bank_pv, direct_pv, homes, plants, store_powers
+from .roles import all_pv, bank_forecasts, bank_power, bank_pv, direct_pv, homes, plants, store_powers
 from .prices import cheapest_window, hourly_prices, quarter_prices
 from .rates import RateAt
 from .snow import THAW_C, snowed_in, without
@@ -1323,8 +1323,8 @@ async def _async_solar_forecast(hass: HomeAssistant, sources: list[str]) -> Seri
     return total
 
 
-def bank_forecast_added(hass: HomeAssistant, conf: dict[str, Any], sources: list[str], plant: dict[str, Any] | None = None) -> bool:
-    """Whether a balcony plant's forecast (``plant``: its settings, else the first one's) comes on top of the chosen sources.
+def bank_forecast_added(hass: HomeAssistant, conf: dict[str, Any], sources: list[str], plant: dict[str, Any] | None = None) -> list[str]:
+    """Which of a balcony plant's forecasts (``plant``: its settings, else the first one's) come on top of the chosen sources.
 
     An entry that is a source counts already. Beside other sources it takes a word from the user
     (many forecasts are set up for the whole house). Without any it is the forecast of a house that
@@ -1332,13 +1332,18 @@ def bank_forecast_added(hass: HomeAssistant, conf: dict[str, Any], sources: list
     part for the whole.
     """
     plant = plant if plant is not None else conf
-    eid = plant.get(CONF_BALCONY_FORECAST)
-    entry = er.async_get(hass).async_get(eid) if eid and plant.get(CONF_BALCONY_PV) else None
-    if entry is None or not entry.config_entry_id or entry.config_entry_id in sources:
-        return False
+    if not plant.get(CONF_BALCONY_PV):
+        return []
     if sources:
-        return plant.get(CONF_BALCONY_FORECAST_IN) == "own"
-    return not conf.get(CONF_PV_POWER) and all(x.get(CONF_BALCONY_FORECAST) for x in plants(conf) if x.get(CONF_BALCONY_PV))
+        added = plant.get(CONF_BALCONY_FORECAST_IN) == "own"
+    else:
+        added = not conf.get(CONF_PV_POWER) and all(bank_forecasts(x) for x in plants(conf) if x.get(CONF_BALCONY_PV))
+    if not added:
+        return []
+    registry = er.async_get(hass)
+    # Sorted: the order they were ticked in is no other source.
+    return sorted(eid for eid in bank_forecasts(plant)
+                  if (entry := registry.async_get(eid)) and entry.config_entry_id and entry.config_entry_id not in sources)
 
 
 async def async_planned_forecast(hass: HomeAssistant, coordinator: Any) -> tuple[Series, Series | None, list[str]]:
@@ -1351,10 +1356,11 @@ async def async_planned_forecast(hass: HomeAssistant, coordinator: Any) -> tuple
         bank = await plant.async_bank_forecast()
         if plant is coordinator:
             first = bank
-        if bank_forecast_added(hass, conf, chosen, plant.conf):
-            for t, wh in (bank or {}).items():
+        added = bank_forecast_added(hass, conf, chosen, plant.conf)
+        for eid in added:
+            for t, wh in plant._bank_parts.get(eid, {}).items():
                 total[t] = total.get(t, 0.0) + wh
-            sources = [*sources, plant.conf[CONF_BALCONY_FORECAST]]
+        sources = [*sources, *added]
     return total, first, sources
 
 

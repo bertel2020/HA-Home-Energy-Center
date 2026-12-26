@@ -13,13 +13,13 @@ from homeassistant.util import dt as dt_util
 
 from ..const import (
     DEFAULT_BATTERY_RESERVE, CONF_NAMES, BANK_FORECAST_S, BANK_SHARE, CONF_BALCONY_CAPACITY, CONF_BALCONY_EFFICIENCY,
-    CONF_BALCONY_FAULT, CONF_BALCONY_FORECAST, CONF_BALCONY_MAX_DISCHARGE, CONF_BALCONY_MAX_SOC, CONF_BALCONY_MODE, CONF_BALCONY_OUTPUT,
+    CONF_BALCONY_FAULT, CONF_BALCONY_MAX_DISCHARGE, CONF_BALCONY_MAX_SOC, CONF_BALCONY_MODE, CONF_BALCONY_OUTPUT,
     CONF_BALCONY_PV, CONF_BALCONY_RESERVE, CONF_EV_POWER, CONF_PV_POWER, CONF_BALCONY_SOC, CONF_BALCONY_SUN, CONF_BALCONY_TEMP,
 )
 from ..bank import BankHour, control_option, decide as bank_decide, full_level, let_go_option, offer, plan_day, plan_rows, share_need
 from .. import notes, noxcast
 from ..history import async_entry_forecast
-from ..roles import bank_power
+from ..roles import bank_forecasts, bank_power
 from ..planner import hours_until_reserve
 from ..model import to_watts
 from .common import _LOGGER
@@ -73,24 +73,35 @@ class BalconyMixin:
         return float(value) if value else None
 
     async def async_bank_forecast(self) -> dict[Any, float] | None:
-        """The forecast of the balcony modules (Wh per hour), read again once it is older than BANK_FORECAST_S."""
-        eid = self.conf.get(CONF_BALCONY_FORECAST)
+        """The forecast of the balcony modules (Wh per hour), all chosen ones added up; read again once it
+        is older than BANK_FORECAST_S."""
+        chosen = bank_forecasts(self.conf)
         mono = time.monotonic()
-        if not eid or not self.conf.get(CONF_BALCONY_PV):
-            self._bank_fc = None
+        if not chosen or not self.conf.get(CONF_BALCONY_PV):
+            self._bank_fc, self._bank_parts = None, {}
             return None
         if self._bank_fc_read is not None and mono - self._bank_fc_read < BANK_FORECAST_S:
             return self._bank_fc
-        if noxcast.is_noxcast(self.hass, eid):
-            # One Noxcast entry holds all systems, its sum would count the roof too: read this system's hours.
-            own = noxcast.system_forecast(self.hass, eid)
-            if own is None:  # not there yet, after a restart: keep what is known and look again next time
-                return self._bank_fc
-            self._bank_fc, self._bank_fc_read = own, mono
-            return own
-        self._bank_fc_read = mono
-        entry = er.async_get(self.hass).async_get(eid)
-        self._bank_fc = await async_entry_forecast(self.hass, entry.config_entry_id) if entry and entry.config_entry_id else None
+        parts: dict[str, dict[Any, float]] = {}
+        settled = True
+        for eid in chosen:
+            if noxcast.is_noxcast(self.hass, eid):
+                # One Noxcast entry holds all systems, its sum would count the roof too: read this system's hours.
+                own = noxcast.system_forecast(self.hass, eid)
+                if own is None:  # not there yet, after a restart: keep what is known and look again next time
+                    own, settled = self._bank_parts.get(eid), False
+            else:
+                entry = er.async_get(self.hass).async_get(eid)
+                own = await async_entry_forecast(self.hass, entry.config_entry_id) if entry and entry.config_entry_id else None
+            if own is not None:
+                parts[eid] = own
+        total: dict[Any, float] = {}
+        for own in parts.values():
+            for t, wh in own.items():
+                total[t] = total.get(t, 0.0) + wh
+        self._bank_fc, self._bank_parts = total if parts else None, parts
+        if settled:
+            self._bank_fc_read = mono
         return self._bank_fc
 
     def _bank_hours(self, now: Any) -> list[BankHour]:
@@ -440,7 +451,7 @@ class BalconyMixin:
         mode = self._state(c.get(CONF_BALCONY_MODE))
         state: dict[str, Any] = {
             "pv_w": pv, "real_w": inp.bank, "out_max_w": out_max, "missing": missing,
-            "forecast": bool(self._bank_fc), "has_forecast": bool(c.get(CONF_BALCONY_FORECAST)),
+            "forecast": bool(self._bank_fc), "has_forecast": bool(bank_forecasts(c)),
             "mode": mode.state if mode is not None else None, "output_id": c.get(CONF_BALCONY_OUTPUT),
         }
         if missing:

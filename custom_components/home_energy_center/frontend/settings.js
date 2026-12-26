@@ -120,6 +120,8 @@ const flatten = (config) => {
     if (list?.length) out[`${kind}_list`] = list.map((u) => u.id);
     for (const { id, ...u } of list || []) for (const [k, v] of Object.entries(u)) out[unitKey(id, k)] = structuredClone(v);
   }
+  // One forecast alone was kept as text before.
+  for (const [k, v] of Object.entries(out)) if (/(^|~)balcony_forecast$/.test(k) && typeof v === "string") out[k] = [v];
   if (wallboxes?.length) out.wb_list = wallboxes.map((b) => b.id);
   for (const { id, ...x } of wallboxes || []) for (const [k, v] of Object.entries(x)) out[wbKey(id, k)] = structuredClone(v);
   for (const [id, x] of Object.entries(switches || {})) for (const [field, v] of Object.entries(x)) out[swField(field, id).k] = v;
@@ -459,8 +461,8 @@ const FIELDS = Object.fromEntries(SECTIONS.flatMap((s) => s.fields.filter((f) =>
 
 // Not an entity but entries of forecast integrations: its tile and dialog are in forecast.js.
 FIELDS.forecast_sources = { k: "forecast_sources", multi: true, section: "forecast" };
-// The forecast of the balcony modules is one entity, picked in the same style (tile "forecast|bank").
-FIELDS.balcony_forecast = { k: "balcony_forecast", kind: "fcast", section: "forecast", when: "balcony_pv" };
+// The forecasts of the balcony modules are an entity each, picked in the same style (tile "forecast|bank").
+FIELDS.balcony_forecast = { k: "balcony_forecast", kind: "fcast", multi: true, section: "forecast", when: "balcony_pv" };
 FIELDS.balcony_forecast_in = { k: "balcony_forecast_in", t: "seg", opts: ["own", "total"], section: "forecast", when: "balcony_forecast" };
 // The switch a device gets for its task (devices.js): picked here, kept in switched.
 FIELDS.dv_switch = { k: "dv_switch", tk: "swx_switch", kind: "onoff", section: "loads" };
@@ -2346,7 +2348,7 @@ export class SettingsView {
     }
     if (t.dataset.zaentry) { this._set(t.dataset.zaentry, t.value); this.render(); this.host.querySelector(`[data-zaentry="${t.dataset.zaentry}"]`)?.focus(); return; }
     if (t.dataset.fcb != null) {
-      this.forecast.pickBank(t.dataset.fcb);
+      this.forecast.toggleBank(t.dataset.fcb, t.checked);
       this.render();
       this.modal.querySelector(`[data-fcb="${CSS.escape(t.dataset.fcb)}"]`)?.focus({ preventScroll: true });
       return;
@@ -2489,7 +2491,7 @@ export class SettingsView {
       .map(([id, pv]) => [id, pv.filter((x) => pvs.includes(x))]).filter(([, pv]) => pv.length && pv.length < pvs.length));
     if (Object.keys(covers).length) out.forecast_of = covers;
     if (!(this.draft.consumers || []).includes(out.hp_device) || !(out.hp_boost || out.hp_block)) delete out.hp_device;
-    if (!out.balcony_forecast) delete out.balcony_forecast_in;
+    if (!out.balcony_forecast?.length) delete out.balcony_forecast_in;
     const extras = {}, strings = [];
     const banked = new Set([null, ...this._units("bk")].map((id) => this._as(id, () => this.draft.balcony_power && this.draft.balcony_pv)));
     for (const id of [...(this.draft.pv_power || []), ...this._plantPvs()]) {

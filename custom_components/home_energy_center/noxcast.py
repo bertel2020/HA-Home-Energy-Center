@@ -49,6 +49,12 @@ def is_forecast(hass: HomeAssistant, entity_id: str) -> bool:
     return entry is not None and _owner(entry.unique_id) is not None
 
 
+def system_of(hass: HomeAssistant, entity_id: str) -> str | None:
+    """What tells one system's forecast from another's; None for an entity that is no forecast of Noxcast."""
+    entry = _entry_of(hass, entity_id)
+    return _owner(entry.unique_id) if entry else None
+
+
 def _live(hass: HomeAssistant, unique_id: str) -> State | None:
     entity_id = er.async_get(hass).async_get_entity_id("sensor", PLATFORM, unique_id)
     state = hass.states.get(entity_id) if entity_id else None

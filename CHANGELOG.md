@@ -14,6 +14,8 @@
   - Die Suche findet auch „Darstellung“, „Zeitarchiv“ und „Hilfe und Info“
   - Neue Seite „Prognose“: welche Solarprognose zu welcher Anlage gehört und was sie zusammen für morgen erwarten, dazu Wetter, Feiertage und CO₂
   - Die Prognose der Balkonmodule kommt auf Wunsch zur Summe dazu; ohne Angabe wird wie bisher nichts addiert, und die Seite fragt nach
+  - Auch das Balkonkraftwerk nimmt jetzt mehrere Prognosen, etwa je eine für Ost und West; sie werden addiert, und bei verschiedenen Quellen warnt der Dialog vor doppelter Zählung
+  - Die Dialoge für Dach und Balkonkraftwerk sind gleich aufgebaut; bei Noxcast steht dabei, was jede Anlage beiträgt, und „Heute noch“ gibt es in beiden
   - „Verbraucher“, „Geräte schalten“ und „Startfenster“ sind eine Seite „Geräte“: jedes Gerät steht einmal da, mit seiner Aufgabe; alte Adressen und Einstellungen gelten weiter
   - Neu: „Reihenfolge bei Überschuss“ zeigt und ändert, wer den Sonnenstrom zuerst bekommt; sie ersetzt „Vorrang vor dem Auto“
   - Die Schalter der Automatiken für Stromspeicher, Balkonspeicher, Geräte und Wärmepumpe stehen auch in den Einstellungen

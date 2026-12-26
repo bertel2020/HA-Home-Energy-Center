@@ -7,12 +7,18 @@ from __future__ import annotations
 
 from typing import Any
 
-from .const import CONF_BALCONIES, CONF_BALCONY_POWER, CONF_BALCONY_PV, CONF_BATTERIES, CONF_BATTERY_POWER, CONF_NAMES, CONF_PV_POWER
+from .const import CONF_BALCONIES, CONF_BALCONY_FORECAST, CONF_BALCONY_POWER, CONF_BALCONY_PV, CONF_BATTERIES, CONF_BATTERY_POWER, CONF_NAMES, CONF_PV_POWER
 
 
 def plants(conf: dict[str, Any]) -> list[dict[str, Any]]:
     """The settings of every balcony plant: the first one's are the flat keys, then the further ones."""
     return [conf, *(conf.get(CONF_BALCONIES) or [])]
+
+
+def bank_forecasts(plant: dict[str, Any]) -> list[str]:
+    """The forecasts of one balcony plant's modules, an entity each; one alone was kept as text before."""
+    value = plant.get(CONF_BALCONY_FORECAST) or []
+    return [value] if isinstance(value, str) else list(value)
 
 
 def homes(conf: dict[str, Any]) -> list[dict[str, Any]]:
