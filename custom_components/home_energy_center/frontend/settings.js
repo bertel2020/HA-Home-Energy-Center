@@ -855,7 +855,7 @@ export class SettingsView {
   // The automations' switches: they take effect at once, also in the panel, and wait for no saving.
   _autos(...keys) {
     const t = this.t, on = this.ctx.autos(this._wbCtx);
-    return keys.filter((k) => on[k] != null).map((k) => `<div class="st-auto"><span id="au-${k}">${esc(t(`set.auto.${k}`))}<small>${esc(t(`set.auto.${k}.${on[k] ? "on" : "off"}`))}</small></span><button type="button" class="sw" role="switch" aria-checked="${!!on[k]}" data-auto="${k}" aria-labelledby="au-${k}"><i></i></button></div>`).join("");
+    return keys.filter((k) => on[k] != null).map((k) => `<div class="st-auto"><span id="au-${k}">${esc(t(`set.auto.${k}`))}<small>${esc(t(`set.auto.${k}.${!on[k] ? "off" : k === "devices" && this.devices.orderShown() ? "onOrder" : "on"}`))}</small></span><button type="button" class="sw" role="switch" aria-checked="${!!on[k]}" data-auto="${k}" aria-labelledby="au-${k}"><i></i></button></div>`).join("");
   }
 
   // The error of a field in words.
