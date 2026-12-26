@@ -3,14 +3,15 @@
 Each day keeps what the forecast said the evening before and what the house used (without the car).
 For the days before this was recorded, the forecast is worked out as it would have been made then,
 with the temperature measured that day; the view tells the two apart. From both come the rating,
-the course of the error and what the outside temperature brings.
+the course of the error and what the outside temperature brings. The same days decide what the
+forecast is made from: earlier days of the same kind, or simply the last days, where those came closer.
 
 Pure Python, unit-tested; the coordinator stores the data.
 """
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from datetime import date, timedelta
 from typing import Any
 
@@ -32,18 +33,19 @@ def plain_days(today: date) -> list[date]:
     return [today - timedelta(days=k) for k in range(1, PROFILE_DAYS + 1)]
 
 
-def profile_days(today: date, workday: dict[date, bool], have: Collection[date]) -> dict[date, list[date]]:
+def profile_days(today: date, workday: dict[date, bool], have: Collection[date],
+                 by_kind: bool = True) -> dict[date, list[date]]:
     """Which earlier days make the load profile of today and of tomorrow.
 
     ``workday``: True for a workday, False for a weekend day or holiday. A day takes the most recent days
-    of its kind that have data (``have``); with too few of them it takes the plain last days.
+    of its kind that have data (``have``); with too few of them, or without ``by_kind`` (see ``LoadCourse.pick``), it takes the plain last days.
     """
     out: dict[date, list[date]] = {}
     for day in (today, today + timedelta(days=1)):
         kind = workday.get(day)
         same = [d for k in range(1, TYPE_WINDOW + 1)
                 if (d := today - timedelta(days=k)) in have and kind is not None and workday.get(d) == kind]
-        out[day] = same[:TYPE_DAYS] if len(same) >= MIN_TYPE_DAYS else plain_days(today)
+        out[day] = same[:TYPE_DAYS] if by_kind and len(same) >= MIN_TYPE_DAYS else plain_days(today)
     return out
 
 
@@ -100,20 +102,58 @@ class LoadCourse:
         """The measured days without a forecast yet, oldest first."""
         return [date.fromisoformat(k) for k in sorted(self.kwh) if k < today.isoformat() and k not in self.said and k not in self.calc]
 
+    def _guess(self, day: date, workday: dict[date, bool], have: set[date], log: LoadLog | None,
+               by_kind: bool) -> list[float] | None:
+        """[forecast, without temperature] for a past day from the days before it; None with too few of them."""
+        days = [d for d in profile_days(day, workday, have, by_kind)[day] if d in have]
+        if len(days) < MIN_TYPE_DAYS:
+            return None
+        plain = sum(self.kwh[d.isoformat()] for d in days) / len(days)
+        row = log.rows.get(day.isoformat()) if log else None
+        shift = log.shifts(day, days, {day: row[0]}).get(day, 0.0) if log and row else 0.0
+        return [round(plain * scale(plain * 1000, shift), 2), round(plain, 2)]
+
+    def pick(self, today: date, workday: dict[date, bool], log: LoadLog | None,
+             memo: dict[tuple[date, bool], list[float] | None] | None = None) -> dict[str, Any] | None:
+        """Whether the forecasts made on ``today`` take the days of the same kind or the plain last days:
+        what came closer on the last NEED days before it. A weekly rhythm speaks for the kind of day, a use
+        that changes fast for the last days. None without enough days to compare: then the kind of day.
+
+        ``memo`` keeps the days worked out, for picks of several days.
+        """
+        log, memo = log if self.source else None, {} if memo is None else memo
+        have = {date.fromisoformat(k) for k in self.kwh}
+        rows: list[dict[str, Any]] = []
+        for day in (today - timedelta(days=k) for k in range(1, TYPE_WINDOW + 1)):
+            if day not in have:
+                continue
+            for by_kind in (True, False):
+                if (day, by_kind) not in memo:
+                    memo[day, by_kind] = self._guess(day, workday, have, log, by_kind)
+            kind, plain = memo[day, True], memo[day, False]
+            if kind and plain:
+                rows.append({"kwh": self.kwh[day.isoformat()], "kind": kind[0], "plain": plain[0]})
+            if len(rows) == NEED:
+                break
+        if len(rows) < NEED or (kind_pct := _off(rows, "kind")) is None or (plain_pct := _off(rows, "plain")) is None:
+            return None
+        return {"by_kind": kind_pct <= plain_pct, "kind_pct": kind_pct, "plain_pct": plain_pct, "n": NEED}
+
+    def picked(self, days: Iterable[date], workday: dict[date, bool], log: LoadLog | None) -> dict[date, bool]:
+        """Per day whether its forecast took the days of the same kind, as picked the evening before."""
+        memo: dict[tuple[date, bool], list[float] | None] = {}
+        return {day: pick["by_kind"] if (pick := self.pick(day - timedelta(days=1), workday, log, memo)) else True for day in days}
+
     def _work_out(self, today: date, workday: dict[date, bool], log: LoadLog | None) -> dict[str, list[float]]:
         """The forecast of the open days, each from the days before it. Kept once its temperature is settled."""
         have = {date.fromisoformat(k) for k in self.kwh}
         out: dict[str, list[float]] = {}
-        for day in self.open_days(today):
-            days = [d for d in profile_days(day, workday, have)[day] if d in have]
-            if len(days) < MIN_TYPE_DAYS:
+        for day, by_kind in self.picked(self.open_days(today), workday, log).items():
+            if (guess := self._guess(day, workday, have, log, by_kind)) is None:
                 continue
             key = day.isoformat()
-            plain = sum(self.kwh[d.isoformat()] for d in days) / len(days)
-            row = log.rows.get(key) if log else None
-            shift = log.shifts(day, days, {day: row[0]}).get(day, 0.0) if log and row else 0.0
-            out[key] = [round(plain * scale(plain * 1000, shift), 2), round(plain, 2)]
-            if log is None or row or day in log.gone:
+            out[key] = guess
+            if log is None or key in log.rows or day in log.gone:
                 self.calc[key] = out[key]
         return out
 

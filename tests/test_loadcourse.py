@@ -108,6 +108,51 @@ def test_a_day_whose_temperature_is_still_missing_is_not_kept():
     assert len(course.data()["calc"]) == 27
 
 
+def _kinds():
+    return {_ago(k): _ago(k).weekday() < 5 for k in range(-1, 200)}
+
+
+def _weekly(k):
+    return 10.0 if _ago(k).weekday() < 5 else 20.0
+
+
+def test_the_kind_of_day_is_picked_where_the_week_has_a_rhythm():
+    pick = _course(60, _weekly).pick(TODAY, _kinds(), None)
+    assert pick["by_kind"] is True and pick["n"] == NEED
+    assert pick["kind_pct"] == 0.0 < pick["plain_pct"]
+
+
+def test_the_last_days_are_picked_where_the_use_changes_fast():
+    # Every day alike, but more from week to week: weekends from four weeks ago are out of date.
+    pick = _course(60, lambda k: 40.0 - 0.6 * k).pick(TODAY, _kinds(), None)
+    assert pick["by_kind"] is False and pick["plain_pct"] < pick["kind_pct"]
+
+
+def test_the_kind_of_day_stays_without_enough_days_or_a_difference():
+    assert _course(12).pick(TODAY, _kinds(), None) is None
+    assert _course(60).pick(TODAY, _kinds(), None)["by_kind"] is True  # both the same
+
+
+def test_the_pick_counts_the_temperature():
+    log, course = LoadLog(), LoadCourse()
+    for k in range(1, 100):
+        temp = float((k * 5) % 9)
+        before = float(((k + 1) * 5) % 9)
+        kwh = 10 + 0.3 * _weekly(k) + 2 * (12 - 0.7 * temp - 0.3 * before)
+        log.add(_ago(k), temp, kwh)
+        course.measure(_ago(k), kwh)
+    bare = course.pick(TODAY, _kinds(), log)
+    course.use("weather.home")
+    assert course.pick(TODAY, _kinds(), log)["kind_pct"] < bare["kind_pct"]
+
+
+def test_days_worked_out_later_take_the_pick_of_the_evening_before():
+    course = _course(80, lambda k: 60.0 - 0.6 * k)
+    last = _view(course)["days"][-1]
+    # Yesterday from the seven days before it, not from seven workdays.
+    assert last["day"] == _ago(1).isoformat() and last["fc"] == round(sum(60.0 - 0.6 * k for k in range(2, 9)) / 7, 2)
+
+
 def test_old_days_are_dropped():
     course = LoadCourse({"kwh": {"2025-01-01": 9.0}, "said": {"2025-01-01": [9.0, 9.0]}, "calc": {"2025-01-01": [9.0, 9.0]}})
     assert course.prune(TODAY) and course.data()["kwh"] == course.data()["said"] == course.data()["calc"] == {}

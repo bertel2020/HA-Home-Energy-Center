@@ -321,6 +321,7 @@ def build_timeline(
     workday: dict[date, bool] | None = None,
     more: dict[str, dict[str, Any]] | None = None,
     load_log: LoadLog | None = None,
+    by_kind: dict[date, bool] | None = None,
 ) -> dict[str, Any]:
     """Assemble yesterday, today and tomorrow hour by hour.
 
@@ -414,7 +415,7 @@ def build_timeline(
 
     prof_plain = merged(plain)
     hits = load_hits({d: {h: q["load"] / q["n"] for h, q in hours.items()} for d, hours in daily.items()},
-                     workday, today.date(), load_log) if workday is not None else None
+                     workday, today.date(), load_log, by_kind) if workday is not None else None
     profs = {day: merged(days) for day, days in (profiles or {}).items()}
 
     def prof_of(day: date) -> dict[int, dict[str, Any]]:
@@ -691,16 +692,16 @@ def build_timeline(
 
 
 def load_hits(load: dict[date, dict[int, float]], workday: dict[date, bool], today: date,
-              log: LoadLog | None = None) -> dict[str, Any] | None:
+              log: LoadLog | None = None, by_kind: dict[date, bool] | None = None) -> dict[str, Any] | None:
     """How close the load forecast came on the last HIT_DAYS days, made as it would have been made
     the day before them, by the kind of day and as the plain mean of the last days.
 
     ``load``: the house without the car per day and local hour (W). Only full days count, without
     planned appliance runs. None without three such days.
     ``*_pct`` compares the days' sums, ``*_hour_pct`` every hour: a sum can fit although the
-    load came at another time, and battery and car are planned by the hour. ``log``: the days'
-    temperatures; with them ``temp_*`` is the forecast by the kind of day moved by the temperature, with what
-    was learnt by then and the temperature measured that day. Left out while nothing was learnt.
+    load came at another time, and battery and car are planned by the hour. ``fc_*`` is the
+    forecast itself: from the days picked then (``by_kind``: per day whether those of the same kind; see
+    ``LoadCourse.picked``), moved by the temperature measured that day (``log``) with what was learnt by then.
     """
     full = {d for d, hours in load.items() if len(hours) >= 20}
 
@@ -712,29 +713,28 @@ def load_hits(load: dict[date, dict[int, float]], workday: dict[date, bool], tod
         return {h: sum(v) / len(v) for h, v in out.items()}
 
     rows = []
-    hour_off = {"typed": 0.0, "plain": 0.0, "temp": 0.0}  # kWh beside the forecast, hour by hour
-    moved = False
+    hour_off = {"typed": 0.0, "plain": 0.0, "fc": 0.0}  # kWh beside the forecast, hour by hour
     for k in range(HIT_DAYS, 0, -1):
         day = today - timedelta(days=k)
         if day not in full:
             continue
         before = {d for d in full if d < day}
-        days = profile_days(day, workday, before)[day]
-        typed, plain = guess(days), guess([d for d in plain_days(day) if d in before])
+        same, last = profile_days(day, workday, before)[day], [d for d in plain_days(day) if d in before]
+        typed, plain = guess(same), guess(last)
+        days, base = (same, typed) if (by_kind or {}).get(day, True) else (last, plain)
         row = log.rows.get(day.isoformat()) if log is not None else None
         shift = log.shifts(day, days, {day: row[0]}).get(day) if row else None
-        moved = moved or shift is not None
-        factor = scale(sum(typed.values()), shift or 0.0)
-        temp = {h: w * factor for h, w in typed.items()}
+        factor = scale(sum(base.values()), shift or 0.0)
+        fc = {h: w * factor for h, w in base.items()}
         hours = [h for h in load[day] if h in typed and h in plain]
         if len(hours) < 20:
             continue
         actual = sum(load[day][h] for h in hours) / 1000
-        for key, guessed in (("typed", typed), ("plain", plain), ("temp", temp)):
+        for key, guessed in (("typed", typed), ("plain", plain), ("fc", fc)):
             hour_off[key] += sum(abs(guessed[h] - load[day][h]) for h in hours) / 1000
         rows.append({"day": day.isoformat(), "kwh": round(actual, 2), "typed_kwh": round(sum(typed[h] for h in hours) / 1000, 2),
                      "plain_kwh": round(sum(plain[h] for h in hours) / 1000, 2),
-                     **({"temp_kwh": round(sum(temp[h] for h in hours) / 1000, 2)} if log is not None else {}), "free": not workday.get(day, day.weekday() < 5)})
+                     "fc_kwh": round(sum(fc[h] for h in hours) / 1000, 2), "free": not workday.get(day, day.weekday() < 5)})
     total = sum(r["kwh"] for r in rows)
     if len(rows) < MIN_TYPE_DAYS or total <= 0:
         return None
@@ -742,9 +742,8 @@ def load_hits(load: dict[date, dict[int, float]], workday: dict[date, bool], tod
     def off(key: str) -> float:
         return round(sum(abs(r[key] - r["kwh"]) for r in rows) / total * 100, 1)
 
-    return {"days": rows, "typed_pct": off("typed_kwh"), "plain_pct": off("plain_kwh"),
-            **({"temp_pct": off("temp_kwh")} if moved else {}),
-            **{f"{key}_hour_pct": round(kwh / total * 100, 1) for key, kwh in hour_off.items() if moved or key != "temp"}}
+    return {"days": rows, "typed_pct": off("typed_kwh"), "plain_pct": off("plain_kwh"), "fc_pct": off("fc_kwh"),
+            **{f"{key}_hour_pct": round(kwh / total * 100, 1) for key, kwh in hour_off.items()}}
 
 
 def _profile_info(profiles: dict[date, list[date]] | None, workday: dict[date, bool] | None, day: date,
@@ -1619,10 +1618,13 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     current = now.astimezone(dt_util.UTC).replace(minute=0, second=0, microsecond=0)
     price_at = price_function(coordinator, means, listed)
     soc_now, bank_soc_now = (coordinator.inputs.battery_soc, coordinator.inputs.bank_soc) if coordinator.inputs else (None, None)
-    # Workdays and weekends make their own load profile, once there are enough of each.
+    # Workdays and weekends make their own load profile, once there are enough of each and unless the
+    # plain last days came closer lately. That check looks back twice as far as a profile.
     day0 = today.astimezone(tz).date()
-    workday = await coordinator.async_workdays([day0 + timedelta(days=k) for k in range(-TYPE_WINDOW - HIT_DAYS, 2)])
-    profiles = profile_days(day0, workday, days_with_data(means.get(conf.get(CONF_GRID_POWER) or ""), tz))
+    workday = await coordinator.async_workdays([day0 + timedelta(days=k) for k in range(-2 * TYPE_WINDOW - HIT_DAYS - 1, 2)])
+    pick, by_kind = _pick_days(coordinator, day0, workday)
+    profiles = profile_days(day0, workday, days_with_data(means.get(conf.get(CONF_GRID_POWER) or ""), tz),
+                            pick is None or pick["by_kind"])
     shift = await async_temperature_shift(hass, coordinator, means, now, tz, profiles)
     args = (coordinator.settings(), means, forecast, now, tz, price_at, coordinator.feed_in_function(), soc_now, bank_soc_now,
             bank_fc, snow, shift, coordinator.cars_sun(), coordinator.bat_first(),
@@ -1631,7 +1633,8 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     more = coordinator.stores_ahead()
     result = build_timeline(*args, appliances=runs, bat_hold=bat_hold, bat_charge=bat_charge,
                             bank_first=coordinator.bank_first(), profiles=profiles, workday=workday, more=more,
-                            load_log=getattr(coordinator, "load_log", None))
+                            load_log=getattr(coordinator, "load_log", None), by_kind=by_kind)
+    result["forecast"]["profile_pick"] = pick
     if runs:
         # The sun the car and the appliances plan with stays the sun before any appliance run:
         # the car comes first, and each appliance takes its share of it while it plans.
@@ -1733,6 +1736,16 @@ def _house_kwh(conf: dict[str, Any], means: dict[str, Series], day: date, tz: tz
     return sum(vals) / 1000 if len(vals) >= 23 else None
 
 
+def _pick_days(coordinator: Any, today: date, workday: dict[date, bool]) -> tuple[dict[str, Any] | None, dict[date, bool]]:
+    """Which earlier days the load forecast takes now (see ``LoadCourse.pick``) and took on the last HIT_DAYS days."""
+    course: LoadCourse | None = getattr(coordinator, "load_course", None)
+    if course is None:
+        return None, {}
+    log = getattr(coordinator, "load_log", None)
+    return (course.pick(today, workday, log),
+            course.picked([today - timedelta(days=k) for k in range(1, HIT_DAYS + 1)], workday, log))
+
+
 async def async_load_course(hass: HomeAssistant, coordinator: Any, means: dict[str, Series], now: datetime, tz: tzinfo,
                             tomorrow: dict[str, float] | None) -> dict[str, Any] | None:
     """Note what the load forecast says of ``tomorrow`` and what the finished days used, and rate it.
@@ -1775,7 +1788,8 @@ async def async_load_course(hass: HomeAssistant, coordinator: Any, means: dict[s
         if tomorrow:
             changed = course.expect(today + timedelta(days=1), tomorrow["kwh"], tomorrow["plain_kwh"], today) or changed
         todo, kept = course.open_days(today), len(course.calc)
-        first = (todo[0] if todo else today) - timedelta(days=TYPE_WINDOW)
+        # Each open day is set against the days before it, and so are the days its pick compares.
+        first = (todo[0] if todo else today) - timedelta(days=2 * TYPE_WINDOW + 1)
         workday = await coordinator.async_workdays([first + timedelta(days=k) for k in range((today - first).days)]) if todo else {}
         view = course.view(today, workday, log)
         if changed or len(course.calc) != kept:

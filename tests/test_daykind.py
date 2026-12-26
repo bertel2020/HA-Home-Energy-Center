@@ -48,6 +48,12 @@ def test_too_few_days_of_a_kind_keep_the_plain_mean():
     assert len(days[FRIDAY]) == 6  # six workdays among the eight days
 
 
+def test_the_plain_days_where_they_came_closer():
+    kinds = _kinds(FRIDAY - timedelta(days=28), FRIDAY + timedelta(days=1))
+    days = profile_days(FRIDAY, kinds, set(kinds), by_kind=False)
+    assert days == {FRIDAY: plain_days(FRIDAY), FRIDAY + timedelta(days=1): plain_days(FRIDAY)}
+
+
 def test_days_with_data_need_most_hours():
     start = datetime(2026, 12, 9, tzinfo=TZ).astimezone(dt_util.UTC)
     series = {start + timedelta(hours=i): 1.0 for i in range(24 + 12)}
@@ -191,7 +197,15 @@ def test_the_check_counts_the_temperature_as_it_was_known_then():
         log.add(d, temp, kwh)
         load[d] = {h: kwh * 1000 / 24 for h in range(24)}
     hits = load_hits(load, kinds, FRIDAY, log)
-    assert hits["typed_pct"] > 10 and hits["temp_pct"] < 1 and hits["temp_hour_pct"] < 1
+    assert hits["typed_pct"] > 10 and hits["fc_pct"] < 1 and hits["fc_hour_pct"] < 1
     assert hits["typed_pct"] == load_hits(load, kinds, FRIDAY)["typed_pct"]
-    assert "temp_pct" not in load_hits(load, kinds, FRIDAY)
-    assert "temp_pct" not in load_hits(load, kinds, FRIDAY, LoadLog())  # nothing learnt yet
+    bare = load_hits(load, kinds, FRIDAY, LoadLog())  # nothing learnt yet
+    assert bare["fc_pct"] == bare["typed_pct"]
+
+
+def test_the_check_takes_the_days_picked_then():
+    kinds = _kinds(FRIDAY - timedelta(days=40), FRIDAY + timedelta(days=1))
+    load = _load(35, 500.0, 2000.0)
+    hits = load_hits(load, kinds, FRIDAY, by_kind={FRIDAY - timedelta(days=k): False for k in range(1, 8)})
+    assert hits["typed_pct"] == 0.0 and hits["fc_pct"] == hits["plain_pct"] > 30
+    assert hits["fc_hour_pct"] == hits["plain_hour_pct"]

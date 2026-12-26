@@ -32,6 +32,7 @@ export const COURSE_STYLE = `
 `;
 
 const pc = (v) => `${Math.round(v)} %`;
+const pc1 = (v, lang) => `${v.toLocaleString(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
 const date = (iso, lang, o = { day: "numeric", month: "short" }) => new Date(`${iso}T12:00:00`).toLocaleDateString(lang, o);
 const word = (c) => `<span class="lcw${c.state === "learning" ? " none" : c.state === "good" ? "" : " warn"}">${esc(t(`lc.w.${c.state}`))}</span>`;
 
@@ -84,7 +85,7 @@ export function courseSheet(x) {
       return { html: tip(date(d.day, lang, { weekday: "short", day: "numeric", month: "short" }) + (d.temp == null ? "" : ` · ${t("lc.deg", { v: d.temp })}`),
         [["use", t("lc.used"), kwh(d.kwh)], ["accent", t("lc.expected"), kwh(d.fc)]], d.live ? "" : t("lc.calc")) };
     } });
-    const live = c.days.find((d) => d.live), hour = f.load_hits && (f.load_hits.temp_hour_pct != null && f.temp_info?.state === "on" ? f.load_hits.temp_hour_pct : f.load_hits.typed_hour_pct);
+    const live = c.days.find((d) => d.live), hour = f.load_hits?.fc_hour_pct;
     first = `<h4>${esc(t("lc.days"))}</h4><p class="sub">${esc(t("lc.daysSub", { n }))}</p>`
       + plot({ ...s, lang, hv: "lcdays", aria: t("lc.days"), ticks: ticksOf(n).map((i) => [mid(i), date(days[i].day, lang)]),
         draw: (y) => days.map((d, i) => `<rect class="use" x="${(w * i + w * 0.1).toFixed(2)}" width="${(w * 0.8).toFixed(2)}" y="${y(d.kwh).toFixed(2)}" height="${(100 - y(d.kwh)).toFixed(2)}"/>`).join("") + line("fc", days.map((d, i) => [mid(i), y(d.fc)])) })
@@ -113,8 +114,12 @@ export function courseSheet(x) {
   const cold = !temp ? [t("lc.coldNone"), t("lc.off")]
     : temp.state === "on" ? [t("lc.coldOn", { n: c.cold?.days ?? 0 }) + (tom == null || Math.abs(tom) < 0.5 ? "" : t(tom > 0 ? "tl.note.colder" : "tl.note.milder", { kwh: Math.abs(tom) })), t("lc.perDeg", { kwh: temp.per_degree })]
       : [t(`tl.note.temp.${temp.state}`, { days: temp.days, need: temp.need }).trim(), t(temp.state === "learning" || temp.state === "warm" ? "lc.w.learning" : "lc.off")];
+  // Why these days: the ones that came closer lately. Said only if tomorrow really takes them and they differ.
+  const pick = f.profile_pick, told = pick && pick.by_kind === Boolean(kind?.kind) && pick.kind_pct !== pick.plain_pct;
+  const near = told ? { n: pick.n, a: pc1(Math.min(pick.kind_pct, pick.plain_pct), lang), b: pc1(Math.max(pick.kind_pct, pick.plain_pct), lang) } : null;
+  const why = near ? t(pick.by_kind ? "lc.s.pickKind" : "lc.s.pickPlain", near) : t(kind?.kind ? "lc.s.kindText" : "lc.s.plainText");
   const steps = [
-    [t("lc.s.kind"), t("lc.s.kindText"), t(`lc.k.${kind?.kind || "plain"}`, { n: kind?.days ?? f.profile_days })],
+    [t("lc.s.kind"), why, t(`lc.k.${kind?.kind || "plain"}`, { n: kind?.days ?? f.profile_days })],
     [t("lc.s.cold"), ...cold],
     [t("lc.s.runs"), t("lc.s.runsText"), x.runs ? t("lc.runs", { n: x.runs }) : t("lc.none")],
   ];
