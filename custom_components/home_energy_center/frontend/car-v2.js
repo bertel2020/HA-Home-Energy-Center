@@ -96,6 +96,8 @@ function choiceRow(P, ev, sc, m) {
     label = t("x.opt.prefer");
     value = [t(`x.pref.${m.prefer}`), m.choice === "single" ? t("x.opt.once") : ""].filter(Boolean).join(" · ");
     if (sc.now?.why === "short") note = t("cv.p.short");
+    // Once without a departure charges right away, sun or not: not "solar surplus only".
+    else if (!nx && m.choice === "single") note = t(ev?.mode_options?.includes("minpv") ? "x.free.singleSlow" : "x.free.singleNow");
     else if (!nx) note = set.price_cap != null ? t("cv.p.cap", { ct: ctShort(set.price_cap, m.lc) }) : t("x.free.smartSun");
     else if (m.prefer !== "sun") note = t(`x.pref.d.${m.prefer}`);
     else if (plan) note = plan.pv_kwh > 0.05 ? (plan.grid_kwh > 0.05 ? t("cv.p.mix", { p: share(plan.pv_share) }) : t("cv.p.allSun")) : t(m.fixed ? "cv.p.noSunFixed" : "cv.p.noSun");
