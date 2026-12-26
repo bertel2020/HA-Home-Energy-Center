@@ -47,7 +47,13 @@ function answer(P, ev, sc, m, b) {
   const driven = !!sc.auto && !sc.paused && !ev.charger?.foreign;
   if (done) return { head: t("cv.done", { p: pct(m.soc) }), sub: nx ? depLine : range, good: true };
   if (m.chosen === "off") return { head: t("cv.stays", { p: pct(m.soc) }), sub: range };
-  if (ev.connected === false) return { head: t("cv.unplugged"), sub: nx && plan?.feasible && goal != null ? t("cv.wouldBe", { at, p: pct(goal) }) : depLine };
+  // Not plugged in stands beside the car's name already: here, what plugging in brings and by when.
+  if (ev.connected === false && !(nx && driven && plan && !plan.feasible)) {
+    const w0 = m.wins[0];
+    if (nx && driven && plan?.feasible && w0) return { head: t("cv.ready", { at, p: goal != null ? pct(goal) : "" }), sub: w0.start === 0 ? t("cv.plugNow") : t("cv.plugBy", { at: atTime(P, m, w0.from) }) };
+    if (!nx && driven && m.chosen === "smart" && p.pv_hours) return { head: t("cv.plugSun", { when: whenText(p.pv_first) }), sub: range };
+    return { head: range || t("cv.level", { p: pct(m.soc) }), sub: nx ? depLine : t("cv.plug") };
+  }
   if (!driven && !b.charging) return { head: t("cv.level", { p: pct(m.soc) }), sub: range };
   const amt = ev.amount;
   // Smart keeps to its plan, also while it charges slowly now; else the power now, or the wallbox's most, counts.
