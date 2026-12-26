@@ -6,8 +6,8 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, isStore, storesOf, firstStores, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SETTINGS_SEG, pageSeg, segPage, pageName }, { t, setLang, setCurrency, setZone, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, tipShort, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, tripTime, unitTxt, unitDefault, carTabState, model: carModel, history: carHistory, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }, { renderCarV2, renderCarSheet, carWide, carSub, CARV2_STYLE }, { courseRow, courseSheet, COURSE_KEY, COURSE_STYLE }] =
-  await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js"), mod("tiles.js"), mod("drawer.js"), mod("look-v2.js"), mod("palette.js"), mod("car-v2.js"), mod("load-course.js")]);
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, isStore, storesOf, firstStores, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SETTINGS_SEG, pageSeg, segPage, pageName }, { t, setLang, setCurrency, setZone, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, tipShort, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, tripTime, unitTxt, unitDefault, carTabState, model: carModel, history: carHistory, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }, { renderCarV2, renderCarSheet, carWide, carSub, CARV2_STYLE }, { courseRow, courseSheet, COURSE_KEY, COURSE_STYLE }, { planPlace, planFit, planResize, planAnswer, planCard, sheetTabs, storageV2, appliancesV2, devicesV2, tipsV2 }] =
+  await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js"), mod("tiles.js"), mod("drawer.js"), mod("look-v2.js"), mod("palette.js"), mod("car-v2.js"), mod("load-course.js"), mod("plan-v2.js")]);
 
 const PAUSE_KEY = "home-energy-center-trains-paused";
 const VIEW_KEY = "home-energy-center-flow-view";
@@ -1264,7 +1264,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     // The strip is drawn in pixels, so it follows the panel width.
     ro(() => { if (this._hist && this._data?.snapshot) this._renderTimeline(); }, this.shadowRoot.querySelector(".strip"));
     // The lane labels under "Today and tomorrow" sort themselves out again at another width.
-    ro(() => this._untangle($("ahead")), $("ahead"));
+    ro(() => { planResize(this); this._untangle($("ahead")); }, $("ahead"));
     $("tlr").addEventListener("input", (e) => { this._stopPlay(); this._select(+e.target.value); });
     $("tlnow").addEventListener("click", () => { this._stopPlay(); this._select(null); });
     $("play").addEventListener("click", () => (this._playTimer ? this._stopPlay() : this._startPlay()));
@@ -1330,6 +1330,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       }
       else if (a === "nav") { if (this._stepSheet(Number(b.dataset.d))) this.shadowRoot.querySelector(`.sheet .snav[data-d="${b.dataset.d}"]`)?.focus({ preventScroll: true }); }
       else if (a === "ahead") this._openSheet(b.dataset.k);
+      else if (a === "ahswap") { this._sheetK = b.dataset.k; this._renderSheet(); this.shadowRoot.querySelector(`.sheet [data-act=ahswap][data-k="${b.dataset.k}"]`)?.focus({ preventScroll: true }); }
       else if (a === "lcrange") { this._lcRange = b.dataset.k; this._renderSheet(); }
       else if (a === "lcset") { this._closeSheet(false); this._go(SETTINGS_SEG, pageSeg("forecast")); }
       // In the tile view a link to planning, car or balance opens that detail instead of the tab.
@@ -1378,7 +1379,8 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       else if (a === "bal-retry") { if (this._bal) { this._balPer = {}; this._renderPeriod(); } else { this._balAt = 0; this._loadBalance(); } }
       else if (a === "dryoff") this._evWs({ type: "home_energy_center/ev_schedule", dry_run: false }).catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
       else if (a === "takeover") this._evWs({ type: "home_energy_center/ev_schedule", take_over: true }).catch((err) => this._toast(t("car.failed", { e: err?.message || err }), true));
-      else if (a.startsWith("ap-")) this._apAct(a, b.dataset.id);
+      else if (a === "ap-more") { this._apMore = this._apMore === b.dataset.id ? null : b.dataset.id; this._renderAppliances(); }
+      else if (a.startsWith("ap-")) { this._apMore = null; this._apAct(a, b.dataset.id); }
       else if (a === "house-battery" || a === "house-devices" || a === "house-heat_pump") this._houseWS({ [a.slice(6)]: b.dataset.on === "1", ...(b.dataset.store ? { bat: b.dataset.store } : {}) });
       else if (a === "bank-day") this._bankWS({ day: b.getAttribute("aria-checked") !== "true" }, b.dataset.store);
       else if (a === "bank-on" || a === "bank-off" || a === "bank-take") this._bankWS(a === "bank-take" ? { take_over: true } : { on: a === "bank-on", take_over: true }, b.dataset.store);
@@ -1832,7 +1834,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
 
     if (tiles && (tab === "" || behind)) this._renderHome();
     if (tab === "") { if (!tiles) this._renderOverview(v, e, kind, stale, gridNa); }
-    else if (tab === "planen") { this._renderAppliances(); this._renderAhead(); this._renderBattery(); this._renderTips(); if (tiles) this._renderNext(); }
+    else if (tab === "planen") { planPlace(this); this._renderAppliances(); this._renderAhead(); this._renderBattery(); this._renderTips(); planFit(this); if (tiles) this._renderNext(); }
     else if (tab === "auto") { this._renderWbSel(); this._renderCar(); this._renderSched(); this._renderEvLog(); }
     else if (tab === "bilanz") this._renderPeriod();
     this._dwSync();
@@ -2156,6 +2158,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const box = this.shadowRoot.getElementById("tips"), tips = this._planTips();
     box.hidden = !tips.length;
     if (box.hidden) return;
+    if (this._v2) { this._put(box, tipsV2(this, tips, TIP_ICON)); return; }
     // On narrow screens the figure stands before the sentence instead of at the right end.
     const line = (x) => {
       const { title, text, value } = tipShort(x), v = value ? `<span class="tipv">${esc(value)}</span>` : "";
@@ -2772,6 +2775,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       const x = k === COURSE_KEY ? this._courseSheet() : k.startsWith("ah:") ? this._aheadSheet(k.slice(3)) : this._periodSheet(k.slice(0, 2), k.slice(3));
       if (!x) { this._closeSheet(false); return; }
       ({ title, ic, col, body } = x);
+      body = sheetTabs(this, k) + body;
       per = x.per || "";
       hints = (x.hints || []).filter(Boolean);
       acts.push(...(x.acts || []));
@@ -3971,6 +3975,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const box = this.shadowRoot.getElementById("aplin"), list = this._data.appliances;
     box.hidden = !list?.length;
     if (box.hidden) { this._aplCard(); return; }
+    if (this._v2) { this._put(box, appliancesV2(this, list)); this._aplCard(); return; }
     const rows = list.map((x) => {
       const r = this._apRow(x);
       const acts = r.acts.map(([act, k, main]) => `<button type="button" class="btn${main ? " primary" : ""}" data-act="${act}" data-id="${esc(x.id)}"${act === "ap-ready" ? ' aria-haspopup="dialog"' : ""}>${esc(t(k))}</button>`).join("");
@@ -3994,7 +3999,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     card.hidden = $("aplin").hidden && $("house").hidden;
     if (card.hidden) return;
     const busy = list.filter((x) => x.state !== "off" && x.state !== "done").length;
-    this._put($("aplhd"), `<span class="cico" style="--c:var(--dev)">${tileIcon("washer")}</span><h3>${esc(t("ap.title"))}</h3>${busy ? `<span class="upto">${esc(t("ap.busy", { n: busy, of: list.length }))}</span>` : ""}`);
+    this._put($("aplhd"), this._v2 ? `<h3>${esc(t("ap.title"))}</h3>` : `<span class="cico" style="--c:var(--dev)">${tileIcon("washer")}</span><h3>${esc(t("ap.title"))}</h3>${busy ? `<span class="upto">${esc(t("ap.busy", { n: busy, of: list.length }))}</span>` : ""}`);
   }
 
   _apFail(err) {
@@ -4039,7 +4044,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         const need = x.need_w ? `${this._fmt(x.need_w)}, ${t(x.before_car ? "house.dev.before" : "house.dev.after")}` : t("house.dev.noPower");
         return `<li><b>${esc(x.name)}</b> <span>${esc(t(state))}</span> <small>${esc(need)}</small></li>`;
       }).join("");
-      html += `<div class="bank">${head("devices", "house.dev.title", d.on)}<ul class="hdev">${rows}</ul></div>`;
+      html += `<div class="bank">${head("devices", this._v2 ? "pl.dev.title" : "house.dev.title", d.on)}${this._v2 ? devicesV2(this, d) : `<ul class="hdev">${rows}</ul>`}</div>`;
     }
     const p = h.heat_pump;
     if (p) {
@@ -4061,7 +4066,9 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   }
 
   // share: how the need is split, above its control.
-  _storageCard({ k: id, kind, id: store, b, charge, discharge, soc }, share) {
+  _storageCard(x, share) {
+    const { k: id, kind, id: store, b, charge, discharge, soc } = x;
+    this._ctlNote = this._v2 && b?.soc != null; // with V2 the card itself says when a control is paused
     const auto = kind === "bat" && this._houseBat(store), ctl = this._bankHtml(b?.bank, store, share) + (auto ? this._houseBatHtml(auto, store) : "");
     const box = this.shadowRoot.getElementById(id);
     // The balcony card also holds the control, so it stays without a charge level.
@@ -4094,20 +4101,30 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     };
     const chips = [reserveAt ? [t("bat.reserveAt"), [reserveAt[0], reserveAt[1]].filter(Boolean).join(" ")] : null,
       o?.soc_sunset != null ? [t("bat.sunset"), pct(o.soc_sunset)] : null, ...this._carChips(o?.car, pct)].filter(Boolean);
+    const ends = (lim.min ? handle("min") : `<span class="res" style="left:${reserve}%"></span>`)
+      + (lim.max ? handle("max") : top < 100 ? `<span class="res" style="left:${top}%"></span>` : "");
+    const below = [{ v: reserve, dn: true, k: "min", html: esc(t("reserve", { p: pct(reserve) })) },
+      ...(lim.max || top < 100 ? [{ v: top, dn: true, k: "max", html: esc(t("bat.max", { p: pct(top) })) }] : [])];
+    const aria = t("bat.aria", { soc: pct(b.soc), goal: goal != null ? pct(goal) : "", res: pct(reserve) });
+    if (this._v2) {
+      this._put(box, storageV2(this, x, { c, charging, discharging: discharge > 0, goal, icon: kind === "bal" ? "balcony" : "bat", chips: this._carChips(o?.car, pct),
+        badge: charging ? t("pl.b.charging", { x: this._fmt(charge) }) : discharge > 0 ? t("pl.b.discharging", { x: this._fmt(discharge) }) : t("pill.rest"),
+        line: this._line(c, b.soc, goal, { group: !!(lim.min || lim.max), aria, marks: below }, ends), curve: this._socCurve(b, c, soc, `soc:${id}`), ctl }));
+      this._fitLine(box);
+      return;
+    }
     this._put(box, `<div class="chead"><span class="cico" style="--c:var(--${c})">${tileIcon(kind === "bal" ? "balcony" : "bat")}</span><h3>${esc(b.name)}</h3><span class="badge" style="--c:var(--${charging || discharge > 0 ? c : "mute"})">${esc(badge)}</span>`
       + (!b.capacity_kwh ? info(t("bat.capHint"), t("bat.capHintLabel")) : "") + "</div>"
       + this._line(c, b.soc, goal, {
         group: !!(lim.min || lim.max),
-        aria: t("bat.aria", { soc: pct(b.soc), goal: goal != null ? pct(goal) : "", res: pct(reserve) }),
+        aria,
         marks: [
           // Now with what is stored, the peak with when it is reached: "Voll / um 13 Uhr".
           { v: b.soc, html: `<b>${pct(b.soc)}</b>${esc(t("now"))}${b.stored_kwh != null ? `, ${esc(this._kwh(b.stored_kwh, 2))}` : ""}` },
           ...(goal != null && goal > b.soc + 6 ? [{ v: goal, html: `<b>${esc(goal >= 99.5 ? t("bat.full") : pct(goal))}</b>${esc(o?.peak_hour != null ? t("bat.at", { h: o.peak_hour % 24 }) : t("bat.today"))}` }] : []),
-          { v: reserve, dn: true, k: "min", html: esc(t("reserve", { p: pct(reserve) })) },
-          ...(lim.max || top < 100 ? [{ v: top, dn: true, k: "max", html: esc(t("bat.max", { p: pct(top) })) }] : []),
+          ...below,
         ],
-      }, (lim.min ? handle("min") : `<span class="res" style="left:${reserve}%"></span>`)
-        + (lim.max ? handle("max") : top < 100 ? `<span class="res" style="left:${top}%"></span>` : ""))
+      }, ends)
       // What is stored stands at the bar; the tiles say what comes. Without an outlook, the stored energy.
       + `<div class="stats">${b.stored_kwh != null && !reserveAt && o?.soc_sunset == null ? this._stat(t("sh.stored"), this._kwh(b.stored_kwh, 2), b.capacity_kwh ? t("bat.of", { x: this._kwh(b.capacity_kwh, 1) }) : "", "",
         { ic: "bat", c: "bat", bar: b.capacity_kwh ? [["bat", b.stored_kwh / b.capacity_kwh]] : null }) : ""}`
@@ -4257,7 +4274,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const w = this._fmt(k.sent_w ?? k.want_w);
     const sum = k.foreign ? t(`bank.fw.${k.foreign.what}`) : fail ? t("bank.sv.fail") : k.missing.length ? t("bank.sv.missing") : t(live ? "bank.sv.live" : "bank.sv.dry", { w });
     return this._ctlFold(store ? `bank~${store}` : "bank", badge, sum, foreign + fail + share + (note ? `<p>${esc(note)}</p>` : "") + (stats ? `<dl class="kv">${stats}</dl>` : "")
-      + (hint ? `<p class="fine">${esc(hint)}</p>` : "") + ctl, !!(k.foreign || fail || k.missing.length));
+      + (hint ? `<p class="fine">${esc(hint)}</p>` : "") + ctl, !!((k.foreign && !this._ctlNote) || fail || k.missing.length));
   }
 
   // The redraw keeps a fold open or shut as it is (the user's choice), so a warning opens it here,
@@ -4295,7 +4312,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       + (plan.length ? `<h5 class="hpt">${esc(t("house.bat.planTitle"))}</h5><ul class="hplan">${plan.map((x) => `<li>${esc(hm(x.t))}<span>${esc(`${this._kwh(x.wh / 1000, 1)} · ${this._ct(x.price)}`)}</span></li>`).join("")}</ul>` : "")
       + (b.on && b.no_prices ? `<p class="warn">${esc(t("house.bat.noPrices"))}</p>` : "")
       + (admin ? `<div class="bgo"><button type="button" class="btn${b.on ? "" : " primary"}" data-act="house-battery"${store ? ` data-store="${esc(store)}"` : ""} data-on="${b.on ? "" : "1"}">${esc(t(b.on ? "house.stop" : "house.start"))}</button></div>` : "");
-    return this._ctlFold(store ? `house~${store}` : "house", badge, sum, body, foreign || !!(b.on && b.no_prices));
+    return this._ctlFold(store ? `house~${store}` : "house", badge, sum, body, (foreign && !this._ctlNote) || !!(b.on && b.no_prices));
   }
 
   // Charge level over the last and next 24 hours: measured as a solid line with a soft area,
@@ -4595,7 +4612,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   // Stacked bars (sun, battery, grid) above a base line, feed-in below it. Stretches to the card
   // width; labels stay HTML so they are not distorted. `items` may hold null for gaps.
   // bands: hour ranges { a, z, cls } shaded behind the bars; ticks: { i, label } marks between hours.
-  _bars(items, { axis = [], marks = null, tip = () => "", key = "bars", bands = [], ticks = [], line = null, low = null, own = true, single = null, down = null } = {}) {
+  _bars(items, { axis = [], marks = null, tip = () => "", key = "bars", bands = [], ticks = [], line = null, low = null, own = true, single = null, down = null, more = "" } = {}) {
     const n = items.length;
     if (!n || !items.some((x) => x && x.sun + x.bat + x.grid + x.exp > 0)) return "";
     // With several PV systems the sun is stacked per system; an hour or month without that split stands as "not split".
@@ -4706,7 +4723,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         return `<span class="${cls}" style="left:${(at * 100).toFixed(2)}%">${esc(m.label)}</span>`;
       }).join("")}</div>`
         : `<div class="axis">${axis.map((a) => `<span>${esc(a)}</span>`).join("")}</div>`)
-      + `<div class="mixl">${legend.map(([c, k, raw]) => `<span><i style="--c:var(--${c})"></i>${esc(raw ? k : t(k))}</span>`).join("")}${path ? `<span class="pvll"><i></i>${esc(t("chart.pvPower"))}</span>` : ""}${lpath ? `<span class="pvll lo"><i></i>${esc(t("chart.poorDay"))}</span>` : ""}${fcl}</div></div>`;
+      + `<div class="mixl">${legend.map(([c, k, raw]) => `<span><i style="--c:var(--${c})"></i>${esc(raw ? k : t(k))}</span>`).join("")}${path ? `<span class="pvll"><i></i>${esc(t("chart.pvPower"))}</span>` : ""}${lpath ? `<span class="pvll lo"><i></i>${esc(t("chart.poorDay"))}</span>` : ""}${fcl}${more}</div></div>`;
   }
 
   // The month or year shown in the balance: its label, its totals (undefined while they load, null
@@ -5075,11 +5092,14 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     // Hours on the axis every six hours, midnight named as the day it begins.
     const marks = [{ i: 0, label: t("now") }, ...rows.map(({ e }, i) => (i >= Math.max(4, n * 0.15) && i <= n - 3 && e.hour % 6 === 0 ? { i, label: e.hour === 0 ? t("dayl.tomorrow") : t("hour", { h: e.hour }) } : null)).filter(Boolean)];
     const named = new Set();
-    for (const b of bands) if (!named.has(b.cls)) { named.add(b.cls); b.label = t(b.cls === "sun" ? "ahead.sunWin" : b.cls === "cheap" ? "ahead.cheap" : "ahead.car"); }
+    const v2 = this._v2;
+    if (v2) bands.splice(0, bands.length, ...(cw ? [{ a: cw[0], z: cw[1], cls: "cheap" }] : [])); // the lanes above carry it on
+    else for (const b of bands) if (!named.has(b.cls)) { named.add(b.cls); b.label = t(b.cls === "sun" ? "ahead.sunWin" : b.cls === "cheap" ? "ahead.cheap" : "ahead.car"); }
     const chart = n > 1 ? this._bars(items, {
       marks, key: "ahead", bands,
-      line: rows.map(({ s }) => (s ? (s.pv_total || 0) / 1000 : null)),
-      low: poor ? rows.map(({ e, s }) => (s && e.kind === "forecast" ? (s.pv_total || 0) * poor / 1000 : null)) : null,
+      more: v2 && cw ? `<span class="cw"><i></i>${esc(t("ahead.cheap"))}</span>` : "",
+      line: v2 ? null : rows.map(({ s }) => (s ? (s.pv_total || 0) / 1000 : null)),
+      low: poor && !v2 ? rows.map(({ e, s }) => (s && e.kind === "forecast" ? (s.pv_total || 0) * poor / 1000 : null)) : null,
       ticks: mid > 0 ? [{ i: mid, label: "" }] : [],
       tip: (i) => lab(rows[i].e) + (prices[i] != null ? `, ${this._ct(prices[i])}` : "") + carTip(i)
         + (devRow.on[i].length ? ` · ${devRow.on[i].join(", ")}` : "") + (apRow.on[i].length ? ` · ${apRow.on[i].join(", ")}` : "") + (batRow.on[i] ? ` · ${batRow.name} ${this._kwh(batRow.on[i], 1)}` : "") + (hpRow.on[i] ? ` · ${t("house.hp.title")} ${t(`ahead.hp.${hpRow.on[i]}`, { s: "" }).trim()}` : ""),
@@ -5104,12 +5124,30 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         + `<svg viewBox="0 0 ${n * 10} 100" preserveAspectRatio="none" aria-hidden="true">${shade}<path d="${d}" vector-effect="non-scaling-stroke"/></svg>${lab(iHi, "hi")}${lab(iLo, "lo")}</div>`;
     }
     const dear = varies ? this._dearWindow(prices) : null;
+    this._planDear = dear;
     // Sun today: what is still to come, once part of the day is measured.
     const done = h.totals?.today?.pv_kwh, left = f.today_pv_kwh != null && done != null ? f.left_pv_kwh ?? Math.max(0, f.today_pv_kwh - done) : null;
     const sunToday = f.today_pv_kwh == null ? ""
       : left != null && left >= 0.05 ? this._stat(t("ahead.sunLeft"), this._kwh(left), t("ahead.ofFc", { x: this._kwh(f.today_pv_kwh) }), "",
         { ic: "sun", c: "pv", bar: f.today_pv_kwh > 0 ? [["pv", left / f.today_pv_kwh]] : null, open: "ah:today" })
         : done == null ? this._stat(t("ahead.sunToday"), this._kwh(f.today_pv_kwh), t("ahead.fc"), "", { ic: "sun", c: "pv", open: "ah:today" }) : "";
+    if (v2) {
+      const about = info(t("tl.note.fc", { solar: f.has_solar_forecast, days: this._typed(f) ? null : f.profile_days }) + this._tempNote(f) + this._calNote(f), t("ahead.about"));
+      const day = (i) => (this._dayKey(rows[i].e.day) === "tomorrow" ? `${t("dayl.tomorrow")} ` : ""), tom = f.tomorrow_pv_kwh != null;
+      const tomTxt = tom ? [t("pl.sunTom", { x: this._kwh(f.tomorrow_pv_kwh) }), poor ? t("ahead.poor", { x: this._kwh(f.tomorrow_pv_kwh * poor) }) : ""].filter(Boolean).join(", ") : "";
+      const most = sun ? t("pl.sunMost", { span: `${day(sun[0])}${span(sun[0], sun[1])}` }) : "";
+      const todayTxt = f.today_pv_kwh == null ? "" : left != null && left >= 0.05 ? t("pl.sunRest", { x: this._kwh(left) }) : done == null ? t("pl.sunToday", { x: this._kwh(f.today_pv_kwh) }) : "";
+      const tabs = [todayTxt ? ["ah:today", t("dayl.today")] : null, tom ? ["ah:tomorrow", t("dayl.tomorrow")] : null, sun ? ["ah:sun", t("ahead.sunWin")] : null].filter(Boolean).map(([k, l]) => [k, l.charAt(0).toUpperCase() + l.slice(1)]);
+      this._put(box, planCard(this, {
+        answer: planAnswer(this, rows, { cars, cw, prices, left: left ?? (done == null ? f.today_pv_kwh : null), tomorrow: f.tomorrow_pv_kwh }), about, chart,
+        lanes: batRow.html + carRow.html + apRow.html + devRow.html + hpRow.html + pband, win: cw ? [cw[0] / n * 100, (cw[1] - cw[0]) / n * 100].map((x) => x.toFixed(2)) : null,
+        sun: tabs.length && (todayTxt || tomTxt) ? { tabs, value: todayTxt || tomTxt, small: [todayTxt ? tomTxt : "", most].filter(Boolean).join(" · ") } : null,
+        money: cw ? { tabs: [["ah:cheap", t("ahead.cheap")], ...(dear ? [["ah:dear", t("ahead.dear")]] : [])], value: t("pl.cheapAt", { span: `${day(cw[0])}${span(cw[0], cw[1])}`, ct: this._ct(ch.avg) }), small: dear ? t("pl.dearAt", { span: `${day(dear[0])}${span(dear[0], dear[1])}`, ct: this._ct(dear[2]) }) : "" } : null,
+        course: courseRow(f.load_course),
+      }));
+      this._untangle(box);
+      return;
+    }
     const sunTom = sun && f.tomorrow_pv_kwh != null && this._dayKey(rows[sun[0]].e.day) === "tomorrow";
     const stats = sunToday
       + (f.tomorrow_pv_kwh != null ? this._stat(t("ahead.sunTomorrow"), this._kwh(f.tomorrow_pv_kwh),
@@ -5304,7 +5342,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       const e = z / n > 0.6 && a / n > 0.3, kwh = on.slice(a, z).reduce((x, y) => x + y, 0);
       return `<span class="cl${e ? " e" : ""}" ${laneEdges(a / n, z / n, e)}>${esc(`${span([a, z])}, ${this._kwh(kwh, 1)}`)}</span>`;
     }).join("");
-    out.html = `<div class="dlanes" role="img" aria-label="${esc(t("ahead.batRow"))}"><div class="dband bl"><span class="pbl">${esc(`${out.name} · ${t("ahead.batLane")}`)}</span>${bars}${labels}</div></div>`;
+    out.html = `<div class="dlanes" role="img" aria-label="${esc(t("ahead.batRow"))}"><div class="dband bl"><span class="pbl">${esc(this._v2 ? t("pl.batLane", { n: out.name }) : `${out.name} · ${t("ahead.batLane")}`)}</span>${bars}${labels}</div></div>`;
     return out;
   }
 

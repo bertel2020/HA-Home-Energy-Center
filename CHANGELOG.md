@@ -56,6 +56,14 @@
   - Jeder Tag hat einen Schalter „Fahrt“ statt des Knopfs „Keine Fahrt“: Ausgeschaltet bleiben Uhrzeit und Ziel gemerkt, beim Einschalten gelten sie wieder
   - Die Einstellungen des Autos öffnet das Regler-Symbol
   - „Ladeprognose“ und „Auto-Karte“ entfallen dort in der „Darstellung“
+- **V2: Seite „Planen“ neu geordnet**
+  - Oben steht in einem Satz, was als Nächstes läuft, etwa „Ab 13 Uhr laufen Akku und Spülmaschine“, und was der Strom dann kostet
+  - Speicher, Auto, Geräte und Strompreis stehen direkt untereinander auf einer Zeitachse; die günstigste Zeit zieht sich als grüner Streifen durch alle Zeilen
+  - Zwei Zeilen „Sonne“ und „Strompreis“ ersetzen die Kacheln; ihre Ansichten wechseln oben zwischen heute und morgen, günstigster und teuerster Zeit
+  - Die Karte eines Speichers sagt, bis wann er lädt und wie lange er reicht; auf dem Handy liegt die Kurve unter „Verlauf“
+  - Hat jemand den Speicher von außen umgeschaltet, steht das oben auf der Karte, mit dem Knopf „Automatik fortsetzen“
+  - Jedes Gerät hat eine Zeile mit einem Satz: wann es startet oder worauf es wartet; Frist, Kosten und „Abbrechen“ stehen hinter den drei Punkten
+  - Die Empfehlungen stehen in einer eigenen Karte am Ende der Seite
 - **„Jetzt“: Gesamtverbrauch**
   - Über den Verbrauchern steht, was sie zusammen gerade verbrauchen, auch ladende Autos; das Laden der Speicher und die Einspeisung zählen nicht mit
 - **V2: „Jetzt“ braucht weniger Höhe**

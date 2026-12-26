@@ -3,6 +3,7 @@
 
 const q = new URL(import.meta.url).search;
 const { t } = await import(new URL(`./i18n.js${q}`, import.meta.url));
+const { PLANV2_STYLE } = await import(new URL(`./plan-v2.js${q}`, import.meta.url));
 const { esc, uiIcon, isStore } = await import(new URL(`./ui.js${q}`, import.meta.url));
 
 export const DESIGN_KEY = "home-energy-center-design"; // "v2" (also when nothing is stored) or "classic"
@@ -242,7 +243,7 @@ export const v2Look = (Base) => class extends Base {
     const root = this.shadowRoot, q = (s) => root.querySelector(s), flow = q(".card.flow");
     if (this._vx || !flow) return;
     const x = this._vx = { time: false, ev: new Set(), ac: new AbortController() };
-    const style = make("style", "", V2_STYLE);
+    const style = make("style", "", V2_STYLE + PLANV2_STYLE);
     style.id = "v2css";
 
     // "Now": cost and autarky under the ring, and the flag of the timeline.

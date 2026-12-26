@@ -930,4 +930,17 @@ export default ({ num, kw, hm, hh, h24, money, eur }) => ({
   "lc.s.runs": "Geplante Geräte", "lc.s.runsText": "Ein geplanter Lauf ersetzt den üblichen Verbrauch des Geräts", "lc.runs": ({ n }) => (n === 1 ? "1 Lauf" : `${n} Läufe`), "lc.none": "keine",
   "lc.learnt": "Was sie über Kälte gelernt hat", "lc.learntSub": "kWh am Tag je Außentemperatur, jeder Punkt ist ein Tag. Der Vortag zählt zu 30 % mit.", "lc.learntAria": ({ kwh }) => `Verbrauch je Außentemperatur: je Grad unter 12 °C rund ${num(kwh)} kWh mehr am Tag`,
   "lc.table": "Werte als Tabelle", "lc.day": "Tag", "lc.offBy": "Daneben", "lc.setup": "Wetter einrichten",
+  // plan-v2.js
+  "pl.startsAt": ({ n, time, day }) => `${n} startet ${day ? `${day} ` : ""}um ${time}`, "pl.loadsAt": ({ n, time, day }) => `${n} lädt ${day ? `${day} ` : ""}ab ${time}`, "pl.manyAt": ({ list, time, day }) => `${day ? `${day} ` : ""}ab ${time} laufen ${list}`,
+  "pl.runsTo": ({ n, time, day }) => `${n} läuft bis ${day ? `${day} ` : ""}${time}`, "pl.loadsTo": ({ n, time, day }) => `${n} lädt bis ${day ? `${day} ` : ""}${time}`, "pl.loadsNow": ({ n }) => `${n} lädt gerade`, "pl.runsNow": ({ n }) => `${n} läuft gerade`, "pl.manyNow": ({ list }) => `Jetzt laufen ${list}`, "pl.more": ({ n }) => `${n} weitere`,
+  "pl.sunTo": ({ time }) => `Bis ${time} läuft das Haus mit Sonne`, "pl.none": "Zurzeit ist nichts geplant", "pl.then": ({ what }) => `Danach: ${what}`, "pl.bySun": "Dann ist genug Sonne übrig.",
+  "pl.price": ({ lo, hi }) => `Dann kostet Strom ${lo}, sonst bis ${hi}.`, "pl.priceEve": ({ lo, hi }) => `Dann kostet Strom ${lo}, abends bis ${hi}.`,
+  "pl.sunLeft": ({ x }) => `Die Sonne bringt heute noch etwa ${x}.`, "pl.sunTomorrow": ({ x }) => `Morgen bringt die Sonne etwa ${x}.`, "pl.paused": ({ list, n }) => `${list} ${n > 1 ? "wurden" : "wurde"} von außen umgeschaltet, die Automatik pausiert.`,
+  "pl.source": "Woher der Strom kommt", "pl.sun": "Sonne", "pl.power": "Strompreis", "pl.sunRest": ({ x }) => `Heute noch ${x}`, "pl.sunToday": ({ x }) => `Heute ${x}`, "pl.sunTom": ({ x }) => `Morgen ${x}`, "pl.sunMost": ({ span }) => `am meisten ${span}`,
+  "pl.cheapAt": ({ span, ct }) => `Günstig ${span}, Ø ${ct}`, "pl.dearAt": ({ span, ct }) => `Teuer ${span}, Ø ${ct}`, "pl.tip": "Empfehlung", "pl.resume": "Automatik fortsetzen",
+  "pl.b.charging": ({ x }) => `lädt mit ${x}`, "pl.b.discharging": ({ x }) => `entlädt mit ${x}`, "pl.b.of": ({ x, y }) => `${x} von ${y}`, "pl.b.curve": "Verlauf",
+  "pl.b.full": ({ time }) => `um ${time} voll`, "pl.b.loads": ({ time }) => `lädt bis ${time}`, "pl.b.lasts": ({ time, day }) => `reicht bis ${day ? `${day} ` : ""}${time}`, "pl.b.reserve": "Bleibt bei der Reserve", "pl.b.above": "Bleibt über der Reserve",
+  "pl.b.dear": ({ time, day }) => `Deckt die teuren Stunden ab ${day ? `${day} ` : ""}${time}`, "pl.b.left": ({ d }) => `Beim jetzigen Verbrauch noch ${d}`,
+  "pl.ap.at": ({ at }) => `Startet um ${at}`.replace("um morgen ", "morgen um "), "pl.ap.done": ({ at }) => `fertig ${at}`, "pl.ap.by": ({ at }) => `Frist ${at}`, "pl.ap.prog": ({ d, x }) => `${d}, ${x}`, "pl.ap.more": ({ n }) => `Mehr zu ${n}`,
+  "pl.batLane": ({ n }) => `${n} lädt aus dem Netz`, "pl.dev.title": "Bei Sonnenüberschuss", "pl.dev.off": "Aus, die Automatik ist aus", "pl.dev.wait": ({ w }) => `Wartet auf ${w} Überschuss`, "pl.dev.at": ({ time, day }) => `Startet etwa ${day ? `${day} ` : ""}um ${time}`, "pl.dev.ours": "Läuft mit Sonnenüberschuss",
 });

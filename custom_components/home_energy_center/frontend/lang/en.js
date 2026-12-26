@@ -905,4 +905,17 @@ export default ({ num, kw, hm, hh, money, eur }) => ({
   "lc.s.runs": "Planned appliances", "lc.s.runsText": "A planned run replaces the appliance's usual use", "lc.runs": ({ n }) => (n === 1 ? "1 run" : `${n} runs`), "lc.none": "none",
   "lc.learnt": "What it learned about the cold", "lc.learntSub": "kWh a day by outside temperature, each dot is a day. The day before counts for 30 %.", "lc.learntAria": ({ kwh }) => `Use by outside temperature: about ${num(kwh)} kWh more a day per degree below 12 °C`,
   "lc.table": "Values as a table", "lc.day": "Day", "lc.offBy": "Off by", "lc.setup": "Set up weather",
+  // plan-v2.js
+  "pl.startsAt": ({ n, time, day }) => `${n} starts ${day ? `${day} ` : ""}at ${time}`, "pl.loadsAt": ({ n, time, day }) => `${n} charges ${day ? `${day} ` : ""}from ${time}`, "pl.manyAt": ({ list, time, day }) => `${list} run ${day ? `${day} ` : ""}from ${time}`,
+  "pl.runsTo": ({ n, time, day }) => `${n} runs until ${day ? `${day} ` : ""}${time}`, "pl.loadsTo": ({ n, time, day }) => `${n} charges until ${day ? `${day} ` : ""}${time}`, "pl.loadsNow": ({ n }) => `${n} is charging`, "pl.runsNow": ({ n }) => `${n} is running`, "pl.manyNow": ({ list }) => `${list} are running now`, "pl.more": ({ n }) => `${n} more`,
+  "pl.sunTo": ({ time }) => `The sun runs the house until ${time}`, "pl.none": "Nothing is planned right now", "pl.then": ({ what }) => `Then: ${what}`, "pl.bySun": "There is enough spare sun then.",
+  "pl.price": ({ lo, hi }) => `Power costs ${lo} then, up to ${hi} otherwise.`, "pl.priceEve": ({ lo, hi }) => `Power costs ${lo} then, up to ${hi} in the evening.`,
+  "pl.sunLeft": ({ x }) => `The sun still brings about ${x} today.`, "pl.sunTomorrow": ({ x }) => `The sun brings about ${x} tomorrow.`, "pl.paused": ({ list, n }) => `${list} ${n > 1 ? "were" : "was"} switched from outside, the automation is paused.`,
+  "pl.source": "Where the power comes from", "pl.sun": "Sun", "pl.power": "Power price", "pl.sunRest": ({ x }) => `${x} left today`, "pl.sunToday": ({ x }) => `${x} today`, "pl.sunTom": ({ x }) => `${x} tomorrow`, "pl.sunMost": ({ span }) => `most ${span}`,
+  "pl.cheapAt": ({ span, ct }) => `Cheap ${span}, avg ${ct}`, "pl.dearAt": ({ span, ct }) => `Dear ${span}, avg ${ct}`, "pl.tip": "Tip", "pl.resume": "Resume automation",
+  "pl.b.charging": ({ x }) => `charging at ${x}`, "pl.b.discharging": ({ x }) => `discharging at ${x}`, "pl.b.of": ({ x, y }) => `${x} of ${y}`, "pl.b.curve": "History and forecast",
+  "pl.b.full": ({ time }) => `full at ${time}`, "pl.b.loads": ({ time }) => `charges until ${time}`, "pl.b.lasts": ({ time, day }) => `lasts until ${day ? `${day} ` : ""}${time}`, "pl.b.reserve": "Stays at the reserve", "pl.b.above": "Stays above the reserve",
+  "pl.b.dear": ({ time, day }) => `Covers the dear hours from ${day ? `${day} ` : ""}${time}`, "pl.b.left": ({ d }) => `${d} left at the current use`,
+  "pl.ap.at": ({ at }) => `Starts at ${at}`.replace("at tomorrow ", "tomorrow at "), "pl.ap.done": ({ at }) => `done ${at}`, "pl.ap.by": ({ at }) => `Deadline ${at}`, "pl.ap.prog": ({ d, x }) => `${d}, ${x}`, "pl.ap.more": ({ n }) => `More about ${n}`,
+  "pl.batLane": ({ n }) => `${n} charges from the grid`, "pl.dev.title": "On spare sun", "pl.dev.off": "Off, the automation is off", "pl.dev.wait": ({ w }) => `Waits for ${w} of spare sun`, "pl.dev.at": ({ time, day }) => `Starts ${day ? `${day} ` : ""}at about ${time}`, "pl.dev.ours": "Runs on spare sun",
 });
