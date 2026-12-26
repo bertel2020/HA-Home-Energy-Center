@@ -2428,6 +2428,11 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   _hitNote(f) {
     const h = f?.load_hits;
     if (!h) return "";
+    // Where the temperature moves the forecast, what it brings is worth more than the kinds of day.
+    if (h.temp_pct != null && ["on", "short"].includes(f.temp_info?.state)) {
+      const p = Math.round(h.temp_pct), without = Math.round(h.typed_pct);
+      return esc(t(p === without ? "tl.note.hit" : "tl.note.hitTemp", { n: h.days.length, p, without }) + t("tl.note.hitHour", { p: Math.round(h.temp_hour_pct) }));
+    }
     const same = Math.round(h.typed_pct) === Math.round(h.plain_pct);
     return esc(t(same ? "tl.note.hit" : "tl.note.hits", { n: h.days.length, p: Math.round(h.typed_pct), plain: Math.round(h.plain_pct) }))
       + (h.typed_hour_pct == null ? "" : esc(t("tl.note.hitHour", { p: Math.round(h.typed_hour_pct) })));

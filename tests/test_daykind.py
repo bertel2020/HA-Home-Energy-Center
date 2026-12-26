@@ -174,3 +174,20 @@ def test_the_timeline_carries_the_check():
     hits = out["forecast"]["load_hits"]
     assert hits["typed_pct"] == 0.0 and hits["plain_pct"] > 0
     assert _timeline()["forecast"]["load_hits"] is None
+
+
+def test_the_check_counts_the_temperature_as_it_was_known_then():
+    """2 kWh a day more per degree: the kinds alone miss a cold snap, with the temperature it fits."""
+    kinds = _kinds(FRIDAY - timedelta(days=40), FRIDAY + timedelta(days=1))
+    log, load = LoadLog(), {}
+    for k in range(1, 36):
+        d = FRIDAY - timedelta(days=k)
+        temp = -4.0 if k <= 2 else float(4 + k % 5)
+        kwh = 10 + 2 * (12 - temp)
+        log.add(d, temp, kwh)
+        load[d] = {h: kwh * 1000 / 24 for h in range(24)}
+    hits = load_hits(load, kinds, FRIDAY, log)
+    assert hits["typed_pct"] > 10 and hits["temp_pct"] < 1 and hits["temp_hour_pct"] < 1
+    assert hits["typed_pct"] == load_hits(load, kinds, FRIDAY)["typed_pct"]
+    assert "temp_pct" not in load_hits(load, kinds, FRIDAY)
+    assert "temp_pct" not in load_hits(load, kinds, FRIDAY, LoadLog())  # nothing learnt yet

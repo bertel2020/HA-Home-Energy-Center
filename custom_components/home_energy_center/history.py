@@ -34,7 +34,7 @@ from .const import (
 )
 from . import noxcast
 from .calibrate import CAUTIOUS_DAYS, KEEP, LIVE_WINDOW, follow, live_factor, tuned
-from .heating import WINDOW as LEARN_WINDOW, day_mean, scale
+from .heating import WINDOW as LEARN_WINDOW, LoadLog, day_mean, scale
 from .homecontrol import Car, Device, allocate
 from .model import GUARD_WARNINGS, Cell, Inputs, Snapshot, compute
 from .planner import Store, simulate_battery, simulate_pool, to_celsius
@@ -346,6 +346,7 @@ def build_timeline(
     profiles: dict[date, list[date]] | None = None,
     workday: dict[date, bool] | None = None,
     more: dict[str, dict[str, Any]] | None = None,
+    load_log: LoadLog | None = None,
 ) -> dict[str, Any]:
     """Assemble yesterday, today and tomorrow hour by hour.
 
@@ -439,7 +440,7 @@ def build_timeline(
 
     prof_plain = merged(plain)
     hits = load_hits({d: {h: q["load"] / q["n"] for h, q in hours.items()} for d, hours in daily.items()},
-                     workday, today.date()) if workday is not None else None
+                     workday, today.date(), load_log) if workday is not None else None
     profs = {day: merged(days) for day, days in (profiles or {}).items()}
 
     def prof_of(day: date) -> dict[int, dict[str, Any]]:
@@ -709,14 +710,17 @@ def build_timeline(
     return result
 
 
-def load_hits(load: dict[date, dict[int, float]], workday: dict[date, bool], today: date) -> dict[str, Any] | None:
+def load_hits(load: dict[date, dict[int, float]], workday: dict[date, bool], today: date,
+              log: LoadLog | None = None) -> dict[str, Any] | None:
     """How close the load forecast came on the last HIT_DAYS days, made as it would have been made
     the day before them, by the kind of day and as the plain mean of the last days.
 
     ``load``: the house without the car per day and local hour (W). Only full days count, without
-    the temperature shift and without planned appliance runs. None without three such days.
+    planned appliance runs. None without three such days.
     ``*_pct`` compares the days' sums, ``*_hour_pct`` every hour: a sum can fit although the
-    load came at another time, and battery and car are planned by the hour.
+    load came at another time, and battery and car are planned by the hour. ``log``: the days'
+    temperatures; with them ``temp_*`` is the forecast by the kind of day moved by the temperature, with what
+    was learnt by then and the temperature measured that day. Left out while nothing was learnt.
     """
     full = {d for d, hours in load.items() if len(hours) >= 20}
 
@@ -728,21 +732,29 @@ def load_hits(load: dict[date, dict[int, float]], workday: dict[date, bool], tod
         return {h: sum(v) / len(v) for h, v in out.items()}
 
     rows = []
-    hour_off = {"typed": 0.0, "plain": 0.0}  # kWh beside the forecast, hour by hour
+    hour_off = {"typed": 0.0, "plain": 0.0, "temp": 0.0}  # kWh beside the forecast, hour by hour
+    moved = False
     for k in range(HIT_DAYS, 0, -1):
         day = today - timedelta(days=k)
         if day not in full:
             continue
         before = {d for d in full if d < day}
-        typed, plain = guess(profile_days(day, workday, before)[day]), guess([d for d in plain_days(day) if d in before])
+        days = profile_days(day, workday, before)[day]
+        typed, plain = guess(days), guess([d for d in plain_days(day) if d in before])
+        row = log.rows.get(day.isoformat()) if log is not None else None
+        shift = log.shifts(day, days, {day: row[0]}).get(day) if row else None
+        moved = moved or shift is not None
+        factor = scale(sum(typed.values()), shift or 0.0)
+        temp = {h: w * factor for h, w in typed.items()}
         hours = [h for h in load[day] if h in typed and h in plain]
         if len(hours) < 20:
             continue
         actual = sum(load[day][h] for h in hours) / 1000
-        for key, guessed in (("typed", typed), ("plain", plain)):
+        for key, guessed in (("typed", typed), ("plain", plain), ("temp", temp)):
             hour_off[key] += sum(abs(guessed[h] - load[day][h]) for h in hours) / 1000
         rows.append({"day": day.isoformat(), "kwh": round(actual, 2), "typed_kwh": round(sum(typed[h] for h in hours) / 1000, 2),
-                     "plain_kwh": round(sum(plain[h] for h in hours) / 1000, 2), "free": not workday.get(day, day.weekday() < 5)})
+                     "plain_kwh": round(sum(plain[h] for h in hours) / 1000, 2),
+                     **({"temp_kwh": round(sum(temp[h] for h in hours) / 1000, 2)} if log is not None else {}), "free": not workday.get(day, day.weekday() < 5)})
     total = sum(r["kwh"] for r in rows)
     if len(rows) < MIN_TYPE_DAYS or total <= 0:
         return None
@@ -751,7 +763,8 @@ def load_hits(load: dict[date, dict[int, float]], workday: dict[date, bool], tod
         return round(sum(abs(r[key] - r["kwh"]) for r in rows) / total * 100, 1)
 
     return {"days": rows, "typed_pct": off("typed_kwh"), "plain_pct": off("plain_kwh"),
-            **{f"{key}_hour_pct": round(kwh / total * 100, 1) for key, kwh in hour_off.items()}}
+            **({"temp_pct": off("temp_kwh")} if moved else {}),
+            **{f"{key}_hour_pct": round(kwh / total * 100, 1) for key, kwh in hour_off.items() if moved or key != "temp"}}
 
 
 def _profile_info(profiles: dict[date, list[date]] | None, workday: dict[date, bool] | None, day: date,
@@ -1637,7 +1650,8 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     bat_hold, bat_charge = coordinator.bat_plan()
     more = coordinator.stores_ahead()
     result = build_timeline(*args, appliances=runs, bat_hold=bat_hold, bat_charge=bat_charge,
-                            bank_first=coordinator.bank_first(), profiles=profiles, workday=workday, more=more)
+                            bank_first=coordinator.bank_first(), profiles=profiles, workday=workday, more=more,
+                            load_log=getattr(coordinator, "load_log", None))
     if runs:
         # The sun the car and the appliances plan with stays the sun before any appliance run:
         # the car comes first, and each appliance takes its share of it while it plans.
