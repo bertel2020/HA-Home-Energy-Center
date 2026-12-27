@@ -28,7 +28,7 @@
 - **V2: Kleinere Überschriften**
   - Die Sätze oben auf den Seiten und in den Fenstern sind kleiner und überall gleich groß
 - **V2: Einstellungen als Zeilen statt Kacheln**
-  - Name, Quelle und Wert stehen in einer Zeile; was du noch ergänzen kannst, steht in einer eigenen Karte „Noch möglich“
+  - Name, Quelle und Wert stehen in einer Zeile; was du noch ergänzen kannst, steht in einer eigenen Karte „Hinzufügen“
   - Der Schalter der Automatik ist die erste Zeile seiner Karte; bei den Geräten nennt er die Reihenfolge nur, wenn es eine gibt
   - Der Name wird über „Umbenennen“ geändert, das Eingabefeld auf der Seite entfällt
   - „Darstellung“: Schalter in voller Breite in den Karten „Aussehen“ und „Aufbau“, Erklärungen hinter einem Info-Knopf

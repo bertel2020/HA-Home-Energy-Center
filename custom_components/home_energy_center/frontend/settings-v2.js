@@ -115,7 +115,7 @@ export const v2Settings = (Base) => class extends Base {
     const rows = plus && `<div class="st-rows">${plus}</div>`;
     // Nothing set up yet: the page says so, and what can be added stands right there.
     if (!html) return `<div class="s2" id="s2-page"><div class="s2c"><section class="card st-sec s2m" style="--c:var(--${s.color})"><div class="st-sech">${this._headInfo(`<h3>${esc(t(`set.sec.${s.id}`))}</h3>`, t(`set.text.${s.id}`), t(`set.sec.${s.id}`))}</div><p class="s2n">${esc(t("s2.empty"))}</p>${rows}</section></div></div>`;
-    return `<div class="s2" id="s2-page"><div class="s2c">${html}</div>${rows ? `<div class="s2c"><section class="card st-sec s2m" id="sec-more"><div class="st-sech"><h3>${esc(t("s2.more"))}</h3></div>${rows}</section></div>` : ""}</div>`;
+    return `<div class="s2" id="s2-page"><div class="s2c">${html}</div>${rows ? `<div class="s2c"><section class="card st-sec s2m" id="sec-more"><div class="st-sech"><h3>${esc(t("set.add"))}</h3></div>${rows}</section></div>` : ""}</div>`;
   }
 
   // What could be added: another PV system first, another storage or wallbox last.
@@ -180,7 +180,7 @@ export const v2Settings = (Base) => class extends Base {
       const u = this._wbCtx || s.id;
       // A new one starts with its first sensor, in plain sight.
       if (!html && this._plus.length) html = `<div class="st-rows">${this._plusHtml()}</div>`;
-      else if (this._plus.length) html += `<details class="more s2d" data-u="${esc(u)}"${this._folds.has(u) ? " open" : ""}><summary>${esc(t("s2.more"))} (${this._plus.length}) ${uiIcon("chev", 16)}</summary><div class="st-rows">${this._plusHtml()}</div></details>`;
+      else if (this._plus.length) html += `<details class="more s2d" data-u="${esc(u)}"${this._folds.has(u) ? " open" : ""}><summary>${esc(t("set.add"))} (${this._plus.length}) ${uiIcon("chev", 16)}</summary><div class="st-rows">${this._plusHtml()}</div></details>`;
       this._plus = page;
     }
     return html;

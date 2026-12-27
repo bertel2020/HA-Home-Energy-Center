@@ -978,7 +978,7 @@ export default ({ num, kw, hm, hh, money, eur }) => ({
   "nw.used": ({ x }) => `${x} used`, "nw.sunKwh": ({ x }) => `${x} sun`, "nw.running": "Running now", "nw.today": ({ x }) => `${x} today`,
   "nw.allSun": "delivered together right now", "nw.allIn": "charging together right now", "nw.allOut": "delivered together right now", "nw.allIdle": "idle", "nw.allCars": "charging together right now",
   // Settings in the V2 design.
-  "s2.more": "Could be added", "s2.empty": "Not set up yet.", "s2.rename": "Rename", "s2.renameOf": ({ n }) => `Rename ${n}`, "s2.renameHint": "Leave empty for the name from Home Assistant.",
+  "s2.empty": "Not set up yet.", "s2.rename": "Rename", "s2.renameOf": ({ n }) => `Rename ${n}`, "s2.renameHint": "Leave empty for the name from Home Assistant.",
   "s2.morePv": "Another PV system", "s2.batSub": "With its own automation", "s2.bkSub": "With or without storage", "s2.wbAdd": "Another wallbox", "s2.wbSub": "With its own car and plan",
   "s2.devSub": "With its own power sensor", "s2.swSub": "Such as a pump or heating rod", "s2.hpSub": "Heat more or block", "s2.grpSub": "Combine devices", "s2.grpSug": ({ l }) => `Suggestion: ${l}`,
   "s2.looks": "Look", "s2.start": "Start page", "s2.device": "Everything on this page applies to this device only.",
