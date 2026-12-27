@@ -150,14 +150,14 @@ export function planAnswer(P, rows, { cars, cw, prices, left, tomorrow }) {
 
 const row = (open, label, value, small) => `<button type="button" class="vrow" data-act="ahead" data-k="${open}" aria-haspopup="dialog"><span class="l">${esc(label)}</span><span class="v"><b>${esc(value)}</b>${small ? `<small>${esc(small)}</small>` : ""}</span>${uiIcon("chev", 18)}</button>`;
 
-/** head: the answer; lanes and price: rows on the axis; sun and money: what the two lines below say ([sheets, value, small]). */
+/** head: the answer; lanes and price: rows on the axis; sun, money and course: what the lines below say. */
 export function planCard(P, { answer, about, lanes, win, chart, sun, money, course }) {
   // The details of one line: today and tomorrow, or the cheapest and the dearest hours, one tap apart.
   P._ahTabs = [sun?.tabs, money?.tabs].filter((x) => x?.length > 1);
-  const rows = [sun && row(sun.tabs[0][0], t("pl.sun"), sun.value, sun.small), money && row(money.tabs[0][0], t("pl.power"), money.value, money.small)].filter(Boolean);
+  const rows = [sun && row(sun.tabs[0][0], t("pl.sun"), sun.value, sun.small), money && row(money.tabs[0][0], t("pl.power"), money.value, money.small), course && row(...course)].filter(Boolean);
   return `<div class="vah"><div><h3>${esc(answer.head)}</h3>${answer.sub ? `<p>${esc(answer.sub)}</p>` : ""}</div>${about}</div>`
     + (chart ? `<div class="vtl">${lanes ? `<div class="chart vln">${win ? `<i class="vwin" style="left:${win[0]}%;width:${win[1]}%"></i>` : ""}${lanes}</div>` : ""}<p class="vsrc">${esc(t("pl.source"))}</p>${chart}</div>` : "")
-    + (rows.length ? `<div class="vrows${rows.length > 1 ? " two" : ""}">${rows.join("")}</div>` : "") + course;
+    + (rows.length ? `<div class="vrows${["", "", " two", " two three"][rows.length]}">${rows.join("")}</div>` : "");
 }
 
 /** Above a detail opened from one of the lines: its sibling. */
@@ -290,10 +290,10 @@ export const PLANV2_STYLE = `
 #ahead .vtl .vsrc+.chart>.ymax{left:auto;right:0;top:-24px;transform:none}
 #ahead .vtl .vsrc+.chart>svg{height:104px}@container (min-width:760px){#ahead .vtl .vsrc+.chart>svg{height:140px}}
 .vtl .mixl .cw i{background:color-mix(in srgb,var(--ok) 20%,transparent);box-shadow:inset 0 0 0 1px var(--ok)}
-.vrows{margin:12px 0 -8px}.vrows .vrow .l{flex:none}.vrow .v{flex:1;min-width:0;display:grid;text-align:right}.vrow .v b{font-weight:600}.vrow .v small{font-size:13px;color:var(--mute)}
+.vrows{margin:12px 0 -8px}.vrows .vrow .l{flex:none}.vrow .v{flex:1;min-width:0;display:grid;text-align:right;text-wrap:balance}.vrow .v b{font-weight:600}.vrow .v small{font-size:13px;color:var(--mute)}
 .vrow[data-act=ahead]>svg{transform:rotate(-90deg)}
-@container (min-width:760px){.vrows.two{display:grid;grid-template-columns:1fr 1fr;gap:0 40px}}
-#ahead .lcrow{margin-top:8px}
+@container (min-width:760px){.vrows.two{display:grid;grid-template-columns:1fr 1fr;gap:0 40px}.vrows.three>:last-child{grid-column:1/-1}}
+@container (min-width:1040px){.vrows.three{grid-template-columns:repeat(3,auto)}.vrows.three>:last-child{grid-column:auto}}
 .vsw{display:flex;margin:0 0 14px}.vsw button{flex:1;justify-content:center;min-height:40px}
 /* A storage */
 .vpl .vhd p{display:block;font-size:13px}.vpl .vtell{margin-top:14px}.vtell h4{margin:0;font-size:17px;line-height:1.25;font-weight:600;letter-spacing:-.01em;text-wrap:balance}.vtell p{margin:3px 0 0;font-size:14px;line-height:1.4;color:var(--mute)}

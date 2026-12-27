@@ -281,5 +281,5 @@ export const SHEETV2_STYLE = `
 .swl:focus-visible,.swmore summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-radius:8px}
 .sheet:has(.swhead) .sft{border-top:0}.sheet:has(.swhead) .sft .btn{background:var(--accent);border-color:var(--accent);color:var(--on-accent,var(--surface));font-weight:600}
 @media (max-width:1000px){.sheet:has(.swhead) .shd{padding-left:16px}}
-@media (min-width:1001px){.sheet:has(.swhead) .sbd{padding-inline:20px}.swr{display:grid;grid-template-columns:1fr 1fr;gap:0 32px}.swc .swln{height:150px}.sheet:has(.swhead) .sft{padding-inline:20px}.sheet:has(.swhead) .sft .btn{flex:0 1 auto;padding-inline:24px}}
+@media (min-width:1001px){.sheet:has(.swhead) .sbd{padding-inline:20px}.swr{display:grid;grid-template-columns:1fr 1fr;gap:0 32px}.swc .swln{height:150px}.sheet:has(.swhead) .sft{justify-content:flex-end;padding-inline:20px}.sheet:has(.swhead) .sft .btn{flex:0 1 auto;padding-inline:24px}}
 `;
