@@ -154,7 +154,7 @@ export default ({ num, kw, hm, hh, h24, money, eur }) => ({
   "home.cheapest": ({ day, span, ct }) => `Am günstigsten ${day} ${span} mit ${ct}.`, "home.sunTom": ({ x }) => `Sonne morgen: ${x}.`, "home.today": ({ x, p }) => `${x} verbraucht${p ? `, ${p} davon eigener Strom` : ""}.`, "home.todayOwn": ({ p }) => `${p} davon eigener Strom.`,
   "home.ed.title": "Anpassen", "home.ed.hint": "Kacheln ziehen oder mit den Pfeiltasten verschieben, Größe wählen, entfernen. Gilt auf allen deinen Geräten.", "home.ed.keys": "Pfeiltasten verschieben die Kachel, Entf nimmt sie von der Seite.", "home.ed.done": "Fertig", "home.ed.reset": "Zurücksetzen", "home.ed.resetQ": "Start zurücksetzen?", "home.ed.resetText": "Auswahl, Reihenfolge und Größe der Kacheln auf Start sind danach wieder wie am Anfang. Deine eigenen Seiten bleiben.", "home.ed.wasReset": "Kacheln zurückgesetzt", "home.ed.saved": "Anpassung gespeichert", "home.ed.move": ({ name, i, n }) => `${name} verschieben, Position ${i} von ${n}`, "home.ed.at": ({ name, i, n }) => `${name} an Position ${i} von ${n}`, "home.ed.size": "Größe", "home.ed.s": "klein", "home.ed.m": "mittel", "home.ed.l": "groß", "home.ed.sized": ({ name, s }) => `${name}: Größe ${s}`,
   "kpi.ownToday": "Eigener Strom heute bisher", "kpi.ownTodayAria": ({ p }) => `Eigener Strom heute bisher ${p}, zur Bilanz`,
-  "note.all": ({ n }) => `Alle ${n} Empfehlungen`, "note.plan": "Unter Planen",
+  "note.all": ({ n }) => `Alle ${n} Hinweise`, "note.plan": "Unter Planen",
   "per.day": "Tag", "per.week": "Woche", "per.all": "Gesamt", "per.month": "Monat", "per.year": "Jahr", "per.prev": "Davor", "per.next": "Danach",
   "bal.priceFlat": "Preis ohne Verlauf, der aktuelle gilt",
   "bal.priceEst": ({ n, of }) => `Preis in ${n} von ${of} Std. geschätzt`,
@@ -221,7 +221,7 @@ export default ({ num, kw, hm, hh, h24, money, eur }) => ({
   "tl.note.all": "<strong>Zeitleiste.</strong> Gestern, heute und morgen als Stundenbalken nach Herkunft. Ziehe oder tippe, um eine Stunde anzusehen; ▶ spielt den Tag ab.",
 
   // ---------- tips ----------
-  "tips.more": ({ n }) => (n === 1 ? "Eine weitere Empfehlung" : `${n} weitere Empfehlungen`), tips: "Empfehlungen",
+  "tips.more": ({ n }) => (n === 1 ? "Ein weiterer Hinweis" : `${n} weitere Hinweise`), tips: "Hinweise",
   "tip.window.t": ({ day, start, end }) => `${day} zwischen ${hh(start, start)} und ${hh(end, `${end} Uhr`)} waschen, trocknen, spülen`,
   "tip.window.x": ({ peak_w }) => `Dann bleibt laut Prognose am meisten Sonne übrig, bis zu ${kw(peak_w)}. Große Geräte laufen so mit eigenem Strom.`,
   "tip.km": ({ soc, km }) => ` ${Math.round(soc)} % reichen für etwa ${num(km, 0)} km.`,
@@ -960,7 +960,7 @@ export default ({ num, kw, hm, hh, h24, money, eur }) => ({
   "pl.price": ({ lo, hi }) => `Dann kostet Strom ${lo}, sonst bis ${hi}.`, "pl.priceEve": ({ lo, hi }) => `Dann kostet Strom ${lo}, abends bis ${hi}.`,
   "pl.sunLeft": ({ x }) => `Die Sonne bringt heute noch etwa ${x}.`, "pl.sunTomorrow": ({ x }) => `Morgen bringt die Sonne etwa ${x}.`, "pl.paused": ({ list, n }) => `${list} ${n > 1 ? "wurden" : "wurde"} von außen umgeschaltet, die Automatik pausiert.`,
   "pl.source": "Woher der Strom kommt", "pl.sun": "Sonne", "pl.power": "Strompreis", "pl.sunRest": ({ x }) => `Heute noch ${x}`, "pl.sunToday": ({ x }) => `Heute ${x}`, "pl.sunTom": ({ x }) => `Morgen ${x}`, "pl.sunMost": ({ span }) => `am meisten ${span}`,
-  "pl.cheapAt": ({ span, ct }) => `Günstig ${span}, Ø ${ct}`, "pl.dearAt": ({ span, ct }) => `Teuer ${span}, Ø ${ct}`, "pl.tip": "Empfehlung", "pl.resume": "Automatik fortsetzen",
+  "pl.cheapAt": ({ span, ct }) => `Günstig ${span}, Ø ${ct}`, "pl.dearAt": ({ span, ct }) => `Teuer ${span}, Ø ${ct}`, "pl.tip": "Hinweis", "pl.resume": "Automatik fortsetzen",
   "pl.b.charging": ({ x }) => `lädt mit ${x}`, "pl.b.discharging": ({ x }) => `entlädt mit ${x}`, "pl.b.of": ({ x, y }) => `${x} von ${y}`, "pl.b.curve": "Verlauf",
   "pl.b.full": ({ time }) => `um ${time} voll`, "pl.b.loads": ({ time }) => `lädt bis ${time}`, "pl.b.lasts": ({ time, day }) => `reicht bis ${day ? `${day} ` : ""}${time}`, "pl.b.reserve": "Bleibt bei der Reserve", "pl.b.above": "Bleibt über der Reserve",
   "pl.b.dear": ({ time, day }) => `Deckt die teuren Stunden ab ${day ? `${day} ` : ""}${time}`, "pl.b.left": ({ d }) => `Beim jetzigen Verbrauch noch ${d}`,

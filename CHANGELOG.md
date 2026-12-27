@@ -27,6 +27,8 @@
 
 ### Geändert
 
+- **„Empfehlungen“ heißen jetzt „Hinweise“**
+  - Dort stehen auch Feststellungen wie „Akku wird heute nicht voll“, die zu nichts raten
 - **Planen: Strompreis im Tooltip des Verlaufs**
   - Der Preis der Stunde steht als eigene Zeile in der Farbe der Preislinie statt hinter der Uhrzeit
 - **V2: Autarkie und Eigenverbrauchsquote heißen überall gleich**
@@ -112,7 +114,7 @@
   - Mehrere Solaranlagen, Speicher oder ladende Autos haben dort ein gemeinsames Symbol; das neue Fenster, etwa „Sonne“, zeigt die Summe und führt zu jeder einzelnen Anlage
   - Die Verbraucher stehen auf dem Handy in einer Karte, der größte zuerst, mit einem Balken zum Vergleich
   - Die Zeitleiste steht auf dem Handy direkt unter dem Bild, ohne Preislinie; die Strompreise zeigt „Planen“
-  - Zwei Zeilen „Heute bisher“ und „Als Nächstes“ ersetzen die beiden Karten und führen zur Bilanz und zu „Planen“; Empfehlungen stehen nur noch dort
+  - Zwei Zeilen „Heute bisher“ und „Als Nächstes“ ersetzen die beiden Karten und führen zur Bilanz und zu „Planen“; Hinweise stehen nur noch dort
   - Unter dem Ring steht nur noch „Autarkie heute“; die Chips und die Aufzählung der Quellen entfallen, ihre Werte stehen in den Kacheln
   - Die gewählte Stunde („Jetzt, live“) steht als Schild an ihrem Balken; ein Klick darauf führt zurück zu jetzt
   - Der Info-Knopf der Zeitleiste erklärt auf dem Handy auch die Farben
@@ -139,7 +141,7 @@
   - Hat jemand den Speicher von außen umgeschaltet, steht das oben auf der Karte, mit dem Knopf „Automatik fortsetzen“
   - Jedes Gerät hat eine Zeile mit einem Satz: wann es startet oder worauf es wartet; Frist, Kosten und „Abbrechen“ stehen hinter den drei Punkten
   - Beim Planen eines Geräts stehen „Abbrechen“, „Jetzt starten“ und „Planen“ auch auf schmalen Handys in einer Reihe
-  - Die Empfehlungen stehen in einer eigenen Karte am Ende der Seite
+  - Die Hinweise stehen in einer eigenen Karte am Ende der Seite
 - **V2: Seite „Bilanz“ neu geordnet**
   - Unter dem Satz zur Ersparnis zeigt ein Balken, wie viel des Verbrauchs eigener Strom war
   - Verbrauch, Sonnenstrom, Akku, Netzbezug, Einspeisung und Auto haben je eine Zeile statt einer Kachel; auf breiten Bildschirmen stehen sie neben dem Diagramm
@@ -174,7 +176,7 @@
   - Fehlen in einem der beiden Zeiträume Daten, entfällt der Vergleich; die Zeile darunter nennt, womit verglichen wird und wie sich die Stromkosten unterscheiden
   - „Punkte mehr als im Vormonat“ vergleicht jetzt ebenfalls nur bis zum gleichen Tag
 - **Planen aufgeräumt**
-  - Empfehlungen stehen in einer Zeile mit kürzerem Text und der wichtigsten Zahl; „+1“ öffnet die übrigen in derselben Karte
+  - Hinweise stehen in einer Zeile mit kürzerem Text und der wichtigsten Zahl; „+1“ öffnet die übrigen in derselben Karte
   - Die Karte mit dem Satz über den Kacheln entfällt; die Zahlen stehen in den Kacheln
   - V2: Die Kacheln unter „Heute und morgen“ sind einheitlich: „Günstigste Zeit“ bricht nicht mehr um und ist nicht mehr eigens umrandet
   - Der Hinweis „kaum Sonnenüberschuss“ entfällt
@@ -317,7 +319,7 @@
   - Dort steht auch, wie die Prognose rechnet, was sie über Kälte gelernt hat und wie weit sie Stunde für Stunde danebenlag; der Hinweis zur Vorschau ist dafür kürzer
   - Jede Prognose wird ab jetzt am Vorabend festgehalten. Bis zu 120 Tage davor sind aus der Langzeitstatistik nachgerechnet und so gekennzeichnet
 - **Prognose des Stromspeichers**: Sie rechnet mit dem, was die Stromspeicher-Automatik vorhat: In den geplanten Stunden fürs Netzladen lädt der Akku aus dem Netz, und solange *Für teure Stunden aufheben* ihn hält, gibt er nichts ab; Ladestand, Netzbezug und Kosten der Vorschau folgen dem
-- **Reiter Planen neu geordnet**: oben der Satz zu Sonne und Preis mit der wichtigsten Empfehlung darunter (weitere zum Aufklappen), dann „Heute und morgen“, dann die Geräte, zuletzt Stromspeicher und Balkonspeicher nebeneinander. In „Heute und morgen“ zeigt eine neue Spur, wann der Stromspeicher aus dem Netz lädt; die Kacheln der Autos entfallen, ihre Spuren führen mit einem Tipp auf den Namen in den Reiter Auto. Geräte bei Überschuss und Wärmepumpe stehen als Abschnitte in der Karte „Geräte“. Die zugeklappte Steuerung des Stromspeichers nennt die Energie des geplanten Netzladens
+- **Reiter Planen neu geordnet**: oben der Satz zu Sonne und Preis mit dem wichtigsten Hinweis darunter (weitere zum Aufklappen), dann „Heute und morgen“, dann die Geräte, zuletzt Stromspeicher und Balkonspeicher nebeneinander. In „Heute und morgen“ zeigt eine neue Spur, wann der Stromspeicher aus dem Netz lädt; die Kacheln der Autos entfallen, ihre Spuren führen mit einem Tipp auf den Namen in den Reiter Auto. Geräte bei Überschuss und Wärmepumpe stehen als Abschnitte in der Karte „Geräte“. Die zugeklappte Steuerung des Stromspeichers nennt die Energie des geplanten Netzladens
 - CSV der Ladungen mit der Spalte `throttled` (1: der Netzbetreiber hat die Ladung gedrosselt)
 - **Dialog *Bereit machen***: über den Sonnenbalken je Viertelstunde bis zur Frist liegt jetzt der Strompreis als Linie, mit höchstem und niedrigstem Preis und einer Legende (Sonne, Lauf, Strompreis); bei einem Preis, der sich nicht ändert, bleibt es bei den Balken
 - **Vorschau „Heute und morgen“**: Die Beschriftungen der Spuren für Auto und Geräte weichen einander, dem Spurnamen und der Abfahrt aus (erst auf die andere Seite ihres Blocks, dann dahinter); was auf einem schmalen Bildschirm nirgends Platz hat, bleibt weg statt zu überlappen. Die Abfahrtsmarke in der Auto-Spur war durch eine Regel des Reiters Auto unsichtbar und ist wieder da
