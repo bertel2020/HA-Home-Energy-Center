@@ -169,7 +169,7 @@ function months(P, a, w) {
 export const TARIFFV2_STYLE = `
 #tariff.bvw{--tvb:color-mix(in srgb,var(--grid) 72%,var(--surface));--tve:color-mix(in srgb,var(--grid) 70%,#000);--tvm:color-mix(in srgb,var(--grid) 28%,var(--surface));display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}#tariff.bvw[hidden]{display:none}
 .tvg,.tvr{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);align-content:start;min-width:0}@container (min-width:820px){.tvg:not(.solo){grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.tvg.solo .card,.tvone{max-width:640px}}
-#tariff .card h3{margin:0;font-size:19px;line-height:1.3;font-weight:600;letter-spacing:-.02em}#tariff .card h3.tva{font-size:clamp(22px,2.2vw,27px);line-height:1.22;text-wrap:balance}
+#tariff .card h3{margin:0;font-size:17px;line-height:1.3;font-weight:600;letter-spacing:-.02em}#tariff .card h3.tva{font-size:clamp(19px,1.8vw,22px);line-height:1.22;text-wrap:balance}
 .tvs{margin:4px 0 0;font-size:14px;line-height:1.45;color:var(--mute)}#tariff.bvw .warn{margin:10px 0 0}.tvone .btn{margin-top:16px;min-height:44px}
 .tvcs{display:grid;gap:14px;margin-top:18px}.tvc p{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 6px;font-size:15px}.tvc b{font-weight:600;font-variant-numeric:tabular-nums}.tvc p>b{white-space:nowrap}.tvc small{margin-left:4px;font-size:13px;color:var(--mute)}
 .tvc>i,.tvp{display:block;height:12px;border-radius:6px;background:var(--surface-alt);overflow:hidden}.tvc>i>i,.tvp i{display:block;height:100%;border-radius:6px}.tvp{margin:16px 0 8px}.tvp i{background:var(--accent)}

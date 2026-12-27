@@ -5,6 +5,9 @@ const q = new URL(import.meta.url).search;
 const { t } = await import(new URL(`./i18n.js${q}`, import.meta.url));
 const { PLANV2_STYLE } = await import(new URL(`./plan-v2.js${q}`, import.meta.url));
 const { BALANCEV2_STYLE } = await import(new URL(`./balance-v2.js${q}`, import.meta.url));
+const { YEARSV2_STYLE } = await import(new URL(`./years-v2.js${q}`, import.meta.url));
+const { NOTICESV2_STYLE } = await import(new URL(`./notices-v2.js${q}`, import.meta.url));
+const { SHEETV2_STYLE } = await import(new URL(`./sheet-v2.js${q}`, import.meta.url));
 const { TARIFFV2_STYLE } = await import(new URL(`./tariff-v2.js${q}`, import.meta.url));
 const { NOWV2_STYLE, nowSetup, nowTeardown, nowBefore, nowDraw, nowShare } = await import(new URL(`./now-v2.js${q}`, import.meta.url));
 const { SETTINGSV2_STYLE } = await import(new URL(`./settings-v2.js${q}`, import.meta.url));
@@ -172,9 +175,6 @@ button.vr{cursor:pointer}button.vr:hover{background:color-mix(in srgb,var(--surf
 #bi .card .stat{padding:14px}
 @media(max-width:600px){#bi .card .stat{padding:10px}#car .xtab span{font-size:12px}#car .xfc{padding:10px}.set .st-tile .st-body{padding:10px;gap:7px}.set .st-head b{font-size:13px}}
 
-.ycompare,.vkey{display:flex;align-items:center;gap:12px;color:var(--mute);font-size:13px;flex-wrap:wrap;margin-top:12px}
-.ycompare{border-top:1px solid var(--rule);padding-top:12px}.ycompare span{flex:1;min-width:120px}.ycompare b{display:block;color:var(--ink);font-weight:550;font-size:19px;margin-top:5px}
-.vkey span:before{content:'';display:inline-block;width:17px;border-top:2px solid currentColor;vertical-align:middle;margin-right:6px}.vkey span+span:before{border-top-style:dashed}
 @media(min-width:1001px){.sheet{width:min(720px,85vw);max-height:90vh}.sheet .sbd{padding-inline:18px}.sheet .sbd>.sp{height:145px}}
 /* Cards of the settings: their heads and rows bring their own distance, the cards none (as in settings.js). */
 .set .card{padding:0}.set .card.ro{padding:14px 16px}
@@ -231,7 +231,7 @@ export const v2Look = (Base) => class extends Base {
     const root = this.shadowRoot, q = (s) => root.querySelector(s), flow = q(".card.flow");
     if (this._vx || !flow) return;
     const x = this._vx = { time: false, ev: new Set(), ac: new AbortController() };
-    const style = make("style", "", V2_STYLE + PLANV2_STYLE + BALANCEV2_STYLE + TARIFFV2_STYLE + NOWV2_STYLE + SETTINGSV2_STYLE);
+    const style = make("style", "", V2_STYLE + PLANV2_STYLE + BALANCEV2_STYLE + YEARSV2_STYLE + SHEETV2_STYLE + NOTICESV2_STYLE + TARIFFV2_STYLE + NOWV2_STYLE + SETTINGSV2_STYLE);
     style.id = "v2css";
 
     // "Now": the autarky under the ring, and the flag of the timeline.
@@ -459,7 +459,6 @@ export const v2Look = (Base) => class extends Base {
     if (hour) home.setAttribute("data-hour", t("v2.travelNote", { h: this._hourLabel(hour) }));
     else home.removeAttribute("data-hour");
     if (!tiles && atHome) this._v2Metrics();
-    this._v2Decorate();
   }
 
   // Under the ring: the day's autarky. What the moment costs or earns is in the sentence, the rest in the tiles.
@@ -536,40 +535,5 @@ export const v2Look = (Base) => class extends Base {
       const b = n.getBBox();
       if (b.x < left + f.offsetWidth + 3 && b.x + b.width > left - 3) n.remove();
     }
-  }
-
-  _v2Decorate() {
-    const sheet = this.shadowRoot.querySelector(".sbd");
-    if (!sheet) return;
-    const plot = sheet.querySelector("[data-hv]");
-    if (plot?.dataset.hv === "sheet" && !sheet.querySelector(".ycompare")) this._v2Yesterday(plot);
-  }
-
-  // Under a day's curve: the same hour yesterday and yesterday's highest hour, where measured.
-  _v2Yesterday(plot) {
-    const h = this._hist, k = this._sheetK;
-    if (!h || !k) return;
-    const get = (e) => {
-      if (!e?.snapshot) return null;
-      if (/^pv\d+$/.test(k)) return e.pv?.[+k.slice(2)];
-      if (/^c\d+$/.test(k)) return e.consumers?.[+k.slice(1)];
-      if (k === "grid") return e.snapshot.grid_import - e.snapshot.grid_export;
-      if (isStore(k)) return this._store(k)?.soc(e);
-      return { house: e.snapshot.house, rest: e.snapshot.rest, ev: e.ev }[k];
-    };
-    const series = k === "house" ? this._series(get) : this._station(k)?.series;
-    const hr = this._hour()?.hour ?? h.hours[h.now_index]?.hour;
-    const prev = h.hours.filter((e) => this._dayKey(e.day) === "yesterday");
-    const then = get(prev.find((e) => e.hour === hr));
-    if (!series || then == null) return;
-    const pct = isStore(k);
-    const fmt = (v) => (pct ? `${Math.round(v)} %` : (v < 0 ? "−" : "") + this._fmt(Math.abs(v)));
-    const cell = (label, v) => { const s = make("span", "", label); s.append(make("b", "", fmt(v))); return s; };
-    const row = make("div", "ycompare"), key = make("div", "vkey");
-    row.dataset.v2n = key.dataset.v2n = "";
-    row.append(cell(t("v2.yday", { h: hr }), then), cell(t("v2.ydayPeak"), Math.max(...prev.map(get).filter((v) => v != null))));
-    key.append(make("span", "", t("v2.measured")));
-    if (series.fc != null) key.append(make("span", "", t("bat.forecast")));
-    (plot.nextElementSibling?.classList.contains("axis") ? plot.nextElementSibling : plot).after(key, row);
   }
 };

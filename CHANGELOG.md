@@ -4,6 +4,23 @@
 
 ### Geändert
 
+- **V2: Bilanz „Gesamt“ neu geordnet**
+  - „Jahr für Jahr“: je Jahr eine Zeile mit Herkunft, Verbrauch und Ersparnis; antippen öffnet das Jahr
+  - „Monate im Vergleich“: Balken des gewählten Jahres mit dem Schnitt der anderen Jahre, darunter eine Heatmap mit einer Zeile je Jahr; ein Feld antippen wählt Jahr und Monat
+  - „Neu einlesen“ für das Zeitarchiv steht am Ende der Seite
+- **V2: Fenster zu Netz, Akku, Photovoltaik, Haus, Geräten und Auto neu geordnet**
+  - Oben steht ein Satz, was gerade passiert, darunter was es kostet oder wohin der Strom fließt
+  - Der Punkt auf der Tageslinie lässt sich ziehen, dann stehen Uhrzeit und Wert darüber; das geht auch mit den Pfeiltasten
+  - Weitere Werte sind Zeilen statt Kacheln, „Gestern um diese Zeit“ ist eine davon
+  - Im Fenster „Haus“ sind die Verbraucher zugeklappt
+  - In der Zeitreise zeigt der Akku den Ladestand der gewählten Stunde statt den von jetzt
+  - „Verlauf in Home Assistant“ schließt das Fenster zuerst, der Verlauf liegt nicht mehr dahinter
+- **V2: Meldungen neu geordnet**
+  - Kurze Überschrift mit Symbol, Einzelheiten darunter; geordnet nach „Auffällig“, „Heute“ und „Gestern“, das Neueste zuerst
+  - Ein Punkt hinter der Uhrzeit zeigt, was neu ist
+  - Auf dem Handy kommen sie wie die anderen Fenster von unten und schließen sich durch Wischen oder Zurück
+- **V2: Kleinere Überschriften**
+  - Die Sätze oben auf den Seiten und in den Fenstern sind kleiner und überall gleich groß
 - **V2: Einstellungen als Zeilen statt Kacheln**
   - Name, Quelle und Wert stehen in einer Zeile; was du noch ergänzen kannst, steht in einer eigenen Karte „Noch möglich“
   - Der Schalter der Automatik ist die erste Zeile seiner Karte; bei den Geräten nennt er die Reihenfolge nur, wenn es eine gibt

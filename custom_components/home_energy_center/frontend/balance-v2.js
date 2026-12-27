@@ -7,7 +7,7 @@ const [{ esc, uiIcon }, { t }, { icon: tileIcon }, { tariffAnswer }] =
   await Promise.all([mod("ui.js"), mod("i18n.js"), mod("tile-map.js"), mod("tariff-v2.js")]);
 
 // A number stays with its unit when the line breaks.
-const hold = (s) => s.replace(/(\d) (ct|€|%|kWh)/g, "$1\u00a0$2");
+export const hold = (s) => s.replace(/(\d) (ct|€|%|kWh|kW|W)/g, "$1\u00a0$2");
 
 /** Fills a box of the page: the whole page's cards, or (`plain`) one card without figures yet. */
 export function balanceBox(P, box, html, plain = false) {
@@ -20,7 +20,7 @@ export function balanceBox(P, box, html, plain = false) {
 export const balancePlain = (P, html) => `<div class="bgrid"><section class="card">${html}</section><section class="card brows"><ul>${tariffRow(P)}</ul></section></div>`;
 
 /** The share of own power as a bar. own: 0 to 1; mix: what came from the sun and the battery. */
-function shareBar(P, own, mix) {
+export function shareBar(P, own, mix) {
   if (own == null) return "";
   const p = P._pc(own), rest = 100 - Math.round(own * 100), src = mix.sun + mix.bat;
   const parts = [["pv", src > 0 ? own * mix.sun / src : own], ["bat", src > 0 ? own * mix.bat / src : 0], ["grid", 1 - own]].filter((x) => x[1] > 0.002);
@@ -61,7 +61,7 @@ export function balanceRows(P, p, { kwh, cost = null, fc = null, vs = null, link
 }
 
 /** The way to the tariff comparison, with its answer as far as there is one. */
-function tariffRow(P) {
+export function tariffRow(P) {
   const x = P._tar, dyn = P._per === "month" || P._per === "year" ? P._balDyn?.() : null;
   let sub = "";
   if (x?.state === "result") sub = tariffAnswer(P, x) + (x.preliminary ? ` (${t("tar.prelim").toLowerCase()})` : "");
@@ -82,9 +82,9 @@ export const BALANCEV2_STYLE = `
 .per:has(>.pc:only-child) .cal{left:0;transform:none}.per:has(>.pc:only-child) .pc>b{display:flex;align-items:center;min-height:44px;font-size:18px}
 .per:has(>.bback){justify-content:flex-start}.bback{display:inline-flex;align-items:center;gap:4px;min-height:44px;margin-left:-6px;padding:0 12px 0 4px;border:0;border-radius:10px;background:none;color:var(--accent);font:inherit;font-weight:600;cursor:pointer}.bback svg{transform:rotate(90deg)}.bback:hover{background:var(--surface-alt)}
 .bback:focus-visible,.brow:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:10px}
-#bi .bmain>.chead{flex-wrap:nowrap;align-items:flex-start;margin:0}#bi .bmain>.chead .cttl{flex:1 1 auto}#bi .bmain>.chead h3{font-size:clamp(21px,2.1vw,25px);line-height:1.22;letter-spacing:-.02em;font-weight:600;text-wrap:balance}#bi .bmain>.chead .csub{margin-top:4px;font-size:14px;color:var(--mute)}
+#bi .bmain>.chead{flex-wrap:nowrap;align-items:flex-start;margin:0}#bi .bmain>.chead .cttl{flex:1 1 auto}#bi .bmain>.chead h3{font-size:clamp(19px,1.8vw,22px);line-height:1.22;letter-spacing:-.02em;font-weight:600;text-wrap:balance}#bi .bmain>.chead .csub{margin-top:4px;font-size:14px;color:var(--mute)}
 .btools{display:flex;align-items:center;flex:none;gap:4px;height:30px;margin-right:-6px}
-.bownbar{margin-top:14px}.bownbar p{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 7px;font-size:15px;color:var(--mute)}.bownbar b{font-size:19px;font-weight:600;color:var(--ink)}
+.bownbar{margin-top:14px}.bownbar p{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 7px;font-size:15px;color:var(--mute)}.bownbar b{font-size:17px;font-weight:600;color:var(--ink)}
 .bownbar div{display:flex;gap:2px;height:14px;border-radius:7px;overflow:hidden}.bownbar i{display:block;min-width:3px}
 .bcap{margin:18px 0 0;font-size:13px;line-height:18px;color:var(--mute)}#bi .bcap+.chart{margin-top:6px}#bi .bcap+.chart>.ymax{left:auto;right:0;top:-7px;font-size:13px;line-height:18px;color:var(--mute)}
 #bi .bmain .chart>svg[data-hv]{height:128px}@container (min-width:820px){#bi .bmain .chart>svg[data-hv]{height:230px}}

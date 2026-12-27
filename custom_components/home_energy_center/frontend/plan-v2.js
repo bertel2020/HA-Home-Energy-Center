@@ -274,7 +274,7 @@ export const PLANV2_STYLE = `
 .vpl>.pgrid:not(:has(>section:not([hidden],.dwoff))){display:none}
 @media (min-width:880px){#pl .stack,.vpl,.vcol,#pl .vpl .pgrid{gap:16px}}
 #pl .card{padding:16px}@media (min-width:880px){#pl .card{padding:20px}}
-.vah{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.vah h3{margin:0;font-size:clamp(20px,5.4cqi,26px);line-height:1.22;font-weight:600;letter-spacing:-.015em;text-wrap:balance;overflow-wrap:anywhere}.vah p{margin:4px 0 0;font-size:14px;line-height:1.4;color:var(--mute);text-wrap:pretty}
+.vah{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.vah h3{margin:0;font-size:clamp(19px,1.8vw,22px);line-height:1.22;font-weight:600;letter-spacing:-.015em;text-wrap:balance;overflow-wrap:anywhere}.vah p{margin:4px 0 0;font-size:14px;line-height:1.4;color:var(--mute);text-wrap:pretty}
 .vah>div:first-child{min-width:0}.vah .info{flex:none}
 #ahead{container-type:inline-size}
 .ahead .vtl{margin-top:18px}.ahead .vtl .chart{margin-top:0}
@@ -296,7 +296,7 @@ export const PLANV2_STYLE = `
 #ahead .lcrow{margin-top:8px}
 .vsw{display:flex;margin:0 0 14px}.vsw button{flex:1;justify-content:center;min-height:40px}
 /* A storage */
-.vpl .vhd p{display:block;font-size:13px}.vpl .vtell{margin-top:14px}.vtell h4{margin:0;font-size:18px;line-height:1.25;font-weight:600;letter-spacing:-.01em;text-wrap:balance}.vtell p{margin:3px 0 0;font-size:14px;line-height:1.4;color:var(--mute)}
+.vpl .vhd p{display:block;font-size:13px}.vpl .vtell{margin-top:14px}.vtell h4{margin:0;font-size:17px;line-height:1.25;font-weight:600;letter-spacing:-.01em;text-wrap:balance}.vtell p{margin:3px 0 0;font-size:14px;line-height:1.4;color:var(--mute)}
 .vbl{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;margin:16px 0 9px;font-size:13px;color:var(--mute)}.vbl b{font-size:18px;font-weight:600;color:var(--ink)}.vbl b.g{color:color-mix(in srgb,var(--bat) 62%,var(--ink))}
 .vpl .line{margin:0 0 40px}.vpl .line .lb.dn{top:calc(100% + 9px)}
 .vstop{display:flex;gap:10px;margin-top:14px;padding:11px 12px;border-radius:12px;background:var(--warn-soft)}.vstop svg{flex:none;color:var(--warnc)}.vstop p{margin:0;font-size:14px;line-height:1.4}.vgo{width:100%;min-height:44px;margin-top:10px}

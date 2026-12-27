@@ -258,9 +258,9 @@ export function allSheet(P, kind) {
 export const NOWV2_STYLE = `
 .card.flow .kpis,.card.flow #fwhen,.card.flow.nwn1 #map,.nowx>:is(#today,#next){display:none}
 .card.flow .fhead{align-items:flex-start;margin-bottom:14px}.card.flow .fhead>.info{margin-top:4px}.card.flow .ftitle{display:block;flex:1;min-width:0}
-.card.flow .ftitle h2{font-size:26px;line-height:1.2;font-weight:600;letter-spacing:-.015em;text-wrap:balance}
-.nwsub{margin:4px 0 0;font-size:15px;color:var(--mute);text-wrap:pretty}
-.card.flow.nwn1{padding:16px}.nwn1 .fhead{position:static;margin:0}.nwn1 .fhead>.info{display:none}.card.flow.nwn1 .ftitle h2{padding:0;font-size:23px;line-height:1.22}
+.card.flow .ftitle h2{font-size:22px;line-height:1.2;font-weight:600;letter-spacing:-.015em;text-wrap:balance}
+.nwsub{margin:4px 0 0;font-size:14px;color:var(--mute);text-wrap:pretty}
+.card.flow.nwn1{padding:16px}.nwn1 .fhead{position:static;margin:0}.nwn1 .fhead>.info{display:none}.card.flow.nwn1 .ftitle h2{padding:0;font-size:19px;line-height:1.25}
 .nwf{container-type:inline-size}
 .nwp{position:relative;max-width:460px;margin:14px auto 4px}.nwp>.ln{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .nwp path{fill:none;vector-effect:non-scaling-stroke;stroke-linecap:round}.nwp .tr{stroke-opacity:.28}.nwp .go{stroke-width:3;stroke-dasharray:2 14;animation:nwgo 1.1s linear infinite}.nwp.paused .go{animation:none}

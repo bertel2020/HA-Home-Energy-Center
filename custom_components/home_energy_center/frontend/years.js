@@ -105,7 +105,7 @@ export function yearsHtml(d, { lang, admin, measure, money, pc, stat, v2 = null 
   const bars = ys.map((y) => `<button type="button" data-act="year" data-y="${y.year}" aria-label="${esc(t("yrs.open", { y: y.year, x: kwh(y.house_kwh) }))}"><span class="col"><span class="v">${esc(num(y.house_kwh))}</span>`
     + `<span class="b" style="height:${(y.house_kwh / top * 85).toFixed(1)}%">${parts(y).map(([c, v]) => `<i style="flex:${v.toFixed(1)};--c:var(--${c})"></i>`).join("")}</span></span>`
     + `<span class="n">${y.year}<small>${esc(note(y.year))}</small></span></button>`).join("");
-  const legend = [["pv", "n.sun"], ["bat", "n.bat"], ["grid", "n.grid"]].filter(([c]) => used.has(c)).map(([c, k]) => `<span><i style="--c:var(--${c})"></i>${esc(t(k))}</span>`).join("");
+  const legend = [["pv", v2 ? "nw.sun" : "n.sun"], ["bat", "n.bat"], ["grid", "n.grid"]].filter(([c]) => used.has(c)).map(([c, k]) => `<span><i style="--c:var(--${c})"></i>${esc(t(k))}</span>`).join("");
   const tiles = stat(t("bal.pv"), kwh(total.pv), total.pv > 0 ? t("bal.selfUsed", { p: pc(Math.max(0, total.pv - total.exp) / total.pv) }) : "", "", { ic: "sun", c: "pv" })
     + stat(t("ahead.use"), kwh(total.house), "", "", { ic: "house", c: "mute" }) + stat(t("n.gridIn"), kwh(total.imp), "", "", { ic: "grid", c: "grid" })
     + stat(t("n.feedIn"), kwh(total.exp), "", "", { ic: "grid", c: "ret" });
@@ -116,10 +116,12 @@ export function yearsHtml(d, { lang, admin, measure, money, pc, stat, v2 = null 
     + (filled.length ? `<p class="srcl">${uiIcon("history", 17)}<span>${esc(t("yrs.fill", { list: filled.map((k) => month(k, lang)).join(", ") }))}</span></p>` : "")
     + counterLine(ys.map((y) => y.source), lang);
   const about = info(t("bal.note") + (ranges.length ? t("yrs.note") : ""), t("bal.how"));
-  let html = v2 ? v2({ title: saved > 0 ? t("yrs.head", { m: since, x: money(saved) }) : t("yrs.headPlain", { m: since }), sub: sub.slice(total.house > 0 ? 1 : 0), tools: about, own: total.house > 0 ? own / total.house : null,
-    mix: Object.fromEntries(["sun", "bat"].map((k) => [k, ys.reduce((a, y) => a + (y.series || []).reduce((b, m) => b + (m[k] || 0), 0), 0)])), chart: `<div class="yc">${bars}</div><div class="yl">${legend}</div>`, total,
-    foot: src + zoneNote(d.archive_tz) + missing(d.archive, admin, d.archive_partial) + refreshBtn(d.archive, admin) })
-    : `<section class="card"><div class="chead"><div class="cttl"><h3>${esc(saved > 0 ? t("yrs.head", { m: since, x: money(saved) }) : t("yrs.headPlain", { m: since }))}</h3>${sub.length ? `<p class="csub">${esc(sub.join(", "))}</p>` : ""}</div>${about}</div>`
+  const fromZa = (k) => (keys.length ? keys.includes(k) : ys.some((y) => y.archive && k >= y.archive.from && k <= y.archive.to)), anyZa = ranges.length > 0;
+  if (v2) return v2({ ys, title: saved > 0 ? t("yrs.head", { m: since, x: eur(saved) }) : t("yrs.headPlain", { m: since }), sub: sub.slice(total.house > 0 ? 1 : 0), about, own: total.house > 0 ? own / total.house : null,
+    mix: Object.fromEntries(["sun", "bat"].map((k) => [k, ys.reduce((a, y) => a + (y.series || []).reduce((b, m) => b + (m[k] || 0), 0), 0)])),
+    total, measure, num, kwh, eur, note, part, parts, legend, fromZa, anyZa, warn: zoneNote(d.archive_tz) + missing(d.archive, admin, d.archive_partial),
+    foot: src + (admin && d.archive === "ok" ? `<p>${esc(t("yrs.kept"))} <button type="button" class="ylink" data-act="years-refresh" title="${esc(t("yrs.refreshTip"))}">${esc(t("yrs.reread"))}</button></p>` : "") });
+  let html = `<section class="card"><div class="chead"><div class="cttl"><h3>${esc(saved > 0 ? t("yrs.head", { m: since, x: money(saved) }) : t("yrs.headPlain", { m: since }))}</h3>${sub.length ? `<p class="csub">${esc(sub.join(", "))}</p>` : ""}</div>${about}</div>`
     + `<p class="csub">${esc(t("yrs.chart"))}</p><div class="yc">${bars}</div><div class="yl">${legend}</div><div class="stats">${tiles}</div>${src}${zoneNote(d.archive_tz)}${missing(d.archive, admin, d.archive_partial)}${refreshBtn(d.archive, admin)}</section>`;
 
   const rows = [...ys].reverse();
@@ -133,7 +135,6 @@ export function yearsHtml(d, { lang, admin, measure, money, pc, stat, v2 = null 
   const of = new Map(ys.flatMap((y) => (y.series || []).map((m) => [m.k, m[measure]]))), max = Math.max(1, ...of.values());
   const names = Array.from({ length: 12 }, (_, i) => new Date(2024, i, 1, 12).toLocaleDateString(lang, { month: "short" }));
   const color = { pv: "pv", house: "accent", imp: "grid" }[measure];
-  const fromZa = (k) => (keys.length ? keys.includes(k) : ys.some((y) => y.archive && k >= y.archive.from && k <= y.archive.to)), anyZa = ranges.length > 0;
   const cell = (y, i) => {
     const k = `${y}-${String(i + 1).padStart(2, "0")}`, v = of.get(k), when = `${names[i]} ${y}`, za = v != null && fromZa(k);
     return v == null ? `<span class="c no"><span aria-hidden="true">–</span><span class="sr">${esc(`${when}: ${t("yrs.none")}`)}</span></span>`
