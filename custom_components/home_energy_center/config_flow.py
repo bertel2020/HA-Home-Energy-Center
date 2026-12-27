@@ -19,6 +19,7 @@ from .const import (
     CONF_BALCONIES, CONF_BATTERIES, CONF_WALLBOXES, BALCONY_KEYS, BATTERY_KEYS, EV_KEYS, MAX_BALCONIES, MAX_BATTERIES, MAX_WALLBOXES,
     CONF_BATTERY_SOC_LIMIT, CONF_BATTERY_SOC_LIMIT_ENTITY, CONF_BATTERY_RESERVE_ENTITY,
     CONF_GRID_CURRENT, CONF_GRID_FUSE, CONF_GRID_LIMIT, CONF_GRID_THROTTLE, CONF_GRID_THROTTLE_KW, CONF_REPORT_NOTIFY, CONF_WORKDAY,
+    CONF_CHEAP_FROM, CONF_CHEAP_NOTIFY, CONF_CHEAP_TO, CONF_CHEAP_WHEN,
     CONF_HP_BLOCK, CONF_HP_BOOST, CONF_HP_CHEAP_H, CONF_HP_DEAR_H, CONF_HP_DEVICE, CONF_HP_FORCE_H, CONF_HP_FORCE_W, CONF_HP_POWER, CONF_HP_SUN, CONF_HP_THROTTLE,
     CONF_TARIFFS, CONF_TARIFF_FROM, MAX_TARIFFS,
     CONF_BASE_FEE, CONF_DYN_BASE_FEE, CONF_DYN_VAT, CONF_OFFER_BASE_FEE, CONF_OFFER_PRICE, CONF_SPOT_ONLINE,
@@ -125,6 +126,10 @@ def grid_schema(v: dict[str, Any]) -> vol.Schema:
         _opt(CONF_GRID_THROTTLE, v): THROTTLE_SIGNAL,
         _opt(CONF_GRID_THROTTLE_KW, v): GRID_KW,
         _opt(CONF_REPORT_NOTIFY, v): str,
+        _opt(CONF_CHEAP_NOTIFY, v): str,
+        _opt(CONF_CHEAP_WHEN, v): vol.In(("best", "all")),
+        _opt(CONF_CHEAP_FROM, v): vol.All(vol.Coerce(int), vol.Range(min=5, max=12)),
+        _opt(CONF_CHEAP_TO, v): vol.All(vol.Coerce(int), vol.Range(min=18, max=23)),
         _opt(CONF_WORKDAY, v): WORKDAY,
         vol.Required(CONF_STALE_MINUTES, default=v.get(CONF_STALE_MINUTES, DEFAULT_STALE_MINUTES)): MINUTES,
     })
@@ -482,12 +487,14 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
                 errors[f"sw~sensor~{entity_id}"] = "invalid_unit"
     if data.get(CONF_HP_DEVICE) and data[CONF_HP_DEVICE] not in (data.get(CONF_CONSUMERS) or []):
         errors[CONF_HP_DEVICE] = "invalid"
-    # The weekly report: a notify entity, or a notify action such as the phone app's (no entity).
-    if report := data.get(CONF_REPORT_NOTIFY):
-        if not re.match(r"^notify\.", report):
-            errors[CONF_REPORT_NOTIFY] = "invalid"
-        elif hass.states.get(report) is None and not hass.services.has_service("notify", report.split(".", 1)[1]):
-            errors[CONF_REPORT_NOTIFY] = "entity_not_found"
+    # A message's target: a notify entity, or a notify action such as the phone app's (no entity).
+    for key in (CONF_REPORT_NOTIFY, CONF_CHEAP_NOTIFY):
+        if not (target := data.get(key)):
+            continue
+        if not re.match(r"^notify\.", target):
+            errors[key] = "invalid"
+        elif hass.states.get(target) is None and not hass.services.has_service("notify", target.split(".", 1)[1]):
+            errors[key] = "entity_not_found"
     appliances = data.get(CONF_APPLIANCES) or []
     if len(set(appliances)) != len(appliances):
         errors[CONF_APPLIANCES] = "duplicate"

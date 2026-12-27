@@ -11,7 +11,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from ..const import DOMAIN
-from ..trafficlight import Hold, as_dict, hours_ahead, judge
+from ..trafficlight import Hold, Light, as_dict, hours_ahead, judge
 from .common import _LOGGER
 
 MEAN = timedelta(minutes=5)  # the surplus of now is the mean of this time
@@ -23,6 +23,7 @@ class LightMixin:
 
     def _light_init(self) -> None:
         self.light: dict[str, Any] | None = None  # None: cannot tell
+        self.light_now: Light | None = None  # the same, for the message about cheap hours
         self._light_hold = Hold()
         self._light_spare: deque[tuple[datetime, float]] = deque()
         self._light_from = dt_util.utcnow()
@@ -56,6 +57,7 @@ class LightMixin:
             self._light_failed = False
         if light is None:
             self._light_hold.show(None, now)
+        self.light_now = light
         was, self.light = self.light, as_dict(light) if light else None
         if (was or {}).get("color") != (self.light or {}).get("color"):
             self.async_update_listeners()

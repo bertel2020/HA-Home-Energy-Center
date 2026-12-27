@@ -42,6 +42,13 @@ CONF_GRID_THROTTLE: Final = "grid_throttle"
 CONF_GRID_THROTTLE_KW: Final = "grid_throttle_kw"
 # Where the weekly report goes: a notify entity or a notify action (the phone app's).
 CONF_REPORT_NOTIFY: Final = "report_notify"
+# The message "electricity is cheap now": where it goes, how often ("best" or "all") and from and to which hour.
+CONF_CHEAP_NOTIFY: Final = "cheap_notify"
+CONF_CHEAP_WHEN: Final = "cheap_when"
+CONF_CHEAP_FROM: Final = "cheap_from"
+CONF_CHEAP_TO: Final = "cheap_to"
+DEFAULT_CHEAP_FROM: Final = 8
+DEFAULT_CHEAP_TO: Final = 21
 DEFAULT_GRID_THROTTLE_KW: Final = 4.2
 # Heat pump with SG-Ready: contact 1 blocks (state 1), contact 2 raises (state 3), both off is
 # normal (state 2). The power a raise takes from the surplus, and when to raise and block.
@@ -315,6 +322,7 @@ WS_DIAGNOSTICS: Final = f"{DOMAIN}/diagnostics"
 WS_APPLIANCE: Final = f"{DOMAIN}/appliance"
 WS_QUESTIONS: Final = f"{DOMAIN}/questions"
 WS_QUESTIONS_SET: Final = f"{DOMAIN}/questions/set"
+WS_CHEAP_TEST: Final = f"{DOMAIN}/cheap/test"
 SIGNAL_UPDATE: Final = f"{DOMAIN}_update"
 SIGNAL_COUNTERS: Final = f"{DOMAIN}_counters"  # plus the entry id: the counters have new states
 

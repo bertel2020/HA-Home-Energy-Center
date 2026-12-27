@@ -362,6 +362,33 @@
     "appliance_done": {
       "message": "{appliance} ist fertig ({kwh} kWh)."
     },
+    "cheap_now_title": {
+      "message": "Strom ist gerade günstig"
+    },
+    "cheap_now": {
+      "message": "Bis {end} kostet eine kWh etwa {cost}, {later} bis zu {dear}. Gut für Waschmaschine, Trockner oder Spülmaschine."
+    },
+    "cheap_sun": {
+      "message": "Bis {end} reicht die eigene Sonne. Eine kWh kostet dich etwa {cost}, {later} bis zu {dear}. Gut für Waschmaschine, Trockner oder Spülmaschine."
+    },
+    "cheap_evening": {
+      "message": "heute Abend"
+    },
+    "cheap_after": {
+      "message": "danach"
+    },
+    "cheap_night_title": {
+      "message": "Heute Nacht ist Strom günstig"
+    },
+    "cheap_night": {
+      "message": "Von {start} bis {end} kostet eine kWh etwa {cost} statt {dear} jetzt. Tipp: Stell die Waschmaschine heute Abend auf Startzeit."
+    },
+    "cheap_night_upto": {
+      "message": "Von {start} bis {end} kostet eine kWh etwa {cost}, sonst bis zu {dear}. Tipp: Stell die Waschmaschine heute Abend auf Startzeit."
+    },
+    "cheap_test": {
+      "message": "Probe: {title}"
+    },
     "no_report_target": {
       "message": "Kein Wochenbericht eingerichtet: Unter Einstellungen, Haus & Netz wählen, wohin er geht."
     },

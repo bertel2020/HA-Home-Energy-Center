@@ -714,7 +714,13 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     // /home-energy-center/fluss: the overview without navigation, for wall tablets.
     this._kioskRoute = seg === "fluss";
     this._syncKiosk();
-    if (!known.includes(tab)) { this._dwSeg(""); this._setTab(""); return; }
+    // .../ampel, from the message about cheap electricity: the overview with the energy light's window open.
+    if (seg === "ampel" && route.prefix) {
+      this._wantLight = Date.now();
+      history.replaceState(null, "", route.prefix);
+      window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: true } }));
+    }
+    if (!known.includes(tab)) { this._dwSeg(""); this._setTab(""); if (this._wantLight) this._update(); return; }
     // Only a new address picks the detail (Back, Forward, a link): HA hands the same route on again.
     const moved = seg !== this._seg, same = tab === this._tab && this._tabShown;
     if (moved) this._dwSeg(seg);
@@ -1834,6 +1840,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     }
     const d = this._data;
     if (!d) { this._showMsg(t("msg.wait.title"), esc(t("msg.wait.text"))); return; }
+    if (this._wantLight && d.light?.color) { const fresh = Date.now() - this._wantLight < 30000; this._wantLight = 0; if (fresh && this._v2 && tab === "") requestAnimationFrame(() => this._openSheet("light")); }
     if (d.loaded === false) {
       this._showMsg(t("msg.reload.title"), esc(t("msg.reload.text")));
       return;

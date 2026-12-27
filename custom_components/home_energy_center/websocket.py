@@ -24,7 +24,7 @@ from .const import (
     CONF_BALCONIES, CONF_BATTERIES, CONF_WALLBOXES,
     LIMIT_SETTINGS, WS_LIMIT,
     CONF_EV_MODE_ENTITY, CONF_FORECAST_SOURCES, CONF_APPLIANCE_SETUP, CONF_PV_EXTRAS, CONF_SWITCH_DEVICES, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_ARCHIVE, WS_ARCHIVE_SET, WS_BALANCE, WS_BALANCE_DAY, WS_BALANCE_PERIOD, WS_BALANCE_YEARS, WS_CONFIG, WS_DEVICE_FINE, WS_DEVICES, WS_TARIFF,
-    WS_AUTO_DAY, WS_BANK, WS_CONFIG_SET, WS_HOUSE, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_FORECAST, WS_HISTORY, WS_TODAY_FINE, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST, WS_APPLIANCE, WS_DIAGNOSTICS, WS_QUESTIONS, WS_QUESTIONS_SET,
+    WS_AUTO_DAY, WS_BANK, WS_CONFIG_SET, WS_HOUSE, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_FORECAST, WS_HISTORY, WS_TODAY_FINE, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST, WS_APPLIANCE, WS_DIAGNOSTICS, WS_QUESTIONS, WS_QUESTIONS_SET, WS_CHEAP_TEST,
 )
 from .coordinator.common import CALL_TIMEOUT_S
 from .history import async_dashboard_sources, async_forecast_status, async_today_fine
@@ -66,6 +66,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_diagnostics)
     websocket_api.async_register_command(hass, ws_questions)
     websocket_api.async_register_command(hass, ws_questions_set)
+    websocket_api.async_register_command(hass, ws_cheap_test)
 
 
 # Which wallbox a car's command is for: none, the first one; "wb2" and so on, a further one.
@@ -803,3 +804,16 @@ async def ws_questions_set(
         return
     await coordinator.async_set_voice(msg["on"])
     connection.send_result(msg["id"], {"on": msg["on"]})
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_CHEAP_TEST, vol.Required("target"): vol.All(str, vol.Match(r"^notify\.[a-z0-9_]+$"))})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_cheap_test(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Send the message about cheap electricity as a test, also to a target not saved yet. Admins only."""
+    if (coordinator := _coordinator(hass)) is None:
+        connection.send_error(msg["id"], "not_loaded", "Home Energy Center is not loaded")
+        return
+    connection.send_result(msg["id"], {"sent": await coordinator.async_test_cheap(msg["target"])})

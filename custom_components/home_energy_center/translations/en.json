@@ -362,6 +362,33 @@
     "appliance_done": {
       "message": "{appliance} is done ({kwh} kWh)."
     },
+    "cheap_now_title": {
+      "message": "Electricity is cheap right now"
+    },
+    "cheap_now": {
+      "message": "Until {end} a kWh costs about {cost}, {later} up to {dear}. Good for the washing machine, dryer or dishwasher."
+    },
+    "cheap_sun": {
+      "message": "Your own sun lasts until {end}. A kWh costs you about {cost}, {later} up to {dear}. Good for the washing machine, dryer or dishwasher."
+    },
+    "cheap_evening": {
+      "message": "this evening"
+    },
+    "cheap_after": {
+      "message": "after that"
+    },
+    "cheap_night_title": {
+      "message": "Electricity is cheap tonight"
+    },
+    "cheap_night": {
+      "message": "From {start} to {end} a kWh costs about {cost} instead of {dear} now. Tip: set the washing machine's start timer this evening."
+    },
+    "cheap_night_upto": {
+      "message": "From {start} to {end} a kWh costs about {cost}, otherwise up to {dear}. Tip: set the washing machine's start timer this evening."
+    },
+    "cheap_test": {
+      "message": "Test: {title}"
+    },
     "no_report_target": {
       "message": "No weekly report is set up: choose where it goes under Settings, House & grid."
     },

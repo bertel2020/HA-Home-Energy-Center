@@ -51,6 +51,7 @@ from .balcony import BalconyMixin
 from .base import BaseMixin
 from .box import BOX_TRACKED, Wallbox, async_load_car, car_sched, init_car_state, load_car_sched
 from .car import CarMixin
+from .cheap import CheapMixin
 from .charges import ChargesMixin
 from .common import _LOGGER
 from .devices import FIRST_AFTER_S, DeviceCheckMixin
@@ -85,6 +86,7 @@ class HomeEnergyCenterCoordinator(
     ApplianceMixin,
     LoadMixin,
     LightMixin,
+    CheapMixin,
     VoiceMixin,
     ReportMixin,
     WeeklyMixin,
@@ -121,6 +123,7 @@ class HomeEnergyCenterCoordinator(
         self._history: tuple[Any, Any, dict[str, Any]] | None = None
         self._double_since: dict[tuple[str, str], list[float]] = {}
         self._light_init()
+        self._cheap_init()
         self._voice_init()
         self._sustained: dict[str, list[float]] = {}
         self._balance: tuple[Any, dict[str, Any]] | None = None  # (day and hour it counts up to, result)
@@ -354,6 +357,8 @@ class HomeEnergyCenterCoordinator(
         self._check_devices()
         if self.report_due():
             self.hass.async_create_task(self.async_report_tick(), eager_start=True)
+        if self.cheap_due():
+            self.hass.async_create_task(self.async_cheap_tick(), eager_start=True)
         if self.stale_after_s and self._stale_ids() != self.stale:
             self.hass.async_create_task(self.async_request_refresh(), eager_start=True)
         # A new hour is a new slot of the charging plan.

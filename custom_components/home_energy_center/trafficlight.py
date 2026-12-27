@@ -31,6 +31,7 @@ class Hour:
     t: datetime
     cost: float
     color: str = YELLOW
+    sun: float = 0.0  # the share of it the surplus covers
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,7 +68,7 @@ def hours_ahead(
         if price is None:
             continue
         sun = min(1.0, max(0.0, spare or 0.0) / DEVICE_W)
-        out.append(Hour(t, sun * feed_in(t) + (1 - sun) * price))
+        out.append(Hour(t, sun * feed_in(t) + (1 - sun) * price, sun=sun))
     return out
 
 

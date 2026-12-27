@@ -4,6 +4,11 @@
 
 ### Neu
 
+- **Nachricht „Günstiger Strom“**
+  - Meldet sich, wenn Strom gerade günstig ist, mit Uhrzeit und Preis; ist er es erst in der Nacht, kommt der Hinweis am Abend davor
+  - Zwei Stufen: nur wenn es günstiger ist als in den letzten 14 Tagen üblich, oder an jedem Tag mit einer guten Zeit; höchstens eine Nachricht am Tag und nur zwischen den eingestellten Uhrzeiten
+  - Einzurichten unter Einstellungen, Haus & Netz, „Günstiger Strom“, mit „Probe senden“; anfangs aus
+  - Antippen öffnet die Energie-Ampel
 - **V2: Frag dein Haus**
   - Über Assist, den Sprachassistenten von Home Assistant, beantwortet das Haus acht Fragen, zum Beispiel „Wann soll ich die Spülmaschine starten?“, „Wie lange reicht der Akku?“ oder „Was hat der Strom heute gekostet?“
   - Die Antwort zum Start nennt, bis wann das Gerät fertig ist, und sagt dazu, wenn ein späterer Start deutlich günstiger wäre; je nach Vorrang des Geräts in Geld, Kilowattstunden aus dem Netz oder Gramm CO₂

@@ -241,6 +241,7 @@ export const SECTIONS = [
     { id: "limit", grp: "limits", ui: "gauge", keys: ["grid_limit_kw", "grid_current", "grid_fuse_a"], opt: true, any: true },
     { id: "throttle", grp: "limits", ui: "power", keys: ["grid_throttle", "grid_throttle_kw"], opt: true },
     { id: "report", grp: "notes", ui: "bell", keys: ["report_notify"], opt: true },
+    { id: "cheap", grp: "notes", ui: "euro", keys: ["cheap_notify", "cheap_when", "cheap_from", "cheap_to"], opt: true, sub: "cheap_when" },
   ], fields: [
     { k: "grid_power", kind: "power", req: true, help: true },
     { k: "grid_invert", t: "bool", help: true, sign: "grid_power" },
@@ -253,6 +254,11 @@ export const SECTIONS = [
     { k: "grid_throttle", kind: "signal", help: true },
     { k: "grid_throttle_kw", t: "num", unit: "kW", min: 1, max: 200, step: 0.1, def: 4.2, when: "grid_throttle", help: true },
     { k: "report_notify", kind: "push", help: true },
+    { k: "cheap_notify", kind: "push", help: true, test: true },
+    // pick: a choice whose answers need a line each; hours: two hours in one field, "to" the other key.
+    { k: "cheap_when", t: "pick", opts: ["best", "all"], def: "best", when: "cheap_notify", help: true },
+    { k: "cheap_from", t: "hours", to: "cheap_to", min: 5, max: 12, def: 8, when: "cheap_notify", help: true },
+    { k: "cheap_to", t: "hours", part: true, min: 18, max: 23, def: 21, when: "cheap_notify" },
     { k: "stale_minutes", t: "num", unit: "min", min: 0, max: 60, step: 1, def: 0, help: true, adv: true },
   ] },
   { id: "sun", color: "pv", list: "pv_power", fields: [
@@ -646,6 +652,10 @@ dialog.set-dlg::backdrop{background:rgba(0,0,0,.35)}
 .set .fl .info+.sw,.set .fl>span+.sw{margin-left:auto}
 .set .fnote.warn{color:var(--warnc)}
 .set .f>.seg{align-self:flex-start}
+.set .st-pick{display:grid;gap:8px;align-self:stretch}.set .st-pick button{display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;padding:11px 13px;border:1px solid var(--rule-strong);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.set .st-pick i{box-sizing:border-box;width:18px;height:18px;margin-top:1px;border:2px solid var(--rule-strong);border-radius:50%}.set .st-pick b{display:block;font-weight:500}.set .st-pick small{display:block;font-size:13px;color:var(--mute)}
+.set .st-pick [aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}.set .st-pick [aria-pressed=true] i{border:6px solid var(--accent)}.set .st-pick button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.set .st-hours{display:flex;align-items:center;gap:10px}.set .st-test{align-self:flex-start}
 /* In two columns: four choices in one row are wider than the dialog. */
 .st-indlg .f>.seg{display:grid;grid-template-columns:1fr 1fr;align-self:stretch}.st-indlg .f>.seg button{justify-content:center}
 .st-indlg .f>.seg:has(>button:nth-child(3):last-child){grid-template-columns:repeat(3,1fr)}
@@ -1607,6 +1617,8 @@ export class SettingsView {
       const v = d[k] ?? f.def;
       return v == null ? null : { val: `${Number(v).toLocaleString(this._locale, { maximumFractionDigits: 2 })} ${unitText(f)}`, meta: t("set.tile.fixed") };
     }
+    if (f.t === "pick") return { val: t(`set.seg.${k}.${d[k] ?? f.def}`), meta: "" };
+    if (f.t === "hours") return { val: t("hour", { h: d[k] ?? f.def }), meta: "" };
     if (f.t === "seg") return { val: t(`set.seg.${f.tk || k}.${d[k] ?? f.def}`), meta: k === "balance_source" ? t("set.tile.src") : "", long: k === "balance_source" };
     if (f.t === "bool" || f.t === "zaentry") return null;
     if (f.t === "gridfee") return d.grid_fee ? this._gfReading(d.grid_fee) : null;
@@ -1927,6 +1939,7 @@ export class SettingsView {
   }
 
   _field(f, listErr) {
+    if (f.part) return ""; // stands in the field of the other key
     const ek = `${f.k}_entity`, byEnt = this._fromEntity(f);
     const err = listErr || this.errors[f.k] || (f.ent ? this.errors[ek] : null), t = this.t, name = this._label(f.k);
     // With an entity chosen, a refused number is the fallback below it, not the entity.
@@ -1946,6 +1959,12 @@ export class SettingsView {
       const raw = this.draft[f.k] ?? f.def, cur = typeof f.opts[0] === "number" ? Number(raw) : raw;
       ctl = `<span class="seg" role="group" aria-labelledby="fl-${f.k}">${f.opts.map((v) => `<button type="button" data-seg="${f.k}" data-v="${v}" aria-pressed="${cur === v}">${esc(t(`set.seg.${f.tk || f.k}.${v}`))}</button>`).join("")}</span>`
         + (f.k === "ev_phases" && this.draft.ev_phase_switch ? `<span class="fnote">${esc(t("set.ph.switch"))}</span>` : "");
+    } else if (f.t === "pick") {
+      const cur = this.draft[f.k] ?? f.def;
+      ctl = `<span class="st-pick" role="group" aria-labelledby="fn-${f.k}">${f.opts.map((v) => `<button type="button" data-seg="${f.k}" data-v="${v}" aria-pressed="${cur === v}"><i></i><span><b>${esc(t(`set.seg.${f.k}.${v}`))}</b><small>${esc(t(`set.pick.${f.k}.${v}`))}</small></span></button>`).join("")}</span>`;
+    } else if (f.t === "hours") {
+      const one = (x, l) => `<select class="zasel" data-hour="${x.k}" aria-label="${esc(t(l))}">${Array.from({ length: x.max - x.min + 1 }, (_, i) => x.min + i).map((h) => `<option value="${h}"${h === Number(this.draft[x.k] ?? x.def) ? " selected" : ""}>${esc(t("hour", { h }))}</option>`).join("")}</select>`;
+      ctl = `<span class="st-hours">${one(f, "set.hours.from")}<span>${esc(t("set.hours.and"))}</span>${one(FIELDS[f.to], "set.hours.to")}</span>`;
     } else if (f.t === "zaentry") {
       ctl = this._zaEntry(f);
     } else if (f.t === "tariffs") {
@@ -1970,6 +1989,7 @@ export class SettingsView {
       ctl = (id && nm ? this._one(f, err, nm) : this._picker(f, f.k, err))
         + (err && !this.hass.states[f.swap?.id || id] ? "" : READS[f.k] ? this._note("read", f.k) : this._note("now", f.swap?.id || id));
     }
+    if (f.test && this.draft[f.k] && !err) ctl += `<button type="button" class="btn st-test" data-cheaptest>${esc(t("set.cheap.test"))}</button>`;
     if (!f.req && !err && this._missing(f)) ctl += `<span class="fnote warn">${esc(t(`set.need.${f.tk || f.k}`))}</span>`;
     return `<div class="f${err ? " bad" : ""}${numBad ? " numbad" : ""}">${label}${ctl}${err ? `<span class="ferr" id="fe-${f.k}">${esc(errText(t, err, f))}</span>` : ""}</div>${f.k === "balcony_pv" && this.draft[f.k] ? this._pvMore(this.draft[f.k]) : ""}`;
   }
@@ -2299,6 +2319,12 @@ export class SettingsView {
       this.openKey = d.open; this.q = ""; this.active = 0; this._focusPick = true; this.render(); return;
     }
     if (d.pick) { this._focusPick = true; this._pick(d.pick); return; }
+    if (d.cheaptest != null) {
+      t.disabled = true;
+      this.hass.callWS({ type: "home_energy_center/cheap/test", target: this.draft.cheap_notify }).then((r) => r.sent, () => false)
+        .then((ok) => { t.textContent = this.t(ok ? "set.cheap.sent" : "set.cheap.failed"); t.disabled = false; });
+      return;
+    }
     if (d.seg) { this._set(d.seg, Number.isFinite(Number(d.v)) ? Number(d.v) : d.v); this.render(); this.host.querySelector(`[data-seg="${d.seg}"][data-v="${d.v}"]`)?.focus(); return; }
     if (d.src) {
       const ent = d.v === "ent";
@@ -2399,6 +2425,7 @@ export class SettingsView {
       this._syncBar();
       return;
     }
+    if (t.dataset.hour) { this._set(t.dataset.hour, Number(t.value)); this.render(); this.host.querySelector(`[data-hour="${t.dataset.hour}"]`)?.focus(); return; }
     if (t.dataset.zaentry) { this._set(t.dataset.zaentry, t.value); this.render(); this.host.querySelector(`[data-zaentry="${t.dataset.zaentry}"]`)?.focus(); return; }
     if (t.dataset.fcb != null) {
       this.forecast.toggleBank(t.dataset.fcb, t.checked);
