@@ -61,7 +61,8 @@ function main(P, x) {
   const title = x.flat ? t("lt.headSame") : [t(`lt.${x.color}`), x.color === "green" && x.until ? t("lt.until", at(P, x.until)) : ""].filter(Boolean).join(", ");
   // A good time that reaches the end of the view has no known end.
   const open = x.next && Date.parse(x.next[1]) >= Date.parse(x.hours[x.hours.length - 1].t) + 36e5;
-  const from = x.next && at(P, x.next[0]), saved = cost - x.best.cost;
+  const [a, b] = (x.next || []).map((iso) => Date.parse(iso)), good = x.hours.filter((h) => Date.parse(h.t) >= a && Date.parse(h.t) < b);
+  const from = x.next && at(P, x.next[0]), saved = cost - Math.min(...good.map((h) => h.cost)); // in that good time, not in a later one
   const row = from ? `<div class="ltn"><span>${esc(t(x.color === "green" ? "lt.after" : "lt.next"))}</span><span class="v"><b>${esc(up(t("lt.range", { day: from.day, a: from.time, b: open ? "" : at(P, x.next[1]).time })))}</b>${x.color !== "green" && saved >= 0.01 ? `<small>${esc(hold(t("lt.saved", { x: ct(P, saved) })))}</small>` : ""}</span></div>` : "";
   return { body: `${head(x.color, title, sub)}${chart(P, x)}${row}<details class="lthow"><summary>${esc(t("lt.how"))}${uiIcon("chev", 18)}</summary><p>${esc(hold(t("lt.how1")))}</p><p>${esc(hold(t("lt.how2")))}</p></details>`,
     acts: [`<button type="button" class="btn" data-act="station" data-k="light:show">${esc(t("lt.show"))}</button>`] };
