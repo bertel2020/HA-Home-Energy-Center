@@ -233,7 +233,7 @@ export function appliancesV2(P, list) {
     if (r.acts.length > 1) {
       const open = P._apMore === x.id, wide = isWide(P), [first, ...rest] = r.acts;
       act = (wide ? btn(first, x.id) : "") + `<button type="button" class="vib" data-act="ap-more" data-id="${esc(x.id)}" aria-expanded="${open}" aria-label="${esc(t("pl.ap.more", { n: x.name }))}">${uiIcon("more", 20)}</button>`;
-      const facts = planned ? [t("pl.ap.by", { at: P._hm(x.finish) }), p.cost != null ? P._apCost(p.prefer, p.cost) : "", p.sun != null ? t("ap.sun", { p: pct(p.sun * 100) }) : ""].filter(Boolean).join(" · ") : "";
+      const facts = planned ? [t("pl.ap.by", { at: P._hm(x.finish) }), p.cost != null ? P._apCost(p, p.cost) : "", p.sun != null ? t("ap.sun", { p: pct(p.sun * 100) }) : ""].filter(Boolean).join(" · ") : "";
       if (open) more = `<div class="vdmore">${facts ? `<p>${esc(facts)}</p>` : ""}<div>${(wide ? rest : r.acts).map((a) => btn(a, x.id)).join("")}</div></div>`;
     } else act = r.acts.map((a) => btn(a, x.id)).join("");
     if (r.run != null) more += `<div class="prog" role="progressbar" aria-label="${esc(x.name)}" aria-valuenow="${Math.round(r.run * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${r.run * 100}%"></i></div>`;

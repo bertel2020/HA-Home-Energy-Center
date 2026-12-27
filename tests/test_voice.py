@@ -113,16 +113,28 @@ async def test_a_fault_is_said(hass: HomeAssistant, key: str, monkeypatch) -> No
     assert "weiß ich gerade nicht" in await entry.runtime_data.async_answer(key, "de", "tomorrow" if key == "sun" else None)
 
 
-@pytest.mark.parametrize(("prefer", "co2", "price", "unit"), [
-    ("cheap", None, 0.3, "eur"), ("cheap", None, None, None), ("sun", None, 0.3, "kwh"),
-    ("green", "g/kWh", 0.3, "g"), ("green", "%", 0.3, None), ("green", None, 0.3, "eur")])
-async def test_what_a_run_counts_in(hass: HomeAssistant, monkeypatch, prefer, co2, price, unit) -> None:
-    """The planner's cost is money, grams or kWh, by what the appliance prefers and what is known."""
+@pytest.mark.parametrize(("plan", "price", "unit"), [
+    ({"prefer": "cheap"}, 0.3, "eur"), ({"prefer": "cheap"}, None, None), ({"prefer": "sun"}, 0.3, "kwh"),
+    ({"prefer": "green", "grams": True}, 0.3, "g"), ({"prefer": "green", "grams": False}, 0.3, None)])
+async def test_what_a_run_counts_in(hass: HomeAssistant, monkeypatch, plan, price, unit) -> None:
+    """The planner's cost is money, grams or kWh, by what it planned with."""
     c = (await _setup(hass)).runtime_data
     now = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
     hours = [now + timedelta(hours=k) for k in range(30)]
-    monkeypatch.setattr(c, "_history", (0, 0, {"hours": [
-        {"t": h.isoformat(), "kind": "forecast", "price": price, "surplus": 0} for h in hours]}))
-    monkeypatch.setattr("custom_components.home_energy_center.coordinator.voice.hourly_co2",
-                        lambda _s: ({h: 300.0 for h in hours}, co2 == "g/kWh") if co2 else ({}, False))
-    assert c._run_unit(prefer, [(now, now + timedelta(hours=2)), (hours[20], hours[22])]) == unit
+    monkeypatch.setattr(c, "_history", (0, 0, {"hours": [{"t": h.isoformat(), "kind": "forecast", "price": price} for h in hours]}))
+    assert c._run_unit(plan, [(now, now + timedelta(hours=2)), (hours[20], hours[22])]) == unit
+
+
+async def test_a_later_start_counted_otherwise_is_not_compared(hass: HomeAssistant, monkeypatch) -> None:
+    """Grams up to the finish time, money beyond it: nothing to compare."""
+    c = (await _setup(hass)).runtime_data
+    now = dt_util.utcnow()
+
+    async def preview(_eid, within=None):
+        at = now + timedelta(hours=15 if within else 0)
+        return {"start": at.isoformat(), "finish": (now + timedelta(hours=6)).isoformat(), "program": {"minutes": 90}, "sun": 0,
+                **({"prefer": "cheap", "grams": False, "cost": 0.2} if within else {"prefer": "green", "grams": True, "cost": 400.0, "now_cost": 400.0})}
+
+    monkeypatch.setattr(c, "async_appliance_preview", preview)
+    facts = await c._async_run_facts("sensor.dish")
+    assert facts["unit"] == "g" and "later" not in facts

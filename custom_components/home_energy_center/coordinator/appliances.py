@@ -236,16 +236,22 @@ class ApplianceMixin:
 
     # ------------------------------------------------------------------ planning
 
-    def _appliance_hours(self, prefer: str) -> list[tuple[datetime, float | None, float | None]]:
+    def _appliance_hours(self, prefer: str, now: datetime, until: datetime) -> tuple[list[tuple[datetime, float | None, float | None]], str, bool]:
         """The hours ahead from the timeline: (start, solar power left after the car's plan, weight).
 
         The weight is what a kWh from the grid counts: 1 for the sun (as little grid as can be),
-        the price for cheap, the grid's CO₂ for green (the price where there is none).
+        the price for cheap, the grid's CO₂ for green. Also what it was in the end ("cheap" for
+        "green" when an hour up to ``until`` has no CO₂ value: grams and money do not compare),
+        and whether the CO₂ is in grams.
         """
         hist = self._history[2] if self._history else None
         if not hist:
-            return []
-        co2 = hourly_co2(self._state(self.conf.get(CONF_EV_CO2)))[0] if prefer == "green" else {}
+            return [], prefer, False
+        co2, grams = hourly_co2(self._state(self.conf.get(CONF_EV_CO2))) if prefer == "green" else ({}, False)
+        if prefer == "green":
+            ahead = [dt_util.as_utc(datetime.fromisoformat(h["t"])) for h in hist.get("hours") or [] if h.get("kind") in ("now", "forecast")]
+            if any(t not in co2 for t in ahead if t < until and t + timedelta(hours=1) > now):
+                prefer, grams = "cheap", False
         live = self.surplus_w
         out = []
         for h in hist.get("hours") or []:
@@ -253,9 +259,9 @@ class ApplianceMixin:
                 continue
             start = dt_util.as_utc(datetime.fromisoformat(h["t"]))
             surplus = live if h["kind"] == "now" else h.get("spare", h.get("surplus"))
-            weight = 1.0 if prefer == "sun" else co2.get(start, h.get("price")) if prefer == "green" else h.get("price")
+            weight = 1.0 if prefer == "sun" else co2.get(start) if prefer == "green" else h.get("price")
             out.append((start, surplus, weight))
-        return out
+        return out, prefer, grams
 
     def _quarter_prices(self) -> dict[datetime, float]:
         """The grid price of each coming quarter hour (EUR/kWh, by its start in UTC): the quarter's own
@@ -307,12 +313,15 @@ class ApplianceMixin:
                   after: datetime | None = None) -> dict[str, Any] | None:
         """The best start for one appliance to be done by ``finish``, with what it costs and what now would.
 
+        ``prefer`` in the plan is what its cost counts: the price ("cheap") for "green" without CO₂ values.
+
         None when there is no forecast to plan with; ``late`` when not even now leaves time enough.
         ``after``: not before this, and for the sun, whatever the appliance prefers.
         """
         prefer = "sun" if after else self.appliance_conf(eid)["prefer"]
         program = self.appliance_program(eid)
-        first, slots = slots_from(self._appliance_hours(prefer), now)
+        hours, basis, grams = self._appliance_hours(prefer, now, max(finish, now + timedelta(seconds=program.seconds)))
+        first, slots = slots_from(hours, now)
         if not slots:
             return None
         for at, other in placed:
@@ -327,7 +336,7 @@ class ApplianceMixin:
             "plan": {"end": (start_at + timedelta(seconds=program.seconds)).isoformat(),
                      "cost": round(plan.cost, 3), "sun": round(plan.sun_share, 2),
                      "now_cost": round(plan.now_cost, 3), "now_sun": round(plan.now_sun_share, 2),
-                     "late": plan.late, "prefer": prefer},
+                     "late": plan.late, "prefer": basis, "grams": grams, "no_co2": basis != prefer},
         }
 
     async def _async_plan_appliances(self, now: datetime) -> None:

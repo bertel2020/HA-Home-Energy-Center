@@ -295,8 +295,9 @@ export const shared = (Base) => class extends Base {
   }
 
   // What a plan costs, in the unit of what the appliance favours: kWh from the grid, money or CO₂.
-  _apCost(prefer, v) {
-    if (v == null) return "";
+  // What a plan counts, by what it was made with; a green index in % is no amount to name.
+  _apCost({ prefer, grams }, v) {
+    if (v == null || (prefer === "green" && grams === false)) return "";
     if (prefer === "cheap") return this._money(v);
     if (prefer === "green") return t("ap.co2", { g: Math.round(v) });
     return t("ap.gridKwh", { x: this._kwh(v, v < 1 ? 2 : 1) });
@@ -313,7 +314,7 @@ export const shared = (Base) => class extends Base {
         acts = [["ap-start", "ap.startNow"], ["ap-cancel", "ap.cancel"]];
         if (!x.start_at) { what = esc(t("ap.waitFc", { f: this._hm(x.finish) })); break; }
         const parts = [esc(t(x.start_how === "notify" ? "ap.startYou" : "ap.startAt", { at: this._hm(x.start_at) })), esc(t("ap.endAt", { at: this._hm(p.end), f: this._hm(x.finish) }))];
-        if (p.cost != null) parts.push(`<b>${esc(this._apCost(p.prefer, p.cost))}</b>`);
+        if (this._apCost(p, p.cost)) parts.push(`<b>${esc(this._apCost(p, p.cost))}</b>`);
         if (sun) parts.push(sun);
         what = parts.join(" · ") + (p.late ? `<span class="late">${esc(t("ap.late"))}</span>` : "");
         break;
@@ -386,12 +387,13 @@ export const shared = (Base) => class extends Base {
       const save = v.now_cost - v.cost;
       res.innerHTML = (`<div class="apbig">${esc(nowStart ? t("ap.startsNow") : t("ap.startAt", { at: this._hm(v.start) }))}</div>`
         + `<div class="kv"><span>${esc(t("ap.ends"))}</span><span>${esc(this._hm(v.end))}</span></div>`
-        + `<div class="kv"><span>${esc(t(`ap.costLab.${v.prefer}`))}</span><span>${esc(this._apCost(v.prefer, v.cost))}</span></div>`
+        + (this._apCost(v, v.cost) ? `<div class="kv"><span>${esc(t(`ap.costLab.${v.prefer}`))}</span><span>${esc(this._apCost(v, v.cost))}</span></div>` : "")
         + `<div class="kv"><span>${esc(t("ap.fromSun"))}</span><span class="sun">${esc(pct(v.sun))}</span></div>`
+        + (v.no_co2 ? `<p class="vs">${esc(t("ap.noCo2"))}</p>` : "")
         // Little sun by this deadline: say when there is more, in the words of the tip.
         + (sunny && !sel.sun && v.sun < 0.5 ? `<p class="vs">${esc(t("ap.moreSun", { s: sunny }))}</p>` : "")
         + chart
-        + (v.late ? `<p class="late">${esc(t("ap.late"))}</p>` : !nowStart ? `<p class="vs">${esc(t("ap.vsNow", { c: this._apCost(v.prefer, v.now_cost), p: pct(v.now_sun) }))}${save > 0.0005 ? " " + esc(t("ap.saves", { c: this._apCost(v.prefer, save) })) : ""}</p>` : ""));
+        + (v.late ? `<p class="late">${esc(t("ap.late"))}</p>` : !nowStart && this._apCost(v, v.now_cost) ? `<p class="vs">${esc(t("ap.vsNow", { c: this._apCost(v, v.now_cost), p: pct(v.now_sun) }))}${save > 0.0005 ? " " + esc(t("ap.saves", { c: this._apCost(v, save) })) : ""}</p>` : ""));
     };
     const pick = (b) => {
       d.querySelectorAll(".apchip").forEach((c) => { c.setAttribute("aria-checked", String(c === b)); c.tabIndex = c === b ? 0 : -1; });

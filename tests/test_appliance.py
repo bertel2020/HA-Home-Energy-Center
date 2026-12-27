@@ -440,6 +440,39 @@ async def test_the_dialog_can_take_the_hours_the_tip_names(hass, freezer) -> Non
     assert (await coordinator.async_appliance_preview("sensor.washer", sun=True))["prefer"] == "cheap"
 
 
+async def test_green_needs_a_co2_value_for_every_hour(hass, freezer) -> None:
+    """An hour without one must not pass for clean: then the price decides, for all hours."""
+    _entry, coordinator = await _appliances(hass, freezer)
+    hours = [{"t": f"2026-06-01T{n:02d}:00:00+00:00", "day": "2026-06-01", "hour": n, "kind": "now" if n == 9 else "forecast",
+              "price": 0.1 if n in (9, 10) else 0.3, "surplus": 0.0, "spare": 0.0} for n in range(9, 24)]
+    result = {"hours": hours}
+
+    async def history(*_a, **_k):
+        return result
+
+    coordinator.async_history, coordinator._history = history, (None, None, result)
+    coordinator.conf["appliance_setup"]["sensor.washer"]["prefer"] = "green"
+    coordinator.conf["ev_co2"] = "sensor.co2"
+
+    async def planned(state, unit, **attrs):
+        hass.states.async_set("sensor.co2", state, {"unit_of_measurement": unit, **attrs})
+        return await coordinator.async_appliance_preview("sensor.washer", within=600)
+
+    # Only the value of now: no reason to put it off. In money, and it says why.
+    v = await planned("300", "gCO2eq/kWh")
+    assert v["start"].startswith("2026-06-01T09") and v["prefer"] == "cheap" and v["no_co2"] and v["cost"] < 1
+    # A forecast up to the deadline: the cleanest hours, in grams.
+    listed = [{"datetime": h["t"], "carbon_intensity": 100 if h["hour"] in (14, 15) else 400} for h in hours]
+    v = await planned("400", "gCO2eq/kWh", forecast=listed)
+    assert v["start"].startswith("2026-06-01T14:00") and (v["prefer"], v["grams"], v["no_co2"]) == ("green", True, False)
+    # One that ends before the deadline does not do.
+    v = await planned("400", "gCO2eq/kWh", forecast=listed[:5])
+    assert v["start"].startswith("2026-06-01T09") and v["prefer"] == "cheap" and v["no_co2"]
+    # An index in percent plans just the same, but is no amount of grams.
+    v = await planned("20", "%", forecast=[{"datetime": h["t"], "value": 90 if h["hour"] in (14, 15) else 20} for h in hours])
+    assert v["start"].startswith("2026-06-01T14:00") and (v["prefer"], v["grams"]) == ("green", False)
+
+
 def test_the_tip_for_big_appliances_is_left_out_while_all_are_planned() -> None:
     from custom_components.home_energy_center.recommend import recommendations
 

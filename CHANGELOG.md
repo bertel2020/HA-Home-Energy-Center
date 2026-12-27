@@ -185,6 +185,9 @@
 
 ### Behoben
 
+- **Geräte mit Startfenster: Vorrang „Grün“**
+  - Stunden ohne CO₂-Wert galten als fast sauber, der Start wurde ohne Grund verschoben; jetzt entscheidet der Preis, wenn bis zur Fertig-Zeit Werte fehlen, und das Fenster sagt es
+  - Ein Grünstrom-Anteil in % wird nicht mehr als Gramm CO₂ angezeigt
 - „Akku auch tagsüber nutzen“ beim Balkonspeicher bleibt nach einem Neustart eingeschaltet
 - **Prognose und Schalter in den Einstellungen**
   - Eine eigene Prognose der Balkonmodule fehlte in der Summe für morgen; jetzt lässt sie sich dazuzählen, auch bei einem Balkonkraftwerk ohne Speicher
