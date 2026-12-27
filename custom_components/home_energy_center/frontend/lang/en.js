@@ -845,6 +845,8 @@ export default ({ num, kw, hm, hh, money, eur }) => ({
   "ap.gridKwh": ({ x }) => x, "ap.co2": ({ g }) => `${g} g`,
   "ap.noCo2": "CO₂ values are missing for part of that time, so the price decides.",
   "ap.vsNow": ({ c, p }) => `Started now: ${c}, ${p} sun.`, "ap.saves": ({ c }) => `Saved: ${c}.`,
+  "ap.longer.cheap": ({ at, c }) => `If it may take longer: starting ${at} costs only about ${c}.`, "ap.longer.green": ({ at, c }) => `If it may take longer: starting ${at} makes only about ${c} of CO₂.`,
+  "ap.longer.sun": ({ at, c }) => `If it may take longer: starting ${at} takes only about ${c} from the grid.`, "ap.extend": "Allow longer",
   "ap.hintSwitch": "Starts through the socket. Leave the appliance on with the programme chosen; the socket stays off until the start.",
   "ap.hintNotify": "Nobody starts this appliance for you: at the best time it says so here and in “Coming up”.",
   "next.apStart": ({ n }) => `${n} starts`, "next.apYou": ({ n }) => `Start ${n}`, "next.apEnd": ({ n }) => `${n} done, about`,

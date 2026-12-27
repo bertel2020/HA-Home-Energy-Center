@@ -183,31 +183,10 @@ class VoiceMixin:
         out = {"name": name, "start": start, "finish": finish, "cost": x.get("cost"), "now_cost": x.get("now_cost"), "sun": x.get("sun")}
         if start is None or finish is None:
             return out
-        now, runs = dt_util.now(), timedelta(minutes=x["program"]["minutes"])
-        spans = [(now, now + runs), (start, start + runs)]
-        # Without the finish time: is there a better start in the next 24 hours?
-        far = await self.async_appliance_preview(eid, within=24 * 60)
-        later = _local(far["start"])
-        if later and later + runs > finish and far["prefer"] == x["prefer"]:  # counted the same way
-            spans.append((later, later + runs))
-            out["later"] = {"start": later, "cost": far["cost"]}
-        out["unit"] = self._run_unit(x, spans)
+        later, out["unit"] = await self._async_later_start(eid, x)
+        if later:
+            out["later"] = {"start": _local(later["start"]), "cost": later["cost"]}
         return out
-
-    def _run_unit(self, plan: dict[str, Any], spans: list[tuple[datetime, datetime]]) -> str | None:
-        """What the cost of these runs is counted in: "eur", "g" (CO₂) or "kwh" (from the grid).
-
-        None when it is no amount to name: a green index in %, or hours without a price.
-        """
-        if plan["prefer"] == "sun":
-            return "kwh"
-        if plan["prefer"] == "green":
-            return "g" if plan.get("grams") else None
-        hist = (self._history[2] if self._history else None) or {}
-        prices = {dt_util.as_utc(datetime.fromisoformat(h["t"])): h.get("price")
-                  for h in hist.get("hours") or [] if h.get("kind") in ("now", "forecast")}
-        hours = [h for h in prices if any(h < b and h + timedelta(hours=1) > a for a, b in spans)]
-        return "eur" if hours and all(prices[h] is not None for h in hours) else None
 
     def _light_facts(self) -> dict[str, Any]:
         x = self.light

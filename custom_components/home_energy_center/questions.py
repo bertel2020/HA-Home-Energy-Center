@@ -369,6 +369,11 @@ def _round(at: datetime, minutes: int = 15) -> datetime:
     return at - off + (timedelta(minutes=minutes) if off >= timedelta(minutes=minutes) / 2 else timedelta())
 
 
+def worth_waiting(cost: float | None, later: float | None, unit: str | None) -> bool:
+    """Whether a later start saves enough to name it: for the answer and for the panel's dialog."""
+    return unit in GAIN and cost is not None and later is not None and cost - later >= max(GAIN[unit], 0.2 * abs(cost))
+
+
 def _start(s: _Say, f: dict[str, Any]) -> str:
     runs = f.get("runs") or []
 
@@ -396,7 +401,7 @@ def _start(s: _Say, f: dict[str, Any]) -> str:
         else:
             more = s({"eur": "run_cost", "kwh": "run_kwh", "g": "run_g"}[unit], then="" if soon else s("then"), cost=amount, instead=instead)
         later = x.get("later")  # the best start without the finish time
-        if later and cost - later["cost"] >= max(GAIN[unit], 0.2 * abs(cost)):
+        if later and worth_waiting(cost, later["cost"], unit):
             more += " " + s("longer", when=s.when(_round(later["start"])), cost=s.amount(later["cost"], unit))
         return f"{first} {more}"
 

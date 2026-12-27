@@ -27,6 +27,9 @@
 
 ### Geändert
 
+- **Geräte mit Startfenster: Tipp für mehr Zeit**
+  - Das Fenster „Bereit machen“ zeigt, wenn ein Start nach der gewählten Frist deutlich günstiger, sonniger oder sauberer wäre, nach derselben Regel wie die gesprochene Antwort
+  - „Frist verlängern“ übernimmt ihn: Geplant wird dann über die nächsten 24 Stunden
 - **„Empfehlungen“ heißen jetzt „Hinweise“**
   - Dort stehen auch Feststellungen wie „Akku wird heute nicht voll“, die zu nichts raten
 - **Planen: Strompreis im Tooltip des Verlaufs**

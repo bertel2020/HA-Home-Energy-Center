@@ -43,6 +43,8 @@ dialog.apd .vs{margin:10px 0 0;font-size:13.5px;color:var(--mute,var(--secondary
 dialog.apd .aph{display:flex;align-items:center;gap:4px}dialog.apd .aph h3{min-width:0}dialog.apd .apib{flex:none;display:grid;place-items:center;width:32px;height:32px;margin:-6px 0;padding:0;border:0;border-radius:50%;background:none;color:var(--mute,var(--secondary-text-color));cursor:pointer}dialog.apd .apib[aria-expanded=true]{color:var(--accent,var(--primary-color))}dialog.apd .apib:focus-visible{outline:2px solid var(--accent,var(--primary-color))}
 dialog.apd .hint{margin:0 0 8px;font-size:13.5px;color:var(--mute,var(--secondary-text-color))}
 dialog.apd .row{flex-wrap:wrap}
+dialog.apd .apchip[hidden]{display:none}
+dialog.apd .aplong{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--rule,var(--divider-color))}dialog.apd .aplong .vs{flex:1 1 200px;margin:0}
 /* A narrow phone: the three buttons share the row; where even that is too tight, the last one fills its own. */
 @media(max-width:480px){dialog.apd .row .btn{flex:1 1 auto;justify-content:center;padding-inline:8px;white-space:nowrap}}
 dialog.apd .late{display:block;color:var(--warnc,var(--warning-color));font-size:13px;margin-top:6px}
@@ -352,10 +354,12 @@ export const shared = (Base) => class extends Base {
     // The hours the tip for big appliances names: the same ones can be chosen here.
     const tip = (this._data.tips || []).find((y) => y.id === "window")?.p;
     const sunny = tip ? `${t(`dayl.${tip.day}`)} ${t("ahead.hours", { a: tip.start, b: tip.end })}` : "";
-    const opts = [hourOpt(def), ...(tip ? [{ k: "sun", label: t("ap.inSun", { s: sunny }), sun: true }] : []), ...(def !== 7 ? [{ ...hourOpt(7), label: t("ap.morning", { h: t("hour", { h: 7 }) }) }] : []), { k: "in4", label: t("ap.within", { d: this._dur(240) }), within: 240 }, { k: "t", label: t("ap.pickTime") }];
+    // Only once the tip "if it may take longer" is taken: the deadline that tip goes by.
+    const long = { k: "long", label: "", within: 0, hidden: true };
+    const opts = [hourOpt(def), ...(tip ? [{ k: "sun", label: t("ap.inSun", { s: sunny }), sun: true }] : []), ...(def !== 7 ? [{ ...hourOpt(7), label: t("ap.morning", { h: t("hour", { h: 7 }) }) }] : []), { k: "in4", label: t("ap.within", { d: this._dur(240) }), within: 240 }, long, { k: "t", label: t("ap.pickTime") }];
     const hint = x.start_how === "switch" ? t("ap.hintSwitch") : x.start_how === "notify" ? t("ap.hintNotify") : "";
     d.innerHTML = `<form method="dialog"><div class="aph"><h3 id="apdt">${esc(t("ap.dlgTitle", { n: x.name }))}</h3>${hint ? `<button type="button" class="apib" aria-expanded="false" aria-controls="aph" aria-label="${esc(t("sh.info"))}">${uiIcon("info", 17)}</button>` : ""}</div>${hint ? `<p class="hint" id="aph" hidden>${esc(hint)}</p>` : ""}<p class="sub">${esc(t(x.program.runs ? "ap.progLearnt" : "ap.progHand", { d: this._dur(x.program.minutes), x: this._kwh(x.program.kwh, 1), n: x.program.runs }))}</p>`
-      + `<p class="lab" id="apdl">${esc(t("ap.doneBy"))}</p><div class="apch" role="radiogroup" aria-labelledby="apdl">${opts.map((o, i) => `<button type="button" class="apchip" role="radio" aria-checked="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-k="${o.k}">${esc(o.label)}</button>`).join("")}</div>`
+      + `<p class="lab" id="apdl">${esc(t("ap.doneBy"))}</p><div class="apch" role="radiogroup" aria-labelledby="apdl">${opts.map((o, i) => `<button type="button" class="apchip" role="radio" aria-checked="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-k="${o.k}"${o.hidden ? " hidden" : ""}>${esc(o.label)}</button>`).join("")}</div>`
       + `<div class="time" hidden><input type="time" value="${String((def + 2) % 24).padStart(2, "0")}:00" aria-label="${esc(t("ap.doneBy"))}"></div>`
       + `<div class="apres" aria-live="polite"></div>`
       + `<div class="row"><button value="no" class="btn">${esc(t("ap.dismiss"))}</button><button type="button" value="now" class="btn" data-now>${esc(t("ap.startNow"))}</button><button value="yes" class="btn primary">${esc(t("ap.plan"))}</button></div></form>`;
@@ -391,9 +395,18 @@ export const shared = (Base) => class extends Base {
         + `<div class="kv"><span>${esc(t("ap.fromSun"))}</span><span class="sun">${esc(pct(v.sun))}</span></div>`
         + (v.no_co2 ? `<p class="vs">${esc(t("ap.noCo2"))}</p>` : "")
         // Little sun by this deadline: say when there is more, in the words of the tip.
-        + (sunny && !sel.sun && v.sun < 0.5 ? `<p class="vs">${esc(t("ap.moreSun", { s: sunny }))}</p>` : "")
+        + (sunny && !sel.sun && v.sun < 0.5 && !(v.longer && v.prefer === "sun") ? `<p class="vs">${esc(t("ap.moreSun", { s: sunny }))}</p>` : "")
         + chart
-        + (v.late ? `<p class="late">${esc(t("ap.late"))}</p>` : !nowStart && this._apCost(v, v.now_cost) ? `<p class="vs">${esc(t("ap.vsNow", { c: this._apCost(v, v.now_cost), p: pct(v.now_sun) }))}${save > 0.0005 ? " " + esc(t("ap.saves", { c: this._apCost(v, save) })) : ""}</p>` : ""));
+        + (v.late ? `<p class="late">${esc(t("ap.late"))}</p>` : !nowStart && this._apCost(v, v.now_cost) ? `<p class="vs">${esc(t("ap.vsNow", { c: this._apCost(v, v.now_cost), p: pct(v.now_sun) }))}${save > 0.0005 ? " " + esc(t("ap.saves", { c: this._apCost(v, save) })) : ""}</p>` : "")
+        + (v.longer ? `<div class="aplong"><p class="vs">${esc(t(`ap.longer.${v.prefer}`, { at: this._hm(v.longer.start), c: this._apCost(v, v.longer.cost) }))}</p><button type="button" class="btn" data-long>${esc(t("ap.extend"))}</button></div>` : ""));
+      res.querySelector("[data-long]")?.addEventListener("click", () => {
+        const chip = d.querySelector('[data-k="long"]');
+        long.within = v.longer.within;
+        chip.textContent = t("ap.within", { d: this._dur(long.within) });
+        chip.hidden = false;
+        chip.focus();
+        pick(chip);
+      });
     };
     const pick = (b) => {
       d.querySelectorAll(".apchip").forEach((c) => { c.setAttribute("aria-checked", String(c === b)); c.tabIndex = c === b ? 0 : -1; });
@@ -404,7 +417,7 @@ export const shared = (Base) => class extends Base {
     };
     d.querySelector(".apch").addEventListener("click", (e) => { const b = e.target.closest(".apchip"); if (b) pick(b); });
     d.querySelector(".apch").addEventListener("keydown", (e) => {
-      const all = [...d.querySelectorAll(".apchip")], i = all.indexOf(e.target), step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      const all = [...d.querySelectorAll(".apchip:not([hidden])")], i = all.indexOf(e.target), step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
       if (i < 0 || !step) return;
       e.preventDefault();
       const b = all[(i + step + all.length) % all.length];

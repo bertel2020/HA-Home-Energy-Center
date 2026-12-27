@@ -763,7 +763,7 @@ async def ws_appliance(
         connection.send_error(msg["id"], "not_found", f"{eid} is not an appliance with a start window")
         return
     if action == "preview":
-        connection.send_result(msg["id"], await coordinator.async_appliance_preview(
+        connection.send_result(msg["id"], await coordinator.async_appliance_dialog(
             eid, msg.get("finish"), msg.get("within"), msg.get("sun", False)))
         return
     if action == "ready":

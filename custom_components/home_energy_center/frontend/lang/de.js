@@ -870,6 +870,8 @@ export default ({ num, kw, hm, hh, h24, money, eur }) => ({
   "ap.gridKwh": ({ x }) => x, "ap.co2": ({ g }) => `${g} g`,
   "ap.noCo2": "Bis dahin fehlen CO₂-Werte, deshalb entscheidet der Preis.",
   "ap.vsNow": ({ c, p }) => `Jetzt gestartet: ${c}, ${p} Sonne.`, "ap.saves": ({ c }) => `Gespart: ${c}.`,
+  "ap.longer.cheap": ({ at, c }) => `Wenn es länger dauern darf: Start ${at} kostet nur etwa ${c}.`, "ap.longer.green": ({ at, c }) => `Wenn es länger dauern darf: Start ${at} macht nur etwa ${c} CO₂.`,
+  "ap.longer.sun": ({ at, c }) => `Wenn es länger dauern darf: Start ${at} braucht nur etwa ${c} aus dem Netz.`, "ap.extend": "Frist verlängern",
   "ap.hintSwitch": "Startet über die Steckdose. Lass das Gerät eingeschaltet und das Programm gewählt; die Steckdose bleibt bis zum Start aus.",
   "ap.hintNotify": "Dieses Gerät startet niemand für dich: Zur besten Zeit steht es hier und in „Als Nächstes“.",
   "next.apStart": ({ n }) => `${n} startet`, "next.apYou": ({ n }) => `${n} starten`, "next.apEnd": ({ n }) => `${n} fertig, etwa`,

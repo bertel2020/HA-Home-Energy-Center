@@ -589,3 +589,32 @@ async def test_the_dialog_gets_the_price_of_each_quarter(hass, freezer) -> None:
     coordinator._history = (0, None, {"hours": hours})
     prices = {k.strftime("%H:%M"): v for k, v in coordinator._quarter_prices().items()}
     assert prices == {"09:00": 0.3, "09:15": 0.2, "09:45": 0.4, "10:00": 0.25, "10:15": 0.25, "10:30": 0.25, "10:45": 0.25}
+
+
+async def test_the_dialog_names_a_better_start_past_the_deadline(hass, freezer, hass_ws_client) -> None:
+    client = await hass_ws_client(hass)
+    _entry, coordinator = await _appliances(hass, freezer)
+    coordinator.conf["appliance_setup"]["sensor.washer"]["prefer"] = "cheap"
+    cheap = 0.1
+    result: dict = {}
+
+    async def history(*_a, **_k):
+        result["hours"] = [{"t": f"2026-06-0{1 + n // 24}T{n % 24:02d}:00:00+00:00", "kind": "now" if n == 9 else "forecast",
+                            "price": cheap if n in (26, 27) else 0.3, "surplus": 0.0, "spare": 0.0} for n in range(9, 48)]
+        coordinator._history = (None, None, result)
+        return result
+
+    coordinator.async_history = history
+
+    async def dialog(**by):
+        await client.send_json_auto_id({"type": f"{HEC}/appliance", "appliance": "sensor.washer", "action": "preview", **by})
+        return (await client.receive_json())["result"]
+
+    v = await dialog(within=240)
+    assert v["longer"]["start"].startswith("2026-06-02T02:00") and v["longer"]["cost"] < v["cost"] / 2
+    # Taking it: the longer deadline plans just that start, and there is nothing more to name.
+    w = await dialog(within=v["longer"]["within"])
+    assert (w["start"], w["cost"]) == (v["longer"]["start"], v["longer"]["cost"]) and "longer" not in w
+    # Hardly cheaper is not worth a sentence.
+    cheap = 0.28
+    assert "longer" not in await dialog(within=240)

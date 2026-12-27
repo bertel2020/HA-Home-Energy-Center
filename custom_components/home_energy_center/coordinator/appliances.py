@@ -22,12 +22,15 @@ from ..const import (
     DEFAULT_APPLIANCE_MINUTES, DOMAIN, HISTORY_TTL_S,
 )
 from ..prices import hourly_co2
+from ..questions import worth_waiting
 from ..recommend import best_window
 from .common import _LOGGER
 
 # The programme is learnt from this much history, and again after each run and once a day.
 LEARN_DAYS = 30
 LEARN_EVERY_S = 86400
+# How far the tip for whoever can wait past the deadline looks.
+LONGER_MIN = 24 * 60
 EVENT = f"{DOMAIN}_appliance"
 # What a message is sent for, and its English text should the translations be missing.
 TOLD = ("due", "failed", "done")
@@ -387,6 +390,45 @@ class ApplianceMixin:
                      "price": prices.get(first + timedelta(minutes=15 * k))}
                     for k, s in enumerate(slots[:end])]
         return {**out, "start": best["start_at"].isoformat(), **best["plan"], "quarters": quarters}
+
+    async def _async_later_start(self, eid: str, plan: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
+        """The best start of the next 24 hours where it ends after the deadline of this plan, and what both are counted in.
+
+        No start when it is counted otherwise than the plan: grams and money do not compare.
+        """
+        runs = timedelta(minutes=plan["program"]["minutes"])
+        now, start, finish = dt_util.utcnow(), dt_util.parse_datetime(plan["start"]), dt_util.parse_datetime(plan["finish"])
+        spans = [(now, now + runs), (start, start + runs)]
+        far = await self.async_appliance_preview(eid, within=LONGER_MIN)
+        at = dt_util.parse_datetime(far["start"]) if far["start"] else None
+        if at is None or at + runs <= finish or far["prefer"] != plan["prefer"]:
+            return None, self._run_unit(plan, spans)
+        return far, self._run_unit(plan, [*spans, (at, at + runs)])
+
+    async def async_appliance_dialog(self, eid: str, finish: Any = None, within: float | None = None, sun: bool = False) -> dict[str, Any]:
+        """The preview, and under "longer" a clearly better start for whoever can wait past the deadline."""
+        out = await self.async_appliance_preview(eid, finish, within, sun)
+        if out["start"] is None or sun:  # the sunny hours were chosen for the sun, not for the cost
+            return out
+        later, unit = await self._async_later_start(eid, out)
+        if later and worth_waiting(out["cost"], later["cost"], unit):
+            out["longer"] = {"start": later["start"], "cost": later["cost"], "within": LONGER_MIN}
+        return out
+
+    def _run_unit(self, plan: dict[str, Any], spans: list[tuple[datetime, datetime]]) -> str | None:
+        """What the cost of these runs is counted in: "eur", "g" (CO₂) or "kwh" (from the grid).
+
+        None when it is no amount to name: a green index in %, or hours without a price.
+        """
+        if plan["prefer"] == "sun":
+            return "kwh"
+        if plan["prefer"] == "green":
+            return "g" if plan.get("grams") else None
+        hist = (self._history[2] if self._history else None) or {}
+        prices = {dt_util.as_utc(datetime.fromisoformat(h["t"])): h.get("price")
+                  for h in hist.get("hours") or [] if h.get("kind") in ("now", "forecast")}
+        hours = [h for h in prices if any(h < b and h + timedelta(hours=1) > a for a, b in spans)]
+        return "eur" if hours and all(prices[h] is not None for h in hours) else None
 
     # ------------------------------------------------------------------ learning
 
