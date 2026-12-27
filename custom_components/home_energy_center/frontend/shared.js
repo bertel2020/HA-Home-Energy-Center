@@ -43,6 +43,8 @@ dialog.apd .vs{margin:10px 0 0;font-size:13.5px;color:var(--mute,var(--secondary
 dialog.apd .aph{display:flex;align-items:center;gap:4px}dialog.apd .aph h3{min-width:0}dialog.apd .apib{flex:none;display:grid;place-items:center;width:32px;height:32px;margin:-6px 0;padding:0;border:0;border-radius:50%;background:none;color:var(--mute,var(--secondary-text-color));cursor:pointer}dialog.apd .apib[aria-expanded=true]{color:var(--accent,var(--primary-color))}dialog.apd .apib:focus-visible{outline:2px solid var(--accent,var(--primary-color))}
 dialog.apd .hint{margin:0 0 8px;font-size:13.5px;color:var(--mute,var(--secondary-text-color))}
 dialog.apd .row{flex-wrap:wrap}
+/* A narrow phone: the three buttons share the row; where even that is too tight, the last one fills its own. */
+@media(max-width:480px){dialog.apd .row .btn{flex:1 1 auto;justify-content:center;padding-inline:8px;white-space:nowrap}}
 dialog.apd .late{display:block;color:var(--warnc,var(--warning-color));font-size:13px;margin-top:6px}
 `;
 

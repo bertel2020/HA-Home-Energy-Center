@@ -113,6 +113,7 @@
   - Die Karte eines Speichers sagt, bis wann er lädt und wie lange er reicht; auf dem Handy liegt die Kurve unter „Verlauf“
   - Hat jemand den Speicher von außen umgeschaltet, steht das oben auf der Karte, mit dem Knopf „Automatik fortsetzen“
   - Jedes Gerät hat eine Zeile mit einem Satz: wann es startet oder worauf es wartet; Frist, Kosten und „Abbrechen“ stehen hinter den drei Punkten
+  - Beim Planen eines Geräts stehen „Abbrechen“, „Jetzt starten“ und „Planen“ auch auf schmalen Handys in einer Reihe
   - Die Empfehlungen stehen in einer eigenen Karte am Ende der Seite
 - **V2: Seite „Bilanz“ neu geordnet**
   - Unter dem Satz zur Ersparnis zeigt ein Balken, wie viel des Verbrauchs eigener Strom war
