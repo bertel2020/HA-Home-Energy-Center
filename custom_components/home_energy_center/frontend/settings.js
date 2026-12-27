@@ -503,6 +503,11 @@ export const SETTINGS_STYLE = `
 .set .sug .sic{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--surface);color:var(--accent)}
 .set .sug>div{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:2px}
 .set .sug span{font-size:14px;color:var(--mute)}
+.set .sug .sugl,.set .sug .sugd{flex:1 1 100%;min-width:0;margin:0}.set .sug .sugl{padding:0;list-style:none}
+.set .sugl li{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid color-mix(in srgb,var(--accent) 20%,var(--rule))}
+.set .sugl .n{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;overflow-wrap:anywhere}
+.set .sugl b{font-size:14px;font-weight:500;color:var(--ink)}.set .sugl small{font-size:13px;color:var(--mute)}.set .sugl small.id{font-size:12px}
+.set .sug .sugl .v{flex:none;font-size:14px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
 .set .card{padding:0;overflow:visible}
 .set .shead{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--rule)}
 .set .shead .sic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c)}
@@ -621,7 +626,9 @@ dialog.set-dlg::backdrop{background:rgba(0,0,0,.35)}
 .st-indlg .ep-pop ul{max-height:240px}
 .st-df{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:10px 16px;border-top:1px solid var(--rule)}
 .st-df .st-rm{margin-right:auto}
-.st-df .st-ask{flex:1 1 100%;margin:0 0 2px;font-size:13px;color:var(--ink)}
+/* Asked right under the X, where the eye is. */
+.st-ask{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;margin:6px 16px 4px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--warnc) 16%,var(--surface))}
+.st-ask p{flex:1 1 100%;margin:0;font-size:14px;font-weight:500;color:var(--ink)}
 .set .fields{display:grid;gap:14px}
 .set .f{min-width:0;display:flex;flex-direction:column;gap:6px}
 .set .fl{display:flex;align-items:center;gap:2px;font-size:13px;font-weight:600;color:var(--mute);min-height:20px}
@@ -679,7 +686,8 @@ dialog.set-dlg::backdrop{background:rgba(0,0,0,.35)}
 .set .nmf::placeholder{color:var(--faint)}
 .set .nmf:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
 .chip .nmw{display:flex;align-items:center;gap:2px;min-width:0}
-.chip .nmw .pen{flex:none;display:grid;color:var(--faint);pointer-events:none}
+.chip .nmw .pen{flex:none;display:grid;place-items:center;width:44px;height:44px;margin:-13px 0 -13px -13px;color:var(--mute);cursor:pointer}
+.chip .nmw:hover .pen{color:var(--accent)}
 .chip .nmi:focus+.pen{visibility:hidden}
 .chip .nmi{field-sizing:content;width:auto;min-width:4ch;max-width:100%}
 .set .num.nm input{font:500 15px var(--sans)}
@@ -1075,7 +1083,9 @@ export class SettingsView {
     // Counters only for devices that are listed, or are about to be.
     const devices = this._empty("consumers") ? (!hidden("consumers") && sug.consumers) || [] : this.draft.consumers;
     const used = new Set(Object.entries(this.draft).filter(([k]) => k.startsWith("cm~")).map(([, v]) => v));
-    return Object.keys(sug).filter((k) => FIELDS[k] && sug[k] != null && !hidden(k) && (FIELDS[k].dev ? devices.includes(FIELDS[k].dev) && this._empty(k) && !used.has(sug[k])
+    // Only for fields that are there, or come with a sensor found as well: the counters of a battery need the battery.
+    const shows = (f) => this._visible(f) || [f.when || []].flat().some((w) => this._empty(w) && sug[w] != null && !hidden(w));
+    return Object.keys(sug).filter((k) => FIELDS[k] && sug[k] != null && !hidden(k) && shows(FIELDS[k]) && (FIELDS[k].dev ? devices.includes(FIELDS[k].dev) && this._empty(k) && !used.has(sug[k])
       : PAIRED[k] ? this._empty(PAIRED[k]) && sug[PAIRED[k]] && !hidden(PAIRED[k]) : this._empty(k)
       || (FIELDS[k].t === "num" && this.draft[k] === FIELDS[k].def && this.saved?.[k] == null)));
   }
@@ -1093,10 +1103,26 @@ export class SettingsView {
     const keys = pending.filter((k) => !PAIRED[k] && !FIELDS[k].dev), meters = pending.filter((k) => FIELDS[k].dev).length;
     if (!keys.length && !meters) return "";
     const what = [...keys.map((k) => (Array.isArray(sug[k]) ? `${this._label(k)} (${sug[k].length})` : this._label(k))), ...(meters ? [t("set.sug.meters", { n: meters })] : [])].join(", ");
+    const rows = this._sugRows(pending, sug); // shown open, they say it all
     return `<div class="card sug" role="region" aria-label="${esc(t("set.sug.title"))}"><span class="sic">${uiIcon("download", 20)}</span>`
-      + `<div><b>${esc(t("set.sug.title"))}</b><span>${esc(what)}</span></div>`
+      + `<div><b>${esc(t("set.sug.title"))}</b>${rows.startsWith("<details") ? `<span>${esc(what)}</span>` : ""}</div>`
       + `<button type="button" class="btn" data-act="sug-hide">${esc(t("set.sug.hide"))}</button>`
-      + `<button type="button" class="btn primary" data-act="sug-apply">${esc(t("set.sug.apply"))}</button></div>`;
+      + `<button type="button" class="btn primary" data-act="sug-apply">${esc(t("set.sug.apply"))}</button>${rows}</div>`;
+  }
+
+  // What would be taken over, one by one: the field and whose it is, the sensor and its reading. A long list is folded.
+  _sugRows(pending, sug) {
+    const t = this.t, rows = [];
+    for (const k of pending) {
+      const f = FIELDS[k], main = f.section === "battery" && k !== "battery_power" && (this.draft.battery_power || sug.battery_power);
+      if (PAIRED[k] && k !== "battery_soc") continue; // a sign goes with its sensor
+      const of = f.dev ? this._shown(f.dev) : f.section === "battery" ? (main && this.draft.names?.[main]) || t("set.sec.battery") : "";
+      const name = of ? `${of}: ${this._label(k)}` : this._label(k);
+      if (f.t === "num") { rows.push([name, "", "", `${Number(sug[k]).toLocaleString(this._locale)} ${unitText(f)}`]); continue; }
+      for (const id of [sug[k]].flat()) rows.push([name, this._name(id), id, this._val(id)]);
+    }
+    const list = `<ul class="sugl">${rows.map(([n, sensor, id, v]) => `<li><span class="n"><b>${esc(n)}</b>${sensor ? `<small>${esc(sensor)}</small><small class="id">${esc(id)}</small>` : ""}</span><span class="v">${esc(v)}</span></li>`).join("")}</ul>`;
+    return rows.length > 4 ? `<details class="more sugd"><summary>${esc(t("set.sug.details", { n: rows.length }))} ${uiIcon("chev", 16)}</summary>${list}</details>` : list;
   }
 
   _applySuggestion() {
@@ -1735,10 +1761,12 @@ export class SettingsView {
   }
 
   // Closing without applying: changes made in the dialog are asked about first, so a slip loses nothing.
-  _leaveDlg() {
+  // clicks: the click count of the X or "Cancel"; pressed again while asked it discards, a double click does not.
+  _leaveDlg(clicks = null) {
     if (!this.dlg) return;
     const changed = !this.dlg.add && JSON.stringify(norm(this._draft)) !== JSON.stringify(norm(this.snap.draft));
     if (!changed) { this._shut(false); return; }
+    if (this.dlg.ask && clicks != null) { if (clicks < 2) this._shut(false); return; }
     if (this.dlg.ask) { this.dlg.ask = false; this.render(); return; } // Esc again: back to editing
     this.dlg.ask = true;
     this.render();
@@ -1845,12 +1873,11 @@ export class SettingsView {
     // One of several goes as a whole, with the button on its card.
     const rm = d.device ? (d.id || this.devices.hasHp ? 'data-act="dv-rm"' : "") : d.id ? `data-rm="${d.s.list}" data-id="${esc(d.id)}"` : d.group ? 'data-act="rm-group"' : d.tile && !((d.wb || this._units(STORE_OF[d.s.id]).length) && d.tile.start) && this._removal(d.tile) ? 'data-act="rm-tile"' : "";
     this.modal.innerHTML = `<div class="st-dh"><h3>${esc(title)}</h3>${intro ? info(esc(intro), t("set.help", { l: title })) : ""}<button type="button" class="ib" data-dlg="cancel" aria-label="${esc(t("set.dlg.cancel"))}">${uiIcon("close", 18)}</button></div>`
+      + (d.ask ? `<div class="st-ask" role="alert"><p>${esc(t("set.dlg.discardAsk"))}</p><button type="button" class="btn" data-dlg="stay">${esc(t("set.dlg.stay"))}</button><button type="button" class="btn primary" data-dlg="drop">${esc(t("set.dlg.discard"))}</button></div>` : "")
       + `<div class="set st-indlg">${body}</div>`
       + `<div class="st-df">${rm ? `<button type="button" class="btn st-rm" ${rm}>${esc(t(d.group ? "set.g.delete" : d.tile?.start ? `set.dlg.remove.${d.s.id}` : "set.dlg.remove"))}</button>` : ""}`
-      + (d.ask
-        ? `<p class="st-ask" role="alert">${esc(t("set.dlg.discardAsk"))}</p><button type="button" class="btn" data-dlg="stay">${esc(t("set.dlg.stay"))}</button><button type="button" class="btn primary" data-dlg="drop">${esc(t("set.dlg.discard"))}</button>`
-        : `<button type="button" class="btn" data-dlg="cancel">${esc(t("set.dlg.cancel"))}</button>`
-          + (d.add ? "" : `<button type="button" class="btn primary" data-dlg="apply">${esc(t("set.dlg.apply"))}</button>`)) + "</div>";
+      + `<button type="button" class="btn" data-dlg="cancel">${esc(t("set.dlg.cancel"))}</button>`
+      + (d.add ? "" : `<button type="button" class="btn${d.ask ? "" : " primary"}" data-dlg="apply">${esc(t("set.dlg.apply"))}</button>`) + "</div>";
     this.modal.querySelector(".st-indlg").scrollTop = scroll;
     const ul = this.modal.querySelector(".ep-pop ul");
     if (ul) ul.scrollTop = list;
@@ -2068,12 +2095,13 @@ export class SettingsView {
     return this.draft.names?.[id] || this._name(id);
   }
 
-  // A listed PV system or device: its name is an inline field; empty means the entity's own name.
+  // A listed PV system or device: its name is an inline field, the pencil belongs to its label and leads into it;
+  // empty means the entity's own name.
   // nm.id names another entity (the car is named after the wallbox sensor), nm.ph and nm.label its default and label.
   _entName(id, nm = {}) {
     const key = nm.id || id, own = this.draft.names?.[key] || "", name = nm.ph || this._name(id);
     const aria = nm.label || this.t("set.nameFor", { n: name });
-    return `<span class="tx"><span class="nmw"><input class="nmi" data-nm="${esc(key)}" value="${esc(own)}" placeholder="${esc(name)}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(aria)}" title="${esc(this.t("set.nameHint"))}"><span class="pen" aria-hidden="true">${uiIcon("pen", 14)}</span></span>`
+    return `<span class="tx"><label class="nmw"><input class="nmi" data-nm="${esc(key)}" value="${esc(own)}" placeholder="${esc(name)}" maxlength="40" spellcheck="false" autocomplete="off" aria-label="${esc(aria)}" title="${esc(this.t("set.nameHint"))}"><span class="pen" aria-hidden="true">${uiIcon("pen", 14)}</span></label>`
       + `<small>${esc(id)}</small></span>`;
   }
 
@@ -2180,7 +2208,7 @@ export class SettingsView {
     if (d.act === "dv-flow") { this.devices.toggleFlow(this.dlg); this.render(); this.modal.querySelector('[data-act="dv-flow"]')?.focus({ preventScroll: true }); return; }
     if (d.act === "dv-rm") { this.devices.remove(this.dlg); this.dlg.want = null; this.dlg.device = false; this._shut(true); return; }
     if (d.dlg === "stay") { this.dlg.ask = false; this.render(); this.modal.querySelector(".st-indlg input,.st-indlg button")?.focus(); return; }
-    if (d.dlg === "cancel") { this._leaveDlg(); return; }
+    if (d.dlg === "cancel") { this._leaveDlg(e.detail); return; }
     if (d.dlg) { this._shut(d.dlg === "apply"); return; }
     if ("symset" in d) {
       const ic = { ...(this.draft.icons || {}) };

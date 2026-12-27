@@ -670,7 +670,7 @@ export default ({ num, kw, hm, hh, h24, money, eur }) => ({
   "set.err.invalid": "Wert liegt außerhalb des erlaubten Bereichs.", "set.err.range": ({ min, max, unit }) => `Erlaubt sind ${num(min)} bis ${num(max)} ${unit}.`,
   "flow.full": "Vollbild", "flow.fullExit": "Vollbild beenden", "day.csv": "Stundenwerte als CSV",
   "set.sug.title": "Im Energie-Dashboard gefunden", "set.sug.apply": "Übernehmen", "set.sug.hide": "Ausblenden",
-  "set.sug.done": ({ n }) => `${n} ${n === 1 ? "Feld" : "Felder"} übernommen. Bitte prüfen und speichern.`,
+  "set.sug.details": ({ n }) => `Einzelheiten (${n})`, "set.sug.done": ({ n }) => `${n} ${n === 1 ? "Feld" : "Felder"} übernommen. Bitte prüfen und speichern.`,
   "set.err.duplicate": "Dieser Sensor ist schon in einer anderen Rolle eingetragen.",
   "set.err.needs_pair": "Laden und Entladen gehören zusammen: es fehlt der andere Zähler.",
   "set.err.needs_enable": "Zum Ladestrom gehört ein Schalter oder eine Taste zum Starten.", "set.err.needs_current": "Zum Starten gehört der Ladestrom der Wallbox.", "set.err.needs_disable": "Zur Start-Taste gehört eine Taste zum Stoppen.",
@@ -974,7 +974,7 @@ export default ({ num, kw, hm, hh, h24, money, eur }) => ({
   "nt.bank_foreign": ({ name }) => `${name} von außen gesteuert`, "nd.bank_foreign": ({ what }) => `${what === "mode" ? "Betriebsart" : "Abgabe"} geändert. Das Home Energy Center hält sich heraus`,
   "nt.ev_stalled": ({ name }) => `${name} lädt nicht`, "nd.ev_stalled": "Die Wallbox gibt frei, aber das Auto nimmt keinen Strom", "nt.ev_fault": "Wallbox meldet einen Fehler", "nd.ev_fault": ({ name, state, wb }) => `${wb ? `${wb}: ` : ""}${name} ${state}`,
   // ---------- V2: the window of a station ----------
-  "s2.at": ({ time, fc, x }) => `${time}${fc ? ", erwartet" : ""}: ${x}`, "s2.out": ({ x }) => `${x} Einspeisung`, "s2.scrub": "Uhrzeit im Verlauf",
+  "s2.at": ({ time, fc, x }) => `${time}${fc ? ", erwartet" : ""}: ${x}`, "s2.out": ({ x }) => `${x} Einspeisung`, "s2.scrub": "Uhrzeit im Verlauf", "s2.toNow": "Zurück zu jetzt",
   "s2.yday": "Gestern um diese Zeit", "s2.ydayTop": ({ x }) => `höchstens ${x} am Tag`, "s2.expect": ({ x }) => `${x} am ganzen Tag erwartet`, "s2.status": "Status",
   "s2.theHouse": "Das Haus", "s2.theBat": "Der Akku", "s2.theBal": "Der Balkonspeicher", "s2.theSun": "Die Sonne",
   "s2.uses": ({ n, x }) => `${n} braucht ${x || "gerade nichts"}`, "s2.car": ({ n, x }) => (x ? `${n} lädt mit ${x}` : `${n} lädt gerade nicht`), "s2.na": ({ n }) => `${n} antwortet gerade nicht`,

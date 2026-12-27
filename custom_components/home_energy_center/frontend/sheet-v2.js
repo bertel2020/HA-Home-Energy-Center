@@ -54,10 +54,14 @@ function curve(P, series, c, name, key = "main", na = false) {
   const vals = sr.v.filter((v) => v != null), n = sr.v.length, per = sr.hourly ? 12 : 1, id = `${P._sheetK}|${key}`;
   const x = (P._curves ??= {})[key] = { id, sr, unit: sr.unit, lo: sr.lo ?? Math.min(0, ...vals), hi: sr.hi ?? Math.max(1, ...vals) };
   const at = P._scrub?.id === id && P._scrub.i < n ? P._scrub.i : Math.max(0, sr.sel ?? sr.now), r = readout(P, x, at);
+  // The read-out under the mouse is the one of all charts; "now" stays marked wherever the point is, and leads back.
+  P._hv[`sw:${key}`] = P._seriesHv(sr, c, name);
+  const nx = sr.now >= 0 && sr.now < n ? (sr.now / (n - 1) * 100).toFixed(2) : null;
+  const now = nx == null ? "" : `<i class="nwl" style="left:${nx}%"></i><button type="button" class="nw" data-act="scrubnow" data-k="${key}" style="--x:${nx}" aria-label="${esc(t("s2.toNow"))}">${esc(up(t("now")))}</button>`;
   const first = sr.first ?? 0, end = first + (per > 1 ? n / per : n - 1);
   const axis = [6, 12, 18].filter((h) => h > first + 2 && h < end - 2).map((h) => `<span style="left:${((h - first) * per / (n - 1) * 100).toFixed(2)}%">${esc(t("hour", { h: 13 }).includes("13") ? h : t("hour", { h }))}</span>`).join("");
   return `<div class="swc${x.lo < 0 ? " neg" : ""}" style="--c:var(--${c})"><div class="t"><span>${esc(name)}</span><b class="ro">${esc(r.text)}</b></div>`
-    + `<div class="swln">${svg}<span class="cu${r.none ? " off" : ""}" style="left:${r.x.toFixed(2)}%;--y:${r.y.toFixed(1)}%"></span><input type="range" min="0" max="${n - 1}" step="1" value="${at}" data-scrub="${key}" aria-label="${esc(t("s2.scrub"))}" aria-valuetext="${esc(r.text)}"></div>`
+    + `<div class="swln" data-hv="sw:${key}">${svg}${now}<span class="cu${r.none ? " off" : ""}" style="left:${r.x.toFixed(2)}%;--y:${r.y.toFixed(1)}%"></span><input type="range" min="0" max="${n - 1}" step="1" value="${at}" data-scrub="${key}" aria-label="${esc(t("s2.scrub"))}" aria-valuetext="${esc(r.text)}"></div>`
     + `<div class="swlx" aria-hidden="true"><span>${esc(t("hour", { h: first }))}</span>${axis}<span>${esc(t("hour", { h: end }))}</span></div>`
     + (sr.fc != null ? `<div class="lk2" aria-hidden="true"><span><i></i>${esc(t("bat.measured"))}</span><span><i class="d"></i>${esc(t("bat.forecast"))}</span></div>` : "") + "</div>";
 }
@@ -74,6 +78,14 @@ export function scrubSheet(P, input) {
   box.querySelector(".ro").textContent = r.text;
   cu.classList.toggle("off", r.none);
   input.setAttribute("aria-valuetext", r.text);
+}
+
+/** "Now" on a line was pressed: its point goes back there and follows the time again. */
+export function scrubNow(P, btn) {
+  const x = P._curves?.[btn.dataset.k], input = btn.parentElement.querySelector("input");
+  if (!x || !input) return;
+  input.value = x.sr.now;
+  scrubSheet(P, input);
 }
 
 // ---------- rows that several windows share ----------
@@ -250,12 +262,14 @@ export const SHEETV2_STYLE = `
 .swlv{position:relative;height:14px;margin:16px 0 5px;border-radius:7px;background:var(--surface-alt)}.swlv i{display:block;height:100%;border-radius:7px 0 0 7px;background:var(--bat)}.swlv i.all{border-radius:7px}.swlv u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
 .swlt{display:flex;justify-content:space-between;gap:12px;margin:0;font-size:13px;color:var(--mute)}
 .swc{margin:18px 0 14px}.swc .t{display:flex;justify-content:space-between;align-items:baseline;gap:12px;min-height:20px;font-size:13px;color:var(--mute)}.swc .t b{font-size:14px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
-.swc .swln{position:relative;height:120px;margin-top:8px;border-bottom:1px solid var(--rule-strong);background:linear-gradient(var(--rule) 0 0) 0 33%/100% 1px no-repeat,linear-gradient(var(--rule) 0 0) 0 66%/100% 1px no-repeat}
+.swc .swln{position:relative;height:120px;margin-top:28px;border-bottom:1px solid var(--rule-strong);background:linear-gradient(var(--rule) 0 0) 0 33%/100% 1px no-repeat,linear-gradient(var(--rule) 0 0) 0 66%/100% 1px no-repeat}
 .sheet .swc .sp{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;background:none}
 .swc:not(.neg) .sp>line{display:none}
 .swc .cu{position:absolute;top:0;bottom:0;width:0;margin-left:-.75px;border-left:1.5px solid var(--accent);pointer-events:none}.swc .cu::after{content:"";position:absolute;left:-8.75px;top:var(--y);box-sizing:border-box;width:16px;height:16px;margin-top:-8px;border-radius:50%;background:var(--c);border:2px solid var(--surface);box-shadow:0 0 0 1.5px var(--accent)}
+.swc .nwl{position:absolute;top:0;bottom:0;margin-left:-.5px;border-left:1px dashed var(--mute);pointer-events:none}
+.swc .nw{position:absolute;z-index:1;bottom:100%;left:calc(var(--x)*1%);transform:translateX(calc(var(--x)*-1%));padding:2px 6px;border:0;background:none;color:var(--ink);font:600 12px/18px var(--sans);cursor:pointer}.swc .nw::after{content:"";position:absolute;inset:-14px -10px 0}.swc .nw:hover{color:var(--accent)}
 .swc .cu.off::after{display:none}.swc .t b{white-space:nowrap}
-.swc input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:ew-resize;touch-action:pan-y}.swc .swln:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+.swc input{position:absolute;inset:0 -8px;width:calc(100% + 16px);height:100%;margin:0;padding:0;opacity:0;cursor:ew-resize;touch-action:pan-y}.swc .swln:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
 .swc .swlx{position:relative;display:flex;justify-content:space-between;margin-top:4px;font-size:12px;line-height:18px;color:var(--mute)}.swc .swlx [style]{position:absolute;transform:translateX(-50%)}
 .swc .lk2{display:flex;gap:18px;margin-top:8px;font-size:13px;color:var(--mute)}.lk2 span{display:inline-flex;align-items:center;gap:7px}.lk2 i{width:20px;height:2.5px;border-radius:2px;background:var(--c)}.lk2 i.d{background:repeating-linear-gradient(90deg,var(--c) 0 5px,transparent 5px 8px)}
 .swr{list-style:none;margin:0;padding:0}.swr li{border-top:1px solid var(--rule)}

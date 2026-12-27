@@ -645,7 +645,7 @@ export default ({ num, kw, hm, hh, money, eur }) => ({
   "set.err.invalid": "Value is outside the allowed range.", "set.err.range": ({ min, max, unit }) => `Allowed: ${num(min)} to ${num(max)} ${unit}.`,
   "flow.full": "Full screen", "flow.fullExit": "Exit full screen", "day.csv": "Hourly values as CSV",
   "set.sug.title": "Found in the Energy dashboard", "set.sug.apply": "Apply", "set.sug.hide": "Dismiss",
-  "set.sug.done": ({ n }) => `${n} ${n === 1 ? "field" : "fields"} filled in. Please check and save.`,
+  "set.sug.details": ({ n }) => `Details (${n})`, "set.sug.done": ({ n }) => `${n} ${n === 1 ? "field" : "fields"} filled in. Please check and save.`,
   "set.err.duplicate": "This sensor is already assigned to another role.",
   "set.err.needs_pair": "Charge and discharge go together: the other meter is missing.",
   "set.err.needs_enable": "The charging current needs a switch or a button to start.", "set.err.needs_current": "Starting needs the wallbox's charging current.", "set.err.needs_disable": "A start button needs a button to stop.",
@@ -949,7 +949,7 @@ export default ({ num, kw, hm, hh, money, eur }) => ({
   "nt.bank_foreign": ({ name }) => `${name} controlled from outside`, "nd.bank_foreign": ({ what }) => `${what === "mode" ? "Mode" : "Output"} changed. The Home Energy Center keeps out`,
   "nt.ev_stalled": ({ name }) => `${name} is not charging`, "nd.ev_stalled": "The wallbox allows it, but the car takes no power", "nt.ev_fault": "Wallbox reports a fault", "nd.ev_fault": ({ name, state, wb }) => `${wb ? `${wb}: ` : ""}${name} ${state}`,
   // ---------- V2: the window of a station ----------
-  "s2.at": ({ time, fc, x }) => `${time}${fc ? ", expected" : ""}: ${x}`, "s2.out": ({ x }) => `${x} feed-in`, "s2.scrub": "Time on the curve",
+  "s2.at": ({ time, fc, x }) => `${time}${fc ? ", expected" : ""}: ${x}`, "s2.out": ({ x }) => `${x} feed-in`, "s2.scrub": "Time on the curve", "s2.toNow": "Back to now",
   "s2.yday": "Yesterday at this time", "s2.ydayTop": ({ x }) => `at most ${x} that day`, "s2.expect": ({ x }) => `${x} expected for the whole day`, "s2.status": "Status",
   "s2.theHouse": "The house", "s2.theBat": "The battery", "s2.theBal": "The balcony battery", "s2.theSun": "The sun",
   "s2.uses": ({ n, x }) => `${n} is using ${x || "nothing right now"}`, "s2.car": ({ n, x }) => (x ? `${n} is charging at ${x}` : `${n} is not charging`), "s2.na": ({ n }) => `${n} is not responding`,

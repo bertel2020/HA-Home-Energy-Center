@@ -17,6 +17,7 @@
 - **V2: Fenster zu Netz, Akku, Photovoltaik, Haus, Geräten und Auto neu geordnet**
   - Oben steht ein Satz, was gerade passiert, darunter was es kostet oder wohin der Strom fließt
   - Der Punkt auf der Tageslinie lässt sich ziehen, dann stehen Uhrzeit und Wert darüber; das geht auch mit den Pfeiltasten
+  - Mit der Maus über der Tageslinie erscheinen Uhrzeit und Wert; „Jetzt“ ist immer markiert, ein Klick darauf führt dorthin zurück
   - Weitere Werte sind Zeilen statt Kacheln, „Gestern um diese Zeit“ ist eine davon
   - Im Fenster „Haus“ sind die Verbraucher zugeklappt
   - In der Zeitreise zeigt der Akku den Ladestand der gewählten Stunde statt den von jetzt
@@ -31,6 +32,9 @@
   - Name, Quelle und Wert stehen in einer Zeile; was du noch ergänzen kannst, steht in einer eigenen Karte „Hinzufügen“
   - Der Schalter der Automatik ist die erste Zeile seiner Karte; bei den Geräten nennt er die Reihenfolge nur, wenn es eine gibt
   - Der Name wird über „Umbenennen“ geändert, das Eingabefeld auf der Seite entfällt
+  - „Im Energie-Dashboard gefunden“ nennt zu jedem Fund das Feld, den Sensor und seinen Wert; Zähler für einen Akku, der nicht eingerichtet ist, werden nicht mehr vorgeschlagen
+  - Ein Klick auf den Stift hinter einem Namen, etwa bei den Strings einer Anlage, öffnet jetzt das Eingabefeld
+  - Fenster mit Änderungen: Die Rückfrage beim Schließen steht direkt unter dem X, ein zweiter Klick auf das X verwirft und schließt
   - „Darstellung“: Schalter in voller Breite in den Karten „Aussehen“ und „Aufbau“, Erklärungen hinter einem Info-Knopf
   - „Zeitarchiv“: erst, wo etwas fehlt, dann was aufgezeichnet wird; der Rest ist zugeklappt
   - Vorgeschlagene Gruppen stehen im Dialog „Gruppen“
