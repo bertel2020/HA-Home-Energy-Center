@@ -69,6 +69,16 @@ def test_hours_without_a_price_are_left_out() -> None:
     assert judge(_ahead([None, *[0.1] * 8]), NOW) is None  # nothing about now
 
 
+def test_hours_whose_price_is_not_known_are_left_out() -> None:
+    rows = _rows([0.30] * 24)
+    for row in rows[8:]:
+        row["price_known"] = False
+    assert len(hours_ahead(rows, lambda _t: 0.08, NOW)) == 8
+    rows[0]["price_known"] = False  # the running hour: only what is measured counts
+    assert hours_ahead(rows, lambda _t: 0.08, NOW)[0].t == T0 + H
+    assert hours_ahead(rows, lambda _t: 0.08, NOW, price_now=0.2)[0].cost == 0.2
+
+
 def test_too_few_hours_say_nothing() -> None:
     assert judge(_ahead([0.1, 0.2, 0.3, 0.4, 0.5]), NOW) is None
 

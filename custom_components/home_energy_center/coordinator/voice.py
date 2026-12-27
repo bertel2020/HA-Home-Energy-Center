@@ -114,7 +114,7 @@ class VoiceMixin:
         except Exception:  # noqa: BLE001
             _LOGGER.warning("Could not work out the answer to %s", key, exc_info=True)
             facts = {}
-        return answer(key, facts, lang, dt_util.now(), arg)
+        return answer(key, facts, lang, dt_util.now(), arg, self.hass.config.currency)
 
     async def async_questions(self, lang: str) -> dict[str, Any]:
         """For the settings: every question with an example and its answer of now."""
@@ -192,9 +192,11 @@ class VoiceMixin:
         x = self.light
         if not x:
             return {}
+        span = [dt_util.parse_datetime(t) for t in x["next"]] if x["next"] else None
+        then = [h["cost"] for h in x["hours"] if span[0] <= dt_util.parse_datetime(h["t"]) < span[1]] if span else []
         return {"color": x["color"], "flat": x["flat"], "cost": x["hours"][0]["cost"], "until": _local(x["until"]),
-                "next": _local(x["next"][0]) if x["next"] else None,
-                **{k: (_local(x[k]["t"]), x[k]["cost"]) for k in ("best", "worst")}}
+                "next": _local(x["next"][0]) if x["next"] else None, "next_cost": sum(then) / len(then) if then else None,
+                "worst": (_local(x["worst"]["t"]), x["worst"]["cost"])}
 
     def _voice_stores(self) -> list[dict[str, Any]]:
         """Every storage with a charge level, as the panel sees it."""

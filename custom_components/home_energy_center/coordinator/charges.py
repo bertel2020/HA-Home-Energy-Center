@@ -251,6 +251,13 @@ class ChargesMixin:
         rate = self.tariffs.rate("price", now)
         return (self.newest_price() if rate is None else rate) + self.grid_fee.shift(now)
 
+    def price_measured(self) -> float | None:
+        """Like ``price_eur_kwh``, but None while the price entity has no value: the fixed price in its
+        place must not be compared with real ones."""
+        if self.conf.get(CONF_PRICE_ENTITY) and self._price_read(CONF_PRICE_ENTITY) is None and self.tariffs.rate("price", dt_util.utcnow()) is None:
+            return None
+        return self.price_eur_kwh()
+
     def newest_price(self) -> float:
         """The price as set; an entity in ct/kWh or EUR/kWh wins, the fixed price is the fallback."""
         value = self._price_read(CONF_PRICE_ENTITY)

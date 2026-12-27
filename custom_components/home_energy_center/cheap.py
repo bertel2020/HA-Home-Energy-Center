@@ -15,6 +15,7 @@ from .trafficlight import DEVICE_W, GREEN, HOUR, Hour, Light
 
 GAP = 0.10  # EUR/kWh between the good time and the dearest hour: less is not worth a message
 MIN_LONG = timedelta(hours=2)  # a washing machine should fit in
+LATE = timedelta(minutes=15)  # two hours count when seen this late: looked at twice a minute, a colour held for ten
 USUAL_DAYS = 14  # what is usual: the best time of each of these days
 USUAL_MIN = 5  # fewer days with a price say nothing about it
 BELOW = 0.10  # this much below the usual is special
@@ -43,7 +44,7 @@ def good_time(light: Light | None, now: datetime, first: int, last: int, tz: tzi
     if light is None or light.flat or not first <= local.hour < last:
         return None
     span = None
-    if light.color == GREEN and light.until and light.until - now >= MIN_LONG:
+    if light.color == GREEN and light.until and light.until - now >= MIN_LONG - LATE:
         span = (now, light.until)
     elif local.hour == last - 1 and light.next and light.next[1] - light.next[0] >= MIN_LONG:
         # The last hour for a message: does the next good time begin before there may be another one?

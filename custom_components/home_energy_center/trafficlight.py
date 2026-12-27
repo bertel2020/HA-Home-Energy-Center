@@ -54,14 +54,15 @@ def hours_ahead(
     """The cost of each hour from the running one on, from the timeline's rows ("t", "price", "spare").
 
     ``spare_w`` and ``price_now``: measured and of this moment, instead of the running hour's row.
-    Hours without a price are left out.
+    Hours without a price are left out, also those with only today's price in its place ("price_known" False).
     """
     out: list[Hour] = []
     for row in rows:
         t = datetime.fromisoformat(row["t"])
         if not now - HOUR < t <= now + AHEAD - HOUR:
             continue
-        price, spare = row.get("price"), row.get("spare", row.get("surplus"))
+        price = None if row.get("price_known") is False else row.get("price")
+        spare = row.get("spare", row.get("surplus"))
         if t <= now:
             price = price if price_now is None else price_now
             spare = spare if spare_w is None else spare_w

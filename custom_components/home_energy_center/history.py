@@ -560,6 +560,7 @@ def build_timeline(
     car_at = {t: (c, a) for (t, _, _), c, a in zip(known, taken, avail)}
     need_at = {t: n for (t, _, _), n in zip(known, need)}
 
+    known_ahead = getattr(price_at, "ahead", lambda t: True)
     future_by_t = {f[0]: f for f in future}
     # Hours whose sums had to take a power where a counter is set up (none without counters).
     roles = _meter_roles(conf)
@@ -612,6 +613,8 @@ def build_timeline(
             entry["surplus"] = round(for_car, 1)
             # What other devices could take: solar left after the house and the car.
             entry["spare"] = round(max(0.0, pv_total - load - car_at.get(t, (0.0, 0.0))[0]), 1)
+            if not known_ahead(t):
+                entry["price_known"] = False
             if t in extra:
                 entry["appliances_w"] = round(extra[t], 1)
             hours.append(entry)
@@ -1403,6 +1406,13 @@ def price_function(
         """Whether price_at has that hour's price, not today's in its place."""
         return earlier.rate("price", t) is not None or not price_id or (flat and current is not None) or (factor is not None and (t in means.get(price_id, {}) or t in (forecast or {})))
 
+    # A sensor that lists no prices: its value holds for the hours ahead, while it has one.
+    holds = bool(price_id) and forecast is not None and not forecast and coordinator.price_measured() is not None
+
+    def ahead(t: datetime) -> bool:
+        """The same for an hour to come: with a list of prices only what is on it."""
+        return earlier.rate("price", t) is not None or not price_id or holds or (factor is not None and (t in (forecast or {}) or t in means.get(price_id, {})))
+
     def tariff_at(t: datetime) -> float | None:
         if (rate := earlier.rate("price", t)) is not None:
             return rate
@@ -1424,7 +1434,7 @@ def price_function(
         return value + fee.hour_shift(t) if value is not None and with_fee else value
 
     # flat: today's price stands in for the whole past.
-    price_at.known, price_at.flat = known, flat and not earlier.has("price") and not with_fee
+    price_at.known, price_at.ahead, price_at.flat = known, ahead, flat and not earlier.has("price") and not with_fee
     return price_at
 
 

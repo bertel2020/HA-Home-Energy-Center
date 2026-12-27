@@ -38,6 +38,9 @@ def test_a_good_time_by_day() -> None:
     # Too late for a wash in it, outside the hours for messages, or hardly cheaper.
     assert good_time(*light(12, NOON[2:]), 8, 21, TZ).end.astimezone(TZ).hour == 14
     assert good_time(*light(12, NOON[3:]), 8, 21, TZ) is None
+    # Looked at every 30 seconds, and a colour may be held for 10 minutes: two hours begin a little late.
+    assert good_time(*light(12, NOON[2:], minute=1), 8, 21, TZ) and good_time(*light(12, NOON[2:], minute=12), 8, 21, TZ)
+    assert good_time(*light(12, NOON[2:], minute=30), 8, 21, TZ) is None
     assert good_time(*light(12, NOON), 13, 21, TZ) is None and good_time(*light(12, NOON), 8, 12, TZ) is None
     assert good_time(*light(12, [0.25, 0.25, 0.25, *[0.32] * 9]), 8, 21, TZ) is None
     assert good_time(*light(12, [0.3] * 12), 8, 21, TZ) is None and good_time(None, dt_util.utcnow(), 0, 24, TZ) is None
@@ -82,6 +85,13 @@ async def test_it_is_sent_once_a_day(hass: HomeAssistant, freezer) -> None:
     assert phone[0].data["title"] == "Strom ist gerade günstig"
     assert phone[0].data["message"].startswith("Bis 16 Uhr kostet eine kWh etwa 19 ct, heute Abend bis zu 33 ct.")
     assert phone[0].data["data"]["url"] == "/home-energy-center/ampel" and phone[0].data["data"]["timeout"] == 4 * 3600
+    # Loaded anew, by a restart or by saving the settings: still only one.
+    entry = co.config_entry
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    co = entry.runtime_data
+    co.light_now = light(12, NOON)[0]
+    assert co.sched["cheap_sent"] == "2026-12-01" and not co.cheap_due()
     # The next day there may be another one.
     co.sched["cheap_sent"] = "2026-11-30"
     assert co.cheap_due()
@@ -105,7 +115,7 @@ async def test_only_when_it_is_cheaper_than_usual(hass: HomeAssistant, freezer, 
     monkeypatch.setattr(co, "_async_read_lows", lows)
     await co.async_cheap_tick()
     await co.async_cheap_tick()
-    assert not phone and len(asked) == 1 and "cheap_sent" not in co.sched  # may still come today
+    assert not phone and len(asked) == 1 and co.sched["cheap_sent"] is None  # may still come today
     low = 0.24
     co._cheap_usual = None
     await co.async_cheap_tick()
@@ -167,7 +177,7 @@ async def test_the_test_message(hass: HomeAssistant, freezer, hass_ws_client, ha
     await admin.send_json_auto_id(ask)
     assert (await admin.receive_json())["result"] == {"sent": True}
     assert entity[0].data["title"] == "Test: Electricity is cheap right now" and "19 ct" in entity[0].data["message"]
-    assert "cheap_sent" not in co.sched  # today's own message may still come
+    assert co.sched["cheap_sent"] is None  # today's own message may still come
     await reader.send_json_auto_id(ask)
     assert (await reader.receive_json())["error"]["code"] == "unauthorized"
     await admin.send_json_auto_id({**ask, "target": "light.kitchen"})

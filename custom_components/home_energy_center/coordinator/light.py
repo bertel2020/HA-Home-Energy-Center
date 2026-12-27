@@ -47,7 +47,7 @@ class LightMixin:
         try:
             spare = self._spare_mean(now)
             rows = (self._history[2] if self._history else {}).get("hours") or []
-            light = judge(hours_ahead(rows, self.feed_in_function(), now, spare, self.price_eur_kwh()), now,
+            light = judge(hours_ahead(rows, self.feed_in_function(), now, spare, self.price_measured()), now,
                           lambda color: self._light_hold.show(color, now) or color)
         except Exception:  # noqa: BLE001
             if not self._light_failed:  # once, not every 30 s

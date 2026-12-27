@@ -10,6 +10,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.home_energy_center.const import DOMAIN
+from custom_components.home_energy_center.trafficlight import Hour, as_dict, judge
 
 from .test_init import MAPPING, W, _states
 
@@ -138,3 +139,24 @@ async def test_a_later_start_counted_otherwise_is_not_compared(hass: HomeAssista
     monkeypatch.setattr(c, "async_appliance_preview", preview)
     facts = await c._async_run_facts("sensor.dish")
     assert facts["unit"] == "g" and "later" not in facts
+
+
+async def test_the_currency_is_home_assistants(hass: HomeAssistant, monkeypatch) -> None:
+    entry = await _setup(hass)
+    hass.config.currency = "CHF"
+    co = entry.runtime_data
+
+    async def ahead():
+        return {"totals": {"today": {"hours": 5, "cost_eur": 2.5}}}
+
+    monkeypatch.setattr(co, "_async_look_ahead", ahead)
+    assert await co.async_answer("cost", "de") == "Bis jetzt 2 Franken 50."
+
+
+async def test_the_next_good_time_has_its_own_price(hass: HomeAssistant) -> None:
+    co = (await _setup(hass)).runtime_data
+    t0 = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+    costs = [0.4, 0.4, 0.16, 0.16, 0.3, 0.3, 0.1, 0.1]
+    co.light = as_dict(judge([Hour(t0 + timedelta(hours=i), c) for i, c in enumerate(costs)], t0))
+    facts = co._light_facts()
+    assert facts["next"] == t0 + timedelta(hours=2) and facts["next_cost"] == pytest.approx(0.16)

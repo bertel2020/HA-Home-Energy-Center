@@ -162,6 +162,7 @@ class HomeEnergyCenterCoordinator(
             # Weekly report: this week's and last week's count of appliance runs and heat pump hours
             # ({"from", "ap": {"n", "kwh"}, "hp": {"boost", "block"}}), and the Monday of the last one sent.
             "tally": None, "tally_prev": None, "report_sent": None,
+            "cheap_sent": None,  # the day of the last message about cheap electricity
             # What the automation did per local day ({"2026-12-24": {"charge": {...}, "runs": [...]}}, see daily.py);
             # not "days", which holds the car's departures by date.
             "auto_days": {},

@@ -3,8 +3,9 @@
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
-from custom_components.home_energy_center.history import add_price_curve
+from custom_components.home_energy_center.history import add_price_curve, build_timeline, price_function
 from custom_components.home_energy_center.prices import cheapest_window, hourly_prices
+from custom_components.home_energy_center.rates import Tariffs
 
 NOW = datetime(2026, 12, 8, 10, 20, tzinfo=UTC)
 H10 = datetime(2026, 12, 8, 10, tzinfo=UTC)
@@ -101,3 +102,29 @@ def test_price_near_zero_does_not_decide_the_unit():
             {"startsAt": (H10 + timedelta(hours=2)).isoformat(), "total": 28.0}]
     got = hourly_prices(state(0.9, prices=data), NOW)
     assert got[H10 + timedelta(hours=1)] == 25.0
+
+
+def test_an_hour_the_list_does_not_have_is_not_known_ahead():
+    """Its price is today's in its place: fine for a sum, no ground for "cheap tomorrow"."""
+    coordinator = SimpleNamespace(conf={"price_entity": "sensor.p"}, newest_price=lambda: 0.18, price_factor=lambda: 1.0,
+                                  price_measured=lambda: 0.18, tariffs=Tariffs({}, UTC))
+    later = H10 + timedelta(hours=14)
+    for means in ({}, {"sensor.p": {H10 - timedelta(hours=1): 0.2}}):
+        price = price_function(coordinator, means, {H10: 0.18, H10 + timedelta(hours=1): 0.2})
+        assert price.ahead(H10 + timedelta(hours=1)) and not price.ahead(later) and price(later) == 0.18
+        # A sensor without a list: its value holds, as long as it has one.
+        assert price_function(coordinator, means, {}).ahead(later)
+        gone = SimpleNamespace(**{**vars(coordinator), "price_measured": lambda: None})
+        assert not price_function(gone, means, {}).ahead(later)
+    assert price_function(SimpleNamespace(**{**vars(coordinator), "conf": {}}), {}, {}).ahead(later)  # a fixed price
+
+
+def test_the_timeline_says_which_prices_are_not_known():
+    def price(t):
+        return 0.18
+
+    price.ahead = lambda t: t < H10 + timedelta(hours=3)
+    hours = build_timeline({"grid_power": "sensor.grid"}, {"sensor.grid": {H10 - timedelta(hours=k): 500.0 for k in range(1, 200)}},
+                           {}, NOW, UTC, price, lambda t: 0.08)["hours"]
+    ahead = [h for h in hours if h["kind"] == "forecast"]
+    assert ahead and all(h.get("price_known", True) == (datetime.fromisoformat(h["t"]) < H10 + timedelta(hours=3)) for h in ahead)

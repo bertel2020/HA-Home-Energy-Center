@@ -285,11 +285,31 @@ WEEKDAYS = {
 }
 
 
+# How amounts are spoken: one, several, one hundredth, several of them, and the digits where nobody says
+# the hundredths. A currency that is not here is said by its code.
+_CROWN = ("Krone", "Kronen", "Öre", "Öre", 2)
+MONEY: dict[str, dict[str, tuple[str, str, str, str, int]]] = {
+    "de": {
+        "EUR": ("Euro", "Euro", "Cent", "Cent", 2), "CHF": ("Franken", "Franken", "Rappen", "Rappen", 2),
+        "GBP": ("Pfund", "Pfund", "Penny", "Pence", 2), **dict.fromkeys(("USD", "CAD", "AUD", "NZD"), ("Dollar", "Dollar", "Cent", "Cent", 2)),
+        **dict.fromkeys(("SEK", "NOK", "DKK"), _CROWN), "PLN": ("Złoty", "Złoty", "Groszy", "Groszy", 2),
+        "CZK": ("Krone", "Kronen", "", "", 2), "HUF": ("Forint", "Forint", "", "", 0),
+    },
+    "en": {
+        "EUR": ("euro", "euros", "cent", "cents", 2), "CHF": ("franc", "francs", "rappen", "rappen", 2),
+        "GBP": ("pound", "pounds", "penny", "pence", 2), **dict.fromkeys(("USD", "CAD", "AUD", "NZD"), ("dollar", "dollars", "cent", "cents", 2)),
+        "SEK": ("krona", "kronor", "öre", "öre", 2), **dict.fromkeys(("NOK", "DKK"), ("krone", "kroner", "øre", "øre", 2)),
+        "PLN": ("zloty", "zlotys", "grosz", "groszy", 2), "CZK": ("koruna", "korunas", "", "", 2), "HUF": ("forint", "forints", "", "", 0),
+    },
+}
+
+
 class _Say:
     """Numbers, amounts and times as they are spoken."""
 
-    def __init__(self, lang: str, now: datetime) -> None:
+    def __init__(self, lang: str, now: datetime, currency: str = "EUR") -> None:
         self.lang, self.now, self.t = lang, now, T[lang]
+        self.coins = MONEY[lang].get(currency, (currency, currency, "", "", 2))
 
     def __call__(self, key: str, **p: Any) -> str:
         return self.t[key].format(**p)
@@ -309,13 +329,17 @@ class _Say:
         return f"{self.num(w / 1000, 1)} {'Kilowatt' if self.lang == 'de' else 'kilowatts'}"
 
     def money(self, eur: float) -> str:
+        """An amount in Home Assistant's currency."""
+        one, many, cent, some, digits = self.coins
+        if not cent:
+            text = self.num(eur, 0 if abs(eur) >= 20 else digits)
+            return f"{text} {one if text == '1' else many}"
         cents = round(abs(eur) * 100)
         whole, rest = divmod(cents, 100)
-        de, minus = self.lang == "de", "minus " if eur < 0 and cents else ""
+        minus = "minus " if eur < 0 and cents else ""
         if not whole:
-            return f"{minus}{rest} {'Cent' if de else 'cent' if rest == 1 else 'cents'}"
-        coin = "Euro" if de else "euro" if whole == 1 else "euros"
-        return f"{minus}{whole} {coin}{f' {rest}' if rest else ''}"
+            return f"{minus}{rest} {cent if rest == 1 else some}"
+        return f"{minus}{whole} {one if whole == 1 else many}{f' {rest}' if rest else ''}"
 
     def amount(self, v: float, unit: str) -> str:
         """What a run takes: money, grid energy or CO₂."""
@@ -420,12 +444,12 @@ def _now(s: _Say, f: dict[str, Any]) -> str:
     if color == "green":
         first = s("yes_until", when=s.when(until, "until")) if until else s("yes")
         worst = f.get("worst")
-        return f"{first} " + (s("kwh_vs", a=a, when=s.when(worst[0]), b=s.money(worst[1])) if worst and worst[1] > f["cost"] else s("kwh_now", a=a))
+        return f"{first} " + (s("kwh_vs", a=a, when=s.when(worst[0]), b=s.money(worst[1])) if worst and worst[1] > f["cost"] and s.money(worst[1]) != a else s("kwh_now", a=a))
     name = "ok" if color == "yellow" else "wait"
-    best = f.get("best")
-    if after is None or best is None:
+    then = f.get("next_cost")  # of that time, not of the cheapest hour of all
+    if after is None or then is None or then >= f["cost"] or s.money(then) == a:
         return s(name)
-    return s("ok_better" if name == "ok" else "wait_until", When=_up(s.when(after, "from")), a=a, b=s.money(best[1]))
+    return s("ok_better" if name == "ok" else "wait_until", When=_up(s.when(after, "from")), a=a, b=s.money(then))
 
 
 def _power(s: _Say, f: dict[str, Any]) -> str:
@@ -533,9 +557,9 @@ def _cost(s: _Say, f: dict[str, Any]) -> str:
     return s("cost", cost=cost) if f.get("kwh") is None else s("cost_kwh", cost=cost, kwh=s.kwh(f["kwh"]))
 
 
-def answer(key: str, facts: dict[str, Any], lang: str, now: datetime, arg: str | None = None) -> str:
+def answer(key: str, facts: dict[str, Any], lang: str, now: datetime, arg: str | None = None, currency: str = "EUR") -> str:
     """What the house says. ``now`` and all times in local time; missing values are said, never guessed."""
-    s = _Say(lang, now)
+    s = _Say(lang, now, currency)
     if key == "sun":
         return _sun(s, facts, arg)
     return {"start": _start, "now": _now, "power": _power, "top": _top, "battery": _battery, "car": _car, "cost": _cost}[key](s, facts)

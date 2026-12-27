@@ -423,6 +423,30 @@ async def test_cheapest_hours_come_from_the_price_curve(hass: HomeAssistant) -> 
     assert hass.states.get("sensor.home_energy_center_car_charging_plan") is None  # no car mapped
 
 
+async def test_the_energy_light_without_a_price_of_now(hass: HomeAssistant, freezer) -> None:
+    """A price sensor that is gone for a while: its fallback must not make the dearest hour look cheap."""
+    freezer.move_to("2026-06-01 17:20:00+00:00")
+    _states(hass)
+    ct = {ATTR_UNIT_OF_MEASUREMENT: "EUR/kWh"}
+    hass.states.async_set("sensor.tariff", "0.62", ct)
+    entry = MockConfigEntry(domain=DOMAIN, data={**MAPPING, "price_entity": "sensor.tariff"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    co = entry.runtime_data
+    t0 = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+    rows = [{"t": (t0 + timedelta(hours=i)).isoformat(), "price": 0.62 - 0.02 * i, "spare": 0.0} for i in range(9)]
+    co._history = (t0, dt_util.utcnow(), {"hours": rows})
+    co.data = replace(co.data, pv_total=0.0, house=500.0, bank_dc=0.0)
+    co._check_light()
+    assert co.price_measured() == 0.62 and co.light["color"] == "red"
+    freezer.tick(timedelta(minutes=11))
+    hass.states.async_set("sensor.tariff", "unavailable", ct)
+    co._check_light()
+    assert co.price_measured() is None and co.price_eur_kwh() == 0.284
+    assert co.light["color"] == "red" and co.light["hours"][0]["cost"] == 0.62
+
+
 async def test_the_energy_light(hass: HomeAssistant, freezer) -> None:
     freezer.move_to("2026-06-01 09:20:00+00:00")
     _states(hass)

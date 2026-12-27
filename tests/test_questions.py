@@ -12,7 +12,7 @@ TODAY, TOMORROW = (lambda h, m=0: datetime(2026, 12, 27, h, m)), (lambda h, m=0:
 NAMES = ["Spülmaschine", "Trockner (Keller)", "E-Bike-Lader"]
 FACTS = {
     "start": {"runs": [{"name": "Spülmaschine", "start": TOMORROW(11), "unit": "eur", "cost": 0.09, "now_cost": 0.41, "sun": 0.95}]},
-    "now": {"color": "green", "flat": False, "cost": 0.08, "until": TODAY(15), "next": None, "best": (TODAY(11), 0.08), "worst": (TODAY(18), 0.37)},
+    "now": {"color": "green", "flat": False, "cost": 0.08, "until": TODAY(15), "next": None, "worst": (TODAY(18), 0.37)},
     "power": {"house": 2700, "mix": {"sun": 0.0, "battery": 0.4, "grid": 0.6}, "car": 7000},
     "top": {"devices": [("Herd", 1400), ("Wärmepumpe", 620), ("Server", None)]},
     "battery": {"stores": [{"name": "Akku", "soc": 62, "reserve": 7, "charge": 0, "empty": TOMORROW(5)}]},
@@ -22,8 +22,8 @@ FACTS = {
 }
 
 
-def say(key, facts, lang="de", arg=None):
-    return answer(key, facts, lang, NOW, arg)
+def say(key, facts, lang="de", arg=None, **kw):
+    return answer(key, facts, lang, NOW, arg, **kw)
 
 
 @pytest.mark.parametrize("lang", LANGS)
@@ -119,11 +119,16 @@ def test_start_says_by_when_and_in_what_it_counts():
 def test_now():
     f = FACTS["now"]
     assert say("now", f) == "Ja, noch bis 15 Uhr. Eine Kilowattstunde kostet jetzt etwa 8 Cent, um 18 Uhr wären es 37 Cent."
-    red = {**f, "color": "red", "cost": 0.37, "next": TOMORROW(10), "best": (TOMORROW(11), 0.08)}
+    red = {**f, "color": "red", "cost": 0.37, "next": TOMORROW(10), "next_cost": 0.08}
     assert say("now", red) == "Besser warten. Morgen ab 10 Uhr kostet eine Kilowattstunde etwa 8 Cent statt 37 Cent."
     assert say("now", {**red, "next": TOMORROW(0)}).startswith("Besser warten. Ab Mitternacht kostet")
     assert say("now", {**f, "until": TOMORROW(0)}).startswith("Ja, noch bis Mitternacht.")
     assert say("now", {**f, "color": "yellow", "flat": True}).startswith("Heute ist es egal")
+    # The price of the next good time, not of the cheapest hour of all; none that is not lower.
+    assert "etwa 16 Cent statt 37 Cent" in say("now", {**red, "next_cost": 0.16, "best": (TOMORROW(3), 0.1)})
+    held = {**red, "color": "yellow", "cost": 0.101, "next_cost": 0.099}
+    assert say("now", held) == "Es geht, ein guter Zeitpunkt ist es gerade nicht."
+    assert say("now", {**red, "next_cost": 0.4}) == "Besser warten, der Strom ist gerade teuer."
 
 
 def test_power_and_top():
@@ -160,3 +165,16 @@ def test_sun_and_cost():
     assert say("cost", FACTS["cost"]) == "Bis jetzt 94 Cent. 61 Prozent des Stroms kamen aus Sonne und Akku."
     assert say("cost", {"cost": 2.31, "kwh": 4.7}) == "Bis jetzt 2 Euro 31 für 4,7 Kilowattstunden aus dem Netz."
     assert say("cost", {"cost": 2.31, "kwh": 4.7}, "en") == "2 euros 31 so far, for 4.7 kilowatt hours from the grid."
+
+
+@pytest.mark.parametrize(("currency", "cost", "de", "en"), [
+    ("CHF", 2.5, "2 Franken 50", "2 francs 50"), ("CHF", 0.27, "27 Rappen", "27 rappen"),
+    ("GBP", 1.0, "1 Pfund", "1 pound"), ("GBP", 0.01, "1 Penny", "1 penny"), ("GBP", 0.3, "30 Pence", "30 pence"),
+    ("USD", 2.31, "2 Dollar 31", "2 dollars 31"), ("SEK", 12.0, "12 Kronen", "12 kronor"),
+    ("CZK", 5.2, "5,2 Kronen", "5.2 korunas"), ("HUF", 70.4, "70 Forint", "70 forints"),
+    ("BRL", 2.5, "2,5 BRL", "2.5 BRL"), ("EUR", 1.0, "1 Euro", "1 euro"),
+])
+def test_money_in_home_assistants_currency(currency, cost, de, en):
+    assert say("cost", {"cost": cost}, currency=currency) == f"Bis jetzt {de}."
+    assert say("cost", {"cost": cost}, "en", currency=currency) == f"{en} so far."
+    assert say("cost", {"cost": -cost}, currency=currency) == f"Bis jetzt minus {de}."
