@@ -8,6 +8,7 @@
   - „Autarkie“ ist der Anteil deines Verbrauchs aus Sonne und Akku; sie ersetzt in der Bilanz „eigener Strom“ und „% eigen“
   - „Eigenverbrauchsquote“ ist der Anteil deines Sonnenstroms, den du selbst nutzt; neu auf „Jetzt“ und im Fenster der Photovoltaik, in der Bilanz steht sie beim Sonnenstrom statt bei der Einspeisung
   - Ohne Sonnenstrom an dem Tag wird keine Quote angezeigt
+  - Neuer Sensor „Eigenverbrauchsquote“ in Home Assistant: der Anteil des Sonnenstroms, der gerade selbst genutzt wird; ohne Sonne „nicht verfügbar“
 - **V2: Fenster der Bilanz neu geordnet**
   - Oben steht die Menge als Satz, die übrigen Werte sind Zeilen statt Kacheln
 - **V2: Bilanz „Gesamt“ neu geordnet**

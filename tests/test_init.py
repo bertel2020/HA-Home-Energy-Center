@@ -222,6 +222,44 @@ async def test_battery_fault_temperature_and_balcony_strings(hass: HomeAssistant
     assert any(c["id"] == "battery_fault" for c in payload["checks"])
 
 
+async def test_self_consumption_sensor(hass: HomeAssistant) -> None:
+    """The share of the solar power used at home right now; unavailable without sun."""
+    _states(hass)
+    entry = MockConfigEntry(domain=DOMAIN, data=MAPPING)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    quota = lambda: hass.states.get("sensor.home_energy_center_self_consumption_rate").state  # noqa: E731
+    assert float(quota()) == 100
+
+    solar = entry.runtime_data.data.pv_total
+    hass.states.async_set("sensor.grid", str(-solar / 4000), KW)  # a quarter of it is fed in
+    await entry.runtime_data.async_refresh()  # changes in quick succession are otherwise bundled
+    await hass.async_block_till_done()
+    assert float(quota()) == 75
+
+    hass.states.async_set("sensor.grid", str(-solar / 500), KW)  # more than the sun gives: from the battery
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert float(quota()) == 0
+
+    hass.states.async_set("sensor.grid", "1", KW)
+    for entity in MAPPING["pv_power"]:
+        hass.states.async_set(entity, "0", {"unit_of_measurement": "W", "device_class": "power"})
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert quota() == "unavailable"
+
+
+async def test_self_consumption_sensor_needs_solar(hass: HomeAssistant) -> None:
+    _states(hass)
+    entry = MockConfigEntry(domain=DOMAIN, data={"grid_power": "sensor.grid"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.home_energy_center_self_consumption_rate") is None
+
+
 async def test_setup_sensors_panel_and_websocket(hass: HomeAssistant, hass_ws_client) -> None:
     _states(hass)
     entry = MockConfigEntry(domain=DOMAIN, data=MAPPING)

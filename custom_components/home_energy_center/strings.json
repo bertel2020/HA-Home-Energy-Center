@@ -21,6 +21,9 @@
       "self_sufficiency": {
         "name": "Self-sufficiency"
       },
+      "self_consumption": {
+        "name": "Self-consumption rate"
+      },
       "grid_cost_rate": {
         "name": "Grid cost per hour"
       },

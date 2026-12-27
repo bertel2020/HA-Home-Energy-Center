@@ -65,6 +65,15 @@ def _battery_level(c: HomeEnergyCenterCoordinator) -> float | None:
     return round(sum(soc * cap for soc, cap in parts) / sum(cap for _, cap in parts), 1)
 
 
+def _self_consumption(c: HomeEnergyCenterCoordinator) -> float | None:
+    """The share of the solar power used at home (storages included) and not fed in, as the balance counts it."""
+    if not c.data or c.data.grid_export is None or c.data.pv_total <= 0:
+        return None
+    if c.inputs is None or any(v is None for v in c.inputs.pv.values()):
+        return None  # one of several systems is unknown: its share would be missing
+    return round(max(0.0, c.data.pv_total - c.data.grid_export) / c.data.pv_total * 100, 1)
+
+
 def _has_battery(conf: dict[str, Any]) -> bool:
     return bool(store_powers(conf))
 
@@ -98,6 +107,11 @@ SENSORS: tuple[EnergyCenterSensorDescription, ...] = (
         suggested_display_precision=0,
         value_fn=lambda c: round(c.data.self_sufficiency * 100, 1)
         if c.data and c.data.self_sufficiency is not None else None,
+    ),
+    EnergyCenterSensorDescription(
+        key="self_consumption", translation_key="self_consumption",
+        native_unit_of_measurement=PERCENTAGE, state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0, value_fn=_self_consumption, needs=lambda conf: bool(all_pv(conf)),
     ),
     EnergyCenterSensorDescription(
         key="pv_surplus", translation_key="pv_surplus",

@@ -21,6 +21,9 @@
       "self_sufficiency": {
         "name": "Autarkie"
       },
+      "self_consumption": {
+        "name": "Eigenverbrauchsquote"
+      },
       "grid_cost_rate": {
         "name": "Netzkosten pro Stunde"
       },
