@@ -19,7 +19,7 @@
   - Oben steht ein Satz, was gerade passiert, darunter was es kostet oder wohin der Strom fließt
   - Der Punkt auf der Tageslinie lässt sich ziehen, dann stehen Uhrzeit und Wert darüber; das geht auch mit den Pfeiltasten
   - Mit der Maus über der Tageslinie erscheinen Uhrzeit und Wert; „Jetzt“ ist immer markiert, ein Klick darauf führt dorthin zurück
-  - Der Knopf zum Planen steht auf dem Desktop unten rechts
+  - Der Knopf zum Planen steht auf dem Desktop unten rechts, eine feine Linie trennt ihn vom Inhalt darüber
   - Weitere Werte sind Zeilen statt Kacheln, „Gestern um diese Zeit“ ist eine davon
   - Im Fenster „Haus“ sind die Verbraucher zugeklappt
   - In der Zeitreise zeigt der Akku den Ladestand der gewählten Stunde statt den von jetzt

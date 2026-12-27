@@ -279,7 +279,7 @@ export const SHEETV2_STYLE = `
 .sheet h4.swt2{margin:22px 0 8px;font-size:15px;font-weight:600;color:var(--ink)}
 .swmore summary{display:flex;align-items:center;justify-content:space-between;min-height:50px;border-top:1px solid var(--rule);font-size:15px;cursor:pointer;list-style:none}.swmore summary::-webkit-details-marker{display:none}.swmore summary svg{color:var(--faint)}.swmore[open] summary svg{transform:rotate(180deg)}
 .swl:focus-visible,.swmore summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-radius:8px}
-.sheet:has(.swhead) .sft{border-top:0}.sheet:has(.swhead) .sft .btn{background:var(--accent);border-color:var(--accent);color:var(--on-accent,var(--surface));font-weight:600}
+.sheet:has(.swhead) .sft{border-top:1px solid var(--rule)}.sheet:has(.swhead) .sft .btn{background:var(--accent);border-color:var(--accent);color:var(--on-accent,var(--surface));font-weight:600}
 @media (max-width:1000px){.sheet:has(.swhead) .shd{padding-left:16px}}
 @media (min-width:1001px){.sheet:has(.swhead) .sbd{padding-inline:20px}.swr{display:grid;grid-template-columns:1fr 1fr;gap:0 32px}.swc .swln{height:150px}.sheet:has(.swhead) .sft{justify-content:flex-end;padding-inline:20px}.sheet:has(.swhead) .sft .btn{flex:0 1 auto;padding-inline:24px}}
 `;
