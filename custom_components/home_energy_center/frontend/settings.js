@@ -5,6 +5,7 @@
 // With the same cache-busting query as this file, so an update never pairs it with an old ui.js.
 const { esc, info, uiIcon, morph } = await import(new URL(`./ui.js${new URL(import.meta.url).search}`, import.meta.url));
 const { getCurrency, clockText } = await import(new URL(`./i18n.js${new URL(import.meta.url).search}`, import.meta.url));
+const { VoiceCard, VOICE_STYLE } = await import(new URL(`./voice.js${new URL(import.meta.url).search}`, import.meta.url));
 const { ArchiveCard, ARCHIVE_STYLE } = await import(new URL(`./archive.js${new URL(import.meta.url).search}`, import.meta.url));
 const { ABOUT_STYLE, aboutPage } = await import(new URL(`./about.js${new URL(import.meta.url).search}`, import.meta.url));
 const { DevicesPage, DEVICES_STYLE } = await import(new URL(`./devices.js${new URL(import.meta.url).search}`, import.meta.url));
@@ -438,12 +439,12 @@ const CARDS = SECTIONS.filter((s) => !s.into);
 const PAGES = [
   ["energy", [["grid", "haus"], ["sun", "pv"], ["balcony", "balkon"], ["forecast", "prognose"], ["tariff", "tarif"]]],
   ["devices", [["car", "auto"], ["loads", "geraete"]]],
-  ["app", [["look", "darstellung"], ["archive", "zeitarchiv"], ["integration"], ["help", "hilfe"]]],
+  ["app", [["look", "darstellung"], ["voice", "sprachassistent"], ["archive", "zeitarchiv"], ["integration"], ["help", "hilfe"]]],
 ];
 export const SETTINGS_SEG = "einstellungen";
 const PATHS = Object.fromEntries(PAGES.flatMap(([, list]) => list).filter(([, path]) => path));
 const PAGE_IDS = Object.keys(PATHS);
-const EVERYONE = ["look", "help"]; // the rest is for admins
+const EVERYONE = ["look", "voice", "help"]; // the rest is for admins
 // The address of a page, or of the section inside another one's (the battery is on the sun's).
 export const pageSeg = (id) => { const p = PATHS[SECTIONS.find((s) => s.id === id)?.into || id]; return p ? `${SETTINGS_SEG}/${p}` : SETTINGS_SEG; };
 // Addresses from before the devices shared a page, in bookmarks and dashboards.
@@ -732,7 +733,7 @@ dialog.set-dlg::backdrop{background:rgba(0,0,0,.35)}
 .savebar .btn:not(.primary):hover{background:rgba(127,127,127,.25)}
 .set .ro{padding:16px 18px;color:var(--mute)}
 @media(prefers-reduced-motion:reduce){.sw i,.sw i::after{transition:none}}
-${ARCHIVE_STYLE}${ABOUT_STYLE}${FORECAST_STYLE}${DEVICES_STYLE}`;
+${ARCHIVE_STYLE}${VOICE_STYLE}${ABOUT_STYLE}${FORECAST_STYLE}${DEVICES_STYLE}`;
 
 export class SettingsView {
   /**
@@ -757,6 +758,7 @@ export class SettingsView {
     this.modal.className = "set-dlg";
     host.replaceChildren(this.page, this.modal);
     this.archive = new ArchiveCard(ctx, host);
+    this.voice = new VoiceCard({ ...ctx, time: () => ctx.now(), changed: () => this._drawNav() });
     this.forecast = new ForecastTile(ctx, this);
     this.devices = new DevicesPage(this, { SWX, APX, FIELDS, sw: swField, ap: apField, cm: cmField });
     // Esc cancels, like the close button; a browser that closes on its own does the same.
@@ -1038,6 +1040,7 @@ export class SettingsView {
 
   async load() {
     this._loadVersion();
+    this._loadVoice();
     if (!this._admin) { this.render(); return; }
     try {
       const r = await this.hass.callWS({ type: "home_energy_center/config" });
@@ -1197,7 +1200,7 @@ export class SettingsView {
     const t = this.t, base = this.ctx.base(), at = this._at, first = this._first;
     const row = (id) => {
       const s = CARDS.find((x) => x.id === id), ext = id === "integration";
-      const [txt, gap] = s ? (this.draft ? this._pageSum(s) : ["", false]) : [ext ? t("set.page.integrationSub") : id === "archive" ? this.archive.summary : id === "look" ? this.ctx.lookSum() : this._version ? t("ab.version", { v: this._version }) : t("ab.help"), false];
+      const [txt, gap] = s ? (this.draft ? this._pageSum(s) : ["", false]) : [ext ? t("set.page.integrationSub") : id === "archive" ? this.archive.summary : id === "look" ? this.ctx.lookSum() : id === "voice" ? this.voice.summary : this._version ? t("ab.version", { v: this._version }) : t("ab.help"), false];
       return `<a href="${ext ? "/config/integrations/integration/home_energy_center" : `${esc(base)}/${pageSeg(id)}`}"${ext ? "" : ` data-page="${id}"`}${id === first ? ' class="first"' : ""}${id === at ? ' aria-current="page"' : ""}>${this._pageIcon(id)}<span>${esc(id === "balcony" && this._units("bk").length ? t("set.bk.many") : pageName(t, id))}${ext ? " ↗" : ""}<small>${esc(txt)}</small></span>`
         + `${gap ? `<i aria-hidden="true"></i><b class="chp" aria-hidden="true">${esc(t("set.check1"))}</b><span class="sr">, ${esc(t("set.gap"))}</span>` : ""}${uiIcon("chev", 18)}</a>`;
     };
@@ -1225,6 +1228,8 @@ export class SettingsView {
     try { this._version = (await this.hass.callWS({ type: "manifest/get", integration: "home_energy_center" })).version; } catch { return; }
     if (this._open === "help" && !this.dlg) this._renderPage(); else this._drawNav();
   }
+
+  _loadVoice() { this.voice.render(); this.voice.load().then(() => this._drawNav()); }
 
   // A file to attach to a bug report.
   async _diagnostics(btn) {
@@ -1303,7 +1308,9 @@ export class SettingsView {
       ${bar ? `<div class="savebar" role="region" aria-label="${esc(t("set.unsaved"))}"><span>${esc(t(this.busy ? "set.saving" : "set.unsaved"))}<small style="display:block;opacity:.75;font-size:12px">${esc(t("set.saveHint"))}</small></span><button type="button" class="btn" data-act="reset"${this.busy ? " disabled" : ""}>${esc(t("set.discard"))}</button><button type="button" class="btn primary" data-act="save"${this.busy ? " disabled" : ""}>${uiIcon("check", 18)}${esc(t("set.save"))}</button></div>` : ""}
     </div>`;
     // Both apply at once instead of waiting to be saved: elements of their own that survive renders.
-    const own = { look: this.ctx.top, archive: this.archive.el }[open];
+    const own = { look: this.ctx.top, archive: this.archive.el, voice: this.voice.el }[open];
+    // Its answers are those of the moment the page is opened.
+    if (open === "voice" && this._shownPage !== at) this._loadVoice();
     if (own) h.querySelector(".stc").insertBefore(own, h.querySelector("#sec-source"));
     h.querySelector(".stc h3")?.setAttribute("tabindex", "-1");
     this._shownPage = at;

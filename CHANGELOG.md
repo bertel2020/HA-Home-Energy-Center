@@ -4,6 +4,12 @@
 
 ### Neu
 
+- **V2: Frag dein Haus**
+  - Über Assist, den Sprachassistenten von Home Assistant, beantwortet das Haus acht Fragen, zum Beispiel „Wann soll ich die Spülmaschine starten?“, „Wie lange reicht der Akku?“ oder „Was hat der Strom heute gekostet?“
+  - Angeboten wird nur, wofür Werte da sind; versteht Deutsch und Englisch und mehrere Formulierungen
+  - Beantwortet nur Fragen und schaltet nichts; braucht keinen KI-Dienst
+  - Die Suche im Panel beantwortet dieselben Fragen, auch ohne Assist
+  - Neue Einstellungsseite „Sprachassistent“ mit allen Fragen, den Antworten von jetzt und einem Schalter
 - **V2: Energie-Ampel**
   - Sagt auf „Jetzt“ in der Zeile „Einschalten“, ob gerade ein guter Zeitpunkt für Waschmaschine und Co. ist: „Guter Zeitpunkt“, „Geht auch“ oder „Besser warten“, dazu bis wann oder ab wann es günstiger wird
   - Das Fenster zeigt, was eine kWh in den nächsten 24 Stunden kostet, die nächste gute Zeit und wie die Ampel entscheidet

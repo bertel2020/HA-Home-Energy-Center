@@ -1,0 +1,513 @@
+"""Questions the house answers: the sentences Assist listens for, and what it says. German and English.
+
+Pure Python, unit-tested. A sentence template knows (a|b) for a choice and [a] for what may be left
+out; Assist reads the same notation. Answers are meant to be spoken: units as words, no symbols.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from functools import lru_cache
+import re
+from typing import Any
+
+LANGS = ("de", "en")
+KEYS = ("start", "now", "power", "top", "battery", "car", "sun", "cost")
+SOON = timedelta(minutes=10)  # a start this close is "now"
+
+_START_DE = "(starten|anmachen|anschalten|einschalten|anstellen|laufen lassen|laufen)"
+_THE_DE = "[der|die|das|den|dem|mein|meine|meinen|unser|unsere|unseren]"
+_NOW_DE = "(gerade|jetzt|aktuell|im moment|momentan)"
+_CHORE_DE = "(waschen|trocknen|spülen|kochen|backen|saugen|bügeln|einschalten|anmachen|laden)"
+_STORE_DE = "(akku|batterie|speicher|stromspeicher|hausakku)"
+_CAR_DE = "(auto|wagen|e auto|e-auto|elektroauto)"
+_THE_EN = "[the|my|our]"
+_NOW_EN = "(now|right now|at the moment|currently)"
+_CHORE_EN = "(do the laundry|do laundry|wash|do the washing|run the dishwasher|cook|bake|iron|vacuum|charge)"
+_STORE_EN = "(battery|home battery|storage)"
+_CAR_EN = "(car|ev|electric car)"
+
+# {name}: an appliance; {day}: today or tomorrow. The first sentence is the one shown as the example.
+SENTENCES: dict[str, dict[str, list[str]]] = {
+    "de": {
+        "start": [
+            f"wann soll (ich|man|ich denn) {_THE_DE} {{name}} [am besten] {_START_DE}",
+            f"wann soll {_THE_DE} {{name}} [am besten] (starten|laufen)",
+            f"wann (kann|sollte) ich {_THE_DE} {{name}} [am besten|am günstigsten] {_START_DE}",
+            f"wann (läuft|startet) {_THE_DE} {{name}} [am besten|am günstigsten]",
+            f"wann ist [die] beste zeit für {_THE_DE} {{name}}",
+        ],
+        "now": [
+            f"ist {_NOW_DE} ein guter zeitpunkt [(zum|fürs) {_CHORE_DE}]",
+            f"ist {_NOW_DE} ein guter zeitpunkt (um|dafür) [etwas] [(einzuschalten|anzumachen)]",
+            f"ist das {_NOW_DE} ein guter zeitpunkt [(zum|fürs) {_CHORE_DE}]",
+            f"soll ich {_NOW_DE} {_CHORE_DE}",
+            f"(kann|sollte) ich {_NOW_DE} [günstig] {_CHORE_DE}",
+            f"ist [der] strom {_NOW_DE} (günstig|billig)",
+            f"lohnt es sich {_NOW_DE} [(zu|zum)] {_CHORE_DE}",
+        ],
+        "power": [
+            f"(wie viel|wieviel) strom (verbrauchen|brauchen|ziehen) wir [{_NOW_DE}]",
+            f"(wie viel|wieviel) (verbrauchen|brauchen) wir {_NOW_DE} [an] [strom]",
+            f"(wie viel|wieviel) strom (verbraucht|braucht|zieht) [{_NOW_DE}] (das|unser) haus [{_NOW_DE}]",
+            f"wie hoch ist [{_NOW_DE}] (der|unser) [aktuelle|aktueller] (stromverbrauch|verbrauch) [{_NOW_DE}]",
+        ],
+        "top": [
+            f"(was|welches gerät|wer) (braucht|verbraucht|zieht|frisst) [{_NOW_DE}] [am] (meisten|den meisten) strom [{_NOW_DE}]",
+            f"(was|welches gerät|wer) (braucht|verbraucht|zieht|frisst) [{_NOW_DE}] am meisten [{_NOW_DE}]",
+        ],
+        "battery": [
+            f"wie lange (reicht|hält) {_THE_DE} {_STORE_DE} [noch]",
+            f"reicht {_THE_DE} {_STORE_DE} [noch] [(bis morgen|bis morgen früh|über nacht|für die nacht|heute nacht)]",
+            f"wie voll (ist|sind) {_THE_DE} {_STORE_DE} [{_NOW_DE}]",
+        ],
+        "car": [
+            f"wann ist {_THE_DE} {_CAR_DE} [wieder|endlich] (voll|fertig|geladen|aufgeladen|vollgeladen|fertig geladen)",
+            f"wie voll ist {_THE_DE} {_CAR_DE} [{_NOW_DE}]",
+            f"wie lange (lädt|braucht) {_THE_DE} {_CAR_DE} [noch] [zum laden]",
+        ],
+        "sun": [
+            "(wie viel|wieviel) (sonne|solarstrom|sonnenstrom|strom vom dach) (kommt|gibt es|haben wir|bekommen wir|erwarten wir) {day}",
+            "(wie viel|wieviel) (sonne|solarstrom|sonnenstrom) (kommt|gibt es|haben wir|bekommen wir) {day} [noch]",
+        ],
+        "cost": [
+            "was hat [uns] [der] strom heute [bisher|schon|bis jetzt] gekostet",
+            "(wie viel|wieviel) hat [uns] [der] strom heute [bisher|schon|bis jetzt] gekostet",
+            "wie hoch sind [die|unsere] stromkosten [von] heute",
+        ],
+    },
+    "en": {
+        "start": [
+            f"when should (i|we) (start|run|turn on|switch on) {_THE_EN} {{name}}",
+            f"when should {_THE_EN} {{name}} (start|run)",
+            f"when is [the] (best|cheapest) time (for|to run|to start) {_THE_EN} {{name}}",
+        ],
+        "now": [
+            f"is {_NOW_EN} a good time to {_CHORE_EN}",
+            f"is {_NOW_EN} a good time [(to switch something on|to turn something on)]",
+            f"is it a good time [(to|for)] {_CHORE_EN} [{_NOW_EN}]",
+            f"should i {_CHORE_EN} {_NOW_EN}",
+            f"is (power|electricity) cheap {_NOW_EN}",
+        ],
+        "power": [
+            f"how much (power|electricity) are we using [{_NOW_EN}]",
+            f"how much (power|electricity) (does|is) the house (use|using|need) [{_NOW_EN}]",
+        ],
+        "top": [
+            f"(what|which device) (is using|uses|needs) [the] most (power|electricity) [{_NOW_EN}]",
+        ],
+        "battery": [
+            f"how long will {_THE_EN} {_STORE_EN} last",
+            f"how long does {_THE_EN} {_STORE_EN} last",
+            f"how full is {_THE_EN} {_STORE_EN} [{_NOW_EN}]",
+        ],
+        "car": [
+            f"when (is|will) {_THE_EN} {_CAR_EN} [be] (full|charged|ready|fully charged)",
+            f"how full is {_THE_EN} {_CAR_EN} [{_NOW_EN}]",
+        ],
+        "sun": [
+            "how much (sun|solar power|solar energy|solar) (will we get|do we get|is coming|can we expect) {day}",
+        ],
+        "cost": [
+            "(what|how much) did (power|electricity) cost [us] today [so far]",
+            "(what|how much) has (power|electricity) cost [us] today [so far]",
+        ],
+    },
+}
+# As people write them, for the settings and the search.
+EXAMPLES: dict[str, dict[str, str]] = {
+    "de": {
+        "start": "Wann soll ich {name} starten?", "now": "Ist jetzt ein guter Zeitpunkt zum Waschen?",
+        "power": "Wie viel Strom verbrauchen wir gerade?", "top": "Was braucht gerade am meisten Strom?",
+        "battery": "Wie lange reicht der Akku?", "car": "Wann ist das Auto voll?",
+        "sun": "Wie viel Sonne kommt morgen?", "cost": "Was hat der Strom heute gekostet?",
+    },
+    "en": {
+        "start": "When should I start {name}?", "now": "Is now a good time to do the laundry?",
+        "power": "How much power are we using right now?", "top": "What is using the most power right now?",
+        "battery": "How long will the battery last?", "car": "When will the car be full?",
+        "sun": "How much sun will we get tomorrow?", "cost": "What did electricity cost today?",
+    },
+}
+DAYS = {"de": {"today": "heute", "tomorrow": "morgen"}, "en": {"today": "today", "tomorrow": "tomorrow"}}
+
+
+@dataclass(frozen=True, slots=True)
+class Question:
+    """One question in one language, with every way to put it."""
+
+    key: str
+    lang: str
+    arg: str | None  # the appliance's cleaned name, or the day
+    sentences: tuple[str, ...]
+
+
+def clean_name(name: str) -> str:
+    """A name as it can stand in a sentence: only letters, digits, hyphens and single spaces."""
+    return re.sub(r"\s+", " ", re.sub(r"[^\w\s-]|_", " ", name)).strip(" -")
+
+
+def _spoken_name(name: str) -> str:
+    """Also without its hyphens: speech recognition writes either."""
+    plain = clean_name(name.replace("-", " "))
+    return name if plain == name else f"({name}|{plain})"
+
+
+def questions(have: Iterable[str], names: Iterable[str]) -> list[Question]:
+    """All that can be asked here. ``have``: the keys there are values for; ``names``: the appliances."""
+    have, clean = set(have), list(dict.fromkeys(n.lower() for x in names if (n := clean_name(x))))
+    out: list[Question] = []
+    for lang in LANGS:
+        for key in KEYS:
+            if key not in have:
+                continue
+            args: list[tuple[str | None, dict[str, str]]] = [(None, {})]
+            if key == "start":
+                args = [(n, {"name": _spoken_name(n)}) for n in clean]
+            elif key == "sun":
+                args = [(d, {"day": word}) for d, word in DAYS[lang].items()]
+            out += [Question(key, lang, arg, tuple(x.format(**fill) for x in SENTENCES[lang][key])) for arg, fill in args]
+    return out
+
+
+@lru_cache(maxsize=1024)
+def _pattern(sentence: str) -> re.Pattern[str]:
+    """The template as a pattern for a normalised text, in which every word ends with a space."""
+    out, close = [], []
+    for part in re.findall(r"[()\[\]|]|[^()\[\]|\s]+", sentence):
+        if part in "([":
+            out.append("(?:")
+            close.append(")" if part == "(" else ")?")
+        elif part in ")]":
+            out.append(close.pop())
+        else:
+            out.append("|" if part == "|" else f"{re.escape(part)} ")
+    return re.compile("".join(out))
+
+
+def match(text: str, asked: Iterable[Question]) -> Question | None:
+    """The question a written text puts."""
+    text = "".join(f"{w} " for w in re.sub(r"[^\w\s-]", " ", text).lower().split())
+    return next((x for x in asked if any(_pattern(s.lower()).fullmatch(text) for s in x.sentences)), None)
+
+
+def example(key: str, lang: str, name: str = "") -> str:
+    """The question as shown; the article only where the name tells it."""
+    if name and lang == "en":
+        name = f"the {name}"
+    elif name:
+        low = name.lower()
+        name = f"die {name}" if low.endswith("maschine") else f"den {name}" if low.endswith(("trockner", "spüler", "herd", "ofen", "lader")) else name
+    return EXAMPLES[lang][key].format(name=name)
+
+
+# ---------------------------------------------------------------------- answers
+
+T: dict[str, dict[str, str]] = {
+    "de": {
+        "unknown": "Das weiß ich gerade nicht, die Werte fehlen noch.",
+        "unknown_forecast": "Das weiß ich gerade nicht, die Prognose fehlt noch.",
+        "start_now": "Am besten jetzt.", "start_later": "Am besten {when}.",
+        "run_cost": "Das Programm kostet {then}etwa {cost}{instead}.", "run_sun": "{Then}reicht die Sonne, und das Programm kostet etwa {cost}{instead}.",
+        "then": "dann ", "Then": "Dann ", "now_sun": "Die Sonne reicht, das Programm kostet etwa {cost}.", "instead": " statt {cost} jetzt",
+        "running": "{name} läuft schon.", "planned": "{name} ist schon eingeplant, Start {when}.",
+        "nth": "Gerät {n}: {x}",
+        "yes": "Ja.", "yes_until": "Ja, noch {when}.",
+        "kwh_now": "Eine Kilowattstunde kostet jetzt etwa {a}.", "kwh_vs": "Eine Kilowattstunde kostet jetzt etwa {a}, {when} wären es {b}.",
+        "ok": "Es geht, ein guter Zeitpunkt ist es gerade nicht.", "ok_better": "Es geht. {When} ist es günstiger, dann kostet eine Kilowattstunde etwa {b} statt {a}.",
+        "wait": "Besser warten, der Strom ist gerade teuer.", "wait_until": "Besser warten. {When} kostet eine Kilowattstunde etwa {b} statt {a}.",
+        "same": "Heute ist es egal, der Strom kostet fast immer gleich viel.",
+        "power": "Gerade {w}{car}.", "power_car": ", dazu lädt das Auto mit {w}",
+        "all_sun": "Alles kommt aus der Sonne.", "all_battery": "Alles kommt aus dem Akku.", "all_grid": "Alles kommt aus dem Netz.",
+        "of_sun": "{p} Prozent kommen aus der Sonne", "of_battery": "{p} Prozent aus dem Akku", "of_battery_first": "{p} Prozent kommen aus dem Akku",
+        "rest_battery": "der Rest aus dem Akku", "rest_grid": "der Rest aus dem Netz",
+        "top": "{name} mit {w}", "then_top": ", danach {x}", "car": "Das Auto", "car_at": "Das Auto an der Wallbox {box}", "top_none": "Gerade braucht kein einzelnes Gerät nennenswert Strom.",
+        "store": "Der Akku", "bat_empty": "{store} ist leer, er steht bei {p} Prozent.", "bat_empty_named": "{store} ist leer, bei {p} Prozent.",
+        "bat": "{store} ist zu {p} Prozent voll{charging}.", "charging": " und lädt gerade",
+        "bat_until": "Das reicht etwa bis {when}.", "bat_enough": "Nach der Prognose wird er bis morgen Abend nicht leer.",
+        "car_away": "{car} ist nicht angeschlossen.", "car_away_soc": "{car} ist nicht angeschlossen und zu {p} Prozent geladen.",
+        "car_done": "{car} ist fertig geladen, bei {p} Prozent.", "car_done_x": "{car} ist fertig geladen.",
+        "car_charging": "{car} lädt gerade und erreicht {goal} Prozent gegen {when}.", "car_charging_x": "{car} lädt gerade{at}. Wann es fertig ist, weiß ich nicht.",
+        "at_soc": " und ist bei {p} Prozent", "car_plan": "{car} ist bei {p} Prozent. Geladen wird {first}, {goal} Prozent sind gegen {when} erreicht.",
+        "car_plan_x": "{car} lädt {first} und ist gegen {when} fertig.", "car_short": "{car} ist bei {p} Prozent. Geladen wird {first}, {goal} Prozent schafft es bis zur Abfahrt nicht ganz.",
+        "car_idle": "{car} ist bei {p} Prozent und lädt gerade nicht.", "car_idle_x": "{car} lädt gerade nicht.",
+        "sun_today": "Heute etwa {kwh} Kilowattstunden{left}.", "sun_left": ", davon kommen noch etwa {kwh}", "sun_done": ", mehr kommt heute nicht",
+        "sun_tomorrow": "Morgen etwa {kwh} Kilowattstunden{vs}.",
+        "much_more": ", deutlich mehr als heute", "more": ", etwas mehr als heute", "same_sun": ", etwa so viel wie heute",
+        "less": ", etwas weniger als heute", "much_less": ", deutlich weniger als heute",
+        "cost": "Bis jetzt {cost}.", "cost_kwh": "Bis jetzt {cost} für {kwh} Kilowattstunden aus dem Netz.", "own": "{p} Prozent des Stroms kamen aus Sonne und Akku.",
+    },
+    "en": {
+        "unknown": "I cannot tell right now, the values are still missing.",
+        "unknown_forecast": "I cannot tell right now, the forecast is still missing.",
+        "start_now": "Best right now.", "start_later": "Best {when}.",
+        "run_cost": "The programme {then}costs about {cost}{instead}.", "run_sun": "{Then}the sun is enough, and the programme costs about {cost}{instead}.",
+        "then": "then ", "Then": "Then ", "now_sun": "The sun is enough, the programme costs about {cost}.", "instead": " instead of {cost} now",
+        "running": "{name} is running already.", "planned": "{name} is planned already, starting {when}.",
+        "nth": "Device {n}: {x}",
+        "yes": "Yes.", "yes_until": "Yes, {when}.",
+        "kwh_now": "A kilowatt hour costs about {a} now.", "kwh_vs": "A kilowatt hour costs about {a} now, {when} it would be {b}.",
+        "ok": "It is fine, but not a good time.", "ok_better": "It is fine. {When} it is cheaper, a kilowatt hour then costs about {b} instead of {a}.",
+        "wait": "Better wait, electricity is expensive right now.", "wait_until": "Better wait. {When} a kilowatt hour costs about {b} instead of {a}.",
+        "same": "Today it makes no difference, electricity costs nearly the same all the time.",
+        "power": "{w} right now{car}.", "power_car": ", and the car is charging with {w}",
+        "all_sun": "All of it comes from the sun.", "all_battery": "All of it comes from the battery.", "all_grid": "All of it comes from the grid.",
+        "of_sun": "{p} percent come from the sun", "of_battery": "{p} percent from the battery", "of_battery_first": "{p} percent come from the battery",
+        "rest_battery": "the rest from the battery", "rest_grid": "the rest from the grid",
+        "top": "{name} with {w}", "then_top": ", followed by {x}", "car": "The car", "car_at": "The car at the wallbox {box}", "top_none": "No single device is using much power right now.",
+        "store": "The battery", "bat_empty": "{store} is empty, it stands at {p} percent.", "bat_empty_named": "{store} is empty, at {p} percent.",
+        "bat": "{store} is {p} percent full{charging}.", "charging": " and charging",
+        "bat_until": "That lasts until about {when}.", "bat_enough": "By the forecast it will not run empty before tomorrow evening.",
+        "car_away": "{car} is not plugged in.", "car_away_soc": "{car} is not plugged in and charged to {p} percent.",
+        "car_done": "{car} is charged, at {p} percent.", "car_done_x": "{car} is charged.",
+        "car_charging": "{car} is charging and reaches {goal} percent around {when}.", "car_charging_x": "{car} is charging{at}. I do not know when it will be done.",
+        "at_soc": " and at {p} percent", "car_plan": "{car} is at {p} percent. It charges {first} and reaches {goal} percent around {when}.",
+        "car_plan_x": "{car} charges {first} and is done around {when}.", "car_short": "{car} is at {p} percent. It charges {first}, but will not quite reach {goal} percent before departure.",
+        "car_idle": "{car} is at {p} percent and not charging right now.", "car_idle_x": "{car} is not charging right now.",
+        "sun_today": "About {kwh} kilowatt hours today{left}.", "sun_left": ", about {kwh} of them still to come", "sun_done": ", no more is coming today",
+        "sun_tomorrow": "About {kwh} kilowatt hours tomorrow{vs}.",
+        "much_more": ", much more than today", "more": ", a little more than today", "same_sun": ", about as much as today",
+        "less": ", a little less than today", "much_less": ", much less than today",
+        "cost": "{cost} so far.", "cost_kwh": "{cost} so far, for {kwh} kilowatt hours from the grid.", "own": "{p} percent of the electricity came from sun and battery.",
+    },
+}
+WEEKDAYS = {
+    "de": ("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"),
+    "en": ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"),
+}
+
+
+class _Say:
+    """Numbers, amounts and times as they are spoken."""
+
+    def __init__(self, lang: str, now: datetime) -> None:
+        self.lang, self.now, self.t = lang, now, T[lang]
+
+    def __call__(self, key: str, **p: Any) -> str:
+        return self.t[key].format(**p)
+
+    def num(self, v: float, digits: int = 0) -> str:
+        text = f"{abs(v):.{digits}f}"
+        if digits:
+            text = text.rstrip("0").rstrip(".")
+        return ("minus " if v < 0 and float(text) else "") + (text.replace(".", ",") if self.lang == "de" else text)
+
+    def kwh(self, v: float) -> str:
+        return self.num(v, 0 if abs(v) >= 9.95 else 1)
+
+    def watts(self, w: float) -> str:
+        if abs(w) < 995:
+            return f"{self.num(round(w, -1) if abs(w) >= 100 else w)} Watt" if self.lang == "de" else f"{self.num(round(w, -1) if abs(w) >= 100 else w)} watts"
+        return f"{self.num(w / 1000, 1)} {'Kilowatt' if self.lang == 'de' else 'kilowatts'}"
+
+    def money(self, eur: float) -> str:
+        cents = round(abs(eur) * 100)
+        whole, rest = divmod(cents, 100)
+        de, minus = self.lang == "de", "minus " if eur < 0 and cents else ""
+        if not whole:
+            return f"{minus}{rest} {'Cent' if de else 'cent' if rest == 1 else 'cents'}"
+        coin = "Euro" if de else "euro" if whole == 1 else "euros"
+        return f"{minus}{whole} {coin}{f' {rest}' if rest else ''}"
+
+    def clock(self, at: datetime) -> str:
+        """The time alone: "11 Uhr", "11 Uhr 30", "11:30 AM"."""
+        if self.lang == "de":
+            return f"{at.hour} Uhr" + (f" {at.minute}" if at.minute else "")
+        return f"{at.hour % 12 or 12}" + (f":{at.minute:02d}" if at.minute else "") + (" AM" if at.hour < 12 else " PM")
+
+    def _day(self, at: datetime) -> str:
+        days = (at.date() - self.now.date()).days
+        if days <= 0:
+            return ""
+        if days == 1:
+            return DAYS[self.lang]["tomorrow"]
+        return WEEKDAYS[self.lang][at.weekday()]
+
+    def _midnight(self, at: datetime) -> str:
+        """The coming midnight has a name, "tomorrow at 0" is misleading."""
+        coming = (at.date() - self.now.date()).days == 1 and not at.hour and not at.minute
+        return ("Mitternacht" if self.lang == "de" else "midnight") if coming else ""
+
+    def when(self, at: datetime, prep: str = "at") -> str:
+        """With its day: "morgen um 11 Uhr", "tomorrow at 11 AM". prep: at, from, or "" for none ("morgen 11 Uhr")."""
+        word = {"de": {"at": "um", "from": "ab", "until": "bis"}, "en": {"at": "at", "from": "from", "until": "until"}}[self.lang].get(prep, "")
+        if self._midnight(at):
+            return f"{word} {self._midnight(at)}".strip()
+        day = self._day(at)
+        parts = (word, day, self.clock(at)) if prep == "until" else (day, word, self.clock(at))
+        return " ".join(x for x in parts if x)
+
+    def by(self, at: datetime) -> str:
+        """After a preposition: "morgen um 11 Uhr", but today only "11 Uhr"."""
+        if self._midnight(at):
+            return self._midnight(at)
+        day = self._day(at)
+        return self.when(at) if day else self.clock(at)
+
+
+def _up(text: str) -> str:
+    return text[:1].upper() + text[1:]
+
+
+def _round(at: datetime, minutes: int = 15) -> datetime:
+    """Nobody says "at 11:07"."""
+    off = timedelta(minutes=at.minute % minutes, seconds=at.second, microseconds=at.microsecond)
+    return at - off + (timedelta(minutes=minutes) if off >= timedelta(minutes=minutes) / 2 else timedelta())
+
+
+def _start(s: _Say, f: dict[str, Any]) -> str:
+    runs = f.get("runs") or []
+
+    def one(x: dict[str, Any]) -> str:
+        if x.get("state") == "running":
+            return s("running", name=x["name"])
+        if x.get("planned"):
+            return s("planned", name=x["name"], when=s.when(_round(x["planned"], 5)))
+        at = x.get("start")
+        if at is None or x.get("cost") is None:
+            return s("unknown_forecast")
+        cost = s.money(x["cost"])
+        sunny = (x.get("sun") or 0) >= 0.85
+        if at - s.now <= SOON:
+            return f"{s('start_now')} {s('now_sun', cost=cost) if sunny else s('run_cost', then='', cost=cost, instead='')}"
+        now_cost = x.get("now_cost")
+        instead = s("instead", cost=s.money(now_cost)) if now_cost is not None and now_cost - x["cost"] >= 0.01 else ""
+        more = s("run_sun", Then=s("Then"), cost=cost, instead=instead) if sunny else s("run_cost", then=s("then"), cost=cost, instead=instead)
+        return f"{s('start_later', when=s.when(_round(at)))} {more}"
+
+    if len(runs) < 2:
+        return one(runs[0]) if runs else s("unknown")
+    return " ".join(s("nth", n=i, x=one(x)) for i, x in enumerate(runs, 1))  # the same name twice
+
+
+def _now(s: _Say, f: dict[str, Any]) -> str:
+    color = f.get("color")
+    if not color:
+        return s("unknown_forecast")
+    if f.get("flat"):
+        return s("same")
+    a, until, after = s.money(f["cost"]), f.get("until"), f.get("next")
+    if color == "green":
+        first = s("yes_until", when=s.when(until, "until")) if until else s("yes")
+        worst = f.get("worst")
+        return f"{first} " + (s("kwh_vs", a=a, when=s.when(worst[0]), b=s.money(worst[1])) if worst and worst[1] > f["cost"] else s("kwh_now", a=a))
+    name = "ok" if color == "yellow" else "wait"
+    best = f.get("best")
+    if after is None or best is None:
+        return s(name)
+    return s("ok_better" if name == "ok" else "wait_until", When=_up(s.when(after, "from")), a=a, b=s.money(best[1]))
+
+
+def _power(s: _Say, f: dict[str, Any]) -> str:
+    if f.get("house") is None:
+        return s("unknown")
+    car = f.get("car") or 0
+    first = s("power", w=s.watts(f["house"]), car=s("power_car", w=s.watts(car)) if car > 100 else "")
+    mix = {k: round(100 * v) for k, v in (f.get("mix") or {}).items() if v and v >= 0.03}
+    if not mix or f["house"] < 1:
+        return first
+    parts = [k for k in ("sun", "battery", "grid") if k in mix]
+    if len(parts) == 1:
+        return f"{first} {s(f'all_{parts[0]}')}"
+    *lead, last = parts
+    said = [s(f"of_{k}" + ("_first" if k == "battery" and not i else ""), p=mix[k]) for i, k in enumerate(lead)]
+    return f"{first} {', '.join([*said, s(f'rest_{last}')])}."
+
+
+def _top(s: _Say, f: dict[str, Any]) -> str:
+    known = [(n, w) for n, w in f.get("devices") or [] if w is not None] + [
+        (_car_name(s, n, box), w) for n, box, w in f.get("cars") or [] if w is not None]
+    if not known:
+        return s("unknown")
+    most = sorted((x for x in known if x[1] >= 5), key=lambda x: -x[1])[:2]
+    if not most:
+        return s("top_none")
+    said = [s("top", name=n, w=s.watts(w)) for n, w in most]
+    return said[0] + "".join(s("then_top", x=x) for x in said[1:]) + "."
+
+
+def _car_name(s: _Say, name: str | None, box: str | None) -> str:
+    return name or (s("car_at", box=box) if box else s("car"))
+
+
+def _battery(s: _Say, f: dict[str, Any]) -> str:
+    stores, out = f.get("stores") or [], []
+    for x in stores:
+        own = len(stores) > 1
+        name, soc = x["name"] if own else s("store"), x.get("soc")
+        if soc is None:
+            continue
+        p, charging = s.num(soc), (x.get("charge") or 0) > 50
+        if soc <= (x.get("reserve") or 0) + 1 and not charging:
+            out.append(s("bat_empty_named" if own else "bat_empty", store=name, p=p))
+            continue
+        out.append(s("bat", store=name, p=p, charging=s("charging") if charging else ""))
+        if x.get("empty"):
+            out.append(s("bat_until", when=s.by(x["empty"])))
+        elif x.get("known") and not own:
+            out.append(s("bat_enough"))
+    return " ".join(out) or s("unknown")
+
+
+def _car(s: _Say, f: dict[str, Any]) -> str:
+    cars, out = f.get("cars") or [], []
+    for x in cars:
+        car = _car_name(s, x.get("name"), x.get("box")) if len(cars) > 1 else s("car")
+        soc, goal, first, end = x.get("soc"), x.get("goal"), x.get("first"), x.get("end")
+        p, g = (None if v is None else s.num(v) for v in (soc, goal))
+        if x.get("connected") is False:
+            out.append(s("car_away", car=car) if p is None else s("car_away_soc", car=car, p=p))
+        elif x.get("charging"):
+            if end and g:
+                out.append(s("car_charging", car=car, goal=g, when=s.by(_round(end))))
+            else:
+                out.append(s("car_charging_x", car=car, at=s("at_soc", p=p) if p else ""))
+        elif x.get("done"):
+            out.append(s("car_done", car=car, p=p) if p else s("car_done_x", car=car))
+        elif first and end:
+            start, end = s.when(_round(first), "from"), _round(end)
+            when = s.clock(end) if end.date() == _round(first).date() else s.by(end)
+            if p is None or g is None:
+                out.append(s("car_plan_x", car=car, first=start, when=when))
+            else:
+                out.append(s("car_short" if x.get("short") else "car_plan", car=car, p=p, goal=g, first=start, when=when))
+        elif p is not None:
+            out.append(s("car_idle", car=car, p=p))
+        elif x.get("connected") is not None:
+            out.append(s("car_idle_x", car=car))
+    return " ".join(out) or s("unknown")
+
+
+def _sun(s: _Say, f: dict[str, Any], day: str | None) -> str:
+    today, tomorrow, left = f.get("today"), f.get("tomorrow"), f.get("left")
+    if day == "today":
+        if today is None:
+            return s("unknown_forecast")
+        rest = "" if left is None else s("sun_done") if left < 0.1 else s("sun_left", kwh=s.kwh(left)) if left < today - 0.1 else ""
+        return s("sun_today", kwh=s.kwh(today), left=rest)
+    if tomorrow is None:
+        return s("unknown_forecast")
+    vs = ""
+    if today and today >= 0.5:
+        ratio = tomorrow / today
+        vs = s("much_more" if ratio >= 1.6 else "more" if ratio >= 1.15 else "same_sun" if ratio > 0.87 else "less" if ratio > 0.6 else "much_less")
+    return s("sun_tomorrow", kwh=s.kwh(tomorrow), vs=vs)
+
+
+def _cost(s: _Say, f: dict[str, Any]) -> str:
+    if f.get("cost") is None:
+        return s("unknown")
+    own, cost = f.get("own"), _up(s.money(f["cost"])) if s.lang == "en" else s.money(f["cost"])
+    if own is not None and own >= 0.005:
+        return f"{s('cost', cost=cost)} {s('own', p=s.num(own * 100))}"
+    return s("cost", cost=cost) if f.get("kwh") is None else s("cost_kwh", cost=cost, kwh=s.kwh(f["kwh"]))
+
+
+def answer(key: str, facts: dict[str, Any], lang: str, now: datetime, arg: str | None = None) -> str:
+    """What the house says. ``now`` and all times in local time; missing values are said, never guessed."""
+    s = _Say(lang, now)
+    if key == "sun":
+        return _sun(s, facts, arg)
+    return {"start": _start, "now": _now, "power": _power, "top": _top, "battery": _battery, "car": _car, "cost": _cost}[key](s, facts)

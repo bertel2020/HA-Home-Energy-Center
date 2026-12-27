@@ -24,7 +24,7 @@ from .const import (
     CONF_BALCONIES, CONF_BATTERIES, CONF_WALLBOXES,
     LIMIT_SETTINGS, WS_LIMIT,
     CONF_EV_MODE_ENTITY, CONF_FORECAST_SOURCES, CONF_APPLIANCE_SETUP, CONF_PV_EXTRAS, CONF_SWITCH_DEVICES, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_ARCHIVE, WS_ARCHIVE_SET, WS_BALANCE, WS_BALANCE_DAY, WS_BALANCE_PERIOD, WS_BALANCE_YEARS, WS_CONFIG, WS_DEVICE_FINE, WS_DEVICES, WS_TARIFF,
-    WS_AUTO_DAY, WS_BANK, WS_CONFIG_SET, WS_HOUSE, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_FORECAST, WS_HISTORY, WS_TODAY_FINE, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST, WS_APPLIANCE, WS_DIAGNOSTICS,
+    WS_AUTO_DAY, WS_BANK, WS_CONFIG_SET, WS_HOUSE, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_FORECAST, WS_HISTORY, WS_TODAY_FINE, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST, WS_APPLIANCE, WS_DIAGNOSTICS, WS_QUESTIONS, WS_QUESTIONS_SET,
 )
 from .coordinator.common import CALL_TIMEOUT_S
 from .history import async_dashboard_sources, async_forecast_status, async_today_fine
@@ -64,6 +64,8 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_archive)
     websocket_api.async_register_command(hass, ws_archive_set)
     websocket_api.async_register_command(hass, ws_diagnostics)
+    websocket_api.async_register_command(hass, ws_questions)
+    websocket_api.async_register_command(hass, ws_questions_set)
 
 
 # Which wallbox a car's command is for: none, the first one; "wb2" and so on, a further one.
@@ -771,3 +773,33 @@ async def ws_appliance(
     else:
         await coordinator.async_appliance_cancel(eid)
     connection.send_result(msg["id"], coordinator.appliance_view(eid))
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): WS_QUESTIONS, vol.Optional("lang", default="en"): str,
+    vol.Optional("text"): vol.All(str, vol.Length(max=200)),
+})
+@websocket_api.async_response
+async def ws_questions(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """What the house answers, with its answers of now; or, with a text, the answer to that. Open to every user."""
+    if (coordinator := _coordinator(hass)) is None:
+        connection.send_error(msg["id"], "not_loaded", "Home Energy Center is not loaded")
+        return
+    connection.send_result(msg["id"], await (
+        coordinator.async_ask(msg["text"]) if "text" in msg else coordinator.async_questions(msg["lang"])))
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_QUESTIONS_SET, vol.Required("on"): bool})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_questions_set(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Answer questions or not. Admins only."""
+    if (coordinator := _coordinator(hass)) is None:
+        connection.send_error(msg["id"], "not_loaded", "Home Energy Center is not loaded")
+        return
+    await coordinator.async_set_voice(msg["on"])
+    connection.send_result(msg["id"], {"on": msg["on"]})

@@ -62,7 +62,7 @@ ${V}:host(:not([compact])) .stc:has(>.s2za .s2c+.s2c)>#sec-source{grid-column:2}
 `;
 
 // The symbol and colour of a page in the list.
-const PAGE_ICONS = { grid: ["#grid", "grid"], sun: ["#roof", "pv"], balcony: ["#balcony", "pv"], forecast: ["sun", "pv"], tariff: ["euro", "grid"], car: ["car", "ev"], loads: ["plug", "ret"], look: ["palette", "accent"], archive: ["history", "accent"], integration: ["ext", "mute"], help: ["help", "mute"] };
+const PAGE_ICONS = { grid: ["#grid", "grid"], sun: ["#roof", "pv"], balcony: ["#balcony", "pv"], forecast: ["sun", "pv"], tariff: ["euro", "grid"], car: ["car", "ev"], loads: ["plug", "ret"], look: ["palette", "accent"], voice: ["chat", "accent"], archive: ["history", "accent"], integration: ["ext", "mute"], help: ["help", "mute"] };
 // Sections whose groups are a card each; the others stand in one.
 const SPLIT = ["car", "tariff"];
 

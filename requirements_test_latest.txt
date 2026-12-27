@@ -2,3 +2,9 @@
 # (python3.14 -m venv .venv-latest && .venv-latest/bin/pip install -r requirements_test_latest.txt)
 pytest-homeassistant-custom-component==0.13.375
 home-assistant-frontend==20260930.5
+# What Home Assistant's conversation integration needs, for the test of the questions over Assist
+gazetteer-matcher==1.1.0
+hassil==3.12.1
+home-assistant-intents==2026.10.6
+# The version Home Assistant 2026.10 itself uses; the test plugin does not start with newer ones
+habluetooth==7.1.2

@@ -3,3 +3,10 @@ pytest-homeassistant-custom-component==0.13.205
 home-assistant-frontend==20250109.2
 # pycares >= 4.9 leaves a shutdown thread behind that the HA 2025.1 test plugin rejects
 pycares<4.9
+# What Home Assistant's conversation integration needs, for the test of the questions over Assist
+hassil==2.1.0
+home-assistant-intents==2025.1.1
+mutagen==1.47.0
+ha-ffmpeg==3.2.2
+pymicro-vad==1.0.1
+pyspeex-noise==1.0.2

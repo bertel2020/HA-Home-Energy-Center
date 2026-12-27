@@ -59,6 +59,7 @@ from .house import HouseMixin
 from .load import LoadMixin
 from .light import LightMixin
 from .plan import PlanMixin
+from .voice import VoiceMixin
 from .stores import BANK_SCHED_DEFAULTS, HomeBattery, Plant, init_bank_state
 from .report import ReportMixin
 from .weekly import WeeklyMixin
@@ -84,6 +85,7 @@ class HomeEnergyCenterCoordinator(
     ApplianceMixin,
     LoadMixin,
     LightMixin,
+    VoiceMixin,
     ReportMixin,
     WeeklyMixin,
     DailyMixin,
@@ -119,6 +121,7 @@ class HomeEnergyCenterCoordinator(
         self._history: tuple[Any, Any, dict[str, Any]] | None = None
         self._double_since: dict[tuple[str, str], list[float]] = {}
         self._light_init()
+        self._voice_init()
         self._sustained: dict[str, list[float]] = {}
         self._balance: tuple[Any, dict[str, Any]] | None = None  # (day and hour it counts up to, result)
         self._days: tuple[Any, dict[Any, dict[str, Any]]] = (None, {})  # earlier days, keyed like the balance
@@ -148,6 +151,7 @@ class HomeEnergyCenterCoordinator(
             # What someone else took over ({key: entity}) and when a device went off ({entity: time}).
             "house_skip": {}, "house_switched": {},
             "bats_on": {},  # the further home batteries' automations ({id: on})
+            "voice": True,  # answers questions over Assist and in the search
             **BANK_SCHED_DEFAULTS,  # the first balcony storage's control
             # Appliances with a start window: each one's run ({power sensor: Job.to_dict()}) and the
             # programme learnt from its runs ({power sensor: {"profile", "seconds", "runs", "at"}}).
@@ -326,6 +330,7 @@ class HomeEnergyCenterCoordinator(
                 self.hass, self._on_tick, timedelta(seconds=STALE_CHECK_INTERVAL_S)
             )
         )
+        self.voice_start()
 
     @callback
     def _on_change(self, _event: Event[EventStateChangedData]) -> None:
@@ -340,6 +345,7 @@ class HomeEnergyCenterCoordinator(
         self._track_session()
         self._count(self.data)
         self._check_light()
+        self._check_voice()
         # Once a minute: following every reading would fill the recorder.
         if self._counters_shown is None or time.monotonic() - self._counters_shown >= COUNTERS_SHOW_S:
             self._counters_shown = time.monotonic()

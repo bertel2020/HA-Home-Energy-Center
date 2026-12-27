@@ -5,7 +5,7 @@
 const q = new URL(import.meta.url).search;
 const [{ esc, uiIcon }, { t }] = await Promise.all([import(new URL(`./ui.js${q}`, import.meta.url)), import(new URL(`./i18n.js${q}`, import.meta.url))]);
 
-const GROUPS = ["devices", "pages", "actions"];
+const GROUPS = ["devices", "pages", "questions", "actions"];
 const LIMIT = 6; // results per group
 
 // Lower case without accents: "Übersicht" is found by "uber".
@@ -58,13 +58,17 @@ dialog.pal[open]{display:flex;flex-direction:column}dialog.pal::backdrop{backgro
 .palopt b{min-width:0;font-weight:500;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .palopt small{min-width:0;margin-left:auto;padding-left:8px;font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .palnone{margin:0;padding:18px 16px 10px;color:var(--mute)}
+.pans{display:flex;gap:12px;align-items:flex-start;padding:10px 16px 14px;cursor:pointer}.pans[aria-selected=true]{background:var(--accent-soft)}.pans svg{flex:none;margin-top:2px;color:var(--accent)}.pans span{line-height:1.45;text-wrap:pretty}
 .palfoot{display:flex;flex-wrap:wrap;gap:4px 16px;padding:8px 16px;border-top:1px solid var(--rule);font-size:12px;color:var(--mute)}
 .pal kbd{font:11px ui-monospace,Menlo,monospace;padding:0 5px;border:1px solid var(--rule);border-radius:5px;background:var(--surface-alt)}
 @media (max-width:600px){dialog.pal{width:100%;height:100%;max-height:100%;margin:0;border:0;border-radius:0}.palfoot{display:none}}
 `;
 
-// entries: [{group, label, sub, keys, icon (svg), searchOnly, run()}]
-export function openPalette(root, entries) {
+const ASK_AFTER = 300; // ms without a key
+
+// entries: [{group, label, sub, keys, icon (svg), searchOnly, run()}]; one with "fill" puts that into the field.
+// house: the questions the house answers. ask(text) → {key, a}, go(key): what Enter opens, list() → more entries.
+export function openPalette(root, entries, house) {
   const d = document.createElement("dialog");
   d.className = "pal";
   d.setAttribute("aria-label", t("pal.title"));
@@ -72,7 +76,7 @@ export function openPalette(root, entries) {
     + `<div class="pallist" id="pal-list" role="listbox" aria-label="${esc(t("pal.title"))}"></div><div class="sr" aria-live="polite"></div>`
     + `<div class="palfoot" aria-hidden="true"><span><kbd>↑</kbd> <kbd>↓</kbd> ${esc(t("pal.k.move"))}</span><span><kbd>↵</kbd> ${esc(t("pal.k.run"))}</span><span><kbd>Tab</kbd> ${esc(t("pal.k.group"))}</span><span><kbd>Esc</kbd> ${esc(t("close"))}</span></div>`;
   const input = d.querySelector("input"), list = d.querySelector(".pallist"), say = d.querySelector("[aria-live]");
-  let groups = [], items = [], sel = 0;
+  let groups = [], items = [], sel = 0, reply = null, wait = 0;
   const mark = () => {
     list.querySelectorAll("[data-i]").forEach((o) => o.setAttribute("aria-selected", String(Number(o.dataset.i) === sel)));
     if (items.length) input.setAttribute("aria-activedescendant", `pal-o-${sel}`);
@@ -81,19 +85,43 @@ export function openPalette(root, entries) {
   };
   const draw = () => {
     groups = search(input.value, entries);
+    if (reply) groups = groups.filter((g) => g.id !== "questions");
+    if (reply) groups.unshift({ id: "answer", items: [{ answer: reply.a, run: () => house.go(reply.key) }] });
     items = groups.flatMap((g) => g.items);
     sel = 0;
     let n = 0;
     list.innerHTML = groups.map((g) => `<div role="group" aria-label="${esc(t(`pal.g.${g.id}`))}"><div class="palgrp" role="presentation">${esc(t(`pal.g.${g.id}`))}</div>${g.items.map((x) => {
       const i = n++;
+      if (x.answer) return `<div class="pans" role="option" id="pal-o-${i}" data-i="${i}">${uiIcon("check", 18)}<span>${esc(x.answer)}</span></div>`;
       return `<div class="palopt" role="option" id="pal-o-${i}" data-i="${i}"><span class="ic" aria-hidden="true">${x.icon}</span><b>${esc(x.label)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</div>`;
     }).join("")}</div>`).join("") || `<p class="palnone">${esc(t("pal.none", { q: input.value.trim() }))}</p>`;
-    say.textContent = items.length ? t("pal.results", { n: items.length }) : t("pal.none", { q: input.value.trim() });
+    say.textContent = reply ? reply.a : items.length ? t("pal.results", { n: items.length }) : t("pal.none", { q: input.value.trim() });
     mark();
   };
   const close = () => { d.close(); d.remove(); };
-  const run = (i) => { const x = items[i]; if (!x) return; close(); x.run(); };
-  input.addEventListener("input", draw);
+  const run = (i) => {
+    const x = items[i];
+    if (!x) return;
+    if (x.fill) { input.value = x.fill; input.focus(); typed(0); return; }
+    const go = x.run; // closing drops the answer
+    close();
+    go();
+  };
+  // From two words on it may be a question. An answer to what is no longer in the field is dropped.
+  const typed = (after = ASK_AFTER) => {
+    clearTimeout(wait);
+    reply = null;
+    draw();
+    const text = input.value.trim();
+    if (!house || !/\S\s+\S/.test(text)) return;
+    wait = setTimeout(async () => {
+      const r = await house.ask(text.slice(0, 200)).catch(() => null);
+      if (!r?.key || !d.isConnected || input.value.trim() !== text) return;
+      reply = r;
+      draw();
+    }, after);
+  };
+  input.addEventListener("input", () => typed());
   // The keys stay in here: the page behind has its own Esc and arrows.
   d.addEventListener("keydown", (e) => {
     e.stopPropagation();
@@ -119,4 +147,12 @@ export function openPalette(root, entries) {
   draw();
   d.showModal();
   input.focus();
+  house?.list().then((more) => {
+    if (!d.isConnected || !more.length) return;
+    const at = items[sel];
+    entries = [...entries, ...more];
+    draw();
+    sel = Math.max(0, items.indexOf(at)); // what was chosen stays chosen
+    mark();
+  }).catch(() => {});
 }
