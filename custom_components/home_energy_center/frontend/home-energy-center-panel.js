@@ -6,7 +6,7 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, isStore, storesOf, firstStores, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SETTINGS_SEG, pageSeg, segPage, pageName }, { t, setLang, setCurrency, setZone, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, tipShort, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, tripTime, unitTxt, unitDefault, carTabState, model: carModel, history: carHistory, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }, { renderCarV2, renderCarSheet, carWide, carSub, CARV2_STYLE }, { courseRow, courseSheet, COURSE_KEY, COURSE_STYLE }, { planPlace, planFit, planResize, planAnswer, planCard, sheetTabs, storageV2, appliancesV2, devicesV2, tipsV2 }, { balanceBox, balancePlain, balanceCards, balanceRows, balanceBack, mixOf }, { yearsPage }, { stationSheet, scrubSheet }, { noticesV2 }, { allSheet }, { v2Settings, arrangeLook, archiveCards }, { tariffPage }] =
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, isStore, storesOf, firstStores, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SETTINGS_SEG, pageSeg, segPage, pageName }, { t, setLang, setCurrency, setZone, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, tipShort, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, tripTime, unitTxt, unitDefault, carTabState, model: carModel, history: carHistory, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }, { renderCarV2, renderCarSheet, carWide, carSub, CARV2_STYLE }, { courseRow, courseSheet, COURSE_KEY, COURSE_STYLE }, { planPlace, planFit, planResize, planAnswer, planCard, sheetTabs, storageV2, appliancesV2, devicesV2, tipsV2 }, { balanceBox, balancePlain, balanceCards, balanceRows, balanceBack, mixOf }, { yearsPage }, { stationSheet, periodBody, deviceRows, scrubSheet }, { noticesV2 }, { allSheet }, { v2Settings, arrangeLook, archiveCards }, { tariffPage }] =
   await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js"), mod("tiles.js"), mod("drawer.js"), mod("look-v2.js"), mod("palette.js"), mod("car-v2.js"), mod("load-course.js"), mod("plan-v2.js"), mod("balance-v2.js"), mod("years-v2.js"), mod("sheet-v2.js"), mod("notices-v2.js"), mod("now-v2.js"), mod("settings-v2.js"), mod("tariff-v2.js")]);
 
 const PAUSE_KEY = "home-energy-center-trains-paused";
@@ -2575,6 +2575,37 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     return parts;
   }
 
+  // The same in the V2 design: a sentence, the chart, then one row per figure. hints: what the parts leave out.
+  _periodV2(kind, x, { scope, chart, one, kwh, hints }) {
+    const { total: p, rows, label } = x, key = { pv: "pv", bat: "bat_out", grid: "imp", feed: "exp", house: "house", ev: "ev" }[kind];
+    const best = rows.reduce((a, r, i) => ((r[key] || 0) > (a < 0 ? 0 : rows[a][key]) ? i : a), -1), m = rows.length ? rows.reduce((a, r) => a + (r[key] || 0), 0) / rows.length : 0;
+    const peak = best >= 0 && { n: t("ahead.peak"), s: label(best), v: this._kwh(rows[best][key], 1) }, mean = m > 0 && { n: t(`pt.per${x.unit}`), v: this._kwh(m, x.unit === "Hour" ? 2 : 1) };
+    const sum = (k) => rows.reduce((a, r) => a + (r[k] || 0), 0), sys = this._data?.sources?.pv || [];
+    if (kind === "pv") {
+      const by = p.pv_by, parts = by ? sys.map((s, i) => ({ n: s.name, c: this._pvColor(i), w: by[s.id] || 0, v: kwh(by[s.id] || 0), k: this._pvKey(i) })).filter((q) => q.w >= 0.05).sort((a, b) => b.w - a.w) : [];
+      if (parts.length > 1 && p.pv_kwh - parts.reduce((a, q) => a + q.w, 0) > Math.max(1, p.pv_kwh * 0.03)) hints.push(t("pt.pvPartsGap"));
+      const split = chart((r) => ({ sun: r.pv || 0, parts: this._pvParts(sys, sys.map((u) => r.pv_by?.[u.id]), r.pv) }), { own: false, single: ["pv", "bal.pv"] });
+      return periodBody(this, kind, kwh(p.pv_kwh), { chart: split || one("pv"), list: [p.self_consumption != null && p.pv_kwh > 0.05 && { n: t("v2.quota"), s: t("v2.quotaWhat"), v: this._pc(p.self_consumption) }, ...(parts.length > 1 ? parts : []), mean, peak] });
+    }
+    if (kind === "house") {
+      const leaves = (c) => (c.members ? c.members.flatMap(leaves) : [c]);
+      const used = x.devices ? (this._model?.consumers || []).flatMap(leaves).map((c) => ({ c, n: this._hist?.consumer_energy?.[c.id] })).filter((u) => u.n?.[x.devices] >= 0.005).sort((a, b) => b.n[x.devices] - a.n[x.devices]) : [];
+      const f = p.house_kwh / ((sum("sun") + sum("bat") + sum("grid")) || 1);
+      return periodBody(this, kind, kwh(p.house_kwh), { chart: chart((r) => ({ sun: r.sun || 0, bat: r.bat || 0, grid: r.grid || 0 })),
+        mix: [["n.sun", "pv", "sun"], ["n.bat", "bat", "bat"], ["n.grid", "grid", "grid"]].map(([n, c, k]) => ({ n: t(n), c, w: sum(k) * f, v: kwh(sum(k) * f), to: `${scope}:${c}` })),
+        list: [p.self_sufficiency != null && { n: t("v2.aut"), s: t("v2.autWhat"), v: this._pc(p.self_sufficiency) }, mean, peak],
+        after: deviceRows(t(x.devices === "today" ? "pt.devToday" : "pt.devMonth"), used.map(({ c, n }) => ({ n: c.label, k: c.k, v: this._kwh(n[x.devices], 2), u: this._money(n[`${x.devices}_eur`]) }))) });
+    }
+    const eur = kind === "grid" ? x.cost : kind === "feed" ? p.feed_in_eur : kind === "ev" ? p.ev_cost_eur : null;
+    if (kind === "ev" && (!p.ev_by || this._cars().length < 2) && this._raw?.evs && p.ev_kwh > 0.05) hints.push(t("pt.evPartsGap"));
+    const total = { bat: p.battery_out_kwh, grid: p.grid_import_kwh, feed: p.grid_export_kwh, ev: p.ev_kwh }[kind] || 0;
+    return periodBody(this, kind, (kind === "ev" ? this._evMin(p) : "") + kwh(total), {
+      sub: kind === "ev" ? this._evWithout(p) : "",
+      chart: kind === "bat" ? chart((r) => ({ sun: r.bat_out || 0, exp: r.bat_in || 0 }), { own: false, single: ["bat", "bal.batOut"], down: ["bat-load", "pt.charged"] }) || `<p class="sub">${esc(t("pt.none"))}</p>` : one(key),
+      list: [kind === "bat" && { n: t("pt.charged"), v: kwh(p.battery_in_kwh || 0) }, eur != null && { n: t(kind === "feed" ? "pt.earned" : "pt.cost"), s: kind !== "ev" && eur > 0 && total > 0.5 ? `${this._ct(eur / total)} ${t("ahead.perKwh")}` : "", v: this._money(eur) }, mean, peak],
+      after: kind === "ev" ? this._evParts(p, kwh) : "" });
+  }
+
   // The detail behind a tile of "today so far" (td) or of the balance (pt).
   _periodSheet(scope, kind) {
     const x = this._periodData(scope);
@@ -2601,7 +2632,8 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const one = (key) => chart((r) => ({ sun: r[key] || 0 }), { own: false, single: [col, name] }) || `<p class="sub">${esc(t("pt.none"))}</p>`;
     let body = "";
     const hints = [];
-    if (kind === "pv") {
+    if (this._v2) body = this._periodV2(kind, x, { scope, chart, one, kwh, hints });
+    else if (kind === "pv") {
       const systems = this._data?.sources?.pv || [];
       const split = chart((r) => ({ sun: r.pv || 0, parts: this._pvParts(systems, systems.map((u) => r.pv_by?.[u.id]), r.pv) }), { own: false, single: [col, name] });
       body = (split || one("pv")) + stats([this._stat(t("bal.pv"), kwh(p.pv_kwh), mean("pv")),

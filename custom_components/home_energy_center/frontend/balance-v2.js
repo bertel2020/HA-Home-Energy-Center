@@ -24,7 +24,7 @@ export function shareBar(P, own, mix) {
   if (own == null) return "";
   const p = P._pc(own), rest = 100 - Math.round(own * 100), src = mix.sun + mix.bat;
   const parts = [["pv", src > 0 ? own * mix.sun / src : own], ["bat", src > 0 ? own * mix.bat / src : 0], ["grid", 1 - own]].filter((x) => x[1] > 0.002);
-  return `<div class="bownbar"><p><span>${esc(t("bal.own", { p })).replace(esc(p), `<b>${esc(p)}</b>`)}</span>${rest > 0 ? `<span>${esc(`${rest} % ${t("n.grid")}`)}</span>` : ""}</p>`
+  return `<div class="bownbar"><p><span>${esc(t("v2.autP", { p })).replace(esc(p), `<b>${esc(p)}</b>`)}</span>${rest > 0 ? `<span>${esc(`${rest} % ${t("n.grid")}`)}</span>` : ""}</p>`
     + `<div aria-hidden="true">${parts.map(([c, v]) => `<i style="flex:${v.toFixed(4)};background:var(--${c})"></i>`).join("")}</div></div>`;
 }
 
@@ -51,12 +51,12 @@ export function balanceRows(P, p, { kwh, cost = null, fc = null, vs = null, link
   const open = (k) => (!link || (p.archive && !p.series?.length) ? "" : `pt:${k}`), some = (v) => v > 0.05;
   const has = (k) => !!P._data.sources[k], bat = withBat && (has("battery") || has("balcony") || p.battery_in_kwh > 0 || p.battery_out_kwh > 0);
   const evCt = p.ev_ct_kwh ?? (p.ev_kwh > 0.5 && p.ev_cost_eur != null ? Math.round(p.ev_cost_eur / p.ev_kwh * 1000) / 10 : null);
-  const used = p.self_consumption == null ? "" : some(p.grid_export_kwh) ? t("bal.selfUsed", { p: P._pc(p.self_consumption) }) : some(p.pv_kwh) ? t("bal.allUsed") : "";
+  const used = p.self_consumption == null ? "" : some(p.pv_kwh) ? t("v2.quotaP", { p: P._pc(p.self_consumption) }) : "";
   return row({ ic: "house", c: "mute", n: t("ahead.use"), v: kwh(p.house_kwh), d: d("house_kwh"), open: open("house") })
-    + row({ ic: "sun", c: "pv", n: t("bal.pv"), sub: fc != null ? t("today.fc", { x: kwh(fc) }) : "", v: kwh(p.pv_kwh), d: d("pv_kwh"), open: open("pv") })
+    + row({ ic: "sun", c: "pv", n: t("bal.pv"), sub: [fc != null ? t("today.fc", { x: kwh(fc) }) : "", used].filter(Boolean).join("\n"), v: kwh(p.pv_kwh), d: d("pv_kwh"), open: open("pv") })
     + (bat ? row({ ic: "bat", c: "bat", n: t("bal.batOut"), sub: p.battery_sign_suspect ? t("bal.batSign") : some(p.battery_in_kwh) ? t("bal.batIn", { x: kwh(p.battery_in_kwh) }) : "", v: kwh(p.battery_out_kwh || 0), d: d("battery_out_kwh"), open: open("bat") }) : "")
     + row({ ic: "grid", c: "grid", n: t("n.gridIn"), sub: cost != null && some(p.grid_import_kwh) ? P._money(cost) : "", v: some(p.grid_import_kwh) ? kwh(p.grid_import_kwh) : t("bal.noneIn"), d: d("grid_import_kwh"), open: open("grid") })
-    + row({ ic: "grid", c: "ret", n: t("n.feedIn"), sub: join(p.feed_in_eur > 0 ? P._money(p.feed_in_eur) : "", used), v: some(p.grid_export_kwh) ? kwh(p.grid_export_kwh) : t("bal.none"), d: d("grid_export_kwh"), open: open("feed") })
+    + row({ ic: "grid", c: "ret", n: t("n.feedIn"), sub: p.feed_in_eur > 0 ? P._money(p.feed_in_eur) : "", v: some(p.grid_export_kwh) ? kwh(p.grid_export_kwh) : t("bal.none"), d: d("grid_export_kwh"), open: open("feed") })
     + (some(p.ev_kwh) ? row({ ic: "car", c: "ev", n: t("bal.ev"), sub: P._evWithout(p) || (evCt != null ? join(P._money(p.ev_cost_eur), `${evCt.toLocaleString(P._lang)} ct/kWh`) : ""), v: P._evMin(p) + kwh(p.ev_kwh), d: p.ev_without?.length || P._per === "day" ? "" : d("ev_kwh"), open: open("ev") }) : "");
 }
 
@@ -94,7 +94,7 @@ export const BALANCEV2_STYLE = `
 .brow{display:grid;grid-template-columns:36px minmax(0,1fr) auto 16px;align-items:center;gap:0 12px;width:100%;min-height:52px;margin:0;padding:6px 0;border:0;background:none;color:inherit;font:inherit;font-size:15px;line-height:1.35;text-align:left}div.brow{grid-template-columns:36px minmax(0,1fr) auto}
 button.brow{cursor:pointer}button.brow:hover .n{color:var(--accent)}.brow>svg{color:var(--faint);transform:rotate(-90deg)}
 .brow .bi{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 15%,var(--surface));color:color-mix(in srgb,var(--c) 72%,var(--ink))}.brow .bi svg{width:20px;height:20px}
-.brow .n{min-width:0;overflow-wrap:anywhere}.brow small{display:block;font-size:13px;font-weight:400;color:var(--mute)}.brow .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.brow .v b{font-weight:600}
+.brow .n{min-width:0;overflow-wrap:anywhere}.brow small{display:block;white-space:pre-line;font-size:13px;font-weight:400;color:var(--mute)}.brow .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.brow .v b{font-weight:600}
 #bi .brows .vs{margin:0;padding:11px 0 10px;border-top:1px solid var(--rule);font-size:13px;color:var(--mute)}
 @media (max-width:600px){.bgrid,.bcol{gap:12px}.per:has(>.pc:only-child) .step .dpick{font-size:17px}}
 `;

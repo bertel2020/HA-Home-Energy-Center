@@ -37,11 +37,11 @@ nav.links{gap:28px}.nl{font-size:15px}.nl svg{width:19px;height:19px}
 /* Where the power comes from stands in the tiles, the ring shows it as colours. */
 .card.flow .tm .hub-legend{display:none}
 /* Narrower than the ring and a little below it: the lines to the tiles pass beside. */
-.tm:not(.v) .vmetrics{width:min(100%,170px);margin:20px auto 0}
+.tm:not(.v) .vmetrics{width:min(100%,186px);margin:20px auto 0}
 /* Under the ring: what the moment costs, and how far the day got on own power. */
 .vmetrics{display:grid;width:100%;padding-top:6px;border-top:1px solid var(--rule)}.vmetrics:empty{display:none}.tm.v .vmetrics{width:min(100%,240px)}
 .vmetric{justify-content:space-between;gap:12px;min-height:26px;margin:0 -8px;padding:0 8px;border:0;border-radius:8px;background:none;color:var(--mute);font:450 13px var(--sans);text-align:left;cursor:pointer}.vmetric:hover{background:var(--surface-alt)}
-.vmetric b{white-space:nowrap;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}.vmetric.up b{color:color-mix(in srgb,var(--ok) 72%,var(--ink))}.hflow .hfr b{min-width:4.6em;text-align:right}
+.vmetric span{white-space:nowrap}.vmetric b{white-space:nowrap;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}.vmetric.up b{color:color-mix(in srgb,var(--ok) 72%,var(--ink))}.hflow .hfr b{min-width:4.6em;text-align:right}
 @media(pointer:coarse){.vmetric{min-height:40px}}
 /* The timeline without a line of its own below: the moment is a flag at its bar, the (i) stands under the play button. */
 .tl{position:relative}.tl .tlrow{align-items:flex-start}
@@ -469,6 +469,11 @@ export const v2Look = (Base) => class extends Base {
       if (own != null) {
         const p = `${Math.round(own * 100)} %`;
         items.push({ label: t("v2.autarky"), value: p, tab: "bilanz", tip: t("hv.ownToday"), aria: t("v2.autarkyAria", { p }) });
+      }
+      const y = this._hist?.totals?.today;
+      if (y?.pv_kwh > 0.05 && y.self_consumption != null) {
+        const p = `${Math.round(y.self_consumption * 100)} %`;
+        items.push({ label: t("v2.quotaNow"), value: p, tab: "bilanz", tip: t("v2.quotaWhat"), aria: t("v2.quotaAria", { p }) });
       }
     }
     // More or fewer lines move the ring, so the map draws its lines again.

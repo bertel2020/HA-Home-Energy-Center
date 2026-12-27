@@ -146,10 +146,13 @@ function picture(P, d) {
 }
 
 function autarky(P) {
-  const v = P._hist?.totals?.today?.self_sufficiency;
+  const x = P._hist?.totals?.today || {};
+  return share(x.self_sufficiency, "v2.autarky", "v2.autarkyAria") + (x.pv_kwh > 0.05 ? share(x.self_consumption, "v2.quotaNow", "v2.quotaAria") : "");
+}
+function share(v, label, aria) {
   if (v == null) return "";
   const p = `${Math.round(v * 100)} %`;
-  return `<button type="button" class="nwx" data-act="goto" data-tab="bilanz" aria-label="${esc(t("v2.autarkyAria", { p }))}"><span class="l">${esc(t("v2.autarky"))}</span><span class="v">${p}</span>${uiIcon("chev", 18)}</button>`;
+  return `<button type="button" class="nwx" data-act="goto" data-tab="bilanz" aria-label="${esc(t(aria, { p }))}"><span class="l">${esc(t(label))}</span><span class="v">${p}</span>${uiIcon("chev", 18)}</button>`;
 }
 
 // ---------- the consumers on the phone ----------

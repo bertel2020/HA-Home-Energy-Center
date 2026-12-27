@@ -126,7 +126,7 @@ function house(P, d) {
       + rows([...on.map((x) => row({ n: x.n, c: x.c, s: x.s, v: P._fmt(x.w), act: to(x.to) })),
         d.cost_rate < 0 && row({ n: t("kpi.feedEarns"), s: t("s2.anHour"), v: P._money(-d.cost_rate) }),
         today && row({ n: t("today.title"), s: upTo != null ? t("today.upTo", { h: t("hour", { h: upTo }) }) : "", v: P._kwh(today.house_kwh) }),
-        today?.self_sufficiency != null && row({ n: t("v2.autarky"), v: P._pc(today.self_sufficiency) }), yesterday(P, series)])
+        today?.self_sufficiency != null && row({ n: t("v2.autarky"), s: t("v2.autWhat"), v: P._pc(today.self_sufficiency) }), yesterday(P, series)])
       + (users.length ? `<details class="swmore"><summary>${esc(t("s2.users"))}${uiIcon("chev", 18)}</summary>${rows(users.map((c) => row({ n: c.label, v: c.na ? "–" : P._fmt(c.value), act: to(c.k) })))}</details>` : ""),
   };
 }
@@ -181,11 +181,12 @@ function pv(P, d, st) {
   const dc = s.bank_dc || 0, rest = (s.pv_total || 0) - dc, f = rest > 0 && st.value > 0 ? Math.min(1, st.value / rest) : 0, bal = !d.sources?.battery && d.sources?.balcony;
   const parts = [{ k: "house", n: t("s2.dst.house"), c: "mute", w: s.pv_to_house * f, to: P._target("house") }, { k: bal ? "bal" : "bat", n: t(bal ? "s2.dst.bal" : "s2.dst.bat"), c: "bat", w: n0(s.pv_to_battery - dc) * f, to: P._target("bat") },
     { k: "grid", n: t("s2.dst.grid"), c: "ret", w: s.pv_to_grid * f, to: P._target("feed") }];
-  const list = shares(parts);
+  const list = shares(parts), td = d.hour ? null : P._hist?.totals?.today;
+  const quota = td?.pv_kwh > 0.05 && td.self_consumption != null && row({ n: t("v2.quotaToday"), s: t(one ? "v2.quotaWhat" : "v2.quotaAll"), v: P._pc(td.self_consumption) });
   return {
     head: st.na ? t("s2.na", { n: st.label }) : t("s2.pv", { n: one ? t("s2.theSun") : st.label, x: st.value > 0 ? P._fmt(st.value) : "" }),
     sub: list.length ? t("s2.goes", { list }) : "",
-    body: (x.live ? fault(x.p.fault) : "") + curve(P, st.series, "pv", t("s2.power")) + rows([...flows(P, parts), ...pvRows(P, x, st.na ? null : st.value), yesterday(P, st.series), history(st.id)]),
+    body: (x.live ? fault(x.p.fault) : "") + curve(P, st.series, "pv", t("s2.power")) + rows([...flows(P, parts), ...pvRows(P, x, st.na ? null : st.value), quota, yesterday(P, st.series), history(st.id)]),
   };
 }
 
@@ -222,6 +223,14 @@ function device(P, d, st) {
 
 const up = (x) => x.charAt(0).toLocaleUpperCase(getLocale()) + x.slice(1);
 
+/** The window of one figure of the balance: the amount as a sentence, the chart, then a row per figure. */
+export function periodBody(P, kind, sum, { chart, sub = "", mix = [], list = [], after = "" }) {
+  const on = mix.filter((x) => x.w > 0.05), go = (k) => { const x = P._target(k); return x ? to(x) : ""; };
+  return `<p class="swhead">${esc(hold(t(`v2.p.${kind}`, { x: sum })))}</p>${sub ? `<p class="sws">${esc(hold(sub))}</p>` : ""}${on.length ? bar(on) : ""}<div class="swpc">${chart}</div>`
+    + rows([...on.map((x) => row({ n: x.n, c: x.c, v: x.v, act: go(x.to) })), ...list.map((x) => x && row({ ...x, act: x.k ? to(x.k) : "" }))]) + after;
+}
+export const deviceRows = (title, list) => (list.length ? `<h4 class="swt2">${esc(title)}</h4>${rows(list.map((x) => row({ ...x, act: x.k ? to(x.k) : "" })))}` : "");
+
 /** The window of the station k, or null when there is none any more. */
 export function stationSheet(P, k, d) {
   if (P._scrub && !P._scrub.id.startsWith(`${k}|`)) P._scrub = null;
@@ -252,6 +261,7 @@ export const SHEETV2_STYLE = `
 .swr{list-style:none;margin:0;padding:0}.swr li{border-top:1px solid var(--rule)}
 .swl{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;box-sizing:border-box;width:100%;min-height:50px;margin:0;padding:6px 0;border:0;background:none;color:inherit;font:inherit;font-size:15px;line-height:1.35;text-align:left}button.swl{grid-template-columns:minmax(0,1fr) auto 16px;cursor:pointer}button.swl:hover .n{color:var(--accent)}
 .swl .n{min-width:0;overflow-wrap:anywhere}.swl .v{text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.swl b{font-weight:600}.swl small{display:block;font-size:13px;font-weight:400;color:var(--mute)}.swl>svg{color:var(--faint);transform:rotate(-90deg)}.swl .dt{display:inline-block;width:10px;height:10px;margin-right:9px;border-radius:3px;background:var(--c)}
+.swpc{margin:34px 0 14px}.swpc .chart{margin:0}.swpc .chart :is(.axis,.mixl){font-size:13px;color:var(--mute)}.swpc .axis.pos{height:18px}.swpc .axis.pos span:not(:only-child):first-child{left:0!important;transform:none}.swpc .axis.pos span:not(:only-child):last-child{left:auto!important;right:0;transform:none}
 .sheet h4.swt2{margin:22px 0 8px;font-size:15px;font-weight:600;color:var(--ink)}
 .swmore summary{display:flex;align-items:center;justify-content:space-between;min-height:50px;border-top:1px solid var(--rule);font-size:15px;cursor:pointer;list-style:none}.swmore summary::-webkit-details-marker{display:none}.swmore summary svg{color:var(--faint)}.swmore[open] summary svg{transform:rotate(180deg)}
 .swl:focus-visible,.swmore summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-radius:8px}

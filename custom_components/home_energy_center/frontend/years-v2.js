@@ -25,10 +25,10 @@ function yearRows(P, { ys, kwh, eur, note, part, parts, legend }) {
     const p = part(y), own = P._pc(y.self_sufficiency), saved = p ? `≥ ${eur(p.eur)}` : eur(y.savings_eur);
     return `<li><button type="button" class="yy" data-act="year" data-y="${y.year}"><span class="y"><b>${y.year}</b>${note(y.year) ? `<small>${esc(note(y.year))}</small>` : ""}</span>`
       + `<span class="bw"><span class="ybar" style="width:${(y.house_kwh / top * 100).toFixed(1)}%" aria-hidden="true">${parts(y).map(([c, v]) => `<i style="flex:${v.toFixed(1)};background:var(--${c})"></i>`).join("")}</span><small class="m">${esc(hold(t("yrs.line", { x: kwh(y.house_kwh), p: own })))}</small></span>`
-      + cell(t("ahead.use"), kwh(y.house_kwh)) + cell(t("bal.pv"), kwh(y.pv_kwh)) + cell(t("n.gridIn"), kwh(y.grid_import_kwh)) + cell(t("n.feedIn"), kwh(y.grid_export_kwh)) + cell(t("yrs.own"), own)
+      + cell(t("ahead.use"), kwh(y.house_kwh)) + cell(t("bal.pv"), kwh(y.pv_kwh)) + cell(t("n.gridIn"), kwh(y.grid_import_kwh)) + cell(t("n.feedIn"), kwh(y.grid_export_kwh)) + cell(t("v2.aut"), own)
       + `<span class="s"><b>${esc(saved)}</b><small${p ? "" : ' class="m"'}>${esc(p ? t("yrs.monthsNoPrice", { n: p.months }) : t("yrs.savedLow"))}</small></span>${uiIcon("chev", 16)}</button></li>`;
   };
-  const head = ["per.year", "yrs.from.src", "ahead.use", "bal.pv", "n.gridIn", "n.feedIn", "yrs.own", "yrs.saved"].map((k) => `<span>${esc(t(k))}</span>`).join("");
+  const head = ["per.year", "yrs.from.src", "ahead.use", "bal.pv", "n.gridIn", "n.feedIn", "v2.aut", "yrs.saved"].map((k) => `<span>${esc(t(k))}</span>`).join("");
   return `<section class="card yrows"><h3>${esc(t("yrs.table"))}</h3><div class="yh" aria-hidden="true">${head}<span></span></div><ul>${[...ys].reverse().map(row).join("")}</ul><div class="yl">${legend}</div></section>`;
 }
 

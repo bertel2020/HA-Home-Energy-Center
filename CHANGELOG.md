@@ -4,6 +4,12 @@
 
 ### Geändert
 
+- **V2: Autarkie und Eigenverbrauchsquote heißen überall gleich**
+  - „Autarkie“ ist der Anteil deines Verbrauchs aus Sonne und Akku; sie ersetzt in der Bilanz „eigener Strom“ und „% eigen“
+  - „Eigenverbrauchsquote“ ist der Anteil deines Sonnenstroms, den du selbst nutzt; neu auf „Jetzt“ und im Fenster der Photovoltaik, in der Bilanz steht sie beim Sonnenstrom statt bei der Einspeisung
+  - Ohne Sonnenstrom an dem Tag wird keine Quote angezeigt
+- **V2: Fenster der Bilanz neu geordnet**
+  - Oben steht die Menge als Satz, die übrigen Werte sind Zeilen statt Kacheln
 - **V2: Bilanz „Gesamt“ neu geordnet**
   - „Jahr für Jahr“: je Jahr eine Zeile mit Herkunft, Verbrauch und Ersparnis; antippen öffnet das Jahr
   - „Monate im Vergleich“: Balken des gewählten Jahres mit dem Schnitt der anderen Jahre, darunter eine Heatmap mit einer Zeile je Jahr; ein Feld antippen wählt Jahr und Monat
