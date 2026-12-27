@@ -4745,8 +4745,9 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
 
   // Stacked bars (sun, battery, grid) above a base line, feed-in below it. Stretches to the card
   // width; labels stay HTML so they are not distorted. `items` may hold null for gaps.
+  // lead: rows for the tooltip of a bar that stand before its sources, as [colour, label, value].
   // bands: hour ranges { a, z, cls } shaded behind the bars; ticks: { i, label } marks between hours.
-  _bars(items, { axis = [], marks = null, tip = () => "", key = "bars", bands = [], ticks = [], line = null, low = null, own = true, single = null, down = null, more = "" } = {}) {
+  _bars(items, { axis = [], marks = null, tip = () => "", key = "bars", bands = [], ticks = [], line = null, low = null, own = true, single = null, down = null, more = "", lead = () => [] } = {}) {
     const n = items.length;
     if (!n || !items.some((x) => x && x.sun + x.bat + x.grid + x.exp > 0)) return "";
     // With several PV systems the sun is stacked per system; an hour or month without that split stands as "not split".
@@ -4819,7 +4820,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         }
         if (lpath && low[i] != null && line[i] > 0.0005) rows.unshift(["pvlo", t("chart.poorDay"), this._fmt(low[i] * 1000)]);
         if (path && line[i] > 0.0005) rows.unshift(["pvl", t("chart.pvPower"), this._fmt(line[i] * 1000)]);
-        return { html: this._tipHtml(tip(i) + (x.fc ? ` · ${t("bat.forecast")}` : ""), rows.length ? rows : [["rule", t("ahead.use"), kwh(0)]], own && tot > 0 ? t("chart.own", { p: Math.round((x.sun + x.bat) / tot * 100) }) : "") };
+        return { html: this._tipHtml(tip(i) + (x.fc ? ` · ${t("bat.forecast")}` : ""), [...lead(i), ...(rows.length ? rows : [["rule", t("ahead.use"), kwh(0)]])], own && tot > 0 ? t("chart.own", { p: Math.round((x.sun + x.bat) / tot * 100) }) : "") };
       },
     };
     // Feed-in hangs below the line and is not part of the use; null: a gap without data.
@@ -5256,7 +5257,8 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       line: v2 ? null : rows.map(({ s }) => (s ? (s.pv_total || 0) / 1000 : null)),
       low: poor && !v2 ? rows.map(({ e, s }) => (s && e.kind === "forecast" ? (s.pv_total || 0) * poor / 1000 : null)) : null,
       ticks: mid > 0 ? [{ i: mid, label: "" }] : [],
-      tip: (i) => lab(rows[i].e) + (prices[i] != null ? `, ${this._ct(prices[i])}` : "") + carTip(i)
+      lead: (i) => (prices[i] != null ? [["warnc", t("sh.price"), `${this._ct(prices[i])}/kWh`]] : []),
+      tip: (i) => lab(rows[i].e) + carTip(i)
         + (devRow.on[i].length ? ` · ${devRow.on[i].join(", ")}` : "") + (apRow.on[i].length ? ` · ${apRow.on[i].join(", ")}` : "") + (batRow.on[i] ? ` · ${batRow.name} ${this._kwh(batRow.on[i], 1)}` : "") + (hpRow.on[i] ? ` · ${t("house.hp.title")} ${t(`ahead.hp.${hpRow.on[i]}`, { s: "" }).trim()}` : ""),
     }) : "";
     // Price per hour as a row under the bars, named on the left: the cheapest window green, its

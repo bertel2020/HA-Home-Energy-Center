@@ -27,6 +27,8 @@
 
 ### Geändert
 
+- **Planen: Strompreis im Tooltip des Verlaufs**
+  - Der Preis der Stunde steht als eigene Zeile in der Farbe der Preislinie statt hinter der Uhrzeit
 - **V2: Autarkie und Eigenverbrauchsquote heißen überall gleich**
   - „Autarkie“ ist der Anteil deines Verbrauchs aus Sonne und Akku; sie ersetzt in der Bilanz „eigener Strom“ und „% eigen“
   - „Eigenverbrauchsquote“ ist der Anteil deines Sonnenstroms, den du selbst nutzt; neu auf „Jetzt“ und im Fenster der Photovoltaik, in der Bilanz steht sie beim Sonnenstrom statt bei der Einspeisung
