@@ -103,6 +103,14 @@
       "pv_total": {
         "default": "mdi:solar-power-variant"
       },
+      "energy_light": {
+        "default": "mdi:traffic-light",
+        "state": {
+          "green": "mdi:check-circle",
+          "yellow": "mdi:minus-circle",
+          "red": "mdi:clock"
+        }
+      },
       "ev_plan_state": {
         "default": "mdi:calendar-clock"
       },

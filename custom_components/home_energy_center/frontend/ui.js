@@ -26,6 +26,7 @@ const UI_ICONS = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   pen: '<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
+  minus: '<path d="M6 12h12"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   tiles: '<rect x="3" y="4" width="6" height="5" rx="1.5"/><rect x="3" y="15" width="6" height="5" rx="1.5"/><circle cx="17" cy="12" r="4"/><path d="M9 6.5c3 0 3 5.5 4 5.5M9 17.5c3 0 3-5.5 4-5.5"/>',
   ribbons: '<path d="M3 7h5c5 0 5 5 10 5M3 17h5c5 0 5-5 10-5M18 7v10"/>',

@@ -1,0 +1,86 @@
+blueprint:
+  name: Home Energy Center – Energie-Ampel auf einer Lampe
+  description: >
+    Färbt eine Lampe grün, gelb oder rot: grün heißt, jetzt ist ein guter Zeitpunkt,
+    ein Gerät einzuschalten. Außerhalb der gewählten Uhrzeiten und ohne Auskunft ist die Lampe aus.
+  domain: automation
+  homeassistant:
+    min_version: 2025.1.0
+  source_url: https://github.com/bertel2020/HA-Home-Energy-Center/blob/main/custom_components/home_energy_center/frontend/blueprints/energy_light_lamp_de.yaml
+  input:
+    light_sensor:
+      name: Energie-Ampel
+      description: Der Sensor „Energie-Ampel“ von Home Energy Center.
+      selector:
+        entity:
+          filter:
+            - integration: home_energy_center
+              domain: sensor
+              device_class: enum
+    lamp:
+      name: Lampe
+      description: Eine oder mehrere Lampen, die Farben können.
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: light
+    brightness:
+      name: Helligkeit
+      default: 40
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: "%"
+    time_from:
+      name: Von
+      default: "07:00:00"
+      selector:
+        time:
+    time_to:
+      name: Bis
+      default: "22:00:00"
+      selector:
+        time:
+
+mode: restart
+max_exceeded: silent
+
+trigger:
+  - trigger: state
+    entity_id: !input light_sensor
+    to:
+  - trigger: time
+    at:
+      - !input time_from
+      - !input time_to
+  - trigger: homeassistant
+    event: start
+
+variables:
+  light_sensor: !input light_sensor
+  colors:
+    green: [0, 200, 60]
+    yellow: [255, 170, 0]
+    red: [255, 30, 0]
+
+action:
+  - choose:
+      - conditions:
+          - condition: time
+            after: !input time_from
+            before: !input time_to
+          - condition: template
+            value_template: "{{ states(light_sensor) in colors }}"
+        sequence:
+          - action: light.turn_on
+            target:
+              entity_id: !input lamp
+            data:
+              brightness_pct: !input brightness
+              rgb_color: "{{ colors[states(light_sensor)] }}"
+    default:
+      - action: light.turn_off
+        target:
+          entity_id: !input lamp

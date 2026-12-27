@@ -2,6 +2,7 @@
 
 import asyncio
 import time
+from dataclasses import replace
 from datetime import timedelta
 
 import pytest
@@ -420,6 +421,57 @@ async def test_cheapest_hours_come_from_the_price_curve(hass: HomeAssistant) -> 
     assert start.attributes["hours"] == 3 and dt_util.parse_datetime(start.attributes["ends"]) == t0 + timedelta(hours=5)
     assert float(hass.states.get("sensor.home_energy_center_price_in_the_cheapest_hours").state) == pytest.approx(0.1)
     assert hass.states.get("sensor.home_energy_center_car_charging_plan") is None  # no car mapped
+
+
+async def test_the_energy_light(hass: HomeAssistant, freezer) -> None:
+    freezer.move_to("2026-06-01 09:20:00+00:00")
+    _states(hass)
+    entry = MockConfigEntry(domain=DOMAIN, data=MAPPING)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    co, sensor = entry.runtime_data, "sensor.home_energy_center_energy_light"
+    co._history = None
+    co._check_light()
+    assert co.light is None and co.payload()["light"] == {"color": None}  # just started: still to come
+    freezer.tick(timedelta(minutes=11))
+    co.async_update_listeners()
+    assert "light" not in co.payload()
+
+    # Now 0.30, from 12:00 UTC enough sun: better wait.
+    t0 = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+    hours = [{"t": (t0 + timedelta(hours=i)).isoformat(), "price": 0.3, "spare": 1500.0 if i in (3, 4) else 0.0} for i in range(20)]
+    spare = 0.0
+
+    async def show() -> None:
+        co._history = (t0, dt_util.utcnow(), {"hours": hours})
+        co.data = replace(co.data, pv_total=500.0 + spare, house=500.0, bank_dc=0.0)
+        co.price_eur_kwh = lambda: 0.3
+        co._check_light()
+        async_dispatcher_send(hass, f"{SIGNAL_COUNTERS}_{entry.entry_id}")
+        await hass.async_block_till_done()
+
+    await show()
+    state = hass.states.get(sensor)
+    assert state.state == "red" and state.attributes["cost_now"] == 0.3 and state.attributes["same_all_day"] is False
+    assert dt_util.parse_datetime(state.attributes["next_good_start"]) == t0 + timedelta(hours=3)
+    assert dt_util.parse_datetime(state.attributes["next_good_end"]) == t0 + timedelta(hours=5)
+    light = co.payload()["light"]
+    assert light["color"] == "red" and light["entity"] == sensor and len(light["hours"]) == 20
+
+    # The sun comes out: seen after the mean and once red has held its ten minutes.
+    spare = 2000.0
+    freezer.tick(timedelta(minutes=4))
+    await show()
+    assert hass.states.get(sensor).state == "red"
+    freezer.tick(timedelta(minutes=7))
+    await show()
+    assert hass.states.get(sensor).state == "green"
+
+    # Prices gone: no guess.
+    hours = [{**h, "price": None} for h in hours]
+    await show()
+    assert hass.states.get(sensor).state == "unknown"
 
 
 async def test_solar_forecast_sensors_read_the_timeline(hass: HomeAssistant) -> None:

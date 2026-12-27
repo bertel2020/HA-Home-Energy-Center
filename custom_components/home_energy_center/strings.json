@@ -116,6 +116,14 @@
       "pv_total": {
         "name": "Solar energy produced"
       },
+      "energy_light": {
+        "name": "Energy light",
+        "state": {
+          "green": "Good time",
+          "yellow": "Fine too",
+          "red": "Better wait"
+        }
+      },
       "ev_plan_state": {
         "name": "Car: Charging plan",
         "state": {

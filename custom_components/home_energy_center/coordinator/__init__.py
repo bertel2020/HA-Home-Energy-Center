@@ -57,6 +57,7 @@ from .devices import FIRST_AFTER_S, DeviceCheckMixin
 from .heatpump import HeatPumpMixin
 from .house import HouseMixin
 from .load import LoadMixin
+from .light import LightMixin
 from .plan import PlanMixin
 from .stores import BANK_SCHED_DEFAULTS, HomeBattery, Plant, init_bank_state
 from .report import ReportMixin
@@ -82,6 +83,7 @@ class HomeEnergyCenterCoordinator(
     HouseMixin,
     ApplianceMixin,
     LoadMixin,
+    LightMixin,
     ReportMixin,
     WeeklyMixin,
     DailyMixin,
@@ -116,6 +118,7 @@ class HomeEnergyCenterCoordinator(
         self.updated: str | None = None
         self._history: tuple[Any, Any, dict[str, Any]] | None = None
         self._double_since: dict[tuple[str, str], list[float]] = {}
+        self._light_init()
         self._sustained: dict[str, list[float]] = {}
         self._balance: tuple[Any, dict[str, Any]] | None = None  # (day and hour it counts up to, result)
         self._days: tuple[Any, dict[Any, dict[str, Any]]] = (None, {})  # earlier days, keyed like the balance
@@ -336,6 +339,7 @@ class HomeEnergyCenterCoordinator(
             self.inputs.ev_soc = self._ev_soc()
         self._track_session()
         self._count(self.data)
+        self._check_light()
         # Once a minute: following every reading would fill the recorder.
         if self._counters_shown is None or time.monotonic() - self._counters_shown >= COUNTERS_SHOW_S:
             self._counters_shown = time.monotonic()

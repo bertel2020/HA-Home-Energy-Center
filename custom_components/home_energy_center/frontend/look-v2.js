@@ -10,6 +10,7 @@ const { NOTICESV2_STYLE } = await import(new URL(`./notices-v2.js${q}`, import.m
 const { SHEETV2_STYLE } = await import(new URL(`./sheet-v2.js${q}`, import.meta.url));
 const { TARIFFV2_STYLE } = await import(new URL(`./tariff-v2.js${q}`, import.meta.url));
 const { DEVICECHECK_STYLE } = await import(new URL(`./devicecheck-v2.js${q}`, import.meta.url));
+const { LIGHTV2_STYLE } = await import(new URL(`./light-v2.js${q}`, import.meta.url));
 const { NOWV2_STYLE, nowSetup, nowTeardown, nowBefore, nowDraw, nowShare } = await import(new URL(`./now-v2.js${q}`, import.meta.url));
 const { SETTINGSV2_STYLE } = await import(new URL(`./settings-v2.js${q}`, import.meta.url));
 const { esc, uiIcon, isStore } = await import(new URL(`./ui.js${q}`, import.meta.url));
@@ -233,7 +234,7 @@ export const v2Look = (Base) => class extends Base {
     const root = this.shadowRoot, q = (s) => root.querySelector(s), flow = q(".card.flow");
     if (this._vx || !flow) return;
     const x = this._vx = { time: false, ev: new Set(), ac: new AbortController() };
-    const style = make("style", "", V2_STYLE + PLANV2_STYLE + BALANCEV2_STYLE + YEARSV2_STYLE + SHEETV2_STYLE + NOTICESV2_STYLE + TARIFFV2_STYLE + DEVICECHECK_STYLE + NOWV2_STYLE + SETTINGSV2_STYLE);
+    const style = make("style", "", V2_STYLE + PLANV2_STYLE + BALANCEV2_STYLE + YEARSV2_STYLE + SHEETV2_STYLE + NOTICESV2_STYLE + TARIFFV2_STYLE + DEVICECHECK_STYLE + NOWV2_STYLE + LIGHTV2_STYLE + SETTINGSV2_STYLE);
     style.id = "v2css";
 
     // "Now": the autarky under the ring, and the flag of the timeline.

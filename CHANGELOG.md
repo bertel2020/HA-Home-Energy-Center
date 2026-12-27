@@ -4,6 +4,12 @@
 
 ### Neu
 
+- **V2: Energie-Ampel**
+  - Sagt auf „Jetzt“ in der Zeile „Einschalten“, ob gerade ein guter Zeitpunkt für Waschmaschine und Co. ist: „Guter Zeitpunkt“, „Geht auch“ oder „Besser warten“, dazu bis wann oder ab wann es günstiger wird
+  - Das Fenster zeigt, was eine kWh in den nächsten 24 Stunden kostet, die nächste gute Zeit und wie die Ampel entscheidet
+  - Rechnet mit Überschuss, Prognose, Einspeisevergütung und Strompreis; liegen alle Stunden weniger als 4 ct auseinander, heißt es „Heute ist es egal“
+  - Neuer Sensor „Energie-Ampel“ für Dashboards, Displays und Automationen
+  - Vorlage für Automationen, die eine farbige Lampe grün, gelb oder rot färbt; „Auf Lampe oder Display zeigen“ legt sie in Home Assistant an
 - **V2: Gerätecheck**
   - Zeigt je Gerät, was es in den letzten 12 Monaten verbraucht und gekostet hat und wie viel es dauernd zieht; die Kosten zählen nur Strom aus dem Netz
   - Vergleicht die letzten 30 Tage mit denselben Tagen im Vorjahr, ohne Vorjahr mit den 90 Tagen davor; auffällig ist ein Gerät ab 20 % und 10 € mehr im Jahr

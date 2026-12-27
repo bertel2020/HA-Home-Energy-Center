@@ -3,8 +3,8 @@
 // battery around the house, the consumers as rows of one card, and two rows for the day and for what comes next.
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ esc, uiIcon, isStore, storesOf }, { t, getLocale }, { icon: tileIcon, splitUnit }, { planAnswer, moment }] =
-  await Promise.all([mod("ui.js"), mod("i18n.js"), mod("tile-map.js"), mod("plan-v2.js")]);
+const [{ esc, uiIcon, isStore, storesOf }, { t, getLocale }, { icon: tileIcon, splitUnit }, { planAnswer, moment }, { lightRow }] =
+  await Promise.all([mod("ui.js"), mod("i18n.js"), mod("tile-map.js"), mod("plan-v2.js"), mod("light-v2.js")]);
 
 const n0 = (v) => Math.max(0, v || 0);
 const isCar = (st) => st.k === "ev" || st.k.startsWith("ev~");
@@ -183,7 +183,7 @@ function nextSay(P) {
 
 function rowsHtml(P) {
   const row = (tab, label, v, small) => `<button type="button" class="nwx" data-act="goto" data-tab="${tab}"><span class="l">${esc(label)}</span><span class="v">${esc(v)}${small ? `<small>${esc(small)}</small>` : ""}</span>${uiIcon("chev", 18)}</button>`;
-  const tot = P._hist?.totals?.today, next = nextSay(P), out = [];
+  const tot = P._hist?.totals?.today, next = nextSay(P), out = [lightRow(P)];
   if (tot) out.push(row("bilanz", t("today.title"), t("nw.used", { x: P._kwh(tot.house_kwh) }), [tot.cost_eur != null ? P._money(tot.cost_eur) : "", P._data.sources.pv.length ? t("nw.sunKwh", { x: P._kwh(tot.pv_kwh) }) : ""].filter(Boolean).join(", ")));
   if (next) out.push(row("planen", t(next.live ? "nw.running" : "next.title"), next.head, next.sub));
   return out.join("");
@@ -219,7 +219,7 @@ export function nowBefore(P, x) {
   P.shadowRoot.querySelector(".card.flow").classList.toggle("nwn1", x.narrow);
 }
 
-/** After the page is drawn: the sentence, on a phone the picture and the consumers, and the two rows. */
+/** After the page is drawn: the sentence, on a phone the picture and the consumers, and the rows. */
 export function nowDraw(P, x, d, kind) {
   const head = P.shadowRoot.getElementById("head"), s = d.snapshot, pic = !!s && x.narrow && P._view === "tiles";
   head.classList.remove("hl"); // the classic phone page hides its sentence by this class

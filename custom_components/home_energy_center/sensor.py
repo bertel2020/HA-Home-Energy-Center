@@ -30,6 +30,7 @@ from .entity import device, unique_id
 from .counters import EUR
 from .roles import all_pv, bank_power, homes, plants, store_powers
 from .sessions import months, summary
+from .trafficlight import COLORS
 
 
 _LOGGER = logging.getLogger(__name__)
@@ -221,6 +222,15 @@ def _forecast_attrs(_c: HomeEnergyCenterCoordinator, h: dict[str, Any] | None) -
     return {"fitted_by": cal.get("factor"), "fitted_on_days": cal.get("days")}
 
 
+def _light_attrs(c: HomeEnergyCenterCoordinator, _h: dict[str, Any] | None) -> dict[str, Any]:
+    x = c.light
+    if not x:
+        return {}
+    start, end = x["next"] or (None, None)
+    return {"until": x["until"], "next_good_start": start, "next_good_end": end, "cost_now": round(x["hours"][0]["cost"], 3),
+            "lowest": round(x["best"]["cost"], 3), "highest": round(x["worst"]["cost"], 3), "same_all_day": x["flat"]}
+
+
 _TIME = {"device_class": SensorDeviceClass.TIMESTAMP}
 _KWH = {"device_class": SensorDeviceClass.ENERGY, "native_unit_of_measurement": UnitOfEnergy.KILO_WATT_HOUR,
         "suggested_display_precision": 1}
@@ -233,6 +243,11 @@ _has_prices = lambda conf: bool(conf.get(CONF_DYN_PRICE_ENTITY) or (  # noqa: E7
     conf.get(CONF_PRICE_ENTITY) and str(conf[CONF_PRICE_ENTITY]).split(".", 1)[0] not in ("input_number", "number")))
 
 PLAN_SENSORS: tuple[PlanSensorDescription, ...] = (
+    PlanSensorDescription(  # "history" keeps the timeline fresh that the light is worked out from
+        key="energy_light", translation_key="energy_light", device_class=SensorDeviceClass.ENUM, options=list(COLORS),
+        needs=lambda conf: bool(conf.get(CONF_GRID_POWER)), history=True,
+        value_fn=lambda c, _h: (c.light or {}).get("color"), attrs_fn=_light_attrs,
+    ),
     PlanSensorDescription(
         key="ev_plan_state", translation_key="ev_plan_state", device_class=SensorDeviceClass.ENUM,
         options=["ok", "done", "no_forecast", "unknown", "none"], needs=_has_car,

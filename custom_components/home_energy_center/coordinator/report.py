@@ -261,6 +261,8 @@ class ReportMixin:
             "updated": self.updated,
             "balance_version": self.source.version,  # a new one: Zeitarchiv's counters came in late, the balance is worth reading again
         }
+        if light := self.light_payload():
+            out["light"] = light
         self.events.observe(dt_util.utcnow(), out)
         out["events"] = self.events.recent()
         out["tips"] = recommendations(

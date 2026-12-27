@@ -116,6 +116,14 @@
       "pv_total": {
         "name": "Energie PV erzeugt"
       },
+      "energy_light": {
+        "name": "Energie-Ampel",
+        "state": {
+          "green": "Guter Zeitpunkt",
+          "yellow": "Geht auch",
+          "red": "Besser warten"
+        }
+      },
       "ev_plan_state": {
         "name": "Auto: Ladeplan",
         "state": {
