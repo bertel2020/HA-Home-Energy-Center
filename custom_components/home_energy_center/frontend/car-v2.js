@@ -381,6 +381,10 @@ export const CARV2_STYLE = `
 #evlog.vhide,#evlog.vnarrow .vlog{display:none}
 .vgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}.vgrid.wide{grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px}
 .vc{min-width:0;padding:16px;border:1px solid var(--rule);border-radius:var(--r);background:var(--surface)}.vc.col{padding:20px}
+/* Only the week in the plan's card: no taller than that. */
+.vgrid.wide>.vplan:not(:has(.vch)){align-self:start}
+/* Switches in one colour on all pages; the green stays with the charge itself. */
+#car.v [aria-checked=true]>.xtgk,#car.v .tgl input:checked,.cvs [aria-checked=true]>.xtgk,.cvs .tgl input:checked{background:var(--accent)}
 .vhd{display:flex;align-items:center;gap:12px}.vhd .cico{flex:none;width:40px;height:40px;border-radius:12px}.vhd .cico svg{width:23px;height:23px}
 .vhd .n{flex:1;min-width:0}.vhd h3{margin:0;font-size:16px;line-height:1.25;font-weight:600;overflow-wrap:anywhere}
 .vhd p{display:flex;align-items:center;gap:6px;margin:0;font-size:13px;color:var(--mute)}.vhd p i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--rule-strong)}.vhd p i.sun{background:var(--pv)}.vhd p i.grid{background:var(--grid)}.vhd p i.in{background:var(--ev)}

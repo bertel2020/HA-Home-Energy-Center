@@ -97,6 +97,7 @@
   - „Nur dieses Mal“ ohne Abfahrt sagt jetzt, dass sofort geladen wird, statt „Nur mit Sonnenüberschuss“
   - Jeder Tag hat einen Schalter „Fahrt“ statt des Knopfs „Keine Fahrt“: Ausgeschaltet bleiben Uhrzeit und Ziel gemerkt, beim Einschalten gelten sie wieder
   - Die Einstellungen des Autos öffnet das Regler-Symbol
+  - Die Karte mit den Abfahrten ist ohne Plan nur so hoch wie ihr Inhalt; die Schalter haben dieselbe Farbe wie auf den anderen Seiten
   - „Ladeprognose“ und „Auto-Karte“ entfallen dort in der „Darstellung“
 - **V2: Seite „Planen“ neu geordnet**
   - Oben steht in einem Satz, was als Nächstes läuft, etwa „Ab 13 Uhr laufen Akku und Spülmaschine“, und was der Strom dann kostet
