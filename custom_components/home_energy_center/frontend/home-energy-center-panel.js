@@ -6,8 +6,8 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, isStore, storesOf, firstStores, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SETTINGS_SEG, pageSeg, segPage, pageName }, { t, setLang, setCurrency, setZone, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, tipShort, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, tripTime, unitTxt, unitDefault, carTabState, model: carModel, history: carHistory, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }, { renderCarV2, renderCarSheet, carWide, carSub, CARV2_STYLE }, { courseRow, courseSheet, COURSE_KEY, COURSE_STYLE }, { planPlace, planFit, planResize, planAnswer, planCard, sheetTabs, storageV2, appliancesV2, devicesV2, tipsV2 }, { balanceBox, balancePlain, balanceCards, balanceRows, balanceBack, mixOf }, { allSheet }, { v2Settings, arrangeLook, archiveCards }] =
-  await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js"), mod("tiles.js"), mod("drawer.js"), mod("look-v2.js"), mod("palette.js"), mod("car-v2.js"), mod("load-course.js"), mod("plan-v2.js"), mod("balance-v2.js"), mod("now-v2.js"), mod("settings-v2.js")]);
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, isStore, storesOf, firstStores, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SETTINGS_SEG, pageSeg, segPage, pageName }, { t, setLang, setCurrency, setZone, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, tipShort, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, tripTime, unitTxt, unitDefault, carTabState, model: carModel, history: carHistory, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }, { renderCarV2, renderCarSheet, carWide, carSub, CARV2_STYLE }, { courseRow, courseSheet, COURSE_KEY, COURSE_STYLE }, { planPlace, planFit, planResize, planAnswer, planCard, sheetTabs, storageV2, appliancesV2, devicesV2, tipsV2 }, { balanceBox, balancePlain, balanceCards, balanceRows, balanceBack, mixOf }, { allSheet }, { v2Settings, arrangeLook, archiveCards }, { tariffPage }] =
+  await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js"), mod("tiles.js"), mod("drawer.js"), mod("look-v2.js"), mod("palette.js"), mod("car-v2.js"), mod("load-course.js"), mod("plan-v2.js"), mod("balance-v2.js"), mod("now-v2.js"), mod("settings-v2.js"), mod("tariff-v2.js")]);
 
 const PAUSE_KEY = "home-energy-center-trains-paused";
 const VIEW_KEY = "home-energy-center-flow-view";
@@ -1236,7 +1236,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
           "tools", "garage", "car", "bike", "bat", "house", "plug"]),
       // The timeline holds positional arrays per PV/consumer: drop it until it is reloaded.
       energy: (id) => this._hist?.consumer_energy?.[id], kwh: (v, digits) => this._kwh(v, digits),
-      onSaved: () => { this._histAt = 0; this._fineAt = 0; this._fine = null; this._balAt = 0; this._hist = null; this._idx = null; this._bal = null; this._balPer = {}; this._tarAt = 0; this._tar = null; },
+      onSaved: () => { this._histAt = 0; this._fineAt = 0; this._fine = null; this._balAt = 0; this._hist = null; this._idx = null; this._bal = null; this._balPer = {}; this._tarAt = 0; this._tar = null; this._tarSur = null; },
     });
     // Links carry real addresses (open in a new tab works); a plain click stays in the panel.
     for (const el of this.shadowRoot.querySelectorAll("header,.bnav")) {
@@ -1365,10 +1365,11 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       else if (a === "bview" && this._dwKey()) this._dwOpen(b.dataset.k === "tariff" ? "tariff" : "bilanz");
       else if (a === "bview") { this._bview = b.dataset.k; this._renderPeriod(); this.shadowRoot.getElementById("bi").scrollIntoView({ block: "start" }); if (this._v2) this.shadowRoot.querySelector(`#bi [data-act=bview]${this._bview === "tariff" ? "" : "[data-k=tariff]"}`)?.focus({ preventScroll: true }); }
       else if (a === "tar-tile") { this._tarOpen = this._tarOpen === b.dataset.k ? null : b.dataset.k; this._renderTariff(); this.shadowRoot.querySelector(`#tariff [data-k="${this._tarOpen || b.dataset.k}"]`)?.focus({ preventScroll: true }); }
-      else if (a === "tar-month") { this._tarMonth = this._tarMonth === b.dataset.k ? null : b.dataset.k; this._renderTariff(); this.shadowRoot.querySelector(`#tariff [data-act="tar-month"][data-k="${b.dataset.k}"]`)?.focus({ preventScroll: true }); }
+      else if (a === "tar-month") { this._tarMonth = this._tarMonth === b.dataset.k && !this._v2 ? null : b.dataset.k; this._renderTariff(); this.shadowRoot.querySelector(`#tariff [data-act="tar-month"][data-k="${b.dataset.k}"]`)?.focus({ preventScroll: true }); }
       else if (a === "per") { this._per = b.dataset.k; this._off = 0; this._cal = null; this._renderPeriod(); }
       else if (a === "year") { this._per = "year"; this._off = Math.max(0, Number(this._bal.year_label) - Number(b.dataset.y)); this._renderPeriod(); this.shadowRoot.getElementById("bi").scrollIntoView({ block: "start" }); this.shadowRoot.querySelector('#per [data-k="year"]')?.focus({ preventScroll: true }); }
       else if (a === "mx") { this._mx = b.dataset.k; this._renderYears(); }
+      else if (a === "tar-reset") { this._tarSur = null; this._renderTariff(); this.shadowRoot.getElementById("tarsur")?.focus({ preventScroll: true }); }
       else if (a === "tar-retry") { this._tarAt = 0; this._loadTariff(); }
       else if (a === "years-refresh") { this._years = null; this._yearsRefresh = true; this._balPer = {}; this._renderPeriod(); }
       else if (a === "years-retry") { this._years = null; this._yearsRetry = true; this._renderPeriod(); }
@@ -1391,6 +1392,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     // The calculator of the tariff tab: the figures follow the slider without drawing the card again.
     this.shadowRoot.addEventListener("input", (e) => {
       if (e.target.dataset?.act !== "tar-sur" || !this._tar) return;
+      if (this._v2) { this._tarSur = Number(e.target.value); this._renderTariff(); return; } // there everything follows
       const s = Number(e.target.value), w = calcWords(this._tar, s, (v) => this._money(v)), $ = (id) => this.shadowRoot.getElementById(id);
       this._tarSur = s;
       $("tarsurv").textContent = `${s.toLocaleString(this._lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ct`;
@@ -5466,6 +5468,9 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const box = this.shadowRoot.getElementById("tariff"), x = this._tar;
     if (this._bview !== "tariff") { box.hidden = true; return; }
     box.hidden = false;
+    box.classList.toggle("card", !this._v2);
+    box.classList.toggle("bvw", this._v2);
+    if (this._v2) { this._put(box, tariffPage(this, x)); return; }
     const head = (title, sub = "", badge = "") => `<div class="chead"><div class="cttl"><h3>${esc(title)}</h3>${sub ? `<p class="rest">${esc(sub)}</p>` : ""}</div>${badge ? `<span class="badge" style="--c:var(--warnc)">${esc(badge)}</span>` : ""}</div>`;
     const admin = !!this._hass?.user?.is_admin;
     if (!x) {

@@ -89,6 +89,14 @@
   - Der Vergleich steht in jeder Zeile, beim Monat jetzt mit demselben Monat des Vorjahres; fehlt der, gilt der Vormonat
   - Darüber steht nur noch ein Umschalter für Tag, Monat, Jahr und Gesamt; auf dem Handy beginnt die erste Karte weiter oben
   - „Tarifvergleich“ ist die letzte Zeile der Seite und nennt gleich das Ergebnis; „‹ Bilanz“ führt zurück
+- **V2: Tarifvergleich neu geordnet**
+  - Oben steht in einem Satz, welcher Tarif günstiger war; zwei Balken vergleichen die Kosten
+  - Direkt darunter steht der Regler für den Aufschlag des Angebots; Satz, Balken, Gründe und Monate rechnen mit, und die Leiste zeigt, wo beide Tarife gleich viel kosten
+  - Auch mit eigenem dynamischem Tarif gibt es den Regler, dort für den Preis des Festpreis-Angebots
+  - „Woher der Unterschied kommt“ zeigt Uhrzeiten, Preis je kWh und Grundpreis als Zeilen, die Erklärung klappt darunter auf
+  - „Auto nachts laden“ steht als eigener Tipp darunter und führt zum Auto
+  - „Monat für Monat“: nach oben heißt teurer, nach unten günstiger; ein Monat ist schon ausgewählt
+  - Beträge stehen in ganzen Euro; „Günstige Monate“ und „Teuerste Woche“ entfallen
 - **„Jetzt“: Gesamtverbrauch**
   - Über den Verbrauchern steht, was sie zusammen gerade verbrauchen, auch ladende Autos; das Laden der Speicher und die Einspeisung zählen nicht mit
 - **V2: Ladungen im Reiter Auto übersichtlicher**

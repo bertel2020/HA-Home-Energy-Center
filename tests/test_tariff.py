@@ -71,6 +71,12 @@ def test_the_other_way_round_for_a_dynamic_tariff() -> None:
     assert r["shift_gain_eur"] > 0 and r["unshifted_eur"] > r["paid_eur"]
     at = compare_dynamic(hours, base_own=15, offer=r["threshold_ct"] / 100, base_offer=10, car={}, tz=TZ)
     assert abs(at["difference_eur"]) < 1e-6
+    # Each month carries its amount and prices, so another offer can be worked out from them.
+    more = compare_dynamic(hours, base_own=15, offer=0.40, base_offer=10, car={}, tz=TZ)
+    assert abs(sum(m["kwh"] for m in r["months"]) - r["import_kwh"]) < 1e-6
+    assert all(abs(m["fix_ct"] - 35) < 1e-6 for m in r["months"])
+    for m, n in zip(r["months"], more["months"], strict=True):
+        assert abs(m["delta_eur"] + 5 * m["kwh"] / 100 - n["delta_eur"]) < 1e-6 and abs(m["dynamic_ct"] - n["dynamic_ct"]) < 1e-9
 
 
 async def test_past_prices_are_fetched_once_and_kept(hass: HomeAssistant, aioclient_mock) -> None:

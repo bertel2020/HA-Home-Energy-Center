@@ -3,8 +3,8 @@
 // the change against the period before. The tariff comparison is the last row and names its result.
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ esc, uiIcon }, { t }, { icon: tileIcon }, { tariffTitle }] =
-  await Promise.all([mod("ui.js"), mod("i18n.js"), mod("tile-map.js"), mod("tariff-view.js")]);
+const [{ esc, uiIcon }, { t }, { icon: tileIcon }, { tariffAnswer }] =
+  await Promise.all([mod("ui.js"), mod("i18n.js"), mod("tile-map.js"), mod("tariff-v2.js")]);
 
 // A number stays with its unit when the line breaks.
 const hold = (s) => s.replace(/(\d) (ct|€|%|kWh)/g, "$1\u00a0$2");
@@ -64,7 +64,7 @@ export function balanceRows(P, p, { kwh, cost = null, fc = null, vs = null, link
 function tariffRow(P) {
   const x = P._tar, dyn = P._per === "month" || P._per === "year" ? P._balDyn?.() : null;
   let sub = "";
-  if (x?.state === "result") sub = tariffTitle(x, (v) => P._money(v)) + (x.preliminary ? ` (${t("tar.prelim").toLowerCase()})` : "");
+  if (x?.state === "result") sub = tariffAnswer(P, x) + (x.preliminary ? ` (${t("tar.prelim").toLowerCase()})` : "");
   else if (dyn) sub = `${t("bal.dyn")}: ${P._money(Math.abs(dyn.difference_eur))} ${t(dyn.difference_eur <= 0 ? "bal.dynShortCheaper" : "bal.dynShortDearer")}`;
   else if (x?.state === "waiting" && !x.no_import) sub = t("tar.days", { n: x.days, of: x.need_days });
   else if (x?.state === "setup") sub = t("bal.tarSetup");

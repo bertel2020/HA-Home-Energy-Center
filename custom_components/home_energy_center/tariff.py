@@ -172,10 +172,14 @@ def compare_dynamic(
         days.setdefault(h.t.astimezone(tz).date(), []).append(h.spot)
     mean = {d: sum(v) / len(v) for d, v in days.items()}
     gain = sum(car.get(h.t, 0.0) * (mean[h.t.astimezone(tz).date()] - h.spot) for h in hours)
-    by_month: dict[str, float] = {}
+    by_month: dict[str, list[float]] = {}  # delta, kWh, dynamic work EUR, fixed work EUR
     for h in hours:
         key = h.t.astimezone(tz).strftime("%Y-%m")
-        by_month[key] = by_month.get(key, 0.0) + h.kwh * (offer - h.spot) + (base_offer - base_own) / MONTH_H
+        row = by_month.setdefault(key, [0.0, 0.0, 0.0, 0.0])
+        row[0] += h.kwh * (offer - h.spot) + (base_offer - base_own) / MONTH_H
+        row[1] += h.kwh
+        row[2] += h.kwh * h.spot
+        row[3] += h.kwh * offer
     return {
         "import_kwh": kwh,
         "paid_eur": paid,
@@ -185,5 +189,8 @@ def compare_dynamic(
         "shift_gain_eur": gain,
         "paid_ct": sum(h.kwh * h.spot for h in hours) / kwh * 100,
         "threshold_ct": (paid - months * base_offer) / kwh * 100,
-        "months": [{"k": k, "delta_eur": d} for k, d in sorted(by_month.items())],
+        "months": [
+            {"k": k, "delta_eur": d, "kwh": w, "dynamic_ct": dw / w * 100 if w > 0 else None, "fix_ct": fw / w * 100 if w > 0 else None}
+            for k, (d, w, dw, fw) in sorted(by_month.items())
+        ],
     }
