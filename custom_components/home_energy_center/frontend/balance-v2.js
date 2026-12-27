@@ -17,7 +17,7 @@ export function balanceBox(P, box, html, plain = false) {
 }
 
 /** A card that only says something ("no data", "computing"); the comparison stays within reach. */
-export const balancePlain = (P, html) => `<div class="bgrid"><section class="card">${html}</section><section class="card brows"><ul>${tariffRow(P)}</ul></section></div>`;
+export const balancePlain = (P, html) => `<div class="bgrid"><section class="card">${html}</section><section class="card brows"><ul>${deviceRow(P)}${tariffRow(P)}</ul></section></div>`;
 
 /** The share of own power as a bar. own: 0 to 1; mix: what came from the sun and the battery. */
 export function shareBar(P, own, mix) {
@@ -36,7 +36,7 @@ export function balanceCards(P, { title, sub = [], tools, own, mix, auto = "", u
   return `<div class="bgrid"><section class="card bmain"><div class="chead"><div class="cttl"><h3>${esc(hold(title))}</h3>${sub.length ? `<p class="csub">${esc(sub.join(" · "))}</p>` : ""}</div><span class="btools">${tools}</span></div>`
     + shareBar(P, own, mix) + (chart ? `<p class="bcap">${esc(t(unit === "year" ? "yrs.chart" : `bal.per.${unit}`))}</p>${chart}` : "") + auto + foot + "</section>"
     + `<div class="bcol"><section class="card brows"><ul${label ? ` aria-label="${esc(label)}"` : ""}>${rows}</ul>${note}</section>`
-    + `<section class="card brows"><ul>${tariffRow(P)}</ul></section></div></div>`;
+    + `<section class="card brows"><ul>${deviceRow(P)}${tariffRow(P)}</ul></section></div></div>`;
 }
 
 function row({ ic, c, n, sub = "", v = "", d = "", open = "", to = "" }) {
@@ -58,6 +58,15 @@ export function balanceRows(P, p, { kwh, cost = null, fc = null, vs = null, link
     + row({ ic: "grid", c: "grid", n: t("n.gridIn"), sub: cost != null && some(p.grid_import_kwh) ? P._money(cost) : "", v: some(p.grid_import_kwh) ? kwh(p.grid_import_kwh) : t("bal.noneIn"), d: d("grid_import_kwh"), open: open("grid") })
     + row({ ic: "grid", c: "ret", n: t("n.feedIn"), sub: p.feed_in_eur > 0 ? P._money(p.feed_in_eur) : "", v: some(p.grid_export_kwh) ? kwh(p.grid_export_kwh) : t("bal.none"), d: d("grid_export_kwh"), open: open("feed") })
     + (some(p.ev_kwh) ? row({ ic: "car", c: "ev", n: t("bal.ev"), sub: P._evWithout(p) || (evCt != null ? join(P._money(p.ev_cost_eur), `${evCt.toLocaleString(P._lang)} ct/kWh`) : ""), v: P._evMin(p) + kwh(p.ev_kwh), d: p.ev_without?.length || P._per === "day" ? "" : d("ev_kwh"), open: open("ev") }) : "");
+}
+
+/** The way to the device check, with its answer as far as there is one; nothing without devices. */
+export function deviceRow(P) {
+  if (!P._data?.consumers?.length) return "";
+  const list = P._dev?.devices || [], high = list.filter((x) => x.high), rated = list.filter((x) => !x.weather && x.pct != null);
+  const sub = high.length > 1 ? t("dc.rowMany", { n: high.length }) : high.length ? t("dc.rowOne", { name: high[0].name, x: t(`dc.more.${high[0].vs}`, { p: high[0].pct }) })
+    : !list.length ? "" : !rated.length ? t("dc.rowNew") : t(rated.some((x) => x.ok || x.pct >= 10) ? "dc.headOk" : "dc.rowCalm");
+  return row({ ic: "plug", c: high.length ? "warnc" : "use", n: t("dc.row"), sub, to: "devices" });
 }
 
 /** The way to the tariff comparison, with its answer as far as there is one. */

@@ -53,6 +53,7 @@ from .box import BOX_TRACKED, Wallbox, async_load_car, car_sched, init_car_state
 from .car import CarMixin
 from .charges import ChargesMixin
 from .common import _LOGGER
+from .devices import FIRST_AFTER_S, DeviceCheckMixin
 from .heatpump import HeatPumpMixin
 from .house import HouseMixin
 from .load import LoadMixin
@@ -84,6 +85,7 @@ class HomeEnergyCenterCoordinator(
     ReportMixin,
     WeeklyMixin,
     DailyMixin,
+    DeviceCheckMixin,
     DataUpdateCoordinator[Snapshot],
 ):
     """Recalculate on state changes of mapped entities, never by polling."""
@@ -125,6 +127,10 @@ class HomeEnergyCenterCoordinator(
         self.source = Source(hass, self.async_update_listeners)  # the balance's counters from Zeitarchiv, where chosen
         self._tariff: tuple[Any, dict[str, Any]] | None = None  # the same for the tariff comparison
         self.spot_history = SpotHistory(hass)
+        self._device_days: tuple[Any, dict[str, Any]] | None = None  # (day it counts up to, the devices' days)
+        self._device_rows: list[dict[str, Any]] | None = None  # what the device check made of them
+        self._device_lock = asyncio.Lock()
+        self._device_next = time.monotonic() + FIRST_AFTER_S
         # Charging scheduler: what the user asked for (stored) and what it did (memory only); the car's
         # keys (box.CAR_SCHED_DEFAULTS), and the house's, which only the first wallbox's schedule holds.
         self.sched: dict[str, Any] = {
@@ -149,6 +155,8 @@ class HomeEnergyCenterCoordinator(
             # What the automation did per local day ({"2026-12-24": {"charge": {...}, "runs": [...]}}, see daily.py);
             # not "days", which holds the car's departures by date.
             "auto_days": {},
+            # Device check: what the user called all right ({power sensor: kWh in 30 days then}).
+            "device_fine": {},
         }
         # The first wallbox's memory: the coordinator is that wallbox (further ones: box.Wallbox).
         init_car_state(self, hass)
@@ -333,6 +341,7 @@ class HomeEnergyCenterCoordinator(
             self._counters_shown = time.monotonic()
             async_dispatcher_send(self.hass, f"{SIGNAL_COUNTERS}_{self.config_entry.entry_id}")
         self._report()
+        self._check_devices()
         if self.report_due():
             self.hass.async_create_task(self.async_report_tick(), eager_start=True)
         if self.stale_after_s and self._stale_ids() != self.stale:

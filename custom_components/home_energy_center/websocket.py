@@ -23,7 +23,7 @@ from .config_flow import clean, full_schema, validate
 from .const import (
     CONF_BALCONIES, CONF_BATTERIES, CONF_WALLBOXES,
     LIMIT_SETTINGS, WS_LIMIT,
-    CONF_EV_MODE_ENTITY, CONF_FORECAST_SOURCES, CONF_APPLIANCE_SETUP, CONF_PV_EXTRAS, CONF_SWITCH_DEVICES, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_ARCHIVE, WS_ARCHIVE_SET, WS_BALANCE, WS_BALANCE_DAY, WS_BALANCE_PERIOD, WS_BALANCE_YEARS, WS_CONFIG, WS_TARIFF,
+    CONF_EV_MODE_ENTITY, CONF_FORECAST_SOURCES, CONF_APPLIANCE_SETUP, CONF_PV_EXTRAS, CONF_SWITCH_DEVICES, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_ARCHIVE, WS_ARCHIVE_SET, WS_BALANCE, WS_BALANCE_DAY, WS_BALANCE_PERIOD, WS_BALANCE_YEARS, WS_CONFIG, WS_DEVICE_FINE, WS_DEVICES, WS_TARIFF,
     WS_AUTO_DAY, WS_BANK, WS_CONFIG_SET, WS_HOUSE, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_FORECAST, WS_HISTORY, WS_TODAY_FINE, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST, WS_APPLIANCE, WS_DIAGNOSTICS,
 )
 from .coordinator.common import CALL_TIMEOUT_S
@@ -53,6 +53,8 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_auto_day)
     websocket_api.async_register_command(hass, ws_balance_years)
     websocket_api.async_register_command(hass, ws_tariff)
+    websocket_api.async_register_command(hass, ws_devices)
+    websocket_api.async_register_command(hass, ws_device_fine)
     websocket_api.async_register_command(hass, ws_sessions)
     websocket_api.async_register_command(hass, ws_sessions_period)
     websocket_api.async_register_command(hass, ws_config)
@@ -398,6 +400,33 @@ async def ws_tariff(
         connection.send_result(msg["id"], {"available": False})
         return
     connection.send_result(msg["id"], await coordinator.async_tariff())
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_DEVICES})
+@websocket_api.async_response
+async def ws_devices(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """What every device costs in a year and whether it uses more than before."""
+    coordinator = _coordinator(hass)
+    if coordinator is None:
+        connection.send_result(msg["id"], {"available": False})
+        return
+    connection.send_result(msg["id"], await coordinator.async_devices())
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_DEVICE_FINE, vol.Required("device"): str, vol.Required("fine"): bool})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_device_fine(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """A device's higher use is all right, or no longer. Admins only."""
+    coordinator = _coordinator(hass)
+    if coordinator is None:
+        connection.send_error(msg["id"], "not_loaded", "Home Energy Center is not loaded")
+        return
+    connection.send_result(msg["id"], await coordinator.async_device_fine(msg["device"], msg["fine"]))
 
 
 @websocket_api.websocket_command({vol.Required("type"): WS_BALANCE})

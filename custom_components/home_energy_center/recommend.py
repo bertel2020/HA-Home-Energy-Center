@@ -42,7 +42,8 @@ def best_window(hours: list[dict[str, Any]]) -> dict[str, Any] | None:
     return best
 
 
-def recommendations(payload: dict[str, Any], history: dict[str, Any] | None, balance: dict[str, Any] | None) -> list[dict[str, Any]]:
+def recommendations(payload: dict[str, Any], history: dict[str, Any] | None, balance: dict[str, Any] | None,
+                    devices: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     """All tips that apply right now, most useful first."""
     tips: list[dict[str, Any]] = []
     hours = (history or {}).get("hours") or []
@@ -109,6 +110,10 @@ def recommendations(payload: dict[str, Any], history: dict[str, Any] | None, bal
     if us and us["hours"] >= USAGE_MIN_HOURS and us["usual_kwh"] > 0 and us["kwh"] >= us["usual_kwh"] * USAGE_HIGH_REL \
             and us["kwh"] - us["usual_kwh"] >= USAGE_HIGH_KWH:
         tip("usage_high", "grid", 6, pct=round((us["kwh"] / us["usual_kwh"] - 1) * 100), kwh=us["kwh"], usual=us["usual_kwh"])
+
+    # A device that uses more than it did (devicecheck.py).
+    for x in devices or []:
+        tip("device_more", "warnc", 3, id=x["id"], name=x["name"], icon=x["icon"], sym=x["sym"], pct=x["pct"], year_eur=x["more_eur"], vs=x["vs"])
 
     # 6. Standby load and unmetered share, from yesterday.
     y = ((history or {}).get("totals") or {}).get("yesterday") or {}

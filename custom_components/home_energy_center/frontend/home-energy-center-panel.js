@@ -6,8 +6,8 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, isStore, storesOf, firstStores, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SETTINGS_SEG, pageSeg, segPage, pageName }, { t, setLang, setCurrency, setZone, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, tipShort, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, tripTime, unitTxt, unitDefault, carTabState, model: carModel, history: carHistory, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }, { renderCarV2, renderCarSheet, carWide, carSub, CARV2_STYLE }, { courseRow, courseLine, courseSheet, COURSE_KEY, COURSE_STYLE }, { planPlace, planFit, planResize, planAnswer, planCard, sheetTabs, storageV2, appliancesV2, devicesV2, tipsV2 }, { balanceBox, balancePlain, balanceCards, balanceRows, balanceBack, mixOf }, { yearsPage }, { stationSheet, periodBody, deviceRows, scrubSheet, scrubNow }, { noticesV2 }, { allSheet }, { v2Settings, arrangeLook, archiveCards }, { tariffPage }] =
-  await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js"), mod("tiles.js"), mod("drawer.js"), mod("look-v2.js"), mod("palette.js"), mod("car-v2.js"), mod("load-course.js"), mod("plan-v2.js"), mod("balance-v2.js"), mod("years-v2.js"), mod("sheet-v2.js"), mod("notices-v2.js"), mod("now-v2.js"), mod("settings-v2.js"), mod("tariff-v2.js")]);
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, isStore, storesOf, firstStores, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SETTINGS_SEG, pageSeg, segPage, pageName }, { t, setLang, setCurrency, setZone, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, tipShort, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, tripTime, unitTxt, unitDefault, carTabState, model: carModel, history: carHistory, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }, { renderCarV2, renderCarSheet, carWide, carSub, CARV2_STYLE }, { courseRow, courseLine, courseSheet, COURSE_KEY, COURSE_STYLE }, { planPlace, planFit, planResize, planAnswer, planCard, sheetTabs, storageV2, appliancesV2, devicesV2, tipsV2 }, { balanceBox, balancePlain, balanceCards, balanceRows, balanceBack, mixOf }, { yearsPage }, { stationSheet, periodBody, deviceRows, scrubSheet, scrubNow }, { noticesV2 }, { allSheet }, { v2Settings, arrangeLook, archiveCards }, { tariffPage }, { devicePage, deviceSheet, deviceIcon, pickMonth, hoverMonth }] =
+  await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js"), mod("tiles.js"), mod("drawer.js"), mod("look-v2.js"), mod("palette.js"), mod("car-v2.js"), mod("load-course.js"), mod("plan-v2.js"), mod("balance-v2.js"), mod("years-v2.js"), mod("sheet-v2.js"), mod("notices-v2.js"), mod("now-v2.js"), mod("settings-v2.js"), mod("tariff-v2.js"), mod("devicecheck-v2.js")]);
 
 const PAUSE_KEY = "home-energy-center-trains-paused";
 const VIEW_KEY = "home-energy-center-flow-view";
@@ -615,7 +615,7 @@ ${TARIFF_STYLE}
 ${FLAT_STYLE}
 `;
 
-const TIP_ICON = { window: "washer", ev_wait: "car", ev_no_sun: "car", bat_empty: "bat", bat_low: "bat", dynamic: "grid", base_load: "plug", unmetered: "dots", base_high: "house", usage_high: "house" };
+const TIP_ICON = { window: "washer", ev_wait: "car", ev_no_sun: "car", bat_empty: "bat", bat_low: "bat", dynamic: "grid", base_load: "plug", unmetered: "dots", base_high: "house", usage_high: "house", device_more: "plug" };
 
 // A lane label beside its block (from a to z, shares of the row): after it, or before it with "e".
 const laneEdges = (a, z, before) => `data-e="${before ? 1 : 0}" data-a="${(a * 100).toFixed(2)}" data-z="${(z * 100).toFixed(2)}" style="${before ? `right:${(100 - a * 100).toFixed(2)}%` : `left:${(z * 100).toFixed(2)}%`}"`;
@@ -1114,7 +1114,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         <section id="pl" hidden><h2 class="sr">${t("tab.plan")}</h2><section class="ptips" id="tips" tabindex="-1" hidden></section><div class="stack"><section class="card ahead" id="ahead" hidden></section><section class="card apl" id="apl" hidden><div class="chead" id="aplhd"></div><ul class="devs" id="aplin" hidden></ul><div id="house" hidden></div></section><div class="pgrid"><section class="card" id="bat" hidden></section><section class="card" id="bal" hidden></section></div></div></section>
         <section id="au" hidden><h2 class="sr">${t("tab.car")}</h2><div class="stack"><div class="seg wbsel" role="group" id="wbsel" aria-label="${esc(t("wb.pick"))}" hidden></div><section class="card car x vb" id="car" hidden><div id="carx"></div><dialog class="cvs" id="cvs" aria-labelledby="cvst"></dialog><div class="carcols" id="carcols"><div class="sched" id="sched" hidden></div><div class="sched carset" id="carset" hidden></div></div></section><section class="card evlog" id="evlog" hidden></section>`
           + `<section class="card empty" id="noev" hidden><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><h2>${esc(t("car.none.title"))}</h2><p>${esc(t("car.none.text"))}</p>${admin ? `<button type="button" class="btn primary" data-act="goto" data-tab="einstellungen">${uiIcon("gear", 18)}${esc(t("settings"))}</button>` : ""}</section></div></section>
-        <section id="bi" hidden><h2 class="sr">${t("tab.balance")}</h2><div class="per" id="per"></div><div class="stack"><section class="card" id="day" hidden></section><section class="card" id="balance" hidden></section><div id="years" hidden></div><section class="card" id="tariff" hidden></section></div></section>
+        <section id="bi" hidden><h2 class="sr">${t("tab.balance")}</h2><div class="per" id="per"></div><div class="stack"><section class="card" id="day" hidden></section><section class="card" id="balance" hidden></section><div id="years" hidden></div><section class="card" id="tariff" hidden></section><div class="bvw" id="devices" hidden></div></div></section>
         <section id="se" hidden></section>
       </main>
       <nav class="bnav" aria-label="${t("nav.label")}">${links}</nav>
@@ -1236,7 +1236,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
           "tools", "garage", "car", "bike", "bat", "house", "plug"]),
       // The timeline holds positional arrays per PV/consumer: drop it until it is reloaded.
       energy: (id) => this._hist?.consumer_energy?.[id], kwh: (v, digits) => this._kwh(v, digits),
-      onSaved: () => { this._histAt = 0; this._fineAt = 0; this._fine = null; this._balAt = 0; this._hist = null; this._idx = null; this._bal = null; this._balPer = {}; this._tarAt = 0; this._tar = null; this._tarSur = null; },
+      onSaved: () => { this._histAt = 0; this._fineAt = 0; this._fine = null; this._balAt = 0; this._hist = null; this._idx = null; this._bal = null; this._balPer = {}; this._tarAt = 0; this._tar = null; this._tarSur = null; this._devAt = 0; this._dev = null; },
     });
     // Links carry real addresses (open in a new tab works); a plain click stays in the panel.
     for (const el of this.shadowRoot.querySelectorAll("header,.bnav")) {
@@ -1364,8 +1364,10 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       else if (a === "station") { if (b.closest(".sheet") && this._sheetK) (this._sheetTrail ??= []).push(this._sheetK); this._sheetK = b.dataset.k; this._renderSheet(); this.shadowRoot.querySelector(".sheet .sbd").scrollTop = 0; this.shadowRoot.querySelector(".sheet [data-act=close]")?.focus({ preventScroll: true }); }
       else if (a === "editgroup") { this._go(SETTINGS_SEG, pageSeg("loads")); this._settings.openGroup(b.dataset.g); }
       else if (a === "notices") { e.stopPropagation(); this._notices(true); }
-      else if (a === "bview" && this._dwKey()) this._dwOpen(b.dataset.k === "tariff" ? "tariff" : "bilanz");
-      else if (a === "bview") { this._bview = b.dataset.k; this._renderPeriod(); this.shadowRoot.getElementById("bi").scrollIntoView({ block: "start" }); if (this._v2) this.shadowRoot.querySelector(`#bi [data-act=bview]${this._bview === "tariff" ? "" : "[data-k=tariff]"}`)?.focus({ preventScroll: true }); }
+      else if (a === "bview" && this._dwKey()) this._dwOpen(b.dataset.k === "balance" ? "bilanz" : b.dataset.k);
+      else if (a === "bview") { const from = this._bview; this._bview = b.dataset.k; this._renderPeriod(); this.shadowRoot.getElementById("bi").scrollIntoView({ block: "start" }); if (this._v2) this.shadowRoot.querySelector(`#bi [data-act=bview]${this._bview === "balance" ? `[data-k=${from}]` : ""}`)?.focus({ preventScroll: true }); }
+      else if (a === "dc-fine") this._deviceFine(b.dataset.k, b.dataset.on === "1");
+      else if (a === "dc-retry") this._loadDevices();
       else if (a === "tar-tile") { this._tarOpen = this._tarOpen === b.dataset.k ? null : b.dataset.k; this._renderTariff(); this.shadowRoot.querySelector(`#tariff [data-k="${this._tarOpen || b.dataset.k}"]`)?.focus({ preventScroll: true }); }
       else if (a === "tar-month") { this._tarMonth = this._tarMonth === b.dataset.k && !this._v2 ? null : b.dataset.k; this._renderTariff(); this.shadowRoot.querySelector(`#tariff [data-act="tar-month"][data-k="${b.dataset.k}"]`)?.focus({ preventScroll: true }); }
       else if (a === "per") { this._per = b.dataset.k; this._off = 0; this._cal = null; this._renderPeriod(); }
@@ -1396,6 +1398,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     // The calculator of the tariff tab: the figures follow the slider without drawing the card again.
     this.shadowRoot.addEventListener("input", (e) => {
       if (e.target.dataset?.scrub) { scrubSheet(this, e.target); return; } // the point on a window's curve
+      if (e.target.dataset?.dcm) { pickMonth(this, e.target.closest(".dcp"), Number(e.target.value)); return; } // the month in the device check
       if (e.target.dataset?.act !== "tar-sur" || !this._tar) return;
       if (this._v2) { this._tarSur = Number(e.target.value); this._renderTariff(); return; } // there everything follows
       const s = Number(e.target.value), w = calcWords(this._tar, s, (v) => this._money(v)), $ = (id) => this.shadowRoot.getElementById(id);
@@ -1404,6 +1407,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       e.target.setAttribute("aria-valuetext", `${$("tarsurv").textContent}: ${w.text}, ${w.words}`);
       $("tarres").textContent = w.text; $("tarres").className = w.cls; $("tarresw").textContent = w.words;
     }, { signal });
+    this.shadowRoot.addEventListener("pointermove", (e) => hoverMonth(this, e), { signal });
     this.shadowRoot.addEventListener("change", (e) => {
       const s = e.target.closest?.("select[data-bank-fb]");
       if (s) this._bankWS({ fallback: s.value || null }, s.dataset.store);
@@ -2118,6 +2122,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   }
 
   _anomKey(x) {
+    if (x.id === "device_more") return `${x.id}:${x.p.id}`; // lasts for weeks: new only once
     return `${x.id}:${new Date().toDateString()}:${x.p?.name || ""}`;
   }
 
@@ -2157,7 +2162,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     if (an.length) {
       html += `<h4 class="nsec">${esc(t("ntc.anom"))}</h4><div class="chk">${an.map((x) => {
         const { title, text } = tipText(x);
-        return `<article style="--c:var(--warnc)"><span class="tci">${tileIcon(x.id === "long_run" ? guessIcon(x.p?.icon, x.p?.name) : TIP_ICON[x.id] || "dots")}</span><div><h4>${this._noticeLink(this._noticeKey("tip", x), esc(title))}${isNew(fresh.an.includes(x))}</h4><p>${esc(text)}</p></div></article>`;
+        return `<article style="--c:var(--warnc)"><span class="tci">${tileIcon(x.id === "long_run" ? guessIcon(x.p?.icon, x.p?.name) : x.id === "device_more" ? deviceIcon(x.p) : TIP_ICON[x.id] || "dots")}</span><div><h4>${this._noticeLink(this._noticeKey("tip", x), esc(title))}${isNew(fresh.an.includes(x))}</h4><p>${esc(text)}</p></div></article>`;
       }).join("")}</div>`;
     }
     html += `<h4 class="nsec">${esc(t("ntc.events"))}</h4>`
@@ -2240,7 +2245,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     this._syncModal();
     this._map?.setSelected(null);
     this._ribbons?.setSelected(null);
-    if (restore && k) this.shadowRoot.querySelector(`:is(#map,#nwf,#nwu,#ribbons,#today,#day,#balance,#ahead) [data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true });
+    if (restore && k) this.shadowRoot.querySelector(`:is(#map,#nwf,#nwu,#ribbons,#today,#day,#balance,#ahead,#devices) [data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true });
   }
 
   // Phone: pull the sheet down to close it. Starts on the header or on the content when that is scrolled to the top.
@@ -2342,6 +2347,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     }
     for (const id of this._settings.pages) out.push({ group: "pages", label: pageName(t, id), keys: ["sun", "loads", "forecast", "archive"].includes(id) ? [t(`set.find.${id}`)] : [], sub: t("settings"), icon: uiIcon("gear", 17), searchOnly: true, run: () => this._go(SETTINGS_SEG, pageSeg(id)) });
     if (this._hist?.forecast?.load_course) out.push({ group: "pages", label: t("lc.title"), sub: t("tab.plan"), keys: [t("lc.row")], icon: uiIcon("gauge", 17), searchOnly: true, run: open(COURSE_KEY) });
+    if (this._v2 && d?.consumers?.length) out.push({ group: "pages", label: t("dc.title"), sub: t("tab.balance"), keys: [t("dc.find")], icon: tileIcon("plug"), searchOnly: true, run: () => this._go("bilanz", "geraetecheck") });
     const act = (key, icon, run, extra = {}) => out.push({ group: "actions", label: t(`pal.a.${key}`), icon: uiIcon(icon, 17), run, ...extra });
     act("notices", "bell", () => this._notices(true));
     if (document.fullscreenEnabled) act("full", "expand", () => this._toggleFull());
@@ -2371,6 +2377,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const p = x.p || {};
     const own = (k) => (this._station(k) ? k : null);
     if (kind === "event") return /^ba[tl]_/.test(x.id) ? own(this._evStore(x)) : /^(ev_|sched_)/.test(x.id) && x.id !== "ev_foreign" ? own(p.box ? `ev~${p.box}` : "ev") : null;
+    if (x.id === "device_more") return this._v2 ? `dev:${p.id}` : null;
     if (kind === "tip") return x.id === "long_run" ? this._stationBy((s) => s.id && s.id === p.id)?.k || null : x.id === "base_high" || x.id === "usage_high" ? "td:house" : null;
     // The car: its sheet on "Jetzt" when it has one there, else its page ("tab:auto"); an old level always leads to the page.
     if (x.id === "soc_old") return "tab:auto";
@@ -2847,8 +2854,9 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     let hints = []; // explanations: behind the (i) next to the title
     let editG = null; // a group the user may edit: a pen next to its name
     const big = (w, sub) => `<div class="big"><b>${esc(this._fmt(w).split(" ")[0])}</b><span>${esc(this._fmt(w).split(" ")[1] || "")}</span></div>${sub ? `<p class="sub">${esc(sub)}</p>` : ""}`;
-    if (k === COURSE_KEY || k.startsWith("all:") || k.startsWith("ah:") || k.startsWith("td:") || k.startsWith("pt:")) {
-      const x = k === COURSE_KEY ? this._courseSheet() : k.startsWith("all:") ? allSheet(this, k.slice(4)) : k.startsWith("ah:") ? this._aheadSheet(k.slice(3)) : this._periodSheet(k.slice(0, 2), k.slice(3));
+    if (k === COURSE_KEY || k.startsWith("all:") || k.startsWith("ah:") || k.startsWith("td:") || k.startsWith("pt:") || k.startsWith("dev:")) {
+      if (k.startsWith("dev:") && this._devDue()) this._loadDevices();
+      const x = k === COURSE_KEY ? this._courseSheet() : k.startsWith("dev:") ? deviceSheet(this, k.slice(4)) : k.startsWith("all:") ? allSheet(this, k.slice(4)) : k.startsWith("ah:") ? this._aheadSheet(k.slice(3)) : this._periodSheet(k.slice(0, 2), k.slice(3));
       if (!x) { this._closeSheet(false); return; }
       ({ title, ic, col, body } = x);
       body = sheetTabs(this, k) + body;
@@ -2987,7 +2995,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   _sheetNeighbors() {
     const root = this.shadowRoot, k = this._sheetK;
     const keys = [];
-    root.querySelectorAll(":is(#map,#nwf,#nwu,#ribbons,#today,#day,#balance,#ahead) [data-k]").forEach((el) => {
+    root.querySelectorAll(":is(#map,#nwf,#nwu,#ribbons,#today,#day,#balance,#ahead,#devices) [data-k]").forEach((el) => {
       // SVG nodes (the ribbons' view) have no offsetParent, so what shows is told by its boxes; the ribbons themselves are no tile.
       if (el.closest(".sheet") || el.classList.contains("rib") || (el.dataset.act && el.dataset.act !== "ahead") || !el.getClientRects().length) return;
       if (!keys.includes(el.dataset.k)) keys.push(el.dataset.k);
@@ -4910,6 +4918,15 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   _renderPeriod() {
     const box = this.shadowRoot.getElementById("per"), b = this._bal, per = this._per;
     const view = `<div class="seg view" role="group" aria-label="${esc(t("bview.label"))}">${["balance", "tariff"].map((k) => `<button type="button" data-act="bview" data-k="${k}" aria-pressed="${k === this._bview}">${esc(t(`bview.${k}`))}</button>`).join("")}</div>`;
+    if (this._bview === "devices" && !this._v2) this._bview = "balance"; // V2 only
+    this.shadowRoot.getElementById("devices").hidden = this._bview !== "devices";
+    if (this._bview === "devices") {
+      this._put(box, balanceBack());
+      for (const id of ["day", "years", "balance", "tariff"]) this.shadowRoot.getElementById(id).hidden = true;
+      this._put(this.shadowRoot.getElementById("devices"), devicePage(this));
+      if (this._data?.loaded && this._devDue()) this._loadDevices();
+      return;
+    }
     if (this._bview === "tariff") {
       this._put(box, this._v2 ? balanceBack() : view);
       for (const id of ["day", "years", "balance"]) this.shadowRoot.getElementById(id).hidden = true;
@@ -4948,6 +4965,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     this._renderTariff();
     // The row at the end names the comparison's result. Read after the balance, which must not wait for it.
     if (this._v2 && b && !this._balLoading && this._data?.loaded && this._tarDue()) this._loadTariff();
+    else if (this._v2 && b && !this._balLoading && !this._tarLoading && this._data?.loaded && this._devDue()) this._loadDevices();
   }
 
   // The month's or year's own comparison with a dynamic tariff; null without one.
@@ -5515,6 +5533,44 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       this._balLoading = false;
     }
     if (this._tab === "bilanz") this._renderPeriod();
+  }
+
+  // The device check counts whole days: read when the balance is open, again with a new day.
+  _devDue() {
+    const day = (x) => new Date(x - 720000).toDateString(), now = Date.now(), at = this._devAt || 0;
+    return !this._devLoading && !!this._data?.consumers?.length && (this._dev ? day(at) !== day(now) : now - at > 120000);
+  }
+
+  async _loadDevices() {
+    if (this._devLoading || !this._hass) return;
+    this._devLoading = true;
+    this._devAt = Date.now();
+    if (!this._dev) this._showDevices();
+    try {
+      this._dev = await this._hass.callWS({ type: "home_energy_center/devices" });
+    } catch (err) {
+      console.debug("Home Energy Center: device check unavailable", err);
+    } finally {
+      this._devLoading = false;
+    }
+    this._showDevices();
+  }
+
+  // After an answer: the page or its row in the balance, and an open window of a device.
+  _showDevices() {
+    if (this._tab === "bilanz") this._renderPeriod();
+    if (this._sheetK?.startsWith("dev:")) this._renderSheet();
+  }
+
+  // A device's higher use is all right (or no longer).
+  async _deviceFine(id, fine) {
+    const name = this._dev?.devices?.find((x) => x.id === id)?.name || "";
+    try {
+      this._dev = await this._hass.callWS({ type: "home_energy_center/device_fine", device: id, fine });
+    } catch (err) { this._toast(t("car.failed", { e: err?.message || err }), true); return; }
+    this._closeSheet();
+    this._showDevices();
+    if (fine) this._toast(t("dc.fineDone", { name }), false, { label: t("dc.undo"), run: () => this._deviceFine(id, false) });
   }
 
   // The comparison reaches back a year: read when the balance is open, again with a new hour.

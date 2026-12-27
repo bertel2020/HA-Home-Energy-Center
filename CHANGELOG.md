@@ -2,6 +2,16 @@
 
 ## Unveröffentlicht
 
+### Neu
+
+- **V2: Gerätecheck**
+  - Zeigt je Gerät, was es in den letzten 12 Monaten verbraucht und gekostet hat und wie viel es dauernd zieht; die Kosten zählen nur Strom aus dem Netz
+  - Vergleicht die letzten 30 Tage mit denselben Tagen im Vorjahr, ohne Vorjahr mit den 90 Tagen davor; auffällig ist ein Gerät ab 20 % und 10 € mehr im Jahr
+  - Ein auffälliges Gerät meldet sich in der Glocke, als neu nur einmal; das Fenster des Geräts nennt häufige Gründe
+  - „Ist in Ordnung“ schaltet den Hinweis für dieses Gerät ab, bis der Verbrauch noch einmal deutlich steigt
+  - Heizung und Wärmepumpe bekommen kein Urteil, weil dort das Wetter entscheidet
+  - Zu finden in der Bilanz in der Zeile „Geräte“ und über die Suche
+
 ### Geändert
 
 - **V2: Autarkie und Eigenverbrauchsquote heißen überall gleich**

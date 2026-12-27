@@ -264,6 +264,6 @@ class ReportMixin:
         self.events.observe(dt_util.utcnow(), out)
         out["events"] = self.events.recent()
         out["tips"] = recommendations(
-            out, self._history[2] if self._history else None, self._balance[1] if self._balance else None
+            out, self._history[2] if self._history else None, self._balance[1] if self._balance else None, self.devices_high()
         )
         return out
