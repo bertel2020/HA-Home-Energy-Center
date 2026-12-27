@@ -11,7 +11,7 @@ NOW = datetime(2026, 12, 27, 11, 2)
 TODAY, TOMORROW = (lambda h, m=0: datetime(2026, 12, 27, h, m)), (lambda h, m=0: datetime(2026, 12, 28, h, m))
 NAMES = ["Spülmaschine", "Trockner (Keller)", "E-Bike-Lader"]
 FACTS = {
-    "start": {"runs": [{"name": "Spülmaschine", "start": TOMORROW(11), "cost": 0.09, "now_cost": 0.41, "sun": 0.95}]},
+    "start": {"runs": [{"name": "Spülmaschine", "start": TOMORROW(11), "unit": "eur", "cost": 0.09, "now_cost": 0.41, "sun": 0.95}]},
     "now": {"color": "green", "flat": False, "cost": 0.08, "until": TODAY(15), "next": None, "best": (TODAY(11), 0.08), "worst": (TODAY(18), 0.37)},
     "power": {"house": 2700, "mix": {"sun": 0.0, "battery": 0.4, "grid": 0.6}, "car": 7000},
     "top": {"devices": [("Herd", 1400), ("Wärmepumpe", 620), ("Server", None)]},
@@ -90,6 +90,30 @@ def test_start():
     # Two of the same name: both.
     both = say("start", {"runs": [run, {"name": "Spülmaschine", "state": "running"}]})
     assert both.startswith("Gerät 1: Am besten") and "Gerät 2: Spülmaschine läuft schon." in both
+
+
+def test_start_says_by_when_and_in_what_it_counts():
+    """The best start only looks as far as the finish time, and not every appliance counts in money."""
+    run = {"name": "Waschmaschine", "start": NOW, "finish": TODAY(18), "unit": "eur", "cost": 0.77, "now_cost": 0.77, "sun": 0}
+    later = {"start": TOMORROW(2), "cost": 0.38}
+    said = lambda lang="de", **x: say("start", {"runs": [{**run, **x}]}, lang)  # noqa: E731
+    assert said() == "Am besten jetzt, damit alles bis 18 Uhr fertig ist. Das Programm kostet etwa 77 Cent."
+    assert said(later=later).endswith("etwa 77 Cent. Wenn es länger dauern darf: morgen um 2 Uhr sind es nur etwa 38 Cent.")
+    assert said("en", later=later) == (
+        "Best right now, to be done by 6 PM. The programme costs about 77 cents. If it may take longer: tomorrow at 2 AM it is only about 38 cents.")
+    assert said(start=TOMORROW(3), finish=TOMORROW(7)).startswith("Am besten morgen um 3 Uhr, damit alles bis morgen 7 Uhr fertig ist.")
+    # Little to gain by waiting: not worth a sentence.
+    assert "länger" not in said(later={"start": TOMORROW(2), "cost": 0.70})
+    assert "länger" not in said(cost=0.05, later={"start": TOMORROW(2), "cost": 0.02})
+    # For the greenest power: grams; for the most sun: what the grid adds. Never money.
+    green = said(unit="g", cost=364.5, now_cost=364.5, later={"start": TOMORROW(11), "cost": 79.9})
+    assert "etwa 365 Gramm CO₂." in green and "nur etwa 80 Gramm CO₂." in green
+    sun = said(unit="kwh", cost=0.55, now_cost=0.55, later={"start": TOMORROW(10), "cost": 0.28})
+    assert "etwa 0,6 Kilowattstunden aus dem Netz." in sun and "nur etwa 0,3 Kilowattstunden aus dem Netz." in sun
+    assert "365 grams of CO₂" in said("en", unit="g", cost=364.5) and "0.6 kilowatt hours from the grid" in said("en", unit="kwh", cost=0.55)
+    assert not re.search("Cent|Euro", green + sun)
+    # Nothing it could be counted in: only the time.
+    assert said(unit=None, later=later) == "Am besten jetzt, damit alles bis 18 Uhr fertig ist."
 
 
 def test_now():

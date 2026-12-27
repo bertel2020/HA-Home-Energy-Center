@@ -6,6 +6,7 @@
 
 - **V2: Frag dein Haus**
   - Über Assist, den Sprachassistenten von Home Assistant, beantwortet das Haus acht Fragen, zum Beispiel „Wann soll ich die Spülmaschine starten?“, „Wie lange reicht der Akku?“ oder „Was hat der Strom heute gekostet?“
+  - Die Antwort zum Start nennt, bis wann das Gerät fertig ist, und sagt dazu, wenn ein späterer Start deutlich günstiger wäre; je nach Vorrang des Geräts in Geld, Kilowattstunden aus dem Netz oder Gramm CO₂
   - Angeboten wird nur, wofür Werte da sind; versteht Deutsch und Englisch und mehrere Formulierungen
   - Beantwortet nur Fragen und schaltet nichts; braucht keinen KI-Dienst
   - Die Suche im Panel beantwortet dieselben Fragen, auch ohne Assist

@@ -111,3 +111,18 @@ async def test_a_fault_is_said(hass: HomeAssistant, key: str, monkeypatch) -> No
 
     monkeypatch.setattr(entry.runtime_data, "_async_facts", broken)
     assert "weiß ich gerade nicht" in await entry.runtime_data.async_answer(key, "de", "tomorrow" if key == "sun" else None)
+
+
+@pytest.mark.parametrize(("prefer", "co2", "price", "unit"), [
+    ("cheap", None, 0.3, "eur"), ("cheap", None, None, None), ("sun", None, 0.3, "kwh"),
+    ("green", "g/kWh", 0.3, "g"), ("green", "%", 0.3, None), ("green", None, 0.3, "eur")])
+async def test_what_a_run_counts_in(hass: HomeAssistant, monkeypatch, prefer, co2, price, unit) -> None:
+    """The planner's cost is money, grams or kWh, by what the appliance prefers and what is known."""
+    c = (await _setup(hass)).runtime_data
+    now = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+    hours = [now + timedelta(hours=k) for k in range(30)]
+    monkeypatch.setattr(c, "_history", (0, 0, {"hours": [
+        {"t": h.isoformat(), "kind": "forecast", "price": price, "surplus": 0} for h in hours]}))
+    monkeypatch.setattr("custom_components.home_energy_center.coordinator.voice.hourly_co2",
+                        lambda _s: ({h: 300.0 for h in hours}, co2 == "g/kWh") if co2 else ({}, False))
+    assert c._run_unit(prefer, [(now, now + timedelta(hours=2)), (hours[20], hours[22])]) == unit

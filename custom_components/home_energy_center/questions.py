@@ -16,6 +16,8 @@ from typing import Any
 LANGS = ("de", "en")
 KEYS = ("start", "now", "power", "top", "battery", "car", "sun", "cost")
 SOON = timedelta(minutes=10)  # a start this close is "now"
+# What a run is counted in, and what a later start must save to be worth a sentence.
+GAIN = {"eur": 0.05, "kwh": 0.1, "g": 50}
 
 _START_DE = "(starten|anmachen|anschalten|einschalten|anstellen|laufen lassen|laufen)"
 _THE_DE = "[der|die|das|den|dem|mein|meine|meinen|unser|unsere|unseren]"
@@ -209,7 +211,9 @@ T: dict[str, dict[str, str]] = {
     "de": {
         "unknown": "Das weiß ich gerade nicht, die Werte fehlen noch.",
         "unknown_forecast": "Das weiß ich gerade nicht, die Prognose fehlt noch.",
-        "start_now": "Am besten jetzt.", "start_later": "Am besten {when}.",
+        "start_now": "Am besten jetzt{by}.", "start_later": "Am besten {when}{by}.", "done_by": ", damit alles {when} fertig ist",
+        "longer": "Wenn es länger dauern darf: {when} sind es nur etwa {cost}.", "grams": "{x} Gramm CO₂", "grid_kwh": "{x} Kilowattstunden aus dem Netz",
+        "run_kwh": "Das Programm braucht {then}etwa {cost}{instead}.", "run_g": "Das Programm verursacht {then}etwa {cost}{instead}.",
         "run_cost": "Das Programm kostet {then}etwa {cost}{instead}.", "run_sun": "{Then}reicht die Sonne, und das Programm kostet etwa {cost}{instead}.",
         "then": "dann ", "Then": "Dann ", "now_sun": "Die Sonne reicht, das Programm kostet etwa {cost}.", "instead": " statt {cost} jetzt",
         "running": "{name} läuft schon.", "planned": "{name} ist schon eingeplant, Start {when}.",
@@ -242,7 +246,9 @@ T: dict[str, dict[str, str]] = {
     "en": {
         "unknown": "I cannot tell right now, the values are still missing.",
         "unknown_forecast": "I cannot tell right now, the forecast is still missing.",
-        "start_now": "Best right now.", "start_later": "Best {when}.",
+        "start_now": "Best right now{by}.", "start_later": "Best {when}{by}.", "done_by": ", to be done by {when}",
+        "longer": "If it may take longer: {when} it is only about {cost}.", "grams": "{x} grams of CO₂", "grid_kwh": "{x} kilowatt hours from the grid",
+        "run_kwh": "The programme {then}needs about {cost}{instead}.", "run_g": "The programme {then}causes about {cost}{instead}.",
         "run_cost": "The programme {then}costs about {cost}{instead}.", "run_sun": "{Then}the sun is enough, and the programme costs about {cost}{instead}.",
         "then": "then ", "Then": "Then ", "now_sun": "The sun is enough, the programme costs about {cost}.", "instead": " instead of {cost} now",
         "running": "{name} is running already.", "planned": "{name} is planned already, starting {when}.",
@@ -311,6 +317,12 @@ class _Say:
         coin = "Euro" if de else "euro" if whole == 1 else "euros"
         return f"{minus}{whole} {coin}{f' {rest}' if rest else ''}"
 
+    def amount(self, v: float, unit: str) -> str:
+        """What a run takes: money, grid energy or CO₂."""
+        if unit == "eur":
+            return self.money(v)
+        return self("grams", x=self.num(v + 1e-6)) if unit == "g" else self("grid_kwh", x=self.num(v + 1e-6, 1))
+
     def clock(self, at: datetime) -> str:
         """The time alone: "11 Uhr", "11 Uhr 30", "11:30 AM"."""
         if self.lang == "de":
@@ -365,17 +377,28 @@ def _start(s: _Say, f: dict[str, Any]) -> str:
             return s("running", name=x["name"])
         if x.get("planned"):
             return s("planned", name=x["name"], when=s.when(_round(x["planned"], 5)))
-        at = x.get("start")
-        if at is None or x.get("cost") is None:
+        at, unit = x.get("start"), x.get("unit")
+        if at is None:
             return s("unknown_forecast")
-        cost = s.money(x["cost"])
-        sunny = (x.get("sun") or 0) >= 0.85
-        if at - s.now <= SOON:
-            return f"{s('start_now')} {s('now_sun', cost=cost) if sunny else s('run_cost', then='', cost=cost, instead='')}"
-        now_cost = x.get("now_cost")
-        instead = s("instead", cost=s.money(now_cost)) if now_cost is not None and now_cost - x["cost"] >= 0.01 else ""
-        more = s("run_sun", Then=s("Then"), cost=cost, instead=instead) if sunny else s("run_cost", then=s("then"), cost=cost, instead=instead)
-        return f"{s('start_later', when=s.when(_round(at)))} {more}"
+        end = x.get("finish")
+        by = s("done_by", when=s.when(end, "until") if s.lang == "de" else s.by(end)) if end else ""
+        soon = at - s.now <= SOON
+        first = s("start_now", by=by) if soon else s("start_later", when=s.when(_round(at)), by=by)
+        cost, now_cost = x.get("cost"), x.get("now_cost")
+        if unit not in GAIN or cost is None:
+            return first
+        amount, sunny = s.amount(cost, unit), (x.get("sun") or 0) >= 0.85
+        instead = ""
+        if not soon and now_cost is not None and s.amount(now_cost, unit) != amount and now_cost > cost:
+            instead = s("instead", cost=s.amount(now_cost, unit))
+        if sunny and unit == "eur":
+            more = s("now_sun", cost=amount) if soon else s("run_sun", Then=s("Then"), cost=amount, instead=instead)
+        else:
+            more = s({"eur": "run_cost", "kwh": "run_kwh", "g": "run_g"}[unit], then="" if soon else s("then"), cost=amount, instead=instead)
+        later = x.get("later")  # the best start without the finish time
+        if later and cost - later["cost"] >= max(GAIN[unit], 0.2 * abs(cost)):
+            more += " " + s("longer", when=s.when(_round(later["start"])), cost=s.amount(later["cost"], unit))
+        return f"{first} {more}"
 
     if len(runs) < 2:
         return one(runs[0]) if runs else s("unknown")

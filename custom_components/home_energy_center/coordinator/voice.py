@@ -11,7 +11,8 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.trigger import async_initialize_triggers, async_validate_trigger_config
 from homeassistant.util import dt as dt_util
 
-from ..const import CONF_CONSUMERS, CONF_EV_POWER, CONF_GRID_POWER, DOMAIN, NAME
+from ..const import CONF_CONSUMERS, CONF_EV_CO2, CONF_EV_POWER, CONF_GRID_POWER, DOMAIN, NAME
+from ..prices import hourly_co2
 from ..questions import KEYS, LANGS, Question, answer, clean_name, example, match, questions
 from ..roles import all_pv
 from .common import _LOGGER
@@ -179,7 +180,38 @@ class VoiceMixin:
         if job.state == "planned" and job.start_at:
             return {"name": name, "planned": dt_util.as_local(job.start_at)}
         x = await self.async_appliance_preview(eid)
-        return {"name": name, "start": _local(x["start"]), "cost": x.get("cost"), "now_cost": x.get("now_cost"), "sun": x.get("sun")}
+        start, finish = _local(x["start"]), _local(x["finish"])
+        out = {"name": name, "start": start, "finish": finish, "cost": x.get("cost"), "now_cost": x.get("now_cost"), "sun": x.get("sun")}
+        if start is None or finish is None:
+            return out
+        now, runs = dt_util.now(), timedelta(minutes=x["program"]["minutes"])
+        spans = [(now, now + runs), (start, start + runs)]
+        # Without the finish time: is there a better start in the next 24 hours?
+        far = await self.async_appliance_preview(eid, within=24 * 60)
+        later = _local(far["start"])
+        if later and later + runs > finish:
+            spans.append((later, later + runs))
+            out["later"] = {"start": later, "cost": far["cost"]}
+        out["unit"] = self._run_unit(x["prefer"], spans)
+        return out
+
+    def _run_unit(self, prefer: str, spans: list[tuple[datetime, datetime]]) -> str | None:
+        """What the planner's cost of these runs is counted in: "eur", "g" (CO₂) or "kwh" (from the grid).
+
+        None when it is no amount to name: an index in %, or hours without a value.
+        """
+        if prefer == "sun":
+            return "kwh"
+        hist = (self._history[2] if self._history else None) or {}
+        prices = {dt_util.as_utc(datetime.fromisoformat(h["t"])): h.get("price")
+                  for h in hist.get("hours") or [] if h.get("kind") in ("now", "forecast")}
+        hours = [h for h in prices if any(h < b and h + timedelta(hours=1) > a for a, b in spans)]
+        if prefer == "green":
+            co2, grams = hourly_co2(self._state(self.conf.get(CONF_EV_CO2)))
+            known = [h in co2 for h in hours]
+            if any(known):  # hours without one count with the price: nothing to add up
+                return "g" if grams and all(known) else None
+        return "eur" if hours and all(prices[h] is not None for h in hours) else None
 
     def _light_facts(self) -> dict[str, Any]:
         x = self.light
