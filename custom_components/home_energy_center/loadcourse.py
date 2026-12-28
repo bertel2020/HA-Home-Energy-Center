@@ -23,6 +23,7 @@ TYPE_WINDOW = 28
 TYPE_DAYS = 7
 MIN_TYPE_DAYS = 3
 KEEP = timedelta(days=400)
+LOOK_BACK = 120  # so far back the normal days before a long absence are looked for
 NEED = 14  # compared days one rating takes
 GOOD, FAIR = 10, 20  # up to this many percent beside the forecast; above, it is poor
 BAND_DAYS = 21  # days the band of the forecast is learnt from
@@ -30,24 +31,27 @@ BAND_OUT = 0.1  # share of them left out on each side: about 8 of 10 days lie wi
 HIT_PCT = 10  # a day this close counts as a hit
 
 
-def plain_days(today: date) -> list[date]:
-    """The days of the plain load profile: the last PROFILE_DAYS before today."""
-    return [today - timedelta(days=k) for k in range(1, PROFILE_DAYS + 1)]
+def plain_days(today: date, away: Collection[date] = ()) -> list[date]:
+    """The days of the plain load profile: the last PROFILE_DAYS before today. Days on which nobody was at home
+    (``away``) are no normal ones: the days before them take their place."""
+    days = [d for k in range(1, LOOK_BACK + 1) if (d := today - timedelta(days=k)) not in away][:PROFILE_DAYS]
+    return days if len(days) == PROFILE_DAYS else [today - timedelta(days=k) for k in range(1, PROFILE_DAYS + 1)]
 
 
 def profile_days(today: date, workday: dict[date, bool], have: Collection[date],
-                 by_kind: bool = True) -> dict[date, list[date]]:
+                 by_kind: bool = True, away: Collection[date] = ()) -> dict[date, list[date]]:
     """Which earlier days make the load profile of today and of tomorrow.
 
     ``workday``: True for a workday, False for a weekend day or holiday. A day takes the most recent days
     of its kind that have data (``have``); with too few of them, or without ``by_kind`` (see ``LoadCourse.pick``), it takes the plain last days.
+    Days in ``away`` count for neither.
     """
     out: dict[date, list[date]] = {}
     for day in (today, today + timedelta(days=1)):
         kind = workday.get(day)
         same = [d for k in range(1, TYPE_WINDOW + 1)
-                if (d := today - timedelta(days=k)) in have and kind is not None and workday.get(d) == kind]
-        out[day] = same[:TYPE_DAYS] if by_kind and len(same) >= MIN_TYPE_DAYS else plain_days(today)
+                if (d := today - timedelta(days=k)) in have and d not in away and kind is not None and workday.get(d) == kind]
+        out[day] = same[:TYPE_DAYS] if by_kind and len(same) >= MIN_TYPE_DAYS else plain_days(today, away)
     return out
 
 
@@ -98,6 +102,13 @@ class LoadCourse:
 
     def measure(self, day: date, kwh: float) -> None:
         self.kwh[day.isoformat()] = round(kwh, 2)
+
+    def forget(self, days: Collection[date]) -> bool:
+        """Drop the days on which nobody was at home: they say nothing about the forecast. True: something changed."""
+        old = [(part, k) for part in (self.kwh, self.said, self.calc) for d in days if (k := d.isoformat()) in part]
+        for part, k in old:
+            del part[k]
+        return bool(old)
 
     def expect(self, day: date, kwh: float, plain_kwh: float, now: date) -> bool:
         """Note the forecast for a day still ahead; the last one before it begins stands."""

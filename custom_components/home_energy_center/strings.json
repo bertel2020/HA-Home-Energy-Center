@@ -473,6 +473,21 @@
     "push_base": {
       "message": "About {w} W at night, usually about {usual} W."
     },
+    "push_odd_title": {
+      "message": "Something is running in the empty house"
+    },
+    "push_odd": {
+      "message": "{name} has been drawing {w} for {hours} hours."
+    },
+    "push_odd_one": {
+      "message": "{name} has been drawing {w} for an hour."
+    },
+    "push_odd_any": {
+      "message": "For {hours} hours it has needed {w} more than usual when nobody is at home."
+    },
+    "push_odd_any_one": {
+      "message": "For an hour it has needed {w} more than usual when nobody is at home."
+    },
     "push_many_title": {
       "message": "{n} notices from the night"
     },

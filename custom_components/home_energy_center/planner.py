@@ -624,19 +624,22 @@ def soc_for_km(km: float, capacity_kwh: float | None, consumption: float | None)
 
 
 def next_appointment(now: datetime, week: list[Any] | None, days: dict[str, Any] | None, tz: Any,
-                     calendar: list[dict[str, Any]] | None = None) -> dict[str, Any] | None:
+                     calendar: list[dict[str, Any]] | None = None,
+                     rest: tuple[datetime, datetime] | None = None) -> dict[str, Any] | None:
     """The next time the car has to be ready, from the weekly plan and the dates that differ from it.
 
     ``week`` holds one entry per weekday (Monday first), each None or {"t": "HH:MM", "goal", "unit"}.
     ``days`` maps a date ("YYYY-MM-DD", local) to an entry like the week's; such a date replaces the weekly
     entry of its day. An entry with "off" is no departure: a time and goal in it are only kept for later.
     ``calendar`` holds departures read from a calendar: {"at": datetime, "goal", "unit", "title"}; the
-    earliest of all wins.
+    earliest of all wins. ``rest``: nobody is at home between these times, the departures in between are left out.
     Returns {"at": datetime, "goal", "unit", "source"} with source "week", "once" or "calendar", or None.
     """
     local = now.astimezone(tz)
     days = days or {}
-    last = max([local.date() + timedelta(days=WEEKDAYS)] + [d for d in (_date(k) for k in days) if d])
+    resting = lambda at: rest is not None and rest[0] < at < rest[1]  # noqa: E731
+    horizon = max(local.date(), rest[1].astimezone(tz).date() if rest else local.date()) + timedelta(days=WEEKDAYS)
+    last = max([horizon] + [d for d in (_date(k) for k in days) if d])
     cands: list[dict[str, Any]] = []
     day = local.date()
     while day <= last:
@@ -644,7 +647,7 @@ def next_appointment(now: datetime, week: list[Any] | None, days: dict[str, Any]
         if own is not None:
             entry, source = own, "once"
         else:
-            entry = week[day.weekday()] if week and len(week) == WEEKDAYS and day <= local.date() + timedelta(days=WEEKDAYS) else None
+            entry = week[day.weekday()] if week and len(week) == WEEKDAYS and day <= horizon else None
             source = "week"
         day_ = day
         day += timedelta(days=1)
@@ -655,14 +658,24 @@ def next_appointment(now: datetime, week: list[Any] | None, days: dict[str, Any]
         except (ValueError, AttributeError):
             continue
         at = datetime(day_.year, day_.month, day_.day, hh, mm, tzinfo=tz)
-        if at > now:
+        if at > now and not resting(at):
             cands.append({"at": at, "goal": entry.get("goal"), "unit": entry.get("unit") or "%", "source": source})
             break  # days are in order: the first one ahead is the next
     for ev in calendar or []:
-        if ev["at"] > now:
+        if ev["at"] > now and not resting(ev["at"]):
             cands.append({"at": ev["at"], "goal": ev.get("goal"), "unit": ev.get("unit") or "%", "source": "calendar",
                           "title": ev.get("title")})
     return min(cands, key=lambda c: c["at"]) if cands else None
+
+
+def resting_departures(now: datetime, week: list[Any] | None, days: dict[str, Any] | None, tz: Any,
+                       calendar: list[dict[str, Any]] | None, rest: tuple[datetime, datetime]) -> tuple[int, datetime | None]:
+    """How many departures rest between two times, and when the first one after them is."""
+    n, t = 0, max(now, rest[0])
+    while (a := next_appointment(t, week, days, tz, calendar)) and a["at"] < rest[1] and n < 400:
+        n, t = n + 1, a["at"]
+    after = next_appointment(rest[1] - timedelta(seconds=1), week, days, tz, calendar)
+    return n, after["at"] if after else None
 
 
 # A number with its separators ("80,5 %", "1.200 km", "312,4 km"), never the tail of a longer one.

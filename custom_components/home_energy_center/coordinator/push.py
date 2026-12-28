@@ -62,6 +62,11 @@ FALLBACK = {
     "push_use": "{kwh} kWh so far today, usually about {usual} kWh by this time.",
     "push_base_title": "Higher standby load than usual",
     "push_base": "About {w} W at night, usually about {usual} W.",
+    "push_odd_title": "Something is running in the empty house",
+    "push_odd": "{name} has been drawing {w} for {hours} hours.",
+    "push_odd_one": "{name} has been drawing {w} for an hour.",
+    "push_odd_any": "For {hours} hours it has needed {w} more than usual when nobody is at home.",
+    "push_odd_any_one": "For an hour it has needed {w} more than usual when nobody is at home.",
     "push_many_title": "{n} notices from the night",
     "push_test_title": "Test: notices on the phone",
     "push_test": "This is how the notices of the Home Energy Center arrive.",
@@ -117,6 +122,9 @@ class PushMixin:
                     "wallbox": box.name if box.box_id else None, "idle": box.inputs is None or (box.inputs.ev or 0.0) < CHARGING_W}))
         if since.lasts("fault:grid", now, self._push_no_meter(), METER_FOR):
             out.append(News("fault:grid", "meter", BASE))
+        if odd := self.away_odd():
+            out.append(News(f"away:{odd['id'] or 'house'}:{dt_util.now().date().isoformat()}", "odd", f"{BASE}/abwesend", {
+                "name": odd["name"], "w": odd["w"], "hours": max(1, int((now - datetime.fromisoformat(odd["from"])).total_seconds() // 3600))}))
         out += self._push_tips()
         return out
 
@@ -125,12 +133,14 @@ class PushMixin:
 
     def _push_tips(self) -> list[News]:
         """What the panel calls unusual, from the timeline and the daily checks."""
-        inp, out = self.inputs, []
+        inp, out, odd = self.inputs, [], self.away_odd() or {}
         consumers = [{"id": e, "name": self.label_of(e), "w": inp.consumers.get(e) if inp else None} for e in self.conf.get(CONF_CONSUMERS, [])]
         history = {"anomalies": self._history[2].get("anomalies")} if self._history else None
         used = None
         for tip in recommendations({"consumers": consumers}, history, None, self.devices_high(), self.prepay_short()):
             p = tip["p"]
+            if tip["id"] == "long_run" and p["id"] == odd.get("id"):
+                continue  # told as what runs in the empty house
             if tip["id"] == "long_run":
                 out.append(News(f"run:{p['id']}", "run", f"{BASE}/geraet/{p['id']}", p))
             elif tip["id"] == "device_more":
@@ -294,6 +304,10 @@ class _Words:
             message = text("push_fault_idle" if p["idle"] else "push_fault")
         elif n.text == "meter":
             title, message = text("push_meter_title"), text("push_meter")
+        elif n.text == "odd":
+            title, one = text("push_odd_title"), "_one" if p["hours"] < 2 else ""
+            w = f"{self._num(p['w'] / 1000, 1)} kW" if p["w"] >= 1000 else f"{self._num(p['w'])} W"
+            message = text(f"push_odd{'' if p['name'] else '_any'}{one}", name=p["name"], w=w, hours=p["hours"])
         elif n.text == "run":
             title = text("push_run_title", name=p["name"], hours=p["hours"])
             message = text("push_run", usual=p["usual"]) if p["usual"] >= 2 else text("push_run_short")

@@ -22,7 +22,7 @@ from homeassistant.util import dt as dt_util
 
 from ..const import CONF_BALCONIES, CONF_BATTERIES, CONF_WALLBOXES
 from ..const import (
-    CONF_GRID_CURRENT, CONF_GRID_THROTTLE,
+    CONF_AWAY_ENTITY, CONF_GRID_CURRENT, CONF_GRID_THROTTLE,
     BALCONY_SETTINGS, BATTERY_SETTINGS, CONF_EV_CAR_PLUGGED, CONF_EV_CONNECTED, CONF_EV_MODE_ENTITY, CONF_EV_TARGET, CONF_EV_CAR_LIMIT,
     CONF_EV_CURRENT, CONF_EV_ENABLE, CONF_EV_ENABLED_STATE, CONF_EV_FAULT, CONF_EV_STATUS, CONF_EV_CONSUMPTION_ENTITY, CONF_EV_SOC_MORE,
     CONF_EV_PHASE_SWITCH, SCHEDULE_STORE_VERSION, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS,
@@ -46,6 +46,7 @@ from ..rates import Tariffs
 from ..roles import all_pv, bank_power, bank_pv, homes, plants
 from ..spot import SpotHistory
 from ..model import Cell, Inputs, Snapshot, compute, cost_rate
+from .away import AwayMixin
 from .appliances import ApplianceMixin
 from .balcony import BalconyMixin
 from .base import BaseMixin
@@ -96,6 +97,7 @@ class HomeEnergyCenterCoordinator(
     DeviceCheckMixin,
     PrepayMixin,
     PushMixin,
+    AwayMixin,
     DataUpdateCoordinator[Snapshot],
 ):
     """Recalculate on state changes of mapped entities, never by polling."""
@@ -129,6 +131,7 @@ class HomeEnergyCenterCoordinator(
         self._light_init()
         self._cheap_init()
         self._push_init()
+        self._away_init()
         self._voice_init()
         self._sustained: dict[str, list[float]] = {}
         self._balance: tuple[Any, dict[str, Any]] | None = None  # (day and hour it counts up to, result)
@@ -178,6 +181,8 @@ class HomeEnergyCenterCoordinator(
             "device_fine": {},
             # What is paid to the supplier each month, and when its year begins (prepay.py); None: not entered, no check.
             "prepay": None,
+            # Nobody at home: the period by hand, the running and the last one, and the earlier ones (away.py).
+            "away": {},
         }
         # The first wallbox's memory: the coordinator is that wallbox (further ones: box.Wallbox).
         init_car_state(self, hass)
@@ -237,7 +242,7 @@ class HomeEnergyCenterCoordinator(
                c.get(CONF_BALCONY_FAULT), c.get(CONF_BALCONY_TEMP), c.get(CONF_BATTERY_LOCK), c.get(CONF_BATTERY_GRID_CHARGE)]
         ids += c.get(CONF_SWITCHED) or []
         ids += c.get(CONF_GRID_CURRENT) or []
-        ids.append(c.get(CONF_GRID_THROTTLE))
+        ids += [c.get(CONF_GRID_THROTTLE), c.get(CONF_AWAY_ENTITY)]
         ids += c.get(CONF_EV_SOC_MORE) or []
         ids += [c.get(ent) for _, ent, _ in (*BATTERY_SETTINGS, *BALCONY_SETTINGS)] + [c.get(CONF_FEED_IN_ENTITY)]
         ids += all_pv(c) + c.get(CONF_CONSUMERS, [])
@@ -364,6 +369,7 @@ class HomeEnergyCenterCoordinator(
         if self._counters_shown is None or time.monotonic() - self._counters_shown >= COUNTERS_SHOW_S:
             self._counters_shown = time.monotonic()
             async_dispatcher_send(self.hass, f"{SIGNAL_COUNTERS}_{self.config_entry.entry_id}")
+        self._check_away()
         self._report()
         self._check_devices()
         self._check_prepay()

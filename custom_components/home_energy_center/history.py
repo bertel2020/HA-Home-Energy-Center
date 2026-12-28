@@ -28,7 +28,7 @@ from .const import (
     CONF_BATTERY_SOC_LIMIT,
     CONF_BALCONY_CAPACITY, CONF_BALCONY_EFFICIENCY, CONF_BALCONY_FORECAST_IN, CONF_BALCONY_INVERT, CONF_BALCONY_MAX_DISCHARGE, CONF_BALCONY_MAX_SOC, CONF_BALCONY_PV, CONF_BALCONY_RESERVE, CONF_BALCONY_SOC,
     CONF_BATTERY_CAPACITY, CONF_BATTERY_EFFICIENCY, CONF_BATTERY_MAX_DISCHARGE, CONF_BATTERY_RESERVE, DEFAULT_BATTERY_RESERVE, CONF_BATTERY_INVERT, CONF_BATTERY_POWER, CONF_BATTERY_SOC, CONF_CONSUMERS, CONF_CONSUMER_METERS, CONF_EV_POWER,
-    CONF_EV_ENERGY, CONF_EV_SOC, CONF_EV_WEATHER, CONF_OUTDOOR_TEMP, CONF_FORECAST_SOURCES, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE_ENTITY,
+    CONF_EV_ENERGY, CONF_EV_SOC, CONF_EV_WEATHER, CONF_HP_DEVICE, CONF_OUTDOOR_TEMP, CONF_FORECAST_SOURCES, CONF_GRID_INVERT, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PRICE_ENTITY,
     CONF_GRID_EXPORT_ENERGY, CONF_GRID_IMPORT_ENERGY, CONF_PV_EXTRAS,
     CONF_BALCONY_CHARGE_ENERGY, CONF_BALCONY_DISCHARGE_ENERGY, CONF_BATTERY_CHARGE_ENERGY, CONF_BATTERY_DISCHARGE_ENERGY, CONF_PV_POWER, CONF_DYN_PRICE_ENTITY, CONF_DYN_SURCHARGE, DEFAULT_DYN_SURCHARGE_CT, PRICE_UNITS, CONF_DYN_VAT, DEFAULT_DYN_VAT,
 )
@@ -322,6 +322,8 @@ def build_timeline(
     more: dict[str, dict[str, Any]] | None = None,
     load_log: LoadLog | None = None,
     by_kind: dict[date, bool] | None = None,
+    away: Collection[date] = (),
+    empty: Callable[[datetime], bool] | None = None,
 ) -> dict[str, Any]:
     """Assemble yesterday, today and tomorrow hour by hour.
 
@@ -352,7 +354,8 @@ def build_timeline(
     for any other day, the plain last days. ``workday`` only
     names the kind of day in the result. ``more``: what is known of the further storages by their id
     ("soc", and "fc" and "first" as ``bank_fc`` and ``bank_first``, or "hold" and "charge" as ``bat_hold``
-    and ``bat_charge``). Storages of one kind run side by side (see ``planner.simulate_pool``).
+    and ``bat_charge``). ``away``: earlier days on which nobody was at home, no profile takes them; ``empty``: whether
+    nobody will be in an hour to come, which then needs only what the empty house does. Storages of one kind run side by side (see ``planner.simulate_pool``).
     """
     today = now.astimezone(tz).replace(hour=0, minute=0, second=0, microsecond=0)
     yesterday = (today - timedelta(days=1)).replace(tzinfo=tz)
@@ -365,10 +368,11 @@ def build_timeline(
     # Snapshots for every finished hour of the profile window plus the timeline's past: ``past`` for
     # what is added up (counters first), ``shape`` for profiles, standby load and anomalies (powers first).
     profile_start = today - timedelta(days=PROFILE_DAYS)
-    plain = plain_days(today.date())
+    plain = plain_days(today.date(), away)
     used = {d for days in (profiles or {}).values() for d in days} | set(plain)
     if workday is not None:  # the check of the last days needs the days before them
         used |= {today.date() - timedelta(days=k) for k in range(1, TYPE_WINDOW + HIT_DAYS + 1)}
+    used -= set(away)
     first = min(used)
     window_start = min(profile_start, datetime(first.year, first.month, first.day, tzinfo=tz))
     past: dict[datetime, tuple[Inputs, Snapshot]] = {}
@@ -414,6 +418,8 @@ def build_timeline(
         return out
 
     prof_plain = merged(plain)
+    hp = conf.get(CONF_HP_DEVICE) if conf.get(CONF_HP_DEVICE) in cons_ids else None
+    house_empty = _empty_house(prof_plain, [daily.get(d, {}) for d in plain], cons_ids.index(hp) if hp else None)
     hits = load_hits({d: {h: q["load"] / q["n"] for h, q in hours.items()} for d, hours in daily.items()},
                      workday, today.date(), load_log, by_kind) if workday is not None else None
     profs = {day: merged(days) for day, days in (profiles or {}).items()}
@@ -448,6 +454,23 @@ def build_timeline(
             future.append((t, None, None, None))
             continue
         planned = [e for e, days in run_days.items() if day in days]
+        if empty is not None and p and house_empty and empty(t):
+            # Nobody is at home: what always runs, and the heat pump as usual.
+            heat = p["cons"][cons_ids.index(hp)] / p["n"] * factors.get(day, 1.0) if hp else 0.0
+            other = max(0.0, p["load"] / p["n"] - (p["cons"][cons_ids.index(hp)] / p["n"] if hp else 0.0))
+            part = min(1.0, house_empty["w"] / other) if other > 0 else 0.0
+            load = other * part + heat
+            cons = {e: heat if e == hp else p["cons"][i] / p["n"] * part for i, e in enumerate(cons_ids)}
+            if add_runs and planned:
+                extra[t] = sum((appliances or {})[e].get(t, 0.0) for e in planned)
+                load += extra[t]
+                for e in planned:
+                    if e in cons:
+                        cons[e] = (appliances or {})[e].get(t, 0.0)
+            if day == today.date() + timedelta(days=1):
+                said.append((load, load))
+            future.append((t, load, fc or 0.0, cons))
+            continue
         usual = sum(p["app"].get(e, 0.0) for e in planned) / p["n"] if p else 0.0
         load = max(0.0, p["load"] / p["n"] - usual) * factors.get(day, 1.0) if p else 0.0
         cons = {e: (p["cons"][i] / p["n"] if p else 0.0) for i, e in enumerate(cons_ids)}
@@ -654,7 +677,8 @@ def build_timeline(
     if outlook is not None:
         outlook["car"] = _car_note(hours, car_at, alone, tz)
     result = {
-        "anomalies": _anomalies(shape, cons_ids, today, current, tz),
+        "anomalies": _anomalies(shape, cons_ids, today, current, tz, away),
+        "empty": house_empty,
         "battery_outlook": outlook,
         "bank_outlook": _battery_outlook(hours, today, tz, float(conf.get(CONF_BALCONY_RESERVE, DEFAULT_BATTERY_RESERVE)), "bank_soc") if run_bank else None,
         **({"outlooks": {k: _battery_outlook([{**h, "soc": (h.get("store_socs") or {}).get(k)} for h in hours], today, tz,
@@ -784,6 +808,7 @@ def device_runs(ahead: list[tuple[dict[str, Any], float]], devices: list[dict[st
 
 def _anomalies(
     past: dict[datetime, tuple[Inputs, Snapshot]], cons_ids: list[str], today: datetime, current: datetime, tz: tzinfo,
+    away: Collection[date] = (),
 ) -> dict[str, Any]:
     """Today against the earlier days: standby load, energy so far and consumers that keep running.
 
@@ -791,7 +816,7 @@ def _anomalies(
     """
     utc = dt_util.UTC
     t0 = today.astimezone(utc)
-    days = [(today - timedelta(days=k)).replace(tzinfo=tz) for k in range(1, PROFILE_DAYS + 1)]
+    days = [datetime(d.year, d.month, d.day, tzinfo=tz) for d in plain_days(today.date(), away)]
 
     def house(t: datetime) -> float | None:
         snap = past.get(t, (None, None))[1]
@@ -845,6 +870,21 @@ def _anomalies(
         if n and len(longest) >= MIN_DAYS and n > max(longest) and max(longest) < 20:  # always-on devices aside
             runs.append({"i": i, "id": e, "hours": n, "usual_h": max(longest)})
     return {"base_load": base, "usage": usage, "runs": runs}
+
+
+def _empty_house(prof: dict[int, dict[str, Any]], days: list[dict[int, dict[str, Any]]], hp: int | None) -> dict[str, float] | None:
+    """What the house needs with nobody in it, without the car: its usual lowest hour of the night (W, without the
+    heat pump), that over a day with the heat pump as usual (kWh), and a normal day (kWh). None without enough days."""
+    lows = []
+    for hours in days:
+        night = [q["load"] / q["n"] - (q["cons"][hp] / q["n"] if hp is not None else 0.0) for h, q in hours.items() if h < 5]
+        if len(night) >= 3:
+            lows.append(max(0.0, min(night)))
+    if len(lows) < MIN_DAYS or len(prof) < 20:
+        return None
+    w = sorted(lows)[len(lows) // 2]
+    heat = sum(q["cons"][hp] / q["n"] for q in prof.values()) if hp is not None else 0.0
+    return {"w": round(w, 1), "day_kwh": round((w * 24 + heat) / 1000, 2), "usual_kwh": round(sum(q["load"] / q["n"] for q in prof.values()) / 1000, 2)}
 
 
 def _alone(s: Store, hours: list[tuple[float, float]], **more: Any) -> list[tuple[float, float]]:
@@ -1605,6 +1645,12 @@ async def async_consumer_energy(hass: HomeAssistant, coordinator: Any, now: date
     return out
 
 
+def _away_days(coordinator: Any, ahead: bool = False) -> set[date]:
+    """The days on which nobody was at home (``ahead``: or will be)."""
+    days = getattr(coordinator, "away_days", None)
+    return days(ahead) if days else set()
+
+
 async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, Any]:
     """Collect statistics and forecast, then build the timeline."""
     conf = coordinator.conf
@@ -1613,7 +1659,9 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     if "recorder" not in hass.config.components:
         return {"available": False, "reason": "recorder"}
     today = dt_util.start_of_local_day(now)
-    start = min(today - timedelta(days=max(PROFILE_DAYS, TYPE_WINDOW + HIT_DAYS)), today - timedelta(days=1))
+    away, empty = _away_days(coordinator), coordinator.empty_at()
+    oldest = min(plain_days(today.astimezone(tz).date(), away))  # further back after a long absence
+    start = min(today - timedelta(days=max(PROFILE_DAYS, TYPE_WINDOW + HIT_DAYS)), _midnight(oldest, tz))
     other = {*_store_socs(conf), conf.get(CONF_EV_SOC), conf.get(CONF_PRICE_ENTITY), conf.get(CONF_DYN_PRICE_ENTITY), *ev_socs(conf)} - {None}
     runs = coordinator.appliance_runs()
     power = set(_power_ids(conf)) | {conf.get(CONF_HOUSE_POWER)} - {None}
@@ -1640,7 +1688,7 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     workday = await coordinator.async_workdays([day0 + timedelta(days=k) for k in range(-2 * TYPE_WINDOW - HIT_DAYS - 1, 2)])
     pick, by_kind = _pick_days(coordinator, day0, workday)
     profiles = profile_days(day0, workday, days_with_data(means.get(conf.get(CONF_GRID_POWER) or ""), tz),
-                            pick is None or pick["by_kind"])
+                            pick is None or pick["by_kind"], away)
     shift = await async_temperature_shift(hass, coordinator, means, now, tz, profiles)
     args = (coordinator.settings(), means, forecast, now, tz, price_at, coordinator.feed_in_function(), soc_now, bank_soc_now,
             bank_fc, snow, shift, coordinator.cars_sun(), coordinator.bat_first(),
@@ -1649,13 +1697,13 @@ async def async_get_history(hass: HomeAssistant, coordinator: Any) -> dict[str, 
     more = coordinator.stores_ahead()
     result = build_timeline(*args, appliances=runs, bat_hold=bat_hold, bat_charge=bat_charge,
                             bank_first=coordinator.bank_first(), profiles=profiles, workday=workday, more=more,
-                            load_log=getattr(coordinator, "load_log", None), by_kind=by_kind)
+                            load_log=getattr(coordinator, "load_log", None), by_kind=by_kind, away=away, empty=empty)
     result["forecast"]["profile_pick"] = pick
     if runs:
         # The sun the car and the appliances plan with stays the sun before any appliance run:
         # the car comes first, and each appliance takes its share of it while it plans.
         plain = {h["t"]: h for h in build_timeline(*args, appliances=runs, add_runs=False, bat_hold=bat_hold, bat_charge=bat_charge,
-                                                bank_first=coordinator.bank_first(), profiles=profiles, more=more)["hours"]}
+                                                bank_first=coordinator.bank_first(), profiles=profiles, more=more, away=away, empty=empty)["hours"]}
         for h in result["hours"]:
             for key in ("surplus", "spare"):
                 if key in h and key in plain.get(h["t"], {}):
@@ -1779,12 +1827,14 @@ async def async_load_course(hass: HomeAssistant, coordinator: Any, means: dict[s
         # Without an hourly weather forecast the temperature moves nothing, so it must not here either.
         weather = str(coordinator.conf.get(CONF_EV_WEATHER) or "").startswith("weather.")
         changed = course.use(_temperature_source(coordinator.conf) if weather else None)
+        away = _away_days(coordinator)
         changed = course.prune(today) or changed
+        changed = course.forget(away) or changed
         recent = today - timedelta(days=TYPE_WINDOW + HIT_DAYS)  # from here on in ``means``
         found: dict[date, float | None] = {}
         old: list[date] = []
         for day in (today - timedelta(days=k) for k in range(1, LEARN_WINDOW.days + 1)):
-            if (key := day.isoformat()) in course.kwh or day in course.gone:
+            if (key := day.isoformat()) in course.kwh or day in course.gone or day in away:
                 continue
             if key in known:
                 found[day] = known[key][1]
@@ -1801,7 +1851,7 @@ async def async_load_course(hass: HomeAssistant, coordinator: Any, means: dict[s
             if kwh is not None:
                 course.measure(day, kwh)
                 changed = True
-        if tomorrow:
+        if tomorrow and today + timedelta(days=1) not in _away_days(coordinator, ahead=True):
             changed = course.expect(today + timedelta(days=1), tomorrow["kwh"], tomorrow["plain_kwh"], today) or changed
         todo, kept = course.open_days(today), len(course.calc)
         # Each open day is set against the days before it, and so are the days its pick compares.
@@ -1840,11 +1890,14 @@ async def async_temperature_shift(hass: HomeAssistant, coordinator: Any, means: 
         return _house_kwh(conf, means, day, tz)
 
     def unknown(first: int, last: int) -> list[date]:
-        return [d for d in (today - timedelta(days=k) for k in range(first, last + 1)) if d.isoformat() not in log.rows and d not in log.gone]
+        return [d for d in (today - timedelta(days=k) for k in range(first, last + 1)) if d.isoformat() not in log.rows and d not in log.gone and d not in away]
 
-    profile = plain_days(today)
+    away = _away_days(coordinator)
+    profile = plain_days(today, away)
     try:
         changed = log.prune(today)
+        for d in away:  # nobody was at home: it says nothing about the heating
+            changed = log.rows.pop(d.isoformat(), None) is not None or changed
         # Every day a load profile may take, so each can be set against its own days.
         new = {d: kwh for d in unknown(1, TYPE_WINDOW) if (kwh := house_kwh(d, means)) is not None}
         if sensor and (old := unknown(TYPE_WINDOW + 1, LEARN_WINDOW.days)):

@@ -170,6 +170,13 @@ const takeDraft = () => {
 };
 const READS = { ev_connected: [plugState, "plug"], ev_car_plugged: [plugState, "plug"], ev_enabled_state: [onOff, "en"] };
 
+// What kind of source for the absence an entity is, as in away.py.
+const awayKind = (id, st) => {
+  if (String(id).startsWith("zone.") && id !== "zone.home") return undefined;
+  const kind = { calendar: "cal", input_boolean: "sw", switch: "sw", binary_sensor: "sw", alarm_control_panel: "al", person: "per", device_tracker: "per", group: "per", zone: "per" }[String(id || "").split(".")[0]];
+  return kind === "per" && ["on", "off"].includes(st?.state) ? "sw" : kind;
+};
+
 // Which entities a picker offers.
 const KINDS = {
   power: (id, st) => id.startsWith("sensor.") && POWER_UNITS.includes(unitOf(st)) && !own(id),
@@ -188,6 +195,8 @@ const KINDS = {
   workday: (id) => id.startsWith("binary_sensor.") && !own(id) && (!registry?.[id]?.platform || registry[id].platform === "workday"),
   // §14a: the grid operator's signal (on: throttled).
   signal: (id) => /^(binary_sensor|input_boolean|switch)\./.test(id) && !own(id),
+  // Whether somebody is at home: a calendar, a switch or helper, an alarm panel, persons.
+  away: (id, st) => !!awayKind(id, st) && !own(id),
   meter: (id, st) => id.startsWith("sensor.") && ["Wh", "kWh", "MWh"].includes(unitOf(st)) && String(st.attributes.state_class || "").startsWith("total") && !own(id),
   // Plugged in: a binary sensor, or the wallbox status as text (A to F, "charging", ...).
   plug: (id, st) => (id.startsWith("binary_sensor.") && !own(id)) || textSensor(id, st),
@@ -233,13 +242,14 @@ const KINDS = {
 // start: without this tile the section is empty, so it asks to be added like a PV system does.
 // Labels and help texts come from i18n.js: set.sec.<id>, set.f.<key>, set.h.<key> (help: true).
 export const SECTIONS = [
-  { id: "grid", color: "grid", groups: ["meas", "limits"], tiles: [
+  { id: "grid", color: "grid", groups: ["meas", "limits", "more"], tiles: [
     { id: "grid", grp: "meas", icon: "grid", keys: ["grid_power", "grid_invert", "stale_minutes"] },
     { id: "house", grp: "meas", icon: "house", keys: ["house_power"], opt: true },
     { id: "import", grp: "meas", ui: "balance", keys: ["grid_import_energy"] },
     { id: "export", grp: "meas", ui: "balance", keys: ["grid_export_energy"] },
     { id: "limit", grp: "limits", ui: "gauge", keys: ["grid_limit_kw", "grid_current", "grid_fuse_a"], opt: true, any: true },
     { id: "throttle", grp: "limits", ui: "power", keys: ["grid_throttle", "grid_throttle_kw"], opt: true },
+    { id: "away", grp: "more", ui: "bag", keys: ["away_entity", "away_word", "away_after"], opt: true },
   ], fields: [
     { k: "grid_power", kind: "power", req: true, help: true },
     { k: "grid_invert", t: "bool", help: true, sign: "grid_power" },
@@ -251,6 +261,10 @@ export const SECTIONS = [
     { k: "grid_fuse_a", t: "num", unit: "A", min: 1, max: 80, step: 1, needs: "grid_current", help: true },
     { k: "grid_throttle", kind: "signal", help: true },
     { k: "grid_throttle_kw", t: "num", unit: "kW", min: 1, max: 200, step: 0.1, def: 4.2, when: "grid_throttle", help: true },
+    // What says that nobody is at home; away: only for that kind of entity (awayKind); look: below it stands what the entity says.
+    { k: "away_entity", kind: "away", help: true, look: ["sw", "al"] },
+    { k: "away_word", t: "text", max: 60, when: "away_entity", away: "cal", help: true, look: ["cal"] },
+    { k: "away_after", t: "seg", opts: [12, 24, 48], def: 24, when: "away_entity", away: "per", help: true, wide: true, look: ["per"] },
     { k: "stale_minutes", t: "num", unit: "min", min: 0, max: 60, step: 1, def: 0, help: true, adv: true },
   ] },
   { id: "sun", color: "pv", list: "pv_power", fields: [
@@ -451,7 +465,7 @@ export const SECTIONS = [
   ] },
 ];
 // What is told on the phone, each with a switch: symbol, and whether it is on without a choice (as in push.py).
-const TOPICS = { car: ["car", true], fault: ["warn", true], run: ["power", true], more: ["gauge", true], pay: ["card", true], use: ["balance", false] };
+const TOPICS = { car: ["car", true], fault: ["warn", true], away: ["bag", true], run: ["power", true], more: ["gauge", true], pay: ["card", true], use: ["balance", false] };
 // The sections with a page; the others stand on the page of the one they go into.
 const CARDS = SECTIONS.filter((s) => !s.into);
 // The pages behind the gear: address, and the group each stands in. "integration" is only a link.
@@ -744,6 +758,7 @@ dialog.set-dlg::backdrop{background:rgba(0,0,0,.35)}
 .gpal .auto[aria-pressed=true]{border-style:solid;border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 .st-indlg .symgrid+.btn,.st-indlg .symauto{align-self:flex-start}
 .st-indlg .symauto[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.st-aw{display:flex;gap:10px;align-items:flex-start;padding:13px 15px;border-radius:14px;background:var(--surface-alt);line-height:1.4}.st-aw svg{flex:none;color:var(--accent)}.st-aw b,.st-aw small{display:block}.st-aw b{font-weight:600}.st-aw small{font-size:13.5px;color:var(--mute)}
 .num{display:flex;align-items:center;min-height:48px;border:1px solid var(--rule-strong);border-radius:10px;background:var(--surface);padding:0 12px;gap:8px}
 .num:focus-within{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .num input{flex:1;min-width:0;align-self:stretch;border:0;outline:0;background:transparent;color:var(--ink);font:500 16px var(--sans);font-variant-numeric:tabular-nums;padding:0}
@@ -1598,11 +1613,15 @@ export class SettingsView {
   }
 
   _openWanted() {
+    if (this._wantTile && this.draft && !this.dlg) { const key = this._wantTile; this._wantTile = null; this._show(key); return; }
     const gid = this._wantGroup;
     if (!gid || !this.draft || this.dlg || !this._groups().some((g) => g.id === gid)) return;
     this._wantGroup = null;
     this._show(`loads|g:${gid}`);
   }
+
+  // From another page: this tile's dialog, as soon as the page stands.
+  openTile(key) { if (this.draft && !this.dlg) this._show(key); else this._wantTile = key; }
 
   // The fields of a tile that apply right now.
   _fields(tile) { return tile.keys.filter((k) => !(tile.id === "lock" && k === tile.shared && !this.draft.battery_hold)).map((k) => FIELDS[k]).filter((f) => this._visible(f)); }
@@ -1624,6 +1643,7 @@ export class SettingsView {
     if (key === "notify|push") return { val: d.push_notify.map((id) => this._name(id)).join(", "), long: true, two: true, meta: t(d.push_night ? "set.push.hoursNight" : "set.push.hours", { a: d.push_from ?? 8, b: d.push_to ?? 21 }) };
     if (key === "notify|report") return { val: this._name(d.report_notify), long: true, two: true, meta: t("set.push.weekly") };
     if (key === "notify|cheap") return { val: this._name(d.cheap_notify), long: true, two: true, meta: val("cheap_when") };
+    if (key === "grid|away") { const kind = awayKind(d.away_entity, this.hass.states[d.away_entity]); return { val: this._name(d.away_entity), long: true, two: true, meta: kind === "cal" ? (d.away_word ? t("aw.set.word", { w: d.away_word }) : t("aw.set.every")) : kind === "per" ? t("aw.set.after", { n: d.away_after ?? 24 }) : t(`aw.set.${kind || "sw"}`) }; }
     if (key === "car|fallback") return { ...this._reading("ev_on_stop"), long: true, two: true, meta: t(d.ev_failsafe ? "set.tile.failYes" : "set.tile.failNo") };
     return null;
   }
@@ -1961,6 +1981,7 @@ export class SettingsView {
     // Writing needs a limit that can be set: a number, not a sensor.
     if (f.settable && !/^(input_)?number\./.test(d[f.settable] || "")) return false;
     if (f.unless && d[f.unless]) return false;
+    if (f.away && awayKind(d.away_entity, this.hass.states[d.away_entity]) !== f.away) return false;
     // Switching off after the run only means something for a socket.
     if (f.onoffOf && !/^(switch|input_boolean)\./.test(d[f.onoffOf] || "")) return false;
     // Only with a Zeitarchiv, or where it is chosen already (to be able to go back).
@@ -2009,6 +2030,8 @@ export class SettingsView {
       ctl = this._gridFee();
     } else if (f.t === "bool") {
       ctl = f.sign ? this._note("sign", f.k) : "";
+    } else if (f.t === "text") {
+      ctl = `<label class="num txt"><input type="text" data-text="${f.k}" maxlength="${f.max}" value="${esc(this.draft[f.k] ?? "")}" autocomplete="off" aria-labelledby="fn-${f.k}"></label>`;
     } else if (f.t === "num") {
       const v = this.draft[f.k] ?? f.def ?? "", amps = f.amps ? this._amps() : null;
       const ph = amps ? ` placeholder="${amps[f.amps]}"` : "";
@@ -2023,8 +2046,9 @@ export class SettingsView {
       // Battery, wallbox and the car's charge level: once chosen they show as a chip with the name at a pencil.
       const nm = f.carName && d.ev_power ? { id: d.ev_power, ph: this._carPh(), label: t("set.f.ev_name") } : f.rename ? {} : null;
       ctl = (id && nm ? this._one(f, err, nm) : this._picker(f, f.k, err))
-        + (err && !this.hass.states[f.swap?.id || id] ? "" : READS[f.k] ? this._note("read", f.k) : this._note("now", f.swap?.id || id));
+        + (err && !this.hass.states[f.swap?.id || id] ? "" : f.look ? "" : READS[f.k] ? this._note("read", f.k) : this._note("now", f.swap?.id || id));
     }
+    if (f.look?.includes(awayKind(this.draft.away_entity, this.hass.states[this.draft.away_entity])) && !this.errors.away_entity) ctl += `<span class="lv" data-note="away" data-nk="${f.k}">${this._awayNote()}</span>`;
     if (f.note) ctl += `<span class="fnote">${esc(t(`set.note.${f.k}`))}</span>`;
     if (f.test && this.draft[f.k] && !err) ctl += `<button type="button" class="btn st-test" data-test="${f.k}">${esc(t("set.cheap.test"))}</button>`;
     if (!f.req && !err && this._missing(f)) ctl += `<span class="fnote warn">${esc(t(`set.need.${f.tk || f.k}`))}</span>`;
@@ -2074,7 +2098,30 @@ export class SettingsView {
   }
 
   _noteText(kind, key) {
-    return kind === "sign" ? this._signNote(FIELDS[key]) : kind === "read" ? this._readNote(FIELDS[key]) : this._nowNote(key);
+    return kind === "away" ? this._awayNote() : kind === "sign" ? this._signNote(FIELDS[key]) : kind === "read" ? this._readNote(FIELDS[key]) : this._nowNote(key);
+  }
+
+  // What the chosen entity says about the absence right now, asked of the server; typing waits for a pause.
+  _awayNote() {
+    const d = this.draft, id = d.away_entity, kind = awayKind(id, this.hass.states[id]), t = this.t;
+    if (!id || !kind) return "";
+    const word = kind === "cal" ? (d.away_word || "").trim() : "", key = [id, word, this.hass.states[id]?.state].join("|"), x = this._awaySeen?.key === key ? this._awaySeen.x : null;
+    if (this._awayAsk !== key) {
+      this._awayAsk = key;
+      clearTimeout(this._awayTimer);
+      this._awayTimer = setTimeout(async () => {
+        const r = await this.hass.callWS({ type: "home_energy_center/away/look", entity: id, word }).catch(() => null);
+        if (this._awayAsk !== key) return;
+        this._awaySeen = { key, x: r?.entity || { ok: false } };
+        this._liveNotes();
+      }, 300);
+    }
+    const when = (iso) => new Date(iso).toLocaleString(this._locale, { weekday: "short", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: this.hass.config?.time_zone });
+    const [head, sub] = !x ? [t("aw.set.reading"), ""] : !x.ok ? [t("aw.set.failed"), ""]
+      : kind === "cal" ? (x.from ? [x.title || t("aw.set.found"), t("aw.range", { a: when(x.from), b: when(x.to) })] : [t("aw.set.noEvent"), t(word ? "aw.set.noWord" : "aw.set.noOne", { w: word })])
+        : x.away ? [t("aw.set.away"), t("aw.set.since", { x: when(x.since) })] : [t("aw.set.home"), ""];
+    return `<span class="st-aw">${uiIcon(kind === "cal" ? "plan" : "check", 20)}<span><b>${esc(head)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span></span>`
+      + `<span class="fnote">${esc(t(`aw.set.${kind}`))} ${esc(t(kind === "cal" ? "aw.set.hand" : "aw.set.open"))}</span>`;
   }
 
   // What an entity reads right now. Scripts, buttons, calendars and the like have no reading worth showing.
@@ -2444,6 +2491,8 @@ export class SettingsView {
       this.q = "";
       this.render(); // stays open to add more
     } else {
+      // A calendar holds more than holidays: a word to start with, unless there was a calendar before.
+      if (f.k === "away_entity" && awayKind(id) === "cal" && awayKind(this.draft.away_entity) !== "cal") this._set("away_word", this.t("aw.word"));
       this._set(f.k, id);
       this._close();
     }
@@ -2482,6 +2531,7 @@ export class SettingsView {
       this._syncBar();
       return;
     }
+    if (t.dataset.text) { this._set(t.dataset.text, t.value); this._syncBar(); this._liveNotes(); return; }
     if (t.dataset.hour) { this._set(t.dataset.hour, Number(t.value)); this.render(); this.host.querySelector(`[data-hour="${t.dataset.hour}"]`)?.focus(); return; }
     if (t.dataset.who) {
       const k = t.dataset.who, was = this.draft[k] || [];

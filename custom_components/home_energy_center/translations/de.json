@@ -473,6 +473,21 @@
     "push_base": {
       "message": "Nachts etwa {w} W, sonst etwa {usual} W."
     },
+    "push_odd_title": {
+      "message": "Im leeren Haus läuft etwas"
+    },
+    "push_odd": {
+      "message": "{name} zieht seit {hours} Stunden {w}."
+    },
+    "push_odd_one": {
+      "message": "{name} zieht seit einer Stunde {w}."
+    },
+    "push_odd_any": {
+      "message": "Seit {hours} Stunden braucht es {w} mehr als sonst, wenn niemand da ist."
+    },
+    "push_odd_any_one": {
+      "message": "Seit einer Stunde braucht es {w} mehr als sonst, wenn niemand da ist."
+    },
     "push_many_title": {
       "message": "{n} Meldungen aus der Nacht"
     },

@@ -51,6 +51,11 @@ DEFAULT_CHEAP_FROM: Final = 8
 DEFAULT_CHEAP_TO: Final = 21
 # The most important notices on the phone (push.py): to whom, between which hours, whether the car and faults
 # may come at night too. Which topics are switched on or off against their default (push.TOPICS).
+# Nobody at home (away.py): the entity that says so (a calendar, a switch, an alarm panel, persons), the word a
+# calendar's events must have, and after how many hours without anybody persons count.
+CONF_AWAY_ENTITY: Final = "away_entity"
+CONF_AWAY_WORD: Final = "away_word"
+CONF_AWAY_AFTER: Final = "away_after"
 CONF_PUSH_NOTIFY: Final = "push_notify"
 CONF_PUSH_FROM: Final = "push_from"
 CONF_PUSH_TO: Final = "push_to"
@@ -334,6 +339,8 @@ WS_APPLIANCE: Final = f"{DOMAIN}/appliance"
 WS_QUESTIONS: Final = f"{DOMAIN}/questions"
 WS_QUESTIONS_SET: Final = f"{DOMAIN}/questions/set"
 WS_CHEAP_TEST: Final = f"{DOMAIN}/cheap/test"
+WS_AWAY: Final = f"{DOMAIN}/away"
+WS_AWAY_LOOK: Final = f"{DOMAIN}/away/look"
 WS_PUSH_TEST: Final = f"{DOMAIN}/push/test"
 SIGNAL_UPDATE: Final = f"{DOMAIN}_update"
 SIGNAL_COUNTERS: Final = f"{DOMAIN}_counters"  # plus the entry id: the counters have new states

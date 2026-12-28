@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import date
+from datetime import date, datetime, timedelta
 from typing import Any
 
 import voluptuous as vol
@@ -19,12 +19,13 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.loader import async_get_integration
 
 from .archive import archive_state, set_recorded
+from .away import MAX_DAYS
 from .config_flow import clean, full_schema, validate
 from .const import (
     CONF_BALCONIES, CONF_BATTERIES, CONF_WALLBOXES,
     LIMIT_SETTINGS, WS_LIMIT,
     CONF_EV_MODE_ENTITY, CONF_FORECAST_SOURCES, CONF_APPLIANCE_SETUP, CONF_PV_EXTRAS, CONF_SWITCH_DEVICES, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_ARCHIVE, WS_ARCHIVE_SET, WS_BALANCE, WS_BALANCE_DAY, WS_BALANCE_PERIOD, WS_BALANCE_YEARS, WS_CONFIG, WS_DEVICE_FINE, WS_DEVICES, WS_PREPAY, WS_PREPAY_SET, WS_TARIFF,
-    WS_AUTO_DAY, WS_BANK, WS_CONFIG_SET, WS_HOUSE, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_FORECAST, WS_HISTORY, WS_TODAY_FINE, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST, WS_APPLIANCE, WS_DIAGNOSTICS, WS_QUESTIONS, WS_QUESTIONS_SET, WS_CHEAP_TEST, WS_PUSH_TEST, MAX_PUSH_TARGETS,
+    WS_AUTO_DAY, WS_BANK, WS_CONFIG_SET, WS_HOUSE, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_FORECAST, WS_HISTORY, WS_TODAY_FINE, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST, WS_APPLIANCE, WS_DIAGNOSTICS, WS_QUESTIONS, WS_QUESTIONS_SET, WS_CHEAP_TEST, WS_PUSH_TEST, WS_AWAY, WS_AWAY_LOOK, MAX_PUSH_TARGETS,
 )
 from .coordinator.common import CALL_TIMEOUT_S
 from .history import async_dashboard_sources, async_forecast_status, async_today_fine
@@ -70,6 +71,8 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_questions_set)
     websocket_api.async_register_command(hass, ws_cheap_test)
     websocket_api.async_register_command(hass, ws_push_test)
+    websocket_api.async_register_command(hass, ws_away)
+    websocket_api.async_register_command(hass, ws_away_look)
 
 
 # Which wallbox a car's command is for: none, the first one; "wb2" and so on, a further one.
@@ -893,3 +896,65 @@ async def ws_push_test(
         connection.send_error(msg["id"], "not_loaded", "Home Energy Center is not loaded")
         return
     connection.send_result(msg["id"], {"sent": await coordinator.async_test_push(msg["targets"])})
+
+
+def _away_time(text: str) -> datetime:
+    """A local time as the panel writes it ("2027-01-09T10:00"), in Home Assistant's time zone."""
+    at = datetime.fromisoformat(cv.string(text))
+    return at if at.tzinfo else at.replace(tzinfo=dt_util.get_default_time_zone())
+
+
+def _away_span(data: dict[str, Any]) -> dict[str, Any]:
+    """What the fields cannot tell one by one."""
+    if ("from" in data) != ("to" in data) or (data.get("do") == "set") != ("from" in data):
+        raise vol.Invalid("a period has a begin and an end")
+    if "from" in data and not timedelta(0) < data["to"] - data["from"] <= timedelta(days=MAX_DAYS):
+        raise vol.Invalid(f"the end after the begin, at most {MAX_DAYS} days")
+    if "from" in data and data["to"] <= dt_util.utcnow():
+        raise vol.Invalid("the period is over")
+    return data
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): WS_AWAY,
+    vol.Required("data"): vol.All({
+        vol.Required("do"): vol.In(("set", "end", "fine")), vol.Optional("from"): _away_time, vol.Optional("to"): _away_time,
+    }, _away_span),
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_away(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Nobody at home: enter the period, end it, or call what runs all right. Admins only."""
+    if (coordinator := _coordinator(hass)) is None:
+        connection.send_error(msg["id"], "not_loaded", "Home Energy Center is not loaded")
+        return
+    data = msg["data"]
+    if data["do"] == "set":
+        await coordinator.async_set_away(data["from"], data["to"])
+    else:
+        await (coordinator.async_end_away() if data["do"] == "end" else coordinator.async_fine_away())
+    connection.send_result(msg["id"], coordinator.away_payload())
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): WS_AWAY_LOOK,
+    vol.Optional("entity"): cv.entity_id, vol.Optional("word", default=""): vol.All(str, vol.Length(max=60)),
+    vol.Optional("from"): _away_time, vol.Optional("to"): _away_time,
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_away_look(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Before saving: what an entity says right now, or which departures would rest in a period. Admins only."""
+    if (coordinator := _coordinator(hass)) is None:
+        connection.send_error(msg["id"], "not_loaded", "Home Energy Center is not loaded")
+        return
+    out: dict[str, Any] = {}
+    if "from" in msg and "to" in msg and timedelta(0) < msg["to"] - msg["from"] <= timedelta(days=MAX_DAYS):
+        out["rest"] = coordinator.away_departures(msg["from"], msg["to"])
+    if "entity" in msg:
+        out["entity"] = await coordinator.async_look_away(msg["entity"], msg["word"])
+    connection.send_result(msg["id"], out)

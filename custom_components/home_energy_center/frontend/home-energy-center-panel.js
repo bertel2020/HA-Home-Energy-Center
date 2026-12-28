@@ -6,8 +6,8 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, isStore, storesOf, firstStores, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SETTINGS_SEG, pageSeg, segPage, pageName }, { t, setLang, setCurrency, setZone, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, tipShort, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, tripTime, unitTxt, unitDefault, carTabState, model: carModel, history: carHistory, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }, { renderCarV2, renderCarSheet, carWide, carSub, CARV2_STYLE }, { courseRow, courseLine, courseSheet, COURSE_KEY, COURSE_STYLE }, { planPlace, planFit, planResize, planAnswer, planCard, sheetTabs, storageV2, appliancesV2, devicesV2, tipsV2 }, { balanceBox, balancePlain, balanceCards, balanceRows, balanceBack, mixOf }, { yearsPage }, { stationSheet, periodBody, deviceRows, scrubSheet, scrubNow }, { noticesV2 }, { allSheet }, { v2Settings, arrangeLook, archiveCards }, { tariffPage }, { devicePage, deviceSheet, deviceIcon, pickMonth, hoverMonth }, { prepayPage, prepayWords, openPrepay, pickPrepay, hoverPrepay }, { lightSheet, pickHour, hoverHour, saveBlueprint }, { askIcon, askList }] =
-  await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js"), mod("tiles.js"), mod("drawer.js"), mod("look-v2.js"), mod("palette.js"), mod("car-v2.js"), mod("load-course.js"), mod("plan-v2.js"), mod("balance-v2.js"), mod("years-v2.js"), mod("sheet-v2.js"), mod("notices-v2.js"), mod("now-v2.js"), mod("settings-v2.js"), mod("tariff-v2.js"), mod("devicecheck-v2.js"), mod("prepay-v2.js"), mod("light-v2.js"), mod("voice.js")]);
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, isStore, storesOf, firstStores, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SETTINGS_SEG, pageSeg, segPage, pageName }, { t, setLang, setCurrency, setZone, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, tipShort, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, tripTime, unitTxt, unitDefault, carTabState, model: carModel, history: carHistory, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }, { renderCarV2, renderCarSheet, carWide, carSub, CARV2_STYLE }, { courseRow, courseLine, courseSheet, COURSE_KEY, COURSE_STYLE }, { planPlace, planFit, planResize, planAnswer, planCard, sheetTabs, storageV2, appliancesV2, devicesV2, tipsV2 }, { balanceBox, balancePlain, balanceCards, balanceRows, balanceBack, mixOf }, { yearsPage }, { stationSheet, periodBody, deviceRows, scrubSheet, scrubNow }, { noticesV2 }, { allSheet }, { v2Settings, arrangeLook, archiveCards }, { tariffPage }, { devicePage, deviceSheet, deviceIcon, pickMonth, hoverMonth }, { prepayPage, prepayWords, openPrepay, pickPrepay, hoverPrepay }, { lightSheet, pickHour, hoverHour, saveBlueprint }, { awayPlan, awaySheet, openAway }, { askIcon, askList }] =
+  await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js"), mod("tiles.js"), mod("drawer.js"), mod("look-v2.js"), mod("palette.js"), mod("car-v2.js"), mod("load-course.js"), mod("plan-v2.js"), mod("balance-v2.js"), mod("years-v2.js"), mod("sheet-v2.js"), mod("notices-v2.js"), mod("now-v2.js"), mod("settings-v2.js"), mod("tariff-v2.js"), mod("devicecheck-v2.js"), mod("prepay-v2.js"), mod("light-v2.js"), mod("away-v2.js"), mod("voice.js")]);
 
 const PAUSE_KEY = "home-energy-center-trains-paused";
 const VIEW_KEY = "home-energy-center-flow-view";
@@ -715,8 +715,8 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     this._kioskRoute = seg === "fluss";
     this._syncKiosk();
     // From a message on the phone, the overview with a window open: .../ampel the energy light's, .../glocke the notices,
-    // .../geraet/<power sensor> a device's.
-    if ((seg === "ampel" || seg === "glocke" || (seg === "geraet" && page)) && route.prefix) {
+    // .../geraet/<power sensor> a device's, .../abwesend the one about the empty house.
+    if ((seg === "ampel" || seg === "abwesend" || seg === "glocke" || (seg === "geraet" && page)) && route.prefix) {
       this._want = { k: seg, id: decodeURIComponent(page), at: Date.now() };
       history.replaceState(null, "", route.prefix);
       window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: true } }));
@@ -1382,6 +1382,8 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       else if (a === "bview") { const from = this._bview; this._bview = b.dataset.k; this._renderPeriod(); this.shadowRoot.getElementById("bi").scrollIntoView({ block: "start" }); if (this._v2) this.shadowRoot.querySelector(`#bi [data-act=bview]${this._bview === "balance" ? `[data-k=${from}]` : ""}`)?.focus({ preventScroll: true }); }
       else if (a === "lt-blueprint") this._lightBlueprint(b);
       else if (a === "dc-fine") this._deviceFine(b.dataset.k, b.dataset.on === "1");
+      else if (a === "aw-form") this._editAway();
+      else if (a === "aw-end" || a === "aw-fine") this._setAway({ do: a.slice(3) }, b);
       else if (a === "pp-edit") this._editPrepay();
       else if (a === "pp-retry") this._loadPrepay();
       else if (a === "dc-retry") this._loadDevices();
@@ -2246,6 +2248,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   // The window a message on the phone is about.
   _openWanted({ k, id }) {
     if (k === "glocke") { this._notices(true); return; }
+    if (k === "abwesend") { if (this._v2 && (this._data.away?.period || this._data.away?.last)) this._openSheet("away"); return; }
     const key = k === "ampel" ? "light" : this._stationBy((s) => s.id === id)?.k || `dev:${id}`;
     if (this._v2 || !/^(light|dev:)/.test(key)) this._openSheet(key);
   }
@@ -2379,6 +2382,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     if (this._v2 && d?.light) out.push({ group: "pages", label: t("lt.title"), sub: t("tab.now"), keys: [t("lt.find")], icon: tileIcon("light"), searchOnly: true, run: open("light") });
     if (this._v2 && d?.consumers?.length) out.push({ group: "pages", label: t("dc.title"), sub: t("tab.balance"), keys: [t("dc.find")], icon: tileIcon("plug"), searchOnly: true, run: () => this._go("bilanz", "geraetecheck") });
     if (this._v2 && d && this._pp?.available !== false) out.push({ group: "pages", label: t("pp.title"), sub: t("tab.balance"), keys: [t("pp.find")], icon: uiIcon("card", 17), searchOnly: true, run: () => this._go("bilanz", "abschlag") });
+    if (this._v2 && d?.away && (d.away.period || d.away.last || admin)) out.push({ group: "pages", label: t("aw.row"), sub: t("tab.plan"), keys: [t("aw.find")], icon: uiIcon("bag", 17), searchOnly: true, run: () => (d.away.period || d.away.last ? this._openSheet(d.away.period ? "away" : "away:sum") : this._editAway()) });
     const act = (key, icon, run, extra = {}) => out.push({ group: "actions", label: t(`pal.a.${key}`), icon: uiIcon(icon, 17), run, ...extra });
     act("notices", "bell", () => this._notices(true));
     if (document.fullscreenEnabled) act("full", "expand", () => this._toggleFull());
@@ -2903,9 +2907,9 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     let hints = []; // explanations: behind the (i) next to the title
     let editG = null; // a group the user may edit: a pen next to its name
     const big = (w, sub) => `<div class="big"><b>${esc(this._fmt(w).split(" ")[0])}</b><span>${esc(this._fmt(w).split(" ")[1] || "")}</span></div>${sub ? `<p class="sub">${esc(sub)}</p>` : ""}`;
-    if (k === COURSE_KEY || k.startsWith("all:") || k.startsWith("ah:") || k.startsWith("td:") || k.startsWith("pt:") || k.startsWith("dev:") || k === "light" || k === "light:show") {
+    if (k === COURSE_KEY || k.startsWith("all:") || k.startsWith("ah:") || k.startsWith("td:") || k.startsWith("pt:") || k.startsWith("dev:") || k === "light" || k === "light:show" || k === "away" || k === "away:sum") {
       if (k.startsWith("dev:") && this._devDue()) this._loadDevices();
-      const x = k === COURSE_KEY ? this._courseSheet() : k.startsWith("light") ? lightSheet(this, k.slice(6)) : k.startsWith("dev:") ? deviceSheet(this, k.slice(4)) : k.startsWith("all:") ? allSheet(this, k.slice(4)) : k.startsWith("ah:") ? this._aheadSheet(k.slice(3)) : this._periodSheet(k.slice(0, 2), k.slice(3));
+      const x = k === COURSE_KEY ? this._courseSheet() : k.startsWith("light") ? lightSheet(this, k.slice(6)) : k.startsWith("away") ? awaySheet(this, k.slice(5)) : k.startsWith("dev:") ? deviceSheet(this, k.slice(4)) : k.startsWith("all:") ? allSheet(this, k.slice(4)) : k.startsWith("ah:") ? this._aheadSheet(k.slice(3)) : this._periodSheet(k.slice(0, 2), k.slice(3));
       if (!x) { this._closeSheet(false); return; }
       ({ title, ic, col, body } = x);
       body = sheetTabs(this, k) + body;
@@ -5336,7 +5340,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         lanes: batRow.html + carRow.html + apRow.html + devRow.html + hpRow.html + pband, win: cw ? [cw[0] / n * 100, (cw[1] - cw[0]) / n * 100].map((x) => x.toFixed(2)) : null,
         sun: tabs.length && (todayTxt || tomTxt) ? { tabs, value: todayTxt || tomTxt, small: [todayTxt ? tomTxt : "", most].filter(Boolean).join(" · ") } : null,
         money: cw ? { tabs: [["ah:cheap", t("ahead.cheap")], ...(dear ? [["ah:dear", t("ahead.dear")]] : [])], value: t("pl.cheapAt", { span: `${day(cw[0])}${span(cw[0], cw[1])}`, ct: this._ct(ch.avg) }), small: dear ? t("pl.dearAt", { span: `${day(dear[0])}${span(dear[0], dear[1])}`, ct: this._ct(dear[2]) }) : "" } : null,
-        course: courseLine(f.load_course),
+        course: courseLine(f.load_course), away: awayPlan(this),
       }));
       this._untangle(box);
       return;
@@ -5681,6 +5685,35 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       if (this._pp?.entered) this._toast(t("pp.saved"));
       else this._toast(t("pp.cleared"), false, before ? { label: t("dc.undo"), run: () => keep(before).then(after, (err) => this._toast(t("car.failed", { e: err?.message || err }), true)) } : null);
     } });
+  }
+
+  // Nobody at home: what is entered counts at once, here and in the forecast.
+  async _keepAway(data) {
+    const x = await this._hass.callWS({ type: "home_energy_center/away", data });
+    for (const d of new Set([this._data, this._raw])) if (d) d.away = x;
+    this._histAt = 0;
+    this._update();
+  }
+
+  // The dialog with the two times. It opens over the page: an open window goes first and comes back after saving.
+  _editAway() {
+    if (this._sheetK) this._closeSheet(false);
+    openAway(this, {
+      save: (from, to) => this._keepAway({ do: "set", from, to }),
+      settings: () => { this._go(SETTINGS_SEG, pageSeg("grid")); this._settings.openTile("grid|away"); },
+      done: (saved) => {
+        if (saved == null) return;
+        this.shadowRoot.querySelector('#ahead [data-k="away"],.nwb [data-k="away"]')?.focus({ preventScroll: true });
+        if (saved) this._toast(t("aw.saved"));
+      },
+    });
+  }
+
+  async _setAway(data, btn) {
+    btn.disabled = true;
+    try { await this._keepAway(data); } catch (err) { btn.disabled = false; this._toast(t("car.failed", { e: err?.message || err }), true); return; }
+    if (data.do === "end") { this._closeSheet(); this._toast(t(this._data.away.last ? "aw.welcome" : "aw.gone0")); }
+    else { this._renderSheet(); this._toast(t("aw.fineDone")); this.shadowRoot.querySelector(".sheet [data-act=close]")?.focus({ preventScroll: true }); }
   }
 
   // The blueprint that puts the energy light on a lamp: saved in Home Assistant, whose list of blueprints then opens.

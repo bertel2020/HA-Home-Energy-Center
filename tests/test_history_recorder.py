@@ -394,3 +394,28 @@ async def test_the_days_temperatures_come_from_the_long_term_statistics(hass: Ho
     assert len(days) == 59 and set(days.values()) == {5.0}
     assert (start + timedelta(days=3)).date() not in days  # ten hours are missing
     assert await async_day_temperatures(hass, "sensor.without", start, today) == {}
+
+
+async def test_what_an_empty_house_used(hass: HomeAssistant) -> None:
+    _states(hass)
+    entry = MockConfigEntry(domain=DOMAIN, data=MAPPING)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    start = dt_util.start_of_local_day() - timedelta(days=2)
+    for eid, w in (("sensor.grid", 100), ("sensor.house", 150), ("sensor.roof", 50), ("sensor.bkw", 0), ("sensor.batt", 0)):
+        import_statistics(hass, {
+            "has_mean": True, "has_sum": False, "name": None, "source": "recorder",
+            "statistic_id": eid, "unit_of_measurement": "W",
+        }, [{"start": start + timedelta(hours=i), "mean": w, "min": w, "max": w} for i in range(30)])
+    await async_wait_recording_done(hass)
+    co = entry.runtime_data
+    # Only the hours of the absence count, not those before and after it.
+    last = {"from": (start + timedelta(hours=4)).isoformat(), "to": (start + timedelta(hours=24)).isoformat(), "odd": [], "usual_kwh": None, "sum": None}
+    co.sched["away"]["last"] = last
+    co._away_count(dt_util.utcnow())
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert last["sum"] == {"hours": 20, "kwh": 3.0, "pv": 1.0, "export": 0.0, "cost": pytest.approx(0.57, abs=0.01), "feed": pytest.approx(0.0)}
+    counted = last["counted"]
+    co._away_count(dt_util.utcnow())
+    assert last["counted"] == counted and not co._away_busy

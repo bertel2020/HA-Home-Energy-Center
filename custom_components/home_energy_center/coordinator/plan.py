@@ -199,7 +199,7 @@ class PlanMixin:
                          for d in self._calendar if d["at"] > now][:30],
         }
         # "free": no departure at all until one is chosen again; the weekly plan rests meanwhile.
-        appt = None if sc.get("free") else next_appointment(now, sc.get("week"), sc.get("days"), tz, self._calendar)
+        appt = None if sc.get("free") else next_appointment(now, sc.get("week"), sc.get("days"), tz, self._calendar, self.hub.away_rest())
         soc, cap = plan.get("soc"), self.ev_capacity()
         min_soc = sc.get("min_soc")
         below_min = soc is not None and min_soc is not None and soc < min_soc

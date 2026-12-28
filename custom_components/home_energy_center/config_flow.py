@@ -20,6 +20,7 @@ from .const import (
     CONF_BATTERY_SOC_LIMIT, CONF_BATTERY_SOC_LIMIT_ENTITY, CONF_BATTERY_RESERVE_ENTITY,
     CONF_GRID_CURRENT, CONF_GRID_FUSE, CONF_GRID_LIMIT, CONF_GRID_THROTTLE, CONF_GRID_THROTTLE_KW, CONF_REPORT_NOTIFY, CONF_WORKDAY,
     CONF_CHEAP_FROM, CONF_CHEAP_NOTIFY, CONF_CHEAP_TO, CONF_CHEAP_WHEN,
+    CONF_AWAY_AFTER, CONF_AWAY_ENTITY, CONF_AWAY_WORD,
     CONF_PUSH_FROM, CONF_PUSH_NIGHT, CONF_PUSH_NOTIFY, CONF_PUSH_OFF, CONF_PUSH_ON, CONF_PUSH_TO, MAX_PUSH_TARGETS,
     CONF_HP_BLOCK, CONF_HP_BOOST, CONF_HP_CHEAP_H, CONF_HP_DEAR_H, CONF_HP_DEVICE, CONF_HP_FORCE_H, CONF_HP_FORCE_W, CONF_HP_POWER, CONF_HP_SUN, CONF_HP_THROTTLE,
     CONF_TARIFFS, CONF_TARIFF_FROM, MAX_TARIFFS,
@@ -43,6 +44,7 @@ from .const import (
     CONF_FEED_IN_ENTITY, CONF_PRICE, CONF_PRICE_ENTITY, CONF_PV_EXTRAS, CONF_PV_POWER, CONF_CONSUMER_METERS, CONF_STALE_MINUTES, DEFAULT_FEED_IN_CT,
     DEFAULT_PRICE_CT, DEFAULT_STALE_MINUTES, DOMAIN, NAME, PRICE_UNITS,
 )
+from .away import AFTER_HOURS, kind_of
 from .model import SETTING_UNITS, UNIT_FACTORS
 from .push import TOPICS
 from .roles import all_pv, bank_forecasts, bank_power, homes, plants, store_powers
@@ -497,6 +499,11 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
             errors[key] = "invalid"
         elif hass.states.get(target) is None and not hass.services.has_service("notify", target.split(".", 1)[1]):
             errors[key] = "entity_not_found"
+    if away := data.get(CONF_AWAY_ENTITY):
+        if kind_of(away) is None:
+            errors[CONF_AWAY_ENTITY] = "invalid"
+        elif hass.states.get(away) is None:
+            errors[CONF_AWAY_ENTITY] = "entity_not_found"
     targets = data.get(CONF_PUSH_NOTIFY) or []
     if len(set(targets)) != len(targets) or not all(re.match(r"^notify\.[a-z0-9_]+\Z", x) for x in targets):
         errors[CONF_PUSH_NOTIFY] = "invalid"
@@ -697,6 +704,10 @@ def full_schema() -> vol.Schema:
         })], vol.Length(max=8)),
     })
     fields[vol.Optional(CONF_GROUP_OF)] = vol.Schema({str: str})
+    # Nobody at home, see away.py.
+    fields[vol.Optional(CONF_AWAY_ENTITY)] = str
+    fields[vol.Optional(CONF_AWAY_WORD)] = vol.All(str, vol.Length(max=60))
+    fields[vol.Optional(CONF_AWAY_AFTER)] = vol.All(vol.Coerce(int), vol.In(AFTER_HOURS))
     # The most important notices on the phone, see push.py.
     fields[vol.Optional(CONF_PUSH_NOTIFY)] = vol.All([str], vol.Length(max=MAX_PUSH_TARGETS))
     fields[vol.Optional(CONF_PUSH_FROM)] = vol.All(vol.Coerce(int), vol.Range(min=5, max=12))

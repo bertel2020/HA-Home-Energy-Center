@@ -66,6 +66,7 @@ def _timeline(conf: dict, means: dict) -> dict[str, Any]:
     out.pop("yesterday_so_far", None)  # since the tiles compare with the day before
     for key in ("profile", "load_hits", "load_tomorrow"):  # since the day kinds: which days the load profile takes, how close it came
         out["forecast"].pop(key, None)
+    out.pop("empty")  # newer than these digests: the empty house, checked in test_away.py
     return out
 
 

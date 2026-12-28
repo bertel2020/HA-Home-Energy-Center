@@ -13,8 +13,8 @@ from datetime import datetime, timedelta, tzinfo
 from typing import Any
 
 # The topics in the panel's order, and whether each is on without a choice.
-TOPICS = {"car": True, "fault": True, "run": True, "more": True, "pay": True, "use": False}
-URGENT = {"car", "fault"}  # may come at night too, if the user wants
+TOPICS = {"car": True, "fault": True, "run": True, "more": True, "pay": True, "away": True, "use": False}
+URGENT = {"car", "fault", "away"}  # may come at night too, if the user wants
 DEFAULT_FROM, DEFAULT_TO = 8, 21
 
 # Something is over once it was away this long: a contact that flickers is no new fault.
@@ -116,7 +116,7 @@ def forget(sent: dict[str, str], gone: dict[str, datetime], now: datetime, today
            still: Callable[[str], bool]) -> bool:
     """Drop the keys whose occasion is over, so the next one is told again. True when something changed.
 
-    A key with a date (car, pay, use) is over once that has passed; any other once ``still`` says no
+    A key with a date (car, pay, use, away) is over once that has passed; any other once ``still`` says no
     for long enough (``gone``: since when).
     """
     over = []
@@ -124,8 +124,8 @@ def forget(sent: dict[str, str], gone: dict[str, datetime], now: datetime, today
         topic, _, rest = key.partition(":")
         if topic == "car":
             done = datetime.fromisoformat(rest.partition(":")[2]) < now
-        elif topic in ("pay", "use"):
-            done = rest < today
+        elif topic in ("pay", "use", "away"):
+            done = rest.rpartition(":")[2] < today
         elif still(key):
             gone.pop(key, None)
             continue

@@ -43,7 +43,8 @@ def best_window(hours: list[dict[str, Any]]) -> dict[str, Any] | None:
 
 
 def recommendations(payload: dict[str, Any], history: dict[str, Any] | None, balance: dict[str, Any] | None,
-                    devices: list[dict[str, Any]] | None = None, prepay: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+                    devices: list[dict[str, Any]] | None = None, prepay: dict[str, Any] | None = None,
+                    away: bool = False) -> list[dict[str, Any]]:
     """All tips that apply right now, most useful first."""
     tips: list[dict[str, Any]] = []
     hours = (history or {}).get("hours") or []
@@ -56,7 +57,9 @@ def recommendations(payload: dict[str, Any], history: dict[str, Any] | None, bal
     # 1. When to run the big appliances; not while every appliance with a start window is planned or running already.
     win = best_window(hours)
     apps = payload.get("appliances") or []
-    if apps and all(x["state"] not in ("off", "done") for x in apps):
+    if away:
+        pass  # nobody there to switch anything on
+    elif apps and all(x["state"] not in ("off", "done") for x in apps):
         pass
     elif win:
         tip("window", "pv", 2, day=day_key(win["day"]), start=win["from"], end=win["to"], peak_w=round(win["peak"]))

@@ -48,8 +48,8 @@ class CheapMixin:
         self._cheap_busy = False
 
     def _cheap_good(self) -> Good | None:
-        """The good time to tell of now; None too when today's message is out already."""
-        if not self.conf.get(CONF_CHEAP_NOTIFY) or self.sched.get("cheap_sent") == dt_util.now().date().isoformat():
+        """The good time to tell of now; None too when today's message is out already or nobody is at home."""
+        if not self.conf.get(CONF_CHEAP_NOTIFY) or self.is_away or self.sched.get("cheap_sent") == dt_util.now().date().isoformat():
             return None
         return good_time(self.light_now, dt_util.utcnow(), int(self.conf.get(CONF_CHEAP_FROM, DEFAULT_CHEAP_FROM)),
                          int(self.conf.get(CONF_CHEAP_TO, DEFAULT_CHEAP_TO)), dt_util.get_default_time_zone())

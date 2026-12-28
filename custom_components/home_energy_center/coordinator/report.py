@@ -261,6 +261,7 @@ class ReportMixin:
             "stale": sorted(self.stale),
             "checks": self.checks(),
             "updated": self.updated,
+            "away": self.away_payload(),
             "balance_version": self.source.version,  # a new one: Zeitarchiv's counters came in late, the balance is worth reading again
         }
         if light := self.light_payload():
@@ -268,6 +269,6 @@ class ReportMixin:
         self.events.observe(dt_util.utcnow(), out)
         out["events"] = self.events.recent()
         out["tips"] = recommendations(
-            out, self._history[2] if self._history else None, self._balance[1] if self._balance else None, self.devices_high(), self.prepay_short()
+            out, self._history[2] if self._history else None, self._balance[1] if self._balance else None, self.devices_high(), self.prepay_short(), away=self.is_away,
         )
         return out

@@ -11,6 +11,12 @@
   - Nur zwischen den eingestellten Uhrzeiten; was sonst anfällt, kommt am Morgen in einer Nachricht, Auto und Störungen auf Wunsch auch nachts
   - Antippen öffnet die passende Stelle im Panel
   - Neue Einstellungsseite „Benachrichtigungen“, dort stehen jetzt auch „Wochenbericht“ und „Günstiger Strom“; die Meldungen sind anfangs aus, „Probe senden“ zeigt, ob sie ankommen
+- **V2: Abwesenheit**
+  - Sag dem Haus, wann niemand da ist, von Hand oder über eine Entität: Kalender, Schalter, Alarmanlage oder Personen
+  - Prognose und Akku rechnen dann mit dem leeren Haus, und die Abfahrten des Autos ruhen, wenn das Ende bekannt ist; später zählen diese Tage nicht als normale Tage
+  - Läuft eine Stunde lang etwas, das sonst aus ist, kommt eine Nachricht aufs Handy mit dem Gerät, wenn es einen Zähler hat; Tipps zum Einschalten und „Günstiger Strom“ pausieren
+  - Danach steht unter „Wieder da“, was in der Zeit verbraucht wurde, was es gekostet hat und was aufgefallen ist
+  - Zu finden auf „Planen“ in der Zeile „Abwesend“, unter Einstellungen, Haus & Netz, und über die Suche; schaltet weder Geräte noch Heizung oder Wärmepumpe
 - **V2: Abschlag-Check**
   - Sagt schon vor der Jahresrechnung, ob dein monatlicher Abschlag reicht: Nachzahlung, Guthaben oder „Dein Abschlag passt“, mit Spanne je nach Verbrauch und passendem Abschlag
   - Rechnet mit deinem gemessenen Netzbezug und Grundpreis; für die Monate bis zur Abrechnung zählt der Netzbezug aus dem Vorjahr
