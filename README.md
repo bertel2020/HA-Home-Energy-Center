@@ -29,7 +29,7 @@
 
 Live-Energiefluss deines Hauses als eigene Seite in der Home-Assistant-Seitenleiste. Netz, PV, Balkonkraftwerk, Akku, Wallbox und Verbraucher stehen rund um das Haus, verbunden durch Leitungen, auf denen der Strom sichtbar fließt. Dazu kommen Planung, Autoladen und Bilanz, jeweils mit einem Satz oben, der das Wichtigste sagt.
 
-> **Status:** Vorabversion (0.2.0), noch nicht in einer echten Installation erprobt. Energiefluss, Verlauf mit Prognose sowie Auto und Akku sind umgesetzt.
+> **Status:** Version 1.0.0.
 
 ## Was es kann
 
@@ -106,6 +106,17 @@ Siehe [CHANGELOG.md](CHANGELOG.md).
 ## Haftungsausschluss
 
 Home Energy Center ist ein privat entwickeltes, kostenloses Open-Source-Projekt und wird ohne Gewähr und ohne Garantie bereitgestellt. Die Nutzung erfolgt auf eigene Gefahr. Die Integration kann, wenn du es einrichtest, Wallbox, Stromspeicher, Wärmepumpe und Geräte schalten und regeln. Prüfe das Verhalten an deiner eigenen Anlage, bevor du dich darauf verlässt. Sie ersetzt keine Schutzeinrichtung wie eine Sicherung und keine Steuerbox des Netzbetreibers. Beträge und Prognosen sind Schätzungen und keine Abrechnung. Das Projekt ist inoffiziell; genannte Produkt- und Firmennamen sind Marken ihrer Inhaber.
+
+## Unterstützen
+
+🏠 Deine Daten bleiben bei dir. Gefällt dir das Home Energy Center?
+Es ist ein Hobbyprojekt und bleibt kostenlos. Du kannst auf drei Arten helfen:
+
+* ⭐ Stern auf GitHub: so wird das Projekt leichter gefunden
+* 🐞 Fehler oder Idee melden: als [Issue](https://github.com/bertel2020/HA-Home-Energy-Center/issues/new)
+* ☕ Auf einen Kaffee einladen: [Buy Me a Coffee](https://buymeacoffee.com/bertel2020) · [Ko-fi](https://ko-fi.com/bertel2020) · [PayPal](https://paypal.me/RobertoMartins)
+
+🇬🇧 [English version](README.en.md)
 
 ## Lizenz
 

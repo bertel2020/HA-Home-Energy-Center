@@ -29,7 +29,7 @@
 
 The live energy flow of your home as a page of its own in the Home Assistant sidebar. Grid, solar, balcony solar, battery, wallbox and consumers stand around the house, joined by lines on which you can see the power flow. On top of that come planning, car charging and the balance, each with a sentence at the top that says what matters most.
 
-> **Status:** Pre-release (0.2.0), not yet tried in a real installation. Energy flow, history with forecast, and car and battery are in place.
+> **Status:** Version 1.0.0.
 
 ## What it does
 
@@ -106,6 +106,17 @@ See [CHANGELOG.en.md](CHANGELOG.en.md).
 ## Disclaimer
 
 Home Energy Center is a privately developed, free open-source project provided without warranty of any kind. Use is at your own risk. If you set it up to do so, the integration can switch and control the wallbox, battery storage, heat pump and appliances. Check its behaviour on your own installation before relying on it. It does not replace protective devices such as a fuse, nor the control box of your grid operator. Amounts and forecasts are estimates, not a bill. This is an unofficial project; product and company names are trademarks of their owners.
+
+## Support
+
+🏠 Your data stays with you. Do you like Home Energy Center?
+It is a hobby project and stays free. You can help in three ways:
+
+* ⭐ Star it on GitHub: this makes the project easier to find
+* 🐞 Report a bug or an idea: as an [issue](https://github.com/bertel2020/HA-Home-Energy-Center/issues/new)
+* ☕ Buy me a coffee: [Buy Me a Coffee](https://buymeacoffee.com/bertel2020) · [Ko-fi](https://ko-fi.com/bertel2020) · [PayPal](https://paypal.me/RobertoMartins)
+
+🇩🇪 [Deutsche Version](README.md)
 
 ## License
 
