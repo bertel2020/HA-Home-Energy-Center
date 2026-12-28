@@ -286,6 +286,7 @@ export const PLANV2_STYLE = `
 .vln .cband{height:60px;margin-top:0;border-top:24px solid transparent}.vln .cband .pbl{top:-21px}.vln .cband .cl{font-size:13px;z-index:1;text-shadow:0 0 3px var(--surface),0 0 3px var(--surface),0 0 3px var(--surface)}
 .vln .pband{height:64px;border-top:24px solid transparent;border-bottom-width:0;margin-bottom:22px}.vln .pband .pbl{top:-21px}.vln .pband .pv{font-size:13px}.vln .pband .pv.lo{bottom:auto!important;top:calc(100% + 2px);margin:0}
 .vln .pband rect.cw{display:none}
+.vln .pband .pw{position:absolute;top:0;bottom:0;right:0;display:flex;align-items:center;justify-content:center;padding:0 4px 0 28px;font-size:13px;line-height:1.35;text-align:center;text-wrap:balance;color:var(--mute)}
 .vsrc{margin:0 0 6px;padding-top:4px;border-top:1px solid var(--rule);font-size:13px;color:var(--mute)}.vln+.vsrc{position:relative}
 #ahead .vtl .vsrc+.chart>.ymax{left:auto;right:0;top:-24px;transform:none}
 #ahead .vtl .vsrc+.chart>svg{height:104px}@container (min-width:760px){#ahead .vtl .vsrc+.chart>svg{height:140px}}

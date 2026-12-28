@@ -91,19 +91,19 @@ function answer(P, ev, sc, m, b) {
   return { head: t("cv.noSun"), rest: depLine };
 }
 
-// What the chosen way is set to: cells that each open their sheet. Smart has the departure and what it puts
+// What the chosen way is set to: rows that each open their sheet, name left and value right. Smart has the departure and what it puts
 // first, now its speed and amount, off only the departure.
 function cells(P, ev, sc, m, wide) {
   const k = m.chosen, set = sc.settings || {}, { plan, nx } = m;
   if (!k) return "";
-  const cell = (sheet, label, value, sub, dis) => `<button type="button" class="vcell" data-x="cvs-${sheet}" aria-haspopup="dialog"${dis ? " disabled" : ""}><span><em>${esc(label)}</em><b>${esc(value)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>${uiIcon("chev", 18)}</button>`;
+  const cell = (sheet, label, value, sub, dis) => `<button type="button" class="vcell" data-x="cvs-${sheet}" aria-haspopup="dialog"${dis ? " disabled" : ""}><em>${esc(label)}</em> <span><b>${esc(value)}</b>${sub ? ` <small>${esc(sub)}</small>` : ""}</span>${uiIcon("chev", 18)}</button>`;
   const dep = cell("dep", t("x.dep.title"), nx ? P._schedWhen(nx.at) : t("cv.depNone"), nx ? t(`cv.dep.${nx.source || "week"}`) : m.free ? t("cv.depOff") : "");
-  if (k === "off") return `<div class="vcells one">${dep}</div>`;
+  if (k === "off") return `<div class="vcells">${dep}</div>`;
   if (k === "now") {
     const kw = (v) => `${v.toLocaleString(m.lc, { maximumFractionDigits: 1 })} kW`, amps = P._svVal("amps", set.amps ?? ev.charger?.range?.[1] ?? 16);
     const spd = m.slowKw != null || m.own, by = !!set.by_amount;
     const how = m.speed === "slow" ? t("x.spd.slowSub", { kw: kw(m.slowKw) }) : m.speed === "fixed" ? `${amps} A · ${kw(amps * 230 * (ev.charger?.wired || 3) / 1000)}` : ev.max_kw ? kw(ev.max_kw) : "";
-    return `<div class="vcells${spd ? "" : " one"}">${spd ? cell("speed", t("x.opt.speed"), t(`x.spd.${m.speed || "fast"}`), how, !m.admin) : ""}`
+    return `<div class="vcells">${spd ? cell("speed", t("x.opt.speed"), t(`x.spd.${m.speed || "fast"}`), how, !m.admin) : ""}`
       + `${cell("amount", t("x.opt.amount"), by ? P._kwh(P._svVal("kwh", set.amount_kwh ?? 10), 0) : t("x.amt.goal"), by ? t("x.amt.note") : m.goal != null ? pct(m.goal) : "", !m.admin)}</div>`;
   }
   const single = m.choice === "single", slow = ev.mode_options?.includes("minpv"), cap = set.price_cap != null ? t("cv.p.cap", { ct: ctShort(set.price_cap, m.lc).replace(" ", "\u00a0") }) : "";
@@ -394,7 +394,7 @@ export const CARV2_STYLE = `
 @media (pointer:coarse){.vlogc summary{min-height:44px;box-sizing:border-box;align-items:center}.vlogc label{min-height:44px;align-items:center}}
 .vlogc h3{margin:0 0 8px;font-size:16px;font-weight:600}
 .vlv{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:14px}.vlv p{margin:0}
-.vlv .now{min-width:0}.vlv .now b{display:block;font-size:34px;line-height:1;font-weight:600;letter-spacing:-.03em}.vc.col .vlv .now b{font-size:44px}.vlv .now small{margin-left:3px;font-size:18px;font-weight:500;letter-spacing:0;color:var(--mute)}.vlv .now>span:not(.sr){display:block;margin-top:4px;font-size:13px;color:var(--mute)}
+.vlv .now{min-width:0}.vlv .now b{display:block;font-size:30px;line-height:1;font-weight:600;letter-spacing:-.03em}.vc.col .vlv .now b{font-size:38px}.vlv .now small{margin-left:3px;font-size:16px;font-weight:500;letter-spacing:0;color:var(--mute)}.vlv .now>span:not(.sr){display:block;margin-top:4px;font-size:13px;color:var(--mute)}
 .vgoal{display:flex;align-items:center;gap:4px;min-height:48px;padding:4px 4px 4px 12px;border:0;border-radius:12px;background:none;color:var(--ink);font-family:var(--sans);text-align:right}
 button.vgoal{margin:0 -8px -4px 0;cursor:pointer}button.vgoal:hover{background:var(--surface-alt)}.vlv p.vgoal{padding-right:0}
 .vgoal>span{display:grid;justify-items:end}.vgoal em{font-style:normal;font-size:12px;line-height:1.35;color:var(--mute)}.vgoal b{font-size:17px;line-height:1.15;font-weight:600;color:var(--ev-ink)}.vgoal.warn b{color:var(--warnc)}.vgoal.draft b{text-decoration:underline dotted 2px;text-underline-offset:4px}
@@ -419,10 +419,10 @@ button.vgoal{margin:0 -8px -4px 0;cursor:pointer}button.vgoal:hover{background:v
 .vseg button:hover:not(:disabled){color:var(--ink)}.vseg button:disabled{cursor:default}.vseg svg{flex:none}
 .vseg [aria-checked=true]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 3px color-mix(in srgb,var(--ink) 16%,transparent)}.vseg [aria-checked=true] svg{color:var(--ev)}
 :host([dark]) .vseg [aria-checked=true]{background:color-mix(in srgb,var(--ink) 14%,var(--surface))}
-.vcells{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}.vcells.one{grid-template-columns:minmax(0,1fr)}
-.vcell{display:flex;align-items:center;gap:4px;min-width:0;min-height:64px;padding:8px 8px 8px 12px;border:0;border-radius:12px;background:var(--surface-alt);color:var(--ink);font-family:var(--sans);text-align:left;cursor:pointer}
-.vcell>span{align-self:start;flex:1;min-width:0;display:grid}.vcell em{font-style:normal;font-size:12px;color:var(--mute)}.vcell b{font-size:15px;line-height:1.25;font-weight:600;overflow-wrap:anywhere;hyphens:auto}.vcell small{font-size:12px;line-height:1.25;color:var(--mute)}
-.vcell:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 7%,var(--surface-alt))}.vcell:disabled{cursor:default}.vcell:disabled>svg{display:none}
+.vcells{margin-top:8px}
+.vcell{display:flex;align-items:center;gap:8px;width:100%;min-height:52px;padding:8px 0;border:0;background:none;color:var(--ink);font-family:var(--sans);text-align:left;cursor:pointer}.vcell+.vcell{border-top:1px solid var(--rule)}
+.vcell em{flex:none;font-style:normal;font-size:14px;color:var(--mute)}.vcell>span{flex:1;min-width:0;display:grid;text-align:right}.vcell b{font-size:15px;line-height:1.25;font-weight:600;overflow-wrap:anywhere}.vcell small{font-size:13px;line-height:1.3;color:var(--mute);text-wrap:balance}
+.vcell:hover:not(:disabled) b{color:var(--accent)}.vcell:disabled{cursor:default}.vcell:disabled>svg{visibility:hidden}
 #car.v .xauto.hand{margin:10px 0 0;padding:10px 12px;border:0;border-radius:12px;background:var(--warn-soft);font-size:13px;line-height:1.35}#car.v .xauto.hand .btn{min-height:44px;margin-top:8px;font-size:13px}
 .vph{display:flex;align-items:baseline;justify-content:space-between;gap:0 14px}.vph h4{margin:0;font-size:16px;line-height:1.3;font-weight:600}.vph>b{font-size:17px;font-weight:600;white-space:nowrap}.vph h4 span{white-space:nowrap}.vph .info{margin-block:-8px;vertical-align:middle}.vc.col .vph h4{font-size:17px}.vc.col .vph>b{font-size:18px}
 .vps{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 14px;margin:1px 0 0;font-size:13px;color:var(--mute)}.vps b{font-weight:600}.vps b.good{color:var(--ok)}.vps b.warn{color:var(--warnc)}
@@ -467,6 +467,6 @@ dialog.cvs[open]{display:flex;flex-direction:column}dialog.cvs::backdrop{backgro
 .vlog{margin-top:18px;border-top:1px solid var(--rule)}.vlog>summary{display:flex;align-items:center;gap:12px;min-height:52px;font-size:16px;font-weight:600;cursor:pointer;list-style:none}.vlog>summary::-webkit-details-marker{display:none}
 .vlog>summary svg{margin-left:auto;color:var(--mute);transition:transform .15s}.vlog[open]>summary svg{transform:rotate(180deg)}.vlog>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (max-width:600px){dialog.cvs{width:100%;max-height:86dvh;margin:auto 0 0;border-width:1px 0 0;border-radius:20px 20px 0 0;animation:cvsin .24s cubic-bezier(.2,.8,.2,1)}@keyframes cvsin{from{transform:translateY(40%);opacity:0}}}
-@media (max-width:360px){.vseg button{gap:4px;font-size:13px}.vseg svg{width:16px;height:16px}.vcell{padding-left:10px}.vcell b{font-size:14px}}
+@media (max-width:360px){.vseg button{gap:4px;font-size:13px}.vseg svg{width:16px;height:16px}}
 @media (prefers-reduced-motion:reduce){.vrow svg,.xdl>svg,.vlog>summary svg{transition:none}dialog.cvs{animation:none}}
 `;

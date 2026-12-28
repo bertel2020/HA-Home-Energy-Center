@@ -137,6 +137,8 @@
   - Die übrigen Namen der Entitäten in Home Assistant bleiben unverändert
 - **V2: Seite „Jetzt“ neu geordnet**
   - Oben sagt ein Satz, woher der Strom gerade kommt, etwa „Die Sonne deckt gerade 27 %“, und darunter, was er kostet oder was die Einspeisung bringt; lädt das Auto, steht es dort mit Tempo, Preis und Ende
+  - Auf dem Handy bleibt es bei einer Zeile: Kosten oder Ertrag je Stunde stehen im Bild beim Netz, die Restlaufzeit beim Akku; nur wenn das Auto lädt, steht mehr darunter
+  - Das Auto hat überall dasselbe, klarere Symbol wie im Reiter „Auto“
   - Der Satz gilt auch für vergangene und kommende Stunden der Zeitleiste
   - Auf dem Handy zeigt ein Bild den Energiefluss: Sonne, Netz und Akku stehen um das Haus, Linien zeigen Richtung und Stärke, ein ladendes Auto kommt dazu. Ein Tipp öffnet die Details
   - Mehrere Solaranlagen, Speicher oder ladende Autos haben dort ein gemeinsames Symbol; das neue Fenster, etwa „Sonne“, zeigt die Summe und führt zu jeder einzelnen Anlage
@@ -149,7 +151,7 @@
 - **V2: Seite „Auto“ neu geordnet**
   - Zwei Karten statt einer: Die erste zeigt groß den Ladestand mit Ziel, einen Satz dazu, ob das Auto rechtzeitig bereit ist, und wie es lädt; die zweite den Plan. Auf breiten Bildschirmen stehen sie nebeneinander
   - Der Satz sagt das Wichtigste, etwa „Morgen um 06:00 mit 80 % bereit“, wie viel bis zum Ziel fehlt oder ab wann die Sonne reicht; reicht die Zeit nicht, stehen „Abfahrt ändern“ und „Ziel ändern“ darunter
-  - Unter „Aus“, „Intelligent“ und „Sofort“ stehen zwei Felder mit dem, was dafür gilt: „Abfahrt“ und „Vorrang“ oder „Tempo“ und „Menge“. Ein Tipp öffnet die Einstellung, auf dem Handy als Blatt von unten
+  - Unter „Aus“, „Intelligent“ und „Sofort“ stehen zwei Zeilen mit dem, was dafür gilt: „Abfahrt“ und „Vorrang“ oder „Tempo“ und „Menge“. Ein Tipp öffnet die Einstellung, auf dem Handy als Blatt von unten
   - Das Ziel lässt sich am Balken ziehen oder antippen; dort steht auch die Mindestladung
   - Der Plan nennt in der Überschrift Zeit und Kosten und darunter den Unterschied zu „Sofort“; das Diagramm zeigt die Preise der Stunden, farbig die, in denen das Auto lädt, mit Durchschnitt und höchstem Preis; bei festem Preis den Überschuss
   - Auf dem Handy öffnen „Ladevorgänge“ und „Protokoll“ eigene Seiten; auf breiten Bildschirmen stehen sie weiter unter den Karten
@@ -163,6 +165,7 @@
 - **V2: Seite „Planen“ neu geordnet**
   - Oben steht in einem Satz, was als Nächstes läuft, etwa „Ab 13 Uhr laufen Akku und Spülmaschine“, und was der Strom dann kostet
   - Speicher, Auto, Geräte und Strompreis stehen direkt untereinander auf einer Zeitachse; die günstigste Zeit zieht sich als grüner Streifen durch alle Zeilen
+  - Fehlen die Strompreise für morgen noch, steht das im leeren Teil der Preislinie, vormittags mit dem Hinweis, dass sie am frühen Nachmittag kommen
   - Zwei Zeilen „Sonne“ und „Strompreis“ ersetzen die Kacheln; ihre Ansichten wechseln oben zwischen heute und morgen, günstigster und teuerster Zeit
   - „Verbrauchsprognose“ ist eine Zeile wie „Sonne“ und „Strompreis“ statt eines grauen Kastens
   - Die Karte eines Speichers sagt, bis wann er lädt und wie lange er reicht; auf dem Handy liegt die Kurve unter „Verlauf“

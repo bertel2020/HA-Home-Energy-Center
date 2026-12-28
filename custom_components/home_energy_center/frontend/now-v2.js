@@ -61,15 +61,28 @@ export function nowAnswer(P, d, kind) {
     const cost = imp > 20 && rate > 0 ? P._money(rate) : "";
     return { head, sub: t("nw.hour", { fc: kind === "forecast", dir: exp > 20 ? "out" : imp > 20 ? "in" : "", w: w(exp > 20 ? exp : imp), cost }) };
   }
-  if (lead) return { head, sub: carSub(P, d, car, cars) };
+  if (lead) return { head, sub: carSub(P, d, car, cars), keep: true };
   if (!o) return { head, sub: "" };
   if (exp > 20) return { head, sub: t("nw.feed", { w: w(exp), x: rate < 0 ? P._money(-rate) : "" }) };
   const x = rate > 0 ? P._money(rate) : "";
   if (n0(s.grid_to_battery) > 50) return { head, sub: t("nw.batGrid", { x }) };
   if (!o.all) return { head, sub: t(o.who === "grid" ? "nw.cost" : "nw.rest", { x }) };
   if (n0(s.battery_charge) > 50) return { head, sub: t("nw.batSun", { w: w(s.battery_charge) }) };
+  const left = o.who !== "sun" ? lasts(P, d) : "";
+  return { head, sub: left ? t("nw.lasts", { d: left }) : t("nw.noGrid") };
+}
+
+/** How long the one storage that feeds the house still lasts, "" when nobody can say. */
+function lasts(P, d) {
   const on = storesOf(d).filter((y) => y.discharge > 20), h = on.length === 1 ? on[0].b.hours_left : null;
-  return { head, sub: h > 0 && o.who !== "sun" ? t("nw.lasts", { d: P._dur(h >= 2 ? Math.round(h) * 60 : Math.max(5, Math.round(h * 12) * 5)) }) : t("nw.noGrid") };
+  return h > 0 ? P._dur(h >= 2 ? Math.round(h) * 60 : Math.max(5, Math.round(h * 12) * 5)) : "";
+}
+
+/** What the grid costs or earns by the hour, "" without a price: on the phone it stands at the pylon. */
+function gridMoney(P, d) {
+  const s = d.snapshot, rate = d.cost_rate;
+  if (s.estimated) return "";
+  return n0(s.grid_export) > 20 ? (rate < 0 ? t("nw.earns", { x: P._money(-rate) }) : "") : n0(s.grid_import) > 20 && rate > 0 ? t("nw.anHour", { x: P._money(rate) }) : "";
 }
 
 function carSub(P, d, car, cars) {
@@ -126,13 +139,14 @@ function picture(P, d) {
     out += lab(" tp", "left:50%;top:0", `${esc(t("nw.sun"))} <b>${esc(v)}</b>`) + node(keyOf(N.pv, "sun"), s.pv_total > 0 ? "" : " off", "left:50%;top:53px", "pv", "sun", `${t("nw.sun")}, ${v}`);
   }
   if (N.grid) {
-    const g = N.grid, v = g.na ? t("offline") : w(g.value), dir = g.dir === "out" && g.value > 0 ? t("nw.toGrid") : t("n.grid");
-    out += node("grid", g.value > 0 && !g.na ? "" : " off", `left:13%;top:${y}px`, g.c, "grid", `${dir}, ${v}`) + lab("", `left:13%;top:${y + 31}px`, `<b>${esc(v)}</b>${esc(dir)}`);
+    const g = N.grid, v = g.na ? t("offline") : w(g.value), dir = g.dir === "out" && g.value > 0 ? t("nw.toGrid") : t("n.grid"), money = g.na ? "" : gridMoney(P, d);
+    out += node("grid", g.value > 0 && !g.na ? "" : " off", `left:13%;top:${y}px`, g.c, "grid", [dir, v, money].filter(Boolean).join(", ")) + lab("", `left:13%;top:${y + 31}px`, `<b>${esc(v)}</b>${esc(money || dir)}`);
   }
   out += `<button type="button" class="nwr" data-v2="open" data-arg="house" data-k="house" aria-haspopup="dialog" style="top:${y}px" aria-label="${esc(`${t("n.house")}, ${w(house)}`)}"><svg viewBox="0 0 126 126" aria-hidden="true"><circle class="tk" cx="63" cy="63" r="58"/>${arc}</svg><span><b>${esc(num)}${unit ? ` <small>${esc(unit)}</small>` : ""}</b>${esc(t("n.house"))}</span></button>`;
   if (N.bat.length) {
     const soc = level(N.bat), C2 = 2 * Math.PI * 29, inW = n0(s.battery_charge), outW = n0(s.battery_discharge), way = inW > 0 ? "in" : outW > 0 ? "out" : "idle";
-    const does = t(`nw.bat.${way}`, { x: w(inW || outW) }), pct = soc == null ? "" : `${Math.round(soc)} %`;
+    const o = own(s), left = !d.hour && way === "out" && o?.all && o.who !== "sun" ? lasts(P, d) : "";
+    const does = left ? t("nw.left", { d: left }) : t(`nw.bat.${way}`, { x: w(inW || outW) }), pct = soc == null ? "" : `${Math.round(soc)} %`;
     out += node(keyOf(N.bat, "bat"), way === "idle" && soc == null ? " off" : "", `left:87%;top:${y}px`, "bat", "bat", [t("n.bat"), pct, does].filter(Boolean).join(", "),
       soc == null ? "" : `<svg class="so" viewBox="0 0 62 62" aria-hidden="true"><circle class="tk" cx="31" cy="31" r="29"/><circle cx="31" cy="31" r="29" style="stroke:var(--bat)" stroke-dasharray="${(Math.min(100, soc) / 100 * C2).toFixed(1)} ${C2.toFixed(1)}"/></svg>`)
       + lab("", `left:87%;top:${y + 35}px`, `<b>${esc(pct || t("n.bat"))}</b>${esc(does)}`);
@@ -225,6 +239,8 @@ export function nowDraw(P, x, d, kind) {
   head.classList.remove("hl"); // the classic phone page hides its sentence by this class
   if (s) {
     const a = nowAnswer(P, d, kind);
+    // On the phone the picture says the rest: money at the grid, time left at the storage.
+    if (pic && !a.keep) a.sub = "";
     if (head.textContent !== a.head || head.childElementCount) head.textContent = a.head;
     if (x.sub.textContent !== a.sub) x.sub.textContent = a.sub;
   }
@@ -263,7 +279,7 @@ export const NOWV2_STYLE = `
 .card.flow .fhead{align-items:flex-start;margin-bottom:14px}.card.flow .fhead>.info{margin-top:4px}.card.flow .ftitle{display:block;flex:1;min-width:0}
 .card.flow .ftitle h2{font-size:22px;line-height:1.2;font-weight:600;letter-spacing:-.015em;text-wrap:balance}
 .nwsub{margin:4px 0 0;font-size:14px;color:var(--mute);text-wrap:pretty}
-.card.flow.nwn1{padding:16px}.nwn1 .fhead{position:static;margin:0}.nwn1 .fhead>.info{display:none}.card.flow.nwn1 .ftitle h2{padding:0;font-size:19px;line-height:1.25}
+.card.flow.nwn1{padding:16px}.card.flow.nwn1 .fhead{position:static;margin:0;min-height:0}.nwn1 .fhead>.info{display:none}.card.flow.nwn1 .ftitle h2{padding:0;font-size:19px;line-height:1.25}
 .nwf{container-type:inline-size}
 .nwp{position:relative;max-width:460px;margin:14px auto 4px}.nwp>.ln{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .nwp path{fill:none;vector-effect:non-scaling-stroke;stroke-linecap:round}.nwp .tr{stroke-opacity:.28}.nwp .go{stroke-width:3;stroke-dasharray:2 14;animation:nwgo 1.1s linear infinite}.nwp.paused .go{animation:none}

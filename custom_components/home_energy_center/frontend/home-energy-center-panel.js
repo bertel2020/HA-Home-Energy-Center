@@ -5317,8 +5317,11 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         pen = true;
       });
       const shade = cw ? `<rect class="cw" x="${cw[0] * 10}" y="0" width="${(cw[1] - cw[0]) * 10}" height="100"/>` : "";
-      pband = `<div class="pband" role="img" aria-label="${esc(t("ahead.priceRange", { lo: this._ct(lo), hi: this._ct(hi) }))}"><span class="pbl">${esc(t("ahead.price"))}</span>`
-        + `<svg viewBox="0 0 ${n * 10} 100" preserveAspectRatio="none" aria-hidden="true">${shade}<path d="${d}" vector-effect="non-scaling-stroke"/></svg>${lab(iHi, "hi")}${lab(iLo, "lo")}</div>`;
+      // The market sets tomorrow's prices around midday: until they are here, the empty part says so.
+      const end = prices.findLastIndex((v) => v != null) + 1;
+      const wait = v2 && mid > 0 && end >= mid && end < n && rows[end].e.day === rows[mid].e.day && n - end > 3 ? t(rows[0].e.hour < 14 ? "ahead.priceSoon" : "ahead.priceLate") : "";
+      pband = `<div class="pband" role="img" aria-label="${esc(t("ahead.priceRange", { lo: this._ct(lo), hi: this._ct(hi) }) + (wait ? `. ${wait}` : ""))}"><span class="pbl">${esc(t("ahead.price"))}</span>`
+        + `<svg viewBox="0 0 ${n * 10} 100" preserveAspectRatio="none" aria-hidden="true">${shade}<path d="${d}" vector-effect="non-scaling-stroke"/></svg>${lab(iHi, "hi")}${lab(iLo, "lo")}${wait ? `<span class="pw" style="left:${(end / n * 100).toFixed(2)}%"><span>${esc(wait)}</span></span>` : ""}</div>`;
     }
     const dear = varies ? this._dearWindow(prices) : null;
     this._planDear = dear;
