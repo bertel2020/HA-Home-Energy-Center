@@ -27,7 +27,7 @@ export function aboutPage(t, logo, facts, diag) {
   return `<div class="ab"><section class="card ab-head">${logo}<div><h3 id="sh-help" tabindex="-1">Home Energy Center</h3><p>${esc(facts.filter(Boolean).join(" · "))}</p>`
     + `<a href="${REPO}" target="_blank" rel="noopener noreferrer">${esc(t("ab.source"))}</a></div></section>`
     + `<div class="ab-cols"><section class="card ab-links"><h3>${esc(t("ab.help"))}</h3>`
-    + link(`${REPO}/blob/main/README.md`, "book", t("ab.guide")) + link(`${REPO}/blob/main/CHANGELOG.md`, "list", t("ab.news")) + link(`${REPO}/issues/new`, "bug", t("ab.report"))
+    + link(`${REPO}/blob/main/${t("ab.guideFile")}`, "book", t("ab.guide")) + link(`${REPO}/blob/main/${t("ab.newsFile")}`, "list", t("ab.news")) + link(`${REPO}/issues/new`, "bug", t("ab.report"))
     + (diag ? `<button type="button" data-act="diag" aria-describedby="ab-diagn">${uiIcon("download", 19)}<span>${esc(t("ab.diag"))}</span></button><p class="ab-note" id="ab-diagn">${esc(t("ab.diagNote"))}</p>` : "") + "</section>"
     + `<section class="card"><h3>${esc(t("ab.support"))}</h3><p>${esc(t("ab.hobby"))}</p><div class="ab-give">`
     + link(REPO, "star", t("ab.star"), "btn") + link("https://buymeacoffee.com/bertel2020", "cup", "Buy Me a Coffee", "btn")

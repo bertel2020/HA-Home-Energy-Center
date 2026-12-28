@@ -833,6 +833,7 @@ export default ({ num, kw, hm, hh, h24, money, eur, date }) => ({
   "set.push.app": ({ n }) => `${n} (App)`, "set.push.ha": "Benachrichtigungen in Home Assistant",
   "ab.version": ({ v }) => `Version ${v}`, "ab.source": "Quellcode auf GitHub", "ab.help": "Hilfe", "ab.guide": "Anleitung", "ab.news": "Was ist neu", "ab.report": "Fehler oder Idee melden",
   "ab.diag": "Diagnose herunterladen", "ab.diagNote": "Datei für eine Fehlermeldung: Einstellungen, zugeordnete Entitäten und aktuelle Werte. Abfahrten, Kalender, Wetter und Benachrichtigungen sind geschwärzt, die Namen deiner Geräte nicht.", "ab.diagFile": "diagnose", "ab.diagFail": ({ e }) => `Die Diagnose ließ sich nicht erstellen: ${e}`,
+  "ab.guideFile": "DOKUMENTATION.md", "ab.newsFile": "CHANGELOG.md",
   "ab.support": "Unterstützen", "ab.hobby": "Das Home Energy Center ist ein kostenloses Hobbyprojekt. Wenn es dir hilft, freue ich mich über einen Stern oder einen Kaffee.", "ab.star": "Stern auf GitHub",
   // Settings: devices, forecast, automations.
   "set.sec.forecast": "Prognose", "set.text.forecast": "Womit das Home Energy Center vorausrechnet: welche Solarprognose zu welcher Anlage gehört, dazu Wetter, Feiertage und CO₂.", "set.find.loads": "Verbraucher, schalten, Überschuss, Startfenster, Wärmepumpe, SG-Ready, Heizstab, Waschmaschine",

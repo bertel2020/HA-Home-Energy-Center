@@ -1,5 +1,9 @@
 # Änderungen
 
+**Deutsch** · [English](CHANGELOG.en.md)
+
+Alle nennenswerten Änderungen an dieser Integration werden hier festgehalten.
+
 ## Unveröffentlicht
 
 ### Neu
@@ -98,6 +102,9 @@
   - Das neue Design ist jetzt das einzige; „Klassisch“ und der Aufbau „Kacheln (Beta)“ sind entfernt, eine früher getroffene Wahl wird ignoriert
   - Mit „Klassisch“ entfallen auch die Ansichten „Flussbänder“ und „Wer versorgt wen“, die kompakte Auto-Karte als Wahl und die Wahl zwischen Prognose-Diagramm und Streifen
   - Unter *Darstellung* stehen nur noch die Karten „Aussehen“ und „Startseite“; bisherige Adressen und Lesezeichen funktionieren weiter
+- **Doku auf Deutsch und Englisch**
+  - README und Changelog gibt es jetzt auch auf Englisch; „Hilfe und Info“ öffnet die Fassung in der Sprache des Panels
+  - Die README ist kurz gehalten, alles Ausführliche steht in einer eigenen Dokumentation; „Anleitung“ führt dorthin
 - **V2: Breite Bildschirme**
   - Seiten und Inhalt der Kopfzeile enden bei 1400 px und stehen in der Mitte; die Vollbild-Ansicht nutzt weiter die ganze Breite
 - **V2: Ruhigerer Hintergrund**

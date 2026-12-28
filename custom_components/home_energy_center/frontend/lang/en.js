@@ -808,6 +808,7 @@ export default ({ num, kw, hm, hh, money, eur, date }) => ({
   "set.push.app": ({ n }) => `${n} (app)`, "set.push.ha": "Notifications in Home Assistant",
   "ab.version": ({ v }) => `Version ${v}`, "ab.source": "Source code on GitHub", "ab.help": "Help", "ab.guide": "User guide", "ab.news": "What's new", "ab.report": "Report a bug or an idea",
   "ab.diag": "Download diagnostics", "ab.diagNote": "A file for a bug report: settings, assigned entities and current values. Departures, calendar, weather and notifications are redacted, the names of your devices are not.", "ab.diagFile": "diagnostics", "ab.diagFail": ({ e }) => `The diagnostics could not be created: ${e}`,
+  "ab.guideFile": "DOKUMENTATION.en.md", "ab.newsFile": "CHANGELOG.en.md",
   "ab.support": "Support", "ab.hobby": "The Home Energy Center is a free hobby project. If it helps you, a star or a coffee is very welcome.", "ab.star": "Star on GitHub",
   // Settings: devices, forecast, automations.
   "set.sec.forecast": "Forecast", "set.text.forecast": "What the Home Energy Center plans ahead with: which solar forecast belongs to which system, plus weather, holidays and CO₂.", "set.find.loads": "consumers, switch, surplus, start window, heat pump, SG-Ready, heating rod, washing machine",

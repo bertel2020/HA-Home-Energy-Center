@@ -1,0 +1,444 @@
+# Changes
+
+[Deutsch](CHANGELOG.md) · **English**
+
+All notable changes to this integration are recorded here.
+
+## Unreleased
+
+### New
+
+- **V2: What if**
+  - Runs through the last year with more modules, more battery or both and says how much that would have brought
+  - Separates saved grid power from feed-in payment, with its own payment for new modules
+  - With the price from a quote, it shows after roughly how many years that money would be back
+  - Shows autarky, grid import per month and the system's values compared with the measured ones
+  - Found in the Balance in the “What if” row and through the search
+- **V2: Find the base load**
+  - Says how many watts your home needs day and night, what that costs a year and which devices among them are already known
+  - Search: switch a device off or pull its plug, the page sees on the power meter by itself how much drops away and projects it onto a year
+  - What you find gets a name and “Can stay off” or “Has to be on”; devices with their own meter are in the list by themselves
+  - Two weeks later the page and the bell say whether the base load has really gone down
+  - Needs a power meter that reports a value at least every 30 seconds; if it reports less often, the page says so
+  - Found in the Device check in the “Base load” row and through the search; nothing is switched
+- **V2: Why was yesterday so expensive?**
+  - Below the day chart of the Balance it says how much more or less expensive a day was than usual and what that was mainly due to
+  - The window shows the items in euros: devices with their own meter, car, sun and battery, electricity price and other; together they add up to exactly the difference
+  - The comparison is with like days of the four weeks before, workdays with workdays and days off with days off; days when you were away do not count
+  - Plus the electricity costs by the hour next to the usual ones
+  - “Ask your house” answers the question too, in the search and over Assist
+- **V2: Year in review**
+  - Says what the sun saved over the year, how much of the power came from sun and battery and how much more or less that is than the year before
+  - Every day of the year is a field, coloured by autarky, sun or costs; a tap shows the values, “View this day” opens it in the Balance
+  - Highlights: best sun day, days almost without the grid, best month and most expensive day
+  - Comparison with the year before up to the same day, plus car, battery, roofs and the device with the highest consumption
+  - Nothing is projected; without a solar system it shows costs and consumption
+  - Found in the Balance in the year view and from mid-December to the end of January also in the month view, and through the search
+- **V2: Car check**
+  - Says how much is lost while charging, whether the car uses more than a year ago and whether its battery is getting weaker
+  - Charging loss: separated by four charging powers, plus in kWh and euros what slow charging has cost; power from your own system counts with the feed-in payment you gave up
+  - Consumption: trend per month next to the year before, compared at the same temperature; needs the odometer reading
+  - Battery: how much wallbox power 10 % of charge level needs, compared with the same time the year before; if the car reports its battery health itself, that is shown (new field “Battery health”)
+  - Gets in touch from a 10 % deviation, for consumption over six weeks, for the battery over three months; “This is all right” can be undone
+  - Found on the “Car” page in the “Car check” row and through the search, on request also as a notice on the phone
+- **V2: Plant check**
+  - Says whether the battery or a roof is getting weaker, compared with the same season the year before
+  - Battery: measures how much energy really fits in, plus efficiency and full charges; after a year the measured value can be taken over as the capacity
+  - Roofs: the three best days of the last 30 count, so that clouds do not mislead; a second roof shows whether it is down to the weather
+  - Gets in touch from 15 % less, but only once it stays that way for two weeks; until then it says “being watched”
+  - “This is all right” and “Compare anew from now on” (after a conversion) for each part, both can be undone
+  - Balcony modules are only shown, a system that is often curtailed gets no verdict
+  - Found in the Balance in the “Plant check” row and through the search, on request also as a notice on the phone
+- **Notices on the phone**
+  - The most important things from the bell arrive as a message, even when the panel is closed, on one phone or several
+  - Gets in touch when the car will not be full in time, on faults of wallbox and power meter, when a device runs unusually long and when Device check, Plant check, Car check or the monthly payment check raise an alarm; on request also on unusually high consumption
+  - Every topic has a switch, every notice comes only once
+  - Only between the set times; whatever else comes up arrives in one message in the morning, car and faults on request also at night
+  - A tap opens the matching place in the panel
+  - New settings page “Notifications”, which now also holds “Weekly report” and “Cheap electricity”; the notices are off at first, “Send a test” shows whether they arrive
+- **V2: Absence**
+  - Tell the house when nobody is there, by hand or through an entity: calendar, switch, alarm system or persons
+  - Forecast and battery then reckon with the empty house, and the car's departures rest when the end is known; later these days do not count as normal days
+  - If something that is otherwise off runs for an hour, a message comes to the phone, naming the device if it has a meter; switch-on tips and “Cheap electricity” pause
+  - Afterwards “Back home” shows what was used in that time, what it cost and what stood out
+  - Found on “Plan” in the “Away” row, under Settings, Home & grid, and through the search; switches neither devices nor heating or heat pump
+- **V2: Monthly payment check**
+  - Says before the annual bill already whether your monthly payment is enough: additional payment, credit or “Your payment fits”, with a range depending on consumption and a suitable payment
+  - Reckons with your measured grid import and base fee; for the months up to the bill, the grid import of the year before counts
+  - Changed payments count from their month, 10, 11 or 12 payments a year; a bonus from the supplier in percent or euros counts only in the current billing year
+  - In the first year the yearly consumption on your last bill is enough for a rough estimate
+  - If the payment is not enough, the bell gets in touch, as new only once per billing year
+  - Found in the Balance in the “Monthly payment” row, under Settings, Tariff, and through the search; without entries it is off
+- **“Cheap electricity” message**
+  - Gets in touch when electricity is cheap, with time and price; if it is only cheap at night, the note comes the evening before
+  - Two levels: only when it is cheaper than usual over the last 14 days, or on every day with a good time; at most one message a day and only between the set times
+  - Set up under Settings, Notifications, “Cheap electricity”, with “Send a test”; off at first
+  - A tap opens the energy light
+- **V2: Ask your house**
+  - Over Assist, Home Assistant's voice assistant, the house answers eight questions, for example “When should I start the dishwasher?”, “How long will the battery last?” or “What did electricity cost today?”
+  - The answer about starting says by when the device will be done, and adds it when a later start would be clearly cheaper; depending on the device's priority in money, kilowatt hours from the grid or grams of CO₂
+  - Only what there are values for is offered; understands German and English and several wordings
+  - Only answers questions and switches nothing; needs no AI service
+  - The search in the panel answers the same questions, even without Assist
+  - New settings page “Voice assistant” with all questions, the answers of now and a switch
+- **V2: Energy light**
+  - Says on “Now” in the “Switch on” row whether it is a good time for the washing machine and the like: “Good time”, “Okay” or “Better wait”, plus until when or from when it gets cheaper
+  - The window shows what a kWh costs in the next 24 hours, the next good time and how the light decides
+  - Reckons with surplus, forecast, feed-in tariff and electricity price; if all hours are less than 4 ct apart, it says “Today it makes no difference”
+  - New sensor “Energy light” for dashboards, displays and automations
+  - Template for automations that colours a lamp green, yellow or red; “Show on a lamp or display” creates it in Home Assistant
+- **V2: Device check**
+  - Shows for each device what it has used and cost in the last 12 months and how much it draws constantly; the costs count only power from the grid
+  - Compares the last 30 days with the same days the year before, without a previous year with the 90 days before; a device stands out from 20 % and €10 more a year
+  - A device that stands out gets in touch in the bell, as new only once; the device's window names common reasons
+  - “This is all right” switches the hint off for this device until the consumption rises clearly once more
+  - Heating and heat pump get no verdict and no yearly cost for the constant draw, because there the weather decides
+  - Days when nobody was there do not count in the comparison
+  - Found in the Balance in the “Device check” row and through the search
+
+### Changed
+
+- **One design for everyone**
+  - The new design is now the only one; “Classic” and the layout “Tiles (beta)” have been removed, a choice made earlier is ignored
+  - With “Classic”, the views “Flow ribbons” and “Who powers what”, the compact car card as an option and the choice between forecast chart and strips are gone too
+  - Under *Appearance* only the cards “Look” and “Start page” remain; previous addresses and bookmarks keep working
+- **Docs in German and English**
+  - README and changelog are now available in English too; “Help and info” opens the version in the panel's language
+  - The README is kept short, all the details are in a documentation file of their own; “User guide” leads there
+- **V2: Wide screens**
+  - Pages and the content of the header end at 1400 px and sit in the middle; the full-screen view still uses the whole width
+- **V2: Calmer background**
+  - The energy flow on “Now” sits directly on the page, without a big box around it; the timeline has a card of its own
+  - The background of all pages is a touch darker so that the cards stand out; with the colours “Home Assistant” and light/dark set to automatic it stays that of the theme
+  - New under Settings, Appearance: “Background” with “Neutral” or “Power source”. “Power source” colours “Now” by what mostly supplies the house right now: sun, battery or grid
+- **V2: Pages of the Balance**
+  - Tariff comparison and the new pages have their own address: Back in the browser leads to the Balance, reloading stays on the page, and a tap on “Balance” always leads to the Balance itself
+  - Under “All” there are the same paths as for the year, except the year in review
+  - Without a solar system the rows “Solar produced” and “Feed-in” are gone
+- **V2: Curves move along with time**
+  - The curves in the windows and on the tiles always show the 12 hours before and after now, “Now” is in the middle; so in the morning the night can still be seen, in the evening already the next morning
+  - A line with “Today” or “Tomorrow” shows where the day changes; at the point of the curve the day is shown if it is not today
+  - The small curves of the consumers show the forecast too, dashed
+  - An hour from the history that lies further away is in the middle itself
+  - Next to the line at “Now” there is no longer a second, offset one
+  - Values such as “Today so far” still count from midnight
+- **Devices with a start window: tip for more time**
+  - The “Get ready” window shows when a start after the chosen deadline would be clearly cheaper, sunnier or cleaner, by the same rule as the spoken answer
+  - “Allow longer” takes it over: planning is then over the next 24 hours
+- **“Recommendations” are now called “Tips”**
+  - It also holds statements such as “Battery won't fill up today” that advise nothing
+- **Plan: electricity price in the history tooltip**
+  - The price of the hour is its own line in the colour of the price line instead of after the time
+- **V2: Autarky and self-consumption rate have the same name everywhere**
+  - “Autarky” is the share of your consumption from sun and battery; in the Balance it replaces “own power” and “% own”
+  - “Self-consumption rate” is the share of your solar power that you use yourself; new on “Now” and in the solar window, in the Balance it is with the solar power instead of the feed-in
+  - Without solar power on that day no rate is shown
+  - New sensor “Self-consumption rate” in Home Assistant: the share of the solar power that is being used yourself right now; without sun “unavailable”
+- **V2: Windows of the Balance rearranged**
+  - At the top is the amount as a sentence, the other values are rows instead of tiles
+- **V2: Balance “All” rearranged**
+  - “Year by year”: one row per year with origin, consumption and savings; a tap opens the year
+  - “Months compared”: bars of the chosen year with the average of the other years, below it a heatmap with one row per year; tapping a field chooses year and month
+  - “Read again” for Zeitarchiv is at the end of the page
+- **V2: Windows for grid, battery, solar, home, devices and car rearranged**
+  - At the top is a sentence about what is happening right now, below it what it costs or where the power flows
+  - The point on the day line can be dragged, then time and value are shown above it; this also works with the arrow keys
+  - With the mouse over the day line, time and value appear; “Now” is always marked, a click on it leads back there
+  - On the desktop the button for planning is at the bottom right, a fine line separates it from the content above
+  - Further values are rows instead of tiles, “Yesterday at this time” is one of them
+  - In the “Home” window the consumers are collapsed
+  - In time travel the battery shows the charge level of the chosen hour instead of the current one
+  - “History in Home Assistant” closes the window first, the history no longer lies behind it
+- **V2: Notices rearranged**
+  - Short headline with an icon, details below it; sorted by “Unusual”, “Today” and “Yesterday”, the newest first
+  - A dot after the time shows what is new
+  - On the phone they come up from below like the other windows and close by swiping or going back
+- **V2: Smaller headlines**
+  - The sentences at the top of the pages and in the windows are smaller and the same size everywhere
+- **V2: Settings as rows instead of tiles**
+  - Name, source and value are in one row; what you can still add is in its own card “Add”
+  - The automation's switch is the first row of its card; for the devices it names the order only if there is one
+  - The name is changed with “Rename”, the input field on the page is gone
+  - “Found in the Energy dashboard” names the field, the sensor and its value for every find; meters for a battery that is not set up are no longer suggested
+  - A click on the pencil after a name, for example at the strings of a system, now opens the input field
+  - Windows with changes: the question on closing is right below the X, a second click on the X discards and closes
+  - “Appearance”: switches at full width, explanations behind an info button
+  - “Zeitarchiv”: first where something is missing, then what is being recorded; the rest is collapsed
+  - Suggested groups are in the “Groups” dialog
+  - On the phone every page in the list has an icon
+- **Settings restructured**
+  - Every area is its own page with its own address; on the left is a sidebar with the groups “Energy”, “Devices” and “General” instead of the chips
+  - On the phone a list: each page shows what is set up, and “Check” where something is missing; “‹ Settings” leads back
+  - Unsaved changes are kept when switching pages; if saving rejects a value, the page with the error opens
+  - “Appearance” is its own page and no longer collapsed
+  - New: “Help and info” with version, guide, what's new and bug report, plus “Integration ↗”
+  - There a diagnosis can be downloaded as a file, for a bug report (administrators only); it now also redacts notifications and weather
+  - The search also finds “Appearance”, “Zeitarchiv” and “Help and info”
+  - New page “Forecast”: which solar forecast belongs to which system and what they expect together for tomorrow, plus weather, holidays and CO₂
+  - The forecast of the balcony modules is added to the total on request; without a choice nothing is added, as before, and the page asks
+  - The balcony solar system now also takes several forecasts, for example one each for east and west; they are added up, and with different sources the dialog warns of double counting
+  - The dialogs for roof and balcony solar are built the same way; with Noxcast it shows what each system contributes, and “Still today” exists in both
+  - “Consumers”, “Switched devices” and “Start windows” are one page “Devices”: every device is listed once, with its task; old addresses and settings still apply
+  - New: “Order on surplus” shows and changes who gets the solar power first; it replaces “Priority over the car”
+  - The switches of the automations for home battery, balcony battery, devices and heat pump are in the settings too
+  - Home battery, balcony solar and wallboxes are built the same way: first measure, then control
+  - “Car & wallbox”: every wallbox can be collapsed to its header row; this browser remembers that
+  - “Home & grid” is divided into “Measure” and “Limits”; the “Balance data source” is now on the “Zeitarchiv” page
+  - Balcony solar: the display name is its own field at the top of the page instead of in the sensor field of the modules
+- **Zeitarchiv: more values to choose from**
+  - Besides its own meters, assigned entities can now be chosen too: meters of the balance and of the devices, electricity price, odometer and charge level of the car, charge level of the batteries, outside temperature and CO₂, powers, plus the solar forecast
+  - Recommended are the meters of the balance and of the devices, the electricity price and the car's values
+  - If a group is only partly recorded, it shows what is missing
+  - Entities without a unique ID can only be chosen in Zeitarchiv's archive filter; the page names them
+- **“Priciest hours” clickable**
+  - Like “Cheapest hours”, the tile opens a view with price and grid import per hour and the markup over the average
+- **Calmer settings**
+  - The explanatory texts of cards, groups and “Add” buttons are behind an info button instead of open on the page
+- **“Devices” card more compact**
+  - The automations for devices on surplus, heat pump and home battery have a switch next to the heading instead of badge and button
+  - On the phone “Get ready” is next to the device, with duration and consumption in one line; where the figures come from is in the dialog
+- **Consistent terms**
+  - “Home battery” (in German “Stromspeicher” instead of “Hausakku”), also on the automation's switch; its entity ID stays the same
+  - “Solar power” instead of “PV yield” and “PV power”, “solar forecast” instead of “sun forecast”
+  - “Own power” instead of “self-sufficiency”, “charge level” instead of “fill level”
+  - Amounts are called “consumption”, “home” now only stands for the place the power flows to
+  - The bell, the search and the settings speak of “notices”, the data check of “irregularities”
+  - English: the charging mode is called “Intelligent” instead of “Smart”, also in the car's select entities; their states and existing entity IDs stay the same
+  - The other entity names in Home Assistant remain unchanged
+- **V2: “Now” page rearranged**
+  - At the top a sentence says where the power is coming from right now, such as “The sun covers 27 % right now”, and below it what it costs or what the feed-in brings; if the car is charging, that is shown there with speed, price and end
+  - On the phone it stays at one line: cost or revenue per hour are in the picture at the grid, the remaining run time at the battery; only when the car is charging is there more below
+  - The car has the same, clearer icon everywhere as in the “Car” tab
+  - The sentence also applies to past and coming hours of the timeline
+  - On the phone one picture shows the energy flow: sun, grid and battery are arranged around the house, lines show direction and strength, a charging car is added. A tap opens the details
+  - Several solar systems, batteries or charging cars share one symbol there; the new window, for example “Sun”, shows the total and leads to each individual system
+  - On the phone the consumers are in one card, the largest first, with a bar for comparison
+  - On the phone the timeline is right below the picture, without a price line; the electricity prices are shown by “Plan”
+  - Two rows “Today so far” and “Coming up” replace the two cards and lead to the Balance and to “Plan”; tips are only there now
+  - Below the ring only “Autarky today” remains; the chips and the list of sources are gone, their values are in the tiles
+  - The chosen hour (“Now, live”) is a label on its bar; a click on it leads back to now
+  - On the phone the timeline's info button also explains the colours
+- **V2: “Car” page rearranged**
+  - Two cards instead of one: the first shows the charge level large with the goal, a sentence on whether the car will be ready in time, and how it is charging; the second the plan. On wide screens they are side by side
+  - The sentence says the most important thing, such as “Ready tomorrow at 06:00 with 80 %”, how much is missing to the goal or from when the sun is enough; if the time is not enough, “Change departure” and “Change goal” are below it
+  - If the car is charging in “Now” mode with a fixed amount, everything about it is in one card: “Charging until 11:10”, how much has already been charged, power, price and where the electricity comes from
+  - Below “Off”, “Intelligent” and “Now” are two rows with what applies to each: “Departure” and “Priority” or “Speed” and “Amount”. A tap opens the setting, on the phone as a sheet from below
+  - The goal can be dragged or tapped on the bar; the minimum charge is there too
+  - The plan names time and cost in its heading and below it the difference to “Now”; the chart shows the prices of the hours, coloured those in which the car charges, with average and highest price; with a fixed price the surplus
+  - On the phone “Charging sessions” and “Log” open their own pages; on wide screens they still are below the cards
+  - “Details” shows need, duration, electricity price and consumption in the cold
+  - If the wallbox was switched by hand, a button gives it back to the automation
+  - “Just this once” without a departure now says that it charges at once, instead of “Solar surplus only”
+  - Every day has a “Trip” switch instead of the “No trip” button: switched off, time and goal stay remembered, switched on they apply again
+  - The car's settings are opened by the sliders icon
+  - Without a plan the card with the departures is only as tall as its content; the switches have the same colour as on the other pages
+  - “Charging forecast” and “Car card” are gone there from “Appearance”
+- **V2: “Plan” page rearranged**
+  - At the top one sentence says what runs next, such as “From 13:00 battery and dishwasher run”, and what electricity then costs
+  - Battery, car, devices and electricity price are directly below one another on one time axis; the cheapest time runs through all rows as a green strip
+  - If tomorrow's electricity prices are still missing, the empty part of the price line says so, in the morning with the note that they arrive in the early afternoon
+  - Two rows “Sun” and “Electricity price” replace the tiles; their views switch at the top between today and tomorrow, cheapest and priciest hours
+  - “Consumption forecast” is a row like “Sun” and “Electricity price” instead of a grey box
+  - A battery's card says until when it charges and how long it lasts; on the phone the curve is under “History and forecast”
+  - If someone switched the battery from outside, that is at the top of the card, with the button “Resume automation”
+  - Every device has a row with one sentence: when it starts or what it is waiting for; deadline, cost and “Cancel” are behind the three dots
+  - When planning a device, “Cancel”, “Start now” and “Plan” are in one row even on narrow phones
+  - The tips are in their own card at the end of the page
+- **V2: “Balance” page rearranged**
+  - Below the sentence on savings a bar shows how much of the consumption was own power
+  - Consumption, solar power, battery, grid import, feed-in and car have a row each instead of a tile; on wide screens they are next to the chart
+  - The comparison is in every row, for the month now with the same month of the previous year; if that is missing, the previous month applies
+  - Above it there is only one switch for Day, Month, Year and All; on the phone the first card starts higher up
+  - “Tariff comparison” is the last row of the page and names the result right away; “‹ Balance” leads back
+- **V2: Tariff comparison rearranged**
+  - At the top one sentence says which tariff was cheaper; two bars compare the costs
+  - Right below it is the slider for the offer's surcharge; sentence, bars, reasons and months recalculate along with it, and the bar shows where both tariffs cost the same
+  - With your own dynamic tariff there is the slider too, there for the price of the fixed offer
+  - “Where the difference comes from” shows times of day, price per kWh and base fee as rows, the explanation unfolds below
+  - “Charge the car at night” is a tip of its own below and leads to the car
+  - “Month by month”: upwards means more expensive, downwards cheaper; one month is already selected
+  - Amounts are in whole euros; “Cheaper months” and “Dearest week” are gone
+- **“Now”: total consumption**
+  - Above the consumers is what they are using together right now, including charging cars; the charging of the batteries and the feed-in do not count
+- **V2: Charging sessions in the Car tab clearer**
+  - Table with one row per charge: charge level, energy, price per kWh, cost and the comparison with charging at once; a click shows duration, strategy, goal, outside temperature and origin
+  - In “Year” and “All”, older months are a row with a total and can be expanded
+  - The CSV export is a small button in the “Sessions” row; a menu asks for “This period” or “All sessions”
+- **Car on the phone**
+  - Compact card: “Off”, “Intelligent” and “Now” look like the other switches, the label is centred
+  - Charging sessions: the car is to the right of the heading instead of on its own line
+- **Balance: what the automation did**
+  - For the day, one row says what it did when and why: charged cars, charged the home battery from the grid, kept or locked its charge, boosted or blocked the heat pump, switched devices on
+  - For the car also what it saved or cost more compared with charging at once
+  - Charges also appear retroactively, everything else from this update on and for the last 62 days
+- **Balance: comparison on the tiles**
+  - Every tile shows by how many percent it is more or less: compared with the previous day, the previous month or the previous year
+  - For today, yesterday counts only up to the same hour, in the current month and year the earlier period only up to the same day
+  - If data is missing in one of the two periods, the comparison is gone; the line below names what it is compared with and how the electricity costs differ
+  - “Points more than in the previous month” now also compares only up to the same day
+- **Plan tidied up**
+  - Tips are in one row with shorter text and the most important number; “+1” opens the others in the same card
+  - The card with the sentence above the tiles is gone; the numbers are in the tiles
+  - V2: the tiles under “Today and tomorrow” are uniform: “Cheapest hours” no longer wraps and no longer has its own border
+  - The tip “hardly any spare solar” is gone
+  - With a fixed price there are no longer any “cheapest” and “priciest hours” (until now by exchange price); the sensors remain unchanged
+  - A name at the top left of the chart no longer covers the scale value
+
+### Fixed
+
+- **Warning “Car charge level out of date” more precise and adjustable**
+  - Now only comes when the car should have reported a new charge level: because it has charged since then or the value was already out of date when plugging in; if it is just plugged in, full or at its limit, none comes any more
+  - New in the car's settings at the charge level: warn after 12, 24 or 48 hours or not at all, per wallbox
+  - If another car is charging, your own car's charge level is no longer missed
+- **Devices with a start window: priority “Green”**
+  - Hours without a CO₂ value counted as almost clean, the start was postponed for no reason; now the price decides when values are missing up to the finish time, and the window says so
+  - A green power share in % is no longer shown as grams of CO₂
+- “Also use the battery by day” on the balcony battery stays switched on after a restart
+- **Forecast and switches in the settings**
+  - A separate forecast of the balcony modules was missing from the total for tomorrow; now it can be added, also for a balcony solar system without storage
+  - The switches of the heat pump and of further wallboxes are no longer offered for other tasks
+  - “Green” for devices needs the CO₂ sensor: if it is missing, that is now stated; it can also be set up without a wallbox
+- **Home battery: charging and keeping are planned together**
+  - If the battery may keep its charge, it charges in the cheapest hours and not only right before the expensive ones
+  - Without keeping (switch off or no lock set up) the plan stays as before
+- **“Coming up”**
+  - Also names the grid charging of the home battery and the blocking hours of the heat pump
+  - Solar surplus ends with its last hour, no longer after 24 hours
+- **Devices with a start window: tip and “Get ready” fit together**
+  - The dialog offers the sunniest hours from the tip as a choice (“with sun (tomorrow 10:00–13:00)”) and then plans exactly there
+  - If the chosen deadline brings little sun, it says when there is more
+- **Car:** half a percent below the goal counts as reached everywhere; the sentence about it is only there once
+- **Solar window:** “Forecast today” no longer counts the balcony modules towards the roof; if their share is unknown, the value is gone
+- **Appearance**
+  - Plan: “now” and the expected peak above the battery bar no longer overlap on narrow phones
+  - V2: the “Appearance” page and other cards of the settings no longer have a double border
+  - Plan: the small coloured labels in the chart are easier to read, light and dark; the colours of the bars stay
+  - Month and day names are below their bars (Balance, charging sessions)
+  - Plan: the highest price no longer covers the word “Price”
+  - Car: “Settings” is no longer cut off on narrow phones
+  - V2, Car: “Another car?” no longer keeps a frame after a click
+  - Hours of the heat pump as a range (“18:00–20:00”), “1 point less” and “0 °C” instead of “-0 °C”
+  - On the phone the legend of the departures only explains what can be seen there
+  - V2: the second line of the consumers (device groups, cars) uses the whole tile width and is no longer cut off
+  - On the phone the charging time at the car wraps and is no longer shortened; likewise the line on grid charging and the times of the grid fee
+  - If saving rejects a substitute value, the number has a red border and no longer the sensor
+  - V2: on the phone the first two key figures no longer touch each other
+  - On narrow phones the name in the header is on two lines and is no longer shortened
+
+### New
+
+- **Finer curves in the detail window**
+  - “Today” shows 5-minute values up to now, the forecast stays hourly
+  - Without a power sensor for grid, PV, storage or car (only a meter), the hourly curve stays
+- **Search** across the whole panel (magnifier in the header or Ctrl/⌘ K): devices, pages and actions in groups, usable with the keyboard
+- **Header and windows**
+  - “Settings” is now only the gear on the right, next to notices and search
+  - In V2 the header is as high as that of Home Assistant, the gap below it is smaller
+  - Detail windows with smaller gaps; explanations are behind an (i), also in the settings dialog and in “Get ready”. Esc closes the explanation first
+  - While dragging the charge target, the value with range is shown right above the handle
+- **Design V2** is the default; “Classic” remains unchanged and can be chosen per device: Settings, Appearance, “Design”
+  - New design for tabs and tiles, light and dark
+  - Tabs: cost and share of own power below the ring, mini histories for the consumers
+  - Tiles: shortcuts to Plan, Car, Balance and Customise, plus “Time travel” through yesterday, today and tomorrow
+  - The histories in the details show the comparison with yesterday
+  - The views “Flow ribbons” and “Who powers what” do not exist in V2; Classic keeps them
+- **Several balcony solar systems**
+  - Up to three more under Settings, Balcony solar, with or without storage; each has its own card with name, sensors and automation
+  - Several storages share what is missing in the home: whoever has more above its reserve gives more, none more than its highest output
+  - Storages with the automation switched off regulate themselves; what they supply counts as given for the others
+  - Forecast: own source per system, the total counts each one once; charging plan and outlook calculate per storage
+  - “Now” shows every system as its own tile, “Plan” every storage with its own curve and control, plus notices, search and CSV export
+- **Several home batteries**
+  - Up to three more under Settings, Solar & home battery; each has its own card with name, sensors and automation
+  - The Home Energy Center plans blocking and grid charging per battery; forecast and balance calculate with all of them
+  - “Now” and “Plan” show every battery individually, plus notices, search and CSV export
+- **Several wallboxes**: up to three more under Settings, Car & wallbox, each with its own car, departure plan, strategy, charging goals, charges and control
+  - They share sun, load limit and §14a throttling in their order; a wallbox controlled by someone else counts as house consumption. Switched devices, heat pump and home battery see all cars
+  - Forecast, timeline, balance and weekly report calculate with all cars
+  - Panel: switch in the Car tab, one tile per wallbox in Now and one lane in Plan whose name leads to the Car tab; log and charges per wallbox
+  - Entities of each further wallbox on their own device; those of the first keep their IDs. Commands of the WebSocket API name the wallbox with `box`
+  - Dashboard card: new option `wallbox`
+  - Notes in repairs (not reachable, fault, charge level out of date, phases, calendar) and the notices in the panel (charge finished, not plugged in, goal cannot be reached, switched from outside, fault) per wallbox, with its name
+  - Past hours with power and charge level of every car; “Coming up” names the end of every charging plan
+  - Balance per car: kWh, share from own power and cost, for day, month and year
+  - Zeitarchiv: the months of every wallbox with an energy meter
+- **Devices with a start window** (washing machine, dishwasher, dryer): report it ready, say the deadline, the Home Energy Center starts it at the sunniest, cheapest or cleanest time before that
+  - Report ready through the dialog *Get ready* in the Plan tab (choose the deadline, see start, end, cost and solar share compared with right now), the button per device, a start permission or the action `appliance_ready`; `appliance_start` and `appliance_cancel` start at once or take it back
+  - Start by remote-start button, plug or script, otherwise as a message “start it now”; “running”, “done” and “start failed” are recognised from the power sensor, even across a restart
+  - It learns the programme from the runs of the last 30 days, until then duration and energy entered by hand apply; several devices share the sun
+  - Per device one state and one start time sensor, the button *Get ready* and the event `home_energy_center_appliance`
+  - Messages to a notify entity, the Home Assistant app on the phone (with a jump to the Plan tab) or the notifications in Home Assistant: start it now, start failed, done with kWh
+  - In the Plan tab the card “Devices”, planned starts in “Coming up” and per device a lane below the preview “Today and tomorrow”; the tip for large devices is gone as long as all are planned
+  - On a day with a planned run, the house forecast calculates with the run instead of the device's usual consumption; home battery, grid and cost of the preview calculate with it
+  - Dashboard card: new view `appliances` with the same buttons and the same dialog, also as a tab
+- **Grid fee by the time of day (§14a EnWG, module 3)**: energy prices for high, standard and low rate, time windows, quarters and “Applies from” under Settings, Tariff
+  - The difference to the standard rate is added to the electricity price per quarter hour: current price, cost counter, balance, history, preview and tariff comparison
+  - A fixed tariff too thereby changes with the time of day: car, grid charging of the home battery and devices plan into the low rate
+  - The check rejects overlapping time windows, windows without length and missing prices
+- **Weekly report**: every Monday from 8:00 a message about the last week to a notify entity or the Home Assistant app (a tap opens the Balance); set up under Settings, Home & grid
+  - House consumption and share from sun and battery, solar power, cost and savings, the charging of your own car with solar share and cost, the runs of the devices with a start window and the hours in which the heat pump was boosted or blocked
+  - If Home Assistant was off on Monday, it follows by Tuesday evening; the first report comes on the Monday after setup
+  - New action `home_energy_center.send_report` sends it at once
+- **Keep the home battery for expensive hours**: new option under Settings, Home battery (needs “Block discharging”). In cheap hours the Home Energy Center blocks discharging if the battery would otherwise not last for the expensive hours afterwards and every kept kWh brings at least the minimum saving; planned with sun and house consumption of the preview and the planned grid charging, once blocked for the rest of the hour. The panel says from when the power is needed
+- **Heat pump with SG-Ready**: two contacts (boost, block) under Settings, Switched devices, and the new heat pump automation (also as a switch entity)
+  - Boost on solar surplus after car and devices and optionally in the cheapest hours of the day
+  - Block optionally in the most expensive hours (at most 2 in a row) and during the §14a throttling
+  - At least 10 minutes per state, at once on throttling and load limit
+  - State 4 (both contacts on) only on request: from a solar surplus in watts and/or in the cheapest hours; on the way there the boost comes before the block
+  - In the Plan tab state and reason, plus a lane below the preview: blocked, boosted (cheap or sun) and switched on, today and tomorrow
+- **Throttling by the grid operator (§14a EnWG)**: control signal and permitted power (default 4.2 kW) under Settings, Grid
+  - As long as it is throttled, the car charges with at most this power from the grid, solar power comes on top; if it is not enough for the smallest current, charging pauses
+  - The home battery does not charge from the grid during that time
+  - In the Car tab the note “Grid operator throttles since …”, in the log start and end, on the charge the mark *throttled*
+  - Without its own wallbox control the panel only shows the throttling
+- **Card for the dashboard** (`custom:home-energy-center-card`): Energy now, Car, Today so far or Coming up, with the same sentences as in the panel; a tap opens the matching page
+  - The car view has the tiles *Off*, *Intelligent* and *Now* (only admins can switch, with a confirmation the first time)
+  - Building kit: several views as tabs in one card, each part can be hidden individually, sources selectable, tabs and sources sortable by dragging in the editor; plus two small views, only the sentence on the situation or a single value (PV, balcony solar, battery, grid, car) as a tile
+  - The integration registers the card as a dashboard resource itself and keeps the entry up to date, so it is there right after a restart too; editor in the dashboard, colours from the theme, narrow columns show only what is essential
+- **Meters in the balance**: for home battery (charging, discharging), balcony battery (charging, discharging) and the yield meters of the PV systems, the balance calculates with the energy meter instead of the power sensor, as already for the grid; also car and consumers with a meter
+  - Battery and storage meters only apply as a pair and only with power set, and a meter may only be in one role
+  - Charging and discharging in the same hour count separately, the allocation of sun, battery and grid stays net per storage
+  - A meter that does not fit the rest of the balance in an hour is replaced by the power for that hour; the panel names the hours
+  - After a gap in the statistics, a catch-up value only counts if the power had nothing in the gap; the balance offsets small decreases of a meter like Home Assistant does
+  - A yield meter without `state_class` is rejected on saving
+- **Balance data source**: with Zeitarchiv the meters of the balance can be fetched as hourly values from the archive where it has them completely; otherwise the statistics of Home Assistant apply (setting on the “Zeitarchiv” page, default *Home Assistant*)
+  - A month comes from one source for grid, PV, battery and balcony; in the current month the archive applies up to the last complete hourly value
+  - On an error of the archive Home Assistant applies, with a note below the balance; completed months are stored per year
+  - After the first reading it only asks for the current month from shortly before the last complete hourly value on; completely anew every 6 hours and as soon as the archive counts a meter by a different rule
+  - Needs a Zeitarchiv with the hourly route for energy meters
+- **Panel**: the balance and the day note name the hours from the power instead of from the meter, the hours with a meter value that is too coarse and the meters without statistics
+
+### Changed
+
+- **Settings on the phone**: the strip of sections moves along when scrolling and marks the section you are in
+- **Charge level bar of the batteries**: an even bar without rings, only reserve and maximum are handles, narrower than before
+- **Battery in the detail window**: “Charged” is lighter than “From the battery”, and when there was only charging, the scale names the largest value at the bottom instead of “0.0 kWh” at the top
+- **Balance on the phone**: the choice of Day, Month, Year and All takes the full width
+- **Now on the phone**
+  - No choice of flow view, it always shows the energy flow; wider screens keep the chosen view
+  - V2: wrapping names of the key figures are left-aligned, the values on one line
+- **Car card without surplus**: instead of empty bars and a large “0.0 kW” there is one line with surplus and start threshold
+- **Consumption forecast by workday and weekend**: a workday calculates with the mean of the last 7 workdays, a weekend day with that of the last 7 weekend days and holidays, from the last 4 weeks. As long as there are fewer than 3 days of one kind, it stays with the mean of the last 7 days. A sensor of the Workday integration under Settings, Home & grid, “Holidays” also lets holidays count as days off. The temperature correction compares with the same days.
+  - Automatic choice of the comparison days: if simply the last 7 days were closer over the last 14 days than the split into workday and weekend, the forecast calculates with them. That helps when consumption changes quickly, for example at the start of the heating. Which days apply and why is shown in the “Consumption forecast” view
+  - New setting “Outside temperature”: your own sensor at the house measures, the weather service predicts. From the sensor's long-term statistics the forecast learns at once, from up to 120 days, how much more power cold days need
+  - The temperature of the day before counts 30 %, because a house cools down only slowly
+  - New view “Consumption forecast”, opened through the row below “Today and tomorrow” or the search: a verdict (“Good”, “Fair”, “Inaccurate”) from the last 14 days, expected and used of the last 30 days and the course of the deviation, with and without temperature
+  - For tomorrow it names a range in which consumption lies on about 8 of 10 days, learned from the deviations of the last 21 days
+  - It also shows how the forecast calculates, what it has learned about cold and how far off it was hour by hour; the note on the preview is shorter in return
+  - From now on every forecast is recorded the evening before. Up to 120 days before that are recalculated from the long-term statistics and marked as such
+- **Forecast of the home battery**: it calculates with what the home battery automation intends: in the planned hours for grid charging the battery charges from the grid, and as long as *Keep for dear hours* holds it, it gives nothing; charge level, grid import and cost of the preview follow that
+- **Plan tab rearranged**: at the top the sentence on sun and price with the most important tip below it (more to expand), then “Today and tomorrow”, then the devices, last home battery and balcony battery side by side. In “Today and tomorrow” a new lane shows when the home battery charges from the grid; the car tiles are gone, their lanes lead to the Car tab with a tap on the name. Devices on surplus and heat pump are sections in the “Devices” card. The collapsed control of the home battery names the energy of the planned grid charging
+- CSV of the charges with the column `throttled` (1: the grid operator throttled the charge)
+- **Dialog *Get ready***: over the sun bars per quarter hour up to the deadline there is now the electricity price as a line, with highest and lowest price and a legend (sun, run, electricity price); with a price that does not change it stays with the bars
+- **Preview “Today and tomorrow”**: the labels of the lanes for car and devices avoid each other, the lane name and the departure (first to the other side of their block, then behind it); what has no room anywhere on a narrow screen is left out instead of overlapping. The departure mark in the car lane was invisible because of a rule of the Car tab and is back
+- **Balcony battery**:
+  - As long as *Also use the battery by day* is off, the battery charges with all the sun until it is full; it only keeps room for the midday peak when the switch is on
+  - It now only keeps room if that really saves solar power. Until now it postponed charging even on days without a peak and fed the home instead, even while feeding in
+  - By day charging has priority, the battery only feeds the home after sunset (or when it is full); the switch *Also use the battery by day* in the panel restores the previous behaviour; which entity reports sunset is chosen under Balcony solar → Control (sun position: the sun entity or a sensor for the sun's elevation in degrees, empty: `sun.sun`)
+- **Grid meter**: profile, anomalies, base load and forecast calibration calculate with the power and only take the meter where the power is missing; the totals still calculate with the meter. Anyone who has entered meters for the grid will see a different base load and different anomalies
+- **First date and gap months**: both grid meters now count; the first month can be earlier, and fewer months count as a gap
+- **Battery and storage meters**: the suggestion from the Energy dashboard now only takes them over as a pair
+
+### Fixed
+
+- **Forecast of the balcony battery**: if *Also use the battery by day* is off, in the preview it charges from its modules by day and only feeds the home after the sun, as the control does; before, it fell to the reserve already at midday as soon as the home needed more than the sun brought
