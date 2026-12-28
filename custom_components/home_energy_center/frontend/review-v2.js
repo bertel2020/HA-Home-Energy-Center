@@ -44,7 +44,7 @@ const versus = (a, b) => { const p = b > 0 ? Math.round((a / b - 1) * 100) : nul
 function subline(P, x) {
   const T = x.total, B = x.before, out = [];
   if (sunny(x) && T.self_sufficiency != null) {
-    const n = B?.self_sufficiency != null ? Math.round((T.self_sufficiency - B.self_sufficiency) * 100) : null;
+    const n = B?.self_sufficiency != null ? Math.round(T.self_sufficiency * 100) - Math.round(B.self_sufficiency * 100) : null;
     const than = n == null ? "" : n ? t(Math.abs(n) === 1 ? "rv.point" : "rv.points", { n: Math.abs(n), more: n > 0, y: x.year - 1 }) : t("rv.pointsSame", { y: x.year - 1 });
     out.push(t(T.battery_out_kwh >= 1 ? "rv.fromBoth" : "rv.fromSun", { p: P._pc(T.self_sufficiency), than }));
   } else out.push(t("rv.used", { x: kwh(P, T.house_kwh), than: B?.house_kwh > 0 ? t(Math.round((T.house_kwh / B.house_kwh - 1) * 100) ? "rv.usedThan" : "rv.usedSame", { v: versus(T.house_kwh, B.house_kwh), y: x.year - 1 }) : "" }));
