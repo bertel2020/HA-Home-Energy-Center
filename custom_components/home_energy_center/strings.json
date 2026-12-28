@@ -120,7 +120,7 @@
         "name": "Energy light",
         "state": {
           "green": "Good time",
-          "yellow": "Fine too",
+          "yellow": "Okay",
           "red": "Better wait"
         }
       },

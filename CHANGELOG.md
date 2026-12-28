@@ -78,7 +78,7 @@
   - Die Suche im Panel beantwortet dieselben Fragen, auch ohne Assist
   - Neue Einstellungsseite „Sprachassistent“ mit allen Fragen, den Antworten von jetzt und einem Schalter
 - **V2: Energie-Ampel**
-  - Sagt auf „Jetzt“ in der Zeile „Einschalten“, ob gerade ein guter Zeitpunkt für Waschmaschine und Co. ist: „Guter Zeitpunkt“, „Geht auch“ oder „Besser warten“, dazu bis wann oder ab wann es günstiger wird
+  - Sagt auf „Jetzt“ in der Zeile „Einschalten“, ob gerade ein guter Zeitpunkt für Waschmaschine und Co. ist: „Guter Zeitpunkt“, „Okay“ oder „Besser warten“, dazu bis wann oder ab wann es günstiger wird
   - Das Fenster zeigt, was eine kWh in den nächsten 24 Stunden kostet, die nächste gute Zeit und wie die Ampel entscheidet
   - Rechnet mit Überschuss, Prognose, Einspeisevergütung und Strompreis; liegen alle Stunden weniger als 4 ct auseinander, heißt es „Heute ist es egal“
   - Neuer Sensor „Energie-Ampel“ für Dashboards, Displays und Automationen

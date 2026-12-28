@@ -120,7 +120,7 @@
         "name": "Energie-Ampel",
         "state": {
           "green": "Guter Zeitpunkt",
-          "yellow": "Geht auch",
+          "yellow": "Okay",
           "red": "Besser warten"
         }
       },

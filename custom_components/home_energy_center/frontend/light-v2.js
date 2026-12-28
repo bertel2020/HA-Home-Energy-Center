@@ -8,7 +8,9 @@ const [{ esc, uiIcon }, { t }, { moment }, { hold }] = await Promise.all([mod("u
 const SIGN = { green: "check", yellow: "minus", red: "clock" };
 const up = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const ct = (P, v) => `${(Math.round(v * 100) || 0).toLocaleString(P._lang)} ct`;
-const at = (P, iso) => moment(P, Date.parse(iso));
+const hourOf = (P, iso) => Number(new Date(iso).toLocaleString("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: P._haTz() }));
+// Midnight goes by its name: "tomorrow from 0:00" is hard to read, and within 24 hours there is only one.
+const at = (P, iso) => { const d = new Date(iso); return { ...moment(P, d.getTime()), mid: hourOf(P, iso) === 0 && d.getMinutes() === 0 }; };
 const round = (color, px) => `<i class="ltl" data-c="${color || "none"}" style="width:${px}px;height:${px}px">${uiIcon(SIGN[color] || "help", Math.round(px * 0.6))}</i>`;
 
 /** The row on "Now"; nothing while there is no light to show (no prices, or an older backend). */
@@ -23,8 +25,7 @@ const readout = (P, x, i) => hold(t("lt.read", { m: i ? up([at(P, x.hours[i].t).
 
 function chart(P, x) {
   const n = x.hours.length, i = Math.min(P._lightI ?? 0, n - 1), top = Math.max(...x.hours.map((h) => h.cost), 0.001) * 1.05, low = Math.min(0, ...x.hours.map((h) => h.cost)), pct = (v) => (v / (top - low) * 100).toFixed(1); // below zero the bars hang from the zero line
-  const hourOf = (iso) => Number(new Date(iso).toLocaleString("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: P._haTz() }));
-  const label = (h, k) => { const o = hourOf(h.t); return k === 0 ? t("lt.nowl") : k < 3 || k > n - 2 || o % 6 ? "" : o ? t("hour", { h: o }) : t("dayl.tomorrow"); };
+  const label = (h, k) => { const o = hourOf(P, h.t); return k === 0 ? t("lt.nowl") : k < 3 || k > n - 2 || o % 6 ? "" : o ? t("hour", { h: o }) : t("dayl.tomorrow"); };
   return `<div class="ltc"><div class="t"><span>${esc(t("lt.chart", { n }))}</span><b class="ro">${esc(readout(P, x, i))}</b></div>`
     + `<div class="ltb${low < 0 ? " neg" : ""}" style="--n:${n};--z:${pct(-low)}%">${x.hours.map((h, k) => `<span class="${k === i ? "on" : ""}"><i data-c="${h.color}" style="height:${Math.max(1, pct(Math.abs(h.cost)))}%;bottom:${pct(Math.min(h.cost, 0) - low)}%"></i></span>`).join("")}`
     + `<input type="range" min="0" max="${n - 1}" step="1" value="${i}" data-lt="1" aria-label="${esc(t("lt.pick"))}" aria-valuetext="${esc(readout(P, x, i))}"></div>`
