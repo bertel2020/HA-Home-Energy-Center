@@ -29,10 +29,12 @@ const hh = (h, text) => {
 const money = (v) => (Math.abs(v) < 1 ? `${Math.round(v * 100) || 0} ct` : eur(v));
 const eur = (v) => Number(v).toLocaleString(locale, { style: "currency", currency, maximumFractionDigits: Math.abs(v) >= 10 ? 0 : 2, minimumFractionDigits: Math.abs(v) >= 10 ? 0 : 2 });
 
+const date = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" });
+
 const CODES = ["de", "en"];
 const query = new URL(import.meta.url).search; // same cache busting as this file
 const packs = await Promise.all(CODES.map((c) => import(new URL(`./lang/${c}.js${query}`, import.meta.url))));
-export const LANGS = Object.fromEntries(CODES.map((c, i) => [c, packs[i].default({ num, kw, hm, hh, h24, money, eur })]));
+export const LANGS = Object.fromEntries(CODES.map((c, i) => [c, packs[i].default({ num, kw, hm, hh, h24, money, eur, date })]));
 
 /** The time zone for clock times in texts (undefined: the browser's). */
 export function setZone(tz) {

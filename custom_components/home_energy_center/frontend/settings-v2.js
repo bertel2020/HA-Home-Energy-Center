@@ -158,7 +158,13 @@ export const v2Settings = (Base) => class extends Base {
   _groupRows(s, g) {
     if (g === "fcsun") return this.forecast.rows();
     const html = s.tiles.filter((x) => !g || x.grp === g).map((x) => this._tile(s, x)).join("");
-    return html && `<div class="st-rows">${html}</div>`;
+    return html && `<div class="st-rows">${html}${s.id === "tariff" && g === "own" ? this._prepayRow() : ""}</div>`;
+  }
+
+  // The payment to the supplier: entered in the window of the prepayment check, kept at once.
+  _prepayRow() {
+    const sub = this.ctx.prepay.words();
+    return sub == null ? "" : `<button type="button" class="st-row" data-act="prepay" aria-haspopup="dialog">${uiIcon("card", 18)}<span class="n"><b>${esc(this.t("pp.title"))}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span><span class="v"></span>${uiIcon("chev", 18)}</button>`;
   }
 
   // The rows of a section, the automation first. One of several keeps what could be added inside its own card.

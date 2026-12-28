@@ -55,6 +55,7 @@ from .cheap import CheapMixin
 from .charges import ChargesMixin
 from .common import _LOGGER
 from .devices import FIRST_AFTER_S, DeviceCheckMixin
+from .prepay import PrepayMixin
 from .heatpump import HeatPumpMixin
 from .house import HouseMixin
 from .load import LoadMixin
@@ -92,6 +93,7 @@ class HomeEnergyCenterCoordinator(
     WeeklyMixin,
     DailyMixin,
     DeviceCheckMixin,
+    PrepayMixin,
     DataUpdateCoordinator[Snapshot],
 ):
     """Recalculate on state changes of mapped entities, never by polling."""
@@ -140,6 +142,7 @@ class HomeEnergyCenterCoordinator(
         self._device_rows: list[dict[str, Any]] | None = None  # what the device check made of them
         self._device_lock = asyncio.Lock()
         self._device_next = time.monotonic() + FIRST_AFTER_S
+        self._prepay_init()
         # Charging scheduler: what the user asked for (stored) and what it did (memory only); the car's
         # keys (box.CAR_SCHED_DEFAULTS), and the house's, which only the first wallbox's schedule holds.
         self.sched: dict[str, Any] = {
@@ -168,6 +171,8 @@ class HomeEnergyCenterCoordinator(
             "auto_days": {},
             # Device check: what the user called all right ({power sensor: kWh in 30 days then}).
             "device_fine": {},
+            # What is paid to the supplier each month, and when its year begins (prepay.py); None: not entered, no check.
+            "prepay": None,
         }
         # The first wallbox's memory: the coordinator is that wallbox (further ones: box.Wallbox).
         init_car_state(self, hass)
@@ -356,6 +361,7 @@ class HomeEnergyCenterCoordinator(
             async_dispatcher_send(self.hass, f"{SIGNAL_COUNTERS}_{self.config_entry.entry_id}")
         self._report()
         self._check_devices()
+        self._check_prepay()
         if self.report_due():
             self.hass.async_create_task(self.async_report_tick(), eager_start=True)
         if self.cheap_due():

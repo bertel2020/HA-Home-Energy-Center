@@ -23,7 +23,7 @@ from .config_flow import clean, full_schema, validate
 from .const import (
     CONF_BALCONIES, CONF_BATTERIES, CONF_WALLBOXES,
     LIMIT_SETTINGS, WS_LIMIT,
-    CONF_EV_MODE_ENTITY, CONF_FORECAST_SOURCES, CONF_APPLIANCE_SETUP, CONF_PV_EXTRAS, CONF_SWITCH_DEVICES, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_ARCHIVE, WS_ARCHIVE_SET, WS_BALANCE, WS_BALANCE_DAY, WS_BALANCE_PERIOD, WS_BALANCE_YEARS, WS_CONFIG, WS_DEVICE_FINE, WS_DEVICES, WS_TARIFF,
+    CONF_EV_MODE_ENTITY, CONF_FORECAST_SOURCES, CONF_APPLIANCE_SETUP, CONF_PV_EXTRAS, CONF_SWITCH_DEVICES, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_ARCHIVE, WS_ARCHIVE_SET, WS_BALANCE, WS_BALANCE_DAY, WS_BALANCE_PERIOD, WS_BALANCE_YEARS, WS_CONFIG, WS_DEVICE_FINE, WS_DEVICES, WS_PREPAY, WS_PREPAY_SET, WS_TARIFF,
     WS_AUTO_DAY, WS_BANK, WS_CONFIG_SET, WS_HOUSE, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_FORECAST, WS_HISTORY, WS_TODAY_FINE, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST, WS_APPLIANCE, WS_DIAGNOSTICS, WS_QUESTIONS, WS_QUESTIONS_SET, WS_CHEAP_TEST,
 )
 from .coordinator.common import CALL_TIMEOUT_S
@@ -55,6 +55,8 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_tariff)
     websocket_api.async_register_command(hass, ws_devices)
     websocket_api.async_register_command(hass, ws_device_fine)
+    websocket_api.async_register_command(hass, ws_prepay)
+    websocket_api.async_register_command(hass, ws_prepay_set)
     websocket_api.async_register_command(hass, ws_sessions)
     websocket_api.async_register_command(hass, ws_sessions_period)
     websocket_api.async_register_command(hass, ws_config)
@@ -430,6 +432,63 @@ async def ws_device_fine(
         connection.send_error(msg["id"], "not_loaded", "Home Energy Center is not loaded")
         return
     connection.send_result(msg["id"], await coordinator.async_device_fine(msg["device"], msg["fine"]))
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_PREPAY})
+@websocket_api.async_response
+async def ws_prepay(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Whether the monthly payment to the supplier covers the year up to the bill."""
+    coordinator = _coordinator(hass)
+    if coordinator is None:
+        connection.send_result(msg["id"], {"available": False})
+        return
+    connection.send_result(msg["id"], await coordinator.async_prepay())
+
+
+def _prepay_data(data: dict[str, Any]) -> dict[str, Any]:
+    """What the fields cannot tell one by one."""
+    months = [p["month"] for p in data["pays"]]
+    if len(set(months)) != len(months) or 0 not in months:
+        raise vol.Invalid("one amount per month, the first one from the begin on")
+    if data["start"] > dt_util.now().date():
+        raise vol.Invalid("the billing year has not begun yet")
+    bonus = data.get("bonus")
+    if bonus and bonus["kind"] == "pct" and bonus["value"] > 100:
+        raise vol.Invalid("a bonus of more than 100 %")
+    return data
+
+
+def _amount(low: float, high: float) -> Any:
+    return vol.All(vol.Coerce(float), vol.Range(min=low, max=high))
+
+
+_PREPAY = vol.All({
+    vol.Required("start"): cv.date,
+    vol.Required("n"): vol.All(int, vol.Range(min=10, max=12)),
+    vol.Required("pays"): vol.All([{vol.Required("month"): vol.All(int, vol.Range(min=0, max=11)), vol.Required("eur"): _amount(1, 2000)}],
+                                  vol.Length(min=1, max=12)),
+    vol.Optional("year_kwh"): vol.Any(None, _amount(1, 200000)),
+    vol.Optional("bonus"): vol.Any(None, {
+        vol.Required("kind"): vol.In(("pct", "eur")), vol.Required("value"): _amount(0.01, 2000),
+        vol.Required("base"): vol.In(("use", "all")), vol.Required("how"): vol.In(("bill", "cash")),
+    }),
+}, _prepay_data)
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_PREPAY_SET, vol.Required("data"): vol.Any(None, _PREPAY)})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_prepay_set(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """What is paid each month, or None to end the check. Admins only."""
+    coordinator = _coordinator(hass)
+    if coordinator is None:
+        connection.send_error(msg["id"], "not_loaded", "Home Energy Center is not loaded")
+        return
+    connection.send_result(msg["id"], await coordinator.async_prepay_set(msg["data"]))
 
 
 @websocket_api.websocket_command({vol.Required("type"): WS_BALANCE})

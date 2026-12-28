@@ -17,7 +17,7 @@ export function balanceBox(P, box, html, plain = false) {
 }
 
 /** A card that only says something ("no data", "computing"); the comparison stays within reach. */
-export const balancePlain = (P, html) => `<div class="bgrid"><section class="card">${html}</section><section class="card brows"><ul>${deviceRow(P)}${tariffRow(P)}</ul></section></div>`;
+export const balancePlain = (P, html) => `<div class="bgrid"><section class="card">${html}</section><section class="card brows"><ul>${deviceRow(P)}${prepayRow(P)}${tariffRow(P)}</ul></section></div>`;
 
 /** The share of own power as a bar. own: 0 to 1; mix: what came from the sun and the battery. */
 export function shareBar(P, own, mix) {
@@ -36,12 +36,12 @@ export function balanceCards(P, { title, sub = [], tools, own, mix, auto = "", u
   return `<div class="bgrid"><section class="card bmain"><div class="chead"><div class="cttl"><h3>${esc(hold(title))}</h3>${sub.length ? `<p class="csub">${esc(sub.join(" · "))}</p>` : ""}</div><span class="btools">${tools}</span></div>`
     + shareBar(P, own, mix) + (chart ? `<p class="bcap">${esc(t(unit === "year" ? "yrs.chart" : `bal.per.${unit}`))}</p>${chart}` : "") + auto + foot + "</section>"
     + `<div class="bcol"><section class="card brows"><ul${label ? ` aria-label="${esc(label)}"` : ""}>${rows}</ul>${note}</section>`
-    + `<section class="card brows"><ul>${deviceRow(P)}${tariffRow(P)}</ul></section></div></div>`;
+    + `<section class="card brows"><ul>${deviceRow(P)}${prepayRow(P)}${tariffRow(P)}</ul></section></div></div>`;
 }
 
 function row({ ic, c, n, sub = "", v = "", d = "", open = "", to = "" }) {
   const act = to ? ` data-act="bview" data-k="${to}"` : open ? ` data-act="ahead" data-k="${open}" aria-haspopup="dialog"` : "", tag = act ? "button" : "div";
-  return `<li><${tag}${act ? ` type="button"${act}` : ""} class="brow" style="--c:var(--${c})"><span class="bi">${ic === "euro" ? uiIcon(ic, 20) : tileIcon(ic)}</span><span class="n">${esc(n)}${sub ? `<small>${esc(hold(sub))}</small>` : ""}</span>`
+  return `<li><${tag}${act ? ` type="button"${act}` : ""} class="brow" style="--c:var(--${c})"><span class="bi">${ic === "euro" || ic === "card" ? uiIcon(ic, 20) : tileIcon(ic)}</span><span class="n">${esc(n)}${sub ? `<small>${esc(hold(sub))}</small>` : ""}</span>`
     + `<span class="v">${v ? `<b>${esc(hold(v))}</b>` : ""}${d ? `<small>${esc(d)}</small>` : ""}</span>${act ? uiIcon("chev", 16) : ""}</${tag}></li>`;
 }
 
@@ -67,6 +67,12 @@ export function deviceRow(P) {
   const sub = high.length > 1 ? t("dc.rowMany", { n: high.length }) : high.length ? t("dc.rowOne", { name: high[0].name, x: t(`dc.more.${high[0].vs}`, { p: high[0].pct }) })
     : !list.length ? "" : !rated.length ? t("dc.rowNew") : t(rated.some((x) => x.ok || x.pct >= 10) ? "dc.headOk" : "dc.rowCalm");
   return row({ ic: "plug", c: high.length ? "warnc" : "use", n: t("dc.row"), sub, to: "devices" });
+}
+
+/** The way to the prepayment check, with its answer; nothing where it cannot work. */
+export function prepayRow(P) {
+  if (P._pp && !P._pp.available) return "";
+  return row({ ic: "card", c: P._pp?.result?.kind === "more" ? "warnc" : "accent", n: t("pp.title"), sub: P._ppWords?.() || "", to: "prepay" });
 }
 
 /** The way to the tariff comparison, with its answer as far as there is one. */

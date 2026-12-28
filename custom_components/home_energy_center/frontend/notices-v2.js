@@ -28,7 +28,7 @@ const part = (title, list) => (list.length ? `<h4>${esc(title)}</h4><ul>${list.j
 export function noticesV2(P, { checks, events, an, fresh, tipIcon, color }) {
   const check = (c) => { const { title, text } = checkText(c), [col, ic] = CHECK[c.level] || CHECK.info; return row(P._noticeKey("check", c), [title, text], { ic: uiIcon(ic, 20), c: col }); };
   const bad = checks.filter((c) => c.level === "error" || c.level === "warn"), quiet = checks.filter((c) => !bad.includes(c));
-  const odd = an.map((x) => { const { title, text } = tipText(x); return row(P._noticeKey("tip", x), [title, text], { ic: tileIcon(x.id === "long_run" ? guessIcon(x.p?.icon, x.p?.name) : x.id === "device_more" ? x.p.sym || guessIcon(x.p.icon, x.p.name, x.p.id) : tipIcon[x.id] || "dots"), c: "warnc", fresh: fresh.an.includes(x) }); });
+  const odd = an.map((x) => { const { title, text } = tipText(x); return row(P._noticeKey("tip", x), [title, text], { ic: x.id === "prepay" ? uiIcon("card", 20) : tileIcon(x.id === "long_run" ? guessIcon(x.p?.icon, x.p?.name) : x.id === "device_more" ? x.p.sym || guessIcon(x.p.icon, x.p.name, x.p.id) : tipIcon[x.id] || "dots"), c: "warnc", fresh: fresh.an.includes(x) }); });
   const now = new Date(), sorted = [...events].sort((a, b) => (a.at < b.at ? 1 : -1));
   const of = (today) => sorted.filter((e) => P._sameDay(new Date(e.at), now) === today).map((e) => row(P._noticeKey("event", e), words(P, e), { ic: what(e), c: color(e), at: clock(new Date(e.at), P._haTz()), iso: e.at, fresh: fresh.evs.includes(e) }));
   return `<div class="nhd"><h3>${esc(t("notices"))}</h3><button type="button" class="ib" data-act="nclose" aria-label="${esc(t("close"))}">${uiIcon("close")}</button></div>`

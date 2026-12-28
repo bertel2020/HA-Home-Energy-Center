@@ -2269,6 +2269,7 @@ export class SettingsView {
       this.modal.querySelector(`[data-gmove="${d.gmove}"][data-g="${d.g}"]:not([disabled])`)?.focus();
       return;
     }
+    if (d.act === "prepay") { this.ctx.prepay.open(); return; }
     if (d.act === "diag") { this._diagnostics(t); return; }
     if (d.act === "tf-change" || d.act === "tf-older") {
       const change = d.act === "tf-change";

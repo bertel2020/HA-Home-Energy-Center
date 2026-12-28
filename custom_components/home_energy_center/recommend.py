@@ -43,7 +43,7 @@ def best_window(hours: list[dict[str, Any]]) -> dict[str, Any] | None:
 
 
 def recommendations(payload: dict[str, Any], history: dict[str, Any] | None, balance: dict[str, Any] | None,
-                    devices: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+                    devices: list[dict[str, Any]] | None = None, prepay: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     """All tips that apply right now, most useful first."""
     tips: list[dict[str, Any]] = []
     hours = (history or {}).get("hours") or []
@@ -114,6 +114,10 @@ def recommendations(payload: dict[str, Any], history: dict[str, Any] | None, bal
     # A device that uses more than it did (devicecheck.py).
     for x in devices or []:
         tip("device_more", "warnc", 3, id=x["id"], name=x["name"], icon=x["icon"], sym=x["sym"], pct=x["pct"], year_eur=x["more_eur"], vs=x["vs"])
+
+    # The monthly payment will not cover the year up to the bill (prepay.py).
+    if prepay:
+        tip("prepay", "warnc", 3, eur=prepay["diff"], end=prepay["end"])
 
     # 6. Standby load and unmetered share, from yesterday.
     y = ((history or {}).get("totals") or {}).get("yesterday") or {}

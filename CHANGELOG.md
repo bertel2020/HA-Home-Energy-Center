@@ -4,6 +4,13 @@
 
 ### Neu
 
+- **V2: Abschlag-Check**
+  - Sagt schon vor der Jahresrechnung, ob dein monatlicher Abschlag reicht: Nachzahlung, Guthaben oder „Dein Abschlag passt“, mit Spanne je nach Verbrauch und passendem Abschlag
+  - Rechnet mit deinem gemessenen Netzbezug und Grundpreis; für die Monate bis zur Abrechnung zählt der Netzbezug aus dem Vorjahr
+  - Geänderte Abschläge zählen ab ihrem Monat, 10, 11 oder 12 Zahlungen im Jahr; ein Bonus des Anbieters in Prozent oder Euro zählt nur im laufenden Abrechnungsjahr
+  - Im ersten Jahr genügt der Jahresverbrauch der letzten Rechnung für eine grobe Schätzung
+  - Reicht der Abschlag nicht, meldet sich die Glocke, als neu nur einmal je Abrechnungsjahr
+  - Zu finden in der Bilanz in der Zeile „Abschlag“, unter Einstellungen, Tarif, und über die Suche; ohne Angaben ist er aus
 - **Nachricht „Günstiger Strom“**
   - Meldet sich, wenn Strom gerade günstig ist, mit Uhrzeit und Preis; ist er es erst in der Nacht, kommt der Hinweis am Abend davor
   - Zwei Stufen: nur wenn es günstiger ist als in den letzten 14 Tagen üblich, oder an jedem Tag mit einer guten Zeit; höchstens eine Nachricht am Tag und nur zwischen den eingestellten Uhrzeiten
