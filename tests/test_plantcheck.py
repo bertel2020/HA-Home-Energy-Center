@@ -65,6 +65,15 @@ def test_the_capacity_lies_between_both_ways():
     assert capacity(runs[:4], ago(10), TODAY) is None  # too few to tell
 
 
+def test_hours_the_counters_missed_come_from_the_power():
+    """What a storage gave is the same figure as in the balance."""
+    power = storage(lambda d: 8.0)
+    counted = {t: h for t, h in power.items() if t.day % 10}
+    got = Readings(counted={"battery": counted}, measured={"battery": power})
+    x = evaluate(got, HOME, TODAY, {}, TZ)[0]
+    assert x["out"] == check(HOME, stores={"battery": power})["battery"]["out"] and x["eta"] == 90
+
+
 def test_what_is_no_run():
     hour = lambda h: datetime(2026, 6, 1, h, tzinfo=timezone.utc)  # noqa: E731
     down = {hour(h): (90.0 - 10 * h, 0.0, 800.0) for h in range(8)}

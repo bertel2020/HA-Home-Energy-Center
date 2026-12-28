@@ -147,11 +147,11 @@ export function deviceSheet(P, id) {
     x.v30 != null && line(x.vs === "year" ? t("dc.v30", { y }) : t("dc.v90"), kwh(P, x.v30)),
     x.kwh != null && line(since ? t("dc.sinceUp", { d: since }) : t("dc.last12"), kwh(P, x.kwh), x.eur != null ? eur(P, x.eur) : ""),
     x.grid != null && line(t("dc.grid"), `${Math.round(x.grid * 100)} %`),
-    x.standby_w != null && line(t("dc.standby"), `${num(P, x.standby_w)} W`, x.standby_eur != null ? t("dc.standbyCost", { e: eur(P, x.standby_eur) }) : ""),
+    x.standby_w != null && line(t("dc.standby"), `${num(P, x.standby_w)} W`, x.standby_eur != null ? t("dc.standbyCost", { e: eur(P, x.standby_eur) }) : x.weather ? t("dc.standbyNow") : ""),
   ].filter(Boolean).join("");
   const admin = !!P._hass?.user?.is_admin, btn = (on, text) => `<button type="button" class="btn" data-act="dc-fine" data-k="${esc(x.id)}" data-on="${on ? 1 : 0}">${esc(t(text))}</button>`;
   return { title: x.name, ic: deviceIcon(x), col: x.high ? "warnc" : "use", acts: admin && x.high ? [btn(true, "dc.fine")] : admin && x.ok ? [btn(false, "dc.notFine")] : [],
-    body: `<p class="swhead">${esc(hold(head))}</p>${sub ? `<p class="sws">${esc(hold(sub))}</p>` : ""}${chart(P, x, "sheet", t("dc.chart"))}${rows ? `<ul class="swr">${rows}</ul>` : ""}` };
+    body: `<p class="swhead">${esc(hold(head))}</p>${sub ? `<p class="sws">${esc(hold(sub))}</p>` : ""}${chart(P, x, "sheet", t("dc.chart"))}${rows ? `<ul class="swr">${rows}</ul>` : ""}${x.away ? `<p class="sws">${esc(t("dc.awayNote"))}</p>` : ""}` };
 }
 
 export const DEVICECHECK_STYLE = `

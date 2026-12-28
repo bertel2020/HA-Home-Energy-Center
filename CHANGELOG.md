@@ -24,7 +24,7 @@
   - Meldet sich ab 15 % weniger, aber erst, wenn es zwei Wochen so bleibt; vorher heißt es „wird beobachtet“
   - „Ist in Ordnung“ und „Ab jetzt neu vergleichen“ (nach einem Umbau) je Teil, beides lässt sich rückgängig machen
   - Module am Balkon werden nur angezeigt, eine oft gedrosselte Anlage bekommt kein Urteil
-  - Zu finden in der Bilanz in der Zeile „Anlage“ und über die Suche, auf Wunsch auch als Meldung aufs Handy
+  - Zu finden in der Bilanz in der Zeile „Anlagencheck“ und über die Suche, auf Wunsch auch als Meldung aufs Handy
 - **Meldungen aufs Handy**
   - Das Wichtigste aus der Glocke kommt als Nachricht, auch wenn das Panel zu ist, an ein Handy oder mehrere
   - Meldet sich, wenn das Auto nicht rechtzeitig voll wird, bei Störungen von Wallbox und Stromzähler, wenn ein Gerät ungewöhnlich lange läuft und wenn Gerätecheck, Anlagencheck oder Abschlag-Check anschlagen; auf Wunsch auch bei ungewöhnlich hohem Verbrauch
@@ -68,11 +68,16 @@
   - Vergleicht die letzten 30 Tage mit denselben Tagen im Vorjahr, ohne Vorjahr mit den 90 Tagen davor; auffällig ist ein Gerät ab 20 % und 10 € mehr im Jahr
   - Ein auffälliges Gerät meldet sich in der Glocke, als neu nur einmal; das Fenster des Geräts nennt häufige Gründe
   - „Ist in Ordnung“ schaltet den Hinweis für dieses Gerät ab, bis der Verbrauch noch einmal deutlich steigt
-  - Heizung und Wärmepumpe bekommen kein Urteil, weil dort das Wetter entscheidet
-  - Zu finden in der Bilanz in der Zeile „Geräte“ und über die Suche
+  - Heizung und Wärmepumpe bekommen kein Urteil und keine Jahreskosten für den Dauerverbrauch, weil dort das Wetter entscheidet
+  - Tage, an denen niemand da war, zählen beim Vergleich nicht mit
+  - Zu finden in der Bilanz in der Zeile „Gerätecheck“ und über die Suche
 
 ### Geändert
 
+- **V2: Seiten der Bilanz**
+  - Tarifvergleich und die neuen Seiten haben eine eigene Adresse: Zurück im Browser führt zur Bilanz, Neu laden bleibt auf der Seite, und ein Tipp auf „Bilanz“ führt immer zur Bilanz selbst
+  - Unter „Gesamt“ stehen dieselben Wege wie beim Jahr, außer dem Jahresrückblick
+  - Ohne Solaranlage entfallen die Zeilen „Sonnenstrom“ und „Einspeisung“
 - **V2: Kurven laufen mit der Zeit mit**
   - Die Kurven in den Fenstern und auf den Kacheln zeigen immer die 12 Stunden vor und nach jetzt, „Jetzt“ steht in der Mitte; morgens ist so noch die Nacht zu sehen, abends schon der nächste Morgen
   - Eine Linie mit „Heute“ oder „Morgen“ zeigt, wo der Tag wechselt; am Punkt der Kurve steht der Tag, wenn es nicht heute ist

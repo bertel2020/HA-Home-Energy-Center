@@ -88,19 +88,42 @@ export const tilesDrawer = (Base) => class extends Base {
   // The tab behind an address: /akku shows planning, an unknown one nothing of its own.
   _segTab(seg) { return seg.startsWith(`${PAGE_SEG}/`) ? "" : keyOf(seg) ? detail(keyOf(seg)).tab : seg; }
 
-  // Takes on the detail an address names. The tab view follows only the extra addresses
-  // (/tarif shows the tariff comparison), so its own tabs keep the view chosen there.
+  // Takes on the detail an address names. The tab view follows only the extra addresses. In the V2
+  // design every page of the balance keeps its own, so /bilanz is the balance itself.
   _dwSeg(seg) {
     this._seg = seg;
     this._pgAddr(seg);
     const k = keyOf(seg);
+    if (seg === "bilanz" && this._v2 && !this._tiles()) this._bview = "balance";
     if (!k || (!this._tiles() && FIRST[seg])) return;
     this._dkey = k;
     if (detail(k).bview) this._bview = detail(k).bview;
-    if (this._tiles()) return;
+    if (this._tiles() || (this._v2 && detail(k).bview)) return;
     // Tab view: the tab's own address, scrolled to the part once it is drawn.
     this._dwScroll = detail(k).only?.[0] || null;
     this._dwAddr(detail(k).tab);
+  }
+
+  // Tab view, V2 design: a page of the balance ("balance": back to the balance itself) with an address and
+  // a history entry of its own, so Back and a reload come out where one was. Focus goes to the way back, and
+  // on the way back to the row that was opened.
+  _openView(k) {
+    const from = this._bview;
+    if (k === "balance" && history.state?.ecView) {
+      this._bvFrom = from; // drawn once the browser is back at the balance
+      history.back();
+      return;
+    }
+    this._go("bilanz", k === "balance" ? "bilanz" : pathOf(k));
+    if (from === "balance" && k !== from && this._route?.prefix) history.replaceState({ ...history.state, ecView: true }, "");
+    this._bvFocus(k === "balance" ? from : null);
+  }
+
+  // Runs after the page is drawn: to its top, and the focus to the way back or to the row `from`.
+  _bvFocus(from) {
+    const root = this.shadowRoot;
+    root.getElementById("bi").scrollIntoView({ block: "start" });
+    root.querySelector(`#bi [data-act=bview]${from ? `[data-k="${from}"]` : ""}`)?.focus({ preventScroll: true });
   }
 
   // Swaps the address of the current history entry, so Back still leaves the detail in one step.

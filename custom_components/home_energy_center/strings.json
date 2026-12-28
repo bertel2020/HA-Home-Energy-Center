@@ -464,11 +464,20 @@
     "push_less": {
       "message": "{pct} % less than a year ago, for two weeks now."
     },
+    "push_less_good": {
+      "message": "{pct} % less than in the last good year, for two weeks now."
+    },
     "push_less_store_line": {
       "message": "{name} holds {pct} % less than a year ago."
     },
+    "push_less_store_good_line": {
+      "message": "{name} holds {pct} % less than in the last good year."
+    },
     "push_less_roof_line": {
       "message": "{name} yields {pct} % less than a year ago."
+    },
+    "push_less_roof_good_line": {
+      "message": "{name} yields {pct} % less than in the last good year."
     },
     "push_pay_title": {
       "message": "Your monthly payment is not enough"

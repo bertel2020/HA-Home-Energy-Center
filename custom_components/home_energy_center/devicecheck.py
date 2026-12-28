@@ -1,14 +1,15 @@
 """The device check: what every device costs in a year, and which one slowly uses more.
 
 The last 30 whole days are set against the same days a year earlier, so summer and winter do not
-mislead; without that year against the 90 days before. The hours come from the long-term statistics,
+mislead; without that year against the 90 days before. Days when nobody was at home are left out on
+both sides: a holiday last year must not make this year's use look like more. The hours come from the long-term statistics,
 month by month, and are added up to days at once: two years of hours of many devices do not have to
 fit into the memory of a small machine together.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, tzinfo
 import re
@@ -25,6 +26,7 @@ from .model import compute
 RECENT = 30  # days that are looked at
 BEFORE = 90  # days before them, where there is no year earlier
 COVERED = 0.8  # share of the days that must have data, else there is no comparison
+AT_HOME = 12  # days with somebody at home that a comparison needs at least
 FULL_DAY_H = 20  # hours of data that make a day count in a comparison
 HIGH_PCT, HIGH_EUR = 20, 10.0  # more by this much, in percent and in euros a year: worth a look
 SETTLED_PCT = 10  # back below this: what was marked as fine is forgotten
@@ -104,10 +106,11 @@ def _month_back(day: date, n: int) -> date:
     return date(m // 12, m % 12 + 1, 1)
 
 
-def _thirty(use: dict[date, DayUse], end: date, n: int) -> float | None:
-    """kWh in 30 days, from the ``n`` days before ``end``; None with too few of them."""
-    vals = [u.kwh for k in range(1, n + 1) if (u := use.get(end - timedelta(days=k))) and u.hours >= FULL_DAY_H]
-    return sum(vals) / len(vals) * RECENT if len(vals) >= COVERED * n else None
+def _thirty(use: dict[date, DayUse], end: date, n: int, away: Collection[date]) -> float | None:
+    """kWh in 30 days, from the ``n`` days before ``end`` without those ``away``; None with too few of them."""
+    home = [d for k in range(1, n + 1) if (d := end - timedelta(days=k)) not in away]
+    vals = [u.kwh for d in home if (u := use.get(d)) and u.hours >= FULL_DAY_H]
+    return sum(vals) / len(vals) * RECENT if len(home) >= AT_HOME and len(vals) >= COVERED * len(home) else None
 
 
 def _months(use: dict[date, DayUse], today: date) -> list[dict[str, Any]]:
@@ -120,7 +123,7 @@ def _months(use: dict[date, DayUse], today: date) -> list[dict[str, Any]]:
     return [{"m": f"{m:%Y-%m}", "kwh": get(m), "prev": get(_month_back(m, 12))} for k in range(11, -1, -1) if (m := _month_back(last, k))]
 
 
-def _one(device: dict[str, Any], use: dict[date, DayUse], today: date, fine: float | None) -> dict[str, Any]:
+def _one(device: dict[str, Any], use: dict[date, DayUse], today: date, fine: float | None, away: Collection[date]) -> dict[str, Any]:
     start = _year_earlier(today)
     year = [u for d, u in use.items() if start <= d < today]
     kwh, eur = sum(u.kwh for u in year), sum(u.eur for u in year)
@@ -128,11 +131,12 @@ def _one(device: dict[str, Any], use: dict[date, DayUse], today: date, fine: flo
     first = min(use, default=None)
     ct = eur / priced if priced > 0 else None  # euros per kWh, the sun's share already taken off
 
-    n30, v30, vs = _thirty(use, today, RECENT), None, None
+    n30, v30, vs, out = _thirty(use, today, RECENT, away), None, None, False
     if n30 is not None:
         for kind, end, n in (("year", start, RECENT), ("before", today - timedelta(days=RECENT), BEFORE)):
-            if (v30 := _thirty(use, end, n)) is not None:
+            if (v30 := _thirty(use, end, n, away)) is not None:
                 vs = kind
+                out = any(e - timedelta(days=m) <= d < e for e, m in ((today, RECENT), (end, n)) for d in away)
                 break
     pct = round((n30 / v30 - 1) * 100) if vs and v30 and v30 > 0.05 else None
     more = (n30 - v30) / RECENT * 365 * ct if pct is not None and ct is not None else None
@@ -149,16 +153,19 @@ def _one(device: dict[str, Any], use: dict[date, DayUse], today: date, fine: flo
         "since": first.isoformat() if first and first > start + timedelta(days=3) else None,
         "grid": r(sum(u.grid for u in year) / sourced, 2) if sourced > 0 else None,
         "n30": r(n30), "v30": r(v30), "vs": vs, "pct": pct, "more_eur": r(more, 2),
-        "weather": weather, "high": high and not ok, "ok": ok,
+        "weather": weather, "high": high and not ok, "ok": ok, "away": out,
         "standby_w": round(standby) if standby >= STANDBY_MIN_W else None,
-        "standby_eur": r(standby * 8.76 * ct, 2) if standby >= STANDBY_MIN_W and ct is not None else None,
+        # What a heating draws at rest in winter says nothing about the year.
+        "standby_eur": r(standby * 8.76 * ct, 2) if not weather and standby >= STANDBY_MIN_W and ct is not None else None,
         "months": _months(use, today),
     }
 
 
-def evaluate(days: Days, devices: list[dict[str, Any]], today: date, fine: dict[str, float]) -> list[dict[str, Any]]:
-    """Every device with its figures, the dearest first. ``fine``: 30 days' kWh the user called all right."""
-    out = [_one(d, days.get(d["id"], {}), today, fine.get(d["id"])) for d in devices]
+def evaluate(days: Days, devices: list[dict[str, Any]], today: date, fine: dict[str, float],
+             away: Collection[date] = ()) -> list[dict[str, Any]]:
+    """Every device with its figures, the dearest first. ``fine``: 30 days' kWh the user called all right;
+    ``away``: the days nobody was at home."""
+    out = [_one(d, days.get(d["id"], {}), today, fine.get(d["id"]), away) for d in devices]
     return sorted(out, key=lambda x: (-(x["eur"] or 0), -(x["kwh"] or 0)))
 
 

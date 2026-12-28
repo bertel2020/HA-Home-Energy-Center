@@ -3,7 +3,7 @@
 // same columns, one row per year, and a tap on a field chooses year and month for both.
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ esc, uiIcon }, { t }, { shareBar, tariffRow, prepayRow, hold }] = await Promise.all([mod("ui.js"), mod("i18n.js"), mod("balance-v2.js")]);
+const [{ esc, uiIcon }, { t }, { shareBar, pageRows, hold }] = await Promise.all([mod("ui.js"), mod("i18n.js"), mod("balance-v2.js")]);
 
 const COLOR = { pv: "pv", house: "mute", imp: "grid" };
 const MEASURES = [["pv", "bal.pv"], ["house", "ahead.use"], ["imp", "n.gridIn"]];
@@ -14,7 +14,7 @@ export function yearsPage(P, x) {
   const { ys, title, sub, about, own, mix, rows, warn, foot } = x;
   return `<div class="bgrid yg"><section class="card bmain"><div class="chead"><div class="cttl"><h3>${esc(hold(title))}</h3>${sub.length ? `<p class="csub">${esc(sub.join(" · "))}</p>` : ""}</div><span class="btools">${about}</span></div>${shareBar(P, own, mix)}${warn}</section>`
     + yearRows(P, x) + months(P, x)
-    + `<div class="bcol"><section class="card brows"><ul>${rows}</ul></section><section class="card brows"><ul>${prepayRow(P)}${tariffRow(P)}</ul></section></div>`
+    + `<div class="bcol"><section class="card brows"><ul>${rows}</ul></section><section class="card brows"><ul>${pageRows(P)}</ul></section></div>`
     + (foot ? `<div class="yfoot">${foot}</div>` : "") + "</div>";
 }
 

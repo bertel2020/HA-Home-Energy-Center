@@ -254,6 +254,11 @@ async def test_the_plant_check(hass: HomeAssistant, freezer) -> None:
         ("Dach West bringt weniger", "31 % weniger als vor einem Jahr, und das seit zwei Wochen.", "/home-energy-center/anlagencheck"),
         ("Speicher fasst weniger", "19 % weniger als vor einem Jahr, und das seit zwei Wochen.", "/home-energy-center/anlagencheck"),
     ]
+    # Less for more than a year: compared with the last good one, and said so.
+    co._plant_rows = [{**co._plant_rows[0], "id": "sensor.east", "name": "Dach Ost", "back": 2}, *co._plant_rows]
+    await _tick(hass, co)
+    assert phone[2].data["message"] == "31 % weniger als im letzten guten Jahr, und das seit zwei Wochen."
+    co._plant_rows = co._plant_rows[1:]
     # Called all right, or a week without a verdict: still the same case.
     co._plant_rows = [{**co._plant_rows[0], "state": "fine"}, {**co._plant_rows[1], "state": "few", "since": None}]
     await _tick(hass, co)

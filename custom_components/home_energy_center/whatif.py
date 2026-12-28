@@ -159,10 +159,12 @@ def _next_day(t: datetime, tz: tzinfo) -> datetime:
 
 def _row(r: Run, base: Run, total: dict[str, float], months: list[float]) -> dict[str, Any]:
     """One choice: what was measured plus what the simulation says is different. save: EUR less for grid
-    power, exp_eur: all of what is fed in at today's rates."""
+    power, exp_eur: all of what is fed in at today's rates. bat: what reached the house from the batteries,
+    bat_out: what they gave, as the balance counts it."""
     kwh = lambda v: round(max(0.0, v) / 1000, 1)  # noqa: E731
     return {
         "imp": kwh(total["imp"] + r.imp - base.imp), "exp": kwh(total["exp"] + r.exp - base.exp), "bat": kwh(total["bat"] + r.out - base.out),
+        "bat_out": kwh(total["bat_out"] + r.out - base.out),
         "own": kwh(min(total["house"], total["own"] + base.imp - r.imp)),
         "save": round((base.imp_eur - r.imp_eur) / 1000, 2), "exp_eur": round(max(0.0, total["exp_eur"] + r.exp_eur - base.exp_eur) / 1000, 2),
         "m": [kwh(m + a - b) for m, a, b in zip(months, r.months, base.months, strict=True)],
@@ -184,7 +186,7 @@ def evaluate(conf: dict[str, Any], means: dict[str, Series], start: datetime, en
     whole = [0] * 12
     most_in = most_out = 0.0
     turned_down = sunny = guessed = 0
-    T = dict.fromkeys(("imp", "exp", "sun", "bat", "house", "own", "grid_bat", "imp_eur", "exp_eur"), 0.0)
+    T = dict.fromkeys(("imp", "exp", "sun", "bat", "bat_out", "house", "own", "grid_bat", "imp_eur", "exp_eur"), 0.0)
     months = [0.0] * 12
     for t in _hours(since or start, end):
         month = t.astimezone(tz).month - 1
@@ -208,7 +210,7 @@ def evaluate(conf: dict[str, Any], means: dict[str, Series], start: datetime, en
         hours.append(Hour(month, max(0.0, s.grid_export - sold + into - bought), need - car, car, sun, price or 0.0, feed_at(t)))
         most_in, most_out = max(most_in, into), max(most_out, out)
         months[month] += s.grid_import
-        for k, v in (("imp", s.grid_import), ("exp", s.grid_export), ("sun", s.pv_total), ("bat", s.battery_to_house),
+        for k, v in (("imp", s.grid_import), ("exp", s.grid_export), ("sun", s.pv_total), ("bat", s.battery_to_house), ("bat_out", s.battery_out),
                      ("house", s.house), ("own", s.pv_to_house + s.battery_to_house), ("grid_bat", bought),
                      ("imp_eur", s.grid_import * (price or 0.0)), ("exp_eur", s.grid_export * feed_at(t))):
             T[k] += v
@@ -241,7 +243,7 @@ def evaluate(conf: dict[str, Any], means: dict[str, Series], start: datetime, en
         "state": "ok", "since": since.date().isoformat() if since else None,
         "full": since is None and all(w and n >= GAP_SHARE * w for n, w in zip(counted, whole, strict=True)),
         "months": [i for i in range(12) if counted[i]],
-        "measured": {**{k: round(T[k] / 1000, 1) for k in ("imp", "exp", "sun", "bat", "house", "own")}, "m": [round(v / 1000, 1) for v in months]},
+        "measured": {**{k: round(T[k] / 1000, 1) for k in ("imp", "exp", "sun", "bat", "bat_out", "house", "own")}, "m": [round(v / 1000, 1) for v in months]},
         "yield": round(sum(h.sun for h in hours) / 1000, 1), "kwp": round(peak, 2) or None,
         "roofs": roofs, "missing_peak": [e for e in conf.get(CONF_PV_POWER) or direct_pv(conf) if e not in roofs],
         "battery": round(tank.kwh, 1) if has else None, "has_battery": bool(stores), "need_capacity": bool(stores) and tank is None,

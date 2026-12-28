@@ -22,8 +22,8 @@ def days(daily, first=date(2024, 12, 1), eur=0.2, low=30.0):
     return out
 
 
-def one(use, device=FRIDGE, ok=None):
-    return evaluate({device["id"]: use}, [device], TODAY, ok or {})[0]
+def one(use, device=FRIDGE, ok=None, away=()):
+    return evaluate({device["id"]: use}, [device], TODAY, ok or {}, away)[0]
 
 
 def recent(more, base=1.0):
@@ -79,6 +79,31 @@ def test_the_weather_decides_for_heating():
     assert weather_driven({"id": "sensor.a", "name": "Bad", "hp": True})
     assert not weather_driven({"id": "sensor.a", "name": "Wärmepumpentrockner"})
     assert not weather_driven({"id": "sensor.floor_lamp", "name": "Floor lamp"})
+
+
+def test_heating_at_rest_has_no_cost_of_a_year():
+    """What a heat pump draws at rest in December is no figure for the summer."""
+    assert one(days(recent(1)))["standby_eur"] == round(30 * 8.76 * 0.2, 2)
+    x = one(days(recent(1)), {"id": "sensor.wp", "name": "Wärmepumpe"})
+    assert x["standby_w"] == 30 and x["standby_eur"] is None
+
+
+def test_a_holiday_is_no_comparison():
+    """Two weeks away last December, and the washer stood still: this year's use is not more."""
+    gone = {date(2025, 12, 5) + timedelta(days=k) for k in range(14)}
+    use = days(lambda d: 0.0 if d in gone else 1.0)
+    assert one(use)["high"] is True
+    x = one(use, away=gone)
+    assert (x["vs"], x["pct"], x["high"], x["away"]) == ("year", 0, False, True)
+    # Away now: the days at home are set against last year's.
+    now = {TODAY - timedelta(days=k) for k in range(1, 15)}
+    x = one(days(lambda d: 0.0 if d in now else 1.3 if d >= TODAY - timedelta(days=30) else 1.0), away=now)
+    assert (x["pct"], x["high"], x["n30"]) == (30, True, 39.0)
+    # Hardly a day at home last year: the ninety days before stand in; hardly one now: no verdict.
+    long = {date(2025, 11, 27) + timedelta(days=k) for k in range(25)}
+    assert one(use, away=long)["vs"] == "before"
+    assert one(use, away={TODAY - timedelta(days=k) for k in range(1, 26)})["vs"] is None
+    assert one(use, away={date(2026, 6, 1)})["away"] is False
 
 
 def test_fine_until_it_rises_again():

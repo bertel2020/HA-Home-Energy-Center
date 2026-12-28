@@ -727,6 +727,8 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     if (moved) this._dwSeg(seg);
     this._setTab(tab);
     if (moved && same) this._update();
+    if (this._bvFrom && same && this._bview === "balance") this._bvFocus(this._bvFrom);
+    this._bvFrom = null;
   }
 
   connectedCallback() {
@@ -1381,7 +1383,8 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       else if (a === "editgroup") { this._go(SETTINGS_SEG, pageSeg("loads")); this._settings.openGroup(b.dataset.g); }
       else if (a === "notices") { e.stopPropagation(); this._notices(true); }
       else if (a === "bview" && this._dwKey()) this._dwOpen(b.dataset.k === "balance" ? "bilanz" : b.dataset.k);
-      else if (a === "bview") { const from = this._bview; this._bview = b.dataset.k; this._renderPeriod(); this.shadowRoot.getElementById("bi").scrollIntoView({ block: "start" }); if (this._v2) this.shadowRoot.querySelector(`#bi [data-act=bview]${this._bview === "balance" ? `[data-k=${from}]` : ""}`)?.focus({ preventScroll: true }); }
+      else if (a === "bview" && this._v2) this._openView(b.dataset.k);
+      else if (a === "bview") { this._bview = b.dataset.k; this._renderPeriod(); this.shadowRoot.getElementById("bi").scrollIntoView({ block: "start" }); }
       else if (a === "lt-blueprint") this._lightBlueprint(b);
       else if (a === "dc-fine") this._deviceFine(b.dataset.k, b.dataset.on === "1");
       else if (a === "plant-fine") this._plantSay(b.dataset.k, "fine", b.dataset.on === "1");
@@ -1397,7 +1400,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       else if (a === "rv-day") {
         this._per = "day"; this._cal = null;
         this._off = Math.max(0, Math.round((Date.parse(this._haNow().date) - Date.parse(b.dataset.day)) / 864e5));
-        if (this._dwKey()) this._dwOpen("bilanz"); else this._bview = "balance";
+        if (this._dwKey()) this._dwOpen("bilanz"); else { this._bview = "balance"; this._go("bilanz"); }
         this._renderPeriod();
         this.shadowRoot.getElementById("bi").scrollIntoView({ block: "start" });
         this.shadowRoot.querySelector(".dpick")?.focus({ preventScroll: true });
@@ -5013,8 +5016,8 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     const box = this.shadowRoot.getElementById("per"), b = this._bal, per = this._per;
     const view = `<div class="seg view" role="group" aria-label="${esc(t("bview.label"))}">${["balance", "tariff"].map((k) => `<button type="button" data-act="bview" data-k="${k}" aria-pressed="${k === this._bview}">${esc(t(`bview.${k}`))}</button>`).join("")}</div>`;
     if (["devices", "plant", "review", "whatif", "prepay"].includes(this._bview) && !this._v2) this._bview = "balance"; // V2 only
-    this.shadowRoot.getElementById("prepay").hidden = this._bview !== "prepay";
-    this.shadowRoot.getElementById("devices").hidden = this._bview !== "devices";
+    // All of them before the first page returns: from one page straight to another, the old one has to go.
+    for (const id of ["prepay", "devices", "plant", "review", "whatif"]) this.shadowRoot.getElementById(id).hidden = this._bview !== id;
     if (this._bview === "devices") {
       this._put(box, balanceBack());
       for (const id of ["day", "years", "balance", "tariff"]) this.shadowRoot.getElementById(id).hidden = true;
@@ -5022,7 +5025,6 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       if (this._data?.loaded && this._devDue()) this._loadDevices();
       return;
     }
-    this.shadowRoot.getElementById("plant").hidden = this._bview !== "plant";
     if (this._bview === "plant") {
       this._put(box, balanceBack());
       for (const id of ["day", "years", "balance", "tariff"]) this.shadowRoot.getElementById(id).hidden = true;
@@ -5030,7 +5032,6 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       if (this._data?.loaded && this._plantDue()) this._loadPlant();
       return;
     }
-    this.shadowRoot.getElementById("review").hidden = this._bview !== "review";
     if (this._bview === "review") {
       this._put(box, balanceBack() + reviewYears(this));
       for (const id of ["day", "years", "balance", "tariff"]) this.shadowRoot.getElementById(id).hidden = true;
@@ -5038,7 +5039,6 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       this._put(this.shadowRoot.getElementById("review"), reviewPage(this));
       return;
     }
-    this.shadowRoot.getElementById("whatif").hidden = this._bview !== "whatif";
     if (this._bview === "whatif") {
       this._put(box, balanceBack());
       for (const id of ["day", "years", "balance", "tariff"]) this.shadowRoot.getElementById(id).hidden = true;

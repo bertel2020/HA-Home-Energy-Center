@@ -59,8 +59,11 @@ FALLBACK = {
     "push_less_store_title": "{name} holds less",
     "push_less_roof_title": "{name} yields less",
     "push_less": "{pct} % less than a year ago, for two weeks now.",
+    "push_less_good": "{pct} % less than in the last good year, for two weeks now.",
     "push_less_store_line": "{name} holds {pct} % less than a year ago.",
+    "push_less_store_good_line": "{name} holds {pct} % less than in the last good year.",
     "push_less_roof_line": "{name} yields {pct} % less than a year ago.",
+    "push_less_roof_good_line": "{name} yields {pct} % less than in the last good year.",
     "push_pay_title": "Your monthly payment is not enough",
     "push_pay": "About {eur} to pay later by {end}. You can still adjust the payment.",
     "push_use_title": "Unusually high consumption",
@@ -326,7 +329,8 @@ class _Words:
             return title, message, text("push_more_line", name=p["name"], pct=self._num(p["pct"]))
         elif n.text == "less":
             what, pct = "store" if p["kind"] == "store" else "roof", self._num(p["pct"])
-            return text(f"push_less_{what}_title", name=p["name"]), text("push_less", pct=pct), text(f"push_less_{what}_line", name=p["name"], pct=pct)
+            good = "_good" if p["back"] > 1 else ""  # compared with an older year, as the panel says it
+            return text(f"push_less_{what}_title", name=p["name"]), text(f"push_less{good}", pct=pct), text(f"push_less_{what}{good}_line", name=p["name"], pct=pct)
         elif n.text == "pay":
             title = text("push_pay_title")
             message = text("push_pay", eur=self._eur(p["eur"], 10), end=day_name(date.fromisoformat(p["end"]), self._lang))

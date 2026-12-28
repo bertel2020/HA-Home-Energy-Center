@@ -342,6 +342,9 @@ def _store(role: StoreRole, got: Readings, today: date, memo: dict[str, Any], tz
     set_ = role.conf.get(role.capacity_key)
     take = avg if avg and role.fixed and (not set_ or (abs(avg / set_ - 1) >= TAKE and SANE[0] <= avg / set_ <= SANE[1])) else None
 
+    # Hours the counters missed come from the power, as in the balance. Not for the efficiency: that needs one source.
+    whole = {**measured, **hours} if hours is counted else hours
+    given = sum(h[2] or 0.0 for t, h in whole.items() if t.astimezone(tz).date() >= year) / 1000
     late = {t: h for t, h in hours.items() if t.astimezone(tz).date() >= year}
     into, out = (sum(h[i] or 0.0 for h in late.values()) / 1000 for i in (1, 2))
     levels = [late[t][0] for t in sorted(late) if late[t][0] is not None]
@@ -352,7 +355,7 @@ def _store(role: StoreRole, got: Readings, today: date, memo: dict[str, Any], tz
         "id": role.id, "kind": "store", "balcony": role.balcony, **_state(c, memo, last),
         "now": _r(c.now), "ref": _r(c.ref), "back": c.back, "avg": _r(avg), "take": round(take, 1) if take else None,
         "eta": round(eta * 100) if eta and 0.3 <= eta <= 1.0 else None,
-        "out": round(out) if late else None, "months": months, "first": _first_of((t.astimezone(tz).date() for t in hours), last),
+        "out": round(given) if late else None, "months": months, "first": _first_of((t.astimezone(tz).date() for t in hours), last),
     }
 
 

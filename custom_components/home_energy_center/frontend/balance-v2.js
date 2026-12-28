@@ -17,7 +17,7 @@ export function balanceBox(P, box, html, plain = false) {
 }
 
 /** A card that only says something ("no data", "computing"); the comparison stays within reach. */
-export const balancePlain = (P, html) => `<div class="bgrid"><section class="card">${html}</section><section class="card brows"><ul>${reviewRow(P)}${plantRow(P)}${whatifRow(P)}${deviceRow(P)}${prepayRow(P)}${tariffRow(P)}</ul></section></div>`;
+export const balancePlain = (P, html) => `<div class="bgrid"><section class="card">${html}</section><section class="card brows"><ul>${pageRows(P)}</ul></section></div>`;
 
 /** The share of own power as a bar. own: 0 to 1; mix: what came from the sun and the battery. */
 export function shareBar(P, own, mix) {
@@ -36,7 +36,7 @@ export function balanceCards(P, { title, sub = [], tools, own, mix, auto = "", u
   return `<div class="bgrid"><section class="card bmain"><div class="chead"><div class="cttl"><h3>${esc(hold(title))}</h3>${sub.length ? `<p class="csub">${esc(sub.join(" · "))}</p>` : ""}</div><span class="btools">${tools}</span></div>`
     + shareBar(P, own, mix) + (chart ? `<p class="bcap">${esc(t(unit === "year" ? "yrs.chart" : `bal.per.${unit}`))}</p>${chart}` : "") + auto + foot + "</section>"
     + `<div class="bcol"><section class="card brows"><ul${label ? ` aria-label="${esc(label)}"` : ""}>${rows}</ul>${note}</section>`
-    + `<section class="card brows"><ul>${reviewRow(P)}${plantRow(P)}${whatifRow(P)}${deviceRow(P)}${prepayRow(P)}${tariffRow(P)}</ul></section></div></div>`;
+    + `<section class="card brows"><ul>${pageRows(P)}</ul></section></div></div>`;
 }
 
 function row({ ic, c, n, sub = "", v = "", d = "", open = "", to = "", more = "" }) {
@@ -50,15 +50,20 @@ export function balanceRows(P, p, { kwh, cost = null, fc = null, vs = null, link
   const d = (k) => P._delta(p, vs, k), join = (...a) => a.filter(Boolean).join(", ");
   const open = (k) => (!link || (p.archive && !p.series?.length) ? "" : `pt:${k}`), some = (v) => v > 0.05;
   const has = (k) => !!P._data.sources[k], bat = withBat && (has("battery") || has("balcony") || p.battery_in_kwh > 0 || p.battery_out_kwh > 0);
+  // Without a solar system there is neither its power nor, as a rule, anything to feed in.
+  const sun = P._data.sources.pv?.length > 0 || has("balcony") || p.pv_kwh > 0;
   const evCt = p.ev_ct_kwh ?? (p.ev_kwh > 0.5 && p.ev_cost_eur != null ? Math.round(p.ev_cost_eur / p.ev_kwh * 1000) / 10 : null);
   const used = p.self_consumption == null ? "" : some(p.pv_kwh) ? t("v2.quotaP", { p: P._pc(p.self_consumption) }) : "";
   return row({ ic: "house", c: "mute", n: t("ahead.use"), v: kwh(p.house_kwh), d: d("house_kwh"), open: open("house") })
-    + row({ ic: "sun", c: "pv", n: t("bal.pv"), sub: [fc != null ? t("today.fc", { x: kwh(fc) }) : "", used].filter(Boolean).join("\n"), v: kwh(p.pv_kwh), d: d("pv_kwh"), open: open("pv") })
+    + (sun ? row({ ic: "sun", c: "pv", n: t("bal.pv"), sub: [fc != null ? t("today.fc", { x: kwh(fc) }) : "", used].filter(Boolean).join("\n"), v: kwh(p.pv_kwh), d: d("pv_kwh"), open: open("pv") }) : "")
     + (bat ? row({ ic: "bat", c: "bat", n: t("bal.batOut"), sub: p.battery_sign_suspect ? t("bal.batSign") : some(p.battery_in_kwh) ? t("bal.batIn", { x: kwh(p.battery_in_kwh) }) : "", v: kwh(p.battery_out_kwh || 0), d: d("battery_out_kwh"), open: open("bat") }) : "")
     + row({ ic: "grid", c: "grid", n: t("n.gridIn"), sub: cost != null && some(p.grid_import_kwh) ? P._money(cost) : "", v: some(p.grid_import_kwh) ? kwh(p.grid_import_kwh) : t("bal.noneIn"), d: d("grid_import_kwh"), open: open("grid") })
-    + row({ ic: "grid", c: "ret", n: t("n.feedIn"), sub: p.feed_in_eur > 0 ? P._money(p.feed_in_eur) : "", v: some(p.grid_export_kwh) ? kwh(p.grid_export_kwh) : t("bal.none"), d: d("grid_export_kwh"), open: open("feed") })
+    + (sun || bat || some(p.grid_export_kwh) ? row({ ic: "grid", c: "ret", n: t("n.feedIn"), sub: p.feed_in_eur > 0 ? P._money(p.feed_in_eur) : "", v: some(p.grid_export_kwh) ? kwh(p.grid_export_kwh) : t("bal.none"), d: d("grid_export_kwh"), open: open("feed") }) : "")
     + (some(p.ev_kwh) ? row({ ic: "car", c: "ev", n: t("bal.ev"), sub: P._evWithout(p) || (evCt != null ? join(P._money(p.ev_cost_eur), `${evCt.toLocaleString(P._lang)} ct/kWh`) : ""), v: P._evMin(p) + kwh(p.ev_kwh), d: p.ev_without?.length || P._per === "day" ? "" : d("ev_kwh"), open: open("ev") }) : "");
 }
+
+/** The ways to the balance's pages: looking back, then the checks, then what could be decided. */
+export const pageRows = (P) => reviewRow(P) + plantRow(P) + deviceRow(P) + prepayRow(P) + tariffRow(P) + whatifRow(P);
 
 /** The way to the year in review: beside a year always, beside a month around the turn of the year. */
 export function reviewRow(P) {
@@ -72,7 +77,7 @@ export function reviewRow(P) {
 /** The way to the plant check, with its answer; nothing without a storage or PV system. */
 export function plantRow(P) {
   if (!P._hasPlant?.() || (P._plant && !P._plant.parts?.length)) return "";
-  return row({ ic: "roof", c: P._plant?.parts.some((x) => x.state === "high") ? "warnc" : "pv", n: t("pc.row"), sub: P._plantWords(), to: "plant" });
+  return row({ ic: "roof", c: P._plant?.parts.some((x) => x.state === "high") ? "warnc" : "pv", n: t("pc.title"), sub: P._plantWords(), to: "plant" });
 }
 
 /** The way to the device check, with its answer as far as there is one; nothing without devices. */
@@ -81,7 +86,7 @@ export function deviceRow(P) {
   const list = P._dev?.devices || [], high = list.filter((x) => x.high), rated = list.filter((x) => !x.weather && x.pct != null);
   const sub = high.length > 1 ? t("dc.rowMany", { n: high.length }) : high.length ? t("dc.rowOne", { name: high[0].name, x: t(`dc.more.${high[0].vs}`, { p: high[0].pct }) })
     : !list.length ? "" : !rated.length ? t("dc.rowNew") : t(rated.some((x) => x.ok || x.pct >= 10) ? "dc.headOk" : "dc.rowCalm");
-  return row({ ic: "plug", c: high.length ? "warnc" : "use", n: t("dc.row"), sub, to: "devices" });
+  return row({ ic: "plug", c: high.length ? "warnc" : "use", n: t("dc.title"), sub, to: "devices" });
 }
 
 /** The way to the prepayment check, with its answer; nothing where it cannot work. */

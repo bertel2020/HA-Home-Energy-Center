@@ -102,6 +102,9 @@ def test_todays_battery_is_the_measure() -> None:
     now = _cell(got, 0, 0)
     assert got["has_battery"] and got["battery"] == 8 and got["off"] is None
     assert now["imp"] == got["measured"]["imp"] == 365 * 12 and now["bat"] == 365 * 8
+    # What the batteries gave, as the balance counts it; more battery gives more of both.
+    assert now["bat_out"] == got["measured"]["bat_out"] == 365 * 8
+    assert _cell(got, 0, 5)["bat_out"] - now["bat_out"] == pytest.approx(_cell(got, 0, 5)["bat"] - now["bat"], abs=0.2)
     # 4 kWh a day are still fed in: 2.5 kWh more take that much of it, 5 no more than the 4. It charges no faster than today.
     assert now["exp"] == 365 * 4
     got = _ask(conf, _means(battery=True), Tank(kwh=8.0, eta=1.0, power_w=3000.0))

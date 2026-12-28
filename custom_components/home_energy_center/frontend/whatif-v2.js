@@ -124,7 +124,7 @@ function autarky(P, name, r, house) {
 
 function figures(P, x, now, r, any, b) {
   const sun = [x.measured.sun, x.measured.sun + x.yield * x.modules[b]], diff = (p, n) => { const d = Math.round(n) - Math.round(p); return d ? `${d > 0 ? "+" : "−"}${kwh(P, Math.abs(d))}` : t("ww.same"); };
-  const rows = [["ww.gridIn", now.imp, r.imp], ["ww.sent", now.exp, r.exp], ["ww.sun", ...sun], ["ww.fromBat", now.bat, r.bat]].filter((z) => z[1] + z[2] > 1);
+  const rows = [["n.gridIn", now.imp, r.imp], ["n.feedIn", now.exp, r.exp], ["bal.pv", ...sun], ["ww.fromBat", now.bat_out, r.bat_out]].filter((z) => z[1] + z[2] > 1);
   return `<section class="card ww2"><h4 class="rvt">${esc(x.since ? t("ww.sinceCap", { m: date(P, x.since, { month: "long" }) }) : t("ww.lastYearCap"))}</h4><table class="rvz"><thead><tr><td></td><th scope="col">${esc(t("ww.measured"))}</th>${any ? `<th scope="col">${esc(t("ww.choice"))}</th>` : ""}</tr></thead><tbody>`
     + rows.map(([n, p, v]) => `<tr><th scope="row">${esc(t(n))}</th><td>${esc(kwh(P, p))}</td>${any ? `<td><b>${esc(kwh(P, v))}</b><small>${esc(diff(p, v))}</small></td>` : ""}</tr>`).join("") + "</tbody></table></section>";
 }

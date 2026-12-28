@@ -105,7 +105,7 @@ export function yearsHtml(d, { lang, admin, measure, money, pc, stat, v2 = null 
   const bars = ys.map((y) => `<button type="button" data-act="year" data-y="${y.year}" aria-label="${esc(t("yrs.open", { y: y.year, x: kwh(y.house_kwh) }))}"><span class="col"><span class="v">${esc(num(y.house_kwh))}</span>`
     + `<span class="b" style="height:${(y.house_kwh / top * 85).toFixed(1)}%">${parts(y).map(([c, v]) => `<i style="flex:${v.toFixed(1)};--c:var(--${c})"></i>`).join("")}</span></span>`
     + `<span class="n">${y.year}<small>${esc(note(y.year))}</small></span></button>`).join("");
-  const legend = [["pv", v2 ? "nw.sun" : "n.sun"], ["bat", "n.bat"], ["grid", "n.grid"]].filter(([c]) => used.has(c)).map(([c, k]) => `<span><i style="--c:var(--${c})"></i>${esc(t(k))}</span>`).join("");
+  const legend = [["pv", "n.sun"], ["bat", "n.bat"], ["grid", "n.grid"]].filter(([c]) => used.has(c)).map(([c, k]) => `<span><i style="--c:var(--${c})"></i>${esc(t(k))}</span>`).join("");
   const tiles = stat(t("bal.pv"), kwh(total.pv), total.pv > 0 ? t("bal.selfUsed", { p: pc(Math.max(0, total.pv - total.exp) / total.pv) }) : "", "", { ic: "sun", c: "pv" })
     + stat(t("ahead.use"), kwh(total.house), "", "", { ic: "house", c: "mute" }) + stat(t("n.gridIn"), kwh(total.imp), "", "", { ic: "grid", c: "grid" })
     + stat(t("n.feedIn"), kwh(total.exp), "", "", { ic: "grid", c: "ret" });

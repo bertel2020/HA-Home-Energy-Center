@@ -37,7 +37,7 @@ class DeviceCheckMixin:
         """Work out the figures from the days read; forgets what was marked as fine once it is back to normal."""
         today, days = self._device_days
         fine = self.sched["device_fine"]
-        rows = evaluate(days, self._device_list(), today, fine)
+        rows = evaluate(days, self._device_list(), today, fine, self.away_days())
         done = [x["id"] for x in rows if x["id"] in fine and x["pct"] is not None and x["pct"] < SETTLED_PCT]
         for eid in done:
             del fine[eid]
