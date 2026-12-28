@@ -6,7 +6,7 @@
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
 const [{ esc, uiIcon, info }, { t, clock, when: whenText }, { icon: tileIcon },
-  { model, statusParts, choiceOpts, chargerNote, autoNote, departures, carBar, blindBar, liveNow, planRows, freeRows, planHover, planAria, noSunText, barCtl, history: carHistory, ctShort, ct, pct, share, MODE_ICON }] =
+  { model, statusParts, choiceOpts, chargerNote, autoNote, departures, carBar, blindBar, liveNow, srcBar, planRows, freeRows, planHover, planAria, noSunText, barCtl, history: carHistory, ctShort, ct, pct, share, MODE_ICON }] =
   await Promise.all([mod("ui.js"), mod("i18n.js"), mod("tile-map.js"), mod("carplan.js")]);
 
 const up = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -36,6 +36,18 @@ function stateLine(P, ev, sc, m) {
   return ["plugged", "unplugged"].includes(p.state) ? [p.state === "plugged" ? "in" : "", up(t(`car.state.${p.state}`))] : null;
 }
 
+// "Now" for an amount while it charges: its own card below says everything, so the sentence on top is not needed.
+const amountRuns = (ev, sc, b) => !!ev.amount && (ev.w || 0) > 100 && ev.connected !== false && !!sc.auto && !sc.paused && !ev.charger?.foreign
+  && !(b && b.shown != null && b.need < 0.05);
+
+function amountCard(P, m, ev) {
+  const { kwh, done } = ev.amount, num = (v) => v.toLocaleString(m.lc, { minimumFractionDigits: 1, maximumFractionDigits: 1 }), kw = (v) => `${num(v / 1000)} kW`;
+  const end = new Date(Date.now() + Math.max(0, kwh - done) / (ev.w / 1000) * 3.6e6).toISOString(), day = Math.round((Date.parse(P._haDate(end)) - Date.parse(P._haNow().date)) / 864e5);
+  const to = day === 0 ? m.hm(end) : day === 1 ? `${t("dayl.tomorrow")} ${m.hm(end)}` : m.tm(end), price = P._data?.price;
+  return `<div class="vamt"><div><h4>${esc(t("cv.charges", { span: t("cv.to", { to }) }))}</h4><p>${esc(t("x.amt.of", { done: P._kwh(done, 1).replace(/\s*kWh$/, ""), kwh: P._kwh(kwh, 0) }))}</p></div>`
+    + `<div><b>${esc(num(ev.w / 1000))}<small> kW</small></b>${price != null ? `<p>${esc(ct(price, m.lc))}</p>` : ""}</div></div><div class="vamb">${srcBar(ev, kw)}</div>`;
+}
+
 // The answer on top: whether the car is ready in time, how far it gets, or what it waits for; with
 // one line below. b: what the charge bar worked out (null without a charge level).
 function answer(P, ev, sc, m, b) {
@@ -43,6 +55,7 @@ function answer(P, ev, sc, m, b) {
   const at = nx ? dayTime(P, m, nx.at) : "";
   const range = m.soc != null && m.kmPer != null ? t("cv.range", { km: kmTxt(m, m.soc) }) : "";
   const depLine = nx ? t("bar.dep", { when: P._schedWhen(nx.at) }) : t("bar.noDep");
+  if (amountRuns(ev, sc, b) && (b || !nx)) return { head: nx ? depLine : "", sub: "" };
   if (!b) return { head: ev.soc == null && !p.known ? t("x.amt.noSoc") : depLine, sub: ev.soc == null && !p.known && nx ? depLine : "" };
   const goal = b.shown, need = b.need, done = goal != null && need < 0.05;
   // Switched by hand or elsewhere: what the plan says is not what happens.
@@ -183,11 +196,8 @@ function planHead(P, ev, sc, m, b) {
   const { plan, wins } = m, now = sc.now?.why;
   if (m.chosen === "off") return { head: t("cv.off"), sub: t("cv.offSub") };
   if (b && b.shown != null && b.need < 0.05) return { head: t("bar.done"), sub: sc.auto && !sc.paused && ev.connected !== false && now === "done" ? t("x.stat.doneSun") : "" };
-  const amt = ev.amount, left = amt ? Math.max(0, amt.kwh - amt.done) : 0;
-  if (amt) {
-    const end = (ev.w || 0) > 100 ? new Date(Date.now() + left / (ev.w / 1000) * 3.6e6).toISOString() : null;
-    return { head: end ? t("cv.charges", { span: t("cv.nowTo", { to: m.hm(end) }) }) : t("x.stat.now"), sub: t("x.amt.of", { done: P._kwh(amt.done, 1), kwh: P._kwh(amt.kwh, 0) }) };
-  }
+  const amt = ev.amount;
+  if (amt) return { head: t("x.stat.now"), sub: t("x.amt.of", { done: P._kwh(amt.done, 1), kwh: P._kwh(amt.kwh, 0) }) };
   const st = ["min", "short", "cheap", "single"].includes(now) ? statusParts(P, m, true) : null;
   // Below the minimum, or under the price limit, it charges at once, whatever the plan has for later.
   if (st && now !== "short" && !(wins[0]?.start === 0)) return { head: t("x.stat.chargeNow").replace(/\.$/, ""), sub: st.head };
@@ -195,8 +205,8 @@ function planHead(P, ev, sc, m, b) {
     const w0 = wins[0], charging = (ev.w || 0) > 100, one = wins.length === 1, end = plan.last_end || w0.to;
     // Within a day the hour is enough; further ahead the weekday stands with it.
     const from = soon(w0.from) ? m.hm(w0.from) : m.tm(w0.from);
-    const span = w0.start === 0 ? t("cv.nowTo", { to: m.hm(w0.to) }) : t("cv.span", { from, to: m.hm(w0.to) });
     const planned = ev.connected === false || (w0.start === 0 && !charging) || !sc.auto || sc.paused || ev.charger?.foreign;
+    const span = w0.start === 0 ? t(planned ? "cv.nowTo" : "cv.to", { to: m.hm(w0.to) }) : t("cv.span", { from, to: m.hm(w0.to) });
     const head = one ? t(planned ? "cv.planned" : "cv.charges", { span }) : t("cv.parts", { n: wins.length, end: m.tm(end) });
     const src = t(`x.src.${plan.pv_kwh > 0.05 ? (plan.grid_kwh > 0.05 ? "mix" : "pv") : "grid"}`);
     const how = m.chosen === "now" ? (m.speed === "fast" ? t("cv.full") : "") : m.fixed || !plan.feasible || plan.grid_kwh <= 0.05 ? "" : t(m.prefer === "green" ? "cv.green" : "cv.cheapest");
@@ -282,7 +292,7 @@ export function renderCarV2(P, ev, sc) {
   const line = [a.rest ? esc(a.rest) : "", a.sub ? (a.warn || a.ahead ? `<b class="${a.warn ? "warn" : "good"}">${esc(a.sub)}</b>` : esc(a.sub)) : ""];
   const subLine = (a.warn ? line.reverse() : line).filter(Boolean).join(", ");
   const [ic, tone] = a.warn ? ["warn", "warn"] : a.good ? ["check", "ok"] : ev.connected === false ? ["plug", ""] : m.chosen === "smart" && !nx && m.choice !== "single" ? ["sun", ""] : ["info", ""];
-  html += `<div class="vans ${tone}" role="status">${uiIcon(ic, 20)}<p><b>${esc(a.head.replace(/(\d) (?=[%a-z])/gi, "$1\u00a0"))}</b>${subLine ? `<span class="vsub">${subLine}</span>` : ""}</p></div>`;
+  if (a.head) html += `<div class="vans ${tone}" role="status">${uiIcon(ic, 20)}<p><b>${esc(a.head.replace(/(\d) (?=[%a-z])/gi, "$1\u00a0"))}</b>${subLine ? `<span class="vsub">${subLine}</span>` : ""}</p></div>`;
   if (a.warn && nx && m.admin) html += `<div class="vacts">${sheetBtn("dep", t("cv.depSet"))}${b ? sheetBtn("goal", t("cv.goalSet")) : ""}</div>`;
   if (ev.other_hint && m.admin) html += `<div class="xohint" role="status"><span>${esc(ev.other_hint === "plug" ? t("x.other.hintPlug", { name: ev.name }) : t("x.other.hint", { name: ev.name, kwh: P._kwh(ev.plug_kwh || 0, 1) }))}</span><button type="button" data-sched="other-1">${esc(t("x.other.yes"))}</button></div>`;
   html += `<h3 class="sr">${esc(t("cv.how"))}</h3>${modes(m)}${cells(P, ev, sc, m)}${chargerNote(P, m)}${autoNote(P, m)}`;
@@ -300,7 +310,7 @@ export function renderCarV2(P, ev, sc) {
     if (data.rows.some((x) => (x.pv || 0) + (x.grid || 0) > 0.005 || (x.sun || 0) > 50)) view = hours(P, m, data, wide);
   }
   const noSun = !nx && data && !p.pv_hours ? noSunText(P, m, ev, data) : "";
-  const live = liveNow(P, ev, sc, m, true, true);
+  const amount = amountRuns(ev, sc, b), live = amount ? amountCard(P, m, ev) : liveNow(P, ev, sc, m, true, true);
   const price = P._data?.price, kwh = plan ? plan.pv_kwh + plan.grid_kwh : 0, avg = plan && plan.grid_kwh > 0.05 ? plan.slots.reduce((s, x) => s + (x.grid_kwh || 0) * x.price, 0) / plan.grid_kwh : null;
   const det = [];
   const cur = p.state === "charging" ? ev.sessions?.current : null;
@@ -326,7 +336,7 @@ export function renderCarV2(P, ev, sc) {
   const f = planned ? figures(P, m) : { value: "", cmp: null };
   const cmp = f.cmp ? `<b class="${f.cmp[1] || ""}">${esc(f.cmp[0])}</b>` : "";
   let card = "";
-  if (h.head && !idle) {
+  if (h.head && !idle && !amount) {
     card += `<div class="vph"><h4>${plan ? `${esc(h.head.replace(/\S+$/, ""))}<span>${esc(h.head.match(/\S+$/)[0])} ${info(esc(t("sched.about")), t("fc.car"))}</span>` : esc(h.head)}</h4>${f.value ? `<b>${esc(f.value)}</b>` : ""}</div>`
       + (h.sub || cmp ? `<p class="vps">${h.sub ? `<span>${esc(h.sub)}</span>` : ""}${cmp}</p>` : "");
   }
@@ -426,6 +436,9 @@ button.vgoal{margin:0 -8px -4px 0;cursor:pointer}button.vgoal:hover{background:v
 #car.v .xauto.hand{margin:10px 0 0;padding:10px 12px;border:0;border-radius:12px;background:var(--warn-soft);font-size:13px;line-height:1.35}#car.v .xauto.hand .btn{min-height:44px;margin-top:8px;font-size:13px}
 .vph{display:flex;align-items:baseline;justify-content:space-between;gap:0 14px}.vph h4{margin:0;font-size:16px;line-height:1.3;font-weight:600}.vph>b{font-size:17px;font-weight:600;white-space:nowrap}.vph h4 span{white-space:nowrap}.vph .info{margin-block:-8px;vertical-align:middle}.vc.col .vph h4{font-size:17px}.vc.col .vph>b{font-size:18px}
 .vps{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 14px;margin:1px 0 0;font-size:13px;color:var(--mute)}.vps b{font-weight:600}.vps b.good{color:var(--ok)}.vps b.warn{color:var(--warnc)}
+.vamt{display:flex;align-items:flex-end;justify-content:space-between;gap:14px}.vamt h4{margin:0;font-size:16px;line-height:1.3;font-weight:600}.vc.col .vamt h4{font-size:17px}.vamt p{margin:2px 0 0;font-size:13px;color:var(--mute)}
+.vamt>div:last-child{flex:none;text-align:right}.vamt b{display:block;font-size:24px;line-height:1;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.vamt small{font-size:15px;font-weight:500;letter-spacing:0;color:var(--mute)}
+.vamb .xlsrc{margin-top:12px}.vamb .xlleg{justify-content:space-between;margin-top:8px;font-size:13px}
 #car.v .xlv{margin:10px 0 0}#car.v .xlbig b{font-size:17px}#car.v .xlbig span{font-size:13px}
 .vchw{position:relative;margin-top:14px}.vchw.lab{margin-top:26px}
 .vch{display:flex;align-items:flex-end;gap:2px;height:86px;border-bottom:1px solid var(--rule-strong)}.vch.fine{gap:1px}.vc.col .vch{height:200px}

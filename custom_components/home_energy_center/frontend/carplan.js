@@ -1051,6 +1051,15 @@ function planWhy(P, m) {
 }
 
 // The charging right now. cmp: the short form; quiet: nothing where it only would say that it does not charge.
+/** Where the car's power comes from right now: a bar, and below it each source with its power. */
+export function srcBar(ev, kw) {
+  const src = ev.src, w = ev.w || 0;
+  if (!src) return "";
+  const defs = [["pv", "p", "car.live.pv"], ["bat", "b", "car.live.bat"], ["grid", "g", "car.live.grid"]].filter(([k]) => src[k] > 0.005);
+  return `<div class="xlsrc" role="img" aria-label="${esc(defs.map(([k, , l]) => `${t(l)} ${kw(w * src[k])}`).join(", "))}">${defs.map(([k, c]) => `<i class="${c}" style="width:${(src[k] * 100).toFixed(1)}%"></i>`).join("")}</div>`
+    + `<div class="xlleg">${defs.map(([k, c, l]) => `<span><i class="${c}"></i>${esc(t(l))} ${esc(kw(w * src[k]))}</span>`).join("")}</div>`;
+}
+
 export function liveNow(P, ev, sc, m, cmp, quiet = false) {
   const p0 = m.p;
   // What happens right now, right under the sentence: charging with its power and where it comes from, or
@@ -1070,11 +1079,9 @@ export function liveNow(P, ev, sc, m, cmp, quiet = false) {
     const waitP = wait && !rules ? `<p class="xlmsg">${esc(wait)}</p>` : "";
     const cmpEnd = cmp ? `<span class="xlst">${esc(t("car.live.start", { need: kw(need) }))}${rules ? info(esc(wait), t("fc.car")) : ""}</span>` : "";
     if (w > 100) {
-      const src = ev.src, price = P._data.price, since = cur?.start ? m.hm(cur.start) : "";
+      const price = P._data.price, since = cur?.start ? m.hm(cur.start) : "";
       const sub = [cur?.kwh > 0 ? `${P._kwh(cur.kwh, 1)}${since ? ` ${t("car.live.since", { at: since })}` : ""}` : "", price != null ? ct(price, m.lc) : ""].filter(Boolean).join(" · ");
-      const defs = [["pv", "p", "car.live.pv"], ["bat", "b", "car.live.bat"], ["grid", "g", "car.live.grid"]].filter(([k]) => src && src[k] > 0.005);
-      const bar = src ? `<div class="xlsrc" role="img" aria-label="${esc(defs.map(([k, , l]) => `${t(l)} ${kw(w * src[k])}`).join(", "))}">${defs.map(([k, c]) => `<i class="${c}" style="width:${(src[k] * 100).toFixed(1)}%"></i>`).join("")}</div>`
-        + `<div class="xlleg">${defs.map(([k, c, l]) => `<span><i class="${c}"></i>${esc(t(l))} ${esc(kw(w * src[k]))}</span>`).join("")}</div>` : "";
+      const bar = srcBar(ev, kw);
       live = `<div class="xlv"><div class="xlbig"><b>${esc(kw(w))}</b><span>${esc(sub)}</span></div>${bar}${waitP}</div>`;
     } else {
       // The mark stands at the end of the bar: full means the surplus reaches where charging starts.

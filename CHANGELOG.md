@@ -151,6 +151,7 @@
 - **V2: Seite „Auto“ neu geordnet**
   - Zwei Karten statt einer: Die erste zeigt groß den Ladestand mit Ziel, einen Satz dazu, ob das Auto rechtzeitig bereit ist, und wie es lädt; die zweite den Plan. Auf breiten Bildschirmen stehen sie nebeneinander
   - Der Satz sagt das Wichtigste, etwa „Morgen um 06:00 mit 80 % bereit“, wie viel bis zum Ziel fehlt oder ab wann die Sonne reicht; reicht die Zeit nicht, stehen „Abfahrt ändern“ und „Ziel ändern“ darunter
+  - Lädt das Auto „Sofort“ mit fester Menge, steht alles dazu in einer Karte: „Lädt bis 11:10“, wie viel schon geladen ist, Leistung, Preis und woher der Strom kommt
   - Unter „Aus“, „Intelligent“ und „Sofort“ stehen zwei Zeilen mit dem, was dafür gilt: „Abfahrt“ und „Vorrang“ oder „Tempo“ und „Menge“. Ein Tipp öffnet die Einstellung, auf dem Handy als Blatt von unten
   - Das Ziel lässt sich am Balken ziehen oder antippen; dort steht auch die Mindestladung
   - Der Plan nennt in der Überschrift Zeit und Kosten und darunter den Unterschied zu „Sofort“; das Diagramm zeigt die Preise der Stunden, farbig die, in denen das Auto lädt, mit Durchschnitt und höchstem Preis; bei festem Preis den Überschuss
