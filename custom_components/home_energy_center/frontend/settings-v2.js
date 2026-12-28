@@ -3,7 +3,7 @@
 // method here leaves the work to it.
 
 const q = new URL(import.meta.url).search;
-const { SECTIONS, STORES, STORE_OF, wbKey } = await import(new URL(`./settings.js${q}`, import.meta.url));
+const { STORES, STORE_OF, wbKey } = await import(new URL(`./settings.js${q}`, import.meta.url));
 const { esc, info, uiIcon } = await import(new URL(`./ui.js${q}`, import.meta.url));
 
 // Every rule carries the design, so it wins over the ones for narrow windows in settings.js and devices.js.
@@ -70,25 +70,20 @@ const SPLIT = ["car", "tariff", "notify"];
 export const plusRow = (attrs, icon, name, sub) => `<button type="button" class="st-row s2p" ${attrs}>${icon}<span class="n"><b>${esc(name)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>${uiIcon("plus", 18)}</button>`;
 
 /** Lays the choices of the page "Appearance" out for the design in use; the elements and their handlers stay. */
-export function arrangeLook(look, v2, t) {
-  const all = (look._s2 ||= [...look.children]), [head, ...rows] = all, by = (k) => rows.find((x) => x.querySelector(`[data-${k}]`));
-  const start = by("layout")?.querySelector(".ll");
-  if (start) start.firstChild.nodeValue = t(v2 ? "s2.start" : "layout.title");
-  look.className = v2 ? "look s2" : "card look";
-  if (!v2) { look.replaceChildren(head, ...rows.filter((x) => !x.matches(".lookbg"))); return; }
+export function arrangeLook(look, t) {
+  const all = [...look.children], [, ...rows] = all, by = (k) => rows.find((x) => x.querySelector(`[data-${k}]`));
+  look.className = "look s2";
   const card = (title, keys) => {
     const el = Object.assign(document.createElement("section"), { className: "card" });
     el.innerHTML = `<h3>${esc(title)}</h3>`;
     el.append(...keys.map(by).filter(Boolean));
     return el;
   };
-  look.replaceChildren(card(t("s2.looks"), ["mode-look", "scheme", "bg", "look", "motion"]), card(t("layout.title"), ["design", "layout", "tlp"]),
-    ...rows.filter((x) => x.matches(".lookview,.lookcar"))); // Classic's own choices, hidden with V2
+  look.replaceChildren(card(t("s2.looks"), ["mode-look", "scheme", "bg", "look", "motion"]), card(t("s2.start"), ["tlp"]));
   look.children[1].insertAdjacentHTML("beforeend", `<p class="s2n">${esc(t("s2.device"))}</p>`);
 }
 
 export const v2Settings = (Base) => class extends Base {
-  get v2() { return this.ctx.v2(); }
 
   constructor(...a) {
     super(...a);
@@ -97,19 +92,11 @@ export const v2Settings = (Base) => class extends Base {
     this.page.addEventListener("toggle", (e) => { const u = e.target.dataset?.u; if (u) this._folds[e.target.open ? "add" : "delete"](u); }, true);
   }
 
-  // The design was switched: the same page in the other look.
-  restyle() {
-    this.archive.render();
-    if (this.dlg) this.leave();
-    this._renderPage();
-  }
-
   _several(s) { return s.id === "car" ? !!this._draft.wb_list?.length : !!STORE_OF[s.id] && this._units(STORE_OF[s.id]).length > 0; }
 
   // ---------- a page ----------
 
   _cards(s) {
-    if (!this.v2) return super._cards(s);
     this._plus = [];
     const t = this.t, html = super._cards(s), plus = this._plusHtml();
     this._plus = [];
@@ -123,7 +110,6 @@ export const v2Settings = (Base) => class extends Base {
   _plusHtml() { const at = (x) => (x.includes('data-tile="sun|+"') ? 0 : x.includes("data-act=") ? 2 : 1); return [...this._plus].sort((a, b) => at(a) - at(b)).join(""); }
 
   _withStores(s) {
-    if (!this.v2) return super._withStores(s);
     const kind = STORE_OF[s.id], list = kind ? this._units(kind) : [], x = STORES[kind];
     if (!kind || (!list.length && !this._draft[x.main])) return this._section(s);
     const html = (!list.length || this._draft[x.main] ? this._section(s) : "") + list.map((id) => this._storeSection(s, id)).join("");
@@ -132,7 +118,6 @@ export const v2Settings = (Base) => class extends Base {
   }
 
   _boxSections() {
-    if (!this.v2) return super._boxSections();
     const list = this._draft.wb_list || [], html = list.map((id) => this._boxSection(id)).join("");
     if (this._draft.ev_power && list.length < 3) this._plus.push(plusRow('data-act="wb-add"', uiIcon("bolt", 18), this.t("s2.wbAdd"), this.t("s2.wbSub")));
     return html;
@@ -141,7 +126,7 @@ export const v2Settings = (Base) => class extends Base {
   _rename(key, name) { return `<button type="button" class="s2ed" data-tile="${esc(key)}|name" aria-haspopup="dialog" aria-label="${esc(this.t("s2.renameOf", { n: name }))}">${esc(this.t("s2.rename"))}</button>`; }
 
   _section(s) {
-    if (!this.v2 || this._several(s)) return super._section(s);
+    if (this._several(s)) return super._section(s);
     const t = this.t, d = this.draft, kind = STORE_OF[s.id], main = kind ? d[STORES[kind].main] : "";
     const name = (main && d.names?.[main]) || t(s.id === "sun" ? "set.grp.sun" : `set.sec.${s.id}`);
     const card = (id, title, help, body, edit = "") => `<section class="card st-sec" id="${id}" style="--c:var(--${s.color})" aria-labelledby="sh-${id.slice(4)}"><div class="st-sech">${this._headInfo(`<h3 id="sh-${id.slice(4)}">${esc(title)}</h3>`, help, title)}${edit}</div>${body}</section>`;
@@ -174,7 +159,6 @@ export const v2Settings = (Base) => class extends Base {
 
   // The rows of a section, the automation first. One of several keeps what could be added inside its own card.
   _sectionBody(s) {
-    if (!this.v2) return super._sectionBody(s);
     const t = this.t, own = this._several(s), page = this._plus;
     if (own) this._plus = [];
     let html = "";
@@ -198,7 +182,6 @@ export const v2Settings = (Base) => class extends Base {
   }
 
   _orderCard() {
-    if (!this.v2) return super._orderCard();
     if (!this.devices.orderShown()) return "";
     const t = this.t;
     return `<section class="card st-sec" id="sec-order" style="--c:var(--ret)" aria-labelledby="sh-order"><div class="st-sech">${this._headInfo(`<h3 id="sh-order">${esc(t("set.dv.order"))}</h3>`, t("set.dv.orderText"), t("set.dv.order"))}</div>${this.devices.orderBody()}</section>`;
@@ -206,11 +189,10 @@ export const v2Settings = (Base) => class extends Base {
 
   _autos(...keys) {
     const html = super._autos(...keys);
-    return this.v2 ? html.replaceAll('<div class="st-auto">', `<div class="st-auto" style="--c:var(--accent)">${uiIcon("power", 18)}`) : html;
+    return html.replaceAll('<div class="st-auto">', `<div class="st-auto" style="--c:var(--accent)">${uiIcon("power", 18)}`);
   }
 
   _addTile(key, name, sub, icon) {
-    if (!this.v2) return super._addTile(key, name, sub, icon);
     // Messages stay in their place, switched off or on.
     if (key.startsWith("notify|")) return this._row(key, icon, key === "notify|push" ? this.t("set.push.choose") : name, this.t("set.push.off"), "");
     this._plus.push(plusRow(`data-tile="${esc(key)}" aria-haspopup="dialog"`, icon || uiIcon("plus", 18), name, sub));
@@ -218,7 +200,6 @@ export const v2Settings = (Base) => class extends Base {
   }
 
   _tileHtml(x) {
-    if (!this.v2) return super._tileHtml(x);
     if (x.key === "notify|push" && !x.meta[0].match(/err|gap/)) return this._row(x.key, x.icon, x.r.val, x.meta[1], "");
     const { r, meta: [cls, meta] } = x, kind = { "st-err": "err", "st-gap": "gap" }[cls] || "";
     // The car's card carries its name already.
@@ -233,33 +214,31 @@ export const v2Settings = (Base) => class extends Base {
   }
 
   _deviceHtml(x) {
-    return this.v2 ? this._row(x.key, x.icon, x.name, x.msg === x.id ? "" : x.msg, esc(x.val), x.bad ? "err" : x.gone ? "gap" : "", x.id) : super._deviceHtml(x);
+    return this._row(x.key, x.icon, x.name, x.msg === x.id ? "" : x.msg, esc(x.val), x.bad ? "err" : x.gone ? "gap" : "", x.id);
   }
 
   // Of several: renaming is a button beside the others.
   _storeBody(s, id) {
-    if (!this.v2) return super._storeBody(s, id);
     const kind = STORE_OF[s.id], main = this.draft[STORES[kind].main];
     return `${this._sectionBody(s)}<div class="st-wbbar">${main ? `<button type="button" class="btn" data-tile="${s.id}|name" aria-haspopup="dialog">${esc(this.t("s2.rename"))}</button>` : ""}<button type="button" class="btn st-rm" data-act="un-rm" data-id="${id}">${esc(this.t(`set.${kind}.remove`))}</button></div>`;
   }
 
-  _nameInput(key, html) {
-    return this.v2 ? `<button type="button" class="btn" data-tile="${esc(key)}|name" aria-haspopup="dialog">${esc(this.t("s2.rename"))}</button>` : super._nameInput(key, html);
+  _nameInput(key) {
+    return `<button type="button" class="btn" data-tile="${esc(key)}|name" aria-haspopup="dialog">${esc(this.t("s2.rename"))}</button>`;
   }
 
   // The suggested groups are offered where groups are made.
-  _groupList() { return (this.v2 ? this._groupHint(this.draft.consumers || []) : "") + super._groupList(); }
+  _groupList() { return this._groupHint(this.draft.consumers || []) + super._groupList(); }
 
   // ---------- the list of pages ----------
 
   _pageIcon(id) {
-    if (!this.v2) return "";
     const [icon, c] = PAGE_ICONS[id];
     return `<em class="s2i" style="--c:var(--${c})" aria-hidden="true">${icon[0] === "#" ? this.ctx.icon(icon.slice(1)) : uiIcon(icon, 18)}</em>`;
   }
 
   // "Everything is set up" needs no line; what is missing does.
-  _intro() { return this.v2 && this._admin ? super._intro().replace(/<p>.*<\/p>$/, "") : super._intro(); }
+  _intro() { return this._admin ? super._intro().replace(/<p>.*<\/p>$/, "") : super._intro(); }
 
   // ---------- renaming ----------
 

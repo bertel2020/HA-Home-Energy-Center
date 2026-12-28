@@ -28,7 +28,7 @@ function houseNow(P) {
   return s?.house == null || s.estimated ? null : Math.max(0, s.house - (s.ev || 0));
 }
 
-const onPage = (P) => P.isConnected && P._tab === "bilanz" && P._bview === "baseload" && P._v2;
+const onPage = (P) => P.isConnected && P._tab === "bilanz" && P._bview === "baseload";
 
 function tick(P) {
   const s = S(P);
@@ -79,7 +79,7 @@ export async function baseAct(P, b) {
   else if (k === "done") { stopSearch(P); P._showBase(); }
   else if (k === "chip") { s.hit.name = b.dataset.v; s.err = ""; P._showBase(); P.shadowRoot.getElementById("blname")?.focus({ preventScroll: true }); }
   else if (k === "off") { s.hit.off = b.dataset.v === "1"; P._showBase(); }
-  else if (k === "open") { if (P._tiles()) P._dwOpen("baseload", b); else P._go("bilanz", "dauerverbrauch"); }
+  else if (k === "open") { P._go("bilanz", "dauerverbrauch"); }
   else if (k === "edit") editFound(P, b.dataset.id);
   else if (k === "keep" && !s.busy) {
     const { w, off } = s.hit, name = s.hit.name.trim();

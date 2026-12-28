@@ -145,7 +145,7 @@ export class ForecastTile {
     }).join("");
     if (!html) return `<p class="st-gempty">${esc(t("fc.noPlant"))}</p>`;
     const s = this.sum();
-    return `<div class="st-rows">${html}<div class="st-row sum">${uiIcon("sun", 18)}<span class="n"><b>${esc(t("fc.sum"))}</b>${S.v2 ? "" : `<small>${esc(t("fc.sumSub"))}</small>`}</span><span class="m">${esc([S.v2 && t("fc.sumSub"), s.plan != null && t("fc.plan", { v: this.ctx.kwh(s.plan) })].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase()))}</span><span class="v">${s.kwh == null ? "–" : `${esc(this.ctx.kwh(s.kwh))}<small>${esc(t("fc.tomorrow"))}</small>`}</span><span></span></div></div>`;
+    return `<div class="st-rows">${html}<div class="st-row sum">${uiIcon("sun", 18)}<span class="n"><b>${esc(t("fc.sum"))}</b></span><span class="m">${esc([t("fc.sumSub"), s.plan != null && t("fc.plan", { v: this.ctx.kwh(s.plan) })].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase()))}</span><span class="v">${s.kwh == null ? "–" : `${esc(this.ctx.kwh(s.kwh))}<small>${esc(t("fc.tomorrow"))}</small>`}</span><span></span></div></div>`;
   }
 
   _more() { return `<a href="/config/integrations/dashboard">${esc(this.ctx.t("fc.integrations"))}</a>`; }

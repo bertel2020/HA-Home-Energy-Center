@@ -94,6 +94,10 @@
 
 ### Geändert
 
+- **Ein Design für alle**
+  - Das neue Design ist jetzt das einzige; „Klassisch“ und der Aufbau „Kacheln (Beta)“ sind entfernt, eine früher getroffene Wahl wird ignoriert
+  - Mit „Klassisch“ entfallen auch die Ansichten „Flussbänder“ und „Wer versorgt wen“, die kompakte Auto-Karte als Wahl und die Wahl zwischen Prognose-Diagramm und Streifen
+  - Unter *Darstellung* stehen nur noch die Karten „Aussehen“ und „Startseite“; bisherige Adressen und Lesezeichen funktionieren weiter
 - **V2: Breite Bildschirme**
   - Seiten und Inhalt der Kopfzeile enden bei 1400 px und stehen in der Mitte; die Vollbild-Ansicht nutzt weiter die ganze Breite
 - **V2: Ruhigerer Hintergrund**
@@ -151,7 +155,7 @@
   - „Im Energie-Dashboard gefunden“ nennt zu jedem Fund das Feld, den Sensor und seinen Wert; Zähler für einen Akku, der nicht eingerichtet ist, werden nicht mehr vorgeschlagen
   - Ein Klick auf den Stift hinter einem Namen, etwa bei den Strings einer Anlage, öffnet jetzt das Eingabefeld
   - Fenster mit Änderungen: Die Rückfrage beim Schließen steht direkt unter dem X, ein zweiter Klick auf das X verwirft und schließt
-  - „Darstellung“: Schalter in voller Breite in den Karten „Aussehen“ und „Aufbau“, Erklärungen hinter einem Info-Knopf
+  - „Darstellung“: Schalter in voller Breite, Erklärungen hinter einem Info-Knopf
   - „Zeitarchiv“: erst, wo etwas fehlt, dann was aufgezeichnet wird; der Rest ist zugeklappt
   - Vorgeschlagene Gruppen stehen im Dialog „Gruppen“
   - Auf dem Handy hat jede Seite in der Liste ein Symbol
@@ -256,7 +260,6 @@
 - **Auto auf dem Handy**
   - Kompakte Karte: „Aus“, „Intelligent“ und „Sofort“ sehen aus wie die übrigen Umschalter, die Beschriftung sitzt mittig
   - Ladevorgänge: Das Auto steht rechts neben der Überschrift statt in einer eigenen Zeile
-  - Der CSV-Export ist auch im klassischen Design ein kleiner Knopf neben „Ladungen“
 - **Bilanz: Was die Automatik getan hat**
   - Beim Tag steht in einer Zeile, was sie wann und warum getan hat: Autos geladen, Stromspeicher aus dem Netz geladen, seine Ladung aufgehoben oder gesperrt, Wärmepumpe angehoben oder gesperrt, Geräte eingeschaltet
   - Beim Auto dazu, was es gegenüber sofortigem Laden gespart oder mehr gekostet hat

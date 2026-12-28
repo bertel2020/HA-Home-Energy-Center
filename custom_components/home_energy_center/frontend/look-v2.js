@@ -1,5 +1,4 @@
-// The V2 design: the standard look of the sidebar panel. The classic design can still be chosen per
-// device in the settings and stays as it is; with V2 this module adds its styles (after all others) and its controls.
+// The design of the sidebar panel: its styles (after all others) and its controls on top of the panel.
 
 const q = new URL(import.meta.url).search;
 const { t } = await import(new URL(`./i18n.js${q}`, import.meta.url));
@@ -22,9 +21,8 @@ const { AWAYV2_STYLE } = await import(new URL(`./away-v2.js${q}`, import.meta.ur
 const { NOWV2_STYLE, nowSetup, nowTeardown, nowBefore, nowDraw, nowShare } = await import(new URL(`./now-v2.js${q}`, import.meta.url));
 const { BACKDROP_STYLE, applyBackdrop } = await import(new URL(`./backdrop-v2.js${q}`, import.meta.url));
 const { SETTINGSV2_STYLE } = await import(new URL(`./settings-v2.js${q}`, import.meta.url));
-const { esc, uiIcon, isStore } = await import(new URL(`./ui.js${q}`, import.meta.url));
+const { esc, uiIcon } = await import(new URL(`./ui.js${q}`, import.meta.url));
 
-export const DESIGN_KEY = "home-energy-center-design"; // "v2" (also when nothing is stored) or "classic"
 
 const V2_STYLE = `
 .hmfoot:not(.on),#se :is(.lookview,.lookcar){display:none}
@@ -38,18 +36,14 @@ header{padding-inline:14px 26px;gap:14px}.wm{letter-spacing:-.03em}.brand svg{wi
 :host(:not(.kiosk)) main{width:100%;max-width:calc(1400px + 2 * max(12px,2.5vw));margin-inline:auto;box-sizing:border-box}
 }
 nav.links{gap:28px}.nl{font-size:15px}.nl svg{width:19px;height:19px}
-.card,.ht,.set section.st-sec{border:1px solid var(--rule);box-shadow:none;background:var(--surface);border-radius:var(--r)}
-:host([dark]) .card,:host([dark]) .ht{border-color:var(--rule);box-shadow:none}
-.card:not(.flow),.ht{padding:20px}.card.flow{padding:18px 22px 15px}
+.card,.set section.st-sec{border:1px solid var(--rule);box-shadow:none;background:var(--surface);border-radius:var(--r)}
+:host([dark]) .card{border-color:var(--rule);box-shadow:none}
+.card:not(.flow){padding:20px}.card.flow{padding:18px 22px 15px}
 .ftitle h2,.hmhead h2{letter-spacing:-.02em;font-size:clamp(17px,1.6vw,21px);font-weight:620}
 .ftitle{justify-content:space-between}.fhead{align-items:center}
 .chead h3,.st-sech h3,.dwh h2,.sheet .shd h3{font-size:19px;letter-spacing:-.02em}
 .kpi,.chip{border-radius:10px}
-.vtoolbar,.vviews,.vtiles,.vbutton,.vmetric{display:flex;align-items:center}
-.vtoolbar{justify-content:space-between;flex-wrap:wrap;gap:10px;margin:0 0 16px}
-.vtoolbar[hidden],.vrail[hidden],.vtiles[hidden]{display:none}
 .vbutton{background:none;color:var(--mute);font:550 14px var(--sans);border:0;gap:6px;cursor:pointer;min-height:38px;justify-content:center;padding:0 12px;border-radius:9px}
-.vbutton:hover{background:var(--surface-alt);color:var(--accent)}
 /* Where the power comes from stands in the tiles, the ring shows it as colours. */
 .card.flow .tm .hub-legend{display:none}
 /* Narrower than the ring and a little below it: the lines to the tiles pass beside. */
@@ -83,19 +77,9 @@ button.vr{cursor:pointer}button.vr:hover{background:color-mix(in srgb,var(--surf
 @container(max-width:760px){.vt .vr{grid-template-columns:minmax(0,1fr) auto 16px;gap:0 12px;min-height:54px}.vt .vw,.vt .vlab{display:none}.vr small{display:block}}
 .vflag{position:absolute;z-index:2;top:46px;padding:1px 8px;border:0;border-radius:7px;background:var(--accent);color:var(--accent-ink);font:600 12px/17px var(--sans);white-space:nowrap;cursor:pointer}
 .vflag:disabled{pointer-events:none}.vflag::after{content:"";position:absolute;inset:-6px -4px}.vflag:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.vviews,.seg,.hseg{border-radius:12px;background:var(--surface-alt);padding:4px;gap:3px}
-.vbutton[aria-pressed=true],.seg button[aria-pressed=true],.hseg button[aria-pressed=true]{color:var(--accent);background:var(--surface);box-shadow:0 1px 3px #001c2612;border-radius:9px}
-.vtiles{padding:0;margin:0 0 12px;border:0;justify-content:flex-end}
-.vtiles .vviews{border:1px solid var(--rule);background:var(--surface)}
-.vtiles .vbutton[aria-pressed=true]{background:var(--accent-soft)}
-.vrail{margin-bottom:14px}.vrail .tl{border:0;padding:0;margin:0}
-#hm[data-hour]:before{display:block;content:attr(data-hour);padding:12px;background:var(--accent-soft);color:var(--accent);margin-bottom:14px;border-radius:12px}
-#hm .htn{font-weight:610;font-size:16px;letter-spacing:-.015em}
-#hm .htv,.sheet .big b,.stat b,.tm .tv b{letter-spacing:-.03em;font-weight:600}
-#hm .htv{font-size:32px}.ht .hts{font-size:14px}.ht .htgoal{height:9px}
-.hflow .hhub{width:108px;height:108px}.hflow .hfr{padding:0 2px;gap:6px;min-height:40px}.hflow .hfr .sp{width:20%;height:22px;margin:0;flex:none}.hflow{grid-template-columns:1fr auto 1.15fr;gap:10px}
-.hflow .hfr span{white-space:normal;overflow-wrap:anywhere;line-height:1.2}.hfr .sp,.micro .sp{pointer-events:all}
-.hflow h3{font-size:13px}.hflow .hhub b{font-size:25px}.ht .hcols{gap:3px}.ht .hcols .fc{opacity:.52}
+.seg,.hseg{border-radius:12px;background:var(--surface-alt);padding:4px;gap:3px}
+.seg button[aria-pressed=true],.hseg button[aria-pressed=true]{color:var(--accent);background:var(--surface);box-shadow:0 1px 3px #001c2612;border-radius:9px}
+.sheet .big b,.stat b,.tm .tv b{letter-spacing:-.03em;font-weight:600}
 .tm:before{display:none}.tm .hub :is(.halo,.ticks){opacity:0}.tm .hub .disc{box-shadow:none;background:var(--surface);border-color:var(--rule)}
 .tm .tile,.tm .tile[data-primary]{box-shadow:none;border:1px solid var(--rule);background:var(--surface);border-radius:14px}
 .tm .tile:hover,.tm .tile[aria-pressed=true]{box-shadow:none;border-color:var(--c);background:var(--surface-alt)}
@@ -119,9 +103,8 @@ button.vr{cursor:pointer}button.vr:hover{background:color-mix(in srgb,var(--surf
 :is(.btn,.seg button,.hseg button,.dwsub button){border-radius:10px}
 .seg button,.hseg button,.dwsub button{min-height:38px}
 .dwscrim,.scrim{background:#03141770;backdrop-filter:blur(2px)}
-.dw,.sheet,:host([dark]) .sheet,.npanel,.pop{background:var(--surface);border:1px solid var(--rule);box-shadow:0 20px 70px -20px #00101466}
-.dw{border-radius:22px}.dw .dwb{background:var(--page)}.dwsub button[aria-pressed=true]{color:var(--accent);background:var(--accent-soft);border-color:transparent}
-.sheet .shd,.dw .dwh{padding:10px 12px;gap:8px}.sheet .shd{border-bottom:1px solid var(--rule)}
+.sheet,:host([dark]) .sheet,.npanel,.pop{background:var(--surface);border:1px solid var(--rule);box-shadow:0 20px 70px -20px #00101466}
+.sheet .shd{padding:10px 12px;gap:8px}.sheet .shd{border-bottom:1px solid var(--rule)}
 .sheet .sbd{padding-top:10px}.sheet .sbd .big{margin:0}.sheet .sbd .big b{font-size:42px}
 .sheet .sbd h4{font-size:14px;color:var(--mute);font-weight:540}
 .sheet .sbd>.sp{height:120px;padding:4px 0;background:repeating-linear-gradient(to top,var(--rule) 0 1px,transparent 1px 33.333%);box-sizing:border-box}
@@ -139,12 +122,9 @@ button.vr{cursor:pointer}button.vr:hover{background:color-mix(in srgb,var(--surf
 /* Bilanz on phones: flat switches, close together; what can be tapped stays 44 px high. */
 @media(max-width:600px){.per{gap:8px;margin-bottom:6px}.per .pc{gap:2px}.per .view button,.per .pc .seg button{position:relative;min-height:34px;font-size:14px}
 .per .view button::after,.per .pc .seg button::after{content:"";position:absolute;inset:-5px 0}}
-@media(max-width:760px){:host{--r:15px}header{padding-inline:5px 12px}.brand svg{width:28px;height:28px}.bnav .nl{font-size:12px}.card.flow,.card:not(.flow),.ht{padding:13px}
-.vtoolbar{gap:10px}.vtiles{margin:9px 0}.vviews{width:100%;justify-content:space-between}
-.vbutton{padding:0 6px;flex:1;font-size:13px}.vtiles .vbutton{font-size:12px;padding:0 2px}.vtiles{margin:0 0 10px}
-.vtiles .vviews{gap:2px}.vtiles .vbutton:last-child{flex:1.3}
+@media(max-width:760px){:host{--r:15px}header{padding-inline:5px 12px}.brand svg{width:28px;height:28px}.bnav .nl{font-size:12px}.card.flow,.card:not(.flow){padding:13px}
 .tm.v .dst .tile{padding:9px 8px}
-.sheet .shd,.dw .dwh{padding:8px 10px}.sheet .shd h3{font-size:17px}.sheet .sbd .big b{font-size:34px}
+.sheet .shd{padding:8px 10px}.sheet .shd h3{font-size:17px}.sheet .sbd .big b{font-size:34px}
 .sheet .sbd>.sp{height:98px}.sheet .sbd{padding:10px 12px 12px}
 
 }
@@ -162,15 +142,7 @@ button.vr{cursor:pointer}button.vr:hover{background:color-mix(in srgb,var(--surf
 }
 .flow .fhead:has(#head.hl) .ftitle{flex:1}
 }
-.hflow .hfr{gap:5px}.hflow .hfr span{hyphens:auto}
-@container(min-width:720px){.hflow{grid-template-columns:1fr auto 1fr}.hflow .hfr .sp{width:17%}.hflow .hfr:first-child{padding-inline:0}.hflow .hfr span{font-size:13px}}
 .vsoc{display:block;width:100%;margin-top:auto}.vsoc .sp{height:36px;margin:2px 0}
-.ht .htd li{padding:7px 0;border-top:1px solid var(--rule);font-size:14px}
-#hm .ht:has(.vsoc) .hto{z-index:1}.ht .vsoc .sp{position:relative;z-index:2;pointer-events:none}
-#hm .ht .htd li span:last-child{font-weight:550;color:var(--ink)}
-:host([layout=tiles]) .vtiles{justify-content:space-between}
-.vtiles:before{content:attr(data-title);font-weight:620;font-size:19px;letter-spacing:-.02em}
-@media(max-width:760px){.vtiles:before{display:none}}
 @media(min-width:1050px){
 #se .st-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
@@ -205,8 +177,8 @@ const make = (tag, cls, text) => {
   if (text != null) el.textContent = text;
   return el;
 };
-// What V2 adds carries data-v2: one delegated handler, and everything goes again with the design.
-const button = (act, label, cls = "vbutton", arg = "") => {
+// What this module adds carries data-v2: one delegated handler, and everything goes again with the page.
+const button = (act, label, cls, arg = "") => {
   const b = make("button", cls, label);
   b.type = "button";
   b.dataset.v2 = act;
@@ -214,40 +186,18 @@ const button = (act, label, cls = "vbutton", arg = "") => {
   return b;
 };
 
-/** The V2 design of the panel, the standard: "classic", chosen per device in the settings, leaves the panel as it is. */
+/** The design of the panel, on top of its data and dialogs. */
 export const v2Look = (Base) => class extends Base {
-  get _v2() { return localStorage.getItem(DESIGN_KEY) !== "classic"; }
-
-  // V2 and phones have no choice of view: always the map. The stored choice stays for Classic on wider screens.
-  get _view() {
-    if (!this._phoneMq) (this._phoneMq = matchMedia("(max-width:600px)")).addEventListener("change", () => { if (this.shadowRoot?.querySelector("#map")) this._update(); });
-    return this._phoneMq.matches || this._v2 ? "tiles" : this._flowView;
-  }
-
-  set _view(k) { this._flowView = k; }
-
-  _setDesign(k) {
-    localStorage.setItem(DESIGN_KEY, k === "v2" ? "v2" : "classic");
-    this.shadowRoot.querySelectorAll("[data-design]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.design === (this._v2 ? "v2" : "classic")));
-    if (this._v2) this._v2Setup();
-    else this._v2Teardown();
-    this._styleSettings();
-    this.shadowRoot.querySelector(`#se [data-design="${this._v2 ? "v2" : "classic"}"]`)?.focus({ preventScroll: true }); // the page was drawn anew
-    this.shadowRoot.querySelectorAll("[data-view]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.view === this._view));
-    this._update();
-    requestAnimationFrame(() => { this._map?.draw(); this._ribbons?.draw(); });
-  }
-
   _render() {
     this._v2Teardown();
     super._render();
-    if (this._v2) this._v2Setup();
+    this._v2Setup();
   }
 
   _v2Setup() {
     const root = this.shadowRoot, q = (s) => root.querySelector(s), flow = q(".card.flow");
     if (this._vx || !flow) return;
-    const x = this._vx = { time: false, ev: new Set(), ac: new AbortController() };
+    const x = this._vx = { ev: new Set(), ac: new AbortController() };
     const style = make("style", "", V2_STYLE + PLANV2_STYLE + BALANCEV2_STYLE + YEARSV2_STYLE + SHEETV2_STYLE + NOTICESV2_STYLE + TARIFFV2_STYLE + DEVICECHECK_STYLE + BASELOAD_STYLE + DAYCOST_STYLE + PLANTCHECK_STYLE + CARCHECK_STYLE + REVIEW_STYLE + WHATIF_STYLE + PREPAY_STYLE + NOWV2_STYLE + LIGHTV2_STYLE + AWAYV2_STYLE + SETTINGSV2_STYLE + BACKDROP_STYLE);
     style.id = "v2css";
 
@@ -259,21 +209,6 @@ export const v2Look = (Base) => class extends Base {
     x.flag.dataset.v2n = "";
     q("#tlr").after(x.flag);
     nowSetup(this, x);
-
-    // Tile view: the quick links, and the timeline for going back and forth in time.
-    const tm = x.tm = make("div", "vtoolbar vtiles"), links = make("div", "vviews");
-    tm.dataset.title = t("v2.overview");
-    tm.dataset.v2n = "";
-    tm.hidden = true;
-    x.car = button("dw", t("tab.car"), "vbutton", "car");
-    x.travel = button("travel", t("v2.travel"));
-    x.edit = button("edit", t("home.ed.title"));
-    links.append(button("dw", t("tab.plan"), "vbutton", "plan"), x.car, button("dw", t("tab.balance"), "vbutton", "bilanz"), x.travel, x.edit);
-    tm.append(links);
-    x.rail = make("section", "vrail card");
-    x.rail.dataset.v2n = "";
-    x.rail.hidden = true;
-    q("#hm").before(tm, x.rail);
 
     root.append(style);
     root.addEventListener("click", (e) => this._v2Click(e), { signal: x.ac.signal });
@@ -294,11 +229,9 @@ export const v2Look = (Base) => class extends Base {
     nowTeardown(this, x);
     const tl = root.getElementById("tl"), flow = root.querySelector(".card.flow");
     if (tl && flow && tl.parentNode !== flow) flow.append(tl);
-    if (x.time) { this._stopPlay(); this._idx = null; }
     root.querySelectorAll("[data-v2n],#v2css,#map .micro").forEach((el) => el.remove());
     root.querySelectorAll(".vactive").forEach((el) => el.classList.remove("vactive"));
     tl?.classList.remove("vlow");
-    root.getElementById("hm")?.removeAttribute("data-hour");
     this.removeAttribute("design");
     this.removeAttribute("source");
   }
@@ -311,7 +244,7 @@ export const v2Look = (Base) => class extends Base {
 
   connectedCallback() {
     super.connectedCallback();
-    if (this._v2) this._v2Setup();
+    this._v2Setup();
   }
 
   _v2Click(e) {
@@ -328,16 +261,6 @@ export const v2Look = (Base) => class extends Base {
     else if (act === "tab") this._go(arg);
     else if (act === "ev") { if (!x.ev.delete(arg)) x.ev.add(arg); this._renderEvLog(); }
     else if (act === "open") { x.opener = arg; x.openerEl = b; this._openSheet(arg); }
-    else if (act === "dw") this._dwOpen(arg, b);
-    else if (act === "edit") {
-      if (this._idx != null) { this._stopPlay(); this._select(null); }
-      this._hmEditMode(true).then(() => this._v2Queue());
-    }
-    else if (act === "travel") {
-      x.time = !x.time;
-      if (!x.time) { this._stopPlay(); this._select(null); }
-      this._v2Queue();
-    }
   }
 
   _closeSheet(...args) {
@@ -346,19 +269,6 @@ export const v2Look = (Base) => class extends Base {
     if (!x) return;
     x.opener = null;
     if (opener && args[0] !== false) x.openerEl?.focus({ preventScroll: true });
-  }
-
-  async _hmEditMode(on) {
-    await super._hmEditMode(on);
-    const x = this._vx;
-    if (!x) return;
-    x.edit.hidden = !!this._hmEdit;
-    if (!this._hmEdit && !x.tm.hidden) x.edit.focus({ preventScroll: true });
-  }
-
-  _select(i) {
-    if (this._vx && this._tiles() && i != null) this._vx.time = true;
-    super._select(i);
   }
 
   // A card is updated node by node: what V2 put into it steps aside first and comes back after.
@@ -371,7 +281,6 @@ export const v2Look = (Base) => class extends Base {
   }
 
   _update() { super._update(); this._v2Queue(); }
-  _renderHome() { super._renderHome(); this._v2Queue(); }
   _renderSheet() { super._renderSheet(); this._v2Queue(); }
   _renderPeriod(...a) { super._renderPeriod(...a); this._v2Queue(); }
   _renderCar(...a) { super._renderCar(...a); this._v2Queue(); }
@@ -435,12 +344,6 @@ export const v2Look = (Base) => class extends Base {
     return `${this._evListHead(r)}<div class="vt${soc ? "" : " nosoc"}${gain ? "" : " nogain"}">${lab}<ul>${out}</ul></div>`;
   }
 
-  // Before the detail frame moves the focus back: the quick links have to be there again.
-  _dwSync() {
-    this._v2Bars();
-    super._dwSync();
-  }
-
   _v2Queue() {
     const x = this._vx;
     if (!x || x.queued) return;
@@ -451,35 +354,11 @@ export const v2Look = (Base) => class extends Base {
     });
   }
 
-  _v2Bars() {
-    const x = this._vx;
-    if (!x) return;
-    const home = this.shadowRoot.getElementById("hm"), show = this._tiles() && this._tab === "" && !home.hidden;
-    x.tm.hidden = !show;
-    x.rail.hidden = !show || !x.time || !this._hist;
-  }
-
   _v2Draw() {
-    const x = this._vx, root = this.shadowRoot, q = (s) => root.querySelector(s);
-    if (!this._data?.snapshot) return this._v2Bars();
-    const tiles = this._tiles(), atHome = this._tab === "", home = q("#hm"), tl = q("#tl"), flow = q(".card.flow");
-    if (!tiles) x.time = false;
-    else if (!atHome) this._stopPlay();
-    this._v2Bars();
-    x.car.hidden = !this._data.ev;
-    x.travel.hidden = !this._hist;
-    x.travel.setAttribute("aria-pressed", x.time);
-    x.edit.hidden = !!this._hmEdit;
-    if (tiles && tl.parentNode !== x.rail) x.rail.append(tl);
-    if (!tiles && tl.parentNode !== flow) flow.append(tl);
-    if (tiles && atHome && x.time) this._renderTimeline();
-    const hour = tiles && atHome && this._idx != null ? this._hour() : null;
-    if (hour) home.setAttribute("data-hour", t("v2.travelNote", { h: this._hourLabel(hour) }));
-    else home.removeAttribute("data-hour");
-    if (!tiles && atHome) this._v2Metrics();
+    if (this._data?.snapshot && this._tab === "") this._v2Metrics();
   }
 
-  // Under the ring: the day's autarky. What the moment costs or earns is in the sentence, the rest in the tiles.
+  // Under the ring: the day's autarky. What the moment costs or earns is in the sentence.
   _v2Metrics() {
     const x = this._vx, d = this._shown, s = d?.snapshot, items = [], root = this.shadowRoot;
     if (s) {
@@ -534,22 +413,13 @@ export const v2Look = (Base) => class extends Base {
     applyBackdrop(this);
   }
 
-  _setLayout(k) {
-    super._setLayout(k);
-    applyBackdrop(this);
-  }
-
-  // Two rows say what these cards said; in the detail of the tiles the steps still have their card.
-  _renderToday() { if (!this._vx) super._renderToday(); }
-  _renderNext() { if (!this._vx || this._tiles()) super._renderNext(); }
-
   _headShare(s) { return this._vx ? nowShare(this, s) : super._headShare(s); }
 
   // The moment the page shows, as a flag at its bar; at another hour than now it leads back.
   _renderTimeline(...a) {
     // On a phone the strip stands right under the picture; the price curve is on the page "Plan".
     const price = this._tlPrice;
-    if (this._v2 && this._vx?.narrow && !this._tiles()) this._tlPrice = false;
+    if (this._vx?.narrow) this._tlPrice = false;
     super._renderTimeline(...a);
     this._tlPrice = price;
     const x = this._vx, strip = x?.flag.parentNode, h = this._hist;

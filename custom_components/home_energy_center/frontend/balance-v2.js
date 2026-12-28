@@ -11,9 +11,9 @@ export const hold = (s) => s.replace(/(\d) (ct|€|%|kWh|kW|W)/g, "$1\u00a0$2");
 
 /** Fills a box of the page: the whole page's cards, or (`plain`) one card without figures yet. */
 export function balanceBox(P, box, html, plain = false) {
-  box.classList.toggle("card", !P._v2);
-  box.classList.toggle("bvw", P._v2);
-  P._put(box, P._v2 && plain ? balancePlain(P, html) : html);
+  box.classList.remove("card");
+  box.classList.add("bvw");
+  P._put(box, plain ? balancePlain(P, html) : html);
 }
 
 /** A card that only says something ("no data", "computing"); the comparison stays within reach. */

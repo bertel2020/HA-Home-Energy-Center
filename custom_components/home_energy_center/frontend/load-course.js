@@ -34,19 +34,11 @@ export const COURSE_STYLE = `
 const pc = (v) => `${Math.round(v)} %`;
 const pc1 = (v, lang) => `${v.toLocaleString(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
 const date = (iso, lang, o = { day: "numeric", month: "short" }) => new Date(`${iso}T12:00:00`).toLocaleDateString(lang, o);
-const word = (c) => `<span class="lcw${c.state === "learning" ? " none" : c.state === "good" ? "" : " warn"}">${esc(t(`lc.w.${c.state}`))}</span>`;
 
 const how = (c) => (c.state === "learning" ? t("lc.row.learning", { n: c.n, need: c.need }) : t("lc.row.off", { p: pc(c.pct) }));
 
 /** What the line in the V2 design says: [sheet, label, value, small]; null while the backend has nothing to say. */
 export const courseLine = (c) => (c ? [COURSE_KEY, t("lc.title"), t(`lc.w.${c.state}`), how(c)] : null);
-
-/** The line that opens the sheet; "" while the backend has nothing to say. */
-export function courseRow(c) {
-  if (!c) return "";
-  const sub = how(c);
-  return `<button type="button" class="lcrow" data-act="ahead" data-k="${COURSE_KEY}" aria-haspopup="dialog">${uiIcon("gauge", 20)}<span><b>${esc(t("lc.row"))}</b><small>${esc(sub)}</small></span>${word(c)}${uiIcon("chev", 18)}</button>`;
-}
 
 // A round top and step for a scale from 0, with four or five lines.
 function scaleOf(max) {

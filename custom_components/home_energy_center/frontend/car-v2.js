@@ -390,7 +390,7 @@ export const CARV2_STYLE = `
 #car.v.card{--vidle:color-mix(in srgb,var(--ink) 11%,var(--surface));padding:0;border:0;background:none;box-shadow:none;border-radius:0}
 #car.v.vset.card{padding:16px 20px 20px;border:1px solid var(--rule);background:var(--surface);border-radius:var(--r)}
 #car.v .carcols{margin:0}#car.v .carset{margin:0;padding:0;border:0}
-#au{scroll-margin-top:calc(var(--hec-head) + 16px)}.dw #au{scroll-margin-top:12px}
+#au{scroll-margin-top:calc(var(--hec-head) + 16px)}
 #evlog.vhide,#evlog.vnarrow .vlog{display:none}
 .vgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}.vgrid.wide{grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px}
 .vc{min-width:0;padding:16px;border:1px solid var(--rule);border-radius:var(--r);background:var(--surface)}.vc.col{padding:20px}

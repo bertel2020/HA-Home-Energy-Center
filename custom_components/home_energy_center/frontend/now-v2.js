@@ -218,7 +218,7 @@ export function nowSetup(P, x) {
   low.before(x.use);
   low.append(x.rows);
   // Across the width where the picture changes hands with the tile map, also when only Home Assistant's sidebar moves.
-  x.nowRo = new ResizeObserver(() => { if (P._data?.snapshot && P._tab === "" && !P._tiles() && nowNarrow(P) !== x.narrow) P._update(); });
+  x.nowRo = new ResizeObserver(() => { if (P._data?.snapshot && P._tab === "" && nowNarrow(P) !== x.narrow) P._update(); });
   x.nowRo.observe(P);
 }
 
@@ -235,7 +235,7 @@ export function nowBefore(P, x) {
 
 /** After the page is drawn: the sentence, on a phone the picture and the consumers, and the rows. */
 export function nowDraw(P, x, d, kind) {
-  const head = P.shadowRoot.getElementById("head"), s = d.snapshot, pic = !!s && x.narrow && P._view === "tiles";
+  const head = P.shadowRoot.getElementById("head"), s = d.snapshot, pic = !!s && x.narrow;
   head.classList.remove("hl"); // the classic phone page hides its sentence by this class
   if (s) {
     const a = nowAnswer(P, d, kind);
@@ -275,7 +275,7 @@ export function allSheet(P, kind) {
 }
 
 export const NOWV2_STYLE = `
-.card.flow .kpis,.card.flow #fwhen,.card.flow.nwn1 #map,.nowx>:is(#today,#next){display:none}
+.card.flow .kpis,.card.flow #fwhen,.card.flow.nwn1 #map{display:none}
 .card.flow .fhead{align-items:flex-start;margin-bottom:14px}.card.flow .fhead>.info{margin-top:4px}.card.flow .ftitle{display:block;flex:1;min-width:0}
 .card.flow .ftitle h2{font-size:20px;line-height:1.2;font-weight:600;letter-spacing:-.015em;text-wrap:balance}
 .nwsub{margin:4px 0 0;font-size:14px;color:var(--mute);text-wrap:pretty}

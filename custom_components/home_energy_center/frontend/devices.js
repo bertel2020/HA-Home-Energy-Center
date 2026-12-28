@@ -108,10 +108,10 @@ export class DevicesPage {
     const power = e.meter || (e.sw && d[`sw~sensor~${e.sw}`]);
     const today = counted ? t("set.cm.today", { v: S.ctx.kwh(counted.today) }) : "";
     // V2 keeps to two lines: the day's amount goes beside the task, the sensor's name stays in the dialog.
-    const sub = S.v2 ? "" : today || (e.meter ? S._name(e.meter) : e.sw ? S._name(e.sw) : S._name(d.hp_boost || d.hp_block));
+    const sub = "";
     const name = this.name(e);
     return `<button type="button" class="st-row${kind === "err" ? " bad" : ""}" data-tile="${esc(e.id ? `loads|=${e.id}` : "loads|hp")}" aria-haspopup="dialog">${this._icon(e)}<span class="n"><b>${esc(name)}</b>${sub && sub !== name ? `<small>${esc(sub)}</small>` : ""}</span>`
-      + `<span class="m ${kind}"><span class="st-tag${task === "only" ? " no" : ""}">${esc(t(`set.dv.tag.${task}`))}</span><small>${esc(S.v2 ? [how, today].filter(Boolean).join(" · ") : how)}</small></span><span class="v">${esc(power ? S._val(power) : "")}</span>${uiIcon("chev", 18)}</button>`;
+      + `<span class="m ${kind}"><span class="st-tag${task === "only" ? " no" : ""}">${esc(t(`set.dv.tag.${task}`))}</span><small>${esc([how, today].filter(Boolean).join(" · "))}</small></span><span class="v">${esc(power ? S._val(power) : "")}</span>${uiIcon("chev", 18)}</button>`;
   }
 
   // The list, in the user's groups; what is in none comes last.
@@ -119,22 +119,18 @@ export class DevicesPage {
     const { S, t } = this, all = this.entries(), groups = S._groups(), ids = this.d.consumers || [];
     const rows = (list) => (list.length ? `<div class="st-rows">${list.map((e) => this._row(e)).join("")}</div>` : "");
     let html;
-    if (!groups.length) html = (S.v2 ? "" : S._groupHint(ids)) + rows(all);
+    if (!groups.length) html = rows(all);
     else {
       const of = (e) => (e.meter && ids.includes(e.meter) ? S._groupOf(e.meter) : null), loose = all.filter((e) => !of(e));
       html = groups.map((g) => { const m = all.filter((e) => of(e) === g.id); return S._groupHead(g.name, m.map((e) => e.meter), g.icon || "plug", g.id) + (rows(m) || `<p class="st-gempty">${esc(t("set.g.empty"))}</p>`); }).join("")
         + (loose.length ? S._groupHead(t("grp.none"), loose.map((e) => e.meter).filter(Boolean), null, null, loose.length) + rows(loose) : "");
     }
-    if (S.v2) {
-      const sug = groups.length ? [] : S._suggestedGroups();
-      S._addTile("loads|+", t("set.tile.add.consumers"), t("s2.devSub"), uiIcon("plug", 18));
-      S._addTile("switched|+", t("set.dv.addSwitch"), t("s2.swSub"), uiIcon("power", 18));
-      if (!this.hasHp) S._addTile("loads|hp", t("set.dv.addHp"), t("s2.hpSub"), S.ctx.icon("heatpump"));
-      if (ids.length) S._addTile("loads|*", t("set.groups"), sug.length ? t("s2.grpSug", { l: sug.map((g) => g.name).join(", ") }) : t("s2.grpSub"), uiIcon("tiles", 18));
-      return html;
-    }
-    const btn = (tile, icon, text, primary) => `<button type="button" class="btn${primary ? " primary" : ""}" data-tile="${tile}" aria-haspopup="dialog">${icon ? uiIcon(icon, 18) : ""}${esc(text)}</button>`;
-    return `${html}<div class="st-bar">${btn("loads|+", "plus", t("set.tile.add.consumers"), !all.length)}${btn("switched|+", "", t("set.dv.addSwitch"))}${this.hasHp ? "" : btn("loads|hp", "", t("set.dv.addHp"))}${ids.length ? btn("loads|*", "", t("set.groups")) : ""}</div>`;
+    const sug = groups.length ? [] : S._suggestedGroups();
+    S._addTile("loads|+", t("set.tile.add.consumers"), t("s2.devSub"), uiIcon("plug", 18));
+    S._addTile("switched|+", t("set.dv.addSwitch"), t("s2.swSub"), uiIcon("power", 18));
+    if (!this.hasHp) S._addTile("loads|hp", t("set.dv.addHp"), t("s2.hpSub"), S.ctx.icon("heatpump"));
+    if (ids.length) S._addTile("loads|*", t("set.groups"), sug.length ? t("s2.grpSug", { l: sug.map((g) => g.name).join(", ") }) : t("s2.grpSub"), uiIcon("tiles", 18));
+    return html;
   }
 
   // ---------- the order of the surplus ----------

@@ -922,7 +922,7 @@ export class SettingsView {
     const has = { car: d.ev_power, carcheck: d.ev_power, run: d.consumers?.length, more: d.consumers?.length, less: d.pv_power?.length || d.battery_soc || d.balcony_soc };
     return Object.entries(TOPICS).filter(([k]) => !(k in has) || has[k]).map(([k, [icon]]) => {
       const sub = k === "fault" && ![d.ev_fault, ...(d.wb_list || []).map((id) => d[wbKey(id, "ev_fault")])].some(Boolean) ? "set.push.faultMeter" : `set.push.${k}.sub`;
-      return `<div class="st-auto" style="--c:var(--accent)">${this.v2 ? uiIcon(icon, 18) : ""}<span id="pu-${k}">${esc(t(`set.push.${k}`))}<small>${esc(t(sub))}</small></span><button type="button" class="sw" role="switch" aria-checked="${this._topicOn(k)}" data-topic="${k}" aria-labelledby="pu-${k}"><i></i></button></div>`;
+      return `<div class="st-auto" style="--c:var(--accent)">${uiIcon(icon, 18)}<span id="pu-${k}">${esc(t(`set.push.${k}`))}<small>${esc(t(sub))}</small></span><button type="button" class="sw" role="switch" aria-checked="${this._topicOn(k)}" data-topic="${k}" aria-labelledby="pu-${k}"><i></i></button></div>`;
     }).join("");
   }
 

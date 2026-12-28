@@ -18,22 +18,14 @@ export function planPlace(P) {
   const $ = (id) => P.shadowRoot.getElementById(id), stack = $("ahead")?.parentElement, grid = $("bat")?.parentElement;
   if (!stack || !grid) return;
   let box = stack.querySelector(".vpl");
-  if (P._v2 === !!box) return;
-  const next = $("next"), here = !!next?.closest("#pl"); // in the detail of the tiles it stands with the tips
-  if (P._v2) {
-    box = document.createElement("div");
-    box.className = "vpl";
-    const col = document.createElement("div");
-    col.className = "vcol";
-    stack.append(box);
-    box.append(grid, col);
-    col.append($("apl"), $("tips"));
-  } else {
-    $("ahead").after($("apl"), grid);
-    stack.before($("tips"));
-    box.remove();
-  }
-  if (here) $("tips").after(next);
+  if (box) return;
+  box = document.createElement("div");
+  box.className = "vpl";
+  const col = document.createElement("div");
+  col.className = "vcol";
+  stack.append(box);
+  box.append(grid, col);
+  col.append($("apl"), $("tips"));
 }
 
 const isWide = (P) => (P.shadowRoot.getElementById("pl")?.clientWidth || 0) >= 820;
@@ -53,7 +45,7 @@ export function planResize(P) {
   const w = isWide(P);
   if (w === P._planW) return;
   P._planW = w;
-  if (P._v2 && P._tab === "planen" && P._data) P._update();
+  if (P._tab === "planen" && P._data) P._update();
 }
 
 // ---------- the plan in one sentence ----------
@@ -162,7 +154,7 @@ export function planCard(P, { answer, about, lanes, win, chart, sun, money, cour
 
 /** Above a detail opened from one of the lines: its sibling. */
 export function sheetTabs(P, k) {
-  const tabs = P._v2 && P._tab === "planen" && (P._ahTabs || []).find((x) => x.some(([id]) => id === k));
+  const tabs = P._tab === "planen" && (P._ahTabs || []).find((x) => x.some(([id]) => id === k));
   return tabs ? `<div class="seg vsw" role="group">${tabs.map(([id, label]) => `<button type="button" data-act="ahswap" data-k="${id}" aria-pressed="${id === k}">${esc(label)}</button>`).join("")}</div>` : "";
 }
 

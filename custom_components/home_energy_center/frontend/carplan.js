@@ -113,82 +113,6 @@ function headline(P, m) {
 
 export const share = (s) => `${Math.round(s * 100)} %`;
 
-// Sentence with the two chips in place of their markers.
-function sentence(P, m, text, chips) {
-  const nx = m.nx;
-  const chip = (label, open) => chips
-    ? `<button type="button" class="xchip" data-x="edit" aria-expanded="${open}">${esc(label)}${uiIcon("chev", 16)}</button>`
-    : `<em>${esc(label)}</em>`;
-  const open = false;
-  return esc(text)
-    .replace(CHIP, nx ? chip(P._schedWhen(nx.at), open) : "")
-    .replace(GOAL, nx ? chip(m.goal != null ? pct(m.goal) : "–", open) : "");
-}
-
-// The width of a label in its own font (11 px, weight 600 unless said), measured, not guessed.
-function textW(P, text, weight = 600) {
-  const c = P._lblCtx || (P._lblCtx = document.createElement("canvas").getContext("2d"));
-  if (!c) return text.length * 6.6;
-  const host = P.shadowRoot?.getElementById("carx");
-  const family = (host && getComputedStyle(host).getPropertyValue("--sans").trim()) || (host && getComputedStyle(host).fontFamily) || "sans-serif";
-  c.font = `${weight} 11px ${family}`;
-  return Math.ceil(c.measureText(text).width);
-}
-
-// Hours up to the departure: price (dynamic) or sun (fixed) behind, the charging in front,
-// the car's charge level as a line.
-// The charging windows of the rows, each named with its time and amount. A label that would run
-// into the one before it says less, or nothing (the hover still tells).
-// lr, rr: room the labels at the ends ("now", the departure) take, in px.
-function winLabels(P, m, rows, dt, src = false, lr = 0, rr = 0) {
-  const n = rows.length, kwh = (x) => (x.pv || 0) + (x.grid || 0);
-  // The line's own width, as the panel measured it after the last render (it draws again when that
-  // was off); before the first one, the card's width less its padding.
-  const width = Math.max(200, P._lblW || (P.shadowRoot?.getElementById("carx")?.clientWidth || P.clientWidth) - 64);
-  let out = "", edge = lr;
-  for (let i = 0; i < n;) {
-    if (kwh(rows[i]) <= 0.005) { i++; continue; }
-    let j = i, sum = 0, grid = 0;
-    while (j < n && kwh(rows[j]) > 0.005) { sum += kwh(rows[j]); grid += rows[j].grid || 0; j++; }
-    const end = new Date(new Date(rows[j - 1].t).getTime() + dt * 3600e3).toISOString();
-    const amount = P._kwh(sum, sum < 10 ? 1 : 0), span = `${i === 0 ? t("sched.now") : m.tm(rows[i].t)}–${m.hm(end)} · ${amount}`;
-    const from = src ? ` ${t(`x.src.${grid < 0.005 ? "pv" : grid > sum - 0.005 ? "grid" : "mix"}`)}` : "";
-    for (const text of [...(from ? [span + from] : []), span, amount]) {
-      // Placed by the same share of the free room as its window has of the line: never outside.
-      // One that would run into the departure moves left, to end just before it.
-      const w = textW(P, text), at = (i + j) / 2 / n, left = Math.min(at * (width - w), width - rr - w);
-      if (left < edge) continue;
-      const pos = left < at * (width - w) ? `right:${rr}px` : `left:${(at * 100).toFixed(2)}%;transform:translateX(-${(at * 100).toFixed(2)}%)`;
-      out += `<span class="${grid > sum / 2 ? "grid" : "pv"}" style="${pos}">${esc(text)}</span>`;
-      edge = left + w + 8;
-      break;
-    }
-    i = j;
-  }
-  return out;
-}
-
-// The hours ahead as one narrow strip: only when the car charges, and from what.
-function planStrip(P, m, rows, o = {}) {
-  const n = rows.length;
-  const pos = (i) => `${(i / n * 100).toFixed(2)}%`;
-  let seg = "";
-  for (let i = 0; i < n;) {
-    const src = (x) => ((x.grid || 0) > 0.005 ? "grid" : (x.pv || 0) > 0.005 ? "pv" : "");
-    const k = src(rows[i]);
-    if (!k) { i++; continue; }
-    let j = i; while (j < n && src(rows[j]) === k) j++;
-    seg += `<i class="${k}" style="left:${pos(i)};width:${pos(j - i)}"></i>`;
-    i = j;
-  }
-  const depT = o.dep ? t("x.dep", { at: m.hm(o.dep) }) : "", nowT = (rows[0].pv || 0) + (rows[0].grid || 0) > 0.005 ? "" : t("sched.now");
-  const dep = depT ? `<b>${esc(depT)}</b>` : "";
-  // Nothing to charge and no departure: an empty bar over a lone "now" says nothing, the chart stays one tap away.
-  if (!seg && !o.dep) return `<div class="xstrip idle none"></div>`;
-  return `<div class="xstrip${seg ? "" : " idle"}"><div class="xsbar${o.dep ? " dep" : ""}" data-hv="xsched" role="img" aria-label="${esc(planAria(P, rows, o))}">${seg}</div>`
-    + `<div class="xsax">${nowT ? `<em>${esc(nowT)}</em>` : ""}${winLabels(P, m, rows, o.dt || 1, true, nowT ? textW(P, nowT, 400) + 8 : 0, depT ? textW(P, depT) + 8 : 0)}${dep}</div></div>`;
-}
-
 export function planAria(P, rows, o) {
   const sum = (k) => rows.reduce((a, x) => a + (x[k] || 0), 0);
   return `${t(o.dep ? "x.aria" : "x.aria.free")}. ${sum("pv") > 0 ? `${t("x.leg.pv")} ${P._kwh(sum("pv"), 1)}. ` : ""}${sum("grid") > 0 ? `${t("x.leg.grid")} ${P._kwh(sum("grid"), 1)}.` : ""}`;
@@ -207,81 +131,6 @@ export function planHover(P, m, rows, o) {
       return { html: P._tipHtml(i === 0 ? t("sched.now") : m.tm(x.t), r, x.pv > 0 || x.grid > 0 ? "" : t("hv.noCharge")) };
     },
   };
-}
-
-// The hours ahead as one chart: the price as a step line on top, the charging hours as columns
-// by source (grid, sun) at the bottom, the forecast sun as a soft area behind them, and each
-// charging window named above. rows: { t, price (€/kWh or null), sun (spare W), pv, grid (kWh) },
-// each o.dt hours long (1, or 0.25 with quarter-hour prices).
-function planChart(P, m, rows, o = {}) {
-  const n = rows.length;
-  if (!n) return "";
-  const pos = (i) => `${(i / n * 100).toFixed(2)}%`;
-  const dt = o.dt || 1;
-  const top = Math.max(0.1, o.rate || 0, ...rows.map((x) => ((x.pv || 0) + (x.grid || 0)) / dt));
-  // Nothing charges and there is no departure: the sun against its start threshold is the point, so the
-  // area is scaled to that and not to the wallbox's most.
-  const thr = o.thr || 0, maxSun = Math.max(0, ...rows.map((x) => x.sun || 0));
-  const sunOnly = !!o.free && thr > 0 && !rows.some((x) => (x.pv || 0) + (x.grid || 0) > 0.005);
-  const sMax = sunOnly ? Math.max(1, thr * 1.35, maxSun * 1.15) : Math.max(1, top * 1000, maxSun);
-  const sunH = sunOnly ? (o.flat ? 78 : 40) : 62;  // with the price line above, the sun keeps to the lower part
-  // Nights a little darker, so "tonight" and "tomorrow" read at a glance.
-  const hour24 = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: P._haTz() });
-  const hr = (x) => Number(hour24.format(new Date(x.t)));
-  let night = "";
-  for (let i = 0; i < n;) {
-    const h = hr(rows[i]);
-    if (!o.free && (h >= 21 || h < 6)) { let j = i; while (j < n && (hr(rows[j]) >= 21 || hr(rows[j]) < 6)) j++; night += `<i class="xnight" style="left:${pos(i)};width:${pos(j - i)}"></i>`; i = j; } else i++;
-  }
-  // The hours the car charges, as a band over the full height: when it charges reads at a glance.
-  let band = "";
-  for (let i = 0; i < n;) {
-    if ((rows[i].pv || 0) + (rows[i].grid || 0) > 0.005) { let j = i; while (j < n && (rows[j].pv || 0) + (rows[j].grid || 0) > 0.005) j++; band += `<i class="xchgb" style="left:${pos(i)};width:${pos(j - i)}"></i>`; i = j; } else i++;
-  }
-  // Hours under the price limit: where the grid would charge.
-  let cheap = "";
-  if (o.free && o.cap != null) {
-    for (let i = 0; i < n;) {
-      const ok = (x) => x.price != null && x.price <= o.cap + 1e-6;
-      if (ok(rows[i])) { let j = i; while (j < n && ok(rows[j])) j++; cheap += `<i class="xcheap" style="left:${pos(i)};width:${pos(j - i)}"></i>`; i = j; } else i++;
-    }
-  }
-  // Sun forecast: an area under the columns.
-  const sunPts = rows.map((x, i) => `${i + 0.5},${(100 - Math.min(1, (x.sun || 0) / sMax) * sunH).toFixed(1)}`);
-  const sun = rows.some((x) => x.sun > 0) ? `<svg class="xsunf${sunOnly ? " strong" : ""}" viewBox="0 0 ${n} 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0,100 L0.5,${sunPts[0].split(",")[1]} L${sunPts.join(" L")} L${n},100 Z"/></svg>` : "";
-  const bars = rows.map((x, i) => {
-    const c = (x.grid > 0 ? `<i style="height:${(x.grid / dt / top * 62).toFixed(1)}%;background:var(--grid)"></i>` : "")
-      + (x.pv > 0 ? `<i style="height:${(x.pv / dt / top * 62).toFixed(1)}%;background:var(--pv)"></i>` : "");
-    return `<div class="xb">${c ? `<span class="ch">${c}</span>` : ""}</div>`;
-  }).join("");
-  // The price as a step line in the upper part, with its cheapest and dearest hour.
-  let price = "";
-  const pr = rows.map((x) => x.price);
-  const known = pr.filter((v) => v != null);
-  if (!o.flat && known.length > 2 && Math.max(...known) - Math.min(...known) >= 0.005) {
-    const lo = Math.min(...known, o.cap ?? Infinity), hi = Math.max(...known), span = hi - lo || 1;
-    const y = (v) => (20 + (1 - (v - lo) / span) * 34).toFixed(1);
-    let d = "", prev = null;
-    pr.forEach((v, i) => { if (v == null) { prev = null; return; } d += prev == null ? `M${i},${y(v)} H${i + 1}` : ` V${y(v)} H${i + 1}`; prev = v; });
-    const capLine = o.cap != null ? `<path class="cap" d="M0,${y(o.cap)} H${n}" vector-effect="non-scaling-stroke"/>` : "";
-    price = `<svg class="xprice" viewBox="0 0 ${n} 100" preserveAspectRatio="none" aria-hidden="true">${capLine}<path d="${d}" vector-effect="non-scaling-stroke"/></svg>`;
-    const iLo = pr.indexOf(Math.min(...known)), iHi = pr.indexOf(hi);
-    const lab = (i, cls) => `<span class="xpv ${cls}${i < n * 0.08 ? " s" : i > n * 0.92 ? " e" : ""}" style="left:${pos(i + 0.5)};top:${y(pr[i])}%">${esc(ctShort(pr[i], m.lc))}</span>`;
-    price += lab(iHi, "hi") + (iLo !== iHi ? lab(iLo, "lo") : "");
-    if (o.cap != null) price += `<span class="xpv cap e" style="left:100%;top:${y(o.cap)}%">${esc(t("x.ch.cap", { ct: ctShort(o.cap, m.lc) }))}</span>`;
-  }
-  if (sunOnly) {
-    const ty = (100 - Math.min(1, thr / sMax) * sunH).toFixed(1);
-    price += `<div class="xthr" style="top:${ty}%"><em>${esc(P._fmt(thr, 1))}</em></div>`;
-    if (maxSun >= 50) {
-      const iPk = rows.findIndex((x) => x.sun === maxSun);
-      price += `<span class="xpv pk${iPk < n * 0.12 ? " s" : iPk > n * 0.88 ? " e" : ""}" style="left:${pos(iPk + 0.5)};top:${(100 - Math.min(1, maxSun / sMax) * sunH).toFixed(1)}%">${esc(t("x.ch.peak", { kw: P._fmt(maxSun, 1), at: m.tm(rows[iPk].t) }))}</span>`;
-    }
-  }
-  const step = Math.max(1, Math.ceil(n / (P.clientWidth < 600 ? 4 : 8)));
-  const ax = rows.map((x, i) => (i % step === 0 ? `<span style="left:${pos(i)}">${esc(i === 0 ? t("sched.now") : m.hm(x.t))}</span>` : "")).join("");
-  const dep = o.dep ? `<span class="xdep">${esc(t("x.dep", { at: m.hm(o.dep) }))}</span>` : "";
-  return `<div class="xtl"><div class="xwl" aria-hidden="true">${winLabels(P, m, rows, dt)}</div><div class="xplot${o.dep ? " dep" : ""}" data-hv="xsched" role="img" aria-label="${esc(planAria(P, rows, o))}">${night}${cheap}${band}${sun}<div class="xbars">${bars}</div>${price}${dep}</div><div class="xax">${ax}</div></div>`;
 }
 
 // The plan until the departure: the hours and how to draw them.
@@ -328,59 +177,12 @@ export function noSunText(P, m, ev, data) {
 // The ways to charge as large tiles, as on the evcc card: off first, then the strategies,
 // each with what it would mean for the next departure.
 export const MODE_ICON = { off: "power", smart: "spark", now: "bolt" };
-// What a plan means, in short: cost, and when ready, or how far it gets; for "smart" the saving.
-function planLine(P, m, a, k) {
-  let sub = "", warn = false, good = false;
-  if (!a.feasible) { sub = t("x.reach", { p: pct(m.reach(a)) }); warn = true; } else if (a.last_end) sub = t("x.readyAt", { at: m.tm(a.last_end) });
-  if (k === "smart" && a.feasible) {
-    if (m.prefer === "green" && a.co2_kg != null) sub = t("x.co2", { kg: a.co2_kg.toLocaleString(m.lc, { maximumFractionDigits: 1 }) });
-    else if (!m.fixed && a.saving_eur >= 0.01) { sub = t("x.saves", { x: P._money(a.saving_eur) }); good = true; }
-    else if (m.fixed && a.pv_kwh > 0.05) sub = t("x.sunShare", { p: share(a.pv_share) });
-  }
-  return { v: P._money(a.cost_eur), sub, warn, good };
-}
 const PREF_ICON = { cheap: "euro", sun: "sun", green: "leaf" };
 // The plan behind a tile, for its cost: the chosen preference for smart, the chosen speed for now.
 function tileAlt(P, m, k) {
   const alts = m.nx ? m.alts : null;
   const slowOk = alts?.slow?.feasible;  // too little time for the slow plan: it charges fast, as planned
   return k === "smart" ? alts?.[m.prefer] : k === "now" && !P._data?.ev?.amount ? alts?.[m.speed === "slow" && slowOk ? "slow" : "now"] : null;
-}
-function options(P, m) {
-  const { chosen } = m;
-  const opts = (m.canOff ? ["off"] : []).concat(m.opts);
-  const dis = m.admin && m.canOff ? "" : " disabled";
-  const tiles = `<div class="xmodes" role="radiogroup" aria-label="${esc(t("x.how"))}" style="--n:${opts.length}">` + opts.map((k) => {
-    const on = k === chosen;
-    const a = tileAlt(P, m, k);
-    const set = P._data?.ev?.schedule?.settings || {};
-    let v = "", sub = "", warn = false, good = false;
-    if (k === "off") sub = t(["smart", "now", "single"].includes(set.on_plug) ? "x.off.holdPlug" : "x.off.hold");
-    else if (a) ({ v, sub, warn, good } = planLine(P, m, a, k));
-    else if (k === "smart") sub = t(m.choice === "single" ? (P._data?.ev?.mode_options?.includes("minpv") ? "x.free.singleSlow" : "x.free.singleNow") : set.price_cap != null ? "x.free.smart" : "x.free.smartSun");
-    else sub = t(k === "now" && set.by_amount ? "x.free.nowAmt" : `x.free.${k}`);
-    // What the way does; what happens right now stands under the charge bar, so the tiles keep their height.
-    const line = `<span class="ln">${v ? `<span class="v">${esc(v)}</span>` : ""}${sub ? `<small class="${warn ? "warn" : good ? "good" : ""}">${esc(sub)}</small>` : ""}</span>`;
-    return `<div class="xmode ${k}${on ? " on" : ""}"><button type="button" class="xmb" data-sched="st-${k}" role="radio" aria-checked="${on}"${dis}>`
-      + `<span class="ic">${uiIcon(MODE_ICON[k], 22)}</span><span class="xnm"><b>${esc(t(`x.st.${k}`))}</b>${line}</span>`
-      + `<span class="xrd" aria-hidden="true">${uiIcon("check", 13)}</span></button></div>`;
-  }).join("") + "</div>";
-  // Compact: the tiles as one switch, its options beside it, and what the chosen way does once.
-  if (P._carCompact) {
-    // Beside the switch, what the chosen way is set to; a tap opens its options as a list.
-    let dd = "";
-    if (chosen === "smart" || chosen === "now") {
-      const key = chosen === "smart" ? m.prefer : m.speed || "fast";
-      const ic = chosen === "smart" ? PREF_ICON[m.prefer] || "spark" : { slow: "leaf", fast: "bolt", fixed: "sliders" }[key] || "bolt";
-      const pop = P._xPop ? `<div class="xpop" role="dialog" aria-label="${esc(t(`x.st.${chosen}`))}">${choiceOpts(P, m, chosen, true)}</div>` : "";
-      dd = `<div class="xddw"><button type="button" class="xdd" data-sched="pop" aria-haspopup="dialog" aria-expanded="${!!P._xPop}"${m.admin ? "" : " disabled"}>`
-        + `<span class="pi ${esc(key)}">${uiIcon(ic, 16)}</span><span>${esc(choiceSum(P, m, chosen))}</span><span class="cv">${uiIcon("chev", 14)}</span></button>${pop}</div>`;
-    }
-    // No line under the switch: the button beside it names what smart and now are set to, and the
-    // plan box above says what "off" does.
-    return `<div class="xcrow">${tiles}${dd}</div>` + chargerNote(P, m) + autoNote(P, m);
-  }
-  return tiles + choiceOpts(P, m, chosen) + chargerNote(P, m) + autoNote(P, m);
 }
 
 // At the foot of each tile its options, without a label: for smart what it puts first and whether
@@ -440,17 +242,6 @@ export function choiceOpts(P, m, k, pop = false, part = "") {
     if (part !== "speed") rows += grp(amount, kwhRow);
   }
   return rows ? `<div class="xopts ${k}">${rows}</div>` : "";
-}
-
-// What the chosen tile is set to, in a few words: for smart what it puts first and "once", for now how fast and how much.
-function choiceSum(P, m, k) {
-  const set = P._data?.ev?.schedule?.settings || {};
-  if (k === "smart") {
-    // What it puts first, even when that is the only way left (no departure, or a flat price: then the sun).
-    return [t(`x.pref.${m.prefer}`), m.choice === "single" ? t("x.opt.once") : ""].filter(Boolean).join(" · ");
-  }
-  const speed = m.slowKw != null || m.own ? t(`x.spd.${m.speed || "fast"}`) : "";
-  return [speed, set.by_amount ? P._kwh(P._svVal("kwh", set.amount_kwh ?? 10), 0) : t("x.amt.goal")].filter(Boolean).join(" · ");
 }
 
 // While the Home Energy Center is in charge: what it does now, until when, and why; with a tone for the dot:
@@ -562,7 +353,7 @@ export function chargerNote(P, m) {
     return out;
   }
   if (ch.foreign) {
-    const btn = m.admin ? `${P._v2 ? "<br>" : " "}<button type="button" class="${P._v2 ? "btn" : "lnk"}" data-act="takeover">${esc(t("x.foreign.btn"))}</button>` : "";
+    const btn = m.admin ? `<br><button type="button" class="btn" data-act="takeover">${esc(t("x.foreign.btn"))}</button>` : "";
     out += `<p class="xauto hand">${uiIcon("info", 16)}<span><b>${esc(t("x.foreign.head"))}</b> ${esc(t("x.foreign.text", { what: t(`x.what.${ch.foreign.what}`), at: m.tm(ch.foreign.at) }))}${btn}</span></p>`;
   } else if (ch.stalled) {
     out += `<p class="xauto hand" id="xstall" tabindex="-1">${uiIcon("info", 16)}<span><b>${esc(t("x.stall.head"))}</b> ${esc(t("x.stall.text"))}${ch.fault ? "" : status}</span></p>`;
@@ -585,8 +376,8 @@ export function autoNote(P, m) {
     // Switched by hand, here before or in the wallbox's own app: what it does now and how to hand back.
     const until = sc.paused && sc.paused_until ? t("x.handUntil", { at: m.tm(sc.paused_until) }) : "";
     const cur = sc.settings?.choice || "smart";
-    const btn = P._v2 && m.admin && m.canOff ? `<br><button type="button" class="btn" data-sched="st-${cur === "single" ? "smart" : cur}">${esc(t(sc.auto ? "x.foreign.btn" : "cv.take"))}</button>` : "";
-    return `<p class="xauto hand">${uiIcon("info", 16)}<span><b>${esc(t("x.handNow", { m: mode || "–" }))}</b> ${esc(t(P._v2 ? "cv.handKeep" : "x.handKeep", { until }))}${btn}</span></p>`;
+    const btn = m.admin && m.canOff ? `<br><button type="button" class="btn" data-sched="st-${cur === "single" ? "smart" : cur}">${esc(t(sc.auto ? "x.foreign.btn" : "cv.take"))}</button>` : "";
+    return `<p class="xauto hand">${uiIcon("info", 16)}<span><b>${esc(t("x.handNow", { m: mode || "–" }))}</b> ${esc(t("cv.handKeep", { until }))}${btn}</span></p>`;
   }
   return txt ? `<p class="xauto">${uiIcon("info", 16)}<span>${esc(txt)} ${link}</span></p>` : "";
 }
@@ -670,20 +461,6 @@ export function history(P, ev, sc, m, v2 = false) {
   return `<div class="xhist"><div class="xlh"><p>${esc(t("x.h.intro"))}</p>${idle.length ? `<label><input type="checkbox" id="idlerows"${hide ? "" : " checked"}> ${esc(t("x.h.showIdle"))}</label>` : ""}</div>`
     + (blocks ? `<div class="xlt">${head}${blocks}</div>` : "")
     + (v2 ? "" : `<p class="rest xhmore">${esc(t("x.h.more"))} <button type="button" class="xlink" data-x="to-evlog">${esc(t("x.h.toLog"))}</button></p>`) + "</div>";
-}
-
-const TABS = [["plan", "x.tab.plan", "plan"], ["set", "x.tab.set", "sliders"], ["sess", "x.tab.log", "history"]];
-// The tab shown: the plan unless settings or the history were chosen.
-export const carTab = (P) => (P._xTab === "set" || P._xTab === "sess" ? P._xTab : "plan");
-// The tab bar under the tiles; settings and dates come from the panel below the card's own part.
-function tabBar(P, m) {
-  // Folded, no tab is open: a click on the open tab or on the arrow folds and unfolds.
-  const cur = carTab(P), fold = !!P._xFold;
-  // Compact on a phone: the tabs and "another car" wait in one menu; a choice there always opens.
-  const menu = P._carCompact ? `<button type="button" class="xmenu" popovertarget="xmenu" aria-label="${esc(t("x.menu"))}" title="${esc(t("x.menu"))}">${uiIcon("more", 20)}</button>`
-    + `<div popover id="xmenu" class="pop xmpop">${TABS.map(([k, l, ic]) => `<button type="button" class="xmi" data-x="mtab-${k}" popovertarget="xmenu" popovertargetaction="hide"${!fold && cur === k ? ' aria-current="true"' : ""}>${uiIcon(ic, 18)}<span>${esc(t(l))}</span></button>`).join("")}${m?.swap ? m.swap.replace('class="xother"', 'class="xmi xother" popovertarget="xmenu" popovertargetaction="hide"') : ""}</div>` : "";
-  return `<div class="xtabs${fold ? " fold" : ""}" role="tablist" aria-label="${esc(t("tab.car"))}">${menu}` + TABS.map(([k, l, ic]) => `<button type="button" role="tab" class="xtab" id="xt-${k}" data-x="tab-${k}" aria-selected="${!fold && cur === k}" aria-controls="${k === "set" ? "carset" : "xtp"}" tabindex="${cur === k ? 0 : -1}"${P._carCompact ? ` title="${esc(t(l))}"` : ""}>${uiIcon(ic, 20)}<span>${esc(t(l))}</span></button>`).join("")
-    + `<button type="button" class="xfold" data-x="fold" aria-expanded="${!fold}" aria-controls="xtp carset" aria-label="${esc(t(fold ? "x.tab.open" : "x.tab.close"))}" title="${esc(t(fold ? "x.tab.open" : "x.tab.close"))}">${uiIcon("chev", 18)}</button></div>`;
 }
 
 // The next seven days, each with its departure: from the weekly plan, or of its own on that date.
@@ -820,31 +597,6 @@ export function departures(P, ev, sc, m, v2 = false, { list = false, edit = true
   return `${html}${v2 ? head : ""}</div>`;
 }
 
-// Weekly plan, limits and the log, folded: the details live in the classic settings column.
-// With the bar below, the level and range stand there in big numbers: here only the state, as a
-// pill that glows while the car charges.
-function head(P, ev, sc, m, bar) {
-  const p = m.p;
-  const st = ["charging", "plugged", "unplugged"].includes(p.state) ? t(`car.state.${p.state}`) : "";
-  const si = ev.soc_info, est = !!si?.estimated;
-  const on = p.state === "charging";
-  let state = st ? st[0].toUpperCase() + st.slice(1) : "";
-  if (on && sc?.now?.mode === "pv") state = t("bar.pill.sun");
-  if (on) state += ` · ${P._fmt(ev.w)}`;
-  const parts = [state, !bar && m.soc != null ? `${est ? "≈ " : ""}${pct(m.soc)}` : "", !bar && p.km_now != null ? `${p.km_now.toLocaleString(m.lc)} km` : "",
-    !bar && m.soc == null && ev.amount ? t("x.amt.noSoc") : ""].filter(Boolean);
-  // Where the level comes from, when it is estimated since a reading. A reading over an hour old is a notice in the bell.
-  const src = est ? t("car.socFrom", { p: pct(si.measured), at: m.tm(si.at), name: si.name }) : "";
-  // Another car at the wallbox (a guest's): the own car's level does not count, for this one charge.
-  const other = !!sc?.settings?.other_car, plugged = p.state === "plugged" || p.state === "charging";
-  const swap = m.admin && (other || (plugged && si)) ? `<button type="button" class="xother" data-sched="other-${other ? 0 : 1}" aria-pressed="${other}">${esc(other ? t("x.other.back", { name: ev.name }) : t("x.other.ask"))}</button>` : "";
-  m.swap = swap;
-  // On a phone the departure joins the state (".xdepl"); there it leaves the line above the bar.
-  const dep = bar && m.depB ? `<span class="xdepl"> · ${esc(m.depB)}</span>` : "";
-  return `<div class="chead carh"><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><div class="carn"><h3>${esc(other ? t("x.other.name") : ev.name)}${swap}</h3>`
-    + `<span class="cst${bar ? " pill" : ""}${on ? " on" : p.state === "plugged" ? " plug" : ""}">${bar ? "<i aria-hidden=\"true\"></i>" : ""}${esc(parts.join(" · "))}${dep}</span>${bar && m.chips ? `<span class="xfh">${m.chips}</span>` : !bar && ev.amount ? amtChip(P, ev) : ""}${src ? `<small class="csrc">${esc(src)}</small>` : ""}</div></div>`;
-}
-
 // What the goal handle on the bar changes: the goal of the next departure, else the Home Energy Center's own target.
 export function barCtl(P, ev = P._data?.ev) {
   if (!P._hass?.user?.is_admin || !ev?.plan?.known) return null;
@@ -913,8 +665,8 @@ export function carBar(P, ev, m) {
   let seg = "";
   if (g != null && g > soc) {
     seg += `<div class="pl${charging ? " mv" : ""}" style="left:${pos(soc)};width:${pos(top - soc)}"></div>`;
-    // V2: what the plan does not reach by the departure is hatched.
-    const reach = P._v2 && nx && plan && !plan.feasible && !amt ? m.reach(plan) : null;
+    // What the plan does not reach by the departure is hatched.
+    const reach = nx && plan && !plan.feasible && !amt ? m.reach(plan) : null;
     if (reach != null && reach < top) seg += `<div class="pl over" style="left:${pos(Math.max(soc, reach))};width:${pos(top - Math.max(soc, reach))}"></div>`;
     if (over && g > top) seg += `<div class="pl over" style="left:${pos(top)};width:${pos(g - top)}"></div>`;
   }
@@ -1021,35 +773,6 @@ export function blindBar(P, ev, m) {
 // Whether the plan's head names its one window "from … to …" (planWhy below).
 const namesSpan = (m) => !!m.plan?.feasible && m.wins.length === 1 && m.chosen !== "now" && !(m.plan.pv_kwh > 0.05 && m.plan.grid_kwh > 0.05);
 
-// Why the car charges when it does, in one sentence, with the mean price and the saving.
-function planWhy(P, m) {
-  const { plan, nx, wins } = m;
-  const end = plan.last_end ? m.tm(plan.last_end) : "";
-  if (!plan.feasible) return { head: t("x.head.short", { when: P._schedWhen(nx.at), goal: pct(m.goal), reach: pct(m.reach(plan)) }) };
-  const span = (w) => (w.start === 0 ? t("x.why.spanNow", { to: m.hm(w.to) }) : t("x.why.span", { from: m.tm(w.from), to: m.hm(w.to) }));
-  const pv = plan.pv_kwh > 0.05, grid = plan.grid_kwh > 0.05, one = wins.length === 1;
-  let head;
-  if (!wins.length) head = t("x.res.cost", { at: end, goal: pct(m.goal), cost: P._money(plan.cost_eur) });
-  else if (m.chosen === "now") head = t("x.why.now", { end });
-  else if (pv && grid) head = t("x.why.mix", { end });
-  else if (pv) head = one ? t("x.why.sun1", { span: span(wins[0]) }) : t("x.why.sun", { end });
-  else if (m.fixed) head = one ? t("x.why.grid1", { span: span(wins[0]) }) : t("x.why.grid", { end });
-  else head = one ? t("x.why.cheap1", { span: span(wins[0]) }) : t("x.why.cheap", { end });
-  const parts = [];
-  const g = plan.slots.reduce((a, x) => a + (x.grid_kwh || 0), 0);
-  const avg = g > 0.05 ? plan.slots.reduce((a, x) => a + (x.grid_kwh || 0) * x.price, 0) / g : null;
-  const now = P._data?.price;
-  if (!m.fixed && avg != null) parts.push(now != null && now > avg + 0.005 ? t("x.why.avgVs", { avg: ctShort(avg, m.lc), now: ctShort(now, m.lc) }) : t("x.why.avg", { avg: ctShort(avg, m.lc) }));
-  if (pv) parts.push(t("x.why.sunShare", { p: share(plan.pv_share) }));
-  // Tight: the plan counts only on the sun a poor day brings.
-  const cau = P._data?.ev?.schedule?.cautious;
-  if (cau) parts.push(t("x.why.cautious", { p: share(cau.share) }));
-  const alt = m.alts?.now;
-  // "Off" charges nothing, so there is nothing it saves.
-  const chip = m.chosen !== "now" && m.chosen !== "off" && alt && alt.cost_eur - plan.cost_eur >= 0.01 ? t("x.why.saves", { x: P._money(alt.cost_eur - plan.cost_eur) }) : "";
-  return { head, sub: parts.join(" · "), chip };
-}
-
 // The charging right now. cmp: the short form; quiet: nothing where it only would say that it does not charge.
 /** Where the car's power comes from right now: a bar, and below it each source with its power. */
 export function srcBar(ev, kw) {
@@ -1104,80 +827,6 @@ export function liveNow(P, ev, sc, m, cmp, quiet = false) {
   return live;
 }
 
-function viewB(P, ev, sc, m) {
-  const { nx, plan, lc } = m;
-  // 1. When: the next seven days, each with its departure.
-  const q1 = departures(P, ev, sc, m);
-  // 2. How full: a draft until applied, for this departure only.
-  const g = P._xGoal ?? m.goal ?? 80;
-  const km = (v) => (m.kmPer != null ? ` · ${Math.round(v * m.kmPer).toLocaleString(lc)} km` : "");
-  const bar = carBar(P, ev, m) || blindBar(P, ev, m);
-  const q2 = `<div class="xq"><div class="qh"><h4><label for="xq2">${esc(t("x.q2"))}</label></h4><output id="xq2o" for="xq2">${pct(g)}</output></div>`
-    + `<input type="range" id="xq2" min="20" max="100" step="5" value="${g}"${nx && m.admin ? "" : " disabled"}>`
-    + `<div class="xsl"><span>${esc(m.soc != null ? `${t("now")} ${pct(m.soc)}${km(m.soc)}` : "")}</span><span id="xq2k">${esc(km(g).replace(" · ", ""))}</span></div>`
-    + `<button type="button" class="btn primary" data-x="goal" id="xq2b"${P._xGoal == null || bar ? " hidden" : ""}>${esc(t("x.q2apply"))}</button></div>`;
-  // The goal slider only when the bar cannot be dragged (charge level unknown).
-  // On top: the car and its charge with the goal, how to charge; then the tabs.
-  // When it leaves stands in the plan tab. The goal slider only when the bar cannot be dragged.
-  const how = `<div class="xsec xhow">${options(P, m)}</div>`;
-  const st = statusParts(P, m, true);
-  // The own car's level does not rise although the wallbox charges: maybe another car.
-  const ohint = ev.other_hint && m.admin ? `<div class="xohint" role="status"><span>${esc(ev.other_hint === "plug" ? t("x.other.hintPlug", { name: ev.name }) : t("x.other.hint", { name: ev.name, kwh: P._kwh(ev.plug_kwh || 0, 1) }))}</span><button type="button" data-sched="other-1">${esc(t("x.other.yes"))}</button></div>` : "";
-  const tab = carTab(P);
-
-  // When it charges, right under the charge bar: the result in one line, what happens now, and the
-  // coming hours as a chart or a strip (a choice of this device).
-  let title = "", detail = "", chip = "", notes = "", data = null;
-  const p0 = m.p;
-  if (!p0.known) {
-    // Charge level or battery size unknown: no line and no plan, only the way to fix it.
-    detail = t("car.missing");
-    if (m.admin) notes += `<div class="acts" style="margin-top:8px"><button type="button" class="btn" data-act="goto" data-tab="einstellungen">${uiIcon("gear", 18)}${esc(t("car.add"))}</button></div>`;
-  } else if (plan) {
-    const w = planWhy(P, m);
-    title = esc(w.head); detail = w.sub || ""; chip = w.chip || ""; data = planRows(m);
-    if (!st && ev.connected === false) notes += `<p class="xnote">${esc(t("sched.unplugged"))}</p>`;
-    if (m.fixed && plan.pv_kwh > 0.05) notes += `<p class="xnote">${esc(t("x.feedNote"))}</p>`;
-  } else if (!nx && m.chosen === "smart" && m.choice !== "single" && !p0.done && p0.pv_hours) {
-    // No departure: when the sun is enough for the car, and the coming hours.
-    const capEur = sc.settings?.price_cap;
-    title = esc(p0.pv_covers ? t("x.free.sunFull", { when: whenText(p0.pv_first), goal: pct(m.goal ?? 80) }) : t("x.free.sun", { when: whenText(p0.pv_first), kwh: P._kwh(p0.pv_kwh, 1) }));
-    const kmSun = m.kmPer && m.cap ? Math.round(Math.min(p0.pv_kwh, p0.need_kwh || p0.pv_kwh) * m.eta / m.cap * 100 * m.kmPer) : null;
-    detail = [kmSun ? t("x.free.km", { km: kmSun.toLocaleString(lc) }) : "", capEur != null ? t("x.free.cap", { ct: ctShort(capEur, lc) }) : ""].filter(Boolean).join(" ");
-    data = freeRows(P, m, ev);
-  } else {
-    const h = headline(P, m);
-    // Compact: that no departure is planned stands above the bar already, so the box does not repeat it.
-    title = P._carCompact && !nx ? "" : sentence(P, m, h.text, false); detail = P._carCompact ? "" : h.sub || ""; data = nx ? null : freeRows(P, m, ev);
-    if (!nx && m.chosen === "smart" && m.choice !== "single" && p0.known && !p0.done && !p0.pv_hours) detail = [detail, noSunText(P, m, ev, data)].filter(Boolean).join(" ");
-  }
-  const live = liveNow(P, ev, sc, m, !!P._carCompact);
-  let view = "", more = "";
-  if (data) {
-    const strip = P._fcStyle === "strip" || !!P._carCompact;
-    planHover(P, m, data.rows, data.o);
-    view = strip && !P._fcOpen ? planStrip(P, m, data.rows, data.o) : planChart(P, m, data.rows, data.o);
-    if (strip) more = `<button type="button" class="xmore" data-x="fcmore" aria-expanded="${!!P._fcOpen}">${esc(t(P._fcOpen ? "fc.less" : "fc.more"))}${uiIcon("chev", 16)}</button>`;
-  }
-  // The status's head stays; what explains it is the detail, which a phone keeps behind the (i).
-  const rest = [st?.sub ? esc(st.sub) : "", ...(st?.why || []).map(esc), detail ? esc(detail) : ""].filter(Boolean).join(" ");
-  const lead = title || st;
-  const now = [st ? `<b>${esc(st.head)}</b>` : "", rest ? (lead ? `<span class="xdet">${rest}</span>` : rest) : "", chip ? `<span class="xchipok">${esc(chip)}</span>` : ""].filter(Boolean).join(" ");
-  const about = (lead && rest ? `<p class="xdetp">${rest}</p>` : "") + esc(t("sched.about"));
-  // Nothing to say and nothing planned (the wallbox by hand, no departure): a phone leaves the box out, the note above explains.
-  const bare = !now && !live && !notes;
-  const fc = `<div class="xfc${bare ? " bare" : ""}"><div class="xfch">${title ? `<h2 class="xans">${title}</h2> ` : ""}<span role="status">${now}</span> ${info(about, t("fc.car"))}</div>`
-    + live + view + notes + more + "</div>";
-  const top = `<div class="xtop">${head(P, ev, sc, m, !!bar)}${bar}${ohint}${P._carCompact ? how : ""}${fc}${nx && !bar ? q2 : ""}${P._carCompact ? "" : how}${tabBar(P, m)}</div>`;
-  let body;
-  // The departures of the week are the plan tab.
-  if (P._xFold) body = "";
-  else if (tab === "plan") body = q1;
-  else if (tab === "sess") body = history(P, ev, sc, m);
-  else body = "";
-  return `<div class="xbgrid">${top}<div id="xtp" role="tabpanel" aria-labelledby="xt-${tab}"${body ? "" : " hidden"}>${body}</div></div>`;
-}
-
 export const ctShort = (eur, lc) => `${((eur ?? 0) * 100).toLocaleString(lc, { maximumFractionDigits: 1 })} ct`;
 export const ct = (eur, lc) => `${((eur ?? 0) * 100).toLocaleString(lc, { maximumFractionDigits: 1 })} ct/kWh`;
 
@@ -1187,11 +836,6 @@ export function wall(P, iso) {
   return `${P._haDate(iso)}T${hm}`;
 }
 
-
-export function renderCarX(P, ev, sc) {
-  const m = model(P, ev, sc);
-  return viewB(P, ev, sc, m);
-}
 
 export const CARX_STYLE = `
 .car.x .carcols>#sched{display:none}

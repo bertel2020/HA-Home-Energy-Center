@@ -21,7 +21,7 @@ export function mainSource(s, was = "") {
 /** Puts the colour on the page "Now", or takes it away; s is the moment shown, left out when only the page changed. */
 export function applyBackdrop(P, s) {
   if (s !== undefined) P._bdSource = mainSource(s, P._bdSource);
-  const on = P._vx && backdrop() === "source" && P._tab === "" && !P._tiles() ? P._bdSource : "";
+  const on = P._vx && backdrop() === "source" && P._tab === "" ? P._bdSource : "";
   if (on) P.setAttribute("source", on);
   else P.removeAttribute("source");
 }
