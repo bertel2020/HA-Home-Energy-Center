@@ -75,3 +75,12 @@ jobs:
           gh release create "$TAG" \
             --title "Home Energy Center $VERSION" \
             --notes-file "$NOTES_FILE"
+
+      - name: Attach the HACS ZIP to the release
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          # HACS (zip_release) installs this asset; its download count is the
+          # number shown in the HACS "Downloads" column.
+          (cd custom_components/home_energy_center && zip -r -q "$GITHUB_WORKSPACE/home_energy_center.zip" . -x "*__pycache__*" "*.pyc")
+          gh release upload "$TAG" home_energy_center.zip --clobber

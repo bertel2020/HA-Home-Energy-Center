@@ -50,7 +50,7 @@ nav.links{gap:28px}.nl{font-size:15px}.nl svg{width:19px;height:19px}
 .tm:not(.v) .vmetrics{width:min(100%,186px);margin:20px auto 0}
 /* Under the ring: what the moment costs, and how far the day got on own power. */
 .vmetrics{display:grid;width:100%;padding-top:6px;border-top:1px solid var(--rule)}.vmetrics:empty{display:none}.tm.v .vmetrics{width:min(100%,240px)}
-.vmetric{justify-content:space-between;gap:12px;min-height:26px;margin:0 -8px;padding:0 8px;border:0;border-radius:8px;background:none;color:var(--mute);font:450 13px var(--sans);text-align:left;cursor:pointer}.vmetric:hover{background:var(--surface-alt)}
+.vmetric{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:26px;margin:0 -8px;padding:0 8px;border:0;border-radius:8px;background:none;color:var(--mute);font:450 13px var(--sans);text-align:left;cursor:pointer}.vmetric:hover{background:var(--surface-alt)}
 .vmetric span{white-space:nowrap}.vmetric b{white-space:nowrap;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}.vmetric.up b{color:color-mix(in srgb,var(--ok) 72%,var(--ink))}.hflow .hfr b{min-width:4.6em;text-align:right}
 @media(pointer:coarse){.vmetric{min-height:40px}}
 /* The timeline without a line of its own below: the moment is a flag at its bar, the (i) stands under the play button. */
