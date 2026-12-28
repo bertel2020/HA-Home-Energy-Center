@@ -31,6 +31,13 @@ Live-Energiefluss deines Hauses als eigene Seite in der Home-Assistant-Seitenlei
 
 > **Status:** Version 1.0.0.
 
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/de/jetzt-dunkel.png">
+  <img src="images/de/jetzt.png" width="900" alt="Seite „Jetzt“ mit dem Energiefluss">
+</picture>
+</p>
+
 ## Was es kann
 
 - **Jetzt:** ein Satz, woher der Strom kommt und was er kostet, darunter der Energiefluss und eine Zeitleiste von gestern bis morgen
@@ -42,6 +49,28 @@ Live-Energiefluss deines Hauses als eigene Seite in der Home-Assistant-Seitenlei
 - **Bescheid bekommen:** Energie-Ampel, Meldungen aufs Handy, Wochenbericht und Fragen an Assist
 - **Ohne eigene Hardware-Anbindung:** du ordnest deine vorhandenen Sensoren zu, gesteuert wird nur über deren Entitäten
 - **Deutsch und Englisch**, hell und dunkel, am Desktop und am Handy
+
+## Bilder
+
+<p align="center">
+  <img src="images/de/planen.png" width="900" alt="Seite „Planen“">
+</p>
+
+<p align="center">
+  <img src="images/de/auto.png" width="900" alt="Seite „Auto“">
+</p>
+
+<p align="center">
+  <img src="images/de/bilanz.png" width="900" alt="Bilanz für einen Monat">
+</p>
+
+<p align="center">
+  <img src="images/de/handy-jetzt.png" width="250" alt="„Jetzt“ auf dem Handy">
+  <img src="images/de/handy-auto.png" width="250" alt="„Auto“ auf dem Handy">
+  <img src="images/de/handy-bilanz.png" width="250" alt="Bilanz auf dem Handy, dunkel">
+</p>
+
+Die Bilder stammen aus einer Testumgebung mit erfundenen Werten.
 
 ## Installation
 

@@ -31,6 +31,13 @@ The live energy flow of your home as a page of its own in the Home Assistant sid
 
 > **Status:** Version 1.0.0.
 
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/en/jetzt-dunkel.png">
+  <img src="images/en/jetzt.png" width="900" alt="Page &quot;Now&quot; with the energy flow">
+</picture>
+</p>
+
 ## What it does
 
 - **Now:** a sentence on where the power comes from and what it costs, below it the energy flow and a timeline from yesterday to tomorrow
@@ -42,6 +49,28 @@ The live energy flow of your home as a page of its own in the Home Assistant sid
 - **Stay informed:** energy light, notices on the phone, weekly report and questions to Assist
 - **No hardware connection of its own:** you assign your existing sensors, and control only goes through their entities
 - **German and English**, light and dark, on desktop and phone
+
+## Screenshots
+
+<p align="center">
+  <img src="images/en/planen.png" width="900" alt="Page &quot;Plan&quot;">
+</p>
+
+<p align="center">
+  <img src="images/en/auto.png" width="900" alt="Page &quot;Car&quot;">
+</p>
+
+<p align="center">
+  <img src="images/en/bilanz.png" width="900" alt="Balance for a month">
+</p>
+
+<p align="center">
+  <img src="images/en/handy-jetzt.png" width="250" alt="&quot;Now&quot; on a phone">
+  <img src="images/en/handy-auto.png" width="250" alt="&quot;Car&quot; on a phone">
+  <img src="images/en/handy-bilanz.png" width="250" alt="Balance on a phone, dark">
+</p>
+
+The screenshots come from a test setup with made-up values.
 
 ## Installation
 
