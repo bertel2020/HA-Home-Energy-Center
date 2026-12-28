@@ -6,7 +6,7 @@ Alle nennenswerten Änderungen an dieser Integration werden hier festgehalten.
 
 ## 1.0.0 – 2026-12-28
 
-Erste Version. Alle Funktionen im Einzelnen stehen in der [Dokumentation](DOKUMENTATION.md#funktionen).
+Erste Version. Alle Funktionen im Einzelnen stehen in der [Dokumentation](https://github.com/bertel2020/HA-Home-Energy-Center/blob/main/DOKUMENTATION.md#funktionen).
 
 ### Neu
 
