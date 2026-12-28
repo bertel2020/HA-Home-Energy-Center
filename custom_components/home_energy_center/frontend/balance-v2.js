@@ -95,9 +95,9 @@ export function prepayRow(P) {
   return row({ ic: "card", c: P._pp?.result?.kind === "more" ? "warnc" : "accent", n: t("pp.title"), sub: P._ppWords?.() || "", to: "prepay" });
 }
 
-/** The way to "what if": beside a year and all years only, the list is long enough beside a day or a month. */
+/** The way to "what if"; nothing without a solar system. */
 export function whatifRow(P) {
-  if (!["year", "all"].includes(P._per) || !P._data?.sources?.pv?.length || P._ww?.data?.available === false) return "";
+  if (!P._data?.sources?.pv?.length || P._ww?.data?.available === false) return "";
   return row({ ic: "bat", c: "bat", n: t("ww.title"), sub: t(P._data.sources.battery ? "ww.row" : "ww.rowA"), to: "whatif" });
 }
 

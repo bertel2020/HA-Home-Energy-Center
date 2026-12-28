@@ -9,7 +9,7 @@
   - Trennt gesparten Netzstrom und Einspeisevergütung, mit eigener Vergütung für neue Module
   - Mit dem Preis aus einem Angebot steht dort, nach etwa wie vielen Jahren er wieder drin wäre
   - Zeigt Autarkie, Netzbezug je Monat und die Werte der Anlage im Vergleich mit den Messwerten
-  - Zu finden in der Bilanz im Jahr und unter „Gesamt“, außerdem über die Suche
+  - Zu finden in der Bilanz in der Zeile „Was wäre wenn“ und über die Suche
 - **V2: Jahresrückblick**
   - Sagt, was die Sonne im Jahr gespart hat, wie viel des Stroms aus Sonne und Akku kam und wie viel mehr oder weniger das ist als im Vorjahr
   - Jeder Tag des Jahres ist ein Feld, gefärbt nach Autarkie, Sonne oder Kosten; antippen zeigt die Werte, „Tag ansehen“ öffnet ihn in der Bilanz
