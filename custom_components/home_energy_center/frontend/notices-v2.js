@@ -7,7 +7,7 @@ const [{ esc, uiIcon }, { t, clock, checkText, tipText }, { icon: tileIcon, gues
   await Promise.all([mod("ui.js"), mod("i18n.js"), mod("tile-map.js"), mod("balance-v2.js")]);
 
 const CHECK = { error: ["danger", "warn"], warn: ["warnc", "warn"], info: ["mute", "info"], ok: ["ok", "check"] };
-const what = (e) => (e.id === "price_negative" ? uiIcon("euro", 20) : tileIcon(/^ba/.test(e.id) ? "bat" : "car"));
+const what = (e) => (e.id.startsWith("base_") ? tileIcon("plug") : e.id === "price_negative" ? uiIcon("euro", 20) : tileIcon(/^ba/.test(e.id) ? "bat" : "car"));
 
 // Headline and details of an event. A further wallbox says which one it is, a storage has its own name.
 function words(P, e) {

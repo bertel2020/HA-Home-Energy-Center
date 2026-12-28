@@ -10,6 +10,19 @@
   - Mit dem Preis aus einem Angebot steht dort, nach etwa wie vielen Jahren er wieder drin wäre
   - Zeigt Autarkie, Netzbezug je Monat und die Werte der Anlage im Vergleich mit den Messwerten
   - Zu finden in der Bilanz in der Zeile „Was wäre wenn“ und über die Suche
+- **V2: Dauerverbrauch finden**
+  - Sagt, wie viel Watt dein Haus Tag und Nacht braucht, was das im Jahr kostet und welche Geräte davon schon bekannt sind
+  - Suche: Gerät ausschalten oder Stecker ziehen, die Seite erkennt am Stromzähler von selbst, wie viel wegfällt, und rechnet es auf das Jahr hoch
+  - Gefundenes bekommt einen Namen und „Kann aus bleiben“ oder „Muss an sein“; Geräte mit eigenem Zähler stehen von selbst in der Liste
+  - Zwei Wochen später steht dort und in der Glocke, ob der Dauerverbrauch wirklich gesunken ist
+  - Braucht einen Stromzähler, der mindestens alle 30 Sekunden einen Wert meldet; meldet er seltener, sagt die Seite das
+  - Zu finden im Gerätecheck in der Zeile „Dauerverbrauch“ und über die Suche; geschaltet wird nichts
+- **V2: Warum war gestern so teuer?**
+  - Unter dem Tagesdiagramm der Bilanz steht, wie viel teurer oder günstiger ein Tag war als sonst und woran das vor allem lag
+  - Das Fenster zeigt die Posten in Euro: Geräte mit eigenem Zähler, Auto, Sonne und Akku, Strompreis und Übriges; zusammen ergeben sie genau den Unterschied
+  - Verglichen wird mit gleichen Tagen der vier Wochen davor, Werktage mit Werktagen und freie Tage mit freien Tagen; Tage ohne euch zählen nicht mit
+  - Dazu die Stromkosten je Stunde neben den üblichen
+  - „Frag dein Haus“ beantwortet die Frage auch, in der Suche und über Assist
 - **V2: Jahresrückblick**
   - Sagt, was die Sonne im Jahr gespart hat, wie viel des Stroms aus Sonne und Akku kam und wie viel mehr oder weniger das ist als im Vorjahr
   - Jeder Tag des Jahres ist ein Feld, gefärbt nach Autarkie, Sonne oder Kosten; antippen zeigt die Werte, „Tag ansehen“ öffnet ihn in der Bilanz

@@ -63,6 +63,7 @@ class VoiceMixin:
             "car": bool(c.get(CONF_EV_POWER)),
             "sun": bool(all_pv(c)) and bool((hist.get("forecast") or {}).get("has_solar_forecast")),
             "cost": bool(c.get(CONF_GRID_POWER)) and self.price_eur_kwh() is not None,
+            "why": bool(c.get(CONF_GRID_POWER)) and self.price_eur_kwh() is not None and "recorder" in self.hass.config.components,
         }
         return [k for k in KEYS if there[k]]
 
@@ -156,6 +157,8 @@ class VoiceMixin:
         if key == "power":
             mix = s.as_dict().get("mix") if s else None
             return {"house": s.house if s else None, "mix": mix, "car": sum(self._car_watts(b) for b in self.boxes)}
+        if key == "why":
+            return await self.async_day_why(dt_util.now().date() - timedelta(days=1))
         if key == "top":
             w = self.inputs.consumers if self.inputs else {}
             cars = [(b.car_name() or None, self._box_name(b), b.inputs.ev if b.inputs else None) for b in self.boxes if b.conf.get(CONF_EV_POWER)]

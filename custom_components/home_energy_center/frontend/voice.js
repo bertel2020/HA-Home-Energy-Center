@@ -6,7 +6,7 @@ const [{ esc, uiIcon, morph }, { icon, guessIcon }, { getLang }] = await Promise
 
 const ICONS = { now: "washer", power: "house", top: "plug", battery: "bat", car: "car", sun: "sun" };
 // The symbol of a question; an appliance has its own.
-export const askIcon = (x, size = 20) => (x.key === "cost" ? uiIcon("euro", size) : icon(x.key === "start" ? guessIcon(x.icon, x.name) : ICONS[x.key]));
+export const askIcon = (x, size = 20) => (["cost", "why"].includes(x.key) ? uiIcon("euro", size) : icon(x.key === "start" ? guessIcon(x.icon, x.name) : ICONS[x.key]));
 export const askList = (hass) => hass.callWS({ type: "home_energy_center/questions", lang: getLang() });
 
 export const VOICE_STYLE = `

@@ -6,8 +6,8 @@
 
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, isStore, storesOf, firstStores, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SETTINGS_SEG, pageSeg, segPage, pageName }, { t, setLang, setCurrency, setZone, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, tipShort, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, tripTime, unitTxt, unitDefault, carTabState, model: carModel, history: carHistory, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }, { renderCarV2, renderCarSheet, carWide, carSub, CARV2_STYLE }, { courseRow, courseLine, courseSheet, COURSE_KEY, COURSE_STYLE }, { planPlace, planFit, planResize, planAnswer, planCard, sheetTabs, storageV2, appliancesV2, devicesV2, tipsV2 }, { balanceBox, balancePlain, balanceCards, balanceRows, balanceBack, reviewRow, mixOf }, { yearsPage }, { stationSheet, periodBody, deviceRows, scrubSheet, scrubNow }, { noticesV2 }, { allSheet }, { v2Settings, arrangeLook, archiveCards }, { tariffPage }, { devicePage, deviceSheet, deviceIcon, pickMonth, hoverMonth }, { plantPage, plantSheet, plantIcon, plantWords, pickPlant, hoverPlant }, { carCheckSheet, pickCar, hoverCar }, { reviewPage, reviewYears, reviewWords, hoverReview, pickReview, keyReview }, { whatifPage, pickWhatif, keyWhatif, inputWhatif, hoverWhatif }, { prepayPage, prepayWords, openPrepay, pickPrepay, hoverPrepay }, { lightSheet, pickHour, hoverHour, saveBlueprint }, { awayPlan, awaySheet, openAway }, { askIcon, askList }] =
-  await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js"), mod("tiles.js"), mod("drawer.js"), mod("look-v2.js"), mod("palette.js"), mod("car-v2.js"), mod("load-course.js"), mod("plan-v2.js"), mod("balance-v2.js"), mod("years-v2.js"), mod("sheet-v2.js"), mod("notices-v2.js"), mod("now-v2.js"), mod("settings-v2.js"), mod("tariff-v2.js"), mod("devicecheck-v2.js"), mod("plantcheck-v2.js"), mod("carcheck-v2.js"), mod("review-v2.js"), mod("whatif-v2.js"), mod("prepay-v2.js"), mod("light-v2.js"), mod("away-v2.js"), mod("voice.js")]);
+const [{ TileMap, STYLE: TILE_STYLE, icon: tileIcon, spark, guessIcon, guessPv, ICONS, splitUnit }, { FlowRibbons, RIBBON_STYLE }, { esc, uiIcon, info, wirePopovers, ask, morph, isStore, storesOf, firstStores, BASE_STYLE }, { SettingsView, SETTINGS_STYLE, SETTINGS_SEG, pageSeg, segPage, pageName }, { t, setLang, setCurrency, setZone, getLang, getLocale, csvFormat, clock, clockText, when: whenText, tipText, tipShort, checkText }, { FLAT_STYLE }, { renderCarX, waitText, wall, barCtl, dayEntry, tripTime, unitTxt, unitDefault, carTabState, model: carModel, history: carHistory, CARX_STYLE }, { YEARS_STYLE, yearsHtml, sourceLine, counterLine }, { TARIFF_STYLE, tariffResult, calcWords }, { shared, ANOMALY, modeName, AP_STYLE }, { tilesHome, HOME_STYLE }, { tilesDrawer, DRAWER_STYLE, DRAWER_HTML }, { v2Look }, { openPalette, PALETTE_STYLE }, { renderCarV2, renderCarSheet, carWide, carSub, CARV2_STYLE }, { courseRow, courseLine, courseSheet, COURSE_KEY, COURSE_STYLE }, { planPlace, planFit, planResize, planAnswer, planCard, sheetTabs, storageV2, appliancesV2, devicesV2, tipsV2 }, { balanceBox, balancePlain, balanceCards, balanceRows, balanceBack, reviewRow, mixOf }, { yearsPage }, { stationSheet, periodBody, deviceRows, scrubSheet, scrubNow }, { noticesV2 }, { allSheet }, { v2Settings, arrangeLook, archiveCards }, { tariffPage }, { devicePage, deviceSheet, deviceIcon, pickMonth, hoverMonth }, { plantPage, plantSheet, plantIcon, plantWords, pickPlant, hoverPlant }, { carCheckSheet, pickCar, hoverCar }, { reviewPage, reviewYears, reviewWords, hoverReview, pickReview, keyReview }, { whatifPage, pickWhatif, keyWhatif, inputWhatif, hoverWhatif }, { prepayPage, prepayWords, openPrepay, pickPrepay, hoverPrepay }, { lightSheet, pickHour, hoverHour, saveBlueprint }, { awayPlan, awaySheet, openAway }, { askIcon, askList }, { basePage, baseBack, baseAct, inputBase }, { whySheet, whyRow, pickWhy, hoverWhy }] =
+  await Promise.all([mod("tile-map.js"), mod("flow-ribbons.js"), mod("ui.js"), mod("settings.js"), mod("i18n.js"), mod("look-flat.js"), mod("carplan.js"), mod("years.js"), mod("tariff-view.js"), mod("shared.js"), mod("tiles.js"), mod("drawer.js"), mod("look-v2.js"), mod("palette.js"), mod("car-v2.js"), mod("load-course.js"), mod("plan-v2.js"), mod("balance-v2.js"), mod("years-v2.js"), mod("sheet-v2.js"), mod("notices-v2.js"), mod("now-v2.js"), mod("settings-v2.js"), mod("tariff-v2.js"), mod("devicecheck-v2.js"), mod("plantcheck-v2.js"), mod("carcheck-v2.js"), mod("review-v2.js"), mod("whatif-v2.js"), mod("prepay-v2.js"), mod("light-v2.js"), mod("away-v2.js"), mod("voice.js"), mod("baseload-v2.js"), mod("daycost-v2.js")]);
 const { BACKDROP_KEY, BACKDROPS, backdrop, applyBackdrop } = await mod("backdrop-v2.js");
 
 const PAUSE_KEY = "home-energy-center-trains-paused";
@@ -23,7 +23,7 @@ const LOOK_KEY = "home-energy-center-look";
 const LOOKS = ["soft", "flat"];
 // When the notices were last opened, and the unusual things seen then (for the badge).
 const SEEN_KEY = "home-energy-center-notices-seen";
-const EVENT_COLOR = { bat_reserve: "bat", bat_full: "bat-in", bal_reserve: "bkw", bal_full: "bkw", ev_charged: "ev", ev_plug: "warnc", sched_short: "warnc", price_negative: "ok", ev_foreign: "warnc", bank_foreign: "warnc", ev_stalled: "warnc", ev_fault: "danger" };
+const EVENT_COLOR = { bat_reserve: "bat", bat_full: "bat-in", bal_reserve: "bkw", bal_full: "bkw", ev_charged: "ev", ev_plug: "warnc", sched_short: "warnc", price_negative: "ok", base_less: "ok", base_same: "mute", ev_foreign: "warnc", bank_foreign: "warnc", ev_stalled: "warnc", ev_fault: "danger" };
 const SCHEMES = ["zeitarchiv", "home_assistant", "modern"];
 const MODE_KEY = "home-energy-center-mode";
 const FOLD_KEY = "home-energy-center-car-tabs-folded";
@@ -1126,7 +1126,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
         <section id="pl" hidden><h2 class="sr">${t("tab.plan")}</h2><section class="ptips" id="tips" tabindex="-1" hidden></section><div class="stack"><section class="card ahead" id="ahead" hidden></section><section class="card apl" id="apl" hidden><div class="chead" id="aplhd"></div><ul class="devs" id="aplin" hidden></ul><div id="house" hidden></div></section><div class="pgrid"><section class="card" id="bat" hidden></section><section class="card" id="bal" hidden></section></div></div></section>
         <section id="au" hidden><h2 class="sr">${t("tab.car")}</h2><div class="stack"><div class="seg wbsel" role="group" id="wbsel" aria-label="${esc(t("wb.pick"))}" hidden></div><section class="card car x vb" id="car" hidden><div id="carx"></div><dialog class="cvs" id="cvs" aria-labelledby="cvst"></dialog><div class="carcols" id="carcols"><div class="sched" id="sched" hidden></div><div class="sched carset" id="carset" hidden></div></div></section><section class="card evlog" id="evlog" hidden></section>`
           + `<section class="card empty" id="noev" hidden><span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span><h2>${esc(t("car.none.title"))}</h2><p>${esc(t("car.none.text"))}</p>${admin ? `<button type="button" class="btn primary" data-act="goto" data-tab="einstellungen">${uiIcon("gear", 18)}${esc(t("settings"))}</button>` : ""}</section></div></section>
-        <section id="bi" hidden><h2 class="sr">${t("tab.balance")}</h2><div class="per" id="per"></div><div class="stack"><section class="card" id="day" hidden></section><section class="card" id="balance" hidden></section><div id="years" hidden></div><section class="card" id="tariff" hidden></section><div class="bvw" id="devices" hidden></div><div class="bvw" id="plant" hidden></div><div class="bvw" id="review" hidden></div><div class="bvw" id="whatif" hidden></div><div class="bvw" id="prepay" hidden></div></div></section>
+        <section id="bi" hidden><h2 class="sr">${t("tab.balance")}</h2><div class="per" id="per"></div><div class="stack"><section class="card" id="day" hidden></section><section class="card" id="balance" hidden></section><div id="years" hidden></div><section class="card" id="tariff" hidden></section><div class="bvw" id="devices" hidden></div><div class="bvw" id="baseload" hidden></div><div class="bvw" id="plant" hidden></div><div class="bvw" id="review" hidden></div><div class="bvw" id="whatif" hidden></div><div class="bvw" id="prepay" hidden></div></div></section>
         <section id="se" hidden></section>
       </main>
       <nav class="bnav" aria-label="${t("nav.label")}">${links}</nav>
@@ -1382,7 +1382,8 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       else if (a === "nopen") {
         this._notices(false, true); // the window that opens takes over the entry in the history
         const tab = b.dataset.k.startsWith("tab:") && b.dataset.k.slice(4);
-        if (b.dataset.k === "prepay") { if (this._sheetK) this._closeSheet(); this._go("bilanz", "abschlag"); }
+        const page = { prepay: "abschlag", baseload: "dauerverbrauch" }[b.dataset.k];
+        if (page) { if (this._sheetK) this._closeSheet(); this._go("bilanz", page); }
         else if (!tab) this._openSheet(b.dataset.k);
         else {
           if (this._sheetK) this._closeSheet();
@@ -1423,6 +1424,8 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       else if (a === "pp-edit") this._editPrepay();
       else if (a === "pp-retry") this._loadPrepay();
       else if (a === "dc-retry") this._loadDevices();
+      else if (a === "base") baseAct(this, b);
+      else if (a === "base-retry") this._loadBase();
       else if (a === "tar-tile") { this._tarOpen = this._tarOpen === b.dataset.k ? null : b.dataset.k; this._renderTariff(); this.shadowRoot.querySelector(`#tariff [data-k="${this._tarOpen || b.dataset.k}"]`)?.focus({ preventScroll: true }); }
       else if (a === "tar-month") { this._tarMonth = this._tarMonth === b.dataset.k && !this._v2 ? null : b.dataset.k; this._renderTariff(); this.shadowRoot.querySelector(`#tariff [data-act="tar-month"][data-k="${b.dataset.k}"]`)?.focus({ preventScroll: true }); }
       else if (a === "per") { this._per = b.dataset.k; this._off = 0; this._cal = null; this._renderPeriod(); }
@@ -1456,8 +1459,10 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       if (e.target.dataset?.dcm) { pickMonth(this, e.target.closest(".dcp"), Number(e.target.value)); return; } // the month in the device check
       if (e.target.dataset?.ccm) { pickCar(this, e.target.closest(".ccp"), Number(e.target.value)); return; } // and in the car check
       if (e.target.dataset?.pcm) { pickPlant(this, e.target.closest(".pcp"), Number(e.target.value)); return; } // the month in the plant check
+      if (inputBase(this, e.target)) return; // the name of what was found
       if (inputWhatif(this, e.target)) return; // an offer, a rate or the month in "what if"
       if (e.target.dataset?.ppm) { pickPrepay(this, e.target.closest(".ppc"), Number(e.target.value)); return; } // the month in the prepayment check
+      if (e.target.dataset?.why) { pickWhy(this, e.target.closest(".whyp"), Number(e.target.value)); return; } // the hour in a day's costs
       if (e.target.dataset?.lt) { pickHour(this, e.target.closest(".ltb"), Number(e.target.value)); return; } // the hour in the energy light
       if (e.target.dataset?.act !== "tar-sur" || !this._tar) return;
       if (this._v2) { this._tarSur = Number(e.target.value); this._renderTariff(); return; } // there everything follows
@@ -1468,7 +1473,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       $("tarres").textContent = w.text; $("tarres").className = w.cls; $("tarresw").textContent = w.words;
     }, { signal });
     this.shadowRoot.addEventListener("keydown", (e) => { keyReview(this, e); keyWhatif(this, e); }, { signal });
-    this.shadowRoot.addEventListener("pointermove", (e) => { hoverMonth(this, e); hoverPlant(this, e); hoverCar(this, e); hoverReview(this, e); hoverWhatif(this, e); hoverPrepay(this, e); hoverHour(this, e); }, { signal });
+    this.shadowRoot.addEventListener("pointermove", (e) => { hoverMonth(this, e); hoverPlant(this, e); hoverCar(this, e); hoverReview(this, e); hoverWhatif(this, e); hoverPrepay(this, e); hoverHour(this, e); hoverWhy(this, e); }, { signal });
     this.shadowRoot.addEventListener("change", (e) => {
       const s = e.target.closest?.("select[data-bank-fb]");
       if (s) this._bankWS({ fallback: s.value || null }, s.dataset.store);
@@ -2434,6 +2439,8 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     if (this._hist?.forecast?.load_course) out.push({ group: "pages", label: t("lc.title"), sub: t("tab.plan"), keys: [t("lc.row")], icon: uiIcon("gauge", 17), searchOnly: true, run: open(COURSE_KEY) });
     if (this._v2 && d?.light) out.push({ group: "pages", label: t("lt.title"), sub: t("tab.now"), keys: [t("lt.find")], icon: tileIcon("light"), searchOnly: true, run: open("light") });
     if (this._v2 && d?.consumers?.length) out.push({ group: "pages", label: t("dc.title"), sub: t("tab.balance"), keys: [t("dc.find")], icon: tileIcon("plug"), searchOnly: true, run: () => this._go("bilanz", "geraetecheck") });
+    if (this._v2 && d && this._base?.available !== false) out.push({ group: "pages", label: t("bl.title"), sub: t("dc.title"), keys: [t("bl.find")], icon: tileIcon("plug"), searchOnly: true, run: () => this._go("bilanz", "dauerverbrauch") });
+    if (this._v2 && d?.price != null && !d.snapshot?.estimated) out.push({ group: "pages", label: t("why.title.yesterday"), sub: t("tab.balance"), keys: [t("why.find")], icon: uiIcon("euro", 17), searchOnly: true, run: () => this._openWhy() });
     if (this._v2 && d && this._hasPlant() && this._plant?.available !== false) out.push({ group: "pages", label: t("pc.title"), sub: t("tab.balance"), keys: [t("pc.find")], icon: tileIcon("roof"), searchOnly: true, run: () => this._go("bilanz", "anlagencheck") });
     if (this._v2 && d?.ev?.schedule) out.push({ group: "pages", label: t("cc.title"), sub: t("tab.car"), keys: [t("cc.find")], icon: uiIcon("car", 17), searchOnly: true, run: () => this._go("auto", "auto-check") });
     if (this._v2 && d && this._revs?.now?.data?.available !== false) out.push({ group: "pages", label: t("rv.title"), sub: t("tab.balance"), keys: [t("rv.find")], icon: uiIcon("star", 17), searchOnly: true, run: () => { this._revYear = null; this._go("bilanz", "jahresrueckblick"); } });
@@ -2461,10 +2468,19 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     });
   }
 
+  // The costs of yesterday: its day in the balance, with their window open.
+  _openWhy() {
+    this._go("bilanz");
+    this._per = "day"; this._off = 1; this._cal = null;
+    this._renderPeriod();
+    this._openSheet(`why:${this._haNow(-1).date}`);
+  }
+
   // Where the panel shows more about an answer.
   _goAnswer(key) {
     if (key === "now" && this._v2 && this._data?.light) this._openSheet("light");
     else if (key === "cost") this._go("bilanz");
+    else if (key === "why") this._openWhy();
     else if (key === "car") this._go("auto");
     else if (["start", "sun"].includes(key)) this._go("planen");
     else if (key === "power" && this._shown) this._openSheet("house");
@@ -2485,6 +2501,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   _noticeKey(kind, x) {
     const p = x.p || {};
     const own = (k) => (this._station(k) ? k : null);
+    if (kind === "event" && x.id.startsWith("base_")) return this._v2 ? "baseload" : null;
     if (kind === "event") return /^ba[tl]_/.test(x.id) ? own(this._evStore(x)) : /^(ev_|sched_)/.test(x.id) && x.id !== "ev_foreign" ? own(p.box ? `ev~${p.box}` : "ev") : null;
     if (x.id === "device_more") return this._v2 ? `dev:${p.id}` : null;
     if (x.id === "plant_less") return this._v2 ? `plant:${p.id}` : null;
@@ -2966,11 +2983,11 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     let hints = []; // explanations: behind the (i) next to the title
     let editG = null; // a group the user may edit: a pen next to its name
     const big = (w, sub) => `<div class="big"><b>${esc(this._fmt(w).split(" ")[0])}</b><span>${esc(this._fmt(w).split(" ")[1] || "")}</span></div>${sub ? `<p class="sub">${esc(sub)}</p>` : ""}`;
-    if (k === COURSE_KEY || k.startsWith("all:") || k.startsWith("ah:") || k.startsWith("td:") || k.startsWith("pt:") || k.startsWith("dev:") || k.startsWith("plant:") || k.startsWith("cc:") || k === "light" || k === "light:show" || k === "away" || k === "away:sum") {
+    if (k === COURSE_KEY || k.startsWith("all:") || k.startsWith("ah:") || k.startsWith("td:") || k.startsWith("pt:") || k.startsWith("dev:") || k.startsWith("plant:") || k.startsWith("cc:") || k === "light" || k === "light:show" || k === "away" || k === "away:sum" || k.startsWith("why:")) {
       if (k.startsWith("dev:") && this._devDue()) this._loadDevices();
       if (k.startsWith("plant:") && this._plantDue()) this._loadPlant();
       if (k.startsWith("cc:")) this._loadCarCheck(k.split(":")[2]);
-      const x = k === COURSE_KEY ? this._courseSheet() : k.startsWith("light") ? lightSheet(this, k.slice(6)) : k.startsWith("away") ? awaySheet(this, k.slice(5)) : k.startsWith("dev:") ? deviceSheet(this, k.slice(4)) : k.startsWith("plant:") ? plantSheet(this, k.slice(6)) : k.startsWith("cc:") ? carCheckSheet(this, k.slice(3)) : k.startsWith("all:") ? allSheet(this, k.slice(4)) : k.startsWith("ah:") ? this._aheadSheet(k.slice(3)) : this._periodSheet(k.slice(0, 2), k.slice(3));
+      const x = k === COURSE_KEY ? this._courseSheet() : k.startsWith("why:") ? whySheet(this, k.slice(4)) : k.startsWith("light") ? lightSheet(this, k.slice(6)) : k.startsWith("away") ? awaySheet(this, k.slice(5)) : k.startsWith("dev:") ? deviceSheet(this, k.slice(4)) : k.startsWith("plant:") ? plantSheet(this, k.slice(6)) : k.startsWith("cc:") ? carCheckSheet(this, k.slice(3)) : k.startsWith("all:") ? allSheet(this, k.slice(4)) : k.startsWith("ah:") ? this._aheadSheet(k.slice(3)) : this._periodSheet(k.slice(0, 2), k.slice(3));
       if (!x) { this._closeSheet(false); return; }
       ({ title, ic, col, body } = x);
       body = sheetTabs(this, k) + body;
@@ -4650,8 +4667,9 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   }
 
   _dayCards({ title, tools, tot, vs, items, chart, note, fc = null }) {
+    const day = this._haNow(-this._off).date;
     const kwh = (v) => this._kwh(v);
-    return balanceCards(this, { title, tools, own: tot.self_sufficiency, mix: mixOf(items.map((x) => x.v)), auto: this._autoLine(), unit: "hour", chart,
+    return balanceCards(this, { title, tools, own: tot.self_sufficiency, mix: mixOf(items.map((x) => x.v)), auto: this._autoLine(), foot: this._off ? whyRow(this, day) : "", unit: "hour", chart,
       rows: balanceRows(this, tot, { kwh, cost: tot.cost_eur, fc, vs }), note: this._vsNote(tot, vs, note) });
   }
 
@@ -5048,14 +5066,22 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
   _renderPeriod() {
     const box = this.shadowRoot.getElementById("per"), b = this._bal, per = this._per;
     const view = `<div class="seg view" role="group" aria-label="${esc(t("bview.label"))}">${["balance", "tariff"].map((k) => `<button type="button" data-act="bview" data-k="${k}" aria-pressed="${k === this._bview}">${esc(t(`bview.${k}`))}</button>`).join("")}</div>`;
-    if (["devices", "plant", "review", "whatif", "prepay"].includes(this._bview) && !this._v2) this._bview = "balance"; // V2 only
+    if (["devices", "baseload", "plant", "review", "whatif", "prepay"].includes(this._bview) && !this._v2) this._bview = "balance"; // V2 only
     // All of them before the first page returns: from one page straight to another, the old one has to go.
-    for (const id of ["prepay", "devices", "plant", "review", "whatif"]) this.shadowRoot.getElementById(id).hidden = this._bview !== id;
+    for (const id of ["prepay", "devices", "baseload", "plant", "review", "whatif"]) this.shadowRoot.getElementById(id).hidden = this._bview !== id;
     if (this._bview === "devices") {
       this._put(box, balanceBack());
       for (const id of ["day", "years", "balance", "tariff"]) this.shadowRoot.getElementById(id).hidden = true;
       this._put(this.shadowRoot.getElementById("devices"), devicePage(this));
       if (this._data?.loaded && this._devDue()) this._loadDevices();
+      if (this._data?.loaded && !this._devLoading && this._baseDue()) this._loadBase();
+      return;
+    }
+    if (this._bview === "baseload") {
+      this._put(box, baseBack());
+      for (const id of ["day", "years", "balance", "tariff"]) this.shadowRoot.getElementById(id).hidden = true;
+      this._put(this.shadowRoot.getElementById("baseload"), basePage(this));
+      if (this._data?.loaded && this._baseDue(true)) this._loadBase();
       return;
     }
     if (this._bview === "plant") {
@@ -5700,6 +5726,62 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       this._balLoading = false;
     }
     if (this._tab === "bilanz") this._renderPeriod();
+  }
+
+  // The base load: its nights change once a day, how often the meter reports by the minute (now: its page is open).
+  _baseDue(now = false) {
+    const day = (x) => new Date(x - 720000).toDateString(), at = this._baseAt || 0, age = Date.now() - at;
+    return !this._baseLoading && (this._base ? day(at) !== day(Date.now()) || (now && age > (this._base.pace?.ok == null ? 15000 : 60000)) : age > 120000);
+  }
+
+  async _loadBase() {
+    if (this._baseLoading || !this._hass) return;
+    this._baseLoading = true;
+    this._baseAt = Date.now();
+    const saves = this._baseSaves || 0;
+    if (!this._base) this._showBase();
+    try {
+      const x = await this._hass.callWS({ type: "home_energy_center/baseload" });
+      if (saves === (this._baseSaves || 0)) this._base = x; // what was kept meanwhile is newer than this answer
+    } catch (err) {
+      console.debug("Home Energy Center: base load unavailable", err);
+    } finally {
+      this._baseLoading = false;
+    }
+    this._showBase();
+  }
+
+  // Keep, change or remove something found; throws where that fails.
+  async _setBase(data) {
+    const x = await this._hass.callWS({ type: "home_energy_center/baseload/set", ...data });
+    this._baseSaves = (this._baseSaves || 0) + 1;
+    this._base = x;
+    this._baseAt = Date.now();
+  }
+
+  _showBase() { if (this._tab === "bilanz") this._renderPeriod(); }
+
+  // Why a day that is over cost what it did. Its answer stays; a failed or missing one is asked for again now and then.
+  _why(day) {
+    const x = ((this._whys ??= {})[day] ??= { at: 0 }), today = this._haNow().date;
+    if (x.on !== today && !x.loading) Object.assign(x, { on: today, data: null, at: 0 });
+    if (!x.data && !x.loading && this._hass && Date.now() - x.at > 120000) { x.loading = true; x.at = Date.now(); setTimeout(() => this._loadWhy(day, x)); }
+    return x;
+  }
+
+  async _loadWhy(day, x) {
+    try {
+      const d = await this._hass.callWS({ type: "home_energy_center/day_why", day });
+      // Just after midnight the day still counts as running, and a start may find no statistics yet.
+      if (d.available || !["running", "not_loaded"].includes(d.reason)) x.data = d;
+      x.fail = !x.data;
+    } catch (err) {
+      x.fail = true;
+      console.debug("Home Energy Center: day costs unavailable", err);
+    }
+    x.loading = false;
+    if (this._tab === "bilanz" && this._bview === "balance") this._renderPeriod();
+    if (this._sheetK === `why:${day}`) this._renderSheet();
   }
 
   // The device check counts whole days: read when the balance is open, again with a new day.

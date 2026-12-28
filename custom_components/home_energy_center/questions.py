@@ -14,7 +14,7 @@ import re
 from typing import Any
 
 LANGS = ("de", "en")
-KEYS = ("start", "now", "power", "top", "battery", "car", "sun", "cost")
+KEYS = ("start", "now", "power", "top", "battery", "car", "sun", "cost", "why")
 SOON = timedelta(minutes=10)  # a start this close is "now"
 # What a run is counted in, and what a later start must save to be worth a sentence.
 GAIN = {"eur": 0.05, "kwh": 0.1, "g": 50}
@@ -79,6 +79,13 @@ SENTENCES: dict[str, dict[str, list[str]]] = {
             "(wie viel|wieviel) hat [uns] [der] strom heute [bisher|schon|bis jetzt] gekostet",
             "wie hoch sind [die|unsere] stromkosten [von] heute",
         ],
+        "why": [
+            "warum war [der] [strom] gestern so (teuer|günstig|billig)",
+            "warum war [der] strom gestern so (teuer|günstig|billig)",
+            "warum hat [der] strom gestern so (viel|wenig) gekostet",
+            "was hat [uns] [der] strom gestern gekostet",
+            "(wie viel|wieviel) hat [uns] [der] strom gestern gekostet",
+        ],
     },
     "en": {
         "start": [
@@ -116,6 +123,12 @@ SENTENCES: dict[str, dict[str, list[str]]] = {
             "(what|how much) did (power|electricity) cost [us] today [so far]",
             "(what|how much) has (power|electricity) cost [us] today [so far]",
         ],
+        "why": [
+            "why was [(power|electricity)] yesterday so (expensive|cheap)",
+            "why was (power|electricity) so (expensive|cheap) yesterday",
+            "why did (power|electricity) cost so (much|little) yesterday",
+            "(what|how much) did (power|electricity) cost [us] yesterday",
+        ],
     },
 }
 # As people write them, for the settings and the search.
@@ -125,12 +138,14 @@ EXAMPLES: dict[str, dict[str, str]] = {
         "power": "Wie viel Strom verbrauchen wir gerade?", "top": "Was braucht gerade am meisten Strom?",
         "battery": "Wie lange reicht der Akku?", "car": "Wann ist das Auto voll?",
         "sun": "Wie viel Sonne kommt morgen?", "cost": "Was hat der Strom heute gekostet?",
+        "why": "Warum war gestern so teuer?",
     },
     "en": {
         "start": "When should I start {name}?", "now": "Is now a good time to do the laundry?",
         "power": "How much power are we using right now?", "top": "What is using the most power right now?",
         "battery": "How long will the battery last?", "car": "When will the car be full?",
         "sun": "How much sun will we get tomorrow?", "cost": "What did electricity cost today?",
+        "why": "Why was electricity so expensive yesterday?",
     },
 }
 DAYS = {"de": {"today": "heute", "tomorrow": "morgen"}, "en": {"today": "today", "tomorrow": "tomorrow"}}
@@ -242,6 +257,10 @@ T: dict[str, dict[str, str]] = {
         "much_more": ", deutlich mehr als heute", "more": ", etwas mehr als heute", "same_sun": ", etwa so viel wie heute",
         "less": ", etwas weniger als heute", "much_less": ", deutlich weniger als heute",
         "cost": "Bis jetzt {cost}.", "cost_kwh": "Bis jetzt {cost} für {kwh} Kilowattstunden aus dem Netz.", "own": "{p} Prozent des Stroms kamen aus Sonne und Akku.",
+        "why_cost": "Gestern hat der Strom {cost} gekostet.", "why_earned": "Gestern hat der Strom unterm Strich {cost} eingebracht.", "why_more": "Das sind {diff} mehr als sonst.", "why_less": "Das sind {diff} weniger als sonst.", "why_same": "Das ist etwa so viel wie sonst.",
+        "why_one": "Den größten Unterschied macht {a}.", "why_two": "Den größten Unterschied machen {a} und {b}.", "why_many": "Mehrere kleine Dinge kommen zusammen.", "why_others": "Den größten Unterschied machen Geräte ohne eigenen Zähler.",
+        "why_colder": "Es war {n} Grad kälter als an den Vergleichstagen.", "why_warmer": "Es war {n} Grad wärmer als an den Vergleichstagen.",
+        "w_dev": "{name}", "w_car": "das Auto", "w_sun": "die Sonne", "w_sunMore": "mehr Sonne", "w_sunLess": "weniger Sonne", "w_priceUp": "der höhere Strompreis", "w_priceDown": "der niedrigere Strompreis",
     },
     "en": {
         "unknown": "I cannot tell right now, the values are still missing.",
@@ -277,6 +296,10 @@ T: dict[str, dict[str, str]] = {
         "much_more": ", much more than today", "more": ", a little more than today", "same_sun": ", about as much as today",
         "less": ", a little less than today", "much_less": ", much less than today",
         "cost": "{cost} so far.", "cost_kwh": "{cost} so far, for {kwh} kilowatt hours from the grid.", "own": "{p} percent of the electricity came from sun and battery.",
+        "why_cost": "Electricity cost {cost} yesterday.", "why_earned": "All in all, electricity earned {cost} yesterday.", "why_more": "That is {diff} more than usual.", "why_less": "That is {diff} less than usual.", "why_same": "That is about as much as usual.",
+        "why_one": "The biggest difference comes from {a}.", "why_two": "The biggest difference comes from {a} and {b}.", "why_many": "Several small things add up.", "why_others": "The biggest difference comes from devices without a meter of their own.",
+        "why_colder": "It was {n} degrees colder than on the days compared.", "why_warmer": "It was {n} degrees warmer than on the days compared.",
+        "w_dev": "{name}", "w_car": "the car", "w_sun": "the sun", "w_sunMore": "more sun", "w_sunLess": "less sun", "w_priceUp": "the higher electricity price", "w_priceDown": "the lower electricity price",
     },
 }
 WEEKDAYS = {
@@ -557,9 +580,34 @@ def _cost(s: _Say, f: dict[str, Any]) -> str:
     return s("cost", cost=cost) if f.get("kwh") is None else s("cost_kwh", cost=cost, kwh=s.kwh(f["kwh"]))
 
 
+def _why(s: _Say, f: dict[str, Any]) -> str:
+    """Yesterday's costs, and what made the difference if there is one (daycost.py)."""
+    if f.get("cost") is None:
+        return s("unknown")
+    out = [s("why_earned" if f["cost"] < 0 else "why_cost", cost=s.money(abs(f["cost"])))]
+    kind = f.get("kind")
+    if kind is None:  # too few days to compare with
+        return out[0]
+    out.append(s(f"why_{kind}", diff=s.money(abs(f["diff"]))))
+    if kind == "same":
+        return " ".join(out)
+
+    def name(x: dict[str, Any]) -> str:
+        up = x["now"] > x["usual"]
+        if x["k"] == "sun":
+            return s("w_sunMore" if up and x["eur"] < 0 else "w_sunLess" if not up and x["eur"] > 0 else "w_sun")
+        return s("w_priceUp" if up else "w_priceDown") if x["k"] == "price" else s(f"w_{x['k']}", name=x.get("name"))
+
+    said = [name(f["items"][i]) for i in f["why"]]
+    out.append(s("why_two", a=said[0], b=said[1]) if len(said) > 1 else s("why_one", a=said[0]) if said else s("why_others" if f["others"] else "why_many"))
+    if f.get("colder") is not None:
+        out.append(s("why_colder" if f["colder"] > 0 else "why_warmer", n=s.num(abs(f["colder"]))))
+    return " ".join(out)
+
+
 def answer(key: str, facts: dict[str, Any], lang: str, now: datetime, arg: str | None = None, currency: str = "EUR") -> str:
     """What the house says. ``now`` and all times in local time; missing values are said, never guessed."""
     s = _Say(lang, now, currency)
     if key == "sun":
         return _sun(s, facts, arg)
-    return {"start": _start, "now": _now, "power": _power, "top": _top, "battery": _battery, "car": _car, "cost": _cost}[key](s, facts)
+    return {"start": _start, "now": _now, "power": _power, "top": _top, "battery": _battery, "car": _car, "cost": _cost, "why": _why}[key](s, facts)

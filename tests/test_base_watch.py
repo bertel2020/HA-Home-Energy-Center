@@ -48,7 +48,7 @@ def test_noise_alone_finds_nothing():
 
 def test_the_smallest_device_in_a_quiet_house():
     a, b = ask({"trace": [200.0] * 40 + [197.0] * 40, "pace": 2}, {"trace": [200.0] * 40 + [198.0] * 40, "pace": 2})
-    assert a[-1] == {"state": "found", "w": 3, "before": 200, "after": 197}
+    assert a[-1] == {"state": "found", "w": 3, "before": 200, "after": 197, "ago": 23}
     assert b[-1]["state"] == "ready"
 
 

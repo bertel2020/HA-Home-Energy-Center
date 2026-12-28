@@ -103,7 +103,7 @@ async def test_without_assist(hass: HomeAssistant, hass_ws_client) -> None:
     assert "kilowatts" in (await client.receive_json())["result"]["a"]
 
 
-@pytest.mark.parametrize("key", ["start", "now", "power", "top", "battery", "car", "sun", "cost"])
+@pytest.mark.parametrize("key", ["start", "now", "power", "top", "battery", "car", "sun", "cost", "why"])
 async def test_a_fault_is_said(hass: HomeAssistant, key: str, monkeypatch) -> None:
     entry = await _setup(hass)
 

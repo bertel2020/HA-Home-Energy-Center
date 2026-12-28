@@ -19,6 +19,8 @@ FACTS = {
     "car": {"cars": [{"soc": 54, "goal": 80, "connected": True, "first": TOMORROW(1), "end": TOMORROW(4)}]},
     "sun": {"today": 12.0, "tomorrow": 16.1, "left": 4.0},
     "cost": {"cost": 0.94, "own": 0.61, "kwh": 4.7},
+    "why": {"cost": 4.9, "usual": 3.1, "diff": 1.8, "kind": "more", "why": [0, 1], "others": False, "colder": 4.2, "items": [
+        {"k": "dev", "name": "Wärmepumpe", "eur": 1.05, "now": 8.4, "usual": 4.8}, {"k": "sun", "eur": 0.55, "now": 2.1, "usual": 4.0}]},
 }
 
 
@@ -157,6 +159,20 @@ def test_car():
     two = say("car", {"cars": [{**x, "name": "Audi"}, {**x, "name": "", "box": "Garage", "connected": False}]})
     assert two.startswith("Audi ist bei 54 Prozent.") and "Das Auto an der Wallbox Garage ist nicht angeschlossen" in two
     assert "nicht ganz" in say("car", {"cars": [{**x, "short": True}]})
+
+
+def test_why_yesterday_was_expensive():
+    f = FACTS["why"]
+    assert say("why", f) == ("Gestern hat der Strom 4 Euro 90 gekostet. Das sind 1 Euro 80 mehr als sonst. "
+                             "Den größten Unterschied machen Wärmepumpe und weniger Sonne. Es war 4 Grad kälter als an den Vergleichstagen.")
+    assert say("why", f, "en").startswith("Electricity cost 4 euros 90 yesterday. That is 1 euro 80 more than usual.")
+    assert say("why", {**f, "kind": "same", "why": []}).endswith("Das ist etwa so viel wie sonst.")
+    assert say("why", {**f, "kind": "less", "diff": -2.0, "why": [], "colder": None}).endswith("Das sind 2 Euro weniger als sonst. Mehrere kleine Dinge kommen zusammen.")
+    assert say("why", {**f, "why": [], "others": True, "colder": None}).endswith("Den größten Unterschied machen Geräte ohne eigenen Zähler.")
+    price = {"k": "price", "eur": 1.2, "now": 0.36, "usual": 0.28}
+    assert "macht der höhere Strompreis." in say("why", {**f, "why": [0], "items": [price]})
+    assert say("why", {"cost": 4.9}) == "Gestern hat der Strom 4 Euro 90 gekostet."
+    assert say("why", {"cost": -0.6}) == "Gestern hat der Strom unterm Strich 60 Cent eingebracht."
 
 
 def test_sun_and_cost():

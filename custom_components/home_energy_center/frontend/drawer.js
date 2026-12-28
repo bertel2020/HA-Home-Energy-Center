@@ -24,12 +24,13 @@ const DETAILS = {
   review: { tab: "bilanz", bview: "review", title: () => t("rv.title"), set: "grid" },
   whatif: { tab: "bilanz", bview: "whatif", title: () => t("ww.title"), set: "sun" },
   devices: { tab: "bilanz", bview: "devices", title: () => t("dc.title"), set: "loads" },
+  baseload: { tab: "bilanz", bview: "baseload", title: () => t("bl.title"), set: "loads" },
 };
 // A tab's address without a tile chosen (a bookmark, a reload): its first detail.
 const FIRST = { planen: "plan", auto: "car", bilanz: "bilanz" };
 // The address of each detail. /planen, /auto and /bilanz are the tabs' own; the others exist for the
 // tile view only, the tab view shows their tab instead.
-const PATH = { car: "auto", carcheck: "auto-check", plan: "planen", apl: "geraete", bat: "akku", bal: "solarbank", bilanz: "bilanz", tariff: "tarif", devices: "geraetecheck", plant: "anlagencheck", review: "jahresrueckblick", whatif: "was-waere-wenn", prepay: "abschlag" };
+const PATH = { car: "auto", carcheck: "auto-check", plan: "planen", apl: "geraete", bat: "akku", bal: "solarbank", bilanz: "bilanz", tariff: "tarif", devices: "geraetecheck", baseload: "dauerverbrauch", plant: "anlagencheck", review: "jahresrueckblick", whatif: "was-waere-wenn", prepay: "abschlag" };
 // A further storage has a detail of its own, "bal~bk2" at /solarbank-bk2, named after it.
 const detail = (key) => DETAILS[key] || (/^ba[tl]~/.test(key || "") ? { ...DETAILS[key.slice(0, 3)], only: [key], title: (P) => P._storeName(key) } : undefined);
 const pathOf = (key) => PATH[key] || `${PATH[key.slice(0, 3)]}-${key.slice(4)}`;
@@ -118,8 +119,10 @@ export const tilesDrawer = (Base) => class extends Base {
       history.back();
       return;
     }
+    if (k === "devices" && from === "baseload" && history.state?.ecBase) { history.back(); return; } // where it was opened from
     this._go("bilanz", k === "balance" ? "bilanz" : pathOf(k));
     if (from === "balance" && k !== from && this._route?.prefix) history.replaceState({ ...history.state, ecView: true }, "");
+    if (from === "devices" && k === "baseload" && this._route?.prefix) history.replaceState({ ...history.state, ecBase: true }, "");
     this._bvFocus(k === "balance" ? from : null);
   }
 

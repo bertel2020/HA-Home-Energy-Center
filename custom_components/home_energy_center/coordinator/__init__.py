@@ -57,6 +57,7 @@ from .carcheck import CarCheckMixin
 from .cheap import CheapMixin
 from .charges import ChargesMixin
 from .common import _LOGGER
+from .daycost import DayCostMixin
 from .devices import FIRST_AFTER_S, DeviceCheckMixin
 from .plant import PlantCheckMixin
 from .review import ReviewMixin
@@ -103,6 +104,7 @@ class HomeEnergyCenterCoordinator(
     DeviceCheckMixin,
     PlantCheckMixin,
     BaseLoadMixin,
+    DayCostMixin,
     ReviewMixin,
     WhatIfMixin,
     PrepayMixin,
@@ -159,6 +161,7 @@ class HomeEnergyCenterCoordinator(
         self._device_lock = asyncio.Lock()
         self._device_next = time.monotonic() + FIRST_AFTER_S
         self._base_init()
+        self._daycost_init()
         self._prepay_init()
         self._plant_init()
         self._review_init()

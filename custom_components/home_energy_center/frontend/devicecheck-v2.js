@@ -3,8 +3,8 @@
 // beside it (below on a phone) every device has a row, the dearest first. A row opens the device's window.
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ esc, uiIcon }, { t, getCurrency }, { icon: tileIcon, guessIcon }, { hold }] =
-  await Promise.all([mod("ui.js"), mod("i18n.js"), mod("tile-map.js"), mod("balance-v2.js")]);
+const [{ esc, uiIcon }, { t, getCurrency }, { icon: tileIcon, guessIcon }, { hold }, { baseRow }] =
+  await Promise.all([mod("ui.js"), mod("i18n.js"), mod("tile-map.js"), mod("balance-v2.js"), mod("baseload-v2.js")]);
 
 const NOTED = 5; // percent from which a row names the difference
 // Symbols whose devices have common reasons for using more ("dc.why.…").
@@ -119,13 +119,13 @@ function row(P, x, from) {
 /** The whole page, in every state. */
 export function devicePage(P) {
   const x = P._dev, admin = !!P._hass?.user?.is_admin;
-  const say = (title, text, more = "") => `<div class="bgrid"><section class="card">${answer(tileIcon("plug"), "mute", title, text)}${more}</section></div>`;
+  const say = (title, text, more = "") => `<div class="bgrid"><section class="card">${answer(tileIcon("plug"), "mute", title, text)}${more}</section>${P._base?.available ? `<div class="bcol">${baseRow(P)}</div>` : ""}</div>`;
   if (!P._data?.consumers?.length) return say(t("dc.noDevices"), t("dc.noDevicesText"), admin ? `<div class="dcfoot"><button type="button" class="btn" data-act="dw-set" data-k="loads">${esc(t("dc.setup"))}</button></div>` : "");
   if (!x) return P._devLoading || !P._devAt ? say(t("dc.title"), t("dc.computing")) : say(t("dc.title"), t("dc.failed"), `<div class="dcfoot"><button type="button" class="btn" data-act="dc-retry">${esc(t("retry"))}</button></div>`);
   if (!x.available || !x.devices?.length) return say(t("dc.title"), t("dc.unavailable"));
   const list = x.devices, sum = (k) => list.reduce((a, d) => a + (d[k] || 0), 0), money = list.some((d) => d.eur != null);
   const from = list.every((d) => d.since) ? list.map((d) => d.since).sort()[0] : null;
-  return `<div class="bgrid"><section class="card bmain">${headline(P, list)}</section><div class="bcol"><section class="card brows"><h4 class="dch">${esc(from ? t("dc.sinceUp", { d: date(P, at(from)) }) : t("dc.last12"))}</h4><ul>${list.map((d) => row(P, d, from)).join("")}</ul>`
+  return `<div class="bgrid"><section class="card bmain">${headline(P, list)}</section><div class="bcol">${baseRow(P)}<section class="card brows"><h4 class="dch">${esc(from ? t("dc.sinceUp", { d: date(P, at(from)) }) : t("dc.last12"))}</h4><ul>${list.map((d) => row(P, d, from)).join("")}</ul>`
     + `<p class="dcsum"><span>${esc(t("dc.sum"))}</span><span>${esc([money ? eur(P, sum("eur")) : "", kwh(P, sum("kwh"))].filter(Boolean).join(", "))}</span></p></section><p class="dcnote">${esc(hold(t("dc.note")))}</p></div></div>`;
 }
 

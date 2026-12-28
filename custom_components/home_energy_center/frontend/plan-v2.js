@@ -259,7 +259,7 @@ export function devicesV2(P, d) {
 export function tipsV2(P, tips, icons) {
   const one = (x) => {
     const { title, text, value } = tipShort(x);
-    return `<article class="vtip" style="--c:var(--${x.c === "ink" ? "mute" : x.c})"><span class="cico">${tileIcon(icons[x.id] || "dots")}</span><div><h4>${esc(title)}</h4><p>${esc([value && up(value), text].filter(Boolean).join(". "))}</p></div></article>`;
+    return `<article class="vtip" style="--c:var(--${x.c === "ink" ? "mute" : x.c})"><span class="cico">${tileIcon(icons[x.id] || "dots")}</span><div><h4>${esc(title)}</h4><p>${esc([value && up(value), text].filter(Boolean).join(". "))}</p>${x.id === "base_load" ? `<button type="button" class="btn vgo" data-act="base" data-k="open">${esc(t("bl.title"))}</button>` : ""}</div></article>`;
   };
   const [first, ...rest] = tips;
   return `<h3>${esc(t(rest.length ? "tips" : "pl.tip"))}</h3>${one(first)}`
@@ -275,6 +275,7 @@ export const PLANV2_STYLE = `
 @media (min-width:880px){#pl .stack,.vpl,.vcol,#pl .vpl .pgrid{gap:16px}}
 #pl .card{padding:16px}@media (min-width:880px){#pl .card{padding:20px}}
 .vah{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.vah h3{margin:0;font-size:clamp(19px,1.8vw,22px);line-height:1.22;font-weight:600;letter-spacing:-.015em;text-wrap:balance;overflow-wrap:anywhere}.vah p{margin:4px 0 0;font-size:14px;line-height:1.4;color:var(--mute);text-wrap:pretty}
+.vtip .vgo{margin-top:10px;min-height:44px}
 .vah>div:first-child{min-width:0}.vah .info{flex:none}
 #ahead{container-type:inline-size}
 .ahead .vtl{margin-top:18px}.ahead .vtl .chart{margin-top:0}
