@@ -15,7 +15,7 @@ from .const import DOMAIN
 
 ISSUES = ("wallbox_unavailable", "wallbox_fault", "car_soc_stale", "phases_failed", "calendar_unreadable")
 AWAY_FOR = timedelta(minutes=15)  # an entity of the wallbox away this long is a problem
-SOC_OLD = timedelta(hours=12)  # a charge level this old while plugged in is a problem
+SOC_MISSED_KWH = 2.0  # charged since the reading: the car should have reported a new level by now
 SOC_AWAY_FOR = timedelta(hours=1)  # no source has a value this long
 CALENDAR_FAILS = 3  # reads in a row (every 15 minutes)
 
@@ -34,8 +34,20 @@ class Since:
         return now - start >= for_
 
 
+def soc_overdue(at: datetime, plugged_at: datetime | None, now: datetime, old: timedelta, missed: bool) -> bool:
+    """Whether the car should have reported a new level: the same level for days is right for one that just stands there.
+
+    ``missed``: energy went in since the reading. Else only a reading that was already ``old`` when the car
+    was plugged in, as the level usually changes last on the way home, shortly before that.
+    """
+    if now - at < old:
+        return False
+    return missed or (plugged_at is not None and plugged_at - at >= old and now - plugged_at >= old)
+
+
 def wanted(*, now: datetime, since: Since, wallbox_away: list[str], fault: dict[str, Any] | None,
            connected: bool | None, soc_configured: bool, soc_at: datetime | None, soc_name: str | None,
+           plugged_at: datetime | None, soc_missed: bool, soc_hours: int,
            phases_stuck: bool, calendar_fails: int, calendar: str | None) -> dict[str, dict[str, str]]:
     """The notes that should be there now, with their placeholders."""
     out: dict[str, dict[str, str]] = {}
@@ -44,13 +56,13 @@ def wanted(*, now: datetime, since: Since, wallbox_away: list[str], fault: dict[
     if fault is not None:
         out["wallbox_fault"] = {"name": fault["name"], "state": str(fault["state"])}
     plugged = connected is not False
-    if soc_configured and plugged:
+    if soc_configured and plugged and soc_hours:
         if soc_at is None:
             if since.lasts("soc", now, True, SOC_AWAY_FOR):
                 out["car_soc_stale"] = {"name": soc_name or "", "hours": str(round(SOC_AWAY_FOR.total_seconds() / 3600))}
         else:
             since.lasts("soc", now, False, SOC_AWAY_FOR)
-            if now - soc_at >= SOC_OLD:
+            if soc_overdue(soc_at, plugged_at, now, timedelta(hours=soc_hours), soc_missed):
                 out["car_soc_stale"] = {"name": soc_name or "", "hours": str(int((now - soc_at).total_seconds() // 3600))}
     else:
         since.lasts("soc", now, False, SOC_AWAY_FOR)

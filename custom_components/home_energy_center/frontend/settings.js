@@ -340,7 +340,7 @@ export const SECTIONS = [
   { id: "car", color: "ev", groups: ["box", "car", "ctl", "fail", "more"], tiles: [
     { id: "power", grp: "box", ui: "bolt", start: true, keys: ["ev_power", "ev_energy", "ev_mode_entity", "ev_max_kw", "ev_min_pv_kw"] },
     { id: "connected", grp: "box", ui: "plug", keys: ["ev_connected"] },
-    { id: "car_soc", grp: "car", ui: "car", keys: ["ev_soc", "ev_soc_more", "ev_car_plugged", "ev_refresh"] },
+    { id: "car_soc", grp: "car", ui: "car", keys: ["ev_soc", "ev_soc_more", "ev_car_plugged", "ev_refresh", "ev_soc_warn"] },
     { id: "car_batt", grp: "car", ui: "battery", keys: ["ev_capacity", "ev_consumption", "ev_odometer", "ev_cold_sensor"], sub: "ev_consumption" },
     { id: "limit", grp: "car", ui: "target", keys: ["ev_car_limit", "ev_car_limit_write"] },
     { id: "current", grp: "ctl", ui: "sliders", keys: ["ev_current", "ev_min_current", "ev_max_current"] },
@@ -362,6 +362,7 @@ export const SECTIONS = [
     { k: "ev_soc_more", kind: "soc", multi: true, when: "ev_soc", help: true },
     { k: "ev_car_plugged", kind: "plug", when: "ev_power", help: true },
     { k: "ev_refresh", kind: "refresh", when: "ev_soc", help: true },
+    { k: "ev_soc_warn", t: "seg", opts: [0, 12, 24, 48], def: 12, when: "ev_soc", help: true, wide: true },
     // Steering the wallbox: current, start and stop, phases and what happens when the Home Energy Center lets go.
     { k: "ev_current", kind: "current", when: "ev_power", needs: "ev_enable", help: true },
     { k: "ev_enable", kind: "enable", when: "ev_power", needs: "ev_current", help: true },

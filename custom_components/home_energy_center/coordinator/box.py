@@ -124,6 +124,7 @@ def init_car_state(unit: Any, hass: Any, suffix: str = "") -> None:
     unit._back = False  # plugged in again: the level it came back with is still to be learned
     unit._was_connected = None
     unit._soc_seen = {}  # each source's value and since when
+    unit._soc_missed = None  # the reading after which the car charged without reporting a new level
     unit._sched_state = None  # the plan's state as last worked out
     unit._calendar_fails = 0  # reads of the calendar that failed in a row
     unit._car_busy = False
@@ -250,6 +251,7 @@ class Wallbox(BaseMixin, CarMixin, ChargesMixin, PlanMixin, WallboxMixin, LoadMi
     # What the panel shows of it: the same as of the first one.
     _ev_payload = ReportMixin._ev_payload
     _sync_issues = ReportMixin._sync_issues
+    _soc_report_missed = ReportMixin._soc_report_missed
     _delays = ReportMixin._delays
 
     def _ev_sources(self) -> dict[str, float] | None:

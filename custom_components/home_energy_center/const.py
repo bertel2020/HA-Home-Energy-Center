@@ -123,6 +123,7 @@ CONF_EV_FAILSAFE: Final = "ev_failsafe"
 CONF_EV_CONSUMPTION: Final = "ev_consumption"  # kWh per 100 km
 CONF_EV_CONSUMPTION_ENTITY: Final = "ev_consumption_entity"  # sensor with the car's consumption; the number above is the fallback
 CONF_EV_SOC_MORE: Final = "ev_soc_more"  # more sensors for the charge level: the newest reading wins
+CONF_EV_SOC_WARN: Final = "ev_soc_warn"  # hours until an overdue charge level becomes a repair note; 0: never
 CONF_EV_REFRESH: Final = "ev_refresh"  # button (or script) that asks the car for fresh data
 CONF_EV_CAR_LIMIT_WRITE: Final = "ev_car_limit_write"  # the Energy Center may raise the car's own limit and put it back
 CONF_FEED_IN_ENTITY: Final = "feed_in_entity"  # feed-in tariff from an entity; the fixed feed_in is the fallback
@@ -260,6 +261,8 @@ DEFAULT_EV_START_DELAY: Final = 1.0
 DEFAULT_EV_STOP_DELAY: Final = 3.0
 ON_STOP_CHOICES: Final = ("auto", "keep", "min", "stop")
 DEFAULT_EV_ON_STOP: Final = "auto"
+SOC_WARN_HOURS: Final = (0, 12, 24, 48)
+DEFAULT_EV_SOC_WARN: Final = 12
 # Where the balance takes its counters from: Home Assistant's statistics, or Zeitarchiv where it has them in full.
 CONF_BALANCE_SOURCE: Final = "balance_source"
 BALANCE_SOURCES: Final = ("ha", "zeitarchiv")

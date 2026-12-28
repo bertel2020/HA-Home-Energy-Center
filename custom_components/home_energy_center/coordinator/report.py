@@ -12,7 +12,7 @@ from homeassistant.util import dt as dt_util
 from ..const import (
     CONF_BATTERY_SOC_LIMIT,
     CONF_BATTERY_CAPACITY, CONF_BATTERY_RESERVE, CONF_EV_MODE_ENTITY, CONF_EV_CAR_LIMIT, CONF_EV_CURRENT, CONF_EV_ENABLE,
-    CONF_EV_CONSUMPTION_ENTITY, CONF_EV_PHASE_SWITCH, CONF_EV_CALENDAR, DEFAULT_BATTERY_RESERVE, CONF_BATTERY_POWER, CONF_BATTERY_SOC,
+    CONF_EV_CONSUMPTION_ENTITY, CONF_EV_PHASE_SWITCH, CONF_EV_CALENDAR, CONF_EV_SOC_WARN, DEFAULT_EV_SOC_WARN, DEFAULT_BATTERY_RESERVE, CONF_BATTERY_POWER, CONF_BATTERY_SOC,
     CONF_CONSUMERS, CONF_EV_POWER, CONF_ICONS, CONF_NAMES, CONF_GROUPS, CONF_GROUP_OF, CONF_EV_SOC, CONF_GRID_POWER, CONF_HOUSE_POWER, CONF_PV_POWER,
     CONF_BATTERY_FAULT, CONF_BATTERY_TEMP, CONF_BALCONY_FAULT, CONF_BALCONY_POWER, CONF_BALCONY_PV,
 )
@@ -41,15 +41,33 @@ class ReportMixin:
             ids += [c.get(CONF_EV_ENABLE), c.get(CONF_EV_CURRENT)]
         away = [eid for eid in dict.fromkeys(ids) if eid and ((st := self._state(eid)) is None or st.state == STATE_UNAVAILABLE)]
         r = self._soc_reading
+        # Another car says nothing about the own one's level.
+        soc = bool(c.get(CONF_EV_SOC)) and not self.sched.get("other_car")
         want = notes.wanted(
             now=dt_util.utcnow(), since=self._issues_since, wallbox_away=away,
             fault=self.wallbox_fault() if self.own_control else None, connected=self.ev_connected(),
-            soc_configured=bool(c.get(CONF_EV_SOC)), soc_at=r.at if r else None,
+            soc_configured=soc, soc_at=r.at if r else None,
             soc_name=self.name_of(r.source if r else c.get(CONF_EV_SOC)) if c.get(CONF_EV_SOC) else None,
+            plugged_at=self._plugged_at, soc_missed=self._soc_report_missed(), soc_hours=int(c.get(CONF_EV_SOC_WARN, DEFAULT_EV_SOC_WARN)),
             phases_stuck=self._phase_stuck is not None and time.monotonic() < self._phase_stuck,
             calendar_fails=self._calendar_fails, calendar=c.get(CONF_EV_CALENDAR),
         )
         notes.sync(self.hass, self.config_entry.entry_id, want, self._issues, self.box_id, self.name if self.box_id else None)
+
+    def _soc_report_missed(self) -> bool:
+        """Whether the car charged since its last reading, which should have brought a new one.
+
+        Kept for that reading, as the energy record is shorter than the longest wait. A car at its
+        limit is left out: what it takes then heats it, the level stays.
+        """
+        r = self._soc_reading
+        if r is None:
+            return False
+        if self._soc_missed != r.at:
+            full = min(100.0, self._number(self.conf.get(CONF_EV_CAR_LIMIT)) or 100.0)
+            if r.value < full - 0.5 and self._eff_energy().since(r.at) >= notes.SOC_MISSED_KWH:
+                self._soc_missed = r.at
+        return self._soc_missed == r.at
 
     def _ev_payload(self) -> dict[str, Any] | None:
         c, inp = self.conf, self.inputs

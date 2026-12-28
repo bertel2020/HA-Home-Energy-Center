@@ -551,7 +551,7 @@
     },
     "car_soc_stale": {
       "title": "Ladestand des Autos veraltet",
-      "description": "Das Auto ist eingesteckt, aber {name} meldet seit {hours} Stunden keinen neuen Ladestand. Das Home Energy Center rechnet mit dem letzten Wert und der geladenen Energie weiter, Plan und Ziel können daher daneben liegen. Prüfe die Integration des Autos und sein Konto."
+      "description": "Das Auto ist eingesteckt, aber {name} meldet seit {hours} Stunden keinen neuen Ladestand. Das Home Energy Center rechnet mit dem letzten Wert und der geladenen Energie weiter, Plan und Ziel können daher daneben liegen. Prüfe die Integration des Autos und sein Konto. Ob und wann dieser Hinweis kommt, stellst du im Home Energy Center in den Einstellungen des Autos beim Ladestand ein."
     },
     "phases_failed": {
       "title": "Wallbox schaltet die Phasen nicht um",
@@ -575,7 +575,7 @@
     },
     "car_soc_stale_box": {
       "title": "Ladestand des Autos an {wallbox} veraltet",
-      "description": "Wallbox {wallbox}: Das Auto ist eingesteckt, aber {name} meldet seit {hours} Stunden keinen neuen Ladestand. Das Home Energy Center rechnet mit dem letzten Wert und der geladenen Energie weiter, Plan und Ziel können daher daneben liegen. Prüfe die Integration des Autos und sein Konto."
+      "description": "Wallbox {wallbox}: Das Auto ist eingesteckt, aber {name} meldet seit {hours} Stunden keinen neuen Ladestand. Das Home Energy Center rechnet mit dem letzten Wert und der geladenen Energie weiter, Plan und Ziel können daher daneben liegen. Prüfe die Integration des Autos und sein Konto. Ob und wann dieser Hinweis kommt, stellst du im Home Energy Center in den Einstellungen des Autos beim Ladestand ein."
     },
     "phases_failed_box": {
       "title": "Wallbox {wallbox} schaltet die Phasen nicht um",

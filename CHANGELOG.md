@@ -232,6 +232,10 @@
 
 ### Behoben
 
+- **Warnung „Ladestand des Autos veraltet“ genauer und einstellbar**
+  - Kommt nur noch, wenn das Auto einen neuen Ladestand hätte melden müssen: weil es seither geladen hat oder der Wert schon beim Einstecken veraltet war; steht es nur eingesteckt da, voll oder an seinem Limit, kommt keine mehr
+  - Neu in den Einstellungen des Autos beim Ladestand: nach 12, 24 oder 48 Stunden warnen oder gar nicht, je Wallbox
+  - Lädt ein anderes Auto, wird der Ladestand des eigenen nicht mehr vermisst
 - **Geräte mit Startfenster: Vorrang „Grün“**
   - Stunden ohne CO₂-Wert galten als fast sauber, der Start wurde ohne Grund verschoben; jetzt entscheidet der Preis, wenn bis zur Fertig-Zeit Werte fehlen, und das Fenster sagt es
   - Ein Grünstrom-Anteil in % wird nicht mehr als Gramm CO₂ angezeigt

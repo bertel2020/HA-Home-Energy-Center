@@ -551,7 +551,7 @@
     },
     "car_soc_stale": {
       "title": "Car charge level out of date",
-      "description": "The car is plugged in, but {name} has not reported a new charge level for {hours} hours. The Home Energy Center carries the last value on with the energy charged, so plans and goals may be off. Check the car's integration and its account."
+      "description": "The car is plugged in, but {name} has not reported a new charge level for {hours} hours. The Home Energy Center carries the last value on with the energy charged, so plans and goals may be off. Check the car's integration and its account. You choose whether and when this note comes in the Home Energy Center, in the car's settings at the charge level."
     },
     "phases_failed": {
       "title": "Wallbox does not switch phases",
@@ -575,7 +575,7 @@
     },
     "car_soc_stale_box": {
       "title": "Charge level of the car at {wallbox} out of date",
-      "description": "Wallbox {wallbox}: The car is plugged in, but {name} has not reported a new charge level for {hours} hours. The Home Energy Center carries the last value on with the energy charged, so plans and goals may be off. Check the car's integration and its account."
+      "description": "Wallbox {wallbox}: The car is plugged in, but {name} has not reported a new charge level for {hours} hours. The Home Energy Center carries the last value on with the energy charged, so plans and goals may be off. Check the car's integration and its account. You choose whether and when this note comes in the Home Energy Center, in the car's settings at the charge level."
     },
     "phases_failed_box": {
       "title": "Wallbox {wallbox} does not switch phases",
