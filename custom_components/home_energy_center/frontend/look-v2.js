@@ -18,6 +18,7 @@ const { PREPAY_STYLE } = await import(new URL(`./prepay-v2.js${q}`, import.meta.
 const { LIGHTV2_STYLE } = await import(new URL(`./light-v2.js${q}`, import.meta.url));
 const { AWAYV2_STYLE } = await import(new URL(`./away-v2.js${q}`, import.meta.url));
 const { NOWV2_STYLE, nowSetup, nowTeardown, nowBefore, nowDraw, nowShare } = await import(new URL(`./now-v2.js${q}`, import.meta.url));
+const { BACKDROP_STYLE, applyBackdrop } = await import(new URL(`./backdrop-v2.js${q}`, import.meta.url));
 const { SETTINGSV2_STYLE } = await import(new URL(`./settings-v2.js${q}`, import.meta.url));
 const { esc, uiIcon, isStore } = await import(new URL(`./ui.js${q}`, import.meta.url));
 
@@ -240,7 +241,7 @@ export const v2Look = (Base) => class extends Base {
     const root = this.shadowRoot, q = (s) => root.querySelector(s), flow = q(".card.flow");
     if (this._vx || !flow) return;
     const x = this._vx = { time: false, ev: new Set(), ac: new AbortController() };
-    const style = make("style", "", V2_STYLE + PLANV2_STYLE + BALANCEV2_STYLE + YEARSV2_STYLE + SHEETV2_STYLE + NOTICESV2_STYLE + TARIFFV2_STYLE + DEVICECHECK_STYLE + PLANTCHECK_STYLE + CARCHECK_STYLE + REVIEW_STYLE + WHATIF_STYLE + PREPAY_STYLE + NOWV2_STYLE + LIGHTV2_STYLE + AWAYV2_STYLE + SETTINGSV2_STYLE);
+    const style = make("style", "", V2_STYLE + PLANV2_STYLE + BALANCEV2_STYLE + YEARSV2_STYLE + SHEETV2_STYLE + NOTICESV2_STYLE + TARIFFV2_STYLE + DEVICECHECK_STYLE + PLANTCHECK_STYLE + CARCHECK_STYLE + REVIEW_STYLE + WHATIF_STYLE + PREPAY_STYLE + NOWV2_STYLE + LIGHTV2_STYLE + AWAYV2_STYLE + SETTINGSV2_STYLE + BACKDROP_STYLE);
     style.id = "v2css";
 
     // "Now": the autarky under the ring, and the flag of the timeline.
@@ -292,6 +293,7 @@ export const v2Look = (Base) => class extends Base {
     tl?.classList.remove("vlow");
     root.getElementById("hm")?.removeAttribute("data-hour");
     this.removeAttribute("design");
+    this.removeAttribute("source");
   }
 
   // Off the page V2 lets go of the window, or its listeners would keep the panel alive; back on, it is built again.
@@ -517,6 +519,17 @@ export const v2Look = (Base) => class extends Base {
     nowBefore(this, this._vx);
     super._renderOverview(v, e, kind, ...a);
     nowDraw(this, this._vx, v, kind);
+    applyBackdrop(this, v?.snapshot ?? null);
+  }
+
+  _setTab(tab) {
+    super._setTab(tab);
+    applyBackdrop(this);
+  }
+
+  _setLayout(k) {
+    super._setLayout(k);
+    applyBackdrop(this);
   }
 
   // Two rows say what these cards said; in the detail of the tiles the steps still have their card.

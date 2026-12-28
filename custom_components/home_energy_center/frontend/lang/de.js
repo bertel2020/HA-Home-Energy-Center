@@ -1032,6 +1032,7 @@ export default ({ num, kw, hm, hh, h24, money, eur, date }) => ({
   "s2.empty": "Noch nicht eingerichtet.", "s2.rename": "Umbenennen", "s2.renameOf": ({ n }) => `${n} umbenennen`, "s2.renameHint": "Leer lassen für den Namen aus Home Assistant.",
   "s2.morePv": "Weitere PV-Anlage", "s2.batSub": "Mit eigener Automatik", "s2.bkSub": "Mit oder ohne Speicher", "s2.wbAdd": "Weitere Wallbox", "s2.wbSub": "Mit eigenem Auto und Plan",
   "s2.devSub": "Mit eigenem Leistungssensor", "s2.swSub": "Etwa Pumpe oder Heizstab", "s2.hpSub": "Mehr heizen oder sperren", "s2.grpSub": "Geräte zusammenfassen", "s2.grpSug": ({ l }) => `Vorschlag: ${l}`,
+  "bg.title": "Hintergrund", "bg.plain": "Neutral", "bg.source": "Stromquelle", "bg.note": "Stromquelle: Die Seite „Jetzt“ färbt sich nach dem, was das Haus gerade am meisten versorgt: Sonne, Akku oder Netz.",
   "s2.looks": "Aussehen", "s2.start": "Startseite", "s2.device": "Alles auf dieser Seite gilt nur auf diesem Gerät.",
   "s2.zaPart": "Hier fehlt etwas", "s2.zaOn": "Wird aufgezeichnet", "s2.zaOff": "Nicht aufgezeichnet", "s2.andMore": ({ l, n }) => `${l} und ${n} weitere`,
   "pp.title": "Abschlag", "pp.find": "Abschlag-Check Nachzahlung Guthaben Jahresabrechnung Stromrechnung Bonus", "pp.rowNone": "Reicht er? Jetzt eintragen", "pp.rowNoneUser": "Noch nicht eingetragen", "pp.rowFirst": "Verbrauch fehlt noch",

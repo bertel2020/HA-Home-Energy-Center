@@ -75,14 +75,14 @@ export function arrangeLook(look, v2, t) {
   const start = by("layout")?.querySelector(".ll");
   if (start) start.firstChild.nodeValue = t(v2 ? "s2.start" : "layout.title");
   look.className = v2 ? "look s2" : "card look";
-  if (!v2) { look.replaceChildren(head, ...rows); return; }
+  if (!v2) { look.replaceChildren(head, ...rows.filter((x) => !x.matches(".lookbg"))); return; }
   const card = (title, keys) => {
     const el = Object.assign(document.createElement("section"), { className: "card" });
     el.innerHTML = `<h3>${esc(title)}</h3>`;
     el.append(...keys.map(by).filter(Boolean));
     return el;
   };
-  look.replaceChildren(card(t("s2.looks"), ["mode-look", "scheme", "look", "motion"]), card(t("layout.title"), ["design", "layout", "tlp"]),
+  look.replaceChildren(card(t("s2.looks"), ["mode-look", "scheme", "bg", "look", "motion"]), card(t("layout.title"), ["design", "layout", "tlp"]),
     ...rows.filter((x) => x.matches(".lookview,.lookcar"))); // Classic's own choices, hidden with V2
   look.children[1].insertAdjacentHTML("beforeend", `<p class="s2n">${esc(t("s2.device"))}</p>`);
 }

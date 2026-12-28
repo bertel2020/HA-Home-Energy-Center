@@ -81,6 +81,10 @@
 
 ### Geändert
 
+- **V2: Ruhigerer Hintergrund**
+  - Der Energiefluss auf „Jetzt“ steht direkt auf der Seite, ohne großen Kasten darum; die Zeitleiste hat eine eigene Karte
+  - Der Hintergrund aller Seiten ist eine Spur dunkler, damit sich die Karten abheben; mit den Farben „Home Assistant“ und hell/dunkel automatisch bleibt es der des Themas
+  - Neu unter Einstellungen, Darstellung: „Hintergrund“ mit „Neutral“ oder „Stromquelle“. „Stromquelle“ färbt „Jetzt“ nach dem, was das Haus gerade am meisten versorgt: Sonne, Akku oder Netz
 - **V2: Seiten der Bilanz**
   - Tarifvergleich und die neuen Seiten haben eine eigene Adresse: Zurück im Browser führt zur Bilanz, Neu laden bleibt auf der Seite, und ein Tipp auf „Bilanz“ führt immer zur Bilanz selbst
   - Unter „Gesamt“ stehen dieselben Wege wie beim Jahr, außer dem Jahresrückblick

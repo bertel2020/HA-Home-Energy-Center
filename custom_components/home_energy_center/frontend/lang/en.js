@@ -1007,6 +1007,7 @@ export default ({ num, kw, hm, hh, money, eur, date }) => ({
   "s2.empty": "Not set up yet.", "s2.rename": "Rename", "s2.renameOf": ({ n }) => `Rename ${n}`, "s2.renameHint": "Leave empty for the name from Home Assistant.",
   "s2.morePv": "Another PV system", "s2.batSub": "With its own automation", "s2.bkSub": "With or without storage", "s2.wbAdd": "Another wallbox", "s2.wbSub": "With its own car and plan",
   "s2.devSub": "With its own power sensor", "s2.swSub": "Such as a pump or heating rod", "s2.hpSub": "Heat more or block", "s2.grpSub": "Combine devices", "s2.grpSug": ({ l }) => `Suggestion: ${l}`,
+  "bg.title": "Background", "bg.plain": "Neutral", "bg.source": "Power source", "bg.note": "Power source: the page “Now” takes the colour of what feeds the house most right now: sun, battery or grid.",
   "s2.looks": "Look", "s2.start": "Start page", "s2.device": "Everything on this page applies to this device only.",
   "s2.zaPart": "Something is missing here", "s2.zaOn": "Being recorded", "s2.zaOff": "Not recorded", "s2.andMore": ({ l, n }) => `${l} and ${n} more`,
   "pp.title": "Monthly payment", "pp.find": "Payment check prepayment instalment budget billing annual bill electricity bill bonus", "pp.rowNone": "Is it enough? Enter it now", "pp.rowNoneUser": "Not entered yet", "pp.rowFirst": "Your use is still missing",
