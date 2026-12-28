@@ -245,6 +245,24 @@ async def test_the_daily_checks(hass: HomeAssistant, freezer) -> None:
     assert "more:sensor.heater" not in co.sched["push_sent"]
 
 
+async def test_the_plant_check(hass: HomeAssistant, freezer) -> None:
+    co, phone = await _push(hass, freezer, at(1, 10))
+    row = {"sym": None, "pct": -31, "state": "high", "since": "2026-11-12"}
+    co._plant_rows = [{"id": "sensor.roof", "kind": "pv", "name": "Dach West", **row}, {"id": "battery", "kind": "store", "name": "Speicher", **row, "pct": -19}]
+    await _tick(hass, co)
+    assert [(c.data["title"], c.data["message"], c.data["data"]["url"]) for c in phone] == [
+        ("Dach West bringt weniger", "31 % weniger als vor einem Jahr, und das seit zwei Wochen.", "/home-energy-center/anlagencheck"),
+        ("Speicher fasst weniger", "19 % weniger als vor einem Jahr, und das seit zwei Wochen.", "/home-energy-center/anlagencheck"),
+    ]
+    # Called all right, or a week without a verdict: still the same case.
+    co._plant_rows = [{**co._plant_rows[0], "state": "fine"}, {**co._plant_rows[1], "state": "few", "since": None}]
+    await _tick(hass, co)
+    assert {"less:sensor.roof", "less:battery"} <= set(co.sched["push_sent"])
+    co._plant_rows = [{**x, "state": "ok", "since": None} for x in co._plant_rows]
+    await _tick(hass, co)
+    assert not [k for k in co.sched["push_sent"] if k.startswith("less:")]
+
+
 async def test_the_use_is_told_when_switched_on(hass: HomeAssistant, freezer) -> None:
     co, phone = await _push(hass, freezer, at(1, 10), push_on=["use"], push_off=["run"])
     co._history = (None, None, {"anomalies": {"runs": [{"i": 0, "id": "sensor.heater", "hours": 6, "usual_h": 2}],

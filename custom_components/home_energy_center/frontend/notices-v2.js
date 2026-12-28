@@ -3,7 +3,7 @@
 // phone they come up from below like every other window, on a wide screen they hang on the bell.
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ esc, uiIcon }, { t, clock, checkText, tipText }, { icon: tileIcon, guessIcon }, { hold }] =
+const [{ esc, uiIcon }, { t, clock, checkText, tipText }, { icon: tileIcon, guessIcon, guessPv }, { hold }] =
   await Promise.all([mod("ui.js"), mod("i18n.js"), mod("tile-map.js"), mod("balance-v2.js")]);
 
 const CHECK = { error: ["danger", "warn"], warn: ["warnc", "warn"], info: ["mute", "info"], ok: ["ok", "check"] };
@@ -28,7 +28,7 @@ const part = (title, list) => (list.length ? `<h4>${esc(title)}</h4><ul>${list.j
 export function noticesV2(P, { checks, events, an, fresh, tipIcon, color }) {
   const check = (c) => { const { title, text } = checkText(c), [col, ic] = CHECK[c.level] || CHECK.info; return row(P._noticeKey("check", c), [title, text], { ic: uiIcon(ic, 20), c: col }); };
   const bad = checks.filter((c) => c.level === "error" || c.level === "warn"), quiet = checks.filter((c) => !bad.includes(c));
-  const odd = an.map((x) => { const { title, text } = tipText(x); return row(P._noticeKey("tip", x), [title, text], { ic: x.id === "prepay" ? uiIcon("card", 20) : tileIcon(x.id === "long_run" ? guessIcon(x.p?.icon, x.p?.name) : x.id === "device_more" ? x.p.sym || guessIcon(x.p.icon, x.p.name, x.p.id) : tipIcon[x.id] || "dots"), c: "warnc", fresh: fresh.an.includes(x) }); });
+  const odd = an.map((x) => { const { title, text } = tipText(x); return row(P._noticeKey("tip", x), [title, text], { ic: x.id === "prepay" ? uiIcon("card", 20) : tileIcon(x.id === "long_run" ? guessIcon(x.p?.icon, x.p?.name) : x.id === "device_more" ? x.p.sym || guessIcon(x.p.icon, x.p.name, x.p.id) : x.id === "plant_less" ? (x.p.kind === "store" ? "bat" : x.p.sym || guessPv(x.p.name, x.p.id)) : tipIcon[x.id] || "dots"), c: "warnc", fresh: fresh.an.includes(x) }); });
   const now = new Date(), sorted = [...events].sort((a, b) => (a.at < b.at ? 1 : -1));
   const of = (today) => sorted.filter((e) => P._sameDay(new Date(e.at), now) === today).map((e) => row(P._noticeKey("event", e), words(P, e), { ic: what(e), c: color(e), at: clock(new Date(e.at), P._haTz()), iso: e.at, fresh: fresh.evs.includes(e) }));
   return `<div class="nhd"><h3>${esc(t("notices"))}</h3><button type="button" class="ib" data-act="nclose" aria-label="${esc(t("close"))}">${uiIcon("close")}</button></div>`

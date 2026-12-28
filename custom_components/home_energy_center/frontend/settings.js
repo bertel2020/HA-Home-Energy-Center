@@ -465,7 +465,7 @@ export const SECTIONS = [
   ] },
 ];
 // What is told on the phone, each with a switch: symbol, and whether it is on without a choice (as in push.py).
-const TOPICS = { car: ["car", true], fault: ["warn", true], away: ["bag", true], run: ["power", true], more: ["gauge", true], pay: ["card", true], use: ["balance", false] };
+const TOPICS = { car: ["car", true], fault: ["warn", true], away: ["bag", true], run: ["power", true], more: ["gauge", true], less: ["sun", true], pay: ["card", true], use: ["balance", false] };
 // The sections with a page; the others stand on the page of the one they go into.
 const CARDS = SECTIONS.filter((s) => !s.into);
 // The pages behind the gear: address, and the group each stands in. "integration" is only a link.
@@ -916,7 +916,7 @@ export class SettingsView {
   _pushTopics() {
     const t = this.t, d = this.draft;
     if (!d.push_notify?.length) return "";
-    const has = { car: d.ev_power, run: d.consumers?.length, more: d.consumers?.length };
+    const has = { car: d.ev_power, run: d.consumers?.length, more: d.consumers?.length, less: d.pv_power?.length || d.battery_soc || d.balcony_soc };
     return Object.entries(TOPICS).filter(([k]) => !(k in has) || has[k]).map(([k, [icon]]) => {
       const sub = k === "fault" && ![d.ev_fault, ...(d.wb_list || []).map((id) => d[wbKey(id, "ev_fault")])].some(Boolean) ? "set.push.faultMeter" : `set.push.${k}.sub`;
       return `<div class="st-auto" style="--c:var(--accent)">${this.v2 ? uiIcon(icon, 18) : ""}<span id="pu-${k}">${esc(t(`set.push.${k}`))}<small>${esc(t(sub))}</small></span><button type="button" class="sw" role="switch" aria-checked="${this._topicOn(k)}" data-topic="${k}" aria-labelledby="pu-${k}"><i></i></button></div>`;

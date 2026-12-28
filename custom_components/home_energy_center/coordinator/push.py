@@ -56,6 +56,11 @@ FALLBACK = {
     "push_more_year": "{pct} % more than a year ago, that is about {eur} a year.",
     "push_more_before": "{pct} % more than in the 90 days before, that is about {eur} a year.",
     "push_more_line": "{name} uses {pct} % more than before.",
+    "push_less_store_title": "{name} holds less",
+    "push_less_roof_title": "{name} yields less",
+    "push_less": "{pct} % less than a year ago, for two weeks now.",
+    "push_less_store_line": "{name} holds {pct} % less than a year ago.",
+    "push_less_roof_line": "{name} yields {pct} % less than a year ago.",
     "push_pay_title": "Your monthly payment is not enough",
     "push_pay": "About {eur} to pay later by {end}. You can still adjust the payment.",
     "push_use_title": "Unusually high consumption",
@@ -137,7 +142,7 @@ class PushMixin:
         consumers = [{"id": e, "name": self.label_of(e), "w": inp.consumers.get(e) if inp else None} for e in self.conf.get(CONF_CONSUMERS, [])]
         history = {"anomalies": self._history[2].get("anomalies")} if self._history else None
         used = None
-        for tip in recommendations({"consumers": consumers}, history, None, self.devices_high(), self.prepay_short()):
+        for tip in recommendations({"consumers": consumers}, history, None, self.devices_high(), self.prepay_short(), plant=self.plant_low()):
             p = tip["p"]
             if tip["id"] == "long_run" and p["id"] == odd.get("id"):
                 continue  # told as what runs in the empty house
@@ -145,6 +150,8 @@ class PushMixin:
                 out.append(News(f"run:{p['id']}", "run", f"{BASE}/geraet/{p['id']}", p))
             elif tip["id"] == "device_more":
                 out.append(News(f"more:{p['id']}", "more", f"{BASE}/geraetecheck", p))
+            elif tip["id"] == "plant_less":
+                out.append(News(f"less:{p['id']}", "less", f"{BASE}/anlagencheck", p))
             elif tip["id"] == "prepay":
                 out.append(News(f"pay:{p['end']}", "pay", f"{BASE}/abschlag", p))
             elif tip["id"] in ("usage_high", "base_high") and (used is None or tip["id"] == "usage_high"):
@@ -162,6 +169,8 @@ class PushMixin:
                 return False
             st = self._state(box.conf[CONF_EV_FAULT])
             return st is None or st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN) or box.wallbox_fault() is not None
+        if topic == "less":
+            return self._plant_rows is None or any(x["id"] == rest and (x["since"] or x["state"] in ("few", "held")) for x in self._plant_rows)
         if rest not in self.conf.get(CONF_CONSUMERS, []):
             return False
         if topic == "run":
@@ -315,6 +324,9 @@ class _Words:
             title = text("push_more_title", name=p["name"])
             message = text("push_more_year" if p["vs"] == "year" else "push_more_before", pct=self._num(p["pct"]), eur=self._eur(p["year_eur"]))
             return title, message, text("push_more_line", name=p["name"], pct=self._num(p["pct"]))
+        elif n.text == "less":
+            what, pct = "store" if p["kind"] == "store" else "roof", self._num(p["pct"])
+            return text(f"push_less_{what}_title", name=p["name"]), text("push_less", pct=pct), text(f"push_less_{what}_line", name=p["name"], pct=pct)
         elif n.text == "pay":
             title = text("push_pay_title")
             message = text("push_pay", eur=self._eur(p["eur"], 10), end=day_name(date.fromisoformat(p["end"]), self._lang))

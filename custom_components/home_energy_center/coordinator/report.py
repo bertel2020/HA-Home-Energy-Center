@@ -270,5 +270,6 @@ class ReportMixin:
         out["events"] = self.events.recent()
         out["tips"] = recommendations(
             out, self._history[2] if self._history else None, self._balance[1] if self._balance else None, self.devices_high(), self.prepay_short(), away=self.is_away,
+            plant=self.plant_low(),
         )
         return out

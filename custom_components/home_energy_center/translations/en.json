@@ -455,6 +455,21 @@
     "push_more_line": {
       "message": "{name} uses {pct} % more than before."
     },
+    "push_less_store_title": {
+      "message": "{name} holds less"
+    },
+    "push_less_roof_title": {
+      "message": "{name} yields less"
+    },
+    "push_less": {
+      "message": "{pct} % less than a year ago, for two weeks now."
+    },
+    "push_less_store_line": {
+      "message": "{name} holds {pct} % less than a year ago."
+    },
+    "push_less_roof_line": {
+      "message": "{name} yields {pct} % less than a year ago."
+    },
     "push_pay_title": {
       "message": "Your monthly payment is not enough"
     },

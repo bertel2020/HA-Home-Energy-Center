@@ -455,6 +455,21 @@
     "push_more_line": {
       "message": "{name} braucht {pct} % mehr als früher."
     },
+    "push_less_store_title": {
+      "message": "{name} fasst weniger"
+    },
+    "push_less_roof_title": {
+      "message": "{name} bringt weniger"
+    },
+    "push_less": {
+      "message": "{pct} % weniger als vor einem Jahr, und das seit zwei Wochen."
+    },
+    "push_less_store_line": {
+      "message": "{name} fasst {pct} % weniger als vor einem Jahr."
+    },
+    "push_less_roof_line": {
+      "message": "{name} bringt {pct} % weniger als vor einem Jahr."
+    },
     "push_pay_title": {
       "message": "Dein Abschlag reicht nicht"
     },

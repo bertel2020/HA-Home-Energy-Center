@@ -56,6 +56,7 @@ from .cheap import CheapMixin
 from .charges import ChargesMixin
 from .common import _LOGGER
 from .devices import FIRST_AFTER_S, DeviceCheckMixin
+from .plant import PlantCheckMixin
 from .prepay import PrepayMixin
 from .push import PushMixin
 from .heatpump import HeatPumpMixin
@@ -95,6 +96,7 @@ class HomeEnergyCenterCoordinator(
     WeeklyMixin,
     DailyMixin,
     DeviceCheckMixin,
+    PlantCheckMixin,
     PrepayMixin,
     PushMixin,
     AwayMixin,
@@ -149,6 +151,7 @@ class HomeEnergyCenterCoordinator(
         self._device_lock = asyncio.Lock()
         self._device_next = time.monotonic() + FIRST_AFTER_S
         self._prepay_init()
+        self._plant_init()
         # Charging scheduler: what the user asked for (stored) and what it did (memory only); the car's
         # keys (box.CAR_SCHED_DEFAULTS), and the house's, which only the first wallbox's schedule holds.
         self.sched: dict[str, Any] = {
@@ -179,6 +182,8 @@ class HomeEnergyCenterCoordinator(
             "auto_days": {},
             # Device check: what the user called all right ({power sensor: kWh in 30 days then}).
             "device_fine": {},
+            # Plant check, per storage and roof: since when it is less, and what the user said of it (plant.py).
+            "plant": {},
             # What is paid to the supplier each month, and when its year begins (prepay.py); None: not entered, no check.
             "prepay": None,
             # Nobody at home: the period by hand, the running and the last one, and the earlier ones (away.py).
@@ -373,6 +378,7 @@ class HomeEnergyCenterCoordinator(
         self._report()
         self._check_devices()
         self._check_prepay()
+        self._check_plant()
         self._check_push()
         if self.report_due():
             self.hass.async_create_task(self.async_report_tick(), eager_start=True)

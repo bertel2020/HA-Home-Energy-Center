@@ -4,9 +4,17 @@
 
 ### Neu
 
+- **V2: Anlagencheck**
+  - Sagt, ob der Akku oder ein Dach nachlässt, verglichen mit derselben Jahreszeit im Vorjahr
+  - Akku: misst, wie viel Energie wirklich hineinpasst, dazu Wirkungsgrad und volle Ladungen; nach einem Jahr lässt sich der gemessene Wert als Kapazität übernehmen
+  - Dächer: es zählen die drei besten Tage der letzten 30, damit Wolken nicht täuschen; ein zweites Dach zeigt, ob es am Wetter liegt
+  - Meldet sich ab 15 % weniger, aber erst, wenn es zwei Wochen so bleibt; vorher heißt es „wird beobachtet“
+  - „Ist in Ordnung“ und „Ab jetzt neu vergleichen“ (nach einem Umbau) je Teil, beides lässt sich rückgängig machen
+  - Module am Balkon werden nur angezeigt, eine oft gedrosselte Anlage bekommt kein Urteil
+  - Zu finden in der Bilanz in der Zeile „Anlage“ und über die Suche, auf Wunsch auch als Meldung aufs Handy
 - **Meldungen aufs Handy**
   - Das Wichtigste aus der Glocke kommt als Nachricht, auch wenn das Panel zu ist, an ein Handy oder mehrere
-  - Meldet sich, wenn das Auto nicht rechtzeitig voll wird, bei Störungen von Wallbox und Stromzähler, wenn ein Gerät ungewöhnlich lange läuft und wenn Gerätecheck oder Abschlag-Check anschlagen; auf Wunsch auch bei ungewöhnlich hohem Verbrauch
+  - Meldet sich, wenn das Auto nicht rechtzeitig voll wird, bei Störungen von Wallbox und Stromzähler, wenn ein Gerät ungewöhnlich lange läuft und wenn Gerätecheck, Anlagencheck oder Abschlag-Check anschlagen; auf Wunsch auch bei ungewöhnlich hohem Verbrauch
   - Jedes Thema hat einen Schalter, jede Meldung kommt nur einmal
   - Nur zwischen den eingestellten Uhrzeiten; was sonst anfällt, kommt am Morgen in einer Nachricht, Auto und Störungen auf Wunsch auch nachts
   - Antippen öffnet die passende Stelle im Panel
