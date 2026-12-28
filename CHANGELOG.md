@@ -94,6 +94,8 @@
 
 ### Geändert
 
+- **V2: Breite Bildschirme**
+  - Seiten und Inhalt der Kopfzeile enden bei 1400 px und stehen in der Mitte; die Vollbild-Ansicht nutzt weiter die ganze Breite
 - **V2: Ruhigerer Hintergrund**
   - Der Energiefluss auf „Jetzt“ steht direkt auf der Seite, ohne großen Kasten darum; die Zeitleiste hat eine eigene Karte
   - Der Hintergrund aller Seiten ist eine Spur dunkler, damit sich die Karten abheben; mit den Farben „Home Assistant“ und hell/dunkel automatisch bleibt es der des Themas

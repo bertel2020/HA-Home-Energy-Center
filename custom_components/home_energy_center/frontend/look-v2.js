@@ -32,6 +32,11 @@ const V2_STYLE = `
 :host(:not([scheme])){--surface:#fff;--surface-alt:#edf4f3;--page:#f1f5f5;--ink:#123036;--rule:#d8e4e4;--rule-strong:#b5cac9;--mute:#435e62;--faint:#526d71;--accent:#006f62;--accent-soft:#daf1eb;--accent-ink:#fff;--grid:#428fd4;--pv:#f1b322;--bat:#1aa58e;--use:#348b81;--ev:#339459}
 :host([dark]:not([scheme])){--page:#0d171c;--surface:#17262d;--surface-alt:#20343b;--ink:#eff7f7;--mute:#bdd0d3;--faint:#a5bcc1;--rule:#30454b;--rule-strong:#4b6067;--accent:#78e3ca;--accent-soft:#1d4744;--accent-ink:#0c292a;--grid:#60a8ef;--pv:#ffbf40;--bat:#42c9b3;--use:#71c5b9;--ev:#7ad897;--ok:#7adb9f;--warnc:#ffd07a;--warn-soft:#493b28}
 header{padding-inline:14px 26px;gap:14px}.wm{letter-spacing:-.03em}.brand svg{width:34px;height:34px}
+/* Wide screens: pages and header content end at 1400 px, like the tiles; the full-screen view uses it all. */
+@media(min-width:1401px){
+:host(:not(.kiosk)) header{padding-left:max(14px,calc((100% - 1400px) / 2));padding-right:max(26px,calc((100% - 1400px) / 2))}
+:host(:not(.kiosk)) main{width:100%;max-width:calc(1400px + 2 * max(12px,2.5vw));margin-inline:auto;box-sizing:border-box}
+}
 nav.links{gap:28px}.nl{font-size:15px}.nl svg{width:19px;height:19px}
 .card,.ht,.set section.st-sec{border:1px solid var(--rule);box-shadow:none;background:var(--surface);border-radius:var(--r)}
 :host([dark]) .card,:host([dark]) .ht{border-color:var(--rule);box-shadow:none}
