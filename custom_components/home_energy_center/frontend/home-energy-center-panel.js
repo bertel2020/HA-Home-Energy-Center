@@ -1535,13 +1535,20 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
 
   // ---------- model for the map ----------
 
-  // Today's hours of one value for the sparklines; the current hour comes from the live data.
+  // The hours of one value for the sparklines; the current hour comes from the live data. V2: the 12 hours
+  // before and after now, or around an hour of the timeline further away (roll). Else today's hours.
   _series(get, range = {}) {
     const h = this._hist, d = this._data;
     if (!h || !d?.snapshot) return null;
     const today = this._days().today, idx = [];
     h.hours.forEach((e, i) => { if (e.day === today) idx.push(i); });
     if (idx.length < 2) return null;
+    const day = idx.filter((i) => i <= h.now_index), roll = !!this._v2 && h.now_index != null;
+    if (roll) {
+      const at = this._idx ?? h.now_index, mid = at > h.now_index - 12 && at <= h.now_index + 12 ? h.now_index : at;
+      const from = Math.max(0, Math.min(mid - 12, h.hours.length - 25));
+      idx.splice(0, idx.length, ...h.hours.slice(from, from + 25).map((_, i) => from + i));
+    }
     const live = {
       snapshot: d.snapshot, pv: d.sources.pv.map((p) => p.w), consumers: d.consumers.map((c) => c.w),
       ev: d.ev?.w ?? null, battery_soc: d.sources.battery?.soc ?? null, bank_soc: d.sources.balcony?.soc ?? null,
@@ -1553,13 +1560,15 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       live.ev_boxes = boxes;
       live.ev = (this._raw.ev?.w || 0) + Object.values(boxes).reduce((a, w) => a + (w || 0), 0);
     }
-    const v = idx.map((i) => { const e = i === h.now_index ? live : h.hours[i]; return e.snapshot || i === h.now_index ? get(e) ?? null : null; });
-    const fc = idx.findIndex((i) => h.hours[i].kind === "forecast");
+    const val = (i) => { const e = i === h.now_index ? live : h.hours[i]; return e.snapshot || i === h.now_index ? get(e) ?? null : null; };
+    const v = idx.map(val), now = idx.indexOf(h.now_index), ahead = idx.findIndex((i) => h.hours[i].kind === "forecast");
+    const fc = roll && ahead > 0 && now >= 0 ? now : ahead; // rolling: the dashed part begins at "now", in the middle
     const sel = idx.indexOf(this._idx ?? h.now_index);
-    return { v, fc: fc < 0 ? null : fc, sel: sel < 0 ? null : sel, now: idx.indexOf(h.now_index), first: h.hours[idx[0]].hour, get, start: h.hours[idx[0]].t, ...range };
+    return { v, fc: fc < 0 ? null : fc, sel: sel < 0 ? null : sel, now, first: h.hours[idx[0]].hour, get, start: h.hours[idx[0]].t,
+      roll, at: idx.map((i) => h.hours[i]), today: day.map(val), ...range }; // today: up to now, for the day's figures
   }
 
-  // Today's five-minute values, read only while a sheet shows a curve.
+  // The five-minute values of today and the last hours, read only while a sheet shows a curve.
   async _loadFine() {
     if (this._fineBusy || !this._hass || Date.now() - (this._fineAt || 0) < 240000) return;
     this._fineBusy = true;
@@ -1600,7 +1609,9 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     }
     if (at > now) v.fill(v[at], at + 1); // the last hour lasts to midnight
     const sel = sr.sel == null ? null : sr.sel === sr.now ? now : sr.sel * 12;
-    return { ...sr, v, fc: sr.fc == null ? null : now, sel, now, hourly: sr.v, startMs: start };
+    // Rolling: cut to 12 hours on each side, so "now" is exactly in the middle and not at its full hour.
+    const roll = sr.roll && sr.now === 12 && n === 300, off = roll ? Math.max(0, Math.min(11, now - 144)) : 0;
+    return { ...sr, v: roll ? v.slice(off, off + 289) : v, fc: sr.fc == null ? null : now - off, sel: sel == null ? null : Math.max(0, sel - off), now: now - off, hourly: sr.v, off, startMs: start + off * 300000 };
   }
 
   // merge: the tiles show a balcony plant and its storage as one tile (the ribbons keep both apart).
@@ -1629,7 +1640,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
 
     d.sources.pv.forEach((p, i) => {
       const w = p.w ?? 0, series = this._series((e) => e.pv?.[i]);
-      const peak = series ? Math.max(0, ...series.v.slice(0, series.fc ?? undefined).filter((x) => x != null)) : 0;
+      const peak = series ? Math.max(0, ...series.today.filter((x) => x != null)) : 0;
       // Behind a storage the modules feed that, not the house directly. Without an own name the plant is called what it is.
       const label = this._pvLabel(p), own = behind.get(i);
       if (own) {
@@ -2046,7 +2057,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     return this._hv[k] || null;
   }
 
-  // Today's hours of a station, as drawn by spark(): points on the edges, the same value range.
+  // The hours of a station, as drawn by spark(): points on the edges, the same value range.
   _seriesHv(sr, c, name) {
     const v = sr.v, n = v.length, vals = v.filter((x) => x != null);
     const lo = sr.lo ?? Math.min(0, ...vals), hi = sr.hi ?? Math.max(1, ...vals), H = 30;
@@ -2054,9 +2065,10 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       n, edge: true, line: true, c,
       at: (i) => {
         const x = v[i], when = i === sr.now ? t("now") : sr.fc != null && i >= sr.fc ? t("bat.forecast") : "";
-        const time = sr.hourly ? new Date(sr.startMs + i * 300000).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone: this._hass?.config?.time_zone }) : t("hour", { h: (sr.first ?? 0) + i });
-        const title = time + (when ? ` · ${when}` : "");
-        const shown = sr.hourly && i > sr.now ? sr.hourly[Math.floor(i / 12)] ?? x : x; // a forecast is one value per hour
+        const time = sr.hourly ? new Date(sr.startMs + i * 300000).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit", timeZone: this._hass?.config?.time_zone }) : t("hour", { h: sr.at?.[i]?.hour ?? (sr.first ?? 0) + i });
+        const dk = sr.roll ? this._dayKey(sr.at[Math.min(sr.at.length - 1, sr.hourly ? Math.floor((i + sr.off) / 12) : i)].day) : "today";
+        const title = (dk === "today" ? "" : `${t(`day.${dk}`)}, `) + time + (when ? ` · ${when}` : "");
+        const shown = sr.hourly && i > sr.now ? sr.hourly[Math.floor((i + (sr.off || 0)) / 12)] ?? x : x; // a forecast is one value per hour
         if (x == null) return { html: this._tipHtml(title, [], t("noValues")) };
         const signed = sr.unit === "signed";
         const row = [signed && shown < 0 ? "ret" : c, signed ? t(shown < 0 ? "n.feedIn" : "n.gridIn") : name, sr.unit === "pct" ? `${Math.round(shown)} %` : this._fmt(Math.abs(shown))];
@@ -2498,8 +2510,8 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
 
   // Energy so far today from the hourly means before the current hour (W·h → kWh).
   _todayKwh(series) {
-    if (!series || series.now == null || series.now < 1) return null;
-    return series.v.slice(0, series.now).reduce((a, x) => a + (x ?? 0), 0) / 1000;
+    if (!series?.today || series.today.length < 2) return null;
+    return series.today.slice(0, -1).reduce((a, x) => a + (x ?? 0), 0) / 1000;
   }
 
   // Where a part of a mix leads: the sheet of that source or sink ("to" is pv, bat, grid, feed or house); not to the sheet that is open.

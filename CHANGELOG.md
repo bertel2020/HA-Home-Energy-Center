@@ -73,6 +73,13 @@
 
 ### Geändert
 
+- **V2: Kurven laufen mit der Zeit mit**
+  - Die Kurven in den Fenstern und auf den Kacheln zeigen immer die 12 Stunden vor und nach jetzt, „Jetzt“ steht in der Mitte; morgens ist so noch die Nacht zu sehen, abends schon der nächste Morgen
+  - Eine Linie mit „Heute“ oder „Morgen“ zeigt, wo der Tag wechselt; am Punkt der Kurve steht der Tag, wenn es nicht heute ist
+  - Die kleinen Kurven der Verbraucher zeigen auch die Prognose, gestrichelt
+  - Eine Stunde aus dem Verlauf, die weiter weg liegt, steht selbst in der Mitte
+  - Neben der Linie bei „Jetzt“ steht keine zweite, versetzte mehr
+  - Werte wie „Heute bisher“ gelten weiter ab 0 Uhr
 - **Geräte mit Startfenster: Tipp für mehr Zeit**
   - Das Fenster „Bereit machen“ zeigt, wenn ein Start nach der gewählten Frist deutlich günstiger, sonniger oder sauberer wäre, nach derselben Regel wie die gesprochene Antwort
   - „Frist verlängern“ übernimmt ihn: Geplant wird dann über die nächsten 24 Stunden

@@ -1235,10 +1235,14 @@ def fine_slots(conf: dict[str, Any], means: dict[str, Series], tz: tzinfo) -> li
 
 
 async def async_today_fine(hass: HomeAssistant, conf: dict[str, Any], now: datetime) -> dict[str, Any]:
-    """Today in five-minute steps, for the curves of the detail sheet (read only when one is open)."""
+    """Today and at least the last 13 hours in five-minute steps, for the curves of the detail sheet (read only when one is open).
+
+    The curves reach 12 hours back, in the morning into yesterday; the hour more is the one going on.
+    """
     if "recorder" not in hass.config.components:
         return {"slots": []}
-    means = await async_statistics(hass, conf, dt_util.start_of_local_day(now), now, meters=set(), period="5minute")
+    start = min(dt_util.as_utc(dt_util.start_of_local_day(now)), dt_util.as_utc(now) - timedelta(hours=13))
+    means = await async_statistics(hass, conf, start, now, meters=set(), period="5minute")
     return {"slots": fine_slots(conf, means, dt_util.get_default_time_zone())}
 
 

@@ -661,7 +661,7 @@ export function splitUnit(t) {
   return i > 0 ? [t.slice(0, i), t.slice(i + 1)] : [t, ""];
 }
 
-// Today's hours as a small area chart: measured part solid, forecast dashed, selected hour marked.
+// Hours as a small area chart: measured part solid, forecast dashed, selected hour marked.
 export function spark(sr, c, small, dot = false, hv = "") {
   const v = sr.v, n = v.length;
   if (n < 2 || !v.some((x) => x != null && x !== 0)) return "";
@@ -695,7 +695,7 @@ export function spark(sr, c, small, dot = false, hv = "") {
   const mark = sr.sel != null && sr.sel >= 0 && sr.sel < n && !small
     ? `<line x1="${X(sr.sel)}" x2="${X(sr.sel)}" y1="0" y2="${H}" style="stroke:var(--${c})" stroke-opacity=".55" vector-effect="non-scaling-stroke"/>` : "";
   const svg = `<svg class="sp" viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true"${hv ? ` data-hv="${esc(hv)}"` : ""}>`
-    + (small ? "" : defs) + (small ? `<line x1="0" x2="100" y1="${H - 1}" y2="${H - 1}" stroke="var(--rule)" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>${smallArea}` : `<line x1="0" x2="100" y1="${zero}" y2="${zero}" stroke="var(--rule)" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>${area}`
+    + (small ? "" : defs) + (small ? `<line x1="0" x2="100" y1="${H - 1}" y2="${H - 1}" stroke="var(--rule)" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>${smallArea}${sr.roll && fut ? `<path d="${fut}" fill="none" style="stroke:var(--${c})" stroke-opacity=".6" stroke-width="1.2" stroke-dasharray="2 2" vector-effect="non-scaling-stroke"/>` : ""}` : `<line x1="0" x2="100" y1="${zero}" y2="${zero}" stroke="var(--rule)" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>${area}`
       + `<path d="${past}" fill="none" style="stroke:var(--${c})" stroke-width="1.6" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`
       + (fut ? `<path d="${fut}" fill="none" style="stroke:var(--${c})" stroke-opacity=".55" stroke-width="1.4" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>` : "") + mark)
     + "</svg>";

@@ -12,6 +12,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
 
 from custom_components.home_energy_center.const import DOMAIN
+from custom_components.home_energy_center import history
 from custom_components.home_energy_center.history import fine_slots
 
 from .test_init import MAPPING, _states
@@ -78,3 +79,18 @@ async def test_websocket_reads_five_minute_statistics(hass: HomeAssistant, hass_
     msg = await client.receive_json()
     assert msg["success"], msg
     assert [s["snapshot"]["grid_import"] for s in msg["result"]["slots"]] == [1000.0, 3000.0]
+
+
+@pytest.mark.parametrize(("hour", "back"), [(7, timedelta(hours=13)), (20, timedelta(hours=20))])
+async def test_reaches_back_past_midnight(hass: HomeAssistant, monkeypatch, hour, back) -> None:
+    """The curves show the last 12 hours: in the morning yesterday's evening too, later all of today."""
+    seen = []
+
+    async def read(_hass, _conf, start, end, **_kw):
+        seen.append(end - start)
+        return {}
+
+    monkeypatch.setattr(history, "async_statistics", read)
+    now = dt_util.start_of_local_day(dt_util.now().replace(month=6, day=15)) + timedelta(hours=hour)
+    await history.async_today_fine(hass, {}, now)
+    assert seen == [back]
