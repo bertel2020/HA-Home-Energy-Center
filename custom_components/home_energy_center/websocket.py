@@ -24,7 +24,7 @@ from .config_flow import clean, full_schema, validate
 from .const import (
     CONF_BALCONIES, CONF_BATTERIES, CONF_WALLBOXES,
     LIMIT_SETTINGS, WS_LIMIT,
-    CONF_EV_MODE_ENTITY, CONF_FORECAST_SOURCES, CONF_APPLIANCE_SETUP, CONF_PV_EXTRAS, CONF_SWITCH_DEVICES, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_ARCHIVE, WS_ARCHIVE_SET, WS_BALANCE, WS_BALANCE_DAY, WS_BALANCE_PERIOD, WS_BALANCE_YEARS, WS_CONFIG, WS_DEVICE_FINE, WS_DEVICES, WS_PLANT, WS_PLANT_CAPACITY, WS_PLANT_SAY, WS_PREPAY, WS_PREPAY_SET, WS_TARIFF,
+    CONF_EV_MODE_ENTITY, CONF_FORECAST_SOURCES, CONF_APPLIANCE_SETUP, CONF_PV_EXTRAS, CONF_SWITCH_DEVICES, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_ARCHIVE, WS_ARCHIVE_SET, WS_BALANCE, WS_BALANCE_DAY, WS_BALANCE_PERIOD, WS_BALANCE_YEARS, WS_CONFIG, WS_DEVICE_FINE, WS_DEVICES, WS_PLANT, WS_PLANT_CAPACITY, WS_PLANT_SAY, WS_PREPAY, WS_PREPAY_SET, WS_REVIEW, WS_TARIFF,
     WS_AUTO_DAY, WS_BANK, WS_CONFIG_SET, WS_HOUSE, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_FORECAST, WS_HISTORY, WS_TODAY_FINE, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST, WS_APPLIANCE, WS_DIAGNOSTICS, WS_QUESTIONS, WS_QUESTIONS_SET, WS_CHEAP_TEST, WS_PUSH_TEST, WS_AWAY, WS_AWAY_LOOK, MAX_PUSH_TARGETS,
 )
 from .coordinator.common import CALL_TIMEOUT_S
@@ -54,6 +54,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_balance_day)
     websocket_api.async_register_command(hass, ws_auto_day)
     websocket_api.async_register_command(hass, ws_balance_years)
+    websocket_api.async_register_command(hass, ws_review)
     websocket_api.async_register_command(hass, ws_tariff)
     websocket_api.async_register_command(hass, ws_devices)
     websocket_api.async_register_command(hass, ws_device_fine)
@@ -633,6 +634,21 @@ async def ws_balance_years(
         return
     # Reading everything anew asks Zeitarchiv for all years: for an administrator only.
     connection.send_result(msg["id"], await coordinator.async_balance_years(msg["retry"], msg["refresh"] and connection.user.is_admin))
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): WS_REVIEW, vol.Optional("year"): vol.All(vol.Coerce(int), vol.Range(min=1970, max=9000)),
+})
+@websocket_api.async_response
+async def ws_review(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """A year in review, day by day; without a year the one worth looking back at now."""
+    coordinator = _coordinator(hass)
+    if coordinator is None:
+        connection.send_result(msg["id"], {"available": False})
+        return
+    connection.send_result(msg["id"], await coordinator.async_review(msg.get("year")))
 
 
 @websocket_api.websocket_command({vol.Required("type"): WS_SESSIONS, **_BOX})

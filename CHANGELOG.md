@@ -4,6 +4,13 @@
 
 ### Neu
 
+- **V2: Jahresrückblick**
+  - Sagt, was die Sonne im Jahr gespart hat, wie viel des Stroms aus Sonne und Akku kam und wie viel mehr oder weniger das ist als im Vorjahr
+  - Jeder Tag des Jahres ist ein Feld, gefärbt nach Autarkie, Sonne oder Kosten; antippen zeigt die Werte, „Tag ansehen“ öffnet ihn in der Bilanz
+  - Höhepunkte: bester Sonnentag, Tage fast ohne Netz, bester Monat und teuerster Tag
+  - Vergleich mit dem Vorjahr bis zum selben Tag, dazu Auto, Akku, Dächer und das Gerät mit dem höchsten Verbrauch
+  - Hochgerechnet wird nichts; ohne Solaranlage zeigt er Kosten und Verbrauch
+  - Zu finden in der Bilanz im Jahr und von Mitte Dezember bis Ende Januar auch im Monat, außerdem über die Suche
 - **V2: Anlagencheck**
   - Sagt, ob der Akku oder ein Dach nachlässt, verglichen mit derselben Jahreszeit im Vorjahr
   - Akku: misst, wie viel Energie wirklich hineinpasst, dazu Wirkungsgrad und volle Ladungen; nach einem Jahr lässt sich der gemessene Wert als Kapazität übernehmen

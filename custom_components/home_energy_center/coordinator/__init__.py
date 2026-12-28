@@ -57,6 +57,7 @@ from .charges import ChargesMixin
 from .common import _LOGGER
 from .devices import FIRST_AFTER_S, DeviceCheckMixin
 from .plant import PlantCheckMixin
+from .review import ReviewMixin
 from .prepay import PrepayMixin
 from .push import PushMixin
 from .heatpump import HeatPumpMixin
@@ -97,6 +98,7 @@ class HomeEnergyCenterCoordinator(
     DailyMixin,
     DeviceCheckMixin,
     PlantCheckMixin,
+    ReviewMixin,
     PrepayMixin,
     PushMixin,
     AwayMixin,
@@ -152,6 +154,7 @@ class HomeEnergyCenterCoordinator(
         self._device_next = time.monotonic() + FIRST_AFTER_S
         self._prepay_init()
         self._plant_init()
+        self._review_init()
         # Charging scheduler: what the user asked for (stored) and what it did (memory only); the car's
         # keys (box.CAR_SCHED_DEFAULTS), and the house's, which only the first wallbox's schedule holds.
         self.sched: dict[str, Any] = {

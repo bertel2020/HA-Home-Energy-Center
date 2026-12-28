@@ -17,7 +17,7 @@ export function balanceBox(P, box, html, plain = false) {
 }
 
 /** A card that only says something ("no data", "computing"); the comparison stays within reach. */
-export const balancePlain = (P, html) => `<div class="bgrid"><section class="card">${html}</section><section class="card brows"><ul>${plantRow(P)}${deviceRow(P)}${prepayRow(P)}${tariffRow(P)}</ul></section></div>`;
+export const balancePlain = (P, html) => `<div class="bgrid"><section class="card">${html}</section><section class="card brows"><ul>${reviewRow(P)}${plantRow(P)}${deviceRow(P)}${prepayRow(P)}${tariffRow(P)}</ul></section></div>`;
 
 /** The share of own power as a bar. own: 0 to 1; mix: what came from the sun and the battery. */
 export function shareBar(P, own, mix) {
@@ -36,12 +36,12 @@ export function balanceCards(P, { title, sub = [], tools, own, mix, auto = "", u
   return `<div class="bgrid"><section class="card bmain"><div class="chead"><div class="cttl"><h3>${esc(hold(title))}</h3>${sub.length ? `<p class="csub">${esc(sub.join(" · "))}</p>` : ""}</div><span class="btools">${tools}</span></div>`
     + shareBar(P, own, mix) + (chart ? `<p class="bcap">${esc(t(unit === "year" ? "yrs.chart" : `bal.per.${unit}`))}</p>${chart}` : "") + auto + foot + "</section>"
     + `<div class="bcol"><section class="card brows"><ul${label ? ` aria-label="${esc(label)}"` : ""}>${rows}</ul>${note}</section>`
-    + `<section class="card brows"><ul>${plantRow(P)}${deviceRow(P)}${prepayRow(P)}${tariffRow(P)}</ul></section></div></div>`;
+    + `<section class="card brows"><ul>${reviewRow(P)}${plantRow(P)}${deviceRow(P)}${prepayRow(P)}${tariffRow(P)}</ul></section></div></div>`;
 }
 
-function row({ ic, c, n, sub = "", v = "", d = "", open = "", to = "" }) {
-  const act = to ? ` data-act="bview" data-k="${to}"` : open ? ` data-act="ahead" data-k="${open}" aria-haspopup="dialog"` : "", tag = act ? "button" : "div";
-  return `<li><${tag}${act ? ` type="button"${act}` : ""} class="brow" style="--c:var(--${c})"><span class="bi">${ic === "euro" || ic === "card" ? uiIcon(ic, 20) : tileIcon(ic)}</span><span class="n">${esc(n)}${sub ? `<small>${esc(hold(sub))}</small>` : ""}</span>`
+function row({ ic, c, n, sub = "", v = "", d = "", open = "", to = "", more = "" }) {
+  const act = to ? ` data-act="bview" data-k="${to}"${more}` : open ? ` data-act="ahead" data-k="${open}" aria-haspopup="dialog"` : "", tag = act ? "button" : "div";
+  return `<li><${tag}${act ? ` type="button"${act}` : ""} class="brow" style="--c:var(--${c})"><span class="bi">${["euro", "card", "star"].includes(ic) ? uiIcon(ic, 20) : tileIcon(ic)}</span><span class="n">${esc(n)}${sub ? `<small>${esc(hold(sub))}</small>` : ""}</span>`
     + `<span class="v">${v ? `<b>${esc(hold(v))}</b>` : ""}${d ? `<small>${esc(d)}</small>` : ""}</span>${act ? uiIcon("chev", 16) : ""}</${tag}></li>`;
 }
 
@@ -58,6 +58,15 @@ export function balanceRows(P, p, { kwh, cost = null, fc = null, vs = null, link
     + row({ ic: "grid", c: "grid", n: t("n.gridIn"), sub: cost != null && some(p.grid_import_kwh) ? P._money(cost) : "", v: some(p.grid_import_kwh) ? kwh(p.grid_import_kwh) : t("bal.noneIn"), d: d("grid_import_kwh"), open: open("grid") })
     + row({ ic: "grid", c: "ret", n: t("n.feedIn"), sub: p.feed_in_eur > 0 ? P._money(p.feed_in_eur) : "", v: some(p.grid_export_kwh) ? kwh(p.grid_export_kwh) : t("bal.none"), d: d("grid_export_kwh"), open: open("feed") })
     + (some(p.ev_kwh) ? row({ ic: "car", c: "ev", n: t("bal.ev"), sub: P._evWithout(p) || (evCt != null ? join(P._money(p.ev_cost_eur), `${evCt.toLocaleString(P._lang)} ct/kWh`) : ""), v: P._evMin(p) + kwh(p.ev_kwh), d: p.ev_without?.length || P._per === "day" ? "" : d("ev_kwh"), open: open("ev") }) : "");
+}
+
+/** The way to the year in review: beside a year always, beside a month around the turn of the year. */
+export function reviewRow(P) {
+  const now = P._haNow().date, day = now.slice(5), year = P._per === "year" ? Number(P._balPart?.()?.label) || null : null;
+  if (P._per !== "year" && !(P._per === "month" && (day >= "12-15" || day <= "01-31"))) return "";
+  const show = year || P._revs?.now?.data?.year || Number(now.slice(0, 4)) - (day <= "01-31" ? 1 : 0);
+  if (P._revs?.now?.data?.available === false) return "";
+  return row({ ic: "star", c: "accent", n: t("rv.rowTitle", { y: show }), sub: P._reviewWords(year) || t("rv.rowSub"), to: "review", more: year ? ` data-y="${year}"` : "" });
 }
 
 /** The way to the plant check, with its answer; nothing without a storage or PV system. */

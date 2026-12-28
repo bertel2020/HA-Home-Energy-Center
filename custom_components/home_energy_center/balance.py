@@ -51,11 +51,14 @@ def _all_counted(conf: dict[str, Any]) -> bool:
 
 def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end: datetime,
             price_at: PriceAt, feed_at: RateAt, base_at: RateAt, dyn_at: PriceAt | None,
-            bucket: Callable[[datetime], str] | None = None, skip: Callable[[datetime], bool] | None = None) -> dict[str, Any] | None:
-    """Totals of one period; with `bucket`, also per day or month the house load by source and the flows (kWh)."""
+            bucket: Callable[[datetime], str] | None = None, skip: Callable[[datetime], bool] | None = None,
+            more: bool = False) -> dict[str, Any] | None:
+    """Totals of one period; with `bucket`, also per day or month the house load by source and the flows (kWh).
+
+    `more`: each bucket also with its hours and what its grid power cost, and the car's own power in all."""
     buckets: dict[str, dict[str, float]] = {}
     acc = dict.fromkeys(("house", "imp", "exp", "pv", "own", "ev", "bat_in", "bat_out", "imp_cost", "revenue", "no_pv_cost",
-                         "ev_cost", "fix_cov", "dyn_cov", "dyn_kwh"), 0.0)
+                         "ev_cost", "ev_own", "fix_cov", "dyn_cov", "dyn_kwh"), 0.0)
     hours = dyn_hours = est_hours = from_power = guard = 0
     roles = _meter_roles(conf)
     # The sign check goes by the storages' power only: hours and storages with both counters are left out.
@@ -113,11 +116,15 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
             b["bat_in"] += kwh(snap.battery_in)
             b["bat_out"] += kwh(snap.battery_out)
             b["ev"] += kwh(snap.ev)
+            if more:
+                b["hours"] = b.get("hours", 0) + 1
+                b["cost"] = b.get("cost", 0.0) + kwh(snap.grid_import) * price
         acc["imp_cost"] += kwh(snap.grid_import) * price
         acc["revenue"] += kwh(snap.grid_export) * feed_at(t)
         acc["no_pv_cost"] += kwh(snap.house) * price
         grid_share = snap.mix.grid if snap.mix else 1.0
         acc["ev_cost"] += kwh(snap.ev) * grid_share * price
+        acc["ev_own"] += kwh(snap.ev) * (1 - grid_share)
         if cars is not None and snap.ev:
             boxes = ev_boxes_at(conf, means, t) or {}
             first = max(0.0, snap.ev - sum(boxes.values()))
@@ -164,6 +171,7 @@ def _period(conf: dict[str, Any], means: dict[str, Series], start: datetime, end
         # What the same consumption would have cost with every kWh from the grid.
         "savings_eur": r(acc["no_pv_cost"] - net, 2),
         "ev_cost_eur": r(acc["ev_cost"], 2),
+        **({"ev_own_kwh": r(acc["ev_own"])} if more else {}),
         "ev_ct_kwh": r(acc["ev_cost"] / acc["ev"] * 100) if acc["ev"] > 0.5 else None,
         **({"ev_by": {k: {"kwh": r(c["kwh"]), "sun": r(c["own"] / c["kwh"], 3) if c["kwh"] > 0.05 else None, "cost_eur": r(c["cost"], 2)}
                       for k, c in cars.items()}} if cars else {}),
@@ -272,7 +280,8 @@ def before_totals(period: dict[str, Any] | None, earlier: dict[str, Any] | None,
     return {"label": label, **{k: earlier[k] for k in BEFORE_KEYS}, **more}
 
 
-async def _async_span(hass: HomeAssistant, coordinator: Any, start: datetime, end: datetime, unit: str, skip: frozenset[str] = frozenset()) -> dict[str, Any] | None:
+async def _async_span(hass: HomeAssistant, coordinator: Any, start: datetime, end: datetime, unit: str, skip: frozenset[str] = frozenset(),
+                      more: bool = False) -> dict[str, Any] | None:
     """Totals of one span with its days (month) or months (year), without the months in `skip` ("2025-12")."""
     conf, tz = coordinator.conf, dt_util.get_default_time_zone()
     means, supply = await _async_means(hass, conf, start, end, getattr(coordinator, "source", None))
@@ -282,7 +291,7 @@ async def _async_span(hass: HomeAssistant, coordinator: Any, start: datetime, en
     result = await hass.async_add_executor_job(
         _period, conf, means, start, end, price, coordinator.feed_in_function(), base,
         dynamic_price_function(hass, conf, means), lambda t: t.astimezone(tz).strftime(key),
-        (lambda t: t.astimezone(tz).strftime("%Y-%m") in skip) if skip else None)
+        (lambda t: t.astimezone(tz).strftime("%Y-%m") in skip) if skip else None, more)
     return result and {**result, "price_flat": price.flat, **({"source": supply.report} if supply else {})}
 
 
