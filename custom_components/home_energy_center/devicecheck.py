@@ -19,6 +19,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
+from .baseload import NIGHT_END, BaseDay
 from .const import CONF_CONSUMER_METERS, CONF_CONSUMERS, CONF_HOUSE_POWER, CONF_PRICE_ENTITY
 from .history import Series, _either, _hours, _inputs_at, _midnight, _power_ids, async_statistics, price_function
 from .model import compute
@@ -63,12 +64,13 @@ def weather_driven(device: dict[str, Any]) -> bool:
 
 
 def add_hours(days: Days, conf: dict[str, Any], means: dict[str, Series], hours: Iterable[datetime], tz: tzinfo,
-              price_at: Callable[[datetime], float | None] | None) -> None:
-    """Add the hours to the devices' days. ``price_at`` None: only the energy, as for the year before."""
+              price_at: Callable[[datetime], float | None] | None, base: dict[date, BaseDay] | None = None, weather: Collection[str] = ()) -> None:
+    """Add the hours to the devices' days. ``price_at`` None: only the energy, as for the year before.
+    ``base``: also the house's days for the base load (baseload.py), without the ``weather`` devices."""
     meters = conf.get(CONF_CONSUMER_METERS) or {}
     for t in hours:
         found = [(e, max(0.0, w)) for e in conf.get(CONF_CONSUMERS, []) if (w := _either(means, meters.get(e), e, t, True)) is not None]
-        if not found:
+        if not found and (base is None or price_at is None):
             continue
         day = t.astimezone(tz).date()
         share = price = None
@@ -77,6 +79,13 @@ def add_hours(days: Days, conf: dict[str, Any], means: dict[str, Series], hours:
             # Without a known origin everything counts as from the grid, like in the devices' window.
             share = snap.mix.grid if snap.house is not None and snap.mix else 1.0
             price = price_at(t)
+            if base is not None and snap.house is not None:
+                hour, still = t.astimezone(tz).hour, None
+                if hour < NIGHT_END:  # its shape: from the powers first, a coarse counter has hours of nothing
+                    shape = compute(_inputs_at(conf, means, t, counters=False))
+                    if shape.house is not None:
+                        still = max(0.0, shape.house - shape.ev - sum(max(0.0, _either(means, meters.get(e), e, t, False) or 0.0) for e in weather))
+                base.setdefault(day, BaseDay()).add(hour, still, share, price)
         for e, w in found:
             use = days.setdefault(e, {}).setdefault(day, DayUse())
             kwh = w / 1000
@@ -169,8 +178,8 @@ def evaluate(days: Days, devices: list[dict[str, Any]], today: date, fine: dict[
     return sorted(out, key=lambda x: (-(x["eur"] or 0), -(x["kwh"] or 0)))
 
 
-async def async_read_days(hass: HomeAssistant, coordinator: Any, today: date) -> Days:
-    """The devices' days of the last twelve months and the twelve before, month by month."""
+async def async_read_days(hass: HomeAssistant, coordinator: Any, today: date, base: dict[date, BaseDay] | None = None, weather: Collection[str] = ()) -> Days:
+    """The devices' days of the last twelve months and the twelve before, month by month. ``base``, ``weather``: see add_hours."""
     conf, tz = coordinator.conf, dt_util.get_default_time_zone()
     consumers = set(conf.get(CONF_CONSUMERS, []))
     last = today - timedelta(days=1)
@@ -186,5 +195,5 @@ async def async_read_days(hass: HomeAssistant, coordinator: Any, today: date) ->
         else:
             means = await async_statistics(hass, conf, start, end, power=consumers, other=set(), meters={"consumer"})
             price = None
-        await hass.async_add_executor_job(add_hours, days, conf, means, _hours(start, end), tz, price)
+        await hass.async_add_executor_job(add_hours, days, conf, means, _hours(start, end), tz, price, base, weather)
     return days

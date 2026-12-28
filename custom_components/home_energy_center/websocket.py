@@ -24,7 +24,7 @@ from .config_flow import clean, full_schema, validate
 from .const import (
     CONF_BALCONIES, CONF_BATTERIES, CONF_WALLBOXES,
     LIMIT_SETTINGS, WS_LIMIT,
-    CONF_EV_MODE_ENTITY, CONF_FORECAST_SOURCES, CONF_APPLIANCE_SETUP, CONF_PV_EXTRAS, CONF_SWITCH_DEVICES, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_ARCHIVE, WS_ARCHIVE_SET, WS_BALANCE, WS_BALANCE_DAY, WS_BALANCE_PERIOD, WS_BALANCE_YEARS, WS_CARCHECK, WS_CARCHECK_SAY, WS_CONFIG, WS_DEVICE_FINE, WS_DEVICES, WS_PLANT, WS_PLANT_CAPACITY, WS_PLANT_SAY, WS_PREPAY, WS_PREPAY_SET, WS_REVIEW, WS_TARIFF, WS_WHATIF,
+    CONF_EV_MODE_ENTITY, CONF_FORECAST_SOURCES, CONF_APPLIANCE_SETUP, CONF_PV_EXTRAS, CONF_SWITCH_DEVICES, DOMAIN, ON_PLUG_CHOICES, PRICE_UNITS, SIGNAL_UPDATE, WS_ARCHIVE, WS_ARCHIVE_SET, WS_BALANCE, WS_BALANCE_DAY, WS_BALANCE_PERIOD, WS_BALANCE_YEARS, WS_BASELOAD, WS_BASELOAD_SET, WS_CARCHECK, WS_CARCHECK_SAY, WS_CONFIG, WS_DEVICE_FINE, WS_DEVICES, WS_PLANT, WS_PLANT_CAPACITY, WS_PLANT_SAY, WS_PREPAY, WS_PREPAY_SET, WS_REVIEW, WS_TARIFF, WS_WHATIF,
     WS_AUTO_DAY, WS_BANK, WS_CONFIG_SET, WS_HOUSE, WS_EV_CONTROL, WS_EV_SCHEDULE, WS_FORECAST, WS_HISTORY, WS_TODAY_FINE, WS_SESSIONS, WS_SESSIONS_PERIOD, WS_SUBSCRIBE, WS_SUGGEST, WS_APPLIANCE, WS_DIAGNOSTICS, WS_QUESTIONS, WS_QUESTIONS_SET, WS_CHEAP_TEST, WS_PUSH_TEST, WS_AWAY, WS_AWAY_LOOK, MAX_PUSH_TARGETS,
 )
 from .coordinator.common import CALL_TIMEOUT_S
@@ -59,6 +59,8 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_tariff)
     websocket_api.async_register_command(hass, ws_devices)
     websocket_api.async_register_command(hass, ws_device_fine)
+    websocket_api.async_register_command(hass, ws_baseload)
+    websocket_api.async_register_command(hass, ws_baseload_set)
     websocket_api.async_register_command(hass, ws_plant)
     websocket_api.async_register_command(hass, ws_plant_say)
     websocket_api.async_register_command(hass, ws_plant_capacity)
@@ -444,6 +446,40 @@ async def ws_device_fine(
         connection.send_error(msg["id"], "not_loaded", "Home Energy Center is not loaded")
         return
     connection.send_result(msg["id"], await coordinator.async_device_fine(msg["device"], msg["fine"]))
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_BASELOAD})
+@websocket_api.async_response
+async def ws_baseload(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """What the house draws day and night, and what is known of it."""
+    coordinator = _coordinator(hass)
+    if coordinator is None:
+        connection.send_result(msg["id"], {"available": False})
+        return
+    connection.send_result(msg["id"], await coordinator.async_baseload())
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): WS_BASELOAD_SET,
+    vol.Required("do"): vol.In(["add", "edit", "remove"]),
+    vol.Optional("item"): vol.All(str, vol.Length(max=40)),
+    vol.Optional("name"): vol.All(str, vol.Length(max=200)),
+    vol.Optional("w"): vol.All(vol.Coerce(float), vol.Range(min=1, max=20000)),
+    vol.Optional("off"): bool,
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_baseload_set(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Keep, change or remove something found while searching for the base load. Admins only."""
+    coordinator = _coordinator(hass)
+    if coordinator is None:
+        connection.send_error(msg["id"], "not_loaded", "Home Energy Center is not loaded")
+        return
+    connection.send_result(msg["id"], await coordinator.async_baseload_set(msg["do"], msg.get("item"), msg.get("name"), msg.get("w"), msg.get("off")))
 
 
 @websocket_api.websocket_command({vol.Required("type"): WS_PLANT})

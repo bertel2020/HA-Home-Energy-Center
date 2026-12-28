@@ -49,6 +49,7 @@ from ..model import Cell, Inputs, Snapshot, compute, cost_rate
 from .away import AwayMixin
 from .appliances import ApplianceMixin
 from .balcony import BalconyMixin
+from .baseload import BaseLoadMixin
 from .base import BaseMixin
 from .box import BOX_TRACKED, Wallbox, async_load_car, car_sched, init_car_state, load_car_sched
 from .car import CarMixin
@@ -101,6 +102,7 @@ class HomeEnergyCenterCoordinator(
     DailyMixin,
     DeviceCheckMixin,
     PlantCheckMixin,
+    BaseLoadMixin,
     ReviewMixin,
     WhatIfMixin,
     PrepayMixin,
@@ -156,6 +158,7 @@ class HomeEnergyCenterCoordinator(
         self._device_rows: list[dict[str, Any]] | None = None  # what the device check made of them
         self._device_lock = asyncio.Lock()
         self._device_next = time.monotonic() + FIRST_AFTER_S
+        self._base_init()
         self._prepay_init()
         self._plant_init()
         self._review_init()
@@ -190,6 +193,9 @@ class HomeEnergyCenterCoordinator(
             "auto_days": {},
             # Device check: what the user called all right ({power sensor: kWh in 30 days then}).
             "device_fine": {},
+            # What the search for the base load found, the day of the last thing that may stay off, the base load
+            # before it, and whether its effect was told ({"found": [...], "day", "before", "told"}, see baseload.py).
+            "baseload": {},
             # Plant check, per storage and roof: since when it is less, and what the user said of it (plant.py).
             "plant": {},
             # What is paid to the supplier each month, and when its year begins (prepay.py); None: not entered, no check.
@@ -365,7 +371,8 @@ class HomeEnergyCenterCoordinator(
         self.voice_start()
 
     @callback
-    def _on_change(self, _event: Event[EventStateChangedData]) -> None:
+    def _on_change(self, event: Event[EventStateChangedData]) -> None:
+        self._note_meter(event.data["entity_id"])
         self.hass.async_create_task(self.async_request_refresh(), eager_start=True)
 
     @callback
