@@ -101,6 +101,8 @@ class CarMixin:
             if cur is not None:  # the loss measured during this charge, for the history
                 cur["eta_kwh"] = cur.get("eta_kwh", 0.0) + sample["kwh"]
                 cur["eta_w"] = cur.get("eta_w", 0.0) + sample["eta"] * sample["kwh"]
+                cur["pct"] = cur.get("pct", 0.0) + sample["rise"]
+                cur["pct_kwh"] = cur.get("pct_kwh", 0.0) + sample["kwh"]
             self._store.async_delay_save(lambda: self.sched, 5)
 
     def _eff_energy(self) -> Energy:
@@ -221,8 +223,10 @@ class CarMixin:
         came = r.value - (e.since(at) - e.since(r.at)) * self.eta() / float(cap) * 100 if cap else None
         temps = [t for t in (left.get("temp"), self.temp_at()) if t is not None]
         cold = cold_factor(sum(temps) / len(temps)) if temps else 0.0
-        if self.consumption_learn.learn(left, came, self._odometer(), cap, cold, dt_util.utcnow()) is not None:
+        sample = self.consumption_learn.learn(left, came, self._odometer(), cap, cold, dt_util.utcnow())
+        if sample is not None:
             self.sched["cons"] = self.consumption_learn.samples
+            self.keep_drive(sample)
         self.sched["left"] = None
         self._store.async_delay_save(lambda: self.sched, 5)
 

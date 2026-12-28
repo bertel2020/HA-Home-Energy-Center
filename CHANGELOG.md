@@ -17,6 +17,13 @@
   - Vergleich mit dem Vorjahr bis zum selben Tag, dazu Auto, Akku, Dächer und das Gerät mit dem höchsten Verbrauch
   - Hochgerechnet wird nichts; ohne Solaranlage zeigt er Kosten und Verbrauch
   - Zu finden in der Bilanz im Jahr und von Mitte Dezember bis Ende Januar auch im Monat, außerdem über die Suche
+- **V2: Auto-Check**
+  - Sagt, wie viel beim Laden verloren geht, ob das Auto mehr verbraucht als vor einem Jahr und ob sein Akku nachlässt
+  - Ladeverlust: getrennt nach vier Ladeleistungen, dazu in kWh und Euro, was langsames Laden gekostet hat; Strom von der eigenen Anlage zählt mit der entgangenen Einspeisevergütung
+  - Verbrauch: Trend je Monat neben dem Vorjahr, verglichen bei gleicher Temperatur; braucht den Kilometerstand
+  - Akku: wie viel Wallbox-Strom 10 % Ladestand brauchen, verglichen mit derselben Zeit im Vorjahr; meldet das Auto seinen Akku-Zustand selbst, steht dieser da (neues Feld „Akku-Zustand“)
+  - Meldet sich ab 10 % Abweichung, beim Verbrauch über sechs Wochen, beim Akku über drei Monate; „Ist in Ordnung“ lässt sich rückgängig machen
+  - Zu finden auf der Seite „Auto“ in der Zeile „Auto-Check“ und über die Suche, auf Wunsch auch als Meldung aufs Handy
 - **V2: Anlagencheck**
   - Sagt, ob der Akku oder ein Dach nachlässt, verglichen mit derselben Jahreszeit im Vorjahr
   - Akku: misst, wie viel Energie wirklich hineinpasst, dazu Wirkungsgrad und volle Ladungen; nach einem Jahr lässt sich der gemessene Wert als Kapazität übernehmen
@@ -27,7 +34,7 @@
   - Zu finden in der Bilanz in der Zeile „Anlagencheck“ und über die Suche, auf Wunsch auch als Meldung aufs Handy
 - **Meldungen aufs Handy**
   - Das Wichtigste aus der Glocke kommt als Nachricht, auch wenn das Panel zu ist, an ein Handy oder mehrere
-  - Meldet sich, wenn das Auto nicht rechtzeitig voll wird, bei Störungen von Wallbox und Stromzähler, wenn ein Gerät ungewöhnlich lange läuft und wenn Gerätecheck, Anlagencheck oder Abschlag-Check anschlagen; auf Wunsch auch bei ungewöhnlich hohem Verbrauch
+  - Meldet sich, wenn das Auto nicht rechtzeitig voll wird, bei Störungen von Wallbox und Stromzähler, wenn ein Gerät ungewöhnlich lange läuft und wenn Gerätecheck, Anlagencheck, Auto-Check oder Abschlag-Check anschlagen; auf Wunsch auch bei ungewöhnlich hohem Verbrauch
   - Jedes Thema hat einen Schalter, jede Meldung kommt nur einmal
   - Nur zwischen den eingestellten Uhrzeiten; was sonst anfällt, kommt am Morgen in einer Nachricht, Auto und Störungen auf Wunsch auch nachts
   - Antippen öffnet die passende Stelle im Panel

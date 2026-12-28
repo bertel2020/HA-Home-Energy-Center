@@ -33,6 +33,7 @@ from .charges import ChargesMixin
 from .house import HouseMixin
 from .load import LoadMixin
 from .. import notes
+from .carcheck import CarCheckMixin
 from .report import ReportMixin
 from .plan import PlanMixin
 from .wallbox import WallboxMixin
@@ -67,6 +68,7 @@ CAR_SCHED_DEFAULTS: dict[str, Any] = {
     # Dry run beside another control: the Energy Center works out and logs what it would do, but
     # switches nothing. dry_stats: since when, and how long it agreed with the wallbox.
     "dry_run": False, "dry_stats": None,
+    "carcheck": {},  # Car check: how much worse the consumption ("drive") or the battery ("batt") was when called all right, in %
     "plug": None,  # PlugCounter: energy charged since the car was plugged in
 }
 
@@ -82,6 +84,9 @@ def init_car_state(unit: Any, hass: Any, suffix: str = "") -> None:
     unit._sessions_store = Store(hass, 1, f"{DOMAIN}.ev_sessions{suffix}")
     unit.sessions = SessionTracker()
     unit.plug_log = PlugLog()
+    unit.drives = []  # the drives of two years, for the car check
+    unit._carcheck = None  # (what it was made of, the car check)
+    unit._carcheck_failed = False
     unit._plug_seen = None  # connected at the last update (memory only)
     unit._sched_hour = None  # hour of that write
     unit._sched_wrote = None  # monotonic time of the last own write: a wallbox may report it late
@@ -180,6 +185,8 @@ async def async_load_car(unit: Any, stored: Any) -> None:
     if isinstance(done, dict):
         unit.sessions = SessionTracker(done.get("sessions"), done.get("current"))
         unit.plug_log = PlugLog(done.get("plug"))
+    # The drives learned before they were kept for longer.
+    unit.drives = list((done.get("drives") if isinstance(done, dict) else None) or unit.sched.get("cons") or [])
 
 
 class BoxConf(Mapping[str, Any]):
@@ -242,7 +249,7 @@ def _forward(name: str) -> property:
     return property(get, put, doc=f"The coordinator's {name}.")
 
 
-class Wallbox(BaseMixin, CarMixin, ChargesMixin, PlanMixin, WallboxMixin, LoadMixin):
+class Wallbox(BaseMixin, CarMixin, CarCheckMixin, ChargesMixin, PlanMixin, WallboxMixin, LoadMixin):
     """A further wallbox and its car (the first one is the coordinator itself)."""
 
     # How the devices see this wallbox's car (the house's allocation asks every wallbox).

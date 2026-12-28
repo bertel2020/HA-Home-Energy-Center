@@ -217,6 +217,7 @@ const KINDS = {
   sensor: (id) => id.startsWith("sensor.") && !own(id),
   // Outside temperature: a weather entity (with its forecast) or a temperature sensor.
   odo: (id, st) => id.startsWith("sensor.") && !own(id) && (["km", "mi"].includes(unitOf(st)) || st.attributes.device_class === "distance"),
+  health: (id, st) => id.startsWith("sensor.") && !own(id) && unitOf(st) === "%",
   temp: (id, st) => id.startsWith("weather.") || (id.startsWith("sensor.") && !own(id) && (["°C", "°F"].includes(unitOf(st)) || st.attributes.device_class === "temperature")),
   // A battery value from an entity instead of a fixed number (ent: on the number field).
   kwh: (id, st) => setting(id) && ["wh", "kwh", "mwh"].includes(unitOf(st).replace(/\s/g, "").toLowerCase()),
@@ -341,7 +342,7 @@ export const SECTIONS = [
     { id: "power", grp: "box", ui: "bolt", start: true, keys: ["ev_power", "ev_energy", "ev_mode_entity", "ev_max_kw", "ev_min_pv_kw"] },
     { id: "connected", grp: "box", ui: "plug", keys: ["ev_connected"] },
     { id: "car_soc", grp: "car", ui: "car", keys: ["ev_soc", "ev_soc_more", "ev_car_plugged", "ev_refresh", "ev_soc_warn"] },
-    { id: "car_batt", grp: "car", ui: "battery", keys: ["ev_capacity", "ev_consumption", "ev_odometer", "ev_cold_sensor"], sub: "ev_consumption" },
+    { id: "car_batt", grp: "car", ui: "battery", keys: ["ev_capacity", "ev_consumption", "ev_odometer", "ev_health", "ev_cold_sensor"], sub: "ev_consumption" },
     { id: "limit", grp: "car", ui: "target", keys: ["ev_car_limit", "ev_car_limit_write"] },
     { id: "current", grp: "ctl", ui: "sliders", keys: ["ev_current", "ev_min_current", "ev_max_current"] },
     { id: "startstop", grp: "ctl", ui: "power", keys: ["ev_enable", "ev_disable", "ev_enabled_state", "ev_start_delay", "ev_stop_delay"] },
@@ -386,6 +387,7 @@ export const SECTIONS = [
     { k: "ev_min_pv_kw", t: "num", unit: "kW", min: 0.5, max: 50, step: 0.1, def: 1.4, when: "ev_power", unless: "ev_current", help: true },
     { k: "ev_consumption", t: "num", unit: "kWh/100 km", min: 5, max: 50, step: 0.5, def: 20, when: "ev_power", help: true, ent: "sensor" },
     { k: "ev_odometer", kind: "odo", when: "ev_power", help: true },
+    { k: "ev_health", kind: "health", when: "ev_power", help: true },
     { k: "ev_cold_sensor", t: "bool", when: "ev_weather", also: "ev_power", help: true },
     { k: "ev_calendar", kind: "calendar", when: "ev_power", help: true },
     { k: "ev_notify", kind: "notify", when: "ev_power", help: true },
@@ -466,7 +468,7 @@ export const SECTIONS = [
   ] },
 ];
 // What is told on the phone, each with a switch: symbol, and whether it is on without a choice (as in push.py).
-const TOPICS = { car: ["car", true], fault: ["warn", true], away: ["bag", true], run: ["power", true], more: ["gauge", true], less: ["sun", true], pay: ["card", true], use: ["balance", false] };
+const TOPICS = { car: ["car", true], fault: ["warn", true], away: ["bag", true], run: ["power", true], more: ["gauge", true], less: ["sun", true], carcheck: ["road", true], pay: ["card", true], use: ["balance", false] };
 // The sections with a page; the others stand on the page of the one they go into.
 const CARDS = SECTIONS.filter((s) => !s.into);
 // The pages behind the gear: address, and the group each stands in. "integration" is only a link.
@@ -917,7 +919,7 @@ export class SettingsView {
   _pushTopics() {
     const t = this.t, d = this.draft;
     if (!d.push_notify?.length) return "";
-    const has = { car: d.ev_power, run: d.consumers?.length, more: d.consumers?.length, less: d.pv_power?.length || d.battery_soc || d.balcony_soc };
+    const has = { car: d.ev_power, carcheck: d.ev_power, run: d.consumers?.length, more: d.consumers?.length, less: d.pv_power?.length || d.battery_soc || d.balcony_soc };
     return Object.entries(TOPICS).filter(([k]) => !(k in has) || has[k]).map(([k, [icon]]) => {
       const sub = k === "fault" && ![d.ev_fault, ...(d.wb_list || []).map((id) => d[wbKey(id, "ev_fault")])].some(Boolean) ? "set.push.faultMeter" : `set.push.${k}.sub`;
       return `<div class="st-auto" style="--c:var(--accent)">${this.v2 ? uiIcon(icon, 18) : ""}<span id="pu-${k}">${esc(t(`set.push.${k}`))}<small>${esc(t(sub))}</small></span><button type="button" class="sw" role="switch" aria-checked="${this._topicOn(k)}" data-topic="${k}" aria-labelledby="pu-${k}"><i></i></button></div>`;

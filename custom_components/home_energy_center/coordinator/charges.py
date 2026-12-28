@@ -114,7 +114,7 @@ class ChargesMixin:
             self._sessions_saved = mono
 
     def _session_data(self) -> dict[str, Any]:
-        return {**self.sessions.store(), "plug": self.plug_log.data}
+        return {**self.sessions.store(), "plug": self.plug_log.data, "drives": self.drives}
 
     def _session_tags(self) -> dict[str, Any]:
         """How the car charges now and the outside temperature, kept with the session for the history.

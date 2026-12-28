@@ -2636,6 +2636,7 @@ async def test_consumption_learned_from_the_own_drives(fixed_time, hass: HomeAss
     coordinator._soc_reading = Reading(52, now + timedelta(minutes=1), "sensor.car_soc")
     coordinator._learn_consumption()
     s = coordinator.sched["cons"][-1]
+    assert coordinator.drives == [s]  # kept for the car check too
     assert s["km"] == 150 and s["per100"] == round(28 / 100 * 94.9 / 150 * 100, 1)
     assert coordinator.sched["left"] is None and not coordinator._back
     # Three drives: the learned value replaces the fixed number.

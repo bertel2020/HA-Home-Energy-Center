@@ -13,12 +13,12 @@ from datetime import datetime, timedelta, tzinfo
 from typing import Any
 
 # The topics in the panel's order, and whether each is on without a choice.
-TOPICS = {"car": True, "fault": True, "run": True, "more": True, "less": True, "pay": True, "away": True, "use": False}
+TOPICS = {"car": True, "fault": True, "run": True, "more": True, "less": True, "carcheck": True, "pay": True, "away": True, "use": False}
 URGENT = {"car", "fault", "away"}  # may come at night too, if the user wants
 DEFAULT_FROM, DEFAULT_TO = 8, 21
 
 # Something is over once it was away this long: a contact that flickers is no new fault.
-REARM = {"fault": timedelta(minutes=30), "run": timedelta(hours=2), "more": timedelta(0), "less": timedelta(0)}
+REARM = {"fault": timedelta(minutes=30), "run": timedelta(hours=2), "more": timedelta(0), "less": timedelta(0), "carcheck": timedelta(0)}
 FAULT_FOR = timedelta(minutes=5)
 METER_FOR = timedelta(minutes=15)
 

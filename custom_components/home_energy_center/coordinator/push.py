@@ -12,7 +12,7 @@ from homeassistant.util import dt as dt_util
 
 from ..clocktime import async_twelve_hours, clock
 from ..const import (
-    CONF_CONSUMERS, CONF_EV_FAULT, CONF_GRID_POWER, CONF_PUSH_FROM, CONF_PUSH_NIGHT, CONF_PUSH_NOTIFY, CONF_PUSH_OFF, CONF_PUSH_ON,
+    CONF_CONSUMERS, CONF_EV_FAULT, CONF_EV_POWER, CONF_GRID_POWER, CONF_PUSH_FROM, CONF_PUSH_NIGHT, CONF_PUSH_NOTIFY, CONF_PUSH_OFF, CONF_PUSH_ON,
     CONF_PUSH_TO, DOMAIN,
 )
 from ..devicecheck import SETTLED_PCT
@@ -64,6 +64,12 @@ FALLBACK = {
     "push_less_store_good_line": "{name} holds {pct} % less than in the last good year.",
     "push_less_roof_line": "{name} yields {pct} % less than a year ago.",
     "push_less_roof_good_line": "{name} yields {pct} % less than in the last good year.",
+    "push_car_drive_title": "{name} uses more",
+    "push_car_drive": "{pct} % more per 100 km than a year ago, for weeks now. The cold is already taken out.",
+    "push_car_drive_line": "{name} uses {pct} % more than a year ago.",
+    "push_car_batt_title": "{name}: the battery probably holds less",
+    "push_car_batt": "The same charge level takes {pct} % less electricity than a year ago.",
+    "push_car_batt_line": "{name}: the battery probably holds {pct} % less than a year ago.",
     "push_pay_title": "Your monthly payment is not enough",
     "push_pay": "About {eur} to pay later by {end}. You can still adjust the payment.",
     "push_use_title": "Unusually high consumption",
@@ -145,7 +151,8 @@ class PushMixin:
         consumers = [{"id": e, "name": self.label_of(e), "w": inp.consumers.get(e) if inp else None} for e in self.conf.get(CONF_CONSUMERS, [])]
         history = {"anomalies": self._history[2].get("anomalies")} if self._history else None
         used = None
-        for tip in recommendations({"consumers": consumers}, history, None, self.devices_high(), self.prepay_short(), plant=self.plant_low()):
+        for tip in recommendations({"consumers": consumers}, history, None, self.devices_high(), self.prepay_short(), plant=self.plant_low(),
+                                   cars=[x for b in self.boxes for x in b.car_odd()]):
             p = tip["p"]
             if tip["id"] == "long_run" and p["id"] == odd.get("id"):
                 continue  # told as what runs in the empty house
@@ -155,6 +162,8 @@ class PushMixin:
                 out.append(News(f"more:{p['id']}", "more", f"{BASE}/geraetecheck", p))
             elif tip["id"] == "plant_less":
                 out.append(News(f"less:{p['id']}", "less", f"{BASE}/anlagencheck", p))
+            elif tip["id"] == "car_odd":
+                out.append(News(f"carcheck:{p['box'] or 'ev'}:{p['kind']}", "car_odd", f"{BASE}/auto-check", p))
             elif tip["id"] == "prepay":
                 out.append(News(f"pay:{p['end']}", "pay", f"{BASE}/abschlag", p))
             elif tip["id"] in ("usage_high", "base_high") and (used is None or tip["id"] == "usage_high"):
@@ -172,6 +181,13 @@ class PushMixin:
                 return False
             st = self._state(box.conf[CONF_EV_FAULT])
             return st is None or st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN) or box.wallbox_fault() is not None
+        if topic == "carcheck":
+            bid, _, kind = rest.partition(":")
+            box = next((b for b in self.boxes if (b.box_id or "ev") == bid), None)
+            if box is None or not box.conf.get(CONF_EV_POWER):
+                return False
+            part = box.car_check()[kind]
+            return part is None or part["state"] != "ok"
         if topic == "less":
             return self._plant_rows is None or any(x["id"] == rest and (x["since"] or x["state"] in ("few", "held")) for x in self._plant_rows)
         if rest not in self.conf.get(CONF_CONSUMERS, []):
@@ -331,6 +347,9 @@ class _Words:
             what, pct = "store" if p["kind"] == "store" else "roof", self._num(p["pct"])
             good = "_good" if p["back"] > 1 else ""  # compared with an older year, as the panel says it
             return text(f"push_less_{what}_title", name=p["name"]), text(f"push_less{good}", pct=pct), text(f"push_less_{what}{good}_line", name=p["name"], pct=pct)
+        elif n.text == "car_odd":
+            values = {"name": p["name"], "pct": self._num(p["pct"])}
+            return tuple(text(f"push_car_{p['kind']}{x}", **values) for x in ("_title", "", "_line"))
         elif n.text == "pay":
             title = text("push_pay_title")
             message = text("push_pay", eur=self._eur(p["eur"], 10), end=day_name(date.fromisoformat(p["end"]), self._lang))

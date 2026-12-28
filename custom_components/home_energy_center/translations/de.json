@@ -479,6 +479,24 @@
     "push_less_roof_good_line": {
       "message": "{name} bringt {pct} % weniger als im letzten guten Jahr."
     },
+    "push_car_drive_title": {
+      "message": "{name} verbraucht mehr"
+    },
+    "push_car_drive": {
+      "message": "{pct} % mehr je 100 km als vor einem Jahr, und das seit Wochen. Die Temperatur ist schon herausgerechnet."
+    },
+    "push_car_drive_line": {
+      "message": "{name} verbraucht {pct} % mehr als vor einem Jahr."
+    },
+    "push_car_batt_title": {
+      "message": "{name}: Der Akku fasst wohl weniger"
+    },
+    "push_car_batt": {
+      "message": "Für denselben Ladestand reichen {pct} % weniger Strom als vor einem Jahr."
+    },
+    "push_car_batt_line": {
+      "message": "{name}: Der Akku fasst wohl {pct} % weniger als vor einem Jahr."
+    },
     "push_pay_title": {
       "message": "Dein Abschlag reicht nicht"
     },

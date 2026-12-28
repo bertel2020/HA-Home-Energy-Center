@@ -5,9 +5,9 @@
 // plan, notes) comes from carplan.js.
 const q = new URL(import.meta.url).search;
 const mod = (f) => import(new URL(`./${f}${q}`, import.meta.url));
-const [{ esc, uiIcon, info }, { t, clock, when: whenText }, { icon: tileIcon },
+const [{ esc, uiIcon, info }, { t, clock, when: whenText }, { icon: tileIcon }, { carCheckPage, carCheckWords },
   { model, statusParts, choiceOpts, chargerNote, autoNote, departures, carBar, blindBar, liveNow, srcBar, planRows, freeRows, planHover, planAria, noSunText, barCtl, history: carHistory, ctShort, ct, pct, share, MODE_ICON }] =
-  await Promise.all([mod("ui.js"), mod("i18n.js"), mod("tile-map.js"), mod("carplan.js")]);
+  await Promise.all([mod("ui.js"), mod("i18n.js"), mod("tile-map.js"), mod("carcheck-v2.js"), mod("carplan.js")]);
 
 const up = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -239,18 +239,20 @@ function figures(P, m) {
   return { value: "", cmp: null };
 }
 
-// The two rows a phone shows instead of the charges and the log, each with its latest in short.
-function moreRows(P, ev, sc) {
+// The car check, and on a phone the charges and the log, each with its latest in short.
+function moreRows(P, ev, sc, wide) {
   const row = (k, icon, title, sub) => `<button type="button" class="vlr" data-x="vsub-${k}">${uiIcon(icon, 20)}<span><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>${uiIcon("chev", 18)}</button>`;
+  const check = row("check", "car", t("cc.title"), carCheckWords(P));
+  if (wide) return `<section class="vc vlrs all">${check}</section>`;
   const mo = ev.sessions?.months?.[0], last = P._schedLog(sc.log, "rows")?.[0];
   const month = mo?.n ? t("cv.evlSub", { month: new Date(`${mo.month}-15T12:00:00Z`).toLocaleDateString(P._lang, { month: "long", timeZone: "UTC" }), n: mo.n, kwh: P._kwh(mo.kwh, 0), cost: mo.cost_eur != null ? P._money(mo.cost_eur) : "" }) : "";
-  return `<section class="vc vlrs">${ev.sessions ? row("evl", "list", t("evl.title"), month) : ""}${row("log", "history", t("x.tab.log"), last ? t("cv.logLast", { x: last.main }) : "")}</section>`;
+  return `<section class="vc vlrs">${ev.sessions ? row("evl", "list", t("evl.title"), month) : ""}${row("log", "history", t("x.tab.log"), last ? t("cv.logLast", { x: last.main }) : "")}${check}</section>`;
 }
 
 // Whether the page has the room for two columns; then the charges stand below them as ever.
 export const carWide = (P) => (P.shadowRoot?.getElementById("carx")?.clientWidth || 0) >= 820;
-// The page within the car's page: its settings, and on a phone the charges or the log.
-export const carSub = (P) => (P._xTab === "set" ? "set" : ["evl", "log"].includes(P._xTab) && !carWide(P) ? P._xTab : "");
+// The page within the car's page: its settings, the car check, and on a phone the charges or the log.
+export const carSub = (P) => (["set", "check"].includes(P._xTab) ? P._xTab : ["evl", "log"].includes(P._xTab) && !carWide(P) ? P._xTab : "");
 
 export function renderCarV2(P, ev, sc) {
   const m = model(P, ev, sc), { nx, plan, p } = m, set = sc.settings || {};
@@ -259,6 +261,7 @@ export function renderCarV2(P, ev, sc) {
   const name = other ? t("x.other.name") : ev.name;
   const ico = `<span class="cico" style="--c:var(--ev)">${tileIcon("car")}</span>`;
   // The settings are a page of their own, opened from the car's head and closed the same way.
+  if (sub === "check") return `<div class="vsubh cc"><button type="button" class="vback" data-x="vset-0">${uiIcon("chev", 18)}<span>${esc(t("tab.car"))}</span></button><h3 class="sr">${esc(t("cc.title"))}</h3></div>${carCheckPage(P)}`;
   if (sub && sub !== "set") {
     return `<div class="vsubh"><button type="button" class="vback" data-x="vset-0">${uiIcon("chev", 18)}<span>${esc(t("tab.car"))}</span></button></div>`
       + (sub === "log" ? `<section class="vc vlogc"><h3>${esc(t("x.tab.log"))}</h3>${carHistory(P, ev, sc, m, true)}</section>` : "");
@@ -346,7 +349,7 @@ export function renderCarV2(P, ev, sc) {
     card += `<div class="vweek"><h4>${esc(t("cv.deps"))}</h4>${departures(P, ev, sc, m, true, { edit: P._cvs !== "dep" })}</div>`;
   } else if (more) card += `<div class="vfold"><button type="button" class="vrow" data-x="vmore" aria-expanded="${!!P._moreOpen}" aria-controls="vdet"><span class="l">${esc(t("cv.details"))}</span>${uiIcon("chev", 18)}</button><div id="vdet"${P._moreOpen ? "" : " hidden"}>${P._moreOpen ? more : ""}</div></div>`;
   if (card) html += `<section class="vc vplan${wide ? " col" : ""}">${card}</section>`;
-  if (!wide) html += moreRows(P, ev, sc);
+  html += moreRows(P, ev, sc, wide);
   return `<div class="vgrid${wide ? " wide" : ""}">${html}</div>`;
 }
 
@@ -456,7 +459,7 @@ button.vgoal{margin:0 -8px -4px 0;cursor:pointer}button.vgoal:hover{background:v
 .vweek{margin-top:24px;padding-top:14px;border-top:1px solid var(--rule)}.vplan>.vweek:first-child{margin-top:0;padding-top:0;border-top:0}.vweek>h4{margin:0;font-size:14px;font-weight:600}.vweek .xdeps{margin:0;padding:10px 0 0;border:0}
 :is(.vweek,.cvs) .xdeps .qh{justify-content:flex-start;margin:6px 0 0}:is(.vweek,.cvs) .xdeps .qh h4{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 :is(.vweek,.cvs) .xdsw{justify-content:space-between;width:100%;min-height:48px;margin:0;padding:0;font-size:14px;color:var(--ink)}:is(.vweek,.cvs) .xdsw:hover:not(:disabled){background:none}:is(.vweek,.cvs) .rest{margin:8px 0 0;font-size:13px}
-.vlrs{padding:0 16px}.vlr{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 0;border:0;border-top:1px solid var(--rule);background:none;color:var(--ink);font-family:var(--sans);text-align:left;cursor:pointer}.vlr:first-child{border-top:0}
+.vlrs{padding:0 16px}.vlrs.all{grid-column:1/-1}.vlr{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 0;border:0;border-top:1px solid var(--rule);background:none;color:var(--ink);font-family:var(--sans);text-align:left;cursor:pointer}.vlr:first-child{border-top:0}
 .vlr>svg{flex:none;color:var(--mute)}.vlr>span{flex:1;min-width:0;display:grid}.vlr b{font-size:14px;font-weight:600}.vlr small{overflow:hidden;font-size:12px;color:var(--mute);text-overflow:ellipsis;white-space:nowrap}
 #car.v .xbfine{flex-wrap:wrap;margin-inline:0}@media (pointer:coarse){#car.v .xbfine :is(.xstep button,.seg button){min-width:44px;height:44px}}#car.v .xohint button{min-height:44px;border-radius:12px}#car.v .xbf{flex-wrap:wrap;max-width:100%}
 /* A setting of the car: a sheet from below on a phone, a small window on a wide screen. */

@@ -162,6 +162,8 @@ class SessionTracker:
             done["other"] = True
         if cur.get("eta_kwh"):  # the charging loss measured during it, in %
             done["loss"] = round((1 - cur["eta_w"] / cur["eta_kwh"]) * 100)
+        if cur.get("pct_kwh"):  # the rise the car reported and the wallbox's kWh for it: true at any capacity set
+            done["pct"], done["pct_kwh"] = _r(cur["pct"], 1), _r(cur["pct_kwh"], 2)
         if cur.get("modes"):  # the way most of it was charged
             done["mode"] = max(cur["modes"].items(), key=lambda x: x[1])[0]
         if cur.get("temp_kwh"):
@@ -183,7 +185,7 @@ def saved(s: dict[str, Any]) -> float | None:
 def summary(s: dict[str, Any]) -> dict[str, Any]:
     """A session for the panel: shares and price per kWh added, the hours left out."""
     kwh = s["kwh"] or 0.0
-    s = {k: v for k, v in s.items() if k not in ("slots", "modes", "temp_sum", "temp_kwh")}
+    s = {k: v for k, v in s.items() if k not in ("slots", "modes", "temp_sum", "temp_kwh", "pct", "pct_kwh")}
     return {**s, "pv_share": round((s["pv_kwh"] + s.get("bat_kwh", 0)) / kwh, 3) if kwh else 0.0,
             "ct_kwh": round(s["cost_eur"] / kwh * 100, 1) if kwh else None,
             **({} if s.get("now_eur") is None else {"gain_eur": saved(s)})}

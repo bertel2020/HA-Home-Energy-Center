@@ -479,6 +479,24 @@
     "push_less_roof_good_line": {
       "message": "{name} yields {pct} % less than in the last good year."
     },
+    "push_car_drive_title": {
+      "message": "{name} uses more"
+    },
+    "push_car_drive": {
+      "message": "{pct} % more per 100 km than a year ago, for weeks now. The cold is already taken out."
+    },
+    "push_car_drive_line": {
+      "message": "{name} uses {pct} % more than a year ago."
+    },
+    "push_car_batt_title": {
+      "message": "{name}: the battery probably holds less"
+    },
+    "push_car_batt": {
+      "message": "The same charge level takes {pct} % less electricity than a year ago."
+    },
+    "push_car_batt_line": {
+      "message": "{name}: the battery probably holds {pct} % less than a year ago."
+    },
     "push_pay_title": {
       "message": "Your monthly payment is not enough"
     },

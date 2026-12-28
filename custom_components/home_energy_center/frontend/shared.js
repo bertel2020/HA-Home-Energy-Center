@@ -12,7 +12,7 @@ const AP_COLOR = { ready: "mute", planned: "dev", starting: "dev", due: "warnc",
 export { AP_COLOR };
 
 // Recommendations that report something unusual: they go to the notices, not to the tips.
-export const ANOMALY = new Set(["long_run", "base_high", "usage_high", "device_more", "plant_less", "prepay"]);
+export const ANOMALY = new Set(["long_run", "base_high", "usage_high", "device_more", "plant_less", "car_odd", "prepay"]);
 
 // The wallbox's charge modes, by their name in the language of the page.
 const MODES = ["off", "pv", "minpv", "smart", "now"];

@@ -44,7 +44,8 @@ def best_window(hours: list[dict[str, Any]]) -> dict[str, Any] | None:
 
 def recommendations(payload: dict[str, Any], history: dict[str, Any] | None, balance: dict[str, Any] | None,
                     devices: list[dict[str, Any]] | None = None, prepay: dict[str, Any] | None = None,
-                    away: bool = False, plant: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+                    away: bool = False, plant: list[dict[str, Any]] | None = None,
+                    cars: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     """All tips that apply right now, most useful first."""
     tips: list[dict[str, Any]] = []
     hours = (history or {}).get("hours") or []
@@ -121,6 +122,10 @@ def recommendations(payload: dict[str, Any], history: dict[str, Any] | None, bal
     # A storage that holds less, or a roof that yields less, than a year ago (plantcheck.py).
     for x in plant or []:
         tip("plant_less", "warnc", 3, id=x["id"], kind=x["kind"], name=x["name"], sym=x["sym"], pct=-x["pct"], back=x.get("back", 1))
+
+    # A car that uses more, or whose battery holds less, than a year ago (carcheck.py).
+    for x in cars or []:
+        tip("car_odd", "warnc", 3, **x)
 
     # The monthly payment will not cover the year up to the bill (prepay.py).
     if prepay:

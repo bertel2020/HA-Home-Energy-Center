@@ -12,6 +12,7 @@ const { PAGE_SEG } = await import(new URL(`./tiles-pages.js${q}`, import.meta.ur
 // What a tile opens: the tab, the sections shown of it, and where it is set up.
 const DETAILS = {
   car: { tab: "auto", title: () => t("tab.car"), set: "car" },
+  carcheck: { tab: "auto", xtab: "check", title: () => t("tab.car"), set: "car" },
   plan: { tab: "planen", only: ["tips", "next", "ahead"], title: () => t("ahead.title"), set: "forecast" },
   apl: { tab: "planen", only: ["apl"], title: () => t("ap.title"), set: "appliances" },
   bat: { tab: "planen", only: ["bat"], title: (P) => P._storeName("bat"), set: "sun" },
@@ -28,7 +29,7 @@ const DETAILS = {
 const FIRST = { planen: "plan", auto: "car", bilanz: "bilanz" };
 // The address of each detail. /planen, /auto and /bilanz are the tabs' own; the others exist for the
 // tile view only, the tab view shows their tab instead.
-const PATH = { car: "auto", plan: "planen", apl: "geraete", bat: "akku", bal: "solarbank", bilanz: "bilanz", tariff: "tarif", devices: "geraetecheck", plant: "anlagencheck", review: "jahresrueckblick", whatif: "was-waere-wenn", prepay: "abschlag" };
+const PATH = { car: "auto", carcheck: "auto-check", plan: "planen", apl: "geraete", bat: "akku", bal: "solarbank", bilanz: "bilanz", tariff: "tarif", devices: "geraetecheck", plant: "anlagencheck", review: "jahresrueckblick", whatif: "was-waere-wenn", prepay: "abschlag" };
 // A further storage has a detail of its own, "bal~bk2" at /solarbank-bk2, named after it.
 const detail = (key) => DETAILS[key] || (/^ba[tl]~/.test(key || "") ? { ...DETAILS[key.slice(0, 3)], only: [key], title: (P) => P._storeName(key) } : undefined);
 const pathOf = (key) => PATH[key] || `${PATH[key.slice(0, 3)]}-${key.slice(4)}`;
@@ -94,11 +95,14 @@ export const tilesDrawer = (Base) => class extends Base {
     this._seg = seg;
     this._pgAddr(seg);
     const k = keyOf(seg);
+    // The car check is a page within the car's, with an address of its own.
+    if (detail(k)?.xtab && this._v2) this._xTab = detail(k).xtab;
+    else if (this._xTab === "check") this._xTab = "plan";
     if (seg === "bilanz" && this._v2 && !this._tiles()) this._bview = "balance";
     if (!k || (!this._tiles() && FIRST[seg])) return;
     this._dkey = k;
     if (detail(k).bview) this._bview = detail(k).bview;
-    if (this._tiles() || (this._v2 && detail(k).bview)) return;
+    if (this._tiles() || (this._v2 && (detail(k).bview || detail(k).xtab))) return;
     // Tab view: the tab's own address, scrolled to the part once it is drawn.
     this._dwScroll = detail(k).only?.[0] || null;
     this._dwAddr(detail(k).tab);

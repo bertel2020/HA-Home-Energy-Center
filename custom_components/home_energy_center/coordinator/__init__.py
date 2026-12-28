@@ -52,6 +52,7 @@ from .balcony import BalconyMixin
 from .base import BaseMixin
 from .box import BOX_TRACKED, Wallbox, async_load_car, car_sched, init_car_state, load_car_sched
 from .car import CarMixin
+from .carcheck import CarCheckMixin
 from .cheap import CheapMixin
 from .charges import ChargesMixin
 from .common import _LOGGER
@@ -83,6 +84,7 @@ SHED_EVERY_S = 10
 class HomeEnergyCenterCoordinator(
     BaseMixin,
     CarMixin,
+    CarCheckMixin,
     ChargesMixin,
     PlanMixin,
     WallboxMixin,
