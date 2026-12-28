@@ -17,7 +17,7 @@ export function balanceBox(P, box, html, plain = false) {
 }
 
 /** A card that only says something ("no data", "computing"); the comparison stays within reach. */
-export const balancePlain = (P, html) => `<div class="bgrid"><section class="card">${html}</section><section class="card brows"><ul>${reviewRow(P)}${plantRow(P)}${deviceRow(P)}${prepayRow(P)}${tariffRow(P)}</ul></section></div>`;
+export const balancePlain = (P, html) => `<div class="bgrid"><section class="card">${html}</section><section class="card brows"><ul>${reviewRow(P)}${plantRow(P)}${whatifRow(P)}${deviceRow(P)}${prepayRow(P)}${tariffRow(P)}</ul></section></div>`;
 
 /** The share of own power as a bar. own: 0 to 1; mix: what came from the sun and the battery. */
 export function shareBar(P, own, mix) {
@@ -36,7 +36,7 @@ export function balanceCards(P, { title, sub = [], tools, own, mix, auto = "", u
   return `<div class="bgrid"><section class="card bmain"><div class="chead"><div class="cttl"><h3>${esc(hold(title))}</h3>${sub.length ? `<p class="csub">${esc(sub.join(" · "))}</p>` : ""}</div><span class="btools">${tools}</span></div>`
     + shareBar(P, own, mix) + (chart ? `<p class="bcap">${esc(t(unit === "year" ? "yrs.chart" : `bal.per.${unit}`))}</p>${chart}` : "") + auto + foot + "</section>"
     + `<div class="bcol"><section class="card brows"><ul${label ? ` aria-label="${esc(label)}"` : ""}>${rows}</ul>${note}</section>`
-    + `<section class="card brows"><ul>${reviewRow(P)}${plantRow(P)}${deviceRow(P)}${prepayRow(P)}${tariffRow(P)}</ul></section></div></div>`;
+    + `<section class="card brows"><ul>${reviewRow(P)}${plantRow(P)}${whatifRow(P)}${deviceRow(P)}${prepayRow(P)}${tariffRow(P)}</ul></section></div></div>`;
 }
 
 function row({ ic, c, n, sub = "", v = "", d = "", open = "", to = "", more = "" }) {
@@ -88,6 +88,12 @@ export function deviceRow(P) {
 export function prepayRow(P) {
   if (P._pp && !P._pp.available) return "";
   return row({ ic: "card", c: P._pp?.result?.kind === "more" ? "warnc" : "accent", n: t("pp.title"), sub: P._ppWords?.() || "", to: "prepay" });
+}
+
+/** The way to "what if": beside a year and all years only, the list is long enough beside a day or a month. */
+export function whatifRow(P) {
+  if (!["year", "all"].includes(P._per) || !P._data?.sources?.pv?.length || P._ww?.data?.available === false) return "";
+  return row({ ic: "bat", c: "bat", n: t("ww.title"), sub: t(P._data.sources.battery ? "ww.row" : "ww.rowA"), to: "whatif" });
 }
 
 /** The way to the tariff comparison, with its answer as far as there is one. */
