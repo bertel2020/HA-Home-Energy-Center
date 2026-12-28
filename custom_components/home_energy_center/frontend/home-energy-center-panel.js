@@ -714,13 +714,14 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     // /home-energy-center/fluss: the overview without navigation, for wall tablets.
     this._kioskRoute = seg === "fluss";
     this._syncKiosk();
-    // .../ampel, from the message about cheap electricity: the overview with the energy light's window open.
-    if (seg === "ampel" && route.prefix) {
-      this._wantLight = Date.now();
+    // From a message on the phone, the overview with a window open: .../ampel the energy light's, .../glocke the notices,
+    // .../geraet/<power sensor> a device's.
+    if ((seg === "ampel" || seg === "glocke" || (seg === "geraet" && page)) && route.prefix) {
+      this._want = { k: seg, id: decodeURIComponent(page), at: Date.now() };
       history.replaceState(null, "", route.prefix);
       window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: true } }));
     }
-    if (!known.includes(tab)) { this._dwSeg(""); this._setTab(""); if (this._wantLight) this._update(); return; }
+    if (!known.includes(tab)) { this._dwSeg(""); this._setTab(""); if (this._want) this._update(); return; }
     // Only a new address picks the detail (Back, Forward, a link): HA hands the same route on again.
     const moved = seg !== this._seg, same = tab === this._tab && this._tabShown;
     if (moved) this._dwSeg(seg);
@@ -1849,7 +1850,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     }
     const d = this._data;
     if (!d) { this._showMsg(t("msg.wait.title"), esc(t("msg.wait.text"))); return; }
-    if (this._wantLight && d.light?.color) { const fresh = Date.now() - this._wantLight < 30000; this._wantLight = 0; if (fresh && this._v2 && tab === "") requestAnimationFrame(() => this._openSheet("light")); }
+    if (this._want && d.loaded !== false && (this._want.k !== "ampel" || d.light?.color)) { const w = this._want; this._want = null; if (Date.now() - w.at < 30000 && tab === "") requestAnimationFrame(() => this._openWanted(w)); }
     if (d.loaded === false) {
       this._showMsg(t("msg.reload.title"), esc(t("msg.reload.text")));
       return;
@@ -2242,6 +2243,13 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
     this.shadowRoot.querySelector(".sheet [data-act=close]")?.focus({ preventScroll: true });
   }
 
+  // The window a message on the phone is about.
+  _openWanted({ k, id }) {
+    if (k === "glocke") { this._notices(true); return; }
+    const key = k === "ampel" ? "light" : this._stationBy((s) => s.id === id)?.k || `dev:${id}`;
+    if (this._v2 || !/^(light|dev:)/.test(key)) this._openSheet(key);
+  }
+
   // Home Assistant's dialog opens behind the sheet, so the sheet closes first. On a phone its history entry has
   // to be gone before the dialog adds its own, or going back would close the dialog at once.
   _moreInfo(entityId) {
@@ -2366,7 +2374,7 @@ class HomeEnergyCenterPanel extends tilesDrawer(tilesHome(shared(HTMLElement))) 
       if (tab === "auto" && !d?.ev) continue;
       out.push({ group: "pages", label: t(name), icon: uiIcon(ic, 17), run: () => this._go(tab) });
     }
-    for (const id of this._settings.pages) out.push({ group: "pages", label: pageName(t, id), keys: ["sun", "loads", "forecast", "archive", "voice"].includes(id) ? [t(`set.find.${id}`)] : [], sub: t("settings"), icon: uiIcon("gear", 17), searchOnly: true, run: () => this._go(SETTINGS_SEG, pageSeg(id)) });
+    for (const id of this._settings.pages) out.push({ group: "pages", label: pageName(t, id), keys: ["sun", "loads", "forecast", "archive", "voice", "notify"].includes(id) ? [t(`set.find.${id}`)] : [], sub: t("settings"), icon: uiIcon("gear", 17), searchOnly: true, run: () => this._go(SETTINGS_SEG, pageSeg(id)) });
     if (this._hist?.forecast?.load_course) out.push({ group: "pages", label: t("lc.title"), sub: t("tab.plan"), keys: [t("lc.row")], icon: uiIcon("gauge", 17), searchOnly: true, run: open(COURSE_KEY) });
     if (this._v2 && d?.light) out.push({ group: "pages", label: t("lt.title"), sub: t("tab.now"), keys: [t("lt.find")], icon: tileIcon("light"), searchOnly: true, run: open("light") });
     if (this._v2 && d?.consumers?.length) out.push({ group: "pages", label: t("dc.title"), sub: t("tab.balance"), keys: [t("dc.find")], icon: tileIcon("plug"), searchOnly: true, run: () => this._go("bilanz", "geraetecheck") });

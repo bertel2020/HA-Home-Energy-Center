@@ -389,8 +389,101 @@
     "cheap_test": {
       "message": "Test: {title}"
     },
+    "push_today": {
+      "message": "today at {time}"
+    },
+    "push_tomorrow": {
+      "message": "tomorrow at {time}"
+    },
+    "push_car": {
+      "message": "The car"
+    },
+    "push_away_title": {
+      "message": "{car} is not plugged in"
+    },
+    "push_away_evening": {
+      "message": "{kwh} kWh are missing for {when}. Plug it in this evening and there is enough time."
+    },
+    "push_away_now": {
+      "message": "{kwh} kWh are missing for {when}. Plug it in soon and there is enough time."
+    },
+    "push_away_late": {
+      "message": "{kwh} kWh are missing for {when}. Plug it in now; there is not enough time for all of it."
+    },
+    "push_short_title": {
+      "message": "{car} will not be ready in time"
+    },
+    "push_short": {
+      "message": "About {kwh} kWh will be missing for {when}."
+    },
+    "push_wallbox": {
+      "message": "The wallbox"
+    },
+    "push_fault_title": {
+      "message": "{wallbox} reports a fault"
+    },
+    "push_fault": {
+      "message": "Have a look at what the wallbox shows."
+    },
+    "push_fault_idle": {
+      "message": "The car is not charging right now. Have a look at what the wallbox shows."
+    },
+    "push_meter_title": {
+      "message": "The electricity meter sends no values"
+    },
+    "push_meter": {
+      "message": "Until it does again, consumption and costs are missing."
+    },
+    "push_run_title": {
+      "message": "{name} has been running for {hours} hours"
+    },
+    "push_run": {
+      "message": "Usually it is about {usual} hours at a time."
+    },
+    "push_run_short": {
+      "message": "Usually it is hardly more than an hour at a time."
+    },
+    "push_more_title": {
+      "message": "{name} uses more"
+    },
+    "push_more_year": {
+      "message": "{pct} % more than a year ago, that is about {eur} a year."
+    },
+    "push_more_before": {
+      "message": "{pct} % more than in the 90 days before, that is about {eur} a year."
+    },
+    "push_more_line": {
+      "message": "{name} uses {pct} % more than before."
+    },
+    "push_pay_title": {
+      "message": "Your monthly payment is not enough"
+    },
+    "push_pay": {
+      "message": "About {eur} to pay later by {end}. You can still adjust the payment."
+    },
+    "push_use_title": {
+      "message": "Unusually high consumption"
+    },
+    "push_use": {
+      "message": "{kwh} kWh so far today, usually about {usual} kWh by this time."
+    },
+    "push_base_title": {
+      "message": "Higher standby load than usual"
+    },
+    "push_base": {
+      "message": "About {w} W at night, usually about {usual} W."
+    },
+    "push_many_title": {
+      "message": "{n} notices from the night"
+    },
+    "push_test_title": {
+      "message": "Test: notices on the phone"
+    },
+    "push_test": {
+      "message": "This is how the notices of the Home Energy Center arrive."
+    },
     "no_report_target": {
-      "message": "No weekly report is set up: choose where it goes under Settings, House & grid."
+      "message": "No weekly report is set up: choose where it goes under Settings, Notifications."
     },
     "report_title": {
       "message": "Home Energy Center: week {start} to {end}"

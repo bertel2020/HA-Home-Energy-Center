@@ -56,6 +56,7 @@ from .charges import ChargesMixin
 from .common import _LOGGER
 from .devices import FIRST_AFTER_S, DeviceCheckMixin
 from .prepay import PrepayMixin
+from .push import PushMixin
 from .heatpump import HeatPumpMixin
 from .house import HouseMixin
 from .load import LoadMixin
@@ -94,6 +95,7 @@ class HomeEnergyCenterCoordinator(
     DailyMixin,
     DeviceCheckMixin,
     PrepayMixin,
+    PushMixin,
     DataUpdateCoordinator[Snapshot],
 ):
     """Recalculate on state changes of mapped entities, never by polling."""
@@ -126,6 +128,7 @@ class HomeEnergyCenterCoordinator(
         self._double_since: dict[tuple[str, str], list[float]] = {}
         self._light_init()
         self._cheap_init()
+        self._push_init()
         self._voice_init()
         self._sustained: dict[str, list[float]] = {}
         self._balance: tuple[Any, dict[str, Any]] | None = None  # (day and hour it counts up to, result)
@@ -166,6 +169,8 @@ class HomeEnergyCenterCoordinator(
             # ({"from", "ap": {"n", "kwh"}, "hp": {"boost", "block"}}), and the Monday of the last one sent.
             "tally": None, "tally_prev": None, "report_sent": None,
             "cheap_sent": None,  # the day of the last message about cheap electricity
+            # Notices on the phone: what was told already ({key: when}), and what waits for the morning (push.py).
+            "push_sent": {}, "push_wait": [],
             # What the automation did per local day ({"2026-12-24": {"charge": {...}, "runs": [...]}}, see daily.py);
             # not "days", which holds the car's departures by date.
             "auto_days": {},
@@ -362,6 +367,7 @@ class HomeEnergyCenterCoordinator(
         self._report()
         self._check_devices()
         self._check_prepay()
+        self._check_push()
         if self.report_due():
             self.hass.async_create_task(self.async_report_tick(), eager_start=True)
         if self.cheap_due():

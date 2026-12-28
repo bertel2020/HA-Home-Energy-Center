@@ -4,6 +4,13 @@
 
 ### Neu
 
+- **Meldungen aufs Handy**
+  - Das Wichtigste aus der Glocke kommt als Nachricht, auch wenn das Panel zu ist, an ein Handy oder mehrere
+  - Meldet sich, wenn das Auto nicht rechtzeitig voll wird, bei Störungen von Wallbox und Stromzähler, wenn ein Gerät ungewöhnlich lange läuft und wenn Gerätecheck oder Abschlag-Check anschlagen; auf Wunsch auch bei ungewöhnlich hohem Verbrauch
+  - Jedes Thema hat einen Schalter, jede Meldung kommt nur einmal
+  - Nur zwischen den eingestellten Uhrzeiten; was sonst anfällt, kommt am Morgen in einer Nachricht, Auto und Störungen auf Wunsch auch nachts
+  - Antippen öffnet die passende Stelle im Panel
+  - Neue Einstellungsseite „Benachrichtigungen“, dort stehen jetzt auch „Wochenbericht“ und „Günstiger Strom“; die Meldungen sind anfangs aus, „Probe senden“ zeigt, ob sie ankommen
 - **V2: Abschlag-Check**
   - Sagt schon vor der Jahresrechnung, ob dein monatlicher Abschlag reicht: Nachzahlung, Guthaben oder „Dein Abschlag passt“, mit Spanne je nach Verbrauch und passendem Abschlag
   - Rechnet mit deinem gemessenen Netzbezug und Grundpreis; für die Monate bis zur Abrechnung zählt der Netzbezug aus dem Vorjahr
@@ -14,7 +21,7 @@
 - **Nachricht „Günstiger Strom“**
   - Meldet sich, wenn Strom gerade günstig ist, mit Uhrzeit und Preis; ist er es erst in der Nacht, kommt der Hinweis am Abend davor
   - Zwei Stufen: nur wenn es günstiger ist als in den letzten 14 Tagen üblich, oder an jedem Tag mit einer guten Zeit; höchstens eine Nachricht am Tag und nur zwischen den eingestellten Uhrzeiten
-  - Einzurichten unter Einstellungen, Haus & Netz, „Günstiger Strom“, mit „Probe senden“; anfangs aus
+  - Einzurichten unter Einstellungen, Benachrichtigungen, „Günstiger Strom“, mit „Probe senden“; anfangs aus
   - Antippen öffnet die Energie-Ampel
 - **V2: Frag dein Haus**
   - Über Assist, den Sprachassistenten von Home Assistant, beantwortet das Haus acht Fragen, zum Beispiel „Wann soll ich die Spülmaschine starten?“, „Wie lange reicht der Akku?“ oder „Was hat der Strom heute gekostet?“
@@ -100,7 +107,7 @@
   - Die Schalter der Automatiken für Stromspeicher, Balkonspeicher, Geräte und Wärmepumpe stehen auch in den Einstellungen
   - Stromspeicher, Balkonkraftwerk und Wallboxen sind gleich aufgebaut: erst messen, dann steuern
   - „Auto & Wallbox“: Jede Wallbox lässt sich auf ihre Kopfzeile einklappen; dieser Browser merkt sich das
-  - „Haus & Netz“ ist in „Messen“, „Grenzen“ und „Benachrichtigung“ gegliedert; die „Datenquelle der Bilanz“ steht jetzt auf der Seite „Zeitarchiv“
+  - „Haus & Netz“ ist in „Messen“ und „Grenzen“ gegliedert; die „Datenquelle der Bilanz“ steht jetzt auf der Seite „Zeitarchiv“
   - Balkonkraftwerk: Der Anzeigename steht als eigenes Feld oben auf der Seite statt im Sensorfeld der Module
 - **Zeitarchiv: mehr Werte zur Auswahl**
   - Neben den eigenen Zählern stehen jetzt auch zugeordnete Entitäten zur Wahl: Zähler der Bilanz und der Geräte, Strompreis, Kilometerstand und Ladestand des Autos, Ladestand der Speicher, Außentemperatur und CO₂, Leistungen, dazu die Solarprognose

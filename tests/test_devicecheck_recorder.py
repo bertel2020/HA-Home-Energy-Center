@@ -35,7 +35,7 @@ async def _setup(hass: HomeAssistant):
 
 async def test_a_device_that_uses_more(hass: HomeAssistant, hass_ws_client) -> None:
     entry = await _setup(hass)
-    today = dt_util.start_of_local_day()
+    today = dt_util.start_of_local_day(entry.runtime_data._device_day())  # still yesterday right after midnight
     first, late = today - timedelta(days=130), today - timedelta(days=30)
     rows, t = [], dt_util.as_utc(first)
     while t < dt_util.as_utc(today):

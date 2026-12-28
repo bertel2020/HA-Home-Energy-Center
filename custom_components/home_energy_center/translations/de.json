@@ -389,8 +389,101 @@
     "cheap_test": {
       "message": "Probe: {title}"
     },
+    "push_today": {
+      "message": "heute um {time}"
+    },
+    "push_tomorrow": {
+      "message": "morgen um {time}"
+    },
+    "push_car": {
+      "message": "Auto"
+    },
+    "push_away_title": {
+      "message": "{car} ist nicht eingesteckt"
+    },
+    "push_away_evening": {
+      "message": "Bis {when} fehlen {kwh} kWh. Steck es heute Abend ein, dann reicht die Zeit."
+    },
+    "push_away_now": {
+      "message": "Bis {when} fehlen {kwh} kWh. Steck es bald ein, dann reicht die Zeit."
+    },
+    "push_away_late": {
+      "message": "Bis {when} fehlen {kwh} kWh. Steck es gleich ein, für alles reicht die Zeit nicht mehr."
+    },
+    "push_short_title": {
+      "message": "{car} wird nicht rechtzeitig voll"
+    },
+    "push_short": {
+      "message": "Bis {when} fehlen dann noch etwa {kwh} kWh."
+    },
+    "push_wallbox": {
+      "message": "Wallbox"
+    },
+    "push_fault_title": {
+      "message": "{wallbox} meldet einen Fehler"
+    },
+    "push_fault": {
+      "message": "Schau nach, was die Wallbox anzeigt."
+    },
+    "push_fault_idle": {
+      "message": "Das Auto lädt gerade nicht. Schau nach, was die Wallbox anzeigt."
+    },
+    "push_meter_title": {
+      "message": "Stromzähler liefert keine Werte"
+    },
+    "push_meter": {
+      "message": "Bis er wieder Werte liefert, fehlen Verbrauch und Kosten."
+    },
+    "push_run_title": {
+      "message": "{name} läuft seit {hours} Stunden"
+    },
+    "push_run": {
+      "message": "Sonst sind es etwa {usual} Stunden am Stück."
+    },
+    "push_run_short": {
+      "message": "Sonst ist es kaum mehr als eine Stunde am Stück."
+    },
+    "push_more_title": {
+      "message": "{name} braucht mehr"
+    },
+    "push_more_year": {
+      "message": "{pct} % mehr als vor einem Jahr, das sind etwa {eur} im Jahr."
+    },
+    "push_more_before": {
+      "message": "{pct} % mehr als in den 90 Tagen davor, das sind etwa {eur} im Jahr."
+    },
+    "push_more_line": {
+      "message": "{name} braucht {pct} % mehr als früher."
+    },
+    "push_pay_title": {
+      "message": "Dein Abschlag reicht nicht"
+    },
+    "push_pay": {
+      "message": "Etwa {eur} Nachzahlung bis zum {end}. Noch kannst du den Abschlag anpassen."
+    },
+    "push_use_title": {
+      "message": "Ungewöhnlich hoher Verbrauch"
+    },
+    "push_use": {
+      "message": "Heute schon {kwh} kWh, sonst um diese Zeit etwa {usual} kWh."
+    },
+    "push_base_title": {
+      "message": "Grundlast höher als sonst"
+    },
+    "push_base": {
+      "message": "Nachts etwa {w} W, sonst etwa {usual} W."
+    },
+    "push_many_title": {
+      "message": "{n} Meldungen aus der Nacht"
+    },
+    "push_test_title": {
+      "message": "Probe: Meldungen aufs Handy"
+    },
+    "push_test": {
+      "message": "So kommen die Meldungen des Home Energy Center an."
+    },
     "no_report_target": {
-      "message": "Kein Wochenbericht eingerichtet: Unter Einstellungen, Haus & Netz wählen, wohin er geht."
+      "message": "Kein Wochenbericht eingerichtet: Unter Einstellungen, Benachrichtigungen wählen, wohin er geht."
     },
     "report_title": {
       "message": "Home Energy Center: Woche {start} bis {end}"

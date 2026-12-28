@@ -49,6 +49,15 @@ CONF_CHEAP_FROM: Final = "cheap_from"
 CONF_CHEAP_TO: Final = "cheap_to"
 DEFAULT_CHEAP_FROM: Final = 8
 DEFAULT_CHEAP_TO: Final = 21
+# The most important notices on the phone (push.py): to whom, between which hours, whether the car and faults
+# may come at night too. Which topics are switched on or off against their default (push.TOPICS).
+CONF_PUSH_NOTIFY: Final = "push_notify"
+CONF_PUSH_FROM: Final = "push_from"
+CONF_PUSH_TO: Final = "push_to"
+CONF_PUSH_NIGHT: Final = "push_night"
+CONF_PUSH_ON: Final = "push_on"
+CONF_PUSH_OFF: Final = "push_off"
+MAX_PUSH_TARGETS: Final = 10
 DEFAULT_GRID_THROTTLE_KW: Final = 4.2
 # Heat pump with SG-Ready: contact 1 blocks (state 1), contact 2 raises (state 3), both off is
 # normal (state 2). The power a raise takes from the surplus, and when to raise and block.
@@ -325,6 +334,7 @@ WS_APPLIANCE: Final = f"{DOMAIN}/appliance"
 WS_QUESTIONS: Final = f"{DOMAIN}/questions"
 WS_QUESTIONS_SET: Final = f"{DOMAIN}/questions/set"
 WS_CHEAP_TEST: Final = f"{DOMAIN}/cheap/test"
+WS_PUSH_TEST: Final = f"{DOMAIN}/push/test"
 SIGNAL_UPDATE: Final = f"{DOMAIN}_update"
 SIGNAL_COUNTERS: Final = f"{DOMAIN}_counters"  # plus the entry id: the counters have new states
 

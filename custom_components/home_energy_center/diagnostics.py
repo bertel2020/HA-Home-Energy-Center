@@ -8,12 +8,12 @@ from typing import Any
 from homeassistant.components.diagnostics import REDACTED, async_redact_data
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_CHEAP_NOTIFY, CONF_EV_CALENDAR, CONF_EV_NOTIFY, CONF_EV_WEATHER, CONF_OUTDOOR_TEMP, CONF_REPORT_NOTIFY
+from .const import CONF_CHEAP_NOTIFY, CONF_EV_CALENDAR, CONF_EV_NOTIFY, CONF_EV_WEATHER, CONF_OUTDOOR_TEMP, CONF_PUSH_NOTIFY, CONF_REPORT_NOTIFY
 from .coordinator import HomeEnergyCenterConfigEntry
 
 # The ids of a calendar and of a phone are often a person's name, that of the weather often the town.
 # "notify" is the one of an appliance (CONF_APPLIANCE_SETUP).
-REDACT_MAPPING = {CONF_CHEAP_NOTIFY, CONF_EV_CALENDAR, CONF_EV_NOTIFY, CONF_EV_WEATHER, CONF_OUTDOOR_TEMP, CONF_REPORT_NOTIFY, "notify"}
+REDACT_MAPPING = {CONF_CHEAP_NOTIFY, CONF_EV_CALENDAR, CONF_EV_NOTIFY, CONF_EV_WEATHER, CONF_OUTDOOR_TEMP, CONF_PUSH_NOTIFY, CONF_REPORT_NOTIFY, "notify"}
 
 
 async def async_get_config_entry_diagnostics(
@@ -56,6 +56,8 @@ def redact_schedule(sched: dict[str, Any]) -> dict[str, Any]:
         out[key] = REDACTED if sched.get(key) else None
     # A learned drive: its consumption is the point, not when it was and how far it went.
     out["cons"] = [{k: v for k, v in x.items() if k not in ("at", "km", "drop")} for x in sched.get("cons") or []]
+    # What was told on the phone: a car's key holds its departure.
+    out["push_sent"], out["push_wait"] = len(sched.get("push_sent") or {}), len(sched.get("push_wait") or [])
     out["log"] = [
         {k: REDACTED if k == "until" or (k == "at" and e.get("k") == "expired") else v for k, v in e.items()}
         for e in sched.get("log") or []]

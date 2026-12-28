@@ -34,6 +34,7 @@ ${V} .set .st-auto{gap:12px;min-height:60px;margin:0;padding:9px 0;border:0;bord
 .set .st-auto>span{font-size:15px;font-weight:500}${V} .set .st-auto+:is(.st-rows,.st-auto){border-top:1px solid var(--rule)}
 ${V} .set .st-auto small{font-size:13px;line-height:1.4}
 ${V} .set .st-ord li{padding:4px 0;gap:12px}
+${V} .set .st-rows+.st-auto{border-top:1px solid var(--rule)}
 .set .s2n{margin:6px 0 14px;font-size:14px;color:var(--mute)}
 .set .s2d{margin:0}.set .s2d:first-child{border-top:0}.set .s2d>summary{min-height:44px;padding:0}
 .set .s2d>summary.st-row{display:grid;list-style:none;font-weight:400;cursor:pointer}${V} .set .s2d>summary.st-row>svg:last-child{transform:none}${V} .set .s2d[open]>summary.st-row>svg:last-child{transform:rotate(180deg)}
@@ -62,9 +63,9 @@ ${V}:host(:not([compact])) .stc:has(>.s2za .s2c+.s2c)>#sec-source{grid-column:2}
 `;
 
 // The symbol and colour of a page in the list.
-const PAGE_ICONS = { grid: ["#grid", "grid"], sun: ["#roof", "pv"], balcony: ["#balcony", "pv"], forecast: ["sun", "pv"], tariff: ["euro", "grid"], car: ["car", "ev"], loads: ["plug", "ret"], look: ["palette", "accent"], voice: ["chat", "accent"], archive: ["history", "accent"], integration: ["ext", "mute"], help: ["help", "mute"] };
+const PAGE_ICONS = { grid: ["#grid", "grid"], sun: ["#roof", "pv"], balcony: ["#balcony", "pv"], forecast: ["sun", "pv"], tariff: ["euro", "grid"], car: ["car", "ev"], loads: ["plug", "ret"], notify: ["bell", "accent"], look: ["palette", "accent"], voice: ["chat", "accent"], archive: ["history", "accent"], integration: ["ext", "mute"], help: ["help", "mute"] };
 // Sections whose groups are a card each; the others stand in one.
-const SPLIT = ["car", "tariff"];
+const SPLIT = ["car", "tariff", "notify"];
 
 export const plusRow = (attrs, icon, name, sub) => `<button type="button" class="st-row s2p" ${attrs}>${icon}<span class="n"><b>${esc(name)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>${uiIcon("plus", 18)}</button>`;
 
@@ -151,13 +152,17 @@ export const v2Settings = (Base) => class extends Base {
     const car = d.names?.[d.ev_power] || this._carDevice() || t("set.grp.car");
     return s.groups.map((g) => [g, this._groupRows(s, g)]).filter(([, x]) => x).map(([g, x], i) => {
       const title = g === "car" ? car : g === "own" ? name : t(`set.grp.${g}`);
-      return card(i ? `sec-${s.id}-g-${g}` : `sec-${s.id}`, title, i ? this._maybe(`set.gtext.${s.id}.${g}`) || "" : t(`set.text.${s.id}`), x, g === "car" ? this._rename("car", car) : "");
+      return card(i ? `sec-${s.id}-g-${g}` : `sec-${s.id}`, title, i ? this._maybe(`set.gtext.${s.id}.${g}`) || "" : s.id === "notify" ? "" : t(`set.text.${s.id}`), x, g === "car" ? this._rename("car", car) : "");
     }).join("");
   }
 
   _groupRows(s, g) {
     if (g === "fcsun") return this.forecast.rows();
     const html = s.tiles.filter((x) => !g || x.grp === g).map((x) => this._tile(s, x)).join("");
+    if (g === "push") {
+      const topics = this._pushTopics();
+      return `<p class="s2n">${esc(this.t("set.text.notify"))}</p><div class="st-rows">${html}</div>${topics}${topics && `<p class="s2n">${esc(this.t("set.push.rest"))}</p>`}`;
+    }
     return html && `<div class="st-rows">${html}${s.id === "tariff" && g === "own" ? this._prepayRow() : ""}</div>`;
   }
 
@@ -206,12 +211,15 @@ export const v2Settings = (Base) => class extends Base {
 
   _addTile(key, name, sub, icon) {
     if (!this.v2) return super._addTile(key, name, sub, icon);
+    // Messages stay in their place, switched off or on.
+    if (key.startsWith("notify|")) return this._row(key, icon, key === "notify|push" ? this.t("set.push.choose") : name, this.t("set.push.off"), "");
     this._plus.push(plusRow(`data-tile="${esc(key)}" aria-haspopup="dialog"`, icon || uiIcon("plus", 18), name, sub));
     return "";
   }
 
   _tileHtml(x) {
     if (!this.v2) return super._tileHtml(x);
+    if (x.key === "notify|push" && !x.meta[0].match(/err|gap/)) return this._row(x.key, x.icon, x.r.val, x.meta[1], "");
     const { r, meta: [cls, meta] } = x, kind = { "st-err": "err", "st-gap": "gap" }[cls] || "";
     // The car's card carries its name already.
     const name = x.key === "car|car_soc" ? this.t("set.tile.car.car_soc") : x.name;

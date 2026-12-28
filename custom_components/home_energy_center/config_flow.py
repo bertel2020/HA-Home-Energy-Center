@@ -20,6 +20,7 @@ from .const import (
     CONF_BATTERY_SOC_LIMIT, CONF_BATTERY_SOC_LIMIT_ENTITY, CONF_BATTERY_RESERVE_ENTITY,
     CONF_GRID_CURRENT, CONF_GRID_FUSE, CONF_GRID_LIMIT, CONF_GRID_THROTTLE, CONF_GRID_THROTTLE_KW, CONF_REPORT_NOTIFY, CONF_WORKDAY,
     CONF_CHEAP_FROM, CONF_CHEAP_NOTIFY, CONF_CHEAP_TO, CONF_CHEAP_WHEN,
+    CONF_PUSH_FROM, CONF_PUSH_NIGHT, CONF_PUSH_NOTIFY, CONF_PUSH_OFF, CONF_PUSH_ON, CONF_PUSH_TO, MAX_PUSH_TARGETS,
     CONF_HP_BLOCK, CONF_HP_BOOST, CONF_HP_CHEAP_H, CONF_HP_DEAR_H, CONF_HP_DEVICE, CONF_HP_FORCE_H, CONF_HP_FORCE_W, CONF_HP_POWER, CONF_HP_SUN, CONF_HP_THROTTLE,
     CONF_TARIFFS, CONF_TARIFF_FROM, MAX_TARIFFS,
     CONF_BASE_FEE, CONF_DYN_BASE_FEE, CONF_DYN_VAT, CONF_OFFER_BASE_FEE, CONF_OFFER_PRICE, CONF_SPOT_ONLINE,
@@ -43,6 +44,7 @@ from .const import (
     DEFAULT_PRICE_CT, DEFAULT_STALE_MINUTES, DOMAIN, NAME, PRICE_UNITS,
 )
 from .model import SETTING_UNITS, UNIT_FACTORS
+from .push import TOPICS
 from .roles import all_pv, bank_forecasts, bank_power, homes, plants, store_powers
 
 POWER = sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="power"))
@@ -495,6 +497,11 @@ def validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
             errors[key] = "invalid"
         elif hass.states.get(target) is None and not hass.services.has_service("notify", target.split(".", 1)[1]):
             errors[key] = "entity_not_found"
+    targets = data.get(CONF_PUSH_NOTIFY) or []
+    if len(set(targets)) != len(targets) or not all(re.match(r"^notify\.[a-z0-9_]+\Z", x) for x in targets):
+        errors[CONF_PUSH_NOTIFY] = "invalid"
+    elif any(hass.states.get(x) is None and not hass.services.has_service("notify", x.split(".", 1)[1]) for x in targets):
+        errors[CONF_PUSH_NOTIFY] = "entity_not_found"
     appliances = data.get(CONF_APPLIANCES) or []
     if len(set(appliances)) != len(appliances):
         errors[CONF_APPLIANCES] = "duplicate"
@@ -690,6 +697,13 @@ def full_schema() -> vol.Schema:
         })], vol.Length(max=8)),
     })
     fields[vol.Optional(CONF_GROUP_OF)] = vol.Schema({str: str})
+    # The most important notices on the phone, see push.py.
+    fields[vol.Optional(CONF_PUSH_NOTIFY)] = vol.All([str], vol.Length(max=MAX_PUSH_TARGETS))
+    fields[vol.Optional(CONF_PUSH_FROM)] = vol.All(vol.Coerce(int), vol.Range(min=5, max=12))
+    fields[vol.Optional(CONF_PUSH_TO)] = vol.All(vol.Coerce(int), vol.Range(min=18, max=23))
+    fields[vol.Optional(CONF_PUSH_NIGHT)] = bool
+    for key in (CONF_PUSH_ON, CONF_PUSH_OFF):
+        fields[vol.Optional(key)] = [vol.In(TOPICS)]
     # Saved also without Zeitarchiv: then the balance stays with Home Assistant and says why.
     fields[vol.Optional(CONF_BALANCE_SOURCE)] = vol.In(BALANCE_SOURCES)
     fields[vol.Optional(CONF_ZA_ENTRY)] = vol.All(str, vol.Length(min=1, max=64))

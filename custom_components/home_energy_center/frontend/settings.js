@@ -233,15 +233,13 @@ const KINDS = {
 // start: without this tile the section is empty, so it asks to be added like a PV system does.
 // Labels and help texts come from i18n.js: set.sec.<id>, set.f.<key>, set.h.<key> (help: true).
 export const SECTIONS = [
-  { id: "grid", color: "grid", groups: ["meas", "limits", "notes"], tiles: [
+  { id: "grid", color: "grid", groups: ["meas", "limits"], tiles: [
     { id: "grid", grp: "meas", icon: "grid", keys: ["grid_power", "grid_invert", "stale_minutes"] },
     { id: "house", grp: "meas", icon: "house", keys: ["house_power"], opt: true },
     { id: "import", grp: "meas", ui: "balance", keys: ["grid_import_energy"] },
     { id: "export", grp: "meas", ui: "balance", keys: ["grid_export_energy"] },
     { id: "limit", grp: "limits", ui: "gauge", keys: ["grid_limit_kw", "grid_current", "grid_fuse_a"], opt: true, any: true },
     { id: "throttle", grp: "limits", ui: "power", keys: ["grid_throttle", "grid_throttle_kw"], opt: true },
-    { id: "report", grp: "notes", ui: "bell", keys: ["report_notify"], opt: true },
-    { id: "cheap", grp: "notes", ui: "euro", keys: ["cheap_notify", "cheap_when", "cheap_from", "cheap_to"], opt: true, sub: "cheap_when" },
   ], fields: [
     { k: "grid_power", kind: "power", req: true, help: true },
     { k: "grid_invert", t: "bool", help: true, sign: "grid_power" },
@@ -253,12 +251,6 @@ export const SECTIONS = [
     { k: "grid_fuse_a", t: "num", unit: "A", min: 1, max: 80, step: 1, needs: "grid_current", help: true },
     { k: "grid_throttle", kind: "signal", help: true },
     { k: "grid_throttle_kw", t: "num", unit: "kW", min: 1, max: 200, step: 0.1, def: 4.2, when: "grid_throttle", help: true },
-    { k: "report_notify", kind: "push", help: true },
-    { k: "cheap_notify", kind: "push", help: true, test: true },
-    // pick: a choice whose answers need a line each; hours: two hours in one field, "to" the other key.
-    { k: "cheap_when", t: "pick", opts: ["best", "all"], def: "best", when: "cheap_notify", help: true },
-    { k: "cheap_from", t: "hours", to: "cheap_to", min: 5, max: 12, def: 8, when: "cheap_notify", help: true },
-    { k: "cheap_to", t: "hours", part: true, min: 18, max: 23, def: 21, when: "cheap_notify" },
     { k: "stale_minutes", t: "num", unit: "min", min: 0, max: 60, step: 1, def: 0, help: true, adv: true },
   ] },
   { id: "sun", color: "pv", list: "pv_power", fields: [
@@ -438,14 +430,35 @@ export const SECTIONS = [
     // Which Zeitarchiv to read from; only asked where there are several (or one is chosen already, to be able to go back).
     { k: "za_entry", t: "zaentry", help: true, wide: true, zaPick: true },
   ] },
+  { id: "notify", color: "accent", groups: ["push", "regular"], tiles: [
+    { id: "push", grp: "push", ui: "bell", keys: ["push_notify", "push_from", "push_to", "push_night"], opt: true },
+    { id: "report", grp: "regular", ui: "balance", keys: ["report_notify"], opt: true },
+    { id: "cheap", grp: "regular", ui: "euro", keys: ["cheap_notify", "cheap_when", "cheap_from", "cheap_to"], opt: true },
+  ], fields: [
+    // who: several recipients to tick; test: a button that sends one; note: a line below the field.
+    // pick: a choice whose answers need a line each; hours: two hours in one field, "to" the other key.
+    { k: "push_notify", kind: "push", multi: true, t: "who", max: 10, help: true, test: "push" },
+    { k: "push_from", t: "hours", to: "push_to", min: 5, max: 12, def: 8, when: "push_notify", note: true },
+    { k: "push_to", t: "hours", part: true, min: 18, max: 23, def: 21, when: "push_notify" },
+    { k: "push_night", t: "bool", when: "push_notify" },
+    // The topics switched against their default, by the switches on the page. Lists: "off" alone would count as nothing set.
+    { k: "push_on", t: "topics", multi: true }, { k: "push_off", t: "topics", multi: true },
+    { k: "report_notify", kind: "push", help: true },
+    { k: "cheap_notify", kind: "push", help: true, test: "cheap" },
+    { k: "cheap_when", t: "pick", opts: ["best", "all"], def: "best", when: "cheap_notify", help: true },
+    { k: "cheap_from", t: "hours", to: "cheap_to", min: 5, max: 12, def: 8, when: "cheap_notify", help: true },
+    { k: "cheap_to", t: "hours", part: true, min: 18, max: 23, def: 21, when: "cheap_notify" },
+  ] },
 ];
+// What is told on the phone, each with a switch: symbol, and whether it is on without a choice (as in push.py).
+const TOPICS = { car: ["car", true], fault: ["warn", true], run: ["power", true], more: ["gauge", true], pay: ["card", true], use: ["balance", false] };
 // The sections with a page; the others stand on the page of the one they go into.
 const CARDS = SECTIONS.filter((s) => !s.into);
 // The pages behind the gear: address, and the group each stands in. "integration" is only a link.
 const PAGES = [
   ["energy", [["grid", "haus"], ["sun", "pv"], ["balcony", "balkon"], ["forecast", "prognose"], ["tariff", "tarif"]]],
   ["devices", [["car", "auto"], ["loads", "geraete"]]],
-  ["app", [["look", "darstellung"], ["voice", "sprachassistent"], ["archive", "zeitarchiv"], ["integration"], ["help", "hilfe"]]],
+  ["app", [["notify", "benachrichtigungen"], ["look", "darstellung"], ["voice", "sprachassistent"], ["archive", "zeitarchiv"], ["integration"], ["help", "hilfe"]]],
 ];
 export const SETTINGS_SEG = "einstellungen";
 const PATHS = Object.fromEntries(PAGES.flatMap(([, list]) => list).filter(([, path]) => path));
@@ -656,6 +669,10 @@ dialog.set-dlg::backdrop{background:rgba(0,0,0,.35)}
 .set .st-pick i{box-sizing:border-box;width:18px;height:18px;margin-top:1px;border:2px solid var(--rule-strong);border-radius:50%}.set .st-pick b{display:block;font-weight:500}.set .st-pick small{display:block;font-size:13px;color:var(--mute)}
 .set .st-pick [aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}.set .st-pick [aria-pressed=true] i{border:6px solid var(--accent)}.set .st-pick button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .set .st-hours{display:flex;align-items:center;gap:10px}.set .st-test{align-self:flex-start}
+.set .st-who{display:grid;gap:8px;align-self:stretch}.set .st-who details{margin:0}.set .st-who details[open]>summary{margin-bottom:8px}.set .st-who details>label+label{margin-top:8px}
+.set .st-who label{display:flex;align-items:center;gap:10px;min-height:44px;box-sizing:border-box;padding:6px 13px;border:1px solid var(--rule-strong);border-radius:12px;background:var(--surface);cursor:pointer}
+.set .st-who label:has(:checked){border-color:var(--accent);background:var(--accent-soft)}.set .st-who label:has(:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.set .st-who input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--accent)}.set .st-who span{min-width:0;overflow-wrap:anywhere}.set .st-who small{display:block;font-size:13px;color:var(--warnc)}
 /* In two columns: four choices in one row are wider than the dialog. */
 .st-indlg .f>.seg{display:grid;grid-template-columns:1fr 1fr;align-self:stretch}.st-indlg .f>.seg button{justify-content:center}
 .st-indlg .f>.seg:has(>button:nth-child(3):last-child){grid-template-columns:repeat(3,1fr)}
@@ -876,6 +893,19 @@ export class SettingsView {
   _autos(...keys) {
     const t = this.t, on = this.ctx.autos(this._wbCtx);
     return keys.filter((k) => on[k] != null).map((k) => `<div class="st-auto"><span id="au-${k}">${esc(t(`set.auto.${k}`))}<small>${esc(t(`set.auto.${k}.${!on[k] ? "off" : k === "devices" && this.devices.orderShown() ? "onOrder" : "on"}`))}</small></span><button type="button" class="sw" role="switch" aria-checked="${!!on[k]}" data-auto="${k}" aria-labelledby="au-${k}"><i></i></button></div>`).join("");
+  }
+
+  _topicOn(k) { return TOPICS[k][1] ? !this.draft.push_off?.includes(k) : !!this.draft.push_on?.includes(k); }
+
+  // The topics of the notices on the phone, as far as this home has what they are about; only with a recipient.
+  _pushTopics() {
+    const t = this.t, d = this.draft;
+    if (!d.push_notify?.length) return "";
+    const has = { car: d.ev_power, run: d.consumers?.length, more: d.consumers?.length };
+    return Object.entries(TOPICS).filter(([k]) => !(k in has) || has[k]).map(([k, [icon]]) => {
+      const sub = k === "fault" && ![d.ev_fault, ...(d.wb_list || []).map((id) => d[wbKey(id, "ev_fault")])].some(Boolean) ? "set.push.faultMeter" : `set.push.${k}.sub`;
+      return `<div class="st-auto" style="--c:var(--accent)">${this.v2 ? uiIcon(icon, 18) : ""}<span id="pu-${k}">${esc(t(`set.push.${k}`))}<small>${esc(t(sub))}</small></span><button type="button" class="sw" role="switch" aria-checked="${this._topicOn(k)}" data-topic="${k}" aria-labelledby="pu-${k}"><i></i></button></div>`;
+    }).join("");
   }
 
   // The error of a field in words.
@@ -1336,7 +1366,7 @@ export class SettingsView {
     if (!s.groups) return `<div class="st-grid">${s.tiles.map((x) => this._tile(s, x)).join("")}</div>`;
     const groups = s.groups.map((g) => {
       const tiles = s.tiles.filter((x) => x.grp === g).map((x) => this._tile(s, x)).join("");
-      return [g, g === "fcsun" ? this.forecast.rows() : tiles && `<div class="st-grid">${tiles}</div>`];
+      return [g, g === "fcsun" ? this.forecast.rows() : tiles && `<div class="st-grid">${tiles}</div>${g === "push" ? this._pushTopics() : ""}`];
     }).filter(([, html]) => html);
     const auto = s.id === "battery" ? this._autos("battery") : s.id === "balcony" ? this._autos("bank") : "";
     // A single part needs no heading (the balcony without a storage).
@@ -1591,6 +1621,9 @@ export class SettingsView {
     if (key === "battery|gridcharge") return { val: t("set.tile.gridTo", { w: val("battery_charge_power"), p: val("battery_charge_max_soc") }), long: true, two: true, meta: t("set.tile.gridFrom", { v: val("battery_spread") }) };
     if (key === "balcony|control") return { val: t("set.tile.ready"), long: true, two: true, meta: t(d.balcony_mode ? "set.tile.outMode" : "set.tile.outOnly") };
     if (key === "car|startstop") return { val: t("set.tile.ready"), long: true, two: true, meta: t("set.tile.delays", { a: d.ev_start_delay ?? 1, b: d.ev_stop_delay ?? 3 }) };
+    if (key === "notify|push") return { val: d.push_notify.map((id) => this._name(id)).join(", "), long: true, two: true, meta: t(d.push_night ? "set.push.hoursNight" : "set.push.hours", { a: d.push_from ?? 8, b: d.push_to ?? 21 }) };
+    if (key === "notify|report") return { val: this._name(d.report_notify), long: true, two: true, meta: t("set.push.weekly") };
+    if (key === "notify|cheap") return { val: this._name(d.cheap_notify), long: true, two: true, meta: val("cheap_when") };
     if (key === "car|fallback") return { ...this._reading("ev_on_stop"), long: true, two: true, meta: t(d.ev_failsafe ? "set.tile.failYes" : "set.tile.failNo") };
     return null;
   }
@@ -1715,6 +1748,7 @@ export class SettingsView {
     if (dev || gone) return [t("set.sum.gone", { l: dev ? this._shown(dev) : this._label(gone) }), true];
     if (s.id === "balcony" && d.balcony_pv && this._extraKeys(d.balcony_pv).some((k) => this._gone(k))) return [t("set.sum.gone", { l: this._shown(d.balcony_pv) }), true];
     if (s.id === "grid") return list(t("set.sum.grid"), d.house_power && t("set.sum.house"), (d.grid_import_energy || d.grid_export_energy) && t("set.sum.meters"));
+    if (s.id === "notify") return list(d.push_notify?.length && t("set.grp.push"), d.report_notify && t("set.tile.notify.report"), d.cheap_notify && t("set.tile.notify.cheap"));
     if (s.id === "source") return list(this._reading("balance_source").val);
     if (s.id === "sun") return list(n("pv_power") && t("set.sum.pv", { n: n("pv_power") }));
     if (s.id === "battery") return d.battery_power ? list(t("set.sum.bat", { x: this._reading("battery_capacity")?.val || "" }).trim(), (d.battery_charge_energy || d.battery_discharge_energy) && t("set.sum.meters")) : list();
@@ -1965,6 +1999,8 @@ export class SettingsView {
     } else if (f.t === "hours") {
       const one = (x, l) => `<select class="zasel" data-hour="${x.k}" aria-label="${esc(t(l))}">${Array.from({ length: x.max - x.min + 1 }, (_, i) => x.min + i).map((h) => `<option value="${h}"${h === Number(this.draft[x.k] ?? x.def) ? " selected" : ""}>${esc(t("hour", { h }))}</option>`).join("")}</select>`;
       ctl = `<span class="st-hours">${one(f, "set.hours.from")}<span>${esc(t("set.hours.and"))}</span>${one(FIELDS[f.to], "set.hours.to")}</span>`;
+    } else if (f.t === "who") {
+      ctl = this._who(f);
     } else if (f.t === "zaentry") {
       ctl = this._zaEntry(f);
     } else if (f.t === "tariffs") {
@@ -1989,9 +2025,21 @@ export class SettingsView {
       ctl = (id && nm ? this._one(f, err, nm) : this._picker(f, f.k, err))
         + (err && !this.hass.states[f.swap?.id || id] ? "" : READS[f.k] ? this._note("read", f.k) : this._note("now", f.swap?.id || id));
     }
-    if (f.test && this.draft[f.k] && !err) ctl += `<button type="button" class="btn st-test" data-cheaptest>${esc(t("set.cheap.test"))}</button>`;
+    if (f.note) ctl += `<span class="fnote">${esc(t(`set.note.${f.k}`))}</span>`;
+    if (f.test && this.draft[f.k] && !err) ctl += `<button type="button" class="btn st-test" data-test="${f.k}">${esc(t("set.cheap.test"))}</button>`;
     if (!f.req && !err && this._missing(f)) ctl += `<span class="fnote warn">${esc(t(`set.need.${f.tk || f.k}`))}</span>`;
     return `<div class="f${err ? " bad" : ""}${numBad ? " numbad" : ""}">${label}${ctl}${err ? `<span class="ferr" id="fe-${f.k}">${esc(errText(t, err, f))}</span>` : ""}</div>${f.k === "balcony_pv" && this.draft[f.k] ? this._pvMore(this.draft[f.k]) : ""}`;
+  }
+
+  // Everyone a message can go to, to tick: the phones first, the rest folded away unless there is nothing else.
+  _who(f) {
+    const t = this.t, on = this.draft[f.k] || [], full = on.length >= f.max;
+    const all = [...new Set([...on, ...this._options({ k: f.k, kind: f.kind }, Infinity)])].sort((a, b) => this._name(a).localeCompare(this._name(b)));
+    const first = (id) => on.includes(id) || id.startsWith("notify.mobile_app_"), main = all.filter(first), rest = all.filter((id) => !first(id));
+    const row = (id) => `<label><input type="checkbox" data-who="${f.k}" value="${esc(id)}"${on.includes(id) ? " checked" : full ? " disabled" : ""}><span>${esc(this._name(id))}${this.hass.states[id] || this._svc(id) ? "" : `<small>${esc(t("set.now.gone"))}</small>`}</span></label>`;
+    return `<div class="st-who" role="group" aria-labelledby="fn-${f.k}">${main.map(row).join("")}`
+      + (!rest.length ? "" : main.length ? `<details class="more"${this.dlg?.whoOpen ? " open" : ""}><summary>${esc(t("set.push.others", { n: rest.length }))} ${uiIcon("chev", 16)}</summary>${rest.map(row).join("")}</details>` : rest.map(row).join(""))
+      + `</div><span class="fnote">${esc(t(!all.length ? "set.push.nobody" : full ? "set.full" : on.length ? "set.push.each" : "set.push.none", { n: f.max }))}</span>`;
   }
 
   // The Zeitarchiv entries to choose from; "the first one" (nothing saved) is the way it has always been. An entry that is
@@ -2149,7 +2197,7 @@ export class SettingsView {
 
   _meterRole(k) { return METER_KEYS.includes(k) || k === "ev_energy" || k.startsWith("pvx~energy~") || k.startsWith("cm~"); }
 
-  _options(f) {
+  _options(f, most = 80) {
     const q = this.q.trim().toLowerCase(), taken = new Set(f.multi ? this.draft[f.k] || [] : []);
     // A sensor already in another power role is not offered again: it would count twice.
     if (f.tk === "pvx_strings") {
@@ -2186,7 +2234,7 @@ export class SettingsView {
       .filter(([id, st]) => !q || id.toLowerCase().includes(q) || String(st.attributes.friendly_name || "").toLowerCase().includes(q))
       .map(([id]) => id);
     list.sort((a, b) => this._name(a).localeCompare(this._name(b)));
-    return list.slice(0, 80);
+    return list.slice(0, most);
   }
 
   _pop(f) {
@@ -2320,9 +2368,17 @@ export class SettingsView {
       this.openKey = d.open; this.q = ""; this.active = 0; this._focusPick = true; this.render(); return;
     }
     if (d.pick) { this._focusPick = true; this._pick(d.pick); return; }
-    if (d.cheaptest != null) {
+    if (d.topic) {
+      const key = TOPICS[d.topic][1] ? "push_off" : "push_on", was = this.draft[key] || [];
+      this._set(key, was.includes(d.topic) ? was.filter((x) => x !== d.topic) : [...was, d.topic].sort());
+      this.render();
+      this.page.querySelector(`[data-topic="${d.topic}"]`)?.focus({ preventScroll: true });
+      return;
+    }
+    if (d.test) {
+      const to = this.draft[d.test];
       t.disabled = true;
-      this.hass.callWS({ type: "home_energy_center/cheap/test", target: this.draft.cheap_notify }).then((r) => r.sent, () => false)
+      this.hass.callWS(d.test === "push_notify" ? { type: "home_energy_center/push/test", targets: to } : { type: "home_energy_center/cheap/test", target: to }).then((r) => r.sent, () => false)
         .then((ok) => { t.textContent = this.t(ok ? "set.cheap.sent" : "set.cheap.failed"); t.disabled = false; });
       return;
     }
@@ -2427,6 +2483,14 @@ export class SettingsView {
       return;
     }
     if (t.dataset.hour) { this._set(t.dataset.hour, Number(t.value)); this.render(); this.host.querySelector(`[data-hour="${t.dataset.hour}"]`)?.focus(); return; }
+    if (t.dataset.who) {
+      const k = t.dataset.who, was = this.draft[k] || [];
+      if (this.dlg) this.dlg.whoOpen = !!this.modal.querySelector(".st-who details")?.open;
+      this._set(k, t.checked ? [...was, t.value] : was.filter((id) => id !== t.value));
+      this.render();
+      this.modal.querySelector(`[data-who="${k}"][value="${CSS.escape(t.value)}"]`)?.focus({ preventScroll: true });
+      return;
+    }
     if (t.dataset.zaentry) { this._set(t.dataset.zaentry, t.value); this.render(); this.host.querySelector(`[data-zaentry="${t.dataset.zaentry}"]`)?.focus(); return; }
     if (t.dataset.fcb != null) {
       this.forecast.toggleBank(t.dataset.fcb, t.checked);

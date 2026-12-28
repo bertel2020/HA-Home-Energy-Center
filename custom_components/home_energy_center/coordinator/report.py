@@ -191,9 +191,11 @@ class ReportMixin:
         """Notices also come up while no panel is open."""
         if self.data is None or self.inputs is None:
             return
+        ev, more = self._ev_payload(), [(b, p) for b in self.boxes[1:] if (p := b._ev_payload())]
+        self._push_evs = [*([(self, ev)] if ev else []), *more]
         self.events.observe(dt_util.utcnow(), {
-            "sources": {"battery": self._battery_payload(), "balcony": self._balcony_payload(), **self._stores_payload()}, "ev": self._ev_payload(), "price": self.price_eur_kwh(),
-            "evs": [{**p, "box": b.box_id, "box_name": b.name} for b in self.boxes[1:] if (p := b._ev_payload())],
+            "sources": {"battery": self._battery_payload(), "balcony": self._balcony_payload(), **self._stores_payload()}, "ev": ev, "price": self.price_eur_kwh(),
+            "evs": [{**p, "box": b.box_id, "box_name": b.name} for b, p in more],
         })
 
     def _shown_snapshot(self, snap: Any) -> dict[str, Any] | None:
