@@ -49,6 +49,11 @@ jobs:
           cat .github/release-footer.md >> "$NOTES_FILE"
           echo "notes_file=$NOTES_FILE" >> "$GITHUB_OUTPUT"
 
+      - name: Verify bilingual release notes
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          NOTES: ${{ steps.notes.outputs.notes_file }}
+        run: python3 .github/check_release.py "$VERSION" --notes "$NOTES"
       - name: Create and push tag if new
         id: tag
         env:
