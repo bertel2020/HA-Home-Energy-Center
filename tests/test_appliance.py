@@ -269,6 +269,7 @@ def test_quarters_from_hours() -> None:
 
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_capture_events, async_mock_service
 
 from custom_components.home_energy_center.const import DOMAIN as HEC
@@ -387,8 +388,15 @@ async def test_an_unknown_appliance_is_refused(hass, freezer) -> None:
         await hass.services.async_call(HEC, "appliance_start", {"appliance": "sensor.grid"}, blocking=True)
 
 
+async def _dialog_client(hass, hass_ws_client):
+    # Register the integration’s static routes before the WebSocket freezes the HTTP router.
+    # Sign in before _appliances moves the clock back to June.
+    assert await async_setup_component(hass, HEC, {})
+    return await hass_ws_client(hass)
+
+
 async def test_the_dialog_sees_the_plan_before_it_is_made(hass, freezer, hass_ws_client) -> None:
-    client = await hass_ws_client(hass)  # signed in before the clock goes back to June
+    client = await _dialog_client(hass, hass_ws_client)
     _entry, coordinator = await _appliances(hass, freezer)
     await client.send_json_auto_id({"type": f"{HEC}/appliance", "appliance": "sensor.washer", "action": "preview", "finish": "18:00"})
     msg = await client.receive_json()
@@ -592,7 +600,7 @@ async def test_the_dialog_gets_the_price_of_each_quarter(hass, freezer) -> None:
 
 
 async def test_the_dialog_names_a_better_start_past_the_deadline(hass, freezer, hass_ws_client) -> None:
-    client = await hass_ws_client(hass)
+    client = await _dialog_client(hass, hass_ws_client)
     _entry, coordinator = await _appliances(hass, freezer)
     coordinator.conf["appliance_setup"]["sensor.washer"]["prefer"] = "cheap"
     cheap = 0.1

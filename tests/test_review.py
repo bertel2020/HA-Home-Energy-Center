@@ -152,11 +152,11 @@ async def test_read_once_a_day(hass: HomeAssistant, freezer, monkeypatch) -> Non
 
 
 async def test_the_panel_asks_for_a_year(hass: HomeAssistant, hass_ws_client) -> None:
-    client = await hass_ws_client(hass)
     entry = MockConfigEntry(domain=DOMAIN, data={"grid_power": "sensor.grid"})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": "home_energy_center/review", "year": 2020})
     got = (await client.receive_json())["result"]
     assert got["available"] and got["years"][0] == got["years"][1] == got["year"]

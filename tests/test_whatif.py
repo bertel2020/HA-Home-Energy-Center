@@ -220,10 +220,10 @@ async def test_from_the_recorder(hass: HomeAssistant, freezer) -> None:
 
 
 async def test_not_without_sun(hass: HomeAssistant, hass_ws_client) -> None:
-    client = await hass_ws_client(hass)
     entry = MockConfigEntry(domain=DOMAIN, data={"grid_power": "sensor.grid"})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": "home_energy_center/whatif"})
     assert (await client.receive_json())["result"] == {"available": False, "reason": "pv"}

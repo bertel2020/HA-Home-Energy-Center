@@ -169,9 +169,9 @@ async def test_nothing_without_a_target(hass: HomeAssistant, freezer) -> None:
 
 
 async def test_the_test_message(hass: HomeAssistant, freezer, hass_ws_client, hass_read_only_access_token) -> None:
-    admin, reader = await hass_ws_client(hass), await hass_ws_client(hass, hass_read_only_access_token)
     hass.states.async_set("notify.display", "unknown")
     co = await _setup(hass)
+    admin, reader = await hass_ws_client(hass), await hass_ws_client(hass, hass_read_only_access_token)
     entity = async_mock_service(hass, "notify", "send_message")
     ask = {"type": f"{DOMAIN}/cheap/test", "target": "notify.display"}
     await admin.send_json_auto_id(ask)
