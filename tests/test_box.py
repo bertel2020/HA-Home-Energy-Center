@@ -105,6 +105,8 @@ async def test_the_second_wallbox_gets_what_the_first_leaves(fixed_time, hass: H
 
     # §14a: 4.2 kW for the house, the first one took 4 kW of it from the grid.
     hass.states.async_set("binary_sensor.throttle", "on")
+    await hass.async_block_till_done()
+    co._claim = (11040.0, 4000.0)  # the change drives the wallboxes anew, which writes their claims
     assert co.throttle_amps(3, 0) == 6 and box.throttle_amps(3, 0) == 0
     # A wallbox someone else drives is house load: it takes nothing of the others' share.
     co.sched["foreign"] = {"what": "current", "at": "x"}

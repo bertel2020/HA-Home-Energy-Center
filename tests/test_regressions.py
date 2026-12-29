@@ -289,7 +289,7 @@ async def test_a_car_that_takes_nothing_leaves_the_sun_to_the_devices(hass: Home
     assert calls == [("turn_on", "switch.rod")]
     # It starts to charge after all: it counts again.
     hass.states.async_set("sensor.car", "3000", W)
-    await hass.async_block_till_done()
+    await co.async_refresh()  # not left to the debouncer: its timer runs on the clock this test moves
     assert co._car_for_devices().wants is True
 
 
@@ -315,7 +315,7 @@ async def test_grid_charging_does_not_follow_every_kettle(hass: HomeAssistant, m
     want[0] = False
     co._charge_since = clock[0]
     hass.states.async_set("sensor.batt_soc", "100", PCT)
-    await hass.async_block_till_done()
+    await co.async_refresh()  # not left to the debouncer: its timer runs on the clock this test moves
     await co.async_house_tick()
     assert calls[-1] == ("turn_off", "switch.charge")
 

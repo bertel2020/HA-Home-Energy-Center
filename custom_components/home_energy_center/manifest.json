@@ -4,6 +4,7 @@
   "after_dependencies": [
     "conversation",
     "energy",
+    "lovelace",
     "recorder",
     "zeitarchiv"
   ],

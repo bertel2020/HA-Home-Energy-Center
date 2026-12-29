@@ -13,7 +13,8 @@ pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="needs node
 
 SCRIPT = """
 const { look, metered } = await import(process.argv[1]);
-const cases = JSON.parse(process.argv[2]);
+const { readFileSync } = await import("node:fs");
+const cases = JSON.parse(readFileSync(0, "utf8"));
 // Every second of a trace: what was said over time, without repeats.
 const run = ({ trace, pace }) => { const out = []; for (let i = 1; i <= trace.length; i++) { const r = look(trace.slice(Math.max(0, i - 120), i), pace); if (r.state !== out.at(-1)?.state) out.push(r); if (r.state === "found") break; } return out; };
 console.log(JSON.stringify(cases.map((c) => (c.trace ? run(c) : metered(c.w, c.was, c.now)))));
@@ -21,7 +22,8 @@ console.log(JSON.stringify(cases.map((c) => (c.trace ? run(c) : metered(c.w, c.w
 
 
 def ask(*cases):
-    res = subprocess.run(["node", "--input-type=module", "-e", SCRIPT, str(MODULE), json.dumps(cases)], capture_output=True, text=True, check=True)
+    # The traces go in over stdin: as an argument they are too long for Linux.
+    res = subprocess.run(["node", "--input-type=module", "-e", SCRIPT, str(MODULE)], input=json.dumps(cases), capture_output=True, text=True, check=True)
     return json.loads(res.stdout)
 
 

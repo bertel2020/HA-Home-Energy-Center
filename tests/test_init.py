@@ -303,14 +303,20 @@ async def test_setup_sensors_panel_and_websocket(hass: HomeAssistant, hass_ws_cl
 
 
 def _card_resources(hass: HomeAssistant) -> list[str]:
-    return [i["url"] for i in hass.data["lovelace"]["resources"].async_items() if "home-energy-center-card" in i["url"]]
+    return [i["url"] for i in _resources(hass).async_items() if "home-energy-center-card" in i["url"]]
+
+
+def _resources(hass: HomeAssistant):
+    """The dashboard resources: a key in older HA, an attribute in newer."""
+    data = hass.data["lovelace"]
+    return data["resources"] if isinstance(data, dict) else data.resources
 
 
 async def test_card_resource_follows_the_version(hass: HomeAssistant) -> None:
     """An old entry of the card is pointed at the current version, a second one goes; other resources stay."""
     _states(hass)
     assert await async_setup_component(hass, "lovelace", {})
-    res = hass.data["lovelace"]["resources"]
+    res = _resources(hass)
     await res.async_load()
     res.loaded = True
     old = f"{STATIC_URL}/home-energy-center-card.js"
